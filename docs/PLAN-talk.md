@@ -1,7 +1,7 @@
 # Plan: talk as one conversation
 
 > **Status (2026-12-23, night): slices 1, 2 and 3 are written, on `talk-round` (folder rfl-release), joined with the old design's removal (a433e79ee), which goes live first.** Release 5.4, with its late-line fix, is joined in (00cbe463f).
-> **The user said yes to the three together (2026-12-23, 10:45 PM), the news first and what was said under it; the main session releases them from the branch `talk-1` (42b555766).** Checked: "What's been checked", under the slices. BACKLOG 850 to 859, migration **0510**. Slice 4 is worked out below and not begun.
+> **The user said yes to the three together (2026-12-23, 10:45 PM), the news first and what was said under it; the main session releases them from the branch `talk-1` (42b555766).** Checked: "What's been checked", under the slices. BACKLOG 850 to 859, migration **0510**. They're live (5.8, and their second release in 5.13). **Slice 4, the one Chat, is built on 5.13 and waits for the user's look** ([RELEASE-TALK-4.md](RELEASE-TALK-4.md)).
 
 **The user, 2026-12-23:** *"Chat; it feels disjointed. Discussions in watch alongs are lost."* Then, on the three ways: *"Chat Ill take your rec."*
 
@@ -178,6 +178,20 @@ day in the time ("Thu 9:12 AM") and no day dividers. Nothing said on a show: the
 - **Home:** a Chat button in Channels' `Top` with the dot; `placeOf` (channels/talk.tsx) opens the episode for a line that's on one; On the couch's own link goes to `/chat`; `couchLines` takes in what's said in a watch along (`inChat` goes), with the episode the line says. Joining `home-below` first saves doing it twice: it moves what's under Home's picture.
 - "Show them anyway" and `unfold` go everywhere, with AskSheet's "until you ask to see it". Keep `/api/seasons/[id]/chat` and its three for one release: a phone with the page open goes on asking.
 - An emoji, an edit and a delete by a line's id, for the couch: `/api/couches/[couchId]/chat/[messageId]` and `/react`, held as the season's are (a `couch` line has no season to ask by). `postToCouch` (Share this, Ask, the reveal) stays as it is.
+
+**What was built, and decided (2026-12-24):**
+
+- **The page says itself under its name:** "Every show, no spoilers"; on a show, "About Survivor". (The user, of the app: "all too often I try to show off this app and get lost or have trouble explaining.")
+- **The box asks only once there's something in it.** Drawn, the question stood there always; at rest it asked about nothing. It goes when the box is empty.
+- **A line of yours that waits says so under it:** "Sam sees this after Survivor, Episode 11", with Show it now on it. Not drawn, and without it nobody could tell afterwards. Its writer's alone to tap; it's held to nothing from then on (`said-write.ts` `openLine`).
+- **Live's rules, joined in** (release 5.13): the old lock on what's typed in a show's Chat is in the one Chat's SQL too; an edit by it is held as a line typed now (`editOnChat`), one to the couch by the show it waits for; a watch along's lines said privately are on no couch.
+- **A held row never names somebody who hides where they are, or watches that show privately,** and a show you watch privately is never the one your line waits for (the row and the push would name it). On such a show's Chat, the box says the couch sees what you say there.
+- **A league's held row** names whoever talked, as the league's own Chat does.
+- **The dots stay while the page is open,** saying what's new since last time, and are gone coming back.
+- **A loose line on a league** can be changed and take an emoji from here; one on a game is its thread's.
+- **Home's bar:** the wordmark is smaller on a phone, and gone at 339px and under on a couch, so Games, Chat, the bell and you have their room (`check-home-bar.js`). The older Home, which goes out with its switch, has no button: a show's Chat tab, then All.
+- **Left out, not half drawn:** "Casey answered you", polls, six emoji over the box: slices 5 and 6.
+- To look at it with no server and no build: `page-here.js` draws Home, `/chat` and a show's tabs now; `chat-world.js` puts the couch up.
 
 *Checks.* `check-new-chat.js` is about the old page and is written again; `check-said-doors.js` gets the new read, its badge, its ids and `before`, with the fifty more lines; `said-cost.js` and HOSTING.md the numbers; `talk-night.js` a second show and somebody who follows only one.
 

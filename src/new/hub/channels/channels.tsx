@@ -369,7 +369,7 @@ const Top = memo(function Top({ you, couch, many, due, yellow, said, onStart }: 
     <header className="absolute inset-x-0 top-0 z-20 flex items-center justify-between bg-[linear-gradient(180deg,rgba(6,8,12,.78),rgba(6,8,12,.62)_58%,transparent)] px-4 pb-6 pt-[calc(12px+env(safe-area-inset-top,0px))] text-white">
       <span className="mr-2 min-w-0">
         {/* Smaller on a phone, so Games, Chat, the bell and you have their room; on the narrowest, a couch's name stands without it. */}
-        <span className={`block origin-left scale-[0.8] max-[419px]:scale-[0.64] max-[374px]:scale-[0.52] ${chat ? "max-[339px]:hidden" : ""}`}>
+        <span className={`block origin-left scale-[0.8] max-[419px]:scale-[0.64] max-[383px]:scale-[0.52] ${chat ? "max-[339px]:hidden" : ""}`}>
           <Wordmark />
         </span>
         {couch && (
@@ -411,7 +411,7 @@ export function ChannelsLoading() {
     <section aria-busy className="dark relative isolate flex h-[calc(100svh-46px)] min-h-[600px] flex-col justify-end bg-[#06080c] text-white">
       <header className="absolute inset-x-0 top-0 flex items-center justify-between px-4 pb-6 pt-[calc(12px+env(safe-area-inset-top,0px))]">
         <span>
-          <span className="block origin-left scale-[0.8] max-[419px]:scale-[0.64] max-[374px]:scale-[0.52] max-[339px]:hidden">
+          <span className="block origin-left scale-[0.8] max-[419px]:scale-[0.64] max-[383px]:scale-[0.52] max-[339px]:hidden">
             <Wordmark />
           </span>
           {/* The couch's name comes under it. */}

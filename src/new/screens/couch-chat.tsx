@@ -5,6 +5,7 @@ import { openCouchSheet } from "../couch/couch-sheets";
 import { useCurrentCouch, useHome } from "../data";
 import { paths } from "../routes";
 import { ChatWaiting, OneChatPage } from "../show/one-chat";
+import { LookProvider, usePeopleLook } from "../show/people-look";
 import { PageHeader } from "../ui/bars";
 import { Btn } from "../ui/parts";
 
@@ -15,7 +16,14 @@ export function CouchChat() {
   const asked = useSearchParams().get("couch");
   const current = useCurrentCouch(home);
   const couch = home?.couches.find((c) => c.id === asked) ?? current;
-  if (couch && couch.members.length > 1) return <OneChatPage key={couch.id} couch={couch} />;
+  // A colour each for the couch's people, as on Home and on a show.
+  const look = usePeopleLook((couch?.members ?? []).map((m) => ({ id: m.userId, name: m.name })));
+  if (couch && couch.members.length > 1)
+    return (
+      <LookProvider look={look}>
+        <OneChatPage key={couch.id} couch={couch} />
+      </LookProvider>
+    );
   if (!home) return <ChatWaiting />;
   return (
     <div data-chat-alone className="pb-24">

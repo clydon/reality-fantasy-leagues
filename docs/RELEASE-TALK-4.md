@@ -5,11 +5,12 @@ Branch `talk-round` ([PLAN-talk.md](PLAN-talk.md), slice 4), on release 5.13. **
 
 ## What changes
 
-- **Chat is one page, every show in it,** at `/chat`: Home has a button to it, with a dot when somebody's said something. A row of posters over it picks one show.
+- **Chat is one page, every show in it,** at `/chat`: Home has a button to it, with a dot when somebody's said something, and under its name what it is: "Every show, no spoilers". A row of posters over it picks one show.
 - **A show's Chat tab is the same page with that show's poster picked.** Its number is a dot now.
 - **An episode you've all talked about is a card:** two of its lines, who was in it, and a tap to its page, where the rest is. The last two stand open, the ones before are a row each.
 - **One you haven't seen is a row** where that episode aired: whose words wait, and where they open. It never changes and never moves.
-- **Something can be said to the couch, on no show.** When somebody's still to see the last episode out, the box asks once: "Wait until they have", or "Show it now".
+- **Something can be said to the couch, on no show.** When somebody's still to see the last episode out, the box asks as you type: "Wait until they have", or "Show it now".
+  Sent and waiting, your line says who's still to read it, with "Show it now" on it.
 - **A sport's game talked about is a card too,** for whoever follows the league. The league keeps its own Chat.
 
 ## What goes, and where its lines went
