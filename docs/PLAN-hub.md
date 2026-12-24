@@ -415,5 +415,7 @@ The user, on their phone, the row of posters circled: "it's too easy to swipe wa
   them all open it went on to whichever was next.
 - **What not to do to it:** `scrollTo` while the browser's own fling or snap is running (it wins, or they pull it back and forth: that's what the hold is for); hold it before it has moved under the thumb (a touch laptop then takes the
   swipe for Back); measure a show as 78 px (what only the others watch is set further apart).
-- **What it costs:** a hold restyles the row's hundred elements once, 8 to 19 ms with the processor slowed four times, as a flick is caught and again once it's at rest. A change of show is 40 to 80.
+- **What it costs:** more of the page's own time than it should. A hold restyles the row's hundred elements, 8 to 19 ms with the processor slowed four times, as a flick is caught or a slow slide let go, and again after. In
+  `check-hub-channels.js --only=thumb` (eight slides, slowed four times, three runs each) styling came to 1.7 s against 0.9 before it, and layout 0.22 against 0.09. The row doesn't wait for any of it, the browser moves it; the page does. **To do:** hold for
+  a flick alone. (A first go at that put the row back a show as it came to rest: the stops were still the last show's when snapping came back on.)
 - **Checks:** `tests/hub-slide.test.js`; `check-poster-row.js`, real touches as quick as a thumb's (`browser.js` `finger().swipe`; a `drag` waits for the page at each move, so it's never a flick). Not tried on a real phone.

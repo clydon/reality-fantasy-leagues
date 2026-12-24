@@ -11,11 +11,12 @@
 //   tap        the fourth poster, tapped: there; tapped twice: there, and no further; right after a flick, a tap goes to the poster it was on
 //   picture    a swipe of the picture and the arrow keys take the row along; a change from there while a thumb's on the row waits for it
 //   wheel      across, it goes through the shows and comes to rest lined up
+//   keys       come to with Tab, each show's poster is whole in the row
 //   less       asked for less motion: the same shows, simply there
 //
 // Needs the app at BASE and its local database (AUTH_DATABASE_URL in .env.local); a production build shows more (scripts/server/try-release.sh). Brings
-// up streaming-fixture.js's couch (zt_nd_alex: seven shows, two of them finished and one that isn't theirs, set apart) with Channels on, and takes it
-// down again (--keep: leaves it). It touches zt_nd_ people and zt- shows only. --cpu: the processor that many times slower. Exit 1 on a failure.
+// up streaming-fixture.js's couch (zt_nd_alex: four shows, then three that only the others watch, set apart, and one finished) with Channels on, and
+// takes it down again (--keep: leaves it). It touches zt_nd_ people and zt- shows only. --cpu: the processor that many times slower. Exit 1 on a failure.
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
@@ -275,6 +276,26 @@ const PARTS = {
     }
     const s = await p.rested();
     check(s.on >= 1 && lined(s, s.on), `two fingers across on a trackpad: ${s.on} shows on, lined up`, s);
+  },
+
+  keys: async (p) => {
+    await p.from(0);
+    await p.page.locator("[data-tile]").first().focus();
+    const [seen, cut] = [[], []];
+    for (let k = 0; k < 12; k++) {
+      await p.page.keyboard.press("Tab");
+      await p.page.waitForTimeout(400);
+      const at = await p.page.evaluate(() => {
+        const [e, row] = [document.activeElement, document.querySelector("[data-row]")];
+        if (!e.matches('[data-tile]:not([data-tile="finished"])')) return null;
+        const [a, b] = [e, row].map((x) => x.getBoundingClientRect());
+        return { what: e.innerText.replace(/\s+/g, " ").trim(), whole: a.left >= b.left - 1 && a.right <= b.right + 1 };
+      });
+      if (!at) break;
+      seen.push(at.what);
+      if (!at.whole) cut.push(at.what);
+    }
+    check(seen.length === (await p.now()).n - 1 && !cut.length, `come to with Tab, each of the ${seen.length} after the first is whole in the row`, { seen, cut });
   },
 };
 
