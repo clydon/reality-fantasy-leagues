@@ -295,7 +295,7 @@ The last three are mended in piece 0, below.
 |---|---|---|
 | **0** | the mends in 14 | everybody's |
 | **1** | How you're doing with your own faces, a friend's one line, nobody yet, What's on, Start a game (8), one plate | a show no two of you are in a game on |
-| **2** | the table, everybody's faces under each game, You and a friend | the rest, and today's cards come out |
+| **2** | the table, everybody's faces under each game, You and a friend | the rest; today's cards came out |
 | **3** | How Ep 5 went, and its door | |
 | **4** | All season, its door, finished games | |
 | **5** | the night's card; the first "I'm in" plans the night | |
@@ -309,6 +309,15 @@ The last three are mended in piece 0, below.
 - **Start a game keeps the height of its longest list,** so How long stays under your finger as you change it (the league's too).
 - **"All set for Ep 5"** keeps who starts, as today. It and what the maker has to do stand on the page's own edges here.
 - **A link that names a game** goes to that game's page.
+
+**Piece 2** (Dec 24): the table is the league's own component given a place for a number (`how-were-doing.tsx`), and You and a friend the league's page of two; `our-game.tsx` is a game with everybody's faces under it (B). A friend's place, number, people and night are worked out on your phone from the one read you already have (`asSeat`), and the tests hold them against that friend's own phone in every kind of game there is. Today's cards came out with it (`games-list.tsx`, `game-lines.tsx`); the card itself is the games launcher's now (`board.tsx` GameCard). Where it isn't the drawing:
+
+- **How far apart is said of every game,** not only of the ones whose words already had it: a run says "1 behind Riley" beside its name, where the page has always said "4 episodes survived". Head to head keeps its own, the record and who's next.
+- **Your own line opens nothing yet.** It's All season's way in (piece 4), so it has no arrow till there's something behind it; the two doors under the table wait for pieces 3 and 4 the same way.
+- **A game you could still join** is said once, on its own line with Join, and never a second time with faces under it.
+- **A finished game's line** says who won and by how much ("You won by 44 points", "Sam won with 3 right in a row"), in the finished games' own words; all of you against the show, how that went.
+- **Under 330** "Seen Ep 4" takes two short lines: on one it ran into the first number.
+- **You and a friend with one game between you** says "You lead by 3 points"; with several, "You by 3 points" under each.
 
 ---
 

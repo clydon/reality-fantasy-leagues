@@ -37,7 +37,7 @@ const PAGES = {
   where: { at: (w) => `/show/${w.seasonId}/tonight`, ready: "[data-a2-couch], [data-mark-door]", steps: ["button[data-a2-couch], [data-mark-door]"], of: "[role=dialog]" },
   games: { at: (w) => `/show/${w.seasonId}/games`, ready: "main" },
   face: { at: (w) => `/show/${w.seasonId}/cast?who=${encodeURIComponent(arg("face", SET.face_))}`, ready: "[data-face-card]", of: "[data-face-card]" },
-  start: { at: (w) => `/show/${w.seasonId}/games`, ready: "main", steps: ["[data-start-row=start]"], of: "[role=dialog]" },
+  start: { at: (w) => `/show/${w.seasonId}/games`, ready: "main", steps: ["[data-start-a-game]"], of: "[role=dialog]" },
   lineup: { at: (w) => `/show/${w.seasonId}/game/${w.leagues.lineup}`, ready: "[data-game-page]" },
   outlast: { at: (w) => `/show/${w.seasonId}/game/${w.leagues.outlast}`, ready: "[data-game-page]" },
   how: { at: (w) => `/show/${w.seasonId}/games?page=how-it-works`, ready: "[data-how]", of: "[data-how]" },

@@ -37,6 +37,7 @@ const path = require("path");
 const { Pool } = require("pg");
 const { open } = require("./browser");
 const fixture = require("./new-fixture");
+const Show = require("./show-tab");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-new-show runs against a local database only");
@@ -325,22 +326,22 @@ function check(ok, what, detail = "") {
     // ---- Games ----
     await part("Games", async () => {
       await tabTo("Games");
-      // No dock on Games (2026-10-31): each game's card under its name says your move (your-move.ts).
+      // What's due is over it (strip.tsx), then all of us (us/tab.tsx): a line a person, and everybody's faces under each game.
       check((await page.locator(".nd-dock").count()) === 0, "no dock on Games");
-      check((await page.locator("[data-game-card] [data-card-move-row]").count()) >= 2, "your move on its game's card", `${await page.locator("[data-game-card] [data-card-move-row]").count()}`);
-      check((await page.locator("[data-game-card]").count()) === 3 && (await page.locator("[data-game-card] [data-place-chip]").count()) === 3, "a card per game, with your real place");
-      // A card's night, one tap open, has everyone.
-      const lineupCard = page.locator(`[data-game-card="${lineupGame.leagueId}"]`);
-      await lineupCard.locator("[data-board-toggle]").click();
-      check((await lineupCard.locator("[data-board-standing]").count()) === 4, "four people in its standings", `${await lineupCard.locator("[data-board-standing]").count()}`);
+      check((await page.locator("[data-doing-row]").count()) === 4, "How we're doing: a line for each of the four", `${await page.locator("[data-doing-row]").count()}`);
+      const places = await page.locator("[data-doing-row][data-you] [data-doing-cell]").evaluateAll((xs) => xs.map((x) => x.getAttribute("aria-label")));
+      check(places.length === 3 && places.every((x) => /: (\d+(st|nd|rd|th)|Level|Out|none)\b/.test(x)), "your place in each of the three games", places.join(" | "));
+      const line = Show.game(page, lineupGame.leagueId);
+      check((await line.locator("[data-our-line]").count()) === 4, "everybody's people under the lineup's name", `${await line.locator("[data-our-line]").count()}`);
       await fits("Games");
       await shoot("games");
-      await lineupCard.locator('[data-board-standing="riley"]').click();
-      await dialog().getByText(/riley/i).first().waitFor();
-      await page.waitForTimeout(500);
-      check(true, "a standings row opens that person's sheet");
-      await page.screenshot({ path: path.join(out, "player-sheet.png") });
-      await closeSheet();
+      await page.locator("[data-doing-open]").filter({ hasText: /riley/i }).click();
+      await page.locator("[data-pair]").waitFor();
+      await page.waitForTimeout(700);
+      check(/Ahead in|points|Level/.test(await page.locator("[data-pair]").innerText()), "a tap on somebody is the two of you, game by game");
+      await page.screenshot({ path: path.join(out, "you-and-riley.png") });
+      await page.goBack();
+      await page.waitForTimeout(700);
     });
 
     await part("a game's rules", async () => {
@@ -410,8 +411,8 @@ function check(ok, what, detail = "") {
       // The moves that wait on it are said over his games, with when they're due.
       await s.page.goto(`${BASE}/show/${sid}/games`, { waitUntil: "networkidle" });
       await s.page.locator("[data-games-stakes]").waitFor({ timeout: 30_000 }).catch(() => {});
-      const samWait = ((await s.page.locator("[data-whats-on]").textContent().catch(() => "")) || "").replace(/\s+/g, " ");
-      check(/Your next moves open once you've seen Ep 4/.test(samWait) && /Choose any replacements by/.test(samWait), "sam's moves wait on seeing Episode 4, said over his games", samWait.slice(0, 300));
+      const samWait = ((await s.page.locator("[data-show-us]").textContent().catch(() => "")) || "").replace(/\s+/g, " ");
+      check(/Your next moves open once you.ve seen Ep 4/.test(samWait) && /Choose any replacements by/.test(samWait), "sam's moves wait on seeing Episode 4, said over his games", samWait.slice(0, 300));
       await s.page.screenshot({ path: path.join(out, "moves-reveal-first-games.png") });
       await s.close();
       closers.pop();
@@ -469,7 +470,7 @@ function check(ok, what, detail = "") {
       await page.locator("[data-tab=games]").waitFor({ timeout: 30_000 });
       await page.waitForTimeout(600);
       check((await page.locator("[data-nobody-plays]").count()) === 1 && (await page.locator("[data-start-a-game]").isVisible()), "a show nobody plays: that, who watches it, and Start a game, in place of the cards");
-      check((await page.locator(".nd-dock").count()) === 0 && (await page.locator("[data-game-card]").count()) === 0, "no cards and no dock there");
+      check((await page.locator(".nd-dock").count()) === 0 && (await page.locator("[data-doing-row]").count()) === 0, "no table and no dock there");
       await fits("Games, a show you don't play");
       await page.screenshot({ path: path.join(out, "games-not-playing.png") });
       // How it works for a show nobody here plays: the season's own rulebook.

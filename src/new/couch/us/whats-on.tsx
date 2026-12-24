@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { ChevronRight, Plus } from "lucide-react";
 import { Pictogram } from "../gallery-bold/icons";
 import { NavLink } from "../../nav";
@@ -25,11 +25,15 @@ export interface OnLine {
   onLeave?: () => void;
   /** What stands at its end instead of the arrow (Join, Show). */
   end?: ReactNode;
+  /** Its line whole, where it's more than a line (a show's, with everybody's faces under its name): drawn as it's handed over. */
+  whole?: ReactNode;
 }
 export interface OnGroup {
   key: string;
   /** "Tonight", "This week", "All season". */
   label: string;
+  /** At the label's end: what the numbers down that side are ("Ep 5"). */
+  aside?: ReactNode;
   lines: OnLine[];
 }
 
@@ -111,10 +115,11 @@ export function WhatsOn({ title = "What’s on", groups, lead, empty, onStart, f
           <div className="overflow-hidden rounded-[4px] bg-card [&>*:first-child]:border-t-0">
             {some.map((g, i) => (
               <div key={g.key} data-on-group={g.key}>
-                <h3 className={`type-label bg-foreground/[0.04] px-3.5 py-2 text-muted-foreground ${i ? "border-t border-border" : ""}`}>{g.label}</h3>
-                {g.lines.map((x) => (
-                  <GameLine key={x.id} x={x} />
-                ))}
+                <h3 className={`type-label flex items-baseline justify-between gap-3 bg-foreground/[0.04] px-3.5 py-2 text-muted-foreground ${i ? "border-t border-border" : ""}`}>
+                  {g.label}
+                  {g.aside && <span className="text-badge normal-case tracking-normal">{g.aside}</span>}
+                </h3>
+                {g.lines.map((x) => (x.whole ? <Fragment key={x.id}>{x.whole}</Fragment> : <GameLine key={x.id} x={x} />))}
               </div>
             ))}
             {foot}

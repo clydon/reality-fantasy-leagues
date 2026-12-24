@@ -6,11 +6,11 @@ import { Hearts } from "../ui/hearts";
 import { epName } from "@/lib/game/show-words";
 import { glanceOf, num, plural, rec, recordWords, type GlanceM, type GPerson } from "@/lib/game/glance";
 import type { GameView } from "@/lib/game/game-view";
-import { amountOf, cardWords, finaleTimesOf, glanceHow, glanceLead, glanceLife, isSeasonWinner, leadOf, matchOf, placeWords, togetherWords, type LeadIn } from "@/lib/game/modules";
+import { amountOf, cardWords, finaleTimesOf, glanceEnd, glanceLead, glanceLife, isSeasonWinner, leadOf, matchOf, placeWords, togetherWords, type LeadIn } from "@/lib/game/modules";
 import { headLine } from "@/lib/game/page-parts";
 import { finishWords, howWonWords, lastedWords, poolSeatsOf } from "@/lib/game/pool-words";
 import { lockTime } from "../clock";
-import { backstage, couches, draftAct, gamesApi, useAfterCouch, useAfterReveal, type DraftGame, type JoinGame } from "../data";
+import { backstage, draftAct, gamesApi, useAfterCouch, useAfterReveal, type DraftGame } from "../data";
 import { toast } from "../ui/toast";
 import { useAction } from "../ui/busy";
 import { NavLink, useNav } from "../nav";
@@ -59,9 +59,7 @@ const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 function finishOf(show: ShowData, g: GameView, gl: GlanceM, won: boolean, said: string, unit: LeadIn["unit"], byTotal: boolean): string {
   const you = gl.you;
   const alone = g.table.length === 1;
-  const sideOf = (id: string) => g.teams?.teams.find((t) => t.members.includes(id))?.id ?? null;
-  const how = glanceHow(gl, g);
-  const together = togetherWords({ how, alone: g.table.length === 1, coop: g.coop, teams: g.teams?.set ? gl.byPlace.map((p) => ({ name: p.name, place: p.place, side: sideOf(p.playerId), you: p.you })) : null });
+  const { how, together } = glanceEnd(gl, g);
   if (together) return together;
   const pool = g.table.some((r) => r.lives !== undefined) ? poolSeatsOf(g) : null;
   const me = pool?.find((x) => x.you);
@@ -283,7 +281,7 @@ function Moved({ by }: { by: number }) {
   );
 }
 
-/** A game as one line of a list (game-lines.tsx): its place, how it stands, what its last episode gave, from the card's own reading. */
+/** A game as one line of a list (a show's Games tab: us/solo.tsx, us/our-game.tsx): its place, how it stands, what its last episode gave, from the card's own reading. */
 export function gameLine(show: ShowData, g: GameView, drafting: boolean) {
   const ctx = { next: show.upNext?.number ?? null, watcher: false };
   const all = glanceOf(g, ctx);
@@ -530,50 +528,6 @@ function BringBack({ g, seasonId, couchId }: { g: GameView; seasonId: string; co
   return (
     <button type="button" data-archived={g.leagueId} data-unarchive={g.leagueId} aria-disabled={state !== "idle" || undefined} onClick={() => void back()} className={moveButton(false)}>
       {state === "idle" ? "Bring it back" : "Bringing it back…"}
-    </button>
-  );
-}
-
-/** A couch game's way in on a watcher's card (the mock's "Join from Ep 9"): Join (today's join sheet), Ask, or Asked (a tap takes the
- *  request back); nothing for a game nobody new can join. `from`: the episode a new player starts from, when there's one to say. */
-export function JoinChip({ couchId, g, from, onJoin }: { couchId: string; g: JoinGame; from: string | null; onJoin: (g: JoinGame) => void }) {
-  const after = useAfterCouch();
-  const [busy, setBusy] = useState(false);
-  const runner = g.runners[0] ?? "whoever runs it";
-  const act = async (fn: () => Promise<unknown>, said: string) => {
-    setBusy(true);
-    try {
-      await fn();
-      await after();
-      toast(said);
-    } catch (e) {
-      toast.quiet((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-  const CHIP = "nd-press inline-flex h-11 flex-none items-center gap-1.5 whitespace-nowrap rounded-[3px] bg-secondary px-3 text-body-small font-bold disabled:opacity-60";
-  if (g.you?.playing || g.ended || g.mode === "locked") return null;
-  // Down to the finale (JoinGame.lateFrom, lane 1 part 7): no live start can matter, so never "Join from Ep 13". A shared game still
-  // takes someone catching up from its start (the sheet offers it); a game of its own teams is too late, so no way in is offered.
-  const late = !g.ownPace && g.lateFrom != null && g.underway && g.latest + 1 >= g.lateFrom;
-  if (late && !g.shared) return null;
-  if (g.mode === "open" || g.you?.letIn)
-    return (
-      <button type="button" data-card-join={g.leagueId} onClick={() => onJoin(g)} className={CHIP}>
-        {from && !late ? `Join from ${from}` : "Join"}
-      </button>
-    );
-  if (g.you?.asked)
-    return (
-      <button type="button" data-asked disabled={busy} aria-label={`Asked ${runner}. Tap to take the request back`} onClick={() => act(() => couches.withdraw(couchId, g.leagueId), "Request taken back")} className={`${CHIP} text-muted-foreground`}>
-        <Check className="size-4 text-good" strokeWidth={3} aria-hidden />
-        Asked
-      </button>
-    );
-  return (
-    <button type="button" data-ask-button disabled={busy} onClick={() => act(() => couches.ask(couchId, g.leagueId), `Request sent to ${runner}`)} className={CHIP}>
-      Ask to join
     </button>
   );
 }

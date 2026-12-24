@@ -32,7 +32,7 @@ export function ownLine(show: ShowData, g: GameView) {
   // (No place where the game has none to say: calls that only the finale settles, or nobody else in it.)
   const place = gl.you && l.chip ? soloPlace(g, { place: gl.you.place, out: gl.you.out }, ordinal) : null;
   const number = place && numberWords(gl, g);
-  return { place, n: gl.you?.place ?? 999, says: number || l.fact, apart: number ? apartIn(l.fact) : null, night: l.over ? null : l.night, held: on.you ? heldBy(on, on.you) : [], on };
+  return { place, n: gl.you?.place ?? 999, says: number || l.fact, cell: place && numberWords(gl, g, true), apart: number ? apartIn(l.fact) : null, night: l.over ? null : l.night, held: on.you ? heldBy(on, on.you) : [], on };
 }
 export type OwnLine = ReturnType<typeof ownLine>;
 
@@ -52,8 +52,8 @@ const YourNumber = ({ says, apart }: { says: string; apart: string }) => (
   </span>
 );
 
-/** `ep`: the last episode you've seen. */
-export function Solo({ show, games, ep }: { show: ShowData; games: { g: GameView; name: string }[]; ep: number | null }) {
+/** `ep`: the last episode you've seen. `under`: there's a table of all of us over it, so it says whose these are. */
+export function Solo({ show, games, ep, under }: { show: ShowData; games: { g: GameView; name: string }[]; ep: number | null; under: boolean }) {
   const seasonId = show.header?.seasonId ?? "";
   const xs = bestFirst(games.map((x) => ({ ...x, ...ownLine(show, x.g) })));
   const firsts = firstsSay(xs.map((x) => x.place));
@@ -61,7 +61,7 @@ export function Solo({ show, games, ep }: { show: ShowData; games: { g: GameView
     <div data-solo={xs.length} className="overflow-hidden rounded-[4px] bg-card">
       <div className={`${GRID} min-h-10 px-3.5 py-1.5 text-badge font-semibold text-muted-foreground`}>
         <span className="leading-tight">
-          {firsts && <span data-solo-firsts className="text-detail text-foreground">{firsts}</span>}
+          {under ? "You and the bots" : firsts && <span data-solo-firsts className="text-detail text-foreground">{firsts}</span>}
           {xs.length > 1 && <span className="mt-0.5 block font-normal">Best first</span>}
         </span>
         <span className="whitespace-nowrap text-right">{ep ? epName(show.words, ep, "short") : ""}</span>

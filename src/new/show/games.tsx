@@ -1,6 +1,5 @@
 "use client";
 
-import { ShowGames } from "./games-list";
 import { LookProvider, usePeopleLook } from "./people-look";
 import { epName } from "@/lib/game/show-words";
 import { andList } from "@/lib/game/modules";
@@ -40,7 +39,8 @@ import { oneGame } from "./this-week";
 import { LaunchRow, WhatsOn } from "./whats-on";
 import { countedYet, latestSeen, lengthOf, lineFor, yourLine } from "./night";
 import { nightRowOf } from "@/lib/game/night-rows";
-import { AloneTab, isAloneTab } from "./us/tab";
+import { UsTab } from "./us/tab";
+import { anyShared } from "@/lib/game/show-us";
 import { seasonTail } from "@/lib/game/season-name.js";
 
 // Games (the mock's show.js tabStandings, gamestab.js, rulebook.js rbHowRow): the way into games since 2026-11-21
@@ -56,8 +56,8 @@ import { seasonTail } from "@/lib/game/season-name.js";
 // game's line on Tonight or an episode page lands here (?game=<id>&ep=N), on that game's table. Your move in each game is a card
 // under its name (the user, 2026-10-31: your-move.ts): what you've set or what's due, the draft and the mid-season draft
 // included, one tap to Your moves on that game or to its page; a game that needs you gets a dot on its pill. No dock here.
-// Since Tonight A 2.0's part 3 (docs/design-round/tonight-a2/games-shape.md) a show's tab is one card a game (games-list.tsx ShowGames,
-// board.tsx GameCard); what's drawn here is a sport's tab, the read-only table and what both share.
+// A show's tab is about all of us since 2026-12-24 (us/tab.tsx UsTab; docs/design-round/show-games-tab-spec.md): how we're doing, a line a person, then
+// what's on. What's drawn here is a sport's tab, the read-only table and what both share.
 
 /** A game's line under its name: what it is, for a game the new design knows. */
 const lineOf = (g: GameView) => (isGameName(g.gameName) ? GAME_STYLE[g.gameName].line : g.name);
@@ -183,15 +183,15 @@ function YourGamesHere({ show }: { show: ShowData }) {
   // The cards' people, one colour each across the couch (people-look.tsx): the couch's games you don't play too (a watcher's cards).
   const watchOn = !sport && !!show.couch && !show.solo && !show.readOnly;
   const others = useCouchOthers(show.header?.seasonId ?? "", watchOn ? (show.couch?.id ?? null) : null, true);
-  // No two of us in a game together here: the tab drawn for that (us/tab.tsx).
-  const alone = isAloneTab(show.play, others.data, watchOn && others.isPending);
-  // A link that names a game (a push from before, a bookmark): there it opens nothing in place, so it's that game's own page.
+  // (Whether there's a table of us goes by the couch's games too, where none of yours says so: never one page, then the other.)
+  const waits = watchOn && others.isPending && !anyShared(show.play ?? []);
+  // A link that names a game (a push from before, a bookmark): nothing opens in place on a show's tab, so it's that game's own page.
   const nav = useNav();
   const seasonId = show.header?.seasonId;
   useEffect(() => {
-    if (alone && asked && seasonId) nav.replace(paths.gamePage(seasonId, asked));
+    if (!sport && asked && seasonId) nav.replace(paths.gamePage(seasonId, asked));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once a link, wherever `nav` is made
-  }, [alone, asked, seasonId]);
+  }, [sport, asked, seasonId]);
   const look = usePeopleLook([...(show.play ?? []), ...(others.data?.games ?? [])].flatMap((g) => g.table.map((r) => ({ id: r.userId ?? r.playerId, name: r.name }))));
   return (
     <LookProvider look={look}>
@@ -208,13 +208,10 @@ function YourGamesHere({ show }: { show: ShowData }) {
                 <LongRow key={g.leagueId} show={show} g={g} name={g.solo === "public" ? "Everyone" : g.name?.trim() || g.gameName} move={moves.get(g.leagueId)?.[0] ?? null} draft={draftOf(g)} />
               )}
             />
-          ) : alone === undefined ? (
-            // (Which of the two it is goes by the couch's games too: never one, then the other.)
+          ) : waits ? (
             <div aria-busy className="mx-4 mt-4 h-72 animate-pulse rounded-[4px] bg-card" />
-          ) : alone ? (
-            <AloneTab show={show} others={others.data?.games ?? []} drafts={drafts} extras={<ThisWeek show={show} bare />} />
           ) : (
-            <ShowGames key={asked ?? ""} show={show} moves={moves} drafts={drafts} extras={<ThisWeek show={show} bare />} open={people.open} asked={{ game: asked, ep: askedEp }} />
+            <UsTab show={show} others={others.data?.games ?? []} drafts={drafts} extras={<ThisWeek show={show} bare />} />
           )
         ) : (
           <div aria-busy className="mx-4 mt-4 h-72 animate-pulse rounded-[4px] bg-card" />
@@ -224,7 +221,7 @@ function YourGamesHere({ show }: { show: ShowData }) {
       )}
       {/* On your own (step 9 part 3): the season's public pool and your practice couch, when you're solo. */}
       {show.solo && <SoloGames show={show} />}
-      {show.ready && <HowRow show={show} name={(show.header?.show.name ?? "this show").replace(/\s*\([^)]*\)\s*$/, "")} quiet={!sport && launcher && !!alone} />}
+      {show.ready && <HowRow show={show} name={(show.header?.show.name ?? "this show").replace(/\s*\([^)]*\)\s*$/, "")} quiet={!sport && launcher} />}
       {people.sheets}
       <RulesSheet game={rules} play={show.play ?? []} onGame={setRules} waivers={wv.data?.games ?? []} />
     </LookProvider>

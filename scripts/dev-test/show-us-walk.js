@@ -1,10 +1,16 @@
-// Dev-only check: a show's Games tab where no two of us are in a game together (docs/design-round/show-games-tab-spec.md; src/new/show/us/), walked in a
-// browser on this checkout's source (page-here.js: no build, no `next dev`), on show-games-world.js's made-up couches:
+// Dev-only check: a show's Games tab (docs/design-round/show-games-tab-spec.md; src/new/show/us/), walked in a browser on this checkout's source
+// (page-here.js: no build, no `next dev`), on show-games-world.js's made-up couches:
+//   friends  three of us, three games: a line a person and their place in each, everybody's faces under each game, a tap on a friend, on a place, on a game
+//   behind   the same, as Sam, who's an episode behind: as of there
+//   watcher  the same, as Casey, who plays none of it: the table without her
+//   one      one game, the two of us: what the last episode gave each, then the place; and the page of two is that game's own numbers
+//   bots     one game with a friend and nine against bots: both lists
+//   over     the season's finished: who won each
+//   wide, wideone   the two of those at 320, 360 and 412
 //   alone    ten games of hers against bots, three episodes in of eight: How you're doing, the plate and what follows it, every line's page and Back
 //   friend   the same couch, as a friend who plays none: one line for all ten, and their names
 //   alone1   one game against bots
 //   none     nobody plays yet
-//   bots     the same ten, one of them with a friend in it: the tab is as it was
 //   start    Start a game, by how long, to the app's own card
 //   narrow   320, 360 and 412: nothing cut, nothing too small to tap
 //
@@ -99,6 +105,18 @@ const cut = (p) =>
       if (text && !e.closest("[class*='overflow-x-auto']") && (r.right > innerWidth + 1 || r.left < -1)) out.push(`past the edge: "${text}"`);
       if (e.matches("button, a[href]") && !e.matches("[tabindex='-1']") && (r.height < 40 || r.width < 36)) out.push(`small: ${Math.round(r.width)} by ${Math.round(r.height)} "${(e.getAttribute("aria-label") ?? e.textContent).trim().slice(0, 40)}"`);
     }
+    // Two people's words, or a name and a number, with no room between them ("Seen Ep 422 points").
+    for (const row of up?.querySelectorAll("[data-doing-row], [data-our-game], [data-own-game], [data-pair-game]") ?? []) {
+      const walk = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+      const xs = [];
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        if (!n.textContent.trim() || n.parentElement.closest(".sr-only")) continue;
+        const r = document.createRange();
+        r.selectNodeContents(n);
+        for (const b of r.getClientRects()) if (b.width > 1) xs.push({ t: n.textContent.trim(), in: n.parentElement.closest("button, span[role=img], [data-doing-name]") ?? n.parentElement, b });
+      }
+      for (const a of xs) for (const c of xs) if (a.in !== c.in && !/^·/.test(c.t) && a.b.left < c.b.left && Math.min(a.b.bottom, c.b.bottom) - Math.max(a.b.top, c.b.top) > 5 && c.b.left - a.b.right < 4) out.push(`touching: "${a.t}" and "${c.t}"`);
+    }
     return [...new Set(out)];
   });
 /** The games whose line has room for how far ahead or behind: "Outlast: 1 behind". The rest have it out of sight, whole. */
@@ -183,11 +201,126 @@ async function none() {
   await whole(p, "none-1");
   await p.close();
 }
+/** The table as it reads: a line a person, their place and what's under it in each column. */
+const tableOf = (p) =>
+  p.page.evaluate(() => [...document.querySelectorAll("[data-doing-row]")].map((r) => `${r.querySelector("[data-doing-name]").textContent.trim()}${r.querySelector("[data-doing-name]").nextElementSibling ? ` (${r.querySelector("[data-doing-name]").nextElementSibling.textContent.trim()})` : ""}: ${[...r.querySelectorAll("[data-doing-cell]")].map((c) => c.getAttribute("aria-label").split(": ").slice(1).join(": ")).join(" | ")}`));
+const gamesOf = (p) => p.page.evaluate(() => [...document.querySelectorAll("[data-our-game]")].map((g) => `${g.querySelector("b").textContent}: ${g.querySelector("[data-our-stands]").textContent} [${[...g.querySelectorAll("[data-our-line]")].map((l) => l.querySelectorAll("[data-hands] > span").length).join(",")}]`));
+const say = (xs) => xs.forEach((x) => console.log(`       ${x}`));
+
+async function friends() {
+  const p = await as("friends", "jordan");
+  await p.tab();
+  const t = await tableOf(p);
+  say(t);
+  ok(t.length === 3 && /^You: 1st/.test(t[0]) && t.some((x) => /^Sam \(Seen Ep\s4\)/.test(x)), "a line a person, whoever's first in the most of them at the top; a friend who's behind says so", t);
+  const g = await gamesOf(p);
+  say(g);
+  ok(g.length === 3 && g.every((x) => /\[\d+,\d+,\d+\]$/.test(x)), "our three games, everybody's faces under each", g);
+  await shot(p, "friends-1");
+  console.log(`     ${await whole(p, "friends-2-whole")} px long at 390`);
+  ok(!(await cut(p)).length, "nothing cut at 390", (await cut(p)).join("; "));
+  // A tap on a friend is the two of you.
+  await p.page.locator('[data-doing-open]').filter({ hasText: "Riley" }).click();
+  await p.page.waitForSelector("[data-pair]");
+  await p.page.waitForTimeout(700);
+  const two = await p.words("[data-pair]");
+  ok(/Ahead in/.test(two) && /Where you’re ahead/.test(two) && /Where Riley’s ahead/.test(two) && /Episode by episode/i.test(two), "a tap on Riley: the two of you, game by game", two.slice(0, 300));
+  await shot(p, "friends-3-pair");
+  await p.page.locator("[data-pair-night]").scrollIntoViewIfNeeded();
+  await p.page.click('[data-pair-night] [data-step="before"]');
+  await p.page.waitForTimeout(400);
+  ok(/Episode 4/.test(await p.words("[data-pair-night] [data-step-at]")), "and any episode's nights, side by side");
+  await shot(p, "friends-4-pair-nights");
+  ok(!(await cut(p)).length, "nothing cut on it", (await cut(p)).join("; "));
+  await p.page.evaluate(() => history.back());
+  await p.page.waitForTimeout(900);
+  ok(!(await p.page.locator("[data-pair]").count()) || !(await p.page.locator("[data-pair]").isVisible()), "Back is the tab");
+  // A place, and a game: that game's page.
+  await p.page.locator("[data-doing-row]").nth(1).locator("[data-doing-cell]").nth(1).click();
+  await p.page.waitForFunction(() => /\/game\//.test(location.pathname), null, { timeout: 30000 });
+  ok(true, "a tap on a place is that game's page");
+  await p.page.evaluate(() => history.back());
+  await p.page.waitForSelector("[data-our-game]");
+  await p.settled();
+  await p.page.locator("[data-our-game]").nth(1).click();
+  await p.page.waitForFunction(() => /\/game\//.test(location.pathname), null, { timeout: 30000 });
+  ok(true, "and so is one anywhere on a game");
+  await p.close();
+}
+async function behind() {
+  const p = await as("friends", "alex");
+  await p.tab();
+  const t = await tableOf(p);
+  say(t);
+  ok(/After Episode 4/.test(await p.words("[data-doing]")) && !t.some((x) => /Seen Ep/.test(x)), "an episode behind: as of there, and nothing says who's further on", t);
+  say(await gamesOf(p));
+  await whole(p, "behind-1");
+  await p.close();
+}
+async function watcher() {
+  const p = await as("friends", "casey");
+  await p.tab();
+  const t = await tableOf(p);
+  say(t);
+  ok(t.length === 3 && !t.some((x) => /^(You|Casey)/.test(x)), "somebody in none of them: the table without her", t);
+  await whole(p, "watcher-1");
+  await p.close();
+}
+async function one() {
+  const p = await as("one", "jordan");
+  await p.tab();
+  const t = await tableOf(p);
+  say(t);
+  ok(t.length === 2 && t.every((x) => x.split("|").length === 2), "one game together: what the last episode gave each of you, then your place", t);
+  await whole(p, "one-1");
+  await p.page.locator("[data-doing-open]").first().click();
+  await p.page.waitForSelector("[data-pair]");
+  await p.page.waitForTimeout(700);
+  ok(!/Ahead in/.test(await p.words("[data-pair]")), "the two of you is that game's own numbers", (await p.words("[data-pair]")).slice(0, 200));
+  await shot(p, "one-2-pair");
+  await p.close();
+}
 async function bots() {
   const p = await as("bots", "jordan");
   await p.tab();
-  ok(!(await p.page.locator("[data-show-us]").count()), "a game with a friend in it: the tab is as it was");
+  if (!(await p.page.locator("[data-ours]").count())) {
+    // (Till piece 2 is in: today's cards.)
+    ok(!(await p.page.locator("[data-show-us]").count()), "a game with a friend in it: the tab is as it was");
+    return p.close();
+  }
+  say(await tableOf(p));
+  const xs = await linesOf(p);
+  ok(xs.length === 9 && /You and the bots/.test(await p.words("[data-solo]")), "the one you share in the table, and the nine you don't in a list of their own", xs);
+  say(await gamesOf(p));
+  await shot(p, "bots-1");
+  console.log(`     ${await whole(p, "bots-2-whole")} px long at 390`);
+  ok(!(await cut(p)).length, "nothing cut at 390", (await cut(p)).join("; "));
+  await p.page.locator("[data-doing-open]").first().click();
+  await p.page.waitForSelector("[data-pair]");
+  await p.page.waitForTimeout(700);
+  ok(/Your other 9 games here are against bots/.test(await p.words("[data-pair]")), "your others are said in a line on the page of two", (await p.words("[data-pair]")).slice(-200));
+  await shot(p, "bots-3-pair");
   await p.close();
+}
+async function over() {
+  const p = await as("over", "jordan");
+  await p.tab();
+  const t = await tableOf(p);
+  say(t);
+  ok(/How we did/i.test(await p.words("[data-doing]")) && t.some((x) => /Won/.test(x)) && /What we played/i.test(await p.words("body")), "the season's over: how we did, and who won each", t);
+  say(await gamesOf(p));
+  await whole(p, "over-1");
+  await p.close();
+}
+async function wide(couch) {
+  for (const width of [320, 360, 412]) {
+    const p = await as(couch, "jordan", width);
+    await p.tab();
+    const bad = await cut(p);
+    ok(!bad.length, `${couch} at ${width}: nothing cut, nothing too small`, bad.join("; "));
+    await whole(p, `wide-${couch}-${width}`);
+    await p.close();
+  }
 }
 async function start() {
   const p = await as("alone1", "jordan");
@@ -240,7 +373,7 @@ async function narrow() {
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
-  const all = { alone: ["alone", alone], friend: ["alone", friend], narrow: ["alone", narrow], alone1: ["alone1", alone1], start: ["alone1", start], none: ["none", none], bots: ["bots", bots] };
+  const all = { alone: ["alone", alone], friend: ["alone", friend], narrow: ["alone", narrow], alone1: ["alone1", alone1], start: ["alone1", start], none: ["none", none], bots: ["bots", bots], friends: ["friends", friends], behind: ["friends", behind], watcher: ["friends", watcher], wide: ["friends", () => wide("friends")], one: ["one", one], wideone: ["one", () => wide("one")], over: ["over", over] };
   const asked = arg("scenes") ? arg("scenes").split(",") : Object.keys(all);
   let kid = null, on = null;
   setTimeout(() => (console.log("out of time"), kid?.kill(), process.exit(1)), Number(arg("max-minutes", "12")) * 60000).unref();

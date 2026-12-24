@@ -47,6 +47,19 @@ test("how far apart, in a game's own words and with nobody's name", () => {
   assert.deepEqual(["2 points · with Max", "6 episodes survived", "1 win, 3 losses, 3 ties · Ivy next", "Your pick to win: Kirby · still in", ""].map(U.apartIn), [null, null, null, null, null]);
 });
 
+test("how you stand in one of ours, beside its name: whose way, and a bot as what it is", () => {
+  const t = [{ name: "Riley", bot: false }, { name: "Max", bot: true }, { name: "Ivy", bot: true }];
+  assert.deepEqual(["33 points · 12.5 ahead of Riley", "150 points · 4 behind Max", "32 points · 4 behind Riley in 3rd", "29 points · 1 behind 2nd", "2 points · with Riley", "2 points · with Max", "2 points · with Riley and Max"].map((f) => U.apartFrom(f, t)), [
+    "12.5 ahead of Riley", "4 behind Max, a bot", "4 behind Riley", "1 behind 2nd", "Level with Riley", "Level with Max, a bot", "Level with Riley and Max",
+  ]);
+  assert.deepEqual(["6 episodes survived", "1 win, 3 losses · Ivy next"].map((f) => U.apartFrom(f, t)), [null, null]);
+});
+
+test("how far apart the two of you are, by the game's own measure", () => {
+  const w = (value, a, b, lives = [null, null]) => U.gapWords(value, { value: a, lives: lives[0] }, { value: b, lives: lives[1] });
+  assert.deepEqual([w("total", 13, 12), w("total", 9.5, 12), w("streak", 5, 3), w("record", 3, 2), w("record", 2.5, 2), w("worth", 31, 27), w("lines", 2, 1), w("total", 7, 7), w("streak", 7, 7, [3, 1])], ["1 point", "2.5 points", "2", "1 win", null, "$4", "1 line", null, "2 lives"]);
+});
+
 test("whose people are whose: the lineup that played then who sat, a pool's picks so far, else the team with whoever's gone", () => {
   const cast = [{ id: "ann", out: 2, knocked: true }, { id: "bob", out: null }, { id: "win", out: 3, won: true, knocked: false }];
   const g = game([], { cast });
@@ -66,6 +79,48 @@ test("a friend's games against bots are theirs, together; not one with two of us
 
 test("how long each lasts", () => {
   assert.deepEqual([[6, 6], [4, 7], [4, 13], [1, null]].map(([from, to]) => U.lengthOf({ from, to }, 13)), ["night", "few", "season", "season"]);
+});
+
+// ---------- the table ----------
+
+/** A game by who's where: "you:1 riley:2 bot:1". */
+const at = (id, places, o = {}) =>
+  game(places.split(" ").map((x, i) => (([who, n]) => row({ playerId: `${id}${i}`, userId: who.startsWith("bot") ? null : who, name: who, you: who === "you", bot: who.startsWith("bot"), place: Number(n) }))(x.split(":"))), { leagueId: id, ...o });
+const ids = (xs) => xs.map((g) => g.leagueId).join(" ");
+
+test("our games: two of us or more, the most of us first, then the longest, then as they were started; three columns, the ones played last", () => {
+  const all = [at("short", "you:1 riley:2", { from: 4, to: 6, through: 5 }), at("mine", "you:1 bot:2"), at("long", "you:1 riley:2"), at("three", "you:1 riley:2 sam:3", { from: 5, to: 6, through: 5 }), at("draft", "you:1 riley:1", { drafting: true }), at("coop", "you:1 riley:1", { coop: {} }), at("later", "you:1 riley:1", { from: 6, through: 5 }), at("put away", "you:1 riley:2", { archived: true })];
+  const xs = U.ours(all);
+  assert.equal(ids(xs), "three long short");
+  assert.equal(ids(U.columns(xs)), "three long short");
+  const four = U.ours([at("a", "you:1 riley:2", { through: 6 }), at("b", "you:1 riley:2", { through: 3, to: 3 }), at("c", "you:1 riley:2", { through: 6 }), at("d", "you:1 riley:2", { through: 6, from: 2 })]);
+  assert.equal(ids(four), "a c d b");
+  assert.equal(ids(U.columns([...four].reverse())), "d c a", "the one that ended first goes, and the rest stay as they were");
+});
+
+test("down the table it's a medal table: alone in first, then 1sts, then 2nds; every game counts, on show or not; you before a friend on the same", () => {
+  const people = ["you", "riley", "sam", "mo"].map((id) => ({ id, name: id, you: id === "you" }));
+  const order = (...games) => U.inOrder(people, games).map((p) => p.id).join(" ");
+  assert.equal(order(at("a", "you:1 riley:2 sam:3"), at("b", "you:2 riley:1 sam:3"), at("c", "you:1 riley:3 sam:1")), "you riley sam", "Sam's 1st is shared: Riley's alone in one, and mo's in none");
+  assert.equal(order(at("a", "you:2 riley:1"), at("b", "you:1 riley:1 sam:1")), "riley you sam", "everybody level puts nobody ahead: Sam's in nothing else");
+  assert.equal(order(at("a", "you:1 riley:1 bot:3")), "you riley", "level all the way: you first");
+  assert.equal(order(at("a", "riley:1 sam:2")), "riley sam", "a table I'm not in");
+});
+
+test("a place with a bot over it says whose that is", () => {
+  const say = (places) => U.botsSay(at("g", places), "Couch Cup", nth, (r) => r.name);
+  assert.equal(say("you:1 riley:2 bot:3"), null);
+  assert.equal(say("you:2 riley:3 botMax:1"), "botMax, a bot, is 1st in Couch Cup.");
+  assert.equal(say("you:3 riley:4 botMax:1 botIvy:2"), "botMax and botIvy, both bots, are 1st and 2nd in Couch Cup.");
+  assert.equal(say("you:3 riley:4 botMax:1 botIvy:1"), "botMax and botIvy, both bots, are 1st in Couch Cup.");
+  assert.equal(say("riley:4 you:1 botA:2 botB:2 botC:2"), "Three bots are above riley in Couch Cup.");
+  assert.equal(say("you:1 riley:1 bot:1"), null, "everybody level: nobody's over anybody");
+});
+
+test("you and a friend, game by game: who's above whom, and what only one of you plays", () => {
+  const all = [at("solo", "you:3 bot:1 bot:2"), at("hers", "riley:1 sam:2"), at("a", "you:2 riley:1 sam:3"), at("b", "you:1 riley:2"), at("c", "you:1 riley:1 sam:3"), at("later", "you:1 riley:1", { from: 9, through: 5 })];
+  const p = U.pairOf(all, "you", "riley");
+  assert.deepEqual([p.you, p.them, p.level, p.onlyYou, p.onlyThem].map(ids), ["b", "a", "c", "solo", "hers"]);
 });
 
 // ---------- every kind of game ----------
@@ -93,6 +148,52 @@ test("each of the world's games has a line of its own: a place or a reason there
     assert.ok(x.says && !/undefined|null|NaN/.test(x.says), `${ids[i]}: "${x.says}"`);
     assert.ok(x.place ? /^(\d+(st|nd|rd|th)|Level|Out|Won)$/.test(x.place.word) : true, `${ids[i]}: ${JSON.stringify(x.place)}`);
     assert.ok(!x.place?.of || x.place.of === g.players, ids[i]);
+  }
+});
+
+test("a friend's number and night, read off your phone, are what theirs says", { timeout: 300000 }, () => {
+  const w = world();
+  const { ownLine } = jiti("../src/new/show/us/solo.tsx");
+  let n = 0;
+  for (const [id, g] of Object.entries(w.games)) {
+    const [mine, theirs] = [g.views.conor.game, g.views.riley.game];
+    if (mine.through !== theirs.through || !U.counting(mine)) continue;
+    const seat = mine.table.find((r) => r.userId === "riley")?.playerId;
+    if (!seat) continue;
+    const [a, b] = [ownLine(showOf([mine]), U.asSeat(mine, seat)), ownLine(showOf([theirs]), theirs)];
+    assert.deepEqual([a.place, a.says, a.night, a.held], [b.place, b.says, b.night, b.held], id);
+    n++;
+  }
+  assert.ok(n > 9, `${n} of them`);
+});
+
+test("beside a game two of us are in: how far apart, whatever it counts, and never only how you did", { timeout: 300000 }, () => {
+  const seat = (name, place, value, o = {}) => ({ name, place, value, lives: null, you: name === "You", bot: false, out: false, ...o });
+  const field = (...xs) => xs.map((x) => seat(...x));
+  assert.equal(U.apartOf("streak", field(["Riley", 1, 5], ["You", 2, 4], ["Sam", 3, 2])), "1 behind Riley");
+  assert.equal(U.apartOf("points", field(["You", 1, 22], ["Riley", 2, 21])), "1 ahead of Riley");
+  assert.equal(U.apartOf("points", field(["You", 1, 22], ["Sam", 1, 22], ["Riley", 3, 18])), "Level with Sam");
+  assert.equal(U.apartOf("points", field(["Max", 1, 9, { bot: true }], ["You", 2, 6], ["Riley", 3, 5])), "3 behind Max, a bot");
+  assert.equal(U.apartOf("points", field(["Max", 1, 9, { bot: true }], ["Riley", 1, 9], ["You", 3, 6])), "3 behind Riley", "one of us before a bot at the same place");
+  assert.equal(U.apartOf("points", field(["You", 1, 3], ["Riley", 1, 3])), "All level");
+  assert.equal(U.apartOf("streak", field(["Riley", 1, 5], ["You", 2, 4, { out: true }])), null, "out says so itself");
+  assert.equal(U.apartOf("record", field(["Riley", 1, 5], ["You", 2, 4])), null, "head to head: its record, and who's next");
+  const lives = (name, place, n) => [name, place, 0, { lives: n }];
+  assert.equal(U.apartOf("points", field(lives("Riley", 1, 3), lives("You", 2, 2))), "1 life behind Riley");
+  // And of every kind of game there is, against its own table.
+  const w = world();
+  const { gameLine } = jiti("../src/new/show/board.tsx");
+  const { glanceOf } = jiti("../src/lib/game/glance.ts");
+  for (const [id, x] of Object.entries(w.games)) {
+    const g = x.views.conor.game;
+    const me = g.table.find((r) => r.you);
+    if (!U.counting(g) || g.over || !me || me.out || U.usIn(g).length < 2) continue;
+    const gl = glanceOf(g);
+    if (gl.you?.out || gl.design.value === "record") continue;
+    const line = U.apartFrom(gameLine(showOf([g]), g, false).fact, g.table) ?? U.apartOf(gl.design.value, gl.field);
+    if (process.env.LINES) console.log(`${id.padEnd(16)} ${gl.design.value.padEnd(8)} ${me.place}: ${line} | ${gameLine(showOf([g]), g, false).fact}`);
+    const level = g.table.filter((r) => r.place === me.place).length > 1;
+    assert.match(line ?? "", level ? /^(Level with|All level)|behind/ : me.place === 1 ? / ahead of / : / behind |^Level with/, `${id}: ${line}`);
   }
 });
 
