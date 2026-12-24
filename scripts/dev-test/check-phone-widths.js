@@ -9,12 +9,13 @@
 //
 //   BASE=http://127.0.0.1:3147 node scripts/dev-test/check-phone-widths.js [--world=couch|league|<a file: module.exports = async (pool) => ({ user, pass, screens, down })>]
 //        [--user=zt_hi_alex --pages=home,games [--follow=2]] [--clock=<the world's clock.json>] [--widths=412,440,393] [--only=<words of a screen>]
-//        [--shots=<dir>] [--keep] [--list]
+//        [--shots=<dir>] [--keep] [--list] [--max-minutes=12]
 //
 // `couch` (the one it takes unless told): new-fixture.js's couch and draft-fixture.js's, put up and taken down, with an admin of its own for the desk. `league`:
 // the couch that's up on league-looks-world.js or friend-week-world.js, its league's pages. `--pages`: any pages of a world that's up; `--follow`: and every
 // page those link to, so many of a kind (/show/*/games is one kind), and Home on each show in its row. A screen is [name, who, address, what to do there].
-// Pages from the source (page-here.js) will do. zt_ people only, a local database only. Exit 1 on a finding.
+// Pages from the source (page-here.js) will do. zt_ people only, a local database only. Exit 1 on a finding. It always ends: a screen has a minute and a half,
+// the whole of it --max-minutes, and no browser that's been left open keeps it (one whose sign-in failed held a turn for an hour, 2026-12-24).
 require("dotenv").config({ path: ".env.local", quiet: true });
 const crypto = require("crypto");
 const fs = require("fs");
@@ -32,6 +33,10 @@ if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("a local 
 const FROM = 390;
 
 let failed = 0;
+const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
+/** What it comes to, or an error once `ms` are up. */
+const within = (ms, p) => Promise.race([p, pause(ms).then(() => { throw new Error(`took more than ${Math.round(ms / 1000)} s`); })]);
+const ends = Date.now() + Number(arg("max-minutes", "12")) * 60_000;
 
 /** In the page: every box in it, by where it stands, with the room it's in. */
 const BOXES = () => {
@@ -227,54 +232,69 @@ async function leagueWorld() {
     const [FOLLOW, kinds] = [Number(arg("follow", "0")), new Map()];
     const kindOf = (u) => u.replace(/[0-9a-f]{8}-[0-9a-f-]{27}|\b\d{3,}\b/g, "*");
     for (const [, , u] of screens) kinds.set(kindOf(u), (kinds.get(kindOf(u)) ?? 0) + 1);
-    for (const [name, who, address, then] of screens) {
+    /** One screen, at every width: what's wrong with it, and what's only to look at. */
+    const at = async ([name, who, address, then], found, look) => {
+      const seen = {};
+      for (const w of [FROM, WIDTHS[0]]) {
+        const b = await phone(who, w);
+        await b.page.setViewportSize({ width: w, height: 892 });
+        await b.page.goto(BASE + address, { waitUntil: "load", timeout: 120000 });
+        await settled(b);
+        if (then) await then(b.page).then(b.quiet);
+        await b.page.waitForTimeout(300);
+        seen[w] = { ...(await b.page.evaluate(BOXES)), words: await overlapsDown(b.page, 892).catch(() => []) };
+        await b.page.evaluate(() => scrollTo(0, 0));
+        if (w !== FROM) await shot(b, name, w);
+      }
+      // The other widths from the same page: turned to them, as a fold or a window is.
+      const b = await phone(who, WIDTHS[0]);
+      if (FOLLOW) {
+        const links = await b.page.evaluate(() => [...document.querySelectorAll("a[href]")].map((a) => new URL(a.href)).filter((u) => u.origin === location.origin && !u.hash).map((u) => u.pathname + u.search));
+        for (const u of new Set(links)) {
+          const k = kindOf(u);
+          if ((kinds.get(k) ?? 0) >= FOLLOW || /^\/(api|front|play|r)\b/.test(u)) continue;
+          kinds.set(k, (kinds.get(k) ?? 0) + 1);
+          screens.push([kinds.get(k) > 1 ? `${k} ${kinds.get(k)}` : k, who, u]);
+        }
+        const tiles = address === "/home" && !then ? await b.page.locator('[data-row] [data-tile]:not([aria-current]):not([data-tile="finished"])').evaluateAll((l) => l.map((e) => e.dataset.tile)) : [];
+        for (const t of tiles) screens.push([`home, on ${screens.length}`, who, "/home", async (pg) => { await pg.evaluate((t) => document.querySelector(`[data-tile="${CSS.escape(t)}"]`).click(), t); await pg.waitForTimeout(1300); }]);
+      }
+      for (const w of WIDTHS.slice(1)) {
+        await b.page.setViewportSize({ width: w, height: 892 });
+        await b.page.waitForTimeout(500);
+        seen[w] = await b.page.evaluate(BOXES);
+        await shot(b, name, w);
+      }
+      for (const w of WIDTHS) {
+        const [s, was] = [seen[w], seen[FROM]];
+        const said = [];
+        if (s.over > 0) said.push(`the page is ${s.over} px wider than the phone`);
+        for (const x of s.fixed) if (Math.abs(x.l) > 1 || Math.abs(x.r - s.W) > 1) said.push(`not the phone's width: ${x.what} (${Math.round(x.l)} to ${Math.round(x.r)} of ${s.W})`);
+        const { short, kept, out } = worse(was, s);
+        said.push(...out.map((x) => `past the edge: ${x.say}`), ...s.pulled.filter((x) => !was.pulled.some((o) => o.what === x.what)).map((x) => `out of its shape: ${x.what} (${x.by.toFixed(2)})`), ...s.long.map((x) => `a long line: ${x}`));
+        said.push(...short.map((x) => `stops short: ${x.say}`));
+        for (const x of kept) look.add(x.say);
+        if (s.words) said.push(...s.words.filter(([p, q]) => !(was.words ?? []).some(([c, d]) => c === p && d === q)).map(([p, q]) => `words over words: "${p}" and "${q}"`));
+        if (said.length) found.push(`  at ${w}`, ...[...new Set(said)].slice(0, 14).map((x) => `    ${x}`));
+      }
+    };
+    for (const screen of screens) {
+      const [name, , address] = screen;
       const [found, look] = [[], new Set()];
+      if (Date.now() > ends) {
+        console.log(`FAIL  out of time before ${name} and what's after it`);
+        failed++;
+        break;
+      }
       try {
-        const seen = {};
-        for (const w of [FROM, WIDTHS[0]]) {
-          const b = await phone(who, w);
-          await b.page.setViewportSize({ width: w, height: 892 });
-          await b.page.goto(BASE + address, { waitUntil: "load", timeout: 120000 });
-          await settled(b);
-          if (then) await then(b.page).then(b.quiet);
-          await b.page.waitForTimeout(300);
-          seen[w] = { ...(await b.page.evaluate(BOXES)), words: await overlapsDown(b.page, 892).catch(() => []) };
-          await b.page.evaluate(() => scrollTo(0, 0));
-          if (w !== FROM) await shot(b, name, w);
-        }
-        // The other widths from the same page: turned to them, as a fold or a window is.
-        const b = await phone(who, WIDTHS[0]);
-        if (FOLLOW) {
-          const links = await b.page.evaluate(() => [...document.querySelectorAll("a[href]")].map((a) => new URL(a.href)).filter((u) => u.origin === location.origin && !u.hash).map((u) => u.pathname + u.search));
-          for (const u of new Set(links)) {
-            const k = kindOf(u);
-            if ((kinds.get(k) ?? 0) >= FOLLOW || /^\/(api|front|play|r)\b/.test(u)) continue;
-            kinds.set(k, (kinds.get(k) ?? 0) + 1);
-            screens.push([kinds.get(k) > 1 ? `${k} ${kinds.get(k)}` : k, who, u]);
-          }
-          const tiles = address === "/home" && !then ? await b.page.locator('[data-row] [data-tile]:not([aria-current]):not([data-tile="finished"])').evaluateAll((l) => l.map((e) => e.dataset.tile)) : [];
-          for (const t of tiles) screens.push([`home, on ${screens.length}`, who, "/home", async (pg) => { await pg.evaluate((t) => document.querySelector(`[data-tile="${CSS.escape(t)}"]`).click(), t); await pg.waitForTimeout(1300); }]);
-        }
-        for (const w of WIDTHS.slice(1)) {
-          await b.page.setViewportSize({ width: w, height: 892 });
-          await b.page.waitForTimeout(500);
-          seen[w] = await b.page.evaluate(BOXES);
-          await shot(b, name, w);
-        }
-        for (const w of WIDTHS) {
-          const [s, was] = [seen[w], seen[FROM]];
-          const at = [];
-          if (s.over > 0) at.push(`the page is ${s.over} px wider than the phone`);
-          for (const x of s.fixed) if (Math.abs(x.l) > 1 || Math.abs(x.r - s.W) > 1) at.push(`not the phone's width: ${x.what} (${Math.round(x.l)} to ${Math.round(x.r)} of ${s.W})`);
-          const { short, kept, out } = worse(was, s);
-          at.push(...out.map((x) => `past the edge: ${x.say}`), ...s.pulled.filter((x) => !was.pulled.some((o) => o.what === x.what)).map((x) => `out of its shape: ${x.what} (${x.by.toFixed(2)})`), ...s.long.map((x) => `a long line: ${x}`));
-          at.push(...short.map((x) => `stops short: ${x.say}`));
-          for (const x of kept) look.add(x.say);
-          if (s.words) at.push(...s.words.filter(([p, q]) => !(was.words ?? []).some(([c, d]) => c === p && d === q)).map(([p, q]) => `words over words: "${p}" and "${q}"`));
-          if (at.length) found.push(`  at ${w}`, ...[...new Set(at)].slice(0, 14).map((x) => `    ${x}`));
-        }
+        await within(90_000, at(screen, found, look));
       } catch (e) {
         found.push(`  didn't get there: ${String(e).split("\n")[0].slice(0, 220)}`);
+        // (Its phones are left as they were: the next screen has new ones.)
+        for (const [k, b] of phones) {
+          await within(8000, b.close()).catch(() => {});
+          phones.delete(k);
+        }
       }
       console.log(`${found.length ? "FAIL" : "PASS"}  ${name}${name === address ? "" : `  (${kindOf(address)})`}`);
       if (found.length) console.log(found.join("\n"));
@@ -282,12 +302,12 @@ async function leagueWorld() {
       failed += found.length ? 1 : 0;
     }
   } finally {
-    for (const b of phones.values()) await b.close().catch(() => {});
-    if (world.down && !args.includes("--keep") && !args.includes("--list")) await world.down();
-    await pool.end();
+    for (const b of phones.values()) await within(8000, b.close()).catch(() => {});
+    if (world.down && !args.includes("--keep")) await within(60_000, world.down()).catch((e) => console.error(String(e)));
+    await within(5000, pool.end()).catch(() => {});
   }
   console.log(failed ? `\n${failed} with something to look at` : "\nall passed");
-  process.exitCode = failed ? 1 : 0;
+  process.exit(failed ? 1 : 0);
 })().catch((e) => {
   console.error(e);
   process.exit(1);
