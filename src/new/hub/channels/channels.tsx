@@ -807,7 +807,17 @@ const Living = memo(function Living({ h, c, go, asking, opening, onNight, read, 
         </NavLink>
       );
     case "fans":
-      return line(<Faces who={x.who} size={40} max={3} />, null);
+      return x.href ? (
+        <NavLink href={x.href} data-living="picked" className="nd-press mt-1.5 flex min-h-[60px] items-center gap-3 px-4">
+          <Faces who={x.who} size={40} max={3} />
+          <span className="min-w-0 flex-1">
+            <Words title={x.title} under={x.under} />
+          </span>
+          <ChevronRight className="size-5 flex-none text-white/75" aria-hidden />
+        </NavLink>
+      ) : (
+        line(<Faces who={x.who} size={40} max={3} />, null)
+      );
     case "now":
       return line(
         <Faces who={x.who} size={38} max={3} live />,

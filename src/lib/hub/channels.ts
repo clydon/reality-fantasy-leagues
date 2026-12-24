@@ -415,7 +415,7 @@ export function hubOf(home: Home, couch: Couch | null, hub: CouchHub | undefined
   const sport: SportChannel[] = !sports ? [] : sportChannels(sports, {
     now, moves: onSport, say: saySport, here,
     on: (m, match) => !!match && match.moment === "pre" && sports.plays.get(m.leagueId)?.events[0] === match.id,
-    hrefs: { matchup: paths.matchup, league: paths.league },
+    hrefs: { matchup: paths.matchup, league: paths.league }, person,
     standing: (league) => {
       // (Only one with a place in it, or its number for somebody alone: before that it says when it starts, in a show's words.)
       const g = (hub?.games ?? []).find((y) => !y.archived && !y.ended && (y.rank || (y.of === 1 && y.chip)) && y.fact && sports.plays.get(y.leagueId)?.league === league);
@@ -801,9 +801,9 @@ export type Line = { title: string; under: string } & (
   | { kind: "due"; w: Watch; href: string }
   // `chan`: the channel it's on, where that isn't this one.
   | { kind: "sport"; href: string; chan: SportChannel | null }
-  // A game of mine in this league; and who else follows them.
+  // A game of mine in this league; and who else has picked in its week (`href`: theirs and mine), or follows it.
   | { kind: "game"; href: string }
-  | { kind: "fans"; who: Person[] }
+  | { kind: "fans"; who: Person[]; href?: string }
   | { kind: "now"; who: Person[]; w: Watch | null; n: number | null }
   | { kind: "plan"; plan: WatchPlan }
   | { kind: "news"; news: News; other: boolean }
@@ -814,6 +814,9 @@ export type Line = { title: string; under: string } & (
   // The next one of it to watch, where the bar has something else first.
   | { kind: "watch"; w: Watch; act: WatchAct }
 );
+
+/** "3 of the 6 of you on the couch": never "3 of you on the couch", which on a couch of six says it's three. */
+const ofUs = (n: number, all: number) => `${n < all ? `${n} of the ${all}` : all === 2 ? "Both" : `All ${all}`} of you on the couch`;
 
 /**
  * The newest thing, in this order: a move that's due when something live took the page (or a sport's whose channel isn't known yet); who's in it
@@ -844,7 +847,8 @@ export function lineOf(h: Hub, c: Chan): Line | null {
     if (first && !c.live && h.hot) return newsLine(h.hot, c.id);
     if (c.owes && c.act?.kind !== "move") return { kind: "sport", chan: null, ...c.owes };
     if (c.standing) return { kind: "game", href: c.standing.href, title: c.standing.name, under: c.standing.fact };
-    return c.fans.length ? { kind: "fans", who: c.fans, title: `${names(c.fans)} ${c.fans.length > 1 ? "follow" : "follows"} ${c.kind === "team" ? "them" : "it"} too`, under: c.kind === "team" ? `${cap(theTeam(c.league, c.name))}, same as you` : `${c.fans.length + 1} of you on the couch` } : null;
+    if (c.kind === "league" && c.pickers) return { kind: "fans", who: c.pickers.who, href: c.pickers.href, title: `${names(c.pickers.who)} ${c.pickers.who.length > 1 ? "have" : "has"} picked${c.pickers.mine ? " too" : ""}`, under: `See who they took in ${c.pickers.label}` };
+    return c.fans.length ? { kind: "fans", who: c.fans, title: `${names(c.fans)} ${c.fans.length > 1 ? "follow" : "follows"} ${c.kind === "team" ? "them" : "it"} too`, under: c.kind === "team" ? `${cap(theTeam(c.league, c.name))}, same as you` : ofUs(c.fans.length + 1, Math.max(h.friends.length, c.fans.length) + 1) } : null;
   }
   // Never past your next one: a plan further on would say there is something to watch you haven't got to.
   const plan = join ? undefined : h.plans.filter((p) => p.seasonId === c.id && (c.w.mine == null || p.episode <= c.w.mine + 1)).sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))[0];
