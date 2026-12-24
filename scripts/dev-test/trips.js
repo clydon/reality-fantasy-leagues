@@ -4,7 +4,8 @@
 // here between them. profile-home.js does the same for Home alone on a fixture, with a comparison of its answer; this is any read, on a real couch's games.
 //
 //   node scripts/dev-test/trips.js --db=restore_<name> [--path=/api/me/home] [--rtt=16] [--runs=3] [--long=60] [--answer=<file>]
-//     --path     a read's address (/api/me/home, /api/me/sports/mine, /api/couches/COUCH/hub: COUCH is their couch; or a screen's, /api/screen?p=...)
+//     --path     a read's address (/api/me/home, /api/me/sports/mine, /api/couches/COUCH/hub: COUCH is their couch, SEASON the show they play
+//                the most on, GAME its biggest game; or a screen's, /api/screen?p=...)
 //     --port     the database's, where a proxy that waits is in front of it (first-looks.js lag: 16 ms a trip; then --rtt=0), which holds each
 //                connection as long as live's are held: ten at most (pool.ts), so many queries at once wait their turn, as --rtt's don't
 //     --cold     each run after a quiet spell: every connection closed first (pool.ts closes one after four quiet minutes)
@@ -53,7 +54,14 @@ async function main() {
   const token = crypto.randomBytes(24).toString("base64url");
   await pool.query(`INSERT INTO session (id, token, "userId", "expiresAt", "createdAt", "updatedAt") VALUES ($1, $2, $3, now() + interval '1 hour', now(), now())`, [crypto.randomUUID(), token, user]);
   try {
-    const at = opt("path", "/api/me/home").replaceAll("COUCH", couch);
+    // The show they play the most on, and its biggest game (as page-speed.js picks them).
+    const season = await one(
+      `SELECT ss.id, (array_agg(l.id ORDER BY pg_column_size(l.state) DESC, l.id))[1] AS game FROM league_memberships m JOIN leagues l ON l.id = m.league_id AND l.deleted_at IS NULL
+         JOIN shows s ON s.slug = l.settings->>'showId' JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
+        WHERE m.user_id = $1 AND s.kind <> 'sport' GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1`,
+      [user]
+    );
+    const at = opt("path", "/api/me/home").replaceAll("COUCH", couch).replaceAll("SEASON", season?.id ?? "").replaceAll("GAME", season?.game ?? "");
     // A screen's call (/api/screen?p=...&p=...): each part once by itself first, since several modules loading at once under jiti trip over each other.
     for (const p of new URL(at, "http://localhost").searchParams.getAll("p")) await get(p, cookieOf(token));
     const call = () => get(`${at}${at.includes("?") ? "&" : "?"}tz=America%2FNew_York`, cookieOf(token));

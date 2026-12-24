@@ -119,6 +119,9 @@ const has = (words, [a, h]) => new RegExp(`(?<![\\d.])(${a}\\D{1,40}${h}|${h}\\D
         page.off("requestfinished", seen);
         if (last - t0 > 5000) slow.push(`${who} ${name} ${((last - t0) / 1000).toFixed(1)} s`);
         const words = (await page.evaluate(() => document.body.innerText).catch(() => "")).replace(/\s*\n+\s*/g, " · ");
+        // Begun by an earlier run of this: how far behind their own clock says they are.
+        const lag = who === "sam" && name.startsWith("live view") && !placed.has(w.event) ? / · (\d+) min behind/.exec(words) : null;
+        if (lag) placed.set(w.event, Number(lag[1]) * 60_000);
         const file = path.join(OUT, `${who}-${name.replace(/[^\w]+/g, "-")}`);
         const wrong = [...p.errors];
         p.errors.length = 0;
