@@ -33,8 +33,8 @@ function inGameFor(state: LeagueState, c: Castaway, number: number) {
  * was still playing then, so their card shouldn't carry that later exit's X or boot number.
  */
 export function asOfEpisode(state: LeagueState, c: Castaway, ep: Episode): Castaway {
-  if (c.status !== "eliminated" || StateLogic.StintLogic.goneAt(state, c, ep.number)) return c;
-  return { ...c, status: "active", placementOrder: undefined, departedVia: null };
+  const then = StateLogic.StintLogic.asOf(state, c, ep.number);
+  return then === c || then.status === "eliminated" ? then : { ...then, exitEpisodeId: c.exitEpisodeId, exitMethod: c.exitMethod, placementOrder: undefined, departedVia: null };
 }
 
 /**

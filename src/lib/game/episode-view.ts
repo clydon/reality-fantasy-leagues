@@ -128,8 +128,13 @@ const names = (list: string[]) => (list.length <= 1 ? list.join("") : `${list.sl
 
 /** Who left in this episode, as faces. */
 export function outsOf(view: LeagueState, ep: Episode): OutFace[] {
+  // As they went that night, whatever came of them since (docs/PLAN-returns.md); no place for one who was back before it ended.
+  const at = StateLogic.StintLogic.at(view);
   return view.castaways
-    .filter((c) => c.status === "eliminated" && c.exitEpisodeId === ep.id)
+    .flatMap((c): Castaway[] => {
+      const exit = at.leftIn(c, ep.number);
+      return exit ? [{ ...c, status: "eliminated", exitMethod: exit.method, placementOrder: at.place(c, ep.number) ?? undefined }] : [];
+    })
     .sort((a, b) => (a.placementOrder ?? 0) - (b.placementOrder ?? 0))
     .map((c) => ({
       id: c.id,
@@ -264,8 +269,8 @@ export function nightIn(game: GameRefIn, view: LeagueState, me: string, ep: Epis
     return { ...base, big: "—", line: "Its stages score it" };
   }
   const team = teamOf(view, me);
-  const lost = team.filter((c) => exitNumber(view, c) === ep.number && isKnockedOut(view, c));
   const stints = StateLogic.StintLogic.at(view);
+  const lost = team.filter((c) => stints.exit(c, ep.number)?.episode === ep.number && isKnockedOut(view, StateLogic.StintLogic.asOf(view, c, ep.number)));
   const still = team.filter((c) => !stints.gone(c, ep.number)).length;
   return { ...base, big: lost.length ? `Lost ${names(lost.map((c) => calledOf(c)))}` : "All safe", line: `${still} of ${team.length} still in after this episode` };
 }
@@ -619,7 +624,7 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
     const started = new Set(b.started.map((s) => s.c.id));
     const goneOf = (id: string) => {
       const c = after.castaways.find((x) => x.id === id);
-      return { name: c?.name ?? id, episode: after.episodes.find((e) => e.id === c?.exitEpisodeId)?.number ?? null };
+      return { name: c?.name ?? id, episode: StateLogic.StintLogic.at(after).exit(c, n - 1)?.episode || null };
     };
     const left = (ep as { lineupBackups?: Record<string, unknown> }).lineupBackups?.[me] ? chosen.filter((id) => !started.has(id)).map(goneOf) : [];
     const forOf = new Map(came.map((id, i) => [id, left[i] ?? null]));

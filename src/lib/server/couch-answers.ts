@@ -71,7 +71,7 @@ async function context(user: SessionUser, seasonId: string, couchId: string | nu
 function castIn(state: LeagueState | undefined, episode: number) {
   if (!state) return [];
   const stints = StateLogic.StintLogic.at(state);
-  return state.castaways.filter((c) => !stints.goneBefore(c, episode)).map((c) => ({ name: c.name, photo: publicMediaSrc(c.photoUrl) }));
+  return state.castaways.filter((c) => stints.playedIn(c, episode)).map((c) => ({ name: c.name, photo: publicMediaSrc(c.photoUrl) }));
 }
 
 async function read(couchId: string, seasonId: string, episode: number, ctx: NonNullable<Awaited<ReturnType<typeof context>>>, userId: string): Promise<CouchMoments> {

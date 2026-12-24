@@ -10,6 +10,7 @@ import type { CastBio } from "@/lib/game/formats/cast-prompt";
 import { bioOf, propertyViews, propsOf, seasonCastAsked, type CastPropertyView } from "./cast-props";
 import { propsLine } from "@/lib/cast-props-words";
 import { ensureSeasonRulebook } from "@db/rulebooks.js";
+import { whoIsIn } from "@db/who-is-in.js";
 import { seasonFormat } from "@db/season-rule-changes.js";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { askBot } from "./ask-bot";
@@ -231,13 +232,9 @@ const secretRoles = async (id: string) => secretRolesOf((await ensureSeasonRuleb
 export async function deskCast(user: SessionUser, id: string, now = new Date()): Promise<DeskCast> {
   const r = await reviewOf(id);
   const { s, terms, ours } = r;
-  const [setup, { rows: outs }, { rows: asking }, colors, roles, history] = await Promise.all([
+  const [setup, at, { rows: asking }, colors, roles, history] = await Promise.all([
     deskSetup(id, now),
-    pool.query(
-      `SELECT lower(COALESCE(d.applied->>'castawayName', d.castaway_name)) AS name, min(d.episode_number)::int AS ep
-         FROM season_decisions d WHERE d.season_id = $1 AND d.kind = 'elimination' AND d.status = 'accepted' GROUP BY 1`,
-      [id]
-    ),
+    whoIsIn(pool, id),
     pool.query("SELECT started_at FROM desk_runs WHERE season_id = $1 AND kind = 'cast' AND done_at IS NULL AND asked_at > now() - make_interval(secs => $2) LIMIT 1", [id, ASK_WAIT_MS / 1000]),
     // Each group's colour, as its games draw it.
     groupColors(id),
@@ -245,7 +242,6 @@ export async function deskCast(user: SessionUser, id: string, now = new Date()):
     castHistory(id),
   ]);
   const tz = s.air_tz || "America/New_York";
-  const out = new Map(outs.map((o) => [o.name as string, o.ep as number]));
   const counts = new Map<string, number>();
   for (const c of ours) if (c.group) counts.set(c.group, (counts.get(c.group) ?? 0) + 1);
   const groups = [...counts].map(([name, people]) => ({ name, people, secretRole: isSecretRole(name, roles), color: colors.get(name.toLowerCase()) ?? null }));
@@ -295,7 +291,7 @@ export async function deskCast(user: SessionUser, id: string, now = new Date()):
     groups,
     properties: r.properties,
     hold: { on: s.tribes_from_episode != null, episode: s.tribes_from_episode ?? 1 },
-    cast: ours.map((c) => ({ id: c.id, name: c.name, group: c.group, photo: publicMediaSrc(c.photo), locked: c.locked, out: out.get(c.name.toLowerCase()) ?? null, props: c.props, bio: c.bio, goesBy: c.goesBy })),
+    cast: ours.map((c) => ({ id: c.id, name: c.name, group: c.group, photo: publicMediaSrc(c.photo), locked: c.locked, out: at.exit(c.name)?.episode ?? null, props: c.props, bio: c.bio, goesBy: c.goesBy })),
     history,
     delete: setup.delete,
   };

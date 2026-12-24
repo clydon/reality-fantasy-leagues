@@ -9,7 +9,11 @@ import { holdingLabel, propLabel } from "@/lib/game/dated-fact-words";
 import { coversFact, silentOn, type Covers, type FactStatus } from "@/lib/game/fact-status";
 import { QUICK_DOUBTS } from "@/lib/game/results-changes";
 import { buildPasteImportPrompt, isBlankAnswer, researchFromPaste, researchItems } from "@db/episode-research.js";
+import { ensureSeasonRulebook } from "@db/rulebooks.js";
 import { seasonFormat } from "@db/season-rule-changes.js";
+import { whoIsIn } from "@db/who-is-in.js";
+import { comebackFromLeft } from "@/lib/game/formats/rulebook-roster.js";
+import type { RulebookBlocks } from "@/lib/game/formats/rulebook-schema";
 import { feedsFor } from "@/lib/game/sources/index.js";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { confirmAt, fullCovers, sendResults, settleNow, settleWhatIf, withNobodyOut, withdrawResults, type SubmittedFact } from "./community-results";
@@ -396,13 +400,13 @@ export async function deskEpisode(user: SessionUser, id: string, nIn: unknown, n
         ORDER BY er.researched_at`,
       [s.show_id, s.season_number, n, id]
     ),
-    // Who was still in for it (Correct it's choices): nobody an earlier episode put out.
-    pool.query(
-      `SELECT c.name, c.goes_by, c.photo_url, EXISTS (SELECT 1 FROM season_decisions d WHERE d.season_id = c.season_id AND d.kind = 'elimination' AND d.status = 'accepted'
-                AND d.episode_number < $2 AND lower(COALESCE(d.applied->>'castawayName', d.castaway_name)) = lower(c.name)) AS out
-         FROM season_cast c WHERE c.season_id = $1 ORDER BY c.sort_order, c.name`,
-      [id, n]
-    ),
+    // Who was in for it (Correct it's choices): nobody an earlier episode put out, unless they came back; where people who've left can come
+    // back, everybody (whoever's just come back is the one to say it of).
+    Promise.all([
+      pool.query("SELECT c.name, c.goes_by, c.photo_url FROM season_cast c WHERE c.season_id = $1 ORDER BY c.sort_order, c.name", [id]),
+      whoIsIn(pool, id, { through: n }),
+      ensureSeasonRulebook(pool, id),
+    ]).then(([{ rows }, at, rb]) => ({ rows: rows.map((c) => ({ ...c, out: !at.playedIn(c.name, n) && !comebackFromLeft((rb?.row.blocks ?? {}) as RulebookBlocks) })) })),
     pool.query(
       `SELECT q.id, q.question, q.answer, q.status, q.note,
               (SELECT count(*)::int FROM trivia_flags f WHERE f.question_id = q.id) AS flags,

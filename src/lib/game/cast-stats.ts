@@ -1,5 +1,5 @@
 import StateLogic from "./state-logic.js";
-import { applyDecision, orderPlacementsByEpisode, type DecisionFact } from "./decision-apply";
+import { applyDecision, inTurn, orderPlacementsByEpisode, type DecisionFact } from "./decision-apply";
 import { voteExits, type GameFormat } from "./formats/index";
 import { momentsFor } from "./formats/rulebook-moments.js";
 import { typicalOf } from "./moment-bands";
@@ -46,9 +46,7 @@ export function seasonFacts(opts: { settings: Partial<LeagueSettings>; cast: Cas
   StateLogic.applySeasonCast(state, opts.cast, { withTribes: opts.withTribes });
   const refs = opts.cast.map((c) => ({ id: c.id, name: c.name }));
   // Episode order, eliminations first in each (placements count up in the order they're applied).
-  const order = opts.decisions
-    .filter((d) => d.episode_number >= 1 && d.episode_number <= opts.seen)
-    .sort((a, b) => a.episode_number - b.episode_number || Number(b.kind === "elimination") - Number(a.kind === "elimination"));
+  const order = inTurn(opts.decisions.filter((d) => d.episode_number >= 1 && d.episode_number <= opts.seen));
   for (const d of order) applyDecision(state, d, refs);
   orderPlacementsByEpisode(state);
   return state;
@@ -87,6 +85,9 @@ export interface CastStat {
   /** Where they finished, once out: the winner 1st (the season's own order: a night's exits as they came). */
   place?: number;
   how: string | null;
+  /** Somebody who's come back (docs/PLAN-returns.md), as far as you've seen: each time they were gone and back, the episode they left in,
+   *  how, and the one they came back in. `out` and `how` are where they stand now. */
+  away?: { out: number; how: string | null; back: number }[];
   /** They left by reaching the end (BACKLOG 96): the winner ("won") or a finalist ("final"); every face and chart keeps them in
    *  colour, never as going home. Absent for anyone in, or knocked out. */
   finish?: "won" | "final";
@@ -295,6 +296,10 @@ export function castStats(state: LeagueState, opts: { seen: number; book: StatsB
     return exit?.recorded ? exit.episode : null;
   };
 
+  const numberOf = new Map(state.episodes.map((e) => [e.id, e.number]));
+  const awayOf = (c: Castaway) =>
+    c.stints!.slice(0, -1).map((s, i) => ({ out: numberOf.get(s.out!)!, how: s.method, back: numberOf.get(c.stints![i + 1].from!)! }));
+
   // What each castaway did, episode by episode, as far as you may know it.
   type Did = { ep: number; type: string; units: number; points: number };
   const did = new Map<string, Did[]>(state.castaways.map((c) => [c.id, []]));
@@ -330,7 +335,7 @@ export function castStats(state: LeagueState, opts: { seen: number; book: StatsB
     const counts: Record<string, number> = {};
     for (const d of mine) if (statKeys.has(d.type)) counts[d.type] = round((counts[d.type] ?? 0) + d.units);
     const perEp = Array.from({ length: to - from + 1 }, (_, i) => from + i).map((n) =>
-      left !== null && n > left ? null : round(mine.filter((d) => d.ep === n).reduce((a, d) => a + d.points, 0))
+      !stints.playedIn(c, n) && stints.exit(c, n - 1)?.recorded ? null : round(mine.filter((d) => d.ep === n).reduce((a, d) => a + d.points, 0))
     );
     return {
       name: c.name,
@@ -342,6 +347,7 @@ export function castStats(state: LeagueState, opts: { seen: number; book: StatsB
       out: left,
       ...(left !== null && c.placementOrder ? { place: state.castaways.length - c.placementOrder + 1 } : {}),
       how: left !== null ? c.exitMethod || null : null,
+      ...(c.stints ? { away: awayOf(c) } : {}),
       ...(left !== null && finishOf(state, c) ? { finish: finishOf(state, c)! } : {}),
       role: left !== null && format.roles ? StateLogic.roleOf(state, c.id) : null,
       points: round(mine.reduce((a, d) => a + d.points, 0)),

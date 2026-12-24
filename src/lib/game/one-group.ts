@@ -60,7 +60,7 @@ export function onOneGroup(state: LeagueState, over: GroupsOver[] | null | undef
   const ended = groupsOverIn(state, over);
   if (!ended) return state;
   const stints = StateLogic.StintLogic.at(state);
-  const here = state.castaways.filter((c) => !stints.goneBefore(c, ended.from));
+  const here = state.castaways.filter((c) => stints.playedSince(c, ended.from));
   const now = here.map((c) => tribeAtEpisode(state, c, Infinity));
   if (!now.some(Boolean) || new Set(now).size === 1) return state;
   // The group its moves made: one somebody is on now that nobody was going into it.

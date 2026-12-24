@@ -680,7 +680,7 @@ export async function fixNews(userId: string, seasonId: string, couchId: string 
 // ---------- asking ----------
 
 /** Each moment's words on an episode, by the show's rulebook (or its format's, where it has none). */
-const labelsOf = async (seasonId: string, episode: number): Promise<Record<string, string>> => (await shapesOf(seasonId, episode, await overBook(seasonId))).labels;
+const labelsOf = async (seasonId: string, episode: number): Promise<Record<string, string>> => (await shapesOf(seasonId, episode, await overBook(seasonId), true)).labels;
 
 /** The questions a fix asks, in the show's own words and about its people as it calls them, with what to read first. */
 async function questionOf(f: FixRow) {

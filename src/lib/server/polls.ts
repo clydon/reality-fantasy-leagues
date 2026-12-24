@@ -1,4 +1,5 @@
 import { personName } from "./person-name";
+import { goneBefore } from "@/lib/game/calls";
 import { publicMediaSrc } from "@/lib/game/selectors";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { episodeFacts, seasonBook } from "./calls";
@@ -83,8 +84,7 @@ async function castOptions(seasonId: string, n: number): Promise<PollOption[]> {
   if (!rows.length) return [];
   const cast = rows.map((r) => ({ id: r.id as string, name: r.name as string, photo: publicMediaSrc(r.photo_url) }));
   const facts = await episodeFacts(seasonId, await seasonBook(seasonId), n - 1, cast);
-  const gone = new Set<string>();
-  for (const f of facts.values()) for (const id of f.out ?? []) gone.add(id);
+  const gone = goneBefore(facts, n);
   return cast.filter((c) => !gone.has(c.id)).map((c) => ({ key: c.id, label: c.name, photo: c.photo }));
 }
 

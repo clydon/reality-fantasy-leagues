@@ -19,6 +19,7 @@ import { LATE_MS } from "@/lib/game/watch-along";
 import type { PoolClient } from "pg";
 import { finalAtOf, seasonSchedules } from "./schedule";
 import { pool } from "./db";
+import { whoIsIn } from "@db/who-is-in.js";
 import { sharesSql } from "./guard";
 import { frozenForChecks } from "./request-once";
 
@@ -110,19 +111,19 @@ export function waysOf(book: ScoreBook): { id: string; name: string }[] {
  * last moved them to by `through` (n: a swap tonight included; n - 1: as the episode began, which spoils nothing). One small
  * query, as research has the season's groups. From the phase that ends the groups (Survivor's merge, confirmed on the desk) nobody
  * has one, whatever research last recorded: a merged episode's challenges are each person's, never their old tribe's.
+ * `told`: for somebody who's seen it (or the couch's own results once they're in): whoever came back in the episode was in it too. As it
+ * began nobody had, and saying so would tell whoever is still watching.
  */
-export async function groupsAt(seasonId: string, n: number, through = n): Promise<Map<string, string | null>> {
-  const [{ rows }, book] = await Promise.all([pool.query<{ name: string; grp: string | null }>(
+export async function groupsAt(seasonId: string, n: number, through = n, told = through >= n): Promise<Map<string, string | null>> {
+  const [{ rows }, book, at] = await Promise.all([pool.query<{ name: string; grp: string | null }>(
     `SELECT c.name, NULLIF(COALESCE((SELECT d.method FROM season_decisions d
-              WHERE d.season_id = c.season_id AND d.kind = 'group' AND d.status = 'accepted' AND d.castaway_name = c.name AND d.episode_number <= $3
+              WHERE d.season_id = c.season_id AND d.kind = 'group' AND d.status = 'accepted' AND d.castaway_name = c.name AND d.episode_number <= $2
               ORDER BY d.episode_number DESC LIMIT 1), c.tribe_name), '') AS grp
-       FROM season_cast c
-      WHERE c.season_id = $1 AND NOT EXISTS (SELECT 1 FROM season_decisions e WHERE e.season_id = c.season_id AND e.kind = 'elimination'
-              AND e.status = 'accepted' AND e.castaway_name = c.name AND e.episode_number < $2)`,
-    [seasonId, n, through]
-  ), scoreBook(seasonId)]);
+       FROM season_cast c WHERE c.season_id = $1`,
+    [seasonId, through]
+  ), scoreBook(seasonId), whoIsIn(pool, seasonId, { through: told ? n : n - 1 })]);
   const over = !!book && groupsEndAt(book.blocks as never, book.phaseStarts, n);
-  return new Map(rows.map((r) => [r.name, over ? null : r.grp]));
+  return new Map(rows.filter((r) => at.playedIn(r.name, n)).map((r) => [r.name, over ? null : r.grp]));
 }
 
 /** When what the couch scored on an episode happened, for somebody who's seen it: the first tap on each that they may see (its page hangs what was

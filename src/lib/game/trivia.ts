@@ -17,6 +17,8 @@ export interface TriviaPerson {
   /** The episode they left in (within what's counted), and how. */
   out: number | null;
   how: string | null;
+  /** Each time they were gone and back before that (cast-stats.ts), somebody who's come back. */
+  away?: { out: number }[];
   points: number;
   counts: Record<string, number>;
 }
@@ -116,9 +118,12 @@ function candidates(s: TriviaSeason, next: () => number): Candidate[] {
     }
   }
   // Who left first: the one person out in the earliest episode anyone left (never by reaching the end).
-  const gone = s.cast.filter((c) => c.out != null && !(c.how && stayed.has(c.how)));
-  const firstEp = Math.min(...gone.map((c) => c.out!));
-  const firsts = gone.filter((c) => c.out === firstEp);
+  // Somebody who came back left first all the same, the first time they went; who lasted longer isn't asked of them.
+  const left = s.cast.filter((c) => c.away || (c.out != null && !(c.how && stayed.has(c.how))));
+  const leftIn = (c: TriviaPerson) => c.away?.[0].out ?? c.out!;
+  const firstEp = Math.min(...left.map(leftIn));
+  const firsts = left.filter((c) => leftIn(c) === firstEp);
+  const gone = left.filter((c) => !c.away);
   if (firsts.length === 1) out.push({ kind: "first", id: `first:${s.seasonId}`, lead: `Who left ${s.label} first?`, what: null, answer: firsts[0], pool: others(firsts[0]) });
   // Two who've both left, in different episodes: who lasted longer.
   const pairs = shuffled(gone, next);

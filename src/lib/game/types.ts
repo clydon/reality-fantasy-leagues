@@ -62,6 +62,9 @@ export interface Castaway {
   exitMethod?: string;
   exitEpisodeId?: string;
   replenishClaimed?: boolean;
+  /** Somebody who's come back only (docs/PLAN-returns.md): their spells in the game, each from the episode they came back in (null: the
+   *  start) to the one they left in (null: still in). Worked out from the episodes; ask StateLogic.StintLogic, never these. */
+  stints?: { from: string | null; out: string | null; method: string | null }[];
   /** Step A10 part 4: "keeper", kept from last season's game before the draft (StateLogic.KeeperLogic). */
   acquiredVia?: "draft" | "replenish" | "trade" | "keeper" | null;
   formerOwnerId?: string | null;
@@ -200,6 +203,8 @@ export interface Episode {
   airDate?: string | null;
   /** Eliminations. `juryVotes`: a finalist's jury votes received, when known (Survivor scores each). */
   events: { castawayId: string; method: string; juryVotes?: number }[];
+  /** Who came back into the game in it, having left (docs/PLAN-returns.md); absent on every episode nobody did. */
+  returns?: { castawayId: string }[];
   /**
    * Who an Exile Island-style twist sent away from their tribe this episode. Still in the game --
    * this is a RECORD, not a mechanic: it changes no owner, tribe or placement. The only thing that
