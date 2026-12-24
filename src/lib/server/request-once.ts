@@ -31,6 +31,19 @@ export function once<T>(key: string, read: () => Promise<T>, own = false): Promi
   return p;
 }
 
+/** What a write to a game leaves as it was: who's asking, and a season's own facts (ask.ts, its header and its schedule). */
+const SEASONS_OWN = /^(session:|ahead:|ask:|season-headers$|schedules:|note:)/;
+/**
+ * For a write that reads as much as a look does (starting a game asks for its season five times over: a call's first tap was 110 trips to the database one
+ * after another, 2026-12-24): its reads are shared too (inRequest), and as soon as it has written it says so, and what's asked from there on is read
+ * again. `"game"`: a game was made, or written; its season's own facts still hold. `"season"`: a season was, so nothing does but who's asking.
+ */
+export function wrote(what: "game" | "season"): void {
+  const kept = store.getStore();
+  if (!kept) return;
+  for (const k of [...kept.keys()]) if (what === "season" ? !/^(session:|ahead:|note:)/.test(k) : !SEASONS_OWN.test(k)) kept.delete(k);
+}
+
 /** Something this request did that a part of it says in its answer (a game settled as it was looked at: league-read.ts). */
 export const note = (what: string) => void store.getStore()?.set(`note:${what}`, Promise.resolve(true));
 export const noted = (what: string) => !!store.getStore()?.has(`note:${what}`);
