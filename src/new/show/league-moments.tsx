@@ -3,7 +3,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeftRight, ArrowLeft, ArrowRight, Bot, Check, ChevronRight, EyeOff, Mail, Plus, Star } from "lucide-react";
-import { useGameSettingsPage } from "../backstage/game-settings";
+import { useGameSettingsPage } from "../backstage/game-settings-page";
 import type { DraftFace, DraftGame } from "@/lib/game/draft-view";
 import type { WaiverMove, WaiverWeek } from "@/lib/game/waiver-view";
 import { epName } from "@/lib/game/show-words";

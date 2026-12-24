@@ -1,11 +1,10 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { useSearchParams } from "next/navigation";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { lockTime } from "../clock";
 import { gameColour } from "../games";
-import { backstage, gameAdmin, gamesApi, useBackstage, useGameSettings, useLeaguesNow, useMembers, useWaiversAdmin, type GameSettings } from "../data";
+import { backstage, gameAdmin, gamesApi, useBackstage, useLeaguesNow, useWaiversAdmin, type GameSettings } from "../data";
 import { JobRow, RUNNER_JOBS } from "../manage/jobs";
 import { WhoIsPlaying } from "../manage/people";
 import { manageApi } from "../settings/api";
@@ -16,12 +15,11 @@ import { NewMoments, newMomentsValue } from "../manage/moments";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
 import type { ShowData } from "../screens/show-space";
-import { PushedPage, usePushedPage } from "../ui/page";
 import { toast } from "../ui/toast";
 import { TitleCard } from "../couch/gallery-bold/parts";
 import { Pictogram } from "../couch/gallery-bold/icons";
 import { kindOf, spanName } from "@/lib/game/spans";
-import { builtName, byMatchup, sportsTitle } from "@/lib/sports/game-title";
+import { byMatchup, sportsTitle } from "@/lib/sports/game-title";
 import { startWord } from "@/lib/sports/make-game";
 import { EndGames, HowLong, JoinControl, LineupControl, LockRow, SheetQuestions, useAfter, useServerUndo, useSettingsWrite } from "./settings";
 
@@ -37,11 +35,6 @@ import { EndGames, HowLong, JoinControl, LineupControl, LockRow, SheetQuestions,
 
 type Write = ReturnType<typeof useSettingsWrite>;
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
-
-/** The page that holds one game's settings, pushed over wherever it's opened from (`?page=game-settings&game=<league id>`). */
-export function useGameSettingsPage() {
-  return usePushedPage("game-settings", ["game", "from", "line"]);
-}
 
 const joinWords = { open: "Anyone on the couch", ask: "They ask first", locked: "Nobody new" } as const;
 const paceWords = (g: GameSettings) => (g.pace.mode === "own" ? "At your own pace" : "Together");
@@ -270,7 +263,8 @@ function PaceCards({ seasonId, couchId, g, can, why, word }: { seasonId: string;
 }
 
 /** One game's settings: the title card, this episode's lock, the rules as lines, Stop this game. */
-function GameSettingsBody({ seasonId, couchId, show, g, write, line, siblings }: { seasonId: string; couchId: string; show: ShowData; g: GameSettings; write: Write; line: string | null; siblings: string[] }) {
+export function GameSettingsBody({ seasonId, couchId, show, g, line, siblings }: { seasonId: string; couchId: string; show: ShowData; g: GameSettings; line: string | null; siblings: string[] }) {
+  const write = useSettingsWrite(seasonId, couchId);
   const [open, setOpen] = useState<string | null>(line);
   const toggle = (id: string) => setOpen(open === id ? null : id);
   const can = g.commissioner && !g.lockedDown && !g.span.over;
@@ -554,43 +548,5 @@ function Rename({ g }: { g: GameSettings }) {
         </form>
       </SettingLine>
     </div>
-  );
-}
-
-/** One game's settings as a page pushed over the game or Backstage. Its data is Backstage's settings read, asked once it opens. */
-export function GameSettingsPage({ seasonId, show }: { seasonId: string; show: ShowData }) {
-  const page = useGameSettingsPage();
-  const params = useSearchParams();
-  const id = params.get("game");
-  const couchId = show.couch?.id ?? null;
-  const data = useGameSettings(seasonId, couchId, page.open);
-  // Who's playing's people asked beside the settings, not after them (lane 6 part 28: they waited for the settings to come back,
-  // so the list was still empty at three seconds); the same query its list reads.
-  useMembers(seasonId, couchId, page.open);
-  const write = useSettingsWrite(seasonId, couchId);
-  const g = data.data?.games.find((x) => x.leagueId === id) ?? null;
-  const from = params.get("from");
-  // Back to the game says what its page is titled: a sport's built name is its kind ("A draft"; lane 6 part 29: the whole built
-  // name crowded "Manage this game" to "MANAGE THI...").
-  const back = from === "game" ? (g ? (show.header?.sportsLeague && builtName(g.name) ? kindOf(g.name) : g.name) : "Back") : from === "games" ? "Games you run" : (show.header?.show.name ?? "Back").replace(/^The /, "");
-  return (
-    <PushedPage open={page.open} onClose={page.close} title="Manage this game" back={back}>
-      {!data.data || !couchId ? (
-        <div aria-busy className="mx-4 mt-4 h-64 animate-pulse rounded-[4px] bg-card" />
-      ) : g ? (
-        <GameSettingsBody
-          key={`${g.leagueId}:${params.get("line") ?? ""}`}
-          seasonId={seasonId}
-          couchId={couchId}
-          show={show}
-          g={g}
-          write={write}
-          line={params.get("line")}
-          siblings={(data.data?.games ?? []).filter((x) => !x.span.over && (g.commissioner ? x.commissioner : true)).map((x) => x.name)}
-        />
-      ) : (
-        <p className="px-4 pt-6 text-row text-muted-foreground">Only whoever runs this game manages it.</p>
-      )}
-    </PushedPage>
   );
 }

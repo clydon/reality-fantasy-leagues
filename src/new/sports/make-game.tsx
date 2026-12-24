@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, ChevronRight, Minus, Plus, Search } from "lucide-react";
 import {
   answersApi,
@@ -23,7 +23,7 @@ import type { Side } from "./live-strip";
 
 const ord = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
 import { Glyph } from "./make-glyphs";
-import { makeOpen, openMakeGame, subscribeMake, type MakeTarget } from "./make-open";
+import { type MakeTarget } from "./make-open";
 import { openSports } from "./sheets";
 import { showScore, useGameScore } from "./scores";
 import { useOpenSportLive } from "./live-open";
@@ -40,13 +40,6 @@ import { Face } from "../show/parts";
 // Over the squares, while the game's on: the best call to make right now, one tap (best-call.tsx).
 
 
-/** The sheet, mounted once beside the sports sheets. */
-export function MakeGameSheet() {
-  const { t, n } = useSyncExternalStore(subscribeMake, makeOpen, makeOpen);
-  if (!t) return null;
-  return <MakeGame key={`${t.league}:${t.event}:${n}`} target={t} onClose={() => openMakeGame(null)} />;
-}
-
 type Chip = "now" | "call" | "ou" | "players" | "score";
 const CHIPS: { id: Chip; label: string }[] = [
   { id: "now", label: "For now" },
@@ -58,7 +51,7 @@ const CHIPS: { id: Chip; label: string }[] = [
 
 type View = "menu" | "setup" | "stats" | "player" | "started";
 
-function MakeGame({ target, onClose }: { target: MakeTarget; onClose: () => void }) {
+export function MakeGame({ target, onClose }: { target: MakeTarget; onClose: () => void }) {
   const { league, event } = target;
   const nav = useNav();
   const [chip, setChip] = useState<Chip>("now");

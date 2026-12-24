@@ -62,7 +62,7 @@ import { kindOf } from "@/lib/game/spans";
 import { OneMatchup, oneMatchupAsks } from "../sports/one-matchup";
 import { oneGame, thisWeek, weekShowOf } from "./this-week";
 import { AgainRow, finalLine } from "./whats-on";
-import { GameSettingsPage, useGameSettingsPage } from "../backstage/game-settings";
+import { GameSettingsPage, useGameSettingsPage } from "../backstage/game-settings-page";
 import { LeaguePage } from "./league-page";
 import { HowItWorksPage } from "./how-it-works";
 import { ScoringPage, hasScoring, useScoringPage } from "./scoring-page";
