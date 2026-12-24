@@ -5,6 +5,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { Hub, Person } from "@/lib/hub/channels";
 import { useLook } from "../../show/people-look";
+import { columnOf } from "../../ui/column";
 import { faceUri } from "../../ui/face-art";
 import type { Phone } from "./shares";
 
@@ -72,7 +73,7 @@ export function phoneSize(): Phone {
     const el = document.createElement("i");
     el.style.cssText = "position:fixed;visibility:hidden;box-sizing:border-box;height:100svh;padding-top:env(safe-area-inset-top,0px)";
     document.documentElement.append(el);
-    phone = { w: window.innerWidth, h: el.offsetHeight || window.innerHeight, notch: parseFloat(getComputedStyle(el).paddingTop) || 0 };
+    phone = { w: columnOf(window.innerWidth), h: el.offsetHeight || window.innerHeight, notch: parseFloat(getComputedStyle(el).paddingTop) || 0 };
     el.remove();
     window.addEventListener("resize", () => (phone = null), { once: true });
   }
@@ -113,7 +114,7 @@ export function measureAhead(like: HTMLElement, lines: { words: string; max: num
 export function Fit({ children, max }: { children: string; max: number }) {
   const ref = useRef<HTMLSpanElement>(null);
   // Before it's measured: a guess from its letters, close enough not to jump.
-  const guess = Math.min(max, 358 / (children.length * 0.47));
+  const guess = Math.min(max, (phoneSize().w - 32) / (children.length * 0.47));
   useLayoutEffect(() => {
     const el = ref.current;
     const box = el?.parentElement;

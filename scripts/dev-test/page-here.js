@@ -3,14 +3,14 @@
 // app runs on; every /api it asks is this checkout's own route, run in this process (in-process.js), on a local database.
 //
 //   node scripts/dev-test/page-here.js --db=rfl_score_walk --port=3158 [--clock=<fake-clock's file>] [--espn=<espn-kept's folder>]
-//        [--root=<another checkout, for what it was before>]
+//        [--root=<another checkout, for what it was before; or a folder with a commit's src and db alone: git archive <commit> src db | tar -x>]
 //   then http://127.0.0.1:3158/league/football/nfl/games, signed in as anywhere (browser.js, BASE=http://127.0.0.1:3158)
 //
 // Also a module, for a check that opens and closes it itself: `const s = await require("./page-here").serve({ port, db }); ... await s.close()` (start node
 // with fake-clock.cjs and espn-kept.cjs preloaded there; run as a program it preloads them itself).
 //
-// Which pages: ROUTES below, a line each: Home, Games, Settings, a show's tabs and its pages, a game's own, the league's tabs, a matchup, the desk. Any other
-// address says which it was, so a tap that leaves can be checked by where it went, and Back from it works as the browser has it. What it isn't: the server's own first paint, the service worker, the phone's kept
+// Which pages: ROUTES below, a line each: Home, Games, Settings, a show's tabs and its pages, a game's own, the league's tabs, a matchup, the desk; and OUTSIDE,
+// the ones anybody can open: signing in, first run, an invite, About, Terms. Any other address says which it was, so a tap that leaves can be checked by where it went, and Back from it works as the browser has it. What it isn't: the server's own first paint, the service worker, the phone's kept
 // reads (kept-reads.tsx), the edge. Those are looked at on a package (scripts/server/build.sh).
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other dev checks */
 const fs = require("fs");
@@ -94,6 +94,11 @@ const ENTRY = `
   import { PollSheets } from "@/new/show/polls";
   import { EpisodeGifSheets } from "@/new/show/react";
   import { TriviaSheets } from "@/new/show/trivia";
+  import { SignInScreen } from "@/new/welcome/sign-in";
+  import { StartScreen } from "@/new/welcome/first-run";
+  import { JoinScreen } from "@/new/screens/you";
+  import About from "@/app/(new)/about/page";
+  import Terms from "@/app/(new)/terms/page";
   const league = (m) => decodeURIComponent(m[1] + "/" + m[2]);
   const ROUTES = [
     [/^\\/league\\/([^/]+)\\/([^/]+)\\/(schedule|games|players|chat)$/, (m) => <LeagueFrame key={league(m)} league={league(m)}><LeagueTabScreen league={league(m)} tab={m[3]} /></LeagueFrame>],
@@ -111,20 +116,33 @@ const ENTRY = `
     [/^\\/show\\/([^/]+)\\/cast\\/.+$/, (m) => <SpaceFrame seasonId={m[1]}>{null}</SpaceFrame>],
     [/^\\/show\\/([^/]+)\\/([a-z-]+)$/, (m) => <SpaceFrame seasonId={m[1]}><TabScreen seasonId={m[1]} tab={m[2]} /></SpaceFrame>],
   ];
+  const way = globalThis.__WAY;
+  const OUTSIDE = [
+    [/^\\/signin$/, () => <SignInScreen way={way} next={null} error={null} forgot={false} />],
+    [/^\\/start\\/(\\d)$/, (m) => <StartScreen key={m[1]} step={Number(m[1])} way={way} asked={false} error={null} />],
+    [/^\\/join\\/([A-Za-z0-9]+)$/, (m) => <JoinScreen code={m[1]} way={way} welcome={false} game={null} />],
+    [/^\\/about$/, () => <About />],
+    [/^\\/terms$/, () => <Terms />],
+  ];
+  const at1 = (list, at) => list.map(([re, draw]) => [re.exec(at), draw]).find(([m]) => m);
   function Page() {
     const at = usePathname();
-    const hit = ROUTES.map(([re, draw]) => [re.exec(at), draw]).find(([m]) => m);
+    const hit = at1(ROUTES, at);
     return hit ? hit[1](hit[0]) : <p data-elsewhere={at} style={{ padding: 24 }}>{at}</p>;
   }
+  function App({ children }) {
+    const out = at1(OUTSIDE, usePathname());
+    return out ? <Suspense fallback={null}>{out[1](out[0])}</Suspense> : children;
+  }
   createRoot(document.getElementById("root")).render(
-    <QueryProvider><MotionProvider><NewShell>
+    <QueryProvider><MotionProvider><NewShell><App>
       <SessionProvider me={globalThis.__ME}>
         <Suspense fallback={null}><Page /></Suspense>
         <CouchSheets /><WatchingSheets /><ShowOptionsHost /><SportsSheets />
         <Suspense fallback={null}><SportLivePage /></Suspense>
         <StartGameSheets /><QuestionSheets /><PlanSheets /><BingoSheets /><CallSheets /><PollSheets /><EpisodeGifSheets /><TriviaSheets />
       </SessionProvider>
-    </NewShell></MotionProvider></QueryProvider>
+    </App></NewShell></MotionProvider></QueryProvider>
   );`;
 
 /** The page's script and styles, from the source as it stands. */
@@ -169,12 +187,13 @@ async function serve({ port = 3158, db } = {}) {
   const asked = [];
   const { auth } = app.load("src/lib/auth.ts");
   const { readOwnFace } = app.load("src/lib/server/own-face.ts");
+  const door = app.load("src/lib/server/way-in.ts");
   /** Who's asking, as the signed-in layout tells the page ((new)/(in)/layout.tsx). */
   const meOf = async (headers) => {
     const s = await auth.api.getSession({ headers: new Headers({ cookie: headers.cookie ?? "" }) });
     if (!s) return null;
     const face = await readOwnFace(s.user.id);
-    return { id: s.user.id, name: s.user.name || s.user.username || "", isSuperAdmin: s.user.role === "admin", viewingAs: null, impersonating: false, impersonatingUntil: null, face, hub: face?.hub ?? null };
+    return { way: door.wayInMe(s.user), id: s.user.id, name: s.user.name || s.user.username || "", isSuperAdmin: s.user.role === "admin", viewingAs: null, impersonating: false, impersonatingUntil: null, face, hub: face?.hub ?? null };
   };
   const server = http.createServer(async (q, r) => {
     const at = new URL(q.url, `http://127.0.0.1:${port}`);
@@ -191,15 +210,21 @@ async function serve({ port = 3158, db } = {}) {
         return r.end(bytes);
       }
       if (at.pathname === "/page.js" || at.pathname === "/page.css") return r.writeHead(200, { "content-type": TYPES[path.extname(at.pathname)] }).end(at.pathname === "/page.js" ? made.js : made.css);
-      const pub = path.join(ROOT, "public", decodeURIComponent(at.pathname));
-      if (path.extname(pub) && pub.startsWith(path.join(ROOT, "public"))) {
+      // (A `--root` that's the source alone, `git archive <commit> src db`, has this checkout's pictures.)
+      const pictures = path.join(fs.existsSync(path.join(ROOT, "public")) ? ROOT : HERE, "public");
+      const pub = path.join(pictures, decodeURIComponent(at.pathname));
+      if (path.extname(pub) && pub.startsWith(pictures)) {
         if (!fs.existsSync(pub)) return r.writeHead(404).end();
         r.writeHead(200, { "content-type": TYPES[path.extname(pub)] ?? "application/octet-stream" });
         return void fs.createReadStream(pub).pipe(r);
       }
-      const me = await meOf(q.headers);
+      const { way = null, ...who } = (await meOf(q.headers)) ?? {};
+      const me = way && who;
+      // (Google's button is a production key's.)
+      const outside = /^\/(signin|start|join|about|terms)\b/.test(at.pathname);
+      const wayIn = { me: way, google: false, reset: door.resetBy(), signups: await door.signupMode() };
       r.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
-      r.end(`<!doctype html><html lang="en" class="dark h-full antialiased"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Here</title>${FONTS}<link rel="stylesheet" href="/page.css"><style>:root{--font-archivo:"Archivo"}</style></head><body class="min-h-full flex flex-col bg-background"><div id="root">${me ? "" : "<p data-signed-out>Signed out</p>"}</div><script>globalThis.__ME=${JSON.stringify(me).replace(/</g, "\\u003c")}</script>${me ? '<script src="/page.js"></script>' : ""}</body></html>`);
+      r.end(`<!doctype html><html lang="en" class="dark h-full antialiased"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Here</title>${FONTS}<link rel="stylesheet" href="/page.css"><style>:root{--font-archivo:"Archivo"}</style></head><body class="min-h-full flex flex-col bg-background"><div id="root">${me || outside ? "" : "<p data-signed-out>Signed out</p>"}</div><script>globalThis.__ME=${JSON.stringify(me).replace(/</g, "\\u003c")};globalThis.__WAY=${JSON.stringify(wayIn).replace(/</g, "\\u003c")}</script>${me || outside ? '<script src="/page.js"></script>' : ""}</body></html>`);
     } catch (e) {
       console.error(`${q.method} ${at.pathname}: ${e.stack ?? e}`);
       if (!r.headersSent) r.writeHead(500, { "content-type": "application/json" });

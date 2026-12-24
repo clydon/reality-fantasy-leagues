@@ -217,7 +217,7 @@ scripts/design-system/style-baseline.json).
 
 ## Layout
 
-The new design is a phone column: `.nd` is 390px wide (`--nd-col`), centred on a desktop with the Desktop Backdrop and a hairline either side (`--nd-edge`, from 760px). Fixed pieces (the tab bar, sheets, toasts, pushed pages) stay inside it with `.nd-fixed-x` (`--nd-inset`); `--nd-glass` (the ground at .95) sits under what floats over a scrolling page. Designed and checked at 390 by 844 first.
+The page is as wide as the phone, whatever its width (`.nd`, `--nd-col`; the user, 2026-12-24: a 390px column on a 412px phone left a dark strip down each side). From 600px up it's a 390px column, centred on the Desktop Backdrop with a hairline either side (`--nd-edge`, from 760px). So nothing may count on 390: a block fills its room or says why not, and what works a width out before it's drawn asks `columnOf` (ui/column.ts). `check-phone-widths.js` finds what doesn't grow. Fixed pieces (the tab bar, sheets, toasts, pushed pages) stay inside it with `.nd-fixed-x` (`--nd-inset`); `--nd-glass` (the ground at .95) sits under what floats over a scrolling page. Designed and checked at 390 by 844 first.
 
 A 16px gutter holds everywhere except where a field takes the screen: the matchup's two halves, a show's art behind a title and a row's wash run edge to edge on purpose. The top bar is 56px with a 44px back. Sections sit 24 to 32px apart; rows are at least 48px with hairlines between, not gaps. Classic screens keep the 880px `nav` breakpoint (a tab bar below it, a sidebar above).
 

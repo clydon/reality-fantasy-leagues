@@ -6,18 +6,24 @@
    variables classic sets (globals.css), so components use the usual utilities
    (bg-background, bg-card, bg-secondary, border-border, text-muted-foreground, bg-chyron, bg-plate...). Yellow as
    text, a line or a dot is `chyron-line`; `chyron` is the fill behind ink. Everything else is Tailwind in the
-   components; this file holds what utilities can't say: the phone column, and the motion. */
+   components; this file holds what utilities can't say: the page's width, and the motion. */
 
-/* ---------- the phone column ---------- */
-/* Phone first: on a desktop the new design is a centred 390px column on a backdrop a step darker than the ground
-   (desktop layouts come after step 15). Fixed pieces (tab bar, sheets, toasts, pushed pages) sit inside the column
-   with these insets. */
+/* ---------- how wide the page is ---------- */
+/* On a phone, all of it, whatever its width (the user, 2026-12-24: a 390px column on theirs, 412 wide, left a dark strip
+   down each side). From 600px up it's a centred 390px column on a backdrop a step darker than the ground (desktop
+   layouts come after step 15). Fixed pieces (tab bar, sheets, toasts, pushed pages) sit inside it with these insets.
+   src/new/ui/column.ts says the same to what works out a width before it's drawn. */
 html:has(.nd) {
-  --nd-col: 390px;
+  --nd-col: 100vw;
   --nd-inset: max(0px, calc((100vw - var(--nd-col)) / 2));
   --nd-backdrop: #06080c;
   --nd-edge: #1a2030;
   background: var(--nd-backdrop);
+}
+@media (min-width: 600px) {
+  html:has(.nd) {
+    --nd-col: 390px;
+  }
 }
 html:has(.nd) body {
   background: var(--nd-backdrop);

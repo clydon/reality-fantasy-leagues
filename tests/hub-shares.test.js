@@ -16,7 +16,7 @@ const team = (away, home) => ({ kind: "team", name: away, head: "On now", under:
 const TEAMS = [team("Patriots", "Jets"), team("Jets", "Bills"), team("Commanders", "Buccaneers"), team("Timberwolves", "Trail Blazers"), { kind: "team", name: "Golden Knights", head: "", under: null, match: null }];
 const league = (name, n = 3) => ({ kind: "league", name, head: "7 games on now", under: "5 more games, from 4:05 PM", held: [1], games: Array.from({ length: n }, (_, id) => ({ id })) });
 /** Every phone there is, near enough: its width, how tall its browser leaves it, and what its notch takes. */
-const PHONES = [320, 360, 375, 390, 412, 430].flatMap((w) => Array.from({ length: 55 }, (_, k) => 553 + k * 7).flatMap((h) => [phone(w, h), ...(h >= 667 ? [phone(w, h, 20)] : []), ...(h >= 800 ? [phone(w, h, 59)] : [])]));
+const PHONES = [320, 360, 375, 390, 393, 412, 430, 440, 480, 599].flatMap((w) => Array.from({ length: 55 }, (_, k) => 553 + k * 7).flatMap((h) => [phone(w, h), ...(h >= 667 ? [phone(w, h, 20)] : []), ...(h >= 800 ? [phone(w, h, 59)] : [])]));
 
 test("on a phone with the height for it, a name is the size it always was", () => {
   for (const p of [phone(390, 844), phone(412, 830), phone(393, 852, 59), phone(412, 785)]) {
