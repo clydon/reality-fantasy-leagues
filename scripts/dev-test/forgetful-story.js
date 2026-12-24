@@ -28,11 +28,11 @@ const frame = (src, lens, caption, h) => ({ src: pic(`${src}.png`, h), lens, cap
 const WAYS = ["A notification", "Home", "Tonight", "Games", "A game’s page"];
 const TABLE = [
   ["One thing due tonight", "nnnyy", "yyyyy"],
-  ["Two things due, two games", "nnnyn", "yyyyn"],
+  ["Two things due, two games", "nnnyn", "yyyyy"],
   ["Due, and an episode behind", "nyyny", "yyyyy"],
   ["Nothing till the results", "ynnny", "yyyyy"],
-  ["She missed it", "ynnnn", "ynyyn"],
-  ["She’s just saved", "nnnyn", "yyyyn"],
+  ["She missed it", "ynnnn", "yyyyy"],
+  ["She’s just saved", "nnnyn", "yyyyy"],
   ["Nothing due, a swap open", "nynny", "yyyyy"],
 ];
 const mark = (c) => (c === "y" ? '<i class="m y" role="img" aria-label="yes"></i>' : '<i class="m n" role="img" aria-label="no"></i>');
@@ -52,8 +52,20 @@ ${TABLE.map(([name, b, a]) => `<div class="wr" role="row"><b role="rowheader">${
     title: "Josie’s Wednesday",
     name: "whats-due",
     root: ROOT,
-    intro: `<style>.lens{color:var(--fg);font-weight:700;font-size:15px;margin:0}figcaption{font-size:15px}.pair{margin-top:30px}.pair .frame:nth-child(2) figcaption{width:calc(200% + 14px);margin-left:calc(-100% - 14px)}@media (max-width:520px){.pair .frame:nth-child(2) figcaption{width:calc(200% + 10px);margin-left:calc(-100% - 10px)}figcaption{font-size:15px}}#ten .pair + .pair .frame:nth-child(2) figcaption{width:auto;margin-left:0}</style><h1>Josie’s Wednesday</h1><p class="lede">“I don’t know what to do, what’s due, or where to go.” It’s ten past seven, Survivor is on at eight, and two of her games are waiting. Today is on the left, the new way on the right. Tap a picture to see it full size.</p><p class="lede">These are the real app, with made-up people. Nothing here is live. On the phone she’s called Jo.</p>`,
+    intro: `<style>.lens{color:var(--fg);font-weight:700;font-size:15px;margin:0}figcaption{font-size:15px}.pair{margin-top:30px}.pair .frame:nth-child(2) figcaption{width:calc(200% + 14px);margin-left:calc(-100% - 14px)}@media (max-width:520px){.pair .frame:nth-child(2) figcaption{width:calc(200% + 10px);margin-left:calc(-100% - 10px)}figcaption{font-size:15px}}#ten .pair + .pair .frame:nth-child(2) figcaption{width:auto;margin-left:0}</style><h1>Josie’s Wednesday</h1><p class="lede">“I don’t know what to do, what’s due, or where to go.” It’s ten past seven, Survivor is on at eight, and two of her games are waiting. How it was is on the left, how it is on the right. Tap a picture to see it full size.</p><p class="lede"><b>You said yes to all of this, and it’s live.</b> Three things came after, and they’re first. The rest is as you saw it.</p><p class="lede">These are the real app, with made-up people. On the phone she’s called Jo.</p>`,
     sections: [
+      {
+        id: "since",
+        title: "Since you said yes",
+        lede: "<p>Three gaps the story left open. These aren’t live: they go up when you’ve said yes.</p>",
+        pairs: [
+          pair("since-before/own-saved", "since-after/own-saved", "She picks on a game’s own page", "Today her pick is saved and that’s the end of it. Her lineup in the other game is still waiting, and nothing here says so. Now it comes up by itself, as it already does from everywhere else. “Take it back” undoes the pick and puts this away."),
+          pair("since-before/own-missed", "since-after/own-missed", "She forgot, and opens the game", "Today it says two things at once: change it until you start watching, and picks are closed. Now it says what happened and when the next one opens."),
+          pair("since-before/home-missed", "since-after/home-missed", "She forgot, and opens Home", "Today Home says nothing. Now one quiet line says which game. Nothing yellow and nothing to tap, and it goes once the next pick opens."),
+          pair("since-before/likes", "since-after/likes", "“If you like” takes trivia and calls", "It’s still one line, however many there are. Trivia and calls only join it for somebody who has done one on this show, or whose couch has done this one."),
+        ],
+        frames: [frame("since-after/likes-list", "She taps the line", "Each one can be put away on its own, and it comes back with the next one. Put away three times in a row, it stops coming up by itself.")],
+      },
       {
         id: "evening",
         title: "One evening",
@@ -103,10 +115,10 @@ ${TABLE.map(([name, b, a]) => `<div class="wr" role="row"><b role="rowheader">${
       {
         id: "table",
         title: "Before and after",
-        lede: `<p>Seven moments, five ways in. A full dot: the first screen tells her what, when and where, or truly says there’s nothing. Today ${count(1)} of 35 do. Now ${count(2)}.</p>`,
+        lede: `<p>Seven moments, five ways in. A full dot: the first screen tells her what, when and where, or truly says there’s nothing. Before all this, ${count(1)} of 35 did. With the three things above, all ${count(2)} do.</p>`,
         after: `${table}<p>For two things due, she’s done in 5 taps from anywhere. Today it’s 6 from a notification, Home or Tonight, and she has to find the second one herself.</p>
-<div class="callout"><h3>What’s left</h3><ul class="tight"><li>A game’s own page still doesn’t offer the next game’s move after a save, and says two things at once when a pick was missed. That page is being worked on separately.</li><li>Home says nothing about a pick she missed. It’s too late to do anything, and Tonight says it.</li><li>“Add/drops open after Ep 6” came off every card, since it can’t be used yet. The game’s Waivers page has it.</li><li>For now only swaps use the “If you like” line. Trivia and the couch’s calls can join it.</li><li>One reminder now covers everything due that night. Until now nobody was ever reminded about questions, bets, trivia or calls.</li></ul></div>
-<div class="callout"><h3>Three things to say yes or no to</h3><ul class="tight"><li>The Games tab: one button on top, and a line a game from four games on.</li><li>“If you like”, with the ×.</li><li>On Tonight, what’s due sits above Watch, except while the show is on.</li></ul></div>`,
+<div class="callout"><h3>What’s left</h3><ul class="tight"><li>For now, bonus bets left over aren’t in “If you like”.</li><li>Sports had the same trouble, and those fixes go up without waiting, since nothing looks different. A full NBA lineup was called short, a season-long Pick’em was never reminded, and next week’s lineup wasn’t mentioned until somebody opened the game.</li></ul></div>
+<div class="callout"><h3>Three things to say yes or no to</h3><ul class="tight"><li>A pick saved on a game’s own page brings up your next one.</li><li>Home says once that a pick never went in.</li><li>Trivia and calls join “If you like”, in the same one line.</li></ul></div>`,
       },
     ],
   };
