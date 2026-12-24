@@ -176,7 +176,8 @@ export async function pointsPreview(leagueId: string, who: Seat, ask: PointsAsk)
 
 /** Where a set would put whoever's looking, and how much of what happens it counts. */
 export interface PointsSetSaid {
-  key: SetKey;
+  /** "own": the game's as they stand. */
+  key: SetKey | "own";
   counts: number;
   place?: number;
   total?: number;
@@ -189,7 +190,7 @@ export interface PointsSets {
 export async function pointsSets(leagueId: string, who: Seat): Promise<PointsSets> {
   const l = await changeable(leagueId, who);
   const saved = await savedSets(await leagueShow(leagueId), who.user.id);
-  const say = (key: SetKey, state: LeagueState): PointsSetSaid => {
+  const say = (key: SetKey | "own", state: LeagueState): PointsSetSaid => {
     const view = viewAt(state, who.seat, l.mark);
     const { groups } = groupsAt(l, view, l.mark);
     const counts = groups.flatMap((g) => g.items).filter((i) => StateLogic.ActiveRosterLogic.pointsFor(view, i.id) !== 0).length;
@@ -197,7 +198,7 @@ export async function pointsSets(leagueId: string, who: Seat): Promise<PointsSet
     return { key, counts, ...(mine ? { place: mine.place, ...(mine.total !== undefined ? { total: mine.total } : {}) } : {}) };
   };
   return {
-    sets: [...(["show", "nominus"] as const).map((k) => say(k, drafted(l.state, { set: k, points: {} }, null))), ...saved.map((x) => say(`saved:${x.id}`, drafted(l.state, { set: `saved:${x.id}`, points: {} }, x)))],
+    sets: [say("own", l.state), ...(["show", "nominus"] as const).map((k) => say(k, drafted(l.state, { set: k, points: {} }, null))), ...saved.map((x) => say(`saved:${x.id}`, drafted(l.state, { set: `saved:${x.id}`, points: {} }, x)))],
     saved,
   };
 }

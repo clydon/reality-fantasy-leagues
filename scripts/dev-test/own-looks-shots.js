@@ -114,7 +114,7 @@ const COUCH_SAYS = /the couch (answers|settles|says|confirms)|two (of you )?agre
     await p.waitForTimeout(2500);
     await p.reload();
     await p.locator("[data-own-better]").waitFor({ timeout: 40000 });
-    const section = "section:has([data-what-counts])";
+    const section = "section:has([data-our-scores])";
     await shot("4-checked", section);
     await tap("[data-own-better]");
     await p.locator("[data-own-moment]:has-text('Somebody cries at the Tribal Council')").waitFor({ timeout: 20000 });

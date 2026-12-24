@@ -96,11 +96,11 @@ function answer(c, body) {
     return { effect: effectOf(was.view, now.view, seat, { before: was.read.receipts, after: now.read.receipts }) };
   }
   const say = (key) => {
-    const { view, read } = drafted({ set: key, points: {} }, saved(key));
+    const { view, read } = key === "own" ? at(c.made.s) : drafted({ set: key, points: {} }, saved(key));
     const mine = seat && read.through ? standingsOf(view).get(seat) : null;
     return { key, counts: read.moments.filter((m) => m.points !== 0).length, ...(mine ?? {}) };
   };
-  return { sets: ["show", "nominus", ...(c.saved ?? []).map((x) => `saved:${x.id}`)].map(say), saved: c.saved ?? [] };
+  return { sets: ["own", "show", "nominus", ...(c.saved ?? []).map((x) => `saved:${x.id}`)].map(say), saved: c.saved ?? [] };
 }
 
 /** What the page is handed: as the points route and the games read make them, for a seat (null: watching) at a mark. */
@@ -140,11 +140,13 @@ async function build(to) {
   };
   await esbuild.build({
     stdin: {
-      contents: `import { createRoot } from "react-dom/client"; import { QueryClient, QueryClientProvider } from "@tanstack/react-query"; import { ScoringPage } from "@/new/show/scoring-page";
+      contents: `import { createRoot } from "react-dom/client"; import { QueryClient, QueryClientProvider } from "@tanstack/react-query"; import { ScoringPage } from "@/new/show/scoring-page"; import { ToastHost } from "@/new/ui/toast";
+        // Everybody's own face, as the home read has them.
+        const faces = (g) => { const q = new QueryClient(); q.setQueryData(["new-design", "home"], { user: { id: "none", name: "" }, couches: [{ id: "c", name: "The couch", members: g.table.map((r) => ({ userId: r.userId ?? r.playerId, name: r.name })) }], games: [], shows: [] }); return q; };
         const q = new URLSearchParams(location.search); const real = window.fetch;
         real("/case/" + q.get("case") + ".json").then((r) => r.json()).then((c) => {
           window.fetch = (u, o) => String(u.url ?? u).includes("/points") && (o?.method === "POST" || String(u.url ?? u).includes("sets=1")) ? real("/case/" + q.get("case") + "/points", { method: "POST", body: o?.body ?? "" }) : String(u.url ?? u).includes("/points") ? (q.get("wait") ? new Promise(() => {}) : q.get("fail") ? Promise.resolve(new Response("{}", { status: 500 })) : Promise.resolve(new Response(JSON.stringify({ scoring: c.scoring }), { headers: { "content-type": "application/json" } }))) : real(u, o);
-          createRoot(document.getElementById("root")).render(<QueryClientProvider client={new QueryClient()}><ScoringPage show={c.show} games={[c.g]} art={c.art} /></QueryClientProvider>);
+          createRoot(document.getElementById("root")).render(<QueryClientProvider client={faces(c.g)}><ScoringPage show={c.show} games={[c.g]} art={c.art} /><ToastHost /></QueryClientProvider>);
         });`,
       loader: "tsx", resolveDir: root,
     },
@@ -223,7 +225,7 @@ async function main() {
     "run-sets": [handed(s51, { ...runs, change: own, saved: [mom, alex] }), "", null, ["[data-pick-set]"]],
     "run-nominus": [handed(s51, runs), "", null, ["[data-pick-set]", '[data-set="nominus"]']],
     "run-clear": [handed(s51, runs), "", null, ["[data-pick-set]", "[data-points-clear]"]],
-    "run-clear-some": [handed(s51, runs), "", null, ["[data-pick-set]", "[data-points-clear]", '[data-count="immunityWin"], [data-count="individualImmunityWin"]', '[data-count="idolFound"]']],
+    "run-clear-some": [handed(s51, runs), "", null, ["[data-pick-set]", "[data-points-clear]", "[data-count] >> nth=0", '[data-count="idolFound"]']],
     "run-name": [handed(s51, runs), "", "rewardWin", [plus, "[data-points-name]"]],
     "run-mom": [handed(s51, { ...runs, saved: [mom, alex] }), "", null, ["[data-pick-set]", '[data-saved="Mom rules"] [data-set]']],
     "run-soon": [handed(s51, { ...runs, mark: 0, starts: "2027-01-08T01:00:00Z" }), "", "rewardWin", [plus]],

@@ -170,6 +170,15 @@ const REAL_LEAGUES = "SELECT slug, md5(state::text) AS h FROM leagues WHERE slug
     const off = "chosenForReward";
     const before = await pointsIn("lineup", off);
     check(before > 0, "Chosen to join a reward scored in the lineup game", String(before));
+    // Worth nothing is a number on the Scoring page now: the switch is only there for what a couch turned off before that.
+    check((await a.page.locator("[data-what-counts]").count()) === 0, "nothing's off, so there's no switch");
+    check((await post("alex", { action: "counts", off: [off] })).status === 200, "one turned off, as a couch had it");
+    const blocks1 = (await pool.query("SELECT blocks FROM rulebooks WHERE id = $1", [copyId])).rows[0].blocks;
+    check(blocks1.momentNotes?.[off]?.off === true, "the copy doesn't count it (momentNotes)");
+    check((await pointsIn("lineup", off)) === 0, "the lineup game scores it 0 now", String(await pointsIn("lineup", off)));
+    check((await tables()) !== startTables, "and its table moved");
+    await a.page.reload();
+    await a.page.waitForTimeout(2500); // a dev server's page takes taps a moment after it's drawn
     await a.page.locator("[data-what-counts]").click();
     await a.page.locator("[data-counts-sheet]").waitFor();
     await a.page.locator(`[data-counts-sheet] [data-moment='${off}']`).click();
@@ -181,12 +190,7 @@ const REAL_LEAGUES = "SELECT slug, md5(state::text) AS h FROM leagues WHERE slug
     await shot(a.page, "what-counts-preview");
     await a.page.locator("[data-guard-confirm]").click();
     check(/Saved what counts/.test(await toasted(a.page, /Saved what counts/)), "Saved what counts");
-    const blocks1 = (await pool.query("SELECT blocks FROM rulebooks WHERE id = $1", [copyId])).rows[0].blocks;
-    check(blocks1.momentNotes?.[off]?.off === true, "the copy doesn't count it (momentNotes)");
-    check((await pointsIn("lineup", off)) === 0, "the lineup game scores it 0 now", String(await pointsIn("lineup", off)));
-    check((await tables()) !== startTables, "and its table moved");
-    const counted = (await linesOf("lineup", "rules.ours")).pop();
-    check((await undo(counted.batch)).status === 200 && (await pointsIn("lineup", off)) === before, "Undo from Recent changes: it counts again");
+    check((await pointsIn("lineup", off)) === before, "back on, it counts again");
     check((await tables()) === startTables, "every table as it was");
 
     // ---- 4. a moment of the couch's own (looked for by our AI from Episode 6 on: check-own-looks.js) ----
@@ -291,27 +295,22 @@ const REAL_LEAGUES = "SELECT slug, md5(state::text) AS h FROM leagues WHERE slug
     check(blocks2.segments.find((s) => s.id === "rewardChallenge").often === reward.often, "the fix reached the copy");
     check(blocks2.customMoments.some((m) => m.id === mid) && blocks2.points[mid] === 2, "and the couch's own moment is still there");
     check((await linesOf("lineup", "rules.fix")).length === 1, "a line in Recent changes");
+    // The show giving something else for a thing that's scored here: the game keeps the number it had, and nobody's points move
+    // (scoring-sets.ts holdPoints).
+    const scored = await tables();
+    const pays = async () => S.ActiveRosterLogic.pointsFor(await stateOf("lineup"), off);
+    const had = await pays();
+    const page3 = (await as.desk.call("GET", `/api/desk/rulebooks/${seasonBook}`)).body;
+    const dearer = { ...page3.now, points: { ...(page3.now.points ?? {}), [off]: had + 7 } };
+    check((await as.desk.call("POST", `/api/desk/rulebooks/${seasonBook}`, { action: "save", kind: "fix", blocks: dearer })).status === 200, "the desk changes what the show gives for one");
+    check(S.defaultEventPoints(await stateOf("lineup"))[off] === had + 7, "it reaches the couch's game as the show's number");
+    check((await pays()) === had && (await tables()) === scored, "and the game keeps the one it had: nobody's points move", `${had} / ${await pays()}`);
 
-    // ---- 6. change the points ----
+    // ---- 6. the points: each game's own Scoring page (check-scoring-change.js) ----
     await a.page.reload();
-    await a.page.waitForTimeout(2500); // a dev server's page takes taps a moment after it's drawn
-    await a.page.locator(`[data-change-points='${L.lineup}']`).click();
-    const item = a.page.locator("[data-points='Weekly Lineup'] [data-points-item]").first();
-    const itemId = await item.getAttribute("data-points-item");
-    const was = S.ActiveRosterLogic.pointsFor(await stateOf("lineup"), itemId);
-    await item.locator("button[aria-label='More']").click();
-    await item.locator("button[aria-label='More']").click();
-    await fits(a.page, "Change the points");
-    await shot(a.page, "change-points");
-    await a.page.locator("[data-points-save]").click();
-    await a.page.locator("[data-guard-confirm]:not([disabled])").waitFor({ timeout: 20000 });
-    await shot(a.page, "change-points-preview");
-    await a.page.locator("[data-guard-confirm]").click();
-    check(/Points saved/.test(await toasted(a.page, /Points saved/)), "Points saved");
-    check(S.ActiveRosterLogic.pointsFor(await stateOf("lineup"), itemId) === was + 2, `${itemId}: ${was} → ${was + 2}`);
-    const ptsLine = (await linesOf("lineup", "rules.points")).pop();
-    check(ptsLine && (await undo(ptsLine.batch)).status === 200 && S.ActiveRosterLogic.pointsFor(await stateOf("lineup"), itemId) === was, "Undo puts the points back");
-    check((await post("riley", { action: "points", leagueId: L.lineup, points: { [itemId]: 9 } })).status === 403, "riley can't change the points");
+    await a.page.locator("[data-points='Weekly Lineup'] a").waitFor({ timeout: 30000 });
+    check((await a.page.locator("[data-points-item], [data-points-save]").count()) === 0 && /page=scoring/.test(await a.page.locator("[data-points='Weekly Lineup'] a").getAttribute("href")), "each game's points are a row to its Scoring page");
+    check((await post("alex", { action: "points", leagueId: L.lineup, points: {} })).status === 400, "and nothing changes them from here");
 
     // ---- 7. follow it again ----
     await a.page.reload();
