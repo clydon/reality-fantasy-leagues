@@ -2026,7 +2026,7 @@ function CallsList({ answers, league }: { answers: Answer[]; league: string }) {
               <span className="truncate">{a.person?.name ?? a.label}</span>
               {a.person?.number && <span className="type-num text-detail font-normal text-muted-foreground">#{a.person.number}</span>}
             </span>
-            <span className="truncate text-detail tabular-nums text-muted-foreground">{[a.about, a.second].filter(Boolean).join(" · ")}</span>
+            <span className="truncate text-detail tabular-nums text-muted-foreground">{[a.about, a.second, a.late].filter(Boolean).join(" · ")}</span>
             {a.toward && (
               <span aria-hidden data-call-toward className="relative mt-1.5 block h-1 overflow-hidden rounded-full bg-secondary">
                 <span className={`absolute inset-y-0 left-0 rounded-full ${a.state === "right" ? "bg-good" : "bg-foreground"}`} style={{ width: `${a.toward.under ? Math.max(0, ((a.toward.line - a.toward.now) / a.toward.line) * 100) : Math.min(100, (a.toward.now / a.toward.line) * 100)}%` }} />

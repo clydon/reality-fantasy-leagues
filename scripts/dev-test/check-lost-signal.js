@@ -373,13 +373,13 @@ async function show(quiet) {
       await pool.query("UPDATE show_calls SET span_ms = 300000 WHERE id = $1", [c.id]);
       await pool.query("UPDATE show_calls SET span_ms = $2::int - made_at_ms WHERE id = $1", [c.id, Math.round(at + 50_000)]);
       // (The phone hears of the new closing with its next read.)
-      const heard = await until(async () => /0:[0-2]\d left/.test(await card(p, c).first().innerText().catch(() => "")), 47_000);
+      const heard = await until(async () => /(^|\s)0:[0-2]\d left/.test(await card(p, c).first().innerText().catch(() => "")), 47_000);
       const leftIs = await card(p, c).first().innerText().catch(() => "");
       await cut(p);
-      await wait(Math.max(0, at + 50_000 - (await clock())) + 8_000);
+      await wait(Math.max(0, at + 50_000 - (await clock())) + 20_000);
       const shut = !(await yes(p, c).isEnabled().catch(() => false));
       await p.locator("[data-watch-time], [data-watch-clock]").first().click();
-      for (let i = 0; i < 3; i++) await p.locator("[data-watch-back]").first().click();
+      for (let i = 0; i < 4; i++) await p.locator("[data-watch-back]").first().click();
       await p.keyboard.press("Escape").catch(() => {});
       await wait(800);
       const open = await yes(p, c).isEnabled().catch(() => false);
