@@ -28,3 +28,10 @@ test("the hourly job reminds, runs the waivers, brings the sports results and te
   for (const it of ["db/reminders.js", "db/waivers.js", "db/sports-refresh.js", "/api/moved"]) assert.ok(runs.includes(it), it);
   assert.ok(d.on.schedule?.[0]?.cron, "by the hour");
 });
+
+test("whatever reminds anybody has the push keys: without them it's kept in the bell and no phone is told", () => {
+  const d = yaml.load(fs.readFileSync(path.join(DIR, "reminders-waivers.yml"), "utf8"));
+  const ours = d.jobs["reminders-waivers"].steps.filter((s) => /node db\//.test(s.run ?? ""));
+  assert.equal(ours.length, 3);
+  for (const s of ours) for (const k of ["AUTH_DATABASE_URL", "NEXT_PUBLIC_VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY", "VAPID_SUBJECT"]) assert.ok(s.env?.[k]?.includes(`secrets.${k}`), `${s.name}: ${k}`);
+});
