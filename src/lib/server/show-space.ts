@@ -161,7 +161,7 @@ async function readHeaders(ids: string[], providers?: SportsProvider[]): Promise
     });
   }
   // A team's season's games by what they are ("Week 11 at Bengals"), never its index.
-  // (sportsGameNames takes only a team's season, by its key: a league's slate and a matchup keep their own names.)
+  // (sportsGameNames takes only a team's season, by its key, and a league's cut by the day: one by the week and a matchup keep their own names.)
   const teams = new Set(rows.filter((r) => r.kind === "sport").map((r) => r.id as string));
   if (teams.size) for (const [id, names] of await naming) if (teams.has(id)) out.get(id)!.gameNames = names;
   return out;
@@ -285,10 +285,10 @@ function sportOn(h: SeasonHeader | undefined, r: { start_episode: unknown; end_e
   if (!h) return null;
   const from = Number.isInteger(r.start_episode) ? (r.start_episode as number) : r.start_phase ? null : 1;
   const to = Number.isInteger(r.end_episode) ? (r.end_episode as number) : null;
-  // One week (or day, or round) of a league's slate: named by it ("Week 12", as its move names it), never the league's season ("NFL
-  // 2026": BACKLOG 424 d).
+  // One week (or day, or round) of a league's slate: named by it ("Week 12", as its move names it; a day by its date, or its name:
+  // game-names.ts), never the league's season ("NFL 2026": BACKLOG 424 d).
   const term = h.show.terms.episode;
-  if (h.sportsSlate && from !== null && from === to && term) return { what: `${term} ${from}`, when: null };
+  if (h.sportsSlate && from !== null && from === to && term) return { what: h.gameNames?.[from]?.short ?? `${term} ${from}`, when: null };
   return sportsOn({ from, to, names: h.gameNames ?? null, season: h.seasonName || h.show.name, count: h.episodeCount });
 }
 

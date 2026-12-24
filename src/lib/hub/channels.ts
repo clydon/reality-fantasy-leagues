@@ -22,7 +22,7 @@ import { wonWords } from "./ended";
 import { missedHere } from "./missed";
 import { readyQuestions } from "./questions";
 import { aboutOf, leagueLines, rankOf, sportChannels, startsAt, theTeam, type LeagueLine, type SportChannel, type Sports } from "./sports";
-import { agoOf, byWords, cap, DAY, finishedWords, HOUR, JUST, MIN, names, NOW_KINDS, outSince, shortDay, SOON, startsIn, when } from "./words";
+import { agoOf, byWords, cap, DAY, finishedWords, HOUR, JUST, MIN, names, newOut, NOW_KINDS, shortDay, SOON, startsIn, when } from "./words";
 import { seasonTail } from "@/lib/game/season-name.js";
 
 /** A season this long over before you got to it has no dates on it. */
@@ -665,8 +665,7 @@ function channelOf(w: Watch, x: Ctx, lit: boolean): Channel {
   const nextLine = near == null ? null : w.out === 0 ? startsIn(near, now)[1] : `${ep(w.next!.n)}${/^in /.test(said) ? " starts" : ","} ${said}`;
   const state =
     w.out === 0 ? (near != null ? startsIn(near, now)[0] : "Not out yet")
-    : w.left === 1 && !w.old ? outSince(w.outAt, now)
-    : w.left > 0 ? `${eps(w, w.left)} to watch`
+    : w.left > 0 ? (w.left === 1 && !w.old ? newOut(w.outAt, now) : null) ?? `${eps(w, w.left)} to watch`
     : w.over ? "You finished it"
     : "You’re up to date";
   // How my game on it ended ("You won Lineup League"), once the couch's read has it. Nobody wins a game they're alone in, and nobody has yet

@@ -5,7 +5,7 @@ import type { SeasonStats } from "@/lib/server/season-stats";
 import type { CastStat } from "@/lib/game/cast-stats";
 import type { GameView } from "@/lib/game/game-view";
 import { bandOf, type Band } from "@/lib/game/moment-bands";
-import { voteWords } from "@/new/show/record/moments";
+import { plainly } from "@/new/show/record/moments";
 import { VOTES, allOf, type Holds, bookOf, leads, nth, numberOf, placeWords, rankOf, valueOf, type Book, type EveryStat, type Stat } from "@/lib/stats/every";
 
 /** What was tapped: an episode of theirs, a game they're in, one of their stats, or a vote. Nothing: only their face. */
@@ -395,7 +395,7 @@ function holding(h: Holds, c: CastStat, since: number): string | null {
   return title ?? risk;
 }
 /** The rulebook's words without their alternatives, as the Episodes tab's cards say them (record/moments.ts chipOf). */
-const shortly = (label: string) => voteWords({ label }).replace(/ or \w+(?=$| (?:that|to|used|from|in|on|privately)\b)/g, "").replace(/ privately$/, "");
+const shortly = plainly;
 /** For, nothing or against, by that game's own points. */
 const ofSign = (p: number): Band => (p > 0 ? "good" : p < 0 ? "setback" : "neutral");
 const ORDER: Record<Band, number> = { great: 0, good: 1, neutral: 2, setback: 3 };

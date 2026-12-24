@@ -127,7 +127,7 @@ function SwitchSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
   const list = home?.couches ?? [];
   const names = useLeagueNames(open ? [...new Set(list.flatMap((c) => c.seasons.flatMap((s) => s.league ?? [])))] : []);
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title="Your couches" subtitle={list.length > 1 ? "The hub shows one at a time, on every phone of yours" : undefined}>
+    <Sheet open={open} onOpenChange={onOpenChange} title="Your couches" subtitle={list.length > 1 ? "Home shows one at a time, on every phone of yours" : undefined}>
       {/* The couch shown first, as a card with its settings (settings Round 2); the others switch with a tap; start and join last. */}
       <div className="flex flex-col" data-couch-switcher>
         {couch && (
@@ -151,7 +151,7 @@ function SwitchSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
             </Btn>
           </div>
         )}
-        {list.length > 1 && <p className="type-label mb-0.5 mt-4 text-muted-foreground">Switch the hub to</p>}
+        {list.length > 1 && <p className="type-label mb-0.5 mt-4 text-muted-foreground">Switch Home to</p>}
         {list
           .filter((c) => c.id !== couch?.id)
           .map((c) => (

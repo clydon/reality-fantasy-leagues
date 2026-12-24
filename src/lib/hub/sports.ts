@@ -410,11 +410,13 @@ export function sportChannels(s: Sports, x: SportCtx): SportChannel[] {
 }
 
 /** What can't wait, as a rank in time (channels.ts hubOf): a game that's on leads everything (a show keeps till I'm ready, a game doesn't);
- *  one today is up four hours before it. */
+ *  one today is up four hours before it. A league I follow, with no team of mine in it, leads a day it plays on once nothing of a show's waits on me
+ *  (a move, results, one I haven't seen): before a season that's over, which has nothing left to do. */
 export function rankOf(c: SportChannel, now: number): number | null {
   if (c.live) return -1;
   if (c.act?.kind === "move") return c.act.at != null ? Math.max(now, c.act.at) : now + DAY;
   if (c.kind === "team" && c.match?.moment === "pre" && dayDiff(c.match.at, now) === 0) return c.match.at - 4 * HOUR;
+  if (c.kind === "league" && c.games.some((m) => m.moment === "on" || (m.moment === "pre" && dayDiff(m.at, now) === 0))) return now + 5 * DAY;
   return null;
 }
 /** When it next starts, for a page with nothing up. */

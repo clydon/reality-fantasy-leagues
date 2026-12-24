@@ -135,19 +135,23 @@ export function finalWords(f: { name: string; won: boolean; tied?: boolean; lost
 }
 
 /** Which marks the last episode's winners wear on the roster, and which are said once instead: a mark most of a group wears ("Immune", 11
- *  of 13) sorts nobody, so it goes in the group's heading. Immunity leads for someone who won both (the box score has the other). */
+ *  of 13) sorts nobody, so it goes in the group's heading. Immunity leads for someone who won both (the box score has the other). A face has room
+ *  for one word, so "Reward challenge" is "Reward" there (it read "REWARD CH", cut off: the walk of Survivor 48), and whole in a heading. */
 export function rosterMarks(won: { label: string; names: string[] }[], groups: { name: string; people: string[] }[]): { marks: Map<string, { label: string; tone: "good" | "quiet" }>; said: Map<string, string> } {
   const immune = (l: string) => /immunity/i.test(l);
+  const onFace = (l: string) => (immune(l) ? "Immune" : l.replace(/^(\S+) (?:challenge|competition)$/i, "$1"));
+  const whole = (short: string) => (short === "Immune" ? short : (won.find((w) => onFace(w.label) === short)?.label ?? short));
   const marks = new Map<string, { label: string; tone: "good" | "quiet" }>();
-  for (const w of [...won].sort((a, b) => Number(immune(b.label)) - Number(immune(a.label)))) for (const n of w.names) if (!marks.has(n)) marks.set(n, { label: immune(w.label) ? "Immune" : w.label, tone: immune(w.label) ? "good" : "quiet" });
+  for (const w of [...won].sort((a, b) => Number(immune(b.label)) - Number(immune(a.label)))) for (const n of w.names) if (!marks.has(n)) marks.set(n, { label: onFace(w.label), tone: immune(w.label) ? "good" : "quiet" });
   const said = new Map<string, string>();
   for (const g of groups) {
     const by = new Map<string, string[]>();
     for (const n of g.people) if (marks.has(n)) by.set(marks.get(n)!.label, [...(by.get(marks.get(n)!.label) ?? []), n]);
-    for (const [label, names] of by) {
+    for (const [short, names] of by) {
       if (names.length < 4 || names.length * 2 <= g.people.length) continue;
+      const label = whole(short);
       said.set(g.name, names.length === g.people.length ? `${label}, all of them` : `${label}, all but ${g.people.length - names.length}`);
-      for (const n of g.people) if (marks.get(n)?.label === label) marks.delete(n);
+      for (const n of g.people) if (marks.get(n)?.label === short) marks.delete(n);
     }
   }
   return { marks, said };

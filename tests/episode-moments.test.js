@@ -108,7 +108,7 @@ test("how the vote fell is never a headline", () => {
   const parts = M.partsOf([ev("Ann", "votedWithMajority"), ev("Bo", "idolPlayed")], 1, s);
   const vote = parts.find((p) => p.id === "tribal").moments[0];
   assert.ok(vote.minor && M.isVote(s, vote));
-  assert.equal(M.chipOf(parts.find((p) => p.id === "along").moments[0], s), "Played an idol");
+  assert.equal(M.chipOf(parts.find((p) => p.id === "along").moments[0], s), "Played an advantage");
 });
 
 test("a person's lines add up to their number, a way out's with them", () => {

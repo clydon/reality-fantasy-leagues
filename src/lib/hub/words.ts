@@ -50,11 +50,11 @@ export function agoOf(t: number, now: number): string {
   return d > -7 ? long(t) : dated(t, now);
 }
 
-/** When the one you haven't seen came out; the bar under it says which. */
-export function outSince(t: number | null, now: number): string {
-  if (t == null) return "A new one’s out";
-  const d = dayDiff(t, now);
-  return `Out since ${d === 0 ? (evening(t) ? "tonight" : "today") : d === -1 ? (evening(t) ? "last night" : "yesterday") : d > -7 ? long(t) : dated(t, now)}`;
+/** The one you haven't seen, the day it comes out and the day after: "New tonight", "New from last night". After that it's how many you have to
+ *  watch, like any other, never how long it's been out: that reads as late to somebody watching at their own pace (the user, 2026-12-21). */
+export function newOut(t: number | null, now: number): string | null {
+  const d = t == null ? -2 : dayDiff(t, now);
+  return t == null || d < -1 ? null : d === -1 ? `New from ${evening(t) ? "last night" : "yesterday"}` : `New ${evening(t) ? "tonight" : "today"}`;
 }
 
 /** Words to fit `n` letters, cut after a whole one ("He was right the…"). */

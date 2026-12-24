@@ -114,10 +114,18 @@ const PARTS = {
       check(Object.keys(before).length > 3 && JSON.stringify(before) === JSON.stringify(after), "and nothing in the first view moves, or says another thing, when the server answers", { before, after });
       await page.unrouteAll({ behavior: "ignoreErrors" });
       await page.route(/\/api\//, (r) => r.abort("failed").catch(() => {}));
+      // Kept two hours ago: one kept a moment ago isn't asked for again.
+      await page.addInitScript((k) => {
+        const x = JSON.parse(localStorage.getItem(k) ?? "null");
+        if (!x) return;
+        x.at -= 7_200_000;
+        for (const r of x.state.queries) r.state.dataUpdatedAt -= 7_200_000;
+        localStorage.setItem(k, JSON.stringify(x));
+      }, "gys.kept-reads");
       await page.goto(`${BASE}/home`, { waitUntil: "load" });
-      const words = await page.locator("[data-toast]").first().innerText({ timeout: 8000 }).catch(() => "nothing");
-      // Its tries are over by then (one, two and four seconds apart).
-      await page.waitForTimeout(9000);
+      // Said once its tries are over (one, two and four seconds apart).
+      const words = await page.locator("[data-toast]", { hasText: "Try again" }).first().innerText({ timeout: 20000 }).catch(() => "nothing");
+      await page.waitForTimeout(2000);
       check(/Couldn.t update\. This is from/.test(words) && (await page.locator("[data-channels]").count()) === 1 && !/Couldn.t load your couch/.test(await page.evaluate(() => document.body.innerText)), "no answer at all: the page stays, and says when it's from", words);
     } finally {
       await close();
@@ -317,7 +325,7 @@ const PARTS = {
       const seen = await page.evaluate(() => ({ wrote: window.__wrote, shift: window.__shift }));
       check((await channel(page)) === was, "a thumb along the row, three times there and back: the show it was on", await channel(page));
       // (But for Add's own mark, as it comes to be a card at the row's end, or stops being one.)
-      const wrote = seen.wrote.filter((w) => w !== "attributes data-card on BUTTON");
+      const wrote = seen.wrote.filter((w) => w !== "attributes data-card on DIV");
       check(!wrote.length, "and nothing on the page was written as it went", [wrote.length, ...new Set(wrote)].slice(0, 6));
       check(seen.shift < 0.02, "nothing was laid out anew under it", seen.shift);
       if (args.includes("--selectors")) {
@@ -1074,7 +1082,12 @@ const PARTS = {
       // Which of the two was ever on the page, from its first paint.
       const seen = new Set();
       await page.exposeFunction("__saw", (x) => seen.add(x));
-      await page.addInitScript(() => new MutationObserver(() => window.__saw(document.querySelector("[data-channels], [data-home-loading]") ? (document.querySelector("[data-upnext]") ? "both" : document.querySelector("[data-top-start]:not([data-foot-start])") ? "older" : "new") : document.querySelector("[data-upnext]") ? "older" : "-")).observe(document, { childList: true, subtree: true }));
+      // (Each has its loading look, the older one's with the next thing already under it, out of sight: the bar over it says whose it is.)
+      await page.addInitScript(() => {
+        const is = (s) => !!document.querySelector(s);
+        const which = () => (is("[data-channels]") ? (is("[data-upnext]") ? "both" : "new") : is("[data-upnext]") ? "older" : !is("[data-home-loading]") ? "-" : is("[data-top-start]:not([data-foot-start])") ? "older" : "new");
+        new MutationObserver(() => window.__saw(which())).observe(document, { childList: true, subtree: true });
+      });
       // The next page opens with nothing of Home kept on the phone. (The app keeps it once more as a page goes.)
       await page.addInitScript(() => sessionStorage.getItem("zt-fresh") && (sessionStorage.removeItem("zt-fresh"), localStorage.removeItem("gys.kept-reads")));
       const forget = () => page.evaluate(() => sessionStorage.setItem("zt-fresh", "1")).catch(() => {});

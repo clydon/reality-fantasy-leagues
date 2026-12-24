@@ -7,9 +7,13 @@ import { deleteLeague } from "../end-game";
 import { personName } from "../person-name";
 import { stepOut } from "./calls";
 import { A_CALL, A_PART, ASKS, JUST_PICKS, SETTINGS_ROW, WHO_WINS } from "./couch-picks";
+import { sportOf } from "@/lib/sports";
+import { namedDay } from "@/lib/sports/big-days";
+import { eastDay } from "@/lib/sports/hold";
 import { startWord } from "@/lib/sports/make-game";
 import { begun as hasBegun } from "@/lib/sports/hide";
 import { addSlate } from "./find";
+import { leagueNow } from "./league-now";
 import { startSport } from "./start";
 import type { SportsProvider } from "./types";
 
@@ -49,6 +53,8 @@ interface Asking {
   /** The picks themselves and nothing more, which anybody can walk into; and how many real games that turn of it has. */
   sheet: boolean;
   many: number;
+  /** Whether it's a week's, for a day with a sheet of its own: Christmas's, in a league with a game most nights. */
+  other: boolean;
 }
 const LEAGUE = /^[a-z0-9-]+\/[a-z0-9.-]+$/;
 const ID = /^[\w.-]{1,40}$/;
@@ -67,7 +73,8 @@ async function asking(couchId: string, league: string, userId: string, events: s
      )
      SELECT l.id AS "leagueId", l.season_id AS "seasonId", e.episode, e.event_id AS event, q->>'id' AS question, COALESCE(q->>'each' = 'game', false) AS each, m.player_id AS player,
             (${JUST_PICKS} AND (m.player_id IS NOT NULL OR (l."allowLateJoiners" IS DISTINCT FROM 'false' AND l."joinMode" IS DISTINCT FROM 'ask'))) AS sheet,
-            (SELECT count(DISTINCT o.event_id)::int FROM season_events o WHERE o.season_id = e.season_id AND o.league = $2 AND o.episode = e.episode) AS many
+            (SELECT count(DISTINCT o.event_id)::int FROM season_events o WHERE o.season_id = e.season_id AND o.league = $2 AND o.episode = e.episode) AS many,
+            e.starts_at AS at, EXISTS (SELECT 1 FROM sports_slates z WHERE z.season_id = l.season_id AND z.cadence = 'week') AS week
        FROM l CROSS JOIN LATERAL jsonb_array_elements(l.asks) q
        JOIN season_events e ON e.season_id = l.season_id AND e.league = $2 AND e.event_id = ANY($4::text[]) AND e.episode >= l.first AND (l.last IS NULL OR e.episode <= l.last)
        LEFT JOIN league_memberships m ON m.league_id = l.id AND m.user_id = $3
@@ -75,16 +82,19 @@ async function asking(couchId: string, league: string, userId: string, events: s
       ORDER BY l.created_at, l.id`,
     [couchId, league, userId, events]
   );
-  return rows;
+  const nights = sportOf(league)?.lock === "daily";
+  return rows.map(({ at, week, ...x }) => ({ ...x, other: nights && week && !!at && !!namedDay(league, eastDay(new Date(at).getTime())) }));
 }
 /** The sheet a game's week is picked on: the one you're in, then the one with the most of the week in it, then the first made. A game on this one alone
  *  isn't a week's, where the week has more (`alone`: it hasn't). */
 const sheetFor = (xs: Asking[], event: string, alone: boolean): Asking | null =>
-  xs.filter((x) => x.event === event && x.sheet && x.each && (alone || x.many > 1)).sort((a, b) => Number(!!b.player) - Number(!!a.player) || b.many - a.many)[0] ?? null;
+  xs.filter((x) => x.event === event && x.sheet && x.each && !x.other && (alone || x.many > 1)).sort((a, b) => Number(!!b.player) - Number(!!a.player) || b.many - a.many)[0] ?? null;
 
-/** The league's own season, week by week, and which week of it each of these is in; made if nobody ever has. */
+/** The league's own season, week by week, and which week of it each of these is in; made if nobody ever has. One with a game most nights is cut by the
+ *  day: what's asked of it is Christmas Day's five, never the forty-five of that week. */
 async function weeksOf(user: SessionUser, league: string, events: string[], o: Opts): Promise<{ seasonId: string; at: Map<string, { episode: number; many: number; begun: boolean }> }> {
-  const { seasonId } = await addSlate(user.id, { league, slate: {} }, { providers: o.providers });
+  const lnow = await leagueNow(league, { providers: o.providers, now: o.now });
+  const { seasonId } = await addSlate(user.id, { league, slate: lnow && !lnow.weeks.length ? { cadence: "day" } : {} }, { providers: o.providers, follow: false });
   const { rows } = await pool.query(
     `SELECT e.event_id, e.episode, (SELECT count(DISTINCT x.event_id)::int FROM season_events x WHERE x.season_id = $1 AND x.episode = e.episode) AS many,
             EXISTS (SELECT 1 FROM season_events x WHERE x.season_id = $1 AND x.episode = e.episode AND x.starts_at <= $3) AS begun
@@ -92,6 +102,19 @@ async function weeksOf(user: SessionUser, league: string, events: string[], o: O
     [seasonId, events, o.now ?? new Date()]
   );
   return { seasonId, at: new Map(rows.map((r) => [r.event_id as string, { episode: r.episode as number, many: r.many as number, begun: r.begun as boolean }])) };
+}
+
+/** A winner tapped isn't a sport taken up: being on the sheet follows its season, and for somebody who follows neither the league nor a team in it, and
+ *  hadn't it already, that's put back once they're on (`await (await notTheirs(...))()`), so it's not among what they watch. Where they are in it stays. */
+async function notTheirs(userId: string, league: string, seasonId: string): Promise<() => Promise<void>> {
+  const { rows } = await pool.query(
+    `SELECT EXISTS (SELECT 1 FROM show_follows WHERE user_id = $1 AND season_id = $2) OR EXISTS (SELECT 1 FROM league_follows WHERE user_id = $1 AND league = $3)
+         OR EXISTS (SELECT 1 FROM team_follows WHERE user_id = $1 AND league = $3) AS theirs`,
+    [userId, seasonId, league]
+  );
+  return async () => {
+    if (!rows[0].theirs) await pool.query("UPDATE show_follows SET following = false WHERE user_id = $1 AND season_id = $2", [userId, seasonId]);
+  };
 }
 
 /** Which of these can't be picked, and why: begun by this server's clock, called off, or not a team that's playing. One nobody's kept is left to weeksOf. */
@@ -237,8 +260,11 @@ export async function pickWinners(user: SessionUser, couchId: string, body: { le
           }
           const there = sheetFor(xs, e, w.many === 1);
           if (there?.player) continue;
-          if (there) await joinGame(user, couchId, there.leagueId, {});
+          const quiet = await notTheirs(user.id, league, there?.seasonId ?? weeks.seasonId);
+          // (Joined by picking, as a game of public picks is: news on the tab, never a push to whoever picked before.)
+          if (there) await joinGame(user, couchId, there.leagueId, {}, { quiet: true });
           else await startSport(user, couchId, { seasonId: weeks.seasonId, game: "pickem", only: true, tell: false, ...(w.begun ? {} : { from: w.episode }) }, o);
+          await quiet();
           xs = await asking(couchId, league, user.id, events);
         }
       });

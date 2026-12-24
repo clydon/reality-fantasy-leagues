@@ -67,7 +67,7 @@ export function SeesPage({ page, p, home, me, save }: { page: Page; p: Profile |
           </Rows>
         </section>
       )}
-      {/* And whoever runs the site, whatever these are set to (the same words are on /about). */}
+      {/* And whoever runs the site, whatever these are set to (said here alone: of the same words on /about the user said, 2026-12-24, "We don't need this section"). */}
       <p data-sees-site className="px-3.5 text-detail leading-snug text-pretty text-muted-foreground">
         {SMALL.seen}
       </p>

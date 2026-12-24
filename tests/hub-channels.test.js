@@ -124,7 +124,11 @@ test("one word for each way a show of mine can stand, on its poster and in its l
   const says = (o) => ((c) => [c.head, c.tag])(the(make({ shows: [show("s", o)] }), "s"));
   assert.deepEqual(says({ seenThrough: 4 }), ["3 episodes to watch", "3 to watch"]);
   assert.deepEqual(says({ seenThrough: 0 }), ["7 episodes to watch", "7 to watch"]);
-  assert.equal(says({ seenThrough: 6 })[1], "1 to watch");
+  // One of them is news the day it's out and the day after; from then on it's one to watch, never how long it's been out.
+  const one = (days, hour) => says({ seenThrough: 6, latestAt: at(days, hour) });
+  assert.deepEqual(one(-6), ["1 episode to watch", "1 to watch"]);
+  assert.deepEqual([one(-1, 20)[0], one(-1, 9)[0], one(0, 9)[0]], ["New from last night", "New from yesterday", "New today"]);
+  assert.equal(says({ seenThrough: 6, latestAt: null })[0], "1 episode to watch", "nobody knows when it came out");
   assert.deepEqual(says({}), ["You’re up to date", "Sun 8 PM"], "more to come, and when");
   assert.deepEqual(says({ upNext: null, episodeCount: null }), ["You’re up to date", "Up to date"], "more to come, nobody knows when");
   assert.deepEqual(says({ ...over, games: [game()], finishedAt: at(-2) }), ["You finished it", "Finished"], "the last one's out, and I've seen it");
@@ -551,6 +555,15 @@ test("what it opens on: a game that's on, before a show that is; one today, four
   const h = make({ shows: [show("a", { startedAt: at(-90) }), show("b", { startedAt: at(-3) }), show("lead", { seenThrough: 6 })], sports: s(say(raw("g", "NYJ", "NE", at(5)))) });
   assert.deepEqual(order(h), ["lead", "a", NEID, "b"]);
   assert.equal(make({ sports: s(say(raw("g", "NYJ", "NE", at(5)))) }).lead, NEID, "only a team: it's the page");
+});
+
+test("a league I follow with no team in it leads the day it plays, over a season that's over and under anything a show still wants of me", () => {
+  const follows = (when, o = {}) => sportsOf({ teams: [], leagues: [nfl()], matches: [say(raw("g", "NYJ", "NE", when, o))] });
+  const done = show("done", { ...over, latestAt: at(-6), finishedAt: at(-5), games: [game({ leagueId: "old" })] });
+  assert.equal(make({ shows: [done], sports: follows(at(0, 20, 15)) }).lead, `league:${NFL}`, "a game tonight");
+  assert.equal(make({ shows: [done], sports: follows(at(2)) }).lead, "done", "none today");
+  assert.equal(make({ shows: [done, show("unseen", { seenThrough: 6 })], sports: follows(at(0, 20, 15)) }).lead, "unseen");
+  assert.equal(make({ shows: [done, show("due", { games: [game()] })], moves: [lineup({ deadline: at(1, 20) })], sports: follows(at(0, 20, 15)) }).lead, "due");
 });
 
 test("who's watching it lights its poster and never moves it; their game is on its channel, anyone else's on the first's line", () => {

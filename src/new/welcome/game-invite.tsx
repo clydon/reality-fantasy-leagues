@@ -101,6 +101,8 @@ export function GameInvite({ code, inv, g, season, way, welcome }: { code: strin
   );
   // At your own pace it's played from the episode it was made on: said before anyone says where they are.
   const from = g.ownPace && !g.sport && typeof g.start === "number" && g.start > 1 ? g.start : null;
+  // What you'd do in it, in a line. A sport's has no episodes: a week's picks are who wins each game, and any other says it as its rules do.
+  const doing = !g.sport ? verbLine(g.gameType) : g.many && g.gameType === "questions" ? "Pick who wins each game" : (g.does ?? null);
   const faces = g.faces.slice(0, 5);
   const names = g.faces.map((f) => f.name);
   const who = !names.length ? null : names.length === 1 ? `${names[0]} is playing` : names.length === 2 ? `${names[0]} and ${names[1]} are playing` : `${names[0]}, ${names[1]} and ${names.length - 2} more are playing`;
@@ -119,7 +121,7 @@ export function GameInvite({ code, inv, g, season, way, welcome }: { code: strin
         </div>
       </section>
       <section className="px-4 pt-2">
-        {verbLine(g.gameType) && <p className="text-num font-extrabold leading-tight tracking-[-0.01em]">{verbLine(g.gameType)}.</p>}
+        {doing && <p className="text-num font-extrabold leading-tight tracking-[-0.01em]">{doing}.</p>}
         {who && (
           <p data-invite-playing className="mt-3 flex items-center gap-2.5 text-body-small text-muted-foreground">
             <span className="flex gap-1">
@@ -154,7 +156,8 @@ export function GameInvite({ code, inv, g, season, way, welcome }: { code: strin
           )}
           {!playing && !closed && (
             <p className="mt-3 text-center text-body-small leading-snug text-muted-foreground">
-              {from ? `It starts with Episode ${from}. ` : ""}Nothing past the episode you&rsquo;re on ever shows.{inv.onIt ? "" : ` You'll join ${inv.couch.name}, the group playing it.`}
+              {/* (A sport's live: there's no episode of it to be on.) */}
+              {[from && `It starts with Episode ${from}.`, !season.sportsLeague && "Nothing past the episode you\u2019re on ever shows.", !inv.onIt && `You\u2019ll join ${inv.couch.name}, the group playing it.`].filter(Boolean).join(" ")}
             </p>
           )}
         </div>
