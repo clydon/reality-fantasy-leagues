@@ -682,7 +682,7 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
               </>
             )}
             {/* TVmaze's credit goes with its listings where they're shown: under them, never under a folded row (piece 3: below the first view). */}
-            {(q.trim() ? scope !== "sports" && !folded && search.rows.some((r) => r.kind === "listing") : scope !== "sports" && !!suggestions.length) && <ListingsCredit />}
+            {(q.trim() ? scope !== "sports" && !folded && search.rows.some((r) => r.kind === "listing") : scope !== "sports" && !!(suggestions.length || shelves.length)) && <ListingsCredit />}
           </>
         )}
         {step?.kind === "season" && (
