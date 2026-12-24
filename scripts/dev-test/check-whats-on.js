@@ -71,9 +71,12 @@ async function main() {
       check(!(await wide(p)), "alex · the tab fits the screen");
       await p.locator("[data-archive-open]").click();
       await p.locator("[data-archive] [data-record]").waitFor({ timeout: 30000 });
-      check(/firsts? of 57/.test(await text(p, "[data-record]")), "alex · the archive's record: firsts of 57");
+      check(/of 57|57 finished/.test(await text(p, "[data-archive-lead]")), "alex · how many of the 57 are won leads the page", await text(p, "[data-archive-lead]"));
+      check((await count(p, "[data-archive-winners] [data-winner]")) === 4, "alex · then who on the couch has won how many, all four");
+      await p.locator("[data-record-fold]").click();
       check((await count(p, "[data-record-person]")) === 3, "alex · a split bar for each of the three others");
-      check((await count(p, "[data-archive-kinds] button")) === 4, "alex · All and the three kinds");
+      await p.locator("[data-archive-filter]").click();
+      check((await count(p, "[data-archive-kinds] button")) === 4, "alex · one word opens All and the three kinds");
       const first = await p.locator("[data-archive-ep]").first().getAttribute("data-archive-ep");
       const eps = await count(p, "[data-archive-ep]");
       check(first === "19", "alex · the archive's newest episode is 19", first);
