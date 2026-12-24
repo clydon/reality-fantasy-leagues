@@ -15,8 +15,9 @@ const past = (verb: string): string => {
   const stem = v.replace(/s$/, "");
   return stem.endsWith("e") ? `${stem}d` : `${stem}ed`;
 };
-/** A sentence with a capital on every word ("Team Completes a Task on the First Try"): a title, not names. */
-const titled = (s: string) => s.split(/\s+/).filter((w) => /^[a-z]/i.test(w) && w.length > 3).every((w) => /^[A-Z]/.test(w));
+/** A sentence with a capital on every word but its small ones ("Team Receives Help from Another Team"): a title, not names. */
+const SMALL = /^(?:from|with|into|onto|over|that|than|them|their|under|after|before|during)$/;
+const titled = (s: string) => s.split(/\s+/).filter((w) => /^[a-z]/i.test(w) && w.length > 3 && !SMALL.test(w)).every((w) => /^[A-Z]/.test(w));
 
 /** Long enough that its alternatives and its small print are what makes it long. */
 const LONG = 34;

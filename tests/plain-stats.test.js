@@ -22,6 +22,7 @@ test("a team's titles are said in the past, without the team", () => {
   assert.equal(plainStat("Team Gets Lost"), "Got lost");
   assert.equal(plainStat("Team Deliberately Misleads Another Team"), "Misled another team");
   assert.equal(plainStat("Team Completes a Task on the First Try"), "Completed a task on the first try");
+  assert.equal(plainStat("Team Receives Help from Another Team"), "Got help from another team");
   assert.equal(plainStat("Leaves by Choice"), "Left by choice");
   // A team that won something is not somebody who did.
   same("Team won the Daily Challenge", "Tribe won Immunity");

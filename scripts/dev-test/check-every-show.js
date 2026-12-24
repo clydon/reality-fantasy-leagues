@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other dev checks */
 // Dev-only check of a show's pages on every kind of show (docs/design-round/every-show.md), without a browser: every-show-world.js's made-up seasons, read
-// through the app's own server code by somebody who only watches, at every episode of each, and the words the pages make of them. What it asserts:
+// through the app's own server code by somebody who only watches, at every episode of each (and each episode's reveal by somebody who plays), and the
+// words the pages make of them. What it asserts:
 //   ahead     nothing from past where they are: nobody's exit, no result, no stage of the season, no part of a stage they haven't come to
 //   roles     what somebody was, on a show with a secret side, only once they've left (or the finale has told it), and the same person's never before
 //   ends      whoever the season's rules say won is crowned, all of them, and never "out"; nobody is on a show nobody wins; everybody has a place in the
@@ -11,7 +12,7 @@
 //   node scripts/dev-test/every-show-world.js up --source=<a local copy>
 //   AUTH_DATABASE_URL=.../<the same copy> node scripts/dev-test/check-every-show.js [--shows=race,dance] [--at=.ui-atlas/every-show]
 //
-// Moves only its own watcher's mark (zt_es_casey), and puts it back. A local database only. About two minutes for all of them.
+// Moves only its own watcher's mark (zt_es_casey), and puts it back. A local database only. About three minutes for all of them.
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
@@ -46,7 +47,8 @@ const RAW = /^(each point at|teams? [A-Z][a-z]+s\b|received votes at|zero votes 
   const { rosterMarks, stripBox } = jiti("../../src/new/show/tonight/words.ts");
   const { finishedAs } = jiti("../../src/lib/game/finished.ts");
   const user = (await pool.query(`SELECT id, name, username, role FROM "user" WHERE username = 'zt_es_casey'`)).rows[0];
-  if (!user) throw new Error("every-show-world.js up first");
+  const player = (await pool.query(`SELECT id, name, username, role FROM "user" WHERE username = 'zt_es_alex'`)).rows[0];
+  if (!user || !player) throw new Error("every-show-world.js up first");
   const markAt = (seasonId, n) => pool.query("UPDATE show_follows SET seen_through = $3 WHERE user_id = $1 AND season_id = $2", [user.id, seasonId, n]);
   const keys = arg("shows", Object.keys(WORLD).filter((k) => WORLD[k].whole && WORLD[k].whole.through).join(",")).split(",");
   try {
@@ -116,7 +118,16 @@ const RAW = /^(each point at|teams? [A-Z][a-z]+s\b|received votes at|zero votes 
           const turn = stats.turns.find((t) => t.stage && t.from === n);
           check(key, "a stage's slide on its night, and no other", !!began === !!turn && (!began || (began.name === turn.label && !!began.about)), { at, began: began?.name, turn: turn?.label });
           for (const b of r.night?.boards ?? []) check(key, "a night's leaders, three or so, best first", b.top.length > 0 && b.top.length <= 4 && b.top.every((x, i) => !i || x.place >= b.top[i - 1].place), `${at}: ${b.label}`);
-          for (const s of r.slides ?? []) for (const x of s.lineup?.starters ?? []) for (const i of x.items ?? []) check(key, "a lineup's lines in plain words", !RAW.test(i.label), `${at}: ${i.label}`);
+          // Somebody who plays, and has seen it all: what each of theirs did that night, once, in plain words.
+          const theirs = await Eps.revealSeason(player, w.seasonId, w.couchId, n, { replay: true });
+          for (const s of theirs.slides ?? [])
+            for (const x of s.lineup?.starters ?? []) {
+              for (const i of x.items ?? []) check(key, "a lineup's lines in plain words", !RAW.test(i.label) && !HALF.test(i.label), `${at}: ${i.label}`);
+              // (Third and last of three are two results of the show's own, and each can score.)
+              const said = (x.items ?? []).map((i) => i.label);
+              const twice = said.filter((l) => /^\d+(st|nd|rd|th) in /.test(l) && said.some((o) => /^(first|last|second|third) in /i.test(o) && o.replace(/^\S+ in /i, "") === l.replace(/^\S+ in /, "")));
+              check(key, "where they came, said once", !twice.length, `${at}: ${x.name} ${twice.join(", ")}`);
+            }
         }
         console.log(`${key}: ${w.name}, ${w.episodes} episodes${roles.size ? `, ${roles.size} roles told` : ""}`);
       } finally {
