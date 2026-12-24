@@ -296,9 +296,6 @@ async function screens({ ids, mo, sam }) {
     await page.goto(`${BASE}/settings?page=notifications`);
     await page.locator("[data-row=moment-arrivals]").waitFor({ timeout: 60_000 });
     await shot("notifications");
-    await page.goto(`${BASE}/about`);
-    await page.locator("[data-about-part=seen]").scrollIntoViewIfNeeded();
-    await shot("about");
     check(!b.errors.length, `no page errors at ${width}`, b.errors.slice(0, 4));
     await b.close();
     // Somebody with a couch: who sees what they watch.
