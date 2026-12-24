@@ -5,7 +5,7 @@ import type { RankRow } from "../data";
 import { SeePerson } from "./people-table";
 
 /** What each kind of joining in is, as somebody's own total says it. */
-const DID: Record<PointKind, string> = {
+export const DID: Record<PointKind, string> = {
   couch: "Joined the couch",
   started: "Games started",
   follow: "Shows followed",

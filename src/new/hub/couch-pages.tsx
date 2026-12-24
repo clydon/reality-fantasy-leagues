@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, ChartColumn, ChevronDown, ChevronRight, Crown, Gamepad2, Repeat, RotateCcw, Shield, Trophy, Tv, UserPlus, Users, type LucideIcon } from "lucide-react";
 import { calledOf } from "@/lib/game/cast-name.js";
-import { againstEach, againstSaid, COUCH_POINTS, leadWorthNaming, winsOf, type PlayedGame, type WinRow } from "@/lib/game/couch-standings";
+import { againstEach, againstSaid, COUCH_POINTS, leadWorthNaming, winsOf, type PlayedGame, type PointKind, type WinRow } from "@/lib/game/couch-standings";
 import {
   useCouchHub,
   useSeasonEpisodes,
@@ -21,7 +21,7 @@ import {
 } from "../data";
 import { allOf, bookOf, FEW, newsOf, nightNumber, numberOf, rankOf, tellingOf, topOf, type Standing, type Stat } from "@/lib/stats/every";
 import { AGAINST_HEAD, againstRows, Between, DidntLoad, GameLine, PeopleTable, Said, usualWords, whoLeads, winsWords, type PeopleRow } from "../couch/people-table";
-import { PointsFrom } from "../couch/points-from";
+import { DID, PointsFrom } from "../couch/points-from";
 import { openStartGame } from "../couch/start-game";
 import { ordinal } from "../games";
 import { NavLink, useNav } from "../nav";
@@ -480,6 +480,21 @@ function StandOut({ mark, who, what, n, data, board, me, onClick }: { mark: Reac
   );
 }
 
+/** The things people do here that say something about them, the most telling first. */
+const DOINGS: PointKind[] = ["chat", "reaction", "trivia", "call", "bingo", "poll", "move", "started", "plan"];
+/** Whoever's alone in front on one of them and isn't up there for anything yet (`named`), so it's all of you on the page and not one: a thing each. */
+function doneMost(rows: RankRow[], named: Set<string>): { kind: PointKind; board: { userId: string; name: string; n: number }[] }[] {
+  const met = new Set(named);
+  return DOINGS.flatMap((kind) => {
+    const each = COUCH_POINTS.find((p) => p.kind === kind)!.points;
+    const board = rows.flatMap((r) => r.byKind.filter((k) => k.kind === kind).map((k) => ({ userId: r.userId, name: r.name, n: k.points / each }))).sort((a, b) => b.n - a.n);
+    const [top, next] = board;
+    if (!top || top.n < 2 || next?.n === top.n || met.has(top.userId)) return [];
+    met.add(top.userId);
+    return [{ kind, board }];
+  });
+}
+
 /** Yours has the white ring, wherever your face is. */
 const Mine = ({ you, children }: { you: boolean; children: ReactNode }) => <span className={`flex-none rounded-[3px] ${you ? "outline-2 outline-offset-1 outline-foreground" : ""}`}>{children}</span>;
 
@@ -494,11 +509,12 @@ function ByTheNumbers({ shows, couch, hub, me }: { shows: HomeShow[]; couch: Cou
   const now = numbers.filter((x) => !over(x));
   const before = numbers.filter(over);
   const you = (id: string | null, name: string) => (id === me ? "You" : name);
-  const stands = !!top.length || !!accolades?.length;
+  const alone = hub?.rankings?.all.length === 1;
+  const did = alone ? [] : doneMost(hub?.rankings?.all ?? [], new Set([...top.map((w) => w.userId), ...(accolades ?? []).flatMap((a) => (a.tied ? a.tied.map((t) => t.userId) : a.userId ? [a.userId] : []))]));
+  const stands = !!top.length || !!accolades?.length || !!did.length;
   const shelf = usePushedPage("trophies");
   const nav = useNav();
   const showOf = (name: string) => shows.find((s) => s.show.name === name && s.show.artUrl);
-  const alone = hub?.rankings?.all.length === 1;
   const people = hub?.rankings?.all.length ?? 0;
   const on = now.length === 1 ? now[0].s.show.name.replace(/^The /, "") : "your shows";
   return (
@@ -553,6 +569,22 @@ function ByTheNumbers({ shows, couch, hub, me }: { shows: HomeShow[]; couch: Cou
               who={alone ? undefined : a.tied ? whoLeads(a.tied, me).who : you(a.userId, a.who)}
               what={countsOf(alone && a.key === "shows" ? { ...a, rest: undefined } : a, me)}
               n={a.n}
+            />
+          ))}
+          {did.map(({ kind, board: [top, ...others] }) => (
+            <StandOut
+              key={kind}
+              data={`did-${kind}`}
+              me={me}
+              board={[top, ...others]}
+              mark={
+                <Mine you={top.userId === me}>
+                  <Avatar id={top.userId} name={top.name} size={36} />
+                </Mine>
+              }
+              who={you(top.userId, top.name)}
+              what={DID[kind]}
+              n={top.n}
             />
           ))}
         </div>

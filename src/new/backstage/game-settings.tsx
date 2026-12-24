@@ -253,6 +253,13 @@ function GameSettingsBody({ seasonId, couchId, show, g, write, line, siblings }:
   const dueLabel = `${g.lock?.what === "picks" ? "Picks" : g.lock ? "Lineups" : "Moves"} are due`;
   return (
     <div data-game-settings={g.leagueId} data-settings-game={g.gameName} data-settings-league={g.leagueId} className="flex flex-col gap-3.5 px-4 pb-16 pt-4">
+      {/* What you do in it, before anything about it: whoever's handed this page may never have played it. */}
+      <p data-manage-does className="type-body px-1 text-pretty">
+        {(g.lineup ? g.does.replace(/^Start (\d+) (each \w+)/, (_, n: string, each: string) => `Play ${n} of your ${g.lineup!.starters + g.lineup!.bench} people ${each}`) : g.does)
+          .split(" · ")
+          .map((x) => `${x[0].toUpperCase()}${x.slice(1)}.`)
+          .join(" ")}
+      </p>
       {!g.commissioner && !g.span.over && (
         <p data-manage-helper className="type-small px-1 text-muted-foreground">
           You help run it: who&rsquo;s let in, who gets replaced, and shutting an episode early. The rest is {runner}&rsquo;s to change.
@@ -269,14 +276,7 @@ function GameSettingsBody({ seasonId, couchId, show, g, write, line, siblings }:
         </Rows>
       )}
       <section>
-        <RowsHead>How it plays</RowsHead>
-        {/* What you do in it, before how it's set: whoever's handed this page may never have played it. */}
-        <p data-manage-does className="type-body -mt-1 mb-3 px-3.5 text-pretty">
-          {(g.lineup ? g.does.replace(/^Start (\d+) (each \w+)/, (_, n: string, each: string) => `Play ${n} of your ${g.lineup!.starters + g.lineup!.bench} people ${each}`) : g.does)
-            .split(" · ")
-            .map((x) => `${x[0].toUpperCase()}${x.slice(1)}.`)
-            .join(" ")}
-        </p>
+        <RowsHead>{g.commissioner && !frozen ? "What you can change" : "How it plays"}</RowsHead>
         <Rows data="plays">
           {/* A sport's week by its whole word ("Week 9's lineups"), never a code ("Wk 9": lane 6 part 26); a show keeps its "Ep". */}
           {g.lock && !g.span.over && <LockRow seasonId={seasonId} couchId={couchId} g={g} lock={g.lock} word={sport ? show.words.episode : show.words.ep} sport={sport ? (league ?? true) : false} open={open === "lock"} onToggle={() => toggle("lock")} />}

@@ -233,7 +233,13 @@ async function solo(pool, { people = 12, joined = false } = {}) {
   if (rows.length) {
     const s = S.migrateLeagueState(rows[0].state);
     const seats = (await pool.query(`SELECT m.player_id, u.username FROM league_memberships m JOIN "user" u ON u.id = m.user_id WHERE m.league_id = $1`, [rows[0].id])).rows;
-    for (const p of s.players) p.name = cap(seats.find((x) => x.player_id === p.id).username.slice(6));
+    // Names of their own: two of them called what the couch's are read as the same people.
+    const called = { riley: "Morgan", jordan: "Taylor" };
+    for (const p of s.players) {
+      const who = seats.find((x) => x.player_id === p.id).username;
+      p.name = called[who.slice(6)] ?? cap(who.slice(6));
+      await pool.query(`UPDATE "user" SET name = $2 WHERE username = $1`, [who, p.name]);
+    }
     for (const name of more.NAMES.slice(0, Math.max(0, people - s.players.length))) {
       const id = crypto.randomUUID();
       await pool.query(`INSERT INTO "user" (id, name, email, "emailVerified", username, "displayUsername", "createdAt", "updatedAt") VALUES ($1, $2, $3, true, $4, $2, now(), now())`, [id, name, `zt_so_${name.toLowerCase()}@example.invalid`, `zt_so_${name.toLowerCase()}`]);

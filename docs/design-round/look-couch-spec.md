@@ -78,8 +78,8 @@ in the story.
 | Games you run | "The games I'm in charge of." | what needs you, then the games |
 | Results | "Whether last night's results are in." | "Episode 5's results are in" |
 | Recent changes | "Who changed what in our games, and when." | "2 changes today", to your games, then who, by day |
-| Start a game's settings | "Every rule of this game, and what else it could be." | the game in a sentence, then six of its settings with how each is set |
-| The public pool | "Pick who stays each week, against everybody on the app." | Pick who stays, "Who stays in Episode 6?" over the faces, who's ahead |
+| Start a game's settings | "How this game works, and anything you'd like to change." | the game in a sentence, then six of its settings with how each is set |
+| The public pool | "Pick who stays each week, against people you don't know." | Pick who stays, "Who stays in Episode 6?" over the faces, who's ahead |
 
 **Two pages have the same sentence.** The Trophy shelf and Your record both say who's won what, one for everybody and one for you: your row on the shelf opens onto the very games Your
 record lists. Head to head is on two pages, whole (Who joins in's third tab, and Your record). And who's won the most is said on three. The move, not built: **one page, Who's won**
