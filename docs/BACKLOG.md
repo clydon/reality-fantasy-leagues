@@ -3341,6 +3341,12 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
 - **811** Somebody's marks keep only the latest, so an evening of catching up says one episode in What they've been doing. Keep each as a step ("seen:<season>:<n>") where the mark is written, if it's missed.
 - **812** Keepers and a sport's injured spot are saved without a `seatMove` (change-log.ts forPlayerChange's last argument), so the timeline shows the game's page and not that a pick was saved. Give those writes one.
 
+### Seen while the row of posters was made to browse (2026-12-24; 894 to 896)
+
+- **894** The Updating line (`.nd-updating::after`, `new.css`) goes on animating while it's hidden: the only thing on Home still styled again as a thumb moves the row. Let it run only while it's shown. [XS · speed]
+- **895** The first look at a couch just made opened Home on the show to watch, not the one with a move due (seen once on 5.8 and once after it; right on every later look). Find what it hadn't read yet. [S · Home]
+- **896** The row of posters on a real iPhone: it follows a change of show at the browser's own pace (86 px in 0.12 s, 347 in 0.28 in Chrome). If it feels sudden there, the row's own glide is the way; the browser's can't be given a length. [XS · look]
+
 ### What the readers' test found (2026-12-24; 891 to 893)
 
 - **891** A source counts somebody as at Tribal who wasn't. `src/lib/game/sources/wiki-survivor.js` reads the wikis' "Immune" and "None" in the vote table as being there, and `survivor-r.js` counts any row in its vote table, so in Survivor 51 Episode 11 three sources "agree" that Devin, sent back to camp before the vote, was safe at Tribal with no votes against (worth a point by the show's rules). Take "was there" only from a vote cast, a vote received, or a page that says so; else it's unknown. A test with that episode's own tables. [S · results]
