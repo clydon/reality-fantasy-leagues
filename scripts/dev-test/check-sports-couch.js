@@ -52,6 +52,7 @@ const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, ".
 const { open, api: signIn, BASE } = require("./browser");
 const fixture = require("./new-fixture");
 const fakeEspn = require("./fake-espn");
+const Tab = require("./league-tab");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-sports-couch runs against a local database only");
@@ -749,14 +750,11 @@ async function browserChecks(pool, headers, couch) {
     await page.click('nav[aria-label="League"] a[href$="/games"]');
     await page.locator("[data-league-games-tab]").waitFor({ timeout: 15000 }).catch(() => {});
     await page.waitForTimeout(2500);
-    const gt = await page.evaluate(() => ({
-      couch: document.querySelectorAll("[data-game-tile]").length >= 3 && !!document.querySelector("[data-games-season]"),
-      team: !!document.querySelector('[data-game-tile="season-team"]'),
-      results: /\b\d+[–-]\d+\b/.test(document.querySelector("[data-league-games-tab]")?.textContent ?? ""),
-    }));
-    check(gt.couch && gt.team && !gt.results, "its Games tab: the games to start as tiles, your team's season among them, no results", gt);
-    await page.click('[data-game-tile="season-team"]');
-    check(await page.locator("[data-sport-handoff]").waitFor({ timeout: 10000 }).then(() => true, () => false), "a team's season tile hands off to Start a game");
+    const offered = await Tab.kinds(page);
+    const gt = { ...offered, results: /\b\d+[–-]\d+\b/.test((await page.textContent("[data-league-games-tab]")) ?? "") };
+    check((offered.night?.length ?? 0) >= 3 && !!offered.season?.includes("team") && !gt.results, "its Games tab: what there is to start by how long, your team's season among them, no results", gt);
+    await Tab.start(page, { long: "season", kind: "team" });
+    check(await page.locator("[data-sport-handoff]").waitFor({ timeout: 10000 }).then(() => true, () => false), "a team's season hands off to Start a game");
     await page.keyboard.press("Escape");
     await page.waitForTimeout(800);
     // Every team on This week (docs/PLAN-sport-show.md: Standings folded in): the table, your team's row raised with its record; a row

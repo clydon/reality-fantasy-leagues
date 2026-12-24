@@ -88,14 +88,15 @@ function check(ok, what, detail = "") {
       };
       await page.goto(`${BASE}/show/${seasonId}/games`);
       await page.addStyleTag({ content: "nextjs-portal{display:none!important}" }).catch(() => {});
-      // A sport's Games tab: Every game opens Start a game on the league's season (league-games.tsx).
-      const start = page.locator("[data-games-every], [data-start-row=\"start\"], [data-play-start]").first();
+      // A sport's Games tab: Start a game, then Every kind of game, on the league's season (league-tab.js).
+      const start = page.locator("[data-start-a-game], [data-start-row=\"start\"], [data-play-start]").first();
       if (!(await start.waitFor({ timeout: 30000 }).then(() => true, () => false))) {
         await page.screenshot({ path: path.join(out, `${WIDTH}-sports-games-tab.png`), fullPage: true });
         const doors = await page.locator("button, a").evaluateAll((els) => els.map((e) => [...e.attributes].filter((x) => x.name.startsWith("data-")).map((x) => x.name).join(" ")).filter(Boolean));
         throw new Error(`no Start a game on the season's Games tab (its doors: ${[...new Set(doors)].slice(0, 30).join(" | ")})`);
       }
-      await start.click();
+      if (await page.locator("[data-start-a-game]").count()) await require("./league-tab").start(page, { kind: "every" });
+      else await start.click();
       await page.locator("[data-gallery=gallery]").waitFor({ timeout: 60000 });
       await page.waitForTimeout(400);
       await tap("[data-gallery-describe]");

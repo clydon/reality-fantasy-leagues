@@ -155,7 +155,7 @@ async function main() {
         if (run("picks-held"))
           await shoot("picks-held", "alex", {
             go: async (pg) => {
-              await pg.locator("[data-your-games-all-results]").click({ timeout: 6000 }).catch(() => {});
+              await require("./league-tab").myPicks(pg).catch(() => {});
               await pg.locator("[data-your-picks]").waitFor({ timeout: 20000 }).catch(() => {});
               await pg.waitForTimeout(1500);
             },
