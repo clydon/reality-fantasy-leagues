@@ -83,7 +83,9 @@ The Amazing Race 39 (Leg 6), Below Deck 13 and The Challenge 42 (Episode 4 each)
 **Needs from the app:** The Amazing Race's cast is 26 people where its rulebook has teams of two (`cast.unit: "pairs"`), and a first name is the first word ("Ali" for "Ali & Joanna"); a full order's places (`decides: "fullOrder"`) are kept only as first and last.
 **Not met:** a jury, a way back won, a season of partners (Cutthroat is three teams).
 
-## As built (2026-12-23, on `one-face`; not live until the user has looked at the five shows)
+## As built (2026-12-24, on `one-face`; not live until the user has looked at the five shows)
+
+**The story, today beside built, on six shows:** https://claude.ai/artifact/LGLHgc6xC9XBLRPELEdJ22. Walked on the built app at 390 and 320 with `scripts/dev-test/check-one-face.js` (every door, every way of choosing, somebody two episodes behind, somebody who only watches, the old addresses, the NFL) and `check-drill-doors.js`.
 
 - **The card** is `src/new/face`: `model.ts` (what it says about somebody on a show; pure), `athlete.ts` (the same card for a sport's player; pure), `card.tsx` (how it looks). Change those two or three to change the card everywhere.
   `face.tsx` asks for what it needs (`ShowFace`, `AthleteFace`); the head is there on the tap, from what the face already had.
@@ -100,6 +102,9 @@ The Amazing Race 39 (Leg 6), Below Deck 13 and The Challenge 42 (Episode 4 each)
 - "In your games" is the reader's own games. The old sheet listed games on the couch they aren't in, with nothing of theirs to say.
 - A row that's one button (a lineup, a backup, a swap) has the i on its small face: `<Peek at="left-0 size-11">`.
 - No i: where somebody says who did something (scoring a night, fixing a moment), a call with seconds on it, a trivia answer, a pair or a tribe, the runner's own tools, somebody's first pick from an invite. The list and the reasons are in the test.
+- Once a season's games are all over, the card shows those; while any is on, only the ones that are. A game with nobody in it (questions, a team game before its draft) isn't listed.
+- A player's totals count what his league's list only ranks by the game: yards, points a night.
+- A page opened from over the card takes the card with it (`ui/sheet-history.ts`: a navigation shuts every sheet that was up).
 - An athlete has no Compare (there's no page for two of them) and no Fix.
 
 ## The build order (done, 1 to 6)
