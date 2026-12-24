@@ -4,7 +4,7 @@
 // package and no `next dev` (page-here.js serves the app in this process); `--root=` draws another checkout, for the before beside the after.
 //
 //   AUTH_DATABASE_URL=.../restore_shows node scripts/dev-test/every-show-look.js [--shows=race,dance] [--stage=whole|on|draft] [--who=alex,riley]
-//        [--pages=tonight,episode,cast,stats,where,games,face,reveal,start,lineup,scoring,finished,draft] [--out=.ui-atlas/every-show/before] [--root=<checkout>]
+//        [--pages=tonight,episode,cast,stats,where,games,face,reveal,start,lineup,how,scoring,finished,draft] [--out=.ui-atlas/every-show/before] [--root=<checkout>]
 //        [--mark=9] (they've watched that far: their mark is moved first, in the show and its games) [--ep=6] (that episode's page, in place of the last
 //        one seen) [--face="Ann Lee"] [--width=390] [--port=3151] [--first] (the first view alone) [--at=<folder>] (another database's world, as the
 //        world script kept it; its plan and its pictures are there too)
@@ -40,6 +40,7 @@ const PAGES = {
   start: { at: (w) => `/show/${w.seasonId}/games`, ready: "main", steps: ["[data-start-row=start]"], of: "[role=dialog]" },
   lineup: { at: (w) => `/show/${w.seasonId}/game/${w.leagues.lineup}`, ready: "[data-game-page]" },
   outlast: { at: (w) => `/show/${w.seasonId}/game/${w.leagues.outlast}`, ready: "[data-game-page]" },
+  how: { at: (w) => `/show/${w.seasonId}/games?page=how-it-works`, ready: "[data-how]", of: "[data-how]" },
   scoring: { at: (w) => `/show/${w.seasonId}/scoring`, ready: "[data-scoring], .scp, main" },
   finished: { at: (w) => `/show/${w.seasonId}/games`, ready: "main", steps: ["[data-archive-open]"], of: "[role=dialog]" },
   draft: { at: (w) => `/show/${w.seasonId}/draft`, ready: "[data-draft]" },

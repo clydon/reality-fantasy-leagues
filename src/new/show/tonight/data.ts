@@ -27,8 +27,8 @@ export interface Lab {
   /** What each of them who's left was, on a show with secret roles, by name; and whoever's with somebody and isn't playing (a dancer's pro). */
   was: Record<string, string>;
   mate: Record<string, string>;
-  /** The episode each stage of it began with, by name, as far as you've seen ("Pairs" from 6). */
-  began: Record<number, string>;
+  /** The episode each stage of it began with, as far as you've seen ("Pairs" from 6), and a line on what's different from it on. */
+  began: Record<number, { name: string; about: string }>;
   show: { name: string; season: number | null; tail: string; art: string | null; backdrop: string | null; total: number };
   /** The next episode to air, while there is one. */
   next: { n: number; at: number | null; live: boolean } | null;
@@ -134,7 +134,7 @@ export function labOf(show: ShowData, now = Date.now(), forced?: Stage | null, e
     phase: extra.book?.stage ?? null,
     was: Object.fromEntries((extra.book?.cast ?? []).flatMap((c) => (c.role ? [[c.name, c.role]] : []))),
     mate: Object.fromEntries((extra.book?.cast ?? []).flatMap((c) => (c.bio?.partner ? [[c.name, c.bio.partner.name]] : []))),
-    began: Object.fromEntries((extra.book?.turns ?? []).filter((t) => t.stage && t.from <= (n ?? 0)).map((t) => [t.from, t.label])),
+    began: Object.fromEntries((extra.book?.turns ?? []).filter((t) => t.stage && t.from <= (n ?? 0)).map((t) => [t.from, { name: t.label, about: t.about ?? "" }])),
     show: { name: h?.show.name.replace(/^ZT\s+/, "") ?? "", season: h?.seasonNumber ?? null, tail: seasonTail(h), art: h?.show.artUrl ?? null, backdrop: h?.show.backdropUrl ?? null, total },
     next: up ? { n: up.number, at: up.airAt ? Date.parse(up.airAt) : null, live: !!up.live } : null,
     last,

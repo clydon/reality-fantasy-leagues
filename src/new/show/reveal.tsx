@@ -1270,20 +1270,19 @@ function TribePlate({ name, colour, members, i }: { name: string; colour: string
   );
 }
 
-/** A stage of the season that begins with this episode: its name big, the rulebook's sentence, then who's with whom from it on, pairs as the tiles they
- *  are everywhere, teams as plates. */
+/** A stage of the season that begins with this episode: its own name, big, and one line on what's different from tonight (lib/game/stage-line.ts), then
+ *  who's with whom from it on, pairs as the tiles they are everywhere, teams as plates. */
 function NewStage({ b }: { b: NonNullable<NonNullable<SeasonReveal["night"]>["began"]> }) {
   const pairs = arePairs(b.groups);
   return (
     <div data-reveal-began={b.name}>
-      <Kicker>New stage</Kicker>
       <h2 className="nd-recap-line type-caption italic leading-[.92]" style={{ ["--i" as string]: 0 }}>
         <span className="block text-[60px]">
           <FitLine two sizes={[60, 52, 44, 38]}>{b.name}</FitLine>
         </span>
       </h2>
       {b.about && (
-        <p className="nd-recap-line type-body mt-3 leading-relaxed text-foreground/85" style={{ ["--i" as string]: 1 }}>
+        <p className="nd-recap-line type-head mt-3 leading-snug text-foreground/90 [text-wrap:balance]" style={{ ["--i" as string]: 1 }}>
           {b.about}
         </p>
       )}

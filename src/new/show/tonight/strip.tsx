@@ -380,7 +380,7 @@ function Box({ n, kind, e, lab, field, focused, news, newsAt, next, onOpen }: { 
     );
   }
   // The episode a stage of the season began with says which ("Pairs"), over whatever the night was.
-  const began = lab.began[n];
+  const began = lab.began[n]?.name;
   return (
     <button type="button" data-box={box.kind} onClick={onOpen} aria-label={`${label}${began ? `. The start of ${began}` : ""}. Show its recap below`} aria-current={focused ? "true" : undefined} className={`nd-press ${base} bg-secondary text-left`} style={outs.length || box.kind === "winner" ? undefined : { background: field }}>
       {body}

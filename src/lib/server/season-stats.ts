@@ -8,7 +8,8 @@ import type { DecisionFact } from "@/lib/game/decision-apply";
 import { isBuiltInFormat } from "@/lib/game/formats/index.js";
 import { rulebookFor } from "@/lib/game/formats/blocks/index.js";
 import { blocksAt } from "@/lib/game/formats/rulebook-patch.js";
-import type { RulebookBlocks } from "@/lib/game/formats/rulebook-schema.js";
+import type { RulebookBlocks, RulebookPhase } from "@/lib/game/formats/rulebook-schema.js";
+import { fromHere } from "@/lib/game/stage-line";
 import type { LeagueSettings, LeagueState } from "@/lib/game/types";
 import { inForceEdits, rulebookForLeague, seasonRulebook } from "@db/rulebooks.js";
 import { resolveFormat } from "@db/show-formats.js";
@@ -64,7 +65,7 @@ export interface SeasonStats extends CastStats {
   stage: SeasonStage | null;
 }
 
-/** An episode the season turned at: a stage of it began (`stage`, with its sentence), or the groups changed. */
+/** An episode the season turned at: a stage of it began (`stage`, with a line on what's different from it on: stage-line.ts), or the groups changed. */
 export interface Turn {
   label: string;
   from: number;
@@ -287,11 +288,12 @@ export async function seasonStats(user: SessionUser, seasonId: string, couchId: 
   };
 }
 
-/** The stage a season is in at a mark (SeasonStats.stage); null on one played the same way all through, and before its first episode's seen. */
+/** The stage a season is in at a mark (SeasonStats.stage): the last to begin of those worth a line (stage-line.ts), or the one it began in; null on one
+ *  played the same way all through, and before its first episode's seen. */
 async function stageAt(seasonId: string, mark: number): Promise<SeasonStage | null> {
   const book = await blocksOf(seasonId);
   const at = Number.isFinite(mark) ? mark : 100_000;
-  const phases = phasesFrom(book, null);
+  const phases = phasesFrom(book, null).filter((p) => p.first || fromHere(book.blocks.season?.phases?.find((x) => x.id === p.id)));
   const on = phases.length > 1 ? phases.filter((p) => p.from !== null && p.from <= at).sort((a, b) => b.from! - a.from!)[0] : null;
   if (!on) return null;
   const groups = groupsAt(book.blocks, book.phaseStarts, at);
@@ -311,9 +313,10 @@ export const seasonTurns = (seasonId: string, f: SeasonFactsFor) => turningPoint
 async function turningPoints(seasonId: string, facts: LeagueState, mark: number, over: SeasonFactsFor["over"]): Promise<Turn[]> {
   const at = Number.isFinite(mark) ? mark : Infinity;
   const out = new Map<number, Omit<Turn, "from">>();
-  if (over && over.from > 1) out.set(over.from, { label: over.phase, stage: true });
   const book = await blocksOf(seasonId);
-  for (const p of phasesFrom(book, null)) if (!p.first && p.from !== null && p.from > 1 && p.from <= at) out.set(p.from, { label: p.name, stage: true, ...(p.summary ? { about: p.summary } : {}) });
+  const told = (is: (p: RulebookPhase) => boolean) => ((about) => (about ? { stage: true as const, about } : {}))(fromHere(book.blocks.season?.phases?.find(is)));
+  if (over && over.from > 1) out.set(over.from, { label: over.phase, ...told((p) => p.name === over.phase) });
+  for (const p of phasesFrom(book, null)) if (!p.first && p.from !== null && p.from > 1 && p.from <= at) out.set(p.from, { label: p.name, ...told((x) => x.id === p.id) });
   for (const e of facts.episodes) {
     if (e.number < 2 || e.number > at || !(e.groups ?? []).length || out.has(e.number)) continue;
     // By the word for what they were in by then ("Pairs changed").

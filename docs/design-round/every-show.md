@@ -36,7 +36,7 @@ result in them is made up, except Survivor 51 and The Traitors: New Blood.
 | 6 | Nobody said what anybody had been | Beside how they left, from the mark it's known by | the secret role, and `revealed` |
 | 7 | Nine pairs were nine headings of two | **One tile a pair** | `cast.groups` and a phase's `groups` |
 | 8 | A dancer alone | "With" their pro | `cast.partner` (new) |
-| 9 | The season changed shape and no page said so | **"New stage"** on its night, and the stage's name over who's still in | `phases[].groups` (new) |
+| 9 | The season changed shape and no page said so | **The stage's own name on its night** ("Pairs", "Merged"), a line on what's different from there on, and its name over who's still in | `phases[].groups` (new), `changes` |
 | 10 | The final order put anybody placed 4th or lower among those who left | By how they finished, however many made it | `means` |
 | 11 | One winner of two | All of them | the results |
 | 12 | A vote that only puts people up read as sending them home | "At risk", "voted for" | `onTheLine: "atRisk"` |
@@ -47,8 +47,18 @@ result in them is made up, except Survivor 51 and The Traitors: New Blood.
 | 17 | "Voted right" for voting out one of your own side | "Voted with the majority" where sides are secret; nobody leads on none out of three | the secret role |
 | 18 | "Still in 23" before a season starts | "In it" | the mark |
 
-Found on the second look: a box that said "Got into", and Every stat listing the final's days to somebody in Episode 3. A box stops where a phrase does,
-and a stage's own parts are listed once you've come to it.
+Found on the second look, in the reveal and a lineup, and mended the same way:
+
+| # | It said | Now |
+| --- | --- | --- |
+| 19 | A race's reveal, and a dance's, said nothing of the night but who left | "What happened" has whoever led it, three of them; after the winner on a finale |
+| 20 | The reveal of the night a season changes shape didn't say so | 9's name and line, a slide of their own where it happened |
+| 21 | "Nobody went home", a slide every week of Below Deck | Not on a show people hardly ever leave |
+| 22 | "Each point at the Judges' Total +1.8", "Team Struggles to Complete a Detour" on a lineup | The episode's own words: "Scored 18", "4th in the Pit Stop", "Struggled to complete a detour" (`moment-names.ts` nightSays) |
+| 23 | A box that stopped mid-phrase: "Got into", "Helped another" | It stops where a phrase does, or the write-up speaks |
+| 24 | Every stat listed the final's days to somebody in Episode 3 | A later stage's parts once you've come to it (`part-rules.ts` partsToCome) |
+| 25 | A finale's own parts weren't on its page, nor in Score it that night | They are, on the season's last episode |
+| 26 | A crew's last night was "8 people" on a panel | Their faces, under "8 finished the season" |
 
 ## What a rulebook can say now
 
@@ -71,7 +81,7 @@ Each is optional, and a rulebook without it reads as it did. Our bot's question 
 | --- | --- | --- | --- |
 | The night's board | The part's name, then everybody in order: place, face, name, and a score with its bar | Their card at that night: where they came each week | What it's out of (no show says it yet), the judges one by one |
 | A pair | One tile, two faces and the pair's name, wherever a cast is listed by its groups | Each face is its own person's card | A page for a pair |
-| A new stage | On its night, under who left: its name, the rulebook's sentence, who's with whom. On Tonight, a line over the headline and its name over who's still in | The people | The stages to come |
+| A stage that begins | On its night, before who left: its own name, one line on what's different from there on ("From here everybody's in a pair"), who's with whom. The same as a slide of the night's reveal, and a row on Tonight's card. Its name over who's still in | The people | The words "new stage", which nobody says; the stages to come; one nobody could say in a line (Below Deck's "Charter Season") |
 | What they were, who they're with | The small line after how they left, or under the name | Their card | A colour for a side |
 
 **What's seen first (Perception-First Design).**
@@ -81,10 +91,11 @@ Each is optional, and a rulebook without it reads as it did. Our bot's question 
 | R1 | Two rows on a board are different and only two: whoever led (first, larger) and whoever left (the red word). The rest are one quiet pattern. |
 | R2 | A pair is one thing: one frame, nothing between its faces, its name once, and twice that room to the next pair. |
 | R3 | Who left and the write-up stay first. The order comes after them, whole, a line a person, with nothing to learn. |
-| R4 | A new stage is told before what depends on it: the name, one sentence, then who's with whom. One line on Tonight, never a second headline. |
+| R4 | A stage that begins is told before what depends on it: its name, one line, then who's with whom. A row on Tonight, never a second headline. |
 | R5 | What somebody was, and who they're with, is said after their name, smaller, in no colour, and never before the mark it's known by. |
 
 ## Held by
 
-`tests/`: finished, part-rules, part-words, pairs, rulebook-stages, tonight-a2-words, tonight-moments, every-stat, episode-moments, cast-stats, face-card.
-All 57 rulebooks on a copy of the site compile to the same moments, points and results as before.
+`tests/`: finish, part-rules, part-words, stage-line, pairs, moment-names, rulebook-stages, tonight-a2-words, tonight-moments, every-stat, episode-moments,
+cast-stats, face-card. All 57 rulebooks on a copy of the site compile to the same moments, points and results as before (a race's questions to our bot say
+"this episode" for "this leg").

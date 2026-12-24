@@ -19,7 +19,7 @@ const blocks = {
       { id: "teams", name: "Teams", starts: { type: "episode", n: 1 }, changes: [], summary: "Three teams of eight. The team that wins the daily challenge is safe." },
       { id: "pairs", name: "Pairs", starts: { type: "announced" }, changes: [], groups: { type: "couples", singular: "pair", change: "never" }, summary: "The teams are over. Everybody still in is in a pair, and a pair wins together and goes home together." },
       { id: "onTheirOwn", name: "On their own", starts: { type: "announced" }, changes: [], groups: null, summary: "The pairs are over. Everybody plays for themselves." },
-      { id: "theFinal", name: "The Final", starts: { type: "announced" }, changes: ["segmentsChange"], summary: "Two days, with people cut at the end of each stage of it." },
+      { id: "theFinal", name: "The Final", starts: { type: "announced" }, changes: ["segmentsChange"], summary: "Whoever's left races for two days, and the slowest are cut after each." },
     ],
     finale: { decidedBy: "firstToFinish", finalists: 8, summary: "Whoever is still in after two days runs the last leg, and the first across the line wins." },
   },

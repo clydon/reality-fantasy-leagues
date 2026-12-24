@@ -198,11 +198,6 @@ function Card({ e, lab, open, arrive, ask, recap }: { e: EpisodeRow; lab: Lab; o
   const { sentence, summary } = writeUpOf(e, outs.map((c) => c.name), caps, outs.map((c) => short(c.name)));
   return (
     <article className="w-[calc(100%-40px)] flex-none snap-start rounded-[4px] bg-card px-4 pb-3 pt-3.5 outline-1 -outline-offset-1 outline-border" data-card={e.number}>
-      {lab.began[e.number] && (
-        <p data-stage-began={lab.began[e.number]} className="type-label mb-1 text-muted-foreground">
-          New stage: {lab.began[e.number]}
-        </p>
-      )}
       <h3 className="type-caption text-num-lead leading-[1.02] [text-wrap:balance]">{caps}</h3>
       {sentence && <p className="mt-1.5 type-row leading-snug">{sentence}</p>}
       <p className="mt-1 type-small text-muted-foreground">{[`Ep ${e.number}`, title && caps !== title ? `“${title}”` : null, aired(e.airAt)?.replace(",", ""), e.stage === "early" ? "Early results" : null].filter(Boolean).join(" · ")}</p>
@@ -217,6 +212,13 @@ function Card({ e, lab, open, arrive, ask, recap }: { e: EpisodeRow; lab: Lab; o
         </div>
       ) : (
         !e.summary && ask && <div className="mt-2.5">{ask(e.number)}</div>
+      )}
+      {/* A stage of the season that began with it, by its own name, before who left: a pair goes home together because of it. */}
+      {lab.began[e.number] && (
+        <div data-stage-began={lab.began[e.number].name} className="mt-3 border-t border-border pt-3">
+          <b className="type-row block">{lab.began[e.number].name}</b>
+          <small className="type-small block text-muted-foreground">{lab.began[e.number].about}</small>
+        </div>
       )}
       {/* Who left; nobody, only where the results say so (an episode with none yet says nothing) and people usually do (never Below Deck). */}
       {(outs.length > 0 || ends.length > 0 || (e.out && lab.leaves)) && (
