@@ -288,7 +288,10 @@ make a game in this database, as before); blind.js --bots, Survivor 49: 163 of 1
 kept results, the votes' own fields), which the answers and the writes cover; the season rehearsal (nothing here scores or settles differently); real phones; Continue with Google; the live server's own times until it's
 there; the four commits release 3 gained after d0aaaad59 (a fix that changes only what it says, and release 2.2's sports fixes), which aren't merged here.
 
-## The first look after a release: what it would take (2026-12-22, not built)
+## The first look after a release: what it would take (2026-12-22; the last of these built 2026-12-24)
+
+**Built, two days later:** the new release makes the cards before it takes over (BACKLOG 890; DEPLOY.md, step 3; `ahead-release.sh` runs it both ways here). Both costs
+below were met: it has only what the live one leaves of the core (0.7 to 1.3 s a Home meanwhile), and it can't write, so a release that's rolled back has written nothing.
 
 Every card is made again after a release that changes any of the 465 files a card is made with. The last four changed 34, 85, 21 and 30 of them.
 

@@ -3327,7 +3327,9 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
 
 ### A release nobody waits for (890)
 
-- **890** After a release every kept card is made again, and until the warming has run (about a minute after the start) whoever opens the app makes theirs: on December 24, 12:41 AM, somebody's Home was given up on after 9 s. The new release could start beside the old one on another port, make the cards and the recent people's first looks (cards.ts, ask-ahead.ts), and only then take over (Caddy's upstream, a reload); then the old one stops. To settle: whether both fit on the server (952 MB: 5.6 and later take 235 to 330 MB each) and whether cards made by the new one put the old one's out while it still answers (a card is kept by the build that made it). [M · server]
+- ~~**890** After a release every kept card is made again by whoever looks first~~ **done** (2026-12-24, branch `first-home`; on December 24, 12:41 AM, somebody's Home was given up on after 9 s). deploy.sh starts the new release beside the live one first, for two minutes at most, and it makes the cards and the recent
+  people's first looks before it's live ([DEPLOY.md](DEPLOY.md), "What the release does", step 3; src/lib/server/ahead.ts). On this PC, both held to the server's size, the first Home asked for the moment the new release answered: **30.9 s without it, 7.2 with it**, 32 of 35 cards to make and none. Of those 7.2, Home's own work is 2.4:
+  the rest is the new server loading its code for the first time, which nothing here touches. [Next, if it's still felt: it loads its own code before Caddy sends it anyone. S]
 
 ### The row of posters on Home (880)
 
