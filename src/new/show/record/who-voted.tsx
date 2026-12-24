@@ -11,7 +11,8 @@ import type { Moment } from "./moments";
 import { Pic, VoteBoard, type Ctx } from "./pieces";
 import type { VotedFor } from "./votes";
 
-const votes = (n: number) => `${n} ${n === 1 ? "vote" : "votes"}`;
+/** 0: some, how many isn't known. */
+const votes = (n: number) => (n ? `${n} ${n === 1 ? "vote" : "votes"}` : "Got votes");
 /** A crowd: the names stay readable, the last place says how many more. */
 const MOST = 14;
 
@@ -49,7 +50,7 @@ function Row({ r, ctx, onFace }: { r: VotedFor; ctx: Ctx; onFace: (name: string)
           <b className="type-caption min-w-0 flex-1 text-row leading-none">
             <FitLine two="first" leading={1} className="name-gap" sizes={[15, 14, 13, 12, 11]}>{ctx.call(r.name)}</FitLine>
           </b>
-          <b className="type-num flex-none text-num-lead leading-none">{r.votes}</b>
+          {r.votes > 0 && <b className="type-num flex-none text-num-lead leading-none">{r.votes}</b>}
         </span>
       </button>
       <span className="min-w-0 flex-1">

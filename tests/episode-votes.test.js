@@ -4,6 +4,7 @@ const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
 const { votedFor } = jiti("../src/new/show/record/votes.ts");
+const { votesFromResults } = jiti("../src/lib/stats/vote-names.ts");
 
 const vote = (o) => ({ ep: 8, against: [], wrote: [], out: [], ...o });
 
@@ -41,4 +42,31 @@ test("two votes by one person in a night are one name", () => {
 test("no names, or no vote at all: nothing to draw", () => {
   assert.equal(votedFor(vote({ against: [["Ann", 4]], out: ["Ann"] })), null);
   assert.equal(votedFor(undefined), null);
+});
+
+// ---------- worked out from the results (src/lib/stats/vote-names.ts), where no page lists the ballots ----------
+
+const fact = (ep, name, type, method = null) => ({ ep, name, type, method, kind: type ? "event" : "elimination" });
+const V = (what) => `evictionVote${what}`;
+
+test("one sent home: whoever voted with the majority voted for them, and the rest for the one other who got votes", () => {
+  // Big Brother 28's Episode 7.
+  const night = [fact(7, "Jack", "", "Evicted"), fact(7, "Melody", V("SurvivedVotes")), fact(7, "Taylor", V("VotedAgainstMajority")), ...["Dee", "Drew", "Lyric"].map((n) => fact(7, n, V("VotedWithMajority"))), fact(6, "Drew", "wonVeto")];
+  const v = votesFromResults(7, night);
+  assert.deepEqual(v, { ep: 7, against: [["Jack", 3], ["Melody", 1]], wrote: [["Dee", "Jack"], ["Drew", "Jack"], ["Lyric", "Jack"], ["Taylor", "Melody"]], out: ["Jack"] });
+  assert.deepEqual(votedFor(v).map((r) => [r.name, r.votes, r.by.length]), [["Jack", 3, 3], ["Melody", 1, 1]]);
+});
+
+test("two others got votes: they did, and nobody's told whose", () => {
+  const v = votesFromResults(9, [fact(9, "Ann", "", "Voted Out"), ...["Cy", "Di"].map((n) => fact(9, n, "votedWithMajority")), fact(9, "Ed", "votedAgainstMajority"), fact(9, "Fi", "survivedVotes"), fact(9, "Gus", "survivedVotes")]);
+  assert.deepEqual([v.against, v.got], [[["Ann", 2]], ["Fi", "Gus"]]);
+  assert.deepEqual(votedFor(v).map((r) => [r.name, r.votes, r.stayed]), [["Ann", 2, false], ["Fi", 0, true], ["Gus", 0, true]]);
+});
+
+test("a murder beside a banishment is not the vote's; two sent by votes, or votes thrown out, settle nothing", () => {
+  const with2 = ["Cy", "Di"].map((n) => fact(5, n, "votedWithMajority"));
+  assert.deepEqual(votesFromResults(5, [fact(5, "Ben", "", "Murdered"), fact(5, "Joe", "", "Banished"), ...with2]).out, ["Joe"]);
+  assert.equal(votesFromResults(5, [fact(5, "Ben", "", "Voted Out"), fact(5, "Joe", "", "Voted Out"), ...with2]), null);
+  assert.equal(votesFromResults(5, [fact(5, "Ben", "", "Voted Out"), fact(5, "Zed", "votesNegated"), ...with2]), null);
+  assert.equal(votesFromResults(5, [fact(5, "Ben", "", "Voted Out")]), null);
 });

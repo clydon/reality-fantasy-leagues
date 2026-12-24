@@ -3,7 +3,7 @@ import type { RecordVotes } from "@/lib/server/episode-record";
 
 export interface VotedFor {
   name: string;
-  /** How many voted for them: what the pages count, or the names they give where there are more of those. */
+  /** How many voted for them: what the pages count, or the names they give where there are more of those. 0: some, how many isn't known. */
   votes: number;
   /** Who did, as far as the pages say. */
   by: string[];
@@ -30,7 +30,8 @@ export function votedFor(v: RecordVotes | undefined): VotedFor[] | null {
     });
   const sent = rows.filter((r) => r.out);
   const most = Math.max(0, ...sent.map((r) => r.votes));
-  return rows
-    .map((r) => ({ ...r, stayed: !r.out && sent.length > 0 && r.votes > most }))
+  const some = (v.got ?? []).filter((name) => !rows.some((r) => r.name === name)).map((name) => ({ name, votes: 0, by: [], unnamed: 0, out: false }));
+  return [...rows, ...some]
+    .map((r) => ({ ...r, stayed: !r.out && sent.length > 0 && (r.votes > most || !r.votes) }))
     .sort((a, b) => Number(b.out) - Number(a.out) || b.votes - a.votes || a.name.localeCompare(b.name));
 }

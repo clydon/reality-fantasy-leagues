@@ -40,8 +40,9 @@ your picks' faces, then the move if one is due, else your points and the gap ("1
 episode moved you. Who's still in is said only where it's what the game counts. "Locked" is said once, over the rows.
 
 **2. An episode's page** (`show/record/`). The title, then what happened in words (three lines, the rest where it stands), who left, then the vote: each
-person who got votes with how many and the faces who cast them, whoever it sent home first (`votes.ts`, `who-voted.tsx`). What each vote was worth is folded
-under it. The row for it at the foot is gone.
+person who got votes with how many and the faces who cast them, whoever it sent home first (`votes.ts`, `who-voted.tsx`); someone with more votes than that
+who stayed says so. Where no page lists the ballots (Big Brother), the results settle it by the rulebook's own rule: voting with the majority is voting for who
+went home (`lib/stats/vote-names.ts`). What each vote was worth is folded under it. The row for it at the foot is gone.
 
 **3. The cast, and every stat** (`cast-header.tsx`, `cast.tsx`, `every/home.tsx`, `lib/stats/plain.ts`). Tonight's own top with how many are left. Faces
 and Stats, and one word for the filter ("Everyone"), whose chips open under it. A stat's row is the leader's face, the stat in plain words, their name lit,
