@@ -493,9 +493,6 @@
     }
   },
   "src/new/screens/league-standings.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 3
-    },
     "design-system/waited-write": {
       "count": 1
     }
@@ -510,7 +507,7 @@
   },
   "src/new/screens/team-page.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 9
+      "count": 6
     },
     "design-system/waited-write": {
       "count": 2
@@ -613,7 +610,7 @@
   },
   "src/new/show/dock.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 19
+      "count": 16
     },
     "design-system/waited-write": {
       "count": 1
@@ -1121,7 +1118,7 @@
   },
   "src/new/sports/parts.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 3
+      "count": 2
     }
   },
   "src/new/sports/play-log.tsx": {
@@ -1223,11 +1220,6 @@
     }
   },
   "src/new/sports/your-games.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 1
-    }
-  },
-  "src/new/stats/league-players.tsx": {
     "design-system/no-hand-typed-size": {
       "count": 1
     }

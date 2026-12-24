@@ -121,7 +121,7 @@ const andList = (xs: string[]) => (xs.length < 2 ? (xs[0] ?? "") : `${xs.slice(0
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Who has them in a game, in words that can't be taken for whose points these are. */
-function whoHas(names: string[], you: boolean, seats: number): string {
+export function whoHas(names: string[], you: boolean, seats: number): string {
   const n = names.length + Number(you);
   if (!n) return "On nobody’s team";
   if (n > 2 && n === seats) return "On everybody’s team";

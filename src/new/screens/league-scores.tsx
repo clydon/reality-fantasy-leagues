@@ -14,13 +14,15 @@
 // should be at the top of the schedule"), then the days, in each the games you play first.
 // Under a game of yours, This week's foot came with it: your games on it (your pick, how it went), who's watching, the couch's to join.
 
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Check, ChevronDown, ChevronRight, Funnel, MessageCircle } from "lucide-react";
-import { useCurrentCouch, useHome, useLaps, useLeagueStandings, useMySportsGames, useRoomCounts, useWatching, type JoinGame, type OpenLap, type WeekGame } from "../data";
+import { dayNow, inDay } from "@/lib/sports/schedule-day";
+import { eastDay, theTeams } from "@/lib/sports/team-season";
+import { useCurrentCouch, useHome, useLaps, useLeagueStandings, useMySportsGames, useRoomCounts, useTeamSchedule, useWatching, type JoinGame, type OpenLap, type WeekGame } from "../data";
 import { JoinGameSheet } from "../couch/join-game";
 import { LapRow, LapSheet, useOpenLap } from "../sports/lap";
 import { StakeFoot, StakeHead, useMatchups } from "../sports/your-games";
-import { LeagueStandings, PlayoffPicture, useHasPicture } from "./league-standings";
+import { Answer, LeagueStandings, PlayoffPicture, useHasPicture } from "./league-standings";
 import { NavLink, useNav } from "../nav";
 import { useSearchParams } from "next/navigation";
 import { TeamSchedulePane } from "./team-page";
@@ -28,13 +30,13 @@ import { paths } from "../routes";
 import { SportsLabel, TeamMark } from "../sports/parts";
 import { Sheet } from "../ui/sheet";
 import type { Fan } from "../sports/scorebug";
-import { begun, isOver, useGameScores, useHideSports, useHideSportsKnown, useNow } from "../sports/scores";
+import { begun, useGameScores, useHideSports, useHideSportsKnown, useNow } from "../sports/scores";
 import { ShieldRow, ShowAllSheet } from "../sports/shield";
 import { gameName, showGames, useHeldGames } from "../sports/held";
 import { LeagueDays, useLeagueWeek } from "../sports/sheets";
 import { MoveStrip, useGameCards, useTableTeams } from "./league-page";
 import type { LeagueNow } from "@/lib/sports/league-now";
-import { viewWords, type Standings } from "@/lib/sports/standings";
+import { answerOf, viewWords, type Standings } from "@/lib/sports/standings";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -52,19 +54,20 @@ const shortWeek = (label: string) => label.replace(/ Round$/i, "").replace(/ Cha
 
 type Step = { key: string; label: string; sub: string; from: string; to: string; now: boolean };
 
-/** The switcher's chips: a week-cut league's weeks, or a daily league's game days; and the one that's now. */
-function stepsOf(lnow: LeagueNow, today: string): { steps: Step[]; current: string | null; byDay: boolean } {
+/** The switcher's chips: a week-cut league's weeks, or a daily league's game days; and the one that's now (schedule-day.ts: a day nobody plays opens on the
+ *  next by its date, and a night's games keep their day past midnight). */
+function stepsOf(lnow: LeagueNow, today: string, now: number): { steps: Step[]; current: string | null; byDay: boolean } {
   if (lnow.weeks.length) {
     const cur = lnow.weeks.find((w) => w.from === lnow.from) ?? lnow.weeks.find((w) => w.to >= today) ?? lnow.weeks[lnow.weeks.length - 1];
     return {
-      steps: lnow.weeks.map((w) => ({ key: w.from, label: shortWeek(w.label), sub: spanOf(w.from, w.to), from: w.from, to: w.to, now: w === cur })),
+      steps: lnow.weeks.map((w) => ({ key: w.from, label: shortWeek(w.label), sub: w === cur ? "This week" : spanOf(w.from, w.to), from: w.from, to: w.to, now: w === cur })),
       current: cur.from,
       byDay: false,
     };
   }
   if (lnow.days.length) {
-    const cur = lnow.days.includes(today) ? today : (lnow.days.find((d) => d > today) ?? lnow.days[lnow.days.length - 1]);
-    return { steps: lnow.days.map((d) => ({ key: d, label: weekdayOf(d), sub: md(d), from: d, to: d, now: d === cur })), current: cur, byDay: true };
+    const cur = dayNow(lnow.days, now);
+    return { steps: lnow.days.map((d) => ({ key: d, label: weekdayOf(d), sub: d === cur.day ? (cur.word ?? md(d)) : md(d), from: d, to: d, now: d === cur.day })), current: cur.day, byDay: true };
   }
   return { steps: [], current: null, byDay: false };
 }
@@ -81,7 +84,8 @@ export function LeagueScores(p: { league: string; name: string; lnow: LeagueNow 
   const views = [["scores", "Scores"], ["standings", "Standings"], ...(picture ? [["playoffs", "Playoffs"]] : [])] as const;
   return (
     <div data-schedule-view={view}>
-      <MoveStrip league={p.league} />
+      {/* What's yours to do is by the games; the standings and the bracket are for reading. */}
+      {view === "scores" && <MoveStrip league={p.league} />}
       {/* Few pill tabs inside the tab (dont-reinvent-the-wheel: the sports apps' Scores · Standings), each its own address. */}
       <nav aria-label="Schedule" data-schedule-views className="mt-3 flex gap-2">
         {views.map(([v, label]) => (
@@ -97,7 +101,7 @@ export function LeagueScores(p: { league: string; name: string; lnow: LeagueNow 
           </NavLink>
         ))}
       </nav>
-      {view === "standings" ? <LeagueStandings league={p.league} name={p.name} lnow={p.lnow} heading={false} /> : view === "playoffs" ? <PlayoffPicture league={p.league} name={p.name} /> : <LeagueSchedule {...p} />}
+      {view === "standings" ? <LeagueStandings league={p.league} name={p.name} lnow={p.lnow} /> : view === "playoffs" ? <PlayoffPicture league={p.league} name={p.name} lnow={p.lnow} /> : <LeagueSchedule {...p} />}
     </div>
   );
 }
@@ -105,7 +109,7 @@ export function LeagueScores(p: { league: string; name: string; lnow: LeagueNow 
 function LeagueSchedule({ league, name, lnow, loading }: { league: string; name: string; lnow: LeagueNow | null; loading: boolean }) {
   const now = useNow();
   const today = eastToday(now);
-  const { steps, current, byDay } = useMemo(() => (lnow ? stepsOf(lnow, today) : { steps: [], current: null, byDay: false }), [lnow, today]);
+  const { steps, current, byDay } = lnow ? stepsOf(lnow, today, now) : { steps: [], current: null, byDay: false };
   const [chosen, setChosen] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
   // The filter chips folded behind the shield row's funnel (the user, 2026-12-07: the two rows "take up a lot of vertical space");
@@ -115,13 +119,7 @@ function LeagueSchedule({ league, name, lnow, loading }: { league: string; name:
   const step = steps.find((s) => s.key === key) ?? null;
 
   if (!lnow) return loading ? <RowsLoading /> : <LeagueDays league={league} leagueName={name} />;
-  // Off-season: the bar already says when it's back, so the tab says only what isn't here (the check: the line said twice).
-  if (!lnow.on)
-    return (
-      <p data-scores-off className="mt-5 text-row text-muted-foreground">
-        No {name} games until the season starts.
-      </p>
-    );
+  if (!lnow.on) return <NotOn league={league} name={name} lnow={lnow} now={now} />;
   // A league with neither weeks nor game days listed (a tour's, a calendar the provider didn't give): the week from today.
   if (!steps.length || !step) return <LeagueDays league={league} leagueName={name} />;
   const i = steps.indexOf(step);
@@ -129,6 +127,92 @@ function LeagueSchedule({ league, name, lnow, loading }: { league: string; name:
     <div data-league-scores={byDay ? "day" : "week"}>
       <Switcher steps={steps} chosen={step.key} byDay={byDay} onChoose={setChosen} away={step.key !== current} />
       <ScoresList key={step.key} league={league} lnow={lnow} step={step} next={steps[i + 1] ?? null} onNext={(k) => setChosen(k)} byDay={byDay} today={today} now={now} filter={filter} setFilter={setFilter} filtersOpen={filtersOpen} setFiltersOpen={setFiltersOpen} />
+    </div>
+  );
+}
+
+/** Nobody plays till then: "No games until Saturday, Dec 26", "in 3 days". */
+function NoGamesTill({ day, today }: { day: string; today: string }) {
+  const left = Math.round((Date.parse(`${day}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86_400_000);
+  return (
+    <SportsLabel aside={left > 0 ? <span className="flex-none text-detail text-muted-foreground">{left === 1 ? "tomorrow" : `in ${left} days`}</span> : null}>
+      {`No games until ${new Date(`${day}T12:00:00`).toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" })}`}
+    </SportsLabel>
+  );
+}
+
+/** Out of season, or before it: the day it's back, your team's first game, whoever else plays that day, and how the last one finished. (It was one line on
+ *  an empty page.) */
+function NotOn({ league, name, lnow, now }: { league: string; name: string; lnow: LeagueNow; now: number }) {
+  const { teams, meId } = useTableTeams(league);
+  const mine = teams.filter((t) => t.followers.some((f) => f.id === meId));
+  const team = mine.find((t) => t.followers.some((f) => f.id === meId && f.myTeam)) ?? mine[0] ?? null;
+  const sched = useTeamSchedule(league, team?.id ?? null).data;
+  const opener = sched?.games.find((g) => g.at && !g.calledOff && g.stage !== "pre" && !begun(g, now)) ?? null;
+  const day = lnow.back;
+  const first = useLeagueWeek(league, day, day, !!day);
+  const openerDay = opener?.at ? eastDay(opener.at) : null;
+  const theirs = useLeagueWeek(league, openerDay, openerDay, !!openerDay);
+  const card = useGameCards(league);
+  const lead = opener ? (theirs.games.find((g) => g.id === opener.id) ?? null) : null;
+  const rest = first.games.filter((g) => g.id !== lead?.id);
+  const table = useLeagueStandings(league).data?.standings ?? null;
+  const last = table?.season ?? null;
+  const went = !!team && !!table && !!answerOf(league, table, team.id, true);
+  // Your team's leads the first day where it plays then; else it has a line of its own after it.
+  const same = !!lead && openerDay === day;
+  const all = `${paths.league(league, "schedule")}?view=standings`;
+  return (
+    <div data-scores-off className="pb-2">
+      {day && (
+        <section data-scores-back={day}>
+          <NoGamesTill day={day} today={eastToday(now)} />
+          {same && lead && (
+            <div data-scores-yours="1">
+              <SportsLabel>{`Your team · ${team!.short}`}</SportsLabel>
+              {card(lead)}
+            </div>
+          )}
+          {same && rest.length > 0 && <SportsLabel>That day too</SportsLabel>}
+          {rest.length > 0 ? (
+            <ul className="flex flex-col gap-2">
+              {rest.map((g) => (
+                <li key={g.id}>{card(g)}</li>
+              ))}
+            </ul>
+          ) : (
+            !first.loading && !lead && <p className="type-body text-muted-foreground">{`${name}’s first games show here once they’re set.`}</p>
+          )}
+        </section>
+      )}
+      {lead && !same && (
+        <section data-scores-yours="1">
+          <SportsLabel>{`${theTeams(team!.short)} first game`}</SportsLabel>
+          {card(lead)}
+        </section>
+      )}
+      {!day && <p className="type-body mt-5 text-muted-foreground">{`${name}’s next season shows here once its days are set.`}</p>}
+      {/* How the last one went, for your team, in a sentence; and the whole table a tap away. */}
+      {went && table && team && (
+        <section data-last-season={last ?? ""}>
+          <SportsLabel
+            aside={
+              <NavLink href={all} replace data-last-table className="nd-press -my-3 inline-flex h-11 flex-none items-center gap-0.5 text-body-small font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-foreground">
+                Standings <ChevronRight className="size-4" aria-hidden />
+              </NavLink>
+            }
+          >
+            {last ? `How ${last} finished` : "Last season"}
+          </SportsLabel>
+          <Answer league={league} s={table} team={team} meId={meId} over className="" />
+        </section>
+      )}
+      {last && !went && (
+        <NavLink href={all} replace data-last-table className="nd-press mt-5 flex min-h-[60px] items-center gap-3 rounded-[4px] bg-card px-3.5 py-2 focus-visible:outline-2 focus-visible:outline-foreground">
+          <span className="type-row min-w-0 flex-1">{`How ${last} finished`}</span>
+          <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
+        </NavLink>
+      )}
     </div>
   );
 }
@@ -163,13 +247,13 @@ function Switcher({ steps, chosen, byDay, onChoose, away }: { steps: Step[]; cho
               data-step={s.key}
               data-now={s.now || undefined}
               aria-pressed={on}
-              aria-label={`${s.label}, ${s.now ? (byDay ? "today" : "this week") : s.sub}`}
+              aria-label={`${s.label}, ${s.sub}`}
               onClick={() => onChoose(s.key)}
               className={`relative flex h-14 flex-none snap-start flex-col items-center justify-center gap-[3px] rounded-[3px] focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--foreground)] ${byDay ? "w-14" : "min-w-[78px] px-2.5"} ${on ? "text-foreground" : "text-muted-foreground"}`}
             >
               <span className="type-caption whitespace-nowrap text-row leading-none tracking-[0.03em]">{s.label}</span>
               {/* Now's chip says so, lit only while chosen (the check: two chips looked chosen). */}
-              <span className={`whitespace-nowrap text-[12px] leading-none ${s.now ? "font-bold" : ""}`}>{s.now ? (byDay ? "Today" : "This week") : s.sub}</span>
+              <span className={`whitespace-nowrap text-[12px] leading-none ${s.now ? "font-bold" : ""}`}>{s.sub}</span>
               {on && <i aria-hidden className="absolute inset-x-3 bottom-0 h-[3px] rounded-t-[2px] bg-foreground" />}
             </button>
           );
@@ -182,7 +266,7 @@ function Switcher({ steps, chosen, byDay, onChoose, away }: { steps: Step[]; cho
           onClick={() => onChoose(null)}
           className="nd-press flex flex-none items-center gap-0.5 border-l border-border pl-3 pr-3 text-body-small font-semibold focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--foreground)]"
         >
-          {byDay ? "Today" : "This week"}
+          {steps.find((s) => s.now)?.sub ?? "Now"}
           <ChevronRight className="size-4" aria-hidden />
         </button>
       )}
@@ -211,7 +295,7 @@ function ScoresList({ league, lnow, step, next, onNext, byDay, today, now, filte
   const to = byDay ? addDays(from, 6) : step.to;
   const week = useLeagueWeek(league, from, to);
   const home = useHome().data;
-  const { teams, solo, meId } = useTableTeams(league);
+  const { teams, solo, meId, ready } = useTableTeams(league);
   const mine = useMySportsGames(true).data?.games;
   const hide = useHideSports(league);
   // Nothing drawn until Hide sports scores is known: a moment's open row would be a spoiler (scores.tsx useHideSportsKnown).
@@ -245,6 +329,8 @@ function ScoresList({ league, lnow, step, next, onNext, byDay, today, now, filte
   const lapOn = !solo && couchId && openLap ? openLap.event : null;
   // Hidden games that have begun (not ones you're watching as if live: those wait for "I've watched it").
   const held = useHeldGames(league);
+  const covered = known && hide && held.games.length > 0;
+  const yourTeams = teams.filter((t) => t.followers.some((f) => f.id === meId));
   const label = byDay ? (step.from === today ? "today" : `${weekdayOf(step.from)} ${md(step.from)}`) : step.label;
 
   const row = (g: WeekGame) => (
@@ -279,8 +365,8 @@ function ScoresList({ league, lnow, step, next, onNext, byDay, today, now, filte
   return (
     <div data-scores-list={step.key}>
       {/* The spoiler shield (BACKLOG 427): scores hidden, how many are held now (the hold window's: a week, a day), Show all. One
-          game shows by holding its cover on its card. */}
-      {known && hide && (
+          game shows by holding its cover on its card. Only while some are: with none it said "Scores hidden" over a Show all that did nothing. */}
+      {covered && (
         <ShieldRow
           held={held.games.length}
           onShowAll={() => setShowing(true)}
@@ -304,7 +390,8 @@ function ScoresList({ league, lnow, step, next, onNext, byDay, today, now, filte
           }
         />
       )}
-      {!known || (week.loading && !games.length) ? (
+      {/* (And whose teams are whose: without it the night drew in one order, then again in another with yours on top.) */}
+      {!known || !ready || (hide && !held.ready) || (week.loading && !games.length) ? (
         <RowsLoading />
       ) : week.error && !games.length ? (
         <p data-scores-failed className="mt-5 flex flex-wrap items-center gap-x-2 text-detail text-muted-foreground">
@@ -327,8 +414,8 @@ function ScoresList({ league, lnow, step, next, onNext, byDay, today, now, filte
           {/* Filters (the user's note: "filterable by team/division/league"): every game, your teams', the couch's, and a division or
               conference from the picker (its chip names the one chosen). One row, scrolled sideways if a long name needs it. Under the
               spoiler shield they fold behind its funnel (one line, not two); with scores showing there's no row to fold into, so they stay. */}
-          {(!hide || filtersOpen) && (
-          <div id="schedule-filters" role="group" aria-label="Which games" data-schedule-filter={filter} className={`-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] ${hide ? "animate-in fade-in slide-in-from-top-1 duration-200 motion-reduce:animate-none" : ""}`}>
+          {(!covered || filtersOpen) && (
+          <div id="schedule-filters" role="group" aria-label="Which games" data-schedule-filter={filter} className={`-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] ${covered ? "animate-in fade-in slide-in-from-top-1 duration-200 motion-reduce:animate-none" : ""}`}>
             {(solo ? (["all", "yours"] as const) : (["all", "yours", "couch"] as const)).map((f) => (
               <button
                 key={f}
@@ -373,20 +460,21 @@ function ScoresList({ league, lnow, step, next, onNext, byDay, today, now, filte
           {(() => {
             const order = [...days.filter((d) => d.day >= today), ...days.filter((d) => d.day < today).reverse()];
             // (A held one by the clock: sinking to the finals as it ended said it had.)
-            const rank = (g: WeekGame) => (!begun(g, now) ? 1 : isOver(g, !scores(g).open, now) ? 2 : 0);
-            const at = (g: WeekGame) => Date.parse(g.at ?? "") || 0;
-            const inDay = (a: WeekGame, b: WeekGame) => rank(a) - rank(b) || (rank(a) === 2 ? at(b) - at(a) : at(a) - at(b));
+            const sorted = (gs: WeekGame[], first?: (g: WeekGame) => boolean) => inDay(gs, { now, held: (g) => !scores(g).open, first });
             const followed = (g: WeekGame) => g.sides.some((x) => (fansBy.get(x.id) ?? []).some((f) => f.id === meId));
             const pin = filter === "all" || filter === "couch";
-            const pinned = pin ? order.flatMap((d) => d.games.filter((g) => keep(g) && followed(g)).sort(inDay)) : [];
+            const pinned = pin ? order.flatMap((d) => sorted(d.games.filter((g) => keep(g) && followed(g)))) : [];
             const pinnedIds = new Set(pinned.map((g) => g.id));
             // In a day, the games you play on that game alone first (a week's Pick'em plays every game, so it lifts none), then the rest.
-            const mineFirst = (g: WeekGame) => ((stakes.get(g.id)?.mine.length ?? 0) > 0 ? 0 : 1);
+            const mineFirst = (g: WeekGame) => (stakes.get(g.id)?.mine.length ?? 0) > 0;
             return (
               <>
+                {/* The list opened on the next day there is: today has none. */}
+                {byDay && step.now && step.from > today && <NoGamesTill day={step.from} today={today} />}
                 {pinned.length > 0 && (
                   <section data-scores-yours={pinned.length}>
-                    <SportsLabel>{solo || teams.filter((t) => t.followers.some((f) => f.id === meId)).length !== 1 ? "Your teams" : "Your team"}</SportsLabel>
+                    {/* By name where there's one: two teams are on its card, and nothing on it says which is yours. */}
+                    <SportsLabel>{yourTeams.length === 1 ? `Your team · ${yourTeams[0].short}` : "Your teams"}</SportsLabel>
                     <ul className="flex flex-col gap-2">{pinned.map((g) => row(g))}</ul>
                   </section>
                 )}
@@ -394,7 +482,7 @@ function ScoresList({ league, lnow, step, next, onNext, byDay, today, now, filte
                     and the days to come, soonest first, then the days played, the latest first; in a day, the game on now, then what's
                     to come by kickoff, then the finals, the latest first. */}
                 {order.map((d) => {
-                  const shown = d.games.filter((g) => keep(g) && !pinnedIds.has(g.id)).sort((a, b) => mineFirst(a) - mineFirst(b) || inDay(a, b));
+                  const shown = sorted(d.games.filter((g) => keep(g) && !pinnedIds.has(g.id)), mineFirst);
                   if (!shown.length) return null;
                   return (
                     <section key={d.day} data-scores-day={d.day}>

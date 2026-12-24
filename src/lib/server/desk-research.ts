@@ -155,6 +155,7 @@ interface SeasonJob {
   show_id: string;
   slug: string;
   season_number: number;
+  called: string | null;
   status: string;
   air_tz: string | null;
   schedule: unknown;

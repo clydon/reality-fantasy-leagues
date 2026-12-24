@@ -25,12 +25,14 @@ import { favoriteOf } from "@/lib/sports/week-pick";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import { Avatar, useNow } from "../ui/bars";
+import { FitName } from "../ui/fit-line";
 import { toast } from "../ui/toast";
 import { clockOf, dayOf, isOver, useGameScores } from "./scores";
 import { gameName, showGames } from "./held";
 import { HalfLogo, blendOf } from "./team-half";
 import { TeamMark } from "./parts";
 import { recordWords } from "./team-field";
+import { periodOf } from "./scorebug";
 import { useListedGames } from "./week-picks";
 import { useLookOrNull } from "../show/people-look";
 
@@ -624,12 +626,14 @@ function OutlookLine({ look, listed, games, people }: { look: Outlook; listed: M
  * the colours blending under the bug), then the couch band: who picked which side, you first and ringed. Before its lock (and only
  * then) a field is your pick; the bug and the band open the game. From its lock, or for someone not playing, the whole row opens it.
  */
-export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, chance, onPick, onOpen, bare = false }: { g: QGame; w: WeekGame | null; pick: string | null; pickers: Map<string, Picker[]>; canPick: boolean; started: boolean; held: boolean; result: SlateGame["result"]; chance: [number, number] | null; onPick: (side: string) => void; onOpen: () => void; bare?: boolean }) {
+export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, chance, onPick, onOpen, bare = false, todo = false }: { g: QGame; w: WeekGame | null; pick: string | null; pickers: Map<string, Picker[]>; canPick: boolean; started: boolean; held: boolean; result: SlateGame["result"]; chance: [number, number] | null; onPick: (side: string) => void; onOpen: () => void; bare?: boolean; /** Yours is still to make (and nobody else's shows till it is). */ todo?: boolean }) {
   const [awayQ, homeQ] = g.sides;
   const sideOfW = (id: string) => w?.sides.find((s) => s.id === id) ?? null;
   const league = g.league ?? w?.league ?? "";
   const final = !held && !!result;
   const live = started && !held && !result && !!w && w.state === "in";
+  // A row to find a game by has nothing else to say, so its score is said large.
+  const large = bare && started && !held && !!w;
   const stateOf = (id: string) => (final && result !== "void" && result !== id ? "lost" : pick === id ? "lit" : "rest") as "lost" | "lit" | "rest";
   const a = sideOfW(awayQ?.id ?? "");
   const h = sideOfW(homeQ?.id ?? "");
@@ -647,11 +651,20 @@ export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, 
           <HalfLogo league={league} id={q.id} abbr={s?.abbreviation} edge={away ? "left" : "right"} size={64} faded={lost} rest={!yours} />
         </span>
         {yours && <span aria-hidden data-slate-rule className={`absolute inset-x-0 top-0 z-[1] h-[3px] ${won ? "bg-good" : "bg-white"}`} />}
-        <span className={`relative flex h-full flex-col justify-center ${away ? "items-end pl-9 pr-[50px] text-right" : "items-start pl-[50px] pr-9 text-left"} ${lost ? "opacity-60" : ""}`}>
-          <span className="type-caption flex items-center gap-1 text-[19px] leading-none text-white [text-shadow:0_1px_2px_rgba(0,0,0,.5)]">
-            {won && !away && <Check className="size-4 stroke-[3.5]" aria-label="Won" />}
-            {s?.short ?? q.name}
-            {won && away && <Check className="size-4 stroke-[3.5]" aria-label="Won" />}
+        <span className={`relative flex h-full flex-col justify-center ${away ? `items-end pl-9 text-right ${bare ? "max-[359px]:pl-2.5" : ""} pr-[50px]` : `items-start pr-9 text-left ${bare ? "max-[359px]:pr-2.5" : ""} pl-[50px]`} ${lost ? "opacity-60" : ""}`}>
+          <span className="type-caption flex max-w-full items-center gap-1 text-[19px] leading-none text-white [text-shadow:0_1px_2px_rgba(0,0,0,.5)]">
+            {won && !away && <Check className="size-4 flex-none stroke-[3.5]" aria-label="Won" />}
+            {bare ? (
+              // Whole on the narrowest phone, beside a score.
+              <span className="min-w-0 flex-1">
+                <FitName px={19} least={13}>
+                  {s?.short ?? q.name}
+                </FitName>
+              </span>
+            ) : (
+              (s?.short ?? q.name)
+            )}
+            {won && away && <Check className="size-4 flex-none stroke-[3.5]" aria-label="Won" />}
           </span>
           {/* Its insight before kickoff: the record and each team's chance to win, from the line (the user, 2026-12-19). */}
           {(s?.record || pct != null) && !held && !bare && (
@@ -675,7 +688,7 @@ export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, 
   // The bug runs down into the band: one dark surface that opens the game (PFD: a tap at the seam never picks).
   const Bug = canPick ? "button" : "span";
   const bug = (
-    <Bug {...(canPick ? { type: "button" as const, onClick: onOpen, "aria-label": `${name}: the game` } : {})} data-slate-bug className={`dark absolute bottom-0 left-1/2 top-2 z-[2] flex w-16 -translate-x-1/2 flex-col items-center justify-center bg-[rgba(6,8,12,.86)] text-center text-foreground [clip-path:polygon(6px_0,calc(100%-6px)_0,100%_100%,0_100%)] ${canPick ? "nd-press" : "pointer-events-none"}`}>
+    <Bug {...(canPick ? { type: "button" as const, onClick: onOpen, "aria-label": `${name}: the game` } : {})} data-slate-bug className={`dark absolute bottom-0 left-1/2 top-2 z-[2] flex ${large ? "w-[88px]" : "w-16"} -translate-x-1/2 flex-col items-center justify-center bg-[rgba(6,8,12,.86)] text-center text-foreground [clip-path:polygon(6px_0,calc(100%-6px)_0,100%_100%,0_100%)] ${canPick ? "nd-press" : "pointer-events-none"}`}>
       {g.called ? (
         <b className="text-badge font-bold uppercase tracking-[0.08em]">Postponed</b>
       ) : held ? (
@@ -685,12 +698,12 @@ export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, 
         </>
       ) : started && w ? (
         <>
-          <b className="type-num whitespace-nowrap text-num-row">
+          <b className={`type-num whitespace-nowrap ${large ? "text-num leading-tight" : "text-num-row"}`}>
             {w.sides[0]?.score ?? 0}-{w.sides[1]?.score ?? 0}
           </b>
           <b className={`inline-flex items-center gap-1 whitespace-nowrap text-badge font-bold uppercase tracking-[0.04em] ${live ? "text-live" : ""}`}>
             {live && <i aria-hidden className="size-1.5 flex-none animate-pulse rounded-full bg-live motion-reduce:animate-none" />}
-            {final ? (result === "void" ? "Tie" : "Final") : live ? (w.clock?.display ?? "Live") : "Started"}
+            {final ? (result === "void" ? "Tie" : "Final") : live ? (large ? [w.clock ? periodOf(league, w.clock.period, w.clock.half, w.clock.detail).short : null, w.clock?.half ? null : w.clock?.display].filter(Boolean).join(" ") || "Live" : (w.clock?.display ?? "Live")) : "Started"}
           </b>
         </>
       ) : (
@@ -713,16 +726,17 @@ export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, 
           </span>
         ))}
       </span>
-      <span className="min-w-0 truncate">
+      {/* (Two names don't fit beside two faces on the narrowest phone, and the faces say who.) */}
+      <span className={`min-w-0 truncate ${list.length > 1 ? "max-[359px]:hidden" : ""}`}>
         {list.length > 2 ? `${list[0].you ? "You" : list[0].name} +${list.length - 1}` : list.map((p) => (p.you ? "You" : p.name)).join(" · ")}
       </span>
     </span>
   );
   const awayP = pickers.get(awayQ.id) ?? [];
   const homeP = pickers.get(homeQ.id) ?? [];
-  const band = (
+  const band = !(bare && final && !awayP.length && !homeP.length) && (
     <span className="dark grid h-11 grid-cols-[1fr_64px_1fr] items-center bg-black/50 pl-3 pr-2 text-[12.5px] font-semibold text-white/90">
-      {awayP.length || homeP.length ? face(awayP, "away") : <span className="text-muted-foreground">{started || g.called ? "Nobody picked" : "No picks yet"}</span>}
+      {awayP.length || homeP.length ? face(awayP, "away") : todo && !started && !g.called ? <span className="whitespace-nowrap font-bold text-chyron-line">Pick who wins</span> : <span className="whitespace-nowrap text-muted-foreground">{started || g.called ? "Nobody picked" : "No picks yet"}</span>}
       <span aria-hidden />
       <span className="flex min-w-0 items-center justify-end gap-1">
         {face(homeP, "home")}

@@ -88,11 +88,17 @@ export const BASEBALL_LEADERS: SportLeaders = {
       PBB: "pitching.walks", PK: "pitching.strikeouts",
     },
   },
+  // (`lead`: baseball's own bars for its leaders, 3.1 trips to the plate and an inning a game.)
   chips: [
-    { key: "hitting", label: "Hitting", cols: [rateCol(STATS, "AVG", { digits: 3 }), total(STATS, "H"), total(STATS, "SB")], qualify: { of: { AB: 1 }, n: 50, words: "at least 50 at-bats" } },
+    { key: "hitting", label: "Hitting", cols: [rateCol(STATS, "AVG", { digits: 3 }), total(STATS, "H"), total(STATS, "SB")], qualify: { of: { AB: 1 }, n: 50, words: "at least 50 at-bats" }, lead: { of: { AB: 1, BB: 1 }, a: 3.1 } },
     { key: "power", label: "Power", cols: [total(STATS, "HR"), total(STATS, "RBI"), rateCol(STATS, "SLG", { digits: 3 })], qualify: { of: { AB: 1 }, n: 50, words: "at least 50 at-bats" } },
-    { key: "pitching", label: "Pitching", cols: [rateCol(STATS, "ERA", { digits: 2 }), total(STATS, "PK"), rateCol(STATS, "WHIP", { digits: 2 })], qualify: { of: { OUTS: 1 }, n: 60, words: "at least 20 innings" } },
+    { key: "pitching", label: "Pitching", cols: [rateCol(STATS, "ERA", { digits: 2 }), total(STATS, "PK"), rateCol(STATS, "WHIP", { digits: 2 })], qualify: { of: { OUTS: 1 }, n: 60, words: "at least 20 innings" }, lead: { of: { OUTS: 1 }, a: 3 } },
     { key: "relief", label: "Relief", cols: [total(STATS, "SV"), total(STATS, "HLD"), rateCol(STATS, "ERA", { digits: 2 })], qualify: { of: { SV: 1, HLD: 1 }, n: 1, words: "a save or a hold" } },
+  ],
+  by: [
+    { key: "H", label: "Hitters", is: ["C", "1B", "2B", "3B", "SS", "LF", "CF", "RF", "OF", "DH", "PH", "PR", "IF", "UT"], chip: "hitting", say: "batting average" },
+    { key: "SP", label: "Starters", is: ["SP", "P"], chip: "pitching", say: "earned run average" },
+    { key: "RP", label: "Relievers", is: ["RP", "CP"], chip: "relief", say: "saves" },
   ],
 };
 

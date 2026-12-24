@@ -72,18 +72,21 @@ const PAGE = 50;
 /** A long press on a column's head says its full name. */
 const PRESS_MS = 450;
 
+/** A team's abbreviation on its colour, small, beside a player's position or his game. */
+export function TeamTag({ label, colour }: { label: string; colour: string | null | undefined }) {
+  const hex = colour?.replace(/^#/, "") ?? null;
+  return (
+    <span aria-hidden className="type-caption inline-grid h-[15px] min-w-[24px] flex-none place-items-center rounded-[2px] px-[3px] text-[9.5px] tracking-[0.02em]" style={{ background: hex ? `#${hex}` : "var(--secondary)", color: hex ? teamInk(hex) : undefined }}>
+      {label}
+    </span>
+  );
+}
+
 /** A row's tag: a team's abbreviation on its colour, or a group's colour square and name. */
 export function RowTag({ row, sport }: { row: TableRow; sport: boolean }) {
   const t = row.tag;
   if (!t) return null;
-  if (sport) {
-    const hex = t.colour?.replace(/^#/, "") ?? null;
-    return (
-      <span aria-hidden className="type-caption inline-grid h-[15px] min-w-[24px] flex-none place-items-center rounded-[2px] px-[3px] text-[9.5px] tracking-[0.02em]" style={{ background: t.colour ?? "var(--secondary)", color: hex ? teamInk(hex) : undefined }}>
-        {t.label}
-      </span>
-    );
-  }
+  if (sport) return <TeamTag label={t.label} colour={t.colour} />;
   return (
     <span className="inline-flex min-w-0 items-center gap-1.5">
       <i aria-hidden className="size-2 flex-none rounded-[1px]" style={{ background: t.colour ?? "var(--muted-foreground)" }} />
@@ -114,7 +117,7 @@ export function TwoWay<T extends string>({ value, options, onPick, label, data, 
 }
 
 /** The chips (a sport's categories, a show's parts), sideways when they don't fit. */
-export function TableChips({ chips, value, onPick, label }: { chips: TableChip[]; value: string; onPick: (key: string) => void; label: string }) {
+export function TableChips({ chips, value, onPick, label, tall = false, again = false }: { chips: TableChip[]; value: string; onPick: (key: string) => void; label: string; /** 44 px, a page's own row of them. */ tall?: boolean; /** The chosen one still answers a tap (back to the start of its list). */ again?: boolean }) {
   const row = useRef<HTMLDivElement>(null);
   // The chosen chip in view (a pick opens on its number's chip, which may be past the first few).
   useEffect(() => {
@@ -132,8 +135,8 @@ export function TableChips({ chips, value, onPick, label }: { chips: TableChip[]
           type="button"
           aria-pressed={c.key === value}
           data-table-chip={c.key}
-          onClick={() => c.key !== value && onPick(c.key)}
-          className={`nd-press h-9 flex-none rounded-[3px] px-3.5 text-body-small font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${c.key === value ? "chosen" : "outline-1 -outline-offset-1 outline-edge"}`}
+          onClick={() => (again || c.key !== value) && onPick(c.key)}
+          className={`nd-press ${tall ? "h-11" : "h-9"} flex-none rounded-[3px] px-3.5 text-body-small font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${c.key === value ? "chosen" : "outline-1 -outline-offset-1 outline-edge"}`}
         >
           {c.label}
         </button>
@@ -160,6 +163,8 @@ export function StatsTableView({
   restOpen = false,
   nobody = "Nobody to show here yet.",
   data = "stats-table",
+  bars = true,
+  mark,
 }: {
   table: StatsTable;
   chip: TableChip;
@@ -176,6 +181,10 @@ export function StatsTableView({
   /** What an empty table says. */
   nobody?: string;
   data?: string;
+  /** The bar under each row against the leader; false where the list is read as rows (a league's Players). */
+  bars?: boolean;
+  /** Beside a row's team and position (hurt, whose he is). */
+  mark?: (row: TableRow) => ReactNode;
 }) {
   const col = chip.cols.find((c) => c.id === sort.col) ?? chip.cols[0];
   const then = chip.cols.find((c) => c.id !== col.id) ?? null;
@@ -212,7 +221,7 @@ export function StatsTableView({
   const lower = (col.better === "lower") !== sort.flip;
   const show = (xs: typeof sorted) =>
     xs.map((x) => (
-      <Row key={x.row.id} x={x} cols={cols} col={col} bar={x.rank !== null ? barOf(sort.flip ? { ...col, better: col.better === "higher" ? "lower" : "higher" } : col, x.value, values) : 0} leader={x.rank === 1 && leader !== null} pick={pick ?? null} onOpen={onOpen} sport={sport} ground={ground} lowFirst={lower} />
+      <Row key={x.row.id} x={x} cols={cols} col={col} mark={mark} bar={bars && x.rank !== null ? barOf(sort.flip ? { ...col, better: col.better === "higher" ? "lower" : "higher" } : col, x.value, values) : 0} leader={x.rank === 1 && leader !== null} pick={pick ?? null} onOpen={onOpen} sport={sport} ground={ground} lowFirst={lower} />
     ));
   return (
     <div data-stats={data} data-chip={chip.key} data-sort={col.id} className="relative -mx-4">
@@ -313,7 +322,7 @@ function HeadButton({ col, on, lower, first, words, onSort, onExplain }: { col: 
   );
 }
 
-function Row({ x, cols, col, bar, leader, pick, onOpen, sport, ground, lowFirst }: { x: { row: TableRow; value: number | null; rank: number | null }; cols: TableCol[]; col: TableCol; bar: number; leader: boolean; pick: TablePick | null; onOpen: (row: TableRow) => void; sport: boolean; ground: string; lowFirst: boolean }) {
+function Row({ x, cols, col, bar, leader, pick, onOpen, sport, ground, lowFirst, mark }: { mark?: (row: TableRow) => ReactNode; x: { row: TableRow; value: number | null; rank: number | null }; cols: TableCol[]; col: TableCol; bar: number; leader: boolean; pick: TablePick | null; onOpen: (row: TableRow) => void; sport: boolean; ground: string; lowFirst: boolean }) {
   const r = x.row;
   const why = pick?.why(r) ?? null;
   const picked = pick?.picked(r) ?? false;
@@ -343,6 +352,7 @@ function Row({ x, cols, col, bar, leader, pick, onOpen, sport, ground, lowFirst 
                   <RowTag row={r} sport={sport} />
                   {r.sub && <span className="truncate">{r.sub}</span>}
                   {r.out && <span className="truncate">{r.sub || r.tag ? "· " : ""}{r.out}</span>}
+                  {mark?.(r)}
                 </>
               )}
             </small>

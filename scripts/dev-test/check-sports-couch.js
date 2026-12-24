@@ -822,14 +822,13 @@ async function browserChecks(pool, headers, couch) {
     await page.waitForSelector('[data-team-schedule="9301"]', { timeout: 20000 });
     await page.waitForSelector("[data-team-plate]", { timeout: 15000 });
     check(/\/schedule\?team=9301/.test(page.url()), "a team from search opens the league's Schedule filtered to it", page.url());
-    check(!(await page.$("[data-season-strip]")) && !!(await page.$("[data-season-hidden]")), "scores hidden: the season held behind Show the season");
-    const plate = await page.textContent("[data-team-plate]");
-    check(!/\d+–\d+/.test(plate), "scores hidden: no record on the plate", plate);
-    check(!/\b(W|L) \d|\d+–\d+/.test((await page.textContent("section[data-team-schedule]")) ?? ""), "scores hidden: no result in the schedule");
+    // (Since 2026-12-24 a team's page holds one game at a time, as every page does: the hold window's are covered, the season round them shows.)
+    const heldRows = await page.locator("[data-team-schedule] [data-sched-row]").filter({ hasText: "Started" }).count();
+    const heldBars = await page.locator("[data-strip-held]").count();
+    check(heldBars === heldRows, "scores hidden: each held game covered on the season's strip", `${heldBars} bars, ${heldRows} rows`);
+    check((await page.locator("[data-season-strip], [data-season-ahead]").count()) > 0, "scores hidden: the season round them shows");
     await wide("a team's schedule");
     await shot("2-team-hidden");
-    await page.click("[data-show-season]");
-    check(await page.locator("[data-season-strip]").waitFor({ timeout: 5000 }).then(() => true, () => false), "Show the season draws the season's bars");
     // Start a game on (docs/PLAN-start-a-game-redo.md B1): the team's games added, then the same gallery as a show's on that season,
     // every game opening on just the next one (what The next game picked).
     // The next game's sheet (from its schedule row): Start a game on, This game (docs/PLAN-sport-show.md slice 4).

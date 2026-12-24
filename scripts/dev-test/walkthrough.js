@@ -2118,14 +2118,6 @@ async function busyWorld(pool) {
         const y = await p.evaluate(() => Math.round(scrollY));
         return { ok: /\/week/.test(a.path) && Math.abs(y - scrolled) < 120, note: `scroll ${scrolled} → ${y}` };
       } },
-      { you: "Scroll to Standings, tap All standings", expect: "Every division, opening below", do: async (p) => {
-        await p.locator("[data-standings-all]").scrollIntoViewIfNeeded({ timeout: 8000 });
-        await p.locator("[data-standings-all]").click({ timeout: 6000 });
-      }, wait: 1000, check: async (a, bf, p) => ({ ok: (await p.locator("[data-standings-compact]").count()) === 0, note: `${await p.locator("[data-standing-row]").count()} rows` }) },
-      { you: "Tap Fewer standings", expect: "The couch's divisions again, the Standings head in view", do: (p) => p.locator("[data-standings-all]").click({ timeout: 6000 }), wait: 1200, check: async (a, bf, p) => {
-        const y = await headY(p, "[data-standings]");
-        return { ok: (await p.locator("[data-standings-compact]").count()) === 1 && y !== null && y >= 0 && y < 844, note: `head at ${y}` };
-      } },
       { you: "Open the Games tab, tap Playing alone", expect: "The games only one person plays, each joinable", do: async (p) => {
         await p.locator('nav[aria-label="League"] a').filter({ hasText: "Games" }).click({ timeout: 6000 });
         await p.locator("[data-games-alone]").waitFor({ timeout: 20000 });
