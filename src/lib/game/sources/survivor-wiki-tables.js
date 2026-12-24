@@ -70,6 +70,9 @@ function tablesFrom(page, { version, season, vs }) {
   let order = 0;
   for (const n of numbers)
     for (const v of votesFor(history, n, names)) {
+      // A challenge drawn as a column of its own (four who were out, playing for a way back in) is no council: who's in it again, the next vote shows.
+      const cells = [...v.cast.values()].flat();
+      if (cells.length && cells.every((t) => /^(won|lost)$/i.test(t))) continue;
       const col = eps.findIndex((c, i) => i > 0 && c && c.text === String(n) && outs[i] === v.cell);
       const stage = Math.max(0, kinds.indexOf(said(stages, col)));
       const open = councils[councils.length - 1];
@@ -93,7 +96,8 @@ function tablesFrom(page, { version, season, vs }) {
   const tribeOf = (name, stage) => people.get(name).tribes.slice(0, stage + 1).filter(Boolean).pop() || '';
   const isMerge = (stage) => /merge/i.test(kinds[stage] || '');
   for (const c of councils) {
-    const back = new Set(names.filter((x) => out.has(x) && [...c.votes.map((v) => v.target), ...c.out].includes(x)));
+    // (A vote of the jury's that breaks a tie doesn't bring them back: it's the council's first that says who's in it.)
+    const back = new Set(names.filter((x) => out.has(x) && [...c.votes.flatMap((v) => (v.order === c.votes[0].order ? [v.target, v.voter] : [v.target])), ...c.out].includes(x)));
     for (const x of back) out.delete(x);
     for (const name of names.filter((x) => !out.has(x)))
       boot_mapping.push({ ...own, episode: c.episode, sog_id: c.sog, castaway_id: idOf.get(name), tribe: tribeOf(name, c.stage), tribe_status: isMerge(c.stage) ? 'Merged' : c.stage ? 'Swapped' : 'Original', game_status: back.has(name) ? 'Returned' : 'In the game' });
