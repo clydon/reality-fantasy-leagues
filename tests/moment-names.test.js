@@ -6,6 +6,7 @@ const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
 const S = require("../src/lib/game/state-logic.js");
 const { momentName, momentNamer, nightSays } = jiti("../src/lib/game/moment-names.ts");
+const { nightItems } = jiti("../src/lib/game/team-episode-breakdown.ts");
 const { compileRulebook } = require("../src/lib/game/formats/rulebook-compile.js");
 
 const survivor = () => {
@@ -49,4 +50,14 @@ test("somebody's night says what they scored and where they came, once, and the 
   assert.deepEqual(says(night), ["Scored 27.5", "4th in the Pit Stop", "Got lost"]);
   // First is where they came: said once, by the result that scores.
   assert.deepEqual(says([{ type: "racePlace", units: 1 }, { type: "raceFirst" }]), [null, "First in the Pit Stop"]);
+});
+
+test("a lineup's lines leave out what another says already, unless it scored", () => {
+  const says = (evs) => evs.map((e) => (e.type === "place" ? null : `said ${e.type}`));
+  const worth = { place: 0, first: 2 };
+  const item = (e) => ({ type: e.type, label: e.type, points: worth[e.type] });
+  const night = [{ type: "place", units: 1 }, { type: "first" }];
+  assert.deepEqual(nightItems(night, says, item), [{ type: "first", label: "said first", points: 2 }]);
+  worth.place = 1;
+  assert.deepEqual(nightItems(night, says, item).map((i) => [i.label, i.points]), [["place", 1], ["said first", 2]], "a line that scored always stands, so its lines add up");
 });
