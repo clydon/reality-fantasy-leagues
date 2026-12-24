@@ -22,6 +22,9 @@ export interface Week {
   to: string;
 }
 
+/** A team's, said: "The Bruins’", "The Red Sox’s". */
+export const theTeams = (short: string) => `The ${short}’${/s$/i.test(short) ? "" : "s"}`;
+
 /** A day in the East ("2026-11-22"), as the league's weeks and days are cut. */
 export const eastDay = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 /** A month in the East ("2026-11"). */
