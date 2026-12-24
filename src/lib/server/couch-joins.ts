@@ -395,11 +395,12 @@ const oneGame = (s: LeagueState, schedule: SeasonSchedule | undefined): number |
   return from !== null && from === (StateLogic.endEpisode(s) ?? schedule?.episodeCount ?? null) ? from : null;
 };
 
-/** Every game on a couch with who may join it, in the couch's order. */
-async function couchGameList(viewer: SessionUser | null, couchId: string, says = false): Promise<JoinGame[]> {
+/** Every game on a couch with who may join it, in the couch's order; `seasons`: only those on these. */
+async function couchGameList(viewer: SessionUser | null, couchId: string, says = false, seasons?: Promise<ReadonlySet<string>>): Promise<JoinGame[]> {
   // A stage of a game in stages is part of its game (joined with it, opened from its page's stages), never a game of its own on the
   // couch: lane 3 part 4's redraft listed "Cut & Redraft · Guillotine" and "· New draft" as blank rows of Home's Games sheet.
-  const list = (await games(viewer?.id ?? "", { couchIds: [couchId] })).filter((g) => !g.stageOf);
+  const [all, on] = await Promise.all([games(viewer?.id ?? "", { couchIds: [couchId] }), seasons]);
+  const list = all.filter((g) => !g.stageOf && (!on || (!!g.seasonId && on.has(g.seasonId))));
   if (!list.length) return [];
   const ids = list.map((g) => g.leagueId);
   const seasonIds = [...new Set(list.map((g) => g.seasonId).filter((id): id is string => !!id))];
@@ -535,6 +536,14 @@ export async function couchGamesFor(user: SessionUser, couchId: string): Promise
   const role = await requireCouch(user, couchId);
   const list = await couchGameList(role === "viewer" ? null : user, couchId);
   return { seasons: await bySeason(list.filter((g) => !g.ended)), games: list };
+}
+
+/** The same, only the games on these seasons, and only them: a matchup page asks every half a minute (sports/matchup-couch.ts), and what it isn't on was
+ *  read, copied and walked for nothing, every show's game of the couch's with it. */
+export async function couchGamesOnSeasons(user: SessionUser, couchId: string, seasons: Promise<ReadonlySet<string>>): Promise<JoinGame[]> {
+  seasons.catch(() => {}); // awaited below
+  const role = await requireCouch(user, couchId);
+  return couchGameList(role === "viewer" ? null : user, couchId, false, seasons);
 }
 
 async function gameOnCouch(user: SessionUser, couchId: string, leagueId: string): Promise<{ game: Game; state: LeagueState; join: JoinGame }> {

@@ -8,6 +8,7 @@ import { pluralOf, startWord } from "@/lib/sports/make-game";
 import type { SessionUser } from "../auth-helpers";
 import { HttpError, fillPeople, pool, withLeagueLock } from "../db";
 import { LEAGUE_SEASON_JOIN } from "../league-season";
+import { statesAt } from "../league-states";
 import { requireCouch } from "../couches";
 import { joinGame } from "../couch-joins";
 import { answerQuestions } from "../answers";
@@ -145,7 +146,7 @@ function peopleOf(state: LeagueState): AskPerson[] | null {
 /** The couch's questions on one game (or every game in a league, `event` null), one a question: the first made. */
 export async function couchAsks(couchId: string, league: string, event: string | null, now: Date): Promise<CouchAsk[]> {
   const { rows } = await pool.query(
-    `SELECT l.id AS league_id, l.state, ss.id AS season_id, e.event_id, e.episode, e.starts_at
+    `SELECT l.id AS league_id, l.updated_at::text AS hash, ss.id AS season_id, e.event_id, e.episode, e.starts_at
        FROM leagues l ${LEAGUE_SEASON_JOIN}
        JOIN season_events e ON e.season_id = ss.id
       WHERE l.couch_id = $1 AND l.deleted_at IS NULL AND l.settings->>'archivedAt' IS NULL AND e.league = $2
@@ -154,13 +155,16 @@ export async function couchAsks(couchId: string, league: string, event: string |
       ORDER BY l.created_at`,
     [couchId, league, event, now.toISOString()]
   );
+  // Each game's own state once, and only where this server hasn't got it (calls.ts couchPicked: a matchup page asks for this every half a minute).
+  const kept = await statesAt([...new Map(rows.map((r) => [r.league_id as string, { id: r.league_id as string, hash: r.hash as string }])).values()]);
+  const specs = new Map([...kept].map(([lid, s]) => [lid, StateLogic.gameOf(s) as { ask?: { id: string; ask: string; line?: number; settle?: { of?: unknown } }[] }] as const));
   const games = new Map<string, CouchAsk>();
   const states = new Map<string, LeagueState>();
   for (const r of rows) {
-    const state = r.state as LeagueState;
-    const spec = StateLogic.gameOf(state) as { ask?: { id: string; ask: string; line?: number; settle?: { of?: unknown } }[] };
-    const id = askIdOf(spec);
-    if (!id || StateLogic.startEpisode(state) !== r.episode) continue;
+    const state = kept.get(r.league_id);
+    const spec = specs.get(r.league_id);
+    const id = spec ? askIdOf(spec) : null;
+    if (!state || !spec || !id || StateLogic.startEpisode(state) !== r.episode) continue;
     const key = `${id}:${r.event_id}`;
     if (games.has(key)) continue;
     const at = r.starts_at ? new Date(r.starts_at).toISOString() : null;
