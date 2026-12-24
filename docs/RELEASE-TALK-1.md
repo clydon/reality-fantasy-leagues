@@ -1,6 +1,6 @@
 # Talk's first part: what you said, on the episode you said it about
 
-Branch `talk-1` ([PLAN-talk.md](PLAN-talk.md), slices 1 to 3), on release 5.5, the old design's removal, Joanna's design and Scoring's first. **Migration 0510, in two files: one before the switch, one after it** (deploy.sh does both). No setting, no
+Branch `talk-1` ([PLAN-talk.md](PLAN-talk.md), slices 1 to 3), on release 5.5, the old design's removal, what's due said truly, and Scoring's first. **Migration 0510, in two files: one before the switch, one after it** (deploy.sh does both). No setting, no
 DNS, no change to Caddy's file. The user's yes: 2026-12-23, 10:45 PM, the news first and what was said under it. The story they saw: https://claude.ai/artifact/GsW4rsVq15DZjX7eg3x97T.
 
 ## What changes
