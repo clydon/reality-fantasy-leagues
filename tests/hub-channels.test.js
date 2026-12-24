@@ -557,6 +557,15 @@ test("what it opens on: a game that's on, before a show that is; one today, four
   assert.equal(make({ sports: s(say(raw("g", "NYJ", "NE", at(5)))) }).lead, NEID, "only a team: it's the page");
 });
 
+test("a league I follow with no team in it leads the day it plays, over a season that's over and under anything a show still wants of me", () => {
+  const follows = (when, o = {}) => sportsOf({ teams: [], leagues: [nfl()], matches: [say(raw("g", "NYJ", "NE", when, o))] });
+  const done = show("done", { ...over, latestAt: at(-6), finishedAt: at(-5), games: [game({ leagueId: "old" })] });
+  assert.equal(make({ shows: [done], sports: follows(at(0, 20, 15)) }).lead, `league:${NFL}`, "a game tonight");
+  assert.equal(make({ shows: [done], sports: follows(at(2)) }).lead, "done", "none today");
+  assert.equal(make({ shows: [done, show("unseen", { seenThrough: 6 })], sports: follows(at(0, 20, 15)) }).lead, "unseen");
+  assert.equal(make({ shows: [done, show("due", { games: [game()] })], moves: [lineup({ deadline: at(1, 20) })], sports: follows(at(0, 20, 15)) }).lead, "due");
+});
+
 test("who's watching it lights its poster and never moves it; their game is on its channel, anyone else's on the first's line", () => {
   const w = { shows: [show("a", { startedAt: at(-90) }), show("b", { seenThrough: 6 })], people: [member("riley", {})], sports: sportsOf({ matches: [say(raw("g", "NYJ", "NE", at(5)))] }) };
   const hub = { games: [], watching: [{ userId: "riley", name: "Riley", what: "Jets at Patriots", league: NFL, game: "g" }] };

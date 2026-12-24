@@ -56,7 +56,7 @@ export function AllowSheet({ open, onOpenChange }: { open: boolean; onOpenChange
             </li>
           ))}
         </ol>
-        <p className="mt-4 text-detail leading-snug text-muted-foreground">Until then, everything still lands in the bell on the hub.</p>
+        <p className="mt-4 text-detail leading-snug text-muted-foreground">Until then, everything still lands in the bell on Home.</p>
       </div>
     </Sheet>
   );
