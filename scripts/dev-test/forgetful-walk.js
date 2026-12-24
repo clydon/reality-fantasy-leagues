@@ -1,20 +1,20 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other scripts */
-// Dev-only: "what do I do, what's due, where do I go", walked on a phone (docs/PLAN-games-due.md part 2). For each moment of joanna-world.js, by each
+// Dev-only: "what do I do, what's due, where do I go", walked on a phone (docs/PLAN-games-due.md part 2). For each moment of forgetful-world.js, by each
 // way in (the reminder's own words and where it lands, Home, the show's Tonight, its Games tab, a game's page): the first screen as it is, what it
 // says in words with nothing scrolled, and what's to tap.
 //
-//   BASE=http://127.0.0.1:3046 node scripts/dev-test/joanna-walk.js --tag=before [--moments=one,two] [--games=3|10] [--width=390] [--full] [--ways=home,tonight]
+//   BASE=http://127.0.0.1:3046 node scripts/dev-test/forgetful-walk.js --tag=before [--moments=one,two] [--games=3|10] [--width=390] [--full] [--ways=home,tonight]
 //
 // `--flow`: does everything due from each way in instead (a tap, a face, a save, until nothing's left), counting taps and saying what each save said
 // and where she ended up: flows.json, flow-<moment>-<way>-*.png.
 //
 // Needs the app at BASE on the world's clock (TRY_CLOCK, try-release.sh; or a dev server with GYS_CLOCK_FILE). Brings each moment's world up itself
-// and leaves the last one. Writes .ui-atlas/joanna/<tag>[-10]/<moment>-<way>.png and words.json. `--full` adds the whole page. --reminders=<file>: the
+// and leaves the last one. Writes .ui-atlas/josie/<tag>[-10]/<moment>-<way>.png and words.json. `--full` adds the whole page. --reminders=<file>: the
 // hourly job's file to take the words from (another commit's, put beside db/reminders.js), instead of this checkout's.
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
-const World = require("./joanna-world");
+const World = require("./forgetful-world");
 const { Pool } = require("pg");
 const { open, BASE } = require("./browser");
 const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}=${d}`).slice(k.length + 3);
@@ -167,16 +167,17 @@ async function flow(pool, moment, way) {
       const d = page.locator('[role="dialog"]:visible').last();
       if (await d.count()) {
         await shot(`step${i}`);
+        if (/Want a nudge/i.test(await d.innerText().catch(() => ""))) {
+          steps.push("a sheet: want a nudge?");
+          await tap(d.getByRole("button", { name: "Not now" }), "Not now");
+          continue;
+        }
         const scope = (await d.locator("[data-pick], [data-starter], [data-wv-picker]").count()) ? d : page;
         const yes = d.locator("[data-moves-save] button, [data-wv-save]").first();
         if (await scope.locator("[data-wv-picker] [data-fa]").count()) await tap(scope.locator("[data-wv-picker] [data-fa]").first(), "a face");
         else if (await scope.locator("[data-starter]").count() && (await d.innerText()).match(/of \d+ starting|open|starts?/i) && !(await onScreen(scope.locator("[data-pick]")))) await tap(await here(scope.locator('[data-starter][aria-pressed="false"]:not([disabled])')), "a face");
         else if (await scope.locator("[data-pick]").count()) await tap(await here(scope.locator("[data-pick]:not([disabled])")), "a face");
-        else if (/Want a nudge/i.test(await d.innerText())) {
-          steps.push("a sheet in the way: Want a nudge?");
-          await tap(d.getByRole("button", { name: "Not now" }), "Not now");
-          continue;
-        } else { steps.push(`stuck: ${(await d.innerText()).slice(0, 80).replace(/\n/g, " | ")}`); break; }
+        else { steps.push(`stuck: ${(await d.innerText()).slice(0, 80).replace(/\n/g, " | ")}`); break; }
         const word = (await yes.innerText().catch(() => "")).trim();
         await yes.click();
         taps++; saves++;
@@ -190,7 +191,7 @@ async function flow(pool, moment, way) {
         continue;
       }
       const inline = page.locator("[data-pick]:not([disabled]):visible, [data-starter][aria-pressed=\"false\"]:not([disabled]):visible");
-      const due = page.locator('[data-upnext-plate="move"], [data-strip="due"][data-night-plate] [data-plate-row]:has-text("No pick yet"), [data-strip="due"][data-night-plate] [data-plate-row]:has-text("open"), [data-strip="due"]:not([data-night-plate]) button, [data-due-first] button, [data-do]').first();
+      const due = page.locator('[data-upnext-plate="move"], [data-strip="due"][data-night-plate] [data-plate-row]:has-text("No pick yet"), [data-strip="due"][data-night-plate] [data-plate-row]:has-text("open"), [data-strip="due"][data-night-plate] [data-plate-row]:has-text("Pick who stays"), [data-strip="due"][data-night-plate] [data-plate-row]:has-text("Set your lineup"), [data-strip="due"]:not([data-night-plate]) button, [data-due-first] button, [data-do]').first();
       if (way === "game" && !saves && (await inline.count())) {
         await tap(inline.first(), "a face");
         const save = page.getByRole("button", { name: /^(Save|Lock|Make)/ }).first();
@@ -218,7 +219,7 @@ module.exports = { flow, phone, settled, seen, pushes, about, WAYS };
 
 if (require.main === module)
   (async () => {
-    if (!/localhost|127\.0\.0\.1/.test(BASE)) throw new Error("joanna-walk runs against a local app only");
+    if (!/localhost|127\.0\.0\.1/.test(BASE)) throw new Error("forgetful-walk runs against a local app only");
     fs.mkdirSync(OUT, { recursive: true });
     const pool = new Pool({ connectionString: process.env.AUTH_DATABASE_URL });
     const file = path.join(OUT, "words.json");
@@ -229,7 +230,7 @@ if (require.main === module)
         const had = fs.existsSync(to) ? JSON.parse(fs.readFileSync(to, "utf8")) : {};
         for (const m of arg("moments", "one,two").split(","))
           for (const way of arg("ways", "push,home,tonight,games,game").split(",")) {
-            const r = await flow(pool, m, way).catch((e) => ({ moment: m, way, error: e.message.split("\n")[0] }));
+            const r = await flow(pool, m, way).catch((e) => ({ moment: m, way, error: e.message.slice(0, 900) }));
             had[`${m}-${way}`] = r;
             fs.writeFileSync(to, JSON.stringify(had, null, 1));
             console.log(`${m} by ${way}: ${r.error ?? `${r.taps} taps, ${r.saves} saved, ends on ${r.landed}\n   ${r.steps.join(" > ")}\n   then: ${r.words.join(" | ")}`}`);

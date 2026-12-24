@@ -470,3 +470,14 @@ test("Title quote (the gallery pass, part 3): offered only where research says w
   assert.equal(C.decisionOf(call, [], { notShown: true }).notShown, true);
   assert.equal(C.decisionOf(call, [], { unsure: true }).answer, null);
 });
+
+test("who may be told a call's words: a ready one before they start, one somebody typed only at its moment", () => {
+  const call = (form) => ({ ask: { form }, madeAtMs: 41 * MIN });
+  const before = { mine: false, seen: false, atMs: null };
+  for (const form of ["wins", "leaves", "who", "anyone", "ou", "h2h", "quote"]) assert.equal(C.mayHear(call(form), before), true, form);
+  assert.equal(C.mayHear(call("own"), before), false);
+  assert.equal(C.mayHear(call("own"), { ...before, atMs: 41 * MIN - 1 }), false);
+  assert.equal(C.mayHear(call("own"), { ...before, atMs: 41 * MIN }), true);
+  assert.equal(C.mayHear(call("own"), { ...before, seen: true }), true);
+  assert.equal(C.mayHear(call("own"), { ...before, mine: true }), true);
+});

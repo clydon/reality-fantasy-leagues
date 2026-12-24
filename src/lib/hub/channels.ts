@@ -107,15 +107,15 @@ export interface Said {
   /** Their GIF for the episode itself, not one sent in the chat. */
   react: boolean;
 }
-/** Someone has something waiting further on than I am in a show of mine: who, at which episode it opens, how many things. Never what. `note`: a
- *  note they left there for me. */
+/** Someone has something waiting further on than I am in a show of mine: who, and at which episode it opens; never what, nor how much. `note`:
+ *  notes they left there for me, and how many. */
 export interface Ahead {
   note?: true;
   key: string;
   p: Person;
   w: Watch;
   n: number;
-  count: number;
+  count?: number;
 }
 
 /** A note between me and someone, left at an episode: one I've reached (`mine` false), or one of mine. */
@@ -471,7 +471,7 @@ export function hubOf(home: Home, couch: Couch | null, hub: CouchHub | undefined
   const ahead: Ahead[] = (hub?.talk?.waiting ?? [])
     .flatMap((x): Ahead[] => {
       const [p, w] = [person(x.userId), of(x.seasonId)];
-      return p && !p.you && w?.mine != null && x.episode > w.mine ? [{ key: `${x.userId}|${x.seasonId}|${x.episode}`, p, w, n: x.episode, count: x.n }] : [];
+      return p && !p.you && w?.mine != null && x.episode > w.mine ? [{ key: `${x.userId}|${x.seasonId}|${x.episode}`, p, w, n: x.episode }] : [];
     })
     .concat(
       (hub?.notes?.waiting ?? []).flatMap((x) => {
@@ -605,8 +605,7 @@ function actOf(w: Watch, x: Ctx): Act | null {
     return { kind: "reveal", due: true, title: `Reveal ${ep(reveal.episode)}`, line: `${reveal.stage === "early" ? "Early results are in" : "The results are in"}${then}`, href: paths.reveal(w.id, reveal.episode) };
   if (m && !(reveal && !liveFor(w) && !today)) {
     const by = byWords(m, now);
-    const rest = moves.length > 1 ? `then ${moves.length - 1} more` : at != null && at === w.next?.at ? "before it airs" : by;
-    return { kind: "move", due: true, at, soon: at != null && at > now && at - now < HOUR, title: cardOf(m, w).title, line: `${m.leagueName}, ${/^locks/.test(by) ? by : rest}`, href: moveHref(m, w.id) };
+    return { kind: "move", due: true, at, soon: at != null && at > now && at - now < HOUR, title: cardOf(m, w).title, line: `${m.leagueName}, ${by}${moves.length > 1 && !/^locks/.test(by) ? `, then ${moves.length - 1} more` : ""}`, href: moveHref(m, w.id) };
   }
   const here = x.here.filter((y) => y.w?.id === w.id).map((y) => y.p);
   if (liveFor(w) || (startsSoon(w, now) && here.length)) {
@@ -856,14 +855,14 @@ export function lineOf(h: Hub, c: Chan): Line | null {
   const n = first ? (h.hot && !told(h.hot) && !(c.live && h.hot.w.id !== c.id) ? h.hot : null) : h.news.find((y) => y.w.id === c.id && !told(y) && h.now - y.at < WARM);
   if (n) return newsLine(n, c.id);
   const waits = h.ahead.find((x) => x.w.id === c.id);
-  if (waits?.note) return { kind: "ahead", ahead: waits, title: `${waits.p.name} ${leftYou(waits.count)}`, under: `It opens at ${c.w.word} ${waits.n}` };
+  if (waits?.note) return { kind: "ahead", ahead: waits, title: `${waits.p.name} ${leftYou(waits.count ?? 1)}`, under: `It opens at ${c.w.word} ${waits.n}` };
   const about = h.said.filter((x) => x.w.id === c.id);
   const last = about.find((x) => x.text) ?? about.find((x) => x.gif);
   if (last) {
     // Whose words they are comes first: read alone they'd be the page's own.
     return { kind: "said", said: last, title: last.text ? `${last.p.name}: ${last.text}` : `${last.p.name} sent a GIF`, under: last.n ? `${c.w.word} ${last.n}` : cap(agoOf(last.at, h.now)) };
   }
-  return waits ? { kind: "ahead", ahead: waits, title: `${waits.p.name} ${somethings(waits.count)}`, under: `Watch ${c.w.word} ${waits.n} to see ${waits.count > 1 ? "them" : "it"}` } : null;
+  return waits ? { kind: "ahead", ahead: waits, title: `${waits.p.name} ${SAID_SOMETHING}`, under: `Watch ${c.w.word} ${waits.n} to see it` } : null;
 }
 
 /** On my own with a show, with nothing else to say of it: the night my last one aired still has its talk, up to where I am and no further. The
@@ -876,8 +875,8 @@ const sportLine = (h: Hub, c: Chan, s: NonNullable<Hub["sportDue"]>): Line => ({
 const noteLine = (x: Note, other: boolean): Line => ({ kind: "note", note: x, other, title: `${x.p.name}: ${x.text}`, under: other ? `Left at ${x.w.name}, ${x.w.ep} ${x.n}` : `Left at ${x.w.word} ${x.n}` });
 /** Said of a note that waits: that there's one. */
 export const leftYou = (n: number) => (n > 1 ? `left you ${n} notes` : "left you a note");
-/** Said of what waits, a word or a GIF: that there's something, and how much. */
-export const somethings = (n: number) => (n > 1 ? `sent ${n} things` : "said something");
+/** Said of what waits, a word or a GIF or ten: that there's something, and nothing else of it. */
+export const SAID_SOMETHING = "said something";
 
 // ---------- on the couch ----------
 

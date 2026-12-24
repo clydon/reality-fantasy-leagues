@@ -67,7 +67,7 @@ picks between it and today's Home. The lab (`/home/hub-stage`) stays as the refe
   keeps up by itself, a show put on a list "up to Episode 6" (its first ten minutes), a mark moved back. `check-seen-at.js`.
 - **The home read says more:** `members[].moved` (this last week's), `latestAt`, `startedAt`, `movedAt`, `finishedAt`, `user.hub`. No query added.
 - **The row holds still once touched:** untouched, the page is on what can't wait, wherever the server's answer puts that; from the first
-  tap or slide, the channel and the order stay, through a show and back. Twenty minutes put away, it opens afresh.
+  tap or swipe, the channel and the order stay, through a show and back. Twenty minutes put away, it opens afresh.
 
 Decided while building:
 - **Results that are in for one I haven't seen** aren't a yellow Reveal (the check: the loudest thing on the page would spoil someone who
@@ -131,7 +131,7 @@ Decided while building:
   question's episode, and then it widens.
 - **On a show that isn't mine** Ask stays, as drawn, and the sheet says the chat hides the answer until I ask to see it.
 - **The sheet says first that it's the show's chat** and the couch reads it: under "Ask Casey" it looked like a message to one person.
-- **"Said something"**, never "left you a note"; two or more, "sent 2 things" (a GIF isn't said).
+- **"Said something"**, never "left you a note"; two or more said "sent 2 things" until 2026-12-23, and says the same now: what waits is never counted (PLAN-talk.md).
 - **A season I've finished playing:** one I won before one I lost; lost, "Riley won Pool Party" and where I came. A long game's name takes
   two lines, one small one on a short phone, clear of the arrow (the main session's note 1).
 - **Settings' words:** "The new Home. One show at a time, on the whole screen. Switch back any time."
@@ -377,7 +377,7 @@ The user, on their phone with it on: "The hub should have some swiping between s
 
 - **A thumb across the page above the row takes the show with it** (`channels/turn.ts`): the name, the line, the faces and the bar go with the thumb, the person ahead of them, what's behind them a
   fifth as far; the pictures and their light melt into one another. One show's words give way as the next one's come in beside them, so a thumb at rest half way always has something to read. Let go, it goes on
-  or comes back by how far and how fast, one show a flick; caught on its way it stops there, and a second flick goes on from it. The first and last give a little. A tap on a poster, the row under a thumb and
+  or comes back by how far and how fast, one show a flick; caught on its way it stops there, and a second flick goes on from it. The first and last give a little. A tap on a poster and
   the arrow keys make the same journey. Up and down is the page; within 24 px of either side it's the phone's Back; a swipe that begins on a button isn't a tap on it. No vibration. Asked for less motion, a
   short fade. A screen reader hears the show it came to. Once a phone, the next show leans in as the page settles.
 - **How:** what a thumb means is every pager's here (`ui/page-turn.ts`, `swipe-pages.tsx`); the drawing is its own, since a page here isn't one thing that moves. Only transforms and opacity, written straight to
@@ -401,24 +401,20 @@ The user, on their phone with it on: "The hub should have some swiping between s
   makes them one picture a process, held to 7.5 GB in all and 2 of real memory, and doesn't start without twice both free.
 - **Checks:** `tests/hub-turn.test.js`; `check-hub-channels.js --only=swipe`, real touches.
 
-## The row under a thumb (2026-12-23, branch `poster-row`)
+## The row under a thumb (2026-12-24, branch `row-browses`)
 
-The user, on their phone, the row of posters circled: "it's too easy to swipe way too fast in this area."
+The user, the row of posters on Home circled: "So actually I don't like swiping transitions on this. The user can swipe shows from the top main section. But I think the swiping here should just navigate the shows in
+the bar." **Slide to look, tap to go.** (Until then a thumb along it went through the shows, and from release 5.5 on a flick was one of them: `channels/slide.ts`, de6688cfa.)
 
-- **What it was:** the row's whole travel was shared out evenly among the shows, 50 to 60 px each, and a flick ran on by itself: on seven shows 90 px of thumb was four of them, a hard flick all of them, and it came to rest
-  anywhere.
-- **What it is:** one flick, one show, however hard, as on the picture. A slow thumb has the row with it and tunes to each show whose place it comes to (78 px, 92 over the gap). It always comes to rest with the show it's on
-  first from the left, 16 px in, the last one too: there's room after the row's end for that, and no more. A quick thumb that stays down takes it along a show at a time, none sooner than the picture has turned (240 ms). A
-  tap goes straight there, right after a flick as well.
-- **How** (`channels/slide.ts`): the scrolling is the browser's own, with a stop on each poster (`snap-mandatory`, `snap-always`), so a slow thumb never waits for the page. **That isn't enough for a flick.** Chrome lets a fling run on
-  for about four frames before it looks for a stop, and counts "always" from there: on a copy of the row with six shows, at a phone's 60 frames a second, 80 px at 0.8 px a ms went two shows, 120 at 2.5 four, 220 at 4 to the end. With only the
-  shows beside it open to stop on, a flick is one show, but the row shoots three or four posters past and is two thirds of a second coming back. So the moment a thumb is quick (half a px a ms) the row is held: `overflow-x: hidden`,
-  snapping off, and a glide to the next one on the browser's own thread, about 150 ms, whatever the page is drawing. React hears a frame later, since what it draws would hold the glide up.
-- **Between the two,** a slow slide: only one stop is open at a time, the show it would come to rest on were the thumb to let go then. The browser has the row from the lift till the page has heard of it, which on a busy page is a while, and with
-  them all open it went on to whichever was next.
-- **What not to do to it:** `scrollTo` while the browser's own fling or snap is running (it wins, or they pull it back and forth: that's what the hold is for); hold it before it has moved under the thumb (a touch laptop then takes the
-  swipe for Back); measure a show as 78 px (what only the others watch is set further apart).
-- **What it costs:** more of the page's own time than it should. A hold restyles the row's hundred elements, 8 to 19 ms with the processor slowed four times, as a flick is caught or a slow slide let go, and again after. In
-  `check-hub-channels.js --only=thumb` (eight slides, slowed four times, three runs each) styling came to 1.7 s against 0.9 before it, and layout 0.22 against 0.09. The row doesn't wait for any of it, the browser moves it; the page does. **To do:** hold for
-  a flick alone. (A first go at that put the row back a show as it came to rest: the stops were still the last show's when snapping came back on.)
-- **Checks:** `tests/hub-slide.test.js`; `check-poster-row.js`, real touches as quick as a thumb's (`browser.js` `finger().swipe`; a `drag` waits for the page at each move, so it's never a flick). Not tried on a real phone.
+- **What it is:** a thumb moves the row and nothing else, by the browser's own scrolling. The show on the stage stays, its colours and its words, and so does the lit poster: slid out of sight, it's out of sight. A tap goes to a
+  show, a tap on the one you're on opens it, and a tap that stops a moving row only stops it.
+- **The row follows by itself** (`row.tsx`, `follower`) when the show changes, by a swipe of the picture (as it starts to turn), a tap, a key, or as Home opens again: its poster comes whole into the row by the shortest way, with a
+  piece of the next beside it, and one that's whole already moves nothing. Never under a thumb, never back once it has been slid away; a row still running on is left to come to rest first.
+- **The gaps** are what's left when four and six tenths of a poster fill the row: 5.5 px at 360, 13 from 390 on (the page is no wider than that). So as Home opens the edge cuts the fifth poster, 42 of its 70 px in sight (28 where
+  what only the others watch begins there), and there's plainly more. With 8 px between them it had 62 and read as the end. Only a row that fits, or all but, says nothing: two or three shows beside a pile of finished ones.
+- **No snap.** On a copy of the row in this PC's Chrome, `proximity` brought the same flick to rest at 156 px once and at 546 the next time, sped the row up after the thumb had gone, and stopped a hard one at 312 that runs to the end
+  (882) by itself. Without it the same flick comes to rest in the same place. (`mandatory` was the version before: a fling runs four frames before Chrome looks for a stop, and `scrollTo` while it runs is a tug of war.)
+- **What it costs:** nothing on the page is written as it goes, and nothing's asked of the server. In `check-hub-channels.js --only=thumb` (a thumb there and back twice, the processor slowed four times; the release before and this one in turn, six
+  runs each, on a busy PC) 19 in 20 frames came within 59 to 125 ms, 162 to 383 before; tasks over 50 ms: none (three in one run), 24 to 70 before; styling 0.34 to 0.64 s, 1.6 to 2.2 before; layout none, 0.17 to 0.34 before.
+- **The big picture of a show further along** is asked for when its poster's tapped, and comes in over its own colours. (The first touch of the row used to fetch every show's: now that a thumb only looks, that would be all of them for nothing.)
+- **Checks:** `check-poster-row.js`, real touches as quick as a thumb's (`browser.js` `finger().swipe`; a `drag` waits for the page at each move, so it's never a flick), at 360, 390, 412 and 430. Not tried on a real phone.

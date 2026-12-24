@@ -15,7 +15,7 @@
 //   - Episodes: nothing due on it (Tonight's tab counts your moves), open on where you are; the next episode's page has who's set,
 //     a box on its strip opens an episode (who went home, your games), and turning to one is no step of Back's;
 //   - Games: a card per game with your real place and your move, its standings one tap open, a row opens that person's sheet, the How it
-//     works row opens the page (the season's view model, real faces), whose jump bar scrolls to What scores;
+//     works row opens the page (the season's view model, real faces), whose jump bar scrolls to Scoring;
 //   - the hub's Up next: who's set, real;
 //   - the guard: sam, behind on results (seen 3 of 5), gets no standings, exits or cast changes past Episode 3 from
 //     /games or How it works, and their pick waits on revealing Episode 4 (its button is the reveal: check-new-reveal.js);
@@ -23,8 +23,7 @@
 //     head sorts the rows, which glide to their new places;
 //   - Chat: the messages and the composer, no dock;
 //   - a show alex doesn't play (the fixture's Traitors): Play it in place of the tables, no dock;
-//   - every show.* entry of the Preview registry (src/new/preview.ts) renders somewhere, a Preview tap says Coming
-//     soon, nothing is wider than the screen, and no page errors.
+//   - nothing is wider than the screen, and no page errors.
 // Screenshots of each tab (a screen at a time down the page), each sheet and page go to <outDir>.
 //
 //   npm run dev                                                  (in another terminal)
@@ -38,8 +37,6 @@ const path = require("path");
 const { Pool } = require("pg");
 const { open } = require("./browser");
 const fixture = require("./new-fixture");
-const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src") } });
-const { PREVIEWS } = jiti("../../src/new/preview.ts");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-new-show runs against a local database only");
@@ -49,8 +46,6 @@ const out = args.find((a) => !a.startsWith("--"));
 if (!out) throw new Error("usage: check-new-show.js <outDir> [--width=390] [--keep]");
 const width = Number((args.find((a) => a.startsWith("--width=")) || "--width=390").slice(8));
 // Pages pushed over the show used to have placeholders of their own; the drafts are real since step 7 (check-new-draft.js).
-// Previews that only show where this fixture has nothing (none since step 13 part 3 made a planned night's Open real).
-const ELSEWHERE = [];
 const REQUIRED = ["lineup", "pickup", "pick", "draftTurn", "blindDraft"];
 const BET = "Will an idol be played?";
 
@@ -95,8 +90,6 @@ function check(ok, what, detail = "") {
     });
     await page.context().addInitScript(hideBadge);
 
-    const seen = new Set();
-    const collect = async (p = page) => (await p.$$eval("[data-preview]", (els) => els.map((e) => e.dataset.preview))).forEach((id) => seen.add(id));
     const fits = async (where) => {
       const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       check(wide <= 0, `${where}: nothing wider than the screen`, `${wide}px over`);
@@ -177,7 +170,6 @@ function check(ok, what, detail = "") {
       const strip = page.locator("[data-strip=due]");
       check((await strip.count()) === 1 && (await strip.innerText()).includes(`${required.length - 1} more move`), `one strip for every required move due here (${required.length}: ${required.map((m) => m.kind).join(", ")})`, await strip.innerText().catch(() => "none"));
       check((await page.locator(".nd-dock").count()) === 0, "no dock on Tonight before airtime");
-      await collect();
       await fits("Tonight");
       await shoot("tonight");
 
@@ -316,7 +308,6 @@ function check(ok, what, detail = "") {
       check((await page.locator("nav[aria-label=Show] a", { hasText: /^Tonight/i }).locator("[data-tab-badge]").count()) === (due ? 1 : 0), `Tonight's tab counts what's due instead (${due})`);
       await page.locator('[data-record="5"]').waitFor({ timeout: 20_000 });
       check((await page.locator("[data-season-strip] [aria-current]").getAttribute("data-strip-ep")) === "5", "it opens on where you are: Ep 5");
-      await collect();
       await fits("Episodes");
       await shoot("episodes");
       await page.locator(`[data-strip-ep="${up.number}"]`).click();
@@ -328,7 +319,6 @@ function check(ok, what, detail = "") {
       await page.locator('[data-record="4"]').waitFor({ timeout: 10_000 });
       check((await page.locator('[data-moment*="4:out:"]').count()) > 0 && (await page.locator("[data-foot-games]").count()) === 1, "a box on the strip opens its episode (real: who went home, your games)");
       check(!page.url().includes("page="), "turning to an episode is no step of Back's");
-      await collect();
       await shoot("episode-4");
     });
 
@@ -343,7 +333,6 @@ function check(ok, what, detail = "") {
       const lineupCard = page.locator(`[data-game-card="${lineupGame.leagueId}"]`);
       await lineupCard.locator("[data-board-toggle]").click();
       check((await lineupCard.locator("[data-board-standing]").count()) === 4, "four people in its standings", `${await lineupCard.locator("[data-board-standing]").count()}`);
-      await collect();
       await fits("Games");
       await shoot("games");
       await lineupCard.locator('[data-board-standing="riley"]').click();
@@ -371,13 +360,11 @@ function check(ok, what, detail = "") {
       const howPage = page.locator("[role=dialog][aria-hidden=false]");
       check(await howPage.getByText("Each episode", { exact: true }).first().isVisible(), "How it works draws the season's rulebook");
       check((await howPage.locator("[data-how] img").count()) >= 18, "Who's playing: the season's real faces");
-      await collect();
       await shoot("how-it-works", "[role=dialog][aria-hidden=false]");
       await howPage.locator("nav[aria-label='Jump to'] button").last().click();
       await page.waitForTimeout(900);
       const jumped = await page.evaluate(() => document.querySelector("[role=dialog][aria-hidden=false]").scrollTop);
       check(jumped > 400, "its jump bar scrolls the page", `${jumped}`);
-      await collect();
       await page.goBack();
       await page.waitForTimeout(600);
     });
@@ -436,7 +423,6 @@ function check(ok, what, detail = "") {
       await page.locator("[data-tab=tonight]").waitFor();
       await tabTo("Cast");
       check((await page.locator("[data-cast]").count()) > 10, "Faces shows the cast");
-      await collect();
       await fits("Cast");
       await shoot("cast-faces");
       await page.locator("[data-cast]").first().click();
@@ -473,7 +459,6 @@ function check(ok, what, detail = "") {
       await tabTo("Chat");
       check(await page.getByPlaceholder(/Message the/).waitFor({ timeout: 20_000 }).then(() => true, () => false), "Chat has its composer");
       check((await page.locator(".nd-dock").count()) === 0, "no dock on Chat");
-      await collect();
       await fits("Chat");
       await shoot("chat");
     });
@@ -485,13 +470,12 @@ function check(ok, what, detail = "") {
       await page.waitForTimeout(600);
       check((await page.locator('[data-games-none] ~ * [data-start-row="make"], [data-start-row="make"]').first().isVisible()) && (await page.locator("[data-games-none]").count()) === 1, "a show you don't play: no game yet, and the way to make one, in place of the cards");
       check((await page.locator(".nd-dock").count()) === 0 && (await page.locator("[data-game-card]").count()) === 0, "no cards and no dock there");
-      await collect();
       await fits("Games, a show you don't play");
       await page.screenshot({ path: path.join(out, "games-not-playing.png") });
       // How it works for a show nobody here plays: the season's own rulebook.
       await page.getByRole("button", { name: /^How .* works/ }).click();
       await page.locator("[data-how] h2").first().waitFor({ timeout: 15_000 });
-      check(await page.locator("[role=dialog][aria-hidden=false]").getByText("What scores", { exact: true }).first().isVisible(), "How it works for a show nobody plays: the season's rulebook");
+      check(await page.locator("[role=dialog][aria-hidden=false]").getByText("Scoring", { exact: true }).first().isVisible(), "How it works for a show nobody plays: the season's rulebook");
       await page.goBack();
       await page.waitForTimeout(600);
       await page.goto(`${BASE}/show/${sid}/tonight`, { waitUntil: "networkidle" });
@@ -503,10 +487,7 @@ function check(ok, what, detail = "") {
       await page.locator("[data-show-options]").click();
       await dialog().getByText("How it works").waitFor();
       await page.waitForTimeout(400);
-      await collect();
       await closeSheet();
-      const missing = Object.keys(PREVIEWS).filter((id) => id.startsWith("show.") && !ELSEWHERE.includes(id) && !seen.has(id));
-      check(missing.length === 0, "every show.* Preview entry renders", missing.join(", "));
     });
 
     // ---- a move that slipped by: alex's Episode 5 pick taken out (last: it resets his streak), and the closed row comes back

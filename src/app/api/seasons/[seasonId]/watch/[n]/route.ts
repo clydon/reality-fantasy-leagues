@@ -7,7 +7,7 @@ import { sayAt, watchRead } from "@/lib/server/watch-along";
 // Watch along on an episode (docs/PLAN-new-design.md step 13 part 1; watch-along.ts), on a couch (`?couch=`; without one, or on a
 // couch of one, it's just yours):
 //   GET   ?at=<ms>&since=<ms>&open=1&beat=1   the reactions between two moments: the couch's from just after `since` through 30 s
-//         before `at` (where your clock is), yours through `at`; `open` adds the pins and the couch's count. Polled while the clock
+//         before `at` (where your clock is), yours through `at`; `open` adds the pins. Polled while the clock
 //         runs; `heard` (the last answer's `asOf`) brings what's been said since then at a moment you'd passed. With `beat`: the poll is your watch along's heartbeat (step 13 part 2), and every answer says who else is on it now.
 //         Watching together (step 13 part 3), `together=<session>&sv=<version>`: the poll carries the session's version (and the
 //         session when it's moved on), and what its people said in it comes through your clock, without the 30 s wait.

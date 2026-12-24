@@ -144,7 +144,7 @@ test("couch accolades: only shared follows, only when they say something", () =>
   assert.equal(a.shows, "bo: 3 shows · 2 nobody else watches");
   assert.equal(a.watched, "surv: 3 of 4 watch it");
   assert.equal(a.called, "cy: 3 predictions right");
-  assert.equal(a.chat, "di: 5 messages this month");
+  assert.equal(a.chat, "di: On the couch, this month");
   assert.equal(a.streak, "cy: 4 in a row · Survivor 51 Survival Pool");
   assert.deepEqual(accoladesOf({ people, follows: [], messages: new Map([["di", 2]]), games: [] }), [], "nothing worth naming yet");
 
@@ -152,7 +152,7 @@ test("couch accolades: only shared follows, only when they say something", () =>
   const eight = [...people, ...["ed", "fi", "gus", "hal"].map((n) => ({ userId: n, name: n }))];
   const tie = accoladesOf({ people: eight, follows: [...follows, { userId: "ann", showId: "trt", showName: "trt" }, { userId: "ann", showId: "chl", showName: "chl" }], messages: new Map([["di", 5], ["ann", 5], ["bo", 4]]), games: [] });
   const t = Object.fromEntries(tie.map((x) => [x.key, x]));
-  assert.deepEqual([t.chat.who, t.chat.line, t.chat.tied.map((p) => p.userId)], ["ann and di", "5 messages this month", ["ann", "di"]]);
+  assert.deepEqual([t.chat.who, t.chat.line, t.chat.tied.map((p) => p.userId)], ["ann and di", "On the couch, this month", ["ann", "di"]]);
   assert.deepEqual([t.shows.who, t.shows.line], ["ann and bo", "3 shows"], "nobody else watching is one person's to say");
   const small = accoladesOf({ people, follows: [], messages: new Map([["di", 5], ["ann", 5]]), games: [] });
   assert.equal(small.find((x) => x.key === "chat"), undefined, "two of a couch of four is half of it: no accolade");

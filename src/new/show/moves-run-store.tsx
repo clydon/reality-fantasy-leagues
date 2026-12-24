@@ -12,18 +12,18 @@ import { isRequired, onMovesClosed } from "./moves";
 // due move tapped on the show's screens (the strip, a card's chip, the moves list) opens only its own sheet; saving it says "Saved", the
 // sheet goes down and the next due move's sheet rises; after the last, the screen it started on says "All set". Closing a sheet any other
 // way (its X, a swipe, the scrim, Back) ends the run there. Between two sheets a layer over the page takes every tap, so nothing under the
-// thumb (a Reveal, Watch along) can be hit mid-run. A move that's a page of its own (a draft room, Call it's card) isn't in a run.
+// thumb (a Reveal, Watch along) can be hit mid-run. A move that's a page of its own (a draft room) isn't in a run.
 // scripts/dev-test/check-moves-run.js is its release check (HANDOFF's release checklist). The run's state, its steps and its line in a
 // sheet live here; its host (moves-run.tsx MovesRun) opens each sheet.
 
 /** One move in a run: the sheet it opens. `key` is the moves list's row key, so a row starts the run at itself. */
-export type RunStep = { key: string; kind: "lineup" | "pick" | "questions" | "pickup" | "twist"; leagueId: string; game: string; finale?: boolean };
-export type Run = { steps: RunStep[]; at: number; saved: boolean; phase: "open" | "gap" | "end"; skipped: number; ep: number | null };
+export type RunStep = { key: string; kind: "lineup" | "pick" | "questions" | "calls" | "pickup" | "twist"; leagueId: string; game: string; finale?: boolean; /** The week's calls: the episode they're on. */ episode?: number | null };
+export type Run = { steps: RunStep[]; at: number; saved: boolean; phase: "open" | "gap" | "end"; skipped: number; ep: number | null; /** "Have you started watching?" was answered Not yet in this run. */ notYet?: boolean };
 
 let run: Run | null = null;
 // The sheets' closes without their saves (moves.ts closeMoves, questions.tsx closeQuestions), handed in by the host (moves-run.tsx): this
 // module imports no screen, so the screens that import it never meet themselves on the way (a cycle broke module order once).
-const closers: { moves: () => void; questions: () => void } = { moves: () => {}, questions: () => {} };
+const closers: { moves: () => void; questions: () => void; calls: () => void } = { moves: () => {}, questions: () => {}, calls: () => {} };
 export function setRunClosers(c: typeof closers) {
   Object.assign(closers, c);
 }
@@ -63,12 +63,18 @@ export function runSteps(show: ShowData): RunStep[] {
   }
   for (const m of show.moves.filter(isRequired)) {
     if (named.has(m.leagueId) && ["lineup", "pick", "questions"].includes(m.kind)) continue;
-    const kind = m.kind === "pickup" || m.kind === "twist" || m.kind === "questions" ? m.kind : null;
+    const kind = m.kind === "pickup" || m.kind === "twist" || m.kind === "questions" || m.kind === "calls" ? m.kind : null;
     if (!kind) continue;
-    out.push({ key: `${m.kind}:${m.leagueId}:${m.episode ?? ""}`, kind, leagueId: m.leagueId, game: m.leagueName, at: m.deadline ? Date.parse(m.deadline) : Infinity });
+    out.push({ key: `${m.kind}:${m.leagueId}:${m.episode ?? ""}`, kind, leagueId: m.leagueId, game: m.leagueName, episode: m.episode ?? null, at: m.deadline ? Date.parse(m.deadline) : Infinity });
   }
-  // Soonest first; a tie keeps the games' order (the list's sort is stable too).
-  return out.sort((a, b) => a.at - b.at).map((s) => ({ key: s.key, kind: s.kind, leagueId: s.leagueId, game: s.game, finale: s.finale }));
+  // Soonest first; a tie keeps the order Home and the strip name them in, so what a button says is next is what comes next.
+  const listed = (s: RunStep) => {
+    const i = show.moves.findIndex((m) => m.leagueId === s.leagueId && (m.kind === "pickup") === (s.kind === "pickup"));
+    return i < 0 ? Infinity : i;
+  };
+  return out
+    .sort((a, b) => (a.at === b.at ? (listed(a) === listed(b) ? 0 : listed(a) - listed(b)) : a.at - b.at))
+    .map((s) => ({ key: s.key, kind: s.kind, leagueId: s.leagueId, game: s.game, finale: s.finale, episode: s.episode }));
 }
 
 /** Starts a run at `first` (a step's key or a game's id), or at the first due move. False when nothing due opens as a sheet. */
@@ -84,10 +90,17 @@ export function startRun(show: ShowData, first?: string | null): boolean {
 }
 
 /** An editor's save went through: true when a run is on (it says "Saved" itself, so the editor's own toast stays quiet). */
-export function runSaved(): boolean {
+export function runSaved(short = false): boolean {
   if (!run || run.phase !== "open") return false;
-  run = { ...run, saved: true };
+  // `short`: saved with a place still empty. It's in, and still to do, so the run doesn't end on "All set".
+  run = { ...run, saved: true, skipped: run.skipped + (short ? 1 : 0) };
   return true;
+}
+
+/** Whether this run's "Have you started watching?" was answered Not yet, by the sheet before; `yes`: it just was. */
+export function runNotYet(yes?: boolean): boolean {
+  if (yes === true && run) run = { ...run, notYet: true };
+  return !!run?.notYet;
 }
 
 /** A way out (the sheet's X, a swipe, Back): the run ends where it is. */
@@ -99,7 +112,7 @@ const reduced = () => typeof window !== "undefined" && window.matchMedia?.("(pre
 const sheetOf = (s: RunStep) => (s.kind === "lineup" || s.kind === "pick" ? "moves" : s.kind);
 
 /** The step's sheet closed: saved, the next one (after the gap); else the run ends. `which`: the sheet that closed. */
-export function runClosed(which: "moves" | "questions" | "pickup" | "twist") {
+export function runClosed(which: "moves" | "questions" | "calls" | "pickup" | "twist") {
   if (!run || run.phase !== "open") return;
   const step = run.steps[run.at];
   if (!step || sheetOf(step) !== which) return;
@@ -129,11 +142,12 @@ function skip() {
   // The skipped sheet goes down unsaved (moves.ts closeMoves is the close without the sheet's save-on-close).
   if (sheetOf(step) === "moves") closers.moves();
   else if (step.kind === "questions") closers.questions();
+  else if (step.kind === "calls") closers.calls();
   if (!last) setTimeout(() => run?.phase === "gap" && setRun({ ...run, phase: "open" }), reduced() ? 120 : 360);
 }
 
 /** The run's line in a sheet, under its title: where you are and what's next. Nothing outside a run. */
-export function RunBar({ sheet }: { sheet: "moves" | "questions" | "pickup" | "twist" }) {
+export function RunBar({ sheet }: { sheet: "moves" | "questions" | "calls" | "pickup" | "twist" }) {
   const r = useRun();
   if (!r || r.phase === "end") return null;
   const step = r.steps[r.at];

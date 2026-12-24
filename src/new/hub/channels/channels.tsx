@@ -1,11 +1,11 @@
 "use client";
 
 // Channels, the hub (docs/PLAN-hub.md; its rules: docs/design-round/hub-channels.md): one thing I watch fills the phone, and the row of
-// posters under it changes the channel, by a tap or by sliding a thumb along it. The page is always the same five lines, and what's true of
+// posters under it changes the channel, by a tap; a swipe across the page goes to the one beside it. The page is always the same five lines, and what's true of
 // the show fills them: its name, what it says, where everyone is on it, one thing to do, the newest thing anyone did; then the row. What
 // they say is lib/hub/channels.ts's; this draws it. Behind each person's own switch (user_settings.hub; Settings, Home).
 //
-// A swipe across the page, a tap on a poster and a thumb on the row all make one journey (turn.ts), with nothing drawn on the way: the channel either
+// A swipe across the page and a tap on a poster make one journey (turn.ts), with nothing drawn on the way: the channel either
 // side is drawn already, words and all. What's drawn is kept as it was unless what it says did (memo), and the page under the row isn't touched at all.
 //
 // It paints from the home read alone (kept on the phone: kept-reads.tsx). The couch's read brings who's in something now and my place in a
@@ -41,7 +41,7 @@ import { Enter, hrefOf } from "./enter";
 import { LeagueLines } from "./league-line";
 import { ShelfSheet, WhoSheet } from "./sheets";
 import { useSports } from "./sports";
-import { isShort, Lights, Pictures, useNamesAhead, usePicturesAhead } from "./stage";
+import { isShort, Lights, Pictures, useNamesAhead } from "./stage";
 import { AskPill, AskSheet, askKey, LockedFace, placeOf, SmallGif, type Asking } from "./talk";
 import { SportSays } from "./team";
 import { BandLinks, SportPoster } from "./team-picture";
@@ -64,7 +64,7 @@ export const hasChannels = (home: Home, couch: Couch | null) => {
 /** How long the page waits for my sport where neither the phone nor the home read had it, before it goes up without: it can hold what it opens on. */
 const SPORT_MS = 1500;
 
-/** What it's all of, worked out apart from the page that shows it: a thumb on the row draws that page again, and none of this. */
+/** What it's all of, worked out apart from the page that shows it: another channel draws that page again, and none of this. */
 export function Channels({ home: read, couch, hub, onNone }: { home: Home; couch: Couch | null; hub: CouchHub | undefined; /** There's nothing to put on after all (a sport out of season, no show). */ onNone: () => void }) {
   // With what the first-time tour's practice added, for the tour alone (tour/practice-shows.ts).
   const practice = usePracticeShows();
@@ -95,7 +95,7 @@ const Page = memo(function Page({ h, home, couch, hub, sure, waiting }: { h: Hub
   const i = Math.max(0, row.findIndex((c) => c.id === sel.id));
   const c = row[i];
   const [opened] = useState(c?.id);
-  // The row's lit edge moves with the thumb; what's beside the one it stops on is drawn as fast as the phone can.
+  // The row says which it is at once; the page itself, and what's beside it, are drawn as fast as the phone can.
   const later = useDeferredValue(c?.id);
   const shown = Math.max(0, row.findIndex((x) => x.id === later));
   const on = row[shown];
@@ -120,9 +120,7 @@ const Page = memo(function Page({ h, home, couch, hub, sure, waiting }: { h: Hub
   });
   /** The page stays where it is, whatever what's tapped changes: a score shown can make it no longer what can't wait. */
   const hold = useCallback(() => setSel((s) => (s.order ? s : { id: into.current ?? null, dir: 0, order: rowRef.current.map((x) => x.id) })), []);
-  const quick = useRef(false);
-  const go = useCallback((id: string, by?: "tap" | "thumb") => {
-    quick.current = by === "thumb";
+  const go = useCallback((id: string) => {
     const order = rowRef.current.map((x) => x.id);
     setSel((s) => {
       const from = order.indexOf(s.id ?? order[0]);
@@ -135,7 +133,7 @@ const Page = memo(function Page({ h, home, couch, hub, sure, waiting }: { h: Hub
   const stage = useRef<HTMLElement>(null);
   const ids = useMemo(() => row.map((x) => x.id), [row]);
   const turned = useCallback((id: string) => (go(id), setAhead(null)), [go]);
-  const turner = useTurn({ stage, ids, id: c?.id, quick: () => quick.current, onTurn: turned, onHeading: setAhead, still: lessMotion });
+  const turner = useTurn({ stage, ids, id: c?.id, onTurn: turned, onHeading: setAhead, still: lessMotion });
   useArrows(ids, into, go);
   useLean(turner.lean, ids.length > 1 && home.user.tourSeen !== false);
   /** Into the show: the app's own tune in, from this picture (tune-in.tsx); where it can't run, the plain way. */
@@ -147,9 +145,6 @@ const Page = memo(function Page({ h, home, couch, hub, sure, waiting }: { h: Hub
     if (id && !(picture && startTuneIn(paths.show(id), picture))) nav.push(paths.show(id), { channel: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- nav is made anew each time it's drawn, and always goes the same way
   }, []);
-  const [thumbed, setThumbed] = useState(false);
-  const onThumb = useCallback(() => setThumbed(true), []);
-  usePicturesAhead(row, i, thumbed);
   useNamesAhead(row, stage);
   const [who, setWho] = useState<string | null>(null);
   const [shelf, setShelf] = useState(false);
@@ -199,7 +194,7 @@ const Page = memo(function Page({ h, home, couch, hub, sure, waiting }: { h: Hub
               <Panel key={x.id} c={x} on={x.id === on.id} opening={!moved && x.id === opened} h={h} says={says} stepped={stepped?.id === x.id ? stepped : null} still={still && x.id === on.id} enter={enter} open={setWho} hold={hold} seen={seen} couchId={couchId} leave={setLeaving} go={go} asking={asking} onNight={setNight} read={setReading} />
             ))}
           </div>
-          <Row row={row} here={here} finished={h.finished} i={i} go={go} enter={enter} onShelf={onShelf} onThumb={onThumb} />
+          <Row row={row} here={here} finished={h.finished} i={i} heading={ahead} go={go} enter={enter} onShelf={onShelf} />
         </section>
         {/* The page under the picture: the light still falls on it. */}
         <div data-under className="relative">
@@ -670,7 +665,7 @@ const GOOD = new Set<Act["kind"]>(["final", "end"]);
 function Bar({ a, seen }: { a: Act; /** It shares the line with I've seen it. */ seen: boolean }) {
   const faces = (a.kind === "watch" || a.kind === "join") && a.faces.length > 0;
   // As large as it fits, whole: it's the one thing to do. Worked out from its letters (the condensed caps are under .45 of their height
-  // across), never measured: a thumb on the row passes it by.
+  // across), never measured: that lays the page out, as the show changes.
   const room = 326 - (a.kind === "note" ? 36 : 0) - (faces ? (a.kind === "join" && a.faces.length > 1 ? 72 : 46) : 0) - (seen ? 104 : 52);
   const size = Math.min(26, Math.floor(room / (a.title.length * 0.45)));
   return (

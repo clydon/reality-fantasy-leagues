@@ -111,8 +111,8 @@ test("the bar says what else is due here, and when it locks once that's close", 
   const s = show("s", { games: [game(), game({ leagueId: "l2" })], upNext: { number: 8, airAt: at(1), runtimeMin: 60, live: false } });
   const two = the(make({ shows: [s], moves: [lineup(), lineup({ kind: "pick", text: "Pick who stays", leagueId: "l2", leagueName: "Pool Party", deadline: at(2) })] }), "s");
   assert.equal(two.act.title, "Set your lineup");
-  assert.equal(two.act.line, "Lineup League, then 1 more");
-  assert.equal(the(make({ shows: [s], moves: [lineup()] }), "s").act.line, "Lineup League, before it airs");
+  assert.equal(two.act.line, "Lineup League, by 8 PM tomorrow, then 1 more");
+  assert.equal(the(make({ shows: [s], moves: [lineup()] }), "s").act.line, "Lineup League, by 8 PM tomorrow");
   assert.equal(the(make({ shows: [s], moves: [lineup({ deadline: at(0, 20, 10) })] }), "s").act.line, "Lineup League, locks in 40 minutes");
 });
 
@@ -245,13 +245,13 @@ const talk = (bits, waiting = []) => ({ games: [], watching: [], talk: { bits, w
 test("the last word takes the line news has left, with its episode; a GIF where nobody's said a word; then what waits", () => {
   const w = { shows: [show("s", { seenThrough: 6 })], people: [member("riley", { s: 7 }, { s: lately(2) }), member("casey", { s: 6 })] };
   const line = (o) => ((h) => lineOf(h, h.row[0]))(make({ ...w, ...o }));
-  const waits = [{ userId: "riley", seasonId: "s", episode: 7, n: 2 }];
+  const waits = [{ userId: "riley", seasonId: "s", episode: 7 }];
   const word = line({ hub: talk([bit("casey", "s", 6, { gif: "gasp", hours: 1 }), bit("casey", "s", 6, { text: "What a merge" })], waits) });
   assert.deepEqual([word.kind, word.title, word.under], ["said", "Casey: What a merge", "Episode 6"]);
   const gif = line({ hub: talk([bit("casey", "s", 6, { gif: "gasp" })], waits) });
   assert.deepEqual([gif.title, gif.under, gif.said.gif.title], ["Casey sent a GIF", "Episode 6", "gasp"]);
   const ahead = line({ hub: talk([], waits) });
-  assert.deepEqual([ahead.kind, ahead.title, ahead.under], ["ahead", "Riley sent 2 things", "Watch Episode 7 to see them"]);
+  assert.deepEqual([ahead.kind, ahead.title, ahead.under], ["ahead", "Riley said something", "Watch Episode 7 to see it"], "one thing or ten, it reads the same");
   const fresh = line({ shows: [show("s")], hub: talk([bit("casey", "s", 6)]) });
   assert.equal(fresh.kind, "news", "someone who's just finished one comes before the last word");
   assert.equal(line({ hub: talk([bit("casey", "s", null, { hours: 3 })]) }).under, "3 hours ago", "no episode for someone who hides where they are");

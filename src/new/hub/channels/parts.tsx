@@ -62,7 +62,7 @@ export function Faces({ who, size = 28, max = 4, live, count = true }: { who: Pe
   );
 }
 
-/** The phone's size, asked once and again when it changes: asking lays the page out, which a thumb on the row would feel each time. */
+/** The phone's size, asked once and again when it changes: asking lays the page out, which another show would each time. */
 let phone: { w: number; h: number } | null = null;
 export function phoneSize() {
   if (typeof window === "undefined") return { w: 390, h: 844 };
@@ -80,8 +80,8 @@ const sizes = new Map<string, number>();
 const sizeKey = (words: string, max: number) => `${words}|${max}|${phoneSize().w}`;
 const sizeIn = (el: HTMLElement, room: number, max: number) => Math.min(max, Math.floor((98 * room) / Math.max(1, el.offsetWidth)));
 
-/** Lines measured before they're wanted, all in one go (the row's names, once the page is quiet): measuring one lays the page out, which a
- *  thumb on the row would feel. `like`: a line that's up, whose type and room these have. */
+/** Lines measured before they're wanted, all in one go (the row's names, once the page is quiet): measuring one lays the page out, which
+ *  going to it would then wait for. `like`: a line that's up, whose type and room these have. */
 export function measureAhead(like: HTMLElement, lines: { words: string; max: number }[]) {
   const room = like.parentElement?.clientWidth ?? 0;
   const left = room ? lines.filter((l) => !sizes.has(sizeKey(l.words, l.max))) : [];
@@ -196,7 +196,7 @@ export function SinceProvider({ h, children }: { h: Hub; children: ReactNode }) 
     const t = setTimeout(() => setStep(1), 420);
     return () => clearTimeout(t);
   }, [before]);
-  // (Made when what it's of changes, not each time a thumb on the row draws the page again.)
+  // (Made when what it's of changes, not each time another show draws the page again.)
   const now = useMemo(() => {
     const moves = h.row.flatMap((c) => (c.act?.kind === "move" ? [[c.id, [c.act.title, c.act.at]] as [string, [string, number | null]]] : []));
     return JSON.stringify({

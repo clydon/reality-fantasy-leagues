@@ -6,23 +6,24 @@
 //   one       Wednesday 7:10 PM: her pool's pick is all that's left
 //   two       the same: her pool's pick, and her lineup is one short (Carter went home)
 //   behind    the same, and she's an episode behind: Ep 5 not seen, no pick in for Ep 6
+//   late      the same, and her pick for Ep 5, the one she hasn't watched, isn't in either
 //   thursday  Wednesday 10:10 PM: she's seen Ep 6, its results aren't in, so nothing opens until they are
 //   missed    Wednesday 8:20 PM, games that lock at airtime: no pick went in
 //   set       Wednesday 7:10 PM: everything's in (the end of `one`)
 //   swaps     Sunday 7:10 PM: everything's in for Ep 6, and she could swap somebody in Couch Cup if she liked
 //   owed      Sunday 7:10 PM: the same window, with a place of hers empty (Ana went home)
 //
-//   node scripts/dev-test/joanna-world.js up --moment=one [--games=3|10]      writes .ui-atlas/joanna/world.json and clock.json
-//   node scripts/dev-test/joanna-world.js moment --moment=two                 another moment, the couch made again
-//   node scripts/dev-test/joanna-world.js down
-//   TRY_CLOCK=.ui-atlas/joanna/clock.json bash scripts/server/try-release.sh up <package> 3046      the app on that clock
+//   node scripts/dev-test/forgetful-world.js up --moment=one [--games=3|10]      writes .ui-atlas/josie/world.json and clock.json
+//   node scripts/dev-test/forgetful-world.js moment --moment=two                 another moment, the couch made again
+//   node scripts/dev-test/forgetful-world.js down
+//   TRY_CLOCK=.ui-atlas/josie/clock.json bash scripts/server/try-release.sh up <package> 3046      the app on that clock
 //
 // Everybody's by first name with an animal for a face; the show is "Survivor" with its slug zt-. Local database and zt rows only: `down` takes
-// it all. One world at a time on the zt_nd couch. Used by joanna-walk.js.
+// it all. One world at a time on the zt_nd couch. Used by forgetful-walk.js.
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
-const DIR = path.join(".ui-atlas", "joanna");
+const DIR = path.join(".ui-atlas", "josie");
 const CLOCK = path.join(DIR, "clock.json");
 const AIRS = "2026-12-23T20:00:00-05:00";
 const WED = "2026-12-23T19:10:00-05:00", SUN = "2026-12-20T19:10:00-05:00";
@@ -30,6 +31,7 @@ const MOMENTS = {
   one: { at: WED, pick: false },
   two: { at: WED, pick: false, short: true },
   behind: { at: WED, pick: false, seen: 4 },
+  late: { at: WED, seen: 4, late: true },
   thursday: { at: "2026-12-23T22:10:00-05:00", seen: 6 },
   missed: { at: "2026-12-23T20:20:00-05:00", pick: false, strict: true },
   set: { at: WED },
@@ -95,6 +97,7 @@ async function up(pool, moment = "one", { games = 3 } = {}) {
         // Everybody else's pick is in; hers by the moment.
         const used = (pid) => new Set(s.episodes.flatMap((e) => (e.picks ?? []).filter((p) => p.playerId === pid).map((p) => p.castawayId)));
         at.picks = at.picks ?? [];
+        if (m.late) last.picks = (last.picks ?? []).filter((x) => x.playerId !== jo);
         for (const [k, p] of s.players.entries()) {
           if (at.picks.some((x) => x.playerId === p.id)) {
             if (p.id === jo && m.pick === false) at.picks = at.picks.filter((x) => x.playerId !== jo);
@@ -161,11 +164,11 @@ async function down(pool) {
 module.exports = { up, down, MOMENTS, CLOCK, DIR };
 
 if (require.main === module) {
-  if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(process.env.AUTH_DATABASE_URL || "")) throw new Error("joanna-world runs against a local database only");
+  if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(process.env.AUTH_DATABASE_URL || "")) throw new Error("forgetful-world runs against a local database only");
   const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}=${d}`).slice(k.length + 3);
   const pool = new Pool({ connectionString: process.env.AUTH_DATABASE_URL });
   const cmd = process.argv[2];
-  (cmd === "down" ? down(pool).then(() => console.log("[joanna] down")) : up(pool, arg("moment", "one"), { games: Number(arg("games", "3")) }).then((w) => console.log(`[joanna] ${w.moment} up: ${w.at}, ${Object.keys(w.leagues).length} games; sign in as ${w.jo.user}`)))
+  (cmd === "down" ? down(pool).then(() => console.log("[josie] down")) : up(pool, arg("moment", "one"), { games: Number(arg("games", "3")) }).then((w) => console.log(`[josie] ${w.moment} up: ${w.at}, ${Object.keys(w.leagues).length} games; sign in as ${w.jo.user}`)))
     .catch((e) => {
       console.error(e);
       process.exitCode = 1;

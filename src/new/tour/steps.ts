@@ -57,7 +57,7 @@ export interface TourContext {
 /** What Channels says and lights where today's Home's words or parts aren't its own. */
 const ON_CHANNELS: Partial<Record<TourStep["id"], Partial<TourStep>>> = {
   home: { line: "One show at a time, and the first thing it needs from you.", targets: ["[data-says]", "[data-act]"] },
-  shows: { line: "Slide the posters, or tap one, to change the show.", optional: false },
+  shows: { line: "Tap a poster to go to that show. Slide the row to see the rest.", optional: false },
   guide: { title: "The week on TV", line: "Shows you add are here on their day. Slide along for the rest of the week." },
 };
 
@@ -131,7 +131,7 @@ export function tourSteps({ solo, reminders, show, replay, sealed = null, moves,
           ? "Want a nudge before your picks lock?"
           : reminders === "install"
             ? "Add Game Your Show to your Home Screen, and we'll remind you before your picks lock."
-            : "That's the tour. Take it again from your picture, up top.",
+            : "That's the tour. It's in Help, under your picture, when you want it again.",
       targets: [],
     },
   ];

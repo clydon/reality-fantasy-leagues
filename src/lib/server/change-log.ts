@@ -3,6 +3,7 @@ import crypto from "crypto";
 import type { Pool, PoolClient } from "pg";
 import { type ResultsUndo } from "@/lib/game/results-changes";
 import type { LeagueState } from "@/lib/game/types";
+import type { SeatAsItWas } from "./seat-back";
 import type { SeatMoveKind } from "./shared-seats";
 
 // Writing Recent changes (docs/PLAN-new-design.md step 5; db/migrations/0111): every change someone makes to a game for
@@ -51,8 +52,10 @@ export interface MemberUndo {
   name: string;
   role: string;
   seen: number | null;
-  /** Before the draft the seat went entirely (a new one comes back); after it, it was disabled and is reclaimed. */
+  /** Before the draft the seat went entirely (it comes back as `seat` has it); after it, it was disabled and is reclaimed. */
   removed: boolean;
+  /** A seat that went entirely, as it was (seat-back.ts). None on lines from before December 24, 2026. */
+  seat?: SeatAsItWas;
   /** A10 part 4b: a team they shared stayed with the others on it (neither removed nor disabled): they come back to it. */
   shared?: boolean;
 }

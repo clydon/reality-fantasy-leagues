@@ -14,6 +14,7 @@ import {
   type Seen,
   type Viewer,
 } from "@/lib/game/live-results";
+import type { KnownMinute } from "@/lib/game/told-night";
 import { LATE_MS } from "@/lib/game/watch-along";
 import type { PoolClient } from "pg";
 import { finalAtOf, seasonSchedules } from "./schedule";
@@ -122,6 +123,17 @@ export async function groupsAt(seasonId: string, n: number, through = n): Promis
   ), scoreBook(seasonId)]);
   const over = !!book && groupsEndAt(book.blocks as never, book.phaseStarts, n);
   return new Map(rows.map((r) => [r.name, over ? null : r.grp]));
+}
+
+/** When what the couch scored on an episode happened, for somebody who's seen it: the first tap on each that they may see (its page hangs what was
+ *  said there on it: lib/game/told-night.ts). */
+export async function minutesScored(me: string, seasonId: string, n: number, couchId: string | null): Promise<KnownMinute[]> {
+  const { rows } = await pool.query(
+    `SELECT r.kind, r.moment AS type, r.people, min(t.runtime_ms) AS at FROM live_results r JOIN live_result_taps t ON t.result_id = r.id
+      WHERE ${ON_EPISODE} AND t.taken_back_at IS NULL AND ${TAP_SEEN} GROUP BY r.id ORDER BY at`,
+    [seasonId, n, couchId, me, null]
+  );
+  return rows.map((r) => ({ kind: r.kind, type: r.kind === "elimination" ? "" : r.type, people: r.people, at: r.at }));
 }
 
 /**

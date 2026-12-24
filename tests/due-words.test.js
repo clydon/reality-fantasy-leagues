@@ -1,0 +1,32 @@
+// One name and one time for a due move, everywhere it's said (src/lib/game/due-words.js). Run with `npm test`.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const jiti = require("jiti")(__filename, { interopDefault: true, alias: { "@": path.join(__dirname, "..", "src") } });
+const { dueTitle, dueNote, sayTime } = require("../src/lib/game/due-words.js");
+const { lockTime } = jiti("../src/new/clock.ts");
+
+test("the move is an action; what's missing goes on the quiet line", () => {
+  assert.deepEqual([dueTitle("Set your episode 6 lineup (1 empty slot)"), dueNote("Set your episode 6 lineup (1 empty slot)")], ["Set your lineup", "1 place empty"]);
+  assert.deepEqual([dueTitle("Set your episode 12 lineup (2 empty slots)"), dueNote("Set your episode 12 lineup (2 empty slots)")], ["Set your lineup", "2 places empty"]);
+  assert.deepEqual([dueTitle("Pick who stays"), dueNote("Pick who stays")], ["Pick who stays", null]);
+  assert.deepEqual([dueTitle("Answer 1 more (3 of 4 answered)"), dueNote("Answer 1 more (3 of 4 answered)")], ["Answer 1 more", "3 of 4 answered"]);
+  assert.equal(dueNote("Place your bets (100 bonus bets)"), "100 bonus bets");
+});
+
+test("the push's time and the screen's are the same words, hour by hour across the clocks going back", () => {
+  const from = Date.parse("2026-10-30T12:00:00Z");
+  for (let h = 0; h < 24 * 12; h += 5)
+    for (const mins of [0, 30]) {
+      const t = from + h * 3600_000 + mins * 60_000;
+      assert.equal(sayTime(t, from), lockTime(t, from));
+    }
+});
+
+test("in the reader's own zone", () => {
+  const eight = Date.parse("2026-12-23T20:00:00-05:00"), now = Date.parse("2026-12-23T19:10:00-05:00");
+  assert.equal(sayTime(eight, now, "America/New_York"), "8 PM tonight");
+  assert.equal(sayTime(eight, now, "America/Los_Angeles"), "5 PM tonight");
+  assert.equal(sayTime(eight, now, "Europe/London"), "1 AM today");
+  assert.equal(sayTime(eight, now - 864e5, "America/New_York"), "Wed 8 PM");
+});

@@ -76,9 +76,9 @@ longest two teams there are.
 ## Motion
 
 Everything moves by transform and opacity, under half a second a move; only what's on now, or in its last hour, loops.
-- **A thumb along the row** tunes through the channels as it goes, the lit edge travelling with it, one tick a channel where the phone can.
-  One flick is one show, however hard, and the row rests with the show it's on first from the left (2026-12-23, `channels/slide.ts`).
-  The next picture comes in over the last, never through black; the person moves further than what's behind them.
+- **A thumb along the row** moves the row and nothing else: slide to look, tap to go (the user, 2026-12-24). The lit edge belongs to the
+  show you're on, and goes out of sight with its poster. When the show changes the row follows by itself, calmly, no further than it must.
+- **From one show to the next** its picture comes in over the last, never through black; the person moves further than what's behind them.
 - **Opening with news:** the friend's face lands on their show's poster; a new episode's poster flashes on.
 - **A move done:** Home says "Your lineup is set", it leaves, and the next takes its place.
 - **I've seen it:** my face steps along the line; the note that waited there opens.

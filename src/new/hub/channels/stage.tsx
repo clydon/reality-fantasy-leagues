@@ -241,28 +241,3 @@ export function useNamesAhead(row: Chan[], stage: { current: HTMLElement | null 
     // eslint-disable-next-line react-hooks/exhaustive-deps -- by the names alone
   }, [names]);
 }
-
-const asked = new Set<string>();
-/** The rest of the row's pictures, brought in while a thumb is on it (nearest first), so the one it stops on is there. Nothing's asked for
- *  before then: most visits never leave the first channel. */
-export function usePicturesAhead(row: Chan[], i: number, on: boolean) {
-  useEffect(() => {
-    if (!on) return;
-    let off = false;
-    const near = row.map((c, n) => ({ c, d: Math.abs(n - i) })).sort((a, b) => a.d - b.d);
-    void (async () => {
-      for (const { c } of near) {
-        const src = !isShow(c) ? null : c.w.old ? c.w.poster : (c.w.art?.src ?? c.w.poster);
-        if (off) return;
-        if (!src || asked.has(src)) continue;
-        asked.add(src);
-        const cut = isShow(c) && !c.w.old ? c.w.cut : null;
-        await Promise.all([src, cut?.near, cut?.far].flatMap((s) => (s ? [bring(s).catch(() => {})] : [])));
-      }
-    })();
-    return () => {
-      off = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- from where the thumb came down; the rest follow in turn
-  }, [on]);
-}

@@ -4743,7 +4743,8 @@ function checkMap(m) {
 const EXTRAS = [
   { key: "scores", at: "game", what: "the game page's Scores tab", full: true, open: (p) => tapSel(p, "[data-league-tab-button='scores']") },
   { key: "grid-start", at: "game", what: "the standings grid scrolled to its first episodes", open: async (p) => (await tapSel(p, "[data-league-tab-button='standings']")) && gridToStart(p) },
-  { key: "rules", at: "game", what: "Rules: how the game scores, waivers, how it ends", sheet: true, open: (p) => tapName(p, /^Rules$/) },
+  { key: "rules", at: "game", what: "How to play: the rules, waivers, how it ends", sheet: true, open: (p) => tapName(p, /^How to play$/) },
+  { key: "scoring", at: "game", what: "Scoring: what everything's worth, and your last episode (a game scored by moments)", open: async (p) => (await tapName(p, /^How to play$/)) && tapSel(p, "[data-to-scoring]") },
   { key: "claim", at: "game", what: "the claim sheet from the game page (Replace all)", sheet: true, open: (p) => tapName(p, /^Replace all/) },
   { key: "bot", at: "game", what: "a computer player's own sheet (its team, its weeks)", sheet: true, open: async (p) => (await tapSel(p, "[data-league-tab-button='standings']")) && tapSel(p, "button:has([data-face='bot']), button:has([data-bot-face])") },
   { key: "moves-stats", at: "tonight", what: "the lineup sheet's Stats side", sheet: true, open: async (p) => (await tapSel(p, "[data-strip] button")) && ((await tapSel(p, "[role=dialog] [data-moves-row]")) || true) && tapSel(p, "[role=dialog] [data-two-way='stats']") },

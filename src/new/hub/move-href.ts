@@ -8,5 +8,7 @@ export function moveHref(m: Move, seasonId: string): string {
   const card = moveCard(m, seasonId, false);
   if (card.href) return card.href;
   if (card.tab) return `${paths.show(seasonId, "tonight")}?moves=${card.tab}&game=${m.leagueId}`;
+  // Something to answer: its sheet, over the show (the walk, 2026-12-23: it opened Tonight and left you to find it).
+  if (card.sheet || card.call != null) return `${paths.show(seasonId, "tonight")}?moves=ask&game=${m.leagueId}`;
   return paths.show(seasonId, "tonight");
 }

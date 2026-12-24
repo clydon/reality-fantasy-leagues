@@ -37,7 +37,7 @@ const check = (ok, what, extra) => {
   const clean = async () => {
     await pool.query("DELETE FROM live_results WHERE season_id = $1", [sid]);
     await pool.query("DELETE FROM show_calls WHERE season_id = $1", [sid]);
-    await pool.query("DELETE FROM watch_reactions WHERE season_id = $1 AND text LIKE 'zt:%'", [sid]).catch(() => {});
+    await pool.query("DELETE FROM chat_messages WHERE season_id = $1 AND text LIKE 'zt:%'", [sid]).catch(() => {});
   };
   try {
     await ensureSeasonRulebook(pool, sid);

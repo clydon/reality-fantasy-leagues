@@ -185,12 +185,12 @@ function check(ok, what, detail = "") {
     const say = async (who, season, text) => (await as[who].call("POST", `/api/seasons/${season}/chat${q}`, { text })).body.message;
     const m1 = await say("riley", S.severed, "SH-RILEY six");
     chat = await chatOf("alex", S.severed);
-    check(chat.fold?.byMark === true && chat.messages.find((m) => m.id === m1.id)?.folded === true, "Severed: riley's message folded for alex by her mark (she was further along)", JSON.stringify(chat.fold));
+    check(chat.fold?.byMark === true && !chat.messages.some((m) => m.id === m1.id) && chat.fold?.who.length === 1, "Severed: riley's message folded for alex by her mark (she was further along)", JSON.stringify(chat.fold));
     check(await push.until(() => push.of("alex").some((x) => /SH-RILEY|further along/.test(x.body)), 15000), "and his push says so", JSON.stringify(push.of("alex").map((x) => x.body)));
     check(push.of("alex").some((x) => x.body === `${u("riley")} sent a message from further along. Catch up to read it.`), "'riley sent a message from further along'");
     await share("riley", { where: false });
     chat = await chatOf("alex", S.severed);
-    check(chat.messages.find((m) => m.id === m1.id)?.folded === true && chat.fold?.byMark === false, "riley stops sharing Where I am: still folded, by airtime now (nothing says she was ahead)", JSON.stringify(chat.fold));
+    check(!chat.messages.some((m) => m.id === m1.id) && chat.fold?.who.length === 1 && chat.fold?.byMark === false, "riley stops sharing Where I am: still folded, by airtime now (nothing says she was ahead)", JSON.stringify(chat.fold));
     check(!/author_?seen/i.test(JSON.stringify(chat)), "the mark itself is never sent");
     const pushed = push.of("alex").length;
     await say("riley", S.severed, "SH-RILEY again");
@@ -235,10 +235,10 @@ function check(ok, what, detail = "") {
     check(r.status === 200, "riley says something a minute into Episode 4", JSON.stringify(r.body).slice(0, 200));
     const stream = async () => (await as.alex.call("GET", `/api/seasons/${sid}/watch/4${q}&at=600000&since=-1&open=1`)).body;
     let w = await stream();
-    check(w.reactions.some((x) => x.text === "SH riley at a minute") && w.count === 1 && w.people.some((x) => x.userId === U.riley), "alex's watch along of Episode 4: riley's reaction, counted", JSON.stringify({ count: w.count, people: w.people }));
+    check(w.reactions.some((x) => x.text === "SH riley at a minute") && !("count" in w), "alex's watch along of Episode 4: riley's line, and no count of what there is", JSON.stringify(w.reactions));
     await share("riley", { reactions: false });
     w = await stream();
-    check(w.reactions.some((x) => x.text === "SH riley at a minute") && w.count === 1, "a reaction shows once posted, whatever an old switch says (C6)", JSON.stringify({ count: w.count }));
+    check(w.reactions.some((x) => x.text === "SH riley at a minute"), "a line shows once posted, whatever an old switch says (C6)", JSON.stringify(w.reactions));
     check((await profile("riley")).sharing.lines.reactions === "zt_nd_riley left 1 reaction on ZT Survivor 51", "riley's own line for reactions");
     await share("riley", { reactions: true });
 

@@ -14,9 +14,11 @@
 // And it brings along a tab left open since before the older design came out (December 2026): see the fetch handler.
 //
 // Bump VERSION when this file's behaviour, offline.html or the precached icons change.
-const VERSION = "v7";
+const VERSION = "v8";
 const CACHE = `rfl-offline-${VERSION}`;
 const ICON = "/icons/icon-192.png";
+// A phone keeps only the shape of a badge (its see-through parts), so the icon, which has none, showed as a white square in the status bar.
+const BADGE = "/icons/badge-96.png";
 const PRECACHE = ["/offline.html", ICON];
 
 self.addEventListener("install", (event) => {
@@ -73,8 +75,8 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(title, {
       body: data.body || "",
-      icon: "/icons/icon-192.png",
-      badge: "/icons/icon-192.png",
+      icon: ICON,
+      badge: BADGE,
       // Same tag replaces the previous notification instead of stacking: five chat messages become
       // one up-to-date alert, not five.
       tag: data.tag,

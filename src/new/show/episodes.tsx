@@ -512,7 +512,8 @@ export function EpisodeNight({ seasonId, show, e, open, flush = false }: { seaso
       sheets={show.games.filter((g) => g.yourRole && g.gameType === "questions" && !g.archived).map((g) => ({ leagueId: g.leagueId, name: g.name }))}
       ep={show.words.ep}
       names={show.words.names}
-      talk={!show.solo && !!show.couch?.id && !show.readOnly}
+      // A show's own page has what was said on it (record/talk.tsx).
+      talk={!show.solo && !!show.couch?.id && !show.readOnly && show.header?.show.kind === "sport"}
       open={open}
       flush={flush}
       runs={show.runs.length > 0 && !show.readOnly}

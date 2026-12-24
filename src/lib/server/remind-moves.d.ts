@@ -26,10 +26,12 @@ export function whenText(airAt: Date, now: Date): string;
 /** One person's push, or null when they have nothing open. */
 export function remindMessage(
   moves: OpenMove[],
-  season: { id: string; label: string; ep?: string },
+  season: { id: string; label: string; ep?: string; tz?: string | null },
   next: { number: number; airAt: string | null } | null,
   byName: string | null,
   now?: Date,
   /** What they did: "sent a reminder" unless said (a friend's Nudge: "nudged you"). */
-  verb?: string
+  verb?: string,
+  /** The reader's own time zone (else the season's): "by 8 PM tonight" is theirs. */
+  tz?: string | null
 ): PushMessage | null;
