@@ -140,8 +140,8 @@ function SlimBox({ n, e, lab, field, on, waits, onOpen }: { n: number; e: Episod
     );
   const box = stripBox(n, e.out ?? null, epWords(e), lab.standouts[n] ?? null, name, nightOf(n, lab));
   const outs = box.kind === "out" ? (box.outs as NonNullable<EpisodeRow["out"]>) : [];
-  const winner = box.kind === "winner" ? (e.out ?? []).find((o) => o.place === 1) : null;
-  const photos = winner ? [winner.photo] : outs.length ? outs.slice(0, 2).map((o) => o.photo) : [box.kind === "standout" ? lab.standouts[n].photo : box.kind === "about" ? lab.about[n].photo : null];
+  const won = box.kind === "winner" ? (box.winners as NonNullable<EpisodeRow["out"]>) : [];
+  const photos = won.length ? won.slice(0, 2).map((o) => o.photo) : outs.length ? outs.slice(0, 2).map((o) => o.photo) : [box.kind === "standout" ? lab.standouts[n].photo : box.kind === "about" ? lab.about[n].photo : null];
   return (
     <button type="button" data-strip-ep={n} data-box={box.kind} aria-current={on ? "true" : undefined} aria-label={box.label} onClick={onOpen} className={`nd-press bg-secondary ${base}`} style={photos[0] ? undefined : { background: field }}>
       <span className="absolute inset-0 flex">
@@ -318,7 +318,10 @@ function Box({ n, kind, e, lab, field, focused, news, newsAt, next, onOpen }: { 
       <span className="absolute inset-0 grid grid-cols-[minmax(0,1fr)] place-content-center bg-[color-mix(in_oklab,var(--good)_16%,transparent)] px-2 text-center">
         <Crown className="mx-auto size-6 text-good" aria-hidden />
         <b className="mt-1 type-caption block leading-tight">
-          <FitName px={name(box.winner).length > 10 ? 13 : name(box.winner).length > 6 ? 15 : 22}>{name(box.winner)}</FitName>
+          {/* Two can share it: a line each, both named (three or more: the first two, and how many). */}
+          {wonLines(box.winners.map(name)).map((l, _, all) => (
+            <FitName key={l} px={Math.max(...all.map((x) => x.length)) > 10 ? 13 : all.length > 1 || l.length > 6 ? 15 : 22}>{l}</FitName>
+          ))}
         </b>
         <small className="text-detail text-white/85">won</small>
         <Foot tone="win" />
@@ -382,6 +385,9 @@ function Box({ n, kind, e, lab, field, focused, news, newsAt, next, onOpen }: { 
     </button>
   );
 }
+
+/** Who won, a line each on their box: "Keira", "and Lawson"; three or more, the first and how many. */
+const wonLines = (names: string[]) => (names.length < 2 ? names : names.length === 2 ? [names[0], `and ${names[1]}`] : [names[0], `and ${names.length - 1} more`]);
 
 /** Several who left on one night, in the order the episode's own words name them ("Kristin and Kilby"), so every screen and every
  *  viewer says them the same way (a shared vote's places can differ between reads); anyone unnamed after, by place. */

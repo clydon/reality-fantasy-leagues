@@ -7,6 +7,7 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronRight } from "lucide-react";
 import { m, useInView } from "@/new/ui/motion";
+import { endsOf, whoWon } from "@/lib/game/finished";
 import { newsOf, numberOf, unitOf, type Standing, type Stat } from "@/lib/stats/every";
 import { useTrivia, type SeasonStats } from "../../data";
 import { Avatar } from "../../ui/bars";
@@ -186,17 +187,20 @@ export function Trivia({ show, lab }: { show: ShowData; lab: Lab }) {
 
 // ---------- the roster and Gone ----------
 
-/** Everyone still in, under their group, the last episode's Immunity and Reward on their faces; then Gone, small greyed faces. */
+/** Everyone still in, under their group, the last episode's Immunity and Reward on their faces; then Gone, small greyed faces. Once a season
+ *  nobody wins is over, whoever was there at the end of it stands where they did. */
 export function Roster({ show, lab, open }: { show: ShowData; lab: Lab; open: (name: string) => void }) {
   const short = shortOf(lab);
-  const tribes = tribesOf(lab.stillIn);
+  const ended = endsOf(lab.cast);
+  const here = [...lab.stillIn, ...ended.flatMap((x) => x.people)];
+  const tribes = tribesOf(here);
   const { marks: news, said } = rosterMarks(winnersOf(lab.last).map((w) => ({ label: w.label, names: w.faces.map((f) => f.name) })), tribes.map((t) => ({ name: t.name, people: t.people.map((p) => p.name) })));
   const grouped = tribes.some((t) => t.name !== "—") && tribes.length > 1;
   const gone = lab.cast.filter((c) => c.left && !c.won && c.knocked).sort((a, b) => (b.out ?? 0) - (a.out ?? 0) || (a.place ?? 0) - (b.place ?? 0));
   const word = show.words.people.toLowerCase();
   const { look } = useLook();
   // No cast known (a show nobody's set up): no heading over nothing.
-  if (!lab.stillIn.length && !gone.length) return null;
+  if (!here.length && !gone.length) return null;
   const tile = (c: LabCast, gone?: boolean) => {
     const mark = news.get(c.name);
     const fresh = gone && c.out === lab.mark && look === "news";
@@ -220,7 +224,7 @@ export function Roster({ show, lab, open }: { show: ShowData; lab: Lab; open: (n
   return (
     <>
       <section className="mt-8 px-4" data-a2-roster>
-        <Head aside={lab.mark ? `After Ep ${lab.mark}` : `${lab.stillIn.length} ${word}`}>{gone.length ? `${lab.stillIn.length} left` : `The ${word}`}</Head>
+        <Head aside={lab.mark ? `After Ep ${lab.mark}` : `${here.length} ${word}`}>{ended.length ? ended.map((x) => x.said).join(", ") : gone.length ? `${lab.stillIn.length} still in` : `The ${word}`}</Head>
         <div className="mt-3 flex flex-col gap-4">
           {tribes.map((t) => (
             <div key={t.name}>
@@ -249,18 +253,22 @@ export function Roster({ show, lab, open }: { show: ShowData; lab: Lab; open: (n
 
 // ---------- the final order ----------
 
-/** The season over: the winner crowned, the finalists by place, everyone else greyed with their place, then your games in one line. */
-export function FinalOrder({ lab, open, seasonId, word }: { lab: Lab; open: (name: string) => void; seasonId: string; /** The show's word for its people ("Castaways"). */ word: string }) {
+/** The season over: whoever won it crowned, the finalists by place, everyone else greyed with their place, then your games in one line. Who
+ *  won and who was a finalist is the show's own rules' (lib/game/finished.ts), never a place: eight can make a final. */
+export function FinalOrder({ lab, open, seasonId, word, ep }: { lab: Lab; open: (name: string) => void; seasonId: string; /** The show's word for its people ("Castaways"). */ word: string; /** Its short word for an episode ("Ep"). */ ep: string }) {
   const short = shortOf(lab);
   const order = lab.cast.slice().sort((a, b) => (a.place ?? 99) - (b.place ?? 99));
   // Winners by name (The Traitors can have several): one is crowned large, several stand side by side, each with the tag.
-  const winners = order.filter((c) => c.won || c.place === 1);
+  const winners = lab.winners;
   const w = winners.length === 1 ? winners[0] : null;
   const rest = order.filter((c) => !winners.includes(c));
   // The show's own title for it ("Sole Survivor", "Winner"), as its results say it.
-  const title = lab.seen.flatMap((e) => e.out ?? []).find((o) => o.place === 1)?.method || "Winner";
-  const finalists = rest.filter((c) => c.place != null && c.place <= 3);
-  const others = rest.filter((c) => !(c.place != null && c.place <= 3));
+  const title = whoWon(lab.seen.flatMap((e) => e.out ?? []))[0]?.method || "Winner";
+  const finalists = rest.filter((c) => c.left && !c.knocked);
+  const others = rest.filter((c) => !finalists.includes(c));
+  // Somebody cut on an earlier night of a final that ran over several: which, beside the place.
+  const lastNight = Math.max(...winners.map((c) => c.out ?? 0));
+  const reached = (c: LabCast) => (c.out && c.out < lastNight ? `cut in ${ep} ${c.out}` : "finalist");
   return (
     <Waits className="mt-6 px-4" data-final-order="">
       <Head aside={`${lab.cast.length} ${word.toLowerCase()}`}>The final order</Head>
@@ -309,7 +317,7 @@ export function FinalOrder({ lab, open, seasonId, word }: { lab: Lab; open: (nam
                 <Photo c={c} size={48} />
                 <span className="min-w-0">
                   <b className="block type-row leading-tight">{c.name}</b>
-                  <small className="block type-small text-muted-foreground">{c.place ? `${nth(c.place)} · finalist` : "Finalist"}</small>
+                  <small className="block type-small text-muted-foreground">{c.place ? `${nth(c.place)} · ${reached(c)}` : "Finalist"}</small>
                 </span>
               </button>
             </Enter>

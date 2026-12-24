@@ -2,6 +2,7 @@ import { markOf } from "@/lib/game/moment-mark";
 import { entryShapes, type EntryShapes } from "@/lib/game/formats/rulebook-entry.js";
 import { momentsFor } from "@/lib/game/formats/rulebook-moments.js";
 import type { RulebookBlocks } from "@/lib/game/formats/rulebook-schema";
+import { partRules, wayRules, type PartRule, type WayRule } from "@/lib/game/part-rules";
 import { publicMediaSrc } from "@/lib/game/selectors";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { HttpError, pool } from "./db";
@@ -36,6 +37,9 @@ export interface ScoreIt {
   phases: string[];
   /** The rulebook's ways out by id (a quit, a medical exit): Other moments lists them last. */
   waysOut: string[];
+  /** What each part settles and what each way out means, by the show's rules (lib/game/part-rules.ts): how a page tells a win, a vote and an end. */
+  parts?: Record<string, PartRule>;
+  ways?: Record<string, WayRule>;
   /**
    * The entries this episode likely has two of (BACKLOG 569): on its season's finale, a one-person moment research gave two people
    * on an earlier season's finale of this show (Survivor's two immunity challenges). Score it then leads with Another and the stages
@@ -138,6 +142,8 @@ export async function shapesOf(seasonId: string, n: number, book: NonNullable<Sc
       .filter(([, r]) => !!r && r.from <= n && (r.until == null || n <= r.until))
       .map(([id]) => id),
     waysOut: waysOf(book).map((w) => w.id),
+    parts: partRules(blocks, book.aliases as Parameters<typeof partRules>[1]),
+    ways: wayRules(blocks, book.aliases as Parameters<typeof wayRules>[1]),
     twice,
   };
 }

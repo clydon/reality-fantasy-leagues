@@ -31,8 +31,8 @@ export interface Lab {
   /** The cast at your mark, in the order they'd finish (still in first, by tribe; then who left, latest first). */
   cast: LabCast[];
   stillIn: LabCast[];
-  /** The season's winner, once you've seen the finale. */
-  winner: LabCast | null;
+  /** Everybody who won the season (two can share it), once you've seen the finale; nobody on a show nobody wins. */
+  winners: LabCast[];
   /** Your games here (Tonight's game cards' data, which move to Games). */
   games: GameView[];
   /** Your place in each game, for the one slim line at the season's end. */
@@ -62,18 +62,19 @@ const castOf = (play: GameView[] | null, stats: CastStat[] | null, tribes: Map<s
   const g = castGame(play);
   if (g?.cast?.length) return g.cast.slice();
   // Someone who only watches: the season's cast at their mark, from the stats read (the Cast tab's), its places the season's.
-  const all = stats ?? [];
-  const gone = all.filter((c) => c.out != null).sort((a, b) => (a.out ?? 0) - (b.out ?? 0) || Number(a.finish === "won") - Number(b.finish === "won"));
-  return all.map((c) => ({
+  return (stats ?? []).map((c) => ({
     id: c.name,
     name: c.name,
     photo: c.photo,
     tribe: c.group ? { name: c.group, colour: tribes.get(c.group) ?? "#6b778f" } : null,
     left: c.out != null,
     won: c.finish === "won",
+    ...(c.finish ? { finish: c.finish } : {}),
+    ...(c.finish === "end" ? { method: c.how } : {}),
     knocked: c.out != null && !c.finish,
     out: c.out,
-    place: c.out != null ? (c.place ?? all.length - gone.indexOf(c)) : null,
+    // (No place where nobody wins: the stats say one wherever there is one.)
+    place: c.place ?? null,
     points: null,
   }));
 };
@@ -111,7 +112,7 @@ export function labOf(show: ShowData, now = Date.now(), forced?: Stage | null, e
   const gone = cast.filter((c) => c.left).sort((a, b) => (a.place ?? 99) - (b.place ?? 99));
   // (The winner and the finalists are `left` once the finale's seen: they lead the order by place.)
   const stage = forced ?? stageOf(show, now);
-  const winner = stage === "complete" ? (cast.find((c) => c.won || c.place === 1) ?? null) : null;
+  const winners = stage === "complete" ? cast.filter((c) => c.won) : [];
   const games = (show.play ?? []).filter((g) => g.yourRole !== null || g.you);
   // (A stage of a game is its game's; one stopped before the end has no finish.)
   const finals = games.filter((g) => !g.stageOf && (g.over || !g.archived)).map((g) => {
@@ -128,7 +129,7 @@ export function labOf(show: ShowData, now = Date.now(), forced?: Stage | null, e
     seen,
     cast: [...stillIn, ...gone],
     stillIn,
-    winner,
+    winners,
     games,
     finals,
     watcher: games.length === 0,

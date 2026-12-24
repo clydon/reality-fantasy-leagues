@@ -5,7 +5,7 @@ import { momentsFor } from "./formats/rulebook-moments.js";
 import { typicalOf } from "./moment-bands";
 import type { RulebookAliases, RulebookBlocks } from "./formats/rulebook-schema";
 import { calledOf } from "./cast-name.js";
-import { finishOf, publicMediaSrc } from "./selectors";
+import { exitWord, finishOf, placeOf, publicMediaSrc, type Finish } from "./selectors";
 import type { Castaway, LeagueSettings, LeagueState } from "./types";
 
 // The cast's stats for the new design's Cast tab, Tonight's Stats card, the stats page and By the numbers
@@ -84,12 +84,12 @@ export interface CastStat {
   start: string | null;
   /** The episode they left in, and how, when you've seen it. */
   out: number | null;
-  /** Where they finished, once out: the winner 1st (the season's own order: a night's exits as they came). */
+  /** Where they finished, once out: each winner 1st (the season's own order: a night's exits as they came). Absent on a show nobody wins. */
   place?: number;
   how: string | null;
-  /** They left by reaching the end (BACKLOG 96): the winner ("won") or a finalist ("final"); every face and chart keeps them in
-   *  colour, never as going home. Absent for anyone in, or knocked out. */
-  finish?: "won" | "final";
+  /** They left by reaching the end (BACKLOG 96; selectors.ts finishOf): each winner ("won"), a finalist ("final"), or there when a season nobody
+   *  wins ended ("end"); every face and chart keeps them in colour, never as going home. Absent for anyone in, or knocked out. */
+  finish?: Finish;
   /** A secret role, only once they've left by your episode. */
   role: string | null;
   /** What they do, never a secret (season_cast.role: a crew's "Chief stew", a sport's "WR"); added by the stats read (step 5). */
@@ -326,6 +326,7 @@ export function castStats(state: LeagueState, opts: { seen: number; book: StatsB
   const first = firstNames(state.castaways);
   const cast: CastStat[] = state.castaways.map((c) => {
     const left = out.get(c.id) ?? null;
+    const [finish, place] = left !== null ? [finishOf(state, c), placeOf(state, c)] : [null, null];
     const mine = did.get(c.id)!.filter((d) => d.ep >= from && d.ep <= to);
     const counts: Record<string, number> = {};
     for (const d of mine) if (statKeys.has(d.type)) counts[d.type] = round((counts[d.type] ?? 0) + d.units);
@@ -340,9 +341,9 @@ export function castStats(state: LeagueState, opts: { seen: number; book: StatsB
       group: groupOf(c.tribeId),
       start: groupOf(c.startTribeId === undefined ? c.tribeId : c.startTribeId),
       out: left,
-      ...(left !== null && c.placementOrder ? { place: state.castaways.length - c.placementOrder + 1 } : {}),
-      how: left !== null ? c.exitMethod || null : null,
-      ...(left !== null && finishOf(state, c) ? { finish: finishOf(state, c)! } : {}),
+      ...(place ? { place } : {}),
+      how: left !== null ? exitWord(state, c) || null : null,
+      ...(finish ? { finish } : {}),
       role: left !== null && format.roles ? StateLogic.roleOf(state, c.id) : null,
       points: round(mine.reduce((a, d) => a + d.points, 0)),
       counts,

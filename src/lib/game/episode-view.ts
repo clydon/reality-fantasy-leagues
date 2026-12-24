@@ -16,7 +16,7 @@ import { cutRule, cutSide } from "./cut-stand";
 import { amountOf, leadOf, leadWords, matchLastWords, matchOf, ordinal, placeWords } from "./modules";
 import { signed } from "./lineup-view";
 import { categoriesOf, rotoPlaces, weekFor } from "../sports/categories-view";
-import { finishOf, isBetSettled, isKnockedOut, publicMediaSrc } from "./selectors";
+import { exitWord, finishThatNight, isBetSettled, isKnockedOut, placeOf, publicMediaSrc, wentOutThatNight, type Finish } from "./selectors";
 import { groupTag } from "./page-season";
 import { bountyRows, extrasLeft, goalsOf, leftWords, poolDid, poolPicks, roleRow, ruleLine, stageTrack, type MovedRow, type StageStep } from "./slide-rows";
 import { momentNamer } from "./moment-names";
@@ -61,9 +61,10 @@ export interface OutFace {
   place: number | null;
   /** Knocked out (not a finalist). */
   knocked: boolean;
-  /** How they finished when they reached the end (selectors.ts finishOf): the winner "won", a finalist "final"; null when knocked out.
-   *  Absent on a reveal made before it carried one (exits.ts exitTag goes by knocked and place then). */
-  finish?: "won" | "final" | null;
+  /** How they finished when they reached the end, as that night told it (selectors.ts finishThatNight): each winner "won", a finalist "final",
+   *  there when a season nobody wins ended "end"; null when knocked out. Absent on a reveal made before it carried one (exits.ts exitTag goes by
+   *  knocked and place then). */
+  finish?: Finish | null;
   /** On the viewer's team (round e3r §6: the out slide tags your own). */
   mine?: boolean;
 }
@@ -137,10 +138,10 @@ export function outsOf(view: LeagueState, ep: Episode): OutFace[] {
       ...goes(c),
       photo: publicMediaSrc(c.photoUrl),
       tribe: tribeIn(view, c, ep.number),
-      method: c.exitMethod ?? null,
-      place: c.placementOrder ? view.castaways.length - c.placementOrder + 1 : null,
-      knocked: isKnockedOut(view, c),
-      finish: finishOf(view, c),
+      method: exitWord(view, c),
+      place: placeOf(view, c),
+      knocked: wentOutThatNight(view, c),
+      finish: finishThatNight(view, c),
     }));
 }
 
@@ -264,7 +265,7 @@ export function nightIn(game: GameRefIn, view: LeagueState, me: string, ep: Epis
     return { ...base, big: "—", line: "Its stages score it" };
   }
   const team = teamOf(view, me);
-  const lost = team.filter((c) => exitNumber(view, c) === ep.number && isKnockedOut(view, c));
+  const lost = team.filter((c) => exitNumber(view, c) === ep.number && wentOutThatNight(view, c));
   const still = team.filter((c) => c.status !== "eliminated" || (exitNumber(view, c) ?? 0) > ep.number).length;
   return { ...base, big: lost.length ? `Lost ${names(lost.map((c) => calledOf(c)))}` : "All safe", line: `${still} of ${team.length} still in after this episode` };
 }
@@ -806,10 +807,10 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
     // team's people there finished; the winner won it all. Never "0 of 3 still in" with the winner tagged Out.
     const crowned = after.castaways.some((c) => exitNumber(after, c) === n && StateLogic.isWinnerExit(after, c.exitMethod));
     if (crowned) {
-      const placeOf = (c: Castaway) => (typeof c.placementOrder === "number" ? after.castaways.length - c.placementOrder + 1 : null);
+      const placed = (c: Castaway) => placeOf(after, c);
       const ord = (k: number) => `${k}${k % 100 >= 11 && k % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][k % 10] ?? "th")}`;
-      const finished = (c: Castaway) => (StateLogic.isWinnerExit(after, c.exitMethod) ? "won it all" : placeOf(c) ? `finished ${ord(placeOf(c)!)}` : "went out");
-      const tonight = (cs: Castaway[]) => cs.filter((c) => exitNumber(after, c) === n).sort((a, b) => (placeOf(a) ?? 99) - (placeOf(b) ?? 99));
+      const finished = (c: Castaway) => (StateLogic.isWinnerExit(after, c.exitMethod) ? "won it all" : placed(c) ? `finished ${ord(placed(c)!)}` : "went out");
+      const tonight = (cs: Castaway[]) => cs.filter((c) => exitNumber(after, c) === n).sort((a, b) => (placed(a) ?? 99) - (placed(b) ?? 99));
       const mine = tonight(team);
       const others = after.players
         .filter((p) => p.id !== me && !p.ghost && p.active !== false)
@@ -835,7 +836,7 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
                     ? ("out" as const)
                     : ("final" as const)
                   : ("gone" as const);
-            return { ...faceIn(after, c, n), fate, outEp: fate === "in" || fate === "won" || fate === "final" ? null : at, place: at === n ? placeOf(c) : null, ...slotOf(c) };
+            return { ...faceIn(after, c, n), fate, outEp: fate === "in" || fate === "won" || fate === "final" ? null : at, place: at === n ? placed(c) : null, ...slotOf(c) };
           })
           .sort((a, b) => ["won", "final", "out", "in", "gone"].indexOf(a.fate) - ["won", "final", "out", "in", "gone"].indexOf(b.fate) || (a.place ?? 99) - (b.place ?? 99) || (b.outEp ?? 0) - (a.outEp ?? 0)),
       };

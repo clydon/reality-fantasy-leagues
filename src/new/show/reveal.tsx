@@ -39,7 +39,7 @@ import { endingWords, waitingWords } from "./waiting-words";
 import { GameSlide, hasSlides, podiumsOf, Tight, WinnerSlide, YourSeasonSlide, type Podium } from "./reveal-slides";
 import { whoAt } from "@/lib/game/next-up";
 import { finishWords, howWonWords, poolSeatsOf } from "@/lib/game/pool-words";
-import { exitTag } from "@/lib/game/exits";
+import { endsOf, exitTag, finishedAs, whoWon } from "@/lib/game/finished";
 import { alike } from "./crowd";
 import { rowsShown, someNamed } from "@/lib/game/people-named";
 import { nightsHead } from "@/lib/game/night-words";
@@ -1091,7 +1091,7 @@ function Opener({ n, r, name, airAt, covers, replay, episode, sport, next, error
   const finalWords = useFinalLine(r?.stage, r?.finalAt);
   const games = r ? gamesIn(r) : covers;
   const title = sport ? null : boxTitle(r?.title);
-  const finale = !sport && !!r?.out.some((o) => o.place === 1);
+  const finale = !sport && !!r?.out.some((o) => finishedAs(o));
   const night = sport ? null : nightOf(airAt);
   const about = [finale ? "The finale" : null, title, night].filter(Boolean).join(" · ");
   const early = r?.stage === "early" ? `Early results: who went home. ${finalWords ? `${finalWords}.` : `${r.lineup?.gameName ?? "The game"}'s full scores come later.`}` : null;
@@ -1323,28 +1323,32 @@ function VoteCards({ r }: { r: SeasonReveal }) {
     );
   }
   // The finale (round e3r §6; E3: the show's winner was cropped off the slide): the winner first, as the hero card, everyone else
-  // under it in smaller cards, all of it inside the phone's screen.
-  // The winner by the format's end (lib/game/exits.ts), not by a place: a final of two has its winner too (the release 1.2 finale fix).
-  const winner = r.out.find((c) => exitTag(c).tone === "won");
-  if (winner) {
-    const rest = r.out.filter((c) => c !== winner).sort((a, b) => (a.place ?? 99) - (b.place ?? 99));
+  // under it in smaller cards, all of it inside the phone's screen. Two who share it (The Traitors) stand side by side.
+  // The winner by the format's end (lib/game/finished.ts), not by a place: a final of two has its winner too (the release 1.2 finale fix).
+  const winners = whoWon(r.out);
+  if (winners.length) {
+    const rest = r.out.filter((c) => !winners.includes(c)).sort((a, b) => (a.place ?? 99) - (b.place ?? 99));
     // "On your team" marks something only when some aren't (round e3r check: all five said it).
     const mixed = r.out.some((c) => c.mine) && r.out.some((c) => !c.mine);
     const cols = rest.length === 4 ? "grid-cols-2" : rest.length >= 3 ? "grid-cols-3" : "grid-cols-2";
     return (
       <div data-out-finale className="flex flex-col gap-2.5">
-        <div data-out={winner.name} data-out-winner className="nd-vote overflow-hidden rounded-[4px] bg-plate text-plate-foreground shadow-plate">
-          <div className="relative">
-            <Face src={winner.photo} name={winner.name} className="aspect-[16/10] max-h-[30dvh] w-full text-[64px]" />
-            <span className="type-caption absolute bottom-0 left-0 bg-good py-1.5 pl-3 pr-6 text-row tracking-[0.04em] text-good-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_12px)_100%,0_100%)]">
-              Won{winner.method && !/^won/i.test(winner.method) ? ` · ${winner.method}` : ""}
-            </span>
-          </div>
-          <div className="relative px-3 pb-3 pr-9 pt-2">
-            <b className="type-caption name-gap block text-[34px] leading-none">{winner.name}</b>
-            {winner.mine && mixed && <small className="mt-1 block text-sm font-semibold text-plate-foreground">On your team</small>}
-            <Wedge colour={winner.tribe?.colour} wide />
-          </div>
+        <div className={winners.length > 1 ? "grid grid-cols-2 gap-2.5" : ""}>
+          {winners.map((winner) => (
+            <div key={winner.id} data-out={winner.name} data-out-winner className="nd-vote overflow-hidden rounded-[4px] bg-plate text-plate-foreground shadow-plate">
+              <div className="relative">
+                <Face src={winner.photo} name={winner.name} className={`max-h-[30dvh] w-full ${winners.length > 1 ? "aspect-[4/5] text-[48px]" : "aspect-[16/10] text-[64px]"}`} />
+                <span className="type-caption absolute bottom-0 left-0 bg-good py-1.5 pl-3 pr-6 text-row tracking-[0.04em] text-good-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_12px)_100%,0_100%)]">
+                  Won{winners.length === 1 && winner.method && !/^won/i.test(winner.method) ? ` · ${winner.method}` : ""}
+                </span>
+              </div>
+              <div className="relative px-3 pb-3 pr-9 pt-2">
+                <b className={`type-caption name-gap block leading-none ${winners.length > 1 ? "text-[22px]" : "text-[34px]"}`}>{winner.name}</b>
+                {winner.mine && mixed && <small className="mt-1 block text-sm font-semibold text-plate-foreground">On your team</small>}
+                <Wedge colour={winner.tribe?.colour} wide />
+              </div>
+            </div>
+          ))}
         </div>
         <div className={`grid gap-2 ${cols}`}>
           {rest.map((c) => (
@@ -1365,6 +1369,33 @@ function VoteCards({ r }: { r: SeasonReveal }) {
             </div>
           ))}
         </div>
+      </div>
+    );
+  }
+  // A season nobody wins, over: whoever was there at the end of it, then anyone who left that night. Nobody here "went home".
+  const ends = endsOf(r.out);
+  if (ends.length) {
+    const left = r.out.filter((c) => finishedAs(c) !== "end");
+    return (
+      <div data-out-ends={ends.length} className="flex flex-col gap-5">
+        {ends.map((x) => (
+          <section key={x.how}>
+            <h2 className="type-caption text-headline italic leading-[.95]">{x.said}</h2>
+            <ul className="mt-3 grid grid-cols-4 gap-2">
+              {[...x.people].sort((a, b) => Number(!!b.mine) - Number(!!a.mine)).slice(0, 16).map((c) => (
+                <li key={c.id} data-out={c.name} className="min-w-0">
+                  <Face src={c.photo} name={c.name} className="aspect-square w-full rounded-[3px] text-[22px]" />
+                  <b className="mt-1 block text-detail font-semibold leading-tight">
+                    <FitName px={13}>{first(c.name)}</FitName>
+                  </b>
+                  {c.mine && <small className="block text-badge font-semibold leading-tight text-muted-foreground">On your team</small>}
+                </li>
+              ))}
+            </ul>
+            {x.people.length > 16 && <p className="mt-2 text-body-small text-muted-foreground">And {x.people.length - 16} more</p>}
+          </section>
+        ))}
+        {left.length > 0 && <VoteCards r={{ ...r, out: left }} />}
       </div>
     );
   }

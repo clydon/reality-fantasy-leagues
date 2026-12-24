@@ -29,7 +29,7 @@ export function StatsHome({ ctx }: { ctx: Ctx }) {
     <section data-every-stat="home" className="pb-4">
       {!q && (
         <div data-leaders className="flex flex-col gap-0.5">
-          {ctx.complete && book.winner && <WinnerPlate p={book.winner} ctx={ctx} onOpen={() => openFace(seasonId, book.winner!.name)} />}
+          {ctx.complete && book.winners.map((p) => <WinnerPlate key={p.name} p={p} ctx={ctx} onOpen={() => openFace(seasonId, p.name)} />)}
           {book.favourites.map((s) => (
             <LeaderPlate key={s.key} s={s} ctx={ctx} rank={ranks.get(s.key)!} onOpen={() => nav.open(paths.stat(seasonId, s.key))} />
           ))}

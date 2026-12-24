@@ -53,6 +53,16 @@ test("votes survived stops at the night they left, votes against has it", () => 
   assert.equal(b.statOf("stayed").key, E.VOTES.stayed, "and a door to it opens votes survived");
 });
 
+test("a vote that only puts people up has votes against, and nothing survived or voted right", () => {
+  const parts = read().parts.map((p) => (p.vote ? { ...p, vote: { ...p.vote, up: true }, stats: p.stats.map((s) => (s.key === "stayed" ? { ...s, label: "Got votes", full: "Got votes" } : s)) } : p));
+  const b = book({ parts });
+  const keys = b.parts.find((p) => p.id === "segment:tribal").stats.map((s) => s.key);
+  assert.deepEqual([E.VOTES.stayed, E.VOTES.right, E.VOTES.against, E.VOTES.most, E.VOTES.chart].map((k) => keys.includes(k)), [false, false, true, true, true]);
+  assert.equal(b.by.get(E.VOTES.most).label, "Most votes in a night");
+  assert.deepEqual(rank(b, E.VOTES.most).slice(0, 2).map((r) => [r.first, r.v]), [["Ed", 3], ["Ann", 2]]);
+  assert.equal(b.statOf("stayed").key, E.VOTES.against, "a door to the rulebook's own count opens it");
+});
+
 test("a night nobody knows is never a zero, and someone who wasn't at a vote isn't said to have got none", () => {
   const b = book();
   assert.equal(cell(b, E.VOTES.stayed, "Ann Moss", 4), "unknown", "the votes aren't in");
@@ -117,7 +127,7 @@ test("parts nobody has anything in go last, and your games' points after the sho
 test("someone who's left is grey only while others are still in; the winner once you've seen it", () => {
   const people = read().people.map((p, i) => ({ ...p, out: p.out ?? 5, finish: i === 0 ? "won" : i < 3 ? "final" : null }));
   const b = E.bookOf(read({ people }), true);
-  assert.equal(b.winner.first, "Ann");
+  assert.deepEqual(b.winners.map((p) => p.first), ["Ann"]);
   assert.ok(b.people.every((p) => !p.grey));
   assert.deepEqual(b.people.map((p) => p.home), [false, false, false, true, true]);
   assert.deepEqual(book().people.map((p) => p.grey), [false, false, false, true, true]);

@@ -1,6 +1,6 @@
 import { calledOf } from "@/lib/game/cast-name.js";
 import { momentName } from "@/lib/game/moment-names";
-import { finishOf } from "@/lib/game/selectors";
+import { finishOf, placeOf } from "@/lib/game/selectors";
 import StateLogic from "@/lib/game/state-logic.js";
 import { seatDone, type SeatDone } from "@/lib/game/seat-done.js";
 import { ownKindOf } from "@/lib/sports/own-calls";
@@ -1480,8 +1480,8 @@ export async function revealAnswers(h: GameHere, seasonId: string, n: number): P
   // How someone left, in words: a finalist by their place, never "went home" (lib/game/exits.ts).
   const leftHow = (id: string) => {
     const c = StateLogic.getCastaway(r.view, id);
-    const place = c && typeof c.placementOrder === "number" ? r.view.castaways.length - c.placementOrder + 1 : null;
-    return c && finishOf(r.view, c) === "final" && place ? `Finished ${ord(place)}` : "Went home";
+    const [how, place] = c ? [finishOf(r.view, c), placeOf(r.view, c)] : [null, null];
+    return how === "end" ? "Finished the season" : how === "final" && place ? `Finished ${ord(place)}` : "Went home";
   };
   const paid = (x: number) => (x > 0 ? `+${n0(x)}` : x < 0 ? `−${n0(-x)}` : null);
   const out: RevealAnswer[] = [];
@@ -1575,7 +1575,9 @@ export async function revealAnswers(h: GameHere, seasonId: string, n: number): P
   const epOf = new Map(r.view.episodes.map((e) => [e.id, e.number]));
   const outAt = new Map(r.view.castaways.filter((c) => c.status !== "active" && c.exitEpisodeId && epOf.has(c.exitEpisodeId)).map((c) => [c.id, epOf.get(c.exitEpisodeId!)!]));
   // The night the show's winner is crowned, a season call's news is whether you had them, never that anyone "is out".
-  const champion = r.view.castaways.find((c) => finishOf(r.view, c) === "won") ?? null;
+  // (Two can share it: The Traitors' last ones standing.)
+  const champions = r.view.castaways.filter((c) => finishOf(r.view, c) === "won");
+  const champion = champions[0] ?? null;
   const words = champion && !out.length ? null : sheetNightWords(d, n, outAt, r.facts.slate?.get(n));
   // The finale: the first of yours to leave with no place, never a finalist ("Your 3rd finished 2nd" is its row's).
   const best = out.find((a) => a.plain && a.ask === "Went home");
@@ -1588,9 +1590,8 @@ export async function revealAnswers(h: GameHere, seasonId: string, n: number): P
   const stands = (id: string, top: number): { mark: "right" | "wrong" | "open"; line: string } => {
     const c = StateLogic.getCastaway(r.view, id);
     if (!c || c.status === "active") return { mark: "open", line: "Still in" };
-    const place = typeof c.placementOrder === "number" ? r.view.castaways.length - c.placementOrder + 1 : null;
-    const how = finishOf(r.view, c);
-    return { mark: how === "won" || (place !== null && place <= top) ? "right" : "wrong", line: how === "won" ? "Won" : how === "final" && place ? `Finished ${ord(place)}` : `Out Ep ${outAt.get(id) ?? "?"}` };
+    const [how, place] = [finishOf(r.view, c), placeOf(r.view, c)];
+    return { mark: how === "won" || (place !== null && place <= top) ? "right" : "wrong", line: how === "won" ? "Won" : how === "end" ? "Finished the season" : how === "final" && place ? `Finished ${ord(place)}` : `Out Ep ${outAt.get(id) ?? "?"}` };
   };
   for (const q of people) {
     const me = q.people.find((p) => p.you);
@@ -1628,7 +1629,7 @@ export async function revealAnswers(h: GameHere, seasonId: string, n: number): P
   const winnerCall = champion ? people.filter(takesWinner).map((q) => q.people.find((p) => p.you)).find((p) => p?.answer != null) : null;
   const standing = champion
     ? winnerCall
-      ? { head: winnerCall.right ? `you called ${firstOf(champion.id)} to win` : `${firstOf(champion.id)} won, you said ${firstOf(ids(winnerCall.answer)[0] ?? "")}` }
+      ? { head: winnerCall.right ? `you called ${firstOf(champions.find((c) => ids(winnerCall.answer).includes(c.id))?.id ?? champion.id)} to win` : `${and(champions.map((c) => firstOf(c.id)))} won, you said ${firstOf(ids(winnerCall.answer)[0] ?? "")}` }
       : null
     : open ? { head: all.some((a) => a.mark === "wrong") ? `${all.filter((a) => a.mark !== "wrong").length} of ${all.length} calls still in` : "Your calls all still in" } : null;
   return { answers: out, news: news ?? standing, note: gone.length ? gone.map((x) => `${x.who}'s winner, ${firstOf(x.id!)}, is out`).join(" · ") : null };

@@ -16,7 +16,7 @@ import type { LeagueState } from "@/lib/game/types";
 // Read with the caller's `db`, in a savepoint inside a write, as card-choices.ts is.
 
 /** What of a person's answer their episode's votes are read from (formats/votes.js): the rest of it is nine tenths of the answer. */
-export const voteFields = (format: GameFormat): string[] => ["name", "leftTheGame", "exitMethod", ...Formats.votesOf(format).flatMap((v) => (v.count ? [v.key, v.count] : [v.key]))];
+export const voteFields = (format: GameFormat, defs = Formats.votesOf(format)): string[] => ["name", "leftTheGame", "exitMethod", ...defs.flatMap((v) => (v.count ? [v.key, v.count] : [v.key]))];
 /** An answer's castaways with only those fields (`$n`: a text[]), in its order; as it is where someone in it isn't an object. */
 export const votesSql = (payload: string, fields: string) =>
   `(SELECT jsonb_agg(CASE WHEN jsonb_typeof(x.c) = 'object' THEN (SELECT jsonb_object_agg(e.key, e.value) FROM jsonb_each(x.c) e WHERE e.key = ANY(${fields}::text[])) ELSE x.c END ORDER BY x.o)

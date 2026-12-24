@@ -29,6 +29,12 @@ test("more votes than whoever went home, and still there: said, never left to lo
   assert.equal(votedFor(vote({ against: [["Ann", 4]], wrote: [["Cy", "Ann"]] }))[0].stayed, false);
 });
 
+test("a vote that only puts people up: whoever it did leads, and nobody went home by it", () => {
+  const rows = votedFor(vote({ against: [["Ann", 2], ["Bea", 3], ["Cy", 4]], wrote: [["Di", "Cy"], ["Ed", "Bea"], ["Fi", "Ann"]] }), new Set(["Ann", "Bea"]));
+  assert.deepEqual(rows.map((r) => [r.name, !!r.up, r.out, r.stayed]), [["Bea", true, false, false], ["Ann", true, false, false], ["Cy", false, false, false]]);
+  assert.equal(votesSaid(rows[0], new Map(), false, (n) => n), "3 votes");
+});
+
 test("votes nobody's name is given for are counted, never guessed", () => {
   const [row] = votedFor(vote({ against: [["Ann", 4]], out: ["Ann"], wrote: [["Cy", "Ann"], ["Di", "Ann"]] }));
   assert.deepEqual([row.votes, row.by, row.unnamed], [4, ["Cy", "Di"], 2]);

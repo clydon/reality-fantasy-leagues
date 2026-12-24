@@ -115,6 +115,7 @@ test("someone who reached the end finished, never went home", () => {
   const s = league({ preset: "outlast" });
   S.addElimination(s, ep(s, 1).id, cid(s, 0), "Voted Out");
   S.addElimination(s, ep(s, 1).id, cid(s, 1), "Lost Final Tribal (Jury Vote)");
+  S.addElimination(s, ep(s, 1).id, cid(s, 2), "Sole Survivor");
   const [out, final] = [s.castaways[0], s.castaways[1]];
   assert.equal(R.leftWords(s, [out]), "C0 went home");
   assert.equal(R.leftWords(s, [final]), "C1 finished 8th");

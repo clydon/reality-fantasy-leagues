@@ -1310,8 +1310,10 @@ function TeamEntry({ show, wg, drill }: LeagueProps) {
   const team = (wg.you?.team ?? []).map((id) => wg.cast.find((c) => c.id === id)).filter((c) => !!c);
   // The show's winner leads the team, never in Went home (BACKLOG 464's family on the page).
   const champ = team.filter((c) => c.won);
-  const inn = [...champ, ...team.filter((c) => !c.left)];
-  const gone = team.filter((c) => c.left && !c.won);
+  // Nor whoever was there when a season nobody wins ended.
+  const stayed = (c: (typeof team)[number]) => !c.left || c.finish === "end";
+  const inn = [...champ, ...team.filter(stayed)];
+  const gone = team.filter((c) => !stayed(c) && !c.won);
   const series = (id: string) => (cw ? cw.episodes.map((_, i) => cw.points[id]?.[i] ?? null) : []);
   // Best ball (the catalog's `best-ball`, l3-shape.md A13): the last episode's best n in words, and each castaway's counted rate.
   const bestN = wg.page.facts.best ?? null;
@@ -1324,9 +1326,9 @@ function TeamEntry({ show, wg, drill }: LeagueProps) {
   const finaleQ = wg.page.questions.find((q) => q.lock === "finale" && q.section === "once");
   const callBefore = finaleQ && !wg.over && !wg.cast.some((c) => c.won) && !(wg.sheet && wg.sheet.of > 0) && wg.through < episodesOf(show) - 1 ? { ask: finaleQ.ask, points: finaleQ.points ?? 0 } : null;
   const row = (c: (typeof team)[number]) => (
-    <div key={c.id} className={`grid grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-t border-border py-2 ${c.left && !c.won ? "text-muted-foreground [&>*:first-child]:opacity-45" : ""}`}>
+    <div key={c.id} className={`grid grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-t border-border py-2 ${!stayed(c) && !c.won ? "text-muted-foreground [&>*:first-child]:opacity-45" : ""}`}>
       <button type="button" aria-label={c.name} onClick={() => drill.open({ kind: "cast", id: c.id })}>
-        <Face src={c.photo} name={c.name} className={`size-11 rounded-[8px] text-body ${c.left && !c.won ? "grayscale" : ""}`} />
+        <Face src={c.photo} name={c.name} className={`size-11 rounded-[8px] text-body ${!stayed(c) && !c.won ? "grayscale" : ""}`} />
       </button>
       <span className="min-w-0">
         <button type="button" data-cast-name onClick={() => drill.open({ kind: "cast", id: c.id })} className="block max-w-full text-left text-body font-semibold leading-tight">
@@ -1340,7 +1342,7 @@ function TeamEntry({ show, wg, drill }: LeagueProps) {
               {" · "}
             </>
           )}
-          {c.won ? `Won it all${outlast ? ` · ${plural(c.points ?? 0, "point")}` : ""}` : c.left ? `Went home ${epName(show.words, c.out ?? wg.through, "short")}${outlast && c.place ? ` · ${ord(c.place)} · ${plural(c.points ?? 0, "point")}` : ""}` : outlast ? `${plural(c.points ?? 0, "point")} · still in` : bw && weeks.length ? `${plural(c.points ?? 0, "point")} · counted ${countedIn(c.id)} of ${heldFor(c.id)}` : `${plural(c.points ?? 0, "point")} this season`}
+          {c.won ? `Won it all${outlast ? ` · ${plural(c.points ?? 0, "point")}` : ""}` : c.finish === "end" ? "Finished the season" : c.left ? `Went home ${epName(show.words, c.out ?? wg.through, "short")}${outlast && c.place ? ` · ${ord(c.place)} · ${plural(c.points ?? 0, "point")}` : ""}` : outlast ? `${plural(c.points ?? 0, "point")} · still in` : bw && weeks.length ? `${plural(c.points ?? 0, "point")} · counted ${countedIn(c.id)} of ${heldFor(c.id)}` : `${plural(c.points ?? 0, "point")} this season`}
         </small>
       </span>
       {/* (An Outlast's weeks are a point a boot while they're in: a flat line, so no sparkline.) */}
@@ -3034,8 +3036,9 @@ function YourTeamSeason({ show, wg, gl, drill }: { show: ShowData; wg: GameView;
           // Their finish beside the name (the check): the winner "Won", a finalist "Finished 2nd" in full colour, anyone voted out
           // before the end "Out Ep 9" and dimmed.
           const finalist = !!c?.left && !c?.won && c?.out === wg.through && c?.place != null;
-          const gone = !!c?.left && !c?.won && !finalist;
-          const finish = c?.won ? "Won" : finalist ? `Finished ${ord(c!.place!)}` : gone && c?.out ? `Out ${epName(show.words, c.out, "short")}` : null;
+          const end = c?.finish === "end";
+          const gone = !!c?.left && !c?.won && !finalist && !end;
+          const finish = c?.won ? "Won" : end ? "Finished the season" : finalist ? `Finished ${ord(c!.place!)}` : gone && c?.out ? `Out ${epName(show.words, c.out, "short")}` : null;
           // Counted against the episodes they were yours (Jelly, out Ep 10, read "Started 10 of 13").
           const best = wg.page.facts.best ?? null;
           const paid = wg.prices?.paid[x.id]?.price ?? null;

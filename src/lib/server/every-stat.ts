@@ -7,7 +7,8 @@ import { blockLabel } from "@/lib/game/formats/rulebook-schema.js";
 import type { LeagueState } from "@/lib/game/types";
 import { sayPart, sayStat, type EveryStat, type PartRead, type VoteNight } from "@/lib/stats/every";
 import { holdsOf } from "@/lib/stats/holds";
-import { eventOf } from "@/new/show/record/moments";
+import { partRules } from "@/lib/game/part-rules";
+import { eventOf, voteWords } from "@/new/show/record/moments";
 import type { SessionUser } from "./auth-helpers";
 import { pool } from "./db";
 import { readStates } from "./league-states";
@@ -116,6 +117,7 @@ function partsOfSeason(f: SeasonFactsFor, has: Set<string>): PartRead[] {
     shapes: entryShapes(blocks),
     labels: Object.fromEntries(all.flatMap((m) => [[m.id, m.label], [keyOf(m.id), m.label]])),
     events: aliases?.events ?? {},
+    parts: partRules(blocks, aliases),
     groups: [],
     phases: (blocks.season?.phases ?? []).map((p) => p.id),
   } as unknown as ScoreIt;
@@ -131,15 +133,18 @@ function partsOfSeason(f: SeasonFactsFor, has: Set<string>): PartRead[] {
     const said = p.of.map((m) => ({ m, e: eventOf(sc, keyOf(m.id)) }));
     // A part's one result by the part's own name ("Won Immunity"); two kinds of winning in it, each by its whole name.
     const one = said.filter((x) => x.e.outcome).length === 1;
+    // A vote that only puts people up is one nobody survives: votes got at it are said as that.
+    const up = !!p.vote && sc.parts?.[p.vote]?.vote === "up";
+    const nameOf = (m: (typeof all)[number]) => (up && /^received votes/i.test(m.label) ? voteWords(m, true) : m.label);
     const stats = new Map(
       said.map(({ m, e }) => {
         const bad = (m.tags ?? []).includes("danger" as never) || (typeof m.defaultPoints === "number" && m.defaultPoints < 0);
-        return [keyOf(m.id), { key: keyOf(m.id), label: sayStat(e.outcome && one ? e.label : m.label, p.label), full: m.label, short: sayStat(m.short, p.label), ...(bad ? { bad: true as const } : {}) }] as const;
+        return [keyOf(m.id), { key: keyOf(m.id), label: sayStat(e.outcome && one ? e.label : nameOf(m), p.label), full: nameOf(m), short: sayStat(m.short, p.label), ...(bad ? { bad: true as const } : {}) }] as const;
       })
     );
     const four = p.vote ? (["ZeroVotes", "SurvivedVotes", "VotedWithMajority", "VotedAgainstMajority"] as const).map((x) => p.of.find((m) => m.id === `${p.vote}${x}`)) : [];
     const [none, stayed, right, wrong] = four.map((m) => (m ? keyOf(m.id) : null));
-    return { id: p.id, label: sayPart(p.id, p.label), full: p.label, stats: [...stats.values()], ...(p.vote ? { vote: { none, stayed, right, wrong } } : {}) };
+    return { id: p.id, label: sayPart(p.id, p.label), full: p.label, stats: [...stats.values()], ...(p.vote ? { vote: { none, stayed, right, wrong, ...(up ? { up: true as const } : {}) } } : {}) };
   });
   if (has.has(OTHER_WAY)) out.find((p) => p.id === "waysOut")!.stats.push({ key: OTHER_WAY, label: "Left another way", full: "Left another way", short: "Another way" });
   // A result the rulebook has no moment for (one its rules dropped since): counted still, by the format's own name for it.
@@ -170,12 +175,12 @@ async function votesIn(seasonId: string, mark: number, state: LeagueState, did: 
  *  (a stat's page and the Episodes tab read it alike). `at`: each of the cast's place in the caller's own list. None for a show nobody votes on. */
 export async function ballotsIn(seasonId: string, mark: number, state: LeagueState, at: Map<string, number>): Promise<Omit<VoteNight, "known">[]> {
   const format = StateLogic.formatOf(state);
-  const defs = Formats.votesOf(format);
+  const defs = Formats.ballotsOf(format);
   if (!defs.length || mark < 1) return [];
   const { rows } = await pool.query<{ ep: number; cast: unknown }>(
     `SELECT er.episode_number AS ep, ${votesSql("er.payload", "$3")} AS cast FROM episode_research er JOIN show_seasons ss ON ss.show_id = er.show_id AND ss.season_number = er.season_number
       WHERE ss.id = $1 AND er.source = 'combined' AND er.episode_number <= $2`,
-    [seasonId, mark, voteFields(format)]
+    [seasonId, mark, voteFields(format, defs)]
   );
   const by = new Map(rows.map((r) => [Number(r.ep), Array.isArray(r.cast) ? (r.cast as Record<string, unknown>[]) : []]));
   const known = new Map<string, number | null>();

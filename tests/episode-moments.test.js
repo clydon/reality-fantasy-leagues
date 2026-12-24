@@ -27,6 +27,8 @@ const sc = (o = {}) => ({
   groups: o.merged ? [] : [{ name: "Red", color: "#f00" }, { name: "Blue", color: "#00f" }],
   phases: [],
   waysOut: ["votedOut"],
+  parts: { reward: { won: ["rewardWonGroup"] }, immunity: { won: ["tribeImmunity", "immunityWon"] }, tribal: { won: [], vote: "out" } },
+  ways: { "voted out": { word: "Voted out", finish: null }, "lost final tribal (jury vote)": { word: "Lost Final Tribal (Jury Vote)", finish: "final" }, "sole survivor": { word: "Sole Survivor", finish: "won" }, ...o.ways },
   twice: [],
 });
 let id = 0;
@@ -61,13 +63,63 @@ test("a finale: the winner first, then who else reached the end, then who left; 
   const parts = M.partsOf(facts, 1, sc({ merged: true }));
   assert.deepEqual(parts[0].moments.map((m) => m.units[0].name), ["Ann", "Cy", "Bo"]);
   assert.ok(M.ended(parts[0].moments[0]) && M.finalist(parts[0].moments[1]) && M.leaving(parts[0].moments[2]));
+  // An episode a phone kept from before it was told what a way out means: by its words, as it was.
+  const old = M.partsOf(facts, 1, { ...sc({ merged: true }), ways: undefined, parts: undefined });
+  assert.deepEqual(old[0].moments.map((m) => m.finish), ["won", "final", null]);
   assert.deepEqual(parts.find((p) => p.id === "immunity").moments.map((m) => m.label), ["Won Immunity", "Won Immunity"]);
 });
 
-test("a part nobody won says so; an episode with nothing in has no gaps to fill", () => {
-  const parts = M.partsOf([ev("Ann", "tribeImmunity"), out("Di")], 1, sc());
-  assert.deepEqual(parts.filter((p) => p.gap).map((p) => p.gap.label), ["Reward"]);
+test("who won is by what the show's way out means, never its words", () => {
+  const ways = { "america's next drag superstar": { word: "America's Next Drag Superstar", finish: "won" }, "finished the final": { word: "Finished the final", finish: "final" }, "season ends": { word: "Finished the season", finish: "end" } };
+  const s = sc({ merged: true, ways });
+  const left = (facts, o = s, early) => M.partsOf(facts, 1, o, null, null, early).find((p) => p.id === "left").moments;
+  const crowned = left([out("Bo", "Finished the final"), out("Ann", "America's Next Drag Superstar")]);
+  assert.deepEqual(crowned.map((m) => [m.units[0].name, m.finish, M.chipOf(m, s)]), [["Ann", "won", "Won the season"], ["Bo", "final", "Finalist"]]);
+  // A final that goes on to another night: whoever it cut is out of it, and it says how.
+  const cut = left([out("Bo", "Finished the final")]);
+  assert.ok(M.leaving(cut[0]));
+  assert.equal(M.wayWords(cut[0]), "Finished the final");
+  assert.equal(left([out("Bo", "Finished the final")], s, true)[0].finish, "final", "while the night's still coming in, the winner may be next");
+  // A season nobody wins: nobody left by it, and nobody won.
+  const crew = left([out("Gus", "Voted Out"), ...["Ann", "Bo", "Cy"].map((n) => out(n, "Season Ends"))]);
+  assert.deepEqual(crew.map((m) => m.finish), [null, "end", "end", "end"]);
+  assert.deepEqual(M.together(crew).map((m) => [m.label, m.units.length]), [["Voted out", 1], ["Finished the season", 3]]);
+  assert.equal(M.leaving(crew[1]) || M.ended(crew[1]) || M.finalist(crew[1]), false);
+  assert.equal(M.chipOf(crew[1], s), "Finished the season");
+});
+
+test("a part nobody won says so only where somebody nearly always has; an episode with nothing in has no gaps to fill", () => {
+  const gaps = (facts, ep, o = sc()) => M.partsOf(facts, ep, o).filter((p) => p.gap).map((p) => [p.gap.label, p.gap.type]);
+  const nights = (type, eps) => eps.map((n) => ev("Ann", type, n));
+  const usual = [...nights("rewardWonGroup", [1, 2, 3]), ...nights("tribeImmunity", [1, 2, 3, 4]), out("Di", "Voted Out", 4)];
+  assert.deepEqual(gaps(usual, 4), [["Reward", "rewardWonGroup"]]);
+  assert.deepEqual(gaps([ev("Ann", "tribeImmunity"), out("Di")], 1), [], "nothing to go by on the first night");
+  // One night in three (Big Brother's week over three episodes), and one the show's rules say isn't on every time.
+  assert.deepEqual(gaps([...nights("rewardWonGroup", [1, 4]), ...nights("tribeImmunity", [1, 2, 3, 4, 5]), out("Di", "Voted Out", 5)], 5), []);
+  const some = sc();
+  some.shapes.segments[0].often = "someEpisodes";
+  assert.deepEqual(gaps(usual, 4, some), []);
+  // Never on the night the season's won, nor of a vote or somebody's pick.
+  assert.deepEqual(gaps([...usual, out("Ann", "Sole Survivor", 4)], 4), []);
+  assert.ok(![...usual].some((f) => f.type.startsWith("vote")) && !gaps(usual, 4).some(([l]) => l === "Vote out"));
   assert.deepEqual(M.partsOf([], 1, sc()), []);
+});
+
+test("first in an order won it, in the show's own words for it", () => {
+  const s = sc({ merged: true });
+  s.shapes.segments[1] = { id: "pitStop", name: "Pit Stop", often: "everyEpisode", entries: [entry("pitStop", "order", ["pitStopFirst", "pitStopLast"], { places: "full" })] };
+  Object.assign(s.labels, { pitStopFirst: "First in the Pit Stop", pitStopLast: "Last in the Pit Stop" });
+  s.parts.pitStop = { won: ["pitStopFirst"] };
+  assert.deepEqual(["pitStopFirst", "pitStopLast"].map((t) => [M.eventOf(s, t).outcome, M.eventOf(s, t).label]), [[true, "First in the Pit Stop"], [false, "Last in the Pit Stop"]]);
+});
+
+test("votes at a vote that only puts people up are votes got, not survived", () => {
+  const s = sc();
+  Object.assign(s.labels, { gotVotes: "Received votes at Tribal Council and survived" });
+  s.shapes.segments[2].entries[0].moments.push("gotVotes");
+  assert.equal(M.eventOf(s, "gotVotes").label, "Got votes and stayed");
+  s.parts.tribal = { won: [], vote: "up" };
+  assert.equal(M.eventOf(s, "gotVotes").label, "Got votes");
 });
 
 test("only winning the part is its result: a special power won in it isn't, and two wins in one part are told apart", () => {

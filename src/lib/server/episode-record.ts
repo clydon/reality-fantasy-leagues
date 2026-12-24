@@ -1,5 +1,6 @@
 import StateLogic from "@/lib/game/state-logic.js";
 import { secretEvents } from "@/lib/game/cast-stats";
+import * as Formats from "@/lib/game/formats/index.js";
 import { momentsFor } from "@/lib/game/formats/rulebook-moments.js";
 import { publicMediaSrc } from "@/lib/game/selectors";
 import type { LeagueState } from "@/lib/game/types";
@@ -188,7 +189,9 @@ export async function resultsRecord(user: SessionUser, seasonId: string, couchId
     .filter((v) => v.against.length || v.wrote.length)
     .map((v): RecordVotes => sane({ ep: v.ep, against: v.against.map(([who, n]) => [names[who], n]), wrote: v.wrote.map(([by, to]) => [names[by], names[to]]), out: v.out.map((x) => names[x]) }, there(v.ep)));
   const named = new Set(listed.filter((v) => v.wrote.length).map((v) => v.ep));
-  const worked = [...new Set(facts.map((f) => f.ep))].filter((ep) => !named.has(ep)).flatMap((ep) => votesFromResults(ep, facts) ?? []);
+  // (Voting with the majority is having voted for whoever went home only where the vote is what sends them.)
+  const sends = Formats.votesOf(StateLogic.formatOf(view.facts)).length > 0;
+  const worked = !sends ? [] : [...new Set(facts.map((f) => f.ep))].filter((ep) => !named.has(ep)).flatMap((ep) => votesFromResults(ep, facts) ?? []);
   return {
     mark: seen === EVERYTHING ? rows.reduce((n, r) => Math.max(n, r.ep), 0) : seen,
     facts,

@@ -174,6 +174,8 @@ export function groupVotesOf(format: GameFormat): { attended: string; say: strin
 /** A14 part 3 (votes.js): the format's votes (each answer research gives as a vote, its count's key and the exits it causes), every
  *  exit a vote causes, and one episode's record of who voted for whom from its research answer. */
 export function votesOf(format: GameFormat): { key: string; count: string | null; exitMethods: string[] }[];
+/** The cast's vote as a page reads it: votesOf's, else one that only puts people up (no exit methods). */
+export function ballotsOf(format: GameFormat): { key: string; count: string | null; exitMethods: string[] }[];
 export function voteExits(format: GameFormat): string[];
 export function voteRecordOf(
   payload: { castaways?: Record<string, unknown>[] } | null | undefined,

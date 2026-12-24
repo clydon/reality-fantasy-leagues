@@ -9,8 +9,8 @@
 //        one seen) [--face="Ann Lee"] [--width=390] [--port=3151] [--first] (the first view alone)
 //
 // Every page's words over words are listed (overlaps.js), and anything it threw. Heavy (the app and a browser): through the turn queue.
-// Several sets in one turn: .ui-atlas/every-show/plan.json, [{ shows, stage, who, pages, ep, face, mark, out }], read as it starts and taken away, so what's to be
-// drawn can still be changed while it waits; without one, the arguments are the set.
+// Several sets in one turn: .ui-atlas/every-show/plan.json, [{ shows, stage, who, pages, ep, face, mark, out }], or { root, sets } for another checkout's, read
+// as it starts and taken away, so what's to be drawn can still be changed while it waits; without one, the arguments are the set.
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
@@ -45,7 +45,9 @@ const PAGES = {
 
 (async () => {
   const PLAN = path.join(".ui-atlas", "every-show", "plan.json");
-  const sets = fs.existsSync(PLAN) ? JSON.parse(fs.readFileSync(PLAN, "utf8")) : [{}];
+  const plan = fs.existsSync(PLAN) ? JSON.parse(fs.readFileSync(PLAN, "utf8")) : [{}];
+  const sets = plan.sets ?? plan;
+  if (plan.root) process.argv.push(`--root=${plan.root}`);
   if (fs.existsSync(PLAN)) fs.renameSync(PLAN, PLAN.replace(".json", "-last.json"));
   const s = await require("./page-here").serve({ port: PORT });
   const { open } = require("./browser");

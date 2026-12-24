@@ -23,7 +23,7 @@ import { called, calledOf } from "./cast-name.js";
 import { shownGroups } from "./one-group";
 import { pickWindow } from "./pool-view";
 import { pointsPerLine } from "./bingo";
-import { isKnockedOut, publicMediaSrc } from "./selectors";
+import { exitWord, finishOf, placeOf, publicMediaSrc, type Finish } from "./selectors";
 import { scoredEpisodes, teamEpisodeBreakdown } from "./team-episode-breakdown";
 import { momentNamer } from "./moment-names";
 import { telling, toldItems } from "./episode-view";
@@ -61,10 +61,14 @@ export interface CastFace {
   left: boolean;
   /** The show's winner (the Sole Survivor: out on the finale with a winner's exit), as far as you've seen: never "went home". */
   won?: boolean;
+  /** How they finished where they left by reaching the end (selectors.ts finishOf); absent while in, or once knocked out. */
+  finish?: Finish;
+  /** There when a season nobody wins ended: how it ended for them, in the show's words (selectors.ts exitWord). */
+  method?: string | null;
   knocked: boolean;
   /** The episode they left in, when known. */
   out: number | null;
-  /** Where they finished, once out: the winner 1st. */
+  /** Where they finished, once out: each winner 1st; null on a show nobody wins. */
   place: number | null;
   /** Their points so far as this game counts them (Outlast: the boot order; Weekly Lineup: what they did). */
   points: number | null;
@@ -973,8 +977,8 @@ export function tableOf(view: LeagueState, me: string, userOf: UserOf, right: (p
   // One seat and nobody beside it (lane 7 part 19): the one thing the game measures it against.
   const spec = StateLogic.gameOf(view) as { rank: { by: string; race?: { to?: number } | null }; score: { by: string; bank?: { start?: number } | null } };
   const furthest = (r: ScoreRow) => {
-    const last = StateLogic.gameOver(view) ? [...r.roster].filter((c) => c.placementOrder != null).sort((a, b) => b.placementOrder! - a.placementOrder!)[0] : null;
-    return last ? { name: calledOf(last), place: view.castaways.length - last.placementOrder! + 1 } : null;
+    const last = StateLogic.gameOver(view) ? [...r.roster].filter((c) => placeOf(view, c) !== null).sort((a, b) => b.placementOrder! - a.placementOrder!)[0] : null;
+    return last ? { name: calledOf(last), place: placeOf(view, last)! } : null;
   };
   const yardstick = (r: ScoreRow, value: number): string | null => {
     const wk = pieces.hasActiveRoster && !pieces.hasBestBall && !worth ? weeksOf(view, r.playerId) : [];
@@ -1352,6 +1356,7 @@ export function castOf(view: LeagueState): CastFace[] {
   return view.castaways.map((c: Castaway) => {
     const tribe = tribes.get(groupIn.get(c.id) ?? "");
     const left = c.status === "eliminated";
+    const finish = finishOf(view, c);
     const p = props?.[c.id];
     const role = (p && ((mainKey && p[mainKey]) || p.position)) || null;
     return {
@@ -1366,10 +1371,12 @@ export function castOf(view: LeagueState): CastFace[] {
       ...(lasts?.[c.id] ? { last: lasts[c.id] } : {}),
       ...(injuries?.[c.id]?.code ? { hurt: injuries[c.id].code } : {}),
       left,
-      ...(left && StateLogic.isWinnerExit(view, c.exitMethod) ? { won: true } : {}),
-      knocked: isKnockedOut(view, c),
+      ...(finish === "won" ? { won: true } : {}),
+      ...(finish ? { finish } : {}),
+      ...(finish === "end" ? { method: exitWord(view, c) } : {}),
+      knocked: left && !finish,
       out: left && c.exitEpisodeId ? (episode.get(c.exitEpisodeId) ?? null) : null,
-      place: left && c.placementOrder ? view.castaways.length - c.placementOrder + 1 : null,
+      place: placeOf(view, c),
       // Round e3x: a sport's stats first (a draft where everyone counts read a show's place points: "1" beside each player).
       points: stats ? (stats.get(c.id) ?? 0) : outlast ? castawayPoints(view, c) : moments ? castawayEventStats(view, c.id).total : null,
       ...(lines?.get(c.id) ? { stats: lines.get(c.id), statsOf: lines.ep?.get(c.id), ...(lines.pts?.has(c.id) ? { statsPoints: lines.pts.get(c.id) } : {}) } : {}),

@@ -9,6 +9,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, Crown } from "lucide-react";
 import type { EpisodeRow } from "@/lib/server/season-episodes";
+import { endsOf, finishedAs, whoWon } from "@/lib/game/finished";
 import { m } from "@/new/ui/motion";
 import { aired, first, names, nth, type Lab } from "./data";
 import { Photo, Tag } from "./parts";
@@ -31,13 +32,19 @@ const DEPTH = `
 }`;
 
 type Out = NonNullable<EpisodeRow["out"]>[number];
-const kind = (c: Out): "won" | "final" | "out" => (c.place === 1 ? "won" : !c.knocked || /final tribal|jury|runner/i.test(c.method ?? "") ? "final" : "out");
+/** How they left, by the show's own rules (lib/game/finished.ts): never by a place, or a way out's words. */
+const kind = (c: Out) => finishedAs(c) ?? ("out" as const);
+/** What the row under their name says. */
+const saidOf = (c: Out) => {
+  const [k, place] = [kind(c), c.place ? nth(c.place) : null];
+  return k === "won" ? "Won the season" : (k === "final" ? [place, "finalist"] : [c.method, place]).filter(Boolean).join(" · ");
+};
 
 /** The card's caps headline: who left, in first names, else the episode's title, else its number. Short, never a whole sentence. */
 export function capsHeadline(e: EpisodeRow, lab: Lab): string {
   const short = (c: { name: string }) => lab.short[c.name] ?? first(c.name);
   const outs = e.out ?? [];
-  const won = outs.filter((c) => kind(c) === "won");
+  const won = whoWon(outs);
   if (won.length) return won.length === 1 ? `${short(won[0])} wins` : won.length === 2 ? `${short(won[0])} and ${short(won[1])} win` : `${won.length} winners`;
   const gone = mentionOrder(outs.filter((c) => kind(c) === "out"), e);
   if (gone.length === 1) return `${short(gone[0])} out`;
@@ -176,8 +183,10 @@ function Card({ e, lab, open, arrive, ask, recap }: { e: EpisodeRow; lab: Lab; o
   const [box, setBox] = useState(false);
   const short = (n: string) => lab.short[n] ?? first(n);
   const title = lab.titles[e.number] ?? null;
-  // Who left, by place, best first: the finale reads winner, 2nd, 3rd, then 4th and 5th (never 5th before 4th).
-  const outs = (e.out ?? []).slice().sort((a, b) => (a.place ?? 99) - (b.place ?? 99));
+  // Who left, by place, best first: the finale reads winner, 2nd, 3rd, then 4th and 5th (never 5th before 4th). Whoever was there when a season
+  // nobody wins ended didn't leave: they're said together, under anyone who did.
+  const ends = endsOf(e.out ?? []);
+  const outs = (e.out ?? []).filter((c) => kind(c) !== "end").sort((a, b) => (a.place ?? 99) - (b.place ?? 99));
   const highs = (e.happened ?? []).filter((h) => h.winners.length);
   const moments = lab.moments[e.number] ?? [];
   const caps = capsHeadline(e, lab);
@@ -201,7 +210,7 @@ function Card({ e, lab, open, arrive, ask, recap }: { e: EpisodeRow; lab: Lab; o
         !e.summary && ask && <div className="mt-2.5">{ask(e.number)}</div>
       )}
       {/* Who left; nobody, only where the results say so (an episode with none yet says nothing) and people usually do (never Below Deck). */}
-      {(outs.length > 0 || (e.out && lab.leaves)) && (
+      {(outs.length > 0 || ends.length > 0 || (e.out && lab.leaves)) && (
       <div className="mt-3 border-t border-border pt-3">
         {outs.length > 8 ? (
           <>
@@ -219,7 +228,7 @@ function Card({ e, lab, open, arrive, ask, recap }: { e: EpisodeRow; lab: Lab; o
                     <Photo c={c} size={40} gone={k === "out"} />
                     <span className="min-w-0 flex-1">
                       <b className="block type-row">{c.name}</b>
-                      <small className="block type-small text-muted-foreground">{k === "won" ? "Won the season" : k === "final" ? `${c.place ? nth(c.place) : ""} · finalist` : [c.method, c.place ? nth(c.place) : null].filter(Boolean).join(" · ")}</small>
+                      <small className="block type-small text-muted-foreground">{saidOf(c)}</small>
                     </span>
                     {k === "won" ? <Crown className="size-5 text-good" aria-label="Winner" /> : k === "final" ? <Tag tone="quiet">Finalist</Tag> : <Tag tone="live">Out</Tag>}
                   </button>
@@ -228,8 +237,20 @@ function Card({ e, lab, open, arrive, ask, recap }: { e: EpisodeRow; lab: Lab; o
             })}
           </ul>
         ) : (
-          <p className="type-row text-muted-foreground">Nobody left this episode</p>
+          !ends.length && <p className="type-row text-muted-foreground">Nobody left this episode</p>
         )}
+        {ends.map((x, i) => (
+          <div key={x.how} data-ends={x.how} className={outs.length || i ? "mt-3" : ""}>
+            <p className="type-row">{x.said}</p>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {x.people.map((c) => (
+                <button key={c.id} type="button" aria-label={c.name} onClick={() => open(c.name)} className="nd-press">
+                  <Photo c={c} size={44} />
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
       </div>
       )}
       {(highs.length > 0 || moments.length > 0) && (

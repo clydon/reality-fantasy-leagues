@@ -1,4 +1,5 @@
 import { fold } from "@/lib/game/formats/cast-listed.js";
+import type { Finish } from "@/lib/game/finished";
 import { listed, partName, sum, voteWords } from "@/new/show/record/moments";
 import { plainStat, saysLess } from "./plain";
 
@@ -28,7 +29,7 @@ export interface PartRead {
   full: string;
   stats: StatRead[];
   /** The show's vote: its four counts by what they are (got none, got some and stayed, with and against the majority), where it has them. */
-  vote?: { none: string | null; stayed: string | null; right: string | null; wrong: string | null };
+  vote?: { none: string | null; stayed: string | null; right: string | null; wrong: string | null; /** It only puts people up for going home, so nobody survives it. */ up?: true };
 }
 /** One night's votes: how many against each person, and who wrote down whom where the pages say. */
 export interface VoteNight {
@@ -43,7 +44,7 @@ export interface VoteNight {
 export interface EveryStat {
   /** The last episode you've seen. */
   mark: number;
-  people: { name: string; first: string; photo: string | null; out: number | null; finish: "won" | "final" | null }[];
+  people: { name: string; first: string; photo: string | null; out: number | null; finish: Finish | null }[];
   parts: PartRead[];
   /** Who did what on which night, and how many: people by their place in `people`. */
   did: [ep: number, who: number, key: string, n: number][];
@@ -129,7 +130,8 @@ export interface Book {
   cancelled: Map<number, string[]>;
   /** Nights whose pages count votes against someone without saying whose (two votes in one night, usually). */
   unnamed: number[];
-  winner: Person | null;
+  /** Everybody who won it, once it's over: two can share it, and nobody wins some. */
+  winners: Person[];
   turns: EveryStat["turns"];
 }
 
@@ -220,7 +222,7 @@ export function bookOf(read: EveryStat, complete: boolean): Book {
         words: `${s.full} ${s.label} ${s.short} ${p.full} ${p.label} ${s.key.replace(/([A-Z])/g, " $1")}`,
         types: [s.key],
         ...(s.bad ? { bad: true } : {}),
-        ...(voteWords({ label: s.full }) !== s.full ? { night: voteWords({ label: s.full }) } : {}),
+        ...(voteWords({ label: s.full }) !== s.full ? { night: voteWords({ label: s.full }) } : four?.up && s.key === four.stayed ? { night: s.label } : {}),
         cell: (n, ep) => {
           const v = had(s.key, n, ep);
           if (v) return { k: many ? "num" : "yes", v };
@@ -261,6 +263,12 @@ export function bookOf(read: EveryStat, complete: boolean): Book {
       types: [],
       cell: (n, ep) => (unwritten(ep) ? UNKNOWN : wrote.get(ep)?.some(([by]) => by === n) ? { k: "yes", v: 1 } : there(n, ep) ? NONE : AWAY),
     };
+    // A vote that sends nobody home itself (it puts people up for what does) is nobody's to survive, and no way to vote is the right one.
+    if (four.up) {
+      const [all, most] = [worked.find((s) => s.key === VOTES.against), worked.find((s) => s.key === VOTES.most)];
+      const put: Stat[] = all && most ? [{ ...all, def: `Every vote against them at ${/^the /i.test(p.full) ? p.full : `the ${p.full}`}`, types: four.stayed ? [four.stayed] : [] }, { ...most, label: "Most votes in a night", def: "Their biggest night", short: "Most in a night", cell: against(() => true) }] : [];
+      return { id: p.id, label: p.label, stats: [...put, ...(named ? [chart] : []), ...own.filter((s) => !(counted && s.key === four.stayed))] };
+    }
     // From the names themselves, so this and the voting table can never disagree.
     const right: Stat = {
       key: VOTES.right,
@@ -316,6 +324,7 @@ export function bookOf(read: EveryStat, complete: boolean): Book {
   const size = (p: StatPart) => sum(p.stats.filter((s) => s.key !== VOTES.against && s.key !== VOTES.most).map((s) => tallies.get(s)!));
   const lead = (p: StatPart) =>
     p.stats.find((s) => s.key === VOTES.stayed) ??
+    p.stats.find((s) => s.key === VOTES.against) ??
     p.stats.find((s) => /^won /i.test(s.label) && tallies.get(s)) ??
     (p.id.startsWith("twist:") ? (p.stats[0] ?? null) : (p.stats.filter((s) => !s.bad).sort((a, b) => tallies.get(b)! - tallies.get(a)!)[0] ?? null));
   // Someone has to lead it: a thing six people did once each says nothing about anyone.
@@ -334,7 +343,6 @@ export function bookOf(read: EveryStat, complete: boolean): Book {
     .map((x) => x.s);
   const by = new Map(all.map((s) => [s.key, s]));
   const cancels = new Set(read.parts.flatMap((p) => p.stats).filter((s) => /cancell?ed votes/i.test(s.full)).map((s) => s.key));
-  const won = read.people.findIndex((p) => p.finish === "won");
   return {
     parts: kept,
     all,
@@ -348,7 +356,7 @@ export function bookOf(read: EveryStat, complete: boolean): Book {
     votedOut,
     cancelled: group(read.did.filter(([, , key]) => cancels.has(key)).map(([ep, who]) => [ep, at(who)])),
     unnamed: read.votes.filter((v) => v.known && v.against.some(([w]) => !v.wrote.some(([, to]) => to === w))).map((v) => v.ep),
-    winner: won >= 0 ? people[won] : null,
+    winners: people.filter((_, i) => read.people[i].finish === "won"),
     turns: read.turns,
     statOf: (type) => all.find((s) => s.types.includes(type)) ?? by.get(type),
   };

@@ -361,9 +361,12 @@ export function FaceWall({ d, people, onTap, picking, bare, worth, team }: { d: 
     : by
       ? [...by.values!.map((v) => [v, inNow.filter((c) => c.props?.[by.key] === v), null] as [string, CastStat[], null]), ["Still in", inNow.filter((c) => !by.values!.includes(c.props?.[by.key] ?? "")), null]]
       : [["Still in", inNow, null]];
-  // Who reached the end keeps their colour in a group of their own, the winner first (BACKLOG 96); then everyone who went home.
-  groups.push(["Finalists", people.filter((c) => c.out !== null && c.finish).sort((p, q) => Number(q.finish === "won") - Number(p.finish === "won") || p.first.localeCompare(q.first)), null]);
+  // Who reached the end keeps their colour in a group of their own, the winner first (BACKLOG 96), or, on a show nobody wins, under how it ended for
+  // them; then everyone who went home.
+  groups.push(["Finalists", people.filter((c) => c.out !== null && (c.finish === "won" || c.finish === "final")).sort((p, q) => Number(q.finish === "won") - Number(p.finish === "won") || p.first.localeCompare(q.first)), null]);
+  for (const how of new Set(people.filter((c) => c.finish === "end").map(finishWord))) groups.push([how!, people.filter((c) => c.finish === "end" && finishWord(c) === how), null]);
   groups.push(["Out", people.filter(goneHome).sort((p, q) => q.out! - p.out!), null]);
+  const shown = groups.filter(([, list]) => list.length);
   return (
     <div data-face-wall>
       {(worth || had > 0) && (
@@ -379,15 +382,17 @@ export function FaceWall({ d, people, onTap, picking, bare, worth, team }: { d: 
           {worth && (had > 0 ? ` · ${worth.label[0].toLowerCase()}${worth.label.slice(1)}` : worth.label)}
         </p>
       )}
-      {groups
-        .filter(([, list]) => list.length)
-        .map(([name, list, colour]) => (
+      {shown.map(([name, list, colour]) => (
           <div key={name} className="mt-4 first:mt-1" data-group={name}>
+            {/* Everybody's in and in no groups (before a season starts, a crew all aboard): the title has said how many there are, and "still in"
+                would only make somebody wonder who isn't. */}
+            {!(shown.length === 1 && name === "Still in") && (
             <div className="mb-2 flex items-center gap-2">
               {colour && <i className="size-2.5 rounded-[2px]" style={{ background: colour }} aria-hidden />}
               <b className="type-caption text-[19px] leading-none">{name === "Out" ? "Gone" : name}</b>
               <small className="text-detail text-muted-foreground">{list.length}</small>
             </div>
+            )}
             {isCrowd(list) ? (
               <Crowd people={list} first={60} onOpen={bare ? undefined : onTap} line={(c) => [mine(c) ? "Yours" : null, mainValue(c.props, d.properties) ?? c.position ?? null, goneHome(c) ? `Ep ${c.out}` : finishWord(c), worth ? `${plain(worth.by.get(c.name) ?? 0)} pts` : null].filter(Boolean).join(" · ") || null} label={`All ${list.length}`} />
             ) : (

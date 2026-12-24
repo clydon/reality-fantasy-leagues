@@ -237,8 +237,10 @@ function Record({ ctx: read0, e, turn, mark, last, beside, talk }: { ctx: Ctx; e
   const tuning = useTuningIn(read0.seasonId);
   const arrival = useArrival({ seasonId: read0.seasonId, ep, mark, early: e.stage === "early", off: ro || !!link || tuning || beside });
   const ctx: Ctx = { ...read0, play: arrival.play };
+  // (Early results are who left and no more: nobody's missing from the rest yet.)
+  const early = e.stage === "early";
   const read = useMemo(() => {
-    const parts = partsOf(facts, ep, sc, night, turn);
+    const parts = partsOf(facts, ep, sc, night, turn, early);
     const moments = parts.flatMap((p) => p.moments);
     const nightBy = (name: string) => moments.filter((x) => x.units.some((u) => u.people.includes(name)));
     const names = [...new Set([...sc.cast.map((c) => c.name), ...moments.flatMap((x) => x.units.flatMap((u) => u.people))])].filter((x) => nightBy(x).length);
@@ -246,7 +248,7 @@ function Record({ ctx: read0, e, turn, mark, last, beside, talk }: { ctx: Ctx; e
     const big = (x: string) => (night ? (mine.get(x) ?? nightOf(night, x)) : nightBy(x).filter((m) => !m.minor).length);
     const by = (a: string, b: string) => big(b) - big(a) || nightBy(b).length - nightBy(a).length;
     return { parts, moments, nightBy, yours: [...new Set([...names.filter((x) => mine.has(x)), ...mine.keys()])].sort(by), others: names.filter((x) => !mine.has(x)).sort(by) };
-  }, [facts, ep, sc, night, turn]);
+  }, [facts, ep, sc, night, turn, early]);
   const yours = useHeldOrder(read.yours);
   const others = useHeldOrder(read.others);
   const [moment, setMoment] = useState<{ mo: Moment; who?: string; asked?: OpinionView } | null>(null);
@@ -264,8 +266,11 @@ function Record({ ctx: read0, e, turn, mark, last, beside, talk }: { ctx: Ctx; e
 
   const { parts, moments } = read;
   const votes = moments.filter((x) => isVote(sc, x));
-  // Who voted for whom, where the pages say.
-  const voted = useMemo(() => votedFor(ctx.rec.votes?.find((v) => v.ep === ep)), [ctx.rec, ep]);
+  // Who voted for whom, where the pages say; and whoever a vote that sends nobody home itself put up for it.
+  const voted = useMemo(() => {
+    const puts = new Set(Object.values(sc.parts ?? {}).flatMap((p) => (p.vote === "up" && p.puts ? [p.puts] : [])));
+    return votedFor(ctx.rec.votes?.find((v) => v.ep === ep), new Set(moments.filter((x) => puts.has(x.type)).flatMap((x) => x.units.flatMap((u) => u.people))));
+  }, [ctx.rec, ep, sc, moments]);
   // Votes thrown out that night, and by whose idol.
   const { cancelled, saves } = useMemo(() => {
     const by = moments.map((x) => ({ x, full: eventOf(sc, x.type).full })).filter(({ full }) => /cancell?ed votes/i.test(full));
@@ -346,8 +351,7 @@ function Record({ ctx: read0, e, turn, mark, last, beside, talk }: { ctx: Ctx; e
             <Third i={i} mo={x} ctx={ctx} word={partOf(x)} onOpen={() => open(x)} />
           </WithTalk>
         ))}
-        {/* Early results are who left and no more: nobody's missing from the rest yet. */}
-        {e.stage !== "early" && parts.filter((p) => p.gap).map((p) => (
+        {!early && parts.filter((p) => p.gap).map((p) => (
           <button key={p.id} type="button" data-gap={p.gap!.type} disabled={ro} onClick={() => openAdd(`won ${p.gap!.label.toLowerCase()}`, p.gap!.type)} className="nd-press flex min-h-[56px] w-full items-center gap-3 bg-card px-4 text-left">
             <span className="type-row min-w-0 flex-1 font-normal text-muted-foreground">{p.name}: no winner recorded</span>
             {!ro && (

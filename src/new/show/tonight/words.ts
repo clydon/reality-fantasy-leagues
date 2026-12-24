@@ -2,6 +2,7 @@
 // (tests/tonight-a2-words.test.js): the answer at the top, what one of the season strip's boxes says, a standout's moment in short, and
 // the couch in words under the strip. Each takes plain values; the header (header.tsx) and the strip (strip.tsx) draw them.
 import { called as shownAs, plainName } from "@/lib/game/cast-name.js";
+import { finishedAs, type Finish } from "@/lib/game/finished";
 import { headlineAgrees, keepCounts, namesAnyone, onlyWhoLeft, sentenceCase } from "@/lib/game/recap-text";
 import { someNamed } from "@/lib/game/people-named";
 import { allOutWords } from "@/lib/game/show-words";
@@ -287,10 +288,10 @@ export function titlePx(title: string, wide = 84, high = 78): number {
   return 13;
 }
 
-export type BoxPerson = { id: string; name: string; place?: number | null; knocked?: boolean; method?: string | null };
+export type BoxPerson = { id: string; name: string; place?: number | null; knocked?: boolean; method?: string | null; finish?: Finish | null };
 /** `quiet`: nobody left, on a show where people do: said small on whatever the box shows. */
 export type StripBox = { label: string; quiet?: boolean } & (
-  | { kind: "winner"; winner: BoxPerson }
+  | { kind: "winner"; winners: BoxPerson[] }
   | { kind: "out"; outs: BoxPerson[]; plate: string[] | null }
   | { kind: "standout"; name: string; moment: string | null }
   | { kind: "about"; name: string; words: BoxWords }
@@ -301,21 +302,22 @@ export type BoxNight = { about?: { name: string; words: BoxWords } | null; title
 
 /**
  * What a seen episode's box says (spec.md, the season strip), the first of these there is, so it always has something of that night (the
- * user, 2026-12-22: "some weird timeline tiles", two grey ones): the finale's winner; who left (one face, two side by side, three or more
+ * user, 2026-12-22: "some weird timeline tiles", two grey ones): who won the finale, everybody who shares it; who left (one face, two side by side, three or more
  * as a count over their faces), in the episode's own order; the episode's standout and their moment; who its write-up is about, in its
  * words; its title. `called` is the name the season uses for someone ("Kilby"). That nobody left is said with it, small, only where the
  * results say so and people usually do leave (`left` null: no results say who left).
  */
 export function stripBox(n: number, left: BoxPerson[] | null, words: string, standout: { name: string; moment: string | null; momentLong?: string | null } | null, called: (name: string) => string, night: BoxNight = {}): StripBox {
   const out = left ?? [];
-  const winner = out.find((o) => o.place === 1);
-  if (winner) return { kind: "winner", winner, label: `Episode ${n}: the finale, ${winner.name} won` };
+  const winners = out.filter((o) => finishedAs({ knocked: !!o.knocked, place: o.place ?? null, finish: o.finish }) === "won");
+  if (winners.length) return { kind: "winner", winners, label: `Episode ${n}: the finale, ${someNamed(winners.map((o) => o.name))} won` };
   const outs = mentionOrder(out.filter((o) => o.knocked), words, called);
   if (outs.length) {
     const plate = outs.length <= 2 ? plateLines(outs.map((o) => called(o.name))) : null;
     return { kind: "out", outs, plate, label: `Episode ${n}: ${outs.map((o) => `${o.name}, ${!o.method || /^other$/i.test(o.method) ? "went home" : o.method}`).join("; ")}` };
   }
-  const quiet = !!left && !!night.leaves;
+  // (Somebody there when a season nobody wins ended is in the results, and nobody left.)
+  const quiet = !!left && !out.length && !!night.leaves;
   const said = `Episode ${n}: ${quiet ? "nobody left; " : ""}`;
   const moment = standout?.moment ? boxMoment(standout.moment) : null;
   // (A standout whose moment a box can't say is only a name: the write-up's own person, in its words, says more of the night.)

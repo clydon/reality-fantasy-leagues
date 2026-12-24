@@ -58,9 +58,9 @@ export function TonightBody({
   const complete = lab.stage === "complete";
   return (
     <>
-      {complete && lab.winner && <FinalOrder lab={lab} open={open} seasonId={seasonId} word={show.words.people} />}
+      {complete && lab.winners.length > 0 && <FinalOrder lab={lab} open={open} seasonId={seasonId} word={show.words.people} ep={show.words.ep} />}
       {/* A season nobody wins (Below Deck): no order to give, only how your games came out; the roster stays below. */}
-      {complete && !lab.winner && lab.finals.length > 0 && (
+      {complete && !lab.winners.length && lab.finals.length > 0 && (
         <div className="mt-6 px-4">
           <FinalsLine lab={lab} seasonId={seasonId} />
         </div>
@@ -77,7 +77,7 @@ export function TonightBody({
       {under}
       {lab.last && <OnTheCouch show={show} lab={lab} bingo={bingo} />}
       <Trivia show={show} lab={lab} />
-      {!(complete && lab.winner) && <Roster show={show} lab={lab} open={open} />}
+      {!(complete && lab.winners.length) && <Roster show={show} lab={lab} open={open} />}
       {/* Players only: a watcher has no games' numbers (spec.md, A watcher). */}
       {lab.last && !lab.watcher && <BestOnTheNight lab={lab} open={open} />}
       <StatsBoard d={stats.data ?? null} complete={complete} show={show} />

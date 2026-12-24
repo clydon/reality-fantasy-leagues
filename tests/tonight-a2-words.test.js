@@ -118,7 +118,18 @@ test("three or more out on one night: a count, no names on the plate; someone no
 test("the finale's box is the winner's, whoever else left that night", () => {
   const f = stripBox(13, [out("Ori Jean Charles", 2), { id: "s", name: "Sharonda Cox", place: 1, knocked: false }], "", null, first);
   assert.equal(f.kind, "winner");
-  assert.equal(f.winner.name, "Sharonda Cox");
+  assert.deepEqual(f.winners.map((w) => w.name), ["Sharonda Cox"]);
+});
+
+test("two who share it are both on the finale's box, and a season nobody wins has no winner's", () => {
+  const won = (name) => ({ id: name, name, place: 1, knocked: false, finish: "won" });
+  const f = stripBox(12, [out("Ori Jean Charles", 3), won("Keira Fox"), won("Lawson Lee")], "", null, first);
+  assert.deepEqual([f.kind, f.winners.length], ["winner", 2]);
+  assert.match(f.label, /Keira Fox and Lawson Lee won/);
+  const end = (name) => ({ id: name, name, place: null, knocked: false, finish: "end", method: "Finished the season" });
+  const crew = stripBox(17, [end("Ann Moss"), end("Bo Lund")], "", { name: "Ann Moss", moment: "Got praise" }, first, { leaves: true });
+  assert.equal(crew.kind, "standout");
+  assert.equal(crew.quiet, false, "nor is it a night nobody left");
 });
 
 test("mentionOrder: the episode's words first, then by place (latest out first)", () => {

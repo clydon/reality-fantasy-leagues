@@ -5,6 +5,7 @@ import type { SeasonStats } from "@/lib/server/season-stats";
 import type { CastStat } from "@/lib/game/cast-stats";
 import type { GameView } from "@/lib/game/game-view";
 import { bandOf, type Band } from "@/lib/game/moment-bands";
+import { finishWord } from "@/new/show/finish";
 import { voteWords } from "@/new/show/record/moments";
 import { VOTES, allOf, type Holds, bookOf, leads, nth, numberOf, placeWords, rankOf, valueOf, type Book, type EveryStat, type Stat } from "@/lib/stats/every";
 
@@ -215,7 +216,8 @@ export function castCard({ stats: d, every, games, name, from = {}, words = { ep
   // A team of two race (or dance) as one: both of them, by their whole names.
   const two = c.bio?.two?.length ? c.bio.two : null;
   const holds = every.holds ?? null;
-  const finished = d.cast.some((x) => x.finish === "won");
+  // (Over: somebody's won it, or, on a show nobody wins, its people were there when it ended.)
+  const finished = d.cast.some((x) => x.finish === "won" || x.finish === "end");
   const book: Book = bookOf(every, finished);
   const over = allOf(d.through);
   const ep = (n: number) => `${words.ep} ${n}`;
@@ -224,6 +226,7 @@ export function castCard({ stats: d, every, games, name, from = {}, words = { ep
   const amount = new Set(d.stats.filter((s) => s.amount).map((s) => s.key));
   const label = (key: string) => book.by.get(key)?.label ?? d.stats.find((s) => s.key === key)?.name ?? key;
   const finals = d.cast.filter((x) => x.finish).length;
+  const ended = finishWord(c) ?? "";
   // What the show sorts its people by: a job on the boat, a veteran or a rookie.
   const traits = d.properties.filter((p) => p.main).map((p) => c.props?.[p.key]).filter((x): x is string => !!x);
   const job = c.position ?? (noExits ? (traits[0] ?? null) : null);
@@ -238,11 +241,13 @@ export function castCard({ stats: d, every, games, name, from = {}, words = { ep
       ? { word: told("Won the season"), tone: "won" }
       : c.finish === "final"
         ? { word: c.role ? `${a} ${c.role}, final ${finals}` : `Final ${finals}`, tone: "final" }
-        : c.out !== null
-          ? { word: told(`${HOW_SHORT(c.how)}, ${words.episode} ${c.out}`), tone: "out" }
-          : back
-            ? { word: `Back in since ${words.episode} ${back.back}`, tone: "in" }
-            : { word: noExits ? (job ?? "") : d.through ? `Still in${now ? `, ${now}` : ""}` : `Starts ${words.episode} 1`, tone: "in" };
+        : c.finish === "end"
+          ? { word: told(ended), tone: "final" }
+          : c.out !== null
+            ? { word: told(`${HOW_SHORT(c.how)}, ${words.episode} ${c.out}`), tone: "out" }
+            : back
+              ? { word: `Back in since ${words.episode} ${back.back}`, tone: "in" }
+              : { word: noExits ? (job ?? "") : d.through ? `Still in${now ? `, ${now}` : ""}` : `Starts ${words.episode} 1`, tone: "in" };
 
   // The thing they've done most of anyone, where there is one.
   const mine = (s: Stat) => rank.get(s.key)?.find((r) => r.name === c.name);
@@ -283,7 +288,7 @@ export function castCard({ stats: d, every, games, name, from = {}, words = { ep
       .sort((a, b) => ORDER[a.band] - ORDER[b.band] || (b.points ?? 0) - (a.points ?? 0));
     // What the moments don't come to is said too, so a night always adds up: leaving, the finish, else that game's own rules.
     const rest = total === null ? 0 : Math.round((total - moments.reduce((t, m) => t + (m.points ?? 0), 0)) * 100) / 100;
-    if (n === c.out) moments.push({ type: LEFT, label: c.finish === "won" ? "Won the season" : c.finish === "final" ? `Made the final ${finals}` : HOW_SHORT(c.how), times: 1, points: lens ? rest : null, band: c.finish ? "good" : lens && !rest ? "neutral" : "setback" });
+    if (n === c.out) moments.push({ type: LEFT, label: c.finish === "won" ? "Won the season" : c.finish === "final" ? `Made the final ${finals}` : c.finish === "end" ? ended : HOW_SHORT(c.how), times: 1, points: lens ? rest : null, band: c.finish ? "good" : lens && !rest ? "neutral" : "setback" });
     else if (rest) moments.push({ label: d.roles && c.out === null ? "Told once they’ve left" : `${lens!.name || lens!.gameName}’s own rules`, times: 1, points: rest, band: rest > 0 ? "good" : "setback" });
     moments.sort((a, b) => ORDER[a.band] - ORDER[b.band] || (b.points ?? 0) - (a.points ?? 0));
     const bars: Night["bars"] = {};
