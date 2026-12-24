@@ -6,11 +6,13 @@
 //   AUTH_DATABASE_URL=.../restore_shows node scripts/dev-test/every-show-look.js [--shows=race,dance] [--stage=whole|on|draft] [--who=alex,riley]
 //        [--pages=tonight,episode,cast,stats,where,games,face,reveal,start,lineup,scoring,finished,draft] [--out=.ui-atlas/every-show/before] [--root=<checkout>]
 //        [--mark=9] (they've watched that far: their mark is moved first, in the show and its games) [--ep=6] (that episode's page, in place of the last
-//        one seen) [--face="Ann Lee"] [--width=390] [--port=3151] [--first] (the first view alone)
+//        one seen) [--face="Ann Lee"] [--width=390] [--port=3151] [--first] (the first view alone) [--at=<folder>] (another database's world, as the
+//        world script kept it; its plan and its pictures are there too)
 //
 // Every page's words over words are listed (overlaps.js), and anything it threw. Heavy (the app and a browser): through the turn queue.
-// Several sets in one turn: .ui-atlas/every-show/plan.json, [{ shows, stage, who, pages, ep, face, mark, out }], or { root, sets } for another checkout's, read
-// as it starts and taken away, so what's to be drawn can still be changed while it waits; without one, the arguments are the set.
+// Several sets in one turn: plan.json beside the world (.ui-atlas/every-show), [{ shows, stage, who, pages, ep, face, mark, out }], or { root, sets } for another checkout's, read
+// as it starts and taken away, so what's to be drawn can still be changed while it waits; without one, the arguments are the set. A before and an after in
+// one turn: { runs: [{ at, db, root, sets }, ...] }, each on its own database and checkout, one after another.
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
@@ -21,7 +23,8 @@ let SET = {};
 const arg = (k, d) => String(SET[k] ?? ((args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || (d ?? "")));
 const PORT = Number(arg("port", "3151"));
 process.env.BASE = `http://127.0.0.1:${PORT}`;
-const WORLD = JSON.parse(fs.readFileSync(path.join(".ui-atlas", "every-show", "world.json"), "utf8"));
+const AT = arg("at", path.join(".ui-atlas", "every-show"));
+const WORLD = fs.existsSync(path.join(AT, "world.json")) ? JSON.parse(fs.readFileSync(path.join(AT, "world.json"), "utf8")) : {};
 const W = Number(arg("width", "390"));
 const H = 844;
 
@@ -44,8 +47,18 @@ const PAGES = {
 };
 
 (async () => {
-  const PLAN = path.join(".ui-atlas", "every-show", "plan.json");
+  const PLAN = path.join(AT, "plan.json");
   const plan = fs.existsSync(PLAN) ? JSON.parse(fs.readFileSync(PLAN, "utf8")) : [{}];
+  if (plan.runs) {
+    fs.renameSync(PLAN, PLAN.replace(".json", "-runs.json"));
+    for (const { at = AT, db, ...run } of plan.runs) {
+      fs.writeFileSync(path.join(at, "plan.json"), JSON.stringify(run, null, 1));
+      const env = { ...process.env, ...(db ? { AUTH_DATABASE_URL: process.env.AUTH_DATABASE_URL.replace(/\/[^/?]+(\?|$)/, `/${db}$1`) } : {}) };
+      console.log(`--- ${at}${run.root ? `, ${run.root}` : ""}`);
+      require("child_process").spawnSync(process.execPath, [__filename, ...args.filter((a) => !a.startsWith("--at=")), `--at=${at}`], { stdio: "inherit", env });
+    }
+    return;
+  }
   const sets = plan.sets ?? plan;
   if (plan.root) process.argv.push(`--root=${plan.root}`);
   if (fs.existsSync(PLAN)) fs.renameSync(PLAN, PLAN.replace(".json", "-last.json"));
@@ -62,7 +75,7 @@ const PAGES = {
     await pool.query(`UPDATE show_follows SET seen_through = $2, early_seen = NULL WHERE season_id = $1 AND user_id = ${id}`, [w.seasonId, n]);
     await pool.query(`UPDATE league_memberships SET results_seen_through = $2 WHERE league_id = ANY($1::uuid[]) AND user_id = ${id}`, [Object.values(w.leagues), n]);
     w.marks[who] = n;
-    fs.writeFileSync(path.join(".ui-atlas", "every-show", "world.json"), JSON.stringify(WORLD, null, 2));
+    fs.writeFileSync(path.join(AT, "world.json"), JSON.stringify(WORLD, null, 2));
   };
   /** Whose card, where nobody's named: whoever's had the most happen to them as far as this person has seen. */
   const someone = async (w, mark) =>
@@ -70,7 +83,7 @@ const PAGES = {
     (await pool.query("SELECT name FROM season_cast WHERE season_id = $1 ORDER BY sort_order LIMIT 1", [w.seasonId])).rows[0].name;
   for (SET of sets) for (const who of arg("who", "alex,riley,jordan,sam,casey").split(",")) {
     const STAGE = arg("stage", "whole");
-    const OUT = arg("out", path.join(".ui-atlas", "every-show", "before"));
+    const OUT = arg("out", path.join(AT, "before"));
     const shows = arg("shows", Object.keys(WORLD).filter((k) => WORLD[k][STAGE]).join(",")).split(",");
     const pages = arg("pages", "tonight,episode,cast,stats,where").split(",");
     fs.mkdirSync(OUT, { recursive: true });

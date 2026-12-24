@@ -6,13 +6,14 @@
 //
 //   AUTH_DATABASE_URL=.../restore_shows node scripts/dev-test/every-show-world.js up --source=restore_shows [--only=dance,race] [--stage=whole|on|draft]
 //   node scripts/dev-test/every-show-world.js down
+//   (--at=<folder> keeps another database's world beside it, for a before and an after: .ui-atlas/every-show is where it's kept without one)
 //
 //   whole   the season over. Alex has seen the finale, Riley the episode where the show changed, Jordan the middle, Sam Episode 1, Casey nothing
 //   on      partway: results in through the show's `mid`, the next one in four days. Alex, Riley and Casey up to date, Jordan one behind, Sam three
 //   draft   before it starts: a draft in turns six picks in
 //
 // Sign in as zt_es_alex ... zt_es_casey (zt-pass-12345). Writes .ui-atlas/every-show/world.json: { [key]: { [stage]: { seasonId, episodes, marks,
-// change, leagues } } }. zt rows only (zt-es- slugs, zt_es_ people); a local database only. What a real season's copy lacks comes from
+// change, leagues } } }. What a season's rulebook could say of its shape and doesn't yet is said here (`says`, `partner`), as the desk would. zt rows only (zt-es- slugs, zt_es_ people); a local database only. What a real season's copy lacks comes from
 // .ui-atlas/every-show/fill-<key>.json (ignored): { decisions: [[ep, kind, name, method]] }.
 require("dotenv").config({ path: ".env.local", quiet: true });
 const crypto = require("crypto");
@@ -25,7 +26,7 @@ const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
 const DB = process.env.AUTH_DATABASE_URL || "";
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("a local database only");
-const OUT = path.join(".ui-atlas", "every-show");
+const OUT = arg("at", path.join(".ui-atlas", "every-show"));
 const PEOPLE = ["alex", "riley", "jordan", "sam", "casey"];
 const PLAYS = ["alex", "riley", "jordan", "sam"];
 const PASSWORD = "zt-pass-12345";
@@ -39,7 +40,9 @@ const TITLES = ["First Impressions", "The Long Way Round", "No Going Back", "A Q
 /**
  * The shows. `eps`: how many episodes; `mid`: the middle; `change`: the first episode after the show changes; `quiet`: nobody leaves in it. `tell`: how
  * the made-up write-up says a way out ("Ann was murdered in the night"). `own`: a rulebook of its own in place of the season's (The Challenge's stages).
+ * `says`: parts of its rulebook that say more than the season's does (a race knows where everybody came). `partner`: everybody's own, made up.
  */
+const placed = (id) => (s) => (s.id === id ? { ...s, places: "place" } : s);
 const SHOWS = {
   traitors: { show: "the-traitors", season: 5, called: "New Blood", eps: 12, mid: 6, change: 8, real: true },
   survivor: { show: "survivor", season: 51, eps: 13, mid: 6, change: 7, real: true },
@@ -49,8 +52,8 @@ const SHOWS = {
     fix: (d, role) => (d.kind === "elimination" && /^Banished/.test(d.method) ? { ...d, method: role.get(d.name) === "Traitor" ? "Banished as a Traitor" : "Banished as a Faithful" } : d),
     never: ["votedToEndGame", "votedToBanishAgain", "intrudersArrived"], only: { selectedAsInitialTraitor: [1] },
   },
-  race: { show: "the-amazing-race", season: 39, eps: 12, mid: 6, change: 9, finalists: 3, quiet: [3, 7], seed: 5, never: ["driversSeatPickedFirst", "driversSeatNotPicked"] },
-  dance: { show: "dancing-with-the-stars", season: 35, eps: 12, mid: 6, change: 11, finalists: 5, quiet: [7], twoHome: [8], phaseStarts: { theFinale: 12 }, seed: 11, after: dance, never: ["topScore", "lowestScore", "perfectScore", "gotTheirFirst10OfTheSeason", "danceOffImmunity"], runs: (s, n) => (s.id === "danceOff" ? n === 10 : s.id === "teamDance" ? n === 9 : null) },
+  race: { show: "the-amazing-race", season: 39, eps: 12, mid: 6, change: 9, finalists: 3, quiet: [3, 7], seed: 5, says: placed("pitStop"), never: ["driversSeatPickedFirst", "driversSeatNotPicked"] },
+  dance: { show: "dancing-with-the-stars", season: 35, eps: 12, mid: 6, change: 11, finalists: 5, quiet: [7], twoHome: [8], phaseStarts: { theFinale: 12 }, seed: 11, after: dance, partner: "pro", never: ["topScore", "lowestScore", "perfectScore", "gotTheirFirst10OfTheSeason", "danceOffImmunity"], runs: (s, n) => (s.id === "danceOff" ? n === 10 : s.id === "teamDance" ? n === 9 : null) },
   crew: { show: "below-deck", season: 13, eps: 16, mid: 6, change: 9, leaves: 1, phaseStarts: { charterSeason: 2 }, seed: 3, rare: 0.3 },
   challenge: { show: "the-challenge", season: 42, eps: 14, mid: 5, change: 6, seed: 19, own: "challenge-stages", stages: true },
   // Three episodes a week: who's put up, the Veto, then the vote and who's in charge next.
@@ -60,7 +63,7 @@ const SHOWS = {
     runs: (s, n) => ({ headOfHouseholdCompetition: n % 3 === 0 || n === 1, nominations: n % 3 === 1, powerOfVeto: n % 3 === 2, vetoMeeting: n % 3 === 2, blockBuster: n % 3 === 0, evictionVote: n % 3 === 0 })[s.id] ?? null,
   },
   kitchen: { show: "hell-s-kitchen", season: 25, eps: 16, mid: 6, change: 12, finalists: 2, quiet: [1], phaseStarts: { teamSwitch: 7, blackJackets: 12 }, seed: 23, teams: ["Red Team", "Blue Team"], movesAt: { 7: (alive) => [[alive[0], "Blue Team"], [alive[1], "Red Team"]] }, never: ["earnedBlackJacket", "putUpByRamsay"], runs: (s, n) => ({ punishment: true, dinnerService: n > 1, nominations: n > 1, elimination: n > 1, cookForYourLife: false })[s.id] ?? null },
-  bake: { show: "the-great-british-bake-off", season: 17, eps: 10, mid: 5, change: 9, finalists: 3, quiet: [4], phaseStarts: { theFinal: 10 }, seed: 14, twoHome: [5] },
+  bake: { show: "the-great-british-bake-off", season: 17, eps: 10, mid: 5, change: 9, finalists: 3, quiet: [4], phaseStarts: { theFinal: 10 }, seed: 14, twoHome: [5], says: placed("technicalChallenge") },
   drag: { show: "rupaul-s-drag-race", season: 19, eps: 14, mid: 6, change: 13, finalists: 4, quiet: [1, 2], phaseStarts: { smackdownEpisode: 13, grandFinale: 14 }, cuts: { finalistNumbers: 2 }, seed: 17, never: ["missCongeniality", "maxiChallengeSharedReward", "miniChallengeSharedReward"], runs: (s) => (s.id === "rateAQueen" ? false : null) },
   // Not started: its cast is out and nothing has happened.
   ahead: { show: "the-traitors", season: 6, called: "5", eps: 12, mid: 0, change: 0, upcoming: true },
@@ -113,6 +116,9 @@ function writeUp(night, call, words) {
   return { headline: head && head.length <= 45 ? head : null, summary: say.join(" ").slice(0, 990) };
 }
 
+/** Dancers nobody has heard of, one for everybody in a show of couples. */
+const PROS = ["Nadia Brook", "Theo Marsh", "Lena Duarte", "Marco Vance", "Ivy Calder", "Rafe Linden", "Suri Halden", "Cole Arden", "Mira Stone", "Felix Moran", "Tess Okoro", "Dario Quill", "Anya Frost", "Jonah Pike", "Carmen Vale", "Leo Hart", "Wren Abbot", "Milo Sand"];
+
 const id = () => Array.from(crypto.randomBytes(24), (b) => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("");
 
 async function down(pool) {
@@ -142,11 +148,16 @@ async function people(pool) {
 /** The season's rulebook rows are the app's own to write (db/rulebooks.js), so a rulebook of our own compiles as the desk's does. */
 async function ownRulebook(pool, seasonId, name) {
   const R = require("../../db/rulebooks.js");
-  const blocks = require(path.join(__dirname, "rulebooks", `${name}.js`));
-  const row = await R.seasonRulebook(pool, seasonId);
-  const saved = await R.saveBlocks(pool, row.id, blocks, null);
-  if (saved.refused) throw new Error(`${name}: ${JSON.stringify(saved.refused)}`);
+  const row = await saveRules(pool, seasonId, () => require(path.join(__dirname, "rulebooks", `${name}.js`)));
   await pool.query("UPDATE rulebooks SET aliases = '{}'::jsonb, phase_starts = '{}'::jsonb WHERE id = $1", [row.id]);
+  return R.seasonRulebook(pool, seasonId);
+}
+/** The season's rules, changed by `change` and written as the desk writes them. */
+async function saveRules(pool, seasonId, change) {
+  const R = require("../../db/rulebooks.js");
+  const row = await R.seasonRulebook(pool, seasonId);
+  const saved = await R.saveBlocks(pool, row.id, change(row.blocks), null);
+  if (saved.refused) throw new Error(`${row.name}: ${JSON.stringify(saved.refused)}`);
   return saved.rulebook;
 }
 
@@ -175,6 +186,12 @@ async function up(pool, app, { source, keys, stage }) {
     await pool.query("UPDATE shows SET name = $2 WHERE id = $1", [showId, fromShow.name]);
     await pool.query("UPDATE show_seasons SET called = $2, name = NULL WHERE id = $1", [seasonId, s.called ?? null]);
     if (s.own) await ownRulebook(pool, seasonId, s.own);
+    if (s.says) await saveRules(pool, seasonId, (b) => ({ ...b, segments: b.segments.map(s.says) }));
+    if (s.partner) {
+      await saveRules(pool, seasonId, (b) => ({ ...b, cast: { ...b.cast, partner: { singular: s.partner } } }));
+      for (const [i, c] of (await pool.query("SELECT id FROM season_cast WHERE season_id = $1 ORDER BY sort_order", [seasonId])).rows.entries())
+        await pool.query("UPDATE season_cast SET bio = COALESCE(bio, '{}'::jsonb) || jsonb_build_object('partner', jsonb_build_object('name', $2::text)) WHERE id = $1", [c.id, PROS[i % PROS.length]]);
+    }
     let book = await R.seasonRulebook(pool, seasonId);
     const own = s.stages ? require(path.join(__dirname, "rulebooks", `${s.own}.js`)).plan((await pool.query("SELECT name, props FROM season_cast WHERE season_id = $1 ORDER BY sort_order", [seasonId])).rows) : {};
     // Two teams dealt at random, where a season's own are results of its first night.

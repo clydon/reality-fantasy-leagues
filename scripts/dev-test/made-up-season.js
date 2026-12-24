@@ -12,6 +12,7 @@
 // people at risk, and whoever goes home goes by a way out that part causes. `quiet`: episodes nobody leaves in. `leaves`: how many in all, on a show where
 // going home isn't the point. `cuts`: how many a part of the finale cuts, by its id. `runs(seg, n)`: whether an optional part is on that night (else by chance). `after(night, tools)`: a last word on a night.
 const { momentsFor } = require("../../src/lib/game/formats/rulebook-moments.js");
+const { groupsEndAt, phaseRanges, segmentRange } = require("../../src/lib/game/formats/rulebook-compile.js");
 
 const list = (v) => (Array.isArray(v) ? v : []);
 
@@ -97,7 +98,7 @@ function madeUp({ blocks, aliases = {}, cast, episodes, seed = 1, finalists, win
   for (let n = 1; n <= episodes; n++) {
     const phase = phaseAt(blocks, phaseStarts, n);
     const finale = n === episodes;
-    const ended = list(blocks.season?.phases).some((p) => list(p.changes).includes("groupsEnd") && (phaseStarts[p.id] ?? Infinity) <= n);
+    const ended = groupsEndAt(blocks, phaseStarts, n);
     const night = { n, phase: phase?.id ?? null, finale, out: [], won: [], risk: carried.filter((x) => alive.includes(x)), votes: null, scores: {}, order: null, moments: [] };
     // Whoever changed groups that night.
     for (const [name, group] of moves[n] ?? movesAt[n]?.(alive, call) ?? []) {
@@ -124,6 +125,8 @@ function madeUp({ blocks, aliases = {}, cast, episodes, seed = 1, finalists, win
     const on = (s) => {
       if (s.often === "onePhase") return s.phase === "finale" ? finale : phase?.id === s.phase && !(finale && s.onTheLine === "goingHome");
       if (finale && s.onTheLine === "goingHome") return false;
+      const range = segmentRange(s, phaseRanges(blocks, phaseStarts));
+      if (!range || n < range.from || (range.until !== null && n > range.until)) return false;
       const said = runs?.(s, n);
       return said ?? (s.often === "everyEpisode" || R.yes(0.45));
     };
@@ -190,6 +193,7 @@ function madeUp({ blocks, aliases = {}, cast, episodes, seed = 1, finalists, win
           night.order = { seg: s, names: order };
           did(`${s.id}First`, order[0]);
           did(`${s.id}Last`, order.at(-1));
+          order.forEach((x, i) => did(`${s.id}Place`, x, i + 1));
           night.won.push({ seg: s, names: [order[0]] });
           if (home) for (const x of order.slice(order.length - share())) leave(x, R.pick(wayOf(s)));
         } else if (asGroups) {
@@ -304,6 +308,7 @@ function madeUp({ blocks, aliases = {}, cast, episodes, seed = 1, finalists, win
         if (s.decides === "fullOrder") {
           did(`${s.id}First`, order[0]);
           if (order.length > 1) did(`${s.id}Last`, order.at(-1));
+          order.forEach((x, i) => did(`${s.id}Place`, x, i + 1));
         } else if (["result", "judges", "headToHead"].includes(s.decidedBy) && s.decides !== "score") did(`${s.id}Won`, order[0]);
         night.won.push({ seg: s, names: [order[0]] });
       };
@@ -311,7 +316,7 @@ function madeUp({ blocks, aliases = {}, cast, episodes, seed = 1, finalists, win
       for (const s of parts.filter(cutBy)) {
         const order = R.some(alive, alive.length);
         place(s, order);
-        for (const x of order.slice(order.length - Math.min(cuts[s.id] ?? 1, order.length - winners))) {
+        for (const x of order.slice(order.length - Math.min(cuts[s.id] ?? s.cuts ?? 1, order.length - winners))) {
           leave(x, cutBy(s));
           cut.unshift(x);
         }

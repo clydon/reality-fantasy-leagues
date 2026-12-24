@@ -16,19 +16,19 @@ const blocks = {
   season: {
     phases: [
       { id: "teams", name: "Teams", starts: { type: "episode", n: 1 }, changes: [], summary: "Three teams of eight. The team that wins the daily challenge is safe." },
-      { id: "pairs", name: "Pairs", starts: { type: "announced" }, changes: ["groupsReshuffle"], summary: "The teams are over. Everybody still in is in a pair, and a pair wins together and goes home together." },
-      { id: "onTheirOwn", name: "On their own", starts: { type: "announced" }, changes: ["groupsEnd"], summary: "The pairs are over. Everybody plays for themselves." },
+      { id: "pairs", name: "Pairs", starts: { type: "announced" }, changes: [], groups: { type: "couples", singular: "pair", change: "never" }, summary: "The teams are over. Everybody still in is in a pair, and a pair wins together and goes home together." },
+      { id: "onTheirOwn", name: "On their own", starts: { type: "announced" }, changes: [], groups: null, summary: "The pairs are over. Everybody plays for themselves." },
       { id: "theFinal", name: "The Final", starts: { type: "announced" }, changes: ["segmentsChange"], summary: "Two days, with people cut at the end of each stage of it." },
     ],
     finale: { decidedBy: "firstToFinish", finalists: 8, summary: "Whoever is still in after two days runs the last leg, and the first across the line wins." },
   },
   segments: [
-    { id: "dailyChallenge", name: "Daily Challenge", summary: "Win it and you can't be sent to the elimination.", decidedBy: "result", takesPart: "groupsThenEach", decides: "winner", onTheLine: "safety", often: "everyEpisode", groupWin: "won" },
-    { id: "houseVote", name: "House Vote", summary: "Everybody who didn't win the daily votes somebody into the elimination.", decidedBy: "vote", voters: "cast", takesPart: "everyone", onTheLine: "atRisk", often: "everyEpisode", skippedBy: "dailyChallenge" },
-    { id: "elimination", name: "Elimination", summary: "Two face off, or two pairs. The loser goes home.", decidedBy: "headToHead", takesPart: "atRisk", decides: "winner", onTheLine: "goingHome", often: "everyEpisode" },
-    { id: "dayOne", name: "Day One", summary: "The first day of the final. The last to finish are cut.", decidedBy: "result", takesPart: "everyone", decides: "fullOrder", onTheLine: "goingHome", often: "onePhase", phase: "theFinal" },
-    { id: "dayTwo", name: "Day Two", summary: "The second day. The last to finish are cut again.", decidedBy: "result", takesPart: "everyone", decides: "fullOrder", onTheLine: "goingHome", often: "onePhase", phase: "finale" },
-    { id: "lastLeg", name: "The Last Leg", summary: "The run to the finish line.", decidedBy: "result", takesPart: "everyone", decides: "fullOrder", onTheLine: "nothing", often: "onePhase", phase: "finale" },
+    { id: "dailyChallenge", name: "Daily Challenge", summary: "Win it and you can't be sent to the elimination.", decidedBy: "result", takesPart: "groupsThenEach", decides: "winner", onTheLine: "safety", often: "everyEpisode", until: "theFinal", groupWin: "won" },
+    { id: "houseVote", name: "House Vote", summary: "Everybody who didn't win the daily votes somebody into the elimination.", decidedBy: "vote", voters: "cast", takesPart: "everyone", onTheLine: "atRisk", often: "everyEpisode", until: "theFinal", skippedBy: "dailyChallenge" },
+    { id: "elimination", name: "Elimination", summary: "Two face off, or two pairs. The loser goes home.", decidedBy: "headToHead", takesPart: "atRisk", decides: "winner", onTheLine: "goingHome", often: "everyEpisode", until: "theFinal" },
+    { id: "dayOne", name: "Day One", summary: "The first day of the final. The last to finish are cut.", decidedBy: "result", takesPart: "everyone", decides: "fullOrder", onTheLine: "goingHome", often: "onePhase", phase: "theFinal", cuts: 2, places: "place" },
+    { id: "dayTwo", name: "Day Two", summary: "The second day. The last to finish are cut again.", decidedBy: "result", takesPart: "everyone", decides: "fullOrder", onTheLine: "goingHome", often: "onePhase", phase: "finale", cuts: 3, places: "place" },
+    { id: "lastLeg", name: "The Last Leg", summary: "The run to the finish line.", decidedBy: "result", takesPart: "everyone", decides: "fullOrder", onTheLine: "nothing", often: "onePhase", phase: "finale", places: "place" },
   ],
   waysOut: [
     { id: "eliminated", name: "Lost the elimination", means: "out", cause: { segment: "elimination" } },
@@ -65,7 +65,6 @@ function plan(cast) {
     groups: team,
     phaseStarts: { teams: 1, pairs: PAIRS_FROM, onTheirOwn: OWN_FROM, theFinal: FINAL_FROM },
     going: { 1: 1, 2: 1, 3: 2, 4: 1, 5: 1, 6: 2, 7: 2, 8: 2, 9: 1, 10: 1, 11: 1, 12: 1, 13: 2 },
-    cuts: { dayTwo: 3 },
     // A man and a woman of those left, by first name; then nobody's with anybody.
     movesAt: {
       [PAIRS_FROM]: (alive, call) => {
@@ -75,7 +74,6 @@ function plan(cast) {
         return two.flatMap(([a, b]) => [[a, `${call(a)} & ${call(b)}`], [b, `${call(a)} & ${call(b)}`]]);
       },
     },
-    runs: (s, n) => (n >= FINAL_FROM && ["dailyChallenge", "houseVote", "elimination"].includes(s.id) ? false : null),
   };
 }
 
