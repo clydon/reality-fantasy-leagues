@@ -421,15 +421,19 @@ the bar." **Slide to look, tap to go.** (Until then a thumb along it went throug
 
 ## Go to show (2026-12-24, branch `go-to-show`)
 
-How to get into a show from Home wasn't clear: a line of words with a small arrow, and a picture nobody would know to tap. Three ways were drawn on the built page; the user picked one button under the name.
+How to get into a show from Home wasn't clear: a line of words with a small arrow, and a picture that doesn't say it can be tapped. Three ways were drawn on the built page; the user picked one button under the name.
 
-- **What it is** (`enter.tsx` `GoTo`, `stage.tsx` `Door`): "Go to show", 14 px under the name on every channel, in the pale fill of the top's Games. A team's says "Go to Patriots" and opens the team's schedule, which is the page a team
+- **What it is** (`enter.tsx` `GoTo`, `stage.tsx` `Door`): "Go to show", 14 px under the name on every channel, 38 tall and 46 to a thumb, in the fill of the top's Games as that comes out over the top's shade (white alone, as it was drawn, left the
+  words 1.7 to 1 on The Amazing Race's pale sky: this is 4.6 there, and more everywhere else). A team's says "Go to Patriots" and opens the team's schedule, which is the page a team
   has; a league's "Go to NFL". The picture opens what it did (a team's, its game), and so does the lit poster's second tap. The line that says how it stands ("5 episodes to watch") is words now: no arrow, no link. The button is the
   one way in that's in the tab order, and a screen reader hears which show.
 - **It goes with the name** as the page turns, a part of its own that moves as the name does, over whoever stands in front of it. The name is there a second time, unseen, above it: so the button is under it at any size, from the
   first paint, with nothing measured.
 - **Nothing's ever over it** (`shares.ts`, `tests/hub-shares.test.js`: every phone from 320 by 553 to 430 by 931, a run of names). What a name may take is worked out from the phone's height and how much its channel says under it; the words, the
-  bar, the fifth line and the row stay where they were. ROOM
-- **A sport's picture gives the button its room:** ROOM2
+  bar, the fifth line and the row stay where they were.
+  On a phone 785 px tall or more, its browser's bars showing, every name is the size it was. On a shorter one the name starts 70 px down, not 88, the button is 10 under it, and the name takes what's left: on an iPhone in Safari (390 by 664)
+  Survivor is 86 px where it was 92, and The Traitors 60 (89 where nothing's under what it says). Two lines are one where that's larger, and the small "The" comes down beside a name it would cost a fifth of its size.
+- **The pictures give the button its room.** A crowd starts under it, so it's on nobody's face (on a short phone the two at the left are behind it). A team's two marks stand between it and the number, 226 px at the most where they were 238; where
+  that leaves them no size (a short phone, or a name on two lines under a notch) they're small, on the button's own line. A league's games start under it: three of 59 px where they were 84, two of 44 on a short phone.
 - **Text at twice its size** is the one case the stage is taller than the first view for: the words take what they need, and the row is under them.
 - **Checks:** `check-hub-channels.js --only=door` (nine phones, the text at twice its size among them), `check-hub-sport.js --only=doors`.
