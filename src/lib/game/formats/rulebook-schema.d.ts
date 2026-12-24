@@ -5,11 +5,20 @@ export type RulebookKind = "competition" | "series" | "talk" | "sport";
 export type BlockKey = "cast" | "season" | "segments" | "waysOut" | "twists" | "points";
 export type Points = number | { exclusive: number; shared: number };
 
+/** What a cast is split into: tribes, teams, pairs that play as one for a while (couples). */
+export interface RulebookGroups {
+  type: "sides" | "couples" | "coachTeams";
+  singular: string;
+  change: "never" | "atPhases" | "often";
+}
+
 export interface RulebookPhase {
   id: string;
   name: string;
   starts: { type: "episode" | "remaining" | "announced"; n?: number };
   changes?: ("groupsEnd" | "groupsReshuffle" | "juryStarts" | "viewersVote" | "arrivals" | "segmentsChange")[];
+  /** What they're in from this phase on: null, each on their own; another kind of group; absent, as they were. */
+  groups?: RulebookGroups | null;
   summary?: string;
 }
 
@@ -20,16 +29,21 @@ export interface RulebookSegment {
   decidedBy: "result" | "judges" | "vote" | "pick" | "headToHead" | "nobody";
   voters?: "cast" | "viewers" | "jury" | "judges" | "secretGroup";
   pickers?: "onePerson" | "eachPerson" | "panel";
-  takesPart?: "everyone" | "groups" | "groupsThenEach" | "atRisk";
+  /** drawn: teams made for this one alone, and gone after it. */
+  takesPart?: "everyone" | "groups" | "groupsThenEach" | "atRisk" | "drawn";
   decides?: "winner" | "topThree" | "bestAndWorst" | "fullOrder" | "score";
   onTheLine?: "nothing" | "reward" | "advantage" | "safety" | "atRisk" | "goingHome" | "points";
   often: "everyEpisode" | "someEpisodes" | "onePhase";
   /** A phase id, or "finale", when `often` is onePhase. */
   phase?: string;
+  /** For a part that runs through several phases: the one it starts with, and the one it's over by (a phase id each, never the first). */
+  from?: string;
+  until?: string;
   momentsOff?: string[];
   /** When groups take part and someone wins it: "won" counts a group's win as winning it (one moment, either answer). */
   groupWin?: "own" | "won";
-  /** For the top three: "place" asks one finishing place for 2nd and 3rd. */
+  /** For the top three: "place" asks one finishing place for 2nd and 3rd. With the full order: "place" asks everybody's, which is recorded and
+   *  scores nothing of its own. */
   places?: "each" | "place";
   /** For a vote: the segment whose winning group doesn't take part in it (the tribe that wins immunity skips Tribal Council). */
   skippedBy?: string;
@@ -45,6 +59,8 @@ export interface RulebookSegment {
   /** For one person picking: the segment whose winner picks (the Head of Household nominates; the Veto's winner holds the Veto
    *  meeting), so a screen can say who ("Angela holds the Veto"). */
   pickedBy?: string;
+  /** For something that sends people home: how many at once, 1 to 50. */
+  cuts?: number;
 }
 
 export interface RulebookWayOut {
@@ -141,7 +157,10 @@ export interface RulebookBlocks {
     singular: string;
     plural: string;
     usualSize?: number;
-    groups: null | { type: "sides" | "couples" | "coachTeams"; singular: string; change: "never" | "atPhases" | "often" };
+    groups: null | RulebookGroups;
+    /** The one who's with each of them and isn't playing for themselves (a dancer's pro): what the show calls them. Who it is, is that person's own
+     *  (season_cast.bio.partner). */
+    partner?: { singular: string };
     /** What else the show itself sorts its people by (docs/PLAN-cast-properties.md). */
     properties?: RulebookCastProperty[];
   };
@@ -237,6 +256,8 @@ export function kindOf(blocks: Partial<RulebookBlocks> | null | undefined): Rule
 export function camelId(label: string): string;
 export function cap(s: string): string;
 export function pluralOf(word: string): string;
+/** The kinds of groups a season has, in the order it has them: what they start in, then each phase's of its own. */
+export function groupKinds(blocks: Partial<RulebookBlocks> | null | undefined): RulebookGroups[];
 /** Whether groups take part in a segment decided by a result: it builds a group's win. */
 export function hasGroupWin(segment: Partial<RulebookSegment> | null | undefined, blocks: Partial<RulebookBlocks> | null | undefined): boolean;
 /** Whether a segment has a winner: it builds "Won the <segment>". */

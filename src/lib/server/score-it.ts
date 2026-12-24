@@ -8,7 +8,7 @@ import { isUuid, type SessionUser } from "./auth-helpers";
 import { HttpError, pool } from "./db";
 import { groupColors } from "./desk-cast";
 import { colourInName } from "@/lib/game/group-colour.js";
-import { phaseRanges } from "@/lib/game/formats/rulebook-compile.js";
+import { groupsAt as groupsIn, phaseRanges, segmentRange } from "@/lib/game/formats/rulebook-compile.js";
 import { groupsAt, scoreBook, waysOf, type ScoreBook } from "./live-results";
 import { scheduleOf, seasonBlocks } from "./phase-starts";
 import { watchAccess } from "./watch-along";
@@ -35,6 +35,8 @@ export interface ScoreIt {
   groups: { name: string; color: string | null }[];
   /** The season's phases on at this episode (Score it by stage shows a phase's stage only in it). */
   phases: string[];
+  /** The parts that run through some of the phases, and aren't on at this episode. */
+  off?: string[];
   /** The rulebook's ways out by id (a quit, a medical exit): Other moments lists them last. */
   waysOut: string[];
   /** What each part settles and what each way out means, by the show's rules (lib/game/part-rules.ts): how a page tells a win, a vote and an end. */
@@ -128,7 +130,11 @@ export async function shapesOf(seasonId: string, n: number, book: NonNullable<Sc
     .map((r) => ({ name: r.name, photo: photoOf.get(r.name) ?? null, group: groupOk(r.grp), color: groupOk(r.grp) ? (colors.get(r.grp!.toLowerCase()) ?? colourInName(r.grp)) : null, episode: r.episode, method: r.method }));
   const groups = [...new Set(cast.map((c) => c.group).filter((g): g is string => !!g))].map((name) => ({ name, color: colors.get(name.toLowerCase()) ?? colourInName(name) }));
   const c = blocks.cast;
-  const word = c?.groups?.singular ?? null;
+  const ranges = phaseRanges(blocks as never, book.phaseStarts);
+  const isOn = (r: { from: number; until: number | null } | null) => !!r && r.from <= n && (r.until == null || n <= r.until);
+  const off = (blocks.segments ?? []).filter((s) => s.often !== "onePhase" && (s.from || s.until) && !isOn(segmentRange(s, ranges))).map((s) => s.id);
+  // Their groups by the word for what they're in that night ("team", then "pair").
+  const word = groupsIn(blocks, book.phaseStarts, n)?.singular ?? c?.groups?.singular ?? null;
   return {
     shapes,
     labels: { ...labels, ...Object.fromEntries(waysOf(book).map((w) => [w.id, w.name])) },
@@ -138,9 +144,8 @@ export async function shapesOf(seasonId: string, n: number, book: NonNullable<Sc
     cast,
     gone,
     groups,
-    phases: Object.entries(phaseRanges(blocks as never, book.phaseStarts) as Record<string, { from: number; until: number | null } | null>)
-      .filter(([, r]) => !!r && r.from <= n && (r.until == null || n <= r.until))
-      .map(([id]) => id),
+    phases: Object.entries(ranges).filter(([, r]) => isOn(r)).map(([id]) => id),
+    ...(off.length ? { off } : {}),
     waysOut: waysOf(book).map((w) => w.id),
     parts: partRules(blocks, book.aliases as Parameters<typeof partRules>[1]),
     ways: wayRules(blocks, book.aliases as Parameters<typeof wayRules>[1]),

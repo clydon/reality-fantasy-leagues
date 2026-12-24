@@ -56,7 +56,8 @@
 // episode before the next phase's. While its start isn't known nothing in it scores (decision 5: a missing
 // result shows up in review, a wrong one silently rescores), and research is asked, episode by episode, whether
 // it began (`phaseStarted`). A finale-only segment isn't gated: the finale isn't a phase with a start, and
-// nothing in it can happen earlier.
+// nothing in it can happen earlier. A segment that runs through several phases (`from`, `until`) is gated the same way
+// where it begins; one that's over by a phase nobody has confirmed yet goes on scoring until somebody does.
 //
 // `problems` is formatProblems' verdict, plus two moments landing on one event id: for valid blocks it should
 // be empty, and anything there is a compiler bug. `warnings` are what someone reading the rulebook should know.
@@ -67,7 +68,7 @@ const Formats = require('./index.js');
 const { formatProblems } = require('./define.js');
 const { BUILT_INS } = require('./rules.js');
 const { formatIdFor } = require('./proposal.js');
-const { kindOf, partWord, blockLabel, cap, camelId } = require('./rulebook-schema.js');
+const { kindOf, partWord, blockLabel, cap, camelId, groupKinds } = require('./rulebook-schema.js');
 const { momentsFor, the } = require('./rulebook-moments.js');
 const { checksProblems, renamePlaceholders, renameAnswers } = require('./research-review.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
@@ -99,10 +100,41 @@ function phaseRanges(blocks, phaseStarts = {}) {
   return ranges;
 }
 
+/** The episodes a segment is part of the show: { from, until } (until null while it goes on), null while the phase it begins with has no known start.
+ *  One held in one phase is that phase's; the finale isn't a phase with a start, so one held in it is every episode's as far as this knows. */
+function segmentRange(seg, ranges) {
+  const known = (id) => (id && id in ranges ? ranges[id] : undefined);
+  if (seg && seg.often === 'onePhase') return known(seg.phase) === undefined ? { from: 1, until: null } : ranges[seg.phase];
+  const [from, until] = [known(seg && seg.from), known(seg && seg.until)];
+  if (from === null) return null;
+  return { from: from ? from.from : 1, until: until ? until.from - 1 : null };
+}
+
+/** What a phase says of the groups: undefined when it says nothing (they go on as they were), null when nobody's in one from it on, else their kind. */
+function phaseGroups(p) {
+  if (p && p.groups !== undefined) return p.groups;
+  return list(p && p.changes).includes('groupsEnd') ? null : undefined;
+}
 /**
- * Whether the season's groups are over by episode n: a phase that ends them (Survivor's merge, `groupsEnd`) has started by then, and
- * no phase started since makes new ones (`groupsReshuffle`). Research can leave everyone on their old group (the merged tribe's moves
- * rejected), so readers of "the groups now" ask this rather than trust what's recorded.
+ * What everyone's in by episode n: { type, singular, change } with the phase that made them so and its first episode ({ phase, from }; phase null
+ * for what the season starts with), or null for nobody in one. A reshuffle after they ended brings the season's own kind back.
+ */
+function groupsAt(blocks, phaseStarts, n) {
+  const cast = (blocks && blocks.cast && blocks.cast.groups) || null;
+  const ranges = phaseRanges(blocks, phaseStarts || {});
+  const started = list(blocks && blocks.season && blocks.season.phases).filter((p) => ranges[p.id] && ranges[p.id].from <= n).sort((a, b) => ranges[a.id].from - ranges[b.id].from);
+  let now = { groups: cast, phase: null, from: 1 };
+  for (const p of started) {
+    const g = phaseGroups(p);
+    if (g !== undefined) now = { groups: g, phase: p.id, from: ranges[p.id].from };
+    else if (!now.groups && list(p.changes).includes('groupsReshuffle')) now = { groups: cast, phase: p.id, from: ranges[p.id].from };
+  }
+  return now.groups ? { ...now.groups, phase: now.phase, from: now.from } : null;
+}
+/**
+ * Whether the season's groups are over by episode n: a phase that ends them (Survivor's merge, `groupsEnd`; or one that says nobody's in a group
+ * from it on) has started by then, and no phase started since makes new ones. Research can leave everyone on their old group (the merged tribe's
+ * moves rejected), so readers of "the groups now" ask this rather than trust what's recorded.
  */
 function groupsEndAt(blocks, phaseStarts, n) {
   const phases = list(blocks && blocks.season && blocks.season.phases);
@@ -110,8 +142,9 @@ function groupsEndAt(blocks, phaseStarts, n) {
   let ended = false;
   const started = phases.filter((p) => ranges[p.id] && ranges[p.id].from <= n).sort((a, b) => ranges[a.id].from - ranges[b.id].from);
   for (const p of started) {
-    if (list(p.changes).includes('groupsEnd')) ended = true;
-    else if (list(p.changes).includes('groupsReshuffle')) ended = false;
+    const g = phaseGroups(p);
+    if (g === null) ended = true;
+    else if (g || list(p.changes).includes('groupsReshuffle')) ended = false;
   }
   return ended;
 }
@@ -150,7 +183,7 @@ function compileRulebook(blocks, { aliases = {}, id, reader, base, phaseStarts =
   const covered = (eid) => legacyEvents.has(eid);
 
   // ---------- who, and how they leave ----------
-  const groups = b.cast && b.cast.groups;
+  const groups = groupKinds(b)[0];
   const terms = { castaway: cap((b.cast && b.cast.singular) || 'contestant'), tribe: cap((groups && groups.singular) || 'group') };
   const ways = list(b.waysOut);
   const wayOf = new Map(ways.map((w) => [w.id, w]));
@@ -211,13 +244,16 @@ function compileRulebook(blocks, { aliases = {}, id, reader, base, phaseStarts =
   // The gate a moment's research rules carry: {} for none, null while its phase's start isn't known.
   const gateOf = (m) => {
     const seg = m && m.from.segment ? segById.get(m.from.segment) : null;
-    if (!seg || seg.often !== 'onePhase' || !seg.phase || !(seg.phase in ranges)) return {};
-    const r = ranges[seg.phase];
+    const begins = !seg ? null : seg.often === 'onePhase' ? seg.phase : seg.from;
+    if (!seg || (!(begins in ranges) && !(seg.often !== 'onePhase' && seg.until in ranges))) return {};
+    const r = segmentRange(seg, ranges);
     if (!r) {
-      if (!waiting.has(seg.phase)) warnings.push(`${seg.name}: nothing in it scores until when ${phaseById.get(seg.phase).name} starts is confirmed`);
-      waiting.add(seg.phase);
+      if (!waiting.has(begins)) warnings.push(`${seg.name}: nothing in it scores until when ${phaseById.get(begins).name} starts is confirmed`);
+      waiting.add(begins);
       return null;
     }
+    // (When what it's over by starts is asked too: until it's known, this goes on.)
+    if (seg.often !== 'onePhase' && seg.until in ranges && !ranges[seg.until]) waiting.add(seg.until);
     return { ...(r.from > 1 ? { fromEpisode: r.from } : {}), ...(r.until != null ? { untilEpisode: r.until } : {}) };
   };
 
@@ -492,6 +528,8 @@ function compileRulebook(blocks, { aliases = {}, id, reader, base, phaseStarts =
     }
   }
 
+  // A phase that puts everyone in groups of its own (or in none) is asked about whatever runs in it: who's still in it is told by it.
+  for (const p of phaseById.values()) if (!talk && isObj(p) && p.groups !== undefined && !ranges[p.id]) waiting.add(p.id);
   if (waiting.size) {
     const ids = [...waiting];
     field({
@@ -626,6 +664,14 @@ function compileRulebook(blocks, { aliases = {}, id, reader, base, phaseStarts =
             say: `{picked} people marked as picked at ${s.name}, but it picks ${s.picks}: check who was`,
           });
         }
+      }
+      // More sent home than it sends home at once.
+      const byIt = causedBy(s);
+      if (Number.isInteger(s.cuts) && byIt.length) {
+        out.push({
+          id: `${s.id}TooManyCut`, of: 'episode', values: { cut: { count: { all: [Y('leftTheGame'), exitIs(byIt)] } } }, when: { value: 'cut', greaterThan: s.cuts },
+          say: `{cut} people marked as sent home by ${the(s.name)}, but it sends home ${s.cuts}: check who was`,
+        });
       }
       // A replacement named with nobody saved (2.8b).
       if (s.decidedBy === 'pick' && s.replaced === true && asks(`${s.id}Saved`) && asks(`${s.id}Replacement`)) {
@@ -806,7 +852,7 @@ function compileRulebook(blocks, { aliases = {}, id, reader, base, phaseStarts =
     events,
     eventCategories: categories,
     recap,
-    hasMerge: list(b.season && b.season.phases).some((p) => list(p.changes).includes('groupsEnd')),
+    hasMerge: list(b.season && b.season.phases).some((p) => phaseGroups(p) === null),
     hasGroups: !!groups,
     ...(roles ? { roles } : {}),
     wiki: legacy
@@ -858,4 +904,4 @@ function searchHint(b, part) {
   ];
 }
 
-module.exports = { compileRulebook, phaseRanges, groupsEndAt, formatForRulebook: Formats.formatForRulebook };
+module.exports = { compileRulebook, phaseRanges, segmentRange, groupsAt, groupsEndAt, phaseGroups, formatForRulebook: Formats.formatForRulebook };

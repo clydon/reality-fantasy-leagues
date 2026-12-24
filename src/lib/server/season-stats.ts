@@ -2,6 +2,7 @@ import StateLogic from "@/lib/game/state-logic.js";
 import { holdsAt, holdsLine, holdingFact, ledger, type Holding, type HoldingFact } from "@/lib/game/holdings";
 import { holdingLabel, holdingType } from "@/lib/game/dated-fact-words";
 import { castStats, seasonFacts, secretHolding, type CastStats, type StatsBook } from "@/lib/game/cast-stats";
+import { groupsAt } from "@/lib/game/formats/rulebook-compile.js";
 import { groupsOverIn, groupsOverOf, onOneGroup } from "@/lib/game/one-group";
 import type { DecisionFact } from "@/lib/game/decision-apply";
 import { isBuiltInFormat } from "@/lib/game/formats/index.js";
@@ -57,7 +58,23 @@ export interface SeasonStats extends CastStats {
   /** The season's turning points, as the stats table's span presets (docs/design-round/stats-table.md, chosen 2026-12-01): a phase's
    *  first episode ("Merged", the rulebook's name for it) and the episode a group change took effect ("Tribes changed"), up to your
    *  mark, latest first. A season without them has none. */
-  turns: { label: string; from: number }[];
+  turns: Turn[];
+  /** Where the season is at your mark, on one whose rulebook has it in more than one stage: the last to begin, its first episode, and what
+   *  everyone's in ("pair"; null: each on their own). */
+  stage: SeasonStage | null;
+}
+
+/** An episode the season turned at: a stage of it began (`stage`, with its sentence), or the groups changed. */
+export interface Turn {
+  label: string;
+  from: number;
+  stage?: true;
+  about?: string;
+}
+export interface SeasonStage {
+  name: string;
+  from: number;
+  groups: { type: string; singular: string } | null;
 }
 
 /** What a facts state takes from a game's settings: what scores, and how. */
@@ -90,8 +107,8 @@ async function acceptedResults(seasonId: string): Promise<DecisionFact[]> {
 export interface SeasonFactsFor {
   /** The season's results as a league holds them, up to where you are (or the couch's game, as you've seen it). */
   facts: LeagueState;
-  /** The phase that ended the season's groups by your mark (the merge): its name and first episode; null while they stand. */
-  over: { name: string; from: number } | null;
+  /** The phase that ended the season's groups by your mark (the merge) and its first episode (one-group.ts); null while they stand. */
+  over: ReturnType<typeof groupsOverIn>;
   /** Where you are (EVERYTHING when you see it all), as a number to count up to. */
   seen: number;
   mark: number;
@@ -263,11 +280,23 @@ export async function seasonStats(user: SessionUser, seasonId: string, couchId: 
     // "as far as you've watched" only when there's more you haven't (results past your mark).
     table: showTable({ ...stats, cast, seenThrough: seenThrough !== null && f.latest > seenThrough ? seenThrough : null, properties: views }, f.book.blocks, { aliases: f.book.aliases?.events ?? null }),
     turns: await seasonTurns(seasonId, f),
+    stage: await stageAt(seasonId, f.mark).catch(() => null),
   };
 }
 
+/** The stage a season is in at a mark (SeasonStats.stage); null on one played the same way all through, and before its first episode's seen. */
+async function stageAt(seasonId: string, mark: number): Promise<SeasonStage | null> {
+  const book = await blocksOf(seasonId);
+  const at = Number.isFinite(mark) ? mark : 100_000;
+  const phases = phasesFrom(book, null);
+  const on = phases.length > 1 ? phases.filter((p) => p.from !== null && p.from <= at).sort((a, b) => b.from! - a.from!)[0] : null;
+  if (!on) return null;
+  const groups = groupsAt(book.blocks, book.phaseStarts, at);
+  return { name: on.name, from: on.from!, groups: groups ? { type: groups.type, singular: groups.singular } : null };
+}
+
 /** The season's turning points for a viewer's facts (every-stat.ts asks too); none where its schedule can't be read. */
-export const seasonTurns = (seasonId: string, f: SeasonFactsFor) => turningPoints(seasonId, f.facts, f.mark, f.book.blocks, f.over).catch(() => []);
+export const seasonTurns = (seasonId: string, f: SeasonFactsFor) => turningPoints(seasonId, f.facts, f.mark, f.over).catch(() => []);
 
 /**
  * The season's turning points up to your mark (SeasonStats.turns): each phase that has begun (its first episode, confirmed on the desk
@@ -276,13 +305,17 @@ export const seasonTurns = (seasonId: string, f: SeasonFactsFor) => turningPoint
  * moves everyone at once), latest first. `over`: the phase that ended the groups, whose start the results themselves can say
  * before the desk has confirmed it (one-group.ts).
  */
-async function turningPoints(seasonId: string, facts: LeagueState, mark: number, blocks: RulebookBlocks | undefined, over: { name: string; from: number } | null): Promise<{ label: string; from: number }[]> {
+async function turningPoints(seasonId: string, facts: LeagueState, mark: number, over: SeasonFactsFor["over"]): Promise<Turn[]> {
   const at = Number.isFinite(mark) ? mark : Infinity;
-  const out = new Map<number, string>();
-  if (over && over.from > 1) out.set(over.from, over.name);
-  for (const p of phasesFrom(await blocksOf(seasonId), null)) if (!p.first && p.from !== null && p.from > 1 && p.from <= at) out.set(p.from, p.name);
-  const group = (blocks as { cast?: { groups?: { singular?: string } } } | undefined)?.cast?.groups?.singular;
-  const word = group ? pluralWord(group) : "groups";
-  for (const e of facts.episodes) if (e.number > 1 && e.number <= at && (e.groups ?? []).length && !out.has(e.number)) out.set(e.number, `${word.charAt(0).toUpperCase()}${word.slice(1)} changed`);
-  return [...out].sort((a, b) => b[0] - a[0]).map(([from, label]) => ({ label, from }));
+  const out = new Map<number, Omit<Turn, "from">>();
+  if (over && over.from > 1) out.set(over.from, { label: over.phase, stage: true });
+  const book = await blocksOf(seasonId);
+  for (const p of phasesFrom(book, null)) if (!p.first && p.from !== null && p.from > 1 && p.from <= at) out.set(p.from, { label: p.name, stage: true, ...(p.summary ? { about: p.summary } : {}) });
+  for (const e of facts.episodes) {
+    if (e.number < 2 || e.number > at || !(e.groups ?? []).length || out.has(e.number)) continue;
+    // By the word for what they were in by then ("Pairs changed").
+    const word = pluralWord(groupsAt(book.blocks, book.phaseStarts, e.number)?.singular ?? "group");
+    out.set(e.number, { label: `${word.charAt(0).toUpperCase()}${word.slice(1)} changed` });
+  }
+  return [...out].sort((a, b) => b[0] - a[0]).map(([from, x]) => ({ ...x, from }));
 }

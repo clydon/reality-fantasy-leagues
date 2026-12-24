@@ -48,6 +48,8 @@ export interface Moment {
   off?: true;
   /** A per-amount moment's unit (customMoment: the amount research answers is divided by it before it scores). */
   per?: number;
+  /** A finishing place, everybody's: its number is where they came, so it's never added up like a count. */
+  place?: true;
 }
 
 export const WAY_POINTS: Record<string, number>;
