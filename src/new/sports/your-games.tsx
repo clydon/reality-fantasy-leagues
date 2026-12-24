@@ -18,6 +18,7 @@ import { LaunchRow, People } from "../show/whats-on";
 import { sportsGameName } from "@/lib/sports/play-name";
 import { moveWords } from "@/lib/sports/game-glance";
 import { teamKeyOf } from "@/lib/sports/team-badge";
+import { byStart, newestDay, startOf } from "@/lib/sports/matchup-order";
 import type { LeagueNow } from "@/lib/sports/league-now";
 import { ordinal } from "@/lib/sports/team-season";
 import { begun, clockOf, dayOf, isOn, isOver, useGameScores, useNow, ShowButton } from "./scores";
@@ -129,7 +130,7 @@ export function useMatchups(league: string, lnow: LeagueNow | null) {
   };
   const longer: Row[] = [];
   for (const r of rows) {
-    if (r.t?.event) get(r.t.event, matchupWords(r.name), r.t.next).mine.push(r);
+    if (r.t?.event) get(r.t.event, matchupWords(r.name), startOf(r.t)).mine.push(r);
     else longer.push(r);
   }
   const heldGame = (g: WeekGame) => {
@@ -165,8 +166,7 @@ export function useMatchups(league: string, lnow: LeagueNow | null) {
       m.live = !m.over;
     }
   }
-  const at = (m: Matchup) => (m.at ? Date.parse(m.at) : Infinity);
-  const all = [...groups.values()].sort((a, b) => at(a) - at(b) || a.title.localeCompare(b.title));
+  const all = [...groups.values()].sort(byStart);
   const stake = (m: Matchup) => m.mine.length > 0 || m.team;
   const nextOf = (r: Row) => (r.t?.next ? Date.parse(r.t.next) : Infinity);
   return {
@@ -174,7 +174,7 @@ export function useMatchups(league: string, lnow: LeagueNow | null) {
     coming: all.filter((m) => stake(m) && !m.live && !m.over),
     finished: all.filter((m) => stake(m) && m.over).reverse(),
     // Matchups only the couch has a stake in (its teams', its games to join): live first, then by kickoff.
-    couch: all.filter((m) => !stake(m) && !m.over && (m.couchTeam || m.join.length > 0)).sort((a, b) => Number(b.live) - Number(a.live) || at(a) - at(b)),
+    couch: all.filter((m) => !stake(m) && !m.over && (m.couchTeam || m.join.length > 0)).sort((a, b) => Number(b.live) - Number(a.live) || byStart(a, b)),
     longer: longer.sort((a, b) => Number(!!b.t?.live.length) - Number(!!a.t?.live.length) || nextOf(a) - nextOf(b) || a.name.localeCompare(b.name)),
     rows,
     ready: ready && !!mine,
@@ -433,10 +433,8 @@ export function MatchupList({ league, lnow }: { league: string; lnow: LeagueNow 
   const dueLonger = longer.filter((r) => !!r.move);
   // Results (docs/design-round/sports-results-first-view.md): the newest game day's finished matchups, open, each head its final and
   // each game its outcome; the days before are on Your picks (All results).
-  const dayOfM = (m: Matchup) => (m.at ? new Date(m.at).toLocaleDateString("en-CA", { timeZone: "America/New_York" }) : "");
   const mineDone = finished.filter((m) => m.mine.length);
-  const newest = mineDone.map(dayOfM).sort().pop() ?? null;
-  const today = mineDone.filter((m) => dayOfM(m) === newest);
+  const today = newestDay(mineDone);
   const shownIds = new Set(today.flatMap((m) => m.mine.map((r) => r.leagueId)));
   const earlier = res.seen.filter((x) => x.done && !shownIds.has(x.r.leagueId)).length;
   const doneB = today.map((m) => {
