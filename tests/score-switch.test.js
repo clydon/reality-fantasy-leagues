@@ -331,6 +331,7 @@ const NEEDNT = {
   "src/new/couch/gallery-bold/sport.ts": "how many games a team has left",
   "src/new/hub/channels/team.tsx": "draws what hub/channels/sports.ts says may be told",
   "src/new/sports/best-call.tsx": "in the watch along, at your own moment",
+  "src/new/sports/live-game.ts": "the teams' colours",
   "src/new/sports/make-model.ts": "at your own moment; make-game.tsx asks before it opens",
   "src/new/sports/watch-stats.tsx": "in the watch along, at your own moment",
   "src/new/sports/week-picks.ts": "who plays, and who picked them",
