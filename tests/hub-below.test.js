@@ -108,6 +108,23 @@ test("a Sunday of football is one line, with only the teams somebody follows, ho
   assert.deepEqual(many.week[0].list[0].games, ["Patriots at Bills, 1 PM", "Lions at Bears, 1 PM", "2 more games"]);
 });
 
+test("a league that's mine with no team of mine in it is all of its games that day, anybody's here first", () => {
+  const three = [game("1", "DET", "CHI", at(1, 13)), game("2", "BUF", "KC", at(1, 16, 30)), game("3", "NE", "NYJ", at(1, 20, 15))];
+  const said = (matches, teams = [], sports = {}) => world({ sports: { ...sportsOf(matches), ...sports }, teams }).week.flatMap((d) => d.list.filter(isLeague).map((x) => [d.title, x.games, x.who.length]));
+  assert.deepEqual(said(three), [["Tomorrow", ["Lions at Bears, 1 PM", "Bills at Chiefs, 4:30 PM", "Patriots at Jets, 8:15 PM"], 0]]);
+  const sunday = [...three, game("4", "KC", "DET", at(1, 13)), game("5", "NYJ", "BUF", at(1, 13))];
+  assert.deepEqual(said(sunday, [follows("NE", "riley")]), [["Tomorrow", ["Lions at Bears, 1 PM", "Patriots at Jets, 8:15 PM", "3 more games"], 0]], "Riley's Patriots are named, and it isn't only theirs");
+  const none = { leagues: [{ ...sportsOf([]).leagues[0], follows: false }] };
+  assert.deepEqual(said(sunday, [], none), [], "a league I neither follow nor play in: a whole Sunday of it isn't mine");
+  assert.equal(said(sunday, [], { ...none, plays: new Map([["g", { league: NFL, events: [] }]]) }).length, 1, "and one I've a game in is");
+});
+
+test("a day with a few on and none of our teams' is still what's on: a Thursday night, Christmas", () => {
+  const list = (matches) => world({ sports: sportsOf(matches), teams: [follows("NE", "alex")] }).week[0]?.list.filter(isLeague).map((x) => x.games) ?? [];
+  assert.deepEqual(list([game("1", "DET", "CHI", at(0, 20, 15))]), [["Lions at Bears"]]);
+  assert.deepEqual(list([game("1", "DET", "CHI", at(0, 13)), game("2", "BUF", "KC", at(0, 13)), game("3", "DET", "KC", at(0, 16)), game("4", "CHI", "BUF", at(0, 16))]), [], "four of them and none of mine: a day of other people's");
+});
+
 test("in the playoffs, a team's next game isn't said while its last one's score is held", () => {
   const last = (told) => game("1", "NE", "BUF", at(0, 13), { state: "post" }, { open: told });
   const next = game("2", "NE", "KC", at(5, 13));
