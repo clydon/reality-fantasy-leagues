@@ -51,7 +51,9 @@ export function HomeScreen() {
   // Times as people say them again, after a sport's pages (clock.ts).
   clockFor(false);
   const me = useMe();
-  const { data: read, error, refetch } = useHome();
+  const { data: read, error: failed, refetch } = useHome();
+  // (A Home that only couldn't be read again stays as it is, as a show's pages do: kept-reads.tsx says so in words.)
+  const error = read ? null : failed;
   const newHome = useNewHome();
   // The tour's reveal step: Home as it is when results are waiting (tour/practice-shows.ts), for that step alone.
   const practiceReveal = usePracticeReveal();

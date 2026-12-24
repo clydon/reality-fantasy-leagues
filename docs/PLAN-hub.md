@@ -1,9 +1,9 @@
 # Plan: Channels, the hub
 
-> **Status (2026-12-22): the user said yes to the drawing ([design-round/hub-channels.md](design-round/hub-channels.md): the rules, the
-> states, where today's things went). Slices 1 to 4 are live with release 4.3, behind the switch. 5, 6, 7, the swipe and what a first look asked
-> for are built on branch `hub-finish` (2026-12-23), for release 4.4 ([RELEASE-4.4.md](RELEASE-4.4.md)); what's under the first view is being drawn
-> again by another session.** Its sibling, the place Games opens, is another's too; today's Games sheet stays behind the button until then.
+> **Status (2026-12-24): everybody's** (branch `home-for-all`: "Everybody's Home", at the end). The older Home is one switch away for one release more, then goes: "Taking the
+> switch away". Slices 1 to 4 went live with release 4.3, behind each person's own switch; 5, 6, 7, the swipe and what a first look asked for with 4.4
+> ([RELEASE-4.4.md](RELEASE-4.4.md)); what's under the first view with 5.9 ([design-round/home-below.md](design-round/home-below.md)). The rules, the states and where the older Home's things went:
+> [design-round/hub-channels.md](design-round/hub-channels.md).
 
 One show fills the phone and a row of posters changes it: what's due, where everyone is and the newest thing anyone did, with no scroll.
 It replaces Home's hero, On TV, the scores strip, Your shows and the feed (`src/new/screens/home.tsx`, `src/new/hub/*`).
@@ -15,8 +15,8 @@ It replaces Home's hero, On TV, the scores strip, Your shows and the feed (`src/
   trips in a row x 16 ms + CPU here x 3.2).
 - **Spoilers as everywhere:** words and GIFs up to my mark; past it who and how many, never what; someone who hides where they are is on
   nothing; scores held unless asked for.
-- **Behind a switch** (`user_settings.hub`, today's Home until it's on), so it can be lived with by the couch before anyone else, and put
-  back in one step. The switch and today's Home go together, in the last slice.
+- **Behind a switch** (`user_settings.hub`), so it could be lived with by the couch before anyone else, and put back in one step. Since 2026-12-24 it's on for everybody, and the switch
+  is the way back; it and the older Home go together.
 - **The model is pure** (`stageOf`, `channelsOf` in the lab's `model.ts`): it moves to `src/lib/hub/` with tests for the rules in
   hub-channels.md: what it opens on, the row's order, the fifth line's order, one yellow a screen, the groups at 3, 6 and 12.
 
@@ -341,14 +341,15 @@ Migration **0499** (adds only: `shows.cut`, and `show_cuts`, the two pictures). 
 
 ### Taking the switch away
 
-The user hasn't lived with it yet: the switch and today's Home stay. What it takes, when they say so:
+Everybody has it since 2026-12-24 ("Everybody's Home", below), and the switch and the older Home stay one release more. What it takes after that:
 
 1. **Nobody here watches anything yet** (nothing followed, on a couch or not): Channels has no page of its own for it and today's Home shows (`hasChannels`, `onNone`). The front door's first
    evening (`next-thing.tsx`, inside today's Home and `solo-hub.tsx`) is the right page: it stands by itself, and Home picks between it and Channels.
 2. **Files that go:** `screens/home.tsx`'s FocusHub, GrowHub, Middle and Hero; `hub/bands.tsx`, `champion.tsx`, `scores-strip.tsx`, `league-cards.tsx`, `your-sport-games.tsx`, and what of `sections.tsx` only they use
    (`nextShow`, `showOfMove` and `movesByDue` stay); `OnTvRow` but not the guide. The lab (`dev/hub-stage`, `/home/hub-stage`), once its pictures have done their work.
-3. **The column:** `user_settings.hub` read by nobody for a release, then dropped; the row in Settings; `?hub=` in addresses; `/api/me/champ`, whose closing Channels has no use for.
-4. **Checks that walk today's Home** (`check-tonight-homes.js`, `check-tune-in.js`'s hub, `check-new-hub.js`, `check-hub-next.js`, `hub-fixture.js`'s) say Channels' own marks instead.
+3. **The column:** `user_settings.hub` read by nobody for a release, then dropped; `src/lib/hub/whose.ts`, `useNewHome` and their test; the row in Settings; `?hub=` in addresses; `/api/me/champ`, whose closing Channels has no use for.
+4. **Checks that walk the older Home** (`check-tune-in.js`'s hub, `check-new-hub.js`, `check-hub-next.js`, `check-new-solo.js`, `check-new-tour.js`, and the pictures' scripts) say Channels' own marks instead, and
+   `scripts/dev-test/older-home.js`, which puts their people on it, goes with each use of it.
 
 What's on today's Home, each looked for on Channels (2026-12-23): the couch switcher, Games, the bell, your picture; the next thing and its move; results waiting, final results,
 a draft, a game to join; a planned night; who's in something; the season's champions; how each game stands; how many are set; On TV (More, TV guide); scores and leagues; your shows, everyone on them, who hasn't
