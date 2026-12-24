@@ -608,6 +608,8 @@ export async function revealSeason(user: SessionUser, seasonId: string, couchId:
     tellReveal(user.id, tell, n);
   }
 
+  // What the show itself says of the night, read beside the games (at the new mark, as they are).
+  const told = nightTold(revealNight(user, seasonId, couchId, n));
   // The beats, from each game as it stands now (at the new mark): only games that have reached episode n.
   const { here } = await gamesHere(user, seasonId, couchId);
   const parts = (await Promise.all(here.filter((h) => h.mark === null || h.mark >= n).map(async (h: GameHere) => partOf(h, n, (await revealSheet(h, n)) ?? (await outsideSheet(user, seasonId, couchId, h, n)))))).filter((p) => !!p);
@@ -657,7 +659,7 @@ export async function revealSeason(user: SessionUser, seasonId: string, couchId:
     for (const e of evs) await remember(user.id, e.league as string, String(e.event_id)).catch(() => {});
   }
   const nextUp = latestIn(states) > n ? n + 1 : null;
-  const [schedules, summary, night] = await Promise.all([seasonSchedules([seasonId]), recapOf(seasonId, n), nightTold(revealNight(user, seasonId, couchId, n))]);
+  const [schedules, summary, night] = await Promise.all([seasonSchedules([seasonId]), recapOf(seasonId, n), told]);
   const schedule = schedules.get(seasonId);
   const finalAt = finalAtOf(schedule)(n);
   const aired = schedule?.episodes.find((e) => e.number === n);
