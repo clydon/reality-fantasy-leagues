@@ -213,9 +213,9 @@ export async function episodeShapes(user: SessionUser, seasonId: string, nIn: un
   if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
   const n = Number(nIn);
   if (!Number.isInteger(n) || n < 1) throw new HttpError(400, "episode required");
-  const [seen, book] = await Promise.all([seenThrough(user.id, seasonId), overBook(seasonId)]);
+  const [seen, book] = await Promise.all([seenThrough(user.id, seasonId), overBook(seasonId, n)]);
   if (seen < n) throw new HttpError(403, `Reveal Episode ${n} first`);
-  return shapesOf(seasonId, n, book);
+  return shapesOf(seasonId, n, book, true);
 }
 
 /** Whoever entered each result nobody's page reports: someone on your couch by name, anyone else unnamed. */

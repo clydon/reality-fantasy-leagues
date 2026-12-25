@@ -153,3 +153,30 @@ test("a team's day is everybody's on it that week, though the chart marks only t
   const teams = Wiki.teamsOf(page(`<table><tr><th>Round</th><th>Red Team</th><th>Blue Team</th></tr>${[["1", "Ann", "Cal"], ["2", "Ben", "Dee"], ["3", "Eli", "Fay"]].map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table>`));
   assert.deepEqual([...teams], [["Ann", "Red Team"], ["Cal", "Blue Team"], ["Ben", "Red Team"], ["Dee", "Blue Team"], ["Eli", "Red Team"], ["Fay", "Blue Team"]]);
 });
+
+test("the first seasons are missions between two teams: whose each was, the day's best, somebody gone and somebody in for them", () => {
+  const Rules = require("../src/lib/game/sources/challenge-rules.js");
+  const { blocksProblems } = require("../src/lib/game/formats/rulebook-schema.js");
+  const roster = (side, names) => `<table><caption>${side} team</caption><tr><th>Player</th><th>Original season</th></tr>${names.map((n) => `<tr><td>${n}</td><td>Moat One</td></tr>`).join("")}</table>`;
+  const guide = (rows) => `<table><tr><th colspan="2">Episodes</th><th colspan="2">Mission outcome</th><th rowspan="2">Mission MVP</th></tr><tr><th>#</th><th>Challenge</th><th>Winners</th><th>Losers</th></tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table>`;
+  const eps = `<table><tr><th>No. in season</th><th>Title</th><th>Original air date</th></tr>${["One", "Two", "Three", "The End"].map((t, i) => `<tr><td>${i + 1}</td><td>"${t}"</td><td>January ${i + 1}, 2001</td></tr>`).join("")}</table>`;
+  const finish = (kind, rows) => `<table><caption>${kind} contestants</caption><tr><th colspan="2">Contestant</th><th>Finish</th></tr>${rows.map(([n, f]) => `<tr><td></td><td>${n}</td><td>${f}</td></tr>`).join("")}</table>`;
+  const wikipedia = page(roster("Red", ["Ann Moat", 'Benjamin "Ben" Keep']) + roster("Blue", ["Cal Gate", "Dee Hall", "Eli Spire"]) + eps + guide([["1", "Moat Swim", "Red", "Blue", "Ann"], ["2", "Rope", "Blue", "Red", "—"], ["3", "Hoist", "Blue", "Red", "Eli"], ["4", "The End", "Red", "Blue", "—"]]) + guide([["1", "Coin", "Blue", "Red", ""]]));
+  const fan = page(finish("Male", [["Ben Keep<br>Moat One", "Winners<br>in The End"], ["Cal Gate<br>Moat One", "Disqualified<br>in Two"], ["Eli Spire<br>Moat One<br>Replacement", "Runners-up<br>in The End"]]) + finish("Female", [["Ann Moat<br>Moat One", "Winners<br>in The End"], ["Dee Hall<br>Moat One", "Runners-up<br>in The End"]]));
+  const read = Season.missionsOf({ wikipedia, "fan-wiki": fan });
+  assert.deepEqual(read.odd, []);
+  assert.deepEqual(read.cast.map((c) => [c.name, c.side, c.gender, c.since ?? 1, c.until ?? null]), [["Ann Moat", "Red", "Woman", 1, null], ['Benjamin "Ben" Keep', "Red", "Man", 1, null], ["Cal Gate", "Blue", "Man", 1, 2], ["Dee Hall", "Blue", "Woman", 1, null], ["Eli Spire", "Blue", "Man", 3, null]]);
+  // The side bets under the missions aren't missions, and the last one is the final.
+  assert.deepEqual(read.days.map((d) => [d.from, d.side, d.mvp ?? null]), [[1, "Red", "Ann Moat"], [2, "Blue", null], [3, "Blue", "Eli Spire"]]);
+  const mine = { ...read, cast: read.cast.map((c) => ({ ...c, name: Season.fullOf(c.name) })), facts: read.facts.map((f) => ({ ...f, name: Season.fullOf(f.name) })), cells: read.cells.map((c) => ({ ...c, name: Season.fullOf(c.name) })) };
+  const blocks = Rules.rulesFor("4", { size: 5, teams: ["Blue", "Red"] });
+  assert.deepEqual(blocksProblems(blocks), []);
+  assert.match(blocks.premise, /Nobody is voted out/);
+  const nights = { to: new Map([1, 2, 3, 4].map((n) => [n, n])), nights: [1, 2, 3, 4].map((n) => ({ n, kind: "played" })) };
+  const checklist = ["dailyChallengeWon", "dailyChallengeGroupWon", "missionMvp", "leftTheGame", "exitMethod"].map((key) => ({ key }));
+  const at = (n) => Rules.answersFor("4", mine, nights, n, { people: mine.cast.map((c) => c.name), checklist }, blocks).people;
+  assert.deepEqual([at(1)["Ann Moat"].dailyChallengeGroupWon, at(1)["Ann Moat"].missionMvp, at(1)["Dee Hall"].dailyChallengeGroupWon], ["yes", "yes", "no"]);
+  assert.equal(at(2)["Eli Spire"].dailyChallengeGroupWon, "no", "not there yet");
+  assert.deepEqual([at(2)["Cal Gate"].leftTheGame, at(2)["Cal Gate"].exitMethod], ["yes", "Disqualified"]);
+  assert.deepEqual(["Ann Moat", "Dee Hall"].map((n) => at(4)[n].exitMethod), ["Winner", "Finalist"]);
+});

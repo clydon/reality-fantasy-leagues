@@ -177,7 +177,7 @@ function FootRows({ ctx, e, changes, setChanges, last }: FootProps) {
         <Sheet open onOpenChange={(o) => !o && setOpen(false)} title="Your games" subtitle={`Episode ${n}`}>
           <div data-episode-games className="pb-2 [&>a:first-child]:border-t-0">
             {lines.map((l) => (
-              <GameLine key={`${l.leagueId}-${l.gameType}`} l={l} href={paths.game(seasonId, l.leagueId, n)} />
+              <GameLine key={`${l.leagueId}-${l.gameType}`} l={l} href={paths.gamePage(seasonId, l.leagueId)} />
             ))}
             {!lines.length && <p className="type-row py-2 text-muted-foreground">None of your games played this one</p>}
             <CallResults target={target} />

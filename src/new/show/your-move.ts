@@ -244,7 +244,7 @@ export function movesOf(g: GameView, o: MoveContext): YourMove[] {
           : { ...lineup, empty: 0, title, line: L.carried ? "Last week's lineup · locks when you start watching" : lateOpen, action: "Edit", due: false }
       );
     } else if (g.revealFirst) {
-      found.push({ ...lineup, faces: [], empty: 0, title: `Reveal ${epAt(g.revealFirst)} first`, line: "Who went home decides who you can start", action: "Open", due: false });
+      found.push({ ...lineup, faces: [], empty: 0, title: `Reveal ${epAt(g.revealFirst)} first`, line: "Who left decides who you can start", action: "Open", due: false });
     } else if (L.locked) {
       // (Locked by its day or its week before its own game: nothing has aired yet, and there's nothing to reveal. BACKLOG 76.)
       found.push({ ...lineup, empty: 0, title, line: L.lockedBy ? `Locked when the ${L.lockedBy}'s first game began` : "Locked at airtime · scores hidden until you reveal", action: "See", due: false });
@@ -279,7 +279,7 @@ export function movesOf(g: GameView, o: MoveContext): YourMove[] {
           : { ...pick, faces: [], empty: 1, title: `Pick a survivor for ${epAt(P.episode)}`, line: lateWhy, action: "Pick", due: true }
       );
     } else if (g.revealFirst) {
-      found.push({ ...pick, faces: [], empty: 0, title: `Reveal ${epAt(g.revealFirst)} first`, line: "Who went home decides who you can pick", action: "Open", due: false });
+      found.push({ ...pick, faces: [], empty: 0, title: `Reveal ${epAt(g.revealFirst)} first`, line: "Who left decides who you can pick", action: "Open", due: false });
     } else if (!P.open) {
       if (P.pick) found.push({ ...pick, faces: [P.pick], empty: 0, title: `Your ${epAt(P.episode)} pick: ${castName(P.pick)}`, line: "Locked at airtime", action: "See", due: false });
     } else if (!P.pick) {

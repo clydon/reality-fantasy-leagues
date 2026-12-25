@@ -22,6 +22,20 @@ export interface FileEpisode {
   readers: { by: Reader; answer: Record<string, unknown>; /** Read by program: the sources it was put together from (sources/survivor-season.js), where it isn't one reader's own look. */ from?: string[] }[];
 }
 
+/**
+ * What the show sprang on everybody partway through a season (a way back in, an early merge, a second exit in a night), kept out of the rules as
+ * they're told from Episode 1 (docs/SHOW-GAPS.md row 26): somebody who hasn't seen `from` is told nothing of it, nor that there's anything to tell.
+ */
+export interface LaterRules {
+  /** The episode that tells it: the first one it's true in. */
+  from: number;
+  /** What changed, in a line, as somebody who's just seen it would be told ("Everybody voted out has been waiting on the Edge, and one of them is back"). */
+  says: string;
+  /** The parts of the rulebook that are different from then on, and only those. In a list (twists, segments, waysOut, customMoments, season.phases) an item
+   *  with an id the rules have takes its place, and any other is new; prices (`points`) are added to the rules' own; anything else is put in place whole. */
+  blocks: Record<string, unknown>;
+}
+
 export interface SeasonFile {
   v: number;
   /** The day it was made: what aired after it isn't in it. */
@@ -44,7 +58,7 @@ export interface SeasonFile {
     leftOut?: number[];
     /** How this one season was played, where the show's own rules today would say what wasn't so (no idols yet, a final two): its rulebook's blocks, and the
      *  episode each phase began in, which is told only to somebody who's got there. */
-    rules?: { blocks: Record<string, unknown>; phaseStarts?: Record<string, number> } | null;
+    rules?: { /** (Left out: it's played as the show is, but for `later`.) */ blocks?: Record<string, unknown>; phaseStarts?: Record<string, number>; later?: LaterRules[] } | null;
   };
   /** How it's played and what scores, for a show that isn't a game here yet; null: it plays as the show's other seasons do. */
   rules: { answer: Record<string, unknown>; sources?: string[] } | null;
@@ -62,6 +76,50 @@ export interface SeasonFile {
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const HTTPS = /^https:\/\/[^\s"'<>]+$/;
+
+/** What's wrong with what it says the show sprang later: told in an episode there is, in order, and never given away by the rules told from the start. */
+function laterProblems(f: SeasonFile): string[] {
+  const later = isObj(f.season.rules) ? f.season.rules.later : undefined;
+  if (later === undefined) return [];
+  if (!Array.isArray(later)) return ["season.rules.later: a list"];
+  const out: string[] = [];
+  let last = 1;
+  for (const l of later) {
+    const at = `season.rules.later, Episode ${String(l?.from)}`;
+    if (!isObj(l) || !Number.isInteger(l.from) || l.from <= last) {
+      out.push(`${at}: each from an episode after the first, the earliest first`);
+      continue;
+    }
+    last = l.from;
+    if (!f.season.episodes.some((e) => e.number === l.from)) out.push(`${at}: isn't in the season's listing`);
+    if (typeof l.says !== "string" || !l.says.trim() || l.says.length > 200) out.push(`${at}: says: what changed, in a line of 200 letters or fewer`);
+    if (!isObj(l.blocks) || !Object.keys(l.blocks).length) out.push(`${at}: blocks: the parts of the rulebook that are different from then on`);
+  }
+  return out;
+}
+
+const LISTS = ["segments", "waysOut", "twists", "customMoments"] as const;
+type Item = { id: string };
+/** The rules from a later change on: `blocks` as they were, with only what it says is different (LaterRules.blocks). */
+export function withLater<T extends object>(blocks: T, later: Record<string, unknown>): T {
+  const out = structuredClone(blocks) as Record<string, unknown>;
+  const put = (was: unknown, now: unknown): Item[] => {
+    const items = [...((was as Item[] | undefined) ?? [])];
+    for (const x of (now as Item[] | undefined) ?? []) {
+      const i = items.findIndex((y) => y.id === x.id);
+      if (i < 0) items.push(x);
+      else items[i] = x;
+    }
+    return items;
+  };
+  for (const [k, v] of Object.entries(later)) {
+    if ((LISTS as readonly string[]).includes(k)) out[k] = put(out[k], v);
+    else if (k === "season") out.season = { ...(out.season as object | undefined), ...(v as object), phases: put((out.season as { phases?: Item[] } | undefined)?.phases, (v as { phases?: Item[] }).phases) };
+    else if (k === "points" || k === "momentNotes") out[k] = { ...(out[k] as object | undefined), ...(v as object) };
+    else out[k] = v;
+  }
+  return out as T;
+}
 
 /** What's wrong with a file, a line each (none: it can be tried). It says nothing yet of whether its answers can be read: the import does. */
 export function fileProblems(raw: unknown): string[] {
@@ -83,7 +141,8 @@ export function fileProblems(raw: unknown): string[] {
   if (f.cast?.again && f.cast.from !== "chat") out.push("cast.again: only a cast somebody looked up is put in another's place");
   if (f.season.called != null && (typeof f.season.called !== "string" || !f.season.called.trim() || f.season.called.length > 40)) out.push("season.called: what its network calls it, 40 letters or fewer");
   if (f.season.leftOut != null && !(Array.isArray(f.season.leftOut) && f.season.leftOut.every((n) => Number.isInteger(n) && n > Math.max(0, ...f.season.episodes.map((e) => e.number ?? 0))))) out.push("season.leftOut: the listing's episodes after the last one here");
-  if (f.season.rules != null && !(isObj(f.season.rules) && isObj(f.season.rules.blocks))) out.push("season.rules: how this season was played, as a rulebook's blocks");
+  if (f.season.rules != null && !(isObj(f.season.rules) && (isObj(f.season.rules.blocks) || (f.season.rules.blocks === undefined && f.season.rules.later?.length)))) out.push("season.rules: how this season was played, as a rulebook's blocks");
+  out.push(...laterProblems(f));
   if (!Array.isArray(f.unknown)) out.push("unknown: what couldn't be found (none: [])");
   if (!Array.isArray(f.episodes)) return [...out, "episodes: a list"];
   const seen = new Set<number>();

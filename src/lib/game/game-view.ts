@@ -2,6 +2,7 @@ import { draftSoonOf, type DraftSoon } from "./draft-soon";
 import { categoriesOf, type CategoriesView } from "../sports/categories-view";
 import { squaresOf, type SquaresView } from "../sports/squares-view";
 import type { Castaway, LeagueState, ScoreRow } from "./types";
+import { awayOf, type Away } from "./away";
 import StateLogic from "./state-logic.js";
 import { seatDone, type SeatDone } from "./seat-done.js";
 import { openSeats, type StillToWatch } from "./still-to-watch";
@@ -23,7 +24,7 @@ import { called, calledOf } from "./cast-name.js";
 import { shownGroups } from "./one-group";
 import { pickWindow } from "./pool-view";
 import { pointsPerLine } from "./bingo";
-import { exitWord, finishOf, placeOf, publicMediaSrc, type Finish } from "./selectors";
+import { exitWord, finishOf, placeOf, publicMediaSrc, waitsAt, type Finish } from "./selectors";
 import { nightItems, scoredEpisodes, teamEpisodeBreakdown } from "./team-episode-breakdown";
 import { momentNamer, nightSays } from "./moment-names";
 import { telling, toldItems } from "./episode-view";
@@ -68,6 +69,10 @@ export interface CastFace {
   knocked: boolean;
   /** The episode they left in, when known. */
   out: number | null;
+  /** Somebody who's come back, as far as you've seen (away.ts): each time they were gone and back before how they stand now. */
+  away?: Away[];
+  /** Where they wait to come back, in the show's words (selectors.ts waitsAt); absent once they can't, and on most shows. */
+  waits?: string;
   /** Where they finished, once out: each winner 1st; null on a show nobody wins. */
   place: number | null;
   /** Their points so far as this game counts them (Outlast: the boot order; Weekly Lineup: what they did). */
@@ -1380,6 +1385,8 @@ export function castOf(view: LeagueState): CastFace[] {
       ...(finish === "end" ? { method: exitWord(view, c) } : {}),
       knocked: left && !finish,
       out: left && c.exitEpisodeId ? (episode.get(c.exitEpisodeId) ?? null) : null,
+      ...(c.stints ? { away: awayOf(view, c) } : {}),
+      ...(waitsAt(view, c) ? { waits: waitsAt(view, c)! } : {}),
       place: placeOf(view, c),
       // Round e3x: a sport's stats first (a draft where everyone counts read a show's place points: "1" beside each player).
       points: stats ? (stats.get(c.id) ?? 0) : outlast ? castawayPoints(view, c) : moments ? castawayEventStats(view, c.id).total : null,

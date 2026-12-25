@@ -3,6 +3,7 @@
 // verdict line in the game's own terms, and an order question (Season predictions' boot order) as slots against who really left
 // when. Read from the answers read of each episode (answers.ts QuestionView), or Weekly Calls' calls read, so its numbers are the
 // game's own. Pure.
+import { firstOut } from "./away";
 
 /** One question on one episode as one seat saw it (the answers read's QuestionView or a call, made the same shape by the page). */
 export interface NightAnswer {
@@ -193,15 +194,16 @@ export interface OrderSlot {
 /** An order question (the boot order) against who's left so far: the truth in exit order (a night with two exits takes the later
  *  place first: the higher finish left first), each slot right where your call left in that same episode (two out on one night
  *  are interchangeable). `cast`: each person's exit episode (null: still in) and finishing place. */
-export function orderSlotsOf(calls: string[], cast: { id: string; out: number | null; place?: number | null }[]): { slots: OrderSlot[]; right: number; of: number } {
-  const outOf = new Map(cast.map((c) => [c.id, c.out]));
-  const truth = cast.filter((c) => c.out != null).sort((a, b) => (a.out ?? 0) - (b.out ?? 0) || (b.place ?? 0) - (a.place ?? 0) || a.id.localeCompare(b.id));
+export function orderSlotsOf(calls: string[], cast: { id: string; out: number | null; away?: { out: number; back: number }[]; place?: number | null }[]): { slots: OrderSlot[]; right: number; of: number } {
+  // Somebody who came back has the place they went in first (docs/PLAN-returns.md).
+  const outOf = new Map(cast.map((c) => [c.id, firstOut(c)]));
+  const truth = cast.filter((c) => firstOut(c) != null).sort((a, b) => (firstOut(a) ?? 0) - (firstOut(b) ?? 0) || (b.place ?? 0) - (a.place ?? 0) || a.id.localeCompare(b.id));
   // As many slots as you were asked to order (Long Game asks 18 of a cast of 21: the three after them aren't yours to miss).
   const n = calls.length || truth.length;
   const slots: OrderSlot[] = Array.from({ length: n }, (_, i) => {
     const t = truth[i] ?? null;
     const call = calls[i] ?? null;
-    return { place: i + 1, truth: t?.id ?? null, call, ok: t ? call != null && outOf.get(call) === t.out : null };
+    return { place: i + 1, truth: t?.id ?? null, call, ok: t ? call != null && outOf.get(call) === firstOut(t) : null };
   });
   return { slots, right: slots.filter((s) => s.ok).length, of: Math.min(n, truth.length) };
 }

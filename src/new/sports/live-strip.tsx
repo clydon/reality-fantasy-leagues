@@ -81,6 +81,9 @@ const typeWords = (kind: string) => {
   const w = kind.replace(/-/g, " ").replace(/^two minute/, "two-minute");
   return w.charAt(0).toUpperCase() + w.slice(1);
 };
+/** What the field says while nothing's played, as people say it and never as ESPN files it ("Official timeout", "End period"). */
+const stopWords = (p: Play) =>
+  p.kind === "official-timeout" ? "Timeout" : p.kind === "end-of-half" ? "Halftime" : p.kind === "end-of-game" ? "Final" : /^end/.test(p.kind) ? `End of ${p.period > 4 ? "overtime" : `the ${ordinal(p.period)}`}` : undefined;
 
 function Field({ sides, plays, people, onField, rest = null }: { sides: Side[]; plays: Play[]; people: Record<string, Person>; onField?: (s: FieldState | null) => void; rest?: string | null }) {
   const snaps = plays.filter((p) => !p.final && p.spot?.sport === "football" && p.kind !== "replaced");
@@ -134,6 +137,7 @@ function Field({ sides, plays, people, onField, rest = null }: { sides: Side[]; 
         id: play.id,
         text: play.text,
         type: /timeout|two-minute|^end/.test(play.kind) ? typeWords(play.kind) : play.kind,
+        say: stopWords(play),
         period: play.period,
         clock: play.clock,
         start: state(prev, play.team ?? prev?.ball ?? null) ?? (play.team ? { down: 0, distance: null, yardLine: null, team: play.team, text: null } : null),

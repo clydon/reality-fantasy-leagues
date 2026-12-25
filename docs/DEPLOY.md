@@ -66,6 +66,21 @@ and whether Caddy takes it; `--go` puts it there, and puts the old one back if t
 A rollback takes it back too. A release with no such folder has no such page: the app answers its own 404. [RELEASE-PLAY.md](RELEASE-PLAY.md) says
 how to turn it off alone.
 
+## One season's rules, changed once
+
+A stage a show has and its rulebook didn't say (The Challenge 42's Final) goes in with a script, not a migration: which episode it starts with is in the
+season's own results, and whoever runs it may be part-way through that season, so it's worked out on the server and never printed.
+
+```
+bash scripts/server/season-rules.sh the-challenge-42-final              # a try on the live data: all of it done and checked, then taken back
+bash scripts/server/season-rules.sh the-challenge-42-final --go         # the same, kept
+bash scripts/server/season-rules.sh the-challenge-42-final --back --go  # as it was before, to the letter
+```
+
+It takes a second, restarts nothing, and can run any time after the release is live. In one transaction it checks that the rules are the ones it was written
+for, that nothing but where a part stops is different in them, and that every game that plays by them reads the same before and after, for each seat at every
+episode; if any of that fails it says so and changes nothing. No result is read again or written. `SEASON_RULES_HERE=1` runs it on a local copy.
+
 ## When something's wrong
 
 | | |

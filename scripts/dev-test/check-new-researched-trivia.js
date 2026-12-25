@@ -60,12 +60,8 @@ function standIn(n, cast, sent) {
   };
 }
 
-// Round 3 (B3): a player's Games tab folds This week into the next episode's block, one line ("Also: bingo, calls, trivia and
-// polls"): open it when it's there.
-const openExtras = async (page) => {
-  const fold = page.locator('[data-night-extras="closed"] button').first();
-  if (await fold.waitFor({ timeout: 15_000 }).then(() => true, () => false)) await fold.click();
-};
+// Bingo, trivia, calls and polls: a page of their own from the Games tab's list.
+const openExtras = require("./show-tab").extras;
 
 (async () => {
   const pool = new Pool({ connectionString: DB });

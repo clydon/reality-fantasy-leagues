@@ -842,9 +842,9 @@ export function EpisodeExtras({ show, n, part }: { show: ShowData; n: number; pa
 /** A group's label inside the section: "One-episode games", "Longer games". */
 const GroupLabel = ({ children }: { children: ReactNode }) => <p className="type-label pb-1.5 text-muted-foreground">{children}</p>;
 
-/** The one-episode games that played episode `n`, a row each led by who won; three, or two and a fold. On a show's Games tab
- *  (games-list.tsx) and in a sport's night. */
-export function QuickResults({ quick, show, n, open }: { quick: ArchivedGame[]; show: ShowData; n: number; open: (d: Door) => void }) {
+/** The one-episode games that played episode `n`, a row each led by who won; three, or two and a fold: in a sport's
+ *  night (a show's Games tab says them under What's on: us/tab.tsx). */
+function QuickResults({ quick, show, n, open }: { quick: ArchivedGame[]; show: ShowData; n: number; open: (d: Door) => void }) {
   const [all, setAll] = useState(false);
   const shown = all || quick.length <= 3 ? quick : quick.slice(0, 2);
   const firsts = quick.filter((a) => a.you && a.you.place === 1 && !a.level && !a.nobody).length;
@@ -938,7 +938,7 @@ function Stamp({ words, quiet }: { words: string; quiet: boolean }) {
 // ---------- the couch's games, for someone who watches ----------
 
 /**
- * In a sport's You last watched (a show's are its Games tab's cards: games-list.tsx), for someone who plays no game on it (the user's yes, 2026-11-28, decisions.md: "Someone who watches sees
+ * In a sport's You last watched (a show's are on its Games tab, everybody's in the one table: us/tab.tsx), for someone who plays no game on it (the user's yes, 2026-11-28, decisions.md: "Someone who watches sees
  * the couch's games"): the couch's games here that are still on, each read at your own mark by the server (couchOthers, the castaway
  * sheet's read), so nothing past the episode you've seen. A row a game: its night in its own words ("sam had the night", "jordan's
  * pick went home"), who leads; it opens to everyone's standing. A game you could still join says so; joining is above, with the

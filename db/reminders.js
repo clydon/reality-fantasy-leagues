@@ -41,6 +41,7 @@ const { loadSeasons, isSeasonLive } = require("./season-clock.js");
 const { seasonTail } = require("../src/lib/game/season-name.js");
 const SheetDues = require("./sheet-dues.js");
 const { finalResultsAt } = require("../src/lib/game/final-results.js");
+const { sayOf, who } = require("./job-log.js");
 
 const HOUR = 60 * 60 * 1000;
 // Checked nearest-first: inside 2 hours is the "2h" reminder even if the 24h one never went out (the
@@ -137,7 +138,7 @@ async function remindKickoff(pool, leagues, now, opts) {
           key: `kickoff:${league.id}:${game.number}`,
           seasonId: game.season_id,
         };
-        console.log(`[reminders] ${opts.dry ? "(dry) " : ""}kickoff: ${league.name}, ${seat.user_id}: ${words.title} · ${words.body}`);
+        sayOf(`[reminders] ${opts.dry ? "(dry) " : ""}kickoff: ${league.name}, ${seat.user_id}: ${words.title} · ${words.body}`);
         if (!opts.dry) await sendPush(pool, [seat.user_id], "reminder", words, { seasonId: game.season_id });
         sent++;
       }
@@ -182,7 +183,7 @@ async function openDrafts(pool, now, opts) {
     }
     if (!state) continue;
     const { rows: ss } = await pool.query("SELECT ss.id, sh.kind FROM show_seasons ss JOIN shows sh ON sh.id = ss.show_id WHERE sh.slug = $1 AND ss.season_number::text = $2", [state.settings.showId, String(state.settings.wikiSeason)]);
-    sent += await sendOpened(pool, state, { id, name, seasonId: ss[0]?.id ?? null, sport: ss[0]?.kind === "sport" }, { dry: opts.dry, log: (l) => console.log(`[reminders] ${opts.dry ? "(dry) " : ""}draft open: ${l}`) });
+    sent += await sendOpened(pool, state, { id, name, seasonId: ss[0]?.id ?? null, sport: ss[0]?.kind === "sport" }, { dry: opts.dry, log: (l) => sayOf(`[reminders] ${opts.dry ? "(dry) " : ""}draft open: ${l}`) });
   }
   return sent;
 }
@@ -238,7 +239,7 @@ async function remindTwist(pool, league, seasons, now, opts) {
       spoils: it.episode - 1,
       safe: { title: `${w.label}: a move is waiting`, body: `${league.name} · watch ${w.ep} ${it.episode - 1} first` },
     };
-    console.log(`[reminders] ${opts.dry ? "(dry) " : ""}${m.user_id} -- ${words.title}: ${words.body}`);
+    sayOf(`[reminders] ${opts.dry ? "(dry) " : ""}${m.user_id} -- ${words.title}: ${words.body}`);
     if (!opts.dry) await sendPush(pool, [m.user_id], "reminder", words, { seasonId: season.id });
     sent++;
   }
@@ -492,7 +493,7 @@ async function remindSheets(pool, leagues, seasons, now, opts, queue) {
   for (const userId of new Set(seats.map((s) => s.user_id))) {
     const mine = due.filter((d) => seats.some((s) => s.user_id === userId && s.league_id === d.league.id));
     // One person's that can't be read costs nobody else theirs; nothing's written down for them, so the next hour tries again.
-    const items = await Promise.resolve(read(userId, mine.map((d) => ({ leagueId: d.league.id, name: d.league.name, seasonId: d.season.id })), new Map(mine.map((d) => [d.league.id, d.league.state])), now)).catch((e) => (leftOut(`${userId}'s questions and calls couldn't be read: ${e.message}`), []));
+    const items = await Promise.resolve(read(userId, mine.map((d) => ({ leagueId: d.league.id, name: d.league.name, seasonId: d.season.id })), new Map(mine.map((d) => [d.league.id, d.league.state])), now)).catch((e) => (leftOut(`${who(userId)}'s questions and calls couldn't be read: ${e.message}`), []));
     for (const it of items) {
       const d = mine.find((x) => x.league.id === it.leagueId);
       if (!d || it.late || it.nextLock || (it.episode != null && it.episode !== d.episode)) continue;
@@ -540,7 +541,7 @@ async function sendOne(pool, r, now, opts) {
   // The bell drops it once that episode has locked for them (notify-prefs.ts readNotes): "before" ones once it airs or they've
   // watched it, an "aired" one once they've watched it.
   const full = { ...message, key: `remind:${r.season.id}:${r.episode}:${r.window === "late" ? "aired" : "before"}:${r.window}`, seasonId: r.season.id };
-  console.log(`[reminders] ${opts.dry ? "(dry) " : ""}${r.userId} -- ${full.title}: ${full.body}`);
+  sayOf(`[reminders] ${opts.dry ? "(dry) " : ""}${r.userId} -- ${full.title}: ${full.body}`);
   // In the reader's own time zone: the app's "by 8 PM tonight" is the push's.
   if (!opts.dry) await sendPush(pool, [r.userId], "reminder", (reader) => ({ ...full, ...say(reader.tz) }), { seasonId: r.season.id });
   return 1;
@@ -554,7 +555,7 @@ async function sendQueued(pool, queue, now, opts) {
     try {
       sent += await sendOne(pool, r, now, opts);
     } catch (e) {
-      console.error(`[reminders] ${r.userId} on season ${r.season.id}:`, e.message);
+      console.error(`[reminders] ${who(r.userId)} on season ${r.season.id}:`, e.message);
     }
   }
   return sent;

@@ -4,7 +4,7 @@ import { coversFact, type FactStatus } from "@/lib/game/fact-status";
 import { seasonFormat } from "@db/season-rule-changes.js";
 import type { Pool, PoolClient } from "pg";
 import { isUuid, type SessionUser } from "./auth-helpers";
-import { settleNow } from "./community-results";
+import { placedBy, settleNow, turnExits } from "./community-results";
 import { pool, HttpError } from "./db";
 import { byNewest, deskLines, logDesk, readable, type DeskLine } from "./desk";
 import { syncSeasonLeagues } from "./season-decisions";
@@ -177,6 +177,7 @@ export async function decideFact(user: SessionUser, id: string, body: { decide?:
   const fact = await deskFact(id);
   const { rows } = await pool.query("SELECT status, fact_status, locked_at, locked_by, applied, decided_at, decided_by, kind FROM season_decisions WHERE id = $1", [id]);
   const before: Before = rows[0];
+  const who = await placedBy(pool, [id]);
   const lockSql = "locked_at = now(), locked_by = $2, decided_at = clock_timestamp(), decided_by = $2";
   let text: string;
   let flagsTo: "kept" | "upheld" | null = null;
@@ -229,6 +230,7 @@ export async function decideFact(user: SessionUser, id: string, body: { decide?:
   if (flagsTo) await pool.query("UPDATE fact_disputes SET status = $2, settled_at = now() WHERE decision_id = $1 AND status = 'open'", [id, flagsTo]);
   const changeId = await logDesk(pool, { entity: "fact", entityId: id, action: body.reopen ? "reopen" : body.edit ? "edit" : "decide", text, before, undo: { type: "fact", before }, userId: user.id });
   if (body.reopen === true) await settleNow(fact.season.id, fact.episode);
+  await turnExits(fact.season.id, [...new Set([...who, ...(await placedBy(pool, [id]))])]);
   await syncSeasonLeagues(fact.season.id, user.id);
   // The change's id, for a toast's Undo (an episode's page decides from its rows).
   return { ...(await deskFact(id)), changeId };
@@ -236,8 +238,10 @@ export async function decideFact(user: SessionUser, id: string, body: { decide?:
 
 /** Puts a fact back the way it was before the desk's change (History's Undo), then every league follows. */
 export async function restoreFact(id: string, before: Before, userId: string): Promise<void> {
+  const who = await placedBy(pool, [id]);
   const at = await putBack(id, before);
   if (!before.locked_at && before.fact_status) await settleNow(at.season_id, at.episode_number);
+  await turnExits(at.season_id, [...new Set([...who, ...(await placedBy(pool, [id]))])]);
   await syncSeasonLeagues(at.season_id, userId);
 }
 
@@ -245,6 +249,8 @@ export async function restoreFact(id: string, before: Before, userId: string): P
 export async function restoreFacts(list: { id: string; before: Before }[], userId: string, opts: { quiet?: boolean } = {}): Promise<void> {
   const settled = new Map<string, { season_id: string; episode_number: number }>();
   let season: string | null = null;
+  const ids = list.map((x) => x.id);
+  const who = await placedBy(pool, ids);
   for (const { id, before } of list) {
     const at = await putBack(id, before).catch((e) => (e instanceof HttpError && e.status === 404 ? null : Promise.reject(e)));
     if (!at) continue;
@@ -252,7 +258,9 @@ export async function restoreFacts(list: { id: string; before: Before }[], userI
     if (!before.locked_at && before.fact_status) settled.set(`${at.season_id}:${at.episode_number}`, at);
   }
   for (const at of settled.values()) await settleNow(at.season_id, at.episode_number);
-  if (season) await syncSeasonLeagues(season, userId, { quiet: opts.quiet });
+  if (!season) return;
+  await turnExits(season, [...new Set([...who, ...(await placedBy(pool, ids))])]);
+  await syncSeasonLeagues(season, userId, { quiet: opts.quiet });
 }
 
 /** One result as a fix found it, whole, in the caller's transaction (results-check.ts restoreFix): when it was decided too, which isn't when the fix

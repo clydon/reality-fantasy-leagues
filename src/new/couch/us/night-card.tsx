@@ -9,14 +9,15 @@ import { Seat } from "./seat";
 // A night we watch together (docs/design-round/league-games-spec.md, 8): its picture with the hour on it, who's in, and I'm in, at the head of What's on; while
 // it's on, who's watching and the way to it, first on the page. It's handed its picture whole: a league's is two teams' colours meeting, a show's is its own.
 
+const PICTURE = "nd-press block w-full text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground";
 export interface NightPerson {
   id: string;
   name: string;
   you?: boolean;
 }
-/** `label`, `href`: the picture opens it. `says`: who's in, or watching, in words. `onIn`: in, or not after all; `watch`: while it's on, instead, and
+/** `label`: what it is, for somebody who hears it; the picture opens it, at `href` or by `onOpen`. `says`: who's in, or watching, in words. `onIn`: in, or not after all; `watch`: while it's on, instead, and
  *  `must`: nothing else on the page is asked for, so that's its yellow. */
-export function NightCard({ id, art, label, href, people, says, mine, onIn, watch, must }: { id: string; art: ReactNode; label: string; href: string; people: NightPerson[]; says: string; mine: boolean; onIn: () => void; watch?: () => void; must?: boolean }) {
+export function NightCard({ id, art, label, href, onOpen, people, says, mine, onIn, watch, must }: { id: string; art: ReactNode; label: string; href?: string; onOpen?: () => void; people: NightPerson[]; says: string; mine: boolean; onIn: () => void; watch?: () => void; must?: boolean }) {
   const who = (
     <span className="flex min-w-0 flex-1 items-center gap-2">
       {people.slice(0, people.length > 4 ? 3 : 4).map((p) => (
@@ -29,9 +30,15 @@ export function NightCard({ id, art, label, href, people, says, mine, onIn, watc
   );
   return (
     <article data-night={id} data-state={watch ? "on" : "before"} className="overflow-hidden rounded-[4px] bg-card">
-      <NavLink href={href} aria-label={label} className="nd-press block w-full focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground">
-        {art}
-      </NavLink>
+      {href ? (
+        <NavLink href={href} aria-label={label} className={PICTURE}>
+          {art}
+        </NavLink>
+      ) : (
+        <button type="button" data-night-open aria-label={label} onClick={onOpen} className={PICTURE}>
+          {art}
+        </button>
+      )}
       {watch ? (
         <div className="px-3.5 pb-3.5 pt-3">
           {says && <span className="mb-3 flex min-h-8 items-center">{who}</span>}

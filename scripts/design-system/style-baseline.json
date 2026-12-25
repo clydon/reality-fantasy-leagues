@@ -523,11 +523,6 @@
       "count": 8
     }
   },
-  "src/new/show/board.tsx": {
-    "design-system/waited-write": {
-      "count": 1
-    }
-  },
   "src/new/show/calls.tsx": {
     "design-system/no-hand-typed-size": {
       "count": 6

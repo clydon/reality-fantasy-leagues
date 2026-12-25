@@ -139,8 +139,7 @@ function check(ok, what, detail = "") {
       closers.push(b.close);
       const { page } = b;
       await page.goto(`${BASE}/show/${sid}/games`, { waitUntil: "load" });
-      await page.locator("[data-start-row]").waitFor();
-      await page.locator("[data-start-row]").click();
+      await require("./show-tab").start(page);
       // Start a game (docs/PLAN-start-a-game-redo.md B1): a game's screen offers the season's stages as lengths; "From the merge"
       // starts when Merged does and runs to the season's end.
       await page.locator("[data-gallery=gallery]").waitFor({ timeout: 60000 });

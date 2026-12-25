@@ -179,6 +179,8 @@ export type Answer = {
   person?: { name: string; number: string | null };
   /** What it answers, for the door's card where the chip's label alone doesn't say ("Total points", "Most passing yards"). */
   about?: string;
+  /** Whose answer to it came late ("Riley, late"): last on its line, after your own. */
+  late?: string;
   /** A total's progress toward its line at your moment (the door's bar: lane 6 part 29, live-line's expander); an Under's is the room
    *  it has left (lane 6 part 30). */
   toward?: { now: number; line: number; under?: boolean };

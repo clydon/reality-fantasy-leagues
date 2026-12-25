@@ -26,7 +26,7 @@ import { liveResultsRead, liveResultsVersion, type LiveSeen, type LiveView } fro
 import { lookAgain, type HeldBy } from "@/lib/game/said";
 import { firstAfter, roomVersion, signTicket, type NightNext, type NightStart } from "./night";
 import { inNight, nightHeld, nightLines, type NightRow } from "./said";
-import { writeLine } from "./said-write";
+import { sayOnce, takeBackSent } from "./said-once";
 import { DEFAULT_RUNTIME_MIN, latestAired, seasonSchedules, upNext, type SeasonSchedule } from "./schedule";
 import { seasonHeaders, type SeasonHeader } from "./show-space";
 import { planById, inPlan, type PlanHow, type WatchPlan } from "./watch-plans";
@@ -452,7 +452,8 @@ export async function sayAt(
   seasonId: string,
   couchId: string | null,
   nIn: unknown,
-  body: { at?: unknown; kind?: unknown; text?: unknown; gif?: unknown },
+  /** `key`: the phone's own for this line, the same however often it's sent (said-once.ts). */
+  body: { at?: unknown; kind?: unknown; text?: unknown; gif?: unknown; key?: unknown },
   src: GifSource | null,
   now = new Date()
 ): Promise<Reaction> {
@@ -485,8 +486,8 @@ export async function sayAt(
     [user.id, seasonId, n]
   );
   if (counts[0].burst >= BURST_MAX) throw new HttpError(429, "Slow down a little");
-  if (counts[0].total >= PER_EPISODE_MAX) throw new HttpError(429, "That's a lot for one episode");
-  const line = await writeLine(pool, {
+  if (counts[0].total >= PER_EPISODE_MAX) throw new HttpError(409, "That's a lot for one episode");
+  const { line } = await sayOnce({
     user: user as SessionUser & { username?: string | null },
     // "What you say stays yours": on no couch at all.
     couchId: ctx.couch && !(await keepsTo(user.id, seasonId)) ? ctx.couch : null,
@@ -497,7 +498,7 @@ export async function sayAt(
     // A GIF's words are "GIF", as in Chat, for whatever reads only words.
     text: text ?? "GIF",
     gif,
-  });
+  }, body.key);
   return asReaction({ id: line.id, runtime_ms: line.at_ms!, user_id: line.user_id, name: line.author_name, kind, text, gif: line.gif }, user.id);
 }
 
@@ -690,10 +691,14 @@ export async function couchOnNow(user: SessionUser, couchId: string, now = new D
   };
 }
 
-/** Take back something you said at a moment. */
-export async function unsay(user: SessionUser, seasonId: string, nIn: unknown, reactionId: string): Promise<{ ok: true }> {
+/** Take back something you said at a moment. `sent`: by the key it was sent under, which may never have got here (said-once.ts). */
+export async function unsay(user: SessionUser, seasonId: string, nIn: unknown, reactionId: string, sent = false): Promise<{ ok: true }> {
   const n = episodeNumber(nIn);
   if (!isUuid(seasonId) || !isUuid(reactionId)) throw new HttpError(404, "Not found");
+  if (sent) {
+    await takeBackSent(user.id, reactionId, (db, line) => db.query("DELETE FROM chat_messages WHERE id = $1 AND user_id = $2", [line, user.id]));
+    return { ok: true };
+  }
   // Where it was kept before 0510 too: that's copied over once the new code is live, and would bring back one taken back in between.
   const { rowCount } = await pool.query(
     `WITH was AS (DELETE FROM watch_reactions WHERE id = $1 AND user_id = $2)

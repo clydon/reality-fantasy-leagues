@@ -57,7 +57,7 @@ export async function stageRead(user: SessionUser, seasonId: string, couchId: st
   if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
   const { n, couch, aired } = await watchAccess(user, seasonId, couchId, nIn, now);
   const at = Math.min(msParam(q.at), aired);
-  const book = await scoreBook(seasonId);
+  const book = await scoreBook(seasonId, n);
   if (!book || !book.blocks) throw new HttpError(409, "This show has no rulebook to score it by yet");
   const e = entryShapes(book.blocks as never).segments.flatMap((s) => s.entries).find((x) => x.key === q.entry);
   if (!e) throw new HttpError(404, "That isn't one of the episode's stages");
@@ -101,7 +101,7 @@ export async function coveredRead(user: SessionUser, seasonId: string, couchId: 
   const v = await viewOf(user.id, seasonId, n, couch, true);
   let found: Omit<CoveredRead, "usual"> | null = null;
   if (RESEARCH_ITEM.test(resultId)) {
-    const book = await scoreBook(seasonId);
+    const book = await scoreBook(seasonId, n);
     if (v.research?.length && book?.blocks) {
       const placeOf = placesOf(entryShapes(book.blocks as never), book.aliases as never, waysOf(book));
       // Where an untimed one sits is the poll's to say (the segment's end; here the episode's end is taken as your moment, so it

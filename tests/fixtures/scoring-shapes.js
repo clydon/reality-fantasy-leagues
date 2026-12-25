@@ -832,8 +832,13 @@ function league(S, G, T, spec, own, o = {}) {
   for (let n = 1; n <= 7; n++) {
     const ep = s.episodes.find((e) => e.number === n);
     for (const [type, cid, units] of MOMENTS[n]) ep.scoringEvents.push({ id: `m${n}-${type}-${cid}`, type, castawayId: cid, ...(units ? { units } : {}) });
-    for (const [cid, method, votes] of EXITS[n]) S.EpisodeLogic.addElimination(s, ep.id, cid, method, votes);
-    if (!EXITS[n].length) ep.noExit = true;
+    // Another season's exits (o.exits), and who comes back in an episode (o.back: before its exits, or after for one who goes in it first).
+    const exits = o.exits ? o.exits[n] || [] : EXITS[n];
+    const back = (o.back || {})[n] || [];
+    const returns = back.map((cid) => S.EpisodeLogic.addReturn(s, ep.id, cid));
+    for (const [cid, method, votes] of exits) S.EpisodeLogic.addElimination(s, ep.id, cid, method, votes);
+    back.forEach((cid, i) => returns[i] || S.EpisodeLogic.addReturn(s, ep.id, cid));
+    if (!exits.length) ep.noExit = true;
     if (o.pick) {
       const picks = { ...mine(POOL_PICKS[n]), ...mine((o.picks || {})[n]) };
       // C5: a pick of several each episode carries its second person as `more` (o.more), a pool's as its second pick.
@@ -1068,7 +1073,7 @@ function engineAt(ref) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rfl-shapes-"));
   const tar = path.join(dir, "game.tar");
   const has = (p) => { try { execFileSync("git", ["cat-file", "-e", `${ref}:${p}`], { cwd, stdio: "ignore" }); return true; } catch { return false; } };
-  const paths = ["src/lib/game", "src/lib/sports", "src/lib/stats"].filter((p) => p === "src/lib/game" || has(p));
+  const paths = ["src/lib/game", "src/lib/sports", "src/lib/stats", "src/new/show/record/moments.ts"].filter((p) => p === "src/lib/game" || has(p));
   fs.writeFileSync(tar, execFileSync("git", ["archive", "--format=tar", ref, ...paths], { cwd, maxBuffer: 1 << 28 }));
   execFileSync("tar", ["-xf", "game.tar"], { cwd: dir });
   return { ...engine(dir), done: () => fs.rmSync(dir, { recursive: true, force: true }) };
@@ -1084,7 +1089,7 @@ function apart(x, y, at = "", out = []) {
   return out;
 }
 
-module.exports = { CTX, SEATS, shapes, league, readOf, readAll, hash, engine, RECORD: path.join(__dirname, "scoring-shapes.json") };
+module.exports = { CTX, SEATS, EXITS, shapes, league, readOf, readAll, hash, engine, RECORD: path.join(__dirname, "scoring-shapes.json") };
 
 if (require.main === module) {
   const args = process.argv.slice(2).filter((a) => !a.startsWith("--ref="));

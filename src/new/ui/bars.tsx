@@ -33,6 +33,8 @@ export function Avatar({ id, name, size = 34, colour, bot }: { id: string; name:
   // and its name plate agree (the e3-fast review: the Fan and the Forgetter one orange in the reveal's table).
   const look = useLookOrNull();
   const [broken, setBroken] = useState<number | null>(null);
+  // Never seen on this phone, and no signal to fetch it with: their colour alone, not a browser's broken picture.
+  const [missing, setMissing] = useState<string | null>(null);
   // A computer player (E1): Fluent's robot on a quiet tile, never an initial or an animal that reads as a person's (ui/bot-seats.ts).
   if (bot || isBotSeat(id))
     return (
@@ -59,9 +61,9 @@ export function Avatar({ id, name, size = 34, colour, bot }: { id: string; name:
       aria-hidden
     >
       {/* Under a picture, its colour alone while it loads: never a letter that reads as the face. */}
-      {picture != null ? null : seed ? (
+      {picture != null || (seed && missing === seed) ? null : seed ? (
         // eslint-disable-next-line @next/next/no-img-element -- a face drawn here from its seed (a data URL), nothing fetched
-        <img src={faceUri(seed)} alt="" draggable={false} className="absolute inset-0 size-full" />
+        <img src={faceUri(seed)} alt="" draggable={false} onError={() => setMissing(seed)} className="absolute inset-0 size-full" />
       ) : (
         letter
       )}

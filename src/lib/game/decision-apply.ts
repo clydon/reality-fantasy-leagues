@@ -1,5 +1,6 @@
 import StateLogic from "./state-logic.js";
 import type { LeagueState } from "./types";
+import { isReturn } from "./stints.js";
 
 // One accepted season decision (db/migrations/0019) applied to, or taken off, a league's state. Pure, so the
 // classic sync (src/lib/server/season-decisions.ts, which keeps the ledger) and the new design's stats
@@ -32,6 +33,8 @@ export interface LedgerDetail {
   eventId?: string;
   /** The league already had this result, so undoing the decision leaves it alone. */
   preexisting?: boolean;
+  /** It put someone who'd left back in the game (docs/PLAN-returns.md). */
+  returned?: true;
 }
 
 /** What applying a decision reads of it (the ledger's id and when it was decided aside). */
@@ -63,16 +66,14 @@ export function applyDecision(state: LeagueState, d: DecisionFact, cast: CastRef
 
   if (d.kind === "elimination") {
     const method = d.applied?.method || d.method;
-    if (castaway.status === "eliminated") {
-      if ((ep.events || []).some((e) => e.castawayId === castaway.id)) {
-        // Already there (entered by hand, say): still take a jury count it doesn't have yet.
-        const ev = ep.events.find((e) => e.castawayId === castaway.id);
-        if (ev && ev.juryVotes == null && d.jury_votes != null) StateLogic.setJuryVotes(state, ep.id, castaway.id, d.jury_votes);
-        return { detail: { ...base, preexisting: true } };
-      }
-      return { skip: "already eliminated in a different episode in this league" };
+    const ev = (ep.events || []).find((e) => e.castawayId === castaway.id);
+    if (ev) {
+      // Already there (entered by hand, say): still take a jury count it doesn't have yet.
+      if (ev.juryVotes == null && d.jury_votes != null) StateLogic.setJuryVotes(state, ep.id, castaway.id, d.jury_votes);
+      return { detail: { ...base, preexisting: true } };
     }
-    StateLogic.addElimination(state, ep.id, castaway.id, method, d.jury_votes);
+    // Out already, and nothing says they came back between the two.
+    if (!StateLogic.addElimination(state, ep.id, castaway.id, method, d.jury_votes)) return { skip: "already eliminated in a different episode in this league" };
     return { detail: base };
   }
   if (d.kind === "event") {
@@ -81,11 +82,19 @@ export function applyDecision(state: LeagueState, d: DecisionFact, cast: CastRef
     if (existing) {
       // Already there (entered by hand, say): still take a count it doesn't have yet.
       if (existing.units == null && unitsOf(d) != null) StateLogic.ActiveRosterLogic.setEventUnits(state, ep.id, existing.id, unitsOf(d));
+      if (isReturn(type)) StateLogic.addReturn(state, ep.id, castaway.id);
       return { detail: { ...base, eventType: type, eventId: existing.id, preexisting: true } };
+    }
+    // Somebody who'd left is back in the game, whether or not this league's rules score the moment that says so.
+    const returned = isReturn(type) ? { returned: true as const } : {};
+    if (isReturn(type)) {
+      const had = (ep.returns ?? []).some((r) => r.castawayId === castaway.id);
+      if (!StateLogic.addReturn(state, ep.id, castaway.id)) return { skip: "came back without having left" };
+      if (!StateLogic.formatOf(state).events.some((e) => e.id === type)) return { detail: { ...base, eventType: type, ...(had ? { preexisting: true } : returned) } };
     }
     const ev = StateLogic.ActiveRosterLogic.addEvent(state, ep.id, type, castaway.id, unitsOf(d));
     if (!ev) return { skip: `"${type}" isn't a recognized scoring event` };
-    return { detail: { ...base, eventType: type, eventId: ev.id } };
+    return { detail: { ...base, eventType: type, eventId: ev.id, ...returned } };
   }
   if (d.kind === "group") {
     // `applied.method` can legitimately be "" (corrected to "no group"), so it's checked for presence
@@ -127,6 +136,7 @@ export function undoDetail(state: LeagueState, detail: LedgerDetail) {
     }
   } else if (detail.kind === "event") {
     if (detail.eventId) StateLogic.removeScoringEvent(state, ep.id, detail.eventId);
+    if (detail.returned) StateLogic.removeReturn(state, ep.id, detail.castawayId);
   } else if (detail.kind === "role") {
     StateLogic.removeRole(state, ep.id, detail.castawayId);
   } else if (detail.kind === "group") {
@@ -138,6 +148,47 @@ export function undoDetail(state: LeagueState, detail: LedgerDetail) {
   } else {
     StateLogic.removeExiled(state, ep.id, detail.castawayId);
   }
+}
+
+/** One of somebody's exits or returns lifted out of a league while the results around it are put right, as it was. */
+export interface Lifted {
+  detail: LedgerDetail;
+  /** An exit's own record and its place in the night's. */
+  ev: LeagueState["episodes"][number]["events"][number] | null;
+  at: number;
+}
+
+/**
+ * Takes somebody's exits and returns (a return's moment stays where it is) out of a league, to go back in turn with whatever has changed
+ * among them (putBack): one put right can leave the ones after it standing on nothing, or on something else.
+ */
+export function lift(state: LeagueState, details: LedgerDetail[]): Lifted[] {
+  const out: Lifted[] = [];
+  for (const detail of [...details].sort((a, b) => b.episodeNumber - a.episodeNumber)) {
+    const ep = state.episodes.find((e) => e.number === detail.episodeNumber);
+    if (!ep) continue;
+    const at = detail.kind === "elimination" ? ep.events.findIndex((e) => e.castawayId === detail.castawayId) : -1;
+    if (detail.kind === "elimination" ? at < 0 : !(ep.returns ?? []).some((r) => r.castawayId === detail.castawayId)) continue;
+    out.push({ detail, ev: at < 0 ? null : ep.events[at], at });
+    if (at < 0) StateLogic.removeReturn(state, ep.id, detail.castawayId);
+    else StateLogic.removeElimination(state, ep.id, detail.castawayId);
+  }
+  return out;
+}
+
+/** One lifted result back where it was; false when nothing it stood on is there any more, and then it (a return's moment too) is out. */
+export function putBack(state: LeagueState, x: Lifted): boolean {
+  const ep = state.episodes.find((e) => e.number === x.detail.episodeNumber)!;
+  if (!x.ev) {
+    if (StateLogic.addReturn(state, ep.id, x.detail.castawayId)) return true;
+    undoDetail(state, x.detail);
+    return false;
+  }
+  if (!StateLogic.addElimination(state, ep.id, x.detail.castawayId, x.ev.method, x.ev.juryVotes)) return false;
+  ep.events.pop();
+  ep.events.splice(Math.min(x.at, ep.events.length), 0, x.ev);
+  StateLogic.StintLogic.settle(state);
+  return true;
 }
 
 /** One result in a league's episode that no season decision gave it or found there (its own: a commissioner's, classic's). */
@@ -185,21 +236,37 @@ export function removeOwn(state: LeagueState, n: number, own: OwnResult) {
   undoDetail(state, { episodeNumber: n, castawayId: own.castawayId, kind: own.kind, eventType: own.eventType, eventId: own.eventId });
 }
 
+/** Where an exit ranks within its night (BACKLOG 116): the engine's (StintLogic.finishRank). */
+export const finishRank = (state: LeagueState) => StateLogic.StintLogic.finishRank(state);
+
+type Dated = Pick<DecisionRow, "episode_number" | "kind" | "event_type" | "castaway_name" | "applied">;
+/** Whether a result says someone came back into the game. */
+export const isReturnRow = (d: Pick<DecisionRow, "kind" | "event_type" | "applied">) => d.kind === "event" && isReturn(d.applied?.eventType || d.event_type);
+
 /**
- * BACKLOG 116 (PLAYTEST-REPORT finding 17): where an exit ranks within its night, so a finale's places follow how each finished, not
- * the order research named them in (the bot names the winner first: Dancing with the Stars' winner finished 5th). Anyone knocked out
- * first (0: an exit that isn't one of the format's endgame exits, Survivor's fire-making loser among them), then the endgame exits in
- * the format's order (its lists run lowest place first: "Fifth place" … "Runner-up"), the winner above them all wherever it's listed.
+ * Results in the order they're applied: episode by episode, who went home before everything else (placements count up in the order
+ * they're applied), as given where two are the same. Somebody's return comes before the night's exits, since they can come back and go
+ * the same night; somebody who went into the night in goes first, and their return follows their exit. `out`: who was out before the
+ * first of these, where they aren't the whole season's.
  */
-export function finishRank(state: LeagueState): (method: string | null | undefined) => number {
-  const f = StateLogic.formatOf(state);
-  const endgame: string[] = f.endgameExitMethods ?? [];
-  const winner = f.winnerExitMethod ?? null;
-  return (method) => {
-    if (!method) return 0;
-    if (winner != null && method === winner) return endgame.length + 1;
-    return endgame.indexOf(method) + 1;
-  };
+export function inTurn<T extends Dated>(rows: T[], out: Iterable<string> = []): T[] {
+  const who = (d: T) => (d.applied?.castawayName || d.castaway_name).toLowerCase();
+  const rank = (d: T) => (d.kind === "elimination" ? 0 : 1);
+  const sorted = [...rows].sort((a, b) => a.episode_number - b.episode_number || rank(a) - rank(b));
+  if (!sorted.some(isReturnRow)) return sorted;
+  const gone = new Set([...out].map((n) => n.toLowerCase()));
+  const nights = new Map<number, T[]>();
+  for (const d of sorted) nights.set(d.episode_number, [...(nights.get(d.episode_number) ?? []), d]);
+  return [...nights.values()].flatMap((night) => {
+    const back = night.filter(isReturnRow);
+    const first = back.filter((d) => gone.has(who(d)));
+    const later = back.filter((d) => !first.includes(d));
+    const exits = night.filter((d) => d.kind === "elimination");
+    for (const d of first) gone.delete(who(d));
+    for (const d of exits) gone.add(who(d));
+    for (const d of later) gone.delete(who(d));
+    return [...first, ...exits, ...later, ...night.filter((d) => d.kind !== "elimination" && !isReturnRow(d))];
+  });
 }
 
 // Placement is "order of elimination", and addElimination hands out the next number -- so a season
@@ -213,6 +280,12 @@ export function finishRank(state: LeagueState): (method: string | null | undefin
 // would otherwise come after the night's others. Those castaways take the night's places they hold, and its list of exits,
 // in that order; anyone else out that night (a league's own result) keeps theirs.
 export function orderPlacementsByEpisode(state: LeagueState, within?: Map<number, string[]>) {
+  placeByEpisode(state, within);
+  // Where somebody's come back, everyone's place is worked out from the nights as they now stand (StintLogic).
+  StateLogic.StintLogic.settle(state);
+}
+
+function placeByEpisode(state: LeagueState, within?: Map<number, string[]>) {
   const epNumber = new Map(state.episodes.map((e) => [e.id, e.number]));
   const out = state.castaways.filter((c) => c.status === "eliminated" && typeof c.placementOrder === "number");
   const finish = finishRank(state);

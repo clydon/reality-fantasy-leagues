@@ -5,6 +5,7 @@ import { undoResults } from "@/lib/game/results-changes";
 import type { LeagueState } from "@/lib/game/types";
 import type { ChangeUndo, GameUndo, MemberUndo, Tier } from "./change-log";
 import { isSuperAdminUser, type SessionUser } from "./auth-helpers";
+import { EVERYTHING, seenThrough } from "./guard";
 import { withdrawResults } from "./community-results";
 import { requireCouch } from "./couches";
 import { anyLockedDown, FROZEN, FROZEN_FIELDS, setLockFlags, setQuestions } from "./backstage-games";
@@ -158,7 +159,9 @@ export async function changesFor(user: SessionUser, seasonId: string, couchId: s
   const names = new Map([...here, ...gone].map((g) => [g.leagueId, g.name]));
   const latest = await latestResults(ids);
   const batches = new Map<string, ChangeRow[]>();
-  for (const r of rows) batches.set(r.batch, [...(batches.get(r.batch) ?? []), r]);
+  // (Points changed on something the show only sprang later is news from that episode: game-points.ts pointsSave.)
+  const seen = rows.some((r) => r.kind === "rules.points" && r.episode !== null) ? await seenThrough(user.id, seasonId) : EVERYTHING;
+  for (const r of rows) if (r.kind !== "rules.points" || (r.episode ?? 0) <= seen) batches.set(r.batch, [...(batches.get(r.batch) ?? []), r]);
   return { lines: [...batches.values()].map((b) => lineOf(b, names, runs, latest, user.id, commissions)), runs: runs.size > 0 };
 }
 

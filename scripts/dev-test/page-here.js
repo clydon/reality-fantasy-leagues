@@ -62,7 +62,10 @@ const NEXT = {
 
 /** Where the live view's opened from: its own small module since release 5.13, the view itself before. */
 const LIVE = /function SportLivePage/.test(fs.readFileSync(path.join(ROOT, "src/new/sports/live-open.tsx"), "utf8")) ? "live-open" : "live-view";
+/** What keeps a tap till it's sent (since 5.20): the app's layout mounts it, and without it nothing's said or answered in a watch along. */
+const OUTBOX = fs.existsSync(path.join(ROOT, "src/new/outbox.ts"));
 const ENTRY = `
+  ${OUTBOX ? 'import { OutboxHost } from "@/new/outbox";' : ""}
   import { createRoot } from "react-dom/client";
   import { Suspense, useEffect, useState } from "react";
   import { usePathname, useSearchParams } from "next/navigation";
@@ -110,7 +113,7 @@ const ENTRY = `
     [/^\\/games$/, () => <GamesPage />],
     [/^\\/settings$/, () => <YouScreen />],
     [/^\\/desk(?:\\/([a-z-]+))?$/, (m) => <DeskScreen tab={m[1] ?? "inbox"} item={null} />],
-    [/^\\/desk\\/(show|season|person|couch|game)\\/([^/]+)(?:\\/([a-z-]+))?$/, (m) => <DeskScreen tab={null} item={{ kind: m[1], id: m[2], sub: m[1] === "season" ? m[3] : undefined, showPage: m[1] === "show" ? m[3] : undefined, visits: m[3] === "visits" }} />],
+    [/^\\/desk\\/(show|season|person|couch|game|rulebook|report|fact|castaway)\\/([^/]+)(?:\\/([a-z-]+))?$/, (m) => <DeskScreen tab={null} item={{ kind: m[1], id: m[2], sub: m[1] === "season" ? m[3] : undefined, showPage: m[1] === "show" ? m[3] : undefined, visits: m[3] === "visits" }} />],
     [/^\\/show\\/([^/]+)\\/scoring$/, (m) => <ScoringScreen seasonId={m[1]} />],
     [/^\\/show\\/([^/]+)\\/waivers$/, (m) => <WaiversScreen seasonId={m[1]} />],
     [/^\\/show\\/([^/]+)\\/(draft|blind)$/, (m) => <DraftScreen seasonId={m[1]} kind={m[2] === "draft" ? "snake" : "blind"} />],
@@ -149,6 +152,7 @@ const ENTRY = `
   createRoot(document.getElementById("root")).render(
     <QueryProvider><MotionProvider><NewShell><App>{(me) => (
       <SessionProvider me={me}><KeptReads who={me.id} hidden={me.face?.hidden ?? null}>
+        ${OUTBOX ? "<OutboxHost who={me.id} />" : ""}
         <Suspense fallback={null}><Page /></Suspense>
         <CouchSheets /><WatchingSheets /><ShowOptionsHost /><SportsSheets />
         <Suspense fallback={null}><SportLivePage /></Suspense>

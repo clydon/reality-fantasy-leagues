@@ -361,7 +361,7 @@ async function makeCopy(g: Read, e: ChangePlanEntry): Promise<boolean> {
   const { stageContext } = await import("./engine-lab");
   // A13: what research writes (trivia) and how reliably it says an episode fact can change once the game is on; it was checked on
   // them when it started, so a copy made mid-season isn't refused for either.
-  const ctx = { ...(await stageContext(g.season.id, g.couchId)), trivia: undefined, facts: undefined };
+  const ctx = { ...(await stageContext(g.season.id, g.couchId, Infinity)), trivia: undefined, facts: undefined };
   const t = e.trigger as StageTrigger;
   const name = `${g.name} · ${st.name || "Stage"}${(e.copy ?? 1) > 1 ? ` ${e.copy}` : ""}`;
   let made: string | null = null;

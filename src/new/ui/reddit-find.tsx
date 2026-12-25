@@ -1,5 +1,6 @@
 "use client";
 
+import { NO_SIGNAL, noSignal } from "../outbox";
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft } from "lucide-react";
 import { isNear, whoGets } from "@/lib/reddit-added";
@@ -57,7 +58,7 @@ export function FindThread({ finder, have, dotOf, onBack, onAdded }: { finder: F
             if (link && r.threads[0]) setPicked(r.threads[0]);
             setFound({ q, ...r });
           },
-          () => live && setFound({ q, threads: [], why: "Reddit didn't answer. Try again in a moment." })
+          (e) => live && setFound({ q, threads: [], why: noSignal(e) ? NO_SIGNAL : "Reddit didn't answer. Try again in a moment." })
         ),
       q ? 450 : 0
     );

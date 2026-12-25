@@ -61,7 +61,7 @@ async function session(fx, user = "zt_nd_jordan") {
   };
   const openSheet = async () => {
     await page.goto(`${BASE}/show/${fx.seasonId}/games`);
-    await page.locator('[data-start-row="start"], [data-play-start]').first().click({ timeout: 60000 });
+    await require("./show-tab").start(page);
     await page.locator("[data-gallery=gallery]").waitFor({ timeout: 60000 });
     await page.locator("[data-gallery-group]").first().waitFor({ timeout: 60000 });
     await page.waitForTimeout(800);

@@ -61,16 +61,11 @@ const ok = (c, what, more = "") => { if (!c) bad++; console.log(`${c ? "PASS" : 
     await box.screenshot({ path: path.join(OUT, `${name}-${WIDTH}${SETTLED ? "-settled" : ""}.png`) });
   };
   await page.goto(`${BASE}/show/${w.live.seasonId}/games`);
-  await page.locator("[data-games-season]").waitFor({ timeout: 90000 }).catch(() => {});
-  if (await page.locator("[data-games-fold]").count()) await page.locator("[data-games-fold]").click();
-  const row = page.locator(`[data-glance-row="${league}"]`);
-  await row.waitFor({ timeout: 90000 }).catch(() => {});
-  if (await row.count()) {
-    // The card says whom each picked to win and the most they can still get (lane 7 part 16); the answers whole are the game's page's.
-    await row.locator("[data-board-toggle]").click();
-    await row.locator("[data-board-standing]").first().waitFor({ timeout: 60000 });
-    ok(/to win|points/i.test(await row.innerText()), "Games: the opened card is a row a person", (await row.innerText()).slice(0, 300));
-  } else ok(false, "Games has the game's card", (await page.locator("body").innerText()).slice(0, 400));
+  const line = require("./show-tab").game(page, league);
+  await line.waitFor({ timeout: 90000 }).catch(() => {});
+  // Its line says how it stands; the answers whole are the game's page's.
+  if (await line.count()) ok(!/\["|\[object|undefined|null/.test(await line.innerText()), "Games: its line, in words", (await line.innerText()).replace(/\s+/g, " ").slice(0, 300));
+  else ok(false, "Games has the game's line", (await page.locator("body").innerText()).slice(0, 400));
   await page.goto(`${BASE}/show/${w.live.seasonId}/game/${league}?tab=answers`);
   await page.locator("[data-calls-board]").first().waitFor({ timeout: 60000 });
   await look(page.locator("[data-results]").first(), "answers");
