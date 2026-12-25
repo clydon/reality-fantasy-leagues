@@ -115,7 +115,7 @@ const SHOWS = [
       });
       say(over.wide <= 0 && !over.cut.length && (over.top == null || over.top >= 0), `${name}: whole, and nothing wider than the phone`, over);
     };
-    const line = async () => (await sheet.locator("[data-go-line]").innerText()).replace(/^,\s*/, "");
+    const line = () => sheet.locator("[data-go-line]").innerText();
     const kicker = async () => (await sheet.locator("[data-sheet-kicker]").innerText()).toLowerCase();
     const lit = () => sheet.locator('[data-far][aria-pressed="true"], [data-episode][aria-pressed="true"]').evaluateAll((els) => els.map((e) => e.dataset.far ?? e.dataset.episode).join());
     const tap = (n) => sheet.locator(`[data-episode="${n}"]`).click();
