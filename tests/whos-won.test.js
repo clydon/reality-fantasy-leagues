@@ -68,7 +68,7 @@ test("the numbers add up to how many games there were, with what isn't in anybod
   assert.deepEqual(s.gone, [{ name: "Ada", gone: "bot", won: 1 }, { name: "Dana", gone: "left", won: 1 }]);
   // Everybody's wins, less the one counted twice, and the ones that are nobody's here.
   assert.equal(Object.values(won(w)).reduce((a, b) => a + b, 0) - s.shared + s.together + s.nobody + s.gone.reduce((n, g) => n + g.won, 0), s.total);
-  assert.deepEqual(W.headOf(w, me(w)), { top: [me(w, "bo")], head: "Bo has won the most", line: "3 of 7 games. You’ve won 1. You shared one. You played one together. Nobody scored in one. Bots won one. Dana, who’s left, won one." });
+  assert.deepEqual(W.headOf(w, me(w)), { top: [me(w, "bo")], head: "Bo has won the most", line: "3 of 7 games. You’ve won one. You shared one. You played one together. Nobody scored in one. Bots won one. Dana, who’s left, won one." });
   assert.ok(!s.rows.some((r) => ["Dana", "Ada", "Bix"].includes(r.name)), "no column for anybody who isn't on the couch");
   assert.equal(W.wonWords(w, w.games.find((g) => g.id === "co"), me(w)), "You all won it, together");
   assert.equal(W.rowSays(w, w.games.find((g) => g.id === "old"), me(w)), "old, Survivor 50: Dana 1st, you 2nd, Bo 3rd");

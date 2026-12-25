@@ -73,7 +73,7 @@ const check = (ok, what, detail = "") => {
     async base(w) {
       const t = await all(w, "five of them");
       check(JSON.stringify(t.wins("alex")) === JSON.stringify({ riley: 4, alex: 1, jordan: 0, sam: 0 }), "Riley has four and Alex one; Casey, who's played nothing, has no column", JSON.stringify(t.wins("alex")));
-      check(t.head("alex").head === "Riley has won the most" && t.head("alex").line === "4 of 5 games. You’ve won 1.", "and that's what it says", JSON.stringify(t.head("alex")));
+      check(t.head("alex").head === "Riley has won the most" && t.head("alex").line === "4 of 5 games. You’ve won one.", "and that's what it says", JSON.stringify(t.head("alex")));
       check(t.head("casey").line === "4 of 5 games. You haven’t finished one.", "and to Casey", JSON.stringify(t.head("casey")));
     },
     async tie(w) {

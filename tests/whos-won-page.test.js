@@ -39,7 +39,7 @@ test("a row is read as a sentence, and what a cell can't say is said", () => {
   assert.match(page("left").text, /Outlast Dana won/);
   assert.match(page("left").text, /Dana, who’s left, won one\./);
   // Theo's only in the one game with them ("Just this game"): there by name, with no column, and he hasn't left.
-  assert.match(page("guest").text, /Riley has won the most 4 of 7 games\. You’ve won 1\. Theo won one\./);
+  assert.match(page("guest").text, /Riley has won the most 4 of 7 games\. You’ve won one\. Theo won one\./);
   assert.match(page("guest").text, /Round Table Theo won/);
   assert.doesNotMatch(page("guest").text, /left/);
   assert.doesNotMatch(page("guest").html, /data-across="Theo"/);

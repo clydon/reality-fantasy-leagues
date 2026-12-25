@@ -143,8 +143,8 @@ async function taps(b, base) {
       return {
         off: heads.filter((h) => cells.filter((x) => x.dataset.won && Math.abs(mid(x) - mid(h)) < 3).length !== Number(h.querySelector("[data-across-n]").textContent)).map((h) => h.dataset.across),
         rows: rows.length,
-        // A row nobody's square is lit in says why, under its name.
-        said: rows.filter((r) => !r.querySelector("[data-won]")).map((r) => r.innerText.replace(/\s+/g, " ")),
+        // A row nobody's square is lit in says why: under its name, or the last one's in its own line under it.
+        said: rows.filter((r) => !r.querySelector("[data-won]")).map((r) => `${r.innerText} ${r === rows[0] ? (document.querySelector("[data-last]")?.innerText ?? "") : ""}`.replace(/\s+/g, " ")),
         first: rows[0]?.getAttribute("aria-label"),
       };
     });

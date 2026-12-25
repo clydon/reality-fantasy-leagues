@@ -31,9 +31,15 @@ export function useSeasonWins(seasonId: string, couchId: string | null, seen: nu
   return r ? { won: r.won, of: r.of } : null;
 }
 
-/** A row that opens it: what it says at the end of the line, or, where the narrowest phone has no room for both, under its name. Never cut. */
-export function WonRow({ said, ...row }: { icon: LucideIcon; title: string; said: string | null; data: string; onClick: () => void }) {
-  return <ValueRow {...row} {...(said && row.title.length + said.length > 26 ? { line: said } : { value: said })} />;
+/** A row that opens it, and what it says: at the end of the line, or under its name where this phone, at this size of text, has no room for both. Never cut. */
+export function WonRow({ said, title, ...row }: { icon: LucideIcon; title: string; said: string | null; data: string; onClick: () => void }) {
+  const both = (
+    <span className="flex flex-wrap items-baseline justify-between gap-x-2.5">
+      <span>{title}</span>
+      {said && <span className="text-row font-normal text-muted-foreground">{said}</span>}
+    </span>
+  );
+  return <ValueRow {...row} title={both} />;
 }
 
 /**

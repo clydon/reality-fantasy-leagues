@@ -13,9 +13,9 @@ import { useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Crown, Trophy } from "lucide-react";
 import { SessionProvider } from "../../session";
-import { Rows, ValueRow } from "../../settings/rows";
+import { Rows } from "../../settings/rows";
 import { Row } from "../../ui/parts";
-import { WonHere, wonDoor, wonSentence, winsFor } from "../../won/door";
+import { WonHere, wonDoor, WonRow, wonSentence, winsFor } from "../../won/door";
 import { SeasonWon, WhosWon } from "../../won/page";
 import { seasonIn } from "@/lib/game/whos-won";
 import { CASES, world } from "./world";
@@ -59,7 +59,7 @@ function Doors() {
             <h2 className="type-label mb-2 text-muted-foreground">{c}</h2>
             <Row icon={Crown} title="Who’s won" detail={wonSentence(w.hub, w.me.id)} onClick={() => {}} />
             <Rows>
-              <ValueRow icon={Trophy} title="Who’s won" value={wonDoor(w.hub, w.me.id)} onClick={() => {}} />
+              <WonRow data="won" icon={Trophy} title="Who’s won" said={wonDoor(w.hub, w.me.id)} onClick={() => {}} />
             </Rows>
             <p className="type-small pt-2">{mine ? `${mine.won} of ${mine.of}, best ${mine.best ?? "–"}` : "None finished"}</p>
             {w.seasons.slice(0, 2).map((s) => (

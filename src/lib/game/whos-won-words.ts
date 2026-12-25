@@ -108,7 +108,7 @@ export function headOf(w: Won, me: number): Head {
   const most = s.rows[0]?.won ?? 0;
   const top = most ? s.rows.filter((r) => r.won === most).map((r) => r.i) : [];
   const mine = s.rows.find((r) => r.i === me);
-  const also = [mine && !top.includes(me) ? `You’ve won ${mine.won || "none"}.` : !mine && s.rows.length ? "You haven’t finished one." : "", ...rest(w, s, me)].filter(Boolean);
+  const also = [mine && !top.includes(me) ? `You’ve won ${mine.won ? one(mine.won) : "none"}.` : !mine && s.rows.length ? "You haven’t finished one." : "", ...rest(w, s, me)].filter(Boolean);
   const said = (head: string, of?: string): Head => ({ top: youFirst(top, me), head, line: [of, ...also].filter(Boolean).join(" ") || null });
   // The only one there's been: it's that game's story.
   if (s.total === 1) {
