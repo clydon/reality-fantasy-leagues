@@ -645,7 +645,7 @@ function actOf(w: Watch, x: Ctx): Act | null {
 function watchOne(w: Watch, now: number, then = ""): WatchAct {
   const n = firstOf(w);
   const results = w.home?.results?.reveal?.episode === n;
-  return { kind: "watch", due: false, seen: seated(w) ? paths.reveal(w.id, n) : null, results, title: n === w.total && w.out === w.total ? "Watch the finale" : `Watch ${w.word} ${n}`, line: results ? `Your results open after${then}` : seenBy(w, n, now), href: paths.watch(w.id, n), n, faces: w.who.filter((y) => !y.p.you && y.n >= n).map((y) => y.p) };
+  return { kind: "watch", due: false, seen: seated(w) ? paths.reveal(w.id, n) : null, results, title: n === w.total && w.out === w.total ? "Watch the finale" : `Watch ${w.word} ${n}`, line: results ? `${then ? "Results" : "Your results open"} after${then}` : seenBy(w, n, now), href: paths.watch(w.id, n), n, faces: w.who.filter((y) => !y.p.you && y.n >= n).map((y) => y.p) };
 }
 
 function channelOf(w: Watch, x: Ctx, lit: boolean): Channel {

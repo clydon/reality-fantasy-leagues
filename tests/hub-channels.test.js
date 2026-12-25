@@ -61,7 +61,7 @@ test("an episode that has started is on now before the server says so, and over 
 test("results of one I haven't seen: it's one to watch, quietly, with its reveal for having seen it; before a move, except one that locks by tonight", () => {
   const s = (o) => show("s", { latestAired: 8, games: [game()], results: { reveal: { episode: 8, stage: "final", finalAt: null }, final: null }, ...o });
   const wait = the(make({ shows: [s()], moves: [lineup({ deadline: at(7) })] }), "s");
-  assert.deepEqual([wait.act.kind, wait.act.due, wait.act.title, wait.act.line], ["watch", false, "Watch Episode 8", "Your results open after, then 1 move"]);
+  assert.deepEqual([wait.act.kind, wait.act.due, wait.act.title, wait.act.line], ["watch", false, "Watch Episode 8", "Results after, then 1 move"]);
   assert.match(wait.act.seen, /page=reveal&ep=8$/, "it asks first: never &watched=1");
   assert.equal(the(make({ shows: [s({ seenThrough: 8 })] }), "s").act.kind, "reveal", "one I've seen is mine to reveal");
   assert.equal(the(make({ shows: [s()], moves: [lineup({ deadline: at(0, 22) })] }), "s").act.kind, "move");
