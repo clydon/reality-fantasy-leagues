@@ -23,7 +23,7 @@ const { chatMode, momentOf, mutedNow, pushAllowed } = require("../moments.js");
 const TYPE_IDS = new Set([
   "draftTurn", // When the draft starts or reaches your pick.
   "waivers", // Who's in for somebody of yours, once it's settled. And a sport's waivers: who you got as they run, and when whoever runs the game opens a window.
-  "waiverReminder", // (Nothing sends these since 2026-12-25; ones already in the bell keep their look.) Six hours before claims were due.
+  "waiverReminder", // A sport's: six hours before claims are due, if you haven't revealed the week's results yet.
   "reminder", // A day and two hours before an episode airs, if your lineup, pick or a prediction is still open. And when whoever runs your game sends one.
   "resultsDue", // Commissioners: the morning after an episode airs, if its results still aren't in.
   "episodeResults", // When who went home is in for your show.

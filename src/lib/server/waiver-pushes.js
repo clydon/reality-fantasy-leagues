@@ -1,10 +1,9 @@
 // Every push mid-season waivers send (docs/PLAN-midseason-waivers.md, phase 3; the canvas's board 11),
-// in one place: who hears what when a week processes, the line the results push gains when results
-// open a week, and (waivers v2, docs/PLAN-waivers-v2.md phase 3) "Waiver window open" when the
-// commissioner opens, changes or turns off a window, with a notice to anyone whose claim it trimmed.
-// Those are a sport's. A show has no weeks (StateLogic.AsYouGoLogic): a pick that waited its turn
-// says how it went, once (sendSettled). Nobody's reminded to put a claim in: it's optional, and an
-// optional thing is never a push (the user, 2026-12-23).
+// in one place: who hears what when a week processes, the reminder six hours before it does, the line
+// the results push gains when results open a week, and (waivers v2, docs/PLAN-waivers-v2.md phase 3)
+// "Waiver window open" when the commissioner opens, changes or turns off a window, with a notice to
+// anyone whose claim it trimmed. Those are a sport's. A show has no weeks (StateLogic.AsYouGoLogic): a
+// pick that waited its turn says how it went, once (sendSettled).
 //
 // Plain CommonJS, like waivers.js beside it: withLeagueLock (db.ts) sends "Waivers processed" when a
 // week processes during a request (lazily, or on Process now), and the hourly job (db/waivers.js) when
@@ -12,8 +11,8 @@
 // once, by whoever processed it. Keep it free of Next.js imports.
 //
 // Spoilers: nothing here names anybody to someone who hasn't revealed the week's episode. They get the
-// same words whatever happened ("Waivers processed"), and they get them every week, so even being sent
-// one gives nothing away.
+// same words whatever happened ("Waivers processed", "reveal Episode 3 before then"), and they get them
+// every week, so even being sent one gives nothing away.
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
 const StateLogic = require("../game/state-logic.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -28,6 +27,9 @@ const { sendPush } = require("./push-core.js");
 const { windowLine } = require("../game/waiver-words.js");
 
 const W = StateLogic.WaiverLogic;
+const HOUR = 3600 * 1000;
+// How long before processing the reminder goes out.
+const REMIND_BEFORE = 6 * HOUR;
 const DEFAULT_TZ = "America/New_York";
 
 // ---- Times: in the reader's own zone when their phone has said it (user_settings.tz, step 15 part 2), else the season's ----
@@ -203,6 +205,48 @@ async function sendProcessed(db, leagueId, state, period, opts = {}) {
   }
 }
 
+// ---- Six hours before a sport's week processes ----
+
+/**
+ * The reminder before a week processes (once each, reminder_log): anyone who hasn't revealed the episode hears to reveal it first, since
+ * who's free depends on it. Nobody else is told: an add/drop is optional, and an optional thing is never a push (the user, 2026-12-23). A
+ * held week (after an Undo) has no time to remind about, and a game day's period (step 2.5) would be one a day. Returns how many were sent.
+ */
+async function remindWaivers(db, league, now, opts = {}) {
+  const state = league.state;
+  const p = W.enabled(state) && !StateLogic.AsYouGoLogic.kind(state) ? W.current(state) : null;
+  if (!p || p.phase !== "open" || p.hold || p.day || !p.processAt) return 0;
+  const left = Date.parse(p.processAt) - now;
+  if (!(left > 0 && left <= REMIND_BEFORE)) return 0;
+  const n = p.episode;
+  const season = await seasonOf(db, state);
+  let sent = 0;
+  for (const m of await members(db, league.id, state)) {
+    if (m.done || m.seen >= n) continue;
+    if (!opts.dry) {
+      const { rowCount } = await db.query(
+        `INSERT INTO reminder_log (user_id, league_id, kind, episode_number, reminder_window)
+         VALUES ($1,$2,$3,$4,'6h') ON CONFLICT DO NOTHING`,
+        [m.userId, league.id, "waiverReveal", n]
+      );
+      if (!rowCount) continue;
+    }
+    const message = {
+      title: `Ep ${n} waivers close at ${clock(p.processAt, m.tz || season.tz, false)}`,
+      body: `${where(season.label, league.name)} · Reveal Ep ${n} first to claim`,
+      next: waiversNext(season.id),
+      tag: `waivers-${league.id}`,
+      seasonId: season.id,
+      // The bell's key (notify-prefs.ts readNotes): it leaves the list once the week's claims are due.
+      key: `wremind:${league.id}:${p.id}:${Date.parse(p.processAt)}`,
+    };
+    if (opts.log) opts.log(`${opts.dry ? "(dry) " : ""}${m.userId} -- ${message.title}: ${message.body}`);
+    if (!opts.dry) await sendPush(db, [m.userId], "waiverReminder", message, { seasonId: season.id });
+    sent++;
+  }
+  return sent;
+}
+
 // ---- One-of-a-kind teams, live: a pick that waited its turn is settled (StateLogic.AsYouGoLogic) ----
 
 /** The picks that had waited and were theirs by now, before a mutation: to tell afterwards which it settled. */
@@ -362,6 +406,7 @@ module.exports = {
   justProcessed,
   processedMessages,
   sendProcessed,
+  remindWaivers,
   settledSoFar,
   justSettled,
   settledMessage,

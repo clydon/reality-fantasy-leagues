@@ -108,10 +108,9 @@ them by name), your team with the gaps in it and the faces under it. A tap fills
 `?game=`, a push from before) goes to that game with the faces up, or to the Games tab.
 
 - **Gone:** the page's half for a show (who to replace, its claim sheet, "still 2 to fill so far", a missed week), "Waivers ran" and its row under an episode, the reveal's claim, the claim and the owed block on a game's page, "Wait for everyone" on the strip and the
-  board, what a page told somebody behind about a week they hadn't got to, the runner's job ("2 of 4 still have somebody to replace") with how many are left on Games you run, and the six-hour reminder (BACKLOG 862).
+  board, what a page told somebody behind about a week they hadn't got to, the runner's job ("2 of 4 still have somebody to replace") with how many are left on Games you run, and both six-hour reminders.
 - **Whoever runs a game has no job in it.** Whoever forgets gets the best one free. Pick for a friend, and Undo, are in Replacements.
-- **A sport keeps its Waivers page**, its claims, windows and free agents, and its settings. It loses only the half that was never a sport's: nobody's results in a sport send anybody home, so "voted out" went from How waivers work here, and nobody's reminded to put a claim in
-  (it's optional, and an optional thing is never a push).
+- **A sport keeps its Waivers page**, its claims, windows and free agents, and its settings. It loses only the half that was never a sport's: nobody's results in a sport send anybody home, so "voted out" went from How waivers work here. Somebody behind is still told six hours before a week runs ("Reveal Ep 9 first to claim": BACKLOG 862, slice 7's).
 - **Found on the way.** The hourly job looked only at games that replace or swap, so a game with nothing but the merge's refill settled and filled only when somebody opened it: it looks at those too. And two quick taps on a face picked them and took them back: a double
   tap is one pick now, as everywhere else.
 - **The checks** that drove a show's weeks went with it (`check-waiver-start`, `check-waiver-weeks`, `check-waiver-commissioner`, `check-waivers-alerts`, `story-waivers`). `check-waivers.js` is a sport's week through its routes and the hourly job now, on `waivers-fixture.js`.

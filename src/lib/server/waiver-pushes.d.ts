@@ -44,6 +44,13 @@ export function sendProcessed(
   period: WaiverPeriod,
   opts?: { dry?: boolean; log?: (line: string) => void }
 ): Promise<number>;
+/** The reminder six hours before a sport's week processes, to whoever hasn't revealed its results. Resolves to how many were sent. */
+export function remindWaivers(
+  db: Db,
+  league: { id: string; name: string; state: LeagueState },
+  now: number,
+  opts?: { dry?: boolean; log?: (line: string) => void }
+): Promise<number>;
 /** One-of-a-kind teams, live: a pick that waited its turn, settled; or a swap that didn't happen, since somebody had whoever it was first. */
 export type Settled = { playerId: string; tx: MidSeasonLogEntry; stayed?: undefined } | { playerId: string; stayed: NonNullable<PickQueue["stayed"]>[number]; tx?: undefined };
 /** What had settled before a mutation, and what's settled since. */

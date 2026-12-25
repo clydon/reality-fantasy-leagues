@@ -1,6 +1,6 @@
 // Mid-season waivers, phase 3 (docs/PLAN-midseason-waivers.md; the canvas's board 11): who hears what
-// when a week processes and when a window opens, and the hourly job (db/waivers.js). A sport's; what a
-// show says is tests/pick-settled.test.js. Same league as tests/waivers.test.js: Couch Crew after
+// when a week processes and when a window opens, the reminder six hours before one runs, and the hourly
+// job (db/waivers.js). A sport's; what a show says is tests/pick-settled.test.js. Same league as tests/waivers.test.js: Couch Crew after
 // Episode 3, where Sam lost Jelly. Run with `npm test`.
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -123,7 +123,7 @@ test("the waiver clock's times read in the season's zone", () => {
   assert.equal(WP.clock(new Date(PROCESS_AT).toISOString(), "America/New_York", false), "8:00 PM EDT");
 });
 
-// Just enough of pg's Pool for the job: the league above, four members, the log.
+// Just enough of pg's Pool for the job and the reminder: the league above, four members, the log.
 function fakePool(state, { seen = { sam: 3, kim: 3, josie: 2, dee: 3 } } = {}) {
   const logged = new Set();
   const writes = [];
@@ -164,6 +164,35 @@ function fakePool(state, { seen = { sam: 3, kim: 3, josie: 2, dee: 3 } } = {}) {
   return pool;
 }
 const quietLog = () => {};
+
+test("six hours before: whoever hasn't revealed the week is told to first, once; nobody else, and nobody after an undo", async () => {
+  const s = opened();
+  const pool = fakePool(s);
+  const lg = { id: "L1", name: "Couch Crew", state: s };
+  assert.equal(await WP.remindWaivers(pool, lg, PROCESS_AT - 7 * HOUR, { log: quietLog }), 0);
+  // Josie's on Episode 2. Everybody else could add and drop, and hears nothing: optional is never a push (the user, 2026-12-23).
+  assert.ok(W.isWindow(W.current(s)));
+  const lines = [];
+  assert.equal(await WP.remindWaivers(pool, lg, PROCESS_AT - 5 * HOUR, { log: (l) => lines.push(l) }), 1);
+  assert.deepEqual([...pool.logged], ["u-josie|L1|waiverReveal|3"]);
+  assert.match(lines[0], /^u-josie -- Ep 3 waivers close at 8:00 PM EDT: Couch Crew · Reveal Ep 3 first to claim$/);
+  assert.equal(await WP.remindWaivers(pool, lg, PROCESS_AT - 4 * HOUR, { log: quietLog }), 0);
+
+  // Held after an undo: no time to remind about.
+  W.current(s).hold = true;
+  assert.equal(await WP.remindWaivers(fakePool(s), lg, PROCESS_AT - 5 * HOUR, { log: quietLog }), 0);
+});
+
+test("a show's game has no week to be reminded of, one it still had open as it went over included", async () => {
+  const kind = S.AsYouGoLogic.kind;
+  S.AsYouGoLogic.kind = () => true;
+  try {
+    const s = opened();
+    assert.equal(await WP.remindWaivers(fakePool(s), { id: "L1", name: "Couch Crew", state: s }, PROCESS_AT - 5 * HOUR, { log: quietLog }), 0);
+  } finally {
+    S.AsYouGoLogic.kind = kind;
+  }
+});
 
 test("the hourly job processes a week whose time has come, writes it, and announces it once", async () => {
   // No catalog season here, so its times run from opening: processing 24h after.

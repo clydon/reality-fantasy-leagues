@@ -14,8 +14,9 @@
 //     run; nobody else can
 //   - processing in one waiver order: a contested player goes to whoever's ahead; free agency is instant and
 //     within the week's add/drops; undo puts everything back and holds the week
-//   Waivers Roster: the hourly job (db/waivers.js, run in this process on the fixture's leagues only, its clock moved) says nothing
-//     before the week's time, runs it when it comes and tells each of them once, with no names for Josie; an hour later, nothing
+//   Waivers Roster: the hourly job (db/waivers.js, run in this process on the fixture's leagues only, its clock moved), five hours
+//     before the week's time, tells Josie to reveal it first and nobody else anything, once; runs it when it comes and tells each of
+//     them once, with no names for Josie; an hour later, nothing
 //   Waivers Manual (windows opened by hand): Kim opens one, changes it, and turns it off, trimming Sam's claim; after each, what
 //     its push would say to whom (waiver-pushes.js sendWindow, dry): everybody but Kim, no names, Josie told to reveal first,
 //     nobody when nothing's changed
@@ -157,7 +158,9 @@ async function theJob(pool, { sam }, who, L, id) {
     return { ...job, lines, to: (name) => lines.find((l) => l.startsWith(`${who[name]} -- `)) || "" };
   };
   let job = await go(at - 5 * HOUR);
-  check("the job, five hours before: nothing run, and nobody's reminded of what's optional", job.steps === 0 && !job.lines.length, job);
+  check("the job, five hours before: nothing run; Josie hears to reveal it first, and nobody else is reminded of what's optional", job.steps === 0 && job.reminded === 1 && /waivers close at .* Reveal Ep 3 first to claim$/.test(job.to("josie")) && job.lines.length === 1, job);
+  job = await go(at - 4 * HOUR);
+  check("four hours before: said once", job.reminded === 0 && !job.lines.length, job);
   job = await go(at + 5 * 60e3);
   const st = (await Ways.look(sam, L)).body.state;
   check("the job, its time come: run on schedule", job.steps >= 1 && week(st).phase === "processed" && week(st).run?.by === "schedule" && owners(st, "Rob").includes("p-sam"), { job, phase: week(st).phase });
