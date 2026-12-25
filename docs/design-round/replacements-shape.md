@@ -1,0 +1,268 @@
+# Somebody's out, pick someone new; and a game's settings: the shape
+
+2026-12-24, branch `levers`, cut from `release-520`. Intent's step (philosopher, then organize). Next: `replacements-first-view.md` (Perception-First Design), `replacements-spec.md`
+(Impeccable), `replacements-check.md` (the cold read). Nothing here is approved.
+
+The user, for the third time: "It's confusing, possibly overcomplicated. The waiver window process. The game settings. This needs to be easily understood by Grandma but data lover has
+the levers they might want."
+
+## 1. What the machine is for
+
+Three rounds explained it better. It still confuses, because it's four jobs under one name, each with the others' parts showing:
+
+| The job | How often | What it needs |
+|---|---|---|
+| Somebody of yours is out: someone new | most weeks | a tap |
+| Two of you want the same person | almost never (below) | who goes first |
+| Everybody fills up at the merge | once a season, where a game wants it | several taps |
+| Swap somebody who's still in | never yet | to be asked for |
+
+Every part anybody trips on (the window, the claim, the wait, the run, the order, free agency, the hours) exists for the second row, and the first pays for it every week.
+
+**What really happened.** In the three real show games that have had replacements (read from a copy, nobody named): 21 weeks, 36 replacements. **Two people wanted the same person: 0 times.
+Swaps offered: 9. Used: 0.** Windows opened by hand: 1. Filled by the app: 0.
+
+**What could happen.** Over the 129 seasons we hold where people leave (1,802 episodes before the finales): nobody leaves in 16%, one in 60%, two in 20%, more in 5%. Drafting one-of-a-kind
+teams for five friends 200 times a season: of the weeks when somebody loses somebody, **in three out of four only one team has a place to fill.** There's nobody to be fair to. Today that
+one person still puts in a private claim, waits till the night before the next episode, and is told on a full-screen reveal that they got who they asked for.
+
+It's a shop that makes you take a ticket when you're the only one at the counter.
+
+**Where there are shared teams there's never a queue at all,** and the app makes them wait just the same.
+
+## 2. The one sentence
+
+> **Somebody of yours is out? Pick someone new.**
+
+And the two that finish it, each said only where it's true:
+
+- **Before the next episode.** Forget, and the app picks for you.
+- **If two of you want the same person, whoever's behind goes first.** (One-of-a-kind teams only.)
+
+That's every rule. There's no window, claim, run, order or free agency for a show, and nobody opens or closes anything.
+
+### How it settles
+
+**A pick is yours the moment nobody ahead of you could still take it.** Usually that's at once.
+
+| | What you see | When |
+|---|---|---|
+| **Nobody picked yet** | "Carter's out. Pick someone new" over the faces. One wears "If you don't pick" | from the news till the next episode |
+| **Yours** | "Kilby's in for Carter", in the place Carter had in your lineup | at once, when teams are shared, or nobody ahead of you has a place to fill |
+| **Yours, unless** | "Kilby's in for Carter, unless Rose picks Kilby first. You'll know by Tuesday" | only when somebody who goes before you hasn't picked yet |
+| **They took them** | "Rose picked Kilby. Ori's in for Carter" and Change | the moment Rose picks; the next best comes in by itself, so it never asks twice |
+
+The one who's first never waits. The second waits only on a face with a name. Nobody's told what somebody else has asked for until it's settled; Rose isn't told Mo wanted Kilby.
+
+**You can change it till the next episode,** to anybody still free. Undo is in the toast, as with every pick.
+
+## 3. The loop and its ledger
+
+The weekly loop is watch, see the results, make your moves. This adds one thing to "make your moves" and nothing else.
+
+| What it counts | Where it shows | How it moves | At zero |
+|---|---|---|---|
+| Places on your team | your team's faces, a gap where somebody's out | somebody goes: a gap. You pick: a face | out is out, or nobody's left to pick: the gap closes and says nothing more |
+| People left to pick | the sheet: it's the faces | they go home, or somebody has them | "Nobody's left to pick." The game stops asking |
+| Going first | the sheet, only when somebody else has a place to fill | fewest points | it isn't said |
+| Swaps, where they're on | your team's page, on a person's card | one used | the button goes |
+
+## 4. At your own pace: what happens when somebody ahead has taken the one you'd want
+
+Today a one-of-a-kind game at your own pace tells you: "Wait for everyone else before watching more episodes, so the waivers are fair." A game at your own pace that tells you to stop
+watching.
+
+**It's yours as you get there, and you can have them too.** The people you drafted are yours alone. A replacement can be on two teams.
+
+- You're on Episode 6 and Carter's out. You pick anybody who's still in as far as you've seen and that nobody drafted. Done, at once. Nobody waits.
+- Somebody ahead of you may have the same person already. If they picked them at an episode you've seen, their small face is on the photo ("Mo has Kilby too"). If it was later, **nothing
+  is shown**: saying "taken" would tell you Kilby lasted, and that Mo lost somebody.
+- Each of you scores with your own. Nothing anybody has scored moves.
+
+Why not the others:
+- *First to get there keeps them.* It pays whoever watches fastest, in the one kind of game that promises not to.
+- *Wait for each other* (today). Kept as a lever for whoever wants one of a kind more than they want to watch: "Two of you can have the same new person: No, wait for each other".
+
+The engine has this already (a draft one of a kind, its replacements shared: C4). What it lacks is logging the move at your own episode (BACKLOG 130), which the shared games need too.
+
+## 5. Where it lives
+
+One sheet to pick on, the same from every door. One list of who came in. One line in the rules. **The Waivers page goes, for shows.** (Its week, order, runs, past runs, "How waivers work
+here", free agency and the pool of faces: ten parts, each folded or gone below.)
+
+| | Before the episode's seen | It's happened | After you've picked | Nobody of yours is out |
+|---|---|---|---|---|
+| **The push** | "Survivor 51: Episode 7's results are in" (nobody's told they've lost anybody) | nothing of its own; the one reminder for the night says "Replace Carter" with the rest | only when somebody ahead of you took yours: "Rose picked Kilby. Ori's in for Carter" | nothing |
+| **The reveal** | | the last slide of yours is the pick itself: "Carter's out. Pick someone new", the faces. A tap and it goes on | | nothing |
+| **Home** | Watch Episode 7 | "Replace Carter", with the night's other moves | nothing | nothing |
+| **The show's Games tab** | nothing | its yellow button: "Replace Carter · by Wed 8 PM" | the game's card: "Kilby's in for Carter" | nothing |
+| **The game's page** | nothing | your team, a gap where Carter was; the gap opens the sheet | the new face in the place | nothing |
+| **Whoever runs it** | nothing | nothing. A friend rings: that friend's row says "Hasn't picked", and Pick for Rose | the list of who came in; Undo on a row | nothing |
+
+**What's due and what isn't.** Replacing somebody who's out is due (yellow, in the one reminder). A swap never is: it's off unless a game turns it on, and then it's on a person's own card
+on your team ("Swap for somebody free"), and in "If you like", which has its ×.
+
+### Who came in (the history)
+
+A row each, by episode, on the game's page: whose team, who's out (grey), who came in. It's the news to a player, the tool to whoever runs it, and the record for the data lover, in one list.
+A row opens to: when, and who picked (them, the app, or Sam for them); who else wanted that person, and who went first that week; what each has scored since. Whoever runs it has **Undo** there
+until the next episode's played with them.
+
+### The drill tree
+
+| Level | Today | Verdict |
+|---|---|---|
+| The pick | a page, a sheet, a second sheet for free agency, a third for backups | **restructure**: one sheet of faces |
+| Somebody free, their season | their card, "Pick" at its foot | keep: it's the one card every face opens |
+| Comparing them | episodes slider, ranked by, group, bars | keep behind "Compare": the data lover's, unchanged |
+| The week's run | a full-screen reveal and a page | **drop** for shows: nothing runs |
+| Who came in | past waivers, a page a run, a plate, an Episodes row | **new display**: one list for the season |
+| How waivers work here | a sheet: three questions, two lanes, a legend, a paragraph | **drop**: it's one line of the rules |
+| The rules | seven rows and their reasons | **restructure**, section 6 |
+
+## 6. A game's settings
+
+**Its one job: say the game.** Changing it is the same words, tapped. Whoever's handed the page reads it aloud and has explained the game; the owner showing the app off does the same.
+
+What it does today: a sentence at the top that says a third of it, then rows of a name and a value, half with a grey line under saying why it can't be changed. Seven reasons on one page.
+
+**Three states, and no reasons.** What you can change is bright and has a chevron. What you can't is just a sentence. Finished, or not yours to change: all of it is just sentences. Nothing says
+"It's over". (In the user's screenshot the season's over on TV and not for them: "It's over" was wrong twice.)
+
+**A game at your own pace is never "over" for somebody still watching,** and nothing on this page may say so.
+
+### Direction A: the game in sentences (my pick)
+
+> You each have **5 people**.
+> Play **3 of them** each episode, chosen **before you watch**.
+> Somebody's out? **Pick someone new**.
+> Each week you play **one of the others**.
+> It runs **to the finale**.
+> *What's worth points* ›
+
+A sentence is a row and the whole row is the button (never a small word to hit). It opens under itself to the same sentence's other endings, each drawn with faces: Carter grey, an arrow, Kilby.
+Read across it's a sentence; read down, the bright words are the values.
+
+The risk is known: forms made of sentences read worse to some people when there are fields inside them (Roselli, 2021). So there are none: a sentence is text until it's tapped, and what opens is an
+ordinary list.
+
+### Direction B: a week of it, drawn
+
+The same five facts as pictures you change by touching them: five faces with three lit; a television and a clock; a face going grey and a new one beside it; the season as a line to the finale. For
+somebody who won't read. It takes twice the height, and a rule with no picture ("whoever's behind goes first") has nowhere to live.
+
+### Direction C: the list, put right
+
+What everyone's phone settings are: a name, a value, a chevron. The most familiar and the easiest to scan for one thing. Read aloud it's a form, not a game.
+
+A's rows are close to C's on purpose: one line, the answer bright, a chevron where it can change. If A doesn't read as familiar to a cold reader, C is a day's change of words.
+
+### Under it: Every setting
+
+One door at the end of the sentences: "Every setting", with how many aren't the usual. Every lever this game has, in four groups (Your team · Somebody's out · Points · When and who), a row each:
+what it is, how it's set, and a dot where that isn't the usual. "Only what's been changed" filters it. A setting opens in place to its choices, and **a choice shows what it would do with your own
+people**: "Whoever's behind goes first" is Rose, Mo, Kim, Sam, Dev in that order this week; "whoever's ahead" is the other way round. No sentence needed.
+
+It's the same rows and the same words as Start a game's "Every other setting", since it's the same part (`Lever`), given a game that exists or one that doesn't.
+
+## 7. The levers
+
+| Today | | Why, and what's lost |
+|---|---|---|
+| 1. When they start (from the start, or with a phase) | **Fold** into "Somebody's out?": *Not till the merge, then everybody fills up* | The user's own Outlast uses it. Lost: starting with a phase and then every week after; the app does the usual after the merge |
+| 2. A "feel" (Relaxed, Standard, Strict) | **Drop** | It set the other eight. With three left there's nothing to set. Its words said nothing ("Forgiving") |
+| 3. When they're replaced (always, when short, in windows, never) | **Keep**, as the one that matters: *Pick someone new · Only if you can't fill your lineup · Not till the merge · Out is out* | "In windows" goes: with the merge it's the third |
+| 4. When windows open (every episode, every N, you decide) | **Drop** | There are no windows. "Every N" stays inside 5, for swaps |
+| 5. Optional add/drops each | **Keep**, renamed *Swap somebody who's still in*, **off** for a show unless turned on: No · 1 an episode · 1 every 3 · as many as you like | Nine offered, none used. Off, Joanna never sees one. On, the data lover has it whole |
+| 6. When claims close (6 to 48 hours before) | **The app decides**: a day before the next episode, and only when somebody's waiting on somebody | Lost: tuning a wait that hardly ever happens |
+| 7. Who goes first (fewest points, most, rolling) | **Keep**, one-of-a-kind teams only: *Whoever's behind · Whoever's ahead · Take turns* | The one people argue about |
+| 8. Free agency | **Drop** | It's what picking is |
+| 9. Fallback pick | **The app decides: always** | The user decided a show's team is always full. Lost: forgetting as a penalty (Strict's) |
+| Its one-off window, three presets and its own custom | **Fold** into 5 as *Let everybody swap one this week* | Opened once in 21 weeks |
+| Open, change, turn off, run now | **Drop** | Nothing to open or run |
+| Undo a run | **Keep**, one person at a time, on the row | |
+| Pick for somebody | **Keep**, on their row | |
+
+**Nine levers, a window with its own four, and six things to do by hand become three levers** (a fourth only at your own pace: *Two of you can have the same new person*) **and two things to do.**
+
+**A sport keeps its own.** People who play fantasy football know waivers, and want them: claims in secret, a day they clear, free agents after. Its page says Waivers, its rows are the ones Sleeper and
+Yahoo have (the day, who goes first, how many a week), and it loses only what's ours: feel, windows, "you decide", the fallback.
+
+## 8. The words
+
+One family for a show, everywhere: **out · replace · in for · came in.**
+
+| Where | Says |
+|---|---|
+| a button, a reminder | Replace Carter |
+| the sheet | Carter's out. Pick someone new |
+| after | Kilby's in for Carter |
+| not settled | unless Rose picks Kilby first |
+| the history | Who came in |
+| the rule | Somebody's out? Pick someone new |
+| the lever's name in a list | When somebody's out |
+
+Gone from every show: waiver, window, claim, run, free agency, free agent, add/drop, fallback, pickup, transaction. On Oct 16 the user chose the fantasy words "for people who know it". Those people are
+still served, in a sport. On a show the same words cost everybody else the sentence, and the machine they named is gone.
+
+"Swap" is already the lineup's word (a starter for somebody on the bench), so the setting says the whole thing, *Swap somebody who's still in*, and the button on a person's card says *Swap for somebody
+free*.
+
+## 9. How the good ones do it
+
+- **Fantasy Premier League**: tap the X on a player, pick another, done. Anyone can have anyone, so there's no queue and no word for one. If somebody doesn't play, the bench comes on by itself. That's our
+  shared teams, and "always full".
+- **Yahoo**: "Waivers put temporary freezes on unclaimed players, giving everyone a chance to make a claim." With waivers off: "always available to be added by the 1st manager to claim them." It has three kinds
+  and four orders, for hundreds of players whose worth changes on a Sunday. A show has a dozen people and nobody new.
+- **Sleeper**: calls the waiver wire "a holding area for surprise players", and tells beginners to use last place goes first. That's the order we keep.
+- **None of them explains the rules on the page where you pick.** You see who you can have.
+- **Settings people like** say the answer in the row and open in place (their phone's own). Board games put the house rules inside the lid as sentences.
+
+## 10. What the engine changes
+
+1. **Settle as you go** (`extras.waivers.settle: 'asYouGo'`, a new game's default on a show; `'together'` is today's, a sport's and every running game's). After any pick, and when results come in: each
+   person in order whose pick nobody ahead of them could still take has it now (`WaiverLogic.settle`, from `runsEarly` and one round of `process`). What's left settles where `process` does now, a day before
+   the next episode. A computer player picks as the results come in, so nobody waits on one.
+2. **Shared teams**: always at once.
+3. **They took them**: the seat's next choice, else the best one free, comes in there and then, changeable.
+4. **In Carter's place**: the new person takes the lineup spot the old one had, for the next episode only.
+5. **At your own pace**: `own.replace: 'shared'`, logged at the seat's own episode (BACKLOG 130). No `gather`.
+6. **Undo one** (`MidSeasonLogic.revert` on one move), refused once a later episode has results.
+7. **A finished game** has nothing to open, and one at your own pace is finished for you when you are.
+
+**The three real games' scores never move.** Every move they've made is a logged fact, and settling is only about moves still to come. They keep `'together'` and every setting they have; the page says those
+settings in the new words, and no job asks anybody for anything. Whoever runs one can turn "settle as you go" on from the next episode. Proof before a release: `compare-totals.js` on a fresh backup, no league
+moves.
+
+## 11. The cases, and what's drawn for each
+
+1. **Their own** (finished on TV, own pace, a few episodes behind, a team short): the page is five sentences and who's playing. Nothing yellow. Nothing about anybody's empty place.
+2. **Five friends, one-of-a-kind, two lost somebody**: Rose (Grandma), Kim (forgets), Sam (runs it): before they've seen it, on the day, after.
+3. **Two want the same person**: Rose goes first; Mo picks Kilby; Rose picks Kilby; what Mo's told.
+4. **Shared**: a tap, done.
+5. **Nobody's out**: the card with nothing on it.
+6. **A friend on the phone**: Pick for Rose.
+7. **It's happened**: Who came in, a row open, Undo.
+8. **The merge**: "Fill your team", three places.
+9. **Out is out.**
+10. **The NFL league's waivers**, and its settings.
+11. **The settings page**: not started, midseason, finished, somebody who helps, Outlast. In A, and the same game in B and C.
+12. **Every setting**, and the same rows in Start a game.
+
+## 12. In slices
+
+1. **The page says the game** (screens only, live by itself): the sentences, Every setting over the settings that exist today, no job that asks anybody to open anything, no "It's over". Fixes the user's
+   screenshot.
+2. **A tap and it's done**: settle as you go, the one sheet, the words, on new games; the reveal's slide, Home, the Games tab and the reminder open it.
+3. **Who came in**, with Pick for somebody and Undo one.
+4. **At your own pace**: as you get there. The "wait for everyone" goes.
+5. **The merge**: fill your team.
+6. **Start a game** on the same rows; the old Waivers page comes out for shows.
+7. **A sport's waivers** on the same rows, in its own words.
+
+## 13. What I'm least sure of
+
+- **"You can have them too" at your own pace** breaks "one of a kind" for new people. I think it's the only honest way not to spoil or stall. It's the one I'd ask the user.
+- **Yours at once, or a night of suspense.** Some like the claims coming in together. Nobody has had that night yet in a real game.
+- **Sentences or a list.** The user asked for "familiar so a user isn't lost". The cold read decides between A and C.
+- **Dropping the feel.** Somebody starting a game may want one tap for "make it harder". That's a different idea (the whole game, not replacements), and belongs in Start a game.
