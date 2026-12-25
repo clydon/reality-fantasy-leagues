@@ -3436,8 +3436,6 @@ Three runs at once on the real game: a party of five and four strangers against 
 "just this game". Most of what they showed was mended the same night (the commits say what and why). What's left:
 
 - **950** Two chances for one game: the week's list had the Eagles at 67%, the matchup at 70%. Both come from the line (`game-line.ts`), but the list keeps the one it last read (6 points) and the matchup asks afresh (7). One reading for both. [S · sports]
-- **951** The NFL page said "1 result hidden · Show scores" before the ball was kicked (`glance-words.tsx`, `game-glance.ts`): nothing's hidden till something's happened. The week's picks page has it right on `ways-1b`. [XS · sports]
-- **952** Somebody already waiting in a game's Watch along at kickoff has the room taken away for "Watch from: ...". They're there live: just go on. [XS · watch along]
 - **953** A question about a player slides out before his picture has come (a dark round for half a second). Ask for it as the break begins. [XS · watch along, the party]
 - **954** A break where nothing's near even still asks nothing: three that night, where only "How does the Eagles' next drive end?" was left, which is offered under Make a game and never asked by itself. It has four answers, and the party's row takes two (`midgame/parts.tsx` Pair). [S · look, then calls]
 
