@@ -1,7 +1,7 @@
 # Talk's fourth part: one Chat for the couch
 
 Branch `talk-round` ([PLAN-talk.md](PLAN-talk.md), slice 4), on release 5.13. **Migration 0513, one column, safe to run twice.** No setting, no DNS, no change to Caddy's file, nothing to run by hand.
-**Not released: it waits for the user's look,** because it changes a page everybody knows.
+**The user said yes on 2026-12-25; it goes up in release 5.21.** Checked again on that release: the second table below.
 
 ## What changes
 
@@ -52,5 +52,21 @@ In [HOSTING.md](HOSTING.md): a poll is 57 characters when nothing's new, one tri
 | The watch along (`check-new-watch-along.js`, `check-talk.js`) | 187 pass and 2 fail; 3 fail. **5.18's own code fails the same check's two, and four of the talk's:** not this branch's |
 | A league's room (`check-sports-couch.js --api`) | the room passes; the 5 that fail are the ones PLAN-talk.md lists |
 | **Home, every way in and out (`check-hub-channels.js`)** | **143 pass, 13 fail, and not yet compared with live's own:** most are about a tap on a poster in the row, which this branch doesn't touch. To do before it's released |
+
+## Checked again in release 5.21 (2026-12-25, on its package)
+
+| What | How it went |
+| --- | --- |
+| Chat walked (`check-new-chat.js`) | whole, with a part new: somebody on no couch, at a show's Chat and at /chat |
+| Who hears a line (`check-said-doors.js`) | every door holds, and each lets its word out with the guard open. New: a line said on an episode is on Home as one, and before you've seen it only that it waits |
+| A guest in one of the couch's games (`check-just-this-game.js`) | whole, and now for a line said to the couch too: he can't say, change or mark one, and none reaches his phone |
+| Home (`check-hub-channels.js`), on the release and on what was live (5.20), the same way | nothing fails here that didn't there. Three fail on both: a team's bar at 360 wide with the text at twice its size, the made-up world having no cut-outs, and where one tap in On the couch opens. 5.20, with its own copy of the check, fails eight more, most of them taps on the row |
+| Home's bar at 320, 360, 375, 384, 390 and 412, on a couch and on none | whole |
+| A phone with 5.20's page still open: its Chat (say, change, an emoji, take out, Show them), Home, Tonight, an episode, Games | nothing refused, no page error. "Show them" shows nothing more |
+| Walked on a copy of the real couch at 412 x 760, as three of its people (`chat-copy.js`, new) | five things found and mended, below; then whole |
+
+Mended: a photo beside a line came out broken on a show's own Chat; a line from before somebody had a name of their own said their username; Back to Home from a show's Chat didn't move, and said an error in the
+browser's own log; "you" under a night only you talked in is "just you"; an episode opened
+from the couch's Chat had Home for its Back, and has Chat.
 
 No golden, blind or rehearsal: nothing here scores.

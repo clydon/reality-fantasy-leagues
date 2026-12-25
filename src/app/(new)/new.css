@@ -238,8 +238,9 @@ html[data-nav="right"]::view-transition-new(root) {
 }
 
 /* Changing the channel: the show's art grows from the tapped card into the show's header (or shrinks back into it);
-   the screens just crossfade under it. The card is named by nav.tsx; the show bar's art here. */
-html[data-nav="channel"] .nd-showbar [data-art] {
+   the screens just crossfade under it. The card is named by nav.tsx; the show bar's art here. (Never Chat's: it's a row of
+   posters, and one name on several of them stops the whole move.) */
+html[data-nav="channel"] .nd-showbar:not([data-chat-bar]) [data-art] {
   view-transition-name: nd-art;
 }
 html[data-nav="channel"]::view-transition-old(root) {
