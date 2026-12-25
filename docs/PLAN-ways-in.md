@@ -90,6 +90,9 @@ Each can go live alone. 0513 to 0516 and 0520 are other branches'.
 - **The desk** named the couch to anybody with a seat as it deleted a game or a couch, or put somebody back.
 - **Who plays with them** comes with Home (`mates`: a name, an animal, a colour, never a photo), so the table, the picks and "Alex and Riley have picked too" still say who.
 - A read marks a game they're a guest in (`guest`), and gives no couch for it.
+- **Home never says a couch is loading** to somebody on none, and a week's picks keeps its one name as somebody leaves it.
+- **Somebody with only a sport got the older Home** for a whole visit when their first load was slow (it took "still loading" for "nothing's on"). It was live before any of this.
+- **A name can be one letter.** Nobody called Mo or Jo could sign up. Mo's Mo to everybody, and signs in as mo1; Settings says the same.
 
 **The count (restore_513, read only):** 68 seats in couches' games, and none whose person isn't on that couch. Nobody's put off a couch by 1a.
 
