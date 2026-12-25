@@ -75,7 +75,7 @@ async function phone(who, size, { user = `zt_nd_${who}` } = {}) {
   const { page, close } = await open({ user, pass: PASS, width: size[0], height: size[1] });
   await page.context().addInitScript(clockScript(CLOCK));
   page.setDefaultTimeout(30000);
-  const wrong = [];
+  const [wrong, fine] = [[], []];
   page.on("pageerror", (e) => wrong.push(String(e.message ?? e).slice(0, 300)));
   page.on("console", (m) => m.type() === "error" && !/Failed to load resource/.test(m.text()) && wrong.push(m.text().slice(0, 300)));
   page.on("response", (r) => r.url().includes("/api/") && r.status() >= 400 && wrong.push(`${r.status()} ${r.request().method()} ${r.url().replace(BASE, "")}`));
@@ -113,7 +113,9 @@ async function phone(who, size, { user = `zt_nd_${who}` } = {}) {
     tap: (sel) => page.locator(sel).first().click(),
     button: (name) => page.getByRole("button", { name, exact: true }).first().click(),
     at: () => new URL(page.url()).pathname + new URL(page.url()).search,
-    close: async () => (none([...new Set(wrong)], `${who}: nothing went wrong on the pages`), await close()),
+    /** Something the step itself makes happen, and says why. */
+    letOff: (re) => fine.push(re),
+    close: async () => (none([...new Set(wrong)].filter((x) => !fine.some((re) => re.test(x))), `${who}: nothing went wrong on the pages`), await close()),
   };
   LAST = { page, shut: close };
   return p;
@@ -337,6 +339,8 @@ const STEPS = {
     await p.page.waitForSelector("[data-hold]");
     await p.shot("leave-asked");
     await says(p, "Leave", OTHER);
+    // (The page he's on asks once more for his answers as he goes, and he hasn't any there now.)
+    p.letOff(new RegExp(`^404 GET /api/seasons/.*/answers\\?league=${F.week.id}$`));
     // Held, as a thumb does.
     const box = await p.page.locator("[data-hold]").boundingBox();
     await p.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
