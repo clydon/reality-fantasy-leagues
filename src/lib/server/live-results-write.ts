@@ -1,8 +1,10 @@
 import { entryShapes } from "@/lib/game/formats/rulebook-entry.js";
 import { agreesWith, liveRecord, type LiveRecord } from "@/lib/game/live-results";
 import { isUuid, type SessionUser } from "./auth-helpers";
+import { tapOf } from "@/lib/sports/late";
 import { HttpError, pool } from "./db";
 import { couchResults, groupsAt, RESEARCH_ITEM, scoreBook, waysOf } from "./live-results";
+import { isKey, keepMade, madeBefore, takeBackSent } from "./said-once";
 import { watchAccess } from "./watch-along";
 
 // Community scoring, the writes (docs/PLAN-community-scoring.md; the rules are src/lib/game/live-results.ts; the read is
@@ -14,6 +16,9 @@ import { watchAccess } from "./watch-along";
 // doesn't stop it (the user, 2026-12-02: research has no timing; a result scored after gives later viewers its moment): research
 // still judges it, so one it agrees with reaches them as research's at the moment scored, and one it contradicts reaches nobody
 // who hasn't seen it.
+//
+// Each counts from when the thumb came down (`tapped`; docs/PLAN-lost-signal.md), never later than now: one kept on a phone with no signal, sent hours
+// after, isn't the couch's last word over what's been said since. Sent again, by its key, it's once.
 
 const AHEAD_SLACK_MS = 5000;
 /** The most people one vote sends home (two at one vote happens; more is a typo). */
@@ -46,6 +51,9 @@ export interface AddBody {
   at?: unknown;
   mode?: unknown;
   replaces?: unknown;
+  /** When the thumb came down, by the server's clock carried on, and the phone's own key for it (src/lib/outbox.ts). */
+  tapped?: unknown;
+  key?: unknown;
   /** A show call it answers (its shortcut in Score it, or its card's What happened?): it settles that call only (show-calls.ts). */
   call?: unknown;
 }
@@ -137,6 +145,7 @@ export async function addLiveResult(user: SessionUser, seasonId: string, couchId
   if ("error" in got) throw new HttpError(got.error[0], got.error[1]);
   const rec = got.record;
   const said = await saidOf(seasonId, n, rec, body);
+  const tapped = tapOf(body.tapped, now.getTime()) ?? now.getTime();
   const slot = rec.slot && rec.slotByPerson ? `${rec.slot}:${said.people[0]}` : rec.slot;
   const replaces = typeof body.replaces === "string" && isUuid(body.replaces) ? body.replaces : null;
   // A call it answers: one on this episode and couch (or yours alone), made from this entry.
@@ -158,18 +167,25 @@ export async function addLiveResult(user: SessionUser, seasonId: string, couchId
     await client.query("BEGIN");
     // One add at a time an episode a couch: agreeing is read and written whole.
     await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`live:${seasonId}:${n}:${couch ?? user.id}`]);
+    const had = isKey(body.key) ? await madeBefore(client, user.id, body.key) : null;
+    if (had) {
+      await client.query("COMMIT");
+      return { id: had.line, agreed: false };
+    }
     const { rows: counts } = await client.query(
       `SELECT count(*) FILTER (WHERE t.confirmed_at > now() - interval '10 seconds')::int AS burst, count(*)::int AS total
          FROM live_result_taps t JOIN live_results r ON r.id = t.result_id WHERE t.user_id = $1 AND r.season_id = $2 AND r.episode = $3`,
       [user.id, seasonId, n]
     );
     if (counts[0].burst >= BURST_MAX) throw new HttpError(429, "Slow down a little");
-    if (counts[0].total >= PER_EPISODE_MAX) throw new HttpError(429, "That's a lot for one episode");
+    // (A no for good: a 429's asked again.)
+    if (counts[0].total >= PER_EPISODE_MAX) throw new HttpError(409, "That's a lot for one episode");
     if (replaces) {
       await client.query(
-        `UPDATE live_result_taps t SET taken_back_at = now() FROM live_results r
-          WHERE t.result_id = $1 AND t.user_id = $2 AND r.id = t.result_id AND r.season_id = $3 AND r.episode = $4 AND r.couch_id IS NOT DISTINCT FROM $5::uuid`,
-        [replaces, user.id, seasonId, n, couch]
+        `UPDATE live_result_taps t SET taken_back_at = ${WHEN("$6")} FROM live_results r
+          WHERE t.result_id = $1 AND t.user_id = $2 AND r.id = t.result_id AND r.season_id = $3 AND r.episode = $4 AND r.couch_id IS NOT DISTINCT FROM $5::uuid
+            AND t.confirmed_at <= ${WHEN("$6")} + ${NEAR}`,
+        [replaces, user.id, seasonId, n, couch, tapped]
       );
     }
     // Every tap on the couch's, not only those you may see: the same result is one, whoever shares their watch along.
@@ -186,10 +202,11 @@ export async function addLiveResult(user: SessionUser, seasonId: string, couchId
       id = rows[0].id;
     }
     await client.query(
-      `INSERT INTO live_result_taps (result_id, user_id, runtime_ms, mode) VALUES ($1, $2, $3, $4)
-       ON CONFLICT (result_id, user_id) DO UPDATE SET runtime_ms = GREATEST(live_result_taps.runtime_ms, EXCLUDED.runtime_ms), mode = EXCLUDED.mode, confirmed_at = now(), taken_back_at = NULL`,
-      [id, user.id, Math.min(at, aired), mode]
+      `INSERT INTO live_result_taps (result_id, user_id, runtime_ms, mode, confirmed_at) VALUES ($1, $2, $3, $4, ${WHEN("$5")})
+       ON CONFLICT (result_id, user_id) DO UPDATE SET runtime_ms = GREATEST(live_result_taps.runtime_ms, EXCLUDED.runtime_ms), mode = EXCLUDED.mode, ${AGAIN}`,
+      [id, user.id, Math.min(at, aired), mode, tapped]
     );
+    if (isKey(body.key)) await keepMade(client, user.id, body.key, id);
     // Scored from a call: the result is that call's answer (one already tied to a call keeps it).
     if (call) await client.query("UPDATE live_results SET call_id = $2 WHERE id = $1 AND call_id IS NULL", [id, call]);
     await client.query("COMMIT");
@@ -201,6 +218,14 @@ export async function addLiveResult(user: SessionUser, seasonId: string, couchId
     client.release();
   }
 }
+
+/** A tap's time as SQL has it. */
+const WHEN = (ms: string) => `to_timestamp(${ms}::float8 / 1000)`;
+/** A phone has the server's time to a second or so. */
+const NEAR = "interval '2 seconds'";
+/** Yours again: from the later of the two, and never over a taking back that came after it. */
+const AGAIN = `confirmed_at = GREATEST(live_result_taps.confirmed_at, EXCLUDED.confirmed_at),
+             taken_back_at = CASE WHEN live_result_taps.taken_back_at > EXCLUDED.confirmed_at THEN live_result_taps.taken_back_at END`;
 
 /** A result you may act on: on an episode you may score, on this couch (or yours alone), and its episode. */
 async function resultFor(user: SessionUser, seasonId: string, couchId: string | null, nIn: unknown, resultId: string, now: Date) {
@@ -217,21 +242,29 @@ async function resultFor(user: SessionUser, seasonId: string, couchId: string | 
 }
 
 /** Confirm a side of a split (or agree with a friend's): it's the most recently confirmed, so it counts (B1b). */
-export async function confirmLiveResult(user: SessionUser, seasonId: string, couchId: string | null, nIn: unknown, resultId: string, body: { at?: unknown; mode?: unknown }, now = new Date()) {
+export async function confirmLiveResult(user: SessionUser, seasonId: string, couchId: string | null, nIn: unknown, resultId: string, body: { at?: unknown; mode?: unknown; tapped?: unknown }, now = new Date()) {
   const { aired } = await resultFor(user, seasonId, couchId, nIn, resultId, now);
   const at = Math.min(msParam(body.at, "at"), aired);
   await pool.query(
-    `INSERT INTO live_result_taps (result_id, user_id, runtime_ms, mode) VALUES ($1, $2, $3, $4)
-     ON CONFLICT (result_id, user_id) DO UPDATE SET runtime_ms = GREATEST(live_result_taps.runtime_ms, EXCLUDED.runtime_ms), confirmed_at = now(), taken_back_at = NULL`,
-    [resultId, user.id, at, body.mode === "live" ? "live" : "stream"]
+    `INSERT INTO live_result_taps (result_id, user_id, runtime_ms, mode, confirmed_at) VALUES ($1, $2, $3, $4, ${WHEN("$5")})
+     ON CONFLICT (result_id, user_id) DO UPDATE SET runtime_ms = GREATEST(live_result_taps.runtime_ms, EXCLUDED.runtime_ms), ${AGAIN}`,
+    [resultId, user.id, at, body.mode === "live" ? "live" : "stream", tapOf(body.tapped, now.getTime()) ?? now.getTime()]
   );
   return { ok: true };
 }
 
-/** Take yours back: a result nobody stands behind is gone (approach B: tap yours again to take it off). */
-export async function takeBackLiveResult(user: SessionUser, seasonId: string, couchId: string | null, nIn: unknown, resultId: string, now = new Date()) {
+/** Take yours back: a result nobody stands behind is gone (approach B: tap yours again to take it off). `sent`: `resultId` is the key it was sent
+ *  under, from a phone that never heard whether it got in (said-once.ts). */
+export async function takeBackLiveResult(user: SessionUser, seasonId: string, couchId: string | null, nIn: unknown, resultId: string, o: { sent?: boolean; tapped?: unknown } = {}, now = new Date()) {
+  const back = (db: { query: typeof pool.query }, id: string) =>
+    db.query(`UPDATE live_result_taps SET taken_back_at = ${WHEN("$3")} WHERE result_id = $1 AND user_id = $2 AND taken_back_at IS NULL AND confirmed_at <= ${WHEN("$3")} + ${NEAR}`, [id, user.id, tapOf(Number(o.tapped), now.getTime()) ?? now.getTime()]);
+  if (o.sent) {
+    if (!isKey(resultId)) throw new HttpError(404, "Result not found");
+    await takeBackSent(user.id, resultId, back);
+    return { ok: true };
+  }
   await resultFor(user, seasonId, couchId, nIn, resultId, now);
-  const { rowCount } = await pool.query("UPDATE live_result_taps SET taken_back_at = now() WHERE result_id = $1 AND user_id = $2 AND taken_back_at IS NULL", [resultId, user.id]);
+  const { rowCount } = await back(pool, resultId);
   if (!rowCount) throw new HttpError(404, "That one isn't yours to take back");
   return { ok: true };
 }

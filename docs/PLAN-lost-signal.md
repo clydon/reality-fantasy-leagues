@@ -1,8 +1,7 @@
 # Plan: a tap made with no signal
 
-> **Status (2026-12-23, evening): on paper, nothing built.** It goes to the main session first. BACKLOG 723, 724, 725. It's built on a branch cut from
-> what's live, once the watch along's release has had its first real night. Read from the code at 6091f4684 (the watch along) and 163cd532c (the
-> party's rooms).
+> **Status (2026-12-24): built on branch `lost-signal`, cut from release 5.8 (74dd4c33e), and the ten holes an outsider found in it mended the same day ("Ten holes").** The same outsider reads what changed
+> before it's released; their second read found four things in the mending, mended as well ("The second read"). "Built" and "Ten holes" say where it differs from what's below. BACKLOG 723 to 726.
 
 **The user, 2026-12-23:** *"For the watch along games. There might be a moment where the user's device gets disconnected from the Internet (dead zone on a train,
 wifi briefly goes out, etc) we want their actions to be able to be submitted a little late so brief disconnections like this don't ruin their experience."*
@@ -75,7 +74,7 @@ One file, `src/new/outbox.ts`, used by both watch alongs.
   A 401: kept until the same person's signed in.
 - **What's waiting goes before anything's read.** While an answer to a call waits, the watch along's reads wait for that try, so a phone never hears what happened before saying what it
   tapped. This is what lets the server judge by silence, below.
-- **What hasn't left the phone is changed on the phone.** Undo takes it out of the queue. A second answer to the same call takes the first one's place. A Score it that replaces one still waiting
+- **What hasn't left the phone is changed on the phone.** Undo takes it out of the queue. A second answer to the same call goes as well, each judged by its own tap ("Ten holes", 4). A Score it that replaces one still waiting
   edits that one.
 - **Closed and opened again:** it sends as the app opens, on any page, not only in the watch along. As the page goes it tries once more (`keepalive`, as a call's answer does now).
 - **Two tabs** take turns (`navigator.locks`); where a browser hasn't got that, the keys see to it.
@@ -267,6 +266,66 @@ Each can go out alone, in this order.
 - **Looked at** at 390 by 844 and 667: no signal, two waiting, back, a refusal, on a show and on a game.
 - **As it was:** `check-talk.js`, `check-here.js`, `check-call-prompts.js` and `check-midgame-people.js` pass, with the same number of requests a minute with the signal good.
 - Nothing here changes a season's scoring or a rulebook, so golden, blind and the rehearsal aren't needed.
+
+## Built
+
+| What | Where |
+| --- | --- |
+| The queue's rules, pure | `src/lib/outbox.ts`, `tests/outbox.test.js` |
+| The page's side: localStorage, fetch, one tab at a time, what waits before a read | `src/new/outbox.ts` (`OutboxHost` in the signed-in layout; every read of `data.ts` goes through its `ask`) |
+| In time or late | `src/lib/sports/late.ts`, `tests/late.test.js`, and the cases the rooms are held to as well: `tests/fixtures/late-cases.json` |
+| When a game's plays reached our server | `src/lib/server/sports/reaches.ts` |
+| A line said once | `src/lib/server/said-once.ts`, migration 0508 |
+| The line on the talk's edge | `src/new/ui/signal.tsx`, in place of who's here (`ui/here.tsx`) |
+| The checks | `scripts/dev-test/check-late-answers.js` (the server and whoever tries to cheat it, no dev server), `check-lost-signal.js [--game\|--quiet]` (the signal really cut) |
+
+**Different from the paper:**
+
+- **Live or behind is the phone's word, and it wins nothing by lying.** An answer says `live`. Live, the moment it carries is only a reckoning (how long since the last play reached the phone), so the call's shut by when the
+  closing play reached us and nothing else. Saying "behind" instead leaves the rule as it was: refused once any phone of theirs has had the game live since.
+- **An answer that's in already is known before anything else is asked,** by the same answer at the same moment. Otherwise a lost reply would have marked an answer that was on time as late, and used one of the eight.
+- **Two columns with the table:** `late_at` on both tables of answers. It counts the eight, and it's what "Riley's came in late" is said from.
+- **A call a person made on a game** has the rule but not the eight, and no `late_at`: its answers are a game's (`game_answers`). There are a few a night, a point each.
+- **What's typed is in the talk as you send it,** with a signal too, where it used to wait for the answer. The box is free at once.
+- **"That's a lot for one episode" is a no** (409). As a 429 it would have been tried again all day, and held up everything behind it. For the same reason a 500 is given up after six tries.
+- **A sign-in page that answers for our server** (a hotel's wifi) isn't an answer: only our own JSON is.
+- **A tick, a call and a line of bingo** go through the queue. **A pause for everyone** with no signal pauses this phone and says so.
+
+## Ten holes
+
+Read on 2026-12-24 by somebody who hadn't written it, trying to beat it. Each has a test that failed first: `tests/late-holes.test.js`, `tests/late-midgame.test.js` (the server's own `answerMidgame`), `tests/outbox.test.js`,
+`check-late-answers.js` (the real routes) and `check-lost-signal.js` 10 to 13 (requests that hang, as they do in a tunnel, beside a signal that's cut).
+
+| | What was wrong | Now |
+| --- | --- | --- |
+| 1 | Where requests hang, the phone's own heartbeat landed before its answer, and the answer was refused: 25 of 40 dead zones | While an answer waits, a read goes without its heartbeat (`unheard`, `src/lib/outbox.ts`), and the clock kept for the couch waits its turn. Nor is there one while a pause is still to send: it would say the clock had run on |
+| 2 | "I'm behind" took every limit off a football call | Behind is having a clock of your own kept on the game (`places.ts` `momentsOn`). Anybody else is judged as live. A place that didn't get through goes ahead of the answer it's for (`placeFirst`, `sports/place.ts`) |
+| 3 | A tap after the play was in time for half a minute, and with nobody else reading the game, for three | The tap's time is looked at first. How far the game's got is noted as any phone's read of it passes, off the answer already parsed there (`reachOf`), and a play first read after a gap is taken to have come within a minute of happening (`hadBy`) |
+| 4 | A second tap after the close wiped out the answer given in time | Both go, each by its own tap. A no to the second says "Your first answer counts". And a show's card closes as your own clock gets there, signal or not |
+| 5 | Paused with no signal, a call still open there was refused | The answer says the clock was stopped, and that's believed: always as a late one, one of the eight, five minutes from the tap, and not from somebody heard from since |
+| 6 | "Taken back" was said and the line went anyway | It's taken back by the key it was sent under (`?sent=1`), so it works before it's in, after, and with the app closed between. One that gets here after it was taken back is never said. A result scored too |
+| 7 | "What happened" from an hour ago became the couch's last word | It counts from the tap, never later than now, and only over something older; Score it, a confirm and a take-back the same |
+| 8 | The late mark went once a call was decided, and a person's football call never had one | "Riley, late" after the line under a call, closed and decided; "1 late" beside their right calls in the night's table, which everybody sees; on your own calls' lines it's last, after what you said; `game_answers.late_at` |
+| 9 | Any pause, or a clock set back, opened a call that had closed | How far somebody's clock had been when a phone of theirs was last heard from is kept (`far_ms`, `far_at`, 0508), and past the close it's that that counts. Put back before it, the call's open again, but for one they'd been shown the outcome of ("The second read", 1). The eight are counted under a lock |
+| 10 | Two phones, two accounts, four hundred results, sixty sends as a page closes | The newer of two answers stands, by when each was tapped (`older`); a tap says whose it is (`x-gys-as`, a 401 for anybody else); 409; ten, answers first |
+
+**Different from what was asked for, and why:**
+
+- **3:** with the phones' reads noted, one phone alone in airplane mode still had three minutes, since nobody's reading while it's away. So a play that's first read after half a minute of nobody looking is
+  taken as a minute old at most. What's left is that minute: television is ahead of ESPN, for a phone with a signal too.
+- **5:** believed, but never unmarked: it's the one thing the server can't check.
+- **6:** by key rather than by waiting for the first try's answer, which a closed page would never hear.
+- **9:** only from a phone that's been heard from. The server's own reckoning of a clock with no signal would have shut calls on somebody who'd paused.
+
+### The second read
+
+Four things the mending itself brought, or two of the app's own buttons gave, found on f2a6088f2 and mended the same day:
+
+1. **A clock put right closed calls nobody had seen.** Back after ten minutes, the app carries your clock on and tells the couch; put back to where the TV had stopped, those ten minutes' calls were shut. Having been further counts now only
+   while the clock stands past the close, or for a call whose outcome had been said by then, at a moment they'd got to (`shownBy`, show-calls.ts): the app had shown them that one.
+2. **A stopped clock in the dark was believed too little and too much.** The answer says `stopped` when the clock stands, or was set and the couch hasn't heard; and never for a call this phone's own clock has been past.
+3. **The app's own clock put back on a game, in a dead spot, took every limit off.** The answer says so when the place hasn't got through (`placeWaits`), and is judged as a late one: marked, one of the eight, five minutes from the tap.
+4. **An answer to a person's football call wasn't sent as the page closed,** and a tap still held for its three seconds wasn't as the phone was put away. Both are.
 
 ## To settle
 

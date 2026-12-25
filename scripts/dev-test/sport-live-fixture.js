@@ -134,7 +134,8 @@ function recording(LEAGUE, file, summary = null) {
   return { s, event };
 }
 
-async function up(pool, { into: asked = 70, speed = 1, sport: which = "nfl", game = null, reddit = false, over = null, seasons = [], also = [], from: fromAt = null, threads = null, summary = null, before = null } = {}) {
+/** `signedIn`: signs somebody in some other way than at the dev server (in-process.js: no server at all), as browser.js's api answers. */
+async function up(pool, { signedIn = signIn, into: asked = 70, speed = 1, sport: which = "nfl", game = null, reddit = false, over = null, seasons = [], also = [], from: fromAt = null, threads = null, summary = null, before = null } = {}) {
   let into = asked;
   const SP = SPORTS[which];
   if (!SP) throw new Error(`no recording for ${which}: ${Object.keys(SPORTS).join(", ")}`);
@@ -167,7 +168,7 @@ async function up(pool, { into: asked = 70, speed = 1, sport: which = "nfl", gam
   const { pool: appPool } = jiti("../../src/lib/server/db.ts");
   const { leagueShow } = jiti("../../src/lib/server/sports/matchup.ts");
   await leagueShow(appPool, "espn", LEAGUE, "", null, { name: SP.name, short: SP.short });
-  const alex = await signIn({ user: fixture.username("alex"), pass: fixture.PASSWORD, headers });
+  const alex = await signedIn({ user: fixture.username("alex"), pass: fixture.PASSWORD, headers });
   const started = await alex.call("POST", `/api/sports/start?couch=${fx.couchId}`, { league: LEAGUE, team: teams[0].id, games: [event], game: "pickem", tell: false });
   if (started.status !== 200) throw new Error(`couldn't start a Pick'em on the game: ${started.status} ${JSON.stringify(started.body).slice(0, 300)}`);
   // More of alex's games on it (`also`: the rail's ids, "squares", "short": a draft), so the overview has its chips.

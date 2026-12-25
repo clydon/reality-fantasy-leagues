@@ -29,7 +29,7 @@ export function lockedInEpisode(show: ShowData): number | null {
 /**
  * Lock in for episode `n`: your moves for it close in every game you play on the season, then the games read again, and the toast
  * says `said` with Undo (the server takes it back within a minute only: a mis-tap, never a change of heart mid-episode). Resolves
- * whether it locked; a refusal is said quietly.
+ * whether it locked; a refusal is said quietly. `keep`: as the episode starts, sent till it's in.
  */
 export function useLockIn(seasonId: string) {
   const after = useAfterSave();
@@ -37,13 +37,18 @@ export function useLockIn(seasonId: string) {
   // the place of "Locked in" and its Undo.
   const going = useRef(false);
   return useCallback(
-    async (n: number, said: string): Promise<boolean> => {
+    async (n: number, said: string, keep = false): Promise<boolean> => {
       if (going.current) return false;
       going.current = true;
       try {
         try {
-          await locks.start(seasonId, n);
+          await (keep ? locks.keep : locks.start)(seasonId, n);
         } catch (e) {
+          // (Kept till it was in: it had got there the first time.)
+          if (keep && /nothing of yours is open/i.test((e as Error).message)) {
+            await after();
+            return true;
+          }
           toast.quiet(e instanceof Error ? e.message : "Couldn't lock in");
           return false;
         }
