@@ -729,6 +729,9 @@ export interface SpecContext {
   positions?: ({ key: string; label?: string } | string)[];
   formats?: ({ key: string; label?: string } | string)[];
   sizes?: { starters?: number; bench?: number };
+  /** A sport's: the places its lineups have by name and its flexes, each with whose positions fill it; and what its rosters list somebody hurt as, the usual ones first. */
+  places?: { label: string; of: "position"; values: string[] }[];
+  hurt?: { key: string; label: string }[];
   /** L1 part 4b: the sport's shape, what its games' finals say: a team game's winner (a side), total and margin; a field's
    *  and a card's winner (a person; a card's bout by `of`). */
   shape?: "team" | "field" | "card";
@@ -1098,6 +1101,7 @@ export function madeAs(kind: LeagueTypeId): LeagueTypeId;
 
 /** A10 part 1: a draft's most group slots, and a slot's defaults when the spec leaves them out. */
 export const MAX_GROUP_SLOTS: number;
+export const MAX_IR: number;
 export const GROUP_SLOTS: GroupSlots;
 /** A10 part 2: a pool's most lives, buybacks, mulligans and a buyback's most cost; a buyback's and a second pick's defaults. */
 export const MAX_LIVES: number;

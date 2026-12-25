@@ -34,6 +34,9 @@ const PICS: Record<string, (b: Board) => ReactNode> = {
   early: () => <Bars hs={[34, 26, 18, 10]} />,
   cap: () => <Num size={32}>$100</Num>,
   spread: (b) => <span className="flex gap-1">{[0, 3, 6].map((i) => <Cast key={i} face={someOf(b, i)} w={24} h={32} />)}</span>,
+  toptwist: () => <span className="flex items-center gap-1.5"><Person who={null} size={30} /><Num size={26}>×2</Num></span>,
+  slots: () => <span className="flex gap-0.5"><Cast face={null} w={24} h={32} /><Cast face={null} w={24} h={32} /></span>,
+  joined: () => <span className="flex items-center gap-1.5"><Cast face={null} w={26} h={32} /><Num size={26}>×½</Num></span>,
 };
 const NAMES = Object.fromEntries(EXTRAS);
 

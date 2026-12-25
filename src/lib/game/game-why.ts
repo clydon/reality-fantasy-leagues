@@ -36,6 +36,13 @@ export const WHY: Record<string, string | Record<string, string>> = {
   "size.each": "How many people are on your team.",
   "size.n": "How many of them score for you each {part}. The rest sit out, and you can switch them before the next one.",
   "size.plays": { start: "You say who plays before each {part}, and only they score.", best: "Your best ones count, worked out for you after each {part}. There’s nothing to set.", all: "Everybody on your team scores. There’s nothing to set." },
+  "size.places": "How many of each play. Whoever’s left over is on your bench, and scores nothing till you play them.",
+  "ir.n": "Places beside your team for whoever’s hurt. They don’t take up a place on it, and they don’t score.",
+  "ir.takes": "Only somebody their own team lists as one of these can go there.",
+  "ir.healthy": { blocks: "Once they’re fit again, you can’t add anybody till they’re back on your team or gone from it.", stays: "They can stay there once they’re fit again, for as long as you like." },
+  "pool.who": "Only these can be picked. Nobody else is offered.",
+  "pool.positions": "Only players at these positions can be picked.",
+  "pool.needs": "Every team has to have at least this many of each, for as long as there’s somebody left who fits.",
   "pool.where": { stillIn: "You can choose anybody who’s still in.", any: "You can choose any player.", props: "You can only choose people of one kind.", teams: "You can only choose players on one team.", positions: "You can only choose players at one position.", group: "You can only choose people in one {group}." },
   "draft.own": { exclusive: "Once somebody’s on your team, nobody else can have them.", shared: "Any number of you can have the same person." },
   "draft.order": {
@@ -45,17 +52,35 @@ export const WHY: Record<string, string | Record<string, string>> = {
     auction: "Everybody has the same to spend, and you bid for each person.",
   },
   "draft.budget": "What everybody has to bid with. It’s the same for all of you.",
+  "draft.floor": "The least you can bid for anybody. You’re kept back that much for each place still empty.",
+  "draft.short": { fill: "If your bids don’t win you a whole team, the rest is filled from whoever’s left, at the lowest bid.", short: "If your bids don’t win you a whole team, you play with fewer." },
+  "room.at": "The draft opens by itself then. You can still start it sooner.",
+  "room.opens": { any: "The draft can open any time before the game starts.", start: "The draft opens once it’s known when the game starts." },
+  "room.away": { wait: "If it’s somebody’s turn and they’re away, everybody waits for them.", queue: "If it’s somebody’s turn and they’re away, the first one left on their own list is picked for them." },
   "room.timer": { 0: "Nobody’s hurried. Each of you picks when you can.", "*": "How long you have for each pick, once it’s your turn." },
   "cap.total": "Everybody costs something, and your team can’t add up to more than this.",
+  "cap.floor": "What the one who’s scored least costs. Everybody else costs more, by how they’re doing.",
+  "cap.ceiling": "What the one who’s scored most costs. Everybody else costs less, by how they’re doing.",
+  "cap.gone": { zero: "Somebody who’s out doesn’t count against what you have to spend.", last: "Somebody who’s out still counts for what they cost when they went." },
+  "market.floor": "What the one who’s scored least costs. Everybody else costs more, by how they’re doing.",
+  "market.ceiling": "What the one who’s scored most costs. Everybody else costs less, by how they’re doing.",
+  "market.fee": "What each trade costs you, on top of the price.",
   "market.left": { cash: "Whatever you don’t spend at the draft, you have to trade with.", lost: "Whatever you don’t spend at the draft is gone.", bids: "Whatever you don’t spend at the draft, you have to bid with later." },
   "spread.of": { group: "Your team’s spread as evenly as it can be, by {group}, as they stand at the draft.", gender: "Your team has men and women, as evenly as it can." },
   "slots.slots": "A place on your team for a pair the show makes. You pick one once they’re made, and it scores what the two of them do.",
+  "slots.swap": { true: "You can change it before any {part}.", false: "It’s yours for as long as the show keeps them together. You can’t change it." },
+  "slots.own": { shared: "Any number of you can have the same {slot}.", exclusive: "Once one of you has a {slot}, nobody else can, while there are enough to go round." },
+  "slots.fallback": { void: "When nobody can be sure who’s with whom, that {part} doesn’t count for it.", "carry-on": "When nobody can be sure who’s with whom, it goes by the people you picked.", "next-stage": "When nobody can be sure who’s with whom, you pick again as if the show had changed them." },
+  "slots.points": { mean: "It scores the average of the people in it, like one more of yours.", sum: "Everything the people in it score is added up." },
+  "keepers.fallback": { best: "If you don’t say who you’re keeping, it’s your best from last season.", none: "If you don’t say who you’re keeping, you keep nobody." },
   "keepers.each": "How many you can keep from the team you had last season.",
   "keepers.cost": { place: "Each one you keep takes a place on your team.", round: "Each one you keep costs you one of your first picks.", price: "Each one you keep costs what they did." },
   // ---- the pick ----
   "pickmeans.means": { staysIn: "You’re right if they’re still in when the {part}’s over.", scores: "You’re right if they score anything in it.", points: "You get whatever they score in it." },
   "pickmeans.each": "How many people you pick each {part}.",
   "pickmeans.ways": "Only leaving one of these ways makes your pick wrong.",
+  "pickmeans.worth": "What each right pick is worth.",
+  "repeat.fallback": { miss: "Once there’s nobody left you can pick, it counts as a miss.", skip: "Once there’s nobody left you can pick, you sit that one out." },
   "repeat.repeat": { cycle: "You can’t pick the same person again till you’ve picked everybody who’s still in.", never: "You can pick each person once, all season.", any: "You can pick the same person as often as you like." },
   "second.fallback": { void: "You can pick a second person too. They only count when two or more go home.", counts: "You can pick a second person too, and they always count." },
   // ---- somebody of yours is out ----
@@ -66,6 +91,10 @@ export const WHY: Record<string, string | Record<string, string>> = {
     refill: "Nobody’s replaced till then. After that, every empty place on your team is filled.",
     none: "Whoever goes home isn’t replaced. Your team gets smaller.",
   },
+  "replacements.own": { exclusive: "Whoever comes in has to be somebody nobody else has.", shared: "Anybody still in can come in, whoever else has them." },
+  "joined.times": "Whatever they score for you is multiplied by this.",
+  "joined.per": { team: "The first one your team brings in counts for that much, whichever place it’s for.", slot: "Each place on your team is counted by itself." },
+  "joined.then": { repeat: "Every one after that counts for the same.", ratio: "Each one after that counts for half of the one before." },
   "joined.joined": { replacement: "Whoever comes in for somebody who’s gone counts for more or less than usual.", pickup: "Whoever you add after the draft counts for more or less than usual.", swap: "Whoever you swap in counts for more or less than usual.", draft: "Whoever you drafted counts for more or less than usual." },
   "waivers.order": {
     rolling: "You take turns. Whoever gets somebody goes to the back of the line.",
@@ -88,16 +117,29 @@ export const WHY: Record<string, string | Record<string, string>> = {
     own: "The numbers you’ve set yourself.",
   },
   "captain.times": "One of the ones you play is your captain each {part}. What they score is multiplied.",
+  "only.hits": { every: "Each thing counts every time it happens.", pick: "Each thing counts once for each of your people.", objective: "Each thing counts once for you, whoever does it." },
+  "times.on": "Whatever anybody scores in the ones you tap is multiplied.",
   "times.when": { finale: "Everything in the finale is multiplied.", episode: "Everything in one {part} is multiplied.", from: "From one {part} on, everything’s multiplied.", phase: "Once a new stage of the season starts, everything’s multiplied." },
   "times.x": "What it’s all multiplied by then.",
   "bounty.points": "When one of yours votes out one of somebody else’s, you take this many points off them.",
   "traitors.count": "This many of you are told in secret when the game starts. Nobody else knows who till the secret’s out.",
   "traitors.on": { out: "They score when somebody the rest of you have goes home.", votedOut: "They score when somebody the rest of you have is voted out." },
   "traitors.points": "What they score each time. It’s added once the secret’s out.",
+  "traitors.reveal": "Till then nobody knows who they were. After it, everybody does, and their points are added.",
+  "traitors.mates": { true: "Each of them knows who the others are.", false: "Each of them only knows about themselves." },
+  "traitors.name": "What this game calls them.",
+  "toptwist.of": "Whoever picks chooses one of these. It counts for everybody, for that {part}.",
+  "toptwist.fallback": { none: "If they don’t choose in time, there’s no twist.", "*": "If they don’t choose in time, it’s this one." },
+  "toptwist.by": { episode: "It goes by what each of you scored in that {part}.", total: "It goes by where each of you stands in the whole season." },
+  "toptwist.tie": { total: "If two of you tie, it goes by the whole season. Still level, and nobody picks.", none: "If two of you tie, nobody picks." },
+  "toptwist.closes": { 0: "They have till the next one airs.", "*": "They have to choose this many hours before the next one airs." },
   "toptwist.who": { top: "Whoever scored most picks a twist for everybody’s next {part}, like double points.", bottom: "Whoever scored least picks a twist for everybody’s next {part}, like double points." },
   // ---- the questions ----
   "card.from": { moments: "What it asks comes from what can happen on this show, a few at a time, in turn.", bot: "Our bot chooses what to ask before each {part}, from what could happen in it." },
   "card.each": "How many of these there are each {part}.",
+  "card.fallback": { spec: "If our bot hasn’t chosen in time, the next few on its list are asked.", void: "If our bot hasn’t chosen in time, nothing’s asked for that {part}." },
+  "host.closes": "Whoever’s asking has to have them ready this many hours before it airs.",
+  "host.hostAnswers": { true: "Whoever asks them answers them too.", false: "Whoever asks them sits them out." },
   "host.each": "You take turns to set the questions. This is how many each time.",
   "majority.tie": { none: "If two answers are given as often as each other, neither’s right.", all: "If two answers are given as often as each other, both are right." },
   "beatbot.none": { plays: "If our bot doesn’t guess, the question counts as usual.", void: "If our bot doesn’t guess, the question doesn’t count." },
@@ -111,6 +153,25 @@ export const WHY: Record<string, string | Record<string, string>> = {
   "bank.one": { none: "All of your extra can go on one bet.", "*": "The most of your extra that can go on one bet. More than that comes out of your own." },
   "bank.take": { total: "Everything you have can go on one bet.", "*": "The most that can go on one bet." },
   "bank.split": { true: "You can back two answers to the same question. Each pays less.", false: "You back one answer to each question." },
+  "bank.out": { false: "With nothing left you can still play, on whatever extra you’re given.", true: "With nothing left, you’re out." },
+  "squares.grid": { 10: "A hundred squares. Each row and each column gets one number.", 5: "Twenty-five squares. Each row and each column gets two numbers.", "*": "Each row and each column gets its numbers once everybody’s in." },
+  "squares.take": { pick: "Take whichever you like before it starts, first come, first served.", deal: "They’re dealt out before it starts, the same number each." },
+  "squares.pays": "What the winning square is worth each time.",
+  "squares.empty": { void: "If nobody has the winning square, nobody gets it.", next: "If nobody has the winning square, what it’s worth goes on to the next one." },
+  "squares.unread": { final: "If a score’s never known, like a game that’s called off early, that one goes by the final score.", void: "If a score’s never known, like a game that’s called off early, that one pays nobody." },
+  "lines.worth": "What each line of three is worth.",
+  "question.over": "How many {parts} each of these is about.",
+  "question.each": { person: "It’s asked about each one who’s still in.", game: "It’s asked about each game." },
+  "question.from": { cast: "You can name anybody who’s still in.", team: "You can only name somebody on your own team." },
+  "question.opens": { 0: "You can answer from the day the game starts.", "*": "You can’t answer till there are this many left, the last one among them." },
+  "question.rollover": { true: "If nobody’s right, what it’s worth goes on to the next one.", false: "If nobody’s right, nobody gets anything." },
+  "question.share": { none: "Everybody who’s right gets all of it.", split: "Everybody who’s right shares it, so the fewer of you, the more you each get.", only: "It only pays if nobody else gave the same answer." },
+  "question.shrink": { none: "It’s worth the same whenever you answer.", episode: "It’s worth less for each {part} that goes by before you answer.", change: "It’s worth less each time you change your mind." },
+  "question.less": "How much less it’s worth, each time.",
+  "question.odds": { pool: "Whoever’s right shares what the wrong ones put on it.", "*": "Right, and you get back what you put on it, times this. Wrong, and you lose it." },
+  "question.within": { 0: "You have to have it exactly.", "*": "You’re right if you’re no further off than this." },
+  "question.rounds": { double: "Each round’s worth twice the one before.", same: "Every round’s worth the same." },
+  "question.fallback": { void: "When nobody can be sure who’s in what, that {part} doesn’t count.", "carry-on": "When nobody can be sure who’s in what, it goes by the people themselves.", "next-stage": "When nobody can be sure who’s in what, it goes by the show’s next stage." },
   "pot.pot": "Everybody who’s right shares this, so the fewer of you, the more you each get.",
   "parlay.times": "Get these right together, and they’re worth this many times more.",
   "ticket.min": "The fewest answers you can put on one ticket. It only pays if they’re all right.",
@@ -118,6 +179,8 @@ export const WHY: Record<string, string | Record<string, string>> = {
   // ---- who's in ----
   "join.join": { open: "Anybody on your couch can start playing, with no need to ask.", ask: "Somebody who wants to play asks, and you let them in or you don’t.", locked: "Nobody new can join this game." },
   "teams.of": "How many sides you’re split into. Everybody still plays their own game.",
+  "teams.names": "What each side’s called. Leave it, and they’re named for you.",
+  "teams.unplaced": { smallest: "Somebody who joins later goes to whichever side has fewest.", none: "Somebody who joins later plays on their own." },
   "teams.made": { draw: "They’re drawn at random when the game starts.", choose: "Each of you picks a side before it starts." },
   "teams.score": { mean: "A side scores the average of its people, so a smaller one isn’t behind.", sum: "A side’s points are all added up, so a bigger one can score more." },
   "share.people": "How many of you have one team between you.",
@@ -127,8 +190,13 @@ export const WHY: Record<string, string | Record<string, string>> = {
   "bot.level": { easy: "A computer player that gets a lot wrong.", normal: "A computer player that’s about as good as you.", sharp: "A computer player that knows what it’s doing." },
   // ---- how it's won ----
   "matchups.playoffs": { 0: "There’s no final: the most wins at the end is what counts.", "*": "The top of the table play each other at the end." },
+  "matchups.from": "The top of the table play each other from here, a round each {part}. Once they’re done, so’s the game.",
+  "matchups.quiet": { skip: "When nobody scores, that {part} counts for nobody.", tie: "When nobody scores, that {part} is a tie for everybody." },
   "matchups.odd": { median: "With an odd number of you, somebody has nobody to play. They’re up against the middle score of everybody else’s.", bye: "With an odd number of you, one of you has the {part} off." },
   "weeks.ties": { all: "If you tie for the most, each of you wins it.", split: "If you tie for the most, you share the win.", none: "If you tie for the most, nobody wins it." },
+  "knockouts.tie": { keep: "If two of you tie for the lowest, you both stay.", all: "If two of you tie for the lowest, you’re both out." },
+  "knockouts.quiet": { cut: "The lowest of you is out whether or not anybody goes home.", skip: "When nobody goes home, none of you is out either." },
+  "knockouts.oneLeft": { ends: "Once there’s one of you left, it’s over.", plays: "Once there’s one of you left, they play on to the end." },
   "knockouts.at": { every: "It happens again and again, till there’s one of you left.", episode: "It happens once, after one {part}.", phase: "It happens when a new stage of the season starts." },
   "knockouts.every": "How many {parts} are added up each time, before the lowest is out.",
   "knockouts.out": { half: "The lower half of you are out each time.", "*": "How many of you are out each time." },
@@ -136,9 +204,17 @@ export const WHY: Record<string, string | Record<string, string>> = {
   "standing.lives": "A wrong pick costs you one, and so does no pick. With none left, you’re out.",
   "standing.mulligans": { 0: "Even your first wrong pick costs you.", "*": "This many of your first wrong picks cost you nothing." },
   "standing.buyback": { 0: "Once you’re out, you’re out.", "*": "Once you’re out, you can come back in with one life. This many times." },
+  "standing.before": "Till then you can come back in. After it, out is out.",
+  "standing.on": "Get one of these wrong and it costs you a life. The rest are only worth points.",
+  "standing.cost": "What coming back in takes off your points.",
+  "standing.allOut": { points: "If everybody who’s left goes out at once, the most points wins.", share: "If everybody who’s left goes out at once, they share the win.", back: "If everybody who’s left goes out at once, they’re all back in." },
   "coop.lives": "They’re for all of you, not one each. Lose the last and you’ve all lost.",
   "coop.saves": { one: "You keep your life if any one of you is right.", most: "You keep your life if more than half of your answers are right.", all: "You keep your life only if everybody who answers is right." },
   "redraft.overall": { points: "Your points in every stage are added up.", wins: "Whoever wins the most stages wins.", places: "You score for where you finish in each stage." },
+  "overall.by": { points: "Your points in every stage are added up.", wins: "Whoever wins the most stages wins.", places: "You score for where you finish in each stage." },
+  "overall.places": "What you get for finishing first in a stage, second, and so on.",
+  "shakeup.kinds": "When the show does one of these, everybody drafts again.",
+  "shakeup.unanswered": { start: "If nobody answers, there’s a new draft.", "carry-on": "If nobody answers, the game goes on as it is." },
   "shakeup.ok": { auto: "A new draft starts by itself, and whoever runs the game can call it off.", maker: "Whoever runs the game says when there’s a new draft.", vote: "There’s a new draft if you vote for one." },
 };
 /** Each way a game's won. */
@@ -166,7 +242,7 @@ const say = (text: string, w: LeverWords) => inWords(text.replace(/\ban \{part\}
 /** Head to head, side against side. */
 const SIDES = "Each {part} your side’s up against another. Score more than them and you’ve won it. The most wins comes first.";
 /** What a control does as it's set (`v`) in this game (`s`); null where there's nothing written of it. */
-export function whyOf(key: string, v: unknown, w: LeverWords & { start?: string | null }, s: Spec = {}): string | null {
+export function whyOf(key: string, v: unknown, w: LeverWords, s: Spec = {}): string | null {
   const said = WHY[key];
   // (The first out scores most: lasting's the other way about. Nobody's ever gone home from a sport.)
   const at = key === "what.by" && v === "place" && s.score?.reverse ? "reverse" : key === "pool.where" && v === "stillIn" && w.start ? "any" : String(v);
@@ -174,7 +250,7 @@ export function whyOf(key: string, v: unknown, w: LeverWords & { start?: string 
   return text && say(text, w);
 }
 /** What a part that's more than its controls is, as it stands: its choices that are pictures, or its page's. Its controls each say theirs under them; null: they say it all. */
-export function whyPart(id: CellId | "people", o: { spec: Spec; run: BoardRun; facts: BoardFacts; words: LeverWords & { start?: string | null } }): string | null {
+export function whyPart(id: CellId | "people", o: { spec: Spec; run: BoardRun; facts: BoardFacts; words: LeverWords }): string | null {
   const { spec: s, run, facts, words } = o;
   const of = (key: string, v?: unknown) => whyOf(key, v, words, s);
   switch (id) {

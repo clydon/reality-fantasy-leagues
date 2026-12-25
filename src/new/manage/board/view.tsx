@@ -23,7 +23,10 @@ export interface Drawn {
 /** What every drawing here reads: who's in it, and the show's own words. */
 export function useWorld({ se, facts, pictures }: Pick<Drawn, "se" | "facts" | "pictures">): Board {
   const slot = slotSays(facts);
-  return useMemo(() => ({ p: pictures, sport: !!facts.sport, words: { part: se.part, parts: se.parts, group: facts.group, slot, start: facts.starts?.replace(/^the /i, "") } }), [pictures, facts.sport, facts.group, slot, facts.starts, se.part, se.parts]);
+  return useMemo(
+    () => ({ p: pictures, sport: !!facts.sport, words: { part: se.part, parts: se.parts, end: se.end, phases: facts.phases, group: facts.group, slot, start: facts.starts?.replace(/^the /i, "") } }),
+    [pictures, facts.sport, facts.group, facts.phases, slot, facts.starts, se.part, se.parts, se.end]
+  );
 }
 
 /** Something waiting on whoever runs it, over everything else: whose or what it is, and what to do about it on the row itself. `must`: the first, the page's one yellow. */

@@ -11,11 +11,13 @@
 //   wizardApi.start(seasonId, couchId, { ...startWith(g), name })     and it's made (server/start-spec.ts checks it all again)
 import { useMemo, useState, type ReactNode } from "react";
 import * as C from "@/lib/game/start-gallery/index.js";
-import type { BoardSeat, CellId, Spec } from "@/lib/game/game-board";
+import { lineOf, type BoardSeat, type CellId, type Spec } from "@/lib/game/game-board";
 import { extrasOf, usualOf } from "@/lib/game/game-levers";
 import { tapped, type BoardState, type Tap } from "@/lib/game/game-taps";
 import { POINTS_NAMES } from "@/lib/game/scoring-worth";
 import { changed, factsOf, onSet, openOf, picturesOf, seatsOf, type Making, type StartBoard } from "@/lib/game/start-board";
+import { sportOf } from "@/lib/sports";
+import { needPositions, type NeedPosition } from "@/lib/sports/your-way";
 import { hourOf } from "../clock";
 import { Advanced } from "../manage/board/advanced";
 import { PartSheet } from "../manage/board/sheet";
@@ -23,8 +25,12 @@ import { BoardView } from "../manage/board/view";
 import { BotSettings } from "./bots";
 
 type Page = Parameters<typeof C.pageFacts>[0];
-const beside = (page: Page, bots: number): Page => ("ctx" in page && "pack" in page ? { ...page, ctx: more(page.ctx, bots) } : more(page, bots)) as Page;
-const more = <T extends object>(ctx: T, bots: number): T => { const n = (ctx as { couch?: unknown }).couch; return typeof n === "number" && bots ? { ...ctx, couch: n + bots } : ctx; };
+/** The page with what this game adds to it: the bots beside you count as players (a game that needs four has you and three of them), and the positions a sport's draft can ask for. */
+const besides = (page: Page, more: { bots: number; needs: NeedPosition[] | null }): Page => ("ctx" in page && "pack" in page ? { ...page, ctx: withThem(page.ctx, more) } : withThem(page, more)) as Page;
+const withThem = <T extends object>(ctx: T, { bots, needs }: { bots: number; needs: NeedPosition[] | null }): T => {
+  const n = (ctx as { couch?: unknown }).couch;
+  return { ...ctx, ...(typeof n === "number" && bots ? { couch: n + bots } : {}), ...(needs ? { needs } : {}) };
+};
 
 export interface MakeBoardProps {
   on: StartBoard;
@@ -39,16 +45,19 @@ export interface MakeBoardProps {
   onInvite?: () => void;
   /** What else is in a part that isn't one of the catalogue's controls: a sport's, whose players there are to pick from. */
   also?: (id: CellId | "people") => ReactNode;
+  /** The part that's open as it comes, and the row of Advanced that is. */
+  starts?: { part?: CellId | "people"; row?: string };
   top?: ReactNode;
   /** After it all. */
   children?: ReactNode;
 }
-export function MakeBoard({ on, page, g, came, onChange, without, onInvite, also, top, children }: MakeBoardProps) {
-  const [at, setAt] = useState<CellId | "people" | "bot" | null>(null);
+export function MakeBoard({ on, page, g, came, onChange, without, onInvite, also, starts, top, children }: MakeBoardProps) {
+  const [at, setAt] = useState<CellId | "people" | "bot" | null>(starts?.part ?? null);
   const bots = g.bots?.n ?? 0;
-  // The bots beside you count as players: a game that needs four has you and three of them.
-  const pages = useMemo(() => beside(page, bots), [page, bots]);
-  const pg = useMemo(() => C.pageFacts(pages, {}), [pages]);
+  const league = on.facts.sport ?? null;
+  const points = g.spec.score?.points;
+  const pages = useMemo(() => besides(page, { bots, needs: league ? needPositions(sportOf(league), points ?? null) : null }), [page, bots, league, points]);
+  const pg = useMemo(() => C.pageFacts(pages, { line: lineOf(on.season) }), [pages, on.season]);
   const facts = useMemo(() => factsOf(on, g), [on, g]);
   const pictures = useMemo(() => picturesOf(on, g), [on, g]);
   const open = useMemo(() => openOf(on, g.spec), [on, g.spec]);
@@ -80,7 +89,7 @@ export function MakeBoard({ on, page, g, came, onChange, without, onInvite, also
       onInvite={onInvite}
       extras={extras}
       onAdd={(id) => (id === "bot" ? onChange({ ...g, bots: { n: bots + 1, level: g.bots?.level ?? "normal" } }) : tap({ put: id }))}
-      advanced={<Advanced b={g} se={on.season} facts={facts} page={pages} open={open} usual={usual} onTap={(taps) => put((x) => taps.reduce((y, t) => t.to(y), x))} />}
+      advanced={<Advanced b={g} se={on.season} facts={facts} page={pages} open={open} usual={usual} one={starts?.row} onTap={(taps) => put((x) => taps.reduce((y, t) => t.to(y), x))} />}
       top={top}
     >
       {children}

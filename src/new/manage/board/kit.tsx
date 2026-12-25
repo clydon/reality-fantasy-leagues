@@ -15,7 +15,7 @@ export interface Board {
   p: BoardPictures;
   sport: boolean;
   /** The show's own words for an episode and a tribe, and the sport's for its start. */
-  words: LeverWords & { start?: string | null };
+  words: LeverWords;
 }
 const NOBODY: Board = { p: { people: [], team: [], others: [] }, sport: false, words: { part: "episode", parts: "episodes" } };
 const Ctx = createContext<Board | null>(null);

@@ -295,6 +295,10 @@ export function eligibleFor(league: string, role: string | null | undefined, lis
   return out;
 }
 
+/** How many more a lineup or a bench can have than the sport's standard one. */
+const ROOM = 3;
+/** What a roster's code for somebody hurt means (live-status.ts INJURY_CODES), in two words. */
+const HURT: Record<string, string> = { IR: "Injured reserve", O: "Out", PUP: "Can’t play yet", D: "Doubtful", SUSP: "Suspended", IL10: "10-day list", IL15: "15-day list", IL60: "60-day list", IL7: "7-day list", OFS: "Out all season" };
 /**
  * What a game spec on a sport is checked against (the game spec's ctx, its data-can-settle rule: L1 part 4a): the stats it can
  * score or ask about (a place's marked: it scores only by place), the stats a categories game can name (L4 part 1b: a rate's too,
@@ -305,7 +309,7 @@ export function eligibleFor(league: string, role: string | null | undefined, lis
  * the draws a bracket can be of. `league` as defaultsFor's (racing's F1); else the sport's own first. L8 part 1's engine items,
  * part 2: a team sport's season made of a league's playoffs (`playoffs`: a playoffs slate) has them as its one draw.
  */
-export function specContextOf(sport: AnySport, league?: string, o: { playoffs?: boolean } = {}): { stats: { key: string; label: string; place?: true }[]; categories: { key: string; label: string; better: "higher" | "lower"; rate?: true }[]; positions: { key: string; label: string }[]; formats: { key: string; label: string }[]; shape: "team" | "field" | "card"; periods: { word: string; plural: string; regulation: number }; draws?: { key: string; label: string }[]; sizes?: { starters: number; bench: number } } {
+export function specContextOf(sport: AnySport, league?: string, o: { playoffs?: boolean } = {}): { stats: { key: string; label: string; place?: true }[]; categories: { key: string; label: string; better: "higher" | "lower"; rate?: true }[]; positions: { key: string; label: string }[]; formats: { key: string; label: string }[]; shape: "team" | "field" | "card"; periods: { word: string; plural: string; regulation: number }; draws?: { key: string; label: string }[]; sizes?: { starters: number; bench: number }; /** The places a lineup can have (`count.slots`): its own, and the flexes a draft can ask for by name. */ places?: { label: string; of: "position"; values: string[] }[]; /** What its rosters list somebody hurt as, the ones its own injured list takes first. */ hurt?: { key: string; label: string }[] } {
   const d = defaultsFor(sport.id, league ?? sport.leagues?.[0]);
   const positions = sport.groups.map((g) => ({ key: g.key, label: g.label }));
   // What a game's final says (L1 part 4b): a team game's sides have a total and a margin; a field and a card have a winner.
@@ -314,7 +318,11 @@ export function specContextOf(sport: AnySport, league?: string, o: { playoffs?: 
   // A card whose bouts are in draws (tennis's: Tennis.draws) has its draws, the sport's positions (men's singles...), for a bracket.
   const draws = typeof (sport as { draws?: unknown }).draws === "function" ? sport.positions.map((p) => ({ key: p.key, label: p.label })) : sport instanceof TeamSport && o.playoffs ? [{ key: PLAYOFFS as string, label: "Playoffs" }] : null;
   const ctx = { stats: sport.specStats(), categories: sport.specCategories(), positions, formats: sport.formats.map((n) => ({ key: String(n), label: `${n} ${sport.periods.plural}` })), shape, periods, ...(draws ? { draws } : {}) };
-  return d ? { ...ctx, sizes: { starters: d.slots.lineup.reduce((n, s) => n + s.n, 0), bench: d.slots.bench } } : ctx;
+  if (!d) return ctx;
+  const places = slotted(d.slots.lineup) ? [...d.slots.lineup, ...(d.slots.flex?.list ?? [])].filter((x, i, xs) => xs.findIndex((y) => y.slot === x.slot) === i).map((x) => ({ label: x.slot, of: "position" as const, values: [...x.takes] })) : null;
+  const hurt = d.slots.ir ? [...d.slots.ir.takes, "D", "SUSP"].filter((k, i, xs) => xs.indexOf(k) === i).map((key) => ({ key, label: HURT[key] ?? key })) : null;
+  // (A few more of each than the sport's own standard: a second quarterback, a third receiver, a longer bench.)
+  return { ...ctx, sizes: { starters: d.slots.lineup.reduce((n, s) => n + s.n, 0) + ROOM, bench: d.slots.bench + ROOM }, ...(places ? { places } : {}), ...(hurt ? { hurt } : {}) };
 }
 export * from "./slate";
 export { PLAYOFFS, roundOf, seriesOf, gameWinner, isBracket, playoffsFacts, playoffsStart, type PlayoffRound, type PlayoffGame, type PlayoffSeries } from "./playoffs";
