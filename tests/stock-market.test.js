@@ -13,6 +13,7 @@ const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, ".
 const S = require("../src/lib/game/state-logic.js");
 const G = require("../src/lib/game/game-spec/index.js");
 const Bots = require("../src/lib/game/bot-logic.js");
+const { withWeeks } = require("./helpers/keeps-weeks.js");
 const { tableOf } = jiti("../src/lib/game/game-view.ts");
 
 const ats = (problems) => problems.map((p) => p.at);
@@ -202,7 +203,7 @@ test("trading in a waiver week: at today's prices, within cash; refused with why
   assert.match(S.WaiverLogic.freeAgencyMove(f, "bo", "c4", "c2", NOW + 2000), /not a free agent/);
 });
 
-test("someone gone home sells for nothing or their last price; a replacement nobody can afford isn't filled", () => {
+test("someone gone home sells for nothing or their last price; a replacement nobody can afford isn't filled, by a week", () => withWeeks(() => {
   // Week 1: Ann sells c0 for c4 (1 left). Episode 2: c3 goes home.
   const run = (gone) => {
     const s = snakeMarket({ total: 20, ceiling: 15, trade: {}, gone });
@@ -235,6 +236,23 @@ test("someone gone home sells for nothing or their last price; a replacement nob
   const filled = last.midSeason.log.at(-1);
   assert.deepEqual([filled.via, filled.droppedCastawayId, filled.addedCastawayId, filled.sold, filled.paid], ["auto", "c3", "c5", 5, 5]);
   assert.equal(S.MarketLogic.cash(last, "ann"), 1);
+}));
+
+test("as you go, the same: a tap nobody can afford is refused, and whoever forgets has nobody bought for them; at their last price somebody comes in", () => {
+  const A = S.AsYouGoLogic;
+  const run = (gone) => {
+    const s = snakeMarket({ total: 20, ceiling: 15, trade: {}, gone });
+    assert.ok(A.take(s, "ann", 1, "c0", "c4").tx, "Ann sells c0 for c4");
+    results(s, 2, {}, ["c3"]);
+    return s;
+  };
+  const zero = run("zero");
+  assert.deepEqual(A.open(zero, "ann", 2).lossIds, ["c3"]);
+  assert.match(A.take(zero, "ann", 2, "c3", "c5").error, /C5 Person costs 5: you'd have 1 to spend/);
+  assert.deepEqual([A.fillSeat(zero, "ann", 2), team(zero, "ann"), S.MarketLogic.cash(zero, "ann")], [[], ["c3", "c4"], 1]);
+  const last = run("last");
+  const [tx] = A.fillSeat(last, "ann", 2);
+  assert.deepEqual([tx.via, tx.droppedCastawayId, tx.addedCastawayId, tx.sold, tx.paid], ["auto", "c3", "c5", 5, 5]);
 });
 
 test("the spoiler views take a week's trades back with its cash; worth ranks the table", () => {

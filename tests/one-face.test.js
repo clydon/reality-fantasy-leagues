@@ -46,7 +46,6 @@ const NOT_OURS = {
   "src/new/sports/make-game.tsx#Setup": FILLED,
   "src/new/show/calls.tsx#CallRows": FILLED,
   "src/new/show/questions.tsx#SheetRows": FILLED,
-  "src/new/show/waivers.tsx#SlotRow": FILLED,
   "src/new/show/waivers.tsx#OpenWeek": FILLED,
   "src/new/show/replace/faces.tsx#TeamLine": FILLED,
   "src/new/show/dock.tsx#SlotRow": PAIR,
