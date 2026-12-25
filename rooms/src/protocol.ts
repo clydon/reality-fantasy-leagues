@@ -28,6 +28,29 @@ export const LOBBY = { holds: 100, house: 3, net: 20, hold: 60_000, idle: 3, gon
 export const isLobby = (id: string) => /^[a-z0-9]{14}$/.test(id);
 /** How many have to say something's so before a lobby does it, where one stranger's word is nobody's: itself alone, two, then one in ten. */
 export const enoughOf = (here: number) => (here < 2 ? 1 : Math.max(2, Math.ceil(here / 10)));
+/** Trouble among strangers: this many lines the filter stopped and nobody hears them for the night; how many different people it takes to have somebody
+ *  silenced, and how long they've to have been there (or there before them); how far apart one person's reactions are, and the most of them. */
+export const TROUBLE = { strikes: 3, least: 3, of: 10, been: 10 * 60_000, cheer: 3_000, cheers: 60 };
+export const reportsOf = (here: number) => Math.max(TROUBLE.least, Math.ceil(here / TROUBLE.of));
+/** What can be played along with (docs/PLAN-guests.md, "Playing along"): what each pick is, which the room keeps, and never says who's right. */
+export const ALONG = ["few", "winner", "three", "td", "squares"] as const;
+export type Along = (typeof ALONG)[number];
+/** Somebody's pick, and when it reached the room. */
+export interface Picked {
+  x: string[];
+  t: number;
+}
+export interface Picks {
+  /** How many are in each. */
+  in: Partial<Record<Along, number>>;
+  /** Your own. */
+  mine?: Partial<Record<Along, string[]>>;
+  /** Whose square is whose, by its number (0 to 99): a taken one has to be seen. */
+  squares?: Record<number, string>;
+  /** Everybody's, once it's begun; and what the squares' numbers are drawn from, which nobody has till then. */
+  all?: Partial<Record<Along, Record<string, Picked>>>;
+  seed?: string;
+}
 /** Most in a friends' room; past it is the audience. */
 export const FULL = 25;
 export const SAY_EVERY_MS = 5_000;
@@ -247,6 +270,12 @@ export type In =
   | { k: "skip" }
   | { k: "end" }
   | { k: "leave" }
+  /** In on something to play along with, changed, or out of it (`x` empty). A square: its number, or "deal". */
+  | { k: "pick"; g: Along; x: string[] }
+  /** A reaction to a play: a cheer, a laugh, an ouch. */
+  | { k: "cheer"; p: string; e: 0 | 1 | 2 }
+  /** In a public lobby, that somebody shouldn't be in it, and the line of theirs it's about. */
+  | { k: "report"; who: string; line?: number }
   /** A public lobby's: this phone's plays say the game's over. */
   | { k: "final" };
 
@@ -266,6 +295,11 @@ export interface Out {
   on?: Record<string, string>;
   vote?: Vote | null;
   quiz?: Partial<Quiz>;
+  picks?: Picks;
+  /** Who's reacted to which plays, each of those that's changed whole. */
+  cheers?: Record<string, [who: string, e: 0 | 1 | 2][]>;
+  /** Lines that have been taken back. */
+  gone?: number[];
   /** The host's: who's at the door, and whether the last removal can be taken back. */
   asks?: Asker[];
   undo?: { who: string[]; until: number } | null;

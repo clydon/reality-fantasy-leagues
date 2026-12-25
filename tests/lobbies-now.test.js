@@ -36,3 +36,30 @@ test("one ask for everybody, a few seconds old; off, away or full, there are non
   says = { on: true, full: true, games: { 401873137: { n: 12 } } };
   assert.deepEqual(await lobbiesNow(Date.now() + 61_000), { open: false, games: [] }, "full for today, there's nothing to offer");
 });
+
+test("the desk: our key and what it may ask, how much of the day's gone, and what's said when it can't be had", async (t) => {
+  const got = [];
+  let answer = [200, { on: true, set: true, lobbies: [], trouble: [], day: { spent: { req: 30, rows: 80, ms: 1 }, share: { req: 100, rows: 100, ms: 100 } } }];
+  const app = http.createServer((q, r) => {
+    let body = "";
+    q.on("data", (d) => (body += d)).on("end", () => (got.push([q.method, q.url, q.headers.authorization, JSON.parse(body)]), r.writeHead(answer[0]), r.end(JSON.stringify(answer[1]))));
+  });
+  await new Promise((y) => app.listen(0, y));
+  t.after(() => app.close());
+  const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
+  const { lobbiesDesk, askOf } = jiti("../src/lib/server/lobbies-desk.ts");
+  process.env.ROOMS_URL = `http://localhost:${app.address().port}`;
+  await assert.rejects(lobbiesDesk({ do: "look" }), /LOBBIES_KEY/);
+  assert.equal(got.length, 0);
+  process.env.LOBBIES_KEY = "the-key";
+  const d = await lobbiesDesk({ do: "switch", on: true });
+  assert.deepEqual(got[0], ["POST", "/desk", "Bearer the-key", { do: "switch", on: true }]);
+  assert.equal(d.used, 80);
+  assert.equal(d.day, undefined);
+  answer = [403, {}];
+  await assert.rejects(lobbiesDesk({ do: "look" }), /key/);
+  answer = [500, {}];
+  await assert.rejects(lobbiesDesk({ do: "look" }), /aren't answering/);
+  assert.deepEqual(askOf({ do: "shut", id: "abc123", more: 1 }), { do: "shut", id: "abc123" });
+  for (const x of [null, {}, { do: "switch" }, { do: "shut" }, { do: "shut", id: "../x" }, { do: "look" }, { do: "undo", id: 7 }]) assert.equal(askOf(x), null);
+});

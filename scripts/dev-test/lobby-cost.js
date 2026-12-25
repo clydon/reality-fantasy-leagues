@@ -51,6 +51,8 @@ const ids = Array.from({ length: 36 }, (_, i) => `passingYards:${100 + i}:${200 
         if (!p.me) return void (away[p.why ?? p.no?.why] = (away[p.why ?? p.no?.why] ?? 0) + 1);
         all.push(p);
         if (!p.s.quiz && p.s.meta.started == null) p.send({ k: "quiz", ids });
+        if (p.s.meta.started == null) for (const [g, x] of [["few", ["1", "2", "3"]], ["winner", ["7"]], ["squares", ["deal"]], ["td", ["1", "2", "3"]]]) if (dice() < 0.6) c.at(between(5, 90) * 1000, () => p.send({ k: "pick", g, x }));
+        for (let n = 0; n < (dice() < 0.5 ? between(1, 12) : 0); n++) c.at(Math.max(1, g.kick - c.now) + between(1, 170) * MIN, () => p.send({ k: "cheer", p: `${g.event}${String(Math.floor((c.now - g.kick) / 40_000)).padStart(4, "0")}`, e: Math.floor(dice() * 3) }));
         if (dice() < 0.25) c.at(20_000, () => p.send({ k: "behind", s: 40 }));
         for (let n = 0; n < p.says; n++) c.at(between(0.5, 170) * MIN, () => p.send({ k: "say", x: `line ${n} of ${i}` }));
         // A phone's locked for a while about every eighteen minutes: its line goes, and is back when it's picked up.

@@ -25,7 +25,7 @@ const KEEP_MS = 10_000;
 /** With them off, or not answering: asked again in a while. */
 const QUIET_MS = 60_000;
 /** Where the rooms are. Nowhere on a development PC, or it would ask the real ones: ROOMS_URL=http://localhost:8787 there. */
-const at = () => process.env.ROOMS_URL ?? (process.env.NODE_ENV === "production" ? "https://room.gameyourshow.com" : null);
+export const roomsAddress = () => process.env.ROOMS_URL ?? (process.env.NODE_ENV === "production" ? "https://room.gameyourshow.com" : null);
 /** The rooms answer our own pages and nobody else. */
 const FROM = "https://www.gameyourshow.com";
 
@@ -43,7 +43,7 @@ async function ask(base: string): Promise<LobbiesNow> {
 /** The lobbies as they were a few seconds ago. Never waits longer than the first ask, and never throws. */
 export async function lobbiesNow(now = Date.now()): Promise<LobbiesNow> {
   if (kept && now < kept.till) return kept.is;
-  const base = at();
+  const base = roomsAddress();
   if (!base || !(await roomsOn())) return NONE;
   asking ??= ask(base)
     .catch(() => NONE)

@@ -299,13 +299,13 @@ picked up every eighteen minutes.
 
 | | A free day | A person | Set aside for a seat | Public lobbies may have |
 |---|---|---|---|---|
-| Requests (each message counted as one) | 100,000 | 34 | 35 | 60,000 |
-| **Rows written** | **100,000** | 18 | 18 | 45,000 |
-| Time awake | 29 hours of one room | 19 seconds | 20 seconds | 15 hours |
+| Requests (each message counted as one) | 100,000 | 37 | 37 | 60,000 |
+| **Rows written** | **100,000** | 19 | 19 | 45,000 |
+| Time awake | 29 hours of one room | 21 seconds | 21 seconds | 15 hours |
 
 - **Rows are the limit nobody had counted.** Past them no room can so much as open. A friends' room wrote a row for each part of itself that changed and one for each alarm; every room is
   one row now, and a lobby writes once in three seconds at most.
-- **Ten games and 2,000 people** is 68,000 requests by that count, with some 10,000 more for the door: more than lobbies may have, so the last 500 or so are told they're full for today. Cloudflare says twenty messages
+- **Ten games and 2,000 people** is 73,000 requests by that count, with some 10,000 more for the door: more than lobbies may have, so the last 500 or so are told they're full for today. Cloudflare says twenty messages
   are billed as one and doesn't say whether the free day counts so; if it does, 2,000 people are a tenth of it.
 - **When the share's gone** the door says so, with when they open again (midnight UTC, 7 PM in New York in winter) and that friends' parties are still open; nobody's put out of a lobby they're in.
   Friends' parties always have the other 40,000. A seat isn't given unless the day can see it to the end.

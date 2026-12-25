@@ -62,7 +62,7 @@ export function JoinIn({ base, event, game, none, me, onMe, onDoor, onAlone, onP
     return true;
   }, [id]);
   if (id) return <RoomPage key={id} base={base} code={id} me={me} onMe={onMe} onDoor={() => onDoor()} onAlone={onAlone} onGone={gone} onParty={onParty} />;
-  if (why) return <NoSeat why={why} game={game} now={Date.now()} onAgain={() => void ask()} onParty={onParty} onAlone={onAlone} onDoor={onDoor} />;
+  if (why) return <NoSeat why={why} game={game} onAgain={() => void ask()} onParty={onParty} onAlone={onAlone} onDoor={onDoor} />;
   if (none) return <Page title="That one isn’t on" line="It’s over, or it isn’t today’s." onDoor={onDoor} />;
   return (
     <Shell data="joining" teams={game?.teams}>
@@ -75,7 +75,8 @@ export function JoinIn({ base, event, game, none, me, onMe, onDoor, onAlone, onP
 }
 
 /** No seat: why, and what there is instead. */
-export function NoSeat({ why, game, now, onAgain, onParty, onAlone, onDoor }: { why: Why; game: GameOn | null; now: number; onAgain: () => void; onParty: () => void; onAlone: (event: string, mode: "live" | "back") => void; onDoor: () => void }) {
+export function NoSeat({ why, game, onAgain, onParty, onAlone, onDoor }: { why: Why; game: GameOn | null; onAgain: () => void; onParty: () => void; onAlone: (event: string, mode: "live" | "back") => void; onDoor: () => void }) {
+  const [now] = useState(() => Date.now());
   const [title, line] = WHY[why](now);
   const end = <ChevronRight className="size-7" strokeWidth={2.75} aria-hidden />;
   const party = <Bar data="party" title="Start a party" line="Four letters for your friends" tone={why === "house" ? "must" : "glass"} onClick={onParty} end={end} />;

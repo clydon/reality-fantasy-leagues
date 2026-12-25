@@ -86,8 +86,9 @@ export function checked(b: Body, first: boolean, facts: Facts, averages: Project
 /** The plays as a phone had them before the next snap: where a kick came down is told only with it. "Do the 49ers score on their next drive?" was asked at
  *  52, with the ball where it was punted from, and somebody who came in later made it 43 from their own 20. Null where nobody's had it since. */
 function asItStood(plays: Play[]): Play[] | null {
-  const last = plays[plays.length - 1]?.spot;
-  const k = last ? plays.findLastIndex((p) => p.spot && p.spot.ball !== last.ball) : -1;
+  const ball = (p: Play | undefined) => (p?.spot?.sport === "football" ? p.spot.ball : null);
+  const last = ball(plays[plays.length - 1]);
+  const k = last ? plays.findLastIndex((p) => ball(p) != null && ball(p) !== last) : -1;
   return k < 0 || k < plays.length - 6 ? null : plays.map((p, i) => (i > k ? { ...p, spot: plays[k].spot } : p));
 }
 /** What a question's about, without its number, its odds or its moment. Its people's names are `named`'s: two phones can say one two ways. */

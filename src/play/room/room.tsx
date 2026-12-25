@@ -421,7 +421,7 @@ function GettingIn({ r, code, me, onMe, onDoor, onAlone, onParty }: { onParty?: 
     );
   const { game: at, host: whose } = readRoom(code);
   const own = <Own code={code} onAlone={onAlone} />;
-  if (onParty && why === "house") return <NoSeat why="house" game={at ?? null} now={Date.now()} onAgain={() => location.reload()} onParty={onParty} onAlone={onAlone} onDoor={onDoor} />;
+  if (onParty && why === "house") return <NoSeat why="house" game={at ?? null} onAgain={() => location.reload()} onParty={onParty} onAlone={onAlone} onDoor={onDoor} />;
   if (why === "full") return <Page teams={at?.teams} title="It’s full" line="Everybody it holds is in. You can still play the same game." more={own} onDoor={onDoor} />;
   if (why === "shut")
     return (

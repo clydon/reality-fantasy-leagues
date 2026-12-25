@@ -238,12 +238,12 @@ export function nameOf(raw: unknown): string | null {
 }
 /** What it comes to beside another name: "S a m", "Sаm" and "SAM" are Sam, and so's "Sarn" (rn is an m, vv a w, cl a d). */
 export const alike = (x: string) => once(plain(x).replace(/ /g, "").replace(/rn/g, "m").replace(/vv/g, "w").replace(/cl/g, "d").replace(/i/g, "l")) || x.trim().toLowerCase();
-/** What somebody typed, as it goes, or why it can't. */
-export function textOf(raw: unknown): { text: string } | { why: "word" | "link" } {
+/** What somebody typed, as it goes, or why it can't (and what it would have been: in a public lobby it's still on their own phone, room.ts `type`). */
+export function textOf(raw: unknown): { text: string } | { why: "word" | "link"; was: string } {
   // A letter held down is three of it: "aaaaaaaa" took three lines of everybody's phone.
   const text = tidy(typeof raw === "string" ? raw : "", TEXT_MAX).replace(/(.)\1{3,}/gu, "$1$1$1");
-  if (!text || foul(text)) return { why: "word" };
-  if (link(text) || longNumber(text)) return { why: "link" };
+  if (!text || foul(text)) return { why: "word", was: text };
+  if (link(text) || longNumber(text)) return { why: "link", was: text };
   return { text };
 }
 /** Whether it's doing its job: asked as each room wakes. */

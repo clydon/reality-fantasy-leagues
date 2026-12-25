@@ -3,10 +3,13 @@
 // game nobody's joined. It also holds the day: strangers may have a share of what Cloudflare gives for nothing, and friends' parties always have the rest.
 import { DurableObject } from "cloudflare:workers";
 import { LOBBY, type GameOn, type Lobbies as Door } from "./protocol";
+import type { Note } from "./room";
 import { mark, type Env, type Spent } from "./worker";
 
 interface Kept {
   id: string;
+  teams: string[];
+  starts: number;
   event: string;
   n: number;
   faces: [string, string][];
@@ -30,12 +33,34 @@ interface Day {
   /** Lobbies made as each connection came in. */
   by: Record<string, number>;
 }
+/** Trouble, as whoever runs the site sees it. */
+export interface Trouble extends Note {
+  id: string;
+  lobby: string;
+  event: string;
+  /** Taken back at the desk. */
+  undone?: number;
+}
+/** Kept this long, and this many of them at most. Whoever's silenced is for the night. */
+const REPORTS_KEPT = 14 * 86_400_000;
+const REPORTS_MOST = 200;
+const NIGHT = 12 * 3_600_000;
+export interface Desk {
+  on: boolean;
+  /** Whether the switch has been touched, or it's only what the settings say. */
+  set: boolean;
+  lobbies: { id: string; event: string; teams: string[]; starts: number; n: number; full: boolean; opened: number; closes?: number }[];
+  /** Newest first. */
+  trouble: Trouble[];
+  /** What the day's come to, and what it may. */
+  day: { spent: Spent; share: Spent };
+}
 /** The share of a free day public lobbies may have: 100,000 requests, 100,000 rows written, and 13,000 GB-seconds, which is 104,000,000 ms of one room
  *  awake. Friends' parties have what's left, whatever strangers do. */
 export const SHARE: Spent = { req: 60_000, rows: 45_000, ms: 55_000_000 };
 /** What a seat's taken to come to by the end of the night, kept back as it's given, so a lobby that's open can finish. Counted, not guessed
  *  (scripts/dev-test/lobby-cost.js). */
-export const SEAT: Spent = { req: 35, rows: 18, ms: 20_000 };
+export const SEAT: Spent = { req: 37, rows: 19, ms: 21_000 };
 /** Lobbies one connection can be the first into, in a day. */
 const FIRSTS = 6;
 /** Nobody's put in one with fewer than this while there's another with this many: company, before room. */
@@ -68,6 +93,9 @@ export class Lobbies extends DurableObject<Env> {
   private on: boolean | null;
   private wroteAt = 0;
   private salt: string;
+  private trouble: Trouble[];
+  /** Whoever's silenced tonight, by their connection. */
+  private quiet: Record<string, number>;
   /** One at a time for a game: two people at the same second are in the same lobby. */
   private readonly line = new Map<string, Promise<unknown>>();
 
@@ -77,6 +105,8 @@ export class Lobbies extends DurableObject<Env> {
     this.all = kv.get<Kept[]>("all") ?? [];
     this.on = kv.get<boolean>("on") ?? null;
     this.day = kv.get<Day>("day") ?? this.fresh(Date.now());
+    this.trouble = kv.get<Trouble[]>("trouble") ?? [];
+    this.quiet = kv.get<Record<string, number>>("quiet") ?? {};
     this.salt = kv.get<string>("salt") ?? "";
     if (!this.salt) kv.put("salt", (this.salt = crypto.randomUUID()));
   }
@@ -140,12 +170,14 @@ export class Lobbies extends DurableObject<Env> {
     this.tidy(now);
     if (!this.open) return { why: "off" };
     if (!this.spare()) return { why: "full-day" };
+    const who = await mark(ip, this.salt);
+    const from = { mark: who, quiet: now - (this.quiet[who] ?? -Infinity) < NIGHT };
     const tried = new Set<string>();
     for (;;) {
       const x = pick(this.all.filter((y) => y.event === game.event && !y.closes && !tried.has(y.id)));
       if (!x) break;
       tried.add(x.id);
-      const r = await this.room(x.id).hold(key, ip);
+      const r = await this.room(x.id).hold(key, ip, from);
       if (!r) {
         this.drop(x);
         continue;
@@ -154,17 +186,68 @@ export class Lobbies extends DurableObject<Env> {
       if (r.may === "house") return { why: "house" };
       if (r.may !== "full") return (this.keep(now), { id: x.id });
     }
-    const who = await mark(ip, this.salt);
     if ((this.day.by[who] ?? 0) >= FIRSTS) return { why: "lots" };
     this.day.by[who] = (this.day.by[who] ?? 0) + 1;
     const id = Array.from(crypto.getRandomValues(new Uint8Array(14)), (n) => "abcdefghijklmnopqrstuvwxyz0123456789"[n % 36]).join("");
     const dies = await this.room(id).lobby(id, game, Math.min(LOBBY.holds, Number(this.env.HOLDS) || LOBBY.holds));
-    await this.room(id).hold(key, ip);
-    this.all.push({ id, event: game.event, n: 0, faces: [], full: false, at: now, dies, opened: now, spent: NONE });
+    await this.room(id).hold(key, ip, from);
+    this.all.push({ id, event: game.event, teams: game.teams.map((t) => t[0]), starts: game.starts, n: 0, faces: [], full: false, at: now, dies, opened: now, spent: NONE });
     this.keep(now, true);
     return { id };
   }
   private room = (id: string) => this.env.ROOMS.get(this.env.ROOMS.idFromName(`lobby:${id}`));
+
+  /** Trouble in one: kept for the desk, and whoever's silenced is in the next one too. */
+  noted(id: string, notes: Note[]) {
+    const now = Date.now();
+    this.tidy(now);
+    const x = this.all.find((y) => y.id === id);
+    if (!x) return;
+    for (const n of notes) {
+      this.trouble.push({ ...n, id: `${n.t.toString(36)}${n.who}${n.k[0]}${this.trouble.length}`, lobby: id, event: x.event });
+      if (n.k === "quiet" && n.mark) this.quiet[n.mark] = now;
+    }
+    this.trouble = this.trouble.filter((n) => now - n.t < REPORTS_KEPT).slice(-REPORTS_MOST);
+    for (const [k, t] of Object.entries(this.quiet)) if (now - t > NIGHT) delete this.quiet[k];
+    this.ctx.storage.kv.put("trouble", this.trouble);
+    this.ctx.storage.kv.put("quiet", this.quiet);
+    this.day.asked += 2;
+  }
+
+  /** The desk: what there is, and the three things that can be done about it. Every one of them answers with how it stands after. */
+  async desk(m: { do: string; on?: boolean; id?: string }): Promise<Desk> {
+    const now = Date.now();
+    this.tidy(now);
+    if (m.do === "switch" && typeof m.on === "boolean") {
+      this.on = m.on;
+      this.ctx.storage.kv.put("on", m.on);
+      // Off is off for whoever's in one too.
+      if (!m.on) for (const x of [...this.all]) await this.close(x);
+      this.keep(now, true);
+    }
+    const lobby = m.do === "shut" && this.all.find((x) => x.id === m.id);
+    if (lobby) await this.close(lobby), this.keep(now, true);
+    const t = m.do === "undo" && this.trouble.find((x) => x.id === m.id && x.k === "quiet" && !x.undone);
+    if (t) {
+      t.undone = now;
+      if (t.mark) delete this.quiet[t.mark];
+      await this.room(t.lobby).unsilence(t.who).catch(() => false);
+      this.ctx.storage.kv.put("trouble", this.trouble);
+      this.ctx.storage.kv.put("quiet", this.quiet);
+    }
+    return {
+      on: this.open,
+      set: this.on != null,
+      lobbies: [...this.all].sort((a, b) => b.n - a.n).map(({ id, event, teams, starts, n, full, opened, closes }) => ({ id, event, teams, starts, n, full, opened, ...(closes && { closes }) })),
+      // Never a connection's mark: it's nothing to anybody but here.
+      trouble: [...this.trouble].reverse().map(({ mark: _, ...x }) => (void _, x)),
+      day: { spent: this.all.reduce((s, x) => add(s, today(x)), add(this.day.spent, { req: this.day.asked, rows: 0, ms: 0 })), share: SHARE },
+    };
+  }
+  private async close(x: Kept) {
+    await this.room(x.id).shut().catch(() => {});
+    if (this.all.includes(x)) this.drop(x);
+  }
 
   /** What a lobby says of itself (worker.ts tellHall). */
   told(event: string, id: string, x: { closes?: number; n: number; faces: [string, string][]; full: boolean; spent: Spent; over: boolean }) {

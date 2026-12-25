@@ -15,7 +15,7 @@ import { DurableObject } from "cloudflare:workers";
 import { codeFrom, codeOk } from "./filter";
 import type { Lobbies as Hall } from "./lobbies";
 import { CLOSED, FULL, isLobby, type GameOn, type Lobbies as Door } from "./protocol";
-import { Room, type Conn, type RoomState } from "./room";
+import { Room, type Conn, type Note, type RoomState } from "./room";
 
 export interface Env {
   ROOMS: DurableObjectNamespace<RoomObject>;
@@ -31,6 +31,8 @@ export interface Env {
   HOLDS?: string;
   /** "yes" and there are public lobbies, till the switch on the desk has said (lobbies.ts). */
   LOBBIES?: string;
+  /** What our own server says to be let at the desk (POST /desk): `wrangler secret put DESK_KEY`. Not there, there's no desk. */
+  DESK_KEY?: string;
   /** Checks only: take the address somebody's at from the x-test-ip header, and allow this many rooms a day. */
   TEST?: string;
 }
@@ -145,12 +147,21 @@ export class RoomObject extends DurableObject<Env> {
     return this.room!.diesAt();
   }
   /** A seat for this phone, or why there isn't one, and how many there are now. */
-  async hold(key: string, ip: string): Promise<{ may: "yours" | "yes" | "full" | "house"; n: number; faces: [string, string][]; full: boolean } | null> {
+  async hold(key: string, ip: string, who?: { mark: string; quiet: boolean }): Promise<{ may: "yours" | "yes" | "full" | "house"; n: number; faces: [string, string][]; full: boolean } | null> {
     if (!this.room?.public) return null;
     const now = Date.now();
     this.busy(now);
-    const may = this.room.hold(key, await this.from(ip), now);
+    const may = this.room.hold(key, { ...(await this.from(ip)), ...who }, now);
     return { may, ...this.room.shown(now) };
+  }
+  /** The desk's: heard again; and closed, whoever's in it. */
+  async unsilence(id: string): Promise<boolean> {
+    if (!this.room?.public || !this.room.unsilence(id)) return false;
+    this.write(Date.now());
+    return true;
+  }
+  async shut(): Promise<void> {
+    if (this.room?.public) await this.over();
   }
   private async from(ip: string): Promise<{ ip: string; net?: string }> {
     return { ip: await mark(ip, this.salt), ...(this.room?.public && ip.includes(":") && { net: await mark(ip, this.salt, true) }) };
@@ -260,6 +271,10 @@ export class RoomObject extends DurableObject<Env> {
       }, GATHER_MS - (now - this.flushedAt));
     }
     this.tellHall(now);
+    if (r.notes.length) {
+      const notes = r.notes.splice(0);
+      this.ctx.waitUntil(this.env.HALL.get(this.env.HALL.idFromName("hall")).noted(r.s.meta.code, notes).catch(() => {}));
+    }
     await this.wake();
   }
   /** The alarm, for whatever's next. One that's set for sooner is left: it goes off, finds nothing to do and is set again, which is the same one row. */
@@ -354,11 +369,24 @@ const TEAMS = "49ers Bears Bengals Bills Broncos Browns Buccaneers Cardinals Cha
 const HOUR = 3_600_000;
 const LOBBY_GAME = (g: GameOn | null, now: number): GameOn | null => (g && g.mode === "live" && g.starts > now - 6 * HOUR && g.starts < now + 16 * HOUR && g.teams.every(([t]) => TEAMS.includes(t)) ? g : null);
 
+/** The site's desk (src/lib/server/lobbies-desk.ts): our own server with the key, and nobody's page. */
+async function desk(req: Request, env: Env): Promise<Response> {
+  const no = (status: number) => Response.json({ why: "no" }, { status, headers: { "cache-control": "no-store" } });
+  if (!env.DESK_KEY || env.DESK_KEY.length < 24) return no(404);
+  const [a, b] = await Promise.all([req.headers.get("authorization") ?? "", `Bearer ${env.DESK_KEY}`].map((x) => crypto.subtle.digest("SHA-256", new TextEncoder().encode(x))));
+  const [x, y] = [new Uint8Array(a), new Uint8Array(b)];
+  if (x.reduce((n, v, i) => n | (v ^ y[i]), 0)) return no(403);
+  const m = (await req.text().then((t) => (t.length < 2_000 ? JSON.parse(t) : null)).catch(() => null)) as Record<string, unknown> | null;
+  const said = await env.HALL.get(env.HALL.idFromName("hall")).desk({ do: String(m?.do ?? "look"), ...(typeof m?.on === "boolean" && { on: m.on }), ...(typeof m?.id === "string" && { id: m.id }) });
+  return Response.json(said, { headers: { "cache-control": "no-store" } });
+}
+
 export { Lobbies } from "./lobbies";
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
     const from = req.headers.get("origin") ?? "";
+    if (url.pathname === "/desk" && req.method === "POST") return desk(req, env);
     const ours = env.SITES.split(",").includes(from);
     const cors = { ...(ours && { "access-control-allow-origin": from }), vary: "origin", "cache-control": "no-store" };
     const say = (body: unknown, status = 200) => Response.json(body, { status, headers: cors });

@@ -45,7 +45,11 @@ From this folder. Steps 1 to 4 change nothing anybody can see.
 
 - **The rooms first, then the page.** The page asks the rooms whether there are any, and with the old rooms, or with `LOBBIES` "no", it's the door it was. `npx wrangler deploy` makes one more
   object (`HALL`) by itself (`migrations`, `v2`). *A migration can't be rolled back past:* `wrangler rollback` won't go to before it, so going back is this code with `LOBBIES` "no".
-- **On and off:** the desk's switch, once it's there. Till then `"LOBBIES": "yes"` in `rooms/wrangler.jsonc` and a deploy.
+- **One key, in two places,** so the desk can reach them: `openssl rand -hex 24`, then the same thing as `npx wrangler secret put DESK_KEY` in `rooms/` and as `LOBBIES_KEY` in the site's settings
+  (docs/DEPLOY.md). Without it the desk's page says so, and nothing else is any different.
+- **On and off:** the desk's Find › Public lobbies. Off closes every one that's open, at once, and /play is the door it was. Once it's been touched it wins over `LOBBIES` in
+  `rooms/wrangler.jsonc`, which is only what a new one starts as.
+- **Watching over it:** the same page. The ones open now with Shut; reports, with the line and the two before it; who's silenced and why, with Undo. It asks Cloudflare three times a minute while it's open, and never otherwise.
 - **Rooms that are open as it's deployed** are read as they were written, and written the new way from then on.
 
 ## To turn it off
