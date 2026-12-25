@@ -118,8 +118,9 @@ const viewOf = (page, seasonId, id) => page.evaluate(async ([s, l]) => (await (a
       const { page, close } = await as("alex");
       const beats = await reveal(page, fx.seasonId, 20, "season-alex");
       const { rows } = await pool.query(
-        "SELECT l.id, l.name FROM leagues l JOIN league_memberships m ON m.league_id = l.id WHERE l.couch_id = $1 AND m.user_id = $2 AND l.deleted_at IS NULL AND l.state->'settings'->>'wikiSeason' = '51'",
-        [fx.couchId, fx.users.alex]
+        // (Every one of hers, whichever couch it's on: a reveal is across all of somebody's games.)
+        "SELECT l.id, l.name FROM leagues l JOIN league_memberships m ON m.league_id = l.id WHERE m.user_id = $1 AND l.deleted_at IS NULL AND l.state->'settings'->>'wikiSeason' = '51'",
+        [fx.users.alex]
       );
       ok(rows.length >= 3, `${rows.length} season-long games`);
       await ends(page, fx, "alex", beats, rows.map((r) => ({ leagueId: r.id, name: r.name })), 20);

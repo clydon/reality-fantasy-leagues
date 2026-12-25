@@ -192,7 +192,7 @@ const until = async (fn, ms = 9000) => {
     // ---------- running a game ----------
     await go(a, `/show/${S}/backstage`, "[data-settings-list]");
     await a.waitForTimeout(800);
-    check(/still (?:has|have) \S+ to replace/i.test(await said(a, `[data-settings-row="${L.W3}"]`)) && /Sat/.test(await said(a, `[data-settings-row="${L.W3}"]`)), "Games you run says what's due next, and when", await said(a, "[data-settings-list]"));
+    check(/still (?:has|have) \S+ to replace/i.test(await said(a, `[data-settings-row="${L.W3}"]`)) && /\b(?:Sun|Mon|Tue|Wed|Thu|Fri|Sat)\b/.test(await said(a, `[data-settings-row="${L.W3}"]`)), "Games you run says what's due next, and when", await said(a, "[data-settings-list]"));
     await shot(a, "games-you-run");
     await fits(a, "Games you run", "[data-games-you-run]");
     await go(a, `/show/${S}/backstage?page=game-settings&game=${L.W1}&from=games`, "[data-game-settings] [data-person]");

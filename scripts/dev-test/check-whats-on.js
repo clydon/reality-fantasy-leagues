@@ -39,7 +39,9 @@ const text = (page, sel) => page.locator(sel).first().innerText().catch(() => ""
 const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
 
 async function as(who, go, fn) {
-  const b = await open({ user: fixture.username(who), pass: fixture.PASSWORD, width: W, height: 844, motion: "reduce" });
+  // (A built server lets three sign in every ten seconds.)
+  const phone = () => open({ user: fixture.username(who), pass: fixture.PASSWORD, width: W, height: 844, motion: "reduce" });
+  const b = await phone().catch((e) => (/429/.test(e.message) ? new Promise((r) => setTimeout(r, 11_000)).then(phone) : Promise.reject(e)));
   try {
     await b.page.goto(b.BASE + go, { waitUntil: "networkidle", timeout: 90000 });
     await fn(b.page);
@@ -85,7 +87,8 @@ async function main() {
       await p.locator("[data-finished]").click();
       await p.waitForTimeout(450);
       const at = await p.evaluate(() => {
-        const page = [...document.querySelectorAll('[role="dialog"]')].filter((d) => d.getBoundingClientRect().width).pop();
+        // (The ones that are shut are in the document too.)
+        const page = [...document.querySelectorAll('[role="dialog"]')].filter((d) => d.getAttribute("aria-hidden") !== "true" && d.getBoundingClientRect().width).pop();
         return { name: page?.querySelector("h1")?.innerText ?? "", waits: !!page?.querySelector('[aria-busy="true"]'), done: !!page?.querySelector("[data-season-page]") };
       });
       check(/\S/.test(at.name) && at.waits !== at.done, "alex · the season's name is up at once, over its games or what stands in for them", JSON.stringify(at));
