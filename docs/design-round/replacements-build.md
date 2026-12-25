@@ -1,40 +1,17 @@
 # Somebody's out, and a game's settings: building slices 1 and 2
 
-2026-12-25, read from `release-520`. Held till the user has answered: A for the settings page (slice 1), the yes for their Traitors league (slice 2). The shared new person is slice 4's. The look is `replacements-spec.md`; the parts are
-built and take plain data (`src/new/manage/rules/`, `src/new/show/replace/`).
+2026-12-25, read from `release-520`, built on `release-521`. The user's answers, 6:35 and 6:45 that morning: slice 2 is a yes, for their Traitors league too, from the next episode they watch; two people can end up with the same new person at their
+own pace (slice 4). The settings page is a no. The look is `replacements-spec.md`; the parts take plain data (`src/new/show/replace/`).
 
-## Slice 1: the page says the game
+## Slice 1: off
 
-Screens and one read. No rule, score or setting changes.
+The user turned the settings page down on Dec 25; the main session is drawing another. **What it will still need is one read.** Now the page asks six times besides Home, the last four waiting for the first two, and each reads every game you
+run on the show: 95 queries, 25 trips in a row, 72 KB, 0.8 s at live's 16 ms a trip, before live's slower work (measured on a copy: `settings` is 14 deep, then `waivers` 11). One read of that game alone, six trips in a row at most, sending what
+the six do for it (sizes, pace, lock, length, joining, questions, moments, who hasn't set theirs; its people; somebody asking to join, a draft to start, somebody the results never sent home; how somebody's replaced; its newest change; that you
+may put it away), as far as whoever's reading has watched. A save should answer with the same page: today every save asks for everything in the app again (`useAfter`). Never sent today, and in the spec: how it's won, the draft's kind,
+forgetting, a captain, ties, an odd number of you, trades, playoffs, and what's usual for each (`recommendedOf` knows three sizes).
 
-**Now** the page asks six times besides Home, the last four waiting for the first two, and each reads every game you run on the show: **95 queries, 25 trips in a row, 72 KB, 0.8 s** at live's 16 ms a trip, before live's slower work
-(measured on a copy).
-
-**One read instead**, `backstage/game?couch=&game=`: that game alone, nothing asked after it, six trips in a row at most. It sends, as far as whoever's reading has watched:
-
-- **What the six do now**, for one game: sizes, pace, lock, length, joining, questions, moments and who hasn't set theirs (`settings`, 14 trips deep); its people (`members`); somebody asking to join, a draft to start, somebody the results
-  never sent home (`backstage`); how somebody's replaced (`waivers`, 11 deep); its newest change (`changes`); that you may put it away (`end`).
-- **New: the sentences, and every setting, as data**, from a pure file off the game's spec and settings (Start a game uses it later). How it's won, the draft's kind, forgetting, a captain, ties, an odd number of you, trades and playoffs are
-  in the spec and never sent.
-- **New: what's usual** for each setting, from the game's own base (`recommendedOf` knows three sizes).
-- **New: what a choice would do**, in your own people: who's lost somebody, and the order each "who goes first" would give, with points.
-- **New: faces** for the small pictures, one of them out; and two things worth points.
-
-A save answers with the same page. Today every save asks for everything in the app again (`useAfter`).
-
-**Files.** New: the route, `src/lib/server/manage-game.ts`, `src/lib/game/game-sentences.ts`, `src/new/manage/game.tsx`. Server: `backstage-games.ts`, `backstage.ts` (its jobs, out of `backstageRead`), `backstage-members.ts` and
-`league-changes.ts` share their one-game halves; `screen-parts.ts`. Screens: `backstage/game-settings-page.tsx` asks the one read and keeps its title and Back; the choices in `backstage/settings.tsx` go inside the sentences;
-`manage/people.tsx` and `jobs.tsx` are given their data; `data.ts`.
-
-**Thrown away.** The rows and the reasons under them (`SettingLine`, `PaceCards`, `TeamSize`); Relaxed, Standard, Strict and Fine-tune (`WaiverSettings`); `WaiverRule`, `WaiverJob`; the waivers job wherever it's said (here, Games you run,
-the show's strip). **Kept for now:** the week's own tools (pick for somebody, run, undo, open a window), as they are, behind one row at the end of "When somebody's out" in Every setting. They go in slices 2 and 3.
-
-**Checks**
-- New test: all 57 kinds in the gallery and each sport's defaults have sentences: statements, two lines at most at 412, no waiver words on a show, choices behind every raised piece.
-- One call as the page opens, counted in a browser; `trips.js` on it.
-- Somebody who runs it and is behind sees no name, order or episode past where they are. (Today: "Last run, after Episode 11", to somebody on Episode 7.)
-- `check-game-settings.js` rewritten. Twelve more scripts use its handles, so the sentences keep `data-setting-line`.
-- Each real screen beside its lab frame, at 412 and 320.
+Till then the page keeps today's rows, less the ones that no longer do anything for a game in slice 2.
 
 ## Slice 2: a tap and it's done, where teams are shared
 
@@ -67,8 +44,8 @@ lineup or a pick, never a replacement; `waiver-pushes.js`, `backstage.ts`, `card
 - `due-check.js --pace=live,strict,own`: what's said to be due is what the engine takes. `check-waivers*`, `check-own-pace*` and `waiver-pushes.test.js` for what stays on weeks.
 - Played through by the E3 driver, live and at your own pace: a couch, alone, and with computer players.
 
-## Settle before slice 2
+## Settled
 
-1. **Swaps.** Where a shared game has them on, the same write with somebody who's still in, counted from your own last one. If it isn't in this slice the week has to stay alive for it, so I'd put it in.
-2. **The list comes with it.** Pick for somebody and Undo live on the page this slice takes away, so Replacements arrives here for these games and in slice 3 for the rest. It was slice 4; there are seven now (`replacements-shape.md` §12).
-3. **One line in the pictures is wrong.** "Kilby scores for you from Episode 8" isn't so where only three of your five score. There it's "Kilby can play for you from Episode 8".
+1. **Swaps** go in: the same write with somebody who's still in, counted from your own last one.
+2. **The list comes with it.** Pick for somebody and Undo lived on the page this slice takes away, so Replacements arrives here for these games and in slice 3 for the rest (`replacements-shape.md` §12).
+3. **"Kilby can play for you from Episode 8"** where only some of your team score; "scores for you" where all of it does.

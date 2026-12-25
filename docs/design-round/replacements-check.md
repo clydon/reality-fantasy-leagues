@@ -1,6 +1,9 @@
 # Somebody's out, and a game's settings: the check
 
-2026-12-25, branch `levers`. One cold read, one batch of fixes, as the brief had it. Everything here is a lab on made-up people (`src/new/dev/levers-lab/`): nothing is wired to the app, and nothing's approved.
+2026-12-25, branch `levers`. One cold read, one batch of fixes, as the brief had it. Everything here was a lab on made-up people (`src/new/dev/levers-lab/`, in this branch's history at `55bd2e334`).
+
+**The user, Dec 25:** yes to the pick, no to the settings page ("The sentences does not mesh well with the app … I don't want to see that ever again"). **For good, on any screen: no control inside a sentence, no line with a blank to
+fill in.** What's said below of the settings page and of "If Rose wants Kilby too, you get Linnea" is the record of a version that isn't being built.
 
 ## The cold read
 

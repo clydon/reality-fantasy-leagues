@@ -1,7 +1,10 @@
 # Somebody's out, pick someone new; and a game's settings: the shape
 
 2026-12-24, branch `levers`, cut from `release-520`. Intent's step (philosopher, then organize). Next: `replacements-first-view.md` (Perception-First Design), `replacements-spec.md`
-(Impeccable), `replacements-check.md` (the cold read). Brought up to what was drawn on Dec 25, after the cold read. Nothing here is approved.
+(Impeccable), `replacements-check.md` (the cold read). Brought up to what was drawn on Dec 25, after the cold read.
+
+**The user, Dec 25:** yes to the pick, no to the settings page ("The sentences does not mesh well with the app … I don't want to see that ever again"). **For good, on any screen: no control inside a sentence, no line with a blank to
+fill in.** Sections 1 to 5 and 7 to 10 stand; section 6 is kept as the record of what was turned down.
 
 The user, for the third time: "It's confusing, possibly overcomplicated. The waiver window process. The game settings. This needs to be easily understood by Grandma but data lover has
 the levers they might want."
@@ -55,7 +58,7 @@ That's every rule. There's no window, claim, run, order or free agency for a sho
 |---|---|---|
 | **Nobody picked yet** | "Brady's out. Pick someone new" over your team and everybody you can have. At the foot: "Pick by Wednesday 8 PM, or you get Kristin" | from the news till the next episode |
 | **Yours** | "Kilby's in for Brady", in the place Brady had in your lineup. "Kilby scores for you from Episode 8. Change it until Wednesday 8 PM" | at once, when teams are shared, or nobody ahead of you has a place to fill |
-| **Not settled yet** | "You picked Kilby for Rob", and "If Rose wants Kilby too, you get Linnea. You'll know by Tuesday". Linnea is the best one left; tap to choose somebody else for it | only when somebody who goes before you hasn't picked yet |
+| **Not settled yet** | two tiles where Rob was: Kilby, *Your pick*, and Linnea, *Backup* (the best one left till you tap it and choose). "You'll know by Tuesday" | only when somebody who goes before you hasn't picked yet |
 | **They took them** | "Linnea's in for Rob. Rose picked Kilby first" and Change | the moment Rose picks; Linnea comes in by itself, so it never asks twice |
 
 The one who's first never waits. The second waits only on a face with a name. Nobody's told what somebody else has asked for until it's settled; Rose isn't told Mo wanted Kilby.
@@ -137,7 +140,7 @@ next episode's played with them. It asks first, and says what it does: "Ori come
 | How waivers work here | a sheet: three questions, two lanes, a legend, a paragraph | **drop**: it's one line of the rules |
 | The rules | seven rows and their reasons | **restructure**, section 6 |
 
-## 6. A game's settings
+## 6. A game's settings (turned down, Dec 25: the record only)
 
 **Its one job: say the game.** Changing it is the same words, tapped. Whoever's handed the page reads it aloud and has explained the game; the owner showing the app off does the same.
 
@@ -219,7 +222,7 @@ One family for a show, everywhere: **out · replace · in for · came in.**
 | a button, a reminder | Replace Brady |
 | the sheet | Brady's out. Pick someone new |
 | after | Kilby's in for Brady |
-| not settled | You picked Kilby for Rob. If Rose wants Kilby too, you get Linnea |
+| not settled | Your pick · Backup, under their faces |
 | the history | Replacements |
 | the rule | When somebody's out, you pick someone new |
 | the lever's name in a list | When somebody's out |
@@ -283,15 +286,14 @@ free*.
 
 (1 and 2 in full: `replacements-build.md`.)
 
-1. **The page says the game** (screens only, live by itself): the sentences, Every setting over the settings that exist today, no job that asks anybody to open anything, no "It's over". Fixes the words in the user's
-   screenshot.
+1. **The settings page**: off. The main session is drawing another. The one read it needs is in `replacements-build.md`.
 2. **A tap and it's done, where teams are shared**, live and at your own pace: the one sheet, from the results, Home, the Games tab, the game's page and the reminder; the best one free for whoever forgets; Replacements, the
    list, with Pick for somebody and Undo one. No order and no waiting, so it's the simplest change to the engine, and it's what fills the empty spot in the user's own league.
 3. **One of a kind, live**: settle as you go, "If Rose wants Kilby too", being told once, and the same list.
 4. **One of a kind at your own pace**: the user's answer to the one question. The "wait for everyone" goes.
 5. **The merge**: fill your team up.
-6. **Start a game** on the same rows; the old Waivers page comes out for shows.
-7. **A sport's waivers** on the same rows, in its own words.
+6. **The old Waivers page comes out** for shows.
+7. **A sport's waivers**, in its own words.
 
 ## 13. What I'm least sure of
 

@@ -2,14 +2,12 @@
 
 import { ArrowRight } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Avatar } from "../../ui/bars";
 import { FitName } from "../../ui/fit-line";
 import { Face } from "../parts";
-import type { Friend, Place, Someone } from "./types";
+import type { Place, Someone } from "./types";
 
 // The faces a replacement is drawn with, one way each everywhere (docs/design-round/replacements-spec.md): somebody who's out is grey with the red stroke the
-// Games tab's hands already wear (show/us/hands.tsx); whoever's in for them is in colour, with your white rule along the top; a friend who could still pick
-// them first is that friend's face on the photo, and so is a friend who has them too.
+// Games tab's hands already wear (show/us/hands.tsx); whoever's in for them is in colour, with your white rule along the top.
 
 /** The stroke through somebody who's out. */
 const Stroke = () => <i aria-hidden className="absolute inset-x-[-15%] top-1/2 block h-[2.5px] -rotate-[24deg] bg-live" />;
@@ -20,19 +18,6 @@ export function Head({ who, size, out = false, className = "" }: { who: Someone;
     <span className={`relative block flex-none overflow-hidden rounded-[3px] ${className}`} style={{ width: size, height: size }}>
       <Face src={who.photo} name={who.name} className={`size-full text-row ${out ? "opacity-50 grayscale" : ""}`} />
       {out && <Stroke />}
-    </span>
-  );
-}
-
-/** Friends' faces standing on a photo's corner: who has them too, or who could still pick them. */
-export function On({ who, size = 22, ground = "var(--card)" }: { who: Friend[]; size?: number; ground?: string }) {
-  return (
-    <span aria-hidden className="absolute -bottom-1 -right-1 flex">
-      {who.slice(0, 3).map((f, i) => (
-        <span key={f.id} className={`rounded-[3px] ${i ? "-ml-1.5" : ""} ${f.you ? "outline-2 outline-foreground" : ""}`} style={{ boxShadow: `0 0 0 2px ${ground}` }}>
-          <Avatar id={f.id} name={f.name} size={size} />
-        </span>
-      ))}
     </span>
   );
 }
@@ -92,10 +77,9 @@ export function TeamLine({ team, places }: { team: Someone[]; places: Place[] })
               <span key={p.now.id} className="chip-land relative block size-full">
                 <Face src={p.now.photo} name={p.now.name} className="size-full rounded-[3px] text-row" />
                 <i aria-hidden className="absolute inset-x-0 top-0 h-[3px] rounded-t-[3px] bg-foreground" />
-                {p.unless ? <On who={[p.unless]} /> : p.with?.length ? <On who={p.with} /> : null}
               </span>,
               p.now.name,
-              { state: p.unless ? "unless" : "in" }
+              { state: "in" }
             )
           : tile(
               p.out.id,
