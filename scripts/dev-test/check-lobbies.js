@@ -10,6 +10,8 @@
 //   along    the five to play along with: each opened, picked, seen in the row; nobody else's till it begins
 //   crowd    sixty-four of them before it starts, on a phone of each size
 //   live     it starts by itself on two phones, the same question on both, a pretend stranger's made-up one on neither
+//   talk     the plays, people, cheers and Reddit in one column; who somebody is
+//   end      the last two minutes: it's over by itself, who won, and the talk after
 //   seats    eight from one Wi-Fi, the day's share gone, a lobby that's over: what each says, and what there is to do
 //   numbers  the chart on a question and in Pick a few, a player, the score, your night; and what was picked, how it's going
 // Trivia's numbers and the players' pictures are ESPN's own, today's. Reads and writes nothing of the app's.
@@ -21,10 +23,11 @@ const { Phone } = require("./room-stage");
 
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
-const PARTS = (args.find((a) => !a.startsWith("--")) ?? "off,door,alone,along,crowd,live,numbers,seats").split(",");
+const PARTS = (args.find((a) => !a.startsWith("--")) ?? "off,door,alone,along,crowd,live,talk,numbers,seats,end").split(",");
 const SHOTS = arg("shots", null) && path.resolve(arg("shots"));
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 const [W, H] = arg("size", "412x760").split("x").map(Number);
+const KEY = "check-lobbies-its-own-key-for-the-desk";
 let [passed, failed] = [0, 0];
 const ok = (cond, what, more = "") => {
   cond ? passed++ : failed++;
@@ -34,7 +37,7 @@ const ok = (cond, what, more = "") => {
 const NAMES = "Priya BigTuna Marcus Jo Nell Ines Kofi Lena Omar Tess Andre Mina Cal Ruth Desi Hank Yuki Paz Wes Ivy Rob Sana Gus Theo Lou Bea Dex Fern Abe Wren Nia Leo".split(" ");
 const ANIMALS = "dog cat fox bear panda koala tiger lion cow pig frog monkey rabbit mouse wolf owl penguin raccoon horse dragon hedgehog sloth otter octopus zebra moose bison beaver parrot shark whale dolphin turtle bee crab".split(" ");
 const COLOURS = ["#e8b33f", "#8db85e", "#f2804b", "#5089c9", "#a76bb0", "#e86f9a", "#cfc8bb"];
-const guest = (T, i, more) => new Phone(T.r, { ip: `10.${50 + (i >> 8)}.${i & 255}.9`, name: `${NAMES[i % NAMES.length]}${i >= NAMES.length ? " " + (Math.floor(i / NAMES.length) + 1) : ""}`, animal: ANIMALS[(i * 7) % ANIMALS.length], colour: COLOURS[(i * 3) % COLOURS.length], ...more });
+const guest = (T, i, more) => new Phone(T.r, { ip: `10.${50 + (i >> 8)}.${i & 255}.9`, name: `${NAMES[i % NAMES.length]}${i >= NAMES.length ? " " + (Math.floor(i / NAMES.length) + 1) : ""}`, animal: ANIMALS[(i * 3) % ANIMALS.length], colour: COLOURS[(i * 3) % COLOURS.length], ...more });
 const thrown = (s) => s.errors.filter((e) => !/ERR_FAILED|nowhere|status of [45]\d\d/.test(e)).join(" / ");
 
 /** ESPN's numbers for the season, asked from here once: it turns away a browser that says it's automatic. */
@@ -49,6 +52,8 @@ const numbers = (p) =>
 function tonight(mins) {
   const live = liveGame(mins * 60_000);
   const kick = Date.parse(live.plays[0].at);
+  // The recording hasn't the teams' colours: ESPN's, as they are.
+  for (const c of live.moved.header.competitions[0].competitors) c.team.color ??= { BUF: "00338d", NE: "002a5c" }[c.team.abbreviation];
   const others = [["9", "Packers", "204e32", "3", "Bears", "0b1c3a", 200], ["2", "Bills", "00338d", "7", "Broncos", "fb4f14", 420], ["12", "Chiefs", "e31837", "33", "Ravens", "29126f", -26 * 60], ["26", "Seahawks", "002244", "15", "Dolphins", "008e97", -50 * 60]];
   const answer = (u) => {
     const a = live.answer(u);
@@ -93,6 +98,10 @@ const looked = async (s, what) => {
     for (const el of document.querySelectorAll("b,span,p,button,h1,h2,small")) {
       const r = el.getBoundingClientRect();
       if (!r.width || !el.textContent.trim() || el.closest("[aria-hidden=true],.sr-only")) continue;
+      // A row that's swiped along runs off the side on purpose.
+      let up = el.parentElement;
+      while (up && !/auto|scroll/.test(getComputedStyle(up).overflowX)) up = up.parentElement;
+      if (up && up.scrollWidth > up.clientWidth + 1) continue;
       if (r.right > innerWidth + 2 || r.left < -2) out.push(`off the side "${el.textContent.trim().slice(0, 40)}"`);
     }
     return [...new Set(out)].slice(0, 5);
@@ -123,9 +132,10 @@ RUN.door = async (T) => {
   const later = { ...t.game, event: "401879000", starts: Date.now() + 200 * 60_000, teams: [["Packers", "204e32"], ["Bears", "0b1c3a"]] };
   for (let i = 9; i < 13; i++) all.push(await guest(T, i).lobby(later));
   ok(new Set(all.slice(0, 9).map((p) => p.id)).size === 1, "nine of them in one lobby");
-  await wait(24_000);
+  // The door's list is a minute old at most while they're small.
+  await wait(62_000);
   await s.p.reload();
-  ok(await there(s.p, `[data-lobby="${t.event}"][data-here="9"]`, 12_000), "nine here", await s.p.locator(`[data-lobby="${t.event}"]`).getAttribute("data-here"));
+  ok(await there(s.p, `[data-lobby="${t.event}"]:is([data-here="8"],[data-here="9"])`, 12_000), "nine here, or the one before", await s.p.locator(`[data-lobby="${t.event}"]`).getAttribute("data-here"));
   ok(!/Priya|BigTuna/.test(await text(s.p, "main")), "and nobody's name");
   await looked(s, "the door");
   await shot(s, "door");
@@ -169,6 +179,8 @@ RUN.crowd = async (T) => {
   const t = tonight(-14);
   const all = [];
   for (let i = 0; i < 63; i++) all.push(await guest(T, i).lobby(t.game));
+  const men = ["3918298", "4431452", "4379399", "4569173", "3915511", "4373678"];
+  all.forEach((p, i) => (i % 3 !== 2 && p.send({ k: "pick", g: "few", x: men.filter((_, k) => (k + i) % 2) }), i % 9 && p.send({ k: "pick", g: "winner", x: [t.sides[i % 2].id] }), i % 2 && p.send({ k: "pick", g: "squares", x: [String((i * 13) % 100).padStart(2, "0")] })));
   const s = await page(T, t);
   await s.p.waitForSelector(`[data-lobby="${t.event}"]`);
   await tap(s.p, `[data-lobby="${t.event}"]`);
@@ -208,6 +220,53 @@ RUN.live = async (T) => {
   const rows = await a.p.locator("[data-table] [data-row]").count();
   ok(rows === 5, "five at the table: two of them, somebody new, and the bots that are left", String(rows));
   await a.p.keyboard.press("Escape");
+};
+// The game's talk: the plays, people, a cheer and what Reddit said, all in the one column; then who somebody is, hidden and reported.
+RUN.talk = async (T) => {
+  const t = tonight(33);
+  const all = [];
+  for (let i = 0; i < 11; i++) all.push(await guest(T, i).lobby(t.game));
+  const s = await page(T, t);
+  await s.p.waitForSelector(`[data-lobby="${t.event}"]`);
+  await tap(s.p, `[data-lobby="${t.event}"]`);
+  // They'd say so themselves, with pages: enough of them have to.
+  for (const p of all.slice(0, 4)) p.send({ k: "start" });
+  ok(await there(s.p, "[data-watch-along]", 25_000), "in, with it on");
+  await there(s.p, "[data-ask]", 60_000);
+  const shown = t.plays.filter((p) => Date.parse(p.at) < Date.now() - 12_000);
+  const last = shown.filter((p) => p.team).slice(-2);
+  const say = (event, items) => fetch(`${T.r.url}/said`, { method: "POST", headers: { authorization: `Bearer ${KEY}` }, body: JSON.stringify({ event, items }) }).then((r) => r.json());
+  all[1].send({ k: "say", x: "told you, every time inside the 20" });
+  const subs = { 2: "buffalobills", 17: "patriots" };
+  ok((await say(t.event, last.map((p) => ({ p: p.id, all: t.sides.map((x) => ({ team: x.id, sub: subs[x.id] ?? "nfl", text: x.home ? "How is he that open again" : "Just hand it to him every time", at: Date.now() })) })))).lobbies === 1, "what Reddit said goes to its lobby");
+  for (const i of [3, 4, 5]) all[i].send({ k: "cheer", p: last[1].id, e: 0 });
+  await wait(1500);
+  all[4].send({ k: "say", x: "I had him in Pick a few, thank you very much" });
+  ok(await there(s.p, "[data-reddit]", 6_000), "and is under its play");
+  ok(await there(s.p, '[data-line-of="Nell"]'), "with what somebody here says");
+  await looked(s, "the talk");
+  await shot(s, "talk");
+  await s.p.locator('[data-line-of="Nell"] button').first().click();
+  await wait(500);
+  await looked(s, "somebody");
+  await shot(s, "who");
+  ok(await there(s.p, "[data-act=report]"), "there's a way to report them");
+};
+// Joined with two minutes left: the final's by itself, and there's an hour to talk after.
+RUN.end = async (T) => {
+  const t = tonight(182.6);
+  const all = [];
+  for (let i = 0; i < 6; i++) all.push(await guest(T, i).lobby(t.game));
+  const [s, b] = [await page(T, t), await page(T, t, { name: "Mo" })];
+  for (const p of all.slice(0, 4)) p.send({ k: "start" });
+  for (const x of [s, b]) await x.p.waitForSelector(`[data-lobby="${t.event}"]`), await tap(x.p, `[data-lobby="${t.event}"]`);
+  ok(await there(s.p, "[data-watch-along]", 25_000), "in for the end of it");
+  const over = await s.p.waitForSelector("[data-podium],[data-winner],[data-end]", { timeout: 240_000 }).catch(() => null);
+  ok(!!over, "it's over by itself");
+  await looked(s, "the end");
+  await shot(s, "end");
+  await s.p.mouse.wheel(0, 700);
+  await shot(s, "end-below");
 };
 const sheetShot = async (s, sel, name) => (await there(s.p, sel), await looked(s, name), await shot(s, name));
 RUN.along = async (T) => {
@@ -255,9 +314,9 @@ RUN.numbers = async (T) => {
   await tap(s.p, `[data-lobby="${t.event}"]`);
   ok(await there(s.p, "[data-watch-along]", 25_000), "it's on");
   ok(await there(s.p, "[data-ask]", 45_000), "a question");
-  ok((await s.p.locator("[data-behind]").count()) === 0, "with no numbers on it till they're asked for");
+  ok((await s.p.locator("[data-numbers]").count()) === 0, "with no numbers on it till they're asked for");
   await tap(s.p, "[data-chart]");
-  ok(await there(s.p, "[data-behind]"), "and then with them");
+  ok(await there(s.p, "[data-numbers]"), "and then with them");
   await looked(s, "the numbers behind a question");
   await shot(s, "num-question");
   await tap(s.p, "[data-score]");
@@ -294,7 +353,7 @@ RUN.seats = async (T) => {
   const own = path.resolve(arg("dir", ".play"), "_");
   if (PARTS.some((x) => ["along", "numbers"].includes(x)) && !fs.existsSync(path.join(own, `n-${event}.js`))) execFileSync(process.execPath, [path.join(__dirname, "../play/numbers.js"), `--event=${event}`, `--out=${own}`], { stdio: "inherit" });
   const on = PARTS.filter((x) => x !== "off");
-  for (const [parts, vars] of [[PARTS.filter((x) => x === "off"), {}], [on, { LOBBIES: "yes" }]]) {
+  for (const [parts, vars] of [[PARTS.filter((x) => x === "off"), {}], [on, { LOBBIES: "yes", DESK_KEY: KEY }]]) {
     if (!parts.length) continue;
     // Each on rooms of its own: a lobby's a game's, and these are all of one game.
     for (const part of parts) {

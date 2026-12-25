@@ -102,7 +102,7 @@ const FromReddit = ({ x, g }: { x: Reddit; g: Together }) => (
 
 /** A score, or a turnover: the few plays that get a caption of their own. */
 /** Whoever a play's about: the one who did it with the ball. */
-const manOf = (r: LogPlay): string | null => ((d) => Object.keys(d).find((id) => /^\d+$/.test(id) && ["RATT", "REC", "PATT", "KR", "PR", "DINT", "FGA"].some((k) => d[id]?.[k])) ?? null)(((d) => Object.fromEntries(Object.entries(d).sort((a, b) => Number(!!b[1].REC || !!b[1].RATT) - Number(!!a[1].REC || !!a[1].RATT))))(r.play.deltas ?? {}));
+const manOf = (r: LogPlay): string | null => ((d) => Object.keys(d).find((id) => /^\d+$/.test(id) && ["RATT", "REC", "PATT"].some((k) => d[id]?.[k])) ?? null)(((d) => Object.fromEntries(Object.entries(d).sort((a, b) => Number(!!b[1].REC || !!b[1].RATT) - Number(!!a[1].REC || !!a[1].RATT))))(r.play.deltas ?? {}));
 function Moment({ r, g, cheers, onMan }: { onMan?: (id: string) => void; r: LogPlay; g: Together; cheers: Cheered | undefined }) {
   const [a, h] = g.facts.sides;
   const lost = turned(r);
@@ -116,7 +116,7 @@ function Moment({ r, g, cheers, onMan }: { onMan?: (id: string) => void; r: LogP
       <span className="min-w-0 flex-1">
         <b className="type-caption gl-20 block leading-none">{lost === "Missed" ? `${by.short} miss the kick` : lost ? `${lost}, ${to.short} ball` : `${r.td ? "Touchdown" : r.type}, ${by.short}`}</b>
         <span className="mt-1 block truncate text-body-small text-plate-muted">{plainly(r.who)}</span>
-        {onMan && manOf(r) && <button type="button" data-man-of={manOf(r)!} aria-label={`${plainly(r.who)}. His numbers`} onClick={() => onMan(manOf(r)!)} className="absolute inset-0 rounded-[3px] focus-visible:outline-2 focus-visible:outline-foreground" />}
+        {onMan && manOf(r) && <button type="button" data-man-of={manOf(r)!} aria-label={`${plainly(r.who)}. The numbers`} onClick={() => onMan(manOf(r)!)} className="absolute inset-0 rounded-[3px] focus-visible:outline-2 focus-visible:outline-foreground" />}
         {!!cheers?.length && (
           <span className="mt-1.5 flex">
             <Cheers xs={cheers} me={g.link.s.me} />

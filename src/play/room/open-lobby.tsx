@@ -2,7 +2,7 @@
 
 // A public lobby before its game (docs/PLAN-guests.md, "The public lobby"; drawn: src/new/dev/board-lab/public-lobby.tsx): the game, how long there is,
 // everybody who's come with a computer in each place nobody has, the trivia and the talk. Nobody's room: there's nothing to send, set or start.
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ChevronDown, MessageSquare, X } from "lucide-react";
 import type { Who } from "../../../rooms/src/protocol";
 import { hourOf } from "../board";
@@ -70,6 +70,7 @@ export function OpenLobby({ r, who, hidden, saying, card, along, onPeople, onOne
   const right = z?.table.find((x) => x.id === link.s.me)?.right ?? 0;
   const said = quiz && z!.phase === "over" && z!.mine != null ? (z!.mine === z!.q!.right ? `You got it. ${right} right` : "Not that one") : null;
   const crowned = useMemo(() => new Set(z?.crowns ?? []), [z?.crowns]);
+  const was = useContext(CrownContext);
   const [short, setShort] = useState(() => innerHeight / textScale() < 700);
   useEffect(() => {
     const on = () => setShort(innerHeight / textScale() < 700);
@@ -165,5 +166,6 @@ export function OpenLobby({ r, who, hidden, saying, card, along, onPeople, onOne
       </Sheet>
     </main>
   );
-  return quiz ? <CrownContext value={crowned}>{page}</CrownContext> : page;
+  // Round it whether or not there's a question: taken off and put on again, everything in here would start over, and a sheet that's open would shut.
+  return <CrownContext value={quiz ? crowned : was}>{page}</CrownContext>;
 }

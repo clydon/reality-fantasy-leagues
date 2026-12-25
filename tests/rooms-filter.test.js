@@ -53,6 +53,24 @@ test("slurs and hate never go, however they're written", () => {
   assert.deepEqual(HATE.filter((x) => !stops(x)), []);
   assert.deepEqual(HATE.filter((x) => !stops(`lol ${x} haha`) && !/^(eh )?put/.test(x)), [], "nor in the middle of something");
 });
+/** Dressed up: shouted with marks after it, letters nobody can see between its own, spelled out, wide letters, bold ones, a line through it, another alphabet's. */
+const DRESSED = {
+  shouted: (x) => `${x.toUpperCase()}!!`,
+  unseen: (x) => [...x].join("\u200b"),
+  spelled: (x) => [...x].join("."),
+  spaced: (x) => [...x].join(" "),
+  wide: (x) => [...x].map((c) => (/[!-~]/.test(c) ? String.fromCharCode(c.charCodeAt(0) + 0xfee0) : c)).join(""),
+  bold: (x) => [...x].map((c) => (/[a-z]/.test(c) ? String.fromCodePoint(0x1d5ee + c.charCodeAt(0) - 97) : c)).join(""),
+  through: (x) => [...x].map((c) => `${c}\u0336`).join(""),
+};
+test("nor dressed up: of every one of them each way, one in fifty at most, and none that's only letters", () => {
+  let [n, got] = [0, []];
+  for (const [how, f] of Object.entries(DRESSED)) for (const x of HATE) n++, stops(f(x)) || got.push([how, x]);
+  assert.ok(got.length < n / 50, `${got.length} of ${n}: ${got.map(([how]) => how)}`);
+  assert.deepEqual(got.filter(([how, x]) => !/spelled|spaced/.test(how) && /^[a-z]+$/i.test(x)), []);
+  for (const x of FINE) for (const how of ["shouted", "unseen", "wide", "bold"]) assert.ok(!stops(DRESSED[how](x)), `${how} ${x}`);
+  for (const x of ["A B C D E F G", "L E T S G O", "3 1 4 1 5 9 2 6", "T.J. and D.K. both", "W W W W", "let's go!!!", "B I L L S"]) assert.ok(!stops(x), x);
+});
 test("swearing goes, and so does everything that only looks like the other", () => {
   assert.ok(FINE.length > 90);
   assert.deepEqual(FINE.filter(stops), []);

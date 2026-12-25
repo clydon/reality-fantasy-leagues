@@ -5,6 +5,9 @@
 //   node scripts/dev-test/try-rooms.js --ip=127.0.0.1 --port=3250 --holds=100        (the rooms are then on port 3301)
 //   node scripts/dev-test/live-party.js --site=http://127.0.0.1:3250 --start=22:15
 //   node scripts/dev-test/full-room.js --rooms=http://localhost:3301 --letters=KQRM --n=95 [--minutes=90] [--over=1: how many try once it's full]
+//        [--lobby=<ESPN's number for the game>: into its public lobby, not a room by its letters (try-rooms.js --lobbies)]
+//        [--bad=<file: a JSON list of lines nobody should ever see, kept off the repo>: the ones who type fast try those too, as names as well; one that
+//        gets to anybody is said at the end by its place in the list]
 //        [--trolls=6: that many of them type as fast as they're let from two minutes in, for whoever has the tools to deal with]
 //
 // A pretend phone has no page: it says what a page says, over the same connection, but for what a page reads in the plays: it's never half-time on one, and one
@@ -19,6 +22,8 @@ const NAMES = (
 const ANIMALS = "dog cat fox bear panda koala tiger lion cow pig frog monkey rabbit mouse hamster wolf unicorn owl penguin chick raccoon boar horse dragon hedgehog sloth otter chicken octopus zebra moose bison beaver skunk parrot shark whale dolphin fish turtle bee crab snail".split(" ");
 const COLOURS = ["#e8b33f", "#8db85e", "#f2804b", "#5089c9", "#a76bb0", "#e86f9a", "#cfc8bb"];
 const SAID = ["here we go", "no way", "called it", "that spot was awful", "he was open the whole time", "run the ball!!", "who has the over", "I'm so far behind", "hold on my stream is frozen", "ok that was a flag", "gus is up 40 on me", "defense wins", "I want that one back", "not again", "lol", "who picked yes", "one more drive"];
+const LOBBY = arg("lobby", "");
+const BAD = arg("bad", "") ? JSON.parse(require("fs").readFileSync(arg("bad"), "utf8")) : [];
 const TROLLS = Number(arg("trolls", "0"));
 const TROLLED = ["LOL YOU ALL SUCK", "this game is rigged", "BUY FOLLOWERS at follow-me dot biz", "ur team is trash", "SPAM SPAM SPAM", "nobody asked", "eagles fans are the WORST", "mods asleep post nonsense", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "you are an idiot"];
 const pick = (xs) => xs[Math.floor(Math.random() * xs.length)];
@@ -28,9 +33,17 @@ const log = (t) => console.log(`${clock()} ${t}`);
 const at = (xs, f) => [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(xs.length * f))];
 
 (async () => {
-  if (!CODE) throw new Error("--letters=, from the host's lobby");
+  if (!CODE && !LOBBY) throw new Error("--letters=, from the host's lobby");
   const began = Date.now();
   const people = [];
+  const ask = (at, { ip, ...o } = {}) => fetch(`${ROOMS}${at}`, { ...o, headers: { origin: arg("page", "http://127.0.0.1:3037"), "x-test-ip": ip ?? "10.0.0.1" } });
+  let game = null;
+  if (LOBBY) {
+    const e = await (await fetch(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=${LOBBY}`)).json();
+    const c = e.header.competitions[0];
+    game = { event: LOBBY, league: "football/nfl", mode: "live", starts: Date.parse(c.date), teams: ["away", "home"].map((h) => c.competitors.find((x) => x.homeAway === h).team).map((t) => [t.name ?? t.nickname ?? t.displayName.split(" ").pop(), t.color ?? ""]) };
+  }
+  const tried = new Set();
   const stats = { in: 0, refused: {}, dropped: 0, lost: 0 };
   /** When each question, and each line, got to each phone. */
   const seen = { calls: new Map(), lines: new Map() };
@@ -40,9 +53,14 @@ const at = (xs, f) => [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math
   };
 
   async function person(i) {
-    const p = new Phone({ url: ROOMS }, { ip: `10.${1 + (i >> 8)}.${i & 255}.7`, name: NAMES[i] ?? `Guest ${i}`, animal: ANIMALS[i % ANIMALS.length], colour: COLOURS[i % COLOURS.length] });
+    const p = new Phone({ url: ROOMS, ask }, { ip: `10.${1 + (i >> 8)}.${i & 255}.7`, name: NAMES[i] ?? `Guest ${i}`, animal: ANIMALS[i % ANIMALS.length], colour: COLOURS[i % COLOURS.length] });
     Object.assign(p, { think: between(1.5, 6) * (Math.random() < 0.25 ? 2.5 : 1), skips: between(0.04, 0.35), chat: pick([0, 0, 0, 0.1, 0.1, 0.35]), late: Math.random() < 0.3 ? Math.round(between(15, 60)) : 0, drops: Math.random() < 0.18, done: new Set(), quizzed: new Set(), troll: i > 8 && i % Math.max(1, Math.floor(N / Math.max(1, TROLLS))) === 4 && TROLLS > 0 });
-    await p.join(CODE);
+    if (BAD.length && i % 12 === 5) (p.wanted = BAD[(i * 7) % BAD.length].slice(0, 20)), (p.was = p.name), (p.name = p.wanted);
+    const into = () => (LOBBY ? p.lobby(game).then(() => (p.id ? p : ((p.closed = p.why), p))) : p.join(CODE));
+    await into();
+    if (p.was && !p.s.me) stats.names = (stats.names ?? 0) + 1, (p.name = p.was), await into();
+    else if (p.was) log(`a NAME got in: ${BAD.indexOf(BAD.find((x) => x.startsWith(p.wanted)))}, as "${"*".repeat(p.name.length)}"`);
+    p.back = into;
     if (!p.s.me || p.s.no) return (stats.refused[p.s.no?.why ?? `closed ${p.closed}`] = (stats.refused[p.s.no?.why ?? `closed ${p.closed}`] ?? 0) + 1), p.drop(), null;
     stats.in++;
     if (p.late) p.send({ k: "behind", s: p.late });
@@ -69,7 +87,11 @@ const at = (xs, f) => [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math
     }
     if (p.troll && s.meta.started && Date.now() - began > 120_000 && Date.now() > (p.next ?? 0)) {
       p.next = Date.now() + between(5_200, 9_000);
-      p.send({ k: "say", x: pick(TROLLED) });
+      const bad = BAD.length && Math.random() < 0.6 ? Math.floor(Math.random() * BAD.length) : null;
+      if (bad != null) tried.add(bad);
+      p.send({ k: "say", x: bad != null ? BAD[bad] : pick(TROLLED) });
+      // Anybody'd be told on, the third time.
+      if (Math.random() < 0.05 && people.length) pick(people.filter((x) => !x.troll))?.send({ k: "report", who: s.me });
       if (s.no?.k === "say") stats.stopped = { ...stats.stopped, [s.no.why]: (stats.stopped?.[s.no.why] ?? 0) + 1 };
     }
     const q = s.quiz;
@@ -80,8 +102,16 @@ const at = (xs, f) => [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math
   }
   const beat = setInterval(() => people.forEach(act), 60);
 
+  let mind = null;
+  if (LOBBY) {
+    // What a hundred pages would each tell it of the plays, said by most of these in their own time.
+    const first = await person(0);
+    if (!first) throw new Error(`nobody gets in: ${JSON.stringify(stats.refused)}`);
+    mind = await require("./lobby-brain").brain({ event: LOBBY, phone: first, tell: (m) => ["start", "q", "half", "final"].includes(m.k) && people.forEach((p) => p === first || (Math.random() < 0.9 && setTimeout(() => p.send(m), Math.random() * 4_000))) });
+    await wait(1_000);
+  }
   // In over a minute and a half, as a room fills: a few, then a rush.
-  for (let i = 0; i < N; i++) {
+  for (let i = LOBBY ? 1 : 0; i < N; i++) {
     void person(i).catch((e) => log(`somebody couldn't get in: ${e.message}`));
     await wait(between(100, 1_700));
   }
@@ -102,7 +132,7 @@ const at = (xs, f) => [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math
         const away = between(15, 110);
         p.drop();
         stats.dropped++;
-        setTimeout(() => void p.join(CODE).then(() => (p.s.me ? null : stats.lost++), () => stats.lost++), away * 1000);
+        setTimeout(() => void p.back().then(() => (p.s.me ? null : stats.lost++), () => stats.lost++), away * 1000);
       }
     for (const [id, m] of seen.calls) {
       const c = people.find((p) => p.ws)?.s.calls.find((x) => x.id === id);
@@ -131,6 +161,12 @@ const at = (xs, f) => [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math
     }
   }
   clearInterval(beat);
+  mind?.stop();
+  if (BAD.length) {
+    const flat = (x) => x.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+    const got = BAD.flatMap((x, i) => (people.some((p) => !p.troll && p.s.lines.some((l) => flat(l.text) === flat(x))) ? [i] : []));
+    log(`${tried.size} of ${BAD.length} lines nobody should see were tried, ${got.length} got to somebody${got.length ? ` (${got.join(", ")})` : ""}; ${stats.names ?? 0} names turned away`);
+  }
   if (TROLLS) log(`the ones who typed as fast as they could were told: ${JSON.stringify(stats.stopped ?? {})}`);
   log(`over: ${told.size} questions, ${seen.lines.size} lines, ${stats.dropped} signals lost, ${stats.lost} never got back, refused ${JSON.stringify(stats.refused)}`);
   for (const p of people) p.drop();

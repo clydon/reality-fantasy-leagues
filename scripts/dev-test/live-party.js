@@ -10,6 +10,8 @@
 //   --minutes=230   ends by itself then, or four minutes after the host's last page       --game=1   the second game offered, not the first
 //   --out=<dir>     .ui-atlas/live-party: night.log, <who>-001.jpg on, <who>-end.txt       --only=Sam,Mo
 //   --signal=off    nobody loses theirs
+//   --lobby=<ESPN's number for the game>   into its public lobby by the door's own tile, with nobody to start it (try-rooms.js --lobbies): they play along
+//                   too, and two of them look at the numbers
 //
 // It signs in as nobody and reads nothing of the app's own: a room is Cloudflare's, or this PC's copy of it, and the plays are ESPN's.
 const fs = require("fs");
@@ -23,6 +25,7 @@ const OUT = path.resolve(arg("out", path.join(__dirname, "../../.ui-atlas/live-p
 const MINUTES = Number(arg("minutes", "230"));
 const GAME = Number(arg("game", "0"));
 const SOLO = has("solo");
+const LOBBY = arg("lobby", "");
 
 // `think`: seconds before they tap. `skips`: how often they let a question go by. `tv`: the button they'd tap. `text`: how large their words are.
 // `drops`: [minute, seconds] with no signal. `away`: [minute, minutes] with the page shut. `comes`: minutes after the rest.
@@ -63,7 +66,7 @@ function read() {
   const came = $("[data-came-of]");
   const half = $("[data-half]");
   return {
-    at: $("[data-end]") ? "the last page" : $("[data-lobby]") ? "the lobby" : $("[data-watch-along]") ? "the game" : $("[data-missing]") ? "nothing to play" : "the door",
+    at: $("[data-end]") ? "the last page" : $("[data-open-lobby]") || ($("[data-lobby]") && !$("[data-door]")) ? "the lobby" : $("[data-watch-along]") ? "the game" : $("[data-missing]") ? "nothing to play" : "the door",
     quiz: quiz?.dataset.asked ?? null,
     half: half ? `${half.dataset.half} ${half.dataset.halfOf ?? ""}` : null,
     halfSays: words(half, 160),
@@ -86,8 +89,8 @@ function read() {
 
   async function phone(p) {
     while (p.comes && minute() < p.comes) await wait(3_000);
-    while (!SOLO && !p.host && !letters) await wait(1_000);
-    const ctx = await browser.newContext({ viewport: { width: p.size[0], height: p.size[1] }, deviceScaleFactor: 1.5, isMobile: true, hasTouch: true });
+    while (!SOLO && !LOBBY && !p.host && !letters) await wait(1_000);
+    const ctx = await browser.newContext({ viewport: { width: p.size[0], height: p.size[1] }, deviceScaleFactor: 1.5, isMobile: true, hasTouch: true, ...(LOBBY && { userAgent: `Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Mobile Safari/537.36 gys-ip/10.200.${PEOPLE.indexOf(p) + 1}.4` }) });
     if (p.text) await ctx.addInitScript((t) => document.addEventListener("DOMContentLoaded", () => (document.documentElement.style.fontSize = `${16 * t}px`)), p.text);
     const errors = new Set();
     let page;
@@ -123,10 +126,39 @@ function read() {
       log(p.id, `said "${words}"`);
     };
 
+    /** What there is to play along with, each of them by somebody. */
+    const along = async (who) => {
+      if (!(await page.waitForSelector("[data-play-along]", { timeout: 60_000 }).catch(() => null))) return log(who, "nothing to play along with");
+      const into = async (g, does) => {
+        if (!(await tap(`[data-play-along="${g}"]`))) return log(who, `no ${g}`);
+        await wait(1_200);
+        await does();
+        await wait(500);
+        await shot(`play along: ${g}`);
+        await tap('[data-bar="along-in"]');
+        await wait(600);
+        await page.keyboard.press("Escape").catch(() => {});
+        await wait(500);
+      };
+      const [i, few] = [["Sam", "Rose", "Dev", "Mo", "Kim"].indexOf(who), (g, k) => into(g, async () => { for (const j of [k, k + 2, k + 3]) await tap("[data-man]", j); })];
+      await few("few", i);
+      await into("winner", () => tap("[data-side]", i % 2));
+      if (i !== 1) await into("squares", () => tap("[data-square]", 13 * i + 4));
+      if (i % 2 === 0) await few("td", i + 1), await into("three", async () => (await tap("[data-side]", 1), await tap("[data-man]", i), await tap("[data-total]", i % 2)));
+      await shot("what they're in");
+    };
     await open();
     await shot("opened /play");
     await name();
-    if (SOLO) {
+    if (LOBBY) {
+      await page.waitForSelector(`[data-lobby="${LOBBY}"]`, { timeout: 30_000 }).catch(() => log(p.id, "the game's not on the door"));
+      await shot("the door");
+      await tap(`[data-lobby="${LOBBY}"]`);
+      await page.waitForSelector("[data-open-lobby],[data-watch-along]", { timeout: 30_000 }).catch(() => log(p.id, "never got in"));
+      await wait(1_500);
+      await shot("in");
+      if (await page.locator("[data-open-lobby]").count()) await along(p.id);
+    } else if (SOLO) {
       await tap('[data-bar="play"]');
     } else if (p.host) {
       await tap('[data-bar="start-one"]');
@@ -177,7 +209,7 @@ function read() {
         await wait(p.away[1] * 60_000);
         await open();
         await shot("opened /play again");
-        await tap(SOLO ? '[data-bar="play"]' : '[data-bar="join"]');
+        await tap(LOBBY ? `[data-lobby="${LOBBY}"]` : SOLO ? '[data-bar="play"]' : '[data-bar="join"]');
         await wait(3_000);
         await shot("back");
       }
@@ -212,6 +244,9 @@ function read() {
       if (s.ask && !asked.has(s.ask)) {
         asked.add(s.ask);
         log(p.id, `asked: ${s.askSays}`);
+        if (LOBBY && asked.size === 2 && (p.id === "Sam" || p.id === "Dev")) await tap("[data-ask] [data-chart]"), await wait(900);
+        if (LOBBY && p.id === "Dev" && asked.size % 6 === 3)
+          for (const [sel, what] of [["[data-score]", "the two teams"], ["[data-man-of]", "a player"], ["[data-your-night]", "their night"]]) (await tap(sel, sel === "[data-man-of]" ? (await page.locator(sel).count()) - 1 : 0)) && (await wait(900), await shot(what), await page.keyboard.press("Escape"), await wait(500));
         await shot(`question ${asked.size}`);
         if (Math.random() < p.skips) log(p.id, "let it go by");
         else {
@@ -233,6 +268,7 @@ function read() {
         await wait(3_000);
         await shot("the last page");
         fs.writeFileSync(path.join(OUT, `${p.id}-end.txt`), await page.evaluate(() => document.body.innerText).catch(() => ""));
+        if (LOBBY) await wait(2_000), await say("good game everybody"), await wait(4_000), await shot("the talk after");
         if (p.host || SOLO) setTimeout(() => (over = true), 240_000);
       }
       last = s;

@@ -131,8 +131,12 @@ const inside = (xs: string[]) => new RegExp(xs.map((w) => run(w, true)).join("|"
 const alone = (xs: string[]) => new RegExp(`^(${xs.map((w) => run(w)).join("|")})$`);
 const [hateIn, hate, swearsIn, swears] = [HATE_IN, HATE, SWEARS_IN, SWEARS].map((x) => read(x));
 const [HATED_IN, HATED, SWORN_IN, SWORN] = [inside(hateIn), alone(hate), inside(swearsIn), alone(swears)];
+/** Any of the long ones, wherever it is in something that's been spelled out: nobody spells "raccoon". */
+const SPELLED = inside(hate.filter((w) => w.length > 5));
 const [OKAY, EITHER] = [new Set(read(FINE)), new Set(read(BOTH))];
 const SAYING = new RegExp(`(^|[^a-z])(${read(SAID, "\n").join("|")})(?![a-z])`);
+/** The same with nothing between its words, for one spelled out a letter at a time. */
+const TIGHT = new RegExp(read(SAID, "\n").filter((x) => /[ s]/.test(x)).map((x) => once(x.replace(/ [?*+]?/g, "").replace(/\\s[?*+]?/g, ""))).join("|"));
 const CLEARED = new RegExp(`(^|[^a-z])(${read(CLEAR, "\n").join("|")})(?![a-z])`, "g");
 const BAD_CODES = read(CODES);
 
@@ -150,8 +154,10 @@ export const plain = (x: string) =>
     .join("")
     .replace(/[^a-z]+/g, " ")
     .trim();
+/** What's only there to be loud isn't a letter: "!!" at the end of a word is no "ii". */
+const calm = (x: string) => x.replace(/[!¡|]+(?=[\s"'”’)?.,…]|$)/g, " ");
 /** The same, with figures left as figures: "35" in a sentence isn't "es". */
-const spoken = (x: string) => plain(x.replace(/(^|\s)[\d$.,:&+!-]+(?=\s|$)/g, " "));
+const spoken = (x: string) => plain(calm(x).replace(/(^|\s)[\d$.,:&+!-]+(?=\s|$)/g, " "));
 
 /** The words in it, and any run of single letters as the word they spell. */
 function wordsOf(x: string): string[] {
@@ -179,6 +185,20 @@ const starred = (x: string, name: boolean) =>
     .split(/\s+/)
     .map((w) => w.replace(/^[^a-z*#_]+|[^a-z*#_]+$/g, ""))
     .some((w) => /^[a-z]+[*#_]+[a-z]+$/.test(w) && ((r) => [...hateIn, ...hate].some((b) => !EITHER.has(b) && r.test(b)) || (name && [...swearsIn, ...swears].some((b) => b.length > 3 && r.test(b))))(new RegExp(`^${w.replace(/[*#_]+/g, (m) => (m.length < 3 ? ".".repeat(m.length) : ".{2,6}"))}$`)));
+/** Spelled out a letter at a time, with spaces or marks between: every run of them, as one word. Not a score or a set of numbers. */
+function spelled(x: string): string[] {
+  const out: string[] = [];
+  let run = "";
+  for (const p of [...calm(x).split(/[\s._*#~,/|-]+/), "----"]) {
+    const l = [...p].length === 1 ? plain(p) : "";
+    if (l.length === 1) run += /\d/.test(p) ? l.toUpperCase() : l;
+    else {
+      if (run.length > 2 && (run.match(/[a-z]/g)?.length ?? 0) * 2 > run.length) out.push(run.toLowerCase());
+      run = "";
+    }
+  }
+  return out;
+}
 /** Bits of a word with spaces put in it: "Hi tl er". */
 function bits(parts: string[]): boolean {
   let run = "";
@@ -194,7 +214,9 @@ function bits(parts: string[]): boolean {
 }
 /** What isn't words: names in three brackets, the crooked cross, and a number that's only ever a salute where it isn't yards. */
 const SIGNS = /\(\(\([^()]+\)\)\)|[\u5350\u534d]|(^|[^\d.:-])14 ?[/.]? ?88(?!\d|[:-]\d| ?(yards?|yds?|rushing|receiving|passing|points|pts|total))/i;
-const foul = (raw: string, name = false): boolean => {
+const foul = (typed: string, name = false): boolean => {
+  // Wide letters, crossed-out ones and marks nobody can see are the letters they look like.
+  const raw = typed.normalize("NFKC").replace(/[\u0334-\u0338\u200b-\u200f\u2060\ufeff\u00ad]/g, "");
   if (SIGNS.test(raw)) return true;
   // The country has a capital, and one g.
   const x = raw.replace(/\bNiger(ia|ian|ians|ien|iens)?\b/g, " ").replace(/\bnigeri(a|ans?)\b/g, " ").replace(/\bKik\u00e9\b/g, " ");
@@ -206,7 +228,8 @@ const foul = (raw: string, name = false): boolean => {
     words.some((w) => bad(w, name)) ||
     SAYING.test(said) ||
     bits(spoken(x).split(" ").filter(Boolean)) ||
-    starred(x, name) ||
+    starred([...x.toLowerCase()].map((c) => (/[!1|*#_]/.test(c) ? c : (LIKE[c] ?? c))).join(""), name) ||
+    spelled(x).some((w) => bad(w, name) || TIGHT.test(once(w)) || SPELLED.test(w)) ||
     // Bits joined by marks ("H.i.t.l.e.r", "Hit-ler") are one word; a name is one, all of it.
     x.split(/\s+/).some((w) => /[a-z][._*#~-]+[a-z]/i.test(w) && bad(plain(w).replace(/ /g, ""), name)) ||
     (name && bad(plain(x).replace(/ /g, ""), true))
@@ -228,7 +251,7 @@ const LINK = new RegExp(`://|www\\.|[a-z0-9-]+\\.(${ENDS})\\b|\\b[a-z0-9-]+ ?(\\
 const link = (x: string) => LINK.test(x.normalize("NFKC"));
 
 const tidy = (x: string, max: number) =>
-  [...x.normalize("NFC").replace(/[\p{Cc}\p{Cf}\p{Co}]/gu, (c) => (c === "‍" ? c : " ")).replace(/\p{M}{3,}/gu, "").replace(/\s+/g, " ").trim()].slice(0, max).join("").trim();
+  [...x.normalize("NFC").replace(/[\p{Cc}\p{Cf}\p{Co}]/gu, (c) => (c === "‍" ? c : /[\u200b-\u200f\u2060\ufeff\u00ad]/.test(c) ? "" : " ")).replace(/\p{M}{3,}/gu, "").replace(/\s+/g, " ").trim()].slice(0, max).join("").trim();
 
 /** A name as it'll be shown, or null for one that can't be. */
 export function nameOf(raw: unknown): string | null {

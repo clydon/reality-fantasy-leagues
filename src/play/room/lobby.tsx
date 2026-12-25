@@ -3,7 +3,7 @@
 // The lobby (docs/design-round/guests-shape.md, "One lobby", "The lobby talks"; drawn in the lab: lobby.tsx): one page for everyone in a room
 // before it starts. Whoever runs it has the letters as large as the phone is wide; whoever's come in is told they're in, and who starts it. Then
 // everybody standing on the two teams' ground, trivia, the night's own talk from the first of them in, and Start it.
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, ChevronsUpDown, DoorClosed, Layers2, MessageSquare, Settings2, X } from "lucide-react";
 import { tallest } from "../../../rooms/src/piles";
 import type { Who } from "../../../rooms/src/protocol";
@@ -97,6 +97,7 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
   const canStart = r.ready && (host || mine);
   const quiet = going ? "invisible" : "";
   const crowned = useMemo(() => new Set(z?.crowns ?? []), [z?.crowns]);
+  const was = useContext(CrownContext);
   const page = (
     <main data-lobby={who.length} data-host={host || undefined} className={`dark relative isolate flex h-[100dvh] min-h-[560px] flex-col overflow-hidden text-white ${left != null && left <= 700 ? "" : "bg-[#06080c]"}`}>
       <span className="absolute inset-0 -z-10">
@@ -288,7 +289,8 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
     </main>
   );
   // As it's won, not a question later.
-  return quiz ? <CrownContext value={crowned}>{page}</CrownContext> : page;
+  // Round it whether or not there's a question: taken off and put on again, everything in here would start over, and a sheet that's open would shut.
+  return <CrownContext value={quiz ? crowned : was}>{page}</CrownContext>;
 }
 
 export const WHY_TV = "An app like YouTube TV runs up to a minute late. Say so, and your phone waits for it.";

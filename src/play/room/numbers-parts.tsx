@@ -32,7 +32,7 @@ export const ChartButton = ({ on, onClick, dark = false }: { on: boolean; onClic
 /** What a question's about, a side an answer: this season, lately, today. The better one of each is the bright one. */
 export function BehindRows({ a, n, g }: { a: Asked; n: Numbers; g: Alone }) {
   const b = useMemo(() => behindOf(a, n, g.facts, g.plays), [a, n, g.facts, g.plays]);
-  if (!b) return <p data-behind="none" className="pb-2.5 text-body-small text-muted-foreground">No numbers for this one</p>;
+  if (!b) return <p data-numbers="none" className="pb-2.5 text-body-small text-muted-foreground">No numbers for this one</p>;
   const head = (x: { label: string; side?: Side }, right: boolean) => (
     <span className={`flex min-w-0 items-center gap-1.5 text-detail font-bold ${right ? "flex-row-reverse text-right" : ""}`}>
       {x.side && <TeamMark abbr={x.side.abbr} color={x.side.color} size="xs" />}
@@ -40,7 +40,7 @@ export function BehindRows({ a, n, g }: { a: Asked; n: Numbers; g: Alone }) {
     </span>
   );
   return (
-    <div data-behind={b.rows.length} className="gl-in grid grid-cols-[1fr_auto_1fr] items-baseline gap-x-3 gap-y-1 pb-2.5">
+    <div data-numbers={b.rows.length} className="gl-in grid grid-cols-[1fr_auto_1fr] items-baseline gap-x-3 gap-y-1 pb-2.5">
       {head(b.a, false)}
       <span />
       {head(b.b, true)}
@@ -173,7 +173,9 @@ export function TeamsSheet({ open, n, g, box, behind, onClose }: { open: boolean
     const [a, h] = [t[away.id], t[home.id]];
     // ESPN has counted the last play by the time it's here; a phone that's waiting counts for itself, all but the first downs a flag gave.
     const stat = (s: Side, k: string) => box()?.find((b) => String(b.team?.id) === s.id)?.statistics?.find((q) => q.name === k)?.displayValue;
-    const exact = !behind && g.mode === "live" && !!stat(away, "totalYards") && !!stat(home, "totalYards");
+    // It's told the plays and the count apart: one that's nowhere near what the plays come to is from another moment.
+    const near = (s: Side, own: number) => Math.abs(Number(stat(s, "totalYards") ?? NaN) - own) <= 30;
+    const exact = !behind && g.mode === "live" && near(away, a.yards) && near(home, h.yards);
     const num = (s: Side, k: string, own: number) => (exact ? Number(stat(s, k)) || 0 : own);
     const two = (s: Side, k: string, own: [number, number]) => (exact ? (pair(stat(s, k)) ?? own) : own);
     const of = ([m, k]: [number, number]) => `${m} of ${k}`;

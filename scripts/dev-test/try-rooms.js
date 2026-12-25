@@ -2,6 +2,8 @@
 // and players' numbers ESPN's own, live (docs/RELEASE-ROOMS.md, "Trying it").
 //
 //   node scripts/dev-test/try-rooms.js [--ip=192.168.x.x] [--port=3037] [--holds=100: how many a room takes, not the usual 25]
+//        [--lobbies: the public lobbies on too, with the numbers behind tonight's games]  [--reddit: and what Reddit says of a play, as the site's server
+//        does it; it needs REDDIT_CLIENT_ID and a development database in .env.local]
 //
 // Prints the address to type into each phone. Windows may ask once whether Node.js may be reached from the network: private networks, yes. Ctrl+C
 // stops all of it and leaves nothing running or kept. Everybody on the same Wi-Fi is the host's own connection to a room, so nobody has to be let in.
@@ -33,12 +35,24 @@ const mine = () => {
   console.log("Building the page");
   execFileSync(process.execPath, [path.join(ROOT, "scripts/play/build.js"), `--out=${dir}`, `--rooms=${at}`], { cwd: ROOT, stdio: "ignore" });
   console.log("Starting the rooms");
-  const r = await rooms({ port: worker, sites: [at, `http://localhost:${port}`], vars: arg("holds", "") ? { HOLDS: arg("holds", "") } : {} });
+  const lobbies = process.argv.includes("--lobbies");
+  const key = require("crypto").randomBytes(24).toString("hex");
+  if (lobbies) execFileSync(process.execPath, [path.join(ROOT, "scripts/play/numbers.js"), `--out=${path.join(dir, "_")}`], { cwd: ROOT, stdio: "inherit" });
+  const r = await rooms({ port: worker, sites: [at, `http://localhost:${port}`], vars: { ...(arg("holds", "") && { HOLDS: arg("holds", "") }), ...(lobbies && { LOBBIES: "yes", DESK_KEY: key }) } });
+  if (process.argv.includes("--reddit")) {
+    process.loadEnvFile(path.join(ROOT, ".env.local"));
+    const on = path.join(dir, "rooms-on");
+    fs.writeFileSync(on, "");
+    Object.assign(process.env, { ROOMS_URL: `http://127.0.0.1:${worker}`, ROOMS_ORIGIN: at, ROOMS_ON_FILE: on, LOBBIES_KEY: key });
+    const jiti = require("jiti")(__filename, { alias: { "@": path.join(ROOT, "src") } });
+    jiti("../../src/lib/server/lobby-reddit.ts").lobbyReddit();
+  }
   const page = await serve({ port: inner, dir, rooms: true });
   // One address for both, so there's one thing to type and one thing for the firewall to be asked about.
-  const theirs = (url) => /^\/(open|look\/|r\/)/.test(url);
+  const theirs = (url) => /^\/(open|look\/|r\/|l\/|lobbies|seat|said|desk)/.test(url);
+  // A check's page says which connection it's on in its own name for itself: a lobby takes nobody's word that's alone on one (live-party.js).
   // Its own host to the rooms: wrangler takes a page at the same address as itself for one of its own, and says it came from somewhere else. And a browser doesn't say where a page is when it asks its own address.
-  const heads = (q) => (theirs(q.url) ? { origin: at, ...q.headers, host: `127.0.0.1:${worker}` } : q.headers);
+  const heads = (q) => (theirs(q.url) ? { origin: at, ...q.headers, host: `127.0.0.1:${worker}`, ...((ip) => ip && { "x-test-ip": ip[1] })(/gys-ip\/([\d.]+)/.exec(q.headers["user-agent"] ?? "")) } : q.headers);
   const front = http.createServer((q, res) => {
     const to = http.request({ host: "127.0.0.1", port: theirs(q.url) ? worker : inner, path: q.url, method: q.method, headers: heads(q) }, (a) => {
       res.writeHead(a.statusCode, a.headers);

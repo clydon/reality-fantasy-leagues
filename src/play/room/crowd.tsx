@@ -21,7 +21,7 @@ const BAND = 46;
 export const NAMED = 12;
 const perRow = (w: number, s: number) => Math.max(1, Math.floor((w + GAP) / (s + GAP)));
 /** Sized for a few more than there are, so everyone doesn't shrink a little each time somebody walks in. */
-const roomFor = (n: number) => [2, 4, 8, 12, 16, 25, 40, 61, 100, 250].find((x) => x >= n) ?? n;
+const roomFor = (n: number) => [2, 4, 5, 8, 12, 16, 25, 40, 61, 100, 250].find((x) => x >= n) ?? n;
 
 function sizeFor(n: number, w: number, h: number, named: boolean): number {
   const label = named ? LABEL : 0;
@@ -91,7 +91,13 @@ export function Crowd({ people, grey, run, fate, falls, on, hops = {}, onTap, ta
     // With trivia on, there's a row kept over the answers for whoever hasn't run.
     const most = (named: boolean) => {
       const w = sizeFor(n, size[0], size[1] - band, named);
-      return grey ? Math.min(w, Math.floor((size[1] - 8) / (Math.ceil(n / 2 / perRow(size[0] / 2 - 12, w)) + 1)) - GAP - (named ? LABEL : 0), n <= FEW ? 84 : 999) : w;
+      if (grey && n <= NAMED) {
+        // The biggest that stands two deep and a row over: a table of five is the picture before the game.
+        let s = Math.min(w, n <= FEW ? 84 : 999);
+        while (s > 14 && (Math.ceil(n / 2 / perRow(size[0] / 2 - 12, s)) + 1) * (s + GAP + (named ? LABEL : 0)) + 8 > size[1]) s--;
+        return s;
+      }
+      return grey ? Math.min(w, Math.floor((size[1] - 8) / (Math.ceil(n / 2 / perRow(size[0] / 2 - 12, w)) + 1)) - GAP - (named ? LABEL : 0)) : w;
     };
     const w = most(wants);
     return wants && w < 34 ? [Math.max(14, most(false)), false] : [w, wants];

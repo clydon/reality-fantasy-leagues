@@ -78,6 +78,7 @@ export class RoomObject extends DurableObject<Env> {
   private awake = 0;
   private toldAt = 0;
   private told = "";
+  private telling: ReturnType<typeof setTimeout> | null = null;
   private closing = false;
 
   constructor(ctx: DurableObjectState, env: Env) {
@@ -184,8 +185,13 @@ export class RoomObject extends DurableObject<Env> {
     const closing = !!r.s.meta.closes && !this.closing;
     this.closing ||= closing;
     const said = JSON.stringify(x);
-    const soon = !x.n !== !was.n || x.full !== was.full ? 0 : Math.abs(x.n - was.n) >= Math.max(1, was.n / 4) ? WRITE_MS - 500 : TELL_MS;
-    if (!over && !closing && (said === this.told || now - this.toldAt < soon)) return;
+    const lots = Math.abs(x.n - was.n) >= Math.max(1, was.n / 4);
+    const soon = !x.n !== !was.n || x.full !== was.full ? 0 : lots ? WRITE_MS - 500 : TELL_MS;
+    if (!over && !closing && (said === this.told || now - this.toldAt < soon)) {
+      // A crowd that came all at once and went quiet: the last of them are told too, with nothing else to say so.
+      if (lots) this.telling ??= setTimeout(() => ((this.telling = null), this.room && this.tellHall(Date.now())), soon - (now - this.toldAt));
+      return;
+    }
     this.told = said;
     this.toldAt = now;
     this.ctx.waitUntil(this.env.HALL.get(this.env.HALL.idFromName("hall")).told(r.s.meta.game.event, r.s.meta.code, { ...x, ...(r.s.meta.closes && { closes: r.s.meta.closes }), spent: this.spent, over }).catch(() => {}));
