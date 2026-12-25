@@ -220,8 +220,8 @@ right now" now); the hub's held tile still opens its sheet first (BACKLOG 427 g)
 
 ## Round 23 (2026-12-07, a human walkthrough design session: no score spoiled walking into a league or the hub)
 
-`walkthrough.js --world=spoil` (results-world.js --clinch, Eagles at Jets put on now): Conor (alex) before watching his recording of
-Bills at Chiefs, Andrew (riley) 20 minutes behind the Jets, then Conor again with Sports scores on "After you've watched". 28 steps.
+`walkthrough.js --world=spoil` (results-world.js --clinch, Eagles at Jets put on now): alex before watching his recording of
+Bills at Chiefs, riley 20 minutes behind the Jets, then Conor again with Sports scores on "After you've watched". 28 steps.
 What went wrong, on today's default (Live): the hub's Scores strip and the league's Your team card show the live score and clock;
 Standings and Playoffs count tonight's two unseen finals; hiding is three levels deep in Settings and nothing on the page offers it; a
 shown game lasts the visit; nothing shows a day, a kickoff window or all but one team. What held up: tonight's finals held as "Final ·
@@ -240,7 +240,7 @@ can always mention 'User_X is currently watching' ... The Sports/League front pa
 The games can be folded or maybe organized ... (including ones started only intended to be solo)". `walkthrough.js --world=busy`
 (`scripts/dev-test/busy-couch-world.js`: the zt_nd couch on ZT Survivor 51 with eight football games piled up, four of them one
 person's, chat in four, Bills at Chiefs on now and Riley watching it, casey on the couch as a Survivor-only member). The people:
-Joanna (casey) before the episode, Andrew (riley) on game night, Conor (alex) with a pile. The journey:
+casey before the episode, riley on game night, alex with a pile. The journey:
 [design-round/couch-quiet-journey.md](design-round/couch-quiet-journey.md).
 
 **22a, as it was.** 20 steps; the surprises:

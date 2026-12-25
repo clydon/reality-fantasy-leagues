@@ -264,7 +264,9 @@ function checkScenarios(frozen) {
   });
   one("the tribe that won immunity, at Tribal", (p, at) => {
     p.tribalCouncilHeld = "yes";
-    at("Ada Lovelace", { attendedTribal: "yes", votesReceived: 0, wonTribeImmunity: "yes", votedFor: "Hedy Lamarr" });
+    at("Ada Lovelace", { attendedTribal: "yes", votesReceived: 0, wonTribeImmunity: "yes" });
+    // Their pair won it too, and they voted there all the same.
+    at("Alan Turing", { attendedTribal: "yes", votesReceived: 0, wonTribeImmunity: "yes", votedFor: "Hedy Lamarr" });
     at("Grace Hopper", { attendedTribal: "yes", votesReceived: 3, wonTribeImmunity: "no", votedFor: "Hedy Lamarr" });
     at("Hedy Lamarr", { attendedTribal: "yes", votesReceived: 1, leftTheGame: "yes", exitMethod: "Voted Out" });
   });
@@ -288,6 +290,12 @@ function checkScenarios(frozen) {
     at("Ada Lovelace", { wonIndividualImmunity: "yes", leftTheGame: "yes", exitMethod: "Voted Out", attendedTribal: "yes", votesReceived: 4, votedFor: "Grace Hopper" });
     at("Grace Hopper", { leftTheGame: "yes", exitMethod: "Voted Out", attendedTribal: "yes", votesReceived: 4, votedFor: "Ada Lovelace" });
     for (const n of ["Alan Turing", "Hedy Lamarr"]) at(n, { attendedTribal: "yes", votesReceived: 0, votedFor: "Ada Lovelace" });
+  });
+  one("a finale", (p, at) => {
+    at("Ada Lovelace", { attendedTribal: "yes", votesReceived: 0, votedFor: "Hedy Lamarr", leftTheGame: "yes", exitMethod: "Sole Survivor", juryVotesReceived: 5 });
+    at("Grace Hopper", { attendedTribal: "yes", votesReceived: 1, votedFor: "Hedy Lamarr", leftTheGame: "yes", exitMethod: "Lost Final Tribal (Jury Vote)", juryVotesReceived: 0 });
+    at("Alan Turing", { attendedTribal: "yes", votesReceived: 0, votedFor: "Hedy Lamarr", leftTheGame: "yes", exitMethod: "Lost Fire-Making" });
+    at("Hedy Lamarr", { attendedTribal: "yes", votesReceived: 3, votedFor: "Grace Hopper", leftTheGame: "yes", exitMethod: "Voted Out" });
   });
   one("a missed tribe move", (p, at) => {
     for (const n of ["Ada Lovelace", "Grace Hopper", "Alan Turing"]) at(n, { attendedTribal: "yes", votesReceived: 1, votedFor: "Hedy Lamarr" });

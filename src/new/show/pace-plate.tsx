@@ -17,6 +17,7 @@ import { FitName } from "../ui/fit-line";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { faceIn, first, openMoves } from "./moves";
+import { openPick } from "./replace/open";
 import { stripState, useStripGo } from "./strip";
 import { endingWords, waitingWords } from "./waiting-words";
 import { PaceRevealScreen } from "./reveal";
@@ -752,7 +753,8 @@ function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games:
                 data-pace-replace
                 onClick={() => {
                   onClose();
-                  nav.push(`${paths.showPage(show.header?.seasonId ?? "", "waivers")}?game=${owed.leagueId}`);
+                  if (owed.asYouGo) openPick({ leagueId: owed.leagueId });
+                  else nav.push(`${paths.showPage(show.header?.seasonId ?? "", "waivers")}?game=${owed.leagueId}`);
                 }}
               >
                 {owed.text}

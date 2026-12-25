@@ -1856,6 +1856,16 @@ async function apiLineup(r, seat, k, want) {
  *  tapped to start or bench, a mis-tap undone and (week 2) Back out of the sheet half-done, then Save. Checked against the engine. */
 async function browserLineup(r, n, k, want) {
   const { page: p } = await browser(r);
+  // The game page's own way in: its Edit lineup button (the sheet), or the lineup set where it is (Swap on one row, Start on another), which has no sheet.
+  let inPlace = false;
+  const fromGamePage = async () => {
+    await p.goto(`${BASE}/show/${r.season.seasonId}/game/${r.leagueId}`, { waitUntil: "domcontentloaded" });
+    await p.locator("[data-edit-lineup], [data-lineup-act]").first().waitFor({ timeout: 60000 });
+    await settle(p, null, { quiet: 400, max: 3000 });
+    const sheet = p.locator('[data-edit-lineup]:not([data-edit-lineup="save"])').first();
+    inPlace = !(await sheet.count());
+    if (!inPlace) await sheet.click();
+  };
   const dir = path.join(OUT, "moves");
   fs.mkdirSync(dir, { recursive: true });
   // A sport has no Tonight: its lineup is the game page's (the strip when it's due, else Change your lineup).
@@ -1880,27 +1890,23 @@ async function browserLineup(r, n, k, want) {
       }
     } else if (via === "tonight") {
       await p.goto(`${BASE}/show/${r.season.seasonId}/tonight`, { waitUntil: "domcontentloaded" });
-      await p.locator("[data-strip]").first().waitFor({ timeout: 60000 });
+      // (Before the first episode there's no strip: Ready for night one has the button.)
+      await p.locator("[data-strip], [data-ready-next]").first().waitFor({ timeout: 60000 });
       await p.waitForTimeout(800);
-      await p.locator("[data-strip]").first().click();
+      await p.locator("[data-strip], [data-ready-next]").first().click();
       // The strip opens the move it names (round e3r: the lineup straight away), or the to-do list when two are due (Before Ep N: its
       // row for this game's move, Do it), or Waivers when a replacement is the move due (then the lineup from the game page).
-      await p.locator("[data-moves-row], [data-starter], [data-wv-week]").first().waitFor({ timeout: 20000 });
-      if (await p.locator("[data-wv-week]").count()) {
+      await p.locator("[data-moves-row], [data-starter], [data-wv-week], [data-pick-someone]").first().waitFor({ timeout: 20000 });
+      if (await p.locator("[data-wv-week], [data-pick-someone]").count()) {
         r.stripToWaivers = (r.stripToWaivers || 0) + 1;
-        await p.goto(`${BASE}/show/${r.season.seasonId}/game/${r.leagueId}`, { waitUntil: "domcontentloaded" });
-        await p.locator("[data-edit-lineup]").first().waitFor({ timeout: 60000 });
-        await p.locator("[data-edit-lineup]").first().click();
+        await fromGamePage();
       } else if (!(await p.locator("[data-starter]").count())) {
         r.tapsToMove = (r.tapsToMove || 0) + 1;
         const row = p.locator("[data-moves-row]", { hasText: /lineup/i });
         await ((await row.count()) ? row.first() : p.locator('[data-moves-row][data-due="yes"], [data-moves-row]').first()).click();
       }
-    } else {
-      await p.goto(`${BASE}/show/${r.season.seasonId}/game/${r.leagueId}`, { waitUntil: "domcontentloaded" });
-      await p.locator("[data-edit-lineup]").first().waitFor({ timeout: 60000 });
-      await p.locator("[data-edit-lineup]").first().click();
-    }
+    } else await fromGamePage();
+    if (inPlace) return;
     // (A sport's game page lists your team's rows too: the sheet's are the ones.)
     await p.locator(SPORT ? "[role=dialog] [data-starter]" : "[data-starter]").first().waitFor({ timeout: 20000 });
     await p.waitForTimeout(500);
@@ -1912,6 +1918,7 @@ async function browserLineup(r, n, k, want) {
     r.problems.push(`Ep ${n}: the playing seat's lineup didn't open from ${via === "tonight" ? "Tonight's strip" : "the game page's Edit lineup"}: ${String(e.message).split("\n")[0]}`);
     return `Ep ${k}: couldn't open the lineup (${via})`;
   }
+  if (inPlace) return lineupInPlace(r, p, { n, k, want, dir });
   // (A sport's lineup is always the open sheet's: its game page lists your team's rows too.)
   const scope = SPORT ? "[role=dialog]:visible" : (await p.locator("[data-moves-save]").count()) ? "[role=dialog]" : "body";
   const startersNow = () => p.locator(`${scope} [data-starter][aria-pressed="true"]`).evaluateAll((els) => [...new Set(els.map((e) => e.getAttribute("data-starter")))]);
@@ -2025,6 +2032,58 @@ async function browserLineup(r, n, k, want) {
   const ok = want.every((id) => got.includes(id)) && got.length === want.length;
   if (!ok) r.problems.push(`Ep ${k}: the playing seat tapped ${chosen.map((id) => castName(st, id)).join(", ")} and saved; the engine holds ${got.map((id) => castName(st, id)).join(", ") || "nothing"}`);
   return `Ep ${k}: set ${want.map((id) => castName(st, id).split(" ")[0]).join(", ")} in the browser (${via === "tonight" ? "Tonight's strip" : "the game page"})${ok ? "" : " — NOT as tapped"}${toast ? `; said "${toast}"` : ""}`;
+}
+
+/** The lineup set where it is on the game page: who sits is tapped (Swap), then who starts instead (Start), each pair saved as it's made; a first tap taken
+ *  back (odd pairs); and where the lineup is due as it stands, the yellow that says who starts. Checked against the engine. */
+async function lineupInPlace(r, p, { n, k, want, dir }) {
+  const pid = r.pids[r.seats[0].username];
+  const heldNow = async () => {
+    const st = await stateOf(r.leagueId);
+    return S().ActiveRosterLogic.lineupFor(st, epRow(st, k)?.id, pid) || [];
+  };
+  const rowsOf = (word) => p.locator(`[data-lineup-row]:has([data-lineup-act="${word}"])`).evaluateAll((els) => els.map((e) => e.getAttribute("data-lineup-row")));
+  const act = (id) => p.locator(`[data-lineup-row="${id}"] [data-lineup-act]`).first();
+  const st = await stateOf(r.leagueId);
+  const say = (ids) => ids.map((id) => castName(st, id).split(" ")[0]).join(", ");
+  await E2E.shot(p, path.join(dir, `ep${n}-game-place.jpg`));
+  const starting = await rowsOf("Swap");
+  const benched = await rowsOf("Start");
+  const outs = starting.filter((id) => !want.includes(id));
+  const ins = want.filter((id) => benched.includes(id));
+  let swaps = 0;
+  try {
+    // A mis-tap first: one lifted, then put back, changes nothing.
+    if (starting[0]) {
+      const before = await heldNow();
+      await act(starting[0]).click();
+      await p.waitForTimeout(250);
+      await act(starting[0]).click();
+      await p.waitForTimeout(250);
+      const after = await heldNow();
+      (r.guards ||= []).push({ at: `Ep ${n}`, what: `Swap tapped on ${say([starting[0]])} by mistake, then Cancel`, expect: "the lineup as it was", ok: before.length === after.length && before.every((id) => after.includes(id)), saw: `${say(after)} starting` });
+    }
+    for (let i = 0; i < Math.min(outs.length, ins.length); i++) {
+      await act(outs[i]).click();
+      await p.waitForTimeout(250);
+      await act(ins[i]).click();
+      await p.locator(`[data-lineup-row="${ins[i]}"] [data-lineup-act="Swap"]`).waitFor({ timeout: 20000 });
+      swaps++;
+    }
+    const yes = p.locator('[data-edit-lineup="save"]').first();
+    if (await yes.count()) {
+      await yes.click();
+      await p.waitForTimeout(1200);
+    }
+  } catch (e) {
+    await E2E.shot(p, path.join(dir, `ep${n}-game-stopped.jpg`)).catch(() => {});
+    r.problems.push(`Ep ${n}: a swap on the game page didn't go through: ${String(e.message).split("\n")[0]}`);
+  }
+  await E2E.shot(p, path.join(dir, `ep${n}-game-saved.jpg`));
+  const got = await heldNow();
+  const ok = want.every((id) => got.includes(id)) && got.length === want.length;
+  if (!ok) r.problems.push(`Ep ${k}: the playing seat wanted ${say(want)} starting (${swaps} swapped on the game page); the engine holds ${say(got) || "nothing"}`);
+  return `Ep ${k}: set ${say(want)} in the browser (the game page, where it is: ${swaps} swapped)${ok ? "" : " — NOT as tapped"}`;
 }
 
 // ---------- a pool's weekly pick (the Survival pool with lives; any game whose move is a pick who stays) ----------
@@ -3137,6 +3196,7 @@ async function claims(r, n) {
   const me = r.seats[0];
   const st = await stateOf(r.leagueId);
   const W = S().WaiverLogic;
+  if (S().AsYouGoLogic.on(st)) return picksNew(r, n, st);
   const owed = W && W.pickupsOwed ? W.pickupsOwed(st, r.pids[me.username]) : null;
   const e = r.episodes[n];
   e.waivers = { owed: {} };
@@ -3189,6 +3249,50 @@ async function claims(r, n) {
     r.problems.push(`Ep ${n}: the playing seat's replacement didn't go through in the browser: ${String(err.message).split("\n")[0]}`);
     break;
   }
+  }
+}
+/** The same in a game that replaces as you go (AsYouGoLogic: a show's shared teams): whoever of the playing seat's is out is replaced on the game's page, the
+ *  second face first and then the first (a changed mind), and it's theirs there and then. The others leave it to the game. */
+async function picksNew(r, n, st) {
+  const A = S().AsYouGoLogic;
+  const e = r.episodes[n];
+  e.waivers = { owed: {} };
+  const turnOf = (pid) => A.window(st, pid, S().GhostLogic.isCatchingUp(st, pid) ? null : n - 1, Date.now());
+  for (const seat of r.seats) {
+    const pid = r.pids[seat.username];
+    const w = turnOf(pid);
+    const o = w && w.after === n - 1 ? A.open(S().GhostLogic.viewFor(st, pid, w.after), pid, w.after) : null;
+    if (o && o.count) e.waivers.owed[seat.label] = o.count;
+  }
+  const pid = r.pids[r.seats[0].username];
+  if (!e.waivers.owed[r.seats[0].label]) return;
+  const { page: p } = await browser(r);
+  const dir = path.join(OUT, "moves");
+  try {
+    await p.goto(`${BASE}/show/${r.season.seasonId}/game/${r.leagueId}`, { waitUntil: "domcontentloaded" });
+    await p.locator('[data-turn="open"] [data-replace]').waitFor({ timeout: 60000 });
+    await E2E.shot(p, path.join(dir, `ep${n}-replace.jpg`));
+    await p.locator('[data-turn="open"] [data-replace]').click();
+    const picked = [];
+    for (let spot = 0; spot < 6 && (await p.locator('[data-pick-someone="open"]').waitFor({ timeout: spot ? 1500 : 20000 }).then(() => true, () => false)); spot++) {
+      const free = await p.locator('[data-pick-someone] [data-pick]:not([aria-pressed="true"])').evaluateAll((els) => els.map((x) => x.getAttribute("data-pick")));
+      const tap = async (nm) => (await p.locator(`[data-pick-someone] [data-pick="${nm}"]`).first().click(), await p.waitForTimeout(300));
+      // (With one place to fill, a second tap changes the first; with more, it would fill the next.)
+      if (free[1] && e.waivers.owed[r.seats[0].label] === 1) await tap(free[1]);
+      await tap(free[0]);
+      picked.push(free[0]);
+    }
+    await E2E.shot(p, path.join(dir, `ep${n}-replaced.jpg`));
+    await p.locator("[data-pick-done]").click();
+    await p.waitForTimeout(1500);
+    const now = await stateOf(r.leagueId);
+    const made = A.made(now, pid, n - 1).map((tx) => castName(now, tx.addedCastawayId));
+    const said = await textOf(p, '[data-turn="in"]');
+    e.waivers.claim = { who: picked[0], button: said, guard: said };
+    (r.guards ||= []).push({ at: `Ep ${n}`, what: `Replace: ${picked.join(", then ")} tapped, the first after a changed mind`, expect: "in there and then, one move a place", ok: made.length === picked.length && picked.every((x) => made.some((y) => y.startsWith(x) || x.startsWith(y.split(" ")[0]))), saw: `${made.join(", ")} · ${said}` });
+  } catch (err) {
+    await E2E.shot(p, path.join(dir, `ep${n}-replace-stopped.jpg`)).catch(() => {});
+    r.problems.push(`Ep ${n}: the playing seat's replacement didn't go through in the browser: ${String(err.message).split("\n")[0]}`);
   }
 }
 /** The open waiver week's stored times moved back by its processing hours and a minute (its openedAt and processAt; closesAt where it
@@ -3698,6 +3802,8 @@ async function pageFor(p, r) {
     out.stakeBanks = await p.locator("[data-answer-stake]").evaluateAll((els) => els.map((e) => (/bank\s+([\d,]+)/i.exec((e.querySelector("p") || e).textContent || "") || [])[1]).filter(Boolean).map((x) => Number(x.replace(/,/g, ""))));
   }
   out.goneRows = await p.locator("[data-lineup-row]").evaluateAll((els) => els.filter((e) => /opacity-45/.test(e.className)).map((e) => e.querySelector("[data-cast-name]")?.textContent?.trim() || ""));
+  // (Still to be replaced, as you go: struck out among your team, over the lineup, by the name they go by.)
+  out.goneFaces = await p.locator('[data-turn] [data-place="empty"]').evaluateAll((els) => els.map((e) => (e.querySelector("[data-measure]")?.textContent || "").trim()).filter(Boolean));
   return out;
 }
 async function standingsOf(p) {
@@ -4464,7 +4570,8 @@ async function atMark(r, mark, n, { looksOnly = false, dirName = `mark-${mark}`,
       // The table: the same people, in the engine's order, with the engine's numbers, as far as this seat has watched.
       const want = eng.table.map((x) => `${x.name} ${x.total}`);
       const saw = rows.map((x) => `${x.name.replace(/^You$/, "You")} ${x.total}`);
-      const same = want.length === saw.length && want.every((w) => saw.includes(w));
+      // (Alone there's nobody to stand against, and before the first results nothing to: the page has no table then.)
+      const same = (want.length === saw.length && want.every((w) => saw.includes(w))) || (!saw.length && (CASE === "solo" || eng.table.every((x) => !x.total)));
       const ordered = rows.every((x, i) => i === 0 || rows[i - 1].total >= x.total);
       add("the standings: everyone, the engine's totals at this seat's mark", same, saw.join(" · "), want.join(" · "));
       add("the standings: in order of total", ordered, rows.map((x) => `${x.place}. ${x.name}`).join(" "), "highest first");
@@ -4478,14 +4585,15 @@ async function atMark(r, mark, n, { looksOnly = false, dirName = `mark-${mark}`,
         add("the move due: when it locks", lockAgrees(lockWant, lockSaw), lockSaw || "(none said)", lockWant);
       }
       // Who's gone, as far as this seat has watched, and nothing past it.
-      const goneOk = eng.gone.every((x) => pg.goneRows.includes(x)) && pg.goneRows.every((x) => eng.gone.includes(x));
-      add("who's out on their team (as far as they've watched)", goneOk, pg.goneRows.join(", ") || "nobody", eng.gone.join(", ") || "nobody");
+      const faces = pg.goneFaces || [];
+      const goneOk = eng.gone.every((x) => pg.goneRows.includes(x) || faces.some((f) => x.includes(f))) && pg.goneRows.every((x) => eng.gone.includes(x)) && faces.every((f) => eng.gone.some((x) => x.includes(f)));
+      add("who's out on their team (as far as they've watched)", goneOk, [...pg.goneRows, ...faces].join(", ") || "nobody", eng.gone.join(", ") || "nobody");
       if (eng.ahead.length) add("nothing ahead: their castaways gone after their mark aren't shown gone", !eng.ahead.some((x) => pg.goneRows.includes(x)), pg.goneRows.join(", ") || "nobody shown gone", `still in for them: ${eng.ahead.join(", ")}`);
       if (eng.over) {
         const won = eng.champion.map((x) => (x === "You" ? seat.label : x));
         // Alone there's nobody to beat (round e3r §5): the final line gives the season's points against your best lineup instead.
         const alone = CASE === "solo";
-        const says = alone ? /Final · [\d.]+ pts/.test(pg.text) : /(won|champion|wins)/i.test(pg.text) && won.some((x) => pg.text.includes(x === seat.label ? "You" : x) || pg.text.includes(x));
+        const says = alone ? /Final · [\d.]+ (pts|points)/.test(pg.text) : /(won|champion|wins)/i.test(pg.text) && won.some((x) => pg.text.includes(x === seat.label ? "You" : x) || pg.text.includes(x));
         add(alone ? "the end is said (alone: the season's points, no podium of one)" : "the champion is named", says, (/[^.]*\b(won|champion|wins)\b[^.]*/i.exec(pg.text) || ["(no line says who won)"])[0].slice(0, 160), won.join(" and "));
       } else if (eng.latest >= r.season.episodeCount) add("no champion before they've watched the end", !/\b(won the game|champion)\b/i.test(pg.text), (/[^.]*\b(won the game|champion)\b[^.]*/i.exec(pg.text) || ["nothing says who won"])[0].slice(0, 160), "nothing says who won");
       lap("strip and checks");

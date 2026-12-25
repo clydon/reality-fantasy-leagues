@@ -113,14 +113,15 @@ export function rosterAtEpisode(state: LeagueState, playerId: string, epId: stri
   const ep = state.episodes.find((e) => e.id === epId);
   if (!ep) return [];
   const started = new Set(StateLogic.activeRosterLineupFor(state, ep.id, playerId));
-  const moves = (state.midSeason.log ?? []).filter((m) => m.playerId === playerId);
+  // (A move made once a later episode's results were in counts from the one after those, as its points do: ActiveRosterLogic.movesFor.)
+  const moves = (state.midSeason.log ?? []).filter((m) => m.playerId === playerId).map((m) => ({ ...m, episode: Math.max(m.episode ?? 0, m.seen ?? 0) }));
   const stints = StateLogic.StintLogic.at(state);
   return castawaysEverOwned(state, playerId).filter((c) => {
     if (started.has(c.id)) return true;
     if (!stints.playedIn(c, ep.number)) return false;
-    const addedAfter = Math.max(0, ...moves.filter((m) => m.addedCastawayId === c.id).map((m) => m.episode ?? 0));
+    const addedAfter = Math.max(0, ...moves.filter((m) => m.addedCastawayId === c.id).map((m) => m.episode));
     if (ep.number <= addedAfter) return false;
-    const drops = moves.filter((m) => m.droppedCastawayId === c.id && (m.episode ?? 0) >= addedAfter).map((m) => m.episode ?? 0);
+    const drops = moves.filter((m) => m.droppedCastawayId === c.id && m.episode >= addedAfter).map((m) => m.episode);
     if (drops.length > 0) return ep.number <= Math.min(...drops);
     return c.ownerIds.includes(playerId);
   });

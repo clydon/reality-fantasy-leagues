@@ -5,7 +5,7 @@
 // what no game keeps can still be told, in words. Opened by the foot, a gap, the Fix bar, or a link (`?page=ep8&add=1`).
 import { useEffect, useMemo, useState } from "react";
 import { Check } from "lucide-react";
-import { bodiesFor, readTyped, type Read, type ReadBody, type ReadChoice } from "@/lib/game/score-read";
+import { bodiesFor, namesAlone, readTyped, type Read, type ReadBody, type ReadChoice } from "@/lib/game/score-read";
 import { stagesOf } from "@/lib/game/score-stages";
 import { Sheet } from "../../ui/sheet";
 import { Btn } from "../../ui/parts";
@@ -26,8 +26,14 @@ export function AddSheet({ ctx, seed, type, onClose }: { ctx: Ctx; seed?: string
   const said = reads[0] ?? null;
   // The reader knows someone going home; the show's other ways to leave (a finale's "Lost fire-making") are here by their own words.
   const left = useMemo(() => (!said || said.kind === "note" ? wayIn(text, sc) : null), [said, text, sc]);
-  const named = said && said.kind !== "who" ? said.people : [];
-  const r: Read | null = left ? { kind: "sure", people: named, group: null, choice: left, words: text } : picking ? { kind: "pick", people: named, group: null, choices: [], words: text } : said;
+  // Only a name so far: what they did is asked next, and they're kept.
+  const alone = useMemo(() => (said || left ? null : namesAlone(text, sc)), [said, left, text, sc]);
+  const named = said && said.kind !== "who" ? said.people : (alone?.people ?? []);
+  const r: Read | null = left
+    ? { kind: "sure", people: named, group: null, choice: left, words: text }
+    : picking || alone
+      ? { kind: "pick", people: named, group: alone?.group ?? null, choices: [], words: text }
+      : said;
   // The box takes the keyboard as it opens, before the sheet can see what opened it: that has it back when it closes.
   const [opener] = useState(() => document.activeElement);
   useEffect(
@@ -72,7 +78,7 @@ export function AddSheet({ ctx, seed, type, onClose }: { ctx: Ctx; seed?: string
               </div>
             </div>
           )}
-          {r && r.kind !== "note" && <ReadIt key={`${r.kind}:${r.words}`} r={r} known={known} list={picking && !left} ctx={ctx} onDone={onClose} onTell={() => setTelling(true)} />}
+          {r && r.kind !== "note" && <ReadIt key={`${r.kind}:${r.words}`} r={r} known={known} list={(picking || !!alone) && !left} ctx={ctx} onDone={onClose} onTell={() => setTelling(true)} />}
         </div>
       )}
     </Sheet>
@@ -149,13 +155,10 @@ function ReadIt({ r, known, list, ctx, onDone, onTell }: { r: Exclude<Read, { ki
 
   if (!chosen && any)
     return (
-      <PickMoment
-        ctx={ctx}
-        except=""
-        exits
-        onPick={(t) => setChosen(choiceOf(t, sc))}
-        onNone={onTell}
-      />
+      <div data-read="what" className="flex flex-col gap-3">
+        {units.length > 0 && <h3 className="type-head">What did {whoOf(units, call, 3)} do?</h3>}
+        <PickMoment ctx={ctx} except="" exits onPick={(t) => setChosen(choiceOf(t, sc))} onNone={onTell} />
+      </div>
     );
   if (!chosen)
     return (

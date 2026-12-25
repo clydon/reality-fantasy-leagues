@@ -1,0 +1,66 @@
+# Somebody's out, and a game's settings: building slices 1 and 2
+
+2026-12-25, read from `release-520`, built on `release-521`. The user's answers, 6:35 and 6:45 that morning: slice 2 is a yes, for their Traitors league too, from the next episode they watch; two people can end up with the same new person at their
+own pace (slice 4). The settings page is a no. The look is `replacements-spec.md`; the parts take plain data (`src/new/show/replace/`).
+
+## Slice 1: off
+
+The user turned the settings page down on Dec 25; the main session is drawing another. **What it will still need is one read.** Now the page asks six times besides Home, the last four waiting for the first two, and each reads every game you
+run on the show: 95 queries, 25 trips in a row, 72 KB, 0.8 s at live's 16 ms a trip, before live's slower work (measured on a copy: `settings` is 14 deep, then `waivers` 11). One read of that game alone, six trips in a row at most, sending what
+the six do for it (sizes, pace, lock, length, joining, questions, moments, who hasn't set theirs; its people; somebody asking to join, a draft to start, somebody the results never sent home; how somebody's replaced; its newest change; that you
+may put it away), as far as whoever's reading has watched. A save should answer with the same page: today every save asks for everything in the app again (`useAfter`). Never sent today, and in the spec: how it's won, the draft's kind,
+forgetting, a captain, ties, an odd number of you, trades, playoffs, and what's usual for each (`recommendedOf` knows three sizes).
+
+Till then the page keeps today's rows, less the ones that no longer do anything for a game in slice 2.
+
+## Slice 2: a tap and it's done, where teams are shared
+
+**No week at all.** A place is yours to fill from when you've seen the episode that emptied it till your next one starts. It's read on your own copy at your own mark and written at your own episode, so it counts from your next one
+(BACKLOG 130; it's why the user's league never asked them). Forget, and the best one free comes in as that episode starts.
+
+**For** shared show games that replace every time, or once you can't play your number: lineups, best ball, a cap, a market. A game that waits for the merge, one-of-a-kind teams and every sport stay as they are. **Nothing to store for running
+games:** what's owed is whatever's empty now, and a pick only counts forward, so nothing played can move. A week open the day it lands has its claims taken there and then.
+
+**The server sends, new** (`waiver-view.ts`; the same in the reveal's answer, so its last slide asks nothing):
+- who comes in if you don't, by the engine's own pick (the page works it out for itself today);
+- by when, as a time or as your next episode, and the first episode they'd count in;
+- who you've picked, and that it can still change;
+- for Compare, every episode's points (the last eight today) and the two or three things that earned most.
+
+**One write**, `leagues/[id]/replace`: who's out and who's in, or nobody to take it back; whoever runs it sends a friend's seat. Saved at once, with a line in Recent changes to undo.
+
+**Files.** Engine: `state-logic.js` (what's empty for a seat, taking somebody, taking it back, the fill; `due` opens no week; `benchFill` puts whoever came in where the other one was), `bot-logic.js` (computer players choose as they catch up),
+`seat-done.js`. Server: the route; `waivers.js`, `db.ts`, `db/waivers.js`, `reveal.ts`, `bots.ts` (the fill, live and as you move on); `season-waivers.ts`; `episode-view.ts`; `action-items.js`, which asks somebody at their own pace for a
+lineup or a pick, never a replacement; `waiver-pushes.js`, `backstage.ts`, `cards.ts`, `game-view.ts`. Screens: `replace/*` for `ReplaceSheet`; `reveal.tsx`, `reveal-slides.tsx`; and every link to the Waivers page (`your-move.ts`,
+`moves-run.tsx`, `games.tsx`, `game-page.tsx`, `dock.tsx`, `board.tsx`, `league-moments.tsx`, `if-you-like.tsx`, `old-addresses.ts`). Start a game: for these games the rows that no longer do anything go, and swaps start off.
+
+**Thrown away, for these games.** Weeks, private claims, runs, free agency; the Waivers page, How waivers work here, "Waivers ran" and its row under an episode; the six-hour reminder, and "waivers close at 8 PM · Reveal Ep 7 first" (BACKLOG
+862). The code goes when no show game uses it (slice 6).
+
+**Checks**
+- Engine: a game made on a season that's aired runs nothing. On Episode 5 with somebody gone: one place, filled from whoever's in at 5, counting from 6, and Episodes 1 to 5 the same to the point. A friend further on is never given away;
+  computer players are never ahead; somebody who comes back before you've picked closes the place (`PLAN-returns.md`).
+- `compare-totals.js` on a fresh backup: no league moves a point.
+- `due-check.js --pace=live,strict,own`: what's said to be due is what the engine takes. `check-waivers*`, `check-own-pace*` and `waiver-pushes.test.js` for what stays on weeks.
+- Played through by the E3 driver, live and at your own pace: a couch, alone, and with computer players.
+
+## As built (slice 2, Dec 25)
+
+- **The rule** is `AsYouGoLogic` in `state-logic.js`: whose turn it is and until when (`window`), what's empty (`open`), a pick, a change of mind, taking it back (`take`, `giveBack`), and the best one free for whoever forgot (`fill` live, `moveOn` at your own
+  pace). `kind` is which games: a show's, shared teams, that don't wait for the merge or a set window.
+- **What a page is sent** is `pick-view.ts`: `pickTurn` (one seat's turn, on its own copy at its own mark) and `replacedRows` (the list). The same shape comes with the season's waivers, with a reveal, and for a friend's seat.
+- **The write** is `POST /api/leagues/[id]/replace`; **the list** `GET /api/seasons/[id]/replacements` (`src/lib/server/replace.ts`).
+- **The screens** are `src/new/show/replace/`: one turn, one place it's worked out (`turn.ts`), one host for the sheet and the list (`host.tsx`). `?moves=replace&game=…` opens the faces, `?page=replacements` on a game's page the list. An old link to its Waivers page goes there.
+- **The Games tab's plate** has whoever's out, struck through, beside its button; and in Replacements a place nobody's in is only who's out: the empty square beside them read as a picture that hadn't loaded (the main session, Dec 25).
+- **Not as drawn:** "The app’s pick" where it said "You hadn’t picked, so you got the best one free". No toast on a pick. The headline, the team and the lifted face say it, and a tap on that face takes it back; the toast covered the foot. On a phone narrower than 360 Compare leaves out what earned the points.
+- **Swaps have a row on the game's page** ("Swap for somebody free · 5 left"), and "If you like" opens the same thing: who goes, then who comes in. Drawn as a button on a person's card only, a stock market would have had no way to trade that anybody would find; there the row stands over the lineup.
+- **Where people cost money** (a cap, a market) only who that place can afford is offered, with what there is to spend over the faces, by the engine's own refusals (`room`). Nobody affordable says so; it isn't "nobody's left". A market asks about as many places as the money buys.
+- **An own-pace game made before this** had its weeks run on the season as it finished. The moves logged past where each person is are taken back the first time anything's saved in it (every page reads past them till then), so they choose as they get there. Nothing at or before their own episode moves.
+- **Somebody swapped out comes back by taking the swap back**, never in somebody else's place in the same turn: the faces and the app's own pick both leave them out (`letGo`).
+- **Who's told:** nobody further back than the episode that emptied a place, whoever's reading; that goes for whoever runs the game too.
+
+## Settled
+
+1. **Swaps** go in: the same write with somebody who's still in, counted from your own last one.
+2. **The list comes with it.** Pick for somebody and Undo lived on the page this slice takes away, so Replacements arrives here for these games and in slice 3 for the rest (`replacements-shape.md` §12).
+3. **"Kilby can play for you from Episode 8"** where only some of your team score; "scores for you" where all of it does.

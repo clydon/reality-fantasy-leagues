@@ -14,3 +14,6 @@ export function askedToReplace(
   period: WaiverPeriod | null | undefined,
   seen?: number | null
 ): { count: number; lossIds: string[]; outIds: string[]; nobodyFree?: true };
+
+/** What a seat is asked to pick somebody new for, in a game that replaces as you go. `view`: its own copy after `after`. */
+export function askedToPick(view: LeagueState, playerId: string, after: number): { count: number; lossIds: string[]; outIds: string[]; nobodyFree?: true };

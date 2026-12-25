@@ -25,6 +25,7 @@ import { cardPicture, StepPicture } from "./card-picture";
 import { cardMoves, finishFact, nightCell, nightWords, paceMove, teamFaces, totalAndGap, type CardMove } from "./card-words";
 import type { Door } from "./game-sheets";
 import { castName, openMoves } from "./moves";
+import { openPick } from "./replace/open";
 import { openEditor } from "./moves-list";
 import { runSteps, startRun } from "./moves-run-store";
 import { useOnce } from "./night-once";
@@ -217,6 +218,7 @@ function MoveRow({ show, g, gl, m }: { show: ShowData; g: GameView; gl: GlanceM;
     if ("sheet" in m.go) return setTeam(true);
     if ("editor" in m.go) return openEditor(show, g, gl, nav.push);
     if ("tab" in m.go) return openMoves(m.go.tab, g.leagueId);
+    if ("pick" in m.go) return openPick({ leagueId: g.leagueId });
     if ("href" in m.go) return nav.push(m.go.href);
     void run(async () => {
       await draftAct(seasonId, g.leagueId, { action: "start" });

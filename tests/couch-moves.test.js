@@ -60,6 +60,22 @@ test("a lineup counts when it's the first or puts someone new in, not when carry
   );
 });
 
+test("somebody new picked as you go: one an episode, the player's own only, and a waiver week's moves are its claim's", () => {
+  const at = (h) => `2026-10-01T${h}:00:00Z`;
+  const log = [
+    { id: "1", playerId: "ann", episode: 3, via: "pick", at: at("10") },
+    { id: "2", playerId: "ann", episode: 3, via: "pick", at: at("11") },
+    { id: "3", playerId: "ann", episode: 5, via: "pick", at: at("12") },
+    { id: "4", playerId: "bo", episode: 3, via: "auto", at: at("13") },
+    { id: "5", playerId: "bo", episode: 5, via: "for", by: "ann", at: at("14") },
+    { id: "6", playerId: "cy", episode: 3, via: "waivers", periodId: "w1", at: at("15") },
+  ];
+  assert.deepEqual(stateMoves({ settings: {}, castaways: [], episodes: [], midSeason: { log } }, air, 0), [
+    { playerId: "ann", at: Date.parse(at("11")) },
+    { playerId: "ann", at: Date.parse(at("12")) },
+  ]);
+});
+
 test("counted all time, this year and this week", () => {
   const now = Date.parse("2026-10-31T16:00:00Z");
   const yearStart = Date.parse("2026-01-01T05:00:00Z");

@@ -177,8 +177,8 @@ test("after the run: each move in picking order, yours marked, and why it wasn't
 });
 
 test("shared ownership: no picking order; How it works says who picks first", () => {
-  // Shared Classic has no waivers at all; a shared Weekly Lineup does.
-  const s = league({ shared: true, settings: { leagueTypeId: "active-roster", activeSlots: 2, benchSlots: 1 } });
+  // Shared Classic has no waivers at all; a shared Weekly Lineup that replaces in windows does (any other replaces as you go: pick-view.test.js).
+  const s = league({ shared: true, settings: { leagueTypeId: "active-roster", activeSlots: 2, benchSlots: 1, replaceRule: "windows", waiverWindows: { schedule: "every", every: 3, swaps: 1 } } });
   const w = waiverWeek({ ...ref, gameType: "active-roster", gameName: "Weekly Lineup" }, s, "ann", 3, userOf, null);
   assert.equal(w.shared, true);
   assert.deepEqual(w.order, []);

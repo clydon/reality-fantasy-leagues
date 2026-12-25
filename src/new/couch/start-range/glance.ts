@@ -4,6 +4,8 @@ import { draftOf } from "../gallery-bold/draft-words";
 import { howLongOf, lengthsOf, lengthId, type Input, type Span } from "../gallery-bold/model";
 import { momentsLine } from "../gallery-bold/moment-points";
 import { teamOf } from "../gallery-bold/team-control";
+import { countsOf, countsSaid } from "@/lib/sports/fantasy";
+import { POINTS_NAMES } from "@/lib/game/scoring-worth";
 
 // A game's settings as facts (docs/design-round/start-range-shape.md, R3): what can be changed about the game that's up, each as how it's
 // set, two or three words. Pure: read from the spec, so whatever changes the game (a tap here, one of its turns, our AI) shows at once.
@@ -24,7 +26,7 @@ export interface Fact {
 type Loose = {
   stages?: unknown;
   get?: { by?: string; each?: number; own?: string; order?: string; budget?: number | { total?: number }; repeat?: string };
-  score?: { by?: string; bank?: { start?: number }; only?: string[] };
+  score?: { by?: string; bank?: { start?: number }; only?: unknown; hits?: unknown; points?: unknown };
   extras?: { join?: string };
   ask?: { points?: number; asked?: string; answer?: string }[];
 };
@@ -65,8 +67,8 @@ export function factsOf(gm: GM, g: { spec: Spec; span: Span; bots: { n: number }
   }
   if (spec.score?.by === "moments") {
     const n = parseInt(momentsLine(gm, g.spec, pg) ?? "", 10);
-    out.push({ id: "scoring", label: "Scoring", value: n ? `${n} ${n === 1 ? "way" : "ways"} to score` : "The show’s" });
-  } else if (kind === "draft") out.push({ id: "scoring", label: "Scoring", value: spec.score?.by === "place" ? "How long they last" : input.sport ? "Every stat" : "The show’s" });
+    out.push({ id: "scoring", label: "Scoring", value: spec.score.only === undefined && spec.score.hits === undefined ? `Fantasy points, ${spec.score.points == null ? POINTS_NAMES.show : POINTS_NAMES.own}` : n ? `${n} ${n === 1 ? "way" : "ways"} to score` : "The show’s" });
+  } else if (kind === "draft") out.push({ id: "scoring", label: "Scoring", value: spec.score?.by === "place" ? "How long they last" : input.sport ? ((c) => (c ? countsSaid(c) : "Every stat"))(countsOf(input.league, (spec.score as { points?: Record<string, number> } | undefined)?.points)) : "The show’s" });
   else if (kind === "questions" && !spec.score?.bank) {
     const pts = [...new Set((spec.ask ?? []).map((q) => Number(q.points ?? 0)))].filter((x) => x > 0).sort((a, b) => a - b);
     if (pts.length) out.push({ id: "play", label: "A right one", value: pts.length === 1 ? `${pts[0]} ${pts[0] === 1 ? "point" : "points"}` : `${pts[0]} to ${pts[pts.length - 1]} points` });

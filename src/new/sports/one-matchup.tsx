@@ -4,10 +4,11 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ChartColumn, ChevronRight } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useSetWatching, type GameQuestions, type GameView } from "../data";
+import type { GameQuestions, GameView } from "../data";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import { Faces } from "../ui/bars";
+import { NOBODY } from "../ui/just-me";
 import { Row } from "../ui/parts";
 import { InPlaceQuestions, Label, SeasonGrid, Strip } from "../show/game-page-parts";
 import { EndLead, YourTeam } from "../show/game-week";
@@ -20,12 +21,13 @@ import { RuleText } from "../show/rule-text";
 import type { PageModel } from "@/lib/game/game-page/model";
 import { num } from "@/lib/game/glance";
 import { startWord } from "@/lib/sports/make-game";
+import { countsOf } from "@/lib/sports/fantasy";
 import { totalWords } from "@/lib/sports/game-line";
-import { useOpenSportLive } from "./live-open";
+import { CountsLine } from "./counts";
 import { HelpMeChoose } from "./matchup-panel";
 import { MatchupHead, MatchupHero } from "./matchup/hero";
 import { useMatchupModel, type MatchupModel } from "./matchup/model";
-import { QuietRow, ShowAsk, usePlaysAnd, WatchPlate } from "./matchup/ways";
+import { OtherWays, QuietRow, usePlaysAnd, useWayIn, WatchPlate } from "./matchup/ways";
 import { EveryonesBets, OneAsks, paysLine, PersonPicks, pickOf, useTapAnswers, winningNow } from "./one-matchup-asks";
 import { useHideSports } from "./scores";
 import { NamedStatsOf, type PickStats } from "./sport-game-page";
@@ -91,8 +93,6 @@ function Wait({ title, failed }: { title: string; failed: boolean }) {
 function Page({ show, seasonId, g, m, strip, week, league, event, title, d, drill, reveal, join, again, onAway, mm }: OneMatchupIn & { mm: MatchupModel }) {
   const nav = useNav();
   const qc = useQueryClient();
-  const openLive = useOpenSportLive();
-  const setWatching = useSetWatching(mm.couchId, league);
   const playsAnd = usePlaysAnd();
   const hide = useHideSports(league);
   const [stats, setStats] = useState<PickStats | null>(null);
@@ -110,6 +110,8 @@ function Page({ show, seasonId, g, m, strip, week, league, event, title, d, dril
   const drafted = !qs.length && !squares && g.table.some((r) => r.team.length);
   const draft = !qs.length && !squares;
   const start = startWord(league);
+  // What a draft counts ("Fantasy points, Half PPR"), over everyone's teams: before anybody has one, under what there is to do.
+  const counts = draft ? countsOf(league, g.scoring) : null;
 
   const people = [...g.table].sort((a, b) => Number(b.you) - Number(a.you));
   const marks = people.map((r) => ({ userId: r.userId ?? r.playerId, name: r.name, you: r.you }));
@@ -130,10 +132,7 @@ function Page({ show, seasonId, g, m, strip, week, league, event, title, d, dril
     void qc.invalidateQueries({ queryKey: ["new-design", "matchup-couch", mm.couchId, league, event] });
     void qc.invalidateQueries({ queryKey: ["new-design", "answers", seasonId, g.leagueId] });
   };
-  const watch = () => {
-    if (mm.couchId && moment === "live") void setWatching(event, true).catch(() => {});
-    openLive(league, event);
-  };
+  const way = useWayIn(league, event, moment === "live");
   const person = (playerId: string) => () => drill.open({ kind: "person", playerId, episode: null });
   const projected = (q: Q) => (q.answer === "overUnder" && q.settle?.by === "final" && (q.settle as { take?: string }).take === "total" && mm.projection?.total != null ? `Projected ${totalWords(mm.projection.total, q.line)}, from the betting line` : null);
   // Several questions while it's on: how many each has right as it stands (one-matchup-asks.tsx winningNow).
@@ -169,9 +168,18 @@ function Page({ show, seasonId, g, m, strip, week, league, event, title, d, dril
           {pays}
         </p>
       )}
+      {counts && !drafted && (
+        <p className="mt-1.5 px-4 text-center">
+          <CountsLine counts={counts} />
+        </p>
+      )}
       {join}
-      {(moment === "live" || (moment === "final" && held)) && <WatchPlate watching={held ? [] : mm.watching} onWatch={watch} held={held} behind={mm.behind} />}
-      {held && <ShowAsk league={league} event={event} />}
+      {(moment === "live" || (moment === "final" && held)) && (
+        <>
+          <WatchPlate watching={held ? [] : mm.watching} way={way} held={held} behind={mm.behind} />
+          <OtherWays way={way} held={held} league={league} event={event} />
+        </>
+      )}
       {/* Held, Show the score is the one way (and at the final it lifts the result too): a second button there said the game was over. */}
       {reveal && !held && <div className="px-4">{reveal}</div>}
       {draft && !begun && strip.tag && <Strip strip={strip} g={g} show={show} className="mx-4 mt-4" />}
@@ -206,7 +214,10 @@ function Page({ show, seasonId, g, m, strip, week, league, event, title, d, dril
       {/* A draft: everyone's players, their points as they come. */}
       {draft && drafted && (
         <section className="mt-5" data-one-everyone="teams">
-          {!counting && <h2 className="type-section px-4">{begun ? "Who has who" : "Drafted so far"}</h2>}
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-4">
+            {!counting && <h2 className="type-section">{begun ? "Who has who" : "Drafted so far"}</h2>}
+            {counts && <CountsLine counts={counts} />}
+          </div>
           <ul className="mx-4">
             {order.map((r) => (
               <PersonPicks
@@ -237,10 +248,10 @@ function Page({ show, seasonId, g, m, strip, week, league, event, title, d, dril
       {/* Several questions, or a bank: the table once it counts. */}
       {counting && !reveal && moment === "final" && (rest.length + (headQ ? 1 : 0) > 1 || !!bank) && g.players > 1 && <SeasonGrid one g={g} m={m} words={show.words} due={false} drill={drill} />}
       {/* Your drafted players' lines in the box score, each at this game's points. */}
-      {draft && counting && g.you && g.you.team.length > 0 && <YourTeam league={league} g={g} words={show.words} onFace={(id) => drill.open({ kind: "cast", id })} onSheet={person(g.you.playerId)} />}
+      {draft && counting && g.you && g.you.team.length > 0 && <YourTeam noCounts league={league} g={g} words={show.words} onFace={(id) => drill.open({ kind: "cast", id })} onSheet={person(g.you.playerId)} />}
       {draft && counting && g.castWeeks && (
         <div className="mx-4 mt-1" data-door-table>
-          <Row title={`Everyone in this game · ${g.cast.filter((c) => c.id in g.castWeeks!.points).length}`} detail="Their points at this game's scoring, and who has them" onClick={() => drill.open({ kind: "table" })} />
+          <Row title={`Everyone in this game · ${g.cast.filter((c) => c.id in g.castWeeks!.points).length}`} detail="Their points, and who has them" onClick={() => drill.open({ kind: "table" })} />
         </div>
       )}
       {moment === "final" && !held && again}
@@ -253,15 +264,15 @@ function Page({ show, seasonId, g, m, strip, week, league, event, title, d, dril
       )}
       <div className="mt-6 border-t border-border">
         <QuietRow data="to-matchup" icon={ChartColumn} title={`${game.sides[0].name} at ${game.sides[1].name}`} line={begun ? "The game's stats and every other game on it" : "The numbers and every other game on it"} onClick={() => nav.push(paths.matchup(league, event))} />
-        {!begun && <QuietRow data="watch-pre" title="Watch along" line={`${playsAnd}, from ${start}`} onClick={watch} />}
-        {moment === "final" && !held && <QuietRow data="watch-final" title="Every play" line={playsAnd} onClick={watch} />}
+        {!begun && <QuietRow data="watch-pre" title="Watch along" line={way.just ? NOBODY : `${playsAnd}, from ${start}`} onClick={way.watch} />}
+        {moment === "final" && !held && <QuietRow data="watch-final" title="Every play" line={way.just ? NOBODY : playsAnd} onClick={way.watch} />}
       </div>
 
       <Label>How it plays</Label>
       <ol className="mx-4 list-decimal pl-[18px] text-row leading-[1.45] text-foreground/90" data-game-rules>
         {oneGameRules(m.rules).slice(0, 3).map((r) => (
           <li key={r} className="mb-1.5 pl-1">
-            <RuleText text={r} league={league} />
+            <RuleText text={r} league={league} points={g.scoring} />
           </li>
         ))}
       </ol>

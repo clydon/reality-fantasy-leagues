@@ -51,6 +51,7 @@ import { has } from "@/lib/game/game-page/compile";
 import { pageModel } from "@/lib/game/game-page/model";
 import { MovesSheet } from "./dock";
 import { MovesRun, usePageRun } from "./moves-run";
+import { PickHost, ReplacementsPage } from "./replace/host";
 import { RemindSheet } from "./remind";
 import { faceIn, openMoves } from "./moves";
 import { DrillSheets, totalWords, useDrill } from "./game-sheets";
@@ -856,13 +857,13 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
           the list, never a numbered item broken mid-sentence (the redesign map's plainly wrong 9). */}
       {ruleLead(m.rules) && (
         <p className="mx-4 mb-1.5 text-row leading-[1.45] text-foreground/90" data-game-rules-lead>
-          <RuleText text={ruleLead(m.rules)!} league={show.header?.sportsLeague ?? null} />
+          <RuleText text={ruleLead(m.rules)!} league={show.header?.sportsLeague ?? null} points={wg.scoring} />
         </p>
       )}
       <ol className="mx-4 list-decimal pl-[18px] text-row leading-[1.45] text-foreground/90" data-game-rules>
         {m.rules.slice(ruleLead(m.rules) ? 1 : 0, ruleLead(m.rules) ? 4 : 3).map((r) => (
           <li key={r} className="mb-1.5 pl-1">
-            <RuleText text={r} league={show.header?.sportsLeague ?? null} />
+            <RuleText text={r} league={show.header?.sportsLeague ?? null} points={wg.scoring} />
           </li>
         ))}
       </ol>
@@ -888,6 +889,8 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
       {show.header && show.header.show.kind !== "sport" && !show.readOnly && (
         <>
           <MovesRun show={show} />
+          <PickHost show={show} seasonId={seasonId} />
+          <ReplacementsPage show={show} seasonId={seasonId} leagueId={g.leagueId} back={g.name} />
           <RemindSheet show={show} />
         </>
       )}

@@ -410,6 +410,8 @@ export interface GameRefIn {
   /** A refill at a later stage (Outlast's "Refill at the merge": waivers from a phase), as far as you've seen: the episode it opens at
    *  (null until known) and whether it's still to come (or open now), so no screen calls a team a lost cause before it (round e3o). */
   refill?: { phase: string; episode: number | null; pending: boolean } | null;
+  /** It replaces as you go (StateLogic.AsYouGoLogic): somebody of yours is out, you pick someone new there and then, and there's no Waivers page. */
+  asYouGo?: boolean;
   /** U1 step 2: a stage of a game in stages (step A12: leagues.stage_of, its parent's league id), else null. */
   stageOf?: string | null;
   /** Who runs it: its Commissioners' seats (show-space.ts games), for "Waiting for Riley to start the draft". */
@@ -785,6 +787,7 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     page: compileGame(StateLogic.gameOf(view) as unknown as Record<string, unknown>),
     how: Explain.beatsOf(StateLogic.gameOf(view) as unknown as Parameters<typeof Explain.beatsOf>[0]),
     refill: refillOf(view),
+    ...(StateLogic.AsYouGoLogic.on(view) ? { asYouGo: true } : {}),
     ...gameWords(view),
     weeksWon: StateLogic.gameOf(view).rank.by === "weeks" ? Object.fromEntries(StateLogic.computeScores(view).map((r) => [r.playerId, r.weeks?.won ?? 0])) : null,
     // A game that needs no people (a Pick'em, an over/under: Spec.needsPeople) sends none: an NFL game's was 834 of its 837 KB, every

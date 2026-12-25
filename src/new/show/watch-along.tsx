@@ -61,6 +61,7 @@ import {
   useEpisodeBingo,
   useRefreshBingo,
   useRefreshChatBadge,
+  useHome,
   useWatchCard,
   watchApi,
   watching,
@@ -78,8 +79,10 @@ import {
   type ScoreIt,
 } from "../data";
 import { paths } from "../routes";
+import { episodeOf, setJustMe, useJustMe } from "../just-me";
 import { useMe } from "../session";
 import type { ShowData } from "../screens/show-space";
+import { openShowOptions } from "../settings/show-options";
 import { Avatar, useNow } from "../ui/bars";
 import { Layer } from "../ui/live-layer";
 import { useNameCover, useRedditText } from "../ui/reddit-words";
@@ -88,7 +91,9 @@ import { ShelfPanels, UNDER, useShelf, useShelfLayout } from "../ui/shelf";
 import { panelThreads, useAmount, useSilenced } from "../ui/reddit-panel";
 import { useRedditPacer, useRedditTalk } from "../ui/reddit-pacer";
 import { Talk, type TalkLine } from "../ui/talk";
-import { Here, lastHeard, type InIt } from "../ui/here";
+import { Here, lastHeard, type CouchDoor, type InIt } from "../ui/here";
+import { couchDoor } from "../ui/couch-door";
+import { JustYou } from "../ui/just-me";
 import { REDDIT_DELAY } from "@/lib/sports/reddit-delay";
 import type { RedditComment } from "@/lib/server/reddit";
 import type { NightNext, NightStart } from "@/lib/server/night";
@@ -189,6 +194,8 @@ const withUnsent = (r: CallsRead | null, unsent: Errand[]): CallsRead | null => 
 };
 /** Your clock said to the couch again, when it didn't get through. */
 const AGAIN_MS = 5000;
+/** What was on its way to the couch as you turned its switch off has got there by now, so leaving is said once more, after it. */
+const LANDED_MS = 2000;
 const NO_COMMENTS: RedditComment[] = [];
 
 // ---------- the layer ----------
@@ -261,7 +268,14 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const seasonId = header.seasonId;
   // The show's own colour (sampled from its art, tune-in.tsx), a field from the head's leading edge as every tab's bar wears it.
   const showColour = useShowColour(seasonId, header.show.backdropUrl || header.show.artUrl);
-  const couchId = show.couch?.id ?? null;
+  // Watching together (part 3): a planned night's session, one clock for everyone in it. No plan: your own watch along.
+  const theirs = show.couch?.id ?? null;
+  const [planId, setPlanId] = useState(theirs ? planAsked : null);
+  const together = !!planId;
+  // Just me (just-me.ts), by the couch's switch or at the door: open on no couch, so nobody's told and what's said, scored and answered in it is yours, as for
+  // anybody on none. A night planned with the couch is with them, whatever this episode was before.
+  const just = useJustMe(episodeOf(seasonId, n)) && !together;
+  const couchId = just ? null : theirs;
   const label = showLabel(show);
   const lockIn = useLockIn(header.seasonId);
   const card = useWatchCard(seasonId, couchId);
@@ -356,9 +370,6 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   // The clock's face moves on every quarter second while it runs (the interval below); paused, it stands still.
   const [now, setNow] = useState(() => Date.now());
   const pos = clockAt(clock, now);
-  // Watching together (part 3): a planned night's session, one clock for everyone in it. No plan: your own watch along.
-  const [planId, setPlanId] = useState(couchId ? planAsked : null);
-  const together = !!planId;
   // Until the episode's own reads: the length kept with where you'd got to, so a clock carried on isn't ended at an hour.
   const runMin = info?.runtimeMin ?? card.data?.runtimeMin ?? null;
   const runtimeMs = runMin ? runMin * 60_000 : (saved?.runtimeMs ?? 60 * 60_000);
@@ -375,7 +386,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const copyMs = ownClock && withAds !== false && ads.none ? (ads.lengths[n] ?? copyGuess) : null;
   const redditWin = redditAir != null && ownClock ? redditWindow(redditAir + broadcastAt(pos, runtimeMs, copyMs)) : lagAt(lag, now) > 3 * 60_000 ? redditWindow(now - lagAt(lag, now)) : null;
   // Read from the Start on, so the chat has its comments as it opens.
-  const redditAdded = useRedditAdded({ season: seasonId, n }, couchId, phase !== "end");
+  const redditAdded = useRedditAdded({ season: seasonId, n }, theirs, phase !== "end", just);
   const redditRead = useRedditEpisode(seasonId, n, phase !== "end" && redditAdded.ready, redditWin, redditAdded.ids);
   const reddit = redditRead.data;
   if (reddit?.airAt != null && reddit.airAt !== redditAir) setRedditAir(reddit.airAt);
@@ -536,7 +547,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
         // The running poll is also the watch along's heartbeat for the couch (who's on now); watching together, it asks whether the
         // session moved too, and what its people said comes without the wait.
         const s = tgRef.current?.you ? tgRef.current : null;
-        const r = await watchApi.read(seasonId, couchId, n, at, from, open, !open && !!couchId && clockIn.current, s ? { id: s.id, version: open ? null : s.version } : null, open ? "" : rvRef.current, open ? null : heard.current);
+        const r = await watchApi.read(seasonId, couchId, n, at, from, open, !open && !!couchId && clockIn.current, s ? { id: s.id, version: open ? null : s.version } : null, open ? "" : rvRef.current, open ? null : heard.current, theirs);
         if (id !== loads.current) return;
         heard.current = r.asOf ?? null;
         if (open) quietUntil.current = Date.now() + 4000;
@@ -584,7 +595,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
         if (opening.current === id) opening.current = 0;
       }
     },
-    [seasonId, couchId, n, seeWatchers, adopt]
+    [seasonId, couchId, theirs, n, seeWatchers, adopt]
   );
   useEffect(() => {
     loadRef.current = load;
@@ -708,6 +719,27 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
       bye();
     };
   }, [couchId, seasonId, n, together, joinedId]);
+
+  // The couch's switch turned while it's open: as far as anybody else goes that's one closed (the effect above has said so) and another opened, and here it's the
+  // same one at the same second. What was read with them goes, and what there is without is read, or the other way about.
+  const onCouch = useRef(couchId);
+  useEffect(() => {
+    const was = onCouch.current;
+    if (was === couchId) return;
+    onCouch.current = couchId;
+    nightRef.current = null;
+    knownV.current = null;
+    if (phaseRef.current !== "on") return;
+    setWatchers({ list: [], gone: [], at: Date.now() });
+    setCalls(null);
+    setResults((x) => x.filter((r) => r.mine));
+    setLines((x) => x.filter((l) => l.mine));
+    const at = () => clockAt(clockRef.current, Date.now());
+    void loadRef.current(at(), true);
+    if (!was || couchId) return;
+    const t = setTimeout(() => watchApi.leave(seasonId, was, n, at()), LANDED_MS);
+    return () => clearTimeout(t);
+  }, [couchId, seasonId, n]);
 
   // ---- watching together ----
 
@@ -1065,8 +1097,8 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
       if (outbox.takeOut(sent.key)) return;
       void done.then((r) => r && gone(r), () => {});
     };
-    toast("Noted for the couch", { undo });
-    void orWaiting(sent).then((r) => r === "waiting" && toast("Noted. Goes to the couch when you’re back", { undo }), () => {});
+    toast(toYourself ? "Noted" : "Noted for the couch", { undo });
+    void orWaiting(sent).then((r) => r === "waiting" && toast(toYourself ? "Noted. Goes when you’re back" : "Noted. Goes to the couch when you’re back", { undo }), () => {});
     return true;
   };
 
@@ -1155,6 +1187,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const loadCalls = useCallback(async () => {
     try {
       const r = await showCallsApi.read(seasonId, couchId, n, clockAt(clockRef.current, wallClock()));
+      if (onCouch.current !== couchId) return;
       setCalls(r);
       callsNext.current = r.next ?? null;
       nightRearm.current();
@@ -1510,24 +1543,20 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const paused = phase === "on" && clock.since === null;
   // A "3, 2, 1" counting down: the clock starts for everyone in it at the same moment.
   const counting = phase === "on" && clock.since !== null && clock.since > now;
-  const scopeLine = !info
-    ? null
-    : info.you.private
-      ? "Watching privately: what you say stays yours"
-      : !info.you.following
-        ? "Not on your shows: what you say stays yours"
-        : info.scope === "solo"
-          ? couchId
-            ? "Just you on this couch so far: what you say waits for whoever joins"
-            : "Just you here: what you say stays yours"
-          : null;
+  // Who can come in (ui/here.tsx): the couch, by its switch. A show you keep to yourself, or haven't on your shows, is that way by its own options, so
+  // they're where the row goes. On a night of the couch's they're all asked, and there's none.
+  const home = useHome().data;
+  const turnedBy = (on: boolean) => setJustMe(episodeOf(seasonId, n), !on);
+  const yours = couchDoor({ couch: show.couch, many: (home?.couches.length ?? 0) > 1, me, told: home?.user.shareWhere !== false, just, of: "episode", turn: turnedBy });
+  const toOptions = (line: string): CouchDoor => ({ ...yours!, on: false, line, turn: null, open: () => openShowOptions(seasonId) });
+  const door = !yours || together ? null : show.watchingPrivately ? toOptions("Can’t see this show") : !show.following ? toOptions("Not on your shows") : yours;
   /** What you say goes to nobody else here. */
   const toYourself = !couchId || (!!info && (info.you.private || !info.you.following));
   const pct = (ms: number) => `${Math.min(100, (ms / runtimeMs) * 100)}%`;
   // Who else is on it, each where their clock has got to since it was read; said on the talk's edge. Together, the people in it
   // are with you (they're on its clock).
   const inIt = new Set((tg?.people ?? []).map((p) => p.userId));
-  const others = phase === "start" ? [] : watchers.list.filter((w) => !together || !inIt.has(w.userId)).map((w) => ({ ...w, pos: watcherAt(w, Math.max(0, now - watchers.at)) }));
+  const others = phase === "start" || !couchId ? [] : watchers.list.filter((w) => !together || !inIt.has(w.userId)).map((w) => ({ ...w, pos: watcherAt(w, Math.max(0, now - watchers.at)) }));
   // Together: who's here with you, and what the last change to the clock says (a pause or an ad break stays until it's undone).
   const here = (tg?.people ?? []).filter((p) => p.here && p.userId !== me).map((p) => p.name);
   const nightIn = (night?.in ?? []).filter((p) => p.userId !== me).map((p) => p.name);
@@ -1538,7 +1567,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
       const state = o.ad ? "ad" : !o.running ? "paused" : Math.abs(apart) > 3000 ? "apart" : "with";
       return { id: o.userId, name: o.name, state, where: o.ad ? "in an ad break" : state === "paused" ? `paused at ${runtimeText(o.pos)}` : offsetText(apart), ahead: together ? 0 : apart };
     }),
-    ...(phase === "start" ? [] : watchers.gone).map((g): InIt => ({ id: g.userId, name: g.name, ...(g.pausedAt != null ? { state: "paused" as const, where: `paused at ${runtimeText(g.pausedAt)}` } : { state: "lost" as const, where: lastHeard(g.agoMs + Math.max(0, now - watchers.at)) }) })),
+    ...(phase === "start" || !couchId ? [] : watchers.gone).map((g): InIt => ({ id: g.userId, name: g.name, ...(g.pausedAt != null ? { state: "paused" as const, where: `paused at ${runtimeText(g.pausedAt)}` } : { state: "lost" as const, where: lastHeard(g.agoMs + Math.max(0, now - watchers.at)) }) })),
   ];
   const withLine = here.length ? namesLine(here) : nightIn.length ? namesLine(nightIn) : "";
   const hold = tg?.change && (paused || ad) && (tg.change.what === "pause" || tg.change.what === "ad") ? tg.change : null;
@@ -1824,7 +1853,8 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
       ) : (
         r.text
       );
-    return { ...line, person: { id: r.userId, name: r.name, mine: r.mine, body, onTakeBack: r.mine ? () => takeBack(r) : undefined } };
+    // One you said by yourself, with the couch on again: still yours alone, and it says so.
+    return { ...line, when: r.alone ? `${line.when} · only you` : line.when, person: { id: r.userId, name: r.name, mine: r.mine, body, onTakeBack: r.mine ? () => takeBack(r) : undefined } };
   };
   // The overview (wa-overview-shape.md): the shelf, pinned at the top's head while you watch; the deeper parts scroll under it once the
   // split's open.
@@ -2084,8 +2114,9 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
                   return (calls?.calls ?? []).filter((v) => !v.yours && !v.maker.you && v.madeAtMs > a && v.closesAtMs < z).length;
                 }}
                 here={inHere}
-                note={scopeLine}
-                alone={scopeLine ?? (!watchers.at && !tg ? null : together && nightIn.length ? `Just you so far · ${namesLine(nightIn)} ${nightIn.length === 1 ? "is" : "are"} in` : talk.some((t) => "line" in t && !t.line.mine) ? "Just you now" : "Just you so far")}
+                door={door}
+                coming={together && nightIn.length ? `${namesLine(nightIn)} ${nightIn.length === 1 ? "is" : "are"} in` : null}
+                known={!couchId || !!watchers.at || !!tg}
                 onCatchUp={(h) => {
                   jump({ toMs: pos + (h.ahead ?? 0) });
                   toast(`Caught up with ${h.name}`);
@@ -2102,7 +2133,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
             empty={
               !histFilling && (
                 <li data-watch-chat-empty className="px-1 pb-1 text-detail leading-snug text-muted-foreground">
-                  {couchId ? "What your friends say shows here as the episode reaches you." : "Say something: it's kept at its moment in the episode."}
+                  {toYourself && theirs ? "What you say here stays yours." : couchId ? "What your friends say shows here as the episode reaches you." : "Say something: it's kept at its moment in the episode."}
                 </li>
               )
             }
@@ -2149,7 +2180,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
           you type, and the game button. A show with nothing to score has the chat's filter at its left, as on sports. The start and
           the end are panels of their own. */}
       {/* One you're past, said to friends who may not be: the same warning its page gives. (That nobody hears you is said on the talk's edge.) */}
-      {phase === "on" && !toYourself && !scopeLine && show.seenThrough != null && show.seenThrough > n && <WhoItReaches show={show} n={n} mark={show.seenThrough} className="relative z-20 flex-none border-t border-border bg-background px-4 pt-2" />}
+      {phase === "on" && !toYourself && info?.scope === "couch" && show.seenThrough != null && show.seenThrough > n && <WhoItReaches show={show} n={n} mark={show.seenThrough} className="relative z-20 flex-none border-t border-border bg-background px-4 pt-2" />}
       {phase === "on" && (
       <form
         data-toast-floor
@@ -2300,7 +2331,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
         (together ? (
           <TogetherStart show={show} episode={n} night={night} tg={tg} me={me} onStart={startTogether} onClose={close} />
         ) : (
-          <StartPanel show={show} episode={n} saved={saved} runtimeMs={runtimeMs} onStart={start} onCarry={carryOn} onSetWhere={() => { start("stream", 0); setSheet("time"); }} onClose={close} ads={adsChoice} />
+          <StartPanel show={show} episode={n} saved={saved} runtimeMs={runtimeMs} onStart={start} onCarry={carryOn} onSetWhere={() => { start("stream", 0); setSheet("time"); }} onClose={close} ads={adsChoice} alone={door?.turn ? { just, choose: () => turnedBy(false) } : null} />
         ))}
       {/* A game with no team of yours yet: asked for once, before the episode that would go by without one. */}
       {phase === "start" && <TeamFirst show={show} n={n} />}
@@ -2318,7 +2349,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
       {drill.sheets}
       <GifSheet
         open={sheet === "gif"}
-        subtitle={`At ${runtimeText(pos)} · the couch sees it when they reach this moment`}
+        subtitle={toYourself ? `At ${runtimeText(pos)} · only you see it` : `At ${runtimeText(pos)} · the couch sees it when they reach this moment`}
         onOpenChange={(o) => !o && setSheet(null)}
         onPick={(g) => {
           setSheet(null);
@@ -2423,7 +2454,7 @@ function OnItLine({ people, live }: { people: { userId: string; name: string; at
   );
 }
 
-function StartPanel({ show, episode: n, saved, runtimeMs, onStart, onCarry, onSetWhere, onClose, ads }: { show: ShowData; episode: number; saved: Saved | null; runtimeMs: number; ads: React.ReactNode; onStart: (m: Mode, at: number, ad?: boolean, since?: number | null, lagMs?: number) => void; onCarry: (c: Clock, m: Mode) => void; onSetWhere: () => void; onClose: () => void }) {
+function StartPanel({ show, episode: n, saved, runtimeMs, onStart, onCarry, onSetWhere, onClose, ads, alone }: { show: ShowData; episode: number; saved: Saved | null; runtimeMs: number; ads: React.ReactNode; /** Just me beside the ways in, where there's a couch to be told: chosen already, or to choose. */ alone: { just: boolean; choose: () => void } | null; onStart: (m: Mode, at: number, ad?: boolean, since?: number | null, lagMs?: number) => void; onCarry: (c: Clock, m: Mode) => void; onSetWhere: () => void; onClose: () => void }) {
   const header = show.header!;
   const card = useWatchCard(header.seasonId, show.couch?.id ?? null, true, true);
   const c = card.data?.episode === n ? card.data : null;
@@ -2532,6 +2563,7 @@ function StartPanel({ show, episode: n, saved, runtimeMs, onStart, onCarry, onSe
         <>
           {/* Who's on it and joining them come and go as it's read again: at the top, where they move nothing. */}
           <OnItLine people={onIt} live={!!live} />
+          {alone?.just && <JustYou />}
           {!known && !resume ? (
             <div aria-busy data-start-wait className="mb-[110px] h-[52px] animate-pulse rounded-[3px] bg-card motion-reduce:animate-none" />
           ) : resume ? (
@@ -2554,13 +2586,28 @@ function StartPanel({ show, episode: n, saved, runtimeMs, onStart, onCarry, onSe
               </Btn>
               {!soon && !live && <SeenAlready show={show} n={n} seen={seen} />}
               {/* The same row before airtime and after it: at 8:00 the button above stays where it was. */}
-              {soon ? (
-                <p className="mt-1 flex h-11 items-center justify-center text-body-small text-muted-foreground">It starts by itself then</p>
-              ) : (
-                <button type="button" data-start="set" onClick={onSetWhere} className="mt-1 h-11 w-full text-row font-bold text-muted-foreground">
-                  I&rsquo;m part way through
-                </button>
-              )}
+              <div className="mt-1 flex min-h-11 items-stretch">
+                {alone && !alone.just && (
+                  <button
+                    type="button"
+                    data-start="just-me"
+                    onClick={() => {
+                      alone.choose();
+                      go();
+                    }}
+                    className="nd-press flex-1 border-r border-border text-row font-bold text-muted-foreground"
+                  >
+                    Just me
+                  </button>
+                )}
+                {soon ? (
+                  <p className="flex flex-[2] items-center justify-center text-body-small text-muted-foreground">It starts by itself then</p>
+                ) : (
+                  <button type="button" data-start="set" onClick={onSetWhere} className="nd-press flex-[2] text-row font-bold text-muted-foreground">
+                    I&rsquo;m part way through
+                  </button>
+                )}
+              </div>
             </>
           )}
           {seen.node}

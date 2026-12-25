@@ -84,10 +84,7 @@ export async function markRevealed(user: SessionUser, leagueId: string, playerId
     // one of them revealing never carries the other past what they've seen.
     const seat = (await seatMark(pool, leagueId, playerId, late.startEpisode - 1)) ?? n;
     await withLeagueLock(leagueId, async (s, client) => {
-      StateLogic.GhostLogic.markCaughtUp(s, playerId, seat);
-      const lj = StateLogic.GhostLogic.lateJoinOf(s, playerId);
-      // Forward only: someone behind on the team never takes it back.
-      if (lj && !((lj.seenThrough ?? -1) >= seat)) lj.seenThrough = seat;
+      StateLogic.GhostLogic.moveTo(s, playerId, seat);
       // A game at your own pace (docs/PLAN-own-pace-games.md): its computer players play each week up to this one on their own
       // copies, the moment the first person reveals it, so they're never ahead of or behind anyone.
       if (StateLogic.GhostLogic.ownPace(s)) await catchUpBots(client, leagueId, s, n);

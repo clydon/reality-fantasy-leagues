@@ -102,7 +102,7 @@ export const recordWords = (r: TableRow["record"]) => {
 export function kindOf(page: Pick<GamePage, "main" | "rank" | "get" | "facts">): string {
   const f = page.facts;
   const get =
-    page.get === "card" ? "bingo" : page.get === "none" ? "questions" : page.get === "pick" ? (page.main === "ladder" ? "pool" : "picks") : f.start ? "lineup" : f.auction ? "auction" : f.best ? "best ball" : "draft";
+    page.get === "card" ? "bingo" : page.get === "none" ? "questions" : page.get === "pick" ? (page.main === "ladder" ? "pool" : "picks") : f.start ? "lineup" : f.auction ? "auction" : f.best && f.best !== f.each ? "best ball" : "draft";
   const r = page.rank;
   const win = f.cut
     ? f.cut.every
@@ -562,9 +562,10 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
 
 /** Best ball's glance (lane 3 part 3, the catalog's `best-ball`; l3-shape.md A13): the last scored episode in words, "Ep 5: your best
  *  2 scored 4 points", and who counted under it ("Danny and Maggie counted"); before any, the rule. Side bets aren't the team's. */
-export function bestWords(best: number | null | undefined, week: { episode: number; total: number; predictions: number; started: { id: string; points: number }[] } | null | undefined, nameOf: (id: string) => string): { line: string; sub: string } {
-  const n = best ? `best ${best}` : "best";
-  if (!week) return { line: `Your ${n} count each episode`, sub: "Nothing to set" };
+export function bestWords(best: number | null | undefined, week: { episode: number; total: number; predictions: number; started: { id: string; points: number }[] } | null | undefined, nameOf: (id: string) => string, all = false): { line: string; sub: string } {
+  // `all`: everybody on the team counts (a Fantasy draft), so there's no best of them.
+  const n = all ? "team" : best ? `best ${best}` : "best";
+  if (!week) return { line: all ? "Everybody you have counts" : `Your ${n} count each episode`, sub: "Nothing to set" };
   const who = week.started.filter((s) => s.points !== 0).map((s) => firstName(nameOf(s.id)));
   const pts = Math.round((week.total - week.predictions) * 100) / 100;
   if (!who.length) return { line: `Ep ${week.episode}: none of yours scored`, sub: "" };
@@ -704,7 +705,7 @@ function nowOf(g: GameView, design: GlanceDesign, you: GPerson | null, watcher: 
   if (g.page.facts.best) {
     // Best ball (the catalog's `best-ball`): who counted last time, never Outlast's "2 of 3 still in".
     const w = you.row.weeks.length ? you.row.weeks[you.row.weeks.length - 1] : null;
-    const b = bestWords(g.page.facts.best, w, (id) => g.cast.find((c) => c.id === id)?.name ?? "");
+    const b = bestWords(g.page.facts.best, w, (id) => g.cast.find((c) => c.id === id)?.name ?? "", g.page.facts.best === g.page.facts.each);
     now.title = b.line;
     now.sub = b.sub;
   } else if (design.moves.includes("lineup") && g.page.main === "team") {

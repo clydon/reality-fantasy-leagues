@@ -44,6 +44,8 @@ export interface MoveCard {
   bingo?: number;
   /** Opens this game's sheet of questions (a Prediction Sheet, step A4 part 2). */
   sheet?: { leagueId: string; game: string };
+  /** Opens this game's pick of somebody new (replace/open.ts openPick). */
+  pick?: string;
 }
 
 /** A required move as Tonight's card. `twin`: another move of the same kind is due here (two leagues), so name it. `paced`: you're
@@ -73,8 +75,11 @@ export function moveCard(m: Move, seasonId: string, twin: boolean, paced = false
     case "pick":
       // What the game asks (l4-shape.md A1: action-items.js's pickAsk), then when it locks: "Pick who stays · locks Wed 8:00 PM".
       return { key, title: m.text || "Pick who stays", line: `${when ? `locks ${when}` : paced ? "until you start watching" : "locks at airtime"}${which}`, action: "Make my pick", tab: "pool", leagueId: m.leagueId };
-    case "pickup":
+    case "pickup": {
+      // As you go (replace/): a tap and it's done, till the next one's on, or till you watch it.
+      if (m.asYouGo) return { key, title: m.text, line: `${m.watch && m.episode != null ? `before you watch ${epAt(m.episode)}` : when ? `by ${when}` : `before ${m.episode != null ? epAt(m.episode) : "the next one"}`}${which}`, action: "Pick", pick: m.leagueId, leagueId: m.leagueId };
       return { key, title: m.text, line: `${when ? `Due ${when} · ` : ""}you pick who comes in${which}`, action: "Pick who comes in", href: `${paths.showPage(seasonId, "waivers")}?game=${m.leagueId}` };
+    }
     case "draftStart":
       // Whoever runs the game (action-items.js runnerItems): nobody picks until they start it (docs/design-round/draft-start-spec.md).
       return {

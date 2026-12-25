@@ -44,13 +44,13 @@ async function post(body) {
   for (const f of fs.readdirSync(dir).filter((x) => x.endsWith(".json")).sort()) {
     const file = JSON.parse(fs.readFileSync(path.join(dir, f), "utf8"));
     const t = Date.now();
-    const { status, out } = await post({ file, go: go === "1" });
+    const { status, out } = await post({ ...(file.finale ? { finale: file } : { file }), go: go === "1" });
     if (out.error) {
       console.log(`${f}: ${out.error}`);
       process.exitCode = 1;
       continue;
     }
-    console.log(`${out.label}: ${out.problems.length ? "can't go in" : out.kept ? `in (${out.importId})` : out.adds.length ? "would add" : "nothing to add"}, ${((Date.now() - t) / 1000).toFixed(1)} s`);
+    console.log(`${out.label}: ${out.problems.length ? "can't go in" : out.kept ? `in (${out.importId ?? "undone from the desk's History"})` : out.adds.length ? "would add" : "nothing to add"}, ${((Date.now() - t) / 1000).toFixed(1)} s`);
     for (const x of out.adds) console.log(`  + ${x}`);
     for (const x of out.leaves) console.log(`  = ${x}`);
     for (const x of out.differs) console.log(`  differs: ${x.line}`);

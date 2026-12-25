@@ -5,10 +5,11 @@ import { useSearchParams } from "next/navigation";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Pencil } from "lucide-react";
 import type { GameView } from "@/lib/game/game-view";
 import type { Receipt, ReceiptGroup, ReceiptLine, ReceiptPerson, ScoringMoment, ScoringRead } from "@/lib/game/scoring-page";
-import { folded, moreWords, noteWords, ordered, pts, whyWords } from "@/lib/game/scoring-words";
+import { differ, folded, moreWords, noteWords, ordered, pts, whyWords } from "@/lib/game/scoring-words";
 import { seasonTail } from "@/lib/game/season-name.js";
 import { epName } from "@/lib/game/show-words";
 import { useGameScoring } from "../data";
+import { CountsLine } from "../sports/counts";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
 import type { ShowData } from "../screens/show-space";
@@ -31,6 +32,14 @@ export const hasScoring = (g: GameView) => g.page.facts.scoreBy === "moments";
 export function useScoringPage() {
   const page = usePushedPage("scoring", ["game", "ep"]);
   return { ...page, openOn: (g: GameView, ep?: number) => page.showWith({ game: g.leagueId, ...(ep != null ? { ep: String(ep) } : {}) }) };
+}
+
+/** What a show's game counts, in a line: "Fantasy points" and which points they are, by the names this page has for them. Only what's always so
+ *  till they're read; where only some things score, or each is worth one, there's no table to name. */
+export function FantasyPoints({ g }: { g: GameView }) {
+  const d = useGameScoring(g.leagueId, hasScoring(g)).data?.scoring;
+  if (d?.some) return <CountsLine counts={{ name: "Only some things score", kind: null }} />;
+  return <CountsLine counts={{ name: "Fantasy points", kind: d ? pointsName(d, null) : null }} />;
 }
 
 /** `games`: the games this page may be asked for (a game in stages: the stage on now, and the game itself). */
@@ -185,8 +194,6 @@ function Board({ show, g, d, ep }: { show: ShowData; g: GameView; d: ScoringRead
 
 // ---------- the card at the top: whose points these are, and yours ----------
 
-/** How many of the numbers here differ from the show's: never "changed", where nobody may have changed them. */
-export const differ = (n: number) => `${n} ${n === 1 ? "differs" : "differ"} from the show’s`;
 /** Which points this game plays by, and who can change them. */
 function WhoseRow({ g, d, c, onSets }: { g: GameView; d: ScoringRead; c: Change | null; onSets: () => void }) {
   const n = d.moments.filter((m) => m.was !== undefined).length;
@@ -198,6 +205,7 @@ function WhoseRow({ g, d, c, onSets }: { g: GameView; d: ScoringRead; c: Change 
   return (
     <div className="scp-row" data-scoring-whose>
       <span className="min-w-0 flex-1">
+        {!d.some && <span className="type-small block text-muted-foreground">Fantasy points</span>}
         <b className="type-row block">{few ? `Only ${counting} ${counting === 1 ? "thing scores" : "things score"} here` : `${trying && c?.draft.set !== "clear" ? "Trying: " : ""}${pointsName(d, c)}`}</b>
         {/* How many aren't the show's, never "changed": an older game holds the numbers it was made with, and nobody changed those. */}
         {n > 0 && !named && <small className="type-small mt-0.5 block text-muted-foreground" data-scoring-apart={n}>{differ(n)}</small>}
