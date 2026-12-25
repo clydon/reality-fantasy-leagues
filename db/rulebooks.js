@@ -653,9 +653,76 @@ async function sameAsLastSeason(db, seasonId, name) {
   );
   if (!made) return null;
   const saved = await saveChain(db, made.id, { blocks });
-  const row = saved && saved.rulebook ? saved.rulebook : made;
+  let row = saved && saved.rulebook ? saved.rulebook : made;
+  // As it was made: until anything's changed on it, it follows the show's rules (freshRules).
+  row = await updateRulebook(db, row.id, { provenance: { ...row.provenance, asMade: row.version } });
   await db.query("UPDATE show_seasons SET rulebook_id=$1, rulebook_live=true WHERE id=$2", [row.id, seasonId]);
   return row;
+}
+
+/**
+ * Whether a season has started: something of it has aired, or it has an answer or a result. One that hasn't plays by the show's rules as they are
+ * now (freshRules); one that has keeps what it was made with.
+ */
+async function seasonStarted(db, seasonId) {
+  const r = await one(
+    db,
+    `SELECT ss.status = 'completed'
+            OR CASE WHEN ss.premiere_date IS NULL THEN ss.status = 'airing'
+                    ELSE (ss.premiere_date + COALESCE(ss.air_time, '00:00'::time)) AT TIME ZONE COALESCE(ss.air_tz, 'America/New_York') <= now() END
+            OR EXISTS (SELECT 1 FROM season_episodes e WHERE e.season_id = ss.id AND e.air_at <= now() AND ss.premiere_date IS NULL)
+            OR EXISTS (SELECT 1 FROM season_decisions d WHERE d.season_id = ss.id)
+            OR EXISTS (SELECT 1 FROM episode_research er WHERE er.show_id = ss.show_id AND er.season_number = ss.season_number AND er.withdrawn_at IS NULL) AS yes
+       FROM show_seasons ss WHERE ss.id=$1`,
+    [seasonId]
+  );
+  return !r || r.yes === true;
+}
+
+/**
+ * A rulebook of a season that hasn't started, brought up to the show's rules as they are now without anybody saving it: compiled again, so what the
+ * engine has learned since is in it, from its own blocks and changes, so what a person edited stays as they left it. One that's last season's and
+ * nothing has been changed on starts from last season's as that stands now. What no longer compiles is left as it was. -> the row, or null for no change.
+ */
+async function freshRules(db, row, { base } = {}) {
+  if (!row || row.compiledSource !== "blocks") return null;
+  const from = row.provenance || {};
+  const asMade = from.sameAsLastSeason === true && from.asMade === row.version;
+  const last = asMade ? await getRulebook(db, row.parentId) : null;
+  const taken = last && last.status !== "archived" && last.blocks ? blocksAt(last.blocks, await inForceEdits(db, last.id), Infinity) : null;
+  const blocks = taken && !blocksProblems(taken).length ? taken : row.blocks;
+  const on = row.base && base ? { ...row, base } : row;
+  const { data } = compileChain(on, blocks, await inForceEdits(db, row.id), row.phaseStarts || {});
+  if (!data || (sameData(data, row.compiled) && sameData(blocks, row.blocks))) return null;
+  const now = await updateRulebook(
+    db,
+    row.id,
+    { blocks, kind: kindOf(blocks), compiled: data, base: on.base, ...(blocks !== row.blocks ? { parentVersion: last.version } : {}) },
+    { bump: true }
+  );
+  return asMade ? updateRulebook(db, row.id, { provenance: { ...now.provenance, asMade: now.version } }) : now;
+}
+
+/**
+ * Every season that hasn't started, by the show's rules as they are now (the daily listings run, so a release's new rules are in before a premiere),
+ * and the games already made on one with it, a couch's own copy of the rules too. -> { seasons, games } brought up to date.
+ */
+async function freshenUnstarted(pool) {
+  const { rows } = await pool.query("SELECT id FROM show_seasons WHERE rulebook_id IS NOT NULL AND status <> 'completed' ORDER BY id");
+  const done = { seasons: 0, games: 0 };
+  for (const s of rows) {
+    if (await seasonStarted(pool, s.id)) continue;
+    const got = await ensureSeasonRulebook(pool, s.id);
+    if (!got || !got.row) continue;
+    if (got.change === "updated") done.seasons++;
+    const { following, ownCopies } = await leaguesUsing(pool, got.row.id);
+    for (const l of ownCopies) {
+      const own = await one(pool, "SELECT rulebook_id AS id FROM leagues WHERE id=$1", [l.id]);
+      if (own && own.id) await freshRules(pool, await getRulebook(pool, own.id));
+    }
+    for (const l of [...following, ...ownCopies]) if ((await syncLeagueRow(pool, l.id))?.saved) done.games++;
+  }
+  return done;
 }
 
 // A built-in whose blocks say everything its code does (`standsAlone`, which the golden tests prove: Survivor's), so its
@@ -708,7 +775,9 @@ function builtInBlocksCompile(formatId, phaseStarts = {}) {
  * refreshed when its format's data moved (a stored format re-approved, a built-in's data changed). A show switched to
  * another format gets that format's as a new rulebook, the old one archived. Phase starts its results confirm are filled in
  * (without a version bump: a legacy compile doesn't read them). A made show's season is its own (never a template's):
- * one with none starts as the last season's (sameAsLastSeason). { row, change, source } or null for no such season.
+ * one with none starts as the last season's (sameAsLastSeason). Until it starts, a season's rules follow what they're made
+ * from, the engine's own rules included, and a person's edits stay (freshRules); once it has, it keeps what it was made
+ * with. { row, change, source } or null for no such season.
  */
 async function ensureSeasonRulebook(db, seasonId) {
   const info = await one(
@@ -727,6 +796,8 @@ async function ensureSeasonRulebook(db, seasonId) {
       change = "created";
     }
     if (row) {
+      const fresh = change === "unchanged" && !(await seasonStarted(db, seasonId)) ? await freshRules(db, row) : null;
+      if (fresh) [row, change] = [fresh, "updated"];
       if (info.rulebook_id !== row.id) await db.query("UPDATE show_seasons SET rulebook_id=$1 WHERE id=$2", [row.id, seasonId]);
       return { row, change, source };
     }
@@ -765,9 +836,14 @@ async function ensureSeasonRulebook(db, seasonId) {
     row = await updateRulebook(db, found.id, want, { bump: true });
     change = "updated";
   }
-  // Compiled from the built-in's blocks and never edited: it follows them, as a frozen one follows its format, so when the
-  // blocks or the compiler moved on it's compiled again, a version on.
-  if (!row && fromBlocksUnedited(found) && ownBlocks(source)) {
+  // Compiled from the built-in's blocks and never edited: until its season starts it follows them, so when the blocks or the
+  // compiler moved on it's compiled again, a version on; and one somebody edited keeps their edits and is compiled again (freshRules).
+  const waiting = !row && !!found && found.compiledSource === "blocks" && !(await seasonStarted(db, seasonId));
+  if (waiting && !fromBlocksUnedited(found)) {
+    row = await freshRules(db, found, { base: found.provenance && found.provenance.from === "builtin" ? want.base : null });
+    if (row) change = "updated";
+  }
+  if (waiting && fromBlocksUnedited(found) && ownBlocks(source)) {
     const now = fromBuiltInBlocks(source, found.phaseStarts || {});
     if (!sameData(found.compiled, now.compiled) || !sameData(found.blocks, now.blocks) || !sameData(found.aliases, now.aliases)) {
       row = await updateRulebook(db, found.id, now, { bump: true });
@@ -997,6 +1073,6 @@ module.exports = {
   getRulebook, listLibrary, seasonRulebook, seasonIdOf, rulebookForLeague, createRulebook, copyRulebook, saveBlocks, setPhaseStart,
   leaguesUsing, lineage, compiledFor, seasonRulebookFormat, seasonResearchRulebook,
   sourceFor, ensureTemplate, ensureLibraryEntry, knownPhaseStarts, phaseCues, ensureSeasonRulebook, ensureLeagueRulebook, madeFormat,
-  syncLeagueRulebook, syncLeagueRow, refreshShowRulebooks, oursOf, legacyFields, isFormatsRules, builtInBlocksCompile,
+  syncLeagueRulebook, syncLeagueRow, refreshShowRulebooks, seasonStarted, freshRules, freshenUnstarted, oursOf, legacyFields, isFormatsRules, builtInBlocksCompile,
   recordAddedMoments, momentIdsOf, defaultNewMoments,
 };
