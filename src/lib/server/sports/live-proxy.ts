@@ -20,6 +20,7 @@ import { trimSummary } from "@/lib/sports/summary";
 import { HttpError } from "../http-error";
 import { bothRefused, espnFetch } from "./espn-fetch";
 import { noteReach, reachOf } from "./reaches";
+import { seenOver } from "./finals-now";
 
 export { trimSummary };
 
@@ -84,6 +85,13 @@ function sawPlays(url: string, json: Record<string, unknown>, at: number, tape: 
   if (event && to != null) noteReach(event, at, to, tape);
 }
 
+/** A game that's over in an answer passed on to somebody watching it: its final kept and told now, not at the hour (finals-now.ts). One called off has none. */
+function sawOver(url: string, body: Record<string, unknown>): void {
+  const type = (body as { header?: { competitions?: { status?: { type?: { state?: string; completed?: boolean } } }[] } }).header?.competitions?.[0]?.status?.type;
+  const [, league, event] = /\/sports\/([^/]+\/[^/]+)\/summary\?event=([\w.-]+)/.exec(url) ?? [];
+  if (type?.state === "post" && type.completed && league && event) void seenOver(league, event);
+}
+
 /** ESPN's answer for a checked address, at most once per FLOOR_MS per instance, one ask at a time. `base`: a stand-in (checks).
  *  `at`: when the answer was taken (this instance's clock), so a reader can tell a new answer from the one it read before. `refused`:
  *  an older answer of a game that can still change, both of ESPN's addresses refusing us; with none kept, its error says so. */
@@ -104,6 +112,7 @@ export async function liveAnswer(host: LiveHost, url: string, summary: boolean, 
       const k: Kept = { at: now, body: JSON.stringify(body), settled: summary ? settled(body) : false };
       kept.set(key, k);
       if (summary) sawPlays(url, json, now, !!opts.base);
+      if (summary && !opts.base) sawOver(url, body);
       if (kept.size > KEEP_MAX) kept.delete(kept.keys().next().value!);
       return k;
     })().finally(() => asking.delete(key));

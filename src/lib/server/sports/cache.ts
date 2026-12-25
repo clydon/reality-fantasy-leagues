@@ -1,5 +1,6 @@
 import { easternDay } from "@/lib/game/tv-listings";
 import { pool } from "../db";
+import { seenOver } from "./finals-now";
 import { SportsUnavailable, type SportsEvent, type SportsProvider } from "./types";
 
 // The sports cache (db/migrations/0148 sports_cache; docs/HOSTING.md): every provider answer, already read into the provider
@@ -139,6 +140,9 @@ export async function keptAlone(leagues: string[], days: string[], o: { provider
   return { provider: provider as SportsProvider, fresh: leagues.every((l) => days.every((d) => ((r) => !!r && (!r.expires_at || r.expires_at.getTime() > now))(kept.get(key("events", l, d))))) };
 }
 
+/** The games over in a day's scores just asked for, begun in the last half a day: each one's final is kept and told now, not at the hour (finals-now.ts). */
+const justOver = (league: string, events: SportsEvent[]) => events.filter((e) => e.final && e.at && Date.now() - Date.parse(e.at) < DAY / 2).forEach((e) => void seenOver(league, e.id));
+
 /**
  * A provider whose every answer goes through the cache. `prefix` keeps a check's rows apart ("zt-sports:"), so it can remove
  * them after; `db` and `now` are for checks too.
@@ -153,7 +157,7 @@ export function withCache(p: SportsProvider, opts: { prefix?: string; db?: Query
     find: (text) => cached(key("find", text.trim().toLowerCase().replace(/\s+/g, " ")), () => p.find(text), () => 7 * DAY, at()),
     eventsOn: (league, date) => {
       const o = at();
-      return cached(key("events", league, date), () => p.eventsOn(league, date), (events) => keepDay(events, date, o.now ?? Date.now()), o);
+      return cached(key("events", league, date), () => p.eventsOn(league, date).then((events) => (opts.prefix || justOver(league, events), events)), (events) => keepDay(events, date, o.now ?? Date.now()), o);
     },
     // L8: a month's games (a slate's fixtures) keep as a team's schedule does, and for good-ish once the month's long over.
     eventsIn: (league, month) => {
