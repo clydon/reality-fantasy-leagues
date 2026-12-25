@@ -288,6 +288,15 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
   // Until ESPN's first answer a game reads as one to come, whatever it is: with its score held, nothing of it's drawn till then. Taken as to come,
   // its whole chat stood there, to the last word, until the answer came and Watch from took its place (2026-12-23).
   const unsure = !!game && !kept && hidden && game.asOf == null;
+  // In the room before it begins, with nothing held from you, you're there live: as it begins you just go on. The room gave way to "Watch from" at the very
+  // kickoff somebody was waiting for (December 24, 2026). Held, it still asks: going live shows the score.
+  const [waiting, setWaiting] = useState(false);
+  if (game?.status === "pre" && game.asOf != null && !waiting) setWaiting(true);
+  if (waiting && !kept && !hidden && game?.status === "in") setKept(live());
+  const wentOn = waiting && kept?.mode === "live";
+  useEffect(() => {
+    if (wentOn) writeClock(key, live());
+  }, [wentOn, key]);
   const clock: GameClock | null = kept ?? (game?.status === "pre" && !unsure ? live() : null);
   // The same games for the door's cards (the chips' list: every game of yours this game counts in, the calls aside).
   const matchupGames = model.games.filter((g) => g.you.playing && g.kind !== "call" && g.kind !== "rivalry").map((g) => ({ leagueId: g.leagueId, seasonId: g.seasonId, episode: g.episode, pick: g.you.pick, named: g.named, counted: g.counted ?? null, matchup: g }));
