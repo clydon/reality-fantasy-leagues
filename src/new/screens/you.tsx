@@ -7,7 +7,7 @@ import { couches as couchApi, setCouch, useAfterCouch, useCouchInvite, type Couc
 import { FaceStack } from "../couch/couch-sheets";
 import { JoinGameRow, JoinGameSheet, joinLine } from "../couch/join-game";
 import { gameColour, ownName } from "../games";
-import { colourOf } from "@/lib/people";
+import { colourOf, initialOf } from "@/lib/people";
 import { faceSeed } from "@/lib/faces";
 import { faceUri } from "../ui/face-art";
 import { NavLink, useNav } from "../nav";
@@ -31,7 +31,7 @@ const Faces = ({ people }: { people: CouchInvite["couch"]["faces"] }) => (
       return (
         <span key={m.userId} data-face-of={m.userId} className={`type-num grid size-[34px] place-items-center overflow-hidden rounded-[3px] text-[16px] text-[#121018] shadow-[0_0_0_2px_var(--card)] ${i ? "-ml-1.5" : ""}`} style={{ background: colourOf(m.userId, m.colour) }}>
           {/* eslint-disable-next-line @next/next/no-img-element -- a face drawn here from its seed (a data URL), nothing fetched */}
-          {seed ? <img src={faceUri(seed)} alt="" className="size-full" /> : m.name.slice(0, 1).toUpperCase()}
+          {seed ? <img src={faceUri(seed)} alt="" className="size-full" /> : initialOf(m.name)}
         </span>
       );
     })}

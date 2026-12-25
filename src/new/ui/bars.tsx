@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronLeft } from "lucide-react";
 import { isBotSeat } from "./bot-seats";
-import { colourOf, pictureUrl } from "@/lib/people";
+import { colourOf, initialOf, pictureUrl } from "@/lib/people";
 import { BOT_FACE, faceSeed } from "@/lib/faces";
 import { faceUri } from "./face-art";
 import { useFacesRead, usePerson } from "../data";
@@ -49,7 +49,7 @@ export function Avatar({ id, name, size = 34, colour, bot }: { id: string; name:
   // Their face (BACKLOG 600): the page's (one each there) else theirs; their initial only where they chose it.
   const seed = picture != null ? null : look ? look.face(id) : faceSeed(id, face?.face);
   // Two letters where two on the page share the first (the page's look: "Fa", "Fo"), set smaller to fit.
-  const letter = look ? look.initial(id, face?.name ?? name) : (face?.name ?? name).slice(0, 1).toUpperCase();
+  const letter = look ? look.initial(id, face?.name ?? name) : initialOf(face?.name ?? name);
   return (
     <span
       className="type-num relative grid flex-none place-items-center overflow-hidden rounded-[3px] text-[#121018]"
@@ -103,7 +103,7 @@ export function TinyFace({ id, name, className }: { id: string; name: string; cl
   const face = usePerson(id);
   return (
     <span className={className} style={{ background: colourOf(id, face?.colour) }}>
-      {(face?.name ?? name)[0]?.toUpperCase()}
+      {initialOf(face?.name ?? name)}
     </span>
   );
 }

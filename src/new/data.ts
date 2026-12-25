@@ -2073,6 +2073,8 @@ export const profileApi = {
    *  as it now is. */
   save: (body: {
     name?: string;
+    /** With a name: what you'd sign in as (way-in.ts usernamesFor); somebody else's already is a 409. */
+    username?: string;
     colour?: string | null;
     face?: string | null;
     hideScores?: boolean;

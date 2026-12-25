@@ -1,10 +1,10 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, ImagePlus, Trash2 } from "lucide-react";
 import { changePassword, requestPasswordReset } from "@/lib/auth-client";
-import { colourOf, PALETTE, pictureUrl } from "@/lib/people";
+import { colourOf, initialOf, PALETTE, pictureUrl } from "@/lib/people";
 import { BUNCH, bunchFace, faceSeed } from "@/lib/faces";
 import { faceUri } from "../ui/face-art";
 import { profileApi, useAfterProfile, useProfile, type Profile } from "../data";
@@ -12,6 +12,7 @@ import { useMe } from "../session";
 import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
+import { isName, NO_NAME, usernamesFor } from "../way-in";
 import { Field } from "../welcome/account";
 import { Ask, Segmented } from "./controls";
 
@@ -33,7 +34,7 @@ function FaceTile({ id, name, colour, pick, picture, size, round = 4, pending = 
       aria-hidden
     >
       {/* Under a picture, its colour alone while it loads. */}
-      {!seed && picture == null && name.slice(0, 1).toUpperCase()}
+      {!seed && picture == null && initialOf(name)}
       {seed && (
         // eslint-disable-next-line @next/next/no-img-element -- a face drawn here from its seed (a data URL), nothing fetched
         <img src={faceUri(seed)} alt="" draggable={false} className="absolute inset-0 size-full" />
@@ -59,7 +60,7 @@ function FacePicker({ me, name, colour, current, original, hasPicture, taken, tr
   const shown = trying !== undefined ? trying : hasPicture ? "picture" : current === original ? null : current;
   const tiles: { face: string | null; draw: string; label: string; caption?: string }[] = [
     { face: null, draw: original, label: `Your own animal, the ${original.slice(original.indexOf(":") + 1).replace("-", " ")}`, caption: "Original" },
-    { face: "initial", draw: "initial", label: `Your initial, ${name.slice(0, 1).toUpperCase()}`, caption: "Initial" },
+    { face: "initial", draw: "initial", label: `Your initial, ${initialOf(name)}`, caption: "Initial" },
     ...BUNCH.map(bunchFace).filter((f) => f !== original).map((f) => ({ face: f, draw: f, label: `The ${f.slice(f.indexOf(":") + 1).replace("-", " ")}` })),
   ];
   return (
@@ -125,9 +126,9 @@ async function squarePicture(file: File): Promise<Blob> {
 }
 
 /**
- * Edit your profile (the mock's me card's Edit): your name (your username: the name your couch sees, and how you sign in),
- * your colour and your picture. The colour and the picture save as you choose them; the name saves with its button, since
- * it's checked (taken, too short) and renames your seat in every game you play.
+ * Edit your profile (the mock's me card's Edit): your name (the one your couch sees, as short as you like; what you sign in with is made from it, and
+ * said), your colour and your picture. The colour and the picture save as you choose them; the name saves with its button, since what you'd sign in
+ * with may be somebody's already, and it renames your seat in every game you play.
  */
 export function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const me = useMe();
@@ -142,20 +143,31 @@ export function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChan
   const [removing, setRemoving] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const name = draft ?? p?.name ?? "";
-  const changed = !!p && name.trim().toLowerCase() !== p.name;
+  const changed = !!p && name.trim() !== p.name;
+  // What they'd sign in as: as they do now where the name still fits it, else made from the new one, and the next where somebody has that.
+  const own = p?.account.username ?? null;
+  const [taken, setTaken] = useState<string | null>(null);
+  const animal = p?.drawn.startsWith("animal:") ? p.drawn.slice(7) : "owl";
+  const logins = useMemo(() => (isName(name) ? usernamesFor(name, animal) : []), [name, animal]);
+  const login = [own, taken].find((u) => !!u && logins.includes(u)) ?? logins[0] ?? null;
 
   const saveName = async () => {
+    if (!login) return setError(NO_NAME);
     setBusy("name");
     setError(null);
     try {
-      const out = await profileApi.save({ name: name.trim() });
+      const out = await profileApi.save({ name: name.trim(), username: login });
       await after(out);
       setDraft(null);
       // The signed-in layout says your name too (the hub's top, the profile sheet's title).
       router.refresh();
       toast(`Saved: your couch sees you as ${out.name}`);
     } catch (e) {
-      setError((e as Error).message);
+      const next = logins[logins.indexOf(login) + 1];
+      if ((e as { status?: number }).status === 409 && next) {
+        setTaken(next);
+        setError(`There’s a ${login} here already, so you’d sign in as ${next}. Tap again if that’s fine.`);
+      } else setError((e as Error).message);
     } finally {
       setBusy(null);
     }
@@ -304,23 +316,21 @@ export function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChan
             label="Your name"
             value={name}
             onChange={(e) => {
-              // A name holds letters, numbers, _ and . only: anything else is refused as it's typed, said once.
-              if (/[^a-zA-Z0-9_.]/.test(e.target.value)) return setError("Letters, numbers, _ and . only");
               setDraft(e.target.value);
               setError(null);
             }}
-            autoComplete="username"
-            autoCapitalize="none"
+            autoComplete="given-name"
+            autoCapitalize="words"
             spellCheck={false}
-            maxLength={30}
+            maxLength={20}
             aria-invalid={error ? true : undefined}
             aria-describedby="profile-name-note"
             disabled={!p}
           />
-          {/* One name (profile.ts): the couch's and the sign-in's (the user, 2026-12-21: "it's not clear if 'your name' is also your sign in
-              username, or if it's just display name"). */}
+          {/* What it's for, and what they sign in with (the user, 2026-12-21: "it's not clear if 'your name' is also your sign in username, or if it's just
+              display name"). Mo signs in as mo1. */}
           <p id="profile-name-note" data-profile-name-note className="mt-1.5 text-detail text-muted-foreground">
-            Your couch sees it, and you sign in with it.
+            {!own ? "Your couch sees it." : own === p?.name.toLowerCase() ? "Your couch sees it, and you sign in with it." : `Your couch sees it. You sign in as ${own}.`}
           </p>
           {error && (
             <p role="alert" data-profile-error className="mt-2 text-detail font-semibold text-destructive">
@@ -329,7 +339,7 @@ export function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChan
           )}
           {changed && (
             <Btn tone="ink" wide className="mt-3" data-profile-save disabled={busy === "name" || !name.trim()} action={saveName}>
-              {busy === "name" ? "Saving…" : `Save · you'll sign in as ${name.trim().toLowerCase()}`}
+              {busy === "name" ? "Saving…" : login && login !== own ? `Save · you'll sign in as ${login}` : "Save"}
             </Btn>
           )}
         </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { colourOf } from "@/lib/people";
+import { colourOf, initialOf } from "@/lib/people";
 import type { WayIn } from "@/lib/server/way-in";
 import { couches as couchApi, setCouch, useAfterCouch, useHome, type CouchInvite, type JoinGame } from "../data";
 import { ownName, verbLine } from "../games";
@@ -135,7 +135,7 @@ export function GameInvite({ code, inv, g, season, way, welcome }: { code: strin
                 ) : (
                   // Signed out, whose picture is whose isn't ours to say: their colour and initial.
                   <b key={f.userId} aria-hidden className="type-num grid size-[30px] place-items-center rounded-[3px] text-body text-[#0b0e15]" style={{ background: colourOf(f.userId) }}>
-                    {f.name.slice(0, 1).toUpperCase()}
+                    {initialOf(f.name)}
                   </b>
                 )
               )}
