@@ -896,6 +896,8 @@ export function createFieldPlayer(root, opts = {}) {
       draw(Math.min(t, c.dur));
       if (t < c.dur) raf = requestAnimationFrame(tick);
     };
+    // Its first moment now, not a frame on: that frame had the score the play ends with on top, before the ball was in the air.
+    draw(0);
     raf = requestAnimationFrame(tick);
   }
   /** The field at rest before the first play (wa-overview-shape.md A3): the turf and the end zones, nothing on it, so the strip holds
