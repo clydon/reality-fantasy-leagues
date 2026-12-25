@@ -40,8 +40,8 @@ const PROPS = {
   here: {
     what: "his phone goes on saying where he is, every five seconds",
     edits: [
-      [LIVE, `  const roomRead = useLeagueRoom(p.league, p.couchId);\n`, `  const told_ = ${REAL};\n  const roomRead = useLeagueRoom(p.league, told_);\n`],
-      [LIVE, `  useOnGame(p.league, p.couchId, p.event, () =>`, `  useOnGame(p.league, told_, p.event, () =>`],
+      [LIVE, `  const roomRead = useLeagueRoom(p.league, p.room);\n`, `  const told_ = ${REAL};\n  const roomRead = useLeagueRoom(p.league, told_);\n`],
+      [LIVE, `  useOnGame(p.league, p.room, p.event, () =>`, `  useOnGame(p.league, told_, p.event, () =>`],
     ],
     only: "game",
     // (The server wouldn't tell them now either: `screen`.)
@@ -80,7 +80,7 @@ const PROPS = {
   say: {
     what: "what he types goes to the couch's room",
     edits: [
-      [LIVE, `  const act = useRoomActions(p.league, p.couchId);`, `  const act = useRoomActions(p.league, ${REAL});`],
+      [LIVE, `  const act = useRoomActions(p.league, p.room);`, `  const act = useRoomActions(p.league, ${REAL});`],
       [LIVE, `    if (p.just) return sayAlone(p.event, t, moment);\n`, ``],
     ],
     only: "game",
@@ -270,18 +270,22 @@ const WORDS = Object.values(SAID).join("|");
         },
         /** What the line over the talk says. */
         line: () => p.locator("[data-talk-here]").first().innerText().then((t) => t.replace(/\s+/g, " ").trim(), () => ""),
-        /** Who's here opened, the couch's switch put to `to`, and the list put away. `at`: a picture of it. */
+        /** Who's here opened, the couch's switch put to `to`, and the list put away. `at`: a picture of it. On a game it's a row on, under Who can come in. */
         couch: async (to, at = null) => {
-          await p.locator("[data-talk-here]").first().click();
+          await p.locator("[data-here-open]").first().click();
           await p.locator("[data-talk-here-list]").waitFor();
           await wait(350);
+          const who = p.locator("[data-come-in-open]");
+          if (await who.count()) await who.click();
+          await p.locator("[data-couch-switch]").waitFor();
+          await wait(450);
           if (at) await own.shot(`${at}-was`);
           await p.locator(`[data-couch-switch="${to === "on" ? "off" : "on"}"]`).click();
           await p.locator(`[data-couch-switch="${to}"]`).waitFor();
           await wait(350);
           if (at) await own.shot(at);
           await p.mouse.click(W / 2, 30);
-          await p.locator("[data-talk-here-list]").waitFor({ state: "detached" });
+          await p.locator("[data-talk-here-list], [data-come-in]").waitFor({ state: "detached" });
         },
         /** Live, from wherever it opened. */
         toLive: async () => {

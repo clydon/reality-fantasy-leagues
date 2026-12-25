@@ -13,7 +13,7 @@
 // with fake-clock.cjs and espn-kept.cjs preloaded there; run as a program it preloads them itself).
 //
 // Which pages: ROUTES below, a line each: Home, Games, the couch's Chat, Settings, a show's tabs and its pages, a game's own, the league's tabs, a matchup, the desk; and OUTSIDE,
-// the ones anybody can open: signing in, first run, an invite (a game's own too, ?game=), About, Terms; an account made there walks into the app. Any other address says which it was, so a tap that leaves can be checked by where it went, and Back from it works as the browser has it. What it isn't: the server's own first paint, the service worker, the phone's kept
+// the ones anybody can open: signing in, first run, an invite (a game's own too, ?game=), a friend's four letters, About, Terms; an account made there walks into the app. Any other address says which it was, so a tap that leaves can be checked by where it went, and Back from it works as the browser has it. What it isn't: the server's own first paint, the service worker, the phone's kept
 // reads (kept-reads.tsx), the edge. Those are looked at on a package (scripts/server/build.sh).
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other dev checks */
 const fs = require("fs");
@@ -70,7 +70,10 @@ const OUTBOX = fs.existsSync(path.join(ROOT, "src/new/outbox.ts"));
 const INSTALLED = args.includes("--installed");
 /** The couch's one Chat is there (docs/PLAN-talk.md slice 4). */
 const ONE_CHAT = fs.existsSync(path.join(ROOT, "src/new/screens/couch-chat.tsx"));
+/** A friend's four letters, at the top of the site (since a couch's watch along has had them): app/(new)/letters/[letters], which asks who they are before it's drawn. */
+const LETTERS = fs.existsSync(path.join(ROOT, "src/new/welcome/letters-door.tsx"));
 const ENTRY = `
+  ${LETTERS ? 'import { LettersDoor, LettersShut, StraightIn } from "@/new/welcome/letters-door"; import { PassReturn } from "@/new/sports/pass-return";' : ""}
   ${OUTBOX ? 'import { OutboxHost } from "@/new/outbox";' : ""}
   ${INSTALLED ? 'import { PhoneBack } from "@/new/app/phone-back"; import { RememberPage } from "@/new/last-page";' : ""}
   import { createRoot } from "react-dom/client";
@@ -139,7 +142,21 @@ const ENTRY = `
     [/^\\/join\\/([A-Za-z0-9]+)$/, (m, q) => <Join key={m[1]} code={m[1]} q={q} />],
     [/^\\/about$/, () => <About />],
     [/^\\/terms$/, () => <Terms />],
+    ${LETTERS ? "[/^\\/(?!home$|desk$|play$)([A-Za-z0-9]{4})$/, (m) => <Letters key={m[1]} letters={m[1]} />]," : ""}
   ];
+  ${
+    LETTERS
+      ? `function Letters({ letters }) {
+    const [at, setAt] = useState(null);
+    useEffect(() => void fetch("/api/letters/" + letters).then((r) => r.json()).then(setAt), [letters]);
+    if (!at) return null;
+    const f = at.found;
+    if (!f) return <LettersShut why={at} />;
+    if (f.you) return <StraightIn found={f} />;
+    return f.door === "open" ? <LettersDoor found={f} me={globalThis.__ME && { id: globalThis.__ME.id, name: globalThis.__ME.name }} /> : <LettersShut why={{ why: f.door }} by={f.by} />;
+  }`
+      : ""
+  }
   /** (Whether the code's a game's own is the server's to say, before the page is drawn: app/(new)/join/[code].) */
   function Join({ code, q }) {
     const [just, setJust] = useState(null);
@@ -168,6 +185,7 @@ const ENTRY = `
         <Suspense fallback={null}><Page /></Suspense>
         <CouchSheets /><WatchingSheets /><ShowOptionsHost /><SportsSheets />
         <Suspense fallback={null}><SportLivePage /></Suspense>
+        ${LETTERS ? "<Suspense fallback={null}><PassReturn /></Suspense>" : ""}
         <StartGameSheets /><QuestionSheets /><PlanSheets /><BingoSheets /><CallSheets /><PollSheets /><EpisodeGifSheets /><TriviaSheets />
       </KeptReads></SessionProvider>
     )}</App></NewShell></MotionProvider></QueryProvider>
@@ -256,7 +274,7 @@ async function serve({ port = 3158, db } = {}) {
       const me = way && who;
       if (at.pathname === "/__me") return r.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(me));
       // (Google's button is a production key's.)
-      const outside = /^\/(signin|start|join|about|terms)\b/.test(at.pathname);
+      const outside = /^\/(signin|start|join|about|terms)\b/.test(at.pathname) || (LETTERS && /^\/(?!home$|desk$|play$)[A-Za-z0-9]{4}$/.test(at.pathname));
       const wayIn = { me: way, google: false, reset: door.resetBy(), signups: await door.signupMode() };
       r.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
       r.end(`<!doctype html><html lang="en" class="dark h-full antialiased"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Here</title>${me ? boot : ""}${FONTS}<link rel="stylesheet" href="/page.css"><style>:root{--font-archivo:"Archivo"}</style></head><body class="min-h-full flex flex-col bg-background"><div id="root">${me || outside ? "" : "<p data-signed-out>Signed out</p>"}</div><script>globalThis.__ME=${JSON.stringify(me).replace(/</g, "\\u003c")};globalThis.__WAY=${JSON.stringify(wayIn).replace(/</g, "\\u003c")}</script>${me || outside ? '<script src="/page.js"></script>' : ""}</body></html>`);

@@ -52,6 +52,12 @@ test("no page of the app's, now or before, can be anybody's letters", () => {
   for (const p of pages) assert.equal(isOurs(p.toUpperCase()), false, p);
 });
 
+test("the app has them at the top of the site, after every page of its own", () => {
+  const said = /fallback: \[\{ source: "([^"]+)", destination: "\/letters\/:letters" \}\]/.exec(fs.readFileSync(path.join(__dirname, "..", "next.config.ts"), "utf8"));
+  assert.equal(said?.[1], "/:letters([A-Za-z0-9]{4})");
+  assert.ok(fs.existsSync(path.join(__dirname, "..", "src", "app", "(new)", "letters", "[letters]", "page.tsx")));
+});
+
 test("nothing anybody would read into them, and about 23,000 there are", () => {
   assert.equal(HOW_MANY, 4 * 18 ** 3);
   const random = seeded(11);
@@ -97,8 +103,11 @@ test("a whole three-hour game of trying is one chance in five hundred of one cou
   let tries = 0;
   for (let now = 1e12; now < 1e12 + 3 * HOUR; ) {
     const wait = door.wait("a", now);
-    if (wait) now += wait;
-    else (door.wrong("a", now), tries++);
+    now += wait;
+    if (!wait) {
+      door.wrong("a", now);
+      tries++;
+    }
   }
   assert.ok(tries <= 45, `${tries} tries`);
   assert.ok(tries / HOW_MANY < 1 / 500);

@@ -5,6 +5,7 @@
 // under the boxes before anything's tapped; nothing under it ever moves. The boxes are one field, drawn as four.
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
+import { isOurs } from "../lib/letters";
 import { Fit } from "./parts";
 import { Face } from "./pet";
 import { look, tidy, type Look } from "./room/link";
@@ -17,6 +18,8 @@ export function useCode(base: string): { code: string; setCode: (x: string) => v
   const [tries, setTries] = useState(0);
   useEffect(() => {
     if (code.length !== 4) return;
+    // A friend's own watch along has four letters too (lib/letters.ts), and no party ever has those: they're the app's page, at the same address.
+    if (isOurs(code)) return void window.location.assign(`/${code}`);
     let on = true;
     void look(base, code).then((l) => on && setFound({ code, look: l }));
     return () => {

@@ -1055,6 +1055,18 @@ body:has([data-taps-through]) [data-toast] {
   }
 }
 
+/* The door of a friend's four letters (welcome/letters-door.tsx): the two teams' halves meet at their seam, once, as the page comes. */
+@keyframes door-away {
+  from { transform: translateX(-32px); }
+}
+@keyframes door-home {
+  from { transform: translateX(32px); }
+}
+/* ...and the caret in the boxes its letters are typed in. */
+@keyframes nd-caret {
+  50% { opacity: 0; }
+}
+
 /* Home's champion plate (hub/champion.tsx; l1-views-shape.md §4): the title rises 8 px as it fades in, once. Its tag wipes in
    (gp-tag-in), the faces roll in (roll-in) and your ring fades in last (nd-fade-in). Reduced motion: through motion-safe, none. */
 @keyframes champ-rise {

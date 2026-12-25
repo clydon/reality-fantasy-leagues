@@ -280,6 +280,12 @@ export function useHideSportsKnown(): boolean {
   return useProfile().isFetched;
 }
 
+/** And whether what you've shown is known too: with it, a game's score is held from you or it isn't. */
+export function useHeldKnown(): boolean {
+  const switches = useHideSportsKnown();
+  return useSportsHeld(true).isFetched && switches;
+}
+
 /** The games shown: this visit's, and your account's (seeded once its read answers), wherever they're asked for. */
 export function useShownScores(enabled = true): Set<string> {
   const ids = useSportsHeld(enabled).data?.shown;

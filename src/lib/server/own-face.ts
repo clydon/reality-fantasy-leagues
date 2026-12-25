@@ -1,4 +1,4 @@
-import { resolveFaces } from "@/lib/faces";
+import { resolveNear } from "@/lib/faces";
 import { pool } from "./db";
 
 // Your own face, read by the signed-in layout with your session (release 1.3; the user, 2026-12-21: "on first load my face flashes as
@@ -17,15 +17,17 @@ export interface OwnFace {
  *  the same (src/new/kept-reads.tsx). `couch`: they're on one, for what Home says while it loads. */
 export type OwnFaceRead = OwnFace & { hidden: number; couch: boolean };
 
-/** Somebody you play with and share no couch with: the others in a game you're a guest in, or a guest in one of your couch's (docs/PLAN-ways-in.md).
- *  Their name and the face they chose, never their photo: that's for people on a couch with them (profile.ts pictureOf). */
+/** Somebody you share no couch with, and see: the others in a game you're a guest in, a guest in one of your couch's (docs/PLAN-ways-in.md), or somebody who came
+ *  to a watch along of its by the letters (letters.ts), whose lines are in its Chat. Their name and the face they chose, never their photo: that's for people on
+ *  a couch with them (profile.ts pictureOf). */
 export interface GameMate {
   userId: string;
   name: string;
   colour: string | null;
   face: string | null;
 }
-/** Them all: whoever has a seat in a game of yours, or of one of your couches', and is on none of your couches. A public pool's strangers aren't. */
+/** Them all: whoever has a seat in a game of yours, or of one of your couches', or has come by its letters, and is on none of your couches. A public pool's strangers
+ *  aren't. (To whoever came by them, the couch isn't: what they may know of it is the watch along's to say, while they're in it.) */
 export async function gameMates(userId: string): Promise<GameMate[]> {
   const { rows } = await pool.query(
     `SELECT DISTINCT m.user_id, s.colour, s.face, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name
@@ -34,6 +36,11 @@ export async function gameMates(userId: string): Promise<GameMate[]> {
       WHERE m.user_id <> $1
         AND (EXISTS (SELECT 1 FROM league_memberships me WHERE me.league_id = l.id AND me.user_id = $1) OR EXISTS (SELECT 1 FROM couch_members mine WHERE mine.couch_id = l.couch_id AND mine.user_id = $1))
         AND NOT EXISTS (SELECT 1 FROM couch_members a JOIN couches c ON c.id = a.couch_id AND c.deleted_at IS NULL JOIN couch_members b ON b.couch_id = a.couch_id WHERE a.user_id = $1 AND b.user_id = m.user_id)
+     UNION
+     SELECT g.user_id, s.colour, s.face, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15)
+       FROM couch_members mine JOIN watch_guests g ON g.couch_id = mine.couch_id AND g.out_why IS DISTINCT FROM 'taken' JOIN "user" u ON u.id = g.user_id LEFT JOIN user_settings s ON s.user_id = g.user_id
+      WHERE mine.user_id = $1
+        AND NOT EXISTS (SELECT 1 FROM couch_members a JOIN couches c ON c.id = a.couch_id AND c.deleted_at IS NULL JOIN couch_members b ON b.couch_id = a.couch_id WHERE a.user_id = $1 AND b.user_id = g.user_id)
       ORDER BY 1`,
     [userId]
   );
@@ -44,7 +51,7 @@ export async function gameMates(userId: string): Promise<GameMate[]> {
  * Everyone near you (on your couches, or in your games: gameMates) and you, each one's face as drawn, and their first names: one animal each, as
  * the home read draws them (src/new/data.ts facesOf: the same people, the same rule).
  */
-export async function facesNear(userId: string): Promise<{ drawn: Map<string, string>; names: Map<string, string>; raw: Map<string, string | null> }> {
+export async function facesNear(userId: string): Promise<{ drawn: Map<string, string>; names: Map<string, string>; raw: Map<string, string | null>; /** On none of their couches. */ passing: Set<string> }> {
   const mates = gameMates(userId);
   mates.catch(() => {}); // awaited below
   const { rows } = await pool.query(
@@ -61,7 +68,8 @@ export async function facesNear(userId: string): Promise<{ drawn: Map<string, st
   const near = await mates;
   const raw = new Map([...rows.map((r) => [r.user_id as string, (r.face as string | null) ?? null] as const), ...near.map((m) => [m.userId, m.face] as const)]);
   return {
-    drawn: resolveFaces([...raw].map(([id, face]) => ({ id, face }))),
+    drawn: resolveNear(rows.map((r) => ({ id: r.user_id as string, face: r.face })), near.map((m) => ({ id: m.userId, face: m.face }))),
+    passing: new Set(near.map((m) => m.userId)),
     names: new Map([...rows.map((r) => [r.user_id as string, r.name as string] as const), ...near.map((m) => [m.userId, m.name] as const)]),
     raw,
   };

@@ -45,7 +45,7 @@ export async function makeGuest(who: { name: string; animal: unknown; colour: un
     );
     if (userId) break;
   }
-  if (!userId) throw new HttpError(409, "That name's taken. Add a letter.", { field: "name" });
+  if (!userId) throw new HttpError(409, "Taken. Add a letter.", { field: "name" });
   made.one(from);
   await pool.query(`UPDATE "user" SET approved = true WHERE id = $1`, [userId]);
   await pool.query("INSERT INTO user_settings (user_id, face, colour) VALUES ($1, $2, $3) ON CONFLICT (user_id) DO UPDATE SET face = EXCLUDED.face, colour = EXCLUDED.colour", [userId, bunchFace(animal), colour]);

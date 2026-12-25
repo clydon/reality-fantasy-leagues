@@ -1,15 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { usePathname, useSearchParams } from "next/navigation";
-import { ChevronUp, X } from "lucide-react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { useSearchParams } from "next/navigation";
 import { clockAt, runtimeText, seenSince, type Clock } from "@/lib/game/watch-along";
 import { RESUME_REOPENED_KEY } from "@/lib/resume-page";
 import { useHome } from "../data";
 import { useNav } from "../nav";
 import { paths } from "../routes";
+import { ReturnBar } from "../ui/return-bar";
 import { ShowArt } from "../ui/show-bar";
-import { floorOf } from "../ui/toast";
 
 // The way back into a watch along you started (the user, 2026-12-02: "If I started the watch along I need a quick return button in
 // the app"). While one's going, its clock running or paused, and you've stepped out of it into the app, a bar sits just above the
@@ -122,86 +121,56 @@ const stale = (v: WatchingNow, now: number) => (v.clock.since !== null ? clockAt
 export function WatchReturn() {
   const v = useSyncExternalStore(subscribe, read, () => null);
   const params = useSearchParams();
-  const pathname = usePathname();
   // Inside the watch along (or a sport's live view, the same page) there's nothing to return to.
   const inside = params.get("page") === "watch";
-  return v && !inside ? <Bar key={`${v.seasonId}:${v.episode}`} v={v} pathname={pathname} /> : null;
+  return v && !inside ? <Bar key={`${v.seasonId}:${v.episode}`} v={v} /> : null;
 }
 
-function Bar({ v, pathname }: { v: WatchingNow; pathname: string }) {
+function Bar({ v }: { v: WatchingNow }) {
   const nav = useNav();
-  const ref = useRef<HTMLDivElement>(null);
   const [now, setNow] = useState(() => Date.now());
-  const [floor, setFloor] = useState(0);
   const running = v.clock.since !== null && !v.ad;
   const home = useHome();
   const over = seenSince(v, home.data?.shows.find((s) => s.seasonId === v.seasonId));
-  // The clock moves on each second while it runs, and the bar finds the top of whatever holds the bottom of this screen (a tab bar,
-  // a page's own bar) as it changes.
+  // The clock moves on each second while it runs.
   useEffect(() => {
     if (over) return;
-    const look = () => {
-      setNow(Date.now());
-      setFloor(floorOf(ref.current));
-    };
-    const r = requestAnimationFrame(look);
-    const t = setInterval(look, 1000);
-    window.addEventListener("resize", look);
-    return () => {
-      cancelAnimationFrame(r);
-      clearInterval(t);
-      window.removeEventListener("resize", look);
-    };
-  }, [pathname, over]);
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [over]);
   // Over (its clock ran past the episode's end) or long left: let it go.
   useEffect(() => {
     if (stale(v, now)) writeWatching(null);
   }, [v, now]);
   if (over || stale(v, now)) return null;
   const at = clockAt(v.clock, now);
-  const share = Math.min(1, at / Math.max(1, v.runtimeMs));
   const state = v.ad ? "Ad break" : running ? null : "Paused";
   return (
-    <div
-      ref={ref}
-      data-watch-return={v.episode}
-      data-watch-return-state={state ? state.toLowerCase().replace(" ", "-") : "running"}
-      data-toast-floor
-      className="nd-fixed-x fixed z-[29] px-4"
-      style={{ bottom: floor ? `${floor + 8}px` : "calc(8px + env(safe-area-inset-bottom, 0px))" }}
-    >
-      <div className="relative flex h-14 items-center overflow-hidden rounded-[4px] bg-card shadow-[0_10px_26px_rgba(0,0,0,.42)] outline-1 -outline-offset-1 outline-border">
-        {/* How far into the episode, in the chyron's line (the "now" colour, as a line). */}
-        <span aria-hidden className="absolute inset-x-0 top-0 h-[2px] bg-border">
-          <span className="block h-full bg-chyron-line" style={{ width: `${share * 100}%` }} />
-        </span>
-        <button
-          type="button"
-          data-watch-return-open
-          onClick={() => {
-            carry = carryKey(v.seasonId, v.episode);
-            nav.push(paths.watch(v.seasonId, v.episode, v.planId));
-          }}
-          aria-label={`Back to the watch along: ${v.show.name}, ${v.tag}, ${state ? `${state.toLowerCase()} at` : "at"} ${runtimeText(at)}`}
-          className="nd-press flex h-full min-w-0 flex-1 items-center gap-3 pl-2 pr-1 text-left"
-        >
-          <ShowArt seasonId={v.seasonId} artUrl={v.show.artUrl} name={v.show.name} bare className="size-10 flex-none rounded-[3px]" />
-          <span className="min-w-0 flex-1">
-            <b className="flex items-center gap-1.5 text-row leading-tight">
-              {running ? <i aria-hidden className="size-[7px] flex-none animate-pulse rounded-full bg-live" /> : null}
-              Watching along
-            </b>
-            <small className="mt-0.5 block truncate text-detail text-muted-foreground">
-              {v.show.name} · {v.tag} · <span className="type-num tabular-nums text-foreground">{runtimeText(at)}</span>
-              {state ? ` · ${state}` : ""}
-            </small>
-          </span>
-          <ChevronUp className="size-5 flex-none text-muted-foreground" aria-hidden />
-        </button>
-        <button type="button" data-watch-return-drop aria-label="Hide this" onClick={() => writeWatching(null)} className="grid size-11 flex-none place-items-center text-muted-foreground">
-          <X className="size-[18px]" aria-hidden />
-        </button>
-      </div>
-    </div>
+    <ReturnBar
+      data="watch-return"
+      attrs={{ "data-watch-return": v.episode, "data-watch-return-state": state ? state.toLowerCase().replace(" ", "-") : "running" }}
+      // How far into the episode, in the chyron's line (the "now" colour, as a line).
+      share={Math.min(1, at / Math.max(1, v.runtimeMs))}
+      mark={<ShowArt seasonId={v.seasonId} artUrl={v.show.artUrl} name={v.show.name} bare className="size-10 flex-none rounded-[3px]" />}
+      title={
+        <>
+          {running ? <i aria-hidden className="size-[7px] flex-none animate-pulse rounded-full bg-live" /> : null}
+          Watching along
+        </>
+      }
+      line={
+        <>
+          {v.show.name} · {v.tag} · <span className="type-num tabular-nums text-foreground">{runtimeText(at)}</span>
+          {state ? ` · ${state}` : ""}
+        </>
+      }
+      label={`Back to the watch along: ${v.show.name}, ${v.tag}, ${state ? `${state.toLowerCase()} at` : "at"} ${runtimeText(at)}`}
+      onOpen={() => {
+        carry = carryKey(v.seasonId, v.episode);
+        nav.push(paths.watch(v.seasonId, v.episode, v.planId));
+      }}
+      drop="Hide this"
+      onDrop={() => writeWatching(null)}
+    />
   );
 }

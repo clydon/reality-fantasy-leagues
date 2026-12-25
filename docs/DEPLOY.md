@@ -125,7 +125,7 @@ Everything in full: `ssh -i ~/.ssh/oracle-gys-app ubuntu@<server>`, then `journa
   slow: build on the Arm machine itself if that's quicker); install the Caddyfile; point the two DNS records at it; stop the small
   machine once the new one has served a day.
 - **DNS:** Cloudflare, `gameyourshow.com` and `www` as A records, **DNS only** (the proxy would cut requests at 100 s; some routes take
-  300). HTTPS is Caddy's (`scripts/server/Caddyfile`), renewed by itself.
+  300; and the callers' addresses would all be its own: HOSTING.md, "HTTPS and DNS"). HTTPS is Caddy's (`scripts/server/Caddyfile`), renewed by itself.
 
 ## The old way
 

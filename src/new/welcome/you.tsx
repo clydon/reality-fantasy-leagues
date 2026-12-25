@@ -17,7 +17,7 @@ import { authError, Field, GoogleButton, OrLine } from "./account";
 // You, in first run (docs/design-round/front-door-spec.md, "A new person's first evening"): your name and your animal, as your friends see
 // them. Somebody who's played at gameyourshow.com/play has both already: they come along (src/play/keep.ts keeps them on the same phone).
 
-interface Someone {
+export interface Someone {
   name: string;
   animal: string;
   colour: string;
@@ -26,7 +26,7 @@ interface Someone {
 const plain = (animal: string) => animal.replace("-", " ");
 
 /** Who they were at gameyourshow.com/play, or nobody yet: any animal, and no name. */
-function whoFromPlay(): Someone {
+export function whoFromPlay(): Someone {
   try {
     const m = JSON.parse(localStorage.getItem("gys-play:me") ?? "null") as Partial<Someone> | null;
     if (m && ANIMALS.includes(m.animal as (typeof ANIMALS)[number]) && PALETTE.some((c) => c.hex === m.colour)) return { name: typeof m.name === "string" ? m.name.slice(0, 20) : "", animal: m.animal!, colour: m.colour! };
@@ -40,7 +40,7 @@ function whoFromPlay(): Someone {
 const faceOf = (me: Someone) => ({ face: bunchFace(me.animal), colour: me.colour });
 
 /** The animal large, the name beside it: a tap on the animal opens them all, and the colours. */
-function YouRow({ me, onMe, hint, invalid }: { me: Someone; onMe: (me: Someone) => void; hint?: string; invalid?: boolean }) {
+export function YouRow({ me, onMe, hint, invalid, placeholder = "What your friends call you", max = 20 }: { me: Someone; onMe: (me: Someone) => void; hint?: ReactNode; invalid?: boolean; placeholder?: string; /** The most letters it can have. */ max?: number }) {
   const [open, setOpen] = useState(false);
   const face = (animal: string, cls: string) => (
     // eslint-disable-next-line @next/next/no-img-element -- a small drawing of the app's own
@@ -55,7 +55,7 @@ function YouRow({ me, onMe, hint, invalid }: { me: Someone; onMe: (me: Someone) 
         </span>
       </button>
       <div className="min-w-0 flex-1">
-        <Field id="you-name" label="Your name" value={me.name} onChange={(e) => onMe({ ...me, name: e.target.value })} autoComplete="given-name" autoCapitalize="words" spellCheck={false} maxLength={20} placeholder="What your friends call you" aria-invalid={invalid || undefined} />
+        <Field id="you-name" label="Your name" value={me.name} onChange={(e) => onMe({ ...me, name: e.target.value })} autoComplete="given-name" autoCapitalize="words" spellCheck={false} maxLength={max} placeholder={placeholder} aria-invalid={invalid || undefined} />
         <p className="mt-1.5 min-h-[18px] type-small text-muted-foreground" data-you-hint>
           {hint}
         </p>
