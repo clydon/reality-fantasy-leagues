@@ -26,8 +26,8 @@ A sheet over wherever it was opened, and the reveal's last slide of yours, the s
   For a friend: "Patt's out. / Pick for Rose". Not settled yet: "You picked Kilby / for Rob", never "Kilby's in".
 - **Your team** comes before the choice, so the gap explains the question, with "Your team" said over it (a reader who'd never played took both runs of faces for people to pick). Four or fewer stand at 76 px, more at 62.
   The gap is first.
-- **The faces**, under "Pick one" ("Or somebody else" once you have), are four across at 412 (as many as fit at 78 px or more), best first, name and points under each. A tap picks: the face lands in the gap (260 ms, the app's own `chip-land`), its tile takes the lift, and
-  Undo is in the toast. A tap on another changes it. A tap on the same one takes it back.
+- **The faces**, under "Pick one" ("Or somebody else" once you have), are four across at 412 (as many as fit at 78 px or more), best first, name and points under each. A tap picks: the face lands in the gap (260 ms, the app's own `chip-land`), and its tile takes the lift.
+  A tap on another changes it. A tap on the same one takes it back. (No toast: it covered the foot, and the headline, the team and the face all say it.)
 - **Who goes first** is a line between them, only when somebody does: Rose's face, "**Rose needs somebody too.** Pick anyway: if you both want the same person, Rose goes first, on fewer points." Once you've picked there are
   **two tiles side by side in the empty place, a word under each: Kilby, *Your pick*, with Rose's face on the corner, and Linnea, *Backup*.** A tap on the backup makes the faces below the choice for it, under "Your backup". Linnea is the
   best one left till you choose. Under them, one line with nothing to press: "You'll know by Tuesday." (Slice 3's. It was a sentence with a name to change in it.)
@@ -35,8 +35,11 @@ A sheet over wherever it was opened, and the reveal's last slide of yours, the s
 - **The foot** is one line: by when, and who you get if you don't, with their face ("Pick by Wednesday 8 PM, or you get Kristin"), and Compare. Once you've picked: "Kilby can play for you from Episode 8. Change it until Wednesday 8 PM." where you choose who plays, "Kilby scores for you …" only where your whole team does (the lab says "scores" in both)
   and Done, outlined. In the results it's Later instead of Compare. For a friend it says their name wherever it would say you.
 - **Compare**: All season, the last 3, the best episode; whoever's out is the first row, to measure by; then a row each with a bar an episode, what earned the points, the points, and Pick.
+- **Where people cost money** (a cap, a market): only who that place can afford, "$29 to spend" over the faces, and "Nobody you can afford" where that's so.
+- **A swap**, in a game that has them: "Swap for somebody free" is a row on the game's page (over the lineup in a market, where it's the game). "Swap somebody / for somebody free", "Who goes?" over your own faces, then the same screen as above. It's on a person's
+  card too, and "If you like" opens it.
 - **Nobody left:** "Nobody's left to pick. Your team plays on as it is." On the game's page: "You play on with 2."
-- **Waiting, failing, no signal:** as every pick in the app (saved on the tap, taken back with why if it's refused, kept and sent when there's a signal). If Rose took Kilby in the second before: "Rose just picked Kilby",
+- **Waiting, failing, no signal:** as every pick in the app (saved on the tap, taken back with why if it's refused or there's no signal; only the watch along keeps a tap and sends it later). If Rose took Kilby in the second before: "Rose just picked Kilby",
   the face goes, nothing's picked.
 
 ## A game's settings

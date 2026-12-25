@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { clockFor } from "../clock";
 import { useBackstage, useCouchForSeason, useHome, useSeasonEpisodes, useSeasonGames, useSpace, type Couch, type DraftGame, type GameRef, type GameView, type Need, type SeasonEpisodes, type SeasonHeader, type Space } from "../data";
@@ -15,6 +15,7 @@ import { ownPace } from "@/lib/game/streaming";
 import { showWords } from "@/lib/game/show-words";
 import { seasonTail } from "@/lib/game/season-name.js";
 import { markGames } from "../ui/fold";
+import { pickedSince, tapsHeard, tapsVersion } from "./replace/turn";
 
 // A show, as every screen with a part of it reads it: its header, your couch on it, its games and yours in them, where you are. Its own file, so a page
 // that only asks (Home, a sheet, the Games page) doesn't bring the show's screens with it (screens/show-space.tsx).
@@ -67,7 +68,9 @@ export function useShow(seasonId: string) {
   const people = space.data?.people ?? null;
   // Your moves due in this couch's games here, soonest first (the home's list: actionItems; a full lineup carried in isn't due in
   // the window, the server's rule since 2026-11-19).
-  const moves = movesByDue(home.data?.moves.filter((m) => yours.some((g) => g.leagueId === m.leagueId)) ?? []);
+  // (Somebody picked a moment ago is in, whatever the home's list was read with: the results' end asked for them again till it was read.)
+  useSyncExternalStore(tapsHeard, tapsVersion, () => 0);
+  const moves = movesByDue(home.data?.moves.filter((m) => yours.some((g) => g.leagueId === m.leagueId) && !(m.drops?.length && m.drops.every((id) => pickedSince(m.leagueId, id, home.dataUpdatedAt)))) ?? []);
   return {
     home: home.data,
     couch,

@@ -256,7 +256,7 @@ function newItems(state, playerId, seenThrough, now) {
   if (!count) return [];
   const names = lossIds.map((id) => calledOf(StateLogic.getCastaway(view, id))).filter(Boolean);
   const text = names.length > 1 ? `Replace ${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : `Replace ${names[0] ?? "your castaway"}`;
-  return [{ kind: "pickup", text, drop: lossIds[0], by: w.until, deadline: w.until, detail: "pick someone new", episode: w.after + 1, asYouGo: true, watch: w.watch }];
+  return [{ kind: "pickup", text, drop: lossIds[0], drops: lossIds, by: w.until, deadline: w.until, detail: "pick someone new", episode: w.after + 1, asYouGo: true, watch: w.watch }];
 }
 
 // Waivers (docs/PLAN-midseason-waivers.md, PLAN-waivers-v2.md): only someone you can replace, the one

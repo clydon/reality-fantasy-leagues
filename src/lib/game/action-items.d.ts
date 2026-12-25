@@ -15,6 +15,8 @@ export interface ActionItem {
   episode?: number;
   /** "pickup": who left, whose place it is to fill (a castaway's id). */
   drop?: string;
+  /** As you go: everybody it asks somebody new for. */
+  drops?: string[];
   /** "pickup" in a game that replaces as you go (AsYouGoLogic): a tap and it's done. `watch`: it closes as you start watching `episode`, whatever `by` says. */
   asYouGo?: true;
   watch?: boolean;

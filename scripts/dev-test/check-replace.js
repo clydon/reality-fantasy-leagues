@@ -266,7 +266,7 @@ async function swapPages(m) {
     await b.quiet().catch(() => {});
   };
   await go(`${S}/game/${m.live.leagueId}`);
-  check("a swap has its own row on the game's page", (await seen("[data-swap-door]")) && /Swap somebody 1 left/.test(await text("[data-swap-door]")), await text("[data-swap-door]").catch(() => "none"));
+  check("a swap has its own row on the game's page", (await seen("[data-swap-door]")) && /Swap for somebody free 1 left/.test(await text("[data-swap-door]")), await text("[data-swap-door]").catch(() => "none"));
   await p.click("[data-swap-door]");
   check("it asks who goes first", (await seen("[data-who-goes]")) && /SWAP SOMEBODY FOR SOMEBODY FREE/i.test(await text("[role=dialog]:has([data-who-goes])")));
   await shot("swap-goes");

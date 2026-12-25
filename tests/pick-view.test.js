@@ -214,6 +214,36 @@ test("a swap is a place of its own while it's being chosen, and leaves nothing b
   assert.ok(ids(Turn.withTaps(base, "h", read).team).includes("c1"));
 });
 
+test("a list of what's due read before a tap doesn't ask for them again; one read after it is right on its own", () => {
+  const key = Turn.turnKey("due", { playerId: "ann", after: 3 });
+  assert.equal(Turn.pickedSince("due", "c0", 1000), false);
+  const n = Turn.tap(key, "c0", "c12");
+  assert.equal(Turn.pickedSince("due", "c0", Date.now() + 5000), true, "still on its way");
+  Turn.settle(key, "c0", n, true);
+  assert.equal(Turn.pickedSince("due", "c0", 1000), true);
+  assert.equal(Turn.pickedSince("due", "c0", Date.now() + 5000), false);
+  assert.equal(Turn.pickedSince("another", "c0", 1000), false);
+  Turn.tap(Turn.turnKey("due", { playerId: "bo", after: 3 }), "c5", "c12", false);
+  assert.equal(Turn.pickedSince("due", "c5", 1000), false, "a friend's isn't yours");
+  Turn.tap(key, "c0", null);
+  assert.equal(Turn.pickedSince("due", "c0", 1000), false, "taken back");
+});
+
+test("a swap somebody came to make is what a tap's for, whoever else is out", () => {
+  const s = league({ through: 3, out: { 3: ["c0"] }, settings: { waiverWindows: { schedule: "every", every: 3, swaps: 1 } } });
+  const base = pickTurn(s, "ann", 3, T0);
+  const key = Turn.turnKey("k", base);
+  const at = () => Turn.withTaps(base, "k", read, "c1");
+  assert.equal(Turn.placeFor(at()).out.id, "c0", "with nothing said, whoever's out comes first");
+  assert.equal(Turn.placeFor(at(), null, "c1").out.id, "c1");
+  const to = Turn.tapOn(at(), "c11", null, "c1");
+  assert.deepEqual(to, { out: "c1", now: "c11" });
+  Turn.tap(key, to.out, to.now);
+  assert.deepEqual(Turn.placesAsked(at(), "c1").map((p) => p.now.id), ["c11"], "done, and c0's place still theirs to fill");
+  assert.deepEqual(Turn.placesLeft(at()).map((p) => p.out.id), ["c0"]);
+  assert.deepEqual(Turn.tapOn(at(), "c12", "c1", "c1"), { out: "c1", now: "c12" }, "another tap changes the swap, never c0's");
+});
+
 test("by when, in a clock or in the episode you'd watch, and for a friend by name", () => {
   const words = { episode: "Episode", ep: "Ep", names: null };
   assert.deepEqual(Turn.whenOf({ from: 6, until: null, watch: true }, words), { by: "before you watch Episode 6", until: "you watch Episode 6", from: "Episode 6" });

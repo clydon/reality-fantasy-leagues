@@ -264,8 +264,9 @@ export interface UpNext {
 export interface Move {
   kind: string;
   text: string;
-  /** "pickup": who left, whose place it is to fill (a castaway's id). */
+  /** "pickup": who left, whose place it is to fill (a castaway's id). `drops`: all of them, where it's as you go. */
   drop?: string;
+  drops?: string[];
   /** "pickup" in a game that replaces as you go: a tap and it's done. `watch`: it closes as you start watching `episode`, whatever `deadline` says. */
   asYouGo?: boolean;
   watch?: boolean;

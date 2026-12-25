@@ -10,6 +10,8 @@ export interface Tapped {
   now: string | null;
   at: number;
   n: number;
+  /** Your own team's, not one you picked for a friend. */
+  mine: boolean;
 }
 type Taps = Map<string, Tapped>;
 
@@ -27,9 +29,9 @@ export const turnKey = (leagueId: string, t: Pick<PickTurn, "playerId" | "after"
 
 let n = 0;
 /** Tapped: drawn at once. Its number, for settling it. */
-export function tap(key: string, out: string, now: string | null): number {
+export function tap(key: string, out: string, now: string | null, mine = true): number {
   const of = all.get(key) ?? new Map<string, Tapped>();
-  all.set(key, of.set(out, { now, at: Infinity, n: ++n }));
+  all.set(key, of.set(out, { now, at: Infinity, n: ++n, mine }));
   said();
   return n;
 }
@@ -42,6 +44,10 @@ export function settle(key: string, out: string, which: number, ok: boolean) {
   else of.delete(out);
   said();
 }
+
+/** Whether somebody's been picked for `out` on your own team here since `read`: a list of what's due read before that still asks for it. */
+export const pickedSince = (leagueId: string, out: string, read: number): boolean =>
+  [...all].some(([key, of]) => key.startsWith(`${leagueId}:`) && !!of.get(out)?.now && !!of.get(out)?.mine && of.get(out)!.at > read);
 
 /** The turn with what's been tapped since `read` (when it came from the server) laid over it. */
 export function withTaps(t: PickTurn, leagueId: string, read: number, swap?: string): PickTurn {
@@ -72,8 +78,14 @@ export function withTaps(t: PickTurn, leagueId: string, read: number, swap?: str
 export const placesLeft = (t: PickTurn) => t.places.filter((p) => !p.now);
 export const placesIn = (t: PickTurn) => t.places.filter((p) => p.now);
 
-/** The place a tap on a face is for: the first still empty; with none, the one filled last changes. */
-export const placeFor = (t: PickTurn, last?: string | null): PickPlace | null => placesLeft(t)[0] ?? t.places.find((p) => p.out.id === last) ?? t.places.at(-1) ?? null;
+/** The places a sheet's about: the one that's being swapped, where that's what they came to do (whoever's out waits their turn), else all of them. */
+export const placesAsked = (t: PickTurn, swap?: string): PickPlace[] => (swap ? t.places.filter((p) => p.out.id === swap) : t.places);
+
+/** The place a tap on a face is for: the first still empty; with none, the one filled last changes. A swap's own, where that's what they came to do. */
+export const placeFor = (t: PickTurn, last?: string | null, swap?: string): PickPlace | null => {
+  const of = placesAsked(t, swap);
+  return of.find((p) => !p.now) ?? of.find((p) => p.out.id === last) ?? of.at(-1) ?? null;
+};
 
 /** Everybody who could come in for `out`, and whoever's already in somewhere: all of them, but where money or what a team needs says who. */
 export function freeFor(t: PickTurn, out: string | null | undefined): PickFace[] {
@@ -95,10 +107,10 @@ export function ifNotOf(t: PickTurn): PickFace | null {
 }
 
 /** What a tap on a face does: whose place, and who's in it now (null: they were tapped again, so they go back). */
-export function tapOn(t: PickTurn, id: string, last?: string | null): { out: string; now: string | null } | null {
+export function tapOn(t: PickTurn, id: string, last?: string | null, swap?: string): { out: string; now: string | null } | null {
   const has = t.places.find((p) => p.now?.id === id);
   if (has) return { out: has.out.id, now: null };
-  const to = placeFor(t, last);
+  const to = placeFor(t, last, swap);
   return to ? { out: to.out.id, now: id } : null;
 }
 

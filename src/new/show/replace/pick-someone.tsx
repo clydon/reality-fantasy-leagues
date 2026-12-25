@@ -87,14 +87,15 @@ export interface PickProps {
   when: When;
   /** Picking for a friend: their name. */
   whose?: string;
+  /** How many of the places it's about are still to fill, where that isn't all of them (a swap: turn.ts placesAsked). */
+  left?: number;
   /** Whose place a tap is for (turn.ts placeFor). */
   slot: string | null;
   onTap: (id: string) => void;
 }
 
 /** Your team with the gap in it, and everybody who could fill it. */
-export function PickBody({ turn, seasonId, leagueId, whose, slot, onTap }: PickProps) {
-  const left = placesLeft(turn).length;
+export function PickBody({ turn, left = placesLeft(turn).length, seasonId, leagueId, whose, slot, onTap }: PickProps) {
   const chosen = placesIn(turn).map((p) => p.now!.id);
   const free = freeFor(turn, slot);
   return (

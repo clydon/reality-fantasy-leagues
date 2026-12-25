@@ -380,7 +380,8 @@ function invariants(session, document, before, record, step, inject, known = new
           // (Prices or needs can leave somebody free whom the seat couldn't have.)
           if (paced && a.type === 'reveal' && !S0.BudgetLogic.priced(st) && !S0.CompositionLogic.config(st)) {
             const through = world.marks.find(m => m.personId === a.personId)?.through ?? 0, seat = st.players.some(p => p.id === a.personId);
-            if (seat && through > 0 && A.window(st, a.personId, through, Date.parse(snap.clock)) && A.open(S0.GhostLogic.viewFor(st, a.personId, through - 1), a.personId, through - 1).count) fail(a.personId + ' moved on to episode ' + through + ' with a place still empty');
+            // (Before the game's own first episode there's nothing to have filled: a place that was empty then is asked about once it's been played.)
+            if (seat && through > (S0.GhostLogic.startFor(st, a.personId) ?? 1) && A.window(st, a.personId, through, Date.parse(snap.clock)) && A.open(S0.GhostLogic.viewFor(st, a.personId, through - 1), a.personId, through - 1).count) fail(a.personId + ' moved on to episode ' + through + ' with a place still empty');
           }
         }
       }
