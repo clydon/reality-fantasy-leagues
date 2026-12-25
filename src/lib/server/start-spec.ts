@@ -10,6 +10,8 @@ import type { SpecContext } from "@/lib/game/game-spec/index.js";
 import type { Pack } from "@/lib/game/game-words/index.js";
 import { spanName } from "@/lib/game/spans";
 import { gameFingerprint } from "@/lib/game/game-rules";
+import { applyPoints } from "@/lib/game/scoring-sets";
+import type { StartBoard } from "@/lib/game/start-board";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { recordChange } from "./change-log";
 import { firstMoveOf, makeFirstMove } from "./first-move";
@@ -31,12 +33,15 @@ import { copyOf } from "./ours";
 import { addOwnMoments, ownMomentsOf } from "./own-moments";
 import { suggestedMoments, type SuggestedMoment } from "./suggested-moments";
 import { leaguePhases, scheduleOf, settleIn } from "./phase-starts";
+import { savedSets } from "./point-sets";
+import { startBoard } from "./start-board";
 import { queueSeasonBingo } from "./desk-research";
 import { madeGames, type MadeGame } from "./made-games";
 import { notifyGameStarted } from "./push-events";
 import { inRequest, wrote } from "./request-once";
 import { sportsGameNames } from "./sports/game-names";
 import { seenTo } from "./sports/places";
+import { seasonHeaders } from "./show-space";
 import { applyPace, couchGamesOn, gameName, linkIn, locksByGame, paceAsked, startOptions, watchersOf, type StartOptions } from "./start-game";
 
 // Start a game, the wizard (docs/PLAN-start-a-game-gpt.md U1; U0's settled board "B, settled"). The sheet rolls, checks and words
@@ -49,7 +54,8 @@ import { applyPace, couchGamesOn, gameName, linkIn, locksByGame, paceAsked, star
 //                                                   known, and the asks of our bot left today
 //   POST /api/seasons/[id]/start?couch=  { spec, name?, tell?, bots?, level?, late?, made?, own? }   Start from a spec (own: your
 //                                        own moments, [{ label, counted, points }], onto the couch's copy: own-moments.ts;
-//                                        first: the maker's first move, { people } or { answers }, made with the game: first-move.ts)
+//                                        first: the maker's first move, { people } or { answers }, made with the game: first-move.ts;
+//                                        points: { set: "saved:<id>" }, points somebody saved with a name: the game's on them by it)
 //   POST /api/seasons/[id]/start?couch=  { undo: leagueId }                                     the 10-second Undo
 //
 // Start it tells the couch (only those who watch the show or play it there: U1's note) after a 10-second hold: the push waits in
@@ -78,6 +84,8 @@ export interface WizardPage {
    *  else null (a league's slate, a matchup's own two teams); `filling` while its players are still being fetched (a season just added:
    *  nobody to count yet, so the sheet reads it again). Null on a show. */
   scope: { team: string | null; filling: boolean } | null;
+  /** What the season and the couch give the block a game's made on, before there's a game (lib/game/start-board.ts). */
+  board: StartBoard;
 }
 
 export type WizardOptions = StartOptions & {
@@ -99,7 +107,9 @@ export async function wizardOptions(user: SessionUser, seasonId: string, couchId
   const scope = pack.kind === "sport" ? { team: teams && teams.length === 1 ? teams[0] : null, filling: !(Array.isArray(ctx.poolOf) && ctx.poolOf.length) } : null;
   const listed = Math.max(0, ...opts.starts.map((e) => e.number));
   const last = pack.episodes.total ?? (listed >= opts.from ? listed : null);
-  return { ...opts, wizard: { page: { ctx, pack }, last, asksLeft: asks.left, tells: tells.length, made, scope, suggested }, againSpec: opts.again ? await againSpecOf(opts.again.leagueId, opts.again.questions, await seenThrough(user.id, seasonId)) : null };
+  const page = { ctx, pack };
+  const board = await startBoard(user, seasonId, { opts, page, told: tells });
+  return { ...opts, wizard: { page, last, asksLeft: asks.left, tells: tells.length, made, scope, suggested, board }, againSpec: opts.again ? await againSpecOf(opts.again.leagueId, opts.again.questions, await seenThrough(user.id, seasonId)) : null };
 }
 
 /** Play it again's game as its rules: the league's spec (StateLogic.gameOf), its span left for the sheet to set on this season. */
@@ -193,7 +203,7 @@ export function startFromSpec(
   return inRequest(() => startOn(user, seasonId, couchId, body, now, o));
 }
 
-type StartBody = { spec?: unknown; name?: unknown; typed?: unknown; tell?: unknown; bots?: unknown; level?: unknown; late?: unknown; made?: unknown; pace?: unknown; timing?: unknown; at?: unknown; another?: unknown; own?: unknown; first?: unknown };
+type StartBody = { spec?: unknown; name?: unknown; typed?: unknown; tell?: unknown; bots?: unknown; level?: unknown; late?: unknown; made?: unknown; pace?: unknown; timing?: unknown; at?: unknown; another?: unknown; own?: unknown; first?: unknown; points?: unknown };
 
 async function startOn(user: SessionUser, seasonId: string, couchId: string | null, body: StartBody, now: Date, o: { origin?: string; bot?: string; providers?: SportsProvider[]; came?: boolean }): Promise<SpecStarted> {
   if (!isObj(body.spec)) throw new HttpError(400, "spec: the game to start");
@@ -316,6 +326,9 @@ async function startOn(user: SessionUser, seasonId: string, couchId: string | nu
   const [label, copy] = await about;
   const read = await reading;
   if (!read?.row) throw new HttpError(404, "Season not found");
+  const setId = isObj(body.points) && typeof body.points.set === "string" && !staged ? (/^saved:(.+)$/.exec(body.points.set)?.[1] ?? null) : null;
+  const named = setId ? ((await savedSets({ showId: (await seasonHeaders([seasonId])).get(seasonId)?.show.id ?? null, couchId: couch }, user.id)).find((x) => x.id === setId) ?? null) : null;
+  if (setId && !named) throw new HttpError(409, "Those points have gone since: pick another set");
   // A one-episode game says its episode (start-game.ts gameName: Round 3's archive reads a game's kind from its name).
   // (`typed`: the person typed the name, sent as typed: true. The sheet sends its base's name on every start and has no field to type
   // one yet, so a sent name alone isn't typed: the branch review, 2026-11-19.)
@@ -364,6 +377,9 @@ async function startOn(user: SessionUser, seasonId: string, couchId: string | nu
       // Playing it follows it (a sport's season is added unfollowed by Start a game: sports/find.ts addGames, follow: false).
       await client.query("INSERT INTO show_follows (user_id, season_id) VALUES ($1, $2) ON CONFLICT (user_id, season_id) DO NOTHING", [user.id, seasonId]);
       refused(StateLogic.setGame(s, spec as never, { ctx }), 409);
+      // Points somebody saved with a name: the numbers as they're kept, and the game's on them by that name (point-sets.ts).
+      const set = named && applyPoints(s, { set: `saved:${named.id}`, points: {} }, named);
+      if (set) throw new HttpError(409, set);
       // The setup card's sentence, kept for the game page's title card (B1): what its maker read at Start.
       if (made && typeof made.about === "string" && made.about.trim() && made.unchanged === true) {
         const st = s.settings as unknown as { about?: string; aboutOf?: string };

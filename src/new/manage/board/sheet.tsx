@@ -93,6 +93,9 @@ export function PartBody({ id, b, se, facts, page, open, airs = null, onTap, onC
   const can = rest.filter(canPut);
   const set = rest.filter((x) => !canPut(x) && !said.includes(leverKey(x)) && valueOf(x, words));
 
+  // Everything that scores, open under the six of them; and which six: the ones there were when it was opened, each where it was whatever its number's put to.
+  const [every, setEvery] = useState(false);
+  const [six] = useState(() => (worth ? mostOf(worth).map((x) => x.id) : null));
   // What a tap on one moved on another: it's lit for a moment, so nothing changes unseen.
   const [lit, setLit] = useState<Lit>({ n: 0, on: {} });
   const tap = (t: Tap) => {
@@ -147,8 +150,8 @@ export function PartBody({ id, b, se, facts, page, open, airs = null, onTap, onC
       {longs && <Long {...part} se={se} facts={facts} />}
       {stats && <Stats rows={stats} />}
       {worth && sport && levers}
-      {worth && sets && <Sets s={sets} />}
-      {worth && <Worth things={mostOf(worth)} all={worth.all} onAll={onAllPoints} rest={facts.table} />}
+      {worth && sets && <Sets s={sets} onOwn={() => setEvery(true)} />}
+      {worth && <Worth things={mostOf(sport ? worth : { ...worth, six: worth.six ?? six ?? undefined })} all={worth.all} onAll={onAllPoints} rest={facts.table} each={sets?.each ? { rows: worth.things, set: sets.each } : null} open={every} onOpen={setEvery} />}
       {!(worth && sport) && levers}
       {asks && bank && page1 && <div className="mt-2"><Questions {...part} at={one} onAt={onOne} /></div>}
       {takes.length > 0 && <TakeOut onClick={() => (tap({ take: takes }), onClose())} />}

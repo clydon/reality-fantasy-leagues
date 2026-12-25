@@ -220,25 +220,24 @@ export function Outs({ b, pg, open, tap, facts }: Part & { facts: BoardFacts }) 
 /** The ways the one that's on can stand, by what they do: open or shut before it airs; once it has, the game's own rule, open to everybody, or shut for everybody. */
 const lockWays = (lock: NonNullable<BoardRun["lock"]>, sport: boolean): [LockState, string][] =>
   !lock.aired ? [["auto", "Open"], ["locked", "Shut now"]] : sport ? [] : lock.late ? [["auto", "Till they watch"], ["open", "Open to all"], ["locked", "Shut"]] : [["auto", "Shut"], ["open", "Open to all"]];
-/** Each as they watch, or everybody as it airs; and the one that's on now, by hand. */
+type Pace = BoardRun["pace"];
+/** Whenever you get to it (each of you somewhere of their own on the season), as each of you watches, or everybody as it airs; and the one that's on now, by hand. */
 export function Due({ b, open, tap, airs, help }: Part & { /** When it airs ("8 PM"). */ airs: string | null }) {
   const { p, sport, words } = useBoard();
   const { pace, lock } = b.run;
+  const you = p.people[0] ?? null;
+  const PACES: Record<Pace, [says: string, art: ReactNode]> = {
+    own: ["At your pace", <span key="own" className="flex h-12 w-[84px] flex-col justify-center gap-1 pt-1">{([[you, 72], [null, 28]] as const).map(([who, far]) => <span key={far} className="flex items-center"><i className="h-[4px] rounded-l bg-foreground/35" style={{ width: `${far}%` }} /><Person who={who} size={20} /></span>)}</span>],
+    live: ["When you watch", <span key="live" className="flex h-12 items-center gap-2 pt-1"><Person who={you} size={34} /><Tv className="size-9" strokeWidth={1.75} aria-hidden /></span>],
+    strict: ["When it airs", <span key="strict" className="flex h-12 items-center pt-1">{airs ? <Num size={34}>{airs}</Num> : <Clock className="size-9" strokeWidth={1.75} aria-hidden />}</span>],
+  };
+  const paces = (heldTo(open, "pace")?.only as Pace[] | undefined) ?? ["live", "strict"];
   const why = help && lock ? whyOf("byhand", lock.state, words) : null;
   const ways = lock ? lockWays(lock, sport) : [];
   return (
     <>
       {!sport && isOpen(open, "pace") && (
-        <Picks
-          name="When it’s due"
-          data="pace"
-          on={pace === "own" ? undefined : pace}
-          onPick={(v) => tap({ run: ["pace", v] })}
-          options={[
-            { v: "live" as const, data: "live", says: <b className="text-row font-bold">When you watch</b>, art: <span className="flex h-12 items-center gap-2 pt-1"><Person who={p.people[0] ?? null} size={34} /><Tv className="size-9" strokeWidth={1.75} aria-hidden /></span> },
-            { v: "strict" as const, data: "strict", says: <b className="text-row font-bold">When it airs</b>, art: <span className="flex h-12 items-center pt-1">{airs ? <Num size={34}>{airs}</Num> : <Clock className="size-9" strokeWidth={1.75} aria-hidden />}</span> },
-          ]}
-        />
+        <Picks name="When it’s due" data="pace" on={pace} onPick={(v) => tap({ run: ["pace", v] })} options={paces.map((v) => ({ v, data: v, says: <b className={`text-center font-bold leading-tight ${paces.length > 2 ? "text-body-small" : "text-row"}`}>{PACES[v][0]}</b>, art: PACES[v][1] }))} />
       )}
       {lock && isOpen(open, "byhand") && ways.length > 1 && (
         <Levers className="mt-2">

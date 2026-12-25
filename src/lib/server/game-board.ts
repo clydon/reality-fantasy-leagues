@@ -282,7 +282,7 @@ function waiverDay(view: LeagueState, tz = "America/New_York"): string | null {
   return at ? new Date(at).toLocaleDateString("en-US", { weekday: "short", timeZone: tz }) : null;
 }
 /** Each sport's waivers close by its own hours, as it was made. */
-const usualWaivers = (league: string): Record<string, unknown> => {
+export const usualWaivers = (league: string): Record<string, unknown> => {
   const hours = defaultsFor(sportOf(league)?.id ?? "", league.split("/").pop())?.waivers?.hours;
   return hours ? { "waivers.hours": hours } : {};
 };
@@ -357,7 +357,7 @@ async function stagesOf(s: LeagueState, seat: string | null, mark: number | null
 /** How long the colours of a match are waited for: it's drawn without them sooner than it's late. */
 const COLOURS_MS = 300;
 /** One of the games a week of them is about (the next to start), and how many there are. */
-async function weekOf(seasonId: string, league: string, providers = sportsProviders()): Promise<{ match: BoardPictures["match"]; games: number } | null> {
+export async function weekOf(seasonId: string, league: string, providers = sportsProviders()): Promise<{ match: BoardPictures["match"]; games: number } | null> {
   const { rows } = await pool.query<{ teams: { id: string; name: string; abbreviation: string | null; home?: boolean | null }[] | null; n: number }>(
     `WITH at AS (SELECT COALESCE(min(episode) FILTER (WHERE starts_at > now()), max(episode)) AS episode FROM season_events WHERE season_id = $1)
      SELECT COALESCE(f.teams, e.teams) AS teams, (count(*) OVER ())::int AS n FROM season_events e JOIN at ON at.episode = e.episode
@@ -408,7 +408,7 @@ export function openOf(s: LeagueState, o: OpenWith): Open {
   if (lineup && s.settings.bestBall !== true) open.hidden = true;
   // Teams nobody shares, at your own pace: whoever's in when the draft starts is who's in. Played together, anybody walks in till then (joinMode), and somebody lets them in after.
   if (!G.draftsTogether(s)) open["join.join"] = { only: [...(G.sharedJoin(s) || !drafted ? ["open"] : []), "ask", "locked"] };
-  if (!o.sport && !o.stage && G.pace(s) !== "own") open.pace = true;
+  if (!o.sport && !o.stage && G.pace(s) !== "own") open.pace = { only: ["live", "strict"] };
   // One game of a sport is that game: it ends at the final, so a season is never cut down to one (there'd be no way back). A game in stages runs from its first stage to its last.
   const one = (o.sport && o.span.from !== null && o.span.from === o.span.to) || StateLogic.StageLogic.on(s);
   const ends: Edge[] = o.span.from === null || one ? [] : [...o.span.ends.filter((n) => !o.sport || n !== o.span.from), ...o.span.endPhases.map((p) => ({ phase: p.id })), null];

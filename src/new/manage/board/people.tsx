@@ -30,7 +30,7 @@ export function WhosHere({ seats, joins, onOpen, onPerson, acts = () => true, on
       </h2>
       <div className="grid grid-cols-6 gap-x-1 gap-y-3 rounded-[4px] bg-card p-3 max-[359px]:grid-cols-5">
         {shown.map((s) => {
-          const note = s.due ? "Not in yet" : s.role ? ROLE[s.role] : s.level ? LEVEL_WORDS[s.level] : null;
+          const note = s.due ? "Not in yet" : s.asked ? "Asked" : s.role ? ROLE[s.role] : s.level ? LEVEL_WORDS[s.level] : null;
           const inside = (
             <>
               <Person who={s} size={44} ring={!!s.you} out={!!s.out} />

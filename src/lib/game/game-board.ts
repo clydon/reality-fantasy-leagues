@@ -125,6 +125,8 @@ export interface BoardSeat extends BoardPerson {
   role?: "runs" | "helps";
   /** Theirs isn't in for the one that's next: only whoever runs it is told. */
   due?: true;
+  /** They'll hear of it once it's started, and come in themselves: it's nobody's game yet. */
+  asked?: true;
   level?: BotLevel;
 }
 /**

@@ -29,7 +29,7 @@ export type Tap =
   /** The questions it asks, of its own and what this season could ask, by id. */
   | { asked: readonly string[] }
   | { span: { from?: Edge; to?: Edge } }
-  | { run: readonly ["pace", "live" | "strict"] | readonly ["lock", LockState] | readonly ["hidden", boolean] };
+  | { run: readonly ["pace", "own" | "live" | "strict"] | readonly ["lock", LockState] | readonly ["hidden", boolean] };
 
 /** How a game's run, which isn't what it is: nothing here is in the catalogue. */
 export interface BoardRun {

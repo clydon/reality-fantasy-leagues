@@ -24,6 +24,7 @@ import { FAR, GAMES, NFL, nightDraft, PAGES, SHOW, TONIGHT, type LabGame } from 
 import { COUCH, Lab, TEAMS, You, type World } from "./kit";
 import { factsOf, picturesOf, seatsOf } from "./made";
 import { CardUp, Deck, Dial, Wall } from "./picker";
+import { MakeOne } from "./make";
 import { kindsFor, StartOne, StartWall } from "./start";
 
 // ---------- a game's settings page ----------
@@ -201,6 +202,9 @@ export const FRAMES: Record<string, F> = {
   "start-nfl-week": ({ world }) => <StartWall world={world} sport len="week" />,
   "start-nfl-game": ({ world }) => <StartWall world={world} sport len="game" />,
   ...Object.fromEntries(["outlast", "h2h", "bank", "lives", "traitors", "sheet", "cap", "coop", "seasonpred", "hat"].map((id) => [`start-${id}`, ({ world }: { world: World }) => <StartOne world={world} k={kindsFor(false, "all").kinds.find((k) => k.id === id)!} len="all" live />])),
+  ...Object.fromEntries(["fantasy", "outlast", "h2h", "bank", "lives", "sheet", "redraft"].map((id) => [`make-${id}`, ({ world }: { world: World }) => <MakeOne world={world} k={kindsFor(false, "all").kinds.find((k) => k.id === id)!} len="all" />])),
+  "make-sp-league": ({ world }) => <MakeOne world={world} sport k={kindsFor(true, "season").kinds.find((k) => k.id === "sp-league")!} len="season" />,
+  "make-sp-draft": ({ world }) => <MakeOne world={world} sport k={kindsFor(true, "game").kinds.find((k) => k.id === "sp-game-draft")!} len="game" />,
   "start-open": ({ world }) => <StartOne world={world} k={kindsFor(false, "all").kinds.find((k) => k.id === "outlast")!} len="all" open="team" />,
   "start-night-draft": ({ world }) => <StartOne world={world} k={kindsFor(false, "one").kinds.find((k) => k.id === "draft")!} len="one" live />,
   "start-sp-league": ({ world }) => <StartOne world={world} sport k={kindsFor(true, "season").kinds.find((k) => k.id === "sp-league")!} len="season" live />,
