@@ -52,9 +52,10 @@ import { openSports, useLeagueWeek } from "../../sports/sheets";
 import { eastDay } from "@/lib/sports/hold";
 import { usualLen } from "./parts";
 import { picksPlayers, sayWhose, scoped, tooSmall, whoseOf, whosePossessive, whoseWords } from "./whose";
-import { PickFrom, Positions, WhatScores, withTeams } from "./your-way";
+import { FewCounts, PickFrom, Positions, WhatScores, withTeams } from "./your-way";
 import { needCounts, needPositions, positionWords, statGameOf } from "@/lib/sports/your-way";
 import { countsOf, countsSaid } from "@/lib/sports/fantasy";
+import { addsUp } from "@/lib/sports/few-counts";
 import { POINTS_NAMES } from "@/lib/game/scoring-worth";
 import { sportOf } from "@/lib/sports";
 import { failWords, secondTap } from "../../ui/busy";
@@ -1150,6 +1151,8 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
       const ask = say(String(q.ask ?? ""), input.nouns, true);
       if (q.answer === "overUnder" && typeof q.line === "number") return `${when}, everyone calls it: ${ask.replace(/:\s*over or under.*$/i, "").replace(/\?$/, "").replace(/^./, (c) => c.toLowerCase())}, over or under ${q.line}${q.unit ? ` ${q.unit}` : ""}. ${stretch}`;
       const kind = kindOfQuestion(q).word;
+      // People whose stats add up (Pick a few): what they do is the score, no points for a right one.
+      if (addsUp(q)) return `${when === "Once" ? "Before it starts" : when}, ${ask.replace(/^./, (c) => c.toLowerCase())}. ${stretch}`;
       return `${when}, everyone answers: ${ask} ${kind === "Who" ? `A ${input.nouns.person}` : kind}, worth ${Number(q.points ?? 0)}. ${stretch}`;
     }
     // Round e3x: a sport's draft on one game says the game its three choices made (e3x-first-view.md R4): "Everyone drafts 2 Patriots:
@@ -1687,9 +1690,9 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
           onOwnWhat={(w) => setGame(ownWhatGame(gm, game, i, w, pg))}
           onAsk={(m) => setGame(askedAgain(gm, game, i, pg, m))}
         />
-        <Group data="question-more" className="mt-[22px]">
+        {!addsUp(q) && <Group data="question-more" className="mt-[22px]">
           <Row control data="worth" label="Worth" sub="Points for a right answer" value={<Stepper data="q-worth" label="Worth" value={Number(q.points ?? 0)} min={0} max={10} unit={Number(q.points) === 1 ? "point" : "points"} onSet={(v) => change("play", gm.setQuestion(game.spec, i, "points", Math.round(v), pg))} />} />
-        </Group>
+        </Group>}
         {list.length > 1 && (
           <button
             type="button"
@@ -2283,7 +2286,7 @@ function BaseBody(p: {
   // A lineup (starters and a bench, not best ball or every one counting) has starters to hide (schema.js: extras.hideStarters).
   const hideable = kind === "draft" && !!game.spec.count && typeof game.spec.count === "object" && "start" in (game.spec.count as object);
   const hidden = !!(game.spec.extras as { hideStarters?: boolean } | undefined)?.hideStarters;
-  const worth = one ? Number(one.points ?? 0) : null;
+  const worth = one && !addsUp(one) ? Number(one.points ?? 0) : null;
   // The episodes a question can be asked in (its span), drawn under Asked.
   const spanEps = spanEpisodes(game.span, input);
   // Alone (Just me): your own word stands (decision 27).
@@ -2403,7 +2406,7 @@ function BaseBody(p: {
       rows: [
         setting("compete"),
         shown("scoring") && setting("scoring"),
-        one && !bank && !p.top && (
+        worth !== null && !bank && !p.top && (
           <Row
             key="worth"
             control
@@ -2517,6 +2520,7 @@ function BaseBody(p: {
           {/* Round e3x (e3x-first-view.md R1): a sport's draft says its three choices first, in the order people say them (whose,
               then what scores, then positions, which follow from it), the team after them. */}
           {kind === "draft" && statsPart && league && <WhatScores gm={gm} spec={game.spec} pg={pgB} league={league} onSpec={setScoring} own={ownPoints} setOwn={setOwnPoints} first={!!whose} />}
+          {kind === "questions" && league && <FewCounts gm={gm} spec={game.spec} pg={pgB} onSpec={setYourWay} />}
           {kind === "draft" && statsPart && league && <Positions gm={gm} spec={game.spec} pg={pgB} league={league} onSpec={setYourWay} poolOf={poolOf} />}
           {kind === "draft" && <TeamPart gm={gm} spec={game.spec} pg={pgB} onSpec={(s) => setPlay(s)} oneGame={!!input.sport && input.total === 1} />}
           {statsPart && <StatColumns gm={gm} spec={game.spec} pg={pgB} onSpec={setScoring} />}

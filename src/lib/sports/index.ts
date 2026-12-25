@@ -305,7 +305,7 @@ export function eligibleFor(league: string, role: string | null | undefined, lis
  * the draws a bracket can be of. `league` as defaultsFor's (racing's F1); else the sport's own first. L8 part 1's engine items,
  * part 2: a team sport's season made of a league's playoffs (`playoffs`: a playoffs slate) has them as its one draw.
  */
-export function specContextOf(sport: AnySport, league?: string, o: { playoffs?: boolean } = {}): { stats: { key: string; label: string; place?: true }[]; categories: { key: string; label: string; better: "higher" | "lower"; rate?: true }[]; positions: { key: string; label: string }[]; formats: { key: string; label: string }[]; shape: "team" | "field" | "card"; periods: { word: string; plural: string; regulation: number }; draws?: { key: string; label: string }[]; sizes?: { starters: number; bench: number } } {
+export function specContextOf(sport: AnySport, league?: string, o: { playoffs?: boolean } = {}): { sport: string; stats: { key: string; label: string; place?: true }[]; categories: { key: string; label: string; better: "higher" | "lower"; rate?: true }[]; positions: { key: string; label: string }[]; formats: { key: string; label: string }[]; shape: "team" | "field" | "card"; periods: { word: string; plural: string; regulation: number }; draws?: { key: string; label: string }[]; sizes?: { starters: number; bench: number } } {
   const d = defaultsFor(sport.id, league ?? sport.leagues?.[0]);
   const positions = sport.groups.map((g) => ({ key: g.key, label: g.label }));
   // What a game's final says (L1 part 4b): a team game's sides have a total and a margin; a field and a card have a winner.
@@ -313,7 +313,7 @@ export function specContextOf(sport: AnySport, league?: string, o: { playoffs?: 
   const periods = { word: sport.periods.word, plural: sport.periods.plural, regulation: sport.periods.regulation };
   // A card whose bouts are in draws (tennis's: Tennis.draws) has its draws, the sport's positions (men's singles...), for a bracket.
   const draws = typeof (sport as { draws?: unknown }).draws === "function" ? sport.positions.map((p) => ({ key: p.key, label: p.label })) : sport instanceof TeamSport && o.playoffs ? [{ key: PLAYOFFS as string, label: "Playoffs" }] : null;
-  const ctx = { stats: sport.specStats(), categories: sport.specCategories(), positions, formats: sport.formats.map((n) => ({ key: String(n), label: `${n} ${sport.periods.plural}` })), shape, periods, ...(draws ? { draws } : {}) };
+  const ctx = { sport: sport.id, stats: sport.specStats(), categories: sport.specCategories(), positions, formats: sport.formats.map((n) => ({ key: String(n), label: `${n} ${sport.periods.plural}` })), shape, periods, ...(draws ? { draws } : {}) };
   return d ? { ...ctx, sizes: { starters: d.slots.lineup.reduce((n, s) => n + s.n, 0), bench: d.slots.bench } } : ctx;
 }
 export * from "./slate";

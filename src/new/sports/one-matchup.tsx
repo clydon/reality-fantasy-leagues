@@ -113,7 +113,7 @@ function Page({ show, seasonId, g, m, strip, week, league, event, title, d, dril
   const draft = !qs.length && !squares;
   const start = startWord(league);
   // What a draft counts ("Fantasy points, Half PPR"), over everyone's teams: before anybody has one, under what there is to do.
-  const counts = draft ? countsOf(league, g.scoring) : null;
+  const counts = countsOf(league, draft ? g.scoring : (qs.find((q) => q.settle?.by === "stat" && q.settle.take === "sum")?.settle as { points?: Record<string, number> } | undefined)?.points);
 
   const people = [...g.table].sort((a, b) => Number(b.you) - Number(a.you));
   const marks = people.map((r) => ({ userId: r.userId ?? r.playerId, name: r.name, you: r.you }));
@@ -128,7 +128,14 @@ function Page({ show, seasonId, g, m, strip, week, league, event, title, d, dril
   // Named players a stat settles: everyone's, their numbers so far, while the score is open to you.
   const named = qs.some((q) => q.answer === "person" && q.settle?.by === "stat");
   const several = rest.find((q) => q.answer === "person" && (q.pick ?? 1) > 1) ?? null;
-  const right = several && !held && several.verdict?.state === "known" ? several.verdict.right.map(String) : null;
+  // Pick a few: what each one's three do adds up, so nobody's right or wrong; each one's number, and the total, big.
+  const sum = several?.settle?.by === "stat" && several.settle.take === "sum" ? several.settle : null;
+  const settledNow = !held && several?.verdict?.state === "known" ? several.verdict : null;
+  // Closed, its list says it all: no question over it as well.
+  const addsUp = !!sum && several?.status === "closed" && several.verdict?.state !== "off";
+  const right = !sum && settledNow ? settledNow.right.map(String) : null;
+  const worthOf = (id: string): number | null => (!sum || held || !begun ? null : settledNow ? (settledNow.worth?.[id] ?? 0) : stats ? (stats[id]?.worth ?? 0) : null);
+  const totalOf = (ids: string[]): number | null => (!ids.length || worthOf(ids[0]) === null ? null : Math.round(ids.reduce((n, id) => n + (worthOf(id) ?? 0), 0) * 100) / 100);
   const counting = !held && begun && (g.through >= (g.from ?? 1) || g.early != null);
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ["new-design", "matchup-couch", mm.couchId, league, event] });
@@ -143,7 +150,16 @@ function Page({ show, seasonId, g, m, strip, week, league, event, title, d, dril
   // Several questions while it's on: how many each has right as it stands (one-matchup-asks.tsx winningNow).
   const tally = moment === "live" && !held && !bank && qs.length > 1 ? people.map((r) => ({ who: r.you ? "you" : r.name.split(" ")[0], n: qs.filter((q) => { const a = q.people.find((x) => x.playerId === r.playerId)?.answer; return a != null && winningNow(q, a, game, stats) === true; }).length })) : [];
   const ifNow = tally.length ? `${tally.map((t, i) => (i ? `${t.who} ${t.n}` : `${t.who} ${t.n} of ${qs.length}`)).join(", ")}` : null;
-  const ended = !held && !reveal && moment === "final" ? (week?.ended ?? null) : null;
+  const won = !held && !reveal && moment === "final" ? (week?.ended ?? null) : null;
+  // What they did added up: who won, and by how much, out of the two totals as they're written (80.8 to 80.2 is by 0.6).
+  const written = (n: number) => (Number.isInteger(n * 4) ? n : Math.round(n * 10) / 10);
+  const next = won && sum && won.winners.length === 1 ? g.table.filter((r) => r.playerId !== won.winners[0].playerId).map((r) => r.total) : [];
+  const margin = next.length ? Math.round((written(g.table.find((r) => r.playerId === won!.winners[0].playerId)?.total ?? 0) - written(Math.max(...next))) * 100) / 100 : 0;
+  const ended = won && margin > 0 ? { ...won, value: `${won.value ?? ""}, by ${num(margin)}`.replace(/^, /, "") } : won;
+  const picksOf = (playerId: string): string[] => {
+    const a = several?.people.find((x) => x.playerId === playerId)?.answer;
+    return Array.isArray(a) ? (a as unknown[]).filter((x): x is string => typeof x === "string") : [];
+  };
   // Everyone's answers or teams, in the table's order once it counts, yours first until then.
   const order = counting || ended ? g.table : people;
   const recordsHeld = hide && !begun;
@@ -173,7 +189,7 @@ function Page({ show, seasonId, g, m, strip, week, league, event, title, d, dril
           {pays}
         </p>
       )}
-      {counts && !drafted && (
+      {counts && !drafted && !(several && several.status === "closed") && (
         <p className="mt-1.5 px-4 text-center">
           <CountsLine counts={counts} />
         </p>
@@ -199,15 +215,19 @@ function Page({ show, seasonId, g, m, strip, week, league, event, title, d, dril
       {squares && <SquaresBoard g={g} seasonId={seasonId} league={league} />}
 
       {named && begun && !held && <NamedStatsOf league={league} event={event} couchId={mm.couchId} g={g} onStats={setStats} />}
-      {d && !bank && <OneAsks d={d} skip={headQ?.id ?? null} g={game} view={g} league={league} moment={moment} held={held || !!reveal} me={mm.meId} mineOf={mineOf} onAnswer={answer} stats={stats} projected={projected} onPlayer={(name) => drill.open({ kind: "cast", name })} />}
+      {d && !bank && <OneAsks d={d} skip={headQ?.id ?? (addsUp ? several!.id : null)} g={game} view={g} league={league} moment={moment} held={held || !!reveal} me={mm.meId} mineOf={mineOf} onAnswer={answer} stats={stats} projected={projected} onPlayer={(name) => drill.open({ kind: "cast", name })} />}
       {bank && !begun && g.you && <InPlaceQuestions seasonId={seasonId} g={g} onPlayer={(_, name) => drill.open({ kind: "cast", name })} />}
       {bank && begun && d && <EveryonesBets d={d} g={g} game={game} held={held || !!reveal} order={order} stats={stats} onOpen={person} />}
       {/* Several players each (Pick a few): everyone's, once they can't change. */}
+      {addsUp && <p className="mt-5 px-4">{counts ? <CountsLine counts={counts} /> : <b className="type-row">{several!.ask.replace(/^pick any \w+: their (.+) adds? up$/i, (_, what: string) => what.replace(/^./, (c) => c.toUpperCase()))}</b>}</p>}
       {several && several.status === "closed" && (
         <ul className="mx-4" data-one-everyone="picks">
-          {order.map((r) => {
-            const a = several.people.find((x) => x.playerId === r.playerId)?.answer;
-            const ids = Array.isArray(a) ? (a as unknown[]).filter((x): x is string => typeof x === "string") : [];
+          {(sum ? [...order].sort((a, b) => (totalOf(picksOf(b.playerId)) ?? 0) - (totalOf(picksOf(a.playerId)) ?? 0)) : order).map((r) => {
+            const ids = picksOf(r.playerId);
+            if (sum) {
+              const total = totalOf(ids);
+              return <PersonPicks key={r.playerId} who={{ id: r.userId ?? r.playerId, name: r.name.split(" ")[0], you: r.you }} picks={ids.map((id) => pickOf(several, g, id, null, worthOf(id) === null ? null : <b className="type-num text-detail text-foreground">{num(worthOf(id)!)}</b>))} sub={ids.length ? null : "No picks"} end={total === null ? null : <b data-one-total={total} className={`type-num flex-none ${r.you ? "text-num-lead" : "text-num"}`}>{num(total)}</b>} onOpen={person(r.playerId)} />;
+            }
             return <PersonPicks key={r.playerId} who={{ id: r.userId ?? r.playerId, name: r.name.split(" ")[0], you: r.you }} picks={ids.map((id) => pickOf(several, g, id, right, held ? null : (stats?.[id]?.line ?? null)))} sub={ids.length ? null : "No picks"} end={right && counting ? <b className="type-num flex-none text-num">{num(r.total)}</b> : null} onOpen={person(r.playerId)} />;
           })}
         </ul>

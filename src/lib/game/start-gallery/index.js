@@ -27,6 +27,7 @@ const Wallet = require('../wallet/index.js');
 /** A waiver feel's name, as Manage this game says it (settings Round 0's names; backstage-games.ts FEEL_NAMES). */
 const FEEL_NAMES = { casual: 'Relaxed', balanced: 'Standard', competitive: 'Strict' };
 const DATA = require('./bases.json');
+const Few = require('../../sports/few-counts.js');
 /** A moment's points as the maker's Scoring page steps them: halves, −20 to +20. */
 const { MOMENT_POINTS } = require('../moment-points.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
@@ -1700,12 +1701,41 @@ const QUESTION_CONTROLS = [
       void ways;
       return { ...q, ...(q.own ? {} : { ask: wayWords(q.ask, was && was.word, now && now.word) }), settle: now ? { ...settle, ways: [...now.exits] } : settle };
     } },
+  // The user, 2026-12-25: a sport's Pick a few adds up what your people do, by fantasy points or by one stat (sports/few-counts.js).
+  { id: 'counts', label: 'What counts', kind: 'segment', vocab: null, options: [], def: 'fantasy', more: false,
+    when: (q, pg) => addsUp(q) && !!fewSport(pg),
+    optionsFor: (pg, q) => [...Few.fewCounts(fewSport(pg)).map((c) => [c.id, c.label]), ...(Few.fewCountOf(fewSport(pg), q && q.settle && q.settle.points) ? [] : [['own', 'Your own']])],
+    read: (q, pg) => { const c = Few.fewCountOf(fewSport(pg), q.settle.points); return c ? c.id : 'own'; },
+    write: (q, v, pg) => {
+      const c = Few.fewCounts(fewSport(pg)).find((x) => x.id === v);
+      return c ? withTable(q, c, pg) : q;
+    } },
+  { id: 'catch', label: 'Scoring', kind: 'segment', vocab: null, options: Few.KINDS.map(([id, label]) => [id, label]), def: 'half', more: false,
+    when: (q, pg) => addsUp(q) && fewSport(pg) === 'football' && (Few.fewCountOf('football', q.settle.points) || {}).id === 'fantasy',
+    read: (q) => { const r = Number(q.settle.points.REC || 0); return (Few.KINDS.find(([, , n]) => n === r) || ['own'])[0]; },
+    write: (q, v) => {
+      const k = Few.KINDS.find(([id]) => id === v);
+      if (!k) return q;
+      const { REC, ...rest } = q.settle.points;
+      void REC;
+      return { ...q, settle: { ...q.settle, points: k[2] ? { ...rest, REC: k[2] } : rest } };
+    } },
   { id: 'line', label: 'The line', kind: 'stepper', vocab: null, range: [0.5, 9999.5], step: 1, def: 2.5, more: false,
     when: (q) => q.answer === 'overUnder' && typeof q.line === 'number',
     read: (q) => q.line,
     // Always a half, so nobody pushes: 5 is 5.5.
     write: (q, v) => ({ ...q, line: halfLine(v) }) },
 ];
+/** A question whose people's stats add up (a sport's Pick a few). */
+const addsUp = (q) => isObj(q) && isObj(q.settle) && q.settle.by === 'stat' && q.settle.take === 'sum' && isObj(q.settle.points);
+/** Which sport a page is, where it has a Pick a few: its context's (specContextOf). */
+const fewSport = (pg) => { const id = pg && pg.sport && pg.ctx && pg.ctx.sport; return id && Few.fewCounts(id).length ? id : null; };
+/** A question on another table of points, its own words after it. */
+function withTable(q, c, pg) {
+  const { byPosition, ...settle } = q.settle;
+  void byPosition;
+  return { ...q, ...(q.own ? {} : { ask: Few.fewAsk(fewSport(pg), c.points, q.pick || 1) }), settle: { ...settle, points: { ...c.points }, ...(c.byPosition ? { byPosition: clone(c.byPosition) } : {}) } };
+}
 /** The most an over/under's line goes to (yards, minutes: a season's total passing yards). */
 const MAX_LINE = 9999.5;
 /** A line as a half, at least 0.5 (B0: an over/under never ties). */
@@ -1733,6 +1763,7 @@ function whomWords(q, pg) {
  *  "Played an idol or advantage, by Kristin: over or under 0.5 times?", "How many times: Found an idol?". A question in its own
  *  words (`own`: B0's own question) keeps them. */
 function askWords(q, pg) {
+  if (addsUp(q) && !q.own && fewSport(pg)) return Few.fewAsk(fewSport(pg), q.settle.points, q.pick || 1);
   if (!counted(q) || q.own) return q.ask;
   const st = q.settle;
   const m = isVotes(q) ? null : ((pg && pg.moments) || []).find((x) => x.id === st.moment);
