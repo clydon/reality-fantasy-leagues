@@ -473,7 +473,7 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
         const rows = await page.$$eval(`${body} [data-people-table="points"] [data-person-row]`, (els) => els.map((e) => [e.dataset.personRow, Number(e.dataset.place), e.querySelector("[data-person-n]").textContent.trim(), e.innerText]));
         check(JSON.stringify(rows.map((r) => r.slice(0, 3))) === JSON.stringify(nowHub.rankings.all.map((r) => [r.name, r.place, String(r.total)])), "a row each, with its place and its points, as the hub says", JSON.stringify(rows));
         check(/Won 2 of 3 games/.test(rows.find((r) => r[0] === fixture.username("riley"))?.[3] ?? ""), "and each one's wins under their name: riley's 2 of 3", JSON.stringify(rows.map((r) => r[3])));
-        check(/Most games won\s*\S*riley/i.test(await text(`${body} [data-row="won"]`)), "who's won the most is on the page too, a tap from the shelf");
+        check(/won the most\s*\S*riley, 2 of 3/i.test(await text(`${body} [data-row="won"]`)), "who's won the most is on the page too, a tap from its own", await text(`${body} [data-row="won"]`));
         await page.locator(`${body} [data-person-row="${mine.name}"] button`).first().click();
         const behind = await page.$$eval(`${body} [data-person-behind] [data-points-kind]`, (els) => els.map((e) => Number(e.dataset.points)));
         check(behind.length > 0 && behind.reduce((a, b) => a + b, 0) === mine.total, `what's behind your number opens under it, and adds up to ${mine.total}`, JSON.stringify(behind));
