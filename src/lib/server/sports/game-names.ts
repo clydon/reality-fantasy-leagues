@@ -15,6 +15,11 @@ import { ask } from "../ask";
 // league's season (a slate: "Week 11") and a matchup's (its own two teams every game) keep their own words. A schedule is public: no
 // spoiler in a name.
 
+/** A day in the East, "Sat, Dec 26" and "12/26". One formatter each: made again for every game of every season named, they were 36 of the 43 ms a couch's
+ *  matchup cost each time it was asked for, every half minute somebody had one open (2026-12-24). */
+const DATE = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric" });
+const NUMBERS = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "numeric", day: "numeric" });
+
 type Side = { id?: unknown; name?: unknown; abbreviation?: unknown; home?: unknown };
 
 /** "Cincinnati Bengals" as people say it, "Bengals": the provider's short name for it, else its name's last word. By its league too: teams'
@@ -53,9 +58,9 @@ export async function sportsGameNames(seasonIds: string[], providers: SportsProv
   );
   const [{ rows: events }, { rows }] = await Promise.all([eventsRead, matchupsRead]);
   const dayLabel = (league: string, at: Date): GameLabel => {
-    const [day, date] = [namedDay(league, easternDay(at)), at.toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric" })];
+    const [day, date] = [namedDay(league, easternDay(at)), DATE.format(at)];
     const said = day ?? date;
-    return { long: said, short: said, tag: day ?? date.replace(/^\w+, /, ""), col: at.toLocaleDateString("en-US", { timeZone: "America/New_York", month: "numeric", day: "numeric" }) };
+    return { long: said, short: said, tag: day ?? date.replace(/^\w+, /, ""), col: NUMBERS.format(at) };
   };
   for (const e of events) out.set(e.season_id, { ...(out.get(e.season_id) ?? {}), [e.episode as number]: e.at ? dayLabel(e.league as string, new Date(e.at)) : eventLabel(e.name as string) });
   if (!rows.length) return out;
@@ -104,7 +109,7 @@ export async function sportsGameNames(seasonIds: string[], providers: SportsProv
       const round = playoff && typeof e.note === "string" && e.note.trim() ? e.note.replace(/\s*-\s*Game \d+$/i, "").trim() : null;
       // The league's own week (its regular season's: a playoff game says its round), else its date.
       const week = !playoff && at ? weekAt(weeks, easternDay(at))?.label : undefined;
-      const date = at ? at.toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric" }) : null;
+      const date = at ? DATE.format(at) : null;
       const when = round ?? week ?? date;
       names[e.episode as number] = {
         long: when ? `${pair}, ${when}` : pair,
