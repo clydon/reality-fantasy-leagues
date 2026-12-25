@@ -12,11 +12,11 @@ import { End } from "./end";
 import { scoreboard } from "./espn";
 import { Game, Landing } from "./game";
 import { KEPT, kept, keptCard } from "./kept";
-import { lastGame, lastRoom, newKey, played, readGame, readMe, writeMe, writeRoom, type Me } from "./keep";
+import { lastGame, lastRoom, newKey, wasInTonight, played, readGame, readMe, writeMe, writeRoom, type Me } from "./keep";
 import { anyone } from "./me";
 import { BASE } from "./base";
 import { sendWaiting } from "../lib/party";
-import { useHere } from "./here";
+import { useHere, useLastNight } from "./here";
 import { Bar } from "./parts";
 import { MeContext } from "./pet";
 import { LEAGUE } from "./sports";
@@ -257,7 +257,7 @@ export function App({ rooms }: { /** Where the rooms are, once they're open: scr
             ) : (
               <Coded
                 base={rooms}
-                here={!!here}
+                here={here?.id ?? null}
                 left={where.left}
                 me={me}
                 onMe={onMe}
@@ -279,7 +279,7 @@ export function App({ rooms }: { /** Where the rooms are, once they're open: scr
 }
 
 /** The door with the code first. */
-function Coded({ base, here, left, me, onMe, offer, onPlay, onJoin, onStart }: { base: string; /** Signed in. */ here: boolean; /** The room they've just come out of. */ left?: string; me: Me | null; onMe: (m: Me) => void; offer: Offer | null; onPlay: (c: Card) => void; onJoin: (code: string) => void; onStart: () => void }) {
+function Coded({ base, here, left, me, onMe, offer, onPlay, onJoin, onStart }: { base: string; /** Whoever's signed in. */ here: string | null; /** The room they've just come out of. */ left?: string; me: Me | null; onMe: (m: Me) => void; offer: Offer | null; onPlay: (c: Card) => void; onJoin: (code: string) => void; onStart: () => void }) {
   const { code, setCode, back, look } = useCode(base);
   useEffect(() => {
     const at = left ?? lettersIn();
@@ -288,10 +288,17 @@ function Coded({ base, here, left, me, onMe, offer, onPlay, onJoin, onStart }: {
     else setCode(at);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the address's own letters, once: after that they're whoever's typing
   }, []);
+  // Its letters find nobody once it's over, and whoever was in it still has its last page.
+  useEffect(() => {
+    if (look && "why" in look && look.why === "none" && wasInTonight(tidy(code), Date.now())) onJoin(tidy(code));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as it's known
+  }, [look]);
+  const last = useLastNight(here);
   return (
     <CodeDoor
       me={me}
-      here={here}
+      here={!!here}
+      last={last && { teams: last.teams.map((t) => t[0]).join(" at "), open: () => onJoin(last.letters) }}
       onMe={onMe}
       offer={offer}
       onPlay={onPlay}

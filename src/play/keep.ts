@@ -111,6 +111,8 @@ export const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(18)
 const held = new Map<string, KeptRoom>();
 /** Whether this phone's been in it. */
 export const wasIn = (code: string) => !!(held.get(code) ?? read<KeptRoom>(`room:${code}`))?.was;
+/** Whether it was in it tonight, though the room's shut since: its letters find nobody, and this phone's still got its place, or what came of it. */
+export const wasInTonight = (code: string, now: number) => ((k) => !!k?.was && now - k.at < 12 * 3_600_000)(held.get(code) ?? read<KeptRoom>(`room:${code}`));
 /** The room this phone was in tonight: whoever closes the page and opens /play again has no letters to hand. */
 export function lastRoom(now: number): string {
   const code = (read<string[]>("rooms") ?? [])[0] ?? "";

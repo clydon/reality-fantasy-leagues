@@ -132,6 +132,8 @@ export const writeTonight = (me: Here, x: { name: string; animal: string; colour
 
 export const readNight = (letters: string) => read<OnPhone>(nightKey(letters));
 export const nights = (): OnPhone[] => (read<string[]>(LIST) ?? []).flatMap((l) => readNight(l) ?? []);
+/** The last one that's over and hasn't been kept, for whoever has this phone now: the way back to it from the door. */
+export const lastNight = (me: string | null): Night | null => ((x) => (x && isOver(x.night) && !x.saved && !x.no && (x.for === null || x.for === me) ? x.night : null))(nights()[0]);
 /** What the server's been told of it, or would be. */
 export const sigOf = (n: Night) => JSON.stringify([n.end, n.score, n.people.map((p) => [p.name, p.points, p.place])]);
 export const isSaved = (x: OnPhone) => x.saved?.sig === sigOf(x.night);

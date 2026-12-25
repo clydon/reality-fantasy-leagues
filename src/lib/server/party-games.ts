@@ -83,7 +83,9 @@ export async function partyGames(user: SessionUser, league: string, event: strin
       }
     })
   );
-  return out.filter((g) => g !== null);
+  // What says the most first: a place, then who's playing for you, then a pick.
+  const says = (g: PartyGame) => (g.place ? 2 : 0) + (g.people.length ? 1 : 0);
+  return out.filter((g) => g !== null).sort((a, b) => says(b) - says(a));
 }
 
 /** Where you are in it, with how much, and the table; nothing before anybody has anything. */

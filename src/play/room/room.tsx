@@ -18,6 +18,9 @@ import { About, Btn, Code, CodeSheet, Note, Over, Say } from "./kit";
 import { gameLine, Lobby, WHY_TV } from "./lobby";
 import { HalfRowLine, HalfTile, roomFor } from "./half-card";
 import { KeepLine } from "./keep-line";
+import { Past } from "./past";
+import { useNight } from "../here";
+import { isOver } from "../../lib/party";
 import { leaving, useKeeping } from "./kept-night";
 import { CouchLine, usePartyGames } from "./couch-line";
 import { BehindSheet, Column, Goodnight, HostBar, NightSheet, type Tab } from "./night";
@@ -81,6 +84,7 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone }: { base: stri
     writeRoom(code, { asked: true });
   };
   useKeeping(g, now, seenAs, names);
+  const past = useNight(code);
   // Yours alone, and nothing of it goes down the link.
   const reached = g?.plays[g.plays.length - 1];
   const yours = usePartyGames(g && m ? { league: m.game.league, event: m.game.event, at: reachedAt(g.plays, Infinity, null) ?? m.game.starts - 1_000, sig: `${reached?.period}:${Object.values(reached?.score ?? {}).join("-")}`, over: g.finished && !g.stopped } : null);
@@ -99,6 +103,8 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone }: { base: stri
     if (inside) writeRoom(code, { was: true });
   }, [inside, code]);
   const teams = readRoom(code).game?.teams;
+  // The room's gone, and this phone has what came of it.
+  if (past && isOver(past.night) && (link.way === "over" || link.way === "none" || link.no?.why === "over")) return <Past n={past.night} onDoor={() => onDoor()} />;
   if (link.way === "elsewhere") return <Page teams={teams} title="You’re in on another tab" line="This phone’s place is open there." act="Play here instead" onAct={() => location.reload()} onDoor={onDoor} />;
   if (link.way === "over" || link.no?.why === "over") return <Page teams={teams} title="That one’s over" line="Ask for new letters, or start one of your own." more={<KeepLine code={code} me={seenAs} />} onDoor={onDoor} />;
   if (link.way === "none") return <Page title="Nobody has those letters" line="Check them with whoever sent them." more={<KeepLine code={code} me={seenAs} />} onDoor={onDoor} />;

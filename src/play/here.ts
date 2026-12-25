@@ -1,5 +1,5 @@
 import { useMemo, useSyncExternalStore } from "react";
-import { HERE, nightKey, onParty, readHere, readNight, type Here, type OnPhone } from "../lib/party";
+import { HERE, lastNight, nightKey, onParty, readHere, readNight, type Here, type Night, type OnPhone } from "../lib/party";
 
 const textAt = (key: string) => {
   try {
@@ -20,4 +20,9 @@ export function useHere(): Here | null {
 export function useNight(letters: string): OnPhone | null {
   const text = useText(nightKey(letters));
   return useMemo(() => (text ? readNight(letters) : null), [text, letters]);
+}
+/** A night that's over and hasn't been kept, on this phone (`me`: whoever's signed in). */
+export function useLastNight(me: string | null): Night | null {
+  const text = useSyncExternalStore(onParty, () => ((n) => (n ? JSON.stringify(n) : null))(lastNight(me)), () => null);
+  return useMemo(() => (text ? (JSON.parse(text) as Night) : null), [text]);
 }

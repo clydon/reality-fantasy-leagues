@@ -117,7 +117,7 @@ export function Door({ me, here = false, onMe, offer, onPlay }: { me: Me | null;
 
 /** The door once there are rooms (docs/design-round/guests-shape.md, "The door"): the code, your name, Play, in the order they're said to you. No
  *  code: what there is to play now, a room of your own, and the rest as it was. */
-export function CodeDoor({ me, here = false, onMe, offer, onPlay, code, onCode, look, onJoin, onStart }: { me: Me | null; /** Signed in. */ here?: boolean; onMe: (me: Me) => void; offer: Offer | null; onPlay: (c: Card) => void; code: string; onCode: (x: string) => void; look: Look | null; onJoin: () => void; onStart: () => void }) {
+export function CodeDoor({ me, here = false, last = null, onMe, offer, onPlay, code, onCode, look, onJoin, onStart }: { me: Me | null; /** Signed in. */ here?: boolean; /** A night that's over, and nobody's kept: back to its last page. */ last?: { teams: string; open: () => void } | null; onMe: (me: Me) => void; offer: Offer | null; onPlay: (c: Card) => void; code: string; onCode: (x: string) => void; look: Look | null; onJoin: () => void; onStart: () => void }) {
   const found = look && "found" in look ? look.found : null;
   const lead = offer?.lead ?? null;
   const live = lead?.mode === "live";
@@ -157,6 +157,15 @@ export function CodeDoor({ me, here = false, onMe, offer, onPlay, code, onCode, 
         </div>
       </form>
       <section data-no-code className="px-4 pb-[calc(20px+env(safe-area-inset-bottom,0px))] pt-7">
+        {last && (
+          <button type="button" data-last-night onClick={last.open} className="nd-press -mt-1 mb-6 flex min-h-[58px] w-full items-center justify-between rounded-[3px] bg-white/[.14] px-3.5 py-2 text-left focus-visible:outline-2 focus-visible:outline-white">
+            <span className="min-w-0">
+              <b className="block text-body font-bold">Your last party</b>
+              <span className="block truncate text-body-small text-white/85">{last.teams}</span>
+            </span>
+            <ChevronRight className="size-5 flex-none" aria-hidden />
+          </button>
+        )}
         <h2 className="gl-22 mb-2.5 font-bold">No code?</h2>
         <button type="button" data-lead={lead?.event ?? ""} data-bar="play" disabled={!lead} onClick={() => lead && onPlay(lead)} className="nd-press relative isolate flex min-h-[112px] w-full items-end justify-between overflow-hidden rounded-[3px] bg-[#1d2331] px-3.5 py-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
           {lead && (

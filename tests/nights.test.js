@@ -98,6 +98,19 @@ test("two rooms the same night are two nights; the same letters another week are
   party.writeHere(SAM);
   assert.equal(party.noteNight(night({ started: NOW - 1_000 })).for, SAM.id, "a new night, not the old one's owner");
 });
+test("a night that's over and not kept is the way back to it from the door, for whoever could keep it", () => {
+  fresh();
+  assert.equal(party.lastNight(null), null);
+  party.noteNight(night({ end: "left" }));
+  assert.equal(party.lastNight(null), null, "not one that's still going");
+  party.noteNight(night());
+  assert.equal(party.lastNight(null).letters, "KQRM");
+  assert.equal(party.lastNight(RILEY.id).letters, "KQRM", "nobody's, so Riley can say it was theirs");
+  party.change("KQRM", { for: SAM.id });
+  assert.equal(party.lastNight(RILEY.id), null, "Sam's isn't");
+  party.change("KQRM", { saved: { id: "n1", sig: "x" } });
+  assert.equal(party.lastNight(SAM.id), null, "nor one that's kept");
+});
 test("the server says they're signed out, or somebody else is in: the phone's word for who's here goes, and the night stays", async () => {
   for (const no of [{ status: 401, body: {} }, { status: 409, body: { why: "other" } }]) {
     fresh();

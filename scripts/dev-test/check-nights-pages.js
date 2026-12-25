@@ -152,7 +152,7 @@ const BEGAN = new Date();
       // By the page that asks: a party's, or the app's own.
       s.context.on("request", (x) => {
         const u = new URL(x.url());
-        if (u.origin === SITE && !PARTY.test(u.pathname)) s.app.push({ party: PARTY.test(new URL(x.frame().url() || SITE).pathname), method: x.method(), path: u.pathname });
+        if (u.origin === SITE && !PARTY.test(u.pathname)) s.app.push({ party: !x.isNavigationRequest() && PARTY.test(new URL(x.frame().url() || SITE).pathname), method: x.method(), path: u.pathname });
       });
       const hear = (p) =>
         p.on("websocket", (ws) => {
@@ -195,7 +195,9 @@ const BEGAN = new Date();
     /** Its address opened again, and in. */
     const reopen = async (p, code) => {
       await p.goto(`${SITE}/${code}`);
-      if (await there(p, '[data-door="found"]', 8_000)) await tap(p, '[data-bar="join"]');
+      // Straight in, where this phone was in it; the letters found, a tap.
+      await p.waitForSelector('[data-end],[data-door="found"]', { timeout: 40_000 }).catch(() => {});
+      if (await p.locator('[data-door="found"]').count()) await tap(p, '[data-bar="join"]');
       return there(p, "[data-end]", 40_000);
     };
     const start = async (p) => {
@@ -295,6 +297,7 @@ const BEGAN = new Date();
       await s.p.goto(`${SITE}/settings`);
       await s.p.locator('[data-row="parties"]').scrollIntoViewIfNeeded();
       await shot(s.p, "7-you");
+      await wait(1_500);
       await s.p.locator('[data-row="parties"]').click();
       ok(await there(s.p, "[data-night]", 120_000), "Your parties is in the list behind your picture");
       await tap(s.p, "[data-night]");
@@ -312,7 +315,8 @@ const BEGAN = new Date();
       ok(set === 200, "Dana chooses a password", set);
       const user = (await q(`SELECT username FROM "user" WHERE id = $1`, [dana.id]))[0].username;
       await d.p.goto(`${SITE}/settings`);
-      await d.p.locator('[data-row="sign-out"]').click();
+      // (Tapped till the page is awake to hear it.)
+      for (let i = 0; i < 20 && !(await d.p.locator('[data-ask="sign-out"]').count()); i++) (await d.p.locator('[data-row="sign-out"]').click(), await wait(700));
       await d.p.locator('[data-ask="sign-out"]').getByRole("button", { name: "Sign out" }).click();
       await d.p.waitForURL((u) => !/settings/.test(u.pathname), { timeout: 60_000 });
       ok((await here(d.p)) === null, "signed out, the phone's word for who's here is gone");
@@ -375,6 +379,17 @@ const BEGAN = new Date();
       const back = await t.context.newPage();
       await t.p.close();
       ok((await reopen(back, other)) && (await there(back, '[data-keep="ask"]', 10_000)), "closed with nothing tapped, the line's there when they come back");
+      // And from the party's front door, with no letters to hand.
+      await door(back);
+      ok(/Broncos at Raiders/.test(await text(back, "[data-last-night]")), "the door has the way back to it", await text(back, "[data-no-code]"));
+      await shot(back, "14-door-last-party");
+      // The rooms gone, as they are the next day: what this phone wrote down of it.
+      await t.context.route(/:3372/, (x) => x.fulfill({ status: 404, headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: '{"why":"none"}' }));
+      await back.evaluate(() => (window.WebSocket = class { constructor() { setTimeout(() => this.onclose?.({ code: 4004 }), 50); } close() {} send() {} }));
+      await tap(back, "[data-last-night]");
+      ok((await there(back, "[data-past]", 20_000)) && (await there(back, '[data-keep="ask"]')), "its room gone, that night's last page is still there, with the line");
+      await wait(1_500);
+      await shot(back, "15-past");
       await t.context.route(/api\/party/, (x) => x.abort());
       await tap(back, "[data-keep-it]");
       ok((await there(back, '[data-keep="ask"] [role="alert"]', 10_000)) && /signal/i.test(await text(back, '[data-keep] [role="alert"]')), "no signal: it says so, and nothing's said to be kept", await text(back, "[data-keep]"));
@@ -499,6 +514,7 @@ const BEGAN = new Date();
       // One of them only.
       await q("UPDATE leagues SET deleted_at = now() WHERE id = $1", [line.leagueId]);
       const one = await mine();
+      await one.p.locator("[data-name]").fill("Al");
       await join(one.p, code);
       ok((await there(one.p, '[data-couch-line="1"]', 90_000)) && /ZT Survivor 51/.test(await text(one.p, "[data-couch-line]")), "one game: the couch, the game, the place and the points", await text(one.p, "[data-couch-line]"));
       await settle(one.p);
