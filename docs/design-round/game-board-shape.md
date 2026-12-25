@@ -105,9 +105,27 @@ One closed line at the foot (`advanced.tsx`): every other thing the engine can c
 - **The question mark** has something behind it on every part of every kind of game (2,493 sheets), written from the engine's own rule sentences (`game-spec/describe.js`), not from what a control is called. A control anybody can reach with nothing written of it fails a test.
 - **Checks:** `check-board-saves.js` (every change on every game, over HTTP: what's drawn is what's answered, nobody's points move, Undo and tapping back put everything back), `check-game-settings.js` (the page, in a browser), `game-board-shots.js` and `game-board-states.js` (pictures), `control-limits.js`.
 
-### Everything the engine takes that nothing sets yet (for piece B)
+## As built: a game nobody's made yet, and one nobody's moved in (piece B, branch `game-new`)
 
-Read off the schema's own list of keys (`KEYS`, 253 of them) against what every control of the catalogue writes when it's put to each of its values, on every kind of game. These are what's left; each is a row of Advanced, or of the part it's in. The test that fails when the engine gains a key nobody can reach should read the same two lists.
+- **One block, before and after.** `MakeBoard` (`src/new/start/board.tsx`) is the settings page's own block on a game that's only on this phone (`lib/game/start-board.ts` `Making`); the server says what a season and a couch are with Start a game's own read (`server/start-board.ts`, `wizard.board`), and gets the spec
+  when it's started (`startWith`). The wall round it is `start-wall`'s.
+- **Started, and nobody's moved in it** (nobody's drafted, picked or answered, and none of it has aired): it can still be made into any other. The page opens everything, by the same taps, and the server makes each on the game as it's stored (`server/game-fresh.ts`: the catalogue's own `tapped`, then `StateLogic.setGame`),
+  never the game a phone made. What a bot had done isn't a move: it does it again by the game as it is now. The first move anybody makes ends it, and the page is what a running game's is. A game in stages, and each of its stages, stays as it was picked.
+- **Everything the engine takes can be set, or it's said why not.** `tests/game-reach.test.js` opens every kind on the wall, taps everything its block offers (2,400 taps, each a game that works), and holds what they wrote against the schema's own list (`KEYS`). What nothing sets is in the test with its reason:
+  no screen for its next move yet, one value, made with the kind. A key the engine gains fails it.
+- **Six more kinds of value** (`board/lists.tsx`), each written whole: some of many with how many of each, a number for each, some ticked, which episodes, a day and a time on the phone's own picker, a name each. The catalogue says what each can go to (`reachOf`: `rows`, `only`, `stuck`).
+- **What scores, each with − and +:** a show's in the order it's told, ticked where only some count, and something of their own for whoever has the person it happens to; a sport's by the parts of its box score (`lib/sports/stat-lines.ts`), with what it pays by place, by position and by how long a match was. "1 per 25" goes to "1 per 20".
+  What pays nothing waits under it all.
+- **A question's own page** has its main few, and the rarer ones as rows under them. One in their own words is settled by the show's moment it sounds like; where none does, they say which.
+- **A sport's season says where it really ends:** the regular season's last week, or the week before for a game won by players' stats, which is what the server always did with it. Its playoffs are its last weeks, so where they start is where it ends: moving one moves the other.
+- **A sport's lineup and bench** can each be three bigger than its standard one: football's sat at its most from the start, so nobody could add a second quarterback without losing somebody.
+- **What Advanced says has been changed** goes by the kind it came as: what was picked on the wall, or for one that's started the nearest kind there is (`usualFor`).
+- **Whose is whose in a sport's one game:** which team's players, and what counts (touchdowns, yards, a captain), are `start-wall`'s panels at the foot of a part (`also`).
+- **Checks:** `check-fresh-game.js` (nine kinds started for real, everything tapped, made, said and undone, over HTTP; `--look` in a browser), `board-taps.js` (what can be tapped, for it and the tests), `board-lab.js shots --only=row-...` (each new kind of row).
+
+### Everything the engine takes that nothing set (the list for piece B)
+
+Read off the schema's own list of keys (`KEYS`, 253 of them) against what every control of the catalogue writes when it's put to each of its values, on every kind of game. These were what was left; each is a row of Advanced, or of the part it's in. All of it's built but **Somebody's out**, which waits for `levers-3`.
 
 | Part | Row | Its control | In the spec |
 |---|---|---|---|
@@ -115,7 +133,7 @@ Read off the schema's own list of keys (`KEYS`, 253 of them) against what every 
 | | Lineup (a sport's) | places by position | `count.slots` |
 | | Injured list · Who goes on it | a count · ticks | `get.ir.n`, `get.ir.takes` |
 | | Healthy again (a sport's) | has to come back · can stay | `get.ir.healthy` |
-| | Cheapest · Dearest (a cap, a market) | two amounts | `get.budget.floor`, `.ceiling` |
+| | Cheapest · Most expensive (a cap, a market) | two amounts | `get.budget.floor`, `.ceiling` |
 | | Change your pair | on or off | `get.groups.swap` |
 | Your squares | How many · How you get them | 100 or 25 · pick or dealt | `get.grid`, `get.take` |
 | Your pick | A right one's worth | an amount | `score.points` |

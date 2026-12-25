@@ -5,13 +5,12 @@
 //
 // It's handed a game and knows nothing else of it: whose it is, what of it can change (`open`) and what a tap does (`onTap`) are all whoever draws it's to say. So a game that's running,
 // one that isn't made yet and the lab's all open the same sheets.
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import * as C from "@/lib/game/start-gallery/index.js";
 import { cellsOf, lineOf, mostOf, type BoardFacts, type BoardSeason, type CellId } from "@/lib/game/game-board";
 import { inWords, leverKey, leversOf, OPENS, pictured, TAKES_OUT, valueOf, type LeverOf } from "@/lib/game/game-levers";
 import { heldTo, isOpen, tapped, type BoardState, type Open, type Tap } from "@/lib/game/game-taps";
 import { whyOf, whyPart } from "@/lib/game/game-why";
-import { linePoints, lineTap, nextPoints, statLines } from "@/lib/sports/stat-lines";
 import { Sheet } from "../../ui/sheet";
 import { Small, Whole } from "./block";
 import { AlreadySet, Frame, Label, Levers } from "./controls";
@@ -48,6 +47,7 @@ export interface PartProps {
   at?: number | "add" | null;
   asked?: boolean;
 }
+type StatLines = typeof import("@/lib/sports/stat-lines");
 type Lit = { n: number; on: Record<string, number> };
 /** What a tap that isn't in a sheet does to a game (an extra put in): the catalogue's own way, as a sheet's are. */
 export const doneTo = (t: Tap, page: PartProps["page"], se: BoardSeason) => {
@@ -102,12 +102,18 @@ export function PartBody({ id, b, se, facts, page, open, airs = null, onTap, onC
   const can = rest.filter(canPut);
   const set = rest.filter((x) => !canPut(x) && !said.includes(leverKey(x)) && valueOf(x, words));
 
-  // A sport's own numbers are changed here, whoever draws the sheet: it has no page of them.
+  // A sport's own numbers are changed here, whoever draws the sheet: it has no page of them. (Its stats come once they're wanted: every sport's do, and most of these are a show's.)
+  const counts = id === "points" && sport && isOpen(open, "stats.points");
+  const [statsOf, setStats] = useState<StatLines | null>(null);
+  useEffect(() => {
+    if (counts) void import("@/lib/sports/stat-lines").then((m) => setStats(() => m)).catch(() => {});
+  }, [counts]);
   const sports = useMemo<PointLines | null>(() => {
-    if (id !== "points" || !sport || !isOpen(open, "stats.points")) return null;
-    const rows = statLines(facts.sport!, s.score);
-    return rows.length ? { rows: rows.map(({ id, of, says, v }) => ({ id, of, says, v, n: linePoints(v) })), next: (x, dir) => nextPoints({ v: x.v, fine: !!rows.find((r) => r.id === x.id)?.fine }, dir), set: () => {} } : null;
-  }, [id, sport, open, facts.sport, s.score]);
+    if (!counts || !statsOf) return null;
+    const rows = statsOf.statLines(facts.sport!, s.score);
+    const fine = new Set(rows.filter((r) => r.fine).map((r) => r.id));
+    return rows.length ? { rows: rows.map(({ id, of, says, v }) => ({ id, of, says, v, n: statsOf.linePoints(v) })), next: (x, dir) => statsOf.nextPoints({ v: x.v, fine: fine.has(x.id) }, dir), set: () => {} } : null;
+  }, [counts, statsOf, facts.sport, s.score]);
   // Everything that scores, open under the six of them; and which six: the ones there were when it was opened, each where it was whatever its number's put to.
   const [every, setEvery] = useState(false);
   const [six] = useState(() => (worth ? mostOf(worth).map((x) => x.id) : null));
@@ -166,7 +172,7 @@ export function PartBody({ id, b, se, facts, page, open, airs = null, onTap, onC
       {stats && <Stats rows={stats} />}
       {worth && sport && levers}
       {worth && sets && <Sets s={sets} onOwn={() => setEvery(true)} />}
-      {worth && <Worth things={mostOf(sport ? worth : { ...worth, six: worth.six ?? six ?? undefined })} all={worth.all} onAll={onAllPoints} rest={facts.table} each={sports ? { ...sports, set: (key, n) => tap({ set: ["stats", "points", lineTap(key, n)] }) } : lines} open={every} onOpen={setEvery} />}
+      {worth && <Worth things={mostOf(sport ? worth : { ...worth, six: worth.six ?? six ?? undefined })} all={worth.all} onAll={onAllPoints} rest={facts.table} each={sports ? { ...sports, set: (key, n) => tap({ set: ["stats", "points", statsOf!.lineTap(key, n)] }) } : lines} open={every} onOpen={setEvery} />}
       {!(worth && sport) && levers}
       {asks && bank && page1 && <div className="mt-2"><Questions {...part} at={one} onAt={onOne} /></div>}
       {takes.length > 0 && <TakeOut onClick={() => (tap({ take: takes }), onClose())} />}
