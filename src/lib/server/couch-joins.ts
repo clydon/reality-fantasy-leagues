@@ -30,6 +30,7 @@ import type { SportsOn } from "@/lib/sports/game-title";
 import { sportsGameNames } from "./sports/game-names";
 import { epName } from "@/lib/game/show-words";
 import { callLines } from "./said";
+import { settleFaces } from "./settle-faces";
 
 /** A game as its change lines name it: a show's by its own name ("Lineup League": one name a game), a sport's by its kind. */
 const joinedName = (g: { name: string; gameName: string; on: unknown }) => (g.on ? g.gameName : g.name.trim() || g.gameName);
@@ -284,7 +285,10 @@ export async function joinCouch(user: SessionUser, rawCode: unknown, opts: { let
     return { couchId: found.couchId, name: rows[0].name as string, already: was.length > 0 };
   });
   // Everyone already on it hears (step 15 part 2: Invites and join requests), once it's committed.
-  if (!joined.already) notifyCouchJoined(joined.couchId, user.id, nameOf(user));
+  if (!joined.already) {
+    await settleFaces(user.id);
+    notifyCouchJoined(joined.couchId, user.id, nameOf(user));
+  }
   return joined;
 }
 

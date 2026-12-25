@@ -11,6 +11,7 @@ import { EVERYTHING, seenThrough } from "./guard";
 import { shareCheck } from "./shared-seats";
 import { pickedKindOfGame } from "@/lib/sports/fan-call";
 import { askIdOf } from "@/lib/sports/game-asks";
+import { settleFaces } from "./settle-faces";
 
 export interface JoinLeagueResult {
   league: { id: string; name: string };
@@ -128,6 +129,7 @@ export async function joinLeague(
     // Following its season (follows.ts): after the commit, so it can't cost the join. Never onto its couch: a game's its people's, whoever's
     // couch it's on (couches.ts).
     await followLeagueProgress(user.id, league.id);
+    await settleFaces(user.id);
     // After the commit, per notifyAfter's rule. Named as the league shows them (their player).
     const joinedAs = state.players.find((p) => p.id === playerId)?.name || personName(user);
     // A late joiner (StateLogic.GhostLogic) is out of the league's sight: nobody hears they joined. Their

@@ -157,6 +157,48 @@ test("nothing answered for 8 seconds is no signal; one read that fails among oth
   assert.equal(p.box.state().lost, false);
 });
 
+test("one that can't get through while everything else does keeps to its wait", async () => {
+  const p = phone();
+  p.box.answered(START);
+  p.net.answer = (url) => ({ status: url === "/api/a" ? 0 : 200 });
+  p.box.put(tap("a"));
+  // A minute of a watch along: something of the page's is asked and answered five times a second.
+  for (let i = 0; i < 300; i++) {
+    p.box.asked()({ ok: true, date: START + p.now });
+    await p.pass(200);
+  }
+  const at = p.sent.map((s) => s.at);
+  assert.ok(at[1] <= 200, "at once, once: it may have been the signal");
+  assert.deepEqual(at.slice(2).map((x, i) => Math.round((x - at[i + 1]) / 1000)), [2, 4, 8, 15, 15, 15], "then further and further apart");
+  assert.equal(at.length, 8, `${at.length} sends in a minute`);
+  assert.equal(p.box.state().waiting.length, 1, "and it's said to be waiting");
+  // It gets through in its turn, and the next one goes straight off.
+  p.net.answer = () => ({ status: 200 });
+  await p.pass(15_000);
+  assert.equal(p.box.state().all.length, 0);
+  p.box.put(tap("b"));
+  await calm();
+  assert.equal(urls(p).at(-1), "b");
+});
+
+test("the signal gone and back, twice: at once each time", async () => {
+  const p = phone();
+  p.box.answered(START);
+  p.net.answer = () => ({ status: 0 });
+  p.box.put(tap("a"));
+  await calm();
+  for (const again of [1, 2]) {
+    p.online = false;
+    p.box.noSignal();
+    await p.pass(20_000);
+    const before = p.sent.length;
+    p.online = true;
+    p.box.answered(START + p.now);
+    await calm();
+    assert.equal(p.sent.length, before + 1, `time ${again}: as it comes back`);
+  }
+});
+
 test("an answer that was on its way as the signal went doesn't bring it back", async () => {
   const p = phone();
   const heard = p.box.asked();

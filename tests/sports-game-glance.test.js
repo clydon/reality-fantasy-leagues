@@ -65,6 +65,12 @@ test("a week's Pick'em: picked, then right of settled, then a place in words, th
   // One shown, one held: the tally of what's seen, and what's held; never a place.
   const one = sportGlance(week(games, picks, { held: (e) => e === "b", seats: [{ name: "Jordan", points: 2, place: 1, you: false }, { name: "Alex", points: 1, place: 2, you: true }] }));
   assert.equal(one.line, "1 result hidden", "no tally or place while one is hidden");
+  // While they may all still be on, by the clock alone, there's no result yet (December 24: said before the ball was kicked).
+  const on = (id, o = {}) => G(id, { live: true, mayBeOn: true, ...o });
+  assert.equal(sportGlance(week([on("a"), G("b"), G("c")], picks, { held: (e) => e === "a" })).line, "1 score hidden");
+  assert.equal(sportGlance(week([on("a"), on("b"), G("c")], picks, { held: (e) => e !== "c" })).line, "2 scores hidden");
+  assert.equal(sportGlance(week([on("a", { final: true, live: false }), G("b"), G("c")], picks, { held: (e) => e === "a" })).line, "1 score hidden", "over already, and it doesn't say so: the clock alone");
+  assert.equal(sportGlance(week([on("a"), G("b", { final: true }), G("c")], picks, { held: (e) => e !== "c" })).line, "2 results hidden", "one of them is surely over");
   // Nothing held: the place in the composer's grammar, the tally its fact.
   const seats = [{ name: "Jordan", points: 2, place: 1, you: false }, { name: "Alex", points: 1, place: 2, you: true }, { name: "Riley", points: 1, place: 2, you: false }];
   const shown = sportGlance(week(games, picks, { seats, you: { points: 1, place: 2 } }));
@@ -379,6 +385,7 @@ test("a week's row at its end says who won beside your place (lane 6 part 44: th
 test("results hidden, the shield's count", () => {
   assert.equal(resultsHidden(1), "1 result hidden");
   assert.equal(resultsHidden(2), "2 results hidden");
+  assert.equal(resultsHidden(1, true), "1 score hidden");
 });
 
 test("head to head by points (lane 6 part 47): the matchup, never a points race; the chip your place, a tie the seeds broke not a tie", () => {

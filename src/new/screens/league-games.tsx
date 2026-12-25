@@ -90,7 +90,7 @@ function Games({ league, name, lnow, couch }: { league: string; name: string; ln
   // A day everybody knows (Christmas), its games to pick right here, whoever's looking.
   const listed = [...new Map([...week, ...upcoming].filter((g) => g.sides.length === 2).map((g) => [g.id, g])).values()];
   const big = off || lnow?.pre ? null : bigDayOf(league, listed, { now, over: (g) => isOver(g, ((x) => x.started && !x.open)(scores(g)), now) });
-  const bigDay = big && <BigDaySection key={big.day} league={league} big={big} couchId={couch?.id ?? null} round={!t?.cols.length ? null : t.unit === "week" ? (lnow?.from ?? null) : big.day} />;
+  const bigDay = big && <BigDaySection key={big.day} league={league} big={big} couchId={couch?.id ?? null} round={!t ? undefined : !t.cols.length ? null : t.unit === "week" ? (lnow?.from ?? undefined) : big.day} />;
   // On its day it comes right after what's due; the day before, in a league by the week, after how we're doing.
   const bigFirst = !lnow?.weeks.length || big?.day === eastDay(now);
   const said = new Set([...(t?.justPicks ?? []), ...(due?.sheet?.mine ? [due.sheet.leagueId] : [])]);

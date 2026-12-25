@@ -1,4 +1,5 @@
 import { DEEP, REAL, mostProjected } from "./ask-people";
+import { standingOf } from "./call-view";
 import { againChance, ballAt, driveOdds, halfChance, moreChance, nextChance, percents, pointsChance, pointsToCome, reachChance, scoreChance, shareBy, touchdownChance, yardsToCome, type Ball, type Cell } from "./call-odds";
 import { keptPlays } from "./final";
 import { ruledOut, statusesAt, type GameInjury } from "./live-status";
@@ -19,7 +20,8 @@ import { windowOpenedAt, type PlayWindow } from "./window";
 // What: two answers, always. Whether the drive about to start scores; a number to reach, said with what's there now ("gets to 60 by the
 // end of the game?"), whoever's ahead of their projection first; one side's player against the other's; both teams' points; who scores
 // more in the 2nd half, or next; a touchdown before the half; a side behind late scoring again. Whichever kind hasn't been asked for
-// longest, never the same kind or the same person twice running, and never one with an answer likelier than two in three.
+// longest, never the same kind or the same person twice running, never one that's still open from the last time it was asked (`stillUp`), and never
+// one with an answer likelier than two in three.
 // Its odds (call-odds.ts): a target is the round number likeliest to go either way, by what usually comes in that part of the game, given the
 // score (a side ahead stops throwing) and the ball.
 //
@@ -82,8 +84,9 @@ export interface CallPrompt {
 }
 
 /** Between two of the app's calls: game clock (seconds), and real time. About 12 a game (the user, 2026-12-21: "I think 12 per game is
- *  good"): scripts/dev-test/call-prompts-replay.js counts them on real games. */
-export const PROMPT_GAP_S = 135;
+ *  good"): 12.2 over 2025's 272 games, 10 to 14 in eight of ten, by scripts/dev-test/calls-how-many.js. At 135 s, and with nothing to fall
+ *  back on (ORDER), it was 11.3, and 5 in the whole first half of Texans at Eagles (2026-12-24). */
+export const PROMPT_GAP_S = 120;
 export const PROMPT_GAP_MS = 5 * 60_000;
 /** Real time after a call a person made. */
 export const AFTER_CALL_MS = 10 * 60_000;
@@ -99,14 +102,15 @@ type Break = "score" | "turnover" | "timeout" | "two-minute" | "quarter" | "half
 /** How long after its break one is still worth bringing up. It's gone at the next play whatever this says (promptNow); this is for a
  *  break whose next play is slow to reach the phone. */
 const LIFE_MS: Record<Break, number> = { score: 75_000, turnover: 60_000, timeout: 80_000, "two-minute": 90_000, quarter: 110_000, half: 9 * 60_000 };
-/** What leads at each break; whichever hasn't been asked for longest goes first, this order settling a tie. */
+/** What leads at each break; whichever hasn't been asked for longest goes first, this order settling a tie. The last of each are for when nothing
+ *  before them is near even: who wins the 2nd half wasn't, one half-time in three, and the longest break of the game had no question at all. */
 const ORDER: Record<Break, PromptKind[]> = {
   score: ["drive", "player", "again", "pair", "points", "next"],
-  turnover: ["again", "drive", "player", "pair"],
-  timeout: ["player", "pair", "again", "points"],
+  turnover: ["again", "drive", "player", "pair", "points"],
+  timeout: ["player", "pair", "again", "points", "drive"],
   "two-minute": ["touchdown", "again"],
   quarter: ["player", "pair", "points"],
-  half: ["half"],
+  half: ["half", "player", "pair", "points"],
 };
 
 const clockS = (c: string | null) => {
@@ -401,6 +405,15 @@ export function breakOf(plays: Play[], i: number, sides: PromptSide[]): { kind: 
 }
 const standAt = (plays: Play[], i: number, b: { at: number; now: Now }, lines: Stand["lines"]): Stand => ({ now: b.now, plays: plays.slice(0, i + 1), lines, from: b.at + 1, after: plays[i].id });
 
+/** Whether a question's been asked already and nothing's settled it since, at this number or another: "Bigsby gets to 80 by the end of the game?" came up at
+ *  64 yards and again at 66, twenty minutes later (Texans at Eagles, 2026-12-24). Once it's settled it can be asked anew: who scores next, a higher number.
+ *  Nor one a person on the couch has asked, where only the end of its part settles it (theirs is known by its words alone). */
+const ENDS_IT = new Set<PromptKind>(["player", "pair", "points", "half", "touchdown"]);
+const stillUp = (o: PromptIn, x: Made, stand: Stand, out: CallPrompt[]): boolean => {
+  const key = askKey(makeWords(o.league, x.make).sentence);
+  return out.some((u) => askKey(u.text) === key && standingOf(u.make, stand.plays, false).answer == null) || (ENDS_IT.has(x.kind) && o.calls.some((c) => c.at < stand.from && askKey(c.text) === key));
+};
+
 /** Every call of the game so far, in order. */
 export function promptsOf(o: PromptIn): CallPrompt[] {
   if (o.league.split("/")[0] !== "football" || o.sides.length !== 2) return [];
@@ -416,7 +429,7 @@ export function promptsOf(o: PromptIn): CallPrompt[] {
     if (o.calls.some((c) => c.at <= b.at && b.at - c.at < AFTER_CALL_MS)) continue;
     const stand = standAt(plays, i, b, lines);
     let made: Made | undefined;
-    for (const k of kindsAt(b.kind, out)) if ((made = ofKind(o, k, stand, out).find((x) => fairOf(o, x)))) break;
+    for (const k of kindsAt(b.kind, out)) if ((made = ofKind(o, k, stand, out).find((x) => fairOf(o, x) && !stillUp(o, x, stand, out)))) break;
     if (!made) continue;
     out.push(built(o, made, plays[i].id, b.at, b.at + LIFE_MS[b.kind]));
     [gone0, at0] = [b.now.gone, b.at];

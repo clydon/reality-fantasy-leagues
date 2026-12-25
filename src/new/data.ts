@@ -944,6 +944,7 @@ export function useRoomActions(league: string, couchId: string | null) {
       const { done } = outbox.put({
         kind: "say",
         url: roomUrl(league, couchId as string),
+        undo: roomUrl(league, couchId as string, "/:key", { sent: "1" }),
         body: { text, event: thread.event, eventAt: thread.eventAt, eventName: thread.eventName, ...(thread.moment != null ? { moment: thread.moment } : {}) },
         note: { place: `room:${league}|${couchId}|${thread.event}` },
       });
@@ -963,6 +964,8 @@ export function useRoomActions(league: string, couchId: string | null) {
       await refresh();
       return line;
     },
+    /** Taken back while you watch: kept till it's answered, as what's said is. */
+    unsay: (id: string) => outbox.put({ kind: "unsay", slot: `unsay:${id}`, method: "DELETE", url: at(id) }).done.then(refresh),
     react: (id: string, emoji: string) => chatSend(at(id, "/react"), "POST", { emoji }).then(refresh),
     edit: (id: string, text: string) => chatSend(at(id), "PATCH", { text }).then(refresh),
     remove: (id: string) => chatSend(at(id), "DELETE").then(refresh),
@@ -3455,7 +3458,9 @@ export function useSportsScores(leagues: string[], from: string | null, to: stri
 export type { GameResult } from "@/lib/sports/week-parts";
 import type { GameResult } from "@/lib/sports/week-parts";
 
-export function useSportsWeek(from: string | null, also: string[] = [], enabled = true, one: { only?: boolean; to?: string | null } = {}) {
+/** `follow`: asked again each minute while a game in it is on, for a page that's left open through one (a week's picks: they said nobody had a point and
+ *  every game was still to come, three minutes after the first was over: 2026-12-24). */
+export function useSportsWeek(from: string | null, also: string[] = [], enabled = true, one: { only?: boolean; to?: string | null; follow?: boolean } = {}) {
   const extra = [...new Set(also)].sort().join(",");
   // `only`: just `also`'s leagues, to `to` (a league's page's week, docs/PLAN-sports-couch.md B1).
   const only = !!one.only && !!extra;
@@ -3466,9 +3471,12 @@ export function useSportsWeek(from: string | null, also: string[] = [], enabled 
       get<SportsWeek>(`/api/sports/week?${from ? `from=${from}&` : ""}${extra ? `also=${encodeURIComponent(extra)}` : ""}${only ? `&only=1${to ? `&to=${to}` : ""}` : ""}`),
     enabled,
     staleTime: 2 * 60_000,
+    refetchInterval: (q) => (one.follow && q.state.data?.days.some((d) => d.games.some((g) => onNow(g))) ? 60_000 : false),
     placeholderData: keepPreviousData,
   });
 }
+/** Begun, by its own word or by the clock, and not over. */
+const onNow = (g: Pick<WeekGame, "state" | "at" | "called">) => !g.called && (g.state === "in" || (g.state === "pre" && !!g.at && Date.parse(g.at) <= Date.now()));
 
 /** The couch's teams (those anyone on it follows, and those in the games it plays) and its leagues (those anyone on it follows). */
 export function useCouchTeams(couchId: string | null) {

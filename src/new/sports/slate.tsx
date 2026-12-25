@@ -27,6 +27,7 @@ import { paths } from "../routes";
 import { Avatar, useNow } from "../ui/bars";
 import { FitName } from "../ui/fit-line";
 import { toast } from "../ui/toast";
+import { useRecordsHeld } from "./records-held";
 import { clockOf, dayOf, isOn, isOver, useGameScores } from "./scores";
 import { gameName, showGames } from "./held";
 import { HalfLogo, blendOf } from "./team-half";
@@ -66,6 +67,8 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
   // The week's games read (their state, scores and lines): until it's in, the standings and rows wait (the slow filmstrip: drawn
   // before, they changed as finals and lines arrived).
   const ready = listed.size > 0;
+  // Whose record waits for you: theirs counts a game that's held (records-held.ts).
+  const recordsHeld = useRecordsHeld(games.find((g) => g.league)?.league ?? null);
   const now = useNow(false);
   const scoreOf = useGameScores();
   const after = useAfterAnswers();
@@ -389,7 +392,7 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
               ) : (
                 <span>
                   {/* Over, the standings under it say so ("It's over: you won the week"): the tally alone here (the part 11 PFD: "over" twice). */}
-                  <b className="type-num text-num text-foreground">{right}</b> right of {finals}{toCome ? ` · ${gamesWord(toCome)} to come` : ""}
+                  <b className="type-num text-num text-foreground">{right}</b> right of {finals}{toCome ? ` · ${gamesWord(toCome)} left` : ""}
                 </span>
               )
             )}
@@ -458,6 +461,7 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
                     g={g}
                     w={w}
                     pick={sideOf(value[g.id])}
+                    recordsHeld={recordsHeld}
                     pickers={pickersOf(g)}
                     canPick={open(g)}
                     started={started(g)}
@@ -602,7 +606,7 @@ function OutlookLine({ look, listed, games, people }: { look: Outlook; listed: M
         );
       break;
     case "can":
-      line = `You can still finish 1st · ${gamesWord(look.left)} to come.`;
+      line = `You can still finish 1st · ${gamesWord(look.left)} left.`;
       break;
     case "out":
       // With games enough left it read as a mistake (lane 6 part 65's cold read: two behind, five to come): why.
@@ -612,11 +616,11 @@ function OutlookLine({ look, listed, games, people }: { look: Outlook; listed: M
       // Everyone level (nothing final yet): said once, never four names strung with "and" (the check, casey's page).
       line =
         look.names.length > 1 && look.names.length === people
-          ? `All level · ${gamesWord(look.left)} to come.`
-          : `${andWords(look.names)} ${look.names.length > 1 ? "lead" : "leads"}${look.by ? ` by ${look.by}` : ""} · ${gamesWord(look.left)} to come.`;
+          ? `All level · ${gamesWord(look.left)} left.`
+          : `${andWords(look.names)} ${look.names.length > 1 ? "lead" : "leads"}${look.by ? ` by ${look.by}` : ""} · ${gamesWord(look.left)} left.`;
       break;
     case "early":
-      line = `${look.left} games to come.`;
+      line = `${look.left} games left.`;
       break;
   }
   return (
@@ -631,7 +635,7 @@ function OutlookLine({ look, listed, games, people }: { look: Outlook; listed: M
  * the colours blending under the bug), then the couch band: who picked which side, you first and ringed. Before its lock (and only
  * then) a field is your pick; the bug and the band open the game. From its lock, or for someone not playing, the whole row opens it.
  */
-export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, chance, onPick, onOpen, bare = false, todo = false, nobody = false }: { g: QGame; w: WeekGame | null; pick: string | null; pickers: Map<string, Picker[]>; canPick: boolean; started: boolean; held: boolean; result: SlateGame["result"]; chance: [number, number] | null; onPick: (side: string) => void; onOpen: () => void; bare?: boolean; /** Yours is still to make (and nobody else's shows till it is). */ todo?: boolean; /** There's no couch here for anybody's picks to be of: nothing's said of them. */ nobody?: boolean }) {
+export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, chance, onPick, onOpen, recordsHeld, bare = false, todo = false, nobody = false }: { /** Teams whose record waits for you, or null while that isn't known; none given: nobody's does. */ recordsHeld?: ReadonlySet<string> | null; g: QGame; w: WeekGame | null; pick: string | null; /** Who picked each side, or null while it isn't known yet. */ pickers: Map<string, Picker[]> | null; canPick: boolean; started: boolean; held: boolean; result: SlateGame["result"]; chance: [number, number] | null; onPick: (side: string) => void; onOpen: () => void; bare?: boolean; /** Yours is still to make (and nobody else's shows till it is). */ todo?: boolean; /** There's no couch here for anybody's picks to be of: nothing's said of them. */ nobody?: boolean }) {
   const [awayQ, homeQ] = g.sides;
   const sideOfW = (id: string) => w?.sides.find((s) => s.id === id) ?? null;
   const league = g.league ?? w?.league ?? "";
@@ -650,6 +654,7 @@ export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, 
     const lost = stateOf(q.id) === "lost";
     const won = final && result === q.id;
     const pct = !started && chance ? chance[away ? 0 : 1] : null;
+    const record = recordsHeld === null || recordsHeld?.has(q.id) ? null : (s?.record ?? null);
     const body = (
       <>
         <span aria-hidden className="absolute inset-0 overflow-hidden">
@@ -668,10 +673,10 @@ export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, 
             {won && away && <Check className="size-4 flex-none stroke-[3.5]" aria-label="Won" />}
           </span>
           {/* Its insight before kickoff: the record and each team's chance to win, from the line (the user, 2026-12-19). */}
-          {(s?.record || pct != null) && !held && !bare && (
+          {(record || pct != null) && !held && !bare && (
             <span className="type-num mt-0.5 whitespace-nowrap text-[12.5px] text-white [text-shadow:0_1px_2px_rgba(0,0,0,.55)]">
-              {s?.record ? recordWords(s.record, league) : ""}
-              {s?.record && pct != null ? " · " : ""}
+              {record ? recordWords(record, league) : ""}
+              {record && pct != null ? " · " : ""}
               {pct != null && <b className="font-extrabold text-white">{pct}%</b>}
             </span>
           )}
@@ -739,11 +744,11 @@ export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, 
       )}
     </span>
   );
-  const awayP = pickers.get(awayQ.id) ?? [];
-  const homeP = pickers.get(homeQ.id) ?? [];
+  const awayP = pickers?.get(awayQ.id) ?? [];
+  const homeP = pickers?.get(homeQ.id) ?? [];
   const band = !nobody && !(bare && final && !awayP.length && !homeP.length) && (
     <span className="dark grid h-11 grid-cols-[1fr_64px_1fr] items-center bg-black/50 pl-3 pr-2 text-[12.5px] font-semibold text-white/90">
-      {awayP.length || homeP.length ? face(awayP, "away") : todo && !started && !g.called ? <span className="whitespace-nowrap font-bold text-chyron-line">Pick who wins</span> : <span className="whitespace-nowrap text-muted-foreground">{started || g.called ? "Nobody picked" : "No picks yet"}</span>}
+      {awayP.length || homeP.length ? face(awayP, "away") : !pickers ? <span aria-hidden /> : todo && !started && !g.called ? <span className="whitespace-nowrap font-bold text-chyron-line">Pick who wins</span> : <span className="whitespace-nowrap text-muted-foreground">{started || g.called ? "Nobody picked" : "No picks yet"}</span>}
       <span aria-hidden />
       <span className="flex min-w-0 items-center justify-end gap-1">
         {face(homeP, "home")}
@@ -785,7 +790,7 @@ const bugDay = (at: string) =>
       ? new Date(at).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" })
       : new Date(at).toLocaleDateString(undefined, { weekday: "short" });
 
-/** "1 game", "7 games" (the cold read: "7 to come" was cryptic). */
+/** "1 game", "7 games" (the cold read: "7 to come" was cryptic). Left, not to come: one of them can be on now ("16 games to come" said so mid-game). */
 const gamesWord = (n: number) => `${n} ${n === 1 ? "game" : "games"}`;
 
 /** Names as a list is said: "Riley", "Riley and Sam", "Riley, Sam and Jordan". */

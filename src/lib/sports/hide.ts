@@ -54,6 +54,13 @@ export function sumsWait(s: ScoreSwitch, league: string | null, o: { shown: Read
   return Object.entries(games).some(([id, g]) => g.waits && !!g.at && Date.parse(g.at) <= now && !o.shown.has(id) && !agedOut(g.at, o.windowFrom));
 }
 
+/**
+ * The teams a record could tell on: one of theirs has begun and is held from you. A record counts every game a team has played, so theirs waits till you've
+ * seen it, and nobody else's does ("Packers 8W 6L" is only what everybody knew before they played). From the game's start, never its end: a record that went
+ * as the game finished would say it had.
+ */
+export const teamsToldOn = <G extends { sides: { id: string }[] }>(games: G[], held: (g: G) => boolean): Set<string> => new Set(games.filter(held).flatMap((g) => g.sides.map((s) => s.id)));
+
 /** Whether a game has begun (by the provider, or by the clock). */
 export const begun = (g: Pick<GameMoment, "state" | "at">, now = Date.now()) => g.state !== "pre" || (!!g.at && Date.parse(g.at) <= now);
 

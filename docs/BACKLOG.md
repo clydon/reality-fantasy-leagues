@@ -3430,6 +3430,24 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
 - **946** Three checks of Add a show are behind the app: `check-new-way-in.js` waits for Next where first run asks how far you are (since 4.3), `check-new-watching.js` looks for Home's old "The couch is watching" and never reaches its Add a show part, and `check-getting-ready.js` stops where a new show's faces come in (is it the check?). For whoever next touches Add a show. [S · checks]
 - **947** The games launcher shows each game as "the real card" a show's Games tab drew till release 5.19; the tab has no such card now. Redraw it in the tab's own look, the game's name over everybody's faces, on the reader's own show, and take the old card's opened half out (about 1,200 lines). [M · look; with the tab's pieces 3 to 5 or after]
 
+### Texans at Eagles, watched by real phones (2026-12-24, 8 to 11:30 PM; 950 to 959, 963, 964)
+
+Three runs at once on the real game: a party of five and four strangers against the bots, eight phones in on invites as they were live, and the new
+"just this game". Most of what they showed was mended the same night (the commits say what and why). What's left:
+
+- **950** Two chances for one game: the week's list had the Eagles at 67%, the matchup at 70%. Both come from the line (`game-line.ts`), but the list keeps the one it last read (6 points) and the matchup asks afresh (7). One reading for both. [S · sports]
+- **953** A question about a player slides out before his picture has come (a dark round for half a second). Ask for it as the break begins. [XS · watch along, the party]
+- **954** A break where nothing's near even still asks nothing: three that night, where only "How does the Eagles' next drive end?" was left, which is offered under Make a game and never asked by itself. It has four answers, and the party's row takes two (`midgame/parts.tsx` Pair). [S · look, then calls]
+- **955** The app closes itself (the user, 2026-12-24: "PWA have a stubborn habit of managing itself and closing on its own, is there anyway to solve this?"). A web app can't ask a phone to keep it, so make closing not matter: opened again, it's back at the exact spot (the page, how far down, the sheet that was open, what was half typed), from what's already on the phone, before anything's asked for. While a game or an episode's being watched, for as long as it's on, not `resume-page.ts`'s 20 minutes. iPhones too. [M · speed, look]
+- **956** After 955, if it isn't enough: a small Android app, this same site in a shell that may stay open during a game by its "Watching" notification. Android alone: iPhones only take one from the App Store. Not started. [L · the user's yes first]
+- **957** The first Home after a quiet hour is slow: 10:47 PM on 2026-12-24, a phone, 2.3 s to the first of it and 5.7 s to the last (`/api/screen`). The log: `mine` games=1097 ms, `home` games=1267, `hub` games=1320, all at once, so the couch's games are read three times over for one page, on a processor three times slower than ours; signing in is 414 to 453 ms of it. Read them once a request. The standard is well under 2 s. [S]
+- **958** A real redesign of replacing somebody who's out and of a game's settings (the user, 2026-12-24, 10:55 PM: "confusing, possibly overcomplicated... easily understood by Grandma but data lover has the levers they might want"). Branch `levers`; pictures first. [L · design round]
+- **959** A week's pick tapped with no signal isn't kept: it says it didn't go through and it's gone (seen on 5.20, 2026-12-24). It belongs with lost signal (725, picks outside a watch along) and isn't a mend: put through the queue
+  (`src/new/outbox.ts`; the route takes the same pick twice without harm), two things are new. The route answers yes with some picks refused (`refused`), which the queue would take for in, with nobody there to say it to; and one tapped before
+  kickoff and sent after is refused today, where a call has five minutes. Never lost first, then whether it counts. [M · lost signal, after 5.20]
+- **964** Somebody who comes back during an episode can't be said to go home by a call made after it: "Who's voted out?" offers who was in as the episode began (`castAt`, show-calls.ts), though the couch has scored them back by then. Somebody back
+  from an earlier episode can. Which it should be is the returns' to say: the list grows only as your own clock passes the return. (`check-late-return.js` notes it.) [S · returns]
+
 ### What the readers' test found (2026-12-24; 891 to 893)
 
 - **891** done (2026-12-24, branch `library-3`): somebody was at Tribal by a vote cast, a vote received, or a row that says what happened to them there; a row that says they were taken out of it is a no, and the wikis' "Immune" and "None" are not known. tests/show-sources.test.js, on that episode's own tables.

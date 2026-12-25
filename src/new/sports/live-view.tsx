@@ -60,7 +60,7 @@ import { noteSeen, showScore, useHideSportsKnown, useNow, useScoreWaits, useShow
 import { LiveTabs, WatchStats } from "./watch-stats";
 import { EndStrip, Stage } from "./end-strip";
 import { useMe } from "../session";
-import { outbox, useOutbox } from "../outbox";
+import { outbox, takenOut, useOutbox } from "../outbox";
 import { GameChips, YoursPanel, type ShelfDoor } from "../show/watch-overview";
 import { useMatchupModel } from "./matchup/model";
 import { sideAhead, tableAtMoment } from "@/lib/sports/moment-table";
@@ -69,7 +69,7 @@ import { glanceCats, nowFor, weekFor } from "@/lib/sports/categories-view";
 import { CategoryStrip, RotoStrip, rotoMine } from "./categories";
 import { atYourMoment, bankSaid, betAnswers, momentGames, momentRace, momentShare, reachedAt, callAnswers, gameAnswers, gameKicker, holdingsOf, namedAnswers, namedOf, namedWords, pickedSides, sheetAnswers, SportsYoursRow, squaresMoment, squaresWords, teamAnswers, useSeenFinals, useHeldInWeek, weekHeld, weekEnded, useYourMatchupGames, yourNights, YoursLoading, type Answer, type AtMoment } from "./watch-yours";
 import { StartWord } from "@/lib/sports/make-game";
-import { headerWords } from "@/lib/sports/watch-header";
+import { headerWords, hereOnClock } from "@/lib/sports/watch-header";
 
 // A sport's live view (docs/PLAN-live-view.md slice 1; the design: Round 2m, .impeccable/mocks/casual-r2g/sports.part.js, decisions.md
 // 2026-11-28 "Sports during a live game"): the same live view as a show's, with the game as its clock. Across the top the score and
@@ -288,6 +288,15 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
   // Until ESPN's first answer a game reads as one to come, whatever it is: with its score held, nothing of it's drawn till then. Taken as to come,
   // its whole chat stood there, to the last word, until the answer came and Watch from took its place (2026-12-23).
   const unsure = !!game && !kept && hidden && game.asOf == null;
+  // In the room before it begins, with nothing held from you, you're there live: as it begins you just go on. The room gave way to "Watch from" at the very
+  // kickoff somebody was waiting for (December 24, 2026). Held, it still asks: going live shows the score.
+  const [waiting, setWaiting] = useState(false);
+  if (game?.status === "pre" && game.asOf != null && !waiting) setWaiting(true);
+  if (waiting && !kept && !hidden && game?.status === "in") setKept(live());
+  const wentOn = waiting && kept?.mode === "live";
+  useEffect(() => {
+    if (wentOn) writeClock(key, live());
+  }, [wentOn, key]);
   const clock: GameClock | null = kept ?? (game?.status === "pre" && !unsure ? live() : null);
   // The same games for the door's cards (the chips' list: every game of yours this game counts in, the calls aside).
   const matchupGames = model.games.filter((g) => g.you.playing && g.kind !== "call" && g.kind !== "rivalry").map((g) => ({ leagueId: g.leagueId, seasonId: g.seasonId, episode: g.episode, pick: g.you.pick, named: g.named, counted: g.counted ?? null, matchup: g }));
@@ -478,12 +487,12 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
   const you = table.find((r) => r.you) ?? null;
   // Behind live, the clock on your screen (running between plays toward the next one); live, the last play's.
   const synced = clock?.mode === "synced" && !!last && !last.half ? (screenClock(league, game.plays, last, m) ?? whenOf(league, last)) : null;
-  // At the half on your own clock (the end of the half's last period, its clock at 0:00): Halftime, as live says it.
+  // At the half on your own clock: Halftime, as live says it (watch-header.ts hereOnClock).
   const halfAt = game.sport.periods.regulation % 2 === 0 ? game.sport.periods.regulation / 2 : null;
   // Live: ESPN's own game clock (its scoreboard runs ahead of the last play's time, as its score does).
   const liveClock = sit?.status === "in" && sit.period != null && sit.clock ? `${periodOf(league, sit.period, false, null).short} ${clockEstimate(league, sit, last, game, now) ?? sit.clock}` : null;
   // On with no plays in and no clock to say (baseball: lane 6 part 41 read "Starting" in the 5th inning), ESPN's own words ("Top 5th").
-  const here = !last ? (liveClock ?? (sit?.status === "in" ? sit.detail : null)) : synced ? (last.period === halfAt && / 0:00$/.test(synced) && !elapsedClock(league) ? "Halftime" : synced) : (liveClock ?? whenOf(league, last));
+  const here = !last ? (liveClock ?? (sit?.status === "in" ? sit.detail : null)) : synced ? hereOnClock(synced, last, halfAt, elapsedClock(league)) : (liveClock ?? whenOf(league, last));
   const over = game.final || game.status === "post";
   // The header's two words (where the game is, what your clock is doing): one rule in watch-header.ts. Nothing said until ESPN's first
   // answer is in (a game on would read "Starts soon" for a moment); before the start, the start in the sport's word, never "Live".
@@ -1072,15 +1081,26 @@ function BarDoor({ id, label, count, open, onOpen }: { id: string; label: string
  * The header's dot, ringed by the wait for the game's next answer from ESPN (the user, 2026-11-29: "a subtle animation or bar that
  * fills that'll tell us when the next refresh is"): the ring fills until the next ask, about every 15 s, and the dot pops as an
  * answer lands. No ring once there's nothing more to ask; under reduced motion, the dot alone.
+ *
+ * It fills a step a second, as a clock's hand goes, never by an animation: a ring's stroke is drawn again every frame, and that alone kept the page working a
+ * third of the time for as long as a game was on, where everything else in it takes a twentieth (2026-12-24).
  */
 function RefreshDot({ dot, ring, askedAt, nextAt }: { dot: string; ring: string; askedAt: number | null; nextAt: number | null }) {
   const wait = askedAt != null && nextAt != null ? Math.max(0, nextAt - askedAt) : null;
+  const fill = useRef<SVGCircleElement>(null);
+  useEffect(() => {
+    if (askedAt == null || !wait) return;
+    const step = () => fill.current?.setAttribute("stroke-dashoffset", (100 * (1 - Math.min(1, Math.max(0, (Date.now() - askedAt) / wait)))).toFixed(1));
+    step();
+    const t = setInterval(step, 1000);
+    return () => clearInterval(t);
+  }, [askedAt, wait]);
   return (
     <span aria-hidden data-sport-refresh={wait != null ? Math.round(wait / 1000) : undefined} className={`relative grid size-3.5 flex-none place-items-center ${ring}`}>
       {wait != null && (
         <svg key={`ring:${askedAt}`} viewBox="0 0 14 14" className="absolute inset-0 -rotate-90 motion-reduce:hidden">
           <circle cx="7" cy="7" r="6" fill="none" strokeWidth="1.5" className="stroke-current opacity-20" />
-          <circle cx="7" cy="7" r="6" fill="none" strokeWidth="1.5" pathLength={100} strokeDasharray="100" className="refresh-fill stroke-current" style={{ animationDuration: `${wait}ms` }} />
+          <circle ref={fill} cx="7" cy="7" r="6" fill="none" strokeWidth="1.5" pathLength={100} strokeDasharray="100" strokeDashoffset="100" className="stroke-current" />
         </svg>
       )}
       <i key={`dot:${askedAt ?? 0}`} className={`size-2 rounded-full ${dot} motion-safe:animate-[chat-pop_.3s_ease-out]`} />
@@ -1972,6 +1992,16 @@ function LiveChat(p: {
     return Math.abs(apart) < SAME_MS ? { id: h.userId, name: h.name, state: "with", where: "with you" } : { id: h.userId, name: h.name, state: "apart", where: offsetText(apart) };
   });
   const act = useRoomActions(p.league, p.couchId);
+  // Yours, taken back: gone from here at once, and from everybody's when that's in; a no puts it back.
+  const [takenBack, setTakenBack] = useState<ReadonlySet<string>>(new Set());
+  const takeBack = (id: string) => {
+    setTakenBack((x) => new Set([...x, id]));
+    act.unsay(id).catch((e: Error) => {
+      if (takenOut(e)) return;
+      setTakenBack((x) => new Set([...x].filter((y) => y !== id)));
+      toast.quiet(e.message || "That didn't go through");
+    });
+  };
   const text = useRedditText();
   const cover = useNameCover(p.names);
   const [silenced] = useSilenced();
@@ -1991,7 +2021,7 @@ function LiveChat(p: {
   const me = room?.you.userId ?? null;
   const lines: TalkLine[] = [];
   for (const m of room?.messages ?? []) {
-    if (m.event !== p.event) continue;
+    if (m.event !== p.event || takenBack.has(m.id)) continue;
     const mine = !!me && m.userId === me;
     // Where it was said in the game: its author's moment when they were behind live (kept with it), else when it was sent.
     const at = saidAtMoment.get(m.id) ?? m.moment ?? Date.parse(m.at);
@@ -2010,7 +2040,7 @@ function LiveChat(p: {
               </li>
             ),
           }
-        : { ...line, person: { id: m.userId ?? m.id, name: m.name, mine, body: m.text } }
+        : { ...line, person: { id: m.userId ?? m.id, name: m.name, mine, body: m.text, onTakeBack: mine ? () => takeBack(m.id) : undefined } }
     );
   }
   // Yours still on their way: there as you send them, and "Waiting to send" with no signal.
@@ -2018,7 +2048,7 @@ function LiveChat(p: {
     const said = e.body as { text: string; moment?: number };
     const at = said.moment ?? e.tapped;
     if (lines.some((l) => l.person?.mine && l.person.body === said.text && l.place >= at - 2000)) continue;
-    lines.push({ key: `say:${e.key}`, place: at, when: waiting.some((w) => w.key === e.key) ? "Waiting to send" : (p.stamp(at) ?? "Pre"), fresh: true, person: { id: you.id, name: you.name, mine: true, body: said.text } });
+    lines.push({ key: `say:${e.key}`, place: at, when: waiting.some((w) => w.key === e.key) ? "Waiting to send" : (p.stamp(at) ?? "Pre"), fresh: true, person: { id: you.id, name: you.name, mine: true, body: said.text, onTakeBack: () => void outbox.takeOut(e.key) } });
   }
   lines.sort((a, b) => a.place - b.place);
   // Whose thread a comment's from: its team's colour, and your own team's a little ahead.
@@ -2039,6 +2069,7 @@ function LiveChat(p: {
     act.say(t, { event: p.event, eventAt: p.eventAt, eventName: p.name, moment }).then(
       (line) => void (line && moment != null && saidAtMoment.set(line.id, moment)),
       (e: Error) => {
+        if (takenOut(e)) return;
         // Back in the box to send again, and said (it failed without a word: round 19).
         setDraft((d) => d || t);
         toast.quiet(e.message || "Didn't send. Try again.");

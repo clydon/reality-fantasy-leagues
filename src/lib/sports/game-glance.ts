@@ -35,6 +35,8 @@ export interface GlanceGame {
   final: boolean;
   /** Under way at the viewer's moment (begun, not final). */
   live?: boolean;
+  /** Begun, and by the clock alone it may still be being played: all that's ever said of one that's held (an end known otherwise would tell it). */
+  mayBeOn?: boolean;
   /** Away first, as the league lists them; a side's score once final (or live, where the caller has it and the viewer shows it). */
   sides: { id: string; short: string; score: number | null; winner?: boolean | null }[];
   /** While it's on: each period's end passed, each side's score then (call-settle.ts endsOf), so a part's call is settled at its end. */
@@ -675,7 +677,8 @@ function endedBy(v: Pick<GameView, "table"> & Partial<Pick<GameView, "categories
 function weekWords(x: SportGlanceIn): SportGlance | null {
   const n = x.events.length;
   const picked = new Set(x.picks.filter((p) => p.mine && p.event).map((p) => p.event)).size;
-  const hidden = x.games.filter((g) => (g.final || g.live) && x.held(g.id)).length;
+  const waits = x.games.filter((g) => (g.final || g.live) && x.held(g.id));
+  const hidden = waits.length;
   const settled = x.picks.filter((p) => p.event && !x.held(p.event) && (p.outcome === "right" || p.outcome === "wrong"));
   const right = settled.filter((p) => p.outcome === "right").length;
   const tally = settled.length ? `${right} of ${settled.length} right` : null;
@@ -686,7 +689,7 @@ function weekWords(x: SportGlanceIn): SportGlance | null {
   }
   if (hidden) {
     // A begun game you hide: neither a tally nor a place (either would move when it's shown), only how many wait.
-    const count = resultsHidden(hidden);
+    const count = resultsHidden(hidden, !x.over && waits.every((g) => g.mayBeOn));
     const line = x.over ? `Week over · ${count}` : count;
     return { shape: "week", line, chip: `${hidden} hidden`, watcher: line, fact: line };
   }
@@ -806,8 +809,9 @@ export function squaresFinal(paid: NonNullable<GlanceSquares["paid"]>, names: Re
 }
 
 /** How many of a week's begun games wait for you, the shield's word ("2 results hidden"): the week's glance, its recap and the
- *  watch along's row say it the same (lane 6 part 44). */
-export const resultsHidden = (n: number) => `${n} ${n === 1 ? "result" : "results"} hidden`;
+ *  watch along's row say it the same (lane 6 part 44). While they may all still be on (`on`), a score's hidden and there's no result yet: "1 result hidden"
+ *  stood there before the ball was kicked (December 24, 2026), as the week's own page has it. */
+export const resultsHidden = (n: number, on = false) => `${n} ${on ? "score" : "result"}${n === 1 ? "" : "s"} hidden`;
 
 /** A week's row once its last final is in and seen (lane 6 part 44, the watch along's Pick'em row at the end): who won, beside a chip
  *  that says your place: "You won the week", "Jordan won", "Alex and Jordan tied for 1st" (recapStanding's words); null when you
