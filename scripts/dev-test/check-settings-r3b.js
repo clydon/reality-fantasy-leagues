@@ -43,7 +43,7 @@ const brief = (x) => JSON.stringify(x)?.slice(0, 220);
     const settingsOf = async (who, id) => (await board(who).read(id)).body;
     /** Whether the one that's on is shut for whoever hasn't watched it either, as the engine has it. */
     const closed = async (id) => { const s = await state(id); return Logic.closedForPlay(Logic.currentEpisode(s)); };
-    const patch = (who, body) => as[who].call("PATCH", `/api/seasons/${S}/backstage/settings${q}`, body);
+    const patch = (who, body) => as[who].call("PATCH", `/api/seasons/${S}/backstage/games${q}`, body);
     const undo = (who, batch) => as[who].call("POST", `/api/seasons/${S}/changes/${batch}/undo${q}`);
     const at = (n, ms) =>
       pool.query(

@@ -397,8 +397,8 @@ const first = (name) => name.split(" ")[0];
     await shot("settings");
 
     // Freeze for the season (every game alex runs here at once): one switch, on This season's rules.
-    check((await bs("riley", "settings", "PATCH", { lockDown: true })).status === 403, "Freeze for the season: a Helper can't");
-    check((await bs("alex", "settings", "PATCH", { lockDown: "yes" })).status === 400, "lockDown must be true or false");
+    check((await bs("riley", "games", "PATCH", { lockDown: true })).status === 403, "Freeze for the season: a Helper can't");
+    check((await bs("alex", "games", "PATCH", { lockDown: "yes" })).status === 400, "lockDown must be true or false");
     const freeze = page.locator('[data-rows="freeze"] [data-row="freeze"]');
     await page.goto(`${BASE}/show/${sid}/backstage/rules`);
     await freeze.waitFor({ timeout: 45000 });
@@ -461,7 +461,7 @@ const first = (name) => name.split(" ")[0];
     await toastUndo();
     await page.waitForTimeout(1500);
     check((await Promise.all(["outlast", "lineup", "pool"].map(state))).every((x) => x.settings.lockedDown === true), "the toast's Undo locks them down again");
-    check((await bs("alex", "settings", "PATCH", { lockDown: false })).status === 200 && (await Promise.all(["outlast", "lineup", "pool"].map(state))).every((x) => !x.settings.lockedDown), "and off once more (the rest of the check is casual)");
+    check((await bs("alex", "games", "PATCH", { lockDown: false })).status === 200 && (await Promise.all(["outlast", "lineup", "pool"].map(state))).every((x) => !x.settings.lockedDown), "and off once more (the rest of the check is casual)");
     check((await undoLine(ptsBatch)).status === 200 && (await pointsNow()) === pts0, "off: the points change undoes, as before the lock");
 
     await page.goto(`${BASE}/show/${sid}/backstage/rules`);

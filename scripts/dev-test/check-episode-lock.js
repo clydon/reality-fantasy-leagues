@@ -62,7 +62,7 @@ function check(ok, what, detail = "") {
     const board = (who) => settings(as[who].call, { seasonId: sid, couchId: fx.couchId });
     // Whether it's shut, from the list of games; which way it's been put, from the game's own settings.
     const settingsOf = async (who, id) => {
-      const g = (await as[who].call("GET", `/api/seasons/${sid}/backstage/settings${q}`)).body.games?.find((x) => x.leagueId === id);
+      const g = (await as[who].call("GET", `/api/seasons/${sid}/backstage/games${q}`)).body.games?.find((x) => x.leagueId === id);
       return g?.lock ? { ...g, lock: { ...g.lock, state: (await board(who).read(id)).body.run?.lock?.state } } : g;
     };
     const lock = (who, id, state) => board(who).save(id, { lock: state });
