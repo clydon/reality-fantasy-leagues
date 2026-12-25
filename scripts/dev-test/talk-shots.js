@@ -112,7 +112,7 @@ const opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length 
       await p.waitForTimeout(20000);
       console.log(`   scrolled back 260: what's read moved ${Math.round((await top()) - was)} px in 20 s`);
     },
-    people: () => p.locator("[data-talk-here]").click(),
+    people: () => p.locator("button[data-here-open], button[data-talk-here]").first().click(),
   };
   try {
     await p.goto(BASE + url, { waitUntil: "load", timeout: 120000 });

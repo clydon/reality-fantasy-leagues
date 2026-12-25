@@ -16,6 +16,7 @@ import { ShowOptionsHost } from "@/new/settings/show-options";
 import { WatchingSheets } from "@/new/watching/sheets";
 import { SportsSheets } from "@/new/sports/sheets";
 import { SportLivePage } from "@/new/sports/live-open";
+import { PassReturn } from "@/new/sports/pass-return";
 import { RememberPage } from "@/new/last-page";
 import { KeptReads } from "@/new/kept-reads";
 import { OutboxHost } from "@/new/outbox";
@@ -78,6 +79,8 @@ export default async function SignedInLayout({ children }: { children: React.Rea
       {/* A sport's live view over any page (docs/PLAN-live-view.md slice 1). */}
       <Suspense fallback={null}>
         <SportLivePage />
+        {/* The way back into one that's somebody else's, come to by its letters. */}
+        <PassReturn />
       </Suspense>
       <StartGameSheets />
       <PlanSheets />

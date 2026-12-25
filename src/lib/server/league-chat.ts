@@ -11,6 +11,10 @@ import { notifyLeagueChat } from "./push-events";
 import { countsByGame, earlierThan, leagueRoom, lineToChange, linesIn, placeIn, roomState, unreadIn, type OnGameNow, type Room, type SaidRow } from "./said";
 import { writeLine } from "./said-write";
 import { sayOnce } from "./said-once";
+import { textOf } from "../../../rooms/src/filter";
+import { TEXT_MAX } from "../../../rooms/src/protocol";
+import { guestIn, type Face, type GuestIn, type Night } from "./letters";
+import { Talk } from "./letters-gate";
 import { tapOf } from "@/lib/sports/late";
 
 // A league's room (docs/PLAN-sports-couch.md B1 session 5; docs/design-round/league-chat-spec.md; migration 0314): the couch's
@@ -22,6 +26,9 @@ import { tapOf } from "@/lib/sports/late";
 // Held on the server (said.ts leagueRoom), as its push always was: what's said in a game's thread once it's begun waits for anyone hiding
 // its score or watching it as if live, and for anyone behind on their own clock until they reach the moment it was said at. What waits
 // isn't sent, nor how many there are: only whose, and on which game (`held`).
+//
+// Somebody who came by a game's letters (letters.ts) has that game's thread and no other, from the second they came, for as long as they're in it. What they
+// type goes through the party's own filter, no faster than they're answered, and buzzes nobody's phone.
 
 export const ROOM_WINDOW = 300;
 export const ROOM_PAGE = 100;
@@ -30,7 +37,9 @@ const ROOM_SINCE_MAX = 1000;
 export interface RoomScope {
   couchId: string;
   league: string;
-  role: CouchRole | "viewer";
+  role: CouchRole | "viewer" | "guest";
+  /** Here by the letters, and what they may have of it. */
+  guest?: GuestIn;
   /** Owns the couch (or runs the site): can remove anyone's message. */
   moderator: boolean;
 }
@@ -40,6 +49,13 @@ export async function roomScope(user: SessionUser, league: string, couchId: stri
   if (!couchId || !isUuid(couchId)) throw new HttpError(400, "couch required");
   const role = await requireCouch(user, couchId);
   return { couchId, league, role, moderator: role === "owner" || isSuperAdminUser(user) };
+}
+
+/** The game a pass is for, as a room (letters.ts guestIn: asked each time, so it's over the second they're out). */
+export async function guestScope(user: SessionUser, league: string, pass: string): Promise<RoomScope> {
+  const guest = await guestIn(user.id, pass);
+  if (guest.league !== league) throw new HttpError(404, "That pass isn't for this league");
+  return { couchId: guest.couchId, league, role: "guest", moderator: false, guest };
 }
 
 export interface RoomLine {
@@ -82,6 +98,11 @@ export interface RoomChat {
   v: string;
   /** Who else has the game's watch along open, for whoever has it open themselves (sports/here.ts). */
   here?: import("./sports/here").HereOn[];
+  /** The game's letters and who's come by them, for the couch. */
+  night?: Night;
+  /** For somebody who came by them: whose they were, and who everybody is, since none of them's on a couch with them. */
+  guest?: { by: string | null; since: string };
+  people?: Face[];
 }
 
 /** A game whose talk waits for you. `who`: their names; `ids`: theirs, in the same order. */
@@ -98,7 +119,8 @@ type Row = Pick<SaidRow, "id" | "user_id" | "author_name" | "type" | "text" | "g
 const WHERE = "couch_id = $1 AND sports_league = $2 AND league_id IS NULL AND type = 'message'";
 
 /** The room as this person may have it. `on`: the game they've open on a clock of their own, and where it is. */
-export const roomAs = (userId: string, scope: Pick<RoomScope, "couchId" | "league">, on: OnGameNow | null = null): Promise<Room> => leagueRoom(userId, { couchId: scope.couchId, league: scope.league, where: WHERE }, on);
+export const roomAs = (userId: string, { couchId, league, guest }: Pick<RoomScope, "couchId" | "league" | "guest">, on: OnGameNow | null = null): Promise<Room> =>
+  leagueRoom(userId, guest ? { couchId, league, where: `${WHERE} AND sports_event = $3 AND created_at >= $4::timestamptz`, more: [guest.event, guest.since] } : { couchId, league, where: WHERE }, on);
 
 async function linesOf(rows: Row[]): Promise<RoomLine[]> {
   const reacted = new Map((await withReactions(rows)).map((m) => [m.id, m.reactions]));
@@ -171,6 +193,7 @@ export async function postRoom(
   opts: { quiet?: boolean; line?: string | null } = {}
 ): Promise<RoomLine> {
   if (scope.role === "viewer") throw new HttpError(403, "Only people on the couch can post here");
+  if (scope.guest) return postAsGuest(user, scope.guest, body);
   let gif: Gif | null = null;
   if (body.gif !== undefined && body.gif !== null) {
     if (!src) throw new HttpError(409, "GIFs aren't on here");
@@ -197,7 +220,36 @@ export async function postRoom(
     gif,
     sport: { league: scope.league, event, eventAt, eventName, moment },
   }, body.key);
+  if (event && !again) talk.said(`${scope.couchId}|${event}`, user.id, text);
   if (!opts.quiet && !again) notifyLeagueChat({ messageId: line.id, authorId: user.id, authorName: name, text, couchId: scope.couchId, league: scope.league, event, eventName });
+  return (await linesOf([line]))[0];
+}
+
+/** How fast somebody who came by the letters may type (letters-gate.ts): in this process, as who's on it is. */
+const talk = ((globalThis as { gysGuestTalk?: Talk }).gysGuestTalk ??= new Talk());
+
+/** A line from somebody who came by the letters, on the one game: words alone, what the party's filter lets by, and nobody's phone told. It's said when it was
+ *  typed, whatever their phone says of where they are: an earlier moment would put it in front of somebody who hasn't got there. */
+async function postAsGuest(user: SessionUser, guest: GuestIn, body: { text?: unknown; key?: unknown }): Promise<RoomLine> {
+  if (typeof body.text === "string" && body.text.trim().length > TEXT_MAX) throw new HttpError(400, "That's too long to send");
+  const said = textOf(body.text);
+  if ("why" in said) throw new HttpError(400, said.why === "link" ? "No links or numbers here" : "That won't go here");
+  const night = `${guest.couchId}|${guest.event}`;
+  const no = talk.may(night, user.id, said.text);
+  // (Too soon is a wait, which their phone does for them: src/new/outbox.ts sends it again. The same thing again is a no.)
+  if (no) throw "again" in no ? new HttpError(409, "You've just said that") : new HttpError(429, `Wait ${Math.ceil(no.wait / 1000)} seconds, then say it`);
+  const { line, again } = await sayOnce(
+    {
+      user: user as { id: string; name: string; username?: string | null },
+      couchId: guest.couchId,
+      saidIn: "show",
+      episode: null,
+      text: said.text,
+      sport: { league: guest.league, event: guest.event, eventAt: guest.game.at, eventName: guest.game.name, moment: null },
+    },
+    body.key
+  );
+  if (!again) talk.said(night, user.id, said.text);
   return (await linesOf([line]))[0];
 }
 
