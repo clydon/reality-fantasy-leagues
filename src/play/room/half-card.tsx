@@ -5,7 +5,7 @@
 // paper crown is where the two teams' marks go, and it says "No points" where the chips were. Between rounds, one line over the talk says who has the
 // crown and asks who'd have more; in the talk itself, one line of all of it and never one a question.
 import { useEffect, useState, type ReactNode } from "react";
-import type { Who } from "../../../rooms/src/protocol";
+import { JUST_MS, type Who } from "../../../rooms/src/protocol";
 import type { CallView } from "../../lib/sports/call-view";
 import { headshotOf, Pair, TimeLeft } from "../../new/sports/midgame/parts";
 import { YOU } from "../alone";
@@ -63,7 +63,7 @@ function Title({ z, n }: { z: Extract<HalfCard, { phase: "title" }>; n: Names })
           <Pet id={face(n, had)} size={24} />
           <small className="type-small font-semibold leading-tight">
             {z.had.length > 1 ? `${z.had.length} of you have one now` : has(n, had, "has it now", "have it now")}
-            {z.again && z.table[0] ? `, with ${z.table[0].right} right` : ". It’s up for grabs again"}
+            {z.right != null ? `, with ${z.right} right` : ". It’s up for grabs again"}
           </small>
         </span>
       )}
@@ -103,7 +103,7 @@ function Asked({ z, g, now, n }: { z: Extract<HalfCard, { phase: "ask" | "closed
       ) : (
         <Pair v={v} odds={null} sides={g.facts.sides} league={LEAGUE} mine={mine == null ? null : String(mine)} said={shown} trivia told={told} onAnswer={z.shut ? undefined : (x) => g.pick(z.k, Number(x) as 0 | 1)} />
       )}
-      <div className={`flex min-h-6 items-center gap-2 ${tight ? "mt-1.5" : "mt-2"}`}>{z.phase === "told" ? <Had z={z} n={n} /> : <small className="type-small min-w-0 text-muted-foreground">{z.phase === "closed" ? ((of) => (said.length < of ? `Time’s up. ${said.length} of ${of} answered` : "Everybody’s in"))(here(g, now).length) : <Foot z={z} g={g} now={now} n={n} tapped={mine != null} />}</small>}</div>
+      <div className={`flex min-h-6 items-center gap-2 ${tight ? "mt-1.5" : "mt-2"}`}>{z.phase === "told" ? <Had z={z} n={n} /> : <small className="type-small min-w-0 text-muted-foreground">{z.phase === "closed" ? ((of) => (said.length < of ? `Time’s up. ${said.length} of ${of} answered` : said.length > 1 ? "Everybody’s in" : `Only ${said[0][0] === n.me ? "you" : n.of(said[0][0])} answered`))(here(g, now).length) : <Foot z={z} g={g} now={now} n={n} tapped={mine != null} />}</small>}</div>
       {z.phase === "ask" && <TimeLeft key={z.key} ms={ms} held={false} />}
     </div>
   );
@@ -118,13 +118,14 @@ function Foot({ z, g, now, n, tapped }: { z: Extract<HalfCard, { phase: "ask" | 
     return (
       <>
         <b className="font-bold text-plate-foreground">No points</b>
-        {!top || top.right < 2 ? ", just the crown" : top === own ? `. You’re in front, with ${top.right} right` : own ? `. ${n.of(top.id)} has ${top.right} right, you have ${own.right}` : `. ${n.of(top.id)}’s in front, with ${top.right} right`}
+        {!top || top.right < 2 ? ", just the crown" : top === own ? (z.table.length > 1 ? `. You’re in front, with ${top.right} right` : `. You have ${top.right} right`) : own ? `. ${n.of(top.id)} has ${top.right} right, you have ${own.right}` : `. ${n.of(top.id)}’s in front, with ${top.right} right`}
       </>
     );
   }
   const quiz = g.link.s.quiz!;
-  const played = (id: string) => z.n < 3 || [1, 2].some((i) => quiz.said[z.k - i]?.some((x) => x[0] === id));
-  const left = here(g, now).filter((w) => w.id !== n.me && !z.in.includes(w.id) && played(w.id)).map((w) => w.name);
+  // As the room has it (room.ts quizEarly): whoever's playing, or has only just come or come back.
+  const played = (w: Who) => z.n < 3 || quiz.t - w.since < JUST_MS || [1, 2].some((i) => quiz.said[z.k - i]?.some((x) => x[0] === w.id));
+  const left = here(g, now).filter((w) => w.id !== n.me && !z.in.includes(w.id) && played(w)).map((w) => w.name);
   return left.length && left.length < 3 ? `Waiting for ${and(left)}` : "You can still change it";
 }
 /** Who had it, as a question with points on it says so. */
@@ -134,7 +135,7 @@ function Had({ z, n }: { z: Extract<HalfCard, { phase: "ask" | "closed" | "told"
   const had = said.filter((x) => x[1] === q.right && x[0] !== n.me).map((x) => x[0]);
   const names = had.length > 2 ? `${had.length} ${own ? "others" : "of you"}` : and(had.map(n.of));
   const right = own?.[1] === q.right;
-  const line = !said.length ? "Nobody answered" : right ? (had.length ? `, with ${names}` : ", and nobody else did") : `${own ? `You said ${q.answers[own[1]].label}. ` : ""}${had.length ? `${names} had it` : "Nobody had it"}`;
+  const line = !said.length ? "Nobody answered" : right ? (had.length ? `, with ${names}` : said.length > 1 ? ", and nobody else did" : "") : `${own ? `You said ${q.answers[own[1]].label}. ` : ""}${had.length ? `${names} had it` : "Nobody had it"}`;
   return (
     <span role="status" data-half-had={right ? "you" : had.length} className="flex min-w-0 items-center gap-2">
       {had.length > 0 && (
@@ -189,12 +190,14 @@ export function HalfRowLine({ row, names, me, onAnother }: { row: HalfRow; names
     ? `You asked for ${row.more} more. It takes ${left === 1 ? "one" : left} more of you`
     : others.length
       ? `${others.length > 2 ? `${others.length} of you` : and(others.map(n.of))} want${others.length === 1 ? "s" : ""} ${row.more} more questions`
-      : row.crowns.length > 1
-        ? `${row.crowns.length} of you have crowns`
-        : row.crowns.length
-          ? has(n, row.crowns[0], "has the crown", "have the crown")
-          : "Nobody has the crown";
-  const who = mine ? [YOU, ...others] : others.length ? others : row.crowns.map((id) => face(n, id));
+      : row.alone
+        ? `${has(n, row.alone.id, "had", "had")} ${row.alone.right} right. It takes two to win the crown`
+        : row.crowns.length > 1
+          ? `${row.crowns.length} of you have crowns`
+          : row.crowns.length
+            ? has(n, row.crowns[0], "has the crown", "have the crown")
+            : "Nobody has the crown";
+  const who = mine ? [YOU, ...others] : others.length ? others : (row.alone ? [row.alone.id] : row.crowns).map((id) => face(n, id));
   return (
     <div data-half-row={mine ? "asked" : others.length ? "wanted" : "over"} className="flex min-h-[52px] flex-none items-center gap-3 border-b border-border pl-4 pr-2">
       {who.length > 0 && (

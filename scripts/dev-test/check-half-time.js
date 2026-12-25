@@ -7,6 +7,8 @@
 //
 //   --people=2                 just the two of them (5)     --people=100 --holds=100   a full room     --motion=reduce   with less motion asked for
 //   --size=412x760             Sam's phone                 --late=390x664@1.3   Dev's, and how large Dev's words are
+//   --closed=60                Dev's page is closed after the third question, for so many seconds, and opened again
+//   --solo --people=2          Dev looks on and taps nothing at half-time: the crown takes two. Over once that's said, six minutes in
 //   --old=<dir>                another build of the page (the one before a change), as Rose's: the same moment on both, in --shots
 //   --event=401873140          that game, and its players' own numbers and pictures, read from ESPN once and kept in .ui-atlas/night/espn. Without it, the
 //                              first recorded one there is (tests/fixtures/espn) with made-up numbers: no network at all
@@ -31,6 +33,7 @@ const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.
 const [PEOPLE, EVENT, SHOTS, OLD, MOTION] = [Number(arg("people", "5")), arg("event", ""), arg("shots", ""), arg("old", ""), arg("motion", "")];
 const sizeOf = (x) => ((m) => ({ width: +m[1], height: +m[2], text: +(m[3] ?? 1) }))(/^(\d+)x(\d+)(?:@([\d.]+))?$/.exec(x));
 const [MINE, LATE] = [sizeOf(arg("size", "412x760")), sizeOf(arg("late", "390x664@1.3"))];
+const [CLOSED, SOLO] = [Number(arg("closed", "0")) * 1_000, args.includes("--solo")];
 /** How long from the start of this to the half, how long the half is, and how far behind Dev's television. */
 const [TO_HALF, HALF_MS, BEHIND] = [125_000, 420_000, 40_000];
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
@@ -112,7 +115,7 @@ function read() {
     await Promise.all(who.map((x) => x.p.screenshot({ path: path.join(SHOTS, `${n}-${name}-${x.name.toLowerCase()}.png`) }).catch(() => {})));
   };
   let people = [];
-  try {
+  night: try {
     // ---- the lobby: Rose has its crown ----
     const real = async (name, ip, size, more = {}) => {
       const x = await phone(T, { ...size, name, ip, espn: live.answer, pics: !!EVENT, ...(MOTION && { motion: MOTION }), ...more });
@@ -258,9 +261,11 @@ function read() {
     ok(/up for grabs again/.test(now.Sam.says), "and that it's anybody's again", now.Sam.says);
 
     // ---- the round ----
-    const SIZES = [null, null, [390, 844, "390"], [360, 640, "360"], [320, 568, "320"]];
+    const SIZES = CLOSED ? [] : [null, null, [390, 844, "390"], [360, 640, "360"], [320, 568, "320"]];
     const wrong = [];
     const numbers = new Set();
+    /** Dev's page closed, and there again. */
+    let [gone, back, waited] = [0, 0, false];
     for (let k = 0; k < HALF.round; k++) {
       // A phone of another size, before the question's on it.
       if (SIZES[k]) await a.p.setViewportSize({ width: SIZES[k][0], height: SIZES[k][1] });
@@ -274,14 +279,26 @@ function read() {
       for (const w of two) numbers.has(`${stat}:${w}`) ? wrong.push(`${x.ask} ${w} again`) : numbers.add(`${stat}:${w}`);
       if (now.Sam.chips || /%|wins|\+\d|−\d/.test(now.Sam.says)) wrong.push(now.Sam.says);
       if (bets.some((of) => of.every((w) => two.includes(w)))) wrong.push(`${x.ask} ${two}: they've points on those two`);
-      if (k < 2 || SIZES[k]) await pic(`q${k + 1}-asked${SIZES[k] ? `-${SIZES[k][2]}` : ""}`, k < 2 ? open : [a]);
+      const alone = gone && !back;
+      const shown = k < 2 || SIZES[k] || (alone && k === 3);
+      if (shown) await pic(`q${k + 1}-asked${SIZES[k] ? `-${SIZES[k][2]}` : ""}`, k < 2 ? open : [a]);
       if (!k) {
         ok(/^trivia 1 of 10 /i.test(now.Sam.says) && now.Sam.says.includes(x.ask) && x.answers.every((y) => now.Sam.says.includes(y.label)), "trivia, by name, and the two of them", now.Sam.says);
         ok(/No points/.test(now.Sam.says), "with nothing on it", now.Sam.says);
       }
       await wait(1_200);
       // Sam knows seven of them in ten, and Dev five.
-      await Promise.all([tap(a.p, `[data-half] [data-mid-answer="${k % 3 === 1 ? 1 - x.right : x.right}"]`), k === 5 ? null : tap(b.p, `[data-half] [data-mid-answer="${k % 2 ? 1 - x.right : x.right}"]`)]).catch(() => {});
+      const [mine, theirs] = [() => tap(a.p, `[data-half] [data-mid-answer="${k % 3 === 1 ? 1 - x.right : x.right}"]`), () => tap(b.p, `[data-half] [data-mid-answer="${k % 2 ? 1 - x.right : x.right}"]`)];
+      if (back && !waited) {
+        waited = true;
+        await mine();
+        await wait(4_000);
+        await look();
+        ok(now.Dev.half === "ask" && now.Dev.of === now.Sam.of, "back, the next one's on Dev's phone", JSON.stringify([now.Dev.half, now.Dev.of]));
+        ok(now.Sam.half === "ask" && (PEOPLE > 2 || /Waiting for Dev/.test(now.Sam.says)), "and Dev's waited for, as somebody who's just come in is", now.Sam.says);
+        await pic("back-waited-for");
+        await theirs();
+      } else await Promise.all([mine(), k === 5 || alone || SOLO ? null : theirs()]).catch(() => {});
       await wait(500);
       await look();
       if (!k) {
@@ -290,7 +307,8 @@ function read() {
       }
       if (await till(() => now.Sam.half === "closed", 20_000, `everyone's answers, ${k + 1}`)) {
         await wait(350);
-        if (k < 2) await pic(`q${k + 1}-closed`);
+        if (alone && PEOPLE === 2 && !/Only you answered/.test(now.Sam.says)) wrong.push(now.Sam.says);
+        if (k < 2 || (alone && k === 3)) await pic(`q${k + 1}-closed`, alone ? [a] : open);
       }
       if (await till(() => now.Sam.half === "told", 5_000, `which it was, ${k + 1}`)) {
         await wait(500);
@@ -298,7 +316,8 @@ function read() {
         const says = now.Sam.says ?? "";
         if (!x.answers.every((y) => says.includes(y.n))) wrong.push(`${says}: without ${x.answers.map((y) => y.n)}`);
         if ((k % 3 !== 1) !== /You had it/.test(says)) wrong.push(`${says}: Sam said ${k % 3 === 1 ? "the other" : "it"}`);
-        if (k < 2 || SIZES[k]) await pic(`q${k + 1}-told${SIZES[k] ? `-${SIZES[k][2]}` : ""}`, k < 2 ? open : [a]);
+        if (alone && PEOPLE === 2 && /nobody else/i.test(says)) wrong.push(`${says}: there was nobody else`);
+        if (shown) await pic(`q${k + 1}-told${SIZES[k] ? `-${SIZES[k][2]}` : ""}`, k < 2 ? open : [a]);
       }
       if (SIZES[k]) await till(() => !now.Sam.half, 12_000, "and gone"), await a.p.setViewportSize(MINE);
       if (k === 0) {
@@ -311,16 +330,48 @@ function read() {
       if (k === 4 && mo) say(mo, "that one was mean");
       if (k === 7 && kim) say(kim, "Dev is just guessing");
       if (k === 1) (await till(() => !now.Sam.half, 12_000, "and then the talk"), await wait(1_200), await pic("talk"));
+      if (CLOSED && k === 2) (await b.p.goto("about:blank"), (gone = Date.now()), note("Dev's page is closed"));
+      if (alone && Date.now() - gone > CLOSED - 8_000) {
+        await wait(Math.max(0, gone + CLOSED - Date.now()));
+        await b.p.goto(`${T.site}/${code}`);
+        // The letters again, or the night itself.
+        if ((await b.p.waitForSelector('[data-watch-along],[data-door="found"]', { timeout: 15_000 })) && (await b.p.locator("[data-watch-along]").count()) === 0) await tap(b.p, '[data-bar="join"]');
+        ok(await there(b.p, "[data-watch-along]", 15_000), "opened again, it's the night");
+        back = Date.now();
+        note(`and open again after ${Math.round((back - gone) / 1000)} s`);
+      }
     }
     ok(wrong.length === 0, "no chip, no chance and no prize on any of them, each told with both numbers", wrong.join(" / "));
     const asks = (x) => log[x].filter((y) => y.half === "ask");
     ok(asks("Sam").length === HALF.round, "ten of them", String(asks("Sam").length));
-    ok(asks("Sam").map((x) => x.of).join() === asks("Dev").map((x) => x.of).join(), "the same ones on the phone that's behind");
-    ok(asks("Sam").every((x, i) => Math.abs(x.t - (asks("Dev")[i]?.t ?? 0)) < 2_500), "at the same moment", asks("Sam").map((x, i) => Math.round((asks("Dev")[i]?.t ?? 0) - x.t)).join());
+    const shared = asks("Sam").filter((x) => !gone || x.t < gone || x.t > back - 1_000);
+    ok(shared.map((x) => x.of).join() === asks("Dev").map((x) => x.of).join(), "the same ones on the phone that's behind", `${asks("Dev").length} of ${shared.length}`);
+    ok(shared.every((x, i) => Math.abs(x.t - (asks("Dev")[i]?.t ?? 0)) < (x.t > back && back ? 6_000 : 2_500)), "at the same moment", shared.map((x, i) => Math.round((asks("Dev")[i]?.t ?? 0) - x.t)).join());
+    if (CLOSED) ok(back && asks("Sam").length - shared.length >= 2, "Sam's was asked by itself while Dev's page was closed", String(asks("Sam").length - shared.length));
     const gaps = asks("Sam").slice(1).map((x, i) => x.t - asks("Sam")[i].t);
     note(`a question every ${Math.round(Math.min(...gaps) / 1000)} to ${Math.round(Math.max(...gaps) / 1000)} s`);
+    ok(Math.max(...gaps) < 33_000, "and it never stands still", gaps.map((x) => Math.round(x / 1000)).join());
 
     // ---- the crown ----
+    /** Whose heads it's on, in that phone's own table. */
+    const crowned = async (x) => {
+      await tap(x.p, "[data-you-bar]");
+      await there(x.p, "[data-table]");
+      const names = await x.p.locator("[data-table] li:has([data-crown])").evaluateAll((xs) => xs.map((y) => y.dataset.row)).then((xs) => xs.map((n) => (n === "You" ? x.name : n)));
+      await x.p.keyboard.press("Escape");
+      await wait(400);
+      return names.sort().join();
+    };
+    if (SOLO) {
+      await till(() => now.Sam.rowIs === "over" && now.Dev.rowIs === "over", 20_000, "no crown's handed over");
+      await wait(600);
+      await pic("alone-row");
+      ok(now.Sam.row?.startsWith("You had 7 right. It takes two to win the crown") && now.Dev.row?.startsWith("Sam had 7 right. It takes two to win the crown"), "it says how many, and why not", `${now.Sam.row} / ${now.Dev.row}`);
+      ok(!log.Sam.some((x) => x.half === "crown") && !now.Sam.lines && !now.Dev.lines, "with no card for it, nor a line in the talk");
+      const heads = [await crowned(a), await crowned(b)];
+      ok(heads.every((x) => x === lobbys), "and it's where it was", heads.join(" / "));
+      break night;
+    }
     await till(() => now.Sam.half === "crown", 15_000, "the crown's handed over");
     await wait(1_100);
     await pic("crown");
@@ -332,14 +383,6 @@ function read() {
     await wait(600);
     await pic("row");
     ok(now.Sam.lines === 1 && now.Dev.lines === 1 && (PEOPLE > 20 || now.Dev.line === `${winner} won halftime trivia ${right}, and the crown`), "one line of it in the talk, and not ten", `${now.Dev.lines} ${now.Dev.line}`);
-    const crowned = async (x) => {
-      await tap(x.p, "[data-you-bar]");
-      await there(x.p, "[data-table]");
-      const names = await x.p.locator("[data-table] li:has([data-crown])").evaluateAll((xs) => xs.map((y) => y.dataset.row)).then((xs) => xs.map((n) => (n === "You" ? x.name : n)));
-      await x.p.keyboard.press("Escape");
-      await wait(400);
-      return names.sort().join();
-    };
     const heads = [await crowned(a), await crowned(b)];
     ok(heads[0] === heads[1] && (PEOPLE > 20 || heads[0] === winner), `it's on the same head on both, and off ${lobbys}'s`, heads.join(" / "));
     ok(now.Sam.bank === banks.Sam && now.Dev.bank === banks.Dev && now.Sam.riding === banks.riding && moved.length === 0, "nobody's points moved, nor what's riding", JSON.stringify([banks, now.Sam.bank, now.Dev.bank, moved]));

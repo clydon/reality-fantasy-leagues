@@ -330,6 +330,7 @@ function halfNight({ before = 4, knows = {}, behind = {}, lobby = 0, bets = true
     }
     bet();
     for (const p of n.phones) {
+      if (p.down) continue;
       const z = p.game?.trivia(n.now);
       const card = z?.card;
       // Never a word of it before this phone's own half-time, nor after its own kick-off.
@@ -442,6 +443,51 @@ test("half-time: the same questions at the same moment on every phone once each 
 });
 /** When the second half kicked off. */
 const f = (w) => Date.parse(w.f.plays.find((p) => p.period > 2).at);
+
+test("half-time, two of you and one puts their phone down: the other's asked all the same, they're in from the next one as they're back, and it's one crown", () => {
+  const w = halfNight({ knows: { Sam: (n) => n % 3 !== 1, Mo: () => true } });
+  const { n, h, sam, mo } = w;
+  w.start();
+  const quiz = () => n.room.s.quiz;
+  const past = (k) => (w.to(9 * 60_000, () => !(quiz()?.at?.[k] && quiz().k === k && quiz().shut && n.now > quiz().shut + 7_000)), assert.equal(quiz().k, k));
+  const gone = [];
+  // The page closed for a minute after the third...
+  past(2);
+  w.lose(mo);
+  gone.push([n.now, n.now + 60_000]);
+  w.to(n.now - h.from + 60_000);
+  assert.ok(quiz().k >= 4, `on by herself: ${quiz().k}`);
+  assert.ok(quiz().said[4].length === 1 && quiz().shut);
+  w.back(mo);
+  mo.game.take(w.facts, { over: false, off: false, now: n.now });
+  // ...and the phone locked for half of one after the seventh.
+  past(6);
+  mo.down = true;
+  mo.game.hide(n.now);
+  gone.push([n.now, n.now + 25_000]);
+  w.to(n.now - h.from + 25_000);
+  mo.game.show(n.now);
+  mo.down = false;
+  w.to(10 * 60_000);
+  const asks = (p) => w.seen.get(p.name).filter((x) => x.phase === "ask");
+  assert.equal(asks(sam).length, 10);
+  assert.ok(asks(sam).slice(1).every((x, i) => x.t - asks(sam)[i].t <= 30_000), "it never stands still");
+  const there = asks(sam).filter((x) => !gone.some(([a, b]) => x.t >= a && x.t < b));
+  assert.ok(there.length < 10 && there.every((x) => asks(mo).some((y) => y.id === x.id && y.t - x.t <= 500)), "what came up while he was there, he was asked");
+  assert.deepEqual([...there.map((x) => quiz().said[quiz().ids.indexOf(x.id)].length)], there.map(() => 2), "and had the time to answer, however quick she is");
+  const [a, b] = [sam, mo].map((p) => [w.crowns(p), ((x) => [x.right, x.of])(p.game.trivia(n.now).line)]);
+  assert.deepEqual(a, b);
+  assert.equal(a[0].length, 1);
+  // Mo by himself, and Sam not touching it: there's nobody to win hers off.
+  const solo = halfNight({ lobby: 75_000, knows: { Mo: () => true } });
+  solo.start();
+  solo.to(8 * 60_000);
+  for (const p of [solo.sam, solo.mo]) {
+    const z = p.game.trivia(solo.n.now);
+    assert.deepEqual([solo.crowns(p), z.line, z.row.alone.id, z.row.alone.right], [["Sam"], null, solo.mo.s.me, 10], p.name);
+    assert.ok(!solo.seen.get(p.name).some((x) => x.phase === "crown"));
+  }
+});
 
 test("half-early, on the phones: a round two of them start in the middle of a drive is nobody else's, and half-time has its own all the same", () => {
   const w = halfNight({ before: 8, knows: { Sam: () => true, Mo: (n) => n % 2 === 0 } });

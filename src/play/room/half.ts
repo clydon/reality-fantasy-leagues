@@ -36,12 +36,14 @@ export const calledIn = (h: HalfTime, r: Round) => r.t >= h.from - HELD_MS && r.
 
 /** What's in the question's place. `key`: the same graphic, whatever it's come to. */
 export type HalfCard =
-  | { phase: "title"; key: string; of: number; /** On top of the ones there've been. */ again: boolean; had: string[]; table: Scored[] }
+  | { phase: "title"; key: string; of: number; /** On top of the ones there've been. */ again: boolean; had: string[]; /** With how many, if it was won at half-time. */ right: number | null }
   | { phase: "ask" | "closed" | "told"; key: string; k: number; /** Which of half-time's it is, and of how many. */ n: number; of: number; q: Question; mine: 0 | 1 | null; /** Who's tapped, never what, till it's shut. */ in: string[]; said: Went[]; shut: boolean; /** What's left of its time (ms). */ left: number; table: Scored[] }
   | { phase: "crown"; key: string; crowns: string[]; kept: boolean; table: Scored[]; of: number; rounds: number };
 /** Between rounds: whose the crown is, how many more there are to be had, and who'd have them. */
 export interface HalfRow {
   crowns: string[];
+  /** The only one who's played, and hasn't it: there's nobody to win it off. */
+  alone: Scored | null;
   more: number;
   want: string[];
   needs: number;
@@ -69,8 +71,9 @@ export interface HalfNow {
 interface Sums {
   sig: string;
   lobby: string[];
-  /** The rounds called at half-time, each with everybody's answers up to its end: most right over the whole of it wears the crown. */
-  rounds: { r: Round; table: Scored[]; crowns: string[]; of: number; /** Somebody answered one of its own. */ played: boolean }[];
+  /** The rounds called at half-time, each with everybody's answers up to its end: most right over the whole of it wears the crown, once two of them
+   *  have played. */
+  rounds: { r: Round; table: Scored[]; crowns: string[]; alone: Scored | null; of: number; /** Somebody answered one of its own. */ played: boolean }[];
 }
 export class Half {
   private sums: Sums | null = null;
@@ -92,7 +95,9 @@ export class Half {
       const end = mine[i + 1]?.k ?? Infinity;
       const said = only((k) => k >= mine[0].k && k < end && counts(k));
       const table = tableOf(said, rights);
-      return { r, table, crowns: crownsOf(table), of: Object.keys(said).length, played: Object.entries(said).some(([k, xs]) => Number(k) >= r.k && xs.length > 0) };
+      // (Whoever's been taken out since had played.)
+      const two = new Set(Object.keys(said).flatMap((k) => quiz.said[Number(k)].map((x) => x[0]))).size > 1;
+      return { r, table, crowns: two ? crownsOf(table) : [], alone: two ? null : (table[0] ?? null), of: Object.keys(said).length, played: Object.entries(said).some(([k, xs]) => Number(k) >= r.k && xs.length > 0) };
     });
     this.of = [quiz, pool];
     return (this.sums = { sig, lobby, rounds });
@@ -130,7 +135,7 @@ export class Half {
     if ((quiz.at?.[quiz.k] ?? 0) < h.to) this.up = quiz.k;
     const q = quiz.k >= r.k && quiz.k === this.up ? written(quiz.ids[quiz.k] ?? "", pool, true) : null;
     if (quiz.k < r.k) {
-      if (at < r.t + HALF.title + 1_500) out.card = { phase: "title", key: `t${r.k}`, of: r.of, again: rounds > 0, had: out.crowns, table };
+      if (at < r.t + HALF.title + 1_500) out.card = { phase: "title", key: `t${r.k}`, of: r.of, again: rounds > 0, had: out.crowns, right: out.line?.right ?? null };
     } else if (quiz.shut == null) {
       // The room says when it's shut; one that's gone quiet doesn't leave it up for good.
       if (q && at < quiz.closes + 3_000) out.card = asked("ask", q);
@@ -140,7 +145,7 @@ export class Half {
       if (q && into < HALF.told) out.card = asked(into < 0 ? "closed" : "told", q);
       else if (r.over != null && at >= r.over) {
         if (x.crowns.length && x.played && at < r.over + HALF.crown) out.card = { phase: "crown", key: `c${r.k}`, crowns: x.crowns, kept: before.join() === x.crowns.join(), table, of: x.of, rounds };
-        else if (at < h.from + LATE_MS && o.more) out.row = { crowns: out.crowns, more: o.more, want: quiz.want?.who ?? [], needs: quiz.want?.needs ?? 2 };
+        else if (at < h.from + LATE_MS && o.more) out.row = { crowns: out.crowns, alone: x.alone && !out.crowns.includes(x.alone.id) ? x.alone : null, more: o.more, want: quiz.want?.who ?? [], needs: quiz.want?.needs ?? 2 };
       }
     }
     return out;
