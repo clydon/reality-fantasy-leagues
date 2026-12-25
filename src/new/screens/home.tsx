@@ -1,7 +1,7 @@
 "use client";
 
 import { clockFor } from "../clock";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCouchHub, useCurrentCouch, useEarlyCouchReads, useHome } from "../data";
 import { openStartGame } from "../couch/start-game";
@@ -26,6 +26,9 @@ export function HomeScreen() {
   // Times as people say them again, after a sport's pages (clock.ts).
   clockFor(false);
   const { data: read, error, refetch } = useHome();
+  // Said till Home's here: a part of the page made after it failed asks again by itself, and while it does the read has forgotten it had.
+  const [failed, setFailed] = useState<string | null>(null);
+  if (error && failed !== error.message) setFailed(error.message);
   // The tour's reveal step: Home as it is when results are waiting (tour/practice-shows.ts), for that step alone.
   const practiceReveal = usePracticeReveal();
   const home = useMemo(() => (read && practiceReveal ? withPracticeReveal(read, practiceReveal) : read), [read, practiceReveal]);
@@ -58,7 +61,7 @@ export function HomeScreen() {
     <div className="pb-[110px]" data-hub={home ? "channels" : undefined}>
       <LookProvider look={look}>
         {/* (A Home that only couldn't be read again stays as it is, as a show's pages do: kept-reads.tsx says so in words.) */}
-        {home ? <Channels home={home} couch={couch} hub={hub} /> : error ? <Unread why={error.message} again={() => refetch()} /> : <ChannelsLoading />}
+        {home ? <Channels home={home} couch={couch} hub={hub} /> : failed ? <Unread why={failed} again={() => refetch()} /> : <ChannelsLoading />}
         {/* The first-time tour (docs/PLAN-first-time-tour.md), once it's asked for. */}
         <Tour home={home} hub={hub} solo={home?.couches.length === 0} />
       </LookProvider>
