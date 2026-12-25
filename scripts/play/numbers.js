@@ -124,6 +124,8 @@ const rate = (gs, a, b) => ((n, of) => (of ? Math.round((n / of) * 100) : null))
     fs.writeFileSync(path.join(OUT, `n-${id}.js`), `export default ${JSON.stringify({ v: 2, made: new Date(now).toISOString(), through: finals.at(-1).at, event: id, teams, men })};\n`);
     made++;
   }
+  // A page asks this first, and never for one that isn't there.
+  fs.writeFileSync(path.join(OUT, "n-all.js"), `export default ${JSON.stringify(fs.readdirSync(OUT).flatMap((f) => /^n-(\d+)\.js$/.exec(f)?.[1] ?? []))};\n`);
   console.log(`${finals.length} finals read; ${made} games' numbers in ${OUT}, ${made ? Math.round(fs.readdirSync(OUT).filter((f) => f.startsWith("n-")).reduce((n, f) => n + fs.statSync(path.join(OUT, f)).size, 0) / made / 1024) : 0} KB each`);
 })().catch((e) => {
   console.error(e);

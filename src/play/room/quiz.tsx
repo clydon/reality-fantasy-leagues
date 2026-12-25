@@ -136,10 +136,9 @@ export function Trivia({ z, small, onPick }: { z: Quizzing; small: boolean; onPi
         {over && (
           <span className={`gl-roll mt-1.5 flex items-baseline gap-2 whitespace-nowrap leading-none ${i ? "justify-end" : ""}`}>
             <b className="type-num gl-22 leading-none">{a.n}</b>
-            <span className="flex items-baseline gap-1 text-detail font-semibold text-white/85">
-              <Users className="hidden size-3 self-center max-[374px]:block" strokeWidth={3} aria-hidden />
-              {z.counts[i]}
-              <span className="max-[374px]:sr-only">of you</span>
+            <span className="text-detail font-semibold text-white/85">
+              <Users className="mr-1 hidden size-3 align-[-1px] max-[374px]:inline" strokeWidth={3} aria-hidden />
+              {z.counts[i]} <span className="max-[374px]:sr-only">of you</span>
             </span>
           </span>
         )}

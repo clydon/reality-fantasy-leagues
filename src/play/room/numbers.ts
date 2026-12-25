@@ -51,12 +51,16 @@ const had = new Map<string, Promise<Numbers | null>>();
 /** A game's file, or null where it hasn't one (a game played back, one nobody made it for). A script beside the page's own, not a request:
  *  it may ask our site for nothing else. The day's in its address, since a file there's kept for good. */
 export function numbersFor(event: string): Promise<Numbers | null> {
+  const get = (name: string) => import(`${BASE}_/n-${name}.js?${new Date().toISOString().slice(0, 10)}`);
   const p =
     had.get(event) ??
-    (import(`${BASE}_/n-${event}.js?${new Date().toISOString().slice(0, 10)}`) as Promise<{ default: Numbers }>).then(
-      (m) => (m.default?.v === 2 && m.default.event === event ? m.default : null),
-      () => null
-    );
+    // Which there are, first: a game without one isn't asked for.
+    (get("all") as Promise<{ default: string[] }>)
+      .then((all) => (all.default.includes(event) ? (get(event) as Promise<{ default: Numbers }>) : null))
+      .then(
+        (m) => (m?.default?.v === 2 && m.default.event === event ? m.default : null),
+        () => null
+      );
   had.set(event, p);
   return p;
 }
