@@ -25,7 +25,7 @@ const DAY = 86_400_000;
 // One from a month and more ago, on the phone since before.
 kept.set("gys-just-me:old", String(Date.now() - 31 * DAY));
 kept.set("gys-just-me:game", String(Date.now() - DAY));
-const { episodeOf, hearWord, isJustMe, lastWord, setJustMe } = jiti("../src/new/just-me.ts");
+const { aloneAt, episodeOf, hearWord, isJustMe, lastWord, setJustMe } = jiti("../src/new/just-me.ts");
 const { answerAlone, sayAlone, unsayAlone } = jiti("../src/new/sports/alone.ts");
 const { botAnswer, botId, BOTS } = jiti("../src/lib/sports/call-bots.ts");
 
@@ -55,6 +55,24 @@ test("another screen of yours: the last word on it holds, whichever it was said 
   assert.ok(isJustMe("tv") && lastWord("tv") > chosen + 60_000, "turned here, it's later than the last, whatever this phone's clock says");
   hearWord("never", chosen);
   assert.equal(isJustMe("never"), true, "and one this phone never turned");
+});
+
+test("what you're on by yourself, by the page's address: what the site's own list is told, and never which", () => {
+  setJustMe("401", true);
+  setJustMe(episodeOf("s51", 4), true);
+  for (const [href, on] of [
+    ["/home?page=live&league=football%2Fnfl&event=401", "game"],
+    ["/league/football/nfl/game/401", "game"],
+    ["/league/football/nfl/game/401?page=live&league=football%2Fnfl&event=402", null],
+    ["/league/football/nfl/game/402", null],
+    ["/league/football/nfl/schedule", null],
+    ["/show/s51/tonight?page=watch&ep=4", "episode"],
+    ["/show/s51/tonight?page=watch&ep=5", null],
+    ["/show/s51/tonight?page=watch&ep=4&plan=p1", null],
+    ["/show/s51/episodes?page=ep4", null],
+    ["/home", null],
+  ])
+    assert.equal(aloneAt(`https://x${href}`), on, href);
 });
 
 const make = { kind: "call", stat: "", call: "more", ofName: "B. Purdy", part: { id: "drive", label: "Next drive", the: "the next drive", closes: "at its first play" }, words: { id: "drive", label: "Next drive", the: "the next drive", closes: "at its first play" }, odds: { over: 40, under: 60 } };

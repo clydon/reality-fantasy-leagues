@@ -2,7 +2,8 @@
 // Dev-only: the check that nobody on a couch can tell somebody's watching with the couch's switch off (Just me: src/new/just-me.ts; docs/design-round/
 // one-room-shape.md). Sam's phone is the app's own page in a browser (page-here.js: no server, no build), on a recorded game played as if it's on
 // (sport-live-fixture.js) and on an episode; Riley, on the same couch, asks every address the app answers (every-door.js) and each answer is searched for Sam.
-// Asked before Sam does anything too, since a couch says his name in plenty of places: what's looked for is any more of him than there was.
+// Asked before Sam does anything too, since a couch says his name in plenty of places: what's looked for is any more of him than there was. And Casey, who runs
+// the site and could be on the couch as well, looks at the desk's list of who's been here: it says "A game", or "An episode", and no more.
 //
 //   before    Sam's said I'm in for a game that hasn't started. He opens its watch along: Riley's told (so the search can see him), then he turns the couch off,
 //             and it's as if he'd never said so; still off as the game kicks off
@@ -15,7 +16,7 @@
 //
 //   node scripts/dev-test/check-just-me.js [--only=game,show] [--shots=<dir> [--also=360x740,320x640]] [--width=412] [--height=760] [--port=3179]
 //             --also: each picture at these sizes too, the same page a moment later
-//   node scripts/dev-test/check-just-me.js --propped[=here,place,screen,mark,show,say,answer,thread]   each way the couch is told, left on, one at a time, in a copy
+//   node scripts/dev-test/check-just-me.js --propped[=here,place,screen,admin,mark,show,say,answer,thread]   each way the couch is told, left on, one at a time, in a copy
 //             of the source (page-here.js --root): the check has to say so. A minute and a half to five each
 //
 // Needs .env.local's own local database, migrated; new-fixture.js's couch is made on it and taken away after. Exit 1 on a failure. About seven minutes.
@@ -57,6 +58,12 @@ const PROPS = {
     edits: [["src/lib/server/sports/here.ts", ' AND NOT ${JUST_ME("u.id", "$2")} AS shares', " AND $2::text IS NOT NULL AS shares"]],
     only: "game",
     says: /his laptop/,
+  },
+  admin: {
+    what: "the page he's on goes with everything his phone asks, for the admin's list of who's been here",
+    edits: [["src/new/just-me.ts", `  const alone = aloneAt(window.location.href);\n  let m`, `  const alone = null as "game" | "episode" | null;\n  let m`]],
+    only: "show",
+    says: /the admin's list/,
   },
   mark: {
     what: "I'm in, and I'm watching, stay as they were",
@@ -233,6 +240,12 @@ const WORDS = Object.values(SAID).join("|");
       return r;
     };
     const NONE = { marks: 0, lines: 0, answers: 0, threads: 0 };
+    let casey = null;
+    /** What the desk's list says somebody's on now, and every line of what they've been doing, newest first. */
+    const listed = async (who) => {
+      const [v, h] = [await casey("GET", `/api/desk/people/${ids[who]}/visits`), await casey("GET", "/api/desk/people/here")];
+      return { on: h.json?.here?.find((x) => x.id === ids[who])?.on ?? null, lines: (v.json?.visits ?? []).flatMap((x) => x.lines.map((l) => l.text)) };
+    };
 
     const phoneOf = async (who) => {
       const b = await open({ user: fixture.username(who), pass: fixture.PASSWORD, width: W, height: H, headers, worker: false });
@@ -296,6 +309,8 @@ const WORDS = Object.values(SAID).join("|");
     for (const r of await q(`SELECT id, replace(username, 'zt_nd_', '') AS who FROM "user" WHERE username LIKE 'zt\\_nd\\_%'`)) ids[r.who] = r.id;
     riley = await s.app.signIn(fixture.username("riley"), fixture.PASSWORD);
     await phone(pool, ids.riley, "riley");
+    await q(`UPDATE "user" SET role = 'admin' WHERE id = $1`, [ids.casey]);
+    casey = await s.app.signIn(fixture.username("casey"), fixture.PASSWORD);
     await q("UPDATE couch_members SET chat_notify = 'all' WHERE couch_id = $1", [w.couchId]);
     await q("INSERT INTO notification_prefs (user_id, chat) VALUES ($1, 'all') ON CONFLICT (user_id) DO UPDATE SET chat = 'all'", [ids.riley]);
     w.show = (await q("SELECT ss.id FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE s.slug = 'zt-nd-survivor' ORDER BY ss.season_number DESC LIMIT 1"))[0].id;
@@ -411,6 +426,9 @@ const WORDS = Object.values(SAID).join("|");
       now = await seen();
       check(now.here === "" && now.league === "" && !/Sam/.test(now.home) && heard.json?.just > 0, "his laptop, still open on it with the couch: not by that either, and it hears it's just him", { now, heard: heard.json });
 
+      const list = await listed("sam");
+      check(list.on === "A game" && list.lines.includes("A game") && !list.lines.some((t) => /matchup/i.test(t)), "the admin's list: A game, and nothing of which, nor the page he chose it on", list);
+
       // Left, and opened again by its page.
       await sam.p.goto(`${BASE}/games`, { waitUntil: "domcontentloaded" });
       await wait(1500);
@@ -425,6 +443,7 @@ const WORDS = Object.values(SAID).join("|");
       await wait(6000);
       check(/Nobody can see you$/.test(await sam.line()), "in again by the big button: still nobody", await sam.line());
       check((await sam.p.locator("[data-chat-mine]").allInnerTexts()).some((t) => t.includes(SAID.game)), "and what he'd said is still there");
+      check(!(await listed("sam")).lines.some((t) => /matchup/i.test(t)), "nor has the admin's list which it was, gone and come back");
       await nothing(was, "sam", "in again");
 
       // The couch on: there he is.
@@ -519,9 +538,14 @@ const WORDS = Object.values(SAID).join("|");
       check((await nowOn()) === "", "who's on now: nobody", await nowOn());
       await nothing(was, "sam", "an episode, and a line on it");
       check((await him.p.locator("[data-wa-chip]").count()) > 0, "his own games are still there");
+      let list = await listed("sam");
+      check(list.on === "An episode" && !list.lines.some((t) => /Episode 4|watch along on/.test(t)), "the admin's list: An episode, and nothing of which", list);
       await him.couch("on");
       await wait(4000);
       check((await nowOn()) === "Sam", "the couch on: on it now", await nowOn());
+      // (A page's own name is taken ten seconds after the last they said they were alone: server/visits.ts LATE_MS.)
+      for (let i = 0; i < 9 && !/watching Episode 4/.test((list = await listed("sam")).on ?? ""); i++) await wait(2000);
+      check(/watching Episode 4/.test(list.on ?? ""), "and he's on the admin's list as anybody is", list);
       const talk = await riley("GET", `/api/seasons/${w.show}/watch/${EP}?couch=${w.couchId}&at=5400000&since=-1&open=1`);
       check(!new RegExp(WORDS).test(talk.text), "and what he said alone isn't in the couch's talk", talk.text.slice(0, 300));
       const his = await him.p.locator("[data-chat-mine]").allInnerTexts();
@@ -543,6 +567,7 @@ const WORDS = Object.values(SAID).join("|");
   } finally {
     for (const b of phones) await b.close().catch(() => {});
     await unphone(pool).catch(() => {});
+    await q(`UPDATE "user" SET role = 'user' WHERE username LIKE 'zt\\_nd\\_%' AND role = 'admin'`).catch(() => {});
     await live.down(pool, w).catch((e) => console.log(e.message));
     await pool.end();
     await s.close().catch(() => {});

@@ -1,5 +1,6 @@
 import { deviceName } from "@/lib/device-name";
-import { arrivalWords, AWAY_MS, deviceKind, placeOf, type Arrived } from "@/lib/visits";
+import { ALONE_HEADER } from "@/lib/alone-header";
+import { arrivalWords, AWAY_MS, deviceKind, isDoor, placeOf, type Arrived } from "@/lib/visits";
 import { pool } from "./pool";
 import { sendPush, type PushReader } from "./push-core";
 import { personName } from "./person-name";
@@ -8,7 +9,8 @@ import { personName } from "./person-name";
 // see there timeline of what they've been doing"). Two things, both noticed where a visit already was (auth-helpers.ts touchLastSeen), from
 // what every request says of itself, and both done after the answer:
 //   - an arrival (came): back after an hour away, a new account, or signed in on something new. A push to site admins, never kept in the bell.
-//   - where they are (step): the page a request came from (its Referer), a row in user_steps (0505) as they go somewhere different.
+//   - where they are (step): the page a request came from (its Referer), a row in user_steps (0505) as they go somewhere different. While they watch
+//     something by themselves (src/new/just-me.ts: "Nobody can see you"), their phone says that much in its place, and no more is kept: "A game".
 //
 // What it costs the live server: nothing a visitor waits for, and no trip of its own for a request. A request is a look in a map here; a row waits
 // up to 5 seconds and goes with everybody else's in one statement (a trip of 16 ms), at most one a minute for people who stay where they are. An
@@ -37,6 +39,8 @@ const FLUSH_MS = 5000;
 const STAY_MS = 60_000;
 /** Back on a page this soon is still on it: two windows side by side, each asking for itself, aren't somebody going to and fro. */
 const SAME_MS = 60_000;
+/** A request sent before the last one may be met after it, by this much at the most. */
+const LATE_MS = 10_000;
 /** The most rows one sign-in makes in an hour. */
 const MOST_AN_HOUR = 200;
 const KEEP_DAYS = 30;
@@ -56,6 +60,8 @@ interface Here {
   row: Row | null;
   recent: Map<string, Row>;
   seen: number;
+  /** When their phone last said they're watching something by themselves. */
+  alone: number;
   hour: number;
   made: number;
 }
@@ -101,13 +107,22 @@ export function step(req: Request, who: Visitor): boolean {
   const now = Date.now();
   let h = shared.here.get(who.sessionId);
   const met = !h;
-  if (!h) shared.here.set(who.sessionId, (h = { userId: who.userId, referer: null, device: deviceName(req.headers.get("user-agent")).slice(0, 60), row: null, recent: new Map(), seen: now, hour: now, made: 0 }));
+  if (!h) shared.here.set(who.sessionId, (h = { userId: who.userId, referer: null, device: deviceName(req.headers.get("user-agent")).slice(0, 60), row: null, recent: new Map(), seen: now, alone: 0, hour: now, made: 0 }));
   h.seen = now;
-  const referer = req.headers.get("referer");
-  if (referer && referer !== h.referer) {
-    h.referer = referer;
-    const place = placeOf(referer);
-    if (place && place !== h.row?.step) {
+  const alone = req.headers.get(ALONE_HEADER);
+  if (alone) h.alone = now;
+  const from = alone ? `/alone/${alone}` : req.headers.get("referer");
+  const place = from && from !== h.referer ? placeOf(from) : null;
+  // One sent just before they chose it, answered just after, isn't them going back to its page.
+  if (from && !(place && !alone && isDoor(place) && now - h.alone < LATE_MS)) {
+    h.referer = from;
+    if (place && alone && h.row && isDoor(h.row.step)) {
+      // The page they chose it on goes with it: its row would have said which.
+      h.recent.delete(h.row.step);
+      h.row.step = place;
+      h.recent.set(place, h.row);
+      write(h.row);
+    } else if (place && place !== h.row?.step) {
       const was = h.recent.get(place);
       h.row = was && now - was.until < SAME_MS ? was : add(h, place, now);
     }
@@ -170,7 +185,7 @@ export async function flushSteps(): Promise<void> {
       `INSERT INTO user_steps (user_id, at, until, device, step)
        SELECT x.user_id, x.at, x.until, x.device, x.step FROM unnest($1::text[], $2::timestamptz[], $3::timestamptz[], $4::text[], $5::text[]) AS x(user_id, at, until, device, step)
          JOIN "user" u ON u.id = x.user_id
-       ON CONFLICT (user_id, at) DO UPDATE SET until = GREATEST(user_steps.until, EXCLUDED.until)`,
+       ON CONFLICT (user_id, at) DO UPDATE SET until = GREATEST(user_steps.until, EXCLUDED.until), step = EXCLUDED.step`,
       [rows.map((r) => r.userId), rows.map((r) => iso(r.at)), rows.map((r) => iso(r.until)), rows.map((r) => r.device), rows.map((r) => r.step)]
     );
   } catch (e) {

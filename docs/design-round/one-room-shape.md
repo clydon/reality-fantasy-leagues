@@ -120,6 +120,7 @@ the switch is turned. It's for that one game or episode; the next starts with th
 | *Found on the way:* **what you answer** when the app asks | On this phone alone, beside the two bots. In a couch's row Rose would have read "Sam said Yes" |
 | *Found on the way:* **a Reddit thread you add** | Yours, where it was "added by Sam" |
 | *Found on the way:* **another screen of yours**, a laptop left open on the game as the couch's | The switch is yours, not the phone's: the last word on it holds, and the laptop is just you too, a moment after |
+| **The site's own list of who's been here**, for an admin, who may be on the couch too (the main session, December 25) | "A game", or "An episode", and the page it was chosen on goes with it (`x-gys-alone`, server/visits.ts). What you do there by yourself is said without which show |
 
 With the couch back on, what you said alone isn't in their chat. You still see it, stamped "only you".
 
@@ -127,8 +128,8 @@ With the couch back on, what you said alone isn't in their chat. You still see i
 can walk in and aren't told, and it says that. (This page had them starting with the couch off. What they type goes to the couch today, and it would have stopped without their asking.) A show kept from the couch has no switch here: the row goes to the show's own options. A night planned together has none either. Home's
 big button has no Just me beside it; Watch from, the screen after it, does.
 
-**How it's held to that.** `node scripts/dev-test/check-just-me.js`: Sam on the app's own page, on a real game played back and on an episode; Riley, on the same couch, asks all 1,096 addresses the app answers, before and after, and any more of Sam than there was fails it. `--propped` leaves each of the
-eight on in turn, and it notices every one.
+**How it's held to that.** `node scripts/dev-test/check-just-me.js`: Sam on the app's own page, on a real game played back and on an episode; Riley, on the same couch, asks all 1,096 addresses the app answers, before and after, and any more of Sam than there was fails it. Casey, an admin, reads the desk's list. `--propped` leaves each of the
+nine on in turn, and it notices every one.
 
 ### 2, as built
 

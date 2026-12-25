@@ -8,6 +8,8 @@ const fs = require("fs");
 const path = require("path");
 const jiti = require("jiti")(__filename, { interopDefault: true, alias: { "@": path.join(__dirname, "..", "src") } });
 const { placeOf, stepSaid, visitsOf, arrivalWords } = jiti("../src/lib/visits.ts");
+const { step, flushSteps } = jiti("../src/lib/server/visits.ts");
+const { pool } = jiti("../src/lib/server/pool.ts");
 
 const S = "2f7c1e9a-0000-4000-8000-000000000001";
 const G = "2f7c1e9a-0000-4000-8000-000000000002";
@@ -43,6 +45,47 @@ test("a place keeps ids and nothing else of an address: no search, no invite's c
   assert.equal(placeOf("https://x/league/football/nfl/schedule?team=dal"), "/league/football/nfl/schedule");
   for (const no of ["https://x/reset-password?token=abc", "https://x/show/not-an-id/cast", "https://x/league/../../etc", "https://x/", "nonsense", null, ""]) assert.equal(placeOf(no), null, String(no));
   for (const odd of [`https://x/show/${S}/<script>`, `https://x/show/${S}/tonight?page=ep999999999`]) assert.equal(placeOf(odd), `/show/${S}/tonight`);
+});
+
+test("watching something by themselves: that much and no more, and the page they chose it on goes with it", async () => {
+  assert.deepEqual(["/alone/game", "/alone/episode", "/alone/401"].map((x) => placeOf(`https://x${x}`)), ["/alone/game", "/alone/episode", null]);
+  assert.deepEqual(["/alone/game", "/alone/episode"].map((x) => stepSaid(x, names)), ["A game", "An episode"]);
+  const [query, clock, was] = [pool.query, Date.now, process.env.ARRIVALS];
+  const kept = new Map();
+  let now = T;
+  try {
+    delete process.env.ARRIVALS;
+    pool.query = async (_sql, [, ats, , , steps]) => (steps.forEach((s, i) => kept.set(ats[i], s)), { rows: [] });
+    Date.now = () => now;
+    const who = { userId: "zt-alone", sessionId: "zt-alone-1", signedInAt: 0 };
+    const ask = (href, alone) => step(new Request("https://x/api/x", { headers: { referer: `https://x${href}`, ...(alone ? { "x-gys-alone": alone } : {}) } }), who);
+    const lines = async () => (await flushSteps(), [...kept].sort().map(([, s]) => stepSaid(s, names)));
+    const watch = `/show/${S}/tonight?page=watch&ep=4`;
+    ask(`/show/${S}/tonight`);
+    now += 1000;
+    ask(watch);
+    assert.deepEqual(await lines(), ["Survivor 51, Tonight", "Survivor 51, watching Episode 4"], "its first screen, with the couch on");
+    now += 4000;
+    ask(watch, "episode");
+    // One already on its way as they tapped, and a picture's, which says the site alone.
+    ask(watch);
+    ask("/");
+    now += 5000;
+    ask(watch, "episode");
+    assert.deepEqual(await lines(), ["Survivor 51, Tonight", "An episode"], "Just me: not which, nor the screen it was chosen on");
+    now += 11_000;
+    ask(watch);
+    assert.deepEqual(await lines(), ["Survivor 51, Tonight", "An episode", "Survivor 51, watching Episode 4"], "the couch on again");
+    now += 90_000;
+    ask("/league/football/nfl/game/401");
+    now += 1000;
+    ask("/league/football/nfl/game/401?page=live&event=401", "game");
+    assert.equal((await lines()).at(-1), "A game");
+    assert.ok(!(await lines()).some((x) => /matchup/.test(x)));
+  } finally {
+    [pool.query, Date.now] = [query, clock];
+    if (was !== undefined) process.env.ARRIVALS = was;
+  }
 });
 
 const T = Date.parse("2026-12-23T16:24:00Z"); // 11:24 AM Eastern, a Wednesday
