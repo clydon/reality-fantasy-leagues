@@ -22,6 +22,7 @@ import { Sheet } from "../../ui/sheet";
 import { ShowArt } from "../../ui/show-bar";
 import { castOf, COUCH, cupList, friend, type World } from "./couch";
 import { useGame, type At, type GameKey } from "./games";
+import { useGo } from "./go";
 import { NflWaivers } from "./nfl";
 
 export interface ViewProps {
@@ -77,12 +78,13 @@ function RulesView({ w, q, me }: ViewProps) {
   const at = (q.at ?? "mid") as At;
   const g = useGame(w, game, at, { ...(q.out ? { out: q.out as never } : {}), ...(game === "outlast" ? { out: "out" as const, people: 4 } : {}) });
   const [open, setOpen] = useState<string | null>(q.open ?? null);
+  const nav = useGo();
   const every = g.groups.flatMap((x) => x.settings);
   const odd = game === "outlast" ? 0 : every.filter((s) => s.usually).length;
-  const door = <ValueRow title="Every setting" value={odd ? `${odd} changed` : String(every.length)} onClick={() => {}} />;
+  const door = <ValueRow title="Every setting" value={odd ? `${odd} changed` : String(every.length)} onClick={() => nav.go({ v: "every", g: game, at })} />;
   const way = q.d ?? "words";
   return (
-    <PushedPage open onClose={() => {}} title="Manage this game" back={q.back ?? NAMES[game]} head={<Top art={w.art} title={NAMES[game]} line="Manage this game · Survivor 51" />}>
+    <PushedPage open onClose={nav.back} title="Manage this game" back={q.back ?? NAMES[game]} head={<Top art={w.art} title={NAMES[game]} line="Manage this game · Survivor 51" />}>
       <div data-rules-page={way} className="flex flex-col gap-5 px-4 pb-16 pt-3">
         {at === "start" && (
           <div className="flex min-h-[64px] items-center justify-between gap-3 rounded-[6px] bg-card px-3.5 py-2.5">
@@ -133,8 +135,9 @@ function EveryView({ w, q }: ViewProps) {
   const game = (q.g ?? "league") as GameKey;
   const at = (q.at ?? "mid") as At;
   const g = useGame(w, game, at, q.out ? { out: q.out as never } : {});
+  const nav = useGo();
   return (
-    <PushedPage open onClose={() => {}} title="Every setting" back={NAMES[game]}>
+    <PushedPage open onClose={nav.back} title="Every setting" back={NAMES[game]}>
       <div className="px-4 pb-16 pt-4">
         <EverySetting groups={g.groups} start={q.open ?? null} only={q.only != null} settled={at === "mid" ? "What’s in grey can’t change now" : null} />
       </div>
@@ -262,19 +265,23 @@ function Behind({ w, name, children }: { w: World; name: string; children?: Reac
 
 function PickView({ w, q }: ViewProps) {
   const { x, places, props } = usePicked(w, q);
-  if (q.compare != null)
+  const nav = useGo();
+  const [numbers, setNumbers] = useState(q.compare != null);
+  const got = places.flatMap((p) => (p.now ? [p.now.name] : [])).join(",");
+  const done = () => nav.go(x.whose ? { v: "came", stage: "picked" } : { v: "team", case: q.case, got });
+  if (numbers)
     return (
       <>
         <Behind w={w} name={x.game} />
-        <Sheet open onOpenChange={() => {}} title={`Replace ${x.outs[0].name}`} back={{ label: "Back to the faces", onClick: () => {} }}>
-          <Compare free={x.free} out={x.outs[0]} chosen={places.filter((p) => p.now).map((p) => p.now!.id)} episode={x.ep} onPick={props.onPick} />
+        <Sheet open onOpenChange={() => {}} title={`Replace ${x.outs[0].name}`} back={{ label: "Back to the faces", onClick: () => setNumbers(false) }}>
+          <Compare free={x.free} out={x.outs[0]} chosen={places.filter((p) => p.now).map((p) => p.now!.id)} episode={x.ep} onPick={(f) => (props.onPick(f), nav.live && setNumbers(false))} />
         </Sheet>
       </>
     );
   return (
     <>
       <Behind w={w} name={x.game} />
-      <PickSheet open onClose={() => {}} game={x.sub ?? x.game} whose={x.whose} {...props} />
+      <PickSheet open onClose={done} game={x.sub ?? x.game} whose={x.whose} {...props} onCompare={() => nav.live && setNumbers(true)} />
     </>
   );
 }
@@ -282,12 +289,14 @@ function PickView({ w, q }: ViewProps) {
 /** The reveal's own screen, its last slide of yours. */
 function RevealView({ w, q }: ViewProps) {
   const { x, places, props } = usePicked(w, q);
+  const nav = useGo();
   const done = places.every((p) => p.now);
+  const leave = () => nav.go(done ? { v: "team", case: q.case, got: places.map((p) => p.now!.name).join(",") } : { v: "games", case: q.case === "shared" ? "due" : "due" });
   return (
     <div className="dark nd-fixed-x fixed inset-y-0 z-[60] flex flex-col bg-[#0b0a10] text-foreground">
       <div className="flex items-center justify-between px-4 pt-3">
         <span className="type-label text-muted-foreground">Survivor 51 · Episode {x.ep}</span>
-        <button type="button" aria-label="Close" className="-mr-2 grid size-11 place-items-center">
+        <button type="button" aria-label="Close" onClick={leave} className="-mr-2 grid size-11 place-items-center">
           <X className="size-5" aria-hidden />
         </button>
       </div>
@@ -317,14 +326,14 @@ function RevealView({ w, q }: ViewProps) {
         {done ? (
           <>
             <ScoresFrom names={places.map((p) => p.now!.name)} waits={!!places[0].unless} when={x.when} />
-            <Btn small className="flex-none">
+            <Btn small className="flex-none" onClick={leave}>
               Done
             </Btn>
           </>
         ) : (
           <>
             {props.ifNot && <OrYouGet who={props.ifNot} by={x.when.by} />}
-            <Btn small className="flex-none">
+            <Btn small className="flex-none" onClick={leave}>
               Later
             </Btn>
           </>
@@ -339,7 +348,8 @@ function RevealView({ w, q }: ViewProps) {
 /** A game's own card on its page: your people, as the page has them, and what became of whoever's out. */
 function TeamView({ w, q, me }: ViewProps) {
   const { x, places, props } = usePicked(w, q);
-  void props;
+  const nav = useGo();
+  const pick = () => nav.go({ v: "pick", case: q.case, got: q.got });
   const pts = (n: number | undefined) => num(n ?? 0);
   return (
     <Behind w={w} name={x.game}>
@@ -355,14 +365,14 @@ function TeamView({ w, q, me }: ViewProps) {
           <div className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-2.5">
             <span className="min-w-0 text-pretty text-body-small font-semibold">
               {places[0].unless ? `You picked ${places[0].now.name}` : `${places[0].now.name}’s in`} for {places[0].out.name}
-              {places[0].unless && <span className="block font-normal text-muted-foreground">If {places[0].unless.name} wants {places[0].now.name} too, you get Linnea</span>}
+              {places[0].unless && <span className="block font-normal text-muted-foreground">If {places[0].unless.name} wants {places[0].now.name} too, you get {props.instead?.name ?? "somebody else"}</span>}
             </span>
-            <Btn small className="flex-none">
+            <Btn small className="flex-none" onClick={pick}>
               Change
             </Btn>
           </div>
         ) : (
-          <Btn tone="must" wide className="mt-3.5">
+          <Btn tone="must" wide className="mt-3.5" onClick={pick}>
             Replace {x.outs[0].name}
           </Btn>
         )}
@@ -375,7 +385,7 @@ function TeamView({ w, q, me }: ViewProps) {
             <b className="type-num text-num-row">{pts(t.points)}</b>
           </div>
         ))}
-        <button type="button" className="nd-press flex min-h-12 w-full items-center justify-between border-t border-border px-3.5 text-left">
+        <button type="button" onClick={() => nav.go({ v: "came", stage: "later" })} className="nd-press flex min-h-12 w-full items-center justify-between border-t border-border px-3.5 text-left">
           <b className="type-row">Replacements</b>
           <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
         </button>
@@ -387,11 +397,13 @@ function TeamView({ w, q, me }: ViewProps) {
 
 function CameView({ w, q, me }: ViewProps) {
   const stage = (q.stage ?? "later") as "waiting" | "picked" | "later";
-  const list = cupList(w, me, stage).map((x) => (q.unseen && !x.now && x.whose.id === "rose" ? { ...x, unseen: true } : x));
+  const nav = useGo();
+  const [undone, setUndone] = useState<string[]>([]);
+  const list = cupList(w, me, stage).map((x) => (q.unseen && !x.now && x.whose.id === "rose" ? { ...x, unseen: true } : undone.includes(x.id) ? { ...x, now: null } : x));
   return (
-    <PushedPage open onClose={() => {}} title="Replacements" back="Couch Cup">
+    <PushedPage open onClose={nav.back} title="Replacements" back="Couch Cup">
       <div className="px-4 pb-16 pt-4">
-        <WhoCameIn list={list} runs={me === "sam"} start={q.open ?? null} />
+        <WhoCameIn list={list} runs={me === "sam"} start={q.open ?? null} onPickFor={() => nav.go({ v: "pick", case: "for" })} onUndo={(x) => setUndone((u) => [...u, x.id])} />
       </div>
     </PushedPage>
   );
@@ -400,6 +412,7 @@ function CameView({ w, q, me }: ViewProps) {
 /** What the show's Games tab says at its head, in each of the week's states. */
 function GamesView({ w, q }: ViewProps) {
   const c = castOf(w);
+  const nav = useGo();
   const k = q.case ?? "due";
   const tag = "Ep 8";
   const news = (who: ReactNode, words: ReactNode, end?: ReactNode) => (
@@ -431,7 +444,7 @@ function GamesView({ w, q }: ViewProps) {
   return (
     <div className="px-4 pb-10 pt-5">
       <h1 className="type-section">Games</h1>
-      {k === "due" && <DuePlate tag={tag} head="Fantasy league, by Wednesday 8 PM" go={{ label: "Replace Brady", onGo: () => {} }} then="Then choose your three." />}
+      {k === "due" && <DuePlate tag={tag} head="Fantasy league, by Wednesday 8 PM" go={{ label: "Replace Brady", onGo: () => nav.go({ v: "pick", case: "shared" }) }} then="Then choose your three." />}
       {k === "in" && news(duo(c.at("Kilby", 7)), said("Kilby’s in for Brady", null, "Fantasy league, until Wednesday 8 PM"), change)}
       {k === "bumped" && news(duo(c.at("Linnea", 3)), said("Linnea’s in for Rob", "Rose picked Kilby first", "Couch Cup, until Wednesday 8 PM"), change)}
       {k === "app" && news(duo(c.at("Mike", 4)), said("Mike’s in for Jenna", "You hadn’t picked, so you got the best one free", "Couch Cup, until you watch Episode 5"), change)}

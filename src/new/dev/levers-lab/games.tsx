@@ -12,6 +12,7 @@ import type { Rule } from "../../manage/rules/sentences";
 import { num } from "../../show/replace/types";
 import { Avatar } from "../../ui/bars";
 import { castOf, COUCH, CUP, cupPoints, friend, LEAGUE, type World } from "./couch";
+import { useGo } from "./go";
 
 export type GameKey = "league" | "cup" | "outlast";
 /** Where the game is: nothing's begun, partway, or partway with nothing left to change (over, or not yours to). */
@@ -38,10 +39,19 @@ const TWO: Record<Set["two"], string> = { behind: "Whoever’s behind goes first
 const SWAP: Record<Set["swap"], string> = { no: "No", one: "One each, every episode", third: "One each, every 3 episodes", any: "As many as you like" };
 const DUE: Record<Set["due"], string> = { watch: "Before you watch", airs: "When it airs" };
 
+/** What's been changed on the page to tap through, from screen to screen. */
+const KEPT = new Map<string, Set>();
 /** What each choice opens to, with its state kept here so a tap shows. */
 export function useGame(w: World, game: GameKey, at: At, start: Partial<Set> = {}) {
-  const [s, setS] = useState<Set>({ ...(game === "league" ? LEAGUE_SET : CUP_SET), ...start });
-  const put = <K extends keyof Set>(k: K, v: Set[K]) => setS((x) => ({ ...x, [k]: v }));
+  const { live } = useGo();
+  const id = `${game}:${at}`;
+  const [s, setS] = useState<Set>(() => (live ? KEPT.get(id) : undefined) ?? { ...(game === "league" ? LEAGUE_SET : CUP_SET), ...start });
+  const put = <K extends keyof Set>(k: K, v: Set[K]) =>
+    setS((x) => {
+      const to = { ...x, [k]: v };
+      if (live) KEPT.set(id, to);
+      return to;
+    });
   const c = castOf(w);
   const early = at === "start";
   const ep = game === "league" ? 7 : 3;
@@ -180,7 +190,7 @@ export function useGame(w: World, game: GameKey, at: At, start: Partial<Set> = {
             { id: "due", mark: mark.due, before: "Choose them", answer: DUE[s.due].toLowerCase(), after: ".", change: can(change.due, ["start", "mid"]) },
             outRule,
             s.win === "week"
-              ? { id: "win", mark: mark.win, before: "Each week you’re up against", answer: "one of your friends", after: early ? "Most weeks won wins." : ". Most weeks won wins.", change: can(change.win, ["start"]) }
+              ? { id: "win", mark: mark.win, before: "Each week you’re up against", answer: "one of your friends", after: early ? "Most wins takes it." : ". Most wins takes it.", change: can(change.win, ["start"]) }
               : { id: "win", mark: mark.win, answer: "Most points at the end wins", after: ".", change: can(change.win, ["start"]) },
             { id: "long", mark: mark.long, before: "It runs", answer: s.long === "finale" ? "to the finale" : s.long === "merge" ? "to the merge" : "to Episode 10", after: ".", change: can(change.long, ["start", "mid"]) },
             { id: "points", mark: mark.points, answer: points_, href: "#scoring" },

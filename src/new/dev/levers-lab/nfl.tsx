@@ -11,6 +11,7 @@ import { num } from "../../show/replace/types";
 import { Avatar } from "../../ui/bars";
 import { PushedPage } from "../../ui/page";
 import { friend, type World } from "./couch";
+import { useGo } from "./go";
 import type { ViewProps } from "./views";
 
 // An NFL league keeps waivers, and the words the people who play fantasy football use (docs/design-round/replacements-shape.md, 7): claims in secret, the day
@@ -103,6 +104,7 @@ export function NflWaivers({ w, q }: ViewProps) {
   const [day, setDay] = useState("wed");
   const [first, setFirst] = useState("rolling");
   const [many, setMany] = useState(0);
+  const nav = useGo();
   if (q.page === "week") return <Week w={w} />;
   const waivers = (
     <div className="flex flex-col gap-2">
@@ -151,7 +153,7 @@ export function NflWaivers({ w, q }: ViewProps) {
   return (
     <PushedPage
       open
-      onClose={() => {}}
+      onClose={nav.back}
       title="Manage this game"
       back="Sunday League"
       head={
