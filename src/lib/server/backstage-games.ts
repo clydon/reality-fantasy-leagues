@@ -15,6 +15,7 @@ import { windowLine } from "@/lib/game/waiver-words.js";
 import { blocksAt } from "@/lib/game/formats/rulebook-patch.js";
 import { MAX_BENCH, MAX_STARTERS, MAX_TEAM } from "@/lib/game/game-spec/index.js";
 import { defaultNewMoments, inForceEdits, lineage, rulebookForLeague } from "@db/rulebooks.js";
+import { untoldMoments } from "@/lib/game/formats/told.js";
 import { voteTallies } from "./moment-votes";
 import { isSuperAdminUser } from "./auth-helpers";
 import type { BackstageScope } from "./backstage";
@@ -166,7 +167,7 @@ export interface WaiverAdminGame {
   } | null;
   /** The week's episode you haven't revealed: its run's moves stay hidden from you. */
   revealFirst: number | null;
-  /** BACKLOG 71: the game's over as far as you've seen (crowned, or its span's last episode in): no window to open. */
+  /** BACKLOG 71: the game's over (crowned, or its span's last episode in), as the page's other lines have it: no window to open, for somebody behind too. */
   over: boolean;
   claims: { playerId: string; userId: string | null; name: string; in: boolean; you: boolean }[];
   /** Who still has somebody to replace in the open week, as far as you've watched: how many, of how many who had to, who left where it's the same one
@@ -260,7 +261,7 @@ function waiverAdmin(l: Loaded, me: string, mark: number | null, users: Map<stri
           }
         : null,
     revealFirst: hidden ? current!.episode : null,
-    over: StateLogic.gameOver(view),
+    over: StateLogic.gameOver(s),
     owing: owe.length ? { out: left.length, of: owe.length, who: lost.length === 1 ? calledOf(faces.get(lost[0]) ?? all.castaways.find((x) => x.id === lost[0])) || null : null, you: left.some((x) => users.get(x.id) === me) } : null,
     claims: current
       ? W.rotation(s).map((id) => ({ playerId: id, userId: users.get(id) ?? null, name: nameOf(id), in: current.claimsIn.includes(id), you: users.get(id) === me }))
@@ -328,8 +329,8 @@ export async function waiversAdmin(scope: BackstageScope): Promise<{ games: Waiv
   const [mark, users, batches] = await Promise.all([markOf(scope), usersByLeague(ids, scope.user.id), runBatches(ids)]);
   // Each game's phases (the rulebook it plays by, the season's read once): When waivers start's choices.
   const W = StateLogic.WaiverLogic;
-  const season = loaded.some((l) => W.supported(l.state)) ? await seasonBlocks(scope.seasonId) : null;
-  const phases = await Promise.all(loaded.map((l) => (season && W.supported(l.state) ? leaguePhases(pool, l.game.leagueId, scope.seasonId, season) : Promise.resolve([]))));
+  const season = loaded.some((l) => W.supported(l.state)) ? await seasonBlocks(scope.seasonId, mark ?? Infinity) : null;
+  const phases = await Promise.all(loaded.map((l) => (season && W.supported(l.state) ? leaguePhases(pool, l.game.leagueId, scope.seasonId, season, mark ?? Infinity) : Promise.resolve([]))));
   const games: WaiverAdminGame[] = [];
   for (const [i, l] of loaded.entries()) {
     const g = waiverAdmin(l, scope.user.id, mark, users.get(l.game.leagueId) ?? new Map(), batches, phases[i]);
@@ -641,10 +642,10 @@ export interface GameSettings {
 }
 
 /** A Prediction Sheet's questions for Game settings: its own, then what else the show's moments can ask. */
-async function questionsOf(l: Loaded, seasonId: string, started: boolean, part: string): Promise<GameSettings["questions"]> {
+async function questionsOf(l: Loaded, seasonId: string, started: boolean, part: string, told: number): Promise<GameSettings["questions"]> {
   const s = l.state;
   if (!StateLogic.getLeagueType(s).hasQuestions) return null;
-  const { own, offered } = await sheetQuestions(s, l.game.leagueId, seasonId);
+  const { own, offered } = await sheetQuestions(s, l.game.leagueId, seasonId, told);
   const ids = new Set(own.map((q) => q.id));
   const toEnd = StateLogic.endEpisode(s) === null;
   const list = [
@@ -655,9 +656,10 @@ async function questionsOf(l: Loaded, seasonId: string, started: boolean, part: 
   return { list, editable: !why, why };
 }
 
-/** A game of questions' own questions, and what the show's moments can ask (by the rules it plays by), with the show's ctx. */
-async function sheetQuestions(s: LeagueState, leagueId: string, seasonId: string) {
-  const book = await leagueBook(leagueId, seasonId);
+/** A game of questions' own questions, and what the show's moments can ask (by the rules it plays by), with the show's ctx. `told`: as far as whoever's
+ *  offered them has got (known-rules.ts); all of them where it only checks what was sent. */
+async function sheetQuestions(s: LeagueState, leagueId: string, seasonId: string, told = Infinity) {
+  const book = await leagueBook(leagueId, seasonId, told);
   const ctx = contextOf(book);
   // The spec's own (step C7: a question on the card is one, not its lines: AnswerLogic.questions makes those).
   const own = StateLogic.gameOf(s).ask as Question[];
@@ -869,8 +871,9 @@ export async function gameSettings(scope: BackstageScope): Promise<{ games: Game
   const [loaded, schedules] = await Promise.all([load(scope), seasonSchedules([scope.seasonId])]);
   const schedule = schedules.get(scope.seasonId);
   // Each game's phases, from the rulebook it plays by (its couch's own copy, else the season's, read once): Starts' phases.
-  const season = await seasonBlocks(scope.seasonId);
-  const phases = await Promise.all(loaded.map((l) => leaguePhases(pool, l.game.leagueId, scope.seasonId, season)));
+  const told = (await markOf(scope)) ?? Infinity;
+  const season = await seasonBlocks(scope.seasonId, told);
+  const phases = await Promise.all(loaded.map((l) => leaguePhases(pool, l.game.leagueId, scope.seasonId, season, told)));
   // Step 2.7: a sport's season that goes on into its playoffs (a full slate, a team's season).
   const { rows: [on] } = await pool.query<{ kind: string; sports_league: string | null; episode_term: string | null }>("SELECT s.kind, s.sports_league, s.episode_term FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1", [scope.seasonId]);
   const sportLeague = on?.kind === "sport" && on.sports_league ? on.sports_league.replace(/^[a-z]+:/, "") : null;
@@ -882,7 +885,7 @@ export async function gameSettings(scope: BackstageScope): Promise<{ games: Game
   const sheets = loaded.some((l) => StateLogic.getLeagueType(l.state).hasQuestions)
     ? await (async () => {
         const part = word.toLowerCase();
-        return Promise.all(loaded.map((l, i) => questionsOf(l, scope.seasonId, spanState(l.state, schedule, phases[i]).started, part)));
+        return Promise.all(loaded.map((l, i) => questionsOf(l, scope.seasonId, spanState(l.state, schedule, phases[i]).started, part, told)));
       })()
     : loaded.map(() => null);
   // Settings Round 3b (A17): the show's default for a moment added mid-season, and each vote's tally.
@@ -924,7 +927,7 @@ export async function gameSettings(scope: BackstageScope): Promise<{ games: Game
         lock: lockOf(s),
         questions: sheets[i],
         missing: missingOf(s, seen, members.get(l.game.leagueId) ?? new Map(), scope.user.id),
-        moments: momentsOf(s, rec, tallies[i]),
+        moments: momentsOf(s, rec, tallies[i], told),
       };
     }),
   };
@@ -1233,10 +1236,13 @@ function missingOf(s: LeagueState, seen: number | null, users: Map<string, strin
 }
 
 /** A game's moments gained mid-season for Manage this game (GameSettings.moments): only a game scored by the rulebook's moments. */
-function momentsOf(s: LeagueState, rec: "start" | "next", tallies: Map<string, { start: number; next: number; of: number; tie: boolean }>): GameSettings["moments"] {
+function momentsOf(s: LeagueState, rec: "start" | "next", tallies: Map<string, { start: number; next: number; of: number; tie: boolean }>, told: number): GameSettings["moments"] {
   if (!s.settings.rulebook || StateLogic.gameOf(s).score.by !== "moments") return null;
   const set = s.settings.newMoments === "start" || s.settings.newMoments === "next" || s.settings.newMoments === "vote";
+  // (One a later change to the show brought isn't there yet for whoever runs it and hasn't got there.)
+  const later = new Set(untoldMoments(s.settings.rulebook.data, told));
   const added = Object.entries(s.settings.momentsFrom ?? {})
+    .filter(([id]) => !later.has(id))
     .map(([id, m]) => ({ id, name: m.name, points: StateLogic.ActiveRosterLogic.pointsFor(s, id), from: m.from, rule: m.rule, closes: m.closes, settled: m.settled ?? null, tally: tallies.get(id) ?? null }))
     .sort((a, b) => b.from - a.from || a.name.localeCompare(b.name));
   return { rule: set ? s.settings.newMoments! : rec, rec, set, added };

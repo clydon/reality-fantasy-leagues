@@ -189,14 +189,22 @@ export function Board({ night, room, script, film = false, mine = null, onLine }
 export function Say({ onReact, signed = false }: { onReact?: (i: number) => void; signed?: boolean }) {
   return (
     <div data-say className="relative z-20 flex flex-none items-center gap-1 border-t border-border bg-background px-3 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-2">
-      <button type="button" data-talk={signed ? "open" : "locked"} className="h-11 min-w-0 flex-1 rounded-[3px] px-3.5 text-left text-body text-muted-foreground outline-1 -outline-offset-1 outline-edge">
-        {signed ? "Say something" : "Sign in to type"}
-      </button>
+      {signed && (
+        <button type="button" data-talk="open" className="h-11 min-w-0 flex-1 rounded-[3px] px-3.5 text-left text-body text-muted-foreground outline-1 -outline-offset-1 outline-edge">
+          Say something
+        </button>
+      )}
+      {/* What anyone can do leads, a thumb each; typing is there to want, and quiet. */}
       {CHEERS.map((x, i) => (
-        <button key={x} type="button" data-react={x} aria-label={`React ${x} to the last play`} onClick={() => onReact?.(i)} className="nd-press gl-26 grid h-12 w-[52px] place-items-center">
+        <button key={x} type="button" data-react={x} aria-label={`React ${x} to the last play`} onClick={() => onReact?.(i)} className={`nd-press gl-26 grid h-12 place-items-center ${signed ? "w-[52px]" : "min-w-0 flex-1 rounded-[4px] bg-card"}`}>
           {x}
         </button>
       ))}
+      {!signed && (
+        <button type="button" data-talk="locked" className="nd-press h-12 flex-none pl-2.5 pr-1 text-body-small font-semibold text-muted-foreground underline underline-offset-4">
+          Sign in to type
+        </button>
+      )}
     </div>
   );
 }

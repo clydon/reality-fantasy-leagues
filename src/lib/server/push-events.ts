@@ -762,10 +762,9 @@ interface ChatPosted {
 }
 
 /**
- * A message in a couch's chat about a show: everyone in that conversation hears, worded as the chat would show it to them
- * (step 15 part 2). It's one conversation from both designs (couch-chat.ts): the couch's games on the season (classic's
- * linked-group chat), and since this step also a show the couch only watches and the people on the couch who follow the show
- * without playing (on the new design: classic's chat can't show them that conversation).
+ * A message in a couch's chat about a show: everyone on the couch who plays there or follows it hears, worded as the chat would show it to them
+ * (step 15 part 2; couch-chat.ts). Only the couch: a seat in one of its games is no place in its conversation (a guest's: docs/PLAN-ways-in.md).
+ * It went to everybody with a seat till December 2026, words and all.
  *
  * Waiting for someone (said.ts: past where they are) it says who wrote, never what; with Couch chat on Skip possible
  * spoilers (the recommended one) one that waits isn't pushed at all, and Never sends nothing; each couch can have its own. One notification per
@@ -800,7 +799,11 @@ export function notifyCouchChat(posted: ChatPosted) {
     if (!couchId && !leagueIds.length) return null;
 
     const [{ rows: players }, { rows: followers }, message, couch] = await Promise.all([
-      pool.query("SELECT DISTINCT user_id FROM league_memberships WHERE league_id = ANY($1::uuid[])", [leagueIds]),
+      pool.query(
+        `SELECT DISTINCT m.user_id FROM league_memberships m
+          WHERE m.league_id = ANY($1::uuid[]) AND ($2::uuid IS NULL OR EXISTS (SELECT 1 FROM couch_members cm WHERE cm.couch_id = $2 AND cm.user_id = m.user_id))`,
+        [leagueIds, couchId]
+      ),
       couchId && seasonId
         ? pool.query(
             `SELECT cm.user_id FROM couch_members cm JOIN show_follows f ON f.user_id = cm.user_id AND f.season_id = $2 AND f.following
@@ -1122,31 +1125,41 @@ export function notifyDeskSeat(o: { userId: string; leagueId: string; title: str
   });
 }
 
+/** Of these people, those on this couch. */
+const onIt = async (couchId: string, userIds: string[]) =>
+  new Set((await pool.query<{ user_id: string }>("SELECT user_id FROM couch_members WHERE couch_id = $1 AND user_id = ANY($2::text[])", [couchId, userIds])).rows.map((r) => r.user_id));
+
 /**
  * The desk deleted a game (docs/PLAN-desk-parity.md part 6a): whoever had a seat in it hears, and that it can come back for
- * 30 days. Under A game started: a game's coming and going on your couch.
+ * 30 days. Under A game started: a game's coming and going on your couch. A guest in it (docs/PLAN-ways-in.md) isn't told whose couch it was on.
  */
 export function notifyGameDeleted(o: { userIds: string[]; leagueId: string; name: string; couch: string | null; seasonId: string | null; batch: string }) {
   if (!o.userIds.length) return;
-  notifyAfter("gameStarted", async () => ({
-    userIds: o.userIds,
-    seasonId: o.seasonId,
-    message: {
-      title: `${o.name} was deleted`,
-      body: `A site admin took it off ${o.couch ?? "the app"}. Your team, picks and scores in it are kept for 30 days, in case it comes back.`,
-      next: "/home",
-      tag: `game-deleted-${o.leagueId}`,
-      key: `game-deleted:${o.batch}`,
+  notifyAfter("gameStarted", async () => {
+    const { rows } = await pool.query<{ couch_id: string | null }>("SELECT couch_id FROM leagues WHERE id = $1", [o.leagueId]);
+    const theirs = rows[0]?.couch_id ? await onIt(rows[0].couch_id, o.userIds) : new Set<string>();
+    return {
+      userIds: o.userIds,
       seasonId: o.seasonId,
-    },
-  }));
+      message: (reader: PushReader) => ({
+        title: `${o.name} was deleted`,
+        body: `A site admin took it off ${(theirs.has(reader.userId) && o.couch) || "the app"}. Your team, picks and scores in it are kept for 30 days, in case it comes back.`,
+        next: "/home",
+        tag: `game-deleted-${o.leagueId}`,
+        key: `game-deleted:${o.batch}`,
+        seasonId: o.seasonId,
+      }),
+    };
+  });
 }
 
 /**
- * The desk deleted a couch (docs/PLAN-desk-parity.md part 6d): everyone on it, and anyone with a seat in its games, hears
- * once (not once a game), and that it can come back for 30 days. Under New on your couch: a couch's coming and going.
+ * The desk deleted a couch (docs/PLAN-desk-parity.md part 6d): everyone on it hears once (not once a game), and that it can come back for 30
+ * days. Under New on your couch: a couch's coming and going. A guest in one of its games hears of the games they were in, never of the couch
+ * (`guests`: each one's; notifyGamesGone).
  */
-export function notifyCouchDeleted(o: { userIds: string[]; couchId: string; name: string; games: number; key: string }) {
+export function notifyCouchDeleted(o: { userIds: string[]; couchId: string; name: string; games: number; key: string; guests?: { userId: string; games: string[] }[] }) {
+  for (const g of o.guests ?? []) notifyGamesGone(g, o.key);
   if (!o.userIds.length) return;
   notifyAfter("couchJoined", async () => ({
     userIds: o.userIds,
@@ -1156,6 +1169,21 @@ export function notifyCouchDeleted(o: { userIds: string[]; couchId: string; name
       next: "/home",
       tag: `couch-deleted-${o.couchId}`,
       key: `couch-deleted:${o.key}`,
+    },
+  }));
+}
+
+/** A guest's games on a couch the desk deleted: those games, by name. */
+function notifyGamesGone(g: { userId: string; games: string[] }, key: string) {
+  if (!g.games.length) return;
+  notifyAfter("gameStarted", async () => ({
+    userIds: [g.userId],
+    message: {
+      title: `${andList(g.games)} ${g.games.length > 1 ? "were" : "was"} deleted`,
+      body: "A site admin took it down. Your picks and scores are kept for 30 days, in case it comes back.",
+      next: "/home",
+      tag: `games-gone-${key}`,
+      key: `games-gone:${key}`,
     },
   }));
 }

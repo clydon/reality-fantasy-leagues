@@ -1,5 +1,6 @@
 "use client";
 
+import { NO_SIGNAL, noSignal } from "../outbox";
 import { useEffect, useState } from "react";
 import { Search } from "lucide-react";
 import { watchApi, type GifHit } from "../data";
@@ -28,7 +29,7 @@ export function GifPicker({ active, onPick, placeholder = "Search GIFs", initial
             setHits(r.gifs);
             setError(null);
           })
-          .catch((e) => setError((e as Error).message));
+          .catch((e) => setError(noSignal(e) ? NO_SIGNAL : (e as Error).message));
       },
       words ? 350 : 0
     );

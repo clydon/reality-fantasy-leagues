@@ -2,7 +2,7 @@
 
 // Playing (docs/design-round/guests-shape.md; the drawn frames: now-replay, now-quiet, call, result, table): the built watch along's own parts, the
 // field, a question with its two answers and the chips, the play log, and round them your points, what you've got riding, and what's next.
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ChevronRight, X } from "lucide-react";
 import { winOf, type NightRow } from "../lib/sports/call-points";
 import { resultOf, viewOf, type CallView } from "../lib/sports/call-view";
@@ -21,6 +21,7 @@ import { COMPUTERS } from "./computers";
 import type { Me } from "./keep";
 import { calledOf } from "./me";
 import { Pet } from "./pet";
+import { recordOf, saidBy, type Tally } from "./record";
 import { LEAGUE } from "./sports";
 import type { Trouble } from "./use-game";
 
@@ -28,8 +29,19 @@ import type { Trouble } from "./use-game";
 const START = StartWord(LEAGUE);
 const SLANT = "polygon(0 0,100% 0,calc(100% - 12px) 100%,0 100%)";
 const people = (g: Alone) => g.facts.people as Record<string, { team: string | null }>;
-const viewFor = (g: Alone, a: Asked): CallView => viewOf(a.q.make, a.q.at, g.plays, g.facts.sides, people(g));
-const label = (v: CallView, answer: string | null | undefined) => v.answers.find((a) => a.value === answer)?.label ?? answer ?? "";
+/** The app's own view of it, with who and what in the question itself: here somebody may never have seen one before, and what makes it make sense was in the
+ *  small line over it ("Do they get to 10": who, and ten what?). */
+const viewFor = (g: Alone, a: Asked): CallView => {
+  const v = viewOf(a.q.make, a.q.at, g.plays, g.facts.sides, people(g));
+  const team = g.facts.sides.find((s) => s.id === v.team)?.short;
+  const who = a.q.make.ofName;
+  const ask = v.ask
+    .replace(/^Do they get to (\d+)/, "Do the two teams get to $1 points")
+    .replace(/^Gets to (\d+)/, (x, n) => (who ? `Does ${who} get to ${n}${/yards/.test(a.q.text) ? " yards" : ""}` : x))
+    .replace(/^Do they/, team ? `Do the ${team}` : "Do they");
+  return { ...v, ask, lead: v.lead.replace(/, both teams together$/, "") };
+};
+export const label = (v: CallView, answer: string | null | undefined) => v.answers.find((a) => a.value === answer)?.label ?? answer ?? "";
 
 /** The way in: you and the computers on the two teams' halves, while the game's being read; then they part on it. */
 export function Landing({ card, gone, late }: { card: Pick<Card, "teams">; gone: boolean; /** It's taking a while. */ late: boolean }) {
@@ -40,7 +52,7 @@ export function Landing({ card, gone, late }: { card: Pick<Card, "teams">; gone:
         <b className="type-title">
           <Fit max={64}>{card.teams.map((t) => t.name).join(" at ")}</Fit>
         </b>
-        <p role="status" className="gl-22 mt-3 font-bold">{late ? "Getting the game" : `You and ${COMPUTERS.length} computer players`}</p>
+        <p role="status" className="gl-22 mt-3 font-bold">{late ? "Getting the game" : `You and ${COMPUTERS.length} bots`}</p>
         <ul className="mt-auto flex items-end justify-between" aria-hidden>
           {[YOU, ...COMPUTERS.map((c) => c.id)].map((id, i) => (
             <li key={id} className="gl-land" style={{ animationDelay: `${i * 55}ms` }}>
@@ -55,7 +67,27 @@ export function Landing({ card, gone, late }: { card: Pick<Card, "teams">; gone:
   );
 }
 
-export function Game({ game: g, now, me, trouble, day, onLeave }: { game: Alone; now: number; me: Me | null; trouble: Trouble; /** "Monday’s game". */ day: string; onLeave: () => void }) {
+/** What a room has round the same game (room/night.tsx): its letters, everybody in place of the plays alone, what you say, and what's said to all. */
+export interface RoomParts {
+  /** Beside the clock. */
+  code: ReactNode;
+  /** How far behind your television is, in place of Live. */
+  behind: ReactNode;
+  /** Over your line: the host's row. */
+  bar?: ReactNode;
+  column: ReactNode;
+  foot: ReactNode;
+  card?: ReactNode;
+  /** In a question's place, on a question's graphic, while the game has nothing there; `key`: the same one, whatever it's come to. */
+  tile?: { key: string; body: ReactNode } | null;
+  /** One line over the talk. */
+  row?: ReactNode;
+  /** Your line opens the room's own sheet. */
+  onTable: () => void;
+  /** How many are playing. */
+  of: number;
+}
+export function Game({ game: g, now, me, trouble, day, onLeave, room }: { room?: RoomParts; game: Alone; now: number; me: Me | null; trouble: Trouble; /** "Monday’s game". */ day: string; onLeave: () => void }) {
   const [field, setField] = useState<FieldState | null>(null);
   const [open, setOpen] = useState(false);
   /** How tall the graphic is: what's under it starts below it, whatever it has to say. */
@@ -69,10 +101,12 @@ export function Game({ game: g, now, me, trouble, day, onLeave }: { game: Alone;
   const table = g.table(now);
   const you = table.find((r) => r.you)!;
   const lead = table[0];
+  const ranked = table.filter((r) => r.place != null).length;
   // A score comes up as the ball lands, never before it (the field says when).
   const score = field?.hold ?? last?.score ?? {};
   const [a, h] = [score[away.id] ?? 0, score[home.id] ?? 0];
   const up = g.up;
+  const tile = up ? null : room?.tile;
   const riding = g.saved.asked.filter((x) => x.mine && !x.told && x !== g.current);
   const asked = g.saved.asked.filter((x) => x.seen).length;
   const where = !last ? START : last.period > 4 ? (last.period > 5 ? `OT ${last.period - 4}` : "OT") : ordinal(last.period);
@@ -91,15 +125,17 @@ export function Game({ game: g, now, me, trouble, day, onLeave }: { game: Alone;
         </span>
         <span className="text-right">
           <b className="type-caption gl-17 block leading-tight tabular-nums">{g.ended ? "Final" : last?.kind === "end-of-half" && last.period === 2 ? "Half" : between ? `End of ${where}` : last ? `${where} · ${last.clock ?? ""}` : where}</b>
-          <small className="flex items-center justify-end gap-1.5 text-detail text-muted-foreground" data-signal={live ? (trouble ?? "live") : "back"}>
+          <small className="flex items-center justify-end gap-1.5 text-detail text-muted-foreground" data-signal={live || (room && trouble) ? (trouble ?? "live") : "back"}>
             {live && !g.ended && <i aria-hidden className={`size-2 rounded-full ${trouble ? "bg-edge" : "bg-live"}`} />}
-            {!live ? "Played back" : g.ended ? "" : trouble === "signal" ? "No signal" : trouble ? "Waiting for plays" : "Live"}
+            {trouble === "signal" && (live || room) && !g.ended ? "No signal" : !live ? "Replay" : g.ended ? "" : trouble ? "Waiting for plays" : (room?.behind ?? "Live")}
+            {room?.code}
           </small>
         </span>
       </header>
 
+      {room?.bar}
       {/* You: your points, your place, and the way to everything of yours. */}
-      <button type="button" data-you-bar onClick={() => setOpen(true)} aria-label={`${you.bank} points${you.place ? `, ${ordinal(you.place)} of ${table.length}` : ""}. Points and your questions`} className="nd-press mx-4 mt-2 flex h-[52px] flex-none items-center gap-2.5 rounded-[4px] bg-card px-3 text-left focus-visible:outline-2 focus-visible:outline-foreground">
+      <button type="button" data-you-bar onClick={() => (room ? room.onTable() : setOpen(true))} aria-label={`${you.bank} points${you.place ? `, ${ordinal(you.place)} of ${ranked}` : ""}. Points and your questions`} className="nd-press mx-4 mt-2 flex h-[52px] flex-none items-center gap-2.5 rounded-[4px] bg-card px-3 text-left focus-visible:outline-2 focus-visible:outline-foreground">
         <span className="rounded-[3px] outline-2 outline-offset-1 outline-foreground">
           <Pet id={YOU} size={28} />
         </span>
@@ -107,13 +143,17 @@ export function Game({ game: g, now, me, trouble, day, onLeave }: { game: Alone;
         <b key={you.bank} data-bank={you.bank ?? 0} className="type-num gl-26 gl-roll leading-none">
           {you.bank}
         </b>
-        <span className="min-w-0 flex-1 truncate text-row font-semibold text-muted-foreground">{you.place ? `${ordinal(you.place)} of ${table.length}` : "points"}</span>
-        {lead.place && !lead.you && (
-          <span className="flex flex-none items-center gap-2 text-body-small font-semibold text-muted-foreground">
-            <Pet id={lead.who} size={22} />
-            {lead.name} {lead.bank}
-          </span>
-        )}
+        <span data-place={you.place ?? ""} className={`flex-none whitespace-nowrap text-row ${you.place === 1 ? "font-extrabold" : "font-semibold text-muted-foreground"}`}>{you.place ? `${ordinal(you.place)} of ${ranked}` : room && room.of > 1 ? `points, ${room.of} playing` : "points"}</span>
+        <span className="flex min-w-0 flex-1 items-center justify-end gap-2 text-body-small font-semibold text-muted-foreground">
+          {lead.place && !lead.you && (
+            <>
+              <Pet id={lead.who} size={22} />
+              <span className="min-w-0 truncate">
+                {lead.name} {lead.bank}
+              </span>
+            </>
+          )}
+        </span>
         <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
       </button>
 
@@ -124,25 +164,36 @@ export function Game({ game: g, now, me, trouble, day, onLeave }: { game: Alone;
         </div>
         <div className="relative mt-1 flex min-h-0 flex-1 flex-col border-t border-border">
           <div data-mid-place className="pointer-events-none absolute inset-x-0 top-px z-10 overflow-hidden pb-10 pl-3">
-            {up && g.current && (
+            {up && g.current ? (
               <Plate key={`${up.key}:${up.phase === "result"}`} onTall={setTall}>
-                {up.phase === "result" ? <Came g={g} a={g.current} now={now} /> : <Question g={g} a={g.current} now={now} first={asked <= 2} />}
+                {up.phase === "result" ? up.also?.length ? <CameAll g={g} ids={[up.key, ...up.also]} now={now} /> : <Came g={g} a={g.current} now={now} /> : <Question g={g} a={g.current} now={now} first={asked <= 2} />}
               </Plate>
+            ) : (
+              tile && (
+                <Plate key={tile.key} onTall={setTall}>
+                  {tile.body}
+                </Plate>
+              )
             )}
           </div>
-          <div className="flex min-h-0 flex-1 flex-col transition-[padding] duration-200 motion-reduce:transition-none" style={{ paddingTop: up ? tall + 14 : 0 }}>
-            <Note g={g} asked={asked} day={day} trouble={trouble} />
-            {riding.length > 0 && <Riding g={g} a={riding[riding.length - 1]} more={riding.length - 1} now={now} onOpen={() => setOpen(true)} />}
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:none]" tabIndex={0} role="region" aria-label="The plays, newest first">
-              {plays.length > 0 && <FootballLog plays={plays} sides={sides} league={LEAGUE} scoresOnly={false} live={live && !g.ended} />}
-            </div>
+          <div className="flex min-h-0 flex-1 flex-col transition-[padding] duration-200 motion-reduce:transition-none" style={{ paddingTop: up || tile ? tall + 14 : 0 }}>
+            {(!room || trouble || g.back || g.off) && <Note g={g} asked={asked} day={day} trouble={trouble} />}
+            {/* The room's own graphic goes over it: nothing's riding on that, and the talk has the height. */}
+            {riding.length > 0 && !tile && <Riding g={g} a={riding[riding.length - 1]} more={riding.length - 1} now={now} onOpen={() => setOpen(true)} />}
+            {room?.row}
+            {room?.column ?? (
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:none]" tabIndex={0} role="region" aria-label="The plays, newest first">
+                {plays.length > 0 && <FootballLog plays={plays} sides={sides} league={LEAGUE} scoresOnly={false} live={live && !g.ended} />}
+              </div>
+            )}
           </div>
+          {room?.card}
         </div>
       </div>
-      <Foot g={g} asked={asked} trouble={trouble} />
-      <Sheet open={open} onClose={() => setOpen(false)} title="Points" line="Everyone began with 200">
-        <Table rows={table} me={me} />
-        <Yours g={g} now={now} />
+      {room ? room.foot : <Foot g={g} asked={asked} trouble={trouble} />}
+      <Sheet open={open} onClose={() => setOpen(false)} title={room ? "Your questions" : "Points"} line={room ? undefined : "Everyone began with 200"}>
+        {!room && <Table rows={table} me={me} />}
+        <Yours g={g} now={now} bare={!!room} />
       </Sheet>
     </div>
   );
@@ -168,6 +219,36 @@ function Plate({ onTall, children }: { onTall: (px: number) => void; children: R
   );
 }
 
+/** Past this many answers a face each is a wall: they're counted. */
+export const FEW = 12;
+/** Everyone's answer at once, on every phone as it shuts: the line between the two goes to where the room split. */
+export function Split({ v, answers, mine }: { v: CallView; answers: { answer: string }[]; mine: string | null }) {
+  const n = v.answers.map((x) => answers.filter((y) => y.answer === x.value).length);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setOpen(true), 180);
+    return () => clearTimeout(id);
+  }, []);
+  // Never so thin its own word goes.
+  const at = (open ? Math.max(0.27, Math.min(0.73, n[0] / Math.max(1, n[0] + n[1]))) : 0.5) * 100;
+  return (
+    <span className="relative block h-[66px]" data-split={n.join("-")} role="img" aria-label={v.answers.map((x, i) => `${n[i]} said ${x.label}`).join(", ")}>
+      {v.answers.map((x, i) => {
+        const on = mine === x.value;
+        const clip = i ? `polygon(calc(${at}% + 6px) 0, 100% 0, 100% 100%, calc(${at}% - 2px) 100%)` : `polygon(0 0, calc(${at}% + 2px) 0, calc(${at}% - 6px) 100%, 0 100%)`;
+        return (
+          <span key={x.value} className={`gl-seam absolute inset-0 block ${on ? "bg-[color-mix(in_oklab,var(--foreground)_24%,var(--plate))]" : "bg-[color-mix(in_oklab,var(--foreground)_9%,var(--plate))]"}`} style={{ clipPath: clip, boxShadow: on ? "inset 0 2px 0 var(--foreground)" : undefined }}>
+            <span className={`absolute inset-y-0 flex flex-col justify-center ${i ? "right-3 items-end" : "left-3"}`}>
+              <b className="type-num gl-26 gl-roll leading-none">{n[i]}</b>
+              <span className="type-small mt-1 font-bold">{on ? `${x.label}, with you` : x.label}</span>
+            </span>
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
 function Question({ g, a, now, first }: { g: Alone; a: Asked; now: number; first: boolean }) {
   const v = useMemo(() => viewFor(g, a), [g, a]);
   const { sides } = g.facts;
@@ -179,30 +260,31 @@ function Question({ g, a, now, first }: { g: Alone; a: Asked; now: number; first
   useChipMoves(mine, bet);
   const call = closed ? g.calls(now)[g.saved.asked.indexOf(a)] : null;
   const said = closed
-    ? call!.answers.map((x) => ({ who: x.who, name: x.name, userId: x.who, you: x.you, bot: !x.you, answer: x.answer, bet: x.bet }))
+    ? call!.answers.map((x) => ({ who: x.who, name: x.name, userId: x.who, you: x.you, bot: !x.you && !g.room, answer: x.answer, bet: x.bet }))
     : mine
       ? [{ who: YOU, name: "You", userId: YOU, you: true, bot: false, answer: mine, bet }]
       : [];
+  const waiting = g.thinking(now).map((w) => w.name);
   const wins = mine ? winOf(bet, a.q.odds?.[mine] ?? 50) : 0;
   return (
     <div data-ask={a.q.id} data-phase={phase} className="pb-3 pl-3 pr-5 pt-2.5" onPointerEnter={(e) => e.pointerType === "mouse" && g.hold(true, Date.now())} onPointerLeave={() => g.hold(false, Date.now())} onFocus={(e) => e.target.matches(":focus-visible") && g.hold(true, Date.now())} onBlur={() => g.hold(false, Date.now())}>
       <div className="mb-2.5 flex items-start gap-2.5">
         <Mark v={v} sides={sides} league={LEAGUE} />
         <span className="min-w-0 flex-1" aria-live="polite">
-          <span className="type-small block text-muted-foreground">{closed ? "The computers are in" : v.lead === "No points yet" ? "No points yet, both teams together" : v.lead}</span>
+          <span className="type-small block font-semibold text-plate-muted">{v.lead}</span>
           <b className="type-head mt-0.5 block text-balance font-bold">
             <Big text={v.ask} n={v.track?.to} />
           </b>
         </span>
       </div>
-      <Pair v={v} odds={a.q.odds} bet={bet} sides={sides} league={LEAGUE} mine={mine} said={said} onAnswer={closed ? undefined : (x) => g.choose(x, Date.now())} />
+      {closed && said.length > FEW ? <Split v={v} answers={call!.answers} mine={mine} /> : <Pair v={v} odds={a.q.odds} bet={bet} sides={sides} league={LEAGUE} mine={mine} said={said} onAnswer={closed ? undefined : (x) => g.choose(x, Date.now())} />}
       <div className="-mb-2 mt-1 flex h-11 items-center gap-2.5">
         {!closed && left > 0 && <Tray bet={bet} left={left} onSize={(n) => g.size(n, Date.now())} placed={mine != null} />}
         <small className="type-small min-w-0 text-muted-foreground">
-          {closed ? (`${bet ? `Your ${bet} wins ${wins}. ` : ""}We’ll know ${known(a)}`) : mine ? "You can still change it" : left <= 0 ? (g.saved.asked.some((x) => x.mine?.bet && !x.told) ? "All your points are on others. This still counts" : "Out of points. This still counts") : first ? "Only points. Gone if it’s wrong" : `${left} to bet with`}
+          {closed ? `${g.dark ? "Closed" : g.room ? `${call!.answers.length} of ${g.others(now).length + 1} answered` : "The bots are in"}. ${mine && bet ? `If you’re right, you win ${wins}. ` : ""}We’ll know ${known(a)}` : mine ? (g.dark ? "No signal. It’ll count" : waiting.length > 0 && waiting.length < 3 ? `Waiting for ${waiting.join(" and ")}` : "You can still change it") : left <= 0 ? (g.saved.asked.some((x) => x.mine?.bet && !x.told) ? "All your points are on others. This still counts" : "Out of points. This still counts") : first ? `${bet} of your ${left} points on it. Wrong, they’re gone` : left < 100 ? `${left} left to put on one` : "Skip it, and it costs nothing"}
         </small>
       </div>
-      {!closed && <TimeLeft key={`${phase}:${g.up!.since}`} ms={g.up!.ms} held={g.held} />}
+      {!closed && <TimeLeft key={g.up!.since} ms={g.up!.ms} held={g.held} />}
     </div>
   );
 }
@@ -210,7 +292,9 @@ function Question({ g, a, now, first }: { g: Alone; a: Asked; now: number; first
 /** What came of it (call-view.ts resultOf), and a part nobody scored in said as that. */
 export function cameOf(g: Alone, a: Asked, v: CallView, now: number): ReturnType<typeof resultOf> {
   const st = g.standing(a, now);
-  const r = resultOf(v, a.q.make, st, g.facts.sides, a.mine?.answer ?? null);
+  const was = resultOf(v, a.q.make, st, g.facts.sides, a.mine?.answer ?? null);
+  // What happened as a sentence, and what you said beside it: "A touchdown before halftime. Not this time. You said No" reads as if there wasn't one.
+  const r = { ...was, what: was.what.replace(/^A touchdown/, "There was a touchdown"), how: was.how.replace(/^Not this time\. /, "") };
   const w = a.q.make.part;
   if (w?.asks?.kind !== "total" || w.asks.of || st.answer !== "no" || st.now !== 0) return r;
   return { ...r, what: w.to.kind !== "period" ? "Nobody scored" : w.to.period === 1 ? "No points in the 1st quarter" : w.to.period === 2 ? "No points by halftime" : `No points by the end of the ${ordinal(w.to.period)}` };
@@ -230,14 +314,18 @@ function Came({ g, a, now }: { g: Alone; a: Asked; now: number }) {
   const bet = g.betOn(a, now);
   const call = g.calls(now)[g.saved.asked.indexOf(a)];
   const had = call.answers.filter((x) => !x.you && call.right?.includes(x.answer));
-  const line = r.right == null ? `${r.how}. Your ${bet?.bet ? bet.bet : "points"} came back` : had.length ? `${had.length > 2 ? `${had.length} of the computers` : had.map((x) => x.name).join(" and ")} had it${won ? " too" : ""}` : won ? "None of the computers had it" : "Nobody had it";
+  const off = call.off || !!call.right?.includes("off");
+  const names = had.map((x) => x.name);
+  const few = names.length > 2 ? `${names.length} ${a.mine ? "others" : "of you"}` : names.join(" and ");
+  const theirs = off ? `${r.how}. ${bet?.bet ? `Your ${bet.bet} came back` : "It counts for nobody"}` : had.length ? `${few} had it${won ? " too" : ""}` : !won ? "Nobody had it" : call.answers.length > 1 ? "Nobody else had it" : "";
+  const line = g.room ? theirs : r.right == null ? `${r.how}. Your ${bet?.bet ? bet.bet : "points"} came back` : had.length ? `${had.length > 2 ? `${had.length} of the bots` : had.map((x) => x.name).join(" and ")} had it${won ? " too" : ""}` : won ? "None of the bots had it" : "Nobody had it";
   return (
     <div role="status" data-came={r.right == null ? "off" : won ? "won" : "lost"} data-came-of={a.q.id} className="pb-3 pl-3 pr-5 pt-2.5">
       <div className="mb-2 flex items-start gap-2.5">
         <Mark v={v} sides={g.facts.sides} league={LEAGUE} />
         <span className="min-w-0 flex-1">
           <b className="type-head block text-balance">{r.what}</b>
-          <span className={`type-small mt-0.5 block ${won ? "font-bold text-good" : "text-muted-foreground"}`}>{r.right == null ? "" : r.how}</span>
+          <span className={`type-small mt-0.5 block ${won ? "font-bold text-good" : "text-muted-foreground"}`}>{r.right == null ? (g.room && !a.mine ? "You didn’t answer this one" : "") : r.how}</span>
         </span>
         {!!bet?.bet && (
           <span className="flex flex-none items-center gap-1.5">
@@ -247,9 +335,9 @@ function Came({ g, a, now }: { g: Alone; a: Asked; now: number }) {
         )}
       </div>
       <span className="flex items-center gap-2">
-        {had.length > 0 && r.right != null && (
+        {had.length > 0 && !off && (g.room || r.right != null) && (
           <span className="flex flex-none gap-0.5">
-            {had.map((x) => (
+            {had.slice(0, 6).map((x) => (
               <Pet key={x.who} id={x.who} size={20} />
             ))}
           </span>
@@ -260,11 +348,44 @@ function Came({ g, a, now }: { g: Alone; a: Asked; now: number }) {
   );
 }
 
+/** Several settled by the same play: one graphic, each on its line, and what they did for you together. */
+function CameAll({ g, ids, now }: { g: Alone; ids: string[]; now: number }) {
+  const all = ids.flatMap((id) => g.saved.asked.find((a) => a.q.id === id) ?? []);
+  const calls = g.calls(now);
+  const rows = all.map((a) => {
+    const c = calls[g.saved.asked.indexOf(a)];
+    const v = viewFor(g, a);
+    const b = g.betOn(a, now);
+    return { a, v, said: a.mine ? label(v, a.mine.answer) : null, off: c.off, answer: label(v, c.right?.[0]), points: !b?.bet || c.off ? null : b.came === "won" ? b.win : -b.bet, yes: c.right && a.mine ? c.right.includes(a.mine.answer) : null };
+  });
+  const sum = rows.reduce((n, r) => n + (r.points ?? 0), 0);
+  const mine = rows.some((r) => r.points != null);
+  return (
+    <div role="status" data-came={!mine ? "off" : sum > 0 ? "won" : "lost"} data-came-of={ids.join(" ")} className="pb-3 pl-3 pr-5 pt-2.5">
+      <div className="flex items-baseline justify-between gap-3">
+        <b className="type-head">{["Two", "Three", "Four", "Five"][ids.length - 2] ?? ids.length} settled at once</b>
+        {mine && <b className={`type-num gl-26 ${sum > 0 ? "text-good" : "text-muted-foreground"}`}>{sum > 0 ? `+${sum}` : sum < 0 ? `−${-sum}` : "0"}</b>}
+      </div>
+      <ul className="mt-1">
+        {rows.map((r) => (
+          <li key={r.a.q.id} className="flex items-baseline justify-between gap-3 border-t border-[color-mix(in_oklab,var(--foreground)_14%,transparent)] py-1.5">
+            <span className="type-small min-w-0">
+              {shortOf(r.a, r.v, g.facts.sides)} <b className="font-bold">{r.off ? "It counts for nobody" : r.answer}</b>
+              {r.said && !r.off && <span className="block text-plate-muted">{r.yes ? "You called it" : `You said ${r.said}`}</span>}
+            </span>
+            {r.points != null && <b className={`type-num text-num-row flex-none ${r.points > 0 ? "text-good" : "text-muted-foreground"}`}>{r.points > 0 ? `+${r.points}` : `−${-r.points}`}</b>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /** Whose it is once you're in it: of a question between two, yours. */
 const yours = (v: CallView, mine: string | null) => ((x) => (x?.person || x?.team ? { ...v, person: x.person ?? null, team: x.team ?? null } : v))(v.answers.find((a) => a.value === mine));
 
 /** A question on one line, whose it is in it: "Corum to 80 by halftime?", "Cowboys score on this drive?", "13 points by the end of the 1st?". */
-function shortOf(a: Asked, v: CallView, sides: Side[]): string {
+export function shortOf(a: Asked, v: CallView, sides: Side[]): string {
   const w = a.q.make.part;
   const by = w ? byWords(w).replace("the end of the game", "the end").replace(/ quarter$/, "") : "";
   const side = sides.find((s) => s.id === v.team)?.short;
@@ -306,16 +427,18 @@ function Note({ g, asked, day, trouble }: { g: Alone; asked: number; day: string
   const b = g.back;
   const text = trouble
     ? trouble === "signal"
-      ? "No signal. It picks up where the game is when you’re back, and what goes by costs nothing."
+      ? g.room
+        ? "No signal. Anything you tap in time still counts when it’s back."
+        : "No signal. It picks up where the game is when you’re back, and what goes by costs nothing."
       : "The game’s plays aren’t coming through. It carries on when they do."
     : g.off
       ? "The game’s been called off. What was still open comes back to you."
       : b
-        ? [`You’re back.`, b.missed ? `${b.missed} question${b.missed > 1 ? "s" : ""} went by, and cost you nothing.` : "", b.right + b.wrong ? `Of yours, ${b.right} came right${b.wrong ? ` and ${b.wrong} didn’t` : ""}: ${b.points >= 0 ? "+" : "−"}${Math.abs(b.points)}.` : ""].filter(Boolean).join(" ")
+        ? [b.landed ? `You’re back, and your answer${b.landed > 1 ? "s are" : "’s"} in.` : `You’re back.`, b.missed && g.room ? `You missed ${b.missed} while you were away, and it cost you nothing.` : b.missed ? `${b.missed} question${b.missed > 1 ? "s" : ""} went by, and cost you nothing.` : "", b.right + b.wrong ? `Of yours, ${b.right} came right${b.wrong ? ` and ${b.wrong} didn’t` : ""}: ${b.points >= 0 ? "+" : "−"}${Math.abs(b.points)}.` : ""].filter(Boolean).join(" ")
         : asked < 2 && !g.saved.asked.some((x) => x.told && x.mine)
           ? g.mode === "back"
             ? `${day} from the start, in about 20 minutes. It waits when you look away.`
-            : "A question at every break. The computers answer too, by the odds."
+            : "A question at every break. The bots answer too, by the odds."
           : null;
   if (!text) return null;
   return (
@@ -347,33 +470,129 @@ function Foot({ g, asked, trouble }: { g: Alone; asked: number; trouble: Trouble
   );
 }
 
-/** Everyone's points: you by the name you gave, the computers by theirs with a robot at their corner. */
-export function Table({ rows, me }: { rows: NightRow[]; me: Me | null }) {
+/** Everyone's points: you by the name you gave, the computers by theirs with a robot at their corner. `moved`: places since the last one settled;
+ *  `who`: a tap on somebody has what they've said. */
+export function Table({ rows, me, room = false, notes, moved, who }: { rows: NightRow[]; me: Me | null; /** People, not computers. */ room?: boolean; /** Said beside a name: gone, left, or only watching. */ notes?: ReadonlyMap<string, string>; moved?: ReadonlyMap<string, number>; who?: (id: string) => ReactNode }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const at = rows.findIndex((r) => r.you);
+  const over = rows.slice(0, Math.max(0, at)).reverse().find((r) => r.place != null && rows[at].place != null && r.bank! > rows[at].bank!);
   return (
     <ol className="-mx-4" data-table={rows.length}>
-      {rows.map((r) => (
-        <li key={r.who} data-row={r.name} className={`flex h-11 items-center gap-3 px-4 ${r.you ? "chosen" : ""}`}>
-          <span className="type-num w-5 flex-none text-num-row text-muted-foreground">{r.place ?? ""}</span>
-          <Pet id={r.who} size={26} />
-          <b className={`type-row min-w-0 flex-1 truncate ${r.you ? "font-extrabold" : ""}`}>
-            {r.you ? calledOf(me) : r.name}
-            <span className="type-small ml-2 font-normal text-muted-foreground max-[359px]:hidden">{r.you ? "you" : "computer"}</span>
-          </b>
-          <small className="type-small flex-none tabular-nums text-muted-foreground">{r.of ? `${r.right} of ${r.of} right` : ""}</small>
-          <b className={`type-num gl-22 w-11 flex-none text-right leading-none ${r.place === 1 || r.you ? "" : "text-muted-foreground"}`}>{r.bank}</b>
-        </li>
-      ))}
+      {rows.map((r) => {
+        const by = moved?.get(r.who) ?? 0;
+        const tap = !!who && r.of > 0;
+        const line = (
+          <>
+            <span className="type-num w-5 flex-none text-num-row text-muted-foreground">{r.place ?? ""}</span>
+            <span className={notes?.has(r.who) ? "opacity-45 grayscale" : ""}>
+              <Pet id={r.who} size={26} />
+            </span>
+            <b className={`type-row min-w-0 flex-1 truncate ${r.you ? "font-extrabold" : ""}`}>
+              {r.you ? calledOf(me) : r.name}
+              <span className="type-small ml-2 font-normal text-muted-foreground max-[359px]:hidden">{r.you ? "you" : room ? notes?.get(r.who) : "bot"}</span>
+              {by !== 0 && (
+                <span data-moved={by} className="type-small ml-2 whitespace-nowrap font-semibold text-muted-foreground" aria-label={`${by > 0 ? "up" : "down"} ${Math.abs(by)}`}>
+                  {by > 0 ? "↑" : "↓"}
+                  {Math.abs(by)}
+                </span>
+              )}
+            </b>
+            <small className="type-small flex-none tabular-nums text-muted-foreground">{r.of ? `${r.right} of ${r.of} right` : ""}</small>
+            <b className={`type-num gl-22 w-11 flex-none text-right leading-none ${r.place === 1 || r.you ? "" : "text-muted-foreground"}`}>{notes?.get(r.who) === "removed" ? "" : r.bank}</b>
+          </>
+        );
+        const row = "flex min-h-11 w-full items-center gap-3 px-4 text-left";
+        return (
+          <li key={r.who} data-row={r.name} className={r.you ? "chosen" : ""}>
+            {tap ? (
+              <button type="button" aria-expanded={open === r.who} onClick={() => setOpen(open === r.who ? null : r.who)} className={`nd-press focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${row}`}>
+                {line}
+              </button>
+            ) : (
+              <span className={row}>{line}</span>
+            )}
+            {r.you && over && (
+              <span data-gap={over.bank! - r.bank!} className="type-small block pb-2.5 pl-[73px] pr-4 text-muted-foreground">
+                {over.bank! - r.bank!} behind {over.name}
+              </span>
+            )}
+            {open === r.who && who && <div className="pb-2.5 pl-[73px] pr-4">{who(r.who)}</div>}
+          </li>
+        );
+      })}
     </ol>
+  );
+}
+/** What one of them's said tonight, once it's settled: which, what they said, and what it did. */
+export function SaidBy({ g, id, now }: { g: Alone; id: string; now: number }) {
+  return (
+    <ul data-said-by={id}>
+      {saidBy(g.calls(now), id).map((x) => {
+        const a = g.saved.asked[x.i];
+        const v = viewFor(g, a);
+        return (
+          <li key={x.i} className="flex items-baseline justify-between gap-3 py-1">
+            <span className="type-small min-w-0 text-muted-foreground">
+              {shortOf(a, v, g.facts.sides)} <b className="font-bold text-foreground">{label(v, x.answer)}</b>
+            </span>
+            <b className={`type-num text-num-row flex-none ${x.right ? "text-good" : "text-muted-foreground"}`}>{x.points > 0 ? `+${x.points}` : `−${-x.points}`}</b>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** How your answers have gone, for whoever wants it: by what was on them, and by what they were about. Shut till it's asked for. */
+export function Record({ g, now }: { g: Alone; now: number }) {
+  const r = recordOf(g.calls(now), g.saved.asked);
+  if (r.stakes.reduce((n, t) => n + t.of, 0) < 2) return null;
+  const table = (name: string, xs: Tally[]) => (
+    <table className="w-full border-collapse">
+      <caption className="type-small pb-1 pt-2.5 text-left text-muted-foreground">{name}</caption>
+      <tbody>
+        {xs.map((t) => (
+          <tr key={t.name} className="border-t border-border">
+            <th scope="row" className="type-row py-2 text-left font-semibold">
+              {t.name}
+            </th>
+            <td className="type-small px-3 text-right tabular-nums text-muted-foreground">
+              {t.right} of {t.of}
+            </td>
+            <td className={`type-num text-num-row w-14 text-right ${t.points > 0 ? "text-good" : "text-muted-foreground"}`}>{t.points > 0 ? `+${t.points}` : t.points < 0 ? `−${-t.points}` : "0"}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+  return (
+    <details data-record className="group mt-2 rounded-[4px] bg-background px-3.5">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 focus-visible:outline-2 focus-visible:outline-foreground [&::-webkit-details-marker]:hidden">
+        <b className="type-row">How your answers have gone</b>
+        <ChevronRight className="size-4 flex-none text-muted-foreground transition-transform group-open:rotate-90 motion-reduce:transition-none" aria-hidden />
+      </summary>
+      <div className="pb-3">
+        {table("By what you put on them", r.stakes)}
+        {table("By what they were about", r.kinds)}
+      </div>
+    </details>
   );
 }
 
 /** Every question you've had, the newest first: what you said, and what it came to or how it stands. */
-function Yours({ g, now }: { g: Alone; now: number }) {
+export function Yours({ g, now, bare = false }: { g: Alone; now: number; /** Under a heading that says so already. */ bare?: boolean }) {
   const list = [...g.saved.asked].reverse().filter((a) => a.mine);
+  const { riding, open } = recordOf(g.calls(now), g.saved.asked);
   if (!list.length) return null;
   return (
-    <section className="mt-6" data-yours={list.length}>
-      <h3 className="type-section mb-1">Your questions</h3>
+    <section className={bare ? "" : "mt-6"} data-yours={list.length}>
+      {!bare && <h3 className="type-section mb-1">Your questions</h3>}
+      {riding > 0 && (
+        <p data-riding-on={riding} className="type-small pb-1 text-muted-foreground">
+          {riding} of your points on {open} still to be settled
+        </p>
+      )}
+      {g.room && <Record g={g} now={now} />}
       <ul>
         {list.map((a) => {
           const v = viewFor(g, a);
@@ -388,6 +607,7 @@ function Yours({ g, now }: { g: Alone; now: number }) {
                 <b className="type-row block">{a.q.text}</b>
                 <span className="type-small block text-muted-foreground">
                   You said {label(v, a.mine!.answer)}
+                  {bet?.bet && a.q.odds?.[a.mine!.answer] ? (r?.right === false ? `, a ${a.q.odds[a.mine!.answer]}% chance. It would have won ${bet.win}` : `, a ${a.q.odds[a.mine!.answer]}% chance${r ? "" : `, to win ${bet.win}`}`) : ""}
                   {r ? `. ${r.what}` : ""}
                   {!r && !v.track && !st.both ? `. We’ll know ${known(a)}` : ""}
                 </span>
@@ -397,7 +617,7 @@ function Yours({ g, now }: { g: Alone; now: number }) {
                   </span>
                 )}
               </span>
-              <b className={`type-num gl-22 flex-none ${r?.right ? "text-good" : "text-muted-foreground"}`}>{!bet?.bet ? "" : !r ? bet.bet : r.right == null ? "back" : r.right ? `+${netOf(bet)}` : `−${bet.bet}`}</b>
+              <b className={`type-num gl-22 flex-none ${r?.right ? "text-good" : "text-muted-foreground"}`}>{!bet?.bet ? "" : !r ? <span className="type-small whitespace-nowrap font-semibold">{bet.bet} on it</span> : r.right == null ? "back" : r.right ? `+${netOf(bet)}` : `−${bet.bet}`}</b>
             </li>
           );
         })}

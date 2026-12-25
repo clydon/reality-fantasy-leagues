@@ -5,3 +5,23 @@
 /* The door's Play is the page's one yellow. */
 [data-root] .lp-step .n { background: #2a3040; color: #f3f6fb; }
 [data-root] .lp-steps::before { background: #2a3040; }
+.gl-24 { font-size: 24px; }
+/* Somebody's out: their picture, in colour for a moment, then not. */
+@keyframes gl-grey { 0%, 28% { filter: none; } 100% { filter: grayscale(1) brightness(0.82); } }
+.gl-grey { animation: gl-grey 1.5s ease both; }
+@media (prefers-reduced-motion: reduce) {
+  .gl-grey { animation: none; filter: grayscale(1) brightness(0.82); }
+}
+/* A show's night (night-row.tsx): a point goes, once a minute; what's left shortens; and when it's known the tile turns over. */
+@keyframes gl-tick { from { transform: translateY(-10%); } }
+.gl-tick { animation: gl-tick 0.3s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.gl-drain { transition: transform 0.7s cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes gl-over { 0% { transform: rotateX(-96deg); filter: brightness(1.9); } 62% { transform: rotateX(9deg); filter: brightness(1.15); } 100% { transform: none; filter: none; } }
+.gl-over { animation: gl-over 0.62s cubic-bezier(0.22, 0.8, 0.3, 1) both; transform-origin: 50% 50%; }
+@media (prefers-reduced-motion: reduce) { .gl-over { animation: gl-fade 0.2s ease both; } .gl-tick { animation: none; } .gl-drain { transition: none; } }
+/* Your side scored. */
+@keyframes gl-bit { 0% { transform: translate(0, -30px) rotate(0); opacity: 1; } 80% { opacity: 1; } 100% { transform: translate(var(--gl-x), var(--gl-y)) rotate(var(--gl-spin)); opacity: 0; } }
+.gl-bit { animation: gl-bit var(--gl-t, 1.9s) cubic-bezier(0.2, 0.6, 0.5, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .gl-bit { display: none; }
+}

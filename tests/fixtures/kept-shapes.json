@@ -1,23 +1,23 @@
 {
   "space": {
     "n": 1,
-    "shape": "f7b0c71b2b41"
+    "shape": "764a18f7b2cb"
   },
   "games": {
     "n": 3,
-    "shape": "7dfc6e2cf29e"
+    "shape": "1df2daf0cfde"
   },
   "game": {
     "n": 3,
-    "shape": "7eff17e8a98d"
+    "shape": "4d85eb42d185"
   },
   "games-others": {
     "n": 3,
-    "shape": "6075319dc492"
+    "shape": "2811786fde29"
   },
   "episodes": {
     "n": 1,
-    "shape": "fabc8b5e2807"
+    "shape": "b9c2209245d6"
   },
   "archive": {
     "n": 1,
@@ -25,7 +25,7 @@
   },
   "answers": {
     "n": 2,
-    "shape": "0ba2a950b1be"
+    "shape": "5d1648a08aa4"
   },
   "waivers": {
     "n": 1,
@@ -37,11 +37,11 @@
   },
   "stats": {
     "n": 1,
-    "shape": "6375880fd734"
+    "shape": "91daf468c7a0"
   },
   "every-stat": {
     "n": 1,
-    "shape": "de2f3503f039"
+    "shape": "52c9dbcd9b2a"
   },
   "record": {
     "n": 1,
@@ -72,8 +72,8 @@
     "shape": "53c5c9e0ef72"
   },
   "how": {
-    "n": 1,
-    "shape": "75339dda510f"
+    "n": 2,
+    "shape": "6c5dfd243b66"
   },
   "aired": {
     "n": 1,
@@ -145,7 +145,7 @@
   },
   "home": {
     "n": 4,
-    "shape": "6ad71619a96d"
+    "shape": "3644f7cf76fd"
   },
   "couch-hub": {
     "n": 3,

@@ -2,6 +2,7 @@
 // Only the ones a room with no account can run: an answer's a small thing the room stamps and keeps, and every phone works out what came of it
 // from the same public plays (docs/PLAN-guests.md, "What a room can play"). Local development only.
 import type { NightRow } from "@/lib/sports/call-points";
+import { sportOf } from "@/lib/sports";
 import { startWord } from "@/lib/sports/make-game";
 import { seeded, type Drafted, type Guest, type Night } from "./night";
 
@@ -53,6 +54,34 @@ export const TILE: Record<GameId, string> = { calls: "Questions", blind: "Blind 
 export function shortOf(p: Drafted, pool: Drafted[]): string {
   return pool.some((x) => x !== p && x.name === p.name) ? `${p.full[0]}. ${p.name}` : p.name;
 }
+
+/** What a host can leave out of a draft: a position in tonight's two teams, in the sport's own words, or each team's top scorer. */
+export const TOP = "top";
+const LABEL: Record<string, string> = { K: "Kicker" };
+export function kindsOf(night: Night): { id: string; name: string; n: number }[] {
+  const sport = sportOf(night.league);
+  const keys = [...new Set(night.pool.map((p) => p.pos))];
+  const order = (sport?.positions ?? []).map((p) => p.key);
+  keys.sort((a, b) => (order.indexOf(a) + 99) % 99 - (order.indexOf(b) + 99) % 99);
+  return [...keys.map((k) => ({ id: k, name: `${LABEL[k] ?? sport?.position(k)?.label ?? k}s`, n: night.pool.filter((p) => p.pos === k).length })), { id: TOP, name: "Each team’s best", n: 0 }];
+}
+export function without(night: Night, out: string[]): Night {
+  if (!out.length) return night;
+  const pool = night.pool.filter((p) => !out.includes(p.pos));
+  // Each team's best of whoever's still in it, so it means something with the quarterbacks gone too.
+  const top = out.includes(TOP) ? [0, 1].map((s) => pool.find((p) => p.side === s)?.id) : [];
+  return { ...night, pool: pool.filter((p) => !top.includes(p.id)) };
+}
+/** "Anyone", "Anyone but quarterbacks", "Only running backs and tight ends". */
+export function whoCan(night: Night, out: string[], lead = "Anyone but "): string {
+  if (!out.length) return "Anyone";
+  const kinds = kindsOf(night);
+  const say = (xs: { id: string; name: string }[], and: string) => xs.map((x) => (x.id === TOP ? "the top scorers" : x.name.toLowerCase())).join(", ").replace(/, ([^,]*)$/, ` ${and} $1`);
+  const left = kinds.filter((x) => x.id !== TOP && !out.includes(x.id));
+  return out.length > 2 && left.length <= 2 ? `Only ${say(left, "and")}` : `${lead}${say(kinds.filter((x) => out.includes(x.id)), "or")}`;
+}
+/** How many a draft needs so there's enough to go round: in turns, everyone's; shared, twice what one person takes. */
+export const needed = (g: GameId, n: number) => (g === "turns" ? eachOf(g, n) * n : 6);
 
 export type Teams = Map<string, string[]>;
 /** Who you take in the films. */

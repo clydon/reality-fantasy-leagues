@@ -3,7 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, MoreHorizontal, X as Cross } from "lucide-react";
 import * as MG from "@/lib/sports/make-game";
-import { answersApi, couches, sportsApi, useCouchGames, useGamesQuestions } from "../data";
+import { cameLate, winBack } from "@/lib/late-words";
+import type { Refused } from "@/lib/outbox";
+import { answersApi, sportsApi, useCouchGames, useGamesQuestions } from "../data";
+import { orWaiting, takenOut, useOutbox } from "../outbox";
 import { Avatar } from "../ui/bars";
 import { ChatCallLine, type CallLineStatus } from "../ui/live-chat";
 import { FoldButton, FoldCard, JustNow, callLine, type Folds } from "../ui/fold";
@@ -40,6 +43,8 @@ export function CallCard(p: {
   /** The plays reached at your moment (a count): while the call waits on its result, each new one asks again at once, so the result
    *  follows the play on screen rather than the next 15 s read (BACKLOG 348 f). */
   beat?: number;
+  /** What was right by the plays you've seen, as this phone works it out ("off": it counts for nobody), once it's known (use-midgame.ts stoodOf). */
+  stood?: string | null;
   /** In the chat: a line, not a second card to answer (348 e). `onShow` brings the strip's card into view (false: none there, so the
    *  line opens the card in place). */
   line?: { onShow: (leagueId: string) => boolean; inStrip: boolean };
@@ -86,13 +91,16 @@ export function CallCard(p: {
   // The chat's line opened in place (a call with no card in the strip).
   const [expanded, setExpanded] = useState(false);
   const saidMine = typeof view?.mine === "string" ? view.mine : null;
-  const mine = pending !== undefined ? pending : saidMine;
+  const kept = useOutbox().waiting.findLast((e) => e.slot === `call:${p.leagueId}`);
+  const mine = pending !== undefined ? pending : kept ? (kept.note.value as string) : saidMine;
   const open = !closedNow && (!view || view.status === "open");
   // Behind live on your own clock (BACKLOG 308): what happened waits until you're past the play that decided it.
   // An over/under known before its part is over (`over` the moment it passes) waits for the part's end, as no play's said to settle it.
   const ahead = p.at != null && (typeof view?.settledAt === "number" ? view.settledAt > p.at : kind === "ou" && view?.verdict?.state === "known");
   const v = ahead ? null : (view?.verdict ?? null);
-  const right = v ? rightOf(view) : null;
+  // Holding the score, or on a clock of your own, the server doesn't say how it came out; the plays you've seen do, and the call that slid out has told you by
+  // them. Its line went on showing your answer as though it were open (December 24).
+  const right = v?.state === "known" || v?.state === "off" ? rightOf(view) : p.stood ? (p.stood === "off" ? [] : [p.stood]) : null;
   // An over/under's number, said with how it came out ("It came to 31").
   const cameTo = right && kind === "ou" && v?.state === "known" && typeof v.value === "number" ? `It came to ${v.value}: ` : "";
   const off = v && v.state === "off" ? v.why : null;
@@ -110,13 +118,23 @@ export function CallCard(p: {
     setBusy(next);
     setPending(next);
     let sent = false;
+    const again = () => Promise.all([games.refetch(), q.refetch()]);
     try {
-      if (!playing) await couches.joinGame(p.couchId, p.leagueId, {});
       const episode = q.data?.episode ?? c.span?.from ?? c.start ?? null;
-      await answersApi.answer(c.seasonId, p.leagueId, episode, { [view?.id ?? "call"]: next }, p.at ?? undefined);
+      const out = answersApi.call(p.couchId, c.seasonId, p.leagueId, episode, { [view?.id ?? "call"]: next }, p.at ?? undefined, !playing, { event: c.call?.event, had: !!saidMine });
+      // No signal: it stands as yours, "Waiting to send" under it, and goes by itself.
+      if ((await orWaiting(out)) === "waiting") {
+        out.done.then(again, (e: Error) => {
+          if (takenOut(e)) return;
+          toast.quiet(winBack(e.message, true, null, (e as Refused).stands));
+          return again();
+        });
+        return;
+      }
       sent = true;
-      await Promise.all([games.refetch(), q.refetch()]);
+      await again();
     } catch (e) {
+      if (takenOut(e)) return;
       const why = (e as Error).message || "";
       if (/closed|under way/i.test(why)) setClosedNow(true);
       else toast.quiet(why || "That didn't go through. Try again.");
@@ -136,6 +154,8 @@ export function CallCard(p: {
   if (pending !== undefined && !busy && saidMine === pending) setPending(undefined);
 
   const state = right ? "settled" : off ? "off" : open ? "open" : "locked";
+  // Before you're in it its answers aren't yours to read, only who's there: a tap that answers is what puts anybody in, so that's how many.
+  const answered = view?.answered ?? c?.faces.length ?? 0;
   // Everyone else who's answered (the delete's question says so).
   const others = Math.max(0, (view?.answered ?? 0) - (mine ? 1 : 0));
   const remove = async () => {
@@ -168,6 +188,8 @@ export function CallCard(p: {
     onState?.(leagueId, state);
   }, [state, onState, leagueId]);
 
+  /** Whose came once the signal was back, once everybody's are shown. */
+  const lateOnes = open ? null : cameLate(view?.people ?? []);
   const foot = right
     ? right.length
       ? `${cameTo}${labelOf(right[0])}${mine ? (right.includes(mine) ? " · You called it, +1" : ` · You had ${labelOf(mine)}`) : ""}`
@@ -175,7 +197,9 @@ export function CallCard(p: {
     : off
       ? off
       : open
-        ? `${view?.answered ?? 0} in · ${mine ? "change it until it closes" : "one tap"}`
+        ? kept
+          ? "Waiting to send"
+          : `${answered} in · ${mine ? "change it until it closes" : "one tap"}`
         : closedNow && !mine
           ? "Calls closed: it's under way"
           : `Locked · ${mine ? `you said ${labelOf(mine)}, ` : ""}waiting for it to play out`;
@@ -309,6 +333,7 @@ export function CallCard(p: {
         ) : (
           <p data-call-foot aria-live="polite" className={`${p.strip ? "mt-auto pt-2.5" : "mt-2"} text-detail ${right && mine && right.includes(mine) ? "font-bold text-good" : "text-muted-foreground"}`}>
             {foot}
+            {lateOnes && <span data-call-late className="font-normal text-muted-foreground"> · {lateOnes}</span>}
           </p>
         )}
       </div>

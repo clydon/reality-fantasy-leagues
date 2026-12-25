@@ -16,6 +16,7 @@ import type { SportsProvider } from "./sports/types";
 import { shelfOf, type Shelf } from "@/lib/shelf";
 import { latestAired, seasonSchedules, upNext, type SeasonSchedule } from "./schedule";
 import { seasonTail, seasonWord } from "@/lib/game/season-name.js";
+import { settleFaces } from "./settle-faces";
 
 // The way in (docs/PLAN-new-design.md step 9 part 2; the mock's landing.js): what the landing, first run, sign-in and a
 // signed-out invite need from the server. The catalog first run picks from (open signed out: show and season names,
@@ -232,6 +233,8 @@ export async function saveFirstRun(user: SessionUser, body: { follows?: unknown;
       `INSERT INTO user_settings (user_id, face, colour) VALUES ($1, $2, $3) ON CONFLICT (user_id) DO UPDATE SET face = $2, colour = $3, updated_at = now()`,
       [user.id, body.face, body.colour]
     );
+    // On a couch by its link already: nobody there loses their animal to them.
+    await settleFaces(user.id);
   }
   return { saved };
 }

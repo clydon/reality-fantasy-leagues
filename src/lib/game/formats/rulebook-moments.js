@@ -30,6 +30,7 @@
 // unless the rulebook's `points` overrides them. Plain CommonJS, browser-safe, like everything here.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS on purpose, see index.js */
 const { kindOf, partWord, cap, groupKinds, hasGroupWin, winsOf } = require('./rulebook-schema.js');
+const { isReturn } = require('../stints.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 const list = (v) => (Array.isArray(v) ? v : []);
@@ -222,9 +223,11 @@ function twistMoments(t, blocks) {
     if (t.lasts === 'untilPlayed') yes('WentHomeHolding', `Went home holding ${one}`, -1);
   } else if (t.type === 'comeback') {
     if (t.who === 'peopleWhoLeft') {
-      // Scores, but doesn't put them back into play yet (the implementation plan's decision 8).
+      // This one puts them back in the game (docs/PLAN-returns.md; lib/game/stints.js reads its id), so it's always asked.
       yes('CameBack', 'Came back into the game', 2);
       yes('SentHomeAgain', 'Sent home again', -1, 'was sent home again');
+      // Where they wait has a way out of its own: a duel lost there, a sail raised, the last way back closed.
+      if (t.place) yes('OutForGood', `Out of ${t.place} for good`, 0, `left ${t.place} for good (lost there, quit, or the last way back into the game went to somebody else)`);
     } else yes('Arrived', 'Arrived partway through', 0);
     if (t.how === 'winHeadToHead') yes('WonWayBack', 'Won their way back', 3);
   } else if (t.type === 'sideTrip') {
@@ -335,7 +338,7 @@ const TWIST_SHORT = {
   Got: 'Got one', Played: 'Played one', CancelledVotes: 'Cancelled votes', SavedBy: 'Saved by one', SavedSomeone: 'Saved someone',
   UsedAgainst: 'Used on them', ExtraVote: 'Extra vote', SkippedTask: 'Skipped a task', SavedByOther: 'Saved by another', PlayedOnSomeone: 'Played on someone',
   WentHomeHolding: 'Went home with one', Recruited: 'Recruited', TurnedDown: 'Refused', MadeFinale: 'Made the finale', CameBack: 'Came back',
-  SentHomeAgain: 'Sent home again', Arrived: 'Arrived', WonWayBack: 'Won way back', Went: 'Went', CameBackWithAdvantage: 'Came back with one',
+  SentHomeAgain: 'Sent home again', OutForGood: 'Out for good', Arrived: 'Arrived', WonWayBack: 'Won way back', Went: 'Went', CameBackWithAdvantage: 'Came back with one',
   LostSomething: 'Lost something',
 };
 // A moment's own words as a short name until research writes one: a leading "A"/"The" dropped, whole when it's four words and 24 letters or fewer
@@ -409,7 +412,8 @@ function momentsFor(blocks, { includeOff = false, places = includeOff } = {}) {
   }
   for (const t of list(blocks.twists)) {
     const off = offFrom(t);
-    all.push(...twistMoments(t, blocks).map((m) => (off.has(m.id) ? { ...m, off: true } : m)), ...during('twist', t.id));
+    // (Somebody back in the game is a result, not only a score: switched off, it's worth nothing and still asked.)
+    all.push(...twistMoments(t, blocks).map((m) => (!off.has(m.id) ? m : isReturn(m.id) ? { ...m, defaultPoints: 0 } : { ...m, off: true })), ...during('twist', t.id));
   }
   for (const w of list(blocks.waysOut)) all.push(...wayMoments(w, blocks));
   const finaleOff = offFrom(blocks.season && blocks.season.finale);

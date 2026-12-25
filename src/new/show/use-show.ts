@@ -58,8 +58,9 @@ export function useShow(seasonId: string) {
   // Its times as people say them ("Wed 8 PM"), a sport's with their minutes (clock.ts).
   if (header) clockFor(header.show.kind === "sport");
   // Until the space comes back, the home's games for this show as the space picks them (show-space.ts games()): this
-  // couch's and your own solo ones, not your games on another couch, so the count and your moves don't change once it's in.
-  const games: GameRef[] = space.data?.games ?? cached?.games.filter((g) => (couchId ? g.couchId === couchId || (!!g.solo && !!g.yourRole) : !!g.yourRole)) ?? [];
+  // couch's and your own on none of your couches (a solo one, one you're a guest in), not your games on another couch, so the count and your
+  // moves don't change once it's in.
+  const games: GameRef[] = space.data?.games ?? cached?.games.filter((g) => (couchId ? g.couchId === couchId || ((!!g.solo || !!g.guest) && !!g.yourRole) : !!g.yourRole)) ?? [];
   const yours = games.filter((g) => g.yourRole);
   // An archived game (step 10 part 2b) stands still: Backstage runs the rest.
   const runs = games.filter((g) => (g.yourRole === "commissioner" || g.yourRole === "admin") && !g.archived);

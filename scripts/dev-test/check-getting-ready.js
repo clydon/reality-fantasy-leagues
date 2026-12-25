@@ -51,7 +51,7 @@ function check(ok, what, detail = "") {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const clone = (v) => JSON.parse(JSON.stringify(v));
 const answerFrom = (id, show) => `Here's the rulebook:\n\`\`\`json\n${JSON.stringify({ ...clone(LIBRARY[id].blocks), show }, null, 1)}\n\`\`\``;
-const castAnswer = (people) => `\`\`\`json\n${JSON.stringify({ castaways: people.map(([name, group]) => ({ name, photoUrl: "", startingGroup: group })), sources: ["https://example.invalid/cast"] })}\n\`\`\``;
+const castAnswer = (people) => `\`\`\`json\n${JSON.stringify({ castaways: people.map(([name, group, two]) => ({ name, photoUrl: "", startingGroup: group, ...(two ? { two } : {}) })), sources: ["https://example.invalid/cast"] })}\n\`\`\``;
 /** What happened, for every episode the recap prompt lists: about somebody it says is in it (one that names none of them is another show's:
  *  episode-recaps.ts aboutOthers). */
 const recapAnswer = (prompt) => {
@@ -78,7 +78,8 @@ const legAnswer = (prompt) => {
   return `\`\`\`json\n${JSON.stringify(a)}\n\`\`\``;
 };
 let legTwo = false; // found, once hours have gone by
-const SHACK = [["Gia Heart", null], ["Hal Rose", null], ["Ivy Kiss", null], ["Jon Date", null], ["Kay Vow", null], ["Lou Ring", null], ["Max Flirt", null]];
+// (Its rules are The Amazing Race's, a show of teams of two: a row that names one person is no team there.)
+const SHACK = ["Gia Heart", "Hal Rose", "Ivy Kiss", "Jon Date", "Kay Vow", "Lou Ring", "Max Flirt"].map((name) => [name, null, [{ name }, { name: `${name.split(" ")[0]}son Pair` }]]);
 const ANSWERS = {
   "ZT Love Shack": { setup: () => answerFrom("the-amazing-race", "ZT Love Shack"), cast: () => castAnswer(SHACK), full: legAnswer },
   // A reality series' cast is asked of the chat too (a898437, 2026-11-05: names from the wiki, photos from the listings).

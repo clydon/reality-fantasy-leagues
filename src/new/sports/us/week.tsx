@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useCouchGames, useCouchRound } from "../../data";
 import { Everybodys, type SheetHead, type SheetLine } from "../../couch/us/everybodys";
+import { leaveFrom } from "../../couch/us/leave-from";
 import { Steps } from "../../couch/us/steps";
 import { GameLines } from "../../couch/us/whats-on";
 import { paths } from "../../routes";
@@ -21,7 +22,6 @@ import { countOf, iconOf, lineName, pickOf, sheetUnder } from "@/lib/sports/us";
 import { useGlances, useResults } from "../results";
 import { clockOf, useNow } from "../scores";
 import { useYourRows } from "../your-games";
-import { leaveFrom } from "./pair";
 import { GameWords, Said, useTeamsSaid } from "./round-parts";
 
 /** The page's own keys in the address: which round, the game you left from, and the page it was opened from. */

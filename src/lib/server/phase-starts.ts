@@ -8,6 +8,7 @@ import type { GameLabel } from "@/lib/game/show-words";
 import type { LeagueState } from "@/lib/game/types";
 import { ensureSeasonRulebook, seasonRulebook } from "@db/rulebooks.js";
 import { resolveFormat } from "@db/show-formats.js";
+import { asKnown } from "./known-rules";
 import { recordChange } from "./change-log";
 import { pool, withLeagueLock } from "./db";
 import { latestAired, seasonSchedules, type SeasonSchedule } from "./schedule";
@@ -44,15 +45,23 @@ export function phasesOf(blocks: RulebookBlocks | null | undefined, phaseStarts:
 
 /** A season's rules as blocks, with the phase starts confirmed for it. */
 export interface SeasonBook {
+  /** Its rulebook's, where it has one. */
+  id?: string;
   blocks: RulebookBlocks;
   compiled: { events?: unknown[]; winnerExitMethod?: string | null } | null;
   phaseStarts: Record<string, number>;
 }
 
-/** The season's rules as blocks: its rulebook (with its confirmed phase starts), else its show's format read back as blocks. */
-export async function seasonBlocks(seasonId: string): Promise<SeasonBook> {
+/** The season's rules as blocks: its rulebook (with its confirmed phase starts), else its show's format read back as blocks. `told`: the last episode
+ *  whoever it's for has seen (known-rules.ts); Infinity where it only settles something. */
+export async function seasonBlocks(seasonId: string, told: number): Promise<SeasonBook> {
+  const whole = await seasonRules(seasonId);
+  return whole.id ? asKnown({ ...whole, id: whole.id }, told) : whole;
+}
+/** The same as its row has them, with nothing said of who may know what: for whoever asks asKnown of them (season-stats.ts blocksOf). */
+export async function seasonRules(seasonId: string): Promise<SeasonBook> {
   const row = await seasonRulebook(pool, seasonId);
-  if (row?.blocks) return { blocks: row.blocks as RulebookBlocks, compiled: row.compiled ?? null, phaseStarts: row.phaseStarts ?? {} };
+  if (row?.blocks) return { id: row.id, blocks: row.blocks as RulebookBlocks, compiled: row.compiled ?? null, phaseStarts: row.phaseStarts ?? {} };
   const { rows } = await pool.query("SELECT s.format FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1", [seasonId]);
   const format = await resolveFormat(pool, rows[0]?.format ?? null);
   return { blocks: rulebookFor(format.id, format.data).blocks as RulebookBlocks, compiled: format.data, phaseStarts: {} };
@@ -67,10 +76,15 @@ export function phasesFrom(season: SeasonBook, own: { blocks: unknown; phaseStar
   return phasesOf(season.blocks, season.phaseStarts);
 }
 
-/** The phases of the rulebook a league plays by (phasesFrom); `season`: its season's book, when it's been read already. */
-export async function leaguePhases(db: Pool | PoolClient, leagueId: string, seasonId: string, season?: SeasonBook): Promise<SeasonPhase[]> {
-  const { rows } = await db.query("SELECT r.blocks, r.phase_starts FROM rulebooks r JOIN leagues l ON l.rulebook_id = r.id WHERE l.id = $1 AND r.status <> 'archived'", [leagueId]);
-  return phasesFrom(season ?? (await seasonBlocks(seasonId)), rows[0] ? { blocks: rows[0].blocks, phaseStarts: rows[0].phase_starts } : null);
+/** The phases of the rulebook a league plays by (phasesFrom); `season`: its season's book, when it's been read already. `told`: for somebody who's seen
+ *  through it, so a phase the show sprang later isn't among them; all of them where a game only settles by them. */
+export async function leaguePhases(db: Pool | PoolClient, leagueId: string, seasonId: string, season?: SeasonBook, told = Infinity): Promise<SeasonPhase[]> {
+  const { rows } = await db.query(
+    "SELECT r.id, r.blocks, r.phase_starts, COALESCE(r.compiled ? 'told', false) AS sprung FROM rulebooks r JOIN leagues l ON l.rulebook_id = r.id WHERE l.id = $1 AND r.status <> 'archived'",
+    [leagueId]
+  );
+  const own = rows[0] ? await asKnown({ id: rows[0].id as string, blocks: rows[0].blocks as unknown, phaseStarts: rows[0].phase_starts as Record<string, number> | null, compiled: rows[0].sprung ? { told: [] } : null }, told, db as never) : null;
+  return phasesFrom(season ?? (await seasonBlocks(seasonId, told)), own);
 }
 
 /** The first episode still open for moves: the one after the latest that's aired (by the schedule) or has results. */
@@ -187,7 +201,7 @@ export async function settleSeasonStarts(seasonId: string, now = new Date()): Pr
   if (!leagues.length) return 0;
   const schedule = await scheduleOf(seasonId, now);
   const aired = latestAired(schedule, now);
-  const season = await seasonBlocks(seasonId);
+  const season = await seasonBlocks(seasonId, Infinity);
   let moved = 0;
   for (const l of leagues) {
     const startAired = Number.isInteger(l.start_episode) && l.start_episode <= aired;

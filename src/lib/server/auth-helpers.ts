@@ -103,6 +103,9 @@ export async function requireAuth(req: Request): Promise<SessionUser> {
   // client can read `approved: false` and show the pending screen; everything built on top of
   // requireAuth -- every league/admin action -- is where early access actually blocks them.
   if (!isSuperAdminUser(user) && !isApprovedUser(user)) throw new HttpError(403, "Pending approval");
+  // A tap kept on a phone says whose it is (src/new/outbox.ts): somebody else has signed in on that browser since, and it isn't theirs.
+  const as = req.headers.get("x-gys-as");
+  if (as && as !== user.id) throw new HttpError(401, "Signed in as somebody else");
   return user;
 }
 

@@ -149,7 +149,7 @@ function twistLine(twist) {
   const join = (xs) => xs.map((x, i) => (i ? lowerFirst(x) : x)).join(', ');
   if (t.type === 'secretRole') return `${list(t.roles).join(' and ')}. Revealed ${lowerFirst(labelOf('revealed', t.revealed))}.`;
   if (t.type === 'advantage') return `${cap(t.oneIsCalled || 'One')}: ${lowerFirst(labelOf('gotBy', t.gotBy))}. ${join(list(t.does).map((d) => labelOf('does', d)))}.`.replace(/\. \.$/, '.');
-  if (t.type === 'comeback') return `${labelOf('comebackWho', t.who)}: ${lowerFirst(labelOf('comebackHow', t.how))}.`;
+  if (t.type === 'comeback') return `${labelOf('comebackWho', t.who)}: ${lowerFirst(labelOf('comebackHow', t.how))}.${t.place ? ` They wait on ${t.place}.` : ''}`;
   if (t.type === 'sideTrip') return `${cap(t.oneIsCalled || 'One')}: ${lowerFirst(labelOf('tripWho', t.who))}.`;
   return '';
 }
@@ -251,9 +251,9 @@ const UPDATE_TITLES = { fix: 'Fixed a mistake', showChanged: 'The show changed' 
 const UPDATE_TAGS = { fix: 'Fix', showChanged: 'New' };
 
 /**
- * The rulebook's timeline for a reader at `seen`: [{ episode, kind, title, detail }] in, { shown, hidden } out.
- * Where it started always shows; an update from a later episode is only counted ("1 update from Episode 8 ·
- * It shows once you've seen it").
+ * The rulebook's timeline for a reader at `seen`: [{ episode, kind, title, detail, note }] in, { shown } out.
+ * Where it started always shows; an update from a later episode isn't there, nor counted: that there's something to come is the
+ * surprise given away (docs/SHOW-GAPS.md row 26). One that's told says what it means for the game (`note`).
  */
 function updatesFor(blocks, updates, seen) {
   const s = seenOf(seen);
@@ -271,16 +271,12 @@ function updatesFor(blocks, updates, seen) {
         ? u.episode <= 1 ? 'In force from the premiere' : `In force from ${unit} ${u.episode}`
         : u.kind === 'end' ? `Ends with ${unit} ${u.episode}` : UPDATE_TITLES[u.kind] || 'Updated'),
     detail: u.detail || '',
+    ...(u.note ? { note: u.note } : {}),
     tag: UPDATE_TAGS[u.kind] || null,
   });
   // Where a game starts and ends are its own settings, not news from the show: always shown.
   const always = (u) => u.kind === 'start' || u.kind === 'end';
-  const shown = all.filter((u) => always(u) || u.episode <= s).map(view);
-  const later = all.filter((u) => !(always(u) || u.episode <= s));
-  const hidden = later.length
-    ? { count: later.length, from: later[0].episode, title: `${later.length} update${later.length > 1 ? 's' : ''} from ${unit} ${later[0].episode}`, detail: "It shows once you've seen it" }
-    : null;
-  return { shown, hidden };
+  return { shown: all.filter((u) => always(u) || u.episode <= s).map(view) };
 }
 
 // ---------- the page ----------

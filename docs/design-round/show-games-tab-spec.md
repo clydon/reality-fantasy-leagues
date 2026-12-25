@@ -296,9 +296,9 @@ The last three are mended in piece 0, below.
 | **0** | the mends in 14 | everybody's |
 | **1** | How you're doing with your own faces, a friend's one line, nobody yet, What's on, Start a game (8), one plate | a show no two of you are in a game on |
 | **2** | the table, everybody's faces under each game, You and a friend | the rest; today's cards came out |
-| **3** | How Ep 5 went, and its door | |
-| **4** | All season, its door, finished games | |
-| **5** | the night's card; the first "I'm in" plans the night | |
+| **3** | How Ep 5 went, and its door | everybody's |
+| **4** | All season, its door, your own line's too | everybody's |
+| **5** | the night's card; the first "I'm in" plans the night | everybody's, on the night |
 
 **Pieces 0 and 1:** the arithmetic is `src/lib/game/show-us.ts` (`tests/show-us.test.js`), the parts `src/new/show/us/`, on the league's own What's on, plate and Start a game (`src/new/couch/us/`). `scripts/dev-test/show-us-walk.js` walks it on the couches `show-games-world.js` makes; `show-tab.js` opens Start a game from either tab, for any check. Where it isn't the drawing:
 
@@ -319,6 +319,12 @@ The last three are mended in piece 0, below.
 - **A finished game's line** says who won and by how much ("You won by 44 points", "Sam won with 3 right in a row"), in the finished games' own words; all of you against the show, how that went.
 - **Under 330** "Seen Ep 4" takes two short lines: on one it ran into the first number.
 - **You and a friend with one game between you** says "You lead by 3 points"; with several, "You by 3 points" under each.
+
+**Piece 3, how an episode went** (`us/episode.tsx`): the league's one sheet (`couch/us/everybodys.tsx`), which can stand without a number over each face, since a night of several games doesn't add up to one. Its names step down before they're ever cut, a league's too. Where it isn't the drawing: the games that were that episode's alone, and who won each, are under it as "What else we played", the league's words for the same thing.
+
+**Piece 4, all season** (`us/season.tsx`; the sums `src/lib/game/show-season.ts`, `tests/show-season.test.js`): the league's graph and its row of who won each turn, in one panel with the way to the game. Every line is out of the game's own read and is drawn only if it ends on the number the table has; it does in all thirteen kinds of game. A run of picks draws the longest so far, lives go down from what you were given, a bank and a market start from what everybody had. A game in stages has no graph, only who won each episode. For both tabs now: a thin line from each line's end to its face, and a dash where you were all level.
+
+**Piece 5, the night's card** (`us/night.tsx`, on the league's own card, `couch/us/night-card.tsx`, with its words and its instant tap): from the morning of the day the next episode airs, for a couch where somebody else watches the show and only for somebody who's up to it; behind, what's next is the one before. "I'm in" plans the night if nobody has (`watch-plans.ts` markIn, `check-im-in.js`): nobody's asked, nobody's told, and it isn't in the couch's news either. Taken back it's as if you'd never said: the night is the next one's in it, and with nobody left it's off. A night you asked people to is called off on its own sheet, which is what the button opens then. Once the episode's on, the card is over everything on the tab with Watch along on it (under what's due, where there's a move to make before you watch: that's first, and it's the yellow), and the line under the show's bar stops offering it; starting asks first if your moves are still open, wherever it's started (`start-watch.tsx`).
 
 ---
 

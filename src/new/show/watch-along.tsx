@@ -2,7 +2,7 @@
 
 import { gifGoes } from "@/lib/game/told-night";
 import { called } from "@/lib/game/cast-name.js";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, Lock, Pause, Play, Plus, Send, Tv, Undo2, Users, X, type LucideIcon } from "lucide-react";
 import {
   adoptClock,
@@ -64,7 +64,6 @@ import {
   useWatchCard,
   watchApi,
   watching,
-  type GifHit,
   type Reaction,
   type Together,
   type TogetherAnswer,
@@ -103,14 +102,21 @@ import { WhoItReaches } from "./record/talk";
 import { GifSheet } from "../ui/gif-sheet";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
+import { noSignal, orWaiting, outbox, takenOut, useOutbox } from "../outbox";
+import { steady } from "@/lib/steady";
+import type { Errand, Refused } from "@/lib/outbox";
+import { winBack } from "@/lib/late-words";
+import { secondTap } from "../ui/busy";
 import { useWakeLock } from "../ui/keep-awake";
+import { useUncover, useWatching } from "../last-page";
+import { useHand, useInHand, useLookInHand } from "../in-hand";
 import { LiveStack } from "./live-cards";
 import { fullLines } from "@/lib/game/bingo";
 import { openBingo } from "./bingo";
 import { DoorCount, GameChips, MomentCard, TonightPanel, useChipChanges, YoursPanel, YoursRow, type ShelfDoor, type YourCall } from "./watch-overview";
 import { castCount, CastPanel, momentsOf } from "./live-cast-card";
 import { callLine, FoldMark, gameMark } from "../ui/fold";
-import { carriedOn, carryingOn, endWatching, writeWatching } from "./watch-return";
+import { carriedOn, carryingOn, endWatching, reopened, writeWatching } from "./watch-return";
 import { useGameDrill } from "./game-sheets";
 import { catchingUpOn, useLockIn, windowEpisode } from "./strip-night";
 import { epName } from "@/lib/game/show-words";
@@ -155,7 +161,32 @@ const isLine = (r: Reaction) => r.kind === "text" || r.kind === "gif" || r.kind 
 type Line = Reaction & { fresh?: boolean };
 /** The wall clock, read when something's said (a handler a sheet calls back, never while drawing). */
 const wallClock = () => Date.now();
+/** The furthest each episode's clock has been on this phone, for as long as the app's open. */
+const been = new Map<string, number>();
 const POLL_MS = 5000;
+/** A result scored, or a line said, that isn't in yet, by the key it's waiting under. */
+const UNSENT = "unsent:";
+/** Whether this one had to wait, for how its no is said. */
+const sayLate = (sent: { key: string; done: Promise<unknown> }) => {
+  let waited = false;
+  void orWaiting(sent).then((r) => (waited = r === "waiting"), () => {});
+  return () => waited;
+};
+/** What you've said on this night that isn't in yet, as lines of yours. */
+const unsaid = (all: Errand[], place: string, me: string, name: string): Line[] =>
+  all
+    .filter((e) => e.kind === "say" && e.note.place === place)
+    .map((e) => {
+      const b = e.body as { at: number; kind: Reaction["kind"]; text?: string; gif?: Reaction["gif"] };
+      return { id: `${UNSENT}${e.key}`, runtimeMs: b.at, userId: me, name, mine: true, kind: b.kind, text: b.text ?? null, gif: b.gif ?? null, fresh: true };
+    });
+/** A call with your answer on it. */
+const answered = (v: CallView, a: string | null): CallView => ({ ...v, yours: a, count: v.count + (a ? 1 : 0) - (v.yours ? 1 : 0) });
+/** The calls with the answers that haven't been sent yet on them. */
+const withUnsent = (r: CallsRead | null, unsent: Errand[]): CallsRead | null => {
+  const mine = new Map(unsent.filter((e) => e.kind === "call" && e.slot).map((e) => [e.slot!, e.note.value as string | null]));
+  return !r || !mine.size ? r : { ...r, calls: r.calls.map((v) => (mine.has(`call:${v.id}`) ? answered(v, mine.get(`call:${v.id}`)!) : v)) };
+};
 /** Your clock said to the couch again, when it didn't get through. */
 const AGAIN_MS = 5000;
 const NO_COMMENTS: RedditComment[] = [];
@@ -215,11 +246,17 @@ function writeSaved(seasonId: string, n: number, v: Saved | null) {
 const usePlace = (liveOff: number | null, airAt: number, runtimeMs: number, copyMs: number | null) =>
   useCallback((at: number) => Math.max(0, liveOff != null ? at + liveOff : copyAt(at - airAt, runtimeMs, copyMs)), [liveOff, airAt, runtimeMs, copyMs]);
 
+const isWords = (x: unknown) => typeof x === "string";
+const isYes = (x: unknown) => x === true;
+
 /** The watch along keeps the screen on for as long as it's open (ui/keep-awake.ts; no wait's cap: an episode runs for hours). */
 const WATCHING = { maxMs: Infinity };
 
 
 export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = false, onClose }: { show: ShowData; episode: number; planId: string | null; make?: boolean; onClose: () => void }) {
+  // What was in your hands when the phone closed the app in the middle, there again as it's opened on it (in-hand.ts): the line half typed, Score it's words, the
+  // stages or a sheet open, a door's look.
+  useHand();
   const header = show.header!;
   const seasonId = header.seasonId;
   // The show's own colour (sampled from its art, tune-in.tsx), a field from the head's leading edge as every tab's bar wears it.
@@ -228,7 +265,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const label = showLabel(show);
   const lockIn = useLockIn(header.seasonId);
   const card = useWatchCard(seasonId, couchId);
-  const me = useMe().id;
+  const { id: me, name: myName } = useMe();
   const refreshBingo = useRefreshBingo();
   const [saved] = useState(() => readSaved(seasonId, n));
   // Seen already as it's put on (everything is, for someone who sees results as they come): said with the way back into it, so saying
@@ -238,6 +275,8 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   // paused"): no Start, its clock as you left it, running on through the time away. Opened any other way, the Start asks (Carry on
   // first). Together, the night's session has the clock.
   const back = saved?.clock && !(couchId && planAsked) && carryingOn(seasonId, n) ? saved : null;
+  // The app opened again on a night together the phone had closed it in the middle of: back in with everybody (below).
+  const [rejoining, setRejoining] = useState<"asks" | "joins" | null>(() => (couchId && planAsked && reopened(seasonId, n) ? "asks" : null));
   const [phase, setPhase] = useState<"start" | "on" | "end">(back ? "on" : "start");
   const [mode, setMode] = useState<Mode>(saved?.mode ?? "stream");
   const [clock, setClock] = useState<Clock>(back?.clock ?? { at: 0, since: null });
@@ -248,9 +287,8 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const [lines, setLines] = useState<Line[]>([]);
   // The moments comments were said at (the old bar's pins; the live view's bar shows results): kept for the reads that set them.
   const [, setPins] = useState<number[]>([]);
-  const [text, setText] = useState("");
-  const [sending, setSending] = useState(false);
-  const [sheet, setSheet] = useState<"gif" | "time" | null>(null);
+  const [text, setText] = useInHand("draft", "", isWords);
+  const [sheet, setSheet] = useInHand<"gif" | "time" | null>("sheet", null, (x) => x === "gif" || x === "time");
   // The split and the talk (W1; docs/PLAN-watch-along-talk.md): the top's share, the talk's two boxes, how much of Reddit.
   const talkPane = useRef<HTMLDivElement>(null);
   const talkList = useRef<HTMLOListElement>(null);
@@ -277,6 +315,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const [games, setGames] = useState<LiveGames | null>(null);
   // The overview's chips: each game's change for 8 s (watch-overview.tsx).
   const chipChanges = useChipChanges(games?.games ?? [], sc);
+  useLookInHand({ ready: phase === "on" && scAsked, look: sp.looking ? deep : null, top: topRef, open: (part, focus) => (setDeep({ part, focus }), sp.widen(0.8)) });
   // The cast card's faces open the app's cast sheet (game-sheets.tsx, the Cast tab's drill) over the live view.
   const drill = useGameDrill(show);
   const rvRef = useRef("");
@@ -284,16 +323,19 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const [scoreOpen, setScoreOpen] = useState<ScoreOpen | null>(null);
   // Score it by stage (docs/PLAN-watch-along-split.md W4): the pill opens the stages above the bar, a stage its sheet; what saves
   // is where your clock was when you opened them.
-  const [stagesOpen, setStagesOpen] = useState(false);
+  const [stagesOpen, setStagesOpen] = useInHand("stages", false, isYes);
   const [stageOpen, setStageOpen] = useState<StageOpen | null>(null);
   const [startedAt, setStartedAt] = useState(0);
   // Score it, typed: its words, kept while it's closed until they're saved.
-  const [typed, setTyped] = useState("");
+  const [typed, setTyped] = useInHand("scored", "", isWords);
   // Covered until you say (W5): the covered line in Tonight opened to its second level (from its tap, or the chat's line).
   const [coverOpen, setCoverOpen] = useState<string | null>(null);
   // Show calls (docs/PLAN-show-calls.md step 5): what's offered at your point and the episode's calls, read while it's on.
-  const [calls, setCalls] = useState<CallsRead | null>(null);
-  const [makeOpen, setMakeOpen] = useState(false);
+  const [callsRead, setCalls] = useState<CallsRead | null>(null);
+  // An answer still to send stands on its call as yours (a read meanwhile hasn't heard of it).
+  const { waiting: unsent, all: unanswered } = useOutbox();
+  const calls = useMemo(() => withUnsent(callsRead, unanswered), [callsRead, unanswered]);
+  const [makeOpen, setMakeOpen] = useInHand("make", false, isYes);
   const [undone, setUndone] = useState(0);
   const [callBusy, setCallBusy] = useState(false);
   // Opened from a Make a game door (Tonight, the Games tab): the sheet opens once you're watching (the Start sheet first if you
@@ -344,6 +386,9 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const histRead = useRedditHistory(seasonId, n, histMark?.upto ?? null, phase === "on" && !redditOff && redditAdded.ready, redditAdded.ids);
   const histFilling = !redditOff && !!histRead.data?.filling;
   const held = useWakeLock(phase !== "start", WATCHING);
+  // What's left of it on your clock: till then, the app opened again comes back to it (last-page.tsx).
+  useWatching(phase === "on" ? now + Math.max(0, runtimeMs - pos) : null, `${header.show.name} · ${epName(show.words, n, "tag")}`);
+  useUncover(!rejoining);
   const seen = useRef(new Set<string>());
   const since = useRef(-1);
   /** The server's time as of the last read (its `asOf`). */
@@ -396,6 +441,16 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const lastRead = useRef(0);
   const lastCalls = useRef(0);
   const lastBeat = useRef(0);
+  /** The couch has your clock as it stands. Till then there's no heartbeat: it would say you'd run on, past where you paused. */
+  const clockIn = useRef(true);
+  /** How far your clock's been on this phone, before now: noted each time it's stopped, set or left. */
+  const beenKey = `${seasonId}:${n}`;
+  useEffect(() => {
+    if (phase !== "on") return;
+    const note = () => void been.set(beenKey, Math.max(been.get(beenKey) ?? 0, clockAt(clock, wallClock())));
+    note();
+    return note;
+  }, [beenKey, clock, phase]);
   const lastOn = useRef(0);
   const [nightOn, setNightOn] = useState(false);
   const [nightOff, setNightOff] = useState(false);
@@ -481,7 +536,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
         // The running poll is also the watch along's heartbeat for the couch (who's on now); watching together, it asks whether the
         // session moved too, and what its people said comes without the wait.
         const s = tgRef.current?.you ? tgRef.current : null;
-        const r = await watchApi.read(seasonId, couchId, n, at, from, open, !open && !!couchId, s ? { id: s.id, version: open ? null : s.version } : null, open ? "" : rvRef.current, open ? null : heard.current);
+        const r = await watchApi.read(seasonId, couchId, n, at, from, open, !open && !!couchId && clockIn.current, s ? { id: s.id, version: open ? null : s.version } : null, open ? "" : rvRef.current, open ? null : heard.current);
         if (id !== loads.current) return;
         heard.current = r.asOf ?? null;
         if (open) quietUntil.current = Date.now() + 4000;
@@ -513,7 +568,8 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
           const added = r.reactions.filter((x) => !seen.current.has(x.id) && isLine(x));
           for (const x of r.reactions) seen.current.add(x.id);
           // One from a moment you'd passed (a slow signal, a friend behind you) goes in at it, quietly: there's nothing new at the foot.
-          const news = (x: Reaction) => x.runtimeMs > from;
+          // Nor is what came while there was no signal: it's all there at once.
+          const news = (x: Reaction) => x.runtimeMs > from && !outbox.justBack();
           if (added.some((x) => !x.mine && news(x)) && Date.now() > quietUntil.current) buzz("chat");
           if (added.length) {
             setLines((l) => [...l, ...added.filter((x) => !l.some((y) => y.id === x.id)).map((x) => ({ ...x, fresh: news(x) }))].sort((a, b) => a.runtimeMs - b.runtimeMs));
@@ -522,7 +578,8 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
         }
         since.current = Math.max(from, r.through >= 0 ? r.through : r.at - LATE_MS);
       } catch (e) {
-        if (id === loads.current && open) toast.quiet((e as Error).message);
+        // (No signal is said on the talk's edge.)
+        if (id === loads.current && open && !noSignal(e)) toast.quiet((e as Error).message);
       } finally {
         if (opening.current === id) opening.current = 0;
       }
@@ -544,7 +601,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     const at = clockAt(b.clock, Date.now());
     void loadRef.current(at, true);
     if (b.clock.since !== null && !b.ad) toast(`Carried on at ${runtimeText(at)}, as if you'd kept watching`, { undo: () => setSheet("time"), label: "Change" });
-  }, []);
+  }, [setSheet]);
 
   // While the clock runs (and the tab's in front): what's new, every few seconds. (Together, the session's own loop asks; with the
   // night's ask, its loop below.)
@@ -585,18 +642,28 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     if (!couchId || phase !== "on" || together) return;
     // Counting down to airtime: nothing to keep until it starts.
     if (clock.since !== null && clock.since > Date.now()) return;
+    clockIn.current = false;
     // One that didn't get through is said again till it has, as the clock is by then: a pause lost on the way had the couch see them running on,
     // minutes ahead of where they'd stopped.
     let gone = false;
     let t = setTimeout(function put() {
       const c = clockRef.current;
-      watchApi.session(seasonId, couchId, n, { at: clockAt(c, Date.now()), mode, running: c.since !== null, ad }).then(seeWatchers, (e) => {
-        const status = (e as { status?: number }).status ?? 0;
-        if (!gone && (!status || status === 429 || status >= 500)) t = setTimeout(put, AGAIN_MS);
-      });
+      watchApi.session(seasonId, couchId, n, { at: clockAt(c, Date.now()), mode, running: c.since !== null, ad }).then(
+        (r) => {
+          if (!gone) clockIn.current = true;
+          seeWatchers(r);
+        },
+        (e) => {
+          const status = (e as { status?: number }).status ?? 0;
+          if (gone) return;
+          if (!status || status === 429 || status >= 500) t = setTimeout(put, AGAIN_MS);
+          else clockIn.current = true;
+        }
+      );
     }, 300);
     return () => {
       gone = true;
+      clockIn.current = true;
       clearTimeout(t);
     };
   }, [couchId, phase, clock, ad, mode, seasonId, n, seeWatchers, together]);
@@ -605,7 +672,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   // Coming back to the tab (or the page back from the browser's cache, after closing it sent you off) says so at once.
   useEffect(() => {
     if (!couchId || phase !== "on" || together || nightMode) return;
-    const beat = () => watchApi.session(seasonId, couchId, n, { beat: true }).then(seeWatchers, () => {});
+    const beat = () => clockIn.current && watchApi.session(seasonId, couchId, n, { beat: true }).then(seeWatchers, () => {});
     const onVisible = () => {
       if (document.visibilityState === "visible") void beat();
     };
@@ -749,6 +816,12 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
       const s = tgRef.current;
       if (!s || !couchId) return;
       active.current = Date.now();
+      // No signal: this phone's alone. Minutes late it would stop everybody else's television; back, the shared clock is theirs again.
+      const hereOnly = () => {
+        tgRef.current = { ...s, version: -1 };
+        toast.quiet(change === "pause" ? "Paused here only, no signal" : "Here only, no signal");
+      };
+      if (outbox.lost()) return hereOnly();
       writing.current = true;
       if (pending.current) clearTimeout(pending.current);
       pending.current = setTimeout(
@@ -763,7 +836,8 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
             adopt(r.together, true);
           } catch (e) {
             writing.current = false;
-            toast.quiet((e as Error).message);
+            if (noSignal(e)) hereOnly();
+            else toast.quiet((e as Error).message);
           }
         },
         change === "start" ? 0 : 300
@@ -842,7 +916,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   useEffect(() => {
     if (!lockDue || lockTried.current === n) return;
     lockTried.current = n;
-    void lockIn(n, `Locked in for ${epName(show.words, n)}. Enjoy it.`).then(async (ok) => {
+    void lockIn(n, `Locked in for ${epName(show.words, n)}. Enjoy it.`, true).then(async (ok) => {
       if (!ok) return;
       rvRef.current = "";
       await loadRef.current(clockAt(clockRef.current, wallClock()), false);
@@ -929,40 +1003,78 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     setPhase("on");
     void load(clockAt(c, t), true);
   };
+  // The app closed by the phone in the middle of a night together, and opened again on it: back in with everybody, nothing to tap (one who'd joined it; after a
+  // minute gone the couch has them as not here, which a phone closing the app is). Not started yet, or never joined, its start is what was there.
+  const joins = useRef(startTogether);
+  useEffect(() => {
+    joins.current = startTogether;
+  });
+  const wasIn = !!tg?.started && tg.people.some((p) => p.userId === me);
+  const asked = rejoining === "asks" && night !== null;
+  useEffect(() => {
+    if (!asked) return;
+    setRejoining(wasIn ? "joins" : null);
+    if (wasIn) void joins.current("join").finally(() => setRejoining(null));
+  }, [asked, wasIn]);
 
   const close = () => onClose();
 
-  const say = async (kind: "text" | "gif" | "note", extra: { text?: string; gif?: GifHit; at?: number } = {}) => {
+  /** One of yours, in: where it was drawn as it went, now as the server has it. */
+  const hear = (r: Reaction) => {
+    seen.current.add(r.id);
+    if (!isLine(r)) return;
+    setLines((l) => [...l.filter((x) => x.id !== r.id), r].sort((x, y) => x.runtimeMs - y.runtimeMs));
+    setPins((p) => [...p, r.runtimeMs]);
+  };
+  const forget = (r: Reaction) => {
+    setLines((l) => l.filter((x) => x.id !== r.id));
+    setPins((p) => {
+      const i = p.indexOf(r.runtimeMs);
+      return i < 0 ? p : [...p.slice(0, i), ...p.slice(i + 1)];
+    });
+  };
+
+  /** What each you've scored or said here became, by the key it was sent under. */
+  const scoredAs = useRef(new Map<string, string>());
+  const saidAs = useRef(new Map<string, Reaction>());
+  /** Said at your moment: it's in the talk as you send it (`unsaid`), and goes when it can. */
+  const say = (kind: "text" | "gif" | "note", extra: { text?: string; gif?: Reaction["gif"]; at?: number } = {}): boolean => {
     const at = extra.at ?? clockAt(clock, wallClock());
-    try {
-      const gif = extra.gif ? { id: extra.gif.id, url: extra.gif.url, w: extra.gif.w, h: extra.gif.h, title: extra.gif.title } : undefined;
-      const { reaction } = await watchApi.say(seasonId, couchId, n, { at, kind, text: extra.text, gif });
-      seen.current.add(reaction.id);
-      if (isLine(reaction)) {
-        setLines((l) => [...l.filter((x) => x.id !== reaction.id), { ...reaction, fresh: true }].sort((a, b) => a.runtimeMs - b.runtimeMs));
-        setPins((p) => [...p, reaction.runtimeMs]);
+    const g = extra.gif;
+    const sent = watchApi.say(seasonId, couchId, n, { at, kind, text: extra.text, gif: g ? { id: g.id, url: g.url, w: g.w, h: g.h, title: g.title } : undefined });
+    const done = sent.done.then((r) => {
+      const { reaction } = r as { reaction?: Reaction };
+      if (reaction) {
+        saidAs.current.set(sent.key, reaction);
+        hear(reaction);
       }
-      // A note (Score it, typed) is a one-tap save: its Undo takes it back whole.
-      if (kind === "note")
-        toast("Noted for the couch", {
-          undo: async () => {
-            try {
-              await watchApi.unsay(seasonId, n, reaction.id);
-              setLines((l) => l.filter((x) => x.id !== reaction.id));
-              setPins((p) => {
-                const i = p.indexOf(reaction.runtimeMs);
-                return i < 0 ? p : [...p.slice(0, i), ...p.slice(i + 1)];
-              });
-            } catch (e) {
-              toast.quiet((e as Error).message);
-            }
-          },
-        });
-      return true;
-    } catch (e) {
-      toast.quiet((e as Error).message);
-      return false;
-    }
+      return reaction ?? null;
+    });
+    done.catch((e: Error) => {
+      if (takenOut(e)) return;
+      toast.quiet(e.message || "That didn't go through");
+      // Typed: back in the box, unless there's something else in it.
+      if (kind === "text") setText((x) => x || (extra.text ?? ""));
+    });
+    if (kind !== "note") return true;
+    // A note (Score it, typed) is a one-tap save: its Undo takes it back whole.
+    const undo = () => {
+      if (outbox.takeOut(sent.key)) return;
+      void done.then((r) => r && gone(r), () => {});
+    };
+    toast("Noted for the couch", { undo });
+    void orWaiting(sent).then((r) => r === "waiting" && toast("Noted. Goes to the couch when you’re back", { undo }), () => {});
+    return true;
+  };
+
+  /** Taken back: gone from here at once, and from everybody's when that's in. */
+  const gone = (r: Reaction) => {
+    forget(r);
+    watchApi.unsay(seasonId, n, r.id).done.catch((e: Error) => {
+      if (takenOut(e)) return;
+      toast.quiet(e.message || "That didn't go through");
+      hear(r);
+    });
   };
 
   // Score it, typed: each save a read makes, timed at the moment the panel opened; the last one lands as today's do (Undo).
@@ -976,38 +1088,21 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     return ok;
   };
 
-  const send = async () => {
+  const send = () => {
     const t = text.replace(/\s+/g, " ").trim();
-    if (!t || sending) return;
-    setSending(true);
-    if (await say("text", { text: t })) setText("");
-    setSending(false);
+    if (!t) return;
+    setText("");
+    say("text", { text: t });
   };
 
-  const takeBack = async (r: Reaction) => {
-    try {
-      await watchApi.unsay(seasonId, n, r.id);
-      setLines((l) => l.filter((x) => x.id !== r.id));
-      setPins((p) => {
-        const i = p.indexOf(r.runtimeMs);
-        return i < 0 ? p : [...p.slice(0, i), ...p.slice(i + 1)];
-      });
-      // A mis-tap on the X is undone: it goes back at its own moment (human guards).
-      toast("Taken back", {
-        undo: async () => {
-          try {
-            const { reaction } = await watchApi.say(seasonId, couchId, n, { at: r.runtimeMs, kind: r.kind, text: r.text ?? undefined, gif: r.gif ?? undefined });
-            seen.current.add(reaction.id);
-            setLines((l) => [...l, reaction].sort((a, b) => a.runtimeMs - b.runtimeMs));
-            setPins((p) => [...p, reaction.runtimeMs]);
-          } catch (e) {
-            toast.quiet((e as Error).message);
-          }
-        },
-      });
-    } catch (e) {
-      toast.quiet((e as Error).message);
-    }
+  const takeBack = (r: Reaction) => {
+    // One that may have got in is taken back by its key; one that has since this was drawn is a line like any.
+    const { id } = r;
+    const [key, inAlready] = id.startsWith(UNSENT) ? [id.slice(UNSENT.length), saidAs.current.get(id.slice(UNSENT.length))] : [null, r];
+    if (inAlready) gone(inAlready);
+    else if (key) outbox.takeOut(key);
+    // A mis-tap on the X is undone: it goes back at its own moment (human guards).
+    toast("Taken back", { undo: () => void say(r.kind as "text" | "gif" | "note", { text: r.text ?? undefined, gif: r.gif, at: r.runtimeMs }) });
   };
 
   // Score it's shapes once the episode's on (409 before it airs, or a show with no rulebook: tried again each minute).
@@ -1072,7 +1167,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     if (!makeAsked || makeDone.current || phase !== "on" || !sc) return;
     makeDone.current = true;
     setMakeOpen(true);
-  }, [makeAsked, phase, sc]);
+  }, [makeAsked, phase, sc, setMakeOpen]);
   useEffect(() => {
     if (phase === "on") void loadCalls();
   }, [phase, loadCalls]);
@@ -1094,7 +1189,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     const due = (x: NightNext | null) => !!x && ((x.ms !== null && at >= x.ms) || (x.wall !== null && wall >= x.wall));
     let watchDue = due(watchNext.current) || (runs && wall - lastRead.current >= NIGHT_READ_MS);
     const callsDue = due(callsNext.current) || (runs && wall - lastCalls.current >= NIGHT_READ_MS);
-    const beat = !!couchId && wall - lastBeat.current >= BEAT_MS;
+    const beat = !!couchId && clockIn.current && wall - lastBeat.current >= BEAT_MS;
     const on = !!couchId && wall - lastOn.current >= NIGHT_ON_MS;
     let moved = false;
     try {
@@ -1199,6 +1294,11 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     }
   };
   const makeCall = async (b: MakeCallBody) => {
+    // Never sent late: friends would get a question whose moment has gone. The set-up stays.
+    if (outbox.lost()) {
+      toast.quiet("No signal. Make it when you're back");
+      return false;
+    }
     let made: { id: string } | null = null;
     const ok = await callWrite(async () => {
       made = await showCallsApi.make(seasonId, couchId, n, { ...b, at: clockAt(clockRef.current, wallClock()), mode });
@@ -1217,9 +1317,31 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     }
     return ok;
   };
+  /** Sent, or kept till it can be: the calls read again once it's in, or once it's a no. `kept`: what's said if it has to wait. */
+  const tapped = (sent: { key: string; done: Promise<unknown> }, kept?: string) => {
+    if (kept) void orWaiting(sent).then((r) => r === "waiting" && toast(`${kept}. Goes to the couch when you’re back`), () => {});
+    const late = sayLate(sent);
+    sent.done.then(
+      () => loadCalls(),
+      (e: Error) => {
+        if (takenOut(e)) return;
+        toast.quiet(winBack(e.message, late(), null, (e as Refused).stands));
+        return loadCalls();
+      }
+    );
+  };
   const cardActs: CardActs = {
-    answer: (v, a) => void callWrite(() => showCallsApi.act(seasonId, couchId, n, v.id, { answer: a, at: clockAt(clockRef.current, wallClock()) })),
-    say: (v, a) => void callWrite(() => showCallsApi.act(seasonId, couchId, n, v.id, { said: a, at: clockAt(clockRef.current, wallClock()) })),
+    answer: (v, a) => {
+      // A double tap is one answer: its second never takes it back.
+      if (a === null && secondTap()) return;
+      // Yours as you tap; what the server says of it is read after.
+      setCalls((r) => r && { ...r, calls: r.calls.map((x) => (x.id === v.id ? answered(x, a) : x)) });
+      const at = clockAt(clockRef.current, wallClock());
+      // Open where you are, and the couch can't have heard where that is: your clock's stopped, or it was set with no signal. Never one it's been past here.
+      const unheard = clockRef.current.since === null || !clockIn.current || tgRef.current?.version === -1;
+      tapped(showCallsApi.tap(seasonId, couchId, n, v.id, { answer: a, at, stopped: unheard && Math.max(been.get(beenKey) ?? 0, at) < v.closesAtMs }, !!v.yours));
+    },
+    say: (v, a) => tapped(showCallsApi.tap(seasonId, couchId, n, v.id, { said: a, at: clockAt(clockRef.current, wallClock()) }), a),
     score: (v, a) => {
       const body = scoreFor(v, a);
       if (body)
@@ -1252,7 +1374,20 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
       if (scoring.current) return null;
       scoring.current = true;
       try {
-        const r = await scoreApi.add(seasonId, couchId, n, { ...body, at: body.at ?? clockAt(clockRef.current, wallClock()), mode });
+        const sent = scoreApi.add(seasonId, couchId, n, { ...body, at: body.at ?? clockAt(clockRef.current, wallClock()), mode });
+        const got = await orWaiting<{ id: string }>(sent);
+        if (got === "waiting") {
+          void sent.done.then(
+            (r) => {
+              scoredAs.current.set(sent.key, (r as { id: string }).id);
+              return refresh();
+            },
+            (e: Error) => takenOut(e) || toast.quiet(e.message || "That result didn't go through")
+          );
+          toast("Scored. Goes to the couch when you’re back", { undo: () => void scoreAct.takeBack(`${UNSENT}${sent.key}`) });
+          return `${UNSENT}${sent.key}`;
+        }
+        const r = got.body;
         await refresh();
         // Votes read land as one toast, when who's out does (Round 2e); every other result at once.
         if (body.votes != null) return r.id;
@@ -1270,7 +1405,17 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     },
     takeBack: async (id) => {
       try {
-        await scoreApi.takeBack(seasonId, couchId, n, id);
+        if (id.startsWith(UNSENT)) {
+          const key = id.slice(UNSENT.length);
+          const inAs = scoredAs.current.get(key);
+          return inAs ? scoreAct.takeBack(inAs) : void outbox.takeOut(key);
+        }
+        const sent = scoreApi.takeBack(seasonId, couchId, n, id);
+        if ((await orWaiting(sent)) === "waiting") {
+          void sent.done.then(refresh, () => {});
+          toast("Taken back. Goes to the couch when you’re back");
+          return;
+        }
         await refresh();
       } catch (e) {
         toast.quiet((e as Error).message);
@@ -1278,12 +1423,28 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     },
     hide: async (id) => {
       try {
-        await scoreApi.act(seasonId, couchId, n, id, { action: "hide" });
+        const sent = scoreApi.act(seasonId, couchId, n, id, { action: "hide" });
+        if ((await orWaiting(sent)) === "waiting") {
+          setResults((l) => l.filter((x) => x.id !== id));
+          void sent.done.then(refresh, () => {});
+          return;
+        }
         await refresh();
       } catch (e) {
         toast.quiet((e as Error).message);
       }
     },
+  };
+  /** That's how it went, too: whether it's still waiting to be sent. */
+  const confirmed = async (id: string, at: number): Promise<boolean> => {
+    const sent = scoreApi.act(seasonId, couchId, n, id, { action: "confirm", at });
+    if ((await orWaiting(sent)) === "waiting") {
+      void sent.done.then(refresh, () => {});
+      toast("Got it. Goes to the couch when you’re back");
+      return true;
+    }
+    await refresh();
+    return false;
   };
   const stageAct: StageActions = {
     read: async (entry, at) => {
@@ -1297,8 +1458,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     add: (body, how) => scoreAct.add(body, how),
     confirm: async (id, at) => {
       try {
-        await scoreApi.act(seasonId, couchId, n, id, { action: "confirm", at });
-        await refresh();
+        if (await confirmed(id, at)) return true;
         if (landedTimer.current) clearTimeout(landedTimer.current);
         setLanded(id);
         setLanding(null);
@@ -1311,11 +1471,11 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     },
     reveal: async (id) => {
       try {
-        await scoreApi.act(seasonId, couchId, n, id, { action: "reveal" });
+        await scoreApi.reveal(seasonId, couchId, n, id);
         void refresh();
         return true;
       } catch (e) {
-        toast.quiet((e as Error).message);
+        toast.quiet(noSignal(e) ? "No signal. It opens when you're back" : (e as Error).message);
         return false;
       }
     },
@@ -1327,19 +1487,18 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   };
   const reveal = async (rs: LiveSeen[]) => {
     try {
-      await Promise.all(rs.map((r) => scoreApi.act(seasonId, couchId, n, r.id, { action: "reveal" })));
+      await Promise.all(rs.map((r) => scoreApi.reveal(seasonId, couchId, n, r.id)));
       await refresh();
       setCoverOpen(null);
       return true;
     } catch (e) {
-      toast.quiet((e as Error).message);
+      toast.quiet(noSignal(e) ? "No signal. It opens when you're back" : (e as Error).message);
       return false;
     }
   };
   const side = async (r: LiveSeen) => {
     try {
-      await scoreApi.act(seasonId, couchId, n, r.id, { action: "confirm", at: clockAt(clockRef.current, wallClock()) });
-      await refresh();
+      await confirmed(r.id, clockAt(clockRef.current, wallClock()));
     } catch (e) {
       toast.quiet((e as Error).message);
     }
@@ -1403,6 +1562,8 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const firstCovered = heldAt == null ? null : (shown.find((r) => r.covered && r.at === heldAt) ?? null);
   const allTalk: Moment[] = [
     ...lines.filter((r) => r.runtimeMs <= upTo).map((line) => ({ at: line.runtimeMs, line })),
+    // Yours still on their way: there as you send them.
+    ...unsaid(unanswered, `watch:${seasonId}:${n}:${couchId}`, me, myName).filter((r) => r.runtimeMs <= upTo && !lines.some((l) => l.mine && l.runtimeMs === r.runtimeMs && l.text === r.text)).map((line) => ({ at: line.runtimeMs, line })),
     ...(sc ? shown.filter((r) => !r.covered && r.result).map((result) => ({ at: result.at, result })) : []),
     ...(calls?.calls ?? []).filter((v) => v.openness !== "notYet" && v.madeAtMs <= upTo).map((call) => ({ at: call.madeAtMs, call })),
     ...(firstCovered ? [{ at: firstCovered.at, covered: firstCovered }] : []),
@@ -1531,7 +1692,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
                 // A call you just made shows as its card, "Just now", for the stack's 8 s, then folds (decision 36; c-card).
                 change: d?.answer && !d.covered ? { key: `d:${d.answer}` } : v.maker.you && v.undoUntil ? { key: `made:${v.id}`, arrived: true } : null,
                 line: callLine({ by: { name: v.maker.name, mine: v.maker.you }, ask: v.question, status: status.mark === "won" ? { ...status, text: "+1" } : status, said: v.yours, state: v.openness === "open" ? "Open" : "Closed" }),
-                card: (f) => <ShowCallCard v={v} sc={sc} at={clockAt(clock, now)} acts={cardActs} busy={callBusy} fold={f} />,
+                card: (f) => <ShowCallCard v={v} sc={sc} at={clockAt(clock, now)} acts={cardActs} busy={callBusy} fold={f} unsent={unsent.some((e) => e.slot === `call:${v.id}`)} />,
               };
             })}
             after={calls?.calls.some((v) => v.decision?.answer) ? <CallTally rows={calls.tally} /> : null}
@@ -1643,12 +1804,12 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
         ),
       };
     const r = t.line;
-    const line = { key: `l:${r.id}`, place: t.at, when, fresh: !!r.fresh };
+    const line = { key: `l:${r.id}`, place: t.at, when: r.id.startsWith(UNSENT) && unsent.some((e) => e.key === r.id.slice(UNSENT.length)) ? "Waiting to send" : when, fresh: !!r.fresh };
     if (r.kind === "note")
       return {
         ...line,
         node: (
-          <ChatNote data-chat-note={r.id} when={when} name={r.name} mine={r.mine}>
+          <ChatNote data-chat-note={r.id} when={line.when} name={r.name} mine={r.mine}>
             {r.text}
           </ChatNote>
         ),
@@ -1660,7 +1821,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
       ) : (
         r.text
       );
-    return { ...line, person: { id: r.userId, name: r.name, mine: r.mine, body, onTakeBack: r.mine ? () => void takeBack(r) : undefined } };
+    return { ...line, person: { id: r.userId, name: r.name, mine: r.mine, body, onTakeBack: r.mine ? () => takeBack(r) : undefined } };
   };
   // The overview (wa-overview-shape.md): the shelf, pinned at the top's head while you watch; the deeper parts scroll under it once the
   // split's open.
@@ -1912,6 +2073,13 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
             }}
             left={
               <Here
+                on="show"
+                missed={(from, to) => {
+                  // Between those two times, by where your clock was then.
+                  if (clock.since === null) return 0;
+                  const [a, z] = [from, to].map((t) => pos - (steady() - t));
+                  return (calls?.calls ?? []).filter((v) => !v.yours && !v.maker.you && v.madeAtMs > a && v.closesAtMs < z).length;
+                }}
                 here={inHere}
                 note={scopeLine}
                 alone={scopeLine ?? (!watchers.at && !tg ? null : together && nightIn.length ? `Just you so far · ${namesLine(nightIn)} ${nightIn.length === 1 ? "is" : "are"} in` : talk.some((t) => "line" in t && !t.line.mine) ? "Just you now" : "Just you so far")}
@@ -1963,8 +2131,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
                 // A fix of yours: yours stands again.
                 if (!back) return;
                 const was = shown.find((r) => r.id === back);
-                await scoreApi.act(seasonId, couchId, n, back, { action: "confirm", at: was?.at ?? clockAt(clockRef.current, wallClock()) }).catch(() => null);
-                await refresh();
+                await confirmed(back, was?.at ?? clockAt(clockRef.current, wallClock())).catch(() => null);
               });
             }}
             className="flex h-11 flex-none items-center gap-1.5 rounded-full bg-[#121018] px-3.5 text-[14.5px] font-bold text-white"
@@ -2024,7 +2191,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
               GIF
             </button>
           ) : (
-            <button type="submit" data-watch-send aria-label="Send" disabled={!text.trim() || sending || phase !== "on"} className="nd-press relative grid size-8 flex-none place-items-center rounded-full bg-plate text-plate-foreground before:absolute before:-inset-1.5 before:content-[''] disabled:bg-transparent disabled:text-muted-foreground">
+            <button type="submit" data-watch-send aria-label="Send" disabled={!text.trim() || phase !== "on"} className="nd-press relative grid size-8 flex-none place-items-center rounded-full bg-plate text-plate-foreground before:absolute before:-inset-1.5 before:content-[''] disabled:bg-transparent disabled:text-muted-foreground">
               <Send className="size-4" aria-hidden />
             </button>
           )}
@@ -2079,7 +2246,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
           onConfirm={(id) => stageAct.confirm(id, startedAt)}
           onRead={(entry) => scoreApi.stage(seasonId, couchId, n, entry, startedAt).catch(() => null)}
           onReveal={(id) => stageAct.reveal(id)}
-          onNote={(words) => say("note", { text: words, at: startedAt })}
+          onNote={async (words) => say("note", { text: words, at: startedAt })}
           onChat={(words) => setText(words)}
         />
       )}
@@ -2150,7 +2317,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
         onOpenChange={(o) => !o && setSheet(null)}
         onPick={(g) => {
           setSheet(null);
-          void say("gif", { gif: g });
+          say("gif", { gif: g });
         }}
       />
       <SetTimeSheet

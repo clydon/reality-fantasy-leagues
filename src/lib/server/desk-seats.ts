@@ -5,7 +5,7 @@ import { isUuid, type SessionUser } from "./auth-helpers";
 import { freeSeat } from "./backstage-members";
 import { othersOnSeat } from "./shared-seats";
 import { recordChange, roleChange } from "./change-log";
-import { joinedLeague, stayedOnCouch } from "./couches";
+import { stayedOnCouch } from "./couches";
 import { pool, tx, withLeagueLock, HttpError, syncStagesFor } from "./db";
 import { logDesk, type DeskEntity } from "./desk";
 import { gameName, LEAGUE_SEASON_NAME } from "./league-season";
@@ -337,7 +337,7 @@ export async function restoreSeat(user: SessionUser, changeId: string, u: Record
         await markGames(db);
       });
       await syncStagesFor([leagueId]);
-      await joinedLeague(leagueId, userId);
+      // (They stayed on the couch, if they were on it: only what they're on it by goes back.)
       if (u.couchVia === "game")
         await pool.query("UPDATE couch_members cm SET via = 'game' FROM leagues l WHERE l.id = $1 AND cm.couch_id = l.couch_id AND cm.user_id = $2", [leagueId, userId]);
       return;

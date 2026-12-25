@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
+import { FitLine } from "../../ui/fit-line";
 import { HeldCount, type DoingCell } from "./how-were-doing";
 import { Seat } from "./seat";
 
@@ -14,8 +15,9 @@ export interface SheetHead {
   /** "You" is yours. */
   name: string;
   you?: boolean;
-  /** Their number, and what's under it ("of 15", "picked", "not yet"). */
-  count: DoingCell;
+  /** Their number, and what's under it ("of 15", "picked", "not yet"). None: what's under them doesn't add up to one (a show's games), and `under` is a few
+   *  words of their own. */
+  count?: DoingCell;
   under?: string;
   /** A tap on them: you and them. */
   onOpen?: () => void;
@@ -40,11 +42,16 @@ function Head({ h, mark }: { h: SheetHead; mark: boolean }) {
     <>
       <Seat id={h.id} name={h.name} you={h.you} size={34} />
       <span className={`mt-1.5 flex max-w-full items-center text-detail @max-[340px]:text-badge ${h.you ? "font-extrabold" : "font-semibold"}`}>
-        <span className="truncate">{h.name}</span>
+        {/* Never cut: a long one steps down. */}
+        <span className="min-w-0 whitespace-nowrap">
+          <FitLine least={9} sizes={[13, 12, 11]}>
+            {h.name}
+          </FitLine>
+        </span>
         {mark && h.onOpen && <ChevronRight className="-mr-1 size-3.5 flex-none text-muted-foreground @max-[340px]:hidden" aria-hidden />}
       </span>
-      {c.held ? <HeldCount className="mt-1.5 h-[22px] w-8" /> : c.n !== null ? <b className={`type-num mt-1.5 text-num-lead ${c.lit ? "" : "text-foreground/60"}`}>{c.n}</b> : <span className="mt-1.5 h-[22px]" aria-hidden />}
-      <span className="whitespace-nowrap text-badge leading-[1.5] text-muted-foreground">{h.under || " "}</span>
+      {c && (c.held ? <HeldCount className="mt-1.5 h-[22px] w-8" /> : c.n !== null ? <b className={`type-num mt-1.5 text-num-lead ${c.lit ? "" : "text-foreground/60"}`}>{c.n}</b> : <span className="mt-1.5 h-[22px]" aria-hidden />)}
+      {c ? <span className="whitespace-nowrap text-badge leading-[1.5] text-muted-foreground">{h.under || " "}</span> : h.under && <span className="mt-0.5 text-balance text-center text-badge leading-tight text-muted-foreground">{h.under}</span>}
     </>
   );
   const cls = "flex w-(--cell) flex-none flex-col items-center pb-2.5 pt-3";

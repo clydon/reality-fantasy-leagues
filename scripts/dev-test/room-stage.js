@@ -1,0 +1,140 @@
+// Dev-only: the party's rooms on this PC, and pretend phones to put in them (docs/PLAN-guests.md, "A room"). Required by check-rooms.js, room-load.js
+// and the two-phone films, not run by itself:
+//
+//   const { rooms, Phone, open } = require("./room-stage");
+//   const r = await rooms();             the Worker under wrangler dev, on its own port and an empty folder; r.url, await r.close()
+//     keep: true                         what it held stays when it's closed: rooms({ from: r.keep }) is the same rooms again; r.close(true) clears it
+//     sites: ["http://localhost:1234"]   the pages that may use it, beside the pretend phones' own; opens: rooms a day from one address (500)
+//   const { phone, code } = await open(r, { mode: "live" });   a new room and its host's phone, in it
+//   const p = await new Phone(r, { ip: "10.0.0.2", name: "Priya" }).join(code);
+//   p.send({ k: "say", x: "Hi" });  p.s (what it's been told, put together);  p.got (every message, as text);  await p.until((s) => s.meta.started)
+//   p.drop() (the connection's gone);  await p.join(code) (the same phone again)
+//
+// Needs `npm install` in rooms/ once. Reads and writes nothing of the app's.
+const { spawn } = require("child_process");
+const crypto = require("crypto");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+
+const ROOT = path.join(__dirname, "..", "..");
+const PAGE = "http://phones.test";
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function rooms({ port = 8787, sites = [], opens = 500, vars = {}, log = false, keep: stays = false, from = null } = {}) {
+  const keep = from ?? fs.mkdtempSync(path.join(os.tmpdir(), "gys-rooms-"));
+  const all = { SITES: [PAGE, ...sites].join(","), TEST: String(opens), ...vars };
+  const args = [path.join(ROOT, "rooms", "node_modules", "wrangler", "bin", "wrangler.js"), "dev", "--port", String(port), "--persist-to", keep, "--show-interactive-dev-session=false"];
+  for (const [k, v] of Object.entries(all)) args.push("--var", `${k}:${v}`);
+  const p = spawn(process.execPath, args, { cwd: path.join(ROOT, "rooms"), env: { ...process.env, WRANGLER_SEND_METRICS: "false", WRANGLER_HIDE_BANNER: "true", CI: "1" }, stdio: ["ignore", "pipe", "pipe"] });
+  let out = "";
+  for (const s of [p.stdout, p.stderr]) s.on("data", (d) => ((out += d), log && process.stdout.write(d)));
+  const url = `http://localhost:${port}`;
+  for (let i = 0; ; i++) {
+    if (await fetch(url, { headers: { origin: PAGE } }).then((r) => r.ok, () => false)) break;
+    if (i > 160 || p.exitCode != null) throw new Error(`the rooms didn't start:\n${out.slice(-2000)}`);
+    await wait(250);
+  }
+  return {
+    url,
+    said: () => out,
+    keep,
+    /** What a page asks of it, from an address of our choosing. */
+    ask: (at, { ip = "10.0.0.1", origin = PAGE, ...o } = {}) => fetch(`${url}${at}${at.includes("?") ? "&" : "?"}ip=${ip}`, { ...o, headers: { origin } }),
+    close: async (gone = false) => {
+      // Its own processes and no others: wrangler, and what it started.
+      if (process.platform === "win32") spawn("taskkill", ["/PID", String(p.pid), "/T", "/F"], { stdio: "ignore" });
+      else p.kill();
+      await new Promise((r) => (p.exitCode != null ? r() : p.once("exit", r)));
+      await wait(300);
+      if (stays && !gone) return;
+      try {
+        fs.rmSync(keep, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+      } catch {
+        // Windows has a file of it open still; it's in the temp folder.
+      }
+    },
+  };
+}
+
+const put = (list, more) => {
+  const m = new Map(list.map((x) => [x.id, x]));
+  for (const x of more) m.set(x.id, { ...m.get(x.id), ...x });
+  return [...m.values()];
+};
+class Phone {
+  constructor(r, { ip = "10.0.0.2", name = "Priya", animal = "owl", colour = "#5089c9", key = crypto.randomBytes(12).toString("hex") } = {}) {
+    Object.assign(this, { r, ip, name, animal, colour, key, got: [], sent: 0, closed: null });
+    this.fresh();
+  }
+  fresh() {
+    this.s = { me: null, you: null, who: [], calls: [], lines: [], meta: {}, on: {}, vote: null, quiz: null, asks: [], undo: null, no: null, now: 0 };
+  }
+  take(o) {
+    if (o.all) this.fresh();
+    const s = this.s;
+    for (const k of ["me", "you", "on", "asks", "undo", "no", "now", "vote"]) if (k in o) s[k] = o[k];
+    for (const k of ["who", "calls", "lines"]) if (o[k]) s[k] = put(s[k], o[k]);
+    if (o.quiz) s.quiz = { ids: [], ...s.quiz, ...o.quiz, shut: o.quiz.shut, said: { ...s.quiz?.said, ...o.quiz.said }, at: { ...s.quiz?.at, ...o.quiz.at } };
+    if (o.meta) s.meta = { ...s.meta, ...o.meta, ...(o.meta.run && { run: { ...s.meta.run, ...o.meta.run } }) };
+  }
+  /** Connected, and nothing said yet. */
+  async connect(code) {
+    this.closed = null;
+    const ws = (this.ws = new WebSocket(`${this.r.url.replace(/^http/, "ws")}/r/${code}?ip=${this.ip}`, { headers: { origin: PAGE } }));
+    ws.onmessage = (e) => {
+      if (e.data === "!") return;
+      this.got.push(e.data);
+      this.take(JSON.parse(e.data));
+    };
+    ws.onclose = (e) => {
+      if (this.ws === ws) this.closed = e.code;
+    };
+    await new Promise((ok, no) => {
+      ws.onopen = ok;
+      ws.onerror = () => no(new Error(`no way in to ${code}`));
+    });
+    return this;
+  }
+  async join(code, more = {}) {
+    await this.connect(code);
+    this.s.you = this.s.no = null;
+    this.send({ k: "join", key: this.key, name: this.name, animal: this.animal, colour: this.colour, ...more });
+    await this.until((s) => s.you || s.no || this.closed);
+    return this;
+  }
+  send(m) {
+    this.sent++;
+    if (this.ws?.readyState === 1) this.ws.send(typeof m === "string" ? m : JSON.stringify(m));
+  }
+  async until(f, ms = 8000) {
+    for (const t = Date.now(); Date.now() - t < ms; ) {
+      if (f(this.s)) return true;
+      await wait(10);
+    }
+    return false;
+  }
+  who(name) {
+    return this.s.who.find((w) => w.name === name) ?? null;
+  }
+  drop() {
+    const ws = this.ws;
+    this.ws = null;
+    ws?.close();
+  }
+}
+
+const GAME = { event: "401873137", league: "football/nfl", mode: "live", starts: Date.now(), teams: [["Broncos", "0a2343"], ["Raiders", "3c4043"]] };
+async function open(r, { mode = "live", ip = "10.0.0.1", name = "Sam", game = GAME, ...more } = {}) {
+  const phone = new Phone(r, { ip, name, animal: "fox", ...more });
+  const a = await r.ask("/open", { ip, method: "POST", body: JSON.stringify({ game: { ...game, mode }, key: phone.key }) });
+  const { code, why } = await a.json();
+  if (!code) throw Object.assign(new Error(`no room: ${why}`), { why, status: a.status });
+  await phone.join(code);
+  return { phone, code };
+}
+/** A question as a phone names one, good enough for a room (only a phone knows whether it's real). */
+const breaks = [];
+const body = (id, more = {}) => ({ id, kind: "drive", at: 1_800_000_000_000 + (breaks.includes(id) ? breaks.indexOf(id) : breaks.push(id) - 1) * 300_000, until: 1_900_000_000_000, text: "Do the Broncos score on this drive?", odds: { yes: 40, no: 60 }, make: {}, team: null, people: [], ...more });
+
+module.exports = { rooms, Phone, open, body, wait, GAME, PAGE };

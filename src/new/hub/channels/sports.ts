@@ -53,7 +53,8 @@ export function useSports(home: Home, couch: Couch | null, now: number): { sport
     const one = new Map<string, string | null>(mineQ.data ? mineQ.data.times.map((t) => [t.leagueId, t.event]) : Object.entries(early?.on ?? {}));
     return new Map(home.shows.flatMap((s) => (s.show.kind === "sport" && s.sportsLeague ? s.games.filter((g) => !g.archived).map((g) => [g.leagueId, { league: s.sportsLeague!, events: ((e) => (e ? [e] : []))(one.get(g.leagueId)) }] as const) : [])));
   }, [mineQ.data, early, home.shows]);
-  const picks = useMemo<Sports["picks"]>(() => (home.picks ?? []).filter((p) => !couch || p.couchId === couch.id).map((p) => ({ ...p, href: paths.gamePage(p.seasonId, p.leagueId) })), [home.picks, couch]);
+  // (This couch's, and any you're a guest in, which say no couch.)
+  const picks = useMemo<Sports["picks"]>(() => (home.picks ?? []).filter((p) => !couch || !p.couchId || p.couchId === couch.id).map((p) => ({ ...p, href: paths.gamePage(p.seasonId, p.leagueId) })), [home.picks, couch]);
   const followed = couch ? (couchQ.data?.leagues ?? NONE).filter((l) => l.you).map((l) => l.league) : (ownQ.data?.leagues ?? NONE);
   const leagues = [...new Set([...followed, ...teams.map((t) => t.league), ...[...plays.values()].map((p) => p.league)])].sort();
   const known = (couch ? couchQ : ownQ).data !== undefined && (mineQ.data !== undefined || !!early);

@@ -10,6 +10,7 @@ import { savedLine } from "@/lib/game/scoring-words";
 import { LEAST, MOST, type PointsBase, type PointsDraft, type PointsEffect, type SavedPoints, type SetKey, type SetSaid } from "@/lib/game/scoring-worth";
 import type { LeagueState } from "@/lib/game/types";
 import { inForceEdits, rulebookForLeague } from "@db/rulebooks.js";
+import { untoldMoments } from "@/lib/game/formats/told.js";
 import type { SessionUser } from "./auth-helpers";
 import { FROZEN } from "./backstage-games";
 import type { SettingsSetUndo } from "./change-log";
@@ -242,13 +243,18 @@ export async function pointsSave(leagueId: string, who: Seat, ask: PointsAsk & {
       // Nothing's worth anything else (a name for the points it had): saved, with nothing to tell or take back.
       if (!things.length) return null;
       changed = { before: b, after: a };
+      // Recent changes is everybody's: what a later change to the show brought isn't counted in it, and where that's all it was, the line is that episode's.
+      const rules = a.settings.rulebook?.data as { told?: { from: number }[] } | undefined;
+      const later = new Set(untoldMoments(rules, 1));
+      const known = things.filter((x) => !later.has(x.id));
       const pick = (s: LeagueState) => ({ eventPoints: s.settings.eventPoints ?? null, pointsSet: s.settings.pointsSet ?? null });
       return {
         userId: who.user.id,
         kind: "rules.points",
         tier: 2,
-        text: savedLine({ set: said(draft, a), things: things.length, scored: a.episodes.some((e) => StateLogic.episodeHasResults(e)) }),
+        text: savedLine({ set: said(draft, a), things: (known.length ? known : things).length, scored: a.episodes.some((e) => StateLogic.episodeHasResults(e)) }),
         batch,
+        ...(known.length ? {} : { episode: rules!.told!.find((t) => things.some((x) => !untoldMoments(rules, t.from).includes(x.id)))?.from ?? null }),
         detail: { fields: ["eventPoints"] },
         undo: { type: "settingsSet", before: pick(b), after: pick(a) },
       };

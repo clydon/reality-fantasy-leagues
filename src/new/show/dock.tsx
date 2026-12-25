@@ -18,6 +18,7 @@ import { ordinal } from "../games";
 import { WatchOrSeen } from "./next-watch";
 import { castName, closeMoves, faceIn, first, openMoves, sheetTabs, useMovesSheet, type MovesTab, type SheetTab } from "./moves";
 import { catchingUpIn, movedIn } from "./pace-plate";
+import { backIn } from "@/lib/game/away";
 import { called } from "@/lib/game/cast-name.js";
 import { epName } from "@/lib/game/show-words";
 import { CrowdPick, isCrowd } from "./crowd";
@@ -999,7 +1000,7 @@ function LineupPanel({
                 {c.number ? <span className="ml-1 opacity-75">#{c.number}</span> : null}
               </b>
               <small className={`text-badge ${c.left ? "text-chyron-line" : "opacity-85"}`}>
-                {c.left ? (pickup ? "Tap to replace" : c.out ? `Out · Ep ${c.out}` : "Out") : stuck.has(c.id) ? "Locked · game on" : c.projected != null && !c.points ? `${Math.round(c.projected * 10) / 10} proj` : `${c.points ?? 0} ${c.points === 1 ? "point" : "points"}`}
+                {c.left ? (pickup ? "Tap to replace" : c.out ? `Out · Ep ${c.out}` : "Out") : stuck.has(c.id) ? "Locked · game on" : c.projected != null && !c.points ? `${Math.round(c.projected * 10) / 10} proj` : `${backIn(c, g.through) ? "Back in · " : ""}${c.points ?? 0} ${c.points === 1 ? "point" : "points"}`}
               </small>
             </>
           );

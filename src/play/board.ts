@@ -43,12 +43,13 @@ const say = (ms: number, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeForm
 export const gameDay = (starts: number, now: number) =>
   `${say(starts, { timeZone: EAST, ...(now - starts < 6 * DAY ? { weekday: "long" } : { month: "short", day: "numeric" }) })}’s game`;
 
+/** "8:15 PM", "1 PM", on this phone's clock. */
+export const hourOf = (ms: number) => say(ms, { hour: "numeric", minute: "2-digit" }).replace(":00", "");
 /** When one's on, on this phone's clock: "Today, 1 PM", "Thursday, 8:15 PM". */
 export function startWords(starts: number, now: number): string {
   const date = (ms: number) => say(ms, { dateStyle: "short" });
-  const time = say(starts, { hour: "numeric", minute: "2-digit" }).replace(":00", "");
   const when = date(starts) === date(now) ? "Today" : date(starts) === date(now + DAY) ? "Tomorrow" : starts - now < 6 * DAY ? say(starts, { weekday: "long" }) : say(starts, { month: "short", day: "numeric" });
-  return `${when}, ${time}`;
+  return `${when}, ${hourOf(starts)}`;
 }
 
 /** The games on now, the easiest to be watching first. One with nothing left to ask (the last minutes, overtime) isn't offered. */
@@ -68,6 +69,10 @@ export const nextOn = (b: Board, now: number): Card[] =>
     .filter((e) => readable(e) && inState(e, "pre") && startsAt(e) > now - 30 * 60_000 && !calledOff(e))
     .sort((x, y) => startsAt(x) - startsAt(y))
     .map((e) => card(e, "next", startWords(startsAt(e), now)));
+
+/** The one that's about to start: with nothing on yet, it's what somebody's come for. Ten minutes before Texans at Eagles the door led with Monday's
+ *  game, and tonight's was a line that couldn't be tapped (2026-12-24). */
+export const soonOf = (next: Card[], now: number): Card | null => next.find((c) => c.starts - now < 30 * 60_000) ?? null;
 
 /**
  * The finished games worth playing back, newest first: decided by one score, and never more than two scores apart going into the 4th

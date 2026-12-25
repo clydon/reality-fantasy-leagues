@@ -73,7 +73,7 @@ async function film(page) {
       for (const f of frames) f.at = f.t - began;
       return frames;
     },
-    async cut(out, { crop = null, from = 0, to = Infinity, fps = 50, scale = 2 } = {}) {
+    async cut(out, { crop = null, from = 0, to = Infinity, fps = 50, scale = 2, crf = 24 } = {}) {
       if (frames[0] && frames[0].at == null) await this.stop();
       const mine = frames.filter((f) => f.at <= to);
       const end = Math.min(to, this.ended);
@@ -84,7 +84,7 @@ async function film(page) {
       }
       const vf = crop ? ["-vf", `crop=${crop.slice(2).map((n) => Math.floor((n * scale) / 2) * 2).join(":")}:${crop.slice(0, 2).map((n) => Math.round(n * scale)).join(":")}`] : [];
       fs.mkdirSync(path.dirname(out), { recursive: true });
-      const r = spawnSync(ffmpeg(), ["-loglevel", "error", "-f", "image2pipe", "-c:v", "mjpeg", "-r", String(fps), "-i", "pipe:0", "-y", "-an", ...vf, "-pix_fmt", "yuv420p", "-c:v", "libvpx-vp9", "-b:v", "0", "-crf", "24", "-deadline", "good", "-cpu-used", "4", "-row-mt", "1", "-threads", "6", out], { input: Buffer.concat(list), maxBuffer: 1 << 28 });
+      const r = spawnSync(ffmpeg(), ["-loglevel", "error", "-f", "image2pipe", "-c:v", "mjpeg", "-r", String(fps), "-i", "pipe:0", "-y", "-an", ...vf, "-pix_fmt", "yuv420p", "-c:v", "libvpx-vp9", "-b:v", "0", "-crf", String(crf), "-deadline", "good", "-cpu-used", "4", "-row-mt", "1", "-threads", "6", out], { input: Buffer.concat(list), maxBuffer: 1 << 28 });
       if (r.status !== 0) throw new Error(`ffmpeg: ${r.stderr}`);
       return { ms: Math.round(end - from), frames: mine.length };
     },

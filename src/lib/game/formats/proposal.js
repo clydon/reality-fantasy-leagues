@@ -48,7 +48,12 @@ function formatIdFor(name) {
 }
 
 /** "Won the challenge!" -> "wonTheChallenge": an event id or question key from a label. */
+// (Never one that ends as a rulebook's own "came back into the game" does, `<twist>CameBack`: that moment puts somebody back in the game,
+// lib/game/stints.js, and one added by hand never may.)
 function camelId(label) {
+  return plainId(label).replace(/([A-Za-z0-9])CameBack$/, '$1IsBack');
+}
+function plainId(label) {
   const parts = text(label).normalize('NFKD').replace(/[^A-Za-z0-9\s]/g, ' ').trim().split(/\s+/).filter(Boolean);
   const id = parts.map((w, i) => (i === 0 ? w.toLowerCase() : w[0].toUpperCase() + w.slice(1).toLowerCase())).join('');
   return /^[a-z]/.test(id) ? id : id ? `x${id}` : '';

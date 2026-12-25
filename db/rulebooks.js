@@ -32,6 +32,7 @@ const { BUILT_IN_BLOCKS, rulebookFor } = require("../src/lib/game/formats/blocks
 const { blocksFromFormat } = require("../src/lib/game/formats/rulebook-from-format.js");
 const { compileRulebook } = require("../src/lib/game/formats/rulebook-compile.js");
 const { applyOps, blocksAt, mergeAtEpisode } = require("../src/lib/game/formats/rulebook-patch.js");
+const { comebackFromLeft } = require("../src/lib/game/formats/rulebook-roster.js");
 const { blocksProblems, kindOf } = require("../src/lib/game/formats/rulebook-schema.js");
 const { formatProblems } = require("../src/lib/game/formats/define.js");
 const ShowFormats = require("./show-formats.js");
@@ -282,6 +283,19 @@ async function inForceEdits(db, id) {
 }
 
 /**
+ * From which episode a season's rules bring back people who've left: 1 where they always did, an edit's own where the show sprang it (season-file.ts
+ * LaterRules), null where they never do. The base blocks alone don't say: asked by them, a season with a way back sprung on it lost whoever came back.
+ */
+async function comebackFrom(db, seasonId) {
+  const { rows } = await db.query("SELECT r.id, r.blocks FROM show_seasons ss JOIN rulebooks r ON r.id = ss.rulebook_id WHERE ss.id = $1", [seasonId]);
+  if (!rows.length) return null;
+  if (comebackFromLeft(rows[0].blocks)) return 1;
+  const edits = await inForceEdits(db, rows[0].id);
+  const hit = edits.find((e) => comebackFromLeft(blocksAt(rows[0].blocks, edits, e.fromEpisode)));
+  return hit ? hit.fromEpisode : null;
+}
+
+/**
  * What a rulebook compiles to with its edits: its base blocks on its base (the legacy freeze), then each edit's ops on
  * the blocks, compiled, and merged in from its episode (mergeAtEpisode), so episodes before it keep their rules.
  * -> { data, problems, warnings }; problems name the edit they came from.
@@ -292,13 +306,17 @@ function compileChain(row, blocks, edits, phaseStarts) {
   const warnings = [...first.warnings];
   let data = first.data;
   let b = blocks;
+  // What they were before each change, for whoever hasn't got there (told.js toldAt).
+  const told = [];
   for (const e of edits) {
+    if (e.fromEpisode > 1 && (told.length ? told[told.length - 1].from : 1) < e.fromEpisode) told.push({ from: e.fromEpisode, data });
     b = applyOps(b, e.ops);
     const next = compileRow(row, b, phaseStarts);
     if (next.problems.length) return { data: null, problems: next.problems.map((p) => `From episode ${e.fromEpisode}: ${p}`), warnings };
     warnings.push(...next.warnings.map((w) => `From episode ${e.fromEpisode}: ${w}`));
     data = mergeAtEpisode(data, next.data, e.fromEpisode);
   }
+  if (told.length) data = { ...data, told };
   const p = formatProblems(data);
   return p.length ? { data: null, problems: p, warnings } : { data, problems: [], warnings };
 }
@@ -571,7 +589,8 @@ async function phaseCues(db, seasonId, blocks) {
     [seasonId]
   );
   const { rows: results } = await db.query(
-    `SELECT episode_number AS n, bool_or(post_merge) AS merged, count(DISTINCT castaway_name) FILTER (WHERE kind = 'elimination')::int AS out
+    `SELECT episode_number AS n, bool_or(post_merge) AS merged, count(DISTINCT castaway_name) FILTER (WHERE kind = 'elimination')::int AS out,
+            count(DISTINCT castaway_name) FILTER (WHERE kind = 'event' AND event_type LIKE '%CameBack')::int AS back
        FROM season_decisions WHERE season_id=$1 AND status='accepted' GROUP BY episode_number ORDER BY episode_number`,
     [seasonId]
   );
@@ -588,7 +607,8 @@ async function phaseCues(db, seasonId, blocks) {
       if (r.merged && p === ends) cue(p, r.n, "results");
       if (p.starts.type === "remaining" && cast > 0 && left <= p.starts.n) cue(p, r.n, "left", left);
     }
-    left -= r.out;
+    // Somebody who came back is in again (docs/PLAN-returns.md).
+    left += (r.back || 0) - r.out;
   }
   return cues;
 }
@@ -973,7 +993,7 @@ async function refreshShowRulebooks(db, slug) {
 }
 
 module.exports = {
-  rulebooksOn, seasonLive, setRulebooksOn, sameData, legacyBase, readerOf, inForceEdits, compileChain, saveChain,
+  rulebooksOn, seasonLive, setRulebooksOn, sameData, legacyBase, readerOf, inForceEdits, comebackFrom, compileChain, saveChain,
   getRulebook, listLibrary, seasonRulebook, seasonIdOf, rulebookForLeague, createRulebook, copyRulebook, saveBlocks, setPhaseStart,
   leaguesUsing, lineage, compiledFor, seasonRulebookFormat, seasonResearchRulebook,
   sourceFor, ensureTemplate, ensureLibraryEntry, knownPhaseStarts, phaseCues, ensureSeasonRulebook, ensureLeagueRulebook, madeFormat,

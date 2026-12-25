@@ -8,14 +8,17 @@ import type { LeagueState } from "@/lib/game/types";
 import { leadOfMove, leadOfQuestion, type LeadContext } from "@/lib/stats/lead";
 import type { TableCol } from "@/lib/stats/table";
 import { rulebookForLeague } from "@db/rulebooks.js";
+import { asKnown } from "./known-rules";
 import { shared } from "./ask";
 
 // The number that leads a game's pick or question (docs/PLAN-player-stats.md 1.3: the server's choice, src/lib/stats/lead.ts),
 // from the game's spec and its rulebook's moments under the rulebook's aliases (the keys a show's stats count them by).
 
-/** What lead.ts reads of a game: its rulebook's moments, their keys, the part's word, the game's name. Null with no rulebook. */
-export async function leadContext(leagueId: string, state: LeagueState, name: string): Promise<LeadContext | null> {
-  const row = await rulebookForLeague(shared, { leagueId, settings: state.settings });
+/** What lead.ts reads of a game: its rulebook's moments, their keys, the part's word, the game's name. Null with no rulebook. `told`: how far
+ *  whoever's looking has got (known-rules.ts). */
+export async function leadContext(leagueId: string, state: LeagueState, name: string, told: number): Promise<LeadContext | null> {
+  const whole = await rulebookForLeague(shared, { leagueId, settings: state.settings });
+  const row = whole && (await asKnown(whole, told, shared as never));
   const format = StateLogic.formatOf(state);
   const book = row?.blocks ? { blocks: row.blocks, aliases: row.aliases } : rulebookFor(format.id, format.data);
   if (!book?.blocks) return null;
@@ -25,8 +28,8 @@ export async function leadContext(leagueId: string, state: LeagueState, name: st
 }
 
 /** A pick's or a lineup's lead column, or null. */
-export async function moveLead(leagueId: string, state: LeagueState, name: string): Promise<TableCol | null> {
-  const ctx = await leadContext(leagueId, state, name);
+export async function moveLead(leagueId: string, state: LeagueState, name: string, told: number): Promise<TableCol | null> {
+  const ctx = await leadContext(leagueId, state, name, told);
   if (!ctx) return null;
   const game = StateLogic.gameOf(state);
   // A game played on a card (objectives, weeks won): the pick leads on the next episode's card, its moments as "only these count"

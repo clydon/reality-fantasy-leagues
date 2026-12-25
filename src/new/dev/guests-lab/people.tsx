@@ -4,7 +4,7 @@
 // draft, who's here), a person, the room's vote, being taken out and asking back, and who has the room when its host is gone.
 // Local development only.
 import { useState, type ReactNode } from "react";
-import { ChevronRight, DoorOpen, EyeOff, Flag, MicOff, UserMinus, Users, WifiOff } from "lucide-react";
+import { ChevronRight, DoorOpen, EyeOff, Flag, MessageSquareOff, UserMinus, Users, WifiOff } from "lucide-react";
 import { Btn } from "../../ui/parts";
 import { Sheet } from "../../ui/sheet";
 import { TimeLeft } from "../../sports/midgame/parts";
@@ -53,8 +53,10 @@ function Flood({ n, onOut }: { n: number; onOut?: () => void }) {
 
 /** Everybody: whoever's lost their connection first, since that's what anyone opens this to see; then the host, you and the rest as they came; then
  *  whoever left. A crowd is two across. */
-export function Everyone({ room, lobby = false, away = false, fresh = 0, onOne }: { room: Guest[]; lobby?: boolean; /** The host's lost their connection. */ away?: boolean; /** How many came in the last five minutes. */ fresh?: number; onOne?: (g: Guest) => void }) {
-  const seen = (g: Guest): Seen => (away && g.id === HOST ? { line: "lost", words: "Lost connection, 4 min ago" } : seenOf(g, lobby));
+export function Everyone({ room, lobby = false, away = false, fresh = 0, onOne, behind }: { behind?: Map<string, number>; room: Guest[]; lobby?: boolean; /** The host's lost their connection. */ away?: boolean; /** How many came in the last five minutes. */ fresh?: number; onOne?: (g: Guest) => void }) {
+  const seen = (g: Guest): Seen => (away && g.id === HOST ? { line: "lost", words: "Lost connection, 4 min ago" } : apart(g, seenOf(g, lobby)));
+  // Whose TV is well behind, once they're here: a few seconds is nothing.
+  const apart = (g: Guest, s: Seen): Seen => (!behind || (s.line !== "here" && s.line !== "quiet") ? s : { ...s, words: (behind.get(g.id) ?? 0) > 9 ? `TV’s ${behind.get(g.id)} seconds behind` : "" });
   const first = (g: Guest) => (g.id === HOST ? 2 : g.you ? 1 : 0);
   const on = room.filter((g) => ["here", "quiet", "away"].includes(seen(g).line)).sort((a, b) => first(b) - first(a));
   const lost = room.filter((g) => seen(g).line === "lost");
@@ -105,7 +107,7 @@ export function Everyone({ room, lobby = false, away = false, fresh = 0, onOne }
 
 export type Tab = "points" | "draft" | "here";
 /** The night's one sheet: the table, the draft when there is one, and who's here. Your own line opens it on the table; the host's bar, on people. */
-export function NightSheet({ open, onClose, tab: at, night, room, calls, k, draft = null, over = false, host = false, join: rule = "yes", type: typing = true, onOne, away = false, fresh = 0, ending: asked = false }: { open: boolean; onClose: () => void; tab: Tab; night: Night; room: Guest[]; calls: PointCall[]; k: number; draft?: DraftRow[] | null; /** The game's done: the draft has paid. */ over?: boolean; host?: boolean; join?: JoinRule; /** Whether anyone can type. */ type?: boolean; onOne?: (g: Guest) => void; away?: boolean; fresh?: number; /** On the question before it ends for everyone. */ ending?: boolean }) {
+export function NightSheet({ open, onClose, tab: at, night, room, calls, k, draft = null, over = false, host = false, join: rule = "yes", type: typing = true, onOne, away = false, fresh = 0, ending: asked = false, behind }: { /** On a show: how many seconds behind the first of them each one's TV is. */ behind?: Map<string, number>; open: boolean; onClose: () => void; tab: Tab; night: Night; room: Guest[]; calls: PointCall[]; k: number; draft?: DraftRow[] | null; /** The game's done: the draft has paid. */ over?: boolean; host?: boolean; join?: JoinRule; /** Whether anyone can type. */ type?: boolean; onOne?: (g: Guest) => void; away?: boolean; fresh?: number; /** On the question before it ends for everyone. */ ending?: boolean }) {
   const [ending, setEnding] = useState(asked);
   const [type, setType] = useState(typing);
   const [join, setJoin] = useState(rule);
@@ -165,7 +167,7 @@ export function NightSheet({ open, onClose, tab: at, night, room, calls, k, draf
               {fresh > 0 && <Flood n={fresh} />}
             </div>
           )}
-          <Everyone room={room} away={away} fresh={fresh} onOne={onOne} />
+          <Everyone room={room} away={away} fresh={fresh} onOne={onOne} behind={behind} />
           {host && (
             <button type="button" onClick={() => setEnding(true)} className="nd-press mt-6 h-12 w-full rounded-[3px] text-row font-bold text-live outline-1 -outline-offset-1 outline-edge">
               End it for everyone
@@ -198,7 +200,7 @@ const Act = ({ icon: I, t, s, red = false, data, onClick, off = false }: { icon:
 );
 
 /** One person, tapped anywhere they are. The host takes them out; anyone else hides what they say, tells us, or asks the room. */
-export function Person({ g, open = true, onClose = () => {}, line, host = false, here, asking = false, voted = false, pub = false, onOut, onVote }: { g: Guest; open?: boolean; onClose?: () => void; line: string; host?: boolean; /** How many are here. */ here: number; /** On the question before a vote. */ asking?: boolean; /** The room's had one just now. */ voted?: boolean; pub?: boolean; onOut?: () => void; onVote?: () => void }) {
+export function Person({ g, open = true, onClose = () => {}, line, host = false, here, asking = false, voted = false, pub = false, onOut, onVote, said }: { /** What they've said tonight, the last of it; an empty list says so. */ said?: { at: string; text: string }[]; g: Guest; open?: boolean; onClose?: () => void; line: string; host?: boolean; /** How many are here. */ here: number; /** On the question before a vote. */ asking?: boolean; /** The room's had one just now. */ voted?: boolean; pub?: boolean; onOut?: () => void; onVote?: () => void }) {
   const [ask, setAsk] = useState(asking);
   const n = needs(here);
   const isHost = g.id === HOST && !pub;
@@ -229,9 +231,25 @@ export function Person({ g, open = true, onClose = () => {}, line, host = false,
         </div>
       ) : (
         <div data-person-sheet={g.name}>
+          {said && (
+            <div data-has-said={said.length} className="mb-2 rounded-[4px] bg-background px-3.5 py-2.5">
+              {said.length ? (
+                <ul className="flex flex-col gap-1.5">
+                  {said.slice(-3).map((x) => (
+                    <li key={x.at + x.text} className="flex items-baseline gap-2.5 text-body leading-snug">
+                      <small className="w-[68px] flex-none whitespace-nowrap text-detail text-muted-foreground">{x.at}</small>
+                      <span className="min-w-0 [overflow-wrap:anywhere]">{x.text}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-body text-muted-foreground">Hasn&rsquo;t said anything yet</p>
+              )}
+            </div>
+          )}
           {host ? (
             <>
-              <Act icon={MicOff} data="quiet" t="Turn their talking off" s="For everyone. They’re told, and they can still play" />
+              <Act icon={MessageSquareOff} data="quiet" t="Stop them typing" s="They’re told, and they can still play" />
               <Act icon={UserMinus} data="remove" red t={`Remove ${g.name}`} s="For the night. They can’t come back unless you say so" onClick={onOut} />
             </>
           ) : (
@@ -250,14 +268,14 @@ export function Person({ g, open = true, onClose = () => {}, line, host = false,
 // ---- cards over the talk: said to everyone, in one place ----
 
 /** The card's place: over the talk, clear of the field and of what you type. */
-function Card({ children, data, urgent = false }: { children: ReactNode; data: string; urgent?: boolean }) {
+export function Card({ children, data, urgent = false, up = false }: { children: ReactNode; data: string; urgent?: boolean; /** It's about what's at the top, so it's against it. */ up?: boolean }) {
   return (
-    <div role={urgent ? "alertdialog" : "status"} data-card={data} className="gl-in absolute inset-x-3 bottom-3 z-20 overflow-hidden rounded-[3px] bg-plate p-3.5 shadow-[var(--plate-shadow)]">
+    <div role={urgent ? "alertdialog" : "status"} data-card={data} className={`gl-in absolute inset-x-3 z-20 overflow-hidden ${up ? "top-1" : "bottom-3"} rounded-[3px] bg-plate p-3.5 shadow-[var(--plate-shadow)]`}>
       {children}
     </div>
   );
 }
-const Said = ({ id, t, s, off = false }: { id: string; t: string; s?: ReactNode; off?: boolean }) => (
+export const Said = ({ id, t, s, off = false }: { id: string; t: string; s?: ReactNode; off?: boolean }) => (
   <span className="flex items-center gap-3">
     <span className={off ? "opacity-45 grayscale" : ""}>
       <Pet id={id} size={44} />

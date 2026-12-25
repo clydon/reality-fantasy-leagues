@@ -1,6 +1,6 @@
 import { calledOf } from "@/lib/game/cast-name.js";
 import StateLogic from "@/lib/game/state-logic.js";
-import { episodesSeen, revealAcross, revealIn, seasonEpisodesSeen, type EpisodeSeen, type Happened, type OutFace, type RevealGame, type RevealPart, type RevealSheet, type RevealSlide, type RevealTable } from "@/lib/game/episode-view";
+import { episodesSeen, revealAcross, revealIn, seasonEpisodesSeen, type BackFace, type EpisodeSeen, type Happened, type OutFace, type RevealGame, type RevealPart, type RevealSheet, type RevealSlide, type RevealTable } from "@/lib/game/episode-view";
 import { publicMediaSrc } from "@/lib/game/selectors";
 import { asShown, plainHeadline, plainRecap } from "@/lib/game/recap-text";
 import { latestIn, resultsDueOf, stageAcross, stagedAcross, stagedOf, type Staged } from "@/lib/game/results-due";
@@ -492,6 +492,8 @@ export interface SeasonReveal {
   /** Revealed before: watching it again (or, early_seen, its final scores). */
   again: boolean;
   out: OutFace[];
+  /** Who came back into the game in it; absent when nobody did. */
+  back?: BackFace[];
   happened: Happened[];
   lineup: RevealPart["lineup"];
   games: RevealGame[];
@@ -584,7 +586,8 @@ export async function revealSeason(user: SessionUser, seasonId: string, couchId:
   const before = await gamesHere(user, seasonId, null);
   // A show you only watch: what happened and who went home, no games (Up next's I watched it moved where you are first).
   if (!before.here.length) return watchedReveal(user, seasonId, couchId, n);
-  if (!before.here.some((h) => !couchId || h.game.couchId === couchId)) throw new HttpError(404, "You don't play a game on this show");
+  // (A game of theirs on none of their couches is theirs here too, as every list of the season's has it: show-space.ts games `withSolo`.)
+  if (!before.here.some((h) => !couchId || h.game.couchId === couchId || h.game.guest || h.game.solo)) throw new HttpError(404, "You don't play a game on this show");
   const latest = latestIn(before.here.map((h) => h.state));
   if (!Number.isInteger(n) || n < 1 || n > latest) throw new HttpError(400, "Nothing to reveal for that episode yet");
   const again = before.seen !== EVERYTHING && n <= before.seen;
@@ -671,6 +674,7 @@ export async function revealSeason(user: SessionUser, seasonId: string, couchId:
     finalAt,
     again,
     out: beats.out,
+    ...(beats.back ? { back: beats.back } : {}),
     happened: beats.happened,
     lineup: beats.lineup,
     games: beats.games,
@@ -715,6 +719,7 @@ async function watchedReveal(user: SessionUser, seasonId: string, couchId: strin
     finalAt,
     again: false,
     out: ep?.out ?? [],
+    ...(ep?.back ? { back: ep.back } : {}),
     happened: ep?.happened ?? [],
     lineup: null,
     games: [],

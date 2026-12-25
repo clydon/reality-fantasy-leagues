@@ -8,7 +8,7 @@ import { questionMoves } from "@/lib/server/answers";
 import { stillAsking } from "@/lib/server/still-asking";
 import { dueMoves } from "@/lib/server/due-moves";
 import { seenThrough } from "@/lib/server/guard";
-import { followsOf, games, seasonHeaders, type Game } from "@/lib/server/show-space";
+import { couchShown, followsOf, games, seasonHeaders, type Game } from "@/lib/server/show-space";
 import { finalAtOf, latestAired, latestEnded, seasonSchedules, onNow, titledFor } from "@/lib/server/schedule";
 import { seenItAsk, type KeepUp } from "@/lib/server/keep-up";
 import { hiddenFor, weekOf } from "@/lib/server/guide";
@@ -34,6 +34,7 @@ import { ownOf, ownSwitches } from "@/lib/server/sports/score-switch";
 import { onNewHome } from "@/lib/hub/whose";
 import { isTurnPicks } from "@/lib/sports/play-name";
 import { picksIn } from "@/lib/server/sports/picks-in";
+import { gameMates } from "@/lib/server/own-face";
 import { leagueOf } from "@/new/couch/where";
 
 // The new design's home (docs/PLAN-new-design.md step 0b; the hub, step 8): your couches with their people and
@@ -132,6 +133,8 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
       // Unknown: the hub asks its sports reads, as it always did.
       .catch(() => null),
     hiddenFor(user.id),
+    // Who you play with and share no couch with: their faces, with everybody else's (own-face.ts).
+    gameMates(user.id),
   ]);
   about.catch(() => {}); // awaited below
   if (await written) {
@@ -154,7 +157,7 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
     ]);
   });
   followsRead.catch(() => {}); // awaited below
-  const [members, couchGamesAll, myGamesAll, [face, notes, leagues, guideHidden]] = await Promise.all([membersRead, games(user.id, { couchIds }), games(user.id, { mine: true }), about]);
+  const [members, couchGamesAll, myGamesAll, [face, notes, leagues, guideHidden, mates]] = await Promise.all([membersRead, games(user.id, { couchIds }), games(user.id, { mine: true }), about]);
   const fan = !leagues || leagues.size > 0;
   // A call (BACKLOG 308) is a moment of a game's watch along, not a game: never one of your shows' games or moves, nor a show of
   // yours because of it (docs/design-round/call-elsewhere-journey.md).
@@ -386,6 +389,8 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
         // (A sport's with its league, one row on the couch's sheet however many teams' seasons its games are on: couch/where.ts playedRows.)
         .map((h) => ({ seasonId: h.seasonId, label: `${h.show.name.replace(/^The /, "")}${seasonTail(h)}`, status: h.status, ...((league) => (league ? { league } : {}))(leagueOf(h)) })),
     })),
+    // In your games, or your couches', and on none of your couches: who they are and the face they chose, for wherever a game shows them.
+    ...(mates.length ? { mates } : {}),
     shows,
     // The couches' shows you don't follow (step 10's The couch is watching): who watches each is in the couch's members.
     couchShows: theirs
@@ -428,7 +433,7 @@ const busiest = (ids: string[], of: (id: string) => number[]) => [...ids].sort((
 /** A game as the home lists it. `state` (your own games'): its draft before it starts (draft-soon.ts), for the hub's plate. */
 function gameOut(g: Game, state?: LeagueState, seat?: { playerId: string | null; seen: number | null }) {
   return {
-    leagueId: g.leagueId, name: g.name, gameType: g.gameType, gameName: g.gameName, couchId: g.couchId, seasonId: g.seasonId, groupId: g.groupId, yourRole: g.yourRole, solo: g.solo, span: g.span, start: g.start, on: g.on,
+    leagueId: g.leagueId, name: g.name, gameType: g.gameType, gameName: g.gameName, ...couchShown(g), seasonId: g.seasonId, groupId: g.groupId, yourRole: g.yourRole, solo: g.solo, span: g.span, start: g.start, on: g.on,
     ...(state ? { draftSoon: draftSoonOf(state, g.runnerIds), asks: asksOf(state), ...(seat?.playerId ? { plays: playsOn(state, seat.playerId, seat.seen) } : {}) } : {}),
     // An archived game says so (lane 6 part 11: the league's Games tab, which leaves them out, listed an archived Call it as a longer game).
     ...(g.archived ? { archived: true } : {}),

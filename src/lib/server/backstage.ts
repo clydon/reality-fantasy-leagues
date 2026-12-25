@@ -1,6 +1,6 @@
 import StateLogic from "@/lib/game/state-logic.js";
 import { askedToReplace } from "@/lib/game/seat-done.js";
-import { applyDecision, orderPlacementsByEpisode, type CastRef, type DecisionFact } from "@/lib/game/decision-apply";
+import { applyDecision, inTurn, orderPlacementsByEpisode, type CastRef, type DecisionFact } from "@/lib/game/decision-apply";
 import { draftKind, type DraftKind } from "@/lib/game/draft-view";
 import { draftStartDue } from "@/lib/game/action-items.js";
 import { exitMethodFor, previewLines, QUICK_DOUBTS, quickVerdict, type PreviewLine, type QuickDoubt } from "@/lib/game/results-changes";
@@ -285,9 +285,9 @@ function asRow(state: LeagueState, d: StagedResearchDecision, refs: CastRef): Re
 
 /** Who's still in going into episode n (and whoever left in it), for entering who went home by hand. */
 function castGoingInto(state: LeagueState, n: number): Face[] {
-  const ep = state.episodes.find((e) => e.number === n);
+  const stints = StateLogic.StintLogic.at(state);
   return state.castaways
-    .filter((c) => c.status !== "eliminated" || (ep && c.exitEpisodeId === ep.id))
+    .filter((c) => stints.playedIn(c, n))
     .map((c) => ({ name: c.name, photo: publicMediaSrc(c.photoUrl) }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -540,7 +540,7 @@ function applyFacts(state: LeagueState, n: number, facts: Fact[], refs: CastRef,
   let applied = 0;
   const skipped: string[] = [];
   let outs = false;
-  for (const f of facts) {
+  for (const f of inTurn(facts, state.castaways.filter((c) => c.status === "eliminated").map((c) => c.name))) {
     const { detail, skip } = applyDecision(state, f, refs);
     if (!detail) skipped.push(`${f.castaway_name}: ${skip}`);
     else if (!detail.preexisting) {
@@ -774,10 +774,11 @@ export async function applyChosen(scope: BackstageScope, n: number, items: Chose
 
 /** A waiver window that's due in one game (backstageRead's runner jobs): an open one closing within a day with people still to pick,
  *  or, where windows open by hand, teams short of someone who left. Read through what the runner has seen (no spoilers: a loss in an
- *  episode they haven't watched isn't counted, and a window for one isn't shown). */
-function waiverJob(s: LeagueState, seen: number | null): { id: "waivers"; episode: number; waivers: NonNullable<Need["waivers"]> } | null {
+ *  episode they haven't watched isn't counted, and a window for one isn't shown). None once the game's over, however far behind they are:
+ *  a replacement now would never play, and somebody four episodes behind was asked for one in yellow (the user, 2026-12-24). */
+export function waiverJob(s: LeagueState, seen: number | null): { id: "waivers"; episode: number; waivers: NonNullable<Need["waivers"]> } | null {
   const W = StateLogic.WaiverLogic;
-  if (!W.supported(s)) return null;
+  if (!W.supported(s) || StateLogic.gameOver(s)) return null;
   const view = StateLogic.GhostLogic.viewFor(s, null, seen);
   const cur = W.current(view);
   const people = W.rotation(view).filter((id: string) => !view.players.find((p) => p.id === id)?.automated);

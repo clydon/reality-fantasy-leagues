@@ -1,10 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import { Plus } from "lucide-react";
 import { cap } from "@/lib/hub/words";
 import { artInUse, type LeagueArt } from "@/lib/sports/league-art";
 import { teamKeyOf } from "@/lib/sports/team-badge";
-import { useCouchTeams, useGamesOn, useHome, useLeagueArt, useLeagueNames, useOnNow, type CouchTeam } from "../data";
+import { useCouchTeams, useGamesOn, useHome, useJustGames, useLeagueArt, useLeagueNames, useOnNow, type CouchTeam } from "../data";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
 import { TeamMark } from "../sports/parts";
@@ -13,6 +14,7 @@ import { Btn } from "../ui/parts";
 import { ShowArt } from "../ui/show-bar";
 import { Sheet } from "../ui/sheet";
 import { openWatching } from "../watching/sheets";
+import { JustThisGameAsk, JustThisGameRow, justThisGameAsk } from "./just-this-game";
 import { countWords, namesLine, personSheet, personShows, plainName, type PersonLeague, type PersonShow } from "./where";
 
 // Someone on the couch (the user's pick F of the 2026-11-01 "Where everyone is" mocks: "we don't really have a view of the full
@@ -21,7 +23,8 @@ import { countWords, namesLine, personSheet, personShows, plainName, type Person
 // league with the teams they follow there (the user, 2026-12-23: "it should show he watches NFL and if he follows any specific
 // teams"; before it, every game they'd played on had put a team's season in the list). Your own is what the couch sees of you, with
 // what you watch privately marked as only yours. Opened from the hub's couch row and the couch's details (couch-sheets.tsx:
-// openCouchSheet({ kind: "person" })). A row opens the show, or the league's page; nothing here moves anyone's mark.
+// openCouchSheet({ kind: "person" })). A row opens the show, or the league's page; nothing here moves anyone's mark. Last, for whoever started the
+// couch: Just this game (just-this-game.tsx), asked in this sheet's own place.
 
 /** Add a show they watch to yours: the where sheet asks how far you are (as The couch is watching's Add does). */
 function addIt(p: PersonShow, close: () => void) {
@@ -63,6 +66,11 @@ export function PersonSheet({ couchId, userId, back, onOpenChange }: { couchId: 
   const seen = leagues.filter((l) => !l.private).map((l) => names[l.league]);
   // What they follow, or a league's name, is still on its way (Home has them already, nearly always): nothing's said to be missing till it's here.
   const coming = (!follows.data && follows.fetchStatus === "fetching") || seen.includes(null);
+  // Whoever started the couch can leave somebody else on it with just the games they play.
+  const runs = couch?.yourRole === "owner" && !!member && !you;
+  const left = useJustGames(runs ? couchId : null, runs ? userId : null).data;
+  const [askingOf, setAsking] = useState<string | null>(null);
+  const asking = runs && !!left && askingOf === userId;
   const count = seen.includes(null) ? "" : countWords(shows.filter((p) => !p.private).length, seen as string[]);
   const name = member?.name ?? "";
   const league = (l: PersonLeague) => (
@@ -71,8 +79,8 @@ export function PersonSheet({ couchId, userId, back, onOpenChange }: { couchId: 
   return (
     <Sheet
       open={!!member}
-      onOpenChange={onOpenChange}
-      back={back}
+      onOpenChange={(o) => (setAsking(null), onOpenChange(o))}
+      back={asking ? { label: `Back to ${name}`, onClick: () => setAsking(null) } : back}
       title={
         <span className="flex items-center gap-3">
           {member && <Avatar id={member.userId} name={member.name} size={36} />}
@@ -80,9 +88,12 @@ export function PersonSheet({ couchId, userId, back, onOpenChange }: { couchId: 
         </span>
       }
       subtitle={
-        you ? (youShare ? "What the couch sees of you" : "The couch sees none of this: your Where I am is off") : count ? cap(count) : coming ? "\u00a0" : "Nothing shared yet"
+        asking ? justThisGameAsk(left) : you ? (youShare ? "What the couch sees of you" : "The couch sees none of this: your Where I am is off") : count ? cap(count) : coming ? "\u00a0" : "Nothing shared yet"
       }
     >
+      {asking ? (
+        <JustThisGameAsk couchId={couchId!} userId={userId!} d={left} onBack={() => setAsking(null)} onDone={() => (setAsking(null), onOpenChange(false))} />
+      ) : (
       <div data-person-sheet={name}>
         {leagues.filter((l) => l.now).map(league)}
         {shows.map((p) => (
@@ -110,6 +121,7 @@ export function PersonSheet({ couchId, userId, back, onOpenChange }: { couchId: 
           </div>
         ))}
         {leagues.filter((l) => !l.now).map(league)}
+        {runs && <JustThisGameRow d={left} onAsk={() => setAsking(userId)} />}
         <p className={`mt-4 text-detail leading-snug text-muted-foreground ${you && list ? "hidden" : ""}`}>
           {you
             ? list
@@ -127,6 +139,7 @@ export function PersonSheet({ couchId, userId, back, onOpenChange }: { couchId: 
           </NavLink>
         )}
       </div>
+      )}
     </Sheet>
   );
 }

@@ -9,10 +9,13 @@ import { holdingLabel, propLabel } from "@/lib/game/dated-fact-words";
 import { coversFact, silentOn, type Covers, type FactStatus } from "@/lib/game/fact-status";
 import { QUICK_DOUBTS } from "@/lib/game/results-changes";
 import { buildPasteImportPrompt, isBlankAnswer, researchFromPaste, researchItems } from "@db/episode-research.js";
+import { comebackFrom, ensureSeasonRulebook } from "@db/rulebooks.js";
 import { seasonFormat } from "@db/season-rule-changes.js";
+import { whoIsIn } from "@db/who-is-in.js";
+import { returnDoubts } from "./return-doubts";
 import { feedsFor } from "@/lib/game/sources/index.js";
 import { isUuid, type SessionUser } from "./auth-helpers";
-import { confirmAt, fullCovers, sendResults, settleNow, settleWhatIf, withNobodyOut, withdrawResults, type SubmittedFact } from "./community-results";
+import { confirmAt, fullCovers, placedBy, sendResults, settleNow, settleWhatIf, turnExits, withNobodyOut, withdrawResults, type SubmittedFact } from "./community-results";
 import { pool, HttpError } from "./db";
 import { SEASON_NAME, logDesk, readable, type DeskLine } from "./desk";
 import { bankBrief } from "./desk-bingo";
@@ -111,6 +114,8 @@ export interface EpisodeFact {
   corrected: string | null;
   /** It came from someone's answer (it can be unlocked and settled again from them). */
   community: boolean;
+  /** Somebody's exit that can't stand with another of theirs (return-doubts.ts): the episode of the one that does. It waits for a decision of its own. */
+  twice?: number;
 }
 
 export interface EpisodeAnswer {
@@ -160,6 +165,9 @@ export interface DeskEpisode {
   facts: EpisodeFact[];
   /** Holdings (chunk 6b): where the episode's snapshot and the record of who holds what disagree, a line each. */
   holdingsCheck: string[];
+  /** Who's in the game: what it says of somebody that can't be right, a line each (return-doubts.ts), and whether people who've left come back here. */
+  returnsCheck: string[];
+  comesBack: boolean;
   /** The catch-up's answer for this episode, held because it would change scores (chunk 6c): each game and who moves. */
   catchUp: { id: string; changes: string[]; games: { name: string; line: string }[] } | null;
   answers: EpisodeAnswer[];
@@ -396,13 +404,13 @@ export async function deskEpisode(user: SessionUser, id: string, nIn: unknown, n
         ORDER BY er.researched_at`,
       [s.show_id, s.season_number, n, id]
     ),
-    // Who was still in for it (Correct it's choices): nobody an earlier episode put out.
-    pool.query(
-      `SELECT c.name, c.goes_by, c.photo_url, EXISTS (SELECT 1 FROM season_decisions d WHERE d.season_id = c.season_id AND d.kind = 'elimination' AND d.status = 'accepted'
-                AND d.episode_number < $2 AND lower(COALESCE(d.applied->>'castawayName', d.castaway_name)) = lower(c.name)) AS out
-         FROM season_cast c WHERE c.season_id = $1 ORDER BY c.sort_order, c.name`,
-      [id, n]
-    ),
+    // Who was in for it (Correct it's choices): nobody an earlier episode put out, unless they came back; where people who've left can come
+    // back, everybody (whoever's just come back is the one to say it of).
+    Promise.all([
+      pool.query("SELECT c.name, c.goes_by, c.photo_url FROM season_cast c WHERE c.season_id = $1 ORDER BY c.sort_order, c.name", [id]),
+      whoIsIn(pool, id, { through: n }),
+      ensureSeasonRulebook(pool, id).then(() => comebackFrom(pool, id)),
+    ]).then(([{ rows }, at, back]) => ({ rows: rows.map((c) => ({ ...c, out: !at.playedIn(c.name, n) && !(back !== null && back <= n) })) })),
     pool.query(
       `SELECT q.id, q.question, q.answer, q.status, q.note,
               (SELECT count(*)::int FROM trivia_flags f WHERE f.question_id = q.id) AS flags,
@@ -442,6 +450,7 @@ export async function deskEpisode(user: SessionUser, id: string, nIn: unknown, n
   const keyOf = (x: SubRow) => x.submitted_by ?? `bot:${x.source}`;
   const events = format.data.events as { id: string; label: string; implied?: boolean }[];
 
+  const fits = (await returnDoubts(id))[0] ?? null;
   const view: EpisodeFact[] = facts.map((f) => {
     const name = f.kind === "noexit" ? "" : f.applied?.castawayName || f.castaway_name;
     const method = f.applied?.method ?? f.method;
@@ -479,12 +488,15 @@ export async function deskEpisode(user: SessionUser, id: string, nIn: unknown, n
     const names = [...new Set(said.map((x) => subById.get(x.research_id)!).map((x) => (x.submitted_by === user.id ? "yours" : x.who ? `${x.who}'s` : x.source === "quick" ? "a quick check" : "our bot's")))];
     const decidedBy = locked ? (f.locked_by === user.id ? "you" : (f.locked_name ?? (f.checked ? "our bot" : "an admin"))) : null;
     const flag = flags.find((x) => x.decision_id === f.id);
+    const twice = state === "wait" && !unknown && f.kind === "elimination" ? fits?.doubts.find((d) => d.held && d.episode === n && d.name.toLowerCase() === name.toLowerCase())?.held : undefined;
     const guess = unknown ? (whoIs(name, castNames, called) ?? guessName(name, castNames)) : null;
     const why =
       state === "wait"
         ? unknown
           ? `Nobody called ${name} is in the cast.${guess ? ` ${guess}, maybe?` : ""}`
-          : `${yes <= 1 ? "One look" : `${yes} looks`}${names.length ? ` (${names.join(", ")})` : ""} after final results. It goes in once another agrees`
+          : twice
+            ? `${called[name] ?? name} leaves in Episode ${twice} too, and that one stands. If it's this one that's right, accept it here`
+            : `${yes <= 1 ? "One look" : `${yes} looks`}${names.length ? ` (${names.join(", ")})` : ""} after final results. It goes in once another agrees`
         : state === "disputed"
           ? flag
             ? `Flagged: ${FLAG[flag.reason] ?? flag.reason}. It stays as it was until an answer checks it`
@@ -516,6 +528,7 @@ export async function deskEpisode(user: SessionUser, id: string, nIn: unknown, n
       decidedBy,
       corrected: f.applied ? f.castaway_name : null,
       community: said.length > 0,
+      ...(twice ? { twice } : {}),
     };
   });
 
@@ -557,6 +570,8 @@ export async function deskEpisode(user: SessionUser, id: string, nIn: unknown, n
     games: games[0].n,
     facts: view,
     holdingsCheck: aired ? await holdingsCheck(id, n) : [],
+    returnsCheck: (fits?.doubts ?? []).filter((d) => d.episode === n).map((d) => d.line),
+    comesBack: !!fits?.comesBack,
     catchUp: await heldCatchUp(id, n),
     answers,
     choices: {
@@ -631,7 +646,7 @@ async function waitingFacts(user: SessionUser, id: string, n: number, seen: unkn
 export async function acceptAll(user: SessionUser, id: string, nIn: unknown, seen: unknown): Promise<{ changeId: string; text: string; accepted: number }> {
   const n = episodeOf(nIn);
   // Only the ones its sheet showed: one that came in since waits for the next look.
-  const take = (await waitingFacts(user, id, n, seen)).filter((f) => !f.unknown);
+  const take = (await waitingFacts(user, id, n, seen)).filter((f) => !f.unknown && !f.twice);
   if (!take.length) throw new HttpError(409, "Nothing is waiting with a name in the cast");
   const { rows: befores } = await pool.query<Before & { id: string }>(
     "SELECT id, status, fact_status, locked_at, locked_by, applied, decided_at, decided_by FROM season_decisions WHERE id = ANY($1::uuid[])",
@@ -643,6 +658,7 @@ export async function acceptAll(user: SessionUser, id: string, nIn: unknown, see
     [take.map((f) => f.id), user.id]
   );
   await pool.query("UPDATE fact_disputes SET status = 'kept', settled_at = now() WHERE decision_id = ANY($1::uuid[]) AND status = 'open'", [take.map((f) => f.id)]);
+  await turnExits(id, await placedBy(pool, take.map((f) => f.id)));
   const text = `Episode ${n}: ${plural(take.length, "result")} accepted, by you`;
   const changeId = await logEpisode(user, id, n, text, { type: "facts", list: befores.map(({ id: fid, ...before }) => ({ id: fid, before })) });
   await syncSeasonLeagues(id, user.id);
@@ -875,6 +891,7 @@ export async function clearEpisode(user: SessionUser, id: string, nIn: unknown, 
     [id, n, user.id]
   );
   if (rowCount) await syncSeasonLeagues(id, user.id);
+  const who = await placedBy(pool, (await pool.query<{ id: string }>("SELECT id FROM season_decisions WHERE season_id = $1 AND episode_number = $2", [id, n])).rows.map((r) => r.id));
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -898,6 +915,8 @@ export async function clearEpisode(user: SessionUser, id: string, nIn: unknown, 
   } finally {
     client.release();
   }
+  // An exit in another episode that waited behind one of these goes in.
+  if (await turnExits(id, who)) await syncSeasonLeagues(id, user.id);
   await logEpisode(user, id, n, `Episode ${n} cleared, by you: ${plural(had[0].answers, "answer")} and ${plural(had[0].results, "result")}`, null);
   return { changeId: null, text: `Episode ${n}'s results are cleared from every game` };
 }

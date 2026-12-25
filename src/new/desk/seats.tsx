@@ -46,6 +46,8 @@ export interface DeskSeat {
   drafted: boolean;
   /** Their other games on its couch (Take out's "and in its other game"). */
   otherGames: number;
+  /** They aren't on its couch, only in the game (docs/PLAN-ways-in.md). */
+  guest?: boolean;
   /** Why no other account can sign in here (a practice game, a public pool), else null. */
   noLink: string | null;
   /** From a game's page: who's in it (their row, and whether Act as them is offered). */
@@ -288,7 +290,7 @@ export function SeatSheet({ seat, open, onClose, onHandOn }: { seat: DeskSeat | 
         leagueId={seat.leagueId}
         game={seat.game}
         couch={seat.couch?.name ?? null}
-        target={{ kind: "move", userId: seat.user.id, name: u, role: seat.role, alone: seat.alone }}
+        target={{ kind: "move", userId: seat.user.id, name: u, role: seat.role, alone: seat.alone, guest: seat.guest }}
       />
       {canAct && <ActSheet open={open && step === "act"} onClose={onClose} p={seat.user} />}
       <HoldSheet
@@ -300,12 +302,13 @@ export function SeatSheet({ seat, open, onClose, onHandOn }: { seat: DeskSeat | 
         body={
           <ul data-take-out className="flex flex-col gap-2 rounded-[3px] bg-background px-3.5 py-3">
             <li className={CON}>{seat.drafted ? "Their seat stays in the standings with its team and points, and nobody plays it." : `Their seat goes from ${seat.game}, from the standings too.`}</li>
-            {seat.couch && (
+            {seat.couch && !seat.guest && (
               <li className={CON}>
                 They stay on {seat.couch.name}
                 {other === 1 ? " and in its other game" : other ? ` and in its ${other} other games` : ""}.
               </li>
             )}
+            {seat.couch && seat.guest && other > 0 && <li className={CON}>They keep their {other === 1 ? "other game" : `${other} other games`} there.</li>}
             <li className={CON}>You can put them back from this game&apos;s page.</li>
           </ul>
         }
@@ -322,7 +325,7 @@ export function SeatSheet({ seat, open, onClose, onHandOn }: { seat: DeskSeat | 
 
 // ---------- Link an account ----------
 
-type LinkTarget = { kind: "move"; userId: string; name: string; role: SeatRole; alone: boolean } | { kind: "empty"; playerId: string; name: string };
+type LinkTarget = { kind: "move"; userId: string; name: string; role: SeatRole; alone: boolean; guest?: boolean } | { kind: "empty"; playerId: string; name: string };
 
 /** What linking someone means here (the mock's dgLinkSheet rel). */
 function relLine(c: LinkCandidate, game: string, couch: string | null): string {
@@ -378,7 +381,7 @@ export function LinkSheet({ open, onClose, leagueId, game, couch, target }: { op
   const lines = picked
     ? [
         `${u} signs in to ${seatName}'s seat: its team, picks and scores are theirs from now on, and it's named ${u} in the tables.`,
-        target.kind === "move" ? `${target.name} comes out of ${game}${couch ? ` and stays on ${couch}` : ""}.` : null,
+        target.kind === "move" ? `${target.name} comes out of ${game}${couch && !target.guest ? ` and stays on ${couch}` : ""}.` : null,
         picked.rel === "inGame" ? `${u}'s own seat in ${game} is left empty.` : null,
         picked.rel === "notOnCouch" && couch ? `${u} joins ${couch} too.` : null,
         `${u} is told. Undo from the toast, or from History.`,
@@ -605,7 +608,7 @@ function OutSeatSheet({ g, o, onClose }: { g: SeatsGame; o: SeatOut; onClose: ()
         ? `${name}'s account was deleted${o.at ? ` ${dateOf(o.at)}` : ""}.`
         : `${o.how === "out" ? "Taken out" : "Removed"}${o.at ? ` ${dateOf(o.at)}` : ""}${o.by ? `, by ${o.by}` : ""}.`;
   const standing = o.stays ? " Its team stays in the standings with its points; nobody plays it." : " It's out of the standings.";
-  const couch = o.person && g.couch ? (o.onCouch ? ` ${name} is still on ${g.couch.name}.` : ` ${name} isn't on ${g.couch.name} any more.`) : "";
+  const couch = o.person && g.couch ? (o.onCouch ? ` ${name} is still on ${g.couch.name}.` : ` ${name} isn't on ${g.couch.name}.`) : "";
   return (
     <>
     <Sheet open={!erasing} onOpenChange={(x) => !x && onClose()} title={o.person ? `${name}'s seat` : `${o.name}'s seat`} subtitle={`${g.name} · ${outLine(o).replace(/^./, (c) => c.toLowerCase())}`}>
@@ -637,7 +640,7 @@ function OutSeatSheet({ g, o, onClose }: { g: SeatsGame; o: SeatOut; onClose: ()
             </Btn>
             <p className="mt-2 text-center text-detail leading-normal text-muted-foreground">
               {o.person
-                ? `They sign in to it again as ${A_ROLE[o.role]}, with its team and points${o.onCouch || !g.couch ? "" : `, and rejoin ${g.couch.name}`}. They're told.`
+                ? `They sign in to it again as ${A_ROLE[o.role]}, with its team and points${o.onCouch || !g.couch ? "" : `, and not on ${g.couch.name}`}. They're told.`
                 : "It waits for an account again."}
             </p>
           </>
@@ -707,6 +710,7 @@ export function GameSeatsSection({ g, seats }: { g: SeatsGame; seats: GameSeats 
     others: others - 1,
     drafted: seats.drafted,
     otherGames: s.otherGames,
+    guest: s.guest,
     noLink: seats.noLink,
     person: s.person,
   });
@@ -732,6 +736,7 @@ export function GameSeatsSection({ g, seats }: { g: SeatsGame; seats: GameSeats 
               <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">
                 {activeLine(s.person.activeAt)}
                 {s.seatName ? ` · plays as ${s.seatName}` : ""}
+                {s.guest ? " · not on the couch" : ""}
               </small>
             </span>
             <span className={`whitespace-nowrap text-body-small font-semibold ${s.role === "member" ? "text-muted-foreground" : ""}`}>{ROLE_TITLE[s.role]}</span>

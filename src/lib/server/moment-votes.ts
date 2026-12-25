@@ -1,5 +1,6 @@
 import StateLogic from "@/lib/game/state-logic.js";
 import type { AddedMoment, LeagueState } from "@/lib/game/types";
+import { untoldMoments } from "@/lib/game/formats/told.js";
 import type { SessionUser } from "./auth-helpers";
 import { pool, withLeagueLock, HttpError } from "./db";
 import { seenThrough } from "./guard";
@@ -113,8 +114,10 @@ export async function openVotes(user: SessionUser, seasonId: string, couchId: st
     const s = states.get(g.leagueId);
     const seat = seatOf.get(g.leagueId);
     if (!s || !seat) continue;
+    // (One a change to the show brought is asked of nobody who hasn't seen the episode it's from.)
+    const later = new Set(untoldMoments(s.settings.rulebook?.data, seen));
     for (const [id, m] of Object.entries(s.settings.momentsFrom ?? {})) {
-      if (m.rule !== "vote" || m.settled) continue;
+      if (m.rule !== "vote" || m.settled || later.has(id)) continue;
       const votes = await ballots(g.leagueId, id);
       const points = StateLogic.ActiveRosterLogic.pointsFor(s, id);
       const names = new Map(s.castaways.map((c) => [c.id, c.name]));

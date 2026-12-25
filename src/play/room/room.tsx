@@ -1,0 +1,510 @@
+"use client";
+
+// Somebody's in a room (docs/PLAN-guests.md, "A room"; docs/design-round/guests-shape.md): getting in, the lobby, the game with everybody in it,
+// who won, and the pages for whoever isn't let in or is taken out. Loaded when there's a room to be in (app.tsx); playing alone never has it.
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { ChevronRight } from "lucide-react";
+import { CROWD, type No, type Who } from "../../../rooms/src/protocol";
+import { gameDay } from "../board";
+import { YOU } from "../alone";
+import { End } from "../end";
+import { Game } from "../game";
+import { readRoom, writeMe, writeRoom, type Me } from "../keep";
+import { MeRow } from "../me";
+import { AskingContext, Bar, Fields, Fit, ordinal, Sheet } from "../parts";
+import { CrownContext, FacesContext, MeContext, Pet } from "../pet";
+import { About, Btn, Code, CodeSheet, Note, Over, Say } from "./kit";
+import { gameLine, Lobby, WHY_TV } from "./lobby";
+import { HalfRowLine, HalfTile, roomFor } from "./half-card";
+import { BehindSheet, Column, Goodnight, HostBar, NightSheet, type Tab } from "./night";
+import { scoredOf } from "./quiz";
+import { AskerCard, Everyone, isIn, Person, seenOf, VoteCard, type Room } from "./people";
+import { useRoom } from "./use-room";
+
+const FRESH_MS = 5 * 60_000;
+/** A lot of people at once, from a code that's got about. */
+const FLOOD = 8;
+const SHOWN_MS = 6_000;
+/** The curtain's up, and the first question's had its turn: nothing's asked over it, or taken away from under a thumb by it. */
+const SETTLED_IN_MS = 5_000;
+/** What an app's stream is taken to run behind, till they've put it right (seconds). */
+const LATE_S = 40;
+/** Long enough to have seen a few plays on both. */
+const CHECK_MS = 90_000;
+
+const WONT: Partial<Record<No, string>> = {
+  word: "That one won’t go. Try other words",
+  link: "No links, handles or phone numbers in here",
+  soon: "One every few seconds",
+  again: "You’ve just said that",
+  lots: "That’s 50 messages, the most anyone gets in a night",
+  "not-now": "You can’t type in this room just now",
+};
+const NAMES: Partial<Record<No, string>> = { "name-taken": "Somebody has that name", "name-host": "That’s too close to the host’s name", "name-word": "Try another name" };
+
+export function RoomPage({ base, code, me, onMe, onDoor, onAlone }: { base: string; code: string; me: Me | null; onMe: (m: Me) => void; /** Back to the door. `left`: with these letters still in it, so a tap is back in. */ onDoor: (left?: string) => void; /** The room's game, played without it. */ onAlone: (event: string, mode: "live" | "back") => void }) {
+  const r = useRoom(base, code, me);
+  const { link, game: g, now } = r;
+  const s = link.s;
+  const m = s.meta;
+  const at = link.time(now);
+  const [tab, setTab] = useState<Tab | null>(null);
+  const [lobbyList, setLobbyList] = useState<"people" | "talk" | null>(null);
+  const [one, setOne] = useState<{ id: string; line?: number } | null>(null);
+  const [behind, setBehind] = useState(false);
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
+  const [asked, setAsked] = useState(() => !!readRoom(code).asked);
+  const [since] = useState(() => Date.now());
+  const [covered, setCovered] = useState(false);
+  const [letters, setLetters] = useState(false);
+  const [matched, setMatched] = useState(() => !!readRoom(code).matched);
+
+  // Whatever a person did waits for this television: their name on the list too.
+  const who = useMemo(() => (g ? g.people(now) : s.who), [g, now, s.who]);
+  const faces = useMemo(() => new Map(s.who.filter((w) => w.id !== s.me).map((w) => [w.id, { animal: w.animal, colour: w.colour }])), [s.who, s.me]);
+  const names = useMemo(() => new Map(s.who.map((w) => [w.id, w])), [s.who]);
+  const mine = s.me ? names.get(s.me) : null;
+  // The room may have given you another colour: nobody's a twin here.
+  const seenAs = useMemo<Me | null>(() => (mine && me ? { ...me, animal: mine.animal, colour: mine.colour, name: mine.name } : me), [mine, me]);
+  const half = g ? g.trivia(now) : null;
+  // Whoever's in front at trivia wears it while it's fought over, and keeps it once it's on: till half-time, when it's anybody's again.
+  const wear = half ? half.crowns.join() : null;
+  const crowns = useMemo(() => new Set((wear != null ? wear.split(",").filter(Boolean) : scoredOf(s.quiz, r.pool, m?.started == null ? s.quiz?.k : undefined).crowns).flatMap((id) => (id === s.me ? [YOU, id] : [id]))), [wear, s.quiz, s.me, r.pool, m?.started]);
+  const lines = useMemo(() => (g ? g.lines(now) : s.lines).filter((l) => !hidden.has(l.who)), [g, now, s.lines, hidden]);
+
+  const answered = () => {
+    setAsked(true);
+    writeRoom(code, { asked: true });
+  };
+  const leave = () => {
+    link.stop(true);
+    onDoor(code);
+  };
+  const done = () => {
+    link.stop(true);
+    onDoor();
+  };
+  const inside = !!s.me;
+  useEffect(() => {
+    if (inside) writeRoom(code, { was: true });
+  }, [inside, code]);
+  const teams = readRoom(code).game?.teams;
+  if (link.way === "elsewhere") return <Page teams={teams} title="You’re in on another tab" line="This phone’s place is open there." act="Play here instead" onAct={() => location.reload()} onDoor={onDoor} />;
+  if (link.way === "over" || link.no?.why === "over") return <Page teams={teams} title="That room’s over" line="Ask for new letters, or start one of your own." onDoor={onDoor} />;
+  if (link.way === "none") return <Page title="No room has those letters" line="Check them with whoever sent them." onDoor={onDoor} />;
+  if (link.way === "lots") return <Page teams={teams} title="That’s all for tonight" line="This phone’s sent more than a room can take. Your points are kept." onDoor={onDoor} />;
+  if (s.you?.at === "out" || s.you?.at === "asking" || s.you?.at === "refused") return <Outside r={r} onDoor={onDoor} onAlone={onAlone} />;
+  if (!m || !s.me) return <GettingIn r={r} code={code} me={me} onMe={onMe} onDoor={onDoor} onAlone={onAlone} />;
+
+  const host = link.host;
+  if (m.ended && m.started == null) return <Page teams={m.game.teams} title={host ? "Your room’s closed" : `${names.get(m.host)?.name ?? ""} closed the room`} line="The game hadn’t started, so nobody’s lost anything." onDoor={done} />;
+  const hostName = names.get(m.host)?.name ?? "";
+  const nameOf = (id: string) => (id === s.me ? "You" : (names.get(id)?.name ?? ""));
+  const room: Room = { who, me: s.me, host: m.host, at, missed: (id) => g?.missedBy(id) ?? 0, typed: (id) => s.lines.filter((l) => l.who === id && at - l.t < CROWD.within).length, lobby: !g };
+  const inIt = who.filter((w) => isIn(seenOf(w, at)));
+  const fresh = ((xs) => (xs.length >= FLOOD ? xs : []))(inIt.filter((w) => w.id !== s.me && at - w.came < FRESH_MS && w.came - (names.get(m.host)?.came ?? 0) > FRESH_MS));
+  const no = link.no?.k === "say" && now - link.no.at < 4_000 ? link.no.why : null;
+  const shut = m.mute ? "Typing’s off tonight" : mine?.hush ? `${hostName}’s turned your typing off` : link.no?.k === "say" && link.no.why === "not-now" ? WONT["not-now"]! : null;
+  const match = () => {
+    setMatched(true);
+    writeRoom(code, { matched: true });
+  };
+  // Here before, and gone since: what they come back to is theirs, not a newcomer's.
+  const back = ((had) => {
+    if (!g || !had || !mine || at - mine.came < 90_000) return null;
+    const rows = g.table(now);
+    const you = rows.find((x) => x.you)!;
+    const missed = g.saved.asked.filter((a) => !a.mine && a.gone && (g.callOf(a)?.t ?? 0) > mine.came).length;
+    return { bank: you.bank, place: you.place, of: rows.filter((x) => x.place != null).length, missed };
+  })(g && now - since < SHOWN_MS + 3_000 && g.saved.asked.some((a) => a.mine));
+  const saying = {
+    onSay: (x: string) => link.say(x),
+    why: shut ? { text: shut, shut: true } : no ? { text: no === "soon" && (link.no?.wait ?? 0) > 6_000 ? `Your next in ${Math.ceil(link.no!.wait! / 1000)} seconds: there are a lot of you` : (WONT[no] ?? "That didn’t go") } : null,
+    onType: () => link.seenNo(),
+  };
+
+  // ---- said to everyone, one at a time and in this order, and never over a question ----
+  const v = s.vote;
+  const about = v && names.get(v.who);
+  const voteNo = link.no?.k === "vote" && now - link.no.at < SHOWN_MS ? link.no.why : null;
+  const undo = s.undo && s.undo.until > at ? s.undo : null;
+  let card: ReactNode = null;
+  if (g?.up || (m.started != null && !g)) card = null;
+  else if (v && about && !v.came && at >= v.t && (host || v.you)) card = <VoteCard key={`${v.who}${v.t}`} v={lines.some((l) => l.text === v.about) || host ? v : { ...v, about: undefined }} w={about} by={nameOf(v.by)} host={host} hostName={hostName} left={v.ends - at} onSay={(out) => link.send({ k: "ballot", out })} />;
+  else if (host && undo)
+    card = (
+      <Note data="removed">
+        <About
+          id={undo.who[0]}
+          off
+          t={undo.who.length > 1 ? `${undo.who.length} people removed` : `${nameOf(undo.who[0])}’s been removed`}
+          s="For the night"
+          end={
+            <button type="button" data-undo onClick={() => link.send({ k: "undo" })} className="nd-press h-11 flex-none rounded-[3px] px-4 text-row font-bold outline-1 -outline-offset-1 outline-edge focus-visible:outline-2 focus-visible:outline-foreground">
+              Undo
+            </button>
+          }
+        />
+      </Note>
+    );
+  else if (host && s.asks.length) card = <AskerCard key={s.asks[0].id} a={s.asks[0]} more={s.asks.length - 1} onSay={(yes) => link.send({ k: "let", who: s.asks[0].id, yes })} />;
+  else if (v?.came && about && at - (v.done ?? 0) < SHOWN_MS)
+    card = <Note data={v.came === "out" ? "voted-out" : "voted-kept"}>{v.came === "out" ? <About id={v.who} off t={`${about.name}’s been removed`} s={v.yes ? `${v.yes} of ${v.of} said so. For the night` : "For the night"} /> : <About id={v.who} t={`${about.name} stays`} />}</Note>;
+  else if (voteNo) card = <Note data="vote-no"><b className="type-head block">{voteNo === "vote-few" ? "There aren’t enough of you to ask" : voteNo === "vote-kept" ? "The room’s kept them tonight" : "There was one just now. Try again in a few minutes"}</b></Note>;
+  // A round of trivia's on, or somebody's asked for another: what's below can wait, and two things aren't asked at once.
+  else if (half?.on || half?.row?.want.length) card = null;
+  else if (g && m.game.mode === "live" && !asked && !g.ended && at > (m.started ?? 0) + SETTLED_IN_MS)
+    card = (
+      <Note data="tv" urgent label="How are you watching?">
+        <b className="type-head block">How are you watching?</b>
+        <span className="mt-0.5 block text-body-small text-muted-foreground">{WHY_TV}</span>
+        <div className="mt-3 flex gap-2.5">
+          <Btn data="tv-level" onClick={answered}>
+            Cable
+          </Btn>
+          <Btn data="tv-behind" onClick={() => (answered(), g.setBehind(LATE_S, Date.now()), setBehind(true))}>
+            An app
+          </Btn>
+          <Btn data="tv-none" onClick={answered}>
+            No TV
+          </Btn>
+        </div>
+      </Note>
+    );
+  // The wait's a guess till they've seen a play on both: asked once, after the first few.
+  else if (g && g.behind > 0 && !g.ended && !matched && at > (m.started ?? 0) + g.behind * 1_000 + CHECK_MS)
+    card = (
+      <Note data="tv-check" urgent label="Is your phone waiting long enough?">
+        <b className="type-head block">Has your phone known before your TV?</b>
+        <span className="mt-0.5 block text-body-small text-muted-foreground">It’s waiting {g.behind} seconds, which is a guess.</span>
+        <div className="mt-3 flex gap-2.5">
+          <Btn data="tv-early" onClick={() => (match(), g.setBehind(g.behind + 10, Date.now()), setBehind(true))}>
+            Yes, it has
+          </Btn>
+          <Btn data="tv-fine" onClick={match}>
+            No, it’s right
+          </Btn>
+        </div>
+      </Note>
+    );
+  else if (g && back && now - since < SHOWN_MS + 3_000)
+    card = (
+      <Note data="came-back">
+        <b className="type-head block">
+          You’re back, with {back.bank} points
+          {back.place ? `, ${ordinal(back.place)} of ${back.of}` : ""}
+        </b>
+        <span className="mt-0.5 block text-body-small text-muted-foreground">{back.missed ? `${back.missed} question${back.missed > 1 ? "s" : ""} went by, and cost you nothing.` : "You haven’t missed a question."}</span>
+      </Note>
+    );
+  else if (g && mine?.late && now - since < SHOWN_MS + 3_000 && !g.saved.asked.some((a) => a.mine))
+    card = (
+      <Note data="came-late">
+        <b className="type-head block">You’ve got 200 points, and every question from here</b>
+        <span className="mt-0.5 block text-body-small text-muted-foreground">Everyone began with the same. You can still win it.</span>
+      </Note>
+    );
+
+  const picked = one && names.get(one.id);
+  const said = picked ? s.lines.filter((l) => l.who === picked.id && (!g || g.lines(now).includes(l))) : [];
+  const can = (() => {
+    const lobby = m.started == null;
+    const of = who.filter((w) => w.id !== one?.id && w.line === "here" && !w.out && (lobby ? !!picked && w.came < picked.came : at - w.came >= FRESH_MS));
+    return { of: of.length, not: of.length < 3 ? "There aren’t enough of you who’ve been here a while" : !of.some((w) => w.id === s.me) ? "It’s for whoever was here before them" : null };
+  })();
+  const sheet = picked && (
+        <Person
+          key={picked.id}
+          w={picked}
+          onClose={() => setOne(null)}
+          line={picked.id === m.host ? "The host" : lineOf(picked, at, room)}
+          host={host}
+          isHost={picked.id === m.host}
+          hostName={hostName}
+          said={said.map((l) => ({ text: l.text, when: at - l.t < 60_000 ? "Just now" : `${Math.floor((at - l.t) / 60_000)} min ago` }))}
+          hidden={hidden.has(picked.id)}
+          can={can}
+          onHide={() => (setHidden((x) => ((n) => (n.has(picked.id) ? n.delete(picked.id) : n.add(picked.id), n))(new Set(x))), setOne(null))}
+          onHush={() => (link.send({ k: "hush", who: picked.id, on: !picked.hush }), setOne(null))}
+          onOut={() => (link.send({ k: "out", who: [picked.id] }), setOne(null))}
+          onVote={() => (link.send({ k: "vote", who: picked.id, ...(one.line != null && { line: one.line }) }), setOne(null))}
+        />
+  );
+  const pick = (w: Who) => {
+    setTab(null);
+    setLobbyList(null);
+    setOne({ id: w.id });
+  };
+
+  return (
+    <FacesContext value={faces}>
+      <MeContext value={seenAs}>
+      <CrownContext value={crowns}>
+      <AskingContext value={g?.up?.phase === "ask"}>
+      <div data-room={code} data-way={link.way} data-behind={g?.behind ?? 0} className="relative h-[100dvh] min-h-[520px] overflow-hidden">
+        {g && !g.finished && (
+          <Game
+            game={g}
+            now={now}
+            me={seenAs}
+            trouble={link.way === "lost" ? "signal" : r.trouble}
+            day={gameDay(g.facts.starts ?? now, now)}
+            onLeave={leave}
+            room={{
+              code: <Code code={code} hid={covered} onOpen={() => setLetters(true)} />,
+              behind: (
+                <button type="button" data-tv onClick={() => setBehind(true)} className="relative underline underline-offset-2 after:absolute after:-inset-x-2 after:-inset-y-3 after:content-['']">
+                  {g.behind ? `${g.behind} s behind` : "Live"}
+                </button>
+              ),
+              // Live there's nothing to hurry on: who's here is a tap under the points, as it is for everybody.
+              bar: host && m.game.mode === "back" ? <HostBar here={inIt.length} lost={who.filter((w) => seenOf(w, at).line === "lost").length} asks={s.asks.length} g={g} onPeople={() => setTab("here")} /> : undefined,
+              // One that couldn't wait has the place to itself, on a phone without the height for both.
+              tile: half?.card && !(card && roomFor() < 710) ? { key: half.card.key, body: <HalfTile key={half.card.key} z={half.card} g={g} now={now} names={names} /> } : null,
+              row: half?.row && <HalfRowLine key={s.quiz?.rounds?.length} row={half.row} names={names} me={s.me} onAnother={() => g.another()} />,
+              column: <Column g={g} now={now} names={names} lines={lines} unsaid={link.unsaid} crowned={half?.line ?? null} onOne={(id, line) => id !== s.me && setOne({ id, line })} />,
+              foot: (
+                <div data-foot className="relative z-20 flex-none border-t border-border bg-background px-3 pb-[calc(env(safe-area-inset-bottom,0px)+10px)] pt-2">
+                  <Say {...saying} />
+                </div>
+              ),
+              card: <Over card={card} />,
+              onTable: () => setTab("points"),
+              of: g.playing(now),
+            }}
+          />
+        )}
+        {g?.finished && <End game={g} now={now} me={seenAs} next={null} note={((o) => o && `${o.names.length > 2 ? `${o.names.length} phones have` : `${o.names.join(" and ")}’s phone${o.names.length > 1 ? "s have" : " has"}`} no signal. The points could still change till ${new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" }).format(o.until)}`)(g.outstanding(now))} onAgain={done} onDoor={done} talk={<Goodnight names={names} lines={lines} me={s.me} saying={saying} onOne={(id, line) => setOne({ id, line })} />} />}
+        {!g && m.started != null && !r.ready && <Waiting away={r.away} teams={m.game.teams} onDoor={leave} />}
+        {(!g || (m.started != null && at < m.started + 900)) && !g?.finished && (!m.started || at < m.started + 900) && (
+          <div className={g ? "pointer-events-none absolute inset-0 z-40" : "absolute inset-0"}>
+            <Lobby r={r} who={[...inIt.filter((w) => w.id === s.me), ...inIt.filter((w) => w.id !== s.me)]} hidden={hidden} saying={saying} card={card} onPeople={() => setLobbyList("people")} onOne={(w) => w.id !== s.me && setOne({ id: w.id })} onTalk={() => setLobbyList("talk")} onLeave={leave} onTv={m.game.mode === "live" && !asked ? (late) => (answered(), late && (writeRoom(code, { mine: { ...readRoom(code).mine, behind: LATE_S } }), link.send({ k: "behind", s: LATE_S }))) : null} />
+          </div>
+        )}
+        {link.way === "lost" && !g && (
+          <p role="status" data-lost className="gl-in absolute inset-x-4 top-[calc(70px+env(safe-area-inset-top,0px))] z-50 rounded-[3px] bg-plate px-3.5 py-3 text-row font-semibold text-plate-foreground shadow-[var(--plate-shadow)]">
+            No signal. Your place is kept, and it’s trying again
+          </p>
+        )}
+        {g && (
+          <>
+            <NightSheet open={tab != null} tab={tab ?? "points"} onTab={setTab} onClose={() => setTab(null)} g={g} now={now} me={seenAs} room={room} host={host} fresh={fresh} onOne={pick} onOutAll={() => (link.send({ k: "out", who: fresh.map((w) => w.id) }), setTab(null))} onEnd={() => (link.send({ k: "end" }), setTab(null))} onWatching={m.game.mode === "live" ? () => (setTab(null), setBehind(true)) : undefined} />
+            <BehindSheet open={behind} onClose={() => setBehind(false)} g={g} />
+            <CodeSheet code={code} teams={gameLine(m.game.teams)} open={letters} onClose={() => setLetters(false)} hid={covered} onHide={setCovered} />
+          </>
+        )}
+        <Sheet open={lobbyList === "people"} onClose={() => setLobbyList(null)} title={`${inIt.length} here`} line={host ? "Tap someone for what they’ve said, or to remove them" : undefined}>
+          <Everyone room={room} fresh={fresh} onOne={pick} onOutAll={host ? () => link.send({ k: "out", who: fresh.map((w) => w.id) }) : undefined} />
+        </Sheet>
+        <Sheet open={lobbyList === "talk"} onClose={() => setLobbyList(null)} title="The talk" line={lines.length ? "It carries on into the game" : undefined}>
+          <Talk lines={lines} names={names} me={s.me} at={at} onOne={pick} />
+        </Sheet>
+        {sheet}
+      </div>
+      </AskingContext>
+      </CrownContext>
+      </MeContext>
+    </FacesContext>
+  );
+}
+
+const lineOf = (w: Who, at: number, room: Room) => {
+  const s = seenOf(w, at, { missed: room.missed(w.id), lobby: room.lobby });
+  const m = Math.floor((at - w.came) / 60_000);
+  return s.line === "here" || s.line === "quiet" ? `Came in ${m < 1 ? "just now" : `${m} min ago`}${s.words ? `. ${s.words}` : ""}` : s.words;
+};
+
+/** Everything that's been said, and who by: a tap on a line is who they are. */
+function Talk({ lines, names, me, at, onOne }: { lines: { id: number; who: string; text: string; t: number }[]; names: ReadonlyMap<string, Who>; me: string; at: number; onOne: (w: Who) => void }) {
+  if (!lines.length) return <p className="text-body text-muted-foreground">Nobody&rsquo;s said anything yet.</p>;
+  return (
+    <ol data-talk={lines.length} className="flex flex-col gap-1.5">
+      {lines.map((l) => {
+        const w = names.get(l.who);
+        if (!w) return null;
+        const you = l.who === me;
+        return (
+          <li key={l.id}>
+            <button type="button" disabled={you} onClick={() => onOne(w)} className={`flex w-full items-start gap-2.5 rounded-[4px] px-2.5 py-2 text-left focus-visible:outline-2 focus-visible:outline-foreground ${you ? "chosen" : "bg-background"}`}>
+              <Pet id={you ? "you" : l.who} size={30} />
+              <span className="min-w-0">
+                <span className="flex items-baseline gap-2 leading-none">
+                  <b className="text-body-small font-bold">{you ? "You" : w.name}</b>
+                  <small className="text-detail text-muted-foreground">{at - l.t < 60_000 ? "Just now" : `${Math.floor((at - l.t) / 60_000)} min ago`}</small>
+                </span>
+                <span className="mt-1 block text-body leading-[1.3] [overflow-wrap:anywhere]">{l.text}</span>
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+// ---- the way in, and out ----
+
+function Shell({ children, teams, data }: { children: ReactNode; teams?: [string, string][]; data: string }) {
+  return (
+    <main data-page={data} className="dark relative isolate flex min-h-[100svh] flex-col justify-end overflow-hidden bg-[#06080c] px-4 pb-[calc(28px+env(safe-area-inset-bottom,0px))] pt-14 text-white">
+      <span aria-hidden className="absolute inset-x-0 top-0 -z-10 block h-[460px]">
+        {teams && <Fields sides={teams.map((t) => ({ color: t[1] || null }))} lit="both" />}
+        <span className="absolute inset-0 block bg-[linear-gradient(180deg,rgba(6,8,12,.2),#06080c)]" />
+      </span>
+      {children}
+    </main>
+  );
+}
+const Quiet = ({ children, onClick, data }: { children: ReactNode; onClick: () => void; data?: string }) => (
+  <button type="button" data-quiet={data} onClick={onClick} className="nd-press mt-1.5 h-12 w-full rounded-[3px] bg-white/[.14] text-row font-bold focus-visible:outline-2 focus-visible:outline-white">
+    {children}
+  </button>
+);
+/** The same game without the room: whatever kept them out of it, there's a night to be had. */
+function Own({ code, onAlone }: { code: string; onAlone: (event: string, mode: "live" | "back") => void }) {
+  const [game] = useState(() => readRoom(code).game ?? null);
+  return game && <Bar data="audience" title="Play it on your own" line="The same questions, against six bots" onClick={() => onAlone(game.event, game.mode)} end={<ChevronRight className="size-7" strokeWidth={2.75} aria-hidden />} />;
+}
+function Page({ title, line, act, onAct, onDoor, teams, more }: { title: string; line: string; act?: string; onAct?: () => void; onDoor: () => void; teams?: [string, string][]; more?: ReactNode }) {
+  return (
+    <Shell data={title} teams={teams}>
+      <h1 className="type-title gl-54">{title}</h1>
+      <p className="gl-20 mb-6 mt-3 font-semibold leading-snug">{line}</p>
+      {act && <Bar data="act" title={act} onClick={onAct} end={<ChevronRight className="size-7" strokeWidth={2.75} aria-hidden />} />}
+      {more}
+      <Quiet data="door" onClick={() => onDoor()}>
+        See what else there is
+      </Quiet>
+    </Shell>
+  );
+}
+
+/** Between the tap and the room: a moment, or the one thing it needs. */
+function GettingIn({ r, code, me, onMe, onDoor, onAlone }: { r: ReturnType<typeof useRoom>; code: string; me: Me | null; onMe: (m: Me) => void; onDoor: () => void; onAlone: (event: string, mode: "live" | "back") => void }) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const id = window.setTimeout(() => setSlow(true), 6_000);
+    return () => window.clearTimeout(id);
+  }, []);
+  const why = r.link.no?.k === "join" ? r.link.no.why : null;
+  const bad = why && NAMES[why];
+  if (bad)
+    return (
+      <Shell data="name" teams={readRoom(code).game?.teams}>
+        <h1 className="type-title gl-54">{bad}</h1>
+        <form
+          className="mt-5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (me) writeMe(me);
+            if (me) r.rename(me);
+          }}
+        >
+          <MeRow me={me} onMe={onMe} bad />
+          <div className="mt-2">
+            <Bar type="submit" data="play" title="Play" line={`Into ${code}`} end={<ChevronRight className="size-7" strokeWidth={2.75} aria-hidden />} />
+          </div>
+        </form>
+        <Quiet onClick={() => onDoor()}>Not now</Quiet>
+      </Shell>
+    );
+  const { game: at, host: whose } = readRoom(code);
+  const own = <Own code={code} onAlone={onAlone} />;
+  if (why === "full") return <Page teams={at?.teams} title="It’s full" line="Everybody it holds is in. You can still play the same game." more={own} onDoor={onDoor} />;
+  if (why === "shut")
+    return (
+      <Page
+        teams={at?.teams}
+        title="Not just now"
+        line={`${whose || "The host"} isn’t letting new people in. Give them a shout, then try again.`}
+        more={
+          <>
+            {own}
+            <Quiet data="again" onClick={() => location.reload()}>
+              Try again
+            </Quiet>
+          </>
+        }
+        onDoor={onDoor}
+      />
+    );
+  if (why === "wait") return <Page teams={at?.teams} title="It isn’t open yet" line="Whoever started it is on their way in. Try again in a moment." act="Try again" onAct={() => location.reload()} onDoor={onDoor} />;
+  return (
+    <Shell data="joining" teams={at?.teams}>
+      <h1 className="type-title">
+        <Fit max={104}>{code}</Fit>
+      </h1>
+      <p role="status" className="gl-22 mt-3 font-bold">
+        {slow ? "It’s taking a while. It keeps trying" : "Getting you in"}
+      </p>
+      {slow && (
+        <Quiet data="door" onClick={() => onDoor()}>
+          Play something else
+        </Quiet>
+      )}
+    </Shell>
+  );
+}
+
+/** Not in it: waiting for the host, turned away, or taken out. Said once, kindly, with one way to ask. */
+function Outside({ r, onDoor, onAlone }: { r: ReturnType<typeof useRoom>; onDoor: () => void; onAlone: (event: string, mode: "live" | "back") => void }) {
+  const y = r.link.s.you!;
+  const teams = readRoom(r.link.code).game?.teams;
+  const host = y.host || "The host";
+  if (y.at === "asking")
+    return (
+      <Shell data="asking" teams={teams}>
+        <span className="gl-land mb-4 block self-start">
+          <Pet id="you" size={76} />
+        </span>
+        <h1 className="type-title gl-54">Waiting for {host}</h1>
+        <p role="status" className="gl-20 mb-6 mt-3 font-semibold leading-snug">
+          {host}’s been asked to let you in. Keep this open: if it’s a yes, you’re in.
+        </p>
+        <Quiet data="door" onClick={() => onDoor()}>
+          Play something else
+        </Quiet>
+      </Shell>
+    );
+  if (y.at === "refused") return <Page teams={teams} title={`${host} said no`} line="You can still play the same game." more={<Own code={r.link.code} onAlone={onAlone} />} onDoor={onDoor} />;
+  return (
+    <Shell data="out" teams={teams}>
+      <span className="mb-4 block self-start">
+        <Pet id="you" size={76} />
+      </span>
+      <h1 className="type-title gl-44 leading-none">You’re out of {host}’s room</h1>
+      <p className="mt-3 text-body leading-snug text-white/90">{y.by === "vote" ? "The room voted on it, just for tonight." : `${host}’s taken you out, just for tonight.`} Your points are kept if you’re let back in.</p>
+      <div className="mb-6 mt-4 flex min-h-12 items-center">
+        {y.asked ? (
+          <p role="status" data-asked={y.no ? "no" : "yes"} className="gl-in text-body font-bold">
+            {y.no ? `${host} said not tonight.` : `${host}’s been asked. If it’s a yes, this page opens the room.`}
+          </p>
+        ) : (
+          <button type="button" data-ask-back onClick={() => r.link.ask()} className="nd-press h-12 rounded-[3px] px-4 text-row font-bold outline-1 -outline-offset-1 outline-white/60 focus-visible:outline-2 focus-visible:outline-white">
+            Ask {host} to let you back in
+          </button>
+        )}
+      </div>
+      <Quiet data="door" onClick={() => onDoor()}>
+        Start a room, or play on your own
+      </Quiet>
+    </Shell>
+  );
+}
+
+/** It's on, and this phone hasn't the game yet. */
+function Waiting({ away, teams, onDoor }: { away: boolean; teams: [string, string][]; onDoor: () => void }) {
+  return (
+    <div className="absolute inset-0 z-30">
+      <Shell data="game-away" teams={teams}>
+        <h1 className="type-title gl-54">{away ? "The game isn’t coming through" : "Getting the game"}</h1>
+        <p role="status" className="gl-20 mb-6 mt-3 font-semibold leading-snug">{away ? "Its plays come from ESPN, and ESPN isn’t answering. Your place is kept, and it keeps trying." : "One moment."}</p>
+        {away && (
+          <Quiet data="door" onClick={() => onDoor()}>
+            Play something else
+          </Quiet>
+        )}
+      </Shell>
+    </div>
+  );
+}

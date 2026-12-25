@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { Check, ChevronRight, Lock, RotateCcw, Shield as SafeIcon, Star, User } from "lucide-react";
-import { colourOf } from "@/lib/people";
+import { colourOf, initialOf } from "@/lib/people";
 import { Face } from "../../show/parts";
 
 // The pictures of Start a game's setup, B3 of docs/PLAN-create-a-game.md (round 24c: docs/design-round/create-a-game-pictures.md, the
@@ -81,7 +81,7 @@ export function Letter({ p, size = 26, cut = false, className = "" }: { p: { id:
       className={`relative grid flex-none place-items-center rounded-full font-extrabold text-[#121018] ${cut ? "opacity-35 after:absolute after:-inset-x-0.5 after:top-1/2 after:h-0.5 after:-rotate-[35deg] after:bg-foreground" : ""} ${className}`}
       style={{ width: size, height: size, fontSize: Math.round(size / 2.2), background: p.bot ? "var(--color-edge)" : seatColour(p) }}
     >
-      {p.name.slice(0, 1).toUpperCase()}
+      {initialOf(p.name)}
     </span>
   );
 }

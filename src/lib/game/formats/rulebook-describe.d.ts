@@ -35,6 +35,8 @@ export interface RulebookUpdate {
   kind: "start" | "end" | "fix" | "showChanged";
   title?: string;
   detail?: string;
+  /** What it means for the game the page is about, once it's told. */
+  note?: string;
 }
 
 export interface PointsOpts {
@@ -90,10 +92,8 @@ export interface HowItWorks {
   waysOut: { label: string; out: { id: string; name: string; means: string }[]; finish: { id: string; name: string; means: string }[]; end: string | null } | null;
   twists: { label: string; items: { id: string; name: string; type: string; typeLabel: string; line: string }[] } | null;
   points: { label: string | null; aside: string; noPoints: boolean; groups: PointGroup[] };
-  updates: {
-    shown: { episode: number; kind: string; title: string; detail: string; tag: string | null }[];
-    hidden: { count: number; from: number; title: string; detail: string } | null;
-  };
+  /** What changed, as far as the reader's seen: one from a later episode isn't here, and nothing says there is one. */
+  updates: { shown: { episode: number; kind: RulebookUpdate["kind"]; title: string; detail: string; note?: string; tag: string | null }[] };
   lineage: string | null;
   results: string;
   games: { key: string; name: string }[];

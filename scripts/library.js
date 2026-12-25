@@ -219,7 +219,7 @@ const commands = {
     for (const h of out.how) tally[h.how] = (tally[h.how] ?? 0) + 1;
     console.log(`${show.name} ${n}: ${f.cast.answer.castaways.length} people, ${f.cast.answer.castaways.filter((c) => c.photoUrl).length} with a photo; ${f.episodes.length} episodes; ${out.read.results.reduce((m, x) => m + x.agreed, 0)} results`);
     console.log(`  answers: ${Object.entries(tally).map(([k, v]) => `${v} ${k}`).join(", ")}`);
-    if (out.shape.comesBack) console.log(`  ${out.shape.comesBack} came back into the game: held until the app can say that (docs/SHOW-GAPS.md, row 1)`);
+    if (out.shape.comesBack && !out.shape.sprung && !f.season.rules.blocks.twists.some((t) => t.type === "comeback")) console.log(`  ${out.shape.comesBack} came back into the game: held until the app can say that (docs/SHOW-GAPS.md, row 1)`);
     // What nobody could say, counted by question: a line each, and never a no.
     const blank = {};
     for (const h of out.how) if (["none", "split"].includes(h.how)) (blank[h.key] ??= new Set()).add(h.n);
@@ -251,7 +251,8 @@ const commands = {
     const key = { 2100: "the-challenge", 54162: "the-challenge-all-stars", 60545: "the-challenge-usa", 67255: "the-challenge-world-championship" }[tv] + `-${n}`;
     if (!fs.existsSync(fileOf(key)) || process.argv.includes("--again")) save(key, await M.begin(tv, n));
     const { matchCredit } = server()(path.join(ROOT, "src/lib/game/show-art.ts"));
-    const out = await C.build(load(key), name, { make: M, photo: (who, credits) => matchCredit(who, credits)?.photo ?? null });
+    const exitsAt = path.join(dirOf(key), "answers", "exits.json");
+    const out = await C.build(load(key), name, { make: M, photo: (who, credits) => matchCredit(who, credits)?.photo ?? null, exits: fs.existsSync(exitsAt) ? json(exitsAt) : {} });
     const cast = out.file.cast.answer.castaways;
     const eps = out.file.season.episodes.filter((e) => e.number).length;
     out.file.unknown = [...out.file.unknown.filter((u) => !/^(Its rules|Whether they're|Not known)/.test(u)), ...(out.made ? [] : ["Its rules and results: what happened is read (facts.json) and waits for the rulebook to say how it's played"])];
@@ -365,7 +366,7 @@ const commands = {
     // Made by program, and somebody comes back in it: not till its rules can say so (docs/SHOW-GAPS.md, row 1).
     const howAt = path.join(dirOf(name), "answers", "how.json");
     const back = fs.existsSync(howAt) ? (JSON.parse(fs.readFileSync(howAt, "utf8")).shape?.comesBack ?? 0) : 0;
-    if (back && !(f.season.rules?.blocks.twists ?? []).some((t) => t.type === "comeback")) out.push(`${back} come back into the game, and its rules don't say how`);
+    if (back && ![f.season.rules?.blocks, ...(f.season.rules?.later ?? []).map((l) => l.blocks)].some((b) => (b?.twists ?? []).some((t) => t.type === "comeback"))) out.push(`${back} come back into the game, and its rules don't say how`);
     // Everybody leaves once or is there at the end, and somebody wins: what no reader notices.
     const itself = require("./season-whole.js").heldAgainstItself(f);
     out.push(...itself.wrong);

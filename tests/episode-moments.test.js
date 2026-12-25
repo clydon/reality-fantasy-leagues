@@ -143,6 +143,21 @@ test("a pair's card says who with, a place goes without its 'Challenge', and a w
   // On a night of teams it's the team they joined.
   s.cast = s.cast.map((c, i) => ({ ...c, group: i < 3 ? "Red" : "Blue" }));
   assert.equal(M.chipOf({ ...joined, type: "group:Red", label: "Joined Red" }, s, "Bo"), "Joined Red");
+  // The night's own line for the two of them doesn't give their names twice; a team's says which.
+  const moves = (g, names) => M.partsOf(names.map((n, i) => ({ id: `m${g}${i}`, ep: 1, kind: "group", name: n, type: "", method: g, pages: [] })), 1, s).flatMap((p) => p.moments).map((m) => m.label);
+  assert.deepEqual([moves("Ann & Bo", ["Ann", "Bo"]), moves("Red", ["Ann", "Bo"])], [["Paired up"], ["Joined Red"]]);
+  // They came into the night with somebody else: it's who they're with from now on.
+  s.cast = [["Ann", "Ann & Cy"], ["Cy", "Ann & Cy"], ["Bo", "Bo & Di"], ["Di", "Bo & Di"], ["Ed", "Ed & Flo"], ["Flo", "Ed & Flo"]].map(([name, group]) => ({ name, group, photo: null }));
+  const [mo] = M.partsOf(["Ann", "Bo"].map((n) => ({ id: n, ep: 1, kind: "group", name: n, type: "", method: "Ann & Bo", pages: [] })), 1, s).flatMap((p) => p.moments);
+  assert.deepEqual(["Ann", "Bo"].map((n) => M.chipOf(mo, s, n)), ["With Bo", "With Ann"]);
+  assert.equal(M.chipOf({ ...joined, units: [] }, s, "Bo"), "Joined Ann & Bo");
+});
+
+test("leaving once the last way back is gone is only leaving; somebody who'd waited there is out of it for good", () => {
+  const s = sc();
+  const gone = (name) => ({ ...ev(name, "wayBackOutForGood"), id: `g${name}` });
+  const of = M.partsOf([out("Ann"), gone("Ann"), gone("Bo")], 1, s).flatMap((p) => p.moments).filter((m) => m.type === "wayBackOutForGood");
+  assert.deepEqual(of.flatMap((m) => m.units.flatMap((u) => u.people)), ["Bo"]);
   const place = { kind: "event", type: "techPlace", label: "Place in the Technical Challenge", board: { kind: "order", of: { Ann: 4 } }, units: [], part: "tech", facts: [], minor: true };
   assert.equal(M.chipOf(place, s, "Ann"), "4th in the Technical");
   assert.deepEqual(["Eliminated", "Eliminated at the Pit Stop", "Cut on day one of the final", "Quit the competition", "Lost the elimination"].map((label) => M.wayOf({ label })), ["Eliminated", "Eliminated", "Cut", "Quit", "Out"]);

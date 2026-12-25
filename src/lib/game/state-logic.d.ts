@@ -20,6 +20,31 @@ export type GamePieces = ReturnType<typeof flagsOf> & {
   ranks: GameSpec["rank"]["by"];
 };
 
+/** Someone's exit as it stood at an episode (StintLogic.at). `episode` 0, `recorded` false: history with no episode to tell by. */
+export interface StintExit {
+  episode: number;
+  id: string | undefined;
+  method: string | undefined;
+  recorded: boolean;
+}
+/** Who's in and who's out at an episode's end (`k` left out: now). */
+export interface StintReader {
+  exit(c: Castaway | null | undefined, k?: number): StintExit | null;
+  gone(c: Castaway | null | undefined, k?: number): boolean;
+  /** Out going into episode n. */
+  goneBefore(c: Castaway | null | undefined, n: number): boolean;
+  /** They came back into the game in episode n. */
+  backIn(c: Castaway | null | undefined, n: number): boolean;
+  /** In the game for any of episode n: in going into it, or back in it. */
+  playedIn(c: Castaway | null | undefined, n: number): boolean;
+  /** In the game for any of episode n or anything after. */
+  playedSince(c: Castaway | null | undefined, n: number): boolean;
+  /** Their exit in episode n, whatever came of them since, or null. */
+  leftIn(c: Castaway | null | undefined, n: number): StintExit | null;
+  /** Their place in the order people went (the first out 1) as it stood then; null while in, or with none recorded. */
+  place(c: Castaway | null | undefined, k?: number): number | null;
+}
+
 /** Step A10 part 1: what a player's group slot holds in an episode (GroupSlotLogic.standing). */
 export interface GroupSlotStanding {
   pick: GroupSlotPick | null;
@@ -37,7 +62,8 @@ export interface GroupSlotStanding {
 }
 export interface GroupSlotIndex {
   eps: Map<number, Episode>;
-  exits: Map<string, number>;
+  /** Whether someone had gone home before episode k. */
+  leftBefore: (castawayId: string, k: number) => boolean;
 }
 export interface GroupSlotLine extends GroupSlotStanding {
   slot: number;
@@ -464,6 +490,23 @@ declare const StateLogic: {
     /** Blanks what a viewer's copy mustn't show from episodes after their mark (mutates the copy). */
     redact(state: LeagueState, seenThrough: number | null | undefined): void;
   };
+  /** Who's in and who's out, asked of an episode (docs/PLAN-returns.md): never exitEpisodeId held against an episode by the reader itself. */
+  StintLogic: {
+    /** The state's reader, for a loop over the cast. */
+    at(state: LeagueState): StintReader;
+    /** Whether someone's out at episode k's end. */
+    goneAt(state: LeagueState, c: Castaway, k: number): boolean;
+    /** Whether someone was out going into episode n. */
+    goneBefore(state: LeagueState, c: Castaway, n: number): boolean;
+    /** Whether anybody in this state has come back, as far as it goes. */
+    any(state: LeagueState): boolean;
+    /** `c` as they stood at episode k's end. */
+    asOf(state: LeagueState, c: Castaway, k: number): Castaway;
+    /** Where an exit ranks within its night (BACKLOG 116). */
+    finishRank(state: LeagueState): (method: string | null | undefined) => number;
+    /** Works out everyone's stints, standing and place again from the episodes' exits and returns; false (and nothing done) with nobody back. */
+    settle(state: LeagueState): boolean;
+  };
   /** One viewer's held-back results: the league as of the last episode they've revealed. */
   SpoilerLogic: {
     hiddenEpisodes(state: LeagueState, seenThrough: number | null | undefined): Episode[];
@@ -793,7 +836,7 @@ declare const StateLogic: {
     /** The episodes by number, and each castaway out by the episode they went home in: once a pass. */
     index(state: LeagueState): GroupSlotIndex;
     record(state: LeagueState, n: number, ix?: GroupSlotIndex): EpisodeFormatGroups | null;
-    find(groups: FormatGroup[], pick: GroupSlotPick | null, exits: Map<string, number>, k: number): FormatGroup | null;
+    find(groups: FormatGroup[], pick: GroupSlotPick | null, leftBefore: (castawayId: string, k: number) => boolean, k: number): FormatGroup | null;
     /** What a slot can pick going into episode n. */
     offered(state: LeagueState, n: number, ix?: GroupSlotIndex): { groups: FormatGroup[]; sure: boolean; why: string[]; shared: boolean };
     latestPick(state: LeagueState, playerId: string, slot: number, n: number): { pick: GroupSlotPick | null; from: number } | null;
@@ -993,7 +1036,11 @@ declare const StateLogic: {
   removeEpisode(state: LeagueState, epId: string): void;
   updateEpisode(state: LeagueState, epId: string, field: string, value: unknown): void;
   /** `juryVotes`: a finalist's jury votes received, when known. */
-  addElimination(state: LeagueState, epId: string, castawayId: string, method: string, juryVotes?: number | null): void;
+  /** False when it can't be right: somebody already out, who hasn't come back between the two. */
+  addElimination(state: LeagueState, epId: string, castawayId: string, method: string, juryVotes?: number | null): boolean;
+  /** Somebody who'd left is back in the game in this episode (docs/PLAN-returns.md); false when it can't be right. */
+  addReturn(state: LeagueState, epId: string, castawayId: string): boolean;
+  removeReturn(state: LeagueState, epId: string, castawayId: string): void;
   /** Sets (or clears with null) a recorded elimination's jury votes; false if there's no such elimination. */
   setJuryVotes(state: LeagueState, epId: string, castawayId: string, juryVotes: number | null): boolean;
   removeElimination(state: LeagueState, epId: string, castawayId: string): void;

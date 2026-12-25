@@ -9,7 +9,7 @@ import { BEHIND_EVERY_MS, EVERY_MS, LiveGame } from "@/lib/sports/live";
 import { liveNflClock, nflSeconds } from "@/lib/sports/nfl-clock";
 import { estimateNbaClock, nbaSeconds } from "@/lib/sports/nba-clock";
 import { type GameState, type Play, type Stats } from "@/lib/sports/sport";
-import { useOnGame, useYourTeams, readReddit, useCouchGames, useGameQuestions, useGamesQuestions, redditWindow, useCurrentCouch, useHome, useLeagueRoom, useMySportsGames, useRedditGame, useRedditAdded, useRoomActions, useGamesAt, useSeasonsGames, useSetRecording, useSportsRecordings } from "../data";
+import { useOnGame, useYourTeams, readReddit, useCouchGames, useGameQuestions, useGamesQuestions, redditWindow, useCurrentCouch, useHome, useLeagueRoom, roomUnsent, useMySportsGames, useRedditGame, useRedditAdded, useRoomActions, useGamesAt, useSeasonsGames, useSetRecording, useSportsRecordings } from "../data";
 import type { RedditComment } from "@/lib/server/reddit";
 import type { MatchupCouchGame, RedditPlace, RoomChat, ThreadInUse } from "../data";
 import { useNav } from "../nav";
@@ -60,6 +60,10 @@ import { noteSeen, showScore, useHideSportsKnown, useNow, useScoreWaits, useShow
 import { LiveTabs, WatchStats } from "./watch-stats";
 import { EndStrip, Stage } from "./end-strip";
 import { useMe } from "../session";
+import { useUncover, useWatching } from "../last-page";
+import { useHand, useInHand, useLookInHand } from "../in-hand";
+import { ON_FOR } from "@/lib/game/your-row";
+import { outbox, takenOut, useOutbox } from "../outbox";
 import { GameChips, YoursPanel, type ShelfDoor } from "../show/watch-overview";
 import { useMatchupModel } from "./matchup/model";
 import { sideAhead, tableAtMoment } from "@/lib/sports/moment-table";
@@ -68,7 +72,7 @@ import { glanceCats, nowFor, weekFor } from "@/lib/sports/categories-view";
 import { CategoryStrip, RotoStrip, rotoMine } from "./categories";
 import { atYourMoment, bankSaid, betAnswers, momentGames, momentRace, momentShare, reachedAt, callAnswers, gameAnswers, gameKicker, holdingsOf, namedAnswers, namedOf, namedWords, pickedSides, sheetAnswers, SportsYoursRow, squaresMoment, squaresWords, teamAnswers, useSeenFinals, useHeldInWeek, weekHeld, weekEnded, useYourMatchupGames, yourNights, YoursLoading, type Answer, type AtMoment } from "./watch-yours";
 import { StartWord } from "@/lib/sports/make-game";
-import { headerWords } from "@/lib/sports/watch-header";
+import { headerWords, hereOnClock } from "@/lib/sports/watch-header";
 
 // A sport's live view (docs/PLAN-live-view.md slice 1; the design: Round 2m, .impeccable/mocks/casual-r2g/sports.part.js, decisions.md
 // 2026-11-28 "Sports during a live game"): the same live view as a show's, with the game as its clock. Across the top the score and
@@ -194,7 +198,8 @@ export function SportLive(p: Parameters<typeof LiveGameView>[0]) {
 }
 
 function LiveGameView({ league, event, goLive: openLive = false, onClose }: { league: string; event: string; goLive?: boolean; onClose: () => void }) {
-  const game = useLiveGame(league, event);
+  useHand();
+  const game = useLiveGame(league, event, true);
   // A week's finals you've seen (its tally at your moment: momentShare).
   const seenOf = useSeenFinals();
   const heldIn = useHeldInWeek();
@@ -230,6 +235,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
   // default) or open; kept per person on this phone for sports. A door (the bar's Plays and Stats, the row's door, a call) widens it
   // for one look.
   const sp = useStops("sport", useMe().id ?? null);
+  const { lost } = useOutbox();
   const widen = sp.widen;
   // The overview: your games and calls on this matchup (the matchup screen's model), the chosen chip kept per game on this phone; the
   // pinned overview and its row, measured for the stops; the part a door opened.
@@ -268,6 +274,18 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
   useEffect(() => {
     if (!deep && tailRef.current) tailRef.current.style.height = "0px";
   }, [deep]);
+  // The look that was open as the phone closed the app: open again once there's a game to look into (in-hand.ts).
+  useLookInHand({
+    ready: !!game && game.asOf !== null,
+    look: sp.looking ? deep : null,
+    top: topRef,
+    open: (part, focus) => {
+      const to = part === "stats" ? "stats" : "plays";
+      setTab(to);
+      setDeep({ part: to, focus });
+      widen(0.8);
+    },
+  });
   // A call's line in the chat brings its card in the top into view (348 e: one card to answer, the top's; YourGames opens it): the
   // split opened for the look, then the card scrolled to under the overview.
   useEffect(() => {
@@ -286,6 +304,15 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
   // Until ESPN's first answer a game reads as one to come, whatever it is: with its score held, nothing of it's drawn till then. Taken as to come,
   // its whole chat stood there, to the last word, until the answer came and Watch from took its place (2026-12-23).
   const unsure = !!game && !kept && hidden && game.asOf == null;
+  // In the room before it begins, with nothing held from you, you're there live: as it begins you just go on. The room gave way to "Watch from" at the very
+  // kickoff somebody was waiting for (December 24, 2026). Held, it still asks: going live shows the score.
+  const [waiting, setWaiting] = useState(false);
+  if (game?.status === "pre" && game.asOf != null && !waiting) setWaiting(true);
+  if (waiting && !kept && !hidden && game?.status === "in") setKept(live());
+  const wentOn = waiting && kept?.mode === "live";
+  useEffect(() => {
+    if (wentOn) writeClock(key, live());
+  }, [wentOn, key]);
   const clock: GameClock | null = kept ?? (game?.status === "pre" && !unsure ? live() : null);
   // The same games for the door's cards (the chips' list: every game of yours this game counts in, the calls aside).
   const matchupGames = model.games.filter((g) => g.you.playing && g.kind !== "call" && g.kind !== "rivalry").map((g) => ({ leagueId: g.leagueId, seasonId: g.seasonId, episode: g.episode, pick: g.you.pick, named: g.named, counted: g.counted ?? null, matchup: g }));
@@ -408,6 +435,12 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
   }, [overForYou, away]);
   useWakeLock(!overForYou, WATCHING);
   useWakeLock(overForYou, AFTER);
+  // Till when it's likely on for you, so the app opened again comes back to it (last-page.tsx): by the clock alone, as a held game's end is reckoned
+  // (hide.ts isOver), and as far as you're behind it. In the room with it about to begin counts; nothing once you've had its end.
+  const soon = waiting && !kept && startedAt !== null && startedAt - now < 30 * 60_000;
+  const till = !game || game.asOf === null || startedAt === null ? undefined : overForYou || !(kept || soon) ? null : Math.max(startedAt + ON_FOR, now + 45 * 60_000) + (clock ? (behind(clock, now) ?? 0) : 0);
+  useWatching(till, sides.map((s) => s.short).join(" at "));
+  useUncover(!game || game.asOf !== null || game.failures > 0);
   // What's waiting in it, counted on Watch from (never shown).
   const room = useLeagueRoom(league, couch?.id ?? null).data;
   const myGames = (useMySportsGames(!clock).data?.games ?? []).filter((g) => g.league === league && g.event === event).length;
@@ -428,7 +461,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
   const reddit = useRedditGame(league, redditPlace.teams, redditPlace.names, redditPlace.at || null, !!game && redditAdded.ready, win, redditAdded.ids).data;
   const m = !clock ? -Infinity : clock.mode === "live" ? Infinity : momentOf(clock, now);
   // The calls that come up by themselves, and the couch's own beside them (midgame/use-midgame.ts).
-  const mid = useMidgame({ league, event, game, sides, moment: away ? -Infinity : m, seen: places[event]?.seen ?? 0, now, over: endedOnClock || (!!game && clock?.mode === "live" && (game.final || game.status === "post")), drawing: !!field?.hold, paused: sync || !!away, couchId: couch?.id ?? null, meId: read.meId || null, matchup: read.matchup, made: dueCalls });
+  const mid = useMidgame({ league, event, game, sides, moment: away ? -Infinity : m, seen: places[event]?.seen ?? 0, now, over: endedOnClock || (!!game && clock?.mode === "live" && (game.final || game.status === "post")), drawing: !!field?.hold, paused: sync || !!away, cards: sp.looking && tab === "plays", couchId: couch?.id ?? null, meId: read.meId || null, matchup: read.matchup, made: dueCalls });
   if (!game) {
     return (
       <Layer label="Live">
@@ -476,12 +509,12 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
   const you = table.find((r) => r.you) ?? null;
   // Behind live, the clock on your screen (running between plays toward the next one); live, the last play's.
   const synced = clock?.mode === "synced" && !!last && !last.half ? (screenClock(league, game.plays, last, m) ?? whenOf(league, last)) : null;
-  // At the half on your own clock (the end of the half's last period, its clock at 0:00): Halftime, as live says it.
+  // At the half on your own clock: Halftime, as live says it (watch-header.ts hereOnClock).
   const halfAt = game.sport.periods.regulation % 2 === 0 ? game.sport.periods.regulation / 2 : null;
   // Live: ESPN's own game clock (its scoreboard runs ahead of the last play's time, as its score does).
   const liveClock = sit?.status === "in" && sit.period != null && sit.clock ? `${periodOf(league, sit.period, false, null).short} ${clockEstimate(league, sit, last, game, now) ?? sit.clock}` : null;
   // On with no plays in and no clock to say (baseball: lane 6 part 41 read "Starting" in the 5th inning), ESPN's own words ("Top 5th").
-  const here = !last ? (liveClock ?? (sit?.status === "in" ? sit.detail : null)) : synced ? (last.period === halfAt && / 0:00$/.test(synced) && !elapsedClock(league) ? "Halftime" : synced) : (liveClock ?? whenOf(league, last));
+  const here = !last ? (liveClock ?? (sit?.status === "in" ? sit.detail : null)) : synced ? hereOnClock(synced, last, halfAt, elapsedClock(league)) : (liveClock ?? whenOf(league, last));
   const over = game.final || game.status === "post";
   // The header's two words (where the game is, what your clock is doing): one rule in watch-header.ts. Nothing said until ESPN's first
   // answer is in (a game on would read "Starts soon" for a moment); before the start, the start in the sport's word, never "Live".
@@ -590,7 +623,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
                 yours={yourCalls.length > 0 ? <CallsAtEnd answers={yourCalls} rows={byPoints ? night : []} league={league} event={event} open={deep?.focus === "calls"} /> : null}
               />
             )}
-            {!atEnd && <YourGames onIt={matchupGames} calls={yourCalls} night={night} byPoints={byPoints} focus={deep?.focus ?? null} league={league} event={event} sides={sides} on={started && clock.mode === "live"} held={clock.mode === "synced"} couchId={couch?.id ?? null} moment={m} at={at} reached={reached} beat={seenPlays.length} stamp={(at) => gameTimeAt(league, game.plays, at)} players={{ game, plays: seenPlays, lines: st.lines, here: started && last ? here : null }} switches={mid.here ? <CallSwitches mid={mid} /> : null} />}
+            {!atEnd && <YourGames stoodOf={mid.stoodOf} onIt={matchupGames} calls={yourCalls} night={night} byPoints={byPoints} focus={deep?.focus ?? null} league={league} event={event} sides={sides} on={started && clock.mode === "live"} held={clock.mode === "synced"} couchId={couch?.id ?? null} moment={m} at={at} reached={reached} beat={seenPlays.length} stamp={(at) => gameTimeAt(league, game.plays, at)} players={{ game, plays: seenPlays, lines: st.lines, here: started && last ? here : null }} switches={mid.here ? <CallSwitches mid={mid} /> : null} />}
 
             {/* The plays (Round 2m's feed): what changed the score as lines, newest first; every play one tap away. */}
             <section data-sport-feed className="mt-4">
@@ -826,9 +859,10 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
           {/* A long start ("PUCK DROP 2:00 PM", "FIRST PITCH 7:05 PM") breaks before its time rather than run under the home team's mark (the NHL live test). */}
           <b data-sport-where className="type-caption block text-balance text-[17px] leading-tight">{where}</b>
           <small data-sport-clock={clock?.mode ?? "none"} className="flex items-center justify-end gap-1.5 whitespace-nowrap text-detail text-muted-foreground">
-            {clock?.mode === "live" && !atEnd && started && <RefreshDot dot="bg-live" ring="text-live" askedAt={game.askedAt} nextAt={game.nextAt} />}
+            {clock?.mode === "live" && !atEnd && started && !lost && <RefreshDot dot="bg-live" ring="text-live" askedAt={game.askedAt} nextAt={game.nextAt} />}
             {clock?.mode === "synced" && !atEnd && <RefreshDot dot={clock.running ? "bg-good" : "bg-muted-foreground"} ring={clock.running ? "text-good" : "text-muted-foreground"} askedAt={game.askedAt} nextAt={game.nextAt} />}
-            {stateWord}
+            {/* With no signal it isn't live: the time of the last play stays, and nothing's said twice (the talk's edge has it). */}
+            {lost && clock?.mode === "live" && !atEnd && started ? "\u00a0" : stateWord}
           </small>
         </div>
         <button type="button" data-sport-sync aria-label="Where you are in the game" onClick={() => setSync(true)} disabled={!started} className="grid size-11 place-items-center rounded-full outline-1 -outline-offset-1 outline-border disabled:opacity-40">
@@ -1069,15 +1103,26 @@ function BarDoor({ id, label, count, open, onOpen }: { id: string; label: string
  * The header's dot, ringed by the wait for the game's next answer from ESPN (the user, 2026-11-29: "a subtle animation or bar that
  * fills that'll tell us when the next refresh is"): the ring fills until the next ask, about every 15 s, and the dot pops as an
  * answer lands. No ring once there's nothing more to ask; under reduced motion, the dot alone.
+ *
+ * It fills a step a second, as a clock's hand goes, never by an animation: a ring's stroke is drawn again every frame, and that alone kept the page working a
+ * third of the time for as long as a game was on, where everything else in it takes a twentieth (2026-12-24).
  */
 function RefreshDot({ dot, ring, askedAt, nextAt }: { dot: string; ring: string; askedAt: number | null; nextAt: number | null }) {
   const wait = askedAt != null && nextAt != null ? Math.max(0, nextAt - askedAt) : null;
+  const fill = useRef<SVGCircleElement>(null);
+  useEffect(() => {
+    if (askedAt == null || !wait) return;
+    const step = () => fill.current?.setAttribute("stroke-dashoffset", (100 * (1 - Math.min(1, Math.max(0, (Date.now() - askedAt) / wait)))).toFixed(1));
+    step();
+    const t = setInterval(step, 1000);
+    return () => clearInterval(t);
+  }, [askedAt, wait]);
   return (
     <span aria-hidden data-sport-refresh={wait != null ? Math.round(wait / 1000) : undefined} className={`relative grid size-3.5 flex-none place-items-center ${ring}`}>
       {wait != null && (
         <svg key={`ring:${askedAt}`} viewBox="0 0 14 14" className="absolute inset-0 -rotate-90 motion-reduce:hidden">
           <circle cx="7" cy="7" r="6" fill="none" strokeWidth="1.5" className="stroke-current opacity-20" />
-          <circle cx="7" cy="7" r="6" fill="none" strokeWidth="1.5" pathLength={100} strokeDasharray="100" className="refresh-fill stroke-current" style={{ animationDuration: `${wait}ms` }} />
+          <circle ref={fill} cx="7" cy="7" r="6" fill="none" strokeWidth="1.5" pathLength={100} strokeDasharray="100" strokeDashoffset="100" className="stroke-current" />
         </svg>
       )}
       <i key={`dot:${askedAt ?? 0}`} className={`size-2 rounded-full ${dot} motion-safe:animate-[chat-pop_.3s_ease-out]`} />
@@ -1283,7 +1328,7 @@ function PlayLine({ league, p, side, scored, line }: { league: string; p: Play; 
  * moment (lane 6 part 33) and a team game's holds its points, its faces' lines your moment's; a call's card holds what happened until
  * you're past it, and a call made ahead of you waits.
  */
-function YourGames({ onIt, calls: yourCalls, night, byPoints, focus, league, event, sides, on, held, couchId, moment, at: atMoment, reached, beat, stamp, players, switches }: { switches: React.ReactNode; onIt: { leagueId: string; seasonId: string; episode: number; pick: string | null; named?: MatchupCouchGame["named"]; counted?: Record<string, number> | null; matchup?: MatchupCouchGame }[]; calls: Answer[]; night: NightRow[]; byPoints: boolean; focus: string | null; league: string; event: string; sides: Side[]; on: boolean; held: boolean; couchId: string | null; moment: number; at: AtMoment; reached: number | null; beat: number; stamp: (at: number) => string | null; players: { game: LiveGame; plays: Play[]; lines: Record<string, Stats>; here: string | null } }) {
+function YourGames({ stoodOf, onIt, calls: yourCalls, night, byPoints, focus, league, event, sides, on, held, couchId, moment, at: atMoment, reached, beat, stamp, players, switches }: { /** How a call came out by the plays you've seen (use-midgame.ts). */ stoodOf: (leagueId: string) => string | null; switches: React.ReactNode; onIt: { leagueId: string; seasonId: string; episode: number; pick: string | null; named?: MatchupCouchGame["named"]; counted?: Record<string, number> | null; matchup?: MatchupCouchGame }[]; calls: Answer[]; night: NightRow[]; byPoints: boolean; focus: string | null; league: string; event: string; sides: Side[]; on: boolean; held: boolean; couchId: string | null; moment: number; at: AtMoment; reached: number | null; beat: number; stamp: (at: number) => string | null; players: { game: LiveGame; plays: Play[]; lines: Record<string, Stats>; here: string | null } }) {
   const myGames = useMySportsGames().data;
   const seenOf = useSeenFinals();
   // The hub's read keeps one game of yours a matchup (its scores strip); the matchup's own (the chips') has every one: a game-night
@@ -1383,7 +1428,7 @@ function YourGames({ onIt, calls: yourCalls, night, byPoints, focus, league, eve
     if (card.call) {
       const c = card.call.call!;
       return (
-        <CallCard key={card.key} strip fold={{ folds, id: card.key }} league={league} leagueId={card.call.leagueId} couchId={couchId} sides={sides} text={c.text} by={{ name: c.by, userId: c.byId, mine: !!me && c.byId === me }} when={stamp(c.at) ?? "Pre"} at={at} beat={beat} onState={report} />
+        <CallCard key={card.key} strip fold={{ folds, id: card.key }} league={league} leagueId={card.call.leagueId} couchId={couchId} sides={sides} text={c.text} by={{ name: c.by, userId: c.byId, mine: !!me && c.byId === me }} when={stamp(c.at) ?? "Pre"} at={at} beat={beat} onState={report} stood={stoodOf(card.call.leagueId)} />
       );
     }
     // A categories or a team game behind live: its view at your moment (lane 6 parts 43 and 58), nothing in it past where you are.
@@ -1828,7 +1873,7 @@ function CallsList({ answers, league }: { answers: Answer[]; league: string }) {
               <span className="truncate">{a.person?.name ?? a.label}</span>
               {a.person?.number && <span className="type-num text-detail font-normal text-muted-foreground">#{a.person.number}</span>}
             </span>
-            <span className="truncate text-detail tabular-nums text-muted-foreground">{[a.about, a.second].filter(Boolean).join(" · ")}</span>
+            <span className="truncate text-detail tabular-nums text-muted-foreground">{[a.about, a.second, a.late].filter(Boolean).join(" · ")}</span>
             {a.toward && (
               <span aria-hidden data-call-toward className="relative mt-1.5 block h-1 overflow-hidden rounded-full bg-secondary">
                 <span className={`absolute inset-y-0 left-0 rounded-full ${a.state === "right" ? "bg-good" : "bg-foreground"}`} style={{ width: `${a.toward.under ? Math.max(0, ((a.toward.line - a.toward.now) / a.toward.line) * 100) : Math.min(100, (a.toward.now / a.toward.line) * 100)}%` }} />
@@ -1969,14 +2014,26 @@ function LiveChat(p: {
     return Math.abs(apart) < SAME_MS ? { id: h.userId, name: h.name, state: "with", where: "with you" } : { id: h.userId, name: h.name, state: "apart", where: offsetText(apart) };
   });
   const act = useRoomActions(p.league, p.couchId);
+  // Yours, taken back: gone from here at once, and from everybody's when that's in; a no puts it back.
+  const [takenBack, setTakenBack] = useState<ReadonlySet<string>>(new Set());
+  const takeBack = (id: string) => {
+    setTakenBack((x) => new Set([...x, id]));
+    act.unsay(id).catch((e: Error) => {
+      if (takenOut(e)) return;
+      setTakenBack((x) => new Set([...x].filter((y) => y !== id)));
+      toast.quiet(e.message || "That didn't go through");
+    });
+  };
   const text = useRedditText();
   const cover = useNameCover(p.names);
   const [silenced] = useSilenced();
   const [amount] = useAmount();
   const off = amount === "off";
   const follows = useYourTeams().data;
-  const [draft, setDraft] = useState("");
-  const [busy, setBusy] = useState(false);
+  // Half a line typed is still there when the phone closes the app and it's opened again (in-hand.ts).
+  const [draft, setDraft] = useInHand("draft", "", (x) => typeof x === "string");
+  const { all: unsent, waiting } = useOutbox();
+  const you = useMe();
   const came = useRedditPacer({ pool: !p.reddit || off || p.paused ? NO_COMMENTS : p.reddit.comments, live: p.live, moment: p.momentAt, delay: redditDelay(p.live), catchUp: REDDIT_BACK });
   // One that came while you were live is out of sight once you've set your place earlier in the game, a minute short of there.
   const end = p.live ? Infinity : p.moment - redditDelay(false) + 1000;
@@ -1987,14 +2044,14 @@ function LiveChat(p: {
   const me = room?.you.userId ?? null;
   const lines: TalkLine[] = [];
   for (const m of room?.messages ?? []) {
-    if (m.event !== p.event) continue;
+    if (m.event !== p.event || takenBack.has(m.id)) continue;
     const mine = !!me && m.userId === me;
     // Where it was said in the game: its author's moment when they were behind live (kept with it), else when it was sent.
     const at = saidAtMoment.get(m.id) ?? m.moment ?? Date.parse(m.at);
     // Said further on in the game than you are: it waits for your moment. Yours too, as on a show (a moment's grace, for one just sent): what
     // you said live, before going back, sat after everything here and Reddit was folded away behind it.
     if (!p.live && at > p.moment + (mine ? 2000 : 0)) continue;
-    const line = { key: `c:${m.id}`, place: at, when: p.stamp(at) ?? "Pre", fresh: Date.parse(m.at) > openedAt };
+    const line = { key: `c:${m.id}`, place: at, when: p.stamp(at) ?? "Pre", fresh: Date.parse(m.at) > openedAt && !outbox.justBack() };
     lines.push(
       m.call
         ? {
@@ -2002,12 +2059,19 @@ function LiveChat(p: {
             // A call (step 5): its line, at the game's time it was made.
             node: (
               <li data-chat-call>
-                <CallCard league={p.league} leagueId={m.call} couchId={p.couchId} sides={p.sides} text={m.text} by={{ name: m.name, userId: m.userId, mine }} when={line.when} at={p.live || !Number.isFinite(p.moment) ? null : Math.round(p.moment)} line={{ onShow: showCall, inStrip: stripCalls.has(m.call) }} />
+                <CallCard league={p.league} leagueId={m.call} couchId={p.couchId} sides={p.sides} text={m.text} by={{ name: m.name, userId: m.userId, mine }} when={line.when} at={p.live || !Number.isFinite(p.moment) ? null : Math.round(p.moment)} stood={p.mid.stoodOf(m.call)} line={{ onShow: showCall, inStrip: stripCalls.has(m.call) }} />
               </li>
             ),
           }
-        : { ...line, person: { id: m.userId ?? m.id, name: m.name, mine, body: m.text } }
+        : { ...line, person: { id: m.userId ?? m.id, name: m.name, mine, body: m.text, onTakeBack: mine ? () => takeBack(m.id) : undefined } }
     );
+  }
+  // Yours still on their way: there as you send them, and "Waiting to send" with no signal.
+  for (const e of roomUnsent(unsent, p.league, p.couchId, p.event)) {
+    const said = e.body as { text: string; moment?: number };
+    const at = said.moment ?? e.tapped;
+    if (lines.some((l) => l.person?.mine && l.person.body === said.text && l.place >= at - 2000)) continue;
+    lines.push({ key: `say:${e.key}`, place: at, when: waiting.some((w) => w.key === e.key) ? "Waiting to send" : (p.stamp(at) ?? "Pre"), fresh: true, person: { id: you.id, name: you.name, mine: true, body: said.text, onTakeBack: () => void outbox.takeOut(e.key) } });
   }
   lines.sort((a, b) => a.place - b.place);
   // Whose thread a comment's from: its team's colour, and your own team's a little ahead.
@@ -2020,21 +2084,20 @@ function LiveChat(p: {
   const sp = p.overview.stops;
   const settle = useShelfLayout({ top: p.overview.top, pane: talkPane, over: p.overview.over, panel: p.overview.panel, stop: sp.stop, nonce: sp.nonce, pad: 6, on: true });
 
-  const send = async () => {
+  const send = () => {
     const t = draft.trim();
-    if (!t || busy || !p.couchId) return;
-    setBusy(true);
-    try {
-      const line = await act.post(t, undefined, { event: p.event, eventAt: p.eventAt, eventName: p.name, moment: !p.live && Number.isFinite(p.moment) ? Math.round(p.moment) : null });
-      if (!p.live && Number.isFinite(p.moment)) saidAtMoment.set(line.id, p.moment);
-      setDraft("");
-    } catch (e) {
-      // Kept in the box to send again, and said (it failed without a word: round 19).
-      const msg = (e as Error).message;
-      toast.quiet(/fetch|network|failed/i.test(msg) || !msg ? "Didn't send. Try again." : msg);
-    } finally {
-      setBusy(false);
-    }
+    if (!t || !p.couchId) return;
+    const moment = !p.live && Number.isFinite(p.moment) ? Math.round(p.moment) : null;
+    setDraft("");
+    act.say(t, { event: p.event, eventAt: p.eventAt, eventName: p.name, moment }).then(
+      (line) => void (line && moment != null && saidAtMoment.set(line.id, moment)),
+      (e: Error) => {
+        if (takenOut(e)) return;
+        // Back in the box to send again, and said (it failed without a word: round 19).
+        setDraft((d) => d || t);
+        toast.quiet(e.message || "Didn't send. Try again.");
+      }
+    );
   };
 
   return (
@@ -2078,7 +2141,7 @@ function LiveChat(p: {
           mine: yourTeam ? subredditOf(p.league, yourTeam.abbreviation) : null,
         }}
         onPanel={p.mid.setPanel}
-        left={<Here here={inHere} alone={!p.couchId || !room ? null : lines.some((l) => l.person && !l.person.mine) ? "Just you now" : "Just you so far"} />}
+        left={<Here on="game" missed={p.mid.missed} here={inHere} alone={!p.couchId || !room ? null : lines.some((l) => l.person && !l.person.mine) ? "Just you now" : "Just you so far"} />}
         finder={{
           subs: p.reddit?.subs ?? [],
           at: p.eventAt ? Date.parse(p.eventAt) : null,
@@ -2121,7 +2184,7 @@ function LiveChat(p: {
         <button type="button" hidden={!!draft.trim()} data-live-calls data-make-door={p.event} aria-label="Make a game on this" onClick={() => openMakeGame({ league: p.league, event: p.event })} className="nd-press grid size-11 place-items-center rounded-full bg-card text-foreground">
           <Gamepad2 className="size-[22px]" aria-hidden />
         </button>
-        <button type="submit" hidden={!draft.trim()} data-sport-chat-send aria-label="Send" disabled={!draft.trim() || busy || !p.couchId} className="grid size-11 place-items-center rounded-full bg-plate text-plate-foreground disabled:bg-card disabled:text-muted-foreground">
+        <button type="submit" hidden={!draft.trim()} data-sport-chat-send aria-label="Send" disabled={!draft.trim() || !p.couchId} className="grid size-11 place-items-center rounded-full bg-plate text-plate-foreground disabled:bg-card disabled:text-muted-foreground">
           <Send className="size-5" aria-hidden />
         </button>
       </form>

@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronLeft } from "lucide-react";
 import { isBotSeat } from "./bot-seats";
-import { colourOf, pictureUrl } from "@/lib/people";
+import { colourOf, initialOf, pictureUrl } from "@/lib/people";
 import { BOT_FACE, faceSeed } from "@/lib/faces";
 import { faceUri } from "./face-art";
 import { useFacesRead, usePerson } from "../data";
@@ -33,6 +33,8 @@ export function Avatar({ id, name, size = 34, colour, bot }: { id: string; name:
   // and its name plate agree (the e3-fast review: the Fan and the Forgetter one orange in the reveal's table).
   const look = useLookOrNull();
   const [broken, setBroken] = useState<number | null>(null);
+  // Never seen on this phone, and no signal to fetch it with: their colour alone, not a browser's broken picture.
+  const [missing, setMissing] = useState<string | null>(null);
   // A computer player (E1): Fluent's robot on a quiet tile, never an initial or an animal that reads as a person's (ui/bot-seats.ts).
   if (bot || isBotSeat(id))
     return (
@@ -49,7 +51,7 @@ export function Avatar({ id, name, size = 34, colour, bot }: { id: string; name:
   // Their face (BACKLOG 600): the page's (one each there) else theirs; their initial only where they chose it.
   const seed = picture != null ? null : look ? look.face(id) : faceSeed(id, face?.face);
   // Two letters where two on the page share the first (the page's look: "Fa", "Fo"), set smaller to fit.
-  const letter = look ? look.initial(id, face?.name ?? name) : (face?.name ?? name).slice(0, 1).toUpperCase();
+  const letter = look ? look.initial(id, face?.name ?? name) : initialOf(face?.name ?? name);
   return (
     <span
       className="type-num relative grid flex-none place-items-center overflow-hidden rounded-[3px] text-[#121018]"
@@ -59,9 +61,9 @@ export function Avatar({ id, name, size = 34, colour, bot }: { id: string; name:
       aria-hidden
     >
       {/* Under a picture, its colour alone while it loads: never a letter that reads as the face. */}
-      {picture != null ? null : seed ? (
+      {picture != null || (seed && missing === seed) ? null : seed ? (
         // eslint-disable-next-line @next/next/no-img-element -- a face drawn here from its seed (a data URL), nothing fetched
-        <img src={faceUri(seed)} alt="" draggable={false} className="absolute inset-0 size-full" />
+        <img src={faceUri(seed)} alt="" draggable={false} onError={() => setMissing(seed)} className="absolute inset-0 size-full" />
       ) : (
         letter
       )}
@@ -103,7 +105,7 @@ export function TinyFace({ id, name, className }: { id: string; name: string; cl
   const face = usePerson(id);
   return (
     <span className={className} style={{ background: colourOf(id, face?.colour) }}>
-      {(face?.name ?? name)[0]?.toUpperCase()}
+      {initialOf(face?.name ?? name)}
     </span>
   );
 }

@@ -4,6 +4,9 @@
 //
 //   node scripts/dev-test/page-here.js --db=rfl_score_walk --port=3158 [--clock=<fake-clock's file>] [--espn=<espn-kept's folder>]
 //        [--root=<another checkout, for what it was before; or a folder with a commit's src and db alone: git archive <commit> src db | tar -x>]
+//        [--kept]   with what a phone keeps between visits (new/kept-reads.tsx), as the signed-in layout has it
+//        [--installed]   with what the app has on a phone's home screen: the script that takes a launch back to where you were (lib/resume-page.ts), what
+//                   remembers it, and the phone's Back (new/app/phone-back.tsx). A page is installed where navigator.standalone is set before it loads
 //   then http://127.0.0.1:3158/league/football/nfl/games, signed in as anywhere (browser.js, BASE=http://127.0.0.1:3158)
 //
 // Also a module, for a check that opens and closes it itself: `const s = await require("./page-here").serve({ port, db }); ... await s.close()` (start node
@@ -61,11 +64,18 @@ const NEXT = {
 
 /** Where the live view's opened from: its own small module since release 5.13, the view itself before. */
 const LIVE = /function SportLivePage/.test(fs.readFileSync(path.join(ROOT, "src/new/sports/live-open.tsx"), "utf8")) ? "live-open" : "live-view";
+/** What keeps a tap till it's sent (since 5.20): the app's layout mounts it, and without it nothing's said or answered in a watch along. */
+const OUTBOX = fs.existsSync(path.join(ROOT, "src/new/outbox.ts"));
+/** What the installed app's layouts mount (--installed). */
+const INSTALLED = args.includes("--installed");
 const ENTRY = `
+  ${OUTBOX ? 'import { OutboxHost } from "@/new/outbox";' : ""}
+  ${INSTALLED ? 'import { PhoneBack } from "@/new/app/phone-back"; import { RememberPage } from "@/new/last-page";' : ""}
   import { createRoot } from "react-dom/client";
   import { Suspense, useEffect, useState } from "react";
   import { usePathname, useSearchParams } from "next/navigation";
   import { QueryProvider } from "@/new/app/query-provider";
+  ${args.includes("--kept") ? 'import { KeptReads } from "@/new/kept-reads";' : "const KeptReads = ({ children }) => children;"}
   import { MotionProvider } from "@/new/ui/motion";
   import { NewShell } from "@/new/shell";
   import { SessionProvider } from "@/new/session";
@@ -139,13 +149,15 @@ const ENTRY = `
     return out ? <Suspense fallback={null}>{out[1](out[0], q)}</Suspense> : me ? children(me) : null;
   }
   createRoot(document.getElementById("root")).render(
-    <QueryProvider><MotionProvider><NewShell><App>{(me) => (
-      <SessionProvider me={me}>
+    <QueryProvider><MotionProvider>${INSTALLED ? "<PhoneBack signedIn={!!globalThis.__ME} />" : ""}<NewShell><App>{(me) => (
+      <SessionProvider me={me}><KeptReads who={me.id} hidden={me.face?.hidden ?? null}>
+        ${OUTBOX ? "<OutboxHost who={me.id} />" : ""}
+        ${INSTALLED ? "<Suspense fallback={null}><RememberPage /></Suspense>" : ""}
         <Suspense fallback={null}><Page /></Suspense>
         <CouchSheets /><WatchingSheets /><ShowOptionsHost /><SportsSheets />
         <Suspense fallback={null}><SportLivePage /></Suspense>
         <StartGameSheets /><QuestionSheets /><PlanSheets /><BingoSheets /><CallSheets /><PollSheets /><EpisodeGifSheets /><TriviaSheets />
-      </SessionProvider>
+      </KeptReads></SessionProvider>
     )}</App></NewShell></MotionProvider></QueryProvider>
   );`;
 
@@ -192,6 +204,7 @@ async function serve({ port = 3158, db } = {}) {
   const [made, app] = [await build(), require("./in-process").app({ whole: true })];
   const asked = [];
   const { auth } = app.load("src/lib/auth.ts");
+  const boot = INSTALLED ? `<script>${app.load("src/lib/resume-page.ts").RESUME_BOOT_SCRIPT}</script>` : "";
   const { readOwnFace } = app.load("src/lib/server/own-face.ts");
   const door = app.load("src/lib/server/way-in.ts");
   /** Who's asking, as the signed-in layout tells the page ((new)/(in)/layout.tsx). */
@@ -231,7 +244,7 @@ async function serve({ port = 3158, db } = {}) {
       const outside = /^\/(signin|start|join|about|terms)\b/.test(at.pathname);
       const wayIn = { me: way, google: false, reset: door.resetBy(), signups: await door.signupMode() };
       r.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
-      r.end(`<!doctype html><html lang="en" class="dark h-full antialiased"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Here</title>${FONTS}<link rel="stylesheet" href="/page.css"><style>:root{--font-archivo:"Archivo"}</style></head><body class="min-h-full flex flex-col bg-background"><div id="root">${me || outside ? "" : "<p data-signed-out>Signed out</p>"}</div><script>globalThis.__ME=${JSON.stringify(me).replace(/</g, "\\u003c")};globalThis.__WAY=${JSON.stringify(wayIn).replace(/</g, "\\u003c")}</script>${me || outside ? '<script src="/page.js"></script>' : ""}</body></html>`);
+      r.end(`<!doctype html><html lang="en" class="dark h-full antialiased"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Here</title>${me ? boot : ""}${FONTS}<link rel="stylesheet" href="/page.css"><style>:root{--font-archivo:"Archivo"}</style></head><body class="min-h-full flex flex-col bg-background"><div id="root">${me || outside ? "" : "<p data-signed-out>Signed out</p>"}</div><script>globalThis.__ME=${JSON.stringify(me).replace(/</g, "\\u003c")};globalThis.__WAY=${JSON.stringify(wayIn).replace(/</g, "\\u003c")}</script>${me || outside ? '<script src="/page.js"></script>' : ""}</body></html>`);
     } catch (e) {
       console.error(`${q.method} ${at.pathname}: ${e.stack ?? e}`);
       if (!r.headersSent) r.writeHead(500, { "content-type": "application/json" });

@@ -1,8 +1,30 @@
 # Caddy on the Oracle server (scripts/server/setup.sh installs Caddy; deploy copies this to /etc/caddy/Caddyfile once the names'
 # DNS points here: Cloudflare, DNS only, grey cloud). Certificates come by themselves from Let's Encrypt (ZeroSSL if that fails).
 # Every request is logged as one JSON line to journald (journalctl -u caddy), kept 30 days: status, duration, size, path.
+# What the page may reach, whatever's in it: its own two folders, ESPN and the rooms; never the app, though it's at the app's address, and never
+# a window of the app's opened from it. The page says the same of itself; this says which folders, which it can't.
+(party) {
+	header Cache-Control "no-cache"
+	header Content-Security-Policy "default-src 'none'; script-src https://www.gameyourshow.com/play/_/; style-src 'unsafe-inline'; font-src https://www.gameyourshow.com/play/_/; img-src https://www.gameyourshow.com/play/a/ data: https://a.espncdn.com; connect-src https://site.api.espn.com https://site.web.api.espn.com https://room.gameyourshow.com wss://room.gameyourshow.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+	header Cross-Origin-Opener-Policy same-origin
+	header X-Content-Type-Options nosniff
+	header X-Frame-Options DENY
+}
 www.gameyourshow.com {
 	encode zstd gzip
+	# The party's rooms (docs/RELEASE-ROOMS.md) are open while /opt/gys/rooms-on is there: /play is the same page with them in it, and so is a
+	# room's four letters at the top of the site (gameyourshow.com/KQRM, no vowels, either case), with the letters typed in. Looked for at every
+	# request, so they're opened and shut in a second; a release without that page has neither.
+	@rooms {
+		path_regexp ^/(play|[B-DF-HJ-NP-RTWXZb-df-hj-np-rtwxz]{4})$
+		expression `file({"root": "/opt/gys", "try_files": ["/rooms-on"]}) && file({"root": "/opt/gys/current", "try_files": ["/play/rooms.html"]})`
+	}
+	handle @rooms {
+		root * /opt/gys/current
+		rewrite * /play/rooms.html
+		import party
+		file_server
+	}
 	# Playing alone (docs/PLAN-guests.md, slice 1): a folder of files in the release (scripts/play/build.js), handed out from here, so
 	# nobody playing ever reaches the app. A release without the folder has no such page, and the app says so as for any other.
 	@play {
@@ -20,7 +42,11 @@ www.gameyourshow.com {
 		# What's in it is named by its contents, and kept for good; the page itself is asked for each time.
 		header /play/_/* Cache-Control "public, max-age=31536000, immutable"
 		header /play/a/* Cache-Control "public, max-age=2592000"
-		header @page Cache-Control "no-cache"
+		@html path /play/index.html /play/rooms.html
+		handle @html {
+			import party
+			file_server
+		}
 		header X-Content-Type-Options nosniff
 		header X-Frame-Options DENY
 		file_server

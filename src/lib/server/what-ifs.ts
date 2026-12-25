@@ -206,10 +206,11 @@ async function next() {
   }, REST_MS).unref();
 }
 
-/** The season as everyone sees it: its own rules, never one couch's copy of them (their own moments are theirs). */
+/** The season as everyone sees it: its own rules, never one couch's copy of them (their own moments are theirs), nor what
+ *  the show sprang partway through (whoever they're shown to may not have got there). */
 async function seasonFor(job: Job): Promise<WhatIfSeason> {
   const season = await whatIfSeason(job.user, job.seasonId, job.couchId);
-  const rules = JSON.parse(JSON.stringify(await stageContext(job.seasonId, null))) as Record<string, unknown>;
+  const rules = JSON.parse(JSON.stringify(await stageContext(job.seasonId, null, 1))) as Record<string, unknown>;
   season.page.ctx = { ...season.page.ctx, ...rules, couch: job.seats };
   return season;
 }

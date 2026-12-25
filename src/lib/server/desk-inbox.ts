@@ -7,6 +7,7 @@ import { SEASON_NAME as seasonName, STRANDED } from "./desk";
 import { lackingUsual, scheduleOf } from "./desk-bot";
 import { castInboxItems } from "./desk-cast-page";
 import { openReports } from "./desk-reports";
+import { returnDoubts } from "./return-doubts";
 import { andList } from "./desk-seats";
 import { deskSeenThrough } from "./guard";
 import { hasSchedule, seasonSchedules, upNext } from "./schedule";
@@ -139,6 +140,19 @@ async function disputes(): Promise<InboxItem[]> {
     .sort((a, b) => b.newest - a.newest)
     .slice(0, 20)
     .map((o) => o.item);
+}
+
+/** Somebody a season's results have leaving twice, or on a show that brings people back doing something after they'd gone, with nothing to say
+ *  they came back (return-doubts.ts): one item an episode, never who. An exit that's waiting is told of with what else is waiting. */
+async function returnsInDoubt(): Promise<InboxItem[]> {
+  return (await returnDoubts()).flatMap((s) =>
+    [...new Set(s.doubts.filter((d) => !d.held).map((d) => d.episode))].slice(0, 5).map((n) => ({
+      kind: "stale" as const,
+      title: `${s.season}, Episode ${n}: a result doesn't fit with who's in the game`,
+      line: "The games leave it out till it's settled · on the episode's page",
+      href: `/desk/season/${s.seasonId}/e/${n}`,
+    }))
+  );
 }
 
 /** The episodes of a show somebody watches or plays that our bot has stopped looking up by itself, with no results from anyone
@@ -275,8 +289,9 @@ async function waiting(): Promise<InboxItem[]> {
 /** Only what needs the admin: the community and its couches handle the rest. Most urgent first. */
 export async function inbox(userId: string, now = new Date()): Promise<Inbox> {
   const usual = await usualSchedule(pool);
-  const [split, fixes, missed, phases, notices, stranded, week, casts, people, reports, lacking] = await Promise.all([
+  const [split, doubts, fixes, missed, phases, notices, stranded, week, casts, people, reports, lacking] = await Promise.all([
     disputes(),
+    returnsInDoubt(),
     uncheckedFixes(),
     missedEpisodes(now),
     phaseStarts(userId),
@@ -288,7 +303,7 @@ export async function inbox(userId: string, now = new Date()): Promise<Inbox> {
     openReports(20),
     lackingUsual(usual),
   ]);
-  const items: InboxItem[] = [...fixes, ...split, ...missed, ...phases];
+  const items: InboxItem[] = [...fixes, ...split, ...doubts, ...missed, ...phases];
   // Something new the couches split on, or that couldn't go in on its own (step 6c part 2).
   for (const n of notices) {
     items.push({ kind: "change", title: `${n.season}: something new in Episode ${n.episode}?`, line: `${n.line ?? "The couches split"} · "${n.note.slice(0, 80)}"`, href: n.rulebookId ? `/desk/rulebook/${n.rulebookId}` : `/desk/season/${n.seasonId}` });

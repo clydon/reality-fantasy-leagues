@@ -49,6 +49,8 @@ export function columns<G extends Told>(all: G[]): G[] {
   const last = new Set([...all].sort((a, b) => b.through - a.through).slice(0, COLS));
   return all.filter((g) => last.has(g));
 }
+/** The episodes our games have counted, as far as you've seen: what the arrows on How Ep 5 went step through. */
+export const nightsOfUs = (all: Pick<GameView, "plays">[], seen: number): number[] => [...new Set(all.flatMap((g) => g.plays.episodes))].filter((n) => n <= seen).sort((a, b) => a - b);
 /** The order down the table, over all our games, on show or not: whoever's alone in first in the most of them (so each game's leader is always near the top,
  *  whoever else is level at the top of a pool), then as a medal table goes, the most 1sts, the most 2nds and so on. Places are counted, and no two games'
  *  numbers are ever added. A game where everybody's level puts nobody ahead. Level on all of it: the first game's place, then you, then by name. */

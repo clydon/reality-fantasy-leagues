@@ -366,11 +366,13 @@ export function RulebookPage({ id }: { id: string }) {
             .map((e) => (
               <div key={e.id} data-edit={e.fromEpisode} className="border-t border-border py-2.5">
                 <b className="block text-row">Episode {e.fromEpisode} · The show changed</b>
+                {e.summary && <small className="block text-detail">{e.summary}</small>}
                 {e.lines.map((l) => (
                   <small key={l} className="block text-detail text-muted-foreground">
                     {l}
                   </small>
                 ))}
+                <small className="block text-detail text-muted-foreground">Only told to people who’ve seen Episode {e.fromEpisode}: anybody further back sees nothing of it</small>
               </div>
             ))}
           {page.held?.changes && <Held upTo={page.held.upTo} line="There’s more after that." onShow={() => setAll(true)} />}
@@ -1291,11 +1293,12 @@ function TwistSheet({ draft, id, onDone, onClose }: { draft: RulebookBlocks; id:
               <Text data="roles" label={q.roles} value={roles.join(", ")} onChange={(v) => set("roles", v.split(",").map((x) => x.trim()))} placeholder="Traitor, Faithful" />
             )}
             {(type === "advantage" || type === "sideTrip") && <Text data="oneIsCalled" label={q.oneIsCalled} value={str(item.oneIsCalled)} onChange={(v) => set("oneIsCalled", v)} placeholder="an idol, a journey" />}
+            {type === "comeback" && item.who === "peopleWhoLeft" && <Text data="place" label={q.place} value={str(item.place)} onChange={(v) => set("place", v.slice(0, 24) || undefined)} placeholder="Redemption Island" />}
             {Object.entries(fields).map(([field, key]) =>
               Array.isArray(key) ? (
                 <Multi key={field} data={field} label={label(key[0])} value={lst<string>(item[field])} options={opts(key[0])} onChange={(v) => set(field, v)} />
               ) : (
-                <Choice key={field} data={field} label={label(key === "comebackWho" || key === "tripWho" ? key : key === "comebackHow" ? "comebackHow" : key)} value={str(item[field])} options={opts(key)} onChange={(v) => { set(field, v); if (field === "gotBy") set("wonAt", v === "wonAt" ? str(item.wonAt) || str(opts("wonAt", draft)[0]?.[0]) : undefined); }} />
+                <Choice key={field} data={field} label={label(key === "comebackWho" || key === "tripWho" ? key : key === "comebackHow" ? "comebackHow" : key)} value={str(item[field])} options={opts(key)} onChange={(v) => { set(field, v); if (type === "comeback" && field === "who" && v !== "peopleWhoLeft") set("place", undefined); if (field === "gotBy") set("wonAt", v === "wonAt" ? str(item.wonAt) || str(opts("wonAt", draft)[0]?.[0]) : undefined); }} />
               )
             )}
             {type === "advantage" && item.gotBy === "wonAt" && <Choice data="wonAt" label={q.wonAt} value={str(item.wonAt)} options={opts("wonAt", draft)} onChange={(v) => set("wonAt", v)} />}
@@ -1490,7 +1493,7 @@ function SaveSheet({ page, lines, onClose, onSave }: { page: DeskRulebook; lines
         {live
           ? kind === "fix"
             ? `Reaches every league that follows it (${reach}), from the premiere: each one's scores are worked out again.`
-            : `Reaches every league that follows it (${reach}) from Episode ${from}. Episodes before it keep their rules and scores.`
+            : `Reaches every league that follows it (${reach}) from Episode ${from}. Episodes before it keep their rules and scores, and only people who’ve seen Episode ${from} are told.`
           : `Saved to the rulebook. Its leagues still play by the show's rules: switch them on and they get it then.`}
       </p>
       <div className="mt-4 flex gap-2">

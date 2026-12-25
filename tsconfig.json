@@ -41,7 +41,5 @@
     ".next-notify/types/**/*.ts",
     ".next-notify/dev/types/**/*.ts"
   ],
-  "exclude": [
-    "node_modules"
-  ]
+  "exclude": ["node_modules", "rooms"]
 }
