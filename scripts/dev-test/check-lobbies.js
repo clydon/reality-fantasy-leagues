@@ -232,6 +232,7 @@ RUN.talk = async (T) => {
   // They'd say so themselves, with pages: enough of them have to.
   for (const p of all.slice(0, 4)) p.send({ k: "start" });
   ok(await there(s.p, "[data-watch-along]", 25_000), "in, with it on");
+  if (await there(s.p, 'button:has-text("Cable")', 12_000)) await tap(s.p, 'button:has-text("Cable")');
   await there(s.p, "[data-ask]", 60_000);
   const shown = t.plays.filter((p) => Date.parse(p.at) < Date.now() - 12_000);
   const last = shown.filter((p) => p.team).slice(-2);
@@ -246,7 +247,7 @@ RUN.talk = async (T) => {
   ok(await there(s.p, '[data-line-of="Nell"]'), "with what somebody here says");
   await looked(s, "the talk");
   await shot(s, "talk");
-  await s.p.locator('[data-line-of="Nell"] button').first().click();
+  await tap(s.p, '[data-line-of="Nell"] button');
   await wait(500);
   await looked(s, "somebody");
   await shot(s, "who");

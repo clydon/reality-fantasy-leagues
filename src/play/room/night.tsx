@@ -272,7 +272,8 @@ export function Column({ g, now, names, lines, unsaid, crowned, hidden, reddit =
   // Nobody's whose words you've hidden, and nobody's who's been taken out.
   const cheers = g.link.s.cheers;
   const cheersOf = (id: string): Cheered | undefined => cheers?.[id]?.filter(([who]) => who === g.link.s.me || (names.has(who) && !names.get(who)!.out && !hidden?.has(who)));
-  const cheered = Object.keys(cheers ?? {}).filter((k) => cheers![k].length).join();
+  // A play with something on it doesn't fold away with the rest: somebody's reaction, or what Reddit said.
+  const cheered = [...Object.keys(cheers ?? {}).filter((k) => cheers![k].length), ...(reddit ? Object.keys(g.link.s.reddit ?? {}) : [])].join();
   const items = useMemo<Item[]>(() => {
     const log = plays.length ? footballLog(plays, g.facts.sides) : [];
     const out: Item[] = [

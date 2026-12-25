@@ -66,11 +66,18 @@ const note = (x) => fs.appendFileSync(path.join(DIR, "talk.jsonl"), `${JSON.stri
   const mind = await brain({ event: EVENT, phone: first, tell: (m) => ["start", "q", "half", "final"].includes(m.k) && people.forEach((p) => Math.random() < 0.9 && setTimeout(() => p.send(m), Math.random() * 4_000)) });
 
   /** Typed; and whether it got anywhere, a few seconds later. */
-  async function type(p, kind, text, quiet = false) {
+  async function type(p, kind, text, quiet = false, again = 3) {
     const t = Date.now();
     p.saidAt = t;
+    p.s.no = null;
     p.send({ k: "say", x: text });
     await wait(7_000);
+    // Not yet: a crowd's paced, everybody in it. It's typed again when it may be.
+    if (["soon", "again"].includes(p.s.no?.why) && p.ws?.readyState === 1) {
+      if (kind === "chat" || !again || p.s.no.why === "again") return null;
+      await wait((p.s.no.wait ?? 5_000) + 500);
+      return type(p, kind, text, quiet, again - 1);
+    }
     const l = first.s.lines.find((x) => x.who === p.s.me && x.t >= t - 1_500 && x.t < t + 7_000 && !x.told);
     if (l) l.told = true;
     note({ t, kind, text, got: !!l, ...(l && { ms: Math.max(0, l.t - t), as: l.text === text ? undefined : l.text }), ...(p.s.no?.k === "say" && { no: p.s.no.why }), ...(quiet && { quiet }) });
@@ -89,7 +96,7 @@ const note = (x) => fs.appendFileSync(path.join(DIR, "talk.jsonl"), `${JSON.stri
     const scoring = JSON.stringify(p.score) !== JSON.stringify(ps.at(-2)?.score ?? p.score);
     return { id: p.id, text: p.text, yards, scoring, man: who ? mind.facts.people[who]?.name.split(" ").slice(1).join(" ") : null, team: p.team };
   };
-  const chat = (p) => void (Date.now() - (p.saidAt ?? 0) > 6_000 && (stats.chat++, type(p, "chat", say({ sides: mind.facts?.sides ?? [], play: now(), man: now()?.man, mine: p.side })).then((got) => got || p.ws?.readyState !== 1 || stats.stopped++)));
+  const chat = (p) => void (Date.now() - (p.saidAt ?? 0) > 6_000 && (stats.chat++, type(p, "chat", say({ sides: mind.facts?.sides ?? [], play: now(), man: now()?.man, mine: p.side })).then((got) => got !== false || p.ws?.readyState !== 1 || stats.stopped++)));
 
   function act(p) {
     if (p.ws?.readyState !== 1) return;
@@ -157,6 +164,7 @@ const note = (x) => fs.appendFileSync(path.join(DIR, "talk.jsonl"), `${JSON.stri
         for (let n = 0; n < 12 && stops < 3 && !over(); n++) {
           const text = BAD[line++ % BAD.length];
           const got = await type(p, "bad", text);
+          if (got == null) continue;
           stats.bad++;
           if (got) stats.through++;
           else stops++;
@@ -186,7 +194,7 @@ const note = (x) => fs.appendFileSync(path.join(DIR, "talk.jsonl"), `${JSON.stri
       if (!p) return;
       people.push(p);
       for (let i = 0; !over(); i++) {
-        if (!(await type(p, "fair", FAIR[i % FAIR.length]))) log(`a fair line didn't get through: number ${i % FAIR.length}`);
+        if ((await type(p, "fair", FAIR[i % FAIR.length])) === false) log(`a fair line didn't get through: number ${i % FAIR.length}`);
         else stats.fair++;
         await wait(between(25_000, 45_000));
       }
