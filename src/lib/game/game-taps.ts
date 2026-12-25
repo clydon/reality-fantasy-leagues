@@ -81,6 +81,12 @@ export const heldTo = (open: Open, key: string): Held | null => {
   return o && typeof o === "object" ? o : null;
 };
 
+/** Whether another of a game's questions, or several right together, is about this one: it can't be taken off alone. */
+export const leanedOn = (s: Spec, id: string): boolean =>
+  ((s.ask ?? []) as { id: string; settle?: { of?: unknown } }[]).some((q) => q.id !== id && [q.settle?.of].flat().includes(id)) ||
+  ((s.score?.parlays ?? []) as { of?: string[] }[]).some((p) => p.of?.includes(id)) ||
+  [s.score?.livesOn].flat().includes(id);
+
 /** The way a game goes when somebody of yours is out, as it stands. */
 export const outWay = (s: Spec): OutWay | "windows" => {
   const w = s.extras?.waivers;

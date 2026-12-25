@@ -121,7 +121,7 @@ export interface GameUndo {
   commissioners: string[];
 }
 
-/** Settings Round 3b (typed undos, rule 6): an episode's lock as it was (backstage-games.ts lockWrite). */
+/** Settings Round 3b (typed undos, rule 6): an episode's lock as it was (game-set.ts applyLock). */
 export interface EpisodeLockUndo {
   type: "episodeLock";
   episodeId: string;
@@ -133,11 +133,12 @@ export interface LockFlags {
   openPastAir: boolean;
 }
 
-/** A Prediction Sheet's questions as they were (backstage-games.ts questionsWrite; written back with the show's ctx). */
+/** A game of questions' own as they were (game-board.ts), by id; `whole`: the questions themselves, so one of its own that was taken off comes back as it was. */
 export interface QuestionsUndo {
   type: "questionList";
   before: string[];
   after: string[];
+  whole?: unknown[];
 }
 
 /** Computer players (computer-players.ts changeBots): one added (it goes), a level (back), or seats taken out (they come back, with

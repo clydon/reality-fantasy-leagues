@@ -25,7 +25,7 @@ const C = require("../../src/lib/game/start-gallery/index.js");
 const StateLogic = require("../../src/lib/game/state-logic.js");
 const { cellsOf, fewOf, mostOf } = jiti("../../src/lib/game/game-board.ts");
 const { SET_NAMES, withSet } = jiti("../../src/lib/game/board-points.ts");
-const { outWay, tapped } = jiti("../../src/lib/game/game-taps.ts");
+const { leanedOn, outWay, tapped } = jiti("../../src/lib/game/game-taps.ts");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-board-saves runs against a local database only");
@@ -67,7 +67,8 @@ function tapsFor(g) {
     else if (key === "span.to" || key === "span.from") for (const v of some(only)) add(key, v, { span: { [key.slice(5)]: v } });
     else if (key === "asked") {
       const ids = g.spec.ask.map((q) => q.id);
-      if (ids.length > 1) add(key, "one fewer", { asked: ids.slice(1) });
+      const off = ids.find((id) => !leanedOn(g.spec, id));
+      if (ids.length > 1 && off) add(key, "one fewer", { asked: ids.filter((id) => id !== off) });
       if (g.offered[0]) add(key, "one more", { asked: [...ids, g.offered[0].id] });
     } else {
       const [change, control] = key.split(".");
@@ -81,10 +82,12 @@ const range = (g, change, control) => { const r = C.reachOf(g.spec, change, cont
 /** What the block says of a game, part for part. */
 const block = (g) => cellsOf(g.spec, g.season, { ...g.facts, strict: g.run.pace === "strict" }).map((c) => [c.id, c.name, c.draw]);
 
-/** What a tap has to put back: the settings, the locks, and what's people's. (When a week closes is the clock's to say, and it's read afresh.) */
+/** What a tap has to put back: the settings, the locks, and what's people's. (When a week closes is the clock's to say, and it's read afresh. A later episode nobody's touched, made while the
+ *  game was to start there, is nothing of anybody's; nor is `swapEvery`, an older name for something else in the settings.) */
+const touched = (e) => Object.keys(e.lineups ?? {}).length || (e.picks ?? []).length || (e.events ?? []).length || (e.scoringEvents ?? []).length || e.lineupsLocked || e.openPastAir;
 const theirs = (s, claims) => ({
-  settings: s.settings,
-  episodes: s.episodes.map(({ id, lineups, captains, picks, lineupsLocked, openPastAir }) => ({ id, lineups, captains, picks, lineupsLocked: !!lineupsLocked, openPastAir: !!openPastAir })),
+  settings: { ...s.settings, swapEvery: null },
+  episodes: s.episodes.filter(touched).map(({ id, lineups, captains, picks, lineupsLocked, openPastAir }) => ({ id, lineups, captains, picks, lineupsLocked: !!lineupsLocked, openPastAir: !!openPastAir })),
   weeks: (s.midSeason?.waivers?.periods ?? []).map(({ processAt: _p, closesAt: _c, ...p }) => p),
   teams: s.castaways.map((c) => [c.id, c.ownerIds, c.status]),
   claims,
@@ -147,14 +150,15 @@ async function main() {
         if (r.status !== 200) continue;
         const now = r.body.board;
         check(same(block({ ...first, ...drawn }), block(now)), `${what}: drawn as it's tapped, answered as something else`, differ(block({ ...first, ...drawn }), block(now)).join(" | "));
-        check(now.run.pace === drawn.run.pace && now.run.hidden === drawn.run.hidden && now.run.lock?.state === drawn.run.lock?.state, `${what}: how it's run`, JSON.stringify([now.run, drawn.run]));
+        // (Where it starts decides which one's on, and whether there's a lock to say anything of: the answer's to say.)
+        check(now.run.pace === drawn.run.pace && now.run.hidden === drawn.run.hidden && (t.key === "span.from" || now.run.lock?.state === drawn.run.lock?.state), `${what}: how it's run`, JSON.stringify([now.run, drawn.run]));
         const kept = await stored(g.leagueId);
         const moved = differ(table, tableOf(kept));
         check(!moved.length, `${what}: somebody's points in what's been played moved`, moved.join(" | "));
         const said = await lines(batch);
         if (r.body.batch === null) {
           // It was so already: nothing's different, and nothing says it is.
-          check(!said.length && same(was.settings, kept.settings), `${what}: nothing said, and something's different`, differ(was.settings, kept.settings).join(" | "));
+          check(!said.length && same({ ...was.settings, swapEvery: null }, { ...kept.settings, swapEvery: null }), `${what}: nothing said, and something's different`, differ(was.settings, kept.settings).join(" | "));
           continue;
         }
         done++;
@@ -182,7 +186,7 @@ async function main() {
         const r = await runs.tap(g.leagueId, [tap]);
         check(r.status >= 400 && r.status < 500, `${g.id}: ${JSON.stringify(tap)} isn't something it can be changed to`, `${r.status}`);
       }
-      check(same((await stored(g.leagueId)).settings, was.settings), `${g.id}: refused, and something changed`, differ(was.settings, (await stored(g.leagueId)).settings).join(" | "));
+      check(same(theirs(await stored(g.leagueId)).settings, theirs(was).settings), `${g.id}: refused, and something changed`, differ(was.settings, (await stored(g.leagueId)).settings).join(" | "));
     }
     if (show && (!only.length || only.includes("W1"))) await whose(list.find((g) => g.id === "W1"), { as, stored, lines, world });
   } finally {

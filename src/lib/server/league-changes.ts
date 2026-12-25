@@ -10,7 +10,7 @@ import { withdrawResults } from "./community-results";
 import { requireCouch } from "./couches";
 import { anyLockedDown } from "./backstage-games";
 import { settingsBack } from "./game-kept";
-import { FROZEN, FROZEN_FIELDS, setLockFlags, setQuestions } from "./game-set";
+import { FROZEN, FROZEN_FIELDS, questionsBack, setLockFlags } from "./game-set";
 import { botsIn, removeProblem, restoreBots, restoreProblem } from "@/lib/game/computer-players";
 import { pool, withLeagueLock, HttpError } from "./db";
 import { deletedHere, restoreGame } from "./end-game";
@@ -303,7 +303,7 @@ export async function undoBatch(user: SessionUser, seasonId: string, couchId: st
       } else if (undo.type === "questionList") {
         const now = (StateLogic.gameOf(s)?.ask ?? []).map((q: { id: string }) => q.id);
         if (now.join() !== undo.after.join()) throw new HttpError(409, "Its questions have changed since");
-        await setQuestions(s, r.league_id, seasonId, undo.before);
+        await questionsBack(s, r.league_id, seasonId, undo);
       } else if (undo.type === "bot") {
         if (undo.action === "add") {
           const problem = removeProblem(s);

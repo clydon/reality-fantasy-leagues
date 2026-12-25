@@ -31,7 +31,7 @@ import { requireCouch } from "./couches";
 import { HttpError, pool, withLeagueLock } from "./db";
 import { settingsBack, settle, stands, type KeptUndo } from "./game-kept";
 import { pointsGlance } from "./game-points";
-import { applyLock, applyOut, applyPace, applySettings, applyWaiver, FROZEN, hasLineup, hoursNow, lockOf, joinSet, placed, setLockFlags, setQuestions, sheetQuestions, spanOf, type GameSpan, type SetWith } from "./game-set";
+import { applyLock, applyOut, applyPace, applySettings, applyWaiver, FROZEN, hasLineup, hoursNow, lockOf, joinSet, placed, questionsBack, setLockFlags, setQuestions, sheetQuestions, spanOf, type GameSpan, type SetWith } from "./game-set";
 import { EVERYTHING, seenThrough } from "./guard";
 import { leagueStates } from "./league-states";
 import { voteTallies } from "./moment-votes";
@@ -489,6 +489,8 @@ export async function saveBoard(user: SessionUser, seasonId: string, couchId: st
   const sport = !!header?.sportsLeague;
   const words = { ...showWords(header?.show.terms), names: header?.gameNames ?? null };
   let logs = false;
+  /** Its questions as they were when the sheet was opened. */
+  let whole: Spec[] = [];
   await withLeagueLock(leagueId, async (s, client) => {
     const phases = await leaguePhases(client, leagueId, seasonId);
     const sent = await earlier(client, leagueId, user.id, batch);
@@ -496,6 +498,7 @@ export async function saveBoard(user: SessionUser, seasonId: string, couchId: st
     const all = lastOfEach([...sent.taps, ...taps], (t) => t);
     const before = copyJson(s.settings) as unknown as Record<string, unknown>;
     const asked = questionIds(s);
+    whole = structuredClone((StateLogic.gameOf(s) as unknown as Spec).ask ?? []);
     const stood = stands(s);
     let lock: EpisodeLockUndo | null = null;
     for (const t of all) {
@@ -519,13 +522,16 @@ export async function saveBoard(user: SessionUser, seasonId: string, couchId: st
       settings: settingsDiff(before, s.settings as unknown as Record<string, unknown>),
       kept,
       lock,
-      asked: same(asked, now) ? null : { before: asked, after: now },
+      asked: same(asked, now) ? null : { before: asked, after: now, whole },
       say: (fields, was) => settingsSaid(fields, was, StateLogic.gameOf(s) as unknown as Spec, { part: words.episode.toLowerCase(), sport, phase }),
       lockSays: (u) => `${epName(words, s.episodes.find((e) => e.id === u.episodeId)?.number ?? 0)} ${u.after.lineupsLocked ? "shut" : u.after.openPastAir ? "open to everybody" : "back on the game’s own rule"}`,
     });
   });
   // Read again from the start, in a request's own store: what's answered is what was written.
-  return { board: await inRequest(() => gameBoard(user, seasonId, couchId, leagueId, providers)), batch: logs ? batch : null };
+  const board = await inRequest(() => gameBoard(user, seasonId, couchId, leagueId, providers));
+  // One of its own questions that's been taken off is still there to put on again, for as long as the sheet's open.
+  const has = new Set([...((board.spec.ask ?? []) as { id: string }[]), ...board.offered].map((q) => q.id));
+  return { board: { ...board, offered: [...whole.filter((q) => !has.has(q.id) && q.answer !== "ticket"), ...board.offered] }, batch: logs ? batch : null };
 }
 
 /** One tap, done; and what puts the episode's lock back, where it was that. */
@@ -574,7 +580,7 @@ async function takeBack(client: PoolClient, leagueId: string, seasonId: string, 
   } else if (u.type === "episodeLock") {
     const ep = s.episodes.find((e) => e.id === u.episodeId);
     if (ep) setLockFlags(ep, u.before);
-  } else if (u.type === "questionList") await setQuestions(s, leagueId, seasonId, u.before);
+  } else if (u.type === "questionList") await questionsBack(s, leagueId, seasonId, u);
 }
 interface Logged {
   userId: string;
@@ -585,13 +591,16 @@ interface Logged {
   settings: { before: Record<string, unknown>; after: Record<string, unknown> } | null;
   kept: KeptUndo | undefined;
   lock: EpisodeLockUndo | null;
-  asked: { before: string[]; after: string[] } | null;
+  asked: { before: string[]; after: string[]; whole: unknown[] } | null;
   say: (fields: Record<string, unknown>, was: Record<string, unknown>) => string;
   lockSays: (u: EpisodeLockUndo) => string;
 }
 /** The sheet's line in Recent changes, in this write's own transaction: what's different from before it was opened, in place of what it said last time, so it's one line and its Undo takes all of
  *  it back. False when it's all as it was: no line. */
-async function logged(client: PoolClient, leagueId: string, s: LeagueState, { userId, batch, taps, settings, kept, lock, asked, say, lockSays }: Logged): Promise<boolean> {
+async function logged(client: PoolClient, leagueId: string, s: LeagueState, { userId, batch, taps, settings: all, kept, lock, asked, say, lockSays }: Logged): Promise<boolean> {
+  // (Its questions are a setting too where a game keeps them as one: said, and put back, once.)
+  const less = (v: Record<string, unknown>) => Object.fromEntries(Object.entries(v).filter(([k]) => !(asked && k === "questions")));
+  const settings = all && Object.keys(less(all.after)).length ? { before: less(all.before), after: less(all.after) } : null;
   const undos: ChangeUndo[] = [...(settings ? [{ type: "settingsSet" as const, ...settings, ...(kept ? { kept } : {}) }] : []), ...(lock ? [lock] : []), ...(asked ? [{ type: "questionList" as const, ...asked }] : [])];
   const text = [settings && say(settings.after, settings.before), lock && lockSays(lock), asked && `Asks ${asked.after.length} ${asked.after.length === 1 ? "question" : "questions"}`].filter(Boolean).join(", ");
   await client.query("DELETE FROM league_changes WHERE batch = $1", [batch]);

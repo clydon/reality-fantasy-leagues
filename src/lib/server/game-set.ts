@@ -7,7 +7,7 @@ import { questionChoices } from "@/lib/game/question-choices";
 import type { LeagueState } from "@/lib/game/types";
 import { contextOf, leagueBook } from "./answers";
 import { endedThrough } from "./calls";
-import type { EpisodeLockUndo, LockFlags } from "./change-log";
+import type { EpisodeLockUndo, LockFlags, QuestionsUndo } from "./change-log";
 import { HttpError } from "./db";
 import { refused } from "./game-writes";
 import { settleIn, type SeasonPhase } from "./phase-starts";
@@ -212,6 +212,14 @@ export async function setQuestions(s: LeagueState, leagueId: string, seasonId: s
   if (!ask.length) throw new HttpError(400, "A game of questions asks at least one");
   refused(StateLogic.setGame(s, { ...StateLogic.gameOf(s), ask }, { ctx }), 409);
   return ask.map((q) => q.id);
+}
+
+/** And exactly as they were: an Undo's (change-log.ts QuestionsUndo). Lines from before the questions themselves were kept have only their ids. */
+export async function questionsBack(s: LeagueState, leagueId: string, seasonId: string, { before, whole }: Pick<QuestionsUndo, "before" | "whole">): Promise<void> {
+  if (!whole) return void (await setQuestions(s, leagueId, seasonId, before));
+  if (spanOf(s, (await seasonSchedules([seasonId])).get(seasonId), []).started) throw new HttpError(409, "Its questions are set: the game has started, and answers are in");
+  const { ctx } = await sheetQuestions(s, leagueId, seasonId);
+  refused(StateLogic.setGame(s, { ...StateLogic.gameOf(s), ask: whole as Question[] }, { ctx }), 409);
 }
 
 // ---------- the rest, by its field ----------

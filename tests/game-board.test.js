@@ -12,7 +12,7 @@ const { cellsOf, fewOf, mostOf, packed, saidOf, kindOf, winOf } = jiti("../src/l
 const { SET_NAMES, withSet } = jiti("../src/lib/game/board-points.ts");
 const { SAY, OPENS, EXTRAS, ASK_KINDS, RUN, PICTURED, RARER, advancedOf, opensIn, canChange, extrasOf, leverKey, leversOf, sayOf, optionOf, pictured, usualOf, valueOf } = jiti("../src/lib/game/game-levers.ts");
 const { whyOf, whyPart } = jiti("../src/lib/game/game-why.ts");
-const { heldTo, isOpen, lastOfEach, outWay, tapOn, tapped } = jiti("../src/lib/game/game-taps.ts");
+const { heldTo, isOpen, lastOfEach, leanedOn, outWay, tapOn, tapped } = jiti("../src/lib/game/game-taps.ts");
 const { statPoints } = jiti("../src/lib/sports/points-glance.ts");
 const C = require("../src/lib/game/start-gallery/index.js");
 const SP = require("../src/lib/game/start-gallery/sports.js");
@@ -353,6 +353,14 @@ test("lasting longest, and the first out scores most, aren't said the same", () 
 });
 
 // ---------- which taps count ----------
+
+test("a question another's about, or a ticket or a parlay, isn't one to take off alone", () => {
+  const on = (id) => { const s = base(id).spec; return s.ask.filter((q) => leanedOn(s, q.id)).map((q) => q.id); };
+  assert.deepEqual(on("sheet"), []);
+  assert.deepEqual(on("bank"), ["boot", "imm", "idol"], "its ticket is made of them");
+  const parlay = base("sheet", { put: "parlay" }).spec;
+  assert.deepEqual(parlay.ask.filter((q) => leanedOn(parlay, q.id)).map((q) => q.id), parlay.score.parlays[0].of);
+});
 
 test("of a sheet's taps the last on each thing counts, and whatever's put in or taken out, in its order", () => {
   const n = (v) => ({ set: ["size", "n", v] });

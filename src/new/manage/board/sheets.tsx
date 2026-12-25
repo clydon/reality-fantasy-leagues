@@ -8,7 +8,7 @@ import * as C from "@/lib/game/start-gallery/index.js";
 import type { PageFacts } from "@/lib/game/start-gallery/index.js";
 import { askOf, endOf, startOf, winOf, type BoardAsk, type BoardFacts, type BoardSeason, type Spec } from "@/lib/game/game-board";
 import { ASK_KINDS, inWords, RARER } from "@/lib/game/game-levers";
-import { heldTo, isOpen, outWay, type BoardRun, type BoardState, type Edge, type LockState, type Open, type OutWay, type Tap } from "@/lib/game/game-taps";
+import { heldTo, isOpen, leanedOn, outWay, type BoardRun, type BoardState, type Edge, type LockState, type Open, type OutWay, type Tap } from "@/lib/game/game-taps";
 import { whyOf } from "@/lib/game/game-why";
 import { Switch } from "../../settings/controls";
 import { AnswerArt, Line, OutArt, WinArt } from "./block";
@@ -100,8 +100,8 @@ export function Questions({ b, pg, open, tap, at, onAt }: Part & { at: number | 
             </>
           );
           if (!picks) return <div key={q.id} className={row}>{inside}</div>;
-          // It always asks something: the last one on stays.
-          const last = on && ids.length === 1;
+          // It always asks something, so the last one on stays; so does one that another's about.
+          const last = on && (ids.length === 1 || leanedOn(s, q.id));
           return (
             <button key={q.id} type="button" role="switch" aria-checked={on} data-ask={q.id} disabled={last} onClick={() => tap({ asked: on ? ids.filter((x) => x !== q.id) : [...ids, q.id] })} className={`nd-press ${row}`}>
               {inside}
