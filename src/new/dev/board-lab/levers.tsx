@@ -10,7 +10,7 @@ import { Fragment, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, Check, ChevronDown, Lock, Minus, Pencil, Plus, Tv, EyeOff } from "lucide-react";
 import * as C from "@/lib/game/start-gallery/index.js";
 import type { PageFacts } from "@/lib/game/start-gallery/index.js";
-import { Owned, Versus, winOf, type Season, type Spec } from "./board";
+import { Owned, SETS, Versus, winOf, type Season, type Spec } from "./board";
 import { Heart, Icon, Num, Over, Pick, Tick, You } from "./kit";
 import { Back, Long, PeopleSheet, Questions, TakeOut } from "./sheets";
 
@@ -320,7 +320,7 @@ export function Levers({ id, s, pg, se, art, fixed, onSet, onChange, onSpec, sub
   const [one, setOne] = useState<number | "add" | null>(at);
   const still = fixed("size.n") && fixed("questions");
   const out = !still && TAKES_OUT[id];
-  const title = id === "asks" ? (one === "add" ? "Another question" : typeof one === "number" ? "This question" : s.score?.bank ? "The chips" : "The questions") : id === "people" ? "Who’s in" : id === "points" && pg.sport ? "Fantasy points" : titleOf(id);
+  const title = id === "asks" ? (one === "add" ? "Another question" : typeof one === "number" ? "This question" : s.score?.bank ? "The chips" : "The questions") : id === "people" ? "Who’s in" : id === "points" ? "Fantasy points" : titleOf(id);
   return (
     <Over title={one !== null ? <Back onClick={() => setOne(null)}>{title}</Back> : title} h="auto" done sub={sub}>
       <div className="max-h-[70dvh]">
@@ -340,8 +340,9 @@ export function Levers({ id, s, pg, se, art, fixed, onSet, onChange, onSpec, sub
           </div>
         )}
         {id === "season" && !still && <Long s={s} pg={pg} se={se} set={onSpec} />}
+        {id === "points" && !pg.sport && <div className="-mt-2 mb-2"><Sets on={s.lab?.set ?? "show"} onPick={(v) => onSpec((x) => ({ ...x, lab: { ...x.lab, set: v } }))} /><Worth sport={false} zero={s.lab?.set === "nominus"} /></div>}
         {open.length > 0 && one === null && <div className="overflow-hidden rounded-[4px] bg-card">{open.map((x) => <Lever key={`${x.change}.${x.c.id}`} alone={open.length === 1} s={s} pg={pg} change={x.change} c={x.c} moved={moved.has(`${x.change}.${x.c.id}`)} onSet={(v) => ((tapped.current = `${x.change}.${x.c.id}`), onSet(x.change, x.c.id, v))} />)}</div>}
-        {id === "points" && pg.sport && <Worth />}
+        {id === "points" && pg.sport && <Worth sport />}
         {id === "asks" && !still && s.score?.bank && one === null && <div className="mt-2"><Questions s={s} pg={pg} set={onSpec} one={one} setOne={setOne} /></div>}
         {out && s && <TakeOut onClick={() => onSpec((x) => out.reduce((y, ch) => (C.changeById(ch) as unknown as { on: (s: Spec, pg: PageFacts) => boolean }).on(y, pg) ? C.dropChange(y, ch, pg) : y, x))} />}
         {shut.length > 0 && one === null && <div className="mt-2 overflow-hidden rounded-[4px] bg-background/45"><b className="type-label block px-3.5 pt-3 text-muted-foreground">Already set</b>{shut.map((x) => <Lever key={`${x.change}.${x.c.id}`} s={s} pg={pg} change={x.change} c={x.c} fixed onSet={() => {}} />)}</div>}
@@ -350,18 +351,34 @@ export function Levers({ id, s, pg, se, art, fixed, onSet, onChange, onSpec, sub
   );
 }
 
-/** What each thing's worth in football, the few that matter most, and the rest a tap away (the Scoring page). */
-const Worth = () => (
+/** Which points a show's game is on, by name (the Scoring page has these already): the show's own, none that take away, one somebody saved, or yours. */
+const Sets = ({ on, onPick }: { on: string; onPick: (v: string) => void }) => (
+  <div className="mt-2 grid grid-cols-2 gap-1.5">
+    {(["show", "nominus", "saved"] as const).map((v) => (
+      <button key={v} type="button" data-points-set={v} aria-pressed={on === v} onClick={() => onPick(v)} className={`nd-press flex min-h-[52px] items-center justify-center rounded-[3px] px-2 text-center text-row font-bold leading-tight ${on === v ? LIT : "bg-foreground/[.06]"}`}>{SETS[v]}</button>
+    ))}
+    <button type="button" data-points-set="own" aria-pressed={on === "own"} onClick={() => onPick("own")} className={`nd-press flex min-h-[52px] items-center justify-center gap-2 rounded-[3px] px-2 text-row font-bold ${on === "own" ? LIT : "bg-foreground/[.06]"}`}><Pencil className="size-4" strokeWidth={2.5} aria-hidden />Your own</button>
+  </div>
+);
+const TOP = {
+  sport: [["+6", "Touchdown"], ["+4", "Passing TD"], ["+1", "10 yards"], ["+1", "25 passing"], ["−2", "Fumble lost"], ["−1", "Interception"]],
+  show: [["+3.5", "Wins immunity"], ["+2.5", "Plays an idol"], ["+2", "Tribe wins"], ["+1", "Finds an idol"], ["−1", "A vote against"], ["−2", "Voted out"]],
+};
+/** What each thing's worth, the few that matter most, and the rest a tap away (the Scoring page). */
+const Worth = ({ sport, zero = false }: { sport: boolean; zero?: boolean }) => (
   <div className="mt-2 overflow-hidden rounded-[4px] bg-card">
     <div className="grid grid-cols-3 gap-px bg-border">
-      {([["+6", "Touchdown"], ["+4", "Passing TD"], ["+1", "10 yards"], ["+1", "25 passing"], ["−2", "Fumble lost"], ["−1", "Interception"]] as const).map(([n, w]) => (
-        <span key={w} className="flex flex-col items-center gap-1 bg-card px-1 pb-2.5 pt-3 text-center">
-          <Num size={28} className={n.startsWith("+") ? "" : "text-live"}>{n}</Num>
-          <span className="text-detail font-semibold leading-tight text-muted-foreground">{w}</span>
-        </span>
-      ))}
+      {TOP[sport ? "sport" : "show"].map(([n, w]) => {
+        const off = n.startsWith("−");
+        return (
+          <span key={w} className="flex flex-col items-center gap-1 bg-card px-1 pb-2.5 pt-3 text-center">
+            <Num size={28} className={!off ? "" : zero ? "text-muted-foreground" : "text-live"}>{off && zero ? "0" : n}</Num>
+            <span className="text-detail font-semibold leading-tight text-muted-foreground">{w}</span>
+          </span>
+        );
+      })}
     </div>
-    <button type="button" className="nd-press flex min-h-12 w-full items-center gap-2 border-t border-border px-3.5 text-left text-row font-bold"><span className="flex-1">All 25</span><ArrowRight className="size-5 text-muted-foreground" aria-hidden /></button>
+    <button type="button" className="nd-press flex min-h-12 w-full items-center gap-2 border-t border-border px-3.5 text-left text-row font-bold"><span className="flex-1">{sport ? "All 25" : "All 28"}</span><ArrowRight className="size-5 text-muted-foreground" aria-hidden /></button>
   </div>
 );
 

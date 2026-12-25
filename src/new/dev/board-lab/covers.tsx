@@ -45,7 +45,8 @@ export const GAMES: Record<"sport" | "show", { groups: [string, string][]; games
     groups: [["quick", "Quick"], ["team", "Pick people"], ["bets", "Bets"], ["twist", "Twists"]],
     games: [
       { id: "out", name: "Who’s going home", line: "Pick one", group: "quick", mins: "10 sec", steps: ["Pick one", "Watch", "Right scores"] },
-      { id: "draft", name: "Draft", line: "3 people each", group: "team", mins: "5 min", steps: ["Take turns", "They score", "Most points wins"] },
+      { id: "draft", name: "Fantasy draft", line: "3 people each", group: "team", mins: "5 min", steps: ["Take turns", "Fantasy points", "Most points wins"] },
+      { id: "few", name: "Pick a few", line: "Fantasy points", group: "team", mins: "1 min", steps: ["Pick any 3", "Fantasy points", "Most points wins"] },
       { id: "three", name: "Three guesses", line: "About tonight", group: "quick", mins: "1 min", steps: ["Tap three", "Watch", "Most right wins"] },
       { id: "traitors", name: "Secret traitors", line: "Two have a secret", group: "twist", mins: "5 min", steps: ["Two get a secret", "Everyone drafts", "Find them"] },
       { id: "bets", name: "Betting pool", line: "200 chips each", group: "bets", mins: "2 min", steps: ["200 chips", "Bet what you like", "Most chips wins"] },
@@ -99,7 +100,7 @@ export function Cover({ id: kind, k = 1, n, from = 0 }: { id: string; k?: number
             <span key={i} className="relative min-w-0 flex-1" style={{ height: `${h}%` }}>
               <Pick i={i} w="100%" h="100%" className="!rounded-none" />
               <span className="absolute left-1 top-1"><You who={w} size={z(22)} /></span>
-              {sport && <b className="type-num absolute inset-x-0 bottom-0 bg-background/85 py-[3px] text-center leading-none" style={{ fontSize: z(16) }}>{["18.4", "24.1", "12.6"][[1, 0, 2].indexOf(i)]}</b>}
+              <b className="type-num absolute inset-x-0 bottom-0 bg-background/85 py-[3px] text-center leading-none" style={{ fontSize: z(16) }}>{(sport ? ["18.4", "24.1", "12.6"] : ["6.5", "9", "4.5"])[[1, 0, 2].indexOf(i)]}</b>
             </span>
           ))}
         </span>

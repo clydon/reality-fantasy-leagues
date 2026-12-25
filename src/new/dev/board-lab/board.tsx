@@ -499,6 +499,7 @@ export const Owned = ({ shared, size = 44 }: { shared: boolean; size?: number })
   </span>
 );
 
+export const SETS: Record<string, string> = { show: "Survivor’s own", nominus: "No negatives", saved: "Couch rules", own: "Your own" };
 /** Fantasy football's three ways, by what a catch is worth, and your own once any number's been changed; null where the sport has no such thing. */
 export const FANTASY = (s: Spec): string | null => {
   const p = s.score?.points ?? {};
@@ -516,15 +517,16 @@ function Points({ sport, s }: { sport: boolean; s: Spec }) {
         <span className="flex items-center text-row font-bold">A touchdown<Mark /></span>
       </div>
     );
-  const kind = sport ? FANTASY(s) : null;
+  // A show's go by the name of whichever points it's on (the Scoring page's sets: the show's own, no negative points, or one saved with a name).
+  const kind = sport ? FANTASY(s) : SETS[s.lab?.set ?? "show"];
   const short = (l: string) => l.replace(/^Tribe won.*$/i, "Tribe win").replace(/^Won the /, "").replace(/ challenge$/, "").replace(/^Got an? /, "").replace(/^Played an idol.*$/, "Idol played").replace(/^Idol or advantage$/i, "Idol");
   const rows: [string, string, boolean][] = sport
     ? [["+6", "Touchdown", true], ["+4", "Pass TD", true], [s.score.points?.REC ? `+${s.score.points.REC}` : "+1", s.score.points?.REC ? "Catch" : "10 yards", true], ["−2", "Fumble", false]]
-    : [...world.top.slice(0, 3).map((t) => [`+${t.points}`, short(t.label), true] as [string, string, boolean]), ["−1", "A vote", false]];
+    : [...world.top.slice(0, 3).map((t) => [`+${t.points}`, short(t.label), true] as [string, string, boolean]), [s.lab?.set === "nominus" ? "0" : "−1", "A vote", false]];
   const all = sport ? 25 : world.things;
   return (
     <>
-    {sport && (
+    {(
       <div className="flex items-baseline justify-between px-3.5 pt-2.5">
         <b className="type-label text-muted-foreground">Fantasy points</b>
         {kind && <b data-kind-of-points className="flex items-center text-row font-bold">{kind}<Mark /></b>}

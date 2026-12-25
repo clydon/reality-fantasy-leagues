@@ -32,7 +32,7 @@ type Range = { groups: [string, string][]; kinds: Kind[] };
 /** How often a kind wants something of you, in a word: what decides it for somebody who forgets, and for somebody who can't get enough. */
 const oftenOf = (effort = "", len = "") => (/^nothing/i.test(effort) ? "Never" : /just watch|^once|^1 guess, /i.test(effort) ? "Once" : /tonight|1 game|1 episode/i.test(len) ? "Tonight" : "Weekly");
 /** The ones people reach for first; the rest follow by group. */
-const FIRST = ["outlast", "fantasy", "pool", "sheet", "bank", "traitors", "h2h", "seasonpred", "lives", "bestball", "coop", "cap", "guillotine", "hat", "auction", "bounty", "teams", "race", "confidence", "majority"];
+const FIRST = ["fantasy", "outlast", "draft", "pool", "sheet", "few", "bank", "traitors", "h2h", "seasonpred", "lives", "bestball", "coop", "cap", "guillotine", "hat", "auction", "bounty", "teams", "race", "confidence", "majority"];
 
 const LINES: Record<string, string> = {
   "sp-league": "Head to head", "sp-points": "Fantasy points", "sp-bestball": "No lineup to set", "sp-cats": "Win the most stats", "sp-roto": "Ranked in every stat", "sp-guillotine": "Lowest is out", "sp-keeper": "Keep your stars", "sp-auction": "Bid for players",
@@ -60,12 +60,14 @@ export function kindsFor(sport: boolean, len: string): Range {
   const state = new Map(C.galleryFor(SHOW_PG).map((x: any) => [x.id, x.state]));
   const groups = Menu.kindGroups({ bases: C.BASES as any, state: (id: string) => state.get(id) as any });
   const kinds = groups.flatMap((g: any) => g.bases.map((b: any) => ({ id: b.id, name: NAMES[b.id] ?? Menu.wayName(b.id) ?? b.name, line: WORDS[b.id] ?? (Menu as any).KIND_LINES[b.id] ?? b.plain, often: oftenOf(b.effort, b.len), group: g.id, cover: b.id === "parlay" ? "both" : b.id, n: b.spec?.score?.bank?.start })));
+  // The same two a sport has, for a season as for a night (the user, 2026-12-25: "retitle pick a few for shows to be fantasy draft too").
+  kinds.push({ id: "draft", name: "Fantasy draft", line: "3 people each", often: "Once", group: "team", cover: "draft" }, { id: "few", name: "Pick a few", line: "Fantasy points", often: "Once", group: "team", cover: "few" });
   const at = (k: Kind) => (FIRST.includes(k.id) ? FIRST.indexOf(k.id) : 99);
   return { groups: groups.map((g: any) => [g.id, g.name] as [string, string]), kinds: [...kinds].sort((a, b) => at(a) - at(b)) };
 }
 
 /** What one-night kinds are made of, in the catalogue. */
-const NIGHTS: Record<string, string> = { out: "calls", draft: "bestball", three: "sheet", own: "sheet", host: "sheet", bets: "bank", ou: "overunder" };
+const NIGHTS: Record<string, string> = { out: "calls", draft: "bestball", few: "bestball", three: "sheet", own: "sheet", host: "sheet", bets: "bank", ou: "overunder" };
 export function gameOf(k: Kind, sport: boolean, len: string): LabGame {
   const se: Season = sport ? NFL : SHOW;
   const one = len === "one" || len === "game" || (len === "week" && k.id !== "sp-pickem");
@@ -74,7 +76,7 @@ export function gameOf(k: Kind, sport: boolean, len: string): LabGame {
     // (Pick a few adds up, as it will: anybody's any three, on fantasy points.)
     const few = k.id === "sp-pick-a-few";
     const s: Spec = sport ? { ...(SP as any).sportSpec((SP as any).sportBase(few ? "sp-game-draft" : k.id), "football/nfl"), ...(few ? { get: { by: "draft", each: 3, order: "blind", own: "shared" } } : {}) } : C.baseSpec(C.baseById(NIGHTS[k.id] ?? k.id)!, span, SHOW_PG);
-    return { ...s, span, ...(k.id === "draft" ? { get: { ...s.get, each: 3, order: "snake", own: "exclusive" }, count: { all: true } } : {}) };
+    return { ...s, span, ...(k.id === "draft" || k.id === "few" ? { get: { ...s.get, each: 3, ...(k.id === "few" ? { order: "blind", own: "shared" } : { order: "snake", own: "exclusive" }) }, count: { all: true } } : {}) };
   };
   return { id: k.id, name: k.name, sport, se, pg: sport ? NFL_PG : SHOW_PG, spec };
 }
@@ -88,7 +90,7 @@ export function stepsOf(s: Spec, sport = false): string[] {
   const each = s.get?.each ?? 1;
   const once = s.span?.from === s.span?.to;
   const first =
-    k === "draft" && sport && s.get.own === "shared" ? `Pick any ${each}`
+    k === "draft" && s.get.own === "shared" && !s.get.budget ? `Pick any ${each}`
     : k === "draft" ? `${s.get.budget ? (s.get.order === "auction" ? "Bid for" : "Buy") : s.get.order === "draw" ? "Get dealt" : s.get.order === "blind" ? "Pick" : "Draft"} ${each}`
     : k === "pick" ? `Pick ${each}${once ? "" : " a week"}`
     : k === "squares" ? "Take squares"
@@ -97,7 +99,7 @@ export function stepsOf(s: Spec, sport = false): string[] {
   const st = s.score ?? {};
   const then =
     s.count?.start && s.count.start < each ? `Play ${s.count.start}` : s.count?.best && s.count.best < each ? `Best ${s.count.best} count`
-    : st.bank ? "Bet on them" : st.lives ? "Miss, lose a life" : st.roles ? "Find the traitor" : st.by === "place" ? "They stay in" : st.by === "stats" ? (Object.keys(st.points ?? {}).length > 2 ? "Fantasy points" : "Touchdowns") : k === "draft" ? "They score" : "Watch";
+    : st.bank ? "Bet on them" : st.lives ? "Miss, lose a life" : st.roles ? "Find the traitor" : st.by === "place" ? "They stay in" : st.by === "stats" ? (Object.keys(st.points ?? {}).length > 2 ? "Fantasy points" : "Touchdowns") : k === "draft" ? "Fantasy points" : "Watch";
   const won = winOf(s).name;
   const win = s.rank?.by === "matchups" ? "Beat a friend" : s.rank?.by === "coop" ? "Beat the show" : s.rank?.cut ? "Don’t be last" : /^Most (points|chips)$/.test(won) ? `${won} wins` : won;
   return [first, then, win];

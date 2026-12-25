@@ -129,7 +129,7 @@ export function Settings({ world, id, open = null, live = false, state = "on", o
           {mid?.(spec)}
           {state === "asks" && <Asks />}
           {state === "frozen" && <Frozen />}
-          {state === "loading" ? <Waiting /> : <Board cells={cells} open={at} still={still} onOpen={(x) => (x !== "points" || g.sport) && setAt(x)} />}
+          {state === "loading" ? <Waiting /> : <Board cells={cells} open={at} still={still} onOpen={setAt} />}
           <People n={g.crowd ?? COUCH.length} runs={state === "theirs" ? "mo" : "sam"} joins={optionOf("join", "join", C.controlsFor(spec, "join", pg)[0]?.value ?? "ask", "Ask first")} onOpen={still || state === "loading" ? undefined : () => setAt("people")} />
           {!still && state !== "loading" && <More s={spec} pg={pg} onAdd={(ch) => change((s) => C.applyChange(s, ch, pg) as typeof spec)} />}
           {!still && state !== "loading" && <Advanced s={spec} se={se} sport={g.sport} start={all} onOpen={setAt} />}
@@ -223,6 +223,7 @@ export const FRAMES: Record<string, F> = {
   "start-sp-draft": ({ world }) => <StartOne world={world} sport k={kindsFor(true, "game").kinds.find((k) => k.id === "sp-game-draft")!} len="game" live />,
   "start-sp-few": ({ world }) => <StartOne world={world} sport k={kindsFor(true, "game").kinds.find((k) => k.id === "sp-pick-a-few")!} len="game" live />,
   "start-sp-td": ({ world }) => <StartOne world={world} sport k={kindsFor(true, "game").kinds.find((k) => k.id === "sp-scorer-pool")!} len="game" live />,
+  "open-points-show": ({ world }) => <Settings world={world} id="league" open="points" />,
   "open-points": ({ world }) => <Settings world={world} id="nfl" open="points" />,
   "start-sp-pickem": ({ world }) => <StartOne world={world} sport k={kindsFor(true, "week").kinds.find((k) => k.id === "sp-pickem")!} len="week" live />,
   "covers-show": ({ world }) => <Covers world={world} />,

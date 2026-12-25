@@ -252,10 +252,10 @@ export const MORE: Record<string, Draw> = {
   ),
   // ---------- a sport's own ----------
   // Your three, and what they add up to.
-  few: (z) => (
+  few: (z, _, sport) => (
     <span className="relative size-full">
       <Faces of={[0, 1, 2]} />
-      <Tray><Num size={z(27)}>61.4</Num></Tray>
+      <Tray><Num size={z(27)}>{sport ? "61.4" : "20.5"}</Num></Tray>
     </span>
   ),
   weeks: (z) => (
