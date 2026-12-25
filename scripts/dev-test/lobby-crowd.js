@@ -219,6 +219,10 @@ const note = (x) => fs.appendFileSync(path.join(DIR, "talk.jsonl"), `${JSON.stri
       log(`under 700 MB free for two minutes: ${out.length} of the crowd go home`);
       for (const p of out) p.send({ k: "leave" }), p.drop(), people.splice(people.indexOf(p), 1);
     }
+    // Cut off by the rooms' end and not by their own signal: back by itself, as a page is.
+    const cut = people.filter((p) => p.ws?.readyState === 3 && !p.away);
+    if (cut.length > 3) log(`${cut.length} cut off at once, ${JSON.stringify([...new Set(cut.map((p) => p.closed))])}`);
+    for (const p of cut) (p.away = true), setTimeout(() => void p.lobby(game).then(() => ((p.away = false), p.s.me ? (stats.fell = (stats.fell ?? 0) + 1) : stats.lost++), () => ((p.away = false), stats.lost++)), between(500, 2_500));
     for (const p of people)
       if (p.drops && p.ws && !finished && Math.random() < 1 / 900) {
         p.drop();

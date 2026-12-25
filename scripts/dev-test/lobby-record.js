@@ -6,17 +6,30 @@
 //   const { read, nameless } = require("./lobby-record");
 const { DatabaseSync } = require("node:sqlite");
 const fs = require("fs");
+const os = require("os");
 const path = require("path");
 const v8 = require("v8");
 
-/** Everything the rooms' objects have put away: { rooms: [{ s, spent }], hall: { all, day } | null }. */
-function read(store) {
+/** Everything the rooms' objects have put away: { rooms: [{ s, spent }], hall: { all, day } | null }. From a copy: a second hand on the store itself, at the
+ *  moment a room's writing to it, and Cloudflare's own program gives that room up and starts it again, with everybody's line dropped (2026-12-25, 4:47 PM). */
+function read(from) {
+  const store = fs.mkdtempSync(path.join(os.tmpdir(), "gys-read-"));
+  try {
+    return readAt(from, store);
+  } finally {
+    fs.rmSync(store, { recursive: true, force: true });
+  }
+}
+function readAt(from, store) {
   const out = { rooms: [], hall: null };
-  const files = fs.readdirSync(store, { recursive: true }).map(String).filter((f) => f.endsWith(".sqlite") && !/metadata/.test(f));
+  const files = fs.readdirSync(from, { recursive: true }).map(String).filter((f) => f.endsWith(".sqlite") && !/metadata/.test(f)).map((f, i) => {
+    for (const end of ["", "-wal"]) if (fs.existsSync(path.join(from, f + end))) fs.copyFileSync(path.join(from, f + end), path.join(store, `${i}.sqlite${end}`));
+    return `${i}.sqlite`;
+  });
   for (const f of files) {
     let db;
     try {
-      db = new DatabaseSync(path.join(store, f), { readOnly: true });
+      db = new DatabaseSync(path.join(store, f));
       const kv = Object.fromEntries(db.prepare("select key, value from _cf_KV").all().map((r) => [r.key, v8.deserialize(Buffer.from(r.value))]));
       if (kv.room) out.rooms.push(kv.room);
       if (kv.day) out.hall = kv;
