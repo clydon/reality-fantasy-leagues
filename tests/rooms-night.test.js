@@ -12,6 +12,7 @@ const { told } = jiti("../src/play/room/link.ts");
 const { Together } = jiti("../src/play/room/together.ts");
 const { bodyOf, checked, listOf, questionsOf } = jiti("../src/play/room/questions.ts");
 const { factsOf } = jiti("../src/play/facts.ts");
+const { linesOf } = jiti("../src/play/espn.ts");
 const { football } = jiti("../src/play/sports.ts");
 const { standingOf } = jiti("../src/lib/sports/call-view.ts");
 const { ledgerOf, START } = jiti("../src/lib/sports/call-points.ts");
@@ -224,6 +225,30 @@ test("live: the room's questions are the app's, opened as a second phone sees th
   assert.ok(answered(bea) >= sam.s.calls.length - 2, `forty seconds behind, Bea still had ${answered(bea)} of ${sam.s.calls.length}`);
   assert.deepEqual(table(mo, n), table(sam, n));
   assert.deepEqual(table(bea, n), table(sam, n));
+});
+
+test("live, started between breaks: the first question's the best there is, whoever it's about, and it's on every phone", () => {
+  const f = feedOf(LIVE);
+  let players = 0;
+  // Ten minutes into each quarter or so, with everybody's numbers.
+  for (const into of [35, 62, 78, 128]) {
+    const from = Date.parse(f.plays[0].at) + into * 60_000;
+    const n = night({ mode: "live", starts: from - into * 60_000, now: from });
+    const [sam, mo] = [n.phone("Sam"), n.phone("Mo")];
+    const averages = f.averages.map((a) => ((l) => ({ ...a, PYDS: l?.PATT ? 230 : 0, RYDS: l?.RATT > 3 ? 60 : 0, RECYDS: l?.TGT ? 55 : 0 }))(linesOf(f.whole)[a.id]));
+    let [last, t] = [f.at(from), n.now];
+    for (const p of [sam, mo]) n.play(p, last, averages);
+    sam.send({ k: "start" });
+    n.run(60_000, () => {
+      if (n.now - t >= 10_000) (t = n.now), (last = f.at(n.now)), [sam, mo].forEach((p) => p.game.take(last, { over: false, off: false, now: n.now }));
+      return !sam.game.up || !mo.game.up;
+    }, 250);
+    const c = sam.s.calls[0];
+    if (!c) continue;
+    players += c.body.people.length > 0;
+    for (const p of [sam, mo]) assert.equal(p.game.up?.phase, "ask", `${into} minutes in, on ${p.name}'s: ${c.body.text}`);
+  }
+  assert.ok(players > 0, "one of them about somebody");
 });
 
 test("live: a television that's behind is asked again after two let go by, however quick the rest are", () => {

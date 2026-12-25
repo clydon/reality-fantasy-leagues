@@ -29,7 +29,8 @@ export function firstOf(facts: Facts, averages: ProjectedPlayer[], plays: Play[]
  *  screens at once, and nothing in it is anybody's to type. Null while the game hasn't said who they are. */
 function named(q: CallPrompt, facts: Facts): boolean | null {
   const [m, p, a] = [q.make, q.make.part, q.make.part?.asks];
-  if (!p || JSON.stringify(m.words) !== JSON.stringify(words(p.to))) return false;
+  // In the app's own two ways: a break's question shuts at the next play, and one asked between them (the night's first) in two minutes (bestCalls).
+  if (!p || ![words(p.to), words(p.to, "in 2 minutes")].some((w) => JSON.stringify(m.words) === JSON.stringify(w))) return false;
   const names = q.people.map((id) => facts.people[id]?.name);
   if (names.some((n) => !n)) return null;
   const said = (x: unknown, i: number) => calledIn(names[i]).some((n) => n === x);

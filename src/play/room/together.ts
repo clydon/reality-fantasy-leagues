@@ -154,7 +154,8 @@ export class Together extends Alone {
     const had = this.fine.get(c.id);
     if (had != null) return had || this.backed(c);
     const own = this.mode === "back" ? questionsOf(this.facts, this.averages).some((x) => JSON.stringify(bodyOf(x.q)) === JSON.stringify(c.body)) : false;
-    const ok = own || checked(c.body, !!c.first, this.facts, this.averages, this.mode === "back" ? this.firstBack() : this.first);
+    // The first of them was asked with none before it.
+    const ok = own || checked(c.body, !!c.first, this.facts, this.averages, this.mode === "back" ? this.firstBack() : c.first ? null : this.first);
     // What its players make a game can come after it did: asked again then, not left out for good.
     if (ok || (ok === false && this.averages.length)) this.fine.set(c.id, ok);
     return !!ok || this.backed(c);
