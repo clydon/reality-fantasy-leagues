@@ -46,7 +46,7 @@ export async function nudgeable(user: SessionUser, leagueId: string): Promise<{ 
 
 /** Nudges `playerId` in `leagueId` from `user`. Throws when it can't: not their couch, no account, nothing open, nudged already. */
 export async function nudgeMove(user: SessionUser, leagueId: string, playerId: string, now = new Date()): Promise<{ episode: number; name: string }> {
-  const { rows } = await pool.query(`SELECT l.state->'players' AS players FROM leagues l WHERE l.id = $1`, [leagueId]);
+  const { rows } = await pool.query(`SELECT l.state->'players' AS players, l.state->'settings'->'ownPace' AS own FROM leagues l WHERE l.id = $1`, [leagueId]);
   const ls = await leagueSeason(leagueId);
   if (!rows[0] || !ls.couchId) throw new HttpError(404, "Game not found");
   // Someone on its couch, playing or watching (an admin looking in can't nudge anyone).
@@ -74,7 +74,8 @@ export async function nudgeMove(user: SessionUser, leagueId: string, playerId: s
   ]);
   const byName = ((me.rows[0]?.name as string | undefined) || (me.rows[0]?.username as string | undefined) || "A friend").split(" ")[0];
   const coming = seasonId ? upNext(schedules?.get(seasonId), now) : null;
-  const next = coming ? { number: coming.number, airAt: coming.airAt } : episode ? { number: episode, airAt: null } : null;
+  // (Played live, it closes at the lock where that isn't as it starts: schedule.ts locksAt.)
+  const next = coming ? { number: coming.number, airAt: (rows[0].own ? null : coming.locksAt) ?? coming.airAt, out: coming.airAt } : episode ? { number: episode, airAt: null } : null;
   const moves = open.map((it) => ({ leagueId, leagueName: it.leagueName, text: it.text, kind: it.kind, episode: it.episode ?? undefined, ownPace: !!it.late }));
   const say = (tz: string | null) => remindMessage(moves, { id: seasonId ?? leagueId, label: ls.label, ep: shortEp(term?.rows[0]?.episode_term as string | null | undefined) }, next, byName, now, "nudged you", tz);
   const message = say(null);

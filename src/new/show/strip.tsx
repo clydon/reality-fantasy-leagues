@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, ChevronRight, Hourglass, Lock, Plus } from "lucide-react";
-import { lockTime } from "../clock";
+import { lockOf, lockTime, shutBy } from "../clock";
 import type { Move } from "../data";
 import { useNav } from "../nav";
 import { paths } from "../routes";
@@ -150,7 +150,7 @@ function nightState(show: ShowData, open: Move[]): StripState | null {
   if (n == null && up?.live) {
     const groups = nightGroups(show, up.number, new Set()).filter((g) => g.locked);
     if (!groups.length) return null;
-    return { tone: "locked", tag: epName(show.words, up.number, "tag"), ...(missedWords(show, up.number, groups) ?? { title: "Locked at airtime", line: null }), open: { tab: groups[0].tab, leagueId: groups[0].leagueId }, night: { groups, episode: up.number, onAir: true, name: epName(show.words, up.number, "long") } };
+    return { tone: "locked", tag: epName(show.words, up.number, "tag"), ...(missedWords(show, up.number, groups) ?? { title: `Locked at ${shutBy(up.locksAt)}`, line: null }), open: { tab: groups[0].tab, leagueId: groups[0].leagueId }, night: { groups, episode: up.number, onAir: true, name: epName(show.words, up.number, "long") } };
   }
   return null;
 }
@@ -389,16 +389,16 @@ export function stripState(show: ShowData): StripState | null {
     const rest = titles.length - two;
     const title = titles.slice(0, two).join(" · ") + (rest > 0 && isSport(show) ? ` · ${rest} more` : "");
     const dues = open.map((m) => (m.deadline ? Date.parse(m.deadline) : null)).filter((d): d is number => d != null);
-    const first = dues.length ? Math.min(...dues) : up?.airAt ? Date.parse(up.airAt) : null;
+    const first = dues.length ? Math.min(...dues) : lockOf(up);
     // A move for an episode already out (a claim after Ep 5) is tagged by its deadline's day, as Home's plate tags it (lane 3 part 5:
     // Home's "TUE" and Tonight's "EP 5" for one deadline).
-    const dayTag = n != null && up && n !== up.number && dues.length ? new Date(Math.min(...dues)).toLocaleDateString("en-US", { weekday: "short" }) : null;
+    const dayTag = n != null && up && n !== up.number && dues.length ? new Date(Math.min(...dues) - 1).toLocaleDateString("en-US", { weekday: "short" }) : null;
     // A due move whose game waits on results you haven't revealed comes after the reveal (the control holds it, and the yellow).
     const waitsOn = open.map((m) => (m.late ? null : (show.play?.find((g) => g.leagueId === m.leagueId)?.revealFirst ?? null))).find((x) => x != null) ?? null;
     if (!isSport(show)) {
       const lead = open.find((m) => m.kind === "draftTurn") ?? open[0];
       const own = lead.kind !== "pickup" && !!show.play?.find((g) => g.leagueId === lead.leagueId)?.ownPace;
-      const at = lead.deadline ? Date.parse(lead.deadline) : lead.kind === "pickup" ? null : up?.airAt ? Date.parse(up.airAt) : null;
+      const at = lead.deadline ? Date.parse(lead.deadline) : lead.kind === "pickup" ? null : lockOf(up);
       // (Not until the games have loaded: before that a game's pace isn't known, as below.)
       const paceMoves: DueMove[] = paceDue.map(({ g, m }) => ({ kind: "draft", leagueId: g.leagueId, title: m.title }));
       const words = dueWords(show, [...dueMoves(show, open), ...paceMoves], { by: at != null && show.play != null ? lockTime(at) : null, own, after: waitsOn != null ? epName(show.words, waitsOn, "short") : null });
@@ -459,7 +459,7 @@ export function stripState(show: ShowData): StripState | null {
   // The air time is the control's: the strip says until when in words (R1: each fact once).
   // At your own pace a move waits until you start watching, never airtime (E3, BACKLOG 448).
   // Playing together, the lock in its one form (round e3r §8; e3p's "words agree" check: "until it airs" beside "Locks Wed 8:19 AM").
-  const line = others.every((g) => g.ownPace) ? "Change anything until you start watching" : up.airAt ? `Change anything until ${lockTime(Date.parse(up.airAt))}` : "Change anything until it airs";
+  const line = others.every((g) => g.ownPace) ? "Change anything until you start watching" : up.airAt ? `Change anything until ${lockTime(lockOf(up)!)}` : "Change anything until it airs";
   return { tone: "set", tag: epName(show.words, up.number, "tag"), title: `All set for ${epName(show.words, up.number, "short")}`, line };
 }
 

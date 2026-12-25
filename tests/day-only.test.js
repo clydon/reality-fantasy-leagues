@@ -122,3 +122,50 @@ test("the reminder: once, the evening before in the reader's own zone, and it sa
   assert.equal(say("2026-12-30T23:00:00Z").title, "Set your lineup by Sun");
   for (const m of [eve, say("2027-01-03T08:00:00Z"), say("2026-12-28T12:00:00Z")]) assert.doesNotMatch(`${m.title} ${m.body}`, HOUR_SAID);
 });
+
+// ---- a game played live closes at midnight, as that day begins ----
+const Air = require("../src/lib/game/air-schedule.js");
+const { shutBy } = C;
+const HP = { premiereDate: "2026-12-25", airTime: null, airTz: "America/New_York" };
+const HP_DATES = { 1: "2026-12-25T12:00:00Z", 2: "2026-12-25T12:00:00Z", 3: "2027-01-03T12:00:00Z" };
+
+test("the lock: midnight in the show's zone as its day begins; one not dated yet, or with an hour, as before", () => {
+  assert.equal(Air.dayLock(HP, 3, HP_DATES).toISOString(), "2027-01-03T05:00:00.000Z");
+  assert.equal(Air.dayLock({ ...HP, airTz: "Europe/London" }, 3, HP_DATES).toISOString(), "2027-01-03T00:00:00.000Z");
+  assert.equal(Air.dayLock({ ...HP, airTz: null }, 3, HP_DATES).toISOString(), "2027-01-03T05:00:00.000Z");
+  assert.equal(Air.dayLock(HP, 4, HP_DATES), null, "the listing hasn't dated it");
+  assert.equal(Air.episodeAirTime(HP, 4, HP_DATES).toISOString(), "2027-01-11T01:00:00.000Z", "which keeps its 8 PM");
+  assert.equal(Air.dayLock({ ...HP, airTime: "21:00" }, 3, HP_DATES), null);
+  assert.equal(Air.dayLock({ ...HP, sport: true }, 3, HP_DATES), null);
+  // Across the clocks going forward (March 14, 2027) it's still midnight on the clock.
+  assert.equal(Air.dayLock(HP, 3, { 3: "2027-03-15T12:00:00Z" }).toISOString(), "2027-03-15T04:00:00.000Z");
+});
+
+test("midnight is the night it ends, in every sentence", () => {
+  const lock = new Date(2027, 0, 3).getTime();
+  const at = (...d) => new Date(...d).getTime();
+  assert.equal(C.lockTime(lock, at(2027, 0, 2, 13)), "midnight tonight");
+  assert.equal(C.lockTime(lock, at(2026, 11, 31, 9)), "Saturday, midnight");
+  assert.equal(C.lockTime(lock, at(2026, 11, 20, 9)), "Sat, Jan 2, midnight");
+  assert.equal(C.airTime(lock), "Sat midnight");
+  assert.equal(C.calm(lock, at(2026, 11, 31, 9)), "in 2 days");
+  assert.equal(H.byWords({ kind: "lineup", deadline: new Date(lock).toISOString() }, at(2027, 0, 2, 13)), "by midnight tonight");
+  assert.equal(H.byWords({ kind: "lineup", deadline: new Date(lock).toISOString() }, at(2027, 0, 1, 13)), "by midnight tomorrow");
+  assert.equal(H.byWords({ kind: "lineup", deadline: new Date(lock).toISOString() }, at(2026, 11, 29, 13)), "by Saturday, midnight");
+  assert.equal(shutBy(new Date(lock).toISOString()), "midnight");
+  assert.equal(shutBy(new Date(2027, 0, 2, 20).toISOString()), "airtime");
+  const ny = Date.parse("2027-01-03T05:00:00Z");
+  for (const [now, tz, said] of [["2027-01-02T23:00:00Z", "America/New_York", "midnight tonight"], ["2027-01-02T23:00:00Z", "America/Los_Angeles", "9 PM tonight"], ["2026-12-30T23:00:00Z", "America/New_York", "Saturday, midnight"], ["2026-12-20T23:00:00Z", "America/New_York", "Sat, Jan 2, midnight"]])
+    assert.equal(sayTime(ny, Date.parse(now), tz), said);
+});
+
+test("the reminder says the lock, and when it's out", () => {
+  const move = [{ leagueId: "L", leagueName: "Couch Cup", text: "Set your lineup", kind: "lineup", episode: 3 }];
+  const next = { number: 3, airAt: "2027-01-03T05:00:00.000Z", out: dayStart("2027-01-03").toISOString() };
+  const say = (now, tz, moves = move) => remindMessage(moves, { id: "s", label: "Harry Potter", tz: "America/New_York" }, next, null, new Date(now), undefined, tz);
+  assert.equal(say("2027-01-02T23:00:00Z").title, "Set your lineup by midnight tonight");
+  assert.equal(say("2027-01-02T23:00:00Z").body, "Harry Potter · Couch Cup · Ep 3 is out tomorrow");
+  assert.equal(say("2027-01-03T02:30:00Z", "America/Los_Angeles").title, "Set your lineup by 9 PM tonight");
+  assert.equal(say("2026-12-30T23:00:00Z").title, "Set your lineup by Saturday, midnight");
+  assert.equal(say("2027-01-02T23:00:00Z", null, [{ ...move[0], ownPace: true }]).title, "Set your lineup before you watch");
+});

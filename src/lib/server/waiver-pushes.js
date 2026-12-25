@@ -75,6 +75,9 @@ function clock(iso, tz, day = true) {
     minute: "2-digit",
     timeZoneName: "short",
   }).format(new Date(iso));
+  // (Midnight is the night it ends: "Sat midnight EST".)
+  const eve = /12:00\sAM/.test(text) ? new Intl.DateTimeFormat("en-US", { timeZone: tz || DEFAULT_TZ, weekday: "short" }).format(new Date(Date.parse(iso) - 1)) : null;
+  if (eve) return `${day ? `${eve} ` : ""}midnight${text.split(/12:00\sAM/)[1]}`;
   return text.replace(", ", " ");
 }
 

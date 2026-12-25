@@ -32,7 +32,7 @@ import { useRegisterWeekShow } from "../sports/week-show";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { BookOpen, ChartColumn, ChevronRight, KeyRound, ListOrdered, LogOut } from "lucide-react";
-import { lockTime } from "../clock";
+import { lockOf, lockTime } from "../clock";
 import { JoinStart } from "../couch/join-game";
 import { setCouch, useHome, couches, gameAdmin, useAfterCouch, useAfterReveal, type OutPreview, useEpisodeGames, useGameQuestions, useLeagueRoles, useLeagueTwist, useSeasonDraft, useSeasonGame, useSeasonWaivers, useCouchGames, useLeaguesNow, type GameView } from "../data";
 import { useNav } from "../nav";
@@ -187,7 +187,7 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
     show: show.header?.show.name ?? "",
     words: show.words,
     sport: show.header?.sportsLeague ?? null,
-    next: show.upNext ? { number: show.upNext.number, airsAt: show.upNext.airAt } : null,
+    next: show.upNext ? { number: show.upNext.number, airsAt: show.upNext.airAt && new Date(lockOf(show.upNext)!).toISOString() } : null,
     when,
     move: mv ? { kind: mv.kind, title: mv.title, line: mv.line, due: mv.due, go: mv.go } : null,
     line: inShowWords(x.short, show.words),

@@ -105,11 +105,13 @@ async function stampAirs(db: Pool | PoolClient, state: LeagueState): Promise<voi
   const runtimes = (rows[0].runtimes || {}) as Record<string, number>;
   const minutes = (n: number) =>
     rows[0].release === "binge" ? 0 : Number.isInteger(runtimes[n]) ? runtimes[n] : ((rows[0].episode_minutes as number | null) ?? DEFAULT_RUNTIME_MIN);
+  const live = !StateLogic.GhostLogic.ownPace(state);
   for (const ep of state.episodes) {
-    // (Marked where its listing gave a day and no hour, so nothing here says one: lib/game/day-only.js. It locks when it did.)
+    // (Marked where its listing gave a day and no hour, so nothing here says one: lib/game/day-only.js.)
     const at = markedStart(Air.episodeAirTime(season, ep.number, wikiAirDates), season, wikiAirDates);
     if (at) {
-      ep.airsAt = at.toISOString();
+      // Played live, that one closes at midnight as its day begins (air-schedule.js dayLock), and is over when it would have been.
+      ep.airsAt = ((live && Air.dayLock(season, ep.number, wikiAirDates)) || at).toISOString();
       ep.endsAt = new Date(at.getTime() + minutes(ep.number) * 60_000).toISOString();
     } else {
       delete ep.airsAt;

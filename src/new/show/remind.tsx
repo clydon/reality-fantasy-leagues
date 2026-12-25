@@ -136,6 +136,9 @@ function lockScreen(show: ShowData, kinds: string[]) {
   const airs = at.getTime();
   // (Out that day, at an hour nobody has said: the one reminder comes the evening before.)
   const eve = dayOnly(airs);
+  // (A live game closes at that midnight; the reminder says so.)
+  const locks = new Date(up.locksAt ?? up.airAt);
+  if (next) locks.setDate(locks.getDate() + 7);
   if (eve) at.setHours(-6, 0, 0, 0);
   else at.setHours(at.getHours() - 2);
   const kind = kinds.includes("pick") ? "pick" : kinds.includes("lineup") ? "lineup" : show.play?.some((g) => g.pick) ? "pick" : "lineup";
@@ -145,7 +148,7 @@ function lockScreen(show: ShowData, kinds: string[]) {
     clock: at.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M$/i, ""),
     date: at.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }),
     // As remind-moves.js says it, two hours before and a day before.
-    title: eve ? `${verb} tonight` : `${verb} by ${sayTime(airs, at.getTime())}`,
+    title: eve ? `${verb} ${up.locksAt ? `by ${sayTime(locks.getTime(), at.getTime())}` : "tonight"}` : `${verb} by ${sayTime(airs, at.getTime())}`,
     body: [showLabel(show), game?.name].filter(Boolean).join(" · "),
     before: eve ? null : `${verb} by ${sayTime(airs, airs - 864e5)}`,
   };

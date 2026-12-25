@@ -10,6 +10,8 @@
 // Eastern" means noon Eastern whichever side of a DST change it falls on. No date library: Intl gives
 // us each zone's offset at a given instant, which is all the conversion needs.
 
+const { dayOnly, markedStart } = require("./day-only.js");
+
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const DEFAULT_AIR_TIME = "20:00";
@@ -166,6 +168,16 @@ function episodeAirTime(season, n, wikiAirDates) {
   return zonedToUtc(addDays(anchorDate, step * (n - anchorN)), time, tz);
 }
 
+/**
+ * When a game played live closes for episode `n` of a season whose listing gives its days and no hour (day-only.js): midnight as that day begins, in
+ * the season's zone (the user's, 2026-12-25: nobody can have watched it by then, and it's the one hour that's ours to say). Null for any other
+ * season, which closes as it airs, and for an episode the listing hasn't dated yet: that keeps the start it's worked out to have till it's dated.
+ */
+function dayLock(season, n, dates) {
+  const at = markedStart(episodeAirTime(season, n, dates), season, dates);
+  return at && dayOnly(at.getTime()) ? zonedToUtc(at.toISOString().slice(0, 10), "00:00", season.airTz || "America/New_York") : null;
+}
+
 /** "Thu, Oct 2, 12:00 PM EDT" in the season's zone. */
 function formatInTz(instant, tz) {
   return new Intl.DateTimeFormat("en-US", {
@@ -179,4 +191,4 @@ function formatInTz(instant, tz) {
   }).format(instant);
 }
 
-module.exports = { zonedToUtc, parseAirDate, exactAirTime, exactInZone, episodeAirTime, formatInTz, localDate, addDays, WEEKDAYS, DEFAULT_AIR_TIME };
+module.exports = { zonedToUtc, parseAirDate, exactAirTime, exactInZone, episodeAirTime, dayLock, formatInTz, localDate, addDays, WEEKDAYS, DEFAULT_AIR_TIME };

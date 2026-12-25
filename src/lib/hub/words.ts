@@ -83,6 +83,11 @@ export function byWords(m: Pick<Move, "kind" | "deadline" | "late">, now: number
   const t = Date.parse(m.deadline);
   if (dayOnly(t)) return t <= now ? "now" : `by ${when(t, now)}`;
   if (t - now <= SOON) return t <= now ? "now" : `locks ${when(t, now)}`;
+  // (Midnight is the night it ends.)
+  if (hourOf(t) === "12 AM") {
+    const night = dayDiff(t - 1, now);
+    return night <= 1 ? `by midnight ${night === 1 ? "tomorrow" : "tonight"}` : night < 7 ? `by ${long(t - 1)}, midnight` : `by ${dated(t - 1, now)}`;
+  }
   const d = dayDiff(t, now);
   if (d <= 1) return `by ${hourOf(t)} ${d === 1 ? "tomorrow" : evening(t) ? "tonight" : "today"}`;
   return d < 7 ? `by ${long(t)}, ${hourOf(t)}` : `by ${dated(t, now)}`;

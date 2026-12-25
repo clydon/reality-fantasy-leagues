@@ -510,7 +510,7 @@ function QuickRow({ show, g, move, length }: { show: ShowData; g: GameView; move
   const isIn = (id: string) => (inSet ? inSet.has(id) : true);
   const mineIn = !!g.you && isIn(g.you.playerId);
   const sheet = g.sheet;
-  const air = show.upNext?.number === ep ? show.upNext.airAt : null;
+  const air = show.upNext?.number === ep ? (show.upNext.locksAt ?? show.upNext.airAt) : null;
   const atAir = !!air && !!sheet?.closesAt && Math.abs(Date.parse(air) - Date.parse(sheet.closesAt)) < 60_000;
   const lock = sheet?.closesAt && !atAir ? lockTime(Date.parse(sheet.closesAt)) : null;
   let state: string;
