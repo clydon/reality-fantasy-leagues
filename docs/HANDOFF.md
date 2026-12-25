@@ -20,8 +20,10 @@ puts its build notes in its plan, not here.
 ## Live (production = origin/master: the clock's episode write-ups fixed, pushed 2026-12-06 night)
 
 Newest first. The plan or archive section named holds the detail.
-- **A game's settings, on the block: built, not released** (2026-12-25, branch `game-settings`, from release-521 with `game-board` joined; [game-board-shape.md](design-round/game-board-shape.md), "As built"). No migration. Piece A of four: the page on a
-  game that's running, on one read. Next are B (everything, before a game starts, with the list of what nothing sets yet in the same doc) and C (what's safe while it's on, with one guard for all of it).
+- **A game's settings, on the block: built, not released** (2026-12-25, branch `game-settings`, from release-521 with `game-board` joined; [game-board-shape.md](design-round/game-board-shape.md), "As built"). No migration. Piece A of three: the page on a
+  game that's running, on one read. Next are B (everything, before a game starts, with the list of what nothing sets yet in the same doc) and C (what's safe while it's on, with one guard for all of it). To reuse:
+  `check-board-saves.js` (every change on every game, over HTTP), `check-game-settings.js`, `game-board-shots.js`, `game-board-states.js`. With the join to the newest release (two small conflicts, `ui/sheet.tsx` and
+  `check-new-couches.js`): types over the last two commits, `npm run lint:styles-prune`, and a run of `check-game-settings.js --only=busy`, `control-limits.js` and the older checks that were moved to the new page.
 - **One Home: built, not released** (2026-12-25, branch `old-home-out`, with release-521 to b750a20d4 joined in; [PLAN-hub.md](PLAN-hub.md), "One Home"). No migration. The older Home, its switch in Settings, the TV guide's page and
   the hub's lab are out; somebody with nothing on Home yet has a page of its own (`channels/first-page.tsx`). To reuse: `home-ways.js` (Home as a hand uses it, for any check), `check-first-page.js`
   (eighteen kinds of person, on a built release too). Later: the two columns nobody reads (BACKLOG 985).
