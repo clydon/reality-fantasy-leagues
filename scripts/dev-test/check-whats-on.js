@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other dev checks */
 // Dev-only browser check of a show's Games tab, one card a game (docs/design-round/tonight-a2/games-shape.md; before it the launcher's,
 // docs/PLAN-start-a-game-redo.md B3), its finished games' page, Tonight's night and Again, on short-games-fixture.js's busy season at a
 // phone's width:

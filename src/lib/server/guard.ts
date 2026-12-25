@@ -107,6 +107,15 @@ export async function seenThrough(userId: string, seasonId: string, db: Queryabl
   return db === pool ? once(`seen:${userId}:${seasonId}`, () => readSeenThrough(userId, seasonId, db)) : readSeenThrough(userId, seasonId, db);
 }
 
+/** How far into a season somebody on the desk reads what it says of when things happened: their mark, like anybody (0 where they've added it and not begun);
+ *  all of it where they don't watch it. */
+export async function deskSeenThrough(userId: string, seasonId: string): Promise<number> {
+  const seen = await seenThrough(userId, seasonId);
+  if (seen > 0) return seen;
+  const { rows } = await pool.query("SELECT 1 FROM show_follows WHERE user_id = $1 AND season_id = $2 AND following", [userId, seasonId]);
+  return rows.length ? 0 : EVERYTHING;
+}
+
 async function readSeenThrough(userId: string, seasonId: string, db: Queryable): Promise<number> {
   // Side by side, but for a write's own transaction (one connection asks one thing at a time).
   const pace = db === pool ? paceMark(userId, seasonId, db) : null;

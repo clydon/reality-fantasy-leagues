@@ -8,6 +8,7 @@ import { lackingUsual, scheduleOf } from "./desk-bot";
 import { castInboxItems } from "./desk-cast-page";
 import { openReports } from "./desk-reports";
 import { andList } from "./desk-seats";
+import { deskSeenThrough } from "./guard";
 import { hasSchedule, seasonSchedules, upNext } from "./schedule";
 import { deskNotices } from "./show-changes";
 import { libraryItems } from "./library/fresh";
@@ -154,8 +155,9 @@ async function missedEpisodes(now: Date): Promise<InboxItem[]> {
   });
 }
 
-/** A phase that starts when the show says so (or when N are left), on an airing season, once something says it's begun. */
-async function phaseStarts(): Promise<InboxItem[]> {
+/** A phase that starts when the show says so (or when N are left), on an airing season, once something says it's begun; when, as far as `userId` has seen
+ *  (desk-held.ts). */
+async function phaseStarts(userId: string): Promise<InboxItem[]> {
   const { rows: books } = await pool.query(
     `SELECT r.id, r.season_id, r.blocks, r.phase_starts, ${seasonName} AS season FROM rulebooks r JOIN show_seasons ss ON ss.id = r.season_id JOIN shows s ON s.id = ss.show_id
       WHERE r.owner_kind = 'season' AND r.status = 'in_force' AND ss.status = 'airing'`
@@ -164,11 +166,11 @@ async function phaseStarts(): Promise<InboxItem[]> {
   for (const b of books) {
     const open = (b.blocks?.season?.phases ?? []).filter((p: { id: string; starts?: { type: string } }) => p?.starts && p.starts.type !== "episode" && (b.phase_starts ?? {})[p.id] == null);
     if (!open.length) continue;
-    const cues = await phaseCues(pool, b.season_id, b.blocks);
+    const [cues, upTo] = await Promise.all([phaseCues(pool, b.season_id, b.blocks), deskSeenThrough(userId, b.season_id)]);
     for (const p of open) {
       const c = cues[p.id];
       if (!c) continue;
-      const why = c.by === "left" ? `${c.left} left going into Episode ${c.episode}` : `${c.by === "research" ? "Research says" : "The results say"} it began in Episode ${c.episode}`;
+      const why = c.episode > upTo ? "It's begun, past where you are" : c.by === "left" ? `${c.left} left going into Episode ${c.episode}` : `${c.by === "research" ? "Research says" : "The results say"} it began in Episode ${c.episode}`;
       out.push({ kind: "phase", title: `${b.season}: when did ${String(p.name).toLowerCase().startsWith("the ") ? p.name : `the ${p.name}`} start?`, line: `${why} · its segments wait until it's set`, href: `/desk/rulebook/${b.id}` });
     }
   }
@@ -271,13 +273,13 @@ async function waiting(): Promise<InboxItem[]> {
 }
 
 /** Only what needs the admin: the community and its couches handle the rest. Most urgent first. */
-export async function inbox(now = new Date()): Promise<Inbox> {
+export async function inbox(userId: string, now = new Date()): Promise<Inbox> {
   const usual = await usualSchedule(pool);
   const [split, fixes, missed, phases, notices, stranded, week, casts, people, reports, lacking] = await Promise.all([
     disputes(),
     uncheckedFixes(),
     missedEpisodes(now),
-    phaseStarts(),
+    phaseStarts(userId),
     deskNotices(),
     strandedCouches(),
     theWeek(usual, now),
