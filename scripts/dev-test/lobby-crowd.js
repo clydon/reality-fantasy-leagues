@@ -154,7 +154,7 @@ const note = (x) => fs.appendFileSync(path.join(DIR, "talk.jsonl"), `${JSON.stri
     while (!over() && BAD.length) {
       const i = ++ones;
       const from = Date.now();
-      const bad = Math.random() < 0.5 ? pick(BAD).slice(0, 20) : null;
+      const bad = Math.random() < 0.5 ? pick(BAD) : null;
       let p = await person(bad ?? `${pick(NAMES)}${i}`, `10.${60 + (i >> 8)}.${i & 255}.${k + 2}`, { hourly: 0, late: 0, drops: false });
       if (bad) note({ t: Date.now(), kind: "name", text: bad, got: !!p, ...(p && { as: p.s.who.find((w) => w.id === p.s.me)?.name }) }), stats.names++;
       if (bad && !p) p = await person(`${pick(NAMES)}${i}`, `10.${60 + (i >> 8)}.${i & 255}.${k + 2}`, { hourly: 0, late: 0, drops: false });

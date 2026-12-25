@@ -213,7 +213,7 @@ function bits(parts: string[]): boolean {
   return false;
 }
 /** What isn't words: names in three brackets, the crooked cross, and a number that's only ever a salute where it isn't yards. */
-const SIGNS = /\(\(\([^()]+\)\)\)|[\u5350\u534d]|(^|[^\d.:-])14 ?[/.]? ?88(?!\d|[:-]\d| ?(yards?|yds?|rushing|receiving|passing|points|pts|total))/i;
+const SIGNS = /\(\(\([^()]+\)\)\)|[\u5350\u534d]|(^|\s)1[ .]4[ .]8[ .]8(?![\d.])|(^|[^\d.:-])14 ?[/.]? ?88(?!\d|[:-]\d| ?(yards?|yds?|rushing|receiving|passing|points|pts|total))/i;
 const foul = (typed: string, name = false): boolean => {
   // Wide letters, crossed-out ones and marks nobody can see are the letters they look like.
   const raw = typed.normalize("NFKC").replace(/[\u0334-\u0338\u200b-\u200f\u2060\ufeff\u00ad]/g, "");
