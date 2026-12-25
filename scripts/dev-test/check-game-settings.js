@@ -152,6 +152,7 @@ async function main() {
     await as("alex", `/show/${S}/backstage/settings?page=game-settings&game=${L.outlast}`, async (p) => {
       await p.locator(`[data-game-settings="${L.outlast}"] [data-setting-line=waivers] > button`).waitFor({ timeout: 45000 });
       check((await p.locator("[data-job=waivers], [data-waiver-week], [data-bs-open]").count()) === 0, "alex · Outlast's replacements are no job of his: no week to run");
+      await p.waitForFunction(() => !/…/.test(document.querySelector("[data-setting-line=waivers] > button")?.innerText ?? "…"), null, { timeout: 15000 }).catch(() => {}); // (its own read, after the page's)
       const value = await p.locator("[data-setting-line=waivers] > button").innerText();
       check(/Pick a new one|If you need one|At set times|None/.test(value), "alex · its value says how it's set, in two or three words", value.replace(/\n/g, " | "));
       await p.locator("[data-setting-line=waivers] > button").click();
