@@ -5,7 +5,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { startWord } from "../lib/sports/make-game";
-import { gameDay, nextOn, onNow, playedBack, weeksOf, type Board, type Card } from "./board";
+import { gameDay, hourOf, nextOn, onNow, playedBack, soonOf, weeksOf, type Board, type Card } from "./board";
 import { useCode } from "./code";
 import { CodeDoor, Door, type Offer } from "./door";
 import { End } from "./end";
@@ -47,6 +47,8 @@ export interface List {
   live: Card[];
   back: Card[];
   next: Card[];
+  /** With nothing on, the one about to start. */
+  soon: Card | null;
 }
 
 /** The door's own address, wherever this was opened. */
@@ -76,7 +78,7 @@ async function readList(now: number): Promise<List> {
   };
   await Promise.all([before(), after()]);
   list.back.sort((x, y) => y.starts - x.starts);
-  return list;
+  return { ...list, soon: list.live.length ? null : soonOf(list.next, now) };
 }
 
 function useList(on: boolean): List | null {
@@ -85,7 +87,7 @@ function useList(on: boolean): List | null {
     if (!on) return;
     let live = true;
     const read = () => document.visibilityState === "visible" && void readList(Date.now()).then((l) => live && setList(l), () => {});
-    const slow = window.setTimeout(() => live && setList((l) => l ?? { live: [], back: [], next: [] }), PATIENCE_MS);
+    const slow = window.setTimeout(() => live && setList((l) => l ?? { live: [], back: [], next: [], soon: null }), PATIENCE_MS);
     read();
     const again = window.setInterval(read, AGAIN_MS);
     document.addEventListener("visibilitychange", read);
@@ -206,9 +208,10 @@ export function App({ rooms }: { /** Where the rooms are, once they're open: scr
     // One you're in the middle of leads, if it can still be played.
     const saved = lastGame();
     const going = saved && (saved.mode === "live" ? live.find((c) => c.event === saved.event) : [...list.back, ours()].find((c) => c.event === saved.event));
-    const lead = going || [...live, ...back].find((c) => c.event === held) || live[0] || back[0];
+    const soon = list.soon ? [list.soon] : [];
+    const lead = going || [...live, ...soon, ...back].find((c) => c.event === held) || live[0] || soon[0] || back[0];
     const rest = (xs: Card[]) => xs.filter((c) => c.event !== lead.event);
-    return { lead, going: going && saved ? pointsOf(saved.event, saved.mode) : null, live: rest(live), back: even(rest(back).slice(0, live.length ? 2 : 4)), next: list.next.slice(0, live.length ? 2 : 3) };
+    return { lead, going: going && saved ? pointsOf(saved.event, saved.mode) : null, live: rest(live), back: even(rest(back).slice(0, live.length ? 2 : 4)), next: rest(list.next).slice(0, live.length ? 2 : 3) };
   }, [list, event, held, where.at]);
   if (event ? held : offer?.lead && offer.lead.event !== held) setHeld(event ? null : offer!.lead!.event);
 
@@ -315,7 +318,7 @@ function pointsOf(event: string, mode: "live" | "back"): number | null {
 
 function Playing({ event, card, me, onPlay, onLeave, onRetry }: { onRetry: () => void; event: string; card: Card | null; me: Me | null; onPlay: (c: Card, instead?: boolean) => void; onLeave: () => void }) {
   // Opened by its address: as you left it, else live if it's on (use-game.ts finds out).
-  const [wants] = useState<"live" | "back">(() => (card ? (card.mode === "live" ? "live" : "back") : readGame(event, "live") ? "live" : readGame(event, "back") || event === KEPT ? "back" : "live"));
+  const [wants] = useState<"live" | "back">(() => (card ? (card.mode === "back" ? "back" : "live") : readGame(event, "live") ? "live" : readGame(event, "back") || event === KEPT ? "back" : "live"));
   const { game, now, failed, trouble } = useGame(event, wants);
   const [landed, setLanded] = useState(false);
   const [late, setLate] = useState(false);
@@ -331,7 +334,7 @@ function Playing({ event, card, me, onPlay, onLeave, onRetry }: { onRetry: () =>
   useEffect(() => {
     if (!done) return;
     let on = true;
-    const best = (l: List | null) => l?.live.find((c) => c.event !== event) ?? toPlay(l).find((c) => c.event !== event) ?? null;
+    const best = (l: List | null) => l?.live.find((c) => c.event !== event) ?? l?.soon ?? toPlay(l).find((c) => c.event !== event) ?? null;
     void readList(Date.now()).then((l) => on && setNext(best(l)), () => on && setNext(best(null)));
     top.current?.querySelector<HTMLElement>("[data-end]")?.focus();
     return () => {
@@ -339,7 +342,7 @@ function Playing({ event, card, me, onPlay, onLeave, onRetry }: { onRetry: () =>
     };
   }, [done, event]);
   const teams = card?.teams ?? game?.facts.sides.map((s) => ({ name: s.short, color: s.color })) ?? [{ name: "", color: null }, { name: "", color: null }];
-  if (failed) return <Missing early={failed === "early"} own={event === KEPT} onOwn={() => onPlay(ours(), true)} onRetry={onRetry} onLeave={onLeave} />;
+  if (failed) return <Missing early={failed === "early"} event={event} starts={card?.starts || null} own={event === KEPT} onOwn={() => onPlay(ours(), true)} onRetry={onRetry} onLeave={onLeave} />;
   return (
     <div ref={top} data-playing={event} className="relative h-[100dvh] min-h-[520px] overflow-hidden">
       {game && !done && <Game game={game} now={now} me={me} trouble={trouble} day={gameDay(game.facts.starts ?? now, now)} onLeave={onLeave} />}
@@ -349,16 +352,33 @@ function Playing({ event, card, me, onPlay, onLeave, onRetry }: { onRetry: () =>
   );
 }
 
-/** Nothing came for it: what there is instead. */
-function Missing({ early, own, onOwn, onRetry, onLeave }: { onRetry: () => void; early: boolean; own: boolean; onOwn: () => void; onLeave: () => void }) {
+/** Nothing came for it, or it hasn't begun: what there is instead. One that's about to begin opens by itself, so whoever's kept the page up is there for
+ *  its first question. */
+function Missing({ early, event, starts, own, onOwn, onRetry, onLeave }: { onRetry: () => void; early: boolean; event: string; starts: number | null; own: boolean; onOwn: () => void; onLeave: () => void }) {
   const c = ours();
+  const again = useRef(onRetry);
+  useEffect(() => {
+    again.current = onRetry;
+  });
+  useEffect(() => {
+    if (!early) return;
+    let on = true;
+    const look = () => document.visibilityState === "visible" && void readList(Date.now()).then((l) => on && l.live.some((x) => x.event === event) && again.current(), () => {});
+    const id = window.setInterval(look, 15_000);
+    document.addEventListener("visibilitychange", look);
+    return () => {
+      on = false;
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", look);
+    };
+  }, [early, event]);
   return (
     <main data-missing={early ? "early" : "away"} className="flex min-h-[100svh] flex-col justify-end px-4 pb-[calc(28px+env(safe-area-inset-bottom,0px))] text-white">
-      <h1 className="type-title gl-54">{early ? "It hasn’t started" : "That one isn’t coming through"}</h1>
-      <p className="gl-20 mb-6 mt-3 font-semibold leading-snug">{early ? `Come back at ${startWord(LEAGUE)}. There’s one to play till then.` : own ? "Try again once there’s a signal." : "Its plays come from ESPN, and ESPN isn’t answering. You can play this one instead."}</p>
+      <h1 className="type-title gl-54">{early ? (starts ? `It starts at ${hourOf(starts)}` : "It hasn’t started") : "That one isn’t coming through"}</h1>
+      <p className="gl-20 mb-6 mt-3 font-semibold leading-snug">{early ? `Keep this open and it begins by itself, at ${startWord(LEAGUE)}. Or play this one till then.` : own ? "Try again once there’s a signal." : "Its plays come from ESPN, and ESPN isn’t answering. You can play this one instead."}</p>
       {!own && <Bar data="own" title="Play" line={`${c.teams.map((t) => t.name).join(" at ")}, from the start`} onClick={onOwn} end={<ChevronRight className="size-7" strokeWidth={2.75} aria-hidden />} />}
-      <div className="mt-1.5 grid grid-cols-2 gap-1.5">
-        {[["Try it again", onRetry] as const, ["Pick another game", onLeave] as const].map(([say, run]) => (
+      <div className={`mt-1.5 grid gap-1.5 ${early ? "" : "grid-cols-2"}`}>
+        {[...(early ? [] : [["Try it again", onRetry] as const]), ["Pick another game", onLeave] as const].map(([say, run]) => (
           <button key={say} type="button" onClick={run} className="nd-press h-12 rounded-[3px] bg-white/[.14] text-row font-bold focus-visible:outline-2 focus-visible:outline-white">
             {say}
           </button>

@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { ChevronDown, ChevronRight, ChevronsUpDown, DoorClosed, Layers2, MessageSquare, Settings2, X } from "lucide-react";
 import { tallest } from "../../../rooms/src/piles";
 import type { Who } from "../../../rooms/src/protocol";
-import { Bar, Fields, Sheet } from "../parts";
+import { Bar, Fields, Sheet, textScale } from "../parts";
 import { CrownContext, Pet } from "../pet";
 import { Crowd } from "./crowd";
 import { Letters, Say, useSend } from "./kit";
@@ -78,7 +78,9 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
   // Trivia while they wait: nobody starts it, and nobody has to play.
   const [mineQ, setMineQ] = useState<{ n: number; a: 0 | 1 } | null>(null);
   const clock = useCallback(() => link.time(), [link]);
-  const [short, tall, low] = [innerHeight < 740, innerHeight >= TALL_PX, innerHeight < (who.length > 8 ? 720 : 620)];
+  // As its own words measure it: at large text a phone's a shorter one.
+  const height = innerHeight / textScale();
+  const [short, tall, low] = [height < 740, height >= TALL_PX, height < (who.length > 8 ? 720 : 620)];
   const [big, setBig] = useState(false);
   const z = useQuiz({ told: link.s, pool: r.pool, at: clock, who, mine: mineQ, on: m.quiz && m.started == null });
   const quiz = !!z?.q;
@@ -178,7 +180,7 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
             Your phone will wait {late} seconds for your TV. You can match it once it’s on
           </p>
         )}
-        {onTv && <HowWatching className={`mx-4 ${low && quiz ? "mt-1.5" : "mt-3"} ${quiet}`} row={low && quiz} onSay={(x) => (onTv(x), x && setLate(40))} />}
+        {onTv && <HowWatching className={`mx-4 ${low && quiz ? "mt-1.5" : "mt-3"} ${quiet}`} row={quiz && height < 700} onSay={(x) => (onTv(x), x && setLate(40))} />}
         <div className={`mt-3 flex items-baseline justify-between gap-3 px-4 text-body font-bold ${quiet}`}>
           <button type="button" data-people-open onClick={onPeople} className="nd-press relative flex flex-none items-baseline gap-1.5 after:absolute after:-inset-x-2 after:-inset-y-2.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-white">
             <b className="type-num gl-26">{who.length}</b> here
@@ -204,7 +206,7 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
               </span>
             </span>
           ) : quiz ? (
-            <span className="min-w-0 truncate text-body-small font-semibold text-white/85">Just for fun. Most right gets a crown</span>
+            <span className="min-w-0 truncate text-body-small font-semibold text-white/85">Most right gets a crown</span>
           ) : high > 2 ? (
             <span key={high} className="gl-roll" data-high={high}>
               <b className="type-num gl-26">{high}</b> high

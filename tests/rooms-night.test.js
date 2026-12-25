@@ -73,7 +73,8 @@ function night({ mode, starts = 0, now: from }) {
   };
   return n;
 }
-const table = (p, n) => p.game.table(n.now + p.skew).map((r) => [r.you ? p.name : r.name, r.bank, r.right, r.of]).sort();
+// With each one's place: whoever lets them go by has none on anybody's phone, their own among them ("3rd of 3" on one, "2nd of 4" on another: 2026-12-24).
+const table = (p, n) => p.game.table(n.now + p.skew).map((r) => [r.you ? p.name : r.name, r.bank, r.right, r.of, r.place]).sort();
 const tapsOf = (n, how) => () => {
   for (const p of n.phones) {
     const g = p.game;
@@ -132,6 +133,8 @@ test("played back: three phones, one with its clock four minutes out, are at the
   const rows = table(sam, n);
   for (const who of ["Sam", "Mo"]) assert.equal(rows.find((r) => r[0] === who)[1], ledgerOf(calls, who).bank, `${who}'s points`);
   assert.equal(rows.find((r) => r[0] === "Kit")[1], START);
+  assert.equal(rows.find((r) => r[0] === "Kit")[4], null, "somebody who's only watching has no place");
+  assert.deepEqual([sam, mo, kit].map((p) => p.game.playing(n.now + p.skew)), [2, 2, 2], "and every phone says how many are playing");
   assert.deepEqual(table(mo, n), rows);
   assert.deepEqual(table(kit, n), rows);
 });

@@ -10,7 +10,7 @@ import { opened, promptNow, promptsOf, SAME_BREAK_MS, type CallPrompt } from "..
 import { ledgerOf, TAP, type NightRow, type PointAnswer, type PointCall } from "../../lib/sports/call-points";
 import type { ProjectedPlayer } from "../../lib/sports/projections";
 import type { Play } from "../../lib/sports/sport";
-import { Alone, AWAY_MS, fresh, standings, YOU, type Asked, type Up } from "../alone";
+import { Alone, AWAY_MS, fresh, placed, standings, YOU, type Asked, type Up } from "../alone";
 import { inputOf, type Facts } from "../facts";
 import type { RoomLink } from "./link";
 import { BEAT_MS, bodyOf, checked, costsOf, firstOf, promptOf, questionsOf, reachedAt, RESULT_MS, timeOf } from "./questions";
@@ -516,12 +516,22 @@ export class Together extends Alone {
       return { at: a.q.at, odds: a.q.odds, right: known ? [st.answer!] : null, off: !!known && st.answer === "off", settled: known ? (st.at ?? a.q.at) : null, answers };
     });
   }
+  /** You've let every one go by: you're watching, on your own phone as on everybody else's. */
+  private get watching(): boolean {
+    return !this.saved.asked.some((a) => a.mine) && this.missedBy(this.link.s.me ?? "") >= 2;
+  }
+  /** How many are playing. */
+  playing(now: number): number {
+    return this.split(now).inIt.length + (this.watching ? 0 : 1);
+  }
   /** Everybody's points. Whoever's been taken out, and whoever's let every one go by, is in it at the foot with no place: nobody loses to somebody
-   *  who isn't playing. Let back in, or once they've tapped one, they're where their points put them. */
+   *  who isn't playing. Let back in, or once they've tapped one, they're where their points put them. You as anybody: four phones on one sofa said
+   *  "3rd of 3" and yours "2nd of 4" (2026-12-24, the first real night). */
   table(now: number): NightRow[] {
     const { all, inIt, not } = this.split(now);
+    const rows = standings(all, inIt);
     return [
-      ...standings(all, inIt),
+      ...(this.watching && rows.length > 1 ? [...placed(rows.filter((r) => !r.you)), ...rows.filter((r) => r.you).map((r) => ({ ...r, place: null }))] : rows),
       ...not.map((w): NightRow => {
         const mine = this.calls(now).flatMap((c) => ((a) => (a && c.right && !c.off ? [c.right.includes(a.answer)] : []))(c.answers.find((a) => a.who === w.id)));
         return { who: w.id, name: w.name, you: w.id === YOU, bank: ledgerOf(this.calls(now), w.id).bank, right: mine.filter(Boolean).length, of: mine.length, place: null };

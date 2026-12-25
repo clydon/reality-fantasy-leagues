@@ -5,7 +5,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { onNow, nextOn, playedBack, weeksOf, gameDay, startWords } = jiti("../src/play/board.ts");
+const { onNow, nextOn, playedBack, soonOf, weeksOf, gameDay, startWords } = jiti("../src/play/board.ts");
 const { averagesOf, linesOf } = jiti("../src/play/espn.ts");
 const { COMPUTERS, answerOf } = jiti("../src/play/computers.ts");
 const { Alone, fresh, YOU } = jiti("../src/play/alone.ts");
@@ -62,6 +62,16 @@ test("the door: days as people say them", () => {
   assert.equal(gameDay(Date.parse("2026-11-01T18:00:00Z"), NOW), "Nov 1’s game");
   assert.match(startWords(NOW + 48 * HOUR, NOW), /^Thursday, /);
   assert.deepEqual(nextOn({ events: [event("1", { at: NOW + 48 * HOUR, state: "pre", name: "STATUS_SCHEDULED" }), event("2", { at: NOW + HOUR, state: "pre", name: "STATUS_POSTPONED" })] }, NOW).map((c) => c.event), ["1"]);
+});
+
+test("the door: with nothing on, the one about to start is what somebody's come for", () => {
+  const at = (id, min, state = "pre") => event(id, { at: NOW + min * 60_000, state, name: "STATUS_SCHEDULED" });
+  const soon = (...events) => soonOf(nextOn({ events }, NOW), NOW)?.event ?? null;
+  assert.equal(soon(at("1", 10), at("2", 200)), "1");
+  assert.equal(soon(at("1", 29)), "1");
+  assert.equal(soon(at("1", 45)), null, "not an hour of waiting");
+  assert.equal(soon(at("1", -2)), "1", "the scoreboard's a minute or two behind the kickoff"); // start-word: football
+  assert.equal(soon(), null);
 });
 
 test("the door: which weeks the finished games come from, by the clock and by what the scoreboard's showing", () => {

@@ -261,7 +261,7 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone }: { base: stri
               ),
               card: <Over card={card} />,
               onTable: () => setTab("points"),
-              of: inIt.length,
+              of: g.playing(now),
             }}
           />
         )}

@@ -25,6 +25,8 @@ export interface Offer {
 }
 
 const nameOf = (c: Pick<Card, "teams">) => c.teams.map((t) => t.name).join(" at ");
+/** One that's about to start: "Starts at 8:15 PM". */
+const soonWords = (c: Card) => c.when.replace(/^Today, /, "Starts at ");
 const css = (c: string | null) => (c ? `#${c.replace("#", "")}` : "#4a4558");
 const Dot = () => <i aria-hidden className="size-2 flex-none rounded-full bg-live" />;
 
@@ -43,7 +45,7 @@ export function Door({ me, onMe, offer, onPlay }: { me: Me | null; onMe: (me: Me
   const lead = offer?.lead ?? null;
   const live = lead?.mode === "live";
   return (
-    <main data-door={offer ? (live ? "live" : "back") : "looking"} className="relative flex min-h-[100svh] flex-col text-white">
+    <main data-door={offer ? (lead?.mode ?? "back") : "looking"} className="relative flex min-h-[100svh] flex-col text-white">
       <header className="flex items-center justify-between px-4 pt-[calc(12px+env(safe-area-inset-top,0px))]">
         <span className="block origin-left scale-[.86]">
           <Wordmark />
@@ -75,7 +77,7 @@ export function Door({ me, onMe, offer, onPlay }: { me: Me | null; onMe: (me: Me
                 </b>
                 <span className="mt-2 flex items-center gap-2 text-body-small font-semibold">
                   {live && <Dot />}
-                  {live ? lead.when : lead.mode === "back" ? `${lead.when}, play by play` : lead.when}
+                  {live ? lead.when : lead.mode === "back" ? `${lead.when}, play by play` : soonWords(lead)}
                 </span>
               </div>
             )}
@@ -85,7 +87,7 @@ export function Door({ me, onMe, offer, onPlay }: { me: Me | null; onMe: (me: Me
             data="play"
             disabled={!lead}
             title={offer?.going != null ? "Carry on" : "Play"}
-            line={!lead ? "Finding a game" : offer?.going != null ? `Where you left it, with ${offer.going} points` : live ? "Straight in, beside your TV or without it" : "20 minutes. Drawn, not video"}
+            line={!lead ? "Finding a game" : offer?.going != null ? `Where you left it, with ${offer.going} points` : live ? "Straight in, beside your TV or without it" : lead.mode === "next" ? "Your first question comes as it starts" : "20 minutes. Drawn, not video"}
             end={lead ? <ChevronRight className="size-7" strokeWidth={2.75} aria-hidden /> : undefined}
           />
           {lead && <button type="submit" tabIndex={-1} aria-hidden data-lead-picture className="absolute inset-x-0 top-0 h-[104px]" />}
@@ -130,7 +132,7 @@ export function CodeDoor({ me, onMe, offer, onPlay, code, onCode, look, onJoin, 
   const live = lead?.mode === "live";
   const shut = found?.door === "no" && !wasIn(found.code);
   return (
-    <main data-door={found ? "found" : "code"} data-offer={offer ? (live ? "live" : "back") : "looking"} className="relative isolate flex min-h-[100svh] flex-col text-white">
+    <main data-door={found ? "found" : "code"} data-offer={offer ? (lead?.mode ?? "back") : "looking"} className="relative isolate flex min-h-[100svh] flex-col text-white">
       {/* The room's own game comes up behind it as it's found. */}
       <span aria-hidden className="absolute inset-x-0 top-0 -z-10 block h-[560px]">
         <span className="absolute inset-0 block transition-opacity duration-300" style={{ opacity: found ? 1 : 0 }}>
@@ -171,7 +173,7 @@ export function CodeDoor({ me, onMe, offer, onPlay, code, onCode, look, onJoin, 
           {lead && (
             <span className="gl-fade min-w-0">
               <Halves teams={lead.teams} />
-              <span className="block text-body-small font-bold">{offer?.going != null ? `Carry on, with ${offer.going} points` : live ? "Play now, and call what happens next" : `Play ${lead.when.replace(/^./, (x) => x.toLowerCase()).replace(/^(monday|tuesday|wednesday|thursday|friday|saturday|sunday|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/, (x) => x.replace(/^./, (y) => y.toUpperCase()))} back, in 20 minutes`}</span>
+              <span className="block text-body-small font-bold">{offer?.going != null ? `Carry on, with ${offer.going} points` : live ? "Play now, and call what happens next" : lead.mode === "next" ? soonWords(lead) : `Play ${lead.when.replace(/^./, (x) => x.toLowerCase()).replace(/^(monday|tuesday|wednesday|thursday|friday|saturday|sunday|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/, (x) => x.replace(/^./, (y) => y.toUpperCase()))} back, in 20 minutes`}</span>
               <b className="type-caption gl-34 mt-1.5 block leading-none [text-shadow:0_2px_10px_rgba(0,0,0,.45)]">{nameOf(lead)}</b>
               <span className="mt-2 flex items-center gap-2 text-body-small font-semibold">
                 {live && <Dot />}

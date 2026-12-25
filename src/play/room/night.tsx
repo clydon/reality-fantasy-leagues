@@ -71,7 +71,7 @@ function PlayLine({ r, g }: { r: LogPlay; g: Together }) {
     <li data-play-line={r.play.id} className="flex flex-none items-baseline gap-2 text-body-small text-muted-foreground">
       <span className={`type-num min-w-[34px] flex-none text-right text-num-row ${(r.yards ?? 0) > 0 ? "text-good" : (r.yards ?? 0) < 0 ? "text-live" : ""}`}>{r.icon || r.yards == null ? "" : signed(r.yards)}</span>
       {side && <span className="min-w-8 flex-none font-bold">{side.abbr}</span>}
-      <span className="min-w-0 truncate">
+      <span className="line-clamp-2 min-w-0 leading-snug">
         {r.note === "incomplete" ? "No catch" : r.type}
         {r.who ? `, ${plainly(r.who)}` : ""}
       </span>

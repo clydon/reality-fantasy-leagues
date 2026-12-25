@@ -562,6 +562,10 @@ export function standings(calls: PointCall[], others: { id: string; name: string
   const rows = tableOf(calls);
   for (const p of [...others, { id: YOU, name: "You" }])
     if (!rows.some((r) => r.who === p.id)) rows.push({ who: p.id, name: p.name, you: p.id === YOU, bank: START, right: 0, of: 0, place: null });
+  return placed(rows);
+}
+/** The most points first, each with their place: shared by whoever has as many, and nobody's while everybody has the same. */
+export function placed(rows: NightRow[]): NightRow[] {
   rows.sort((a, b) => b.bank! - a.bank! || b.right - a.right || Number(b.you) - Number(a.you) || a.name.localeCompare(b.name));
   const level = rows.every((r) => r.bank === rows[0].bank);
   rows.forEach((r, i) => {

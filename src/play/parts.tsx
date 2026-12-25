@@ -6,6 +6,8 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState
 import { X } from "lucide-react";
 import { colourField } from "../new/sports/team-field";
 
+/** How large this phone's words are, beside the usual. */
+export const textScale = () => (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) / 16;
 /** One line as large as its box is wide, never past `max` (the hub's own: home-round-b kit.tsx Fit). */
 export function Fit({ children, max = 64, className = "" }: { children: string; max?: number; className?: string }) {
   const ref = useRef<HTMLSpanElement>(null);
