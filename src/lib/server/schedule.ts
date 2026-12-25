@@ -1,4 +1,5 @@
 import * as Air from "@/lib/game/air-schedule.js";
+import { dayStart, saysNoHour } from "@/lib/game/day-only";
 import { once } from "./request-once";
 import { finalResultsAt } from "@/lib/game/final-results.js";
 import { pool } from "./db";
@@ -14,8 +15,10 @@ import { ask } from "./ask";
 
 export interface ScheduledEpisode {
   number: number;
-  /** When it starts (UTC ISO), or null when there's nothing to go on. */
+  /** When it starts (UTC ISO), or null when there's nothing to go on. One known only by its day is marked as that (lib/game/day-only.ts). */
   airAt: string | null;
+  /** Somebody gave this date (a listing, research, a drop); false: it's weekly from the one before. */
+  said: boolean;
   /** How long it runs: research's figure for this episode, else the season's episode length (0066). */
   runtimeMin: number | null;
   title: string | null;
@@ -54,7 +57,7 @@ async function readSchedules(seasonIds: string[], now: Date): Promise<Map<string
   const { rows } = await ask(
     pool,
     `SELECT ss.id, to_char(ss.premiere_date, 'YYYY-MM-DD') AS premiere_date, to_char(ss.air_time, 'HH24:MI') AS air_time, ss.air_tz,
-            ss.release, ss.drop_at, ss.episode_count, ss.episode_minutes, ss.status, sad.air_dates, sad.runtimes,
+            ss.release, ss.drop_at, ss.episode_count, ss.episode_minutes, ss.status, sad.air_dates, sad.runtimes, (SELECT s.kind FROM shows s WHERE s.id = ss.show_id) AS kind,
             (SELECT jsonb_object_agg(se.number::text, jsonb_build_object('title', se.title, 'note', se.note))
                FROM season_episodes se WHERE se.season_id = ss.id AND (se.title IS NOT NULL OR se.note IS NOT NULL)) AS extra,
             (SELECT jsonb_object_agg(e->>'number', e->>'title')
@@ -74,7 +77,15 @@ async function readSchedules(seasonIds: string[], now: Date): Promise<Map<string
     const runtimes = (r.runtimes || {}) as Record<string, number>;
     const extra = (r.extra || {}) as Record<string, { title: string | null; note: string | null }>;
     const wikiTitles = (r.wiki_titles || {}) as Record<string, string>;
-    const airAt = (n: number) => Air.episodeAirTime(season, n, dates);
+    const dropAt = r.drop_at ? new Date(r.drop_at).toISOString() : null;
+    // A listing with a day and no hour: every start of its is a day alone, the ones worked out from it too. (A sport's games say their own hours.)
+    const noHour = r.kind !== "sport" && saysNoHour(r.air_time, [...Object.values(dates), ...(Object.keys(dates).length ? [] : [dropAt])]);
+    const airAt = (n: number) => {
+      const at = Air.episodeAirTime(season, n, dates);
+      if (!at || !noHour) return at;
+      // Its own date as the listing has it; one worked out from another's, by the day it falls on where it airs.
+      return dayStart(dates[n] != null ? at.toISOString() : Air.localDate(at, r.air_tz || "America/New_York"));
+    };
 
     let last = r.episode_count as number | null;
     if (!last) {
@@ -96,6 +107,7 @@ async function readSchedules(seasonIds: string[], now: Date): Promise<Map<string
       episodes.push({
         number: n,
         airAt: at ? at.toISOString() : null,
+        said: dates[n] != null || r.release === "binge",
         runtimeMin: Number.isInteger(runtimes[n]) ? runtimes[n] : ((r.episode_minutes as number | null) ?? null),
         title: extra[n]?.title ?? wikiTitles[n] ?? null,
         note: extra[n]?.note ?? null,
@@ -103,7 +115,7 @@ async function readSchedules(seasonIds: string[], now: Date): Promise<Map<string
     }
     out.set(r.id, {
       release: r.release,
-      dropAt: r.drop_at ? new Date(r.drop_at).toISOString() : null,
+      dropAt: dropAt && noHour ? dayStart(dropAt).toISOString() : dropAt,
       airTz: r.air_tz,
       episodeCount: r.episode_count ?? null,
       episodes,

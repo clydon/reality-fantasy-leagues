@@ -6,7 +6,7 @@
 import { memo, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { isShow, type Chan, type Watch } from "@/lib/hub/channels";
 import type { SportChannel } from "@/lib/hub/sports";
-import { colourField } from "../../sports/team-field";
+import { plainField } from "../../ui/plain-field";
 import { GoTo } from "./enter";
 import { Fit, measureAhead, phoneSize, sized } from "./parts";
 import { DOOR, named, nameLines, nameOf, shares, shortOf, sportNameOf, stopsShort, tallOf, type Named } from "./shares";
@@ -25,11 +25,6 @@ const CLEAR = 0.08;
 /** Why nobody stands in front of a show's name, or null where they do: one person, their head whole, a name on one line and most of it in sight. */
 export const behindIt = (cut: Watch["cut"], name: string): "none" | "crowd" | "lines" | "edge" | "cover" | null =>
   !cut ? "none" : !cut.near ? "crowd" : nameLines(name).lines.length > 1 ? "lines" : cut.top < CLEAR ? "edge" : cut.cover > COVER ? "cover" : null;
-
-/** A show with no picture has a colour of its own, the same every time: its field, its poster, its light. */
-const HUES = ["#a76bb0", "#5089c9", "#35a596", "#e0703f", "#d1567f", "#6f77d6"];
-const hueOf = (id: string) => HUES[[...id].reduce((t, x) => t + x.charCodeAt(0), 0) % HUES.length];
-export const plainField = (id: string) => `linear-gradient(155deg, ${colourField(hueOf(id), "lit")}, ${colourField(hueOf(id), "rest")} 78%)`;
 
 /** What each channel drawn throws on the room; the one on screen's is what's seen, and one gives way to the next as the page turns (turn.ts). */
 export const Lights = memo(function Lights({ chans }: { chans: Chan[] }) {

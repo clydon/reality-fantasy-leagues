@@ -260,6 +260,9 @@ On your half: the field lit, a 3px white rule along its top (green once it came 
 ### Score strip and schedule cards
 Home's scoreboard strip (`scorebug.tsx`, 72px: two 28px team rows and a status column) washes each team's row with its field, greyed for the loser at a final; live wears the live-red rule; a move due the chyron dot; held shows no numbers, only its eye. A league's schedule card (`game-card.tsx`) washes each row the same; yours fades its lit wash in under a white top rule; records in words.
 
+### A sheet that's about one thing
+`Sheet`'s `hero` (`ui/sheet.tsx`): its picture edge to edge, 196px (156px on a short phone) and as tall before the picture's come, the title over its foot under a kicker, Close and Back on dark discs. Its one move is `Go` (`ui/go.tsx`): the yellow cut on the slant, at least 58px, the move in 26px caps and what comes of it in 14px at the right ("Add it", "Next: Episode 5"). Add to my shows is the first (`watching/add-it.tsx`).
+
 ### Watch along
 While a game is on, the screen's one yellow (`screen.tsx`): full width less the gutter, at least 52px, Chyron Yellow cut on a 12px slant at its right end, a play icon, "Watch along" in 20px caps, one line of what it is and who's in, and their faces on the yellow. Before kickoff and after the final it is a quiet row instead.
 

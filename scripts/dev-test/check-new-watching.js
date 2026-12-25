@@ -361,12 +361,10 @@ async function newcomer(pool, who, approved = true) {
       await sheet(page).locator("[data-where-ask]").waitFor();
       // How far you are, in words (welcome/how-far.tsx), from not started.
       const far = (k) => sheet(page).locator(`[data-far="${k}"]`);
-      await far("some").waitFor({ timeout: 15000 });
+      await far("part").waitFor({ timeout: 15000 });
       check((await far("none").getAttribute("aria-pressed")) === "true", "adding it asks how far you are, from not started");
       check((await sheet(page).locator('[data-setting="where-live"]').count()) === 0, "no Keep me live switch (When a new episode airs is the show page's, Ask to start)");
-      await far("some").click();
-      const through = async () => Number(/Episode (\d+)/.exec(await far("part").innerText())?.[1]);
-      for (let i = 0; i < 20 && (await through()) !== 2; i++) await far("part").locator("[data-stepper] button").nth((await through()) < 2 ? 1 : 0).click();
+      await sheet(page).locator('[data-episode="2"]').click();
       await shot("where-sheet", page);
       await sheet(page).locator("[data-where-save]").click();
       // (With something still to look up for it, the sheet goes on to Getting it ready, which says it's yours; else a toast does.)
@@ -413,12 +411,12 @@ async function newcomer(pool, who, approved = true) {
       check(/ZT Two · UK/.test(await sheet(page).locator("[data-hit]").nth(1).innerText()) || /ZT Two · UK/.test(await sheet(page).locator("[data-hit]").nth(0).innerText()), "the UK one told apart by its network");
       check((await sheet(page).locator("[data-add-new]").count()) === 0, "an exact name: no Add as a new show");
       await sheet(page).locator("[data-hit*='Love Shack']").filter({ hasText: /On your list/i }).click();
-      await sheet(page).locator("[data-where-on-list]").waitFor();
+      await sheet(page).locator("[data-where-go-to]").waitFor();
       // (Its seasons are read first; their place is kept.)
       await sheet(page).locator("[data-where-season-pick]").waitFor({ timeout: 15000 }).catch(() => {});
       check(
-        /already on your list/.test(await sheet(page).locator("[data-where-on-list]").innerText()) && (await sheet(page).locator("[data-where-save]").isDisabled()) && (await sheet(page).locator("[data-where-season-pick]").count()) === 1,
-        "his own still opens Where are you: already on your list, no save, the picker for its other season"
+        /On your list/i.test(await sheet(page).locator("[data-sheet-kicker]").innerText()) && !(await sheet(page).locator("[data-where-save]").count()) && (await sheet(page).locator("[data-where-go-to]").count()) === 1 && (await sheet(page).locator("[data-where-season-pick]").count()) === 1,
+        "his own still opens: on your list, Go to show in place of Add it, the picker for its other season"
       );
       await shot("on-your-list", page);
       await sheet(page).getByRole("button", { name: /Back to search/ }).click();
@@ -450,7 +448,7 @@ async function newcomer(pool, who, approved = true) {
       await shot("listing-row", page);
       await sheet(page).locator("[data-hit='ZT Late Bloomer']").click();
       await sheet(page).locator("[data-where-ask]").waitFor();
-      check((await far("none").getAttribute("aria-pressed")) === "true" && (await far("all").count()) === 1 && (await far("some").count()) === 1, "how far you are, from the listing (three aired): not started, unless you say");
+      check((await far("none").getAttribute("aria-pressed")) === "true" && (await far("all").count()) === 1 && (await sheet(page).locator("[data-episode]").count()) === 3, "how far you are, from the listing (three aired): not started, unless you say");
       // Its listing has two seasons (the undated 0 and 1): the picker, latest first; picking the other reads that season's
       // row (the listing's own again after), the save still the season shown.
       await sheet(page).locator("[data-where-season-pick]").waitFor();
@@ -458,25 +456,22 @@ async function newcomer(pool, who, approved = true) {
       check(choices.length === 2 && /^Season 1 · On now · 8 episodes$/.test(choices[0]) && /^Season 0 · Coming up · 2 episodes$/.test(choices[1]) && (await sheet(page).locator("[data-where-season='1']").count()) === 1, "the season picker: both seasons, latest first, the listing's own picked", JSON.stringify(choices));
       await shot("season-picker", page);
       await sheet(page).locator("[data-where-season-pick]").selectOption("0");
-      await sheet(page).locator("[data-where='ZT Late Bloomer 0']").waitFor({ timeout: 15000 });
+      await sheet(page).locator("[data-where='ZT Late Bloomer 0']").waitFor({ state: "attached", timeout: 15000 });
       check((await far("all").count()) === 0 && (await sheet(page).locator("[data-where-season='0']").count()) === 1, "the other season: nothing aired, so nothing to ask");
       await sheet(page).locator("[data-where-season-pick]").selectOption("1");
       await sheet(page).locator("[data-where='ZT Late Bloomer 1']").waitFor({ timeout: 15000 });
       check((await far("all").count()) === 1, "and back to the listing's own");
-      // Add a show's step (settings Round 2): I'm up to date under the row, no Keep me live, and while he's on a couch, Hide it
-      // from my couch.
-      const upBox = await sheet(page).locator("[data-where-up-to-date]").boundingBox();
-      const rowBox = await sheet(page).locator("[data-where='ZT Late Bloomer 1']").boundingBox();
-      check(!!upBox && !!rowBox && upBox.y >= rowBox.y + rowBox.height - 1, "I'm up to date sits under the row", JSON.stringify({ upBox, rowBox }));
+      // Add a show's step (settings Round 2): no Keep me live, and while he's on a couch, Hide it from my couch.
       check((await sheet(page).locator('[data-setting="where-live"]').count()) === 0, "no Keep me live switch");
       const hide = sheet(page).locator('[data-setting="where-private"]');
-      check((await hide.count()) === 1 && /Hide it from my couch/.test(await hide.innerText()) && (await hide.getAttribute("data-on")) === "off", "on a couch: Hide it from my couch, off");
+      check((await hide.count()) === 1 && /Hide it from my couch/.test(await hide.getAttribute("aria-label")) && (await hide.getAttribute("data-on")) === "off", "on a couch: Hide it from my couch, off");
       await hide.click();
       check((await hide.getAttribute("data-on")) === "on", "it switches on (saved with the add)");
-      await far("some").click();
-      check(/Through Episode 2/.test(await far("part").innerText()) && (await sheet(page).getByRole("button", { name: /^Later in/ }).isDisabled()), "partway: to the one before the last, and no further", await far("part").innerText());
+      const yellow = () => sheet(page).locator("[data-go-line]").innerText();
+      await sheet(page).locator('[data-episode="2"]').click();
+      check((await yellow()) === "Next: Episode 3" && (await far("none").getAttribute("aria-pressed")) === "false", "partway: a tap on 2, and the yellow says 3 is next", await yellow());
       await far("all").click();
-      check(/Episode 3/.test(await sheet(page).locator("[data-where-step]").innerText()), "caught up: the last one out, by name", await sheet(page).locator("[data-where-step]").innerText());
+      check((await sheet(page).locator('[data-episode="3"]').getAttribute("aria-pressed")) === "true" && /^Next: (?!Episode)/.test(await yellow()), "caught up: the last one out is lit, and the yellow says the day of the next", await yellow());
       await sheet(page).locator("[data-where-save]").click();
       await sheet(page).locator("[data-added-ready]").waitFor({ timeout: 15000 });
       check(/ZT Late Bloomer 1 is on your shows/.test(await sheet(page).innerText()), "added from the listing: getting it ready");

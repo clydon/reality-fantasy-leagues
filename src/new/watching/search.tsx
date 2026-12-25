@@ -190,11 +190,12 @@ export function SearchNote({ loading, unavailable }: { loading: boolean; unavail
 }
 
 /** TVmaze's data is CC BY-SA: credited, with a link back, wherever it's shown. */
-export function ListingsCredit() {
+/** `small`: under a sheet's yellow, where it's the last thing read. */
+export function ListingsCredit({ small = false }: { small?: boolean }) {
   return (
-    <p className="mt-4 text-center text-detail text-muted-foreground">
+    <p data-listings-credit className={`text-center text-muted-foreground ${small ? "mt-2.5 text-badge font-medium" : "mt-4 text-detail"}`}>
       TV listings from{" "}
-      <a href="https://www.tvmaze.com" target="_blank" rel="noreferrer" className="font-semibold underline underline-offset-2">
+      <a href="https://www.tvmaze.com" target="_blank" rel="noreferrer" className={small ? "underline underline-offset-2" : "font-semibold underline underline-offset-2"}>
         TVmaze
       </a>
     </p>

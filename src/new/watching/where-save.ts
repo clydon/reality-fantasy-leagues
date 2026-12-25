@@ -14,10 +14,10 @@ function savedLine(label: string, following: boolean, seen: number, ep = "Ep", n
  *  episodes air is the show's settings page's (settings Round 2, C14). Undo puts the mark back where it was (moving it back reveals nothing). */
 export function useSaveWhere() {
   const refresh = useAfterWatching();
-  return async (t: { seasonId: string; label: string; following: boolean; seen: number; epWord?: string; names?: Record<number, GameLabel> | null }, seen: number): Promise<boolean> => {
+  return async (t: { seasonId: string; label: string; following: boolean; seen: number; epWord?: string; names?: Record<number, GameLabel> | null }, seen: number, priv = false): Promise<boolean> => {
     try {
       const was = t.seen;
-      await watching.follow(t.seasonId, { following: true, seenThrough: seen });
+      await watching.follow(t.seasonId, { following: true, seenThrough: seen, ...(priv ? { private: true } : {}) });
       await refresh();
       toast(savedLine(t.label, t.following, seen, t.epWord, t.names), {
         undo: t.following

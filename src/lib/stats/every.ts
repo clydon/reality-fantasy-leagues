@@ -1,7 +1,8 @@
 import { fold } from "@/lib/game/formats/cast-listed.js";
 import type { Finish } from "@/lib/game/finished";
-import { listed, partName, sum, voteWords } from "@/new/show/record/moments";
+import { partName } from "@/lib/game/part-words";
 import { plainStat, saysLess } from "./plain";
+import { listed, sum, voteWords } from "./say";
 
 // Every stat of a season (docs/PLAN-every-stat.md; the design: docs/design-round/every-stat.md), worked out of one read of it
 // (server/every-stat.ts): what someone has on a night (a cell), what that adds up to, who leads it and where anyone stands. The list is what

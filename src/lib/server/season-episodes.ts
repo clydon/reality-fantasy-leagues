@@ -83,6 +83,8 @@ export interface SeasonEpisodes {
   final: { episode: number; finalAt: string | null } | null;
   stillIn: number | null;
   toAir: { from: number; to: number | null } | null;
+  /** When the ones still to come air, by number, where somebody has said (never a guess): the season strip's days. */
+  dates?: Record<number, string>;
   /** A player's quiet "Full scores need one paste" (step 6b): the newest episode you've seen with only its early results, when the couch lets anyone fill them in. */
   fill: { episode: number } | null;
   /** A fix changed your points on an episode you've seen (result-fixes.ts fixNews; put on by the route, whichever way the rest was read). */
@@ -351,6 +353,7 @@ async function episodesFrom(user: SessionUser, seasonId: string, couchId: string
     final: due.final,
     stillIn,
     toAir: count === null || highest < count ? { from: highest + 1, to: count } : null,
+    dates: Object.fromEntries((schedule?.episodes ?? []).flatMap((e) => (e.said && e.airAt && e.number > highest ? [[e.number, e.airAt] as const] : []))),
     fill,
   };
 }
