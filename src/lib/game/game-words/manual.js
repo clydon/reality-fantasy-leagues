@@ -480,6 +480,7 @@ function sportGameSpec(spec) {
   const s = JSON.parse(JSON.stringify(spec || {}));
   for (const k of ['spec', 'span', 'pool']) delete s[k];
   if (isObj(s.score) && s.score.by === 'stats') for (const k of ['points', 'byPosition', 'byPlace', 'byFormat']) delete s.score[k];
+  for (const q of Array.isArray(s.ask) ? s.ask : []) if (isObj(q.settle) && q.settle.take === 'sum') for (const k of ['points', 'byPosition']) delete q.settle[k];
   return s;
 }
 
@@ -489,7 +490,7 @@ function sportLines(games, positions = []) {
   const lines = [];
   lines.push("THIS PAGE IS A SPORT'S: its episodes are the page's games (the pack's games, by episode number), its people the players (each with their team as group, and position as role), and nobody goes home. Nothing from a show plays here (no moments, phases or roles).");
   lines.push(`- Points per stat: "score": { "by": "stats", "points": { statKey: points } }, each key one of the page's stats (the pack's stats: their words "home run" is the key "HR"). Leave points out for the sport's standard table (the pack's standard.scoring).`);
-  lines.push(`- A question about a game: settle { "by": "final", "take": "winner" } (answer "side": a team), "total" or "margin" (answer "overUnder" or "number"), a field's (a race's, a tournament's) "top" with "place" (a podium: { "by": "final", "take": "top", "place": 3 }, answer "person" with "pick": 3); or { "by": "stat", "stat": statKey, "take": "most" | "least" (answer "person": a player), or "value" (answer "number" or "overUnder"), "of": a team's id from the pack's teams for one team's players }.`);
+  lines.push(`- A question about a game: settle { "by": "final", "take": "winner" } (answer "side": a team), "total" or "margin" (answer "overUnder" or "number"), a field's (a race's, a tournament's) "top" with "place" (a podium: { "by": "final", "take": "top", "place": 3 }, answer "person" with "pick": 3); or { "by": "stat", "stat": statKey, "take": "most" | "least" (answer "person": a player), or "value" (answer "number" or "overUnder"), "of": a team's id from the pack's teams for one team's players }; or { "by": "stat", "take": "sum", "points": { statKey: points } } (answer "person" with "pick": what the players they pick do adds up; points left out is the standard table, { "RECYDS": 1 } their receiving yards alone).`);
   lines.push(`- An over/under on a game's total: "line": "game" (ESPN's own line, kept when the question opens). Never a line they didn't say.`);
   lines.push(`- A final, or a game's stat, asked once is one game's: a span of that one game ("span": { "from": n, "to": n }), or "asked": "each" for every game.`);
   lines.push(`- Every game of an episode that has several (a week's slate): "each": "game" on the question.`);

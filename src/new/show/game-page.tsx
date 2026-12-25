@@ -322,17 +322,22 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
     const q = asks?.length === 1 && (asks[0].pick ?? 1) > 1 ? asks[0] : null;
     const ids = q && Array.isArray(q.mine) ? (q.mine as unknown[]).filter((x): x is string => typeof x === "string") : [];
     if (!q || !ids.length) return null;
-    const known = q.verdict?.state === "known" ? q.verdict.right : null;
+    const v = q.verdict?.state === "known" ? q.verdict : null;
+    // What they do adds up (Pick a few): each one's own number, nobody right or wrong.
+    const sum = q.settle?.by === "stat" && q.settle.take === "sum";
+    const known = v && !sum ? v.right : null;
     return ids.map((id) => {
       const f = q.faces?.find((x) => x.id === id);
-      return { id, name: f?.name ?? "someone", photo: f?.photo ?? null, right: known ? known.includes(id) : null, points: q.points, stat: pickStats?.[id] ?? null };
+      return { id, name: f?.name ?? "someone", photo: f?.photo ?? null, right: known ? known.includes(id) : null, points: q.points, ...(sum ? { scored: v ? (v.worth?.[id] ?? 0) : null } : {}), stat: pickStats?.[id] ?? null };
     });
   })();
   const severalPicks =
     asks?.length === 1 && asks[0].answer === "bracket"
       ? `${asks[0].points} ${asks[0].points === 1 ? "point" : "points"} for each one right in the first round${asks[0].rounds === "same" ? " and every round after" : ", double each round after"}.`
       : asks?.length === 1 && (asks[0].pick ?? 1) > 1
-        ? `${asks[0].points} ${asks[0].points === 1 ? "point" : "points"} for each one right.`
+        ? asks[0].settle?.by === "stat" && asks[0].settle.take === "sum"
+          ? "What they do adds up."
+          : `${asks[0].points} ${asks[0].points === 1 ? "point" : "points"} for each one right.`
         : null;
   // A one-game sports game of one question (a side, over/under, yes/no, a choice): its page is the game (sports/sport-game-page.tsx).
   const sportQ = sportTitle && sportLeague && singleGame ? sportOneQuestion(asks) : null;
@@ -465,7 +470,7 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
   const calledOff = asks?.length === 1 && asks[0].verdict?.state === "off" && asks[0].verdict.sat ? `Called off · ${asks[0].verdict.why.split(":")[0]}` : null;
   const sportFinal =
     sportLeague && singleGame && !wg.squares && wg.over && wg.you
-      ? calledOff ?? oneGameFinal(wg, picksRow?.every((p) => p.right !== null) ? `${picksRow.filter((p) => p.right).length} of ${picksRow.length} right` : teamRow ? `${num(wg.you.total)} points` : null, !!teamRow)
+      ? calledOff ?? oneGameFinal(wg, picksRow?.every((p) => p.right !== null) ? `${picksRow.filter((p) => p.right).length} of ${picksRow.length} right` : teamRow || picksRow?.some((p) => "scored" in p) ? `${num(wg.you.total)} points` : null, !!teamRow)
       : null;
   // Round e3b, the reveal (docs/design-round/e3b-reveal-spec.md): at your own pace your move for the episode comes before its reveal.
   // While it's undone the move is the card's primary and the reveal asks first (PaceAsk: have you started it?); once it's in, the

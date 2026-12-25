@@ -546,6 +546,8 @@ const SPORT_WAITS = { 'get.order': { auction: 'now' } };
 //               podium: { take: 'top', place: 3 }, a person answer picking up to 3, each who finishes in it right; ties at the
 //               last place all in), a card's bout's (of: 'main', the main event,
 //               the default, or the bout's id); | { by: 'stat', stat, take: most | least | value, of? } a stat in the game:
+//               ({ by: 'stat', take: 'sum', points, byPosition? }: the people named, what each did at that table added up, nobody
+//               right or wrong: Pick a few; its answer earns the sum, never a point each)
 //               who has the most or least of it (of: a team, among its players; for the most, a list of players by their
 //               provider's ids, ['espn:4240391', ...]: between them alone), or how many (of: a player's, a team's; left
 //               out, the game's). A game an episode: asked each episode (once, on a game of one). Graded from the sports'
@@ -582,7 +584,7 @@ const TAKES = {
   players: ['majority', 'minority'],
   outside: ['rating'],
   final: ['winner', 'total', 'margin', 'bracket', 'top', 'wins', 'call'],
-  stat: ['most', 'least', 'value'],
+  stat: ['most', 'least', 'value', 'sum'],
   couch: [],
 };
 /** The settles that are the season's (known at its end): asked once, in a game that runs to the season's end. */
@@ -595,7 +597,7 @@ const PEOPLE = ['results:winner', 'results:out', 'results:placed', 'results:top'
 /** A14 part 1: the players' own answers, as a settle ('by:take'). A choice takes them too (it takes anything). */
 const PLAYERS_TAKES = ['players:majority', 'players:minority'];
 const SETTLES_FOR = {
-  person: [...PEOPLE, 'stat:most', 'stat:least', 'fact:who', 'final:winner', 'final:top', ...PLAYERS_TAKES, 'couch:'],
+  person: [...PEOPLE, 'stat:most', 'stat:least', 'stat:sum', 'fact:who', 'final:winner', 'final:top', ...PLAYERS_TAKES, 'couch:'],
   group: ['results:out', 'moment:who', 'fact:who', ...PLAYERS_TAKES, 'couch:'],
   order: ['results:order', 'moment:order', 'points:order'],
   confidence: PEOPLE,
@@ -3100,7 +3102,16 @@ function questionProblems(q, at, s, ids, league) {
   if (st.tie !== undefined && st.by !== 'players') add('settle.tie', 'Only your own answers settle on a tie');
   // Where a phase starts is one episode for the whole game.
   if (how === 'phase:starts' && q.asked !== 'once') add('asked', 'Which episode a phase starts in is the game\'s: ask it once');
-  if (st.by === 'stat' && (typeof st.stat !== 'string' || !st.stat)) add('settle.stat', 'Which stat settles it');
+  // The user, 2026-12-25 ("Pick a few" adds up): several people named, what each did at the question's own table of stats added up.
+  const sum = how === 'stat:sum';
+  if (sum) {
+    if (!isObj(st.points) || !Object.keys(st.points).length || !Object.values(st.points).every(isNum) || !Object.values(st.points).some((p) => p !== 0)) add('settle.points', "What they do adds up by a table: each stat's points");
+    if (st.byPosition !== undefined && !(isObj(st.byPosition) && Object.values(st.byPosition).every((t) => isObj(t) && Object.values(t).every(isNum)))) add('settle.byPosition', "A stat's points by position: { stat: { position: points } }");
+    for (const k of ['stat', 'of']) if (st[k] !== undefined) add(`settle.${k}`, 'What they do adds up by its table alone');
+    if (each) add('each', 'What the people you name do adds up over the game: it is asked of the whole game');
+    for (const k of ['share', 'rollover', 'shrink', 'wager', 'odds', 'split', 'beat', 'within']) if (q[k] !== undefined) add(k, "What the people you name do adds up: nobody's right or wrong, so nothing rides on it");
+  } else for (const k of ['points', 'byPosition']) if (st[k] !== undefined) add(`settle.${k}`, 'Only people whose stats add up settle by a table');
+  if (st.by === 'stat' && !sum && (typeof st.stat !== 'string' || !st.stat)) add('settle.stat', 'Which stat settles it');
   if (st.stat !== undefined && st.by !== 'stat') add('settle.stat', 'Only a stat settles by a stat');
   // L1 part 4b: a sport's game settles a question about it, a game an episode: that game's (asked each episode), or asked once,
   // the game's span's (a stat added up over its games: a series' home runs; a final, a game of just one: settleProblems). `of`
@@ -3371,7 +3382,7 @@ const KEYS = {
   draft: ['at', 'timer', 'away', 'opens'],
   bets: ['points'],
   question: ['id', 'ask', 'answer', 'points', 'settle', 'asked', 'closes', 'pick', 'from', 'line', 'options', 'each', 'every', 'over', 'within', 'chips', 'pairs', 'wager', 'odds', 'split', 'share', 'rollover', 'shrink', 'opens', 'early', 'fallback', 'beat', 'legs', 'pays', 'card', 'draw', 'rounds', 'confidence', 'shown', 'own', 'unit'],
-  settle: ['by', 'take', 'moment', 'role', 'phase', 'stat', 'place', 'fact', 'of', 'tie', 'source', 'after', 'who', 'about', 'ways'],
+  settle: ['by', 'take', 'moment', 'role', 'phase', 'stat', 'place', 'fact', 'of', 'tie', 'source', 'after', 'who', 'about', 'ways', 'points', 'byPosition'],
   beat: ['by', 'none'],
 };
 /** The paths of keys a spec has that no game spec does. */
@@ -4816,6 +4827,7 @@ function settleProblems(s, ctx, opts) {
     }
     // A group answer names a group someone's on, as research records them after each swap: a show whose cast has none can't.
     if (q && q.answer === 'group' && ctx.grouped === false) out.push([`ask[${i}].answer`, "Nobody on the show is in a group (a tribe, a team): name a person instead"]);
+    if (st.by === 'stat' && st.take === 'sum' && isObj(st.points)) for (const k of [...Object.keys(st.points), ...Object.keys(isObj(st.byPosition) ? st.byPosition : {})]) if (!stats.has(k)) out.push([`ask[${i}].settle.points.${k}`, `Nothing counts "${k}": it isn't one of the sport's stats`]);
     if (st.by === 'stat' && typeof st.stat === 'string' && !stats.has(st.stat)) out.push([`ask[${i}].settle.stat`, `Nothing counts "${st.stat}": it isn't one of the sport's stats`]);
     // L1 part 4b: a place's best is its least (1st), so the most of it is the last place, and places don't add up over games.
     else if (st.by === 'stat' && st.take === 'most' && places.has(st.stat)) out.push([`ask[${i}].settle.take`, `${st.stat} is a place: the most of it is the last place, so who places best is the least`]);
