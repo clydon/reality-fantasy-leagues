@@ -1918,7 +1918,7 @@ async function busyWorld(pool) {
   const FB = busy.FB;
   const week = `${BASE}/league/${FB}/week`;
   const gamesTab = `${BASE}/league/${FB}/games`;
-  const SPORTY = /Squares|Pick'em|Pick a few|A draft|Rivalry|Bills|Chiefs|Eagles|Jets|Cowboys|Giants|Football|ZTCF/i;
+  const SPORTY = /Squares|Pick'em|Pick a few|A draft|Fantasy draft|Rivalry|Bills|Chiefs|Eagles|Jets|Cowboys|Giants|Football|ZTCF/i;
   /** The words a person sees without scrolling (the first phone view), in reading order. */
   const firstView = (p) =>
     p.evaluate(() => {

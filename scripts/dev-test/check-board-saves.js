@@ -24,7 +24,8 @@ const { gamesOf } = require("./game-board-shots");
 const C = require("../../src/lib/game/start-gallery/index.js");
 const StateLogic = require("../../src/lib/game/state-logic.js");
 const { cellsOf, fewOf, mostOf } = jiti("../../src/lib/game/game-board.ts");
-const { SET_NAMES, withSet } = jiti("../../src/lib/game/board-points.ts");
+const { withSet } = jiti("../../src/lib/game/board-points.ts");
+const { POINTS_NAMES } = jiti("../../src/lib/game/scoring-worth.ts");
 const { leanedOn, outWay, tapped } = jiti("../../src/lib/game/game-taps.ts");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
@@ -204,7 +205,7 @@ async function scorings(g, first, call, runs, stored) {
   const now = first.facts.points;
   check(sets.sets?.some((x) => x.key === now.set), `${g.id}: the Scoring page's sets have the one it's on`, `${now.set}: ${JSON.stringify(sets.sets?.map((x) => x.key))}`);
   for (const key of ["show", "nominus"].filter((k) => k !== now.set)) {
-    const drawn = withSet(now, key, key, SET_NAMES[key]);
+    const drawn = withSet(now, key, key, POINTS_NAMES[key]);
     const r = await call("POST", at, { set: key, points: {} });
     check(r.status === 200, `${g.id}: ${key}`, `${r.status} ${JSON.stringify(r.body)}`);
     if (r.status !== 200) continue;

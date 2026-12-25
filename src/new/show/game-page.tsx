@@ -839,13 +839,13 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
           the list, never a numbered item broken mid-sentence (the redesign map's plainly wrong 9). */}
       {ruleLead(m.rules) && (
         <p className="mx-4 mb-1.5 text-row leading-[1.45] text-foreground/90" data-game-rules-lead>
-          <RuleText text={ruleLead(m.rules)!} league={show.header?.sportsLeague ?? null} />
+          <RuleText text={ruleLead(m.rules)!} league={show.header?.sportsLeague ?? null} points={wg.scoring} />
         </p>
       )}
       <ol className="mx-4 list-decimal pl-[18px] text-row leading-[1.45] text-foreground/90" data-game-rules>
         {m.rules.slice(ruleLead(m.rules) ? 1 : 0, ruleLead(m.rules) ? 4 : 3).map((r) => (
           <li key={r} className="mb-1.5 pl-1">
-            <RuleText text={r} league={show.header?.sportsLeague ?? null} />
+            <RuleText text={r} league={show.header?.sportsLeague ?? null} points={wg.scoring} />
           </li>
         ))}
       </ol>

@@ -1,5 +1,5 @@
 import type { LineNote, Why } from "./scoring-page";
-import type { SetSaid } from "./scoring-worth";
+import { POINTS_NAMES, type SetSaid } from "./scoring-worth";
 
 // The Scoring page's words (docs/design-round/scoring-spec.md): a number as a person writes it, and why a line of a receipt isn't a
 // moment's own points. Plain data in, words out: the page draws them (show/scoring-page.tsx), the tests read them.
@@ -53,10 +53,13 @@ const things = (n: number) => (n === 1 ? "1 thing" : `${n} things`);
 /** What a change of points does that no other setting of a game does, said where the others say "From Episode 8", and with its Undo. */
 export const countsAgain = (part: string) => `Counts every ${part.toLowerCase()} again`;
 
+/** How many of a game's numbers differ from the usual ones: never "changed", where nobody may have changed them. */
+export const differ = (n: number) => `${n} ${n === 1 ? "differs" : "differ"} from ${POINTS_NAMES.show}`;
+
 /** What a change was, in Recent changes. */
 export function savedLine(o: { set: SetSaid; things: number; scored: boolean }): string {
   const s = o.set;
-  const what = !s ? `Changed what ${things(o.things)} ${o.things === 1 ? "is" : "are"} worth` : "name" in s ? `Put the points on “${s.name}”` : s.to === "show" ? "Went back to the show’s points" : s.to === "nominus" ? "Stopped anything costing points" : "Cleared the points and picked what scores";
+  const what = !s ? `Changed what ${things(o.things)} ${o.things === 1 ? "is" : "are"} worth` : "name" in s ? `Put the points on “${s.name}”` : s.to === "show" ? `Went back to ${POINTS_NAMES.show}` : s.to === "nominus" ? "Stopped anything costing points" : "Cleared the points and picked what scores";
   return `${what}${o.scored ? ". Every episode was counted again" : ""}`;
 }
 /** What it did to one thing: "Won Immunity is +3 now, not +2". */
@@ -72,7 +75,7 @@ export function changedNotice(o: { who: string; game: string; label: string; set
     s && "name" in s
       ? `They’re “${s.name}” now.`
       : s?.to === "show"
-        ? "They’re the show’s points again."
+        ? `They’re on ${POINTS_NAMES.show} again.`
         : s?.to === "nominus"
           ? "Nothing costs points now."
           : o.things.length && n <= 2 && !o.hidden

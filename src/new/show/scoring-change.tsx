@@ -5,8 +5,8 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, Minus, MoreHorizontal, Plus, RotateCcw } from "lucide-react";
 import type { GameView } from "@/lib/game/game-view";
 import type { PointsChanged, ScoringMoment, ScoringRead } from "@/lib/game/scoring-page";
-import { nth, pts } from "@/lib/game/scoring-words";
-import { LEAST, MOST, STEP, setWorth, type PointsBase, type PointsDraft, type PointsEffect, type SavedPoints, type SetKey } from "@/lib/game/scoring-worth";
+import { differ, nth, pts } from "@/lib/game/scoring-words";
+import { LEAST, MOST, POINTS_NAMES, STEP, setWorth, type PointsBase, type PointsDraft, type PointsEffect, type SavedPoints, type SetKey } from "@/lib/game/scoring-worth";
 import { epName } from "@/lib/game/show-words";
 import type { PointsSets } from "@/lib/server/game-points";
 import { gamePoints, useAfterResults, usePointsSets } from "../data";
@@ -141,15 +141,15 @@ export function useEffectOfDraft(leagueId: string, c: Change | null): { effect: 
 // ---------- words ----------
 
 const SETS: Record<PointsBase, { name: string; line: string }> = {
-  show: { name: "The show’s points", line: "What our AI worked out from how the show works" },
-  nominus: { name: "No negative points", line: "The show’s points, with nothing taking any off" },
-  clear: { name: "Starting from nothing", line: "" },
+  show: { name: POINTS_NAMES.show, line: "What our AI worked out from how the show works" },
+  nominus: { name: POINTS_NAMES.nominus, line: "Default, with nothing taking any off" },
+  clear: { name: POINTS_NAMES.clear, line: "" },
 };
 /** Which points these are, by name. */
 export function pointsName(d: ScoringRead, c: Change | null): string {
   const more = c?.edits ? `, ${c.edits} changed` : "";
   if (c && c.draft.set !== null) return c.draft.set === "clear" ? SETS.clear.name : `${c.from?.name ?? SETS[c.draft.set as PointsBase].name}${more}`;
-  const own = d.set?.key === "nominus" ? SETS.nominus.name : d.set && "name" in d.set ? d.set.name : d.moments.some((m) => m.was !== undefined) ? "This game’s own points" : "The show’s points";
+  const own = d.set?.key === "nominus" ? SETS.nominus.name : d.set && "name" in d.set ? d.set.name : d.moments.some((m) => m.was !== undefined) ? POINTS_NAMES.own : POINTS_NAMES.show;
   return `${own}${more}`;
 }
 /** What it'd do, in one line: an episode of yours, or that yours wouldn't move; and where it'd put you. */
@@ -180,7 +180,7 @@ export function ResetRow({ d, c }: { d: ScoringRead; c: Change }) {
   return (
     <button type="button" data-points-reset onClick={() => c.pick("show", null)} className="scp-reset nd-press">
       <RotateCcw className="size-[18px] flex-none" aria-hidden />
-      <span className="type-row flex-1 text-left">Reset to the show’s points</span>
+      <span className="type-row flex-1 text-left">Reset to {POINTS_NAMES.show}</span>
     </button>
   );
 }
@@ -444,7 +444,7 @@ export function SetsSheet({ g, d, c, open, onClose, onName }: { g: GameView; d: 
     <Sheet open={open} onOpenChange={(o) => !o && onClose()} title="Which points to use" subtitle="Look around. Nothing changes until you save">
       <div data-points-sets>
         <ul className="scp-group">
-          {own && <li>{option("own", "This game’s own points", `${mine} of them ${mine === 1 ? "differs" : "differ"} from the show’s`)}</li>}
+          {own && <li>{option("own", POINTS_NAMES.own, differ(mine))}</li>}
           {(["show", "nominus"] as const).map((k) => (
             <li key={k}>{option(k, SETS[k].name, `${SETS[k].line}${goes}`)}</li>
           ))}

@@ -85,6 +85,7 @@ const ART: Record<string, () => Art> = {
     fill: [<path key="g" d="M13 6h22v4c0 6-6 9-6 14s6 8 6 14v4H13v-4c0-6 6-9 6-14s-6-8-6-14z" />],
     knock: [<path key="s" d="M18 10h12c-.6 3.4-4.4 6-6 8.6-1.6-2.6-5.4-5.2-6-8.6z" />, <path key="t" d="M17.6 40c.8-3.6 4.6-6.4 6.4-7.4 1.8 1 5.6 3.8 6.4 7.4z" />],
   }),
+  draft: () => only([bust(8, 13, 0.9, "a"), bust(24, 13, 0.9, "b"), bust(40, 13, 0.9, "c")]),
   bestball: () => only([<rect key="p1" x="17" y="30" width="14" height="14" rx="1" />, <rect key="p2" x="3" y="36" width="14" height="8" rx="1" />, <rect key="p3" x="31" y="38" width="14" height="6" rx="1" />, bust(24, 9, 0.9, "a"), bust(10, 15, 0.8, "b"), bust(38, 18, 0.74, "c")]),
   auction: () => only([<rect key="h" x="14" y="5" width="20" height="10" rx="2" transform="rotate(-35 24 10)" />, <rect key="s" x="22" y="12" width="5" height="22" rx="2" transform="rotate(-35 24 23)" />, <rect key="b" x="6" y="36" width="24" height="7" rx="2" />]),
   cap: () => ({

@@ -15,7 +15,7 @@ const draftPickLine = (game, pick, of) => (pick ? `${game} · ${of && of >= pick
  *  room says them (new/show/draft.tsx draftSaid). Null for a season's draft, which has a name of its own ("Season league"). */
 const draftOn = (name) => {
   const at = name.lastIndexOf(" · ");
-  return at > 0 ? { what: name.slice(0, at).replace(/^A draft$/, "The draft"), game: name.slice(at + 3).split(", ")[0] } : null;
+  return at > 0 ? { what: name.slice(0, at).replace(/^(?:A|Fantasy) draft$/, "The draft"), game: name.slice(at + 3).split(", ")[0] } : null;
 };
 
 /**

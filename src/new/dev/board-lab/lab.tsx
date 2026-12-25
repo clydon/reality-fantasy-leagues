@@ -5,10 +5,11 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { ChevronLeft } from "lucide-react";
 import * as C from "@/lib/game/start-gallery/index.js";
-import { SET_NAMES, withSet } from "@/lib/game/board-points";
+import { withSet } from "@/lib/game/board-points";
 import { cellsOf, type BoardPoints, type Cell, type CellId, type Spec } from "@/lib/game/game-board";
 import { extrasOf, FROM_NEXT, usualOf } from "@/lib/game/game-levers";
 import { countsAgain } from "@/lib/game/scoring-words";
+import { POINTS_NAMES } from "@/lib/game/scoring-worth";
 import { tapped, type BoardState, type Open } from "@/lib/game/game-taps";
 import { Advanced } from "../../manage/board/advanced";
 import { Block } from "../../manage/board/block";
@@ -69,7 +70,7 @@ export function Settings({ world, id, open = null, live = false, state = "on", o
   const seats = useMemo(() => seatsOf(g.crowd ?? COUCH.length, state === "theirs" ? "mo" : "sam"), [g.crowd, state]);
   const facts = useMemo(() => {
     const f = factsOf(world, b.spec, sport ? (g.league ?? "football/nfl") : null, se, state === "over");
-    return !sport && f.points && set !== "show" ? { ...f, points: withSet(f.points, set === "nominus" ? "nominus" : COUCH_RULES, set, set === "nominus" ? SET_NAMES.nominus : COUCH_RULES.name) } : f;
+    return !sport && f.points && set !== "show" ? { ...f, points: withSet(f.points, set === "nominus" ? "nominus" : COUCH_RULES, set, set === "nominus" ? POINTS_NAMES.nominus : COUCH_RULES.name) } : f;
   }, [world, b.spec, sport, g.league, se, state, set]);
   const pictures = useMemo(() => picturesOf(world, b.spec, sport, seats), [world, b.spec, sport, seats]);
   const pg = useMemo(() => C.pageFacts(page, {}), [page]);
@@ -81,7 +82,7 @@ export function Settings({ world, id, open = null, live = false, state = "on", o
     keep?.(next.spec);
   };
   const drawn = { b, se, facts, pictures, open: can };
-  const sets = !still && !sport ? { on: set ?? null, list: [{ key: "show", name: SET_NAMES.show }, { key: "nominus", name: SET_NAMES.nominus }, { key: `saved:${COUCH_RULES.id}`, name: COUCH_RULES.name }], pick: (k: string) => setSet(k as BoardPoints["set"]), own: () => {} } : null;
+  const sets = !still && !sport ? { on: set ?? null, list: [{ key: "show", name: POINTS_NAMES.show }, { key: "nominus", name: POINTS_NAMES.nominus }, { key: `saved:${COUCH_RULES.id}`, name: COUCH_RULES.name }], pick: (k: string) => setSet(k as BoardPoints["set"]), own: () => {} } : null;
   const part = at && { id: at, ...drawn, page, airs: "8 PM", sets, onAllPoints: sport ? undefined : () => {}, sub: state !== "on" ? null : at === "points" && !sport ? countsAgain(se.part) : FROM_NEXT.includes(at) ? `From ${sport ? "Week" : "Episode"} ${se.next}` : null, onTap: (_: unknown, to: (was: BoardState) => BoardState) => put(to), onClose: () => setAt(null) };
   const art = sport ? (
     <span className="absolute inset-0" style={{ background: "linear-gradient(120deg,#16305c,#0b0e15 78%)" }} />

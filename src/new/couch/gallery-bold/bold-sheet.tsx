@@ -52,6 +52,8 @@ import { usualLen } from "./parts";
 import { picksPlayers, sayWhose, scoped, tooSmall, whoseOf, whosePossessive, whoseWords } from "./whose";
 import { PickFrom, Positions, WhatScores, withTeams } from "./your-way";
 import { needCounts, needPositions, positionWords, statGameOf } from "@/lib/sports/your-way";
+import { countsOf, countsSaid } from "@/lib/sports/fantasy";
+import { POINTS_NAMES } from "@/lib/game/scoring-worth";
 import { sportOf } from "@/lib/sports";
 import { failWords, secondTap } from "../../ui/busy";
 import { startWord } from "@/lib/sports/make-game";
@@ -1144,8 +1146,8 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
       const capWords = cap ? ` Your first pick is captain: ${cap === 1.5 ? "1½" : cap}× points.` : "";
       // A bench (BACKLOG 471): the positions are who starts.
       const start = (g.spec.count as { start?: number } | undefined)?.start;
-      if (c && typeof start === "number") return `Everyone drafts ${get.each ?? 3}${only ? ` ${only}` : ""} and starts ${positionWords(c, order)}.${capWords} ${stat ? stat.most : "Most points wins"}.`;
-      return `Everyone drafts ${get.each ?? 3}${only ? ` ${only}` : ""}${c ? `: ${positionWords(c, order)}` : only ? "" : " from both teams"}.${capWords} ${stat ? stat.most : "Most points wins"}.`;
+      if (c && typeof start === "number") return `Everyone drafts ${get.each ?? 3}${only ? ` ${only}` : ""} and starts ${positionWords(c, order)}.${capWords} ${stat ? stat.most : "Most fantasy points wins"}.`;
+      return `Everyone drafts ${get.each ?? 3}${only ? ` ${only}` : ""}${c ? `: ${positionWords(c, order)}` : only ? "" : " from both teams"}.${capWords} ${stat ? stat.most : "Most fantasy points wins"}.`;
     }
     const v = gm.check(g.spec, { ...pg, bots: g.bots?.n ?? 0 });
     const own = g.own.length ? ` Plus ${g.own.length === 1 ? "a moment" : `${g.own.length} moments`} of your own.` : "";
@@ -2138,7 +2140,7 @@ function BaseBody(p: {
   // Every change of every row as the game stands: how each is set, and what else it could be. Read once a game, not on every render.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const states = useMemo(() => Object.fromEntries(ALL_ROWS.map((r) => [r, gm.changeStates(game.spec, r, { ...pg, bots: game.bots?.n ?? 0 }).flatMap((x) => asOffered(x, pg) ?? [])])) as Record<string, ChangeState[]>, [game.spec, pg, game.bots?.n]);
-  const rowLine = (row: string) => (states[row] ?? []).filter((x) => x.on).map((x) => x.name).join(" · ").replace(/ · The show's points|The show's points · /, "").replace(/(?<!One game)^One game · /, "").replace("A new draft at a stage", later ? `A new draft at ${later.start}` : "A new draft at a stage");
+  const rowLine = (row: string) => (states[row] ?? []).filter((x) => x.on).map((x) => x.name).join(" · ").replace(/ · Default\b|\bDefault · /, "").replace(/(?<!One game)^One game · /, "").replace("A new draft at a stage", later ? `A new draft at ${later.start}` : "A new draft at a stage");
   // A length's card says what its title doesn't: one episode's day, else where it runs from and to.
   const lengthLine = (l: (typeof lengths)[number]) => {
     if (l.id === "regular" && typeof l.span.to === "number") return `Through ${epOf(input, l.span.to, "long")}`;
@@ -2171,10 +2173,12 @@ function BaseBody(p: {
     if (r === "play") return game.spec.get?.by === "draft" ? draftLine(game.spec, input.nouns.person).split(" · ")[0] : (shortParts[0] ?? (rowLine(r) || defaultLine(r))).replace(/^Pick (\d+) to stay in$/, (_, n: string) => `${n} who ${n === "1" ? "stays" : "stay"}`);
     if (r === "scoring") {
       const out = gm.leftOut(game.spec, pg).length;
-      const said = rowLine(r).split(" · ").filter((x) => x && !/^(What scores|The show's points|Only some moments.*)$/.test(x)).join(" · ");
+      const said = rowLine(r).split(" · ").filter((x) => x && !/^(What scores|Default|Only some moments.*)$/.test(x)).join(" · ");
       const moments = input.sport || (gm.expand(game.spec).score as { by?: string } | undefined)?.by !== "moments" ? null : momentsLine(gm, game.spec, pg);
-      if (moments) return said ? `${moments} · ${said}` : moments;
-      return said || (input.sport ? "Standard points" : out ? `The show's points, ${out} left out` : "The show's points");
+      const some = ((x) => x?.only !== undefined || x?.hits !== undefined)(gm.expand(game.spec).score as { only?: unknown; hits?: unknown } | undefined);
+      if (moments) return `${some ? "" : "Fantasy points · "}${said ? `${moments} · ${said}` : moments}`;
+      const counts = countsOf(input.league, (game.spec.score as { points?: Record<string, number> } | undefined)?.points);
+      return said || (counts ? countsSaid(counts) : input.sport ? "Standard points" : out ? `${POINTS_NAMES.show}, ${out} left out` : POINTS_NAMES.show);
     }
     // Round e3x: a sport's one-stat game wins by that stat ("Most touchdowns"), as its sentence says, never "Most points" beside it.
     const stat = r === "compete" && p.sport ? statGameOf(sportOf(p.sport.league), (game.spec.score as { points?: Record<string, number> } | undefined)?.points) : null;
@@ -2688,7 +2692,7 @@ function MomentRow({ input, game, setGame, gm }: { input: Input; game: Game; set
 }
 
 const ALL_ROWS = ["who", "compete", "bets", "play", "scoring", "twists", "season", "details"];
-const DEFAULT_LINE: Record<string, string> = { who: "The couch, each for themselves", compete: "Most points", bets: "No bets", play: "", scoring: "The show's points", twists: "None", season: "One game all the way", details: "As recommended" };
+const DEFAULT_LINE: Record<string, string> = { who: "The couch, each for themselves", compete: "Most points", bets: "No bets", play: "", scoring: POINTS_NAMES.show, twists: "None", season: "One game all the way", details: "As recommended" };
 const defaultLine = (r: string) => DEFAULT_LINE[r] ?? "";
 // ---------- a change ----------
 

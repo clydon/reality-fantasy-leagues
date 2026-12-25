@@ -1,7 +1,7 @@
 // The lab's couch and cast as a real game hands them over (lib/game/game-board.ts BoardPictures, BoardFacts): who's in the pictures, what's worth points, how it ended. Made up, but for
 // the season's faces: the drawings themselves are the app's (src/new/manage/board).
 import type { BoardFace, BoardFacts, BoardPictures, BoardSeason, BoardSeat, Spec } from "@/lib/game/game-board";
-import { SET_NAMES } from "@/lib/game/board-points";
+import { POINTS_NAMES } from "@/lib/game/scoring-worth";
 import { statPoints } from "@/lib/sports/points-glance";
 import { startWord } from "@/lib/sports/make-game";
 import { COUCH, headshot, PEOPLE, STARS, TEAMS, type Who, type World } from "./kit";
@@ -54,7 +54,7 @@ export const factsOf = (world: World, spec: Spec, league: string | null, se: Boa
   sport: league,
   starts: league ? startWord(league) : null,
   phases: { merged: "the merge", merge: "the merge" },
-  points: league ? statPoints(league, spec.score) : { things: TOP.map(([says, v]) => ({ id: says, v, n: `${v < 0 ? "−" : "+"}${Math.abs(v)}`, says, show: v })), all: world.things, name: SET_NAMES.show, set: "show" },
+  points: league ? statPoints(league, spec.score) : { things: TOP.map(([says, v]) => ({ id: says, v, n: `${v < 0 ? "−" : "+"}${Math.abs(v)}`, says, show: v })), all: world.things, name: POINTS_NAMES.show, set: "show" },
   stats: null,
   waivers: "Wed",
   games: 14,

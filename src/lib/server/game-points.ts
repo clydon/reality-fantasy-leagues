@@ -4,14 +4,13 @@ import { rulebookFor } from "@/lib/game/formats/blocks/index.js";
 import { pointGroups } from "@/lib/game/formats/rulebook-describe.js";
 import { blocksAt } from "@/lib/game/formats/rulebook-patch.js";
 import type { StatsBook } from "@/lib/game/cast-stats";
-import { SET_NAMES } from "@/lib/game/board-points";
 import type { BoardPoints } from "@/lib/game/game-board";
 import * as Spec from "@/lib/game/game-spec/index.js";
 import { momentPoints } from "@/lib/game/points-glance";
 import { scoringPage, setOn, type PointsChanged, type ScoringRead } from "@/lib/game/scoring-page";
 import { anythingScores, applyPoints, effectOf, pointChanges, standingsOf } from "@/lib/game/scoring-sets";
 import { savedLine } from "@/lib/game/scoring-words";
-import { LEAST, MOST, type PointsBase, type PointsDraft, type PointsEffect, type SavedPoints, type SetKey, type SetSaid } from "@/lib/game/scoring-worth";
+import { LEAST, MOST, POINTS_NAMES, type PointsBase, type PointsDraft, type PointsEffect, type SavedPoints, type SetKey, type SetSaid } from "@/lib/game/scoring-worth";
 import type { LeagueState } from "@/lib/game/types";
 import { inForceEdits, rulebookForLeague } from "@db/rulebooks.js";
 import { untoldMoments } from "@/lib/game/formats/told.js";
@@ -72,7 +71,7 @@ export async function pointsGlance(leagueId: string, state: LeagueState, view: L
   // (A game where each thing's worth one has no numbers, so no set of them.)
   if ((StateLogic.gameOf(view) as { score: { hits?: unknown } }).score.hits !== undefined) return { ...said, name: null };
   const set = setOn(view.settings.pointsSet, items.map((i) => ({ points: worth(i.id), ...(defaults[i.id] !== undefined && defaults[i.id] !== worth(i.id) ? { was: defaults[i.id] } : {}) })));
-  return { ...said, set, name: set.startsWith("saved:") ? view.settings.pointsSet!.name! : SET_NAMES[set as keyof typeof SET_NAMES] };
+  return { ...said, set, name: set.startsWith("saved:") ? view.settings.pointsSet!.name! : POINTS_NAMES[set as keyof typeof POINTS_NAMES] };
 }
 const viewAt = (s: LeagueState, seat: string | null, mark: number) => StateLogic.spanView(StateLogic.GhostLogic.viewFor(s, seat, mark === EVERYTHING ? null : mark)) as LeagueState;
 /** The things a reader's page lists, in the show's own words, as their rules stood at `mark` (one the show added later isn't there yet). */

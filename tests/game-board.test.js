@@ -9,7 +9,8 @@ const fs = require("fs");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
 const { cellsOf, fewOf, mostOf, packed, saidOf, kindOf, winOf } = jiti("../src/lib/game/game-board.ts");
-const { SET_NAMES, withSet } = jiti("../src/lib/game/board-points.ts");
+const { withSet } = jiti("../src/lib/game/board-points.ts");
+const { POINTS_NAMES } = jiti("../src/lib/game/scoring-worth.ts");
 const { SAY, OPENS, EXTRAS, ASK_KINDS, RUN, PICTURED, RARER, advancedOf, opensIn, canChange, extrasOf, leverKey, leversOf, sayOf, optionOf, pictured, usualOf, valueOf } = jiti("../src/lib/game/game-levers.ts");
 const { whyOf, whyPart } = jiti("../src/lib/game/game-why.ts");
 const { heldTo, isOpen, lastOfEach, leanedOn, outWay, tapOn, tapped } = jiti("../src/lib/game/game-taps.ts");
@@ -309,7 +310,7 @@ test("a show's points: the few on the block, the six in its sheet, and the same 
   const p = { things: [of("win", 4), of("idol", 2), of("reward", 1.5), of("found", 1), of("final", 1), of("out", -3), of("vote", -1)], all: 23, name: "Default", set: "show" };
   assert.deepEqual(fewOf(p).map((x) => x.id), ["win", "idol", "reward", "out"]);
   assert.deepEqual(mostOf(p).map((x) => x.id), ["win", "idol", "reward", "found", "out", "vote"]);
-  const none = withSet(p, "nominus", "nominus", SET_NAMES.nominus);
+  const none = withSet(p, "nominus", "nominus", POINTS_NAMES.nominus);
   assert.deepEqual([none.name, none.all, none.set], ["No negatives", 5, "nominus"]);
   assert.deepEqual(mostOf(none).map((x) => [x.id, x.n]), [["win", "+4"], ["idol", "+2"], ["reward", "+1½"], ["found", "+1"], ["out", "0"], ["vote", "0"]], "each stays where it was");
   assert.deepEqual(fewOf(none).map((x) => x.id), ["win", "idol", "reward", "found"], "nothing costs, so four that pay");
@@ -319,7 +320,6 @@ test("a show's points: the few on the block, the six in its sheet, and the same 
   const other = withSet(p, { id: "y", name: "Y", base: "show", points: { win: 1, final: 9 } }, "saved:y", "Y");
   assert.deepEqual(fewOf(other).map((x) => x.id), ["final", "idol", "reward", "out"]);
   assert.deepEqual(mostOf(withSet(other, "show", "show", "Default")).map((x) => x.id), mostOf(p).map((x) => x.id), "tried one after another, they're where they were");
-  assert.deepEqual(SET_NAMES, { show: "Default", nominus: "No negatives", own: "Your own" });
 });
 
 test("football's scoring goes by what a catch is worth, and by nothing else once another number's been changed", () => {
@@ -328,7 +328,8 @@ test("football's scoring goes by what a catch is worth, and by nothing else once
   assert.deepEqual([0, 0.5, 1].map((REC) => name({ ...usual, REC })), ["Standard", "Half PPR", "PPR"]);
   assert.deepEqual([name({ ...usual, REC: 0.75 }), name({ ...usual, PTD: 6 })], ["Your own", "Your own"]);
   assert.equal(name({ RTD: 1, RECTD: 1 }), null, "a game of touchdowns is that");
-  assert.equal(statPoints("basketball/nba", { by: "stats", points: { PTS: 1, REB: 1.2, AST: 1.5, TO: -1 } }).name, null);
+  const hoops = SP.sportSpec(SP.sportBase("sp-league", "basketball/nba") ?? SP.sportBase("sp-league"), "basketball/nba").score.points;
+  assert.deepEqual([hoops, { ...hoops, AST: 9 }].map((points) => statPoints("basketball/nba", { by: "stats", points }).name), [null, "Your own"], "a sport with no catches has no name for it till it's changed");
 });
 
 test("what a picture says already isn’t said again: each is a control there is, and a best ball team’s count goes by what it is", () => {

@@ -1,5 +1,6 @@
 import type { BoardPoints, BoardWorth, Spec } from "../game/game-board";
-import { defaultsFor, sportOf } from "./index";
+import { countsOf } from "./fantasy";
+import { sportOf } from "./index";
 
 // What a sport's game pays for, at a glance (game-board.ts, the points on a game's settings): the three things that sport's fans say first and the one that costs, at this game's own
 // numbers. Which three is each sport's to say, as its stats are; a sport with none here, or a game that scores none of them, says its own biggest by the sport's own nouns.
@@ -41,15 +42,6 @@ const SAYS: Record<string, { pays: Said[]; costs: Said[] }> = {
 const signed = (v: number) => `${v < 0 ? "−" : "+"}${Math.round(Math.abs(v) * 100) / 100}`;
 const cap = (w: string) => w[0].toUpperCase() + w.slice(1);
 
-/** What a scoring goes by among people who play it: fantasy football's three, by what a catch is worth, and "Your own" once anything else has been changed. No other sport's has a name. */
-const CATCH: Record<string, string> = { 0: "Standard", 0.5: "Half PPR", 1: "PPR" };
-function nameOf(league: string, map: Record<string, number>): string | null {
-  const usual = sportOf(league)?.id === "football" ? defaultsFor("football", league)?.scoring.points : null;
-  if (!usual) return null;
-  const rest = (m: Record<string, number>) => JSON.stringify(Object.entries(m).filter(([k, v]) => k !== "REC" && v).sort());
-  return rest(map) === rest(usual) ? (CATCH[map.REC ?? 0] ?? "Your own") : "Your own";
-}
-
 /** A sport's points for the block; null for a game that isn't scored by them (categories are won, not added up). */
 export function statPoints(league: string, score: Spec): BoardPoints | null {
   if (score?.by !== "stats" || Array.isArray(score.categories)) return null;
@@ -79,7 +71,7 @@ export function statPoints(league: string, score: Spec): BoardPoints | null {
   for (const [k, v] of rest.filter(([, x]) => x < 0).sort((a, b) => a[1] - b[1])) if (!costs.length) costs.push(worth(k, v, noun(k)));
   const all = Object.values(map).filter(Boolean).length + places.length;
   // (One thing that scores is a game of that, with no scoring to name.)
-  return all ? { things: [...pays, ...costs], all, name: all > 2 ? nameOf(league, map) : null } : null;
+  return all ? { things: [...pays, ...costs], all, name: countsOf(league, map)?.kind ?? null } : null;
 }
 /** Everything it pays for, each by the sport's own name for it, the most first; or what it's won by, stat by stat, each by its letters as the block has them, and whether the least of it wins.
  *  Null for a game that isn't scored by its stats. */
