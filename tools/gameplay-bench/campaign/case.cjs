@@ -330,7 +330,9 @@ function invariants(session, document, before, record, step, inject, known = new
         // KnockoutLogic.frees, found by campaign sport-places-api case 7, where the check had counted them on two teams. Who is out
         // is the cut's own rule, with its own invariant: read from the engine here.)
         const SL = require('../../../src/lib/game/state-logic'), outs = SL.KnockoutLogic.frees(st) ? new Set(SL.KnockoutLogic.outs(st).keys()) : new Set(), held = c => c.ownerIds.filter(id => !outs.has(id));
-        if (SL.gameOf(st).get.own === 'exclusive' && !game.spec.extras?.waivers?.own && st.castaways.some(c => held(c).length > 1)) fail('a castaway on two teams: ' + st.castaways.filter(c => held(c).length > 1).map(c => c.id).join(','));
+        // (At everybody's own pace on a show, somebody new can be on two teams: whoever drafted them is still the only one who did.)
+        const mine = c => SL.MidSeasonLogic.bothGet(st) ? held(c).filter(id => !SL.MidSeasonLogic.cameIn(st, id, c.id)) : held(c), two = st.castaways.filter(c => mine(c).length > 1);
+        if (SL.gameOf(st).get.own === 'exclusive' && !game.spec.extras?.waivers?.own && two.length) fail('a castaway on two teams: ' + two.map(c => c.id).join(','));
         for (const w of Object.values(store?.weeks || {})) for (const x of Object.values(w)) for (const pair of x.claim.pairs || []) if (JSON.stringify(st).includes(JSON.stringify(pair))) fail('a claim is in the league state');
         for (const p of st.midSeason?.waivers?.periods || []) {
           const was = (prior?.midSeason?.waivers?.periods || []).find(x => x.id === p.id);
