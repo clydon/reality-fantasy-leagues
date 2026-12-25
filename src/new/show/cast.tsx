@@ -125,7 +125,7 @@ function ShowCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
   const all = full.data;
   const w = show.words;
   if (!all.cast.length) {
-    if (fillState && (fillState.status === "going" || fillState.status === "stuck")) return <CastComing f={fillState} />;
+    if (fillState && (fillState.status === "going" || (fillState.status === "stuck" && !fillState.needsLook))) return <CastComing f={fillState} />;
     const people = w.people.toLowerCase();
     return <EmptyState icon={Users} title={`No ${people} yet`} line={`The ${people} show up here once the season's cast is in.`} />;
   }
