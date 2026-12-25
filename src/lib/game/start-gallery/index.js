@@ -606,8 +606,10 @@ const nth = (n) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', '
 /** Two values the same, whatever order an object's keys are in. */
 const sameValue = (a, b) => (isObj(a) && isObj(b) ? Object.keys({ ...a, ...b }).every((k) => sameValue(a[k], b[k])) : Array.isArray(a) && Array.isArray(b) ? a.length === b.length && a.every((x, i) => sameValue(x, b[i])) : a === b);
 /** The most anybody's priced at: what's said, else what the engine works out from what there is to spend (schema.js ceilingFor). */
+const ceilingBy = (s) => (isDraft(s) && isObj(s.get.budget) ? S.ceilingFor(s.get.budget.total ?? S.BUDGET.total, s.get.each, s.get.budget.floor ?? S.BUDGET.floor) : null);
 const ceiling = {
-  read: (s) => (isInt(s.get.budget.ceiling, 0) ? s.get.budget.ceiling : S.ceilingFor(s.get.budget.total ?? S.BUDGET.total, s.get.each, s.get.budget.floor ?? S.BUDGET.floor)),
+  defFor: (s) => ceilingBy(s),
+  read: (s) => (isInt(s.get.budget.ceiling, 0) ? s.get.budget.ceiling : ceilingBy(s)),
   write: (s, v) => pathSet(clone(s), 'get.budget.ceiling', v),
 };
 /** What a sport's rosters list somebody hurt as, the usual ones first. */
@@ -1379,6 +1381,7 @@ const CHANGES = [
     // Every way the season sorts its people, each ticked where they can be picked: all of them is anybody still in.
     ticks('who', 'Who you can pick', (pg) => kindsOfPeople(pg).map(([id, words]) => [id, words]), {
       when: (s, pg) => kindsOfPeople(pg).length > 1,
+      defFor: (s, pg) => kindsOfPeople(pg).map(([id]) => id),
       read: (s, pg) => inPool(s, pg),
       write: (s, v, pg) => {
         const props = {};
@@ -1392,6 +1395,7 @@ const CHANGES = [
     }, true),
     ticks('positions', 'Which positions', (pg) => ((pg && pg.ctx && pg.ctx.positions) || []).map((x) => [x.key, x.label]), {
       when: (s, pg) => !!(pg && pg.sport && pg.ctx && Array.isArray(pg.ctx.positions) && pg.ctx.positions.length > 1) && !(isObj(s.count) && Array.isArray(s.count.slots)),
+      defFor: (s, pg) => ((pg && pg.ctx && pg.ctx.positions) || []).map((x) => x.key),
       read: (s, pg) => { const w = whereOf(s).positions; return Array.isArray(w) && w.length ? w : pg.ctx.positions.map((x) => x.key); },
       write: (s, v, pg) => putWhere(s, 'positions', pg.ctx.positions.every((x) => v.includes(x.key)) ? null : v),
     }, true),
@@ -1534,11 +1538,12 @@ const CHANGES = [
     apply: (s, pg) => ({ ...s, score: { ...s.score, only: biggestFirst(pg).slice(0, 3).map((m) => m.id) } }),
     off: (s) => ({ ...s, score: Object.fromEntries(Object.entries(s.score).filter(([k]) => !['only', 'hits'].includes(k))) }),
     controls: [
-      // Which: the list its points are on ticks them (worth.tsx), so it's no control of its own there.
-      { id: 'of', label: 'Which count', kind: 'moments', vocab: null, options: [], def: [], more: false,
-        optionsFor: (pg) => ((pg && pg.moments) || []).map((m) => [m.id, String(m.label || m.id)]),
+      // Which. (Where every number's on one list, it's ticked there: worth.tsx.)
+      ticks('of', 'Which count', (pg) => ((pg && pg.moments) || []).map((m) => [m.id, String(m.label || m.id)]), {
+        alike: true,
         read: (s) => s.score.only,
-        write: (s, v, pg) => { const of = pg.moments.map((m) => m.id).filter((id) => v.includes(id)); return of.length ? { ...s, score: { ...s.score, only: of } } : s; } },
+        write: (s, v, pg) => { const of = ((pg && pg.moments) || []).map((m) => m.id).filter((id) => v.includes(id)); return of.length ? { ...s, score: { ...s.score, only: of } } : s; },
+      }),
       segment('hits', 'Each moment counts', 'score.hits', [['every', 'Every time'], ['pick', 'Once for each of yours'], ['objective', 'Once for you']], 'every', { read: (s) => (s.score && s.score.hits) || 'every', write: (s, v) => pathSet(clone(s), 'score.hits', v === 'every' ? undefined : v) }, true)],
   },
   {

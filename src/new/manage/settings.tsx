@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { ArrowLeftRight, BookOpen, History, Layers, LogOut, Sparkles } from "lucide-react";
 import type { CellId } from "@/lib/game/game-board";
 import { canChange, FROM_NEXT } from "@/lib/game/game-levers";
+import type { Tap } from "@/lib/game/game-taps";
 import { countsAgain } from "@/lib/game/scoring-words";
 import { dayWord } from "../backstage/changes";
 import { freezePath } from "../backstage/freeze";
@@ -59,7 +60,14 @@ export function GameSettingsBody({ seasonId, couchId, leagueId, called, line, sh
   if (!g) return q.error ? <DidntLoad again={() => q.refetch()} /> : <Waiting />;
 
   const runs = g.you === "runs";
-  const add = async () => {
+  // One nobody's moved in yet can still be put more in it; a bot's somebody who takes a seat.
+  const add = async (id: string) => {
+    if (id !== "bot") {
+      const t: Tap = { put: id };
+      const { doneTo } = await import("./board/sheet");
+      saver.tap({ t, to: doneTo(t, g.page, g.season) }, { alone: true });
+      return;
+    }
     const r = await gameAdmin.bots(seasonId, couchId, leagueId, { action: "add", level: "normal" });
     await after();
     toast(`${r.names[0]} is in`, undo(r.batch));

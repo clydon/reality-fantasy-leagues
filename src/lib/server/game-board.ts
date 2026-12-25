@@ -4,7 +4,7 @@ import { picturesOf } from "@/lib/game/board-pictures";
 import { LEVEL_OF } from "@/lib/game/computer-players";
 import { copyJson } from "@/lib/game/copy-state.js";
 import { untoldMoments } from "@/lib/game/formats/told.js";
-import type { BoardFace, BoardFacts, BoardPictures, BoardSeason, BoardSeat, Spec } from "@/lib/game/game-board";
+import { lineOf, type BoardFace, type BoardFacts, type BoardPictures, type BoardSeason, type BoardSeat, type Spec } from "@/lib/game/game-board";
 import { MAX_STARTERS, type SpecContext } from "@/lib/game/game-spec/index.js";
 import { isOpen, lastOfEach, outWay, tapOn, type BoardRun, type BoardState, type Edge, type Open, type Tap } from "@/lib/game/game-taps";
 import type { Pack } from "@/lib/game/game-words/index.js";
@@ -13,6 +13,7 @@ import { arePairs } from "@/lib/game/pairs";
 import { settingsSaid } from "@/lib/game/settings-said";
 import { epName, showWords } from "@/lib/game/show-words";
 import { startOf } from "@/lib/game/spans";
+import { pageFacts, type PageFacts } from "@/lib/game/start-gallery/index.js";
 import StateLogic from "@/lib/game/state-logic.js";
 import type { LeagueState } from "@/lib/game/types";
 import { defaultsFor, finalName, sportOf } from "@/lib/sports";
@@ -27,6 +28,7 @@ import { isSuperAdminUser, isUuid, type SessionUser } from "./auth-helpers";
 import { requestNeed, type Need } from "./backstage";
 import { missingOf, momentsOf, runBatches, waiverAdmin, type MissingMoves, type NewMoments, type WaiverAdminGame } from "./backstage-games";
 import { recordChange, settingsDiff, type ChangeUndo, type EpisodeLockUndo } from "./change-log";
+import { botsAgain, extrasFor, freshDiff, putFresh, tapsSaid, untouched, usualFor } from "./game-fresh";
 import { gameBots } from "./computer-players";
 import { requestsFor } from "./couch-joins";
 import { requireCouch } from "./couches";
@@ -34,7 +36,7 @@ import { HttpError, pool, withLeagueLock } from "./db";
 import { settingsBack, settle, stands, type KeptUndo } from "./game-kept";
 import { pointsGlance } from "./game-points";
 import { applyLock, applyOut, applyPace, applySettings, applyWaiver, FROZEN, hasLineup, hoursNow, lockOf, joinSet, placed, questionsBack, setLockFlags, setQuestions, sheetQuestions, spanOf, type GameSpan, type SetWith } from "./game-set";
-import { EVERYTHING } from "./guard";
+import { EVERYTHING, seenThrough } from "./guard";
 import { leagueStates } from "./league-states";
 import { voteTallies } from "./moment-votes";
 import { PERSON_NAME_SQL } from "./person-name";
@@ -188,13 +190,21 @@ export async function gameBoard(user: SessionUser, seasonId: string, couchId: st
     lock: lock && { says: epName(words, lock.episode), state: lock.state, aired: lock.aired, late: lock.late },
     hidden: type.hasActiveRoster && hasLineup(full) && full.settings.bestBall !== true ? full.settings.hideStartersUntilLock === true : null,
   };
-  const open = game.archived ? {} : openOf(full, { you, sport: !!sport, stage: !!game.stageOf, span, phases, gone });
+  // Nobody's moved in it and none of it has aired: it can still be made into any other, by whoever runs it. (A game in stages, and each of its stages, is made as it was picked.)
+  const fresh = you === "runs" && !game.archived && !started && !over && !game.stageOf && !Array.isArray(spec.stages) && !StateLogic.GhostLogic.lockedDown(full) && (await untouched(pool, leagueId, full));
+  const settled = game.archived ? {} : openOf(full, { you, sport: !!sport, stage: !!game.stageOf, span, phases, gone });
+  // (Its questions are opened one by one then, not switched on and off.)
+  const open: Open = fresh ? { ...settled, "*": true, asked: false, byhand: settled.byhand ?? false, bot: false } : settled;
   const on = StateLogic.currentEpisode(full);
   const counts = on ? on.number + (StateLogic.closedForPlay(on) ? 1 : 0) : null;
   const l = { game, state: full, commissioner: you === "runs" };
   const here = await list;
   // (Where a stage starts can be news: only as far as the next one they'll watch.)
   const starts = phases.flatMap((p) => (p.from !== null && p.from <= seen + 1 ? [[p.id, p.from] as const] : []));
+
+  const page = pageIn({ sport, header, words, book, s: full, view, span, aired, phases, seen, first: startOf(spec), cast: fresh });
+  const pg = fresh ? pageFacts(page, { line: lineOf(season) }) : null;
+  const usual = sport ? usualWaivers(sport) : {};
 
   return {
     id: leagueId,
@@ -228,16 +238,9 @@ export async function gameBoard(user: SessionUser, seasonId: string, couchId: st
       won: over && whole ? wonOf(whole) : null,
     },
     pictures: drawn,
-    page: {
-      ctx: { ...(sport ? sportContext(sport, header, words) : contextOf(book!)), show: header.show.name, couch: full.players.filter((p) => !p.disabled).length || 1, ...(full.castaways.length ? { pool: full.castaways.length } : {}) },
-      pack: {
-        episodes: { ...(header.episodeCount ? { total: header.episodeCount } : {}), aired, next: { number: span.started ? aired + 1 : (startOf(spec) ?? aired + 1) } },
-        phases: phases.map((p) => ({ id: p.id, name: p.name, ...(p.from !== null && p.from <= seen + 1 ? { starts: p.from } : {}) })),
-        // (Its cast is left out: nothing a running game can be changed to asks who's in it.)
-      } as unknown as Pack,
-    },
-    extras: bots && !bots.add && !over && !StateLogic.GhostLogic.lockedDown(full) ? ["bot"] : [],
-    usual: sport ? usualWaivers(sport) : {},
+    page,
+    extras: [...(pg ? extrasFor(spec, pg) : []), ...(bots && !bots.add && !over && !StateLogic.GhostLogic.lockedDown(full) ? ["bot"] : [])],
+    usual: pg ? usualFor(spec, pg, usual) : usual,
     people: seatsOf(full, drawn, members, user.id, new Set(missing?.people.map((p) => p.playerId))),
     airsAt: onNow(schedule)?.airAt ?? null,
     stages: stages?.list ?? [],
@@ -250,6 +253,22 @@ export async function gameBoard(user: SessionUser, seasonId: string, couchId: st
     bots: bots && { stay: !!bots.remove, team: bots.drafted },
   };
 }
+
+/** What the catalogue reads of the season and the couch, for this game: as far as `seen`. */
+function pageIn(o: { sport: string | null; header: SeasonHeader; words: Parameters<typeof sportContext>[2]; book: Parameters<typeof contextOf>[0] | null; s: LeagueState; view: LeagueState; span: GameSpan; aired: number; phases: SeasonPhase[]; seen: number; first: number | null; cast: boolean }): GameBoard["page"] {
+  const { sport, header, words, book, s, view, span, aired, phases, seen } = o;
+  return {
+    ctx: { ...(sport ? sportContext(sport, header, words) : contextOf(book!)), show: header.show.name, couch: s.players.filter((p) => !p.disabled).length || 1, ...(s.castaways.length ? { pool: s.castaways.length } : {}) },
+    pack: {
+      episodes: { ...(header.episodeCount ? { total: header.episodeCount } : {}), aired, next: { number: span.started ? aired + 1 : (o.first ?? aired + 1) } },
+      phases: phases.map((p) => ({ id: p.id, name: p.name, ...(p.from !== null && p.from <= seen + 1 ? { starts: p.from } : {}) })),
+      // (Who's in it, for a question about one of them, and only while one can be asked: nothing a running game can be changed to is.)
+      ...(o.cast ? { cast: view.castaways.map((c) => ({ id: c.id, name: c.name, in: c.status === "active" })) } : {}),
+    } as unknown as Pack,
+  };
+}
+/** The part of its season the page's line draws. */
+const lineAt = (header: SeasonHeader, words: { episode: string; episodes: string }, next: number, sport: boolean): BoardSeason => ({ part: words.episode.toLowerCase(), parts: words.episodes.toLowerCase(), total: Math.max(1, header.episodeCount ?? next), next, end: sport ? null : "finale", ...(sport || header.episodeCount ? {} : { open: true as const }) });
 
 /** A game's spec with nothing in it of a moment the show sprang in an episode they haven't seen (told.js): what it's worth would tell them of it. A copy: the state it's from is everybody's
  *  for the rest of the request. */
@@ -493,6 +512,7 @@ export async function saveBoard(user: SessionUser, seasonId: string, couchId: st
   const schedule = schedules.get(seasonId);
   const sport = !!header?.sportsLeague;
   const words = { ...showWords(header?.show.terms), names: header?.gameNames ?? null };
+  const seen = await seenThrough(user.id, seasonId);
   let logs = false;
   /** Its questions as they were when the sheet was opened. */
   let whole: Spec[] = [];
@@ -506,17 +526,32 @@ export async function saveBoard(user: SessionUser, seasonId: string, couchId: st
     whole = structuredClone((StateLogic.gameOf(s) as unknown as Spec).ask ?? []);
     const stood = stands(s);
     let lock: EpisodeLockUndo | null = null;
+    // What only a game nobody's moved in takes, and what the catalogue reads to make it: worked out once, the first time one's asked for.
+    const made: Tap[] = [];
+    let pg: PageFacts | null = null;
+    let ctx: SpecContext | null = null;
+    const line = lineAt(header!, words, startOf(StateLogic.gameOf(s) as unknown as Spec) ?? 1, sport);
     for (const t of all) {
       const span = spanOf(s, schedule, phases);
       const o = { you, sport, stage: !!game.stageOf, span, phases, gone: Math.max(latestAired(schedule), StateLogic.SpoilerLogic.latestWithResults(s)) };
       const open = openOf(s, o);
       const [key, to] = tapOn(t) ?? ["", null];
+      if (!open[key] && you === "runs" && header && !span.started && !span.over && !game.stageOf && !StateLogic.StageLogic.on(s) && !StateLogic.GhostLogic.lockedDown(s) && (made.length || (await untouched(client, leagueId, s)))) {
+        if (!pg) {
+          const book = sport ? null : await leagueBook(leagueId, seasonId, seen);
+          const page = pageIn({ sport: header.sportsLeague ?? null, header, words, book, s, view: s, span, aired: latestAired(schedule), phases, seen, first: line.next, cast: true });
+          [pg, ctx] = [pageFacts(page, { line: lineOf(line) }), page.ctx];
+        }
+        if (putFresh(s, t, pg, ctx!)) made.push(t);
+        continue;
+      }
       if (!key || !isOpen(open, key)) throw new HttpError(409, StateLogic.GhostLogic.lockedDown(s) ? FROZEN : span.over ? "It’s over: nothing in it changes now" : you === "helps" ? "Only whoever runs this game changes that" : "That can’t change now");
       const held = open[key];
       if (typeof held === "object" && held.only && !held.only.some((v) => same(v, to))) throw new HttpError(409, "It can’t be put to that now");
       if (same(valueNow(s, key), to)) continue;
       lock = (await setOne(s, t, { seasonId, schedule, phases }, leagueId, laterStage(o))) ?? lock;
     }
+    if (made.length) await botsAgain(client, leagueId, s);
     const kept = await settle(client, leagueId, s, stood);
     const now = questionIds(s);
     const phase = (id: string) => stageSays(phases.find((p) => p.id === id)?.name ?? "a later stage");
@@ -524,11 +559,15 @@ export async function saveBoard(user: SessionUser, seasonId: string, couchId: st
       userId: user.id,
       batch,
       taps: all,
-      settings: settingsDiff(before, s.settings as unknown as Record<string, unknown>),
+      settings: (made.length ? freshDiff : settingsDiff)(before, s.settings as unknown as Record<string, unknown>),
       kept,
       lock,
       asked: same(asked, now) ? null : { before: asked, after: now, whole },
-      say: (fields, was) => settingsSaid(fields, was, StateLogic.gameOf(s) as unknown as Spec, { part: words.episode.toLowerCase(), sport, phase }),
+      say: (fields, was) => {
+        const spec = StateLogic.gameOf(s) as unknown as Spec;
+        if (!made.length || !pg) return settingsSaid(fields, was, spec, { part: words.episode.toLowerCase(), sport, phase });
+        return tapsSaid(made, spec, pg, { part: words.episode.toLowerCase(), parts: words.episodes.toLowerCase(), end: sport ? null : "finale", group: header?.show.terms.tribe || null, phases: Object.fromEntries(phases.map((p) => [p.id, stageSays(p.name)])) }) || settingsSaid(fields, was, spec, { part: words.episode.toLowerCase(), sport, phase });
+      },
       lockSays: (u) => `${epName(words, s.episodes.find((e) => e.id === u.episodeId)?.number ?? 0)} ${u.after.lineupsLocked ? "shut" : u.after.openPastAir ? "open to everybody" : "back on the game’s own rule"}`,
     });
   });

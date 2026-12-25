@@ -1,6 +1,5 @@
 import { statPoints, statTable } from "@/lib/sports/points-glance";
 import { sportOf } from "@/lib/sports";
-import { linePoints, nextPoints, statLines } from "@/lib/sports/stat-lines";
 import { inOrder } from "./board-points";
 import type { BoardFace, BoardFacts, BoardPictures, BoardPoints, BoardSeason, BoardSeat, BoardWorth, Spec } from "./game-board";
 import type { BoardRun, BoardState, Edge, Open } from "./game-taps";
@@ -163,9 +162,8 @@ export interface PointLine {
   /** Whether it counts, in a game where only some do. */
   counts?: boolean;
 }
-/** Everything there is to pay for in this game, each with its number: a show's most telling first, a sport's by the parts of its box score. */
-export function linesOf(on: Pick<StartBoard, "facts" | "worth">, s: Spec): PointLine[] {
-  if (on.facts.sport) return statLines(on.facts.sport, s.score).map(({ id, of, says, v }) => ({ id, of, says, v, n: linePoints(v) }));
+/** Everything there is to pay for in a show's game, each with its number, the most telling first (a sport's are its box score's: lib/sports/stat-lines.ts). */
+export function linesOf(on: Pick<StartBoard, "worth">, s: Spec): PointLine[] {
   if (s.score?.by !== "moments") return [];
   const own = isSet(s.score.points) ? s.score.points : {};
   const card = s.score.only === "card" ? new Set<string>(s.card?.of ?? []) : null;
@@ -178,9 +176,7 @@ export function linesOf(on: Pick<StartBoard, "facts" | "worth">, s: Spec): Point
   return inOrder(things).map(({ id, says, v, n }) => ({ id, says, v, n, ...(some ? { counts: some.has(id) } : {}) })).sort((a, b) => Number(b.counts ?? true) - Number(a.counts ?? true));
 }
 /** One tap up or down on one of them; null where it goes no further. */
-export function nextOf(on: Pick<StartBoard, "facts">, s: Spec, line: PointLine, dir: 1 | -1): number | null {
-  const stat = on.facts.sport ? statLines(on.facts.sport, s.score).find((x) => x.id === line.id) : null;
-  if (stat) return nextPoints({ v: line.v, fine: stat.fine }, dir);
+export function nextOf(line: Pick<PointLine, "v">, dir: 1 | -1): number | null {
   const to = line.v + dir * STEP;
   return to < LEAST || to > MOST ? null : to;
 }

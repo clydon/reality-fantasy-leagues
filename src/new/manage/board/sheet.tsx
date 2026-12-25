@@ -11,6 +11,7 @@ import { cellsOf, lineOf, mostOf, type BoardFacts, type BoardSeason, type CellId
 import { inWords, leverKey, leversOf, OPENS, pictured, TAKES_OUT, valueOf, type LeverOf } from "@/lib/game/game-levers";
 import { heldTo, isOpen, tapped, type BoardState, type Open, type Tap } from "@/lib/game/game-taps";
 import { whyOf, whyPart } from "@/lib/game/game-why";
+import { linePoints, lineTap, nextPoints, statLines } from "@/lib/sports/stat-lines";
 import { Sheet } from "../../ui/sheet";
 import { Small, Whole } from "./block";
 import { AlreadySet, Frame, Label, Levers } from "./controls";
@@ -48,6 +49,11 @@ export interface PartProps {
   asked?: boolean;
 }
 type Lit = { n: number; on: Record<string, number> };
+/** What a tap that isn't in a sheet does to a game (an extra put in): the catalogue's own way, as a sheet's are. */
+export const doneTo = (t: Tap, page: PartProps["page"], se: BoardSeason) => {
+  const pg = C.pageFacts(page, { line: lineOf(se) });
+  return (was: BoardState): BoardState => tapped(C, was, t, pg);
+};
 
 export function PartSheet({ onClose, at = null, asked = false, ...p }: PartProps) {
   const { words } = useBoard();
@@ -69,7 +75,8 @@ export function PartBody({ id, b, se, facts, page, open, airs = null, onTap, onC
   const { words } = useBoard();
   const s = b.spec;
   const pg = useMemo(() => C.pageFacts(page, { line: lineOf(se) }), [page, se]);
-  const list = useMemo(() => leversOf(C, id, s, pg), [id, s, pg]);
+  // (Which of them count is ticked on the list of them all, where that's here.)
+  const list = useMemo(() => leversOf(C, id, s, pg).filter((x) => !(lines && leverKey(x) === "only.of")), [id, s, pg, lines]);
   const sport = !!facts.sport;
   const cell = id === "people" ? null : cellsOf(s, se, facts).find((c) => c.id === id);
   const canPut = (x: LeverOf) => isOpen(open, leverKey(x));
@@ -95,6 +102,12 @@ export function PartBody({ id, b, se, facts, page, open, airs = null, onTap, onC
   const can = rest.filter(canPut);
   const set = rest.filter((x) => !canPut(x) && !said.includes(leverKey(x)) && valueOf(x, words));
 
+  // A sport's own numbers are changed here, whoever draws the sheet: it has no page of them.
+  const sports = useMemo<PointLines | null>(() => {
+    if (id !== "points" || !sport || !isOpen(open, "stats.points")) return null;
+    const rows = statLines(facts.sport!, s.score);
+    return rows.length ? { rows: rows.map(({ id, of, says, v }) => ({ id, of, says, v, n: linePoints(v) })), next: (x, dir) => nextPoints({ v: x.v, fine: !!rows.find((r) => r.id === x.id)?.fine }, dir), set: () => {} } : null;
+  }, [id, sport, open, facts.sport, s.score]);
   // Everything that scores, open under the six of them; and which six: the ones there were when it was opened, each where it was whatever its number's put to.
   const [every, setEvery] = useState(false);
   const [six] = useState(() => (worth ? mostOf(worth).map((x) => x.id) : null));
@@ -153,7 +166,7 @@ export function PartBody({ id, b, se, facts, page, open, airs = null, onTap, onC
       {stats && <Stats rows={stats} />}
       {worth && sport && levers}
       {worth && sets && <Sets s={sets} onOwn={() => setEvery(true)} />}
-      {worth && <Worth things={mostOf(sport ? worth : { ...worth, six: worth.six ?? six ?? undefined })} all={worth.all} onAll={onAllPoints} rest={facts.table} each={lines} open={every} onOpen={setEvery} />}
+      {worth && <Worth things={mostOf(sport ? worth : { ...worth, six: worth.six ?? six ?? undefined })} all={worth.all} onAll={onAllPoints} rest={facts.table} each={sports ? { ...sports, set: (key, n) => tap({ set: ["stats", "points", lineTap(key, n)] }) } : lines} open={every} onOpen={setEvery} />}
       {!(worth && sport) && levers}
       {asks && bank && page1 && <div className="mt-2"><Questions {...part} at={one} onAt={onOne} /></div>}
       {takes.length > 0 && <TakeOut onClick={() => (tap({ take: takes }), onClose())} />}

@@ -158,6 +158,8 @@ export function Lever({ s, pg, change, c, onSet, held = null, fixed = false, mov
   };
   if (LISTS.has(c.kind)) {
     const it = list();
+    // A long list is shut under how it's set, as one of many is.
+    if (it && !bare && c.kind === "checklist" && (reach?.options?.length ?? 0) > 8) return <Folded name={name} value={valueOf({ change, c }, board.words)} moved={moved} data={key}>{it}</Folded>;
     return !it ? null : bare ? <div data-lever={key}>{it}</div> : (
       <Frame tall moved={moved} data={key}>
         {!alone && <Label>{name}</Label>}
@@ -218,25 +220,31 @@ export function Lever({ s, pg, change, c, onSet, held = null, fixed = false, mov
     </Frame>
   );
 }
-/** One of many (which moment a question counts): how it's set, and every way under it once it's tapped. */
-function Many({ name, v, options, onSet, moved, data }: { name: string; v: unknown; options: [unknown, string][]; onSet: (v: unknown) => void; moved: number; data: string }) {
+/** How it's set, and what sets it under that once it's tapped. */
+function Folded({ name, value, moved, data, children }: { name: string; value: string; moved: number; data: string; children: ReactNode | ((shut: () => void) => ReactNode) }) {
   const [open, setOpen] = useState(false);
   return (
     <Frame tall moved={moved} data={data}>
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="-my-1.5 flex min-h-11 w-full items-center gap-3 text-left">
         <Label>{name}</Label>
-        <b className="max-w-[58%] text-right text-row font-bold leading-tight text-muted-foreground">{options.find(([o]) => o === v)?.[1] ?? ""}</b>
+        <b className="max-w-[58%] text-right text-row font-bold leading-tight text-muted-foreground">{value}</b>
         <ChevronDown className={`-mr-1 size-4 flex-none text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} strokeWidth={2.75} aria-hidden />
       </button>
-      {open && (
-        <div className="board-in mt-2 max-h-[264px] overflow-y-auto rounded-[3px] bg-foreground/[.06]">
-          {options.map(([o, words]) => (
-            <button key={String(o)} type="button" aria-pressed={o === v} onClick={() => (o !== v && onSet(o), setOpen(false))} className={`flex min-h-11 w-full items-center border-t border-border px-3 py-1.5 text-left text-row font-semibold leading-tight first:border-t-0 ${o === v ? "chosen" : ""}`}>
-              {words}
-            </button>
-          ))}
-        </div>
-      )}
+      {open && <div className="board-in mt-2">{typeof children === "function" ? children(() => setOpen(false)) : children}</div>}
     </Frame>
   );
 }
+/** One of many (which moment a question counts): every way there is, and shut again once one's tapped. */
+const Many = ({ name, v, options, onSet, moved, data }: { name: string; v: unknown; options: [unknown, string][]; onSet: (v: unknown) => void; moved: number; data: string }) => (
+  <Folded name={name} value={options.find(([o]) => o === v)?.[1] ?? ""} moved={moved} data={data}>
+    {(shut) => (
+      <div className="max-h-[264px] overflow-y-auto rounded-[3px] bg-foreground/[.06]">
+        {options.map(([o, words]) => (
+          <button key={String(o)} type="button" data-pick={String(o)} aria-pressed={o === v} onClick={() => (o !== v && onSet(o), shut())} className={`flex min-h-11 w-full items-center border-t border-border px-3 py-1.5 text-left text-row font-semibold leading-tight first:border-t-0 ${o === v ? "chosen" : ""}`}>
+            {words}
+          </button>
+        ))}
+      </div>
+    )}
+  </Folded>
+);

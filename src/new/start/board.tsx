@@ -17,7 +17,6 @@ import { tapped, type BoardState, type Tap } from "@/lib/game/game-taps";
 import { POINTS_NAMES } from "@/lib/game/scoring-worth";
 import { changed, factsOf, linesOf, nextOf, onSet, openOf, ownFits, picturesOf, seatsOf, type Making, type OwnMoment, type StartBoard } from "@/lib/game/start-board";
 import { sportOf } from "@/lib/sports";
-import { lineTap } from "@/lib/sports/stat-lines";
 import { needPositions, type NeedPosition } from "@/lib/sports/your-way";
 import { hourOf } from "../clock";
 import { Advanced } from "../manage/board/advanced";
@@ -81,13 +80,14 @@ export function MakeBoard({ on, page, g, came, onChange, without, onInvite, also
   // Every number there is to change; one of their own, and the points are theirs, whichever set they were on.
   const line = (t: Tap) => onChange({ ...changed(on, g, tapped(C, g, t, pg)), saved: null });
   const some = Array.isArray(g.spec.score?.only) ? (g.spec.score.only as string[]) : null;
-  const lines = useMemo(() => (at === "points" ? linesOf(on, g.spec) : []), [at, on, g.spec]);
+  // (A sport's are its sheet's own to change.)
+  const lines = useMemo(() => (at === "points" && !league ? linesOf(on, g.spec) : []), [at, league, on, g.spec]);
   const points: PointLines | null = !lines.length
     ? null
     : {
         rows: lines,
-        next: (x, dir) => nextOf(on, g.spec, x, dir),
-        set: (id, n) => line({ set: league ? ["stats", "points", lineTap(id, n)] : ["shows", "points", { id, points: n }] }),
+        next: nextOf,
+        set: (id, n) => line({ set: ["shows", "points", { id, points: n }] }),
         still: g.spec.score?.hits !== undefined,
         ...(some ? { tick: (id: string) => tap({ set: ["only", "of", some.includes(id) ? some.filter((x) => x !== id) : [...some, id]] }) } : {}),
         ...(on.hints && ownFits(g.spec) ? { own: { list: g.own, most: MAX_OWN, hints: on.hints, put: (own: OwnMoment[]) => onChange({ ...g, own }) } } : {}),
