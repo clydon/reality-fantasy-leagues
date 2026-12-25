@@ -6,6 +6,7 @@ import { countWords, foldTalk, footFor, isQuiet, nextNow, readNext, standsFor, t
 import type { RedditComment } from "@/lib/server/reddit";
 import type { RedditWindow } from "../data";
 import { inkOf } from "../games";
+import { inHand } from "../in-hand";
 import { Avatar, usePersonColour } from "./bars";
 import { RedditBody } from "./live-chat";
 import { pieces, type NameCover } from "./name-cover";
@@ -322,6 +323,10 @@ function AmountWord({ amount, none, open, onOpen }: { amount: (typeof AMOUNTS)[n
 /** The most of what's being said now that's drawn: a tall row's worth, at A few and at All. */
 const [FEW_MOST, ALL_MOST] = [14, 40];
 
+/** A line of the talk and how far over the list's foot it stood: the words keep their place on the phone from there, whatever the top's height. */
+type ReadTo = { k: string; up: number };
+const isReadTo = (x: unknown) => typeof (x as ReadTo | null)?.k === "string" && Number.isFinite((x as ReadTo).up);
+
 export function Talk({
   lines,
   here,
@@ -420,6 +425,10 @@ export function Talk({
   }, [amount, now, few, quiet, alone, mine]);
 
   // ---- one list, kept to its newest until you scroll back ----
+  // Where you'd read back to, when the phone closed the app in the middle (in-hand.ts): that line, put back where it was as soon as it's here.
+  const wasOn = useRef(inHand.read<ReadTo>("read", isReadTo));
+  const readTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(readTimer.current), []);
   const pinned = useRef(true);
   const topWas = useRef(0);
   const touching = useRef(false);
@@ -443,6 +452,14 @@ export function Talk({
     const at = [...el.querySelectorAll<HTMLElement>("[data-talk-person]")].map((r) => r.getBoundingClientRect());
     const next = pinned.current ? { below: 0, above: false } : { below: at.filter((r) => r.top > box.bottom - 24).length, above: at.some((r) => r.bottom < box.top + 8) };
     setAway((x) => (x.below === next.below && x.above === next.above ? x : next));
+    if (wasOn.current) return;
+    window.clearTimeout(readTimer.current);
+    readTimer.current = window.setTimeout(() => {
+      // Somebody's own words, where one's in view: Reddit's rows are folded together anew each time.
+      const seen = pinned.current ? [] : [...tops.current].filter(([, y]) => y >= 0 && y < el.clientHeight);
+      const [k, y] = seen.find(([key]) => key.startsWith("c:")) ?? seen[0] ?? [];
+      inHand.put("read", k === undefined ? null : { k, up: el.clientHeight - y });
+    }, 300);
   }, [list, mark]);
   const settle = useCallback(() => {
     const el = list.current;
@@ -471,6 +488,14 @@ export function Talk({
     mineWas.current = mineLast;
     const el = list.current;
     if (!el || touching.current) return;
+    const line = wasOn.current && el.querySelector<HTMLElement>(`[data-k="${CSS.escape(wasOn.current.k)}"]`);
+    if (line) {
+      pinned.current = false;
+      el.scrollTo({ top: line.offsetTop - (el.clientHeight - wasOn.current!.up), behavior: "instant" });
+      topWas.current = el.scrollTop;
+      wasOn.current = null;
+      return look();
+    }
     const was = tops.current;
     if (!pinned.current) {
       // Read back: what you're reading stays under your eye, whatever comes in above it.
@@ -509,6 +534,7 @@ export function Talk({
   }, [list, settle, mark]);
   const press = () => {
     touching.current = true;
+    wasOn.current = null;
   };
   const lift = () => {
     touching.current = false;

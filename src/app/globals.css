@@ -492,6 +492,25 @@ html body {
 @media (prefers-reduced-motion: reduce) {
   .tag-pop { animation: none; }
 }
+/* The app opened again on a watch along (lib/resume-page.ts): the live view's own night and what it is, till it's drawn. Home, under it, is never seen on the
+   way. */
+html[data-reopening] {
+  background: #0b0a10;
+}
+html[data-reopening] body {
+  visibility: hidden;
+}
+html[data-reopening]::after {
+  content: attr(data-reopening);
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 0 24px;
+  text-align: center;
+  font: 600 17px/1.35 var(--font-body), system-ui, sans-serif;
+  color: var(--muted-foreground);
+}
 /* A quiet tag slides in from behind its plate's left edge, like a broadcast tag landing. The plate clips it (overflow-hidden), so it's a plain
    translate. */
 @keyframes tag-slide {

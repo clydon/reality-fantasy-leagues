@@ -14,7 +14,7 @@
 // And it brings along a tab left open since before the older design came out (December 2026): see the fetch handler.
 //
 // Bump VERSION when this file's behaviour, offline.html or the precached icons change.
-const VERSION = "v8";
+const VERSION = "v9";
 const CACHE = `rfl-offline-${VERSION}`;
 const ICON = "/icons/icon-192.png";
 // A phone keeps only the shape of a badge (its see-through parts), so the icon, which has none, showed as a white square in the status bar.
@@ -101,7 +101,11 @@ self.addEventListener("notificationclick", (event) => {
           return win.focus().then(() => ("navigate" in win ? win.navigate(target) : undefined));
         }
       }
-      return self.clients.openWindow(target);
+      // Home itself, with the app closed: a launch at the start URL reads as a tap on the icon, which goes back to what you were watching. This one says
+      // it's a push's (src/lib/resume-page.ts PUSHED, which takes it off the address again).
+      const to = new URL(target);
+      if ((to.pathname === "/" || to.pathname === "/home") && !to.search) to.hash = "push";
+      return self.clients.openWindow(to.href);
     })
   );
 });
