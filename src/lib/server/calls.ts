@@ -272,20 +272,26 @@ interface Context {
 
 /**
  * Whether `userId` plays a game on this season at their own pace with episode `n`'s window open (StateLogic.GhostLogic.lateWindow,
- * read from the season's schedule here): `n` aired, `n + 1` hasn't, they've watched through `n - 1` only, in a game it's in.
+ * read from the season's schedule here): `n` aired, `n + 1` hasn't, they've watched through `n - 1` only, in a game it's in. Someone catching up
+ * (a game at your own pace, a late joiner) has the week they're on open however far the season's got (GhostLogic.catchUpWeek), till they start it.
  */
 async function lateOn(userId: string, seasonId: string, n: number, mark: number, schedule: SeasonSchedule | undefined, now: Date): Promise<boolean> {
   if (mark !== n - 1) return false;
   const at = (k: number) => schedule?.episodes.find((e) => e.number === k)?.airAt ?? null;
   const aired = (k: number) => !!at(k) && Date.parse(at(k)!) <= now.getTime();
-  if (!aired(n) || aired(n + 1)) return false;
+  if (!aired(n)) return false;
   const { rows } = await pool.query(
     `SELECT l.state, m.player_id FROM league_memberships m JOIN leagues l ON l.id = m.league_id ${LEAGUE_SEASON_JOIN}
       WHERE m.user_id = $1 AND ss.id = $2 AND l.deleted_at IS NULL AND m.player_id IS NOT NULL`,
     [userId, seasonId]
   );
   // A game they've locked in for (the episode-night strip's Lock in: GhostLogic.lockIn) is closed to them, as watching closes it.
-  return rows.some((r) => StateLogic.GhostLogic.playsOwnPace(r.state, r.player_id) && StateLogic.inPlay(r.state, n) && StateLogic.GhostLogic.lockedInFor(r.state, r.player_id, mark) !== n);
+  const G = StateLogic.GhostLogic;
+  return rows.some((r) =>
+    G.isCatchingUp(r.state, r.player_id)
+      ? G.catchUpWeek(r.state, r.player_id, mark)?.episode === n
+      : !aired(n + 1) && G.playsOwnPace(r.state, r.player_id) && StateLogic.inPlay(r.state, n) && G.lockedInFor(r.state, r.player_id, mark) !== n
+  );
 }
 
 /** A season watched at your own pace: finished, every listed episode aired, or dropped all at once. */
@@ -576,10 +582,12 @@ export async function callsMade(userId: string, seasonId: string, now = new Date
   const mark = seen === EVERYTHING ? Number.POSITIVE_INFINITY : seen;
   const book = await seasonBook(seasonId, mark);
   const aired = latestAired(schedule, now);
-  const late = mark === aired - 1 && (await lateOn(userId, seasonId, aired, mark, schedule, now));
+  // (Further back, only a game you're catching up in holds yours open: lateOn. A finished season's game at your own pace asked for none, all season.)
+  const on = mark + 1;
+  const late = on <= aired && (await lateOn(userId, seasonId, on, mark, schedule, now));
   const next = late ? null : openEpisode(schedule, now);
   if (next && kindOf(book.blocks) !== "talk" && mark < next.number - 1) return null;
-  const open = late ? { number: aired, airAt: null } : next;
+  const open = late ? { number: on, airAt: null } : next;
   if (!open) return null;
   const cast = (await pool.query("SELECT 1 FROM season_cast WHERE season_id = $1 LIMIT 1", [seasonId])).rows.length > 0;
   const keys = callKeys(book, open.number, kindOf(book.blocks) !== "talk" && cast);
@@ -660,7 +668,8 @@ export async function leagueCalls(o: {
     through: Math.min(through, aired),
     ended: endedThrough(schedule, Math.min(through, aired), end),
     // Past a span's last show there's nothing left to call for this game.
-    move: start !== null && made && (end === null || made.episode <= end) ? { epId: "", episode: made.episode, airsAt: made.airAt, open: true, call: null, available: [], made: made.made, of: made.of, right: o.playerId ? right(o.playerId) : 0 } : null,
+    // Nor before the seat's own start: those calls count for nothing here.
+    move: start !== null && made && (end === null || made.episode <= end) && !(made.late && o.playerId && made.episode < (StateLogic.GhostLogic.startFor(o.state, o.playerId) ?? start)) ? { epId: "", episode: made.episode, airsAt: made.airAt, open: true, call: null, available: [], made: made.made, of: made.of, right: o.playerId ? right(o.playerId) : 0 } : null,
   };
 }
 
@@ -701,7 +710,8 @@ export async function callMoves<G extends CallGame>(userId: string, games: G[], 
     if (g.span && made.episode > g.span.to) continue;
     out.push({
       kind: "calls" as const,
-      text: made.of - made.made === 1 && made.made ? "Make your last call" : `Make this week's ${made.of === 1 ? "call" : `${made.of === 2 ? "two" : made.of} calls`}`,
+      // (An episode you're watching late, or years late, is no week's.)
+      text: made.of - made.made === 1 && made.made ? "Make your last call" : `Make ${made.late ? "your" : "this week's"} ${made.of === 1 ? "call" : `${made.of === 2 ? "two" : made.of} calls`}`,
       href: `/show/${g.seasonId}/tonight`,
       leagueId: g.leagueId,
       leagueName: g.name,

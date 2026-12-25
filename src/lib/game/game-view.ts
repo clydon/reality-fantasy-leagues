@@ -546,10 +546,13 @@ export interface GameView extends GameRefIn {
     others: { name: string; week: number | null }[];
     last: number;
     /** A game with teams where yours isn't picked yet (part 3a): how many, from whom (castaway ids of `cast`, who was in before
-     *  your start). */
-    team: { need: number; pool: string[] } | null;
-    /** Exclusive teams, drafted together at the start (sync point 1), while that draft isn't done: waiting, or on. */
+     *  your start). `budget`: under a salary cap or with a market's money, what there is to spend and what each costs then; absent elsewhere. */
+    team: { need: number; pool: string[]; budget?: { total: number; price: Record<string, number> } } | null;
+    /** Exclusive teams, drafted together at the start (sync point 1), while that draft isn't done: waiting, or on. `by`: how it goes (in turns, out
+     *  of a hat, by bids; absent on an older read), and `yours`: an auction's, that your bids are in. */
     draft: "waiting" | "live" | null;
+    by?: "turns" | "hat" | "bids" | null;
+    yours?: boolean;
     /** A waiver moment you've reached (sync point 2): an episode where someone's team lost a person, in a game with waivers.
      *  `waiting`: who isn't there yet; `open`: everyone is, and its waiver week is on. Null otherwise. */
     gather: { episode: number; lost: { name: string; team: string; yours: boolean }[]; waiting: string[]; open: boolean } | null;

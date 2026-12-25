@@ -3,7 +3,7 @@ import type { Base, PageFacts, Spec } from "@/lib/game/start-gallery/index.js";
 import type { MadeGame } from "@/lib/server/made-games";
 import type { Home, WizardOptions } from "../../data";
 import { dayDiff, hourOf, lockTime } from "../../clock";
-import { epName, type GameLabel } from "@/lib/game/show-words";
+import { epName, yourTeam, type GameLabel } from "@/lib/game/show-words";
 
 // Start a game's gallery, the screens' model (docs/design-round/wizard-r2-spec.md; Round 2 of the redo): what the gallery's screens
 // read from the wizard's own page (start-spec.ts wizardOptions: the season's ctx and pack, its made-for games, its starts, how a
@@ -553,7 +553,8 @@ export type Nouns = ReturnType<typeof nounsOf>;
 export function say(text: string, n: Nouns, line = false): string {
   if (n.survivor) return text;
   const swap = (t: string) =>
-    t
+    // A show whose people are teams (The Amazing Race): "picks five teams", never "a team of five teams".
+    (yourTeam(n) === "teams" ? t.replace(/\ba team of (\w+) castaways/g, "$1 castaways").replace(/\ba team of castaways/g, "your castaways") : t)
       .replace(/castaways/g, n.people)
       .replace(/castaway/g, n.person)
       .replace(/Castaways/g, n.people[0].toUpperCase() + n.people.slice(1))

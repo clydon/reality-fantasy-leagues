@@ -574,6 +574,11 @@ export function bestWords(best: number | null | undefined, week: { episode: numb
 /** Someone who can't score any more is asked for nothing (GameView.done, seat-done.js): a move that would be due is only open. */
 const calm = (now: NowM, g: GameView): NowM => (g.done && now.state === "due" ? { ...now, state: "none", title: "Nothing to set", sub: "" } : now);
 
+/** What a sheet asks where it's more than some questions, in the words every view of it says: "Rank who goes home", "Play the trivia", "Make your 2
+ *  season calls". Null for plain ones. */
+export const sheetAsk = (s: Pick<NonNullable<GameView["sheet"]>, "rank" | "once" | "trivia"> | null | undefined, of: number, answered: number): string | null =>
+  s?.rank ? "Rank who goes home" : s?.trivia ? "Play the trivia" : s?.once ? (answered ? `Make ${of - answered} more` : of === 1 ? "Make your season call" : `Make your ${of} season calls`) : null;
+
 /** This episode: your state and your move (the editor it opens). */
 function nowOf(g: GameView, design: GlanceDesign, you: GPerson | null, watcher: boolean, ctx: GlanceCtx): NowM {
   const castName = (id: string) => calledOf(g.cast.find((c) => c.id === id));
@@ -593,6 +598,13 @@ function nowOf(g: GameView, design: GlanceDesign, you: GPerson | null, watcher: 
     now.state = "out";
     now.title = g.twists?.cut || g.page.facts.cut ? `Cut${g.twists?.outAfter ? ` after Ep ${g.twists.outAfter}` : ""}` : you.lives === 0 ? "Out of lives" : "Out";
     now.sub = design.value === "streak" ? "Your streak stands" : "Watching the rest";
+    return now;
+  }
+  // At your own pace, with no team picked or the draft still to come: that's before anything an episode asks (a lineup out of nobody read "Lineup set").
+  if (g.pace?.team || g.pace?.draft) {
+    now.state = g.pace.team ? "due" : "none";
+    now.title = g.pace.team ? "Pick your team" : "";
+    now.short = g.pace.team ? "team" : "";
     return now;
   }
   const L = g.lineup;
@@ -670,7 +682,7 @@ function nowOf(g: GameView, design: GlanceDesign, you: GPerson | null, watcher: 
     if (answered < of) {
       now.state = "due";
       // Lane 5 (C37): the verb and the count, as the strip and the moves say ("Answer 4 questions", "Answer 1 more").
-      now.title = S?.rank ? "Rank who goes home" : S?.trivia ? "Play the trivia" : S?.once ? (answered ? `Make ${of - answered} more` : of === 1 ? "Make your season call" : `Make your ${of} season calls`) : of === 1 && ask ? ask : answered ? `Answer ${of - answered} more` : `Answer ${of} ${of === 1 ? "question" : "questions"}`;
+      now.title = sheetAsk(S, of, answered) ?? (of === 1 && ask ? ask : answered ? `Answer ${of - answered} more` : `Answer ${of} ${of === 1 ? "question" : "questions"}`);
       now.sub = design.measure === "hearts" && g.coop?.lives === 1 ? "The couch's last life rides on it" : answered ? `${answered} of ${of} ${S?.once ? "made" : "answered"}` : "";
     } else {
       now.state = "set";

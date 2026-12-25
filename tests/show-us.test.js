@@ -235,3 +235,50 @@ test("at your own pace the plate names its game and what follows, in the order a
   const one = stripState(showOf([a], { seenThrough: 3, moves: [move("a", "Pool Party")] }));
   assert.equal(one.todo.line, undefined, "one game: nobody has to be told which");
 });
+
+test("at your own pace with no team yet, that's the move everywhere, and nothing of yours is said to be set", { timeout: 300000 }, () => {
+  const w = world();
+  const { stripState } = jiti("../src/new/show/strip.tsx");
+  const { runSteps } = jiti("../src/new/show/moves-run-store.tsx");
+  const { glanceOf } = jiti("../src/lib/game/glance.ts");
+  const P = jiti("../src/new/show/pace-plate.tsx");
+  const from = Object.values(w.games).map((x) => x.views.conor.game).find((g) => g.lineup);
+  const at = { ...from, leagueId: "f", name: "Fantasy league", yourRole: "commissioner", over: false, archived: false, done: undefined, revealFirst: null, late: null, lateNext: null, ahead: null, watching: null, ownPace: true, catchUp: { week: 1, latest: 13, along: [] } };
+  // As the engine has it before a team: a lineup of nobody out of nobody, which it counts as set.
+  const none = { ...at, lineup: { ...from.lineup, episode: 1, set: true, need: 0, starters: [], roster: [] }, pace: { others: [], last: 13, draft: null, gather: null, team: { need: 5, pool: ["x"] } } };
+  const words = showOf([none]).words;
+  assert.deepEqual([P.movedIn(none), P.moveWordOf(none), P.moveLabel(none, "Ep 1", words)], [false, "team", "Pick your team"]);
+  assert.equal(P.moveLabel(none, "Ep 1", { ...words, people: "Teams" }), "Pick your teams");
+  const now = glanceOf(none, { next: 2 }).now;
+  assert.deepEqual([now.state, now.title, now.editor], ["due", "Pick your team", null]);
+  const s = stripState(showOf([none], { seenThrough: 0 }));
+  assert.deepEqual([s.tone, s.title], ["due", "Pick your team"]);
+  assert.deepEqual(runSteps(showOf([none], { seenThrough: 0 })), [], "no lineup to set in a run of moves");
+  assert.deepEqual(P.teamlessFor(showOf([none]), 1).map((g) => g.leagueId), ["f"], "asked for on the way to its episode");
+  assert.equal(P.teamlessFor(showOf([{ ...none, watching: 1 }]), 1).length, 0, "not once it's started");
+  assert.equal(P.teamlessFor(showOf([none]), 2).length, 0, "nor on the way to another");
+  // Picked, and its first ones start: that is set.
+  const team = { ...none, lineup: { ...from.lineup, episode: 1, set: true }, pace: { ...none.pace, team: null } };
+  assert.deepEqual([P.movedIn(team), P.moveWordOf(team)], [true, "lineup"]);
+  // A hat's to be drawn by whoever runs it: due of them, asked of nobody else.
+  const hat = { ...none, lineup: null, pace: { ...none.pace, team: null, draft: "waiting", by: "hat" } };
+  assert.deepEqual([P.movedIn(hat), P.moveLabel(hat, "Ep 1", words), P.teamlessFor(showOf([hat]), 1).length], [false, "Draw the teams", 1]);
+  assert.equal(P.teamlessFor(showOf([{ ...hat, yourRole: "player" }]), 1).length, 0);
+  // Bids: asked for till yours are in.
+  const bids = { ...hat, pace: { ...hat.pace, draft: "live", by: "bids", yours: false } };
+  assert.deepEqual([P.teamlessFor(showOf([bids]), 1).length, P.teamlessFor(showOf([{ ...bids, pace: { ...bids.pace, yours: true } }]), 1).length], [1, 0]);
+});
+
+test("a sheet's move is called what it asks, and the show's calls are a move of their own", { timeout: 300000 }, () => {
+  const w = world();
+  const P = jiti("../src/new/show/pace-plate.tsx");
+  const from = Object.values(w.games).map((x) => x.views.conor.game).find((g) => g.pick);
+  const words = showOf([from]).words;
+  const sheet = (x, o = {}) => ({ ...from, pick: null, lineup: null, bingo: null, call: null, ownPace: true, catchUp: { week: 1, latest: 13, along: [] }, pace: null, sheet: { episode: 1, answered: 0, of: 3, finale: false, closesAt: null, behind: null, ...x }, ...o });
+  const label = (g) => P.moveLabel(g, "Ep 1", words);
+  assert.deepEqual([label(sheet({})), label(sheet({ of: 1 }))], ["Answer Ep 1's questions", "Answer Ep 1's question"]);
+  assert.deepEqual([label(sheet({ rank: true, of: 1 })), label(sheet({ once: true, of: 2 })), label(sheet({ once: true, of: 1 }))], ["Rank who goes home", "Make your 2 season calls", "Make your season call"]);
+  assert.equal(label(sheet({ bank: { balance: 500, staked: 0 } })), "Place your bets for Ep 1");
+  const calls = (made) => sheet({}, { sheet: null, call: { epId: "", episode: 1, airsAt: null, open: true, call: null, available: [], made, of: 2, right: 0 } });
+  assert.deepEqual([P.moveWordOf(calls(0)), P.movedIn(calls(0)), label(calls(0)), label(calls(1)), P.movedIn(calls(2))], ["calls", false, "Make your 2 calls for Ep 1", "Make 1 more call for Ep 1", true]);
+});
