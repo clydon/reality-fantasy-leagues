@@ -73,7 +73,7 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
     await page.waitForTimeout(300);
     await page.screenshot({ path: path.join(out, "4-card.png") });
     await page.locator("[data-go]").first().click();
-    say((await page.locator("h2", { hasText: "What we" }).count()) === 1, "Add it goes back");
+    say((await page.locator("h2", { hasText: "Pick a game" }).count()) === 1, "Add it goes back");
   } finally {
     await close();
     server.closeAllConnections();

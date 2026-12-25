@@ -2,16 +2,16 @@
 
 // What else this game could have: the catalogue's own, only what this game, this couch and this season can take, each drawn; a tap puts it in (docs/design-round/game-board-shape.md).
 import type { ReactNode } from "react";
-import { Plus } from "lucide-react";
+import { Crosshair, Plus } from "lucide-react";
 import * as C from "@/lib/game/start-gallery/index.js";
 import type { PageFacts } from "@/lib/game/start-gallery/index.js";
-import type { Spec } from "./board";
+import { Chips, type Spec } from "./board";
 import { Heart, Num, Pick, You, type Who } from "./kit";
 
 const PICS: Record<string, [string, () => ReactNode]> = {
   captain: ["Captain", () => <Num size={34}>×2</Num>],
   times: ["Double finale", () => <span className="flex items-end gap-1">{[14, 14, 14, 30].map((h, i) => <i key={i} className={`w-3 rounded-[2px] ${i === 3 ? "bg-foreground/70" : "bg-foreground/25"}`} style={{ height: h }} />)}</span>],
-  bounty: ["Bounties", () => <span className="flex items-center gap-1.5"><Pick i={8} w={30} h={36} out /><Num size={26}>+2</Num></span>],
+  bounty: ["Get theirs out", () => <span className="flex items-center gap-1.5"><span className="relative"><Pick i={5} w={32} h={38} /><Crosshair className="absolute inset-0 m-auto size-7 text-live" strokeWidth={2.25} /></span><Num size={26}>+2</Num></span>],
   traitors: ["Secret traitors", () => <span className="relative"><You who="dev" size={40} dim /><span className="absolute inset-0 grid place-items-center"><Num size={26}>?</Num></span></span>],
   teams: ["Teams", () => <span className="flex items-center gap-1.5"><span className="flex -space-x-1.5">{(["sam", "kim"] as Who[]).map((w) => <You key={w} who={w} size={26} />)}</span><Num size={16} className="text-muted-foreground">VS</Num><span className="flex -space-x-1.5">{(["mo", "rose"] as Who[]).map((w) => <You key={w} who={w} size={26} />)}</span></span>],
   handicap: ["Head start", () => <span className="flex items-center gap-1.5"><You who="dev" size={30} /><Num size={26}>+2</Num></span>],
@@ -20,7 +20,7 @@ const PICS: Record<string, [string, () => ReactNode]> = {
   reverse: ["Backwards", () => <span className="flex w-16 flex-col gap-1">{[0.25, 0.6, 1].map((w, i) => <i key={i} className="h-[6px] rounded bg-foreground/40" style={{ width: `${w * 100}%` }} />)}</span>],
   only: ["Only some count", () => <Num size={28}>+3.5</Num>],
   standing: ["Lives", () => <span className="flex gap-0.5">{[0, 1].map((i) => <Heart key={i} size={26} />)}</span>],
-  bank: ["A bank", () => <Num size={32}>100</Num>],
+  bank: ["Chips to bet", () => <Chips size={38} />],
   stake: ["Stakes", () => <Num size={32}>±5</Num>],
   double: ["Double or nothing", () => <Num size={32}>×2</Num>],
   pot: ["Split the pot", () => <Num size={32}>10</Num>],
@@ -48,7 +48,7 @@ export function More({ s, pg, onAdd }: { s: Spec; pg: PageFacts; onAdd: (id: str
   return (
     <section className="mt-6">
       <h2 className="type-section mb-2 flex items-baseline gap-2">
-        Add to it <Num size={22} className="text-muted-foreground">{can.length}</Num>
+        Extras <Num size={22} className="text-muted-foreground">{can.length}</Num>
       </h2>
       <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none]">
         {can.map((id) => (

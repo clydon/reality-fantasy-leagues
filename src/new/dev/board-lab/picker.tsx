@@ -45,7 +45,7 @@ export const Steps = ({ g }: { g: Game }) => (
 const OnNow = ({ sport }: { sport: boolean }) => (
   <div className="flex h-14 items-center gap-3 rounded-[4px] bg-card px-3">
     <Icon id="sheet" size={28} />
-    <b className="min-w-0 flex-1 text-row font-bold">{sport ? "Questions, all game" : "Questions, all night"}</b>
+    <b className="min-w-0 flex-1 text-row font-bold">{sport ? "Questions, all game" : "Questions, all night"}<span className="ml-2 font-semibold text-muted-foreground">on now</span></b>
     <span className="flex h-[30px] w-[52px] items-center justify-end rounded-full bg-good p-[3px]"><span className="grid size-6 place-items-center rounded-full bg-white text-good-foreground"><Check className="size-3.5" strokeWidth={3.5} /></span></span>
   </div>
 );
@@ -59,7 +59,7 @@ export function Dial({ start = "draft" }: { start?: string }) {
   const g = games.find((x) => x.id === at) ?? games[0];
   const row = group === "all" ? games : games.filter((x) => x.group === group);
   return (
-    <Over title="What we’re playing" foot={<Go line={`about ${g.mins}`}>Add {g.name}</Go>}>
+    <Over title="Pick a game" foot={<Go line={`about ${g.mins}`}>Add {g.name}</Go>}>
       <GroupChips at={group} onPick={(x) => (setGroup(x), x !== "all" && setAt(games.find((y) => y.group === x)!.id))} />
       <div className="-mx-4 mt-2 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none]">
         {row.map((x) => (
@@ -88,12 +88,10 @@ export function Dial({ start = "draft" }: { start?: string }) {
 const Poster = ({ g, big = false, onClick }: { g: Game; big?: boolean; onClick?: () => void }) => (
   <button type="button" onClick={onClick} className={`nd-press relative min-w-0 overflow-hidden rounded-[4px] bg-card text-left ${big ? "col-span-2" : ""}`}>
     <span className={`relative block ${big ? "h-[156px]" : "h-[112px]"}`}><Cover id={g.id} k={big ? 1.9 : 1.35} /></span>
-    <span className="flex items-end justify-between gap-2 px-3 pb-3 pt-2.5">
-      <span className="min-w-0">
-        <b className={`type-caption block leading-none ${big ? "text-[27px]" : "text-[21px]"} italic`}>{g.name}</b>
-        <span className="mt-1.5 block truncate text-body-small font-semibold text-muted-foreground">{g.line}</span>
-      </span>
-      {big && <span className="flex flex-none items-center gap-1 text-body-small font-bold text-muted-foreground"><Clock3 className="size-4" aria-hidden />{g.mins}</span>}
+    <b className={`type-caption block px-3 pt-2.5 leading-none ${big ? "text-[27px]" : "text-[21px]"} italic`}>{g.name}</b>
+    <span className="flex items-center justify-between gap-2 px-3 pb-3 pt-1.5">
+      <span className="min-w-0 truncate text-body-small font-semibold text-muted-foreground">{g.line}</span>
+      <span className="flex flex-none items-center gap-1 text-detail font-bold text-muted-foreground">{big && <Clock3 className="size-4" aria-hidden />}{g.mins}</span>
     </span>
   </button>
 );
@@ -103,7 +101,7 @@ export function Wall({ onPick }: { onPick?: (id: string) => void }) {
   const [group, setGroup] = useState("all");
   const list = group === "all" ? games : games.filter((x) => x.group === group);
   return (
-    <Over title="What we’re playing" h="93%">
+    <Over title="Pick a game" h="93%">
       <OnNow sport={sport} />
       <div className="mt-3"><GroupChips at={group} onPick={setGroup} /></div>
       <div className="mt-2.5 grid grid-cols-2 gap-1.5">
@@ -133,7 +131,7 @@ export function Deck({ start = 0 }: { start?: number }) {
   const { sport } = useWorld();
   const [at, setAt] = useState(start);
   return (
-    <Over title="What we’re playing" h="93%" aside={<button type="button" className="mr-1 flex h-11 items-center gap-0.5 text-row font-bold text-muted-foreground">All <Num size={18} className="ml-1 text-foreground">{COUNT[sport ? "sport" : "show"]}</Num><ChevronRight className="size-4" aria-hidden /></button>}
+    <Over title="Pick a game" h="93%" aside={<button type="button" className="mr-1 flex h-11 items-center gap-0.5 text-row font-bold text-muted-foreground">All <Num size={18} className="ml-1 text-foreground">{COUNT[sport ? "sport" : "show"]}</Num><ChevronRight className="size-4" aria-hidden /></button>}
       foot={
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1"><Go line={`about ${games[at].mins}`}>Add {games[at].name}</Go></div>

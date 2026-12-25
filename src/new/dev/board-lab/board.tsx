@@ -4,7 +4,7 @@
 // the game drawn as the thing itself: how many as that many of them, when as a place on the season's line, what it's worth as the number. A tap opens what changes it
 // (levers.tsx), the same six controls for every game.
 import { Fragment, type ReactNode } from "react";
-import { ArrowRight, ChevronDown, ChevronRight, EyeOff, Lock, Shuffle, Trophy, Tv } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronRight, Crosshair, EyeOff, Lock, Trophy, Tv } from "lucide-react";
 import { Blank, COUCH, Heart, Icon, Logo, Num, Pick, STARS, TEAMS, Tick, useWorld, You, type Who } from "./kit";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- a spec is read loosely here, as the catalogue does */
@@ -17,6 +17,8 @@ export interface Cell {
   art: ReactNode;
   /** Drawn over the whole cell, its words among them. */
   whole?: boolean;
+  /** A word over it, where the drawing can't say which question it answers. */
+  over?: string;
   /** Set for good: it opens to say so, and has no mark. */
   fixed?: boolean;
 }
@@ -56,7 +58,7 @@ function Team({ s, part }: { s: Spec; part: string }) {
           <>
             <i aria-hidden className="mx-0.5 h-[70px] w-[2px] flex-none -skew-x-12 self-center bg-edge/60" />
             {Array.from({ length: sit }, (_, i) => (
-              <Pick key={i} i={n + i} w={sit > 2 ? 38 : 46} h={56} dim className="flex-none" />
+              <Pick key={i} i={n + i} w={sit > 2 ? 34 : 42} h={50} className="flex-none opacity-80" />
             ))}
           </>
         )}
@@ -124,18 +126,18 @@ function Picks({ s, part }: { s: Spec; part: string }) {
       <div className="flex items-end gap-1.5">
         {survive && [2, 5, 7].map((i, k) => (
           <span key={i} className="relative">
-            <Pick i={i} w={46} h={56} dim={s.get.repeat !== "any"} out={k === 1} />
+            <Pick i={i} w={46} h={56} out={k === 1} />
             <span className="absolute -right-1 -top-1">{k !== 1 && <Tick size={18} />}</span>
           </span>
         ))}
         {survive && <i aria-hidden className="mx-0.5 h-[70px] w-[2px] flex-none -skew-x-12 self-center bg-edge/60" />}
         {Array.from({ length: n }, (_, i) => (
-          <Blank key={i} w={n > 5 ? undefined : 84} h={88} className="min-w-0 flex-1" ><Num size={42} className="text-foreground/70">?</Num></Blank>
+          <Blank key={i} w={n > 5 ? undefined : 84} h={88} className="min-w-0 flex-1" >{survive ? <Num size={26} className="text-foreground">Who’s safe?</Num> : <Num size={42} className="text-foreground/70">?</Num>}</Blank>
         ))}
       </div>
       <div className="mt-2.5 flex items-baseline gap-1.5 text-body font-bold">
         <Num size={34}>{n}</Num>
-        {survive ? `to stay, each ${part}` : `${n === 1 ? "pick" : "picks"} each ${part}`}
+        {`${n === 1 ? "pick" : "picks"} each ${part}`}
         <Mark />
       </div>
     </div>
@@ -155,17 +157,18 @@ function Asks({ s, part, bank }: { s: Spec; part: string; bank?: any }) {
           {(["MIN", "DET"] as const).map((t, i) => (
             <span key={t} className={`relative grid h-[72px] flex-1 place-items-center overflow-hidden rounded-[3px] ${i ? "" : "shadow-[inset_0_3px_0_#fff]"}`} style={{ background: `color-mix(in oklab, #${TEAMS[t].color} ${i ? 34 : 100}%, var(--color-card))` }}>
               <Logo t={t} size={46} />
+              {asks[0].confidence && !i && <Num size={26} className="absolute left-2 top-1.5">14</Num>}
             </span>
           ))}
           <span className="grid h-[72px] w-[74px] place-items-center rounded-[3px] bg-foreground/[.08] text-center">
             <span className="leading-none">
-              <Num size={28}>+13</Num>
+              <Num size={28}>14</Num>
               <span className="mt-1 block text-badge font-bold text-muted-foreground">games</span>
             </span>
           </span>
         </div>
         <div className="mt-2.5 flex items-baseline gap-1.5 text-body font-bold">
-          {asks[0].confidence ? <><Num size={34}>14–1</Num> how sure you are</> : <>Who wins, every game</>}
+          {asks[0].confidence ? <>Who wins, surest first</> : <>Who wins, every game</>}
           <Mark />
         </div>
       </div>
@@ -176,7 +179,7 @@ function Asks({ s, part, bank }: { s: Spec; part: string; bank?: any }) {
         <div className="mb-3 flex items-center gap-3">
           <Chips />
           <span className="flex items-baseline gap-1.5 text-body font-bold">
-            <Num size={44}>{bank.start}</Num> to bet
+            <Num size={44}>{bank.start}</Num> chips
             <Mark />
           </span>
           {bank.bonus && (
@@ -195,6 +198,7 @@ function Asks({ s, part, bank }: { s: Spec; part: string; bank?: any }) {
             </span>
             <span className="min-w-0 flex-1 truncate text-row font-semibold">{shortAsk(q)}</span>
             <Num size={22}>{q.odds ? `×${q.odds}` : q.wager ? "×2" : `+${q.points}`}</Num>
+            {q.answer === "order" && <span className="-ml-1 text-detail font-semibold text-muted-foreground">a spot</span>}
           </span>
         ))}
       </div>
@@ -310,7 +314,7 @@ export function winOf(s: Spec): { name: string; art: ReactNode } {
     case "worth":
       return { name: "Worth the most", art: <span className="flex items-end gap-1.5"><You who="sam" size={40} /><Num size={34}>$148</Num></span> };
     default:
-      return r.teams ? { name: `${r.teams.of === 2 ? "Two" : r.teams.of} teams`, art: <Sides /> } : { name: "Most points", art: <Podium /> };
+      return s.score?.bank ? { name: "Most chips", art: <Podium /> } : r.teams ? { name: `${r.teams.of === 2 ? "Two" : r.teams.of} teams`, art: <Sides /> } : { name: "Most points", art: <Podium /> };
   }
 }
 const Sides = () => (
@@ -337,7 +341,7 @@ const Race = ({ to }: { to: number }) => (
 // ---------- when ----------
 
 /** The season's line: played, the next one marked, to come, and how it ends; what counts double, and where a stage turns. */
-export function Line({ se, from = 1, to = null, doubles = [], split = null, finals = 0, h = 58 }: { se: Season; from?: number; to?: number | null; doubles?: number[]; split?: number | null; finals?: number; h?: number }) {
+export function Line({ se, from = 1, to = null, doubles = [], split = null, finals = 0, meet = 0, open = false, h = 58 }: { se: Season; from?: number; to?: number | null; doubles?: number[]; split?: number | null; finals?: number; /** How many of you play for it at the end. */ meet?: number; /** It ends when somebody gets there. */ open?: boolean; h?: number }) {
   const last = to ?? se.total;
   return (
     <span className="flex w-full items-end gap-[3px]" aria-hidden style={{ height: h }}>
@@ -348,7 +352,7 @@ export function Line({ se, from = 1, to = null, doubles = [], split = null, fina
         const next = e === se.next;
         return (
           <span key={e} className={`relative flex min-w-0 flex-1 flex-col items-center justify-end ${split === e ? "ml-[5px]" : ""}`} style={{ height: "100%" }}>
-            {end ? <span className="mb-1.5 flex items-center gap-1">{doubles.includes(e) && <Num size={18}>×2</Num>}<Trophy className="size-[19px] flex-none" strokeWidth={2.25} /></span> : doubles.includes(e) ? <Num size={15} className="mb-1">×2</Num> : next ? <Num size={19} className="mb-1">{e}</Num> : null}
+            {end && open ? null : end ? <span className="mb-1.5 flex items-center gap-[3px] self-end">{meet > 0 && (["sam", "rose", "mo", "kim"] as Who[]).slice(0, Math.min(4, meet)).map((w) => <You key={w} who={w} size={19} />)}{doubles.includes(e) && <Num size={18}>×2</Num>}<Trophy className="size-[19px] flex-none" strokeWidth={2.25} /></span> : doubles.includes(e) ? <Num size={15} className="mb-1">×2</Num> : next ? <Num size={19} className="mb-1">{e}</Num> : null}
             <i className={`block w-full rounded-[2px] ${!on ? "bg-foreground/[.07]" : next ? "bg-foreground" : e < se.next ? "bg-foreground/20" : late || end ? "bg-foreground/75" : split && e >= split ? "bg-[#7fb0e6]/70" : "bg-foreground/50"}`} style={{ height: end || late ? 26 : 18 }} />
           </span>
         );
@@ -373,14 +377,14 @@ export function cellsOf(s: Spec, se: Season, sport = false): Cell[] {
   else out.push({ id: "asks", w: 12, name: "", whole: true, art: <Asks s={s} part={part} bank={st.bank} /> });
   // How it's won, and when yours is due.
   const win = winOf(s);
-  out.push({ id: "win", w: 6, name: win.name, art: win.art });
+  out.push({ id: "win", w: 6, over: "To win", name: win.name, art: win.art });
   out.push({
     id: "due",
     w: 6,
-    name: sport ? "By kickoff" : "Before you watch",
+    over: "Due",
+    name: !sport ? "Before you watch" : s.closes === "game" ? "Each one’s kickoff" : "By kickoff",
     art: (
       <span className="relative flex w-full items-center">
-        <b className="type-label absolute left-0 top-0 text-muted-foreground">Due</b>
         <i className="h-[3px] flex-1 rounded bg-good" />
         <span className="grid size-10 place-items-center rounded-full bg-foreground text-background"><Lock className="size-5" strokeWidth={2.75} aria-hidden /></span>
         <i className="h-[3px] w-3 bg-foreground/20" />
@@ -406,9 +410,9 @@ function rest(s: Spec, se: Season, k: ReturnType<typeof kindOf>, sport: boolean)
     whole: true,
     art: (
       <div className="px-3.5 pb-3 pt-3">
-        <Line se={se} doubles={doubles} split={s.stages ? 8 : null} finals={r.playoffs && sport ? 3 : 0} />
+        <Line se={se} doubles={doubles} split={s.stages ? 8 : null} finals={r.playoffs ? Math.ceil(Math.log2(r.playoffs.teams)) : 0} meet={r.playoffs?.teams ?? 0} open={!!r.race} />
         <div className="mt-2.5 flex items-baseline justify-between">
-          <span className="flex items-center gap-0.5 text-row font-bold">{r.playoffs ? `Top ${r.playoffs.teams} play ${sport ? "for it" : "the finale"}` : `To the ${se.end}`}<Mark /></span>
+          <span className="flex items-center gap-0.5 text-row font-bold">{r.race ? `Till someone hits ${r.race.to}` : r.playoffs ? `Top ${r.playoffs.teams} of you at the end` : `To the ${se.end}`}<Mark /></span>
           <span className="flex items-baseline gap-1 text-body-small font-semibold text-muted-foreground"><Num size={19}>{se.total}</Num>{se.part}s</span>
         </div>
       </div>
@@ -432,7 +436,7 @@ function rest(s: Spec, se: Season, k: ReturnType<typeof kindOf>, sport: boolean)
               </span>
             ))}
           </div>
-          <div className="mt-2.5 flex items-center gap-0.5 text-body font-bold">{st.reverse ? "First out scores most" : "Longest lasting scores most"}<Mark /></div>
+          <div className="mt-2.5 flex items-center gap-0.5 text-body font-bold">{st.reverse ? "First out scores most" : "A point a place"}<Mark /></div>
         </div>
       ),
     });
@@ -441,23 +445,24 @@ function rest(s: Spec, se: Season, k: ReturnType<typeof kindOf>, sport: boolean)
   if (st.buyback) small.push({ id: "buyback", w: 4, name: "Way back in", art: <span className="flex items-center gap-1"><You who="mo" size={28} dim /><ArrowRight className="size-4" /><You who="mo" size={28} /></span> });
   if (k === "draft") {
     const shared = s.get.own === "shared";
-    small.push({ id: "own", fixed: true, w: 4, name: shared ? "Can share" : "One each", art: <Owned shared={shared} /> });
+    small.push({ id: "own", fixed: true, w: 4, name: shared ? "Anyone’s" : "Yours alone", art: <Owned shared={shared} /> });
     const w = has(s.extras?.waivers) ? s.extras.waivers : null;
     const gone = w && w.replace === "never" && !has(w.from);
     if (sport || (w && !gone)) small.push({ id: "out", w: 4, name: sport ? "Waivers, Wed" : has(w?.from) ? "New at the merge" : w?.replace === "whenShort" ? "New when short" : "Pick new", art: sport ? <span className="flex items-center gap-1"><Pick i={6} w={30} h={34} dim /><ArrowRight className="size-4" /><Pick i={1} w={30} h={34} /></span> : <span className="flex items-center gap-1"><Pick i={8} w={32} h={38} out /><ArrowRight className="size-4" /><Pick i={3} w={32} h={38} /></span> });
     else small.push({ id: "out", w: 4, name: "Out is out", art: <Pick i={8} w={34} h={40} out /> });
     const way = { snake: ["Draft in turns", "order"], blind: ["Secret draft", "blind"], draw: ["Out of a hat", "hat"], auction: ["Draft by bids", "auction"] }[s.get.order as string] ?? ["Draft in turns", "order"];
-    small.push({ id: "way", fixed: true, w: 4, name: way[0], art: s.get.order === "blind" ? <EyeOff className="size-9" strokeWidth={2} aria-hidden /> : s.get.order === "snake" ? <Turns /> : s.get.order === "draw" ? <Shuffle className="size-9" strokeWidth={2.25} aria-hidden /> : <Icon id={way[1]} size={38} /> });
-    if (has(s.get.budget)) small.push({ id: "cap", w: 4, name: s.get.order === "auction" ? "To bid with" : "To spend", art: <Num size={36}>${s.get.budget.total}</Num> });
+    small.push({ id: "way", fixed: true, w: 4, name: way[0], art: s.get.order === "blind" ? <EyeOff className="size-9" strokeWidth={2} aria-hidden /> : s.get.order === "snake" ? <Turns /> : s.get.order === "draw" ? <Icon id="hat" size={38} /> : <Icon id={way[1]} size={38} /> });
+    if (has(s.get.budget)) small.push({ id: "cap", w: 4, name: s.get.order === "auction" ? "To bid with" : s.get.budget.trade ? "Prices move" : "To spend", art: s.get.budget.trade ? <span className="flex items-center gap-1.5"><Num size={28} className="text-muted-foreground">$34</Num><ArrowRight className="size-4" /><Num size={34}>$41</Num></span> : <Num size={36}>${s.get.budget.total}</Num> });
   }
   if (k === "pick") {
     const rep = s.get.repeat ?? "any";
-    small.push({ id: "repeat", w: 4, name: rep === "never" ? "Never twice" : rep === "cycle" ? "New one each time" : "Same one is fine", art: <span className="flex items-center gap-1"><Pick i={2} w={32} h={38} dim={rep !== "any"} out={rep === "never"} /><ArrowRight className="size-4" /><Pick i={2} w={32} h={38} dim={rep !== "any"} /></span> });
+    small.push({ id: "repeat", w: 4, name: rep === "never" ? "Never twice" : rep === "cycle" ? "New one each time" : "Same one is fine", art: <span className="flex items-center gap-1.5"><Pick i={2} w={34} h={40} /><ArrowRight className="size-4" /><Pick i={rep === "any" ? 2 : 5} w={34} h={40} /></span> });
   }
-  if (has(st.captain)) small.push({ id: "captain", w: 4, name: "Captain", art: <span className="flex items-center gap-2.5"><Pick i={0} w={40} h={46} /><Num size={38}>×{st.captain.times}</Num></span> });
+  if (has(st.captain)) small.push({ id: "captain", w: 4, name: "Captain, each episode", art: <span className="flex items-center gap-2.5"><Pick i={0} w={40} h={46} /><Num size={38}>×{st.captain.times}</Num></span> });
   if (has(st.roles)) small.push({ id: "roles", w: 4, name: `${st.roles.count} secret traitors`, art: <span className="flex gap-1">{Array.from({ length: Math.min(3, st.roles.count) }, (_, i) => <Masked key={i} />)}</span> });
-  if (has(st.bounty)) small.push({ id: "bounty", w: 4, name: "Vote theirs out", art: <Num size={36}>+{st.bounty.points}</Num> });
-  if (st.bank) small.push({ id: "odds", w: 4, name: "All three right", art: <span className="flex items-center gap-2"><span className="flex gap-1">{[0, 1, 2].map((i) => <Tick key={i} size={22} />)}</span><Num size={38}>×6</Num></span> });
+  if (has(st.bounty)) small.push({ id: "bounty", w: 4, name: "Get theirs out", art: <span className="flex items-center gap-2.5"><span className="relative"><Pick i={5} w={40} h={46} /><Crosshair className="absolute inset-0 m-auto size-9 text-live" strokeWidth={2.25} aria-hidden /></span><Num size={36}>+{st.bounty.points}</Num></span> });
+  const ticket = (s.ask ?? []).find((q: any) => q.answer === "ticket");
+  if (ticket?.pays?.length) small.push({ id: "odds", w: 4, name: ticket.legs?.max > 2 ? "All right" : "Both right", art: <span className="flex items-center gap-2"><span className="flex gap-1">{Array.from({ length: Math.min(4, ticket.legs?.max ?? 2) }, (_, i) => <Tick key={i} size={24} />)}</span><Num size={38}>×{ticket.pays[ticket.pays.length - 1]}</Num></span> });
   if (r.handicap) small.push({ id: "handicap", w: 4, name: "Head start", art: <Num size={36}>+{r.handicap.points}</Num> });
   // Everybody in it, last: who they are, and whether anybody else can come in.
   return [...out, ...small];
@@ -481,7 +486,7 @@ function Points({ sport, s }: { sport: boolean; s: Spec }) {
   const rows: [string, string, boolean][] = sport
     ? [["+6", "Touchdown", true], ["+4", "Pass TD", true], [s.score.points?.REC ? `+${s.score.points.REC}` : "+1", s.score.points?.REC ? "Catch" : "10 yards", true], ["−2", "Fumble", false]]
     : [...world.top.slice(0, 3).map((t) => [`+${t.points}`, short(t.label), true] as [string, string, boolean]), ["−1", "A vote", false]];
-  const more = sport ? 21 : world.things - 4;
+  const all = sport ? 25 : world.things;
   return (
     <div className="flex items-stretch">
       <div className="grid flex-1 grid-cols-4">
@@ -493,15 +498,15 @@ function Points({ sport, s }: { sport: boolean; s: Spec }) {
         ))}
       </div>
       <span className="flex w-[62px] flex-none flex-col items-center justify-center border-l border-border text-center">
-        <Num size={22}>+{more}</Num>
-        <span className="mt-1 flex items-center text-detail font-semibold text-muted-foreground">more<ChevronRight className="-mr-1 size-3.5" aria-hidden /></span>
+        <span className="text-detail font-semibold text-muted-foreground">All</span>
+        <span className="mt-1 flex items-center"><Num size={24}>{all}</Num><ChevronRight className="-mr-1 size-4 text-muted-foreground" aria-hidden /></span>
       </span>
     </div>
   );
 }
 
-/** It opens: an arrow. It's set for good: a lock. */
-export const Mark = ({ fixed = false }: { fixed?: boolean }) => (fixed ? <Lock className="ml-1 size-3 flex-none text-muted-foreground" strokeWidth={2.75} aria-hidden /> : <ChevronDown className="size-4 flex-none self-center text-muted-foreground" strokeWidth={2.75} aria-hidden />);
+/** It can change: an arrow. What's set for good has none. */
+export const Mark = ({ fixed = false }: { fixed?: boolean }) => (fixed ? null : <ChevronDown className="size-4 flex-none self-center text-muted-foreground" strokeWidth={2.75} aria-hidden />);
 
 /** Rows that fill: the small ones three across, two where two are left, one alone the whole way. */
 export function packed(cells: Cell[]): Cell[] {
@@ -537,7 +542,8 @@ export function Board({ cells, open, onOpen }: { cells: Cell[]; open?: string | 
           {c.whole ? (
             c.art
           ) : (
-            <span className={`flex flex-col px-3 pb-3 pt-3 ${c.w === 4 ? "h-[104px] items-center text-center" : c.w === 12 ? "h-[84px] flex-row items-center gap-3" : "h-[118px]"}`}>
+            <span className={`flex flex-col px-3 pb-3 ${c.over ? "pt-2.5" : "pt-3"} ${c.w === 4 ? "h-[104px] items-center text-center" : c.w === 12 ? "h-[84px] flex-row items-center gap-3" : "h-[136px]"}`}>
+              {c.over && <b className="type-label mb-0.5 block text-muted-foreground">{c.over}</b>}
               <span className={`flex min-h-0 flex-1 items-center ${c.w === 4 ? "justify-center" : c.w === 12 ? "flex-none" : "w-full"}`}>{c.art}</span>
               <b className={`${c.w === 4 ? "justify-center text-detail leading-tight" : "text-row leading-tight"} mt-2 flex items-center gap-0.5 font-bold`}>
                 {c.name}

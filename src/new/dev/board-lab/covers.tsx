@@ -24,12 +24,12 @@ export const GAMES: Record<"sport" | "show", { groups: [string, string][]; games
   sport: {
     groups: [["quick", "Quick"], ["team", "Pick players"], ["bets", "Bets"]],
     games: [
-      { id: "draft", name: "Draft", line: "3 players each", group: "team", mins: "5 min", steps: ["Take turns", "They score", "Most wins"] },
+      { id: "td", name: "Touchdowns", line: "Who’ll score?", group: "team", mins: "1 min", steps: ["Pick 3", "They score", "A point each"] },
+      { id: "draft", name: "Draft", line: "3 players each", group: "team", mins: "5 min", steps: ["Take turns", "They score", "Most points wins"] },
       { id: "squares", name: "Squares", line: "Pure luck", group: "quick", mins: "1 min", steps: ["Take squares", "Score’s last digits", "Your square pays"] },
       { id: "three", name: "Three picks", line: "Winner, star, total", group: "quick", mins: "1 min", steps: ["Tap three", "Watch", "Most right wins"] },
-      { id: "td", name: "Touchdowns", line: "Who gets in?", group: "team", mins: "1 min", steps: ["Pick 3", "They score", "A point each"] },
-      { id: "ou", name: "Over or under", line: "One number", group: "quick", mins: "10 sec", steps: ["One number", "Over or under", "Right scores"] },
-      { id: "bets", name: "Betting pool", line: "200 to bet", group: "bets", mins: "2 min", steps: ["200 each", "Bet what you like", "Most left wins"] },
+      { id: "ou", name: "Over or under", line: "Total points", group: "quick", mins: "10 sec", steps: ["One number", "Over or under", "Right scores"] },
+      { id: "bets", name: "Betting pool", line: "200 chips each", group: "bets", mins: "2 min", steps: ["200 chips", "Bet what you like", "Most chips wins"] },
       { id: "own", name: "Your own", line: "Ask anything", group: "quick", mins: "1 min", steps: ["You ask", "They answer", "You say who’s right"] },
       { id: "winner", name: "Who wins", line: "Pick a side", group: "quick", mins: "10 sec", steps: ["Pick a side", "Watch", "Right scores"] },
       { id: "parlay", name: "Parlay", line: "All right: ×6", group: "bets", mins: "1 min", steps: ["Three calls", "All or nothing", "Pays six times"] },
@@ -42,10 +42,10 @@ export const GAMES: Record<"sport" | "show", { groups: [string, string][]; games
     groups: [["quick", "Quick"], ["team", "Pick people"], ["bets", "Bets"], ["twist", "Twists"]],
     games: [
       { id: "out", name: "Who’s going home", line: "Pick one", group: "quick", mins: "10 sec", steps: ["Pick one", "Watch", "Right scores"] },
-      { id: "draft", name: "Draft", line: "3 people each", group: "team", mins: "5 min", steps: ["Take turns", "They score", "Most wins"] },
+      { id: "draft", name: "Draft", line: "3 people each", group: "team", mins: "5 min", steps: ["Take turns", "They score", "Most points wins"] },
       { id: "three", name: "Three guesses", line: "About tonight", group: "quick", mins: "1 min", steps: ["Tap three", "Watch", "Most right wins"] },
       { id: "traitors", name: "Secret traitors", line: "Two have a secret", group: "twist", mins: "5 min", steps: ["Two get a secret", "Everyone drafts", "Find them"] },
-      { id: "bets", name: "Betting pool", line: "200 to bet", group: "bets", mins: "2 min", steps: ["200 each", "Bet what you like", "Most left wins"] },
+      { id: "bets", name: "Betting pool", line: "200 chips each", group: "bets", mins: "2 min", steps: ["200 chips", "Bet what you like", "Most chips wins"] },
       { id: "majority", name: "Read each other", line: "Say what they’ll say", group: "twist", mins: "1 min", steps: ["Same question", "All answer", "Match most of you"] },
       { id: "own", name: "Your own", line: "Ask anything", group: "quick", mins: "1 min", steps: ["You ask", "They answer", "You say who’s right"] },
       { id: "coop", name: "All together", line: "You vs the show", group: "twist", mins: "1 min", steps: ["Share 3 hearts", "Guess together", "Outlast it"] },
@@ -82,27 +82,30 @@ export function Cover({ id, k = 1 }: { id: string; k?: number }) {
     case "draft":
       return wrap(
         <span className="flex size-full items-end">
-          {[1, 0, 2].map((i, x) => (
-            <span key={i} className="relative min-w-0 flex-1" style={{ height: x === 1 ? "100%" : "82%" }}>
+          {([[1, "sam", 82], [0, "mo", 100], [2, "rose", 82]] as [number, Who, number][]).map(([i, w, h]) => (
+            <span key={i} className="relative min-w-0 flex-1" style={{ height: `${h}%` }}>
               <Pick i={i} w="100%" h="100%" className="!rounded-none" />
-              <span className="absolute left-1 top-1 grid place-items-center rounded-[2px] bg-background/85" style={{ width: z(18), height: z(20) }}>
-                <Num size={z(16)}>{x === 1 ? 1 : x === 0 ? 2 : 3}</Num>
-              </span>
+              <span className="absolute left-1 top-1"><You who={w} size={z(22)} /></span>
             </span>
           ))}
         </span>
       );
     case "squares":
       return wrap(
-        <span className="grid size-[88%] grid-cols-5 grid-rows-5 gap-[2px]">
+        <span className="grid size-[90%] grid-cols-[auto_1fr] grid-rows-[auto_1fr] gap-[3px]">
+          <span />
+          <span className="grid grid-cols-5 text-center">{[4, 0, 7, 3, 1].map((n) => <Num key={n} size={z(11)}>{n}</Num>)}</span>
+          <span className="grid grid-rows-5 items-center">{[7, 1, 0, 3, 6].map((n) => <Num key={n} size={z(11)}>{n}</Num>)}</span>
+        <span className="grid min-h-0 grid-cols-5 grid-rows-5 gap-[2px]">
           {Array.from({ length: 25 }, (_, i) => {
             const who = ({ 6: "sam", 8: "mo", 12: "rose", 16: "sam", 19: "kim", 2: "kim" } as Record<number, Who>)[i];
             return (
               <span key={i} className="grid min-h-0 place-items-center overflow-hidden rounded-[2px]" style={{ background: i === 12 ? "var(--color-good)" : `color-mix(in oklab, ${i % 5 < 2 ? field("MIN") : i % 5 > 2 ? field("DET") : "#2c3448"} 55%, #131824)` }}>
-                {who && <You who={who} size={z(15)} />}
+                {who && <You who={who} size={z(14)} />}
               </span>
             );
           })}
+        </span>
         </span>
       );
     case "three": {
@@ -121,8 +124,8 @@ export function Cover({ id, k = 1 }: { id: string; k?: number }) {
       return wrap(
         <span className="absolute inset-0" style={{ background: field("MIN") }}>
           {/* eslint-disable-next-line @next/next/no-img-element -- the lab's */}
-          <img src={headshot(STARS[0].id)} alt="" className="absolute bottom-0 right-[-8%] h-[96%] max-w-none object-contain" />
-          <b className="type-score absolute left-[7%] top-1/2 -translate-y-1/2 leading-none drop-shadow-[0_2px_6px_rgba(0,0,0,.8)]" style={{ fontSize: z(29) }}>TD?</b>
+          <img src={headshot(STARS[0].id)} alt="" className={`absolute bottom-0 h-[96%] max-w-none object-contain ${k > 2.5 ? "left-1/2 -translate-x-1/2" : k < 1.2 ? "right-[-22%]" : "right-[-8%]"}`} />
+          <b className={`type-score absolute left-[7%] leading-none drop-shadow-[0_2px_8px_rgba(0,0,0,.85)] ${k > 2.5 ? "bottom-[5%]" : "top-1/2 -translate-y-1/2"}`} style={{ fontSize: z(k < 1.2 ? 24 : 29) }}>TD?</b>
         </span>
       );
     case "yards":

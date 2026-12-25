@@ -136,7 +136,7 @@ export const Logo = ({ t, size = 40 }: { t: "MIN" | "DET"; size?: number }) => (
 export const headshot = (id: string) => (globalThis as { BOARD_TRY?: boolean }).BOARD_TRY ? `nfl/${id}.png` : `https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/${id}.png&w=560&h=408&cb=1`;
 
 /** The app's sheet, over whatever it was opened from. */
-export function Over({ title, children, foot, h = "88%", aside = null }: { title: ReactNode; children: ReactNode; foot?: ReactNode; h?: string; aside?: ReactNode }) {
+export function Over({ title, children, foot, h = "88%", aside = null, done = false }: { title: ReactNode; children: ReactNode; foot?: ReactNode; h?: string; aside?: ReactNode; /** What's tapped is kept as it's tapped: it closes on Done, never an X that looks like taking it back. */ done?: boolean }) {
   return (
     <div className="absolute inset-0 z-40 flex flex-col justify-end">
       <span className="absolute inset-0 bg-black/60" />
@@ -146,9 +146,13 @@ export function Over({ title, children, foot, h = "88%", aside = null }: { title
           <h2 className="type-sheet-title min-w-0 text-[30px] leading-none">{title}</h2>
           <span className="-mr-2 flex flex-none items-center">
             {aside}
-            <button type="button" aria-label="Close" className="grid size-11 place-items-center">
-              <X className="size-5" aria-hidden />
-            </button>
+            {done ? (
+              <button type="button" aria-label="Close" className="nd-press mr-2 h-10 rounded-[3px] bg-foreground/[.12] px-4 text-row font-bold">Done</button>
+            ) : (
+              <button type="button" aria-label="Close" className="grid size-11 place-items-center">
+                <X className="size-5" aria-hidden />
+              </button>
+            )}
           </span>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6">{children}</div>

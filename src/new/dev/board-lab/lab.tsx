@@ -2,7 +2,7 @@
 
 // The board round's pictures, one a frame: ?f=<frame>. Shot by scripts/dev-test/board-lab.js. Drawing only: nothing here is kept or sent.
 import { useMemo, useState, type ReactNode } from "react";
-import { ChevronLeft, Lock, UserPlus } from "lucide-react";
+import { ChevronLeft, Lock, Plus, UserPlus } from "lucide-react";
 import { Board, cellsOf } from "./board";
 import * as C from "@/lib/game/start-gallery/index.js";
 import { GAMES, NFL, NFL_PG, nightDraft, SHOW, SHOW_PG, TONIGHT } from "./games";
@@ -17,7 +17,7 @@ import { teamField } from "../../sports/team-field";
 /** The page's head, as Scoring's: the show's picture, the page's name, whose it is. */
 function Head({ world, name, sport }: { world: World; name: string; sport?: boolean }) {
   return (
-    <header className="relative h-[168px] overflow-hidden">
+    <header className="relative h-[162px] overflow-hidden">
       {sport ? <span className="absolute inset-0" style={{ background: "linear-gradient(120deg,#16305c,#0b0e15 78%)" }} /> : (
         // eslint-disable-next-line @next/next/no-img-element -- the lab's
         <img src={world.art} alt="" className="absolute inset-0 size-full object-cover object-[50%_24%] opacity-80" />
@@ -25,8 +25,15 @@ function Head({ world, name, sport }: { world: World; name: string; sport?: bool
       <span className="absolute inset-0 bg-gradient-to-t from-background via-background/35 to-transparent" />
       <span className="absolute left-2.5 top-2.5 flex h-11 items-center gap-1 rounded-[4px] bg-background/70 pl-2 pr-3.5 text-row font-bold"><ChevronLeft className="size-5" aria-hidden />Back</span>
       <div className="absolute inset-x-4 bottom-2.5">
-        <h1 className="type-title text-[44px] leading-[.86]">Settings</h1>
-        <p className="mt-2 text-row font-semibold">{name} · {sport ? "NFL" : "Survivor 51"}</p>
+        <span className="type-kicker mb-1 block">{sport ? "NFL" : "Survivor · Season 51"}</span>
+        <h1 className="type-title text-[42px] leading-[.86]">Settings</h1>
+        <div className="mt-2 flex items-end justify-between gap-3">
+          <p className="min-w-0 truncate text-row font-semibold">{name}</p>
+          <span className="flex flex-none items-center gap-1">
+            {COUCH.map((w) => <You key={w} who={w} size={26} />)}
+            <span className="grid size-[26px] place-items-center rounded-[3px] bg-foreground/20"><Plus className="size-4" strokeWidth={3} aria-label="Invite" /></span>
+          </span>
+        </div>
       </div>
     </header>
   );
@@ -68,8 +75,8 @@ export function Settings({ world, id, open = null, live = false }: { world: Worl
         <Head world={world} name={g.name} sport={g.sport} />
         <main className="px-4 pb-14 pt-1">
           <Board cells={cells} open={at} onOpen={(x) => x !== "points" && setAt(x)} />
-          <More s={spec} pg={pg} onAdd={(ch) => change((s) => C.applyChange(s, ch, pg) as typeof spec)} />
           <People />
+          <More s={spec} pg={pg} onAdd={(ch) => change((s) => C.applyChange(s, ch, pg) as typeof spec)} />
         </main>
       </div>
       {at && (

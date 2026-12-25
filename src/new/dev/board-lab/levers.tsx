@@ -7,7 +7,7 @@
 //   when        a place on the season's line                         what it's worth  its own page (Scoring)
 // Nothing here is written for one game. No name is longer than three words, and nothing explains itself.
 import { Fragment, type ReactNode } from "react";
-import { ArrowRight, Check, Lock, Minus, Plus, Shuffle, Tv, EyeOff } from "lucide-react";
+import { ArrowRight, Check, Lock, Minus, Plus, Tv, EyeOff } from "lucide-react";
 import * as C from "@/lib/game/start-gallery/index.js";
 import type { PageFacts } from "@/lib/game/start-gallery/index.js";
 import { Line, Owned, Versus, winOf, type Season, type Spec } from "./board";
@@ -25,9 +25,9 @@ const SAY: Record<string, [string, Record<string, string>?]> = {
   "coop.lives": ["Lives, shared"], "coop.saves": ["Safe when", { one: "One’s right", most: "Most are right", all: "All are right" }], "stake.most": ["Most on one"], "stake.odds": ["It pays", { even: "Double", pool: "The wrong ones’" }],
   "bank.start": ["To start"], "bank.bonus": ["Each episode", { 0: "None" }], "bank.most": ["Most a night", { none: "Any" }], "bank.one": ["Most free ones", { none: "Any" }], "bank.take": ["Most on one", { total: "Any" }], "bank.split": ["Split a bet", { true: "On", false: "Off" }], "bank.out": ["At zero", { false: "Keep playing", true: "You’re out" }],
   "pot.pot": ["The pot"], "parlay.times": ["It pays"], "ticket.min": ["At least"], "ticket.max": ["At most"],
-  "size.each": ["On your team"], "size.plays": ["Who scores", { start: "You choose", best: "Your best", all: "Everyone" }], "size.n": ["Play"], "draft.own": ["Same person twice", { shared: "Can share", exclusive: "One each" }], "draft.order": ["The draft", { snake: "Take turns", blind: "In secret", draw: "Out of a hat", auction: "Bids" }], "draft.budget": ["To bid"], "draft.short": ["Not enough bids", { fill: "Fill it", short: "Left short" }],
+  "size.each": ["On your team"], "size.plays": ["Who scores", { start: "You choose", best: "Your best", all: "Everyone" }], "size.n": ["Play"], "draft.own": ["Whose they are", { shared: "Anyone’s", exclusive: "Yours alone" }], "draft.order": ["The draft", { snake: "Take turns", blind: "In secret", draw: "Out of a hat", auction: "Bids" }], "draft.budget": ["To bid"], "draft.short": ["Not enough bids", { fill: "Fill it", short: "Left short" }],
   "cap.total": ["To spend"], "cap.gone": ["Somebody out", { zero: "Costs nothing", last: "Still costs" }], "market.left": ["Left over", { cash: "Keep it", lost: "It’s gone", bids: "For bids" }], "market.fee": ["A trade costs"], "spread.of": ["One from each", { group: "Tribe", gender: "Men, women" }],
-  "slots.slots": ["Pairs"], "slots.own": ["Same pair twice", { shared: "Can share", exclusive: "One each" }], "slots.fallback": ["Not sure who", { void: "Doesn’t count", "carry-on": "Follow them", "next-stage": "Next stage" }], "slots.points": ["Their points", { mean: "Average", sum: "Added up" }],
+  "slots.slots": ["Pairs"], "slots.own": ["Whose they are", { shared: "Anyone’s", exclusive: "Yours alone" }], "slots.fallback": ["Not sure who", { void: "Doesn’t count", "carry-on": "Follow them", "next-stage": "Next stage" }], "slots.points": ["Their points", { mean: "Average", sum: "Added up" }],
   "keepers.each": ["Keep"], "keepers.cost": ["It costs", { place: "A place", round: "Early pick", price: "Their price" }], "keepers.fallback": ["Nobody named", { best: "Your best", none: "Nobody" }], "replacements.replace": ["", { always: "Pick new", whenShort: "When short", windows: "Out is out" }], "replacements.own": ["Choose from", { exclusive: "Who’s free", shared: "Anyone in" }], "pool.where": ["Choose from", { stillIn: "Everyone in", props: "One kind", teams: "One team", positions: "One position", group: "One tribe" }],
   "pickmeans.means": ["Right when", { staysIn: "They stay", scores: "They score", points: "Their points" }], "pickmeans.each": ["Picks"], "pickmeans.ways": ["Which way out"], "repeat.repeat": ["Same one again", { cycle: "Not till all", never: "Never", any: "Any time" }], "repeat.fallback": ["Nobody left", { miss: "A miss", skip: "Sit out" }], "second.fallback": ["Only one goes", { void: "Doesn’t count", counts: "Counts too" }],
   "card.from": ["Who asks", { moments: "In turn", bot: "Our bot" }], "card.each": ["Questions"], "card.fallback": ["Not ready", { spec: "Next ones", void: "None" }], "what.by": ["Points for", { moments: "What they do", place: "Lasting longest" }], "only.hits": ["Each counts", { every: "Every time", pick: "Once each", objective: "Once for you" }], "captain.times": ["Captain"], "times.when": ["Points double", { finale: "Finale", episode: "One episode", from: "From then on", phase: "New stage" }], "times.x": ["Worth"],
@@ -46,21 +46,21 @@ const Box = ({ children }: { children: ReactNode }) => <span className="flex h-[
 const small = (i: number, o: { dim?: boolean; out?: boolean } = {}) => <Pick i={i} w={24} h={30} {...o} />;
 /** A choice, drawn, where a drawing says it before the word does. */
 const DRAWN: Record<string, () => ReactNode> = {
-  "size.plays.start": () => <Box>{small(0)}{small(1)}<i className="h-7 w-[2px] -skew-x-12 bg-edge/60" />{small(4, { dim: true })}</Box>,
-  "size.plays.best": () => <Box>{[0, 1, 4].map((i, k) => <span key={i} className="relative">{small(i, { dim: k === 2 })}{k < 2 && <span className="absolute -right-1 -top-1.5"><Tick size={13} /></span>}</span>)}</Box>,
+  "size.plays.start": () => <Box>{small(0)}{small(1)}<i className="h-7 w-[2px] -skew-x-12 bg-edge/60" /><Pick i={4} w={17} h={21} className="self-end opacity-80" /></Box>,
+  "size.plays.best": () => <Box>{[0, 1, 4].map((i, k) => <span key={i} className="relative">{small(i)}{k < 2 && <span className="absolute -right-1 -top-1.5"><Tick size={13} /></span>}</span>)}</Box>,
   "size.plays.all": () => <Box>{small(0)}{small(1)}{small(4)}</Box>,
   "draft.own.shared": () => <Box><Owned shared size={40} /></Box>,
   "draft.own.exclusive": () => <Box><Owned shared={false} size={40} /></Box>,
   "draft.order.snake": () => <Box>{(["sam", "mo", "rose"] as const).map((w, i) => <span key={w} className="flex flex-col items-center gap-0.5"><Num size={12}>{i + 1}</Num><You who={w} size={20} /></span>)}</Box>,
   "draft.order.blind": () => <Box><EyeOff className="size-8" /></Box>,
-  "draft.order.draw": () => <Box><Shuffle className="size-8" /></Box>,
+  "draft.order.draw": () => <Box><Icon id="hat" size={32} /></Box>,
   "draft.order.auction": () => <Box><Num size={28}>$</Num></Box>,
   "replacements.replace.always": () => <Box>{small(8, { out: true })}<ArrowRight className="size-3.5" />{small(3)}</Box>,
   "replacements.replace.whenShort": () => <Box>{small(8, { out: true })}{small(6, { out: true })}<ArrowRight className="size-3.5" />{small(3)}</Box>,
   "replacements.replace.windows": () => <Box>{small(8, { out: true })}</Box>,
   "what.by.moments": () => <Box><Num size={26}>+3.5</Num></Box>,
   "what.by.place": () => <Box><span className="flex w-16 items-center"><i className="h-[4px] flex-1 rounded-l bg-foreground/35" />{small(0)}</span></Box>,
-  "repeat.repeat.cycle": () => <Box>{small(2, { dim: true })}{small(5, { dim: true })}<ArrowRight className="size-3.5" />{small(7)}</Box>,
+  "repeat.repeat.cycle": () => <Box>{small(2)}{small(5)}{small(7)}<ArrowRight className="size-3.5" />{small(2)}</Box>,
   "repeat.repeat.never": () => <Box>{small(2, { out: true })}{small(5, { out: true })}</Box>,
   "repeat.repeat.any": () => <Box>{small(2)}{small(2)}{small(2)}</Box>,
   "pickmeans.means.staysIn": () => <Box>{small(2)}<Tick size={18} /></Box>,
@@ -77,7 +77,7 @@ const DRAWN: Record<string, () => ReactNode> = {
 };
 
 const Frame = ({ children, tall = false }: { children: ReactNode; tall?: boolean }) => <div className={`border-t border-border first:border-t-0 ${tall ? "px-3.5 pb-3.5 pt-3" : "flex min-h-[66px] items-center gap-3 px-3.5"}`}>{children}</div>;
-const Label = ({ children, fixed = false }: { children: ReactNode; fixed?: boolean }) => <b className="flex min-w-0 flex-1 items-center gap-1.5 text-row font-bold">{children}{fixed && <Lock className="size-3.5 text-muted-foreground" aria-label="Set for good" />}</b>;
+const Label = ({ children, fixed = false }: { children: ReactNode; fixed?: boolean }) => <b className={`flex min-w-0 flex-1 items-center gap-1.5 text-row font-bold ${fixed ? "text-muted-foreground" : ""}`}>{children}</b>;
 const Step = ({ dir, off, onClick }: { dir: 1 | -1; off: boolean; onClick: () => void }) => (
   <button type="button" disabled={off} onClick={onClick} aria-label={dir > 0 ? "More" : "Fewer"} className="nd-press grid size-11 flex-none place-items-center rounded-[3px] bg-foreground/[.1] disabled:opacity-30">
     {dir > 0 ? <Plus className="size-5" strokeWidth={2.75} /> : <Minus className="size-5" strokeWidth={2.75} />}
@@ -175,7 +175,7 @@ const OPENS: Record<string, { title: string; changes: string[]; row?: string }> 
   asks: { title: "The questions", changes: ["card", "host", "majority", "beatbot", "early", "bank", "stake", "parlay", "pot", "ticket"] },
   win: { title: "How you win", changes: [], row: "compete" },
   out: { title: "Somebody’s out", changes: ["replacements", "waivers"] },
-  own: { title: "Same person twice", changes: ["draft"] },
+  own: { title: "Whose they are", changes: ["draft"] },
   way: { title: "The draft", changes: ["draft", "room"] },
   cap: { title: "Prices", changes: ["cap", "market", "draft"] },
   lives: { title: "Lives", changes: ["standing", "coop"] },
@@ -184,7 +184,7 @@ const OPENS: Record<string, { title: string; changes: string[]; row?: string }> 
   captain: { title: "Captain", changes: ["captain"] },
   roles: { title: "Secret traitors", changes: ["traitors"] },
   bounty: { title: "Bounties", changes: ["bounty"] },
-  odds: { title: "All right at once", changes: ["parlay", "ticket"] },
+  odds: { title: "Both right", changes: ["parlay", "ticket"] },
   points: { title: "Points", changes: ["what", "captain", "times", "only"] },
   stages: { title: "The stages", changes: ["redraft", "shakeup"] },
 };
@@ -209,7 +209,7 @@ export function Levers({ id, s, pg, se, art, fixed, onSet, onChange, onSpec }: {
   const open = list.filter((x) => !fixed(`${x.change}.${x.c.id}`));
   const shut = list.filter((x) => fixed(`${x.change}.${x.c.id}`));
   return (
-    <Over title={titleOf(id)} h="auto">
+    <Over title={titleOf(id)} h="auto" done>
       <div className="max-h-[70dvh]">
         {["team", "pick", "asks", "season", "stages"].includes(id) && <div className="mb-2 overflow-hidden rounded-[4px] bg-background/45">{art}</div>}
         {id === "win" && <Ways s={s} pg={pg} onChange={onChange} onSet={onSet} />}
@@ -235,7 +235,7 @@ export function Levers({ id, s, pg, se, art, fixed, onSet, onChange, onSpec }: {
           </div>
         )}
         {open.length > 0 && <div className="overflow-hidden rounded-[4px] bg-card">{open.map((x) => <Lever key={`${x.change}.${x.c.id}`} change={x.change} c={x.c} onSet={(v) => onSet(x.change, x.c.id, v)} />)}</div>}
-        {shut.length > 0 && <div className="mt-2 overflow-hidden rounded-[4px] bg-background/45">{shut.map((x) => <Lever key={`${x.change}.${x.c.id}`} change={x.change} c={x.c} fixed onSet={() => {}} />)}</div>}
+        {shut.length > 0 && <div className="mt-2 overflow-hidden rounded-[4px] bg-background/45"><b className="type-label block px-3.5 pt-3 text-muted-foreground">Already set</b>{shut.map((x) => <Lever key={`${x.change}.${x.c.id}`} change={x.change} c={x.c} fixed onSet={() => {}} />)}</div>}
       </div>
     </Over>
   );
