@@ -6,7 +6,7 @@ import { listingSeason, listingsFor, ListingsUnavailable } from "@/lib/server/li
 // One show from the TV listings and the season adding it would follow, with how many of its episodes have aired
 // (docs/PLAN-new-design.md step 10 part 1): where you are, asked before it's added (first run, Add a show), with every season
 // it has for the picker; `?season=N` answers that season instead (the user, 2026-11-05: an earlier Below Deck). Open signed out
-// and the same for everyone, so the edge keeps it for an hour (each season asked for on its own); nothing from the database.
+// and the same for everyone, so the edge keeps it for an hour (each season asked for on its own): of ours, only what the catalog says to anybody.
 export const GET = apiRoute(async (req, { params }: { params: Promise<{ tvmazeId: string }> }) => {
   const { tvmazeId } = await params;
   const id = Number(tvmazeId);
