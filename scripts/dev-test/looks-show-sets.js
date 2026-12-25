@@ -40,7 +40,7 @@ module.exports = {
     { name: "draft-starred", at: tab("draft"), steps: ['[data-seg="queue"]'] },
   ],
   "looks-finished": [
-    { name: "finished", at: tab("games"), steps: ['[data-row="won-here"]'], whole: "[role=dialog]:has([data-season-page])" },
+    { name: "finished", at: tab("games", "?page=archive"), whole: "[role=dialog]:has([data-season-page])" },
     { name: "games", at: tab("games"), whole: true },
   ],
   "looks-watch": [

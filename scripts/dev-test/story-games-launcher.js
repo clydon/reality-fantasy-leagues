@@ -166,7 +166,7 @@ async function parts(p, s) {
   if (await scrollTo(p, "[data-games-quick]")) await shoot(p, `${s}.quick`, { what: "quick games" });
   if (await scrollTo(p, "[data-games-season]")) await shoot(p, `${s}.season`, { what: "your season games" });
   if (await scrollTo(p, "[data-games-join-season]")) await shoot(p, `${s}.join-season`, { what: "season games to join" });
-  if (await scrollTo(p, '[data-row="won-here"]')) await shoot(p, `${s}.record`, { what: "who won here" });
+  if (await scrollTo(p, '[data-finished], [data-row="won-here"]')) await shoot(p, `${s}.record`, { what: "who won here" });
 }
 
 /** Tonight's next-episode block (its one-episode games in the Games tab's rows: BACKLOG 241), the same viewer. */
@@ -186,7 +186,7 @@ const SITUATIONS = [
     async shots(p, s, fx) {
       await parts(p, s);
       await sheet(p, "[data-join-button], [data-join-open]", `${s}.join`, "Join's sheet");
-      await sheet(p, '[data-row="won-here"]', `${s}.archive`, "the season's finished games", "[data-season-page]");
+      await sheet(p, '[data-finished], [data-row="won-here"]', `${s}.archive`, "the season's finished games", "[data-season-page]");
       await tonightNext(p, s, fx);
     },
   },
@@ -257,7 +257,7 @@ const SITUATIONS = [
     },
     async shots(p, s) {
       await parts(p, s);
-      await sheet(p, '[data-row="won-here"]', `${s}.archive`, "the season's finished games", "[data-season-page]");
+      await sheet(p, '[data-finished], [data-row="won-here"]', `${s}.archive`, "the season's finished games", "[data-season-page]");
     },
   },
 ];

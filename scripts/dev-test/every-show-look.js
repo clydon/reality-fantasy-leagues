@@ -43,7 +43,7 @@ const PAGES = {
   how: { at: (w) => `/show/${w.seasonId}/games?page=how-it-works`, ready: "[data-how]", of: "[data-how]" },
   points: { at: (w) => `/show/${w.seasonId}/game/${w.leagues.lineup}?page=scoring&game=${w.leagues.lineup}`, ready: "[data-scoring]", of: "[data-scoring]" },
   scoring: { at: (w) => `/show/${w.seasonId}/scoring`, ready: "[data-scoring], .scp, main" },
-  finished: { at: (w) => `/show/${w.seasonId}/games`, ready: "main", steps: ['[data-row="won-here"]'], of: "[role=dialog]" },
+  finished: { at: (w) => `/show/${w.seasonId}/games?page=archive`, ready: "[role=dialog]", of: "[role=dialog]" },
   draft: { at: (w) => `/show/${w.seasonId}/draft`, ready: "[data-draft]" },
   reveal: { at: (w, mark) => `/show/${w.seasonId}/tonight?page=reveal&ep=${arg("ep", String(mark))}&watched=1`, ready: "[data-stage]", reveal: true },
 };

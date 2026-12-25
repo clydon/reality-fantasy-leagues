@@ -276,9 +276,8 @@ const go = async (page, url, ready) => {
     if (only.includes("finished")) {
       const f = JSON.parse(fs.readFileSync(arg("world", path.join(TI, "world.json")), "utf8"));
       await as("zt_nd_alex", async (page) => {
-        await go(page, `/show/${f.seasonId}/games`, '[data-row="won-here"]');
-        await page.locator('[data-row="won-here"]').click();
-        await page.locator("[data-season-page] [data-result]").first().waitFor({ timeout: 30000 });
+        // By its address: a season that's over keeps its games up on the Games tab, so there's no row there to the finished ones.
+        await go(page, `/show/${f.seasonId}/games?page=archive`, "[data-season-page] [data-result]");
         await page.waitForTimeout(900);
         // "Who won each of our games, and by how much."
         check(/ won /.test(`${await page.locator("[data-season-line]").innerText()} `), "a finished season: who won here, first", await page.locator("[data-season-line]").innerText());

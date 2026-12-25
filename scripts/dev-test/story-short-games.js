@@ -81,8 +81,8 @@ async function main() {
     { id: "tonight-alex", who: "alex", go: `/show/${S1}${q}`, ready: "[data-progress], [data-strip], main section" },
     { id: "tonight-sam", who: "sam", go: `/show/${S1}${q}`, ready: "[data-progress], [data-strip], main section" },
     // The reveal: a full-screen dialog that stays in the page hidden (wait on one that's showing), then its beats, tapping its stage.
-    { id: "archive-alex", who: "alex", go: `/show/${S1}/games${q}`, ready: '[data-tab="games"]', tap: '[data-row="won-here"]', wait: "[data-season-page]", more: "[data-run-all]" },
-    { id: "archive-sam", who: "sam", go: `/show/${S1}/games${q}`, ready: '[data-tab="games"]', tap: '[data-row="won-here"]', wait: "[data-season-page]" },
+    { id: "archive-alex", who: "alex", go: `/show/${S1}/games${q}`, ready: '[data-tab="games"]', tap: '[data-finished], [data-row="won-here"]', wait: "[data-season-page]", more: "[data-run-all]" },
+    { id: "archive-sam", who: "sam", go: `/show/${S1}/games${q}`, ready: '[data-tab="games"]', tap: '[data-finished], [data-row="won-here"]', wait: "[data-season-page]" },
     { id: "archived-game", who: "sam", go: ended ? `/show/${S1}/game/${ended.leagueId}${q}` : null, ready: "[data-game-page]" },
     // --no-next: Again on the Games tab's results, and on the newest finished game's page.
     { id: "again-tab", who: "alex", go: has("no-next") ? `/show/${S1}/games${q}` : null, ready: '[data-tab="games"]', scroll: "[data-again-line]" },
