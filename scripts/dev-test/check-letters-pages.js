@@ -245,7 +245,15 @@ const flat = (t) => t.replace(/\s+/g, " ").trim();
       await dev.p.locator("[data-door-in]").waitFor();
       await wait(500);
       check(JSON.stringify(was) === JSON.stringify(await places(dev.p, sels)), "a tap on a team, and nothing moves", [was, await places(dev.p, sels)]);
-      check((await dev.p.evaluate(() => document.documentElement.scrollHeight - innerHeight)) <= 1, "and it's still one screen, name and all");
+      const over = [];
+      for (const [w_, h] of [[W, H], ...ALSO]) {
+        await dev.p.setViewportSize({ width: w_, height: h });
+        await wait(300);
+        over.push([w_, h, await dev.p.evaluate(() => document.documentElement.scrollHeight - innerHeight)]);
+      }
+      await dev.p.setViewportSize({ width: W, height: H });
+      await wait(300);
+      check(over.every((x) => x[2] <= 1), `and it's still one screen, name and all (${over.map((x) => `${x[0]} by ${x[1]}`).join(", ")})`, over);
       check((await dev.p.locator("[data-door-go]").isDisabled()) || !!(await dev.p.locator("#you-name").inputValue()), "no name yet, no way in");
       await dev.shot("4-picked");
       await dev.p.locator("#you-name").fill("Sam");
