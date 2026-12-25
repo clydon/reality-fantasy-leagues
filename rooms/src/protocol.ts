@@ -32,6 +32,8 @@ export const TALL = 5;
 
 /** The lobby's trivia: a question's time, everyone's run to their answers, and how long the answer's up. */
 export const QUIZ = { ask: 12_000, settle: 350, over: 4_300, first: 3_500, most: 40 };
+/** Trivia waits for whoever's only just come to tap one, this long. */
+export const JUST_MS = 3 * QUIZ.ask;
 /** Trivia at half-time, on the game's own card (docs/design-round/halftime-trivia.md): how many in a round, how many more a phone names in case some can't
  *  be asked, and the fewest there's a round of; how long one can be answered, everyone's answers, which it was, and then nothing but the talk, with never
  *  two inside `every`; the card that starts a round, and the one its crown's handed over on. The room holds a round back: `wait` from when enough phones

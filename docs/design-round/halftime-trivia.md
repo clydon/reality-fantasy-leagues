@@ -33,6 +33,8 @@ something to be about and stays out of its way.
 - **Ten more are on top of the ten there've been,** and every word of it says that: "10 more questions", "Ten more for the crown", "11 of 20", "13 of 15 right over both rounds". A fresh start would hand the crown to
   whoever had three right in the four there was time for.
 - **It takes two of you to have more** (one in ten of a crowd). Whoever asks first is told so there and then: "You asked for 10 more. It takes one more of you"; everybody else sees who asked.
+- **It goes on with whoever's there.** Two of you, and one locks their phone: what's up shuts once whoever's looking is in, and the next comes when it would have. Back, they're in from the next one, and waited for
+  as somebody who's just come in is. **The crown needs two who've answered something,** or it stays where it was, and whoever's played alone is told so: "You had 9 right. It takes two to win the crown".
 - **No Skip.** It goes by itself and costs nothing.
 - **Nothing piles up.** No line in the talk for a question, no count of what was missed. Three that nobody taps and it stops.
 - **One thing asked at a time.** While a round's on, what the room asks that can wait does (how you're watching, whether your phone waits long enough). A vote or somebody at the door comes all the same, and on a phone
@@ -55,10 +57,10 @@ that's still at half-time: "You had it", and a count that didn't move.
 
 | | |
 |---|---|
-| `tests/rooms.test.js` | The attacks: one phone, however often; two on one connection; junk, long and stale lists; when it may start; a round, a rest, a room gone quiet; another round; a hundred |
+| `tests/rooms.test.js` | The attacks: one phone, however often; two on one connection; junk, long and stale lists; when it may start; a round, a rest, a room gone quiet, a phone put down; another round; a hundred |
 | `tests/half-time.test.js` | What's asked, and whose crown it is |
-| `tests/rooms-night.test.js` | A real game's half-time, whole: one phone fifty seconds behind, one that comes in halfway, one whose signal goes, the kick-off cutting a question off: the same crown. Two phones that start one in the middle of a drive. What's typed as the half ends |
-| `scripts/dev-test/check-half-time.js` | In the browser, from a room started a minute before half-time to the second half's kick-off: with two of you, five, and a hundred |
+| `tests/rooms-night.test.js` | A real game's half-time, whole: one phone fifty seconds behind, one that comes in halfway, one whose signal goes, the kick-off cutting a question off: the same crown. Two phones that start one in the middle of a drive. Two of you, one with the page closed for a minute. What's typed as the half ends |
+| `scripts/dev-test/check-half-time.js` | In the browser, from a room started a minute before half-time to the second half's kick-off: with two of you (`--closed=60`: one of them gone for a minute of it), five, and a hundred |
 
 ## The critique, and its one batch of fixes
 

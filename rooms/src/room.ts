@@ -8,7 +8,7 @@
 import { alike, nameOf, textOf, works } from "./filter";
 import { climb, off, topOf } from "./piles";
 import {
-  ASK_MS, BEHIND_MAX, CLOSED, COUNT_MS, CROWD, FULL, HALF, LATE_MS, needsOf, QUIZ, SAME_BREAK_MS, SAY_EVERY_MS, SETTLED_MS, UNDO_MS, runOf,
+  ASK_MS, BEHIND_MAX, CLOSED, COUNT_MS, CROWD, FULL, HALF, JUST_MS, LATE_MS, needsOf, QUIZ, SAME_BREAK_MS, SAY_EVERY_MS, SETTLED_MS, UNDO_MS, runOf,
   type Asker, type Body, type Call, type Door, type Found, type GameOn, type In, type Line, type Meta, type No, type Out, type Quiz, type Round, type Vote, type Who,
 } from "./protocol";
 
@@ -723,6 +723,8 @@ export class Room {
   }
   /** Everyone who's looking is in: it shuts in a moment, not in twenty seconds. */
   private settleEarly(now: number) {
+    const [q, r] = [this.s.quiz, this.round];
+    if (q && r && q.k >= r.k && !q.shut) this.quizEarly(now), this.tellQuiz();
     for (const c of this.s.calls) {
       if (c.shut) continue;
       const here = this.present().filter((p) => c.ans[p.id] || !this.watching(p));
@@ -791,12 +793,17 @@ export class Room {
     if (!q || q.shut || m.n !== q.k || (m.a !== 0 && m.a !== 1) || now > q.closes + GRACE_MS || (this.s.meta.started != null && !(r && q.k >= r.k))) return;
     q.ans[p.id] = [m.a, Math.max(0, Math.min(r ? HALF.ask : QUIZ.ask, now - q.t))];
     if (!q.in.includes(p.id)) q.in.push(p.id);
-    // Two gone by without them, and they were here for both: they're watching.
-    const by = (k: number, p: Person) => q.said[k]?.some((x) => x[0] === p.id);
-    const here = this.present().filter((p) => q.in.includes(p.id) || q.k - (r?.k ?? 0) < 2 || by(q.k - 1, p) || by(q.k - 2, p) || q.t - p.came < 3 * QUIZ.ask);
-    // Everybody's in: nobody waits out a clock.
-    if (here.every((x) => q.ans[x.id])) q.closes = Math.min(q.closes, now + (r ? 1_200 : 700));
+    this.quizEarly(now);
     this.tellQuiz();
+  }
+  /** Everybody's in: nobody waits out a clock. */
+  private quizEarly(now: number) {
+    const q = this.s.quiz!;
+    const r = this.round;
+    // Two gone by without them, and they were here for both: they're watching. (At half-time, whoever's just back has as long as whoever's just come.)
+    const by = (k: number, p: Person) => q.said[k]?.some((x) => x[0] === p.id);
+    const here = this.present().filter((p) => q.in.includes(p.id) || q.k - (r?.k ?? 0) < 2 || by(q.k - 1, p) || by(q.k - 2, p) || q.t - (r ? p.since : p.came) < JUST_MS);
+    if (here.length && here.every((x) => q.ans[x.id])) q.closes = Math.min(q.closes, now + (r ? 1_200 : 700));
   }
   private quizShut(now: number) {
     const q = this.s.quiz!;
@@ -857,7 +864,7 @@ export class Room {
    *  the phone that's furthest behind, and every television's got to half-time. Another round's waits for the last one's crown and no more. */
   private halfAt(): number | null {
     const here = this.present();
-    if (!this.s.half?.length || here.length < 2 || !this.s.meta.quiz || this.round || this.s.meta.ended) return null;
+    if (!this.s.half?.length || !here.length || !this.s.meta.quiz || this.round || this.s.meta.ended) return null;
     const said = this.halves();
     const last = this.s.quiz?.rounds?.at(-1);
     // As the last of enough of them says so.
@@ -933,8 +940,9 @@ export class Room {
     const r = this.round;
     if (q && (meta.started == null || r) && !meta.ended) {
       if (!q.shut) out.push({ at: q.closes + GRACE_MS, run: (now) => this.quizShut(now) });
-      // Two of you, and somebody playing: a room with nobody looking at it stays asleep.
-      else if (q.next && !q.rest && meta.quiz && q.k + 1 < q.ids.length && this.present().length > 1) out.push({ at: q.next, run: (now) => this.quizNext(now) });
+      // Two of you and somebody playing, in the lobby. At half-time it goes on with whoever's there: a phone that's been put down stops nobody. A room
+      // with nobody looking at it stays asleep.
+      else if (q.next && !q.rest && meta.quiz && q.k + 1 < q.ids.length && this.present().length > (r ? 0 : 1)) out.push({ at: q.next, run: (now) => this.quizNext(now) });
     }
     const half = this.halfAt();
     if (half != null) out.push({ at: half, run: (now) => this.callRound(now) });

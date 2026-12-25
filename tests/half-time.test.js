@@ -84,7 +84,7 @@ test("the crown's the lobby's best till a round's over, then whoever has had the
   assert.deepEqual([end.crowns, end.card.phase, end.card.kept, end.line.right, end.line.of, end.line.rounds], [["c"], "crown", false, 17, 20, 2], "8 and 9, over 9 and 5");
   assert.equal(end.on, true);
   const after = now(q, q.rounds[1].over + HALF.crown + 1_000);
-  assert.deepEqual([after.on, after.card, after.row], [false, null, { crowns: ["c"], more: 10, want: [], needs: 2 }]);
+  assert.deepEqual([after.on, after.card, after.row], [false, null, { crowns: ["c"], alone: null, more: 10, want: [], needs: 2 }]);
   // Too late in it to be worth another, or nothing left to ask.
   assert.equal(now(q, T0 + 12.6 * MIN).row, null);
   assert.equal(now(q, q.rounds[1].over + HALF.crown + 1_000, { more: 0 }).row, null);
@@ -106,8 +106,28 @@ test("nobody with three right leaves the crown where it was; nor does anybody we
   const done = now(cut, to + 60_000, { h: { ...H, to, kick: "k" }, kickedAt: to + 50_000 });
   assert.deepEqual([done.card, done.row, done.on, done.crowns, done.line.right, done.line.of, done.line.t], [null, null, false, ["b"], 4, 4, to + 50_000], "four of four; the other three are nobody's");
   // Called, and kicked off before anybody had tapped a thing: as if it hadn't been.
-  const none = quizOf({ a: 5 }, { t: T0 + MIN, n: 10, knows: { b: 9 } }, { t: T0 + 12 * MIN, n: 0, knows: {}, over: false });
+  const none = quizOf({ a: 5 }, { t: T0 + MIN, n: 10, knows: { b: 9, c: 1 } }, { t: T0 + 12 * MIN, n: 0, knows: {}, over: false });
   assert.equal(now(none, T0 + 15 * MIN, { h: { ...H, to: T0 + 12 * MIN + 1_000, kick: "k" }, kickedAt: T0 + 13 * MIN }).line.rounds, 1);
+});
+
+test("nobody wins the crown off nobody: it takes two who've answered something, and whoever's played by themselves is told so", () => {
+  const round = { t: T0 + MIN, n: 10, knows: { b: 9 } };
+  const solo = quizOf({ a: 5 }, round);
+  const end = solo.rounds[0].over + 1_000;
+  const x = now(solo, end);
+  assert.deepEqual([x.crowns, x.card, x.line, x.row.alone.id, x.row.alone.right], [["a"], null, null, "b", 9], "it stays where it was");
+  // One answer's enough, and a wrong one; whoever gave it can have been taken out since.
+  const one = structuredClone(solo);
+  const k = one.rounds[0].k + 2;
+  one.said[k].push(["c", 1 - right(k), 900]);
+  for (const out of [[], ["c"]]) assert.deepEqual(((y) => [y.crowns, y.card.phase, y.line.right])(now(one, end, { out })), [["b"], "crown", 9]);
+  // On their own head already: nothing to say.
+  assert.deepEqual(((y) => [y.crowns, y.row.alone])(now(quizOf({ b: 5 }, round), end)), [["b"], null]);
+  // Ten more: the lobby's best isn't said to have had nine; and with somebody else in it, all twenty count.
+  const more = now(quizOf({ a: 5 }, round, { t: T0 + 7 * MIN, n: 0, knows: {}, over: false }), T0 + 7 * MIN + 1_000).card;
+  assert.deepEqual([more.phase, more.again, more.had, more.right], ["title", true, ["a"], null]);
+  const both = quizOf({ a: 5 }, round, { t: T0 + 7 * MIN, n: 10, knows: { b: 2, c: 5 } });
+  assert.deepEqual(((y) => [y.crowns, y.line.right, y.line.of])(now(both, both.rounds[1].over + 1_000)), [["b"], 11, 20]);
 });
 
 test("half-time by the plays: a half that ended on a review is stamped a minute and a half late, and the round called before then is still its own", () => {
@@ -116,9 +136,9 @@ test("half-time by the plays: a half that ended on a review is stamped a minute 
   assert.deepEqual(halfOf(plays.slice(0, 2)), { id: "2", from: T0 + 90_000, to: Infinity, kick: null });
   assert.deepEqual(halfOf(plays), { id: "2", from: T0 + 90_000, to: T0 + 860_000, kick: "3" });
   const h = halfOf(plays.slice(0, 2));
-  const q = quizOf({}, { t: T0 + 50_000, n: 10, knows: { b: 9 } });
+  const q = quizOf({}, { t: T0 + 50_000, n: 10, knows: { b: 9, c: 1 } });
   assert.deepEqual(now(q, q.rounds[0].over + 1_000, { h }).crowns, ["b"]);
-  const early = quizOf({}, { t: T0 - 5 * MIN, n: 10, knows: { b: 9 } });
+  const early = quizOf({}, { t: T0 - 5 * MIN, n: 10, knows: { b: 9, c: 1 } });
   assert.deepEqual(now(early, T0 + 5 * MIN, { h }), { on: false, card: null, row: null, line: null, crowns: [] }, "one two of them started in the middle of a drive is nobody's");
   assert.deepEqual([-1, 0, 11 * MIN - 1, 11 * MIN].map((ms) => still(h, h.from + ms)), [false, true, true, false]);
   assert.equal(still(null, T0), false);
