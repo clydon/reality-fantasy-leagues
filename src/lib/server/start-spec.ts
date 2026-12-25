@@ -10,7 +10,6 @@ import type { SpecContext } from "@/lib/game/game-spec/index.js";
 import type { Pack } from "@/lib/game/game-words/index.js";
 import { spanName } from "@/lib/game/spans";
 import { gameFingerprint } from "@/lib/game/game-rules";
-import { baseSizes } from "@/lib/game/recommended";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { recordChange } from "./change-log";
 import { firstMoveOf, makeFirstMove } from "./first-move";
@@ -374,9 +373,6 @@ async function startOn(user: SessionUser, seasonId: string, couchId: string | nu
       }
       // Make a game (docs/PLAN-make-a-game.md step 4): what was chosen, for the couch's Again.
       if (made && isObj(made.make)) (s.settings as unknown as { make?: unknown }).make = made.make;
-      // Game settings' Recommended (BACKLOG 234): the sizes of the base it was started from, never one set for every game.
-      const rec = baseSizes(made?.base);
-      if (Object.keys(rec).length) (s.settings as unknown as { recommended?: unknown }).recommended = rec;
       if (bots && !botsPlay(s)) throw new HttpError(409, "Bots don't play this game");
       if (StateLogic.readsPhases(s) || StateLogic.startPhase(s) || StateLogic.endPhase(s)) {
         settleIn(s, await leaguePhases(client, id, seasonId), await scheduleOf(seasonId, now), now);
@@ -507,8 +503,8 @@ export async function undoStart(user: SessionUser, seasonId: string, leagueId: u
   );
   const r = rows[0];
   if (!r) throw new HttpError(404, "That game isn't yours to take back");
-  if (now.getTime() - new Date(r.created_at).getTime() > UNDO_MS) throw new HttpError(409, "Too late to undo: delete it on Manage this game instead");
-  if (r.others > 0) throw new HttpError(409, "Someone's joined it already: delete it on Manage this game instead");
+  if (now.getTime() - new Date(r.created_at).getTime() > UNDO_MS) throw new HttpError(409, "Too late to undo: delete it in its settings instead");
+  if (r.others > 0) throw new HttpError(409, "Someone's joined it already: delete it in its settings instead");
   const starter = personName(user);
   const { rows: how } = await pool.query("SELECT detail->'placeWas' AS was FROM league_changes WHERE league_id = $1 AND kind = 'game.start' ORDER BY id LIMIT 1", [leagueId]);
   await deleteLeague(user, { leagueId, gameName: r.name as string, couchId: (r.couch_id as string | null) ?? null, seasonId, text: `${starter} took back ${r.name} just after starting it` });

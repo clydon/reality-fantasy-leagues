@@ -37,7 +37,7 @@ export function RulesPage({ seasonId, show }: { seasonId: string; show: ShowData
   if (data.error) return <EmptyState icon={Trophy} title="This season's rules aren't yours to see here" line={(data.error as Error).message} />;
   if (!data.data || !couchId) return <div aria-busy className="mx-4 mt-6 h-64 animate-pulse rounded-[4px] bg-card" />;
   const { rulebook, games, frozen } = data.data;
-  // Frozen (Manage this game's Freeze rules and joining): the rules stay as they are for the season, so nothing here changes.
+  // Frozen (a game's settings, Freeze for the season): the rules stay as they are for the season, so nothing here changes.
   const ours = frozen ? { ...data.data.ours, canChange: false } : data.data.ours;
   const copy = ours.copy;
   const may = (open: () => void) => () =>
@@ -64,7 +64,7 @@ export function RulesPage({ seasonId, show }: { seasonId: string; show: ShowData
     <div className="pb-12">
       {frozen && (
         <div className="mx-4 mt-6" data-rules-frozen>
-          <CaptionPlate tag="Locked" tone="quiet" wrap title="Frozen for the season" subtitle="Freeze rules and joining is on, on Manage this game: nothing here changes until it's off." />
+          <CaptionPlate tag="Locked" tone="quiet" wrap title="Frozen for the season" subtitle="Nothing here changes till it’s unfrozen, in any of these games’ settings." />
         </div>
       )}
       <section className="mt-6 px-4">

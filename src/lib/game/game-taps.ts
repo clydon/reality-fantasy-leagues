@@ -1,0 +1,116 @@
+import type * as Catalogue from "./start-gallery/index.js";
+import type { PageFacts } from "./start-gallery/index.js";
+import type { Spec } from "./game-board";
+
+// What somebody taps on a game's settings, as what it was: which change, which control, to what. The phone draws it at once (`tapped`) and sends the tap, never the game it made: the server
+// makes the change itself, on the game as it's stored, and answers with the page (src/lib/server/game-board.ts). Both read the catalogue's own functions, so there's one way each thing is done.
+//
+// It names the catalogue's types and never loads it: whoever calls hands it in, as game-levers.ts does.
+
+type C = typeof Catalogue;
+
+/** Where a game starts or ends: an episode, when a stage of the season starts, or (its end) with the season. */
+export type Edge = number | { phase: string } | null;
+/** Somebody of yours is out: a new one at once, one once your team's short, everybody filled up when a later stage starts, or nothing. */
+export type OutWay = "always" | "whenShort" | "refill" | "none";
+/** The episode that's on or next, by hand: the game's own rule, shut early, or open to everybody after it's aired. */
+export type LockState = "auto" | "locked" | "open";
+
+export type Tap =
+  | { set: readonly [change: string, control: string, value: unknown] }
+  /** One of the catalogue's changes put in; and some of them taken out again. */
+  | { put: string }
+  | { take: readonly string[] }
+  | { out: OutWay }
+  /** One of a question's own controls, by its place in the list; one more question, by its kind; one taken out. */
+  | { ask: readonly [at: number, control: string, value: unknown] }
+  | { another: string }
+  | { drop: number }
+  /** The questions it asks, of its own and what this season could ask, by id. */
+  | { asked: readonly string[] }
+  | { span: { from?: Edge; to?: Edge } }
+  | { run: readonly ["pace", "live" | "strict"] | readonly ["lock", LockState] | readonly ["hidden", boolean] };
+
+/** How a game's run, which isn't what it is: nothing here is in the catalogue. */
+export interface BoardRun {
+  /** When moves are due: as each of you watches, for everybody as it airs, or whenever you get to it (a game at your own pace, since it started). */
+  pace: "own" | "live" | "strict";
+  /** What's due next, by hand: null where there's nothing to shut. */
+  lock: { says: string; state: LockState; /** It's begun. */ aired: boolean; /** Open after it's aired to whoever hasn't watched. */ late: boolean } | null;
+  /** Whether lineups are kept from the others till they're due; null where nobody has one to hide. */
+  hidden: boolean | null;
+}
+export interface BoardState {
+  spec: Spec;
+  run: BoardRun;
+  /** What else this season could ask: questions it isn't asking. */
+  offered: Spec[];
+}
+
+/** To what each thing can be changed now: the catalogue's own reach (`true`), or held to this (what a running game can take). `false`: not this one, though "*" says anything. */
+export type Open = Readonly<Record<string, boolean | Held>>;
+export interface Held {
+  min?: number;
+  max?: number;
+  /** Why it stops there, in a few words. */
+  say?: string;
+  only?: readonly unknown[];
+}
+/** Whether a control can change ("size.n", "draft.own", "span.to"), by itself, by its change, or as anything here can. */
+export const isOpen = (open: Open, key: string): boolean => !!(open[key] ?? open[key.split(".")[0]] ?? open["*"]);
+/** What it's held to, where that's not the catalogue's to say. */
+export const heldTo = (open: Open, key: string): Held | null => {
+  const o = open[key];
+  return o && typeof o === "object" ? o : null;
+};
+
+/** The way a game goes when somebody of yours is out, as it stands. */
+export const outWay = (s: Spec): OutWay | "windows" => {
+  const w = s.extras?.waivers;
+  if (!w || typeof w !== "object") return "none";
+  if (w.from && typeof w.from === "object") return "refill";
+  return w.replace === "always" || w.replace === "whenShort" || w.replace === "windows" ? w.replace : "none";
+};
+
+/** A game's spec with a tap made on it, as the catalogue makes it, held to what the game can be. */
+function specOf(cat: C, s: Spec, tap: Tap, pg: PageFacts): Spec {
+  if ("set" in tap) return cat.setControl(s, tap.set[0], tap.set[1], tap.set[2], pg);
+  if ("put" in tap) return cat.applyChange(s, tap.put, pg);
+  if ("take" in tap)
+    return tap.take.reduce<Spec>((x, id) => {
+      const on = (cat.changeById(id) as unknown as { on?: (s: Spec, pg: PageFacts) => boolean } | null)?.on;
+      return on?.(x, pg) ? cat.dropChange(x, id, pg) : x;
+    }, s);
+  if ("out" in tap) {
+    if (tap.out === "refill") return cat.applyChange(s, "refill", pg);
+    const none = cat.dropChange(cat.dropChange(s, "refill", pg), "replacements", pg);
+    return tap.out === "none" ? none : cat.setControl(cat.applyChange(s, "replacements", pg), "replacements", "replace", tap.out, pg);
+  }
+  if ("ask" in tap) return cat.setQuestion(s, tap.ask[0], tap.ask[1], tap.ask[2], pg);
+  if ("another" in tap) return cat.addQuestion(s, tap.another, pg).spec;
+  if ("drop" in tap) return { ...s, ask: s.ask.filter((_: unknown, i: number) => i !== tap.drop) };
+  if ("span" in tap) return { ...s, span: { ...s.span, ...tap.span } };
+  return s;
+}
+
+/** A game as it is with a tap made on it. The same thing back where the tap changes nothing. */
+export function tapped(cat: C, was: BoardState, tap: Tap, pg: PageFacts): BoardState {
+  if ("run" in tap) {
+    const [what, to] = tap.run;
+    if (what === "lock") return was.run.lock ? { ...was, run: { ...was.run, lock: { ...was.run.lock, state: to } } } : was;
+    return { ...was, run: { ...was.run, [what]: to } };
+  }
+  if ("asked" in tap) {
+    const all = [...(was.spec.ask ?? []), ...was.offered] as { id: string }[];
+    const ask = tap.asked.flatMap((id) => all.find((q) => q.id === id) ?? []);
+    return { ...was, spec: { ...was.spec, ask }, offered: all.filter((q) => !tap.asked.includes(q.id)) };
+  }
+  const next = specOf(cat, was.spec, tap, pg);
+  // Where it runs and who can come in don't touch what it is: nothing to fit to this couch and cast. Nor has everybody on a team playing, which fitting would take for a mistake and sit one.
+  const everyone = "set" in tap && tap.set[0] === "size" && tap.set[1] === "n" && Number(tap.set[2]) === was.spec.get?.each;
+  if ("span" in tap || everyone || ("set" in tap && tap.set[0] === "join")) return { ...was, spec: next };
+  // One that's already past what the catalogue would make (somebody left, everybody plays) stays as it is but for what was tapped.
+  const fits = JSON.stringify(cat.fitToLimits(was.spec, pg).spec) === JSON.stringify(was.spec);
+  return { ...was, spec: fits ? cat.fitToLimits(next, pg).spec : next };
+}
+export const allTapped = (cat: C, was: BoardState, taps: readonly Tap[], pg: PageFacts): BoardState => taps.reduce((b, t) => tapped(cat, b, t, pg), was);

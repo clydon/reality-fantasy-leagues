@@ -4,6 +4,9 @@ import { rulebookFor } from "@/lib/game/formats/blocks/index.js";
 import { pointGroups } from "@/lib/game/formats/rulebook-describe.js";
 import { blocksAt } from "@/lib/game/formats/rulebook-patch.js";
 import type { StatsBook } from "@/lib/game/cast-stats";
+import type { BoardPoints } from "@/lib/game/game-board";
+import * as Spec from "@/lib/game/game-spec/index.js";
+import { momentPoints } from "@/lib/game/points-glance";
 import { scoringPage, type PointsChanged, type ScoringRead } from "@/lib/game/scoring-page";
 import { anythingScores, applyPoints, effectOf, pointChanges, standingsOf } from "@/lib/game/scoring-sets";
 import { savedLine } from "@/lib/game/scoring-words";
@@ -12,7 +15,7 @@ import type { LeagueState } from "@/lib/game/types";
 import { inForceEdits, rulebookForLeague } from "@db/rulebooks.js";
 import { untoldMoments } from "@/lib/game/formats/told.js";
 import type { SessionUser } from "./auth-helpers";
-import { FROZEN } from "./backstage-games";
+import { FROZEN } from "./game-set";
 import type { SettingsSetUndo } from "./change-log";
 import { pool, withLeagueLock, HttpError } from "./db";
 import { EVERYTHING } from "./guard";
@@ -33,6 +36,7 @@ import { TELL_HOLD_MS } from "./start-spec";
 type Seat = { user: SessionUser; seat: string | null };
 interface Loaded {
   state: LeagueState;
+  /** The last episode whoever's reading has seen (EVERYTHING: all of them). */
   mark: number;
   book: (state: LeagueState, mark: number) => { format: ReturnType<typeof StateLogic.formatOf>; book: StatsBook & { blocks: Parameters<typeof blocksAt>[0]; aliases?: Record<string, string> | null } };
 }
@@ -53,6 +57,12 @@ async function booksOf(leagueId: string, state: LeagueState): Promise<Loaded["bo
     const format = StateLogic.formatOf(s);
     return { format, book: row?.blocks ? { blocks: blocksAt(row.blocks, edits, mark === EVERYTHING ? Infinity : mark), aliases: row.aliases } : rulebookFor(format.id, format.data) } as ReturnType<Loaded["book"]>;
   };
+}
+/** What a game scored by moments pays for, at a glance, as whoever has seen through `mark` may know it: its settings' block (game-board.ts). `view`: their copy. */
+export async function pointsGlance(leagueId: string, state: LeagueState, view: LeagueState, mark: number): Promise<BoardPoints | null> {
+  const { groups, book } = groupsAt({ state, mark, book: await booksOf(leagueId, state) }, view, mark);
+  const counted = Spec.onlyAt(StateLogic.gameOf(view)) as string[] | undefined;
+  return momentPoints(counted ? groups.map((g) => ({ ...g, items: g.items.filter((i) => counted.includes(i.id)) })) : groups, book.blocks, (id) => StateLogic.ActiveRosterLogic.pointsFor(view, id));
 }
 const viewAt = (s: LeagueState, seat: string | null, mark: number) => StateLogic.spanView(StateLogic.GhostLogic.viewFor(s, seat, mark === EVERYTHING ? null : mark)) as LeagueState;
 /** The things a reader's page lists, in the show's own words, as their rules stood at `mark` (one the show added later isn't there yet). */

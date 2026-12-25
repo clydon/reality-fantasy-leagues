@@ -9,7 +9,7 @@ export const PATCH = apiRoute(async (req, { params }: { params: Promise<{ league
   const { leagueId } = await params;
   const { user } = await requireLeagueRole(req, leagueId, "commissioner");
   const { name: raw } = (await req.json().catch(() => ({}))) as { name?: unknown };
-  // Manage this game's Rename (settings Round 3a, A13): trimmed, and short enough for a card's title.
+  // A game's settings, Name (settings Round 3a, A13): trimmed, and short enough for a card's title.
   const name = typeof raw === "string" ? raw.trim().replace(/\s+/g, " ") : "";
   if (!name) throw new HttpError(400, "A game needs a name");
   if (name.length > 40) throw new HttpError(400, "Keep the name to 40 characters");

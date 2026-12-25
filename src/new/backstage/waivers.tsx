@@ -2,12 +2,11 @@
 
 import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftRight, Check, ChevronRight, Clock, Users, Zap, type LucideIcon } from "lucide-react";
-import { airTime, lockTime } from "../clock";
+import { Check, ChevronRight, Clock, Users, Zap, type LucideIcon } from "lucide-react";
+import { airTime } from "../clock";
 import { calledOf } from "@/lib/game/cast-name.js";
 import { inShowWords, type ShowWords } from "@/lib/game/show-words";
 import { backstage, gameAdmin, type WaiverAdminGame, type WaiverWeek } from "../data";
-import { NoteLook } from "../hub/note-look";
 import { Choice, Choices } from "../manage/choice";
 import { Segmented } from "../settings/controls";
 import { Rows, ToggleRow } from "../settings/rows";
@@ -16,20 +15,19 @@ import { paths } from "../routes";
 import { WaiversHow } from "../show/waivers";
 import { Avatar } from "../ui/bars";
 import { GuardSheet } from "../ui/guards";
-import { Btn, BtnLink } from "../ui/parts";
+import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { Face } from "../show/parts";
 
 // A game's waivers for whoever runs it (the mock's backstage.js bsWaivers with waivers.js's simple settings and 3B window; docs/
-// PLAN-new-design.md step 6a). Since settings Round 3a (the user's pick, 2026-11-21) they live on the game's Manage this game,
-// not a Backstage page of their own: an open week is a job (WaiverJob) that opens in place to who has picks in (never what they
-// are: picks are private until they run), Pick for them, Run now (tier 2: a preview first, Undo while free agency is open) and
-// the window's Change or Turn off; Replacing people who leave opens in place (WaiverRule) to the week as it stands, the last run
-// with Undo, how waivers work (one choice of feel, Relaxed · Standard · Strict, applied on tap with Undo, the rest under
-// Fine-tune) and what players see. A Helper runs the week; the feel and Fine-tune are a Commissioner's. Pick for them (step 7):
-// someone who hasn't put picks in, helped over the phone; you see their spots and who's free, never what they picked. It's also
-// on that person's sheet in Who's playing (manage/people.tsx).
+// PLAN-new-design.md step 6a). They live on the game's settings (settings Round 3a; ../manage/settings.tsx), not a page of their
+// own: an open week opens to who has picks in (never what they are: picks are private until they run), Pick for them, Run now
+// (tier 2: a preview first, Undo while free agency is open) and the window's Change or Turn off; under it the week as it stands
+// (WaiverRule), the last run with Undo, how waivers work (one choice of feel, Relaxed · Standard · Strict, applied on tap with
+// Undo, the rest under Fine-tune) and what players see. A Helper runs the week; the feel and Fine-tune are a Commissioner's. Pick
+// for them (step 7): someone who hasn't put picks in, helped over the phone; you see their spots and who's free, never what they
+// picked. It's also on that person's sheet in Who's in (../manage/person.tsx).
 
 /** Pick for them: one spot of theirs and who comes in, sent for them; the rest of their picks stay as they are. */
 export function ClaimFor({ seasonId, couchId, game, who, onClose }: { seasonId: string; couchId: string; game: WaiverAdminGame; who: { playerId: string; name: string } | null; onClose: () => void }) {
@@ -167,7 +165,7 @@ function Caption({ children, className = "" }: { children: ReactNode; className?
   return <p className={`type-label pb-1.5 text-muted-foreground ${className}`}>{children}</p>;
 }
 
-/** Replacing people who leave's value on Manage this game: when they're replaced, then how windows come (one name per fact: the
+/** Replacing people who leave's value on the game's settings: when they're replaced, then how windows come (one name per fact: the
  *  check's finding 2, so "every 3 episodes" is on the line, not only on a page behind it). */
 export function waiverRuleValue(g: WaiverAdminGame, words?: Pick<ShowWords, "episode" | "episodes">, sport = false): string {
   const rule = RULES.find(([k]) => k === g.settings.replaceRule)?.[1] ?? "";
@@ -176,54 +174,6 @@ export function waiverRuleValue(g: WaiverAdminGame, words?: Pick<ShowWords, "epi
   const line = [rule, g.settings.replaceRule === "never" ? null : schedule(g.settings.windows), g.start.name ? `starts with ${g.start.name}` : null].filter(Boolean).join(" · ");
   const said = words ? inShowWords(line, words) : line;
   return sport ? said.replace(/\bgoes home\b/g, "is out") : said;
-}
-
-/** The same in two or three words, for the row's right edge; how often is on the row it opens. */
-export function waiverRuleShort(g: WaiverAdminGame): string {
-  return { always: "Pick a new one", whenShort: "If you need one", windows: "At set times", never: "None" }[g.settings.replaceRule];
-}
-
-/** An open waiver window as a job on Manage this game (settings Round 3a, the user's pick on the check's second choice: the week on
- *  the game, not a page of its own). It opens in place to who's picked, Pick for them and Run now; it asks nothing of whoever
- *  runs it, so its button's never the page's yellow, unless they play alone and it's theirs to choose. */
-export function WaiverJob({ seasonId, couchId, g, must, said }: { seasonId: string; couchId: string; g: WaiverAdminGame; must?: boolean; /** How many still have somebody to replace. */ said: string }) {
-  const [open, setOpen] = useState(false);
-  const p = g.period;
-  if (p?.phase !== "open") return null;
-  const out = g.owing?.out ?? 0;
-  // Nobody else playing: it's yours to choose, and the way to it, never a list of who hasn't.
-  const alone = g.claims.length === 1 && g.claims[0].you;
-  const yours = !!g.owing?.you;
-  const week = (
-    <Btn small data-job-toggle aria-expanded={open} onClick={() => setOpen(!open)}>
-      {open ? "Close" : alone ? "More" : "See who"}
-    </Btn>
-  );
-  return (
-    <div data-job="waivers" data-bs-plate="open" data-job-open={open ? "yes" : "no"} className="border-t border-border px-3.5 first:border-t-0">
-      <NoteLook
-        mark={
-          <span className="grid size-10 place-items-center rounded-[3px] bg-secondary">
-            <ArrowLeftRight className="size-5" aria-hidden />
-          </span>
-        }
-        title={said}
-        line={p.due ? `Due ${lockTime(Date.parse(p.due))}${alone ? "" : yours ? ", yours too" : ". Nothing for you to do"}` : undefined}
-        end={alone ? undefined : week}
-        under={
-          alone && (
-            <span className="mt-2.5 flex gap-2">
-              <BtnLink small tone={must && out && !open ? "must" : "optional"} href={paths.gamePage(seasonId, g.leagueId)} data-job-choose>
-                {out ? "Choose" : "See it"}
-              </BtnLink>
-              {week}
-            </span>
-          )
-        }
-      />
-      {open && <WaiverWeek seasonId={seasonId} couchId={couchId} g={g} />}
-    </div>
-  );
 }
 
 /** The open week: who's picked (never what), Pick for them, Run now (tier 2: a preview first), then the window's Change or Turn off. */
@@ -323,7 +273,7 @@ export function WaiverWeek({ seasonId, couchId, g }: { seasonId: string; couchId
   );
 }
 
-/** Replacing people who leave, opened in place on Manage this game: the week as it stands (a window to open, the last run with
+/** Replacing people who leave, in a game's settings: the week as it stands (a window to open, the last run with
  *  Undo), how waivers work (the Commissioner's to change; a Helper reads it as a value), and what players see. */
 export function WaiverRule({ seasonId, couchId, g }: { seasonId: string; couchId: string; g: WaiverAdminGame }) {
   const [opening, setOpening] = useState(false);
@@ -523,7 +473,7 @@ function OpenWindowSheet({ open, onOpenChange, seasonId, couchId, g }: { open: b
   );
 }
 
-// ---------- How waivers work: one choice of feel, Fine-tune under it (the Commissioner's, in place on Manage this game) ----------
+// ---------- How waivers work: one choice of feel, Fine-tune under it (the Commissioner's, in the game's settings) ----------
 
 function WaiverSettings({ seasonId, couchId, g, onUndo }: { seasonId: string; couchId: string; g: WaiverAdminGame; onUndo: (batch: string, what: string) => Promise<void> }) {
   const [fine, setFine] = useState(false);

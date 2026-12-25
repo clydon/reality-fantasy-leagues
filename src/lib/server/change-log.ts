@@ -229,15 +229,18 @@ export async function recordChange(client: PoolClient, leagueId: string, state: 
 // the game-specs flag) follows its fields: an Undo puts the fields back and the spec with them (StateLogic.syncGame).
 const NOT_A_SETTING = new Set(["showFormat", "showFormatData", "leagueRulesetData", "seasonRuleChanges", "adoptedRuleChanges", "declinedRuleChanges", "rulebook", "eventPoints", "game"]);
 
+type Settings = Record<string, unknown>;
+/** The settings that are different, as they were and as they are (one that isn't there: null); null when none is. `was`: some of them as they were further back (a sheet saved in parts). */
+export function settingsDiff(before: Settings, after: Settings, was: Settings = {}): { before: Settings; after: Settings } | null {
+  const old = (k: string) => (k in was ? was[k] : (before[k] ?? null));
+  const fields = [...new Set([...Object.keys(was), ...Object.keys(before), ...Object.keys(after)])].filter((k) => !NOT_A_SETTING.has(k) && JSON.stringify(old(k)) !== JSON.stringify(after[k] ?? null));
+  return fields.length ? { before: Object.fromEntries(fields.map((k) => [k, old(k)])), after: Object.fromEntries(fields.map((k) => [k, after[k] ?? null])) } : null;
+}
 /** Several settings changed at once (tier 1): the line, and an Undo that puts every changed field back as it was. */
 export function settingsSetChange(userId: string, text: string, opts: { kind?: string; batch?: string } = {}): ChangeOf {
   return (before, after) => {
-    const was = before.settings as unknown as Record<string, unknown>;
-    const now = after.settings as unknown as Record<string, unknown>;
-    const fields = [...new Set([...Object.keys(was), ...Object.keys(now)])].filter((k) => !NOT_A_SETTING.has(k) && JSON.stringify(was[k]) !== JSON.stringify(now[k]));
-    if (!fields.length) return null;
-    const pick = (o: Record<string, unknown>) => Object.fromEntries(fields.map((k) => [k, o[k] === undefined ? null : o[k]]));
-    return { userId, kind: opts.kind ?? "settings", tier: 1, text, batch: opts.batch, detail: { fields }, undo: { type: "settingsSet", before: pick(was), after: pick(now) } };
+    const d = settingsDiff(before.settings as unknown as Settings, after.settings as unknown as Settings);
+    return d && { userId, kind: opts.kind ?? "settings", tier: 1, text, batch: opts.batch, detail: { fields: Object.keys(d.after) }, undo: { type: "settingsSet", ...d } };
   };
 }
 

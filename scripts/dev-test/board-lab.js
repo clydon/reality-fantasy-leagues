@@ -1,5 +1,6 @@
 // Dev-only: the board round's pictures (docs/design-round/game-board-shape.md): a game's settings seen at a glance, whatever the game, and the night's game picker; drawn from
-// src/new/dev/board-lab with the app's own faces, type and styles. No Next, no database, no app server: bundled once, handed out by a small server of its own, shot, closed.
+// src/new/dev/board-lab with the app's own faces, type and styles. A game's settings are the app's own drawings (src/new/manage/board), on games nobody's made and a couch that isn't.
+// No Next, no database, no app server: bundled once, handed out by a small server of its own, shot, closed.
 //
 //   node scripts/dev-test/board-lab.js check                          each frame drawn once without a browser: what breaks, said
 //   node scripts/dev-test/board-lab.js shots [--only=a,b] [--w=412 --h=844] [--whole] [--out=.ui-atlas/board/shots]     pictures, and what's cut off or runs together
@@ -11,6 +12,7 @@
 const fs = require("fs");
 const http = require("http");
 const path = require("path");
+const { faults } = require("./look-faults");
 const HERE = path.join(__dirname, "..", "..");
 const OWN = path.join(HERE, ".ui-atlas", "board");
 const [cmd = "check", ...args] = process.argv.slice(2);
@@ -71,7 +73,7 @@ async function build() {
   const js = bundle(`${COMMON}\nimport { createRoot } from "react-dom/client";\nfetch("/world.json").then((r) => r.json()).then((night) => createRoot(document.getElementById("root")).render(<App night={night} f={new URLSearchParams(location.search).get("f") ?? "set-league"} />));`, { platform: "browser", format: "iife", define: { "process.env.NODE_ENV": '"production"', "process.env": "{}", global: "globalThis" } });
   const read = (f) => fs.readFileSync(f, "utf8").replace(/^@import "(\..*\.css)";\s*$/gm, (_, f2) => read(path.join(path.dirname(f), f2)));
   const from = path.join(HERE, "src", "app", "globals.css");
-  const all = [from, path.join(HERE, "src/app/(new)/new.css"), path.join(HERE, "src/new/dev/guests-lab/guests.css"), path.join(HERE, "src/new/dev/board-lab/board.css"), ...["src/new/sports/midgame/midgame.css", "src/new/sports/field-plays.css"].map((f) => path.join(HERE, f)).filter((f) => fs.existsSync(f))];
+  const all = [from, path.join(HERE, "src/app/(new)/new.css"), path.join(HERE, "src/new/dev/guests-lab/guests.css"), ...["src/new/sports/midgame/midgame.css", "src/new/sports/field-plays.css"].map((f) => path.join(HERE, f)).filter((f) => fs.existsSync(f))];
   const css = await require("postcss")([require("@tailwindcss/postcss")({ base: HERE })]).process(all.map(read).join("\n"), { from });
   return { js: (await js).outputFiles[0].text, css: `:root{--font-archivo:"Archivo";--font-plex-mono:monospace}\n${css.css}` };
 }
@@ -90,42 +92,11 @@ async function serve(port) {
       return f ? (r.writeHead(200, { "content-type": TYPES[path.extname(f)] ?? "application/octet-stream" }), void fs.createReadStream(f).pipe(r)) : r.writeHead(404).end();
     }
     if (at.pathname.startsWith("/api/")) return r.writeHead(404).end("{}");
-    r.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(`<!doctype html><html lang="en" class="dark h-full antialiased"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${FONTS}<link rel="stylesheet" href="/page.css"></head><body class="min-h-full"><div id="root"></div><script src="/page.js"></script></body></html>`);
+    r.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(`<!doctype html><html lang="en" class="dark h-full antialiased"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${FONTS}<link rel="stylesheet" href="/page.css"></head><body class="min-h-full"><div id="root" class="nd"></div><script src="/page.js"></script></body></html>`);
   });
   await new Promise((ok, no) => server.once("error", no).listen(port, "127.0.0.1", ok));
   return { url: `http://127.0.0.1:${port}`, close: () => new Promise((ok) => (server.closeAllConnections(), server.close(ok))) };
 }
-
-/** What a look would miss: words cut off, words on words, anything wider than the phone. */
-const faults = () => {
-  const out = [];
-  if (document.documentElement.scrollWidth > innerWidth + 1) out.push(`sideways ${document.documentElement.scrollWidth}`);
-  const sheet = document.querySelector('[role="dialog"]');
-  const boxes = [];
-  const walk = document.createTreeWalker(sheet ?? document.body, NodeFilter.SHOW_TEXT);
-  for (let t = walk.nextNode(); t; t = walk.nextNode()) {
-    const s = t.textContent.trim();
-    const el = t.parentElement;
-    if (!s || el.closest("script, style, .sr-only") || !el.checkVisibility({ opacityProperty: true })) continue;
-    const r = document.createRange();
-    r.selectNodeContents(t);
-    const b = r.getBoundingClientRect();
-    if (b.width < 2 || b.bottom < 0 || b.top > innerHeight) continue;
-    if (b.right > innerWidth + 1 || b.left < -1) out.push(`off the side "${s.slice(0, 40)}"`);
-    const cs = getComputedStyle(el);
-    if (el.scrollWidth > el.clientWidth + 1 && cs.overflowX === "hidden" && cs.textOverflow === "ellipsis") out.push(`cut "${s.slice(0, 40)}"`);
-    const mid = document.elementFromPoint(Math.min(innerWidth - 1, Math.max(0, b.left + b.width / 2)), Math.min(innerHeight - 1, Math.max(0, b.top + b.height / 2)));
-    if (mid && !el.contains(mid) && !mid.contains(el)) continue;
-    boxes.push({ s: s.slice(0, 30), b });
-  }
-  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
-    const [a, b] = [boxes[i].b, boxes[j].b];
-    const w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
-    if (w > 3 && h > 4) out.push(`on each other "${boxes[i].s}" / "${boxes[j].s}"`);
-  }
-  for (const i of document.images) if (i.complete && !i.naturalWidth) out.push(`no picture ${i.getAttribute("src").slice(0, 80)}`);
-  return [...new Set(out)];
-};
 
 async function shots() {
   const [w, h] = [Number(arg("w", "412")), Number(arg("h", "844"))];

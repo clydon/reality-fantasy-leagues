@@ -1,6 +1,7 @@
 /* A page's own sheet comes in here, not from its component: the unit tests load components with no bundler, and one that imports a
    stylesheet can't be. */
 @import "../../new/show/scoring-page.css";
+@import "../../new/manage/board/board.css";
 
 /* The new design's own CSS (docs/PLAN-new-design.md step 0c). Its tokens are DESIGN.md's one palette, Night, the same
    variables classic sets (globals.css), so components use the usual utilities

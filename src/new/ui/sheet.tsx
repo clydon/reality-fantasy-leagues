@@ -40,6 +40,7 @@ export function Sheet({
   busy,
   cover,
   clear,
+  done,
   children,
 }: {
   open: boolean;
@@ -65,6 +66,8 @@ export function Sheet({
   cover?: ReactNode;
   /** That picture as it is and as tall as the title, not darkened under it (a face: src/new/face/card.tsx keeps the title's side dark itself). */
   clear?: boolean;
+  /** What's tapped here is kept as it's tapped (a game's settings: src/new/manage/board/sheet.tsx): it shuts on Done, never an X, which looked like taking it back. */
+  done?: boolean;
   children: ReactNode;
 }) {
   const popupRef = useRef<HTMLDivElement>(null);
@@ -134,13 +137,13 @@ export function Sheet({
                   <ChevronLeft className="size-5" aria-hidden />
                 </button>
                 <div className="min-w-0 [overflow-wrap:anywhere]">
-                  <Dialog.Title className="type-sheet-title">{title}</Dialog.Title>
+                  <Dialog.Title className="type-sheet-title" style={done ? { fontSize: 30 } : undefined}>{title}</Dialog.Title>
                   {subtitle && <Dialog.Description className="type-sub mt-[5px] font-medium leading-[inherit] text-muted-foreground">{subtitle}</Dialog.Description>}
                 </div>
               </div>
             ) : (
               <div ref={head} className={`min-w-0 [overflow-wrap:anywhere] ${clear ? "relative" : ""}`}>
-                <Dialog.Title className="type-sheet-title">{title}</Dialog.Title>
+                <Dialog.Title className="type-sheet-title" style={done ? { fontSize: 30 } : undefined}>{title}</Dialog.Title>
                 {subtitle && <Dialog.Description className="type-sub mt-[5px] font-medium leading-[inherit] text-muted-foreground">{subtitle}</Dialog.Description>}
               </div>
             )}
@@ -156,9 +159,13 @@ export function Sheet({
                   <span aria-hidden className="mx-1 h-5 w-px bg-border" />
                 </>
               )}
-              <Dialog.Close aria-label="Close" disabled={busy} className="grid size-11 flex-none place-items-center rounded-[3px] hover:bg-secondary disabled:pointer-events-none disabled:opacity-30">
-                <X className="size-5" aria-hidden />
-              </Dialog.Close>
+              {done ? (
+                <Dialog.Close data-sheet-done className="nd-press h-11 flex-none rounded-[3px] bg-foreground/[.12] px-4 text-row font-bold">Done</Dialog.Close>
+              ) : (
+                <Dialog.Close aria-label="Close" disabled={busy} className="grid size-11 flex-none place-items-center rounded-[3px] hover:bg-secondary disabled:pointer-events-none disabled:opacity-30">
+                  <X className="size-5" aria-hidden />
+                </Dialog.Close>
+              )}
             </div>
           </div>
           {bar}

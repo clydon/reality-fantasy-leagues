@@ -166,8 +166,8 @@ export interface Need {
   /** A setup job's game, and where it's fixed (the draft room or the blind draft). */
   leagueId?: string;
   draft?: DraftKind;
-  /** Someone asking to join a game (step 9): Let in, or decline quietly. */
-  request?: { id: string; userId: string; name: string };
+  /** Someone asking to join a game (step 9): Let in, or decline quietly. `from`: who they are to the couch, where they're not one of it. */
+  request?: { id: string; userId: string; name: string; from?: string };
   /** Settings Round 3b (BACKLOG 157, a runner's jobs on the strip): a waiver window that's due. `closing`: one open whose claims
    *  close within a day with people still to pick; `short`: a game whose windows open by hand, with teams short of people who left
    *  (only losses you've seen). */
@@ -345,65 +345,13 @@ export async function backstageRead(scope: BackstageScope, opts: { episode?: num
     corrections,
     flags,
   };
-  // Setup (step 7): a draft that hasn't a time to start is the Commissioner's (classic's "Draft not scheduled").
-  for (const l of loaded) {
-    const kind = draftKind(l.state);
-    // The strip's own rule (action-items.js draftStartDue): not one that started, has a time, or waits on results (a later stage's).
-    if (!kind || l.game.yourRole !== "commissioner" || !draftStartDue(l.state)) continue;
-    out.needs.push({
-      id: "draft",
-      episode: 0,
-      // The strip's words for it (docs/design-round/draft-start-spec.md): it's the draft to start, or a time to pick.
-      title: `Start the ${l.game.gameName} draft`,
-      detail: l.state.castaways.some((c) => c.status === "active") ? "Start it when everyone's in, or pick a time" : "Once the cast is in, pick a time",
-      leagueId: l.game.leagueId,
-      draft: kind,
-    });
-  }
-  // Step 9: a game with nobody to draft against yet (classic's "Invite players"), and people asking to join a game you run.
-  for (const l of loaded) {
-    const type = StateLogic.getLeagueType(l.state);
-    if (l.game.yourRole !== "commissioner" || !type.hasRoster || StateLogic.isDraftStarted(l.state)) continue;
-    const n = l.state.players.filter((p) => !p.disabled).length;
-    if (n < 2) out.needs.push({ id: "invite", episode: 0, title: `Invite people to ${l.game.gameName}`, detail: n === 1 ? "You're the only one in it so far" : "Nobody's in it yet", leagueId: l.game.leagueId });
-  }
-  for (const r of asking) {
-    out.needs.push({
-      id: "request",
-      episode: 0,
-      title: `${r.name} asked to join ${r.gameName}`,
-      detail: `${r.outside ? (r.outside.by ? `By ${r.outside.by}’s link, not on the couch · ` : "Not on the couch · ") : r.newToCouch ? "New to the couch · " : ""}${askedWhen(r.at)}`,
-      leagueId: r.leagueId,
-      request: { id: r.id, userId: r.userId, name: r.name },
-    });
-  }
-  // BACKLOG 248 (PLAYTEST-REPORT finding 21): the winner's crowned but the results never sent someone home. Their Outlast value stops
-  // below the winner's until it's in (state-logic crownCap); whoever runs a game here is asked when they went, once for the season, and only once they've seen it end (the user, 2026-12-15: at
-  // Episode 1, "3 exits are missing from Episode 12").
-  const crowned = loaded.find((l) => (l.game.yourRole === "commissioner" || l.game.yourRole === "admin") && StateLogic.seasonWinner(l.state));
-  if (crowned) {
-    const winner = StateLogic.seasonWinner(crowned.state)!;
-    const left = crowned.state.castaways.filter((c) => c.status !== "eliminated" && c.id !== winner.id);
-    const at = crowned.state.episodes.find((e) => e.id === winner.exitEpisodeId)?.number ?? 0;
-    if (left.length && at && seen != null && seen >= at) {
-      const names = left.map((c) => c.name);
-      const who = names.length <= 2 ? names.join(" and ") : `${names.length} people`;
-      out.needs.push({
-        id: "neverLeft",
-        episode: at,
-        title: `When did ${who} go home?`,
-        detail: `Still in after the finale · ${left.length === 1 ? "scores" : "they score"} below the winner till it's in`,
-        leagueId: crowned.game.leagueId,
-        neverLeft: { names, count: left.length },
-      });
-    }
-  }
-  // Settings Round 3b: a waiver window that's due, for whoever runs the game (a Helper too), never past what they've seen.
-  for (const l of loaded) {
-    if (l.game.yourRole !== "commissioner" && l.game.yourRole !== "admin") continue;
-    const job = waiverJob(l.state, seen);
-    if (job) out.needs.push({ ...job, leagueId: l.game.leagueId, title: job.waivers.kind === "closing" ? `Waivers close in ${l.game.name}` : `${job.waivers.short} ${job.waivers.short === 1 ? "team has an empty spot" : "teams have empty spots"} in ${l.game.name}`, detail: job.waivers.kind === "closing" ? `${job.waivers.picked} of ${job.waivers.of} picked` : "Open a waiver window" });
-  }
+  for (const l of loaded) out.needs.push(...draftNeed(l));
+  for (const l of loaded) out.needs.push(...inviteNeed(l));
+  out.needs.push(...asking.map(requestNeed));
+  // (Asked once for the season, whichever of its games is asked of.)
+  const crowned = loaded.find((l) => runsIt(l) && StateLogic.seasonWinner(l.state));
+  if (crowned) out.needs.push(...neverLeftNeed(crowned, seen));
+  for (const l of loaded) out.needs.push(...waiverNeed(l, seen));
   if (coming && !coming.live) out.next = { number: coming.number, airAt: coming.airAt };
   else if (coming?.live) out.next = { number: coming.number + 1, airAt: schedule?.episodes.find((e) => e.number === coming.number + 1)?.airAt ?? null };
   if (!loaded.length || !aired) return out;
@@ -487,6 +435,76 @@ export async function backstageRead(scope: BackstageScope, opts: { episode?: num
     };
   }
   return out;
+}
+
+// ---- a game's own jobs, for whoever runs it (this list, and the game's settings: game-board.ts) ----
+
+type Run = Pick<Loaded, "game" | "state">;
+const runsIt = (l: Run) => l.game.yourRole === "commissioner" || l.game.yourRole === "admin";
+
+/** Setup (step 7): a draft that hasn't a time to start is the Commissioner's (classic's "Draft not scheduled"). */
+export function draftNeed(l: Run): Need[] {
+  const kind = draftKind(l.state);
+  // The strip's own rule (action-items.js draftStartDue): not one that started, has a time, or waits on results (a later stage's).
+  if (!kind || l.game.yourRole !== "commissioner" || !draftStartDue(l.state)) return [];
+  return [
+    {
+      id: "draft",
+      episode: 0,
+      // The strip's words for it (docs/design-round/draft-start-spec.md): it's the draft to start, or a time to pick.
+      title: `Start the ${l.game.gameName} draft`,
+      detail: l.state.castaways.some((c) => c.status === "active") ? "Start it when everyone's in, or pick a time" : "Once the cast is in, pick a time",
+      leagueId: l.game.leagueId,
+      draft: kind,
+    },
+  ];
+}
+/** Step 9: a game with nobody to draft against yet (classic's "Invite players"). */
+export function inviteNeed(l: Run): Need[] {
+  const type = StateLogic.getLeagueType(l.state);
+  if (l.game.yourRole !== "commissioner" || !type.hasRoster || StateLogic.isDraftStarted(l.state)) return [];
+  const n = l.state.players.filter((p) => !p.disabled).length;
+  return n < 2 ? [{ id: "invite", episode: 0, title: `Invite people to ${l.game.gameName}`, detail: n === 1 ? "You're the only one in it so far" : "Nobody's in it yet", leagueId: l.game.leagueId }] : [];
+}
+/** Somebody asking to join a game you run. */
+export const requestNeed = (r: Awaited<ReturnType<typeof requestsFor>>[number]): Need => ({
+  id: "request",
+  episode: 0,
+  title: `${r.name} asked to join ${r.gameName}`,
+  detail: `${r.outside ? (r.outside.by ? `By ${r.outside.by}’s link, not on the couch · ` : "Not on the couch · ") : r.newToCouch ? "New to the couch · " : ""}${askedWhen(r.at)}`,
+  leagueId: r.leagueId,
+  request: { id: r.id, userId: r.userId, name: r.name, ...(r.outside ? { from: r.outside.by ? `By ${r.outside.by}’s link` : "Not on the couch" } : r.newToCouch ? { from: "New to the couch" } : {}) },
+});
+/**
+ * BACKLOG 248 (PLAYTEST-REPORT finding 21): the winner's crowned but the results never sent someone home. Their Outlast value stops
+ * below the winner's until it's in (state-logic crownCap); whoever runs a game here is asked when they went, and only once they've
+ * seen it end (the user, 2026-12-15: at Episode 1, "3 exits are missing from Episode 12").
+ */
+export function neverLeftNeed(l: Run, seen: number | null): Need[] {
+  const winner = runsIt(l) ? StateLogic.seasonWinner(l.state) : null;
+  if (!winner) return [];
+  const left = l.state.castaways.filter((c) => c.status !== "eliminated" && c.id !== winner.id);
+  const at = l.state.episodes.find((e) => e.id === winner.exitEpisodeId)?.number ?? 0;
+  if (!left.length || !at || seen == null || seen < at) return [];
+  const names = left.map((c) => c.name);
+  const who = names.length <= 2 ? names.join(" and ") : `${names.length} people`;
+  return [
+    {
+      id: "neverLeft",
+      episode: at,
+      title: `When did ${who} go home?`,
+      detail: `Still in after the finale · ${left.length === 1 ? "scores" : "they score"} below the winner till it's in`,
+      leagueId: l.game.leagueId,
+      neverLeft: { names, count: left.length },
+    },
+  ];
+}
+/** Settings Round 3b: a waiver window that's due, for whoever runs the game (a Helper too), never past what they've seen. */
+export function waiverNeed(l: Run, seen: number | null): Need[] {
+  const job = runsIt(l) ? waiverJob(l.state, seen) : null;
+  if (!job) return [];
+  const { kind, short, picked, of } = job.waivers;
+  return [{ ...job, leagueId: l.game.leagueId, title: kind === "closing" ? `Waivers close in ${l.game.name}` : `${short} ${short === 1 ? "team has an empty spot" : "teams have empty spots"} in ${l.game.name}`, detail: kind === "closing" ? `${picked} of ${of} picked` : "Open a waiver window" }];
 }
 
 // ---- the questions ----

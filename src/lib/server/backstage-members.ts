@@ -266,7 +266,7 @@ export async function outPreview(here: Game[], userId: string): Promise<OutPrevi
 }
 
 /**
- * Takes someone else out of every game here you're a Commissioner of, or of one (`leagueId`: Manage this game's Remove from this
+ * Takes someone else out of every game here you're a Commissioner of, or of one (`leagueId`: its settings' Take them out, was Remove from this
  * game, settings Round 3a's A14) (tier 3). `preview`: only what it would do.
  */
 export async function removeMember(user: SessionUser, seasonId: string, couchId: string | null, userId: string, preview: boolean, leagueId: string | null = null) {

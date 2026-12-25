@@ -16,7 +16,7 @@ function Picker({ which, sport, world }: { which: string; sport: boolean; world:
     <Tonight world={world} sport={sport}>
       {up ? (
         <div className="contents" onClick={(e) => (e.target as HTMLElement).closest("[aria-label=Close], [data-go]") && setUp(null)}>
-          <CardUp id={up}>{up === "draft" && <Night sport={sport} />}</CardUp>
+          <CardUp id={up}>{up === "draft" && <Night sport={sport} world={world} />}</CardUp>
         </div>
       ) : which === "a" ? (
         <Dial />

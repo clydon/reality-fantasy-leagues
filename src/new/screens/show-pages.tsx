@@ -5,13 +5,13 @@ import { type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChangesPage } from "../backstage/changes";
 import { SettingsList } from "../backstage/game-settings";
-import { GameSettingsPage, useGameSettingsPage } from "../backstage/game-settings-page";
 import { ResultsPage } from "../backstage/results";
 import { RulesPage } from "../backstage/rules";
 import { PutAway } from "../backstage/settings";
 import { useBackstage, useGameSettings } from "../data";
 import { useNav } from "../nav";
 import { JobRow, RUNNER_JOBS } from "../manage/jobs";
+import { GameSettingsPage, useGameSettingsPage } from "../manage/settings-page";
 import { paths, type BackstagePage } from "../routes";
 import { openStartGame } from "../couch/start-game";
 import { Rows } from "../settings/rows";
@@ -22,11 +22,11 @@ import { isTabOf, useShow, type ShowData } from "../show/use-show";
 // What was Backstage (settings Round 3a retired it: docs/design-round/settings-r3-spec.md, "Retiring Backstage"). Its address
 // stays, so old links, pushes and the tour land somewhere true:
 // - its home, Members & roles and Game settings are **Games you run**: the games you run on this show, a row each with what
-//   needs you, each opening its Manage this game (game-settings.tsx), finished ones folded, and Bring a game back below;
+//   needs you, each opening its settings (manage/settings-page.tsx), finished ones folded, and Bring a game back below;
 // - Recent changes is the couch's to read, as before;
-// - Results (a runner's fix, reached from an episode) and the rulebook (This season's rules) are pages a game's Manage this game
-//   opens, titled for what they are, their Back to Games you run;
-// - Waivers is Games you run too: a game's week and how its waivers work live on its Manage this game (the user's pick on 3a's
+// - Results (a runner's fix, reached from an episode) and the rulebook (This season's rules) are pages a game's settings open,
+//   titled for what they are, their Back to Games you run;
+// - Waivers is Games you run too: a game's week and how its waivers work live on its settings (the user's pick on 3a's
 //   story, 2026-11-21), so an old /backstage/waivers link lands on the list of games.
 
 const TITLES = { results: "Results", rules: "This season's rules" } as const;
@@ -86,8 +86,8 @@ export function BackstageScreen({ seasonId, page }: { seasonId: string; page?: B
   }
   if (page === "results" || page === "rules") {
     const Page = { results: ResultsPage, rules: RulesPage }[page];
-    // Opened from a game's Manage this game (`?game=`): Back says so, and history takes it there.
-    const back = fromGame ? { label: "Manage this game", to: paths.backstage(seasonId), accepts: () => true } : toGames;
+    // Opened from a game's settings (`?game=`): Back says so, and history takes it there.
+    const back = fromGame ? { label: "Settings", to: paths.backstage(seasonId), accepts: () => true } : toGames;
     return (
       <>
         {bar(TITLES[page], back)}
@@ -104,7 +104,7 @@ export function BackstageScreen({ seasonId, page }: { seasonId: string; page?: B
   );
 }
 
-/** Games you run here: what needs you, then the games (running, a night's, finished), each opening its Manage this game. */
+/** Games you run here: what needs you, then the games (running, a night's, finished), each opening its settings. */
 function GamesYouRun({ seasonId, show }: { seasonId: string; show: ShowData }) {
   const couchId = show.couch?.id ?? null;
   const bs = useBackstage(seasonId, couchId, null, { enabled: show.runs.length > 0 });

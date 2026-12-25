@@ -5,8 +5,7 @@
 import type { ReactNode } from "react";
 import { ArrowDown, ArrowUp, Mic, Tv } from "lucide-react";
 import { teamField } from "../../sports/team-field";
-import { Chips, Versus } from "./board";
-import { Blank, headshot, Heart, Logo, Num, Pick, STARS, TEAMS, Tick, useWorld, You, type Who } from "./kit";
+import { Blank, Chips, headshot, Heart, Logo, Num, Pick, STARS, TEAMS, Tick, useWorld, You, type Who } from "./kit";
 
 export interface Game {
   id: string;
@@ -249,4 +248,3 @@ export function Cover({ id, k = 1 }: { id: string; k?: number }) {
       return wrap(<Blank w={z(40)} h={z(40)}>?</Blank>);
   }
 }
-export { STARS, Versus };

@@ -34,7 +34,7 @@ export const partsFrom = (first: readonly string[]): Part[] => [...parts.values(
 const place = (first: readonly string[], name: string) => (first.includes(name) ? first.indexOf(name) : first.length);
 
 /** A part of the app as a component: itself once it's here, `Waiting` till then. Drawn only when it's open: drawing it asks for it. */
-export function later<P extends object>(name: string, load: () => Promise<ComponentType<P>>, Waiting: ComponentType<P & { wait: Wait }>): ComponentType<P> & Part {
+export function later<P extends object>(name: string, load: () => Promise<ComponentType<P>>, Waiting: ComponentType<P & { wait: Wait }>, o: { /** Never by itself: only once somebody's where it's opened from, which brings it (a game's settings and the whole of what a game can be). */ asked?: boolean } = {}): ComponentType<P> & Part {
   let state: State<P> = { C: null, failed: false };
   let going: Promise<void> | null = null;
   const listeners = new Set<() => void>();
@@ -68,6 +68,6 @@ export function later<P extends object>(name: string, load: () => Promise<Compon
     return C ? <C {...p} /> : <Waiting {...p} wait={{ failed, again: ask }} />;
   }
   const part: Part = { key: name, bring, here: () => !!state.C };
-  parts.set(name, part);
+  if (!o.asked) parts.set(name, part);
   return Object.assign(Later, part, { displayName: `Later(${name})` });
 }

@@ -1,0 +1,67 @@
+"use client";
+
+// A game's settings on the phone: the read, what's been tapped on it and isn't in yet, and what happens once it is (saving.ts). `b` is the game as whoever's looking should see it: what the
+// server last said with their own taps on it.
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { backstage, boardKey, gameAdmin, useGameBoard, type GameBoard } from "../data";
+import { failWords } from "../ui/busy";
+import { toast } from "../ui/toast";
+import { makeSaver } from "./saving";
+
+const NOTHING = "Didn’t save";
+
+export function useBoard(seasonId: string, couchId: string, leagueId: string) {
+  const client = useQueryClient();
+  const q = useGameBoard(seasonId, couchId, leagueId);
+  const [{ saver, after, undo }] = useState(() => {
+    const key = boardKey(seasonId, couchId, leagueId);
+    // Everything else on the phone that says something of this game is out of date, and is asked for again once somebody's looking at it: not while this page is over it.
+    const stale = () => client.invalidateQueries({ queryKey: ["new-design"], refetchType: "none", predicate: (x) => x.queryKey[1] !== key[1] });
+    /** This page read again, after a write that isn't a tap (a role, a bot, a name). */
+    const after = async () => {
+      void stale();
+      await client.refetchQueries({ queryKey: key });
+    };
+    const undo = (batch: string | null | undefined) =>
+      batch
+        ? {
+            undo: () =>
+              void backstage
+                .undo(seasonId, couchId, batch)
+                .then(after)
+                .then(() => toast("Undone"))
+                .catch((e: unknown) => toast.quiet(failWords(e))),
+          }
+        : undefined;
+    const saver = makeSaver<GameBoard>({
+      send: (taps, batch, last) => gameAdmin.board(seasonId, couchId, leagueId, taps, batch, last),
+      landed: async (board) => {
+        void stale();
+        client.setQueryData(key, board);
+        await new Promise((ok) => setTimeout(ok, 0));
+      },
+      saved: (batch) => toast("Saved", undo(batch)),
+      wrong: (why) => toast.quiet(why === NOTHING ? why : `${NOTHING}: ${why}`),
+      newBatch: () => crypto.randomUUID(),
+      why: (e) => failWords(e, NOTHING),
+    });
+    return { saver, after, undo };
+  });
+  useEffect(() => {
+    const hidden = () => document.visibilityState === "hidden" && saver.leave();
+    document.addEventListener("visibilitychange", hidden);
+    window.addEventListener("pagehide", saver.leave);
+    return () => {
+      document.removeEventListener("visibilitychange", hidden);
+      window.removeEventListener("pagehide", saver.leave);
+      saver.shut();
+      // The game under this page, and whatever else is on the screen, says what's so again.
+      void client.refetchQueries({ queryKey: ["new-design"], type: "active", stale: true });
+    };
+  }, [saver, client]);
+  const saving = useSyncExternalStore(saver.listen, saver.now, saver.now);
+  const b = useMemo(() => (q.data ? (saving.waiting.reduce((x, e) => e.to(x) as GameBoard, q.data) as GameBoard) : undefined), [q.data, saving.waiting]);
+  return { q, b, saver, failed: saving.failed, after, undo };
+}
+export type BoardOf = ReturnType<typeof useBoard>;
