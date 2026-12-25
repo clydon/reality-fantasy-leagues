@@ -33,15 +33,16 @@ function Watch({ sport, world }: { sport: boolean; world: World }) {
 const pane = () => document.querySelector("[data-try]");
 /** From every kind there is to a game that's going, the same block all the way. Back is where you were. */
 function Start({ sport, world }: { sport: boolean; world: World }) {
-  const was = useRef<{ len?: string; group?: string; y: number }>({ y: 0 });
+  const [was, setWas] = useState<{ len?: string; group?: string }>({});
+  const y = useRef(0);
   const [up, setUp] = useState<{ k: Kind; len: string } | null>(null);
   const [made, setMade] = useState<LabGame | null>(null);
   const go = (f: () => void) => {
-    if (!up && !made) was.current.y = pane()?.scrollTop ?? 0;
+    if (!up && !made) y.current = pane()?.scrollTop ?? 0;
     f();
   };
   useLayoutEffect(() => {
-    pane()?.scrollTo({ top: up || made ? 0 : was.current.y, behavior: "instant" });
+    pane()?.scrollTo({ top: up || made ? 0 : y.current, behavior: "instant" });
   }, [up, made]);
   if (made)
     return (
@@ -50,7 +51,7 @@ function Start({ sport, world }: { sport: boolean; world: World }) {
       </div>
     );
   if (up) return <StartOne world={world} sport={sport} k={up.k} len={up.len} live onBack={() => go(() => setUp(null))} onStart={(g) => go(() => setMade(g))} />;
-  return <StartWall world={world} sport={sport} len={was.current.len} group={was.current.group} onAt={(len, group) => (was.current = { ...was.current, len, group })} onPick={(k, len) => go(() => setUp({ k, len }))} />;
+  return <StartWall world={world} sport={sport} len={was.len} group={was.group} onAt={(len, group) => setWas({ len, group })} onPick={(k, len) => go(() => setUp({ k, len }))} />;
 }
 
 const fromHash = () => {
