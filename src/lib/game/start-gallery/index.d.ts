@@ -214,6 +214,20 @@ export function makeIt(spec: Spec, id: string, pg: PageFacts): { spec: Spec; row
 export function bankExample(spec: Spec): { start: number; bonus: number; most: number | null; best: number | null; stake: number | null; great: number | null; never: number } | null;
 /** The limits this couch (with its computer players, pg.bots) and cast put on a game's controls, by 'change.control'. */
 export function limitsFor(spec: Spec, pg: PageFacts & { bots?: number }): Record<string, Limit>;
+/** A change's controls as this game has them, each with its value. */
+export function controlsFor(spec: Spec, id: string, pg: PageFacts & { bots?: number }): Control[];
+/** What a control can really be put to in this game, on this couch, with what's left of the season: every value in it is a game that works. Null for a control this
+ *  game hasn't got. `say`: why it stops at its most, in a few words. */
+export interface Reach {
+  min?: number;
+  max?: number;
+  options?: [unknown, string, string?][];
+  other?: { min: number; max: number; step: number } | null;
+  say?: string | null;
+}
+export function reachOf(spec: Spec, id: string, control: string, pg: PageFacts & { bots?: number }): Reach | null;
+/** The same of one of a question's own controls. */
+export function reachOfQuestion(spec: Spec, index: number, control: string, pg: PageFacts & { bots?: number }): Reach | null;
 /** A game held to its limits, and what changed in words for the toast with Undo. */
 export function fitToLimits(spec: Spec, pg: PageFacts & { bots?: number }): { spec: Spec; fitted: { key: string; was: number; now: number; said: string }[] };
 /** Your own question's answers, and how it's settled: the couch's word, or research through a moment its research answers. */

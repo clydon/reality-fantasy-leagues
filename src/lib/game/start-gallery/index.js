@@ -720,7 +720,7 @@ const CHANGES = [
         read: (s) => (isObj(s.rank) && isObj(s.rank.playoffs) ? s.rank.playoffs.teams : 0),
         write: (s, v) => ({ ...s, rank: v ? { ...s.rank, playoffs: { teams: v } } : dropRank(s.rank, 'playoffs') }),
       }),
-      segment('odd', 'An odd number of you', 'rank.odd', [['median', 'Play the middle score', "Whoever's left over plays everyone's middle score"], ['bye', 'A bye', 'They sit the week out']], S.MATCHUPS.odd, field('rank.odd', S.MATCHUPS.odd), true),
+      segment('odd', 'An odd number of you', 'rank.odd', [['median', 'Play the middle score', "Whoever's left over plays everyone's middle score"], ['bye', 'A bye', 'They sit the week out']], S.MATCHUPS.odd, { ...field('rank.odd', S.MATCHUPS.odd), when: (s, pg) => !seatsOf(pg) || (isObj(s.rank) && isObj(s.rank.teams) ? s.rank.teams.of : seatsOf(pg)) % 2 === 1 }, true),
       segment('quiet', 'A night nobody scores', 'rank.quiet', [['skip', 'Counts for nobody'], ['tie', 'Everyone ties']], S.MATCHUPS.quiet, field('rank.quiet', S.MATCHUPS.quiet), true),
     ],
   },
@@ -1024,7 +1024,15 @@ const CHANGES = [
     homes: { count: ['start', 'best', 'all'] },
     on: () => true,
     controls: [
-      stepper('each', 'On a team', [1, S.MAX_LINEUP_TEAM], 3, field('get.each', 3)),
+      stepper('each', 'On a team', [1, S.MAX_LINEUP_TEAM], 3, {
+        ...field('get.each', 3),
+        // A window never swaps more than the team: a team made smaller takes its swaps down with it (a sport's league swaps its whole team).
+        write: (s, v) => {
+          const next = pathSet(clone(s), 'get.each', v);
+          const swaps = pathGet(next, 'extras.waivers.windows.swaps');
+          return isInt(swaps) && swaps > v ? pathSet(next, 'extras.waivers.windows.swaps', v) : next;
+        },
+      }),
       // Each way as the engine plays it (BACKLOG 412): a game scored by place counts everyone, whatever's asked; one scored by moments
       // counts everyone as its best N of N ("count the whole team: best ball with all of it"), which reads back as everyone counting.
       segment('plays', 'Who scores each week', null, [['start', 'You choose who plays'], ['best', 'Your best count'], ['all', 'Everyone counts']], 'all', {
@@ -1224,7 +1232,7 @@ const CHANGES = [
     controls: [
       segment('from', 'Who picks the lines', 'card.from', [['moments', 'In turn from the moments'], ['bot', 'Our bot, before each episode']], 'moments', field('card.from', 'moments')),
       stepper('each', 'Lines an episode', [1, S.MAX_CARD], 4, field('card.each', 4)),
-      segment('fallback', 'Not ready in time', 'card.fallback', [['spec', 'The next ones in turn'], ['void', 'No sheet that episode']], S.CARD.fallback, field('card.fallback', S.CARD.fallback), true),
+      segment('fallback', 'Not ready in time', 'card.fallback', [['spec', 'The next ones in turn'], ['void', 'No sheet that episode']], S.CARD.fallback, { ...field('card.fallback', S.CARD.fallback), when: (s) => isObj(s.card) && s.card.from !== 'moments' }, true),
     ],
   },
 
@@ -1575,7 +1583,11 @@ const CHANGES = [
     // Manage this game's ("Nobody new": Settings Round 4, one set of words); its help line says what it means at Start.
     id: 'join', row: 'details', name: 'Who can join', line: 'Anyone on the couch, they ask first, or nobody new', icon: 'door',
     on: () => true,
-    controls: [segment('join', 'Joining', null, [['open', 'Anyone on the couch'], ['ask', 'They ask first'], ['locked', 'Nobody new', "Just you: nobody joins, and the couch isn't told"]], 'open', field('extras.join', 'open'))],
+    controls: [segment('join', 'Joining', null, [['open', 'Anyone on the couch'], ['ask', 'They ask first'], ['locked', 'Nobody new', "Just you: nobody joins, and the couch isn't told"]], 'open', {
+      // Left alone it's the engine's own: open where two of you can have the same one, else they ask (a team nobody shares has nobody to give a newcomer).
+      read: (s) => pathGet(s, 'extras.join') ?? (isDraft(s) && s.get.own === 'exclusive' ? 'ask' : 'open'),
+      write: (s, v) => pathSet(clone(s), 'extras.join', v),
+    })],
   },
   // Lineups hidden went in Settings Round 4: the app hides others' lineups until the lock whatever extras.hideStarters says, so the
   // control did nothing (settings rule 2). A game made with it keeps the field.
@@ -1653,7 +1665,8 @@ const QUESTION_CONTROLS = [
   segment('from', 'From', 'ask.from', [['cast', 'Everyone still in'], ['team', 'Your own team']], 'cast', { read: (q) => q.from || 'cast', write: (q, v) => ({ ...q, from: v }) }, true),
   segment('each', 'Ask it about', 'ask.each', [['person', 'Each person still in'], ['game', "Each game of the week"]], null, { read: (q) => q.each || null, write: (q, v) => ({ ...q, each: v || undefined }) }, true),
   segment('fallback', 'Unsure who is in a group', 'ask.fallback', [['void', "That week doesn't count"], ['carry-on', 'Follow the people'], ['next-stage', 'The next stage starts']], 'void', { read: (q) => q.fallback || 'void', write: (q, v) => ({ ...q, fallback: v }) }, true),
-  stepper('over', 'Over the next (episodes)', [2, S.MAX_WINDOW], 3, { read: (q) => q.over || 3, write: (q, v) => ({ ...q, over: v }) }, true),
+  // One is its own episode, as a question that never says is (it read as three where nothing was set).
+  stepper('over', 'Over the next (episodes)', [1, S.MAX_WINDOW], 1, { read: (q) => q.over || 1, write: (q, v) => { const { over, ...x } = q; void over; return v > 1 ? { ...x, over: v } : x; } }, true),
   // B0 (PLAN-create-a-game.md decision 3: a question is a sentence with slots, what's counted, about whom, the line). Their options
   // are the season's (optionsFor), so a screen reads them through questionControls; writing one rewords the question (askWords)
   // unless it's in someone's own words.
@@ -2021,6 +2034,127 @@ function fitToLimits(spec, pg) {
   return { spec: s, fitted };
 }
 
+// ---------- what a control can really be put to ----------
+
+/** Held to sense, where our check would take more than anybody wants: sides of one, more traitors than people to fool, a final everybody's in, a pick
+ *  that names half the cast. `say`: why it stops there, in the fewest words (a screen says it only once it's stopped). */
+function senseFor(spec, pg) {
+  const out = {};
+  const s = isObj(spec) ? spec : {};
+  const people = seatsOf(pg);
+  const pool = pg && isInt(pg.pool, 1) ? pg.pool : null;
+  const eps = episodesLeft(s, pg);
+  const lim = limitsFor(s, pg);
+  if (people) {
+    const say = `${people} of you`;
+    out['teams.of'] = { max: Math.max(2, Math.floor(people / 2)), say };
+    out['traitors.count'] = { max: Math.max(1, Math.floor((people - 1) / 2)), say };
+    out['knockouts.out'] = { max: Math.max(1, people - 2), say };
+    out['matchups.playoffs'] = { max: Math.max(1, (isObj(s.rank) && isObj(s.rank.teams) ? s.rank.teams.of : people) - 1), say };
+    out['share.people'] = { max: Infinity, say };
+  }
+  if (pool) {
+    out['size.each'] = { max: Infinity, say: isDraft(s) && s.get.own === 'exclusive' && people ? `${pool} for ${people}` : `${pool} ${pg.sport ? 'to pick from' : 'still in'}` };
+    out['pickmeans.each'] = { max: Math.max(1, Math.floor(pool / 2)), say: `${pool} still in` };
+  }
+  if (eps) {
+    const say = `${eps} left`;
+    for (const k of ['standing.lives', 'coop.lives', 'knockouts.every']) out[k] = { max: Infinity, say };
+    // A target nobody could reach by the end is no race: past the best season anybody has (25 a night on a show's points).
+    out['race.to'] = { max: Math.max(25, eps * 25), say };
+    out['callearly.early'] = { max: Math.max(1, eps - 1), say };
+  }
+  for (const k of Object.keys(out)) if (lim[k]) out[k] = { ...out[k], max: Math.min(out[k].max, lim[k].max ?? Infinity) };
+  return out;
+}
+
+/** A change's controls as this game has them, each with its value (changeStates's own, for the one change). */
+function controlsFor(spec, id, pg) {
+  const c = changeById(id);
+  if (!c) return [];
+  const on = !!(c.on && c.on(spec, pg));
+  const lim = limitsFor(spec, pg);
+  return (c.controls || []).filter((k) => (!k.when || (on && k.when(spec, pg))) && (!k.kept || (on && k.kept(spec)))).map((k) => ({ ...k, value: on ? k.read(spec, pg) : k.def, ...(k.optionsFor ? { options: k.optionsFor(pg, spec) } : {}), ...(lim[`${id}.${k.id}`] ? { limit: lim[`${id}.${k.id}`] } : {}) }));
+}
+
+/** How far a control goes, `takes` saying of each value whether the game works at it; `sense`: held under that, and why it stops. */
+function reachWith(k, takes, sense) {
+  const was = k.value;
+  const top = sense.max ?? Infinity;
+  const holds = (v) => v === was || (!(typeof v === 'number' && v > top) && takes(v));
+  /** The furthest it goes from where it is, a step at a time, never over a value that doesn't hold. */
+  const far = (to, by) => {
+    let at = was;
+    while (at !== to && holds(at + by)) at += by;
+    return at;
+  };
+  const say = sense.say ?? null;
+  // An amount's own number: the most and the least that hold, found by halves (what our check holds an amount to is a line, not a list).
+  const between = (o) => {
+    const step = o.step || 1;
+    const edge = (good, bad) => {
+      while (Math.abs(bad - good) > step) {
+        const mid = good + Math.round((bad - good) / 2 / step) * step;
+        if (mid === good || mid === bad) break;
+        if (holds(mid)) good = mid;
+        else bad = mid;
+      }
+      return good;
+    };
+    const most = Math.min(o.max, top);
+    const out = { min: was <= o.min ? was : holds(o.min) ? o.min : edge(was, o.min), max: was >= most ? was : holds(most) ? most : edge(was, most), step };
+    return out.min < out.max ? out : null;
+  };
+  if (k.kind === 'stepper') {
+    // A line (an over/under's) is an amount, far too long to walk a step at a time.
+    if (k.range[1] - k.range[0] > 60) return { ...(between({ min: k.range[0], max: k.range[1], step: k.step || 1 }) || { min: was, max: was }), say: null };
+    const max = far(Math.max(was, Math.min(k.range[1], top)), 1);
+    return { min: far(Math.min(was, k.range[0]), -1), max, say: max < k.range[1] ? say : null };
+  }
+  if (k.kind === 'segment' || k.kind === 'chips') {
+    const options = (k.options || []).filter(([v, , note]) => v === was || (note !== 'Coming' && holds(v)));
+    return { options, other: k.other && typeof was === 'number' ? between(k.other) : null, say: options.length < (k.options || []).length ? say : null };
+  }
+  return {};
+}
+
+/**
+ * What a control can really be put to in this game, on this couch and with what's left of the season: a value somebody can reach is always a game that
+ * works. Asked of our own check, never kept by hand, so a kind of game nobody's made yet is held too: each value set, fitted as a tap fits it, read back
+ * as itself and checked. A stepper's `min` and `max`; a list's `options` that hold; an amount's own number between `other`'s two (halves where it steps
+ * by them). `say`: why it stops at its most, in a few words, where a couch, a cast or the season is why. Null for a control this game hasn't got.
+ */
+function reachOf(spec, id, controlId, pg) {
+  const k = controlsFor(spec, id, pg).find((x) => x.id === controlId);
+  if (!k) return null;
+  const takes = (v) => {
+    try {
+      const next = fitToLimits(setControl(spec, id, controlId, v, pg), pg).spec;
+      const back = controlsFor(next, id, pg).find((x) => x.id === controlId);
+      return !!back && back.value === v && check(next, pg).ok;
+    } catch {
+      return false;
+    }
+  };
+  return reachWith(k, takes, senseFor(spec, pg)[`${id}.${controlId}`] || {});
+}
+/** The same of one of a question's own controls. */
+function reachOfQuestion(spec, index, controlId, pg) {
+  const q = asks(spec)[index];
+  const k = q && questionControls(q, pg).find((x) => x.id === controlId);
+  if (!k) return null;
+  const takes = (v) => {
+    try {
+      const next = setQuestion(spec, index, controlId, v, pg);
+      const back = questionControls(asks(next)[index], pg).find((x) => x.id === controlId);
+      return !!back && back.value === v && check(next, pg).ok;
+    } catch {
+      return false;
+    }
+  };
+  return reachWith(k, takes, controlId === 'pick' && pg && isInt(pg.pool, 1) ? { max: Math.max(1, Math.floor(pg.pool / 2)), say: `${pg.pool} still in` } : {});
+}
+
 // ---------- reading a screen ----------
 
 /** A row's changes for this game: each with whether it's on, whether it fits (null, or why not), and its controls' values. */
@@ -2101,6 +2235,8 @@ function setControl(spec, id, controlId, value, pg) {
   const c = changeById(id);
   const k = c && (c.controls || []).find((x) => x.id === controlId);
   if (!k) return spec;
+  // Put where it is already, nothing changes (a way to play written again would have taken what was set beside it back to its start).
+  if (c.on && c.on(spec, pg) && k.read && value !== null && typeof value !== 'object' && k.read(spec, pg) === value) return spec;
   return fitCouchWord(k.write(clone(spec), value, pg), pg);
 }
 /** What a row says on the base's screen: its changes that are on, each in its own words. */
@@ -2203,5 +2339,5 @@ module.exports = {
   KIND, CATS, BASES, SPORT, ROWS, CHANGES, QUESTION_KINDS, QUESTION_CONTROLS,
   kindOf, expand, pageFacts, check, baseById, baseSpec, leftOut, galleryFor, playRow, changeStates, changeById, applyChange, dropChange, setControl, rowLine, homesOf, betOn, offBets, noSideBets,
   searchKnown, botsFit, couchOf, questionKindsFor, addQuestion, questionControls, setQuestion, askWords,
-  MAKE_IT, makeItFor, makeIt, limitsFor, fitToLimits, MAX_BOTS, MOMENT_POINTS, ownQuestion, addOwnQuestion, OWN_ANSWERS, bankExample,
+  MAKE_IT, makeItFor, makeIt, limitsFor, fitToLimits, controlsFor, reachOf, reachOfQuestion, MAX_BOTS, MOMENT_POINTS, ownQuestion, addOwnQuestion, OWN_ANSWERS, bankExample,
 };

@@ -26,7 +26,8 @@ test("scored by moments: everyone counts is your best N of N, read back as every
     assert.ok(C.check(all, pg).ok, `${id}: everyone counting plays`);
     for (const v of ["best", "start"]) {
       const t = C.setControl(s, "size", "plays", v, pg);
-      assert.deepEqual(t.count, { [v]: each - 1 }, `${id} ${v}`);
+      // The way it is already, tapped again, leaves how many as they were (it used to put them back to one less than the team).
+      assert.deepEqual(t.count, plays.read(s) === v ? s.count : { [v]: each - 1 }, `${id} ${v}`);
       assert.equal(plays.read(t), v);
       assert.equal(many.when(t), true);
       assert.ok(C.check(t, pg).ok, `${id} ${v} plays`);
