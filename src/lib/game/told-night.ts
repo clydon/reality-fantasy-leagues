@@ -209,7 +209,7 @@ export function gifGoes(o: Parameters<typeof whoHears>[0]): string {
   return "the couch sees it once they’ve watched";
 }
 
-/** Who hears what's said in the box, where it isn't the couch as it stands: the watch along's own words for it (watch-along.tsx). Null: the couch
+/** Who hears what's said in the box, where it isn't the couch as it stands. (The watch along says it on the couch's row, under who's here: ui/here.tsx.) Null: the couch
  *  does. The server keeps to it (server/guard.ts keepsTo): what stays theirs is written on no couch. */
 export function whoHears(o: { couch: unknown; solo: boolean; following: boolean; watchingPrivately: boolean }): string | null {
   if (o.couch && !o.following) return "Not on your shows: what you say stays yours";

@@ -1,6 +1,7 @@
 import type { PoolClient } from "pg";
 import Spec from "@/lib/game/game-spec";
 import { sportOf, specContextOf, windowOpenedAt, type PlayWindow, type WindowPlay } from "@/lib/sports";
+import { botAnswer, botBet, botId, BOTS } from "@/lib/sports/call-bots";
 import { ledgerOf, SIZES, type PointCall } from "@/lib/sports/call-points";
 import { SAME_BREAK_MS } from "@/lib/sports/call-prompt";
 import { callKindOf, callOptions, makeSpec, makeWords, type MakeAsk } from "@/lib/sports/make-game";
@@ -63,8 +64,6 @@ export interface MidCall {
 const LEAGUE = /^football\/[a-z0-9.-]+$/;
 const ID = /^[\w.-]{1,40}$/;
 const CALLS = ["yes", "more", "outscores", "next"];
-/** Beside someone watching alone, two computer players, the same two all night, so there's someone to beat. */
-const BOTS = ["Ada", "Max"];
 
 const gameOf = (g: { league?: unknown; event?: unknown }) => {
   if (typeof g.league !== "string" || !LEAGUE.test(g.league) || typeof g.event !== "string" || !ID.test(g.event)) throw new HttpError(400, "Which game? { league, event }");
@@ -183,26 +182,6 @@ function answersOf(league: string, make: MakeAsk): string[] | null {
   return kind === "yes" || kind === "more" ? callOptions(kind, [], text).map((x) => x.value) : make.odds ? Object.keys(make.odds) : null;
 }
 
-/** The same number for the same person's same call every time, 0 to 1. */
-const feel = (s: string) => {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
-  h = Math.imul(h ^ (h >>> 15), 2246822507);
-  return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
-};
-/** A computer player's answer: each as often as it was said to be likely. */
-export function botAnswer(who: string, call: string, answers: string[], odds: Record<string, number> | undefined): string {
-  const all = [...answers].sort();
-  let at = feel(`${who}|${call}`) * (odds ? all.reduce((n, k) => n + (odds[k] ?? 0), 0) : all.length);
-  return all.find((k) => (at -= odds ? (odds[k] ?? 0) : 1) < 0) ?? all[all.length - 1];
-}
-
-/** What a computer player puts on a call: Ada mostly half, Max mostly double. No more than they have, as anyone's (leftOf). */
-function botBet(name: string, call: string): number {
-  const x = feel(`${name}|bet|${call}`);
-  return name === "Max" ? (x < 0.35 ? SIZES[1] : SIZES[2]) : x < 0.55 ? SIZES[0] : SIZES[1];
-}
-
 /** A call and what some of its people said, as what they have left to bet is worked out from. */
 type Told = Row & { said: { who: string; answer: string; bet: number | null; t: number | null; /** When it was tapped. */ given: number }[] | null };
 /** What someone has left to bet at a moment, but for this call's own: 200 and their settled bets since, less what's on the ones still open
@@ -246,7 +225,7 @@ export async function answerMidgame(user: SessionUser, couchId: string, body: Re
       `SELECT c.id, c.play, c.at, c.make, c.came, c.came_at,
               (SELECT json_agg(json_build_object('who', a.who, 'answer', a.answer, 'bet', a.bet, 't', extract(epoch FROM a.moment) * 1000, 'given', extract(epoch FROM a.answered_at) * 1000)) FROM midgame_call_answers a WHERE a.call_id = c.id AND a.who = ANY($4)) AS said
          FROM midgame_calls c WHERE c.couch_id = $1 AND c.league = $2 AND c.event_id = $3 ORDER BY c.at`,
-      [couchId, league, event, [user.id, ...BOTS.map((b) => `bot:${b}`)]]
+      [couchId, league, event, [user.id, ...BOTS.map(botId)]]
     );
     const away = (r: Row) => (r.play === play ? 0 : Math.abs(r.at.getTime() - at));
     const was = rows.filter((r) => away(r) < SAME_BREAK_MS).sort((x, y) => away(x) - away(y))[0] ?? null;
@@ -288,7 +267,7 @@ export async function answerMidgame(user: SessionUser, couchId: string, body: Re
     );
     if (!was && body.alone === true)
       for (const name of BOTS) {
-        const [who, call] = [`bot:${name}`, `${event}|${row.play}`];
+        const [who, call] = [botId(name), `${event}|${row.play}`];
         await c.query("INSERT INTO midgame_call_answers (call_id, who, answer, moment, bet) VALUES ($1, $2, $3, to_timestamp($4::float8 / 1000), $5) ON CONFLICT DO NOTHING", [row.id, who, botAnswer(name, call, answers, make.odds), moment, put(who, botBet(name, call))]);
       }
     return row;

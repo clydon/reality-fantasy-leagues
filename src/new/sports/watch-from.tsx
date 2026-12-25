@@ -8,10 +8,12 @@ import type { Play } from "@/lib/sports/sport";
 import { recapStanding, recapYours } from "@/lib/sports/game-glance";
 import { kindOf } from "@/lib/game/spans";
 import type { RedditComment } from "@/lib/server/reddit";
-import { useCouchGames, useGameSeasons, useHome, useLeagueRoom, useRedditBest, useGameViews, type RoomLine } from "../data";
+import { useCouchGames, useGameSeasons, useHome, useLeagueRoom, useRedditBest, useGameViews, type RoomChat, type RoomLine } from "../data";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import { Avatar } from "../ui/bars";
+import type { CouchDoor } from "../ui/here";
+import { JustMe, JustYou } from "../ui/just-me";
 import { Sheet } from "../ui/sheet";
 import { MoreAction, PlayPlate, TeamMark } from "./parts";
 import type { Side } from "./live-strip";
@@ -55,6 +57,8 @@ export function WatchFrom(p: {
   /** Where the game is live ("Q2 2:58"), for Go live's line. */
   liveWhere: string | null;
   waiting: Waiting;
+  /** The couch's switch (ui/here.tsx), turned here before you're in: just me. Null with nobody on a couch to be told. */
+  door: CouchDoor | null;
   onStart: (at: number) => void;
   onHalf: (inning: number) => void;
   onLive: () => void;
@@ -62,7 +66,8 @@ export function WatchFrom(p: {
   const sportId = p.league.split("/")[0];
   const baseball = sportId === "baseball";
   // (Somebody only in a game of somebody's couch has the plays and Reddit: that couch's chat isn't theirs, docs/PLAN-ways-in.md.)
-  const onCouch = !!useHome().data?.couches.length;
+  const just = !!p.door && !p.door.on;
+  const onCouch = !!useHome().data?.couches.length && !just;
   const plays = p.plays.filter((x) => !x.final);
   const played = new Set(plays.map((x) => x.period));
   const count = Math.max(baseball ? 9 : p.regulation, ...played, 1);
@@ -109,7 +114,8 @@ export function WatchFrom(p: {
           ? "Watch from the 2nd half"
           : `Watch from the start of the ${words.words}`
       : `Watch from ${words.short} ${text}`;
-  const line = per === 1 && !text ? `The plays${onCouch ? ", the couch's chat" : ""} and Reddit, as they happened` : "Your own clock, from there";
+  // (One line whichever it is: what's under it stays put as Just me is tapped.)
+  const line = per === 1 && !text ? (onCouch ? "Plays, chat and Reddit" : "Plays and Reddit") : "Your own clock, from there";
   const go = () => {
     if (baseball) {
       if (per === 1 && p.firstMoment != null) p.onStart(p.firstMoment);
@@ -227,6 +233,7 @@ export function WatchFrom(p: {
             </button>
           )}
         </div>
+        {p.door?.turn && <div className="mt-1.5">{just ? <JustYou onBack={() => p.door?.turn?.(true)} /> : <JustMe data="watch-just-me" onClick={() => p.door?.turn?.(false)} />}</div>}
       </section>
       {(w.said || w.subs.length > 0 || w.games > 0) && (
         <section data-watch-waiting className="mx-4 mt-5">
@@ -355,6 +362,8 @@ export function Recap(p: {
   sides: Side[];
   score: Record<string, number>;
   couchId: string | null;
+  /** Watched by yourself (just-me.ts): what you said on it, in place of the couch's. */
+  alone?: RoomChat | null;
   /** Your games on it, the row's (lane 6 part 31: the sports list of yours carries only games with a pick, so Squares and Pick a few
    *  were missing here). */
   mine: { seasonId: string; leagueId: string; episode: number }[];
@@ -373,7 +382,8 @@ export function Recap(p: {
 }) {
   const plays = p.plays.filter((x) => !x.final);
   const [a, b] = p.sides;
-  const room = useLeagueRoom(p.league, p.couchId).data;
+  const theirs = useLeagueRoom(p.league, p.couchId).data;
+  const room = p.alone ?? theirs;
   const parts = partsOf(p.league, plays);
   const best = useRedditBest(p.league, p.sides.map((s) => s.abbr ?? "").filter(Boolean), p.sides.map((s) => s.short), p.startsAt, parts, parts.length > 0).data?.best ?? [];
   const games = useRecapGames(p.league, p.event, p.mine);

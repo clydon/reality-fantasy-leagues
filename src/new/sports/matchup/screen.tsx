@@ -3,11 +3,10 @@
 import { useState } from "react";
 import { ChevronLeft } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useSetWatching } from "../../data";
 import { useNav } from "../../nav";
 import { paths } from "../../routes";
+import { NOBODY } from "../../ui/just-me";
 import { Btn } from "../../ui/parts";
-import { useOpenSportLive } from "../live-open";
 import { useHideSports } from "../scores";
 import { openCouchSheet } from "../../couch/couch-sheets";
 import { MorePicks } from "./asks";
@@ -17,7 +16,7 @@ import { MatchupHero, pickPlan } from "./hero";
 import { LastPlay, MatchupStats } from "./insight";
 import { useMatchupModel } from "./model";
 import { HelpMeChoose } from "../matchup-panel";
-import { QuietRow, ShowAsk, usePlaysAnd, WatchPlate } from "./ways";
+import { OtherWays, QuietRow, usePlaysAnd, useWayIn, WatchPlate } from "./ways";
 import { scoreSaid, startWord } from "@/lib/sports/make-game";
 
 // One sports game, its matchup screen (docs/design-round/matchup-spec.md; first view: matchup-first-view.md; the general redesign's
@@ -48,8 +47,7 @@ export function MatchupScreen({ league, event }: { league: string; event: string
   const m = useMatchupModel(league, event);
   const nav = useNav();
   const qc = useQueryClient();
-  const openLive = useOpenSportLive();
-  const setWatching = useSetWatching(m.couchId, league);
+  const way = useWayIn(league, event, m.moment === "live");
   const playsAnd = usePlaysAnd();
   const hide = useHideSports(league);
   const [records, setRecords] = useState(false);
@@ -77,10 +75,6 @@ export function MatchupScreen({ league, event }: { league: string; event: string
       </div>
     );
 
-  const watch = () => {
-    if (m.couchId && m.moment === "live") void setWatching(event, true).catch(() => {});
-    openLive(league, event);
-  };
   const begun = m.moment === "live" || m.moment === "final";
   // The side you picked (the panel's door carries your mark), unless your games here differ.
   const plan = pickPlan(m.games, m.couchId);
@@ -108,8 +102,12 @@ export function MatchupScreen({ league, event }: { league: string; event: string
           )}
           {/* While it's on, the one yellow. Held, live or over, the same one state (PFD's C2: nothing tells live from final): Watch
               along at your own moment, and Show the score quiet beside it. Held, nobody's face: they'd all go at the final. */}
-          {(m.moment === "live" || (m.moment === "final" && m.held)) && <WatchPlate watching={m.held ? [] : m.watching} onWatch={watch} held={m.held} behind={m.behind} />}
-          {m.held && <ShowAsk league={league} event={event} />}
+          {(m.moment === "live" || (m.moment === "final" && m.held)) && (
+            <>
+              <WatchPlate watching={m.held ? [] : m.watching} way={way} held={m.held} behind={m.behind} />
+              <OtherWays way={way} held={m.held} league={league} event={event} />
+            </>
+          )}
           {/* At the final, how the picks went leads (the result, then each one's outcome), the box after. While it's on, the game's own
               stats lead (the user, 2026-12-19: "Don't forget ... current game stats"; the picks are locked then, and the stats are what
               changes): the last play, the line score, team stats and leaders, then the locked picks and how each is going. */}
@@ -138,8 +136,8 @@ export function MatchupScreen({ league, event }: { league: string; event: string
             <div className="mt-8 border-t border-border">
               {/* Before the start it's in More picks' fold (More ways to play), when that draws. */}
               {!(m.moment === "pre" && m.couchId && m.asks.length) && <StartRow league={league} leagueName={m.leagueName} event={event} moment={m.moment} />}
-              {m.moment === "pre" && <QuietRow data="watch-pre" title="Watch along" line={`${playsAnd}, from ${startWord(league)}`} onClick={watch} />}
-              {m.moment === "final" && !m.held && <QuietRow data="watch-final" title="Every play" line={playsAnd} onClick={watch} />}
+              {m.moment === "pre" && <QuietRow data="watch-pre" title="Watch along" line={way.just ? NOBODY : `${playsAnd}, from ${startWord(league)}`} onClick={way.watch} />}
+              {m.moment === "final" && !m.held && <QuietRow data="watch-final" title="Every play" line={way.just ? NOBODY : playsAnd} onClick={way.watch} />}
             </div>
           )}
         </>

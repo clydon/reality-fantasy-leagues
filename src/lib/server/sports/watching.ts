@@ -12,8 +12,11 @@ import { switchOn } from "../guard";
 // they'll be there and nothing more, so it's never "watching" till they open the game once it's on; and everybody on the couch sees it, since saying so to
 // them is all it does.
 //
+// Just me (src/new/just-me.ts): somebody with the couch's switch off on a game isn't told of on it, here or on Home (watching-now.ts), not even to
+// themselves, so their own pages say what everybody's do. Turned off, their marks on it are taken back, on every couch of theirs (`everywhere`).
+//
 //   GET  /api/sports/watching?couch=&league=   { watching: [{ game, userId, name }], in: [the same: who said so before it started] }
-//   POST /api/sports/watching?couch=           { league, game, on, at?: when it starts }
+//   POST /api/sports/watching?couch=           { league, game, on, at?: when it starts, everywhere? }
 
 export interface Watching {
   game: string;
@@ -26,6 +29,10 @@ const ID = /^[\w.-]{1,40}$/;
 
 /** Whether a mark (`w`) is only I'm in: made before the game started, and it not opened since. */
 export const ONLY_IN = "COALESCE(w.created_at < w.starts_at, false)";
+
+/** SQL: `who` has the couch's switch off on `game`: the last word on it, kept with their place there (places.ts). */
+export const JUST_ME = (who: string, game: string) =>
+  `EXISTS (SELECT 1 FROM sports_places jm_ WHERE jm_.user_id = ${who} AND jm_.game_id = ${game} AND (jm_.place->>'just')::numeric > 0 AND jm_.updated_at > now() - interval '1 day')`;
 
 export async function couchWatching(viewer: SessionUser, couchId: string, league: string): Promise<{ watching: Watching[]; in: Watching[] }> {
   if (!LEAGUE.test(league)) throw new HttpError(400, "Say which league");
@@ -45,6 +52,7 @@ export async function couchWatching(viewer: SessionUser, couchId: string, league
          ) x
          JOIN "user" u ON u.id = x.user_id
          JOIN couch_members m ON m.couch_id = $1 AND m.user_id = x.user_id
+        WHERE NOT ${JUST_ME("x.user_id", "x.game_id")}
         GROUP BY x.game_id, x.user_id, who
      ) y WHERE y.here OR y.said ORDER BY y.game_id, y.user_id`,
     [couchId, league, viewer.id]
@@ -61,7 +69,7 @@ export async function setWatching(user: SessionUser, couchId: string, body: Reco
   // (A start that's been and gone, or more than two days off, isn't a game tonight: the mark's the plain one.)
   const at = typeof body.at === "string" ? Date.parse(body.at) : NaN;
   const starts = at > now && at < now + 2 * 86_400_000 ? new Date(at) : null;
-  if (body.on === false) await pool.query("DELETE FROM sports_watching WHERE couch_id = $1 AND game_id = $2 AND user_id = $3", [couchId, game, user.id]);
+  if (body.on === false) await pool.query("DELETE FROM sports_watching WHERE (couch_id = $1 OR $4) AND game_id = $2 AND user_id = $3", [couchId, game, user.id, body.everywhere === true]);
   else
     await pool.query(
       `INSERT INTO sports_watching AS w (couch_id, game_id, user_id, league, created_at, starts_at) VALUES ($1, $2, $3, $4, $6, $5)

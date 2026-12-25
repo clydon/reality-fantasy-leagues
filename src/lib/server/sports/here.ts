@@ -1,5 +1,6 @@
 import { pool } from "@/lib/server/db";
 import { switchOn } from "@/lib/server/guard";
+import { JUST_ME } from "./watching";
 import { GONE_MS, PRESENT_MS } from "@/lib/game/watch-along";
 
 // Who on the couch has a game's watch along open right now, and where their clock is (docs/PLAN-watch-along-talk.md, slice 5). It rides the
@@ -19,12 +20,14 @@ export type HereOn = {
 };
 type Seen = Omit<HereOn, "agoMs"> & { seen: number; left: boolean; asked: number; shares: boolean };
 
-const store = globalThis as unknown as { gysSportsHere?: Map<string, Map<string, Seen>>; gysToldLive?: Map<string, number> };
+const store = globalThis as unknown as { gysSportsHere?: Map<string, Map<string, Seen>>; gysToldLive?: Map<string, number>; gysJustMe?: Map<string, number> };
 const rooms = (store.gysSportsHere ??= new Map());
 /** When each person last had a game as it stood live, on any phone and couch, wherever they put their clock after. */
 const toldLive = (store.gysToldLive ??= new Map());
+/** The last word on the couch's switch on a game, as this process has heard it (switched). */
+const words = (store.gysJustMe ??= new Map());
 const keyOf = (couchId: string, league: string, event: string) => `${couchId}|${league}|${event}`;
-/** A name and the When I'm watching switch are read again this often. */
+/** A name, and whether they're told of (the When I'm watching switch, and the couch's on this game), are read again this often. */
 const ASK_MS = 60_000;
 const ROOMS_MOST = 2_000;
 const TOLD_MOST = 5_000;
@@ -47,8 +50,8 @@ export async function hereOn(userId: string, room: { couchId: string; league: st
   let who = was;
   if (!was || now - was.asked > ASK_MS) {
     const { rows } = await pool.query(
-      `SELECT left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name, ${switchOn("now", "u.id")} AS shares FROM "user" u WHERE u.id = $1`,
-      [userId]
+      `SELECT left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name, ${switchOn("now", "u.id")} AND NOT ${JUST_ME("u.id", "$2")} AS shares FROM "user" u WHERE u.id = $1`,
+      [userId, room.event]
     );
     who = { userId, name: (rows[0]?.name as string) ?? "", shares: rows[0]?.shares === true, asked: now, ...place, seen: now, left: false };
   }
@@ -63,6 +66,17 @@ export async function hereOn(userId: string, room: { couchId: string; league: st
 export function leftHere(userId: string, room: { couchId: string; league: string; event: string }): void {
   const x = rooms.get(keyOf(room.couchId, room.league, room.event))?.get(userId);
   if (x) x.left = true;
+}
+
+/** They've turned the couch's switch on a game, on whichever screen (places.ts setPlace has it by now): out of who's here at once, and a screen of theirs still
+ *  saying it's on is asked for again, at its next poll, whether it's told of. */
+export function switched(userId: string, event: string, word: number): void {
+  const key = `${userId}|${event}`;
+  if (words.get(key) === word) return;
+  words.delete(key);
+  words.set(key, word);
+  if (words.size > TOLD_MOST) words.delete(words.keys().next().value!);
+  for (const [k, r] of rooms) if (k.endsWith(`|${event}`)) r.delete(userId);
 }
 
 /** When a phone of theirs last had the game as it stands live (ms); 0: never, that this process knows. */

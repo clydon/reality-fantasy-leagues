@@ -10,8 +10,10 @@ import { morningAfter } from "@/lib/sports/morning-after";
 export interface PlaceRow {
   game: string;
   league: string;
-  /** `seen`: how far live had told them before they put their clock behind (place.ts; seenTo). */
-  place: { wall: number; moment: number | null; words: string | null; mode: "live" | "synced"; running: boolean; seen?: number };
+  /** `seen`: how far live had told them before they put their clock behind (place.ts; seenTo). `just`: the last word on the couch's switch on it,
+   *  from whichever of their screens (src/new/just-me.ts): when they chose Just me, and since then nobody's told of it (watching.ts JUST_ME); less than nothing, when
+   *  they turned the couch on again. */
+  place: { wall: number; moment: number | null; words: string | null; mode: "live" | "synced"; running: boolean; seen?: number; just?: number };
   clock: Record<string, unknown> | null;
 }
 
@@ -33,7 +35,7 @@ export function placeOf(x: unknown): PlaceRow["place"] | null {
   const p = x as Record<string, unknown>;
   if (!num(p.wall) || (p.moment !== null && !num(p.moment)) || (p.mode !== "live" && p.mode !== "synced") || typeof p.running !== "boolean") return null;
   const words = typeof p.words === "string" ? p.words.slice(0, 40) : null;
-  return { wall: p.wall as number, moment: (p.moment as number | null) ?? null, words, mode: p.mode, running: p.running, ...(num(p.seen) ? { seen: p.seen as number } : {}) };
+  return { wall: p.wall as number, moment: (p.moment as number | null) ?? null, words, mode: p.mode, running: p.running, ...(num(p.seen) ? { seen: p.seen as number } : {}), ...(num(p.just) && p.just ? { just: p.just as number } : {}) };
 }
 
 /** A game clock (clock.ts GameClock), or null. */
@@ -52,13 +54,13 @@ export function clockOf(x: unknown): PlaceRow["clock"] {
  * with the place and answered (`seen`), and what had begun by then stays closed (seenTo). Watching it live till now ("live"), that's its
  * last play, as the phone says; a score asked for and not watched ("back") had told them all of it until now.
  */
-export async function setPlace(userId: string, body: { game?: unknown; league?: unknown; place?: unknown; clock?: unknown; behind?: unknown }): Promise<{ seen: number | null }> {
+export async function setPlace(userId: string, body: { game?: unknown; league?: unknown; place?: unknown; clock?: unknown; behind?: unknown }): Promise<{ seen: number | null; just: number | null }> {
   const game = typeof body.game === "string" ? body.game.trim() : "";
   const league = typeof body.league === "string" ? body.league.trim() : "";
   if (!/^[A-Za-z0-9-]{1,40}$/.test(game) || !league || league.length > 64) throw new HttpError(400, "Which game?");
   if (body.place === null) {
     await pool.query("DELETE FROM sports_places WHERE user_id = $1 AND game_id = $2", [userId, game]);
-    return { seen: null };
+    return { seen: null, just: null };
   }
   const place = placeOf(body.place);
   if (!place) throw new HttpError(400, "That isn't a place in a game");
@@ -67,18 +69,21 @@ export async function setPlace(userId: string, body: { game?: unknown; league?: 
   const gone = place.mode === "synced" && (body.behind === "live" || body.behind === "back");
   const shown = gone && !!(await pool.query("DELETE FROM sports_shown WHERE user_id = $1 AND event_id = $2", [userId, game])).rowCount;
   const seen = shown && body.behind === "back" ? now : place.seen ? Math.min(place.seen, now) : null;
+  // (No later than now: a phone whose clock runs ahead doesn't have the last word for good.)
+  const just = place.just ? Math.sign(place.just) * Math.min(Math.abs(place.just), now) : undefined;
   // Going behind, the phone says where it was live and then where it is now, one on the other's heels: the older of the two, come in last,
-  // never puts them back live.
+  // never puts them back live. The couch's switch is by the last word on it, whichever screen's place this is.
   const { rows } = await pool.query(
     `INSERT INTO sports_places AS p (user_id, game_id, league, place, clock, updated_at) VALUES ($1, $2, $3, $4::jsonb || jsonb_strip_nulls(jsonb_build_object('seen', $6::numeric)), $5, now())
      ON CONFLICT (user_id, game_id) DO UPDATE SET league = EXCLUDED.league, clock = EXCLUDED.clock, updated_at = now(),
-       place = EXCLUDED.place || jsonb_strip_nulls(jsonb_build_object('seen', GREATEST((p.place->>'seen')::numeric, (EXCLUDED.place->>'seen')::numeric)))
+       place = EXCLUDED.place || jsonb_strip_nulls(jsonb_build_object('seen', GREATEST((p.place->>'seen')::numeric, (EXCLUDED.place->>'seen')::numeric),
+         'just', CASE WHEN abs(COALESCE((EXCLUDED.place->>'just')::numeric, 0)) < abs(COALESCE((p.place->>'just')::numeric, 0)) THEN p.place->'just' END))
      WHERE NOT ((EXCLUDED.place->>'wall')::numeric < (p.place->>'wall')::numeric AND p.updated_at > now() - interval '5 seconds')
-     RETURNING (p.place->>'seen')::numeric AS seen`,
-    [userId, game, league, JSON.stringify({ ...place, seen: undefined }), JSON.stringify(clockOf(body.clock)), seen]
+     RETURNING (p.place->>'seen')::numeric AS seen, (p.place->>'just')::numeric AS just`,
+    [userId, game, league, JSON.stringify({ ...place, seen: undefined, just }), JSON.stringify(clockOf(body.clock)), seen]
   );
   if (Math.random() < 0.02) await pool.query(`DELETE FROM sports_places WHERE updated_at < now() - interval '${KEEP}'`).catch(() => {});
-  return { seen: rows[0]?.seen ? Number(rows[0].seen) : null };
+  return { seen: rows[0]?.seen ? Number(rows[0].seen) : null, just: rows[0]?.just ? Number(rows[0].just) : null };
 }
 
 /**

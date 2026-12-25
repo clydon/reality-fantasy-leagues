@@ -906,7 +906,7 @@
       "count": 15
     },
     "design-system/waited-write": {
-      "count": 4
+      "count": 3
     }
   },
   "src/new/show/watch-overview.tsx": {
@@ -989,9 +989,6 @@
   "src/new/sports/live-view.tsx": {
     "design-system/no-hand-typed-size": {
       "count": 5
-    },
-    "design-system/waited-write": {
-      "count": 1
     }
   },
   "src/new/sports/make-game.tsx": {

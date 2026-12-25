@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
+import { hearWord, lastWord } from "../just-me";
 
 // Where you left a game's watch along (BACKLOG 306, docs/design-round/watch-along-late-journey.md): written by the live view as you
 // leave it (the page hidden or closed, and every 15 s while it's up), read by its Welcome back (back 15 minutes or more later with the
@@ -76,8 +77,10 @@ const HUNG_MS = 10_000;
 /** Said before an answer given on a clock of your own, when your account hasn't heard of that clock. */
 export function placeFirst(event: string): { url: string; body: Record<string, unknown> }[] {
   const [league, v] = [unsent.get(event)?.league, readLeft(event)];
-  return league && v ? [{ url: "/api/sports/places", body: { game: event, league, place: v, clock: clockOn(league, event) } }] : [];
+  return league && v ? [{ url: "/api/sports/places", body: { game: event, league, place: asSent(event, v), clock: clockOn(league, event) } }] : [];
 }
+/** As it goes to your account: with the last word on the couch's switch there, if it was ever turned. While that's off, nobody's told of it (server/sports/watching.ts). */
+const asSent = (event: string, v: Left | null) => ((just) => (v && just ? { ...v, just } : v))(lastWord(event));
 /** Whether your account hasn't heard where you are: said, and it didn't get through, or nothing's come back for a while. */
 export const placeWaits = (event: string): boolean => Date.now() - (unsent.get(event)?.at ?? Infinity) > 3_000;
 const clockOn = (league: string, event: string): unknown => {
@@ -98,12 +101,15 @@ function send(event: string, league: string, v: Left | null, turned: boolean, go
   void fetch("/api/sports/places", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ game: event, league, place: v, clock, ...(gone ? { behind: gone } : {}) }),
+    body: JSON.stringify({ game: event, league, place: asSent(event, v), clock, ...(gone ? { behind: gone } : {}) }),
     keepalive: true,
   })
     .then(async (r) => {
       if ((r.ok || (r.status >= 400 && r.status < 500)) && unsent.get(event) === out) unsent.delete(event);
-      const seen = gone && r.ok ? ((await r.json()) as { seen?: number | null }).seen : null;
+      const said = r.ok ? ((await r.json()) as { seen?: number | null; just?: number }) : null;
+      // Another screen of yours has turned the couch's switch since: it's turned here too.
+      if (said?.just) hearWord(event, said.just);
+      const seen = gone ? said?.seen : null;
       const here = all()[event];
       if (seen && here?.mode === "synced" && seen > (here.seen ?? 0)) keep(event, { ...here, seen });
       if (turned) moved?.(v?.mode === "synced");
@@ -154,6 +160,17 @@ export function writeLeft(event: string, place: Left | null, sync?: { league: st
   keep(event, v);
 }
 
+/** The couch's switch has just been turned on this game: your account hears now, not when your place next moves. (Said as of now, so one on its way
+ *  since before it, and landing after, doesn't count: places.ts setPlace.) */
+export function sayPlace(event: string, league: string) {
+  const was = readLeft(event);
+  if (!was) return;
+  const v = { ...was, wall: Math.max(Date.now(), was.wall + 1) };
+  store(event, v);
+  all()[event] = v;
+  send(event, league, v, false, null);
+}
+
 const subscribe = (l: () => void) => {
   listeners.add(l);
   return () => listeners.delete(l);
@@ -189,14 +206,17 @@ function bringPlaces() {
   }
   void fetch("/api/sports/places")
     .then((r) => (r.ok ? r.json() : null))
-    .then((d: { places?: { game: string; league: string; place: Left; clock: unknown }[] } | null) => {
+    .then((d: { places?: { game: string; league: string; place: Left & { just?: number }; clock: unknown }[] } | null) => {
       let changed = false;
       let gone = false;
       for (const p of d?.places ?? []) {
+        // (Just you on it there is just you here, and the couch back on there is on here, whichever of them has the newer place.)
+        const { just, ...place } = p.place;
+        if (just) hearWord(p.game, just);
         const mine = all()[p.game];
-        if (mine && mine.wall >= p.place.wall) continue;
+        if (mine && mine.wall >= place.wall) continue;
         try {
-          localStorage.setItem(PREFIX + p.game, JSON.stringify(p.place));
+          localStorage.setItem(PREFIX + p.game, JSON.stringify(place));
           if (p.clock) localStorage.setItem(clockKey(p.league, p.game), JSON.stringify(p.clock));
         } catch {
           /* storage off */
