@@ -1252,7 +1252,7 @@ const CHANGES = [
     })],
   },
   {
-    id: 'shows', row: 'scoring', kinds: ['draft', 'pick'], name: "The show's points", line: 'Every moment at the rulebook’s points', icon: 'book',
+    id: 'shows', row: 'scoring', kinds: ['draft', 'pick'], name: 'Default', line: 'Every moment at the rulebook’s points', icon: 'book',
     fits: (s) => fitsOr(byMoments(s), 'This game scores by lasting'),
     on: (s) => byMoments(s) && !s.score.only && !s.score.noLoss && !s.score.big,
     // B0 (decision 10: a moment's points at start, the maker's Scoring page's editor reused: MOMENT_POINTS' step and limit): every

@@ -82,7 +82,7 @@ test("the night: praised only when it was your best, never still 1st", () => {
 test("the line under its name promises no win over anyone", () => {
   const page = (rank, facts = {}, get = "draft") => ({ get, rank, main: "team", places: [], questions: [], stages: null, facts: { start: 3, scoreBy: "moments", ...facts } });
   const say = (p, seats) => headLine({ page: p, table: Array.from({ length: seats }, () => ({})) }, "Episode", 3);
-  assert.equal(say(page("total"), 4), "Start 3 each episode · most points wins");
+  assert.equal(say(page("total"), 4), "Start 3 each episode · most fantasy points wins");
   assert.equal(say(page("total"), 1), "Start 3 each episode");
   assert.equal(say(page("total", { raceTo: 85 }), 1), "Start 3 each episode · first to 85");
 });

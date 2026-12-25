@@ -110,6 +110,8 @@ export interface PageFacts {
   /** Lane 3 part 2: best ball's n (count.best: your best n count each episode), and an auction's budget (get.order auction). */
   best?: number | null;
   auction?: number | null;
+  /** Only some of what happens scores, or each is worth one (score.only, score.hits): points, never fantasy points. Absent otherwise. */
+  some?: true;
 }
 
 export interface GamePage {
@@ -311,6 +313,7 @@ export function compileGame(spec: Obj): GamePage {
       bounty: isObj(sc.bounty) && typeof sc.bounty.points === "number" ? { points: sc.bounty.points } : null,
       ...(isObj(sc.roles) ? { roles: { name: typeof sc.roles.name === "string" ? sc.roles.name : ROLES.name, count: num(sc.roles.count) ?? ROLES.count } } : {}),
       best: num(count.best),
+      ...(sc.by === "moments" && (sc.only !== undefined || sc.hits !== undefined) ? { some: true as const } : {}),
       auction: gt.order === "auction" && isObj(gt.budget) ? num(gt.budget.total) : null,
     },
   };

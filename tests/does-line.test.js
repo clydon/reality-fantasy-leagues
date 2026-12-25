@@ -11,7 +11,7 @@ const list = BASES.bases ?? BASES;
 const says = (id, each) => doesLine(expand(list.find((b) => b.id === id).spec), each);
 
 test("a drafted lineup, a survival pool, questions, and a game that's one night", () => {
-  assert.equal(says("fantasy"), "Draft 5, start 3 each episode. Most points wins");
+  assert.equal(says("fantasy"), "Draft 5, start 3 each episode. Most fantasy points wins");
   assert.equal(says("pool"), "Pick who stays each episode. Longest streak wins");
   assert.equal(says("pool", null), "Pick who stays. Longest streak wins");
   assert.equal(says("sheet"), "Three questions each episode. Most points wins");
