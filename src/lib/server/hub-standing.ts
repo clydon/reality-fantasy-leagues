@@ -231,7 +231,7 @@ export async function standingAt(
   state: LeagueState,
   me: string | null,
   seen: number,
-  o: Holders & { seasonId: string; couchId: string | null; schedule: SeasonSchedule | undefined }
+  o: Holders & { seasonId: string; couchId: string | null; schedule: SeasonSchedule | undefined; /** Only how it stands: nothing of one episode back, nor of what's next. */ brief?: boolean }
 ): Promise<HubStanding> {
   const mark = seen === EVERYTHING ? null : seen;
   const pieces = StateLogic.piecesOf(state);
@@ -240,8 +240,9 @@ export async function standingAt(
   const lined = (m: number | null) => draftLines({ leagueId, state, playerId: me, mark: m, rows });
   const calls = pieces.hasQuestions ? await answers(mark) : pieces.hasCalls || pieces.hasBingo ? await callsThrough(state, o, o.who, Math.min(seen, latestAired(o.schedule)), o.schedule) : undefined;
   const now = standingOf(state, me, mark, o.who, calls, o.onSeat, await lined(mark));
-  const back = calls && now.through >= 2 ? (pieces.hasQuestions ? await answers(now.through - 1) : await callsThrough(state, o, o.who, now.through - 1, o.schedule)) : undefined;
-  const before = now.through >= 2 ? standingOf(state, me, now.through - 1, o.who, back, o.onSeat, await lined(now.through - 1)).rows : null;
+  const last = !o.brief && now.through >= 2;
+  const back = calls && last ? (pieces.hasQuestions ? await answers(now.through - 1) : await callsThrough(state, o, o.who, now.through - 1, o.schedule)) : undefined;
+  const before = last ? standingOf(state, me, now.through - 1, o.who, back, o.onSeat, await lined(now.through - 1)).rows : null;
   return {
     through: now.through,
     from: StateLogic.startEpisode(state),
@@ -258,7 +259,7 @@ export async function standingAt(
     ...(now.open ? { open: now.open } : {}),
     lead: leadOfState(state),
     ...(now.cut ? { cut: now.cut } : {}),
-    ...((c) => (c ? { counts: c } : {}))(countsNext(state, me, mark, now.through)),
+    ...((c) => (c ? { counts: c } : {}))(o.brief ? null : countsNext(state, me, mark, now.through)),
     ...(draftTurnOf(state, me) ? { draft: draftTurnOf(state, me) } : {}),
     ...((w) => (w ? { winner: w } : {}))(winnerOf(state, me, mark, rows)),
     ...((l) => (l ? { line: l } : {}))(lineOf(state, me, mark, rows)),
@@ -270,12 +271,18 @@ export async function standingAt(
  * The same of a sport's game that reads its finals (a pick on who wins, squares, a team scored by stats), from its state with them stamped on, as its own
  * page reads it: they're never stored, so the stored state has it scoring nothing for good. Who's won's alone (couch-hub.ts): the hub's other lines are of
  * the game as it's stored, and a sport's have their own reads (sports/results.ts). A game being played isn't counted till it's final. Null for any other
- * game, and for one with nobody else in it, which Who's won leaves out.
+ * game, and for what Who's won leaves out, so a night of scores costs little (each moves its season's cards): one with nobody else in it, and one week's
+ * that isn't over at this mark.
  */
 export async function finalStandingAt(leagueId: string, state: LeagueState, me: string | null, seen: number, o: Parameters<typeof standingAt>[4]): Promise<HubStanding | null> {
   if (!StateLogic.StatsLogic.readsGames(state) || state.players.filter((p) => p.active !== false).length < 2) return null;
+  // (To its season's end where it has none of its own: a matchup is a season of one game.)
+  const end = StateLogic.endEpisode(state) ?? o.schedule?.episodeCount ?? null;
+  const week = end !== null && StateLogic.startEpisode(state) === end ? end : null;
+  if (week !== null && seen < week) return null;
   const ready = await stampedLeague(leagueId, copyState(state), { live: false });
-  return standingAt(leagueId, (await asItStands(leagueId, ready, undefined, { userId: "" })).state, me, seen, o);
+  if (week !== null && StateLogic.SpoilerLogic.latestWithResults(ready) < week) return null;
+  return standingAt(leagueId, (await asItStands(leagueId, ready, undefined, { userId: "" })).state, me, seen, { ...o, brief: true });
 }
 
 /** A game's standing as the hub serves it: the standing, with what the read knows of the game and its season. */
