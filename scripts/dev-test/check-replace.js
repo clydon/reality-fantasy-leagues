@@ -211,6 +211,7 @@ async function pages(m) {
   const sam = await as("zt_rpsam");
   await sam.go(`${S}/games`);
   check("the Games tab's one yellow is the replacement", /Replace Brady/.test(await sam.text("[data-strip]")), await sam.text("[data-strip]").catch(() => "none"));
+  check("with who's out struck through beside it", (await sam.p.locator("[data-todo-out] > *").count()) === 1);
   await sam.shot("games");
   await sam.p.locator("[data-strip] button, button[data-strip], [data-strip]").getByText("Replace Brady").click();
   check("it opens the faces where you are", await sam.seen("[data-pick-someone]"));

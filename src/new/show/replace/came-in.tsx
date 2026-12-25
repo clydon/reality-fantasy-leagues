@@ -49,17 +49,13 @@ function Row({ x, lost, open, onOpen, episode, onPick, onUndo }: { x: ReplacedRo
     return (
       <li data-came-in={x.whose.name} data-open-place={x.unseen ? "unseen" : "open"} className="flex min-h-[68px] flex-wrap items-center gap-3 border-t border-border px-3.5 py-2.5 first:border-t-0">
         {face}
-        {lost.length > 1 ? (
-          <span className="flex flex-none gap-1.5" aria-hidden>
-            {lost.map((o) => (
-              <Head key={o.id} who={o} size={40} out />
-            ))}
-          </span>
-        ) : (
-          <InFor out={x.out} />
-        )}
-        {/* (Wide enough to say it on a line, so the button's under it in every row, one place or two.) */}
-        <span className="min-w-[min(8rem,30vw)] flex-1">
+        {/* (Whoever's out, and nobody beside them: an empty square read as a picture that hadn't loaded.) */}
+        <span className="flex flex-none gap-1.5" aria-hidden>
+          {lost.map((o) => (
+            <Head key={o.id} who={o} size={lost.length > 1 ? 36 : 40} out />
+          ))}
+        </span>
+        <span className="min-w-[5rem] flex-1">
           <b className="type-row block">{nameOf(x.whose)}</b>
           <small className="type-small block text-pretty text-muted-foreground">{x.unseen ? `Hasn’t watched ${episode} yet` : "Hasn’t picked yet"}</small>
         </span>

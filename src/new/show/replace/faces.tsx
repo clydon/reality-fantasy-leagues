@@ -13,7 +13,7 @@ import type { Place, Someone } from "./types";
 const Stroke = () => <i aria-hidden className="absolute inset-x-[-15%] top-1/2 block h-[2.5px] -rotate-[24deg] bg-live" />;
 
 /** Somebody's photo, square, at any size. `out`: gone. */
-export function Head({ who, size, out = false, stroke = out, className = "" }: { who: Someone; size: number; out?: boolean; stroke?: boolean; className?: string }) {
+export function Head({ who, size, out = false, stroke = out, className = "" }: { who: Pick<Someone, "name" | "photo">; size: number; out?: boolean; stroke?: boolean; className?: string }) {
   return (
     <span className={`relative block flex-none overflow-hidden rounded-[3px] ${className}`} style={{ width: size, height: size }}>
       <Face src={who.photo} name={who.name} className={`size-full text-row ${out ? "opacity-50 grayscale" : ""}`} />
@@ -27,8 +27,12 @@ export function InFor({ out, now, size = 40, swap = false }: { out: Someone; now
   return (
     <span className="flex flex-none items-center gap-1.5" aria-hidden>
       <Head who={out} size={size} out stroke={!swap} />
-      <ArrowRight className="size-3.5 flex-none text-muted-foreground" />
-      {now ? <Head who={now} size={size} /> : <span className="grid flex-none place-items-center rounded-[3px] bg-background outline-[1.5px] -outline-offset-[1.5px] outline-edge" style={{ width: size, height: size }} />}
+      {now && (
+        <>
+          <ArrowRight className="size-3.5 flex-none text-muted-foreground" />
+          <Head who={now} size={size} />
+        </>
+      )}
     </span>
   );
 }
