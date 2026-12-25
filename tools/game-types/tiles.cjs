@@ -1,4 +1,4 @@
-// Lane 7 (2026-12-21): the fourteen kept tiles of Start a game (src/lib/game/start-gallery/menu.js TILE_GROUPS, the gallery pass)
+// Lane 7 (2026-12-21): the kept tiles of Start a game (src/lib/game/start-gallery/menu.js TILE_GROUPS, the gallery pass)
 // and the catalog's modules each draws, so the open cells of the grid can be listed tile by tile
 // (`node scripts/game-types-grid.js open` writes docs/design-round/l7-open-cells.md).
 //   modules   what every game of the tile draws (its base's spec: bases.json)
@@ -24,6 +24,9 @@ const TILES = [
     options: { reverse: [], spread: ['group-slots'], onemoment: [], bounty: ['events'] } },
   { id: 'h2h', name: 'Head-to-head league', witness: 'W4', drafts: true,
     modules: ['head-to-head', 'lineup', 'bench-left', 'cut-line', 'point-why', 'draft-board'],
+    options: {} },
+  { id: 'draft', name: 'Fantasy draft', drafts: true,
+    modules: ['best-ball', 'points-race', 'point-why', 'draft-board'],
     options: {} },
   { id: 'bestball', name: 'Best ball', witness: 'W5', drafts: true,
     modules: ['best-ball', 'points-race', 'point-why', 'draft-board'],

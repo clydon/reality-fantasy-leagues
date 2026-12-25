@@ -11,10 +11,10 @@ import { sportGames, sportPageContext } from "./page";
 const NAMES: Record<string, { name: string; sub: string }> = {
   pickem: { name: "Pick'em", sub: "Who wins each game" },
   pickAFew: { name: "Pick a few", sub: "Three players a game" },
-  short: { name: "A draft", sub: "Draft a few players" },
+  short: { name: "Fantasy draft", sub: "3 players each" },
   squares: { name: "Squares", sub: "The party game's grid" },
   bestBall: { name: "Best Ball", sub: "Draft once, no lineups" },
-  season: { name: "Season league", sub: "Lineups, head to head" },
+  season: { name: "Fantasy league", sub: "Head to head" },
   categories: { name: "Categories", sub: "Win the most stat columns" },
   roto: { name: "Roto", sub: "Ranked in every stat" },
 };

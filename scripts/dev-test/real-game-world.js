@@ -208,7 +208,7 @@ async function up(pool, o = {}) {
     if (r.status !== 200) notes.push(`the draft didn't start: ${short(r)}`);
     else {
       const { leagueId, seasonId } = r.body;
-      games.draft = { leagueId, seasonId, name: "A draft" };
+      games.draft = { leagueId, seasonId, name: "Fantasy draft" };
       await joinAll("draft", leagueId);
       const st = await alex.call("POST", `/api/seasons/${seasonId}/draft`, { leagueId, action: "start" });
       if (st.status !== 200) notes.push(`the draft didn't open: ${short(st)}`);

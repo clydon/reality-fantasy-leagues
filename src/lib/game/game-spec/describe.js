@@ -1624,7 +1624,7 @@ function rulesOf(s, w) {
     if (count === 'all' && isObj(s.score.captain) && isNum(s.score.captain.times)) {
       rules.push(`One of your team is your captain: their points count ${timesWord(s.score.captain.times)}. It's your first pick unless you name another before the ${w.part}.`);
     }
-    if (s.score.by === 'moments') rules.push(w.groups.length ? `Points come from what happens: ${listOf(w.groups)}.` : `Points come from what happens in each ${w.part}.`);
+    if (s.score.by === 'moments') rules.push(w.groups.length ? `${s.score.only === undefined && s.score.hits === undefined ? 'Fantasy points' : 'Points'} come from what happens: ${listOf(w.groups)}.` : `${s.score.only === undefined && s.score.hits === undefined ? 'Fantasy points' : 'Points'} come from what happens in each ${w.part}.`);
     rules.push(...newMomentsRule(s, w));
     if (s.score.by === 'stats' && longTable(s.score, w)) rules.push(`Points come from ${statTableOf(s.score, w).length} of their stats, each worth its own.`);
     else if (s.score.by === 'stats' && statScoreWords(s.score, w)) rules.push(`Points come from their stats: ${statScoreWords(s.score, w)}.`);
@@ -2202,7 +2202,7 @@ function titleShort(s, name) {
   const sc = s.score || {};
   let t = name;
   if (!t) {
-    if (g.by === 'draft') t = sc.by === 'place' ? (sc.reverse ? 'Reverse Outlast' : 'Outlast') : s.count && isNum(s.count.best) ? 'Best Ball' : s.count && isNum(s.count.start) ? 'Weekly Lineup' : 'A draft';
+    if (g.by === 'draft') t = sc.by === 'place' ? (sc.reverse ? 'Reverse Outlast' : 'Outlast') : s.count && isNum(s.count.best) ? (sc.by === 'moments' && wholeTeam(s) && g.own !== 'shared' && sc.only === undefined ? 'Fantasy draft' : 'Best Ball') : s.count && isNum(s.count.start) ? 'Weekly Lineup' : 'A draft';
     else if (g.by === 'pick') t = sc.by === 'survive' ? 'Survival Pool' : 'Weekly Picks';
     else if (g.by === 'card') t = 'Weekly Bingo';
     else if (g.by === 'squares') t = 'Squares';

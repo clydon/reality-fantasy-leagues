@@ -21,14 +21,14 @@ const SCORE: Record<string, string> = { baseball: "runs", hockey: "goals", socce
 type Said = string | ((league: string) => string);
 const KINDS: { id: string; icon: string; name: Said; line: Said; long: HowLong; sports?: string[] }[] = [
   { id: "sp-squares", icon: "s-squares", name: "Squares", line: "You win if the score lands on your square", long: "night", sports: ["football", "basketball", "hockey"] },
-  { id: "sp-game-draft", icon: "fantasy", name: "Game-night draft", line: "Three players each, this one game", long: "night" },
+  { id: "sp-game-draft", icon: "fantasy", name: "Fantasy draft", line: "Three players each, this one game", long: "night" },
   { id: "sp-ou", icon: "overunder", name: "Over or under", line: (l) => `More ${SCORE[l.split("/")[0]] ?? "points"} than expected, or fewer?`, long: "night" },
   { id: "sp-pick-a-few", icon: "most", name: "Pick a few", line: (l) => (l.startsWith("football") ? "Three players: who gets the most yards?" : "Three players: whose night is it?"), long: "night" },
   { id: "sp-bank", icon: "bank", name: "Betting pool", line: "Everybody gets 500 points to bet", long: "night" },
   { id: "sp-pickem", icon: "picks", name: "Pick’em", line: "Tap who wins each game", long: "week" },
   { id: "sp-confidence", icon: "confidence", name: "Confidence pool", line: "Who wins, and how sure you are", long: "week", sports: ["football"] },
-  { id: "sp-week-draft", icon: "fantasy", name: "One-week draft", line: "Three players each, this week only", long: "week" },
-  { id: "sp-league", icon: "fantasy", name: (l) => (l.startsWith("football") ? "Fantasy football" : "Season league"), line: "Draft a team, face a friend each week", long: "season" },
+  { id: "sp-week-draft", icon: "fantasy", name: "Fantasy draft", line: "Three players each, this week only", long: "week" },
+  { id: "sp-league", icon: "fantasy", name: (l) => (l.startsWith("football") ? "Fantasy football" : "Fantasy league"), line: "Head to head: face a friend each week", long: "season" },
   { id: "sp-guillotine", icon: "guillotine", name: "Guillotine league", line: "Lowest score each week is out", long: "season" },
   { id: "sp-bestball", icon: "bestball", name: "Best ball", line: "Draft once, no lineups to set", long: "season" },
   { id: "sp-cats", icon: "s-cats", name: "Head-to-head categories", line: "Win more of the stats than a friend each week", long: "season", sports: ["basketball", "baseball", "hockey"] },

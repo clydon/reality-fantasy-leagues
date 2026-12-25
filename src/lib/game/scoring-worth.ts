@@ -3,6 +3,10 @@
 
 /** The show's own points; the same with nothing taking any off; nothing scoring, to count things one at a time. */
 export type PointsBase = "show" | "nominus" | "clear";
+/** What a show's points are called, the one place it's written (the user, 2026-12-25: the usual ones are "Default", "Survivor's own" could be
+ *  confusing): on Scoring, in Start a game, on a game's settings and wherever a game says which points it's on. A sport's kinds are
+ *  sports/fantasy.ts's (Standard, Half PPR, PPR, Your own). */
+export const POINTS_NAMES: Record<PointsBase | "own", string> = { show: "Default", nominus: "No negatives", clear: "Starting from nothing", own: "This game’s own" };
 export type SetKey = PointsBase | `saved:${string}`;
 /** Points somebody saved with a name: a number for everything the show had then, and what they started from, for what it adds later. */
 export interface SavedPoints {

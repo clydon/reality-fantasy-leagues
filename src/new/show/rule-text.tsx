@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { sportOf } from "@/lib/sports";
+import { countsOf, type Points } from "@/lib/sports/fantasy";
+import { CountsLine } from "../sports/counts";
 import { statWords } from "@/lib/sports/box-words";
 
 export { statWords };
@@ -13,6 +15,8 @@ export { statWords };
 // grouped as the sport groups its stats; a show's word for its people ("castaway") a sport's ("player"). Every other rule is as written.
 
 const STATS = /^Points come from their stats: (.+)\.$/;
+/** The same rule for a table too long to read out: how many stats it has, and none of them. */
+const COUNTED = /^Points come from \d+ of their stats, each worth its own\.$/;
 const PAIR = /(-?\d+(?:\.\d+)?) an? ([A-Z0-9_/]+)/g;
 
 /** "1 per 25" for a yard's fraction of a point, else "+6", "−2", "½". */
@@ -30,9 +34,12 @@ export function sportRule(text: string, league: string | null): string {
   return league ? text.replace(/\bcastaways?\b/g, (w) => (w.endsWith("s") ? "players" : "player")) : text;
 }
 
-export function RuleText({ text, league }: { text: string; league: string | null }) {
+/** `points`: the game's own table (GameView `scoring`), for the rule that only counts its stats: what it is ("Fantasy points, Half PPR"),
+ *  the table a tap away. */
+export function RuleText({ text, league, points = null }: { text: string; league: string | null; points?: Points | null }) {
   const [open, setOpen] = useState(false);
-  const m = league ? STATS.exec(text) : null;
+  const what = league && (STATS.test(text) || COUNTED.test(text)) ? countsOf(league, points) : null;
+  const m = !league ? null : points && COUNTED.test(text) ? [text, Object.entries(points).filter(([, p]) => p).map(([k, p]) => `${p} a ${k}`).join(", ")] : STATS.exec(text);
   if (!m) return <>{sportRule(text, league)}</>;
   const sport = sportOf(league!);
   // The counts, then a table by place ("; by POS: 25 for 1st, 8 for 4th–10th": golf's and racing's finish, lane 6 part 25), its rows
@@ -56,7 +63,7 @@ export function RuleText({ text, league }: { text: string; league: string | null
   const at = (k: string) => (k.includes(":") ? rows.findIndex((r) => r.key === k) : (sport?.stats ?? []).findIndex((d) => d.key === k));
   return (
     <span data-rule-stats>
-      {placed ? <>Points come from each player&rsquo;s stats and where they finish.</> : <>Points come from each player&rsquo;s stats.</>}{" "}
+      {what ? <CountsLine counts={what} className="mr-2" /> : placed ? <>Points come from each player&rsquo;s stats and where they finish.</> : <>Points come from each player&rsquo;s stats.</>}{" "}
       <button type="button" aria-expanded={open} data-rule-stats-open onClick={() => setOpen(!open)} className="inline-flex min-h-11 items-center gap-0.5 font-semibold underline decoration-1 underline-offset-[3px]">
         {open ? "Hide the table" : placed ? "The points table" : `Each stat's points (${rows.length})`}
         <ChevronDown className={`size-4 transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`} aria-hidden />

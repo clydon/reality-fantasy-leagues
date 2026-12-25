@@ -86,6 +86,13 @@ const PICS: Record<string, () => ReactNode> = {
       ))}
     </span>
   ),
+  draft: () => (
+    <span className="flex gap-[3px]">
+      <Head i={2} size={30} />
+      <Head i={5} size={30} />
+      <Head i={7} size={30} />
+    </span>
+  ),
   bestball: () => (
     <span className="flex items-end gap-[4px]">
       {[30, 14, 46, 9, 37].map((h, i) => (
