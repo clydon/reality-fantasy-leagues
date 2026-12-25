@@ -112,7 +112,7 @@ the switch is turned. It's for that one game or episode; the next starts with th
 
 | What told the couch | Off |
 |---|---|
-| Your phone, every five seconds (`useOnGame`, sports/here.ts) | Says nothing |
+| Your phone, every five seconds (`useOnGame`, sports/here.ts) | Says nothing, and the server wouldn't tell them if it did |
 | Your place in the game, which reads as "watching" for twenty minutes on Home and the league's page | Kept, since you come back to it, with the last word on the switch; both readers leave it out (`JUST_ME`, sports/watching.ts) |
 | "I'm in" and "I'm watching" | Taken back, on every couch of yours. No door makes one while it's off |
 | A show's watch along | Open on no couch |

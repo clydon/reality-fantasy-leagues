@@ -43,7 +43,8 @@ const PROPS = {
       [LIVE, `  useOnGame(p.league, p.couchId, p.event, () =>`, `  useOnGame(p.league, told_, p.event, () =>`],
     ],
     only: "game",
-    says: /nothing on Riley's phone|who's here/,
+    // (The server wouldn't tell them now either: `screen`.)
+    says: /his phone says nothing of it/,
   },
   place: {
     what: "his place in the game is kept as anybody's",
@@ -112,7 +113,9 @@ if (arg("propped")) {
       fs.writeFileSync(file, src.replace(from, () => to));
     }
     const t0 = Date.now();
-    const r = spawnSync(process.execPath, [__filename, `--only=${p.only}`, `--port=${PORT}`, `--root=${root}`, `--until=${name}`], { cwd: HERE, encoding: "utf8", maxBuffer: 1 << 26 });
+    // (Its routes too, not only its pages: said here, since in-process.js reads it as it's loaded, before page-here.js would have said so.)
+    const env = { ...process.env, IN_PROCESS_ROOT: root };
+    const r = spawnSync(process.execPath, [__filename, `--only=${p.only}`, `--port=${PORT}`, `--root=${root}`, `--until=${name}`], { cwd: HERE, encoding: "utf8", maxBuffer: 1 << 26, env });
     // (One that stopped half way said nothing of it.)
     const fails = r.stdout.split("\n").filter((l) => l.startsWith("FAIL") && !l.startsWith("FAIL  it stopped"));
     const hit = fails.find((l) => p.says.test(l));
@@ -236,9 +239,13 @@ const WORDS = Object.values(SAID).join("|");
       b.page.setDefaultTimeout(25_000);
       phones.push(b);
       const p = b.page;
+      /** Each time it's told the couch's room it's on the game (data.ts useOnGame). */
+      const told = [];
+      p.on("request", (r) => /\/api\/sports\/league\/chat\?/.test(r.url()) && /[?&]on=/.test(r.url()) && told.push(r.url()));
       const own = {
         b,
         p,
+        told,
         shot: async (name) => {
           for (const [i, [w_, h]] of (SHOTS ? [[W, H], ...ALSO] : []).entries()) {
             if (i) await p.setViewportSize({ width: w_, height: h });
@@ -348,6 +355,7 @@ const WORDS = Object.values(SAID).join("|");
       }
       await sam.toLive();
       check(/Nobody can see you$/.test(await sam.line()), "in it live, and still nobody can see him", await sam.line());
+      sam.told.length = 0;
       // The game taken from one break to the next, as a phone that's watching gets there, till the app asks him something: which it asks at is its own to say.
       const plate = sam.p.locator("[data-mid-ask]");
       for (const x of BREAKS.map((m) => w.first + m * MIN).filter((t) => t > w.replay.at())) {
@@ -385,6 +393,7 @@ const WORDS = Object.values(SAID).join("|");
       // His place is kept every fifteen seconds, and as the page goes.
       await wait(16_000);
       await sam.shot("3-just-you");
+      check(!sam.told.length, "his phone says nothing of it to the couch's room, where it said so every five seconds", sam.told.slice(0, 2));
       check((await q("SELECT 1 FROM sports_places WHERE user_id = $1 AND game_id = $2", [ids.sam, w.event])).length === 1, "his place is kept, for him to come back to");
       await nothing(was, "sam", "live, typed, answered and added");
       check(JSON.stringify(await rows("sam")) === JSON.stringify(NONE), "nothing of his is the couch's to keep: no mark, no line, no answer, no thread", await rows("sam"));
@@ -422,7 +431,7 @@ const WORDS = Object.values(SAID).join("|");
       await sam.couch("on", "7-on");
       await wait(7000);
       now = await seen();
-      check(now.here === "Sam" && now.league === "Sam" && /Sam/.test(now.home), "the couch on again: he's there, in the game, on the league's page and on Home", now);
+      check(now.here === "Sam" && now.league === "Sam" && /Sam/.test(now.home) && sam.told.length > 0, "the couch on again: he's there, in the game, on the league's page and on Home", { now, told: sam.told.length });
       const theirs = await room(riley);
       check(!new RegExp(WORDS).test(theirs.text), "and what he said alone isn't in the couch's chat", theirs.text.slice(0, 300));
       const his = await sam.p.locator("[data-chat-mine]").allInnerTexts();
