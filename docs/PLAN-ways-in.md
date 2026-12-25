@@ -116,6 +116,8 @@ Each can go live alone. 0513 to 0516 and 0520 are other branches'.
 - **Whoever sent a week's link hears they're in,** and nobody else does. A game anybody joins still tells everybody in it.
 - **Backstage says whose link they came by,** and that they're not on the couch.
 - **Somebody alone on their couch sees people come in** (Arrivals), and can send from there and from Who's in.
+- **A link to who wins one game** says the game, when it starts and "Tap who you think wins". Once it's started it says picks closed at kickoff, and offers See how it's going. Opened late on the night of December 24, it still said Play it, to somebody
+  who then had nothing to pick.
 - A link is as good as its sender's place on the couch: off it, theirs stop. Early access lets somebody in by one, as by a couch's code.
 
 **If the release before 1b comes back:**
