@@ -2,7 +2,7 @@
 
 // Playing (docs/design-round/guests-shape.md; the drawn frames: now-replay, now-quiet, call, result, table): the built watch along's own parts, the
 // field, a question with its two answers and the chips, the play log, and round them your points, what you've got riding, and what's next.
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ChevronRight, X } from "lucide-react";
 import { winOf, type NightRow } from "../lib/sports/call-points";
 import { resultOf, viewOf, type CallView } from "../lib/sports/call-view";
@@ -87,6 +87,8 @@ export interface RoomParts {
   /** How many are playing. */
   of: number;
 }
+/** A score that's still in the air: its play, till the ball lands. Nothing under the field says it before the field does. */
+export const LandingContext = createContext<string | null>(null);
 export function Game({ game: g, now, me, trouble, day, onLeave, room }: { room?: RoomParts; game: Alone; now: number; me: Me | null; trouble: Trouble; /** "Monday’s game". */ day: string; onLeave: () => void }) {
   const [field, setField] = useState<FieldState | null>(null);
   const [open, setOpen] = useState(false);
@@ -181,7 +183,7 @@ export function Game({ game: g, now, me, trouble, day, onLeave, room }: { room?:
             {/* The room's own graphic goes over it: nothing's riding on that, and the talk has the height. */}
             {riding.length > 0 && !tile && <Riding g={g} a={riding[riding.length - 1]} more={riding.length - 1} now={now} onOpen={() => setOpen(true)} />}
             {room?.row}
-            {room?.column ?? (
+            {(room && <LandingContext value={(field?.hold && last?.id) || null}>{room.column}</LandingContext>) ?? (
               <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:none]" tabIndex={0} role="region" aria-label="The plays, newest first">
                 {plays.length > 0 && <FootballLog plays={plays} sides={sides} league={LEAGUE} scoresOnly={false} live={live && !g.ended} />}
               </div>

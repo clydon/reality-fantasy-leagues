@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { RotateCcw } from "lucide-react";
 import type { Play, ShotAt, Spot, Stats } from "@/lib/sports/sport";
 import { createFieldPlayer } from "./field-motion.js";
@@ -104,7 +104,7 @@ function Field({ sides, plays, people, onField, rest = null }: { sides: Side[]; 
   // play, or the turf at rest before kickoff), so it never holds an empty root. Declared before the effects that show a play, so
   // it's there when the first one comes in the same render.
   const drawn = sides.length === 2 && (!!spot || rest !== null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!drawn || !rootRef.current) return;
     player.current = createFieldPlayer(rootRef.current, { onState: (s: FieldState) => onFieldRef.current?.(s) });
     shown.current = null;
@@ -153,8 +153,8 @@ function Field({ sides, plays, people, onField, rest = null }: { sides: Side[]; 
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the plays and the sides' looks, not the arrays' identity
   }, [play?.id, before?.id, sideKey, play?.score]);
   // A play you've just reached is drawn as it happens; arriving further on (a jump, catching up, opening the view) shows where
-  // things stand, settled.
-  useEffect(() => {
+  // things stand, settled. Before anything's painted: the score on top was up for a frame before the field said to hold it.
+  useLayoutEffect(() => {
     if (!input || !player.current) return;
     const was = shown.current;
     const animate = !!was && was.id !== input.p.id && i > was.i && i - was.i <= 2;
