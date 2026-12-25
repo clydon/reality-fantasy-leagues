@@ -72,17 +72,21 @@ export function useInHand<T>(name: string, first: T, is: (x: unknown) => boolean
 export const inHand = { read: <T>(name: string, is: (x: unknown) => boolean): T | null => ((was) => (was !== undefined && is(was) ? (was as T) : null))(mine().v[name]), put };
 
 /** As far down as it was: once what's there is drawn that long, held a moment while the rest of it comes in; after four seconds as far as it goes. Never against
- *  a thumb. Answers with its stop. */
-export function downAgain(of: () => Element | null, y: number): () => void {
+ *  a thumb. `room`: the space a look keeps under its last card, so a short one still reaches its top (live-view.tsx): it may have been standing on it, so it's
+ *  given what it takes, once what's drawn has settled. Answers with its stop. */
+export function downAgain(of: () => Element | null, y: number, room?: () => HTMLElement | null): () => void {
   const from = Date.now();
-  let since = 0;
+  let [goes, since] = [-1, 0];
   const t = window.setInterval(() => {
-    const el = of();
-    const late = Date.now() - from > 4000;
-    const long = !!el && el.scrollHeight - el.clientHeight >= y;
-    if (el && (long || late) && Math.abs(el.scrollTop - y) > 1) el.scrollTo({ top: y, behavior: "instant" });
-    since = long ? since || Date.now() : 0;
-    if (late || (long && Date.now() - since > 600)) stop();
+    const [el, space, now] = [of(), room?.() ?? null, Date.now()];
+    if (!el) return now - from > 4000 ? stop() : undefined;
+    // How far down it goes by what's drawn alone, and since when that's been so.
+    const far = el.scrollHeight - el.clientHeight - (space?.offsetHeight ?? 0);
+    if (far !== goes) [goes, since] = [far, now];
+    const late = now - from > 4000;
+    if (space && now - since > 250) space.style.height = `${Math.max(0, y - far)}px`;
+    if ((el.scrollHeight - el.clientHeight >= y || late) && Math.abs(el.scrollTop - y) > 1) el.scrollTo({ top: y, behavior: "instant" });
+    if (late || (far >= y && now - since > 600)) stop();
   }, 50);
   const stop = () => {
     window.clearInterval(t);
@@ -109,7 +113,7 @@ export function useLookInHand(o: { ready: boolean; look: { part: string; focus: 
     if (!ready || !l) return;
     was.current = null;
     open.current(l.part, l.focus);
-    if (l.y > 0) return downAgain(() => top.current, l.y);
+    if (l.y > 0) return downAgain(() => top.current, l.y, () => top.current?.querySelector<HTMLElement>("[data-wa-tail]") ?? null);
   }, [ready, top]);
   const [part, focus] = [look?.part ?? null, look?.focus ?? null];
   useEffect(() => {

@@ -246,6 +246,7 @@ async function recorded(pool) {
       await riley.page.waitForTimeout(700);
       const down = () => riley.page.evaluate(() => Math.round(document.querySelector("[data-live-top]")?.scrollTop ?? -1));
       const deep = await down();
+      await riley.shot("7-look-before");
       await riley.crash();
       await riley.launch("/home", HOUR);
       ok((await door().getAttribute("aria-expanded")) === "true" && Math.abs((await down()) - deep) < 12, "the look that was open, as far down as it was", `${deep}, now ${await down()}`);
