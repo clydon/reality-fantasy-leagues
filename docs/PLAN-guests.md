@@ -278,6 +278,56 @@ same on every phone). Playing alone has the same four.
 **An animal, never a photo** (the user, 2026-12-25): what strangers see of anybody in a lobby is their animal, its colour and the name they go by there, signed in or not. The room is told nothing else, so
 it has nothing else to pass on.
 
+### Playing along
+
+Five small things to be in on beside the questions, in a lobby and in friends' parties alike (`src/play/room/along.ts`, `along-parts.tsx`): **Pick a few** (three players, sharing's fine, their fantasy points added up by
+the app's own one-game table), **Who wins**, **Three picks** (winner, the most fantasy points, over or under the book's total), **Touchdowns** (three players, a point for each they score) and **Squares** (one each, tapped or
+dealt; 20 points a quarter, 40 at the final). The room keeps each pick with when it came, says only how many are in, and hands everybody's round as it begins. Every phone works out the rest from the plays, and leaves out a
+pick stamped after the first of them. The squares' numbers come from a seed the room draws as it begins. They're apart from the 200 points: two totals would be two winners.
+
+### Talk, and trouble
+
+- **A slur or hate said without one never leaves the room.** Whoever wrote it isn't told: it's on their own phone as if it was said. The third, and nobody hears them for the night, their reactions either; they play on.
+  Another name on the same connection, in this lobby or the next, is the same person. Swearing's fine. Among friends it's still said that it won't go, and nobody's silenced behind their back.
+- **The filter** (`rooms/src/filter.ts`): English, Spanish and French; look-alike letters, figures for letters, stars, spaces and dots undone; hate said without a slur by its shape ("get rid of all the …"). Held against 5,318 players and
+  every team in four leagues, 32,329 American towns, the 50,000 commonest words of three languages, and 23,570 lines from real game threads (10 stopped, each of them rightly): `scripts/dev-test/filter-words.js`.
+- **Reports:** three different people, or one in ten of a crowd, one voice a connection, who've been there ten minutes or were there first. The lines it was about go from every phone but theirs.
+- **The desk** has each with the line and the two before it, why, and Undo. Kept two weeks.
+
+### Reddit, a play at a time
+
+`src/lib/server/lobby-reddit.ts`: every 30 seconds, for up to eight games whose lobby has a real person in it, our server reads the two teams' game threads (the couches' own reader, which keeps one read a thread for
+everybody) and the game's plays (the live route's own), picks at most one comment a play, or one a side on a score, and hands it to the rooms. The room holds it to the talk's own filter, and with eight lines from people since
+the play takes none but a score's. Each phone shows it under its play at its own television's time, with one switch, Reddit, on to begin with.
+
+| | One game (3½ hours) | Ten at once (eight are read) |
+|---|---|---|
+| Asked of Reddit | about 900 | 32 a minute: a third of the 1,000 in ten minutes the site may ask, and the couches' own reads of the same threads aren't asked twice |
+| Asked of ESPN | about 420 | 16 a minute |
+| Told to the rooms | about 100 | 5 a minute |
+
+`LOBBY_REDDIT=off` in the site's settings stops it. With Reddit away there are none, and nothing says so.
+
+### What somebody could still do to a lobby
+
+Each tried (`tests/lobbies.test.js`, `lobbies-talk.test.js`, `rooms-night.test.js`), with what's left:
+
+| They try | What happens | What's left |
+|---|---|---|
+| Fill one with made-up people | Three from a connection, twenty from one provider's corner of the net, nine in all as they come and go. A seat that lets three questions by gives up its place in the count, and the next lobby opens | Somebody with forty connections can crowd one. Real people are put in the next |
+| Use up the day | Lobbies have a share of it, and a seat isn't given that the day can't see through. Six first-ins a connection | Some 1,600 seats' worth, from 540 connections, would shut lobbies for the day. Friends' parties go on |
+| Make up a question | It can't open on one connection's word, can't stand in a real one's way, and no phone shows one its own plays wouldn't ask | In a lobby of two, one of them can delay a question by six seconds |
+| Start or close it for everybody | Two connections, or a tenth, have to say it's begun; a third to say it's over, never inside two hours | Two people in a small one could start it early: it waits with nothing asked |
+| Say who's winning, or what they picked | Nobody's phone reads what another's says it scored; a late pick counts for nobody | |
+| Answer late from a dead zone | It doesn't count here, as it does among friends | A real tunnel costs a stranger that question |
+| Say their television's behind to have longer | An answer after the play that settled it counts for nothing | A few plays' more to go on, up to a minute |
+| Watch on something faster than everybody's | Nothing stops it | The same few plays |
+| Play both sides on two phones | One loses what the other wins | |
+| Get a slur past the filter | Reports, Hide, and the desk | New words, pictures made of letters, and languages it hasn't got (it has three) |
+| Talk somebody into saying who they are | No private messages, links, handles or long numbers | Nothing stops a town, a school or a first name being typed to everybody |
+| Silence somebody for fun | It takes three connections that have been there ten minutes | Three friends can, for that night. Undo's on the desk |
+| Find out they're silenced | Nothing they're sent says so | A second phone on another connection shows it |
+
 ### The ways into one from inside the app
 
 **`GET /api/sports/lobbies`** (`src/lib/server/lobbies.ts`): every lobby with somebody in it, in one answer, the same for everyone and open signed out.
