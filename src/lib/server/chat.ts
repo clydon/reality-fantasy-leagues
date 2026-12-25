@@ -96,12 +96,12 @@ export async function toggleReaction(messageId: string, userId: string, rawEmoji
 /**
  * A message's new text (marked edited), with its reactions. What it says now is held as it would be typed now: on a show, to `now`, the episode and
  * mark a line typed there gets today, never less than it had (one that says it's on an episode stays on that one, but for a ready question, `asked`:
- * in other words it's a line like any other); on a sport's game
- * that's begun, to this moment of it.
+ * in other words it's a line like any other); to the couch, the same of the show it waits for, and one that waits for nobody still doesn't; on a
+ * sport's game that's begun, to this moment of it.
  */
 export async function editMessage(messageId: string, rawText: unknown, now?: { episode: number; authorSeen: number | null; asked?: boolean }): Promise<ChatMessage> {
   const text = messageText(rawText);
-  const typed = "text IS DISTINCT FROM $1 AND sports_league IS NULL AND (COALESCE(said_in, 'show') = 'show' OR ($5::boolean AND said_in = 'episode'))";
+  const typed = "text IS DISTINCT FROM $1 AND sports_league IS NULL AND (COALESCE(said_in, 'show') = 'show' OR (said_in = 'couch' AND episode > 0) OR ($5::boolean AND said_in = 'episode'))";
   // A GIF is sent as it is (0156): it can be removed, not edited.
   const updated = await pool.query<RawMessage>(
     `UPDATE chat_messages SET text=$1, edited_at=now(),

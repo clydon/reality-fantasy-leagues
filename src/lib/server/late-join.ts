@@ -169,3 +169,19 @@ export async function hiddenFromGroup(leagueIds: string[]): Promise<Set<string>>
   }
   return new Set([...all].filter((id) => !seen.has(id)));
 }
+
+/** Of these seasons (each with the couch's games on it), the ones whose games can't see this person yet: hiddenFromGroup's answer for one of
+ *  them, on many at once. */
+export async function ghostOn(userId: string, bySeason: Map<string, string[]>): Promise<Set<string>> {
+  const all = [...bySeason.values()].flat();
+  if (!all.length) return new Set();
+  const { rows } = await pool.query("SELECT m.player_id, m.league_id, l.updated_at::text AS hash FROM league_memberships m JOIN leagues l ON l.id = m.league_id WHERE m.user_id = $1 AND m.league_id = ANY($2::uuid[])", [userId, all]);
+  const states = await statesAt(rows.map((r) => ({ id: r.league_id as string, hash: r.hash as string })));
+  const ghost = (r: (typeof rows)[number]) => StateLogic.GhostLogic.isGhost(StateLogic.getPlayer(states.get(r.league_id)!, r.player_id));
+  return new Set(
+    [...bySeason].flatMap(([season, ids]) => {
+      const seats = rows.filter((r) => ids.includes(r.league_id) && states.has(r.league_id));
+      return seats.length && seats.every(ghost) ? [season] : [];
+    })
+  );
+}

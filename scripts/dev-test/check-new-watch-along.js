@@ -81,6 +81,8 @@ const out = args.find((a) => !a.startsWith("--"));
 if (!out) throw new Error("usage: check-new-watch-along.js <outDir> [--width=390] [--keep] [--api]");
 const width = Number((args.find((a) => a.startsWith("--width=")) || "--width=390").slice(8));
 const apiOnly = args.includes("--api");
+// The API half, then only the browsers watching together (part 3).
+const onlyTogether = args.includes("--together");
 const PASSWORD = fixture.PASSWORD;
 const u = fixture.username;
 
@@ -688,9 +690,14 @@ const MIN = 60_000;
       // Episode 6 back to three days off for sam's and riley's own time (alex's live night comes last).
       await pool.query("UPDATE show_seasons SET premiere_date = current_date + 3 - 35, air_time = '20:00' WHERE id = $1", [sid]);
 
-      // ---------- sam: Episode 4, on his own time, with GIFs ----------
       const S = await browse(u("sam"), "sam", { "x-gys-gifs": gifs.url });
       const pg = S.pg;
+      const R = await browse(u("riley"), "riley", { "x-gys-gifs": "off" });
+      const rp = R.pg;
+      const X1 = await browse(u("alex"), "alex");
+      const xp = X1.pg;
+      if (!onlyTogether) {
+      // ---------- sam: Episode 4, on his own time, with GIFs ----------
       await pg.goto(`${BASE}/show/${sid}/tonight`, { waitUntil: "load" });
       const cardEl = pg.locator('[data-watch-card="4"]');
       // Tonight's Watch along card left Tonight in its redesign (d91c6807, 2026-11-15): where it isn't, the watch along opens by its
@@ -810,8 +817,6 @@ const MIN = 60_000;
       check(errs.length === 0, "sam: no page errors", errs.join(" | "));
 
       // ---------- riley: the Traitors (a show she only watches), no GIFs ----------
-      const R = await browse(u("riley"), "riley", { "x-gys-gifs": "off" });
-      const rp = R.pg;
       await rp.goto(`${BASE}/show/${tsid}/tonight`, { waitUntil: "load" });
       const tcard = rp.locator('[data-watch-card="3"]');
       if (await tcard.waitFor({ timeout: 10_000 }).then(() => true, () => false)) {
@@ -902,8 +907,6 @@ const MIN = 60_000;
 
       // ---------- alex: Episode 6 on air, and the hub's ways in ----------
       await onAir();
-      const X1 = await browse(u("alex"), "alex");
-      const xp = X1.pg;
       await xp.goto(`${BASE}/show/${sid}/tonight`, { waitUntil: "load" });
       const live = xp.locator('[data-watch-card="6"][data-watch-status="live"]');
       if (await live.waitFor({ timeout: 10_000 }).then(() => true, () => false)) {
@@ -1020,7 +1023,12 @@ const MIN = 60_000;
       check(R.errors().length === 0, "riley (part 2): no page errors", R.errors().join(" | "));
       check(X1.errors().length === 0, "alex: no page errors", X1.errors().join(" | "));
 
+      }
       // ---------- part 3: three at once in one together session (sam's shared start of Episode 4) ----------
+      // Episode 6 is three days off again: Tonight has a planned night only while nothing's on air (tonight.tsx NextEpisode, BACKLOG 859), and
+      // this one's an evening with nothing on. (The schedule is kept half a minute.)
+      await pool.query("UPDATE show_seasons SET premiere_date = current_date + 3 - 35, air_time = '20:00' WHERE id = $1", [sid]);
+      await pg.waitForTimeout(31_000);
       await pool.query("UPDATE show_follows SET seen_through = 3 WHERE user_id = $1 AND season_id = $2", [U.sam, sid]);
       await pool.query("UPDATE show_follows SET seen_through = 5 WHERE user_id = ANY($1::text[]) AND season_id = $2", [[U.riley, U.jordan, U.alex], sid]);
       await pool.query("DELETE FROM watch_plans WHERE couch_id = $1", [A]);
@@ -1134,6 +1142,9 @@ const MIN = 60_000;
       await rp3.locator("[data-watch-say]").press("Enter");
       const heard = await pg.waitForFunction(() => /right here with you/.test(document.querySelector("[data-watch-chat]")?.textContent ?? ""), null, { timeout: 20_000 }).then(() => true, () => false);
       check(heard && Date.now() - saidAt < 15_000, "riley says something: sam has it within a poll or two", `${Date.now() - saidAt} ms`);
+      // (Where it's kept since migration 0510: with Chat's lines, on its episode, at her minute.)
+      const line = (await said("riley")).find((x) => x.text === "zt: right here with you");
+      check(line?.said_in === "watch" && line.episode === 4 && Math.abs(line.at_ms / 1000 - (await clockOf(rp3))) <= 20, "and it's kept on Episode 4, at the minute they were all at", JSON.stringify(line));
 
       // Bingo's ticks together were here; Bingo has no door in the watch along since W1 (Bingo keeps its own checks: check-bingo-bank.js, check-desk-bingo.js).
 

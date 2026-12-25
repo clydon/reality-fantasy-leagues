@@ -517,7 +517,7 @@ async function checks(pool, dir) {
   return failed;
 }
 
-module.exports = { up, say, found, EP, CASES };
+module.exports = { up, say, found, EP, CASES, GIFS };
 
 if (require.main === module)
   (async () => {

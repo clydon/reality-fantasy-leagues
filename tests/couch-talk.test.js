@@ -16,7 +16,7 @@ const gif = (title) => ({ id: "g", url: "https://media.giphy.com/media/g/200w.gi
 const said = (who, text, n, authorAt, o = {}) => ({ user_id: who, type: "message", created_at: after(n), text, seasonId: "s", authorAt, ...o });
 const read = (mark, rows, gifs = [], o = {}) =>
   // As said.ts hands them on: what they may not read, without its words.
-  talkOf([...rows].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)).map((m) => (isFolded(m, foldFor(airs, mark, null, NOW), "alex") ? { ...m, held: true, text: null, gif: null } : { ...m, held: false })), gifs, {
+  talkOf([...rows].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)).map((m) => (isFolded(m, foldFor(airs, mark, NOW), "alex") ? { ...m, held: true, text: null, gif: null } : { ...m, held: false })), gifs, {
     me: "alex",
     members: new Set(["alex", "riley", "casey"]),
     markOf: () => mark,

@@ -3474,13 +3474,14 @@ Three runs at once on the real game: a party of five and four strangers against 
 The user picked C, one Chat for the couch ("Chat Ill take your rec"). **The build's order is [PLAN-talk.md](PLAN-talk.md); its slices are what's open.** The design: [design-round/talk/intent.md](design-round/talk/intent.md) (what's true, the hard questions, the columns, trying to spoil it), pfd.md, shape.md; the lab `/welcome/talk-lab`, or with no
 server `scripts/dev-test/talk-lab-static.js`.
 
-- **850** The build, in six slices. 1 and 2 are written on `talk-round` (one reader, `said.ts`; one writer, `said-write.ts`, and 0510: every line knows its place), to be released; 3 too (the episode's page with what was said on it, Tonight's one card), waiting for the user's look; 4 is next: the one Chat, then answering, the notes. [L]
+- **850** The build, in six slices. 1 to 3 are live (5.8 and 5.13). 4, the one Chat, is built on `talk-round` and waits for the user's look (RELEASE-TALK-4.md); then 5, answering, and 6, the notes. [L]
 - **857** "Show the score" on a held game you're watching as if live does nothing in its league's Chat (league-chat.tsx): the recording holds its talk whether the score's shown or not. Its tap should end the recording, as the watch along's Skip does. [S]
 - **858** The night's ask moves the moment anybody writes (`room_versions`), so a phone's traffic says something was just said, never what. Only worth it if a couch of strangers ever uses it. [S]
 - **859** (tonight.tsx NextEpisode) While an episode is on air, a night planned for an earlier one isn't on Tonight. (The rest of 859, buttons moving on the watch along's start and on Your clock as late reads came in, is fixed on `lost-signal`: the ways in stand at the phone's foot, check-start-still.js.) [S]
+- **881** (not the talk's: nav.tsx, or Next's router) A link tapped in the first half second after a page is loaded whole goes nowhere. Seen on a show's Tonight, on the built package, two times in three: "Ep 11 in full" (`data-last-recap`) and the couch's card (`data-night-talk`), both to `/episodes?page=ep11`, tapped 0 to 0.8 s after the load event. The click's handled (no full page load), the
+  next page is asked for (`_rsc`) and answered, and the address never changes; the same tap 3 s after the load always goes. When it fails the request's `_rsc` differs from when it works. A tab in the bar tapped as early goes. Look at what the show's page does to the history or the router as it settles (Next 16 and `replaceState`). [M]
 - **853** (slice 6) A poll's push opens Tonight, which doesn't draw it; a poll is seen only in a folded row at the foot of Games (the structure audit's find). Goes with 850: a poll is a line with answers to tap. [S]
 - **854** The ask on a planned watch along promises "a line in the couch chat" (up-next.tsx) and nothing writes one. [S]
-- **855** (slice 4) "riley revealed Episode 5" is two thirds of what's in shows' Chat. The faces on a night say who's seen it. Goes with 850. [S]
 
 ### Start a game's held choices: the screen each one wants (2026-12-23; 750 to 754, and 800)
 

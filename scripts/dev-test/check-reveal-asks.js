@@ -433,18 +433,6 @@ async function everyOtherWay(pool) {
       check(/Watch Ep(isode)? 4/.test(said) && there && !(await sheetOf(4).isVisible().catch(() => false)) && !writes.length && !(await overlayUp()), "Home's bar, two behind: Watch Episode 4, to its watch along, nothing played or written", { said, url: b.page.url(), writes });
     } else check(false, "Home has sam's bar");
 
-    // The review of the three asks, finding 4: the Chat tab's fold (riley and jordan talking since Ep 4 aired) and its "I've seen Ep 4":
-    // asks first (it played and wrote on the tap).
-    await b.page.goto(b.BASE + `/show/${sid}/chat`, { waitUntil: "load" });
-    const foldReveal = b.page.locator("[data-fold-reveal]").first();
-    if (await foldReveal.waitFor({ timeout: 30000 }).then(() => true, () => false)) {
-      const n = Number(((await foldReveal.textContent()) || "").match(/(\d+)\s*$/)?.[1]);
-      // (A tap within a third of a second of its moving in under the thumb isn't its own, on purpose: kept-reads.tsx, docs/PLAN-speed.md.)
-      await b.page.waitForTimeout(800);
-      await foldReveal.click();
-      await asksFirst("the chat fold's I've seen it", n);
-    } else check(false, "the Chat tab's fold offers I've seen it");
-
     // The bar on the show's other tabs: Seen it, beside Watch Ep 4 (two behind: the one-at-a-time guard).
     await b.page.goto(b.BASE + `/show/${sid}/games`, { waitUntil: "load" });
     const barSeen = b.page.locator('[data-progress-compact] [data-progress-seen="4"]').first();

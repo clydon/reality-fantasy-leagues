@@ -408,9 +408,10 @@ async function seedChat(pool, { couch, season, traitorsSeason, leagues, users })
     : CHAT;
   for (const [where, who, type, text, n, offset] of lines) {
     const { rows } = await pool.query(
-      `INSERT INTO chat_messages (league_id, user_id, author_name, type, text, created_at)
-       SELECT $4, $5, $6, $7, $8, ${at} FROM show_seasons WHERE id = $1 RETURNING id`,
-      [season, n, offset, leagues[where], users[who], who, type, text]
+      // On its game, and on its couch and season too, as migration 0510 leaves one from before.
+      `INSERT INTO chat_messages (league_id, user_id, author_name, type, text, created_at, couch_id, season_id)
+       SELECT $4, $5, $6, $7, $8, ${at}, $9, $1 FROM show_seasons WHERE id = $1 RETURNING id`,
+      [season, n, offset, leagues[where], users[who], who, type, text, couch]
     );
     ids.push(rows[0].id);
   }

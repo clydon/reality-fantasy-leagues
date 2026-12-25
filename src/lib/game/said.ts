@@ -50,9 +50,11 @@ export interface SaidReader {
   here: boolean;
   /** How far you've seen the season (Infinity: you see everything as it comes). */
   mark: number;
-  /** The fold a line from before goes by (chat-fold.ts foldFor), at what you've seen. Chat's "Show them anyway" is a reader who has asked to be
-   *  further on, mark and fold both (server/said.ts seasonReader), till slice 4 of docs/PLAN-talk.md takes it out. */
+  /** The fold a line from before goes by (chat-fold.ts foldFor), at what you've seen. */
   fold: Fold | null;
+  /** They don't follow the show this line's held to, nor play on it: they'll never have seen it, so what was said to the couch isn't kept from
+   *  them ("dinner at seven?"). What was said in that show's own Chat, or on its episodes, still is. */
+  off?: boolean;
   /** The episode you're watching along right now, and your clock on it. `together`: watching it with somebody. */
   watching?: { episode: number; ms: number; together?: Together | null } | null;
   /** Whether this person lets the couch hear what they say in a watch along (My watch along reactions, guard.ts sharesSql). */
@@ -73,7 +75,7 @@ export function mayRead(l: SaidLine, r: SaidReader): boolean {
   // Typed in a show's Chat it's on the last episode we reckoned out, and that may be none (its dates weren't known yet): the old lock, by when it
   // was typed, holds it as well.
   if (l.said_in === "show" && isFolded(l, r.fold, r.me)) return false;
-  if (l.episode === FOR_EVERYBODY) return true;
+  if (l.episode === FOR_EVERYBODY || (l.said_in === "couch" && r.off)) return true;
   // A line that knows where it was typed and not which episode is a mistake of ours: closed, never open.
   if (l.episode === null) return false;
   if ((l.said_in === "watch" || l.said_in === "note") && !besideYou(l, r) && !(l.user_id && r.shares(l.user_id))) return false;
@@ -176,6 +178,10 @@ export function heldBy(who: ReadonlySet<string>, order: string[]): HeldBy {
 /** "Riley", "Riley and Casey", "Riley, Casey and others", "The couch"; empty for nobody. `who`: their names. */
 export const heldNames = (h: HeldBy): string => (h.couch ? "The couch" : h.others ? `${h.who.join(", ")} and others` : h.who.join(" and "));
 
+/** The episode a line that waits is told of at: its own, or, one from before that knows none, the first you haven't seen, as the chat's fold has
+ *  always said. Null where nobody can say. */
+export const nightOf = (episode: number | null, r: Pick<SaidReader, "mark" | "fold">): number | null => (episode !== null && episode > r.mark ? episode : (r.fold?.episode ?? null));
+
 /**
  * The nights that wait for you on one season: who, and never how many lines, when, of what kind, or that more has come since. `lines`: the
  * season's; `order`: the couch's people, in the order it lists them. A line from before that knows no episode is on the first you haven't
@@ -187,7 +193,7 @@ export function heldNights(lines: SaidLine[], r: SaidReader, order: string[]): H
   for (const l of lines) {
     if (!l.user_id || !l.couch_id || l.sports_league || l.type !== "message" || !order.includes(l.user_id) || mayRead(l, r)) continue;
     if ((l.said_in === "watch" || l.said_in === "note") && !r.shares(l.user_id)) continue;
-    const n = l.episode !== null && l.episode > r.mark ? l.episode : (r.fold?.episode ?? null);
+    const n = nightOf(l.episode, r);
     if (n === null) continue;
     by.set(n, (by.get(n) ?? new Set()).add(l.user_id));
   }
