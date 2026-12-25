@@ -7,11 +7,12 @@
 //   when        a place on the season's line                         what it's worth  its own page (Scoring)
 // Nothing here is written for one game. No name is longer than three words, and nothing explains itself.
 import { Fragment, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowRight, Check, Lock, Minus, Pencil, Plus, Tv, EyeOff } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, Lock, Minus, Pencil, Plus, Tv, EyeOff } from "lucide-react";
 import * as C from "@/lib/game/start-gallery/index.js";
 import type { PageFacts } from "@/lib/game/start-gallery/index.js";
-import { Line, Owned, Versus, winOf, type Season, type Spec } from "./board";
+import { Owned, Versus, winOf, type Season, type Spec } from "./board";
 import { Heart, Icon, Num, Over, Pick, Tick, You } from "./kit";
+import { Back, Long, PeopleSheet, Questions, TakeOut } from "./sheets";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- the catalogue is read loosely here */
 
@@ -21,6 +22,7 @@ const SAY: Record<string, [string, Record<string, string>?]> = {
   "share.people": ["On one team"], "bot.n": ["Bots"], "bot.level": ["How good", { easy: "Easy", normal: "Normal", sharp: "Sharp" }], "handicap.points": ["Each episode"], "handicap.newTo": ["New to", { couch: "This couch", show: "This show" }],
   "matchups.playoffs": ["Finale", { 0: "None", 2: "Top 2", 4: "Top 4" }], "matchups.odd": ["Odd one out", { median: "Middle score", bye: "Week off" }], "matchups.quiet": ["Nobody scores", { skip: "Doesn’t count", tie: "All tie" }], "weeks.ties": ["A tie", { all: "All win it", split: "Shared", none: "Nobody" }],
   "knockouts.at": ["When", { every: "Every few", episode: "One episode", phase: "New stage" }], "knockouts.every": ["Every"], "knockouts.out": ["How many go", { half: "Half" }], "knockouts.tie": ["A tie", { keep: "Both stay", all: "Both go" }], "knockouts.quiet": ["Quiet night", { cut: "Cut anyway", skip: "Skip it" }], "knockouts.oneLeft": ["One left", { ends: "It ends", plays: "Plays on" }],
+  "question.asked": ["Asked", { each: "Each episode", once: "Once", every: "Every few", phase: "Each stage" }], "question.closes": ["Open till", { start: "It starts", finale: "The finale" }], "question.points": ["Worth"], "question.pick": ["Name how many"], "question.over": ["Episodes it covers"], "question.moment": ["Counting"], "question.about": ["Whose", { all: "Everyone’s", votedOut: "The next one out", each: "Each one’s" }], "question.ways": ["Which way out"], "question.line": ["The line"],
   "race.to": ["First to"], "standing.lives": ["Lives"], "standing.mulligans": ["Free misses"], "standing.buyback": ["Ways back in"], "standing.cost": ["It costs"], "standing.allOut": ["All out together", { points: "By points", share: "Share it", back: "All back in" }],
   "coop.lives": ["Lives, shared"], "coop.saves": ["Safe when", { one: "One’s right", most: "Most are right", all: "All are right" }], "stake.most": ["Most on one"], "stake.odds": ["It pays", { even: "Double", pool: "The wrong ones’" }],
   "bank.start": ["To start"], "bank.bonus": ["Each episode", { 0: "None" }], "bank.most": ["Most a night", { none: "Any" }], "bank.one": ["Most free ones", { none: "Any" }], "bank.take": ["Most on one", { total: "Any" }], "bank.split": ["Split a bet", { true: "On", false: "Off" }], "bank.out": ["At zero", { false: "Keep playing", true: "You’re out" }],
@@ -76,22 +78,22 @@ const DRAWN: Record<string, () => ReactNode> = {
   "matchups.odd.bye": () => <Box><You who="sam" size={28} dim /></Box>,
 };
 
-const Frame = ({ children, tall = false, moved = false }: { children: ReactNode; tall?: boolean; /** Something else that was tapped moved it. */ moved?: boolean }) => (
+export const Frame = ({ children, tall = false, moved = false }: { children: ReactNode; tall?: boolean; /** Something else that was tapped moved it. */ moved?: boolean }) => (
   <div data-moved={moved ? "" : undefined} className={`relative border-t border-border first:border-t-0 ${moved ? "lever-moved" : ""} ${tall ? "px-3.5 pb-3.5 pt-3" : "flex min-h-[66px] items-center gap-3 px-3.5 py-1.5"}`}>{children}</div>
 );
 /** Its name; and, only once it can go no further, why it stops there. */
-const Label = ({ children, fixed = false, say = null }: { children: ReactNode; fixed?: boolean; say?: string | null }) => (
+export const Label = ({ children, fixed = false, say = null }: { children: ReactNode; fixed?: boolean; say?: string | null }) => (
   <b className={`min-w-0 flex-1 text-row font-bold ${fixed ? "text-muted-foreground" : ""}`}>
     {children}
     {say && <small data-say className="board-in mt-0.5 block text-detail font-semibold text-muted-foreground">{say}</small>}
   </b>
 );
-const Step = ({ dir, off, onClick, what }: { dir: 1 | -1; off: boolean; onClick: () => void; what: string }) => (
+export const Step = ({ dir, off, onClick, what }: { dir: 1 | -1; off: boolean; onClick: () => void; what: string }) => (
   <button type="button" disabled={off} onClick={onClick} aria-label={`${dir > 0 ? "More" : "Fewer"}: ${what}`} data-step={dir} className="nd-press grid size-11 flex-none place-items-center rounded-[3px] bg-foreground/[.1] transition-opacity disabled:opacity-25">
     {dir > 0 ? <Plus className="size-5" strokeWidth={2.75} aria-hidden /> : <Minus className="size-5" strokeWidth={2.75} aria-hidden />}
   </button>
 );
-const LIT = "bg-[color-mix(in_oklab,var(--color-foreground)_16%,var(--color-card))] shadow-[inset_0_2px_0_#fff]";
+export const LIT = "bg-[color-mix(in_oklab,var(--color-foreground)_16%,var(--color-card))] shadow-[inset_0_2px_0_#fff]";
 /** A count nobody would tap up one by one is offered as amounts. */
 const AMOUNTS: Record<string, number[]> = { "host.closes": [2, 12, 24, 48], "toptwist.closes": [0, 2, 12, 24], "standing.cost": [0, 2, 5, 10] };
 const said = (n: number) => n.toLocaleString("en-US");
@@ -99,12 +101,12 @@ const said = (n: number) => n.toLocaleString("en-US");
 const stepFor = (n: number, step: number) => (step < 1 ? step : n < 20 ? 1 : n < 50 ? 5 : n < 200 ? 10 : n < 1000 ? 50 : 100);
 
 /** An amount of your own, between the least and the most this game can have. */
-function OwnAmount({ v, other, x, onSet }: { v: number; other: { min: number; max: number; step: number }; x: string; onSet: (n: number) => void }) {
+function OwnAmount({ v, other, x, onSet, line = false }: { v: number; other: { min: number; max: number; step: number }; x: string; onSet: (n: number) => void; /** An over/under's: always a half. */ line?: boolean }) {
   const [text, setText] = useState<string | null>(null);
   const hold = (n: number) => Math.min(other.max, Math.max(other.min, Math.round(n / other.step) * other.step));
-  const by = stepFor(v, other.step);
-  const up = hold(v < other.min ? other.min : Math.floor(v / by) * by + by);
-  const down = hold(Math.ceil(v / by) * by - by);
+  const by = line ? (v < 20 ? 1 : v < 100 ? 5 : 10) : stepFor(v, other.step);
+  const up = line ? Math.min(other.max, v + by) : hold(v < other.min ? other.min : Math.floor(v / by) * by + by);
+  const down = line ? Math.max(other.min, v - by) : hold(Math.ceil(v / by) * by - by);
   return (
     <div className="board-in mt-1.5 flex items-center justify-between gap-1.5 rounded-[3px] bg-foreground/[.06] p-1.5">
       <Step dir={-1} off={v <= other.min} what={x} onClick={() => onSet(down)} />
@@ -128,12 +130,12 @@ function OwnAmount({ v, other, x, onSet }: { v: number; other: { min: number; ma
 }
 
 /** One thing that can be set, drawn by the kind of thing it is, and offered only at what this game can really have (reachOf). Null where there's nothing to choose. */
-export function Lever({ s, pg, change, c, onSet, fixed = false, moved = false }: { s: Spec; pg: PageFacts; change: string; c: C.Control; onSet: (v: unknown) => void; fixed?: boolean; moved?: boolean }) {
+export function Lever({ s, pg, change, c, onSet, fixed = false, moved = false, question = null, alone = false }: { /** The only one in its sheet: the sheet's title has said its name. */ alone?: boolean; s: Spec; pg: PageFacts; change: string; c: C.Control; onSet: (v: unknown) => void; fixed?: boolean; moved?: boolean; /** One of the game's questions' own. */ question?: number | null }) {
   const [own, setOwn] = useState(false);
   const key = `${change}.${c.id}`;
   const name = sayOf(change, c);
   const v = c.value ?? c.def;
-  const reach = useMemo(() => (fixed ? null : C.reachOf(s, change, c.id, pg)), [s, change, c.id, pg, fixed]);
+  const reach = useMemo(() => (fixed ? null : question !== null ? C.reachOfQuestion(s, question, c.id, pg) : C.reachOf(s, change, c.id, pg)), [s, change, c.id, pg, fixed, question]);
   if (fixed) {
     const o = (c.options ?? []).find(([x]) => x === v);
     const words = o ? optionOf(change, c.id, v, o[1]) : c.kind === "switch" ? (v ? "On" : "Off") : v == null ? "" : String(v);
@@ -150,6 +152,13 @@ export function Lever({ s, pg, change, c, onSet, fixed = false, moved = false }:
     const n = Number(v);
     const { min = n, max = n, say = null } = reach ?? {};
     if (min >= max) return null;
+    if (max - min > 60)
+      return (
+        <Frame tall moved={moved}>
+          <Label>{name}</Label>
+          <OwnAmount v={n} other={{ min, max, step: c.id === "line" ? 0.5 : 1 }} x={name} onSet={onSet} line={c.id === "line"} />
+        </Frame>
+      );
     const hearts = /lives$/.test(c.id);
     return (
       <Frame moved={moved}>
@@ -187,12 +196,13 @@ export function Lever({ s, pg, change, c, onSet, fixed = false, moved = false }:
   const amounts = !!presets || c.kind === "chips";
   const listed = options.some(([o]) => o === v);
   if (options.length + (other ? 1 : 0) < 2) return null;
+  if (!amounts && options.length > 6) return <Many name={name} v={v} options={options.map(([o, long]) => [o, optionOf(change, c.id, o, long)])} onSet={onSet} moved={moved} />;
   const mine = other && typeof v === "number" && (own || !listed);
   const cells = options.length + (other ? 1 : 0);
   return (
     <Frame tall moved={moved}>
-      {name && <Label>{name}</Label>}
-      <div className={`${name ? "mt-2.5" : "mt-0.5"} grid gap-1.5`} style={{ gridTemplateColumns: `repeat(${cells > 5 ? 3 : cells}, minmax(0, 1fr))` }}>
+      {name && !alone && <Label>{name}</Label>}
+      <div className={`${name && !alone ? "mt-2.5" : "mt-0.5"} grid gap-1.5`} style={{ gridTemplateColumns: `repeat(${cells > 5 ? 3 : cells}, minmax(0, 1fr))` }}>
         {options.map(([o, long]) => {
           const on = o === v && !mine;
           const art = DRAWN[`${key}.${String(o)}`]?.();
@@ -211,6 +221,28 @@ export function Lever({ s, pg, change, c, onSet, fixed = false, moved = false }:
         )}
       </div>
       {mine && other && <OwnAmount v={v as number} other={other} x={name} onSet={onSet} />}
+    </Frame>
+  );
+}
+/** One of many (which moment a question counts): how it's set, and every way under it once it's tapped. */
+function Many({ name, v, options, onSet, moved }: { name: string; v: unknown; options: [unknown, string][]; onSet: (v: unknown) => void; moved: boolean }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Frame tall moved={moved}>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="-my-1.5 flex min-h-11 w-full items-center gap-3 text-left">
+        <Label>{name}</Label>
+        <b className="max-w-[58%] text-right text-row font-bold leading-tight text-muted-foreground">{options.find(([o]) => o === v)?.[1] ?? ""}</b>
+        <ChevronDown className={`-mr-1 size-4 flex-none text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} strokeWidth={2.75} aria-hidden />
+      </button>
+      {open && (
+        <div className="board-in mt-2 max-h-[264px] overflow-y-auto rounded-[3px] bg-foreground/[.06]">
+          {options.map(([o, words]) => (
+            <button key={String(o)} type="button" aria-pressed={o === v} onClick={() => (onSet(o), setOpen(false))} className={`flex min-h-11 w-full items-center border-t border-border px-3 py-1.5 text-left text-row font-semibold leading-tight first:border-t-0 ${o === v ? LIT : ""}`}>
+              {words}
+            </button>
+          ))}
+        </div>
+      )}
     </Frame>
   );
 }
@@ -236,6 +268,7 @@ const OPENS: Record<string, { title: string; changes: string[]; row?: string }> 
   captain: { title: "Captain", changes: ["captain"] },
   roles: { title: "Secret traitors", changes: ["traitors"] },
   bounty: { title: "Bounties", changes: ["bounty"] },
+  due: { title: "When it’s due", changes: ["lock"] },
   odds: { title: "Both right", changes: ["parlay", "ticket"] },
   points: { title: "Points", changes: ["what", "captain", "times", "only"] },
   stages: { title: "The stages", changes: ["redraft", "shakeup"] },
@@ -265,7 +298,10 @@ export function leversOf(id: string, s: Spec, pg: PageFacts): { change: string; 
   });
 }
 
-export function Levers({ id, s, pg, se, art, fixed, onSet, onChange, onSpec, sub = null }: { sub?: ReactNode; id: string; s: Spec; pg: PageFacts; se: Season; art: ReactNode; fixed: (key: string) => boolean; onSet: (change: string, control: string, v: unknown) => void; onChange: (change: string) => void; onSpec: (f: (s: Spec) => Spec) => void }) {
+/** The parts that were put in, not dealt: what takes each out again. */
+const TAKES_OUT: Record<string, string[]> = { captain: ["captain"], roles: ["traitors"], bounty: ["bounty"], odds: ["parlay", "ticket"], cap: ["cap"] };
+
+export function Levers({ id, s, pg, se, art, fixed, onSet, onChange, onSpec, sub = null, at = null }: { sub?: ReactNode; /** One of its questions, open already. */ at?: number | "add" | null; id: string; s: Spec; pg: PageFacts; se: Season; art: ReactNode; fixed: (key: string) => boolean; onSet: (change: string, control: string, v: unknown) => void; onChange: (change: string) => void; onSpec: (f: (s: Spec) => Spec) => void }) {
   const list = id === "out" && !pg.sport ? [] : leversOf(id, s, pg);
   const open = list.filter((x) => !fixed(`${x.change}.${x.c.id}`));
   const shut = list.filter((x) => fixed(`${x.change}.${x.c.id}`));
@@ -275,13 +311,19 @@ export function Levers({ id, s, pg, se, art, fixed, onSet, onChange, onSpec, sub
   const now = Object.fromEntries(list.map((x) => [`${x.change}.${x.c.id}`, x.c.value]));
   const moved = new Set(Object.keys(now).filter((k) => k in before.current && before.current[k] !== now[k] && k !== tapped.current));
   before.current = now;
+  const [one, setOne] = useState<number | "add" | null>(at);
+  const still = fixed("size.n") && fixed("questions");
+  const out = !still && TAKES_OUT[id];
+  const title = id === "asks" ? (one === "add" ? "Another question" : typeof one === "number" ? "This question" : s.score?.bank ? "The chips" : "The questions") : id === "people" ? "Who’s in" : titleOf(id);
   return (
-    <Over title={id === "asks" && s.score?.bank ? "The chips" : titleOf(id)} h="auto" done sub={sub}>
+    <Over title={one !== null ? <Back onClick={() => setOne(null)}>{title}</Back> : title} h="auto" done sub={sub}>
       <div className="max-h-[70dvh]">
-        {["team", "pick", "asks", "season", "stages"].includes(id) && <div className="mb-2 overflow-hidden rounded-[4px] bg-background/45">{art}</div>}
+        {id === "asks" && !still && (!s.score?.bank || one !== null) && <Questions s={s} pg={pg} set={onSpec} one={one} setOne={setOne} />}
+        {id === "people" && <PeopleSheet s={s} pg={pg} set={onSpec} />}
+        {(id === "asks" ? still : ["team", "pick", "season", "stages"].includes(id)) && <div className="mb-2 overflow-hidden rounded-[4px] bg-background/45">{art}</div>}
         {id === "win" && <Ways s={s} pg={pg} onChange={onChange} onSet={onSet} />}
         {id === "out" && !pg.sport && <Outs s={s} pg={pg} onSpec={onSpec} onSet={onSet} />}
-        {id === "due" && (
+        {id === "due" && !pg.sport && (
           <div className="grid grid-cols-2 gap-1.5">
             {[["When you watch", true], ["When it airs", false]].map(([t, on]) => (
               <span key={String(t)} className={`flex flex-col items-center gap-2 rounded-[4px] px-2 pb-3 pt-4 text-center ${on ? LIT : "bg-foreground/[.06]"}`}>
@@ -291,18 +333,11 @@ export function Levers({ id, s, pg, se, art, fixed, onSet, onChange, onSpec, sub
             ))}
           </div>
         )}
-        {id === "season" && (
-          <div className="grid grid-cols-3 gap-1.5">
-            {([["One night", 8, 8], ["To the merge", 1, 7], ["To the finale", 1, 13]] as const).map(([t, a, b]) => (
-              <span key={t} className={`flex flex-col gap-2 rounded-[4px] px-2 pb-3 pt-2 text-center ${b === 13 ? LIT : "bg-foreground/[.06]"}`}>
-                <Line se={{ ...se, next: 0 }} from={a} to={b} h={46} />
-                <b className="text-body-small font-bold">{t}</b>
-              </span>
-            ))}
-          </div>
-        )}
-        {open.length > 0 && <div className="overflow-hidden rounded-[4px] bg-card">{open.map((x) => <Lever key={`${x.change}.${x.c.id}`} s={s} pg={pg} change={x.change} c={x.c} moved={moved.has(`${x.change}.${x.c.id}`)} onSet={(v) => ((tapped.current = `${x.change}.${x.c.id}`), onSet(x.change, x.c.id, v))} />)}</div>}
-        {shut.length > 0 && <div className="mt-2 overflow-hidden rounded-[4px] bg-background/45"><b className="type-label block px-3.5 pt-3 text-muted-foreground">Already set</b>{shut.map((x) => <Lever key={`${x.change}.${x.c.id}`} s={s} pg={pg} change={x.change} c={x.c} fixed onSet={() => {}} />)}</div>}
+        {id === "season" && !still && <Long s={s} pg={pg} se={se} set={onSpec} />}
+        {open.length > 0 && one === null && <div className="overflow-hidden rounded-[4px] bg-card">{open.map((x) => <Lever key={`${x.change}.${x.c.id}`} alone={open.length === 1} s={s} pg={pg} change={x.change} c={x.c} moved={moved.has(`${x.change}.${x.c.id}`)} onSet={(v) => ((tapped.current = `${x.change}.${x.c.id}`), onSet(x.change, x.c.id, v))} />)}</div>}
+        {id === "asks" && !still && s.score?.bank && one === null && <div className="mt-2"><Questions s={s} pg={pg} set={onSpec} one={one} setOne={setOne} /></div>}
+        {out && s && <TakeOut onClick={() => onSpec((x) => out.reduce((y, ch) => (C.changeById(ch) as unknown as { on: (s: Spec, pg: PageFacts) => boolean }).on(y, pg) ? C.dropChange(y, ch, pg) : y, x))} />}
+        {shut.length > 0 && one === null && <div className="mt-2 overflow-hidden rounded-[4px] bg-background/45"><b className="type-label block px-3.5 pt-3 text-muted-foreground">Already set</b>{shut.map((x) => <Lever key={`${x.change}.${x.c.id}`} s={s} pg={pg} change={x.change} c={x.c} fixed onSet={() => {}} />)}</div>}
       </div>
     </Over>
   );

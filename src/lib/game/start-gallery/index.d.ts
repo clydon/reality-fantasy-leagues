@@ -218,7 +218,16 @@ export function limitsFor(spec: Spec, pg: PageFacts & { bots?: number }): Record
 export function controlsFor(spec: Spec, id: string, pg: PageFacts & { bots?: number }): Control[];
 /** What a control can really be put to in this game, on this couch, with what's left of the season: every value in it is a game that works. Null for a control this
  *  game hasn't got. `say`: why it stops at its most, in a few words. */
-export function reachOf(spec: Spec, id: string, control: string, pg: PageFacts & { bots?: number }): { min?: number; max?: number; options?: [unknown, string, string?][]; other?: { min: number; max: number; step: number } | null; say?: string | null } | null;
+export interface Reach {
+  min?: number;
+  max?: number;
+  options?: [unknown, string, string?][];
+  other?: { min: number; max: number; step: number } | null;
+  say?: string | null;
+}
+export function reachOf(spec: Spec, id: string, control: string, pg: PageFacts & { bots?: number }): Reach | null;
+/** The same of one of a question's own controls. */
+export function reachOfQuestion(spec: Spec, index: number, control: string, pg: PageFacts & { bots?: number }): Reach | null;
 /** A game held to its limits, and what changed in words for the toast with Undo. */
 export function fitToLimits(spec: Spec, pg: PageFacts & { bots?: number }): { spec: Spec; fitted: { key: string; was: number; now: number; said: string }[] };
 /** Your own question's answers, and how it's settled: the couch's word, or research through a moment its research answers. */

@@ -57,6 +57,19 @@ for (const k of CASES)
     base = C.fitToLimits(base, k.pg).spec;
     if (!ok(base, k.pg)) continue; // not offered here at all
     games++;
+    // Each question it asks, and one more of every kind that can be added: every control of theirs, to every value.
+    if (!RAW && (base.ask ?? []).length) {
+      const added = C.questionKindsFor(k.pg).map((q) => C.addQuestion(base, q.id, k.pg)).filter((x) => x.added && x.question && ok(x.spec, k.pg)).map((x) => [x.spec, x.index]);
+      for (const [s, i] of [...base.ask.map((_, i) => [base, i]), ...added])
+        for (const c of C.questionControls(s.ask[i], k.pg)) {
+          const key = `question.${c.id}`;
+          if (only && !key.includes(only)) continue;
+          const r = C.reachOfQuestion(s, i, c.id, k.pg);
+          const vs = c.kind === "stepper" ? (r.max - r.min > 60 ? [r.min, r.max] : Array.from({ length: r.max - r.min + 1 }, (_, j) => r.min + j)) : [...(r.options ?? []).map(([v]) => v), ...(r.other ? [r.other.min, r.other.max] : [])];
+          if (vs.length < 2) continue; // nothing to choose: no screen offers it
+          for (const v of vs) (tried++, ok(C.setQuestion(s, i, c.id, v, k.pg), k.pg) || note(key, k, b, v, why(C.setQuestion(s, i, c.id, v, k.pg), k.pg)));
+        }
+    }
     // The game as it's dealt, and with each change it could take turned on: each change's own controls, to every value.
     const states = C.ROWS.flatMap((r) => C.changeStates(base, r.id, k.pg));
     for (const st of states) {

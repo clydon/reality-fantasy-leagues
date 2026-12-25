@@ -1665,7 +1665,8 @@ const QUESTION_CONTROLS = [
   segment('from', 'From', 'ask.from', [['cast', 'Everyone still in'], ['team', 'Your own team']], 'cast', { read: (q) => q.from || 'cast', write: (q, v) => ({ ...q, from: v }) }, true),
   segment('each', 'Ask it about', 'ask.each', [['person', 'Each person still in'], ['game', "Each game of the week"]], null, { read: (q) => q.each || null, write: (q, v) => ({ ...q, each: v || undefined }) }, true),
   segment('fallback', 'Unsure who is in a group', 'ask.fallback', [['void', "That week doesn't count"], ['carry-on', 'Follow the people'], ['next-stage', 'The next stage starts']], 'void', { read: (q) => q.fallback || 'void', write: (q, v) => ({ ...q, fallback: v }) }, true),
-  stepper('over', 'Over the next (episodes)', [2, S.MAX_WINDOW], 3, { read: (q) => q.over || 3, write: (q, v) => ({ ...q, over: v }) }, true),
+  // One is its own episode, as a question that never says is (it read as three where nothing was set).
+  stepper('over', 'Over the next (episodes)', [1, S.MAX_WINDOW], 1, { read: (q) => q.over || 1, write: (q, v) => { const { over, ...x } = q; void over; return v > 1 ? { ...x, over: v } : x; } }, true),
   // B0 (PLAN-create-a-game.md decision 3: a question is a sentence with slots, what's counted, about whom, the line). Their options
   // are the season's (optionsFor), so a screen reads them through questionControls; writing one rewords the question (askWords)
   // unless it's in someone's own words.
@@ -2076,6 +2077,47 @@ function controlsFor(spec, id, pg) {
   return (c.controls || []).filter((k) => (!k.when || (on && k.when(spec, pg))) && (!k.kept || (on && k.kept(spec)))).map((k) => ({ ...k, value: on ? k.read(spec, pg) : k.def, ...(k.optionsFor ? { options: k.optionsFor(pg, spec) } : {}), ...(lim[`${id}.${k.id}`] ? { limit: lim[`${id}.${k.id}`] } : {}) }));
 }
 
+/** How far a control goes, `takes` saying of each value whether the game works at it; `sense`: held under that, and why it stops. */
+function reachWith(k, takes, sense) {
+  const was = k.value;
+  const top = sense.max ?? Infinity;
+  const holds = (v) => v === was || (!(typeof v === 'number' && v > top) && takes(v));
+  /** The furthest it goes from where it is, a step at a time, never over a value that doesn't hold. */
+  const far = (to, by) => {
+    let at = was;
+    while (at !== to && holds(at + by)) at += by;
+    return at;
+  };
+  const say = sense.say ?? null;
+  // An amount's own number: the most and the least that hold, found by halves (what our check holds an amount to is a line, not a list).
+  const between = (o) => {
+    const step = o.step || 1;
+    const edge = (good, bad) => {
+      while (Math.abs(bad - good) > step) {
+        const mid = good + Math.round((bad - good) / 2 / step) * step;
+        if (mid === good || mid === bad) break;
+        if (holds(mid)) good = mid;
+        else bad = mid;
+      }
+      return good;
+    };
+    const most = Math.min(o.max, top);
+    const out = { min: was <= o.min ? was : holds(o.min) ? o.min : edge(was, o.min), max: was >= most ? was : holds(most) ? most : edge(was, most), step };
+    return out.min < out.max ? out : null;
+  };
+  if (k.kind === 'stepper') {
+    // A line (an over/under's) is an amount, far too long to walk a step at a time.
+    if (k.range[1] - k.range[0] > 60) return { ...(between({ min: k.range[0], max: k.range[1], step: k.step || 1 }) || { min: was, max: was }), say: null };
+    const max = far(Math.max(was, Math.min(k.range[1], top)), 1);
+    return { min: far(Math.min(was, k.range[0]), -1), max, say: max < k.range[1] ? say : null };
+  }
+  if (k.kind === 'segment' || k.kind === 'chips') {
+    const options = (k.options || []).filter(([v, , note]) => v === was || (note !== 'Coming' && holds(v)));
+    return { options, other: k.other && typeof was === 'number' ? between(k.other) : null, say: options.length < (k.options || []).length ? say : null };
+  }
+  return {};
+}
+
 /**
  * What a control can really be put to in this game, on this couch and with what's left of the season: a value somebody can reach is always a game that
  * works. Asked of our own check, never kept by hand, so a kind of game nobody's made yet is held too: each value set, fitted as a tap fits it, read back
@@ -2085,12 +2127,7 @@ function controlsFor(spec, id, pg) {
 function reachOf(spec, id, controlId, pg) {
   const k = controlsFor(spec, id, pg).find((x) => x.id === controlId);
   if (!k) return null;
-  const was = k.value;
-  const sense = senseFor(spec, pg)[`${id}.${controlId}`] || {};
-  const within = (v) => typeof v !== 'number' || v === was || v <= (sense.max ?? Infinity);
   const takes = (v) => {
-    if (v === was) return true;
-    if (!within(v)) return false;
     try {
       const next = fitToLimits(setControl(spec, id, controlId, v, pg), pg).spec;
       const back = controlsFor(next, id, pg).find((x) => x.id === controlId);
@@ -2099,40 +2136,23 @@ function reachOf(spec, id, controlId, pg) {
       return false;
     }
   };
-  /** The furthest it goes from where it is, a step at a time, never over a value that doesn't hold. */
-  const far = (to, by) => {
-    let at = was;
-    while (at !== to && takes(at + by)) at += by;
-    return at;
-  };
-  const say = sense.say ?? null;
-  if (k.kind === 'stepper') {
-    const top = Math.max(was, Math.min(k.range[1], sense.max ?? Infinity));
-    const max = far(top, 1);
-    return { min: far(Math.min(was, k.range[0]), -1), max, say: max < k.range[1] ? say : null };
-  }
-  if (k.kind === 'segment' || k.kind === 'chips') {
-    const options = (k.options || []).filter(([v, , note]) => v === was || (note !== 'Coming' && takes(v)));
-    let other = null;
-    if (k.other && typeof was === 'number') {
-      // An amount of your own: the most and the least that hold, found by halves (what our check holds an amount to is a line, not a list).
-      const step = k.other.step || 1;
-      const edge = (good, bad) => {
-        while (Math.abs(bad - good) > step) {
-          const mid = Math.round((good + bad) / 2 / step) * step;
-          if (mid === good || mid === bad) break;
-          if (takes(mid)) good = mid;
-          else bad = mid;
-        }
-        return good;
-      };
-      const top = Math.min(k.other.max, sense.max ?? Infinity);
-      other = { min: takes(k.other.min) ? k.other.min : edge(was, k.other.min), max: was >= top ? was : takes(top) ? top : edge(was, top), step };
-      if (other.min >= other.max) other = null;
+  return reachWith(k, takes, senseFor(spec, pg)[`${id}.${controlId}`] || {});
+}
+/** The same of one of a question's own controls. */
+function reachOfQuestion(spec, index, controlId, pg) {
+  const q = asks(spec)[index];
+  const k = q && questionControls(q, pg).find((x) => x.id === controlId);
+  if (!k) return null;
+  const takes = (v) => {
+    try {
+      const next = setQuestion(spec, index, controlId, v, pg);
+      const back = questionControls(asks(next)[index], pg).find((x) => x.id === controlId);
+      return !!back && back.value === v && check(next, pg).ok;
+    } catch {
+      return false;
     }
-    return { options, other, say: options.length < (k.options || []).length ? say : null };
-  }
-  return {};
+  };
+  return reachWith(k, takes, controlId === 'pick' && pg && isInt(pg.pool, 1) ? { max: Math.max(1, Math.floor(pg.pool / 2)), say: `${pg.pool} still in` } : {});
 }
 
 // ---------- reading a screen ----------
@@ -2319,5 +2339,5 @@ module.exports = {
   KIND, CATS, BASES, SPORT, ROWS, CHANGES, QUESTION_KINDS, QUESTION_CONTROLS,
   kindOf, expand, pageFacts, check, baseById, baseSpec, leftOut, galleryFor, playRow, changeStates, changeById, applyChange, dropChange, setControl, rowLine, homesOf, betOn, offBets, noSideBets,
   searchKnown, botsFit, couchOf, questionKindsFor, addQuestion, questionControls, setQuestion, askWords,
-  MAKE_IT, makeItFor, makeIt, limitsFor, fitToLimits, controlsFor, reachOf, MAX_BOTS, MOMENT_POINTS, ownQuestion, addOwnQuestion, OWN_ANSWERS, bankExample,
+  MAKE_IT, makeItFor, makeIt, limitsFor, fitToLimits, controlsFor, reachOf, reachOfQuestion, MAX_BOTS, MOMENT_POINTS, ownQuestion, addOwnQuestion, OWN_ANSWERS, bankExample,
 };

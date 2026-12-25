@@ -16,7 +16,7 @@
 - **One word where the drawing can't say which question it answers** (To win, Due). Nothing is explained in a line of text. No name is longer than three words, or four with the number in it.
 - **Six controls and no more**, chosen by the kind of value: a count (minus and plus), a choice (each way as a picture), an amount (the numbers), on or off (a switch), when (a place on the season's line), what it's worth (its own page: Scoring). Every one of the catalogue's 95 controls is one of them, and has
   its short name in `levers.tsx` `SAY`.
-- **It's never drawn for one game.** `cellsOf(spec)` reads the parts off the game's own spec; `leversOf` reads what can change, and to what, off `start-gallery`'s `changeStates`. So a kind nobody has made yet has a page. 29 kinds drawn, 172 parts opened in the walk.
+- **It's never drawn for one game.** `cellsOf(spec)` reads the parts off the game's own spec; `leversOf` reads what can change, and to what, off `start-gallery`'s `changeStates`. So a kind nobody has made yet has a page. 48 games and times drawn, 340 parts opened and every step of every count taken in the walk.
 - **What it could still have** (Extras) is on the page with how many, and only what the engine's own check takes for this game, couch and season.
 - **Set for good:** no arrow, and under "Already set" in its sheet. A padlock is only ever "due".
 
@@ -38,7 +38,7 @@
 ### Limits, scale and the other times it's opened (the user, 9:10 AM: "Making sure there are appropriate limits on controls where it matters. Things scale well. And the UI is generally polished.")
 
 - **Every value somebody can reach is a game that works.** `reachOf` (start-gallery) puts a control to each value, fits it as a tap would, reads it back and asks the game's own check; what doesn't hold isn't offered. `scripts/dev-test/control-limits.js`: 401 games on couches of 1 to 100, casts of 6 to 24
-  and 1 to 30 episodes, 34,715 values, none refused (it was 25 controls with a value nothing works at, for five of you alone). A kind nobody's made yet is held by the same check.
+  and 1 to 30 episodes, each question's own settings with them, 108,045 values, none refused (it was 25 controls with a value nothing works at, for five of you alone). A kind nobody's made yet is held by the same check.
 - **And makes sense** (`senseFor`): sides of two or more, traitors always outnumbered, a finale not everybody's in, a race somebody could finish, a call made before the finale while there are episodes to make it in.
 - **It says why only once it's stopped,** in a few words under the name: "14 for 5 of you", "5 of you", "3 left".
 - **What one tap moves on another control is lit for a moment.** A way to play tapped where it already is changes nothing (it used to put how many play back to one less than the team).
@@ -56,6 +56,17 @@ grandmother wanted C (one big picture, three steps, one button), which is what B
 - **A cover is drawn from the game** (`covers.tsx`), at three sizes, on tonight's colours or the show's picture. Whatever's picked, use them in Start a game too, so the two are one picker.
 - Opens on what anybody could answer (Touchdowns, "Who'll score?"; Who's going home), never on Draft.
 - The number beside All is how many fit one night. Twelve are drawn for each so far.
+
+## The parts that open on more than controls (`sheets.tsx`)
+
+- **The questions:** each with what it's worth; a tap opens it one page down (Back beside its name), with its own controls and Take it out. Another question: a picture for each kind this season can settle.
+- **The chips:** the amounts first, then the questions.
+- **How you win:** every way this game could be won, each drawn, the settings of the one it's on under them.
+- **Somebody's out** (a show's): Pick new, When short, At the merge, Out is out: only what this game takes. A sport's is its waivers.
+- **How long:** the usual ends drawn on the season's own line, and the last episode by one.
+- **Who's in:** how somebody new comes in, teams, a head start.
+- **Take it out:** whatever was put in (a captain, traitors, bounties, a price), last and quiet.
+- **One of many** (which of twenty moments a question counts): how it's set, and all of them under it once it's tapped.
 
 ## Building it, once it's picked
 

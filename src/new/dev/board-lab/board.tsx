@@ -430,9 +430,9 @@ function rest(s: Spec, se: Season, k: ReturnType<typeof kindOf>, sport: boolean,
     whole: true,
     art: (
       <div className="px-3.5 pb-3 pt-3">
-        <Line se={se} doubles={doubles} split={s.stages ? 8 : null} finals={r.playoffs ? Math.ceil(Math.log2(r.playoffs.teams)) : 0} meet={won ? 0 : (r.playoffs?.teams ?? 0)} open={!!r.race && !won} won={won} />
+        <Line se={se} to={typeof s.span?.to === "number" ? s.span.to : null} doubles={doubles} split={s.stages ? 8 : null} finals={r.playoffs ? Math.ceil(Math.log2(r.playoffs.teams)) : 0} meet={won ? 0 : (r.playoffs?.teams ?? 0)} open={!!r.race && !won} won={won} />
         <div className="mt-2.5 flex items-baseline justify-between">
-          <span className="flex items-center gap-0.5 text-row font-bold">{won ? `${PEOPLE[won].name} won` : r.race ? `Till someone hits ${r.race.to}` : r.playoffs ? `Top ${r.playoffs.teams} of you at the end` : `To the ${se.end}`}<Mark /></span>
+          <span className="flex items-center gap-0.5 text-row font-bold">{won ? `${PEOPLE[won].name} won` : r.race ? `Till someone hits ${r.race.to}` : r.playoffs ? `Top ${r.playoffs.teams} of you at the end` : typeof s.span?.to === "number" ? (s.span.to === se.next ? `This ${se.part}` : `To ${se.part} ${s.span.to}`) : has(s.span?.to) ? "To the merge" : `To the ${se.end}`}<Mark /></span>
           <span className="flex items-baseline gap-1 text-body-small font-semibold text-muted-foreground"><Num size={19}>{se.total}</Num>{se.part}s</span>
         </div>
       </div>

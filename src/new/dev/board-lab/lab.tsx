@@ -3,10 +3,10 @@
 // The board round's pictures, one a frame: ?f=<frame>. Shot by scripts/dev-test/board-lab.js. Drawing only: nothing here is kept or sent.
 import { useMemo, useState, type ReactNode } from "react";
 import { ChevronLeft, Lock, Plus, Snowflake, UserPlus } from "lucide-react";
-import { Board, cellsOf } from "./board";
+import { Board, cellsOf, Mark } from "./board";
 import * as C from "@/lib/game/start-gallery/index.js";
 import { FAR, GAMES, NFL, NFL_PG, nightDraft, SHOW, SHOW_PG, TONIGHT } from "./games";
-import { Levers, Toggle } from "./levers";
+import { Levers, optionOf, Toggle } from "./levers";
 import { More } from "./more";
 import { COUCH, Lab, Num, PEOPLE, TEAMS, You, type Who, type World } from "./kit";
 import { CardUp, Deck, Dial, Wall } from "./picker";
@@ -41,12 +41,15 @@ function Head({ world, name, sport, crowd }: { world: World; name: string; sport
   );
 }
 /** Everybody in it, you first: two rows of them at most, then how many more. */
-const People = ({ n, runs = "sam" }: { n: number; /** Whoever runs it. */ runs?: Who }) => {
+const People = ({ n, runs = "sam", onOpen, joins = "Ask first" }: { n: number; /** How somebody new comes in. */ joins?: string; /** Whoever runs it. */ runs?: Who; /** Who can come in, sides: its own sheet. */ onOpen?: () => void }) => {
   const shown = n > 11 ? 10 : n;
   const name = "min-w-0 max-w-full truncate text-detail font-semibold";
   return (
     <section className="mt-6">
-      <h2 className="type-section mb-2 flex items-baseline gap-2">Who’s in <Num size={22} className="text-muted-foreground">{n}</Num></h2>
+      <h2 className="type-section mb-2 flex items-baseline gap-2">
+        Who’s in <Num size={22} className="text-muted-foreground">{n}</Num>
+        {onOpen && <button type="button" data-cell="people" onClick={onOpen} className="nd-press -my-2 ml-auto flex min-h-11 items-center text-row font-bold not-italic normal-case tracking-normal [font-stretch:100%]">{joins}<Mark /></button>}
+      </h2>
       <div className="grid grid-cols-6 gap-x-1 gap-y-3 rounded-[4px] bg-card p-3 max-[359px]:grid-cols-5">
         {Array.from({ length: shown }, (_, i) => COUCH[i % COUCH.length]).map((w, i) => (
           <span key={i} className="flex min-w-0 flex-col items-center gap-1.5">
@@ -98,7 +101,7 @@ const Frozen = () => (
     <Toggle on name="Frozen for the season" />
   </div>
 );
-export function Settings({ world, id, open = null, live = false, state = "on" }: { world: World; id: string; open?: string | null; /** It can be tapped through. */ live?: boolean; state?: State }) {
+export function Settings({ world, id, open = null, live = false, state = "on", one = null }: { one?: number | "add" | null; world: World; id: string; open?: string | null; /** It can be tapped through. */ live?: boolean; state?: State }) {
   const g = [...GAMES, ...FAR].find((x) => x.id === id) ?? GAMES[0];
   const [spec, setSpec] = useState(() => g.spec());
   const [at, setAt] = useState(open);
@@ -122,7 +125,7 @@ export function Settings({ world, id, open = null, live = false, state = "on" }:
           {state === "asks" && <Asks />}
           {state === "frozen" && <Frozen />}
           {state === "loading" ? <Waiting /> : <Board cells={cells} open={at} still={still} onOpen={(x) => x !== "points" && setAt(x)} />}
-          <People n={g.crowd ?? COUCH.length} runs={state === "theirs" ? "mo" : "sam"} />
+          <People n={g.crowd ?? COUCH.length} runs={state === "theirs" ? "mo" : "sam"} joins={optionOf("join", "join", C.controlsFor(spec, "join", pg)[0]?.value ?? "ask", "Ask first")} onOpen={still || state === "loading" ? undefined : () => setAt("people")} />
           {!still && state !== "loading" && <More s={spec} pg={pg} onAdd={(ch) => change((s) => C.applyChange(s, ch, pg) as typeof spec)} />}
         </main>
       </div>
@@ -130,6 +133,7 @@ export function Settings({ world, id, open = null, live = false, state = "on" }:
         <div className={live ? "fixed inset-0 z-50" : "absolute inset-x-0 top-0 z-50 h-dvh"} onClick={(e) => { if ((e.target as HTMLElement).closest("[aria-label=Close]") || !(e.target as HTMLElement).closest("[role=dialog]")) setAt(null); }}>
           <Levers
             id={at}
+            at={one}
             s={spec}
             pg={pg}
             se={se}
@@ -206,6 +210,12 @@ export const FRAMES: Record<string, F> = {
   "open-out": ({ world }) => <Settings world={world} id="league" open="out" />,
   "open-lives": ({ world }) => <Settings world={world} id="lives" open="lives" />,
   "open-bank": ({ world }) => <Settings world={world} id="bank" open="asks" />,
+  "open-asks": ({ world }) => <Settings world={world} id="sheet" open="asks" />,
+  "open-ask-one": ({ world }) => <Settings world={world} id="sheet" open="asks" one={2} />,
+  "open-ask-add": ({ world }) => <Settings world={world} id="sheet" open="asks" one="add" />,
+  "open-people": ({ world }) => <Settings world={world} id="league" open="people" />,
+  "open-lock": ({ world }) => <Settings world={world} id="nfl" open="due" />,
+  "open-captain": ({ world }) => <Settings world={world} id="league" open="captain" />,
   "open-season": ({ world }) => <Settings world={world} id="league" open="season" />,
   "open-due": ({ world }) => <Settings world={world} id="league" open="due" />,
   "open-cap": ({ world }) => <Settings world={world} id="cap" open="cap" />,
