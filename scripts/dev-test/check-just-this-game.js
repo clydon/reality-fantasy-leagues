@@ -496,6 +496,9 @@ const check = (ok, what, got) => {
     const yes = await pushed(() => alex("POST", `/api/couches/${couch}/requests/${req.id}`, { letIn: true }));
     const hears = yes.to("lee");
     check(hears.length === 1 && JSON.stringify(hears[0]).includes(`/join/${own1}`) && !words(JSON.stringify(hears)).length, "she hears she's in, and it opens the same link", hears);
+    const bell = await lee("GET", "/api/me/notifications");
+    const told = (bell.json.notes ?? []).find((n) => n.act?.label === "Join");
+    check(told?.act.href === `/join/${own1}` && !words(bell.text).length, "and so does Join, on her bell: the game's own page isn't hers to open yet", bell.json.notes);
     const inNow = await lee("POST", "/api/games/join", { code: own1, action: "join", start: 6, team });
     check(inNow.status === 200 && (await off("lee")), "which lets her in, and not onto the couch", inNow.text);
     await rule("locked");

@@ -103,9 +103,10 @@ export async function askedOf(userId: string, rows: Row[], now = new Date()): Pr
       ...(r.outcome === "let-in" || r.outcome === "joined" ? { done: { said: "Let in", did: true } } : r.outcome === "withdrawn" ? { done: { said: "Taken back", did: false } } : r.outcome ? { done: { said: "Not let in", did: false } } : {}),
       ...(!r.outcome && r.runs && r.couch_id ? { needs: true, act: { do: "letIn" as const, couchId: r.couch_id, requestId: r.id, name: r.name } } : {}),
     }));
-  // Let in, and still to pick where you start: the game's own page has it.
+  // Let in, and still to pick where you start: the game's own page has it. Not for somebody who asked by its link from outside the couch: that page isn't theirs
+  // to open till they're in, so theirs goes back to the link (push-events.ts notifyLetIn; docs/PLAN-ways-in.md).
   for (const l of li)
-    put(letIns, l.id, (row) => ({ ...named(l.decided_by, l.name), ...(l.plays ? { done: { said: "You’re in", did: true } } : { needs: true, act: { do: "go" as const, label: "Join", href: row.season_id ? `/show/${row.season_id}/game/${l.league_id}` : row.link } }) }));
+    put(letIns, l.id, (row) => ({ ...named(l.decided_by, l.name), ...(l.plays ? { done: { said: "You’re in", did: true } } : { needs: true, act: { do: "go" as const, label: "Join", href: row.season_id && !/^\/join\//.test(row.link ?? "") ? `/show/${row.season_id}/game/${l.league_id}` : row.link } }) }));
   for (const p of pl) {
     const open = !p.cancelled_at && new Date(p.starts_at).getTime() + NIGHT_MS > now.getTime();
     put(plans, p.id, () => ({
