@@ -335,6 +335,11 @@ const STEPS = {
     const p = await phone("riley", size);
     await p.go(`/show/${F.week.season}/game/${F.week.id}`);
     await p.tap(MENU);
+    if (BEFORE) {
+      await p.page.waitForSelector("[data-send-code]");
+      await p.shot("send-it");
+      return p.close();
+    }
     await p.page.waitForSelector("[data-send-it] [data-send-code]");
     await p.shot("send-just-the-picks");
     const code = await p.text("[data-send-code]");
@@ -352,8 +357,9 @@ const STEPS = {
 
   /** Dad opens the link to the week's picks: no account, never been here. */
   async link(F, size) {
-    const code = "DADPKS";
-    await rows("INSERT INTO game_invites (code, league_id, created_by) SELECT $1, $2, id FROM \"user\" WHERE username = 'zt_nd_riley' ON CONFLICT DO NOTHING", [code, F.week.id]);
+    // (Before there was one, the couch's own with the game on it.)
+    const code = BEFORE ? `${F.code}?game=${F.week.id}` : "DADPKS";
+    if (!BEFORE) await rows("INSERT INTO game_invites (code, league_id, created_by) SELECT $1, $2, id FROM \"user\" WHERE username = 'zt_nd_riley' ON CONFLICT DO NOTHING", [code, F.week.id]);
     const p = await phone("dad", size, { user: null });
     await p.go(`/join/${code}`);
     await p.page.waitForSelector("[data-game-invite]:not([data-game-invite=loading])");
@@ -375,7 +381,7 @@ const STEPS = {
     ok(p.at().endsWith(`/game/${F.week.id}`), "straight into the picks", p.at());
     await p.shot("dads-picks");
     await says(p, "his picks", OTHER);
-    const [seat] = await rows("SELECT u.id, m.invited_by, (SELECT username FROM \"user\" h WHERE h.id = m.invited_by) AS by, (SELECT count(*)::int FROM couch_members c WHERE c.user_id = u.id) AS couches FROM league_memberships m JOIN \"user\" u ON u.id = m.user_id WHERE m.league_id = $1 AND u.name = 'Dad'", [F.week.id]);
+    const [seat] = BEFORE ? [] : await rows("SELECT u.id, m.invited_by, (SELECT username FROM \"user\" h WHERE h.id = m.invited_by) AS by, (SELECT count(*)::int FROM couch_members c WHERE c.user_id = u.id) AS couches FROM league_memberships m JOIN \"user\" u ON u.id = m.user_id WHERE m.league_id = $1 AND u.name = 'Dad'", [F.week.id]);
     ok(seat?.by === "zt_nd_riley" && seat.couches === 0, "he's in, by Riley's link, and on nobody's couch", JSON.stringify(seat));
     await p.page.locator("[data-slate-pick]").first().click();
     await p.page.waitForTimeout(1500);
