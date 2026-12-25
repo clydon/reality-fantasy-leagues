@@ -4,7 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { interopDefault: true, alias: { "@": path.join(__dirname, "..", "src") } });
-const { shares, named, stopsShort, tallOf, underOf, underDoor, marksIn, bandsIn } = jiti("../src/new/hub/channels/shares.ts");
+const { shares, named, stopsShort, tallOf, underOf, underDoor, marksIn, bandsIn, bandName } = jiti("../src/new/hub/channels/shares.ts");
 
 const phone = (w, h, notch = 0) => ({ w, h, notch });
 /** A show's channel: `under`: what's under the line that says how it stands. */
@@ -26,6 +26,18 @@ test("on a phone with the height for it, a name is the size it always was", () =
     assert.equal(named(TEAMS[0], p).max, 64);
   }
   assert.equal(shares("show", phone(390, 844)).name, 88);
+});
+
+test("a team's name on its half of a band is whole on every phone, and never too small to read", () => {
+  for (const p of PHONES)
+    for (const name of ["Jets", "Eagles", "Commanders", "Buccaneers", "Timberwolves", "Diamondbacks", "Trail Blazers", "Golden Knights"]) {
+      const px = bandName(name, p);
+      assert.ok(px >= 11 && px <= 24, `${name} at ${p.w}: ${px} px`);
+      assert.ok(name.length * 0.47 * px <= (p.w - 32 - 128) / 2, `${name} at ${p.w}: past its half`);
+    }
+  // At the user's own width, and on a small phone.
+  assert.deepEqual(["Texans", "Commanders"].map((n) => bandName(n, phone(412, 760))), [24, 24]);
+  assert.deepEqual(["Texans", "Commanders"].map((n) => bandName(n, phone(360, 640))), [24, 21]);
 });
 
 test("whatever the phone, the name and what's said, its button stands clear of the words", () => {
