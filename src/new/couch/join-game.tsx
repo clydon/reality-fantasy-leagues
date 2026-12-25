@@ -556,9 +556,10 @@ export function JoinStart({ door, game, inPlace, onJoined, noPlaying = false, la
 
 /** Join a game from a place that isn't a sheet already (Tonight, the couch's page, the invite page, a league's games): the same part. */
 export function JoinGameSheet({ door, game, onOpenChange }: { door: Door; game: JoinGame | null; onOpenChange: (o: boolean) => void }) {
+  // (Over a game's own link, who's playing is on the page behind, with the faces it was sent: nobody here knows theirs otherwise.)
   return (
     <Sheet open={!!game} onOpenChange={onOpenChange} title={game ? `Join ${game.sport ? joinName(game) : game.name}` : "Join"}>
-      {game && <JoinStart key={game.leagueId} door={door} game={game} onJoined={() => onOpenChange(false)} lateFrom={game.lateFrom ?? null} />}
+      {game && <JoinStart key={game.leagueId} door={door} game={game} noPlaying={typeof door !== "string"} onJoined={() => onOpenChange(false)} lateFrom={game.lateFrom ?? null} />}
     </Sheet>
   );
 }
