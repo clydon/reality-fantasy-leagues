@@ -122,6 +122,9 @@ function Asks({ mid, item, sides, league, face }: Asking) {
 /** Your own answer, before everyone's is shown. */
 const yours = (mid: Midgame) => (mid.up?.mine ? [{ who: mid.meId, name: "You", userId: mid.meId, you: true, bot: false, answer: mid.up.mine, bet: mid.bet }] : []);
 
+/** Yours, for three seconds more. */
+export const toChange = (answers: number) => (answers > 2 ? "Tap another to change it" : "Tap the other one to change it");
+
 /** Tapped with no signal, on its plate; in Calls it's "Waiting to send" till it's in. */
 const KEPT = "No signal. It\u2019ll count";
 
@@ -157,7 +160,7 @@ function Under({ mid }: { mid: Midgame }) {
       </div>
     );
   }
-  const said = phase === "kept" ? KEPT : phase === "mine" ? "Tap the other one to change it" : phase === "ask" ? mid.ahead : null;
+  const said = phase === "kept" ? KEPT : phase === "mine" ? toChange(item?.view.answers.length ?? 2) : phase === "ask" ? mid.ahead : null;
   return said ? <small className="type-small mt-2 block text-muted-foreground">{said}</small> : null;
 }
 
@@ -520,7 +523,7 @@ function RowAsks({ mid, item, sides, league, onCard }: { mid: Midgame; item: Mid
   const bets = mid.bet != null;
   // With what each wins beside it there's less room: "rush yards" for "rushing yards".
   const lead = bets ? v.lead.replace(/ (rush|pass)ing yards/, " $1 yards").replace("receiving yards", "rec. yards") : v.lead;
-  const over = phase === "kept" ? KEPT : phase === "mine" ? (bets ? "Or tap the other one" : "Tap the other one to change it") : phase === "ask" && out ? out : item.by ? `${item.by.name}'s call` : named && phase === "ask" && v.short.length > 24 ? null : lead.replace(", both teams together", "");
+  const over = phase === "kept" ? KEPT : phase === "mine" ? (bets ? "Or tap the other one" : toChange(v.answers.length)) : phase === "ask" && out ? out : item.by ? `${item.by.name}'s call` : named && phase === "ask" && v.short.length > 24 ? null : lead.replace(", both teams together", "");
   const alone = (named && !item.by && phase !== "ask") || (bets && phase === "said" && others.length > 0);
   /** Two of them, each with their answer, where that fits whole; else how many on each. */
   const told = others.map((x) => `${x.name}${x.late ? ", late" : ""}: ${labelOf(x.answer).replace(/^(Yes|No)$/, (y) => y.toLowerCase())}`);

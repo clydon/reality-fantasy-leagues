@@ -281,7 +281,8 @@ export function Climb({ v, s, league, mine = null, tall = false }: { v: CallView
   if (!t) return null;
   const now = s.now ?? t.from;
   const share = Math.max(0, Math.min(1, now / t.to));
-  const then = Math.max(0, Math.min(1, t.from / t.to));
+  // A play taken back since (December 24: a catch, 8 yards and then 3) leaves less than was there as it was asked: never drawn past where it stands.
+  const then = Math.max(0, Math.min(share, t.from / t.to));
   const reached = s.answer === "yes";
   const done = !!s.answer;
   return (

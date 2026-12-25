@@ -150,6 +150,8 @@ export function CallCard(p: {
   if (pending !== undefined && !busy && saidMine === pending) setPending(undefined);
 
   const state = right ? "settled" : off ? "off" : open ? "open" : "locked";
+  // Before you're in it its answers aren't yours to read, only who's there: a tap that answers is what puts anybody in, so that's how many.
+  const answered = view?.answered ?? c?.faces.length ?? 0;
   // Everyone else who's answered (the delete's question says so).
   const others = Math.max(0, (view?.answered ?? 0) - (mine ? 1 : 0));
   const remove = async () => {
@@ -193,7 +195,7 @@ export function CallCard(p: {
       : open
         ? kept
           ? "Waiting to send"
-          : `${view?.answered ?? 0} in · ${mine ? "change it until it closes" : "one tap"}`
+          : `${answered} in · ${mine ? "change it until it closes" : "one tap"}`
         : closedNow && !mine
           ? "Calls closed: it's under way"
           : `Locked · ${mine ? `you said ${labelOf(mine)}, ` : ""}waiting for it to play out`;

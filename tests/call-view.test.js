@@ -11,6 +11,9 @@ const W = jiti("../src/lib/sports/window.ts");
 const F = jiti("../src/lib/sports/final.ts");
 const { makeWords } = jiti("../src/lib/sports/make-game.ts");
 const { sportOf } = jiti("../src/lib/sports/index.ts");
+const React = (globalThis.React = require("react"));
+const { renderToStaticMarkup } = require("react-dom/server");
+const { Climb } = require("jiti")(__filename, { interopDefault: true, jsx: true, alias: { "@": path.join(__dirname, "..", "src"), "@db": path.join(__dirname, "..", "db") } })("../src/new/sports/midgame/parts.tsx");
 
 const sport = sportOf("football/nfl");
 const games = ["nfl-401872958.json", "nfl-401873017.json", "nfl-401873105.json"].map((f) => {
@@ -90,6 +93,28 @@ test("a number: the whole game's, a yes the moment it's there, though a loss tak
   const end = V.standingOf(short, plays, false);
   assert.equal(end.answer, "no", "the half's own end settles it, not the 3rd quarter's kickoff");
   assert.equal(V.resultOf(V.viewOf(short, Date.parse(plays[1].at), plays, sides), short, end, sides, "yes").what, "Williams got to 61, 19 short");
+});
+
+test("a play taken back since it was asked: the words and the climb say what's left of it", () => {
+  n = 0;
+  const run = (yds) => play({ deltas: { 7: { RYDS: yds } } });
+  const plays = [run(3), run(5), run(0)];
+  const m = make("yes", { from: after(plays[1]), to: { kind: "period", period: 2 }, asks: { kind: "total", of: "espn:7", stat: "RYDS", to: 20 } }, { ofName: "Williams" });
+  assert.equal(V.viewOf(m, Date.parse(plays[1].at), plays, sides).lead, "Williams has 8 rushing yards");
+  // The league looks again: the second run never counted.
+  const since = plays.map((p, i) => (i === 1 ? { ...p, deltas: {} } : p));
+  const v = V.viewOf(m, Date.parse(plays[1].at), since, sides);
+  assert.deepEqual([v.lead, v.track.from, V.standingOf(m, since, false).now], ["Williams has 3 rushing yards", 3, 3]);
+  // A phone that has kept the words from when it asked: the bar's quiet part (what was there then) stops at where it stands now.
+  const old = V.viewOf(m, Date.parse(plays[1].at), plays, sides);
+  const bar = renderToStaticMarkup(React.createElement(Climb, { v: old, s: V.standingOf(m, since, false), league: "football/nfl" }));
+  assert.match(bar, /scaleX\(0\.15\)/);
+  assert.match(bar, /width:15%/);
+  assert.doesNotMatch(bar, /width:40%/);
+  // As it was before anything was taken back: 8 of 20, then 11 of 20 with the quiet part still 8.
+  const on = renderToStaticMarkup(React.createElement(Climb, { v: old, s: V.standingOf(m, [...plays, run(3)], false), league: "football/nfl" }));
+  assert.match(on, /scaleX\(0\.55\)/);
+  assert.match(on, /width:40%/);
 });
 
 test("a drive: scored, or over at the punt; the other side scoring on it is a no", () => {
