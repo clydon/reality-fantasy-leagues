@@ -39,7 +39,7 @@ test("one ask for everybody, a few seconds old; off, away or full, there are non
 
 test("the desk: our key and what it may ask, how much of the day's gone, and what's said when it can't be had", async (t) => {
   const got = [];
-  let answer = [200, { on: true, set: true, lobbies: [], trouble: [], day: { spent: { req: 30, rows: 80, ms: 1 }, share: { req: 100, rows: 100, ms: 100 } } }];
+  let answer = [200, { on: true, set: true, lobbies: [], trouble: [], used: 80 }];
   const app = http.createServer((q, r) => {
     let body = "";
     q.on("data", (d) => (body += d)).on("end", () => (got.push([q.method, q.url, q.headers.authorization, JSON.parse(body)]), r.writeHead(answer[0]), r.end(JSON.stringify(answer[1]))));
@@ -55,11 +55,33 @@ test("the desk: our key and what it may ask, how much of the day's gone, and wha
   const d = await lobbiesDesk({ do: "switch", on: true });
   assert.deepEqual(got[0], ["POST", "/desk", "Bearer the-key", { do: "switch", on: true }]);
   assert.equal(d.used, 80);
-  assert.equal(d.day, undefined);
   answer = [403, {}];
   await assert.rejects(lobbiesDesk({ do: "look" }), /key/);
   answer = [500, {}];
   await assert.rejects(lobbiesDesk({ do: "look" }), /aren't answering/);
   assert.deepEqual(askOf({ do: "shut", id: "abc123", more: 1 }), { do: "shut", id: "abc123" });
   for (const x of [null, {}, { do: "switch" }, { do: "shut" }, { do: "shut", id: "../x" }, { do: "look" }, { do: "undo", id: 7 }]) assert.equal(askOf(x), null);
+});
+
+test("how much of the day is gone: known from 70 up, only ever goes up in a day, and the log's told once at 70 and once at 90", async (t) => {
+  const switched = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "gys-used-")), "rooms-on");
+  fs.writeFileSync(switched, "");
+  let says = { on: true, games: {} };
+  const app = http.createServer((q, r) => r.end(JSON.stringify(says)));
+  await new Promise((y) => app.listen(0, y));
+  t.after(() => app.close());
+  Object.assign(process.env, { ROOMS_URL: `http://localhost:${app.address().port}`, ROOMS_ON_FILE: switched });
+  const jiti = require("jiti")(__filename, { moduleCache: false, alias: { "@": path.join(__dirname, "..", "src") } });
+  const { lobbiesNow, lobbiesUsed } = jiti("../src/lib/server/lobbies.ts");
+  const warned = t.mock.method(console, "warn", () => {});
+  const seen = [];
+  let now = Date.now();
+  for (const x of [{}, { used: "80" }, { used: 71 }, { used: 74 }, { used: 73 }, { used: 91 }, { full: true }]) {
+    says = { on: true, games: {}, ...x };
+    await lobbiesNow((now += 120_000));
+    await new Promise((r) => setTimeout(r, 60));
+    seen.push(lobbiesUsed());
+  }
+  assert.deepEqual(seen, [null, null, 71, 74, 74, 91, 100]);
+  assert.deepEqual(warned.mock.calls.flatMap((c) => /^\[lobbies\] (\d+)%/.exec(c.arguments[0])?.[1] ?? []), ["70", "90", "100"]);
 });
