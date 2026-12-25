@@ -177,8 +177,9 @@ export interface StartOptions {
    *  show's game is at your own pace unless they say otherwise (the user, 2026-11-13); a sport's is live (sports are live). A start
    *  with a phase runs live or strict (startGame and startFromSpec refuse own pace there, for now). `exclusive`: the one a sheet
    *  starts on for a game whose castaways are one team's each (a draft that isn't shared): live, where the rest are at your own
-   *  pace (the user, 2026-11-14, BACKLOG 68). At its own pace such a game takes nobody new once its draft starts and its waivers
-   *  wait for everyone to reach the same episode (sync points 1 and 2), so it's a choice there, not what a sheet starts on.
+   *  pace (the user, 2026-11-14, BACKLOG 68). At its own pace such a game is drafted together and takes nobody new once its draft
+   *  starts (sync point 1; the second, its waivers waiting for everybody to reach the same episode, went for a show on 2026-12-25), so
+   *  it's a choice there, not what a sheet starts on.
    *  `alone`: the one a sheet starts on for a game played alone or only with computer players, over both (null: as the others): a
    *  sport's is at your own pace (docs/PLAN-sports-ready.md step 2.6, part c: Claude's call, reversible; live for a league of
    *  people, own one tap away). */

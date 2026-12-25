@@ -79,6 +79,29 @@ lineup or a pick, never a replacement; `waiver-pushes.js`, `backstage.ts`, `card
   taps first; and anybody tapping anything in any order for 120 made-up seasons leaves nobody on two teams, nobody short, nothing waiting that shouldn't be.
 - **The week's own tests** (`waivers.test.js` and the rest) play on small show leagues, which have no weeks now: `tests/helpers/keeps-weeks.js` has them keep theirs, as a sport's do.
 
+## Slice 4: one of a kind, at your own pace (Dec 25)
+
+**You both get them.** The people you drafted are yours alone; somebody new can be on two teams. So a pick is yours there and then, and nobody waits for anybody: "Wait for everyone else before watching more episodes" is gone.
+
+- **The rule** is `MidSeasonLogic.bothGet`: a show's one-of-a-kind game at your own pace. Whoever another team drafted and still has can't be picked; anybody a friend picked as somebody new can. A move is made at your own episode and counts from your next, as in
+  slice 2, and moving on fills what you left empty.
+- **What a friend ahead of you did is never said.** The faces come from your own copy at your own episode, so "Mo has them" is only there for a pick made at an episode you've watched; one made later says nothing till you get there.
+- **Finding out** is the two faces on the one photo, and under the headline "Mo picked Kilby too. You each get all Kilby's points." On your team a friend's face stands on whoever you share, and Replacements has "On Mo's team too".
+- **A running game** whose weeks ran on the season as it finished (BACKLOG 130) has the moves past where each person is taken back the first time anything's saved in it, as slice 2's did, so they choose as they get there.
+- **Proof.** `tests/as-you-go-both.test.js`: sixty made-up seasons, everybody at their own speed: no point anybody's already played for moves, nobody drafted is ever on two teams, and nobody's told of a pick past where they are.
+
+## Slice 5: the merge (Dec 25)
+
+**Everybody fills their team up as they've seen the merge's first episode: one sheet, every empty place in it.** It isn't a window. It's the same pick with more than one place: the button says "Fill your team up", and the sheet "3 of yours are out. Pick 3 new people" (two of
+them by name), your team with the gaps in it and the faces under it. A tap fills the first gap, then the next.
+
+- **The rule** is `AsYouGoLogic.fills`: the episode after which a game that waits for a phase fills everybody up, whoever's gone since the game began. Before it nothing's owed, and the game's page says "You fill your team up at the merge", in the show's own words for
+  it. After it, by the game's own rule: "out is out" unless it's set otherwise.
+- **One of a kind, live,** it goes in turn, whoever's behind first, a place each before anybody's second. Shared, or at your own pace, it's there and then.
+- **Forget,** and the best one free comes into every place, as any other week. It used to leave the place empty for the rest of the season.
+- **Swaps** a game had in that window are there in the same turn and not again ("once").
+- **An older game set to "in set windows"** without a phase replaces everybody after an episode that would have opened one. Start a game doesn't offer it any more.
+
 ## Settled
 
 1. **Swaps** go in: the same write with somebody who's still in, counted from your own last one.
