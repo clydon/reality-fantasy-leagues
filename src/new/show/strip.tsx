@@ -586,7 +586,7 @@ function ToDo({ s, go }: { s: StripState; go: () => void }) {
                 ))}
               </span>
             )}
-            <Btn tone="must" wide data-todo-go className="min-w-0 flex-1" onClick={go}>
+            <Btn tone="must" wide data-todo-go className="min-w-0 flex-1 text-balance" onClick={go}>
               {unbroken(verb)}
             </Btn>
           </div>
