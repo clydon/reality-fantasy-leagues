@@ -7,6 +7,7 @@
 
 import type { BotLevel } from "./computer-players";
 import type { SetKey } from "./scoring-worth";
+import { endOf, startOf } from "./spans";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- a spec is read loosely here, as the catalogue does */
 export type Spec = any;
@@ -233,9 +234,6 @@ const has = (v: unknown): v is Record<string, any> => !!v && typeof v === "objec
 export const kindOf = (s: Spec): "draft" | "pick" | "asks" | "card" | "squares" | "stages" =>
   Array.isArray(s.stages) ? "stages" : s.get?.by === "draft" ? "draft" : s.get?.by === "pick" ? "pick" : s.get?.by === "card" ? "card" : s.get?.by === "squares" ? "squares" : "asks";
 
-/** Where it starts and its last, as numbers; null while a stage of the season says, or it runs to the end. */
-export const startOf = (s: Spec): number | null => (typeof s.span?.from === "number" ? s.span.from : typeof s.span?.from?.at === "number" ? s.span.from.at : s.span?.from ? null : 1);
-export const endOf = (s: Spec): number | null => (typeof s.span?.to === "number" ? s.span.to : typeof s.span?.to?.at === "number" ? s.span.to.at : null);
 /** A game of one episode, or one game. */
 const once = (s: Spec) => startOf(s) !== null && startOf(s) === endOf(s);
 const cap = (w: string) => (w ? w[0].toUpperCase() + w.slice(1) : w);

@@ -2,7 +2,7 @@
 
 // A game's settings on the phone: the read, what's been tapped on it and isn't in yet, and what happens once it is (saving.ts). `b` is the game as whoever's looking should see it: what the
 // server last said with their own taps on it.
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { backstage, boardKey, gameAdmin, useGameBoard, type GameBoard } from "../data";
 import { lastOfEach } from "@/lib/game/game-taps";
@@ -22,10 +22,6 @@ const rereads = (client: QueryClient, key: readonly unknown[]) => {
   const stale = () => client.invalidateQueries({ queryKey: ["new-design"], refetchType: "none", predicate: (x) => x.queryKey[1] !== key[1] });
   return { stale, after: async () => { void stale(); await client.refetchQueries({ queryKey: key }); } };
 };
-export function useAfterBoard(seasonId: string, couchId: string | null, leagueId: string | null) {
-  const client = useQueryClient();
-  return useCallback(() => rereads(client, boardKey(seasonId, couchId, leagueId)).after(), [client, seasonId, couchId, leagueId]);
-}
 
 export function useBoard(seasonId: string, couchId: string, leagueId: string) {
   const client = useQueryClient();

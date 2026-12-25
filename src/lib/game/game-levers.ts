@@ -1,7 +1,8 @@
 import type * as Catalogue from "./start-gallery/index.js";
 import type { Control, PageFacts } from "./start-gallery/index.js";
-import { startOf, winOf, type Cell, type CellId, type Draw, type Spec } from "./game-board";
+import { winOf, type Cell, type CellId, type Draw, type Spec } from "./game-board";
 import { isOpen, type BoardRun, type Open } from "./game-taps";
+import { startOf } from "./spans";
 
 // What changes a part of a game's block (game-board.ts), in words: which of the catalogue's changes each part opens, and the short name of every control and every choice in it
 // (docs/design-round/game-board-shape.md). The catalogue (start-gallery) says what can be set and to what; this only says it in three words at most, in the show's own words for an

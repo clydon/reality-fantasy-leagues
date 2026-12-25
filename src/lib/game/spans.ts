@@ -29,6 +29,11 @@ export interface PartWord {
   plural: string;
 }
 
+/** Where a game starts and its last, as its spec has them (`span`): numbers; null while a stage of the season says, or it runs to the end. */
+const edgeAt = (v: unknown): number | null => (typeof v === "number" ? v : typeof (v as { at?: unknown } | null | undefined)?.at === "number" ? (v as { at: number }).at : null);
+export const startOf = (s: { span?: { from?: unknown } | null }): number | null => (s.span?.from == null ? 1 : edgeAt(s.span.from));
+export const endOf = (s: { span?: { to?: unknown } | null }): number | null => edgeAt(s.span?.to);
+
 const cap = (s: string) => s.replace(/^./, (c) => c.toUpperCase());
 const sameTeams = (a: SpanEpisode["teams"], b: SpanEpisode["teams"]) =>
   !!a && !!b && a.length >= 2 && a.map((t) => t.id).sort().join("|") === b.map((t) => t.id).sort().join("|");

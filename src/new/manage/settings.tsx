@@ -20,11 +20,13 @@ import { Btn, BtnLink } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { Advanced, PartSheet } from "./board/part-sheet";
-import { BoardView, FrozenRow, TopRow, Waiting } from "./board/view";
+import { Waiting } from "./board/head";
+import { BoardView, FrozenRow, TopRow } from "./board/view";
 import { useGameSettingsPage } from "./settings-page";
 import { toReplace } from "./jobs";
 import { useLeave } from "./leave";
-import { actsOn, BotSheet, PersonSheet } from "./person";
+import { NameSheet } from "./name";
+import { actsOn, BotSheet, InviteSheet, PersonSheet } from "./person";
 import { usePoints } from "./points";
 import { NewMomentsSheet } from "./twists";
 import { useBoard, type BoardOf } from "./use-board";
@@ -35,7 +37,10 @@ const ROWS: Record<string, string> = { starts: "span.from" };
 /** Where a link's `line` lands: the part it was about on the page before this one. */
 const LINES: Record<string, Open> = { pace: "due", lock: "due", lineup: "team", team: "team", questions: "asks", joining: "people", length: "season", waivers: "week", moments: "twists" };
 
-export function GameSettingsBody({ seasonId, couchId, leagueId, called, line, onInvite }: { seasonId: string; couchId: string; leagueId: string; /** The game's name, as its page says it. */ called: string; line: string | null; onInvite?: () => void }) {
+/** What the head opens: somebody asked in, or another name. */
+export type HeadSheet = "invite" | "name" | null;
+
+export function GameSettingsBody({ seasonId, couchId, leagueId, called, line, sheet, onSheet, onInvite }: { seasonId: string; couchId: string; leagueId: string; /** The game's name, as its page says it. */ called: string; line: string | null; sheet: HeadSheet; onSheet: (s: HeadSheet) => void; onInvite?: () => void }) {
   const board = useBoard(seasonId, couchId, leagueId);
   const { q, b: g, saver, failed, after, undo } = board;
   const nav = useNav();
@@ -113,6 +118,8 @@ export function GameSettingsBody({ seasonId, couchId, leagueId, called, line, on
       )}
       {at === "twists" && g.moments && <NewMomentsSheet seasonId={seasonId} couchId={couchId} leagueId={leagueId} m={g.moments} part={g.season.part} can={runs && !g.frozen && g.is !== "over"} after={after} undo={undo} onClose={() => setAt(null)} />}
       {person && (person.bot ? <BotSheet p={people} s={person} /> : <PersonSheet p={people} s={person} />)}
+      {sheet === "invite" && <InviteSheet couchId={couchId} leagueId={leagueId} name={called} onClose={() => onSheet(null)} />}
+      {sheet === "name" && <NameSheet leagueId={g.id} name={g.name} after={after} onClose={() => onSheet(null)} />}
     </BoardView>
   );
 }

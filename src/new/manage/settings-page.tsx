@@ -7,9 +7,8 @@
 // A link opens it: ?page=game-settings&game=<league id>, and &line=<pace | lock | lineup | team | questions | joining | length | waivers | moments> with that open.
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { endOf, startOf } from "@/lib/game/game-board";
 import { builtName, sportsTitle } from "@/lib/sports/game-title";
-import { kindOf } from "@/lib/game/spans";
+import { endOf, kindOf, startOf } from "@/lib/game/spans";
 import { DidntLoad } from "../couch/people-table";
 import { useGameBoard, type GameBoard } from "../data";
 import { later, type Wait } from "../later";
@@ -19,10 +18,8 @@ import { PushedPage, usePushedPage } from "../ui/page";
 import { EmptyState } from "../ui/parts";
 import { ShowArt } from "../ui/show-bar";
 import { kickerOf } from "../ui/title-card";
-import { Head, Waiting } from "./board/view";
-import { NameSheet } from "./name";
-import { InviteSheet } from "./person";
-import { useAfterBoard } from "./use-board";
+import { Head, Waiting } from "./board/head";
+import type { HeadSheet } from "./settings";
 
 /** The page that holds one game's settings, pushed over wherever it's opened from. */
 export const useGameSettingsPage = () => usePushedPage("game-settings", ["game", "from", "line"]);
@@ -41,8 +38,7 @@ export function GameSettingsPage({ seasonId, show }: { seasonId: string; show: S
   const from = params.get("from");
   const couchId = show.couch?.id ?? null;
   const q = useGameBoard(seasonId, couchId, id, page.open);
-  const [sheet, setSheet] = useState<"invite" | "name" | null>(null);
-  const after = useAfterBoard(seasonId, couchId, id);
+  const [sheet, setSheet] = useState<HeadSheet>(null);
   const g = q.data;
   const h = show.header;
   const league = h?.sportsLeague ?? null;
@@ -77,11 +73,9 @@ export function GameSettingsPage({ seasonId, show }: { seasonId: string; show: S
         ) : !g || !id || !couchId ? (
           <Waiting />
         ) : (
-          <Body key={id} seasonId={seasonId} couchId={couchId} leagueId={id} called={called} line={params.get("line")} onInvite={takesPeople(g) ? () => setSheet("invite") : undefined} />
+          <Body key={id} seasonId={seasonId} couchId={couchId} leagueId={id} called={called} line={params.get("line")} sheet={sheet} onSheet={setSheet} onInvite={takesPeople(g) ? () => setSheet("invite") : undefined} />
         )}
       </main>
-      {sheet === "invite" && id && couchId && <InviteSheet couchId={couchId} leagueId={id} name={called} onClose={() => setSheet(null)} />}
-      {sheet === "name" && g && <NameSheet leagueId={g.id} name={g.name} after={after} onClose={() => setSheet(null)} />}
     </PushedPage>
   );
 }
