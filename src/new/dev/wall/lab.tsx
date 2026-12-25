@@ -8,9 +8,10 @@
 //   &words=sure|choice|none|away|wait   what our describer said to words that were typed
 import { useEffect, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BASES } from "@/lib/game/start-gallery/index.js";
+import { baseById, BASES, baseSpec, pageFacts } from "@/lib/game/start-gallery/index.js";
 import { SPORT_BASES } from "@/lib/game/start-gallery/sports.js";
 import { KIND_ORDER } from "@/lib/game/start-gallery/wall.js";
+import { jobKey, setJob } from "../../couch/gallery-bold/ai-jobs";
 import { openStartGame, StartGameSheets } from "../../couch/start-game";
 import type { CoverWorld } from "../../covers/cast";
 import { Cover, COVER_H, type CoverSize } from "../../covers/cover";
@@ -50,6 +51,20 @@ function stand(w: World, match: Match | null) {
   };
 }
 const FACES = ["fox", "bear", "rabbit", "panda", "owl", "tiger-face", "frog", "koala", "lion", "monkey-face", "penguin", "mouse-face"];
+/** What our describer said to somebody's words, as each of its answers is. */
+function said(w: World, how: string) {
+  const pg = pageFacts(w.wizard.wizard!.page, {});
+  const spec = (id: string) => baseSpec(baseById(id)!, { from: w.wizard.from, to: null }, pg);
+  const job = { seasonId: w.seasonId, couchId: w.couchId, words: "pick two people each week, you lose if one goes home, and extra if somebody cries", started: Date.now(), ask: "lab" };
+  const heard = { problems: [], waits: [], said: [], assumed: [], notes: [], botSummary: "", offers: { bots: null, moments: [] as { label: string }[] }, set: [] };
+  const option = (id: string) => ({ base: id, name: baseById(id)!.name, plain: baseById(id)!.plain, state: "plays", spec: spec(id) });
+  const result = {
+    sure: { ...heard, state: "ok", spec: spec("lives"), name: "Last one standing", describe: { short: { title: "Last one standing", line: "" } }, ask: [{ question: "Count crying?", part: "newMoment", moment: { label: "Cries" }, options: [] }], cantYet: [{ what: "extra if somebody cries", why: "Nobody looks for that on this show yet." }], offers: { bots: null, moments: [{ label: "Cries" }] } },
+    choice: { ...heard, state: "choice", spec: null, ask: [], cantYet: [], choices: ["pool", "lives", "norepeat"].map(option) },
+    none: { state: "none", why: "" },
+  }[how];
+  setJob(jobKey(w.seasonId), { ...job, ...(how === "wait" ? { state: "wait" } : how === "away" ? { state: "error", error: { status: 503, message: "" } } : how === "used" ? { state: "error", error: { status: 429, message: "" } } : { state: "done", result: { id: "lab", result, seconds: 1, left: 3 } }) } as never);
+}
 /** The same season with another couch on it: as many people as asked for, the check's own page told so. */
 function resized(w: World, n: number): World {
   const home = structuredClone(w.home);
@@ -110,7 +125,8 @@ export function Lab({ q }: { q: Record<string, string> }) {
         qc.setQueryData(["new-design", "stats", at.seasonId, at.couchId, null, null], at.stats);
         qc.setQueryData(["new-design", "saved-games"], { games: [] });
         setW(at);
-        if (q.view !== "covers") openStartGame({ seasonId: at.seasonId, couchId: at.couchId, length: (q.length as "next") ?? null, ready: q.ready ?? null });
+        if (q.words) said(at, q.words);
+        if (q.view !== "covers") openStartGame({ screen: q.words ? "describe" : undefined, seasonId: at.seasonId, couchId: at.couchId, length: (q.length as "next") ?? null, ready: q.ready ?? null });
       });
   }, [q, qc]);
   if (!w) return null;

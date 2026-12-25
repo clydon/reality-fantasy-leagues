@@ -7,11 +7,6 @@
       "count": 1
     }
   },
-  "src/new/backstage/computer-players.tsx": {
-    "design-system/waited-write": {
-      "count": 1
-    }
-  },
   "src/new/backstage/game-settings.tsx": {
     "design-system/waited-write": {
       "count": 2
@@ -48,45 +43,14 @@
       "count": 5
     }
   },
-  "src/new/couch/gallery-bold/bold-sheet.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 4
-    },
-    "design-system/waited-write": {
-      "count": 1
-    }
-  },
-  "src/new/couch/gallery-bold/describe.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 5
-    },
-    "design-system/waited-write": {
-      "count": 1
-    }
-  },
-  "src/new/couch/gallery-bold/draft-control.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 1
-    }
-  },
   "src/new/couch/gallery-bold/how-it-plays.tsx": {
     "design-system/no-hand-typed-size": {
       "count": 13
     }
   },
-  "src/new/couch/gallery-bold/matchup.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 7
-    }
-  },
   "src/new/couch/gallery-bold/menu.tsx": {
     "design-system/no-hand-typed-size": {
       "count": 9
-    }
-  },
-  "src/new/couch/gallery-bold/own-moments.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 1
     }
   },
   "src/new/couch/gallery-bold/parts.tsx": {
@@ -102,16 +66,6 @@
   "src/new/couch/gallery-bold/setup.tsx": {
     "design-system/no-hand-typed-size": {
       "count": 15
-    }
-  },
-  "src/new/couch/gallery-bold/sport-parts.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 1
-    }
-  },
-  "src/new/couch/gallery-bold/team-control.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 2
     }
   },
   "src/new/couch/join-game.tsx": {
@@ -362,11 +316,6 @@
     },
     "design-system/waited-write": {
       "count": 2
-    }
-  },
-  "src/new/manage/people.tsx": {
-    "design-system/waited-write": {
-      "count": 4
     }
   },
   "src/new/preview/live-story.tsx": {
