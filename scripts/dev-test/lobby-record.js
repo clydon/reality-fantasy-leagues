@@ -53,7 +53,7 @@ function nameless({ s, spent }) {
     ended: ended ?? closes ?? null,
     // When each came, and how far behind their television's said to be.
     people: s.people.map((p) => ({ came: p.came, behind: p.behind ?? 0 })),
-    questions: s.calls.map((c) => ({ at: c.t, shut: c.shut ?? c.closes, of: c.body, had: c.in.length, answers: by(c.ans, (a) => [a.a, a.b, a.t - c.t, ...(a.late ? ["late"] : [])]) })),
+    questions: s.calls.map((c) => ({ at: c.t, shut: c.closes, of: c.body, had: c.in.length, answers: by(c.ans, (a) => [a.a, a.b, a.t - c.t, ...(a.late ? ["late"] : [])]) })),
     trivia: s.quiz && { ids: s.quiz.ids, rounds: s.quiz.rounds, last: by(s.quiz.ans) },
     picks: Object.fromEntries(Object.entries(s.picks ?? {}).map(([g, all]) => [g, by(all, (p) => p.x)])),
     reactions: Object.fromEntries(Object.entries(s.cheers ?? {}).map(([p, xs]) => [p, xs.map(([, e]) => e)])),
