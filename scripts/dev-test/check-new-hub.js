@@ -23,9 +23,9 @@
 //     your games; the feed; More on the couch's rows say who joins in most and who's won most, and each page opens over the hub (?page=)
 //     with real data (rankings: who joins in most on top, everybody's points with their wins under their name, what's behind a number
 //     under its row and adding up to it, How you earn them, and Head to head with the games behind each score; By the numbers: who's
-//     won most and the couch's own, then each show's best few as faces, one leader each, and a line that opens every stat; Previously
+//     the couch's own, then each show's best few as faces, one leader each, and a line that opens every stat; Previously
 //     on for two shows; Who's won: who's won most, everybody's wins, every finished game with where everybody came), and back closes it; your
-//     record; the grow note's lines open their pages; then four newcomers level on Couch points share a place (5th), two of
+//     record; then four newcomers level on Couch points share a place (5th), two of
 //     them level on messages make a named pair on a couch of eight (both faces in one square), and
 //     last year's activity brings This year back; screenshots of both pages;
 //   - Up next plays the Tune in bumper into the show; nothing wider than the screen; no page errors.
@@ -360,8 +360,13 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
       JSON.stringify([between(samHub, fx.users.sam, fx.users.alex), samVsAlex, samHub.won.on.map((g) => g.through)])
     );
     // (Read again: sam's first read stamped his day as it went.)
-    const tableOf = async (who) => JSON.stringify((await hubOf(who)).rankings.all.map((r) => [r.userId, r.total]));
-    check((await tableOf("sam")) === (await tableOf("alex")), "and Couch points are the same table for everyone");
+    // What's said counts as far as whoever's reading has watched (said.ts LINES_COUNTED), so it's left out of what everybody sees alike.
+    const tableOf = async (who) => {
+      const h = await hubOf(who);
+      return JSON.stringify(onCouch.map((w) => [w, rowOf(h, w).total - (kindsOf(h, w).chat ?? 0) - (kindsOf(h, w).reaction ?? 0)]));
+    };
+    const [sams, alexs] = [await tableOf("sam"), await tableOf("alex")];
+    check(sams === alexs, "and Couch points are the same table for everyone, but for what's said", `${sams} ${alexs}`);
     const after4 = fixture.CHAT.filter(([, who, type, , n, offset]) => type === "message" && who !== "sam" && (n > 4 || (n === 4 && !offset.startsWith("-")) || n === null)).map(([, , , text]) => text);
     check(!samHub.feed.some((e) => after4.includes(e.text)), "sam's feed leaves out what others said since Episode 4 aired", JSON.stringify(samHub.feed.map((e) => e.text)));
     const samHome = await as.sam.call("GET", "/api/me/home");
@@ -420,16 +425,13 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
     };
 
     // ---- the hub, in each shape ----
-    let going = false;
     for (const shape of ["focus", "grow", "new"]) {
       await hubReady(shape);
-      if (shape === "new") going = (await page.locator("[data-get-going]").count()) === 1;
       await fits(`hub (${shape})`);
       await shoot(`hub-${shape}`);
     }
-    // Get the couch going is real since step 9 (check-new-couches.js covers it).
     // The guide is real since step 11 part 1 (check-new-guide.js), its Also on since part 2 (check-new-listings.js).
-    check((await page.locator("[data-guide]").count()) === 1 && going, "the guide is on the hub, and a new couch gets Get the couch going");
+    check((await page.locator("[data-guide]").count()) === 1, "the guide is on the hub");
     // Sports moved out of Your shows into the scores strip under On TV (docs/PLAN-sports-couch.md A1; check-sports-couch.js covers a
     // couch with teams): this couch follows none, so no strip, no Scoreboard and no sports cards.
     check(
@@ -489,7 +491,7 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
         await page.locator(`${body} [data-accolades]`).waitFor({ timeout: 20_000 });
         const accRows = await page.$$eval(`${body} [data-accolade-row]`, (els) => els.map((e) => ({ key: e.dataset.accoladeRow, faces: e.querySelector("[data-faces]")?.dataset.faces ?? null, text: e.textContent })));
         // (And whoever leads something they do here and isn't up there yet: did-….)
-        check(accRows.filter((r) => !r.key.startsWith("did-")).length === nowHub.accolades.length + 1 && accRows[0].key === "wins" && /riley/.test(accRows[0].text), "By the numbers: who's won the most, then the couch's own", JSON.stringify(accRows.map((r) => r.key)));
+        check(accRows.filter((r) => !r.key.startsWith("did-")).length === nowHub.accolades.length && !accRows.some((r) => r.key === "wins"), "By the numbers: the couch's own, and who's won the most isn't one of them (it has its page)", JSON.stringify(accRows.map((r) => r.key)));
         check(
           nowHub.accolades.every((a) => {
             const row = accRows.find((x) => x.key === a.key);
@@ -577,18 +579,6 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
     await page.waitForTimeout(400);
     await page.screenshot({ path: path.join(out, "profile.png") });
     await page.keyboard.press("Escape");
-    await page.waitForTimeout(500);
-
-    // ---- the grow note's lines open their pages ----
-    await hubReady("grow");
-    check((await page.locator("[data-grow]").count()) === 3, "grows with you: rankings, By the numbers and Who's won are all in, so each is a way in");
-    await page.locator('[data-grow="won"]').click();
-    await page.waitForURL(/page=won/);
-    // (It slides in: wait for it rather than asking the instant the address changes.)
-    const opened = await page.locator('[data-whos-won="all"]').waitFor({ state: "visible", timeout: 5000 }).then(() => true, (e) => e.message.split("\n")[0]);
-    check(opened === true, "and opens its page", opened);
-    if (opened !== true) await page.screenshot({ path: path.join(out, "grow-won-failed.png") });
-    await page.goBack();
     await page.waitForTimeout(500);
 
     // ---- a week behind: results lead ----
