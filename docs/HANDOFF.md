@@ -22,6 +22,9 @@ puts its build notes in its plan, not here.
 Newest first. The plan or archive section named holds the detail.
 - **Somebody who leaves and comes back: built, not released** (2026-12-24, branch `returns`, over looks-live; [PLAN-returns.md](PLAN-returns.md), "As built"). No migration. The user said yes to its
   five answers (December 24, 5:38 PM); to go live December 25. To reuse: `check-returns.js`, `check-exit-turns.js` (nobody accepted as out twice), `returns-look.js`, and golden's `--after=<ref>` and `--views`.
+- **Told from Episode N: built, not released** (2026-12-24, branch `told-from`, from release-520's 13131c636; BACKLOG 935). No migration. What a show springs partway through (a way back in nobody knew of) is told
+  only to whoever's seen its episode: a season's file says it in `season.rules.later` ([IMPORT-A-SHOW.md](IMPORT-A-SHOW.md)), and the desk's "The show changed" is the same thing. Anything new that reads a
+  rulebook for a person goes through `asKnown` (known-rules.ts) or `toldAt` (formats/told.js). To reuse: `check-told-from.js` (every GET route with the change and without; `--prop` must fail).
 - **Scoring, release 2: changing the points, built** (2026-12-24, branch `scoring-round`, over 5.8; migration 0509; [RELEASE-SCORING-2.md](RELEASE-SCORING-2.md)). It waits for the user's yes. To reuse: `check-scoring-change.js`, `points-change-real.js` (every real game on a backup, read only: what a change does and doesn't), and
   `scoring-page-static.js`, which works out a draft too.
 - **One Scoring page: picked, being built** (2026-12-23, branch `scoring-round`, joined with 5.3; [scoring-spec.md](design-round/scoring-spec.md)). The user picked Big numbers. Release 1 of six, "See it", for everybody and
