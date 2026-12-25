@@ -450,7 +450,7 @@ async function up(pool, stage) {
     await pool.query(`INSERT INTO "user" (id, name, email, "emailVerified", username, "displayUsername", "createdAt", "updatedAt") VALUES ($1, $2, $3, true, $4, $4, now(), now())`, [users[who], name, `zt_hi_${who}@example.invalid`, `zt_hi_${who}`]);
     await pool.query(`INSERT INTO account (id, "accountId", "providerId", "userId", password, "createdAt", "updatedAt") VALUES ($1, $2, 'credential', $2, $3, now(), now())`, [id(), users[who], hash]);
     const [colour, animal] = LOOK[who];
-    await pool.query("INSERT INTO user_settings (user_id, colour, face, tour_seen_at, share_where) VALUES ($1, $2, $3, now(), $4) ON CONFLICT (user_id) DO UPDATE SET colour = $2, face = $3, share_where = $4", [users[who], colour, `animal:${animal}`, !(S1.hides ?? []).includes(who)]);
+    await pool.query("INSERT INTO user_settings (user_id, colour, face, share_where) VALUES ($1, $2, $3, $4) ON CONFLICT (user_id) DO UPDATE SET colour = $2, face = $3, share_where = $4", [users[who], colour, `animal:${animal}`, !(S1.hides ?? []).includes(who)]);
   }
   for (const [who, file] of arg("photos", "").split(",").filter(Boolean).map((x) => x.split(":")))
     if (users[who]) await pool.query("INSERT INTO user_pictures (user_id, picture, type, updated_at) VALUES ($1, $2, 'image/jpeg', now())", [users[who], fs.readFileSync(path.join(DIR, "photos", `${file}.jpg`))]);

@@ -17,14 +17,12 @@ import {
   type KeepUp,
   type ListingHit,
 } from "../data";
-import { keepToPath, PracticeFinish, PracticeNote, PracticeStrip, said, useNudge, type PracticePath } from "../tour/practice";
 import { paths } from "../routes";
 import { useNav } from "../nav";
 import { CallSheet, useFillPaste, useFillSync } from "../show/getting-ready";
 import { Btn, BtnLink } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
-import { useReducedMotion } from "../welcome/hooks";
 import { AddNewBlock, ListingsCredit, ScopeSwitch, SearchNote, ShowGroups, SuggestionCard, whenLine, useShowSearch, type SearchRow } from "./search";
 import { CouchFollows, LeagueTiles, SportsCard, SportsRows, useCouchFollows, useRankedSports, useTeamSearch, type TeamPick } from "../sports/search";
 import { PickerPlate, WhereAsk, type SeasonPick, type WhereSeason } from "./where";
@@ -46,9 +44,6 @@ import { seasonTail } from "@/lib/game/season-name.js";
 //          then saved, following it if you weren't.
 //   listing  Add to my shows from a TV listing (Home's week, step 11 part 2): where you are, read from the listing's
 //          season as Add a show does, then added; `then` goes on from there (part 3: Plan a watch along on the show it made).
-// Add a show also runs as the first-time tour's practice (docs/PLAN-first-time-tour.md version 2): the same sheet with a Practice
-// strip, the show's name typed in for you and its row ringed, and every save (follow, add from a listing, add by name) ending in
-// the practice finish instead: nothing is written.
 
 export type WhereTarget = WhereSeason & {
   seen: number;
@@ -61,15 +56,10 @@ export type WhereTarget = WhereSeason & {
   people?: At[];
   couchId?: string | null;
 };
-/** The tour's practice: the show to type in (null: none, search anything), the season to ring, and what to do once it closes.
- *  `demo`: after yours, the shows it adds by itself (the user, 2026-11-01: you don't need a game to add a show), each found by its
- *  listing; `onDemo` hears the ones it added, `onAdded` that you added yours. */
-export type AddPractice = { name: string | null; seasonId: string | null; demo?: AddDemo[]; onDemo?: (tvmazeIds: number[]) => void; onAdded?: () => void; onClose: () => void };
-export type AddDemo = { query: string; tvmazeId: number };
 /** Add's scopes (docs/design-round/search-spec.md): All, or only shows, or only sports. */
 export type SearchScope = "all" | "shows" | "sports";
 type WatchingSheet =
-  | { kind: "add"; practice?: AddPractice; scope?: SearchScope }
+  | { kind: "add"; scope?: SearchScope }
   | { kind: "where"; target: WhereTarget }
   | { kind: "listing"; hit: ListingHit; then?: (seasonId: string) => void };
 
@@ -107,15 +97,12 @@ function useWatchingSheet(): Store {
 
 export function WatchingSheets() {
   const { sheet, n } = useWatchingSheet();
-  const practice = sheet?.kind === "add" ? sheet.practice : undefined;
   const onOpenChange = (o: boolean) => {
-    if (o) return;
-    close();
-    practice?.onClose();
+    if (!o) close();
   };
   return (
     <>
-      <AddShowSheet key={`add-${n}`} open={sheet?.kind === "add"} practice={practice} scope={sheet?.kind === "add" ? sheet.scope : undefined} onOpenChange={onOpenChange} />
+      <AddShowSheet key={`add-${n}`} open={sheet?.kind === "add"} scope={sheet?.kind === "add" ? sheet.scope : undefined} onOpenChange={onOpenChange} />
       <WhereSheet key={`where-${n}`} target={sheet?.kind === "where" ? sheet.target : null} onOpenChange={onOpenChange} />
       <ListingSheet key={`listing-${n}`} hit={sheet?.kind === "listing" ? sheet.hit : null} then={sheet?.kind === "listing" ? sheet.then : undefined} onOpenChange={onOpenChange} />
     </>
@@ -168,7 +155,6 @@ function ListingSheet({ hit, then, onOpenChange }: { hit: ListingHit | null; the
           <ListingWhere
             hit={h}
             busy={busy}
-            lookUp
             couch={onCouch}
             onSave={async (seen, priv, episodes) => {
               setBusy(true);
@@ -209,30 +195,13 @@ type Step =
   | { kind: "name"; name: string }
   // A team or a league the search found (U1's sports slice): its season, Play the next game and Start a game…
   | { kind: "league"; league: string; leagueName: string }
-  // The tour's practice, where the save would have been (`demo`: one the tour added itself), and the end of its demo.
-  | { kind: "practiced"; label: string; demo?: boolean }
-  | { kind: "demoed"; labels: string[] }
   // Added: Getting it ready plays (show/getting-ready.tsx) while its rules, cast and episodes come in.
   | { kind: "ready"; seasonId: string; label: string }
   | null;
 
-/** "Harry Potter and Sunday Night Football", "A, B and C". */
-const listOf = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : (names[0] ?? ""));
-
-/** The tour's own doing, slow enough to follow (the user, 2026-11-01): the typing's wait for the sheet to come up, then a letter;
- *  a row or button ringed before it's tapped, the tap pressed in, Where are you seen before its button's ringed, and what was
- *  added held long enough to read. */
-const TYPE_AFTER = 900;
-const TYPE_EACH = 100;
-const RING = 1500;
-const PRESS = 220;
-const SEE = 1000;
-const READ = 1700;
-
-function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { open: boolean; practice?: AddPractice; scope?: SearchScope; onOpenChange: (o: boolean) => void }) {
+function AddShowSheet({ open, scope: firstScope, onOpenChange }: { open: boolean; scope?: SearchScope; onOpenChange: (o: boolean) => void }) {
   const { data: home } = useHome();
   const nav = useNav();
-  const reduce = useReducedMotion();
   const couch = useCurrentCouch(home);
   // Read once Add a show opens, not on every page it's mounted on (step 11, from Noticed).
   const [asked, setAsked] = useState(open);
@@ -250,15 +219,15 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
   const mine = useMemo(() => new Set((home?.shows ?? []).filter((s) => s.following || s.games.length).map((s) => s.seasonId)), [home]);
   const watchers = useMemo(() => watchersOf(home, couch?.id ?? null, me), [home, couch?.id, me]);
   const named = useMemo(() => (seasonId: string) => watchers(seasonId).map((p) => p.name), [watchers]);
-  const search = useShowSearch(q, catalog, mine, named, !practice);
-  // Teams and leagues beside the shows (not in the tour's practice, which types a show).
-  const teams = useTeamSearch(practice ? "" : q);
+  const search = useShowSearch(q, catalog, mine, named, true);
+  // Teams and leagues beside the shows.
+  const teams = useTeamSearch(q);
   const ranked = useRankedSports(teams.data, asked);
   // Once the sheet has been opened (as its catalog: it's mounted, closed, on every signed-in page, and asked for the couch's teams
   // on each: BACKLOG 475).
   const couchFollows = useCouchFollows(asked);
-  // All · Shows · Sports (the spec's scopes): a filter that keeps the words; the tour's practice is shows alone, with no switch.
-  const [scope, setScope] = useState<SearchScope>(practice ? "shows" : (firstScope ?? "all"));
+  // All · Shows · Sports (the spec's scopes): a filter that keeps the words.
+  const [scope, setScope] = useState<SearchScope>(firstScope ?? "all");
   const [moreShows, setMoreShows] = useState(false);
   // With a sports card leading (a team, a matchup or a league matched by these words), shows of the same name fold into one quiet row
   // under it, opened in place (the redesign's piece 3, PFD R11: an ended show called Giants never above the fold); a show matched
@@ -267,38 +236,16 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
   // A league opens its own page (docs/PLAN-sports-couch.md B1) and a team its own (B2), leaving Add behind; a matchup opens the
   // first team's page on their meetings.
   const hereFirst = search.rows.some((r) => r.kind === "season");
-  const folded = scope === "all" && !practice && !hereFirst && !!ranked.card && showsOpenFor !== q.trim();
+  const folded = scope === "all" && !hereFirst && !!ranked.card && showsOpenFor !== q.trim();
   const pickTeam = (p: TeamPick) => {
     onOpenChange(false);
     nav.push(p.kind === "league" ? paths.league(p.league) : paths.team(p.league, p.team, p.against));
   };
-  // Not for the tour's practice: the name's typed in for you, and a phone's keyboard coming up would only cover it.
   useEffect(() => {
-    if (!open || step || practice) return;
+    if (!open || step) return;
     const t = setTimeout(() => input.current?.focus(), 320);
     return () => clearTimeout(t);
-  }, [open, step, practice]);
-  // The tour's practice types the show's name in, a letter at a time, once the sheet is up.
-  const typing = practice?.name ?? null;
-  useEffect(() => {
-    if (!open || !typing) return;
-    const timers = reduce
-      ? [setTimeout(() => setQ(typing), TYPE_AFTER)]
-      : Array.from(typing, (_, i) => setTimeout(() => setQ(typing.slice(0, i + 1)), TYPE_AFTER + i * TYPE_EACH));
-    return () => timers.forEach(clearTimeout);
-  }, [open, typing, reduce]);
-  // The practice's demo (runDemo): the row it's about to tap, ringed; and what it reads as it goes (the rows found, the step).
-  const [ringedKey, setRingedKey] = useState<string | null>(null);
-  const [demoOn, setDemoOn] = useState(false);
-  const demoing = useRef(false);
-  const run_ = useRef(0);
-  const rowsNow = useRef<SearchRow[]>([]);
-  const stepNow = useRef<Step>(null);
-  useEffect(() => {
-    rowsNow.current = search.rows;
-    stepNow.current = step;
-  });
-  useEffect(() => () => void run_.current++, []);
+  }, [open, step]);
 
   // Before you type: what the couch watches that you don't, six at most.
   const suggestions = useMemo(() => {
@@ -347,15 +294,8 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
       setBusy(false);
     }
   };
-  // A practice add, where the save would be: its finish. The tour hears you added yours (it's on Home's guide for a moment).
-  const addedForPractice = (label: string) => {
-    setStep({ kind: "practiced", label, demo: demoing.current });
-    if (!demoing.current) practice?.onAdded?.();
-  };
-  const addSeason = (s: WhereSeason, ready: boolean, seen: number, priv = false, episodes = true) => {
-    // The tour's practice saves nothing: its finish stands in.
-    if (practice) return addedForPractice(s.label);
-    return run(async () => {
+  const addSeason = (s: WhereSeason, ready: boolean, seen: number, priv = false, episodes = true) =>
+    run(async () => {
       try {
         await watching.follow(s.seasonId, { following: true, seenThrough: seen, ...(priv ? { private: true } : {}) });
       } catch (e) {
@@ -373,7 +313,6 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
       }
       await done(s.label, ready, s.seasonId, episodes);
     });
-  };
   // A season on your list still opens Where are you (the user, 2026-11-05): it says so there, and its show's other seasons
   // can be picked from it.
   const pickSeason = (s: WhereSeason, ready: boolean, more = false) => {
@@ -392,170 +331,36 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
     setStep({ kind: "listing", hit, season: number ?? undefined });
   };
   const pick = (r: SearchRow) => {
-    if (r.kind === "season") return pickSeason(r.season, r.season.ready, r.more && !practice);
+    if (r.kind === "season") return pickSeason(r.season, r.season.ready, r.more);
     setStep({ kind: "listing", hit: r.hit });
   };
-  // The practice's demo (the user, 2026-11-01): after yours, a couple more the tour adds by itself (a show that's no game, a
-  // ballgame), every step the real one: the name typed, its row ringed and tapped, Where are you, Add to my shows (still saving
-  // nothing), each slow enough to follow. A row that doesn't come (the listings down) is passed over.
-  const runDemo = async () => {
-    const run = ++run_.current;
-    const alive = () => run === run_.current;
-    // Reduced motion: the name goes in at once, but each screen gets the same time to be read.
-    const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-    /** The tour's tap, seen: what it's about to tap ringed (a row by `ringed`, a button here), pressed in, then tapped. */
-    const tap = async (el: HTMLElement | null, ring: boolean) => {
-      if (!el) return;
-      if (ring) {
-        el.setAttribute("data-tour-tap", "ring");
-        await sleep(RING * 0.6);
-      }
-      el.setAttribute("data-tour-tap", "press");
-      await sleep(PRESS);
-      el.removeAttribute("data-tour-tap");
-    };
-    const added: string[] = [];
-    const ids: number[] = [];
-    demoing.current = true;
-    setDemoOn(true);
-    for (const d of practice?.demo ?? []) {
-      setStep(null);
-      setRingedKey(null);
-      setQ("");
-      await sleep(TYPE_AFTER);
-      if (reduce) setQ(d.query);
-      else
-        for (let i = 1; i <= d.query.length; i++) {
-          if (!alive()) return;
-          setQ(d.query.slice(0, i));
-          await sleep(TYPE_EACH);
-        }
-      let row: SearchRow | null = null;
-      for (let t = 0; t < 80 && !row; t++) {
-        await sleep(100);
-        if (!alive()) return;
-        row = rowsNow.current.find((r) => (r.kind === "listing" ? r.hit.tvmazeId === d.tvmazeId : r.season.tvmazeId === d.tvmazeId)) ?? null;
-      }
-      if (!row) continue;
-      setRingedKey(row.key);
-      await sleep(RING);
-      if (!alive()) return;
-      await tap(document.querySelector<HTMLElement>("[role=dialog][data-open] [data-practice-pick]"), false);
-      if (!alive()) return;
-      setRingedKey(null);
-      pick(row);
-      // Where are you (unless nothing's aired: then it's added straight away), then its Add to my shows: the real button.
-      let save: HTMLButtonElement | null = null;
-      for (let t = 0; t < 100 && !save && stepNow.current?.kind !== "practiced"; t++) {
-        await sleep(100);
-        if (!alive()) return;
-        save = document.querySelector<HTMLButtonElement>("[role=dialog][data-open] [data-where-save]");
-      }
-      if (save) {
-        await sleep(SEE);
-        if (!alive()) return;
-        await tap(save, true);
-        if (!alive()) return;
-        save.click();
-        await sleep(200);
-      }
-      const now = stepNow.current;
-      if (now?.kind === "practiced") {
-        added.push(now.label);
-        ids.push(d.tvmazeId);
-        await sleep(READ);
-      }
-    }
-    if (!alive()) return;
-    demoing.current = false;
-    setDemoOn(false);
-    setStep({ kind: "demoed", labels: added });
-    practice?.onDemo?.(ids);
-  };
-
-  // A practice's finish: yours (then the demo, when there's one), one the demo added (on its way to the next), the demo's end.
-  const yoursDone = step?.kind === "practiced" && !step.demo;
-  const demoMore = !!practice?.demo?.length;
   const title = !step
-    ? practice
-      ? "Add a show"
-      : "Add a show or team"
-    : step.kind === "demoed"
-      ? "Shows you add"
-      : step.kind === "ready"
-        ? "Looking it up"
-        : step.kind === "practiced"
-        ? step.demo
-          ? "Added"
-          : "That's how you add a show"
-        : step.kind === "name"
-          ? `Add ${step.name}?`
-          : step.kind === "league"
-              ? step.leagueName
-              : // On your list already, or not begun: which one is all there is to ask.
-                step.kind === "season" && !practice && (mine.has(step.s.seasonId) || step.s.aired === 0)
-                ? "Which season?"
-                : "How far are you?";
+    ? "Add a show or team"
+    : step.kind === "ready"
+      ? "Looking it up"
+      : step.kind === "name"
+        ? `Add ${step.name}?`
+        : step.kind === "league"
+          ? step.leagueName
+          : // On your list already, or not begun: which one is all there is to ask.
+            step.kind === "season" && (mine.has(step.s.seasonId) || step.s.aired === 0)
+            ? "Which season?"
+            : "How far are you?";
   const subtitle = !step
-    ? practice
-      ? "Everything on TV. Playing is optional."
-      : undefined
+    ? undefined
     : step.kind === "ready"
       ? `${step.label} is on your shows`
-      : step.kind === "practiced" || step.kind === "demoed"
-      ? "Practice run"
       : step.kind === "name"
         ? "A show nobody here has added yet"
         : step.kind === "league"
           ? "Every game, week by week"
           : // (Its poster and its name are the first thing under it.)
             undefined;
-  // The practice's one path (tour/practice.tsx keepToPath): the show it typed in, where you are and Add to my shows, then its finish;
-  // nothing while the demo adds its shows by itself. A practice with no show typed in takes any show.
-  const here = (sel: string) => document.querySelector(`[role=dialog][data-open] ${sel}`);
-  const path: PracticePath | null = !practice
-    ? null
-    : demoOn
-      ? { on: "[data-practice-demo-never]", next: () => null, word: "Just watch: the tour's adding these for you" }
-      : !step
-        ? practice.name
-          ? { on: "[data-practice-pick]", next: () => here("[data-practice-pick]") ?? here("[data-add-input]"), word: `For practice, tap ${said(practice.name)}` }
-          : null
-        : step.kind === "season" || step.kind === "listing"
-          ? { on: "[data-where-ask]", next: () => here("[data-where-save]") }
-          : step.kind === "practiced" || step.kind === "demoed"
-            ? { on: "[data-practice-close]", next: () => here("[data-practice-close]") }
-            : null;
-  // Where are you: Add to my shows is what moves it on, so it shows itself.
-  useNudge(!!practice && !demoOn && (step?.kind === "season" || step?.kind === "listing"), "[data-where-save]");
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title={title} subtitle={subtitle} tall={!step && !practice}>
-      <div data-add-show={step ? step.kind : "search"} data-practice-path={path ? "" : undefined} onClickCapture={keepToPath(path)}>
-        {practice && !yoursDone && step?.kind !== "demoed" && <PracticeStrip />}
-        {step?.kind === "practiced" &&
-          (step.demo ? (
-            <p data-practice-added className="text-row font-semibold leading-snug">
-              {said(step.label)} added, for practice
-            </p>
-          ) : (
-            <PracticeFinish
-              line={`${said(step.label)} isn't saved: it's on your Home for the tour, then gone.`}
-              done={demoMore ? "Show me" : "Done"}
-              onDone={() => (demoMore ? void runDemo() : onOpenChange(false))}
-            >
-              <PracticeNote>You don&rsquo;t need a game to add a show. Tell your couch what you&rsquo;re watching!</PracticeNote>
-            </PracticeFinish>
-          ))}
-        {step?.kind === "demoed" && (
-          <PracticeFinish
-            line={step.labels.length ? `${listOf(step.labels.map(said))} ${step.labels.length > 1 ? "aren't" : "isn't"} saved either: just for the tour.` : "Nothing was saved: it was all practice."}
-            onDone={() => onOpenChange(false)}
-          >
-            <PracticeNote>Shows you add land on your Home, and in your couch&rsquo;s week on TV when you share what you watch.</PracticeNote>
-          </PracticeFinish>
-        )}
+    <Sheet open={open} onOpenChange={onOpenChange} title={title} subtitle={subtitle} tall={!step}>
+      <div data-add-show={step ? step.kind : "search"}>
         {step?.kind === "ready" && <AddedReady seasonId={step.seasonId} onDone={() => onOpenChange(false)} />}
-        {step && step.kind !== "practiced" && step.kind !== "demoed" && step.kind !== "ready" && (
+        {step && step.kind !== "ready" && (
           <button type="button" onClick={() => setStep(null)} className="-ml-1 mb-2 flex h-11 items-center gap-1 text-body-small font-semibold text-muted-foreground">
             <ChevronLeft className="size-4" aria-hidden /> Back to search
           </button>
@@ -569,8 +374,6 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
                 ref={input}
                 data-add-input
                 value={q}
-                // The tour's practice types the name for you.
-                readOnly={!!practice?.name}
                 onChange={(e) => setQ(e.target.value)}
                 placeholder={scope === "shows" ? "Search or add a show" : scope === "sports" ? "Teams, leagues" : "Shows, teams, leagues"}
                 aria-label={scope === "shows" ? "Search or add a show" : scope === "sports" ? "Search teams and leagues" : "Search shows, teams and leagues"}
@@ -578,7 +381,7 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
                 className="h-full flex-1 bg-transparent text-body outline-none"
               />
             </label>
-            {!practice && <ScopeSwitch scope={scope} onScope={setScope} />}
+            <ScopeSwitch scope={scope} onScope={setScope} />
             </div>
             {!q.trim() ? (
               scope === "sports" ? (
@@ -594,7 +397,7 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
                     <>
                       {suggestions.length > 0 && (
                         <section data-suggestions className="mt-5">
-                          {!practice && <h3 className="text-row font-bold">What your couch watches</h3>}
+                          <h3 className="text-row font-bold">What your couch watches</h3>
                           <div className="mt-3 grid grid-cols-3 gap-x-2.5 gap-y-5">
                             {suggestions.map((x) => (
                               <SuggestionCard key={x.key} title={x.title} sub={x.sub} art={x.art} position={x.position} who={x.who} on={mine.has(x.key)} onClick={() => pickSeason(x.s, x.ready)} />
@@ -639,7 +442,6 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
                       onMore={() => setMoreShows(true)}
                       onFewer={moreShows ? () => setMoreShows(false) : undefined}
                       onPick={pick}
-                      ringed={ringedKey ?? (demoOn ? undefined : (practice?.seasonId ?? undefined))}
                     />
                   )
                 )}
@@ -665,12 +467,10 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
           <CatalogWhere
             s={step.s}
             busy={busy}
-            lookUp={!practice}
-            pickable={!practice}
             onList={mine.has(step.s.seasonId)}
             isOnList={(number) => step.s.tvmazeId != null && onList(step.s.tvmazeId, number)}
             onPick={(number, hit) => pickOther(hit.tvmazeId, number, hit)}
-            couch={!!couch && !practice}
+            couch={!!couch}
             onSave={(seen, priv, episodes) => addSeason(step.s, step.ready, seen, priv, episodes)}
           />
         )}
@@ -679,18 +479,15 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
             hit={step.hit}
             season={step.season ?? null}
             busy={busy}
-            lookUp={!practice}
-            pickable={!practice}
+            pickable
             isOnList={(number) => onList(step.hit.tvmazeId, number)}
             onPick={(number) => pickOther(step.hit.tvmazeId, number, step.hit)}
-            couch={!!couch && !practice}
+            couch={!!couch}
             onSave={(seen, priv, episodes, season) =>
-              practice
-                ? addedForPractice(step.hit.name)
-                : run(async () => {
-                    const r = await watching.add({ listing: step.hit.tvmazeId, ...(season != null ? { season } : {}), seenThrough: seen, private: priv });
-                    await done(r.label, r.ready, r.seasonId, episodes);
-                  })
+              run(async () => {
+                const r = await watching.add({ listing: step.hit.tvmazeId, ...(season != null ? { season } : {}), seenThrough: seen, private: priv });
+                await done(r.label, r.ready, r.seasonId, episodes);
+              })
             }
           />
         )}
@@ -706,12 +503,10 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
               className="mt-4"
               disabled={busy}
               onClick={() =>
-                practice
-                  ? addedForPractice(step.name)
-                  : run(async () => {
-                      const r = await watching.add({ name: step.name });
-                      await done(r.label, r.ready, r.seasonId, true);
-                    })
+                run(async () => {
+                  const r = await watching.add({ name: step.name });
+                  await done(r.label, r.ready, r.seasonId, true);
+                })
               }
             >
               {busy ? "Adding…" : "Add to my shows"}
@@ -747,7 +542,6 @@ function ListingWhere({
   hit,
   season = null,
   busy,
-  lookUp,
   pickable,
   isOnList,
   onPick,
@@ -757,7 +551,6 @@ function ListingWhere({
   hit: ListingHit;
   season?: number | null;
   busy: boolean;
-  lookUp?: boolean;
   pickable?: boolean;
   /** Whether a season of this show, by number, is on your list already (then there's nothing to add). */
   isOnList?: (number: number) => boolean;
@@ -801,7 +594,6 @@ function ListingWhere({
       start={0}
       cta="Add to my shows"
       busy={busy}
-      lookUp={lookUp}
       pick={pick}
       onList={!!shown && !!isOnList?.(shown.number)}
       couch={couch}
@@ -815,8 +607,6 @@ function ListingWhere({
 function CatalogWhere({
   s,
   busy,
-  lookUp,
-  pickable,
   onList,
   isOnList,
   onPick,
@@ -825,8 +615,6 @@ function CatalogWhere({
 }: {
   s: WhereSeason;
   busy: boolean;
-  lookUp?: boolean;
-  pickable?: boolean;
   onList?: boolean;
   /** Whether a season of this show, by number, is on your list. */
   isOnList?: (number: number) => boolean;
@@ -834,14 +622,14 @@ function CatalogWhere({
   couch?: boolean;
   onSave: (seen: number, priv: boolean, episodes: boolean) => void;
 }) {
-  const tv = pickable && s.tvmazeId != null && s.seasonNumber != null ? s.tvmazeId : null;
+  const tv = s.tvmazeId != null && s.seasonNumber != null ? s.tvmazeId : null;
   const { data, isLoading } = useListingSeason(tv);
   const pick: SeasonPick | undefined =
     tv != null && data && data.seasons.length > 1 && s.seasonNumber != null
       ? { seasons: data.seasons, number: s.seasonNumber, mine: isOnList, onPick: (n) => n !== s.seasonNumber && onPick(n, data.hit) }
       : undefined;
   // Each season starts its own answers: how far you are in one is nothing to do with the next.
-  return <WhereAsk key={s.seasonId} s={s} start={0} cta="Add to my shows" busy={busy} lookUp={lookUp} pick={pick} picking={tv != null && isLoading} onList={onList} couch={couch} onSave={onSave} />;
+  return <WhereAsk key={s.seasonId} s={s} start={0} cta="Add to my shows" busy={busy} pick={pick} picking={tv != null && isLoading} onList={onList} couch={couch} onSave={onSave} />;
 }
 
 /** Added, and getting ready (show/getting-ready.tsx): the call sheet as its rules, cast and episodes come in; Go to the show, or

@@ -7,7 +7,7 @@ import { canBuzz } from "../show/buzz";
 import { toast } from "../ui/toast";
 
 // This phone: whether it can show notifications and whether it's on, turning it on or off, and whether it can vibrate. Notifications'
-// page (you-notify.tsx), the reminder ask (show/remind.tsx) and the tour use it.
+// page (you-notify.tsx) and the reminder ask (show/remind.tsx) use it.
 
 export type PhoneState = "loading" | "unsupported" | "install" | "blocked" | "off" | "on";
 

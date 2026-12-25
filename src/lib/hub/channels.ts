@@ -602,7 +602,7 @@ function actOf(w: Watch, x: Ctx): Act | null {
   const m = moves[0];
   const at = time(m?.deadline);
   const reveal = w.home?.results?.reveal;
-  // One I've seen (its early results shown, or the tour's replay) is mine to reveal; one I haven't is mine to watch first (below).
+  // One I've seen (its early results shown) is mine to reveal; one I haven't is mine to watch first (below).
   const today = at != null && !m.late && at - now < 12 * HOUR;
   const then = moves.length ? `, then ${moves.length} ${moves.length === 1 ? "move" : "moves"}` : "";
   if (reveal && reveal.episode <= w.mine! && !today)
@@ -748,8 +748,8 @@ export function steady<T extends { id: string; theirs: boolean }>(row: T[], was:
 }
 
 /** Somebody here for a game they were asked to and nothing else yet (docs/PLAN-ways-in.md): on no couch, every game of theirs somebody else's, no show of
- *  their own beside it, and (`row`) one thing on their page. It's about that: no Games, no pools of strangers, and the tour of all the rest waits till
- *  there's a rest. */
+ *  their own beside it, and (`row`) one thing on their page. It's about that: no Games, no pools of strangers, and nothing of all the rest till there's
+ *  a rest. */
 export const oneGame = (home: Pick<Home, "couches" | "shows">, row: { id: string }[] = []): boolean =>
   !home.couches.length &&
   row.length < 2 &&

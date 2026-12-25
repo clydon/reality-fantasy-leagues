@@ -93,7 +93,7 @@ const differ = (page, a, b) =>
     const phone = async (id, port, height, o = {}) => {
       const b = await open({ width, height, ...o });
       onScreen(b.page);
-      await b.page.context().addCookies([{ name: "better-auth.session_token", value: await signIn(id), url: at(port) }, { name: "gys_tour", value: "off", url: at(port) }]);
+      await b.page.context().addCookies([{ name: "better-auth.session_token", value: await signIn(id), url: at(port) }]);
       return b;
     };
 

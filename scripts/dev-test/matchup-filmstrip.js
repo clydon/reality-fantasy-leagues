@@ -53,11 +53,6 @@ const visibleText = (p) =>
 (async () => {
   const b = await open({ user: `zt_nd_${WHO}`, pass: WORLD.password, width: W, height: 844, headers: WORLD.headers });
   const p = b.page;
-  await p.context().addInitScript(() => {
-    try {
-      localStorage.setItem("gys_tour", "off");
-    } catch {}
-  });
   if (SCORES) await p.request.put(`${BASE}/api/me/profile`, { data: { hideSportsScores: SCORES === "held" }, headers: WORLD.headers });
   // The screen's own reads, held: each answer waits SLOW ms before it's let through (with --tap, only once the tap's made).
   let holding = !TAP;

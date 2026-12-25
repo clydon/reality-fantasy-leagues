@@ -64,7 +64,7 @@ async function sent(address, cookie) {
     async function walk(who, cookie, addresses, want) {
       const b = await open({ width: 390, height: 844, motion: "reduce" });
       const ctx = b.page.context();
-      await ctx.addCookies([{ name: "gys_tour", value: "off", url: AT }, ...(cookie ? [{ name: "better-auth.session_token", value: cookie, url: AT }] : [])]);
+      if (cookie) await ctx.addCookies([{ name: "better-auth.session_token", value: cookie, url: AT }]);
       for (const [i, address] of addresses.entries()) {
         const to = want(address);
         const first = await sent(address, cookie && `better-auth.session_token=${cookie}`);

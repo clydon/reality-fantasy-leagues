@@ -55,9 +55,9 @@ not answered yet, on any phone: the answers are the account's own (its shows, it
 the next show once theirs are over. Never beside something that's due; gone once it's done; "Just me for now" (first run), "It's just me" and "Not now" are kept on the phone. A game picked by somebody
 on no couch gets one of their own, with nothing explained.
 
-**The tour doesn't start by itself any more.** What it taught is where it's needed: what they watch and who with are the questions themselves; results waiting says so
-as they reveal their first; the reminder is offered after their first pick (`show/remind.tsx`, already so). It's still there behind their picture. Taking it out
-altogether is the user's to say (BACKLOG 692).
+**There is no tour.** It stopped starting by itself with this, and went altogether on 2026-12-25 (the user: "yes it's way old and outdated"). What it taught is where it's needed: what they watch and who with are the
+questions themselves; results waiting says so as they reveal their first; the reminder is offered after their first pick (`show/remind.tsx`, already so); that there's another show beside the one on screen, by its poster
+leaning in once (`channels.tsx` useLean).
 
 **Gone from the solo Home:** a promise at the top, "Watching solo", three tiles, and six kinds of game with colours down their sides, most of them folded into others since.
 
@@ -76,7 +76,7 @@ altogether is the user's to say (BACKLOG 692).
 1. Done: release 4.3's last pass on the joined build ([RELEASE-4.3.md](RELEASE-4.3.md)).
 2. **The season, on the front page. Done** (2026-12-23, branch `games-page`; the table above). It doesn't wait for "I've seen the rest", since it says nothing about who left. **If the card's look
    changes in the app, draw it again** (`keep-season.js draw`, about a minute).
-3. What the user says about cast photos and posters for strangers, and the tour (the story, below).
+3. What the user says about cast photos and posters for strangers (the story, below).
 4. BACKLOG 691 to 694.
 
 The story the user has: https://claude.ai/artifact/78N5dFSBXfQPdskSeLxzo1

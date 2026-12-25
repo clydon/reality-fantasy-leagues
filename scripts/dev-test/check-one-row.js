@@ -57,7 +57,7 @@ const say = (ok, what) => (ok || bad++, console.log(`${ok ? "PASS" : "FAIL"}  ${
     const { page, quiet } = b;
     const as = async (id) => {
       await page.context().clearCookies();
-      await page.context().addCookies([{ name: "gys_tour", value: "off", url: process.env.BASE }, ...(id ? [{ name: "better-auth.session_token", value: cookies[id], url: process.env.BASE }] : [])]);
+      if (id) await page.context().addCookies([{ name: "better-auth.session_token", value: cookies[id], url: process.env.BASE }]);
     };
     const sheet = page.locator("[data-add-show]");
     const shot = async (name) => {

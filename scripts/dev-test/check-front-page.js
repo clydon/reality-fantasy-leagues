@@ -179,7 +179,7 @@ const CHECKS = {
       const own = new URL(site.front).origin;
       const other = asked.filter((u) => !u.startsWith("data:") && !(u.startsWith(own) && /^\/($|play\/(_|a)\/)/.test(new URL(u).pathname)));
       ok(!other.length, "it asks for itself and its own files, and nothing else", other.slice(0, 4));
-      ok((await p.context().cookies()).filter((c) => !["gys_tour", "gys_beside"].includes(c.name)).length === 0, "no cookie");
+      ok((await p.context().cookies()).filter((c) => c.name !== "gys_beside").length === 0, "no cookie");
       const n = new Set(asked).size;
       console.log(`        ${n} files, gone through whole at 390`);
     }, { at: quiet }),

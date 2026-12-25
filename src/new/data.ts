@@ -354,9 +354,8 @@ export interface CouchShow extends SeasonHeader {
 }
 
 export interface Home {
-  /** You: your face; whether you've seen the first-time tour (docs/PLAN-first-time-tour.md);
-   *  whether you share Where I am (What your couch sees), for your own person sheet. */
-  user: { id: string; name: string; colour: string | null; picture: number | null; face?: string | null; tourSeen?: boolean; shareWhere?: boolean; hubCouch?: string | null; hidden?: number; /** Who asked what they watch, not answered yet (hub/watch-ask.tsx). */ watchAsk?: string };
+  /** You: your face; whether you share Where I am (What your couch sees), for your own person sheet. */
+  user: { id: string; name: string; colour: string | null; picture: number | null; face?: string | null; shareWhere?: boolean; hubCouch?: string | null; hidden?: number; /** Who asked what they watch, not answered yet (hub/watch-ask.tsx). */ watchAsk?: string };
   /** The couches where asking "What do you watch?" would reach somebody. */
   askable?: string[];
   /** Who you play with and share no couch with (server/own-face.ts gameMates): their name and the face they chose, never a photo. */
@@ -779,8 +778,8 @@ export function useSeasonEpisodes(seasonId: string, couchId: string | null, enab
   });
 }
 
-/** The one reveal: episode n in every game of yours on the show, at once; answers its beats (POST .../reveal). `replay` (the
- *  first-time tour's) plays one you've revealed again and writes nothing. */
+/** The one reveal: episode n in every game of yours on the show, at once; answers its beats (POST .../reveal). `replay` plays one
+ *  you've revealed again and writes nothing. */
 export async function revealEpisode(seasonId: string, couchId: string | null, episode: number, { replay = false }: { replay?: boolean } = {}): Promise<SeasonReveal> {
   const res = await fetch(`/api/seasons/${seasonId}/reveal`, {
     method: "POST",
@@ -2114,22 +2113,6 @@ export function useAfterProfile() {
 
 /** After joining or leaving a couch or a game: everything the new design reads moves on. */
 export const useAfterCouch = useAfterReveal;
-
-/**
- * The first-time tour finished or skipped (docs/PLAN-first-time-tour.md; /api/me/tour): Home stops asking at once, and the
- * account keeps it (the furthest step it got to). A write that fails leaves it to play again next time.
- */
-export function useTourSeen() {
-  const qc = useQueryClient();
-  return useCallback(
-    (reached: number) => {
-      qc.setQueryData<Home>(HOME_KEY, (h) => (h ? { ...h, user: { ...h.user, tourSeen: true } } : h));
-      // keepalive: it's sent even if the page is left or reloaded straight after.
-      return fetch("/api/me/tour", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ reached }), keepalive: true }).catch(() => null);
-    },
-    [qc]
-  );
-}
 
 // ---- notifications (step 15 part 2; notify-prefs.ts): the bell, read when it opens (its count rides on the home read, never
 // polled), and a show's own switches, read when its sheet opens ----

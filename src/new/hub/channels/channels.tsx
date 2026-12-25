@@ -24,7 +24,6 @@ import { paths } from "../../routes";
 import { loadingHome, useMe } from "../../session";
 import { useOpenTogether } from "../../show/watch-open";
 import { useOpenSportLive } from "../../sports/live-open";
-import { usePracticeShows } from "../../tour/practice-shows";
 import { startTuneIn } from "../../tune-in";
 import { useNow, Wordmark } from "../../ui/bars";
 import { BusyBits, failWords, useAction } from "../../ui/busy";
@@ -59,10 +58,7 @@ const AFRESH_MS = 20 * 60_000;
 const SPORT_MS = 1500;
 
 /** What it's all of, worked out apart from the page that shows it: another channel draws that page again, and none of this. */
-export function Channels({ home: read, couch, hub }: { home: Home; couch: Couch | null; hub: CouchHub | undefined }) {
-  // With what the first-time tour's practice added, for the tour alone (tour/practice-shows.ts).
-  const practice = usePracticeShows();
-  const home = useMemo(() => (practice.length ? { ...read, shows: [...read.shows, ...practice] } : read), [read, practice]);
+export function Channels({ home, couch, hub }: { home: Home; couch: Couch | null; hub: CouchHub | undefined }) {
   const now = useNow(false);
   const { sports, ready, sure } = useSports(home, couch, now);
   const h = useMemo(() => hubOf(home, couch, hub, now, sports), [home, couch, hub, now, sports]);
@@ -262,18 +258,18 @@ function useArrows(ids: string[], at: RefObject<string | undefined>, go: (id: st
 }
 
 const LEANT = "gys.hub-lean";
-/** Once a phone, a moment after the page has settled: the next show leans in and goes back, so somebody knows there's one that way. Never under the
- *  tour or anything else that's open, nor in a check's browser (gys_tour=off: scripts/dev-test/browser.js). */
+/** Once a phone, a moment after the page has settled: the next show leans in and goes back, so somebody knows there's one that way. Never under
+ *  anything that's open. (A check's browser is a phone that has seen it: scripts/dev-test/browser.js.) */
 function useLean(lean: () => void, may: boolean) {
   useEffect(() => {
-    if (!may || lessMotion() || !matchMedia("(pointer: coarse)").matches || /(?:^|;\s*)gys_tour=off(?:;|$)/.test(document.cookie)) return;
+    if (!may || lessMotion() || !matchMedia("(pointer: coarse)").matches) return;
     try {
       if (localStorage.getItem(LEANT)) return;
     } catch {
       return;
     }
     const t = setTimeout(() => {
-      if (document.visibilityState !== "visible" || window.scrollY > 40 || document.querySelector("[role=dialog][data-open], [role=dialog][data-tour]")) return;
+      if (document.visibilityState !== "visible" || window.scrollY > 40 || document.querySelector("[role=dialog][data-open]")) return;
       try {
         localStorage.setItem(LEANT, "1");
       } catch {
@@ -385,7 +381,7 @@ const Top = memo(function Top({ you, couch, many, due, yellow, onStart }: { you:
         </button>
         <NotesBell />
         {/* The one door to everything about you, as the first page has it (ui/bars.tsx YouDoor; docs/design-round/settings-one-door.md). */}
-        <NavLink href={paths.settings} aria-label="You: your settings and your record" data-you-door data-tour="you" className="nd-press grid size-11 place-items-center">
+        <NavLink href={paths.settings} aria-label="You: your settings and your record" data-you-door className="nd-press grid size-11 place-items-center">
           <span data-me-face className="block">
             <Face p={you} size={34} ring="none" />
           </span>
@@ -621,8 +617,6 @@ const Do = memo(function Do({ c, seen: onSeen, couchId, leave }: { c: Chan; seen
       <NavLink
         href={a.href}
         data-act={a.kind}
-        // The first-time tour's moves and reveal steps light these (tour/steps.ts).
-        data-status={a.kind === "move" ? "moves" : a.kind === "reveal" ? "reveal" : undefined}
         className={bar}
         aria-label={`${a.title}. ${a.line}`}
       >
@@ -632,7 +626,7 @@ const Do = memo(function Do({ c, seen: onSeen, couchId, leave }: { c: Chan; seen
       {/* Watched it already, on the TV, last night: on a show I play, its reveal, which asks first; on one I only watch, I step on here. */}
       {a.kind === "watch" && isShow(c) &&
         (a.seen ? (
-          <NavLink href={a.seen} data-seen="reveal" data-status={a.results ? "reveal" : undefined} className={SEEN}>
+          <NavLink href={a.seen} data-seen="reveal" className={SEEN}>
             <Seen />
           </NavLink>
         ) : (

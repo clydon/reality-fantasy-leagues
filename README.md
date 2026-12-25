@@ -25,7 +25,7 @@ The repo is still called `reality-fantasy-leagues`, its first name. This page is
 | Folder | What's in it |
 |---|---|
 | `src/app/(new)` | The pages. `(in)` is what needs signing in: `/home`, `/games`, `/show/…`, `/league/…` (a sport), `/settings`, `/desk`. Beside it: `/welcome`, `/signin`, `/start`, `/join`. |
-| `src/new` | Every screen: `show/`, `sports/`, `hub/` (Home), `couch/` (Start a game), `backstage/`, `desk/`, `settings/`, `welcome/`, `play/`, `stats/`, `tour/`; `ui/` has the shared parts; `routes.ts` every address; `data.ts` the reads. |
+| `src/new` | Every screen: `show/`, `sports/`, `hub/` (Home), `couch/` (Start a game), `backstage/`, `desk/`, `settings/`, `welcome/`, `play/`, `stats/`; `ui/` has the shared parts; `routes.ts` every address; `data.ts` the reads. |
 | `src/play`, `src/front` | `/play` (one game against computers, no account) and the front page: static files built by `scripts/play/`. |
 | `src/app/api` | The API routes: thin, one function in `src/lib/server` behind each. |
 | `src/lib/server` | What the routes do: database, marks and privacy, results settling, cards, chat, notifications. |
