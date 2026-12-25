@@ -1,6 +1,7 @@
 import type { Pool, PoolClient } from "pg";
 import * as C from "@/lib/game/start-gallery/index.js";
 import type { PageFacts } from "@/lib/game/start-gallery/index.js";
+import * as SP from "@/lib/game/start-gallery/sports.js";
 import { fullSpec, type SpecContext } from "@/lib/game/game-spec/index.js";
 import type { Spec } from "@/lib/game/game-board";
 import { EXTRAS, extrasOf, optionOf, sayOf, usualOf, valueOf, type LeverWords } from "@/lib/game/game-levers";
@@ -8,9 +9,13 @@ import { winOf } from "@/lib/game/game-board";
 import { lastOfEach, tapped, type Tap } from "@/lib/game/game-taps";
 import Bots from "@/lib/game/bot-logic.js";
 import StateLogic from "@/lib/game/state-logic.js";
+import { sportOf } from "@/lib/sports";
+import { captainTimes } from "@/lib/sports/game-ways";
+import { statGames } from "@/lib/sports/your-way";
 import type { LeagueState } from "@/lib/game/types";
 import { settingsDiff } from "./change-log";
 import { HttpError } from "./db";
+import { scorePool } from "./sports/scope";
 
 // A game that's been started and that nobody has moved in yet (docs/design-round/game-board-shape.md, "Building it", piece B): nobody has drafted, picked or answered, and none of it has aired. It can
 // still be made into any other, by the very taps Start a game takes and on the game as it's stored: the phone sends what was tapped, and the catalogue makes the change here (game-taps.ts `tapped`),
@@ -96,6 +101,16 @@ const leaves = (v: unknown, at = "", out = new Map<string, string>()): Map<strin
   else out.set(at, JSON.stringify(v));
   return out;
 };
+/** One of a sport's kinds as this league has it, picking from the positions the app gives it (sports/scope.ts scorePool); null: not one of its. */
+function ofSport(id: string, league: string, span: { from: number; to: number | null } | null): Spec | null {
+  try {
+    const s = SP.sportSpec(id, league, span ?? undefined);
+    if (s) scorePool(s, league);
+    return s as Spec | null;
+  } catch {
+    return null;
+  }
+}
 /** How a game like it comes: as the nearest of the catalogue's kinds does, so what Advanced says has been changed is what somebody changed. */
 export function usualFor(s: Spec, pg: PageFacts, usual: Record<string, unknown>): Record<string, unknown> {
   const span = typeof s.span?.from === "number" ? { from: s.span.from, to: s.span.to ?? null } : null;
@@ -103,10 +118,11 @@ export function usualFor(s: Spec, pg: PageFacts, usual: Record<string, unknown>)
   const shape = (x: Spec) => leaves({ ...x, span: null, score: { ...x.score, points: null } });
   const mine = shape(fullSpec(s as never) as Spec);
   let best: { spec: Spec; off: number } | null = null;
-  for (const b of C.BASES) {
-    if (!b.spec || C.kindOf(b.spec) !== C.kindOf(s)) continue;
-    const like = C.baseSpec(b, span, pg);
-    if (!like) continue;
+  const league = pg.league;
+  // (A sport's own kinds, as its league has them; some aren't every league's.)
+  const kinds: (Spec | null)[] = league ? SP.SPORT_BASES.map((b) => ofSport(b.id, league, span)) : C.BASES.map((b) => (b.spec ? (C.baseSpec(b, span, pg) as Spec | null) : null));
+  for (const like of kinds) {
+    if (!like || C.kindOf(like as C.Spec) !== C.kindOf(s as C.Spec)) continue;
     const full = fullSpec(like as never) as Spec;
     const theirs = shape(full);
     const off = [...new Set([...mine.keys(), ...theirs.keys()])].filter((k) => mine.get(k) !== theirs.get(k)).length;
@@ -117,6 +133,7 @@ export function usualFor(s: Spec, pg: PageFacts, usual: Record<string, unknown>)
 /** What else it could have (a bot is somebody in it, not something of it: gameBots says). */
 export const extrasFor = (s: Spec, pg: PageFacts): string[] => extrasOf(C, s, pg).filter((id) => id !== "bot");
 
+const low = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
 /** What was tapped, for Recent changes: "Captain, how you win: Head to head, 5 on your team". */
 export function tapsSaid(taps: readonly Tap[], s: Spec, pg: PageFacts, w: LeverWords): string {
   const names = new Map(EXTRAS);
@@ -125,6 +142,8 @@ export function tapsSaid(taps: readonly Tap[], s: Spec, pg: PageFacts, w: LeverW
     if ("put" in t) return [way(t.put) ? `how you win: ${winOf(s).name}` : (names.get(t.put) ?? C.changeById(t.put)?.name ?? "")];
     if ("take" in t) return t.take.slice(0, 1).map((id) => `no ${(names.get(id) ?? C.changeById(id)?.name ?? "").toLowerCase()}`);
     if ("ask" in t || "another" in t || "own" in t || "drop" in t) return ["the questions"];
+    if ("from" in t) return [t.from?.length === 1 ? "picked from one team" : "picked from both teams"];
+    if ("counts" in t) return [`what counts: ${low(statGames(sportOf(pg.league ?? "")).find((g) => g.id === t.counts?.by)?.label ?? "fantasy points")}${captainTimes(s as C.Spec) ? `, a captain at ×${captainTimes(s as C.Spec)}` : ""}`];
     if (!("set" in t)) return [];
     const [change, control, v] = t.set;
     const c = C.controlsFor(s, change, pg).find((x) => x.id === control);

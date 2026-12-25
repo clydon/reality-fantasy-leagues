@@ -50,7 +50,7 @@ function* pages() {
   const pg = show("Survivor", 51, "survivor", { ways: [{ id: "voted", name: "Voted out", word: "voted out", exits: ["Voted out"] }, { id: "left", name: "Left", word: "leaves", exits: ["Quit", "Medevac"] }], properties: [{ key: "gender", name: "Gender", values: ["Man", "Woman"], plurals: { Man: "Men", Woman: "Women" } }, { key: "been", name: "Been on before", values: ["New", "Returning"], plurals: { New: "New players", Returning: "Returning" } }] });
   yield { id: "a show", pg, se: EPISODES, facts: { sport: null, phases: { merged: "the merge" }, group: "tribe", pairs: true, points: SOME }, kinds: C.BASES.filter((b) => b.spec).flatMap((b) => { const s = C.baseSpec(b, { from: 8, to: null }, pg); return s && C.check(s, pg).ok ? [[b.id, s]] : []; }) };
   for (const league of ["football/nfl", "basketball/nba", "soccer/eng.1", "golf/pga", "tennis/atp"]) {
-    const page = factsFor(C, { ...sportPageContext(league, { part: { singular: "week", plural: "weeks" } }), couch: 9, pool: 344 }, WEEKS, { sport: league, anyway: false, pace: "live" });
+    const page = factsFor(C, { ...sportPageContext(league, { part: { singular: "week", plural: "weeks" } }), couch: 9, pool: 344 }, WEEKS, { sport: league, on: "[false,null]", pace: "live", teams: ["8", "16"] });
     const kinds = SP.SPORT_BASES.filter((b) => !b.coming && b.sports.includes(league.split("/")[0])).flatMap((b) => { let s = null; try { s = SP.sportSpec(SP.sportBase(b.id, league) ?? SP.sportBase(b.id), league); } catch { /* not this sport's */ } return s && C.check(s, page).ok ? [[b.id, { ...s, span: { from: 3, to: null } }]] : []; });
     yield { id: league, league, pg: page, se: WEEKS, facts: { sport: league, points: SOME }, kinds };
   }

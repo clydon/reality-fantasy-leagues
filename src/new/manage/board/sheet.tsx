@@ -7,7 +7,7 @@
 // one that isn't made yet and the lab's all open the same sheets.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import * as C from "@/lib/game/start-gallery/index.js";
-import { bidsAnyway, factsFor } from "@/lib/game/block-facts";
+import { factsFor, turnsOn } from "@/lib/game/block-facts";
 import { cellsOf, lineOf, mostOf, type BoardFacts, type BoardSeason, type CellId } from "@/lib/game/game-board";
 import { inWords, leverKey, leversOf, OPENS, pictured, TAKES_OUT, valueOf, type LeverOf } from "@/lib/game/game-levers";
 import { heldTo, isOpen, tapped, type BoardState, type Open, type Tap } from "@/lib/game/game-taps";
@@ -18,6 +18,7 @@ import { AlreadySet, Frame, Label, Levers } from "./controls";
 import { useBoard } from "./kit";
 import { Lever } from "./levers";
 import { Due, Long, Outs, Questions, TakeOut, Ways, WhosIn } from "./sheets";
+import { useFacts } from "./use-facts";
 import { Ask, Said } from "./why";
 import { Sets, Stats, Worth, type PointLines, type PointSets } from "./worth";
 
@@ -50,11 +51,11 @@ export interface PartProps {
 }
 type StatLines = typeof import("@/lib/sports/stat-lines");
 type Lit = { n: number; on: Record<string, number> };
-/** What a tap that isn't in a sheet does to a game (an extra put in): the catalogue's own way, as a sheet's are. */
-export const doneTo = (t: Tap, page: PartProps["page"], se: BoardSeason) => {
-  const pg = C.pageFacts(page, { line: lineOf(se) });
-  return (was: BoardState): BoardState => tapped(C, was, t, pg);
-};
+/** What a tap that isn't one of a sheet's own does to a game (an extra put in, whose players a sport's picks from): the catalogue's own way, as a sheet's are. */
+export const doneTo =
+  (t: Tap, page: PartProps["page"], se: BoardSeason, sport: string | null = null, teams: readonly string[] | null = null) =>
+  (was: BoardState): BoardState =>
+    tapped(C, was, t, factsFor(C, page, se, { sport, on: turnsOn(was.spec, sport), pace: was.run.pace, teams }));
 
 export function PartSheet({ onClose, at = null, asked = false, ...p }: PartProps) {
   const { words } = useBoard();
@@ -75,9 +76,7 @@ export function PartSheet({ onClose, at = null, asked = false, ...p }: PartProps
 export function PartBody({ id, b, se, facts, page, open, airs = null, onTap, onClose, also, sets = null, onAllPoints, lines = null, one, onOne, help = false }: Omit<PartProps, "sub" | "at" | "asked"> & { one: number | "add" | null; onOne: (to: number | "add" | null) => void; /** Its question mark's been tapped: what each thing in it does, as it's set. */ help?: boolean }) {
   const { words } = useBoard();
   const s = b.spec;
-  const league = facts.sport ?? null;
-  const anyway = bidsAnyway(s, league);
-  const pg = useMemo(() => factsFor(C, page, se, { sport: league, anyway, pace: b.run.pace }), [page, se, league, anyway, b.run.pace]);
+  const pg = useFacts(page, se, b, facts.sport);
   // (Which of them count is ticked on the list of them all, where that's here.)
   const list = useMemo(() => leversOf(C, id, s, pg).filter((x) => !(lines && leverKey(x) === "only.of")), [id, s, pg, lines]);
   const sport = !!facts.sport;

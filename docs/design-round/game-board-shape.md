@@ -124,8 +124,9 @@ One closed line at the foot (`advanced.tsx`): every other thing the engine can c
 - **What a sport has no screen for is never offered, and never taken** (`lib/game/block-facts.ts`: everything that asks the catalogue goes through `factsFor`): bids only where `canBid` says they can be placed, football, basketball, baseball and hockey, with a lineup. One made by
   bids already goes on so.
 - **A value of another shape than its control's changes nothing** (`setControl`, `SHAPES`): a list where a word is wanted, a word where a list is. It comes from a phone, a bot's answer, or a check that puts every option on every control. `tests/block-facts.test.js` hands every control there is a few.
-- **Whose is whose in a sport's one game:** which team's players, and what counts (touchdowns, yards, a captain), are `start-wall`'s panels at the foot of a part (`also`).
-- **Checks:** `check-fresh-game.js` (nine kinds started for real, everything tapped, made, said and undone, over HTTP; `--look` in a browser), `board-taps.js` (what can be tapped, for it and the tests), `board-lab.js shots --only=row-...` (each new kind of row).
+- **A sport's own two** aren't the catalogue's: whose players it's picked from, where it's between two teams, and what counts (touchdowns, yards, a captain). They're `start-wall`'s panels (`start/pick-from.tsx`, `what-counts.tsx`), at the foot of a part on the wall and here (`manage/sport-ways.tsx`). What's sent is a tap of its
+  own (`from`, `counts`), and the server makes the change (`block-facts.ts` `sportWay`). Which positions there are to pick goes with what scores, as it does when a game's started (`sports/scope.ts` `scoreAgain`): no kicker once only touchdowns count.
+- **Checks:** `check-fresh-game.js` (nine kinds started for real, and with `--world` a sport's, everything tapped, made, said and undone, over HTTP; `--look` in a browser), `board-taps.js` (what can be tapped, for it and the tests), `board-lab.js shots --only=row-...` (each new kind of row).
 
 ### Everything the engine takes that nothing set (the list for piece B)
 

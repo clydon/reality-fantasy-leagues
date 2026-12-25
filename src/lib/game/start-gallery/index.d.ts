@@ -80,6 +80,9 @@ export interface PageFacts {
   needs?: { value: string; label: string; takes?: string[] }[];
   /** Why this one's sport can't have a game that works anywhere else (a screen it hasn't got: block-facts.ts), or null. */
   holds?: (spec: Spec) => string | null;
+  /** A sport's league ("football/nfl"), and what its own two taps make of a game (whose players, what counts: block-facts.ts). */
+  league?: string;
+  sportWay?: (spec: Spec, tap: { from: readonly string[] | null } | { counts: { by: string; too: boolean; captain: number } }) => Spec;
 }
 
 export interface Verdict {

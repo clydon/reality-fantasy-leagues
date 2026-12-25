@@ -10,7 +10,6 @@ import { useMemo, useState, type ReactNode } from "react";
 import { ChevronDown, Undo2 } from "lucide-react";
 import * as C from "@/lib/game/start-gallery/index.js";
 import type { PageFacts } from "@/lib/game/start-gallery/index.js";
-import { bidsAnyway, factsFor } from "@/lib/game/block-facts";
 import { cellsOf, type BoardFacts, type BoardSeason } from "@/lib/game/game-board";
 import { advancedOf, type AdvancedRow } from "@/lib/game/game-levers";
 import { heldTo, tapped, type BoardState, type Edge, type Open, type Tap } from "@/lib/game/game-taps";
@@ -21,6 +20,7 @@ import { AdvancedLine } from "./advanced-line";
 import { Parts, Picks } from "./controls";
 import { useBoard } from "./kit";
 import { Lever } from "./levers";
+import { useFacts } from "./use-facts";
 import { Ask, Said } from "./why";
 
 export interface AdvancedProps {
@@ -48,9 +48,7 @@ export function Advanced({ b, se, facts, page, open, usual = {}, onTap, start = 
   // The mark's open for the row that is: the next one opened starts without it.
   const [why, setWhy] = useState(asked);
   const go = (key: string | null) => (setAt(key), setWhy(false));
-  const sport = facts.sport ?? null;
-  const anyway = bidsAnyway(b.spec, sport);
-  const pg = useMemo(() => factsFor(C, page, se, { sport, anyway, pace: b.run.pace }), [page, se, sport, anyway, b.run.pace]);
+  const pg = useFacts(page, se, b, facts.sport);
   const groups = useMemo(() => advancedOf(C, { spec: b.spec, run: b.run, open, pg, cells: cellsOf(b.spec, se, facts), words, usual }), [b.spec, b.run, open, pg, se, facts, words, usual]);
   const rows = groups.flatMap((g) => g.rows);
   if (!rows.length) return null;

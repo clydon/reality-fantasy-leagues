@@ -12,6 +12,9 @@ const C = require("../../src/lib/game/start-gallery/index.js");
 const { cellsOf } = jiti("../../src/lib/game/game-board.ts");
 const { extrasOf, leverKey, leversOf } = jiti("../../src/lib/game/game-levers.ts");
 const { lineTap, statLines } = jiti("../../src/lib/sports/stat-lines.ts");
+const { captainTimes, countsBy, countsStats } = jiti("../../src/lib/sports/game-ways.ts");
+const { statGames } = jiti("../../src/lib/sports/your-way.ts");
+const { sportOf } = jiti("../../src/lib/sports/index.ts");
 
 /** A few of the values a control offers: each of a few, both ends of a number, one more and one fewer of a list. */
 function valuesOf(c, r) {
@@ -55,6 +58,7 @@ function* tapsOf({ spec: s }, { pg, se, facts, league }, often = () => true, fir
   if (s.score?.by === "moments" && s.score.hits === undefined) yield ["points", { set: ["shows", "points", { id: pg.moments[0]?.id, points: 7 }] }];
   if (Array.isArray(s.score?.only)) yield ["only", { set: ["only", "of", pg.moments.slice(0, 2).map((m) => m.id)] }];
   if (league) for (const by of ["", "byPlace/", "byPosition/", "byFormat/"]) { const l = statLines(league, s.score).find((x) => (by ? x.id.startsWith(by) : !x.id.includes("/"))); if (l) yield [`stats ${by}`, { set: ["stats", "points", lineTap(l.id, l.v + 3)] }]; }
+  if (league && pg.sportWay && countsStats(s, league)) for (const by of ["touchdowns", "yards", "points"]) if (by !== countsBy(s, league) && statGames(sportOf(league)).some((g) => g.id === by)) yield [`counts ${by}`, { counts: { by, too: true, captain: captainTimes(s) === null ? 0 : 2 } }];
   const stage = pg.later?.[0]?.id;
   if (stage && !Array.isArray(s.stages)) for (const [name, span] of [["starts", { from: { phase: stage } }], ["ends", { to: { phase: stage } }]]) if (C.check({ ...s, span: { ...s.span, ...span } }, pg).ok) yield [name, { span }];
 }

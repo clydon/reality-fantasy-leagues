@@ -30,6 +30,7 @@ import { useLeave } from "./leave";
 import { NameSheet } from "./name";
 import { actsOn, BotSheet, InviteSheet, PersonSheet } from "./person";
 import { usePoints } from "./points";
+import { SportWays, sportWaysIn } from "./sport-ways";
 import { NewMomentsSheet } from "./twists";
 import { useBoard, type BoardOf } from "./use-board";
 
@@ -64,13 +65,13 @@ export function GameSettingsBody({ seasonId, couchId, leagueId, called, line, sh
 
   const runs = g.you === "runs";
   // One nobody's moved in yet can still be put more in it; a bot's somebody who takes a seat.
+  /** Something tapped that isn't one of a sheet's own controls: done to it as they are, by what comes with the sheets. */
+  const made = async (t: Tap, o: { alone?: boolean } = {}) => {
+    const { doneTo } = await import("./board/sheet");
+    saver.tap({ t, to: doneTo(t, g.page, g.season, g.facts.sport ?? null, g.whose?.teams.map((x) => x.id)) }, o);
+  };
   const add = async (id: string) => {
-    if (id !== "bot") {
-      const t: Tap = { put: id };
-      const { doneTo } = await import("./board/sheet");
-      saver.tap({ t, to: doneTo(t, g.page, g.season) }, { alone: true });
-      return;
-    }
+    if (id !== "bot") return made({ put: id }, { alone: true });
     const r = await gameAdmin.bots(seasonId, couchId, leagueId, { action: "add", level: "normal" });
     await after();
     toast(`${r.names[0]} is in`, undo(r.batch));
@@ -115,7 +116,7 @@ export function GameSettingsBody({ seasonId, couchId, leagueId, called, line, sh
           onTap={(t, to) => saver.tap({ t, to })}
           onClose={shut}
           also={
-            part === "stages" ? <StageRows g={g} /> : part === "out" && g.waivers && !g.waivers.asYouGo ? (
+            part === "stages" ? <StageRows g={g} /> : sportWaysIn(part, g) ? <SportWays part={part} g={g} onTap={(x) => void made(x)} /> : part === "out" && g.waivers && !g.waivers.asYouGo ? (
               <div className="mt-2 overflow-hidden rounded-[4px] bg-card">
                 <ValueRow data="week" icon={ArrowLeftRight} title={`This ${g.season.part}`} value={g.waivers.period?.phase === "open" ? (g.waivers.period.due ? `by ${lockTime(Date.parse(g.waivers.period.due))}` : "Open") : "None open"} onClick={() => (saver.shut(), setAt("week"))} />
               </div>

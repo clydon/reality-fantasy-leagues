@@ -44,7 +44,7 @@ export function MakeOne({ world, sport = false, k, len, starts, made }: { world:
   return (
     <Lab world={world} sport={sport}>
       <main className="px-4 pb-6 pt-4">
-        <h1 className="type-title mb-3 text-[42px] leading-[.86]">{k.name}</h1>
+        <h1 className="type-title mb-3 text-headline leading-[.86]">{k.name}</h1>
         <Steps of={stepsOf(g.spec, { part: on.season.part, sport: on.facts.sport })} />
         <MakeBoard on={on} page={sport ? PAGES.sport : PAGES.show} g={g} came={came} onChange={setG} without={one ? ["season"] : undefined} onInvite={() => {}} starts={starts} />
       </main>

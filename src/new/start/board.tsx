@@ -11,18 +11,16 @@
 //   wizardApi.start(seasonId, couchId, { ...startWith(g), name })     and it's made (server/start-spec.ts checks it all again)
 import { useMemo, useState, type ReactNode } from "react";
 import * as C from "@/lib/game/start-gallery/index.js";
-import { bidsAnyway, factsFor } from "@/lib/game/block-facts";
 import type { BoardSeat, CellId, Spec } from "@/lib/game/game-board";
 import { extrasOf, usualOf } from "@/lib/game/game-levers";
 import { tapped, type BoardState, type Tap } from "@/lib/game/game-taps";
 import { POINTS_NAMES } from "@/lib/game/scoring-worth";
 import { changed, factsOf, linesOf, nextOf, onSet, openOf, ownFits, picturesOf, seatsOf, type Making, type OwnMoment, type StartBoard } from "@/lib/game/start-board";
-import { sportOf } from "@/lib/sports";
-import { needPositions, type NeedPosition } from "@/lib/sports/your-way";
 import { hourOf } from "../clock";
 import { toast } from "../ui/toast";
 import { Advanced } from "../manage/board/advanced";
 import { PartSheet } from "../manage/board/sheet";
+import { useFacts } from "../manage/board/use-facts";
 import { BoardView } from "../manage/board/view";
 import type { PointLines } from "../manage/board/worth";
 import { BotSettings } from "./bots";
@@ -30,11 +28,11 @@ import { BotSettings } from "./bots";
 type Page = Parameters<typeof C.pageFacts>[0];
 /** The most of their own a start adds (server/own-moments.ts MAX_OWN). */
 const MAX_OWN = 5;
-/** The page with what this game adds to it: the bots beside you count as players (a game that needs four has you and three of them), and the positions a sport's draft can ask for. */
-const besides = (page: Page, more: { bots: number; needs: NeedPosition[] | null }): Page => ("ctx" in page && "pack" in page ? { ...page, ctx: withThem(page.ctx, more) } : withThem(page, more)) as Page;
-const withThem = <T extends object>(ctx: T, { bots, needs }: { bots: number; needs: NeedPosition[] | null }): T => {
+/** The page with the bots beside you in it: they count as players (a game that needs four has you and three of them). */
+const besides = (page: Page, bots: number): Page => ("ctx" in page && "pack" in page ? { ...page, ctx: withThem(page.ctx, bots) } : withThem(page, bots)) as Page;
+const withThem = <T extends object>(ctx: T, bots: number): T => {
   const n = (ctx as { couch?: unknown }).couch;
-  return { ...ctx, ...(typeof n === "number" && bots ? { couch: n + bots } : {}), ...(needs ? { needs } : {}) };
+  return typeof n === "number" && bots ? { ...ctx, couch: n + bots } : ctx;
 };
 
 export interface MakeBoardProps {
@@ -60,10 +58,8 @@ export function MakeBoard({ on, page, g, came, onChange, without, onInvite, also
   const [at, setAt] = useState<CellId | "people" | "bot" | null>(starts?.part ?? null);
   const bots = g.bots?.n ?? 0;
   const league = on.facts.sport ?? null;
-  const worth = g.spec.score?.points;
-  const pages = useMemo(() => besides(page, { bots, needs: league ? needPositions(sportOf(league), worth ?? null) : null }), [page, bots, league, worth]);
-  const anyway = bidsAnyway(g.spec, league);
-  const pg = useMemo(() => factsFor(C, pages, on.season, { sport: league, anyway, pace: g.run.pace }), [pages, on.season, league, anyway, g.run.pace]);
+  const pages = useMemo(() => besides(page, bots), [page, bots]);
+  const pg = useFacts(pages, on.season, g, league);
   const facts = useMemo(() => factsOf(on, g), [on, g]);
   const pictures = useMemo(() => picturesOf(on, g), [on, g]);
   const open = useMemo(() => openOf(on, g.spec), [on, g.spec]);

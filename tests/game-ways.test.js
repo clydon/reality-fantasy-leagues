@@ -50,4 +50,5 @@ test("a captain, where a team's points add up", () => {
   assert.deepEqual(W.withCaptain(W.withCaptain(s, 2), 0), s);
   assert.equal(W.captainTimes(SP.sportSpec(SP.sportBase("sp-props"), NFL, { from: 1, to: 1 })), null);
   assert.equal(C.kindOf(s), "draft");
+  assert.equal(W.captainTimes(SP.sportSpec(SP.sportBase("sp-league"), NFL, { from: 1, to: null })), null, "a lineup that locks a game at a time can't have one");
 });

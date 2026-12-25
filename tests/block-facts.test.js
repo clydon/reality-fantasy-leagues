@@ -9,15 +9,18 @@ const C = require("../src/lib/game/start-gallery/index.js");
 const SP = require("../src/lib/game/start-gallery/sports.js");
 const S = require("../src/lib/game/state-logic.js");
 const Spec = require("../src/lib/game/game-spec/index.js");
-const { bidsAnyway, factsFor } = jiti("../src/lib/game/block-facts.ts");
-const { putFresh } = jiti("../src/lib/server/game-fresh.ts");
+const { bidsAnyway, countsNow, factsFor, fantasyOf, fromNow, turnsOn } = jiti("../src/lib/game/block-facts.ts");
+const { putFresh, tapsSaid, usualFor } = jiti("../src/lib/server/game-fresh.ts");
+const { scoreAgain, scorePool } = jiti("../src/lib/server/sports/scope.ts");
+const { advancedOf } = jiti("../src/lib/game/game-levers.ts");
+const { cellsOf } = jiti("../src/lib/game/game-board.ts");
 const { sportPageContext } = jiti("../src/lib/sports/page.ts");
 const { pageCtx } = jiti("../src/lib/game/capability-rows.ts");
 
 const WEEKS = { part: "week", parts: "weeks", total: 38, next: 3, end: null };
 const pageOf = (league) => ({ ...sportPageContext(league, { part: { singular: "week", plural: "weeks" } }), couch: 6, pool: 344 });
 const kind = (id, league) => SP.sportSpec(SP.sportBase(id, league) ?? SP.sportBase(id), league, { from: 3, to: null });
-const facts = (spec, league) => factsFor(C, pageOf(league), WEEKS, { sport: league, anyway: bidsAnyway(spec, league), pace: "live" });
+const facts = (spec, league) => factsFor(C, pageOf(league), WEEKS, { sport: league, on: turnsOn(spec, league), pace: "live", teams: ["8", "16"] });
 const ways = (spec, league) => C.reachOf(spec, "draft", "order", facts(spec, league)).options.map(([o]) => o);
 
 test("a sport's draft offers bids only where they can be placed: a team with a lineup, in football, basketball, baseball and hockey", () => {
@@ -29,7 +32,7 @@ test("a sport's draft offers bids only where they can be placed: a team with a l
 
 test("a show's always does", () => {
   const page = { ctx: { ...pageCtx({ show: "Survivor", season: 51, rulebook: "survivor" }), couch: 5, pool: 14 }, pack: { episodes: { total: 13, aired: 7, next: { number: 8 } } } };
-  const pg = factsFor(C, page, { part: "episode", parts: "episodes", total: 13, next: 8, end: "finale" }, { sport: null, anyway: false, pace: "live" });
+  const pg = factsFor(C, page, { part: "episode", parts: "episodes", total: 13, next: 8, end: "finale" }, { sport: null, on: "", pace: "live" });
   const spec = C.baseSpec(C.baseById("fantasy"), { from: 8, to: null }, pg);
   assert.ok(C.reachOf(C.setControl(spec, "draft", "own", "exclusive", pg), "draft", "order", pg).options.some(([o]) => o === "auction"));
 });
@@ -55,6 +58,59 @@ test("the server says no to it too, on a game nobody has moved in", () => {
     if (ok) assert.ok(put() && S.gameOf(s).get.order === "auction", `${id}, ${league}`);
     else assert.throws(put, (e) => e.status === 409 && /nowhere to bid/.test(e.message) && S.gameOf(s).get.order === "snake", `${id}, ${league}`);
   }
+});
+
+// ---------- a sport's own two: whose players, and what counts ----------
+
+test("whose players a sport's game picks from, of the two in it; what counts, and a captain: the server makes what the phone drew, and nothing anybody else sent", () => {
+  const league = "football/nfl";
+  const spec = kind("sp-game-draft", league);
+  const pg = facts(spec, league);
+  const s = S.migrateLeagueState({ settings: { ...Spec.withSpec({}, spec), showFormat: "sports" }, players: [], castaways: [], episodes: [] });
+  const now = () => S.gameOf(s);
+  const words = { part: "week", parts: "weeks", start: "kickoff" };
+  const does = (tap, said) => { assert.equal(putFresh(s, tap, pg, pg.ctx), true, JSON.stringify(tap)); assert.equal(tapsSaid([tap], now(), pg, words), said); };
+  does({ from: ["8"] }, "picked from one team");
+  assert.deepEqual(fromNow(now()), ["8"]);
+  does({ from: null }, "picked from both teams");
+  assert.equal(fromNow(now()), null);
+  does({ counts: { by: "touchdowns", too: true, captain: 1.5 } }, "what counts: touchdowns, a captain at ×1.5");
+  assert.deepEqual(countsNow(now(), league), { by: "touchdowns", too: true, captain: 1.5 });
+  // Back to fantasy points: the sport's own, when it has none to go back to.
+  does({ counts: { by: "fantasy", too: false, captain: 0 } }, "what counts: fantasy points");
+  assert.deepEqual([countsNow(now(), league), now().score.points], [{ by: "fantasy", too: false, captain: 0 }, fantasyOf(league)]);
+  assert.ok(Object.keys(fantasyOf(league)).length > 20);
+  for (const odd of [{ from: ["99"] }, { from: "8" }, { from: [] }, { counts: { by: "tackles" } }, { counts: null }, { counts: { captain: 40 } }, { counts: { too: "yes" } }]) assert.equal(putFresh(s, odd, pg, pg.ctx), false, JSON.stringify(odd));
+  // A captain's named for the whole week: a lineup that locks a game at a time can't have one.
+  const lineup = kind("sp-league", league);
+  assert.equal(facts(lineup, league).sportWay(lineup, { counts: { by: "fantasy", too: false, captain: 2 } }), lineup);
+});
+
+test("who there is to pick goes with what scores, till its maker says who", () => {
+  const league = "football/nfl";
+  const was = kind("sp-game-draft", league);
+  scorePool(was, league);
+  const pg = facts(was, league);
+  const td = pg.sportWay(was, { counts: { by: "touchdowns", too: false, captain: 0 } });
+  const next = scoreAgain(td, was, league);
+  assert.ok(was.pool.where.props.position.includes("PK") && !next.pool.where.props.position.includes("PK"), "no kicker to pick where only touchdowns count");
+  assert.deepEqual(scoreAgain({ ...next, score: was.score }, next, league).pool, was.pool, "and there again once they do");
+  const own = { ...was, pool: { of: "cast", where: { positions: ["offense"] } } };
+  assert.equal(scoreAgain({ ...own, score: td.score }, own, league).pool, own.pool, "whoever chose them, they stay");
+});
+
+test("a sport's game as it was started has nothing changed in Advanced", () => {
+  for (const [league, ids] of [["football/nfl", ["sp-league", "sp-points", "sp-bestball", "sp-game-draft"]], ["basketball/nba", ["sp-league", "sp-cats", "sp-roto"]], ["baseball/mlb", ["sp-league"]]])
+    for (const id of ids) {
+      const spec = kind(id, league);
+      scorePool(spec, league);
+      const full = Spec.fullSpec(spec);
+      const pg = facts(full, league);
+      const se = { ...WEEKS, total: 18 };
+      const groups = advancedOf(C, { spec: full, run: { pace: "live", lock: null, hidden: false }, open: { "*": true }, pg, cells: cellsOf(full, se, { sport: league, points: { things: [], all: 0, name: null } }), words: { part: "week", parts: "weeks", start: "kickoff" }, usual: usualFor(full, pg, {}), season: se });
+      const changed = groups.flatMap((g) => g.rows).filter((r) => r.changed).map((r) => `${r.key}: ${r.value}`);
+      assert.deepEqual(changed, [], `${league} ${id}`);
+    }
 });
 
 // ---------- a value of another shape ----------

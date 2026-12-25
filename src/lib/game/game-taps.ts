@@ -31,7 +31,16 @@ export type Tap =
   /** The questions it asks, of its own and what this season could ask, by id. */
   | { asked: readonly string[] }
   | { span: { from?: Edge; to?: Edge } }
+  /** A sport's alone (block-facts.ts sportWay): whose players it picks from, of the two teams in it (null: both); and what counts, a quarterback's too, with how much a captain's worth (0: none). */
+  | { from: readonly string[] | null }
+  | { counts: SportCounts }
   | { run: readonly ["pace", "own" | "live" | "strict"] | readonly ["lock", LockState] | readonly ["hidden", boolean] };
+
+export interface SportCounts {
+  by: string;
+  too: boolean;
+  captain: number;
+}
 
 /** How a game's run, which isn't what it is: nothing here is in the catalogue. */
 export interface BoardRun {
@@ -57,6 +66,8 @@ export function tapOn(t: Tap): [key: string, to: unknown] | null {
   if ("out" in t) return ["out", t.out];
   if ("asked" in t) return ["asked", t.asked];
   if ("span" in t) return !plain(t.span) ? null : "to" in t.span ? ["span.to", t.span.to] : ["span.from", t.span.from];
+  if ("from" in t) return ["pick.from", t.from];
+  if ("counts" in t) return ["counts", t.counts];
   if ("run" in t) return Array.isArray(t.run) ? [t.run[0] === "lock" ? "byhand" : t.run[0], t.run[1]] : null;
   return null;
 }
@@ -116,6 +127,7 @@ function specOf(cat: C, s: Spec, tap: Tap, pg: PageFacts): Spec {
   if ("own" in tap) return cat.addOwnQuestion(s, tap.own[0], { answer: "yesNo", by: "research", moment: tap.own[1] }, pg).spec;
   if ("drop" in tap) return { ...s, ask: s.ask.filter((_: unknown, i: number) => i !== tap.drop) };
   if ("span" in tap) return { ...s, span: { ...s.span, ...tap.span } };
+  if ("from" in tap || "counts" in tap) return pg.sportWay?.(s, tap) ?? s;
   return s;
 }
 

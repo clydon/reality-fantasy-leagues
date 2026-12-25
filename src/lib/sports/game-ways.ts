@@ -48,10 +48,10 @@ export const fantasyPoints = (C: typeof Catalogue, s: Spec, pg: Catalogue.PageFa
 
 // ---------- a captain ----------
 
-/** What a captain's points are times, 0 for none; null: this game has no use for one. */
+/** What a captain's points are times, 0 for none; null: this game has no use for one, or can't have one (it's named for the whole of it, and this one's lineup locks a game at a time). */
 export function captainTimes(s: Spec): number | null {
   const count = obj(s.count);
-  if (obj(s.get).by !== "draft" || obj(s.score).by !== "stats" || !(count.all === true || typeof count.start === "number")) return null;
+  if (s.closes === "game" || obj(s.get).by !== "draft" || obj(s.score).by !== "stats" || !(count.all === true || typeof count.start === "number")) return null;
   return Number(obj(obj(s.score).captain).times) || 0;
 }
 export function withCaptain(s: Spec, times: number): Spec {
