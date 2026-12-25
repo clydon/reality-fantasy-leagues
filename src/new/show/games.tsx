@@ -17,7 +17,7 @@ import { gameColour, GAME_STYLE, isGameName, ordinal, ownName } from "../games";
 import type { ShowData } from "../screens/show-space";
 import { Avatar } from "../ui/bars";
 import { usePushedPage } from "../ui/page";
-import { Chip, Row } from "../ui/parts";
+import { Row } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { castName, faceIn, first, openMoves } from "./moves";
 import { openPick } from "./replace/open";

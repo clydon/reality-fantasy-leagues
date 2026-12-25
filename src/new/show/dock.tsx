@@ -548,7 +548,7 @@ function MovesBody({
         {aheadRow}
         </>
       );
-    if (t.kind === "outlast" && g) return <OutlastPanel g={g} pickup={pickup(g.leagueId)} seasonId={seasonId} />;
+    if (t.kind === "outlast" && g) return <OutlastPanel g={g} pickup={pickup(g.leagueId)} />;
     return null;
   };
 
@@ -1989,7 +1989,7 @@ function PickPlaces({ g, first: one, second, place, onPlace, onClear, always, li
   );
 }
 
-function OutlastPanel({ g, pickup, seasonId }: { g: GameView; pickup: Move | undefined; seasonId: string }) {
+function OutlastPanel({ g, pickup }: { g: GameView; pickup: Move | undefined }) {
   const team = (g.you?.team ?? []).map((id) => faceIn(g, id)).filter((c) => !!c);
   if (!team.length) return <Note>Your team shows here once the draft&rsquo;s done.</Note>;
   return (

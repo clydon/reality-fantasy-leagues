@@ -459,7 +459,6 @@ function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games:
   const k = done ? Math.max(0, done.reveals.findIndex((x) => x.next != null)) : 0;
   const g = games[k] ?? null;
   const next = done?.reveals[k]?.next ?? null;
-  const nav = useNav();
   // The next episode's move in the game's own words, opening where the game makes it (round e3b, the reveal: "Pick for Ep 7" opened a
   // pick's sheet for a betting pool).
   const nextWord: MoveWord = (g && moveWordOf(g)) ?? (g?.lineup && !g?.pick ? "lineup" : "pick");
