@@ -4,6 +4,7 @@ import { askedToPick, seatDone } from "./seat-done.js";
 import { calledOf } from "./cast-name.js";
 import { publicMediaSrc } from "./selectors";
 import { telling } from "./episode-view";
+import { momentNamer, plainMoment } from "./moment-names";
 
 // Somebody of yours is out: pick someone new, in a game that replaces as you go (StateLogic.AsYouGoLogic; docs/design-round/replacements-spec.md).
 // Two readings of one league: a seat's turn (its places, who it could have, who comes in if it doesn't pick, till when), and the list of everybody who's
@@ -57,8 +58,11 @@ export interface PickTurn {
   ifNot: string | null;
   /** Everybody they could have, and whoever came in this turn, most points first. */
   free: PickFace[];
-  /** Someone of theirs is out and nobody's left to come in. */
-  nobodyFree: boolean;
+  /** Someone of theirs is out and nobody can come in: nobody's `left`, or nobody they could `afford`. */
+  nobodyFree: "left" | "afford" | null;
+  /** Where a cap, money or what a team needs says who can come in: for each of theirs who's out, and where there are swaps each still in, everybody who could
+   *  come in for them and the most there is to spend. Null where anybody can. */
+  room: Record<string, { fits: string[]; spend: number | null }> | null;
   /** Everybody on a team here scores; else only the ones you play do. */
   all: boolean;
   /** Swaps, where the game has them. */
@@ -115,15 +119,16 @@ function tally(view: LeagueState) {
 function facesOn(view: LeagueState, points = tally(view)) {
   const tells = telling(view);
   const events = StateLogic.formatOf(view).events;
+  const named = momentNamer(view);
   const through = StateLogic.SpoilerLogic.latestWithResults(view);
   const eps = view.episodes.filter((e) => e.number <= through && StateLogic.inPlay(view, e.number)).sort((a, b) => a.number - b.number);
   const stints = StateLogic.StintLogic.at(view);
   const prices = StateLogic.BudgetLogic.priced(view) ? StateLogic.PriceLogic.prices(view) : null;
   const made = new Map<string, PickFace>();
-  // The two things that earned them the most, in the rulebook's words: "Individual immunity win ×2, Idol found".
+  // The two things that earned them the most, in the few words every screen has for them: "Won immunity ×2, Found an idol".
   const whyOf = (c: Castaway) =>
     events
-      .map((e) => ({ label: e.label, n: points.get(c.id)?.types.get(e.id) ?? 0, points: StateLogic.ActiveRosterLogic.pointsFor(view, e.id), type: e.id }))
+      .map((e) => ({ label: plainMoment(named(e.id)), n: points.get(c.id)?.types.get(e.id) ?? 0, points: StateLogic.ActiveRosterLogic.pointsFor(view, e.id), type: e.id }))
       .filter((x) => x.n > 0 && x.points > 0 && !tells(c, x.type))
       .sort((a, b) => b.points * b.n - a.points * a.n)
       .slice(0, 2)
@@ -165,22 +170,12 @@ export function pickTurn(full: LeagueState, playerId: string, mark: number | nul
   if (seatDone(view, playerId) || StateLogic.gameOver(view)) return null;
   const made = A.made(view, playerId, after).filter((tx) => tx.droppedCastawayId && tx.addedCastawayId);
   const asked = w ? askedToPick(view, playerId, after) : { count: 0, lossIds: [] as string[], outIds: [] as string[] };
-  const nobodyFree = "nobodyFree" in asked && !!asked.nobodyFree;
+  const nobodyFree = !("nobodyFree" in asked && asked.nobodyFree) ? null : A.open(view, playerId, after).nobodyFree ? "left" : "afford";
   const s = w ? A.swaps(view) : null;
   if (!asked.count && !nobodyFree && !made.length && !s) return null;
   const face = facesOn(view);
   const came = new Set(made.map((tx) => tx.addedCastawayId as string));
   const mine = view.castaways.filter((c) => c.status === "active" && c.ownerIds.includes(playerId) && !came.has(c.id));
-  // What a face would be in for: the first empty place, else the one just filled (it can be changed).
-  const last = made[made.length - 1];
-  const slot = asked.lossIds[0] ?? last?.droppedCastawayId ?? null;
-  // Only those they could have, where money or what a team needs says no: for a place already filled, as if that pick were taken back first.
-  let can: (id: string) => boolean = () => true;
-  if (w && slot && (StateLogic.BudgetLogic.priced(view) || StateLogic.CompositionLogic.config(view))) {
-    const on = asked.count || !last ? view : A.copyAt(full, playerId, after);
-    if (on !== view) A.unmake(on, last.id);
-    can = (id) => !StateLogic.CompositionLogic.moveProblem(on, playerId, slot, id) && !StateLogic.BudgetLogic.moveProblem(on, playerId, slot, id);
-  }
   // In the order they went, so nobody moves as a place is filled.
   const stints = StateLogic.StintLogic.at(view);
   const went = (id: string) => {
@@ -188,7 +183,20 @@ export function pickTurn(full: LeagueState, playerId: string, mark: number | nul
     const x = stints.exit(c, after);
     return x ? x.episode * 1000 + (stints.place(c, after) ?? 0) : Infinity;
   };
-  const free = w ? StateLogic.availableFor(view, playerId, "replace").map((c) => c.id).filter((id) => !came.has(id) && can(id)) : [];
+  const free = w ? StateLogic.availableFor(view, playerId, "replace").map((c) => c.id).filter((id) => !came.has(id)) : [];
+  const swapsLeft = s ? A.swapsLeft(view, playerId, after) : 0;
+  // Who could come in for each, by the engine's own refusals; for a place already filled, as if that pick were taken back first.
+  let room: PickTurn["room"] = null;
+  if (w && (StateLogic.BudgetLogic.priced(view) || StateLogic.CompositionLogic.config(view))) {
+    room = {};
+    for (const id of asked.lossIds) room[id] = roomFor(view, playerId, id, free);
+    for (const tx of made) {
+      const on = A.copyAt(full, playerId, after);
+      A.unmake(on, tx.id);
+      room[tx.droppedCastawayId as string] = roomFor(on, playerId, tx.droppedCastawayId as string, [...free, ...came]);
+    }
+    if (swapsLeft) for (const c of mine) room[c.id] = roomFor(view, playerId, c.id, free);
+  }
   return {
     playerId,
     open: !!w,
@@ -204,9 +212,24 @@ export function pickTurn(full: LeagueState, playerId: string, mark: number | nul
     ifNot: asked.count ? A.nextBest(view, playerId, after, asked.lossIds[0]) : null,
     free: w ? [...free, ...came].map((id) => face(id)!).sort(byPoints) : [],
     nobodyFree,
+    room,
     all: StateLogic.piecesOf(view).counts !== "start",
-    swaps: s ? { left: A.swapsLeft(view, playerId, after), of: s.of, every: s.every } : null,
+    swaps: s ? { left: swapsLeft, of: s.of, every: s.every } : null,
   };
+}
+
+/** Everybody of `ids` who could come in for `drop` on this copy of the league, and the most there is to spend on them: a market's cash and what `drop` sells
+ *  for less the fee, or what's left under the cap without them. */
+function roomFor(view: LeagueState, playerId: string, drop: string, ids: string[]): { fits: string[]; spend: number | null } {
+  const { BudgetLogic: B, MarketLogic: M, CompositionLogic: C } = StateLogic;
+  const prices = B.priced(view) ? StateLogic.PriceLogic.prices(view) : null;
+  const mine = view.castaways.filter((c) => c.ownerIds.includes(playerId)).map((c) => c.id);
+  const fits = ids.filter((id) => !mine.includes(id) && !C.moveProblem(view, playerId, drop, id) && !(prices && B.moveProblem(view, playerId, drop, id, prices)));
+  if (!prices) return { fits, spend: null };
+  const sells = prices.get(drop) ?? 0;
+  const cap = B.cap(view);
+  const spend = M.on(view) ? (M.cash(view, playerId) ?? 0) + sells - (M.config(view)?.trade?.fee ?? 0) : (cap ?? 0) - (B.cost(mine, prices) - sells);
+  return { fits, spend: Math.max(0, round(spend)) };
 }
 
 /** How many moves a game has made, as far as this copy goes: whether there's a list to open. */

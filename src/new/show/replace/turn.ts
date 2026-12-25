@@ -72,19 +72,33 @@ export function withTaps(t: PickTurn, leagueId: string, read: number, swap?: str
 export const placesLeft = (t: PickTurn) => t.places.filter((p) => !p.now);
 export const placesIn = (t: PickTurn) => t.places.filter((p) => p.now);
 
+/** The place a tap on a face is for: the first still empty; with none, the one filled last changes. */
+export const placeFor = (t: PickTurn, last?: string | null): PickPlace | null => placesLeft(t)[0] ?? t.places.find((p) => p.out.id === last) ?? t.places.at(-1) ?? null;
+
+/** Everybody who could come in for `out`, and whoever's already in somewhere: all of them, but where money or what a team needs says who. */
+export function freeFor(t: PickTurn, out: string | null | undefined): PickFace[] {
+  const room = out ? t.room?.[out] : null;
+  if (!room) return t.free;
+  const on = new Set(placesIn(t).map((p) => p.now!.id));
+  return t.free.filter((f) => on.has(f.id) || room.fits.includes(f.id));
+}
+/** The most there is to spend on whoever comes in for `out`, or null where nobody costs anything. */
+export const spendFor = (t: PickTurn, out: string | null | undefined): number | null => (out ? (t.room?.[out]?.spend ?? null) : null);
+
 /** Whoever comes in for the first place still empty if nobody's picked for it: the server's word, unless they've been picked since. */
 export function ifNotOf(t: PickTurn): PickFace | null {
-  if (!placesLeft(t).some((p) => !p.swap)) return null;
+  const to = placesLeft(t).find((p) => !p.swap);
+  if (!to) return null;
   const taken = new Set(placesIn(t).map((p) => p.now!.id));
-  return t.free.find((f) => f.id === t.ifNot && !taken.has(f.id)) ?? t.free.find((f) => !taken.has(f.id)) ?? null;
+  const could = freeFor(t, to.out.id).filter((f) => !taken.has(f.id));
+  return could.find((f) => f.id === t.ifNot) ?? could[0] ?? null;
 }
 
 /** What a tap on a face does: whose place, and who's in it now (null: they were tapped again, so they go back). */
 export function tapOn(t: PickTurn, id: string, last?: string | null): { out: string; now: string | null } | null {
   const has = t.places.find((p) => p.now?.id === id);
   if (has) return { out: has.out.id, now: null };
-  // The first place still empty; with none, the one filled last changes.
-  const to = placesLeft(t)[0] ?? t.places.find((p) => p.out.id === last) ?? t.places.at(-1);
+  const to = placeFor(t, last);
   return to ? { out: to.out.id, now: id } : null;
 }
 

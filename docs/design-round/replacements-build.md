@@ -44,6 +44,17 @@ lineup or a pick, never a replacement; `waiver-pushes.js`, `backstage.ts`, `card
 - `due-check.js --pace=live,strict,own`: what's said to be due is what the engine takes. `check-waivers*`, `check-own-pace*` and `waiver-pushes.test.js` for what stays on weeks.
 - Played through by the E3 driver, live and at your own pace: a couch, alone, and with computer players.
 
+## As built (slice 2, Dec 25)
+
+- **The rule** is `AsYouGoLogic` in `state-logic.js`: whose turn it is and until when (`window`), what's empty (`open`), a pick, a change of mind, taking it back (`take`, `giveBack`), and the best one free for whoever forgot (`fill` live, `moveOn` at your own
+  pace). `kind` is which games: a show's, shared teams, that don't wait for the merge or a set window.
+- **What a page is sent** is `pick-view.ts`: `pickTurn` (one seat's turn, on its own copy at its own mark) and `replacedRows` (the list). The same shape comes with the season's waivers, with a reveal, and for a friend's seat.
+- **The write** is `POST /api/leagues/[id]/replace`; **the list** `GET /api/seasons/[id]/replacements` (`src/lib/server/replace.ts`).
+- **The screens** are `src/new/show/replace/`: one turn, one place it's worked out (`turn.ts`), one host for the sheet and the list (`host.tsx`). `?moves=replace&game=…` opens the faces, `?page=replacements` on a game's page the list. An old link to its Waivers page goes there.
+- **Not as drawn:** "The app’s pick" where it said "You hadn’t picked, so you got the best one free". No toast on a pick. The headline, the team and the lifted face say it, and a tap on that face takes it back; the toast covered the foot. On a phone narrower than 360 Compare leaves out what earned the points.
+- **An own-pace game made before this** had its weeks run on the season as it finished. The moves logged past where each person is are taken back the first time it's opened, so they choose as they get there. Nothing at or before their own episode moves.
+- **Who's told:** nobody further back than the episode that emptied a place, whoever's reading; that goes for whoever runs the game too.
+
 ## Settled
 
 1. **Swaps** go in: the same write with somebody who's still in, counted from your own last one.

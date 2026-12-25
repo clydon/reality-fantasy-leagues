@@ -529,7 +529,7 @@ declare const StateLogic: {
     /** Live: whoever hasn't picked by the time the next one starts gets the best one free. */
     fill(state: LeagueState, now?: number): MidSeasonLogEntry[];
     /** At your own pace: a seat moving on has each place filled as the episode after it starts. */
-    moveOn(state: LeagueState, playerId: string, from: number, to: number): MidSeasonLogEntry[];
+    moveOn(state: LeagueState, playerId: string, from: number, to: number, at?: string): MidSeasonLogEntry[];
     due(state: LeagueState, now: number): "process" | "close" | "fill" | null;
     /** Moves logged past where their seats are (weeks that ran on the season as it stood, BACKLOG 130), taken back. How many. */
     takeBackAhead(state: LeagueState): number;

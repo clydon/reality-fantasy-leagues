@@ -54,7 +54,8 @@ export function Compare({ free, out, chosen, seasonId, leagueId, episodes, onPic
                 <Head who={f} size={44} out={gone} />
                 <span className="min-w-0 flex-1">
                   <b className={`type-row block ${gone ? "text-muted-foreground" : ""}`}>{gone ? `${f.name}, out` : f.name}</b>
-                  {f.why && <small className="line-clamp-2 text-pretty text-badge leading-tight text-muted-foreground">{f.why}</small>}
+                  {/* (Not on the narrowest phones, where two words of it fit: it's on their card.) */}
+                  {f.why && <small className="line-clamp-2 text-pretty text-badge leading-tight text-muted-foreground max-[359px]:hidden">{f.why}</small>}
                 </span>
               </button>
               <span role="img" aria-label={`Points by episode: ${f.weeks.map((x) => (x == null ? "out" : num(x))).join(", ")}`} className="relative flex flex-none gap-[2px]" style={{ height: H }}>

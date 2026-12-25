@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
+import { ArrowLeftRight, ChevronRight } from "lucide-react";
 import type { ShowData } from "../use-show";
 import { useSeasonWaivers } from "../../data";
 import { Btn } from "../../ui/parts";
@@ -11,7 +11,8 @@ import { placesIn, placesLeft, whenOf } from "./turn";
 import { andList } from "./types";
 
 // Somebody of yours is out, on the game's own page (docs/design-round/replacements-spec.md): your team with the gap in it and one yellow button, over the
-// lineup; then who came in for them, a line, with Change while it's still yours to. Nothing when nobody's gone. And the door to everybody the game's replaced.
+// lineup; then who came in for them, a line, with Change while it's still yours to. Nothing when nobody's gone. And two doors: a swap, where the game has them,
+// and everybody the game's replaced.
 
 /** Your turn in a game, with what's been tapped since it was read. */
 export function useOwnTurn(show: ShowData, leagueId: string) {
@@ -57,7 +58,7 @@ export function TurnCard({ show, leagueId }: { show: ShowData; leagueId: string 
                   <b className="type-row block text-pretty">
                     {p.now!.name}’s in for {p.out.name}
                   </b>
-                  {p.how === "app" && <small className="type-small block text-pretty text-muted-foreground">You hadn’t picked, so you got the best one free</small>}
+                  {p.how === "app" && <small className="type-small block text-muted-foreground">The app’s pick</small>}
                 </span>
               </li>
             ))}
@@ -73,7 +74,7 @@ export function TurnCard({ show, leagueId }: { show: ShowData; leagueId: string 
   if (turn.nobodyFree)
     return (
       <Card state="none">
-        <b className="type-row block">Nobody’s left to pick</b>
+        <b className="type-row block">{turn.nobodyFree === "afford" ? "Nobody you can afford" : "Nobody’s left to pick"}</b>
         <small className="type-small block text-muted-foreground">You play on with {turn.team.length}</small>
       </Card>
     );
@@ -85,6 +86,20 @@ export function useSwap(show: ShowData, leagueId: string | null | undefined, id:
   const { turn } = useOwnTurn(show, leagueId ?? "");
   if (!turn?.open || !turn.swaps?.left || !turn.team.some((f) => f.id === id)) return null;
   return () => openPick({ leagueId: leagueId!, swap: id! });
+}
+
+/** Where a game has swaps, one of yours still in for somebody free: who goes, then who comes in. Nothing with none left, or once you've started watching. */
+export function SwapDoor({ show, leagueId }: { show: ShowData; leagueId: string }) {
+  const { turn } = useOwnTurn(show, leagueId);
+  if (!turn?.open || !turn.swaps?.left || !turn.team.length) return null;
+  return (
+    <button type="button" data-swap-door={turn.swaps.left} onClick={() => openPick({ leagueId, swap: true })} className="nd-press mt-3 flex min-h-14 w-full items-center gap-3 rounded-[4px] bg-card px-3.5 py-2.5 text-left">
+      <ArrowLeftRight className="size-5 flex-none text-muted-foreground" aria-hidden />
+      <b className="min-w-0 flex-1 text-row">Swap somebody</b>
+      <span className="flex-none text-detail text-muted-foreground">{turn.swaps.left} left</span>
+      <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
+    </button>
+  );
 }
 
 /** Everybody this game's replaced, one tap away. Not there till there's somebody, but for whoever runs it, who can help a friend from it. */

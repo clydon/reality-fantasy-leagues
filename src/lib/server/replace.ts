@@ -3,7 +3,7 @@ import StateLogic from "@/lib/game/state-logic.js";
 import { pickTurn, replacedRows, type PickTurn, type ReplacedRow } from "@/lib/game/pick-view";
 import type { LeagueState } from "@/lib/game/types";
 import type { LeagueMembership, SessionUser } from "./auth-helpers";
-import type { ReplaceUndo } from "./change-log";
+import type { ChangeSpec, ReplaceUndo } from "./change-log";
 import { withLeagueLock, pool, HttpError } from "./db";
 import { EVERYTHING, seenThrough } from "./guard";
 import { LEAGUE_SEASON_JOIN } from "./league-season";
@@ -48,6 +48,15 @@ export async function replaceSomebody(user: SessionUser, leagueId: string, membe
   let who = "";
   let after = 0;
   let line: "pick" | "undo" | null = null;
+  const change = (_before: LeagueState, state: LeagueState): ChangeSpec | null => {
+    if (!line) return null;
+    const name = StateLogic.getPlayer(state, who)?.name ?? "someone";
+    if (line === "undo") return { userId: user.id, kind: "waivers", tier: 1, text: `Took back who came in for ${name}` };
+    const undo: ReplaceUndo = { type: "replace", playerId: who, episode: after };
+    return { userId: user.id, kind: "waivers", tier: 1, text: `Picked someone new for ${name}`, undo };
+  };
+  // Your own: who made it, on a team two of you share, and that something was saved, for the desk's timeline (db.ts).
+  const mine = body.undo === undefined && (!body.playerId || body.playerId === membership.playerId) ? membership.playerId : null;
   await withLeagueLock(
     leagueId,
     async (s, client) => {
@@ -87,13 +96,7 @@ export async function replaceSomebody(user: SessionUser, leagueId: string, membe
       if (error) throw new HttpError(409, !own && mark !== null && mark < StateLogic.SpoilerLogic.latestWithResults(s) ? closedWhy(s, who, mark, seat.name) : error);
       if (!own && !said) line = "pick";
     },
-    (_before, state) => {
-      if (!line) return null;
-      const name = StateLogic.getPlayer(state, who)?.name ?? "someone";
-      if (line === "undo") return { userId: user.id, kind: "waivers", tier: 1, text: `Took back who came in for ${name}` };
-      const undo: ReplaceUndo = { type: "replace", playerId: who, episode: after };
-      return { userId: user.id, kind: "waivers", tier: 1, text: `Picked someone new for ${name}`, undo };
-    }
+    mine ? Object.assign(change, { seatMove: { userId: user.id, playerId: mine, kind: "replace" as const } }) : change
   );
 }
 

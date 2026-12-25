@@ -199,6 +199,10 @@ async function takes(x) {
       if (slot >= 0 && free) await tryIt("groupSlot", o.episode ?? null, "PUT", `/api/leagues/${L}/episodes/${o.epId}/group-slots/${pid}`, { slot, groupId: free.id ?? free });
     }
   }
+  // Somebody of theirs is out and teams are shared: somebody new there and then (AsYouGoLogic).
+  const A = S.AsYouGoLogic, turn = A.on(full) ? A.window(full, pid, seen, clock) : null;
+  const gap = turn ? A.open(S.GhostLogic.viewFor(full, pid, turn.after), pid, turn.after).lossIds[0] : null;
+  if (gap) for (const c of S.availableFor(S.GhostLogic.viewFor(full, pid, turn.after), pid, "replace").slice(0, 15)) if (await tryIt("pickup", turn.after + 1, "POST", `/api/leagues/${L}/replace`, { drop: gap, add: c.id })) break;
   const w = extra.waivers;
   // After the claims run, whoever's still short takes someone free, first come, till the week closes.
   if (w && !w.revealFirst && w.stage === "processed" && w.replace.length && w.free.length) for (const f of w.free.slice(0, 15)) if (await tryIt("pickup", w.period.episode, "POST", `/api/leagues/${L}/waivers/free-agency`, { addId: f.id, dropId: w.replace[0] })) break;

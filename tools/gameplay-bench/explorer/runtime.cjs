@@ -434,7 +434,7 @@ function open(input, internal = {}) {
       // Moving on in a game at its own pace with a place still empty: the best one free comes in as this one starts (GhostLogic.moveTo; reveal.ts).
       for (const game of document.games.filter(g => g.contextId === action.contextId && g.timing === 'own-pace')) {
         const st = state.games[game.id].state;
-        if (st.players.some(p => p.id === action.personId)) S.AsYouGoLogic.moveOn(st, action.personId, mark.through, episode);
+        if (st.players.some(p => p.id === action.personId)) Waivers().seeded(st, game.id, () => S.AsYouGoLogic.moveOn(st, action.personId, mark.through, episode, state.clock));
       }
       mark.through = episode;
       for (const game of document.games.filter(g => g.contextId === action.contextId)) Data.syncMarks(world, game, state.games[game.id].state);
@@ -556,7 +556,7 @@ function open(input, internal = {}) {
       if (!turn) throw Error('Nothing of theirs is open to choose');
       if (!own && markOf(game, action.personId) < turn.after) throw Error('Reveal episode ' + turn.after + ' first');
       if (!action.addId) { if (!A.giveBack(full, who, turn.after, action.dropId)) throw Error('Nobody’s in for them'); return; }
-      const { error } = A.take(full, who, turn.after, action.dropId, action.addId, own ? { via: 'pick', at: state.clock } : { via: 'for', by: action.personId, at: state.clock });
+      const { error } = Waivers().seeded(full, game.id, () => A.take(full, who, turn.after, action.dropId, action.addId, own ? { via: 'pick', at: state.clock } : { via: 'for', by: action.personId, at: state.clock }));
       if (error) throw Error(error);
       return;
     }

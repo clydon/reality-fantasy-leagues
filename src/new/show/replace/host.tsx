@@ -13,8 +13,8 @@ import type { ShowData } from "../use-show";
 import { WhoCameIn } from "./came-in";
 import { Compare } from "./compare";
 import { closePick, openPick, usePickAsk, type PickAsk } from "./open";
-import { CompareDoor, DoneBtn, PickBody, PickFoot, PickTitle } from "./pick-someone";
-import { placesIn, placesLeft, settle, tap, tapOn, tapsHeard, tapsVersion, turnKey, whenOf, withTaps } from "./turn";
+import { CompareDoor, DoneBtn, PickBody, PickFoot, PickTitle, WhoGoes } from "./pick-someone";
+import { freeFor, placeFor, placesIn, placesLeft, settle, tap, tapOn, tapsHeard, tapsVersion, turnKey, whenOf, withTaps } from "./turn";
 
 // The pick where it's drawn: the tap, saved there and then (kept in order, taken back with why if the server won't), and the sheet it comes up in from the
 // Games tab, a game's page, Home, a reminder and Replacements. The reveal's last slide draws the same parts (pick-beat.tsx).
@@ -22,17 +22,17 @@ import { placesIn, placesLeft, settle, tap, tapOn, tapsHeard, tapsVersion, turnK
 // One at a time, in the order they were tapped: two taps never cross on the way.
 let line: Promise<unknown> = Promise.resolve();
 
-/** A turn with what's been tapped laid over it, and the tap. `read`: when the turn came from the server. */
+/** A turn with what's been tapped laid over it, whose place the next tap is for, and the tap. `read`: when the turn came from the server. */
 export function useTurn(base: PickTurn | null | undefined, read: number, o: { leagueId: string; player?: string; swap?: string }) {
   useSyncExternalStore(tapsHeard, tapsVersion, () => 0);
   const after = useAfterReplace();
-  const last = useRef<string | null>(null);
+  const [last, setLast] = useState<string | null>(null);
   const turn = base ? withTaps(base, o.leagueId, read, o.swap) : null;
   // (Nothing's said of a tap that went: the headline, your team and the faces all have it, and a tap on them again takes them back.)
   const put = (t: PickTurn, out: string, now: string | null) => {
     const key = turnKey(o.leagueId, t);
     const n = tap(key, out, now);
-    last.current = out;
+    setLast(out);
     line = line
       .then(() => write.pick(o.leagueId, out, now, o.player ?? null))
       .then(
@@ -45,42 +45,65 @@ export function useTurn(base: PickTurn | null | undefined, read: number, o: { le
       .then(() => void after());
   };
   const onTap = (id: string) => {
-    const to = turn && tapOn(turn, id, last.current);
+    const to = turn && tapOn(turn, id, last);
     if (turn && to) put(turn, to.out, to.now);
   };
-  return { turn, onTap };
+  return { turn, slot: (turn && placeFor(turn, last)?.out.id) ?? null, onTap };
 }
 
-/** The pick as a sheet: the faces, and Compare one tap further in the same sheet. */
+/** The pick as a sheet: the faces, and Compare one tap further in the same sheet. A swap nobody's been named for asks who goes first. */
 function PickSheet({ show, seasonId, base, read, leagueId, game, ask, bar, open, onClose }: { show: ShowData; seasonId: string; base: PickTurn; read: number; leagueId: string; game: string; ask?: PickAsk; bar?: ReactNode; open: boolean; onClose: (left: number, made: boolean) => void }) {
-  const { turn, onTap } = useTurn(base, read, { leagueId, player: ask?.player, swap: ask?.swap });
+  const asks = ask?.swap === true;
+  const [goes, setGoes] = useState<string | undefined>(asks ? undefined : (ask?.swap as string | undefined));
+  const { turn, slot, onTap } = useTurn(base, read, { leagueId, player: ask?.player, swap: goes });
   const [compare, setCompare] = useState(false);
   const [made, setMade] = useState(false);
-  if (!turn || !turn.places.length) return null;
+  if (!turn || !(turn.places.length || asks)) return null;
   const whose = ask?.player ? ask.name : undefined;
   const when = whenOf(turn, show.words, whose);
   const left = placesLeft(turn);
   const close = () => onClose(left.length, made);
+  if (asks && !goes)
+    return (
+      <Sheet
+        open={open}
+        onOpenChange={(o) => !o && close()}
+        title={<PickTitle places={[]} />}
+        subtitle={game}
+        bar={bar}
+        foot={<SwapsFoot n={turn.swaps?.left ?? 0} until={when.until} />}
+      >
+        <WhoGoes turn={turn} seasonId={seasonId} leagueId={leagueId} onTap={setGoes} />
+      </Sheet>
+    );
   const picks = (id: string) => (setMade(true), onTap(id));
   const out = left[0]?.out ?? turn.places.at(-1)!.out;
+  const free = freeFor(turn, slot);
   return (
     <Sheet
       open={open}
       onOpenChange={(o) => !o && close()}
       title={compare ? `Replace ${out.name}` : <PickTitle places={turn.places} whose={whose} />}
       subtitle={compare ? undefined : game}
-      back={compare ? { label: "Back to the faces", onClick: () => setCompare(false) } : undefined}
+      back={compare ? { label: "Back to the faces", onClick: () => setCompare(false) } : asks && !made ? { label: "Somebody else", onClick: () => setGoes(undefined) } : undefined}
       bar={bar}
-      foot={!compare && <PickFoot turn={turn} when={when} whose={whose} end={left.length ? turn.free.length > 1 && <CompareDoor onClick={() => setCompare(true)} /> : <DoneBtn onClick={close} />} />}
+      foot={!compare && <PickFoot turn={turn} when={when} whose={whose} end={left.length ? free.length > 1 && <CompareDoor onClick={() => setCompare(true)} /> : <DoneBtn onClick={close} />} />}
     >
       {compare ? (
-        <Compare free={turn.free} out={out} chosen={placesIn(turn).map((p) => p.now!.id)} seasonId={seasonId} leagueId={leagueId} episodes={[turn.after - out.weeks.length + 1, turn.after]} onPick={(id) => (picks(id), setCompare(false))} />
+        <Compare free={free} out={out} chosen={placesIn(turn).map((p) => p.now!.id)} seasonId={seasonId} leagueId={leagueId} episodes={[turn.after - out.weeks.length + 1, turn.after]} onPick={(id) => (picks(id), setCompare(false))} />
       ) : (
-        <PickBody turn={turn} seasonId={seasonId} leagueId={leagueId} when={when} whose={whose} onTap={picks} />
+        <PickBody turn={turn} seasonId={seasonId} leagueId={leagueId} when={when} whose={whose} slot={slot} onTap={picks} />
       )}
     </Sheet>
   );
 }
+
+/** How many swaps they've left, and till when. */
+const SwapsFoot = ({ n, until }: { n: number; until: string }) => (
+  <p className="flex min-h-11 items-center border-t border-border pt-3 text-detail leading-tight text-muted-foreground">
+    {n === 1 ? "1 swap left" : `${n} swaps left`} · until {until}
+  </p>
+);
 
 /** Your own: the turn that comes with the season's waivers. Nothing till it's read, or with nothing open. */
 export function OwnPick({ show, seasonId, leagueId, ask, bar, open = true, onClose }: { show: ShowData; seasonId: string; leagueId: string; ask?: PickAsk; bar?: ReactNode; open?: boolean; onClose: (left: number, made: boolean) => void }) {

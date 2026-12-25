@@ -6,6 +6,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const S = require("../src/lib/game/state-logic.js");
 const Bots = require("../src/lib/game/bot-logic.js");
+const { actionItems } = require("../src/lib/game/action-items.js");
 const { HOUR, T0, airs, league, play, own, lineup, perEpisode, picked, WIN, WON, paced, OUT, POINTS } = require("./helpers/as-you-go-world");
 const A = S.AsYouGoLogic;
 const W = S.WaiverLogic;
@@ -106,6 +107,16 @@ test("live: whoever forgets gets the best one free as the next one airs, once; l
   assert.deepEqual(A.window(behind, "ann", 3, airs(4) + HOUR), { after: 3, until: new Date(airs(5)).toISOString(), watch: true });
   const strict = league({ through: 3, out: { 3: ["c0"] }, settings: { lockAtAir: true } });
   assert.equal(A.window(strict, "ann", 3, airs(4) + HOUR), null);
+});
+
+test("what Home asks for: from the results to the next one's start, and nothing once that's begun, whether or not anybody's looked since", () => {
+  const s = league({ through: 3, out: { 3: ["c0"] } });
+  const asked = (who, mark, now) => actionItems(s, who, mark, { now }).filter((x) => x.kind === "pickup").map((x) => [x.text, x.episode, x.watch]);
+  assert.deepEqual(asked("ann", 3, T0), [["Replace c0", 4, false]]);
+  assert.deepEqual(asked("ann", 2, T0), [], "not till they've seen it");
+  assert.deepEqual(asked("ann", 3, airs(4) + HOUR), [], "the first look will have filled it");
+  A.fill(s, airs(4) + HOUR);
+  assert.deepEqual(asked("ann", 3, airs(4) + HOUR), []);
 });
 
 test("the app filling a place after the episode's results are in never moves that episode's points", () => {

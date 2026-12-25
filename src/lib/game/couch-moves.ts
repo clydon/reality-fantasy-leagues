@@ -11,6 +11,8 @@ import type { LeagueState } from "./types";
 //   exclusive draft only (a shared draft's picks are blind_draft_picks).
 // - A lineup: an episode's when it's their first, or it puts someone new in. Carrying a lineup forward only ever drops people (who
 //   went home, who left the roster), so an addition is the one sure sign of a change; benching alone isn't told apart from it.
+// - Somebody new picked, or swapped in, where a game replaces as you go: one an episode, as a waiver claim is (however many places, however many
+//   changes of mind); not one a friend made for them, nor the best one free that came in because they forgot.
 //
 // Lineups and picks keep no time, so they count at their episode's airtime; anything with no time of its own at `fallback`.
 
@@ -32,6 +34,12 @@ export function stateMoves(state: LeagueState, airAt: (episode: number) => numbe
   } else if (state.settings?.ownershipMode !== "shared") {
     for (const c of state.castaways ?? []) if (c.acquiredVia === "draft") for (const p of c.ownerIds ?? []) out.push({ playerId: p, at: fallback });
   }
+
+  const picked = new Map<string, StateMove>();
+  for (const tx of state.midSeason?.log ?? []) {
+    if (tx.via === "pick" && !tx.periodId) picked.set(`${tx.playerId} ${tx.episode}`, { playerId: tx.playerId, at: Date.parse(tx.at) || when(tx.episode ?? 0) });
+  }
+  out.push(...picked.values());
 
   const last = new Map<string, Set<string>>();
   for (const ep of episodes) {

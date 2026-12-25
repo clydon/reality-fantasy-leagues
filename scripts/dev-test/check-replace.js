@@ -128,6 +128,9 @@ async function main() {
     {
       m = await F.up(pool, ["--airs-in=-3"]);
       const [sam2, , mo2] = (await people(["sam", "rose", "mo"])).map((x) => says(x, m, m.couch));
+      // (Before anything else has opened the game: Home's own read never does.)
+      const asked = (await sam2.moves()).filter((x) => x.leagueId === m.live.leagueId && x.kind === "pickup");
+      check("live, aired and not picked: Home's first look asks for nobody, since the app has them", !asked.length, asked);
       const then = await sam2.table(m.live);
       t = await sam2.turn(m.live);
       check("live, aired and not picked: the best one free is in, and it can still be changed till they watch", t?.open && t.watch && t.places[0].now?.name === t.free[0].name && t.places[0].how === "app", t && [t.open, t.watch, t.places]);
@@ -151,7 +154,10 @@ async function main() {
     r = await sam3.pick(m.live, { drop: c("Maggie"), add: c("Lewis") });
     check("no more till it comes round", r.status === 409 && /used your swaps/.test(r.body.error), r);
 
-    if (!args.includes("--api")) await pages(await F.up(pool, []));
+    if (!args.includes("--api")) {
+      await pages(await F.up(pool, []));
+      await swapPages(await F.up(pool, ["--swaps"]));
+    }
   } finally {
     if (!args.includes("--keep")) await F.down(pool);
     await pool.end();
@@ -245,6 +251,34 @@ async function pages(m) {
     check(`${n}'s pages broke nothing`, !x.b.errors.length, x.b.errors.slice(0, 3));
     await x.b.close();
   }
+}
+
+/** Where a game has swaps: the line under the strip and the game's own row both ask who goes, then who comes in. */
+async function swapPages(m) {
+  const S = `/show/${m.live.seasonId}`;
+  const b = await open({ user: "zt_rpsam", pass: F.PASSWORD, width: W, height: 760, motion: "reduce" });
+  const p = b.page;
+  const seen = (sel, ms = 15000) => p.waitForSelector(sel, { timeout: ms }).then(() => true, () => false);
+  const text = async (sel) => (await p.locator(sel).first().innerText()).replace(/\s+/g, " ");
+  const shot = async (n) => SHOTS && (await p.waitForTimeout(500), p.screenshot({ path: path.join(SHOTS, `${W}-${n}.png`) }));
+  const go = async (h) => {
+    await p.goto(new URL(h, process.env.BASE || "http://localhost:3000").href, { waitUntil: "load", timeout: 60000 });
+    await b.quiet().catch(() => {});
+  };
+  await go(`${S}/game/${m.live.leagueId}`);
+  check("a swap has its own row on the game's page", (await seen("[data-swap-door]")) && /Swap somebody 1 left/.test(await text("[data-swap-door]")), await text("[data-swap-door]").catch(() => "none"));
+  await p.click("[data-swap-door]");
+  check("it asks who goes first", (await seen("[data-who-goes]")) && /SWAP SOMEBODY FOR SOMEBODY FREE/i.test(await text("[role=dialog]:has([data-who-goes])")));
+  await shot("swap-goes");
+  await p.click('[data-who-goes] [data-pick="Carter"]');
+  check("then who comes in", (await seen('[data-pick-someone="open"]')) && /SWAP CARTER/i.test(await text("[role=dialog]:has([data-pick-someone])")));
+  await p.click('[data-pick-someone] [data-pick="Mike"]');
+  check("one tap and it's done", (await seen('[data-pick-someone="in"]')) && /MIKE’S IN FOR CARTER/i.test(await text("[role=dialog]:has([data-pick-someone])")));
+  await shot("swap-in");
+  await p.click("[data-pick-done]");
+  check("and there are none left", await p.waitForSelector("[data-swap-door]", { state: "detached", timeout: 15000 }).then(() => true, () => false));
+  check("the swap's pages broke nothing", !b.errors.length, b.errors.slice(0, 3));
+  await b.close();
 }
 
 main().catch((e) => {

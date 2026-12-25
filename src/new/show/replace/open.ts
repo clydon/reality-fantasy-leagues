@@ -10,8 +10,8 @@ export interface PickAsk {
   /** A friend's, for whoever runs the game. */
   player?: string;
   name?: string;
-  /** Somebody of yours still in, to swap. */
-  swap?: string;
+  /** Somebody of yours still in, to swap; true: which of them comes first. */
+  swap?: string | true;
 }
 
 // (Closed, what was asked for stays, so the sheet still has its faces as it slides away.)

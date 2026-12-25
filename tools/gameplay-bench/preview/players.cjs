@@ -1,6 +1,6 @@
 // Who moves in a game's preview (docs/PLAN-game-preview.md, "Who moves"): every seat, the viewer's too, plays as the app's own
 // computer players would (E1: src/lib/game/bot-logic.js), never by moves written for a game. On a copy of the game's state the seat
-// is made a computer player, E1 makes its moves there (a lineup and a captain, a pool's pick, a group's slot, a finale pick), and
+// is made a computer player, E1 makes its moves there (somebody new for one who's out, a lineup and a captain, a pool's pick, a group's slot, a finale pick), and
 // each is read back with the engine's own reads and returned as that person's own runtime action, to apply through the runtime like
 // any other. The couch stay people on the screens (decision 2); only the copy ever knows them as computer players.
 //
@@ -38,6 +38,9 @@ function e1Moves(session, gameId, personId) {
   const clock = session.snapshot().clock;
   if (!atClock(clock, () => Bots.run(st))) return [];
   const out = [];
+  // Somebody new for one of theirs who's out, or a swap, where a game replaces as you go: before the lineup, which may start them.
+  const had = new Set((st0.midSeason?.log || []).map((x) => x.id));
+  if (S.AsYouGoLogic.on(st)) for (const x of st.midSeason?.log || []) if (x.playerId === personId && !had.has(x.id)) out.push({ type: 'replace', gameId, personId, dropId: x.droppedCastawayId, addId: x.addedCastawayId });
   for (const ep of st.episodes) {
     const lineup = S.ActiveRosterLogic.lineupFor(st, ep.id, personId), before = S.ActiveRosterLogic.lineupFor(st0, ep.id, personId);
     const captain = S.ActiveRosterLogic.captainTimes(st) ? S.ActiveRosterLogic.captainFor(st, ep.id, personId) : undefined;

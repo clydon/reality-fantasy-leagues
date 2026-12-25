@@ -68,7 +68,7 @@ import { someNamed, teamNamed } from "@/lib/game/people-named";
 import { twistWhy } from "@/lib/game/move-words";
 import { aheadWords } from "@/lib/game/level-split";
 import { AloneSeason, isAlone, YoursOnTheShow } from "./alone-season";
-import { ReplacementsDoor, TurnCard, useOwnTurn } from "./replace/on-team";
+import { ReplacementsDoor, SwapDoor, TurnCard, useOwnTurn } from "./replace/on-team";
 import { placesIn, placesLeft } from "./replace/turn";
 import { hasScoring, useScoringPage } from "./scoring-page";
 import { WatchOrSeen } from "./next-watch";
@@ -875,6 +875,7 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
         </div>
       )}
       {entry}
+      <SwapDoor show={show} leagueId={wg.leagueId} />
       {finale && finalePicks.qs.length > 0 && finalePicks.due.length === 0 && (
         <div className="mt-3">
           <FinalePanel show={show} wg={wg} gl={gl} picks={finalePicks} onPlayer={(_, name) => drill.open({ kind: "cast", name })} />

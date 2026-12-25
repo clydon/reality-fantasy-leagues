@@ -13,6 +13,7 @@ import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { openCall } from "./calls";
 import { showLabel } from "./react";
+import { openPick } from "./replace/open";
 import { placesLeft, whenOf } from "./replace/turn";
 import { openTrivia } from "./trivia";
 import { playsWaivers } from "./waivers";
@@ -103,7 +104,7 @@ export function IfYouLike({ show, className = "px-4 pt-2", swapsOnly = false }: 
       away: (on) => waivers.away(seasonId, swaps.map((g) => ({ leagueId: g.leagueId, periodId: g.period!.id })), on),
     });
   }
-  // As you go (replace/): one of yours for somebody free, from their own card on the game's page.
+  // As you go (replace/): one of yours for somebody free, right here: who goes, then who comes in.
   for (const g of swapsNow(wv.data?.games ?? []))
     items.push({
       key: "swap",
@@ -111,7 +112,7 @@ export function IfYouLike({ show, className = "px-4 pt-2", swapsOnly = false }: 
       short: "a swap",
       title: "Swap a player",
       line: [g.name, `until ${whenOf(g.turn!, show.words).until}`.replace(/(\d) ([AP]M)/, "$1 $2")],
-      href: paths.gamePage(seasonId, g.leagueId),
+      go: () => openPick({ leagueId: g.leagueId, swap: true }),
       away: (on) => waivers.away(seasonId, [{ leagueId: g.leagueId, periodId: `swap:${g.turn!.after}` }], on),
     });
   for (const l of more ? (lk.data?.likes ?? []) : []) {

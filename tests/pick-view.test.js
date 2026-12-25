@@ -8,6 +8,7 @@ const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, ".
 const { pickTurn, replacedRows } = jiti("../src/lib/game/pick-view.ts");
 const Turn = jiti("../src/new/show/replace/turn.ts");
 const S = require("../src/lib/game/state-logic.js");
+const Spec = require("../src/lib/game/game-spec/index.js");
 const { HOUR, T0, airs, league, play, picked, WIN, WON, paced, OUT, POINTS } = require("./helpers/as-you-go-world");
 const A = S.AsYouGoLogic;
 const G = S.GhostLogic;
@@ -64,7 +65,47 @@ test("forgot, and played live: the app's pick is there to change till they watch
 test("nobody left to pick, and a team that can't score any more", () => {
   const s = league({ through: 3, out: { 2: ["c5", "c6", "c7", "c8", "c9", "c10", "c11", "c12"], 3: ["c0", "c13"] } });
   const t = pickTurn(s, "ann", 3, T0);
-  assert.deepEqual([t.nobodyFree, t.places, t.free], [true, [], []]);
+  assert.deepEqual([t.nobodyFree, t.places, t.free, t.room], ["left", [], [], null]);
+});
+
+/** A lineup game whose people cost money: a cap, or with `trade` a market. Ann's c0 goes in Episode 3; c12 costs the most, then c1, c9 and c11, then the rest. */
+const priced = (budget, paid) => {
+  const spec = { preset: "weekly-lineup", get: { by: "draft", each: 5, order: "blind", own: "shared", budget }, count: { start: 3 }, ...(budget.trade ? { rank: { by: "worth" } } : { extras: { waivers: { ...Spec.NO_WAIVERS, replace: "always" } } }) };
+  const s = league({ settings: Spec.settingsOf(spec), through: 3, out: { 3: ["c0"] }, points: { 1: [["c9", WIN]], 2: [["c12", WIN], ["c12", WIN], ["c1", WIN]], 3: [["c11", WIN]] } });
+  s.blindDraft = { ...s.blindDraft, paid: { ann: paid, bo: paid, cy: paid } };
+  return s;
+};
+
+test("in a market: who each of yours could go for, with what there is to spend; and where nobody's affordable, that, not that nobody's left", () => {
+  const s = priced({ total: 100, trade: {} }, 90);
+  const cost = Object.fromEntries(S.PriceLogic.prices(s));
+  const t = pickTurn(s, "ann", 3, T0);
+  assert.equal(t.nobodyFree, "afford", "ten to spend, and the cheapest is more");
+  assert.deepEqual([t.places, t.swaps.left], [[], 5]);
+  assert.deepEqual(Object.keys(t.room).sort(), ["c1", "c2", "c3", "c4"], "each still in could be sold");
+  assert.deepEqual([t.room.c1.spend, t.room.c2.spend], [10 + cost.c1, 10 + cost.c2]);
+  assert.ok(t.room.c1.fits.includes("c12") && !t.room.c2.fits.includes("c9"));
+  // Sold for somebody cheap, there's enough for the empty place, and only who that buys.
+  picked(A.take(s, "ann", 3, "c1", "c13"));
+  const now = pickTurn(s, "ann", 3, T0);
+  assert.deepEqual([now.nobodyFree, now.places.filter((p) => !p.now).map((p) => p.out.id)], [null, ["c0"]]);
+  assert.equal(now.room.c0.spend, 10 + cost.c1 - cost.c13);
+  assert.deepEqual(ids(Turn.freeFor(now, "c0")).filter((id) => cost[id] > now.room.c0.spend), []);
+  assert.ok(ids(Turn.freeFor(now, "c0")).includes("c13"), "whoever's come in already stays among the faces");
+  assert.equal(now.room.c1.spend, 10 + cost.c1, "a place that's filled: as if that were taken back");
+  for (const drop of ["c2", "c3"]) for (const id of ids(now.free)) if (id !== "c13") assert.equal(now.room[drop].fits.includes(id), !A.problem(A.copyAt(s, "ann", 3), "ann", 3, drop, id), `${drop} for ${id}, as the route would say`);
+});
+
+test("under a cap: what's left without them, and whoever comes in if you don't is somebody who fits", () => {
+  const s = priced({ total: 100 }, 90);
+  const cost = Object.fromEntries(S.PriceLogic.prices(s));
+  const t = pickTurn(s, "ann", 3, T0);
+  assert.equal(t.room.c0.spend, 100 - cost.c1 - cost.c2 - cost.c3 - cost.c4);
+  assert.ok(t.room.c0.fits.length && t.room.c0.fits.every((id) => cost[id] <= t.room.c0.spend));
+  assert.equal(Turn.ifNotOf(t).id, t.ifNot);
+  assert.ok(t.room.c0.fits.includes(t.ifNot));
+  assert.equal(Turn.spendFor(t, "c0"), t.room.c0.spend);
+  assert.equal(t.room.c1, undefined, "no swaps, so nobody else is asked about");
 });
 
 test("the list says who came in for whom, newest first, only as far as you've watched, and never what you haven't seen", () => {

@@ -245,11 +245,12 @@ function sportLineupItems(state, playerId, seenThrough, now) {
 
 // Somebody of yours is out, in a game that replaces as you go (StateLogic.AsYouGoLogic; docs/design-round/replacements-spec.md): "Replace Brady", from when
 // they've seen it till their next one starts, at whichever pace; first of all, since the lineup after it may want whoever comes in. Due by the next one's
-// airtime, or (`watch`, no deadline) as they watch it. Nothing once they've picked, and never a swap.
+// airtime, or (`watch`, no deadline) as they watch it. Nothing once they've picked, and never a swap; nor once the next one has started with nobody having
+// looked since, when the first look fills it for them (AsYouGoLogic.unfilled): Tonight asked for somebody its own game page had just been given.
 function newItems(state, playerId, seenThrough, now) {
   const A = StateLogic.AsYouGoLogic;
   const w = A.window(state, playerId, Number.isInteger(seenThrough) ? seenThrough : null, now);
-  if (!w) return [];
+  if (!w || (w.watch && A.unfilled(state, now).some((x) => x.playerId === playerId))) return [];
   const view = StateLogic.GhostLogic.viewFor(state, playerId, w.after);
   const { count, lossIds } = askedToPick(view, playerId, w.after);
   if (!count) return [];

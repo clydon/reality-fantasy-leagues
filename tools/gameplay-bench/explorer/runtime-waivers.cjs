@@ -54,10 +54,11 @@ function processPeriod(state, store, now, by) {
   return W.process(state, claims, { now, by });
 }
 
-/** Runs `fn` with the engine's ids seeded (Core.uid is random: a processed claim's transaction, a free-agency move): <prefix>_zt-<game>-<the
- *  league log's length>-<a counter>, so a replay writes the same ids. */
+/** Runs `fn` with the engine's ids seeded (Core.uid is random: a processed claim's transaction, a free-agency move, a pick as you go): <prefix>_zt-<game>-<the
+ *  league log's length, or one past the last id's where moves have been taken back since>-<a counter>, so a replay writes the same ids and no two are alike. */
 function seeded(state, gameId, fn) {
-  const uid = S.Core.uid, base = (state.midSeason && state.midSeason.log ? state.midSeason.log.length : 0);
+  const uid = S.Core.uid, log = (state.midSeason && state.midSeason.log) || [];
+  const base = Math.max(log.length, ...log.map(tx => { const m = /_zt-.*-(\d+)-\d+$/.exec(tx.id || ''); return m ? Number(m[1]) + 1 : 0; }));
   let n = 0;
   S.Core.uid = prefix => (prefix || 'id') + '_zt-' + gameId + '-' + base + '-' + n++;
   try { return fn(); } finally { S.Core.uid = uid; }

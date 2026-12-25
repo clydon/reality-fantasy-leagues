@@ -9729,12 +9729,12 @@ class AsYouGoLogic {
     const late = !!ep && EpisodeLogic.hasResults(ep);
     return AsYouGoLogic.unfilled(state, now).flatMap(x => AsYouGoLogic.fillSeat(state, x.playerId, x.after, { late, at: new Date(now || Date.now()).toISOString() }));
   }
-  // At your own pace: a seat moving on from `from` to `to` (it reveals, or jumps ahead) has each place filled as the episode after it starts.
-  static moveOn(state, playerId, from, to){
+  // At your own pace: a seat moving on from `from` to `to` (it reveals, or jumps ahead) has each place filled as the episode after it starts. `at`: when.
+  static moveOn(state, playerId, from, to, at){
     const made = [];
     if(!AsYouGoLogic.on(state)) return made;
     const start = GhostLogic.startFor(state, playerId) || 1;
-    for(let k = Math.max(from, start); k < to; k++) made.push(...AsYouGoLogic.fillSeat(state, playerId, k));
+    for(let k = Math.max(from, start); k < to; k++) made.push(...AsYouGoLogic.fillSeat(state, playerId, k, at ? { at } : {}));
     return made;
   }
   // The step waiting at `now`, for WaiverLogic.due: a week this game had open before it went as you go is run out (its claims taken there and then), then

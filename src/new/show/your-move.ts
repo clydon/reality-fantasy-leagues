@@ -122,7 +122,7 @@ export function movesOf(g: GameView, o: MoveContext): YourMove[] {
   }
 
   // Somebody of yours is out: pick someone new, there and then (docs/design-round/replacements-spec.md). Then who came in, till the next one's results; and
-  // if you'd forgotten, that the app picked, said once and kindly.
+  // if you'd forgotten, that it was the app that picked.
   const w = o.waivers;
   const turn = w?.asYouGo ? w.turn : null;
   if (turn) {
@@ -136,7 +136,7 @@ export function movesOf(g: GameView, o: MoveContext): YourMove[] {
       found.push({
         ...base,
         title: `${names(made.map((p) => p.now!.name))}${made.length > 1 ? " are" : "’s"} in for ${names(made.map((p) => p.out.name))}`,
-        line: made.some((p) => p.how === "app") ? "You hadn’t picked, so you got the best one free" : `Change it until ${when.until}`,
+        line: made.some((p) => p.how === "app") ? "The app’s pick" : `Change it until ${when.until}`,
         faces: made.map((p) => p.now!.id),
         out: [],
         action: turn.open ? "Change" : "See",
