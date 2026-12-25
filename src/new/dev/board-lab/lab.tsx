@@ -46,10 +46,12 @@ export interface SettingsProps {
   mid?: (spec: Spec) => ReactNode;
   foot?: ReactNode;
   keep?: (spec: Spec) => void;
-  /** Advanced stands open, and which of its rows does. */
+  /** Advanced stands open, and which of its rows does ("knockouts.tie?": with its question mark tapped). */
   all?: boolean | string;
+  /** The open sheet's question mark has been tapped. */
+  asked?: boolean;
 }
-export function Settings({ world, id, open = null, live = false, state = "on", one = null, game, top, mid, foot, keep, all = false }: SettingsProps) {
+export function Settings({ world, id, open = null, live = false, state = "on", one = null, game, top, mid, foot, keep, all = false, asked = false }: SettingsProps) {
   const g = game ?? find(id);
   const sport = !!g.sport;
   const [came] = useState(() => g.spec() as Spec);
@@ -108,10 +110,10 @@ export function Settings({ world, id, open = null, live = false, state = "on", o
               onInvite={still ? undefined : () => {}}
               extras={extras}
               onAdd={still ? undefined : (ch) => put((x) => tapped(C, x, { put: ch }, pg))}
-              advanced={<Advanced b={b} se={se} facts={facts} page={page} open={can} usual={usual} start={!!all} one={typeof all === "string" ? all : null} onTap={(taps) => put((x) => taps.reduce((y, t) => t.to(y), x))} />}
+              advanced={<Advanced b={b} se={se} facts={facts} page={page} open={can} usual={usual} start={!!all} one={typeof all === "string" ? all.replace("?", "") : null} asked={typeof all === "string" && all.endsWith("?")} onTap={(taps) => put((x) => taps.reduce((y, t) => t.to(y), x))} />}
               top={state === "asks" ? <Asks /> : state === "frozen" ? <FrozenRow onThaw={() => {}} /> : null}
             >
-              {part && (typeof window === "undefined" ? <PartBody {...part} one={one} onOne={() => {}} /> : <PartSheet {...part} at={one} />)}
+              {part && (typeof window === "undefined" ? <PartBody {...part} one={one} onOne={() => {}} help={asked} /> : <PartSheet {...part} at={one} asked={asked} />)}
             </BoardView>
           )}
         </main>
@@ -208,9 +210,16 @@ export const FRAMES: Record<string, F> = {
   "covers-show": ({ world }) => <Covers world={world} />,
   "covers-sport": ({ world }) => <Covers world={world} sport />,
   "set-advanced": ({ world }) => <Settings world={world} id="league" all live />,
-  ...Object.fromEntries((["double", "swaps", "playoffs"] as const).map((r) => [`adv-${r}`, ({ world }: { world: World }) => <Settings world={world} id="league" all={r} live />])),
-  ...Object.fromEntries((["pool", "must", "day"] as const).map((r) => [`adv-${r}`, ({ world }: { world: World }) => <StartOne world={world} k={kindsFor(false, "all").kinds.find((k) => k.id === "h2h")!} len="all" all={r} live />])),
-  "adv-lineup": ({ world }) => <StartOne world={world} sport k={kindsFor(true, "season").kinds.find((k) => k.id === "sp-league")!} len="season" all="lineup" live />,
+  "adv-odd": ({ world }) => <StartOne world={world} k={kindsFor(false, "all").kinds.find((k) => k.id === "h2h")!} len="all" all="matchups.odd" live />,
+  "adv-tie": ({ world }) => <StartOne world={world} k={kindsFor(false, "all").kinds.find((k) => k.id === "guillotine")!} len="all" all="knockouts.tie" live />,
+  "adv-starts": ({ world }) => <StartOne world={world} k={kindsFor(false, "all").kinds.find((k) => k.id === "h2h")!} len="all" all="span.from" live />,
+  "adv-hours": ({ world }) => <StartOne world={world} sport k={kindsFor(true, "season").kinds.find((k) => k.id === "sp-league")!} len="season" all="waivers.hours" live />,
+  "why-odd": ({ world }) => <StartOne world={world} k={kindsFor(false, "all").kinds.find((k) => k.id === "h2h")!} len="all" all="matchups.odd?" live />,
+  "why-hidden": ({ world }) => <StartOne world={world} k={kindsFor(false, "all").kinds.find((k) => k.id === "h2h")!} len="all" all="hidden" live />,
+  "why-team": ({ world }) => <Settings world={world} id="league" open="team" asked />,
+  "why-points": ({ world }) => <Settings world={world} id="nfl" open="points" asked />,
+  "why-points-show": ({ world }) => <Settings world={world} id="league" open="points" asked />,
+  "why-off": ({ world }) => <Settings world={world} id="nfl" open="points" />,
   ...Object.fromEntries(GAMES.map((g) => [`set-${g.id}`, ({ world }: { world: World }) => <Settings world={world} id={g.id} live />])),
   ...Object.fromEntries(FAR.map((g) => [g.id, ({ world }: { world: World }) => <Settings world={world} id={g.id} live />])),
   "open-far-team": ({ world }) => <Settings world={world} id="far-team" open="team" />,

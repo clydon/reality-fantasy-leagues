@@ -113,7 +113,7 @@ export const Logo = ({ t, size = 40 }: { t: "MIN" | "DET"; size?: number }) => (
 export const headshot = (id: string) => (globalThis as { BOARD_TRY?: boolean }).BOARD_TRY ? `nfl/${id}.png` : `https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/${id}.png&w=560&h=408&cb=1`;
 
 /** The app's sheet, over whatever it was opened from. */
-export function Over({ title, children, foot, h = "88%", aside = null, done = false, sub = null }: { /** Under its title: from when what's changed counts, or how the saving went. */ sub?: ReactNode; title: ReactNode; children: ReactNode; foot?: ReactNode; h?: string; aside?: ReactNode; /** What's tapped is kept as it's tapped: it closes on Done, never an X that looks like taking it back. */ done?: boolean }) {
+export function Over({ title, children, foot, h = "88%", aside = null, done = false, sub = null, ask = null }: { /** Beside its title: the small question mark. */ ask?: ReactNode; /** Under its title: from when what's changed counts, or how the saving went. */ sub?: ReactNode; title: ReactNode; children: ReactNode; foot?: ReactNode; h?: string; aside?: ReactNode; /** What's tapped is kept as it's tapped: it closes on Done, never an X that looks like taking it back. */ done?: boolean }) {
   return (
     <div className="absolute inset-0 z-40 flex flex-col justify-end">
       <span className="absolute inset-0 bg-black/60" />
