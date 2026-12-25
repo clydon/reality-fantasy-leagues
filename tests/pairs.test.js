@@ -11,6 +11,7 @@ test("pairs are pairs: three or more groups of two, and one alone whose other ha
   assert.equal(arePairs(of(2, 2, 2)), true);
   assert.equal(arePairs(of(2, 2, 2, 1)), true);
   assert.equal(arePairs(of(2, 2, 1, 1)), false, "two of them alone and it isn't plain");
+  assert.equal(arePairs(of(...Array(11).fill(2), 1, 1)), true, "a night that sent two of them home, one from each of two pairs");
   assert.equal(arePairs(of(2, 2)), false, "two tribes down to two each are tribes");
   assert.equal(arePairs(of(3, 2, 2)), false);
   assert.equal(arePairs(of()), false);

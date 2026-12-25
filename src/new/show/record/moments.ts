@@ -206,7 +206,8 @@ export function partsOf(facts: RecordFact[], ep: number, sc: ScoreIt, night?: Re
   // Whoever changed tribes: a moment a new tribe, its people in it.
   const joined = new Map<string, RecordFact[]>();
   for (const f of here) if (f.kind === "group" && f.method) joined.set(f.method, [...(joined.get(f.method) ?? []), f]);
-  for (const [g, fs] of joined) add(moved, { key: `${ep}:group:${g}`, ep, type: `group:${g}`, kind: "group", label: `Joined ${g}`, units: fs.map((f) => ({ name: f.name, group: false, people: [f.name] })), minor: false, facts: fs });
+  // (A pair is named for the two of them: "Ann and Bo joined Ann & Bo" says nothing.)
+  for (const [g, fs] of joined) add(moved, { key: `${ep}:group:${g}`, ep, type: `group:${g}`, kind: "group", label: fs.length === 2 && / & /.test(g) ? "Paired up" : `Joined ${g}`, units: fs.map((f) => ({ name: f.name, group: false, people: [f.name] })), minor: false, facts: fs });
 
   // How many episodes each kind had happened in by this one: what's worth nothing and happens most weeks isn't news (a mutiny is). By this one,
   // never by how far you've watched: everyone who has seen an episode sees the same night.
@@ -216,7 +217,9 @@ export function partsOf(facts: RecordFact[], ep: number, sc: ScoreIt, night?: Re
   const all = new Set(till.map((f) => f.ep)).size;
   const usual = (type: string) => (weeks.get(type)?.size ?? 0) > 1 && weeks.get(type)!.size * 3 >= all;
   const by = new Map<string, RecordFact[]>();
-  for (const f of here) if (f.kind === "event" && f.type) by.set(f.type, [...(by.get(f.type) ?? []), f]);
+  // Out of the place people wait for good the very night they leave is only leaving: the last way back had gone, and they never waited there.
+  const goes = new Set(exits.map((x) => x.f.name));
+  for (const f of here) if (f.kind === "event" && f.type && !(/OutForGood$/.test(f.type) && goes.has(f.name))) by.set(f.type, [...(by.get(f.type) ?? []), f]);
   const finale = left.moments.some(ended);
   const outcomes = [...by.keys()].map((t) => eventOf(sc, t)).filter((e) => e.outcome).map((e) => e.part?.id);
   for (const [type, fs] of by) {
@@ -307,7 +310,14 @@ export function chipOf(mo: Moment, sc: Pick<ScoreIt, "marks" | "labels"> & Parti
   const n = name ? mo.board?.of[name] : undefined;
   if (mo.board && n !== undefined) return mo.board.kind === "score" ? `Scored ${n}` : `${nth(n)} ${/^place (?=in|at|on)/i.test(mo.label) ? mo.label.slice(6).replace(/ (?:challenge|competition)$/i, "") : ""}`.trim();
   // Put in a pair, whose name is theirs already: who with.
-  const mate = mo.kind === "group" && name ? pairedWith(sc.cast ?? [], name) : null;
+  // (The night's own two of them say who; the cast's groups are the ones they went into the night with, and serve only where they're this pair.)
+  const two = mo.kind === "group" && name && / & /.test(mo.type) ? [...new Set(mo.units.flatMap((u) => u.people))] : [];
+  const other = two.length === 2 && two.includes(name!) ? two.find((n) => n !== name)! : null;
+  const mate = other
+    ? (sc.cast?.find((c) => c.name === other) ?? { name: other })
+    : mo.kind === "group" && name && sc.cast?.find((c) => c.name === name)?.group === mo.type.slice("group:".length)
+      ? pairedWith(sc.cast, name)
+      : null;
   if (mate) return `With ${calledOf(mate)}`;
   if (mo.kind === "elimination") return ended(mo) ? "Won the season" : finalist(mo) ? "Finalist" : mo.finish === "end" ? mo.label || FINISHED_IT : "For leaving";
   const { marks = {}, labels } = sc;

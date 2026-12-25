@@ -195,6 +195,8 @@ async function build(file, n, { make, photo, gaps = null, show = SHOWS.survivor 
   const from = of.before && n <= of.before ? { id: "wikipedia", silent: WikiTables.SILENT, url: urlsOf(["wikipedia"], n, show)[0] } : null;
   const rows = from ? WikiTables.tablesFrom(ps.wikipedia, { version: of.version, season: n, vs: SurvivoR.vsOf(of, n) }) : await tables();
   const s = S.byStints(S.datedBy(S.seasonOf(rows, n, file.season.episodes, of, from), ps));
+  // A season nobody has data of (one that hasn't aired) would be made with nobody in it, over a file that has them (Australian Survivor 15, December 24).
+  if (!s.tables.castaways.length) throw new Error(`Nobody's in the data for ${show.name} ${n} yet: it wants its cast from readers (library.js ask), and its file is left as it was`);
   const shape = S.shapeOf(s, ps);
   const f = structuredClone(file);
   if (show.tmdb) {

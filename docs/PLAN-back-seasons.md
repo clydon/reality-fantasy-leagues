@@ -78,11 +78,14 @@ Looked at on a copy with a dozen Survivor seasons in, at 390: Add a show, the se
 | A, the seasons | **All 50 whole and passing.** 22, 23, 27, 38 and 40 say their way back from the start; 7's was sprung, and is told from its own episode (`season.rules.later`). Those six go in once release 5.20 is live. Eleven of the others looked at on a phone, one played as a game |
 | A2, Australia | **All 14 pass.** 2, 6, 8 and 14 had a way back sprung on everybody: told from the episode that sprang it, after 5.20. Where the place they waited is one or two people's for an episode (6, 8, 14) it's in the words and not on their faces |
 | B, the survey | done: [SURVEY-challenge.md](SURVEY-challenge.md) |
-| B, the seasons | **48 made: every season but 1 and 42,** All Stars 1 to 5, USA 1 and 2, World Championship. 42 is on the site already. 1 is five people who win or lose every mission together: nothing to pick between, so it isn't made. 26, 30 and 32 say their way back from the start; 28, 36, 37 and 38 had one sprung on them; 21, 24, 26, 32, 36, 37, 38 and 41 have pairs that change. 16, 27 and 40 are looked at on a phone |
+| B, the seasons | **48 made: every season but 1 and 42,** All Stars 1 to 5, USA 1 and 2, World Championship. 42 is on the site already. 1 is five people who win or lose every mission together: nothing to pick between, so it isn't made. 26, 30 and 32 say their way back from the start; 28, 36, 37 and 38 had one sprung on them; 21, 24, 26, 32, 36, 37, 38 and 41 have pairs that change. Looked at on a phone: 16, 24, 25, 27, 28, 29, 30, 32, 37, 38, 40, 41, All Stars 3, USA 1 and World Championship |
 | C | one row a show: the user's yes, December 24, 5:38 PM; branch `one-row-519`, in release 5.19 |
 
 ## What bites
 
+- **Who's with whom is kept only where a phase says it's pairs they're in** (rulebook-compile.js `research.pairs`; the cast's own `groups` isn't enough). A season whose pairs change says it in its first phase, or everybody stays with whoever they began with, and every check passes (seen on a phone, The Challenge 37).
+- **Never run the maker over a season that hasn't aired:** it had emptied Australian Survivor 15's cast, which held up all the show's others. It refuses now.
+- **A show's first season to go in makes it a game,** and the rest are refused till it's in: Australian Survivor 15, The Challenge All Stars 5, USA 1 and World Championship.
 - **Whoever comes back was left out of every question after it** on a season whose way back is a later change (`season.rules.later`): what was asked went by the rules as they stand in Episode 1. `comebackFrom` (db/rulebooks.js) says from which episode, and the research, the desk and the library all ask it now.
 - **Where only a write-up says which of a week's two episodes it was** (a purge, a return): `<season>/answers/exits.json` in the makers' folder, `{ "Full Name": { "10/11": 10, "back": 5 } }`. Never in this repo: it's a result.
 - **A reader can have a duel backwards** (The Challenge 30, one of its write-ups): two pages that agree beat it, and the write-up is put right by hand in `answers/gaps.json`.
