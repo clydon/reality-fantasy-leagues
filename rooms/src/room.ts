@@ -858,8 +858,9 @@ export class Room {
   }
   /** Whoever's said so and hasn't gone. */
   private halves = () => (this.s.half ?? []).filter((x) => ((p) => !!p && !p.out && p.line !== "left")(this.person(x.who)));
-  /** Two of them, or one in ten of a crowd. */
-  private halfNeeds = () => Math.max(2, Math.ceil(this.present().length / 10));
+  /** Two of them, or one in ten of a crowd; the one that's there where nobody else's is, as for a break's question (`name`): somebody whose friend has
+   *  put their phone down as the half ends has nobody else to say so, or to be asked. */
+  private halfNeeds = () => ((here) => (here < 2 ? 1 : Math.max(2, Math.ceil(here / 10))))(this.present().length);
   /** When a round can come up on everybody's phone at once, if enough of them have said so: the half's own question has been asked, and shut and read on
    *  the phone that's furthest behind, and every television's got to half-time. Another round's waits for the last one's crown and no more. */
   private halfAt(): number | null {
@@ -868,7 +869,7 @@ export class Room {
     const said = this.halves();
     const last = this.s.quiz?.rounds?.at(-1);
     // As the last of enough of them says so.
-    const enough = said.findIndex((_, i) => i + 1 >= this.halfNeeds() && this.manyLines(said.slice(0, i + 1).map((x) => x.who)));
+    const enough = said.findIndex((_, i) => i + 1 >= this.halfNeeds() && (here.length < 2 || this.manyLines(said.slice(0, i + 1).map((x) => x.who))));
     if (enough < 0) return null;
     const from = said[enough].t;
     const shut = this.s.calls.filter((c) => c.t > from - 3 * 60_000).map((c) => Math.max(c.closes, ...here.map((p) => this.until(c, p))) + HALF.after);

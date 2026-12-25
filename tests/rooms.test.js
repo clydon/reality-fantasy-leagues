@@ -433,6 +433,22 @@ test("half-alone: one phone can't start it, however often it says so, nor one co
   half(home.host);
   home.on(HALF.wait + 500);
   assert.equal(rounds(home).length, 1);
+  // Two of you, and one's put their phone down as the half ends: there's nobody else to say so, and it's the other's to answer. Back up, it takes two again.
+  const two = room();
+  const lee = two.phone("Lee");
+  two.start();
+  lee.send({ k: "away", on: true });
+  half(two.host);
+  two.on(HALF.wait + 500);
+  assert.equal(rounds(two).length, 1);
+  const awake = room();
+  const ann = awake.phone("Ann");
+  awake.start();
+  ann.send({ k: "away", on: true });
+  ann.send({ k: "away", on: false });
+  half(awake.host);
+  awake.on(5 * MIN);
+  assert.equal(rounds(awake).length, 0);
   // A game played back hasn't one, nor has a room where the host's turned it off.
   const back = room({ mode: "back" });
   const kit = back.phone("Kit");
