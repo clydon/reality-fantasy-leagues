@@ -224,7 +224,10 @@ const check = (ok, what, got) => {
   const F = `/api/seasons/${w.picks.seasonId}`;
   const C = `couch=${couch}`;
   const PEOPLE = `/api/couches/${couch}/people/${users.theo}`;
-  const words = (text) => [...new Set([...(text.match(/\w*zqx\w*/gi) ?? []), ...(text.includes(couch) ? ["the couch's id"] : []), ...(text.includes(users.zqxpal) ? ["zqxpal's id"] : [])])];
+  // (A signed pass, a watch along's own since 5.20, is letters at random, and one in a few thousand spells zQx: what's read is what's in it. So a couch's id or a
+  // word of its put inside one is found too.)
+  const opened = (text) => text.replace(/\b[\w-]{40,}(?:\.[\w-]{20,})?/g, (t) => (/[a-z]/.test(t) && /[A-Z]/.test(t) && /\d/.test(t) ? Buffer.from(t.split(".")[0], "base64url").toString("latin1") : t));
+  const words = (raw) => ((text) => [...new Set([...(text.match(/\w*zqx\w*/gi) ?? []), ...(text.includes(couch) ? ["the couch's id"] : []), ...(text.includes(users.zqxpal) ? ["zqxpal's id"] : [])])])(opened(raw));
   const row = async () => (await q("SELECT role, via, joined_at, chat_notify FROM couch_members WHERE couch_id = $1 AND user_id = $2", [couch, users.theo]))[0] ?? null;
   const count = async (sql, v) => Number((await q(sql, v))[0].n);
   const lines = () => count("SELECT count(*) AS n FROM chat_messages WHERE couch_id = $1 OR league_id IN (SELECT id FROM leagues WHERE couch_id = $1)", [couch]);
@@ -632,7 +635,7 @@ const check = (ok, what, got) => {
   if (on("couch")) {
     console.log("\n-- what the couch is sent of him --");
     const { doors } = doorsOf([couch]);
-    const got = await ask(alex, doors, (text) => [...new Set([...(text.match(/\w*zqy\w*/gi) ?? []), ...(text.includes(w.theirs) ? ["that show's id"] : [])])]);
+    const got = await ask(alex, doors, (raw) => ((text) => [...new Set([...(text.match(/\w*zqy\w*/gi) ?? []), ...(text.includes(w.theirs) ? ["that show's id"] : [])])])(opened(raw)));
     got.out.delete("/api/catalog");
     check(!got.out.size, `every door, as whoever started the couch: never what else he watches (${doors.length})`, Object.fromEntries(got.out));
     const home = (await alex("GET", "/api/me/home", undefined, espn)).json;
