@@ -480,7 +480,7 @@ export function baseFor(spec: Spec, bases: Base[], gm: G): Base | null {
     if (rank.race) return by("race");
     if (Array.isArray(rank.cut)) return by("guillotine");
     if (score.by === "place") return by(get.order === "draw" ? "hat" : "outlast");
-    if (count.best) return by("bestball");
+    if (count.best) return by(count.best !== get.each ? "bestball" : get.order === "snake" ? "draft" : "few");
     return by("fantasy");
   }
   if (k === "pick") {

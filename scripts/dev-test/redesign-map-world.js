@@ -411,7 +411,7 @@ async function up(pool, o = {}) {
         continue;
       }
       const { leagueId, seasonId } = r.body;
-      games[key] = { leagueId, seasonId, name: "A draft", event };
+      games[key] = { leagueId, seasonId, name: "Fantasy draft", event };
       const { rows } = await pool.query("SELECT join_code FROM leagues WHERE id = $1", [leagueId]);
       for (const who of others) {
         const j = await Ways.join((await w.call(who)), { code: rows[0].join_code });

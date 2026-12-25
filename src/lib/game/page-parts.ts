@@ -20,7 +20,7 @@ export function headLine(wg: Pick<GameView, "page"> & Partial<Pick<GameView, "te
   // Nobody else in it (lane 7 part 19): what you do, and no winning over anyone.
   if (wg.table?.length !== 1) return line;
   return line
-    .replace(/ · (?:most points|most lines|the biggest bank|longest streak|the most valuable team) wins$/, "")
+    .replace(/ · (?:most points|most fantasy points|most lines|the biggest bank|longest streak|the most valuable team) wins$/, "")
     .replace(/ · last one standing$/, "")
     .replace(/(first to \S+) wins$/, "$1")
     .replace(/ · you win or lose together$/, wg.page.facts.lives ? ` · ${plural(wg.page.facts.lives, "life", "lives")}` : "");
@@ -63,14 +63,16 @@ function headWords(wg: Pick<GameView, "page"> & Partial<Pick<GameView, "teams">>
             : page.rank === "total" && f.scoreBy !== "place"
               ? f.teams
                 ? `the best team ${wg.teams?.score === "mean" ? "average" : "total"} wins`
-                : "most points wins"
+                : f.scoreBy === "moments" && !f.some
+                  ? "most fantasy points wins"
+                  : "most points wins"
               : null);
   const does =
     page.get === "pick"
       ? (f.each ?? 1) === 1
         ? `Pick ${f.scoreBy === "survive" ? "who stays" : "someone"} ${each}`
         : `Pick ${num(f.each!)} ${words.people} ${each}`
-      : f.best
+      : f.best && f.best !== f.each
         ? `Your best ${num(f.best)} count ${each}`
         : (slots ?? f.start)
           ? `Start ${num((slots ?? f.start)!)} ${each}`

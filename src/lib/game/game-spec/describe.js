@@ -2202,7 +2202,7 @@ function titleShort(s, name) {
   const sc = s.score || {};
   let t = name;
   if (!t) {
-    if (g.by === 'draft') t = sc.by === 'place' ? (sc.reverse ? 'Reverse Outlast' : 'Outlast') : s.count && isNum(s.count.best) ? 'Best Ball' : s.count && isNum(s.count.start) ? 'Weekly Lineup' : 'A draft';
+    if (g.by === 'draft') t = sc.by === 'place' ? (sc.reverse ? 'Reverse Outlast' : 'Outlast') : s.count && isNum(s.count.best) ? (sc.by === 'moments' && wholeTeam(s) && g.own !== 'shared' && sc.only === undefined ? 'Fantasy draft' : 'Best Ball') : s.count && isNum(s.count.start) ? 'Weekly Lineup' : 'A draft';
     else if (g.by === 'pick') t = sc.by === 'survive' ? 'Survival Pool' : 'Weekly Picks';
     else if (g.by === 'card') t = 'Weekly Bingo';
     else if (g.by === 'squares') t = 'Squares';

@@ -1,6 +1,7 @@
 "use client";
 
 import { RuleText } from "./rule-text";
+import { countsOf, countsSaid } from "@/lib/sports/fantasy";
 import { HowToPlayBody, VersusBody } from "./league-sheets";
 import { hasScoring, useScoringPage } from "./scoring-page";
 import { finishedWords } from "@/lib/game/finished";
@@ -285,7 +286,7 @@ function Level({ level, drill, crumb, plain, ...ctx }: Ctx & { level: Level; dri
   if (d.kind === "table") {
     const wg = gctx.wg ?? g;
     return (
-      <Sheet open={level.open} onOpenChange={onOpenChange} crumb={crumb} plain={plain} title={`Everyone in ${ownName(wg)}`} subtitle="Their points at this game's scoring, and who has them">
+      <Sheet open={level.open} onOpenChange={onOpenChange} crumb={crumb} plain={plain} title={`Everyone in ${ownName(wg)}`} subtitle={`${((c) => (c ? countsSaid(c) : "Their points at this game's scoring"))(countsOf(show.header?.sportsLeague, wg.scoring))}, and who has them`}>
         <GameTable g={wg} words={show.words} onFace={(id, n) => go.open({ kind: "cast", id, ...(n != null ? { episode: n } : {}) })} ground="var(--card)" />
       </Sheet>
     );
@@ -295,7 +296,7 @@ function Level({ level, drill, crumb, plain, ...ctx }: Ctx & { level: Level; dri
       <ol className="list-decimal pb-2 pl-[18px] text-row leading-[1.45]" data-rules-sheet>
         {gctx.rules.map((x) => (
           <li key={x} className="mb-2 pl-1">
-            <RuleText text={x} league={show.header?.sportsLeague ?? null} />
+            <RuleText text={x} league={show.header?.sportsLeague ?? null} points={g.scoring} />
           </li>
         ))}
       </ol>

@@ -75,10 +75,10 @@ test("B5 (e-week): a sport's This week holds its week's pick'em and confidence p
 });
 
 // The gallery pass (docs/design-round/gallery-pass-shape.md; the user took every verdict, 2026-12-20: "take them all").
-test("the gallery pass: every base is a tile, an option or moved out, once; 14 tiles, 35 options and Call the finale early", () => {
+test("the gallery pass: every base is a tile, an option or moved out, once; 15 tiles, 35 options and Call the finale early", () => {
   const placed = [...M.TILES, ...Object.keys(M.FOLDS), ...Object.keys(M.MOVED)];
-  assert.equal(M.TILES.length, 14);
-  assert.equal(Object.keys(M.FOLDS).length, 37, "the 35, Call it early (short games) and Who's going home (the wall)");
+  assert.equal(M.TILES.length, 15);
+  assert.equal(Object.keys(M.FOLDS).length, 38, "the 35, Call it early (short games), Who's going home and Pick a few (the wall)");
   assert.equal(new Set(placed).size, placed.length, "never placed twice");
   assert.deepEqual(new Set(placed), new Set(C.BASES.map((b) => b.id)), "every base placed");
   for (const f of Object.values(M.FOLDS)) assert.ok(M.TILES.includes(f.into), `${f.as} folds into a tile`);

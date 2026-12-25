@@ -35,11 +35,11 @@ const NOW_MAX = 5;
 
 /**
  * The gallery pass (the user took every verdict, 2026-12-20: "take them all"; docs/design-round/gallery-pass-shape.md G1): a
- * show's first view is fourteen tiles in three groups, by how often each is played. A game is something with a season-long arc; a
+ * show's first view is fifteen tiles in three groups, by how often each is played. A game is something with a season-long arc; a
  * tile that's another tile plus one setting is that setting (FOLDS).
  */
 const TILE_GROUPS = [
-  { id: 'team', name: 'Pick a team', tiles: ['fantasy', 'h2h', 'outlast', 'bestball', 'cap', 'hat'] },
+  { id: 'team', name: 'Pick a team', tiles: ['fantasy', 'h2h', 'outlast', 'draft', 'bestball', 'cap', 'hat'] },
   { id: 'each', name: 'Each episode', tiles: ['pool', 'sheet', 'confidence', 'bank', 'host'] },
   { id: 'other', name: 'Other ways to play', tiles: ['seasonpred', 'coop', 'traitors'] },
 ];
@@ -70,6 +70,7 @@ const FOLDS = {
   picks: { into: 'pool', as: 'Picks for points' },
   objectives: { into: 'pool', as: 'Weekly goals' },
   h2hpicks: { into: 'pool', as: 'Pick duel' },
+  few: { into: 'draft', as: 'Pick a few' },
   out: { into: 'sheet', as: "Who's going home" },
   calls: { into: 'sheet', as: "The show's calls" },
   overunder: { into: 'sheet', as: 'Over or under' },
@@ -129,6 +130,7 @@ const TILE_LINES = {
   fantasy: 'Set a lineup each week',
   h2h: 'Vs a friend each week',
   outlast: 'See who lasts',
+  draft: '3 people each',
   bestball: 'No lineup to set',
   cap: 'A team on a budget',
   hat: 'Dealt at random',
@@ -150,7 +152,7 @@ const tileOf = (id) => (TILES.includes(id) ? id : FOLDS[id] ? FOLDS[id].into : n
  * counts every kind of it that plays here, a tile's folded ways (FOLDS) among them.
  */
 const KIND_GROUPS = [
-  { id: 'team', name: 'Pick a team', kinds: ['outlast', 'fantasy', 'cap', 'bestball', 'hat', 'auction', 'market', 'race', 'spread', 'reverse', 'bounty', 'onemoment', 'keeper'] },
+  { id: 'team', name: 'Pick a team', kinds: ['outlast', 'fantasy', 'draft', 'few', 'cap', 'bestball', 'hat', 'auction', 'market', 'race', 'spread', 'reverse', 'bounty', 'onemoment', 'keeper'] },
   { id: 'each', name: 'Each episode', kinds: ['pool', 'sheet', 'out', 'picks', 'lives', 'confidence', 'overunder', 'majority', 'norepeat', 'objectives', 'calls', 'beatbot', 'solo', 'host'] },
   { id: 'bets', name: 'Bets', kinds: ['bank', 'double', 'pot', 'jackpot', 'props', 'parlay'] },
   { id: 'season', name: 'Guess the season', kinds: ['seasonpred', 'most', 'bootorder', 'pairs', 'seal', 'split', 'callearly'] },
@@ -166,6 +168,8 @@ function kindGroups({ bases, state }) {
 /** A kind's one plain line wherever it's drawn small: whole on one line under its picture. */
 const KIND_LINES = {
   outlast: 'See who lasts',
+  few: 'Fantasy points',
+  draft: '3 people each',
   fantasy: 'Set a lineup',
   cap: 'Stay on a budget',
   bestball: 'No lineup to set',

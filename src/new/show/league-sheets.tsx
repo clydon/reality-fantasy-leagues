@@ -7,6 +7,7 @@ import type { GameView } from "@/lib/game/game-view";
 import type { ShowData } from "../screens/show-space";
 import { FitName } from "../ui/fit-line";
 import { HowItPlaysPictures, threeBeats } from "./life-cards";
+import { FantasyPoints } from "./scoring-page";
 import { Face } from "./parts";
 import { PersonTile, useLook } from "./people-look";
 
@@ -168,7 +169,7 @@ export function HowToPlayBody({ g, show, rules, waiverNote, onScoring, onHow }: 
         <button type="button" data-to-scoring onClick={onScoring} className="nd-press flex min-h-[60px] w-full items-center gap-3 rounded-[4px] bg-background px-3.5 py-2.5 text-left">
           <span className="min-w-0 flex-1">
             <b className="type-head block">Scoring</b>
-            <small className="type-small block text-muted-foreground">What everything’s worth</small>
+            <small className="type-small block text-muted-foreground"><FantasyPoints g={g} /></small>
           </span>
           <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
         </button>
