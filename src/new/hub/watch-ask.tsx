@@ -1,7 +1,6 @@
 "use client";
 
-// "What do you watch?", asked by somebody on your couch (docs/design-round/home-below.md; lib/server/watch-ask.ts): once, on your own Home, whichever
-// Home that is. Yes opens the first evening's own page of posters (welcome/first-run.tsx, ?asked), which asks how far you are in each; Not now, or
+// "What do you watch?", asked by somebody on your couch (docs/design-round/home-below.md; lib/server/watch-ask.ts): once, on your own Home. Yes opens the first evening's own page of posters (welcome/first-run.tsx, ?asked), which asks how far you are in each; Not now, or
 // putting it away, is an answer too, and so is putting the app away with it there.
 import { useEffect, useState } from "react";
 import { answeredHere, useHome, useWatchAsk, type Home } from "../data";
@@ -21,8 +20,8 @@ export function WatchAsk({ home }: { home: Home }) {
   const stale = useHome().isStale;
   const asked = by == null && !stale ? (home.user.watchAsk ?? null) : null;
   const told = asked != null && answeredHere(me);
-  // Not over the tour, or anything else that's open: the next time.
-  if (asked != null && !told && !document.querySelector("[role=dialog][data-open], [role=dialog][data-tour]")) {
+  // Not over anything that's open: the next time.
+  if (asked != null && !told && !document.querySelector("[role=dialog][data-open]")) {
     setBy(asked);
     setOpen(true);
   }

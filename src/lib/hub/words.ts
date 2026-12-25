@@ -65,7 +65,7 @@ export function cutAt(text: string, n: number): string {
   return `${s.slice(0, at > n * 0.5 ? at : n - 1).replace(/[\s,.;:!?'"“”‘’(-]+$/, "")}…`;
 }
 
-/** Someone's waiting on these now (next-show.ts movesByDue puts them first too). */
+/** Someone's waiting on these now (hub/due.ts movesByDue puts them first too). */
 export const NOW_KINDS = new Set(["draftStart", "draftTurn", "blindDraft"]);
 
 /** By when a move is due: "locks in 40 minutes", "by 8 PM tonight", "by Wednesday, 8 PM"; at your own pace, before you watch. */
@@ -73,7 +73,8 @@ export function byWords(m: Pick<Move, "kind" | "deadline" | "late">, now: number
   if (m.late) return "before you watch it";
   if (!m.deadline) return NOW_KINDS.has(m.kind) ? "now" : "before you watch";
   const t = Date.parse(m.deadline);
-  if (t - now <= SOON) return t <= now ? "now" : `locks ${when(t, now)}`;
+  // (Somebody new to pick doesn't lock: past its time we've picked for you.)
+  if (t - now <= SOON && (t <= now || m.kind !== "pickup")) return t <= now ? "now" : `locks ${when(t, now)}`;
   const d = dayDiff(t, now);
   if (d <= 1) return `by ${hourOf(t)} ${d === 1 ? "tomorrow" : evening(t) ? "tonight" : "today"}`;
   return d < 7 ? `by ${long(t)}, ${hourOf(t)}` : `by ${dated(t, now)}`;

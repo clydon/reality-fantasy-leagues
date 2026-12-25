@@ -13,7 +13,7 @@ import { plainName } from "@/new/couch/where";
 import type { Couch, CouchHub, GameRef, Home, HomeShow, Move, PlayingGame, WatchPlan } from "@/new/data";
 import { ordinal, ownName } from "@/new/games";
 import { moveHref } from "@/new/hub/move-href";
-import { movesByDue, showOfMove } from "@/new/hub/next-show";
+import { movesByDue, showOfMove } from "@/new/hub/due";
 import { paths } from "@/new/routes";
 import { draftRoomPage } from "@/new/show/draft-words";
 import { moveCard } from "@/new/show/moves";
@@ -108,6 +108,8 @@ export interface Said {
   gif: Gif | null;
   /** Their GIF for the episode itself, not one sent in the chat. */
   react: boolean;
+  /** The episode it's read on; null, the chat. */
+  on: number | null;
 }
 /** Someone has something waiting further on than I am in a show of mine: who, and at which episode it opens; never what, nor how much. `note`:
  *  notes they left there for me, and how many. */
@@ -470,7 +472,7 @@ export function hubOf(home: Home, couch: Couch | null, hub: CouchHub | undefined
     const [p, w] = [person(b.userId), of(b.seasonId)];
     // Never past my mark, whatever the couch's read said: one kept on the phone can be older than the home read beside it.
     if (!p || !w || (b.episode ?? 0) > (w.mine ?? 0)) return [];
-    return [{ key: `${b.userId}|${b.seasonId}|${b.at}`, p, w, n: b.episode, at: Date.parse(b.at), text: b.gif ? null : (b.text ?? ""), gif: b.gif ?? null, react: !!b.react }];
+    return [{ key: `${b.userId}|${b.seasonId}|${b.at}`, p, w, n: b.episode, at: Date.parse(b.at), text: b.gif ? null : (b.text ?? ""), gif: b.gif ?? null, react: !!b.react, on: b.on ?? (b.react ? b.episode : null) }];
   });
   const ahead: Ahead[] = (hub?.talk?.waiting ?? [])
     .flatMap((x): Ahead[] => {
@@ -602,7 +604,7 @@ function actOf(w: Watch, x: Ctx): Act | null {
   const m = moves[0];
   const at = time(m?.deadline);
   const reveal = w.home?.results?.reveal;
-  // One I've seen (its early results shown, or the tour's replay) is mine to reveal; one I haven't is mine to watch first (below).
+  // One I've seen (its early results shown) is mine to reveal; one I haven't is mine to watch first (below).
   const today = at != null && !m.late && at - now < 12 * HOUR;
   const then = moves.length ? `, then ${moves.length} ${moves.length === 1 ? "move" : "moves"}` : "";
   if (reveal && reveal.episode <= w.mine! && !today)
@@ -747,6 +749,15 @@ export function steady<T extends { id: string; theirs: boolean }>(row: T[], was:
   return [...kept.slice(0, i), ...added.filter((c) => !c.theirs), ...kept.slice(i), ...added.filter((c) => c.theirs)];
 }
 
+/** Somebody here for a game they were asked to and nothing else yet (docs/PLAN-ways-in.md): on no couch, every game of theirs somebody else's, no show of
+ *  their own beside it, and (`row`) one thing on their page. It's about that: no Games, no pools of strangers, and nothing of all the rest till there's
+ *  a rest. */
+export const oneGame = (home: Pick<Home, "couches" | "shows">, row: { id: string }[] = []): boolean =>
+  !home.couches.length &&
+  row.length < 2 &&
+  ((games) => games.length > 0 && games.every((g) => g.guest))(home.shows.flatMap((s) => s.games).filter((g) => !!g.yourRole && !g.archived)) &&
+  home.shows.every((s) => s.show.kind === "sport" || s.games.some((g) => g.guest));
+
 // ---------- where everyone is ----------
 
 /** One stop on the line: people level with one another, or an episode nobody's at yet (`dot`: out, on now, or to come). */
@@ -849,6 +860,8 @@ export function lineOf(h: Hub, c: Chan): Line | null {
     if (first && !c.live && h.hot) return newsLine(h.hot, c.id);
     if (c.owes && c.act?.kind !== "move") return { kind: "sport", chan: null, ...c.owes };
     if (c.standing) return { kind: "game", href: c.standing.href, title: c.standing.name, under: c.standing.fact };
+    // (On a page that is a couch's picks, to a guest in them: who's in them.)
+    if (c.kind === "league" && c.pickers?.all) return { kind: "fans", who: c.pickers.who, href: c.pickers.href, title: `${names(c.pickers.who)} ${c.pickers.who.length > 1 ? "are" : "is"} in it`, under: `${c.pickers.all} of you playing` };
     if (c.kind === "league" && c.pickers) return { kind: "fans", who: c.pickers.who, href: c.pickers.href, title: `${names(c.pickers.who)} ${c.pickers.who.length > 1 ? "have" : "has"} picked${c.pickers.mine ? " too" : ""}`, under: `See who they took in ${c.pickers.label}` };
     return c.fans.length ? { kind: "fans", who: c.fans, title: `${names(c.fans)} ${c.fans.length > 1 ? "follow" : "follows"} ${c.kind === "team" ? "them" : "it"} too`, under: c.kind === "team" ? `${cap(theTeam(c.league, c.name))}, same as you` : ofUs(c.fans.length + 1, Math.max(h.friends.length, c.fans.length) + 1) } : null;
   }

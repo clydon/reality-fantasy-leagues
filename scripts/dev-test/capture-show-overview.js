@@ -61,7 +61,7 @@ async function attempt(title,fn){if(only&&only!==title)return;try{await fn();}ca
     fs.writeFileSync(path.join(out,'fixture.json'),JSON.stringify(fx,null,2));
     b=await open({user:fixture.username('alex'),pass:fixture.PASSWORD,width,height:844});
     b.page.setDefaultTimeout(18000);
-    await attempt('Hub',async()=>{await b.page.goto(b.BASE+'/home?hub=focus');await shot('01-hub','Main hub','[data-hub]');});
+    await attempt('Hub',async()=>{await b.page.goto(b.BASE+'/home');await shot('01-hub','Main hub','[data-hub]');});
     const base=b.BASE+'/show/'+fx.seasonId;
     for(const [tab,title] of [['tonight','Tonight'],['episodes','Episodes'],['games','Games'],['cast','Players / stats'],['chat','Chat']]) {
       await attempt(title,async()=>{await b.page.goto(base+'/'+tab);await shot('02-'+tab,title,`[data-tab='${tab}']`);});

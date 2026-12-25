@@ -46,7 +46,7 @@ const known = (e) => /blocked by CORS policy|net::ERR_FAILED https:\/\/image\.tm
       const ask = async (u) => (await fetch(AT + u, { headers: { cookie: `better-auth.session_token=${value}` } })).json();
       const b = await open({ width: 390, height: 844 });
       const { page } = b;
-      await page.context().addCookies([{ name: "better-auth.session_token", value, url: AT }, { name: "gys_tour", value: "off", url: AT }]);
+      await page.context().addCookies([{ name: "better-auth.session_token", value, url: AT }]);
       const refused = [];
       page.on("response", (r) => r.url().startsWith(AT) && r.status() >= 400 && refused.push(`${r.status()} ${short(r.url())}`));
       let shot = 0;

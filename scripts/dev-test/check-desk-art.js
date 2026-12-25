@@ -413,7 +413,7 @@ const REAL_SHOWS = `SELECT md5(string_agg(s.id || s.name || coalesce(s.art_url, 
     await pg.locator("[data-art-front='on']").waitFor({ timeout: 15000 });
     check((await pg.locator("[data-crops='header'] figure").count()) === 2 && (await pg.locator("[data-crops='cards'] figure").count()) === 2, "each frame drawn in the two crops it's used in");
     check(
-      /Its page\s*Up next/i.test(await pg.locator("[data-crops='header']").innerText()) && /Your shows\s*The guide/i.test(await pg.locator("[data-crops='cards']").innerText()),
+      /Its page\s*Games/i.test(await pg.locator("[data-crops='header']").innerText()) && /Posters\s*Small, in a row/i.test(await pg.locator("[data-crops='cards']").innerText()),
       "the crops named where they're used"
     );
     check(/TMDB, on its own · a backdrop without words first/.test(await rowLine("art-header-source")) && /Centred|50% across, 30% down/.test(await rowLine("art-header-frame")), "the header's rows", `${await rowLine("art-header-source")} | ${await rowLine("art-header-frame")}`);
@@ -468,7 +468,7 @@ const REAL_SHOWS = `SELECT md5(string_agg(s.id || s.name || coalesce(s.art_url, 
     await pg.keyboard.press("ArrowRight");
     const keyed = await sheet().locator("[data-frame-window]").getAttribute("aria-valuetext");
     check(keyed === "8% across, 0% down · 1.5× zoom", "the arrow keys move it", keyed);
-    check(/scale\(1\.5\)/.test((await sheet().locator("[data-crops='header'] img").nth(1).getAttribute("style")) || ""), "Up next's crop zoomed too");
+    check(/scale\(1\.5\)/.test((await sheet().locator("[data-crops='header'] img").nth(1).getAttribute("style")) || ""), "the other crop zoomed too");
     await shot("framing");
     await fits("Framing");
     await sheet().locator("[data-frame-middle]").click();

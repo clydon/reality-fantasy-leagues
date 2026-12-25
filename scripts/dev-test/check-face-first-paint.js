@@ -86,8 +86,7 @@ async function up(pool) {
       crypto.randomUUID(), idOf(p), hash,
     ]);
     const face = p.choice === "peep" ? `animal:${PEEP}` : p.choice === "initial" ? "initial" : null;
-    // The tour seen, so Home is Home (the gys_tour cookie does the same for the browser).
-    await pool.query("INSERT INTO user_settings (user_id, face, tour_seen_at) VALUES ($1, $2, now())", [idOf(p), face]);
+    await pool.query("INSERT INTO user_settings (user_id, face) VALUES ($1, $2)", [idOf(p), face]);
   }
   // A made-up picture: a teal square with a darker disc, nobody's face.
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#2a9d8f"/><circle cx="128" cy="112" r="56" fill="#1d6f65"/><rect x="48" y="184" width="160" height="72" rx="36" fill="#1d6f65"/></svg>`;
@@ -237,7 +236,7 @@ async function upGame(pool) {
   for (const [who, choice] of Object.entries(ND)) {
     const uid = world.users[who];
     const face = choice === "peep" ? `animal:${PEEP}` : choice === "initial" ? "initial" : null;
-    await pool.query("INSERT INTO user_settings (user_id, face, tour_seen_at) VALUES ($1, $2, now()) ON CONFLICT (user_id) DO UPDATE SET face = $2, tour_seen_at = now()", [uid, face]);
+    await pool.query("INSERT INTO user_settings (user_id, face) VALUES ($1, $2) ON CONFLICT (user_id) DO UPDATE SET face = $2", [uid, face]);
     if (choice === "picture")
       await pool.query("INSERT INTO user_pictures (user_id, picture, type, updated_at) VALUES ($1, $2, 'image/jpeg', now()) ON CONFLICT (user_id) DO UPDATE SET picture = $2, updated_at = now()", [uid, pic]);
   }

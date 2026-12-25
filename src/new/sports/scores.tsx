@@ -149,8 +149,8 @@ export function unshowScore(id: string, league?: string) {
   listeners.forEach((l) => l());
 }
 
-// The games you've seen on an earlier visit (docs/PLAN-sports-couch.md A1: a final stays on the hub's scores strip until you've
-// seen it): this phone's, kept a few days. A per-phone convenience, so localStorage: lost, a final shows again for its 36 hours.
+// The games you've seen on an earlier visit (docs/PLAN-sports-couch.md A1: a final stays among On now & soon until you've seen
+// it): this phone's, kept a few days. A per-phone convenience, so localStorage: lost, a final shows again for its 36 hours.
 const SEEN = "gys-seen-games";
 const SEEN_KEEP_MS = 4 * 86_400_000;
 let seenAtLoad: Set<string> | null = null;
@@ -241,7 +241,6 @@ export function useNow(): number {
 //                           the switches count, useScoreWaits
 //   what adds games up      useHideSports(league), useSumsWait: a record, a table, a season's numbers. A team's own page counts the games it may tell
 //                           (each by useGameScores) and covers the rest, so it asks nothing more
-//   a season alone          useSeasonWaits (the guide's cards, which don't know their game)
 //   the switch in Settings  useAccountHides, for the row that says it
 // tests/score-switch.test.js lists who asks which: a screen that draws a score, or a sum of them, belongs on it.
 
@@ -260,12 +259,6 @@ export const useAccountHides = (): boolean => useScoreSwitch().hides;
 export function useScoreWaits(enabled = true): (g: { id: string | null; league: string | null }) => boolean {
   const s = useScoreSwitch(enabled);
   return useCallback((g) => scoreWaits(s, g), [s]);
-}
-
-/** Whether a sport's season's scores wait for you, where the season is all that's known. */
-export function useSeasonWaits(enabled = true): (x: { seasonId: string; league: string | null }) => boolean {
-  const s = useScoreSwitch(enabled);
-  return useCallback((x) => seasonWaits(s, x), [s]);
 }
 
 /** Whether what adds a league's games up waits for you (a record, a table), asked of several leagues. The games you've shown and each league's window
@@ -297,7 +290,7 @@ export function useShownScores(enabled = true): Set<string> {
 }
 
 export { begun, clockOf, dayOf, gameWords, isOn, isOver, type GameMoment } from "@/lib/sports/hide";
-import { gameScoreFor, NO_OWN, scoreWaits, seasonWaits, sumsWait, type GameMoment, type GameScore as Score, type ScoreSwitch } from "@/lib/sports/hide";
+import { gameScoreFor, NO_OWN, scoreWaits, sumsWait, type GameMoment, type GameScore as Score, type ScoreSwitch } from "@/lib/sports/hide";
 
 /**
  * A game's words for you, with its Show the score. Held (not `open`) when: you hide sports scores; you're watching it as if live
@@ -329,7 +322,7 @@ type ScoreRules = {
 /** What decides whether a game's score is held for you (useGameScore's), read once for a list of games. */
 function useScoreRules(enabled = true): ScoreRules {
   // A game you're watching as if live (the design round's step 7) says only when it started, everywhere, whatever else is on,
-  // until you've watched it. `enabled` false (nothing of yours a sport: the hub's league cards): none of its reads asked.
+  // until you've watched it. `enabled` false (nothing of yours a sport: Home's leagues): none of its reads asked.
   const held = useSportsHeld(enabled);
   return { switches: useScoreSwitch(enabled), shownSet: useShownScores(enabled), places: useLeftPlaces(), recordings: useSportsRecordings(enabled).data?.recordings, windows: held.data?.windows ?? null };
 }
@@ -370,7 +363,7 @@ function gameScoreOf(g: GameMoment | null, { switches, shownSet, places, recordi
  * words, "Show score" for one game and "Show all" for several (how many is the row's or the head's to say: the check read a
  * number on the button as rows), a 36 px outline in a 44 px target. Asked first where it would lock
  * a game of yours in (showScores), then a toast with Hide again (a mis-tap has an easy undo: the user's rule). `name`: the game's,
- * for the toast ("Bills at Chiefs shown"). What's hidden wears the crossed eye (the Scores strip's tile, a card); the open eye is this button's alone.
+ * for the toast ("Bills at Chiefs shown"). What's hidden wears the crossed eye (a card, a league's line); the open eye is this button's alone.
  */
 export function ShowButton({ ids, league, name, className = "", data, week = null, later = [], what = null, bare = false }: { ids: string[]; league?: string; name?: string | null; className?: string; data?: Record<string, string>; /** The eye alone, on a line with no room for its words (a week's games, each with everybody's picks). */ bare?: boolean; /** A week's Show (lane 6 part 9): its name ("Wk 10") on the button, the ask and the toast; `later`, its games still to kick off. */ week?: string | null; later?: string[]; /** The button's words when they name what's held ("Show Broncos D/ST": lane 6 part 10). */ what?: string | null }) {
   const [busy, setBusy] = useState(false);

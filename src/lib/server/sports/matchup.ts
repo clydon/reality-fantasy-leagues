@@ -105,7 +105,7 @@ export async function matchupSeason(
     await c.query("SELECT id FROM shows WHERE id = $1 FOR UPDATE", [showId]);
     const { rows: n } = await c.query("SELECT COALESCE(max(season_number), 0) + 1 AS n FROM show_seasons WHERE show_id = $1", [showId]);
     const dates = sorted.map((g) => g.at).filter((x): x is string => !!x);
-    // As many episodes as games (the guide never invents one after the last: schedule.ts), each the sport's usual length.
+    // As many episodes as games (Home's week never invents one after the last: schedule.ts), each the sport's usual length.
     const { rows: s } = await c.query(
       `INSERT INTO show_seasons (show_id, season_number, name, status, premiere_date, finale_date, episode_count) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
       [showId, n[0].n, name, matchupStatus(sorted, now.getTime()), dates[0] ? easternDay(new Date(dates[0])) : null, dates.length ? easternDay(new Date(dates[dates.length - 1])) : null, sorted.length]

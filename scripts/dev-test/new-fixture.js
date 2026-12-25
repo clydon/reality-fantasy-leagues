@@ -30,7 +30,6 @@ const { Pool } = require("pg");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src") } });
 const { buildDemoState } = jiti("../../src/lib/game/demo-season-builder.ts");
 const S = require("../../src/lib/game/state-logic.js");
-const { olderHome } = require("./older-home");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
 const PASSWORD = "zt-pass-12345";
@@ -266,7 +265,8 @@ async function up(pool, { art = false, episodes = 13, through = 5, seen = null, 
       id(), users[who], hash,
     ]);
   }
-  await olderHome(pool, Object.values(users));
+  // A row of settings each, as somebody has who's changed any: a check can simply UPDATE it.
+  await pool.query("INSERT INTO user_settings (user_id) SELECT unnest($1::text[]) ON CONFLICT DO NOTHING", [Object.values(users)]);
 
   // The episode after the results (Episode 6 by default) airs three days from today at 8 PM Eastern, weekly from the premiere. A real
   // season with no premiere of its own (the snapshot) keeps its day: the next episode airs on the coming Wednesday (today's, before
@@ -408,9 +408,10 @@ async function seedChat(pool, { couch, season, traitorsSeason, leagues, users })
     : CHAT;
   for (const [where, who, type, text, n, offset] of lines) {
     const { rows } = await pool.query(
-      `INSERT INTO chat_messages (league_id, user_id, author_name, type, text, created_at)
-       SELECT $4, $5, $6, $7, $8, ${at} FROM show_seasons WHERE id = $1 RETURNING id`,
-      [season, n, offset, leagues[where], users[who], who, type, text]
+      // On its game, and on its couch and season too, as migration 0510 leaves one from before.
+      `INSERT INTO chat_messages (league_id, user_id, author_name, type, text, created_at, couch_id, season_id)
+       SELECT $4, $5, $6, $7, $8, ${at}, $9, $1 FROM show_seasons WHERE id = $1 RETURNING id`,
+      [season, n, offset, leagues[where], users[who], who, type, text, couch]
     );
     ids.push(rows[0].id);
   }

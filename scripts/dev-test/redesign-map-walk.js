@@ -1,5 +1,5 @@
 // Dev-only: walk today's app route by route at phone size, tap by tap, for the general redesign's map (docs/design-round/redesign-map.md).
-// Each route is a person doing one thing ("tap a game in Home's scoreboard and see the couch's picks"); each step is one tap (or a
+// Each route is a person doing one thing ("tap a game in football's page and see the couch's picks"); each step is one tap (or a
 // scroll, counted apart), and after each the walker records what a person sees: a shot of the first phone view (and the whole page or
 // sheet), the words in that first view (counted, and kept), the URL, any sheet open, and the taps so far. It never stops at a surprise:
 // a step it can't take is written down ("not found") and the route goes on from where it is.
@@ -13,15 +13,15 @@
 // own phone; held: the default since 0470). zt_nd people only (the world's); nothing else is written.
 //
 // Routes (add one by adding an entry to ROUTES: { title, steps: [{ id, say, do(ctx) }] }):
-//   a  the scoreboard: Home → a game final, live and still to come (from Scores' sheet) → your pick, the couch's picks, its games
+//   a  a sport's games: Home → its league → a game final, live and still to come → your pick, the couch's picks, its games
 //   b  a first prediction: from Home, find a game to join and make a pick (as someone in none: casey)
 //   c  after a game: did I call it, what did everyone pick, where do I stand (the Call it page, the week's Pick'em)
 //   d  a lineup game: set it, your matchup, the standings (the couch's Survivor Lineup League: the stand-in football league's 29
 //      people can't hold a season league; its NFL twin is E3's `--base=nfl` run on the 2025 tape)
-//   e  at a glance: a show from Home (its Tonight, a game's page), Start a game for a sport and a show, the guide, the bell,
+//   e  at a glance: a show from Home (its Tonight, a game's page), Start a game for a sport and a show, a day of Home's week, the bell,
 //      settings and the couch switcher
 //   p  piece 2, the slate: the week's Pick'em page (top, down, further), the league's schedule, a game before, on and final
-//   s  the sweep: every main screen's first view (a show's Tonight, game page, Episodes, a reveal, Chat; Home, the guide, Start a
+//   s  the sweep: every main screen's first view (a show's Tonight, game page, Episodes, a reveal, Chat; Home, a day of its week, Start a
 //      game, settings, couches; a sports league, the matchup pre, live and final): a look's before and after on the same frames
 //   j  joining a show game (BACKLOG 558; walk it as casey): Games' Join in, a pool from the next episode (joined, then Undo), a
 //      lineup game's team from who's still in and from the start, joined and undone, an ask-first game, the same pool while behind
@@ -39,9 +39,9 @@
 //      him), a game's card opened from its door, Tonight, the split at compact, a moment being scored and landing, the sports watch
 //      along live, its plays and its stats; a busy stand-in Reddit thread on the episode and the game (fake-reddit.js; r/zt_survivor
 //      set on the show and put back)
-//   h  Home (piece 4): Home first view and the whole, the Games sheet, the couch's All games (its old address), the guide, the bell,
-//      Scores, a show's Tonight, Games and Episodes (where a game is named); walk it as alex and casey
-//   u  Your settings (piece 5, restructured against the grandma bar): from Home's gear, the first view and the whole, then each
+//   h  Home (piece 4): Home first view and the whole, the Games sheet, the couch's All games (its old address), a day of its week, the bell,
+//      a show's Tonight, Games and Episodes (where a game is named); walk it as alex and casey
+//   u  Your settings (piece 5, restructured against the grandma bar): from your picture on Home, the first view and the whole, then each
 //      thing a person comes to change, tapped from the page as they'd tap it (notifications, when results show, who sees what, the
 //      look, your shows and couches, your account, your phones, your name and picture, a problem to report); walk it as alex and
 //      casey. A step finds its row by the `[data-group=<id>]` both designs keep, else by its words
@@ -56,6 +56,7 @@ const fs = require("fs");
 const path = require("path");
 const { open, BASE } = require("./browser");
 const { overlapsIn } = require("./overlaps");
+const Home = require("./home-ways");
 
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
@@ -135,8 +136,26 @@ async function whole(p, file) {
 // ---------------------------------------------------------------------------------------------------------------------------
 // The routes. `ctx`: { p, tap(locator, opts), scroll(px), goto(url), home(), note(text) }.
 
-const bug = (id) => `[data-bug="${id}"]`;
 const E = WORLD.events;
+
+/** Home's ways in (home-ways.js), each tap counted: a show from its poster and the button under its name, a league from its line, a game of it from there. */
+const door = (c) => c.tap(c.p.locator("[data-door] [data-go]").first());
+async function toShow(c, words) {
+  const poster = Home.poster(c.p, words);
+  if ((await Home.on(c.p)) !== (await poster.getAttribute("data-tile"))) await c.tap(poster);
+  await door(c);
+}
+async function toLeague(c, key = "football/zt-scf") {
+  const line = c.p.locator(`[data-league="${key}"] a`).first();
+  if (await line.count()) return c.tap(line);
+  await toShow(c, `league:${key}`);
+}
+async function toGame(c, event) {
+  await toLeague(c);
+  await c.tap(c.p.locator(`[data-game-card="${event}"] [data-card-open]`).first());
+}
+/** Home's week, then all of today. */
+const toDay = (c) => c.tap(c.p.locator("[data-week-rest]").first());
 
 // Route j's games, read once from the couch (casey's view): the pool, the lineup game and the ask-first one, by kind.
 const SHOW_GAMES = {};
@@ -165,7 +184,7 @@ async function gameTab(c, name) {
   await c.tap(c.p.getByRole("tab", { name }).or(c.p.locator("[role=tablist] button, nav button").filter({ hasText: name })).first());
 }
 
-/** Route u: Your settings opened from Home's gear (so a step's taps count from Home). */
+/** Route u: Your settings opened from your picture on Home (so a step's taps count from Home). */
 async function settingsHome(c) {
   await c.home();
   await c.tap(c.p.locator("[data-you-door]").first());
@@ -656,19 +675,17 @@ const ROUTES = {
     ],
   },
   a: {
-    title: "The scoreboard: Home → a game (final, live, to come) → your pick, the couch's picks, the games it's part of",
+    title: "A sport's games: Home → its league → a game (final, live, to come) → your pick, the couch's picks, the games it's part of",
     steps: [
       { id: "home", say: "Open the app", do: (c) => c.home() },
-      { id: "final-sheet", say: "Tap last night's Bills at Chiefs in the scores strip", do: (c) => c.tap(c.p.locator(bug(E.BK)).first()) },
+      { id: "final-sheet", say: "Tap football's line, then last night's Bills at Chiefs", do: (c) => toGame(c, E.BK) },
       { id: "final-shown", say: "Tap Show the score", do: (c) => c.tap(c.sheet().locator("a,button").filter({ hasText: /Show the score/ }).first()) },
       { id: "final-call", say: "Open the couch's Call it on it", do: (c) => c.tap(c.sheet().locator("a,button").filter({ hasText: /Call it/ }).first()) },
       { id: "back-home", say: "Back", do: (c) => c.back() },
-      { id: "live-sheet", say: "Tap Eagles at Jets (on now)", do: (c) => c.tap(c.p.locator(bug(E.EJ)).first()) },
+      { id: "live-sheet", say: "Tap Eagles at Jets (on now)", do: (c) => toGame(c, E.EJ) },
       { id: "live-call", say: "Open the couch's Call it on it", do: (c) => c.tap(c.sheet().locator("a,button").filter({ hasText: /Call it/ }).first()) },
       { id: "back-home-2", say: "Back", do: (c) => c.back() },
-      { id: "all-scores", say: "Tap Scores (the strip's lead) for every game", do: (c) => c.tap(c.p.locator("[data-scores-open]").first()) },
-      { id: "close-scores", say: "Cowboys at Giants (tomorrow) isn't there: close it", do: (c) => c.tap(c.sheet().getByRole("button", { name: /close/i }).first()) },
-      { id: "league", say: "Tap the football card in Your shows", do: (c) => c.tap(c.p.locator("[data-league-card]").first()) },
+      { id: "league", say: "Tap football's line under the row", do: (c) => toLeague(c) },
       // The card's head opens the game; its body is the pick itself (a tap there picks, or takes a pick back: a finding of the map's).
       { id: "pre-sheet", say: "Tap Cowboys at Giants (Tuesday) to open it", do: (c) => c.tap(c.p.locator(`[data-game-card="${E.CG}"] [data-card-open]`).first()) },
       { id: "pre-call", say: "Open the couch's Call it on it", do: (c) => c.tap(c.sheet().locator("a,button").filter({ hasText: /Call it/ }).first()) },
@@ -682,7 +699,7 @@ const ROUTES = {
       { id: "scroll-home-2", say: "Keep looking", do: (c) => c.scroll(700) },
       { id: "start", say: "Tap + (Start a game)", do: (c) => c.tap(c.p.locator("[data-top-start]").first()) },
       { id: "start-close", say: "No football there: close it", do: (c) => c.tap(c.sheet().getByRole("button", { name: /close/i }).first()) },
-      { id: "presence", say: "Tap the couch's line \"… is watching Eagles at Jets\"", do: (c) => c.tap(c.p.locator("[data-watching=sport]").first()) },
+      { id: "presence", say: "Tap the couch's line \"… is watching Eagles at Jets\"", do: (c) => c.tap(c.p.locator('[data-living="now"]').first()) },
       { id: "presence-more", say: "Look down it", do: (c) => c.scroll(600) },
       { id: "home-2", say: "Home", do: (c) => c.home() },
       { id: "add", say: "Tap Add a show or team", do: (c) => c.tap(c.p.locator("[data-add-show-poster]").first()) },
@@ -704,7 +721,7 @@ const ROUTES = {
     title: "A lineup game: set it, your matchup, the standings (the couch's Survivor Lineup League; the stand-in football league can't hold a season league)",
     steps: [
       { id: "home", say: "Open the app", do: (c) => c.home() },
-      { id: "show", say: "Tap ZT Survivor 51 in Your shows", do: async (c) => { await c.tap(c.p.locator("[data-band]").filter({ hasText: /Survivor/ }).first()); await c.p.waitForTimeout(6000); } },
+      { id: "show", say: "Tap ZT Survivor 51's poster, then Go to", do: async (c) => { await toShow(c, /Survivor/); await c.p.waitForTimeout(6000); } },
       { id: "games-tab", say: "Tap Games", do: (c) => c.tap(c.p.locator("nav a, nav button, [role=tab]").filter({ hasText: /^Games$/ }).first()) },
       { id: "game", say: "Tap the Lineup League", do: (c) => c.tap(c.p.locator("a,button").filter({ hasText: /Lineup League/ }).first()) },
       { id: "standings", say: "Tap Standings", do: (c) => c.tap(c.p.getByRole("tab", { name: /Standings/ }).or(c.p.locator("button").filter({ hasText: /^Standings$/ })).first()) },
@@ -713,18 +730,18 @@ const ROUTES = {
     ],
   },
   e: {
-    title: "At a glance: a show from Home, Start a game, the guide, the bell, settings, the couch switcher",
+    title: "At a glance: a show from Home, Start a game, a day of its week, the bell, settings, the couch switcher",
     steps: [
       { id: "home", say: "Open the app", do: (c) => c.home() },
-      { id: "show", say: "Tap ZT Survivor 51 in Your shows", do: (c) => c.tap(c.p.locator("[data-band]").filter({ hasText: /Survivor/ }).first()) },
+      { id: "show", say: "Tap ZT Survivor 51's poster, then Go to", do: (c) => toShow(c, /Survivor/) },
       { id: "show-scroll", say: "Look down the show's page", do: (c) => c.scroll(700) },
       { id: "show-game", say: "Open the Weekly Lineup game", do: (c) => c.tap(c.p.getByText(/Weekly Lineup|Lineup/).first()) },
       { id: "home-2", say: "Home", do: (c) => c.home() },
-      { id: "story-show", say: "Tap Below Deck 13 in Your shows (its tune-in bumper plays first)", do: async (c) => { await c.tap(c.p.locator("[data-band]").filter({ hasText: /Below Deck/ }).first()); await c.p.waitForTimeout(9000); } },
+      { id: "story-show", say: "Tap Below Deck 13's poster, then Go to (its tune-in bumper plays first)", do: async (c) => { await toShow(c, /Below Deck/); await c.p.waitForTimeout(9000); } },
       { id: "home-3", say: "Home", do: (c) => c.home() },
       { id: "start", say: "Tap + (Start a game)", do: (c) => c.tap(c.p.locator("[data-top-start]").first()) },
       { id: "home-4", say: "Home", do: (c) => c.home() },
-      { id: "guide", say: "Tap On TV (the guide)", do: (c) => c.tap(c.p.locator("[data-on-tv-open]").first()) },
+      { id: "guide", say: "Look down to the week, and tap the rest of today", do: (c) => toDay(c) },
       { id: "home-5", say: "Home", do: (c) => c.home() },
       { id: "bell", say: "Tap the bell", do: (c) => c.tap(c.p.locator("[data-bell]").first()) },
       { id: "home-6", say: "Home", do: (c) => c.home() },
@@ -736,24 +753,23 @@ const ROUTES = {
   // Piece 4, Home (docs/design-round/home-*.md): Home and the screens that name a game, before and after on the same frames. Walk it as
   // alex (in everything) and casey (no sports, no team).
   h: {
-    title: "Home: its first view and the whole, the Games sheet, the couch's All games, the guide, the bell, Scores, and the show's screens that name a game",
+    title: "Home: its first view and the whole, the Games sheet, the couch's All games, a day of its week, the bell, and the show's screens that name a game",
     steps: [
       { id: "home", say: "Open the app", do: (c) => c.home() },
       { id: "home-down", say: "Look down Home", do: (c) => c.scroll(700) },
       { id: "home-down-2", say: "Further down", do: (c) => c.scroll(700) },
       { id: "games", say: "Tap Games (the top bar's door)", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-top-start]").first()); } },
       { id: "all-games", say: "Open the couch's All games (its old address)", do: async (c) => { await c.goto("/home?page=break"); await c.p.waitForTimeout(1500); } },
-      { id: "guide", say: "Tap On TV (the guide)", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-on-tv-open]").first()); } },
+      { id: "guide", say: "Look down to the week, and tap the rest of today", do: async (c) => { await c.home(); await toDay(c); } },
       { id: "bell", say: "Tap the bell", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-bell]").first()); } },
-      { id: "scores", say: "Tap Scores (the strip's lead)", do: async (c) => { await c.home(); const s = c.p.locator("[data-scores-open]"); if (await s.count()) await c.tap(s.first()); else console.log("  (no scores strip)"); } },
-      { id: "show", say: "Tap ZT Survivor 51 in Your shows (Tonight, with the strip)", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-band]").filter({ hasText: /Survivor/ }).first()); await c.p.waitForTimeout(6000); } },
+      { id: "show", say: "Tap ZT Survivor 51's poster, then Go to (Tonight, with the strip)", do: async (c) => { await c.home(); await toShow(c, /Survivor/); await c.p.waitForTimeout(6000); } },
       { id: "show-down", say: "Look down Tonight (your games)", do: (c) => c.scroll(900) },
       { id: "games-tab", say: "Tap the show's Games", do: (c) => c.tap(c.p.locator("nav a, nav button, [role=tab]").filter({ hasText: /^Games$/ }).first()) },
       { id: "episodes", say: "Tap Episodes", do: (c) => c.tap(c.p.locator("nav a, nav button, [role=tab]").filter({ hasText: /^Episodes$/ }).first()) },
     ],
   },
   u: {
-    title: "Your settings: from Home's gear, the first view and the whole, and each thing a person comes to change",
+    title: "Your settings: from your picture on Home, the first view and the whole, and each thing a person comes to change",
     steps: [
       { id: "settings", say: "Tap your picture on Home", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-you-door]").first()); await c.p.locator("[data-settings]").first().waitFor({ timeout: 20000 }).catch(() => {}); await settle(c.p, 2500); } },
       { id: "settings-down", say: "Look down Your settings", do: (c) => c.scroll(700) },
@@ -777,7 +793,7 @@ const ROUTES = {
     title: "A game's pages by game type, the most played first: the Lineup League (Weekly Lineup) and Pool Party (Survival Pool), each tab and the doors in it",
     steps: [
       { id: "home", say: "Open the app", do: (c) => c.home() },
-      { id: "show", say: "Tap ZT Survivor 51 in Your shows", do: async (c) => { await c.tap(c.p.locator("[data-band]").filter({ hasText: /Survivor/ }).first()); await c.p.waitForTimeout(6000); } },
+      { id: "show", say: "Tap ZT Survivor 51's poster, then Go to", do: async (c) => { await toShow(c, /Survivor/); await c.p.waitForTimeout(6000); } },
       { id: "games-tab", say: "Tap Games", do: (c) => c.tap(c.p.locator("nav a, nav button, [role=tab]").filter({ hasText: /^Games$/ }).first()) },
       { id: "lineup", say: "Tap the Lineup League (its first tab)", do: (c) => gameFrom(c, /Lineup League/) },
       { id: "lineup-down", say: "Look down it", do: (c) => c.scroll(700) },
@@ -805,18 +821,18 @@ const ROUTES = {
     steps: [
       // Last night's final held again (a Show from an earlier walk is kept with the account: DELETE /api/sports/shown hides it again).
       { id: "home", say: "Open the app", do: async (c) => { await c.p.request.delete(`${BASE}/api/sports/shown`, { data: { league: "football/zt-scf", event: E.BK } }); await c.home(); } },
-      { id: "final", say: "Tap last night's Bills at Chiefs in the scores strip", do: (c) => c.tap(c.p.locator(bug(E.BK)).first()) },
+      { id: "final", say: "Tap football's line, then last night's Bills at Chiefs", do: (c) => toGame(c, E.BK) },
       { id: "final-ask", say: "Tap Show the score: it asks first", do: (c) => c.tap(c.p.locator("[data-matchup-show-open]").first()) },
       { id: "final-shown", say: "Tap Show it", do: (c) => c.tap(c.p.locator("[data-matchup-show]").first()) },
       { id: "final-down", say: "Look down it", do: (c) => c.scroll(700) },
       { id: "final-down-2", say: "Keep looking", do: (c) => c.scroll(700) },
       { id: "back-home", say: "Back", do: (c) => c.back() },
-      { id: "live", say: "Tap Eagles at Jets (on now)", do: (c) => c.tap(c.p.locator(bug(E.EJ)).first()) },
+      { id: "live", say: "Tap Eagles at Jets (on now)", do: (c) => toGame(c, E.EJ) },
       { id: "live-down", say: "Look down it", do: (c) => c.scroll(700) },
       { id: "live-down-2", say: "Keep looking", do: (c) => c.scroll(700) },
       { id: "live-stats", say: "Tap All team stats (the stat level, in place)", do: (c) => c.tap(c.p.locator('[data-matchup-more="All team stats"]').first()) },
       { id: "back-home-2", say: "Back", do: (c) => c.back() },
-      { id: "league", say: "Tap the football card in Your shows", do: (c) => c.tap(c.p.locator("[data-league-card]").first()) },
+      { id: "league", say: "Tap football's line under the row", do: (c) => toLeague(c) },
       { id: "pre", say: "Tap Cowboys at Giants (to come)", do: (c) => c.tap(c.p.locator(`[data-game-card="${E.CG}"] [data-card-open]`).first()) },
       { id: "pre-pick", say: "Tap the Cowboys (his pick was the Giants)", do: (c) => c.tap(c.p.locator("[data-matchup-pick]").nth(0)) },
       // Round 2 (docs/design-round/matchup-r2-spec.md): More picks, the fold, a change and a take-back with the toast's Undo.
@@ -851,7 +867,7 @@ const ROUTES = {
     title: "Someone who doesn't follow sports: a game from the couch's line, then a first pick",
     steps: [
       { id: "home", say: "Open the app", do: (c) => c.home() },
-      { id: "presence", say: "Tap the couch's line \"… is watching Eagles at Jets\"", do: (c) => c.tap(c.p.locator("[data-watching=sport]").first()) },
+      { id: "presence", say: "Tap the couch's line \"… is watching Eagles at Jets\"", do: (c) => c.tap(c.p.locator('[data-living="now"]').first()) },
       { id: "presence-down", say: "Look down it", do: (c) => c.scroll(700) },
       { id: "back-home", say: "Back", do: (c) => c.back() },
       { id: "to-come", say: "Open Cowboys at Giants (to come)", do: (c) => c.goto(`/league/${WORLD.league ?? "football/zt-scf"}/game/${E.CG}`) },
@@ -937,17 +953,17 @@ const ROUTES = {
       { id: "rules", say: "Back to the page, then How to play", do: async (c) => { await c.goto(`/show/${SHOW_GAMES.seasonId}/game/${SHOW_GAMES.lineup.leagueId}`); await c.tap(c.p.getByRole("button", { name: /^How to play$/ }).first()); } },
       { id: "draft", say: "The draft board", do: (c) => c.goto(`/show/${SHOW_GAMES.seasonId}/draft`) },
       { id: "watch", say: "Tonight, then Watch along", do: async (c) => { await c.goto(`/show/${SHOW_GAMES.seasonId}/tonight`); await c.p.waitForTimeout(3000); await c.tap(c.p.getByRole("button", { name: /Watch along/ }).first()); await c.p.waitForTimeout(2500); } },
-      { id: "story-show", say: "Home, then Below Deck (a story show, no game)", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-band]").filter({ hasText: /Below Deck/ }).first()); await c.p.waitForTimeout(5000); } },
+      { id: "story-show", say: "Home, then Below Deck (a story show, no game)", do: async (c) => { await c.home(); await toShow(c, /Below Deck/); await c.p.waitForTimeout(5000); } },
       { id: "bell", say: "Home, then the bell", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-bell]").first()); } },
-      { id: "search", say: "Home, then Add a show or team (before typing)", do: async (c) => { await c.home(); await c.tap(c.p.getByText(/^Add a show or team$/).first()); } },
+      { id: "search", say: "Home, then Add a show or team (before typing)", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-add-show-poster]").first()); } },
       { id: "gallery", say: "Home, Games, then Below Deck under Start a new game (the gallery)", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-top-start]").first()); await c.tap(c.sheet().locator("button, a").filter({ hasText: /Below Deck/ }).first()); await c.p.waitForTimeout(3000); } },
       { id: "couch", say: "Home, the couch's name, then the couch", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-hub-couch]").first()); await c.tap(c.sheet().locator("button, a").filter({ hasText: /ZT Survivor 51/ }).first()); } },
     ],
   },
   s: {
-    title: "The sweep: every main screen's first view (a show's Tonight, game page, Episodes, a reveal, Chat; Home, the guide, Start a game, settings, couches; a sports league, the matchup)",
+    title: "The sweep: every main screen's first view (a show's Tonight, game page, Episodes, a reveal, Chat; Home, a day of its week, Start a game, settings, couches; a sports league, the matchup)",
     steps: [
-      { id: "show", say: "Tap ZT Survivor 51 in Your shows (Tonight, with the strip)", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-band]").filter({ hasText: /Survivor/ }).first()); await c.p.waitForTimeout(6000); } },
+      { id: "show", say: "Tap ZT Survivor 51's poster, then Go to (Tonight, with the strip)", do: async (c) => { await c.home(); await toShow(c, /Survivor/); await c.p.waitForTimeout(6000); } },
       { id: "show-down", say: "Look down Tonight", do: (c) => c.scroll(700) },
       { id: "games-tab", say: "Tap Games", do: (c) => c.tap(c.p.locator("nav a, nav button, [role=tab]").filter({ hasText: /^Games$/ }).first()) },
       { id: "game", say: "Tap the Lineup League", do: (c) => c.tap(c.p.locator("a,button").filter({ hasText: /Lineup League/ }).first()) },
@@ -957,11 +973,11 @@ const ROUTES = {
       { id: "chat", say: "Chat", do: (c) => c.goto(`${c.showUrl.replace(BASE, "")}/chat`) },
       { id: "home", say: "Home", do: (c) => c.home() },
       { id: "home-down", say: "Look down Home", do: (c) => c.scroll(700) },
-      { id: "guide", say: "Tap On TV (the guide)", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-on-tv-open]").first()); } },
+      { id: "guide", say: "Look down to the week, and tap the rest of today", do: async (c) => { await c.home(); await toDay(c); } },
       { id: "start", say: "Tap + (Start a game)", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-top-start]").first()); } },
       { id: "settings", say: "Tap your picture", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-you-door]").first()); } },
       { id: "couches", say: "Tap the couch's name (switch couches)", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-hub-couch]").first()); } },
-      { id: "league", say: "Tap the football card in Your shows", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-league-card]").first()); } },
+      { id: "league", say: "Tap football's line under the row", do: async (c) => { await c.home(); await toLeague(c); } },
       { id: "league-down", say: "Look down the league", do: (c) => c.scroll(700) },
       { id: "matchup-pre", say: "Open Cowboys at Giants (to come)", do: (c) => c.goto(`/league/football/zt-scf/game/${E.CG}`) },
       { id: "matchup-live", say: "Open Eagles at Jets (on now)", do: (c) => c.goto(`/league/football/zt-scf/game/${E.EJ}`) },
@@ -982,11 +998,6 @@ const ROUTES = {
       const st = document.createElement("style");
       st.textContent = "nextjs-portal{display:none!important}";
       document.head.appendChild(st);
-      try {
-        localStorage.setItem("gys_tour", "off");
-      } catch {
-        /* the tour shows: the shot says so */
-      }
     })
   );
   if (SCORES) {

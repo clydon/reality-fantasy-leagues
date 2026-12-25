@@ -1,15 +1,14 @@
 // Dev-only: Home on a local copy of production's backup, as each person on its biggest couch (docs/RELEASE-4.1.md): real seasons, faces and art,
-// which no made-up world has. Two uses:
+// which no made-up world has. Three uses:
 //
-//   node scripts/dev-test/home-copy.js same --db=restore_<name> --port=<old build> --with=<new build> [--heights=844,667] [--shots=<dir>]
-//       the older Home drawn by both builds on the same copy at the same minute, the whole page, dot for dot; the pictures of one that differs are
-//       kept, with what differs in red. Their switch for the new one is put off first. --pages=tonight,games,episodes,cast,chat,game: those pages of
-//       each show on their Home (--shows=4, a game each; --who=1,2,3) after it; an Episodes page has nothing drawn beside it
+//   node scripts/dev-test/home-copy.js same --db=restore_<name> --port=<old build> --with=<new build> [--heights=844,667] [--width=390] [--shots=<dir>]
+//       Home drawn by both builds on the same copy at the same minute, the whole page, dot for dot; the pictures of one that differs are kept, with what
+//       differs in red. --pages=tonight,games,episodes,cast,chat,game: those pages of each show on their Home (--shows=4, a game each; --who=1,2,3)
+//       after it; an Episodes page has nothing drawn beside it
 //       (On a fresh copy, run it twice: a first visit can catch a mark up, and the build opened second is without what that takes away)
-//   node scripts/dev-test/home-copy.js look --db=restore_<name> --port=<build> --shots=<dir> [--who=1,2,3] [--heights=844] [--light]
-//       the new Home, turned on as they'd turn it on (Settings): every channel of the row in turn, what each says, then the page under
-//       the first view, whole; anything cut short, wider than the phone, with no picture, or an error. Then turned off again: the older Home,
-//       word for word as before. They're left on the new one, as somebody who has never touched the switch
+//   node scripts/dev-test/home-copy.js look --db=restore_<name> --port=<build> --shots=<dir> [--who=1,2,3] [--heights=844] [--width=390]
+//       every channel of the row in turn, what each says, then the page under the first view, whole; anything cut short, wider than the phone, with no
+//       picture, or an error
 //   node scripts/dev-test/home-copy.js walk --db=restore_<name> --port=<build> --shots=<dir> [--who=1,2,3]
 //       Channels used: into each show and back to the same channel, I've seen it on a show only watched (and Undo) and on one played (its
 //       reveal, which asks), who's where, a question asked, On the couch and its ways in. It writes to the copy
@@ -22,7 +21,6 @@ const fs = require("fs");
 const path = require("path");
 const { Client } = require("pg");
 const { onScreen, open } = require("./browser");
-const { newHome, olderHome } = require("./older-home");
 
 const mode = process.argv[2];
 const args = process.argv.slice(3);
@@ -34,10 +32,11 @@ if (!["localhost", "127.0.0.1"].includes(url.hostname)) throw new Error("a local
 url.pathname = `/${db}`;
 const at = (port) => `http://localhost:${port}`;
 const heights = arg("heights", mode === "same" ? "844,667" : "844").split(",").map(Number);
+const width = Number(arg("width", "390"));
 const SHOTS = arg("shots", ".ui-atlas/home-copy");
 const NL = String.fromCharCode(10);
-// A show's colour is read from a picture the page may already hold without leave to read it, and falls back to a stock one: known, on the older Home
-// too (docs/design-round/hub-channels.md, "Left").
+// A show's colour is read from a picture the page may already hold without leave to read it, and falls back to a stock one: known
+// (docs/design-round/hub-channels.md, "Left").
 const real = (errors) => errors.filter((e) => !/blocked by CORS policy|net::ERR_FAILED https:\/\/image\.tmdb\.org/.test(e));
 let bad = 0;
 const say = (ok, what) => { if (!ok) bad++; console.log(`${ok ? "PASS" : "FAIL"}  ${what}`); };
@@ -92,14 +91,13 @@ const differ = (page, a, b) =>
       return `${encodeURIComponent(`${token}.${crypto.createHmac("sha256", process.env.BETTER_AUTH_SECRET).update(token).digest("base64")}`)}`;
     };
     const phone = async (id, port, height, o = {}) => {
-      const b = await open({ width: 390, height, ...o });
+      const b = await open({ width, height, ...o });
       onScreen(b.page);
-      await b.page.context().addCookies([{ name: "better-auth.session_token", value: await signIn(id), url: at(port) }, { name: "gys_tour", value: "off", url: at(port) }]);
+      await b.page.context().addCookies([{ name: "better-auth.session_token", value: await signIn(id), url: at(port) }]);
       return b;
     };
 
     if (mode === "same") {
-      await olderHome(c, people.map((p) => p.id));
       const ports = [arg("port", ""), arg("with", "")];
       const kinds = arg("pages", "").split(",").filter(Boolean);
       const whom = arg("who", "").split(",").filter(Boolean).map(Number);
@@ -150,7 +148,6 @@ const differ = (page, a, b) =>
       const port = arg("port", "");
       for (const n of arg("who", people.map((_, i) => i + 1).join(",")).split(",").map(Number)) {
         const me = people[n - 1].id;
-        await q("INSERT INTO user_settings (user_id, hub) VALUES ($1, 'channels') ON CONFLICT (user_id) DO UPDATE SET hub = 'channels'", [me]);
         const { page, quiet, errors, close } = await phone(me, port, 844);
         let k = 0;
         const snap = (s) => page.screenshot({ path: path.join(SHOTS, `walk-p${n}-${String(++k).padStart(2, "0")}-${s}.png`) });
@@ -226,32 +223,14 @@ const differ = (page, a, b) =>
         if (await life.count()) { await life.first().scrollIntoViewIfNeeded(); await page.waitForTimeout(600); await snap("couch"); }
         say(!real(errors).length, `person ${n}: no error${real(errors).length ? ` ${[...new Set(real(errors))].slice(0, 3).join(" / ").slice(0, 300)}` : ""}`);
         await close();
-        await q("UPDATE user_settings SET hub = NULL WHERE user_id = $1", [me]);
       }
     } else {
       const port = arg("port", "");
       const who = arg("who", people.map((_, i) => i + 1).join(",")).split(",").map(Number);
       for (const n of who)
         for (const h of heights) {
-          await olderHome(c, [people[n - 1].id]);
           const { page, quiet, errors, close } = await phone(people[n - 1].id, port, h);
-          const name = (s) => path.join(SHOTS, `p${n}-${h}${args.includes("--light") ? "-light" : ""}-${s}.png`);
-          const words = async () => page.evaluate(() => document.body.innerText.replace(/\d+ (min|sec|hour)\w*/g, "#"));
-          const flip = async (on) => {
-            await page.goto(`${at(port)}/settings`, { waitUntil: "load" });
-            await settled(page, quiet);
-            const row = page.locator('[data-setting="hub"]');
-            await row.scrollIntoViewIfNeeded();
-            if ((await row.getAttribute("aria-checked")) !== String(on)) await row.tap();
-            await page.waitForTimeout(700);
-            await quiet(500);
-            if (on) await page.screenshot({ path: name("00-settings") });
-            say((await row.getAttribute("aria-checked")) === String(on), `person ${n}, ${h}: Settings turns it ${on ? "on" : "off"}`);
-          };
-          await page.goto(`${at(port)}/home`, { waitUntil: "load" });
-          await settled(page, quiet);
-          const before = await words();
-          await flip(true);
+          const name = (x) => path.join(SHOTS, `p${n}-${h}-${x}.png`);
           await page.goto(`${at(port)}/home`, { waitUntil: "load" });
           await page.locator("[data-channels]").waitFor({ timeout: 60000 }).catch(() => {});
           await settled(page, quiet);
@@ -284,14 +263,7 @@ const differ = (page, a, b) =>
           await page.evaluate(() => scrollTo(0, 0));
           await page.screenshot({ path: name("90-whole"), fullPage: true });
           say(!real(errors).length, `person ${n}, ${h}: no error${real(errors).length ? ` ${[...new Set(real(errors))].slice(0, 3).join(" / ").slice(0, 300)}` : ""}`);
-          await flip(false);
-          await page.goto(`${at(port)}/home`, { waitUntil: "load" });
-          await settled(page, quiet);
-          const [was, is] = [before.split(NL), (await words()).split(NL)];
-          say(was.join() === is.join(), `person ${n}, ${h}: off again, the older Home as it was${was.join() === is.join() ? "" : ` (${was.length} lines, ${is.length}; first apart: "${was.find((x, i) => x !== is[i])}", "${is.find((x, i) => x !== was[i])}")`}`);
-          await page.screenshot({ path: name("99-off") });
           await close();
-          await newHome(c, [people[n - 1].id]);
         }
     }
   } finally {

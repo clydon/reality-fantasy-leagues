@@ -540,7 +540,6 @@ async function few(width) {
 (async () => {
   const pool = new Pool({ connectionString: url });
   await streaming.up(pool, await couch.up(pool));
-  await pool.query(`INSERT INTO user_settings (user_id, hub) SELECT id, 'channels' FROM "user" WHERE username = $1 ON CONFLICT (user_id) DO UPDATE SET hub = 'channels'`, [couch.username("alex")]);
   const done = arg("finished", "1");
   if (done === "0") await pool.query(`DELETE FROM show_follows WHERE user_id = (SELECT id FROM "user" WHERE username = $1) AND season_id IN (SELECT s.id FROM show_seasons s JOIN shows h ON h.id = s.show_id WHERE h.name = 'ZT Alone Binge')`, [couch.username("alex")]);
   if (done === "3")

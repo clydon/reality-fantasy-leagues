@@ -17,9 +17,8 @@
 //   - the home's couch shows (what the couch watches that you don't; never a private follow) and the space's you.plays.
 //   A new follow of a season still airing starts at Ask (keep_up 'ask', settings Round 2); Don't suggest it's Undo (nudgeOff false)
 //   brings the nudge back.
-//   In a real browser at --width (390 by default), as alex: The couch is watching (not on your list first; Add to my shows
-//   asks where you are on the episode ledger and stays on the hub), the "you both watch" nudge (the most people first, Don't
-//   suggest it with its Undo, then the next), Add a show (suggestions, the listings as you type, a listing's where you are with
+//   In a real browser at --width (390 by default), as alex: Home on a show only the couch watches (who watches it; Add a show suggests it,
+//   asks how far you are and stays on Home), then one two of them watch and he's seen all of (Make it a game), Add a show (suggestions, the listings as you type, a listing's where you are with
 //   I'm up to date under the row, no Keep me live, Hide it from my couch while he's on one, and its season picker, Add as a new
 //   show, already on your list), a show with no game (Not a game yet, Who's watching without anyone private, Make it a game's
 //   plate (check-new-make-it.js takes it from there); its ⋯ holds no settings rows; behind the gear, its settings page: Episodes
@@ -229,7 +228,7 @@ async function newcomer(pool, who, approved = true) {
     // ---- the catalog, follows, the space ----
     const cat = (await anon("/api/catalog")).body.seasons;
     const shackRow = cat.find((s) => s.seasonId === ss.id);
-    check(shackRow?.ready === false && shackRow.curated === false && shackRow.wall === false && shackRow.tvmazeId === 990001 && shackRow.network === "ZT Network", "the catalog has every show now (ZT Love Shack: not a game yet, not on first run's wall)", JSON.stringify(shackRow));
+    check(shackRow?.ready === false && shackRow.curated === false && !shackRow.shelf && shackRow.tvmazeId === 990001 && shackRow.network === "ZT Network", "the catalog has every show now (ZT Love Shack: not a game yet, not on first run's wall)", JSON.stringify(shackRow));
     check(cat.filter((s) => s.wall).every((s) => s.curated && s.ready), "first run's wall: only curated shows set up as games");
     check((await as.alex.call("PUT", `/api/me/follows/${tsid}`, { nudgeOff: true })).status === 404, "Don't suggest it on a show you don't follow: nothing (404), never a follow");
     check(!(await follow(fx.users.alex, tsid)), "alex still doesn't follow the Traitors");
@@ -302,7 +301,6 @@ async function newcomer(pool, who, approved = true) {
       };
       const sheet = (p) => p.locator("[role=dialog][data-open]");
       const sheetGone = (p) => p.locator("[role=dialog][data-open]").first().waitFor({ state: "hidden", timeout: 8000 }).catch(() => {});
-      const scrollTo = (p, sel) => p.locator(sel).first().evaluate((el) => el.scrollIntoView({ block: "center" }));
 
       // ---- alex: The couch is watching, the nudge ----
       const A = await session("zt_nd_alex");
@@ -337,69 +335,61 @@ async function newcomer(pool, who, approved = true) {
       }
       await pool.query("UPDATE show_follows SET seen_through = 3 WHERE user_id = $1 AND season_id = $2", [fx.users.alex, ss.id]);
 
-      await page.goto(`${BASE}/home?hub=focus`);
-      await page.locator("[data-couch-watching]").waitFor({ timeout: 30_000 });
-      const cards = await page.locator("[data-couch-watching] [data-watched]").evaluateAll((els) => els.map((e) => `${e.getAttribute("data-watched")}${e.querySelector("[data-watch-add]") ? "+" : ""}`));
-      check(
-        cards[0] === "ZT Traitors 5+" && cards.includes("ZT Love Shack 1") && !cards.includes("ZT Survivor 51") && !cards.some((c) => /Drop Show/.test(c)),
-        "The couch is watching: the Traitors first (not on his list), then his own; not the couch's game (Your shows has it), nor the streaming drop (the rail's)",
-        cards.join()
-      );
-      check(/zt_nd_riley/.test(await page.locator('[data-watched="ZT Traitors 5"]').innerText()) && !/zt_nd_jordan/.test(await page.locator('[data-watched="ZT Traitors 5"]').innerText()), "who watches it: riley and sam, never jordan's private follow");
-      await scrollTo(page, "[data-couch-watching]");
-      await fits("the hub", page);
-      await shot("couch-watching", page);
-      await page.locator('[data-watch-add="ZT Traitors 5"]').click();
+      // Home on a show only the couch watches: who watches it, and never whoever keeps it to themselves.
+      await page.goto(`${BASE}/home`);
+      await page.locator(`[data-tile="${tsid}"]`).waitFor({ timeout: 30_000 });
+      await page.locator(`[data-tile="${tsid}"]`).click();
+      await page.locator(`[data-door="${tsid}"]`).waitFor({ timeout: 15_000 });
+      await page.waitForTimeout(900);
+      check((await page.locator('[data-channel] [data-act="start"]').count()) === 1, "Home on the Traitors (not on his list): Start it", await page.locator("[data-stage]").innerText());
+      await fits("Home", page);
+      await shot("home-couch-show", page);
+      await page.locator("[data-channel] [data-where]").first().click();
+      await page.locator("[role=dialog] [data-who-row]").first().waitFor({ timeout: 15_000 });
+      const whos = await page.locator("[role=dialog] [data-who-row]").allInnerTexts();
+      check(whos.some((t) => /zt_nd_riley/.test(t)) && !whos.some((t) => /zt_nd_jordan/.test(t)), "who's on it: riley and sam, never jordan's private follow", whos.join(" | "));
+      await page.keyboard.press("Escape");
+      await sheetGone(page);
+      // Adding it, from Add a show's suggestions: what the couch watches.
+      await page.locator("[data-add-show-poster]").click();
+      await sheet(page).locator('[data-suggest="ZT Traitors 5"]').click();
       await sheet(page).locator("[data-where-ask]").waitFor();
-      // Where you are is the episode ledger (the design round's step 4), from not started.
-      await sheet(page).locator('[data-ledger-row="2"]').waitFor({ timeout: 15000 });
-      check((await sheet(page).locator('[data-ledger-here="0"]').count()) === 1, "Add to my shows asks where you are, from not started");
+      // How far you are, in words (welcome/how-far.tsx), from not started.
+      const far = (k) => sheet(page).locator(`[data-far="${k}"]`);
+      await far("some").waitFor({ timeout: 15000 });
+      check((await far("none").getAttribute("aria-pressed")) === "true", "adding it asks how far you are, from not started");
       check((await sheet(page).locator('[data-setting="where-live"]').count()) === 0, "no Keep me live switch (When a new episode airs is the show page's, Ask to start)");
-      await sheet(page).locator('[data-ledger-row="2"]').click();
+      await far("some").click();
+      const through = async () => Number(/Episode (\d+)/.exec(await far("part").innerText())?.[1]);
+      for (let i = 0; i < 20 && (await through()) !== 2; i++) await far("part").locator("[data-stepper] button").nth((await through()) < 2 ? 1 : 0).click();
       await shot("where-sheet", page);
       await sheet(page).locator("[data-where-save]").click();
-      check(/ZT Traitors 5 added to your shows/.test(await toasted(/added to your shows/, page)), "added, with a toast", await toasted(/added/, page));
+      // (With something still to look up for it, the sheet goes on to Getting it ready, which says it's yours; else a toast does.)
+      const getting = await sheet(page).locator("[data-added-ready]").waitFor({ timeout: 8000 }).then(() => true, () => false);
+      const saidSo = getting ? await sheet(page).innerText() : await toasted(/added to your shows/, page);
+      check(/ZT Traitors 5 (is on|added to) your shows/.test(saidSo), "added, and it says so", saidSo.slice(0, 200));
+      if (getting) await sheet(page).locator("[data-added-done]").click();
       await sheetGone(page);
-      check(new URL(page.url()).pathname === "/home", "and it stays on the hub");
+      check(new URL(page.url()).pathname === "/home", "and it stays on Home");
       check((await follow(fx.users.alex, tsid))?.seen_through === 2, "followed through Episode 2");
-      await page.locator('[data-watched="ZT Traitors 5"]:not(:has([data-watch-add]))').waitFor({ timeout: 10000 }).catch(() => {});
-      check((await page.locator('[data-watched="ZT Traitors 5"] [data-watch-add]').count()) === 0, "its card is his now");
+      await page.locator(`[data-tile="${tsid}"]`).click();
+      check(await page.locator('[data-channel] [data-act="watch"]').waitFor({ timeout: 15_000 }).then(() => true, () => false), "it's his now: Home says what to watch next on it", await page.locator("[data-stage]").innerText());
 
-      const nudge = page.locator("[data-nudge]");
-      await nudge.waitFor({ timeout: 10000 });
-      const nudge1 = await nudge.innerText();
-      check((await nudge.getAttribute("data-nudge")) === tsid && /You, zt_nd_(riley|sam) and zt_nd_(riley|sam) all watch ZT Traitors/.test(nudge1) && /Start a game/.test(nudge1), "the nudge: the Traitors first (riley and sam watch it too)", nudge1.replace(/\n/g, " | "));
-      await scrollTo(page, "[data-nudge]");
-      await shot("nudge", page);
-      // It lasts, so it says so (settings Round 2): Don't suggest it, and its toast's Undo brings the suggestion back.
-      check(/Don.t suggest it/.test(await page.locator("[data-nudge-no]").innerText()), "the nudge's no reads Don't suggest it", await page.locator("[data-nudge-no]").innerText());
-      await page.locator("[data-nudge-no]").click();
-      const noToast = await toasted(/We won't suggest/, page);
-      check(/We won't suggest ZT Traitors again/.test(noToast) && /Undo/.test(noToast), "Don't suggest it: \"We won't suggest ZT Traitors again\", with Undo", noToast);
-      await page.waitForFunction((id) => document.querySelector("[data-nudge]")?.getAttribute("data-nudge") !== id, tsid, { timeout: 10000 }).catch(() => {});
-      check(!!(await follow(fx.users.alex, tsid))?.nudge_off_at, "remembered");
-      await page.locator("[role=status]").getByRole("button", { name: "Undo" }).click();
-      await page.waitForFunction((id) => document.querySelector("[data-nudge]")?.getAttribute("data-nudge") === id, tsid, { timeout: 10000 }).catch(() => {});
-      check((await nudge.getAttribute("data-nudge").catch(() => null)) === tsid && !(await follow(fx.users.alex, tsid))?.nudge_off_at, "Undo: the Traitors is suggested again");
-      await page.locator("[data-nudge-no]").click();
-      await page.waitForFunction((id) => document.querySelector("[data-nudge]")?.getAttribute("data-nudge") !== id, tsid, { timeout: 10000 }).catch(() => {});
-      // The card goes at once; the write lands a moment later.
-      let again = false;
-      for (let i = 0; i < 20 && !again; i++) {
-        again = !!(await follow(fx.users.alex, tsid))?.nudge_off_at;
-        if (!again) await page.waitForTimeout(500);
-      }
-      check(again, "Don't suggest it again: remembered");
-      const nudge2 = await nudge.innerText().catch(() => "");
-      check((await nudge.getAttribute("data-nudge").catch(() => null)) === ss.id && /You and zt_nd_riley both watch ZT Love Shack/.test(nudge2) && /Make it a game/.test(nudge2), "then the next: ZT Love Shack, not a game yet, so Make it a game", nudge2.replace(/\n/g, " | "));
-      await page.locator("[data-nudge-go]").click();
+      // Seen all there is of one riley watches too, that nobody's made a game of: that's what there is to do on it.
+      await page.locator(`[data-tile="${ss.id}"]`).click();
+      const make = page.locator('[data-channel] [data-act="game"]');
+      await make.waitFor({ timeout: 15_000 }).catch(() => {});
+      const makeText = (await make.count()) ? (await make.innerText()).replace(/\s+/g, " ") : (await page.locator("[data-stage]").innerText()).replace(/\s+/g, " ");
+      check(/Make it a game/i.test(makeText) && /You and zt_nd_riley watch it/i.test(makeText), "ZT Love Shack, all seen: Make it a game, you and riley watch it", makeText.slice(0, 300));
+      await shot("home-make-it", page);
+      await make.click();
       await page.waitForURL(`**/show/${ss.id}/games?page=make`);
       await page.locator('[data-make-view="ask"]').waitFor();
       check((await page.locator('[data-play-it="make"] [data-make-it]').count()) === 1, "its button opens Make it a game (step 10 part 2b), over the show's Games tab where its plate is");
       await shot("make-it-a-game", page);
 
       // ---- Add a show ----
-      await page.goto(`${BASE}/home?hub=focus`);
+      await page.goto(`${BASE}/home`);
       await page.locator("[data-add-show-poster]").waitFor({ timeout: 30_000 });
       await page.locator("[data-add-show-poster]").click();
       await sheet(page).locator("[data-add-input]").waitFor();
@@ -450,7 +440,6 @@ async function newcomer(pool, who, approved = true) {
       await shot("listing-row", page);
       await sheet(page).locator("[data-hit='ZT Late Bloomer']").click();
       await sheet(page).locator("[data-where-ask]").waitFor();
-      const far = (k) => sheet(page).locator(`[data-far="${k}"]`);
       check((await far("none").getAttribute("aria-pressed")) === "true" && (await far("all").count()) === 1 && (await far("some").count()) === 1, "how far you are, from the listing (three aired): not started, unless you say");
       // Its listing has two seasons (the undated 0 and 1): the picker, latest first; picking the other reads that season's
       // row (the listing's own again after), the save still the season shown.

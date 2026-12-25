@@ -19,7 +19,7 @@ import { seasonTail } from "@/lib/game/season-name.js";
 //   POST /api/seasons/[id]/trivia?couch=   { answers: { [question]: option } }: graded here; the round's first play counts; or
 //        { seen: seasonId }: an earlier season of the show, over, that you've seen to the end (step 15 part 3: `past`); or
 //        { flag: question }: "This question's wrong" on a researched one (gone for you now; for everyone at two flags, or an admin's)
-//   GET  /api/me/trivia?couch=             the rounds on your shows (Commercial break's This week only, the solo hub)
+//   GET  /api/me/trivia?couch=             the rounds on your shows (Commercial break's This week only)
 //
 // Spoiler-safe on the server: a round is only about a season you've seen to its end once it's over, or the one you're on as far
 // as you've seen it (guard.ts seenThroughAll; the facts are the stats' own, season-stats.ts, which never count past your mark).
@@ -323,7 +323,7 @@ async function tallyOf(user: SessionUser, showId: string, couch: string | null, 
 }
 
 /** `grading`: the round as it was dealt, with any question you flagged while playing it (it still counts this time). `extras`: with
- *  your last round read back and the season's tally (a sheet or Tonight's row; not the grading reads or the solo hub's list). */
+ *  your last round read back and the season's tally (a sheet or Tonight's row; not the grading reads or the list of them). */
 async function roundFor(user: SessionUser, showId: string, couchId: string | null, now: Date, { grading = false, extras = false } = {}): Promise<TriviaRound> {
   const couch = await scopeOf(user, couchId);
   const week = weekOf(now);
@@ -457,7 +457,7 @@ export interface TriviaCard {
   best: { name: string; score: number } | null;
 }
 
-/** The rounds on your shows (the ones you follow or play), a few at most, with something to ask: for Commercial break and the solo hub. */
+/** The rounds on your shows (the ones you follow or play), a few at most, with something to ask: for Commercial break. */
 export async function myTrivia(user: SessionUser, couchId: string | null, now = new Date()): Promise<TriviaCard[]> {
   const { rows } = await pool.query(
     `SELECT DISTINCT ON (ss.show_id) ss.show_id, ss.id AS season_id FROM show_follows f JOIN show_seasons ss ON ss.id = f.season_id

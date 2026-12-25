@@ -383,7 +383,7 @@ export function SeasonDeleteRow({ id, del, showId }: { id: string; del: SeasonDe
             <li>Its episodes, cast and results go.</li>
             {del.pool != null && <li>Its public pool goes with it{del.pool ? `, and the ${plural(del.pool, "person", "people")} playing it` : ""}.</li>}
             {del.practice > 0 && <li>{plural(del.practice, "practice game")} on it {del.practice === 1 ? "goes" : "go"} too.</li>}
-            {del.followers > 0 && <li>{plural(del.followers, "person", "people")} following it {del.followers === 1 ? "loses" : "lose"} it from their shows and the guide.</li>}
+            {del.followers > 0 && <li>{plural(del.followers, "person", "people")} following it {del.followers === 1 ? "loses" : "lose"} it from their shows and Home&rsquo;s week.</li>}
             <li>{del.show} and its other seasons are untouched.</li>
           </ul>
         }

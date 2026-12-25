@@ -1,7 +1,7 @@
 # Plan: talk as one conversation
 
 > **Status (2026-12-23, night): slices 1, 2 and 3 are written, on `talk-round` (folder rfl-release), joined with the old design's removal (a433e79ee), which goes live first.** Release 5.4, with its late-line fix, is joined in (00cbe463f).
-> **Slices 1 and 2 alone end at ba7df9930;** slice 3 is e0453e318 on, needs no migration, and can be left out of a release. Checked: "What's been checked", under the slices. BACKLOG 850 to 859, migration **0510**. Slice 4 is next.
+> **The user said yes to the three together (2026-12-23, 10:45 PM), the news first and what was said under it; the main session releases them from the branch `talk-1` (42b555766).** Checked: "What's been checked", under the slices. BACKLOG 850 to 859, migration **0510**. They're live (5.8, and their second release in 5.13). **Slice 4, the one Chat, is built on 5.13 and waits for the user's look** ([RELEASE-TALK-4.md](RELEASE-TALK-4.md)).
 
 **The user, 2026-12-23:** *"Chat; it feels disjointed. Discussions in watch alongs are lost."* Then, on the three ways: *"Chat Ill take your rec."*
 
@@ -151,6 +151,54 @@ What was built, and decided:
 somebody who shares where they are is behind you: wait until they have, or show it now. *Somebody who hides where they are is never named there, and the line's held for them all the same.* Home's fifth line and On the couch from the same read. "Revealed" lines aren't drawn.
 "Show them anyway" goes: a held night opens its episode, where Watch and "I've seen it" are.
 
+**Worked out before building (2026-12-23, 11 PM; from the code as it stands, nothing of it written yet).** Compare with the lab's `c-chat`, `c-show`, `c-behind`, `c-empty`, `c-few`, `c-twelve`, `c-sport`, `c-home`.
+
+*The read.* `GET /api/couches/[couchId]/chat?season=` (one show, or the couch's all), with `v` and `before`; its lines put in order by something pure (`src/lib/game/one-chat.ts`, with a test), so the phone draws and never sorts out who may see what.
+
+- **One room over many shows.** `said.ts`'s `Room` has one reader; a line here needs its own season's (its mark and its fold). Give `Room` a reader for a row, and `waits` in SQL from a small table of the seasons asked (`unnest` of season, mark, fold mark, fold from), so a poll stays 32 characters and
+  one more line that waits moves nothing. Where: `couch_id = $1`, no sport, the seasons you follow or play and aren't a ghost on. A watch along's lines only from somebody still on the couch who shares them, left out of the whole read and not only of the words, as `episodeLines` does.
+- **A night is a card** where a line says it's on the episode (`said_in` watch, note, episode). It stands at the last thing said on it that you may read (so it comes down when somebody adds to it); its lines aren't sent, only the two or three that stand for them (`twoOf`), the last answer to each, whose moment it was, who talked
+  and how many more. Count those in one grouped query, since the newest 300 can cut a night in half; and paging back, leave out a night that's already been shown further down.
+- **A held night is a row** at the episode's airing, never moving: who, by `heldNights`' rule (an old line with no episode is on the first you haven't seen). A season with no airing: at its drop.
+- **Everything else is a loose line** at its time: `show`, `couch`, and the old ones. In the couch's Chat it says "on Survivor" and never an episode, which is a guess; one said to everybody says nothing.
+- **"Revealed" lines aren't sent.** `reveal.ts` goes on writing them: Tonight's "who's revealed it" is read from them (`revealedIn`).
+- **A league you follow** (`league_follows`): each game talked about is a card, held as `leagueRoom` holds it, opening its thread in the league's Chat; what's said there about no game is a loose line, "on the NFL".
+
+*The box.* Said to the couch from `/chat`, a line is `said_in` couch; from a show's Chat, `show`, as now. **It's held to the last episode out (`placeOf`), never to how far its writer says they've seen:** half the old lines' writers hadn't marked the episode they were talking about.
+
+- From `/chat` it's held to one show: of those you follow, the last to air where somebody's still behind; with nobody behind, the last to air. The server chooses, and says so in the read (`box: { season, episode, behind }`). It asks "Casey hasn't seen Survivor, Episode 12 · Wait until they have / Show it now" only where one of those behind shares where
+  they are. "Show it now" writes episode 0.
+- **Somebody who doesn't follow the show a `couch` line is held to must read it at once,** or "dinner at seven?" is lost to them for good: `seenThrough` gives them 0. That's the one new case for `mayRead`, its SQL and `check-said-doors.js`.
+- What it can't do: hold one line for two shows. Somebody behind on both is held by the later. Picking the show's poster first is exact.
+
+*The page.* `/chat`, in `NEW_DESIGN_PREFIXES`, and the show's Chat tab drawing the same thing with its poster on and the tab bar under it (`SpaceFrame`: no show bar, no progress control there). A poster moves to that show's tab, All to `/chat`. Night cards on `tonight/couch.tsx`'s two lines; the last two nights open, the ones before a row each. Loose lines are `chat.tsx`'s `Line`, with the
+day in the time ("Thu 9:12 AM") and no day dividers. Nothing said on a show: the last episode you've seen, who else has seen it, and the way to its page. A solo couch has no Chat, as now.
+
+- The tab's number becomes a dot, as the drawing's: a watch along is thirty lines. The same dot on Home's way in and on the posters. Reading marks `couch_chat_reads` for each show on screen.
+- **Home:** a Chat button in Channels' `Top` with the dot; `placeOf` (channels/talk.tsx) opens the episode for a line that's on one; On the couch's own link goes to `/chat`; `couchLines` takes in what's said in a watch along (`inChat` goes), with the episode the line says. Joining `home-below` first saves doing it twice: it moves what's under Home's picture.
+- "Show them anyway" and `unfold` go everywhere, with AskSheet's "until you ask to see it". Keep `/api/seasons/[id]/chat` and its three for one release: a phone with the page open goes on asking.
+- An emoji, an edit and a delete by a line's id, for the couch: `/api/couches/[couchId]/chat/[messageId]` and `/react`, held as the season's are (a `couch` line has no season to ask by). `postToCouch` (Share this, Ask, the reveal) stays as it is.
+
+**What was built, and decided (2026-12-24):**
+
+- **The page says itself under its name:** "Every show, no spoilers"; on a show, "About Survivor". (The user, of the app: "all too often I try to show off this app and get lost or have trouble explaining.")
+- **The box asks only once there's something in it.** Drawn, the question stood there always; at rest it asked about nothing. It goes when the box is empty.
+- **It's put as a question, its answers saying what each does:** "Could it spoil Survivor, Episode 11? Sam hasn't seen it · Yes, Sam waits / No, everybody now". Drawn, it was "Sam hasn't seen Survivor, Episode 11 · Wait until they have / Show it now", and both cold readers said it never asks
+  anything, and couldn't say who else gets it.
+- **Two cold readers, from the pictures alone** (a grandmother 7, a data lover 6): both could say who can read "Who's bringing snacks tonight?" after it's sent, and that nothing had been given away to Sam. Mended after them, in one batch: the question; a held row says what a tap is for ("To read it, watch it or say you've seen it"); "3 more on
+  Episode 11's page"; whose moment it was, by name; a game's lines in the order they were said; two people never the same colour; the empty page's words. **Left for the user:** both would have an ordinary line go to everybody unless you say it could spoil something. It waits, as drawn, because a spoiler can't be taken back.
+- **A line of yours that waits says so under it:** "Sam sees this after Survivor, Episode 11", with Show it now on it. Not drawn, and without it nobody could tell afterwards. Its writer's alone to tap; it's held to nothing from then on (`said-write.ts` `openLine`).
+- **Live's rules, joined in** (release 5.13): the old lock on what's typed in a show's Chat is in the one Chat's SQL too; an edit by it is held as a line typed now (`editOnChat`), one to the couch by the show it waits for; a watch along's lines said privately are on no couch.
+- **A held row never names somebody who hides where they are, or watches that show privately,** and a show you watch privately is never the one your line waits for (the row and the push would name it). On such a show's Chat, the box says the couch sees what you say there.
+- **A league's held row** names whoever talked, as the league's own Chat does.
+- **The dots stay while the page is open,** saying what's new since last time, and are gone coming back.
+- **A loose line on a league** can be changed and take an emoji from here; one on a game is its thread's.
+- **Home's bar:** the wordmark is smaller on a phone, and gone at 339px and under on a couch, so Games, Chat, the bell and you have their room (`check-home-bar.js`). The older Home, which goes out with its switch, has no button: a show's Chat tab, then All.
+- **Left out, not half drawn:** "Casey answered you", polls, six emoji over the box: slices 5 and 6.
+- To look at it with no server and no build: `page-here.js` draws Home, `/chat` and a show's tabs now; `chat-world.js` puts the couch up.
+
+*Checks.* `check-new-chat.js` is about the old page and is written again; `check-said-doors.js` gets the new read, its badge, its ids and `before`, with the fifty more lines; `said-cost.js` and HOSTING.md the numbers; `talk-night.js` a second show and somebody who follows only one.
+
 **5. Answering, and being heard.** A tap on a line, everywhere; the emoji in the watch along; the answer's push and its row in the bell with the box; "Casey watched Episode 12 and heard what you said" (once a night, only if Casey shares where they are and there was something of yours they could
 hear). An answer to a line that hasn't been sent yet: the lost signal's key stands for it.
 
@@ -176,7 +224,7 @@ With no server: `check-said-doors.js`, `check-line-places.js`, `check-backup-res
 On the built package (37b6402a6) with no dev server, `scripts/dev-test/serve-routes.js --pages=`: the routes from this checkout with their stand-ins, the pages as they're shipped. **All pass:** `check-late-line.js`, `check-here.js`, `check-talk.js`; the API
 halves of `check-new-watch-along.js` and `check-new-sharing.js`, and the league room in `check-sports-couch.js`. Looked at, at 390: Chat for somebody caught up and somebody behind, a league's held row, Home's "said something" (Channels), Watch from.
 
-**Run again on a package with slice 3 in it (65b45406e, 2026-12-23, from 9:20 PM):** `check-new-chat.js` and `check-night-asks.js` pass whole. `check-new-streaming.js` has one fail, the "Drops in 3 days" below, which isn't the talk's. `check-new-watch-along.js` passes as far as its last part (216 checks: the talk, a line taken back, a GIF, together with a friend, live TV); that part looks for a planned night on Tonight while a later episode is on air, when Tonight doesn't draw one. Home's On now, which it also looked for, went with Channels.
+**Run again on a package with slice 3 in it (65b45406e, 2026-12-23, from 9:20 PM):** `check-new-chat.js` and `check-night-asks.js` pass whole. `check-new-streaming.js` has one fail, the "Drops in 3 days" below, which isn't the talk's. `check-new-watch-along.js` passes whole on 1ae6528d2 (the app as it is at `talk-1`): 216 checks to the live airing, and 39 of watching together (`--together`), run at 10:45 PM on an evening with nothing on air, since Tonight draws no planned night while something is. Three people by one clock, a pause for everyone, a line heard at once and kept at the minute they were all at, somebody late.
 
 - **A tap on Set just after starting a watch along can be lost for a person, in the first two or three seconds.** Not to the page's hold: no write holds it there. The sheet "Your clock" gets its question about ads once the episode's length has been read, and grows upward as it does, so Set moves from under the thumb. BACKLOG 859,
   the lost signal's file (watch-along.tsx).
@@ -236,7 +284,7 @@ It must fail when `mayRead` is made to say yes, or it isn't looking: it asks eve
 - **Home still says how many notes wait** ("left you 2 notes"): they're between two people, and go with slice 6.
 
 - **A link tapped within about half a second of a page loaded whole can go nowhere.** Seen on Tonight, two times in three: the next page is asked for (`_rsc`), comes back, and the app stays where it was; a second later the same tap works. The new card and the recap's own "Ep 11 in full" alike, so
-  it's the app's, not the talk's, and only after a full load (a link from outside, the app opened cold), never moving about in it. Not in BACKLOG yet: it needs a number from the main session.
+  it's the app's, not the talk's, and only after a full load (a link from outside, the app opened cold), never moving about in it. BACKLOG 881.
 - **The story counted 17 watch along lines; 13 were typed.** The other four are quick reactions. Told to the main session.
 - `next` can't be exact and also say nothing. Seventy-five seconds is what's left of it: somebody reading their own phone's traffic can learn that a friend spoke in the next minute.
 - Whoever has an episode as their next may open its watch along at any minute they like and read what's there. That's saying "I'm there", as "I've seen it" is, and it's theirs to say.

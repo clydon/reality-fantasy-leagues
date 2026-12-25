@@ -310,7 +310,7 @@ export async function inbox(userId: string, now = new Date()): Promise<Inbox> {
   }
   items.push(...stranded);
   // An airing season nothing says the dates of: no reminders, no guide card, no research until it has one.
-  for (const s of week.unscheduled) items.push({ kind: "schedule", title: `${s.name} is airing with no schedule`, line: "No reminders, no guide card, and no research until it has one", href: `/desk/season/${s.id}/setup` });
+  for (const s of week.unscheduled) items.push({ kind: "schedule", title: `${s.name} is airing with no schedule`, line: "No reminders, nothing on Home's week, and no research until it has one", href: `/desk/season/${s.id}/setup` });
   // A season with its own schedule keeps it exactly, so a kind our usual gained never reached it: no usual run quietly missing.
   for (const l of lacking)
     items.push({

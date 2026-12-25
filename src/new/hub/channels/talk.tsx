@@ -2,7 +2,7 @@
 
 // Channels' talk (docs/design-round/hub-channels.md; docs/PLAN-hub.md, slice 2): asking someone about what they just watched, a GIF beside
 // the words that go with it, and On the couch under the first view. What each says is lib/hub/channels.ts's (questionsFor, lifeOf).
-import { memo, useState, type ReactNode } from "react";
+import { memo, useCallback, useMemo, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, Lock, Send } from "lucide-react";
 import { canWrite, leftYou, lifeOf, questionsFor, SAID_SOMETHING, type Asked, type Hub, type Person, type Said } from "@/lib/hub/channels";
@@ -15,12 +15,24 @@ import { Sheet } from "../../ui/sheet";
 import { toast } from "../../ui/toast";
 import { Face } from "./parts";
 
-export const askKey = (a: Asked) => `${a.p.id}|${a.w.id}|${a.n}`;
+const askKey = (a: Asked) => `${a.p.id}|${a.w.id}|${a.n}`;
 /** What's asked here, whoever of it shows it: the fifth line, On the couch, Who's seen what. */
 export interface Asking {
   ask: (a: Asked) => void;
   /** Asked already, while the app's open: the way in is the answer's now. */
   asked: ReadonlySet<string>;
+}
+
+/** Who's been asked about what, while the app's open. */
+let askedNow: ReadonlySet<string> = new Set();
+/** Asking, for a page: what its parts are handed, and the sheet they open. */
+export function useAsking(couchId: string | null) {
+  const [a, ask] = useState<Asked | null>(null);
+  const [asked, setAsked] = useState(askedNow);
+  const onAsked = useCallback((x: Asked) => setAsked((askedNow = new Set([...askedNow, askKey(x)]))), []);
+  const onClose = useCallback(() => ask(null), []);
+  const asking = useMemo<Asking>(() => ({ ask, asked }), [asked]);
+  return { asking, sheet: <AskSheet a={a} couchId={couchId} onClose={onClose} onAsked={onAsked} /> };
 }
 
 /** The one way from someone's news into talking about it; asked already, where they'll answer. */
@@ -39,7 +51,7 @@ export function AskPill({ a, asking, className, short }: { a: Asked; asking: Ask
   );
 }
 
-export const AskSheet = memo(function AskSheet({ a, couchId, onClose, onAsked }: { a: Asked | null; couchId: string | null; onClose: () => void; onAsked: (a: Asked) => void }) {
+const AskSheet = memo(function AskSheet({ a, couchId, onClose, onAsked }: { a: Asked | null; couchId: string | null; onClose: () => void; onAsked: (a: Asked) => void }) {
   // Who it was opened on stays in it as it goes.
   const [last, setLast] = useState(a);
   if (a && a !== last) setLast(a);
@@ -64,13 +76,13 @@ function Ask({ a, couchId, onClose, onAsked }: { a: Asked; couchId: string; onCl
     onAsked(a);
     onClose();
     toast(`Asked in the ${chat}`, { label: "Open chat", undo: () => nav.push(paths.show(a.w.id, "chat")) });
-    void client.invalidateQueries({ queryKey: ["new-design", "chat", a.w.id] });
+    void client.invalidateQueries({ queryKey: ["new-design", "one-chat"] });
   };
   return (
     <div>
       {/* Said before the question: it looks like a message to one person, and it isn't. */}
       <p data-ask-where className="-mt-1 mb-4 text-row leading-snug text-pretty">
-        It goes in the {chat}, where the couch can read it, and {a.p.name}&rsquo;s answer.{!a.w.yours && " The chat hides the answer until you ask to see it: you haven’t watched this one."}
+        It goes in the {chat}, where the couch can read it, and {a.p.name}&rsquo;s answer.{!a.w.yours && " The answer waits until you’ve seen it: you haven’t watched this one."}
       </p>
       <div role="group" aria-label="Ready to send" className="flex flex-wrap gap-2">
         {ready.map((q) => (
@@ -120,8 +132,8 @@ export const SmallGif = ({ x }: { x: Said }) => (
   <img src={x.gif!.url} alt={x.gif!.title || "Their GIF"} draggable={false} onError={(e) => (e.currentTarget.style.display = "none")} style={{ width: Math.min(96, Math.round(52 * wideOf(x))) }} className="h-[52px] flex-none rounded-[3px] object-cover motion-reduce:hidden" />
 );
 
-/** Where something said is read: an episode's own GIF on its episode, everything else in the show's chat. */
-export const placeOf = (x: Said) => paths.show(x.w.id, x.react ? "episodes" : "chat");
+/** Where something said is read: on its episode, where it says which; everything else in the show's chat. */
+export const placeOf = (x: Said) => (x.on ? paths.episode(x.w.id, x.on) : paths.show(x.w.id, "chat"));
 
 const epOf = (x: Said, now: number) => (x.n ? `${x.w.word} ${x.n}` : agoOf(x.at, now));
 
@@ -147,8 +159,8 @@ export function Life({ h, people }: { h: Hub; people: ReactNode }) {
       <div className="flex items-baseline justify-between px-4">
         <h2 className="type-section ch-head">On the couch</h2>
         {chat && (
-          <NavLink href={paths.show(chat.id, "chat")} aria-label={`Open the ${chatName(chat.name)}`} className="nd-press -my-2 flex h-11 flex-none items-center whitespace-nowrap text-body-small font-bold">
-            {chatName(chat.name)}
+          <NavLink href={paths.chat()} aria-label="Open the couch's Chat" className="nd-press -my-2 flex h-11 flex-none items-center whitespace-nowrap text-body-small font-bold">
+            Chat
             <ChevronRight className="ml-0.5 size-4" aria-hidden />
           </NavLink>
         )}

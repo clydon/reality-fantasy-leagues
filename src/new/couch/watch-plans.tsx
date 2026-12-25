@@ -15,7 +15,7 @@ import { Btn, Chip } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
-import { namesOf } from "../hub/sections";
+import { someNamed } from "@/lib/game/people-named";
 import { useOpenTogether } from "../show/watch-open";
 import { sayTime } from "@/lib/game/due-words.js";
 import { planAsk, planHow } from "@/lib/game/plan-words";
@@ -86,8 +86,8 @@ export function whoLine(p: WatchPlan, me: string): string {
   const asked = others.filter((x) => x.answer === "invited").map((x) => x.name);
   const yours = p.you === "host" || p.you === "in";
   if (p.you === "invited") return `${p.host.name} asked you`;
-  const parts = ins.length ? [`${namesOf(yours ? ["You", ...ins] : ins)} ${ins.length === 1 && !yours ? "is" : "are"} in`] : yours ? ["Just you so far"] : [];
-  if (asked.length) parts.push(`${namesOf(asked)} asked`);
+  const parts = ins.length ? [`${someNamed(yours ? ["You", ...ins] : ins)} ${ins.length === 1 && !yours ? "is" : "are"} in`] : yours ? ["Just you so far"] : [];
+  if (asked.length) parts.push(`${someNamed(asked)} asked`);
   return parts.join(" · ");
 }
 

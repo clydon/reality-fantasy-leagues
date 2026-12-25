@@ -16,6 +16,8 @@ const MAY = {
   "src/lib/server/said-write.ts": "the writer, which answers its own writer with it",
   "src/lib/server/chat.ts": "one edited, its writer answered with it",
   "src/lib/server/couch-chat.ts": "which lines are a show's Chat, asked of the reader",
+  "src/lib/server/one-chat.ts": "names the table to its own conditions, asked of the reader",
+  "src/app/api/couches/[couchId]/chat/[messageId]/route.ts": "deletes one, by id",
   "src/lib/server/league-chat.ts": "names it in words only",
   "src/lib/server/watch-along.ts": "somebody's own on an episode counted, and one taken back, by id",
   "src/lib/server/reveal.ts": "writes 'riley revealed episode 5'",
@@ -30,11 +32,8 @@ const MAY = {
   "src/lib/server/desk-visits.ts": "when, never what, for the desk's visits",
   "src/lib/server/profile.ts": "counts, for What your couch sees; and a new name on their old lines",
   "src/lib/game/chat-fold.ts": "names it in words only",
-  "src/new/dev/hub-lab/read.ts": "a lab's own read, on a local server alone (its page isn't there in production)",
   "src/lib/server/library/import.ts": "whether anybody has said anything on a season, before an import touches its cast: that there is, never what",
 };
-/** Reads words without the reader: a lab nobody but us can open, on a local database. */
-const LAB = "src/new/dev/hub-lab/read.ts";
 
 const files = [];
 (function walk(dir) {
@@ -57,7 +56,7 @@ test("only these files name the tables what's said is kept in", () => {
 
 test("only the reader selects anybody's words", () => {
   for (const f of files) {
-    if (f.name === READER || f.name === LAB) continue;
+    if (f.name === READER) continue;
     for (const s of queries(f.text)) {
       // What it asks for, with the casts (::text), the names given (AS gif), the kinds ('text', 'gif') and what it only compares taken out.
       const asks = s.replace(/::text\b|\bAS \w+/g, "").replace(/'[^']*'/g, "''");
@@ -68,14 +67,9 @@ test("only the reader selects anybody's words", () => {
 });
 
 test("only the writer puts anybody's words in", () => {
-  // The app's own line of who revealed what isn't anybody's words, and goes with slice 4.
+  // The app's own line of who revealed what isn't anybody's words: Chat doesn't draw it since slice 4, and Tonight says who's revealed it by it.
   const FREE = new Set(["src/lib/server/said-write.ts", "src/lib/server/reveal.ts"]);
   assert.deepEqual(files.filter((f) => /INSERT INTO (?:chat_messages|watch_reactions)\b/.test(f.text) && !FREE.has(f.name)).map((f) => f.name), []);
-});
-
-test("the lab that reads them itself isn't there in production", () => {
-  const page = fs.readFileSync(path.join(ROOT, "src/app/(new)/(in)/home/hub-stage/page.tsx"), "utf8");
-  assert.match(page, /NODE_ENV[\s\S]{0,80}notFound\(\)|notFound\(\)[\s\S]{0,80}NODE_ENV/);
 });
 
 test("the reader hands a line on only through the rule", () => {

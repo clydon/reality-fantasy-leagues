@@ -3,22 +3,20 @@
 // A league's settings for you (docs/design-round/league-art-spec.md, -first-view.md and -check.md; the user, 2026-11-23: "Allow this
 // to be set by user in settings", the gear they chose over a picture icon, then "per user but me as the admin can set it for
 // everyone… everyone in my couch sees art without action on their end, if they want to change it they can", and uploads): the page
-// behind Change the picture on the league's ⋯, pushed over the league (`?page=you`). One section for now, Art. Each choice is your own band, as Your shows will show it, in that art, so you choose by
-// seeing the result: the couch's pick when it's someone's picture (choosing it follows the couch), your own picture, then the app's
+// behind Change the picture on the league's ⋯, pushed over the league (`?page=you`). One section for now, Art. Each choice is the top of the league's page in
+// that art, so you choose by seeing the result: the couch's pick when it's someone's picture (choosing it follows the couch), your own picture, then the app's
 // photos (league-art.ts). The one in use is ringed and says so, and whose pick it is when it's the couch's. A tap saves at once, with
 // Undo. Under them, your own picture: upload, replace or remove (removing asks first: Undo can't bring it back).
 
 import { useRef, useState } from "react";
 import { ImageUp } from "lucide-react";
-import { useCouchHub, useCurrentCouch, useHome, useLeagueArt, useLeagueArtActions, type Home } from "../data";
-import { LeagueCard, useLeagueCards, type LeagueCardData } from "../hub/league-cards";
-import { useNow } from "../sports/scores";
+import { useCurrentCouch, useHome, useLeagueArt, useLeagueArtActions, type Home } from "../data";
 import { usePushedPage, PushedPage } from "../ui/page";
 import { Btn } from "../ui/parts";
+import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
 import { PageSection, ResetLink } from "./controls";
-import type { LeagueNow } from "@/lib/sports/league-now";
-import { artFor, artInUse, pictureArt, rulerOf, UPLOAD, type LeagueArt } from "@/lib/sports/league-art";
+import { artFor, artInUse, pictureArt, UPLOAD, type LeagueArt } from "@/lib/sports/league-art";
 
 const KEY = "you";
 
@@ -27,13 +25,13 @@ export function useLeagueSettings() {
   return usePushedPage(KEY);
 }
 
-export function LeagueSettingsPage({ league, name, now }: { league: string; name: string; now: LeagueNow | null }) {
+export function LeagueSettingsPage({ league, name, line }: { league: string; name: string; /** What the league's page says under its name ("Week 16 · 2026"). */ line: string | null }) {
   const page = useLeagueSettings();
   const { data: home } = useHome();
   return (
     <PushedPage open={page.open} onClose={page.close} title="Change the picture" back={name}>
       <div data-league-settings={league} className="pb-12">
-        {page.open && home && <ArtSection home={home} league={league} name={name} now={now} />}
+        {page.open && home && <ArtSection home={home} league={league} name={name} line={line} />}
       </div>
     </PushedPage>
   );
@@ -67,6 +65,16 @@ async function widePicture(file: File): Promise<Blob> {
   }
 }
 
+/** The top of the league's page in one of its pictures (screens/league-page.tsx LeagueFrame), its fade and its words as they are there. */
+const TopIn = ({ art, league, name, line }: { art: LeagueArt; league: string; name: string; line: string | null }) => (
+  <span data-league-card={league} data-league-preview data-art={art.id} className="dark relative isolate flex h-[126px] flex-col justify-end overflow-hidden rounded-[4px] bg-card p-3 text-foreground">
+    <ShowArt seasonId={`league-top-${league}`} artUrl={art.src} name={name} position={art.position} bare className="absolute inset-0 -z-[2] size-full" />
+    <span className="absolute inset-0 -z-[1] bg-[linear-gradient(180deg,rgba(16,14,21,.3),rgba(16,14,21,.55)_45%,rgba(16,14,21,.92))]" />
+    <b className="type-caption truncate text-num-lead leading-none">{name}</b>
+    <span className="mt-1.5 h-[18px] truncate text-detail font-semibold text-foreground/80">{line}</span>
+  </span>
+);
+
 interface Choice {
   key: string;
   art: LeagueArt;
@@ -76,14 +84,11 @@ interface Choice {
   note: string | null;
 }
 
-function ArtSection({ home, league, name, now }: { home: Home; league: string; name: string; now: LeagueNow | null }) {
+function ArtSection({ home, league, name, line }: { home: Home; league: string; name: string; line: string | null }) {
   const couch = useCurrentCouch(home);
   const couchId = couch?.id ?? null;
-  const { data: hub } = useCouchHub(couchId);
-  const cards = useLeagueCards(home, couch, hub);
   const state = useLeagueArt(couchId).data;
   const act = useLeagueArtActions(couchId);
-  const today = new Date(useNow()).toLocaleDateString("en-CA");
   const [busy, setBusy] = useState<"choose" | "upload" | "remove" | null>(null);
   const [removing, setRemoving] = useState(false);
   const file = useRef<HTMLInputElement>(null);
@@ -94,11 +99,6 @@ function ArtSection({ home, league, name, now }: { home: Home; league: string; n
   const myPicture = state?.pictures[league] ?? null;
   const theirs = state?.couch[league] && state.couch[league].by !== me.id ? state.couch[league] : null;
   const pickNote = theirs ? `${theirs.name}'s pick for the couch` : null;
-
-  // Your band as Your shows has it; a league not on Your shows (opened from search) still shows its own name and season.
-  const own = cards?.find((c) => c.league === league);
-  const card: LeagueCardData | null =
-    own ?? (cards ? { league, name, seasons: [], now, teams: [], line: null, due: false, plays: false, best: null, solo: !couch, at: Infinity, art: inUse.art, ruler: rulerOf(now, today) } : null);
 
   const choices: Choice[] = [
     // The couch's pick when it's someone's own picture: choosing it is following the couch (your choice cleared).
@@ -161,7 +161,7 @@ function ArtSection({ home, league, name, now }: { home: Home; league: string; n
 
   return (
     <>
-      <PageSection title="Art" line={`On your ${name} band in Your shows and at the top of the league's page. ${reach}`} data="league-art">
+      <PageSection title="Art" line={`At the top of the league's page, and anywhere else it has a picture. ${reach}`} data="league-art">
         <div role="group" aria-label={`Art for ${name}`} className="mt-3 flex flex-col gap-4">
           {choices.map((c) => {
             const on = c.art.id === inUse.art.id;
@@ -173,14 +173,13 @@ function ArtSection({ home, league, name, now }: { home: Home; league: string; n
                 aria-label={[c.art.name, c.note, on ? "in use" : null].filter(Boolean).join(", ")}
                 data-art-choice={c.key}
                 data-on={on || undefined}
-                disabled={!card || !!busy}
+                disabled={!!busy}
                 onClick={() => void pick(c)}
                 className="nd-press group block w-full rounded-[4px] text-left focus-visible:outline-2 focus-visible:outline-offset-[5px] focus-visible:outline-foreground"
               >
-                {/* Your band in this art: what you pick is what Your shows will show. The one in use ringed (white, never the yellow:
-                    this is a value, not "now"). */}
+                {/* The one in use ringed (white, never the yellow: this is a value, not "now"). */}
                 <span aria-hidden className={`block rounded-[4px] ${on ? "outline-2 outline-offset-2 outline-foreground" : ""}`} data-league-settings-band={on || undefined}>
-                  {card ? <LeagueCard card={{ ...card, art: c.art }} preview /> : <span className="block h-[126px] rounded-[4px] bg-card" />}
+                  <TopIn art={c.art} league={league} name={name} line={line} />
                 </span>
                 <span aria-hidden className="mt-2 flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1">
                   <b className="truncate text-row font-semibold">{c.art.name}</b>
@@ -206,7 +205,7 @@ function ArtSection({ home, league, name, now }: { home: Home; league: string; n
 
       <PageSection
         title="Your own picture"
-        line={`Use a picture you have the right to use. It's cut to the band's shape from the middle.${couch ? " People on your couches can see it." : ""}`}
+        line={`Use a picture you have the right to use. It's cut wide, from the middle.${couch ? " People on your couches can see it." : ""}`}
         data="league-picture"
       >
         <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => void upload(e.target.files?.[0])} data-league-picture-input />

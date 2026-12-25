@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { clockFor } from "../clock";
 import { useBackstage, useCouchForSeason, useHome, useSeasonEpisodes, useSeasonGames, useSpace, type Couch, type DraftGame, type GameRef, type GameView, type Need, type SeasonEpisodes, type SeasonHeader, type Space } from "../data";
 import { useReadOnly, type ReadOnlyGame } from "../read-only";
-import { movesByDue } from "../hub/sections";
+import { movesByDue } from "../hub/due";
 import { isShowTab } from "../routes";
 import { RUNNER_JOBS } from "../manage/jobs";
 import { namesLine, plainName } from "../couch/where";

@@ -41,7 +41,7 @@ function on(databaseUrl, root = ROOT) {
     /** A module of the app's own, in the same process (its caches are the routes'). */
     load: (file) => jiti(path.join(root, file)),
     /** A session's token as the browser's cookie. */
-    cookieOf: (token) => `better-auth.session_token=${encodeURIComponent(`${token}.${crypto.createHmac("sha256", process.env.BETTER_AUTH_SECRET).update(token).digest("base64")}`)}; gys_tour=off`,
+    cookieOf: (token) => `better-auth.session_token=${encodeURIComponent(`${token}.${crypto.createHmac("sha256", process.env.BETTER_AUTH_SECRET).update(token).digest("base64")}`)}`,
     get: (at, cookie, { cards = true } = {}) => ask("GET", at, cookie, undefined, cards),
     send: (method, at, cookie, body, { cards = true } = {}) => ask(method, at, cookie, body, cards),
   };

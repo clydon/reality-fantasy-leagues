@@ -11,7 +11,7 @@
 //   node scripts/lane.js dev                         (in another terminal; BASE from .env.local)
 //   node scripts/dev-test/check-flashes.js [--width=390] [--only=<journey>] [--shots=<dir>] [--keep] [--warm]
 //
-// Journeys: hub-upnext (the hub's Up next, its show link, the user's example), hub-show (Your shows' card), tab-<tab> (the
+// Journeys: hub-upnext (Home's Go to show, under the show's name; the user's example), hub-show (the lit poster, tapped again), tab-<tab> (the
 // show's tab bar from Tonight: Episodes, Games, Cast, Chat, which opens at its newest message), and fresh loads
 // of the hub, the show's Tonight, Episodes, Games, Cast, Chat, Settings. --warm visits each page once first (the dev
 // server compiles a page the first time it's asked for, which is a dev-only wait). Brings new-fixture.js up and takes it
@@ -23,7 +23,7 @@
 // and the journey waits past it before it settles; `--frames=1,4,10` (seconds, the default with --slow) saves the screen at each
 // time after the journey starts, and once it's loaded, to <--shots>/<journey>/at-<s>s.png and loaded.png. The rule is the same:
 // nothing on screen earlier may be gone at the end. A wait's own words are the one thing allowed to go: anything inside a
-// [data-wait] element (show/wait-bar.tsx: Tonight's "Loading what's next…") is left out of the record.
+// [data-wait] element (show/wait-bar.tsx: Tonight's "Loading what's next…") is left out of the record, and so is Home's "Loading your couch…".
 // Tonight appears once, whole (the user's review, 2026-12-18): a frame on Tonight with what sits under its control (the start card, the
 // up-next card, the strip: [data-under-control]) on screen while Tonight's own sections are still held is two waves, and fails the
 // journey too. So does Tonight's mark line, the timeline's track or its foot moving once on the page (BACKLOG 532: by layout, so
@@ -74,8 +74,8 @@ function recorder() {
       const t = n.textContent.replace(/\s+/g, " ").trim();
       if (!t) continue;
       const el = n.parentElement;
-      // A wait's own words ([data-wait]: "Loading what's next…") are allowed to go.
-      if (!el || el.closest("script, style, noscript, [aria-hidden=true], [data-wait], nextjs-portal, [data-nextjs-toast]")) continue;
+      // A wait's own words ([data-wait]: "Loading what's next…"; Home's "Loading your couch…") are allowed to go.
+      if (!el || el.closest("script, style, noscript, [aria-hidden=true], [data-wait], [data-home-loading], nextjs-portal, [data-nextjs-toast]")) continue;
       if (!el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
       // Anywhere on the page: pushed below the fold isn't gone (the layout shift says it moved).
       out.push(t);
@@ -291,7 +291,7 @@ function analyse(log, endPath) {
       await page.locator(sel).first().click();
       await page.waitForURL((u) => u.pathname.startsWith(S), { timeout: 20000 });
     };
-    await journey("hub-upnext", { from: "/home", go: tap(`[data-upnext] a[href^="${S}"]`) });
+    await journey("hub-upnext", { from: "/home", go: tap(`[data-door] a[href^="${S}"]`) });
     // A tab of the show by its tab bar, from Tonight.
     const tabTo = (name) => async (page) => {
       // Next's dev badge sits over the first tab (Tonight); production has none.
@@ -302,18 +302,18 @@ function analyse(log, endPath) {
     for (const t of ["Episodes", "Games", "Cast", "Chat"]) await journey(`tab-${t.toLowerCase()}`, { from: `${S}/tonight`, go: tabTo(t) });
     // Tonight after another tab of the show has said the page is whole (the third review, finding 2): its own sections, once.
     await journey("games-tonight", { from: `${S}/games`, go: tabTo("Tonight") });
-    // The show again with no bumper (motion off, or a link): back to Home from Games, then Up next's link into the show.
+    // The show again with no bumper (motion off, or a link): back to Home from Games, then Go to show.
     await journey("again-tonight", {
       from: `${S}/games`,
       go: async (page) => {
         await page.locator("button", { hasText: /^\s*Home\s*$/ }).first().click();
         await page.waitForURL((u) => u.pathname === "/home", { timeout: 20000 });
         await page.evaluate(() => (window.__ndMotion = "off"));
-        await page.locator(`[data-upnext] a[href^="${S}"]`).first().click({ timeout: 30000 });
+        await page.locator(`[data-door] a[href^="${S}"]`).first().click({ timeout: 30000 });
         await page.waitForURL((u) => u.pathname === `${S}/tonight`, { timeout: 20000 });
       },
     });
-    await journey("hub-show", { from: "/home", go: tap(`[data-flip] a[href^="${S}"], a[data-poster][href^="${S}"], [data-poster] a[href^="${S}"]`) });
+    await journey("hub-show", { from: "/home", go: tap(`[data-tile="${S.split("/").pop()}"][aria-current]`) });
     for (const [name, p] of [
       ["load-hub", "/home"],
       ["load-tonight", `${S}/tonight`],

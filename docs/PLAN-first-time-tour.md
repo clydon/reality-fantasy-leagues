@@ -1,6 +1,7 @@
 # Plan: the first-time tour (the new design)
 
-> **Status (2026-11-19): Done.** Version 3 live since 2026-11-01 (268076aa), kept up through the design round's step 7 and B1. Left: BACKLOG 38 (the tour's key art).
+> **Status (2026-12-25): taken out,** on branch `old-home-out` (the user: "yes it's way old and outdated"). Everything below is history. Version 3 was live from 2026-11-01 (268076aa); it stopped starting by itself with
+> release 4.3 (2026-12-23), when what somebody new needs moved to where they need it: the first evening ([PLAN-front-door.md](PLAN-front-door.md) part 2). Left: two columns (BACKLOG 987).
 
 ## Version 3: down Home, then hands on (built 2026-11-01 on branch `tour3`, lane `rfl-tour3`)
 
@@ -75,7 +76,7 @@ The user's picks: says-versus-shows first; all five but accessibility ("not a bi
 What changed:
 - **Says what it does:**
   - "Practice: nothing's saved", and each finish says "isn't saved: it's on your Home for the tour, then gone".
-  - A quiet Practice tag on every practice poster and guide card (hub/sections.tsx, hub/guide.tsx).
+  - A quiet Practice tag on every practice poster and guide card (the older Home's; Channels' posters carry none since 2026-12-25).
   - The reveal says "Episode 4 stays sealed: this replays Episode 3." when real results are waiting (steps.ts `sealed`).
   - The demo's finish is titled "Shows you add", not "Tell your couch".
   - With nothing due, the moves line reads "it shows up here, one tap away".
@@ -129,7 +130,7 @@ Left, with why:
   - Only in practice: the real sheets never do it.
 - **"Allow me to scroll in the tv guide"**. On the guide step (and the down-Home beat on it), a swipe across the week scrolls it, and
   so does a sideways wheel. Home stays inert, so the tour moves the reel with the finger. A swipe isn't a tap: no card opens.
-  The tour's glide to the practice shows' nights gives way to the finger. The guide's own hold (hub/guide.tsx `useRoll`) is no
+  The tour's glide to the practice shows' nights gives way to the finger. The guide's own hold (the older Home's `useRoll`) is no
   longer cut to 4 s by a scroll during the tour's 10-minute hold, so the week stays where it's left.
 - **Found on the way:**
   - **A guide taller than the room above the lower third.** A night with many shows makes it so: the check's long shelf made one
@@ -268,8 +269,7 @@ stale: a new game shows within a quarter of an hour.)
 - `watching/sheets.tsx` and `search.tsx` (Add a show's practice, its demo, the ringed row), `couch/start-game.tsx` (Start a game's
   practice, the rules' moment, Create a game with AI), `show/reveal.tsx` (the reveal's beats shared by the show's reveal and the tour's,
   `TourReveal`), `data.ts` (`revealEpisode(..., { replay })`), the reveal route and `season-episodes.ts revealSeason` (`replay`),
-  `server/listings.ts` (`ListingSeason.next`: the next episode to air), `hub/guide.tsx` (the demo's shows; the hold), `hub/sections.tsx`
-  (Your shows: the demo's shows).
+  `server/listings.ts` (`ListingSeason.next`: the next episode to air), Home (`tour/practice-shows.ts`: the demo's shows among mine).
 - `tour/store.ts` (the ask to play it again, heard at once by Home's tour: `useTourAsked`), `hub/profile.tsx` (Take the tour beside
   Settings in the menu behind your picture).
 - Checks: `scripts/dev-test/check-new-tour.js` (rewritten: phases A to K at 390; K is your picture's Take the tour),

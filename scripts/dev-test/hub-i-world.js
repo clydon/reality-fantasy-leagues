@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other scripts */
-// Dev-only: the hub redesign round's couch (pass B, Impeccable alone; docs/design-round/hub-i-shape.md; the lab: src/new/dev/hub-lab/),
+// Dev-only: the hub redesign round's couch (pass B, Impeccable alone; docs/design-round/hub-i-shape.md),
 // at the seven moments the round is judged at. The seasons are the real ones (shows, episodes, casts, results: read from a local
 // production backup's show files, never its people or leagues), put on zt- shows as they stood that evening; the people, the couch, what
 // they said, their GIFs and their games are made up.
@@ -13,7 +13,7 @@
 //   F   the same evening: twelve on the couch, six shows; quinn hides where they are.
 //   G   Sunday 15 November, 4:50 PM: riley and alex follow the Cowboys, riley is watching 49ers at Cowboys live; casey follows no sport.
 //
-//   Round 3 (docs/design-round/hub-j-shape.md; the lab: src/new/dev/hub-stage/), each with the Patriots' real week from hub-j-sports.js:
+//   Round 3 (docs/design-round/hub-j-shape.md; docs/design-round/hub-channels.md), Home's own checks' world:
 //   A3  A, with The Challenge finished by alex too, casey twenty minutes ago, and a show only the others follow (The Amazing Race).
 //   B3  B on the same people.   C3  casey, two behind on The Challenge.   D3  D, casey and riley on shows alex isn't.   F3  F, one more show.
 //   T3  Thursday 22 October, 7:30 PM: the Patriots tonight at 8:15, a new Traitors at 8, last night's Survivor still to watch.
@@ -450,7 +450,7 @@ async function up(pool, stage) {
     await pool.query(`INSERT INTO "user" (id, name, email, "emailVerified", username, "displayUsername", "createdAt", "updatedAt") VALUES ($1, $2, $3, true, $4, $4, now(), now())`, [users[who], name, `zt_hi_${who}@example.invalid`, `zt_hi_${who}`]);
     await pool.query(`INSERT INTO account (id, "accountId", "providerId", "userId", password, "createdAt", "updatedAt") VALUES ($1, $2, 'credential', $2, $3, now(), now())`, [id(), users[who], hash]);
     const [colour, animal] = LOOK[who];
-    await pool.query("INSERT INTO user_settings (user_id, colour, face, tour_seen_at, share_where) VALUES ($1, $2, $3, now(), $4) ON CONFLICT (user_id) DO UPDATE SET colour = $2, face = $3, share_where = $4", [users[who], colour, `animal:${animal}`, !(S1.hides ?? []).includes(who)]);
+    await pool.query("INSERT INTO user_settings (user_id, colour, face, share_where) VALUES ($1, $2, $3, $4) ON CONFLICT (user_id) DO UPDATE SET colour = $2, face = $3, share_where = $4", [users[who], colour, `animal:${animal}`, !(S1.hides ?? []).includes(who)]);
   }
   for (const [who, file] of arg("photos", "").split(",").filter(Boolean).map((x) => x.split(":")))
     if (users[who]) await pool.query("INSERT INTO user_pictures (user_id, picture, type, updated_at) VALUES ($1, $2, 'image/jpeg', now())", [users[who], fs.readFileSync(path.join(DIR, "photos", `${file}.jpg`))]);

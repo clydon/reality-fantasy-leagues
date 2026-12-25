@@ -3,7 +3,7 @@ import { apiRoute } from "@/lib/server/api-route";
 import { requireAuth } from "@/lib/server/auth-helpers";
 import { pool } from "@/lib/server/db";
 import { mayChange } from "@/lib/server/chat";
-import { chatScope, editInChat, messageInScope, unfoldOf } from "@/lib/server/couch-chat";
+import { chatScope, editInChat, messageInScope } from "@/lib/server/couch-chat";
 
 type RouteParams = { seasonId: string; messageId: string };
 
@@ -13,7 +13,7 @@ export const PATCH = apiRoute(async (req, { params }: { params: Promise<RoutePar
   const { seasonId, messageId } = await params;
   const user = await requireAuth(req);
   const scope = await chatScope(user, seasonId, new URL(req.url).searchParams.get("couch"));
-  const line = await messageInScope(user, scope, messageId, unfoldOf(req));
+  const line = await messageInScope(user, scope, messageId);
   mayChange(line, user.id, scope.moderator, "edit");
   const { text } = (await req.json().catch(() => ({}))) as { text?: string };
   const m = await editInChat(user, scope, line, messageId, text);
@@ -24,7 +24,7 @@ export const DELETE = apiRoute(async (req, { params }: { params: Promise<RoutePa
   const { seasonId, messageId } = await params;
   const user = await requireAuth(req);
   const scope = await chatScope(user, seasonId, new URL(req.url).searchParams.get("couch"));
-  mayChange(await messageInScope(user, scope, messageId, unfoldOf(req)), user.id, scope.moderator, "delete");
+  mayChange(await messageInScope(user, scope, messageId), user.id, scope.moderator, "delete");
   await pool.query("DELETE FROM chat_messages WHERE id=$1", [messageId]);
   return NextResponse.json({ ok: true });
 });

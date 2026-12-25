@@ -6,7 +6,7 @@
 //   node scripts/dev-test/check-doors-open.js --ports=<before>,<after> [--event=<a finished NFL game's ESPN id>] [--only=home,tonight,...] [--deep=home,tonight]
 //        [--out=<file.json>] [--keep]
 //
-//   pages     home, channels (Home for somebody who chose it), tonight, episodes, games, cast, chat, game (Lineup League), all (the Games page),
+//   pages     home, tonight, episodes, games, cast, chat, game (Lineup League), all (the Games page),
 //             league and matchup (the NFL's, read from ESPN as it is: a game on now can differ by itself)
 //   --deep    the pages where each sheet's own buttons are tapped too, one level in (home and tonight by default; none: --deep=)
 //
@@ -71,7 +71,7 @@ async function walk(pool, port) {
   if (!r.ok) throw new Error(`sign-in on ${port}: ${r.status}`);
   const b = await open({ width: 390, height: 844, motion: "reduce" });
   const p = b.page;
-  await p.context().addCookies([...r.headers.getSetCookie().map((c) => c.split(";")[0]).map((c) => ({ name: c.slice(0, c.indexOf("=")), value: c.slice(c.indexOf("=") + 1), url: base })), { name: "gys_tour", value: "off", url: base }]);
+  await p.context().addCookies(r.headers.getSetCookie().map((c) => c.split(";")[0]).map((c) => ({ name: c.slice(0, c.indexOf("=")), value: c.slice(c.indexOf("=") + 1), url: base })));
   const show = `/show/${w.seasonId}`;
   const pages = {
     home: "/home",
@@ -83,7 +83,6 @@ async function walk(pool, port) {
     game: `${show}/game/${w.leagues.lineup}`,
     all: "/games",
     ...(EVENT ? { league: "/league/football/nfl", matchup: `/league/football/nfl/game/${EVENT}` } : {}),
-    channels: "/home",
   };
   const got = {};
   /** Asked of the page, and once more where the tap took it to another as it was asked. */
@@ -112,7 +111,6 @@ async function walk(pool, port) {
   try {
     for (const [name, at] of Object.entries(pages)) {
       if (only.length && !only.includes(name)) continue;
-      if (name === "channels") await pool.query(`INSERT INTO user_settings (user_id, hub) SELECT id, 'channels' FROM "user" WHERE username = 'zt_nd_alex' ON CONFLICT (user_id) DO UPDATE SET hub = 'channels'`);
       const go = async () => {
         await p.goto(base + at, { waitUntil: "load" });
         await p.waitForLoadState("networkidle", { timeout: 6000 }).catch(() => {});

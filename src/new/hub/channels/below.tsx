@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { farOf, hasNew, isLeague, saysOf, weekOn, whoSays, type Lately, type OnCard, type OnDay, type OnLeague, type PersonOn } from "@/lib/hub/below";
+import { farOf, hasNew, isLeague, saysOf, toAdd, weekOn, whoSays, type Lately, type OnCard, type OnDay, type OnLeague, type PersonOn } from "@/lib/hub/below";
 import { canAsk, type Hub, type Person, type Watch } from "@/lib/hub/channels";
 import { hitOfListing, type WeekListing } from "@/lib/game/tv-listings";
 import { hourOf } from "../../clock";
@@ -17,6 +17,7 @@ import { openPlan } from "../../couch/watch-plans";
 import { NavLink } from "../../nav";
 import { paths } from "../../routes";
 import { failWords } from "../../ui/busy";
+import { useShown } from "../../ui/loaded";
 import { Btn } from "../../ui/parts";
 import { Sheet } from "../../ui/sheet";
 import { toast } from "../../ui/toast";
@@ -41,8 +42,8 @@ function addSeason(home: Home, w: Watch) {
     },
   });
 }
-/** How to add what's on a card; null for one that's mine. */
-const adding = (c: OnCard, home: Home): (() => void) | null => (c.yours ? null : c.listing ? () => openWatching({ kind: "listing", hit: hitOfListing(c.listing!) }) : c.w ? () => addSeason(home, c.w!) : null);
+/** How to add what's on a card; null where that isn't what there is to do with it. */
+const adding = (c: OnCard, home: Home): (() => void) | null => (!toAdd(c) ? null : c.listing ? () => openWatching({ kind: "listing", hit: hitOfListing(c.listing!) }) : c.w ? () => addSeason(home, c.w!) : null);
 
 function Art({ src, name, id }: { src: string | null; name: string; id: string }) {
   const [broken, setBroken] = useState(false);
@@ -163,20 +164,21 @@ export function Week({ h, home, couch }: { h: Hub; home: Home; couch: Couch | nu
   const asked = params.get("page") === "guide" ? Number(params.get("day") ?? 0) || 0 : null;
   const aim = useRef<number | null>(null);
   const ready = days.length > 0 && !week.isPending;
+  const shown = useShown();
   useEffect(() => {
     if (asked != null) {
       // The address is Home's own first: changing it puts the page back at its top.
       aim.current = asked;
       return router.replace(paths.home, { scroll: false });
     }
-    if (aim.current == null || !ready) return;
     // (Made out of sight till everything under the first screen is in, ui/loaded.tsx: there's nowhere to go to before that. Then it stays put till
     // the page has stood there a moment.)
+    if (aim.current == null || !ready || !shown) return;
     let f = 0;
     let stood = 0;
     const there = () => {
       const el = top.current;
-      if (el?.getClientRects().length) {
+      if (el) {
         if (!stood) go(aim.current!, true);
         if (Math.abs(el.getBoundingClientRect().top) > 40) el.scrollIntoView({ block: "start" });
         if (++stood > 20) return void (aim.current = null);
@@ -186,7 +188,7 @@ export function Week({ h, home, couch }: { h: Hub; home: Home; couch: Couch | nu
     f = requestAnimationFrame(there);
     return () => cancelAnimationFrame(f);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as it's asked for
-  }, [asked, ready]);
+  }, [asked, ready, shown]);
   const d = days[at];
   // (Whole from the first: posters put in before the ones it stands on would carry the row along with them.)
   if (!d || week.isPending) return null;

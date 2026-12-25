@@ -3,7 +3,7 @@
 // both reached through the dev server's headers.
 //   In a real browser at --width (390 by default), alex adds ZT Love Shack (a brand-new show, 3 of 8 out) from Home's Add a show:
 //   Where are you offers to look up all 3; Add plays the call sheet (how it's played, then the cast's faces, then the episodes'
-//   tiles); Done, and Home has its band; the show's header has the chip and the line, its Episodes
+//   tiles); Done, and Home has its poster; the show's header has the chip and the line, its Episodes
 //   the filmstrip card, and the sheet as the job ends with a leg our bot couldn't find. Screenshots go to <outDir>.
 //   API:
 //   - the brand-new show made a game by itself (unreviewed, "by itself" in the desk's History), its cast in, what happened in
@@ -29,6 +29,7 @@ const path = require("path");
 const { Pool } = require("pg");
 const { open, api } = require("./browser");
 const fixture = require("./new-fixture");
+const Home = require("./home-ways");
 const fakeListings = require("./fake-listings");
 const fakeBot = require("./fake-bot");
 const { skeletonOf } = require("./castle-fixture");
@@ -183,12 +184,10 @@ const showIn = (prompt) => Object.keys(ANSWERS).find((name) => prompt.includes(n
       await page.waitForTimeout(900);
       await shot("call-sheet-faces");
       shack = (await pool.query("SELECT ss.id FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE s.tvmaze_id = 990001 ORDER BY ss.season_number DESC LIMIT 1")).rows[0].id;
-      // Continue in background, and it's on Home (its poster said Getting ready; its band says nothing of it: BACKLOG 673).
+      // Continue in background, and it's on Home (its poster says nothing of getting ready: BACKLOG 673).
       await page.locator("[data-added-done]").click();
-      await page.locator(`[data-band="${shack}"]`).waitFor({ timeout: 30000 });
-      await page.locator(`[data-band="${shack}"]`).scrollIntoViewIfNeeded();
-      await page.waitForTimeout(500);
-      await shot("home-band");
+      await Home.tune(page, shack);
+      await shot("home");
       await page.goto(`${A.BASE}/show/${shack}/episodes`);
       await page.locator("[data-ready-chip]").waitFor({ timeout: 30000 });
       await page.waitForTimeout(1500);

@@ -552,7 +552,7 @@ const REAL_SHOWS = `SELECT md5(string_agg(s.id || s.name || s.archived::text || 
     await pg.locator("[data-delete-row='show'] button").click();
     await pg.locator("[data-show-delete]").waitFor({ timeout: 10000 });
     const says = await pg.locator("[data-show-delete]").innerText();
-    check(/Its 2 seasons go, with every episode, cast and result\./.test(says) && /1 practice game on it goes too\./.test(says) && /1 person following it loses it from their shows and the guide/.test(says) && /Couches' chat about it goes too\./.test(says), "the hold says what goes", says);
+    check(/Its 2 seasons go, with every episode, cast and result\./.test(says) && /1 practice game on it goes too\./.test(says) && /1 person following it loses it from their shows and Home.s week/.test(says) && /Couches' chat about it goes too\./.test(says), "the hold says what goes", says);
     check(/Hold to delete ZT DV Quiet/i.test(await sheet().innerText()) && /Archive it instead/.test(await sheet().innerText()), "Hold to delete, and Archive it instead");
     await fits("the show's Delete");
     await shot("delete-hold");

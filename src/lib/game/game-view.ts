@@ -1737,7 +1737,7 @@ export function poolCallOf(view: LeagueState, mine: string | null, right: number
 /**
  * Who's set for this week's move: lineups set (Weekly Lineup) or picks made (Survival Pool), counted over the
  * league's own players (no late joiner it can't see). Nothing about results, so it reads the real state; null for
- * a game with no weekly move. Also the hub's Up next (/api/me/home). `counts`: the numbers only, nobody named (a public
+ * a game with no weekly move. Also a move's on Home (/api/me/home). `counts`: the numbers only, nobody named (a public
  * pool, where the people are strangers and can be hundreds).
  */
 export function weekProgress(full: LeagueState, viewerId: string | null, userOf: UserOf, opts: { counts?: boolean } = {}): WeekProgress | null {

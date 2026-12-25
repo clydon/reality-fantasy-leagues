@@ -9,7 +9,7 @@ import { showWords } from "@/lib/game/show-words";
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TABS = new Set(["tonight", "episodes", "games", "cast", "chat", "draft", "blind", "waivers", "scoring", "backstage"]);
 const LEAGUE_TABS = new Set(["schedule", "games", "players", "chat", "game"]);
-const ALONE = new Set(["home", "games", "settings", "start", "join", "desk", "about"]);
+const ALONE = new Set(["home", "games", "chat", "settings", "start", "join", "desk", "about"]);
 
 /** The place an address is, by its kind and ids alone: null for one that isn't a page of ours. Never the address itself: a search, an invite's
  *  code or whose page it was stays out. "/show/<id>/episodes?page=ep9" is "/show/<id>/episodes/9". */
@@ -51,7 +51,7 @@ export interface Names {
   games: Map<string, string>;
 }
 
-const ALONE_SAID: Record<string, string> = { home: "Home", games: "Games", settings: "Settings", start: "Getting started", join: "An invite", desk: "Admin", about: "About" };
+const ALONE_SAID: Record<string, string> = { home: "Home", games: "Games", chat: "Chat", settings: "Settings", start: "Getting started", join: "An invite", desk: "Admin", about: "About" };
 const SHOW_SAID: Record<string, string> = { tonight: "Tonight", games: "Games", chat: "Chat", draft: "the draft", blind: "the draft", waivers: "Waivers", scoring: "Scoring", backstage: "running its games" };
 const LEAGUE_SAID: Record<string, string> = { schedule: "Schedule", games: "Games", players: "Players", chat: "Chat", game: "a matchup" };
 const GONE_GAME = "a game that's gone";

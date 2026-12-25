@@ -21,9 +21,6 @@ export interface Me {
   /** Your own face as the layout read it with your session (release 1.3: lib/server/own-face.ts), for your avatar before the home
    *  read is in. Null where it couldn't be read. The home read's copy wins once it's in (it follows a change you make here). */
   face?: { colour: string | null; face: string | null; picture: number | null; /** On a couch, or none. */ couch?: boolean } | null;
-  /** Which Home you've asked for, read with your face so the first paint is of the right one (lib/hub/whose.ts; data.ts useNewHome, which has the home
-   *  read's word once there is one). */
-  hub?: string | null;
 }
 
 /** What Home says while nothing's known yet: never of a couch to somebody on none (in somebody's game, or here a minute). */

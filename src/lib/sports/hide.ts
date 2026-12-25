@@ -23,7 +23,8 @@ export interface GameMoment {
  *  whole league, a team's season for its games, a season of one game for that one. Worked out by the server (sports/score-switch.ts), where two say
  *  different things about a game too; it comes with the profile. True: it waits till they've watched. */
 export interface OwnSwitches {
-  /** Each season with one, by its id. */
+  /** Each season with one, by its id. (No screen asks since the older Home's guide went; a page left open from before that does, so the server still says
+   *  it: it goes with user_settings.hub, docs/BACKLOG.md 762.) */
   seasons: Record<string, boolean>;
   /** Each league with one, or with a game that has ("football/nfl"). `waits` null: the league has none of its own. */
   leagues: Record<string, { waits: boolean | null; games: Record<string, { waits: boolean; at: string | null }> }>;
@@ -41,8 +42,6 @@ export function scoreWaits(s: ScoreSwitch, g: { id: string | null; league: strin
   const l = g.league ? s.own.leagues[g.league] : undefined;
   return (g.id ? l?.games[g.id]?.waits : undefined) ?? l?.waits ?? s.hides;
 }
-/** A season's, where that's all that's known: its own, else its league's, else your account's. */
-export const seasonWaits = (s: ScoreSwitch, x: { seasonId: string; league: string | null }): boolean => s.own.seasons[x.seasonId] ?? scoreWaits(s, { id: null, league: x.league });
 
 /**
  * Whether what adds a league's games up waits for you: a record, a table, a team's season. A record is a result, so where the league waits it always

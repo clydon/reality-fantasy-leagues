@@ -42,12 +42,6 @@ if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(url)) throw new Error("a local
     await set("keep_up = 'auto'");
     await set("seen_through = 6");
     check((await at()).seen_at === null, "one that keeps up by itself: it moved, they may not have watched", await at());
-    await c.query("SAVEPOINT hub");
-    const bad = await c.query("INSERT INTO user_settings (user_id, hub) VALUES ('zt-seen-at', 'other')").then(() => false, () => true);
-    await c.query("ROLLBACK TO hub");
-    await c.query("INSERT INTO user_settings (user_id, hub) VALUES ('zt-seen-at', 'channels')");
-    await c.query("UPDATE user_settings SET hub = 'today' WHERE user_id = 'zt-seen-at'");
-    check(bad, "user_settings.hub is 'channels', 'today' (0512) or nothing");
   } finally {
     await c.query("ROLLBACK");
     c.release();

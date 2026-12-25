@@ -1,8 +1,7 @@
 "use client";
 
-// What Channels has of my sport (docs/PLAN-hub.md slice 4): today's strip's reads and the league cards' (../scores-strip.tsx,
-// ../league-cards.tsx: the same reads, so none is asked twice), handed to the model (lib/hub/sports.ts). Someone with nothing of theirs a
-// sport (the home read's `sports`) asks none of them. Whether a score may be said is scores.tsx's, as on every sports screen; one that's
+// What Channels has of my sport (docs/PLAN-hub.md slice 4), handed to the model (lib/hub/sports.ts). Someone with nothing of theirs a
+// sport (the home read's `sports`) asks for none of it. Whether a score may be said is scores.tsx's, as on every sports screen; one that's
 // held is never asked for, so it isn't on this phone at all.
 //
 // On a phone that's never been here the first of them come with the home read itself (data.ts readHome), so the page goes up on that one, and

@@ -1,16 +1,15 @@
 # Channels: the hub, picked (2026-12-22)
 
-> **Status:** a mock on the app's real reads, for the user's yes. Nothing in the app has changed. The build plan is
+> **Status:** built, and everybody's Home since 2026-12-24; the only one since 2026-12-25. How it was built, slice by slice:
 > [../PLAN-hub.md](../PLAN-hub.md). The story: https://claude.ai/artifact/HwsmuzGHZWkhfdEzs5qixq (private).
 
 The user: "I agree with channels being better. I did like Lit too but channels seems more complete." Their questions and the main
 session's notes on both sheets are answered below. Impeccable: shape, bolder, animate, overdrive on the first views; clarify and layout
 on the channel; one critique (two separate reviewers), one batch.
 
-- **The lab:** `/home/hub-stage` (`src/new/dev/hub-stage/`): development and localhost only, 404 anywhere else. `?ch=` opens a channel by
-  part of its name; `?art=none|nocut`, `?names=long`, `?scores=1`, `?idea=wait|recap`.
-- **The world:** `hub-i-world.js up --stage=A3|B3|B4|C3|D3|E3|F3|F4|G3|L3|M3|N3|O3|R3|S3|T3|W3`; the real NFL week `hub-j-sports.js`;
-  the cut-outs `hub-j-cutouts.py`; stills and films `hub-j-shots.js`. Frames and pictures stay in `.ui-atlas/hub-j` and `public/test-art`
+- **The lab** it was drawn in (`/home/hub-stage`) went with the older Home on 2026-12-25: the page itself is the reference.
+- **The world:** `hub-i-world.js up --stage=A3|B3|B4|C3|D3|E3|F3|F4|G3|L3|M3|N3|O3|R3|S3|T3|W3`; the real NFL week `espn-at.js`;
+  the cut-outs `hub-j-cutouts.py`; stills `hub-shots.js`, films `hub-films.js`. Frames and pictures stay in `.ui-atlas/hub-j` and `public/test-art`
   (both ignored).
 
 ## The page: five lines, always in the same place

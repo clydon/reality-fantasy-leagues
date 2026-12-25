@@ -10,6 +10,7 @@ const { Pool } = require("pg");
 (async () => {
   const db = new Pool({ connectionString: process.env.AUTH_DATABASE_URL });
   const w = await up(db);
+  await require("./said-lines").sayOnNight(db, { seasonId: w.seasonId, episode: 3, ms: 600000, userId: w.users.riley, couchId: w.couchId, text: "zt a night" });
   await db.query("INSERT INTO chat_messages (couch_id, user_id, author_name, type, text, sports_league, sports_event, sports_event_at) VALUES ($1, $2, 'riley', 'message', 'zt', 'basketball/nba', 'zt1', now() - interval '1 hour')", [w.couchId, w.users.riley]);
   const a = app();
   const sam = await a.signIn("zt_nd_sam", PASSWORD);
@@ -28,7 +29,9 @@ const { Pool } = require("pg");
   const C = `couch=${w.couchId}`;
   const L = `league=basketball%2Fnba&${C}`;
   for (const [what, url, poll] of [
-    ["Chat, opened", `${S}/chat?${C}`, (r) => `${S}/chat?${C}&v=${r.v}`],
+    ["the page before the one Chat, opened", `${S}/chat?${C}`, (r) => `${S}/chat?${C}&v=${r.v}`],
+    ["Chat, opened", `/api/couches/${w.couchId}/chat`, (r) => `/api/couches/${w.couchId}/chat?v=${r.v}`],
+    ["Chat on one show, opened", `/api/couches/${w.couchId}/chat?season=${w.seasonId}`, (r) => `/api/couches/${w.couchId}/chat?season=${w.seasonId}&v=${r.v}`],
     ["Chat's badge", `${S}/chat/unread?${C}`],
     ["a league's Chat, opened", `/api/sports/league/chat?${L}`, (r) => `/api/sports/league/chat?${L}&v=${r.v}`],
     ["its badge", `/api/sports/league/chat/unread?${L}`],

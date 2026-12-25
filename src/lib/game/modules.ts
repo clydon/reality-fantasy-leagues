@@ -330,10 +330,6 @@ export function amountOf(n: number, unit: LeadIn["unit"] = "points"): string {
 /** "Tied 2nd" / "2nd": a place in words (never "T2"). */
 export const placeWords = (place: number, tied: boolean) => `${tied ? "Tied " : ""}${ordinal(place)}`;
 
-/** A chip and its fact as one line ("Tied 1st with Alex", "2nd · 1 point behind Jordan"): a fact that names who shares the place
- *  ("With Alex") or whose place it is ("Overall": a game in stages) runs on from it, any other after a dot. */
-export const chipAndFact = (chip: string | null | undefined, fact: string | null | undefined): string =>
-  !chip ? (fact ?? "") : !fact ? chip : /^(With|Overall) /.test(fact) ? `${chip} ${fact.charAt(0).toLowerCase()}${fact.slice(1)}` : `${chip} · ${fact}`;
 const record = (r: Seat["record"]) => {
   if (!r) return "no games yet";
   const w = `${r.wins} ${r.wins === 1 ? "win" : "wins"}, ${r.losses} ${r.losses === 1 ? "loss" : "losses"}`;

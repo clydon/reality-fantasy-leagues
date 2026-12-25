@@ -2,11 +2,12 @@
 // sports witnesses S1 to S9 in tools/game-types/catalog.cjs), as game-types-shots.js does for the show witnesses. On
 // redesign-map-world.js's football week (its world.json: alex's week Pick'em, the couch's Call its last week, final tonight, live and
 // to come, and with --season a Season league), real teams, players and logos through real-pictures.js:
-//   home        Home's first view (the plate, the strip, the scoreboard)   games      Home's Games sheet (each game's row)
-//   home-due    Home's hero plate tapped while a sport's lineup is due: the sheet it opens
+//   home        Home's first view (a show or a team filling it, the row)       games      Home's Games sheet (each game's row)
+//   home-due    Home's bar tapped while a sport's lineup is due: the sheet it opens
+//   home-sports Home's line for each league, under the row
 //   bell        the bell's lines                                           league     the league's Games tab (your games' cards)
 //   schedule    the league's Schedule tab (this week's slate)            players    the league's Players tab (its rows)
-//   scores      Home's Scores sheet (the strip opened)                     player     a player's sheet (the league's Players tab)
+//   player      a player's sheet (the league's Players tab)
 //   spoilers    Your settings' Sports scores, Straight away tapped to its ask (a viewer holding scores; never saved)
 //   page-S1     the week's Pick'em page (the slate)                       page-S3    the Season league's page
 //   matchup-S3  the Season league's matchup sheet (whole: its own scroll)  matchup-S3-last  last week's (a played week's lens)
@@ -136,19 +137,18 @@ async function lineupOf(p, key) {
 
 const STEPS = {
   home: { whole: true, go: (p) => goto(p, "/home") },
-  // Home's hero plate tapped while a sport's lineup is due (lane 6 part 57): where one tap lands.
+  // Home's bar tapped while a sport's lineup is due (lane 6 part 57): where one tap lands.
   "home-due": { go: async (p) => (await goto(p, "/home"), (await tap(p.locator("a").filter({ hasText: /(Set|Fix) your .* lineup/ }).first())) ? settle(p, 5000) : "none") },
-  // Home's sports rows alone (lane 6 part 2): the section scrolled into view; the frame is the phone's view around it.
-  "home-sports": { go: async (p) => (await goto(p, "/home"), (await p.locator("[data-your-sport-games]").count()) ? p.locator("[data-your-sport-games]").first().scrollIntoViewIfNeeded().then(() => settle(p, 600)) : "none") },
+  // Home's leagues alone (lane 6 part 2): their lines scrolled into view; the frame is the phone's view around them.
+  "home-sports": { go: async (p) => (await goto(p, "/home"), (await p.locator("[data-leagues] [data-league]").first().waitFor({ timeout: 15000 }).then(() => true, () => false)) ? p.locator("[data-leagues]").first().scrollIntoViewIfNeeded().then(() => settle(p, 600)) : "none") },
   // The sheet's rows come after its own reads (a real league's games take a few seconds: the live test, 2026-12-20): past its grey blocks.
   // (Home's Games button opens a page of its own since 2026-12-23, `games-page`; the whole sheet, a sport's matchups in it, is ?page=break's.)
   "games-page": { whole: true, go: async (p) => (await goto(p, "/games"), settle(p, 3000)) },
   games: { go: async (p) => (await goto(p, "/home?page=break"), (await p.locator("[role=dialog]").last().waitFor({ timeout: 15000 }).then(() => true, () => false)) ? p.waitForFunction(() => { const d = [...document.querySelectorAll("[role=dialog]")].at(-1); return !!d && !d.querySelector("[aria-busy], .animate-pulse") && d.innerText.length > 40; }, null, { timeout: 20000 }).catch(() => {}).then(() => settle(p, 1500)) : "none") },
   // The bell's list once it's read (its subtitle "…" while the list loads: a cold route takes seconds).
   bell: { go: async (p) => (await goto(p, "/home"), (await tap(p.locator("[data-bell]").first())) ? p.waitForFunction(() => !/Notifications\s*…/i.test(document.body.innerText), null, { timeout: 20000 }).catch(() => {}).then(() => settle(p, 1200)) : "none") },
-  // Home's Scores sheet (the strip tapped open: every game on, final or to come) and a player's sheet from the league's Players tab
-  // (lane 6 part 30: the spoiler shield with holding off shows finals not yet seen, and a player's season through them).
-  scores: { sheet: true, go: async (p) => (await goto(p, "/home"), (await tap(p.locator("[data-scores-open]").first())) ? settle(p, 2500) : "none") },
+  // A player's sheet from the league's Players tab (lane 6 part 30: the spoiler shield with holding off shows a player's season through finals not yet
+  // seen).
   players: { go: async (p) => (await goto(p, `/league/${LEAGUE}/players`), settle(p, 3000)) },
   player: { sheet: true, go: async (p) => (await goto(p, `/league/${LEAGUE}/players`), (await tap(p.locator("[data-player-row]").first())) ? settle(p, 3000) : "none") },
   // Your settings' Spoilers, Sports scores' "Straight away" tapped to its ask (never its Show them: reads only).

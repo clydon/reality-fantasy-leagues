@@ -1,7 +1,7 @@
 # Plan: Channels, the hub
 
-> **Status (2026-12-24): everybody's** (branch `home-for-all`: "Everybody's Home", at the end). The older Home is one switch away for one release more, then goes: "Taking the
-> switch away". Slices 1 to 4 went live with release 4.3, behind each person's own switch; 5, 6, 7, the swipe and what a first look asked for with 4.4
+> **Status (2026-12-25): the only Home there is** (branch `old-home-out`: "One Home", at the end, with the first page: what somebody with nothing on it yet sees). Everybody has had it since
+> 2026-12-24 ("Everybody's Home"). Slices 1 to 4 went live with release 4.3, behind each person's own switch; 5, 6, 7, the swipe and what a first look asked for with 4.4
 > ([RELEASE-4.4.md](RELEASE-4.4.md)); what's under the first view with 5.9 ([design-round/home-below.md](design-round/home-below.md)). The rules, the states and where the older Home's things went:
 > [design-round/hub-channels.md](design-round/hub-channels.md).
 
@@ -15,8 +15,8 @@ It replaces Home's hero, On TV, the scores strip, Your shows and the feed (`src/
   trips in a row x 16 ms + CPU here x 3.2).
 - **Spoilers as everywhere:** words and GIFs up to my mark; past it who and how many, never what; someone who hides where they are is on
   nothing; scores held unless asked for.
-- **Behind a switch** (`user_settings.hub`), so it could be lived with by the couch before anyone else, and put back in one step. Since 2026-12-24 it's on for everybody, and the switch
-  is the way back; it and the older Home go together.
+- **It was behind a switch** (`user_settings.hub`), so it could be lived with by the couch before anyone else, and put back in one step. On for everybody from 2026-12-24; the switch and the older Home are out since
+  2026-12-25.
 - **The model is pure** (`stageOf`, `channelsOf` in the lab's `model.ts`): it moves to `src/lib/hub/` with tests for the rules in
   hub-channels.md: what it opens on, the row's order, the fifth line's order, one yellow a screen, the groups at 3, 6 and 12.
 
@@ -40,7 +40,7 @@ of what it guards. 6 can go any time after 1: until then every name stands in fr
 
 - Slice 1: the model's unit tests; `home-load.js` and `screen-cost.js` before and after (no more trips in a row, no more CPU);
   `check-tonight-homes.js`, `check-tune-in.js` (the art carries in and back), the tour; a phone narrower than 390; every state in
-  hub-channels.md by `hub-j-shots.js`, turned on the real page.
+  hub-channels.md by `hub-shots.js`, on the real page.
 - Slice 2 and 5: a reader past, at and behind each mark, someone hidden, someone off the couch, on every route that returns a word.
 - Slice 4: held and told, live and final, on the hub, the poster's word and the league's line alike; nothing asked by someone with no sport.
 - Slice 6: no picture, no person, a crowd, a wide figure, a two-line name, a cut-out switched off; a real phone's smoothness under a thumb.
@@ -56,10 +56,10 @@ of what it guards. 6 can go any time after 1: until then every name stands in fr
 
 `src/new/hub/channels/` draws it (channels.tsx the page, row.tsx the posters, stage.tsx the picture and its light, sheets.tsx, under.tsx,
 parts.tsx, channels.css); `src/lib/hub/channels.ts` and `words.ts` say everything on it, pure (`tests/hub-channels.test.js`). `screens/home.tsx`
-picks between it and today's Home. The lab (`/home/hub-stage`) stays as the reference until the last slice.
+picked between it and the older Home, which was "today's" till 2026-12-25 and is what these notes mean by it. The lab (`/home/hub-stage`) stayed as the reference until then too.
 
 - **The switch:** `user_settings.hub` (migration 0497), a row in Settings, Appearance: "Channels on Home". The signed-in layout reads it with
-  your face, so the first paint is of the right Home. `/home?hub=focus` still shows today's.
+  your face, so the first paint is of the right Home. (Out since 2026-12-25, with `?hub=` in an address.)
 - **What it paints from:** the home read alone, kept on the phone as it was (no read's number moved: every new field is optional). The couch's
   read brings who's in something now and my place in a game into room held for them. The fifth line's room is always there, with
   something in it or not, so every line keeps its place from one channel to the next. What's under the first view waits for its own reads.
@@ -320,7 +320,7 @@ Migration **0499** (adds only: `shows.cut`, and `show_cuts`, the two pictures). 
 - **Measured** (a production build, this PC busy, the CPU slowed 4 times, the cut-outs off, on, off, on): half the frames within 18 ms either way, 19 in 20
   within 61 to 63 ms off and 51 to 52 ms on, only transforms and opacity move, nothing laid out anew. Not tried on a real phone. The home read: no query
   added, about 70 bytes a show.
-- **Checks:** `check-hub-channels.js --only="in front"` (new), `check-desk-art.js` (the switch, Undo, another picture, taken down), `hub-j-shots.js film --real`
+- **Checks:** `check-hub-channels.js --only="in front"` (new), `check-desk-art.js` (the switch, Undo, another picture, taken down), `hub-films.js film --real`
   (new: films the page itself). `hub-i-world.js` puts the cut-outs up with its shows.
 
 ## Slice 7, as built: finished, old and alone (2026-12-23, branch `hub-finish`)
@@ -343,15 +343,7 @@ Migration **0499** (adds only: `shows.cut`, and `show_cuts`, the two pictures). 
 
 ### Taking the switch away
 
-Everybody has it since 2026-12-24 ("Everybody's Home", below), and the switch and the older Home stay one release more. What it takes after that:
-
-1. **Nobody here watches anything yet** (nothing followed, on a couch or not): Channels has no page of its own for it and today's Home shows (`hasChannels`, `onNone`). The front door's first
-   evening (`next-thing.tsx`, inside today's Home and `solo-hub.tsx`) is the right page: it stands by itself, and Home picks between it and Channels.
-2. **Files that go:** `screens/home.tsx`'s FocusHub, GrowHub, Middle and Hero; `hub/bands.tsx`, `champion.tsx`, `scores-strip.tsx`, `league-cards.tsx`, `your-sport-games.tsx`, and what of `sections.tsx` only they use
-   (`nextShow`, `showOfMove` and `movesByDue` stay); `OnTvRow` but not the guide. The lab (`dev/hub-stage`, `/home/hub-stage`), once its pictures have done their work.
-3. **The column:** `user_settings.hub` read by nobody for a release, then dropped; `src/lib/hub/whose.ts`, `useNewHome` and their test; the row in Settings; `?hub=` in addresses; `/api/me/champ`, whose closing Channels has no use for.
-4. **Checks that walk the older Home** (`check-tune-in.js`'s hub, `check-new-hub.js`, `check-hub-next.js`, `check-new-solo.js`, `check-new-tour.js`, and the pictures' scripts) say Channels' own marks instead, and
-   `scripts/dev-test/older-home.js`, which puts their people on it, goes with each use of it.
+Done on 2026-12-25: "One Home", at the end. The list it was done from, checked again on the day against a copy of the couch's data:
 
 What's on today's Home, each looked for on Channels (2026-12-23): the couch switcher, Games, the bell, your picture; the next thing and its move; results waiting, final results,
 a draft, a game to join; a planned night; who's in something; the season's champions; how each game stands; how many are set; On TV (More, TV guide); scores and leagues; your shows, everyone on them, who hasn't
@@ -419,7 +411,7 @@ the bar." **Slide to look, tap to go.** (Until then a thumb along it went throug
 - **How** (`row.tsx`, `channels.css`): the row has a mask, and one mark (`data-card`), which an IntersectionObserver writes once 52 of Add's 70 px have come in: the mask's fade moves off to the right and the card comes up, 0.2 s, at
   once with less motion. Nothing of ours runs as a thumb moves. The plus at rest stands beside the row, as what melts the posters would melt it too: a picture and no more. The card has its own, and one or the other is in sight,
   never both: whichever's next starts where the other was and goes to its own place in the same 0.2 s. The button is Add itself, in the row all along (a thumb that starts on it slides the row): sticky, its right side allowed 34 px
-  past the row's, and it reaches 8 px to the left, over a gap. So 44 px at the edge are its to a thumb, and a poster that's melting is its own up to there. Come to with Tab, or by the tour, the row goes to its end.
+  past the row's, and it reaches 8 px to the left, over a gap. So 44 px at the edge are its to a thumb, and a poster that's melting is its own up to there. Come to with Tab, the row goes to its end.
 - **The gaps** are 8 px on every phone. (They were worked out from its width, so that the edge cut a poster and there was plainly more; what melts is wider than a poster and its gap, so there's always one in it.) One brought into the
   row stands clear of what melts (`scroll-padding`, 92 px).
 - **No snap.** On a copy of the row in this PC's Chrome, `proximity` brought the same flick to rest at 156 px once and at 546 the next time, sped the row up after the thumb had gone, and stopped a hard one at 312 that runs to the end
@@ -452,7 +444,7 @@ How to get into a show from Home wasn't clear: a line of words with a small arro
 
 The user, asked whether everybody on the couch should have it: "The pages look much better, I approve".
 
-- **Whose Home is which** is one function, `src/lib/hub/whose.ts` `onNewHome`: the new one, whatever somebody's row says and whether or not there is one, but for whoever has put the older one back, which is kept as 'today'
+- **Whose Home is which** was one function till the older one went, `src/lib/hub/whose.ts` `onNewHome`: the new one, whatever somebody's row says and whether or not there is one, but for whoever has put the older one back, which is kept as 'today'
   (migration 0512; null and 'channels' are both the new one). `tests/whose-home.test.js` fails on any read of `user_settings.hub` that doesn't go through it, however it's written.
 - **From the first paint, and never the other one for a moment.** On a screen it's `useNewHome()` (`data.ts`): what a home read has said since the page opened, and till then the page's own word, which knows better than a Home this phone kept.
 - **The switch** is on for everybody and says "Turn it off to get the old one back". An app left open since before the release says off as null: that's kept as off.
@@ -462,7 +454,6 @@ The user, asked whether everybody on the couch should have it: "The pages look m
 - **Home stays when only its refresh fails.** On a bad signal it was replaced after a few tries by "Couldn't load your couch", on the older Home's page; it stays, as a show's pages do, and says when it's from.
 - **The one thing to do is said whole on any phone.** The bar's words were sized for a phone 390 across, and cut on every narrower one: at 375 and at 360 "Watch Episode 9" had lost its number. They're sized by the phone's own width now, nothing measured,
   and never smaller than the line under them; under 360 the face beside them gives them its room. `check-hub-channels.js --only=door` reads it on seven phones.
-- **The checks' people are on the older Home** for as long as it's there, set in one place: `scripts/dev-test/older-home.js` (`new-fixture.js` and `solo-fixture.js` use it).
 
 What somebody had on the older Home, and where it is:
 
@@ -482,3 +473,47 @@ What somebody had on the older Home, and where it is:
 | Couch points, Trophies | The couch's name |
 | Previously on, By the numbers | A tap on a show's faces: The story so far, The season in numbers |
 | Games, the bell, my picture | The same corner |
+
+## One Home (2026-12-25, branch `old-home-out`)
+
+The older Home is out, with the row in Settings that went back to it, the TV guide's page, the lab it was drawn against (`/home/hub-stage`) and everything only they reached.
+
+- **Whoever had put the older one back has this one,** from the first paint. `user_settings.hub` is read and written by nobody from this release, and dropped in a later one, with `champ_closed`
+  (BACKLOG 985: a release's migration may only add, since the one before it runs on the same database for a while). An app left open since there were two can still say which it wants: it isn't refused, and nothing's kept.
+  Taken back a release, whoever had the older one has it again: the column is as they left it.
+- **Old addresses.** `?hub=` anything is Home. The TV guide's, `?page=guide&day=2`, is Home at that day of the week, and really is now: whoever had been to Home before was left at its top (it looked for the
+  week before the page had measured itself). `?page=break` is the Games sheet, `?start=1` Start a game.
+- **What only the older one had, and where it is now.** Previously on for a show you watch alone: the season's own bar opens the sheet everybody's faces do ("The story so far", "The season in numbers"), with a
+  chevron to say so. A league out of season for somebody with no show: its line stands under the card, by their team's name ("Red Sox · MLB, back March 24").
+- **Gone, on purpose:** the lines of who joined, added a show, started a game, planned a night or called BINGO (the last two reach the bell); closing the champions; Hide from guide; cards for leagues and the sheet
+  of every score; a poster that says a show is getting ready (BACKLOG). How each of my sports games stands was already the league's.
+- **A Home that can't be read says so.** With none kept on the phone it said "Loading" for good, asking again 26 times in 45 seconds: a part of the page made after the failure forgot it had failed.
+- **Lighter.** A first Home sends a phone 1,922 KB where it was 1,960, 1,523 of them scripts (1,559), over the wire on Lighthouse's phone (`page-weight.js`, against 5.21 without this, the middle of five each); its first
+  words are there as soon (1.55 s, 1.58), and so is all of it (14.1 s). Every other signed-in page is 19 KB lighter too (`page-scripts.js`).
+- **The couch's read** still put together the older Home's list of news on every load: who joined, started, planned, called BINGO. 46 queries are 41 on the couch that plays the most, and it's no quicker there: they ran beside
+  longer ones. On a couch with people and no games yet 25 are 20, and 0.39 s is 0.16 (`trips.js`, 16 ms a trip). What it sends keeps an empty `feed` for a page left open since (BACKLOG 985 takes it out).
+
+### The first page
+
+`src/new/hub/channels/first-page.tsx`, for whoever has nothing to fill the page: nobody here has said what they watch, or it's all out of season or over. It stands by itself, from Home's own parts, in this order, and
+only what has something in it: no heading over nothing, no arrow that goes nowhere.
+
+1. The same top as ever.
+2. **Who's here with me,** where none of them shares what they watch (whoever does has a row further down): "Zoe, Max and Ivy, On the couch with you". A tap is the couch.
+3. **The one thing to do** (`next-thing.tsx`, as it was): what do you watch, who with, or "The Amazing Race 39 is over. What are you watching next?". A sport's move that's due comes before it.
+4. **Games of mine on a sport** that's out of season: what each is on, when, what I picked and how it went, a line each.
+5. Each league's line. 6. **Finished,** three across, the rest a tap away. 7. On no couch, the two ways in: Games, Join a couch.
+8. Then what's under every Home that has something in it: the week, each of us, my games, a number that surprises, the quiet foot.
+
+Somebody brand new, on no couch, has 1, 3 and 7 and nothing else, as they always did.
+
+**Somebody here for one game of somebody else's** has that game as their Home, as they have in season (docs/PLAN-ways-in.md): its name large, the two teams' halves with when, their side lit, "You said Red Sox
+tomorrow", the way in, who's in it with them. In season the league's week has the game; out of it its own result does (`channels/one-game.ts`, and `lib/hub/sports.ts` `oneGameChannel`, tested by
+`tests/hub-one-game.test.js`), so the page is one page. With a pick still to make, that's the bar, and the one yellow thing. Over and held it says only that it's over, by the clock, and offers the score. Two of them or more are lines on the first page, and nobody here for somebody
+else's game is asked who they watch it with.
+
+**Checked** by `check-first-page.js` (nineteen kinds of person, a phone of 412 by 760 and of 320; it signs people in by itself, so a built release will do) and looked at beside the release before, each kind and the
+couch's own three on a copy of their data.
+
+**The checks** that walked the older Home walk this one: a person's posters, doors and league lines are found through one place, `scripts/dev-test/home-ways.js`. `older-home.js` went with its last use. New:
+`check-first-page.js`, `check-home-week.js` (was the TV guide's), `check-picks-from-game.js` (what was left of the cards'), `hub-films.js`; `check-hub-channels.js --only=everybody` is the switch's part, now that there's no switch.

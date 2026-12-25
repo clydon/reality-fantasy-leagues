@@ -10,15 +10,15 @@
 //     bad requests, inviting yourself or someone off the couch, an aired episode live, a start in the past, before it's out,
 //     more than two months on, an episode with no time, a streaming season live); one push each to those invited (`told`);
 //   - the home read's plans (yours, the invited's, someone on the couch not invited, nobody on another couch), answers (I'm
-//     in, Can't make it, someone not invited joining, the host can't say no, nobody off the couch), the hub's feed line, a
+//     in, Can't make it, someone not invited joining, the host can't say no, nobody off the couch), a
 //     live plan following the schedule when it moves, calling it off (only whoever planned it), Undo, Undo refused once
 //     someone has planned that episode since, and a night that's over.
 //   In a real browser at --width (390 by default): as alex, Tonight's plate (Open stays Preview: watching together is step 13 part 3's),
 //   the ⋯ menu's Plan a watch along (in the menu itself since settings Round 2; the episode chips, the planned one shown as it stands, the live airing, a shared start's
-//   day and time, the invite chips), sending it, the plan's sheet (who's in, Call it off with the toast's Undo), the hub's
-//   guide (an airing tagged Watch along, a shared start as a card of its own that opens the plan, I'm in from it), a couch
-//   show's sheet planning one, a TV listing's Plan a watch along (added to his shows first), the feed's line; as riley, I'm
-//   in on an invite's plate; as casey (another couch), none of it. Nothing wider than the screen; no page errors.
+//   day and time, the invite chips), sending it, the plan's sheet (who's in, Call it off with the toast's Undo), Home's week (how many
+//   are going on an airing's poster, a shared start as a poster of its own that opens the plan, I'm in from it), a TV listing added from
+//   the day's list and a night of it planned from its poster; as riley, I'm in on an invite's plate; as casey (another couch), none of
+//   it. Nothing wider than the screen; no page errors.
 //   Screenshots go to <outDir>.
 //
 //   npm run dev                                                  (in another terminal)
@@ -63,7 +63,6 @@ function check(ok, what, detail = "") {
     const gd = await guideFixture.up(pool, fx);
     const { late, drop } = gd.seasons;
     const sid = fx.seasonId;
-    const tsid = fx.traitorsSeasonId;
     const U = fx.users;
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/survivor.jpg' WHERE slug = 'zt-nd-survivor'`);
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/traitors.jpg' WHERE slug = 'zt-nd-traitors'`);
@@ -166,15 +165,6 @@ function check(ok, what, detail = "") {
     check((await act("riley", p1.id, { answer: "maybe" })).status === 400 && (await act("riley", p1.id, {})).status === 400, "a bad answer: 400");
     check((await act("riley", "nope", { answer: "in" })).status === 404, "a plan that isn't one: 404");
 
-    // ---------- the hub's feed ----------
-    let feed = (await as.jordan.call("GET", `/api/couches/${fx.couchId}/hub`)).body.feed;
-    let line = feed.find((x) => x.id === `plan-${p1.id}`);
-    check(
-      !!line && line.kind === "planned" && line.userId === U.alex && line.label === "ZT Survivor 51" && line.episode === 6 && line.how === "live" && line.startsAt === ep6At && line.going === 3,
-      "the feed: alex planned a watch along · ZT Survivor 51 · Ep 6 · the live airing · 3 going",
-      JSON.stringify(line)
-    );
-
     // ---------- the live airing follows the schedule ----------
     await pool.query("UPDATE show_seasons SET air_time = air_time + interval '30 minutes' WHERE id = $1", [sid]);
     h = await home("alex");
@@ -186,8 +176,6 @@ function check(ok, what, detail = "") {
     r = await act("alex", p1.id, { cancel: true });
     check(r.status === 200 && !r.body.plans.some((x) => x.id === p1.id), "alex calls it off: gone from his plans");
     check(!(await home("riley")).plans.some((x) => x.id === p1.id), "and riley's");
-    feed = (await as.jordan.call("GET", `/api/couches/${fx.couchId}/hub`)).body.feed;
-    check(!feed.some((x) => x.id === `plan-${p1.id}`), "and the feed's");
     r = await act("riley", p1.id, { answer: "in" });
     check(r.status === 409 && /called off/.test(r.body.error), "answering a called-off night: 409");
     r = await plan("riley", { episode: 6, how: "start", startsAt: new Date(Date.parse(ep6At) + 2 * HOUR).toISOString(), invite: [U.alex] });
@@ -235,7 +223,7 @@ function check(ok, what, detail = "") {
       };
       let n = 0;
       const browse = async (who) => {
-        // Motion off, so a capture sees where a push lands; reduced motion too, so the guide holds still.
+        // Motion off, so a capture sees where a push lands; reduced motion too, so Home holds still.
         const b = await open({ user: fixture.username(who), pass: PASSWORD, width, height: 844, motion: "off", headers: H });
         closers.push(b.close);
         await b.page.context().addInitScript(noBadge);
@@ -258,16 +246,6 @@ function check(ok, what, detail = "") {
           toast: () => pg.locator("[role=status]").last(),
           sheet: () => pg.locator("[role=dialog][data-open]"),
           closed: () => pg.locator("[role=dialog][data-open]").waitFor({ state: "detached" }).catch(() => {}),
-          toGuide: async () => {
-            await pg.locator("[data-guide]").scrollIntoViewIfNeeded();
-            await pg.evaluate(() => window.scrollBy(0, -70));
-          },
-          // Bring a card into the reel's view.
-          reelTo: (sel) => pg.evaluate((s) => {
-            const el = document.querySelector(s);
-            const reel = document.querySelector("[data-guide] .overflow-x-auto");
-            if (el && reel) reel.scrollLeft = Math.max(0, el.closest("[data-guide-day]").offsetLeft - 8);
-          }, sel),
         };
       };
       const statuses = async (pg) => (await pg.locator("[role=status]").allTextContents()).join(" | ");
@@ -365,83 +343,60 @@ function check(ok, what, detail = "") {
       await plate.waitFor({ timeout: 10_000 }).catch(() => {});
       check(!(await planRow(p1.id)).cancelled_at && (await plate.count()) === 1, "the toast's Undo brings it back");
 
-      // ---------- alex: the guide ----------
-      await pg.goto(`${BASE}/home`, { waitUntil: "load" });
-      await pg.locator("[data-guide-day='0']").first().waitFor({ timeout: 30_000 });
-      await pg.waitForTimeout(800);
+      // ---------- alex: Home's week ----------
+      const week = async (p) => {
+        await p.goto(`${BASE}/home`, { waitUntil: "load" });
+        await p.locator("[data-below-week]").waitFor({ timeout: 30_000 });
+        await p.waitForTimeout(900);
+      };
+      /** A poster in the week's row, brought into sight. */
+      const to = async (sel) => {
+        await pg.locator(sel).first().evaluate((e) => e.firstElementChild.scrollIntoView({ inline: "center", block: "center" }));
+        await pg.waitForTimeout(400);
+      };
+      await week(pg);
       const ep6Card = pg.locator(`[data-guide-card="${sid}:6"]`);
-      check((await ep6Card.getAttribute("data-plan")) === p1.id && (await ep6Card.locator("[data-plan-tag]").innerText()).trim().toLowerCase() === "watch along", "Survivor's Episode 6 card is tagged Watch along");
-      const lateCard = pg.locator(`[data-guide-card="${late}:${lateEp.number}"]`);
-      check((await lateCard.getAttribute("data-plan")) === pLate.id, "and the Late Show's airing riley planned");
+      check(/2 going/.test(await ep6Card.locator(`[data-day-plan="${p1.id}"]`).innerText()) || /3 going/.test(await ep6Card.locator(`[data-day-plan="${p1.id}"]`).innerText()), "Survivor's Episode 6 has its night on it, and how many are going", await ep6Card.innerText());
+      check((await pg.locator(`[data-guide-card="${late}:${lateEp.number}"] [data-day-plan="${pLate.id}"]`).count()) === 1, "and the Late Show's airing riley planned");
       const dropPlan = pg.locator(`[data-guide-card="plan:${pDrop.id}"]`);
-      check((await dropPlan.count()) === 1 && /watch along · ep 1/i.test(await dropPlan.locator("[data-plan-tag]").innerText()), "jordan's shared start of the Drop Show: a card of its own (Watch along · Ep 1)");
-      check(/you \+|zt_nd_jordan/.test(await dropPlan.innerText()), "with who's in", await dropPlan.innerText());
-      const opacity = await dropPlan.evaluate((el) => getComputedStyle(el).opacity);
-      check(opacity === "1", "not faded: alex is invited", opacity);
-      check(!/Secret/.test(await pg.locator("[data-guide]").innerText()), "no episode titles on the guide");
-      await A.toGuide();
-      await A.reelTo(`[data-guide-card="plan:${pDrop.id}"]`);
-      await A.shot("guide-plan-card");
-      await A.reelTo(`[data-guide-card="${sid}:6"]`);
-      await A.shot("guide-tagged-airing");
-      await A.wide("the hub with planned nights");
+      check((await dropPlan.count()) === 1 && (await dropPlan.locator(`[data-day-plan="${pDrop.id}"]`).count()) === 1, "jordan's shared start of the Drop Show: a poster of its own, at its own time", await dropPlan.innerText().catch(() => ""));
+      check(!/Secret/.test(await pg.locator('[data-below="week"]').innerText()), "no episode titles in the week");
+      await to(`[data-guide-card="plan:${pDrop.id}"]`);
+      await A.shot("week-plan-card");
+      await to(`[data-guide-card="${sid}:6"]`);
+      await A.shot("week-planned-airing");
+      await A.wide("Home with planned nights");
 
-      // A plan card opens the plan: I'm in.
-      await dropPlan.click();
+      // The night opens from its poster: I'm in.
+      const going = async () => Number(((await dropPlan.locator("[data-day-plan]").innerText()).match(/(\d+) going/) ?? [])[1] ?? 0);
+      const before = await going();
+      await to(`[data-guide-card="plan:${pDrop.id}"]`);
+      await dropPlan.locator("[data-day-plan]").click();
       const dd = pg.locator(`[data-plan-detail="${pDrop.id}"]`);
       await dd.waitFor();
       await pg.waitForTimeout(300);
-      await A.shot("guide-plan-sheet");
+      await A.shot("week-plan-sheet");
       await dd.locator("[data-plan-yes]").click();
       await pg.waitForFunction(() => [...document.querySelectorAll("[role=status]")].some((x) => /You're in/.test(x.textContent)), null, { timeout: 10_000 }).catch(() => {});
-      check((await pool.query("SELECT answer FROM watch_plan_people WHERE plan_id = $1 AND user_id = $2", [pDrop.id, U.alex])).rows[0]?.answer === "in", "I'm in from the guide's card: saved");
+      check((await pool.query("SELECT answer FROM watch_plan_people WHERE plan_id = $1 AND user_id = $2", [pDrop.id, U.alex])).rows[0]?.answer === "in", "I'm in from the week: saved");
       await pg.keyboard.press("Escape");
       await A.closed();
-      check(/you \+/.test(await dropPlan.innerText()), "the card says you + who else now", await dropPlan.innerText());
+      check((await going()) === before + 1, "and one more going on its poster", `${before} before, ${await going()} now`);
 
-      // A couch show's sheet: the Traitors (riley watches it) plans one.
-      const tCard = pg.locator(`[data-guide-card^="${tsid}:"]`).first();
-      await A.reelTo(`[data-guide-card^="${tsid}:"]`);
-      await tCard.click();
-      await pg.locator(`[data-guide-sheet="${tsid}"]`).waitFor();
-      await pg.locator("[data-guide-plan]").click();
-      await pg.locator("[data-plan-sheet='ready']").waitFor({ timeout: 20_000 });
-      check((await pg.locator("[data-how='live']").getAttribute("aria-pressed")) === "true", "from a couch show's sheet: Plan a watch along, the live airing");
-      check((await pg.locator(`[data-plan-person="${fixture.username("riley")}"]`).getAttribute("aria-pressed")) === "true", "riley (who watches it) invited");
-      await pg.waitForTimeout(300);
-      await A.shot("couch-show-plan");
-      await pg.locator("[data-plan-send]").click();
-      await A.closed();
-      const pT = (await pool.query("SELECT * FROM watch_plans WHERE couch_id = $1 AND season_id = $2 AND cancelled_at IS NULL", [fx.couchId, tsid])).rows[0];
-      check(!!pT && pT.how === "live" && pT.created_by === U.alex, "saved: the Traitors' airing");
-      await pg.waitForFunction((id) => !!document.querySelector(`[data-guide-card][data-plan="${id}"]`), pT?.id, { timeout: 10_000 }).catch(() => {});
-      check((await tCard.getAttribute("data-plan")) === pT?.id, "its card is tagged now");
-      await tCard.click();
-      await pg.locator(`[data-guide-sheet="${tsid}"] [data-plan="${pT?.id}"]`).waitFor({ timeout: 10_000 }).catch(() => {});
-      check((await pg.locator(`[data-guide-sheet="${tsid}"] [data-plan]`).count()) === 1 && (await pg.locator("[data-guide-plan]").count()) === 0, "the sheet shows the plan, and no second Plan a watch along");
-      await pg.waitForTimeout(300);
-      await A.shot("couch-show-sheet-planned");
-      await pg.keyboard.press("Escape");
-      await A.closed();
-
-      // A TV listing: Plan a watch along adds it to his shows first. (The guide shows the couch's shows only to begin with:
-      // All TV brings the listings in.)
-      await pg.locator("[data-guide-tv-choice='all']").click();
-      const lst = pg.locator(`[data-also-on='1'] [data-tvmaze='${LISTING}']`);
-      await lst.waitFor({ timeout: 15_000 });
-      await A.reelTo(`[data-also-on='1'] [data-tvmaze='${LISTING}']`);
-      await lst.click();
-      await pg.locator(`[data-listing-sheet='${LISTING}']`).waitFor();
-      await pg.waitForTimeout(300);
-      await A.shot("listing-sheet");
-      await pg.locator("[data-listing-plan]").click();
+      // A listing on tomorrow: added from the day's list, then a night of it planned from its own poster.
+      await pg.locator("[data-week-rest='1']").evaluate((e) => e.click());
+      await pg.locator('[data-day-add="ZT Plan Night"]').click();
       const where = pg.locator(`[data-add-listing='${LISTING}']`);
       await where.locator("[data-where-save]").waitFor({ timeout: 15_000 });
       await where.locator("[data-where-save]").click();
-      await pg.locator("[data-plan-sheet='ready']").waitFor({ timeout: 20_000 });
+      await pg.waitForFunction(() => [...document.querySelectorAll("[role=status]")].some((x) => /added to your shows/.test(x.textContent)), null, { timeout: 20_000 }).catch(() => {});
       const added = (await pool.query("SELECT ss.id FROM shows s JOIN show_seasons ss ON ss.show_id = s.id WHERE s.tvmaze_id = $1", [LISTING])).rows[0];
-      check(!!added && (await pool.query("SELECT following FROM show_follows WHERE user_id = $1 AND season_id = $2", [U.alex, added.id])).rows[0]?.following === true, "the listing's Plan a watch along: added to his shows first");
-      check(/ZT Plan Night/.test(await A.sheet().innerText()) && (await pg.locator("[data-how='live']").getAttribute("aria-pressed")) === "true", "then the plan sheet for it: tomorrow's live airing");
+      check(!!added && (await pool.query("SELECT following FROM show_follows WHERE user_id = $1 AND season_id = $2", [U.alex, added.id])).rows[0]?.following === true, "a listing added from the day's list: his");
+      await week(pg);
+      await to(`[data-guide-card^="${added?.id}:"]`);
+      await pg.locator(`[data-guide-card^="${added?.id}:"] [data-day-plan="new"]`).click();
+      await pg.locator("[data-plan-sheet='ready']").waitFor({ timeout: 20_000 });
+      check(/ZT Plan Night/.test(await A.sheet().innerText()) && (await pg.locator("[data-how='live']").getAttribute("aria-pressed")) === "true", "Watch together on its poster: the plan sheet for it, tomorrow's live airing");
       check((await pg.locator("[data-plan-person][aria-pressed='true']").count()) === 0 && (await pg.locator("[data-plan-send]").isDisabled()), "nobody watches it yet: nobody's invited until he picks (Send waits)");
       await pg.locator(`[data-plan-person="${fixture.username("jordan")}"]`).click();
       await pg.waitForTimeout(300);
@@ -450,16 +405,7 @@ function check(ok, what, detail = "") {
       await A.closed();
       const pL = (await pool.query("SELECT * FROM watch_plans WHERE season_id = $1", [added?.id])).rows[0];
       check(!!pL && pL.how === "live" && new Date(pL.starts_at).getTime() === tomorrow9.getTime(), "saved: ZT Plan Night tomorrow at 9 PM, the live airing");
-
-      // The feed.
-      await pg.goto(`${BASE}/home`, { waitUntil: "load" });
-      await pg.locator("[data-feed-list] [data-feed]").first().waitFor({ timeout: 30_000 });
-      const planned = pg.locator("[data-feed='planned']");
-      const feedText = (await planned.allInnerTexts()).join(" | ");
-      check((await planned.count()) >= 3 && /planned a watch along/.test(feedText) && /going/.test(feedText), "the feed: who planned a watch along, when, how many going", feedText.slice(0, 300));
-      await planned.first().scrollIntoViewIfNeeded();
-      await pg.waitForTimeout(300);
-      await A.shot("feed");
+      check(/1 going/.test(await pg.locator(`[data-guide-card^="${added?.id}:"]`).innerText()), "and its poster says he's going");
       check(A.errors().length === 0, "no page errors (alex)", A.errors().join(" | "));
 
       // ---------- riley: I'm in from the plate ----------
@@ -468,21 +414,19 @@ function check(ok, what, detail = "") {
       const rPlate = R.pg.locator(`[data-plan="${p7?.id}"]`);
       await rPlate.waitFor({ timeout: 30_000 });
       await R.pg.waitForTimeout(800);
-      check((await rPlate.getAttribute("data-plan-you")) === "invited" && /You.re invited/.test(await rPlate.innerText()), "riley's Tonight: Episode 7's plate, invited", await rPlate.innerText());
+      check((await rPlate.getAttribute("data-plan-you")) === "invited" && /asked you/.test(await rPlate.innerText()), "riley's Tonight: Episode 7's plate, invited", await rPlate.innerText());
       await rPlate.scrollIntoViewIfNeeded();
       await R.shot("tonight-invited");
       await rPlate.locator("[data-plan-in]").click();
       await R.pg.waitForFunction((id) => document.querySelector(`[data-plan="${id}"]`)?.getAttribute("data-plan-you") === "in", p7?.id, { timeout: 10_000 }).catch(() => {});
-      check((await rPlate.getAttribute("data-plan-you")) === "in" && /You're in/.test(await statuses(R.pg)), "I'm in: the plate says so, and the toast", await statuses(R.pg));
+      check((await rPlate.getAttribute("data-plan-you")) === "in" && /You.re in/.test(await statuses(R.pg)), "I'm in: the plate says so, and the toast", await statuses(R.pg));
       await R.shot("tonight-in");
       check(R.errors().length === 0, "no page errors (riley)", R.errors().join(" | "));
 
       // ---------- casey: another couch ----------
       const C = await browse("casey");
-      await C.pg.goto(`${BASE}/home`, { waitUntil: "load" });
-      await C.pg.locator("[data-guide-day='0']").first().waitFor({ timeout: 30_000 });
-      await C.pg.waitForTimeout(800);
-      check((await C.pg.locator("[data-guide-card][data-plan]").count()) === 0 && (await C.pg.locator("[data-feed='planned']").count()) === 0, "casey (alex's other couch): none of couch A's nights");
+      await week(C.pg);
+      check((await C.pg.locator("[data-guide-card]").count()) > 0 && (await C.pg.locator('[data-day-plan]:not([data-day-plan="new"])').count()) === 0, "casey (alex's other couch): none of couch A's nights");
       check(C.errors().length === 0, "no page errors (casey)", C.errors().join(" | "));
     }
   } catch (e) {

@@ -168,7 +168,7 @@ const ok = (yes, say) => {
 
   // What Home, the Games row and the game's page say while it waits.
   await p.goto(`${BASE}/`);
-  await p.locator("[data-upnext]").waitFor({ timeout: 60000 });
+  await p.locator("[data-says]").first().waitFor({ timeout: 60000 });
   await settled();
   await shot("home-waiting", 1500);
   await p.goto(`${BASE}/show/${season}/game/${id}`);

@@ -1,5 +1,4 @@
-// How a season's games ended for you, in a title: Home's champion plate (new/hub/champion.tsx) and Channels' finished season
-// (lib/hub/channels.ts) say it the same way. Pure (tests/hub-channels.test.js).
+// How a season's games ended for you, in a title: Home's finished season (lib/hub/channels.ts). Pure (tests/hub-channels.test.js).
 import type { PlayingGame } from "@/new/data";
 
 const first = (s: string) => s.split(" ")[0];

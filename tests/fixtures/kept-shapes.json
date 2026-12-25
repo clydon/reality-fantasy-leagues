@@ -119,9 +119,9 @@
     "n": 1,
     "shape": "83747425df68"
   },
-  "chat": {
-    "n": 2,
-    "shape": "87455ea5b955"
+  "one-chat": {
+    "n": 1,
+    "shape": "c1cf40078f37"
   },
   "chat-badge": {
     "n": 1,
@@ -145,11 +145,11 @@
   },
   "home": {
     "n": 4,
-    "shape": "968107035b6e"
+    "shape": "0046dc8a5b7f"
   },
   "couch-hub": {
     "n": 4,
-    "shape": "d8193bbc0926"
+    "shape": "6bb70d2fe8b4"
   },
   "on-now": {
     "n": 1,
@@ -189,7 +189,7 @@
   },
   "league-now": {
     "n": 1,
-    "shape": "40cd3eaf32bb"
+    "shape": "993b7bff98e0"
   },
   "matchup-game": {
     "n": 1,

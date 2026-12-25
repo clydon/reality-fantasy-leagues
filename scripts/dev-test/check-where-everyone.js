@@ -64,9 +64,6 @@ function check(ok, what, detail = "") {
   try {
     const fx = await fixture.up(pool);
     const sid = fx.seasonId;
-    for (const u of Object.values(fx.users)) {
-      await pool.query(`INSERT INTO user_settings (user_id, hub) VALUES ($1, 'channels') ON CONFLICT (user_id) DO UPDATE SET hub = 'channels'`, [u]);
-    }
     // jordan keeps their place to themselves (What your couch sees › Where I am off).
     await pool.query(`UPDATE user_settings SET share_where = false WHERE user_id = $1`, [fx.users.jordan]);
 
@@ -255,7 +252,9 @@ function check(ok, what, detail = "") {
       await alex.fits("your own sheet with sport");
       await alex.shot("you-sport");
 
-      // ---- the couch's own sheet, by the same fold and the same rule for whose teams: a line a show, then the NFL once ----
+      // ---- the couch's own sheet, by the same fold and the same rule for whose teams: a line a show, then the NFL once (riley following the
+      // Patriots and the Bills again) ----
+      await sports.up(pool, fx.users.riley, { teams: 0, slate: false });
       await alex.page.goto(`${alex.BASE}/home`);
       await alex.page.locator("[data-hub-couch]").waitFor({ timeout: 60_000 });
       const details = alex.page.locator("[data-couch-details]");
@@ -272,11 +271,10 @@ function check(ok, what, detail = "") {
       await alex.fits("the couch's own sheet with sport");
       await alex.shot("couch-sport");
 
-      // ---- who's on a show: its episodes, said as episodes ----
+      // ---- who's on a show, from its season's bar on Home: its episodes, said as episodes ----
       await alex.page.goto(`${alex.BASE}/home`);
-      await alex.page.locator(`[data-show-row="${sid}"]`).waitFor({ timeout: 60_000 });
-      await alex.page.locator(`[data-show-row="${sid}"]`).scrollIntoViewIfNeeded();
-      await tap(alex, `[data-show-row="${sid}"]`);
+      await alex.page.locator(`[data-channel="${sid}"] [data-where]`).waitFor({ timeout: 60_000 });
+      await tap(alex, `[data-channel="${sid}"] [data-where]`);
       all = await dialog(alex);
       check(/3 of you watch it · 5 of 13 episodes out/.test(all), "who's on Survivor: 3 of you watch it · 5 of 13 episodes out", all.slice(0, 160));
       await alex.shot("who");

@@ -16,35 +16,21 @@ const EPISODES = Array.from({ length: 8 }, (_, i) => ({ number: i + 1, airAt: at
 const msg = (user, when, type = "message") => ({ user_id: user, type, created_at: new Date(when).toISOString() });
 
 test("nothing is folded when you've seen everything that has aired, or see results straight away", () => {
-  assert.equal(foldFor(EPISODES, 5, null, NOW), null);
-  assert.equal(foldFor(EPISODES, 7, null, NOW), null, "ahead of the schedule");
-  assert.equal(foldFor(EPISODES, Infinity, null, NOW), null);
-  assert.equal(foldFor([{ number: 1, airAt: null }], 0, null, NOW), null, "no air times: nothing to fold by");
+  assert.equal(foldFor(EPISODES, 5, NOW), null);
+  assert.equal(foldFor(EPISODES, 7, NOW), null, "ahead of the schedule");
+  assert.equal(foldFor(EPISODES, Infinity, NOW), null);
+  assert.equal(foldFor([{ number: 1, airAt: null }], 0, NOW), null, "no air times: nothing to fold by");
 });
 
 test("behind: others' messages from the first unseen episode's airtime on are folded; yours and reveal lines show", () => {
-  const fold = foldFor(EPISODES, 3, null, NOW);
+  const fold = foldFor(EPISODES, 3, NOW);
   assert.deepEqual(fold, { episode: 4, latest: 5, from: at(4), mark: 3 });
   assert.equal(isFolded(msg("riley", Date.parse(at(4)) - 60_000), fold, "sam"), false, "before episode 4 aired");
   assert.equal(isFolded(msg("riley", Date.parse(at(4)) + 60_000), fold, "sam"), true, "while it was on");
   assert.equal(isFolded(msg("riley", NOW), fold, "sam"), true, "since");
   assert.equal(isFolded(msg("sam", NOW), fold, "sam"), false, "your own");
   assert.equal(isFolded(msg("riley", NOW, "reveal"), fold, "sam"), false, "a reveal line");
-  assert.equal(foldFor(EPISODES, 0, null, NOW).episode, 1, "nothing seen: folded from the premiere");
-});
-
-test("Show them unfolds through the latest aired episode; what's said once the next airs folds again", () => {
-  const unfolded = foldFor(EPISODES, 3, 5, NOW);
-  assert.deepEqual(unfolded, { episode: 4, latest: 5, from: at(6), mark: 5 });
-  assert.equal(isFolded(msg("riley", NOW), unfolded, "sam"), false, "today's message shows");
-  // A week later episode 6 has aired: the same tap doesn't reach it.
-  const later = NOW + 7 * DAY;
-  const fold = foldFor(EPISODES, 3, 5, later);
-  assert.equal(fold.latest, 6);
-  assert.equal(isFolded(msg("riley", Date.parse(at(6)) + 60_000), fold, "sam"), true, "said during episode 6");
-  assert.equal(isFolded(msg("riley", Date.parse(at(5)) + 60_000), fold, "sam"), false, "said during episode 5");
-  assert.deepEqual(foldFor(EPISODES, 3, 2, NOW), { episode: 4, latest: 5, from: at(4), mark: 3 }, "an older unfold doesn't reach episode 4");
-  assert.equal(foldFor(EPISODES.slice(0, 5), 3, 5, NOW).from, null, "unfolded through the last episode: nothing folds again");
+  assert.equal(foldFor(EPISODES, 0, NOW).episode, 1, "nothing seen: folded from the premiere");
 });
 
 // A streaming season: all 8 dropped ten days ago.
@@ -53,7 +39,7 @@ const BINGE = Array.from({ length: 8 }, (_, i) => ({ number: i + 1, airAt: DROP 
 const said = (user, seen, when = NOW - DAY) => ({ ...msg(user, when), author_seen: seen });
 
 test("by progress: someone else's message is folded while its author had seen more than you", () => {
-  const fold = foldFor(BINGE, 3, null, NOW);
+  const fold = foldFor(BINGE, 3, NOW);
   assert.deepEqual(fold, { episode: 4, latest: 8, from: DROP, mark: 3 });
   assert.equal(isFolded(said("riley", 6), fold, "alex"), true, "riley was on 6 when she wrote");
   assert.equal(isFolded(said("jordan", 3), fold, "alex"), false, "jordan was where alex is");
@@ -63,19 +49,9 @@ test("by progress: someone else's message is folded while its author had seen mo
   assert.equal(isFolded(msg("riley", NOW - DAY), fold, "alex"), true, "no mark (from before): the airtime fold, everything since the drop");
   assert.equal(isFolded({ ...msg("riley", NOW - DAY), author_seen: null }, fold, "alex"), true, "a null mark: the same");
   assert.equal(isFolded(msg("riley", NOW - 11 * DAY), fold, "alex"), false, "said before the drop");
-  assert.equal(isFolded(said("riley", 6), foldFor(BINGE, 6, null, NOW), "alex"), false, "once alex is on 6 it shows");
-  assert.equal(foldFor(BINGE, 8, null, NOW), null, "finished: nothing folds");
-  assert.equal(foldFor(BINGE, Infinity, null, NOW), null, "spoiler protection off: nothing folds");
-});
-
-test("by progress: Show them unfolds through the latest; an older unfold only through itself", () => {
-  const all = foldFor(BINGE, 3, 8, NOW);
-  assert.equal(all.mark, 8);
-  assert.equal(isFolded(said("jordan", 8), all, "alex"), false, "unfolded through the last: everything shows");
-  assert.equal(all.from, null, "and nothing by airtime either");
-  const some = foldFor(BINGE, 3, 5, NOW);
-  assert.equal(isFolded(said("riley", 5), some, "alex"), false);
-  assert.equal(isFolded(said("riley", 6), some, "alex"), true, "past the unfold");
+  assert.equal(isFolded(said("riley", 6), foldFor(BINGE, 6, NOW), "alex"), false, "once alex is on 6 it shows");
+  assert.equal(foldFor(BINGE, 8, NOW), null, "finished: nothing folds");
+  assert.equal(foldFor(BINGE, Infinity, NOW), null, "spoiler protection off: nothing folds");
 });
 
 test("a message keeps its author's mark only on a season watched at its own pace, a finale's week aside", () => {

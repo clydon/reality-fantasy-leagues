@@ -545,6 +545,10 @@ const check = (ok, what, got) => {
       ["mark its Chat read", "POST", `${S}/chat/read?${C}`, { at: new Date().toISOString() }],
       ["change a line of theirs", "PATCH", `${S}/chat/${w.said.chat.message.id}?${C}`, { text: "zt" }],
       ["put an emoji on one", "POST", `${S}/chat/${w.said.chat.message.id}/react?${C}`, { emoji: "🔥" }],
+      ["say something to the couch", "POST", `/api/couches/${couch}/chat`, { text: "zt let me in", hold: null }],
+      ["mark the couch's Chat read", "POST", `/api/couches/${couch}/chat/read`, {}],
+      ["change a line said to the couch", "PATCH", `/api/couches/${couch}/chat/${w.said.couch.message.id}`, { text: "zt" }],
+      ["put an emoji on it", "POST", `/api/couches/${couch}/chat/${w.said.couch.message.id}/react`, { emoji: "🔥" }],
       ["say something on an episode's page", "POST", `${S}/talk/5?${C}`, { text: "zt let me in" }],
       ["say something in its watch along", "POST", `${S}/watch/5?${C}`, { at: 60000, kind: "text", text: "zt let me in" }],
       ["start a session of it", "POST", `${S}/watch/5/session?${C}`, { mode: "watching", at: 0, running: true }],
@@ -592,6 +596,8 @@ const check = (ok, what, got) => {
     const nobody = (got, what) => check(!got.to("theo").some((p) => !his(p)), `${what}: nothing on his phone`, got.to("theo"));
     for (const [what, say] of [
       ["a line in Chat", () => riley("POST", `${S}/chat?${C}`, { text: "zqxpush the vote" })],
+      ["a line to the couch, for everybody now", () => riley("POST", `/api/couches/${couch}/chat`, { text: "zqxpush dinner at seven", hold: null })],
+      ["a line to the couch that waits for his game's show", () => riley("POST", `/api/couches/${couch}/chat`, { text: "zqxpush did you see", hold: season })],
       ["a line on an episode's page", () => riley("POST", `${S}/talk/5?${C}`, { text: "zqxpush on Five" })],
     ]) {
       const got = await pushed(say);

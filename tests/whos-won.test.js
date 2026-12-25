@@ -167,7 +167,6 @@ test("what the page says: all of them, level, the only one, you not in any", () 
   const all = wonFrom([game("a", "s51", ["ann", "bo", "cy"]), game("b", "s50", ["ann", "bo"]), game("c", "s49", ["ann", "cy"])], people);
   assert.equal(W.headOf(all, me(all)).head, "You’ve won all 3 games");
   assert.deepEqual(W.headOf(all, me(all, "bo")), { top: [me(all)], head: "Ann has won all 3 games", line: "You’ve won none." });
-  assert.equal(W.doorLine(all, me(all, "bo")), "Ann has won all 3 games");
   const level = wonFrom([game("a", "s51", ["ann", "bo"]), game("b", "s50", ["bo", "ann"])], people);
   assert.deepEqual(W.headOf(level, me(level)), { top: [me(level), me(level, "bo")], head: "You’re level", line: "1 each, of 2 games." });
   assert.equal(W.doorOf(level, me(level)), "You and Bo, 1 each of 2");
@@ -175,7 +174,7 @@ test("what the page says: all of them, level, the only one, you not in any", () 
   assert.deepEqual(W.headOf(one, me(one)), { top: [me(one, "bo")], head: "Bo won Couch Cup", line: "It’s the only one finished." });
   assert.equal(W.doorOf(one, me(one)), "Bo");
   const most = wonFrom([game("a", "s51", ["bo", "ann", "cy"]), game("b", "s50", ["bo", "ann"]), game("c", "s49", ["ann", "cy"])], people);
-  assert.equal(W.doorLine(most, me(most)), "Bo has won the most, 2 of 3");
+  assert.equal(W.doorOf(most, me(most)), "Bo, 2 of 3");
   assert.equal(W.headOf(most, -1).line, "2 of 3 games. You haven’t finished one.");
 });
 

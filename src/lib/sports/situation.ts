@@ -1,8 +1,8 @@
-// Where a game stands now, from ESPN's summary (docs/PLAN-sports-couch.md A1, the hub's scores strip): the score, the period and
+// Where a game stands now, from ESPN's summary (docs/PLAN-sports-couch.md A1): the score, the period and
 // clock, and football's possession and down and distance (the header's `competitors[].possession`, the current drive's last play's
 // `end.shortDownDistanceText`: the next snap's). It's the game's now, for someone shown it live (sports live, not hiding scores,
 // not watching it as if live): never anyone's own clock. Baseball's bases and outs, hockey's power play and soccer's red cards
-// come as each sport's season starts (A1b). Pure: the live read (live.ts), the strip's small route (/api/sports/now) and the
+// come as each sport's season starts (A1b). Pure: the live read (live.ts), its small route (/api/sports/now) and the
 // tests (tests/sports-situation.test.js, on the recorded Patriots–Lions game) share it.
 import { idOf, num, str, type EspnSummary } from "./sport";
 

@@ -125,8 +125,11 @@ const movingUnder = (r) => r.some((x, i) => i && x.over && r[i - 1].y != null &&
   // From Home, under the bumper.
   await a.page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("gys-tonight-look:")).forEach((k) => localStorage.removeItem(k)));
   await a.page.goto(`${BASE}/home`, { waitUntil: "domcontentloaded" });
-  // By the show's name: the middle of Home's card is its games' rows (lane 7 part 13), each the way into its own game.
-  const card = a.page.locator(`[data-upnext]:has([data-art="${WORLD.seasonId}"]) [data-upnext-open], a:has([data-art="${WORLD.seasonId}"])`).first();
+  // By Go to show, under its name, once Home is on it.
+  const tile = a.page.locator(`[data-tile="${WORLD.seasonId}"]`);
+  await tile.waitFor({ timeout: 60000 });
+  if (!(await a.page.locator(`[data-tile="${WORLD.seasonId}"][aria-current]`).count())) await tile.click();
+  const card = a.page.locator(`[data-door="${WORLD.seasonId}"] a`).first();
   await card.waitFor({ timeout: 60000 });
   await a.page.waitForTimeout(1500);
   await card.click();

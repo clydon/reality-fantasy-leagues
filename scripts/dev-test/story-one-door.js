@@ -44,7 +44,7 @@ const PHONE = "http://127.0.0.1:9/zt-one-door";
     await page.waitForTimeout(700);
   };
   const FRAMES = {
-    home: async () => (await go("/home"), await page.locator("[data-edit-shows]").waitFor({ timeout: 30000 }), await page.waitForTimeout(1500)),
+    home: async () => (await go("/home"), await page.locator("[data-channels]").waitFor({ timeout: 30000 }), await page.waitForTimeout(1500)),
     you: () => go("/settings"),
     "you-end": async () => (await go("/settings"), await page.evaluate(() => scrollTo(0, 9999)), await page.waitForTimeout(400)),
     record: () => go("/settings?page=record"),
@@ -75,11 +75,6 @@ const PHONE = "http://127.0.0.1:9/zt-one-door";
       await tap('[data-rows="shows"] [data-row] >> nth=2');
       await page.waitForTimeout(6500);
     },
-    channels: async () => {
-      await pool.query("UPDATE user_settings SET hub = 'channels' WHERE user_id = $1", [world.users.alex]);
-      await go("/home");
-      await page.waitForTimeout(1500);
-    },
   };
   try {
     for (const [name, make] of Object.entries(FRAMES)) {
@@ -95,7 +90,6 @@ const PHONE = "http://127.0.0.1:9/zt-one-door";
         await pool.query("DELETE FROM push_subscriptions WHERE endpoint = $1", [PHONE]);
         await pool.query("DELETE FROM notification_prefs WHERE user_id = $1", [world.users.alex]);
       }
-      if (name === "channels") await pool.query("UPDATE user_settings SET hub = 'today' WHERE user_id = $1", [world.users.alex]);
     }
     if (FILMS) {
       await go("/settings");

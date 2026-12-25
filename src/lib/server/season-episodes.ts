@@ -580,8 +580,8 @@ function lacksEpisode(h: GameHere, n: number): boolean {
 /**
  * Reveals episode `n` in every game you play on this season, then returns its beats from `couchId`'s games. An
  * episode you've already revealed comes back as it is now (again: true): its final scores, after an early reveal.
- * `replay` (the first-time tour's, docs/PLAN-first-time-tour.md version 2) only plays one you've revealed: nothing is
- * written (no league's mark, no early night), and one you haven't is refused.
+ * `replay` (Replay the reveal) only plays one you've revealed: nothing is written (no league's mark, no early night), and
+ * one you haven't is refused.
  */
 export async function revealSeason(user: SessionUser, seasonId: string, couchId: string | null, n: number, { replay = false }: { replay?: boolean } = {}): Promise<SeasonReveal> {
   // Where you are is yours, not a couch's (show_follows): the reveal moves every league of yours on the season, on

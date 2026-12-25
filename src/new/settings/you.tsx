@@ -2,16 +2,14 @@
 
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { CircleHelp, GalleryHorizontalEnd, KeyRound, LogOut, MessagesSquare, Pencil, ShieldCheck, Sofa, Tv, UserPlus, Users } from "lucide-react";
+import { CircleHelp, KeyRound, LogOut, MessagesSquare, Pencil, ShieldCheck, Sofa, Tv, UserPlus, Users } from "lucide-react";
 import { logOutTo } from "@/lib/auth-client";
-import { keptAs } from "@/lib/hub/whose";
 import { SHARE_DEFAULT } from "@/lib/sharing";
-import { profileApi, useAfterHub, useAfterProfile, useCouchHub, useCurrentCouch, useHome, useNewHome, useProfile, type CouchHub } from "../data";
+import { profileApi, useAfterProfile, useCouchHub, useCurrentCouch, useHome, useProfile, type CouchHub } from "../data";
 import { openCouchSheet } from "../couch/couch-sheets";
 import { useDesk, type Inbox } from "../desk/data";
 import { BackToAdminRow } from "../desk/view-as";
 import { ordinal } from "../games";
-import { useNav } from "../nav";
 import { paths } from "../routes";
 import { useMe } from "../session";
 import { Avatar, PageHeader, useNow } from "../ui/bars";
@@ -42,7 +40,6 @@ import { WhosWon } from "../won/page";
 
 export function YouScreen() {
   const me = useMe();
-  const nav = useNav();
   // `?page=phones`, a page of its own before this one: Account, where they are now.
   const phones = useSearchParams().get("page") === "phones";
   const { data: home } = useHome();
@@ -169,7 +166,7 @@ export function YouScreen() {
             <ValueRow data="couch" icon={Sofa} title="Start or join a couch" onClick={() => openCouchSheet({ kind: "switch" })} />
           ) : (
             <>
-              {/* One couch is Your couch; on more, each by its name, opening its own sheet whichever Home shows. */}
+              {/* One couch is Your couch; on more, each by its name, opening its own sheet. */}
               {couches.length > 1 ? (
                 couches.map((c) => <ValueRow key={c.id} data={`couch-${c.id}`} icon={Sofa} title={c.name} value={`${c.members.length} ${c.members.length === 1 ? "person" : "people"}`} onClick={() => openCouchSheet({ kind: "details", couchId: c.id })} />)
               ) : (
@@ -182,7 +179,6 @@ export function YouScreen() {
         </Rows>
 
         <Rows data="app">
-          <NewHub />
           <ValueRow data="account" icon={KeyRound} title="Account" value={p ? (p.account.username ?? "Google") : "…"} onClick={() => page.account.show()} />
           <ValueRow data="reddit" icon={MessagesSquare} title="Reddit comments" value={!p ? "…" : p.redditNamesHidden ? "Names covered" : p.redditSwearing ? "Swearing shows" : "No swearing"} onClick={() => page.watch.show()} />
           <ValueRow data="help" icon={CircleHelp} title="Help" onClick={() => page.help.show()} />
@@ -215,7 +211,7 @@ export function YouScreen() {
       <ShowsPage page={page.shows} home={home} p={p} />
       <AccountPage page={phones ? { ...page.account, open: true } : page.account} p={p} onEdit={() => setEdit(true)} />
       <RedditPage page={page.watch} p={p} save={save} />
-      <HelpPage page={page.help} onTour={() => nav.back(paths.home)} />
+      <HelpPage page={page.help} />
       {home && <WhosWon hub={hub} couchId={couch?.id ?? null} me={me.id} on="you" />}
 
       <ProfileSheet open={edit} onOpenChange={setEdit} />
@@ -259,24 +255,4 @@ function Did({ hub, me, onOpen }: { hub: CouchHub | undefined; me: string; onOpe
       </span>
     </button>
   );
-}
-
-/** The new Home (docs/PLAN-hub.md, "Everybody's Home"): everybody has it, and this is the way back to the older one, for the one release more that has both. */
-function NewHub() {
-  const home = useHome().data;
-  const on = useNewHome();
-  const afterHub = useAfterHub();
-  const pick = async (next: boolean, undo = true) => {
-    afterHub(next);
-    try {
-      await profileApi.save({ hub: keptAs(next) });
-      // Again, once it's saved: a home read that was on its way when it was tapped has come back since with the one before.
-      afterHub(next, true);
-      toast(next ? "Home shows one show at a time" : "Home is back as it was", undo ? { undo: () => pick(!next, false) } : {});
-    } catch (e) {
-      afterHub(!next);
-      toast.quiet((e as Error).message);
-    }
-  };
-  return <ToggleRow data="hub" icon={GalleryHorizontalEnd} title="The new Home" line={on ? "Turn it off to get the old one back" : "You have the old one"} on={on} disabled={!home} onChange={(next) => void pick(next)} />;
 }

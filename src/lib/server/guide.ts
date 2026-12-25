@@ -3,10 +3,10 @@ import { pool, HttpError } from "./db";
 import { LEAGUE_SEASON_JOIN } from "./league-season";
 import { DEFAULT_RUNTIME_MIN, type SeasonSchedule } from "./schedule";
 
-// The TV guide, the server's half (docs/PLAN-new-design.md step 11 part 1): what the home read sends for each show's
-// guide (its episodes around this week: when each starts and how long it runs, never a title), and Hide from guide
-// (db/migrations/0125 guide_hidden). The layout (days, the Now line, Same time, drops) is the pure src/lib/game/guide.ts,
-// in the browser, because the days are the viewer's own.
+// Home's week, the server's half (docs/PLAN-new-design.md step 11 part 1): what the home read sends of each show for it (its
+// episodes around this week: when each starts and how long it runs, never a title), and what somebody hid from it while it was
+// a TV guide (db/migrations/0125 guide_hidden: still left out, and Home's day brings it back). The layout (days, drops, planned
+// nights) is the pure src/lib/game/guide.ts, in the browser, because the days are the viewer's own.
 
 export interface WeekEpisode {
   number: number;
@@ -18,7 +18,7 @@ export interface WeekEpisode {
 const BACK_MS = 26 * 3600 * 1000;
 const AHEAD_MS = 8 * 24 * 3600 * 1000;
 
-/** A season's episodes the guide could show this week, wherever the viewer is. */
+/** A season's episodes Home's week could show, wherever the viewer is. */
 export function weekOf(schedule: SeasonSchedule | undefined, now = new Date()): WeekEpisode[] {
   const from = now.getTime() - BACK_MS;
   const to = now.getTime() + AHEAD_MS;

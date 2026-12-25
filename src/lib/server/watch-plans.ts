@@ -15,8 +15,8 @@ import { seasonTail } from "@/lib/game/season-name.js";
 // db/migrations/0127): someone on a couch plans a watch along for an episode, the live airing or a shared start at a time
 // they pick, and invites people on the couch. Each says I'm in or Can't make it (anyone else on the couch can join it too),
 // and whoever planned it can call it off (with Undo). The invited get one push (in their own time zone), and a night called off
-// tells them once its Undo has passed (step 15 part 2); the hub's feed has a line; the guide tags the
-// airing or shows the night as a card of its own (the pure src/lib/game/guide.ts). Its watch along, one clock for everyone in it,
+// tells them once its Undo has passed (step 15 part 2); the hub's feed has a line; Home's week puts it on
+// the airing's card or shows the night as a card of its own (the pure src/lib/game/guide.ts). Its watch along, one clock for everyone in it,
 // is step 13 part 3's (watch-along.ts togetherRead/togetherWrite): opening it says you're in.
 //
 //   GET  /api/seasons/[id]/plans?couch=   what can be planned: the episodes, who's on the couch, the plans already made
@@ -203,7 +203,7 @@ async function plansOf(viewerId: string, rows: PlanRow[], now: Date, known: Know
   return out.sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
 }
 
-/** The plans still to come on these couches (the home read: the guide, a show's Tonight). */
+/** The plans still to come on these couches (the home read: Home's week, a show's Tonight). */
 export async function plansFor(viewerId: string, couchIds: string[], now = new Date(), known: Known = {}): Promise<WatchPlan[]> {
   if (!couchIds.length) return [];
   // A live airing's time follows the schedule, so a few days' slack before the stored time.
@@ -488,20 +488,3 @@ async function answered(user: SessionUser, planId: string, now: Date): Promise<P
   return { plan, plans };
 }
 
-/** The couch's plans lately, for the hub's feed: who planned what and when it is (not called off). */
-export async function plansLately(couchId: string, now = new Date()): Promise<{ id: string; userId: string | null; at: string; seasonId: string; episode: number; how: PlanHow; startsAt: string; going: number }[]> {
-  const rows = await planRows("p.couch_id = $1 AND p.cancelled_at IS NULL AND p.created_at > now() - interval '60 days'", [couchId]);
-  if (!rows.length) return [];
-  const schedules = await seasonSchedules([...new Set(rows.map((r) => r.season_id))], now);
-  // (Nobody asked to it: a mark or two of I'm in, which is told to nobody.)
-  return rows.filter((r) => r.people.some((p) => p.invited)).map((r) => ({
-    id: r.id,
-    userId: r.created_by,
-    at: new Date(r.created_at).toISOString(),
-    seasonId: r.season_id,
-    episode: r.episode,
-    how: r.how,
-    startsAt: new Date(planTimes(r.how, r.episode, new Date(r.starts_at), schedules.get(r.season_id)).at).toISOString(),
-    going: r.people.filter((p) => p.answer === "in").length,
-  }));
-}

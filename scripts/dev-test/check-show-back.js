@@ -82,9 +82,9 @@ function check(ok, what, detail = "") {
     const s = await session("off");
     const { page, BASE, at, settle, nightLine, tab, pageBack } = s;
     await page.goto(`${BASE}/home`, { waitUntil: "networkidle" });
-    await page.locator("[data-upnext] [data-upnext-open]").waitFor({ timeout: 30_000 });
+    await page.locator("[data-door] a").waitFor({ timeout: 30_000 });
     const hub = await at();
-    await page.locator("[data-upnext] [data-upnext-open]").click();
+    await page.locator("[data-door] a").click();
     await settle(tonight);
     const show = await at();
     check(show.index === hub.index + 1, "the hub, then the show: one entry on top", JSON.stringify({ hub, show }));
@@ -127,7 +127,7 @@ function check(ok, what, detail = "") {
     check((await at()).index === hub.index, "Home after the jump: the hub you came from, nothing added on top", JSON.stringify({ now: await at(), hub }));
 
     // ---- Tonight › "Ep 5 in full": the page's own back ----
-    await page.locator("[data-upnext] [data-upnext-open]").click();
+    await page.locator("[data-door] a").click();
     await settle(tonight);
     const again = await at();
     const what = nightLine();
@@ -211,9 +211,9 @@ function check(ok, what, detail = "") {
     // ---- with motion on: Home runs the Tune in's reverse, to the hub you came from ----
     const m = await session("on");
     await m.page.goto(`${m.BASE}/home`, { waitUntil: "networkidle" });
-    await m.page.locator("[data-upnext] [data-upnext-open]").waitFor({ timeout: 30_000 });
+    await m.page.locator("[data-door] a").waitFor({ timeout: 30_000 });
     const mHub = await m.at();
-    await m.page.locator("[data-upnext] [data-upnext-open]").click();
+    await m.page.locator("[data-door] a").click();
     await m.settle(tonight);
     await m.nightLine().waitFor({ timeout: 30_000 });
     await m.nightLine().click();

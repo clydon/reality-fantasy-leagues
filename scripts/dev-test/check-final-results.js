@@ -21,7 +21,7 @@ require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path_ = require("path");
 const { Pool } = require("pg");
-const { open, api } = require("./browser");
+const { onScreen, open, api } = require("./browser");
 const fixture = require("./new-fixture");
 const { loadSeasons } = require("../../db/season-clock.js");
 const { finalResults } = require("../../db/reminders.js");
@@ -102,13 +102,19 @@ function fullAnswer(prompt) {
     check(r.status === 200 && r.body.stage === "early" && r.body.finalAt === finalAt.toISOString(), "alex reveals Episode 6 early; the reveal knows its final time", JSON.stringify({ stage: r.body.stage, finalAt: r.body.finalAt }));
 
     const b = await open({ user: fixture.username("jordan"), pass: fixture.PASSWORD, width, motion: "off" });
+    onScreen(b.page);
     close = b.close;
     const { page, BASE, errors } = b;
     const shot = (name) => shots && page.screenshot({ path: path_.join(shots, `${name}.png`) });
     await page.goto(`${BASE}/home`, { waitUntil: "load" });
-    await page.locator("[data-upnext=reveal]").waitFor({ timeout: 30000 });
-    const status = await page.locator("[data-upnext=reveal]").innerText();
-    check(/Watch Ep(isode)? 6/i.test(status) && /Early results wait until you've seen it/i.test(status), "jordan's hub: Watch Episode 6, its early results waiting", status.slice(0, 300));
+    const door = page.locator("[data-act=watch]");
+    await door.waitFor({ timeout: 30000 });
+    const status = await door.innerText();
+    // (Its short words when there's a move after them too: "Results after, then 1 move", lib/hub/channels.ts watchOne.)
+    const AFTER = /(Your results open|Results) after/i;
+    check(/Watch Ep(isode)? 6/i.test(status) && AFTER.test(status), "jordan's Home: Watch Episode 6, and that the results open after it", status.slice(0, 300));
+    const all = () => page.locator("[data-hub]").innerText();
+    check((await page.locator('[data-channel] [data-seen="reveal"]').count()) === 1 && !(await all()).includes(OUT6), "with I've seen it beside it, and no names");
     await shot("hub-early");
     await page.goto(`${BASE}/show/${sid}/tonight`, { waitUntil: "load" });
     await page.locator("[data-seen-it='6']").waitFor({ timeout: 30000 });
@@ -133,13 +139,12 @@ function fullAnswer(prompt) {
     await wait(4000);
     const early = await pool.query("SELECT count(*)::int AS n FROM notifications WHERE key = $1", [F]);
     check(early.rows[0].n === 0, "nobody is told the final results are in yet", `${early.rows[0].n} final notices`);
-    // Home keeps its last answer for a minute (data.ts useHome): opened again until that's passed.
-    for (let i = 0; i < 9; i++) {
-      await page.goto(`${BASE}/home`, { waitUntil: "load" });
-      if (await page.waitForFunction(() => /^(?!.*early).*Results wait until you've seen it/i.test(document.querySelector("[data-upnext=reveal]")?.textContent || ""), null, { timeout: 10000 }).then(() => true, () => false)) break;
-    }
-    const now6 = await page.locator("[data-upnext]").first().innerText();
-    check(/Results wait until you've seen it/i.test(now6) && !/early|final results by/i.test(now6), "jordan's hub now: its results, early no more", now6);
+    await page.goto(`${BASE}/home`, { waitUntil: "load" });
+    await door.waitFor({ timeout: 30000 });
+    // (Home keeps its last answer for a minute, data.ts useHome: read again before it's asked what it says now.)
+    await page.waitForTimeout(3000);
+    const now6 = await door.innerText();
+    check(/Watch Ep(isode)? 6/i.test(now6) && AFTER.test(now6) && !(await all()).includes(OUT6), "jordan's Home now: the same, and still no names", now6);
 
     // ---------- at their time: the hourly job ----------
     const [season] = await loadSeasons(pool, "ss.id = $1", [sid]);
@@ -158,6 +163,7 @@ function fullAnswer(prompt) {
 
     // ---------- the reveal again ----------
     const a = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width, motion: "off" });
+    onScreen(a.page);
     const ap = a.page;
     await ap.goto(`${BASE}/show/${sid}/tonight`, { waitUntil: "load" });
     await ap.locator("[data-morning='6']").waitFor({ timeout: 30000 });
@@ -179,6 +185,7 @@ function fullAnswer(prompt) {
     await wait(1500);
     check((await overlay.getAttribute("aria-hidden")) !== "false", "it never opens by itself (a reload)");
     const rr = await open({ user: fixture.username("riley"), pass: fixture.PASSWORD, width, motion: "off" });
+    onScreen(rr.page);
     await rr.page.goto(`${BASE}${of("riley").link}`, { waitUntil: "load" });
     // A link asks first, as every way to a reveal does (check-reveal-asks.js).
     await rr.page.locator("[data-watched-yes]").click({ timeout: 30000 });
