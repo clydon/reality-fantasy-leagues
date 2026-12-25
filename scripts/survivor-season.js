@@ -177,7 +177,7 @@ async function build(file, n, { make, photo, gaps = null, show = SHOWS.survivor 
   const of = sourceShow(show);
   const from = of.before && n <= of.before ? { id: "wikipedia", silent: WikiTables.SILENT, url: urlsOf(["wikipedia"], n, show)[0] } : null;
   const rows = from ? WikiTables.tablesFrom(ps.wikipedia, { version: of.version, season: n, vs: SurvivoR.vsOf(of, n) }) : await tables();
-  const s = S.datedBy(S.seasonOf(rows, n, file.season.episodes, of, from), ps);
+  const s = S.byStints(S.datedBy(S.seasonOf(rows, n, file.season.episodes, of, from), ps));
   const shape = S.shapeOf(s, ps);
   const f = structuredClone(file);
   if (show.tmdb) {
@@ -209,12 +209,18 @@ async function build(file, n, { make, photo, gaps = null, show = SHOWS.survivor 
       const { asked, back } = inOldWords(askedNow, f.season.rules.blocks);
       for (const c of asked.checklist) types.set(c.key, c.type);
       const night = s.nights.find((x) => x.n === ep);
-      const got = S.episodeOf(s, ep, ps, asked, asked.people);
+      // A season that brings people back asks about everybody to the end: whoever's out, and stays out, has nothing to be said of them.
+      const stint = (name) => (s.stints?.has(name) ? S.nightFor(s.stints.get(name), ep) : null);
+      const there = s.stints ? asked.people.filter((name) => (stint(name) ? stint(name).was || stint(name).back : S.stillIn(s, ep).includes(name))) : asked.people;
+      const got = S.episodeOf(s, ep, ps, asked, there);
       const people = {};
-      for (const name of asked.people) {
+      for (const name of there) {
         const mine = { ...(got.people[name] || {}) };
         const unsure = new Set(got.unsure[name] || []);
-        for (const h of got.how.filter((x) => x.name === name)) {
+        const night = stint(name);
+        const ways = Object.fromEntries(Object.entries({ CameBack: night?.back, WonWayBack: night?.won, SentHomeAgain: night?.again, OutForGood: false }).map(([k, v]) => [`wayBack${k}`, v ? "yes" : "no"]).filter(([k]) => types.has(k)));
+        for (const k of Object.keys(ways)) unsure.delete(k);
+        for (const h of got.how.filter((x) => x.name === name && !(x.key in ways))) {
           const { hit, no } = ["none", "split"].includes(h.how) ? gapsFor(gaps, h.key, ep, name) : {};
           const counted = ["integer", "number"].includes(types.get(h.key));
           const value = no ? (counted ? 0 : "no") : !hit ? undefined : hit.value === undefined ? (counted ? hit.count || 1 : "yes") : counted ? Number(hit.value) : hit.value;
@@ -224,9 +230,11 @@ async function build(file, n, { make, photo, gaps = null, show = SHOWS.survivor 
             how.push({ n: ep, name, key: h.key, how: "reader", by: ["reader"], yes: !!hit });
           } else how.push({ n: ep, ...h, yes: ![undefined, null, "no", 0].includes(mine[h.key]) });
         }
-        people[name] = { ...mine, sources: urlsOf(got.sources, n, show), confidence: "high" };
+        people[name] = { ...mine, ...ways, sources: urlsOf(got.sources, n, show), confidence: "high" };
         if (unsure.size) (people[name].__unsure = [...unsure]);
       }
+      // Out of the place they waited for good: the one thing to say of somebody who isn't in the game.
+      if (types.has("wayBackOutForGood")) for (const name of asked.people.filter((x) => stint(x)?.over)) people[name] = { ...(people[name] ?? {}), wayBackOutForGood: "yes", sources: people[name]?.sources ?? urlsOf(["survivoR"], n, show), confidence: "high" };
       const top = { ...got.episode, ...S.topOf(s, ep), summary: night && night.kind === "recap" ? "A clip show of the season so far: nothing new happened." : "Read by program from the sources named here." };
       const one = {
         episode: ep,

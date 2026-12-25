@@ -155,10 +155,17 @@ function shapeOf(s, pages = {}) {
     ...(s.from && s.from.silent.includes('individualChallengeFinish') ? { places: false } : {}),
     comesBack: [...stintsOf(s).values()].filter((x) => x.backs.length).length,
     given: moves.some((m) => ['Gave', 'Received'].includes(m.event)),
+    // Where whoever's voted out waits for a way back, and only where that's how the season is from its first weeks: one that springs it later on is a
+    // surprise, and its rules can't say it to somebody who isn't there yet (docs/SHOW-GAPS.md, row 26).
+    waits: waitsAt(boot),
   };
 }
 
 const WAITING = /redemption|edge of extinction/i;
+function waitsAt(boot) {
+  const there = boot.filter((b) => WAITING.test(b.game_status || ''));
+  return there.length && first(there.map((b) => b.episode)) <= 2 ? there[0].game_status : null;
+}
 /**
  * Who left and came back, council by council: Map(name → { outs: [episode], backs: [episode], forGood: episode | null }), only of those who did more
  * than leave once, or who waited somewhere for a way back. The data has everybody's standing at every council: in the game, or at the place the season
@@ -199,6 +206,41 @@ function stintsOf(s) {
   return out;
 }
 
+/**
+ * The season with everybody who left more than once, or waited somewhere, by their stints: a row of `castaways` an exit, each told on its own night (how
+ * each went is the vote's to say, but for the last, which is their row's own). `s.stints` comes with it, and stillIn, topOf and episodeOf go by it.
+ */
+function byStints(s) {
+  const stints = stintsOf(s);
+  if (![...stints.values()].some((x) => x.backs.length)) return s;
+  const { vote_history: votes } = s.tables;
+  const castaways = s.tables.castaways.flatMap((c) => {
+    const mine = stints.get(splitName(c));
+    if (!mine) return [c];
+    // Back in it and there at the end: their last night is the finale's, as anybody's who made it. `end`: that's how they finished, and nobody sent them home.
+    if (mine.outs.length === mine.backs.length) mine.outs.push(Math.max(mine.backs[mine.backs.length - 1], Number(c.episode) || 0));
+    mine.end = !!c.finalist || /sole survivor|runner-up/i.test(c.result || '');
+    return mine.outs.map((episode, i) => ({ ...c, episode, ...(i < mine.outs.length - 1 ? { result: votes.some((v) => v.voted_out_id === c.castaway_id && Number(v.episode) === episode) ? '1st voted out' : 'Left', jury: false, finalist: false } : {}) }));
+  });
+  return { ...s, stints, tables: { ...s.tables, castaways } };
+}
+/**
+ * One person's episode `n`: whether they're in it as it begins (`was`), come back in it (`won`: from where
+ * they waited, and not by changing places the night they went), go in it (`again`: sent home, and not the first time), and whether the place they wait has them no more (`over`).
+ * They go and come back by turns; in one night, whoever went into it out comes back before they can go.
+ */
+function nightFor(stint, n) {
+  const turns = [];
+  for (let i = 0; i < Math.max(stint.outs.length, stint.backs.length); i++) {
+    if (i < stint.outs.length) turns.push({ out: true, n: stint.outs[i] });
+    if (i < stint.backs.length) turns.push({ out: false, n: stint.backs[i] });
+  }
+  const before = turns.filter((t) => t.n < n);
+  const now = turns.filter((t) => t.n === n);
+  const was = !before.length || !before[before.length - 1].out;
+  return { was, back: now.some((t) => !t.out), out: now.some((t) => t.out), won: !was && now.some((t) => !t.out), again: now.some((t) => t.out) && stint.outs.indexOf(n) > 0 && !(stint.end && stint.outs.indexOf(n) === stint.outs.length - 1), over: stint.forGood === n, is: now.length ? !now[now.length - 1].out : was };
+}
+
 const NUMBERS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
 const inWords = (n) => NUMBERS[n] || String(n);
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -224,7 +266,8 @@ function rulesFor(shape, base) {
   b.premise = `${cap(inWords(h.cast))} castaways start in ${inWords(h.tribes)} tribes. Nearly every episode someone is voted out, until the people voted out late in the game, the jury, choose the Sole Survivor.`;
   b.cast.usualSize = h.cast;
   const merged = b.season.phases.find((p) => p.id === 'merged');
-  const together = !h.jury || !h.merge || h.jury.episode === h.merge.episode;
+  // (On the Edge everybody voted out is a juror in the end, and nobody's told so till then: the jury begins with the merge, as it's understood.)
+  const together = !h.jury || !h.merge || h.jury.episode === h.merge.episode || (/edge/i.test(h.waits || '') && h.jury.episode < h.merge.episode);
   if (h.merge) {
     merged.starts = { type: 'remaining', n: h.merge.left };
     merged.changes = together ? ['groupsEnd', 'juryStarts'] : ['groupsEnd'];
@@ -259,6 +302,11 @@ function rulesFor(shape, base) {
   const adv = b.twists.find((x) => x.id === 'advantages');
   if (adv && !h.advantages) Object.assign(adv, { name: 'Hidden immunity idols', oneIsCalled: 'an idol', summary: 'Found by looking for it. Played at Tribal Council to stay safe.' });
   else if (adv && !h.journeys) adv.summary = 'Found at camp or won along the way. Played at Tribal Council to stay safe or cancel votes.';
+  if (h.waits) {
+    const lost = /edge/i.test(h.waits) ? `Whoever is voted out can wait at the ${h.waits} for the chance to win a place back in the game.` : `Whoever is voted out goes to ${h.waits}. They face each other there, and whoever is left in the end comes back into the game.`;
+    b.twists.push({ id: 'wayBack', type: 'comeback', name: h.waits, summary: lost, who: 'peopleWhoLeft', how: 'winHeadToHead', place: h.waits });
+    b.premise = `${b.premise} Being voted out isn't always the end: ${/edge/i.test(h.waits) ? `the ${h.waits}` : h.waits} is a way back in.`;
+  }
   const has = new Set(b.customMoments.map((m) => m.id));
   b.customMoments = [
     ...b.customMoments.filter((m) => h.idols || m.id !== 'learnedOfAdvantage'),
@@ -275,7 +323,7 @@ function rulesFor(shape, base) {
 }
 
 /** Which episode each phase of `rulesFor` began in. */
-const startsOf = (h) => ({ ...(h.merge ? { merged: h.merge.episode } : {}), ...(h.jury && h.merge && h.jury.episode !== h.merge.episode ? { jury: h.jury.episode } : {}) });
+const startsOf = (h) => ({ ...(h.merge ? { merged: h.merge.episode } : {}), ...(h.jury && h.merge && h.jury.episode !== h.merge.episode && !(/edge/i.test(h.waits || '') && h.jury.episode < h.merge.episode) ? { jury: h.jury.episode } : {}) });
 
 const same = (a, b) => a === b || (a == null && b == null) || (typeof a === 'string' && typeof b === 'string' && a.toLowerCase() === b.toLowerCase());
 
@@ -329,7 +377,10 @@ function datedBy(s, pages) {
     return nights.length === 1 ? nights[0].n : null;
   };
   let moved = 0;
+  // Somebody who comes back, or waits to, has more nights than one, and a guide says only one of them.
+  const more = stintsOf(s);
   const castaways = s.tables.castaways.map((c) => {
+    if (more.has(splitName(c))) return c;
     const [a, b] = theirs.map((m) => m.get(splitName(c)));
     const n = a && a === b ? at(a) : null;
     if (!n || c.episode == null || n === c.episode || Math.abs(n - c.episode) > 1) return c;
@@ -340,7 +391,7 @@ function datedBy(s, pages) {
 }
 
 /** Who's still in as episode `n` begins, by name. */
-const stillIn = (s, n) => s.tables.castaways.filter((c) => c.episode != null && c.episode >= n).map(splitName);
+const stillIn = (s, n) => uniq(s.tables.castaways.map(splitName)).filter((name) => (s.stints && s.stints.has(name) ? nightFor(s.stints.get(name), n).was : s.tables.castaways.some((c) => splitName(c) === name && c.episode != null && c.episode >= n)));
 
 /**
  * One episode by all three: { people: { name: { key: value } }, unsure: { name: [key] }, how: [{ name, key, how, by }], episode }.
@@ -386,7 +437,15 @@ function episodeOf(s, n, pages, ctx, people = stillIn(s, n)) {
       if (got.how === 'split') not.push(key);
       else if (got.value != null) mine[key] = got.value;
     }
+    // Somebody with more nights than one: when they went, and came back, is their stints' to say.
+    const stint = s.stints && s.stints.get(name);
+    if (stint) {
+      const at = nightFor(stint, n);
+      mine.leftTheGame = at.out ? 'yes' : 'no';
+      if (at.out && !mine.exitMethod) mine.exitMethod = SurvivoR.exitFrom((s.tables.castaways.find((c) => splitName(c) === name && c.episode === n) || {}).result, ask.exitMethods);
+    }
     // How somebody left goes with whether they did.
+    if (stint) for (const k of ['leftTheGame', 'exitMethod']) if (not.includes(k)) not.splice(not.indexOf(k), 1);
     if (mine.leftTheGame !== 'yes') delete mine.exitMethod;
     // Gone by both wikis an episode from where the data has it: how is still the data's to say, once a season.
     else if (!mine.exitMethod) {
@@ -404,7 +463,8 @@ function episodeOf(s, n, pages, ctx, people = stillIn(s, n)) {
 function topOf(s, n) {
   const { boot_mapping: boot, advantage_movement: moves, advantage_details: kinds, castaways } = s.tables;
   const nameOf = new Map(castaways.map((c) => [c.castaway_id, splitName(c)]));
-  const left = new Set(castaways.filter((c) => c.episode != null && c.episode <= n).map((c) => c.castaway_id));
+  const gone = (c) => (s.stints && s.stints.has(splitName(c)) ? !nightFor(s.stints.get(splitName(c)), n).is : c.episode != null && c.episode <= n);
+  const left = new Set(castaways.filter(gone).map((c) => c.castaway_id));
   const stage = (ep, which) => {
     const rows = boot.filter((b) => b.episode === ep);
     if (!rows.length) return null;
@@ -418,7 +478,7 @@ function topOf(s, n) {
   const top = {};
   if (now) {
     const merged = isMerged(now);
-    const tribeOf = (rows) => new Map((rows || []).filter((b) => b.tribe && !/exile|mergatory/i.test(`${b.game_status} ${b.tribe_status} ${b.tribe}`)).map((b) => [b.castaway_id, b.tribe]));
+    const tribeOf = (rows) => new Map((rows || []).filter((b) => b.tribe && !/exile|mergatory|redemption|edge of extinction/i.test(`${b.game_status} ${b.tribe_status} ${b.tribe}`)).map((b) => [b.castaway_id, b.tribe]));
     const [here, then] = [tribeOf(now), tribeOf(was)];
     const changes = [];
     if (!was) changes.push({ kind: 'teams-formed', from: n, when: 'start', what: `The castaways start in ${inWords(uniq([...here.values()]).length)} tribes.`, sure: 'high' });
@@ -456,4 +516,4 @@ function topOf(s, n) {
   return top;
 }
 
-module.exports = { TABLES, seasonOf, nightsOf, castOf, shapeOf, rulesFor, startsOf, settle, outOrder, datedBy, stintsOf, stillIn, episodeOf, topOf, ADDED };
+module.exports = { TABLES, seasonOf, nightsOf, castOf, shapeOf, rulesFor, startsOf, settle, outOrder, datedBy, stintsOf, byStints, nightFor, stillIn, episodeOf, topOf, ADDED };

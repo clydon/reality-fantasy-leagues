@@ -69,7 +69,8 @@ test("an exit both wikis have a night later is that night's: a cliffhanger isn't
   assert.equal(S.datedBy(s, { wikipedia: guide({ 1: "Hal" }), "survivor-wiki": guide({ 1: "Hal" }) }).moved, 0);
 });
 
-test("who left and came back, council by council: from a place they wait, straight back in, or out for good", () => {
+/** The same season, with a place to wait and two who come back from it. */
+function comesBack() {
   const stand = (sog, i, game_status) => ({ ...VS, episode: epOf[sog], sog_id: sog, castaway_id: id(i), tribe: "None", tribe_status: "Redemption", game_status });
   const rows = [
     // Gus waits a council there and is gone from it; Fay waits one, wins her way back for the next and goes again at it.
@@ -79,7 +80,11 @@ test("who left and came back, council by council: from a place they wait, straig
     // Eli, voted out at the fourth, is back the very next council.
     stand(5, 4, "Returned"),
   ];
-  const back = S.seasonOf({ ...TABLES, boot_mapping: [...TABLES.boot_mapping, ...rows], vote_history: [...vote_history, vote(5, 0, 5, { voted_out_id: id(5) })] }, 60, LISTING);
+  return S.seasonOf({ ...TABLES, boot_mapping: [...TABLES.boot_mapping, ...rows], vote_history: [...vote_history, vote(5, 0, 5, { voted_out_id: id(5) })] }, 60, LISTING);
+}
+
+test("who left and came back, council by council: from a place they wait, straight back in, or out for good", () => {
+  const back = comesBack();
   const stints = S.stintsOf(back);
   assert.deepEqual([...stints.keys()].sort(), ["Eli Hall", "Fay Spire", "Gus Weir"]);
   assert.deepEqual(stints.get("Gus Weir"), { outs: [2], backs: [], forGood: 3 });
@@ -88,6 +93,58 @@ test("who left and came back, council by council: from a place they wait, straig
   // Two of them came back, so a season like it waits for rules that say so; the ordinary one has none.
   assert.equal(S.shapeOf(back).comesBack, 2);
   assert.equal(S.stintsOf(s).size, 0);
+});
+
+test("somebody who comes back is in it night by night: an exit each, on its own night, and out for good where they waited", () => {
+  const back = S.byStints(comesBack());
+  // An ordinary season is left as it was.
+  assert.equal(S.byStints(s), s);
+  const rows = (name) => back.tables.castaways.filter((c) => c.full_name === name).map((c) => [c.episode, c.result]);
+  assert.deepEqual(rows("Fay Spire"), [[3, "1st voted out"], [6, "3rd voted out"]]);
+  // Eli's back and there on the last night: that's when he's done.
+  assert.deepEqual(rows("Eli Hall").map(([n]) => n), [5, 6]);
+  assert.deepEqual([3, 4, 5, 6].map((n) => S.stillIn(back, n).includes("Fay Spire")), [true, false, false, false]);
+  const night = (name, n) => S.nightFor(back.stints.get(name), n);
+  assert.deepEqual(night("Fay Spire", 6), { was: false, back: true, out: true, won: true, again: true, over: false, is: false });
+  assert.deepEqual([night("Gus Weir", 3).over, night("Gus Weir", 3).was, night("Gus Weir", 2).was], [true, false, true]);
+  // Out and straight back the same night by changing places with somebody: back, and nothing won.
+  assert.deepEqual([S.nightFor({ outs: [1, 7], backs: [1], forGood: 8 }, 1)].map((x) => [x.was, x.out, x.back, x.won, x.is]), [[true, true, true, false, true]]);
+  // There at the end isn't sent home again.
+  assert.equal(S.nightFor({ outs: [3, 13], backs: [13], end: true }, 13).again, false);
+  // What an episode says of her: gone the first night, nothing while she waits, and gone again.
+  const said = (n) => S.episodeOf(back, n, {}, ctx, ["Fay Spire", "Ann Moat"]).people["Fay Spire"];
+  assert.deepEqual([3, 6].map((n) => [said(n).leftTheGame, said(n).exitMethod]), [["yes", "Voted Out"], ["yes", "Voted Out"]]);
+  assert.deepEqual(S.topOf(back, 5).formatState.groups.concat(S.topOf(back, 3).formatState.groups).flatMap((g) => g.members).includes("Gus Weir"), false);
+});
+
+test("a season with a way back says so in its rules where it was there from the first weeks, and says nothing where it was sprung", () => {
+  const h = S.shapeOf(s);
+  for (const [waits, place] of [["Redemption Island", /goes to Redemption Island/], ["Edge of Extinction", /wait at the Edge of Extinction/]]) {
+    const own = S.rulesFor({ ...h, waits }, blocks);
+    assert.deepEqual(blocksProblems(own), []);
+    assert.match(own.twists.find((t) => t.type === "comeback").summary, place);
+    const { data, problems } = compileRulebook(own, { aliases, reader: "research", phaseStarts: {} });
+    assert.deepEqual([problems, data.wayBack.place], [[], waits]);
+    assert.ok(["wayBackCameBack", "wayBackWonWayBack", "wayBackSentHomeAgain", "wayBackOutForGood"].every((k) => data.research.checklist.some((c) => c.key === k)));
+  }
+  // On the Edge everybody's a juror from the first night, which nobody's told: the jury begins with the merge.
+  const edge = { ...h, waits: "Edge of Extinction", jury: { episode: 1, size: 5 } };
+  assert.deepEqual([S.startsOf(edge), S.rulesFor(edge, blocks).season.phases.length], [{ merged: 5 }, 2]);
+  // The made-up one's place turns up in its third episode: a surprise, so its rules are the ordinary ones and the shape still counts who came back.
+  assert.deepEqual([S.shapeOf(comesBack()).waits, S.shapeOf(comesBack()).comesBack], [null, 2]);
+});
+
+test("the guide of a season with a way back is read where its heads are its own", () => {
+  const Wikis = require("../src/lib/game/sources/wiki-survivor.js");
+  const table = (head, rows) => `<table>${head.map((r) => `<tr>${r.map((c) => `<th>${c}</th>`).join("")}</tr>`).join("")}${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table>`;
+  const ask = { episode: 3, people: NAMES, called: { "Ben Tower": "Tower" }, checklist: ctx.checklist, exitMethods: ctx.exitMethods };
+  const read = (html) => Object.fromEntries(Wikis.read({ page: { parse: { text: html } } }, ask).people.map((p) => [p.name, p]));
+  // Who was voted out has a column of its own beside who was beaten where they wait; and no column says a reward.
+  const fan = read(table([["Episode", "Episode", "Redemption Island", "Redemption Island", "Immunity", "Voted Out", "Status"], ["Episode", "Episode", "Eliminated", "Finish", "Immunity", "Voted Out", "Status"]], [["2", "Two", "", "", "Red", "Gus (3-1)", "2nd Voted Out"], ["3", "Three", "Gus", "1st Eliminated", "Red", "Fay (2-1)", "3rd Voted Out"]]));
+  assert.deepEqual([fan["Fay Spire"].leftTheGame, fan["Fay Spire"].exitMethod, fan["Gus Weir"].leftTheGame, "chosenForReward" in fan["Fay Spire"]], ["yes", "Voted Out", "no", false]);
+  // One column for a challenge that's for both.
+  const wiki = read(table([["Episode", "Episode", "Redemption Island", "Redemption Island", "Challenge winner(s)", "Eliminated", "Eliminated"], ["No.", "Title", "Winner", "Eliminated", "Challenge winner(s)", "Tribe", "Player"]], [["3", "Three", "Hal", "Gus", "Ann", "Red", "Fay"]]));
+  assert.deepEqual([wiki["Fay Spire"].leftTheGame, wiki["Gus Weir"].leftTheGame, wiki["Ann Moat"].wonIndividualImmunity, "wonIndividualReward" in wiki["Ann Moat"]], ["yes", "no", "yes", false]);
 });
 
 test("a reunion only the listing has is left out, and the finale stays the finale", () => {
