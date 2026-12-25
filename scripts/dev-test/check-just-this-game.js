@@ -470,7 +470,8 @@ const check = (ok, what, got) => {
     check(none.status === 400 && !(await place("dad")), "what the game asks first is asked: no team, no seat", [none.status, none.text]);
     const came = await pushed(() => dad("POST", "/api/games/join", { code: own1, action: "join", start: ways.json.starts.live, team }), 14_000);
     check(came.r.status === 200 && (await place("dad"))?.invited_by === users.riley && (await off("dad")), "he joins by it: a seat, by riley's link, and no place on the couch", [came.r.text, await place("dad")]);
-    check(came.to("riley").length === 1 && /dad/.test(came.to("riley")[0].title + came.to("riley")[0].body) && !/Zqxcouch/i.test(JSON.stringify(came.all)), "whoever's in the game hears he's in", came.all);
+    // (A join's told after its Undo has gone, so the world's own, a few seconds before, can come in among them.)
+    check(came.to("riley").some((p) => /zt_nd_dad joined|zt_nd_dad and|and zt_nd_dad/.test(p.title + p.body)) && !/Zqxcouch/i.test(JSON.stringify(came.all)), "whoever's in the game hears he's in", came.all);
     await dad("GET", "/api/me/home?tz=America%2FNew_York", undefined, espn);
     const again2 = await dad("POST", "/api/games/join", { code: own1, action: "join" });
     check((await off("dad")) && again2.status === 409 && (await dad("GET", open)).json.seasons[0].games[0].you.playing, "nor does a look at Home put him there; the link opens his game now", again2.text);
