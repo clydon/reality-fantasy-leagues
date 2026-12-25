@@ -39,7 +39,7 @@ export function OnNow({ home, couch, hub }: { home: Home; couch: Couch | null; h
   if (!room || begunOn) return null;
   const more = on.length - 1;
   return (
-    <section data-games-on={on.length} className="px-4 pt-3">
+    <section data-games-on={on.length} className="px-4 pt-5">
       <h2 className="type-section mb-2.5">On now, with everybody</h2>
       <OnBand x={on[0] ?? null} onClick={tap} />
       {more > 0 && (

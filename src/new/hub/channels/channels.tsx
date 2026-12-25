@@ -175,8 +175,9 @@ const Page = memo(function Page({ h, home, couch, hub, sure, waiting, band = NO_
   const [reading, setReading] = useState<Note | null>(null);
   const onRead = useCallback(() => setReading(null), []);
   const { seen, stepped, still, says } = useSeenIt();
-  // A game that's on is whole on the first screen, so the picture's that much shorter; settled as the page goes up, so nothing moves under a thumb.
-  const [short] = useState(band.room);
+  // A game that's on is whole on the first screen, so the picture's that much shorter; settled once my sport's here, so nothing moves under a thumb.
+  const [short, setShort] = useState<boolean | null>(null);
+  if (short === null && !waiting) setShort(band.room);
   // Games is a page of its own (docs/PLAN-play.md): what the couch is playing, and something new to play.
   // One function for good: the top is drawn once and this page is always Home, so where it moves from never changes.
   // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -99,6 +99,7 @@ const outTo = (page) => page.waitForURL(/\/play#join-/, { timeout: 15000 }).then
     if (on("home")) {
       alex.lobbies = busy;
       await home(p);
+      await home(p);
       const band = p.locator("[data-lobby-band]");
       const box = await band.boundingBox();
       check((await band.count()) === 1 && (await band.getAttribute("data-lobby-band")) === pats, "one band on Home, and it's the one the couch is in", await band.getAttribute("data-lobby-band"));
@@ -170,9 +171,10 @@ const outTo = (page) => page.waitForURL(/\/play#join-/, { timeout: 15000 }).then
       await p.locator('[data-with="couch"]').click();
       await p.waitForURL(/page=live/, { timeout: 15000 }).catch(() => {});
       check(p.url().includes(`event=${pats}`), "Your couch: its watch along", p.url());
-      const from = p.locator("[data-wf-live], [data-watch-live], button:has-text('Live')").first();
-      await p.locator("[data-talk-here]").or(from).first().waitFor({ timeout: 30000 });
-      if (!(await p.locator("[data-talk-here]").count())) await from.click();
+      // (Held, it asks from where: live, with the score.)
+      const show = p.getByRole("button", { name: "Show it" });
+      await p.locator("[data-talk-here]").or(show).first().waitFor({ timeout: 30000 });
+      if (await show.count()) await show.click();
       await p.locator("button[data-talk-here]").click({ timeout: 30000 });
       const every = p.locator("[data-watch-everybody]");
       await every.waitFor({ timeout: 20000 });
@@ -191,6 +193,9 @@ const outTo = (page) => page.waitForURL(/\/play#join-/, { timeout: 15000 }).then
       await home(p);
       await p.locator("[data-lobby-band]").scrollIntoViewIfNeeded();
       await p.locator("[data-lobby-band]").click();
+      await p.locator('[data-with="all"]').waitFor({ timeout: 8000 });
+      await p.waitForTimeout(600);
+      await shot(p, "who-told");
       await p.locator('[data-with="all"]').click();
       check((await outTo(p)) === `/play#join-${pats}`, "Everybody: out to that game's lobby", p.url());
       await p.goBack();

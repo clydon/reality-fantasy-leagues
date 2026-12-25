@@ -352,7 +352,7 @@ function ScoresList({ league, lnow, step, next, onNext, byDay, today, now, filte
           {card(g, { watchUnder: up })}
           {up && <LobbyRow x={lobbyOf.get(g.id) ?? null} onClick={watchWith} />}
           {lapOn === g.id && openLap && <LapRow lap={openLap} laps={lapsQ.data?.laps ?? []} meId={meId} onTake={setSheetLap} />}
-          {stakes.has(g.id) && <StakeFoot m={stakes.get(g.id)!} couchId={couchId} onJoin={setJoining} watching={watchingAll.filter((w) => w.game === g.id && w.userId !== meId)} />}
+          {stakes.has(g.id) && <StakeFoot m={stakes.get(g.id)!} couchId={couchId} onJoin={setJoining} watching={up ? NOBODY_IN : watchingAll.filter((w) => w.game === g.id && w.userId !== meId)} />}
         </div>
       ) : (
         card(g)

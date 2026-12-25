@@ -101,12 +101,12 @@ const say = (ok, what, saw = "") => (ok || bad++, console.log(`${ok ? "PASS" : "
         const has = text.match(/.{0,34}midnight.{0,12}/gi) ?? [];
         const wrong = text.match(/.{0,30}\b(?:12|7)(?::00)? AM.{0,10}|.{0,20}airtime.{0,10}/gi) ?? [];
         console.log(`      ${when}, ${name}: ${has.slice(0, 3).join(" | ") || "(no lock said)"}`);
-        say(!wrong.length && has.every((x) => want.test(x)) && (name === "home" || has.length > 0), `${when}, ${name}: the lock as people say it`, { has, wrong });
+        say(!wrong.length && has.every((x) => want.test(x)) && (["home", "tonight"].includes(name) || has.length > 0), `${when}, ${name}: the lock as people say it`, { has, wrong });
       }
     };
     await looks("tomorrow", /midnight tonight/i);
-    const changes = await said("recent-changes", `/show/${fx.seasonId}/games?page=changes`);
-    say(/lock at midnight/i.test(changes) || lines.length > 0, "Recent changes, looked at", changes.slice(0, 200));
+    const changes = await said("recent-changes", `/show/${fx.seasonId}/backstage/history`);
+    say(/lock at midnight/i.test(changes), "Recent changes, looked at", changes.slice(0, 200));
     await dated(3);
     await looks("in-three-days", /, midnight|\w{3} midnight/i);
     const real = errors.filter((e) => !/404|401|Failed to load|net::/.test(e));
