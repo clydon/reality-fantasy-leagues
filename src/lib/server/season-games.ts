@@ -19,8 +19,10 @@ import { carriedTo, lateMarkOf } from "./late-join";
 import { leagueStates, readStates } from "./league-states";
 import { paceMarks, type MarkMemo } from "./own-pace-seats";
 import type { ReadOnly } from "./read-only";
+import { airsAhead } from "./air-times";
 import { heldWeek } from "./sport-pace";
 import { momentsIn } from "./sports/places";
+import { gamesAhead } from "./sports/score";
 import { scoreOpen } from "./sports/score-switch";
 import { games, type Game } from "./show-space";
 import { kindOf } from "@/lib/game/spans";
@@ -331,25 +333,46 @@ interface Listed {
   /** Where you're behind live on this season's games, on your own clock (places.ts momentsIn). */
   behind?: Moments;
 }
+/** A sports game at its own pace, which moves its seats on by itself as the next game starts (listHere). */
+const movesItself = (state: LeagueState | undefined) => !!state && StateLogic.GhostLogic.ownPace(state) && StateLogic.GhostLogic.kicksOff(state);
+/** One game by its id: its state, its seats, where you are and your mark on its season, asked for while it's being looked up, and what it will ask of its
+ *  season as soon as its state says which. One after another, a week's picks opened after twelve trips to the database in a row, and one of them was saved
+ *  after twenty (2026-12-24). Nothing here is waited for unless the game's yours. */
+function readAhead(userId: string, seasonId: string, leagueId: string) {
+  const states = readStates([leagueId]);
+  const [seats, behind] = [seatsIn(userId, [leagueId]), momentsIn(userId)];
+  // (Not where a look moves the seats on first: your mark's read after it.)
+  const seen = states.then((m) => {
+    const state = m.get(leagueId);
+    if (!state) return null;
+    airsAhead(state, seasonId);
+    gamesAhead(state);
+    return movesItself(state) ? null : seenThrough(userId, seasonId);
+  });
+  for (const p of [states, seats, behind, seen]) p.catch(() => {});
+  return { states, seats, behind, seen };
+}
 async function listHere(user: SessionUser, seasonId: string, couchId: string | null, only?: string | ReadonlySet<string>): Promise<Listed> {
   const wanted = (id: string) => !only || (typeof only === "string" ? id === only : only.has(id));
   // A call (BACKLOG 308) is a moment of its game's watch along: never one of the season's games here (its page is the call's), but
   // still itself when asked for by its id (its card's answers: answers.ts gameHere).
+  const early = typeof only === "string" ? readAhead(user.id, seasonId, only) : null;
   const list = (await games(user.id, couchId ? { couchIds: [couchId], seasonId, withSolo: true } : { mine: true, seasonId })).filter((g) => g.yourRole && (!g.liveCall || typeof only === "string") && wanted(g.leagueId));
   const ids = list.map((g) => g.leagueId);
   // A sports game at its own pace (docs/PLAN-sports-ready.md step 2.6) moves its seats on by itself as the next game starts, and its
   // seats catch up as its finals arrive: readied first, so the marks read below are where that left them, not a read behind.
   if (!list.length) return { seen: await seenThrough(user.id, seasonId), list, seats: { mine: new Map(), users: new Map(), marks: new Map() } as Listed["seats"], states: new Map() };
-  const before = await readStates(ids);
+  const before = await (early?.states ?? readStates(ids));
   let moved = false;
   for (const [id, st] of before) {
-    if (!StateLogic.GhostLogic.ownPace(st) || !StateLogic.GhostLogic.kicksOff(st)) continue;
+    if (!movesItself(st)) continue;
     moved = true;
     await readyLeague(id, copyState(st)).catch((e) => console.error(`[season-games] league ${id}:`, e));
   }
   // None of them readied (every show's games, and most of a sport's): the states just read are the ones, not read and copied again.
-  const [seen, seats, states, behind] = await Promise.all([seenThrough(user.id, seasonId), seatsIn(user.id, ids), moved ? readStates(ids) : before, momentsIn(user.id)]);
-  return { seen, list, seats, states, behind: behind.get(seasonId) };
+  const still = moved ? null : early;
+  const [marked, seats, states, behind] = await Promise.all([still ? still.seen : seenThrough(user.id, seasonId), still ? still.seats : seatsIn(user.id, ids), moved ? readStates(ids) : before, early ? early.behind : momentsIn(user.id)]);
+  return { seen: marked ?? (await seenThrough(user.id, seasonId)), list, seats, states, behind: behind.get(seasonId) };
 }
 /** The listed games `keep` keeps (from the stored state and your mark there), each read in full: ready (league-read.ts) and walked.
  *  One whose read throws is left out, its id added to `unread`. */

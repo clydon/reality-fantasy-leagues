@@ -97,10 +97,9 @@ export interface Walked {
 export async function walked(o: { leagueId: string; state: LeagueState; playerId: string | null; mark: number | null; rows?: AnswerRow[] }): Promise<Walked> {
   const A = StateLogic.AnswerLogic;
   const seen = StateLogic.GhostLogic.viewFor(o.state, o.playerId, o.mark);
-  const all = o.rows ?? (keepsAnswers(o.state) ? await storedAnswers(o.leagueId) : []);
-  // The format's groups, the trivia key and the episode facts (A13), read once (the seen copy and the one cut at the game's end
-  // have the same cast).
-  const extra = await serverFacts(o.state, seen, o.leagueId, o.mark);
+  // Its answers; and the format's groups, the trivia key and the episode facts (A13), read once (the seen copy and the one cut at the
+  // game's end have the same cast).
+  const [all, extra] = await Promise.all([o.rows ?? (keepsAnswers(o.state) ? storedAnswers(o.leagueId) : []), serverFacts(o.state, seen, o.leagueId, o.mark)]);
   const factsOf = (v: LeagueState): AnswerFacts => ({ ...A.facts(v), ...extra });
   // Step C2 part 4c: a draft's own questions, graded on the viewer's own copy and carried on it as the draft's lines, so its table, its
   // series and what reads them (its knockouts, head to head, teams, a handicap) count them as far as they've seen.
@@ -374,17 +373,19 @@ export async function serverFacts(state: LeagueState, view: LeagueState, leagueI
  * 2026-12-22, from the live test: an NBA week's picks started on its Tuesday said "43 of 53 picked" and "10 finals · you had 0 right" of
  * games nobody could have picked).
  */
-async function missedGames(leagueId: string, each: Map<number, Map<string, { listing?: { startsAt?: string | null } | null }>>): Promise<string[]> {
-  const { rows } = await pool.query(
+const missedGames = ({ rows }: { rows: { created_at: string | Date; picked: string[] }[] }, each: Map<number, Map<string, { listing?: { startsAt?: string | null } | null }>>): string[] => {
+  if (!rows[0]) return [];
+  const made = new Date(rows[0].created_at).getTime();
+  const picked = new Set(rows[0].picked);
+  return [...each.values()].flatMap((m) => [...m].filter(([id, g]) => !picked.has(id) && !!g.listing?.startsAt && Date.parse(g.listing.startsAt) < made).map(([id]) => id));
+};
+/** When a game was made, and which games anybody in it has picked. */
+const madeAndPicked = (leagueId: string) =>
+  pool.query(
     `SELECT l.created_at, ARRAY(SELECT DISTINCT k FROM game_answers a, jsonb_object_keys(CASE WHEN jsonb_typeof(a.answer) = 'object' THEN a.answer ELSE '{}'::jsonb END) k WHERE a.league_id = l.id) AS picked
        FROM leagues l WHERE l.id = $1`,
     [leagueId]
   );
-  if (!rows[0]) return [];
-  const made = new Date(rows[0].created_at).getTime();
-  const picked = new Set(rows[0].picked as string[]);
-  return [...each.values()].flatMap((m) => [...m].filter(([id, g]) => !picked.has(id) && !!g.listing?.startsAt && Date.parse(g.listing.startsAt) < made).map(([id]) => id));
-}
 const withoutGames = <G>(each: Map<number, Map<string, G>>, out: string[]): Map<number, Map<string, G>> => new Map([...each].map(([n, m]) => [n, new Map([...m].filter(([id]) => !out.includes(id)))]));
 
 /** L3 part 1: each episode's game as of the viewer's mark (null: as it stands), for a game that asks a question a sport's game
@@ -396,10 +397,10 @@ async function sportsGamesFor(state: LeagueState, mark: number | null, leagueId:
   if (!qs.length) return undefined;
   // L3 part 3b: an over/under on a game's own line, the lines kept when each opened (question-lines.ts).
   // A part of the game (docs/PLAN-make-a-game.md step 2): graded from its plays as they come, so it's decided when the part ends.
-  const [g, lines] = await Promise.all([leagueGames(state, { mark, live: !!partOf(state) }), qs.some((q) => q.line === Spec.LINE_GAME) ? keptLines(leagueId) : undefined]);
-  if (!g) return undefined;
   const each = qs.some((q) => q.each === "game");
-  const missed = each ? await missedGames(leagueId, g.eachGame) : [];
+  const [g, lines, made] = await Promise.all([leagueGames(state, { mark, live: !!partOf(state) }), qs.some((q) => q.line === Spec.LINE_GAME) ? keptLines(leagueId) : undefined, each ? madeAndPicked(leagueId) : null]);
+  if (!g) return undefined;
+  const missed = made ? missedGames(made, g.eachGame) : [];
   return { games: g.games, ...(each ? { slate: missed.length ? withoutGames(g.eachGame, missed) : g.eachGame } : {}), ...(missed.length ? { missed } : {}), ...(g.playoffs ? { playoffs: g.playoffs } : {}), ...(lines ? { lines } : {}) };
 }
 

@@ -25,8 +25,8 @@ export const POST = apiRoute(async (req, { params }: Params) => {
   const user = await requireAuth(req);
   const body = (await req.json().catch(() => ({}))) as { episode?: unknown; answers?: unknown };
   const league = new URL(req.url).searchParams.get("league");
-  const said = await answerQuestions(user, seasonId, league, body, new Date(), sportsFor(req));
   // Who wins a sport's game, said once: your other games on that couch that ask the same have it too (week-picks.ts). One that won't take it stays as it was.
-  if (said.questions.some((q) => q.answer === "side" && q.settle?.by === "final") && body.answers && typeof body.answers === "object") await alsoElsewhere(user, league!, body.answers as Record<string, unknown>).catch((e) => console.error("[picks] not carried over:", (e as Error).message));
-  return NextResponse.json(said);
+  const elsewhere = (given: { answer: string; settle?: { by?: string } }[]) =>
+    given.some((q) => q.answer === "side" && q.settle?.by === "final") ? alsoElsewhere(user, league!, body.answers as Record<string, unknown>).catch((e) => console.error("[picks] not carried over:", (e as Error).message)) : undefined;
+  return NextResponse.json(await answerQuestions(user, seasonId, league, body, new Date(), sportsFor(req), elsewhere));
 });

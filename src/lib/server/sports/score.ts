@@ -15,7 +15,7 @@ import { keyOf, liveLines, rowAt, type LiveRow } from "./live-lines";
 import { requestSports } from "./request-sports";
 import type { SportsProvider } from "./types";
 import { ask } from "../ask";
-import { once } from "../request-once";
+import { once, sharing } from "../request-once";
 
 // A league's sports games as the server reads them (docs/PLAN-start-a-game-gpt.md track L, L3 parts 1 and 3): each episode's game
 // or event (a field's, a card's), from the counts saved with it once it was final (finals.ts, sports_events.lines, people and
@@ -175,10 +175,9 @@ async function movedRows(seasonId: string, plays: boolean, was: SeasonRows, same
  * for a league whose season links no games. `now` is for checks.
  */
 export async function leagueGames(state: LeagueState, o: { mark?: number | null; now?: Date; live?: boolean } = {}): Promise<LeagueGames | undefined> {
-  const seasonId = await seasonIdOf(state);
-  if (!seasonId) return undefined;
-  const plays = !!partOf(state);
-  const data = await keptRows(seasonId, plays, await fingerprint(seasonId, plays));
+  const at = await seasonNow(state);
+  if (!at) return undefined;
+  const data = await keptRows(at.seasonId, !!partOf(state), at.print);
   // `live`: the games being played as they stand too (docs/PLAN-make-a-game.md step 2: a part game's questions are decided the
   // moment its part ends, from the plays), each past `mark` still to play for its viewer as ever.
   const live = o.live ? await liveLines(data.rows).catch(() => null) : null;
@@ -616,6 +615,30 @@ function readFingerprint(seasonId: string, plays: boolean): Promise<Print> {
   return ask;
 }
 
+/** The season a league plays, and how its games stand: its id kept from the last time it was asked for. A season made again under the same show and number
+ *  (one removed and added again; E3's sports tape remaking its run's copy) has a new id: the one kept for it, gone, is looked up again (it stamped nothing,
+ *  so a sport's results never came in until a restart). */
+async function seasonNow(state: LeagueState): Promise<{ seasonId: string; print: Print } | null> {
+  const which = seasonSaid(state);
+  const kept = seasons.get(which);
+  const seasonId = kept ?? (await seasonIdOf(state));
+  if (!seasonId) return null;
+  const print = await fingerprint(seasonId, !!partOf(state));
+  if (print.alive || !kept) {
+    if (print.alive) seasons.set(which, seasonId);
+    return { seasonId, print };
+  }
+  seasons.delete(which);
+  return seasonNow(state);
+}
+const seasonSaid = (state: LeagueState) => ((s) => `${s.showId}/${s.wikiSeason}`)((state.settings ?? {}) as { showId?: string; wikiSeason?: unknown });
+
+/** How a game's season stands, asked for as soon as it's known which game it is, where it's one that will ask: a request keeps it till it's needed. */
+export function gamesAhead(state: LeagueState): void {
+  const seasonId = seasons.get(seasonSaid(state));
+  if (sharing() && seasonId && StateLogic.StatsLogic.reads(state)) fingerprint(seasonId, !!partOf(state)).catch(() => {});
+}
+
 /** A season's rows, read again only when its fingerprint moves (272 NFL games' box scores were read and parsed whole for every question
  *  game on every read, 2026-12-17), and then only what moved (movedRows). Nobody changes them. */
 async function keptRows(seasonId: string, plays: boolean, print: Print): Promise<SeasonRows> {
@@ -663,21 +686,9 @@ export function forgetSeasonRows() {
  */
 export async function stampStats(state: LeagueState, o: { live?: boolean; at?: At } = {}): Promise<LeagueState> {
   if (!StateLogic.StatsLogic.reads(state)) return state;
-  const s = (state.settings ?? {}) as { showId?: string; wikiSeason?: unknown };
-  const which = `${s.showId}/${s.wikiSeason}`;
-  const seasonId = seasons.get(which) ?? (await seasonIdOf(state));
-  if (!seasonId) return state;
-  seasons.set(which, seasonId);
-  const print = await fingerprint(seasonId, !!partOf(state));
-  // A season made again under the same show and number (one removed and added again; E3's sports tape remaking its run's copy) has
-  // a new id: the one kept for it, gone, is looked up again (it stamped nothing, so a sport's results never came in until a restart).
-  if (!print.alive) {
-    seasons.delete(which);
-    const again = await seasonIdOf(state);
-    if (!again || again === seasonId) return state;
-    seasons.set(which, again);
-    return stampStats(state, o);
-  }
+  const at = await seasonNow(state);
+  if (!at) return state;
+  const { seasonId, print } = at;
   const cast = (state.castaways ?? []).map((c) => `${c.id}:${c.name}`).join(",");
   const partKey = partOf(state) ? `|part:${JSON.stringify(partOf(state))}` : "";
   const key = `${seasonId}|${print.key}|${cast}${partKey}`;

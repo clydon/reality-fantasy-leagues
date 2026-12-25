@@ -292,16 +292,15 @@ export async function pickWinners(user: SessionUser, couchId: string, body: { le
 /** A pick just made on a game's own page, given to every other game of yours on that couch that asks the same thing. `answers`: what was sent. */
 export async function alsoElsewhere(user: SessionUser, leagueId: string, answers: Record<string, unknown>, now = new Date()): Promise<void> {
   const { rows } = await pool.query(
-    `SELECT l.couch_id, split_part(s.sports_league, ':', 2) AS league, COALESCE(l.settings->'game'->'ask', l.settings->'questions', '[]'::jsonb) AS asks
-       FROM leagues l JOIN shows s ON s.slug = l.settings->>'showId' AND s.kind = 'sport' WHERE l.id = $1 AND l.couch_id IS NOT NULL`,
-    [leagueId]
+    `SELECT l.couch_id, m.player_id, split_part(s.sports_league, ':', 2) AS league, COALESCE(l.settings->'game'->'ask', l.settings->'questions', '[]'::jsonb) AS asks
+       FROM leagues l JOIN shows s ON s.slug = l.settings->>'showId' AND s.kind = 'sport' JOIN league_memberships m ON m.league_id = l.id AND m.user_id = $2
+      WHERE l.id = $1 AND l.couch_id IS NOT NULL`,
+    [leagueId, user.id]
   );
-  const g = rows[0] as { couch_id: string; league: string; asks: { id: string; answer?: string; each?: string; confidence?: unknown; wager?: unknown; settle?: { by?: string; take?: string; of?: unknown } }[] } | undefined;
+  const g = rows[0] as { couch_id: string; player_id: string | null; league: string; asks: { id: string; answer?: string; each?: string; confidence?: unknown; wager?: unknown; settle?: { by?: string; take?: string; of?: unknown } }[] } | undefined;
   if (!g) return;
   const who = g.asks.filter((q) => q.id in answers && q.answer === "side" && q.settle?.by === "final" && q.settle.take === "winner" && !q.settle.of && !q.wager && !q.confidence);
   if (!who.length) return;
-  const { rows: at } = await pool.query("SELECT player_id FROM league_memberships WHERE league_id = $1 AND user_id = $2", [leagueId, user.id]);
-  if (!at.length) return;
   await turnAt(g.couch_id, user.id, async () => {
     const picks: Record<string, string | null> = {};
     for (const q of who) {
@@ -310,7 +309,7 @@ export async function alsoElsewhere(user: SessionUser, leagueId: string, answers
         // (A game left out of the whole week's answer was taken back, or never picked: what the others say of it stands.)
         for (const [e, s] of Object.entries(v && typeof v === "object" ? v : {})) if (typeof s === "string") picks[e] = s;
       } else {
-        const { rows: ev } = await pool.query("SELECT DISTINCT e.event_id FROM game_answers a JOIN leagues l ON l.id = a.league_id JOIN shows s ON s.slug = l.settings->>'showId' JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason' JOIN season_events e ON e.season_id = ss.id AND e.episode = a.episode WHERE a.league_id = $1 AND a.player_id = $2 AND a.question = $3 AND a.answer = $4::jsonb", [leagueId, at[0].player_id, q.id, JSON.stringify(v ?? null)]);
+        const { rows: ev } = await pool.query("SELECT DISTINCT e.event_id FROM game_answers a JOIN leagues l ON l.id = a.league_id JOIN shows s ON s.slug = l.settings->>'showId' JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason' JOIN season_events e ON e.season_id = ss.id AND e.episode = a.episode WHERE a.league_id = $1 AND a.player_id = $2 AND a.question = $3 AND a.answer = $4::jsonb", [leagueId, g.player_id, q.id, JSON.stringify(v ?? null)]);
         if (typeof v === "string" && ev.length === 1) picks[ev[0].event_id as string] = v;
       }
     }
