@@ -5,7 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { floor, FLOOR, putEntry, unmarked } from "@/lib/history-entries";
 import { isStandalone } from "@/lib/push-client";
 import { markNav } from "@/new/nav";
-import { navKind, upFrom } from "@/new/routes";
+import { RESUME_REOPENED_KEY } from "@/lib/resume-page";
+import { navKind, paths, upFrom } from "@/new/routes";
 import { QUIET_MS, toast } from "@/new/ui/toast";
 
 // The phone's back button in the installed app (Android's; iOS has none). A browser tab keeps the browser's own back,
@@ -47,6 +48,15 @@ function routerState(state: unknown) {
 }
 
 const here = () => window.location.pathname + window.location.search;
+
+/** The watch along this launch put you back on (lib/resume-page.ts), in place of Home: up from it is Home. */
+function reopenedOn(from: string) {
+  try {
+    return sessionStorage.getItem(RESUME_REOPENED_KEY) === from;
+  } catch {
+    return false;
+  }
+}
 
 /** Mounted once, in the root layout. `signedIn`: the request had a session (the root layout's hint). */
 export function PhoneBack({ signedIn }: { signedIn: boolean }) {
@@ -95,7 +105,7 @@ export function PhoneBack({ signedIn }: { signedIn: boolean }) {
       floor.lift = () => {};
       // The floor takes the address you left, so the page up from it is a push above it, not a replace of it.
       putEntry(false, { [FLOOR]: 1 }, from);
-      const to = upFrom(from, { signedIn });
+      const to = reopenedOn(from) ? paths.home : upFrom(from, { signedIn });
       if (to) {
         markNav(navKind(from, to));
         router.push(to);

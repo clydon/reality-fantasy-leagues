@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { ChevronUp, X } from "lucide-react";
 import { clockAt, runtimeText, seenSince, type Clock } from "@/lib/game/watch-along";
+import { RESUME_REOPENED_KEY } from "@/lib/resume-page";
 import { useHome } from "../data";
 import { useNav } from "../nav";
 import { paths } from "../routes";
@@ -84,11 +85,24 @@ export function endWatching(seasonId: string, episode: number) {
 // as it opens (its first state) and let go once it's open.
 let carry: string | null = null;
 const carryKey = (seasonId: string, episode: number) => `${seasonId}:${episode}`;
-/** Whether this episode's watch along is opening from the bar. */
-export const carryingOn = (seasonId: string, episode: number) => carry === carryKey(seasonId, episode);
+/** Whether the app has just been opened again on this episode's (lib/resume-page.ts): the phone closed it, nobody left it. */
+let launched = false;
+function reopened(seasonId: string, episode: number): boolean {
+  if (launched) return false;
+  try {
+    const at = sessionStorage.getItem(RESUME_REOPENED_KEY);
+    const v = read();
+    return !!at && at.startsWith(`${paths.watch(seasonId)}`) && Number(new URLSearchParams(at.split("?")[1]).get("ep")) === episode && v?.seasonId === seasonId && v.episode === episode && !stale(v, Date.now());
+  } catch {
+    return false;
+  }
+}
+/** Whether this episode's watch along is opening from the bar, or with the app itself, opened again on it. */
+export const carryingOn = (seasonId: string, episode: number) => carry === carryKey(seasonId, episode) || reopened(seasonId, episode);
 /** It's open: the next opening asks again. */
 export const carriedOn = () => {
   carry = null;
+  launched = true;
 };
 
 function subscribe(on: () => void) {
