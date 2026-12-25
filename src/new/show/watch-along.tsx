@@ -108,13 +108,15 @@ import type { Errand, Refused } from "@/lib/outbox";
 import { winBack } from "@/lib/late-words";
 import { secondTap } from "../ui/busy";
 import { useWakeLock } from "../ui/keep-awake";
+import { useUncover, useWatching } from "../last-page";
+import { useHand, useInHand, useLookInHand } from "../in-hand";
 import { LiveStack } from "./live-cards";
 import { fullLines } from "@/lib/game/bingo";
 import { openBingo } from "./bingo";
 import { DoorCount, GameChips, MomentCard, TonightPanel, useChipChanges, YoursPanel, YoursRow, type ShelfDoor, type YourCall } from "./watch-overview";
 import { castCount, CastPanel, momentsOf } from "./live-cast-card";
 import { callLine, FoldMark, gameMark } from "../ui/fold";
-import { carriedOn, carryingOn, endWatching, writeWatching } from "./watch-return";
+import { carriedOn, carryingOn, endWatching, reopened, writeWatching } from "./watch-return";
 import { useGameDrill } from "./game-sheets";
 import { catchingUpOn, useLockIn, windowEpisode } from "./strip-night";
 import { epName } from "@/lib/game/show-words";
@@ -244,11 +246,17 @@ function writeSaved(seasonId: string, n: number, v: Saved | null) {
 const usePlace = (liveOff: number | null, airAt: number, runtimeMs: number, copyMs: number | null) =>
   useCallback((at: number) => Math.max(0, liveOff != null ? at + liveOff : copyAt(at - airAt, runtimeMs, copyMs)), [liveOff, airAt, runtimeMs, copyMs]);
 
+const isWords = (x: unknown) => typeof x === "string";
+const isYes = (x: unknown) => x === true;
+
 /** The watch along keeps the screen on for as long as it's open (ui/keep-awake.ts; no wait's cap: an episode runs for hours). */
 const WATCHING = { maxMs: Infinity };
 
 
 export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = false, onClose }: { show: ShowData; episode: number; planId: string | null; make?: boolean; onClose: () => void }) {
+  // What was in your hands when the phone closed the app in the middle, there again as it's opened on it (in-hand.ts): the line half typed, Score it's words, the
+  // stages or a sheet open, a door's look.
+  useHand();
   const header = show.header!;
   const seasonId = header.seasonId;
   // The show's own colour (sampled from its art, tune-in.tsx), a field from the head's leading edge as every tab's bar wears it.
@@ -267,6 +275,8 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   // paused"): no Start, its clock as you left it, running on through the time away. Opened any other way, the Start asks (Carry on
   // first). Together, the night's session has the clock.
   const back = saved?.clock && !(couchId && planAsked) && carryingOn(seasonId, n) ? saved : null;
+  // The app opened again on a night together the phone had closed it in the middle of: back in with everybody (below).
+  const [rejoining, setRejoining] = useState<"asks" | "joins" | null>(() => (couchId && planAsked && reopened(seasonId, n) ? "asks" : null));
   const [phase, setPhase] = useState<"start" | "on" | "end">(back ? "on" : "start");
   const [mode, setMode] = useState<Mode>(saved?.mode ?? "stream");
   const [clock, setClock] = useState<Clock>(back?.clock ?? { at: 0, since: null });
@@ -277,8 +287,8 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const [lines, setLines] = useState<Line[]>([]);
   // The moments comments were said at (the old bar's pins; the live view's bar shows results): kept for the reads that set them.
   const [, setPins] = useState<number[]>([]);
-  const [text, setText] = useState("");
-  const [sheet, setSheet] = useState<"gif" | "time" | null>(null);
+  const [text, setText] = useInHand("draft", "", isWords);
+  const [sheet, setSheet] = useInHand<"gif" | "time" | null>("sheet", null, (x) => x === "gif" || x === "time");
   // The split and the talk (W1; docs/PLAN-watch-along-talk.md): the top's share, the talk's two boxes, how much of Reddit.
   const talkPane = useRef<HTMLDivElement>(null);
   const talkList = useRef<HTMLOListElement>(null);
@@ -305,6 +315,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const [games, setGames] = useState<LiveGames | null>(null);
   // The overview's chips: each game's change for 8 s (watch-overview.tsx).
   const chipChanges = useChipChanges(games?.games ?? [], sc);
+  useLookInHand({ ready: phase === "on" && scAsked, look: sp.looking ? deep : null, top: topRef, open: (part, focus) => (setDeep({ part, focus }), sp.widen(0.8)) });
   // The cast card's faces open the app's cast sheet (game-sheets.tsx, the Cast tab's drill) over the live view.
   const drill = useGameDrill(show);
   const rvRef = useRef("");
@@ -312,11 +323,11 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const [scoreOpen, setScoreOpen] = useState<ScoreOpen | null>(null);
   // Score it by stage (docs/PLAN-watch-along-split.md W4): the pill opens the stages above the bar, a stage its sheet; what saves
   // is where your clock was when you opened them.
-  const [stagesOpen, setStagesOpen] = useState(false);
+  const [stagesOpen, setStagesOpen] = useInHand("stages", false, isYes);
   const [stageOpen, setStageOpen] = useState<StageOpen | null>(null);
   const [startedAt, setStartedAt] = useState(0);
   // Score it, typed: its words, kept while it's closed until they're saved.
-  const [typed, setTyped] = useState("");
+  const [typed, setTyped] = useInHand("scored", "", isWords);
   // Covered until you say (W5): the covered line in Tonight opened to its second level (from its tap, or the chat's line).
   const [coverOpen, setCoverOpen] = useState<string | null>(null);
   // Show calls (docs/PLAN-show-calls.md step 5): what's offered at your point and the episode's calls, read while it's on.
@@ -324,7 +335,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   // An answer still to send stands on its call as yours (a read meanwhile hasn't heard of it).
   const { waiting: unsent, all: unanswered } = useOutbox();
   const calls = useMemo(() => withUnsent(callsRead, unanswered), [callsRead, unanswered]);
-  const [makeOpen, setMakeOpen] = useState(false);
+  const [makeOpen, setMakeOpen] = useInHand("make", false, isYes);
   const [undone, setUndone] = useState(0);
   const [callBusy, setCallBusy] = useState(false);
   // Opened from a Make a game door (Tonight, the Games tab): the sheet opens once you're watching (the Start sheet first if you
@@ -375,6 +386,9 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const histRead = useRedditHistory(seasonId, n, histMark?.upto ?? null, phase === "on" && !redditOff && redditAdded.ready, redditAdded.ids);
   const histFilling = !redditOff && !!histRead.data?.filling;
   const held = useWakeLock(phase !== "start", WATCHING);
+  // What's left of it on your clock: till then, the app opened again comes back to it (last-page.tsx).
+  useWatching(phase === "on" ? now + Math.max(0, runtimeMs - pos) : null, `${header.show.name} · ${epName(show.words, n, "tag")}`);
+  useUncover(!rejoining);
   const seen = useRef(new Set<string>());
   const since = useRef(-1);
   /** The server's time as of the last read (its `asOf`). */
@@ -587,7 +601,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     const at = clockAt(b.clock, Date.now());
     void loadRef.current(at, true);
     if (b.clock.since !== null && !b.ad) toast(`Carried on at ${runtimeText(at)}, as if you'd kept watching`, { undo: () => setSheet("time"), label: "Change" });
-  }, []);
+  }, [setSheet]);
 
   // While the clock runs (and the tab's in front): what's new, every few seconds. (Together, the session's own loop asks; with the
   // night's ask, its loop below.)
@@ -989,6 +1003,19 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     setPhase("on");
     void load(clockAt(c, t), true);
   };
+  // The app closed by the phone in the middle of a night together, and opened again on it: back in with everybody, nothing to tap (one who'd joined it; after a
+  // minute gone the couch has them as not here, which a phone closing the app is). Not started yet, or never joined, its start is what was there.
+  const joins = useRef(startTogether);
+  useEffect(() => {
+    joins.current = startTogether;
+  });
+  const wasIn = !!tg?.started && tg.people.some((p) => p.userId === me);
+  const asked = rejoining === "asks" && night !== null;
+  useEffect(() => {
+    if (!asked) return;
+    setRejoining(wasIn ? "joins" : null);
+    if (wasIn) void joins.current("join").finally(() => setRejoining(null));
+  }, [asked, wasIn]);
 
   const close = () => onClose();
 
@@ -1140,7 +1167,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     if (!makeAsked || makeDone.current || phase !== "on" || !sc) return;
     makeDone.current = true;
     setMakeOpen(true);
-  }, [makeAsked, phase, sc]);
+  }, [makeAsked, phase, sc, setMakeOpen]);
   useEffect(() => {
     if (phase === "on") void loadCalls();
   }, [phase, loadCalls]);

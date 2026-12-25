@@ -31,8 +31,8 @@ export function once<T>(key: string, read: () => Promise<T>, own = false): Promi
   return p;
 }
 
-/** What a write to a game leaves as it was: who's asking, and a season's own facts (ask.ts, its header and its schedule). */
-const SEASONS_OWN = /^(session:|ahead:|ask:|season-headers$|schedules:|note:)/;
+/** What a write to a game leaves as it was: who's asking, and a season's own facts (ask.ts, its header and its schedule, how its games stand: sports/score.ts). */
+const SEASONS_OWN = /^(session:|ahead:|ask:|season-headers$|schedules:|print:|note:)/;
 /**
  * For a write that reads as much as a look does (starting a game asks for its season five times over: a call's first tap was 110 trips to the database one
  * after another, 2026-12-24): its reads are shared too (inRequest), and as soon as it has written it says so, and what's asked from there on is read

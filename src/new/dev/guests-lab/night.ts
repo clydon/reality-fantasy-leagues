@@ -4,7 +4,7 @@
 import { SIZES, TAP, fits, ledgerOf, tableOf, type NightRow, type PointAnswer, type PointCall } from "@/lib/sports/call-points";
 import { viewOf } from "@/lib/sports/call-view";
 import { makeWords, type MakeAsk } from "@/lib/sports/make-game";
-import type { BoxPerson, Play } from "@/lib/sports/sport";
+import type { BoxPerson, Play, StatDef } from "@/lib/sports/sport";
 import type { Side } from "../../sports/live-strip";
 import { ANIMALS } from "@/lib/faces";
 import { PALETTE } from "@/lib/people";
@@ -30,6 +30,8 @@ export interface Drafted {
   photo: string | null;
   avg: number;
   by: number[];
+  /** This season's counts before tonight, for the lobby's trivia. */
+  was: Record<string, number>;
 }
 export interface Night {
   league: string;
@@ -39,6 +41,8 @@ export interface Night {
   calls: NightCall[];
   /** Who a draft on it is from, the most a game first (night/route.ts poolOf). */
   pool: Drafted[];
+  /** What the sport counts. */
+  stats: Pick<StatDef, "key" | "label" | "kind" | "better" | "judged">[];
   /** The book's total before it began. */
   total: number | null;
   /** The best question there is the moment someone walks in on the 3rd quarter (call-prompt.ts bestCalls). */

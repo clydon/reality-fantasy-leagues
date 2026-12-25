@@ -3,8 +3,9 @@
 // On short-games-fixture.js's couch (ZT Survivor 51), in a real browser at a phone's size, through the app's own reveal:
 //   short   a one-episode game and a three-episode game both ending at Episode 19 of 20: their end slide comes up in Episode 19's reveal
 //           for each person (whoever won, everyone who lost), and for sam, two behind, when he gets there (Episode 18's reveal first,
-//           which says nothing of who won), and Your season after two or more
-//   season  the season's finale: the season-long games' end slides, as before
+//           which says nothing of who won), and after two or more, all of them in one, which says which it counts and how many you won, as
+//           Who's won counts a win (src/lib/game/whos-won.ts)
+//   season  the season's finale: the season-long games' end slides, as before; then Tonight's line says as many won, of as many, as Who's won does
 // What each slide should say (who's first, your place) is the game's own page read (/api/seasons/<id>/games?only=).
 //
 //   BASE=http://localhost:3035 node scripts/dev-test/check-end-slides.js [--only=short|season] [--height=844] [--out=<dir>] [--keep]
@@ -65,19 +66,26 @@ const viewOf = (page, seasonId, id) => page.evaluate(async ([s, l]) => (await (a
     await pool.query("UPDATE show_follows SET seen_through = $3, early_seen = NULL WHERE user_id = $1 AND season_id = $2", [fx.users[who], fx.seasonId, n]);
   };
   const as = (who) => open({ user: `zt_nd_${who}`, pass: fixture.PASSWORD, width: 390, height: HEIGHT });
-  /** The end slides of these games in a reveal, against each game's own read; your places in them. */
-  const ends = async (page, fx, who, beats, games) => {
+  /** The end slides of these games in a reveal, against each game's own read; your places in them. `at`: the episode they ended with, where the last slide
+   *  adds them up. */
+  const ends = async (page, fx, who, beats, games, at = null) => {
     const places = [];
+    let won = 0;
     for (const { leagueId, name } of games) {
       const g = await viewOf(page, fx.seasonId, leagueId);
       const slide = beats.find(([k]) => k === `winner-${leagueId}`);
       const first = g.table.filter((x) => x.place === 1);
       const mine = g.table.find((x) => x.you);
       places.push(mine.place);
+      if (!g.coop && mine.place === 1 && !g.table.every((x) => x.place === 1 && !x.total && !x.record?.wins)) won++;
       ok(!!slide, `${who}: ${name}'s end slide is up`, beats.map((b) => b[0]).join(" > "));
       if (!slide) continue;
       const winner = first.some((x) => x.you) ? /\b(you|tie)\b/i : new RegExp(first[0].name.split(" ")[0], "i");
       ok(winner.test(slide[1]), `${who}: it says who won (you ${mine.place} of ${g.table.length})`, slide[1].slice(0, 160));
+    }
+    if (at !== null) {
+      const all = beats.find(([k]) => k === "season")?.[1] ?? "";
+      ok(new RegExp(`^your games that ended with ep ${at}\\b`, "i").test(all) && (won ? new RegExp(`you won ${won} of ${games.length}\\b`, "i") : /how they ended/i).test(all), `${who}: the last slide adds them up, ${won} of ${games.length} won, and says which they are`, all.slice(0, 160));
     }
     return places;
   };
@@ -92,8 +100,7 @@ const viewOf = (page, seasonId, id) => page.evaluate(async ([s, l]) => (await (a
         await back(fx, who, 18);
         const { page, close } = await as(who);
         const beats = await reveal(page, fx.seasonId, 19, `short-${who}`);
-        places.push(...(await ends(page, fx, who, beats, at19)));
-        ok(beats.some(([k]) => k === "season"), `${who}: Your season adds the two up`);
+        places.push(...(await ends(page, fx, who, beats, at19, 19)));
         await close();
       }
       const { page, close } = await as("sam");
@@ -111,12 +118,23 @@ const viewOf = (page, seasonId, id) => page.evaluate(async ([s, l]) => (await (a
       const { page, close } = await as("alex");
       const beats = await reveal(page, fx.seasonId, 20, "season-alex");
       const { rows } = await pool.query(
-        "SELECT l.id, l.name FROM leagues l JOIN league_memberships m ON m.league_id = l.id WHERE l.couch_id = $1 AND m.user_id = $2 AND l.deleted_at IS NULL AND l.state->'settings'->>'wikiSeason' = '51'",
-        [fx.couchId, fx.users.alex]
+        // (Every one of hers, whichever couch it's on: a reveal is across all of somebody's games.)
+        "SELECT l.id, l.name FROM leagues l JOIN league_memberships m ON m.league_id = l.id WHERE m.user_id = $1 AND l.deleted_at IS NULL AND l.state->'settings'->>'wikiSeason' = '51'",
+        [fx.users.alex]
       );
       ok(rows.length >= 3, `${rows.length} season-long games`);
-      await ends(page, fx, "alex", beats, rows.map((r) => ({ leagueId: r.id, name: r.name })));
-      ok(beats.some(([k]) => k === "season"), "alex: Your season");
+      await ends(page, fx, "alex", beats, rows.map((r) => ({ leagueId: r.id, name: r.name })), 20);
+      await page.goto(`${BASE}/show/${fx.seasonId}/tonight`);
+      await page.locator('[data-finals]:not([data-finals=""])').first().waitFor({ timeout: 45_000 }).catch(() => {});
+      const line = ((await page.locator("[data-finals]").first().innerText().catch(() => "")) || "").replace(/\s+/g, " ");
+      // The page's own numbers, from the couch's read: yours on this season, first in each, never one played together or that nobody scored in.
+      const [won, of] = await page.evaluate(async ([couch, season, me]) => {
+        const w = (await (await fetch(`/api/couches/${couch}/hub`)).json()).won;
+        const i = w.people.findIndex((p) => p.id === me);
+        const mine = w.games.filter((g) => g.seasonId === season && g.at[i] !== null);
+        return [mine.filter((g) => g.at[i] === 1 && !g.together && !g.nobody).length, mine.length];
+      }, [fx.couchId, fx.seasonId, fx.users.alex]);
+      ok(of > 0 && line.startsWith(won ? `You won ${won} of your ${of} games` : `Your ${of} games are final`), `alex: Tonight says ${won} of ${of}, as Who's won does`, line.slice(0, 160));
       await close();
     }
   } finally {

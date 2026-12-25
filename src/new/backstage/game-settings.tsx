@@ -84,7 +84,7 @@ export function SettingsList({ seasonId, couchId, games, show, needs, onOpen }: 
   const archiveAll = async () => {
     const r = await gamesApi.archiveAll(seasonId, couchId, toArchive.map((g) => g.leagueId));
     await after();
-    toast(`Put away ${r.archived} finished ${r.archived === 1 ? "game" : "games"}. They stay on the trophy shelf`, {
+    toast(`Put away ${r.archived} finished ${r.archived === 1 ? "game" : "games"}. They stay in Who’s won`, {
       undo: async () => {
         try {
           await backstage.undo(seasonId, couchId, r.batch);

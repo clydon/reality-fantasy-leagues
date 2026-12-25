@@ -31,6 +31,7 @@ const { Pool } = require("pg");
 const { api } = require("./browser");
 const fixture = require("./new-fixture");
 const S = require("../../src/lib/game/state-logic.js");
+const { wonGame } = require("./won-game");
 const jiti = require("jiti")(__filename, {
   alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db"), "next/server": path.join(__dirname, "next-after-stub.js") },
 });
@@ -142,15 +143,10 @@ const BOOT = { id: "boot", ask: "Who goes home?", answer: "person", points: 1, a
     check((await gameOf("alex"))?.sheet === null, "  alex's sheet asks nothing", JSON.stringify((await gameOf("alex"))?.sheet));
     const hub = (await as.jordan.call("GET", `/api/couches/${couch}/hub`)).body;
     const mine = (hub.games ?? []).find((x) => x.leagueId === QG);
-    const plaque = (hub.trophies?.plaques ?? []).find((x) => x.leagueId === QG);
-    check(mine?.ended === true && !!plaque && plaque.winners.length === 0 && same(plaque.coop, { result: "lost" }),
-      "the hub as jordan reads it: the game over, its plaque with no winners (the show won), its result lost", JSON.stringify({ mine, plaque }));
-    // The fixture's other games are all four people's. Power rankings are couch points since 2026-10-31 (couch-points.ts: what
-    // everyone has done on the couch, no game's result); head to head counts the games' results, never the co-op one (the couch
-    // played it together): nobody has more games against anyone than the others that have scored.
-    const others = (hub.games ?? []).filter((x) => x.leagueId !== QG && x.through > 0).length;
-    const h2h = hub.rankings?.h2h;
-    check(Array.isArray(h2h) && h2h.every((h) => h.games <= others), `  and head to head leaves it out (at most ${others} games against anyone, not ${others + 1})`, JSON.stringify(h2h));
+    const won = wonGame(hub, QG);
+    check(mine?.ended === true && !!won?.over && won.winners.length === 0 && won.together === "lost",
+      "the hub as jordan reads it: the game over, nobody's win on Who's won (the show won), its result lost", JSON.stringify({ mine, won }));
+    check(!(hub.won.on ?? []).some((x) => x.id === QG), "  and it's no longer among what's still on", JSON.stringify(hub.won.on.map((x) => x.name)));
 
     // ---------- A corrected result ----------
     await pool.query("UPDATE season_decisions SET castaway_name = $3, decided_at = now() WHERE season_id = $1 AND episode_number = 8 AND castaway_name = $2", [sid, T.name, R.name]);

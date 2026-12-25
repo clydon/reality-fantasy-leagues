@@ -440,7 +440,9 @@ const REAL_LEAGUES = `SELECT md5(string_agg(id || name || join_code || coalesce(
     await pg.getByRole("button", { name: "Archive it instead" }).click();
     check(/ZT DG Outlast archived/.test(await toasted(/archived/)), "Archive it instead: a toast");
     await pg.locator("[data-desk-game='archived']").waitFor({ timeout: 15000 });
-    check(/Archived \w+ \d+ by zt_dg_desk · on the trophy shelf/.test(await pg.locator("[data-game-facts]").innerText()) && /The game's over/.test(await pg.locator("[data-game-code-note]").innerText()), "archived: said in its facts, its code lets nobody in");
+    check(/Archived \w+ \d+ by zt_dg_desk · in Who’s won/.test(await pg.locator("[data-game-facts]").innerText()) && /The game's over/.test(await pg.locator("[data-game-code-note]").innerText()), "archived: said in its facts, its code lets nobody in");
+    // (A toast that's just come takes no tap for half a second: ui/toast.)
+    await pg.waitForTimeout(800);
     await pg.locator("[data-toast] button", { hasText: "Undo" }).click();
     await pg.locator("[data-desk-game='playing']").waitFor({ timeout: 15000 });
     check((await get(ids.outlast)).state === "playing", "the toast's Undo: playing again");
@@ -450,7 +452,7 @@ const REAL_LEAGUES = `SELECT md5(string_agg(id || name || join_code || coalesce(
     await hold();
     check(/Deleted ZT DG Outlast · restore it from here for 30 days/.test(await toasted(/Deleted/)), "held: a toast says it's deleted, and how to restore it");
     await pg.locator("[data-desk-game='deleted']").waitFor({ timeout: 15000 });
-    check(/^Deleted by zt_dg_desk \w+ \d+ · until \w+ \d+\. Restore it and everyone's teams/.test(await pg.locator("[data-game-deleted] small").innerText()), "Deleted: by whom, until when, Restore", await pg.locator("[data-game-deleted] small").innerText());
+    check(/^Deleted by zt_dg_desk \w+ \d+ · until \w+ \d+(, \d+)?\. Restore it and everyone's teams/.test(await pg.locator("[data-game-deleted] small").innerText()), "Deleted: by whom, until when, Restore", await pg.locator("[data-game-deleted] small").innerText());
     check((await pg.locator("[data-game-code]").count()) === 0 && /Delete ZT DG Outlast for good, now/.test(await pg.locator("[data-delete-row='game-gone']").innerText()) && /it goes on its own/.test(await pg.locator("[data-delete-row='game-gone']").innerText()), "no code to read out; Delete for good, now, last");
     await fits("a deleted game");
     await shot("game-deleted", true);
@@ -467,7 +469,7 @@ const REAL_LEAGUES = `SELECT md5(string_agg(id || name || join_code || coalesce(
     await pg.locator("[data-desk-game='deleted']").waitFor({ timeout: 20000 });
     await pg.locator("[data-delete-row='game-gone'] button").click();
     await pg.locator("[data-game-gone]").waitFor({ timeout: 10000 });
-    check(/It's gone now instead of \w+ \d+, and can't come back/.test(await pg.locator("[data-game-gone]").innerText()) && /Its join code stops finding it/.test(await pg.locator("[data-game-gone]").innerText()), "for good: what it does");
+    check(/It's gone now instead of \w+ \d+(, \d+)?, and can't come back/.test(await pg.locator("[data-game-gone]").innerText()) && /Its join code stops finding it/.test(await pg.locator("[data-game-gone]").innerText()), "for good: what it does");
     await shot("game-for-good");
     await hold();
     check(/ZT DG Pool on ZT DG Couch is gone for good/.test(await toasted(/gone for good/)), "held: gone for good");

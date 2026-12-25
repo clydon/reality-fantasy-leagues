@@ -30,7 +30,7 @@ export type Phase = "watch" | "ask" | "mine" | "closed" | "result";
 /** How long each lasts in the film of a call. */
 const FILM: [Phase, number][] = [["watch", 900], ["ask", 2600], ["mine", 2400], ["closed", 3000], ["result", 4600]];
 
-export function Play({ night, room, calls, k, phase: still, at, film = false, host = false, signal = true, code = null, strangers = false, board, say, audience = false, replay = false, said = null, talk = "open", onTalk, onPeople, onTable, note, draft = null, card, over = false, gone = [], fresh = false }: { /** Taken out: still in the table, not in the room. */ gone?: string[]; /** You've only just come in: 200 and no place yet. */ fresh?: boolean; /** The game's done. */ over?: boolean; /** The draft as it stands, where there is one. */ draft?: DraftRow[] | null; /** Said to everyone, over the talk. */ card?: ReactNode; /** This many plays in, before any call (the kickoff). */ at?: number; night: Night; room: Guest[]; calls: PointCall[]; /** Which of the night's calls. */ k: number; phase: Phase; film?: boolean; host?: boolean; signal?: boolean; /** The room's four letters, for telling whoever's beside you. */ code?: string | null; /** Nobody here knows anybody: no talk, the plays instead. */ strangers?: boolean; /** A public room's board and what you can say on it, in place of the plays and the three reactions. */ board?: ReactNode; say?: ReactNode; /** Past the room's limit: your own count, and no place in the table. */ audience?: boolean; /** A game that's over, its plays given out again a few seconds apart. */ replay?: boolean; /** A line over the chat ("You're back"). */ said?: string | null; talk?: "locked" | "open"; onTalk?: () => void; onPeople?: () => void; onTable?: () => void; note?: ReactNode }) {
+export function Play({ night, room, calls, k, phase: still, at, film = false, host = false, signal = true, code = null, strangers = false, board, say, audience = false, replay = false, said = null, talk = "open", onTalk, onPeople, onTable, note, draft = null, card, over = false, gone = [], fresh = false, yours, before, upTo }: { /** The play it's at, with the calls as they stand. */ upTo?: number; /** What was said in the lobby: the talk carries on from it. */ before?: { who: string; text: string }[]; /** A member's own games, and this room among them, where a guest has only the room (show-yours.tsx). */ yours?: ReactNode; /** Taken out: still in the table, not in the room. */ gone?: string[]; /** You've only just come in: 200 and no place yet. */ fresh?: boolean; /** The game's done. */ over?: boolean; /** The draft as it stands, where there is one. */ draft?: DraftRow[] | null; /** Said to everyone, over the talk. */ card?: ReactNode; /** This many plays in, before any call (the kickoff). */ at?: number; night: Night; room: Guest[]; calls: PointCall[]; /** Which of the night's calls. */ k: number; phase: Phase; film?: boolean; host?: boolean; signal?: boolean; /** The room's four letters, for telling whoever's beside you. */ code?: string | null; /** Nobody here knows anybody: no talk, the plays instead. */ strangers?: boolean; /** A public room's board and what you can say on it, in place of the plays and the three reactions. */ board?: ReactNode; say?: ReactNode; /** Past the room's limit: your own count, and no place in the table. */ audience?: boolean; /** A game that's over, its plays given out again a few seconds apart. */ replay?: boolean; /** A line over the chat ("You're back"). */ said?: string | null; talk?: "locked" | "open"; onTalk?: () => void; onPeople?: () => void; onTable?: () => void; note?: ReactNode }) {
   const t = useFilm(film);
   const phase = useMemo(() => {
     if (!film) return still;
@@ -42,7 +42,7 @@ export function Play({ night, room, calls, k, phase: still, at, film = false, ho
   const call = calls[k];
   const you = room.find((g) => g.you)!;
   const settled = phase === "result";
-  const plays = over ? night.plays : night.plays.slice(0, at ?? (settled ? c.j : c.i) + 1);
+  const plays = over ? night.plays : night.plays.slice(0, upTo ?? at ?? (settled ? c.j : c.i) + 1);
   const last = plays[plays.length - 1];
   const asked = useMemo(() => tableAt(calls, over ? calls.length : at ? 0 : settled ? k + 1 : k), [calls, k, settled, at, over]);
   const table = over && draft ? paidInto(asked, draft) : asked;
@@ -84,26 +84,12 @@ export function Play({ night, room, calls, k, phase: still, at, film = false, ho
         </div>
       )}
       {/* You in this room: your points, your place, and the way to the table. */}
-      <button type="button" data-you-bar onClick={onTable} className="nd-press mx-4 mt-2 block flex-none rounded-[4px] bg-card text-left">
-        <span className="flex h-[52px] items-center gap-2.5 px-3">
-        <span className="rounded-[3px] outline-2 outline-offset-1 outline-foreground">
-          <Pet id={you.id} name={you.name} size={28} />
-        </span>
-        <Chip size={16} />
-        <b key={me?.bank} data-bank className="type-num gl-26 gl-roll leading-none">
-          {me?.bank ?? 200}
-        </b>
-        <span className="min-w-0 flex-1 truncate text-row font-semibold text-muted-foreground">{me?.place ? `${ordinal(me.place)} of ${room.length}` : audience ? "points, in Sam’s audience" : room.some((g) => isBot(g.id)) ? "points" : `points, ${room.length} playing`}</span>
-        {lead?.place && !lead.you && !fresh && (
-          <span className="flex flex-none items-center gap-1.5 text-body-small font-semibold text-muted-foreground">
-            <Pet id={lead.who} name={lead.name} size={22} />
-            {lead.name} {lead.bank}
-          </span>
-        )}
-        <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
-        </span>
-        {team && <YourTeam row={team} of={draft!.length} night={night} />}
-      </button>
+      {yours ?? (
+        <button type="button" data-you-bar onClick={onTable} className="nd-press mx-4 mt-2 block w-[calc(100%-2rem)] flex-none rounded-[4px] bg-card text-left">
+          <YouLine you={you} me={me} lead={fresh ? null : lead} words={me?.place ? `${ordinal(me.place)} of ${room.length}` : audience ? "points, in Sam’s audience" : room.some((g) => isBot(g.id)) ? "points" : `points, ${room.length} playing`} />
+          {team && <YourTeam row={team} of={draft!.length} night={night} />}
+        </button>
+      )}
       <div className="mt-1.5 flex-none [&>section]:mt-0">
         <SpotStrip sides={night.sides} plays={plays} lines={{}} people={night.people} />
       </div>
@@ -117,7 +103,7 @@ export function Play({ night, room, calls, k, phase: still, at, film = false, ho
             {note}
             <div className="relative min-h-0 flex-1">{board}</div>
           </div>
-        ) : strangers ? <Plays night={night} upTo={plays.length} under={phase !== "watch"} live={!replay} note={note} /> : <Talk room={room} said={said} where={`${last.clock ?? ""}`} lines={at ? 1 : LINES.length} />}
+        ) : strangers ? <Plays night={night} upTo={plays.length} under={phase !== "watch"} live={!replay} note={note} /> : <Talk room={room} said={said} where={`${last.clock ?? ""}`} lines={at ? 1 : LINES.length} before={before} />}
         {card}
       </div>
       {say ? say : strangers ? <Reactions /> : <Composer talk={talk} onTalk={onTalk} />}
@@ -125,9 +111,34 @@ export function Play({ night, room, calls, k, phase: still, at, film = false, ho
   );
 }
 
+/** You in this room, a line: your points, your place, whoever's in front. */
+export function YouLine({ you, me, lead, words }: { you: Guest; me: NightRow | null; lead: NightRow | null; words: string }) {
+  return (
+    <span className="flex h-[52px] items-center gap-2.5 px-3">
+      <span className="rounded-[3px] outline-2 outline-offset-1 outline-foreground">
+        <Pet id={you.id} name={you.name} size={28} />
+      </span>
+      <Chip size={16} />
+      <b key={me?.bank} data-bank className="type-num gl-26 gl-roll leading-none">
+        {me?.bank ?? 200}
+      </b>
+      <span className="min-w-0 flex-1 truncate text-row font-semibold text-muted-foreground">{words}</span>
+      {lead?.place && !lead.you && (
+        <span className="flex flex-none items-center gap-1.5 text-body-small font-semibold text-muted-foreground">
+          <Pet id={lead.who} name={lead.name} size={22} />
+          {lead.name} {lead.bank}
+        </span>
+      )}
+      <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
+    </span>
+  );
+}
+
 /** The four letters, always in sight; a tap covers them, for someone who's streaming their phone. */
-export function Code({ code, big = false }: { code: string; big?: boolean }) {
-  const [hid, setHid] = useState(false);
+export function Code({ code, big = false, covered, onCover }: { code: string; big?: boolean; /** Covered along with something else of yours. */ covered?: boolean; onCover?: (v: boolean) => void }) {
+  const [own, setOwn] = useState(false);
+  const hid = covered ?? own;
+  const setHid = onCover ?? setOwn;
   return (
     <button type="button" data-code={hid ? "hidden" : code} onClick={() => setHid(!hid)} aria-label={hid ? "Show the code" : `Code ${code.split("").join(" ")}. Hide it`} className="relative flex items-center gap-1.5 text-foreground after:absolute after:-inset-x-2 after:-inset-y-3 after:content-['']">
       <b className={`type-num tracking-[.06em] ${big ? "gl-26" : "text-num-row"}`}>{hid ? "••••" : code}</b>
@@ -308,11 +319,23 @@ const LINES: [who: number, text: string][] = [
   [3, "Called it"],
 ];
 
-function Talk({ room, said, where, lines }: { room: Guest[]; said: string | null; where: string; lines: number }) {
+function Talk({ room, said, where, lines, before = [] }: { before?: { who: string; text: string }[]; room: Guest[]; said: string | null; where: string; lines: number }) {
   const people = room.filter((g) => !g.you);
   return (
     <ol className={`absolute inset-0 flex flex-col ${lines > 4 ? "justify-end" : ""} gap-2 overflow-hidden px-3 pb-2 pt-3 [mask-image:linear-gradient(transparent,#000_24px)]`}>
-      {LINES.slice(0, lines).map(([w, text], i) => {
+      {before.map((x, i) => {
+        const g = room.find((r) => r.id === x.who)!;
+        return g.you ? (
+          <MyBubble key={`b${i}`} when="Lobby" fresh={false}>
+            {x.text}
+          </MyBubble>
+        ) : (
+          <CouchPlate key={`b${i}`} userId={g.id} name={g.name} when="Lobby" fresh={false}>
+            {x.text}
+          </CouchPlate>
+        );
+      })}
+      {(before.length ? [] : LINES.slice(0, lines)).map(([w, text], i) => {
         const g = w === 1 ? room.find((x) => x.id === "g:sam")! : people[(w - 1) % people.length];
         if (g.you)
           return (

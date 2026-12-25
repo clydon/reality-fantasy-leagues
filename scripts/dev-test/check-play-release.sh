@@ -18,7 +18,7 @@ app() { cat > "$1/server.js" <<JS
 const log = require("fs").createWriteStream("/tmp/app.log", { flags: "a" });
 require("http").createServer((q, r) => { log.write(q.url + "\n"); r.statusCode = q.url === "/api/me" ? 401 : q.url === "/welcome" ? 200 : 404; r.end("the app, $2"); }).listen(3000);
 JS
-mkdir -p "$1/db"; echo "console.log(\"[migrate] up to date\")" > "$1/db/migrate.js"; }
+mkdir -p "$1/db" "$1/.next/static"; echo "console.log(\"[migrate] up to date\")" > "$1/db/migrate.js"; echo "$2" > "$1/.next/static/$2.js"; }
 mkdir -p /src/one /src/two; app /src/one one; app /src/two two; cp -r /repo/.play /src/two/play
 tar -czf /tmp/gys-one-x64.tgz -C /src/one .; tar -czf /tmp/gys-two-x64.tgz -C /src/two .
 # Its ssh, sudo and systemd.
@@ -59,10 +59,24 @@ is "its code" "$(get "$js") $(head1 cache-control)" "200 public, max-age=3153600
 is "an animal" "$(get /play/a/owl.svg) $(head1 content-type)" "200 image/svg+xml"
 is "a file that is not there" "$(get /play/nothing.js)" 404
 is "nothing of it reached the app" "$(wc -l < /tmp/app.log)" 0
+# The rooms, shut: their page is in the release, and nothing hands it out as anything.
+is "shut, /play is without them" "$(get /play) $(grep -c "data-rooms" /tmp/body)" "200 0"
+is "and four letters are the app'"'"'s" "$(get /KQRM) $(cat /tmp/body)" "404 the app, two"
+touch /opt/gys/rooms-on
+is "open, /play has them" "$(get /play) $(grep -c "data-rooms" /tmp/body)" "200 1"; is "asked for each time" "$(head1 cache-control)" no-cache
+is "four letters are the same page" "$(get /KQRM) $(grep -c "data-rooms" /tmp/body)" "200 1"; is "in small letters too" "$(get /kqrm) $(grep -c "data-rooms" /tmp/body)" "200 1"
+is "its rule says what it may reach" "$(head1 content-security-policy | grep -c "script-src https://www.gameyourshow.com/play/_/; .*img-src https://www.gameyourshow.com/play/a/ .*connect-src https://site.api.espn.com https://site.web.api.espn.com https://room.gameyourshow.com wss://room.gameyourshow.com;")" 1
+is "and it keeps to itself" "$(head1 cross-origin-opener-policy) $(head1 x-frame-options)" "same-origin DENY"
+is "its files still come" "$(get "$js")" 200
+for x in /help /tour /play/KQRM /KQRMX /KQR /KQRM/x /KQEM; do is "$x isn'"'"'t a room" "$(get $x) $(grep -c "data-rooms" /tmp/body)" "404 0"; done
+rm /opt/gys/rooms-on; is "shut again" "$(get /play) $(grep -c "data-rooms" /tmp/body)" "200 0"; is "with its letters" "$(get /KQRM)" 404
+sleep .2; : > /tmp/app.log; get /play > /dev/null; is "nothing of it reached the app" "$(wc -l < /tmp/app.log)" 0
+touch /opt/gys/rooms-on
 is "/playing is the app'"'"'s" "$(get /playing) $(cat /tmp/body)" "404 the app, two"; is "/welcome is the app'"'"'s" "$(get /welcome)" 200; is "/api/me too" "$(get /api/me)" 401
 curl -s -o /dev/null -D /tmp/head --resolve gameyourshow.com:80:127.0.0.1 http://gameyourshow.com/play; is "the bare name goes to www" "$(head1 location)" https://www.gameyourshow.com/play
 gz="$(curl -s -H "Accept-Encoding: gzip" -o /dev/null -w "%{size_download}" --resolve www.gameyourshow.com:80:127.0.0.1 "http://www.gameyourshow.com$js")"; echo "         its code, sent: $((gz / 1024)) KB"
 echo "rolled back:"; bash scripts/server/rollback.sh
+is "left open with a release that has none, /play and the letters are the app'"'"'s" "$(get /KQRM) $(get /play)" "404 404"
 is "/play is gone with it" "$(get /play) $(cat /tmp/body)" "404 the app, one"
 is "/welcome is the app'"'"'s" "$(get /welcome)" 200
 exit $bad

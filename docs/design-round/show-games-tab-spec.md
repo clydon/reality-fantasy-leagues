@@ -232,7 +232,7 @@ Two AI readers, cold, given only the pictures, each playing somebody: **Rose**, 
 | If you like | `/waivers`, `/likes` | as today |
 | Where a game stands, in words | the same games | `board.tsx` gameLine, `next-up.ts` |
 | The night's card | Home's planned nights | `watch-plans.ts`: `people`, `you`. Where nobody's planned it, the first "I'm in" plans it for the couch: today that's a sheet of its own |
-| What's finished, and who won it | `/archive?record=1` | `record.games[].places` |
+| What's finished, and who won it | `/archive?record=1` | `won` (whos-won.md): the row opens that season of Who's won |
 
 Both games reads are at the reader's own mark already (`game-view.ts` gameView; `season-games.ts` couchOthers), so the table is worked out from what the phone already has, never a new thing to guard.
 

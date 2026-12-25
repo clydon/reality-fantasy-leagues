@@ -17,6 +17,7 @@ import { faceUri } from "../../ui/face-art";
 import { Sheet } from "../../ui/sheet";
 import { toast } from "../../ui/toast";
 import { openWatching } from "../../watching/sheets";
+import { anyWon, wonDoor } from "../../won/door";
 import { dayOf } from "../../clock";
 import type { Person } from "../hub-lab/model";
 import { names, type News, type Stage, type Watch } from "./model";
@@ -641,7 +642,6 @@ export function Rest({ st }: { st: Stage }) {
   const m = st.m;
   const r = m.hub?.rankings;
   const top = r ? (r.year ?? r.all)[0] : null;
-  const t = m.hub?.trophies;
   const next = [...m.shows].filter((s) => s.next?.at && s.next.at > m.now && s.next.at < m.now + 7 * 86_400_000).sort((a, b) => a.next!.at! - b.next!.at!).slice(0, 2);
   return (
     <section data-rest className="px-4 pb-10 pt-12">
@@ -652,7 +652,7 @@ export function Rest({ st }: { st: Stage }) {
         {r && <PageLine k="rankings" title="Couch points" line={top ? `${top.userId === st.you.id ? "You lead" : `${top.name} leads`} with ${top.total}` : "Nobody has any yet"} />}
         <PageLine k="previously" title="The story so far" line="Up to where you are" />
         <PageLine k="numbers" title="Every stat" line={`${m.stats.length} ${m.stats.length === 1 ? "show" : "shows"}`} />
-        {t && <PageLine k="trophies" title="Trophies" line={`${t.titles} ${t.titles === 1 ? "title" : "titles"}`} />}
+        {anyWon(m.hub) && <PageLine k="won" title="Who’s won" line={wonDoor(m.hub, st.you.id) ?? ""} />}
       </div>
     </section>
   );

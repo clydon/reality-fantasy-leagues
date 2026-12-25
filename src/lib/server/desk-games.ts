@@ -3,7 +3,8 @@ import StateLogic from "@/lib/game/state-logic.js";
 import { cardArtSql } from "./art-sql";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import type { GameUndo } from "./change-log";
-import { gameOver, normalizeCode } from "./couch-joins";
+import { normalizeCode } from "./codes";
+import { gameOver } from "./couch-joins";
 import { likeOf, pool, tx, withLeagueLock, HttpError } from "./db";
 import { byNewest, deskLines, logDesk, STRANDED, type DeskLine } from "./desk";
 import { archiveLeague, deleteLeague, purgeDeleted, RESTORE_DAYS, restoreGame } from "./end-game";
@@ -71,7 +72,7 @@ export interface GamesList {
 
 /**
  * A search shaped like a join code: three to six letters and numbers, any case, a dash anywhere or one space after the
- * first three (a code read out as "7VM AEC"), as the join flow reads it (couch-joins.ts normalizeCode); else null. Two
+ * first three (a code read out as "7VM AEC"), as the join flow reads it (codes.ts normalizeCode); else null. Two
  * words ("zt dg", "race night") aren't one; a word may be (the list's no-match tells a word from a code).
  */
 export function codeQuery(q: string | null | undefined): string | null {
@@ -323,7 +324,7 @@ async function nothingSince(db: Pick<PoolClient, "query">, id: string, changeId:
   if (rows.length) throw new HttpError(409, "It's changed since: undo the later change first");
 }
 
-/** Archive it (tier 1): on its couch and the trophy shelf as it stood, nothing scores it. Undo from the toast or History. */
+/** Archive it (tier 1): on its couch and in Who's won as it stood, nothing scores it. Undo from the toast or History. */
 async function archive(user: SessionUser, g: DeskGame): Promise<{ changeId: string; text: string }> {
   if (g.deleted) throw new HttpError(409, "It's deleted: restore it first");
   if (g.archived) throw new HttpError(409, `${g.name} is archived already`);
@@ -333,7 +334,7 @@ async function archive(user: SessionUser, g: DeskGame): Promise<{ changeId: stri
       entity: "game",
       entityId: g.id,
       action: "archive",
-      text: "Archived: on the trophy shelf as it stood, nothing scores it",
+      text: "Archived: in Who’s won as it stood, nothing scores it",
       after: { batch },
       undo: { type: "gameArchive", id: g.id, batch },
       userId: user.id,

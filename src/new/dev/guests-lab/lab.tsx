@@ -10,6 +10,10 @@
 //   a draft in it   blind blind-in blind-late reveal draft-film · turns turns-first turns-yours turns-gone turns-over · night-draft night-turns night-points night-teams night-over night-over-teams late-turns
 //   who's here      who who-host who-shut who-flood who-away who-lobby ending · person person-host person-sam person-lost person-ask person-voted person-pub
 //                   removed vote vote-said vote-host voted-out voted-kept vote-film out-host out-vote out-asked out-no asks-in asks-back · keys-lobby host-back
+//   a show's night: glass-lab.tsx (g-*); round it, and your own games in a party: show-lab.tsx (sh-*, my-*, rd-*) · front-show
+//   the lobby talks     chat chat-host chat-show chat-list chat-who chat-who-guest chat-on
+//   trivia, rooting     quiz-root quiz quiz-over quiz-host · crown crown-table · root-td root-td-other
+//   who can be picked   pos-row pos-row-open pos-turns pos-lobby pos-blind pos-reveal pos-reveal-all
 //   a game's link   text card ask early turning behind picked picked-inside later taken solo · email mailed saved saved-solo watched right wrong season · for-one for-any
 //   a draft         seat asked seated let-in full-draft beside backing
 //   the end     podium night offer yes end (the whole page) [&c=0..3: which channel]
@@ -22,18 +26,26 @@ import { Landing } from "../../welcome/landing";
 import { End, Offer, Podium } from "./end";
 import { ShowGate } from "./board";
 import { Blind, BlindNight, Reveal, Turns, yourThree } from "./drafting";
-import { blindTeams, canSay, draftAt, needs, teamsFrom, turnsOf, type GameId } from "./games";
+import { blindTeams, canSay, draftAt, needs, teamsFrom, turnsOf, without, type GameId } from "./games";
 import { AsksBack, AsksIn, CameLate, HostBack, NightSheet, Person, Removed, TakenOut, VoteCard, VoteDone, type Tab } from "./people";
 import { SeasonAsk } from "./playing";
 import { DeskPublic } from "./desk";
 import { Audience, Front, Gone, Now, Public, publicOf, Reopens } from "./front";
 import { Lobby } from "./lobby";
+import { talkOf } from "./lobby-talk";
 import { AskPage, Card, Email, HowItWent, Invite, Mailed, Saved, Text, Watched, type Ask } from "./ask";
 import { Back, Beside, HasItsPeople, LetIn, Seat, Waiting } from "./draft";
 import { Play, RoomTable, type Phase } from "./play";
 import type { PointCall } from "@/lib/sports/call-points";
 import { Burst, Line, Save } from "./sheets";
 import { answersOf, lookOf, ordinal, roomOf, tableAt, type Guest, type Night } from "./night";
+import { Crowned } from "./pet";
+import { fromStats } from "./trivia";
+import { Bits, RootTalk, Say } from "./rooting";
+import { isShowFrame, ShowFrame } from "./show-lab";
+import { GlassFrame, isGlassFrame } from "./glass-lab";
+import type { Look } from "./night-row";
+import { isShelfFrame, ShelfFrame } from "./shelf-lab";
 import "./guests.css";
 
 const CODE = "KQRM";
@@ -52,7 +64,7 @@ export function GuestsLab() {
   const q = useSearchParams();
   const night = useQuery({ queryKey: ["guests-lab"], queryFn: async () => (await fetch("/welcome/guests-lab/night")).json() as Promise<Night>, staleTime: Infinity });
   const n = Math.max(3, Number(q.get("n") ?? 61));
-  const asHost = /^(host|who-host|who-shut|burst|person-host|vote-host|removed|asks-back|asks-in|who-flood|ending|what|season-page)/.test(q.get("f") ?? "");
+  const asHost = /^(host|who-host|who-shut|burst|person-host|vote-host|removed|asks-back|asks-in|who-flood|ending|what|season-page|pos-row|pos-turns|chat-host|chat-who$)/.test(q.get("f") ?? "");
   const room = useMemo(() => roomOf(n, asHost), [n, asHost]);
   useFacesOf(room);
   return (
@@ -117,6 +129,7 @@ function doorPage(f: string, film: boolean, night: Night, room: Guest[], here?: 
     case "front-full": return front({ typed: "BTRX" });
     case "front-ask": return front({ typed: "MWTX" });
     case "front-asked": return front({ typed: "MWTX", waiting: true });
+    case "front-show": return front({ typed: "TKHP" });
     case "front-shut": return front({ typed: "DWNF" });
     case "front-early": return front({ typed: "WRZH" });
     case "audience": return <Audience night={night} />;
@@ -197,6 +210,29 @@ function roomPage(f: string, film: boolean, night: Night, room: Guest[], calls: 
     case "season-ask": return <>{lobby()}<SeasonAsk /></>;
     case "host-game": return lobby({ host: true, game: (q.get("g") as GameId) ?? "blind" });
     case "lobby-game": return lobby({ game: (q.get("g") as GameId) ?? "blind" });
+    // The lobby talks.
+    case "chat": return lobby({ talk: true, film });
+    case "chat-host": return lobby({ talk: true, film, host: true, answered: true });
+    case "chat-show": return lobby({ talk: true, show: true, pre: false });
+    case "chat-list": return lobby({ talk: true, chatOpen: true });
+    case "chat-who": return lobby({ talk: true, host: true, about: "BigTuna" });
+    case "chat-who-guest": return lobby({ talk: true, about: "BigTuna" });
+    case "chat-on": return play({ k: 0, at: 1, before: talkOf([room.find((g) => g.you)!, ...room.filter((g) => !g.you)], false).filter((x) => x.who !== tuna.id).slice(-5) });
+    // Trivia while you wait, who you're rooting for, and the crown.
+    case "quiz-root": return lobby({ quiz: fromStats(night.pool, night.stats), quizAt: 0, film });
+    case "quiz": return lobby({ quiz: fromStats(night.pool, night.stats), quizAt: 5, root: 1, film, talk: q.get("chat") === "1" });
+    case "quiz-over": return lobby({ quiz: fromStats(night.pool, night.stats), quizAt: 5, quizOver: true, root: 1 });
+    case "quiz-host": return lobby({ quiz: fromStats(night.pool, night.stats), quizAt: 5, root: 0, host: true });
+    case "crown": return <Crowned.Provider value={new Set([by("Priya").id])}>{play()}</Crowned.Provider>;
+    case "crown-table": return <Crowned.Provider value={new Set([by("Priya").id])}>{sheet("points")}</Crowned.Provider>;
+    case "root-td":
+    case "root-td-other": return <Scored night={night} room={room} calls={calls} mine={f === "root-td" ? 1 : 0} />;
+    case "pos-row": return lobby({ host: true, game: "blind", picking: "game" });
+    case "pos-row-open": return lobby({ host: true, game: "blind", picking: "game", out: ["QB"], who: true });
+    case "pos-turns": return lobby({ host: true, game: "turns", picking: "game", out: ["QB"], who: true });
+    case "pos-lobby": return lobby({ game: "blind", out: ["QB"] });
+    case "pos-blind": return <Blind night={without(night, ["QB"])} room={room} picked={yourThree(night).slice(0, 2)} says="No quarterbacks" />;
+    case "pos-reveal": return <NoQb night={night} room={room} film={film} />;
     case "how": return lobby({ game: (q.get("g") as GameId) ?? "blind", picking: "how" });
     // The drafts.
     case "blind": return <Blind night={night} room={room} picked={yourThree(night).slice(0, 2)} />;
@@ -254,6 +290,28 @@ function roomPage(f: string, film: boolean, night: Night, room: Guest[], calls: 
   }
 }
 
+/** A touchdown on two phones: the confetti's only on the one that was rooting for it. */
+function Scored({ night, room, calls, mine }: { night: Night; room: Guest[]; calls: PointCall[]; mine: 0 | 1 }) {
+  const rams = night.sides[1].id;
+  const upTo = night.plays.findIndex((p, i) => i > 60 && (p.score[rams] ?? 0) - (night.plays[i - 1].score[rams] ?? 0) >= 6) + 1;
+  const k = Math.max(1, night.calls.findIndex((c) => c.i > upTo) - 1);
+  return (
+    <Crowned.Provider value={new Set(["g:priya"])}>
+      <div className="relative h-[100svh] overflow-hidden">
+        <Play night={night} room={room} calls={calls} k={k} upTo={upTo} phase="watch" code={CODE} board={<RootTalk room={room} sides={night.sides} />} say={<Say />} />
+        {mine === 1 && <Bits colours={["#ffd100", "#3b74ff", "#f3f6fb"]} />}
+      </div>
+    </Crowned.Provider>
+  );
+}
+
+/** The same people with the quarterbacks left out. */
+function NoQb({ night, room, film }: { night: Night; room: Guest[]; film: boolean }) {
+  const some = useMemo(() => without(night, ["QB"]), [night]);
+  const teams = useMemo(() => blindTeams(some, room, yourThree(night)), [some, room, night]);
+  return <Reveal night={some} room={room} teams={teams} film={film} />;
+}
+
 /** A blind draft from the pick to the game, for its film. */
 function DraftFilm({ night, room, calls }: { night: Night; room: Guest[]; calls: PointCall[] }) {
   const [on, setOn] = useState(false);
@@ -301,6 +359,9 @@ function Frame({ night, room }: { night: Night; room: Guest[] }) {
       <Play night={night} room={room} calls={calls} k={k} phase={phase} code={CODE} {...more} />
     </div>
   );
+  if (isShelfFrame(f)) return <ShelfFrame at={f} film={film} room={room} />;
+  if (isGlassFrame(f)) return <GlassFrame at={f} film={film} night={night} room={room} k={/^[a-z]/.test(q.get("k") ?? "") ? q.get("k")! : undefined} look={(q.get("look") as Look) ?? undefined} />;
+  if (isShowFrame(f)) return <ShowFrame at={f} film={film} night={night} room={room} k={k} />;
   const door = doorPage(f, film, night, room, Number(q.get("here") ?? 0) || undefined);
   if (door) return door;
   const set = roomPage(f, film, night, room, calls, k, new URLSearchParams(q.toString()));

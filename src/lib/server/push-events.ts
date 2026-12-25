@@ -938,13 +938,32 @@ export function notifyMemberJoined(leagueId: string, joinerUserId: string, joine
     const { rows: arriving } = await pool.query("SELECT 1 FROM leagues l JOIN couch_members m ON m.couch_id = l.couch_id AND m.user_id = $2 WHERE l.id = $1 AND m.via = 'couch' AND m.joined_at > now() - make_interval(secs => $3)", [leagueId, joinerUserId, (ARRIVAL_MS + (hold?.ms ?? 0)) / 1000]);
     if (arriving.length) return null;
     const ls = await leagueSeason(leagueId);
-    // A week's picks are everybody's, and being on them is picking (sports/week-picks.ts): who's there is on the league's Games tab, never a push.
-    if (ls.sport && isTurnPicks(sportsLeague(ls))) return null;
     const gameName = joinedAs(ls);
     // Each person as the app names them (person-name.ts: their first name, else their username), never a seat's own name, which is
     // often the username (release 1: "zt_nd_sam joined Week 15 picks.").
     const { rows: me } = await pool.query(`SELECT ${PERSON_NAME_SQL("u")} AS name FROM "user" u WHERE u.id = $1`, [joinerUserId]).catch(() => ({ rows: [] as { name: string }[] }));
     const joinerFirst: string = me[0]?.name || joinerName;
+    // A week's picks are everybody's, and being on them is picking (sports/week-picks.ts): who's there is on the league's Games tab, never a push. But for
+    // somebody who came by the game's own link (docs/PLAN-ways-in.md): whoever sent it hears that they're in, and nobody else does.
+    if (ls.sport && isTurnPicks(sportsLeague(ls))) {
+      const { rows: sent } = await pool.query(
+        `SELECT m.invited_by AS by FROM league_memberships m JOIN leagues l ON l.id = m.league_id
+          WHERE m.league_id = $1 AND m.user_id = $2 AND m.invited_by IS NOT NULL AND NOT EXISTS (SELECT 1 FROM couch_members cm WHERE cm.couch_id = l.couch_id AND cm.user_id = m.user_id)`,
+        [leagueId, joinerUserId]
+      );
+      if (!sent.length) return null;
+      return {
+        userIds: [sent[0].by as string],
+        seasonId: ls.seasonId,
+        message: {
+          ...joinedNotice([joinerFirst], gameName, returning),
+          next: ls.seasonId ? `/show/${ls.seasonId}/game/${leagueId}` : "/home",
+          tag: `joined-${leagueId}`,
+          key: `joined:${leagueId}:${joinerUserId}`,
+          seasonId: ls.seasonId,
+        },
+      };
+    }
     // BACKLOG 471 (the e3x review: three "joined" notices to the maker in a minute): everyone who joined today, but the reader, in one
     // notice that gathers (push-core.js keep's fold): "Fan, Drive-by and Forgetter joined Game-night draft".
     if (!returning) {
@@ -1062,15 +1081,16 @@ export function notifyJoinRequest(requestId: string, leagueId: string, seasonId:
   });
 }
 
-/** Whoever runs a game let someone in (step 9): they hear, with a link to the show, where they join it. */
-export function notifyLetIn(requestId: string, leagueId: string, seasonId: string | null, userId: string, byName: string, gameName: string) {
+/** Whoever runs a game let someone in (step 9): they hear, with a link to the show, where they join it. `code`: they asked by the game's own link and
+ *  aren't on its couch (docs/PLAN-ways-in.md), so that link's the page they join it on. */
+export function notifyLetIn(requestId: string, leagueId: string, seasonId: string | null, userId: string, byName: string, gameName: string, code: string | null = null) {
   notifyAfter("memberJoined", async () => ({
     userIds: [userId],
     seasonId,
     message: {
       title: `You're in: ${gameName}`,
-      body: `${byName} let you in. Pick where you start.`,
-      next: seasonId ? `/show/${seasonId}/games` : "/home",
+      body: `${byName} let you in. ${code ? "Open it and play." : "Pick where you start."}`,
+      next: code ? `/join/${code}` : seasonId ? `/show/${seasonId}/games` : "/home",
       tag: `let-in-${leagueId}`,
       key: `letin:${requestId}`,
       seasonId,

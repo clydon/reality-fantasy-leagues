@@ -9,6 +9,7 @@ const P = jiti("../src/lib/sports/call-prompt.ts");
 const M = jiti("../src/lib/sports/make-game.ts");
 const O = jiti("../src/lib/sports/call-odds.ts");
 const W = jiti("../src/lib/sports/window.ts");
+const V = jiti("../src/lib/sports/call-view.ts");
 const { keptPlays } = jiti("../src/lib/sports/final.ts");
 const { sportOf, specContextOf } = jiti("../src/lib/sports/index.ts");
 const Spec = require("../src/lib/game/game-spec/index.js");
@@ -92,16 +93,35 @@ test("never the same kind or the same person twice running", () => {
   });
 });
 
-test("one that's riding already isn't asked again word for word: the host's own first one among them", () => {
-  each((x, g, out, n) => {
-    if (x.kind !== "drive" && x.kind !== "next") assert.ok(!out.slice(0, n).some((y) => y.text === x.text), x.text);
+test("never one still open from the last time it was asked, at its number or another; once it's settled it can be asked again", () => {
+  // (At 64 yards "Bigsby gets to 80 by the end of the game?", and the same at 66: Texans at Eagles, 2026-12-24. Lines of several sizes, so the three games ask
+  // more than their own dozen.)
+  let anew = 0;
+  for (const g of games)
+    for (const total of [33, 39, 45.5, 52, 59])
+      for (const homeBy of [-6, 0, 3.5]) {
+        const out = P.promptsOf({ ...g, total, homeBy });
+        for (const [n, x] of out.entries()) {
+          const plays = g.plays.slice(0, g.plays.indexOf(from(g, x)) + 1);
+          for (const u of out.slice(0, n).filter((y) => P.askKey(y.text) === P.askKey(x.text))) {
+            assert.ok(V.standingOf(u.make, plays, false).answer, `${u.text} And again: ${x.text}`);
+            anew++;
+          }
+        }
+      }
+  assert.ok(anew > 0, "who scores next, once somebody has");
+});
+
+test("nor one somebody on the couch has asked already", () => {
+  let n = 0;
+  games.forEach((g, k) => {
+    for (const x of all[k].filter((y) => ["player", "pair", "points"].includes(y.kind))) {
+      const out = P.promptsOf({ ...g, calls: [{ at: x.at - 11 * 60_000, text: x.text }] });
+      assert.ok(!out.some((y) => y.at >= x.at - 11 * 60_000 && P.askKey(y.text) === P.askKey(x.text)), x.text);
+      n++;
+    }
   });
-  const g = games.find((x) => P.promptsOf(x).some((y) => y.kind === "points"));
-  const it = P.promptsOf(g).find((y) => y.kind === "points");
-  // Asked already, long enough before that nothing's held back for it.
-  const again = P.promptsOf({ ...g, calls: [{ at: it.at - 60 * 60_000, text: it.text }] });
-  assert.ok(!again.some((y) => y.text === it.text), it.text);
-  assert.ok(again.some((y) => y.id === it.id) || again.length >= P.promptsOf(g).length - 1, "another's asked in its place, or nothing");
+  assert.ok(n > 9, String(n));
 });
 
 test("a total to reach: a round number past what's there, the one nearest even", () => {

@@ -385,7 +385,9 @@ export async function refreshSportsEvents(opts: { providers?: SportsProvider[]; 
   // games, so a check that loads this module for its matchups never loads the game engine's reads).
   try {
     const { pushCallsSettled, pushSportsFinals, pushSquaresPays, pushWaited } = await import("./game-pushes");
-    await pushSportsFinals({ now, providers });
+    // By the time it is now, not when the run began: the finals it's just kept are later than that, and waited for the next run, an hour on
+    // (Texans at Eagles, 2026-12-24: a final kept half a minute after it ended told nobody).
+    await pushSportsFinals({ now: opts.now ?? new Date(), providers });
     // Finals kept from someone behind on them, the next morning (lane 6 part 65).
     await pushWaited({ now });
     // And Squares' pays while a game is on, to a winner who sees the score (lane 6 part 15).

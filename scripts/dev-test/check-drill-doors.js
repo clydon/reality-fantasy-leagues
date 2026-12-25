@@ -210,15 +210,18 @@ const wanted = (id) => !ONLY || new RegExp(ONLY).test(id);
         await wait(p, 500);
       };
       await door("rank-row", { go: rankings, door: async () => (await openRow('[data-people-table="points"]'), p.locator("[data-see-person]").first()), opened: couchPerson, still: '[data-couch-page="rankings"]' });
-      await door("h2h-row", {
+      // Who's won: somebody's face is the two of you, and their face there is their card.
+      await door("won-face", {
         go: async () => {
-          await rankings();
-          await p.locator('[data-couch-page="rankings"] button:has-text("Head to head")').first().click();
+          await p.goto(`${BASE}/home?page=won`, { waitUntil: "domcontentloaded" });
+          await p.locator("[data-board] [data-across]").nth(1).waitFor({ timeout: 45000 });
+          await wait(p, 700);
+          await p.locator("[data-board] [data-across]").nth(1).click();
           await wait(p, 700);
         },
-        door: async () => (await openRow('[data-people-table="h2h"]'), p.locator("[data-see-person]").first()),
+        door: async () => p.locator("[data-their-card]").first(),
         opened: couchPerson,
-        still: '[data-people-table="h2h"]',
+        still: "[data-face-off]",
       });
       await door("bet-caller", {
         go: async () => {
@@ -407,10 +410,10 @@ const wanted = (id) => !ONLY || new RegExp(ONLY).test(id);
         await shot("chat-episode", "back");
         return p.url() === chatUrl ? null : `back landed on ${p.url()}, not the chat`;
       });
-      // Your record (settings/you-record.tsx): a game on it opens that game, and back lands on the record.
+      // Your record (won/page.tsx): a game on it opens that game, and back lands on the record.
       await step("record-game", async () => {
         await p.goto(`${BASE}/settings?page=record`, { waitUntil: "domcontentloaded" });
-        const row = p.locator('[data-you-page="Your record"] [data-row^="game-"]').first();
+        const row = p.locator("[data-yours] [data-came-game]").first();
         await row.waitFor({ timeout: 45000 }).catch(() => {});
         if (!(await row.count())) return "SKIP: no game on alex's record";
         await wait(p, 700);

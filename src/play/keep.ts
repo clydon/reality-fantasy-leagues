@@ -1,6 +1,8 @@
 // What the page keeps on the phone (docs/PLAN-guests.md, slice 1): you, and each game you're in. Its own names, none of them the app's, and
 // never needed: with nothing kept (a private window), a game lasts as long as the page does.
+import type { GameOn } from "../../rooms/src/protocol";
 import type { Saved } from "./alone";
+import type { Mine } from "./room/together";
 
 const PRE = "gys-play:";
 const GAMES = 8;
@@ -75,3 +77,49 @@ export const onKept = (key: string, fn: () => void) => {
   addEventListener("storage", l);
   return () => removeEventListener("storage", l);
 };
+
+// ---- a room ----
+
+/** What this phone has of a room: its own key to its seat, made for that room alone, and what it's answered there. */
+export interface KeptRoom {
+  key: string;
+  at: number;
+  mine: Mine;
+  game?: GameOn;
+  /** Whose it is, as the door said. */
+  host?: string;
+  /** It's let this phone in: only then is there a place to go back to. */
+  was?: boolean;
+  /** Said whether its television's behind. */
+  asked?: boolean;
+  /** And whether the wait for it's right. */
+  matched?: boolean;
+}
+const ROOMS = 6;
+export const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(18)), (x) => x.toString(36).padStart(2, "0")).join("").slice(0, 32);
+/** With storage shut (a private window), a room lasts as long as the page does. */
+const held = new Map<string, KeptRoom>();
+/** Whether this phone's been in it. */
+export const wasIn = (code: string) => !!(held.get(code) ?? read<KeptRoom>(`room:${code}`))?.was;
+/** The room this phone was in tonight: whoever closes the page and opens /play again has no letters to hand. */
+export function lastRoom(now: number): string {
+  const code = (read<string[]>("rooms") ?? [])[0] ?? "";
+  const k = code ? read<KeptRoom>(`room:${code}`) : null;
+  return k?.was && now - k.at < 5 * 3_600_000 ? code : "";
+}
+export function readRoom(code: string): KeptRoom {
+  const had = held.get(code) ?? read<KeptRoom>(`room:${code}`);
+  if (had?.key) return (held.set(code, had), had);
+  return { key: newKey(), at: Date.now(), mine: { answers: {}, told: [], behind: 0 } };
+}
+export function writeRoom(code: string, x: Partial<KeptRoom>) {
+  const k = { ...readRoom(code), ...x, at: Date.now() };
+  held.set(code, k);
+  write(`room:${code}`, k);
+  const list = [code, ...(read<string[]>("rooms") ?? []).filter((c) => c !== code)];
+  for (const c of list.slice(ROOMS))
+    try {
+      localStorage.removeItem(`${PRE}room:${c}`);
+    } catch {}
+  write("rooms", list.slice(0, ROOMS));
+}

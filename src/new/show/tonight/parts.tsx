@@ -135,14 +135,16 @@ export function WatchRow({ n, sub, onClick }: { n: number; sub: string; onClick?
 /** The season over: your games' finals in one slim line, every place, the whole line a door to Games (the user's structure). */
 export function FinalsLine({ lab, seasonId }: { lab: Lab; seasonId: string }) {
   if (!lab.finals.length) return null;
-  const won = lab.finals.filter((f) => f.won).length;
+  // (Two numbers for one thing would be worse than none: till Who's won's are here, it only says they're final.)
+  const { won, of } = lab.wins ?? { won: 0, of: null };
+  const n = of ?? lab.finals.length;
   // What you won first; six games said, the rest counted.
   const said = [...lab.finals].sort((a, b) => Number(b.won) - Number(a.won)).slice(0, 6).map((f) => f.words);
-  const more = lab.finals.length - said.length;
+  const more = n - said.length;
   return (
-    <NavLink href={paths.show(seasonId, "games")} className="nd-press flex min-h-[56px] items-center gap-3 rounded-[3px] bg-card px-3.5 py-2.5 outline-1 -outline-offset-1 outline-border">
+    <NavLink href={paths.show(seasonId, "games")} data-finals={of ?? ""} className="nd-press flex min-h-[56px] items-center gap-3 rounded-[3px] bg-card px-3.5 py-2.5 outline-1 -outline-offset-1 outline-border">
       <span className="min-w-0 flex-1">
-        <b className="block type-row">{won ? (lab.finals.length === 1 ? "You won your game" : `You won ${won} of your ${lab.finals.length} games`) : lab.finals.length === 1 ? "Your game is final" : `Your ${lab.finals.length} games are final`}</b>
+        <b className="block type-row">{n === 1 ? (won ? "You won your game" : "Your game is final") : won ? `You won ${won} of your ${n} games` : `Your ${of ? `${of} ` : ""}games are final`}</b>
         {/* Every game whole, never cut (the main session, 2026-12-21): the line wraps. */}
         <small className="block type-small text-muted-foreground">{[...said, ...(more > 0 ? [`and ${more} more`] : [])].join(" · ")}</small>
       </span>

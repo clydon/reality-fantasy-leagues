@@ -1,4 +1,5 @@
 import { DEEP, REAL, mostProjected } from "./ask-people";
+import { standingOf } from "./call-view";
 import { againChance, ballAt, driveOdds, halfChance, moreChance, nextChance, percents, pointsChance, pointsToCome, reachChance, scoreChance, shareBy, touchdownChance, yardsToCome, type Ball, type Cell } from "./call-odds";
 import { keptPlays } from "./final";
 import { ruledOut, statusesAt, type GameInjury } from "./live-status";
@@ -19,7 +20,8 @@ import { windowOpenedAt, type PlayWindow } from "./window";
 // What: two answers, always. Whether the drive about to start scores; a number to reach, said with what's there now ("gets to 60 by the
 // end of the game?"), whoever's ahead of their projection first; one side's player against the other's; both teams' points; who scores
 // more in the 2nd half, or next; a touchdown before the half; a side behind late scoring again. Whichever kind hasn't been asked for
-// longest, never the same kind or the same person twice running, and never one with an answer likelier than two in three.
+// longest, never the same kind or the same person twice running, never one that's still open from the last time it was asked (`stillUp`), and never
+// one with an answer likelier than two in three.
 // Its odds (call-odds.ts): a target is the round number likeliest to go either way, by what usually comes in that part of the game, given the
 // score (a side ahead stops throwing) and the ball.
 //
@@ -82,7 +84,7 @@ export interface CallPrompt {
 }
 
 /** Between two of the app's calls: game clock (seconds), and real time. About 12 a game (the user, 2026-12-21: "I think 12 per game is
- *  good"): 12.4 over 2025's 272 games, 11 to 14 in eight of ten, by scripts/dev-test/calls-how-many.js. At 135 s, and with nothing to fall
+ *  good"): 12.2 over 2025's 272 games, 10 to 14 in eight of ten, by scripts/dev-test/calls-how-many.js. At 135 s, and with nothing to fall
  *  back on (ORDER), it was 11.3, and 5 in the whole first half of Texans at Eagles (2026-12-24). */
 export const PROMPT_GAP_S = 120;
 export const PROMPT_GAP_MS = 5 * 60_000;
@@ -162,6 +164,8 @@ const plainName = (n: string) =>
     .replace(/[^a-z0-9]/g, "");
 /** A player's name in a question: their surname as every other screen says it (matchup-game.ts: "St. Brown", "Van Noy"), without a suffix. */
 const surname = (n: string) => surnameOf(n.replace(/\s+(jr\.?|sr\.?|ii|iii|iv|v)$/i, ""));
+/** The two ways a question can say it: with its first letter where somebody else on the field has the same one. */
+export const calledIn = (n: string) => [surname(n), `${n[0]}. ${surname(n)}`];
 
 /** Where the game is as a question's asked. */
 export interface Now {
@@ -248,7 +252,7 @@ export const saysOdds = (league: string) => /^football\/(nfl|zt-)/.test(league);
 const oddsIn = (o: PromptIn) => saysOdds(o.league);
 const lineOf = (o: PromptIn) => ({ homeBy: o.homeBy ?? null, total: o.total });
 const nearest = (xs: number[], p: (x: number) => number) => xs.reduce((a, b) => (Math.abs(p(b) - 0.5) < Math.abs(p(a) - 0.5) - 0.005 ? b : a));
-const words = (to: PlayWindow["to"], closes = "at the next play"): PartWords => {
+export const words = (to: PlayWindow["to"], closes = "at the next play"): PartWords => {
   const by = byWords({ to });
   return { label: by.replace(/^b/, "B"), in: by, the: by.replace(/^by /, "").replace(/^halftime$/, "the half"), closes };
 };
@@ -403,6 +407,15 @@ export function breakOf(plays: Play[], i: number, sides: PromptSide[]): { kind: 
 }
 const standAt = (plays: Play[], i: number, b: { at: number; now: Now }, lines: Stand["lines"]): Stand => ({ now: b.now, plays: plays.slice(0, i + 1), lines, from: b.at + 1, after: plays[i].id });
 
+/** Whether a question's been asked already and nothing's settled it since, at this number or another: "Bigsby gets to 80 by the end of the game?" came up at
+ *  64 yards and again at 66, twenty minutes later (Texans at Eagles, 2026-12-24). Once it's settled it can be asked anew: who scores next, a higher number.
+ *  Nor one a person on the couch has asked, where only the end of its part settles it (theirs is known by its words alone). */
+const ENDS_IT = new Set<PromptKind>(["player", "pair", "points", "half", "touchdown"]);
+const stillUp = (o: PromptIn, x: Made, stand: Stand, out: CallPrompt[]): boolean => {
+  const key = askKey(makeWords(o.league, x.make).sentence);
+  return out.some((u) => askKey(u.text) === key && standingOf(u.make, stand.plays, false).answer == null) || (ENDS_IT.has(x.kind) && o.calls.some((c) => c.at < stand.from && askKey(c.text) === key));
+};
+
 /** Every call of the game so far, in order. */
 export function promptsOf(o: PromptIn): CallPrompt[] {
   if (o.league.split("/")[0] !== "football" || o.sides.length !== 2) return [];
@@ -410,9 +423,6 @@ export function promptsOf(o: PromptIn): CallPrompt[] {
   const plays = o.plays.filter((p) => !p.final);
   const lines: Record<string, Stats> = {};
   let [gone0, at0] = [-Infinity, -Infinity];
-  // One they have an answer riding on already ("33 points by the end?", asked again ten scoreless minutes later). A drive's and the next score's are
-  // another each time, in the same words.
-  const same = (m: Made) => m.kind !== "drive" && m.kind !== "next" && ((text) => out.some((x) => x.text === text) || o.calls.some((c) => c.text === text))(makeWords(o.league, m.make).sentence);
   for (let i = 0; i < plays.length; i++) {
     addLines(lines, plays[i]);
     const b = breakOf(plays, i, o.sides);
@@ -421,7 +431,7 @@ export function promptsOf(o: PromptIn): CallPrompt[] {
     if (o.calls.some((c) => c.at <= b.at && b.at - c.at < AFTER_CALL_MS)) continue;
     const stand = standAt(plays, i, b, lines);
     let made: Made | undefined;
-    for (const k of kindsAt(b.kind, out)) if ((made = ofKind(o, k, stand, out).find((x) => fairOf(o, x) && !same(x)))) break;
+    for (const k of kindsAt(b.kind, out)) if ((made = ofKind(o, k, stand, out).find((x) => fairOf(o, x) && !stillUp(o, x, stand, out)))) break;
     if (!made) continue;
     out.push(built(o, made, plays[i].id, b.at, b.at + LIFE_MS[b.kind]));
     [gone0, at0] = [b.now.gone, b.at];

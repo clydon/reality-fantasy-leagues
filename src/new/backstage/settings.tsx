@@ -460,7 +460,7 @@ function useAway(seasonId: string, couchId: string) {
     archive: async (g: EndGame) => {
       const r = await gamesApi.archive(seasonId, couchId, g.leagueId);
       await after();
-      toast(`${g.name || g.gameName} put away. It stays on the trophy shelf`, {
+      toast(`${g.name || g.gameName} put away. It stays in Who’s won`, {
         undo: async () => {
           try {
             await backstage.undo(seasonId, couchId, r.batch);
@@ -512,7 +512,7 @@ export function AwayRows({ seasonId, couchId, leagueId }: { seasonId: string; co
               <Ask
                 data="archive"
                 title={`Put ${name} away?`}
-                line="It stops scoring. It stays on the trophy shelf, and you can bring it back."
+                line="It stops scoring. It stays in Who’s won, and you can bring it back."
                 keep="Keep it going"
                 go="Put it away"
                 onKeep={() => setAsking(false)}
@@ -538,7 +538,7 @@ export function AwayRows({ seasonId, couchId, leagueId }: { seasonId: string; co
           !g.archived
             ? {
                 label: "Put it away instead",
-                line: "It keeps everything on the trophy shelf, and just stops scoring.",
+                line: "It keeps its place in Who’s won, and just stops scoring.",
                 onClick: () => {
                   setHold(false);
                   void away.archive(g).catch((e) => toast.quiet((e as Error).message));

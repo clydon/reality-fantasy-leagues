@@ -73,7 +73,7 @@ const say = (ok, what) => (ok || bad++, console.log(`${ok ? "PASS" : "FAIL"}  ${
       // Words that say somebody's gone, on the line that names them or the next.
       const lines = text.split("\n").map((x) => x.trim()).filter(Boolean);
       const later = out.filter((o) => o.n > mark && lines.some((l, i) => l.includes(o.name.split(" ")[0]) && /voted out|went home|lost fire|sole survivor|winner|runner/i.test(`${l} ${lines[i + 1] ?? ""}`)));
-      say(text.length > 120 && !/something went wrong|not found|undefined|\[object/i.test(text) && !/NaN/.test(text) && wide <= 0 && !broken, `${name}: ${text.length} letters${wide > 0 ? `, ${wide}px too wide` : ""}${broken ? `, ${broken} pictures that don't load` : ""}`);
+      say(text.length > 120 && !/something went wrong|not found|undefined|\[object/i.test(text) && !/\bNaN\b/.test(text) && wide <= 0 && !broken, `${name}: ${text.length} letters${wide > 0 ? `, ${wide}px too wide` : ""}${broken ? `, ${broken} pictures that don't load` : ""}`);
       if (later.length) say(false, `${name}: ${later.length} who left later may be given away (look at the picture)`);
       return text;
     };

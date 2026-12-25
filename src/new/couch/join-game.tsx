@@ -3,7 +3,7 @@
 import { Peek } from "@/new/face/peek";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Check, ChevronLeft, Eye, KeyRound } from "lucide-react";
-import { couches, gameAdmin, useAfterCouch, useJoinOptions, type CatchUpReveal, type GameView, type JoinGame } from "../data";
+import { couches, gameAdmin, useAfterCouch, useJoinOptions, type CatchUpReveal, type Door, type GameView, type JoinGame } from "../data";
 import { kindOf, spanName } from "@/lib/game/spans";
 import { epName } from "@/lib/game/show-words";
 import { gameColour, ownName } from "../games";
@@ -327,9 +327,9 @@ function StartButton({ data, label, under, must, tag, disabled, onClick, held = 
  * they are), then the ways in, each a button whose words are its outcome ("Start at Ep 6", "Catch up from Ep 1"), then your team
  * where the game has one. A join with nothing left to pick happens on the tap and says so, with Undo (the seat goes back out whole).
  * Ask first: Ask whoever runs it; asked, take it back. `onJoined`: after a join (the sheet closes); `inPlace`: on the game's page,
- * which a live join leaves you on.
+ * which a live join leaves you on. `door`: the couch it's on, or the game's own link, by which how far each of them is waits till you're in.
  */
-export function JoinStart({ couchId, game, inPlace, onJoined, noPlaying = false, lateFrom = null }: { couchId: string; game: JoinGame; inPlace?: boolean; onJoined?: () => void; /** Who's playing is said just above (the game page's before-start card): no row of them here. */ noPlaying?: boolean; /** A start from this episode on can't matter (the season's last, in a game ranked over the season: lane 1 part 5, the main session's catch): no live start offered; catching up from the first, if it's there, is the way in. */ lateFrom?: number | null }) {
+export function JoinStart({ door, game, inPlace, onJoined, noPlaying = false, lateFrom = null }: { door: Door; game: JoinGame; inPlace?: boolean; onJoined?: () => void; /** Who's playing is said just above (the game page's before-start card): no row of them here. */ noPlaying?: boolean; /** A start from this episode on can't matter (the season's last, in a game ranked over the season: lane 1 part 5, the main session's catch): no live start offered; catching up from the first, if it's there, is the way in. */ lateFrom?: number | null }) {
   // The invite page draws this outside the signed-in layout (the live test, 2026-12-20: its Join threw there): you, when it knows you.
   const me = useMeMaybe();
   const [start, setStart] = useState<number | null>(null);
@@ -337,7 +337,7 @@ export function JoinStart({ couchId, game, inPlace, onJoined, noPlaying = false,
   const act = useAction();
   const busy = act.state !== "idle";
   const [tapped, setTapped] = useState<string | null>(null);
-  const opts = useJoinOptions(couchId, game.leagueId, start);
+  const opts = useJoinOptions(door, game.leagueId, start);
   const after = useAfterCouch();
   const nav = useNav();
   const runner = game.runners[0] ?? "whoever runs it";
@@ -351,13 +351,13 @@ export function JoinStart({ couchId, game, inPlace, onJoined, noPlaying = false,
   // Undo a join: out again as before it (the seat goes whole: it hasn't played; an ask-first game's let-in stands again).
   const unjoin = (seasonId: string) =>
     run(async () => {
-      await gameAdmin.leave(seasonId, couchId, false, game.leagueId);
+      await gameAdmin.leave(seasonId, typeof door === "string" ? door : null, false, game.leagueId);
       await after();
       toast("Undone · you're not playing", { quiet: true });
     });
   // The join itself; a tap runs it through `run` (or, on Join with these, through its own Btn action).
   const joinNow = async (s: number | null, picks: string[]) => {
-      const r = await couches.joinGame(couchId, game.leagueId, { start: s, team: picks });
+      const r = await couches.joinGame(door, game.leagueId, { start: s, team: picks });
       await after();
       setStart(null);
       setTeam([]);
@@ -398,7 +398,7 @@ export function JoinStart({ couchId, game, inPlace, onJoined, noPlaying = false,
               className="nd-press relative inline-flex h-8 flex-none items-center rounded-[2px] px-2.5 text-body-small font-bold outline-1 -outline-offset-1 outline-edge after:absolute after:-inset-1.5 disabled:opacity-50"
               onClick={() =>
                 run(async () => {
-                  await couches.withdraw(couchId, game.leagueId);
+                  await couches.withdraw(door, game.leagueId);
                   await after();
                   toast("Request taken back", { quiet: true });
                 })
@@ -415,7 +415,7 @@ export function JoinStart({ couchId, game, inPlace, onJoined, noPlaying = false,
             disabled={busy}
             onClick={() =>
               run(async () => {
-                await couches.ask(couchId, game.leagueId);
+                await couches.ask(door, game.leagueId);
                 await after();
                 toast(`Asked ${runner}`);
               })
@@ -554,11 +554,12 @@ export function JoinStart({ couchId, game, inPlace, onJoined, noPlaying = false,
   );
 }
 
-/** Join a game from a door that isn't a sheet already (Tonight, the couch's page, the invite page, a league's games): the same part. */
-export function JoinGameSheet({ couchId, game, onOpenChange }: { couchId: string; game: JoinGame | null; onOpenChange: (o: boolean) => void }) {
+/** Join a game from a place that isn't a sheet already (Tonight, the couch's page, the invite page, a league's games): the same part. */
+export function JoinGameSheet({ door, game, onOpenChange }: { door: Door; game: JoinGame | null; onOpenChange: (o: boolean) => void }) {
+  // (Over a game's own link, who's playing is on the page behind, with the faces it was sent: nobody here knows theirs otherwise.)
   return (
     <Sheet open={!!game} onOpenChange={onOpenChange} title={game ? `Join ${game.sport ? joinName(game) : game.name}` : "Join"}>
-      {game && <JoinStart key={game.leagueId} couchId={couchId} game={game} onJoined={() => onOpenChange(false)} lateFrom={game.lateFrom ?? null} />}
+      {game && <JoinStart key={game.leagueId} door={door} game={game} noPlaying={typeof door !== "string"} onJoined={() => onOpenChange(false)} lateFrom={game.lateFrom ?? null} />}
     </Sheet>
   );
 }

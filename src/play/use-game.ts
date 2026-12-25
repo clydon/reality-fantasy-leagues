@@ -48,8 +48,12 @@ export function useGame(event: string, wants: "live" | "back"): Playing {
       setGame(g);
       setNow(Date.now());
     };
-    const learn = (g: Alone, sides: Side[], year: number | null, less: Facts | null) =>
-      void averages(sides, year, less && linesOf(less)).then((a) => on && g.learn(a));
+    const learn = (g: Alone, sides: Side[], year: number | null, less: Facts | null): void =>
+      void averages(sides, year, less && linesOf(less)).then(({ players, whole }) => {
+        if (!on) return;
+        g.learn(players);
+        if (!whole) window.setTimeout(() => on && learn(g, sides, year, less), 20_000);
+      });
 
     /** One that's over, from its first play; yours, as you left it. */
     const back = (facts: Facts, year: number | null) => {

@@ -367,6 +367,8 @@ test("your games' finals: how you won each in its own words, else your place", (
   assert.equal(finalWords({ name: "Rivals", won: false, place: 3 }), "3rd in Rivals");
   assert.equal(finalWords({ name: "Rivals", won: false, tied: true, place: 2 }), "Tied 2nd in Rivals");
   assert.equal(finalWords({ name: "Together", won: false, lost: true, place: null }), "Together lost");
+  // Everybody against the show isn't a win over the rest (whos-won.ts), and says so.
+  assert.equal(finalWords({ name: "Pool Party", won: true, together: true, place: 1, how: "won with 1 life left" }), "Won Pool Party together");
   // Alone there's nobody to beat: never "won".
   assert.equal(finalWords({ name: "Mine", won: false, place: null }), "Mine");
 });

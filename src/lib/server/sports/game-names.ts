@@ -62,7 +62,7 @@ export async function sportsGameNames(seasonIds: string[], providers: SportsProv
     const said = day ?? date;
     return { long: said, short: said, tag: day ?? date.replace(/^\w+, /, ""), col: NUMBERS.format(at) };
   };
-  for (const e of events) out.set(e.season_id, { ...(out.get(e.season_id) ?? {}), [e.episode as number]: e.at ? dayLabel(e.league as string, new Date(e.at)) : eventLabel(e.name as string) });
+  for (const e of events) (out.get(e.season_id) ?? out.set(e.season_id, {}).get(e.season_id)!)[e.episode as number] = e.at ? dayLabel(e.league as string, new Date(e.at)) : eventLabel(e.name as string);
   if (!rows.length) return out;
   // The providers' short names ("Bengals", "Red Sox"), from the league's team list (cached; an outage falls back to the last word).
   const nicks = new Map<string, string>();
@@ -85,7 +85,7 @@ export async function sportsGameNames(seasonIds: string[], providers: SportsProv
     })
   );
   const bySeason = new Map<string, typeof rows>();
-  for (const r of rows) bySeason.set(r.season_id, [...(bySeason.get(r.season_id) ?? []), r]);
+  for (const r of rows) (bySeason.get(r.season_id) ?? bySeason.set(r.season_id, []).get(r.season_id)!).push(r);
   for (const [seasonId, eps] of bySeason) {
     const team = teamOfKey(eps[0].key as string)?.team;
     if (!team) continue;

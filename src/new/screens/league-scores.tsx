@@ -502,7 +502,7 @@ function ScoresList({ league, lnow, step, next, onNext, byDay, today, now, filte
         </>
       )}
       {couchId && <LapSheet lap={sheetLap} league={league} couchId={couchId} gifs={!!lapsQ.data?.gifs} onClose={() => setSheetLap(null)} />}
-      {couchId && <JoinGameSheet couchId={couchId} game={joining} onOpenChange={(o) => !o && setJoining(null)} />}
+      {couchId && <JoinGameSheet door={couchId} game={joining} onOpenChange={(o) => !o && setJoining(null)} />}
       {picker && (
         <Sheet open={picking} onOpenChange={setPicking} title="Show the games of">
           <div data-schedule-picker className="flex flex-col pb-1">

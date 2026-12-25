@@ -15,7 +15,8 @@ import type { LeagueArtState } from "@/lib/sports/league-art";
 import type { GameView, WeekProgress } from "@/lib/game/game-view";
 import type { HowItWorks } from "@/lib/game/formats/rulebook-describe";
 import type { SeasonEpisodes, SeasonReveal } from "@/lib/server/season-episodes";
-import type { ArchivedGame, SeasonRecord } from "@/lib/server/season-games";
+import type { ArchivedGame } from "@/lib/server/season-games";
+import type { Won } from "@/lib/game/whos-won";
 import type { FirstSport } from "@/lib/server/sports/first";
 import type { PicksIn } from "@/lib/server/sports/picks-in";
 import type { ResultGame, SportPick, SportResult } from "@/lib/server/sports/results";
@@ -117,7 +118,8 @@ export type { DraftClock, DraftFace, DraftGame, DraftPick, DraftSeat } from "@/l
 export type { SeasonDraft } from "@/lib/server/season-draft";
 export type { CouchHub, FeedItem, PlayingGame } from "@/lib/server/couch-hub";
 export type { WatchingNow } from "@/lib/server/watching-now";
-export type { Accolade, CouchRecord, HeadToHead, Plaque, RankRow, Rankings, TrophyShelf, YourNumbers } from "@/lib/game/couch-standings";
+export type { Accolade, RankRow, Rankings, YourNumbers } from "@/lib/game/couch-standings";
+export type { Won } from "@/lib/game/whos-won";
 export type { EarlyNight } from "@/lib/server/season-episodes";
 export type { CouchInvite, CouchSeason, JoinGame, JoinOptions, LeaveCouch } from "@/lib/server/couch-joins";
 export type { CatchUpMany, CatchUpReveal, PaceNight } from "@/lib/server/season-episodes";
@@ -181,7 +183,7 @@ export interface GameRef {
   yourRole: LeagueRole | null;
   /** A game on no couch (step 9 part 3): a season's public pool, or your practice couch against computer players. */
   solo?: "public" | "practice" | null;
-  /** Archived (step 10 part 2b): on the couch and the trophy shelf as it stood; nothing scores it. */
+  /** Archived (step 10 part 2b): on the couch and in Who's won as it stood; nothing scores it. */
   archived?: boolean;
   /** A game over a span (step 6 of docs/PLAN-sports-data.md): its first and last episode; null or absent to the season's end. */
   span?: { from: number; to: number } | null;
@@ -559,7 +561,7 @@ export function useCloseChamp() {
   );
 }
 
-/** The hub's couch (step 8): power rankings, the trophy shelf, its games, accolades, your numbers and the feed. Read
+/** The hub's couch (step 8): who joins in, who's won, its games, accolades, your numbers and the feed. Read
  *  when the hub opens and kept for a minute; a reveal reads it again (useAfterReveal). */
 export function useCouchHub(couchId: string | null) {
   return useQuery({
@@ -727,29 +729,28 @@ export function useGamesAt(games: { seasonId: string; leagueId: string }[], at: 
   return new Map(reads.flatMap((r) => r.data?.games ?? []).filter((v) => games.some((g) => g.leagueId === v.leagueId)).map((v) => [v.leagueId, v]));
 }
 
-export type { ArchivedGame, SeasonRecord };
+export type { ArchivedGame };
 export interface ArchivePage {
   seenThrough: number | null;
   games: ArchivedGame[];
   more: boolean;
   /** The next page's `before` (null on the last page). */
   next: number | null;
-  kinds?: { kind: string; n: number }[];
-  record?: SeasonRecord;
+  /** Who's won each of your finished games here, all of them, by the one rule (lib/game/whos-won.ts). */
+  won?: Won;
 }
 
 /**
  * Round 3's archive (GET /api/seasons/[id]/archive): your finished games on a show as far as you've seen, newest first, a page at a
- * time (`before` the last page's oldest episode); the first page carries your record and the kinds (`record=1`). `kind`: one kind.
+ * time (`before` the last page's oldest episode); the first page carries who's won every one of them (`record=1`: `won`).
  * `enabled`: the Games tab's results block reads only the first page.
  */
-export function useSeasonArchive(seasonId: string, couchId: string | null, kind: string | null = null, enabled = true) {
+export function useSeasonArchive(seasonId: string, couchId: string | null, enabled = true) {
   return useInfiniteQuery({
-    queryKey: ["new-design", "archive", seasonId, couchId, kind],
+    queryKey: ["new-design", "archive", seasonId, couchId],
     queryFn: ({ pageParam }) => {
       const q = new URLSearchParams();
       if (couchId) q.set("couch", couchId);
-      if (kind) q.set("kind", kind);
       if (pageParam != null) q.set("before", String(pageParam));
       else q.set("record", "1");
       return get<ArchivePage>(`/api/seasons/${seasonId}/archive?${q}`);
@@ -1881,9 +1882,19 @@ export function useInviteCode(couchId: string | null, enabled = true) {
   return useQuery({ queryKey: couchKey(couchId, "invite"), queryFn: () => get<{ code: string }>(`/api/couches/${couchId}/invite`), enabled: !!couchId && enabled, staleTime: Infinity });
 }
 
-/** What an invite code opens on: the couch, then its games and who may join each. Signed out too. */
-export function useCouchInvite(code: string) {
-  return useQuery({ queryKey: ["new-design", "invite", code], queryFn: () => get<CouchInvite>(`/api/couches/invite/${encodeURIComponent(code)}`), retry: false });
+/** Your link for one game on a couch, which leads to it alone (made the first time; docs/PLAN-ways-in.md). */
+export function useGameCode(couchId: string | null, leagueId: string | null, enabled = true) {
+  return useQuery({
+    queryKey: couchKey(couchId, "game-code", leagueId),
+    queryFn: () => get<{ code: string }>(`/api/couches/${couchId}/games/${leagueId}/invite`),
+    enabled: !!couchId && !!leagueId && enabled,
+    staleTime: Infinity,
+  });
+}
+
+/** What an invite code opens on: the couch, then its games and who may join each; or, by a game's own link (`just`), that game. Signed out too. */
+export function useInvite(code: string, just: boolean) {
+  return useQuery({ queryKey: ["new-design", "invite", code], queryFn: () => get<CouchInvite>(`/api/${just ? "games" : "couches"}/invite/${encodeURIComponent(code)}`), retry: false });
 }
 
 /** Every game on a couch and who may join it. Calls (Make a game step 5) are moments of a game's watch along, not games: left out
@@ -1921,12 +1932,19 @@ export function useAfterJustGames(couchId: string, userId: string) {
   }, [qc, after, couchId, userId]);
 }
 
+/** How you've come to a game: from the couch it's on (its id), or by the game's own link (docs/PLAN-ways-in.md), whose code is all it asks. */
+export type Door = string | { code: string };
+/** Joining, asking and taking back an ask are one address a door. */
+const atDoor = <T,>(door: Door, leagueId: string, body: Record<string, unknown>) =>
+  typeof door === "string" ? post<T>(`/api/couches/${door}/games/${leagueId}`, body) : post<T>("/api/games/join", { code: door.code, ...body });
+
 /** Before joining an underway game: where you can start, and (once a start's chosen) the castaways for your team. */
-export function useJoinOptions(couchId: string | null, leagueId: string | null, start: number | null) {
+export function useJoinOptions(door: Door | null, leagueId: string | null, start: number | null) {
+  const from = start ? `start=${start}` : "";
   return useQuery({
-    queryKey: couchKey(couchId, "join", leagueId, start),
-    queryFn: () => get<JoinOptions>(`/api/couches/${couchId}/games/${leagueId}${start ? `?start=${start}` : ""}`),
-    enabled: !!couchId && !!leagueId,
+    queryKey: couchKey(typeof door === "object" ? (door && `link:${door.code}`) : door, "join", leagueId, start),
+    queryFn: () => get<JoinOptions>(typeof door === "string" ? `/api/couches/${door}/games/${leagueId}${from && `?${from}`}` : `/api/games/join?code=${door!.code}${from && `&${from}`}`),
+    enabled: !!door && !!leagueId,
     placeholderData: keepPreviousData,
   });
 }
@@ -1938,10 +1956,12 @@ export const couches = {
   /** Whoever started it leaves somebody with just the games they play on it (couch/just-this-game.tsx), and its Undo. */
   justGames: (couchId: string, userId: string) => post<{ id: string; name: string }>(`/api/couches/${couchId}/people/${encodeURIComponent(userId)}`, { action: "justGames" }),
   backOn: (couchId: string, userId: string, id: string) => post<{ ok: true }>(`/api/couches/${couchId}/people/${encodeURIComponent(userId)}`, { action: "undo", id }),
-  joinGame: (couchId: string, leagueId: string, body: { start?: number | null; team?: string[] }) =>
-    post<{ leagueId: string; seasonId: string | null; start: number | null; catchingUp: boolean }>(`/api/couches/${couchId}/games/${leagueId}`, { action: "join", ...body }),
-  ask: (couchId: string, leagueId: string) => post<{ asked: true }>(`/api/couches/${couchId}/games/${leagueId}`, { action: "ask" }),
-  withdraw: (couchId: string, leagueId: string) => post<{ asked: false }>(`/api/couches/${couchId}/games/${leagueId}`, { action: "withdraw" }),
+  joinGame: (door: Door, leagueId: string, body: { start?: number | null; team?: string[] }) =>
+    atDoor<{ leagueId: string; seasonId: string | null; start: number | null; catchingUp: boolean }>(door, leagueId, { action: "join", ...body }),
+  ask: (door: Door, leagueId: string) => atDoor<{ asked: true }>(door, leagueId, { action: "ask" }),
+  /** Whether whoever's signed in can come into a game by its own link: a 403 while early access hasn't let them in, where links don't. */
+  mayJoin: (code: string) => get<JoinOptions>(`/api/games/join?code=${code}`),
+  withdraw: (door: Door, leagueId: string) => atDoor<{ asked: false }>(door, leagueId, { action: "withdraw" }),
   answer: (couchId: string, requestId: string, letIn: boolean) => post<{ ok: true }>(`/api/couches/${couchId}/requests/${requestId}`, { letIn }),
   /** Catching up: reveal the next episode of your own season in a game you joined late. */
   /** `episode`: the one on the button, so linked games that move together never go past it. */
@@ -3203,7 +3223,7 @@ export type { SportsWeek, WeekGame, WeekSide } from "@/lib/server/sports/week";
 export type { CouchLeague, CouchTeam, FollowedTeam, YourFollows } from "@/lib/server/sports/team-follows";
 export type { SportStarted } from "@/lib/server/sports/start";
 import type { FoundTeams, TeamSchedule } from "@/lib/server/sports/find";
-import type { SportsWeek } from "@/lib/server/sports/week";
+import type { SportsWeek, WeekGame } from "@/lib/server/sports/week";
 import type { CouchLeague, CouchTeam, YourFollows } from "@/lib/server/sports/team-follows";
 import type { GameTimes, MyGame, SportSeason } from "@/lib/server/sports/mine";
 export type { GameTimes } from "@/lib/server/sports/mine";
@@ -3439,7 +3459,9 @@ export function useSportsScores(leagues: string[], from: string | null, to: stri
 export type { GameResult } from "@/lib/sports/week-parts";
 import type { GameResult } from "@/lib/sports/week-parts";
 
-export function useSportsWeek(from: string | null, also: string[] = [], enabled = true, one: { only?: boolean; to?: string | null } = {}) {
+/** `follow`: asked again each minute while a game in it is on, for a page that's left open through one (a week's picks: they said nobody had a point and
+ *  every game was still to come, three minutes after the first was over: 2026-12-24). */
+export function useSportsWeek(from: string | null, also: string[] = [], enabled = true, one: { only?: boolean; to?: string | null; follow?: boolean } = {}) {
   const extra = [...new Set(also)].sort().join(",");
   // `only`: just `also`'s leagues, to `to` (a league's page's week, docs/PLAN-sports-couch.md B1).
   const only = !!one.only && !!extra;
@@ -3450,9 +3472,12 @@ export function useSportsWeek(from: string | null, also: string[] = [], enabled 
       get<SportsWeek>(`/api/sports/week?${from ? `from=${from}&` : ""}${extra ? `also=${encodeURIComponent(extra)}` : ""}${only ? `&only=1${to ? `&to=${to}` : ""}` : ""}`),
     enabled,
     staleTime: 2 * 60_000,
+    refetchInterval: (q) => (one.follow && q.state.data?.days.some((d) => d.games.some((g) => onNow(g))) ? 60_000 : false),
     placeholderData: keepPreviousData,
   });
 }
+/** Begun, by its own word or by the clock, and not over. */
+const onNow = (g: Pick<WeekGame, "state" | "at" | "called">) => !g.called && (g.state === "in" || (g.state === "pre" && !!g.at && Date.parse(g.at) <= Date.now()));
 
 /** The couch's teams (those anyone on it follows, and those in the games it plays) and its leagues (those anyone on it follows). */
 export function useCouchTeams(couchId: string | null) {

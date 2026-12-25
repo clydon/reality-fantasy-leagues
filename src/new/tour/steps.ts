@@ -119,7 +119,8 @@ export function tourSteps({ solo, reminders, show, replay, sealed = null, moves,
           id: "start",
           title: "Start a game",
           line: show ? `Make a Prediction Sheet for ${show}. Practice again: nothing's saved.` : "Make a Prediction Sheet. Practice again: nothing's saved.",
-          targets: ["[data-foot-start]"],
+          // Channels' own Games button, else the one beside the bell: Home's foot went with its redesign.
+          targets: ["[data-foot-start]", "[data-top-start]"],
           act: { kind: "start", label: "Tap it", skip: "Skip starting a game" },
         },
     // The wrap: reminders first where this phone can get them (the tour's most useful end: the critique, 2026-11-01).

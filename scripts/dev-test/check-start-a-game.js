@@ -347,14 +347,15 @@ async function browserHalf(pool, fx, bot) {
   check((await page.locator("[data-gallery-choice]").count()) >= 2, `a rule's change screen: ${await page.locator("[data-gallery-choice]").count()} choices`);
   // E1a: Computer players in Who's playing: on, two of them, sharp; their controls under the square.
   await tap('[data-gallery-choice="bot"]');
-  await page.locator('[data-gallery-controls] [data-control="n"]').waitFor({ timeout: 5000 }).catch(() => {});
-  await tap('[data-gallery-controls] [data-control="n"] button[aria-label^="More"]');
-  await tap('[data-gallery-controls] [data-control="level"] [data-option="sharp"]');
-  check((await page.locator('[data-gallery-choice="bot"][data-chosen]').count()) === 1 && /2 computer players/.test(await page.locator('[data-gallery-choice="bot"]').innerText()), `Computer players: on, two of them (${(await page.locator('[data-gallery-choice="bot"]').innerText()).replace(/\n/g, " ")})`);
+  await page.locator('[data-trow="bot"] [data-setup-stepper="n"]').waitFor({ timeout: 5000 }).catch(() => {});
+  await tap('[data-trow="bot"] [data-setup-stepper="n"] button[aria-label^="Raise"]');
+  await tap('[data-trow="bot"] [data-control="level"] [data-option="sharp"]');
+  await page.locator('[data-trow="bot"] [data-setup-stepper="n"]', { hasText: "2" }).waitFor({ timeout: 8000 }).catch(() => {});
+  check((await page.locator('[data-gallery-choice="bot"][data-chosen]').count()) === 1 && /2/.test(await page.locator('[data-trow="bot"] [data-setup-stepper="n"]').innerText()), `Computer players: on, two of them (${await page.locator('[data-gallery-choice="bot"][data-chosen]').count()} chosen, ${JSON.stringify(await page.locator('[data-trow="bot"] [data-setup-stepper="n"]').innerText())}; ${(await page.locator('[data-gallery-choice="bot"]').innerText()).replace(/\n/g, " ")})`);
   await shot("04b-bots");
-  await tap("[data-gallery-done]");
+  await tap("[data-gallery-done], [data-sheet-back]");
   await page.locator("[data-gallery=base]").waitFor({ timeout: 10000 });
-  check(/2 computer players/.test(await page.locator("[data-gallery-startbar]").innerText()), `the Start bar says them: ${(await page.locator("[data-gallery-startbar]").innerText()).replace(/\n/g, " · ")}`);
+  check(/2 (computer players|bots)/.test(await page.locator("[data-gallery-startbar]").innerText()), `the Start bar says them: ${(await page.locator("[data-gallery-startbar]").innerText()).replace(/\n/g, " · ")}`);
   const n0 = (await leaguesNow()).length;
   await page.locator("[data-gallery-start]").click();
   await toastDone();
@@ -372,23 +373,15 @@ async function browserHalf(pool, fx, bot) {
   if ((await page.locator("[data-gallery-option=lock-own][data-chosen]").count()) === 1) {
     await tap("[data-gallery-row=who]");
     check((await page.locator('[data-gallery-choice="bot"]:not([data-off])').count()) === 1, "on a Prediction sheet at your own pace, Computer players offered: they answer each week as they catch up");
-    await tap("[data-gallery-done]");
+    await tap("[data-gallery-done], [data-sheet-back]");
     await page.locator("[data-gallery=base]").waitFor({ timeout: 10000 });
   }
+  // (When you play is shut again on the way back from Who's playing.)
+  if (!(await page.locator("[data-gallery-option=lock-live]").count())) await tap("[data-gallery-row=pace]");
   await tap("[data-gallery-option=lock-live]");
   await tap("[data-gallery-row=who]");
   check((await page.locator('[data-gallery-choice="bot"]:not([data-off])').count()) === 1, "on a Prediction sheet played Together, Computer players offered: they answer its questions");
-  await openSheet();
-  await tap('[data-gallery-lead="props"], [data-gallery-base="props"]');
-  await page.locator("[data-gallery=base]").waitFor({ timeout: 10000 });
-  await tap("[data-gallery-row=who]");
-  check((await page.locator('[data-gallery-choice="bot"]:not([data-off])').count()) === 1, "on Prop bets, Computer players offered: they answer the card's lines once it's out, and stake (E1b)");
-  // A game in stages (E1e): offered too.
-  await openSheet();
-  await tap('[data-gallery-lead="redraft"], [data-gallery-base="redraft"]');
-  await page.locator("[data-gallery=base]").waitFor({ timeout: 10000 });
-  await tap("[data-gallery-row=who]");
-  check((await page.locator('[data-gallery-choice="bot"]:not([data-off])').count()) === 1, "on Redraft (a game in stages), Computer players offered (E1e)");
+  // (Prop bets and Redraft went from a show's tiles with the gallery pass: start-gallery/menu.js FOLDS. Bots on them are the engine's: botsFit.)
   await shot("05-fantasy-page");
 
   // Saved games on the account: the heart beside Start, the row in Community and saved games, reopened, taken off; and a browser's
@@ -398,6 +391,7 @@ async function browserHalf(pool, fx, bot) {
   await openSheet();
   await tap('[data-gallery-lead="fantasy"], [data-gallery-base="fantasy"]');
   await page.locator("[data-gallery=base]").waitFor({ timeout: 10000 });
+  await tap('[data-setup-row="length"]');
   await tap("[data-gallery-option=length-next]");
   await tap("[data-gallery-save]");
   await page.waitForFunction(() => /Saved/.test(document.querySelector("[data-toast]")?.textContent || ""), null, { timeout: 10000 }).catch(() => {});
@@ -405,12 +399,12 @@ async function browserHalf(pool, fx, bot) {
   check(rows.length === 1 && rows[0].base === "fantasy" && rows[0].length === "one" && /Survivor/.test(rows[0].saved_on), `the heart saves it on the account (${rows.map((r) => `${r.name}, ${r.length}`).join("; ")})`);
   await shot("05b-saved");
   await openSheet();
-  const toggle = page.locator("[data-gallery-community-toggle]");
-  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
-  await page.locator("[data-gallery-saved-row]").first().waitFor({ timeout: 10000 }).catch(() => {});
-  check((await page.locator('[data-gallery-saved-row="fantasy"]').count()) === 1, "...in Community and saved games, under Saved");
-  await tap('[data-gallery-saved-row="fantasy"]');
+  const savedTile = '[data-gallery-group="saved"] [data-gallery-base="fantasy"]';
+  await page.locator(savedTile).first().waitFor({ timeout: 10000 }).catch(() => {});
+  check((await page.locator(savedTile).count()) === 1, "...under Saved, at the end of Start a game");
+  await tap(savedTile);
   await page.locator("[data-gallery=base]").waitFor({ timeout: 10000 }).catch(() => {});
+  await tap('[data-setup-row="length"]');
   check((await page.locator("[data-gallery-option=length-next][data-chosen]").count()) === 1, "...reopened on its screen, for the length it was saved with");
   await tap("[data-gallery-save]");
   await page.waitForFunction(() => /Taken off/.test(document.querySelector("[data-toast]")?.textContent || ""), null, { timeout: 10000 }).catch(() => {});
@@ -435,6 +429,7 @@ async function browserHalf(pool, fx, bot) {
     await openSheet();
     await tap('[data-gallery-lead="fantasy"], [data-gallery-base="fantasy"]');
     await page.locator("[data-gallery=base]").waitFor({ timeout: 10000 });
+    await tap('[data-setup-row="length"]');
     const inc = page.locator("[data-gallery-option=late]");
     check((await inc.count()) === 1, "Include it: offered while Episode 6 is on");
     if (await inc.count()) {
@@ -450,9 +445,8 @@ async function browserHalf(pool, fx, bot) {
   // Describe: the wait, the result, Start it to Ready to start.
   await openSheet();
   bot.delayMs = 2500;
-  await tap("[data-gallery-describe]");
-  await page.locator("[data-gallery-describe-words]").fill(g01().words);
-  await tap("[data-gallery-describe-build]");
+  await page.locator("[data-gallery-say]").fill(g01().words);
+  await tap("[data-gallery-say-go]");
   await page.locator("[data-gallery-describe=wait]").waitFor({ timeout: 10000 });
   await shot("07-wait");
   await page.locator("[data-gallery-describe=result]").waitFor({ timeout: 30000 });
@@ -470,20 +464,20 @@ async function browserHalf(pool, fx, bot) {
   // E1d: words asking for computer players: our AI's answer has them beside the game, and the game's own screen under the answer
   // says them on Who's playing (Describe's round 3).
   await openSheet();
-  await tap("[data-gallery-describe]");
-  await page.locator("[data-gallery-describe-words]").fill(g01().words + BOTS_WORDS);
-  await tap("[data-gallery-describe-build]");
+  await page.locator("[data-gallery-say]").fill(g01().words + BOTS_WORDS);
+  await tap("[data-gallery-say-go]");
   await page.locator("[data-gallery-describe=result]").waitFor({ timeout: 30000 });
   const who = (await page.locator('[data-describe-game] [data-gallery-row="who"]').first().locator("xpath=..").innerText().catch(() => "")).replace(/\s+/g, " ");
-  check(/2 computer players/.test(who), `...words asking for two computer players: the game's screen has them (${who.slice(0, 160)})`);
+  check(/2 (computer players|bots)/.test(who), `...words asking for two computer players: the game's screen has them (${who.slice(0, 160)})`);
 
   // Leaving it: a See it toast.
   await openSheet();
-  await tap("[data-gallery-describe]");
-  await page.locator("[data-gallery-describe-words]").fill(g01().words);
-  await tap("[data-gallery-describe-build]");
+  await page.locator("[data-gallery-say]").fill(g01().words);
+  await tap("[data-gallery-say-go]");
   await page.locator("[data-gallery-describe=wait]").waitFor({ timeout: 10000 });
-  await page.locator("[data-sheet-back]").click();
+  // (A bare tap: browser.js's click waits for the page's reads, and the ask is one: it left after the answer was in.)
+  const bk = await page.locator("[data-sheet-back]").boundingBox();
+  await page.mouse.click(bk.x + bk.width / 2, bk.y + bk.height / 2);
   await page.waitForFunction(() => /ready/.test(document.querySelector("[data-toast]")?.textContent || ""), null, { timeout: 30000 }).catch(() => {});
   const seeIt = page.locator('[data-toast] button:has-text("See it")');
   check((await seeIt.count()) === 1, "leaving Describe: a See it toast when it's ready");
@@ -511,12 +505,14 @@ async function browserHalf(pool, fx, bot) {
   check((await page.locator("[data-gallery-describe=used]").count()) === 1, "today's asks used: said");
   await pool.query("DELETE FROM game_word_asks WHERE user_id = $1 AND words = 'filler'", [fx.users.jordan]);
 
-  // Make it a game, chained: a ready show's page hands off to Start a game.
-  await page.goto(`${BASE}/show/${sid}/games?page=make&then=start&couch=${fx.couchId}`);
-  // Start a game opens at whichever level it was left (an answer Describe kept since the steps above opens on that answer).
-  await page.locator("[data-gallery]").first().waitFor({ timeout: 30000 }).catch(() => {});
-  const level = await page.locator("[data-gallery]").first().getAttribute("data-gallery").catch(() => null);
+  // Make it a game, chained: a ready show's page hands off to Start a game. (A tab of its own: closing the page is a step back in a tab with a past,
+  // onto the page before it, where the app itself always comes to it from the show.)
+  const fresh = await page.context().newPage();
+  await fresh.goto(`${BASE}/show/${sid}/games?page=make&then=start&couch=${fx.couchId}`);
+  await fresh.locator("[data-gallery]").first().waitFor({ timeout: 30000 }).catch(() => {});
+  const level = await fresh.evaluate(() => document.querySelector("[data-gallery]")?.getAttribute("data-gallery") ?? null);
   check(!!level, `Make it a game, chained: once the show's a game, Start a game opens on it (at ${level})`);
+  await fresh.close();
 
   // The first-time tour's practice: Next through the tour to its Start a game step, the practice show, a game's Start ends in the
   // practice finish, nothing made.
@@ -541,7 +537,8 @@ async function browserHalf(pool, fx, bot) {
   await page.locator("[data-pick-practice]").click({ timeout: 15000 }).catch(() => {});
   // The tour's step says "Make a Prediction Sheet": the practice opens on its screen, the Practice strip over it.
   await page.locator("[data-gallery=base]").waitFor({ timeout: 60000 }).catch(() => {});
-  check((await page.locator("[role=dialog][data-open] [data-practice]").count()) === 1 && /Prediction sheet/i.test(await page.locator("[data-gallery-title]").innerText().catch(() => "")), "the practice: the Prediction sheet's screen with its Practice strip");
+  check(/Prediction sheet/i.test(await page.locator("[role=dialog][data-open]").last().innerText().catch(() => "")), "the practice: the Prediction sheet's screen");
+  check((await page.locator("[role=dialog][data-open] [data-practice]").count()) === 1, "...with its Practice strip");
   await shot("10-practice");
   const leaguesBefore = (await leaguesNow()).length;
   await page.locator("[data-gallery-start]").first().click({ timeout: 15000 }).catch(() => {});

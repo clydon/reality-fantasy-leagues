@@ -13,11 +13,14 @@ import { spanName } from "@/lib/game/spans";
 import { openSeats } from "@/lib/game/still-to-watch";
 import type { CutStand } from "@/lib/game/cut-stand";
 import type { LeagueState } from "@/lib/game/types";
-import { answerStanding, draftLines, keepsAnswers, storedAnswers } from "./answer-points";
+import { copyState } from "@/lib/game/copy-state.js";
+import { answerStanding, asItStands, draftLines, keepsAnswers, storedAnswers } from "./answer-points";
 import { bingoLines } from "./bingo";
 import { callRights, endedThrough } from "./calls";
 import { EVERYTHING } from "./guard";
+import { stampedLeague } from "./league-read";
 import { latestAired, type SeasonSchedule } from "./schedule";
+import { finalsPrint, partOf as onPart } from "./sports/score";
 import type { Game, SeasonHeader } from "./show-space";
 import { seasonTail } from "@/lib/game/season-name.js";
 
@@ -71,6 +74,8 @@ function standingOf(
     ...(r.record ? { record: { wins: r.record.wins, losses: r.record.losses, ties: r.record.ties } } : {}),
     ...(r.split && !r.side ? { split: r.split } : {}),
     ...(r.alone !== undefined ? { alone: r.alone } : {}),
+    ...(r.bot ? { bot: true as const } : {}),
+    ...(r.left ? { left: true as const } : {}),
   })).flatMap((row) => {
     const on = usersOf(row.seat);
     return on.length > 1 ? on.map((u) => ({ ...row, userId: u })) : [row];
@@ -143,6 +148,8 @@ export interface HubStanding {
   line?: GameStanding["line"];
   /** Over for the seat: whose watching could still move it (GameStanding.open). */
   open?: GameStanding["open"];
+  /** Put away further on than the seat has seen (GameStanding.further). */
+  further?: GameStanding["further"];
 }
 
 /** How a game is won, from its compiled page (the game-type plan's lead: modules.ts leadOf), for its words at a glance. */
@@ -225,7 +232,7 @@ export async function standingAt(
   state: LeagueState,
   me: string | null,
   seen: number,
-  o: Holders & { seasonId: string; couchId: string | null; schedule: SeasonSchedule | undefined }
+  o: Holders & { seasonId: string; couchId: string | null; schedule: SeasonSchedule | undefined; /** Only how it stands: nothing of one episode back, nor of what's next. */ brief?: boolean }
 ): Promise<HubStanding> {
   const mark = seen === EVERYTHING ? null : seen;
   const pieces = StateLogic.piecesOf(state);
@@ -234,8 +241,9 @@ export async function standingAt(
   const lined = (m: number | null) => draftLines({ leagueId, state, playerId: me, mark: m, rows });
   const calls = pieces.hasQuestions ? await answers(mark) : pieces.hasCalls || pieces.hasBingo ? await callsThrough(state, o, o.who, Math.min(seen, latestAired(o.schedule)), o.schedule) : undefined;
   const now = standingOf(state, me, mark, o.who, calls, o.onSeat, await lined(mark));
-  const back = calls && now.through >= 2 ? (pieces.hasQuestions ? await answers(now.through - 1) : await callsThrough(state, o, o.who, now.through - 1, o.schedule)) : undefined;
-  const before = now.through >= 2 ? standingOf(state, me, now.through - 1, o.who, back, o.onSeat, await lined(now.through - 1)).rows : null;
+  const last = !o.brief && now.through >= 2;
+  const back = calls && last ? (pieces.hasQuestions ? await answers(now.through - 1) : await callsThrough(state, o, o.who, now.through - 1, o.schedule)) : undefined;
+  const before = last ? standingOf(state, me, now.through - 1, o.who, back, o.onSeat, await lined(now.through - 1)).rows : null;
   return {
     through: now.through,
     from: StateLogic.startEpisode(state),
@@ -252,11 +260,47 @@ export async function standingAt(
     ...(now.open ? { open: now.open } : {}),
     lead: leadOfState(state),
     ...(now.cut ? { cut: now.cut } : {}),
-    ...((c) => (c ? { counts: c } : {}))(countsNext(state, me, mark, now.through)),
+    ...((c) => (c ? { counts: c } : {}))(o.brief ? null : countsNext(state, me, mark, now.through)),
     ...(draftTurnOf(state, me) ? { draft: draftTurnOf(state, me) } : {}),
     ...((w) => (w ? { winner: w } : {}))(winnerOf(state, me, mark, rows)),
     ...((l) => (l ? { line: l } : {}))(lineOf(state, me, mark, rows)),
+    ...(state.settings.archivedAt && !now.ended && StateLogic.SpoilerLogic.latestWithResults(state) > now.through ? { further: true as const } : {}),
   };
+}
+
+/** What a sport's game came to from its finals, by game, seat and mark, while nothing it's made of has moved: the game itself (its version) and its season's
+ *  finals. A score in a game being played moves its season's cards and neither of these, and a night has hundreds. */
+const stood = new Map<string, { of: string; at: HubStanding | null }>();
+const MAX_STOOD = 600;
+
+/**
+ * The same of a sport's game that reads its finals (a pick on who wins, squares, a team scored by stats), from its state with them stamped on, as its own
+ * page reads it: they're never stored, so the stored state has it scoring nothing for good. Who's won's alone (couch-hub.ts): the hub's other lines are of
+ * the game as it's stored, and a sport's have their own reads (sports/results.ts). A game being played isn't counted till it's final. Null for any other
+ * game, and for what Who's won leaves out, so a night of scores costs little (each moves its season's cards): one with nobody else in it, and one week's
+ * that isn't over at this mark.
+ */
+export async function finalStandingAt(leagueId: string, state: LeagueState, me: string | null, seen: number, o: Parameters<typeof standingAt>[4] & { version?: string }): Promise<HubStanding | null> {
+  if (!StateLogic.StatsLogic.readsGames(state) || state.players.filter((p) => p.active !== false).length < 2) return null;
+  // (To its season's end where it has none of its own: a matchup is a season of one game.)
+  const end = StateLogic.endEpisode(state) ?? o.schedule?.episodeCount ?? null;
+  const week = end !== null && StateLogic.startEpisode(state) === end ? end : null;
+  if (week !== null && seen < week) return null;
+  // Kept only for a game with an end of its own: one that runs to its season's is over when that is, which no final says. Nor for one on a part of a sport's
+  // game, which goes by its plays as they come.
+  const finals = o.version && StateLogic.endEpisode(state) !== null && !onPart(state) ? await finalsPrint(state) : null;
+  const [key, of] = [`${leagueId}|${me ?? ""}|${seen}`, `${o.version}|${finals}`];
+  const had = finals ? stood.get(key) : undefined;
+  if (had?.of === of) return had.at;
+  const ready = await stampedLeague(leagueId, copyState(state), { live: false });
+  const over = week === null || StateLogic.SpoilerLogic.latestWithResults(ready) >= week;
+  const at = over ? await standingAt(leagueId, (await asItStands(leagueId, ready, undefined, { userId: "" })).state, me, seen, { ...o, brief: true }) : null;
+  if (finals) {
+    stood.delete(key);
+    stood.set(key, { of, at });
+    if (stood.size > MAX_STOOD) stood.delete(stood.keys().next().value!);
+  }
+  return at;
 }
 
 /** A game's standing as the hub serves it: the standing, with what the read knows of the game and its season. */
@@ -278,7 +322,7 @@ export function gameStanding(g: Game & { seasonId: string }, header: SeasonHeade
     through: s.through,
     // The episode it starts counting with (null: waiting for its phase): no place before it (round 5's check).
     from: s.from,
-    // An archived game (step 10 part 2b) is over where it stood: it keeps its place on the trophy shelf.
+    // An archived game (step 10 part 2b) is over where it stood: it keeps its place in Who's won.
     ended: s.ended || g.archived,
     ownPace: s.ownPace,
     rows: s.rows,
@@ -296,6 +340,7 @@ export function gameStanding(g: Game & { seasonId: string }, header: SeasonHeade
     ...(s.draft ? { draft: s.draft } : {}),
     ...(s.winner ? { winner: s.winner } : {}),
     ...(s.line ? { line: s.line } : {}),
+    ...(s.further ? { further: s.further } : {}),
   };
 }
 

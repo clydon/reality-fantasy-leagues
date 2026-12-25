@@ -18,7 +18,8 @@ export const PAGE_READS: Readonly<Record<string, number>> = {
   game: 3,
   "games-others": 3,
   episodes: 1,
-  archive: 1,
+  // 2: who's won each of a season's games, by the one rule (whos-won.ts), in place of your record and the kinds.
+  archive: 2,
   answers: 2,
   waivers: 1,
   // "If you like" over the games (likes.ts).
@@ -62,8 +63,8 @@ export const PAGE_READS: Readonly<Record<string, number>> = {
 export const HOME_READS: Readonly<Record<string, number>> = {
   // 4: a move no longer carries the older design's address.
   home: 4,
-  // 3: the couch's own stats have a number and what's left of their line, and the games behind everybody's wins (the looks pass).
-  "couch-hub": 3,
+  // 4: who's won (`won`: whos-won.ts), in place of the trophy shelf, the games behind it and head to head.
+  "couch-hub": 4,
   "on-now": 1,
   "couch-teams": 1,
   "your-teams": 1,

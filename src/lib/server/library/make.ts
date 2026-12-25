@@ -4,8 +4,8 @@ import { episodesOf, pickSeason, seasonSpan, seasonStatus, type TvEpisode, type 
 import { FILE_VERSION, fileLabel, heldTogether, openAnswer, READERS, saidKey, type Compact, type Full, type Reader, type Said, type SeasonFile } from "@/lib/game/season-file";
 import { askedAs } from "@/lib/game/show-asked.js";
 import { askedSeason } from "@/lib/game/season-name.js";
-import { comebackFromLeft } from "@/lib/game/formats/rulebook-roster.js";
 import { buildPasteImportPrompt, pasteSkeleton, researchFromPaste, resolveSeasonResearchContext } from "@db/episode-research.js";
+import { comebackFrom } from "@db/rulebooks.js";
 import { listedSeason, makeShow, showForListing } from "../add-show";
 import type { SessionUser } from "../auth-helpers";
 import { factsOfRun } from "../bot-results";
@@ -139,7 +139,7 @@ async function seasonQuestion(at: Laid, file: SeasonFile, eps: number[]): Promis
   const listed = file.season.episodes.filter((e) => (!e.type || e.type === "regular") && eps.includes(e.number as number));
   // What its rulebook means by each part of an episode: the checklist only has their names.
   const { rows } = await pool.query("SELECT r.blocks FROM show_seasons ss JOIN rulebooks r ON r.id = ss.rulebook_id WHERE ss.id = $1", [at.seasonId]);
-  const comesBack = comebackFromLeft(rows[0]?.blocks);
+  const comesBack = (await comebackFrom(pool, at.seasonId)) !== null;
   const means = ((rows[0]?.blocks?.segments ?? []) as { name?: string; summary?: string }[]).filter((s) => s.name && s.summary).map((s) => `  ${s.name}: ${s.summary}`);
   return [
     `This is one season's worth of the question below: ${plural(eps.length, "episode")} of ${file.show.tv.name}, season ${askedSeason({ season_number: file.season.tv.number, called: file.season.called })}. The question is written for Episode ${eps[0]}; ask yourself the same of each of these:`,
@@ -231,7 +231,7 @@ export async function readAnswers(file: SeasonFile, answers: Map<number, Given> 
     if (at.otherRules) out.problems.push("This database plays the show its own way, so these are read by its rules and not the file's: is it the database you meant (--db=)?");
     // Who has left so far, by the episode, on a show that brings people back: nothing drops them from its questions, so a second exit with no
     // return before it is caught here.
-    const comesBack = comebackFromLeft(rb[0]?.blocks);
+    const comesBack = (await comebackFrom(db, at.seasonId)) !== null;
     const left = new Map<string, number>();
     const missing = new Set<string>();
     const inCast = new Set((await db.query("SELECT lower(name) AS n FROM season_cast WHERE season_id = $1", [at.seasonId])).rows.map((r) => r.n));
@@ -323,7 +323,10 @@ export async function readAnswers(file: SeasonFile, answers: Map<number, Given> 
       if (comesBack)
         for (const x of full.a!.castaways) {
           const k = x.name.toLowerCase();
-          if (Object.entries(x).some(([f, v]) => /CameBack$/.test(f) && v === "yes")) left.delete(k);
+          const back = Object.entries(x).some(([f, v]) => /CameBack$/.test(f) && v === "yes");
+          // Out and back the one night (somebody took their place): in one night whoever went into it in goes first.
+          if (back && !left.has(k) && x.leftTheGame === "yes") continue;
+          if (back) left.delete(k);
           if (x.leftTheGame !== "yes") continue;
           if (left.has(k)) out.problems.push(`Episode ${n}: ${x.name} leaves again after leaving in Episode ${left.get(k)}, and neither reader says they came back: whether they left has to be settled`);
           left.set(k, n);

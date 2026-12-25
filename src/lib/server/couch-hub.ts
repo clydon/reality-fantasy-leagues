@@ -3,7 +3,8 @@ import { hubNotes } from "./episode-notes";
 import StateLogic from "@/lib/game/state-logic.js";
 import { asItStands } from "./answer-points";
 import { repeatedReveals, revealedThrough, type AirTime } from "@/lib/game/chat-fold";
-import { accoladesOf, fieldOf, playedOf, rankingsOf, trophiesOf, yourNumbers, type Accolade, type GameStanding, type Person, type PlayedGame, type Rankings, type TrophyShelf, type YourNumbers } from "@/lib/game/couch-standings";
+import { accoladesOf, fieldOf, rankingsOf, wonAgain, yourNumbers, type Accolade, type GameStanding, type Person, type Rankings, type YourNumbers } from "@/lib/game/couch-standings";
+import { wonOf, type Won } from "@/lib/game/whos-won";
 import { talkOf, type CouchTalk } from "@/lib/game/couch-talk";
 import type { SessionUser } from "./auth-helpers";
 import { ALL, hubCards, madeOf } from "./cards";
@@ -18,7 +19,7 @@ import { EVERYTHING, seenThrough, sharesSql, switchOn } from "./guard";
 import { hiddenFromGroup } from "./late-join";
 import { gameName } from "./league-season";
 import { leagueStates } from "./league-states";
-import { gameStanding, movesOf, standingAt } from "./hub-standing";
+import { finalStandingAt, gameStanding, movesOf, standingAt } from "./hub-standing";
 import { aloneEnd, andList, cardWords, countsWords, endHowOf, firstNightWords, leadOfFlags, leadWords, lifeOf, lifeWords, lineWords, seasonWinnerWords, togetherWords, type EndIn, type LifeState } from "@/lib/game/modules";
 import { sportMatch } from "@/lib/game/match-words";
 import { nextCut } from "@/lib/game/game-twists";
@@ -33,12 +34,13 @@ import { plansLately, type PlanHow } from "./watch-plans";
 import { momentsIn } from "./sports/places";
 import type { SportsProvider } from "./sports/types";
 import { watchingNow, type WatchingNow } from "./watching-now";
+import { wonInOf } from "./whos-won";
 import { seasonTail } from "@/lib/game/season-name.js";
 
 // The hub's couch, for More on the couch, your profile's numbers and the feed (docs/PLAN-new-design.md step 8; GET
-// /api/couches/[id]/hub): every game the couch plays, read as you may see it, turned into head to head, the trophy
-// shelf, Commercial break's "You're playing", By the numbers' couch accolades and your numbers (couch-standings.ts); power
-// rankings are Couch points since 2026-10-31, what everyone has done on the couch (couch-points.ts);
+// /api/couches/[id]/hub): every game the couch plays, read as you may see it, turned into who's won and where everybody came
+// (whos-won.ts), Commercial break's "You're playing", By the numbers' couch accolades and your numbers (couch-standings.ts); who
+// joins in is Couch points since 2026-10-31, what everyone has done on the couch (couch-points.ts);
 // and On the couch, what the couch has been up to and said lately. (Step 12 part 1's taste twin, agreeing with the couch and the
 // rating accolades went with Rate it's stars on 2026-11-01: docs/PLAN-gif-reactions.md.)
 //
@@ -59,19 +61,13 @@ export interface PlayingGame {
   label: string;
   /** A sport's one game's when ("Week 12"; BACKLOG 305), else null. */
   when: string | null;
-  /** A pick on one sports game or on one week of them, by its league ("football/nfl"): the league's own Games tab keeps those, so your record says
-   *  how many and never lists them. Absent on a season's game, a show's or a sport's. */
+  /** A pick on one sports game or on one week of them, by its league ("football/nfl"): the league's own Games tab keeps those. Absent on a season's game,
+   *  a show's or a sport's. */
   picks?: string;
   artUrl: string | null;
   /** Your place as far as you've seen ("T2"), and of how many; null before anything has scored, and in a game with nobody else in it. */
   rank: string | null;
   of: number;
-  /** Your points in it, in a game won by points (your record's rows: settings/you-record.tsx); null in any other. */
-  points?: number | null;
-  /** How many you've won and lost in it, in a game won head to head: what decides it, in place of its points. */
-  record?: { wins: number; losses: number; ties: number } | null;
-  /** Your longest run of right picks in it, in a pool won by one. */
-  run?: number;
   through: number;
   /** How many places you went up (down: under 0) with the last episode you've seen; absent where you held, or there was none before it. */
   moved?: number;
@@ -131,10 +127,8 @@ export interface FeedItem {
 export interface CouchHub {
   couchId: string;
   rankings: Rankings | null;
-  trophies: TrophyShelf | null;
-  /** The games you've all played against each other, with everybody's place as far as you've seen: who's won what, and what's behind a head to
-   *  head (couch-standings.ts winsOf, gamesBetween). */
-  played?: PlayedGame[];
+  /** Who's won, and where everybody came in every game, as far as you've seen (whos-won.ts): every number of games won is counted from it. */
+  won: Won;
   /** Every game of yours on the couch (Commercial break's "You're playing" is the ones still going; each poster's best). */
   games: PlayingGame[];
   accolades: Accolade[];
@@ -185,15 +179,10 @@ export interface HubVia {
 
 type GameGlance = Pick<PlayingGame, "life" | "chip" | "fact" | "won" | "out" | "line" | "winners" | "showId" | "together" | "waiting" | "counts">;
 
-/** A game's words at a glance for the one reading (the Games sheet's row), from its standing at their mark: the composer's lead over its
- *  seats, its lifecycle, and the card's chip and fact (modules.ts cardWords, as Tonight's card says them). */
-export function glanceOfStanding(g: GameStanding, userId: string, archived: boolean, seasonLast: number | null): GameGlance {
-  return standingWords(g, userId, archived, seasonLast).glance;
-}
-
-/** The same reading in full, for the bell too (push-events.ts; lane 7 part 12), so a game's end and its finale's eve are never said two
- *  ways: `glance` (the row's), `lead` (the lead's whole line, "2nd · 2 points behind Jordan"), whether your seat is out of it, and
- *  what the end notice says (modules.ts endNotice; null while it plays). */
+/** A game's words for the one reading, from its standing at their mark, for its row, Who's won and the bell too (push-events.ts; lane 7 part 12), so a
+ *  game's end and its finale's eve are never said two ways: `glance` (the Games sheet's row: the composer's lead over its seats, its lifecycle, and the
+ *  card's chip and fact, as Tonight's card says them), `lead` (the lead's whole line, "2nd · 2 points behind Jordan"), whether your seat is out of it,
+ *  and what the end notice says (modules.ts endNotice; null while it plays). */
 export function standingWords(g: GameStanding, userId: string, archived: boolean, seasonLast: number | null) {
   const lead = g.lead ?? { module: leadOfFlags(g), raceTo: null, unit: "points" as const };
   // A team two people share is one seat: one row stands for it, yours when you're on it (with both, you'd tied yourself).
@@ -403,6 +392,8 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
   // Each game as you may see it: now, and one episode back (who moved). The games read side by side, in their order (the hub's speed
   // pass, 2026-12-13: one after another, each game's answers and calls were several database round trips in a row, a dozen games'
   // worth before the hub could answer).
+  // A sport's game stood up from its finals, which its stored state hasn't, for Who's won alone (hub-standing.ts finalStandingAt).
+  const finals = new Map<string, GameStanding>();
   const standingOf1 = async (g: (typeof list)[number]): Promise<GameStanding | null> => {
     // Step A12 part 1: a stage counts inside its game in stages, whose table (the overall, its stages' tables read as they stand) is
     // the one the couch's standings read.
@@ -412,6 +403,7 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
     if (part && !part.today) {
       const header = headers.get(g.seasonId);
       if (!header || !part.standing) return null;
+      if (part.won) finals.set(g.leagueId, gameStanding(g, header, part.won));
       return gameStanding(g, header, part.standing);
     }
     const stored = warm.states.get(g.leagueId);
@@ -420,13 +412,16 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
     const header = headers.get(g.seasonId);
     if (!state || !header) return null;
     try {
-      const s = await standingAt(g.leagueId, state, mine.get(g.leagueId) ?? null, marks.get(g.seasonId) ?? 0, {
-        who: (p) => warm.userOf.get(g.leagueId)?.get(p) ?? null,
-        onSeat: (p) => warm.usersOf.get(g.leagueId)?.get(p) ?? [],
+      const at = {
+        who: (p: string) => warm.userOf.get(g.leagueId)?.get(p) ?? null,
+        onSeat: (p: string) => warm.usersOf.get(g.leagueId)?.get(p) ?? [],
         seasonId: g.seasonId,
         couchId: g.couchId,
         schedule: schedules.get(g.seasonId),
-      });
+      };
+      const [me, seen] = [mine.get(g.leagueId) ?? null, marks.get(g.seasonId) ?? 0];
+      const [s, won] = [await standingAt(g.leagueId, state, me, seen, at), await finalStandingAt(g.leagueId, state, me, seen, at)];
+      if (won) finals.set(g.leagueId, gameStanding(g, header, won));
       return gameStanding(g, header, s);
     } catch (e) {
       // One unreadable league costs its game, not the hub.
@@ -453,13 +448,25 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
       }
       return by.flatMap(([userId, ats]) => (member.has(userId) ? ats.map((at) => ({ userId, at })) : []));
     });
-  const rankings = rankingsOf(standings, people, user.id, [...points.counts, ...movesCounted(moves, points.yearStart)], points.weekInYear);
-  const trophies = trophiesOf(standings, people, user.id);
+  const rankings = rankingsOf(people, [...points.counts, ...movesCounted(moves, points.yearStart)], points.weekInYear);
+  const listed = new Map(list.map((g) => [g.leagueId, g]));
+  const wordsOf = (g: GameStanding) => standingWords(g, user.id, !!listed.get(g.leagueId)?.archived, schedules.get(g.seasonId)?.episodeCount ?? null);
+  const said = new Map(standings.filter((g) => mine.has(g.leagueId)).map((g) => [g.leagueId, wordsOf(g)]));
+  const stood = standings.map((g) => finals.get(g.leagueId) ?? g);
+  const twice = wonAgain(stood.filter((g) => g.ended));
+  const won = wonOf(
+    stood.flatMap((g) => {
+      const airAt = schedules.get(g.seasonId)?.episodes.find((e) => e.number === g.through)?.airAt ?? null;
+      const how = !g.ended ? null : ((finals.has(g.leagueId) ? null : said.get(g.leagueId)) ?? wordsOf(g)).end?.how;
+      return wonInOf(g, headers.get(g.seasonId)!, { airAt, madeAt: listed.get(g.leagueId)?.madeAt, how: how ?? null, twice: twice.has(g.leagueId) }) ?? [];
+    }),
+    people
+  );
   const yours = standings
     .filter((g) => mine.has(g.leagueId))
     .map((g) => {
       const me = g.rows.find((r) => r.userId === user.id);
-      const glance = glanceOfStanding(g, user.id, !!list.find((x) => x.leagueId === g.leagueId)?.archived, schedules.get(g.seasonId)?.episodeCount ?? null);
+      const { glance } = said.get(g.leagueId)!;
       // From the second episode it counts: before the first everyone's level.
       const was = me && g.from != null && g.through > g.from ? g.before?.find((r) => r.userId === user.id) : undefined;
       const moved = was ? was.place - me!.place : 0;
@@ -481,15 +488,12 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
         rank: me && g.rows.length > 1 && g.from != null && g.through >= g.from && !((glance.life === "mid" || glance.life === "final") && !glance.chip) ? me.rank : null,
         // Teams, not rows: a team two people share is one (step A10 part 4b).
         of: fieldOf(g.rows),
-        points: me && !me.record && g.from != null && g.through >= g.from && !g.pool && !g.coop && (g.lead?.unit ?? "points") === "points" ? Math.round(me.total * 10) / 10 : null,
-        ...(me?.record && g.from != null && g.through >= g.from ? { record: me.record } : {}),
-        ...(g.pool && me?.best && (g.lead?.module ?? "streak") === "streak" && g.from != null && g.through >= g.from ? { run: me.best } : {}),
         through: g.through,
         ...(moved ? { moved } : {}),
         ended: g.ended,
         ownPace: g.ownPace,
         coop: g.coop ?? null,
-        archived: !!list.find((x) => x.leagueId === g.leagueId)?.archived,
+        archived: !!listed.get(g.leagueId)?.archived,
         ...glance,
       };
     });
@@ -508,11 +512,10 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
   return {
     couchId,
     rankings,
-    trophies,
-    played: playedOf(standings, people),
+    won,
     games: yours,
     accolades,
-    you: { ...yourNumbers(standings, rankings, trophies, user.id), bingos: Number(lined.rows[0]?.n ?? 0) },
+    you: { ...yourNumbers(standings, rankings, user.id), bingos: Number(lined.rows[0]?.n ?? 0) },
     feed,
     talk,
     ...(notes ? { notes } : {}),

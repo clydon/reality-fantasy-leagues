@@ -60,6 +60,9 @@ import { noteSeen, showScore, useHideSportsKnown, useNow, useScoreWaits, useShow
 import { LiveTabs, WatchStats } from "./watch-stats";
 import { EndStrip, Stage } from "./end-strip";
 import { useMe } from "../session";
+import { useUncover, useWatching } from "../last-page";
+import { useHand, useInHand, useLookInHand } from "../in-hand";
+import { ON_FOR } from "@/lib/game/your-row";
 import { outbox, takenOut, useOutbox } from "../outbox";
 import { GameChips, YoursPanel, type ShelfDoor } from "../show/watch-overview";
 import { useMatchupModel } from "./matchup/model";
@@ -195,7 +198,8 @@ export function SportLive(p: Parameters<typeof LiveGameView>[0]) {
 }
 
 function LiveGameView({ league, event, goLive: openLive = false, onClose }: { league: string; event: string; goLive?: boolean; onClose: () => void }) {
-  const game = useLiveGame(league, event);
+  useHand();
+  const game = useLiveGame(league, event, true);
   // A week's finals you've seen (its tally at your moment: momentShare).
   const seenOf = useSeenFinals();
   const heldIn = useHeldInWeek();
@@ -270,6 +274,18 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
   useEffect(() => {
     if (!deep && tailRef.current) tailRef.current.style.height = "0px";
   }, [deep]);
+  // The look that was open as the phone closed the app: open again once there's a game to look into (in-hand.ts).
+  useLookInHand({
+    ready: !!game && game.asOf !== null,
+    look: sp.looking ? deep : null,
+    top: topRef,
+    open: (part, focus) => {
+      const to = part === "stats" ? "stats" : "plays";
+      setTab(to);
+      setDeep({ part: to, focus });
+      widen(0.8);
+    },
+  });
   // A call's line in the chat brings its card in the top into view (348 e: one card to answer, the top's; YourGames opens it): the
   // split opened for the look, then the card scrolled to under the overview.
   useEffect(() => {
@@ -419,6 +435,12 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
   }, [overForYou, away]);
   useWakeLock(!overForYou, WATCHING);
   useWakeLock(overForYou, AFTER);
+  // Till when it's likely on for you, so the app opened again comes back to it (last-page.tsx): by the clock alone, as a held game's end is reckoned
+  // (hide.ts isOver), and as far as you're behind it. In the room with it about to begin counts; nothing once you've had its end.
+  const soon = waiting && !kept && startedAt !== null && startedAt - now < 30 * 60_000;
+  const till = !game || game.asOf === null || startedAt === null ? undefined : overForYou || !(kept || soon) ? null : Math.max(startedAt + ON_FOR, now + 45 * 60_000) + (clock ? (behind(clock, now) ?? 0) : 0);
+  useWatching(till, sides.map((s) => s.short).join(" at "));
+  useUncover(!game || game.asOf !== null || game.failures > 0);
   // What's waiting in it, counted on Watch from (never shown).
   const room = useLeagueRoom(league, couch?.id ?? null).data;
   const myGames = (useMySportsGames(!clock).data?.games ?? []).filter((g) => g.league === league && g.event === event).length;
@@ -1081,15 +1103,26 @@ function BarDoor({ id, label, count, open, onOpen }: { id: string; label: string
  * The header's dot, ringed by the wait for the game's next answer from ESPN (the user, 2026-11-29: "a subtle animation or bar that
  * fills that'll tell us when the next refresh is"): the ring fills until the next ask, about every 15 s, and the dot pops as an
  * answer lands. No ring once there's nothing more to ask; under reduced motion, the dot alone.
+ *
+ * It fills a step a second, as a clock's hand goes, never by an animation: a ring's stroke is drawn again every frame, and that alone kept the page working a
+ * third of the time for as long as a game was on, where everything else in it takes a twentieth (2026-12-24).
  */
 function RefreshDot({ dot, ring, askedAt, nextAt }: { dot: string; ring: string; askedAt: number | null; nextAt: number | null }) {
   const wait = askedAt != null && nextAt != null ? Math.max(0, nextAt - askedAt) : null;
+  const fill = useRef<SVGCircleElement>(null);
+  useEffect(() => {
+    if (askedAt == null || !wait) return;
+    const step = () => fill.current?.setAttribute("stroke-dashoffset", (100 * (1 - Math.min(1, Math.max(0, (Date.now() - askedAt) / wait)))).toFixed(1));
+    step();
+    const t = setInterval(step, 1000);
+    return () => clearInterval(t);
+  }, [askedAt, wait]);
   return (
     <span aria-hidden data-sport-refresh={wait != null ? Math.round(wait / 1000) : undefined} className={`relative grid size-3.5 flex-none place-items-center ${ring}`}>
       {wait != null && (
         <svg key={`ring:${askedAt}`} viewBox="0 0 14 14" className="absolute inset-0 -rotate-90 motion-reduce:hidden">
           <circle cx="7" cy="7" r="6" fill="none" strokeWidth="1.5" className="stroke-current opacity-20" />
-          <circle cx="7" cy="7" r="6" fill="none" strokeWidth="1.5" pathLength={100} strokeDasharray="100" className="refresh-fill stroke-current" style={{ animationDuration: `${wait}ms` }} />
+          <circle ref={fill} cx="7" cy="7" r="6" fill="none" strokeWidth="1.5" pathLength={100} strokeDasharray="100" strokeDashoffset="100" className="stroke-current" />
         </svg>
       )}
       <i key={`dot:${askedAt ?? 0}`} className={`size-2 rounded-full ${dot} motion-safe:animate-[chat-pop_.3s_ease-out]`} />
@@ -1997,7 +2030,8 @@ function LiveChat(p: {
   const [amount] = useAmount();
   const off = amount === "off";
   const follows = useYourTeams().data;
-  const [draft, setDraft] = useState("");
+  // Half a line typed is still there when the phone closes the app and it's opened again (in-hand.ts).
+  const [draft, setDraft] = useInHand("draft", "", (x) => typeof x === "string");
   const { all: unsent, waiting } = useOutbox();
   const you = useMe();
   const came = useRedditPacer({ pool: !p.reddit || off || p.paused ? NO_COMMENTS : p.reddit.comments, live: p.live, moment: p.momentAt, delay: redditDelay(p.live), catchUp: REDDIT_BACK });

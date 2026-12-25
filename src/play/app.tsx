@@ -2,21 +2,39 @@
 
 // gameyourshow.com/play (docs/PLAN-guests.md, slice 1): the door, a game, how you did. One page, no server of ours: what's on comes from ESPN, what's
 // yours stays on the phone. Which game you're in is in the address (#401873137), so Back leaves it, a reload comes back to it and a link opens it.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { startWord } from "../lib/sports/make-game";
-import { gameDay, nextOn, onNow, playedBack, weeksOf, type Board, type Card } from "./board";
-import { Door, type Offer } from "./door";
+import { gameDay, hourOf, nextOn, onNow, playedBack, soonOf, weeksOf, type Board, type Card } from "./board";
+import { useCode } from "./code";
+import { CodeDoor, Door, type Offer } from "./door";
 import { End } from "./end";
 import { scoreboard } from "./espn";
 import { Game, Landing } from "./game";
 import { KEPT, kept, keptCard } from "./kept";
-import { lastGame, played, readGame, readMe, writeMe, type Me } from "./keep";
+import { lastGame, lastRoom, newKey, played, readGame, readMe, writeMe, writeRoom, type Me } from "./keep";
 import { anyone } from "./me";
+import { BASE } from "./base";
 import { Bar } from "./parts";
 import { MeContext } from "./pet";
 import { LEAGUE } from "./sports";
+import { openRoom, tidy } from "./room/link";
 import { useGame } from "./use-game";
+
+/** A room's own screens: fetched when there's one to be in. One that isn't there any more is a page from before a release: it's opened again, once. */
+const own = <T,>(get: () => Promise<T>) =>
+  get().catch((e) => {
+    try {
+      if (sessionStorage.getItem("gys-play:again")) throw e;
+      sessionStorage.setItem("gys-play:again", "1");
+    } catch {
+      throw e;
+    }
+    location.reload();
+    return new Promise<T>(() => {});
+  });
+const RoomPage = lazy(() => own(() => import("./room/room")).then((m) => ({ default: m.RoomPage })));
+const StartRoom = lazy(() => own(() => import("./room/start")).then((m) => ({ default: m.StartRoom })));
 
 /** ESPN has this long before the door offers the game that came with the page; a list that comes later still goes on it, under that. */
 const PATIENCE_MS = 2_500;
@@ -29,7 +47,12 @@ export interface List {
   live: Card[];
   back: Card[];
   next: Card[];
+  /** With nothing on, the one about to start. */
+  soon: Card | null;
 }
+
+/** The door's own address, wherever this was opened. */
+const DOOR = BASE.replace(/\/$/, "");
 
 /** Enough finished games to choose from, and how many weeks back to look for them. */
 const ENOUGH = 3;
@@ -55,7 +78,7 @@ async function readList(now: number): Promise<List> {
   };
   await Promise.all([before(), after()]);
   list.back.sort((x, y) => y.starts - x.starts);
-  return list;
+  return { ...list, soon: list.live.length ? null : soonOf(list.next, now) };
 }
 
 function useList(on: boolean): List | null {
@@ -64,7 +87,7 @@ function useList(on: boolean): List | null {
     if (!on) return;
     let live = true;
     const read = () => document.visibilityState === "visible" && void readList(Date.now()).then((l) => live && setList(l), () => {});
-    const slow = window.setTimeout(() => live && setList((l) => l ?? { live: [], back: [], next: [] }), PATIENCE_MS);
+    const slow = window.setTimeout(() => live && setList((l) => l ?? { live: [], back: [], next: [], soon: null }), PATIENCE_MS);
     read();
     const again = window.setInterval(read, AGAIN_MS);
     document.addEventListener("visibilitychange", read);
@@ -93,18 +116,38 @@ function toPlay(list: List | null): Card[] {
 }
 
 const eventIn = () => /^#(\d{6,12})$/.exec(location.hash)?.[1] ?? null;
+/** The letters in the address: gameyourshow.com/KQRM is the door with them in (scripts/server/Caddyfile). */
+const lettersIn = () => /^\/([b-df-hj-np-rtwxz]{4})$/i.exec(location.pathname)?.[1].toUpperCase() ?? "";
+/** Past the door, for a link that's said what it's for (the front page's two): #bots is straight into the best game there is, #start is Start a room.
+ *  With the rooms shut there's nothing to start, and #start is the door. */
+const wayIn = () => /^#(bots|start)$/.exec(location.hash)?.[1] ?? null;
+/** Where somebody is with rooms: at the door, starting one, or in one. */
+type Where = { at: "door"; /** The room just left. */ left?: string } | { at: "start" } | { at: "room"; code: string };
+const whereIn = (): Where => ((s) => (s?.room ? { at: "room", code: s.room } : s?.start ? { at: "start" } : { at: "door" }))(history.state as { room?: string; start?: boolean } | null);
 
-export function App() {
+export function App({ rooms }: { /** Where the rooms are, once they're open: scripts/play/build.js. */ rooms: string | null }) {
   const [me, setMe] = useState<Me | null>(null);
   const [event, setEvent] = useState<string | null>(null);
   /** Asked for again, after it couldn't be had. */
   const [tries, setTries] = useState(0);
   const [card, setCard] = useState<Card | null>(null);
   const [ready, setReady] = useState(false);
+  const [where, setWhere] = useState<Where>({ at: "door" });
+  /** Sent straight to the bots: into whatever would lead the door, once that's known. */
+  const [bots, setBots] = useState(false);
   /* eslint-disable react-hooks/set-state-in-effect -- the phone's own: who you were, and the game in the address, known only once it's here */
   useEffect(() => {
     setMe(readMe() ?? anyone());
-    const go = () => setEvent(eventIn());
+    const way = wayIn();
+    if (way) history.replaceState(way === "start" && rooms ? { start: true } : null, "", location.pathname + location.search);
+    if (way === "bots") setBots(true);
+    const go = () => {
+      setEvent(eventIn());
+      if (!rooms) return;
+      const to = whereIn();
+      // Back, out of a room: its letters are still in the door, so one tap is back in.
+      setWhere((from) => (from.at === "room" && to.at === "door" ? { at: "door", left: from.code } : to));
+    };
     go();
     setReady(true);
     addEventListener("popstate", go);
@@ -113,9 +156,9 @@ export function App() {
       removeEventListener("popstate", go);
       removeEventListener("hashchange", go);
     };
-  }, []);
+  }, [rooms]);
   /* eslint-enable react-hooks/set-state-in-effect */
-  const list = useList(ready && !event);
+  const list = useList(ready && !event && where.at !== "room");
   const onMe = (m: Me) => {
     setMe(m);
     writeMe(m);
@@ -126,15 +169,27 @@ export function App() {
       setCard(c);
       history[instead ? "replaceState" : "pushState"]({ play: true }, "", `#${c.event}`);
       setEvent(c.event);
+      setWhere({ at: "door" });
       scrollTo(0, 0);
     },
     [me]
   );
+  /** Into a room: its own address, so a reload or a tab opened again comes back to the same seat. */
+  const enter = useCallback((code: string, instead = false) => {
+    history[instead ? "replaceState" : "pushState"]({ room: code }, "", `/${code}`);
+    setWhere({ at: "room", code });
+    scrollTo(0, 0);
+  }, []);
+  const toDoor = useCallback((left?: string) => {
+    history.replaceState(null, "", DOOR);
+    setWhere({ at: "door", left });
+    setEvent(null);
+  }, []);
   const leave = useCallback(() => {
     // Back to the door that's behind it; one opened by its address has none.
     if (history.state?.play) history.back();
     else {
-      history.replaceState(null, "", location.pathname + location.search);
+      history.replaceState(null, "", lettersIn() ? DOOR : location.pathname + location.search);
       setEvent(null);
     }
   }, []);
@@ -147,25 +202,117 @@ export function App() {
     return () => document.removeEventListener("visibilitychange", back);
   }, []);
   const offer = useMemo<Offer | null>(() => {
-    if (!list || event) return null;
+    if (!list || event || where.at !== "door") return null;
     const live = [...list.live];
     const back = toPlay(list);
     // One you're in the middle of leads, if it can still be played.
     const saved = lastGame();
     const going = saved && (saved.mode === "live" ? live.find((c) => c.event === saved.event) : [...list.back, ours()].find((c) => c.event === saved.event));
-    const lead = going || [...live, ...back].find((c) => c.event === held) || live[0] || back[0];
+    const soon = list.soon ? [list.soon] : [];
+    const lead = going || [...live, ...soon, ...back].find((c) => c.event === held) || live[0] || soon[0] || back[0];
     const rest = (xs: Card[]) => xs.filter((c) => c.event !== lead.event);
-    return { lead, going: going && saved ? pointsOf(saved.event, saved.mode) : null, live: rest(live), back: even(rest(back).slice(0, live.length ? 2 : 4)), next: list.next.slice(0, live.length ? 2 : 3) };
-  }, [list, event, held]);
+    return { lead, going: going && saved ? pointsOf(saved.event, saved.mode) : null, live: rest(live), back: even(rest(back).slice(0, live.length ? 2 : 4)), next: rest(list.next).slice(0, live.length ? 2 : 3) };
+  }, [list, event, held, where.at]);
   if (event ? held : offer?.lead && offer.lead.event !== held) setHeld(event ? null : offer!.lead!.event);
+
+  /* eslint-disable react-hooks/set-state-in-effect -- the one tap the link has already been */
+  useEffect(() => {
+    if (!bots || !offer?.lead) return;
+    setBots(false);
+    play(offer.lead);
+  }, [bots, offer, play]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   return (
     <MeContext value={me}>
       <div className="dark relative mx-auto min-h-[100svh] w-full max-w-[430px] bg-[#06080c]">
-        {event ? <Playing key={`${event}:${tries}`} event={event} card={card?.event === event ? card : null} me={me} onPlay={play} onLeave={leave} onRetry={() => setTries(tries + 1)} /> : <Door me={me} onMe={onMe} offer={offer} onPlay={play} />}
+        {event ? (
+          <Playing key={`${event}:${tries}`} event={event} card={card?.event === event ? card : null} me={me} onPlay={play} onLeave={leave} onRetry={() => setTries(tries + 1)} />
+        ) : bots ? (
+          <div data-door="bots" className="relative h-[100dvh] min-h-[520px] overflow-hidden">
+            <Landing card={{ teams: [{ name: "", color: null }, { name: "", color: null }] }} gone={false} late />
+          </div>
+        ) : !rooms ? (
+          <Door me={me} onMe={onMe} offer={offer} onPlay={play} />
+        ) : (
+          <Suspense fallback={<div className="min-h-[100svh]" />}>
+            {where.at === "room" ? (
+              <RoomPage key={where.code} base={rooms} code={where.code} me={me} onMe={onMe} onDoor={toDoor} onAlone={(e, mode) => (toDoor(), play({ event: e, mode, teams: [], starts: 0, when: "" }))} />
+            ) : where.at === "start" ? (
+              <Starting base={rooms} me={me} list={list} onBack={() => history.back()} onRoom={(code) => enter(code, true)} />
+            ) : (
+              <Coded
+                base={rooms}
+                left={where.left}
+                me={me}
+                onMe={onMe}
+                offer={offer}
+                onPlay={play}
+                onJoin={enter}
+                onStart={() => {
+                  if (me) writeMe(me);
+                  history.pushState({ start: true }, "", DOOR);
+                  setWhere({ at: "start" });
+                }}
+              />
+            )}
+          </Suspense>
+        )}
       </div>
     </MeContext>
   );
+}
+
+/** The door with the code first. */
+function Coded({ base, left, me, onMe, offer, onPlay, onJoin, onStart }: { base: string; /** The room they've just come out of. */ left?: string; me: Me | null; onMe: (m: Me) => void; offer: Offer | null; onPlay: (c: Card) => void; onJoin: (code: string) => void; onStart: () => void }) {
+  const { code, setCode, back, look } = useCode(base);
+  useEffect(() => {
+    const at = left ?? lettersIn();
+    const was = at ? "" : lastRoom(Date.now());
+    if (was) back(was);
+    else setCode(at);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the address's own letters, once: after that they're whoever's typing
+  }, []);
+  return (
+    <CodeDoor
+      me={me}
+      onMe={onMe}
+      offer={offer}
+      onPlay={onPlay}
+      code={code}
+      onCode={setCode}
+      look={look}
+      onStart={onStart}
+      onJoin={() => {
+        if (me) writeMe(me);
+        // Which game it's on, for whoever finds it full.
+        if (look && "found" in look) writeRoom(code, { game: look.found.game, host: look.found.host.name });
+        onJoin(tidy(code));
+      }}
+    />
+  );
+}
+
+const WHY = { lots: "That’s three rooms today from here, which is as many as anyone gets. Somebody else can start this one.", "full-day": "Rooms are full for today. You can still play on your own.", signal: "No signal. Try again once it’s back." };
+function Starting({ base, me, list, onBack, onRoom }: { base: string; me: Me | null; list: List | null; onBack: () => void; onRoom: (code: string) => void }) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [why, setWhy] = useState<string | null>(null);
+  const start = async (c: Card) => {
+    if (busy) return;
+    setBusy(c.event);
+    setWhy(null);
+    if (me) writeMe(me);
+    const [{ gameOf }, key] = [await import("./room/start"), newKey()];
+    const r = await openRoom(base, gameOf(c), key);
+    if ("code" in r) {
+      writeRoom(r.code, { key, game: gameOf(c) });
+      return onRoom(r.code);
+    }
+    setBusy(null);
+    setWhy(WHY[r.why]);
+    scrollTo(0, 0);
+  };
+  return <StartRoom list={list && { ...list, back: [...list.back.filter((c) => c.event !== KEPT), ours()] }} busy={busy} why={why} onBack={onBack} onPick={(c) => void start(c)} />;
 }
 
 /** Your points in a game you left, from what's kept: its answers that you've been told of. Nothing of the game is read for it. */
@@ -176,7 +323,7 @@ function pointsOf(event: string, mode: "live" | "back"): number | null {
 
 function Playing({ event, card, me, onPlay, onLeave, onRetry }: { onRetry: () => void; event: string; card: Card | null; me: Me | null; onPlay: (c: Card, instead?: boolean) => void; onLeave: () => void }) {
   // Opened by its address: as you left it, else live if it's on (use-game.ts finds out).
-  const [wants] = useState<"live" | "back">(() => (card ? (card.mode === "live" ? "live" : "back") : readGame(event, "live") ? "live" : readGame(event, "back") || event === KEPT ? "back" : "live"));
+  const [wants] = useState<"live" | "back">(() => (card ? (card.mode === "back" ? "back" : "live") : readGame(event, "live") ? "live" : readGame(event, "back") || event === KEPT ? "back" : "live"));
   const { game, now, failed, trouble } = useGame(event, wants);
   const [landed, setLanded] = useState(false);
   const [late, setLate] = useState(false);
@@ -192,7 +339,7 @@ function Playing({ event, card, me, onPlay, onLeave, onRetry }: { onRetry: () =>
   useEffect(() => {
     if (!done) return;
     let on = true;
-    const best = (l: List | null) => l?.live.find((c) => c.event !== event) ?? toPlay(l).find((c) => c.event !== event) ?? null;
+    const best = (l: List | null) => l?.live.find((c) => c.event !== event) ?? l?.soon ?? toPlay(l).find((c) => c.event !== event) ?? null;
     void readList(Date.now()).then((l) => on && setNext(best(l)), () => on && setNext(best(null)));
     top.current?.querySelector<HTMLElement>("[data-end]")?.focus();
     return () => {
@@ -200,7 +347,7 @@ function Playing({ event, card, me, onPlay, onLeave, onRetry }: { onRetry: () =>
     };
   }, [done, event]);
   const teams = card?.teams ?? game?.facts.sides.map((s) => ({ name: s.short, color: s.color })) ?? [{ name: "", color: null }, { name: "", color: null }];
-  if (failed) return <Missing early={failed === "early"} own={event === KEPT} onOwn={() => onPlay(ours(), true)} onRetry={onRetry} onLeave={onLeave} />;
+  if (failed) return <Missing early={failed === "early"} event={event} starts={card?.starts || null} own={event === KEPT} onOwn={() => onPlay(ours(), true)} onRetry={onRetry} onLeave={onLeave} />;
   return (
     <div ref={top} data-playing={event} className="relative h-[100dvh] min-h-[520px] overflow-hidden">
       {game && !done && <Game game={game} now={now} me={me} trouble={trouble} day={gameDay(game.facts.starts ?? now, now)} onLeave={onLeave} />}
@@ -210,16 +357,33 @@ function Playing({ event, card, me, onPlay, onLeave, onRetry }: { onRetry: () =>
   );
 }
 
-/** Nothing came for it: what there is instead. */
-function Missing({ early, own, onOwn, onRetry, onLeave }: { onRetry: () => void; early: boolean; own: boolean; onOwn: () => void; onLeave: () => void }) {
+/** Nothing came for it, or it hasn't begun: what there is instead. One that's about to begin opens by itself, so whoever's kept the page up is there for
+ *  its first question. */
+function Missing({ early, event, starts, own, onOwn, onRetry, onLeave }: { onRetry: () => void; early: boolean; event: string; starts: number | null; own: boolean; onOwn: () => void; onLeave: () => void }) {
   const c = ours();
+  const again = useRef(onRetry);
+  useEffect(() => {
+    again.current = onRetry;
+  });
+  useEffect(() => {
+    if (!early) return;
+    let on = true;
+    const look = () => document.visibilityState === "visible" && void readList(Date.now()).then((l) => on && l.live.some((x) => x.event === event) && again.current(), () => {});
+    const id = window.setInterval(look, 15_000);
+    document.addEventListener("visibilitychange", look);
+    return () => {
+      on = false;
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", look);
+    };
+  }, [early, event]);
   return (
     <main data-missing={early ? "early" : "away"} className="flex min-h-[100svh] flex-col justify-end px-4 pb-[calc(28px+env(safe-area-inset-bottom,0px))] text-white">
-      <h1 className="type-title gl-54">{early ? "It hasn’t started" : "That one isn’t coming through"}</h1>
-      <p className="gl-20 mb-6 mt-3 font-semibold leading-snug">{early ? `Come back at ${startWord(LEAGUE)}. There’s one to play till then.` : own ? "Try again once there’s a signal." : "Its plays come from ESPN, and ESPN isn’t answering. You can play this one instead."}</p>
+      <h1 className="type-title gl-54 text-balance">{early ? (starts ? `It starts at ${hourOf(starts).replace(" ", "\u00a0")}` : "It hasn’t started") : "That one isn’t coming through"}</h1>
+      <p className="gl-20 mb-6 mt-3 font-semibold leading-snug">{early ? `Keep this open and it begins by itself, at ${startWord(LEAGUE)}. Or play this one till then.` : own ? "Try again once there’s a signal." : "Its plays come from ESPN, and ESPN isn’t answering. You can play this one instead."}</p>
       {!own && <Bar data="own" title="Play" line={`${c.teams.map((t) => t.name).join(" at ")}, from the start`} onClick={onOwn} end={<ChevronRight className="size-7" strokeWidth={2.75} aria-hidden />} />}
-      <div className="mt-1.5 grid grid-cols-2 gap-1.5">
-        {[["Try it again", onRetry] as const, ["Pick another game", onLeave] as const].map(([say, run]) => (
+      <div className={`mt-1.5 grid gap-1.5 ${early ? "" : "grid-cols-2"}`}>
+        {[...(early ? [] : [["Try it again", onRetry] as const]), ["Pick another game", onLeave] as const].map(([say, run]) => (
           <button key={say} type="button" onClick={run} className="nd-press h-12 rounded-[3px] bg-white/[.14] text-row font-bold focus-visible:outline-2 focus-visible:outline-white">
             {say}
           </button>

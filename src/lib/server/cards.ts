@@ -18,7 +18,7 @@ import { oneAtATime, settleLeague } from "./league-read";
 import { leagueStates } from "./league-states";
 import { EVERYTHING, MEMBER_IMMEDIATE_SQL } from "./guard";
 import { HttpError } from "./http-error";
-import { movesOf, standingAt, type HubStanding } from "./hub-standing";
+import { finalStandingAt, movesOf, standingAt, type HubStanding } from "./hub-standing";
 import { frozenForChecks } from "./request-once";
 import { DEFAULT_RUNTIME_MIN, finalAtOf, LOOKAHEAD_MS, seasonSchedules, type SeasonSchedule } from "./schedule";
 import { askOfState } from "./still-asking";
@@ -235,6 +235,8 @@ export interface HubPart {
   today: "stages" | "calls" | "failed" | null;
   /** Its standing at the card's mark (null: read today's way, or making it failed, logged as the hub logs it: the hub leaves it out). */
   standing: HubStanding | null;
+  /** A sport's game that reads its finals, stood up from them, for Who's won (hub-standing.ts finalStandingAt); absent for any other. */
+  won?: HubStanding;
   /** Couch points' moves its state keeps: each account on a seat, in the order they first moved, with the times of their moves. */
   moves: [string, number[]][];
 }
@@ -955,6 +957,7 @@ export async function cardContexts(leagueIds: string[], now = new Date()): Promi
       season_v: v.season_v,
       live: v.live,
       of: {
+        version: v.league_v,
         runnerIds: v.runner_ids ?? [],
         holders,
         marked,
@@ -989,6 +992,8 @@ export interface CardOf {
   seasonMark?: (userId: string, seasonId: string) => Promise<number>;
   now: number;
   clock?: SeasonClock;
+  /** The game's version, read before its state: for what's kept by it (hub-standing.ts finalStandingAt). */
+  version?: string;
   seasonId: string | null;
   couchId: string | null;
   since: number;
@@ -1264,13 +1269,10 @@ export async function homeList(
         const pieces = StateLogic.piecesOf(s0);
         hub.today = StateLogic.StageLogic.on(s0) ? "stages" : !pieces.hasQuestions && (pieces.hasCalls || pieces.hasBingo) ? "calls" : null;
         if (!hub.today) {
-          hub.standing = await standingAt(leagueId, s0, player, mark === ALL ? EVERYTHING : mark, {
-            who: (p) => onSeat(p)[0] ?? null,
-            onSeat,
-            seasonId: o.seasonId,
-            couchId: o.couchId,
-            schedule,
-          });
+          const at = { who: (p: string) => onSeat(p)[0] ?? null, onSeat, seasonId: o.seasonId, couchId: o.couchId, schedule, version: o.version };
+          hub.standing = await standingAt(leagueId, s0, player, mark === ALL ? EVERYTHING : mark, at);
+          const won = await finalStandingAt(leagueId, s0, player, mark === ALL ? EVERYTHING : mark, at);
+          if (won) hub.won = won;
         }
         hub.moves = movesOf(s0, schedule, o.since, onSeat);
       } catch (e) {

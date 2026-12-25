@@ -313,31 +313,30 @@ test("the Games tab's table: one shared place, the result on the view; the couch
   assert.equal(view.over, true);
   assert.deepEqual(view.table.map((r) => [r.playerId, r.rank, r.place]), [["ann", "T1", 1], ["bo", "T1", 1], ["cy", "T1", 1]]);
   assert.deepEqual(bare(view.coop), { lives: 0, of: 1, lost: [{ episode: 1, question: "banished" }], result: "lost" });
-  // The couch's standings: power rankings, head to head and finishes are against each other, so a co-op game isn't in them; the
-  // trophy shelf keeps it, everyone its winners when it was won, nobody when it was lost; it's no title.
-  const { rankingsOf, headToHead, trophiesOf, yourNumbers } = jiti("../src/lib/game/couch-standings.ts");
+  // Who's won: a win, a finish and who's beaten whom are against each other, so a co-op game is in nobody's; it says it was played together, and how
+  // that went.
+  const { yourNumbers, wonAgain } = jiti("../src/lib/game/couch-standings.ts");
+  const { betweenIn, winnersOf, winsIn } = jiti("../src/lib/game/whos-won.ts");
+  const { meIn, wonWords } = jiti("../src/lib/game/whos-won-words.ts");
+  const { wonFrom } = require("./helpers/won.js");
   const people = ["ann", "bo", "cy"].map((n) => ({ userId: n, name: n }));
   const tied = ["ann", "bo", "cy"].map((u) => ({ userId: u, name: u, place: 1, rank: "T1", total: 0 }));
   const g = (over) => ({ leagueId: over.leagueId, name: "G", gameName: "Questions", gameType: "questions", seasonId: over.seasonId, showId: "tr", showName: "Traitors", label: over.label, span: null, artUrl: null, year: 2026, through: 5, ended: true, rows: over.rows, before: null, coop: over.coop });
   const won = g({ leagueId: "w", seasonId: "t4", label: "Traitors 4", rows: tied, coop: { result: "won", lives: 2, of: 5 } });
   const lost = g({ leagueId: "x", seasonId: "t5", label: "Traitors 5", rows: tied, coop: { result: "lost", lives: 0, of: 5 } });
   const versus = g({ leagueId: "v", seasonId: "t5", label: "Traitors 5", rows: [{ userId: "bo", name: "bo", place: 1, rank: "1", total: 9 }, { userId: "ann", name: "ann", place: 2, rank: "2", total: 4 }], coop: null });
-  assert.deepEqual(headToHead([won, lost], people, "ann"), [], "co-op alone: nobody played anybody");
-  const r = rankingsOf([won, lost, versus], people, "ann", [], true);
-  assert.deepEqual(r.h2h.map((h) => [h.userId, h.games]), [["bo", 1]], "only the game they played against each other");
-  const t = trophiesOf([won, lost, versus], people, "ann");
+  const page = wonFrom([won, lost, versus], people);
+  const ann = meIn(page, "ann");
+  assert.deepEqual(betweenIn(page, ann, meIn(page, "bo")).games.map((x) => x.g.id), ["v"], "only the game they played against each other");
+  assert.equal(betweenIn(page, ann, meIn(page, "cy")).games.length, 0, "co-op alone: nobody played anybody");
+  const of = (id) => page.games.find((x) => x.id === id);
+  assert.deepEqual(["w", "x", "v"].map((id) => [of(id).together ?? null, winnersOf(of(id)).length]), [["won", 0], ["lost", 0], [null, 1]]);
+  assert.deepEqual([wonWords(page, of("w"), ann), wonWords(page, of("x"), ann)], ["You all won it, together", "The show beat all of you"]);
+  const s1 = winsIn(page);
+  assert.deepEqual([s1.total, s1.together, s1.rows.map((r) => [r.id, r.won, r.best])], [3, 2, [["bo", 1, 1], ["ann", 0, 2], ["cy", 0, null]]], "a co-op win is the couch's, and your best finish is against the couch");
   // A versus game after a co-op one the couch won isn't anyone winning it again (everyone "won" the co-op one).
-  assert.equal(t.plaques.find((x) => x.leagueId === "v").ranItBack, false);
-  assert.ok(!t.records.some((x) => x.key === "ranItBack"));
-  const plaque = (id) => t.plaques.find((p) => p.leagueId === id);
-  assert.deepEqual(plaque("w").winners.map((x) => x.userId), ["ann", "bo", "cy"]);
-  assert.deepEqual(plaque("w").coop, { result: "won" });
-  assert.deepEqual(plaque("x").winners, [], "the show won");
-  assert.equal(plaque("v").coop, undefined);
-  assert.equal(t.titles, 0, "a co-op win is the couch's, not a title");
-  assert.equal(t.seasons, 2, "you played both seasons");
-  const you = yourNumbers([won, lost, versus], r, t, "ann");
-  assert.deepEqual([you.seasons, you.bestFinish && you.bestFinish.rank], [2, "2"], "your best finish is against the couch");
+  assert.equal(wonAgain([won, lost, versus]).size, 0);
+  assert.equal(yourNumbers([won, lost, versus], null, "ann").seasons, 2, "you played both seasons");
 });
 
 test("co-op with a life on a question the players settle: its nights read (release 1's review: the walk threw once a night was in)", () => {

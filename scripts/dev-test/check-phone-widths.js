@@ -146,7 +146,7 @@ async function couchWorld(pool) {
       ["home", "alex", "/home"],
       ["home, Add a show", "alex", "/home", async (pg) => { await pg.evaluate(() => document.querySelector("[data-add-show-poster]").click()); await pg.waitForTimeout(1200); }],
       ["home, the bell", "alex", "/home", tap("[data-bell]")],
-      ...["rankings", "numbers", "trophies", "previously", "guide"].map((p) => [`home, ${p}`, "alex", `/home?page=${p}`]),
+      ...["rankings", "numbers", "won", "previously", "guide"].map((p) => [`home, ${p}`, "alex", `/home?page=${p}`]),
       ["games", "alex", "/games"],
       ["show, Tonight", "alex", `${show}/tonight`],
       ["show, Games", "alex", `${show}/games`],

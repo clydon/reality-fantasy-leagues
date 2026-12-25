@@ -46,7 +46,7 @@ async function poolOf(sport: TeamSport, league: string, plays: ReturnType<TeamSp
       const s = season.get(p.id);
       const games = (s?.games ?? 0) - 1;
       const avg = s && games > 0 ? (made(s.stats) - (now.get(p.id) ?? 0)) / games : 0;
-      return { id: p.id, name: surname(p.name), full: p.name, number: jerseys.get(p.id) ?? null, pos: (s?.position ?? "").replace(/^PK$/, "K"), side: sides.findIndex((x) => x.id === p.team), photo: s?.headshot ?? null, avg: Math.round(avg * 10) / 10, by: by.get(p.id)! };
+      return { id: p.id, name: surname(p.name), full: p.name, number: jerseys.get(p.id) ?? null, pos: (s?.position ?? "").replace(/^PK$/, "K"), was: Object.fromEntries(Object.entries(s?.stats ?? {}).map(([k, n]) => [k, n - (line.get(p.id)?.[k] ?? 0)])), side: sides.findIndex((x) => x.id === p.team), photo: s?.headshot ?? null, avg: Math.round(avg * 10) / 10, by: by.get(p.id)! };
     })
     .filter((p) => ["QB", "RB", "WR", "TE", "K"].includes(p.pos) && p.avg >= 2)
     .sort((a, b) => b.avg - a.avg);
@@ -82,5 +82,5 @@ export async function GET(req: Request) {
   const jerseys = new Map<string, string>();
   for (const t of s.boxscore.players) for (const c of t.statistics) for (const a of c.athletes) if (a.athlete.jersey) jerseys.set(String(a.athlete.id), a.athlete.jersey);
   const pool = await poolOf(sport, league, plays, Object.values(people), sides, jerseys);
-  return NextResponse.json({ pool, total: all.total, league, plays, sides, people, calls, drop: one && settled(one) });
+  return NextResponse.json({ stats: sport.stats.map((x) => ({ key: x.key, label: x.label, kind: x.kind, better: x.better, judged: x.judged })), pool, total: all.total, league, plays, sides, people, calls, drop: one && settled(one) });
 }

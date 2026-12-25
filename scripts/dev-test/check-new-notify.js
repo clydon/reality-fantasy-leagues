@@ -415,7 +415,8 @@ async function person(pool, who, role = null) {
     push.clear();
     r = await as.kat.call("POST", "/api/couches/join", { code });
     check(r.status === 200 && r.body.already === false, "kat joins the couch with alex's code");
-    await expect((rs) => ["alex", "riley", "jordan", "sam"].every((w) => rs.some((x) => x.who === w)));
+    // Told a while after, with the games they came into (push-events.ts ARRIVAL_MS).
+    await expect((rs) => ["alex", "riley", "jordan", "sam"].every((w) => rs.some((x) => x.who === w)), 100_000);
     const joined = ["alex", "riley", "jordan", "sam"].map((w) => got(w));
     check(joined.every((g) => g.length === 1 && g[0].title === "zt_nd_kat joined ZT Survivor 51"), "everyone on it hears (Invites and join requests)", JSON.stringify(joined.map((g) => g.map((x) => x.title))));
     check(joined.every((g) => g[0].url === "/home"), "it opens Home");
@@ -663,8 +664,9 @@ async function person(pool, who, role = null) {
       await pg.locator("[data-notes-sheet] [data-note]").first().waitFor({ timeout: 15000 });
       const first = pg.locator("[data-note]").filter({ hasText: "started a poll" }).first();
       await first.click();
-      await pg.waitForURL((u) => u.pathname === `/show/${sid}/tonight`, { timeout: 20000 }).catch(() => {});
-      check(new URL(pg.url()).pathname === `/show/${sid}/tonight`, "a row opens where it's about (the poll: the show's Tonight)", pg.url());
+      await pg.waitForURL((u) => u.pathname === `/show/${sid}/games`, { timeout: 20000 }).catch(() => {});
+      check(new URL(pg.url()).pathname === `/show/${sid}/games` && (await pg.getByRole("dialog").first().waitFor({ timeout: 10000 }).then(() => true, () => false)), "a row opens where it's about (the poll itself, over the show's Games)", pg.url());
+      await pg.goto(`${BASE}/show/${sid}/tonight`, { waitUntil: "load" });
 
       // A show's Notifications, from its ⋯: all of them, quiet for a while, each kind.
       await pg.locator("[data-show-options]").waitFor({ timeout: 30000 });
@@ -731,15 +733,17 @@ async function person(pool, who, role = null) {
       const changePick = async (p) => {
         // Your moves on the pick, by its address (show/dock.tsx reads ?moves=, as the hub's plate and a reminder's push open it;
         // Tonight's own cards went with step 3's strip).
-        await p.goto(`${BASE}/show/${sid}/tonight?moves=pool`, { waitUntil: "load" });
+        await p.goto(`${BASE}/show/${sid}/tonight?moves=pool&game=${L.pool}`, { waitUntil: "load" });
         await p.locator("[data-tab=tonight]").waitFor({ timeout: 30000 });
+        // (Titled by the move: "Your pick for Ep 6".)
         const d = p.getByRole("dialog");
-        await d.getByText("Your moves").waitFor({ timeout: 15000 });
+        const save = d.locator("[data-moves-save-go]");
+        await save.waitFor({ timeout: 15000 });
         const tab = d.getByRole("tab", { name: "Survival Pool" });
         if (await tab.count()) await tab.click();
         await d.locator('[data-pick]:not([disabled])[aria-pressed="false"]').first().click();
-        await d.getByRole("button", { name: "Save" }).click();
-        await d.filter({ hasText: "Your moves" }).waitFor({ state: "hidden", timeout: 15000 });
+        await save.click();
+        await save.waitFor({ state: "hidden", timeout: 15000 });
         await p.waitForTimeout(1500);
       };
       const asked = (p) => p.evaluate((id) => JSON.parse(localStorage.getItem(`gys.remind.${id}`) || "{}").asked ?? null, U.alex);
@@ -749,6 +753,8 @@ async function person(pool, who, role = null) {
 
       // Nothing reaching him (his other phone gone), on an iPhone in Safari: no PushManager until it's opened from the Home Screen.
       await pool.query("DELETE FROM push_subscriptions WHERE user_id = $1", [U.alex]);
+      // The ask comes once nothing else of his is due (moves-run.tsx): Couch Cup, with somebody to replace, is put away.
+      await pool.query("UPDATE leagues SET deleted_at = now() WHERE id = $1", [L.outlast]);
       const iphone = push.subscription("alex-iphone");
       const onIphone = (s) => {
         Object.defineProperty(navigator, "userAgent", { get: () => "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1" });

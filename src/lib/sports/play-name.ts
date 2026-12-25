@@ -31,6 +31,19 @@ export function turnIn(name: string): string | null {
 /** The picks of one turn of a league: "Week 16 picks", "Christmas picks". */
 export const isTurnPicks = (g: Pick<Nameable, "on" | "gameName" | "name"> & { event?: string | null }): boolean => !g.event && !!g.on?.what && A_TURN(g.on.what) && /pick'?em/i.test(g.gameName || g.name);
 
+/** Who wins one real game and nothing more ("Texans at Eagles"), or every game of a team's: how many it's on says which. */
+export const isOnePick = (g: Pick<Nameable, "on" | "gameName" | "name">): boolean => !!g.on?.what && !A_TURN(g.on.what) && /pick'?em/i.test(g.gameName || g.name);
+
+/** When the one real game a game's on starts, and it's closed; null for one over several. (A week's picks have a first kickoff too, and fifteen games after it.) */
+export const closesAt = (g: { sport?: boolean; event?: string | null; kickoff?: string | null }): number | null => (g.sport && g.event && g.kickoff ? Date.parse(g.kickoff) : null);
+
+/** Who wins one real game, put to somebody who's never been here: the game by its name ("Pick'em · Texans at Eagles" told them nothing), when it starts, what
+ *  there is to do till then, and what the message that brings it asks. Null for any other game. */
+export function oneAsked(g: Pick<Nameable, "on" | "gameName" | "name"> & Parameters<typeof closesAt>[0]): { name: string; line: string; message: string } | null {
+  if (!isOnePick(g) || closesAt(g) === null) return null;
+  return { name: g.on!.what, line: "Tap who you think wins", message: `Who wins, ${g.on!.what}? Pick it with me.` };
+}
+
 /** A turn's picks, to somebody who's never been here: what they're on and what there is to do, on the invitation, and what the message that brings it asks.
  *  Null for any other game. (Said as a show's game they were "Answer questions each episode".) */
 export function picksAsked(g: Parameters<typeof isTurnPicks>[0] & { many?: { league: string; games: number } }): { of: string; line: string; message: string } | null {

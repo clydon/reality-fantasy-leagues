@@ -573,14 +573,20 @@ const MIN = 60_000;
     await tpost("alex", 6, { id: ta.id, leave: true });
 
     // By the numbers: most reactions this month and most watch alongs (riley's: Episode 4 and the live airing).
-    const hubRead = (await as.alex.call("GET", `/api/couches/${A}/hub`)).body;
+    // Four of riley's are on what alex has seen and one's on Episode 6, still to come for him: it isn't counted for him, as it would say more has
+    // come (said.ts LINES_COUNTED), and four are too few to name. One more on Episode 4 and it's hers; how many is never said.
+    let hubRead = (await as.alex.call("GET", `/api/couches/${A}/hub`)).body;
     const acc = (k) => (hubRead.accolades ?? []).find((a) => a.key === k);
-    check(acc("reactions")?.who === u("riley") && /^\d+ reactions$/.test(acc("reactions").line) && acc("reactions").stat === "Most reactions this month", "By the numbers: most reactions this month, riley", JSON.stringify(hubRead.accolades));
+    check(!acc("reactions"), "By the numbers: a line on an episode alex hasn't seen isn't counted for him", JSON.stringify(acc("reactions")));
+    r = await say("riley", 4, { at: 5 * MIN, kind: "text", text: "zt: one more" });
+    check(r.status === 200, "riley says one more on Episode 4", JSON.stringify(r.body));
+    hubRead = (await as.alex.call("GET", `/api/couches/${A}/hub`)).body;
+    check(acc("reactions")?.who === u("riley") && acc("reactions").line === "In its watch alongs" && acc("reactions").stat === "Most reactions this month", "By the numbers: most reactions this month, riley", JSON.stringify(hubRead.accolades));
     check(acc("watch-alongs")?.who === u("riley") && acc("watch-alongs").line === "2 this month" && acc("watch-alongs").stat === "Most watch alongs", "and most watch alongs: riley, 2 this month", JSON.stringify(acc("watch-alongs")));
     check(!/Episode|Ep \d/.test(JSON.stringify([acc("reactions"), acc("watch-alongs")])), "counted, never which episode");
 
     // Tidy for the browser (part 1's counts expect Episode 4's reactions as they were).
-    await pool.query("DELETE FROM chat_messages WHERE user_id = $1 AND text = 'zt: together now'", [U.riley]);
+    await pool.query("DELETE FROM chat_messages WHERE user_id = $1 AND text IN ('zt: together now', 'zt: one more')", [U.riley]);
     await pool.query("DELETE FROM bingo_cards WHERE season_id = $1", [sid]);
     await pool.query("DELETE FROM watch_plans WHERE couch_id = $1", [A]);
     await pool.query("DELETE FROM watch_sessions WHERE season_id = ANY($1::uuid[])", [[sid, tsid]]);
@@ -1043,7 +1049,8 @@ const MIN = 60_000;
       check(r.status === 200 && !!bn?.id, "sam plans Episode 4 together, five minutes from now");
       const sessionNow = async () => (await pool.query("SELECT * FROM watch_sessions WHERE plan_id = $1", [bn.id])).rows[0];
 
-      // sam: his plate's Open.
+      // sam: his plate's Open. (His phone's Home is asked again once it's a minute old: a night planned since isn't on it till then.)
+      await pg.waitForTimeout(61_000);
       await pg.goto(`${BASE}/show/${sid}/tonight`, { waitUntil: "load" });
       const sPlate = pg.locator(`[data-plan="${bn.id}"]`);
       await sPlate.waitFor({ timeout: 30_000 });
@@ -1107,7 +1114,7 @@ const MIN = 60_000;
         return Math.max(...cs) - Math.min(...cs);
       };
       check((await spread()) <= 2, "all three together, within a couple of seconds", String(await spread()));
-      check(/Watch along · zt_nd_riley and zt_nd_jordan/.test(await pg.locator("[data-watch-top]").innerText()) || /Watch along · zt_nd_jordan and zt_nd_riley/.test(await pg.locator("[data-watch-top]").innerText()), "sam's top line: Watch along · riley and jordan", await pg.locator("[data-watch-top]").innerText());
+      check(/Together\s*· zt_nd_(riley and zt_nd_jordan|jordan and zt_nd_riley)/.test(await pg.locator("[data-watch-top]").innerText()), "sam's top line: Together · riley and jordan", await pg.locator("[data-watch-top]").innerText());
       check(/Pause\s+for everyone/.test((await pg.locator("[data-watch-pause]").getAttribute("aria-label")) ?? ""), "Pause for everyone");
       await pg.waitForFunction(() => document.querySelector("[data-talk-here='2']"), null, { timeout: 10_000 }).catch(() => {});
       check((await pg.locator("[data-talk-here='2']").count()) === 1, "the talk's edge: riley and jordan, with you");
@@ -1165,8 +1172,8 @@ const MIN = 60_000;
       const going = xp.locator("[data-together-start='going']");
       await going.waitFor({ timeout: 20_000 });
       const lateText = await xp.locator('[data-start="together-join"]').innerText();
-      check(/Join them · \d+:\d\d in/.test(lateText) && (await xp.locator('[data-start="together-own"]').count()) === 1, "alex, late: Join them where it is, or from the start on his own", lateText);
-      check(/zt_nd_sam and zt_nd_jordan are watching/.test(await going.innerText()), "the start says who's watching", await going.innerText());
+      check(/Join them · (just started|\d+ min in)/.test(lateText) && (await xp.locator('[data-start="together-own"]').count()) === 1, "alex, late: Join them where it is, or from the start on his own", lateText);
+      check(/zt_nd_sam and zt_nd_jordan are here/.test(await going.innerText()), "the start says who's here", await going.innerText());
       await X1.shot("together-late");
       await started(xp, xp.locator('[data-start="together-join"]'));
       check(await until(async () => Math.abs((await clockOf(xp)) - (await clockOf(pg))) <= 2, 8000), "joined: his clock with sam's", `${await clockOf(xp)} ${await clockOf(pg)}`);
@@ -1174,27 +1181,20 @@ const MIN = 60_000;
       for (const page of [pg, jp, xp]) await page.locator(`${layer} button[aria-label="Close"]`).first().click().catch(() => {});
       await pool.query("DELETE FROM watch_plans WHERE couch_id = $1", [A]);
 
-      // ---------- zt_so_sam (on 3, no couch): the solo hub ----------
+      // ---------- zt_so_sam (on 3, no couch) ----------
       const SO = await browse(soloFixture.username("sam"), "solo");
       const sp = SO.pg;
-      await sp.goto(`${BASE}/home`, { waitUntil: "load" });
-      const tile = sp.locator("[data-solo-watch]");
-      await tile.waitFor({ timeout: 30_000 });
-      await sp.waitForTimeout(800);
-      check((await sp.locator('[data-preview="hub.watch-along"]').count()) === 0, "the solo hub's Watch along is real");
-      await tile.scrollIntoViewIfNeeded();
-      await SO.shot("solo-hub");
-      const soloSeason = await tile.getAttribute("data-solo-watch");
-      await tile.click();
+      // (By its address: Home on your own has had no Watch along of its own since the first evening was redrawn.)
+      const soloSeason = so.seasonId;
+      await sp.goto(`${BASE}/show/${soloSeason}/tonight?page=watch&ep=4`, { waitUntil: "load" });
       await sp.locator(`${layer} [data-watch-start]`).waitFor({ timeout: 20_000 });
-      check(sp.url().includes(`/show/${soloSeason}/tonight`) && /your way/i.test(await sp.locator("[data-watch-start]").innerText()), "it opens the show's watch along, your way (no couch)");
+      check(sp.url().includes(`/show/${soloSeason}/tonight`) && (await sp.locator('[data-start="stream"]').count()) === 1 && !/couch/i.test(await sp.locator("[data-watch-start]").innerText()), "it opens the show's watch along, and says nothing of a couch (there's none)", await sp.locator("[data-watch-start]").innerText());
       await started(sp, sp.locator('[data-start="stream"]'));
       await sp.locator("[data-talk-here='0']").waitFor({ timeout: 10_000 }).catch(() => {});
       check(/Just you/.test(await sp.locator(layer).innerText()), "alone: what you say stays yours");
       await SO.shot("solo-watch");
       check(SO.errors().length === 0, "zt_so_sam: no page errors", SO.errors().join(" | "));
     }
-    void so;
   } catch (e) {
     failures++;
     console.log("FAIL  threw:", e.stack || e.message);
