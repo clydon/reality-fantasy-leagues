@@ -197,7 +197,7 @@ export function YouScreen() {
               <Ask
                 data="sign-out"
                 title="Sign out of this phone?"
-                line={googleOnly ? "You'll sign back in with Google." : "You'll need your name and password to get back in."}
+                line={googleOnly ? "You'll sign back in with Google." : "You'll need your username and password to get back in."}
                 keep="Stay signed in"
                 go="Sign out"
                 danger

@@ -1,7 +1,7 @@
 "use client";
 
 import { faceSeed } from "@/lib/faces";
-import { colourOf } from "@/lib/people";
+import { colourOf, initialOf } from "@/lib/people";
 import { faceUri } from "../ui/face-art";
 
 /** Somebody on an invite, by the face they chose. Theirs isn't one any home of the reader's knows, and a photo is their couch's to see: then, their initial. */
@@ -25,7 +25,7 @@ export const Faces = ({ people, size = 34, apart }: { people: InviteFace[]; size
           style={{ width: size, height: size, background: colourOf(m.userId, m.colour) }}
         >
           {/* eslint-disable-next-line @next/next/no-img-element -- a face drawn here from its seed (a data URL), nothing fetched */}
-          {seed ? <img src={faceUri(seed)} alt="" className="size-full" /> : m.name.slice(0, 1).toUpperCase()}
+          {seed ? <img src={faceUri(seed)} alt="" className="size-full" /> : initialOf(m.name)}
         </span>
       );
     })}
