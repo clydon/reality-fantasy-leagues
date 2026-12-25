@@ -20,6 +20,7 @@ import { callRights, endedThrough } from "./calls";
 import { EVERYTHING } from "./guard";
 import { stampedLeague } from "./league-read";
 import { latestAired, type SeasonSchedule } from "./schedule";
+import { finalsPrint, partOf as onPart } from "./sports/score";
 import type { Game, SeasonHeader } from "./show-space";
 import { seasonTail } from "@/lib/game/season-name.js";
 
@@ -267,6 +268,11 @@ export async function standingAt(
   };
 }
 
+/** What a sport's game came to from its finals, by game, seat and mark, while nothing it's made of has moved: the game itself (its version) and its season's
+ *  finals. A score in a game being played moves its season's cards and neither of these, and a night has hundreds. */
+const stood = new Map<string, { of: string; at: HubStanding | null }>();
+const MAX_STOOD = 600;
+
 /**
  * The same of a sport's game that reads its finals (a pick on who wins, squares, a team scored by stats), from its state with them stamped on, as its own
  * page reads it: they're never stored, so the stored state has it scoring nothing for good. Who's won's alone (couch-hub.ts): the hub's other lines are of
@@ -274,15 +280,27 @@ export async function standingAt(
  * game, and for what Who's won leaves out, so a night of scores costs little (each moves its season's cards): one with nobody else in it, and one week's
  * that isn't over at this mark.
  */
-export async function finalStandingAt(leagueId: string, state: LeagueState, me: string | null, seen: number, o: Parameters<typeof standingAt>[4]): Promise<HubStanding | null> {
+export async function finalStandingAt(leagueId: string, state: LeagueState, me: string | null, seen: number, o: Parameters<typeof standingAt>[4] & { version?: string }): Promise<HubStanding | null> {
   if (!StateLogic.StatsLogic.readsGames(state) || state.players.filter((p) => p.active !== false).length < 2) return null;
   // (To its season's end where it has none of its own: a matchup is a season of one game.)
   const end = StateLogic.endEpisode(state) ?? o.schedule?.episodeCount ?? null;
   const week = end !== null && StateLogic.startEpisode(state) === end ? end : null;
   if (week !== null && seen < week) return null;
+  // Kept only for a game with an end of its own: one that runs to its season's is over when that is, which no final says. Nor for one on a part of a sport's
+  // game, which goes by its plays as they come.
+  const finals = o.version && StateLogic.endEpisode(state) !== null && !onPart(state) ? await finalsPrint(state) : null;
+  const [key, of] = [`${leagueId}|${me ?? ""}|${seen}`, `${o.version}|${finals}`];
+  const had = finals ? stood.get(key) : undefined;
+  if (had?.of === of) return had.at;
   const ready = await stampedLeague(leagueId, copyState(state), { live: false });
-  if (week !== null && StateLogic.SpoilerLogic.latestWithResults(ready) < week) return null;
-  return standingAt(leagueId, (await asItStands(leagueId, ready, undefined, { userId: "" })).state, me, seen, { ...o, brief: true });
+  const over = week === null || StateLogic.SpoilerLogic.latestWithResults(ready) >= week;
+  const at = over ? await standingAt(leagueId, (await asItStands(leagueId, ready, undefined, { userId: "" })).state, me, seen, { ...o, brief: true }) : null;
+  if (finals) {
+    stood.delete(key);
+    stood.set(key, { of, at });
+    if (stood.size > MAX_STOOD) stood.delete(stood.keys().next().value!);
+  }
+  return at;
 }
 
 /** A game's standing as the hub serves it: the standing, with what the read knows of the game and its season. */

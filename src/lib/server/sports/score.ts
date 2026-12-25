@@ -646,6 +646,14 @@ export function forgetSeasonRows() {
   liveStamps.clear();
 }
 
+/** What a game's season has final, as one word: the same while no final of it lands or is put right, whatever the scores of the games being played do. For
+ *  what's worked out from finals alone and kept (hub-standing.ts finalStandingAt). Null: it's on no season here. */
+export async function finalsPrint(state: LeagueState): Promise<string | null> {
+  const id = await seasonIdOf(state);
+  const print = id ? await fingerprint(id, false) : null;
+  return print?.alive ? `${id}|${print.key}` : null;
+}
+
 /**
  * L3 part 2, the engine's hook: a game scored by a sport's stats, its games' lines stamped on `state` in place (StateLogic.StatsLogic
  * .stamp): each final, kept game's lines by castaway on its episode, a card's bouts, the cast's position groups, so the engine's

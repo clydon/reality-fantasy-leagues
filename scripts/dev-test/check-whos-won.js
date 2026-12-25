@@ -6,11 +6,13 @@
 // ("Just this game"), as the couch has them and as they have it; and, on sport-live-fixture.js's couch, a sport's final that one of them is holding. After
 // each, as each person: the couch's read against every game's own page (whos-won-proof.js), and what that case is for.
 //
-//   node scripts/dev-test/check-whos-won.js [--only=base,tie,left,bot,week,away,pace,behind,three,many,none,guest,held] [--keep]
+//   node scripts/dev-test/check-whos-won.js [--only=base,tie,left,bot,week,away,pace,behind,three,many,none,guest,held] [--keep] [--cards]
+//       --cards: the couch's read and a season's through their cards, as the live site has them, so whatever's kept has to let go as each case changes things
 //
 // A local database and zt rows only; it takes the couch down again (--keep leaves the last case up). One world at a time on the zt_nd couch.
 // Prints PASS/FAIL; exit 1 on a failure.
 require("dotenv").config({ path: ".env.local", quiet: true });
+if (process.argv.includes("--cards")) for (const f of ["CARDS_HOME", "CARDS_HUB", "CARDS_SPORTS", "CARDS_GAMES", "CARDS_EPISODES", "CARDS_PAGE"]) process.env[f] = "on";
 const { Pool } = require("pg");
 const { app } = require("./in-process");
 const { prover } = require("./whos-won-proof");
@@ -249,6 +251,14 @@ const check = (ok, what, detail = "") => {
         await must(await (await as(fixture.username("sam"), g.headers)).call("POST", "/api/sports/shown", { league: g.league, event: g.event }), "sam's Show the score");
         const after = await all(w, "then Sam asks for the score");
         check((row(after, "sam")?.who.length ?? 0) > 0, "and it's over for Sam too", JSON.stringify(row(after, "sam")));
+
+        // The final's put right the other way round (its score and when it was kept, as finals.ts writes one): who won goes with it, whatever was kept.
+        const winners = (x) => (row(x, "alex")?.who ?? []).map((i) => x.said("alex").w.people[i].name).sort().join(" and ");
+        const [{ teams }] = await q("SELECT teams FROM sports_events WHERE league = $1 AND event_id = $2", [g.league, g.event]);
+        for (const k of ["score", "winner"]) if (k in teams[0] || k in teams[1]) [teams[0][k], teams[1][k]] = [teams[1][k], teams[0][k]];
+        await q("UPDATE sports_events SET teams = $3::jsonb, lines_at = now() + interval '1 second', updated_at = now() WHERE league = $1 AND event_id = $2", [g.league, g.event, JSON.stringify(teams)]);
+        const right = await all(w, "then the final's put right");
+        check(winners(right) && winners(right) !== winners(after), "and who won goes with it", JSON.stringify([winners(after), winners(right)]));
       } finally {
         await live.down(pool, g);
       }

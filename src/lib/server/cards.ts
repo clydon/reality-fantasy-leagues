@@ -957,6 +957,7 @@ export async function cardContexts(leagueIds: string[], now = new Date()): Promi
       season_v: v.season_v,
       live: v.live,
       of: {
+        version: v.league_v,
         runnerIds: v.runner_ids ?? [],
         holders,
         marked,
@@ -991,6 +992,8 @@ export interface CardOf {
   seasonMark?: (userId: string, seasonId: string) => Promise<number>;
   now: number;
   clock?: SeasonClock;
+  /** The game's version, read before its state: for what's kept by it (hub-standing.ts finalStandingAt). */
+  version?: string;
   seasonId: string | null;
   couchId: string | null;
   since: number;
@@ -1266,7 +1269,7 @@ export async function homeList(
         const pieces = StateLogic.piecesOf(s0);
         hub.today = StateLogic.StageLogic.on(s0) ? "stages" : !pieces.hasQuestions && (pieces.hasCalls || pieces.hasBingo) ? "calls" : null;
         if (!hub.today) {
-          const at = { who: (p: string) => onSeat(p)[0] ?? null, onSeat, seasonId: o.seasonId, couchId: o.couchId, schedule };
+          const at = { who: (p: string) => onSeat(p)[0] ?? null, onSeat, seasonId: o.seasonId, couchId: o.couchId, schedule, version: o.version };
           hub.standing = await standingAt(leagueId, s0, player, mark === ALL ? EVERYTHING : mark, at);
           const won = await finalStandingAt(leagueId, s0, player, mark === ALL ? EVERYTHING : mark, at);
           if (won) hub.won = won;
