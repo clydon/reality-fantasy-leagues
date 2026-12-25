@@ -225,7 +225,8 @@ function AgainstEach({ onPerson }: { onPerson: (id: string) => void }) {
 export function SeasonHead({ band, line }: { band: WonBand; line: string | null }) {
   return (
     <div className="relative isolate flex min-h-[214px] flex-col justify-end overflow-hidden px-4 pb-5">
-      <ShowArt seasonId={`won-page-${band.id}`} artUrl={band.wide ?? band.art} name={band.name} bare position="50% 30%" className="absolute inset-0 -z-[2] size-full" />
+      {/* (With only a poster, its own lettering would be under the title: there it's a colour more than a picture.) */}
+      <ShowArt seasonId={`won-page-${band.id}`} artUrl={band.wide ?? band.art} name={band.name} bare position="50% 30%" className={`absolute inset-0 -z-[2] size-full ${band.wide ? "" : "opacity-45"}`} />
       <span aria-hidden className="absolute inset-0 -z-[1]" style={{ background: "linear-gradient(180deg, rgba(11,14,21,.35) 0%, rgba(11,14,21,.1) 40%, rgba(11,14,21,.72) 78%, var(--background) 100%)" }} />
       <h1 tabIndex={-1} className="type-title text-balance outline-none [text-shadow:0_2px_20px_rgba(0,0,0,.45)]">
         {band.name}

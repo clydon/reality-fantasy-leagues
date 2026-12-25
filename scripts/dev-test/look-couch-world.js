@@ -131,6 +131,8 @@ async function up(pool, { people = 5, fresh = false, shelf = false } = {}) {
         name, slug, slug.replace(/[^a-z0-9]/g, "").slice(4, 11).toUpperCase().padEnd(7, "O"), JSON.stringify(state), uid.alex, w.couchId,
       ]);
       over[slug] = id;
+      // Made as its season began, so what finished last is what aired last.
+      await pool.query("UPDATE leagues l SET created_at = ss.premiere_date FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE l.id = $1 AND s.slug = $2 AND ss.season_number = $3", [id, state.settings.showId, n]);
       for (const [who, pid] of Object.entries(ids))
         await pool.query("INSERT INTO league_memberships (league_id, user_id, player_id, role, results_seen_through) VALUES ($1, $2, $3, $4, $5)", [id, uid[who], pid, who === "alex" ? "commissioner" : "member", hub.EPISODES]);
     }
