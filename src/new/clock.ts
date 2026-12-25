@@ -100,7 +100,7 @@ export function calm(t: number, now = Date.now()): string {
 /** Aired within the last few hours: "just aired" is still true. */
 export function justAired(airAt: string | null | undefined, now = Date.now()): boolean {
   const t = airAt ? Date.parse(airAt) : NaN;
-  return Number.isFinite(t) && now - t < 6 * 60 * 60 * 1000;
+  return Number.isFinite(t) && !dayOnly(t) && now - t < 6 * 60 * 60 * 1000;
 }
 
 /** "Wed 8:05 PM · in 5 days". */

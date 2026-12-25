@@ -8,6 +8,8 @@
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
 const { dueTitle, dueNote, sayTime } = require("../game/due-words.js");
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- the same
+const { dayOnly } = require("../game/day-only.js");
 
 const HOUR = 60 * 60 * 1000;
 
@@ -30,6 +32,12 @@ function shortEp(term) {
 
 /** The Your moves sheet's tab for a move (src/new/show/moves.ts MovesTab), so a push opens on it. */
 const TAB = { lineup: "lineup", pick: "pool", questions: "ask", calls: "ask" };
+
+/** How many days off one with no hour is, by the reader's own calendar. */
+function dayAlone(airAt, now, tz) {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+  return Math.round((Date.parse(airAt.toISOString().slice(0, 10)) - Date.parse(today)) / 864e5);
+}
 
 /**
  * One person's push about their open moves on one show, for the hourly job and a friend's Nudge alike (docs/design-round/games-due-spec.md,
@@ -68,7 +76,11 @@ function remindMessage(moves, season, next, byName, now = new Date(), verb = "se
       next: `/show/${season.id}/tonight`,
       tag,
     };
-  const when = paced ? " before you watch" : ahead ? ` by ${sayTime(airAt.getTime(), now.getTime(), tz || season.tz || "America/New_York")}` : "";
+  const zone = tz || season.tz || "America/New_York";
+  // Out that day at an hour nobody has said (day-only.js): by its eve it's tonight's to do, and the line under it says when it's out.
+  const bare = !!ahead && !paced && dayOnly(airAt.getTime());
+  const days = bare ? dayAlone(airAt, now, zone) : null;
+  const when = paced ? " before you watch" : bare && days <= 1 ? (days === 1 ? " tonight" : " now") : ahead ? ` by ${sayTime(airAt.getTime(), now.getTime(), zone)}` : "";
   // Each move once, however many games ask it: "Pick who stays, set your lineup and 2 more".
   const asks = [...new Set(moves.map((m) => dueTitle(m.text)))].map((t, i) => (i ? lower(t) : t));
   const left = moves.length - Math.min(2, asks.length);
@@ -77,7 +89,7 @@ function remindMessage(moves, season, next, byName, now = new Date(), verb = "se
   return {
     title: `${many ? `${moves.length} things to do` : dueTitle(first.text)}${when}`,
     // Already out, or with no time to give: said here, since the title can't.
-    body: say(many ? list : first.leagueName, many ? null : dueNote(first.text), n && airAt && !ahead ? `${ep} ${n} is out` : !when ? "Still open" : null),
+    body: say(many ? list : first.leagueName, many ? null : dueNote(first.text), n && airAt && !ahead ? `${ep} ${n} is out` : n && bare && days <= 1 ? `${ep} ${n} is out ${days === 1 ? "tomorrow" : "today"}` : !when ? "Still open" : null),
     next: first.page ? `/show/${season.id}/game/${first.leagueId}` : tab ? `/show/${season.id}/tonight?moves=${tab}&game=${first.leagueId}` : `/show/${season.id}/tonight`,
     tag,
   };

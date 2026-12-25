@@ -1,5 +1,5 @@
 import * as Air from "@/lib/game/air-schedule.js";
-import { dayStart, saysNoHour } from "@/lib/game/day-only";
+import { dayOnly, dayStart, saysNoHour } from "@/lib/game/day-only";
 import { once } from "./request-once";
 import { finalResultsAt } from "@/lib/game/final-results.js";
 import { pool } from "./db";
@@ -148,7 +148,8 @@ export function upNext(schedule: SeasonSchedule | undefined, now = new Date()): 
   for (const ep of schedule?.episodes ?? []) {
     if (!ep.airAt) continue;
     const start = new Date(ep.airAt).getTime();
-    if (binge) {
+    // (One whose hour nobody has said is out that day, to watch when you like: it's never on.)
+    if (binge || dayOnly(start)) {
       if (start > now.getTime()) return { ...ep, live: false };
       continue;
     }
@@ -208,7 +209,7 @@ export function latestEnded(schedule: SeasonSchedule | undefined, now = new Date
   let n = 0;
   for (const ep of schedule?.episodes ?? []) {
     if (!ep.airAt) continue;
-    const end = new Date(ep.airAt).getTime() + (binge ? 0 : (ep.runtimeMin ?? DEFAULT_RUNTIME_MIN) * 60_000);
+    const end = new Date(ep.airAt).getTime() + (binge || dayOnly(Date.parse(ep.airAt)) ? 0 : (ep.runtimeMin ?? DEFAULT_RUNTIME_MIN) * 60_000);
     if (end <= now.getTime()) n = ep.number;
   }
   return n;

@@ -3,7 +3,7 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { dayOnly, dayStart, saysNoHour } = jiti("../src/lib/game/day-only.ts");
+const { dayOnly, dayStart, markedStart, saysNoHour } = jiti("../src/lib/game/day-only.js");
 const C = jiti("../src/new/clock.ts");
 const W = jiti("../src/new/show/tonight/words.ts");
 const { startWords } = jiti("../src/lib/game/coming.ts");
@@ -41,4 +41,84 @@ test("nothing says an hour nobody gave", () => {
   assert.equal(W.answerOf({ mark: 2, total: 8, complete: false, next: { n: 3, at: next, live: false }, aired: 2 }, new Date(2027, 0, 3, 6).getTime()).big, "Ep 3 today");
   // One with an hour says it, as ever.
   assert.match(W.when(new Date(2026, 11, 26, 20).getTime(), now), /8 PM$/);
+});
+
+// ---- everywhere a time is put into a sentence by hand ----
+const H = jiti("../src/lib/hub/words.ts");
+const { guideWeek } = jiti("../src/lib/game/guide.ts");
+const { sayTime } = require("../src/lib/game/due-words.js");
+const { remindMessage } = require("../src/lib/server/remind-moves.js");
+const { windowFor } = require("../db/reminders.js");
+const HOUR_SAID = /\d\s?[AP]M|:\d\d|\bminutes?\b|\bhours?\b|tonight at/;
+const FRI = new Date(2026, 11, 25, 15, 22).getTime();
+const day = (d) => dayStart(d).getTime();
+
+test("a game's own start is marked the same, and stays the moment it was", () => {
+  const dates = { 3: "2027-01-03T12:00:00Z", 4: "2027-01-10T12:00:00Z" };
+  const at = new Date("2027-01-03T12:00:00Z");
+  assert.equal(markedStart(at, { airTime: null }, dates).getTime() - at.getTime(), 1);
+  assert.equal(markedStart(at, { airTime: "07:00" }, dates), at, "somebody set its hour");
+  assert.equal(markedStart(at, { airTime: null, sport: true }, dates), at, "a noon kickoff is one");
+  const eight = new Date("2027-01-04T01:00:00Z");
+  assert.equal(markedStart(eight, { airTime: null }, dates), eight, "worked out from another's: it locks when it did");
+  assert.equal(markedStart(null, { airTime: null }, dates), null);
+});
+
+test("Home", () => {
+  const cases = [
+    [H.when(day("2026-12-25"), FRI), "today"],
+    [H.when(day("2026-12-26"), FRI), "tomorrow"],
+    [H.when(day("2026-12-26"), new Date(2026, 11, 26, 6, 30).getTime()), "today"],
+    [H.when(day("2026-12-30"), FRI), "Wednesday"],
+    [H.when(day("2027-01-03"), FRI), "January 3"],
+    [H.startsIn(day("2027-01-10"), FRI).join(" / "), "Starts in two weeks / Sunday, January 10"],
+    [H.startsIn(day("2026-12-30"), FRI)[0], "Starts Wednesday"],
+    [H.agoOf(day("2026-12-25"), FRI), "today"],
+    [H.agoOf(day("2026-12-24"), FRI), "yesterday"],
+    [H.newOut(day("2026-12-25"), FRI), "New today"],
+    [H.byWords({ kind: "lineup", deadline: dayStart("2026-12-30").toISOString() }, FRI), "by Wednesday"],
+    [H.shortDay(day("2026-12-30"), FRI), "Wed"],
+  ];
+  for (const [said, want] of cases) {
+    assert.equal(said, want);
+    assert.doesNotMatch(said, HOUR_SAID);
+  }
+});
+
+test("Home's week: out that day, any time, and never on now", () => {
+  const show = { seasonId: "s", name: "HP", artUrl: null, tie: "watches", faces: [], release: "weekly", week: [{ number: 3, airAt: dayStart("2026-12-25").toISOString(), runtimeMin: 60 }] };
+  const at = Date.parse("2026-12-25T12:20:00Z");
+  const card = guideWeek([show], at)[0].cards[0];
+  assert.equal(card?.live, false);
+  assert.equal(guideWeek([{ ...show, week: [{ number: 3, airAt: "2026-12-25T12:00:00Z", runtimeMin: 60 }] }], at)[0].cards[0].live, true, "one with an hour is");
+});
+
+test("a push's time is the screen's", () => {
+  for (const d of ["2026-12-25", "2026-12-26", "2026-12-30", "2027-01-03"]) assert.equal(sayTime(day(d), FRI), C.lockTime(day(d), FRI), d);
+  assert.equal(sayTime(day("2027-01-03"), FRI, "Asia/Tokyo"), "Sun, Jan 3", "the same day wherever you are");
+});
+
+test("the reminder: once, the evening before in the reader's own zone, and it says tonight", () => {
+  const airs = dayStart("2027-01-03");
+  const at = (iso, tz) => windowFor(airs, new Date(iso), tz)?.id ?? null;
+  // Saturday the 2nd: 6 PM in New York, 5:59, 9:59 PM, 10 PM.
+  assert.equal(at("2027-01-02T23:00:00Z", "America/New_York"), "24h");
+  assert.equal(at("2027-01-02T22:59:00Z", "America/New_York"), null);
+  assert.equal(at("2027-01-03T02:59:00Z", "America/New_York"), "24h");
+  assert.equal(at("2027-01-03T03:00:00Z", "America/New_York"), null);
+  // Then it isn't evening in Los Angeles yet, and it's been and gone in London.
+  assert.equal(at("2027-01-02T23:00:00Z", "America/Los_Angeles"), null);
+  assert.equal(at("2027-01-03T02:30:00Z", "America/Los_Angeles"), "24h");
+  assert.equal(at("2027-01-02T23:00:00Z", "Europe/London"), null);
+  // Nothing in the last two hours before a moment nobody knows, and nobody's zone we can't read is left out.
+  assert.equal(at("2027-01-03T11:45:00Z", "America/New_York"), null);
+  assert.equal(at("2027-01-02T23:00:00Z", "Not/AZone"), "24h");
+  assert.equal(windowFor(new Date("2027-01-03T01:00:00Z"), new Date("2027-01-02T23:30:00Z")).id, "2h", "one with an hour, as ever");
+  const move = [{ leagueId: "L", leagueName: "Couch Cup", text: "Set your lineup", kind: "lineup", episode: 3 }];
+  const say = (now) => remindMessage(move, { id: "s", label: "Harry Potter", tz: "America/New_York" }, { number: 3, airAt: airs.toISOString() }, null, new Date(now));
+  const eve = say("2027-01-02T23:00:00Z");
+  assert.equal(eve.title, "Set your lineup tonight");
+  assert.equal(eve.body, "Harry Potter · Couch Cup · Ep 3 is out tomorrow");
+  assert.equal(say("2026-12-30T23:00:00Z").title, "Set your lineup by Sun");
+  for (const m of [eve, say("2027-01-03T08:00:00Z"), say("2026-12-28T12:00:00Z")]) assert.doesNotMatch(`${m.title} ${m.body}`, HOUR_SAID);
 });
