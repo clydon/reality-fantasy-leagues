@@ -132,6 +132,7 @@ test("the party has whoever's signed in; a change to it is tonight's, theirs, an
   writeMe({ name: "Sammy", animal: "bee", colour: "#5089c9" });
   assert.equal(readMe().name, "Sammy");
   assert.equal(party.readTonight(SAM, NOW + 13 * 3_600_000), null, "tomorrow they're themselves");
+  assert.equal(party.readTonight(RILEY), null, "nor is it anybody else's");
   party.writeHere(RILEY);
   assert.equal(readMe().name, "Riley");
   party.writeHere(null);
