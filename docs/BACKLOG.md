@@ -5180,6 +5180,22 @@ till then. To think about first:
 - **Never:** anything that mocks a kind of person; no guessing what somebody looks like from their name.
 [L · design round first: shape, looks, the user's pick]
 
+**1024. Bots that play like people** *(the user, 2026-12-25: "we record some watch along party game user decisions (public and private) to make our bots mimic real people. (But probably not make the perfect team because then we'd always lose)")*
+- **What's kept, and it's never who:** for each question, what was asked, its odds, the score and the clock, what was picked, how long it took, what was bet, and whether it was right; for Pick a few, which players and how many others had them. No name, no account, no room, nothing anybody said. A room's night becomes a few counts and
+  a handful of nameless "ways of playing", written once at the end by the room itself.
+- **How a bot uses it:** it's dealt one way of playing for the night and keeps to it: the one who always backs the home team, the one who taps in two seconds, the one who only takes long shots, the one who forgets a question now and then. Its picks are drawn from what people really picked at those odds, mistakes included, so a bot lands
+  in the middle of a room and somebody real wins most nights. Measure it: over a season's games, bots finish first no more often than a person would.
+- **Say it plainly** in the small print (how you answer, never who you are or what you say, teaches the bots), for private parties too, before any of it is kept.
+- The cheap first step is the keeping: the sooner a night leaves its nameless record, the sooner there's something to learn from. Till there's enough, today's bots stay.
+- Where: `rooms/src/room.ts` (a night's answers are in its memory till it closes), `src/play/computers.ts` (today's bots).
+
+**1025. A simulated game for somebody watching alone, at their own pace** *(the user, 2026-12-25: "it could be good if you're watching solo on your own pace you can join a simulated game, probably minus their chat")*
+- A recording of the game, your own TV's clock, and a room to play against: the same questions at the same moments as that night, with the others' picks arriving as they did. They're bots by 1024's ways of playing, or, where a lobby was really played on that game, the picks people really made, nameless. **No chat:** it was theirs, and it
+  would tell you what's coming.
+- Never a score or a play ahead of your clock, the room's standing included; pause when you pause. Marked as bots, as everywhere.
+- It's the one party game that isn't live, so it's its own way in: an own-pace watch along of a game that's over, when you're on your own. Shows could have it as well once 1024 has a few nights of a show's calls.
+- Needs 1024's record of a night (each question with its moment). Own-pace questions at a game's own clock are there already (docs/PLAN-guests.md, the watch along's clock).
+
 Kept so they aren't lost. Each waits for a reason to pick it up.
 - **323.** Buying advantages, paused by the user (2026-12-01) right after saying yes. Points would buy an advantage for an episode,
   like FPL's chips in the show's words: a double, a bench boost, a shield or idol, an extra life, a free swap. You'd buy and play
