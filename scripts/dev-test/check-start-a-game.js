@@ -347,10 +347,10 @@ async function browserHalf(pool, fx, bot) {
   check((await page.locator("[data-gallery-choice]").count()) >= 2, `a rule's change screen: ${await page.locator("[data-gallery-choice]").count()} choices`);
   // E1a: Computer players in Who's playing: on, two of them, sharp; their controls under the square.
   await tap('[data-gallery-choice="bot"]');
-  await page.locator('[data-trow="bot"] [data-control="n"]').waitFor({ timeout: 5000 }).catch(() => {});
-  await tap('[data-trow="bot"] [data-control="n"] button[aria-label^="More"]');
+  await page.locator('[data-trow="bot"] [data-setup-stepper="n"]').waitFor({ timeout: 5000 }).catch(() => {});
+  await tap('[data-trow="bot"] [data-setup-stepper="n"] button[aria-label^="Raise"]');
   await tap('[data-trow="bot"] [data-control="level"] [data-option="sharp"]');
-  check((await page.locator('[data-gallery-choice="bot"][data-chosen]').count()) === 1 && /2/.test(await page.locator('[data-trow="bot"] [data-control="n"]').innerText()), `Computer players: on, two of them (${(await page.locator('[data-gallery-choice="bot"]').innerText()).replace(/\n/g, " ")})`);
+  check((await page.locator('[data-gallery-choice="bot"][data-chosen]').count()) === 1 && /2/.test(await page.locator('[data-trow="bot"] [data-setup-stepper="n"]').innerText()), `Computer players: on, two of them (${(await page.locator('[data-gallery-choice="bot"]').innerText()).replace(/\n/g, " ")})`);
   await shot("04b-bots");
   await tap("[data-gallery-done]");
   await page.locator("[data-gallery=base]").waitFor({ timeout: 10000 });
@@ -405,11 +405,10 @@ async function browserHalf(pool, fx, bot) {
   check(rows.length === 1 && rows[0].base === "fantasy" && rows[0].length === "one" && /Survivor/.test(rows[0].saved_on), `the heart saves it on the account (${rows.map((r) => `${r.name}, ${r.length}`).join("; ")})`);
   await shot("05b-saved");
   await openSheet();
-  const toggle = page.locator("[data-gallery-community-toggle]");
-  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
-  await page.locator("[data-gallery-saved-row]").first().waitFor({ timeout: 10000 }).catch(() => {});
-  check((await page.locator('[data-gallery-saved-row="fantasy"]').count()) === 1, "...in Community and saved games, under Saved");
-  await tap('[data-gallery-saved-row="fantasy"]');
+  const savedTile = '[data-gallery-group="saved"] [data-gallery-base="fantasy"]';
+  await page.locator(savedTile).first().waitFor({ timeout: 10000 }).catch(() => {});
+  check((await page.locator(savedTile).count()) === 1, "...under Saved, at the end of Start a game");
+  await tap(savedTile);
   await page.locator("[data-gallery=base]").waitFor({ timeout: 10000 }).catch(() => {});
   check((await page.locator("[data-gallery-option=length-next][data-chosen]").count()) === 1, "...reopened on its screen, for the length it was saved with");
   await tap("[data-gallery-save]");
