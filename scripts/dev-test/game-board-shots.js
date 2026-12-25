@@ -1,10 +1,10 @@
 // Dev-only: a game's settings page (src/new/manage/settings-page.tsx) shot on real games, as somebody in them, at any size: the page, and each part of it opened. Says what throws, what a part
 // has nothing in, and what a look would miss (look-faults.js). The lab's frames of the same page are board-lab.js's; pairs of the two are put side by side with contact-sheet.py.
 //
-//   BASE=http://localhost:3045 node scripts/dev-test/game-board-shots.js --world=<world.json> [--who=alex] [--games=W1,W3] [--w=412 --h=844] [--parts=all|team,win,out|none] [--whole] [--out=<dir>]
+//   BASE=http://localhost:3045 node scripts/dev-test/game-board-shots.js --world=<world.json> [--who=alex] [--games=W1,W3] [--w=412 --h=844] [--parts=all|team,win,out|none] [--whole] [--asked] [--out=<dir>]
 //
 // `--world`: what a world's `up` wrote: game-types-world.js's (a show's: zt_nd_<who>, its games W1, W3, ...) or sports-cats-world.js's (a sport's: its own people, its games season, roto, h2h).
-// `--parts=none`: the page alone. `--whole`: the whole page in one picture, not only the first screen. Reads only: nothing on the page is changed. A browser goes through .session-loop/turn.sh.
+// `--parts=none`: the page alone. `--whole`: the whole page in one picture, not only the first screen. `--asked`: each part again with its question mark tapped. Reads only: nothing on the page is changed. A browser goes through .session-loop/turn.sh.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
 const fs = require("fs");
 const path = require("path");
@@ -85,6 +85,16 @@ async function main() {
           // Something in it: a picture, a control, a name.
           if (!(await sheet.innerText()).trim() && !(await sheet.locator("img, svg").count())) wrong(`${g.id} ${id}: nothing in it`);
           await shot(`${g.id}-${id}`);
+          if (process.argv.includes("--asked")) {
+            const why = page.locator("[role=dialog] [data-why]").last();
+            if (!(await why.count())) wrong(`${g.id} ${id}: no question mark`);
+            else {
+              await why.click();
+              await page.waitForTimeout(300);
+              if (!(await sheet.locator("[data-said]").count())) wrong(`${g.id} ${id}: its question mark says nothing`);
+              await shot(`${g.id}-${id}-asked`);
+            }
+          }
           await page.locator("[data-sheet-done]").last().click();
           await sheet.waitFor({ state: "detached", timeout: 8000 }).catch(() => wrong(`${g.id} ${id}: didn't shut`));
         }

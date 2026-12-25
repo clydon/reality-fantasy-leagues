@@ -10,7 +10,7 @@
 //     all out: their teams are free again and the draft stays done;
 //   - the practice couch is retired (its route answers 404).
 //   In a real browser at --width (390 by default), as jordan: the Games tab with no practice card, Start a game's Computer players
-//   (how many, then how sharp), the new pool's Manage this game › Who's playing's Computer players (per game since settings
+//   (how many, then how sharp), the new pool's settings, its bots as faces in Who's in (per game since settings
 //   Round 3a; Backstage › Members is gone) with a bot's sheet, Add, and Take them out's hold. Nothing wider than the screen; no
 //   page errors. Screenshots in <outDir>.
 //
@@ -25,6 +25,7 @@ const path = require("path");
 const { Pool } = require("pg");
 const { open, api, BASE } = require("./browser");
 const fixture = require("./new-fixture");
+const P = require("./board-page");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-new-computer-players runs against a local database only");
@@ -178,33 +179,32 @@ function check(ok, what, detail = "") {
       await wide("Start a game");
       await page.keyboard.press("Escape");
 
-      // Computer players are each game's now (settings Round 3a, C36): the pool's Manage this game, under Who's playing.
+      // Each game's bots are on its settings: a face in Who's in, and A bot among its Extras.
       const pool2 = r.body.leagueId;
-      await page.goto(`${BASE}/show/${sid}/backstage?page=game-settings&game=${pool2}`, { waitUntil: "load" });
-      await page.locator(`[data-who-plays="${pool2}"] [data-computer-players]`).waitFor({ timeout: 30000 }).catch(() => {});
-      check((await page.locator(`[data-who-plays="${pool2}"] [data-computer-players] [data-bot]`).count()) === 1, "Manage this game › Who's playing: the pool's computer player");
-      check((await page.locator("[data-bot-add]").count()) >= 1, "Add a computer player");
-      await page.locator("[data-computer-players]").scrollIntoViewIfNeeded();
+      const at = (id) => P.open(page, { BASE, seasonId: sid, leagueId: id });
+      const faces = () => page.locator("[data-game-settings] [data-who-plays] button[data-person]").evaluateAll((els) => els.map((e) => e.dataset.person));
+      await at(pool2);
+      const first = botsOf(await state(pool2))[0];
+      check((await faces()).includes(first.name), "the pool's settings: its bot is a face in Who's in", (await faces()).join());
+      check((await page.locator('[data-extras] [data-extra="bot"]').count()) === 1, "and another can be added, from Extras");
       await shot("members-bots");
-      await wide("Manage this game");
-      await page.locator("[data-computer-players] [data-bot] button").first().click();
-      await page.locator("[data-bot-sheet]").waitFor();
+      await wide("A game's settings");
+      const own = await P.person(page, first.name);
       await b.settle();
       await shot("bot-sheet");
-      await page.locator('[data-bot-level="sharp"]').click();
+      await own.locator('[data-pick="sharp"]').click();
       await page.locator("[data-bot-sheet]").waitFor({ state: "detached", timeout: 8000 }).catch(() => {});
       check(botsOf(await state(pool2))[0]?.botLevel === "sharp", "its sheet makes it Sharp");
-      await page.locator("[data-bot-add]").first().click();
-      await page.locator("[data-bot-add-sheet]").waitFor();
-      await page.locator("[data-bot-add-go]").click();
-      await page.locator("[data-bot-add-sheet]").waitFor({ state: "detached", timeout: 8000 }).catch(() => {});
-      await page.waitForTimeout(800);
-      check(botsOf(await state(pool2)).length === 2, "Add it: a second one joins");
-      await page.locator("[data-bots-out]").first().click();
+      await page.locator('[data-extras] [data-extra="bot"]').click();
+      for (let i = 0; i < 40 && botsOf(await state(pool2)).length < 2; i++) await page.waitForTimeout(200);
+      check(botsOf(await state(pool2)).length === 2, "A bot, tapped: a second one's in");
+      const second = botsOf(await state(pool2)).find((x) => x.id !== first.id);
+      await P.face(page, second.name).waitFor({ timeout: 10000 });
+      await (await P.person(page, second.name)).locator('[data-row="bot-out"]').click();
       await page.locator('[data-guard="3"]').waitFor();
       await b.settle();
       const hold = await page.locator('[data-guard="3"]').innerText();
-      check(/Both computer players leave Survival Pool and their picks with them/.test(hold) && !/Restorable/.test(hold), "the hold says what happens to a pool's, and promises no restore", hold);
+      check(new RegExp(`Take ${second.name} out\\?`).test(hold) && /Its seat goes with it/.test(hold), "the hold says who, and what goes with it", hold);
       await shot("take-out-hold");
       const btn = page.locator("[data-hold]");
       const box = await btn.boundingBox();
@@ -213,11 +213,10 @@ function check(ok, what, detail = "") {
       await page.waitForTimeout(1800);
       await page.mouse.up();
       await page.locator('[data-guard="3"]').waitFor({ state: "detached", timeout: 8000 }).catch(() => {});
-      check(botsOf(await state(pool2)).length === 0, "held: they're out");
-      // A drafted game with none, that can't take one, shows no Computer players (jordan's Outlast above, on its own page now).
-      await page.goto(`${BASE}/show/${sid}/backstage?page=game-settings&game=${game}`, { waitUntil: "load" });
-      await page.locator(`[data-who-plays="${game}"] [data-person]`).first().waitFor({ timeout: 30000 }).catch(() => {});
-      check((await page.locator(`[data-who-plays="${game}"] [data-person]`).count()) >= 1 && (await page.locator("[data-computer-players]").count()) === 0, "a drafted game with none, that can't take one, has no Computer players");
+      check(botsOf(await state(pool2)).length === 1, "held: it's out, and the other stays");
+      // A drafted game with none, that can't take one, offers none (jordan's Outlast above).
+      await at(game);
+      check((await page.locator("[data-game-settings] [data-person]").count()) >= 1 && (await page.locator('[data-extra="bot"]').count()) === 0, "a drafted game with none, that can't take one, isn't offered one");
       check(errors.length === 0, "no page errors", errors.join(" | "));
     }
   } catch (e) {

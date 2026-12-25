@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 
 /** 18 px to see, 44 to touch. */
 export const Ask = ({ about, on, onClick }: { about: string; on: boolean; onClick: () => void }) => (
-  <button type="button" data-why aria-expanded={on} aria-label={`What does ${about} mean?`} onClick={(e) => (e.stopPropagation(), onClick())} className="nd-press -my-3 -ml-1 grid size-11 flex-none place-items-center">
+  <button type="button" data-why aria-expanded={on} aria-label={`What does ${about} mean?`} onClick={(e) => (e.stopPropagation(), onClick())} className="nd-press -my-3 -ml-1 inline-grid size-11 flex-none place-items-center align-middle">
     <span className={`grid size-[18px] place-items-center rounded-full text-badge font-bold leading-none ${on ? "bg-foreground text-background" : "bg-foreground/[.14] text-muted-foreground"}`}>?</span>
   </button>
 );

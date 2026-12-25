@@ -1,6 +1,6 @@
 import type { PoolClient } from "pg";
 import StateLogic from "@/lib/game/state-logic.js";
-import { MAX_BENCH, MAX_STARTERS, MAX_TEAM } from "@/lib/game/game-spec/index.js";
+import { MAX_BENCH, MAX_STARTERS, MAX_TEAM, WAIVER_HOURS } from "@/lib/game/game-spec/index.js";
 import type { Question } from "@/lib/game/game-spec/index.js";
 import type { LockState, OutWay } from "@/lib/game/game-taps";
 import { questionChoices } from "@/lib/game/question-choices";
@@ -78,6 +78,19 @@ export function spanOf(s: LeagueState, schedule: SeasonSchedule | undefined, pha
 export const hasLineup = (s: LeagueState) => StateLogic.ActiveRosterLogic.activeSlots(s) + StateLogic.ActiveRosterLogic.benchSlots(s) > 0;
 /** A sport's lineup is its places: how many play is theirs to say, not a number of its own. */
 export const placed = (s: LeagueState) => ((StateLogic.gameOf(s).count as { slots?: unknown[] } | null)?.slots ?? []).length > 0;
+/** The episodes whose lineups can still be set. */
+export const unlocked = (s: LeagueState) => s.episodes.filter((e) => !StateLogic.ActiveRosterLogic.isLineupLocked(s, e.id));
+/** Every lineup still to be played (or carried into one that is), down to how many play: its first ones. */
+export function fitLineups(s: LeagueState): void {
+  if (!StateLogic.piecesOf(s).hasActiveRoster || !hasLineup(s) || placed(s)) return;
+  const n = StateLogic.ActiveRosterLogic.activeSlots(s);
+  for (const ep of unlocked(s)) {
+    for (const p of s.players) {
+      const lineup = StateLogic.activeRosterLineupFor(s, ep.id, p.id);
+      if (lineup.length > n) ep.lineups = { ...(ep.lineups ?? {}), [p.id]: lineup.slice(0, n) };
+    }
+  }
+}
 
 // ---------- the one that's on, by hand ----------
 
@@ -129,6 +142,15 @@ export function applyPace(s: LeagueState, mode: "live" | "strict"): void {
   if (problem) throw new HttpError(409, problem);
 }
 
+// ---------- who can come in ----------
+
+/** How somebody new comes in, as it's set: one nobody has set comes as its kind does (GhostLogic.joinMode, which says "nobody" of any game that takes nobody any more, whatever it's set to). */
+export function joinSet(s: LeagueState): "open" | "ask" | "locked" {
+  const { joinMode, allowLateJoiners } = s.settings as { joinMode?: "open" | "ask" | "locked"; allowLateJoiners?: boolean };
+  if (joinMode) return joinMode;
+  return allowLateJoiners === false ? "locked" : StateLogic.GhostLogic.sharedJoin(s) || !StateLogic.DraftLogic.isStarted(s) ? "open" : "ask";
+}
+
 // ---------- somebody of yours is out ----------
 
 /** What happens then: a new one at once, one once your team's short, everybody filled up when a later stage starts (with one swap: the couch's own Outlast), or nothing. `phases` and
@@ -147,6 +169,16 @@ export function applyOut(s: LeagueState, way: OutWay, stage: string | null, phas
           { waiverStartPhase: null, replaceRule: way, ...(was ? { waiverWindows: { swaps: 0 }, freeAgencyEnabled: true, autoFill: true } : {}) };
   for (const [k, v] of Object.entries(set)) refused(StateLogic.updateSettings(s, k, v));
   settleIn(s, phases, schedule);
+}
+/** How long before the next games a sport's waivers can close, while a week of them is open: not one that's gone by already, which would run them there and then, for good. Null: any. */
+export function hoursNow(s: LeagueState, now = Date.now()): number[] | null {
+  const W = StateLogic.WaiverLogic;
+  const week = W.current(s);
+  if (!week || week.phase !== "open") return null;
+  const g = StateLogic.gameOf(s) as unknown as { extras?: { waivers?: { hours?: number } | false } };
+  const waivers = g.extras?.waivers || {};
+  const by = (hours: number) => Date.parse(W.schedule({ ...s, settings: { ...s.settings, waiverProcessHours: hours, ...("game" in s.settings ? { game: { ...g, extras: { ...g.extras, waivers: { ...waivers, hours } } } } : {}) } } as LeagueState, week).processAt);
+  return WAIVER_HOURS.filter((h) => h === waivers.hours || by(h) > now);
 }
 /** A sport's waivers: who's first, and how long before they close. */
 export function applyWaiver(s: LeagueState, control: string, v: unknown): void {
@@ -242,10 +274,10 @@ export async function applySettings(s: LeagueState, set: Record<string, unknown>
       s.settings.newMoments = v;
       continue;
     }
-    // Who can come in (step 9): open, ask or locked. Where each castaway is one team's, nobody walks in: whoever runs it lets them.
+    // Who can come in (step 9): open, ask or locked. Where each castaway is one team's, nobody walks in once it's drafting: whoever runs it lets them.
     if (k === "joinMode") {
       if (v !== "open" && v !== "ask" && v !== "locked") throw new HttpError(400, "Who can join is open, ask or locked");
-      if (v === "open" && !StateLogic.GhostLogic.sharedJoin(s)) throw new HttpError(400, "Each castaway is on one team here, so new players need your OK");
+      if (v === "open" && drafted && !StateLogic.GhostLogic.sharedJoin(s)) throw new HttpError(400, "Each castaway is on one team here, so new players need your OK");
       refused(StateLogic.updateSettings(s, k, v));
       continue;
     }
@@ -274,14 +306,7 @@ export async function applySettings(s: LeagueState, set: Record<string, unknown>
       refused(StateLogic.setGame(s, { ...StateLogic.gameOf(s), count: { start: n, ...slots } as never }));
     } else refused(StateLogic.updateSettings(s, k, n));
     // Fewer from the next episode: a lineup already set for it (or carried into it) keeps its first ones.
-    if (k === "activeSlots" && n < now) {
-      for (const ep of s.episodes.filter((e) => !StateLogic.ActiveRosterLogic.isLineupLocked(s, e.id))) {
-        for (const p of s.players) {
-          const lineup = StateLogic.activeRosterLineupFor(s, ep.id, p.id);
-          if (lineup.length > n) ep.lineups = { ...(ep.lineups ?? {}), [p.id]: lineup.slice(0, n) };
-        }
-      }
-    }
+    if (k === "activeSlots" && n < now) fitLineups(s);
   }
   // Whose players it picks from follows how long it runs (sports/scope.ts, the user's 2026-11-21): one game of a team's season picks from both teams in it, and the rest of the season from
   // the team's own. A pool its maker limited stays as it is.

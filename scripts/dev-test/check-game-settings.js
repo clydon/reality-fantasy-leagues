@@ -3,8 +3,9 @@
 //   new-fixture.js's couch, alex running all three games:
 //     Games you run lists them, one opening its settings; the game's own ⋯ does too, for anybody in it. An arrow on what can change and nothing else. How many play: drawn as it's tapped,
 //     one "Saved" once the sheet's shut, its Undo; put back where it was, no "Saved". A tap twice is one save. Didn't save: the number goes back and the sheet says so, and it's kept once
-//     it can be. When it's due, how long, who's out, who can come in: each opened, set and undone. The links that used to open one of the old page's lines open its part. The name; frozen
-//     and not; somebody's role, and the ways out; the week of replacements. riley, who helps: the lock and nothing else. jordan, who plays: no arrows, no jobs, her way out. casey, who
+//     it can be. When it's due, how long, who's out, who can come in: each opened, set and undone. Fewer play and back: nobody's lineup has moved. A named scoring tried, saved at Done and
+//     undone. The question mark: what the choice it's on does, and it changes with it. Advanced: shut, opened, a switch that saves by itself. The links that used to open one of the old
+//     page's lines open its part. The name, by the pencil beside it; frozen and not; somebody's role, and the ways out; the week of replacements. riley, who helps: the lock and nothing else. jordan, who plays: no arrows, no jobs, her way out. casey, who
 //     only watches: the page, and nothing to do on it.
 //   short-games-fixture.js's busy season: the finished games folded on the list, put away in one tap, and the toast's Undo bringing them all back.
 //   Nothing wider than the screen; no page errors.
@@ -82,7 +83,9 @@ async function page(pool) {
     check((await p.locator("[data-game-settings] [data-person]").count()) === 4 && (await p.locator("[data-game-settings] [data-person]").first().getAttribute("data-person")) === "alex", "everybody in it, you first");
     check(!(await wide(p)), "the page fits the screen");
 
-    // How many play: drawn as it's tapped, saved once, and undone.
+    // How many play: drawn as it's tapped, saved once, and undone. (Somebody's set theirs for the next one.)
+    const lineups = async () => JSON.stringify((await state(L.lineup)).episodes.map((e) => e.lineups ?? {}));
+    const set = await lineups();
     const lead = () => words(S.cell(p, "team"));
     const three = await lead();
     await S.part(p, "team");
@@ -92,12 +95,53 @@ async function page(pool) {
     check((await setting(L.lineup, "activeSlots")) === 2, "and it's kept");
     await S.undo(p);
     check((await setting(L.lineup, "activeSlots")) === 3 && (await until(async () => (await lead()) === three)), "its Undo puts it back, on the page too", await lead());
+    check((await lineups()) === set, "and everybody's lineup is as they set it", `${await lineups()}\n      ${set}`);
     await S.part(p, "team");
     await S.step(p, "size.n", -1);
     await S.step(p, "size.n", 1);
     await S.done(p, { saves: false });
     await p.waitForTimeout(1500);
-    check((await p.getByText("Saved", { exact: true }).count()) === 0 && (await setting(L.lineup, "activeSlots")) === 3, "put back where it was: nothing to say");
+    check((await p.getByText("Saved", { exact: true }).count()) === 0 && (await setting(L.lineup, "activeSlots")) === 3 && (await lineups()) === set, "put back where it was: nothing to say, and nobody's lineup has moved");
+
+    // The question mark: what the choice it's on does, and it changes as another's tapped.
+    await S.part(p, "out");
+    const mark = p.locator("[role=dialog] [data-why]").last();
+    check((await p.locator("[data-board-sheet] [data-said]").count()) === 0, "nothing's explained till it's asked");
+    await mark.click();
+    const said = () => words(p.locator("[data-board-sheet] [data-said]").first());
+    const first = await said();
+    check(first.length > 20, "the question mark says what the choice it's on does", first);
+    await S.pick(p, "out", "none");
+    check(await until(async () => (await said()) !== first && /isn.t replaced/.test(await said()), 3000), "and what another does, once that's tapped", await said());
+    await mark.click();
+    check((await p.locator("[data-board-sheet] [data-said]").count()) === 0, "tapped again, it's gone");
+    check((await S.done(p)) === "Saved" && /Out is out/.test(await words(S.cell(p, "out"))), "somebody's out: out is out", await words(S.cell(p, "out")));
+    await S.undo(p);
+
+    // A named scoring: tried in the sheet, saved at Done by the Scoring page's own save.
+    const points = () => words(S.cell(p, "points"));
+    const was = await points();
+    await S.part(p, "points");
+    await p.locator('[data-point-sets] [data-set="nominus"]').click();
+    check(await until(async () => /No negatives/.test(await points()), 2000) && (await setting(L.lineup, "pointsSet"))?.key !== "nominus", "no negatives, tried: the block says it, and nothing's saved yet", await points());
+    await p.locator("[data-sheet-done]").last().click();
+    check(await until(async () => (await setting(L.lineup, "pointsSet")) != null, 15000), "saved at Done", JSON.stringify(await setting(L.lineup, "pointsSet")));
+    await S.undo(p, /back|Undone/i);
+    check(await until(async () => (await points()) === was, 10000), "and its Undo", await points());
+
+    // Advanced: one line, shut; a switch in it saves by itself.
+    const line = p.locator("[data-game-settings] [data-advanced-line]");
+    check((await line.getAttribute("aria-expanded")) === "false" && (await p.locator("[data-advanced-row]").count()) === 0, "Advanced is one line, shut", await words(line));
+    const hidden = await S.row(p, "hidden", { open: false });
+    const on = (await hidden.getByRole("switch").getAttribute("aria-checked")) === "true";
+    const box = await hidden.getByRole("switch").boundingBox();
+    check(box.x + box.width <= W, "its switch is whole, on the screen", JSON.stringify(box));
+    await hidden.getByRole("switch").click();
+    await S.saved(p);
+    check(!!(await setting(L.lineup, "hideStartersUntilLock")) === !on, "lineups stay hidden: a tap, and it's saved");
+    await S.undo(p);
+    check(!!(await setting(L.lineup, "hideStartersUntilLock")) === on, "and undone");
+    check((await p.locator("[data-advanced-row][data-settled] button").count()) === 0, "what's settled there has nothing to tap");
 
     // Twice is once.
     let sent = 0;
@@ -134,7 +178,7 @@ async function page(pool) {
     await S.undo(p);
 
     // What it's called.
-    await p.locator('[data-quiet] [data-row="name"]').click();
+    await p.locator("[data-rename-open]").click();
     await p.locator("[data-rename] input").fill("ZT Tuesday League");
     await p.locator("[data-rename] button[type=submit]").click();
     await p.getByText("It’s ZT Tuesday League now").waitFor({ timeout: 15000 });
@@ -207,7 +251,7 @@ async function page(pool) {
     await S.pick(p, "lock", "locked");
     check((await S.done(p)) === "Saved" && (await state(L.lineup)).episodes.some((e) => e.lineupsLocked && !e.scoringEvents?.length), "shut now, by whoever helps");
     await S.undo(p);
-    check((await p.locator('[data-quiet] [data-row="name"], [data-quiet] [data-row="freeze"]').count()) === 0, "its name and freezing it aren't hers");
+    check((await p.locator('[data-rename-open], [data-quiet] [data-row="freeze"]').count()) === 0, "its name and freezing it aren't hers");
   });
 
   await as("jordan", "who plays", async (p, BASE) => {

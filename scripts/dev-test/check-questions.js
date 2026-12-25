@@ -43,6 +43,8 @@ const path = require("path");
 const { Pool } = require("pg");
 const { open, api, BASE } = require("./browser");
 const fixture = require("./new-fixture");
+const { settings } = require("./board-api");
+const P = require("./board-page");
 const S = require("../../src/lib/game/state-logic.js");
 const G = require("../../src/lib/game/game-spec/index.js");
 const GameSpecs = require("../../db/game-specs.js");
@@ -228,14 +230,12 @@ function check(ok, what, detail = "") {
     check(QSF.every(Boolean), "  the new game's own ids for the same three people", JSON.stringify(QSF));
 
     // ---------- Part 2: Backstage's view ----------
-    const bsSettings = async (who) => (await as[who].call("GET", `/api/seasons/${sid}/backstage/settings${q}`)).body;
-    let qsSet = (await bsSettings("jordan")).games?.find((x) => x.leagueId === QS);
-    check(
-      qsSet?.questions?.editable && G.sameValue(qsSet.questions.list.filter((x) => x.on).map((x) => x.id), CHOSEN) && qsSet.questions.list.some((x) => x.id === "first" && !x.on),
-      "Backstage > Game settings: its three on, the rest the show can ask off, switchable before it starts",
-      JSON.stringify(qsSet?.questions)
-    );
-    const setQs = (who, ids) => as[who].call("PATCH", `/api/seasons/${sid}/backstage/settings${q}`, { leagueId: QS, questions: ids });
+    const board = (who) => settings(as[who].call, { seasonId: sid, couchId: couch });
+    /** What it asks, what else this season could, and whether that can change. */
+    const asksOf = async (who) => { const g = (await board(who).read(QS)).body; return { asks: g.spec?.ask?.map((x) => x.id), offered: g.offered?.map((x) => x.id), open: !!g.open?.asked }; };
+    let qsSet = await asksOf("jordan");
+    check(qsSet.open && G.sameValue(qsSet.asks, CHOSEN) && qsSet.offered.includes("first"), "its settings: its three on, the rest the show can ask off, switchable before it starts", JSON.stringify(qsSet));
+    const setQs = (who, ids) => board(who).save(QS, { questions: ids });
     r = await setQs("jordan", [...CHOSEN, "first"]);
     check(r.status === 200 && G.sameValue(S.AnswerLogic.questions((await league(QS)).state).map((x) => x.id), [...CHOSEN, "first"]), "  jordan adds Who goes home first?", `${r.status} ${JSON.stringify(r.body)}`);
     r = await setQs("jordan", CHOSEN);
@@ -244,7 +244,7 @@ function check(ok, what, detail = "") {
     check(r.status === 400, "  refused: a question it can't ask (400)", `${r.status}`);
     r = await setQs("riley", ["out"]);
     check(r.status === 403 || r.status === 404, "  refused for riley, who doesn't run it", `${r.status}`);
-    check((await pool.query("SELECT 1 FROM league_changes WHERE league_id = $1 AND text LIKE '%questions:%'", [QS])).rowCount >= 2, "  each change is a line in Recent changes");
+    check((await pool.query("SELECT 1 FROM league_changes WHERE league_id = $1 AND text LIKE 'Asks % questions'", [QS])).rowCount >= 2, "  each change is a line in Recent changes");
     // Play it again on a Prediction Sheet asks what it asked (its questions, as far as the season's rules can ask them).
     const back = (await as.jordan.call("GET", `/api/seasons/${sid}/start${q}&again=${QS}`)).body;
     check(back.again?.key === "questions" && back.again.gameName === "Prediction Sheet" && G.sameValue(back.again.questions, CHOSEN), "  Play it again's options: the same game, its three questions", JSON.stringify(back.again));
@@ -347,8 +347,8 @@ function check(ok, what, detail = "") {
     const mineIn = (id) => byId(sheet6, id)?.people.find((p) => p.you);
     check(sheet6.points === 3 && mineIn("out")?.right === true && mineIn("m.idolPlayed")?.earned === 1 && byId(sheet6, "wins")?.verdict?.state === "waiting", "the Prediction Sheet at Episode 6: jordan's Who goes home? and idol right, 3 points; Who wins? still to settle", JSON.stringify({ p: sheet6.points, out: byId(sheet6, "out")?.people }));
     check(byId(sheet6, "out")?.people.some((p) => !p.you && p.name === "zt_nd_riley" && p.right === false && p.userId === fx.users.riley) && sheet6.cast.some((c) => c.id === QSF[0]) && sheet6.mark === 6, "  riley's answer beside his, with her face; the cast to name who went home; his mark", JSON.stringify(byId(sheet6, "out")?.people));
-    qsSet = (await bsSettings("jordan")).games?.find((x) => x.leagueId === QS);
-    check(qsSet?.questions && !qsSet.questions.editable && /answers are in/.test(qsSet.questions.why ?? ""), "  Backstage's questions are read only now, saying why", JSON.stringify(qsSet?.questions));
+    qsSet = await asksOf("jordan");
+    check(!qsSet.open && G.sameValue(qsSet.asks, CHOSEN), "  its settings: what it asks is settled now", JSON.stringify(qsSet));
     r = await setQs("jordan", [...CHOSEN, "first"]);
     check(r.status === 409, "  and a change is refused (409)", `${r.status}`);
     // Its night (Episodes' "Your night") and the reveal: a sheet's points come from its answers, not its state.
@@ -428,13 +428,12 @@ function check(ok, what, detail = "") {
       check(await epSheet.isVisible().catch(() => false), "the episode page: the Prediction Sheet's row under its name");
       await epSheet.scrollIntoViewIfNeeded().catch(() => {});
       await shot(page, "episode-sheet");
-      // Backstage > Game settings: its questions, read only now.
-      await page.goto(`${BASE}/show/${sid}/backstage/settings`, { waitUntil: "load" });
-      const bsq = page.locator(`[data-settings-league="${QS}"] [data-settings=questions]`);
-      await bsq.waitFor({ timeout: 30000 }).catch(() => {});
-      check((await bsq.locator("[data-settings-question]").count()) >= 4 && (await bsq.locator("[data-settings-question]:not([disabled])").count()) === 0 && /answers are in/.test((await bsq.textContent()) ?? ""), "Backstage > Game settings: the questions, read only, saying why", (await bsq.textContent().catch(() => "")) ?? "");
-      await bsq.scrollIntoViewIfNeeded().catch(() => {});
-      await fits(page, "Game settings");
+      // Its settings: what it asks, all of it said and none of it a button now.
+      await P.open(page, { BASE, seasonId: sid, leagueId: QS });
+      const asks = await P.part(page, "asks");
+      const said = await asks.innerText();
+      check(/Who goes home\?/.test(said) && (await asks.locator("button").count()) === 0, "its settings: its questions, and nothing there to tap", said);
+      await fits(page, "its settings");
       await shot(page, "backstage-questions");
       await page.goto(`${BASE}/show/${sid}/games`, { waitUntil: "load" });
       const table = page.locator(`[data-table="${QG}"]`);

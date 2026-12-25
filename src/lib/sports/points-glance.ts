@@ -81,10 +81,13 @@ export function statPoints(league: string, score: Spec): BoardPoints | null {
   // (One thing that scores is a game of that, with no scoring to name.)
   return all ? { things: [...pays, ...costs], all, name: all > 2 ? nameOf(league, map) : null } : null;
 }
-/** Everything it pays for, each by the sport's own name for it, the most first; null for a game that isn't scored by its stats. */
-export function statTable(league: string, score: Spec): { n: string; says: string }[] | null {
-  if (score?.by !== "stats" || Array.isArray(score.categories)) return null;
+/** Everything it pays for, each by the sport's own name for it, the most first; or what it's won by, stat by stat, each by its letters as the block has them, and whether the least of it wins.
+ *  Null for a game that isn't scored by its stats. */
+export function statTable(league: string, score: Spec): { n: string; says: string; least?: true }[] | null {
+  if (score?.by !== "stats") return null;
   const stats = sportOf(league)?.stats ?? [];
+  const known = (k: string) => stats.find((x) => x.key === k);
+  if (Array.isArray(score.categories)) return (score.categories as string[]).map((k) => ({ n: known(k)?.short ?? k, says: known(k)?.label ?? k, ...(known(k)?.better === "lower" ? { least: true as const } : {}) }));
   const rows = Object.entries((score.points ?? {}) as Record<string, number>).filter(([, v]) => v);
   return rows.sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ n: signed(v), says: stats.find((x) => x.key === k)?.label ?? k }));
 }

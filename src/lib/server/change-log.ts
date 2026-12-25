@@ -3,6 +3,7 @@ import crypto from "crypto";
 import type { Pool, PoolClient } from "pg";
 import { type ResultsUndo } from "@/lib/game/results-changes";
 import type { LeagueState } from "@/lib/game/types";
+import type { KeptUndo } from "./game-kept";
 import type { SeatAsItWas } from "./seat-back";
 import type { SeatMoveKind } from "./shared-seats";
 
@@ -36,6 +37,8 @@ export interface SettingsSetUndo {
   type: "settingsSet";
   before: Record<string, unknown>;
   after: Record<string, unknown>;
+  /** What the change took from people with it: lineups cut to fewer, a week of replacements shut (game-kept.ts). */
+  kept?: KeptUndo;
 }
 
 /** A waiver run taken back (tier 2), while its free agency is still open (WaiverLogic.undo). */
@@ -230,11 +233,10 @@ export async function recordChange(client: PoolClient, leagueId: string, state: 
 const NOT_A_SETTING = new Set(["showFormat", "showFormatData", "leagueRulesetData", "seasonRuleChanges", "adoptedRuleChanges", "declinedRuleChanges", "rulebook", "eventPoints", "game"]);
 
 type Settings = Record<string, unknown>;
-/** The settings that are different, as they were and as they are (one that isn't there: null); null when none is. `was`: some of them as they were further back (a sheet saved in parts). */
-export function settingsDiff(before: Settings, after: Settings, was: Settings = {}): { before: Settings; after: Settings } | null {
-  const old = (k: string) => (k in was ? was[k] : (before[k] ?? null));
-  const fields = [...new Set([...Object.keys(was), ...Object.keys(before), ...Object.keys(after)])].filter((k) => !NOT_A_SETTING.has(k) && JSON.stringify(old(k)) !== JSON.stringify(after[k] ?? null));
-  return fields.length ? { before: Object.fromEntries(fields.map((k) => [k, old(k)])), after: Object.fromEntries(fields.map((k) => [k, after[k] ?? null])) } : null;
+/** The settings that are different, as they were and as they are (one that isn't there: null); null when none is. */
+export function settingsDiff(before: Settings, after: Settings): { before: Settings; after: Settings } | null {
+  const fields = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((k) => !NOT_A_SETTING.has(k) && JSON.stringify(before[k] ?? null) !== JSON.stringify(after[k] ?? null));
+  return fields.length ? { before: Object.fromEntries(fields.map((k) => [k, before[k] ?? null])), after: Object.fromEntries(fields.map((k) => [k, after[k] ?? null])) } : null;
 }
 /** Several settings changed at once (tier 1): the line, and an Undo that puts every changed field back as it was. */
 export function settingsSetChange(userId: string, text: string, opts: { kind?: string; batch?: string } = {}): ChangeOf {

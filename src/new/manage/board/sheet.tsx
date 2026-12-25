@@ -8,7 +8,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import * as C from "@/lib/game/start-gallery/index.js";
 import { cellsOf, mostOf, type BoardFacts, type BoardSeason, type CellId } from "@/lib/game/game-board";
-import { leverKey, leversOf, OPENS, PICTURED, TAKES_OUT, type LeverOf } from "@/lib/game/game-levers";
+import { leverKey, leversOf, OPENS, pictured, TAKES_OUT, valueOf, type LeverOf } from "@/lib/game/game-levers";
 import { heldTo, isOpen, tapped, type BoardState, type Open, type Tap } from "@/lib/game/game-taps";
 import { whyOf, whyPart } from "@/lib/game/game-why";
 import { Sheet } from "../../ui/sheet";
@@ -18,7 +18,7 @@ import { useBoard } from "./kit";
 import { Lever } from "./levers";
 import { Due, Long, Outs, Questions, TakeOut, Ways, WhosIn } from "./sheets";
 import { Ask, Said } from "./why";
-import { Sets, Worth, type PointSets } from "./worth";
+import { Sets, Stats, Worth, type PointSets } from "./worth";
 
 export interface PartProps {
   id: CellId | "people";
@@ -53,9 +53,9 @@ export function PartSheet({ onClose, at = null, asked = false, ...p }: PartProps
   const [help, setHelp] = useState(asked);
   const { spec, run } = p.b;
   // Whether anything's been written of what's in it.
-  const some = useMemo(() => !!whyPart(p.id, { spec, run, facts: p.facts, words }) || leversOf(C, p.id, spec, C.pageFacts(p.page, {})).some((x) => whyOf(leverKey(x), x.c.value ?? x.c.def, words)), [p.id, spec, run, p.facts, p.page, words]);
+  const some = useMemo(() => !!whyPart(p.id, { spec, run, facts: p.facts, words }) || leversOf(C, p.id, spec, C.pageFacts(p.page, {})).some((x) => whyOf(leverKey(x), x.c.value ?? x.c.def, words, spec)), [p.id, spec, run, p.facts, p.page, words]);
   const score = p.b.spec.score ?? {};
-  const title = one === "add" ? "Another question" : one !== null ? "This question" : p.id === "asks" && score.bank ? "The chips" : p.id === "points" && p.facts.points && ["moments", "stats"].includes(score.by) ? "Fantasy points" : OPENS[p.id].title;
+  const title = one === "add" ? "Another question" : one !== null ? "This question" : p.id === "asks" && score.bank ? "The chips" : p.id === "points" && Array.isArray(score.categories) ? "The stats" : p.id === "points" && p.facts.points && ["moments", "stats"].includes(score.by) ? "Fantasy points" : OPENS[p.id].title;
   return (
     <Sheet open done onOpenChange={(o) => !o && onClose()} title={title} subtitle={p.sub} back={one !== null ? { label: "Back", onClick: () => setOne(null) } : undefined} ask={some && one === null ? <Ask about={title} on={help} onClick={() => setHelp(!help)} /> : undefined}>
       <PartBody {...p} one={one} onOne={setOne} onClose={onClose} help={help} />
@@ -79,16 +79,19 @@ export function PartBody({ id, b, se, facts, page, open, airs = null, onTap, onC
   const asks = id === "asks";
   // What scores has its numbers over its controls, or under the one that decides them (what a catch is worth).
   const worth = id === "points" && cell?.draw.as === "points" ? cell.draw.points : null;
+  const stats = id === "points" && cell?.draw.as === "stats" ? (facts.table ?? null) : null;
   const ownWays = ways || outs || dues || longs || !!worth;
   const still = !list.some(canPut) && !ownWays;
-  const drawn = !!cell && !asks && !worth && (still || ["team", "pick", "season", "stages"].includes(id));
+  // (When it's due is still said over the lock on the one that's on, for whoever can only shut that.)
+  const ruled = id === "due" && !(!sport && isOpen(open, "pace"));
+  const drawn = !!cell && !asks && !worth && !stats && (still || ruled || ["team", "pick", "season", "stages"].includes(id));
 
-  // What the picture over them says already isn't one of them.
-  const said = drawn && cell ? (PICTURED[cell.draw.as] ?? []) : [];
+  // What the picture over them says already isn't one of them, nor is one this game isn't on any choice of.
+  const said = drawn && cell ? pictured(cell.draw) : [];
   const inside = ways ? OPENS.win.changes : outs ? ["replacements", "refill"] : id === "people" ? ["join", "teams", "handicap"] : [];
   const rest = list.filter((x) => !inside.includes(x.change));
   const can = rest.filter(canPut);
-  const set = rest.filter((x) => !canPut(x) && !said.includes(leverKey(x)));
+  const set = rest.filter((x) => !canPut(x) && !said.includes(leverKey(x)) && valueOf(x, words));
 
   // What a tap on one moved on another: it's lit for a moment, so nothing changes unseen.
   const [lit, setLit] = useState<Lit>({ n: 0, on: {} });
@@ -102,9 +105,11 @@ export function PartBody({ id, b, se, facts, page, open, airs = null, onTap, onC
     onTap(t, (x) => tapped(C, x, t, pg));
   };
   const part = { b, pg, open, tap, help };
-  const about = help && one === null ? whyPart(id, { spec: s, run: b.run, facts, words }) : null;
+  const whyIt = (x: LeverOf) => whyOf(leverKey(x), x.c.value ?? x.c.def, words, s);
+  // What the whole of it is; where that's its one thing, already said by the picture, that.
+  const about = help && one === null ? (whyPart(id, { spec: s, run: b.run, facts, words }) ?? (rest.filter((x) => !canPut(x) && said.includes(leverKey(x))).flatMap((x) => whyIt(x) ?? []).join(" ") || null)) : null;
   const draw = (x: LeverOf, alone = false) => {
-    const why = help ? whyOf(leverKey(x), x.c.value ?? x.c.def, words) : null;
+    const why = help ? whyIt(x) : null;
     const it = control(x, alone);
     return why ? <div key={leverKey(x)} className="border-t border-border first:border-t-0">{it}<Said className="-mt-1 px-3.5 pb-3.5">{why}</Said></div> : it;
   };
@@ -129,7 +134,8 @@ export function PartBody({ id, b, se, facts, page, open, airs = null, onTap, onC
             <Whole c={cell} se={se} fixed />
           ) : (
             <span className="flex min-h-[104px] flex-col items-center justify-center gap-2 px-3 py-3 text-center">
-              <span className="flex items-center justify-center"><Small d={cell.draw} /></span>
+              {/* (As wide as its cell on the block, for one with a line across it.) */}
+              <span className="flex w-[168px] items-center justify-center"><Small d={cell.draw} /></span>
               <b className="text-row font-bold leading-tight">{cell.name}</b>
             </span>
           )}
@@ -139,6 +145,7 @@ export function PartBody({ id, b, se, facts, page, open, airs = null, onTap, onC
       {outs && <Outs {...part} facts={facts} />}
       {dues && <Due {...part} airs={airs} />}
       {longs && <Long {...part} se={se} facts={facts} />}
+      {stats && <Stats rows={stats} />}
       {worth && sport && levers}
       {worth && sets && <Sets s={sets} />}
       {worth && <Worth things={mostOf(worth)} all={worth.all} onAll={onAllPoints} rest={facts.table} />}

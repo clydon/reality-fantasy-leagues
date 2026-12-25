@@ -1,6 +1,6 @@
 # A game's settings, seen; and what to play tonight
 
-2026-12-25, branch `game-board`. **The settings block and the wall picked at 10:55 AM, Start a game approved at 12:08 PM ("Yes build Start a game the way it was drawn").** Being built: the block on `game-settings`, the wall on `start-wall`. To tap through: https://claude.ai/artifact/8f4r5LCzKyw79e4MWrFrro. The lab: `src/new/dev/board-lab/`, `scripts/dev-test/board-lab.js` (check, shots, try), `board-try-walk.js`.
+2026-12-25, branch `game-board`. **The settings block and the wall picked at 10:55 AM, Start a game approved at 12:08 PM ("Yes build Start a game the way it was drawn").** Being built: the block on `game-settings` (on a running game: done, below), the wall on `start-wall`. To tap through: https://claude.ai/artifact/8f4r5LCzKyw79e4MWrFrro. The lab: `src/new/dev/board-lab/`, `scripts/dev-test/board-lab.js` (check, shots, try), `board-try-walk.js`.
 
 ## What was asked
 
@@ -88,6 +88,55 @@ One closed line at the foot (`advanced.tsx`): every other thing the engine can c
 - **Who's in:** how somebody new comes in, teams, a head start.
 - **Take it out:** whatever was put in (a captain, traitors, bounties, a price), last and quiet.
 - **One of many** (which of twenty moments a question counts): how it's set, and all of them under it once it's tapped.
+
+## As built: the page on a game that's running (piece A, branch `game-settings`)
+
+- **Where it is.** What the block says: `src/lib/game/game-board.ts` (pure). What each control is called, which part opens it, and Advanced's rows: `game-levers.ts`. What a tap does, and which of a sheet's taps count: `game-taps.ts`. What everything does, in words: `game-why.ts`. The drawings: `src/new/manage/board/`,
+  with no server under them; the lab draws from the same ones, and so can a game nobody has made yet. The page: `src/new/manage/settings-page.tsx`, `settings.tsx`, `use-board.ts`, `saving.ts`. The server: `src/lib/server/game-board.ts` (one read, one save), `game-set.ts` (each thing that can be set), `game-kept.ts`.
+- **One read** (`GET backstage/game`), as far as whoever's reading has watched: the game, who's in the pictures, and `open`: what of it can change now, and to what. The page draws an arrow on exactly that, and the server refuses anything else. What the catalogue knows comes only once a page is open.
+- **A picture that says something of somebody is so, or it's a blank:** nobody's struck out who hasn't been seen to go, no friend is drawn knocked out, on a side or drafting first unless they are.
+- **A tap is sent as what it was** ("how many play, to 2"), never as a game: the server makes the change itself. One sheet is one line in Recent changes and one Undo, however many times it's sent.
+- **Nobody loses anything by the way there, or by an Undo.** Fewer play, and everybody's lineup loses its last ones; "Out is out" shuts the week that's on, on whatever's been asked for in it. Both are kept with the change and come back with it (`game-kept.ts`), and a sheet that's sent again starts from the game as it was when it was
+  opened. What people have asked for never leaves its own private table.
+- **A sport's waivers can't be put to a time that's gone by** while a week of them is open: it would run them there and then, for good. It isn't offered.
+- **Fantasy points** are the Scoring page's: a named scoring is tried in the sheet and saved once, at Done, by that page's own save, so every episode is counted again and everybody's told. It doesn't say "From Episode 8", because it isn't.
+- **The question mark** has something behind it on every part of every kind of game (2,493 sheets), written from the engine's own rule sentences (`game-spec/describe.js`), not from what a control is called. A control anybody can reach with nothing written of it fails a test.
+- **Checks:** `check-board-saves.js` (every change on every game, over HTTP: what's drawn is what's answered, nobody's points move, Undo and tapping back put everything back), `check-game-settings.js` (the page, in a browser), `game-board-shots.js` and `game-board-states.js` (pictures), `control-limits.js`.
+
+### Everything the engine takes that nothing sets yet (for piece B)
+
+Read off the schema's own list of keys (`KEYS`, 253 of them) against what every control of the catalogue writes when it's put to each of its values, on every kind of game. These are what's left; each is a row of Advanced, or of the part it's in. The test that fails when the engine gains a key nobody can reach should read the same two lists.
+
+| Part | Row | Its control | In the spec |
+|---|---|---|---|
+| Your team | Has to have | some of many, with a count each | `get.needs` |
+| | Lineup (a sport's) | places by position | `count.slots` |
+| | Injured list · Who goes on it | a count · ticks | `get.ir.n`, `get.ir.takes` |
+| | Healthy again (a sport's) | has to come back · can stay | `get.ir.healthy` |
+| | Cheapest · Dearest (a cap, a market) | two amounts | `get.budget.floor`, `.ceiling` |
+| | Change your pair | on or off | `get.groups.swap` |
+| Your squares | How many · How you get them | 100 or 25 · pick or dealt | `get.grid`, `get.take` |
+| Your pick | A right one's worth | an amount | `score.points` |
+| The draft | Draft day | a day and time | `extras.draft.at` |
+| Points | Till (what counts double, over a few episodes) | an episode | `score.times[].to` |
+| | A replacement counts for | an amount | `score.multiply[].times` |
+| | A line's worth (bingo) · Each quarter pays (squares) · Nobody's square | amounts · its points roll on or go | `score.points`, `score.pays`, `score.empty` |
+| | By position, by place, by format (a sport's) | its own Scoring page, which a sport hasn't got | `score.byPosition`, `.byPlace`, `.byFormat` |
+| The twist | Which twists · Nobody chose | ticks · one of them, or none | `score.twist.of`, `.fallback` |
+| Secret traitors | The secret's out | at the end, or after an episode | `score.roles.reveal` |
+| Head to head | Playoffs start · more than four in them | an episode · up to eight | `rank.playoffs.from`, `.teams` |
+| Last one standing | Buy back till | an episode, or a stage | `score.buyback.before` |
+| | Lives ride on (a game of questions) | which questions | `score.livesOn` |
+| The stages | Points a place | an amount each | `overall.places` |
+| Somebody's out | Swaps each episode · How often | a count · every one, every few, when you open one | `waivers.windows.swaps`, `.schedule`, `.every` |
+| | How short | a count | `waivers.short` |
+| | If you forget | best one left · nobody | `waivers.autoFill` |
+| | After that, anybody left | first to ask · nobody | `waivers.freeAgency` |
+| | Swap for · Every day (a sport's) | who's free or anybody · on or off | `waivers.own.swap`, `waivers.daily` |
+| A question | Opens | with the season, or its last few | `ask[].opens` |
+| | Nobody right · Shared · Earlier's worth more · It pays | on this one, where the changes on the wall put it on the first | `rollover`, `share`, `shrink`, `odds` |
+
+Two rows in the lab's Advanced have nothing under them in the engine: **If you're late** (a late lock was retired: the game's pace says who a move stays open for) and **Who plays whom** (a round robin, always).
 
 ## Building it, once it's picked
 

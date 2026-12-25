@@ -4,7 +4,7 @@
 // changing a number, is the Scoring page's: `onAll` and `sets.own` are whoever draws these to say. No server here: a show's sets are handed in by name.
 import { useState } from "react";
 import { ArrowRight, ChevronDown, Pencil } from "lucide-react";
-import type { BoardWorth } from "@/lib/game/game-board";
+import type { BoardFacts, BoardWorth } from "@/lib/game/game-board";
 import { Num } from "./kit";
 
 /** The scorings by name, in the order they're wanted: the show's own, none that take any off, each one saved. Your own numbers are always last, and are the Scoring page's to change. */
@@ -26,6 +26,19 @@ export function Sets({ s }: { s: PointSets }) {
     </div>
   );
 }
+
+/** A game that's won stat by stat: each by its letters, as the block has them, and what they stand for. */
+export const Stats = ({ rows }: { rows: NonNullable<BoardFacts["table"]> }) => (
+  <div data-points-table className="overflow-hidden rounded-[4px] bg-card">
+    {rows.map((r) => (
+      <div key={r.n} className="flex min-h-11 items-center gap-3 border-t border-border px-3.5 first:border-t-0">
+        <span className="w-[62px] flex-none"><b className="type-caption inline-block rounded-[3px] bg-foreground/[.16] px-2 py-1.5 text-body leading-none">{r.n}</b></span>
+        <span className="min-w-0 flex-1 text-row font-semibold">{r.says}</span>
+        {r.least && <span className="flex-none text-detail font-semibold text-muted-foreground">Least wins</span>}
+      </div>
+    ))}
+  </div>
+);
 
 /** Six of them, each where it stays whichever scoring is tried, and the way to all of them: their page (`onAll`), or here under them (`rest`). */
 export function Worth({ things, all, onAll, rest = null }: { things: BoardWorth[]; all: number; onAll?: () => void; rest?: { n: string; says: string }[] | null }) {

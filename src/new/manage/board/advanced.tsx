@@ -89,7 +89,7 @@ function Row({ r, up, onUp, why, onWhy, b, pg, se, facts, open, put }: { r: Adva
         <div className="flex min-h-11 items-center gap-3 pl-3.5 pr-1">
           {says ? <button type="button" data-advanced-name aria-expanded={up} onClick={onUp} className="nd-press min-h-11 min-w-0 flex-1 text-left text-row font-semibold leading-tight">{r.name}</button> : name}
           <button type="button" role="switch" aria-checked={on} aria-label={r.name} onClick={() => put(change ? change(!on) : { run: ["hidden", !on] })} className="nd-press grid min-h-11 flex-none place-items-center px-2.5">
-            <span className="origin-right scale-[.86]"><Switch on={on} /></span>
+            <span className="flex origin-right scale-[.86]"><Switch on={on} /></span>
           </button>
         </div>
         {up && says && <Said className="px-3.5 pb-3">{says}</Said>}

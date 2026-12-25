@@ -5,6 +5,7 @@
 //   await S.open(page, { BASE, seasonId, leagueId });     the page, up and still (`line`: one of a link's: pace, lineup, joining, length, waivers, questions ...)
 //   await S.part(page, "due");                            a part of the block, opened ("people": who's in)
 //   await S.pick(page, "pace", "strict");                 a way tapped; S.step(page, "size.n", -1); S.flip(page, "hidden")
+//   await S.row(page, "span.from");                       a row of Advanced, opened where it stands; what's tapped in it saves by itself: S.saved(page)
 //   await S.done(page);                                   shut, and saved: what "Saved" said (null: nothing was changed)
 //   await S.undo(page);                                   its Undo
 //   await S.person(page, "Sam");                          somebody's face in Who's in, and their sheet
@@ -34,19 +35,35 @@ async function part(page, id) {
   await page.waitForTimeout(350);
   return sheet(page);
 }
+/** A row of Advanced, at the foot of the page: `open: false` only to read it. */
+async function row(page, key, { open = true } = {}) {
+  const line = page.locator("[data-game-settings] [data-advanced-line]");
+  if ((await line.getAttribute("aria-expanded")) !== "true") await line.click();
+  const it = page.locator(`[data-advanced-row="${key}"]`);
+  await it.waitFor({ timeout: 20000 });
+  await it.scrollIntoViewIfNeeded();
+  if (open) {
+    await it.locator("button[aria-expanded]").first().click();
+    await it.locator("[data-advanced-control]").waitFor({ timeout: 10000 });
+  }
+  await page.waitForTimeout(300);
+  return it;
+}
 const lever = (page, key) => sheet(page).locator(`[data-lever="${key}"]`).first();
 const pick = (page, key, to) => lever(page, key).locator(`[data-pick="${to}"]`).click();
 /** Minus or plus, once: -1 or 1. */
 const step = (page, key, by) => lever(page, key).locator(`[data-step="${by}"]`).click();
 const flip = (page, key) => lever(page, key).click();
 
+/** What's been tapped is in: "Saved" is said. */
+const saved = (page) => page.getByText("Saved", { exact: true }).last().waitFor({ timeout: 20000 });
 const toast = (page) => page.locator("[role=status]").last();
 /** The sheet shut, and what was tapped on it in: the toast's words, or null where nothing was changed. */
 async function done(page, { saves = true } = {}) {
   await page.locator("[data-sheet-done]").last().click();
   await page.locator("[data-board-sheet]").waitFor({ state: "detached", timeout: 10000 });
   if (!saves) return null;
-  await page.getByText("Saved", { exact: true }).last().waitFor({ timeout: 20000 });
+  await saved(page);
   return "Saved";
 }
 /** The toast's Undo: it takes no tap in its first half second (it can rise where the finger already is: ui/toast.tsx). */
@@ -66,4 +83,4 @@ async function person(page, name) {
   return own;
 }
 
-module.exports = { settingsUrl, settled, open, sheet, cell, part, lever, pick, step, flip, done, undo, toast, face, person };
+module.exports = { settingsUrl, settled, open, sheet, cell, part, row, saved, lever, pick, step, flip, done, undo, toast, face, person };

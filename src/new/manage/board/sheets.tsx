@@ -6,7 +6,7 @@ import { useMemo, type ReactNode } from "react";
 import { ArrowUpDown, ChevronRight, Clock, Minus, Plus, Quote, Shield, Trophy, Tv } from "lucide-react";
 import * as C from "@/lib/game/start-gallery/index.js";
 import type { PageFacts } from "@/lib/game/start-gallery/index.js";
-import { askOf, endOf, startOf, winOf, type BoardFacts, type BoardSeason, type Spec } from "@/lib/game/game-board";
+import { askOf, endOf, startOf, winOf, type BoardAsk, type BoardFacts, type BoardSeason, type Spec } from "@/lib/game/game-board";
 import { ASK_KINDS, inWords, RARER } from "@/lib/game/game-levers";
 import { heldTo, isOpen, outWay, type BoardRun, type BoardState, type Edge, type LockState, type Open, type OutWay, type Tap } from "@/lib/game/game-taps";
 import { whyOf } from "@/lib/game/game-why";
@@ -56,6 +56,13 @@ const KIND_ART: Record<string, (b: Board) => ReactNode> = {
   chips: () => <Chips size={36} />,
 };
 
+/** What one's worth, and what that's for, where it isn't only for being right ("a spot", "to share"). */
+const Pays = ({ q, className = "", size = 22 }: { q: BoardAsk; className?: string; size?: number }) => (
+  <span className={`flex flex-none items-baseline gap-1 ${className}`}>
+    <Num size={size}>{q.worth}</Num>
+    {q.each && <span className="text-detail font-semibold text-muted-foreground">{q.each}</span>}
+  </span>
+);
 /** Every question it asks: a tap opens it, and one more under them. Where only which ones it asks can change (a game on today's settings), each has its switch, and what else this season
  *  could ask is under its own. */
 export function Questions({ b, pg, open, tap, at, onAt }: Part & { at: number | "add" | null; onAt: (to: number | "add" | null) => void }) {
@@ -89,7 +96,7 @@ export function Questions({ b, pg, open, tap, at, onAt }: Part & { at: number | 
             <>
               <span className="max-[359px]:hidden"><AnswerArt q={q} i={i} /></span>
               <span className={`min-w-0 flex-1 text-row font-semibold leading-tight ${on ? "" : "text-muted-foreground"}`}>{q.says}</span>
-              <Num size={22} className={on ? "" : "text-muted-foreground"}>{q.worth}</Num>
+              <Pays q={q} className={on ? "" : "text-muted-foreground"} />
             </>
           );
           if (!picks) return <div key={q.id} className={row}>{inside}</div>;
@@ -113,7 +120,7 @@ export function Questions({ b, pg, open, tap, at, onAt }: Part & { at: number | 
           <button key={q.id} type="button" onClick={() => onAt(i)} className={`nd-press ${row}`}>
             <AnswerArt q={q} i={i} />
             <span className="min-w-0 flex-1 text-row font-semibold leading-tight">{q.says}</span>
-            <Num size={22}>{q.worth}</Num>
+            <Pays q={q} />
             <ChevronRight className="-mr-1 size-4 flex-none text-muted-foreground" aria-hidden />
           </button>
         );
@@ -138,7 +145,7 @@ function OneQuestion({ b, pg, tap, at, onOut }: Pick<Part, "b" | "pg" | "tap"> &
       <div className="mb-2 flex items-center gap-3 rounded-[4px] bg-background/45 px-3.5 py-3">
         <AnswerArt q={q} i={at} />
         <b className="min-w-0 flex-1 text-body font-bold leading-snug">{q.says}</b>
-        <Num size={26}>{q.worth}</Num>
+        <Pays q={q} size={26} />
       </div>
       <Levers>{list.map((c) => <Lever key={c.id} s={b.spec} pg={pg} change="question" c={c} question={at} onSet={(v) => tap({ ask: [at, c.id, v] })} />)}</Levers>
       {b.spec.ask.length > 1 && <TakeOut onClick={() => (tap({ drop: at }), onOut())} />}

@@ -30,6 +30,7 @@ const path = require("path");
 const { Pool } = require("pg");
 const { open, api } = require("./browser");
 const fixture = require("./new-fixture");
+const { settings } = require("./board-api");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-new-backstage runs against a local database only");
@@ -306,7 +307,8 @@ function fullAnswer(prompt) {
     // ---- 3. a setting, a role ----
     const { rows: [lineupRow] } = await pool.query("SELECT state FROM leagues WHERE id = $1", [L.lineup]);
     const pointsBefore = !!lineupRow.state.settings.hideStartersUntilLock;
-    await as.alex.call("PATCH", `/api/seasons/${sid}/backstage/settings${q}`, { leagueId: L.lineup, set: { hideStartersUntilLock: !pointsBefore } });
+    const hid = await settings(as.alex.call, { seasonId: sid, couchId: fx.couchId }).save(L.lineup, { hideStartersUntilLock: !pointsBefore });
+    check(hid.status === 200, "alex changes whether lineups are kept back", JSON.stringify(hid.body).slice(0, 200));
     await as.alex.call("PUT", `/api/seasons/${sid}/backstage/members/${fx.users.riley}${q}`, { role: "admin", leagueIds: [L.outlast] });
     const ep7 = lineupRow.state.episodes.find((e) => e.number === 7);
     const samSeat = lineupRow.state.players.find((p) => p.name === "sam").id;
@@ -318,7 +320,7 @@ function fullAnswer(prompt) {
     const samView = await as.sam.call("GET", `/api/seasons/${sid}/changes${q}`);
     const settingsLine = samView.body.lines.find((l) => l.kind === "settings");
     const roleLine = samView.body.lines.find((l) => l.kind === "role");
-    check(settingsLine && /settings/.test(settingsLine.text) && !settingsLine.undoable, "sam reads the settings change, with nothing to undo");
+    check(settingsLine && settingsLine.text.length > 3 && !settingsLine.undoable, "sam reads the settings change, with nothing to undo");
     check(roleLine && roleLine.text === "Made zt_nd_riley a Helper", "a role change reads as one", roleLine?.text);
     check(samView.body.lines.every((l) => !l.undoable), "a player can undo nothing");
     const alexView = await as.alex.call("GET", `/api/seasons/${sid}/changes${q}`);

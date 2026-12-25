@@ -133,6 +133,9 @@ export function valueOf({ change, c }: LeverOf, w: LeverWords & { start?: string
   return typeof v === "number" ? v.toLocaleString("en-US") : v == null || c.options ? "" : String(v);
 }
 /** What a part's own picture says by itself ("3 play each episode", "Secret draft"), so it's never said again under it. */
+export const pictured = (d: Draw): readonly string[] =>
+  // A team whose best count, or that everybody on it plays for, has how many are on it in its words too.
+  d.as === "team" && d.best ? ["size.n", "size.plays", "size.each"] : d.as === "team" && !d.beside ? ["size.n", "size.each"] : (PICTURED[d.as] ?? []);
 export const PICTURED: Partial<Record<Draw["as"], readonly string[]>> = {
   team: ["size.n"], picks: ["pickmeans.each"], win: ["race.to"], due: ["lock.closes"], hearts: ["standing.lives", "coop.lives"], own: ["draft.own"], out: ["replacements.replace"], way: ["draft.order"], money: ["cap.total", "draft.budget"], again: ["repeat.repeat"],
   captain: ["captain.times"], masks: ["traitors.count"], bounty: ["bounty.points"], right: ["parlay.times", "ticket.max"], start: ["handicap.points"], spread: ["spread.of"], pair: ["slots.slots"], keep: ["keepers.each"],
@@ -142,6 +145,8 @@ export const PICTURED: Partial<Record<Draw["as"], readonly string[]>> = {
 export function leversOf(cat: C, id: CellId | "people", s: Spec, pg: PageFacts, rarer = false): LeverOf[] {
   // A sport's lineup is its places: how many play is theirs to say, not a number of its own.
   const placed = Array.isArray(s.count?.slots) && s.count.slots.length > 0;
+  // A clock, and what happens to somebody who's away, are for a draft with turns: any other has nobody to wait for.
+  const turns = (s.get?.order ?? "snake") === "snake";
   return OPENS[id].changes.flatMap((change) => {
     const def = cat.changeById(change) as unknown as { on?: (s: Spec, pg: PageFacts) => boolean } | null;
     let on = false;
@@ -154,7 +159,7 @@ export function leversOf(cat: C, id: CellId | "people", s: Spec, pg: PageFacts, 
     if (!on || (change === "waivers" && !pg.sport)) return [];
     return cat
       .controlsFor(s, change, pg)
-      .filter((k) => RARER.has(`${change}.${k.id}`) === rarer && !["moments", "stats"].includes(k.kind as string) && (MINE[id]?.(change, k.id, s) ?? true) && !(change === "waivers" && k.id === "feel") && !(placed && change === "size" && k.id !== "each"))
+      .filter((k) => RARER.has(`${change}.${k.id}`) === rarer && !["moments", "stats"].includes(k.kind as string) && (MINE[id]?.(change, k.id, s) ?? true) && !(change === "waivers" && k.id === "feel") && !(placed && change === "size" && k.id !== "each") && !(change === "room" && k.id !== "opens" && !turns))
       .map((c) => ({ change, c }));
   });
 }

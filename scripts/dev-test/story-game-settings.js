@@ -9,8 +9,8 @@
 //   game-menu           a game's page, its ⋯ menu open (the way into a game's settings from the game)
 //   settings-game       one game's settings, opened from the game's ⋯ menu (Round 4; skipped before it)
 //   list-game           one game's settings, opened from Backstage's list (Round 4)
-//   line-pace           the same, How moves lock opened (Round 4)
-//   line-lineup         Weekly Lineup's settings, Who scores each week opened (Round 4)
+//   line-pace           Weekly Lineup's settings, When it's due opened
+//   line-lineup         the same, Your team opened
 //   riley-game          Weekly Lineup's settings as riley, a Game admin (Round 4)
 // Round 4 is the app's since B4 (2026-11-19); its before frames were shot when it was behind ?settings=r4.
 // For each it keeps <id>.jpg (the first view), <id>.full.jpg, <id>.txt, and prints OVERLAP lines (words over words: overlaps.js).
@@ -96,8 +96,8 @@ async function main() {
       { id: "game-menu", who: "alex", go: `/show/${S}/game/${fx.leagues.lineup}${Q}`, ready: "[data-game-page]", tap: "[data-game-title] [data-game-menu-open]", wait: '[role="dialog"]' },
       { id: "settings-game", who: "alex", go: `/show/${S}/game/${fx.leagues.lineup}${Q}`, ready: "[data-game-page]", tap: ["[data-game-title] [data-game-menu-open]", "[data-game-menu] :text-is(\"Game settings\")"], wait: "[data-game-settings]" },
       { id: "list-game", who: "alex", go: `/show/${S}/backstage/settings${Q}`, ready: "[data-settings-list]", tap: `[data-settings-row="${fx.leagues.outlast}"]`, wait: "[data-game-settings]" },
-      { id: "line-pace", who: "alex", go: `/show/${S}/backstage/settings${Q}`, ready: "[data-settings-list]", tap: [`[data-settings-row="${fx.leagues.lineup}"]`, '[data-setting-line="pace"] button'], wait: '[data-settings="pace"]' },
-      { id: "line-lineup", who: "alex", go: `/show/${S}/backstage/settings${Q}`, ready: "[data-settings-list]", tap: [`[data-settings-row="${fx.leagues.lineup}"]`, '[data-setting-line="lineup"] button'], wait: '[data-settings="lineup"]' },
+      { id: "line-pace", who: "alex", go: `/show/${S}/backstage/settings${Q}`, ready: "[data-settings-list]", tap: [`[data-settings-row="${fx.leagues.lineup}"]`, '[data-game-settings] [data-cell="due"]'], wait: '[data-board-sheet="due"]' },
+      { id: "line-lineup", who: "alex", go: `/show/${S}/backstage/settings${Q}`, ready: "[data-settings-list]", tap: [`[data-settings-row="${fx.leagues.lineup}"]`, '[data-game-settings] [data-cell="team"]'], wait: '[data-board-sheet="team"]' },
       { id: "riley-game", who: "riley", go: `/show/${S}/backstage/settings${Q}`, ready: "[data-settings-list]", tap: `[data-settings-row="${fx.leagues.lineup}"]`, wait: "[data-game-settings]" },
     ]);
     await fixture.down(pool);

@@ -42,8 +42,8 @@ export interface BoardFacts {
   /** Where on the line a game in stages turns, once that's known to them. */
   turns?: number | null;
   points?: BoardPoints | null;
-  /** Everything a sport's game pays for, for whoever can't change it. */
-  table?: { n: string; says: string }[] | null;
+  /** Everything a sport's game pays for; or each stat it's won by, and whether the least of it wins. For whoever can't change it. */
+  table?: { n: string; says: string; least?: true }[] | null;
   /** The categories a sport's game is won by ("HR", "SB"). */
   stats?: string[] | null;
   /** The day a sport's waivers go through ("Wed"). */
@@ -256,7 +256,7 @@ const SHORT: [RegExp, string][] = [
 const askSays = (q: any): string => SHORT.reduce((t, [was, now]) => t.replace(was, now), String(q.ask ?? ""));
 const worthOf = (q: any): string => (typeof q.odds === "number" ? `×${q.odds}` : q.odds === "pool" ? "Pot" : q.wager !== undefined ? "×2" : `+${q.points ?? 1}`);
 /** One of a game's questions, as its settings say it. */
-export const askOf = (q: Spec): BoardAsk => ({ id: String(q.id), says: askSays(q), answer: String(q.answer ?? "person"), line: typeof q.line === "number" ? q.line : null, worth: worthOf(q), each: q.answer === "order" ? "a spot" : null });
+export const askOf = (q: Spec): BoardAsk => ({ id: String(q.id), says: askSays(q), answer: String(q.answer ?? "person"), line: typeof q.line === "number" ? q.line : null, worth: worthOf(q), each: q.answer === "order" ? "a spot" : q.share === "split" ? "to share" : null });
 export const asksOf = (s: Spec): BoardAsk[] => ((s.ask ?? []) as any[]).filter((q) => q.answer !== "ticket").map(askOf);
 
 /** How many are on the block itself, of a long sheet. */

@@ -40,6 +40,8 @@ const { Pool } = require("pg");
 const Ways = require("./game-ways");
 const { api, open } = require("./browser");
 const fixture = require("./new-fixture");
+const { settings } = require("./board-api");
+const P = require("./board-page");
 const S = require("../../src/lib/game/state-logic.js");
 const jiti = require("jiti")(__filename, {
   alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db"), "next/server": path.join(__dirname, "next-after-stub.js") },
@@ -76,7 +78,8 @@ function check(ok, label, detail) {
     const couch = fx.couchId;
     const { syncSeasonLeagues } = jiti("../../src/lib/server/season-decisions.ts");
     const stateOf = async (id) => (await pool.query("SELECT state FROM leagues WHERE id = $1", [id])).rows[0].state;
-    const settingsOf = async (who, leagueId) => ((await as[who].call("GET", `/api/seasons/${sid}/backstage/settings?couch=${couch}`)).body.games ?? []).find((x) => x.leagueId === leagueId) ?? null;
+    const board = (who) => settings(as[who].call, { seasonId: sid, couchId: couch });
+    const settingsOf = async (who, leagueId) => (await board(who).read(leagueId)).body;
     const gameIn = async (who, leagueId) => ((await as[who].call("GET", `/api/seasons/${sid}/games?couch=${couch}`)).body.games ?? []).find((x) => x.leagueId === leagueId) ?? null;
     const late = (st, pid) => st.players.find((p) => p.id === pid)?.lateJoin ?? null;
     const boot = async (n) => {
@@ -96,8 +99,8 @@ function check(ok, label, detail) {
     check(r.body.runs?.exclusive === "live", "  and live for a game whose castaways are one team's each", r.body.runs ?? r.status);
     r = await as.alex.call("POST", `/api/seasons/${sid}/start?couch=${couch}`, { game: "weeklyLineup", tell: false, pace: "whenever" });
     check(r.status === 400, "a pace that isn't one is refused", r.body);
-    r = await as.alex.call("PATCH", `/api/seasons/${sid}/backstage/settings?couch=${couch}`, { leagueId: fx.leagues.lineup, pace: "own" });
-    check(r.status === 400, "a running live game can't be turned to its own pace (chosen when a game starts)", r.body);
+    r = await board("alex").save(fx.leagues.lineup, { pace: "own" });
+    check(r.status === 409, "a running live game can't be turned to its own pace (chosen when a game starts)", r.body);
     r = await as.alex.call("POST", `/api/seasons/${sid}/start?couch=${couch}`, { game: "weeklyLineup", tell: false, pace: "own", bots: 1 });
     const G = r.body.leagueId;
     check(r.status === 200 && !!G, "alex starts a Weekly Lineup at its own pace, from Episode 6, with a computer player", r.body);
@@ -116,7 +119,7 @@ function check(ok, label, detail) {
     const bot = st.players.find((p) => p.automated)?.id;
     check(st.settings.ownPace === true && st.settings.startedTogether === true && S.GhostLogic.pace(st) === "own", "it's at its own pace, made before it aired", { ownPace: st.settings.ownPace, startedTogether: st.settings.startedTogether });
     check(st.players.every((p) => !p.lateJoin) && st.players.filter((p) => !p.disabled).length === 4, "  made as a live game: four seats, none a late joiner yet", st.players.map((p) => [p.name, p.lateJoin ?? null]));
-    check((await settingsOf("alex", G))?.pace?.mode === "own", "  Game settings reads own pace", await settingsOf("alex", G).then((x) => x?.pace));
+    check((await settingsOf("alex", G))?.run?.pace === "own", "  its settings read own pace", await settingsOf("alex", G).then((x) => x?.run));
     r = await as.alex.call("GET", `/api/seasons/${sid}/changes?couch=${couch}`);
     check(JSON.stringify(r.body).includes("at their own pace"), "  Recent changes says it started at their own pace", r.status);
     r = await as.riley.call("GET", `/api/seasons/${sid}/draft?couch=${couch}`);
@@ -201,8 +204,10 @@ function check(ok, label, detail) {
     const rowFor = async (who, id) => ((await as[who].call("GET", `/api/couches/${couch}/games`)).body.games ?? []).find((x) => x.leagueId === id) ?? null;
     let row = await rowFor(LATE, X);
     check(!!row && row.mode === "open" && row.ownPace === true && row.shared === false && row.draftStarted === false, `  before its draft: anyone on the couch can join (${LATE}'s row)`, row && { mode: row.mode, ownPace: row.ownPace, shared: row.shared, draftStarted: row.draftStarted });
-    let set = await settingsOf("alex", X);
-    check(set?.joining?.fixed === true && set.joining.mode === "open", "  Game settings: who can join is the game's own rule (fixed), open for now", set?.joining ?? null);
+    // Who can come in, as its settings have it: said, and nothing there to change it.
+    const comingIn = async () => { const g = await settingsOf("alex", X); return { says: g?.spec?.extras?.join, open: !!g?.open?.["join.join"] }; };
+    let set = await comingIn();
+    check(set.says === "open" && !set.open, "  its settings: who can come in is the game's own rule, anybody for now", set);
     const xo = await as.riley.call("GET", `/api/couches/${couch}/games/${X}`);
     r = await as.riley.call("POST", `/api/couches/${couch}/games/${X}`, { action: "join", start: xo.body.starts?.live ?? xo.body.start ?? null });
     check(r.status === 200, "  riley joins before the draft", r.body);
@@ -212,8 +217,8 @@ function check(ok, label, detail) {
     check(!!row && row.mode === "locked" && row.draftStarted === true && row.lockedDown === false, `  the draft has started: nobody new (${LATE}'s row)`, row && { mode: row.mode, draftStarted: row.draftStarted });
     r = await as[LATE].call("POST", `/api/couches/${couch}/games/${X}`, { action: "join", start: null });
     check(r.status >= 400, `  ${LATE}'s join is refused`, { status: r.status, body: r.body });
-    set = await settingsOf("alex", X);
-    check(set?.joining?.fixed === true && set.joining.mode === "locked" && set.draftStarted === true, "  Game settings: nobody new, still the game's own rule", set && { joining: set.joining, draftStarted: set.draftStarted });
+    set = await comingIn();
+    check(set.says === "locked" && !set.open, "  its settings: nobody new, still the game's own rule", set);
 
     // ---------- screens ----------
     if (shots) {
@@ -255,15 +260,11 @@ function check(ok, label, detail) {
         check(/Together$/.test(said.trim()) && !/Your own pace/.test(said), "  Together chosen: its line says so", said);
         await shot(a.page, "wizard-together");
         await a.page.keyboard.press("Escape");
-        await a.page.goto(`${a.BASE}/show/${sid}/backstage/settings`);
-        await a.page.locator(`[data-settings-row="${G}"]`).click();
-        const row = a.page.locator('[data-setting-line="pace"]').first();
-        await row.waitFor();
-        await row.scrollIntoViewIfNeeded();
-        said = ((await row.textContent()) || "").split(String.fromCharCode(160)).join(" ");
-        check(/At your own pace/.test(said) && /moves lock as you each watch/.test(said) && /Chosen when the game started/.test(said), "Manage this game: at your own pace, moves lock as you each watch, chosen when the game started", said);
+        await P.open(a.page, { BASE: a.BASE, seasonId: sid, leagueId: G });
+        said = await P.cell(a.page, "due").innerText();
+        await P.part(a.page, "due");
+        check(/Before you watch/.test(said) && (await a.page.locator('[data-board-sheet] [data-lever="pace"]').count()) === 0, "its settings: due before you watch, chosen when the game started, so there's no other way to put it", said);
         await shot(a.page, "settings-own-pace");
-        check(/later for anyone who hasn.t watched it|still open to anyone who hasn.t watched it/.test((await a.page.locator("body").textContent()) || ""), "  its lock row says a move stays open for whoever hasn't watched");
         // Tonight and the game's own page, with Episode 7's results in and alex still to reveal it (as it looks on a season still airing).
         await a.page.goto(`${a.BASE}/show/${sid}/tonight`);
         await a.page.waitForLoadState("networkidle").catch(() => {});
@@ -300,13 +301,10 @@ function check(ok, label, detail) {
         check(wide2 <= 0, "  nothing wider than the screen", wide2);
         await shot(a.page, "wizard-own-teams-own-pace");
         await a.page.keyboard.press("Escape");
-        // Game settings: Who can join for the Outlast is said, not offered.
-        await a.page.goto(`${a.BASE}/show/${sid}/backstage/settings`);
-        const fixed = a.page.locator("[data-join-fixed]").first();
-        await fixed.waitFor();
-        await fixed.scrollIntoViewIfNeeded();
-        said = ((await fixed.textContent()) || "").replace(/\s+/g, " ");
-        check((await fixed.getAttribute("data-join-fixed")) === "locked" && /Nobody new/.test(said) && /Since the draft started/.test(said) && /play at their own pace/.test(said), "Game settings: Who can join says nobody new and why, nothing to choose", said);
+        // Its settings: who can join the Outlast is said, not offered.
+        await P.open(a.page, { BASE: a.BASE, seasonId: sid, leagueId: X });
+        said = await a.page.locator("[data-join-words]").innerText().catch(() => "");
+        check(/Nobody new/.test(said) && (await a.page.locator('[data-cell="people"]').count()) === 0, "its settings: nobody new, and nothing to choose", said);
         await shot(a.page, "settings-who-can-join-fixed");
         check(!errors.length, "no page errors", errors);
         // sam, who turned up after the draft started: the Outlast's row on the Games tab.

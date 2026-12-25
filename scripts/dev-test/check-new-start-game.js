@@ -22,7 +22,7 @@
 //     changes by whoever ran it, not by anyone else; gone for good after 30 days).
 //   In a real browser at --width (390 by default): the Games tab's Start a game (B1's gallery: Outlast's square, who Start tells,
 //   Start, its page, its table), Home's ?start=1 (Pick the show, then a sport's TV listing in the gallery),
-//   a talk show's gallery from the Games tab, Make it a game's Done view, the game's Manage this game's Stop this game: Archive (Undo) and
+//   a talk show's gallery from the Games tab, Make it a game's Done view, the foot of the game's settings: Put it away (Undo) and
 //   Delete (hold) (Backstage › Game settings' Archive or delete a game until settings Round 3a; each game stops from its own page now), Recent
 //   changes' restore, ?page=break's Start a game. Nothing wider than the screen; no page errors.
 //
@@ -392,7 +392,7 @@ function lateNight(shows) {
       await shot("start-series");
       await page.keyboard.press("Escape");
 
-      // The game's Manage this game (settings Round 3a): Stop this game: archive (Undo), delete (hold), restore from Recent changes.
+      // The foot of the game's settings: archive (Undo), delete (hold), restore from Recent changes.
       // One game's page asks no "which game": each action is that game's.
       await page.goto(`${BASE}/show/${sid}/backstage?page=game-settings&game=${started[0].id}`, { waitUntil: "load" });
       const end = page.locator(`[data-game-settings="${started[0].id}"] [data-end-games]`);

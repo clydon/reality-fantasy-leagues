@@ -118,7 +118,7 @@ function Picks({ d, fixed }: { d: Of<"picks">; fixed: boolean }) {
 export function AnswerArt({ q, i }: { q: Pick<BoardAsk, "answer" | "line">; i: number }) {
   const [a, b] = [useSome(i * 2 + 1), useSome(i * 2 + 2)];
   return (
-    <span className="flex w-[52px] flex-none gap-[3px]">
+    <span className="flex w-[52px] flex-none justify-center gap-[3px]">
       {q.answer === "yesNo" ? (
         ["Y", "N"].map((x) => <b key={x} className="type-caption grid size-[24px] place-items-center rounded-[2px] bg-foreground/[.16] text-row leading-none">{x}</b>)
       ) : ["number", "overUnder", "choice", "chips", "split"].includes(q.answer) ? (

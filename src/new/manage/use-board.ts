@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { backstage, boardKey, gameAdmin, useGameBoard, type GameBoard } from "../data";
+import { lastOfEach } from "@/lib/game/game-taps";
 import { failWords } from "../ui/busy";
 import { toast } from "../ui/toast";
 import { makeSaver } from "./saving";
@@ -66,7 +67,8 @@ export function useBoard(seasonId: string, couchId: string, leagueId: string) {
     };
   }, [saver, client]);
   const saving = useSyncExternalStore(saver.listen, saver.now, saver.now);
-  const b = useMemo(() => (q.data ? (saving.waiting.reduce((x, e) => e.to(x) as GameBoard, q.data) as GameBoard) : undefined), [q.data, saving.waiting]);
+  // (As the server makes it: only the last tap on each thing.)
+  const b = useMemo(() => (q.data ? (lastOfEach(saving.waiting, (e) => e.t).reduce((x, e) => e.to(x) as GameBoard, q.data) as GameBoard) : undefined), [q.data, saving.waiting]);
   return { q, b, saver, failed: saving.failed, after, undo };
 }
 export type BoardOf = ReturnType<typeof useBoard>;

@@ -47,6 +47,23 @@ export interface BoardState {
   offered: Spec[];
 }
 
+const plain = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+/** What a tap is on ("size.n", "span.to", "out"), and what it puts it to. Null for one that's no single setting (something put in or taken out, one of a question's own). It's what somebody's
+ *  phone sent, so it reads anything. */
+export function tapOn(t: Tap): [key: string, to: unknown] | null {
+  if ("set" in t) return Array.isArray(t.set) ? [`${t.set[0]}.${t.set[1]}`, t.set[2]] : null;
+  if ("out" in t) return ["out", t.out];
+  if ("asked" in t) return ["asked", t.asked];
+  if ("span" in t) return !plain(t.span) ? null : "to" in t.span ? ["span.to", t.span.to] : ["span.from", t.span.from];
+  if ("run" in t) return Array.isArray(t.run) ? [t.run[0] === "lock" ? "byhand" : t.run[0], t.run[1]] : null;
+  return null;
+}
+/** Of a sheet's taps, the ones that say where it ends: the last on each setting, and each that isn't one, in their order. Three, two, three is three, whatever two would have done on the way. */
+export const lastOfEach = <T>(xs: readonly T[], tap: (x: T) => Tap): T[] => {
+  const on = xs.map((x) => tapOn(tap(x))?.[0] ?? null);
+  return xs.filter((_, i) => on[i] === null || on.lastIndexOf(on[i]) === i);
+};
+
 /** To what each thing can be changed now: the catalogue's own reach (`true`), or held to this (what a running game can take). `false`: not this one, though "*" says anything. */
 export type Open = Readonly<Record<string, boolean | Held>>;
 export interface Held {
@@ -113,4 +130,3 @@ export function tapped(cat: C, was: BoardState, tap: Tap, pg: PageFacts): BoardS
   const fits = JSON.stringify(cat.fitToLimits(was.spec, pg).spec) === JSON.stringify(was.spec);
   return { ...was, spec: fits ? cat.fitToLimits(next, pg).spec : next };
 }
-export const allTapped = (cat: C, was: BoardState, taps: readonly Tap[], pg: PageFacts): BoardState => taps.reduce((b, t) => tapped(cat, b, t, pg), was);

@@ -10,8 +10,9 @@ const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
 const { cellsOf, fewOf, mostOf, packed, saidOf, kindOf, winOf } = jiti("../src/lib/game/game-board.ts");
 const { SET_NAMES, withSet } = jiti("../src/lib/game/board-points.ts");
-const { SAY, OPENS, EXTRAS, ASK_KINDS, RUN, PICTURED, RARER, advancedOf, opensIn, canChange, extrasOf, leverKey, leversOf, sayOf, optionOf, usualOf, valueOf } = jiti("../src/lib/game/game-levers.ts");
-const { heldTo, isOpen, outWay, tapped, allTapped } = jiti("../src/lib/game/game-taps.ts");
+const { SAY, OPENS, EXTRAS, ASK_KINDS, RUN, PICTURED, RARER, advancedOf, opensIn, canChange, extrasOf, leverKey, leversOf, sayOf, optionOf, pictured, usualOf, valueOf } = jiti("../src/lib/game/game-levers.ts");
+const { whyOf, whyPart } = jiti("../src/lib/game/game-why.ts");
+const { heldTo, isOpen, lastOfEach, outWay, tapOn, tapped } = jiti("../src/lib/game/game-taps.ts");
 const { statPoints } = jiti("../src/lib/sports/points-glance.ts");
 const C = require("../src/lib/game/start-gallery/index.js");
 const SP = require("../src/lib/game/start-gallery/sports.js");
@@ -181,7 +182,7 @@ test("a part has its arrow when something in it can change, and only then", () =
 });
 
 const run = { pace: "live", lock: { says: "Episode 8", state: "auto", aired: false, late: true }, hidden: false };
-const base = (id, ...taps) => allTapped(C, { spec: kept(C.baseSpec(C.baseById(id), { from: 1, to: null }, pg)), run, offered: [] }, taps, pg);
+const base = (id, ...taps) => taps.reduce((b, t) => tapped(C, b, t, pg), { spec: kept(C.baseSpec(C.baseById(id), { from: 1, to: null }, pg)), run, offered: [] });
 test("a tap does to a game what the catalogue does", () => {
   const league = base("h2h");
   assert.equal(tapped(C, league, { set: ["size", "n", 2] }, pg).spec.count.start, 2);
@@ -315,6 +316,53 @@ test("what a picture says already isn’t said again: each is a control there is
   const best = base("bestball");
   assert.equal(sayOf("size", { id: "n", label: "" }, words, best.spec), "How many count");
   assert.equal(sayOf("size", { id: "n", label: "" }, words, base("h2h").spec), "Play");
+});
+
+test("nor is how many are on a team, where its own words have it", () => {
+  const said = (id) => pictured(cellsOf(base(id).spec, SHOW, facts)[0].draw);
+  assert.deepEqual(said("outlast"), ["size.n", "size.each"], "“2 on your team”");
+  assert.deepEqual(said("bestball"), ["size.n", "size.plays", "size.each"], "“3 best count”, of so many");
+  assert.deepEqual(said("h2h"), ["size.n"], "“3 play each episode”, and how many that’s of is said under it");
+});
+
+// ---------- what each thing does, in words (game-why.ts) ----------
+
+const wordsIn = (f) => (f.sport ? { part: "week", parts: "weeks", group: null, start: "kickoff" } : words);
+test("every part of every kind of game says what it is, once it's asked", () => {
+  for (const [id, s, se, f, page] of games)
+    for (const part of [...cellsOf(s, se, f).map((c) => c.id), "people"]) {
+      const list = leversOf(C, part, s, page);
+      const said = [whyPart(part, { spec: s, run, facts: f, words: wordsIn(f) }), ...list.map((x) => whyOf(leverKey(x), x.c.value ?? x.c.def, wordsIn(f), s))].filter(Boolean);
+      assert.ok(said.length, `${id}, ${part}: nothing behind its question mark`);
+      for (const t of said) assert.ok(!/[{}]|undefined|null/.test(t) && !/\ban? (?=[aeiou]pisode)/.test(t.replace(/\ban episode/g, "")), `${id}, ${part}: ${t}`);
+    }
+});
+test("and so does everything in it, whatever it's put to", () => {
+  // (Which way out counts is the sheet's own pictures; each thing's points are the Scoring page's; the rarer ones say theirs in Advanced, where they can be changed.)
+  const elsewhere = ["replacements.replace", "shows.points", "stats.points", "shakeup.kinds", "waivers.feel"];
+  for (const [key, [, options]] of Object.entries(SAY)) {
+    if (RARER.has(key) || key.startsWith("question.") || elsewhere.includes(key)) continue;
+    // One with a number can be any number.
+    const isNumber = !options || Object.keys(options).every((k) => /^\d+$|^none$|^total$|^half$/.test(k));
+    for (const v of [...Object.keys(options ?? {}), ...(isNumber ? ["7"] : [])]) assert.ok(whyOf(key, v, words), `${key} at ${v}: nothing says what it does`);
+  }
+});
+test("lasting longest, and the first out scores most, aren't said the same", () => {
+  assert.match(whyOf("what.by", "place", words, base("outlast").spec), /each time somebody goes home before them/);
+  assert.match(whyOf("what.by", "place", words, base("reverse").spec), /sooner/);
+});
+
+// ---------- which taps count ----------
+
+test("of a sheet's taps the last on each thing counts, and whatever's put in or taken out, in its order", () => {
+  const n = (v) => ({ set: ["size", "n", v] });
+  const kept = (...taps) => lastOfEach(taps, (t) => t);
+  assert.deepEqual(kept(n(2), n(3)), [n(3)]);
+  assert.deepEqual(kept({ out: "none" }, n(2), { out: "always" }, { span: { to: 5 } }, { span: { from: 2 } }, { span: { to: null } }), [n(2), { out: "always" }, { span: { from: 2 } }, { span: { to: null } }]);
+  assert.deepEqual(kept({ put: "captain" }, { take: ["captain"] }, { put: "captain" }), [{ put: "captain" }, { take: ["captain"] }, { put: "captain" }]);
+  assert.deepEqual(kept({ run: ["lock", "locked"] }, { run: ["pace", "strict"] }, { run: ["lock", "auto"] }), [{ run: ["pace", "strict"] }, { run: ["lock", "auto"] }]);
+  // Whatever a phone sends is read, and none of it is anything.
+  for (const t of [{ set: "size" }, { span: null }, { span: 4 }, { run: null }, {}, { ask: [0, "points", 9] }]) assert.equal(tapOn(t), null, JSON.stringify(t));
 });
 
 test("what a part opens is what this game has", () => {

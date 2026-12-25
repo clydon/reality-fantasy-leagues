@@ -172,6 +172,7 @@ if (SPORT) process.env.SPORTS_TAPE_URL ||= `http://127.0.0.1:${opt("tape", ST.PO
 const Ways = require("./game-ways");
 const Tab = require("./league-tab");
 const E2E = require("./e2e-create");
+const Board = require("./board-page");
 const ARCH = ["live", "behind", "binge", "forgets"];
 
 let H_ = null;
@@ -1193,42 +1194,23 @@ async function makeGame(r) {
   if (SPORT && !MATCHUP && S().endEpisode(st)) r.season.episodeCount = S().endEpisode(st);
   log(`made ${r.leagueId}: pace ${r.made.pace}, ${r.made.players.length} seat(s)`);
 }
-/** Manage this game › Replacing people who leave: When Merged starts (its first episode refills everyone who's out), then Fine-tune:
- *  one optional add/drop, free agency off, the fallback pick off: the couch's real Survivor 51 Outlast (round e3o). */
+/** A game's settings, as its ⋯ opens them (`line`: a link's: "waivers" is its week and how strict it is). */
+const settingsPage = (r, p, line) => Board.open(p, { BASE, seasonId: r.season.seasonId, leagueId: r.leagueId, line });
+/** Its settings › Somebody's out › At the merge (its first episode refills everyone who's out, with one optional add/drop): the couch's real Survivor 51 Outlast (round e3o). */
 async function mergeInBackstage(r, p, dir) {
-  await p.goto(`${BASE}/show/${r.season.seasonId}/backstage/settings`, { waitUntil: "domcontentloaded" });
-  await p.addStyleTag({ content: "nextjs-portal{display:none!important}" }).catch(() => {});
-  await p.locator(`[data-settings-row="${r.leagueId}"]`).waitFor({ timeout: 60000 });
-  await p.locator(`[data-settings-row="${r.leagueId}"]`).click();
-  await p.locator(`[data-game-settings="${r.leagueId}"]`).waitFor({ timeout: 20000 });
-  await p.locator('[data-setting-line="waivers"] button').first().click();
-  const wait = () => p.waitForTimeout(1500);
-  const merged = p.locator('[data-start="merged"]').first();
-  await merged.waitFor({ timeout: 20000 });
+  await settingsPage(r, p);
+  await Board.part(p, "out");
   await E2E.shot(p, path.join(dir, "3-replacing-before.jpg"), { whole: true }).catch(() => {});
-  await merged.click();
-  await wait();
-  await p.locator("[data-waiver-rule] [data-fine]").click();
-  const body = p.locator("[data-waiver-rule] [data-fine-body]");
-  await body.waitFor({ timeout: 10000 });
-  const swaps = body.locator("div", { has: p.getByText(/^Optional (add\/drops|swaps) each$/) }).last();
-  for (let i = 0; i < 4 && (S().WaiverLogic.waivers(await stateOf(r.leagueId)).windows.swaps || 0) < 1; i++) (await swaps.locator('button[aria-label="More"]').click(), await wait());
-  for (let i = 0; i < 4 && (S().WaiverLogic.waivers(await stateOf(r.leagueId)).windows.swaps || 0) > 1; i++) (await swaps.locator('button[aria-label="Fewer"]').click(), await wait());
-  const toggleOff = async (title) => {
-    const t = body.locator("button[aria-pressed]", { hasText: title }).first();
-    if (!(await t.count())) return;
-    if ((await t.getAttribute("aria-pressed")) === "true") (await t.click(), await wait());
-  };
-  await toggleOff("Free agency");
-  await toggleOff("Fallback pick");
+  await Board.pick(p, "out", "refill");
+  await Board.done(p);
   await E2E.shot(p, path.join(dir, "3-replacing-at-the-merge.jpg"), { whole: true });
   const st = await stateOf(r.leagueId);
   const W = S().WaiverLogic;
   const w = W.waivers(st);
   const at = W.startsAt(st);
   const as = `from ${at ? `${at.phase} (Ep ${at.at ?? "?"})` : "the start"}, replace ${w.replace}, ${w.windows.swaps} add/drop, free agency ${w.freeAgency ? "on" : "off"}, fallback ${w.autoFill ? "on" : "off"}`;
-  r.steps.push(`Manage this game › Replacing people who leave › When Merged starts › Fine-tune: ${as}`);
-  if (!at || w.windows.swaps !== 1 || w.freeAgency || w.autoFill) r.problems.push(`Manage this game didn't set the merge refill as the couch's (${as})`);
+  r.steps.push(`Its settings › Somebody's out › At the merge: ${as}`);
+  if (!at || w.windows.swaps !== 1 || w.freeAgency || w.autoFill) r.problems.push(`Its settings didn't set the merge refill as the couch's (${as})`);
 }
 /** The merge window's claims by habit (the Fan and the Drive-by; the playing seat's are the browser's, the Forgetter lets it pass): each
  *  seat once it has seen the window's episode, through the claim route: a refill for each of its people gone (the free castaway it
@@ -1271,15 +1253,10 @@ async function finaleCallOpensLate(r) {
   if (out.status !== 0 || !ask.includes("winner opens last 1")) r.problems.push(`The finale call couldn't be set to open late: ${said.split("\n").slice(-1)[0]}`);
   r.steps.push(`The finale call: "Who wins?" opens once you've seen the episode before the finale (finale-winner-only.js; Start a game doesn't offer it: BACKLOG 326) › asks ${ask.join(", ")}`);
 }
-/** Backstage › Game settings › Replacing people who leave › Fine-tune › Fallback pick off (round e3m's case: nothing fills a spot
+/** Its settings › Replacements › Fine-tune › Fallback pick off (round e3m's case: nothing fills a spot
  *  nobody claims, as in the couch's real Weekly Start/Bench). */
 async function noFillInBackstage(r, p, dir) {
-  await p.goto(`${BASE}/show/${r.season.seasonId}/backstage/settings`, { waitUntil: "domcontentloaded" });
-  await p.addStyleTag({ content: "nextjs-portal{display:none!important}" }).catch(() => {});
-  await p.locator(`[data-settings-row="${r.leagueId}"]`).waitFor({ timeout: 60000 });
-  await p.locator(`[data-settings-row="${r.leagueId}"]`).click();
-  await p.locator(`[data-game-settings="${r.leagueId}"]`).waitFor({ timeout: 20000 });
-  await p.locator('[data-setting-line="waivers"] button').first().click();
+  await settingsPage(r, p, "waivers");
   await p.locator("[data-waiver-rule] [data-fine]").waitFor({ timeout: 20000 });
   await p.locator("[data-waiver-rule] [data-fine]").click();
   const body = p.locator("[data-waiver-rule] [data-fine-body]");
@@ -1303,24 +1280,18 @@ async function noFillInBackstage(r, p, dir) {
   const W = S().WaiverLogic;
   const w = W.waivers(st);
   const as = `windows ${w.windows.schedule} ${w.windows.every} with ${w.windows.swaps} swaps, free agency ${w.freeAgency ? "on" : "off"}, fallback ${w.autoFill ? "on" : "off"}`;
-  r.steps.push(`Manage this game › Replacing people who leave › Fine-tune: ${as}`);
+  r.steps.push(`Its settings › Replacements › Fine-tune: ${as}`);
   if (w.autoFill || w.freeAgency || w.windows.schedule !== "every" || !(w.windows.swaps > 0)) r.problems.push(`Backstage didn't set the couch's waivers (${as}): the no-claim case can't run as designed`);
 }
 
-/** Backstage › Game settings › How moves lock › Late moves: None (everything locks when it airs). */
+/** Its settings › When it's due › When it airs. */
 async function strictInBackstage(r, p, dir) {
-  // Games you run (Backstage's address) › the game's row › Manage this game.
-  await p.goto(`${BASE}/show/${r.season.seasonId}/backstage/settings`, { waitUntil: "domcontentloaded" });
-  await p.addStyleTag({ content: "nextjs-portal{display:none!important}" }).catch(() => {});
-  await p.locator(`[data-settings-row="${r.leagueId}"]`).waitFor({ timeout: 60000 });
-  await p.locator(`[data-settings-row="${r.leagueId}"]`).click();
-  await p.locator(`[data-game-settings="${r.leagueId}"]`).waitFor({ timeout: 20000 });
-  await p.locator('[data-setting-line="pace"] button').first().click();
-  await p.locator('[data-settings-choice="late-none"]').waitFor({ timeout: 10000 });
-  await p.locator('[data-settings-choice="late-none"]').click();
-  await p.waitForTimeout(1500);
+  await settingsPage(r, p);
+  await Board.part(p, "due");
+  await Board.pick(p, "pace", "strict");
+  await Board.done(p);
   await E2E.shot(p, path.join(dir, "3-strict.jpg"));
-  r.steps.push("Manage this game › How moves lock › Late moves: None");
+  r.steps.push("Its settings › When it's due › When it airs");
 }
 
 const stateOf = async (id) => (await one("SELECT state FROM leagues WHERE id = $1", [id])).state;

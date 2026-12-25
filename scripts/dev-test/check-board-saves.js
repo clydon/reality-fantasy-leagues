@@ -5,7 +5,8 @@
 // Needs a dev server and a world up: game-types-world.js's (`--state=mid --pools --predict --pairwise`; its zt_nd_ people) or sports-cats-world.js's. For every game and everything the server
 // says is open on it, to each value it can be put to (`--each`: how many of a long list):
 //   what the phone draws the moment it's tapped (game-taps.ts) is what the server answers, part for part; nobody's points or place in what's been played moves; it's one line in Recent
-//   changes in plain words; and Undo puts the stored game back exactly.
+//   changes in plain words; and Undo puts the stored game back exactly: its settings and everything that's people's (their lineups, a week of replacements that's on, and what they've asked for in
+//   it, which is private: written here for one seat, and gone at the end). Tapped back in the same sheet, it's as if nobody had touched it.
 // A show's named scorings the same, by the Scoring page's own save: what's drawn for one as it's tried is what the page says once it's on it, and its Undo puts the game back.
 // Then what isn't allowed: anything not open, by whoever runs it; anything but the lock, by whoever helps; anything at all by a player, by somebody watching, on a frozen game, on somebody
 // else's batch or one that's been undone. Two taps where the second can't be: neither is kept. A sheet sent three times is one line and one Undo; put back where it was, none.
@@ -24,7 +25,7 @@ const C = require("../../src/lib/game/start-gallery/index.js");
 const StateLogic = require("../../src/lib/game/state-logic.js");
 const { cellsOf, fewOf, mostOf } = jiti("../../src/lib/game/game-board.ts");
 const { SET_NAMES, withSet } = jiti("../../src/lib/game/board-points.ts");
-const { tapped } = jiti("../../src/lib/game/game-taps.ts");
+const { outWay, tapped } = jiti("../../src/lib/game/game-taps.ts");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-board-saves runs against a local database only");
@@ -80,7 +81,24 @@ const range = (g, change, control) => { const r = C.reachOf(g.spec, change, cont
 /** What the block says of a game, part for part. */
 const block = (g) => cellsOf(g.spec, g.season, { ...g.facts, strict: g.run.pace === "strict" }).map((c) => [c.id, c.name, c.draw]);
 
-const locks = (s) => s.episodes.map((e) => [!!e.lineupsLocked, !!e.openPastAir]);
+/** What a tap has to put back: the settings, the locks, and what's people's. (When a week closes is the clock's to say, and it's read afresh.) */
+const theirs = (s, claims) => ({
+  settings: s.settings,
+  episodes: s.episodes.map(({ id, lineups, captains, picks, lineupsLocked, openPastAir }) => ({ id, lineups, captains, picks, lineupsLocked: !!lineupsLocked, openPastAir: !!openPastAir })),
+  weeks: (s.midSeason?.waivers?.periods ?? []).map(({ processAt: _p, closesAt: _c, ...p }) => p),
+  teams: s.castaways.map((c) => [c.id, c.ownerIds, c.status]),
+  claims,
+});
+/** The tap that puts a thing back where it is on this read; null where nothing does. */
+function tapBack(g, key) {
+  if (key === "pace" || key === "hidden") return { run: [key, g.run[key]] };
+  if (key === "byhand") return { run: ["lock", g.run.lock.state] };
+  if (key === "out") return outWay(g.spec) === "windows" ? null : { out: outWay(g.spec) };
+  if (key.startsWith("span.")) return { span: { [key.slice(5)]: g.spec.span?.[key.slice(5)] ?? (key === "span.to" ? null : 1) } };
+  if (key === "asked") return { asked: g.spec.ask.map((q) => q.id) };
+  const [change, control] = key.split(".");
+  return { set: [change, control, C.controlsFor(g.spec, change, C.pageFacts(g.page, {})).find((c) => c.id === control)?.value] };
+}
 /** Everybody's points and place in what's been played, as the stored game has it. */
 function tableOf(state) {
   const s = StateLogic.migrateLeagueState(structuredClone(state));
@@ -97,11 +115,13 @@ async function main() {
   const list = gamesOf(world, show ? "alex" : "ann").filter((g) => !only.length || only.includes(g.id));
   const pool = new Pool({ connectionString: DB });
   const stored = async (id) => (await pool.query("SELECT state FROM leagues WHERE id = $1", [id])).rows[0].state;
+  const claims = async (id) => (await pool.query("SELECT period_id, player_id, pairs FROM waiver_claims WHERE league_id = $1 ORDER BY 1, 2", [id])).rows;
+  const all = async (id) => theirs(await stored(id), await claims(id));
   const lines = async (batch) => (await pool.query("SELECT text, undone_at FROM league_changes WHERE batch = $1", [batch])).rows;
   const couchOf = async (g) => (show ? world.couchId : world.games[g.id].couchId);
   const callers = new Map();
   const as = async (user, g) => {
-    if (!callers.has(user)) callers.set(user, (await api({ user, pass: PASS, keep: true })).call);
+    if (!callers.has(user)) callers.set(user, (await api({ user, pass: PASS, keep: true, headers: { connection: "close" } })).call);
     return settings(callers.get(user), { seasonId: g.seasonId, couchId: await couchOf(g) });
   };
   try {
@@ -109,8 +129,13 @@ async function main() {
       const runs = await as(g.user, g);
       const first = (await runs.read(g.leagueId)).body;
       if (!first.spec) { check(false, `${g.id}: its settings`, JSON.stringify(first)); continue; }
+      // Somebody's asked for somebody, where a week's on: what they've asked for has to be there after.
+      const week = (await stored(g.leagueId)).midSeason?.waivers?.periods?.at(-1);
+      const seat = first.people.at(-1)?.id;
+      if (week && week.phase !== "closed" && seat) await pool.query("INSERT INTO waiver_claims (league_id, period_id, player_id, pairs, updated_by) VALUES ($1, $2, $3, '[{\"addId\":\"zt\",\"dropId\":\"zt\"}]'::jsonb, 'zt-check') ON CONFLICT DO NOTHING", [g.leagueId, week.id, seat]);
       const was = await stored(g.leagueId);
       const table = tableOf(was);
+      const before = await all(g.leagueId);
       const taps = tapsFor(first);
       let done = 0;
       for (const t of taps) {
@@ -136,9 +161,19 @@ async function main() {
         check(said.length > 0 && said.every((l) => l.text === said[0].text) && said[0].text.length > 3 && said[0].text !== "Settings" && !/undefined|null|\[object|NaN/.test(said[0].text), `${what}: how it's said`, said.map((l) => l.text).join(" | "));
         const back = await runs.undo(batch);
         check(back.status === 200, `${what}: Undo`, `${back.status} ${JSON.stringify(back.body)}`);
-        const after = await stored(g.leagueId);
-        check(same(was.settings, after.settings) && same(locks(was), locks(after)), `${what}: Undo doesn't put it back`, [...differ(was.settings, after.settings), ...differ(locks(was), locks(after))].join(" | "));
+        const after = await all(g.leagueId);
+        check(same(before, after), `${what}: Undo doesn't put it back`, differ(before, after).join(" | "));
+        // There and back, in one sheet: nothing's said, and nobody's lost anything.
+        const again = tapBack(first, t.key);
+        if (!again) continue;
+        const sheet = crypto.randomUUID();
+        await runs.tap(g.leagueId, [t.tap], sheet);
+        const home = await runs.tap(g.leagueId, [again], sheet);
+        check(home.status === 200 && home.body.batch === null && !(await lines(sheet)).length, `${what}, and back: something's said`, `${home.status} ${JSON.stringify(home.body.batch ?? home.body.error)}`);
+        const round = await all(g.leagueId);
+        check(same(before, round), `${what}, and back in the same sheet: it isn't as it was`, differ(before, round).join(" | "));
       }
+      await pool.query("DELETE FROM waiver_claims WHERE league_id = $1 AND updated_by = 'zt-check'", [g.leagueId]);
       if (first.open.points) await scorings(g, first, callers.get(g.user), runs, stored);
       console.log(`${g.id.padEnd(5)} ${first.name}: ${taps.length} taps on ${Object.keys(first.open).length} open, ${done} changed something and undone`);
       // What isn't open: whichever way it's asked for.

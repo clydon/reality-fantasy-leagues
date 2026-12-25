@@ -80,8 +80,7 @@ async function frame(page, id) {
       await frame(b.page, "after-sheet-final");
       for (const [id, s] of [["before-settings", { seasonId: regular.seasonId, leagueId: before.leagueId }], ["after-settings", { seasonId: w.seasonId, leagueId: after.leagueId }]]) {
         await b.page.goto(`${b.BASE}/show/${s.seasonId}/backstage/settings?page=game-settings&game=${s.leagueId}&line=length`, { waitUntil: "networkidle", timeout: 90000 });
-        await b.page.locator('[data-settings="span"]').first().waitFor({ timeout: 45000 });
-        await b.page.locator('[data-settings="span"]').first().evaluate((e) => e.scrollIntoView({ block: "center" }));
+        await b.page.locator('[data-board-sheet="season"]').waitFor({ timeout: 45000 });
         await frame(b.page, id);
       }
       if (b.errors.length) console.log(`ERRORS: ${b.errors.slice(0, 3).join(" | ")}`);
