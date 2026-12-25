@@ -857,7 +857,9 @@ export function createFieldPlayer(root, opts = {}) {
         }
         if (o.poss) {
           const arrow = `<svg width="11" height="12" viewBox="0 0 9 10" aria-hidden="true"><path d="${o.left ? "M9 0L0 5l9 5z" : "M0 0l9 5-9 5z"}" fill="currentColor"/></svg>`;
-          return `<div class="fp-o" style="transform:translate(${clamp(o.x, 4, W - 4)}px,3px) translate(${o.left ? "-1px" : "calc(-100% + 1px)"},0) scale(${1 + o.pop * 0.35});transform-origin:${o.left ? "left" : "right"} top"><span class="fp-poss ${o.pop > 0 ? "popping" : ""}" data-fp-poss="${esc(o.side.abbr)}" style="background:${look[o.side.id].fill};color:${look[o.side.id].ink}">${o.left ? arrow : ""}${esc(o.side.abbr)}${o.left ? "" : arrow}</span></div>`;
+          // Behind the ball, but at a side's own goal line, where the end of the field (and Replay, in its corner) has that place.
+          const after = o.left ? o.x + 52 <= W - 34 : o.x < 52;
+          return `<div class="fp-o" style="transform:translate(${clamp(o.x, 4, W - 4)}px,3px) translate(${after ? "-1px" : "calc(-100% + 1px)"},0) scale(${1 + o.pop * 0.35});transform-origin:${after ? "left" : "right"} top"><span class="fp-poss ${o.pop > 0 ? "popping" : ""}" data-fp-poss="${esc(o.side.abbr)}" style="background:${look[o.side.id].fill};color:${look[o.side.id].ink}">${o.left ? arrow : ""}${esc(o.side.abbr)}${o.left ? "" : arrow}</span></div>`;
         }
         if (o.walkTag) return `<div class="fp-o" style="transform:translate(${clamp(o.x, 30, W - 30)}px,${o.y}px) translate(-50%,-50%);opacity:${o.o}"><span class="fp-wyds" data-fp-walk>${esc(o.text)}</span></div>`;
         if (o.anchor) return `<div class="fp-o" style="transform:translate(${o.x + (o.slide ?? 0)}px,${o.y}px) translate(${o.anchor === "left" ? "0" : "-100%"},0);opacity:${o.o}"><span class="${o.cls}">${esc(o.text)}</span></div>`;
