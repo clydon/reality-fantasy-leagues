@@ -42,7 +42,7 @@ const Gone = ({ icon: Icon, children }: { icon: LucideIcon; children: string }) 
 /** Asked before it's done, in the sheet's place. */
 export function JustThisGameAsk({ couchId, userId, d, onBack, onDone }: { couchId: string; userId: string; d: JustGames; onBack: () => void; onDone: () => void }) {
   const after = useAfterJustGames(couchId, userId);
-  const { name, keeps, others } = d;
+  const { name, keeps, past, others } = d;
   const more = keeps.length - NAMED;
   return (
     <div data-just-this-game-ask={name}>
@@ -55,6 +55,7 @@ export function JustThisGameAsk({ couchId, userId, d, onBack, onDone }: { couchI
           </li>
         ))}
         {more > 1 && <li className="flex min-h-[46px] items-center border-t border-border px-3.5 text-row text-muted-foreground">And {more} more</li>}
+        {past > 0 && <li data-past={past} className="flex min-h-[46px] items-center border-t border-border px-3.5 text-row text-muted-foreground">And {past === 1 ? "one they’ve finished" : `${past} they’ve finished`}</li>}
       </ul>
       <h3 className="type-head mb-2 mt-5">And stops seeing</h3>
       <ul data-stops className="rounded-[4px] bg-background">
