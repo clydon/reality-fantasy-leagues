@@ -8634,7 +8634,7 @@ class WaiverLogic {
   // the same for everyone), so the words tell nobody a result.
   static doneProblem(state, playerId){
     if(KnockoutLogic.isOut(state, playerId)) return 'You’re out of this game';
-    return MatchupLogic.isOut(state, playerId) ? 'Out of the playoffs: no more pickups' : null;
+    return MatchupLogic.isOut(state, playerId) ? (AsYouGoLogic.kind(state) ? 'Out of the playoffs' : 'Out of the playoffs: no more pickups') : null;
   }
   // A window opens on its own after episode n of the league's own season: every episode, or every
   // `every`. Not when it would allow nothing (no swaps, and replacements don't wait for windows).
