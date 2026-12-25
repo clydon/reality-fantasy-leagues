@@ -168,7 +168,7 @@ export function UsTab({ show, others, drafts, extras }: { show: ShowData; /** Th
   // Everything two of us are in, finished ones too: an episode back, a game that's over since was still on.
   const everyOne = [...mine, ...others.filter((g) => !g.stageOf && !g.archived && !mine.some((m) => m.leagueId === g.leagueId))];
   const doors = [
-    ...(seen !== null && table.some((g) => g.plays.episodes.includes(seen)) ? [{ key: "went", label: `How ${epName(show.words, seen, "short")} went`, onOpen: () => went.showWith({ n: String(seen) }) }] : []),
+    ...(seen !== null && table.some((g) => g.plays.episodes.includes(seen)) ? [{ key: "went", label: unbroken(`How ${epName(show.words, seen, "short")} went`), onOpen: () => went.showWith({ n: String(seen) }) }] : []),
     { key: "season", label: "All season", onOpen: () => season.show() },
   ];
   const alone = (own.length > 0 || friends.length > 0) && (
