@@ -62,8 +62,6 @@ const cut = (page) =>
       if (r.width < 2 || r.height < 2 || r.top > innerHeight || r.bottom < 0 || getComputedStyle(e).visibility === "hidden") continue;
       if (e.closest("[class*='overflow-x-auto'], [class*='snap-x'], [aria-hidden=true], [inert]")) continue;
       const text = e.children.length ? "" : e.textContent.trim();
-      // (Under Watch Episode 4, for anybody behind with a move after it: too long for 390 beside I've seen it, and Home's own to shorten.)
-      if (/^Your results open after, then \d+ moves?$/.test(text)) continue;
       if (text && getComputedStyle(e).overflowX !== "visible" && e.scrollWidth > e.clientWidth + 1) out.push(`cut: "${text}"`);
       if (text && (r.right > innerWidth + 1 || r.left < -1)) out.push(`past the edge: "${text}"`);
     }
