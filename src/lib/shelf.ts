@@ -27,6 +27,13 @@ export const startsLine = (premiere: string | null) => (premiere ? `Starts ${MON
 export const onShelves = <T extends { shelf?: Shelf | null }>(list: T[]): { key: Shelf; title: string; shows: T[] }[] =>
   SHELVES.map((s) => ({ ...s, shows: list.filter((x) => x.shelf === s.key) })).filter((s) => s.shows.length);
 
+/** The wall for somebody a friend has asked what they watch: what their couch watches first, whatever shelf it's on or none (it's what the friend is asking about),
+ *  then the rest on theirs. */
+export const wallOf = <T extends { seasonId: string; shelf?: Shelf | null }>(list: T[], ours: ReadonlySet<string> = new Set()): { key: Shelf | "ours"; title: string; shows: T[] }[] => {
+  const couchs = list.filter((x) => ours.has(x.seasonId));
+  return [...(couchs.length ? [{ key: "ours" as const, title: "What your couch watches", shows: couchs }] : []), ...onShelves(list.filter((x) => !ours.has(x.seasonId)))];
+};
+
 /** What the couch watches that I don't, for Add a show: shows alone. A team's season or one game is no show to anybody, and the couch's teams have a list
  *  of their own under these (five football fields called "Packers, 2026 season", 2026-12-24). */
 export const couchsShows = <T extends { seasonId: string; show: { kind: string } }>(all: readonly T[], mine: { has: (id: string) => boolean }, watching: (id: string) => readonly unknown[]): T[] =>

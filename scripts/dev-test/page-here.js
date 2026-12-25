@@ -135,7 +135,7 @@ const ENTRY = `
   const way = globalThis.__WAY;
   const OUTSIDE = [
     [/^\\/signin$/, () => <SignInScreen way={way} next={null} error={null} forgot={false} />],
-    [/^\\/start\\/(\\d)$/, (m) => <StartScreen key={m[1]} step={Number(m[1])} way={way} asked={false} error={null} />],
+    [/^\\/start\\/(\\d)$/, (m, q) => <StartScreen key={m[1]} step={Number(m[1])} way={way} asked={m[1] === "1" && q.has("asked") && !!way?.me?.approved} error={null} />],
     [/^\\/join\\/([A-Za-z0-9]+)$/, (m, q) => <Join key={m[1]} code={m[1]} q={q} />],
     [/^\\/about$/, () => <About />],
     [/^\\/terms$/, () => <Terms />],
