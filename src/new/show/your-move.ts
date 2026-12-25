@@ -8,7 +8,7 @@ import { andList } from "@/lib/game/modules";
 import { surname } from "@/lib/sports/matchup-game";
 import { lineupDueLine, lineupDueTitle } from "@/lib/sports/lineup-words";
 import type { MovesTab } from "./moves";
-import { placesIn, placesLeft, whenOf } from "./replace/turn";
+import { beatWords, placesIn, placesLeft, placesWaiting, whenOf } from "./replace/turn";
 
 // Your move in a game, as the Games tab's card under the game's name says it (the user, 2026-10-31: option D of the "Your moves
 // on Games" canvas): what you've set or what's due, and one tap to it. The most pressing of a game's moves wins: anything due
@@ -122,21 +122,23 @@ export function movesOf(g: GameView, o: MoveContext): YourMove[] {
   }
 
   // Somebody of yours is out: pick someone new, there and then (docs/design-round/replacements-spec.md). Then who came in, till the next one's results; and
-  // if you'd forgotten, that it was the app that picked.
+  // if you'd forgotten, that it was the app that picked; or, where a friend goes first, who you've picked and by when you'll know.
   const w = o.waivers;
   const turn = w?.asYouGo ? w.turn : null;
   if (turn) {
-    const left = placesLeft(turn), made = placesIn(turn);
+    const left = placesLeft(turn), made = placesIn(turn), waits = placesWaiting(turn);
     const when = whenOf(turn, { episode: o.episode, ep: o.episode, names: o.names });
     const base = { kind: "waivers" as const, empty: 0, go: { pick: true as const } };
     if (left.length)
       found.push({ ...base, title: `Replace ${names(left.map((p) => p.out.name))}`, line: when.by.replace(/^b/, "B"), faces: left.map((p) => p.out.id), out: left.map((p) => p.out.id), action: "Pick", due: true });
+    else if (waits.length)
+      found.push({ ...base, title: `You picked ${names(waits.map((p) => p.asked!.name))} for ${names(waits.map((p) => p.out.name))}`, line: when.knows ? `You’ll know by ${when.knows}` : "", faces: waits.map((p) => p.asked!.id), out: [], action: "Change", due: false });
     // (Once they've started watching, only what they didn't choose is news.)
     else if (made.length && (turn.open || made.some((p) => p.how === "app")))
       found.push({
         ...base,
         title: `${names(made.map((p) => p.now!.name))}${made.length > 1 ? " are" : "’s"} in for ${names(made.map((p) => p.out.name))}`,
-        line: made.some((p) => p.how === "app") ? "The app’s pick" : `Change it until ${when.until}`,
+        line: made.length === 1 && made[0].beat ? beatWords(made[0].beat) : made.some((p) => p.how === "app") ? "The app’s pick" : `Change it until ${when.until}`,
         faces: made.map((p) => p.now!.id),
         out: [],
         action: turn.open ? "Change" : "See",

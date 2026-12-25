@@ -1,10 +1,12 @@
-// Dev-only test bank: somebody's out, pick someone new, in games that replace as you go (docs/design-round/replacements-build.md, slice 2), through the app's own
-// routes and pages as a made-up couch: what each of them is told and when, that a tap is saved and changes nothing that's been played, and what's refused.
+// Dev-only test bank: somebody's out, pick someone new, in games that replace as you go (docs/design-round/replacements-build.md), through the app's own routes
+// and pages as a made-up couch: what each of them is told and when, that a tap is saved and changes nothing that's been played, and what's refused. And where
+// teams are one of a kind, that a friend who goes first is waited for, what's picked meanwhile is nobody else's to know, and it's told once when it's settled.
 //
-//   BASE=http://127.0.0.1:3158 AUTH_DATABASE_URL=<that server's database> node scripts/dev-test/check-replace.js [--api] [--keep] [--shots=<folder>] [--width=412]
+//   BASE=http://127.0.0.1:3158 AUTH_DATABASE_URL=<that server's database> node scripts/dev-test/check-replace.js [--api] [--only=one] [--keep] [--shots=<folder>] [--width=412]
 //
-// Needs a server on that database: `node scripts/dev-test/page-here.js --db=<database> --port=3158` is enough. Brings replace-fixture.js up itself (three times: live before Episode 8
-// airs, after it, and with swaps) and takes it down after unless --keep. --api: the routes alone, no browser. Prints each check; exits 1 if any fail.
+// Needs a server on that database: `node scripts/dev-test/page-here.js --db=<database> --port=3158` is enough. Brings replace-fixture.js up itself (several times: before
+// the next episode airs, after it, with swaps, with two places) and takes it down after unless --keep. --api: the routes alone, no browser. --only=one: only the
+// one-of-a-kind game's. Prints each check; exits 1 if any fail.
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
@@ -43,9 +45,15 @@ async function main() {
       changes: async (g) => (await get(`/api/seasons/${g.seasonId}/changes?couch=${couch}`)).lines,
       undo: (g, batch) => who.call("POST", `/api/seasons/${g.seasonId}/changes/${batch}/undo?couch=${couch}`, {}),
       post: (path, body) => who.call("POST", path, body),
+      bell: async () => ((await get("/api/me/notifications")).notes ?? []).filter((n) => /in for|stays on/.test(n.title)).map((n) => [n.title, n.body]),
     };
   };
   try {
+    await oneOfAKind(pool, says);
+    if (args.includes("--only=one")) {
+      if (!args.includes("--api")) await turnPages(await F.up(pool, []));
+      return;
+    }
     // ---- live, the day before Episode 8 ----
     let m = await F.up(pool, []);
     const { live, own, couch } = m;
@@ -155,15 +163,166 @@ async function main() {
     check("no more till it comes round", r.status === 409 && /used your swaps/.test(r.body.error), r);
 
     if (!args.includes("--api")) {
+      await turnPages(await F.up(pool, []));
       await pages(await F.up(pool, []));
       await swapPages(await F.up(pool, ["--swaps"]));
     }
   } finally {
     if (!args.includes("--keep")) await F.down(pool);
     await pool.end();
+    console.log(failed ? `\n${failed} failed` : "\nAll good");
+    process.exitCode = failed ? 1 : 0;
   }
-  console.log(failed ? `\n${failed} failed` : "\nAll good");
-  process.exit(failed ? 1 : 0);
+}
+
+/** One-of-a-kind teams, live: Rose and Mo have both lost somebody, and Rose goes first. */
+async function oneOfAKind(pool, says) {
+  const at = async (up) => {
+    const m = await F.up(pool, up);
+    return { one: m.one, people: (await people(["sam", "rose", "mo", "kim"])).map((x) => says(x, m, m.couch)) };
+  };
+  const names = (xs) => xs.map((x) => x?.name ?? null);
+  let { one, people: [sam, rose, mo, kim] } = await at([]);
+  let t = await mo.turn(one);
+  check("one of a kind: the place to fill, and who goes before him", t?.open && same(t.places.map((p) => [p.out.name, p.now, p.asked, names(p.first)]), [["Rob", null, null, ["Rose"]]]) && !!t.knows && t.knows < t.until, t?.places);
+  check("only whoever's nobody's to pick from", same(names(t.free).sort(), ["Kilby", "Linnea", "Mike", "Ori"]), names(t.free));
+  let r = await rose.turn(one);
+  check("whoever goes first has nobody to wait for", same(r?.places.map((p) => [p.out.name, names(p.first)]), [["Patt", []]]), r?.places);
+  check("who each gets if they forget: the best one's hers, his is the best after that", t.ifNot && r.ifNot && t.ifNot !== r.ifNot && r.ifNot === r.free[0].id, [r.ifNot, t.ifNot]);
+  check("somebody a night behind is told none of it", (await kim.turn(one)) === null && same((await kim.list(one)).body.list, []));
+  const mike = await mo.pick(one, { drop: c("Rob"), add: c("Kilby") });
+  t = await mo.turn(one);
+  check("a tap is kept, and it isn't his yet: who he picked, and the best one left if she takes them", mike.status === 200 && t.places[0].asked?.name === "Kilby" && t.places[0].now === null && t.instead?.who.name !== "Kilby" && !t.instead.chosen, [mike, t.places, t.instead]);
+  check("nothing's due of him any more", !(await mo.moves()).some((x) => x.leagueId === one.leagueId));
+  const row = async () => (await pool.query("SELECT state, (SELECT count(*)::int FROM waiver_claims w WHERE w.league_id = l.id) AS kept FROM leagues l WHERE id = $1", [one.leagueId])).rows[0];
+  let s = await row();
+  check("the league says he's picked, never who", s.kept === 1 && same(s.state.midSeason.queue.in, { [F.pid("Mo")]: { out: [c("Rob")], swaps: 0 } }) && !JSON.stringify(s.state.midSeason).includes(c("Kilby")), s.state.midSeason);
+  check("nor does anything Rose is told", !/asked":\{/.test(JSON.stringify(await rose.turn(one))) && !(await rose.list(one)).body.list.length);
+  let l = (await sam.list(one)).body.list.map((x) => [x.whose.name, x.now, x.asked && x.asked.first?.name]);
+  check("whoever runs it sees that he has, and who he's waiting for", same(l, [["Rose", null, null], ["Mo", null, "Rose"]]), l);
+  r = await sam.pick(one, { playerId: F.pid("Mo"), drop: c("Rob"), add: c("Mike") });
+  check("and can't pick over him", r.status === 409 && /Mo has picked already/.test(r.body.error), r);
+  t = (await sam.list(one, `&player=${F.pid("Mo")}`)).body.turn;
+  check("nor read who it was", !t?.places.length && !JSON.stringify(t ?? {}).includes('"asked":{'), t?.places);
+  await mo.pick(one, { drop: c("Rob"), add: null });
+  check("taken back, it's his to fill again, and due", (await mo.turn(one)).places[0].asked === null && (await mo.moves()).some((x) => x.leagueId === one.leagueId) && (await row()).kept === 0);
+  await Promise.all([mo.pick(one, { drop: c("Rob"), add: c("Linnea") }), mo.pick(one, { drop: c("Rob"), add: c("Kilby") })]);
+  s = await row();
+  check("two taps at once are one pick", s.kept === 1 && (await mo.turn(one)).places.length === 1);
+  await mo.pick(one, { drop: c("Rob"), add: c("Kilby"), ifNot: c("Ori") });
+  t = await mo.turn(one);
+  check("who he'd have instead, said", t.places[0].asked.name === "Kilby" && t.instead.who.name === "Ori" && t.instead.chosen, [t.places, t.instead]);
+  r = await rose.pick(one, { drop: c("Patt"), add: c("Kilby") });
+  check("whoever goes first has them there and then", r.status === 200 && (await rose.turn(one)).places[0].now?.name === "Kilby", r);
+  t = await mo.turn(one);
+  check("and he's settled in the same breath: who he'd have instead, and why", t.places[0].now?.name === "Ori" && same(t.places[0].beat, { who: "Kilby", by: "Rose" }) && (await row()).kept === 0, t.places);
+  await new Promise((ok) => setTimeout(ok, 1500));
+  check("told once, and only him", same((await mo.bell()).map((x) => x[0]), ["Ori’s in for Rob"]) && /^Rose picked Kilby first/.test((await mo.bell())[0]?.[1] ?? "") && !(await rose.bell()).length && !(await sam.bell()).length, [await mo.bell(), await rose.bell()]);
+  l = (await rose.list(one)).body.list;
+  check("the list says who wanted whom", same(names(l.find((x) => x.whose.name === "Rose").wanted), ["Mo"]) && same(l.find((x) => x.whose.name === "Mo").beat, { who: "Kilby", by: "Rose" }), l);
+  r = await mo.pick(one, { drop: c("Rob"), add: c("Kilby") });
+  check("somebody of hers can't be his", r.status === 409 && /Rose just picked Kilby/.test(r.body.error), r);
+  r = await mo.pick(one, { drop: c("Rob"), add: c("Linnea") });
+  check("but anybody still free can, at once", r.status === 200 && (await mo.turn(one)).places[0].now?.name === "Linnea", r);
+  await rose.pick(one, { drop: c("Patt"), add: null });
+  check("given back, they're free again, and she's first again", (await mo.turn(one)).free.some((f) => f.name === "Kilby") && same(names((await rose.turn(one)).places[0].first), []));
+
+  // Two of his out, so he's the one behind: his first, then hers, then his second.
+  ({ one, people: [sam, rose, mo] } = await at(["--two"]));
+  t = await mo.turn(one);
+  check("two places: everybody's first goes before anybody's second", same(t.places.map((p) => [p.out.name, names(p.first)]), [["Rob", []], ["Devin", ["Rose"]]]), t.places);
+  await mo.pick(one, { drop: c("Rob"), add: c("Kilby") });
+  await mo.pick(one, { drop: c("Devin"), add: c("Ori"), ifNot: c("Mike") });
+  t = await mo.turn(one);
+  check("so the first is his at once, and the second waits for her", same(t.places.map((p) => [p.out.name, p.now?.name ?? null, p.asked?.name ?? null]), [["Rob", "Kilby", null], ["Devin", null, "Ori"]]) && t.instead?.who.name === "Mike", [t.places, t.instead]);
+  await rose.pick(one, { drop: c("Patt"), add: c("Ori") });
+  t = await mo.turn(one);
+  check("and is settled as she picks", same(names(t.places.map((p) => p.now)), ["Kilby", "Mike"]), t.places.map((p) => [p.out.name, p.now?.name]));
+
+  // A day before the next one: whoever goes first has had their chance.
+  ({ one, people: [sam, rose, mo] } = await at(["--airs-in=20"]));
+  t = await mo.turn(one);
+  check("the day before, nobody waits any more", same(names(t.places[0].first), []) && t.knows === null, [t.places, t.knows]);
+  await mo.pick(one, { drop: c("Rob"), add: c("Kilby") });
+  check("so it's his at once", (await mo.turn(one)).places[0].now?.name === "Kilby");
+  ({ one, people: [sam, rose, mo] } = await at(["--airs-in=-2"]));
+  const [a, b] = [await rose.turn(one), await mo.turn(one)];
+  check("nobody picked, and the next one's on: the best one's hers, the next his, and it says the app did", a.places[0].now && b.places[0].now && a.places[0].now.id !== b.places[0].now.id && a.places[0].how === "app" && b.places[0].how === "app" && a.places[0].now.points >= b.places[0].now.points, [a.places, b.places]);
+  check("and nobody had a push for it", !(await rose.bell()).length && !(await mo.bell()).length);
+
+  // A swap goes after everybody's empty places.
+  ({ one, people: [sam, rose, mo] } = await at(["--swaps"]));
+  t = await sam.turn(one);
+  check("a swap goes after whoever needs somebody", same(names(t.swaps.first).sort(), ["Mo", "Rose"]), t.swaps);
+  await sam.pick(one, { drop: c("Carter"), add: c("Kilby") });
+  t = await sam.turn(one);
+  check("so it's kept, and who'd stay", t.places[0].swap && t.places[0].asked?.name === "Kilby" && t.places[0].out.name === "Carter" && t.swaps.left === 0, t.places);
+  await rose.pick(one, { drop: c("Patt"), add: c("Kilby") });
+  await mo.pick(one, { drop: c("Rob"), add: c("Ori") });
+  t = await sam.turn(one);
+  check("somebody had them first: he stays, and it says why", !t.places.length && same(t.stayed.map((x) => [x.out.name, x.beat]), [["Carter", { who: "Kilby", by: "Rose" }]]) && t.team.some((f) => f.name === "Carter") && t.swaps.left === 1, [t.places, t.stayed]);
+  await new Promise((ok) => setTimeout(ok, 1500));
+  check("told once", same((await sam.bell()).map((x) => x[0]), ["Carter stays on your team"]), await sam.bell());
+}
+
+/** The same through the screens: two faces with a word each where the place was, the second one changed, and what he's told. */
+async function turnPages(m) {
+  const S = `/show/${m.one.seasonId}`, G = `${S}/game/${m.one.leagueId}`;
+  if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
+  const as = async (user) => {
+    const b = await open({ user, pass: F.PASSWORD, width: W, height: 760, motion: "reduce" });
+    const p = b.page;
+    return {
+      b, p,
+      go: async (h) => {
+        await p.goto(new URL(h, process.env.BASE || "http://localhost:3000").href, { waitUntil: "load", timeout: 60000 });
+        await b.quiet().catch(() => {});
+      },
+      shot: async (n) => SHOTS && (await p.waitForTimeout(500), p.screenshot({ path: path.join(SHOTS, `${W}-one-${n}.png`) })),
+      text: async (sel) => (await p.locator(sel).first().innerText().catch(() => "(none)")).replace(/\s+/g, " "),
+      seen: (sel, ms = 15000) => p.waitForSelector(sel, { timeout: ms }).then(() => true, () => false),
+    };
+  };
+  const SHEET = "[role=dialog]:has([data-pick-someone])";
+  const mo = await as("zt_rpmo"), rose = await as("zt_rprose");
+  await mo.go(G);
+  await mo.p.click('[data-turn="open"] [data-replace]');
+  check("before he picks, nothing's said of anybody going first", (await mo.seen("[data-pick-someone]")) && !/Rose/.test(await mo.text(SHEET)) && !(await mo.p.locator(`${SHEET} [data-goes-first]`).count()), await mo.text(SHEET));
+  await mo.p.click('[data-pick-someone] [data-pick="Kilby"]');
+  check("picked, and not his yet: two faces, a word each, and hers on the corner", (await mo.seen('[data-pick-someone="waits"]')) && /YOU PICKED KILBY FOR ROB/i.test(await mo.text(SHEET)) && /Your pick/.test(await mo.text('[data-half="pick"]')) && /If not/.test(await mo.text('[data-half="if-not"]')) && (await mo.p.locator('[data-half="pick"] [data-goes-first="Rose"]').count()) === 1, await mo.text(SHEET));
+  check("and by when he'll know", /You’ll know by \w+/.test(await mo.text("[data-knows]")), await mo.text("[data-knows]"));
+  await mo.shot("waits");
+  await mo.p.click('[data-half="if-not"]');
+  check("a tap on the second makes the faces his choice for that one, and never the one he's picked", /IF NOT KILBY/i.test(await mo.text(SHEET)) && !(await mo.p.locator('[data-free] [data-pick="Kilby"]').count()));
+  await mo.p.click('[data-free] [data-pick="Linnea"]');
+  check("one tap, and it's changed", /Linnea/.test(await mo.text('[data-half="if-not"]')) && /Kilby/.test(await mo.text('[data-half="pick"]')), await mo.text(SHEET));
+  await mo.shot("if-not");
+  await mo.p.click('[data-half="pick"]');
+  check("and back", (await mo.p.locator('[data-free] [data-pick="Kilby"][aria-pressed="true"]').count()) === 1);
+  await mo.p.click("[data-pick-done]");
+  check("the game's page says who he's picked and by when he'll know", (await mo.seen('[data-turn="waits"]')) && /You picked Kilby for Rob You’ll know by/.test(await mo.text("[data-turn]")), await mo.text("[data-turn]"));
+  await mo.shot("game-waits");
+  await mo.go(`${S}/games`);
+  check("and the Games tab asks nothing more of him", !/Replace/.test(await mo.text("[data-strip]")), await mo.text("[data-strip]"));
+  await rose.go(G);
+  await rose.p.click('[data-turn="open"] [data-replace]');
+  await rose.seen("[data-pick-someone]");
+  check("Rose isn't told he's waiting", !/Mo\b/.test(await rose.text(SHEET)), await rose.text(SHEET));
+  await rose.p.click('[data-pick-someone] [data-pick="Kilby"]');
+  check("hers there and then", (await rose.seen('[data-pick-someone="in"]')) && /KILBY’S IN FOR PATT/i.test(await rose.text(SHEET)), await rose.text(SHEET));
+  await rose.p.click("[data-pick-done]");
+  await rose.p.waitForTimeout(1200);
+  await mo.go(G);
+  check("he's told who came in, and why", (await mo.seen('[data-turn="in"]')) && /Linnea’s in for Rob Rose picked Kilby first/.test(await mo.text("[data-turn]")), await mo.text("[data-turn]"));
+  await mo.shot("game-told");
+  await mo.go(`${G}?page=replacements`);
+  await mo.p.click('[data-came-in="Mo"] [data-came-in-open]');
+  check("and it's in the list", /Rose picked first Kilby/.test(await mo.text('[data-came-in="Mo"]')), await mo.text('[data-came-in="Mo"]'));
+  await mo.shot("list");
+  for (const [n, x] of [["Mo", mo], ["Rose", rose]]) {
+    check(`${n}'s pages broke nothing`, !x.b.errors.length, x.b.errors.slice(0, 3));
+    await x.b.close();
+  }
 }
 
 /** The same through the screens: the reveal's last slide, the game's page, a friend's, on a phone. */

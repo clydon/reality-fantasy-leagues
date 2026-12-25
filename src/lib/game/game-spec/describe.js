@@ -18,7 +18,7 @@
 //
 // Pure CommonJS, like ./schema.js.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS on purpose, see ./schema.js */
-const { LINE_GAME, CARD_OUT_HOURS, PRESET_LABELS, NAMES, fullSpec, countKind, presetOf, sameValue, own, spanStart, spanEnd, spanEndPhase, playsAs, callsAsk, finaleIn, draftQuestions, asYouGo, swapsAsYouGo, betsFit, poolParts, poolWays, budgetParts, keepParts, seatPeople, knockoutParts, answerParts, livesQuestion, matchupParts, categoryParts, squaresParts, ordinalWord, questionsGame, poolByPoints, teamParts, handicapParts, stageOn, ON_CHANGE, nextStageAts, fallsTo, stageSide, mainCount, stageAlongside, stageSeason, seasonKey, sameSeason, isPlayers, isBeat, waiverOwnOf, waiverMoves, weekParts, momentsPick, bankOf, oddsTimes, splitBet, isTicket, ticketOf, rolesOf, twistOf, poolFilter, cardOf, isCardQuestion, onlyCard, questionLines, lifeRides, askOf: linesOf, OUTSIDE } = require('./schema.js');
+const { LINE_GAME, CARD_OUT_HOURS, PRESET_LABELS, NAMES, fullSpec, countKind, presetOf, sameValue, own, spanStart, spanEnd, spanEndPhase, playsAs, callsAsk, finaleIn, draftQuestions, asYouGo, picksInTurn, swapsAsYouGo, betsFit, poolParts, poolWays, budgetParts, keepParts, seatPeople, knockoutParts, answerParts, livesQuestion, matchupParts, categoryParts, squaresParts, ordinalWord, questionsGame, poolByPoints, teamParts, handicapParts, stageOn, ON_CHANGE, nextStageAts, fallsTo, stageSide, mainCount, stageAlongside, stageSeason, seasonKey, sameSeason, isPlayers, isBeat, waiverOwnOf, waiverMoves, weekParts, momentsPick, bankOf, oddsTimes, splitBet, isTicket, ticketOf, rolesOf, twistOf, poolFilter, cardOf, isCardQuestion, onlyCard, questionLines, lifeRides, askOf: linesOf, OUTSIDE } = require('./schema.js');
 const { PLAYOFFS } = require('../sequence/bracket.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
@@ -406,6 +406,8 @@ function sharedMoves(s) {
   if (!replace && !swap) return null;
   return { replace, swap, ...made };
 }
+/** Who goes first where two of them want the same new person (extras.waivers.order). */
+const FIRST_WORDS = { leastPoints: "whoever's behind goes first", mostPoints: "whoever's ahead goes first", rolling: 'you take turns going first' };
 /** C4: the sentence's few words for it: ", replacements from anyone still in". */
 function sharedMovesPhrase(m) {
   if (m.replace && m.swap) return ', pickups from anyone still in';
@@ -1668,13 +1670,15 @@ function rulesOf(s, w) {
       rules.push('No lineups to set. Just watch.');
     }
     // A10 part 3c: a stock market's moves are its trades (drawRules says them).
-    if ((count === 'start' || count === 'best') && !(budgetParts(s) || {}).trade) {
+    if ((count === 'start' || count === 'best' || (count === 'all' && asYouGo(s))) && !(budgetParts(s) || {}).trade) {
       const pickups = isObj(waivers) && waivers.replace !== 'never';
       const swaps = isObj(waivers) && isObj(waivers.windows) && waivers.windows.swaps > 0;
       const swap = asYouGo(s) ? swapsAsYouGo(s) : null;
       if (asYouGo(s)) {
         if (pickups) rules.push(waivers.replace === 'whenShort' ? `When your team can’t play ${say(s.count.start || s.count.best)}, pick someone new for whoever’s out. Forget, and the best one free comes in.` : 'When somebody’s out, pick someone new. Forget, and the best one free comes in.');
         if (swap) rules.push(`You can swap ${say(swap.of)} of yours ${swap.every === 1 ? `every ${w.part}` : `every ${swap.every} ${w.parts}`}.`);
+        // (Said only where it can happen: teams one of a kind.)
+        if (picksInTurn(s) && pickups) rules.push(`If two of you want the same person, ${own(FIRST_WORDS, waivers.order) || FIRST_WORDS.rolling}.`);
       } else if (pickups) rules.push(`Lose someone? Pick who comes in on waivers.${swaps ? ' Waiver windows let you add/drop someone too.' : ''}`);
       else if (swaps) rules.push(`Waiver windows let you drop one of your ${w.castaways} for someone new.`);
     }

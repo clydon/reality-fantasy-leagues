@@ -2150,8 +2150,8 @@ of questions can't. Add it, with its words, the gallery's "Finale counts double"
 Undo restores the count but not the starters it trimmed. Keep them in the change's undo record. [S · engine]
 
 **130. A shared-team game at your own pace that still has waiver weeks runs them on the season as it stands.** Done for nearly all of them on 2026-12-25 (branch `levers`): a show's game that replaces as people leave
-has no weeks, and a move is made at its own person's episode and counts from their next (`AsYouGoLogic`; docs/design-round/replacements-build.md, slice 2). Left: a game that waits for the merge or replaces in set windows
-(slice 5), and a sport's shared teams (slice 7). There a seat that's behind and swaps someone still has the move logged at the league's latest episode. [M · engine]
+has no weeks, and a move is made at its own person's episode and counts from their next (`AsYouGoLogic`; docs/design-round/replacements-build.md, slices 2 and 3). Left: one-of-a-kind teams at your own pace (slice 4), a game that
+waits for the merge or replaces in set windows (slice 5), and a sport's shared teams (slice 7). There a seat that's behind and swaps someone still has the move logged at the league's latest episode. [M · engine]
 
 **131. At your own pace, answers that depend on each other may settle early.** A question settled by the players' own answers
 (match the majority, split the pot, only unique answers) seems to settle for whoever reveals first, on the answers in so far:

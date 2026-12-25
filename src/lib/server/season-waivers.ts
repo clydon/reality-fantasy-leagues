@@ -6,6 +6,7 @@ import { isUuid, type SessionUser } from "./auth-helpers";
 import { HttpError, pool } from "./db";
 import { gamesHere } from "./season-games";
 import { seasonFactsFor } from "./season-stats";
+import { waitingPicks } from "./replace";
 import { readOwnClaim } from "./waivers";
 import { stampAirTimes } from "./air-times";
 
@@ -72,7 +73,7 @@ export async function seasonWaivers(user: SessionUser, seasonId: string, couchId
       const claim = current && current.phase === "open" && seen ? await readOwnClaim(pool, h.game.leagueId, current.id, h.playerId, h.state) : null;
       const week = waiverWeek(h.ref, h.state, h.playerId, h.mark, h.userOf, claim?.pairs ?? null, scored);
       // As you go: what's yours to choose now, or who's just come in (pick-view.ts).
-      if (week?.asYouGo) week.turn = pickTurn(h.state, h.playerId, h.mark);
+      if (week?.asYouGo) week.turn = pickTurn(h.state, h.playerId, h.mark, { userOf: h.userOf, asks: await waitingPicks(h.game.leagueId, h.state, h.playerId) });
       if (week) out.push(week);
     } catch (e) {
       console.error(`[season-waivers] league ${read.game.leagueId}:`, e);

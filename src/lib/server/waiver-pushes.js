@@ -220,6 +220,68 @@ async function sendProcessed(db, leagueId, state, period, opts = {}) {
   }
 }
 
+// ---- One-of-a-kind teams, live: a pick that waited its turn is settled (StateLogic.AsYouGoLogic) ----
+
+/** The picks that had waited and were theirs by now, before a mutation: to tell afterwards which it settled. */
+function settledSoFar(state) {
+  const ms = state.midSeason || {};
+  return { ids: new Set((ms.log || []).filter((tx) => tx.waited).map((tx) => tx.id)), stayed: ms.queue ? `${ms.queue.after}:${(ms.queue.stayed || []).length}` : "" };
+}
+
+/** What's settled since `before`: [{ playerId, tx }], or a swap that didn't happen, [{ playerId, stayed }]. */
+function justSettled(before, state) {
+  const ms = state.midSeason || {};
+  const q = ms.queue;
+  const [after, had] = before.stayed.split(":").map(Number);
+  return [
+    ...(ms.log || []).filter((tx) => tx.waited && !before.ids.has(tx.id)).map((tx) => ({ playerId: tx.playerId, tx })),
+    ...(q && q.stayed ? q.stayed.slice(q.after === after ? had : 0) : []).map((stayed) => ({ playerId: stayed.playerId, stayed })),
+  ];
+}
+
+/** One line each, said once, when it's settled: "Kilby’s in for Rob"; or, where whoever goes first took who they'd picked, "Linnea’s in for Rob" and "Rose picked
+ *  Kilby first". (They've picked, so they've seen the episode.) */
+function settledMessage(state, x) {
+  const friend = (id) => (StateLogic.getPlayer(state, id) || {}).name || "Somebody";
+  const first = x.stayed ? x.stayed.wanted && { castawayId: x.stayed.wanted, byPlayerId: x.stayed.byPlayerId } : (x.tx.passed || [])[0];
+  const beat = first ? `${first.byPlayerId ? `${friend(first.byPlayerId)} picked ${firstName(state, first.castawayId)} first` : `${firstName(state, first.castawayId)} had gone`}` : null;
+  if (x.stayed) return { title: `${firstName(state, x.stayed.castawayId)} stays on your team`, beat };
+  return { title: `${firstName(state, x.tx.addedCastawayId)}’s in for ${firstName(state, x.tx.droppedCastawayId)}`, beat };
+}
+
+/** Tells each person what's settled of theirs (justSettled), once it's committed; `opts.except`, whoever's own tap settled it, is looking at it. Never throws. */
+async function sendSettled(db, leagueId, state, settled, opts = {}) {
+  try {
+    const seats = [...new Set(settled.map((x) => x.playerId))];
+    const [name, season, { rows }] = await Promise.all([
+      leagueName(db, leagueId),
+      seasonOf(db, state),
+      db.query("SELECT user_id, player_id FROM league_memberships WHERE league_id=$1 AND player_id = ANY($2::text[])", [leagueId, seats]),
+    ]);
+    let sent = 0;
+    for (const x of settled) {
+      const { title, beat } = settledMessage(state, x);
+      for (const { user_id: userId } of rows.filter((r) => r.player_id === x.playerId && r.user_id !== opts.except)) {
+        const message = {
+          title,
+          body: [beat, where(season.label, name)].filter(Boolean).join(" · "),
+          next: season.id ? `/show/${season.id}/game/${leagueId}?moves=replace&game=${leagueId}` : "/home",
+          tag: `replace-${leagueId}`,
+          key: `came:${leagueId}:${x.tx ? x.tx.id : `${state.midSeason.queue.after}-${x.stayed.castawayId}`}`,
+          seasonId: season.id,
+        };
+        if (opts.log) opts.log(`${opts.dry ? "(dry) " : ""}${userId} -- ${message.title}: ${message.body}`);
+        if (!opts.dry) await sendPush(db, [userId], "waivers", message, { seasonId: season.id });
+        sent++;
+      }
+    }
+    return sent;
+  } catch (e) {
+    console.error(`[waivers] settled push for ${leagueId} failed:`, e && e.message);
+    return 0;
+  }
+}
+
 // ---- Six hours before processing ----
 
 /**
@@ -381,6 +443,10 @@ module.exports = {
   justProcessed,
   processedMessages,
   sendProcessed,
+  settledSoFar,
+  justSettled,
+  settledMessage,
+  sendSettled,
   remindWaivers,
   windowSnapshot,
   windowMessages,

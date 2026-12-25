@@ -12,7 +12,7 @@ const A = S.AsYouGoLogic;
 const W = S.WaiverLogic;
 const G = S.GhostLogic;
 
-test("which games: a show's with shared teams that replaces as people leave, or has swaps; the rest keep their weeks", () => {
+test("which games: a show's that replaces as people leave, or has swaps; one that waits for a window or the merge keeps its weeks", () => {
   const on = (settings) => A.on(league({ settings }));
   assert.equal(on({}), true);
   assert.equal(on({ replaceRule: "whenShort" }), true);
@@ -20,7 +20,7 @@ test("which games: a show's with shared teams that replaces as people leave, or 
   assert.equal(on({ replaceRule: "never", waiverWindows: { schedule: "every", every: 3, swaps: 1 } }), true, "swaps alone");
   assert.equal(on({ replaceRule: "windows", waiverWindows: { schedule: "every", every: 3, swaps: 1 } }), false, "in windows: weeks");
   assert.equal(on({ waiverStartPhase: "merged" }), false, "waits for the merge: weeks");
-  assert.equal(on({ ownershipMode: "exclusive" }), false, "one of a kind: weeks");
+  assert.equal(on({ ownershipMode: "exclusive" }), true, "one of a kind: whose turn it is, as-you-go-turns.test.js");
   // No week ever opens, and nobody can open one.
   const s = league({ through: 3, out: { 3: ["c0"] } });
   assert.equal(W.due(s, T0), null);

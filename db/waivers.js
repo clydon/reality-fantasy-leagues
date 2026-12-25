@@ -77,6 +77,7 @@ async function stepLeague(pool, id, seasons, now, opts) {
   const client = await pool.connect();
   let league;
   let processed = null;
+  let settled = [];
   try {
     await client.query("BEGIN");
     const { rows } = await client.query("SELECT name, state FROM leagues WHERE id=$1 FOR UPDATE", [id]);
@@ -87,6 +88,7 @@ async function stepLeague(pool, id, seasons, now, opts) {
     const state = rows[0].state;
     stampAirTimes(state, seasons);
     const before = WP.snapshot(state);
+    const waited = WP.settledSoFar(state);
     let events = [];
     if (StateLogic.WaiverLogic.due(state, now)) {
       events = await syncWaivers(client, id, state, now);
@@ -98,8 +100,10 @@ async function stepLeague(pool, id, seasons, now, opts) {
     } else {
       await client.query("ROLLBACK");
     }
-    events.forEach((e) => opts.log(`${opts.dry ? "(dry) " : ""}${rows[0].name}: Episode ${e.episode}'s week ${e.type}`));
+    // (A game that replaces as you go has no weeks: a turn lined up, picks settled in it, places filled as the next one starts.)
+    events.forEach((e) => opts.log(`${opts.dry ? "(dry) " : ""}${rows[0].name}: ${e.episode ? `Episode ${e.episode}'s ${e.type === "lined" || e.type === "settled" ? "turn" : "week"} ${e.type}` : e.type}`));
     processed = WP.justProcessed(before, state);
+    settled = WP.justSettled(waited, state);
     league = { id, name: rows[0].name, state, steps: events.length, announced: 0 };
   } catch (e) {
     await client.query("ROLLBACK").catch(() => {});
@@ -109,6 +113,7 @@ async function stepLeague(pool, id, seasons, now, opts) {
   }
   // After the commit, never inside it: a push for a week that was then rolled back would be a lie.
   if (processed) league.announced = await WP.sendProcessed(pool, id, league.state, processed, { dry: opts.dry, log: opts.log });
+  if (settled.length) league.announced += await WP.sendSettled(pool, id, league.state, settled, { dry: opts.dry, log: opts.log });
   return league;
 }
 

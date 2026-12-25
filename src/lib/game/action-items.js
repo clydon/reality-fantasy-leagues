@@ -245,15 +245,17 @@ function sportLineupItems(state, playerId, seenThrough, now) {
 
 // Somebody of yours is out, in a game that replaces as you go (StateLogic.AsYouGoLogic; docs/design-round/replacements-spec.md): "Replace Brady", from when
 // they've seen it till their next one starts, at whichever pace; first of all, since the lineup after it may want whoever comes in. Due by the next one's
-// airtime, or (`watch`, no deadline) as they watch it. Nothing once they've picked, and never a swap; nor once the next one has started with nobody having
-// looked since, when the first look fills it for them (AsYouGoLogic.unfilled): Tonight asked for somebody its own game page had just been given.
+// airtime, or (`watch`, no deadline) as they watch it. Nothing once they've picked, whether or not it's settled yet (AsYouGoLogic.askedBy: a friend goes
+// first), and never a swap; nor once the next one has started with nobody having looked since, when the first look fills it for them
+// (AsYouGoLogic.unfilled): Tonight asked for somebody its own game page had just been given.
 function newItems(state, playerId, seenThrough, now) {
   const A = StateLogic.AsYouGoLogic;
   const w = A.window(state, playerId, Number.isInteger(seenThrough) ? seenThrough : null, now);
   if (!w || (w.watch && A.unfilled(state, now).some((x) => x.playerId === playerId))) return [];
   const view = StateLogic.GhostLogic.viewFor(state, playerId, w.after);
-  const { count, lossIds } = askedToPick(view, playerId, w.after);
-  if (!count) return [];
+  const asked = A.askedBy(state, playerId, w.after).out;
+  const lossIds = askedToPick(view, playerId, w.after).lossIds.filter((id) => !asked.includes(id));
+  if (!lossIds.length) return [];
   const names = lossIds.map((id) => calledOf(StateLogic.getCastaway(view, id))).filter(Boolean);
   const text = names.length > 1 ? `Replace ${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : `Replace ${names[0] ?? "your castaway"}`;
   return [{ kind: "pickup", text, drop: lossIds[0], drops: lossIds, by: w.until, deadline: w.until, detail: "pick someone new", episode: w.after + 1, asYouGo: true, watch: w.watch }];

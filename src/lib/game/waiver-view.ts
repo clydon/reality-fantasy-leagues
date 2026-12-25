@@ -299,7 +299,7 @@ function lanesOf(view: LeagueState, now: number) {
 /** A game that replaces as you go has no week: its turn (the server's to work out) and how many it's replaced, and nothing else to say here. */
 function noWeek(game: GameRefIn, view: LeagueState, playerId: string): WaiverWeek {
   return {
-    ...game, playerId, done: seatDone(view, playerId), shared: true, asYouGo: true, turn: null, replaced: movesMade(view),
+    ...game, playerId, done: seatDone(view, playerId), shared: StateLogic.MidSeasonLogic.isShared(view, "replace"), asYouGo: true, turn: null, replaced: movesMade(view),
     window: null, missedWindow: null, nextWindow: null, over: null, season: [], revealFirst: null, closes: null, soFar: 0, spotsRule: false, missed: null, stage: "none", period: null,
     replace: [], outIds: [], nobodyFree: false, swapsAllowed: 0, swapsLeft: 0, team: [], weeksThrough: null, free: [], holders: {}, taken: [], needs: null, spots: [], order: [], orderBy: "leastPoints",
     fallback: true, freeAgency: false, run: null, runs: [], how: { out: "", swap: "", order: "", lanes: { episodes: [], now: 0, replace: [], swap: [] }, starts: null },

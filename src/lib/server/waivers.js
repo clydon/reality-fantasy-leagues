@@ -189,6 +189,47 @@ async function dropClaims(client, leagueId, periodId) {
   await client.query("DELETE FROM waiver_claims WHERE league_id=$1 AND period_id=$2", [leagueId, periodId]);
 }
 
+// ---- One-of-a-kind teams, live: picks waiting their turn (StateLogic.AsYouGoLogic, "One of a kind, live") ----
+// Somebody who goes before them hasn't picked yet, so what they've picked, and who they'd have instead, is kept here as a week's claim is: nobody else can
+// read it, whoever runs the game included. Its period is the turn's; its pairs are each place's choices, first first. The league says only that they have one
+// (midSeason.queue). It goes as it's given.
+const turnId = (after) => `go:${after}`;
+
+/** Everybody's waiting picks in the turn after `after`, as the engine settles them: { seat: [{ dropId, swap, adds, by }] }. */
+async function readAsks(db, leagueId, after, playerId = null) {
+  const { rows } = await db.query(
+    "SELECT player_id, pairs FROM waiver_claims WHERE league_id=$1 AND period_id=$2 AND ($3::text IS NULL OR player_id=$3)",
+    [leagueId, turnId(after), playerId]
+  );
+  return Object.fromEntries(rows.map((r) => [r.player_id, A.asksOf(r.pairs)]));
+}
+
+/** One seat's waiting picks, as they are now (none: the row goes), and the league's word that there are some. `userId`: whose doing it was; null, the clock's,
+ *  which has given some of them, so what's left is as they last had it. */
+async function writeAsks(client, leagueId, state, after, asks, playerId, userId) {
+  const pairs = A.pairsOf(asks[playerId]);
+  if (!pairs.length) await client.query("DELETE FROM waiver_claims WHERE league_id=$1 AND period_id=$2 AND player_id=$3", [leagueId, turnId(after), playerId]);
+  else {
+    await client.query(
+      `INSERT INTO waiver_claims (league_id, period_id, player_id, pairs, updated_by) VALUES ($1,$2,$3,$4::jsonb,$5)
+       ON CONFLICT (league_id, period_id, player_id) DO UPDATE SET pairs=EXCLUDED.pairs, updated_by=COALESCE(EXCLUDED.updated_by, waiver_claims.updated_by),
+         updated_at=CASE WHEN EXCLUDED.updated_by IS NULL THEN waiver_claims.updated_at ELSE now() END`,
+      [leagueId, turnId(after), playerId, JSON.stringify(pairs), userId || null]
+    );
+  }
+  A.setAsks(state, after, asks);
+}
+
+/** Whoever's turn has come is given who they picked; what's left waiting stays, and the rest goes. */
+async function settleAsks(client, leagueId, state, at) {
+  const after = A.turnNow(state);
+  const asks = await readAsks(client, leagueId, after);
+  const had = { ...asks };
+  const told = A.settle(state, after, asks, { now: at, choose: Bots.placeChoice });
+  for (const id of Object.keys(had)) if (JSON.stringify(asks[id]) !== JSON.stringify(had[id])) await writeAsks(client, leagueId, state, after, asks, id, null);
+  return { after, told };
+}
+
 // Runs the open week's claims, computer players' included: a bot claims when its week processes,
 // from the league as it stands then (bot-logic.js waiverClaim), rather than holding a row.
 async function processPeriod(client, leagueId, state, now, by) {
@@ -221,13 +262,24 @@ async function syncWaivers(client, leagueId, state, now) {
   // Times first (air times are stamped fresh on every read and write), so a week processed here
   // records the schedule it ran on.
   W.refresh(state);
+  // One of a kind, live: who goes first is read again on every write, in case the results were put right.
+  if (A.inTurn(state) && A.queueOf(state, A.turnNow(state))) A.lineUp(state, at);
   for (let i = 0; i < 8; i++) {
     const step = W.due(state, at);
     if (!step) break;
     const period = W.current(state);
     if (step === "fill") {
       // As you go: the next one's on, so whoever hadn't picked gets the best one free. Said where it's theirs to change, never as a push.
-      A.fill(state, at);
+      if (!A.fill(state, at).length) break;
+      events.push({ type: "filled", periodId: null, episode: null });
+    } else if (step === "line") {
+      // A turn opens: somebody's lost somebody. Whatever an earlier one still had waiting has had its chance.
+      const { after } = A.lineUp(state, at);
+      await client.query("DELETE FROM waiver_claims WHERE league_id=$1 AND period_id LIKE 'go:%' AND period_id<>$2", [leagueId, turnId(after)]);
+      events.push({ type: "lined", periodId: turnId(after), episode: after });
+    } else if (step === "settle") {
+      const { after } = await settleAsks(client, leagueId, state, at);
+      events.push({ type: "settled", periodId: turnId(after), episode: after });
     } else if (step === "open") {
       const p = W.open(state, at);
       events.push({ type: "opened", periodId: p.id, episode: p.episode });
@@ -345,4 +397,4 @@ function currentWeek(state) {
   return none ? null : W.current(on);
 }
 
-module.exports = { readOwnClaim, saveClaim, syncWaivers, processNow, openWindow, undoRun, currentWeek, pacedCopy };
+module.exports = { readOwnClaim, saveClaim, readAsks, writeAsks, syncWaivers, processNow, openWindow, undoRun, currentWeek, pacedCopy };

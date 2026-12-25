@@ -1595,8 +1595,10 @@ export function useReplacements(seasonId: string, couchId: string | null, league
 }
 
 export const replace = {
-  /** `add` in for `drop`, there and then; null takes whoever came in back. `player`: a friend's, for whoever runs the game. */
-  pick: (leagueId: string, drop: string, add: string | null, player: string | null = null) => send(`/api/leagues/${leagueId}/replace`, "POST", { drop, add, ...(player ? { playerId: player } : {}) }),
+  /** `add` in for `drop`, there and then (or kept, while somebody who goes first hasn't picked); null takes whoever it was back. `player`: a friend's, for whoever
+   *  runs the game. `ifNot`: who they'd have instead where somebody takes theirs first; null, the best one left. */
+  pick: (leagueId: string, drop: string, add: string | null, player: string | null = null, ifNot?: string | null) =>
+    send(`/api/leagues/${leagueId}/replace`, "POST", { drop, add, ...(ifNot !== undefined ? { ifNot } : {}), ...(player ? { playerId: player } : {}) }),
   /** One move put back, by whoever runs the game. */
   undo: (leagueId: string, id: string) => send(`/api/leagues/${leagueId}/replace`, "POST", { undo: id }),
 };

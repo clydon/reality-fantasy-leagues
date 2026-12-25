@@ -11,7 +11,7 @@ import { stampHostCards } from "./host-cards";
 import { runBots } from "./bots";
 import Bots from "@/lib/game/bot-logic.js";
 import { syncWaivers } from "./waivers";
-import { justProcessed, sendProcessed, snapshot as waiverSnapshot } from "./waiver-pushes";
+import { justProcessed, justSettled, sendProcessed, sendSettled, settledSoFar, snapshot as waiverSnapshot } from "./waiver-pushes";
 import { recordChange, type ChangeOf } from "./change-log";
 import { recordSeatMove, seatRoom } from "./shared-seats";
 import { moved } from "./visits";
@@ -126,6 +126,7 @@ export async function withLeagueLock(
     // seat joining later or the secret changing moves nothing already dealt or drawn.
     StateLogic.SquaresLogic.settle(state);
     const waiversBefore = waiverSnapshot(state);
+    const settledBefore = settledSoFar(state);
     // Then the waiver clock, so the mutation sees the week as it stands now: a claim saved after its
     // week processed is refused rather than slipped in (waivers.js).
     await syncWaivers(client, leagueId, state);
@@ -236,6 +237,16 @@ export async function withLeagueLock(
         after(send);
       } catch {
         void send(); // outside a request (never expected): send anyway, it never throws
+      }
+    }
+    // And a pick somebody had waiting its turn in a one-of-a-kind game, now that it's settled (whoever's tap it was sees it there).
+    const settled = justSettled(settledBefore, state);
+    if (settled.length) {
+      const send = () => sendSettled(pool, leagueId, state, settled, { except: move?.userId });
+      try {
+        after(send);
+      } catch {
+        void send();
       }
     }
     // Step A12 part 1: a game in stages' seats in each of its stages, now this write's committed (syncStages).

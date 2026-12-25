@@ -1,12 +1,18 @@
 // Types for waivers.js (plain CommonJS so the hourly job can require it too).
 import type { Pool, PoolClient } from "pg";
-import type { LeagueState, WaiverClaim, WaiverPeriod } from "@/lib/game/types";
+import type { LeagueState, PickAsk, WaiverClaim, WaiverPeriod } from "@/lib/game/types";
 
 export interface WaiverEvent {
-  type: "opened" | "cancelled" | "processed" | "closed";
-  periodId: string;
-  episode: number;
+  /** A week's, or (as you go: StateLogic.AsYouGoLogic) a turn lined up, picks settled in it, places filled as the next one starts. */
+  type: "opened" | "cancelled" | "processed" | "closed" | "lined" | "settled" | "filled";
+  periodId: string | null;
+  episode: number | null;
 }
+/** One-of-a-kind teams, live: everybody's picks still waiting in the turn after `after`, or one seat's. Private: only ever read to settle them, or for the
+ *  seat's own. */
+export function readAsks(db: Pool | PoolClient, leagueId: string, after: number, playerId?: string | null): Promise<Record<string, PickAsk[]>>;
+/** Saves one seat's (`asks[playerId]`; none: they go), and the league's word that there are some, from everybody's. */
+export function writeAsks(client: PoolClient, leagueId: string, state: LeagueState, after: number, asks: Record<string, PickAsk[]>, playerId: string, userId: string | null): Promise<void>;
 
 /**
  * One player's own claim for a week, or null. Only ever call it for the asking player. Pass the league

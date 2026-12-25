@@ -7,11 +7,12 @@ import { Btn } from "../../ui/parts";
 import { Head, InFor, TeamLine } from "./faces";
 import { useReplacementsPage, useTurn } from "./host";
 import { openPick } from "./open";
-import { placesIn, placesLeft, whenOf } from "./turn";
+import { beatWords, placesIn, placesLeft, placesWaiting, whenOf } from "./turn";
 import { andList } from "./types";
 
 // Somebody of yours is out, on the game's own page (docs/design-round/replacements-spec.md): your team with the gap in it and one yellow button, over the
-// lineup; then who came in for them, a line, with Change while it's still yours to. Nothing when nobody's gone. And two doors: a swap, where the game has them,
+// lineup; then who came in for them, a line, with Change while it's still yours to; between the two, where a friend who goes first hasn't picked, who you've
+// picked and by when you'll know. Nothing when nobody's gone. And two doors: a swap, where the game has them,
 // and everybody the game's replaced.
 
 /** Your turn in a game, with what's been tapped since it was read. */
@@ -31,7 +32,7 @@ const Card = ({ state, children }: { state: string; children: React.ReactNode })
 export function TurnCard({ show, leagueId }: { show: ShowData; leagueId: string }) {
   const { turn } = useOwnTurn(show, leagueId);
   if (!turn) return null;
-  const left = placesLeft(turn), made = placesIn(turn);
+  const left = placesLeft(turn), made = placesIn(turn), waits = placesWaiting(turn), stayed = turn.open ? turn.stayed : [];
   const when = whenOf(turn, show.words);
   if (turn.open && left.length)
     return (
@@ -40,18 +41,38 @@ export function TurnCard({ show, leagueId }: { show: ShowData; leagueId: string 
           <b className="type-head">Your team</b>
           <span className="text-detail font-bold">{when.by.replace(/^b/, "B")}</span>
         </div>
-        <TeamLine team={turn.team} places={turn.places} />
+        <TeamLine team={turn.team} places={turn.places} instead={turn.instead?.who} />
         <Btn tone="must" wide data-replace className="mt-3.5" onClick={() => openPick({ leagueId })}>
           Replace {andList(left.map((p) => p.out.name))}
         </Btn>
       </Card>
     );
-  if (made.length && (turn.open || made.some((p) => p.how === "app")))
+  if (waits.length || stayed.length || (made.length && (turn.open || made.some((p) => p.how === "app"))))
     return (
-      <Card state="in">
+      <Card state={waits.length ? "waits" : "in"}>
         {/* (On a narrow phone Change goes under it: beside it, who's in for whom stood a word a line.) */}
         <div className="flex flex-wrap items-center gap-3">
           <ul className="flex min-w-[min(15rem,100%)] flex-1 flex-col gap-2.5">
+            {waits.map((p) => (
+              <li key={p.out.id} data-waits={p.asked!.name} className="flex items-center gap-3">
+                <InFor out={p.out} now={p.asked} swap={p.swap} size={44} first={p.first[0]} />
+                <span className="min-w-0">
+                  <b className="type-row block text-pretty">
+                    You picked {p.asked!.name} for {p.out.name}
+                  </b>
+                  {when.knows && <small className="type-small block text-muted-foreground">You’ll know by {when.knows}</small>}
+                </span>
+              </li>
+            ))}
+            {stayed.map((x) => (
+              <li key={x.out.id} data-stayed={x.out.name} className="flex items-center gap-3">
+                <Head who={x.out} size={44} />
+                <span className="min-w-0">
+                  <b className="type-row block text-pretty">{x.out.name} stays on your team</b>
+                  {x.beat && <small className="type-small block text-muted-foreground">{beatWords(x.beat)}</small>}
+                </span>
+              </li>
+            ))}
             {made.map((p) => (
               <li key={p.out.id} className="flex items-center gap-3">
                 <InFor out={p.out} now={p.now} swap={p.swap} size={44} />
@@ -59,12 +80,12 @@ export function TurnCard({ show, leagueId }: { show: ShowData; leagueId: string 
                   <b className="type-row block text-pretty">
                     {p.now!.name}’s in for {p.out.name}
                   </b>
-                  {p.how === "app" && <small className="type-small block text-muted-foreground">The app’s pick</small>}
+                  {(p.beat || p.how === "app") && <small className="type-small block text-muted-foreground">{p.beat ? beatWords(p.beat) : "The app’s pick"}</small>}
                 </span>
               </li>
             ))}
           </ul>
-          {turn.open && (
+          {turn.open && (waits.length > 0 || made.length > 0) && (
             <Btn small data-turn-change className="flex-none" onClick={() => openPick({ leagueId })}>
               Change
             </Btn>

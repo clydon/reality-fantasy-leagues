@@ -289,7 +289,7 @@ free*.
 1. **The settings page**: off. The main session is drawing another. The one read it needs is in `replacements-build.md`.
 2. **A tap and it's done, where teams are shared**, live and at your own pace: the one sheet, from the results, Home, the Games tab, the game's page and the reminder; the best one free for whoever forgets; Replacements, the
    list, with Pick for somebody and Undo one. No order and no waiting, so it's the simplest change to the engine, and it's what fills the empty spot in the user's own league.
-3. **One of a kind, live**: settle as you go, "If Rose wants Kilby too", being told once, and the same list.
+3. **One of a kind, live**: settle as you go, "Your pick" and "If not", being told once, and the same list. (Built Dec 25, on `levers-3`: `replacements-build.md`.)
 4. **One of a kind at your own pace**: the user's answer to the one question. The "wait for everyone" goes.
 5. **The merge**: fill your team up.
 6. **The old Waivers page comes out** for shows.

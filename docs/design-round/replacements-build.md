@@ -1,4 +1,4 @@
-# Somebody's out, and a game's settings: building slices 1 and 2
+# Somebody's out, and a game's settings: building it, slice by slice
 
 2026-12-25, read from `release-520`, built on `release-521`. The user's answers, 6:35 and 6:45 that morning: slice 2 is a yes, for their Traitors league too, from the next episode they watch; two people can end up with the same new person at their
 own pace (slice 4). The settings page is a no. The look is `replacements-spec.md`; the parts take plain data (`src/new/show/replace/`).
@@ -58,6 +58,26 @@ lineup or a pick, never a replacement; `waiver-pushes.js`, `backstage.ts`, `card
 - **An own-pace game made before this** had its weeks run on the season as it finished. The moves logged past where each person is are taken back the first time anything's saved in it (every page reads past them till then), so they choose as they get there. Nothing at or before their own episode moves.
 - **Somebody swapped out comes back by taking the swap back**, never in somebody else's place in the same turn: the faces and the app's own pick both leave them out (`letGo`).
 - **Who's told:** nobody further back than the episode that emptied a place, whoever's reading; that goes for whoever runs the game too.
+
+## Slice 3: one of a kind, live (Dec 25)
+
+**A pick is yours the moment nobody who goes before you could still take them.** Usually that's at once: in three weeks of four only one team has a place to fill. No week, no claim, no run.
+
+- **The rule** is "One of a kind, live: who goes first" in `AsYouGoLogic`: `line` (everybody's first empty place, whoever's behind first, then everybody's second), `before` (who that leaves in front of you), `pick` (one tap: yours, or kept
+  waiting with who you'd have instead), `settle` (whoever's turn has come is given who they picked; else who they'd have instead; else the best one free), `waitsTill` (a day before the next one, halfway there where the results came late, a day
+  after them with no time to go by). Computer players pick as their turn comes. A swap goes after every empty place, and in turn too when somebody's been knocked out and their whole team is free.
+- **What you've picked is nobody else's to know:** it's kept in `waiver_claims`, under the turn (`go:7`), and goes as it's given. The league says only that you have (`midSeason.queue`), and a copy for somebody behind hasn't even that. Whoever runs
+  the game sees "Has picked. Rose goes first", can't pick over you, and can't read who.
+- **Told once, when it's settled:** a notice to you alone, "Linnea's in for Rob", "Rose picked Kilby first" (`waiver-pushes.js sendSettled`), the same on the game's page while you can still change it, and in Replacements for good, with "Wanted Kilby
+  too" on hers. Never when it was your own tap that settled it.
+- **Late:** in a game with shared teams you can change your pick till you watch. Here only till the next one's results are in: after that whoever's seen them is picking from who's left, and "Mo has Kilby" would say Mo lost somebody.
+- **"Or you get Kristin"** is worked out as if nobody picked from here on: the best one goes to whoever's first, so it's the best after that.
+- **An Outlast** scores how long people last, so whoever has somebody has all they've lasted, as before: the foot says "Kilby is on your team", never "from Episode 8", and Undo doesn't say nobody's points change.
+- **Start a game** turns Replacements on with whoever's behind going first, and has "If two of you want the same one" beside it; the waiver rows (how it feels, when claims close) are a sport's now. Today's settings page has the same three
+  answers. How it works says it in a line, in an Outlast too, which said nothing of replacements.
+- **Proof.** `scripts/dev-test/settle-as-you-go.js`: 6,000 made-up weeks, and everybody has the very person a waiver week's run would have given them, 62% of them the moment they tapped. `tests/as-you-go-turns.test.js`: it never matters who
+  taps first; and anybody tapping anything in any order for 120 made-up seasons leaves nobody on two teams, nobody short, nothing waiting that shouldn't be.
+- **The week's own tests** (`waivers.test.js` and the rest) play on small show leagues, which have no weeks now: `tests/helpers/keeps-weeks.js` has them keep theirs, as a sport's do.
 
 ## Settled
 

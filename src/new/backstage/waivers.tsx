@@ -618,7 +618,25 @@ function WaiverSettings({ seasonId, couchId, g, onUndo }: { seasonId: string; co
             ))}
           </Choices>
           {g.asYouGo ? (
-            <AsYouGoSwaps S={S} set={set} />
+            <>
+              <AsYouGoSwaps S={S} set={set} />
+              {g.inTurn && (
+                <>
+                  <p className="mt-2 text-body-small font-semibold">If two of you want the same one</p>
+                  <Choices>
+                    {(
+                      [
+                        ["leastPoints", "Whoever’s behind goes first"],
+                        ["mostPoints", "Whoever’s ahead goes first"],
+                        ["rolling", "You take turns going first"],
+                      ] as const
+                    ).map(([k, t]) => (
+                      <Choice key={k} data={`order-${k}`} dataset={{ "data-order": k }} title={t} chosen={S.orderBy === k} onPick={() => S.orderBy !== k && set("replenishOrderBy", k)} />
+                    ))}
+                  </Choices>
+                </>
+              )}
+            </>
           ) : (
             <>
           <p className="mt-2 text-body-small font-semibold">Waiver windows</p>

@@ -583,11 +583,15 @@ const stepper = (id, label, range, def, rw, more) => ({ id, label, kind: 'steppe
 const toggle = (id, label, def, rw, more) => ({ id, label, kind: 'switch', def, more: !!more, ...rw });
 const text = (id, label, max, def, rw, more) => ({ id, label, kind: 'text', max, def, more: !!more, ...rw });
 
-// A show's game with shared teams replaces as you go (state-logic.js AsYouGoLogic): anybody can have anybody, so nobody waits, claims or goes first.
+// A show's game replaces as you go (state-logic.js AsYouGoLogic): nobody claims or waits for a week. Where teams are one of a kind, two of them can want the
+// same person, so somebody goes first (inTurn); where anybody can have anybody, nobody does.
 const REPLACE_WHEN = [['always', 'Whenever one goes home'], ['whenShort', 'When your team is short'], ['windows', 'In set windows']];
 const waiversOf = (s) => (isObj(s) && isObj(s.extras) && isObj(s.extras.waivers) ? s.extras.waivers : null);
 const asYouGo = (s, pg) => !(pg && pg.sport) && S.asYouGo(s);
 const weekly = (s, pg) => !asYouGo(s, pg);
+const inTurn = (s, pg) => asYouGo(s, pg) && S.picksInTurn(s);
+/** Whoever's behind goes first where that's a question, unless they say otherwise (the user, 2026-12-25). */
+const BEHIND = { order: 'leastPoints' };
 /** Its swaps: how many each, none where only whoever runs it opened windows (there are none now). */
 const swapsOf = (s) => (S.swapsAsYouGo(s) || { of: 0 }).of;
 const withSwaps = (s, n) => {
@@ -1144,7 +1148,7 @@ const CHANGES = [
     id: 'replacements', row: 'play', kinds: ['draft'], name: 'Replacements', line: 'Pick someone new when one of yours goes home', icon: 'swap',
     fits: (s, pg) => fitsOr(isDraft(s) && S.waiversFit(s) && pg.results, 'Replacements need castaways who come free'),
     on: (s) => isObj(s.extras) && isObj(s.extras.waivers) && s.extras.waivers.replace !== 'never',
-    apply: (s) => ({ ...s, extras: { ...(s.extras || {}), waivers: { ...S.NO_WAIVERS, replace: 'always' } } }),
+    apply: (s, pg) => ({ ...s, extras: { ...(s.extras || {}), waivers: { ...S.NO_WAIVERS, replace: 'always', ...(s.get && s.get.own === 'exclusive' && !(pg && pg.sport) ? BEHIND : {}) } } }),
     off: (s) => ({ ...s, extras: { ...(s.extras || {}), waivers: s.get && s.get.own === 'exclusive' ? { ...S.NO_WAIVERS } : null } }),
     controls: [
       // (As you go, there are no windows to wait for.)
@@ -1153,6 +1157,7 @@ const CHANGES = [
         read: (s) => (s.extras && s.extras.waivers && isObj(s.extras.waivers.own) && s.extras.waivers.own.replace) || (s.get && s.get.own) || 'exclusive',
         write: (s, v) => pathSet(clone(s), 'extras.waivers.own', { replace: v }),
       }, true),
+      segment('first', 'If two of you want the same one', null, [['leastPoints', 'Whoever’s behind goes first'], ['mostPoints', 'Whoever’s ahead goes first'], ['rolling', 'You take turns']], 'leastPoints', { ...field('extras.waivers.order', 'rolling'), when: inTurn }, true),
     ],
   },
   {

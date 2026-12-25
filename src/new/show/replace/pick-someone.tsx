@@ -1,25 +1,34 @@
 "use client";
 
 import { ChevronRight } from "lucide-react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { PickTurn } from "@/lib/game/pick-view";
 import { Peek } from "../../face/peek";
 import { FitName } from "../../ui/fit-line";
 import { Btn } from "../../ui/parts";
 import { Face } from "../parts";
 import { TeamLine } from "./faces";
-import { freeFor, ifNotOf, placesIn, placesLeft, spendFor, type When } from "./turn";
+import { freeFor, ifNotOf, insteadOf, placesIn, placesLeft, placesWaiting, spendFor, type When } from "./turn";
 import { andList, num, type Place, type Someone } from "./types";
 
 // Somebody of yours is out: pick someone new (docs/design-round/replacements-spec.md; the user, 2026-12-24: "easily understood by Grandma"). One screen, the
 // same from the reveal, Home, the Games tab, the game's page and the reminder: your team with the place somebody left, then everybody you can have, best first.
 // A tap picks, and it's yours there and then. Nobody's told how it works: by when, and who you get if you don't, is one line at the foot. (No control ever stands
 // inside a sentence, here or anywhere: the user, 2026-12-25.)
+//
+// Where teams are one of a kind and a friend who goes first hasn't picked, the place is two faces instead of one, a word under each: "Your pick" and "If not"
+// (faces.tsx TeamLine). A tap on the second makes the faces under it the choice for that one.
 
+type Titled = Place & { swap?: boolean; asked?: Someone | null };
 /** The headline over it, by where it's got to: the news, then what to do about it. Two lines in every state, so nothing under it moves as you pick. */
-export function pickTitle(places: (Place & { swap?: boolean })[], whose?: string): [string, string] {
+export function pickTitle(places: Titled[], whose?: string): [string, string] {
   if (!places.length) return ["Swap somebody", "for somebody free"];
-  const left = places.filter((p) => !p.now);
+  const left = places.filter((p) => !p.now && !p.asked), waits = places.filter((p) => !p.now && p.asked);
+  // Picked, and it isn't theirs yet: never "Kilby's in".
+  if (!left.length && waits.length) {
+    const [p, ...more] = waits;
+    return more.length ? [`You picked ${p.asked!.name}`, `and ${andList(more.map((x) => x.asked!.name))}`] : [`You picked ${p.asked!.name}`, `for ${whose ?? p.out.name}`];
+  }
   if (!left.length) {
     const [p, ...more] = places;
     return more.length ? [`${andList(places.map((x) => x.now!.name))} are in`, `for ${andList(places.map((x) => x.out.name))}`] : [`${p.now!.name}’s in`, `for ${p.out.name}`];
@@ -29,7 +38,7 @@ export function pickTitle(places: (Place & { swap?: boolean })[], whose?: string
   const out = left.filter((p) => !p.swap);
   return [`${andList(out.map((p) => p.out.name))}${out.length > 1 ? " are" : "’s"} out.`, whose ? `Pick for ${whose}` : out.length > 1 ? `Pick ${out.length} new people` : "Pick someone new"];
 }
-export const PickTitle = ({ places, whose }: { places: (Place & { swap?: boolean })[]; whose?: string }) => {
+export const PickTitle = ({ places, whose }: { places: Titled[]; whose?: string }) => {
   const [news, ask] = pickTitle(places, whose);
   return (
     <>
@@ -92,17 +101,35 @@ export interface PickProps {
   /** Whose place a tap is for (turn.ts placeFor). */
   slot: string | null;
   onTap: (id: string) => void;
+  /** Who they'd have instead, where somebody takes theirs first (null: the best one left). */
+  onInstead?: (id: string | null) => void;
 }
 
 /** Your team with the gap in it, and everybody who could fill it. */
-export function PickBody({ turn, left = placesLeft(turn).length, seasonId, leagueId, whose, slot, onTap }: PickProps) {
-  const chosen = placesIn(turn).map((p) => p.now!.id);
-  const free = freeFor(turn, slot);
+export function PickBody({ turn, left = placesLeft(turn).length, seasonId, leagueId, whose, slot, onTap, onInstead }: PickProps) {
+  // The faces are for the second one, who they'd have instead: till they tap the first again, or pick somebody else.
+  const [second, setSecond] = useState(false);
+  const waits = placesWaiting(turn).filter((p) => !p.swap);
+  const backup = second && !!onInstead && !!turn.instead;
+  const free = backup ? insteadOf(turn) : freeFor(turn, slot);
+  const chosen = backup ? [turn.instead!.who.id] : [...placesIn(turn).map((p) => p.now!.id), ...placesWaiting(turn).map((p) => p.asked!.id)];
   return (
-    <div data-pick-someone={left ? "open" : "in"} className="flex flex-col gap-4">
+    <div data-pick-someone={left ? "open" : waits.length ? "waits" : "in"} className="flex flex-col gap-4">
       <Over>{whose ? `${whose}’s team` : "Your team"}</Over>
-      <TeamLine team={turn.team} places={turn.places} />
-      {free.length ? (
+      <TeamLine team={turn.team} places={turn.places} instead={turn.instead?.who} second={backup} onSecond={onInstead ? setSecond : undefined} whose={whose} />
+      {backup ? (
+        <>
+          <Over>If not {andList(waits.map((p) => p.asked!.name))}</Over>
+          <FreeFaces
+            free={free}
+            chosen={chosen}
+            seasonId={seasonId}
+            leagueId={leagueId}
+            onTap={(id) => onInstead!(chosen.includes(id) && turn.instead!.chosen ? null : id)}
+            does={(f, on) => (on ? "Take back" : `Have ${f.name} instead`)}
+          />
+        </>
+      ) : free.length ? (
         <>
           <Over spend={spendFor(turn, slot)}>{left ? (left > 1 ? `Pick ${left}` : "Pick one") : "Or somebody else"}</Over>
           <FreeFaces free={free} chosen={chosen} seasonId={seasonId} leagueId={leagueId} onTap={onTap} />
@@ -128,7 +155,7 @@ export function WhoGoes({ turn, seasonId, leagueId, onTap }: Pick<PickProps, "tu
 
 /**
  * One line under it: by when, and who you get if you don't, with their face; once you've picked, from when they play for you and until when it can change. (Where
- * you choose who plays, saying they score would be a promise.) With what's next at its end: Compare, Later or Done.
+ * you choose who plays, saying they score would be a promise.) Picked and not settled: by when they'll know. With what's next at its end: Compare, Later or Done.
  */
 export function PickFoot({ turn, when, whose, end }: Pick<PickProps, "turn" | "when" | "whose"> & { end?: ReactNode }) {
   const left = placesLeft(turn);
@@ -136,9 +163,13 @@ export function PickFoot({ turn, when, whose, end }: Pick<PickProps, "turn" | "w
   const names = placesIn(turn).map((p) => p.now!.name);
   return (
     <div className="flex min-h-11 items-center justify-between gap-3 border-t border-border pt-3">
-      {!left.length && names.length ? (
+      {!left.length && placesWaiting(turn).length ? (
+        <span data-knows className="min-w-0 text-pretty text-detail leading-tight text-muted-foreground">
+          {when.knows ? `${whose ? `${whose} knows` : "You’ll know"} by ${when.knows}` : ""}
+        </span>
+      ) : !left.length && names.length ? (
         <span data-plays-from className="min-w-0 text-pretty text-detail leading-tight text-muted-foreground">
-          {andList(names)} {turn.all ? (names.length > 1 ? "score" : "scores") : "can play"} for {whose ?? "you"} from {when.from}. Change it until {when.until}.
+          {andList(names)} {turn.lasts ? `${names.length > 1 ? "are" : "is"} on ${whose ? `${whose}’s` : "your"} team` : `${turn.all ? (names.length > 1 ? "score" : "scores") : "can play"} for ${whose ?? "you"} from ${when.from}`}. Change it until {when.until}.
         </span>
       ) : ifNot ? (
         <span data-or-you-get={ifNot.name} className="flex min-w-0 items-center gap-2">

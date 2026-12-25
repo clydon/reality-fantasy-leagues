@@ -69,7 +69,7 @@ import { twistWhy } from "@/lib/game/move-words";
 import { aheadWords } from "@/lib/game/level-split";
 import { AloneSeason, isAlone, YoursOnTheShow } from "./alone-season";
 import { ReplacementsDoor, SwapDoor, TurnCard, useOwnTurn } from "./replace/on-team";
-import { placesIn, placesLeft } from "./replace/turn";
+import { placesIn } from "./replace/turn";
 import { hasScoring, useScoringPage } from "./scoring-page";
 import { WatchOrSeen } from "./next-watch";
 import { seasonTail } from "@/lib/game/season-name.js";
@@ -973,7 +973,7 @@ function LineupEntry(p: LeagueProps) {
   const n = gl.now;
   // Somebody of yours is out, and it's yours to pick who's in for them (replace/on-team.tsx TurnCard, over this).
   const turn = useOwnTurn(show, wg.leagueId).turn;
-  const toFill = turn?.open ? placesLeft(turn) : [];
+  const toFill = turn?.open ? turn.places.filter((x) => !x.now) : [];
   const cw = wg.castWeeks;
   const castOf = (id: string) => wg.cast.find((c) => c.id === id);
   const starters = L.starters.map(castOf).filter((c) => !!c);
@@ -1329,7 +1329,7 @@ function TeamEntry({ show, wg, drill }: LeagueProps) {
   const inn = [...champ, ...team.filter(stayed)];
   // (Whoever's being replaced is the gap in your team, over this: replace/on-team.tsx.)
   const turn = useOwnTurn(show, wg.leagueId).turn;
-  const gone = team.filter((c) => !stayed(c) && !c.won && !(turn?.open && placesLeft(turn).some((x) => x.out.id === c.id)));
+  const gone = team.filter((c) => !stayed(c) && !c.won && !(turn?.open && turn.places.some((x) => !x.now && x.out.id === c.id)));
   const series = (id: string) => (cw ? cw.episodes.map((_, i) => cw.points[id]?.[i] ?? null) : []);
   // Best ball (the catalog's `best-ball`, l3-shape.md A13): the last episode's best n in words, and each castaway's counted rate.
   const bestN = wg.page.facts.best ?? null;

@@ -8,6 +8,7 @@ const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@db": path.join(__dirname, "..", "db"), "@": path.join(__dirname, "..", "src") } });
 const { waiverWeek, waiverHow } = jiti("../src/lib/game/waiver-view.ts");
 const S = require("../src/lib/game/state-logic.js");
+require("./helpers/keeps-weeks").keepWeeks(jiti("../src/lib/game/state-logic.js")); // a waiver week is a sport's now
 const W = S.WaiverLogic;
 
 const T0 = Date.parse("2026-10-15T14:00:00Z");

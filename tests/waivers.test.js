@@ -7,6 +7,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const S = require("../src/lib/game/state-logic.js");
 const Bots = require("../src/lib/game/bot-logic.js");
+require("./helpers/keeps-weeks").keepWeeks(); // a waiver week is a sport's now
 const W = S.WaiverLogic;
 
 const HOUR = 3600e3;

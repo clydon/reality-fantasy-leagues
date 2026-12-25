@@ -10,6 +10,7 @@ const S = require("../src/lib/game/state-logic.js");
 const WP = require("../src/lib/server/waiver-pushes.js");
 const { actionItems } = require("../src/lib/game/action-items.js");
 const { runWaivers } = require("../db/waivers.js");
+require("./helpers/keeps-weeks").keepWeeks(); // a waiver week is a sport's now
 const W = S.WaiverLogic;
 
 const HOUR = 3600e3;

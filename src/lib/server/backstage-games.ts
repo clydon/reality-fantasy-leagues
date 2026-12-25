@@ -135,6 +135,8 @@ export interface WaiverAdminGame {
   shared: boolean;
   /** It replaces as you go (StateLogic.AsYouGoLogic): nothing to open, run or time, so when somebody's replaced and swaps are all there is to set. */
   asYouGo: boolean;
+  /** And its teams are one of a kind, so two of them can want the same person and somebody goes first (AsYouGoLogic.inTurn). */
+  inTurn: boolean;
   commissioner: boolean;
   feel: WaiverFeel;
   /** On the feel's own settings (else "Customized"). */
@@ -230,6 +232,7 @@ function waiverAdmin(l: Loaded, me: string, mark: number | null, users: Map<stri
     gameName: l.game.gameName,
     shared: s.settings.ownershipMode === "shared",
     asYouGo: StateLogic.AsYouGoLogic.kind(s),
+    inTurn: StateLogic.AsYouGoLogic.inTurn(s),
     commissioner: l.commissioner,
     feel: c.waiverFeel,
     recommended,

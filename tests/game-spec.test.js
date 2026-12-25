@@ -588,11 +588,21 @@ test("replaced as you go: which games, what the rules say of it, and nothing of 
   const L = G.PRESETS["weekly-lineup"];
   const wv = (w, more = {}) => ({ ...L, ...more, extras: { ...L.extras, waivers: { ...G.NO_WAIVERS, replace: "always", ...w } } });
   const swaps = { schedule: "every", every: 3, swaps: 1 };
-  const said = (s) => G.describeSpec(s, { show: "Survivor 51", castaway: "castaway" }).rules.filter((r) => /pick|waiver|swap/i.test(r) && !/^Draft/.test(r));
-  assert.deepEqual([wv({}), wv({ windows: swaps }), wv({ replace: "windows", windows: swaps }), wv({ from: { phase: "merged" } }), wv({}, { get: { by: "draft", own: "exclusive", each: 5, order: "snake" } })].map(G.asYouGo), [true, true, false, false, false]);
+  const said = (s) => G.describeSpec(s, { show: "Survivor 51", castaway: "castaway" }).rules.filter((r) => /pick|waiver|swap|same person/i.test(r) && !/^Draft/.test(r));
+  assert.deepEqual([wv({}), wv({ windows: swaps }), wv({ replace: "windows", windows: swaps }), wv({ from: { phase: "merged" } }), wv({}, { get: { by: "draft", own: "exclusive", each: 5, order: "snake" } })].map(G.asYouGo), [true, true, false, false, true]);
   assert.deepEqual(said(wv({})), ["When somebody’s out, pick someone new. Forget, and the best one free comes in."]);
   assert.deepEqual(said(wv({ replace: "whenShort", windows: swaps })), ["When your team can’t play three, pick someone new for whoever’s out. Forget, and the best one free comes in.", "You can swap one of yours every 3 episodes."]);
   assert.match(said(wv({ replace: "windows", windows: swaps }))[0], /on waivers/);
+  // One of a kind: two of you can want the same person, so somebody goes first. Not where a replacement can be anybody.
+  const one = (w) => wv(w, { get: { by: "draft", own: "exclusive", each: 5, order: "snake" } });
+  assert.deepEqual([one({}), one({ own: { replace: "shared" } }), one({ replace: "never" }), wv({})].map(G.picksInTurn), [true, false, false, false]);
+  assert.equal(said(one({ order: "leastPoints" })).at(-1), "If two of you want the same person, whoever's behind goes first.");
+  assert.equal(said(one({})).at(-1), "If two of you want the same person, you take turns going first.");
+  assert.ok(!said(wv({})).some((r) => /goes first|going first/.test(r)));
+  // An Outlast says it too, where it replaces anybody.
+  const outlast = { ...G.PRESETS.outlast, extras: { ...G.PRESETS.outlast.extras, waivers: { ...G.NO_WAIVERS, replace: "always", order: "leastPoints" } } };
+  assert.deepEqual(said(outlast).filter((r) => /someone new|same person/.test(r)).length, 2);
+  assert.ok(!said(G.PRESETS.outlast).some((r) => /someone new/.test(r)));
   assert.deepEqual([G.swapsAsYouGo(wv({ windows: swaps })), G.swapsAsYouGo(wv({ windows: { ...swaps, schedule: "manual" } }))], [{ of: 1, every: 3 }, null]);
 });
 
@@ -658,7 +668,7 @@ test("describeSpec: the sentence for each game, and the details nobody asked abo
   assert.deepEqual(d.join, ["Nobody new", false]);
   assert.equal(d.bets, undefined, "side bets off: nothing offered (BACKLOG 607)");
   assert.deepEqual(d.draft, ["Snake: everyone takes turns · A clock on each pick: 2 min; someone away: use their list · no time set", false]);
-  assert.deepEqual(d.waivers, ["Whenever one goes home · a window every 3 episodes, one swap", false]);
+  assert.deepEqual(d.waivers, ["Whenever one goes home · one swap every 3 episodes", false]);
   // The same values in another order are still what we'd recommend.
   const reordered = clone(G.PRESETS.outlast);
   reordered.extras.draft = { away: "wait", timer: 0, at: null };
