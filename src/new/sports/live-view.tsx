@@ -69,7 +69,7 @@ import { glanceCats, nowFor, weekFor } from "@/lib/sports/categories-view";
 import { CategoryStrip, RotoStrip, rotoMine } from "./categories";
 import { atYourMoment, bankSaid, betAnswers, momentGames, momentRace, momentShare, reachedAt, callAnswers, gameAnswers, gameKicker, holdingsOf, namedAnswers, namedOf, namedWords, pickedSides, sheetAnswers, SportsYoursRow, squaresMoment, squaresWords, teamAnswers, useSeenFinals, useHeldInWeek, weekHeld, weekEnded, useYourMatchupGames, yourNights, YoursLoading, type Answer, type AtMoment } from "./watch-yours";
 import { StartWord } from "@/lib/sports/make-game";
-import { headerWords } from "@/lib/sports/watch-header";
+import { headerWords, hereOnClock } from "@/lib/sports/watch-header";
 
 // A sport's live view (docs/PLAN-live-view.md slice 1; the design: Round 2m, .impeccable/mocks/casual-r2g/sports.part.js, decisions.md
 // 2026-11-28 "Sports during a live game"): the same live view as a show's, with the game as its clock. Across the top the score and
@@ -478,12 +478,12 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
   const you = table.find((r) => r.you) ?? null;
   // Behind live, the clock on your screen (running between plays toward the next one); live, the last play's.
   const synced = clock?.mode === "synced" && !!last && !last.half ? (screenClock(league, game.plays, last, m) ?? whenOf(league, last)) : null;
-  // At the half on your own clock (the end of the half's last period, its clock at 0:00): Halftime, as live says it.
+  // At the half on your own clock: Halftime, as live says it (watch-header.ts hereOnClock).
   const halfAt = game.sport.periods.regulation % 2 === 0 ? game.sport.periods.regulation / 2 : null;
   // Live: ESPN's own game clock (its scoreboard runs ahead of the last play's time, as its score does).
   const liveClock = sit?.status === "in" && sit.period != null && sit.clock ? `${periodOf(league, sit.period, false, null).short} ${clockEstimate(league, sit, last, game, now) ?? sit.clock}` : null;
   // On with no plays in and no clock to say (baseball: lane 6 part 41 read "Starting" in the 5th inning), ESPN's own words ("Top 5th").
-  const here = !last ? (liveClock ?? (sit?.status === "in" ? sit.detail : null)) : synced ? (last.period === halfAt && / 0:00$/.test(synced) && !elapsedClock(league) ? "Halftime" : synced) : (liveClock ?? whenOf(league, last));
+  const here = !last ? (liveClock ?? (sit?.status === "in" ? sit.detail : null)) : synced ? hereOnClock(synced, last, halfAt, elapsedClock(league)) : (liveClock ?? whenOf(league, last));
   const over = game.final || game.status === "post";
   // The header's two words (where the game is, what your clock is doing): one rule in watch-header.ts. Nothing said until ESPN's first
   // answer is in (a game on would read "Starts soon" for a moment); before the start, the start in the sport's word, never "Live".

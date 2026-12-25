@@ -4,7 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { behindSaid, endedSaid, headerWords, timeOf } = jiti("../src/lib/sports/watch-header.ts");
+const { behindSaid, endedSaid, headerWords, hereOnClock, timeOf } = jiti("../src/lib/sports/watch-header.ts");
 
 const startsAt = "2026-12-21T13:07:00.000Z";
 test("where you are in a game you're behind in, off your clock alone (lane 6 part 61)", () => {
@@ -65,4 +65,13 @@ test("your own clock, away, and ESPN not yet answered", () => {
   assert.equal(headerWords({ ...base, started: true, asked: false }).where, "");
   // Not asked yet is unknown, never "Not started": a game in its 1st quarter said so for the first moment of a visit (lane 6 part 61).
   assert.equal(headerWords({ ...base, started: false, asked: false }).state, "");
+});
+
+test("on your own clock it's halftime once the half's last play is in, never as the clock runs down to it", () => {
+  // Texans at Eagles, December 24, 2026: a timeout at 0:02, the clock run on to 0:00, then the 42-yard field goal.
+  assert.equal(hereOnClock("Q2 0:00", { period: 2, clock: "0:02" }, 2, false), "Q2 0:00");
+  assert.equal(hereOnClock("Q2 0:00", { period: 2, clock: "0:00" }, 2, false), "Halftime");
+  assert.equal(hereOnClock("Q4 0:00", { period: 4, clock: "0:00" }, 2, false), "Q4 0:00", "the half's own period alone");
+  assert.equal(hereOnClock("P2 20:00", { period: 2, clock: "0:00" }, 2, true), "P2 20:00", "a clock that counts up starts at 0:00");
+  assert.equal(hereOnClock("Q2 0:00", { period: 2, clock: null }, 2, false), "Q2 0:00");
 });
