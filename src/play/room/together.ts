@@ -166,6 +166,8 @@ export class Together extends Alone {
   learn(averages: ProjectedPlayer[]) {
     super.learn(averages);
     this.costsOf = "";
+    // What couldn't be asked by what was known then is looked at again.
+    for (const [id, ok] of this.fine) if (!ok) this.fine.delete(id);
   }
 
   /** The list as it stands, from the room's and what's yours. */

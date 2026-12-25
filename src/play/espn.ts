@@ -130,10 +130,10 @@ export function teamPages(sides: { id: string }[], year: number | null): Promise
     })
   );
 }
-/** Both teams', or whichever came: without them the questions are about the teams alone. */
-export async function averages(sides: Side[], year: number | null, less: Record<string, Stats> | null): Promise<ProjectedPlayer[]> {
+/** Both teams', or whichever came (`whole`: both did, and there's nothing to ask for again): without them the questions are about the teams alone. */
+export async function averages(sides: Side[], year: number | null, less: Record<string, Stats> | null): Promise<{ players: ProjectedPlayer[]; whole: boolean }> {
   const pages = await teamPages(sides, year);
-  return pages.flatMap((p, i) => (p ? averagesOf(p, sides[i].id, less) : []));
+  return { players: pages.flatMap((p, i) => (p ? averagesOf(p, sides[i].id, less) : [])), whole: pages.every((p) => p) };
 }
 
 /** Everyone's numbers over a game's plays. */

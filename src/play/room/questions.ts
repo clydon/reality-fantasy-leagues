@@ -5,7 +5,7 @@
 // Played back, whoever starts it hands the room the whole night's questions with how long the plays between them run (`listOf`), and every phone
 // reads where it is from the room's clock alone (`reachedAt`): nobody waits for anybody's phone, and somebody walking in late is where the rest are.
 import type { Body, Call, Meta } from "../../../rooms/src/protocol";
-import { askable, bestCalls, promptsOf, SAME_BREAK_MS, SETTLE_MS, FAIR, type CallPrompt, type PromptIn } from "../../lib/sports/call-prompt";
+import { askable, bestCalls, breakOf, calledIn, promptsOf, SAME_BREAK_MS, SETTLE_MS, FAIR, words, type CallPrompt, type PromptIn } from "../../lib/sports/call-prompt";
 import { standingOf } from "../../lib/sports/call-view";
 import type { ProjectedPlayer } from "../../lib/sports/projections";
 import type { Play } from "../../lib/sports/sport";
@@ -25,8 +25,22 @@ export function firstOf(facts: Facts, averages: ProjectedPlayer[], plays: Play[]
   return bestCalls(inputOf(facts, plays, averages, []), moment, []).find(two) ?? null;
 }
 
+/** Whoever it's about, by the name this phone has for them in the game's own list, and in the app's own words: what a question says is on a hundred
+ *  screens at once, and nothing in it is anybody's to type. Null while the game hasn't said who they are. */
+function named(q: CallPrompt, facts: Facts): boolean | null {
+  const [m, p, a] = [q.make, q.make.part, q.make.part?.asks];
+  if (!p || JSON.stringify(m.words) !== JSON.stringify(words(p.to))) return false;
+  const names = q.people.map((id) => facts.people[id]?.name);
+  if (names.some((n) => !n)) return null;
+  const said = (x: unknown, i: number) => calledIn(names[i]).some((n) => n === x);
+  if (q.kind === "player") return q.people.length === 1 && m.call === "yes" && a?.kind === "total" && a.of === `espn:${q.people[0]}` && said(m.ofName, 0) && Object.keys(q.odds!).sort().join() === "no,yes";
+  return q.kind === "pair" && q.people.length === 2 && m.call === "more" && a?.kind === "more" && a.of.length === 2 && a.of.every((x, i) => x.id === `espn:${q.people[i]}` && said(x.name, i) && x.name in q.odds!);
+}
+
 /** Whether this phone's own plays could have asked it: the same words at the same play, about the same people, by a number of its own or near it,
- *  at fair odds. Null while its play hasn't come yet. */
+ *  at fair odds. Null while its play hasn't come yet. About somebody whose season this phone doesn't have (their team's page never came: six phones
+ *  asked ESPN for it at once from one house, and five were never asked about Stroud, 2026-12-24), there's no number of its own to hold it against:
+ *  it stands, if it's at a break and says who they are as the game does. */
 export function checked(b: Body, first: boolean, facts: Facts, averages: ProjectedPlayer[], before: First): boolean | null {
   const q = promptOf(b);
   const i = facts.plays.findIndex((p) => p.id === q.id);
@@ -37,19 +51,23 @@ export function checked(b: Body, first: boolean, facts: Facts, averages: Project
     const upTo = facts.plays.slice(0, i + 1);
     const o: PromptIn = inputOf(facts, upTo, averages, before ? [before] : []);
     const near = (x: CallPrompt) => x.kind === q.kind && x.team === q.team && x.people.join() === q.people.join() && JSON.stringify(shape(x)) === JSON.stringify(shape(q)) && (x.text !== q.text || Object.entries(x.odds ?? {}).every(([k, n]) => Math.abs(n - (q.odds![k] ?? -99)) <= 8));
-    if (first) return Math.abs(q.at - timeOf(facts.plays[i])) < 15 * 60_000 && bestCalls(o, q.at, []).filter(two).some(near);
+    const off = Math.abs(q.at - timeOf(facts.plays[i]));
+    const own = q.people.length ? named(q, facts) : true;
+    if (!own) return own;
+    if (!q.people.every((id) => averages.some((a) => a.id === id))) return first ? off < 15 * 60_000 : off <= SAME_BREAK_MS && !!breakOf(facts.plays, i, o.sides);
+    if (first) return off < 15 * 60_000 && bestCalls(o, q.at, []).filter(two).some(near);
     // A flag or a review moves its play on to when it was announced, once the next snap's in (sport.ts holdOutcomes): somebody who comes in after
     // that, or comes back, has it later than whoever was asked it, and it's the same question.
-    if (!(Math.abs(q.at - timeOf(facts.plays[i])) <= SAME_BREAK_MS)) return false;
+    if (!(off <= SAME_BREAK_MS)) return false;
     return promptsOf(o).some((x) => x.id === q.id && near(x)) || !!askable(o, i)?.calls.some(near);
   } catch {
     return false;
   }
 }
-/** What a question's about, without its number, its odds or its moment. */
+/** What a question's about, without its number, its odds or its moment. Its people's names are `named`'s: two phones can say one two ways. */
 const shape = (q: CallPrompt) => {
-  const p = q.make.part;
-  return [q.make.kind, q.make.call, p?.from.kind, p?.to, p?.asks && { ...p.asks, to: 0 }, Object.keys(q.odds ?? {}).sort()];
+  const [p, a, who] = [q.make.part, q.make.part?.asks, q.people.length > 0];
+  return [q.make.kind, q.make.call, q.make.words, who ? null : (q.make.ofName ?? null), p?.from.kind, p?.to, a && { ...a, to: 0, ...(a.kind === "more" ? { of: a.of.map((x) => x.id) } : {}) }, who ? 0 : Object.keys(q.odds ?? {}).sort()];
 };
 
 // ---- played back ----

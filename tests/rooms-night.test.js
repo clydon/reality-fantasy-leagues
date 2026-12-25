@@ -15,6 +15,7 @@ const { factsOf } = jiti("../src/play/facts.ts");
 const { football } = jiti("../src/play/sports.ts");
 const { standingOf } = jiti("../src/lib/sports/call-view.ts");
 const { ledgerOf, START } = jiti("../src/lib/sports/call-points.ts");
+const { makeWords } = jiti("../src/lib/sports/make-game.ts");
 const replay = require("../scripts/dev-test/espn-replay");
 
 const KEPT = JSON.parse(fs.readFileSync(path.join(__dirname, "../src/play/kept-game.json"), "utf8"));
@@ -249,6 +250,56 @@ test("live: a television that's behind is asked again after two let go by, howev
   const had = sam.s.calls.find((c) => c.said?.some((x) => x.who === dev.s.me));
   assert.ok(had.closes < had.t + 15_000, "the rest had shut it by then");
   assert.deepEqual(table(dev, n), table(sam, n));
+});
+
+test("a question's words are the app's own, whoever passes it on: no name, number or part of it is anybody's to type", () => {
+  const { facts, averages } = KEPT;
+  const qs = questionsOf(facts, averages);
+  const first = { at: qs[0].q.at, text: qs[0].q.text };
+  const RUDE = "Buy it at evil.example";
+  const again = (q, make) => ({ ...q, make, text: makeWords("football/nfl", make).sentence });
+  let tried = 0;
+  for (const { q } of qs.slice(1)) {
+    const b = bodyOf(q);
+    const [m, asks] = [b.make, b.make.part?.asks];
+    const made = [again(b, { ...m, words: { label: RUDE, in: RUDE, the: RUDE, closes: RUDE } })];
+    if (m.ofName) made.push(again(b, { ...m, ofName: RUDE }), again({ ...b, make: m }, { ...m, ofName: RUDE, part: asks?.to ? { ...m.part, asks: { ...asks, to: asks.to + 25 } } : m.part }));
+    if (asks?.kind === "more") {
+      const of = [{ ...asks.of[0], name: RUDE }, asks.of[1]];
+      made.push({ ...again(b, { ...m, part: { ...m.part, asks: { ...asks, of } } }), odds: { [RUDE]: 50, [asks.of[1].name]: 50 } });
+    }
+    for (const x of made)
+      for (const knows of [averages, averages.filter((a) => !q.people.includes(a.id)), []]) {
+        tried++;
+        assert.ok(!checked(x, false, facts, knows, first), `${x.text} ${JSON.stringify(x.make.words)}`);
+      }
+  }
+  assert.ok(tried > 40, `${tried} tries`);
+});
+
+test("a phone that never got one team's page is asked about its players all the same", () => {
+  const { facts, averages } = KEPT;
+  const qs = questionsOf(facts, averages);
+  const first = { at: qs[0].q.at, text: qs[0].q.text };
+  const about = qs.slice(1).filter(({ q }) => q.people.length);
+  assert.ok(about.length >= 3, `${about.length} about somebody`);
+  const less = (q) => averages.filter((a) => a.side !== averages.find((x) => x.id === q.people[0]).side);
+  for (const { q } of about) {
+    assert.equal(checked(bodyOf(q), false, facts, less(q), first), true, q.text);
+    assert.equal(checked({ ...bodyOf(q), at: q.at - 20 * 60_000 }, false, facts, less(q), first), false, "at a time that's nowhere near it");
+    assert.equal(checked({ ...bodyOf(q), text: "Is Sam the best of us?" }, false, facts, less(q), first), false, "in words that aren't its own");
+  }
+  // And all night: Kit has the one team's, and is asked what the rest are.
+  const n = night({ mode: "back", now: 1_800_000_000_000 });
+  const [sam, kit] = [n.phone("Sam"), n.phone("Kit")];
+  n.play(sam, facts, averages);
+  n.play(kit, facts, less(about[0].q));
+  sam.send({ k: "start", ...listOf(facts, averages) });
+  const asks = tapsOf(n, (p, q, since) => since > 1_500 && { answer: Object.keys(q.odds)[p === kit ? 1 : 0] });
+  n.run(60 * 60_000, () => (asks(), !(sam.game.finished && kit.game.finished)));
+  const said = (p) => p.s.calls.filter((c) => c.said.some((x) => x.who === p.s.me)).length;
+  assert.equal(said(kit), said(sam), "every one of them");
+  assert.deepEqual(table(kit, n), table(sam, n));
 });
 
 test("dead-zone, on the phones: in the dark it shuts on time, counts when it's back, and every table takes it", () => {

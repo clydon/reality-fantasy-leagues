@@ -123,12 +123,12 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
         else if (tries < 6) window.setTimeout(() => live && trivia(sides, year, tries + 1), 15_000);
       });
     const learn = (sides: Side[], year: number | null, less: Facts | null) =>
-      averages(sides, year, less && linesOf(less)).then((a) => {
+      averages(sides, year, less && linesOf(less)).then(({ players, whole }) => {
         if (!live) return;
-        read.current.averages = a;
-        ref.current?.learn(a);
-        // Without them the questions are about the teams alone: asked for again.
-        if (!a.length) window.setTimeout(() => live && void learn(sides, year, less), 20_000);
+        read.current.averages = players;
+        ref.current?.learn(players);
+        // One team's page not here, and nothing's asked about anybody on it: asked for again.
+        if (!whole) window.setTimeout(() => live && void learn(sides, year, less), 20_000);
       });
     const patient = (p: Promise<unknown>) => Promise.race([p, new Promise((r) => setTimeout(r, AVERAGES_MS))]);
     const run = async () => {
