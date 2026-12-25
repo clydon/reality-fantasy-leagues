@@ -22,7 +22,7 @@ import { publicMediaSrc } from "@/lib/game/selectors";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { HttpError, pool, withLeagueLock } from "./db";
 import { seasonSchedules, type SeasonSchedule } from "./schedule";
-import { finaleEpisode, keepsAnswers, readsTimeline, walked, type AnswerRow } from "./answer-points";
+import { finaleEpisode, keepsAnswers, readsTimeline, storedAnswers, walked, type AnswerRow } from "./answer-points";
 import type { AnswerLines, AnswerWalk, CoopWalk } from "@/lib/game/state-logic.js";
 import { seasonBook } from "./calls";
 import { gamesHere, type GameHere } from "./season-games";
@@ -66,7 +66,7 @@ import { showWords, type GameLabel } from "@/lib/game/show-words";
 import { fewPicked } from "@/lib/sports/big-days";
 import { cadenceWord } from "@/lib/sports/slate";
 import { ask } from "./ask";
-import { inRequest, wrote } from "./request-once";
+import { inRequest, noted, sharing, wrote } from "./request-once";
 import { someNamed } from "@/lib/game/people-named";
 import { startWord } from "@/lib/sports/make-game";
 
@@ -605,7 +605,11 @@ interface Read {
 }
 
 async function readOf(user: SessionUser, seasonId: string, leagueId: unknown, now: Date, watching = false): Promise<Read> {
-  return readFrom(await gameHere(user, seasonId, leagueId, { watching }), seasonId, now, undefined, user.id);
+  // Its answers are asked for beside whose game it is; and again where opening it settled something first (its computer players' own: league-read.ts).
+  const ahead = sharing() && typeof leagueId === "string" && isUuid(leagueId) ? storedAnswers(leagueId) : null;
+  ahead?.catch(() => {});
+  const h = await gameHere(user, seasonId, leagueId, { watching });
+  return readFrom(h, seasonId, now, h.answers ?? (ahead && keepsAnswers(h.state) && !noted("settled") ? await ahead : undefined), user.id);
 }
 
 /** A game already read (season-games.ts gamesHere) ready for its questions. `rows`: its answers when they've been read already. */
@@ -774,13 +778,24 @@ function needsSeen(r: Read, q: Question, episode: number): number | null {
 /** A game's questions as you may see them. `episodeIn`: a past episode's (for how it went), else this week's. */
 /** `sports`: where a sport's season lines come from (sports/index.ts sportsFor: a check's stand-in, none, or ESPN). */
 export async function gameQuestions(user: SessionUser, seasonId: string, leagueId: unknown, episodeIn?: unknown, now = new Date(), sports?: string | null): Promise<GameQuestions> {
-  const r = await readOf(user, seasonId, leagueId, now, true);
-  return readQuestions(r, episodeIn, sports);
+  const words = isUuid(seasonId) ? sheetWords(seasonId, sports) : undefined;
+  return readQuestions(await readOf(user, seasonId, leagueId, now, true), episodeIn, sports, words);
+}
+
+/** What a sheet says beside its questions, its games' names and its word for an episode: asked for as it's opened, never waited for at the end. */
+interface SheetWords {
+  names: Record<number, GameLabel> | null;
+  word: string;
+}
+function sheetWords(seasonId: string, sports?: string | null): Promise<SheetWords> {
+  const said = Promise.all([sportsGameNames([seasonId], providersFor(sports)), episodeWord(seasonId)]).then(([names, word]) => ({ names: names.get(seasonId) ?? null, word }));
+  said.catch(() => {}); // (its reader's to say)
+  return said;
 }
 
 const lateOf = (a: AnswerRow) => (a.cameLate ? { late: true as const } : {});
 
-async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | null): Promise<GameQuestions> {
+async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | null, words = sheetWords(r.seasonId, sports)): Promise<GameQuestions> {
   const { h, view, facts } = r;
   const me = h.playerId;
   const qs = questionsOf(h.state);
@@ -1028,8 +1043,7 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
     // Step C2 part 4c: a draft's own questions, where its knockouts or head to head ended it.
     ended: r.walk || r.lines ? endedAt(view) : null,
     coop: r.walk?.coop ?? null,
-    names: (await sportsGameNames([r.seasonId], providersFor(sports))).get(r.seasonId) ?? null,
-    word: await episodeWord(r.seasonId),
+    ...(await words),
   };
 }
 
@@ -1137,17 +1151,28 @@ async function partMoment(userId: string, seasonId: string, leagueId: string, st
 }
 
 /** Answer, change or take back your answers before each question locks. */
-export function answerQuestions(user: SessionUser, seasonId: string, leagueId: unknown, body: { episode?: unknown; answers?: unknown; at?: unknown; live?: unknown; stopped?: unknown; tapped?: unknown }, now = new Date(), sports?: string | null): Promise<GameQuestions> {
+export function answerQuestions(user: SessionUser, seasonId: string, leagueId: unknown, body: { episode?: unknown; answers?: unknown; at?: unknown; live?: unknown; stopped?: unknown; tapped?: unknown }, now = new Date(), sports?: string | null, also?: Also): Promise<GameQuestions> {
   // Its reads shared, up to the answer being written (request-once.ts `wrote`).
-  return inRequest(async () => readQuestions((await answerAt(user, seasonId, leagueId, body, now))!, undefined, sports));
+  return inRequest(async () => {
+    const words = isUuid(seasonId) ? sheetWords(seasonId, sports) : undefined;
+    let beside: Promise<void> | undefined;
+    const r = await answerAt(user, seasonId, leagueId, body, now, true, (given) => {
+      beside = also?.(given);
+      beside?.catch(() => {}); // (waited for below)
+    });
+    const [said] = await Promise.all([readQuestions(r!, undefined, sports, words), beside]);
+    return said;
+  });
 }
+/** What else an answer does once it's in (the same pick, in your other games that ask it), beside the read that's handed back. `given`: the questions answered. */
+export type Also = (given: Question[]) => Promise<void> | undefined;
 
 /** The same, for whoever says it their own way (a call: sports/calls.ts): the answers written, and nothing read back. */
 export const answerOnly = (user: SessionUser, seasonId: string, leagueId: unknown, body: { episode?: unknown; answers?: unknown; at?: unknown; live?: unknown; stopped?: unknown; tapped?: unknown }, now = new Date()): Promise<void> =>
   inRequest(async () => void (await answerAt(user, seasonId, leagueId, body, now, false)));
 
 /** The answers written, and the game's questions read again with them (`back`). */
-async function answerAt(user: SessionUser, seasonId: string, leagueId: unknown, body: { episode?: unknown; answers?: unknown; at?: unknown; live?: unknown; stopped?: unknown; tapped?: unknown }, now: Date, back = true): Promise<Awaited<ReturnType<typeof readOf>> | null> {
+async function answerAt(user: SessionUser, seasonId: string, leagueId: unknown, body: { episode?: unknown; answers?: unknown; at?: unknown; live?: unknown; stopped?: unknown; tapped?: unknown }, now: Date, back = true, written?: (given: Question[]) => void): Promise<Awaited<ReturnType<typeof readOf>> | null> {
   const read = await readOf(user, seasonId, leagueId, now);
   // A part of the game (docs/PLAN-make-a-game.md step 1b): answered at the answerer's moment (behind live, their clock's; on their
   // word, never later than now), so its lock (the part's first play: state-logic.js lockAt's partLock) is theirs; never earlier than live
@@ -1359,6 +1384,7 @@ async function answerAt(user: SessionUser, seasonId: string, leagueId: unknown, 
     }
   }
   wrote("game");
+  written?.(writes.map((w) => w.q));
   // Read again with what was written: the state's, or the answers (an answer to an open question settles nothing, so the walk the
   // league carries still holds).
   if (!back) return null;

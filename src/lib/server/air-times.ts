@@ -65,6 +65,17 @@ const airRows = (db: Pool | PoolClient, showId: string, wikiSeason: number) =>
     [showId, wikiSeason]
   );
 
+/** Each of a season's games' teams, as they're linked (stampPlaying). */
+const playingRows = (db: Pool | PoolClient, seasonId: string) => ask(db, "SELECT episode, teams FROM season_events WHERE season_id = $1 AND teams IS NOT NULL", [seasonId]);
+
+/** What a game's stamps will ask of its season, asked for as soon as it's known which game it is: a request keeps them till they're needed. */
+export function airsAhead(state: LeagueState, seasonId: string): void {
+  const { showId, wikiSeason } = state.settings ?? {};
+  if (!sharing() || !showId || wikiSeason == null) return;
+  airRows(pool, showId, wikiSeason).catch(() => {});
+  if (StateLogic.AnswerLogic.questions(state).length) playingRows(pool, seasonId).catch(() => {});
+}
+
 async function stampAirs(db: Pool | PoolClient, state: LeagueState): Promise<void> {
   const clear = () => state.episodes.forEach((ep) => {
     delete ep.airsAt;
@@ -282,7 +293,7 @@ async function stampByes(db: Pool | PoolClient, state: LeagueState, seasonId: st
  *  for AnswerLogic.faces (the user, 2026-11-21: one game's players for one game's question); never saved (StatsLogic.stampedKeys).
  *  A show's season links no games: nothing. One query. */
 async function stampPlaying(db: Pool | PoolClient, state: LeagueState, seasonId: string): Promise<void> {
-  const { rows } = await ask(db, "SELECT episode, teams FROM season_events WHERE season_id = $1 AND teams IS NOT NULL", [seasonId]);
+  const { rows } = await playingRows(db, seasonId);
   if (!rows.length) return;
   const by = new Map<number, Set<string>>();
   for (const r of rows) {
