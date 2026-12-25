@@ -4,6 +4,11 @@ import { rankedBy } from "@/lib/game/night-board";
 import { goingHomeEachEpisode } from "@/lib/game/formats/rulebook-fits.js";
 import { partRules } from "@/lib/game/part-rules";
 import { partName } from "@/lib/game/part-words";
+import { meansFor } from "@/lib/game/told-means";
+import { inForceEdits, seasonRulebook } from "@db/rulebooks.js";
+import { shared } from "./ask";
+import { readStates } from "./league-states";
+import { games } from "./show-space";
 import type { SessionUser } from "./auth-helpers";
 import { seasonFactsFor, seasonTurns, type SeasonFactsFor } from "./season-stats";
 
@@ -21,6 +26,8 @@ export interface RevealNight {
   boards?: RevealBoard[];
   /** A stage of the season that begins with this episode: its name, the rulebook's sentence, and who's with whom from it on. */
   began?: { name: string; about: string | null; groups: { name: string; colour: string | null; people: RevealFace[] }[] };
+  /** What the show sprang on everybody in this episode (docs/SHOW-GAPS.md row 26): what changed, and what it means for each game of yours it touches. */
+  sprung?: { says: string; means: { game: string; line: string }[] };
   /** Somebody goes home most weeks, so a night nobody did is news. */
   leaves: boolean;
 }
@@ -46,9 +53,27 @@ export async function revealNight(user: SessionUser, seasonId: string, couchId: 
   const groups = new Map<string, RevealFace[]>();
   if (turn) for (const d of here) if (d.kind === "group" && d.method) groups.set(d.method, [...(groups.get(d.method) ?? []), ...faceOf(d.castaway_name)]);
   const told = f.facts.episodes.filter((e) => e.number <= n && StateLogic.episodeHasResults(e));
+  const sprung = await sprungIn(user, seasonId, couchId, n);
   return {
+    ...(sprung ? { sprung } : {}),
     ...(boards.length ? { boards } : {}),
     ...(turn ? { began: { name: turn.label, about: turn.about ?? null, groups: [...groups].map(([name, people]) => ({ name, colour: f.colours[name.toLowerCase()] ?? null, people })) } } : {}),
     leaves: goingHomeEachEpisode(f.book.blocks) || told.filter((e) => (e.events ?? []).length).length * 2 >= told.length,
   };
+}
+
+/** What the show sprang in episode n, told with it, and what it means for each game this person plays there; null on nearly every night. */
+async function sprungIn(user: SessionUser, seasonId: string, couchId: string | null, n: number): Promise<RevealNight["sprung"] | null> {
+  const row = await seasonRulebook(shared, seasonId);
+  if (!(row?.compiled as { told?: { from: number }[] } | null | undefined)?.told?.some((t) => t.from === n)) return null;
+  const edits = (await inForceEdits(shared as never, row!.id)).filter((e) => e.fromEpisode === n && e.summary);
+  if (!edits.length) return null;
+  const here = (await games(user.id, couchId ? { couchIds: [couchId], seasonId } : { mine: true, seasonId })).filter((g) => g.yourRole);
+  const states = await readStates(here.map((g) => g.leagueId));
+  const means = here.flatMap((g) => {
+    const s = states.get(g.leagueId);
+    const lines = s ? edits.flatMap((e) => meansFor(s, null, s.settings.rulebook?.data ?? row!.compiled, e) ?? []) : [];
+    return lines.length ? [{ game: g.name, line: lines.join(" ") }] : [];
+  });
+  return { says: edits.map((e) => e.summary).join(". "), means };
 }

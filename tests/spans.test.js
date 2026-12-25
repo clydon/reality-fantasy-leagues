@@ -202,7 +202,7 @@ test("How it works' updates say where a game ends as well as where it starts, wh
     { episode: 6, kind: "end", detail: "Nothing after it scores." },
   ], 2);
   assert.deepEqual(u.shown.map((x) => [x.episode, x.title]), [[3, "In force from Episode 3"], [6, "Ends with Episode 6"]]);
-  assert.deepEqual([u.hidden.count, u.hidden.from], [1, 5], "the show's change waits until you've seen it; the end doesn't");
+  assert.deepEqual(Object.keys(u), ["shown"], "and nothing says the show changes later");
 });
 
 test("a start moved later and back: this week is its start again, not the episodes made for the later one", () => {

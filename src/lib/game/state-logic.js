@@ -89,6 +89,8 @@ const { copyJson } = require('./copy-state.js');
 // Somebody who leaves and comes back: their nights read into stints (StintLogic).
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, as group-colour.js above
 const { isReturn, stintsOf } = require('./stints.js');
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, as above
+const { toldAt, untoldMoments } = require('./formats/told.js');
 // A sport's auction by position (AuctionLogic): what each player's worth, who fills a place, a whole sheet.
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see the file's top
 const AuctionTeam = require('./auction-team.js');
@@ -11012,9 +11014,19 @@ class SpoilerLogic {
     const hidesChanges = ['seasonRuleChanges', 'adoptedRuleChanges'].some(k => (st[k] || []).some(changeHidden));
     // A start or an end by a phase they haven't watched up to (spanAhead).
     const ahead = SpoilerLogic.spanAhead(state, seenThrough);
-    if(!hidden.length && !hidesChanges && !ahead) return state;
+    // A change to the season's rulebook from an episode they haven't seen (told.js toldAt): their copy plays by the rules as
+    // they were, with nothing it keeps by the moments that change brings.
+    const rules = st.rulebook && Number.isInteger(seenThrough) ? toldAt(st.rulebook.data, seenThrough) : null;
+    const untold = !!rules && rules !== st.rulebook.data;
+    if(!hidden.length && !hidesChanges && !ahead && !untold) return state;
     const s = own ? state : copyJson(state);
     if(ahead) SpoilerLogic.unsettle(s, ahead);
+    if(untold){
+      for(const id of untoldMoments(st.rulebook.data, seenThrough))
+        for(const k of ['eventPoints', 'momentsFrom']) if(s.settings[k]) delete s.settings[k][id];
+      if(s.settings.momentsFrom && !Object.keys(s.settings.momentsFrom).length) delete s.settings.momentsFrom;
+      s.settings.rulebook = { ...s.settings.rulebook, data: rules };
+    }
     // A game of questions' walk (A11 part 2b), and a draft's own questions' lines (C2 part 4c), were worked out on more than this copy
     // holds: they're the copy's to work out again.
     delete s.answerWalk;

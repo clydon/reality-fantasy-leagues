@@ -1,12 +1,12 @@
 import type { PoolClient } from "pg";
 import crypto from "node:crypto";
-import { diffBlocks } from "@/lib/game/formats/rulebook-patch.js";
+import { blocksAt, diffBlocks } from "@/lib/game/formats/rulebook-patch.js";
 import { cleanBio, parseCastImport } from "@/lib/game/formats/cast-prompt.js";
 import { castProperties, type RulebookBlocks } from "@/lib/game/formats/rulebook-schema.js";
 import { hitOf } from "@/lib/game/listing";
-import { canonical, fileLabel, fileProblems, heldTogether, saidKey, type FileEpisode, type Reader, type Said, type SeasonFile } from "@/lib/game/season-file";
+import { canonical, fileLabel, fileProblems, heldTogether, saidKey, withLater, type FileEpisode, type Reader, type Said, type SeasonFile } from "@/lib/game/season-file";
 import { checklistKeys, researchFromPaste } from "@db/episode-research.js";
-import { ensureSeasonRulebook, saveChain } from "@db/rulebooks.js";
+import { ensureSeasonRulebook, inForceEdits, saveChain } from "@db/rulebooks.js";
 import { seasonFormat } from "@db/season-rule-changes.js";
 import { listedSeason, makeShow, showForListing } from "../add-show";
 import type { SessionUser } from "../auth-helpers";
@@ -225,13 +225,15 @@ async function write(db: PoolClient, file: SeasonFile, r: ImportReport, now: Dat
     if (!(await db.query("SELECT rulebook_id FROM show_seasons WHERE id = $1", [seasonId])).rows[0].rulebook_id && show.set_up_at) await ensureSeasonRulebook(pool, seasonId);
     if (file.rules) await rulesDiffer(db, seasonId, file, r);
     // An old season wasn't played as the show is today: its own rules, on a season this file makes and no other.
-    if (file.season.rules && added.season && show.set_up_at) {
+    if (file.season.rules?.blocks && added.season && show.set_up_at) {
       const own = await ensureSeasonRulebook(pool, seasonId);
       const saved = own?.row ? await saveChain(pool, own.row.id, { blocks: file.season.rules.blocks as unknown as RulebookBlocks, ...(file.season.rules.phaseStarts ? { phaseStarts: file.season.rules.phaseStarts } : {}) }) : null;
       if (!saved || "refused" in saved) throw new Refused((saved?.refused ?? [{ message: "there's no rulebook to say it in" }]).map((p) => `How this season was played: ${p.message}`));
       r.adds.push("How it was played that season");
     } else if (file.season.rules && !added.season) r.leaves.push("How it was played that season, as it is here");
   }
+  // What the show sprang partway through: on the same season, once it's played as the file says.
+  if (file.season.rules?.later?.length && !played && (added.season || (!show.set_up_at && !listed))) await sprung(db, seasonId, file, r);
 
   // ---- who's in it ----
   if (file.cast?.again && !added.season) await startOver(db, { showId, seasonId, number: file.season.tv.number }, file, r, added);
@@ -271,6 +273,26 @@ const SEASON_WAS = ["rulebook_id", "rulebook_live", "cast_size", "cast_approved_
 async function asItWas(db: PoolClient, showId: string, seasonId: string): Promise<NonNullable<Added["setUp"]>> {
   const [s, ss] = [await db.query(`SELECT ${SHOW_WAS.join(", ")} FROM shows WHERE id = $1`, [showId]), await db.query(`SELECT ${SEASON_WAS.join(", ")} FROM show_seasons WHERE id = $1`, [seasonId])];
   return { show: s.rows[0], season: ss.rows[0] };
+}
+
+/** Each change the show sprang (season-file.ts LaterRules), as a change from its episode: held back from anybody who hasn't seen it (told.js), and read by
+ *  the results from it on. */
+async function sprung(db: PoolClient, seasonId: string, file: SeasonFile, r: ImportReport): Promise<void> {
+  const book = (await ensureSeasonRulebook(pool, seasonId))?.row;
+  if (!book) throw new Refused(["What changed later: there's no rulebook to say it in"]);
+  for (const l of file.season.rules!.later!) {
+    const now = blocksAt(book.blocks as RulebookBlocks, await inForceEdits(pool, book.id), Infinity);
+    const ops = diffBlocks(now, withLater(now, l.blocks));
+    if (!ops.length) throw new Refused([`What changed from Episode ${l.from}: the rules say it from the start, which gives it away`]);
+    await db.query(
+      `INSERT INTO rulebook_edits (rulebook_id, kind, from_episode, status, ops, summary, reach, source, base_version, approved_at)
+       VALUES ($1, 'show_changed', $2, 'in_force', $3::jsonb, $4, 'everyone', 'admin', $5, clock_timestamp())`,
+      [book.id, l.from, JSON.stringify(ops), l.says.trim(), book.version]
+    );
+    const saved = await saveChain(pool, book.id, {});
+    if (!saved || "refused" in saved) throw new Refused((saved?.refused ?? []).map((p) => `What changed from Episode ${l.from}: ${p.message.replace(/^From episode d+: /, "")}`));
+  }
+  r.adds.push(`${plural(file.season.rules!.later!.length, "change")} the show sprang later, told from ${file.season.rules!.later!.map((l) => `Episode ${l.from}`).join(" and ")}`);
 }
 
 /** The file's rules beside the season's own: how many parts of the rulebook say something else. */

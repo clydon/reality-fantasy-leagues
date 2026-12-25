@@ -11,6 +11,7 @@ import type { RulebookBlocks } from "@/lib/game/formats/rulebook-schema";
 import { publicMediaSrc } from "@/lib/game/selectors";
 import { seasonRulebook } from "@db/rulebooks.js";
 import { resolveFormat } from "@db/show-formats.js";
+import { asKnown } from "./known-rules";
 import { shared } from "./ask";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { requireCouch } from "./couches";
@@ -90,9 +91,11 @@ function episodeNumber(n: unknown): number {
   return e;
 }
 
-/** The season's rulebook as its calls read it: its own, else its show's format read back as blocks. */
-export async function seasonBook(seasonId: string): Promise<CallBook> {
-  const row = await seasonRulebook(shared, seasonId);
+/** The season's rulebook as its calls read it: its own, else its show's format read back as blocks. `told`: how far whoever it's for has got
+ *  (known-rules.ts); Infinity where it only works something out. */
+export async function seasonBook(seasonId: string, told: number): Promise<CallBook> {
+  const own = await seasonRulebook(shared, seasonId);
+  const row = own && (await asKnown(own, told, shared as never));
   if (row?.blocks) return { blocks: row.blocks as RulebookBlocks, aliases: row.aliases ?? null };
   const { rows } = await pool.query("SELECT s.format FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1", [seasonId]);
   const format = await resolveFormat(pool, rows[0]?.format ?? null);
@@ -300,7 +303,7 @@ async function context(user: SessionUser, seasonId: string, couchId: string | nu
   const [schedule, seen, book, couch, cast] = await Promise.all([
     seasonSchedules([seasonId], now).then((m) => m.get(seasonId)),
     seenThrough(user.id, seasonId),
-    seasonBook(seasonId),
+    seasonBook(seasonId, n - 1),
     scopeOf(user, couchId),
     castOf(seasonId),
   ]);
@@ -497,7 +500,7 @@ export async function callRights(
       ])
     : { rows: [] as { user_id: string; episode: number; question: string; answer: string }[] };
   const calls: MadeCall[] = rows.map((r) => ({ userId: r.user_id, episode: r.episode, key: r.question, answer: r.answer }));
-  const book = opts.book ?? (await seasonBook(seasonId));
+  const book = opts.book ?? (await seasonBook(seasonId, upTo));
   const talk = kindOf(book.blocks) === "talk";
   const factsAll = talk || !bots.length ? null : await episodeFacts(seasonId, book, upTo);
   // E1c: computer players' calls, guessed (the user, 2026-11-18: "calls are guesses so that could be essentially randomized"), the
@@ -567,10 +570,11 @@ async function botCalls(seasonId: string, book: CallBook, bots: { playerId: stri
 
 /** Your calls on the open episode (how many of its questions you've called, of how many), for a Weekly Calls move. */
 export async function callsMade(userId: string, seasonId: string, now = new Date()): Promise<{ episode: number; airAt: string | null; made: number; of: number; late?: true } | null> {
-  const [schedule, seen, book] = await Promise.all([seasonSchedules([seasonId], now).then((m) => m.get(seasonId)), seenThrough(userId, seasonId), seasonBook(seasonId)]);
+  const [schedule, seen] = await Promise.all([seasonSchedules([seasonId], now).then((m) => m.get(seasonId)), seenThrough(userId, seasonId)]);
   // The episode that aired while you haven't watched it is the one to call first, until you do (readCalls' `late`); the next one's calls
   // ask for the one before it to be seen (its `behind`), so they aren't due before then: Home said they were (the due check, 2026-12-23).
   const mark = seen === EVERYTHING ? Number.POSITIVE_INFINITY : seen;
+  const book = await seasonBook(seasonId, mark);
   const aired = latestAired(schedule, now);
   const late = mark === aired - 1 && (await lateOn(userId, seasonId, aired, mark, schedule, now));
   const next = late ? null : openEpisode(schedule, now);
@@ -612,7 +616,7 @@ export async function leagueCalls(o: {
   // A game over a span counts its own shows only (settings.endEpisode).
   const end = StateLogic.endEpisode(o.state);
   const through = Math.min(o.mark ?? Number.POSITIVE_INFINITY, end ?? Number.POSITIVE_INFINITY);
-  const book = o.book ?? (await seasonBook(o.seasonId));
+  const book = o.book ?? (await seasonBook(o.seasonId, through));
   const userIds = o.state.players.map((p) => o.userOf(p.id)).filter((id): id is string => !!id);
   // E1c: Weekly Calls' computer players call too (their tally is by seat); a pool's Who goes home? is a person's alone.
   const bots = calls && !pooled ? (o.state.players as (LeagueState["players"][number] & { botLevel?: string })[]).filter((p) => p.automated && !p.disabled).map((p) => ({ playerId: p.id, level: p.botLevel })) : [];

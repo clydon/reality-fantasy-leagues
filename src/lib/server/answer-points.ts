@@ -257,7 +257,7 @@ async function outsideCounts(leagueId: string, state: LeagueState, seasons: Map<
   ]);
   const { seasonId, couchId } = await leagueSeason(leagueId);
   if (!seasonId) return null;
-  if (!seasons.has(seasonId)) seasons.set(seasonId, (async () => ({ schedule: (await seasonSchedules([seasonId])).get(seasonId), book: await seasonBook(seasonId) }))());
+  if (!seasons.has(seasonId)) seasons.set(seasonId, (async () => ({ schedule: (await seasonSchedules([seasonId])).get(seasonId), book: await seasonBook(seasonId, Infinity) }))());
   const { schedule, book } = (await seasons.get(seasonId)) as SeasonReads;
   const aired = latestAired(schedule);
   const start = StateLogic.startEpisode(state);

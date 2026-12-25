@@ -861,10 +861,10 @@ async function readViewWithCalls(user: SessionUser, seasonId: string, h: GameHer
   }
   // A game that starts when a phase does (step A3 of docs/PLAN-start-a-game-gpt.md): the phase by name, from its rulebook.
   const phase = StateLogic.startPhase(h.state);
-  if (phase) view.phase = (await leaguePhases(pool, h.game.leagueId, seasonId)).find((p) => p.id === phase)?.name ?? phase;
+  if (phase) view.phase = (await leaguePhases(pool, h.game.leagueId, seasonId, undefined, h.mark ?? Infinity)).find((p) => p.id === phase)?.name ?? "a later part of the season";
   // The number that leads a pick or a lineup (docs/PLAN-player-stats.md 1.3): from the spec and the game's rulebook, the server's choice.
   if (!h.readOnly && ((view.pick && view.pick.open) || view.lineup))
-    view.lead = await moveLead(h.game.leagueId, h.state, view.name).catch(() => {
+    view.lead = await moveLead(h.game.leagueId, h.state, view.name, h.mark ?? Infinity).catch(() => {
       caught?.();
       return null;
     });

@@ -26,6 +26,8 @@ import { noSideBets } from "@/lib/game/start-gallery/index.js";
 import { asksToday, packFor } from "./game-words";
 import { refused } from "./game-writes";
 import { makeLeague, readSeason } from "./new-game";
+import { untoldMoments } from "@/lib/game/formats/told.js";
+import { seenThrough } from "./guard";
 import { copyOf } from "./ours";
 import { addOwnMoments, ownMomentsOf } from "./own-moments";
 import { suggestedMoments, type SuggestedMoment } from "./suggested-moments";
@@ -98,16 +100,22 @@ export async function wizardOptions(user: SessionUser, seasonId: string, couchId
   const scope = pack.kind === "sport" ? { team: teams && teams.length === 1 ? teams[0] : null, filling: !(Array.isArray(ctx.poolOf) && ctx.poolOf.length) } : null;
   const listed = Math.max(0, ...opts.starts.map((e) => e.number));
   const last = pack.episodes.total ?? (listed >= opts.from ? listed : null);
-  return { ...opts, wizard: { page: { ctx, pack }, last, asksLeft: asks.left, tells: tells.length, made, scope, suggested }, againSpec: opts.again ? await againSpecOf(opts.again.leagueId, opts.again.questions) : null };
+  return { ...opts, wizard: { page: { ctx, pack }, last, asksLeft: asks.left, tells: tells.length, made, scope, suggested }, againSpec: opts.again ? await againSpecOf(opts.again.leagueId, opts.again.questions, await seenThrough(user.id, seasonId)) : null };
 }
 
 /** Play it again's game as its rules: the league's spec (StateLogic.gameOf), its span left for the sheet to set on this season. */
-async function againSpecOf(leagueId: string, canAsk: string[] | null): Promise<Record<string, unknown> | null> {
+async function againSpecOf(leagueId: string, canAsk: string[] | null, seen: number): Promise<Record<string, unknown> | null> {
   const { rows } = await pool.query("SELECT state FROM leagues WHERE id = $1 AND deleted_at IS NULL", [leagueId]);
   const state = rows[0]?.state as LeagueState | undefined;
   if (!state) return null;
   const spec = structuredClone(StateLogic.gameOf(state)) as unknown as Record<string, unknown>;
   delete spec.span;
+  // What it gives a moment the show sprang in an episode they haven't seen isn't theirs to know of (told.js): the new game has it from the rules.
+  const score = spec.score as { points?: Record<string, number>; only?: unknown } | undefined;
+  for (const id of untoldMoments(state.settings.rulebook?.data, seen)) {
+    if (score?.points) delete score.points[id];
+    if (score && Array.isArray(score.only)) score.only = score.only.filter((x) => x !== id);
+  }
   // A draft held to today's limits, as Play it again always did (start-game.ts againParts): starters, bench, a team's size.
   const get = spec.get as { by?: string; each?: number } | undefined;
   const count = spec.count as { start?: number } | undefined;

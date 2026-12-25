@@ -26,9 +26,11 @@ function heldAgainstItself(file) {
   const eps = (file.episodes || []).filter((e) => e.readers?.length).sort((a, b) => a.n - b.n);
   if (!cast || !eps.length) return { wrong, odd };
   const blocks = file.season.rules?.blocks ?? file.rules?.answer ?? null;
+  // (What the show sprang later counts for the whole of it here: this asks only whether it hangs together.)
+  const twists = [...(blocks?.twists ?? []), ...(file.season.rules?.later ?? []).flatMap((l) => l.blocks?.twists ?? [])];
   const means = new Map((blocks?.waysOut ?? []).map((w) => [plain(w.name), w.means]));
   const isWin = (method) => means.get(plain(method)) === "winner" || /\bwinner\b|^sole survivor$/i.test(String(method || ""));
-  const comesBack = (blocks?.twists ?? []).some((t) => t.type === "comeback" && t.who === "peopleWhoLeft");
+  const comesBack = twists.some((t) => t.type === "comeback" && t.who === "peopleWhoLeft");
   const gone = new Map();
   let won = 0;
   for (const e of eps) {

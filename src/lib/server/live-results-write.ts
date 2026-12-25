@@ -131,7 +131,7 @@ export async function addLiveResult(user: SessionUser, seasonId: string, couchId
   const at = msParam(body.at, "at");
   if (at > aired + AHEAD_SLACK_MS) throw new HttpError(409, "That moment hasn't aired yet");
   const mode = body.mode === "live" ? "live" : "stream";
-  const book = await scoreBook(seasonId);
+  const book = await scoreBook(seasonId, n);
   if (!book || !book.blocks) throw new HttpError(409, "This show has no rulebook to score it by yet");
   const got = liveRecord(entryShapes(book.blocks as never), book.aliases as never, waysOf(book), body);
   if ("error" in got) throw new HttpError(got.error[0], got.error[1]);

@@ -68,9 +68,10 @@ function msParam(v: unknown, name: string): number {
 }
 const words = (v: unknown, max: number) => (typeof v === "string" ? v.trim().replace(/\s+/g, " ").slice(0, max) : "");
 
-/** The season's rulebook pieces the offers read: its blocks, its confirmed phase starts. */
-async function bookOf(seasonId: string): Promise<{ blocks: unknown; aliases: unknown; phaseStarts: Record<string, number> } | null> {
-  const book = await scoreBook(seasonId);
+/** The season's rulebook pieces the offers read: its blocks, its confirmed phase starts, as they were known going into episode n (an offer never
+ *  says what the show's about to spring). */
+async function bookOf(seasonId: string, n: number): Promise<{ blocks: unknown; aliases: unknown; phaseStarts: Record<string, number> } | null> {
+  const book = await scoreBook(seasonId, n - 1);
   return book && book.blocks ? book : null;
 }
 
@@ -175,7 +176,7 @@ async function callAccess(user: SessionUser, seasonId: string, couchId: string |
  */
 async function offersAt(seasonId: string, n: number, results: CallResult[], at: number, strict = false): Promise<{ offers: CallAsk[]; people: string[] }> {
   const [book, cast, schedules, usual, facts] = await Promise.all([
-    bookOf(seasonId),
+    bookOf(seasonId, n),
     castAt(seasonId, n),
     seasonSchedules([seasonId]),
     usualAt(seasonId, n),

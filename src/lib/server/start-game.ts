@@ -1,3 +1,4 @@
+import { asKnown } from "./known-rules";
 import { personName } from "./person-name";
 import { after } from "next/server";
 import Bots from "@/lib/game/bot-logic.js";
@@ -242,8 +243,8 @@ export function applyPace(s: LeagueState, opts: Pick<StartOptions, "ownPace" | "
 const SHEET = "Prediction Sheet";
 
 /** A Prediction Sheet's questions on a season, by the rules a couch's games there play by (its own copy, else the season's). */
-async function sheetChoices(seasonId: string, copy: Awaited<ReturnType<typeof copyOf>>, part: string): Promise<QuestionChoice[]> {
-  const book = await questionBook(seasonId, copy);
+async function sheetChoices(seasonId: string, copy: Awaited<ReturnType<typeof copyOf>>, part: string, seen: number): Promise<QuestionChoice[]> {
+  const book = await questionBook(seasonId, copy, seen);
   return questionChoices({ ...book, blocks: { ...book.blocks, parts: { ...book.blocks.parts, singular: part, plural: `${part}s` } } }, contextOf(book));
 }
 
@@ -352,8 +353,9 @@ async function factsOf(user: SessionUser, seasonId: string, couchId: string | nu
     regularEnd(pool, seasonId),
     members,
     games,
-    seasonBlocks(seasonId),
-    games.then((here) => copyOf(here.map((g) => g.leagueId))),
+    // Its rules as far as you've got: what the show sprang later isn't offered, nor missed.
+    seenThrough(user.id, seasonId).then((seen) => seasonBlocks(seasonId, seen)),
+    Promise.all([games.then((here) => copyOf(here.map((g) => g.leagueId))), seenThrough(user.id, seasonId)]).then(([c, seen]) => c && asKnown(c, seen)),
     Promise.all([members, games]).then(([people, here]) => watchersOf(user, people, seasonId, here)),
     eventsOn(seasonId),
     seenThrough(user.id, seasonId),
@@ -412,7 +414,7 @@ export async function startOptions(
   // A sport's season: its rulebook's kind, or its show's sports league (a league's slate's rulebook can carry a show's kind: step 2.6
   // found the sheet recommending own pace for the NFL's season).
   const sporting = kind === "sport" || !!sportLeague;
-  const asks = kind === "sport" || kind === "talk" ? [] : await sheetChoices(seasonId, copy, part.singular);
+  const asks = kind === "sport" || kind === "talk" ? [] : await sheetChoices(seasonId, copy, part.singular, seen);
   choices.push({
     key: "questions",
     name: SHEET,
@@ -760,7 +762,7 @@ export async function startGame(
     const off = ids.find((id) => !offered.has(id));
     if (off) throw new HttpError(400, `"${off}" isn't a question ${opts.show} can settle`);
     if (to !== null && ids.some((id) => offered.get(id)?.season)) throw new HttpError(400, "Who wins and the final three are the season's: only in a game that runs to its end");
-    const book = await questionBook(seasonId, copy);
+    const book = await questionBook(seasonId, copy, await seenThrough(user.id, seasonId));
     const ctx = contextOf(book);
     const ask = chosenQuestions(questionChoices(book, ctx), ids, to === null);
     if (!ask.length) throw new HttpError(400, "Pick at least one question");

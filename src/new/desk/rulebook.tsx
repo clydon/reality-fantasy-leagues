@@ -363,11 +363,13 @@ export function RulebookPage({ id }: { id: string }) {
             .map((e) => (
               <div key={e.id} data-edit={e.fromEpisode} className="border-t border-border py-2.5">
                 <b className="block text-row">Episode {e.fromEpisode} · The show changed</b>
+                {e.summary && <small className="block text-detail">{e.summary}</small>}
                 {e.lines.map((l) => (
                   <small key={l} className="block text-detail text-muted-foreground">
                     {l}
                   </small>
                 ))}
+                <small className="block text-detail text-muted-foreground">Only told to people who’ve seen Episode {e.fromEpisode}: anybody further back sees nothing of it</small>
               </div>
             ))}
         </div>
@@ -1471,7 +1473,7 @@ function SaveSheet({ page, lines, onClose, onSave }: { page: DeskRulebook; lines
         {live
           ? kind === "fix"
             ? `Reaches every league that follows it (${reach}), from the premiere: each one's scores are worked out again.`
-            : `Reaches every league that follows it (${reach}) from Episode ${from}. Episodes before it keep their rules and scores.`
+            : `Reaches every league that follows it (${reach}) from Episode ${from}. Episodes before it keep their rules and scores, and only people who’ve seen Episode ${from} are told.`
           : `Saved to the rulebook. Its leagues still play by the show's rules: switch them on and they get it then.`}
       </p>
       <div className="mt-4 flex gap-2">

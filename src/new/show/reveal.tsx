@@ -667,6 +667,8 @@ function Beats({
         // and would give the boot away a beat early (the user, 2026-11-23: "Summary after the vote").
         // A stage of the season that begins tonight comes before what depends on it (docs/design-round/every-show.md, R4).
         ...(r.night?.began ? [{ key: "began", node: <NewStage b={r.night.began} /> }] : []),
+        // What the show sprang on everybody in it, and what that means for your games (docs/SHOW-GAPS.md row 26): before what comes of it.
+        ...(r.night?.sprung ? [{ key: "sprung", node: <Sprung s={r.night.sprung} /> }] : []),
         ...(r.summary && !r.out.length && !r.back?.length ? [{ key: "recap", node: <Recap r={r} episode={episodeName} /> }] : []),
         ...(r.happened.length || (r.night?.boards && !finale) ? [{ key: "happened", node: <Challenges r={r} boards={finale ? [] : r.night?.boards} /> }] : []),
         // Somebody back in the game (docs/PLAN-returns.md): the night's own news, before who went home.
@@ -1270,6 +1272,27 @@ function TribePlate({ name, colour, members, i }: { name: string; colour: string
         )}
         <Wedge colour={colour} wide />
       </div>
+    </div>
+  );
+}
+
+/** What the show sprang on everybody in this episode: what changed, as big as a stage's name, then what it means for each of your games it touches. */
+function Sprung({ s }: { s: NonNullable<NonNullable<SeasonReveal["night"]>["sprung"]> }) {
+  return (
+    <div data-reveal-sprung>
+      <h2 className="nd-recap-line type-caption text-headline italic leading-[.95] [text-wrap:balance]" style={{ ["--i" as string]: 0 }}>
+        {s.says}
+      </h2>
+      {s.means.length > 0 && (
+        <ul className="mt-6 flex flex-col gap-4">
+          {s.means.map((m, i) => (
+            <li key={m.game} data-sprung-game={m.game} className="nd-recap-line" style={{ ["--i" as string]: i + 1 }}>
+              <b className="type-row block">{m.game}</b>
+              <span className="mt-0.5 block text-body leading-snug text-foreground/90">{m.line}</span>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

@@ -17,6 +17,7 @@ import {
 import type { KnownMinute } from "@/lib/game/told-night";
 import { LATE_MS } from "@/lib/game/watch-along";
 import type { PoolClient } from "pg";
+import { asKnown } from "./known-rules";
 import { finalAtOf, seasonSchedules } from "./schedule";
 import { pool } from "./db";
 import { whoIsIn } from "@db/who-is-in.js";
@@ -82,16 +83,24 @@ export const researchItemId = (seasonId: string, n: number, key: string) => `rs_
 // The parts of a season's rulebook Score it reads (its blocks and aliases, the phase starts the desk confirmed; one rulebook a
 // season, rulebooks_one_per_season), kept 30 s a season: taps come in bursts, the read asks each 5 s, and the whole row is ~30 KB.
 const BOOK_KEPT_MS = 30_000;
+// `told`: the last episode whoever it's for has seen, so what the show sprang in a later one isn't in it (known-rules.ts).
 export type ScoreBook = { blocks: unknown; aliases: unknown; phaseStarts: Record<string, number> } | null;
-const bookKept = new Map<string, { at: number; book: ScoreBook }>();
-export async function scoreBook(seasonId: string): Promise<ScoreBook> {
+type KeptBook = NonNullable<ScoreBook> & { id: string; compiled: { told: unknown[] } | null };
+const bookKept = new Map<string, { at: number; book: KeptBook | null }>();
+export async function scoreBook(seasonId: string, told: number): Promise<ScoreBook> {
+  const book = await wholeBook(seasonId);
+  if (!book) return null;
+  const { blocks, aliases, phaseStarts } = await asKnown(book, told);
+  return { blocks, aliases, phaseStarts };
+}
+async function wholeBook(seasonId: string): Promise<KeptBook | null> {
   const kept = bookKept.get(seasonId);
   if (kept && Date.now() - kept.at < BOOK_KEPT_MS) return kept.book;
-  const { rows } = await pool.query<{ blocks: unknown; aliases: unknown; phase_starts: Record<string, number> | null }>(
-    "SELECT blocks, aliases, phase_starts FROM rulebooks WHERE owner_kind = 'season' AND season_id = $1 AND status <> 'archived'",
+  const { rows } = await pool.query<{ id: string; blocks: unknown; aliases: unknown; phase_starts: Record<string, number> | null; sprung: boolean }>(
+    "SELECT id, blocks, aliases, phase_starts, COALESCE(compiled ? 'told', false) AS sprung FROM rulebooks WHERE owner_kind = 'season' AND season_id = $1 AND status <> 'archived'",
     [seasonId]
   );
-  const book = rows[0] ? { blocks: rows[0].blocks, aliases: rows[0].aliases, phaseStarts: rows[0].phase_starts ?? {} } : null;
+  const book = rows[0] ? { id: rows[0].id, blocks: rows[0].blocks, aliases: rows[0].aliases, phaseStarts: rows[0].phase_starts ?? {}, compiled: rows[0].sprung ? { told: [] } : null } : null;
   bookKept.delete(seasonId);
   bookKept.set(seasonId, { at: Date.now(), book: frozenForChecks(book) });
   if (bookKept.size > 100) bookKept.delete(bookKept.keys().next().value as string);
@@ -121,7 +130,7 @@ export async function groupsAt(seasonId: string, n: number, through = n, told = 
               ORDER BY d.episode_number DESC LIMIT 1), c.tribe_name), '') AS grp
        FROM season_cast c WHERE c.season_id = $1`,
     [seasonId, through]
-  ), scoreBook(seasonId), whoIsIn(pool, seasonId, { through: told ? n : n - 1 })]);
+  ), scoreBook(seasonId, n), whoIsIn(pool, seasonId, { through: told ? n : n - 1 })]);
   const over = !!book && groupsEndAt(book.blocks as never, book.phaseStarts, n);
   return new Map(rows.filter((r) => at.playedIn(r.name, n)).map((r) => [r.name, over ? null : r.grp]));
 }
@@ -301,7 +310,7 @@ async function researchSeen(
   view: LiveView,
   timeOf: (f: ResearchFact) => number | null
 ): Promise<Seen[]> {
-  const book = await scoreBook(seasonId);
+  const book = await scoreBook(seasonId, n);
   if (!book || !book.blocks) return [];
   const placeOf = placesOf(entryShapes(book.blocks as never), book.aliases as never, waysOf(book));
   const items = researchItems(research, results, placeOf, view.end, answered, ctx, timeOf).map((it) => ({ ...it, id: researchItemId(seasonId, n, it.key) }));
