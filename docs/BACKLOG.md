@@ -3455,6 +3455,16 @@ Three runs at once on the real game: a party of five and four strangers against 
   from an earlier episode can. Which it should be is the returns' to say: the list grows only as your own clock passes the return. (`check-late-return.js` notes it.) [S · returns]
 - **965** Trivia at half-time for somebody playing alone with the bots at /play. A party's room has it (branch `halftime`, 2026-12-24: [halftime-trivia.md](design-round/halftime-trivia.md)); alone, half-time is still 13 minutes with nothing to do. The question, the card and the crown are the room's (`src/play/room/half.ts`, `trivia.ts`), and the clock would be the phone's own; what's missing is how each bot answers one it can't have looked up, and what the crown's worth with nobody to show it to. [S · design first]
 
+### Every watch along is a room: what's left (2026-12-25, branch `one-room-1`; 1000 to 1004)
+
+The user's yes, December 25: [one-room-shape.md](design-round/one-room-shape.md). Its steps 1 and 2 are built (the couch's switch, Just me, and "watch along" in place of "room" at /play); step 4 is the main session's.
+
+- **1000** Step 3, the letters on the couch's own watch along of a game: the way in and the talk first, then the questions, then an episode. What's hard and what's to decide is written down there ("3, before it's started"). [L · read that first]
+- **1001** What you say and answer on a game that's just you is on that phone alone, and goes after three days (`src/new/sports/alone.ts`). Another phone of yours hasn't it, where an episode's is kept on our server, on no couch. A game's could be, with a lane of its own beside the league's room. An episode's switch is the other way about: it's this phone's, so a second screen open on the same episode is still the couch's till it's turned there. (A game's is kept with your account.) [S · if anybody misses it]
+- **1002** Home's big button and a league's page have no Just me beside them. Watch from, the screen after them the first time in, has it, and so has the game's own page; by then Home's button has told the couch, and Just me takes that back. (Once it's chosen for a game, Home's button says so.) [XS · look first]
+- **1003** Just me, and the admin's own list of who's been here (5.1): it goes by the page's address, so it still says which game somebody had open. Nobody on the couch has that list. Whether it should say only "A game" then is the user's. [XS · the user]
+- **1004** Seen on the way, on the party's lobby at 320, from before: "Waiting? Tap somebody's ani…" is cut, and Start it's arrow sits on its words once they take two lines (`src/play/room/lobby.tsx`). [XS · the party]
+
 ### Who's won: what's left (2026-12-24, branch `whos-won-build`; 960 to 962)
 
 - **960** For everything but Who's won, the couch's read has a sport's pick or stats game as never having started: its stored state has none of its finals, so `hub.games` keeps it among the games you're still in for good (the older Home's "28 games you're in"). `hub-standing.ts` finalStandingAt stands one up from its finals; the rest of the read could use it too. Look at what Home would then say of a pick that's over before it does. [S · server]

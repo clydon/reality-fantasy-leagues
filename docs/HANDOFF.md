@@ -20,6 +20,9 @@ puts its build notes in its plan, not here.
 ## Live (production = origin/master: the clock's episode write-ups fixed, pushed 2026-12-06 night)
 
 Newest first. The plan or archive section named holds the detail.
+- **Every watch along is a room, steps 1 and 2: built, not released** (2026-12-25, branch `one-room-1`, from release 5.21; [one-room-shape.md](design-round/one-room-shape.md), "1, as built"). No migration. The couch's switch is under who's here, Just me is at the
+  door, and off, nobody on the couch can tell by any screen. Anything new that tells the couch somebody's watching asks `isJustMe` first (`src/new/just-me.ts` lists every one there is). Left: BACKLOG 1000 to 1004. To reuse: `check-just-me.js` (Riley asks every address the app answers, before and after; `--propped`
+  leaves each way on in turn and has to notice).
 - **Who's won, the Scoreboard: built, not released** (2026-12-25, branch `whos-won-build`, over 5.20 as it's live; [whos-won.md](design-round/whos-won.md)). No migration. One page in place of the
   Trophy shelf, Head to head, Your record and a season's Finished games. What a win is has one rule, `src/lib/game/whos-won.ts`, and whatever says how many somebody's won asks it. Left: BACKLOG 960 to 962. To reuse:
   `whos-won-copy.js` (the couch's games on a copy, as each person), `check-whos-won.js` (thirteen made-up couches; `--cards`), `whos-won-looks.js` (nineteen more, drawn, with no server), `copy-pages.js`, `read-speed.sh`, and
