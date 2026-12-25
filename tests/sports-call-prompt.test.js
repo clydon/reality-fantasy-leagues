@@ -92,6 +92,18 @@ test("never the same kind or the same person twice running", () => {
   });
 });
 
+test("one that's riding already isn't asked again word for word: the host's own first one among them", () => {
+  each((x, g, out, n) => {
+    if (x.kind !== "drive" && x.kind !== "next") assert.ok(!out.slice(0, n).some((y) => y.text === x.text), x.text);
+  });
+  const g = games.find((x) => P.promptsOf(x).some((y) => y.kind === "points"));
+  const it = P.promptsOf(g).find((y) => y.kind === "points");
+  // Asked already, long enough before that nothing's held back for it.
+  const again = P.promptsOf({ ...g, calls: [{ at: it.at - 60 * 60_000, text: it.text }] });
+  assert.ok(!again.some((y) => y.text === it.text), it.text);
+  assert.ok(again.some((y) => y.id === it.id) || again.length >= P.promptsOf(g).length - 1, "another's asked in its place, or nothing");
+});
+
 test("a total to reach: a round number past what's there, the one nearest even", () => {
   each((x, g) => {
     const a = x.make.part.asks;

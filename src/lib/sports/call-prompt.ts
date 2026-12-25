@@ -410,6 +410,9 @@ export function promptsOf(o: PromptIn): CallPrompt[] {
   const plays = o.plays.filter((p) => !p.final);
   const lines: Record<string, Stats> = {};
   let [gone0, at0] = [-Infinity, -Infinity];
+  // One they have an answer riding on already ("33 points by the end?", asked again ten scoreless minutes later). A drive's and the next score's are
+  // another each time, in the same words.
+  const same = (m: Made) => m.kind !== "drive" && m.kind !== "next" && ((text) => out.some((x) => x.text === text) || o.calls.some((c) => c.text === text))(makeWords(o.league, m.make).sentence);
   for (let i = 0; i < plays.length; i++) {
     addLines(lines, plays[i]);
     const b = breakOf(plays, i, o.sides);
@@ -418,7 +421,7 @@ export function promptsOf(o: PromptIn): CallPrompt[] {
     if (o.calls.some((c) => c.at <= b.at && b.at - c.at < AFTER_CALL_MS)) continue;
     const stand = standAt(plays, i, b, lines);
     let made: Made | undefined;
-    for (const k of kindsAt(b.kind, out)) if ((made = ofKind(o, k, stand, out).find((x) => fairOf(o, x)))) break;
+    for (const k of kindsAt(b.kind, out)) if ((made = ofKind(o, k, stand, out).find((x) => fairOf(o, x) && !same(x)))) break;
     if (!made) continue;
     out.push(built(o, made, plays[i].id, b.at, b.at + LIFE_MS[b.kind]));
     [gone0, at0] = [b.now.gone, b.at];
