@@ -2,7 +2,7 @@
 
 // Start a game's wall with no server up (scripts/dev-test/wall-shots.js): the app's own Start a game, opened on what its routes answered (scripts/dev-test/wall-world.js). Nothing's kept or sent.
 //   ?w=<world>            which season it's on
-//   &view=covers          every cover there is instead, at the wall's size; &size=wide|head for the other two, &sport=football/nfl for a sport's
+//   &view=covers          every cover there is instead, at the wall's size; &size=wide|head for the other two, &sport=1 for a sport's, &from=24 for the ones after the first 24 (a picture has room for no more)
 //   &couch=1|12           a couch of that many in place of theirs
 //   &length=next|few      as a door that asked for it opens it; &ready=<kind>: straight onto one
 import { useEffect, useState } from "react";
@@ -48,7 +48,7 @@ const SPORT: CoverWorld = {
   people: [["4262921", "Jefferson", "4f2683"], ["4429795", "Gibbs", "0076b6"], ["4429205", "Addison", "4f2683"], ["4374302", "St. Brown", "0076b6"], ["3042519", "Jones", "4f2683"], ["3046779", "Goff", "0076b6"], ["4433970", "McCarthy", "4f2683"], ["4430027", "LaPorta", "0076b6"]].map(([id, name, colour], i) => ({ name, colour, photo: `https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/${id}.png&w=160&h=160&scale=crop`, points: 21.4 - i * 1.7 })),
 };
 /** Every cover, by its kind's name. */
-function Covers({ w, size, sport }: { w: World; size: CoverSize; sport: boolean }) {
+function Covers({ w, size, sport, from }: { w: World; size: CoverSize; sport: boolean; from: number }) {
   const seats = seatsOf(w.home, w.couchId);
   const show = w.home.shows.find((s) => s.seasonId === w.seasonId);
   const own = useShowWorld({ seasonId: w.seasonId, art: show?.show.backdropUrl || show?.show.artUrl || w.wizard.artUrl, stats: w.stats, seats });
@@ -57,7 +57,7 @@ function Covers({ w, size, sport }: { w: World; size: CoverSize; sport: boolean 
   return (
     <CoverProvider value={sport ? { ...SPORT, couch: seats } : own}>
       <div className={`grid gap-1.5 p-4 ${size === "tile" ? "grid-cols-2" : "grid-cols-1"}`}>
-        {sorted.map((id) => (
+        {(size === "tile" ? sorted : sorted.slice(from, from + 24)).map((id) => (
           <span key={id} className="block overflow-hidden rounded-[4px] bg-card">
             <span className="relative block" style={{ height: COVER_H[size] }}>
               <Cover kind={id} size={size} />
@@ -90,7 +90,7 @@ export function Lab({ q }: { q: Record<string, string> }) {
   return (
     <QueryClientProvider client={qc}>
       <SessionProvider me={{ id: w.home.user.id, name: w.home.user.name, isSuperAdmin: false, viewingAs: null, impersonating: false, impersonatingUntil: null, face: null, hub: null } as never}>
-        {q.view === "covers" ? <Covers w={w} size={(q.size as CoverSize) ?? "tile"} sport={!!q.sport} /> : <StartGameSheets />}
+        {q.view === "covers" ? <Covers w={w} size={(q.size as CoverSize) ?? "tile"} sport={!!q.sport} from={q.from ? Number(q.from) : 0} /> : <StartGameSheets />}
         <ToastHost />
       </SessionProvider>
     </QueryClientProvider>

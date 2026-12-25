@@ -2,7 +2,7 @@
 
 // Every kind of game, drawn as the thing you'd do in it (docs/design-round/game-board-shape.md): filled to the edges, no words but a number, the people the season's own and the couch
 // yours (cast.ts says who). One drawing at every size: `z` scales what isn't a picture. A kind with none here fails tests/covers.test.js.
-import { Fragment, type ComponentType } from "react";
+import { Fragment, type ComponentType, type ReactNode } from "react";
 import { ArrowDown, ArrowRight, ArrowUp, Eye, Mic, RefreshCw, Trophy, Tv } from "lucide-react";
 import { Badge, Big, Chips, Foot, Gone, Heart, Num, Pick, Plate, Row, Team, Tick, useCovers, useField, usePoints, useTheirs, You } from "./parts";
 
@@ -546,20 +546,36 @@ const split: Draw = ({ z }) => (
     ))}
   </span>
 );
-const seal: Draw = ({ z }) => (
-  <span className="relative size-full">
-    <Pick i={0} className="!rounded-none" />
-    <Foot>
-      <span className="flex items-end" style={{ gap: z(6) }}>
-        {[30, 22, 16, 11].map((n, i) => (
-          <Num key={n} size={z(n)} className={i ? "opacity-60" : ""}>
-            {[12, 9, 6, 3][i]}
-          </Num>
-        ))}
+/** One of them, beside what's said: on the wide ones, where a face from edge to edge would lose its chin. */
+const Alone = ({ z, children }: { z: DrawProps["z"]; children: ReactNode }) => (
+    <span className="flex size-full items-center">
+      <span className="h-full w-[46%]">
+        <Pick i={0} className="!rounded-none" />
       </span>
-    </Foot>
-  </span>
+      <span className="flex flex-1 items-center justify-center" style={{ gap: z(6) }}>
+        {children}
+      </span>
+    </span>
 );
+const seal: Draw = ({ z, k }) => {
+  const falling = [30, 22, 16, 11].map((n, i) => (
+    <Num key={n} size={z(n)} className={i ? "opacity-60" : ""}>
+      {[12, 9, 6, 3][i]}
+    </Num>
+  ));
+  return k > 1.6 ? (
+    <Alone z={z}>
+      <span className="flex items-end" style={{ gap: z(6) }}>{falling}</span>
+    </Alone>
+  ) : (
+    <span className="relative size-full">
+      <Pick i={0} className="!rounded-none" />
+      <Foot>
+        <span className="flex items-end" style={{ gap: z(6) }}>{falling}</span>
+      </Foot>
+    </span>
+  );
+};
 const callearly: Draw = ({ z }) => (
   <span className="flex w-full items-end gap-[3px] px-[9%]">
     {Array.from({ length: 9 }, (_, i) => (
@@ -599,15 +615,21 @@ const bounty: Draw = ({ z }) => (
     </span>
   </span>
 );
-const onemoment: Draw = ({ z }) => (
-  <span className="relative size-full">
-    <Pick i={0} className="!rounded-none" />
-    <span className="absolute bottom-[8%] left-[6%] flex items-center rounded-[3px] bg-background/85" style={{ gap: z(4), padding: `${z(3)}px ${z(6)}px` }}>
-      <Eye style={{ width: z(17), height: z(17) }} strokeWidth={2.5} />
-      <Num size={z(20)}>+1</Num>
+const onemoment: Draw = ({ z, k }) =>
+  k > 1.6 ? (
+    <Alone z={z}>
+      <Eye style={{ width: z(30), height: z(30) }} strokeWidth={2.25} />
+      <Num size={z(36)}>+1</Num>
+    </Alone>
+  ) : (
+    <span className="relative size-full">
+      <Pick i={0} className="!rounded-none" />
+      <span className="absolute bottom-[8%] left-[6%] flex items-center rounded-[3px] bg-background/85" style={{ gap: z(4), padding: `${z(3)}px ${z(6)}px` }}>
+        <Eye style={{ width: z(17), height: z(17) }} strokeWidth={2.5} />
+        <Num size={z(20)}>+1</Num>
+      </span>
     </span>
-  </span>
-);
+  );
 const h2hpicks: Draw = ({ z }) => (
   <span className="relative flex size-full gap-[3px]">
     {[0, 1].map((x) => (

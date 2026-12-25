@@ -15,7 +15,7 @@ const arg = (k, d = "") => (args.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}
 const SHOTS = [
   ["wall", "w=survivor", "", 1], ["wall-top", "w=survivor"], ["night", "w=survivor&length=next", "", 1], ["bets", "w=survivor", "[data-group=bets]"], ["find", "w=survivor", "type:draft"], ["find-own", "w=survivor", "type:pick two people, lose one a week"], ["find-none", "w=crew", "type:final vote"],
   ["kind", "w=survivor", "[data-kind=outlast]"], ["traitors", "w=traitors", "", 1], ["crew", "w=crew", "", 1], ["challenge", "w=challenge"], ["race", "w=race"], ["bake", "w=bake"], ["ahead", "w=ahead", "", 1], ["alone", "w=survivor&couch=1", "", 1], ["twelve", "w=survivor&couch=12"],
-  ["nfl", "w=nfl2", "", 1], ["nfl-week", "w=nfl2", "[data-length=week]"], ["nfl-game", "w=nfl2", "[data-length=game]", 1], ["team", "w=nfl", "", 1], ["covers-show", "w=survivor&view=covers", "", 1], ["covers-wide", "w=survivor&view=covers&size=wide", "", 1], ["covers-head", "w=survivor&view=covers&size=head", "", 1], ["covers-crew", "w=crew&view=covers", "", 1], ["covers-ahead", "w=ahead&view=covers", "", 1], ["covers-sport", "w=survivor&view=covers&sport=1", "", 1], ["covers-sport-wide", "w=survivor&view=covers&sport=1&size=wide", "", 1],
+  ["nfl", "w=nfl2", "", 1], ["nfl-week", "w=nfl2", "[data-length=week]"], ["nfl-game", "w=nfl2", "[data-length=game]", 1], ["team", "w=nfl", "", 1], ["covers-show", "w=survivor&view=covers", "", 1], ["covers-crew", "w=crew&view=covers", "", 1], ["covers-ahead", "w=ahead&view=covers", "", 1], ["covers-sport", "w=survivor&view=covers&sport=1", "", 1], ["covers-sport-wide", "w=survivor&view=covers&sport=1&size=wide", "", 1],
 ];
 
 const faults = () => {
