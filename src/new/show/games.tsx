@@ -20,6 +20,7 @@ import { usePushedPage } from "../ui/page";
 import { Chip, Row } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { castName, faceIn, first, openMoves } from "./moves";
+import { openPick } from "./replace/open";
 import { matchSlots } from "@/lib/lineup-slots";
 import { movesOf, type YourMove } from "./your-move";
 import { placeOf, sheetAsks } from "./tonight";
@@ -556,7 +557,7 @@ function YourMoveCard({ g, m }: { g: GameView; m: YourMove }) {
       type="button"
       data-your-move={m.kind}
       data-due={m.due}
-      onClick={() => ("tab" in m.go ? openMoves(m.go.tab, g.leagueId) : nav.push(m.go.href))}
+      onClick={() => ("tab" in m.go ? openMoves(m.go.tab, g.leagueId) : "pick" in m.go ? openPick({ leagueId: g.leagueId }) : nav.push(m.go.href))}
       className="nd-press mb-1.5 flex min-h-[62px] w-full items-center gap-3 rounded-[4px] bg-background py-2 pl-2.5 pr-2 text-left"
     >
       {(m.faces.length > 0 || m.empty > 0) && (

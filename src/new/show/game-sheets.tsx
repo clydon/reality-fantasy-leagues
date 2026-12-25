@@ -27,6 +27,7 @@ import { FaceWall } from "./cast";
 import { LATE_SET, LateMark, LineupSheet, signed } from "./lineup-sheet";
 import { castName, faceIn, first } from "./moves";
 import { Face } from "./parts";
+import { useSwap } from "./replace/on-team";
 import { answerWords, verdictWords } from "./questions";
 import { CompareBody, EpisodeGames, GameTable, MatchupBody, MatchupTitle, PersonSeason } from "./game-week";
 import { oneGame } from "./this-week";
@@ -314,6 +315,7 @@ function CastLevel({ show, seasonId, g, d, sheet, go }: { show: ShowData; season
   const game = g?.leagueId;
   const from = useMemo((): From => ({ ...(game ? { game } : {}), ...(d.episode != null ? { night: d.episode } : {}) }), [game, d.episode]);
   const at = { from, go, plain: sheet.plain, open: sheet.open && !!name, onOpenChange: sheet.onOpenChange };
+  const swap = useSwap(show, game, face?.id);
   if (sport) {
     // By name and, for a face, its team: two players can share a name (step 1.3), each on their own team.
     const people = (roster.data?.groups ?? []).flatMap((grp) => grp.people.map((p) => ({ p, team: grp.name })));
@@ -334,7 +336,12 @@ function CastLevel({ show, seasonId, g, d, sheet, go }: { show: ShowData; season
   const pickId = g && face ? face.id : null;
   const pool = !!(g && pickId && g.page.main === "ladder" && g.pick?.open);
   const canPick = pool && g!.pick!.available.includes(pickId!) && g!.pick!.pick !== pickId && g!.pick!.second?.id !== pickId;
-  return <ShowFace {...at} key={name} show={show} seasonId={seasonId} name={name} photo={face?.photo ?? null} foot={canPick ? <PickFoot show={show} g={g!} id={pickId!} /> : pool ? <PickedFoot show={show} g={g!} id={pickId!} /> : undefined} />;
+  const swapFoot = swap && (
+    <Btn wide data-swap-free onClick={() => (sheet.onOpenChange(false), swap())}>
+      Swap for somebody free
+    </Btn>
+  );
+  return <ShowFace {...at} key={name} show={show} seasonId={seasonId} name={name} photo={face?.photo ?? null} foot={swapFoot ? swapFoot : canPick ? <PickFoot show={show} g={g!} id={pickId!} /> : pool ? <PickedFoot show={show} g={g!} id={pickId!} /> : undefined} />;
 }
 
 /** Compare with…: the face wall; a face goes to the two of them side by side, their own page (every/people.tsx). */

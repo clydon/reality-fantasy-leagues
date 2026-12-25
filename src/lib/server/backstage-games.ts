@@ -133,6 +133,8 @@ export interface WaiverAdminGame {
   name: string;
   gameName: string;
   shared: boolean;
+  /** It replaces as you go (StateLogic.AsYouGoLogic): nothing to open, run or time, so when somebody's replaced and swaps are all there is to set. */
+  asYouGo: boolean;
   commissioner: boolean;
   feel: WaiverFeel;
   /** On the feel's own settings (else "Customized"). */
@@ -227,6 +229,7 @@ function waiverAdmin(l: Loaded, me: string, mark: number | null, users: Map<stri
     name: l.game.name,
     gameName: l.game.gameName,
     shared: s.settings.ownershipMode === "shared",
+    asYouGo: StateLogic.AsYouGoLogic.kind(s),
     commissioner: l.commissioner,
     feel: c.waiverFeel,
     recommended,

@@ -8,6 +8,7 @@ import { andList } from "@/lib/game/modules";
 import { surname } from "@/lib/sports/matchup-game";
 import { lineupDueLine, lineupDueTitle } from "@/lib/sports/lineup-words";
 import type { MovesTab } from "./moves";
+import { placesIn, placesLeft, whenOf } from "./replace/turn";
 
 // Your move in a game, as the Games tab's card under the game's name says it (the user, 2026-10-31: option D of the "Your moves
 // on Games" canvas): what you've set or what's due, and one tap to it. The most pressing of a game's moves wins: anything due
@@ -28,8 +29,8 @@ export interface YourMove {
   action: string;
   /** It needs you now: the one yellow. */
   due: boolean;
-  /** Your moves on this game's tab, or a page of its own (the draft room, Waivers). */
-  go: { tab: MovesTab } | { href: string };
+  /** Your moves on this game's tab, a page of its own (the draft room, Waivers), or the pick of somebody new (replace/open.ts). */
+  go: { tab: MovesTab } | { href: string } | { pick: true };
 }
 
 export interface MoveContext {
@@ -120,9 +121,32 @@ export function movesOf(g: GameView, o: MoveContext): YourMove[] {
     }
   }
 
+  // Somebody of yours is out: pick someone new, there and then (docs/design-round/replacements-spec.md). Then who came in, till the next one's results; and
+  // if you'd forgotten, that it was the app that picked.
+  const w = o.waivers;
+  const turn = w?.asYouGo ? w.turn : null;
+  if (turn) {
+    const left = placesLeft(turn), made = placesIn(turn);
+    const when = whenOf(turn, { episode: o.episode, ep: o.episode, names: o.names });
+    const base = { kind: "waivers" as const, empty: 0, go: { pick: true as const } };
+    if (left.length)
+      found.push({ ...base, title: `Replace ${names(left.map((p) => p.out.name))}`, line: when.by.replace(/^b/, "B"), faces: left.map((p) => p.out.id), out: left.map((p) => p.out.id), action: "Pick", due: true });
+    // (Once they've started watching, only what they didn't choose is news.)
+    else if (made.length && (turn.open || made.some((p) => p.how === "app")))
+      found.push({
+        ...base,
+        title: `${names(made.map((p) => p.now!.name))}${made.length > 1 ? " are" : "’s"} in for ${names(made.map((p) => p.out.name))}`,
+        line: made.some((p) => p.how === "app") ? "The app’s pick" : `Change it until ${when.until}`,
+        faces: made.map((p) => p.now!.id),
+        out: [],
+        action: turn.open ? "Change" : "See",
+        due: false,
+        ...(turn.open ? {} : { go: { href: `${paths.gamePage(o.seasonId, g.leagueId)}?page=replacements` } }),
+      });
+  }
+
   // The mid-season draft (waivers): someone of yours to replace, your claim, optional swaps. A week waiting on a reveal says
   // nothing here (it would hint at who left).
-  const w = o.waivers;
   if (w && !w.revealFirst && w.stage === "open" && w.period) {
     const href = `${paths.showPage(o.seasonId, "waivers")}?game=${g.leagueId}`;
     const by = (id: string) => first((w.team.find((f) => f.id === id) ?? w.free.find((f) => f.id === id))?.name ?? castName(id));

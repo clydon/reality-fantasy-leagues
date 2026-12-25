@@ -2139,10 +2139,9 @@ of questions can't. Add it, with its words, the gallery's "Finale counts double"
 **129. Undoing a cut in starters doesn't put trimmed lineups back.** When a game's starter count goes down, lineups are trimmed.
 Undo restores the count but not the starters it trimmed. Keep them in the change's undo record. [S · engine]
 
-**130. A shared-team game at your own pace runs its waivers on the season as it stands.** A seat that's behind and swaps someone
-has the move logged at the league's latest episode, so its unplayed weeks can field someone it let go. Decide between logging
-the move at the seat's own episode (as `letGoBefore` reads it) and holding swaps until the seat catches up. Then add a case to
-the own-pace tests. [M · engine]
+**130. A shared-team game at your own pace that still has waiver weeks runs them on the season as it stands.** Done for nearly all of them on 2026-12-25 (branch `levers`): a show's game that replaces as people leave
+has no weeks, and a move is made at its own person's episode and counts from their next (`AsYouGoLogic`; docs/design-round/replacements-build.md, slice 2). Left: a game that waits for the merge or replaces in set windows
+(slice 5), and a sport's shared teams (slice 7). There a seat that's behind and swaps someone still has the move logged at the league's latest episode. [M · engine]
 
 **131. At your own pace, answers that depend on each other may settle early.** A question settled by the players' own answers
 (match the majority, split the pot, only unique answers) seems to settle for whoever reveals first, on the answers in so far:
@@ -2224,7 +2223,7 @@ are under Waiting on you (169). [M · game page]
 
 **860. (Built 2026-12-23 on `games-due`, with the drawing: db/sheet-dues.js.) Nobody was reminded about questions, bets, trivia or Weekly Calls.** One push now for everything due that night, by the app's own reading of what's still to answer.
 **861. Weekly Calls past the season's last episode, behind:** open until it's watched, and Home doesn't list them (calls.ts callsMade reads the next to air). [S]
-**862. Everybody behind gets "waivers close at 8 PM · Reveal Ep 7 first"** whether or not they owe one (waiver-pushes.js: it can't say which, since that tells). The optional swap's own push went on 2026-12-23 (release 5.5). Say it only in a game where a place left empty stays empty? [S · games-due]
+**862. Everybody behind gets "waivers close at 8 PM · Reveal Ep 7 first"** whether or not they owe one (waiver-pushes.js: it can't say which, since that tells). The optional swap's own push went on 2026-12-23 (release 5.5), and a show's games with shared teams have had no waivers to close since 2026-12-25 (130). Say it only in a game where a place left empty stays empty? [S · games-due]
 **863. A draft in turns at your own pace isn't on Home** for whoever starts it: the show's strip and the Games tab say "Draft together" (pace-plate.tsx), Home lists nothing (runnerItems leaves own pace out). [S]
 **864. Replacements at your own pace with people episodes apart** (the due check's guillotine): Home says "Replace …" to somebody whose Games tab says "Everyone's here, see", and the other way round. [M]
 **865. Out of a pool without having seen it:** the strip offers the next pick, Home has stopped asking, and the app takes it. One of them tells; both should go on asking till they've watched it. [S]
@@ -5535,3 +5534,13 @@ One line each: the number, done or dropped, and the commit or the reason.
 - **971** Start a game's Who's playing says "Bots", and the line under Start "2 computer players": one word for them (the user says bots). The page Community and saved games is still in `bold-sheet.tsx` (level `community`) with nothing that opens it: take it out. [XS]
 - **972** A show's Tonight badge can be one short for up to a minute: Home's list is kept a minute, and a waiver week that some other read opened meanwhile is on it only at the next one. The games read says when it was the one that opened it (`settled`, use-show.ts), and nothing
   else does. Seen only in check-new-shell.js, where the first look at a new season opens the week. [XS]
+- **130** done where teams are shared (2026-12-25, branch `levers`): somebody's out, pick someone new. The results end on the faces, a tap is saved there and then, and whoever forgets gets the best one free as their next episode starts; at each person's own episode,
+  so a season that finished before they began asks them too. No weeks, claims, order or free agency in those games. Replacements lists who came in for whom, with Pick for a friend and Undo. scripts/dev-test/check-replace.js, tests/as-you-go.test.js, tests/pick-view.test.js.
+- **990** done (2026-12-25, branch `levers`): a lineup that's always full could still go into an episode with a gap in a game played live. The new episode kept a copy of last week's lineup as it was made, less whoever had gone, and that read as one they'd set. It's
+  carried as it's read now, so the bench, or whoever came in, has the place (`ActiveRosterLogic.carryForwardLineups`). An episode made before this keeps the copy it has.
+- **993** Checks that stop at the same places with and without the picks as you go, run side by side on release 5.21 (b750a20d4) and on `levers`, 2026-12-25, so they're behind the app and not a fault of either: check-waivers.js (a saved claim answers `{ ok }` now, not the league),
+  check-waivers-alerts.js (7, the pushes' words), check-waiver-weeks.js and check-waiver-start.js (1 each), check-own-pace.js (the local season it takes has three episodes' results), check-own-pace-live, -lock-in and -start, check-shared-seats.js (8), check-new-backstage-ii.js,
+  check-games-insight.js, check-new-reveal.js (2), check-moves-run.js (no strip on its world's Tonight), check-reveal-asks.js (4). Some are the old Home's, and may be mended with it. [M · checks]
+- **992** The explorer's random walk (`node scripts/gameplay-bench.js campaign`) hadn't been run since mid-November and is behind the app: of 80 cases (seed 252) its checks `once-moment` and `share-overpaid` fail on questions (4), `waivers-by-hand` on a window turned off once it's
+  run (1), and two shapes it deals aren't ones the engine plays now. The same on release 5.21, so none of it is news about a game; `as-you-go-honored`, new with the picks, has failed nothing. Bring them up to the app, then run it whole. [S · explorer]
+- **991** Two people on one shared team aren't told which of them picked somebody new: it's kept (`seat_moves`, kind `replace`), and nothing shows it, as with a lineup. [XS · needs a place to say it]

@@ -345,6 +345,46 @@ function invariants(session, document, before, record, step, inject, known = new
           }
         }
       }
+      // A show's game with shared teams that replaces as you go ('as-you-go-honored'; docs/design-round/replacements-build.md, slice 2), checked once a
+      // step from the step's own before and after. It has no waiver week, whoever asks. An accepted pick changes one seat's team and nobody else's: one in
+      // for one out, whoever came in still in as far as that seat has watched and not on its team already (or whoever came in is taken back). A seat
+      // moving on at its own pace leaves no place empty behind it while there's somebody free it could have. And whatever the step, but for new results,
+      // no seat's points for an episode it had played move: each one's own, an episode at a time, to its own mark (live, to the latest results). (At your own pace
+      // not where points come from somebody else's team too, a bounty's votes, a matchup or a team of two: a friend who hasn't got there is still to play it.)
+      // And the app never leaves a place it could fill waiting on the next look.
+      if (person === snap.people[0] && before.games[game.id] && world.context.kind !== 'sport') {
+        const S0 = require('../../../src/lib/game/state-logic'), A = S0.AsYouGoLogic, st = snap.games[game.id].state, prior = before.games[game.id].state, a = record.action;
+        if (A.on(st) && A.on(prior) && record.status === 'accepted') {
+          const fail = m => { throw new Violation('as-you-go-honored', game.id + ': ' + m + ' on a ' + a.type + ' step', step); }, teamOf = (s, id) => s.castaways.filter(c => c.ownerIds.includes(id)).map(c => c.id);
+          if ((st.midSeason?.waivers?.periods || []).length > (prior.midSeason?.waivers?.periods || []).length) fail('a waiver week opened');
+          const markOf = id => before.contexts.show.marks.find(m => m.personId === id)?.through ?? 0, latest = Math.max(0, ...prior.episodes.filter(e => S0.EpisodeLogic.hasResults(e)).map(e => e.number)), paced = S0.GhostLogic.ownPace(st);
+          if (a.type === 'replace' && a.gameId === game.id) {
+            const who = a.forId ?? a.personId, view = S0.GhostLogic.viewFor(prior, who, markOf(who));
+            for (const p of st.players) {
+              const had = teamOf(prior, p.id), has = teamOf(st, p.id), came = has.filter(id => !had.includes(id)), left = had.filter(id => !has.includes(id));
+              if (p.id !== who && (came.length || left.length)) fail(p.id + "'s team changed with " + who + "'s pick");
+              if (p.id !== who) continue;
+              if (came.length > 1 || left.length > 1 || has.length !== had.length) fail(who + "'s team went from " + had + ' to ' + has);
+              if (a.addId && !has.includes(a.addId)) fail(who + ' picked ' + a.addId + ", who isn't on the team");
+              if (a.addId && view.castaways.find(c => c.id === a.addId)?.status !== 'active') fail(who + ' was given ' + a.addId + ', out as far as they have watched');
+            }
+          }
+          if (S0.WaiverLogic.due(st, Date.parse(snap.clock)) === 'fill') fail('a place the app fills was left waiting');
+          const others = paced && (S0.BountyLogic.of(st) || S0.MatchupLogic.on(st) || S0.TeamLogic.on(st));
+          if ((st.midSeason?.log || []).length !== (prior.midSeason?.log || []).length || a.type === 'replace') {
+            if (a.type !== 'results' && !others) for (const p of st.players) for (let n = S0.startEpisode(st) ?? 1; n <= Math.min(latest, paced ? markOf(p.id) : latest); n++) {
+              const mine = s => S0.computeScores(S0.GhostLogic.viewFor(s, p.id, n)).find(x => x.playerId === p.id)?.total ?? 0, was = mine(prior), now = mine(st);
+              if (Math.abs(was - now) > 1e-9) fail(p.id + "'s points through episode " + n + ', already played, went from ' + was + ' to ' + now);
+            }
+          }
+          // (Prices or needs can leave somebody free whom the seat couldn't have.)
+          if (paced && a.type === 'reveal' && !S0.BudgetLogic.priced(st) && !S0.CompositionLogic.config(st)) {
+            const through = world.marks.find(m => m.personId === a.personId)?.through ?? 0, seat = st.players.some(p => p.id === a.personId);
+            // (Before the game's own first episode there's nothing to have filled: a place that was empty then is asked about once it's been played.)
+            if (seat && through > (S0.GhostLogic.startFor(st, a.personId) ?? 1) && A.window(st, a.personId, through, Date.parse(snap.clock)) && A.open(S0.GhostLogic.viewFor(st, a.personId, through - 1), a.personId, through - 1).count) fail(a.personId + ' moved on to episode ' + through + ' with a place still empty');
+          }
+        }
+      }
       // The lineup that counted for an episode already played never changes on a waiver move ('carried-lineup-rewritten'; it was the
       // known finding BACKLOG 57, fixed 2026-11-14: a lineup never saved for an episode is carried from an earlier one and reads who
       // the seat held FOR THAT EPISODE, where it read who they hold now). Checked once a step on

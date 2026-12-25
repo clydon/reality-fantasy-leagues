@@ -33,7 +33,32 @@ function seatDone(state, playerId, seen) {
  *  or more), which the claim route refuses by the same rule (BudgetLogic.moveProblem). `nobodyFree` says so to the page. */
 function askedToReplace(state, playerId, period, seen) {
   if (seatDone(state, playerId, seen)) return NONE;
-  const owed = StateLogic.WaiverLogic.replacementsOwed(state, playerId, period);
+  return fitting(state, playerId, StateLogic.WaiverLogic.replacementsOwed(state, playerId, period));
+}
+
+/** The same in a game that replaces as you go (StateLogic.AsYouGoLogic): what's empty on their team after `after`, on their own copy (`view`). In a market, as
+ *  many as their money buys at the cheapest: places that emptied weeks ago with nothing to spend were asked for by name, all of them, once they'd a few
+ *  dollars. The last to have gone, as `open` has them. */
+function askedToPick(view, playerId, after) {
+  if (seatDone(view, playerId)) return NONE;
+  const owed = fitting(view, playerId, StateLogic.AsYouGoLogic.open(view, playerId, after));
+  if (owed.count < 2 || !StateLogic.MarketLogic.on(view)) return owed;
+  const prices = StateLogic.PriceLogic.prices(view);
+  const fee = StateLogic.MarketLogic.config(view).trade.fee || 0;
+  const costs = StateLogic.MidSeasonLogic.availableFor(view, playerId, "replace").map((c) => prices.get(typeof c === "string" ? c : c.id) || 0).sort((a, b) => a - b);
+  let cash = StateLogic.MarketLogic.cash(view, playerId);
+  let n = 0;
+  for (const lost of [...owed.lossIds].reverse()) {
+    cash += (prices.get(lost) || 0) - (costs[n] ?? Infinity) - fee;
+    if (cash < 0) break;
+    n++;
+  }
+  // (One at least: `fitting` found somebody.)
+  const count = Math.max(1, n);
+  return { ...owed, count, lossIds: owed.lossIds.slice(-count) };
+}
+
+function fitting(state, playerId, owed) {
   if (!owed.count || !(StateLogic.MarketLogic.on(state) || StateLogic.BudgetLogic.cap(state) !== null)) return owed;
   const prices = StateLogic.PriceLogic.prices(state);
   const free = StateLogic.MidSeasonLogic.availableFor(state, playerId, "replace");
@@ -41,4 +66,4 @@ function askedToReplace(state, playerId, period, seen) {
   return fits ? owed : { ...NONE, nobodyFree: true };
 }
 
-module.exports = { seatDone, askedToReplace };
+module.exports = { seatDone, askedToReplace, askedToPick };

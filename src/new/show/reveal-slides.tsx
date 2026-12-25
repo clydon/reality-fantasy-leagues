@@ -52,7 +52,7 @@ const recordSaid = (r: string) => {
 const unitOf = (u: NonNullable<RevealSlide["table"]>["unit"]) => (u === "episodes" ? undefined : u);
 
 /** The kicker: the game's square and "LINEUP LEAGUE · EPISODE 6". */
-function Kicker({ id, name, tail }: { id: string; name: string; tail: string }) {
+export function Kicker({ id, name, tail }: { id: string; name: string; tail: string }) {
   const { color } = gameMark(id, name);
   return (
     <span className="type-kicker mb-3 flex items-center gap-2 text-muted-foreground">
@@ -498,7 +498,7 @@ function CoopPeople({ list, ask }: { list: NonNullable<NonNullable<NonNullable<R
 export const Tight = createContext(0);
 
 /** The slide's change, big: "UP TO 2ND", "Danny stayed", Outlast's "You lost Ori" (Live Red when it cost you). */
-function Big({ lost, won = false, children }: { lost: boolean; /** Your win, in the good green the winner's slide says it in. */ won?: boolean; children: React.ReactNode }) {
+export function Big({ lost = false, won = false, children }: { lost?: boolean; /** Your win, in the good green the winner's slide says it in. */ won?: boolean; children: React.ReactNode }) {
   return (
     <b data-reveal-change className={`type-caption block text-headline italic leading-[0.95] [text-wrap:balance] ${won ? "text-good" : lost ? "text-live" : ""}`}>
       {children}

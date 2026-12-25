@@ -1902,6 +1902,18 @@ function waiversFit(spec) {
   const get = (spec && spec.get) || {};
   return get.by === 'draft' && !(spec.score && spec.score.by === 'place' && get.own === 'shared');
 }
+/** Whether a game's leavers are replaced as you go (state-logic.js AsYouGoLogic.kind, read on the spec): a show's shared teams, with no window or phase to wait
+ *  for. Anybody can have anybody, so there's no claim, no order and no wait: when somebody's out, you pick someone new. A sport keeps its waivers. */
+function asYouGo(spec) {
+  if (!waiversFit(spec) || (spec.get.own || 'shared') !== 'shared' || (spec.score && spec.score.by === 'stats')) return false;
+  const w = (spec.extras && spec.extras.waivers) || {}, own = w.own || {};
+  return !w.from && w.replace !== 'windows' && own.replace !== 'exclusive' && own.swap !== 'exclusive';
+}
+/** Its swaps, { of, every }: how many each and how often (1: every episode), or null with none (AsYouGoLogic.swaps). */
+function swapsAsYouGo(spec) {
+  const w = spec && spec.extras && spec.extras.waivers && spec.extras.waivers.windows;
+  return w && w.swaps > 0 && w.schedule !== 'manual' ? { of: w.swaps, every: w.schedule === 'everyEpisode' ? 1 : w.every || 3 } : null;
+}
 /** Finale predictions go with a draft (supportsFinalePredictions: Outlast and Weekly Lineup). */
 const finaleFits = (spec) => !!(spec && spec.get && spec.get.by === 'draft');
 /** Side bets go with a draft: Outlast's and Weekly Lineup's scoring are the only ones that count them (state-logic.js
@@ -5193,7 +5205,7 @@ module.exports = {
   REPLACE_RULES, WINDOW_SCHEDULES, WAIVER_FEELS, WAIVER_ORDERS, WAIVER_HOURS, DRAFT_TIMERS, MAX_BET_POINTS, JOINS, ORDER_OF,
   MAX_TEAM, MAX_STARTERS, MAX_BENCH, MAX_LINEUP_TEAM, MAX_QUESTIONS, MAX_PICK, MAX_QUESTION_POINTS, MAX_OPTIONS, YES_NO,
   CALLS, finaleQuestions, finaleOf, finaleIn, draftQuestions, draftPlayable, isCalls, isTrivia, isFact, isOutside, OUTSIDE, MAX_OUTSIDE_DAYS, outsideKey, isPlayers, PLAYERS, isBeat, BEAT, BEATS, callsAsk, fullQuestion, optionRange, playable,
-  fullSpec, typeOf, playsAs, flagsOf, sizesOf, specProblems, placeRange, specWaitsFor, waiversFit, finaleFits, betsFit, countKind, presetOf, sameValue, own,
+  fullSpec, typeOf, playsAs, flagsOf, sizesOf, specProblems, placeRange, specWaitsFor, waiversFit, asYouGo, swapsAsYouGo, finaleFits, betsFit, countKind, presetOf, sameValue, own,
   spanStart, spanPhase, spanEnd, spanEndPhase, phaseTo,
   MAX_STAGES, MAX_STAGE_NAME, MAX_PLACES, OVERALL, STAGE_KINDS, stageGames, stagesOverlap,
   ON_CHANGE, CHANGES, MAX_COPIES, stageOn, stageGame, stageLeagueGame, madeAs, nextStageAts, fallsTo,

@@ -32,6 +32,7 @@ import type { BotLevel, PoolInfo, SoloSeason } from "@/lib/server/solo";
 import type { ChangeLine } from "@/lib/server/league-changes";
 import type { PreviewLine } from "@/lib/game/results-changes";
 import type { WaiverWeek } from "@/lib/game/waiver-view";
+import type { Replacements } from "@/lib/server/replace";
 import type { GameSettings, LockState, ScoringRules, WaiverAdminGame, WaiverAction } from "@/lib/server/backstage-games";
 import type { CouchMoments } from "@/lib/server/couch-answers";
 import type { ShowChange } from "@/lib/server/show-changes";
@@ -107,6 +108,8 @@ export type { Correction } from "@/lib/server/rulings";
 export type { ChangeLine } from "@/lib/server/league-changes";
 export type { PreviewLine } from "@/lib/game/results-changes";
 export type { WaiverFace, WaiverMove, WaiverRunView, WaiverWeek } from "@/lib/game/waiver-view";
+export type { PickFace, PickPlace, PickTurn, ReplacedRow } from "@/lib/game/pick-view";
+export type { PickToMake, Replacements } from "@/lib/server/replace";
 export type { GameRules, GameSettings, LockState, ScoringRules, WaiverAdminGame } from "@/lib/server/backstage-games";
 export type { OurRules } from "@/lib/server/ours";
 export type { CouchMoments } from "@/lib/server/couch-answers";
@@ -261,8 +264,12 @@ export interface UpNext {
 export interface Move {
   kind: string;
   text: string;
-  /** "pickup": who left, whose place it is to fill (a castaway's id). */
+  /** "pickup": who left, whose place it is to fill (a castaway's id). `drops`: all of them, where it's as you go. */
   drop?: string;
+  drops?: string[];
+  /** "pickup" in a game that replaces as you go: a tap and it's done. `watch`: it closes as you start watching `episode`, whatever `deadline` says. */
+  asYouGo?: boolean;
+  watch?: boolean;
   /** Its own page, for a move that has one of its own (Weekly Calls, a sheet of questions); any other goes where its card does (show/moves.ts). */
   href?: string;
   leagueId: string;
@@ -1549,6 +1556,34 @@ export const waivers = {
   /** Free agency: instant, first come, first served. */
   freeAgency: (leagueId: string, addId: string, dropId: string) => send(`/api/leagues/${leagueId}/waivers/free-agency`, "POST", { addId, dropId }),
 };
+
+// ---- Somebody's out, pick someone new (src/lib/server/replace.ts): a game that replaces as you go. Your own turn comes with the waivers above. ----
+
+/** Everybody a game has replaced, as far as you've watched; with `player`, that friend's turn too, for whoever runs it to pick for them. */
+export function useReplacements(seasonId: string, couchId: string | null, leagueId: string | null, player: string | null = null, enabled = true) {
+  return useQuery({
+    queryKey: ["new-design", "replacements", seasonId, couchId, leagueId, player],
+    queryFn: () => get<Replacements>(seasonUrl(seasonId, "/replacements", { league: leagueId!, ...couchQuery(couchId), ...(player ? { player } : {}) })),
+    staleTime: 30_000,
+    enabled: enabled && !!leagueId,
+  });
+}
+
+export const replace = {
+  /** `add` in for `drop`, there and then; null takes whoever came in back. `player`: a friend's, for whoever runs the game. */
+  pick: (leagueId: string, drop: string, add: string | null, player: string | null = null) => send(`/api/leagues/${leagueId}/replace`, "POST", { drop, add, ...(player ? { playerId: player } : {}) }),
+  /** One move put back, by whoever runs the game. */
+  undo: (leagueId: string, id: string) => send(`/api/leagues/${leagueId}/replace`, "POST", { undo: id }),
+};
+
+/** After somebody's replaced: your turn, the game (whoever came in plays where the other one did), Home's moves and the list read again. */
+export function useAfterReplace() {
+  const client = useQueryClient();
+  return useCallback(
+    () => Promise.all([["new-design", "waivers"], HOME_KEY, ["new-design", "games"], ["new-design", "game"], ["new-design", "replacements"], ["new-design", "bs2"]].map((queryKey) => client.invalidateQueries({ queryKey }))),
+    [client]
+  );
+}
 
 /** "If you like" on a show (GET /api/seasons/[id]/likes): this week's trivia and the next episode's calls, where there's one of yours to do. */
 export function useLikes(seasonId: string, couchId: string | null, enabled = true) {

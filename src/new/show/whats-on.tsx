@@ -22,6 +22,7 @@ import { Avatar } from "../ui/bars";
 import { usePushedPage } from "../ui/page";
 import { Btn } from "../ui/parts";
 import { first, openMoves } from "./moves";
+import { openPick } from "./replace/open";
 import { openSheet } from "./questions";
 import { oneGame } from "./this-week";
 import { kindOf, spanName } from "@/lib/game/spans";
@@ -526,7 +527,7 @@ function QuickRow({ show, g, move, length }: { show: ShowData; g: GameView; move
     const set = !move.due && move.faces.length > 0;
     state = move.due ? "Pick before you watch" : set ? "Picked · change before you watch" : move.title;
     action = move.due || set ? move.action : null;
-    go = () => ("tab" in move.go ? openMoves(move.go.tab, g.leagueId) : nav.push(move.go.href));
+    go = () => ("tab" in move.go ? openMoves(move.go.tab, g.leagueId) : "pick" in move.go ? openPick({ leagueId: g.leagueId }) : nav.push(move.go.href));
   } else if (ep <= show.latestAired) state = mineIn ? "Answered" : "Not answered";
   else state = mineIn ? "Answered" : "Opens before the episode";
   const seats = [...g.table].sort((a, b) => Number(b.you) - Number(a.you));
