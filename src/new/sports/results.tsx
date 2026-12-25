@@ -610,7 +610,8 @@ function PicksBody({ league, lnow }: { league: string; lnow: LeagueNow | null })
   const teamsShown = allTeams || byTeam.length <= 6 ? byTeam : byTeam.slice(0, 5);
   // Against the couch: each finished game you played with others, and who won the ones you didn't.
   const people = new Map<string, { id: string; name: string; them: number; level: number }>();
-  const shared = res.seen.filter((s) => !s.held && s.done && s.r.players > 1 && s.r.winners.length > 0);
+  // (Counted as Who's won counts them, whos-won.ts: level at the top is a win for each, and a game nobody scored in is one you both played.)
+  const shared = res.seen.filter((s) => !s.held && s.done && s.r.players > 1);
   for (const s of shared) {
     const youWon = s.r.winners.some((w) => w.you);
     for (const w of s.r.winners.filter((x) => !x.you)) {
@@ -620,7 +621,7 @@ function PicksBody({ league, lnow }: { league: string; lnow: LeagueNow | null })
       people.set(w.id, p);
     }
   }
-  const sharedWon = shared.filter((s) => s.r.winners.some((w) => w.you) && !s.r.level).length;
+  const sharedWon = shared.filter((s) => s.r.winners.some((w) => w.you)).length;
   // Everything held by Hide sports scores: said once, with no list of held rows.
   const allHeld = t.decided === 0 && res.heldCount > 0;
 

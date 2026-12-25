@@ -39,7 +39,9 @@ A tap on a face is you and them; on yours, your record; on a game, that game; on
 ## What a win is
 
 One rule, in one place (`src/lib/game/whos-won.ts`), and every number of games won in the app is counted by it: this page, Wins on your own page, Won 4 of 5 games under a name on Who
-joins in, the row on the couch's own sheet, and a season's page.
+joins in, the row on the couch's own sheet, a season's page, and Tonight's line once a season's over ("You won 2 of your 3 games": this page's own two numbers, `useSeasonWins`). A
+sport's night and its results ("You won 5 of the 12 games you played with the couch") count level at the top as a win for each, as this does. The reveal's last slide counts something
+else, the games that ended with that episode, and says so over the number: "Your games that ended with Ep 13. You won 2 of 3."
 
 - **A finished game that ran longer than one episode or one week** is one win, to whoever came first in it.
 - **A shared first** is a win for each of them, and the page says one was shared. A team's win is each of its people's, and isn't shared.

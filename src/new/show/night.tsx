@@ -847,7 +847,8 @@ const GroupLabel = ({ children }: { children: ReactNode }) => <p className="type
 function QuickResults({ quick, show, n, open }: { quick: ArchivedGame[]; show: ShowData; n: number; open: (d: Door) => void }) {
   const [all, setAll] = useState(false);
   const shown = all || quick.length <= 3 ? quick : quick.slice(0, 2);
-  const firsts = quick.filter((a) => a.you && a.you.place === 1 && !a.level && !a.nobody).length;
+  // (Won as Who's won counts it: level at the top is a win for each.)
+  const firsts = quick.filter((a) => a.you?.place === 1 && !a.nobody).length;
   return (
     <>
       {shown.map((a) => (

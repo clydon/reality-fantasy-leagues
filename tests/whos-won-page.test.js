@@ -70,3 +70,30 @@ test("your record, and a season's own page", () => {
   assert.match(s51.text, /Riley won again Couch Cup by 4 points 2nd 3rd 4th 5th Play it again on Survivor 52 Jordan won Outlast with 1 life left/);
   assert.match(page("sports", "nfl").text, /Riley won the most Weekly Pick’em, 6 of 17 weeks Not counted in the games won/);
 });
+
+// Two more screens say how many you've won: Tonight, once a season's over, and the reveal's last slide. Never a second number for the page's.
+test("Tonight's line at a season's end is Who's won's own count, and says none till that's here", () => {
+  const finals = [
+    { leagueId: "a", name: "Couch Cup", won: true, words: "Won Couch Cup by 4 points" },
+    { leagueId: "b", name: "Outlast", won: false, words: "3rd in Outlast" },
+    { leagueId: "c", name: "Pool Party", won: true, words: "Won Pool Party together" },
+  ];
+  const line = (wins, xs = finals) => draw("src/new/show/tonight/parts.tsx", "FinalsLine", { lab: { finals: xs, wins }, seasonId: "s51" }, { at: AT, address: "/show/s51/tonight" }).text;
+  assert.match(line({ won: 1, of: 4 }), /^You won 1 of your 4 games Won Couch Cup by 4 points · Won Pool Party together · 3rd in Outlast · and 1 more$/);
+  assert.match(line({ won: 0, of: 3 }), /^Your 3 games are final /);
+  assert.match(line(null), /^Your games are final /);
+  assert.match(line({ won: 1, of: 1 }, finals.slice(0, 1)), /^You won your game /);
+  assert.match(line(null, finals.slice(0, 1)), /^Your game is final /);
+});
+
+test("the reveal's last slide says which games it counts, and one you all won together isn't a win over the rest", () => {
+  const p = (leagueId, name, place, o = {}) => ({
+    leagueId, name, place, unit: "points", each: "episode", ahead: null, h2h: null, together: null, story: null, seats: [], ep: (n) => `Ep ${n}`,
+    top: [{ id: "me", name: "Alex", place, total: 10, you: true }, { id: "r", name: "Riley", place: place === 1 ? 2 : 1, total: 9, you: false }],
+    you: { place, tied: false, total: 10 }, mine: place === 1, winners: [place === 1 ? "You" : "Riley"], ...o,
+  });
+  const slide = (podiums) => draw("src/new/show/reveal-slides.tsx", "YourSeasonSlide", { podiums, ended: "Ep 13" }, { at: AT, address: "/show/s51/tonight" }).text;
+  const together = p("c", "Pool Party", 1, { mine: false, together: { title: "The couch won", line: "1 life left", won: true } });
+  assert.match(slide([p("a", "Couch Cup", 1), p("b", "Outlast", 3), together]), /^Your games that ended with Ep 13 You won 1 of 3 Couch Cup /);
+  assert.match(slide([p("a", "Couch Cup", 2), together]), /^Your games that ended with Ep 13 How they ended Couch Cup /);
+});

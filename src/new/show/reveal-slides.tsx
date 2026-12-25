@@ -27,6 +27,7 @@ import { splitOf } from "@/lib/game/lineup-night";
 import { epName } from "@/lib/game/show-words";
 import { LEVEL_WORDS, playoffRun, runTail, wonFinal } from "@/lib/game/playoff-runs";
 import { WORDS, wonStory, type StorySeat, type StoryWords, type WonStory } from "@/lib/game/won-story";
+import { nobodyScored } from "@/lib/game/whos-won";
 import { glanceCats } from "@/lib/sports/categories-view";
 import { catsTally } from "@/lib/sports/game-glance";
 import { paceOf, TheRest, WinnerField, WonPicture } from "./won-picture";
@@ -764,6 +765,8 @@ export interface Podium {
   /** The top three seats, by place (ties side by side on one step). */
   top: { id: string; name: string; place: number; total: number; you: boolean }[];
   you: { place: number; tied: boolean; total: number } | null;
+  /** You won it, as Who's won counts a win (whos-won.ts): first in it, alone or level; never one you all played against the show, nor one nobody scored in. */
+  mine: boolean;
   winners: string[];
   /** The gap to 2nd when you won it alone. */
   ahead: { by: number; of: string } | null;
@@ -841,6 +844,7 @@ export function podiumsOf(play: GameView[] | null | undefined, n: number, words:
       together,
       top: rows.filter((x) => placeOf(x) <= 3).slice(0, Math.max(5, rows.filter((x) => placeOf(x) === 1).length)).map((x) => ({ id: x.userId ?? x.playerId, name: x.name, place: placeOf(x), total: tot(x), you: x.you })),
       you: me ? { place: placeOf(me), tied: rows.some((x) => x !== me && x.place === me.place), total: tot(me) } : null,
+      mine: !g.coop && !!me && placeOf(me) === 1 && !nobodyScored(rows.map((x) => ({ place: placeOf(x), scored: !!x.total || !!x.record?.wins || !!teamOf(x)?.points }))),
       winners: winners.map((x) => (x.you ? "You" : first(x.name))),
       h2h: h2h ? { you: byCats ? catsTally(glanceCats(g), me) : me ? recordWords(me.record) : null, playoffs: !!g.matchups?.playoffs, ran: finalLineOf(g, me, said.final), final: wonFinal(g.matchups?.playoffs) ? said.final : null } : null,
       ahead: !h2h && !lives && me && me.place === 1 && winners.length === 1 && second && tot(me) > tot(second) ? { by: Math.round((tot(me) - tot(second)) * 10) / 10, of: first(second.name) } : null,
@@ -1009,18 +1013,19 @@ export function EndPodium({ p, before = null }: { p: Podium; /** Said first on t
   );
 }
 
-/** After the winners' slides, one "Your season": how many you won, a row a game, your finish big and who won. */
-export function YourSeasonSlide({ podiums, season, all = false }: { podiums: Podium[]; season: string; /** Every game, once the stage is tapped (reveal.tsx: the stage is the button, so nothing in it can be one). */ all?: boolean }) {
+/** After the winners' slides, the games that ended with this episode in one: how many of them you won, a row a game, your finish big and who won. `ended`:
+ *  the episode, by its name, said over the count so it never reads as all you've won on the season (that's Who's won's: src/new/won/). */
+export function YourSeasonSlide({ podiums, ended, all = false }: { podiums: Podium[]; ended: string; /** Every game, once the stage is tapped (reveal.tsx: the stage is the button, so nothing in it can be one). */ all?: boolean }) {
   // Its first game's race was here (lane 2, 576 (m)) until every game's own slide drew how it went (lane 8 part 2). As many as the screen
   // holds over the end's buttons, your wins first.
   const h = useScreenH();
   const most = Math.max(3, Math.floor((h - 400) / 57));
   const shown = !all && podiums.length > most ? podiums.slice(0, most - 1) : podiums;
-  const won = podiums.filter(wonIt).length;
+  const won = podiums.filter((p) => p.mine).length;
   return (
     <div data-reveal-season>
-      <span className="type-kicker mb-3 block text-muted-foreground">{season}</span>
-      <b className="type-caption block text-headline italic leading-[0.95] [text-wrap:balance]">{won ? `You won ${won} of ${podiums.length}` : "Your season"}</b>
+      <span className="type-kicker mb-3 block text-muted-foreground">{`Your games that ended with ${ended}`}</span>
+      <b className="type-caption block text-headline italic leading-[0.95] [text-wrap:balance]">{won ? `You won ${won} of ${podiums.length}` : "How they ended"}</b>
       <div className="mt-5 flex flex-col" style={all ? { maxHeight: most * 57 + 8, overflowY: "auto", overscrollBehavior: "contain" } : undefined}>
         {shown.map((p, i) => {
           const won = wonIt(p);
