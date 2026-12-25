@@ -20,11 +20,11 @@
 //   In a real browser at --width (390 by default), as alex: Home on a show only the couch watches (who watches it; Add a show suggests it,
 //   asks how far you are and stays on Home), then one two of them watch and he's seen all of (Make it a game), Add a show (suggestions, the listings as you type, a listing's where you are with
 //   I'm up to date under the row, no Keep me live, Hide it from my couch while he's on one, and its season picker, Add as a new
-//   show, already on your list), a show with no game (Not a game yet, Who's watching without anyone private, Make it a game's
+//   show, already on your list), a show with no game (Not a game yet, who else watches it and nobody private, Make it a game's
 //   plate (check-new-make-it.js takes it from there); its ⋯ holds no settings rows; behind the gear, its settings page: Episodes
 //   you've watched, Hide this show from my couch (Watch privately until settings Round 2), Where you are moved back ("Through Ep 1
 //   on <show>"), and Remove from my shows last, with Undo), a show you don't follow (who watches it, Add to my shows); then a
-//   newcomer's first run picking a listing and a name. Nothing wider than the screen; no page errors. Screenshots go to <outDir>.
+//   newcomer's first run picking a listing (and how far she is, at the foot) and a name. Nothing wider than the screen; no page errors. Screenshots go to <outDir>.
 //
 //   npm run dev                                                  (in another terminal)
 //   node scripts/dev-test/check-new-watching.js <outDir> [--width=390] [--keep] [--api]
@@ -486,14 +486,11 @@ async function newcomer(pool, who, approved = true) {
 
       // ---- a show with no game ----
       await page.goto(`${BASE}/show/${ss.id}/tonight`);
-      await page.locator("[data-couch-line]").waitFor({ timeout: 30_000 });
-      // The couch line and Who's watching fill in once the space's read (who's on the couch) is back.
-      await page.waitForFunction(() => /on the couch watch/.test(document.querySelector("[data-couch-line]")?.textContent || ""), null, { timeout: 15000 }).catch(() => {});
-      await page.locator("[data-whos-watching] [data-watcher]").nth(1).waitFor({ timeout: 15000 }).catch(() => {});
-      const line = await page.locator("[data-couch-line]").innerText();
-      check(/2 on the couch watch/.test(line) && /Not a game yet/i.test(line), "the couch line: who watches it, Not a game yet", line);
-      const watchers = await page.locator("[data-whos-watching] [data-watcher]").evaluateAll((els) => els.map((e) => e.getAttribute("data-watcher")));
-      check(watchers.join() === "zt_nd_alex,zt_nd_riley", "Who's watching: him, then riley (never how far)", watchers.join());
+      // Who's on it with you, in words under the season's timeline (tonight/header.tsx CouchWords): in once the space's read (who's on the couch) is back.
+      await page.locator("[data-a2-couch]").waitFor({ timeout: 30_000 }).catch(() => {});
+      const line = (await page.locator("[data-a2-couch]").innerText({ timeout: 5000 }).catch(() => "")).replace(/\s+/g, " ").trim();
+      check(/riley/.test(line) && !/jordan|sam/.test(line), "who else on the couch watches it, under its timeline; nobody who hasn't said", line);
+      check(/Not a game yet/i.test(line), "and Not a game yet", line);
       check((await page.locator('[data-play-it="make"] [data-make-it]').count()) === 1, "Make it a game (real since step 10 part 2a)");
       await fits("a show with no game", page);
       await shot("no-game-tonight", page);
@@ -527,7 +524,7 @@ async function newcomer(pool, who, approved = true) {
       check(/Love Shack is off your Home/.test(removed) && /Undo/.test(removed), "Take it off my Home: a toast with Undo", removed);
       await page.waitForURL("**/home", { timeout: 15000 }).catch(() => {});
       const fr2 = await follow(fx.users.alex, ss.id);
-      check(new URL(page.url()).pathname === "/home" && fr2.following === false && fr2.seen_through === 1, "back to the hub; where he was is kept", JSON.stringify(fr2));
+      check(new URL(page.url()).pathname === "/home" && fr2.following === false && fr2.seen_through === 3, "back to the hub; where he was is kept", JSON.stringify(fr2));
 
       // ---- a show he doesn't follow ----
       await page.goto(`${BASE}/show/${ukSeason.id}/tonight`);
@@ -562,6 +559,16 @@ async function newcomer(pool, who, approved = true) {
       await shot("first-run-search", p);
       await sheet(p).locator("[data-hit=\"ZT Kim's Find\"]").click();
       await sheetGone(p);
+      // How far, asked at the foot as it's picked (first-run.tsx HowFar): the last one she's seen, on its own numbers.
+      const howFar = p.locator("[data-how-far]");
+      // (Its season and its episodes come from the listing, a moment after.)
+      await howFar.locator('[data-episode="2"]').waitFor({ timeout: 15000 });
+      check(/How far are you in ZT Kim's Find 1\?/.test(await howFar.innerText()), "a listing picked: how far she is, asked at the foot", (await howFar.innerText()).replace(/\s+/g, " ").slice(0, 120));
+      await howFar.locator('[data-episode="2"]').click();
+      await fits("first run's how far", p);
+      await shot("first-run-how-far", p);
+      await howFar.locator("[data-far-done]").click();
+      await howFar.waitFor({ state: "detached", timeout: 10000 });
       await p.locator("[data-search-shows]").click();
       await sheet(p).locator("[data-search-input]").fill("ZT Nobody Lists This");
       await sheet(p).locator("[data-add-new]").waitFor();
@@ -569,18 +576,11 @@ async function newcomer(pool, who, approved = true) {
       await sheetGone(p);
       const picks = await p.locator("[data-show-wall] [data-pick]").evaluateAll((els) => els.map((e) => e.getAttribute("data-pick")));
       check(picks.includes("ZT Kim's Find") && picks.includes("ZT Nobody Lists This"), "both on the wall, picked", picks.join());
-      check(/2 picked/i.test(await p.locator("[data-next]").innerText()), "Next · 2 picked");
+      check(/^Next, with 2$/i.test((await p.locator("[data-next]").innerText()).trim()), "Next, with 2: a show added by name has no episodes yet, so nothing's asked of it", await p.locator("[data-next]").innerText());
       await shot("first-run-wall", p);
       await p.locator("[data-next]").click();
-      await p.waitForURL(/\/start\/2$/);
-      await p.locator("[data-where=\"ZT Kim's Find 1\"]").waitFor({ timeout: 15000 });
-      check(/Added by name/.test(await p.locator("[data-where='ZT Nobody Lists This'] [data-where-line]").innerText()) && (await p.locator("[data-where='ZT Nobody Lists This'] [data-stepper]").count()) === 0, "by name: no stepper, its episodes come later");
-      await p.getByRole("button", { name: "Later in ZT Kim's Find 1" }).click();
-      await p.getByRole("button", { name: "Later in ZT Kim's Find 1" }).click();
-      await fits("first run's where you are", p);
-      await shot("first-run-where", p);
-      await p.locator("[data-next]").click();
-      await p.waitForURL(/\/start\/4$/, { timeout: 20000 });
+      // She has an account already: who she is isn't asked, and what's next is who with (START_STEPS).
+      await p.waitForURL(/\/start\/3$/, { timeout: 20000 });
       const kim = (await pool.query("SELECT id FROM \"user\" WHERE username = 'zt_nd_wa_kim'")).rows[0].id;
       const kimFollows = (await pool.query("SELECT s.name, f.seen_through FROM show_follows f JOIN show_seasons ss ON ss.id = f.season_id JOIN shows s ON s.id = ss.show_id WHERE f.user_id = $1 ORDER BY s.name", [kim])).rows;
       check(JSON.stringify(kimFollows) === JSON.stringify([{ name: "ZT Kim's Find", seen_through: 2 }, { name: "ZT Nobody Lists This", seen_through: 0 }]), "saved: the listing through Episode 2 and the name, both made", JSON.stringify(kimFollows));
