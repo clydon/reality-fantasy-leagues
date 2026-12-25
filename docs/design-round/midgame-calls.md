@@ -125,7 +125,9 @@ row for watching.
 | The plate flew over the field on its way to Calls | Only the player's face goes, out to the right edge and up it, in a break |
 
 **Open, for the build:** the Calls chip counts your calls from before the game and the tally counts these, so they must become one count; never
-arrive while the chat's input has focus; a person's call puts the app's away at once (it waits in Calls); the tally's list opens Calls' own.
+arrive while somebody's writing in the chat (letters in the box, or a key in the last four seconds; never the cursor alone, which Android's Back
+leaves there: since December 24, 2026, and the box is let go of as the keyboard goes); a person's call isn't asked in two places (while the top's
+open on the cards it's answered on its own there) and puts the app's away at once (it waits in Calls); the tally's list opens Calls' own.
 
 ## 5. The question maker
 

@@ -430,7 +430,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
   const reddit = useRedditGame(league, redditPlace.teams, redditPlace.names, redditPlace.at || null, !!game && redditAdded.ready, win, redditAdded.ids).data;
   const m = !clock ? -Infinity : clock.mode === "live" ? Infinity : momentOf(clock, now);
   // The calls that come up by themselves, and the couch's own beside them (midgame/use-midgame.ts).
-  const mid = useMidgame({ league, event, game, sides, moment: away ? -Infinity : m, seen: places[event]?.seen ?? 0, now, over: endedOnClock || (!!game && clock?.mode === "live" && (game.final || game.status === "post")), drawing: !!field?.hold, paused: sync || !!away, couchId: couch?.id ?? null, meId: read.meId || null, matchup: read.matchup, made: dueCalls });
+  const mid = useMidgame({ league, event, game, sides, moment: away ? -Infinity : m, seen: places[event]?.seen ?? 0, now, over: endedOnClock || (!!game && clock?.mode === "live" && (game.final || game.status === "post")), drawing: !!field?.hold, paused: sync || !!away, cards: sp.looking && tab === "plays", couchId: couch?.id ?? null, meId: read.meId || null, matchup: read.matchup, made: dueCalls });
   if (!game) {
     return (
       <Layer label="Live">
@@ -592,7 +592,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
                 yours={yourCalls.length > 0 ? <CallsAtEnd answers={yourCalls} rows={byPoints ? night : []} league={league} event={event} open={deep?.focus === "calls"} /> : null}
               />
             )}
-            {!atEnd && <YourGames onIt={matchupGames} calls={yourCalls} night={night} byPoints={byPoints} focus={deep?.focus ?? null} league={league} event={event} sides={sides} on={started && clock.mode === "live"} held={clock.mode === "synced"} couchId={couch?.id ?? null} moment={m} at={at} reached={reached} beat={seenPlays.length} stamp={(at) => gameTimeAt(league, game.plays, at)} players={{ game, plays: seenPlays, lines: st.lines, here: started && last ? here : null }} switches={mid.here ? <CallSwitches mid={mid} /> : null} />}
+            {!atEnd && <YourGames stoodOf={mid.stoodOf} onIt={matchupGames} calls={yourCalls} night={night} byPoints={byPoints} focus={deep?.focus ?? null} league={league} event={event} sides={sides} on={started && clock.mode === "live"} held={clock.mode === "synced"} couchId={couch?.id ?? null} moment={m} at={at} reached={reached} beat={seenPlays.length} stamp={(at) => gameTimeAt(league, game.plays, at)} players={{ game, plays: seenPlays, lines: st.lines, here: started && last ? here : null }} switches={mid.here ? <CallSwitches mid={mid} /> : null} />}
 
             {/* The plays (Round 2m's feed): what changed the score as lines, newest first; every play one tap away. */}
             <section data-sport-feed className="mt-4">
@@ -1286,7 +1286,7 @@ function PlayLine({ league, p, side, scored, line }: { league: string; p: Play; 
  * moment (lane 6 part 33) and a team game's holds its points, its faces' lines your moment's; a call's card holds what happened until
  * you're past it, and a call made ahead of you waits.
  */
-function YourGames({ onIt, calls: yourCalls, night, byPoints, focus, league, event, sides, on, held, couchId, moment, at: atMoment, reached, beat, stamp, players, switches }: { switches: React.ReactNode; onIt: { leagueId: string; seasonId: string; episode: number; pick: string | null; named?: MatchupCouchGame["named"]; counted?: Record<string, number> | null; matchup?: MatchupCouchGame }[]; calls: Answer[]; night: NightRow[]; byPoints: boolean; focus: string | null; league: string; event: string; sides: Side[]; on: boolean; held: boolean; couchId: string | null; moment: number; at: AtMoment; reached: number | null; beat: number; stamp: (at: number) => string | null; players: { game: LiveGame; plays: Play[]; lines: Record<string, Stats>; here: string | null } }) {
+function YourGames({ stoodOf, onIt, calls: yourCalls, night, byPoints, focus, league, event, sides, on, held, couchId, moment, at: atMoment, reached, beat, stamp, players, switches }: { /** How a call came out by the plays you've seen (use-midgame.ts). */ stoodOf: (leagueId: string) => string | null; switches: React.ReactNode; onIt: { leagueId: string; seasonId: string; episode: number; pick: string | null; named?: MatchupCouchGame["named"]; counted?: Record<string, number> | null; matchup?: MatchupCouchGame }[]; calls: Answer[]; night: NightRow[]; byPoints: boolean; focus: string | null; league: string; event: string; sides: Side[]; on: boolean; held: boolean; couchId: string | null; moment: number; at: AtMoment; reached: number | null; beat: number; stamp: (at: number) => string | null; players: { game: LiveGame; plays: Play[]; lines: Record<string, Stats>; here: string | null } }) {
   const myGames = useMySportsGames().data;
   const seenOf = useSeenFinals();
   // The hub's read keeps one game of yours a matchup (its scores strip); the matchup's own (the chips') has every one: a game-night
@@ -1386,7 +1386,7 @@ function YourGames({ onIt, calls: yourCalls, night, byPoints, focus, league, eve
     if (card.call) {
       const c = card.call.call!;
       return (
-        <CallCard key={card.key} strip fold={{ folds, id: card.key }} league={league} leagueId={card.call.leagueId} couchId={couchId} sides={sides} text={c.text} by={{ name: c.by, userId: c.byId, mine: !!me && c.byId === me }} when={stamp(c.at) ?? "Pre"} at={at} beat={beat} onState={report} />
+        <CallCard key={card.key} strip fold={{ folds, id: card.key }} league={league} leagueId={card.call.leagueId} couchId={couchId} sides={sides} text={c.text} by={{ name: c.by, userId: c.byId, mine: !!me && c.byId === me }} when={stamp(c.at) ?? "Pre"} at={at} beat={beat} onState={report} stood={stoodOf(card.call.leagueId)} />
       );
     }
     // A categories or a team game behind live: its view at your moment (lane 6 parts 43 and 58), nothing in it past where you are.
@@ -2006,7 +2006,7 @@ function LiveChat(p: {
             // A call (step 5): its line, at the game's time it was made.
             node: (
               <li data-chat-call>
-                <CallCard league={p.league} leagueId={m.call} couchId={p.couchId} sides={p.sides} text={m.text} by={{ name: m.name, userId: m.userId, mine }} when={line.when} at={p.live || !Number.isFinite(p.moment) ? null : Math.round(p.moment)} line={{ onShow: showCall, inStrip: stripCalls.has(m.call) }} />
+                <CallCard league={p.league} leagueId={m.call} couchId={p.couchId} sides={p.sides} text={m.text} by={{ name: m.name, userId: m.userId, mine }} when={line.when} at={p.live || !Number.isFinite(p.moment) ? null : Math.round(p.moment)} stood={p.mid.stoodOf(m.call)} line={{ onShow: showCall, inStrip: stripCalls.has(m.call) }} />
               </li>
             ),
           }

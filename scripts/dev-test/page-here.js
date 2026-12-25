@@ -61,7 +61,10 @@ const NEXT = {
 
 /** Where the live view's opened from: its own small module since release 5.13, the view itself before. */
 const LIVE = /function SportLivePage/.test(fs.readFileSync(path.join(ROOT, "src/new/sports/live-open.tsx"), "utf8")) ? "live-open" : "live-view";
+/** What keeps a tap till it's sent (since 5.20): the app's layout mounts it, and without it nothing's said or answered in a watch along. */
+const OUTBOX = fs.existsSync(path.join(ROOT, "src/new/outbox.ts"));
 const ENTRY = `
+  ${OUTBOX ? 'import { OutboxHost } from "@/new/outbox";' : ""}
   import { createRoot } from "react-dom/client";
   import { Suspense, useEffect, useState } from "react";
   import { usePathname, useSearchParams } from "next/navigation";
@@ -141,6 +144,7 @@ const ENTRY = `
   createRoot(document.getElementById("root")).render(
     <QueryProvider><MotionProvider><NewShell><App>{(me) => (
       <SessionProvider me={me}>
+        ${OUTBOX ? "<OutboxHost who={me.id} />" : ""}
         <Suspense fallback={null}><Page /></Suspense>
         <CouchSheets /><WatchingSheets /><ShowOptionsHost /><SportsSheets />
         <Suspense fallback={null}><SportLivePage /></Suspense>
