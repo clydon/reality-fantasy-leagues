@@ -3,11 +3,12 @@
 // Pure; tests/pairs.test.js.
 
 /** Whether these groups are pairs: the show's rules say so (`type`, a phase's own groups: "couples"), or, where they say nothing of it, there are three
- *  or more of them, nobody's in one of more than two, and nearly everybody has somebody (one alone is a pair somebody has left). */
+ *  or more of them, nobody's in one of more than two, and nearly everybody has somebody (one alone is a pair somebody has left; in a night that sends a few
+ *  home there are a few of those, and five pairs in six are pairs still). */
 export function arePairs(groups: readonly { people: readonly unknown[] }[], type?: string | null): boolean {
   const some = groups.filter((g) => g.people.length);
   if (!some.length || some.some((g) => g.people.length > 2)) return false;
-  return type === "couples" || (!type && some.length > 2 && some.filter((g) => g.people.length === 2).length >= Math.max(1, some.length - 1));
+  return type === "couples" || (!type && some.length > 2 && some.filter((g) => g.people.length === 2).length >= Math.max(1, Math.min(some.length - 1, Math.ceil((some.length * 5) / 6))));
 }
 
 /** Who somebody plays beside, by the groups everybody's in that night: nobody on a night of teams, or once the other has gone. */

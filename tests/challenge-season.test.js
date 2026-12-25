@@ -344,5 +344,9 @@ test("pairs that change all season are told in the week they're in, and what was
   const blocks = Rules.rulesFor("36", { size: 30 });
   assert.deepEqual([later.from, blocks.twists, blocksProblems({ ...blocks, twists: later.blocks.twists })], [6, [], []]);
   assert.deepEqual(Rules.laterOf("38", { to: new Map() }).map((x) => x.from), [2, 14]);
+  // Who's with whom is kept only where a phase says it's pairs they're in: the first one says it, on a season whose pairs change, and on no other.
+  const { data } = require("../src/lib/game/formats/rulebook-compile.js").compileRulebook(blocks, { reader: "research", phaseStarts: {} });
+  assert.deepEqual(data.research.pairs, [{ fromEpisode: 1, untilEpisode: null }]);
+  assert.deepEqual(["21", "24", "26", "32", "36", "37", "41", "22", "28", "38"].map((k) => !!Rules.rulesFor(k, { size: 24 }).season.phases[0].groups), [true, true, true, true, true, true, true, false, false, false]);
   for (const k of Object.keys(Rules.SEASONS)) for (const x of Rules.laterOf(k, { to: new Map() })) assert.ok(x.says.length <= 200, k);
 });
