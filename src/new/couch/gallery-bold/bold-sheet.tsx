@@ -2563,7 +2563,7 @@ function BaseBody(p: {
         <Row data="find" mark={<Search className="size-[18px]" />} label="Find a setting" open={opened === "find"} onClick={() => toggle("find")} />
         {opened === "find" && (
           <Opened data="find">
-            <FindChange gm={gm} game={game} pg={pg} onToggle={(id, row) => p.onPopular(id, row)} />
+            <FindChange gm={gm} game={game} pg={pg} ownPace={input.ownPace || game.pace === "own"} onToggle={(id, row) => p.onPopular(id, row)} />
           </Opened>
         )}
         {!p.summary && <Row data="every-rule" mark={<ScrollText className="size-[18px]" />} label="Every rule, written out" go onClick={p.onRules} />}
@@ -2655,12 +2655,12 @@ function LeftOpen({ gm, game, pg, said, nouns, onSpec }: { gm: GM; game: Game; p
 }
 
 /** Find a change: one field, any change by its words (its name, its line, what people call it), shown as its squares. */
-function FindChange({ gm, game, pg, onToggle }: { gm: GM; game: Game; pg: Input["pg"]; onToggle: (id: string, row: string) => void }) {
+function FindChange({ gm, game, pg, ownPace, onToggle }: { gm: GM; game: Game; pg: Input["pg"]; ownPace: boolean; onToggle: (id: string, row: string) => void }) {
   const [q, setQ] = useState("");
   const ws = q.trim().toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1);
   const found = ws.length
     ? ["who", "compete", "bets", "play", "scoring", "twists", "season", "details"]
-        .flatMap((row) => gm.changeStates(game.spec, row, { ...pg, bots: game.bots?.n ?? 0, ownPace: input.ownPace || game.pace === "own" }).map((st) => ({ row, st })))
+        .flatMap((row) => gm.changeStates(game.spec, row, { ...pg, bots: game.bots?.n ?? 0, ownPace }).map((st) => ({ row, st })))
         .filter(({ st }) => {
           const hay = `${st.name} ${st.line} ${gm.changeById(st.id)?.aka ?? ""}`.toLowerCase();
           return ws.every((w) => hay.includes(w));
