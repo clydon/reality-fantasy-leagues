@@ -71,10 +71,35 @@ test("where you are, in words", () => {
   assert.equal(W.whereCap(5), 5);
 });
 
-test("a username from Google's email: the part before the @, as the username plugin takes it", () => {
-  assert.equal(W.usernameFrom("Alex.Smith+tv@example.com"), "alex.smithtv");
-  assert.equal(W.usernameFrom("al@example.com"), "");
-  assert.equal(W.usernameFrom("x".repeat(40)).length, 30);
+test("a name as short as you like, and a username made up under it that the sign-in takes", () => {
+  const first = (name, animal = "owl") => W.usernamesFor(name, animal, () => 0)[0];
+  assert.deepEqual(["Sam", "Theo B", "José", "Mary-Kate", "J.R."].map((n) => first(n)), ["sam", "theob", "jose", "marykate", "j.r."]);
+  // Two letters, and one: made up to three.
+  assert.deepEqual(["Mo", "Jo", "Al", "Ed", "J", "a"].map((n) => first(n)), ["mo1", "jo1", "al1", "ed1", "j11", "a11"]);
+  // Nothing in it the sign-in takes: the animal's.
+  assert.deepEqual(["李", "Али", "🦉", "🦉🦉🦉"].map((n) => first(n, "polar-bear")), ["polarbear", "polarbear", "polarbear", "polarbear"]);
+  // Everything offered is one it takes, whatever the name.
+  for (const name of ["Mo", "J", "李", "🦉", "Sam", "x".repeat(40), "__", "Maximilian-Alexander"])
+    for (const animal of ["bee", "polar-bear", "hedgehog"])
+      for (const u of W.usernamesFor(name, animal)) assert.match(u, /^[a-z0-9_.]{3,30}$/, `${name} as the ${animal}: ${u}`);
+});
+
+test("a username somebody has already: the same name with the animal beside it, and nobody runs out", () => {
+  assert.deepEqual(W.usernamesFor("Mo", "owl", () => 0), ["mo1", "mo_owl", "mo_owl2", "mo_owl3", "mo_owl4", "mo_owl100"]);
+  assert.deepEqual(W.usernamesFor("Sam", "polar-bear", () => 0.5), ["sam", "sam_polarbear", "sam_polarbear2", "sam_polarbear3", "sam_polarbear4", "sam_polarbear550"]);
+  assert.deepEqual(W.usernamesFor("李", "bee", () => 0.999), ["bee", "bee2", "bee3", "bee4", "bee999"]);
+  // However long, the ones after it are still others.
+  assert.equal(new Set(W.usernamesFor("x".repeat(40), "hedgehog")).size, 6);
+});
+
+test("a face with nothing drawn on it: the name's first letter, an emoji whole", () => {
+  const { initialOf } = jiti("../src/lib/people.ts");
+  assert.deepEqual(["mo", " Sam", "é", "🦉 Jo", "李", ""].map(initialOf), ["M", "S", "É", "🦉", "李", ""]);
+});
+
+test("what's a name: a letter of any alphabet, a number or an emoji; signs alone aren't", () => {
+  assert.deepEqual(["J", "Mo", "李", "é", "7", "🦉", " Sam "].map(W.isName), [true, true, true, true, true, true, true]);
+  assert.deepEqual(["", "   ", "!!!", "...", "_", "-", "\u200b"].map(W.isName), [false, false, false, false, false, false, false]);
 });
 
 test("signing in goes on to a path of this site only", () => {

@@ -9,6 +9,7 @@ import { toast } from "../ui/toast";
 import { useLiveGame, useSides } from "./live-game";
 import { useOpenSportLive } from "./live-open";
 import { liveClock } from "./matchup/hero";
+import { usePlaysAnd } from "./matchup/ways";
 import { namedAnswers, namedOf, type AtMoment } from "./watch-yours";
 import { PlayPlate, TeamMark } from "./parts";
 import { clockOf, dayOf, showScore, useGameScore, useGameScores } from "./scores";
@@ -126,6 +127,7 @@ function PickStatsAt({ league, event, couchId, g, onStats, all = false }: { leag
 /** `children`: what else this game's card says, under the score; `quiet`: its way in to the watch along isn't the page's move (on-this-game.tsx). */
 export function GameCardOf({ league, event, startsAt, onShown, quiet = false, children = null }: { league: string; event: string; startsAt: string | null; onShown?: () => void; quiet?: boolean; children?: ReactNode }) {
   const [showing, setShowing] = useState(false);
+  const playsAnd = usePlaysAnd();
   const game = useLiveGame(league, event);
   const sides = useSides(league, game);
   // Its start as stored until the live read's first answer (lane 6 part 60: a game in its 3rd quarter said "Not set yet" for that moment).
@@ -185,7 +187,7 @@ export function GameCardOf({ league, event, startsAt, onShown, quiet = false, ch
           <span className="min-w-0 flex-1">
             <b className="block text-body font-semibold">Watch along</b>
             {/* Two lines rather than cut ("…from kick…" at 390: the NBA live test), the start in the sport's own word. */}
-            <span className="line-clamp-2 block text-body-small text-muted-foreground">{held ? "From where you are: the score stays hidden" : over ? "The plays, the couch's chat, how your games went" : `The plays and the couch's chat${sc.started ? ", live" : `, from ${startWord(league)}`}`}</span>
+            <span className="line-clamp-2 block text-body-small text-muted-foreground">{held ? "From where you are: the score stays hidden" : over ? `${playsAnd}, how your games went` : `${playsAnd}${sc.started ? ", live" : `, from ${startWord(league)}`}`}</span>
           </span>
           <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
         </button>
@@ -194,7 +196,7 @@ export function GameCardOf({ league, event, startsAt, onShown, quiet = false, ch
         data="sport-game-live"
         caps
         title={over && !held ? "The watch along" : "Watch along"}
-        line={over && !held ? "The couch's chat, Reddit's best, how your games went" : held ? "From where you are: the score stays hidden" : game.status === "in" ? "The plays and the couch's chat, live" : `The plays and the couch's chat, from ${startWord(league)}`}
+        line={over && !held ? (playsAnd === "The plays" ? "Every play, Reddit's best, how your games went" : "The couch's chat, Reddit's best, how your games went") : held ? "From where you are: the score stays hidden" : game.status === "in" ? `${playsAnd}, live` : `${playsAnd}, from ${startWord(league)}`}
         onClick={() => openLive(league, event)}
       />
       )}

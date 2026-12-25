@@ -12,7 +12,7 @@ import { couchGames } from "./league-changes";
 import { leagueStates } from "./league-states";
 import { LEAGUE_ROLES, lastCommissionerProblem, setLeagueRole, type LeagueRole } from "./roles";
 import { seatAsItWas } from "./seat-back";
-import type { Game } from "./show-space";
+import { games as gamesOf, type Game } from "./show-space";
 import { othersOnSeat } from "./shared-seats";
 import { stagesBegun } from "./stages";
 
@@ -287,10 +287,12 @@ export async function removeMember(user: SessionUser, seasonId: string, couchId:
 
 /**
  * You leave every game of the couch's on this season, or one of them (`leagueId`: Leave this game, settings Round 2's A11) (tier 3);
- * never as the last Commissioner. `preview`: only what it would do.
+ * never as the last Commissioner. With no couch, a game you're a guest in (docs/PLAN-ways-in.md: it's on none of yours). `preview`: only what
+ * it would do.
  */
 export async function leaveGames(user: SessionUser, seasonId: string, couchId: string | null, preview: boolean, leagueId: string | null = null) {
-  const { here } = await scope(user, seasonId, couchId);
+  if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
+  const here = couchId ? (await scope(user, seasonId, couchId)).here : (await gamesOf(user.id, { mine: true, seasonId })).filter((g) => g.guest);
   const mine = here.filter((g) => g.yourRole && (!leagueId || g.leagueId === leagueId));
   if (!mine.length) throw new HttpError(404, "You're not in a game here");
   const out = await outPreview(mine, user.id);

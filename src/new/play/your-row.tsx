@@ -62,8 +62,8 @@ export function YourRow({ home, hub, couch }: { home: Home | undefined; hub: Hub
   const items = useMemo(() => {
     const shows = home?.shows ?? [];
     const sport = new Set(shows.filter((s) => s.show.kind === "sport").map((s) => s.seasonId));
-    // On a couch, that couch's (another's are one tap away, on it); on none, your own.
-    const sports = shows.filter((s) => s.show.kind === "sport").flatMap((s) => s.games.filter((g) => !g.archived && (!couch || g.couchId === couch.id)).map((g): RowGame => ({ leagueId: g.leagueId, seasonId: s.seasonId, what: g.on?.what ?? null, name: sportsGameName({ name: g.name, gameName: g.gameName, on: g.on ?? null }).split(" · ")[0], season: s.sportsSlate && s.sportsLeague ? leagueName(s.sportsLeague) : s.show.name })));
+    // On a couch, that couch's (another's are one tap away, on it), and any you're a guest in, which is on none of yours; on none, your own.
+    const sports = shows.filter((s) => s.show.kind === "sport").flatMap((s) => s.games.filter((g) => !g.archived && (!couch || g.couchId === couch.id || g.guest)).map((g): RowGame => ({ leagueId: g.leagueId, seasonId: s.seasonId, what: g.on?.what ?? null, name: sportsGameName({ name: g.name, gameName: g.gameName, on: g.on ?? null }).split(" · ")[0], season: s.sportsSlate && s.sportsLeague ? leagueName(s.sportsLeague) : s.show.name })));
     const all = (hub?.games ?? []).filter((g) => !g.archived && !sport.has(g.seasonId) && !g.when);
     const tapped = all.flatMap((g): RowGame[] => (g.picks ? [{ leagueId: g.leagueId, seasonId: g.seasonId, what: g.label, name: sportsGameName({ name: g.name, gameName: g.gameName, on: { what: g.label } }).split(" · ")[0], season: leagueName(g.picks) }] : []));
     const going = all.filter((g) => g.life !== "archived" && g.life !== "end" && !g.picks);

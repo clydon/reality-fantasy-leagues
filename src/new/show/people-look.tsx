@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useMemo, type ReactNode } from "react";
-import { colourOf, paletteColour, PALETTE, pictureUrl } from "@/lib/people";
+import { colourOf, initialOf, paletteColour, PALETTE, pictureUrl } from "@/lib/people";
 import { BOT_FACE, distinctFaces, faceSeed } from "@/lib/faces";
 import { useFaces, useFacesRead } from "../data";
 import { isBotSeat } from "../ui/bot-seats";
@@ -30,7 +30,7 @@ export interface Look {
   known: (id: string) => boolean;
 }
 
-const firstLetter = (name: string) => name.trim().slice(0, 1).toUpperCase();
+const firstLetter = initialOf;
 
 /** One colour each for these people (user ids, else seat ids), distinct across them wherever the palette allows. */
 export function usePeopleLook(seats: (string | { id: string; name: string })[]): Look {
@@ -211,7 +211,7 @@ export function NamePlate({ id, name, you = false }: { id: string; name: string;
   return (
     <span data-plate={name} className="type-caption inline-flex h-[18px] flex-none items-stretch overflow-hidden rounded-[2px] bg-secondary text-[11.5px] leading-[18px] tracking-[0.04em]">
       <i aria-hidden className="grid w-4 place-items-center pr-[3px] not-italic text-[#121018] [clip-path:polygon(0_0,100%_0,calc(100%-4px)_100%,0_100%)]" style={{ background: look.colour(id) }}>
-        {name.slice(0, 1).toUpperCase()}
+        {initialOf(name)}
       </i>
       <b className="pl-[3px] pr-1.5 font-[inherit] text-foreground">{name.split(" ")[0]}</b>
     </span>

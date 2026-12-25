@@ -10,14 +10,18 @@ import { showScore } from "../scores";
 // A matchup's ways on (docs/design-round/matchup-spec.md): Watch along, Show the score, a quiet row to somewhere else. Shared by the matchup's
 // screen (screen.tsx) and by the page of any game made on one matchup (../one-matchup.tsx), so both hold and show a score the one way.
 
+/** What's in the live view: the couch's chat beside the plays, for somebody on one. Whoever's only in somebody's game has the plays (docs/PLAN-ways-in.md). */
+export const usePlaysAnd = (): string => (useHome().data?.couches.length ? "The plays and the couch's chat" : "The plays");
+
 /** The one yellow while it's on (or, held, its way in at your own moment): Watch along, with who on the couch is watching. */
 export function WatchPlate({ watching, onWatch, held, behind }: { watching: { userId: string; name: string }[]; onWatch: () => void; held: boolean; behind: string | null }) {
   // Never you by name ("Sam and Alex are in" on Alex's own page, back from it: 2026-12-23).
   const me = useHome().data?.user.id;
+  const playsAnd = usePlaysAnd();
   const others = watching.filter((w) => w.userId !== me);
   const who = others.map((w) => w.name);
   // What it is before who's in it (the cold read: the play triangle said video; it's the plays as they happen and the couch's chat).
-  const line = held ? (behind ?? "At your own pace, score hidden") : who.length ? `Plays and chat · ${who.slice(0, 2).join(" and ")}${who.length > 2 ? ` +${who.length - 2}` : ""} ${who.length === 1 ? "is" : "are"} in` : "Every play as it happens, and the couch's chat";
+  const line = held ? (behind ?? "At your own pace, score hidden") : who.length ? `Plays and chat · ${who.slice(0, 2).join(" and ")}${who.length > 2 ? ` +${who.length - 2}` : ""} ${who.length === 1 ? "is" : "are"} in` : playsAnd === "The plays" ? "Every play as it happens" : "Every play as it happens, and the couch's chat";
   // One line high (the check: live, the yellow outweighed the score), who's watching beside the words; cut on the seam's slant.
   return (
     <button type="button" data-matchup-watch onClick={onWatch} className="nd-press mx-4 mt-5 flex min-h-[52px] w-[calc(100%-32px)] items-center gap-3 bg-chyron py-2 pl-3.5 pr-6 text-left text-chyron-foreground [clip-path:polygon(0_0,100%_0,calc(100%-12px)_100%,0_100%)]">

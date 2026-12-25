@@ -480,10 +480,10 @@ export function compile(p, game) {
   if (kind === "break") {
     const m = /Timeout #(\d) by ([A-Z]{2,4})/.exec(text);
     const team = m ? teamOfCode(game, m[2]) : null;
-    c.e("dim", { t: 120, text: m ? "Timeout" : p.type });
+    c.e("dim", { t: 120, text: m ? "Timeout" : (p.say ?? p.type) });
     land(200, null);
     ctx.after = ctx.before;
-    R(m ? "Timeout" : p.type, m ? `${3 - +m[1]} left` : "", team?.id ?? null);
+    R(m ? "Timeout" : (p.say ?? p.type), m ? `${3 - +m[1]} left` : "", team?.id ?? null);
   }
 
   for (const l of c.legs) if (l.trail?.kind === "solid") { const a = l.path(0), b = l.path(1); l.path = line(a, { yl: b.yl, f: a.f }); }
@@ -750,7 +750,9 @@ export function createFieldPlayer(root, opts = {}) {
         const q = e.at ?? { yl: ctx.landYl ?? S.ball.yl, f: S.ball.f };
         const bx0 = X(q.yl), dx = bx0 - X(ctx.los);
         let dir = dx ? Math.sign(dx) : bx0 < W / 2 ? 1 : -1;
-        if (bx0 + dir * 60 < 0 || bx0 + dir * 60 > W) dir = -dir;
+        // As long as its words are ("19-yd return" is 108 px from the ball), or the end of the field cuts them.
+        const room = Math.max(60, 27 + 6.8 * e.text.length);
+        if (bx0 + dir * room < 0 || bx0 + dir * room > W) dir = -dir;
         ovItems.push({ cls: "fp-yds", text: e.text, x: bx0 + dir * 15, anchor: dir > 0 ? "left" : "right", y: Math.min(Yf(q.f) - 11, 44), o: clamp(dt / 140, 0, 1), slide: (1 - clamp(dt / 180, 0, 1)) * -dir * 6 });
       }
       if (e.type === "plate" && dt >= 0 && dt < e.hold + 300) {

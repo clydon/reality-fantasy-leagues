@@ -14,7 +14,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useSearchParams } from "next/navigation";
 import { Eye, MessageCircle, Plus, X } from "lucide-react";
 import { roomEarlier, useCurrentCouch, useHome, useLeagueRoom, useRoomActions, useSportsRecordings, type HeldGame, type RoomLine, type RoomThread, type WeekGame } from "../data";
-import { openCouchSheet } from "../couch/couch-sheets";
+import { ChatAlone } from "../couch/chat-alone";
 import { Composer, dayKey, dayLabel, Line, MessageSheet } from "../show/chat";
 import { GifSheet } from "../ui/gif-sheet";
 import { Btn, EmptyState } from "../ui/parts";
@@ -193,19 +193,7 @@ export function LeagueChat({ league, name, lnow }: { league: string; name: strin
   }, [newest, data?.you.canPost]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!couch && home) {
-    return (
-      <div data-league-chat-solo className="pt-6">
-        <p className="type-body ">Chat is for a couch: your friends talking about {name}.</p>
-        <p className="mt-1 flex gap-4">
-          <button type="button" onClick={() => openCouchSheet({ kind: "new" })} className="nd-press inline-flex h-11 items-center font-semibold underline underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-foreground">
-            Start a couch
-          </button>
-          <button type="button" onClick={() => openCouchSheet({ kind: "join" })} className="nd-press inline-flex h-11 items-center font-semibold underline underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-foreground">
-            Join one
-          </button>
-        </p>
-      </div>
-    );
+    return <ChatAlone about={name} />;
   }
   if (!data || !known) {
     return room.error ? (

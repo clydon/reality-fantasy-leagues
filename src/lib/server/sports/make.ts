@@ -66,12 +66,14 @@ export async function makeOptions(user: SessionUser, league: string, teams: stri
   const keys = [...new Set([...amountsOf(league).map((a) => a.key), ...quickOf(league).flatMap((c) => Object.keys(c.points))])];
   const athletes = new Set(rosters.flatMap((r) => r.people.map((x) => x.id)));
   const sums = new Map<string, { n: number; s: Record<string, number> }>();
+  let kept = 0;
   if (athletes.size) {
     const { rows } = await pool.query(
       `SELECT lines FROM sports_events WHERE provider = $1 AND league = $2 AND final AND lines IS NOT NULL AND starts_at >= now() - ($3 || ' days')::interval
          AND EXISTS (SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(teams) = 'array' THEN teams ELSE '[]'::jsonb END) t WHERE t->>'id' = ANY($4))`,
       [p?.id ?? "espn", league, String(SEASON_DAYS), teams]
     );
+    kept = rows.length;
     for (const r of rows) {
       const lines = r.lines as Record<string, Record<string, number>>;
       for (const [a, l] of Object.entries(lines)) {
@@ -84,9 +86,11 @@ export async function makeOptions(user: SessionUser, league: string, teams: stri
       }
     }
   }
-  // Where the kept finals hardly know someone (a league the app hasn't kept many finals of), the provider's season line from its
-  // league-wide leaders (the Players tab's read, cached hours): B5's square names the stat's real leader, not the roster's first.
-  const thin = [...athletes].some((a) => (sums.get(a)?.n ?? 0) < 2);
+  // Where the kept finals hardly know the two teams (a league the app has only begun on), the provider's season line from its league-wide
+  // leaders (the Players tab's read, cached hours): B5's square names the stat's real leader, not the roster's first. Never for a man or two
+  // on a roster who has hardly played: it's 25 MB of the NFL's to read, and in the middle of Texans at Eagles whoever opened Make a game
+  // first waited 6.9 s for it, with everything else the server had to do (2026-12-24). Theirs is asked by itself once they're chosen (makeLine).
+  const thin = kept < 2 * teams.length;
   let leaders: Map<string, { games: number; stats: Record<string, number> }> | null = null;
   if (thin && p?.leaders) {
     try {

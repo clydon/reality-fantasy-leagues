@@ -483,6 +483,7 @@ export function PersonPage({ id }: { id: string }) {
                           others: g.others,
                           drafted: g.drafted,
                           otherGames: c.id ? c.games.length - 1 : 0,
+                          guest: c.role === "seat",
                           noLink: noLinkFor(g.solo),
                         })
                       }

@@ -4,6 +4,7 @@
 //
 //   node scripts/dev-test/page-here.js --db=rfl_score_walk --port=3158 [--clock=<fake-clock's file>] [--espn=<espn-kept's folder>]
 //        [--root=<another checkout, for what it was before; or a folder with a commit's src and db alone: git archive <commit> src db | tar -x>]
+//        [--kept]   with what a phone keeps between visits (new/kept-reads.tsx), as the signed-in layout has it
 //   then http://127.0.0.1:3158/league/football/nfl/games, signed in as anywhere (browser.js, BASE=http://127.0.0.1:3158)
 //
 // Also a module, for a check that opens and closes it itself: `const s = await require("./page-here").serve({ port, db }); ... await s.close()` (start node
@@ -61,11 +62,15 @@ const NEXT = {
 
 /** Where the live view's opened from: its own small module since release 5.13, the view itself before. */
 const LIVE = /function SportLivePage/.test(fs.readFileSync(path.join(ROOT, "src/new/sports/live-open.tsx"), "utf8")) ? "live-open" : "live-view";
+/** What keeps a tap till it's sent (since 5.20): the app's layout mounts it, and without it nothing's said or answered in a watch along. */
+const OUTBOX = fs.existsSync(path.join(ROOT, "src/new/outbox.ts"));
 const ENTRY = `
+  ${OUTBOX ? 'import { OutboxHost } from "@/new/outbox";' : ""}
   import { createRoot } from "react-dom/client";
   import { Suspense, useEffect, useState } from "react";
   import { usePathname, useSearchParams } from "next/navigation";
   import { QueryProvider } from "@/new/app/query-provider";
+  ${args.includes("--kept") ? 'import { KeptReads } from "@/new/kept-reads";' : "const KeptReads = ({ children }) => children;"}
   import { MotionProvider } from "@/new/ui/motion";
   import { NewShell } from "@/new/shell";
   import { SessionProvider } from "@/new/session";
@@ -140,12 +145,13 @@ const ENTRY = `
   }
   createRoot(document.getElementById("root")).render(
     <QueryProvider><MotionProvider><NewShell><App>{(me) => (
-      <SessionProvider me={me}>
+      <SessionProvider me={me}><KeptReads who={me.id} hidden={me.face?.hidden ?? null}>
+        ${OUTBOX ? "<OutboxHost who={me.id} />" : ""}
         <Suspense fallback={null}><Page /></Suspense>
         <CouchSheets /><WatchingSheets /><ShowOptionsHost /><SportsSheets />
         <Suspense fallback={null}><SportLivePage /></Suspense>
         <StartGameSheets /><QuestionSheets /><PlanSheets /><BingoSheets /><CallSheets /><PollSheets /><EpisodeGifSheets /><TriviaSheets />
-      </SessionProvider>
+      </KeptReads></SessionProvider>
     )}</App></NewShell></MotionProvider></QueryProvider>
   );`;
 
