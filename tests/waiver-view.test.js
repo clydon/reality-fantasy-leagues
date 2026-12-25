@@ -5,7 +5,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
-const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
+const jiti = require("jiti")(__filename, { alias: { "@db": path.join(__dirname, "..", "db"), "@": path.join(__dirname, "..", "src") } });
 const { waiverWeek, waiverHow } = jiti("../src/lib/game/waiver-view.ts");
 const S = require("../src/lib/game/state-logic.js");
 const W = S.WaiverLogic;
@@ -14,7 +14,7 @@ const T0 = Date.parse("2026-10-15T14:00:00Z");
 const TEAMS = { ann: ["a1", "a2", "a3"], bo: ["b1", "b2", "b3"], cy: ["c1", "c2", "c3"] };
 const FREE = ["f1", "f2", "f3", "f4"];
 
-function league({ shared = false, settings = {} } = {}) {
+function league({ shared = false, settings = {}, open = true } = {}) {
   const owned = Object.entries(TEAMS).flatMap(([p, ids]) => ids.map((id) => [id, p]));
   const s = S.migrateLeagueState({
     settings: {
@@ -32,7 +32,7 @@ function league({ shared = false, settings = {} } = {}) {
   S.addElimination(s, "ep1", "b3", "Voted Out");
   S.addElimination(s, "ep2", "c3", "Voted Out");
   S.addElimination(s, "ep3", "a1", "Voted Out");
-  W.open(s, T0);
+  if (open) W.open(s, T0);
   return s;
 }
 const ref = { leagueId: "l1", name: "Couch Cup", gameType: "classic-draft", gameName: "Outlast", yourRole: "member" };
@@ -67,7 +67,7 @@ test("behind on results: reveal it first, and nothing in the week says who left"
 
 test("whoever runs it is told a team's short while the game's on, and never once it's over, however far behind they are", () => {
   const { waiverJob } = jiti("../src/lib/server/backstage.ts");
-  const s = league({ settings: { waiverWindows: { schedule: "manual", swaps: 0 } } });
+  const s = league({ settings: { waiverWindows: { schedule: "manual", swaps: 0 } }, open: false });
   assert.equal(waiverJob(s, 3)?.waivers.kind, "short");
   assert.equal(waiverJob(s, 3).waivers.short, 3, "B3, C3 and A1 are out");
   assert.equal(waiverJob(s, 2).waivers.short, 2, "and as far as they've watched, two");
