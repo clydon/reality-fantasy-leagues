@@ -4,7 +4,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const S = require("../src/lib/game/state-logic.js");
-const { syncWaivers, saveClaim } = require("../src/lib/server/waivers.js");
+const { syncWaivers, saveClaim, openWindow } = require("../src/lib/server/waivers.js");
 const { runWaivers } = require("../db/waivers.js");
 const { HOUR, T0, airs, league, play, own, lineup, picked } = require("./helpers/as-you-go-world");
 const A = S.AsYouGoLogic, W = S.WaiverLogic;
@@ -99,6 +99,17 @@ test("claims that had already been taken: that week's over, and it fills nobody 
   await syncWaivers(pool, "L1", s, airs(4) - 19 * HOUR);
   assert.deepEqual([W.current(s), own(s, "ann").includes("c11"), asked(s, "bo")], [null, true, ["c0"]]);
   assert.equal(s.midSeason.log.length, 1);
+});
+
+test("a window opened by hand in a game that replaces nobody: what was asked for in it still happens", async () => {
+  const s = league({ through: 3, out: { 3: ["c0"] }, settings: { replaceRule: "never" } });
+  const pool = fakePool(s);
+  await before(async () => {
+    assert.equal((await openWindow(pool, "L1", s, 1, T0, { replace: true })).error, undefined);
+    assert.equal((await saveClaim(pool, "L1", s, "ann", { pairs: [{ dropId: "c0", addId: "c11" }, { dropId: "c1", addId: "c12" }] }, "u-ann")).error, undefined);
+  });
+  await syncWaivers(pool, "L1", s, T0 + HOUR);
+  assert.deepEqual([W.current(s), own(s, "ann")], [null, ["c11", "c12", "c2", "c3", "c4"]]);
 });
 
 test("turned on in the middle of a season: everybody with a place empty is asked, and it starts again if it's turned off and on", async () => {

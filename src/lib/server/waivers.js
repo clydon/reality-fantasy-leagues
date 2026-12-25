@@ -257,8 +257,8 @@ async function syncWaivers(client, leagueId, state, now) {
 async function lastWeek(client, leagueId, state, at) {
   const period = W.current(state);
   const begun = G.ownPace(state) ? null : A.begun(state, at);
-  // (Its next episode on already: its time had come, and it's run as it would have been.)
-  const late = !!begun && begun.number > period.episode;
+  // (Its next episode on already, so its time had come; or a window opened by hand in a game that otherwise replaces nobody: it's run as it would have been.)
+  const late = !A.on(state) || (!!begun && begun.number > period.episode);
   const claims = period.phase === "open" && !late ? await readClaims(client, leagueId, state, period) : {};
   if (late && period.phase === "open") await processPeriod(client, leagueId, state, at, "schedule");
   if (period.phase === "open") W.cancel(state);
