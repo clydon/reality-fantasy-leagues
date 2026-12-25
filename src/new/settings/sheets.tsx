@@ -161,7 +161,8 @@ export function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChan
       setDraft(null);
       // The signed-in layout says your name too (the hub's top, the profile sheet's title).
       router.refresh();
-      toast(`Saved: your couch sees you as ${out.name}`);
+      // (Its first word: lib/server/person-name.ts.)
+      toast(`Saved: your couch sees you as ${out.name.split(" ")[0]}`);
     } catch (e) {
       const next = logins[logins.indexOf(login) + 1];
       if ((e as { status?: number }).status === 409 && next) {
