@@ -13,7 +13,7 @@ import { Face } from "../../show/parts";
 import { WhoCameIn } from "../../show/replace/came-in";
 import { Compare } from "../../show/replace/compare";
 import { InFor, On, TeamLine } from "../../show/replace/faces";
-import { BothHave, FreeFaces, GoesFirst, PickSheet, PickTitle } from "../../show/replace/pick-someone";
+import { BothHave, FreeFaces, GoesFirst, OrYouGet, Over, PickSheet, PickTitle, ScoresFrom, type When } from "../../show/replace/pick-someone";
 import { num, type Friend, type Place, type Someone } from "../../show/replace/types";
 import { Avatar } from "../../ui/bars";
 import { Btn } from "../../ui/parts";
@@ -78,12 +78,23 @@ function RulesView({ w, q, me }: ViewProps) {
   const g = useGame(w, game, at, { ...(q.out ? { out: q.out as never } : {}), ...(game === "outlast" ? { out: "out" as const, people: 4 } : {}) });
   const [open, setOpen] = useState<string | null>(q.open ?? null);
   const every = g.groups.flatMap((x) => x.settings);
-  const odd = every.filter((s) => s.usually).length;
-  const door = <ValueRow title="Every setting" value={odd ? `${odd} not the usual` : String(every.length)} onClick={() => {}} />;
+  const odd = game === "outlast" ? 0 : every.filter((s) => s.usually).length;
+  const door = <ValueRow title="Every setting" value={odd ? `${odd} changed` : String(every.length)} onClick={() => {}} />;
   const way = q.d ?? "words";
   return (
     <PushedPage open onClose={() => {}} title="Manage this game" back={q.back ?? NAMES[game]} head={<Top art={w.art} title={NAMES[game]} line="Manage this game · Survivor 51" />}>
       <div data-rules-page={way} className="flex flex-col gap-5 px-4 pb-16 pt-3">
+        {at === "start" && (
+          <div className="flex min-h-[64px] items-center justify-between gap-3 rounded-[6px] bg-card px-3.5 py-2.5">
+            <span className="min-w-0">
+              <b className="type-row block">Not started yet</b>
+              <small className="type-small block text-muted-foreground">All five of you are in</small>
+            </span>
+            <Btn small tone="must" className="flex-none">
+              Start the draft
+            </Btn>
+          </div>
+        )}
         {way === "drawn" ? (
           <DrawnRules list={g.drawn} open={open} onOpen={setOpen} foot={door} />
         ) : way === "list" ? (
@@ -125,7 +136,7 @@ function EveryView({ w, q }: ViewProps) {
   return (
     <PushedPage open onClose={() => {}} title="Every setting" back={NAMES[game]}>
       <div className="px-4 pb-16 pt-4">
-        <EverySetting groups={g.groups} start={q.open ?? null} only={q.only != null} />
+        <EverySetting groups={g.groups} start={q.open ?? null} only={q.only != null} settled={at === "mid" ? "What’s in grey can’t change now" : null} />
       </div>
     </PushedPage>
   );
@@ -171,9 +182,13 @@ interface Case {
   also?: Record<string, Friend[]>;
   first?: Friend[];
   whose?: string;
-  till: string;
+  when: When;
   sub?: string;
 }
+/** A season that's airing: by the clock. */
+const live = (next: number): When => ({ by: "by Wednesday 8 PM", until: "Wednesday 8 PM", from: `Episode ${next}`, know: "Tuesday" });
+/** At your own pace: by your own next episode. */
+const own = (next: number): When => ({ by: `before you watch Episode ${next}`, until: `you watch Episode ${next}`, from: `Episode ${next}`, know: "" });
 
 /** Each of the brief's cases, as whoever's looking has it. */
 function caseOf(w: World, k: string): Case {
@@ -182,8 +197,8 @@ function caseOf(w: World, k: string): Case {
   if (k === "first" || k === "for") {
     const taken = ["Patt", "Sharonda", "Lewis", "Rob", "Jelly", "Devin", "Carter", "Eric", "Cristian", "Jenna", "Maggie", "Thien An", "Brady", "Alexis", "Kristin"];
     return k === "first"
-      ? { game: "Couch Cup", me: "mo", ep: 3, team: ["Jelly", "Devin"].map(at(3)), outs: [c.at("Rob", 3)], free: c.free(3, taken), first: [friend("rose")], till: "Episode 4" }
-      : { game: "Couch Cup", me: "sam", ep: 3, team: ["Sharonda", "Lewis"].map(at(3)), outs: [c.at("Patt", 3)], free: c.free(3, taken), whose: "Rose", till: "Episode 4" };
+      ? { game: "Couch Cup", me: "mo", ep: 3, team: ["Jelly", "Devin"].map(at(3)), outs: [c.at("Rob", 3)], free: c.free(3, taken), first: [friend("rose")], when: live(4) }
+      : { game: "Couch Cup", me: "sam", ep: 3, team: ["Sharonda", "Lewis"].map(at(3)), outs: [c.at("Patt", 3)], free: c.free(3, taken), whose: "Rose", when: live(4) };
   }
   if (k === "rose") {
     const x = caseOf(w, "for");
@@ -191,14 +206,14 @@ function caseOf(w: World, k: string): Case {
   }
   if (k === "own") {
     const taken = ["Alexis", "Maggie", "Thien An", "Linnea", "Jelly", "Devin", "Sharonda", "Lewis", "Carter", "Eric", "Cristian", "Brady", "Kristin"];
-    return { game: "Couch Cup", me: "kim", ep: 5, team: ["Maggie", "Thien An"].map(at(5)), outs: [c.at("Alexis", 5)], free: c.free(5, taken), also: { [c.at("Kilby", 5).id]: [friend("mo")] }, till: "Episode 6" };
+    return { game: "Winter rewatch", me: "kim", ep: 5, team: ["Maggie", "Thien An"].map(at(5)), outs: [c.at("Alexis", 5)], free: c.free(5, taken), also: { [c.at("Kilby", 5).id]: [friend("mo")] }, when: own(6) };
   }
   if (k === "merge") {
     const team = ["Maggie", "Devin", "Carter"];
-    return { game: "Fantasy league", me: "kim", ep: 6, team: team.map(at(6)), outs: ["Patt", "Jenna"].map(at(6)), free: c.free(6, team), till: "Episode 7", sub: "Fantasy league · the merge" };
+    return { game: "Fantasy league", me: "kim", ep: 6, team: team.map(at(6)), outs: ["Patt", "Jenna"].map(at(6)), free: c.free(6, team), when: live(7), sub: "Fantasy league, the merge" };
   }
-  if (k === "none") return { game: "Couch Cup", me: "dev", ep: 7, team: ["Kristin", "Mike"].map(at(7)), outs: [c.at("Brady", 7)], free: [], till: "Episode 8" };
-  return { game: "Fantasy league", me: "rose", ep: 7, team: ["Maggie", "Carter", "Sharonda", "Devin"].map(at(7)), outs: [c.at("Brady", 7)], free: c.free(7, ["Maggie", "Carter", "Sharonda", "Devin"]), till: "Episode 8" };
+  if (k === "none") return { game: "Couch Cup", me: "dev", ep: 7, team: ["Kristin", "Mike"].map(at(7)), outs: [c.at("Brady", 7)], free: [], when: live(8) };
+  return { game: "Fantasy league", me: "rose", ep: 7, team: ["Maggie", "Carter", "Sharonda", "Devin"].map(at(7)), outs: [c.at("Brady", 7)], free: c.free(7, ["Maggie", "Carter", "Sharonda", "Devin"]), when: live(8) };
 }
 
 /** The case with taps: who's been picked, and by whom they could still be taken. */
@@ -209,8 +224,15 @@ function usePicked(w: World, q: ViewProps["q"]) {
   const settled = q.settled != null;
   const withOf = (f?: Someone) => (f && x.also?.[f.id] ? [friend(x.me, x.me), ...x.also[f.id]] : undefined);
   const places: Place[] = x.outs.map((out, i) => ({ out, now: got[i] ?? null, unless: got[i] && x.first?.length && !settled ? x.first[0] : null, with: withOf(got[i]) }));
-  const onPick = (f: Someone) => setGot((g) => (g.some((y) => y.id === f.id) ? g.filter((y) => y.id !== f.id) : g.length < x.outs.length ? [...g, f] : [...g.slice(0, -1), f]));
-  return { x, places, onPick, props: { team: x.team, places, free: x.free, also: x.also, first: settled ? [] : x.first, ifNot: x.outs.length === 1 ? (x.free[0] ?? null) : null, onPick, onCompare: () => {}, by: "Tuesday", till: x.till } };
+  // Who you'd get if Rose wants yours: the best left, till you choose somebody.
+  const [then, setThen] = useState<string | null>(q.then ?? null);
+  const [choosing, setChoosing] = useState(q.choosing != null);
+  const instead = places[0].unless ? (x.free.find((f) => f.name === then) ?? x.free.find((f) => f.id !== places[0].now!.id) ?? null) : null;
+  const onPick = (f: Someone) => {
+    if (choosing) return setThen(f.name), setChoosing(false);
+    setGot((g) => (g.some((y) => y.id === f.id) ? g.filter((y) => y.id !== f.id) : g.length < x.outs.length ? [...g, f] : [...g.slice(0, -1), f]));
+  };
+  return { x, places, onPick, props: { team: x.team, places, free: x.free, also: x.also, first: settled ? [] : x.first, ifNot: x.outs.length === 1 ? (x.free[0] ?? null) : null, instead, choosing, onInstead: () => setChoosing(!choosing), onPick, onCompare: () => {}, when: x.when } };
 }
 
 /** What a sheet opens over: the game's page, as far as it shows. */
@@ -238,26 +260,14 @@ function Behind({ w, name, children }: { w: World; name: string; children?: Reac
   );
 }
 
-/** Who has whom in Fantasy league, by the season's own ids. */
-const HOLD: Record<string, Friend[]> = {
-  "kristin-flickinger": [friend("sam"), friend("dev")],
-  "mike-pinsky": [friend("mo"), friend("dev")],
-  "danny-kilby": [friend("sam"), friend("kim")],
-  "thien-an-nguyen": [friend("mo"), friend("dev")],
-  "lewis-kelly": [friend("mo"), friend("dev")],
-  "eric-macksoud": [friend("sam"), friend("kim")],
-  "cristian-chavez": [friend("kim")],
-  "jelly-loblack": [friend("sam"), friend("dev")],
-};
-
 function PickView({ w, q }: ViewProps) {
   const { x, places, props } = usePicked(w, q);
   if (q.compare != null)
     return (
       <>
         <Behind w={w} name={x.game} />
-        <Sheet open onOpenChange={() => {}} title={`In for ${x.outs[0].name}?`} back={{ label: "Back to the faces", onClick: () => {} }}>
-          <Compare free={x.free} also={HOLD} chosen={places.filter((p) => p.now).map((p) => p.now!.id)} episode={x.ep} onPick={props.onPick} />
+        <Sheet open onOpenChange={() => {}} title={`Replace ${x.outs[0].name}`} back={{ label: "Back to the faces", onClick: () => {} }}>
+          <Compare free={x.free} out={x.outs[0]} chosen={places.filter((p) => p.now).map((p) => p.now!.id)} episode={x.ep} onPick={props.onPick} />
         </Sheet>
       </>
     );
@@ -291,26 +301,29 @@ function RevealView({ w, q }: ViewProps) {
         <h2 className="type-caption mb-4 text-balance italic leading-[.95]" style={{ fontSize: "min(40px, 10.2vw)" }}>
           <PickTitle places={places} whose={x.whose} />
         </h2>
-        <div className="flex flex-col gap-4 [--card:#0b0a10]">
+        <div className="flex flex-col gap-4 pb-3 [--card:#0b0a10]">
+          <Over>Your team</Over>
           <TeamLine team={x.team} places={places} />
-          {places[0].with ? <BothHave who={places[0].with} one={places[0].now!} /> : <GoesFirst who={places[0].unless ? [places[0].unless] : done ? [] : (props.first ?? [])} picked={places[0].unless ? places[0].now : null} by="Tuesday" />}
+          {places[0].with ? (
+            <BothHave who={places[0].with} one={places[0].now!} />
+          ) : (
+            <GoesFirst who={places[0].unless ? [places[0].unless] : done ? [] : (props.first ?? [])} picked={places[0].unless ? places[0].now : null} instead={props.instead} choosing={props.choosing} onInstead={props.onInstead} know={x.when.know} />
+          )}
+          <Over>{done ? "Or somebody else" : "Pick one"}</Over>
           <FreeFaces free={x.free} also={x.also} chosen={places.filter((p) => p.now).map((p) => p.now!.id)} onPick={props.onPick} ground="#0b0a10" />
         </div>
       </div>
-      <div className="flex items-center justify-between gap-3 px-4 pb-4 pt-3">
+      <div className="flex items-center justify-between gap-3 border-t border-border/60 px-4 pb-4 pt-3">
         {done ? (
           <>
-            <span className="min-w-0 text-pretty text-detail text-muted-foreground">You can change it until {x.till}</span>
+            <ScoresFrom names={places.map((p) => p.now!.name)} waits={!!places[0].unless} when={x.when} />
             <Btn small className="flex-none">
               Done
             </Btn>
           </>
         ) : (
           <>
-            <span className="flex min-w-0 items-center gap-2 text-detail leading-tight text-muted-foreground">
-              {props.ifNot && <Face src={props.ifNot.photo} name={props.ifNot.name} className="size-7 flex-none rounded-[2px]" />}
-              {props.ifNot && `Don’t pick, and ${props.ifNot.name} comes in`}
-            </span>
+            {props.ifNot && <OrYouGet who={props.ifNot} by={x.when.by} />}
             <Btn small className="flex-none">
               Later
             </Btn>
@@ -341,8 +354,8 @@ function TeamView({ w, q, me }: ViewProps) {
         ) : q.case === "out" ? null : places[0].now ? (
           <div className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-2.5">
             <span className="min-w-0 text-pretty text-body-small font-semibold">
-              {places[0].now.name}’s in for {places[0].out.name}
-              {places[0].unless && <span className="font-normal text-muted-foreground">, unless {places[0].unless.name} picks {places[0].now.name} first</span>}
+              {places[0].unless ? `You picked ${places[0].now.name}` : `${places[0].now.name}’s in`} for {places[0].out.name}
+              {places[0].unless && <span className="block font-normal text-muted-foreground">If {places[0].unless.name} wants {places[0].now.name} too, you get Linnea</span>}
             </span>
             <Btn small className="flex-none">
               Change
@@ -363,7 +376,7 @@ function TeamView({ w, q, me }: ViewProps) {
           </div>
         ))}
         <button type="button" className="nd-press flex min-h-12 w-full items-center justify-between border-t border-border px-3.5 text-left">
-          <b className="type-row">Who came in</b>
+          <b className="type-row">Replacements</b>
           <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
         </button>
       </section>
@@ -376,7 +389,7 @@ function CameView({ w, q, me }: ViewProps) {
   const stage = (q.stage ?? "later") as "waiting" | "picked" | "later";
   const list = cupList(w, me, stage).map((x) => (q.unseen && !x.now && x.whose.id === "rose" ? { ...x, unseen: true } : x));
   return (
-    <PushedPage open onClose={() => {}} title="Who came in" back="Couch Cup">
+    <PushedPage open onClose={() => {}} title="Replacements" back="Couch Cup">
       <div className="px-4 pb-16 pt-4">
         <WhoCameIn list={list} runs={me === "sam"} start={q.open ?? null} />
       </div>
@@ -396,6 +409,14 @@ function GamesView({ w, q }: ViewProps) {
       {end}
     </div>
   );
+  /** What happened, why, then which game and until when. */
+  const said = (what: string, why: string | null, where: string) => (
+    <>
+      <b className="font-semibold">{what}</b>
+      {why && <span className="block text-body-small">{why}</span>}
+      <small className="type-small block text-muted-foreground">{where}</small>
+    </>
+  );
   const duo = (now: Someone, on?: Friend) => (
     <span className="relative block flex-none">
       <Face src={now.photo} name={now.name} className="size-12 rounded-[3px]" />
@@ -410,12 +431,12 @@ function GamesView({ w, q }: ViewProps) {
   return (
     <div className="px-4 pb-10 pt-5">
       <h1 className="type-section">Games</h1>
-      {k === "due" && <DuePlate tag={tag} head="Fantasy league, before you watch, by Wednesday 8 PM" go={{ label: "Replace Brady", onGo: () => {} }} then="Then choose your three." />}
-      {k === "in" && news(duo(c.at("Kilby", 7)), <><b className="font-semibold">Kilby’s in for Brady</b><small className="type-small block text-muted-foreground">Fantasy league</small></>, change)}
-      {k === "bumped" && news(duo(c.at("Linnea", 3)), <><b className="font-semibold">Linnea’s in for Rob</b><small className="type-small block text-muted-foreground">Rose picked Kilby first</small></>, change)}
-      {k === "app" && news(duo(c.at("Mike", 4)), <><b className="font-semibold">Mike’s in for Jenna</b><small className="type-small block text-muted-foreground">You hadn’t picked, so we did</small></>, change)}
-      {k === "switch" && news(<InFor out={c.at("Brady", 7)} now={c.at("Kilby", 7)} />, <><b className="font-semibold">From Episode 8, whoever you pick is yours straight away</b><small className="type-small block text-muted-foreground">Everything you’ve played stays as it was</small></>)}
-      {k === "shared" && news(duo(c.at("Kilby", 8), friend("mo")), <><b className="font-semibold">Mo picked Kilby too</b><small className="type-small block text-muted-foreground">Now you’ve both got Kilby</small></>)}
+      {k === "due" && <DuePlate tag={tag} head="Fantasy league, by Wednesday 8 PM" go={{ label: "Replace Brady", onGo: () => {} }} then="Then choose your three." />}
+      {k === "in" && news(duo(c.at("Kilby", 7)), said("Kilby’s in for Brady", null, "Fantasy league, until Wednesday 8 PM"), change)}
+      {k === "bumped" && news(duo(c.at("Linnea", 3)), said("Linnea’s in for Rob", "Rose picked Kilby first", "Couch Cup, until Wednesday 8 PM"), change)}
+      {k === "app" && news(duo(c.at("Mike", 4)), said("Mike’s in for Jenna", "You hadn’t picked, so you got the best one free", "Couch Cup, until you watch Episode 5"), change)}
+      {k === "switch" && news(<InFor out={c.at("Brady", 7)} now={c.at("Kilby", 7)} />, said("From Episode 8, whoever you pick is yours straight away", null, "What’s been played stays as it was"))}
+      {k === "shared" && news(duo(c.at("Kilby", 8), friend("mo")), said("Mo picked Kilby too", "You each get all Kilby’s points", "Winter rewatch"))}
     </div>
   );
 }

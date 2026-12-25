@@ -58,7 +58,7 @@ function SettingRow({ s, open, onOpen }: { s: Setting; open: boolean; onOpen: ()
   );
 }
 
-export function EverySetting({ groups, start = null, only = false }: { groups: SettingGroup[]; /** One open as it's drawn. */ start?: string | null; /** On "Not the usual" as it's drawn. */ only?: boolean }) {
+export function EverySetting({ groups, start = null, only = false, settled }: { groups: SettingGroup[]; /** One open as it's drawn. */ start?: string | null; /** On "Changed" as it's drawn. */ only?: boolean; /** Why what's grey is grey, said once: "What's in grey was settled when you drafted". */ settled?: string | null }) {
   const [open, setOpen] = useState<string | null>(start);
   const [changed, setChanged] = useState(only);
   const all = groups.flatMap((g) => g.settings);
@@ -71,13 +71,14 @@ export function EverySetting({ groups, start = null, only = false }: { groups: S
           label="Which settings"
           options={[
             { id: "all" as const, title: `All ${all.length}` },
-            { id: "odd" as const, title: `Not the usual, ${odd}` },
+            { id: "odd" as const, title: `Changed, ${odd}` },
           ]}
           value={changed ? "odd" : "all"}
           attrs={(id) => ({ "data-which": id })}
           onPick={(id) => setChanged(id === "odd")}
         />
       )}
+      {settled && !changed && <p className="type-small px-3.5 text-muted-foreground">{settled}</p>}
       {shown.map((g) => (
         <section key={g.name}>
           <h2 className="type-label mb-2 px-3.5 text-muted-foreground">{g.name}</h2>

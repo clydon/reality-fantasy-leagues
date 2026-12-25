@@ -1,8 +1,9 @@
 "use client";
 
-import { Lock } from "lucide-react";
+import { ArrowLeftRight, Lock, Trophy } from "lucide-react";
 import { useState } from "react";
 import { HowMany, Ways } from "../../manage/rules/lever";
+import { DueMark, PointsMark, TeamMark_, WinMark } from "../../manage/rules/marks";
 import { Sentences, type Rule } from "../../manage/rules/sentences";
 import { RowsHead, ValueRow } from "../../settings/rows";
 import { Face } from "../../show/parts";
@@ -16,7 +17,6 @@ import type { ViewProps } from "./views";
 // they clear, free agents after. Its settings are the same sentences, its levers the ones Yahoo and Sleeper have.
 
 const at = (x: World["nfl"][number], n: number) => (x.weeks[n] == null ? null : x.weeks[n]);
-const total = (x: World["nfl"][number]) => Object.values(x.weeks).reduce((t, n) => t + n, 0);
 
 /** Their last six weeks as bars, on one scale down the page. */
 function Weeks({ x, max }: { x: World["nfl"][number]; max: number }) {
@@ -46,7 +46,7 @@ function Week({ w }: { w: World }) {
   return (
     <PushedPage open onClose={() => {}} title="Waivers" back="Sunday League">
       <div className="px-4 pb-16 pt-4">
-        <h2 className="type-section">Clear Wednesday, 8:15 PM</h2>
+        <h2 className="type-section">They clear Wednesday, 8:15 PM</h2>
         <p className="type-sub mt-1.5 text-muted-foreground">You’re 3rd in line. After that, free agents till each one’s kickoff.</p>
         <section className="mt-5">
           <RowsHead flat>Your claims</RowsHead>
@@ -59,7 +59,7 @@ function Week({ w }: { w: World }) {
                   <b className="type-row block">
                     {c.add.last} <span className="font-normal text-muted-foreground">{c.add.role}</span>
                   </b>
-                  <small className="type-small block text-muted-foreground">for {c.drop.last}{i ? `, if ${mine[0].add.last}’s gone` : ""}</small>
+                  <small className="type-small block text-muted-foreground">for {c.drop.name[0]}. {c.drop.last}{i ? `, if ${mine[0].add.last}’s gone` : ""}</small>
                 </span>
                 <span className="text-body-small font-bold">Change</span>
               </li>
@@ -71,7 +71,7 @@ function Week({ w }: { w: World }) {
           </ul>
         </section>
         <section className="mt-5">
-          <RowsHead flat>On waivers</RowsHead>
+          <RowsHead flat>On waivers, by points in the last 2 weeks</RowsHead>
           <ul className="overflow-hidden rounded-[6px] bg-card">
             {free
               .filter((x) => !mine.some((c) => c.add.id === x.id))
@@ -79,13 +79,15 @@ function Week({ w }: { w: World }) {
                 <li key={x.id} className="flex min-h-[60px] items-center gap-3 border-t border-border px-3.5 py-2 first:border-t-0">
                   <Head x={x} size={40} />
                   <span className="min-w-0 flex-1">
-                    <b className="type-row block">{x.last}</b>
+                    <b className="type-row block">
+                      {x.name[0]}. {x.last}
+                    </b>
                     <small className="type-small block text-muted-foreground">
                       {x.role} · {x.team}
                     </small>
                   </span>
                   <Weeks x={x} max={max} />
-                  <b className="type-num w-9 flex-none text-right text-num-row">{num(total(x))}</b>
+                  <b className="type-num w-9 flex-none text-right text-num-row">{num((at(x, 9) ?? 0) + (at(x, 8) ?? 0))}</b>
                   <span className="flex h-10 flex-none items-center rounded-[3px] px-3 text-body-small font-bold outline-1 -outline-offset-1 outline-edge">Claim</span>
                 </li>
               ))}
@@ -133,13 +135,18 @@ export function NflWaivers({ w, q }: ViewProps) {
       </div>
     </div>
   );
+  const icon = (I: typeof Trophy) => (
+    <span aria-hidden className="grid size-11 flex-none place-items-center rounded-[4px] bg-secondary">
+      <I className="size-[22px]" strokeWidth={1.9} />
+    </span>
+  );
   const rules: Rule[] = [
-    { id: "team", before: "You each have", answer: "15 players", after: ", and nobody else can have yours." },
-    { id: "play", before: "Start", answer: "9 of them", after: "each week, by each one’s kickoff.", change: <HowMany label="How many start" from={7} to={11} value={9} usual={9} onPick={() => {}} /> },
-    { id: "waivers", before: "Want somebody new?", answer: "Claim them on waivers", after: ".", change: waivers },
-    { id: "week", before: "Each week you play one of the others." , answer: "" },
-    { id: "playoffs", before: "", answer: "The top 4", after: "make the playoffs.", change: <HowMany label="How many make the playoffs" from={2} to={6} value={4} usual={4} onPick={() => {}} /> },
-    { id: "points", before: "", answer: "A touchdown is worth 6, a catch half a point, 10 yards 1.", href: "#scoring" },
+    { id: "team", mark: <TeamMark_ of={w.nfl.slice(0, 4).map((x) => ({ id: x.id, name: x.last, photo: x.photo }))} />, before: "You each have", answer: "15 players", after: ", and nobody else can have yours. 9 start: a QB, 2 RB, 2 WR, a TE, a flex, a K and a D." },
+    { id: "play", mark: <DueMark when="airs" />, before: "Your lineup’s due", answer: "by each player’s kickoff", after: ".", change: <Ways label="Lineups lock" value="each" usual="each" onPick={() => {}} ways={[{ id: "each", title: "At each one’s kickoff" }, { id: "first", title: "At the week’s first kickoff" }]} /> },
+    { id: "waivers", mark: icon(ArrowLeftRight), before: "When you want somebody new, you", answer: "claim them on waivers", after: ".", change: waivers },
+    { id: "week", mark: <WinMark who={[friend("sam"), friend("mo")]} />, before: "Each week you’re up against one of the others.", answer: "" },
+    { id: "playoffs", mark: icon(Trophy), before: "", answer: "The top 2", after: "play for it in the last week.", change: <HowMany label="How many make the playoffs" from={2} to={4} value={2} usual={2} onPick={() => {}} /> },
+    { id: "points", mark: <PointsMark n={6} />, before: "", answer: "Running or catching a touchdown is 6 points, a catch half a point, 10 yards 1.", href: "#scoring" },
   ];
   return (
     <PushedPage

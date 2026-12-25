@@ -80,6 +80,19 @@ export const NewOne = ({ out, now }: { out: Someone; now: Someone }) => (
     <Head who={now} size={30} />
   </span>
 );
+/** Two left who can play and somebody out: only then, somebody new. */
+export const WhenShort = ({ left, out, now }: { left: Someone[]; out: Someone; now: Someone }) => (
+  <span className="flex flex-none items-center gap-1" aria-hidden>
+    <span className="flex gap-[2px]">
+      {left.slice(0, 2).map((x) => (
+        <Head key={x.id} who={x} size={18} />
+      ))}
+      <Head who={out} size={18} out />
+    </span>
+    <Arrow />
+    <Head who={now} size={30} />
+  </span>
+);
 /** Somebody out, and that's that. */
 export const JustOut = ({ out }: { out: Someone[] }) => (
   <span className="flex flex-none items-center gap-1" aria-hidden>
@@ -140,8 +153,8 @@ export function SoMany({ of, play, size = 40 }: { of: Someone[]; play: number; s
   return (
     <span data-so-many={play} className="flex gap-1.5" aria-hidden>
       {of.map((x, i) => (
-        <span key={x.id} className={`relative block overflow-hidden rounded-[3px] transition-opacity ${i < play ? "" : "opacity-35"}`} style={{ width: size, height: size }}>
-          <Face src={x.photo} name={x.name} className={`size-full ${i < play ? "" : "grayscale"}`} />
+        <span key={x.id} className={`relative block overflow-hidden rounded-[3px] transition-opacity ${i < play ? "" : "opacity-30"}`} style={{ width: size, height: size }}>
+          <Face src={x.photo} name={x.name} className="size-full" />
           {i < play && <i className="absolute inset-x-0 top-0 h-[2px] bg-foreground" />}
         </span>
       ))}

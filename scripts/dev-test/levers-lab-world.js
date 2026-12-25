@@ -66,12 +66,13 @@ async function football(pool, through = 9) {
   const cast = people.map((p) => {
     const mine = rows.filter((r) => r.who === p.name);
     const out = mine.find((r) => r.kind === "elimination")?.e ?? null;
-    const weeks = {};
+    const weeks = {}, did = [];
     for (const r of mine) {
       const i = r.kind === "event" ? worth.get(r.t) : r.kind === "elimination" ? worth.get(EXIT[r.method]) : null;
       if (i) weeks[r.e] = round((weeks[r.e] ?? 0) + i.points * (Number(r.units ?? 1) || 1));
+      if (i && r.kind === "event" && i.points > 0) did.push({ ep: r.e, what: i.id, n: Number(r.units ?? 1) || 1, points: i.points });
     }
-    return { id: slug(p.name), name: p.name, call: CALL[p.name] ?? p.name.split(" ")[0], photo: `/${p.photo_url}`, out, weeks };
+    return { id: slug(p.name), name: p.name, call: CALL[p.name] ?? p.name.split(" ")[0], photo: `/${p.photo_url}`, out, weeks, did };
   });
   const top = [...items].filter((i) => ["immunityChallengeWon", "advantagesGot", "immunityChallengeGroupWon", "votedOut"].includes(i.id)).map((i) => ({ id: i.id, label: i.label, points: i.points }));
   const nfl = await football(pool);

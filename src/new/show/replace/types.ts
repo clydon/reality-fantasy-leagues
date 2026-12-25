@@ -11,6 +11,8 @@ export interface Someone {
   points?: number;
   /** Each episode's, oldest first; null before they were in or once they'd gone. */
   weeks?: (number | null)[];
+  /** What scored them the most, in a few words: "2 immunity wins, an idol". */
+  why?: string;
 }
 
 /** Somebody who plays. */

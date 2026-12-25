@@ -7,7 +7,7 @@ import { Btn } from "../../ui/parts";
 import { InFor } from "./faces";
 import { andList, num, type Friend, type Someone } from "./types";
 
-// Who came in (docs/design-round/replacements-spec.md): every replacement a game has had, newest first, a row each. To a player it's the news, to whoever runs
+// Replacements (docs/design-round/replacements-spec.md): every one a game has had, newest first, a row each. To a player it's the news, to whoever runs
 // the game it's where a friend on the phone is helped and a mistake is put back, and to somebody who loves the numbers it's the record: who picked, who else
 // wanted them, who went first, what they've scored since. One list for all three; the row opens for the last two.
 
@@ -43,7 +43,7 @@ const nameOf = (f: Friend) => (f.you ? "You" : f.name);
 function byWords(x: CameIn): string {
   const who = nameOf(x.whose);
   if (x.by === "app") return `${x.whose.you ? "You didn’t" : `${who} didn’t`} pick, so the app did`;
-  if (x.by && typeof x.by === "object") return `${nameOf(x.by)} picked for ${x.whose.you ? "you" : who}`;
+  if (x.by && typeof x.by === "object") return `${nameOf(x.by)} picked for ${x.whose.you ? "you" : who}${x.wanted?.length ? `, not seeing ${andList(x.wanted.map((f) => f.name))}’s` : ""}`;
   return `${who} picked`;
 }
 
@@ -113,7 +113,7 @@ function Row({ x, runs, open, onOpen, onPickFor, onUndo, words }: { x: CameIn; r
             (asks ? (
               <div data-undo-asks className="mt-3">
                 <p className="text-pretty text-body-small">
-                  {x.now.name} comes off {x.whose.you ? "your" : `${x.whose.name}’s`} team, and {x.whose.you ? "you pick" : `${x.whose.name} picks`} again.
+                  {x.now.name} comes off {x.whose.you ? "your" : `${x.whose.name}’s`} team, and {x.whose.you ? "you pick" : `${x.whose.name} picks`} again. Nobody’s points change.
                 </p>
                 <div className="mt-2 grid grid-cols-2 gap-2">
                   <Btn small onClick={() => setAsks(false)}>

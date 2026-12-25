@@ -7,7 +7,7 @@ import type { Friend, Someone } from "../../show/replace/types";
 export interface World {
   show: string;
   art: string;
-  cast: { id: string; name: string; call: string; photo: string; out: number | null; weeks: Record<string, number> }[];
+  cast: { id: string; name: string; call: string; photo: string; out: number | null; weeks: Record<string, number>; did: { ep: number; what: string; n: number; points: number }[] }[];
   top: { id: string; label: string; points: number }[];
   /** How many things are worth points. */
   things: number;
@@ -25,6 +25,17 @@ export const FACES: Record<string, { name: string; face: string; colour: string 
 export const friend = (id: string, me?: string): Friend => ({ id, name: FACES[id].name, you: id === me });
 export const COUCH = ["sam", "mo", "rose", "kim", "dev"];
 
+/** What scored, in a few words: once, and more than once. */
+const DID: Record<string, [string, (n: number) => string]> = {
+  immunityChallengeWon: ["won immunity", (n) => `won immunity ${n} times`],
+  immunityChallengeGroupWon: ["tribe won immunity", (n) => `tribe won immunity ${n} times`],
+  advantagesGot: ["found an idol or advantage", (n) => `found ${n} idols or advantages`],
+  advantagesCancelledVotes: ["an idol that cancelled votes", (n) => `${n} idols that cancelled votes`],
+  rewardChallengeWon: ["won a reward", (n) => `won ${n} rewards`],
+  tribalCouncilZeroVotes: ["no votes at one Tribal", (n) => `no votes at ${n} Tribals`],
+  tribalCouncilSurvivedVotes: ["survived votes once", (n) => `survived votes ${n} times`],
+  tribalCouncilVotedWithMajority: ["voted right once", (n) => `voted right ${n} times`],
+};
 const round = (n: number) => Math.round(n * 10) / 10;
 
 export function castOf(w: World) {
@@ -41,10 +52,18 @@ export function castOf(w: World) {
         .filter(([e]) => Number(e) >= from && Number(e) <= to)
         .reduce((t, [, x]) => t + x, 0)
     );
+  /** The two things that scored them the most. */
+  const why = (call: string, to: number): string => {
+    const by = new Map<string, { n: number; points: number }>();
+    for (const d of get(call).did) if (d.ep <= to) by.set(d.what, { n: (by.get(d.what)?.n ?? 0) + d.n, points: (by.get(d.what)?.points ?? 0) + d.n * d.points });
+    const top = [...by].filter(([k]) => DID[k]).sort((a, b) => b[1].points - a[1].points).slice(0, 2);
+    const said = top.map(([k, v]) => (v.n > 1 ? DID[k][1](v.n) : DID[k][0])).join(", ");
+    return said.charAt(0).toUpperCase() + said.slice(1);
+  };
   /** Somebody as they stand after an episode. */
   const at = (call: string, ep: number): Someone => {
     const c = get(call);
-    return { id: c.id, name: c.call, photo: c.photo, points: points(call, ep), weeks: Array.from({ length: ep }, (_, i) => (c.out && c.out <= i ? null : (c.weeks[i + 1] ?? 0))) };
+    return { id: c.id, name: c.call, photo: c.photo, points: points(call, ep), why: why(call, ep), weeks: Array.from({ length: ep }, (_, i) => (c.out && c.out <= i ? null : (c.weeks[i + 1] ?? 0))) };
   };
   const inAt = (ep: number) => w.cast.filter((c) => !c.out || c.out > ep).map((c) => c.call);
   /** Everybody still in after an episode who isn't one of these, best first. */

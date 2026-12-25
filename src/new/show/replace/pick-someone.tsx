@@ -3,6 +3,7 @@
 import { ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { Avatar } from "../../ui/bars";
+import { Answer } from "../../manage/rules/sentences";
 import { FitName } from "../../ui/fit-line";
 import { Btn } from "../../ui/parts";
 import { Sheet } from "../../ui/sheet";
@@ -12,8 +13,8 @@ import { andList, num, type Friend, type Place, type Someone } from "./types";
 
 // Somebody of yours is out: pick someone new (docs/design-round/replacements-spec.md; the user, 2026-12-24: "easily understood by Grandma"). One screen, the
 // same from the reveal, Home, the Games tab, the game's page and the reminder: your team with the place somebody left, then everybody you can have, best first.
-// A tap picks, and it's yours there and then, unless a friend who goes first hasn't picked yet: only then does the screen say who goes first, as their face.
-// Nobody's told how it works. What happens if you don't pick is there as whoever would come in.
+// A tap picks, and it's yours there and then, unless a friend who goes first hasn't picked yet: only then does the screen say so, with their face, that you can
+// pick all the same, and who you'd get instead. Nobody's told how it works: by when, and who you get if you don't, is one line at the foot.
 
 export interface PickProps {
   /** Your people still in. */
@@ -28,8 +29,25 @@ export interface PickProps {
   first?: Friend[];
   /** Whoever comes in if you don't pick. */
   ifNot?: Someone | null;
+  /** Whoever you'd get if a friend who goes first wants yours: the best left, or the one you chose for it. */
+  instead?: Someone | null;
+  /** The faces are for that choice now. */
+  choosing?: boolean;
+  onInstead?: () => void;
   onPick: (who: Someone) => void;
   onCompare?: () => void;
+}
+
+/** When it's by, as this game has it: a clock, or your own next episode. */
+export interface When {
+  /** "by Wednesday 8 PM" · "before you watch Episode 6". */
+  by: string;
+  /** "Wednesday 8 PM" · "you watch Episode 6". */
+  until: string;
+  /** The first one a new person scores for you in: "Episode 8". */
+  from: string;
+  /** When you'd know, if you have to wait: "Tuesday". */
+  know: string;
 }
 
 /** The headline over it, by where it's got to: the news, then what to do about it. Two lines in every state, so nothing under it moves as you pick. */
@@ -37,6 +55,8 @@ export function pickTitle(places: Place[], whose?: string): [string, string] {
   const left = places.filter((p) => !p.now);
   if (!left.length) {
     const [p, ...more] = places;
+    // Not yours for certain yet: what you did, never what's so.
+    if (p.unless) return [`You picked ${andList(places.map((x) => x.now!.name))}`, `for ${andList(places.map((x) => x.out.name))}`];
     return more.length ? [`${andList(places.map((x) => x.now!.name))} are in`, `for ${andList(places.map((x) => x.out.name))}`] : [`${p.now!.name}’s in`, `for ${p.out.name}`];
   }
   return [`${andList(left.map((p) => p.out.name))}${left.length > 1 ? " are" : "’s"} out.`, whose ? `Pick for ${whose}` : left.length > 1 ? `Pick ${left.length} new people` : "Pick someone new"];
@@ -64,37 +84,51 @@ export function BothHave({ who, one }: { who: Friend[]; one: Someone }) {
         ))}
       </span>
       <span className="min-w-0 text-pretty text-row font-semibold leading-snug">
-        {andList(others.map((f) => f.name))} picked {one.name} too. <span className="font-normal text-muted-foreground">Now you’ve {others.length > 1 ? "all" : "both"} got {one.name}.</span>
+        {andList(others.map((f) => f.name))} picked {one.name} too. <span className="font-normal text-muted-foreground">You each get all {one.name}’s points.</span>
       </span>
     </p>
   );
 }
 
-/** Who goes before you, said only while they could still take yours. */
-export function GoesFirst({ who, picked, by }: { who: Friend[]; picked?: Someone | null; /** When you'd know at the latest: "Tuesday". */ by: string }) {
+/** A friend who goes first and hasn't picked: that you can pick all the same, then who you'd get if they want yours. */
+export function GoesFirst({ who, picked, instead, know, onInstead, choosing }: { who: Friend[]; picked?: Someone | null; instead?: Someone | null; know: string; onInstead?: () => void; choosing?: boolean }) {
   if (!who.length) return null;
   const names = andList(who.map((f) => f.name));
+  const many = who.length > 1;
+  const faces = (
+    <span className="flex flex-none gap-1">
+      {who.slice(0, 3).map((f) => (
+        <Avatar key={f.id} id={f.id} name={f.name} size={28} />
+      ))}
+    </span>
+  );
+  const box = "flex w-full items-center gap-2.5 rounded-[4px] bg-secondary px-3 py-2.5 text-left";
+  if (picked && instead)
+    return (
+      <button type="button" data-goes-first="picked" aria-expanded={choosing} onClick={onInstead} className={`nd-press ${box}`}>
+        {faces}
+        <span className="min-w-0 flex-1 text-pretty text-row leading-[1.7]">
+          If {names} {many ? "want" : "wants"} {picked.name} too, you get <Answer open={choosing}>{instead.name}</Answer> <span className="text-muted-foreground">You’ll know by {know}.</span>
+        </span>
+      </button>
+    );
   return (
-    <p data-goes-first={who.length} className="flex items-center gap-2.5 rounded-[4px] bg-secondary px-3 py-2.5">
-      <span className="flex flex-none gap-1">
-        {who.slice(0, 3).map((f) => (
-          <Avatar key={f.id} id={f.id} name={f.name} size={28} />
-        ))}
-      </span>
-      <span className="min-w-0 text-pretty text-row font-semibold leading-snug">
-        {picked ? (
-          <>
-            Unless {names} {who.length > 1 ? "pick" : "picks"} {picked.name} first. <span className="font-normal text-muted-foreground">You’ll know by {by}.</span>
-          </>
-        ) : (
-          <>
-            {names} {who.length > 1 ? "go" : "goes"} first. <span className="font-normal text-muted-foreground">Fewest points.</span>
-          </>
-        )}
+    <p data-goes-first={who.length} className={box}>
+      {faces}
+      <span className="min-w-0 text-pretty text-row leading-snug">
+        <b className="font-semibold">
+          {names} {many ? "need" : "needs"} somebody too.
+        </b>{" "}
+        <span className="text-muted-foreground">
+          Pick anyway: if you both want the same person, {names} {many ? "go" : "goes"} first, on fewer points.
+        </span>
       </span>
     </p>
   );
 }
+
+/** A few words over a run of faces. */
+export const Over = ({ children }: { children: ReactNode }) => <p className="type-label -mb-1.5 text-muted-foreground">{children}</p>;
 
 /** Everybody you can have, as faces: a tap is the pick. */
 export function FreeFaces({ free, also = {}, chosen, onPick, ground }: { free: Someone[]; also?: PickProps["also"]; chosen: string[]; onPick: (who: Someone) => void; ground?: string }) {
@@ -131,32 +165,48 @@ export function FreeFaces({ free, also = {}, chosen, onPick, ground }: { free: S
   );
 }
 
-/** Whoever comes in if you don't pick: said with their face, never as a rule. */
-function IfNot({ who }: { who: Someone }) {
+/** By when, and who you get if you don't: one line, with their face. */
+export function OrYouGet({ who, by }: { who: Someone; by: string }) {
   return (
-    <span data-if-not={who.name} className="flex min-w-0 items-center gap-2">
-      <Face src={who.photo} name={who.name} className="size-7 flex-none rounded-[2px] text-detail" />
-      <span className="min-w-0 text-pretty text-detail leading-tight text-muted-foreground">Don’t pick, and {who.name} comes in</span>
+    <span data-or-you-get={who.name} className="flex min-w-0 items-center gap-2">
+      <Face src={who.photo} name={who.name} className="size-8 flex-none rounded-[2px] text-detail" />
+      <span className="min-w-0 text-pretty text-detail leading-tight text-muted-foreground">
+        Pick {by}, or you get {who.name}
+      </span>
     </span>
   );
 }
 
-export function PickBody({ team, places, free, also, first = [], ifNot, onPick, onCompare, by, till, foot }: PickProps & { by: string; /** Until when it can be changed: "Episode 4". */ till: string; foot?: ReactNode }) {
+/** What your pick comes to: from when they score for you, and until when it can change. */
+export function ScoresFrom({ names, waits, when }: { names: string[]; waits: boolean; when: When }) {
+  return (
+    <span data-scores-from className="min-w-0 text-pretty text-detail leading-tight text-muted-foreground">
+      {waits ? "Whoever you get scores" : `${andList(names)} ${names.length > 1 ? "score" : "scores"}`} for you from {when.from}.{waits ? "" : ` Change it until ${when.until}.`}
+    </span>
+  );
+}
+
+export function PickBody({ team, places, free, also, first = [], ifNot, instead, choosing, onInstead, onPick, onCompare, when, whose, foot }: PickProps & { when: When; /** Picking for a friend: their name. */ whose?: string; foot?: ReactNode }) {
   const picked = places.filter((p) => p.now).map((p) => p.now!);
   const left = places.filter((p) => !p.now).length;
   const waits = places.find((p) => p.unless);
   const both = left ? undefined : places.find((p) => p.with && p.with.length > 1);
+  const faces = choosing && waits ? free.filter((f) => f.id !== waits.now!.id) : free;
   return (
     <div data-pick-someone={left ? "open" : waits ? "unless" : "in"} className="flex flex-col gap-4 pb-2">
+      <Over>{whose ? `${whose}’s team` : "Your team"}</Over>
       <TeamLine team={team} places={places} />
-      {both ? <BothHave who={both.with!} one={both.now!} /> : <GoesFirst who={waits ? [waits.unless!] : left ? first : []} picked={waits?.now} by={by} />}
+      {both ? <BothHave who={both.with!} one={both.now!} /> : <GoesFirst who={waits ? [waits.unless!] : left ? first : []} picked={waits?.now} instead={instead} choosing={choosing} onInstead={onInstead} know={when.know} />}
       {free.length ? (
-        <FreeFaces free={free} also={also} chosen={picked.map((x) => x.id)} onPick={onPick} />
+        <>
+          <Over>{choosing && waits ? `And if ${waits.unless!.name} wants ${waits.now!.name}?` : left ? (left > 1 ? `Pick ${left}` : "Pick one") : "Or somebody else"}</Over>
+          <FreeFaces free={faces} also={also} chosen={choosing && instead ? [instead.id] : picked.map((x) => x.id)} onPick={onPick} />
+        </>
       ) : (
         <p data-nobody-left className="type-body text-muted-foreground">Nobody’s left to pick. Your team plays on as it is.</p>
       )}
       <div className="flex min-h-11 items-center justify-between gap-3 border-t border-border pt-3">
-        {left ? ifNot ? <IfNot who={ifNot} /> : <span /> : <span className="min-w-0 text-pretty text-detail text-muted-foreground">You can change it until {till}</span>}
+        {left ? ifNot ? <OrYouGet who={ifNot} by={when.by} /> : <span /> : <ScoresFrom names={picked.map((x) => x.name)} waits={!!waits} when={when} />}
         {left
           ? free.length > 1 &&
             onCompare && (
@@ -172,12 +222,13 @@ export function PickBody({ team, places, free, also, first = [], ifNot, onPick, 
 }
 
 /** The pick as a sheet, over whatever it was opened from. */
-export function PickSheet({ open, onClose, game, whose, ...p }: Parameters<typeof PickBody>[0] & { open: boolean; onClose: () => void; /** The game's own name. */ game: string; /** Picking for a friend: their name. */ whose?: string }) {
+export function PickSheet({ open, onClose, game, whose, ...p }: Parameters<typeof PickBody>[0] & { open: boolean; onClose: () => void; /** The game's own name. */ game: string }) {
   const done = p.places.every((x) => x.now);
   return (
     <Sheet open={open} onOpenChange={(o) => !o && onClose()} title={<PickTitle places={p.places} whose={whose} />} subtitle={game}>
       <PickBody
         {...p}
+        whose={whose}
         foot={
           done && (
             <Btn small data-pick-done className="flex-none" onClick={onClose}>
