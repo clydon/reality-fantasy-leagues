@@ -3430,7 +3430,7 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
 - **946** Three checks of Add a show are behind the app: `check-new-way-in.js` waits for Next where first run asks how far you are (since 4.3), `check-new-watching.js` looks for Home's old "The couch is watching" and never reaches its Add a show part, and `check-getting-ready.js` stops where a new show's faces come in (is it the check?). For whoever next touches Add a show. [S · checks]
 - **947** The games launcher shows each game as "the real card" a show's Games tab drew till release 5.19; the tab has no such card now. Redraw it in the tab's own look, the game's name over everybody's faces, on the reader's own show, and take the old card's opened half out (about 1,200 lines). [M · look; with the tab's pieces 3 to 5 or after]
 
-### Texans at Eagles, watched by real phones (2026-12-24, 8 to 11:30 PM; 950 to 959)
+### Texans at Eagles, watched by real phones (2026-12-24, 8 to 11:30 PM; 950 to 959, 963, 964)
 
 Three runs at once on the real game: a party of five and four strangers against the bots, eight phones in on invites as they were live, and the new
 "just this game". Most of what they showed was mended the same night (the commits say what and why). What's left:
@@ -3442,6 +3442,11 @@ Three runs at once on the real game: a party of five and four strangers against 
 - **956** After 955, if it isn't enough: a small Android app, this same site in a shell that may stay open during a game by its "Watching" notification. Android alone: iPhones only take one from the App Store. Not started. [L · the user's yes first]
 - **957** The first Home after a quiet hour is slow: 10:47 PM on 2026-12-24, a phone, 2.3 s to the first of it and 5.7 s to the last (`/api/screen`). The log: `mine` games=1097 ms, `home` games=1267, `hub` games=1320, all at once, so the couch's games are read three times over for one page, on a processor three times slower than ours; signing in is 414 to 453 ms of it. Read them once a request. The standard is well under 2 s. [S]
 - **958** A real redesign of replacing somebody who's out and of a game's settings (the user, 2026-12-24, 10:55 PM: "confusing, possibly overcomplicated... easily understood by Grandma but data lover has the levers they might want"). Branch `levers`; pictures first. [L · design round]
+- **959** A week's pick tapped with no signal isn't kept: it says it didn't go through and it's gone (seen on 5.20, 2026-12-24). It belongs with lost signal (725, picks outside a watch along) and isn't a mend: put through the queue
+  (`src/new/outbox.ts`; the route takes the same pick twice without harm), two things are new. The route answers yes with some picks refused (`refused`), which the queue would take for in, with nobody there to say it to; and one tapped before
+  kickoff and sent after is refused today, where a call has five minutes. Never lost first, then whether it counts. [M · lost signal, after 5.20]
+- **964** Somebody who comes back during an episode can't be said to go home by a call made after it: "Who's voted out?" offers who was in as the episode began (`castAt`, show-calls.ts), though the couch has scored them back by then. Somebody back
+  from an earlier episode can. Which it should be is the returns' to say: the list grows only as your own clock passes the return. (`check-late-return.js` notes it.) [S · returns]
 
 ### What the readers' test found (2026-12-24; 891 to 893)
 
