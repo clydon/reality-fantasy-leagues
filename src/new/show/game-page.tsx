@@ -551,6 +551,8 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
   const titleKicker = slateQ || slatePending ? (leagueNow?.leagueName ?? sportLeague?.split("/").pop()?.toUpperCase() ?? "") : sportTitle ? sportTitle.kicker : show.header ? kickerOf(show.header.show.name, show.header) : "";
   const turn = turnIn(g.name);
   const titleName = slateQ || slatePending ? (turn ? `${turn} picks` : "The week's picks") : sportTitle ? sportTitle.title : g.name;
+  // A week's picks has the one name, on its card, on its ⋯ and as somebody leaves it: it was "Pick'em · Week 16" to whoever left "Week 16 picks".
+  const called = turn && (slateQ || slatePending) ? titleName : g.name;
   // Who's in it with you, by first name up to three ("You, Riley and Sam"), else how many ("You and 5 others").
   const others = wg.table.filter((r) => !r.you).map((r) => r.name.split(" ")[0]);
   const withWhom = !others.length ? "Just you" : others.length <= 3 ? `You${others.length > 1 ? `, ${others.slice(0, -1).join(", ")}` : ""} and ${others.at(-1)}` : `You and ${plural(others.length, "other")}`;
@@ -876,7 +878,7 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
       <DrillSheets drill={drill} g={wg} wg={wg} runs={runs} show={show} seasonId={seasonId} rules={m.rules} />
       {/* The game's options (docs/design-round/settings-one-door.md): its ⋯, the one sign on its bar. Running it is a row here, first, for
           whoever does (it was a gear beside the ⋯); then Send it; leaving it, last and red, held. Where you are is the show's, on the show's ⋯. */}
-      <OptionsSheet open={menu} onOpenChange={setMenu} name={oneMatchup ? oneTitle : g.name} line={oneMatchup ? titleKicker : [g.name !== m.title.name ? m.title.name : null, show.header?.show.name].filter(Boolean).join(" · ")} cover={art ? <ShowArt seasonId={`game-options-${g.leagueId}`} artUrl={art} name={g.name} bare className="size-full" /> : undefined}>
+      <OptionsSheet open={menu} onOpenChange={setMenu} name={oneMatchup ? oneTitle : called} line={oneMatchup ? titleKicker : [called !== m.title.name ? m.title.name : null, show.header?.show.name].filter(Boolean).join(" · ")} cover={art ? <ShowArt seasonId={`game-options-${g.leagueId}`} artUrl={art} name={g.name} bare className="size-full" /> : undefined}>
         <div data-game-menu>
           <Rows flat data="game">
             {manage && <ValueRow data="manage" icon={KeyRound} title="Manage this game" onClick={() => (setMenu(false), manage())} />}
@@ -911,10 +913,10 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
       <HoldSheet
         open={leaving !== false}
         onOpenChange={(o) => !o && setLeaving(false)}
-        title={`Leave ${g.name}?`}
+        title={`Leave ${called}?`}
         consequence={
           leaving
-            ? `You leave ${g.name}. ${leaving.drafted ? "Your team and points stay in the standings, but nobody plays it." : g.gameType === "questions" ? "Your picks go with you." : "Nothing's been drafted yet, so your seat just goes."} ${guest ? "" : "Your other games here and the couch stay. "}Whoever runs it can bring you back.`
+            ? `You leave ${called}. ${leaving.drafted ? "Your team and points stay in the standings, but nobody plays it." : g.gameType === "questions" ? "Your picks go with you." : "Nothing's been drafted yet, so your seat just goes."} ${guest ? "" : "Your other games here and the couch stay. "}Whoever runs it can bring you back.`
             : null
         }
         problem={leaving ? leaving.problem : null}
@@ -922,7 +924,7 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
         onConfirm={async () => {
           await gameAdmin.leave(seasonId, guest ? null : show.couch!.id, false, g.leagueId);
           await afterReveal();
-          toast(`You've left ${g.name}`);
+          toast(`You've left ${called}`);
           // (A guest has nothing else on the show to go back to: it was the game they came for.)
           nav.push(guest ? paths.home : paths.show(seasonId, "games"));
         }}

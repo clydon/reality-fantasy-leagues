@@ -14,8 +14,9 @@ export interface OwnFace {
   picture: number | null;
 }
 /** With it, how many times something you'd been shown was hidden from you again (0493): the phone shows the pages it kept only while it's
- *  the same (src/new/kept-reads.tsx). And which Home they've asked for (lib/hub/whose.ts reads it), so the first paint is of the right one. */
-export type OwnFaceRead = OwnFace & { hidden: number; hub: string | null };
+ *  the same (src/new/kept-reads.tsx). And which Home they've asked for (lib/hub/whose.ts reads it), so the first paint is of the right one. `couch`: they're
+ *  on one, for what Home says while it loads. */
+export type OwnFaceRead = OwnFace & { hidden: number; hub: string | null; couch: boolean };
 
 /** Somebody you play with and share no couch with: the others in a game you're a guest in, or a guest in one of your couch's (docs/PLAN-ways-in.md).
  *  Their name and the face they chose, never their photo: that's for people on a couch with them (profile.ts pictureOf). */
@@ -71,7 +72,8 @@ export async function readOwnFace(userId: string): Promise<OwnFaceRead | null> {
   try {
     const [{ rows }, near] = await Promise.all([
       pool.query(
-        `SELECT s.colour, s.hub, (EXTRACT(EPOCH FROM p.updated_at) * 1000)::bigint AS picture, (SELECT count(*) FROM user_hidden_again h WHERE h.user_id = u.id)::int AS hidden
+        `SELECT s.colour, s.hub, (EXTRACT(EPOCH FROM p.updated_at) * 1000)::bigint AS picture, (SELECT count(*) FROM user_hidden_again h WHERE h.user_id = u.id)::int AS hidden,
+                EXISTS (SELECT 1 FROM couch_members cm JOIN couches c ON c.id = cm.couch_id AND c.deleted_at IS NULL WHERE cm.user_id = u.id) AS couch
            FROM "user" u LEFT JOIN user_settings s ON s.user_id = u.id LEFT JOIN user_pictures p ON p.user_id = u.id WHERE u.id = $1`,
         [userId]
       ),
@@ -79,7 +81,7 @@ export async function readOwnFace(userId: string): Promise<OwnFaceRead | null> {
     ]);
     const r = rows[0];
     if (!r) return null;
-    return { colour: (r.colour as string | null) ?? null, face: near.drawn.get(userId) ?? null, picture: r.picture != null ? Number(r.picture) : null, hidden: Number(r.hidden), hub: (r.hub as string | null) ?? null };
+    return { colour: (r.colour as string | null) ?? null, face: near.drawn.get(userId) ?? null, picture: r.picture != null ? Number(r.picture) : null, hidden: Number(r.hidden), hub: (r.hub as string | null) ?? null, couch: !!r.couch };
   } catch {
     return null;
   }

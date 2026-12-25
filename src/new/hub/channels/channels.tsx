@@ -21,7 +21,7 @@ import { plansApi, useEpisodeNotes, useSetPlans, useSetWatching, useStepMark } f
 import { openCouchSheet } from "../../couch/couch-sheets";
 import { NavLink, useNav } from "../../nav";
 import { paths } from "../../routes";
-import { useMe } from "../../session";
+import { loadingHome, useMe } from "../../session";
 import { useOpenTogether } from "../../show/watch-open";
 import { useOpenSportLive } from "../../sports/live-open";
 import { usePracticeShows } from "../../tour/practice-shows";
@@ -415,7 +415,7 @@ export function ChannelsLoading() {
       </header>
       <p role="status" data-home-loading className="flex h-11 items-center gap-2.5 px-4 text-row font-semibold text-white/85">
         <span className="size-4 flex-none animate-spin rounded-full border-2 border-white/25 border-t-white motion-reduce:animate-none" aria-hidden />
-        Loading your couch…
+        {loadingHome(me)}
       </p>
       <div className="animate-pulse px-4 motion-reduce:animate-none">
         <div className="h-[60px]" />
