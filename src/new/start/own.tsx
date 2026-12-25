@@ -61,7 +61,7 @@ export function AskIt({ input, ask, onAsk }: { input: Input; ask: OwnAsk; onAsk:
       <Levers>
         <Frame tall data="own.answer">
           <Label>Answered with</Label>
-          <div className="mt-2.5"><Picks name="Answered with" on={ask.answer} onPick={(answer) => set({ answer })} options={[{ v: "yesNo", says: "Yes or no" }, { v: "person", says: `${/^[aeiou]/i.test(one) ? "An" : "A"} ${one}` }]} /></div>
+          <div className="mt-2.5"><Picks<OwnAsk["answer"]> name="Answered with" on={ask.answer} onPick={(answer) => set({ answer })} options={[{ v: "yesNo", says: "Yes or no" }, { v: "person", says: `${/^[aeiou]/i.test(one) ? "An" : "A"} ${one}` }]} /></div>
         </Frame>
         <Frame tall data="own.about">
           <Label>What it’s about</Label>

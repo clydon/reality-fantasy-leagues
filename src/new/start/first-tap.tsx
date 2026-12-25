@@ -36,7 +36,7 @@ export function FirstTap({ question, answers, faces, busy, off, onTap }: { quest
           {answers.map((a) => (
             <button key={a.id} type="button" data-tap={a.id} aria-label={`Start with ${a.says}`} disabled={off} onClick={() => tap(a)} className={`nd-press flex min-w-0 flex-col items-center gap-1 rounded-[3px] text-center transition-opacity duration-200 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-foreground ${quiet(a.id)}`}>
               <span className="relative block aspect-square w-full overflow-hidden rounded-[3px] bg-card">
-                <Face src={a.photo} name={a.says} className="size-full text-num" />
+                <Face src={a.photo ?? null} name={a.says} className="size-full text-num" />
                 {a.colour && <i aria-hidden className="absolute inset-x-0 bottom-0 h-[3px]" style={{ background: a.colour }} />}
                 {tapped === a.id && <i aria-hidden className="absolute inset-0 rounded-[3px] outline outline-[3px] -outline-offset-[3px] outline-foreground" />}
               </span>

@@ -29,6 +29,7 @@ const aboutOf = (on: On, x: Setting): string | null => {
 export function useStart({ again, door, onGone }: { again: string | null; door: string | null; /** It's started, and Start a game's done with. */ onGone: () => void }) {
   const nav = useNav();
   const refresh = useAfterReveal();
+  // eslint-disable-next-line design-system/waited-write -- the button at the foot holds the page while it's on (foot.tsx useHeld); a tap on a face starts it as well as a tap on that
   const [busy, setBusy] = useState(false);
   // One start, however fast the second tap.
   const going = useRef(false);

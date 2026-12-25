@@ -44,7 +44,7 @@ export interface StartWallProps {
 
 /** Start a game on a show. */
 export function ShowWall(p: StartWallProps & { gm: GM; input: Input; pg: PageFacts; bases: Base[]; o: WizardOptions; show: HomeShow | null; stats: CastStats | undefined; again: boolean; few: boolean; own: boolean; /** What plays to the end of the season, asked already. */ verdicts: Map<string, Verdict>; not: KindWallProps["not"]; onKind: (id: string, len: LenId) => void }) {
-  const { gm, input, pg, bases, at, verdicts } = p;
+  const { gm, input, pg, bases, at, verdicts, forYou, own, playing } = p;
   const lengths = useMemo(() => showLengths(input, p.few), [input, p.few]);
   const len = lengths.find((l) => l.id === at.len) ?? lengths[0];
   const world = useShowWorld({ seasonId: input.seasonId, art: p.show?.show.backdropUrl || p.show?.show.artUrl || p.o.artUrl, stats: p.stats, seats: p.seats, again: p.again });
@@ -56,12 +56,12 @@ export function ShowWall(p: StartWallProps & { gm: GM; input: Input; pg: PageFac
       lengths.flatMap((l) => {
         if (l.id !== len.id && !every) return [];
         const by = l.span.to === null ? verdicts : new Map(gm.galleryFor(pg, l.span as never).map((v) => [v.id, v as Verdict]));
-        const w = showWall({ bases, state: (id) => (p.forYou ? p.forYou(id, by.get(id), l.span) : by.get(id)), one: l.id === "next", each, own: p.own, playing: p.playing });
+        const w = showWall({ bases, state: (id) => (forYou ? forYou(id, by.get(id), l.span) : by.get(id)), one: l.id === "next", each, own, playing });
         const words = (t: string) => say(t, input.nouns, true);
         return [[l.id, { ...w, kinds: w.kinds.map((k) => ({ ...k, name: words(k.name), line: words(k.line) })) }] as const];
       })
     );
-  }, [lengths, len.id, every, gm, pg, bases, input, verdicts, p.own, p.playing, p.forYou]);
+  }, [lengths, len.id, every, gm, pg, bases, input, verdicts, own, playing, forYou]);
   const wall = walls.get(len.id)!;
   const beyond = useMemo(() => {
     const seen = new Set(wall.kinds.map((k) => k.id));

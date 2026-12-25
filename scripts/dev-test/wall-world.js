@@ -39,7 +39,8 @@ const arg = (k) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.le
       try {
         const wizard = await get(`/api/seasons/${id}/start?couch=${rows[0].couch}&wizard=1&start=here`);
         const stats = await get(`/api/seasons/${id}/stats?couch=${rows[0].couch}`);
-        fs.writeFileSync(path.join(out, `${name}.json`), JSON.stringify({ seasonId: id, couchId: rows[0].couch, home, wizard, stats }));
+        const whatifs = wizard.sport ? null : await get(`/api/seasons/${id}/what-ifs?couch=${rows[0].couch}`).catch(() => null);
+        fs.writeFileSync(path.join(out, `${name}.json`), JSON.stringify({ seasonId: id, couchId: rows[0].couch, home, wizard, stats, whatifs }));
         console.log(`${name}: ${wizard.label}, from ${wizard.from}, ${stats.cast.length} people, ${wizard.blocked ?? "open"}`);
       } catch (e) {
         console.log(String(e.message));

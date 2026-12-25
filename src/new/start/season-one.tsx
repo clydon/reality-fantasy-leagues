@@ -63,7 +63,7 @@ export function SeasonOne({ ask, couchId, savedKeys, onSave, ...p }: Passed & { 
         {why ? (
           <div role="alert" className="rounded-[4px] bg-card p-3.5">
             <p className="text-row font-bold leading-snug">{why}</p>
-            <Btn wide className="mt-3" onClick={() => (setFailed(null), setTries(tries + 1), void read.refetch())}>Try again</Btn>
+            <Btn wide className="mt-3" action={async () => (setFailed(null), setTries(tries + 1), seasonId ? await read.refetch() : undefined)}>Try again</Btn>
           </div>
         ) : (
           <OneWaiting />
