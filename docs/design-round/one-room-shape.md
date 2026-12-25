@@ -155,6 +155,8 @@ nine on in turn, and it notices every one.
 couch on one side, everybody else on the other. **Who can come in** has both switches, the couch and anyone with the letters. Dev taps the link: "Watch with Sam", "On now, 2 here", and **Who wins?**, the two teams as two buttons. The tap lights his team and puts a name and an animal in the place kept for them; **Go in**, and he's in, live, with
 no password. Riley walks in later, and the first thing she reads, where the newest is, is "Dev isn't on the couch. Sam sent the letters. What you say here, Dev sees too." Once. His row under who's here has whose letters, who he says wins, and **Take out**, with an Undo.
 
+The line over the talk is on every phone on a couch: your face, the letters or + Invite, how many are here or who's dropped off, and Reddit's word. The words are always whole, from 320 wide up; it's the faces that give way, whoever the words name last (`ui/here.tsx` `fitting`).
+
 **Settled** (the main session, December 25):
 
 | | |
