@@ -499,7 +499,7 @@ export const Owned = ({ shared, size = 44 }: { shared: boolean; size?: number })
   </span>
 );
 
-export const SETS: Record<string, string> = { show: "Survivor’s own", nominus: "No negatives", saved: "Couch rules", own: "Your own" };
+export const SETS: Record<string, string> = { show: "Default", nominus: "No negatives", saved: "Couch rules", own: "Your own" };
 /** Fantasy football's three ways, by what a catch is worth, and your own once any number's been changed; null where the sport has no such thing. */
 export const FANTASY = (s: Spec): string | null => {
   const p = s.score?.points ?? {};
