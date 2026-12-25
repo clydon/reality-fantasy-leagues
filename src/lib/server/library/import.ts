@@ -290,7 +290,7 @@ async function sprung(db: PoolClient, seasonId: string, file: SeasonFile, r: Imp
       [book.id, l.from, JSON.stringify(ops), l.says.trim(), book.version]
     );
     const saved = await saveChain(pool, book.id, {});
-    if (!saved || "refused" in saved) throw new Refused((saved?.refused ?? []).map((p) => `What changed from Episode ${l.from}: ${p.message.replace(/^From episode d+: /, "")}`));
+    if (!saved || "refused" in saved) throw new Refused((saved?.refused ?? []).map((p) => `What changed from Episode ${l.from}: ${p.message.replace(/^From episode \d+: /, "")}`));
   }
   r.adds.push(`${plural(file.season.rules!.later!.length, "change")} the show sprang later, told from ${file.season.rules!.later!.map((l) => `Episode ${l.from}`).join(" and ")}`);
 }

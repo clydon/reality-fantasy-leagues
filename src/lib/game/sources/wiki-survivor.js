@@ -67,6 +67,9 @@ function namesIn(text, people, called = {}) {
 /** The grid whose head has every one of `marks` somewhere in its first rows. */
 const gridWith = (grids, marks) => grids.find((g) => marks.every((m) => g.slice(0, 8).some((row) => row.some((c) => c && m.test(c.text)))));
 
+/** The guide of a season with a way back, where its heads aren't the usual three: who was voted out stands under those words, or a challenge has one column. */
+const wayBackGuide = (grids) => (grids.some((g) => g.slice(0, 3).some((r) => r.some((c) => c && /redemption island|edge of extinction/i.test(c.text)))) ? gridWith(grids, [/immunity/i, /voted out/i, /^episode/i]) || gridWith(grids, [/challenge.*winner/i, /eliminated/i, /^episode/i]) : undefined);
+
 /** The episode guide's rows for one episode: { reward, immunity, journey, exile, out } as the cells' words. A column of journeys or of exile is read only
  *  where it's that alone (null: there's none, or one for both). */
 function guideFor(grid, episode) {
@@ -81,6 +84,11 @@ function guideFor(grid, episode) {
     return -1;
   };
   const cols = { reward: col(/reward/), immunity: col(/immunity/), journey: col(/journey/, /exil/), exile: col(/exil/, /journey/), out: col(/eliminated.*player|eliminated/, /tribe$/), finish: col(/finish/) };
+  // A season with a way back has a second Eliminated and a second Finish, for where they wait: who the vote sent home is its own column there.
+  const voted = col(/^voted out/);
+  if (voted >= 0 && !/voted out/.test(cols.out < 0 ? '' : name(cols.out)) && (cols.out < 0 || /redemption|extinction/.test(name(cols.out)))) Object.assign(cols, { out: voted, finish: col(/^status/) });
+  // One column for a challenge that was for both: the immunity's, and who won a reward isn't said.
+  if (cols.immunity < 0) cols.immunity = col(/challenge winner/);
   // Wikipedia splits Eliminated into Tribe and Player: the player's is the last column under it.
   for (let c = 0; c < width; c++) if (/eliminated/.test(name(c)) && /player/.test(name(c))) cols.out = c;
   const rows = grid.slice(head).filter((r) => r[0] && r[0].text === String(episode));
@@ -92,7 +100,7 @@ function guideFor(grid, episode) {
     const cell = cols.out < 0 ? null : r[cols.out];
     if (cell && !went.some((w) => w.cell === cell)) went.push({ cell, text: cell.text, finish: cols.finish < 0 || !r[cols.finish] ? '' : r[cols.finish].text });
   }
-  return { reward: take(cols.reward), immunity: take(cols.immunity), journey: cols.journey < 0 ? null : take(cols.journey), exile: cols.exile < 0 ? null : take(cols.exile), out: went.map((w) => w.text), went };
+  return { reward: cols.reward < 0 ? null : take(cols.reward), immunity: take(cols.immunity), journey: cols.journey < 0 ? null : take(cols.journey), exile: cols.exile < 0 ? null : take(cols.exile), out: went.map((w) => w.text), went };
 }
 
 /** The voting history for one episode: its votes in order, each { out, count, cast: Map(voter name → [words]) }. */
@@ -157,7 +165,7 @@ function exitOf(words, exitMethods) {
 function read(tables, { episode, people, called = {}, checklist, episodeFields = [], exitMethods = [] }) {
   const html = tables.page && tables.page.parse ? tables.page.parse.text : '';
   const grids = gridsIn(typeof html === 'string' ? html : (html && html['*']) || '');
-  const guide = gridWith(grids, [/immunity/i, /reward/i, /eliminated/i]);
+  const guide = gridWith(grids, [/immunity/i, /reward/i, /eliminated/i]) || wayBackGuide(grids);
   const history = grids.find((g) => g.some((row) => /^(eliminated|voted out)/.test(plain(uniq(row.slice(0, 2)).map((c) => c.text).join(' ')))) && g.some((row) => /^episode/.test(plain(uniq(row.slice(0, 2)).map((c) => c.text).join(' ')))));
   // The last episode the page has a result for: the guide's last row that names who went (the finale's row is there all
   // season, filled with TBD).
@@ -197,7 +205,7 @@ function read(tables, { episode, people, called = {}, checklist, episodeFields =
   // Only a cell that names someone is a vote. An episode whose council had none ("None" all the way down) says nothing
   // about who was there.
   const anyVote = votes.some((v) => [...v.cast.values()].some((said) => said.some((t) => namesIn(t, people, called).length)));
-  const absent = /^(quit|evacuated|medevac|eliminated|removed|ejected|exiled|sick day)/i;
+  const absent = /^(on (extinction|redemption)|quit|evacuated|medevac|eliminated|removed|ejected|exiled|sick day)/i;
 
   // Somebody the page never names by any word we know them by: it isn't saying they did nothing, it's saying nothing we can read. (Two pages that
   // had "Saiounia" where the app has Sai said no to the night she went, and outvoted the one that was right.)
@@ -224,8 +232,8 @@ function read(tables, { episode, people, called = {}, checklist, episodeFields =
       votesReceived: anyVote && there !== undefined ? (there ? against : null) : undefined,
       votedFor: anyVote ? targets[0] || null : undefined,
       wonIndividualImmunity: wonAlone(g.immunity, name),
-      wonIndividualReward: wonAlone(g.reward, name),
-      chosenForReward: yes(cameAlong(g.reward, name)),
+      wonIndividualReward: g.reward ? wonAlone(g.reward, name) : undefined,
+      chosenForReward: g.reward ? yes(cameAlong(g.reward, name)) : undefined,
       wentOnJourney: g.journey ? yes(named(g.journey).includes(name)) : undefined,
       exiled: g.exile ? yes(named(g.exile).includes(name)) : undefined,
     };

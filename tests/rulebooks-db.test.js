@@ -106,3 +106,15 @@ test("a season change's delta becomes rulebook ops where the blocks can say it, 
   ]);
   assert.deepEqual(untranslated, ["event exiledAfterTwist (implied)", "category midSeason"]);
 });
+
+test("from which episode people who've left can come back: from the start, from the change that sprang it, or never", async () => {
+  const way = { id: "wayBack", type: "comeback", name: "The Moat", who: "peopleWhoLeft", how: "winHeadToHead", summary: "A way back." };
+  const plain = { ...survivorBlocks, twists: (survivorBlocks.twists || []).filter((t) => t.type !== "comeback") };
+  const { diffBlocks } = require("../src/lib/game/formats/rulebook-patch.js");
+  const edit = (from, blocks) => ({ id: String(from), kind: "show_changed", from_episode: from, ops: diffBlocks(plain, blocks), summary: "", source: "admin" });
+  const from = (blocks, edits = []) => R.comebackFrom(fakeDb((sql) => (/FROM rulebook_edits/.test(sql) ? edits : blocks ? [{ id: "r", blocks }] : [])), "season");
+  assert.equal(await from(null), null);
+  assert.equal(await from(plain), null);
+  assert.equal(await from({ ...plain, twists: [...plain.twists, way] }), 1);
+  assert.equal(await from(plain, [edit(3, { ...plain, premise: "Another." }), edit(7, { ...plain, twists: [...plain.twists, way] })]), 7);
+});

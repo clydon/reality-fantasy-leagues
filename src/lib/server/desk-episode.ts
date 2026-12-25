@@ -9,12 +9,10 @@ import { holdingLabel, propLabel } from "@/lib/game/dated-fact-words";
 import { coversFact, silentOn, type Covers, type FactStatus } from "@/lib/game/fact-status";
 import { QUICK_DOUBTS } from "@/lib/game/results-changes";
 import { buildPasteImportPrompt, isBlankAnswer, researchFromPaste, researchItems } from "@db/episode-research.js";
-import { ensureSeasonRulebook } from "@db/rulebooks.js";
+import { comebackFrom, ensureSeasonRulebook } from "@db/rulebooks.js";
 import { seasonFormat } from "@db/season-rule-changes.js";
 import { whoIsIn } from "@db/who-is-in.js";
 import { returnDoubts } from "./return-doubts";
-import { comebackFromLeft } from "@/lib/game/formats/rulebook-roster.js";
-import type { RulebookBlocks } from "@/lib/game/formats/rulebook-schema";
 import { feedsFor } from "@/lib/game/sources/index.js";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { confirmAt, fullCovers, placedBy, sendResults, settleNow, settleWhatIf, turnExits, withNobodyOut, withdrawResults, type SubmittedFact } from "./community-results";
@@ -411,8 +409,8 @@ export async function deskEpisode(user: SessionUser, id: string, nIn: unknown, n
     Promise.all([
       pool.query("SELECT c.name, c.goes_by, c.photo_url FROM season_cast c WHERE c.season_id = $1 ORDER BY c.sort_order, c.name", [id]),
       whoIsIn(pool, id, { through: n }),
-      ensureSeasonRulebook(pool, id),
-    ]).then(([{ rows }, at, rb]) => ({ rows: rows.map((c) => ({ ...c, out: !at.playedIn(c.name, n) && !comebackFromLeft((rb?.row.blocks ?? {}) as RulebookBlocks) })) })),
+      ensureSeasonRulebook(pool, id).then(() => comebackFrom(pool, id)),
+    ]).then(([{ rows }, at, back]) => ({ rows: rows.map((c) => ({ ...c, out: !at.playedIn(c.name, n) && !(back !== null && back <= n) })) })),
     pool.query(
       `SELECT q.id, q.question, q.answer, q.status, q.note,
               (SELECT count(*)::int FROM trivia_flags f WHERE f.question_id = q.id) AS flags,
