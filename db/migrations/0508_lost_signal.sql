@@ -1,3 +1,6 @@
+-- The live site has never had this one: there it simply runs. A database that had it before December 24, 2026, 10 AM (a branch's own, from
+-- `lost-signal`) needs this file run once more by hand: it has grown since (game_answers.late_at, far_ms, far_at). Running it twice does no harm.
+--
 -- A tap made with no signal (the user, 2026-12-23: "we want their actions to be able to be submitted a little late so brief disconnections like
 -- this don't ruin their experience"; docs/PLAN-lost-signal.md). Additive: the release before it reads neither.
 --

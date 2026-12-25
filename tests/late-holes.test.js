@@ -125,6 +125,7 @@ test("3: a play first read after nobody had asked for a while came when a play d
   // A recording's plays have no time of the wall's, and wound back it's another showing.
   const tape = reached(reached([], AT, AT, true), AT + 60 * S, AT - 900 * S, true);
   assert.deepEqual([hadBy(tape, AT - 900 * S), hadBy(tape, AT)], [AT + 60 * S, null]);
+  assert.equal(hadBy(reached(reached([], AT, AT, true), AT + 60 * S, AT - 20 * S, true), AT), AT, "a play taken back isn't");
   assert.equal(hadBy(reached([], AT + 3600 * S, AT, true), AT - 600 * S), AT + 3600 * S);
 });
 

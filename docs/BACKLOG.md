@@ -2018,6 +2018,8 @@ lossless rename (step 1's second half) and their place in the ratchet. [M · des
     - the app's clock set ten minutes behind with the television on: own pace, and known. A clock of one's own still gives any moment, by hand.
   - `check-talk.js --game`, "late in the third", wants one of Reddit's comments standing by itself. When a friend's line happens to be the last there, they're all folded above it, which is right, and it says "0 drawn"
     (two runs of three, 2026-12-24). It should take a folded row as well. [S]
+- **948. A unit test that failed once** (2026-12-24, 6:45 PM, `lost-signal`): `tests/goes-by.test.js`, "a name set by hand stands for good, and so does one taken off by hand", in a whole run of the set on a busy PC. It passed in the
+  whole set an hour before with the same code under it, and three times alone after. Why isn't known. Watched for. [S · if it's seen again]
 - **727. `shows.subreddit` allows one subreddit** (its database constraint), though the code reads several (`subsOf`, reddit.ts): the desk can't give a show two. [S · a migration]
 - **728. `check-new-watch-along.js` from its hub part on** (about line 965) walks the hub as it was before the channels: it fails there, nothing of the watch along's. [S]
 - **729. What a cold reader tripped on that was there before** (the watch along's last look, 2026-12-23): "Score it, next: Reward" reads as rating the show for a prize; "Ad break"

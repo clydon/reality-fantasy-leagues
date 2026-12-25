@@ -18,10 +18,12 @@ export const LATE_MOST = 8;
  *  the last of those that found nothing new was (`looked`). `tape`: a recording's, whose plays' times aren't the wall's. */
 export type Reach = { at: number; to: number; looked?: number; tape?: true }[];
 
+const BACK_MS = 2 * 60_000;
+
 /** One more read of a game's plays. */
 export function reached(log: Reach, at: number, to: number, tape = false): Reach {
-  // A recording wound back: another showing of it.
-  if (tape && to < (log[log.length - 1]?.to ?? 0)) log.length = 0;
+  // A recording wound back, by more than a play taken back: another showing of it.
+  if (tape && to < (log[log.length - 1]?.to ?? 0) - BACK_MS) log.length = 0;
   const last = log[log.length - 1];
   if (!last || to > last.to) log.push({ at, to, ...(tape ? { tape: true as const } : {}) });
   else if (at > (last.looked ?? last.at)) last.looked = at;
