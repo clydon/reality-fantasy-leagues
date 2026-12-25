@@ -12,7 +12,7 @@ const Spec = require("../src/lib/game/game-spec/index.js");
 const { bidsAnyway, countsNow, factsFor, fantasyOf, fromNow, turnsOn } = jiti("../src/lib/game/block-facts.ts");
 const { putFresh, tapsSaid, usualFor } = jiti("../src/lib/server/game-fresh.ts");
 const { scoreAgain, scorePool } = jiti("../src/lib/server/sports/scope.ts");
-const { advancedOf } = jiti("../src/lib/game/game-levers.ts");
+const { advancedOf, usualOf } = jiti("../src/lib/game/game-levers.ts");
 const { cellsOf } = jiti("../src/lib/game/game-board.ts");
 const { sportPageContext } = jiti("../src/lib/sports/page.ts");
 const { pageCtx } = jiti("../src/lib/game/capability-rows.ts");
@@ -97,6 +97,26 @@ test("who there is to pick goes with what scores, till its maker says who", () =
   assert.deepEqual(scoreAgain({ ...next, score: was.score }, next, league).pool, was.pool, "and there again once they do");
   const own = { ...was, pool: { of: "cast", where: { positions: ["offense"] } } };
   assert.equal(scoreAgain({ ...own, score: td.score }, own, league).pool, own.pool, "whoever chose them, they stay");
+});
+
+test("what's put in later isn't said to be changed till somebody changes it, and goes back to how it was put in", () => {
+  const page = { ctx: { ...pageCtx({ show: "Survivor", season: 51, rulebook: "survivor" }), couch: 5, pool: 14 }, pack: { episodes: { total: 13, aired: 7, next: { number: 8 } } } };
+  const se = { part: "episode", parts: "episodes", total: 13, next: 8, end: "finale" };
+  const pg = factsFor(C, page, se, { sport: null, on: "", pace: "live" });
+  const rows = (id, change, set) => {
+    const came = C.baseSpec(C.baseById(id), { from: 8, to: null }, pg);
+    const put = C.applyChange(came, change, pg);
+    const spec = set ? C.setControl(put, change, ...set, pg) : put;
+    return advancedOf(C, { spec, run: { pace: "live", lock: null, hidden: false }, open: { "*": true }, pg, cells: cellsOf(spec, se, { sport: null, points: { things: [], all: 0, name: null } }), words: { part: "episode", parts: "episodes" }, usual: usualOf(C, came, pg) }).flatMap((g) => g.rows).filter((r) => r.changed).map((r) => [r.key, r.came]);
+  };
+  assert.deepEqual([rows("sheet", "standing"), rows("fantasy", "toptwist"), rows("fantasy", "captain")], [[], [], []]);
+  assert.deepEqual(rows("fantasy", "toptwist", ["of", ["double", "half", "triple"]]), [["toptwist.of", ["double", "half"]]]);
+});
+
+test("any episode still to come can count double, whichever's ticked first", () => {
+  const pg = C.pageFacts({ ctx: { ...pageCtx({ show: "Survivor", season: 51, rulebook: "survivor" }), couch: 5, pool: 14 }, pack: { episodes: { total: 13, aired: 7, next: { number: 8 } } } }, { line: { next: 8, total: 13, rest: 0 } });
+  const s = C.setControl(C.baseSpec(C.baseById("fantasy"), { from: 8, to: null }, pg), "times", "on", [10, "finale"], pg);
+  assert.deepEqual(C.reachOf(s, "times", "on", pg).only.filter((x) => typeof x !== "object"), [8, 9, 10, 11, 12, "finale"]);
 });
 
 test("a sport's game as it was started has nothing changed in Advanced", () => {

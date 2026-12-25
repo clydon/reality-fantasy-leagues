@@ -2642,7 +2642,7 @@ function reachOf(spec, id, controlId, pg) {
       const next = fitToLimits(setControl(spec, id, controlId, v, pg), pg).spec;
       const back = controlsFor(next, id, pg).find((x) => x.id === controlId);
       // (Which are ticked, whatever order they're kept in.)
-      const asSet = (x) => (k.kind === 'checklist' && Array.isArray(x) ? [...x].sort() : x);
+      const asSet = (x) => (['checklist', 'parts'].includes(k.kind) && Array.isArray(x) ? x.map((y) => JSON.stringify(y)).sort() : x);
       return !!back && sameValue(asSet(back.value), asSet(v)) && plays(next, pg);
     } catch {
       return false;
