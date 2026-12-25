@@ -16,6 +16,7 @@ const Bots = require("../game/bot-logic.js");
 
 const W = StateLogic.WaiverLogic;
 const G = StateLogic.GhostLogic;
+const A = StateLogic.AsYouGoLogic;
 
 // ---- A game at your own pace with exclusive teams (docs/PLAN-own-pace-games.md, sync point 2) ----
 // Everyone plays at their own pace, so the league's state holds results past most people's episode (a whole finished season). Its
@@ -212,6 +213,8 @@ async function syncWaivers(client, leagueId, state, now) {
   const at = now === undefined ? Date.now() : now;
   if (G.draftsTogether(state)) return syncPaced(client, leagueId, state, at);
   const events = [];
+  // A game that replaces as you go (AsYouGoLogic) and ran its weeks ahead of everybody till now: what nobody's reached is theirs to choose again.
+  A.takeBackAhead(state);
   // A league still on the suggestion for the team count given at creation is fitted to the teams it has
   // once the draft starts (WaiverLogic.refit), before anything is opened on those settings.
   W.refit(state);
@@ -222,7 +225,10 @@ async function syncWaivers(client, leagueId, state, now) {
     const step = W.due(state, at);
     if (!step) break;
     const period = W.current(state);
-    if (step === "open") {
+    if (step === "fill") {
+      // As you go: the next one's on, so whoever hadn't picked gets the best one free. Said where it's theirs to change, never as a push.
+      A.fill(state, at);
+    } else if (step === "open") {
       const p = W.open(state, at);
       events.push({ type: "opened", periodId: p.id, episode: p.episode });
     } else if (step === "cancel") {

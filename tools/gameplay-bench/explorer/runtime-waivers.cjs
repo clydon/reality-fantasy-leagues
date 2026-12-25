@@ -11,7 +11,7 @@
 // The store, per game: { seq, weeks: { [periodId]: { [playerId]: { claim, seq } } } }.
 const S = require('../../../src/lib/game/state-logic');
 const Bots = require('../../../src/lib/game/bot-logic.js');
-const W = S.WaiverLogic, G = S.GhostLogic;
+const W = S.WaiverLogic, G = S.GhostLogic, A = S.AsYouGoLogic;
 
 // ---- A game at your own pace with exclusive teams (waivers.js, ported as is) ----
 function pacedMark(state) {
@@ -68,13 +68,15 @@ function sync(state, store, now, gameId) { return seeded(state, gameId, () => sy
 function syncIn(state, store, now, gameId) {
   if (G.draftsTogether(state)) return syncPaced(state, store, now, gameId);
   const events = [];
+  A.takeBackAhead(state);
   W.refit(state);
   W.refresh(state);
   for (let i = 0; i < 8; i++) {
     const step = W.due(state, now);
     if (!step) break;
     const period = W.current(state);
-    if (step === 'open') { const p = openWeek(state, now, gameId); events.push({ type: 'opened', periodId: p.id, episode: p.episode }); }
+    if (step === 'fill') A.fill(state, now);
+    else if (step === 'open') { const p = openWeek(state, now, gameId); events.push({ type: 'opened', periodId: p.id, episode: p.episode }); }
     else if (step === 'cancel') { W.cancel(state); dropClaims(store, period.id); events.push({ type: 'cancelled', periodId: period.id, episode: period.episode }); }
     else if (step === 'process') { processPeriod(state, store, now, 'schedule'); events.push({ type: 'processed', periodId: period.id, episode: period.episode }); }
     else { W.close(state, now); dropClaims(store, period.id); events.push({ type: 'closed', periodId: period.id, episode: period.episode }); }

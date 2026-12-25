@@ -33,7 +33,16 @@ function seatDone(state, playerId, seen) {
  *  or more), which the claim route refuses by the same rule (BudgetLogic.moveProblem). `nobodyFree` says so to the page. */
 function askedToReplace(state, playerId, period, seen) {
   if (seatDone(state, playerId, seen)) return NONE;
-  const owed = StateLogic.WaiverLogic.replacementsOwed(state, playerId, period);
+  return fitting(state, playerId, StateLogic.WaiverLogic.replacementsOwed(state, playerId, period));
+}
+
+/** The same in a game that replaces as you go (StateLogic.AsYouGoLogic): what's empty on their team after `after`, on their own copy (`view`). */
+function askedToPick(view, playerId, after) {
+  if (seatDone(view, playerId)) return NONE;
+  return fitting(view, playerId, StateLogic.AsYouGoLogic.open(view, playerId, after));
+}
+
+function fitting(state, playerId, owed) {
   if (!owed.count || !(StateLogic.MarketLogic.on(state) || StateLogic.BudgetLogic.cap(state) !== null)) return owed;
   const prices = StateLogic.PriceLogic.prices(state);
   const free = StateLogic.MidSeasonLogic.availableFor(state, playerId, "replace");
@@ -41,4 +50,4 @@ function askedToReplace(state, playerId, period, seen) {
   return fits ? owed : { ...NONE, nobodyFree: true };
 }
 
-module.exports = { seatDone, askedToReplace };
+module.exports = { seatDone, askedToReplace, askedToPick };

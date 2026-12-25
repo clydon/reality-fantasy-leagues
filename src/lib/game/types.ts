@@ -863,8 +863,11 @@ export interface MidSeasonLogEntry {
    * (ActiveRosterLogic.heldFor, BACKLOG 57). */
   seen?: number;
   /** Waivers (docs/PLAN-midseason-waivers.md): how it was made -- processed claims, free agency, or
-   * assigned when a pickup was still unfilled at airtime. Absent on live-round moves. */
-  via?: "waivers" | "freeAgency" | "auto" | "ir";
+   * assigned when a pickup was still unfilled at airtime. Absent on live-round moves. As you go (AsYouGoLogic, no `periodId`): `pick`, their own;
+   * `for`, a friend's for them (`by`); `auto`, the app's when they hadn't. */
+  via?: "waivers" | "freeAgency" | "auto" | "ir" | "pick" | "for";
+  /** Whose doing it was, where it was a friend's for them: their player id. */
+  by?: string;
   /** The waiver week it belongs to. */
   periodId?: string;
   /** A stock market (step A10 part 3c): what the move sold for and paid, at the prices then, and its fee (the cash ledger). */

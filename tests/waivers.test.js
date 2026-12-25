@@ -975,12 +975,13 @@ test("spoilers: a pickup from the old live rounds after an unrevealed episode is
   assert.ok(!S.getCastaway(v, "jelly").replenishClaimed, "her loss is unclaimed again");
 });
 
-// ---- Shared ownership, Active Roster, computer players ----
+// ---- Shared ownership (in windows: a show's shared teams replace as you go otherwise, tests/as-you-go.test.js), Active Roster, computer players ----
+
+const WINDOWS = { type: "active-roster", shared: true, settings: { replaceRule: "windows", waiverWindows: { schedule: "every", every: 3, swaps: 1 } } };
 
 test("shared ownership: two claims for the same castaway both go through", () => {
-  const s = afterEpisode3({ type: "active-roster", shared: true });
-  // Only when short (2 active slots: down to 1). Take Sam and Kim down.
-  ["kilby", "k2", "k3"].forEach((id) => S.addElimination(s, "ep3", id, "Voted Out"));
+  const s = afterEpisode3(WINDOWS);
+  S.addElimination(s, "ep3", "k2", "Voted Out");
   assert.equal(W.pickupsOwed(s, "sam").count, 1);
   assert.equal(W.pickupsOwed(s, "kim").count, 1);
   const run = W.process(s, {
@@ -994,7 +995,7 @@ test("shared ownership: two claims for the same castaway both go through", () =>
 test("shared ownership: someone dropped earlier in the run can still be added by anyone else", () => {
   // Exclusive leagues hold a castaway dropped in the run back until free agency; in a shared league,
   // Kim letting Mike go has nothing to do with whether Andrew may have him.
-  const s = afterEpisode3({ type: "active-roster", shared: true });
+  const s = afterEpisode3(WINDOWS);
   const run = W.process(s, {
     kim: claim(s, "kim", { pairs: [pair("rob", "mike")] }),
     andrew: claim(s, "andrew", { pairs: [pair("mike", "carter"), pair("ori", "carter")] }),
@@ -1006,7 +1007,7 @@ test("shared ownership: someone dropped earlier in the run can still be added by
 });
 
 test("Active Roster: an unfilled replacement at airtime gets the free agent with the most points", () => {
-  const s = afterEpisode3({ type: "active-roster", shared: true });
+  const s = afterEpisode3(WINDOWS);
   ["kilby", "s3"].forEach((id) => S.addElimination(s, "ep3", id, "Voted Out"));
   const ev = S.formatOf(s).events.find((e) => S.ActiveRosterLogic.pointsFor(s, e.id) > 0);
   S.addScoringEvent(s, "ep2", ev.id, "linnea");

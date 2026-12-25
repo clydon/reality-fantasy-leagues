@@ -46,6 +46,8 @@ export const POST = apiRoute(async (req, { params }: { params: Promise<{ seasonI
       if (StateLogic.GhostLogic.isCatchingUp(s, h.playerId)) {
         if (StateLogic.GhostLogic.catchUpWeek(s, h.playerId, h.mark)?.episode !== n) return;
       } else if (StateLogic.GhostLogic.lateWindow(s, h.playerId, h.mark, at.getTime())?.episode !== n) return;
+      // In a game that replaces as you go, a place they hadn't filled is filled as they start (StateLogic.AsYouGoLogic), so what they watch with is what counts.
+      if (StateLogic.AsYouGoLogic.window(s, h.playerId, h.mark, at.getTime())?.after === n - 1) StateLogic.AsYouGoLogic.fillSeat(s, h.playerId, n - 1);
       locked = StateLogic.GhostLogic.lockIn(s, h.playerId, n, at.toISOString());
       // A game at your own pace: its computer players lock theirs in as you do (bot-logic.js readyFor), for the live card.
       if (locked && StateLogic.GhostLogic.ownPace(s)) Bots.readyFor(s, n);
