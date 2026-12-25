@@ -1,4 +1,4 @@
-import { ensureSeasonRulebook } from "@db/rulebooks.js";
+import { ensureSeasonRulebook, freshenUnstarted } from "@db/rulebooks.js";
 import { hitOf, kindOf, pickSeason, sameShow, seasonStatus, type TvSeason } from "@/lib/game/listing";
 import { easternDay, listingDays, scheduleRows, talkOf, weekListings, type ListingRow, type ScheduleShow, type WeekListing } from "@/lib/game/tv-listings";
 import { listedSeason, termsOf } from "./add-show";
@@ -327,6 +327,13 @@ export async function refreshListings(base: string, opts: { now?: Date; force?: 
     await keepSeasons(base, now, pace, run);
   } catch (e) {
     note("listing seasons", e);
+  }
+  try {
+    // What hasn't started plays by its show's rules as they are now, what the engine has learned since included (db/rulebooks.js).
+    const fresh = await freshenUnstarted(pool);
+    if (fresh.seasons || fresh.games) console.log(`[listings] rules brought up to date: ${fresh.seasons} seasons that haven't started, ${fresh.games} games on one`);
+  } catch (e) {
+    note("the rules of seasons to come", e);
   }
   try {
     run.linked = await linkByName(shows, base, now, pace);

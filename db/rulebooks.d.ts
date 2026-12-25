@@ -144,6 +144,12 @@ export function phaseCues(
   seasonId: string,
   blocks: RulebookBlocks
 ): Promise<Record<string, { episode: number; by: "research" | "results" | "left"; left?: number }>>;
+/** Something of it has aired, or it has an answer or a result: it keeps the rules it was made with. */
+export function seasonStarted(db: Db, seasonId: string): Promise<boolean>;
+/** A rulebook of a season that hasn't started, compiled again from its own blocks and changes; null when nothing's different. */
+export function freshRules(db: Db, row: Rulebook | null, opts?: { base?: FormatData | null }): Promise<Rulebook | null>;
+/** Every season that hasn't started brought up to its show's rules as they are now, and the games on one. */
+export function freshenUnstarted(db: Pool): Promise<{ seasons: number; games: number }>;
 export function ensureSeasonRulebook(db: Db, seasonId: string): Promise<(Ensured & { source: RulebookSource }) | null>;
 /** The rulebook id a made show's stored format came from ("" when it doesn't say), or null for any other format. */
 export function madeFormat(db: Db, formatId: string | null | undefined): Promise<string | null>;

@@ -194,13 +194,11 @@ const clauses = (text: string) =>
     .map((s) => s.trim())
     .filter(Boolean);
 
-/** Read what was typed into what it would save: a read a moment said, in the order typed. */
-export function readTyped(text: string, src: ReadSource): Read[] {
-  const all = candidates(src);
+/** Each of a typed line's moments with who it names, and the words left over for what happened. */
+function whoIn(text: string, src: Pick<ReadSource, "cast" | "groups">): { words: string; named: string[]; group: string | null; rest: string[] }[] {
   const people = src.cast.map((c) => ({ name: c.name, parts: partsOf(c.name, c.goesBy), called: norm(c.goesBy || fromName(c.name)) }));
   const groups = src.groups.map((g) => ({ name: g.name, parts: tokens(g.name) }));
-  const reads: Read[] = [];
-  for (const words of clauses(text)) {
+  return clauses(text).map((words) => {
     // "Got voted out", "gets booted": a passive going home, not a find.
     const ws = tokens(words).filter((w, i, all) => !(BANK[w] === "find" && /^(get|gets|got)$/.test(w) && BANK[all[i + 1]] === "out"));
     const named: string[] = [];
@@ -225,6 +223,25 @@ export function readTyped(text: string, src: ReadSource): Read[] {
       }
       if (!STOP.has(w)) rest.push(stemOf(w));
     }
+    return { words, named, group, rest };
+  });
+}
+
+/** Who a line that says nobody did anything names ("Sharonda", "Sharonda and Devin", "Toka"): what they did is still to ask. Null for a line that says
+ *  what happened, or names nobody. */
+export function namesAlone(text: string, src: Pick<ReadSource, "cast" | "groups">): { people: string[]; group: string | null } | null {
+  const all = whoIn(text, src);
+  if (all.some((x) => x.rest.length)) return null;
+  const people = [...new Set(all.flatMap((x) => x.named))];
+  const group = all.find((x) => x.group)?.group ?? null;
+  return people.length || group ? { people, group } : null;
+}
+
+/** Read what was typed into what it would save: a read a moment said, in the order typed. */
+export function readTyped(text: string, src: ReadSource): Read[] {
+  const all = candidates(src);
+  const reads: Read[] = [];
+  for (const { words, named, group, rest } of whoIn(text, src)) {
     const said = new Set(rest);
     // Names alone, or nothing but chat words without anyone: chat.
     if (!said.size) continue;
