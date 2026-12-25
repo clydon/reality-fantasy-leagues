@@ -66,6 +66,8 @@ const faults = () => {
         await page.waitForTimeout(500);
       }
       if (whole) {
+        // (What's under the first view comes a moment after it.)
+        await page.waitForTimeout(700);
         // As tall as what scrolls in it, so all of it's in one picture.
         const h = await page.evaluate(() => {
           const x = document.querySelector("[data-start-scroll]");

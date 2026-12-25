@@ -30,7 +30,7 @@ import { KindWall, Lengths, LIT, WallFoot, type WallLength } from "./wall";
 
 type GM = typeof GalleryModule;
 const NONE: Wall = { groups: [], kinds: [] };
-type Made = Pick<WallKind, "id" | "group" | "name" | "line">;
+type Made = Pick<WallKind, "id" | "group" | "name" | "line"> & Partial<WallKind>;
 const lastWord = (name: string) => name.trim().split(/\s+/).pop() ?? name;
 const markOf = (marks: Map<string, Mark>, s: { id: string; name: string }): Mark => marks.get(s.id) ?? { abbr: lastWord(s.name).slice(0, 3).toUpperCase(), color: null, short: lastWord(s.name) };
 const ordered = <T extends { home?: unknown }>(sides: T[]) => [...sides].sort((a, b) => Number(!!a.home) - Number(!!b.home));
@@ -127,7 +127,7 @@ function WithMatch(p: SportWallProps & { game: MatchGame & { id: string } }) {
   add(find((s) => s.id === "winner"), { id: "mk-winner", group: "pools", name: "Who wins", line: "Pick a side" });
   add(find((s) => s.id === "ou-score"), { id: "mk-total", group: "predict", name: "Over or under", line: `Total ${MG.scoreWord(league)}` });
   const label = counted ? `${counted.label.replace(/^./, (c) => c.toUpperCase())}s` : "";
-  add(pool ? { d: { ...pool.d, count: Math.min(3, MG.MAX_EACH) } } : null, { id: "mk-pool", group: "pools", name: label, line: counted?.verb ? `Who’ll ${counted.verb.replace(/^score a (touchdown|goal)$/, "score")}?` : "Pick your players" });
+  add(pool ? { d: { ...pool.d, count: Math.min(3, MG.MAX_EACH) } } : null, { id: "mk-pool", group: "pools", name: label, line: counted?.verb ? `Who’ll ${counted.verb.replace(/^score a (touchdown|goal)$/, "score")}?` : "Pick your players", often: "1 min" });
   add(lead ? find((s) => s.id === `most-${lead.key}`) : null, { id: "mk-most", group: "pools", name: `Most ${MG.pluralOf(league, lead?.key ?? "")}`, line: "Name one player" });
   add(star ? player : null, { id: "mk-player", group: "predict", name: curly(`${star?.short}'s ${lead?.plural}`), line: "Over or under" });
   const drafts = new Map(of.map((x) => [x.id, x]));

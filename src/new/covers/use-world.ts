@@ -8,7 +8,7 @@ import type { TableRow } from "@/lib/stats/table";
 import { useHeldFrom } from "../sports/held";
 import { useShowColour } from "../tune-in";
 import { isTeamBadge } from "../ui/team-pictures";
-import { castFor, inTurn, mixed, type CoverFace, type CoverSeat, type CoverTeam, type CoverWorld } from "./cast";
+import { castFor, hexOf, inTurn, mixed, type CoverFace, type CoverSeat, type CoverTeam, type CoverWorld } from "./cast";
 
 // Who and what the covers are drawn from, read the way the app already has it: a show's cast as far as you've seen (the Cast tab's own read), a sport's players from tonight's two teams or
 // its table of the season. Nothing here is asked for a cover alone but those two, once each.
@@ -48,7 +48,7 @@ export function useSportWorld({ league, teams, sides, line, points, tonight, cou
     const rows = ((table.data?.rows ?? []) as TableRow[]).filter((r) => r.photo && !isTeamBadge(r.photo) && r.games > 0);
     const most = Math.max(0, ...rows.map((r) => r.games));
     const real = rows.filter((r) => r.games >= most / 2).map((r) => ({ r, pos: r.sub, worth: worth(points, r.stats, r.games) ?? 0 }));
-    return best(real, 24).map(({ r, worth: w }) => ({ name: r.short, photo: r.photo, colour: r.tag?.colour ?? null, points: round(w) }));
+    return best(real, 24).map(({ r, worth: w }) => ({ name: r.short, photo: r.photo, colour: hexOf(r.tag?.colour), points: round(w) }));
   }, [table.data, points]);
   const idle = !tonight && !(table.isFetched && !known.length);
   const opts = useMakeOptions(idle ? null : league, idle ? [] : sides, couchId);

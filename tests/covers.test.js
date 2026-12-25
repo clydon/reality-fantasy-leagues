@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { castFor, faceAt, inTurn, mixed, seatAt, sized, startAt } = jiti("../src/new/covers/cast.ts");
+const { castFor, faceAt, hexOf, inTurn, mixed, seatAt, sized, startAt } = jiti("../src/new/covers/cast.ts");
 const { BASES } = require("../src/lib/game/start-gallery/index.js");
 const { SPORT_BASES } = require("../src/lib/game/start-gallery/sports.js");
 const { KIND_ORDER } = require("../src/lib/game/start-gallery/wall.js");
@@ -47,6 +47,9 @@ test("a couch of one has the bots that make up its count beside it, then an empt
 test("both teams are on every cover, and a league's best aren't all one position", () => {
   assert.deepEqual(inTurn([1, 2, 3], ["a"]), [1, "a", 2, 3]);
   assert.deepEqual(mixed(["q1", "q2", "q3", "r1", "w1", "r2"], (x) => x[0]), ["q1", "r1", "w1", "q2", "r2", "q3"]);
+});
+test("a team's colour is taken with its # or without", () => {
+  assert.deepEqual(["#008e97", "008e97", null, undefined, ""].map(hexOf), ["008e97", "008e97", null, null, null]);
 });
 test("a player's picture is one size whatever he's drawn on, and nobody else's is touched", () => {
   assert.equal(sized("https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/1.png&w=160&h=160&scale=crop"), "https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/1.png&w=256&h=256&scale=crop");

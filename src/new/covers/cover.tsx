@@ -41,7 +41,8 @@ export const Cover = memo(function Cover({ kind, size = "tile", n, bots = 0 }: {
   return (
     <span aria-hidden data-cover={id} className="absolute inset-0 overflow-hidden">
       <Ground at={(id.charCodeAt(0) * 37) % 100} />
-      <span className="absolute inset-x-0 bottom-0 flex items-center justify-center" style={{ top: size === "head" ? HEAD_FROM : 0 }}>
+      {/* (Two to a row on the narrowest phones: the same drawing, a size down.) */}
+      <span className={`absolute inset-x-0 bottom-0 flex items-center justify-center ${size === "tile" ? "max-[359px]:[zoom:.82]" : ""}`} style={{ top: size === "head" ? HEAD_FROM : 0 }}>
         <One.Provider value={one}>
           <Draw z={(x) => Math.round(x * k)} k={k} n={n} />
         </One.Provider>

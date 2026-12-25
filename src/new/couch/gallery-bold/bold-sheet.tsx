@@ -16,7 +16,7 @@ import { openCouchSheet } from "../couch-sheets";
 import { Btn } from "../../ui/parts";
 import { Sheet } from "../../ui/sheet";
 import { jobKey, runJob, setJob } from "./ai-jobs";
-import { EveryBody, MenuBody, SayIt, type HowOpen } from "./menu";
+import { EveryBody, MenuBody, type HowOpen } from "./menu";
 import * as Menu from "@/lib/game/start-gallery/menu.js";
 import { HowItPlays, type HowItem } from "./how-it-plays";
 import { everyCount, type GameState } from "@/lib/game/start-gallery/menu.js";

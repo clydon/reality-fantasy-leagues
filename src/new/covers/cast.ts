@@ -85,6 +85,9 @@ export function castFor(cast: Stat[], o: { again?: boolean; seen?: number } = {}
   return { people: pictured(cast.filter(inn)).map(face), gone: pictured(cast.filter((c) => !inn(c))).map((c) => ({ ...face(c), points: null })) };
 }
 
+/** A colour as a team's field takes it: a table's has a # before it, a team's hasn't. */
+export const hexOf = (c: string | null | undefined): string | null => c?.replace(/^#/, "") || null;
+
 /** ESPN's headshots come at any size asked for: one size for every cover, so a player's is fetched once whatever he's drawn on. */
 export const PX = 256;
 export const sized = (photo: string | null): string | null => (photo && /espncdn\.com\/combiner\//.test(photo) ? photo.replace(/([?&][wh])=\d+/g, `$1=${PX}`) : photo);
