@@ -1,7 +1,7 @@
 // Dev-only: a stand-in for TVmaze (src/lib/server/listings.ts), so a check can search and add shows from "the TV listings"
 // (docs/PLAN-new-design.md step 10 part 1) without the real one. It answers the calls the app makes:
 //   GET /search/shows?q=        every show whose name holds the words (case-insensitive), TVmaze's { score, show } rows
-//   GET /shows/:id?embed=seasons  the show with _embedded.seasons
+//   GET /shows/:id?embed=seasons  the show with _embedded.seasons, and its pictures where they're asked for (`images`, TVmaze's shape)
 //   GET /seasons/:id/episodes   that season's episodes
 //   GET /shows/:id/cast         the show's main cast (people and the characters they play), for Make it a game
 //   GET /episodes/:id/guestcast an episode's guest cast: its show's `guestCast` rows (TVmaze's shape, people with photos), for
@@ -18,7 +18,7 @@
 //
 //   const tv = await require("./fake-listings").start();          // or start({ shows: [...] })
 //   // point the dev server at it: header  x-gys-listings: tv.url   (next dev only, loopback only)
-//   tv.asked (paths asked, in order);  tv.down = true (every call 503s);  tv.updated = [ids] or null;  tv.changedAt = { id: s };
+//   tv.asked (paths asked, in order);  tv.down = true (every call 503s);  tv.slow = ms (each waits that long);  tv.updated = [ids] or null;  tv.changedAt = { id: s };
 //   await tv.close();
 //
 // No database and no app server: only the listings' side. Every show's name starts "ZT " and its id is 990001 and up, so
@@ -195,13 +195,14 @@ function shows(now = Date.now()) {
 
 async function start(opts = {}) {
   const tv = { asked: [], down: false, url: null, shows: opts.shows || shows(), updated: null, changedAt: {} };
-  const server = http.createServer((req, res) => {
+  const server = http.createServer(async (req, res) => {
     const send = (status, body) => {
       res.writeHead(status, { "content-type": "application/json" });
       res.end(JSON.stringify(body));
     };
     const u = new URL(req.url, "http://x");
     tv.asked.push(u.pathname + u.search);
+    if (tv.slow) await new Promise((r) => setTimeout(r, tv.slow));
     if (tv.down) return send(503, { message: "the stand-in listings are down" });
     let m;
     if (u.pathname === "/search/shows") {
@@ -212,7 +213,7 @@ async function start(opts = {}) {
     if ((m = u.pathname.match(/^\/shows\/(\d+)$/))) {
       const s = tv.shows.find((x) => x.show.id === Number(m[1]));
       if (!s) return send(404, { name: "Not Found" });
-      return send(200, { ...s.show, _embedded: { seasons: s.seasons.map((x) => x.season) } });
+      return send(200, { ...s.show, _embedded: { seasons: s.seasons.map((x) => x.season), ...(u.searchParams.getAll("embed[]").includes("images") ? { images: s.images || [] } : {}) } });
     }
     if ((m = u.pathname.match(/^\/shows\/(\d+)\/cast$/))) {
       const s = tv.shows.find((x) => x.show.id === Number(m[1]));

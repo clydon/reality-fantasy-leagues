@@ -162,6 +162,7 @@ export function whereTarget(show: ShowData, me: string | null = null): WhereTarg
     show: name,
     artUrl: h.show.artUrl,
     artPosition: "center",
+    wideUrl: h.show.backdropUrl ?? null,
     aired: show.latestAired,
     status: h.status === "upcoming" || h.status === "completed" ? h.status : "airing",
     premiere: h.premiereDate,

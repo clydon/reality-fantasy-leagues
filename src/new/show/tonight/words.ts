@@ -7,6 +7,7 @@ import { headlineAgrees, keepCounts, namesAnyone, onlyWhoLeft, sentenceCase } fr
 import { didWin, partMark } from "@/lib/game/part-words";
 import { someNamed } from "@/lib/game/people-named";
 import { allOutWords } from "@/lib/game/show-words";
+import { dayOnly } from "@/lib/game/day-only";
 
 /** "8 PM", "8:30 PM". */
 export const clock = (at: number) => new Date(at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(":00", "");
@@ -16,7 +17,9 @@ export function until(at: number, now: number): string {
   const ms = Math.max(0, at - now);
   const h = Math.floor(ms / 3600_000);
   const m = Math.floor((ms % 3600_000) / 60_000);
-  if (h >= 30) {
+  // (Nobody has said its hour: only by the day, however near.)
+  if (dayOnly(at) && new Date(at).toDateString() === new Date(now).toDateString()) return "today";
+  if (h >= 30 || dayOnly(at)) {
     // By the calendar, as every other countdown here says it (clock.ts): 34 hours off, two nights from now, is "in 2 days", never "1 days".
     const day = (t: number) => new Date(t).setHours(0, 0, 0, 0);
     const days = Math.round((day(at) - day(now)) / 86_400_000);
@@ -37,15 +40,15 @@ export function agoWords(at: string | null | undefined, now: number): string | u
   return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }).replace(",", "");
 }
 
-/** "tonight 8 PM", "today 1 PM", "Wed 8 PM", "Wed Dec 23 8 PM" (more than a week off). */
+/** "tonight 8 PM", "today 1 PM", "Wed 8 PM", "Wed Dec 23 8 PM" (more than a week off); the day alone where nobody has said the hour. */
 export function when(at: number | null, now: number): string {
   if (at == null) return "date to come";
   const d = new Date(at);
-  const time = clock(at);
-  if (d.toDateString() === new Date(now).toDateString()) return `${d.getHours() >= 17 ? "tonight" : "today"} ${time}`;
+  const time = dayOnly(at) ? "" : clock(at);
+  if (d.toDateString() === new Date(now).toDateString()) return `${d.getHours() >= 17 ? "tonight" : "today"} ${time}`.trim();
   const days = (at - now) / 86_400_000;
   const day = d.toLocaleDateString("en-US", days < 6.5 ? { weekday: "short" } : { weekday: "short", month: "short", day: "numeric" }).replace(",", "");
-  return `${day} ${time}`;
+  return `${day} ${time}`.trim();
 }
 
 /** When an episode aired, calmly: "Aired tonight at 8 PM", "Aired last night", "Aired Mon", "Aired Nov 30". */
@@ -54,7 +57,7 @@ export function airedWords(at: number, now: number): string {
   const midnight = (t: number) => new Date(t).setHours(0, 0, 0, 0);
   const days = Math.round((midnight(now) - midnight(at)) / 86_400_000);
   const evening = d.getHours() >= 17;
-  if (days <= 0) return `Aired ${evening ? "tonight" : "today"} at ${clock(at)}`;
+  if (days <= 0) return dayOnly(at) ? "Out today" : `Aired ${evening ? "tonight" : "today"} at ${clock(at)}`;
   if (days === 1) return `Aired ${evening ? "last night" : "yesterday"}`;
   if (days < 7) return `Aired ${d.toLocaleDateString("en-US", { weekday: "short" })}`;
   return `Aired ${d.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(d.getFullYear() !== new Date(now).getFullYear() ? { year: "numeric" } : {}) })}`;
@@ -108,6 +111,7 @@ export function answerOf(a: AnswerIn, now: number): { big: string; door: string;
   if (n.live) return { big: `${name} · on now`, door, after: null };
   if (n.at == null) return { big: `${name} · date to come`, door, after: null };
   // Tonight: the episode and "tonight" carry the title; the hour and how long until go on the line under it.
+  if (dayOnly(n.at) && until(n.at, now) === "today") return { big: `${name} today`, door, after: null };
   if (new Date(n.at).toDateString() === new Date(now).toDateString()) return { big: `${name} tonight`, door, after: `${clock(n.at)} · ${until(n.at, now)}` };
   return { big: `${name} · ${when(n.at, now)}`, door, after: until(n.at, now) };
 }

@@ -2,6 +2,8 @@
 // days ("Wed 8:05 PM · in 5 days"); seconds tick only inside the last day. Pure, so tests/new-nav.test.js can
 // check it; times are shown in the viewer's own time zone.
 
+import { dayOnly } from "@/lib/game/day-only";
+
 const DAY = 24 * 60 * 60 * 1000;
 
 function startOfDay(t: number): number {
@@ -27,8 +29,9 @@ const spoken = (time: string) => (sportHours ? time : time.replace(/:00(?=\s?[AP
 /** An hour in a sentence: "8 PM", "8:05 PM". */
 export const hourOf = (t: number) => spoken(timeOf(t));
 
-/** "Wed 8:05 PM", "Wed 8 PM". */
+/** "Wed 8:05 PM", "Wed 8 PM"; "Wed", where nobody has said the hour (lib/game/day-only.ts). */
 export function airTime(t: number): string {
+  if (dayOnly(t)) return dayOf(t);
   return spoken(new Date(t).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }).replace(",", ""));
 }
 
@@ -38,6 +41,7 @@ export function airTime(t: number): string {
  * tonight", "by Wed 8 PM" read as another day (the check).
  */
 export function lockTime(t: number, now = Date.now()): string {
+  if (dayOnly(t)) return comingTime(t, now);
   if (!sportHours && dayDiff(t, now) === 0) return `${hourOf(t)} ${new Date(t).getHours() >= 17 ? "tonight" : "today"}`;
   if (dayDiff(t, now) < 7) return airTime(t);
   const d = new Date(t);
@@ -47,8 +51,10 @@ export function lockTime(t: number, now = Date.now()): string {
 /** When something still to come is on: "Thu 9 PM" within the coming week, today's too; past it the day itself ("Thu, Jan 14, 9 PM"): a season that
  *  starts in January said "THU 9 PM" on Home in December. */
 export function comingTime(t: number, now = Date.now()): string {
+  const day = () => new Date(t).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+  if (dayOnly(t)) return dayDiff(t, now) === 0 ? "today" : dayDiff(t, now) < 7 ? airTime(t) : day();
   if (dayDiff(t, now) < 7) return airTime(t);
-  return `${new Date(t).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}, ${hourOf(t)}`;
+  return `${day()}, ${hourOf(t)}`;
 }
 
 /** When an episode aired: "Wed 8:05 PM" within the last week; before that the day itself ("Jul 30"; "Dec 16, 2025" in another
@@ -71,7 +77,7 @@ export function dayOf(t: number, long = false): string {
 
 /** Whether a clock for t should tick by the second (inside the last day) rather than read in days. */
 export function ticks(t: number, now = Date.now()): boolean {
-  return t - now <= DAY;
+  return !dayOnly(t) && t - now <= DAY;
 }
 
 /**
