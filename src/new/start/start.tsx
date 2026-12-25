@@ -42,6 +42,7 @@ import { WallStop, WallWaiting } from "./stop";
 import { useOn } from "./use-on";
 import { useStart } from "./use-start";
 import { AlsoRow } from "./wall";
+import { askedFor } from "../couch/gallery-bold/ai-jobs";
 import { askFor, LookFor, Words, type Untold } from "./words";
 
 /** One somebody had set their way and left: on the wall to pick up again, for the visit. */
@@ -248,7 +249,7 @@ function Started({ open, onOpenChange, on, start, waiting }: { open: boolean; on
     [saved, input, gm, sport, pg]
   );
   const community = useMemo(() => communityOf(input, gm.BASES, gm).filter((c) => c.base), [gm, input]);
-  const [at, setAt] = useState<WallAt>(() => ({ len: start.length === "next" ? (input.sport ? "game" : "next") : start.length === "few" && !input.sport ? "few" : start.event ? "game" : "rest", group: "all", q: "" }));
+  const [at, setAt] = useState<WallAt>(() => ({ len: start.length === "next" ? (input.sport ? "game" : "next") : start.length === "few" && !input.sport ? "few" : start.event ? "game" : "rest", group: "all", q: start.screen === "describe" ? (askedFor(input.seasonId)?.words ?? "") : "" }));
   const seats = useMemo(() => seatsOf(home, input.couch.id), [home, input.couch.id]);
   const playing = useMemo(() => {
     const names = (here?.games ?? []).map((g) => String((g as { name?: string }).name ?? "").toLowerCase());

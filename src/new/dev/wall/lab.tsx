@@ -59,7 +59,7 @@ function said(w: World, how: string) {
   const heard = { problems: [], waits: [], said: [], assumed: [], notes: [], botSummary: "", offers: { bots: null, moments: [] as { label: string }[] }, set: [] };
   const option = (id: string) => ({ base: id, name: baseById(id)!.name, plain: baseById(id)!.plain, state: "plays", spec: spec(id) });
   const result = {
-    sure: { ...heard, state: "ok", spec: spec("lives"), name: "Last one standing", describe: { short: { title: "Last one standing", line: "" } }, ask: [{ question: "Count crying?", part: "newMoment", moment: { label: "Cries" }, options: [] }], cantYet: [{ what: "extra if somebody cries", why: "Nobody looks for that on this show yet." }], offers: { bots: null, moments: [{ label: "Cries" }] } },
+    sure: { ...heard, state: "ok", spec: spec("lives"), name: "Last one standing", describe: { short: { title: "Last one standing", line: "" } }, ask: [{ question: "Count crying?", part: "newMoment", moment: { label: "Cries" }, options: [] }], cantYet: [{ what: "extra if somebody cries", why: "Nobody looks for that on this show yet.", newMoment: "Cries" }, { what: "a crown for the winner", why: "Games don’t have prizes yet." }], offers: { bots: null, moments: [{ label: "Cries" }] } },
     choice: { ...heard, state: "choice", spec: null, ask: [], cantYet: [], choices: ["pool", "lives", "norepeat"].map(option) },
     none: { state: "none", why: "" },
   }[how];

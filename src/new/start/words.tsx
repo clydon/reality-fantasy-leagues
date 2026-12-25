@@ -7,6 +7,7 @@ import { ArrowRight } from "lucide-react";
 import type { Base, Spec } from "@/lib/game/start-gallery/index.js";
 import type { WallKind } from "@/lib/game/start-gallery/wall.js";
 import type { GameWordsResult } from "@/lib/server/game-words";
+import { KIND_LINES } from "@/lib/game/start-gallery/menu.js";
 import { etaWords } from "@/lib/season-fill";
 import { wizardApi } from "../data";
 import { jobKey, runJob, setJob, setLooking, useJobs } from "../couch/gallery-bold/ai-jobs";
@@ -69,7 +70,8 @@ export function Words({ open, onBack, on, words: typed, onWords, bases, onGame, 
     if (!x) return;
     const m = sure.ask.find((a) => a.part === "newMoment" && a.moment)?.moment;
     setJob(key, null);
-    onGame(x, m ? { ask: askId, index: Math.max(0, sure.offers.moments?.findIndex((y) => y.label === m.label) ?? 0), label: m.label, words: job!.words } : null, true);
+    // (What somebody can start looking for is said once, with the way to.)
+    onGame(m ? { ...x, cant: x.cant?.filter((c) => !(c as { newMoment?: unknown }).newMoment) } : x, m ? { ask: askId, index: Math.max(0, sure.offers.moments?.findIndex((y) => y.label === m.label) ?? 0), label: m.label, words: job!.words } : null, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once for each answer
   }, [open, sure, askId]);
 
@@ -114,8 +116,8 @@ export function Words({ open, onBack, on, words: typed, onWords, bases, onGame, 
         ))}
         {(tiles.length > 0 || near.length > 0) && (
           <div data-words-near={tiles.length ? "choice" : "near"} className="grid grid-cols-2 gap-1.5">
-            {tiles.map((o) => <KindTile key={o.base} k={tile(o.base, o.name, o.plain ?? "")} onPick={() => ((x) => x && onGame(x, null, false))(make({ spec: o.spec, base: o.base, name: o.name }))} />)}
-            {near.map((b) => <KindTile key={b.id} k={tile(b.id, b.name, b.plain)} onPick={() => onKind(b)} />)}
+            {tiles.map((o) => <KindTile key={o.base} k={tile(o.base, o.name, KIND_LINES[o.base] ?? o.plain ?? "")} onPick={() => ((x) => x && onGame(x, null, false))(make({ spec: o.spec, base: o.base, name: o.name }))} />)}
+            {near.map((b) => <KindTile key={b.id} k={tile(b.id, b.name, KIND_LINES[b.id] ?? b.plain)} onPick={() => onKind(b)} />)}
           </div>
         )}
       </div>

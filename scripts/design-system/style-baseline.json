@@ -7,11 +7,6 @@
       "count": 1
     }
   },
-  "src/new/backstage/game-settings.tsx": {
-    "design-system/waited-write": {
-      "count": 2
-    }
-  },
   "src/new/backstage/results.tsx": {
     "design-system/no-hand-typed-size": {
       "count": 2
@@ -23,11 +18,6 @@
     },
     "design-system/waited-write": {
       "count": 9
-    }
-  },
-  "src/new/backstage/settings.tsx": {
-    "design-system/waited-write": {
-      "count": 3
     }
   },
   "src/new/backstage/waivers.tsx": {
@@ -45,27 +35,27 @@
   },
   "src/new/couch/gallery-bold/how-it-plays.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 13
+      "count": 3
     }
   },
   "src/new/couch/gallery-bold/menu.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 9
+      "count": 5
     }
   },
   "src/new/couch/gallery-bold/parts.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 14
+      "count": 3
     }
   },
   "src/new/couch/gallery-bold/pictures.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 20
+      "count": 11
     }
   },
   "src/new/couch/gallery-bold/setup.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 15
+      "count": 4
     }
   },
   "src/new/couch/join-game.tsx": {
@@ -315,7 +305,7 @@
       "count": 1
     },
     "design-system/waited-write": {
-      "count": 2
+      "count": 1
     }
   },
   "src/new/preview/live-story.tsx": {
