@@ -5,7 +5,9 @@
 import type { ReactNode } from "react";
 import { ArrowDown, ArrowUp, Mic, Tv } from "lucide-react";
 import { teamField } from "../../sports/team-field";
-import { Blank, Chips, headshot, Heart, Logo, Num, Pick, STARS, TEAMS, Tick, useWorld, You, type Who } from "./kit";
+import { KindPic } from "../../couch/start-range/kind-pic";
+import { MORE } from "./covers-more";
+import { Chips, headshot, Heart, Logo, Num, Pick, STARS, TEAMS, Tick, useWorld, You, type Who } from "./kit";
 
 export interface Game {
   id: string;
@@ -24,7 +26,8 @@ export const GAMES: Record<"sport" | "show", { groups: [string, string][]; games
     groups: [["quick", "Quick"], ["team", "Pick players"], ["bets", "Bets"]],
     games: [
       { id: "td", name: "Touchdowns", line: "Who’ll score?", group: "team", mins: "1 min", steps: ["Pick 3", "They score", "A point each"] },
-      { id: "draft", name: "Draft", line: "3 players each", group: "team", mins: "5 min", steps: ["Take turns", "They score", "Most points wins"] },
+      { id: "draft", name: "Fantasy draft", line: "3 players each", group: "team", mins: "5 min", steps: ["Take turns", "Fantasy points", "Most points wins"] },
+      { id: "few", name: "Pick a few", line: "Fantasy points", group: "team", mins: "1 min", steps: ["Pick any 3", "Fantasy points", "Most points wins"] },
       { id: "squares", name: "Squares", line: "Pure luck", group: "quick", mins: "1 min", steps: ["Take squares", "Score’s last digits", "Your square pays"] },
       { id: "three", name: "Three picks", line: "Winner, star, total", group: "quick", mins: "1 min", steps: ["Tap three", "Watch", "Most right wins"] },
       { id: "ou", name: "Over or under", line: "Total points", group: "quick", mins: "10 sec", steps: ["One number", "Over or under", "Right scores"] },
@@ -41,7 +44,8 @@ export const GAMES: Record<"sport" | "show", { groups: [string, string][]; games
     groups: [["quick", "Quick"], ["team", "Pick people"], ["bets", "Bets"], ["twist", "Twists"]],
     games: [
       { id: "out", name: "Who’s going home", line: "Pick one", group: "quick", mins: "10 sec", steps: ["Pick one", "Watch", "Right scores"] },
-      { id: "draft", name: "Draft", line: "3 people each", group: "team", mins: "5 min", steps: ["Take turns", "They score", "Most points wins"] },
+      { id: "draft", name: "Fantasy draft", line: "3 people each", group: "team", mins: "5 min", steps: ["Take turns", "Fantasy points", "Most points wins"] },
+      { id: "few", name: "Pick a few", line: "Fantasy points", group: "team", mins: "1 min", steps: ["Pick any 3", "Fantasy points", "Most points wins"] },
       { id: "three", name: "Three guesses", line: "About tonight", group: "quick", mins: "1 min", steps: ["Tap three", "Watch", "Most right wins"] },
       { id: "traitors", name: "Secret traitors", line: "Two have a secret", group: "twist", mins: "5 min", steps: ["Two get a secret", "Everyone drafts", "Find them"] },
       { id: "bets", name: "Betting pool", line: "200 chips each", group: "bets", mins: "2 min", steps: ["200 chips", "Bet what you like", "Most chips wins"] },
@@ -56,9 +60,17 @@ export const GAMES: Record<"sport" | "show", { groups: [string, string][]; games
   },
 };
 
+/** The catalogue's own ids for the games drawn above (start-gallery's bases, a show's and a sport's). */
+const SAME: Record<string, string> = {
+  sheet: "three", bank: "bets", overunder: "ou", reversed: "reverse",
+  "sp-league": "h2h", "sp-points": "fantasy", "sp-bestball": "bestball", "sp-cats": "cats", "sp-roto": "cats", "sp-guillotine": "guillotine", "sp-keeper": "keeper", "sp-auction": "auction", "sp-week-draft": "draft", "sp-game-draft": "draft",
+  "sp-playoff-draft": "fantasy", "sp-pickem": "winner", "sp-pickem-team": "winner", "sp-confidence": "confidence", "sp-h2h-pickem": "h2hpicks", "sp-pick-a-few": "few", "sp-scorer-pool": "td", "sp-props": "three", "sp-ou": "ou", "sp-totals": "ou",
+  "sp-margin": "margin", "sp-squares": "squares", "sp-bank": "bets", "sp-parlay": "parlay", "sp-bracket": "bracket", "sp-weeks": "weeks",
+};
 /** The drawing alone, filling whatever box it's in. `k`: how big, 1 in a row, 1.4 on the wall, 2.2 as the card. */
-export function Cover({ id, k = 1 }: { id: string; k?: number }) {
+export function Cover({ id: kind, k = 1, n, from = 0 }: { id: string; k?: number; /** Its own number, where the drawing has one: how many chips. */ n?: number; /** Where the drawing starts, for a page's head with its buttons over it: only the ground is behind them. */ from?: number }) {
   const { sport, world } = useWorld();
+  const id = SAME[kind] ?? kind;
   const z = (n: number) => Math.round(n * k);
   // Behind each one, tonight's own colours: the two teams', or the show's picture gone dark.
   const ground = sport ? (
@@ -74,9 +86,11 @@ export function Cover({ id, k = 1 }: { id: string; k?: number }) {
   const wrap = (children: ReactNode, bg?: string) => (
     <span className="absolute inset-0 flex items-center justify-center overflow-hidden" style={{ background: bg }}>
       {ground}
-      <span className="relative flex size-full items-center justify-center">{children}</span>
+      <span className={from ? "absolute inset-x-0 bottom-0 flex items-center justify-center" : "relative flex size-full items-center justify-center"} style={from ? { top: from } : undefined}>{children}</span>
     </span>
   );
+  const more = MORE[id];
+  if (more) return wrap(more(z, k, sport));
   switch (id) {
     case "draft":
       return wrap(
@@ -85,6 +99,7 @@ export function Cover({ id, k = 1 }: { id: string; k?: number }) {
             <span key={i} className="relative min-w-0 flex-1" style={{ height: `${h}%` }}>
               <Pick i={i} w="100%" h="100%" className="!rounded-none" />
               <span className="absolute left-1 top-1"><You who={w} size={z(22)} /></span>
+              <b className="type-num absolute inset-x-0 bottom-0 bg-background/85 py-[3px] text-center leading-none" style={{ fontSize: z(16) }}>{(sport ? ["18.4", "24.1", "12.6"] : ["6.5", "9", "4.5"])[[1, 0, 2].indexOf(i)]}</b>
             </span>
           ))}
         </span>
@@ -124,7 +139,7 @@ export function Cover({ id, k = 1 }: { id: string; k?: number }) {
         <span className="absolute inset-0" style={{ background: field("MIN") }}>
           {/* eslint-disable-next-line @next/next/no-img-element -- the lab's */}
           <img src={headshot(STARS[0].id)} alt="" className={`absolute bottom-0 h-[96%] max-w-none object-contain ${k > 2.5 ? "left-1/2 -translate-x-1/2" : k < 1.2 ? "right-[-22%]" : "right-[-8%]"}`} />
-          <b className={`type-score absolute left-[7%] leading-none drop-shadow-[0_2px_8px_rgba(0,0,0,.85)] ${k > 2.5 ? "bottom-[5%]" : "top-1/2 -translate-y-1/2"}`} style={{ fontSize: z(k < 1.2 ? 24 : 29) }}>TD?</b>
+          <b className={`type-score absolute left-[7%] leading-none drop-shadow-[0_2px_8px_rgba(0,0,0,.85)] ${k > 2.5 ? "bottom-[5%]" : "top-1/2 -translate-y-1/2"}`} style={{ fontSize: z(k < 1.2 ? 24 : k < 1.6 ? 25 : 29) }}>TD?</b>
         </span>
       );
     case "yards":
@@ -158,7 +173,7 @@ export function Cover({ id, k = 1 }: { id: string; k?: number }) {
       return wrap(
         <span className="flex items-center" style={{ gap: z(5) }}>
           <Chips size={z(42)} />
-          <b className="type-score leading-none" style={{ fontSize: z(27) }}>200</b>
+          <b className="type-score leading-none" style={{ fontSize: z(27) }}>{n ?? 200}</b>
         </span>
       );
     case "winner":
@@ -244,7 +259,15 @@ export function Cover({ id, k = 1 }: { id: string; k?: number }) {
           <span className="absolute -bottom-1 -right-2 grid place-items-center rounded-full bg-foreground text-background" style={{ width: z(28), height: z(28) }}><Mic style={{ width: z(16), height: z(16) }} strokeWidth={2.75} /></span>
         </span>
       );
+    // Two calls on a show, three on a match: what the ticket pays is its own (the catalogue's).
+    case "both":
+      return wrap(
+        <span className="flex size-full items-center">
+          {[6, 9].map((i) => <span key={i} className="relative h-full min-w-0 flex-1"><Pick i={i} w="100%" h="100%" className="!rounded-none" /><span className="absolute bottom-[8%] left-[8%]"><Tick size={z(18)} /></span></span>)}
+          <span className="grid w-[34%] place-items-center"><b className="type-score leading-none" style={{ fontSize: z(30) }}>×3</b></span>
+        </span>
+      );
     default:
-      return wrap(<Blank w={z(40)} h={z(40)}>?</Blank>);
+      return wrap(<span className="flex" style={{ transform: `scale(${k * 1.5})` }}><KindPic id={id} /></span>);
   }
 }
