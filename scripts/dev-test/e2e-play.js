@@ -4408,8 +4408,9 @@ async function atMark(r, mark, n, { looksOnly = false, dirName = `mark-${mark}`,
       // The table: the same people, in the engine's order, with the engine's numbers, as far as this seat has watched.
       const want = eng.table.map((x) => `${x.name} ${x.total}`);
       const saw = rows.map((x) => `${x.name.replace(/^You$/, "You")} ${x.total}`);
-      // (Alone there's nobody to stand against, and before the first results nothing to: the page has no table then.)
-      const same = (want.length === saw.length && want.every((w) => saw.includes(w))) || (!saw.length && (CASE === "solo" || eng.table.every((x) => !x.total)));
+      // (Alone there's nobody to stand against, and before the first results nothing to: the page has no table then, only who's in, though an Outlast's engine has
+      // three each for three still in.)
+      const same = (want.length === saw.length && want.every((w) => saw.includes(w))) || (!saw.length && (CASE === "solo" || !(Math.min(eng.seen ?? 0, eng.latest ?? 0) > 0) || eng.table.every((x) => !x.total)));
       const ordered = rows.every((x, i) => i === 0 || rows[i - 1].total >= x.total);
       add("the standings: everyone, the engine's totals at this seat's mark", same, saw.join(" · "), want.join(" · "));
       add("the standings: in order of total", ordered, rows.map((x) => `${x.place}. ${x.name}`).join(" "), "highest first");

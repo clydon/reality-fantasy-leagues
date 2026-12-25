@@ -143,7 +143,8 @@ export function MovesSheet({ show, seasonId }: { show: ShowData; seasonId: strin
       : yours.length === 1
         ? `${epName(show.words, yours[0])}${byGame ? " · each player locks when their game starts" : behind || ownAll ? (show.header?.show.kind === "sport" ? sportBehind : " · change it until you start watching") : until ? ` · change anything until ${until}` : ""}`
         : up
-          ? `${epWords(up.number)}${until ? ` · change anything until ${until}` : ""}`
+          ? // (A team that only has to last has nothing to change till anything: its season at their own pace said "change anything until Fri".)
+            `${epWords(up.number)}${until && sheetTabs(show.play ?? []).some((t) => t.kind !== "outlast") ? ` · change anything until ${until}` : ""}`
           : undefined;
   if (next) return <AheadSheet show={show} seasonId={seasonId} game={next} open={open} onClose={closeMoves} />;
   return (
