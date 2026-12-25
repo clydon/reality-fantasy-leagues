@@ -20,6 +20,9 @@ puts its build notes in its plan, not here.
 ## Live (production = origin/master: the clock's episode write-ups fixed, pushed 2026-12-06 night)
 
 Newest first. The plan or archive section named holds the detail.
+- **A game at your own pace, opened before its first move: built, not released** (2026-12-25, branch `own-pace-start`, over release-522; [PLAN-own-pace-games.md](PLAN-own-pace-games.md), its last "As built"). No migration. Picking your team is the page's yellow and nothing's said to be set
+  that isn't; Watch with no team asks once, "Pick your team first?"; a hat has a room to be drawn in, and a hat and an auction play at your own pace (BACKLOG 482). Left: BACKLOG 863, 1026 to 1029. To reuse: `own-pace-first.js` (every kind of game there is, started on any show of
+  a copy and its first page held to the rules; `--table`, `--also=home,tonight,games`, `--walk`, `--root=` for a before), no build and no dev server.
 - **One Home: built, not released** (2026-12-25, branch `old-home-out`, with release-521 to b750a20d4 joined in; [PLAN-hub.md](PLAN-hub.md), "One Home"). No migration. The older Home, its switch in Settings, the TV guide's page and
   the hub's lab are out; somebody with nothing on Home yet has a page of its own (`channels/first-page.tsx`). To reuse: `home-ways.js` (Home as a hand uses it, for any check), `check-first-page.js`
   (nineteen kinds of person, on a built release too). Later: the two columns nobody reads (BACKLOG 985). In the same branch, found by its checks: "Not yet" to "Watched all of Episode 4?", asked from Home or a
