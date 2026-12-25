@@ -128,7 +128,10 @@ export class Together extends Alone {
     return this.link.s.lines.filter((l) => !out.has(l.who) && (l.who === this.link.s.me || this.heard(l.t, now, l.b)));
   }
   others(now: number) {
-    return [...this.people(now).filter((w) => w.id !== this.link.s.me).map((w) => ({ id: w.id, name: w.name })), ...this.bots(now).map((b) => ({ id: b.id, name: b.name }))];
+    // Strangers walk in and out all night: one who left having answered nothing was never at the table, and nobody's "18th of 300" for them.
+    const said = this.link.open ? new Set(this.link.s.calls.flatMap((c) => c.in)) : null;
+    const passed = (w: Who) => !!said && !said.has(w.id) && (w.line === "left" || (w.line === "lost" && this.at(now) - w.since > LOBBY.gone));
+    return [...this.people(now).filter((w) => w.id !== this.link.s.me && !passed(w)).map((w) => ({ id: w.id, name: w.name })), ...this.bots(now).map((b) => ({ id: b.id, name: b.name }))];
   }
   get started() {
     return this.link.s.meta?.started ?? null;

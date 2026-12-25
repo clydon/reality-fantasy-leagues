@@ -157,8 +157,10 @@ export function Game({ game: g, now, me, trouble, day, onLeave, room }: { room?:
           {lead.place && !lead.you && (
             <>
               <Pet id={lead.who} size={22} />
-              <span className="min-w-0 truncate">
-                {lead.name} {lead.bank}
+              <span className="flex min-w-0 gap-1">
+                {/* A narrow phone has their face and their points: "B…" is nobody. */}
+                <span className="min-w-0 truncate max-[374px]:sr-only">{lead.name}</span>
+                <span className="flex-none">{lead.bank}</span>
               </span>
             </>
           )}

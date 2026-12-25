@@ -250,7 +250,7 @@ test("a public lobby: five at least; whoever comes takes the place of the bot th
   const asks = tapsOf(n, (p, q, since) => since > 3_000 && { answer: Object.keys(q.odds)[p === all[1] ? 1 : 0] });
   const came = { 60: "Mo", 95: "Bea", 130: "Kit", 131: "Jo", 150: "Al" };
   const said = [];
-  let last = null;
+  let [last, looked] = [null, null];
   n.run(5 * 3_600_000, () => {
     const min = Math.floor((n.now - kick) / 60_000);
     if (came[min]) {
@@ -270,6 +270,16 @@ test("a public lobby: five at least; whoever comes takes the place of the bot th
       if (gone.length) assert.equal(was.get(gone[0]), Math.min(...had.map((x) => was.get(x))), "the worst of them");
       assert.equal(all[0].game.table(n.now).find((r) => r.you).bank, was.get("you"), "and nobody's points move");
       assert.ok(all[0].game.table(n.now).length >= 5);
+    }
+    // Somebody who looks in and goes, having answered nothing, was never at the table.
+    if (min === 160 && !looked) {
+      const was = all[0].game.table(n.now).length;
+      looked = n.phone("Pat");
+      assert.equal(all[0].game.table(n.now).length, was + 1);
+      looked.send({ k: "leave" });
+      n.room.flush(n.now);
+      n.phones.splice(n.phones.indexOf(looked), 1);
+      assert.equal(all[0].game.table(n.now).length, was, "one who only looked in has no place");
     }
     const facts = feed();
     if (facts !== last) for (const p of all) p.game.take(facts, { over: facts.over, off: false, now: n.now });
