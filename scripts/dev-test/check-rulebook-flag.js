@@ -224,13 +224,17 @@ async function run(pool) {
     const stale = structuredClone(fresh.compiled);
     for (const e of stale.events) delete e.tags;
     await pool.query("UPDATE rulebooks SET compiled=$2 WHERE id=$1", [fresh.id, JSON.stringify(stale)]);
+    const airing = await R.ensureSeasonRulebook(pool, fx.fresh.survivor);
+    check("once its season has started, it keeps what it was made with", airing.change === "unchanged" && R.sameData(airing.row.compiled, stale));
+    await pool.query("UPDATE show_seasons SET status='upcoming' WHERE id=$1", [fx.fresh.survivor]);
     const followed2 = await R.ensureSeasonRulebook(pool, fx.fresh.survivor);
     check(
-      "unedited, it follows its blocks: compiled again when they moved on, a version on",
+      "until then, unedited, it follows its blocks: compiled again when they moved on, a version on",
       followed2.change === "updated" && followed2.row.id === fresh.id && followed2.row.version === fresh.version + 1 && R.sameData(followed2.row.compiled, blocksWant),
       JSON.stringify({ change: followed2.change, version: followed2.row.version })
     );
     check("and left alone when they haven't", (await R.ensureSeasonRulebook(pool, fx.fresh.survivor)).change === "unchanged");
+    await pool.query("UPDATE show_seasons SET status='airing' WHERE id=$1", [fx.fresh.survivor]);
     // What asks a season's research, recorded with what it stores (db/episode-research.js askedAlike): a frozen season's
     // rulebook asks what its format asks, so it's recorded with the flag off too; one from blocks only once it's live.
     const challengeBook = books["the-challenge"];
