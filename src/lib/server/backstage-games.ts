@@ -11,6 +11,7 @@ import { headLine } from "@/lib/game/page-parts";
 import type { AddedMoment, LeagueState, ReplaceRule, WaiverFeel, WaiverWindows } from "@/lib/game/types";
 import { askedToReplace } from "@/lib/game/seat-done.js";
 import { waiverHow, waiverWeek, type WaiverWeek } from "@/lib/game/waiver-view";
+import { startWord } from "@/lib/game/waiver-sentences";
 import { windowLine } from "@/lib/game/waiver-words.js";
 import { blocksAt } from "@/lib/game/formats/rulebook-patch.js";
 import { MAX_BENCH, MAX_STARTERS, MAX_TEAM } from "@/lib/game/game-spec/index.js";
@@ -155,7 +156,7 @@ export interface WaiverAdminGame {
   summary: string;
   /** When waivers start (WaiverLogic.startsAt): from the start (phase null), or when a later phase of the season starts. `at`: its
    *  first episode, once you've seen it; `phases`: the later phases they could start with (the rulebook the game plays by). */
-  start: { phase: string | null; name: string | null; at: number | null; phases: { id: string; name: string }[] };
+  start: { phase: string | null; name: string | null; /** As it's said: "the merge". */ word: string | null; at: number | null; phases: { id: string; name: string; word: string }[] };
   period: {
     id: string;
     episode: number;
@@ -298,8 +299,9 @@ function waiverAdmin(l: Loaded, me: string, mark: number | null, users: Map<stri
     start: {
       phase: starts?.phase ?? null,
       name: startName,
+      word: starts ? startWord(view, starts.phase) : null,
       at: starts && starts.at !== null && (mark === null || starts.at <= mark) ? starts.at : null,
-      phases: phases.filter((p) => !p.first).map((p) => ({ id: p.id, name: p.name })),
+      phases: phases.filter((p) => !p.first).map((p) => ({ id: p.id, name: p.name, word: startWord(view, p.id) })),
     },
   };
 }
@@ -493,7 +495,7 @@ export async function waiverWrite(scope: BackstageScope, leagueId: unknown, body
   const phases = starting ? await leaguePhases(pool, id, scope.seasonId) : [];
   const startName = startTo ? phases.find((p) => p.id === startTo && !p.first)?.name : null;
   if (startTo && !startName) throw new HttpError(400, "Waivers start with a later phase of the season, or from the start");
-  const label = feel
+  let label = feel
     ? `Waivers on ${feel[0].toUpperCase()}${feel.slice(1)}`
     : starting && Object.keys(set).length === 1
       ? startName
@@ -506,6 +508,9 @@ export async function waiverWrite(scope: BackstageScope, leagueId: unknown, body
     id,
     (s) => {
       if (!W.supported(s)) throw new HttpError(400, "This game doesn't use waivers");
+      // (A show's game has none to speak of: who's replaced, and when.)
+      if (StateLogic.AsYouGoLogic.kind(s))
+        label = starting && Object.keys(set).length === 1 ? (startTo ? `Nobody’s replaced till ${startWord(s, startTo)}` : "Somebody new from the start on") : "Changed how people are replaced";
       if (feel) {
         refused(W.writeRecommendation(s, feel), 409);
       } else for (const [k, v] of Object.entries(set)) refused(StateLogic.updateSettings(s, k, v));

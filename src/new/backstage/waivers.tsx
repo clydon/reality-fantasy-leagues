@@ -174,13 +174,14 @@ export function waiverRuleValue(g: WaiverAdminGame, words?: Pick<ShowWords, "epi
   // No replacements has no windows to time (lane 6 part 6, the cold read: "No replacements · a window every episode" contradicted
   // itself); a sport's in its own words ("a window every week", "is out" for "goes home").
   const w = g.settings.windows;
-  const line = [rule, g.asYouGo ? (w.swaps && w.schedule !== "manual" ? `${w.swaps} ${w.swaps === 1 ? "swap" : "swaps"} each ${w.schedule === "everyEpisode" ? "episode" : `${w.every} episodes`}` : null) : g.settings.replaceRule === "never" ? null : schedule(w), g.start.name ? `starts with ${g.start.name}` : null].filter(Boolean).join(" · ");
+  const line = [g.asYouGo && g.start.word ? `Everybody fills up at ${g.start.word}${g.settings.replaceRule === "never" ? "" : `, then ${rule.charAt(0).toLowerCase()}${rule.slice(1)}`}` : rule, g.asYouGo ? (w.swaps && w.schedule !== "manual" ? `${w.swaps} ${w.swaps === 1 ? "swap" : "swaps"} each ${w.schedule === "everyEpisode" ? "episode" : `${w.every} episodes`}` : null) : g.settings.replaceRule === "never" ? null : schedule(w), g.start.name ? `starts with ${g.start.name}` : null].filter(Boolean).join(" · ");
   const said = words ? inShowWords(line, words) : line;
   return sport ? said.replace(/\bgoes home\b/g, "is out") : said;
 }
 
 /** The same in two or three words, for the row's right edge; how often is on the row it opens. */
 export function waiverRuleShort(g: WaiverAdminGame): string {
+  if (g.asYouGo && g.start.word) return `At ${g.start.word}`;
   return { always: "Pick a new one", whenShort: "If you need one", windows: "At set times", never: "None" }[g.settings.replaceRule];
 }
 
@@ -559,8 +560,10 @@ function WaiverSettings({ seasonId, couchId, g, onUndo }: { seasonId: string; co
     [null, "From the start", "As set below, from the game's first episode"],
     ...st.phases.map((x): [string, string, string] => [
       x.id,
-      `When ${x.name} starts`,
-      `Nothing before it. ${st.phase === x.id && st.at !== null ? `Episode ${st.at}` : "Its first episode"} opens a window to replace everyone who's out, then as set below`,
+      g.asYouGo ? `At ${x.word}` : `When ${x.name} starts`,
+      g.asYouGo
+        ? "Nobody’s replaced till then, then everybody fills their team up"
+        : `Nothing before it. ${st.phase === x.id && st.at !== null ? `Episode ${st.at}` : "Its first episode"} opens a window to replace everyone who's out, then as set below`,
     ]),
   ];
   return (
@@ -611,7 +614,7 @@ function WaiverSettings({ seasonId, couchId, g, onUndo }: { seasonId: string; co
       )}
       {(fine || g.asYouGo) && (
         <div data-fine-body className="flex flex-col gap-2 pb-1">
-          <p className="text-body-small font-semibold">When they&apos;re replaced</p>
+          <p className="text-body-small font-semibold">{g.asYouGo && st.phase ? "And after that" : <>When they&apos;re replaced</>}</p>
           <Choices>
             {RULES.filter(([k]) => !(g.asYouGo && k === "windows")).map(([k, t, d]) => (
               <Choice key={k} data={`rule-${k}`} dataset={{ "data-rule": k }} title={t} line={d} chosen={S.replaceRule === k} onPick={() => S.replaceRule !== k && set("replaceRule", k)} />

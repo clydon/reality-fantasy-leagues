@@ -2,6 +2,7 @@
 
 import { ArrowLeftRight, ChevronRight } from "lucide-react";
 import type { GameView } from "@/lib/game/game-view";
+import { replaceWords } from "@/lib/game/replace-words.js";
 import type { ShowData } from "../use-show";
 import { useSeasonWaivers } from "../../data";
 import { Btn } from "../../ui/parts";
@@ -30,8 +31,16 @@ const Card = ({ state, children }: { state: string; children: React.ReactNode })
   </section>
 );
 
-export function TurnCard({ show, leagueId }: { show: ShowData; leagueId: string }) {
+export function TurnCard({ show, leagueId, wg }: { show: ShowData; leagueId: string; wg?: Pick<GameView, "refill" | "cast" | "table"> }) {
   const { turn } = useOwnTurn(show, leagueId);
+  // Somebody of yours is out, in a game that waits for the merge: nothing to do yet, and it isn't over for you.
+  const mine = wg?.refill?.waits ? (wg.table.find((r) => r.you)?.team ?? []) : [];
+  if (wg?.refill?.waits && wg.cast.some((c) => c.left && mine.includes(c.id)))
+    return (
+      <Card state="later">
+        <b className="type-row block">You fill your team up at {wg.refill.word}</b>
+      </Card>
+    );
   if (!turn) return null;
   const left = placesLeft(turn), made = placesIn(turn), waits = placesWaiting(turn), stayed = turn.open ? turn.stayed : [];
   const when = whenOf(turn, show.words);
@@ -44,7 +53,7 @@ export function TurnCard({ show, leagueId }: { show: ShowData; leagueId: string 
         </div>
         <TeamLine team={turn.team} places={turn.places} instead={turn.instead?.who} />
         <Btn tone="must" wide data-replace className="mt-3.5" onClick={() => openPick({ leagueId })}>
-          Replace {andList(left.map((p) => p.out.name))}
+          {replaceWords(left.map((p) => p.out.name))}
         </Btn>
       </Card>
     );

@@ -25,7 +25,7 @@ export function PickBeat({ p, read, seasonId, words, done, tail }: PickSlide & {
   if (!turn) return null;
   return (
     <div data-pick-beat={p.leagueId}>
-      <Kicker id={p.leagueId} name={p.game} tail={tail} />
+      <Kicker id={p.leagueId} name={turn.fills ? `${p.game}, ${turn.fills}` : p.game} tail={tail} />
       <Big>
         {/* (On the narrowest phones a step smaller, so "Pick someone new" stays whole on its line.) */}
         <span className="block" style={{ fontSize: "min(1em, 11.2vw)" }}>

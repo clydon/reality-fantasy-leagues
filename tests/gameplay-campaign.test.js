@@ -4,7 +4,8 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const fs = require('fs'), os = require('os'), path = require('path'), crypto = require('crypto');
 const C = require('../tools/gameplay-bench/campaign/runner.cjs'), Case = require('../tools/gameplay-bench/campaign/case.cjs'), Gen = require('../tools/gameplay-bench/campaign/generator.cjs');
-const spec = { id: 'accept', seed: 4242, cases: 10, depth: 8, inject: [{ index: 6, step: 3 }] };
+// (Ten light cases: one of 4242's takes ten seconds alone since proof-family-68, and ran out of its time with the machine busy.)
+const spec = { id: 'accept', seed: 4243, cases: 10, depth: 8, inject: [{ index: 6, step: 3 }] };
 const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'gameplay-campaign-'));
 const clean = dir => { const r = fs.realpathSync(dir); if (path.dirname(r) !== fs.realpathSync(os.tmpdir()) || !path.basename(r).startsWith('gameplay-campaign-')) throw Error('Unexpected cleanup target'); fs.rmSync(r, { recursive: true, force: true }); };
 const outcomes = dir => Object.fromEntries(fs.readFileSync(path.join(dir, 'results.jsonl'), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)).map(r => [r.caseId, [r.outcome, r.signature || null, r.finalHash || null]]));

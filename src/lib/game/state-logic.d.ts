@@ -498,8 +498,12 @@ declare const StateLogic: {
     kind(state: LeagueState): boolean;
     /** Whether a logged move is one of these (a waiver week's carry their week). */
     isOne(tx: MidSeasonLogEntry | null | undefined): boolean;
-    /** The game's swaps: `of` each, every `every` episodes; null with none. */
-    swaps(state: LeagueState): { of: number; every: number } | null;
+    /** The game's swaps: `of` each, every `every` episodes; null with none. `once`: only as everybody fills their team up. */
+    swaps(state: LeagueState): { of: number; every: number; once?: true } | null;
+    /** Its swaps in the turn after `after`: none till the phase it waits for has started. */
+    swapsAt(state: LeagueState, after: number): { of: number; every: number; once?: true } | null;
+    /** The episode after which a game that waits for a phase (the merge) fills everybody's team up; Infinity while it isn't known, null where nothing waits. */
+    fills(state: LeagueState): number | null;
     /** A seat's turn: the episode its moves are made after, and what closes them; null with nothing open. */
     window(state: LeagueState, playerId: string, mark: number | null, now?: number): { after: number; until: string | null; watch: boolean } | null;
     heldAfter(state: LeagueState, playerId: string, after: number): Set<string>;

@@ -589,10 +589,23 @@ test("replaced as you go: which games, what the rules say of it, and nothing of 
   const wv = (w, more = {}) => ({ ...L, ...more, extras: { ...L.extras, waivers: { ...G.NO_WAIVERS, replace: "always", ...w } } });
   const swaps = { schedule: "every", every: 3, swaps: 1 };
   const said = (s) => G.describeSpec(s, { show: "Survivor 51", castaway: "castaway" }).rules.filter((r) => /pick|waiver|swap|same person/i.test(r) && !/^Draft/.test(r));
-  assert.deepEqual([wv({}), wv({ windows: swaps }), wv({ replace: "windows", windows: swaps }), wv({ from: { phase: "merged" } }), wv({}, { get: { by: "draft", own: "exclusive", each: 5, order: "snake" } })].map(G.asYouGo), [true, true, false, false, true]);
+  assert.deepEqual([wv({}), wv({ windows: swaps }), wv({ replace: "windows", windows: swaps }), wv({ from: { phase: "merged" } }), wv({}, { get: { by: "draft", own: "exclusive", each: 5, order: "snake" } })].map(G.asYouGo), [true, true, true, true, true], "any show's");
+  assert.equal(G.asYouGo({ ...wv({}), score: { by: "stats", points: {} } }), false, "never a sport's: it keeps its waivers");
   assert.deepEqual(said(wv({})), ["When somebody’s out, pick someone new. Forget, and the best one free comes in."]);
   assert.deepEqual(said(wv({ replace: "whenShort", windows: swaps })), ["When your team can’t play three, pick someone new for whoever’s out. Forget, and the best one free comes in.", "You can swap one of yours every 3 episodes."]);
-  assert.match(said(wv({ replace: "windows", windows: swaps }))[0], /on waivers/);
+  // An older game that replaces in set windows; and one whose windows only ever opened by hand, which never does.
+  assert.equal(said(wv({ replace: "windows", windows: swaps }))[0], "Every 3 episodes, pick someone new for whoever’s out. Forget, and the best one free comes in.");
+  assert.deepEqual(said(wv({ replace: "windows", windows: { ...swaps, schedule: "manual" } })), []);
+  // One that waits for the merge: nothing till then, everybody who's out, a swap then too, and what happens after.
+  const merge = (w) => wv({ replace: "never", from: { phase: "merged" }, windows: { schedule: "manual", every: 3, swaps: 1 }, ...w });
+  assert.deepEqual(G.describeSpec(merge({}), { castaway: "castaway" }).rules.filter((r) => /merge|swap|After that/.test(r)), [
+    "Nobody’s replaced till the merge. Then pick someone new for everybody who’s out. Forget, and the best one free comes in.",
+    "You can swap one of yours then too.",
+    "After that, whoever goes home isn’t replaced.",
+  ]);
+  assert.match(G.describeSpec(merge({ replace: "whenShort" }), { castaway: "castaway" }).rules.find((r) => /^After/.test(r)), /^After that: when your team can’t play three, pick someone new/);
+  assert.match(G.describeSpec(merge({}), { castaway: "castaway" }).details.find((d) => d.id === "waivers").value, /^At the merge, everybody who’s out · one swap then$/);
+  assert.deepEqual([G.swapsAsYouGo(merge({})), G.fillsAt(merge({})), G.fillsAt(wv({}))], [{ of: 1, every: 1, once: true }, "merged", null]);
   // One of a kind: two of you can want the same person, so somebody goes first. Not where a replacement can be anybody.
   const one = (w) => wv(w, { get: { by: "draft", own: "exclusive", each: 5, order: "snake" } });
   assert.deepEqual([one({}), one({ own: { replace: "shared" } }), one({ replace: "never" }), wv({})].map(G.picksInTurn), [true, false, false, false]);

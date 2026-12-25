@@ -1,11 +1,11 @@
 // Dev-only: the explorer's random walk and its checks (tools/gameplay-bench/campaign) over nothing but games that replace as you go (StateLogic.AsYouGoLogic;
 // docs/design-round/replacements-build.md). The campaign deals such a game only now and then; here every draft the case has replaces each time or only when
-// short, with none to three swaps, its teams shared or one of a kind (--own=one: only those), live or at everybody's own pace, whatever else it was dealt (a
+// short, with none to three swaps, one in three waiting for the merge (--no-merge: none), its teams shared or one of a kind (--own=one: only those), live or at everybody's own pace, whatever else it was dealt (a
 // captain, a cap, a bounty, a second game beside it). After each step the campaign's own checks run: one seat's team changes, one for one, but for whoever's
 // pick was waiting its turn; nobody's on two one-of-a-kind teams; what's waiting is as the league says; no week opens, and no point already played moves
 // ('as-you-go-honored'); a played lineup is never rewritten, nobody's shown past where they've watched, and the whole walk replays to the same hash.
 //
-//   node scripts/dev-test/walk-as-you-go.js [--cases=60] [--seed=900] [--depth=40] [--own=shared|one|both] [--say]
+//   node scripts/dev-test/walk-as-you-go.js [--cases=60] [--seed=900] [--depth=40] [--own=shared|one|both] [--no-merge] [--say]
 //
 // Needs nothing: no server, browser or database. Several seconds a case. Prints what it covered and what failed (--say: each one's message), and exits 1 on
 // a failure of its own check. Failures the walk has over the same definitions without any of this are the campaign's (BACKLOG 992), so they're only counted.
@@ -18,6 +18,7 @@ const Spec = require("../../src/lib/game/game-spec/index.js");
 
 const [cases, seed, depth] = [Number(arg("cases", 60)), Number(arg("seed", 900)), Number(arg("depth", 40))];
 const OWN = { shared: ["shared"], one: ["exclusive"], both: ["shared", "exclusive"] }[arg("own", "both")];
+const MERGE = !process.argv.includes("--no-merge");
 const SAY = process.argv.includes("--say");
 
 // Each case as the campaign deals it, its drafts replacing as you go where that's a game the engine plays.
@@ -34,10 +35,15 @@ Gen.definition = (manifest, i) => {
     delete get.keep;
     if (own === "exclusive") get.each = Math.min(get.each, 3);
     const waivers = { ...Spec.NO_WAIVERS, replace: r.pick(["always", "always", "whenShort"]), windows: { schedule: r.pick(["every", "everyEpisode", "manual"]), every: 3, swaps: r.pick([0, 0, 1, 2, 3]) }, order: r.pick(["leastPoints", "rolling", "mostPoints"]) };
+    // One in three waits for the merge, then everybody fills their team up.
+    const ctx = d.world.contexts.find((c) => c.id === g.contextId);
+    const merge = MERGE && ctx?.kind === "show" && r.chance(0.35);
+    if (merge) Object.assign(waivers, { from: { phase: "merged" }, replace: r.pick(["never", "never", "always", "whenShort"]) });
     const spec = { ...g.spec, get, extras: { ...(g.spec.extras || {}), waivers } };
     if (Spec.specProblems(spec).length) continue;
+    if (merge) ctx.phaseStarts = { ...(ctx.phaseStarts ?? {}), merged: ctx.phaseStarts?.merged ?? r.int(2, 4) };
     g.spec = spec;
-    g.timing = own === "shared" && r.chance(0.5) ? "own-pace" : "live-only";
+    g.timing = r.chance(0.5) ? "own-pace" : "live-only";
   }
   return d;
 };
@@ -59,7 +65,7 @@ for (let i = 0; i < cases; i++) {
   for (const g of r.doc.games) {
     const st = snap.games[g.id].state;
     if (!S.AsYouGoLogic.on(st)) continue;
-    add(seen.games, `${S.AsYouGoLogic.inTurn(st) ? "one of a kind, " : ""}${S.GhostLogic.ownPace(st) ? "own pace" : "live"}`);
+    add(seen.games, `${st.settings.ownershipMode === "exclusive" ? "one of a kind, " : ""}${S.GhostLogic.ownPace(st) ? "own pace" : "live"}${S.AsYouGoLogic.fills(st) !== null ? ", from the merge" : ""}`);
     add(seen.kinds, `${g.spec.count?.start ? "a lineup" : g.spec.count?.best ? "best ball" : "the whole team"}${S.MarketLogic.on(st) ? ", a market" : S.BudgetLogic.priced(st) ? ", a cap" : ""}`);
     for (const tx of st.midSeason?.log ?? []) {
       add(seen.moves, `${tx.via}${tx.type === "trade" ? " (a swap)" : ""}`);

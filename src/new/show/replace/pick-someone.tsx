@@ -25,18 +25,21 @@ type Titled = Place & { swap?: boolean; asked?: Someone | null };
 export function pickTitle(places: Titled[], whose?: string): [string, string] {
   if (!places.length) return ["Swap somebody", "for somebody free"];
   const left = places.filter((p) => !p.now && !p.asked), waits = places.filter((p) => !p.now && p.asked);
-  // Picked, and it isn't theirs yet: never "Kilby's in".
+  // Picked, and it isn't theirs yet: never "Kilby's in". (More than two of anything is how many: two lines hold no more names than that.)
   if (!left.length && waits.length) {
     const [p, ...more] = waits;
+    if (more.length > 1) return [`You picked ${waits.length}`, "new people"];
     return more.length ? [`You picked ${p.asked!.name}`, `and ${andList(more.map((x) => x.asked!.name))}`] : [`You picked ${p.asked!.name}`, `for ${whose ?? p.out.name}`];
   }
   if (!left.length) {
     const [p, ...more] = places;
+    if (more.length > 1) return [`${places.length} new people`, "are in"];
     return more.length ? [`${andList(places.map((x) => x.now!.name))} are in`, `for ${andList(places.map((x) => x.out.name))}`] : [`${p.now!.name}’s in`, `for ${p.out.name}`];
   }
   // Somebody still in, swapped: nothing's happened to them.
   if (left.every((p) => p.swap)) return [`Swap ${andList(left.map((p) => p.out.name))}`, whose ? `for somebody free` : "for somebody free"];
   const out = left.filter((p) => !p.swap);
+  if (out.length > 2) return [`${out.length} of ${whose ? `${whose}’s` : "yours"} are out.`, `Pick ${out.length} new people`];
   return [`${andList(out.map((p) => p.out.name))}${out.length > 1 ? " are" : "’s"} out.`, whose ? `Pick for ${whose}` : out.length > 1 ? `Pick ${out.length} new people` : "Pick someone new"];
 }
 export const PickTitle = ({ places, whose }: { places: Titled[]; whose?: string }) => {
@@ -197,7 +200,7 @@ export function PickFoot({ turn, when, whose, end }: Pick<PickProps, "turn" | "w
         </span>
       ) : !left.length && names.length ? (
         <span data-plays-from className="min-w-0 text-pretty text-detail leading-tight text-muted-foreground">
-          {andList(names)} {turn.lasts ? `${names.length > 1 ? "are" : "is"} on ${whose ? `${whose}’s` : "your"} team` : `${turn.all ? (names.length > 1 ? "score" : "scores") : "can play"} for ${whose ?? "you"} from ${when.from}`}. Change it until {when.until}.
+          {names.length > 2 ? "All of them" : andList(names)} {turn.lasts ? `${names.length > 1 ? "are" : "is"} on ${whose ? `${whose}’s` : "your"} team` : `${turn.all ? (names.length > 1 ? "score" : "scores") : "can play"} for ${whose ?? "you"} from ${when.from}`}. Change it until {when.until}.
         </span>
       ) : ifNot ? (
         <span data-or-you-get={ifNot.name} className="flex min-w-0 items-center gap-2">

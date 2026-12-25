@@ -28,6 +28,12 @@ export function latestEpisode(state: LeagueState): number {
 /** A phase of the season by its id, when there's no rulebook to name it: "merged" is "Merged". */
 export const phaseWord = (id: string) => cap(id.replace(/[-_]+/g, " "));
 
+/** A phase as it starts, in the show's own words: "the merge", "the final", else its name. */
+export function startWord(view: LeagueState, id: string): string {
+  const p = ((view.settings.rulebook?.data as { phases?: { id: string; name?: string; startName?: string }[] } | undefined)?.phases ?? []).find((x) => x.id === id);
+  return p?.startName ?? (/merge/i.test(id) ? "the merge" : (p?.name ?? phaseWord(id)));
+}
+
 /**
  * Waivers that start with a phase of the season (WaiverLogic.startsAt) whose start this viewer hasn't seen: its id. Never where
  * it starts: a start past what they've seen says nothing yet (as AnswerLogic's phases). Null when they run from the start, or

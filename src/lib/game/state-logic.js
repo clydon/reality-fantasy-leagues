@@ -9550,23 +9550,38 @@ class WaiverLogic {
 //
 // Everything is read at the seat's own episode and logged there ("after" below: the episode it was made after, so it counts from the next), never at the
 // season's latest: at your own pace a season can have finished before anybody's watched the first (BACKLOG 130: its weeks all ran within the hour, and
-// nobody was asked). There, one-of-a-kind teams or not, a pick is theirs there and then: somebody new can be on two of them (MidSeasonLogic.bothGet). A game
-// that replaces in windows or once a phase starts, and every sport, keep their weeks (WaiverLogic).
+// nobody was asked). There, one-of-a-kind teams or not, a pick is theirs there and then: somebody new can be on two of them (MidSeasonLogic.bothGet).
+//
+// A game can wait for a phase of the season to start (the merge): nothing till then, and as they've seen its first episode every place that's emptied since
+// the game began is theirs to fill ("fills"), in the same way; after it, by the rule ('never': somebody who goes home stays gone). A sport keeps its weeks
+// (WaiverLogic).
 class AsYouGoLogic {
   static on(state){
-    return AsYouGoLogic.kind(state) && (WaiverLogic.replaceRule(state) !== 'never' || !!AsYouGoLogic.swaps(state));
+    return AsYouGoLogic.kind(state) && (WaiverLogic.replaceRule(state) !== 'never' || !!AsYouGoLogic.swaps(state) || AsYouGoLogic.fills(state) !== null);
   }
-  /** Whether it's a game that would (its settings page), whether or not it's set to replace anybody now. */
-  static kind(state){
-    if(!WaiverLogic.supported(state) || GhostLogic.kicksOff(state)) return false;
-    return WaiverLogic.replaceRule(state) !== 'windows' && !WaiverLogic.startsAt(state);
+  /** Whether it's a game that would (its settings page), whether or not it's set to replace anybody now: any show's. */
+  static kind(state){ return WaiverLogic.supported(state) && !GhostLogic.kicksOff(state); }
+  /** The episode after which a game that waits for a phase fills everybody's team up (its first; Infinity while that isn't known), or null where nothing waits
+   *  (it's from the start: the phase the game itself began with, too). */
+  static fills(state){
+    const from = WaiverLogic.startsAt(state), start = startEpisode(state);
+    if(!from) return null;
+    return from.at === null ? Infinity : start !== null && from.at <= start ? null : from.at;
   }
   /** Whether a logged move is one of these (a waiver week's carry the week they belong to). */
   static isOne(tx){ return !!tx && !tx.periodId && (tx.via === 'pick' || tx.via === 'for' || tx.via === 'auto'); }
-  /** The game's swaps: `of` each, every `every` episodes; null with none (windows only whoever runs it opened are none now: there are no windows). */
+  /** The game's swaps: `of` each, every `every` episodes; null with none (windows only whoever runs it opened are none now: there are no windows). `once`: only
+   *  as everybody fills their team up (fills). */
   static swaps(state){
     const w = WaiverLogic.windows(state);
-    return w.swaps > 0 && w.schedule !== 'manual' ? { of: w.swaps, every: w.schedule === 'everyEpisode' ? 1 : w.every } : null;
+    if(!(w.swaps > 0)) return null;
+    if(w.schedule === 'manual') return AsYouGoLogic.fills(state) !== null ? { of: w.swaps, every: 1, once: true } : null;
+    return { of: w.swaps, every: w.schedule === 'everyEpisode' ? 1 : w.every };
+  }
+  /** Its swaps in the turn after `after`: none till the phase it waits for has started. */
+  static swapsAt(state, after){
+    const s = AsYouGoLogic.swaps(state), fills = AsYouGoLogic.fills(state);
+    return s && Number.isInteger(after) && (fills === null || (s.once ? after === fills : after >= fills)) ? s : null;
   }
 
   // ---- A seat's turn ----
@@ -9596,7 +9611,8 @@ class AsYouGoLogic {
     if((Number.isInteger(mark) && mark < last) || last < from || !inPlay(state, last + 1)) return null;
     const next = epOf(last + 1);
     if(next && (closedForPlay(next, t) || EpisodeLogic.hasResults(next))) return null;
-    return { after: last, until: (next && next.airsAt) || null, watch: false };
+    // (At their own pace nothing closes it but watching the next one, whenever that's on.)
+    return GhostLogic.ownPace(state) ? { after: last, until: null, watch: true } : { after: last, until: (next && next.airsAt) || null, watch: false };
   }
   /** Who a seat held as episode `after` ended, its moves after it included (a Set of ids). */
   static heldAfter(state, playerId, after){
@@ -9607,8 +9623,11 @@ class AsYouGoLogic {
   // then, on the league as it stands or any copy of it.
   static open(state, playerId, after){
     const none = { count: 0, lossIds: [], outIds: [] };
-    const rule = WaiverLogic.replaceRule(state);
-    if(rule === 'never' || rule === 'windows' || !Number.isInteger(after) || !inLeagueRotation(Core.getPlayer(state, playerId))) return none;
+    // Till the phase it waits for, nothing; then everybody who'd gone by its first episode, whatever the rule (one still empty after it stays theirs to fill),
+    // and whoever's gone since by the rule. In set windows (an older game's): everybody, after an episode that opens one.
+    const fills = AsYouGoLogic.fills(state);
+    const said = WaiverLogic.replaceRule(state), rule = said !== 'windows' ? said : WaiverLogic.isWindowEpisode(state, after) ? 'always' : 'never';
+    if((rule === 'never' && fills === null) || !Number.isInteger(after) || (fills !== null && after < fills) || !inLeagueRotation(Core.getPlayer(state, playerId))) return none;
     const at = StintLogic.at(state);
     const held = AsYouGoLogic.heldAfter(state, playerId, after);
     const mine = state.castaways.filter(c => held.has(c.id));
@@ -9617,19 +9636,20 @@ class AsYouGoLogic {
       .map(c => ({ c, out: at.exit(c, after) }))
       // Somebody who left, never one who reached the end (BACKLOG 71). Still theirs is still to replace, but for an exit played before the per-holder rule.
       .filter(({ c, out }) => out && !isWinnerExit(state, out.method) && !reached.includes(out.method) && !(c.replenishClaimed && !WaiverLogic.perHolder(state, c)))
-      .sort((a, b) => a.out.episode - b.out.episode || (at.place(a.c, after) || 0) - (at.place(b.c, after) || 0))
-      .map(x => x.c.id);
-    let count = losses.length;
+      .sort((a, b) => a.out.episode - b.out.episode || (at.place(a.c, after) || 0) - (at.place(b.c, after) || 0));
+    const filling = fills === null ? [] : losses.filter(x => x.out.episode <= fills), since = losses.filter(x => !filling.includes(x));
+    let more = rule === 'never' ? 0 : since.length;
     if(rule === 'whenShort'){
-      const inGame = mine.filter(c => !at.gone(c, after)).length, short = WaiverLogic.shortAt(state);
-      count = Math.min(losses.length, inGame <= short ? short + 1 - inGame : 0);
+      const inGame = filling.length + mine.filter(c => !at.gone(c, after)).length, short = WaiverLogic.shortAt(state);
+      more = Math.min(since.length, inGame <= short ? short + 1 - inGame : 0);
     }
+    const asked = [...filling, ...(more ? since.slice(-more) : [])].map(x => x.c.id), count = asked.length;
     if(!count) return none;
     const inPool = PoolLogic.test(state);
     const shared = MidSeasonLogic.isShared(state, 'replace'), both = MidSeasonLogic.bothGet(state, 'replace'), aside = shared && !both ? null : ownersAside(state);
     const theirs = c => (both ? !held.has(c.id) && !MidSeasonLogic.draftedElsewhere(state, playerId, c, aside) : shared ? !held.has(c.id) : !leagueOwnersOf(state, c, aside).length);
     if(!state.castaways.some(c => inPool(c) && !at.gone(c, after) && theirs(c))) return { ...none, nobodyFree: true };
-    return { count, lossIds: losses.slice(-count), outIds: losses };
+    return { count, lossIds: asked, outIds: (rule === 'never' ? filling : losses).map(x => x.c.id) };
   }
   /** The moves a seat has made in the turn after `after`, oldest first: its picks, a friend's for it, the app's, its swaps. */
   static made(state, playerId, after){
@@ -9639,8 +9659,8 @@ class AsYouGoLogic {
   static letGo(state, playerId, after){ return new Set(AsYouGoLogic.made(state, playerId, after).map(tx => tx.droppedCastawayId)); }
   /** How many swaps a seat has left in the turn after `after`: the game's number, less those it made in its last `every` episodes. */
   static swapsLeft(state, playerId, after){
-    const s = AsYouGoLogic.swaps(state);
-    if(!s || !Number.isInteger(after)) return 0;
+    const s = AsYouGoLogic.swapsAt(state, after);
+    if(!s) return 0;
     const used = ((state.midSeason && state.midSeason.log) || []).filter(tx => tx.playerId === playerId && tx.type === 'trade' && tx.addedCastawayId && Number.isInteger(tx.episode) && tx.episode <= after && tx.episode > after - s.every).length;
     return Math.max(0, s.of - used);
   }
@@ -9753,7 +9773,7 @@ class AsYouGoLogic {
   static inTurn(state, kind){
     if(!kind) return AsYouGoLogic.inTurn(state, 'replace') || AsYouGoLogic.inTurn(state, 'swap');
     if(GhostLogic.ownPace(state) || !AsYouGoLogic.kind(state) || MidSeasonLogic.isShared(state, kind)) return false;
-    return kind === 'swap' ? !!AsYouGoLogic.swaps(state) : WaiverLogic.replaceRule(state) !== 'never';
+    return kind === 'swap' ? !!AsYouGoLogic.swaps(state) : WaiverLogic.replaceRule(state) !== 'never' || AsYouGoLogic.fills(state) !== null;
   }
   /** What the league says of the turn after `after`, or null before anything's been said of it. */
   static queueOf(state, after){

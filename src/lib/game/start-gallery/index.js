@@ -585,13 +585,15 @@ const text = (id, label, max, def, rw, more) => ({ id, label, kind: 'text', max,
 
 // A show's game replaces as you go (state-logic.js AsYouGoLogic): nobody claims or waits for a week. Where teams are one of a kind, two of them can want the
 // same person, so somebody goes first (inTurn); where anybody can have anybody, or at your own pace, nobody does.
-const REPLACE_WHEN = [['always', 'Whenever one goes home'], ['whenShort', 'When your team is short'], ['windows', 'In set windows']];
+const REPLACE_WHEN = [['always', 'Whenever one goes home'], ['whenShort', 'When your team is short']];
 const waiversOf = (s) => (isObj(s) && isObj(s.extras) && isObj(s.extras.waivers) ? s.extras.waivers : null);
 const asYouGo = (s, pg) => !(pg && pg.sport) && S.asYouGo(s);
 const weekly = (s, pg) => !asYouGo(s, pg);
 const inTurn = (s, pg) => asYouGo(s, pg) && !(pg && pg.ownPace) && S.picksInTurn(s);
 /** Whoever's behind goes first where that's a question, unless they say otherwise (the user, 2026-12-25). */
 const BEHIND = { order: 'leastPoints' };
+/** Teams one of a kind, live: who goes first where two of them want the same new person. */
+const GOES_FIRST = segment('first', 'If two of you want the same one', null, [['leastPoints', 'Whoever’s behind goes first'], ['mostPoints', 'Whoever’s ahead goes first'], ['rolling', 'You take turns']], 'leastPoints', { ...field('extras.waivers.order', 'rolling'), when: inTurn }, true);
 /** Its swaps: how many each, none where only whoever runs it opened windows (there are none now). */
 const swapsOf = (s) => (S.swapsAsYouGo(s) || { of: 0 }).of;
 const withSwaps = (s, n) => {
@@ -1151,27 +1153,27 @@ const CHANGES = [
     apply: (s, pg) => ({ ...s, extras: { ...(s.extras || {}), waivers: { ...S.NO_WAIVERS, replace: 'always', ...(s.get && s.get.own === 'exclusive' && !(pg && pg.sport) ? BEHIND : {}) } } }),
     off: (s) => ({ ...s, extras: { ...(s.extras || {}), waivers: s.get && s.get.own === 'exclusive' ? { ...S.NO_WAIVERS } : null } }),
     controls: [
-      // (As you go, there are no windows to wait for.)
-      { ...segment('replace', 'When', null, [['always', 'Whenever one goes home'], ['whenShort', 'When your team is short'], ['windows', 'In set windows']], 'always', field('extras.waivers.replace', 'always')), optionsFor: (pg, s) => REPLACE_WHEN.filter(([v]) => !(v === 'windows' && asYouGo(s, pg))) },
+      segment('replace', 'When', null, REPLACE_WHEN, 'always', field('extras.waivers.replace', 'always')),
       segment('own', 'From', 'extras.waivers.own', [['exclusive', "Only who's free"], ['shared', 'Anyone still in']], 'exclusive', {
         read: (s) => (s.extras && s.extras.waivers && isObj(s.extras.waivers.own) && s.extras.waivers.own.replace) || (s.get && s.get.own) || 'exclusive',
         write: (s, v) => pathSet(clone(s), 'extras.waivers.own', { replace: v }),
       }, true),
-      segment('first', 'If two of you want the same one', null, [['leastPoints', 'Whoever’s behind goes first'], ['mostPoints', 'Whoever’s ahead goes first'], ['rolling', 'You take turns']], 'leastPoints', { ...field('extras.waivers.order', 'rolling'), when: inTurn }, true),
+      GOES_FIRST,
     ],
   },
   {
     // The couch's Survivor 51 Outlast (round e3o; the user, 2026-12-11: "a mid season replenish and optional one drop (swap) ... it
     // helps the game not feel like a lost cause halfway thru"): nothing replaced until a later stage (the merge), whose first episode
     // refills everyone who's out, with one optional add/drop. Offered, never the default (the user's pick).
-    id: 'refill', row: 'play', kinds: ['draft'], name: 'Refill at the merge', line: "Everyone who's out is replaced at the merge, plus one optional swap", icon: 'swap',
+    id: 'refill', row: 'play', kinds: ['draft'], name: 'Refill at the merge', line: 'Nobody’s replaced till the merge, then everybody fills their team up and can swap one', icon: 'swap',
     fits: (s, pg) => fitsOr(isDraft(s) && S.waiversFit(s) && pg.results && Array.isArray(pg.later) && pg.later.length > 0, 'A refill needs a stage still to come, like the merge'),
     on: (s) => isObj(s.extras) && isObj(s.extras.waivers) && isObj(s.extras.waivers.from),
     apply: (s, pg) => ({
       ...s,
-      extras: { ...(s.extras || {}), waivers: { ...S.NO_WAIVERS, from: { phase: (pg && pg.later && pg.later[0] && pg.later[0].id) || 'merged' }, windows: { ...S.NO_WAIVERS.windows, swaps: 1 }, freeAgency: false, autoFill: false } },
+      extras: { ...(s.extras || {}), waivers: { ...S.NO_WAIVERS, from: { phase: (pg && pg.later && pg.later[0] && pg.later[0].id) || 'merged' }, windows: { ...S.NO_WAIVERS.windows, swaps: 1 }, ...(s.get && s.get.own === 'exclusive' ? BEHIND : {}) } },
     }),
     off: (s) => ({ ...s, extras: { ...(s.extras || {}), waivers: s.get && s.get.own === 'exclusive' ? { ...S.NO_WAIVERS } : null } }),
+    controls: [GOES_FIRST],
   },
   {
     id: 'pool', row: 'play', kinds: ['draft', 'pick'], name: "Who's in the pool", line: 'Everyone still in, or only some', icon: 'filter',

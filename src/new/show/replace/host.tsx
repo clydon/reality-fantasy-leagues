@@ -95,7 +95,7 @@ function PickSheet({ show, seasonId, base, read, leagueId, game, ask, bar, open,
       open={open}
       onOpenChange={(o) => !o && close()}
       title={compare ? `Replace ${out.name}` : <PickTitle places={asked.places} whose={whose} />}
-      subtitle={compare ? undefined : game}
+      subtitle={compare ? undefined : turn.fills ? `${game}, ${turn.fills}` : game}
       back={compare ? { label: "Back to the faces", onClick: () => setCompare(false) } : asks && !made ? { label: "Somebody else", onClick: () => setGoes(undefined) } : undefined}
       bar={bar}
       foot={!compare && <PickFoot turn={asked} when={when} whose={whose} end={left.length ? free.length > 1 && <CompareDoor onClick={() => setCompare(true)} /> : <DoneBtn onClick={close} />} />}

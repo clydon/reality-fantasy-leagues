@@ -4,6 +4,7 @@ import { askedToPick, seatDone } from "./seat-done.js";
 import { calledOf } from "./cast-name.js";
 import { publicMediaSrc } from "./selectors";
 import { telling } from "./episode-view";
+import { startWord } from "./waiver-sentences";
 import { momentNamer, plainMoment } from "./moment-names";
 
 // Somebody of yours is out: pick someone new, in a game that replaces as you go (StateLogic.AsYouGoLogic; docs/design-round/replacements-spec.md).
@@ -89,6 +90,8 @@ export interface PickTurn {
   knows: string | null;
   /** Swaps they asked for that didn't happen: who stays, and why. */
   stayed: { out: PickFace; beat: Beat | null }[];
+  /** The game waited for this and everybody fills their team up now ("the merge"); null any other time. */
+  fills: string | null;
   /** One of a kind at your own pace, where two of them can have the same new person: who else has each of these, as far as this seat has watched. */
   both: Record<string, Who[]>;
 }
@@ -202,7 +205,7 @@ export function pickTurn(full: LeagueState, playerId: string, mark: number | nul
   const made = A.made(view, playerId, after).filter((tx) => tx.droppedCastawayId && tx.addedCastawayId);
   const asked = w ? askedToPick(view, playerId, after) : { count: 0, lossIds: [] as string[], outIds: [] as string[] };
   const nobodyFree = !("nobodyFree" in asked && asked.nobodyFree) ? null : A.open(view, playerId, after).nobodyFree ? "left" : "afford";
-  const s = w ? A.swaps(view) : null;
+  const s = w ? A.swapsAt(view, after) : null;
   const stayed = (A.queueOf(view, after)?.stayed ?? []).filter((x) => x.playerId === playerId);
   if (!asked.count && !nobodyFree && !made.length && !stayed.length && !s) return null;
   const face = facesOn(view);
@@ -281,6 +284,7 @@ export function pickTurn(full: LeagueState, playerId: string, mark: number | nul
     lasts: lasts(view),
     swaps: s ? { left: Math.max(0, swapsLeft - swapping.length), of: s.of, every: s.every, first: swapFirst } : null,
     instead,
+    fills: w && A.fills(view) === after ? startWord(view, StateLogic.WaiverLogic.startsAt(view)!.phase) : null,
     both: !StateLogic.MidSeasonLogic.bothGet(view)
       ? {}
       : Object.fromEntries(
@@ -343,7 +347,7 @@ export function replacedRows(full: LeagueState, o: ReplacedFor): ReplacedRow[] {
     return turns.get(id) ?? null;
   };
   // A place that's empty once its next episode has started is filled there and then, so there's nothing to put back.
-  const refills = (id: string) => !!turnOf(id)?.watch && !G.isCatchingUp(full, id);
+  const refills = (id: string) => !!turnOf(id)?.watch && !G.isCatchingUp(full, id) && !G.ownPace(full);
   const log = view.midSeason?.log ?? [];
   const rows = log.flatMap((tx, i): ReplacedRow[] => {
     const [out, came] = [face(tx.droppedCastawayId), face(tx.addedCastawayId)];

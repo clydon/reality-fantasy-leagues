@@ -842,7 +842,7 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
     <div data-mine>
       {stripNode}
       {/* Somebody of yours is out: your team with the gap in it, and the one yellow (replace/on-team.tsx). */}
-      <TurnCard show={show} leagueId={wg.leagueId} />
+      <TurnCard show={show} leagueId={wg.leagueId} wg={wg} />
       {/* A waiver window (slice 4): the block above the lineup, owed, claimed or run, with its sheets. */}
       {wk && <WaiverBlock show={show} wg={wg} wk={wk} onClaim={() => setSheet("claim")} onRun={() => setSheet("run")} />}
       {wk && <ClaimSheet show={show} wg={wg} wk={wk} open={sheet === "claim"} onClose={() => setSheet(null)} />}

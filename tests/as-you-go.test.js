@@ -12,14 +12,14 @@ const A = S.AsYouGoLogic;
 const W = S.WaiverLogic;
 const G = S.GhostLogic;
 
-test("which games: a show's that replaces as people leave, or has swaps; one that waits for a window or the merge keeps its weeks", () => {
+test("which games: any show's that replaces as people leave, or has swaps, or fills everybody up at the merge; there's no week in any of them", () => {
   const on = (settings) => A.on(league({ settings }));
   assert.equal(on({}), true);
   assert.equal(on({ replaceRule: "whenShort" }), true);
   assert.equal(on({ replaceRule: "never" }), false, "nothing to do");
   assert.equal(on({ replaceRule: "never", waiverWindows: { schedule: "every", every: 3, swaps: 1 } }), true, "swaps alone");
-  assert.equal(on({ replaceRule: "windows", waiverWindows: { schedule: "every", every: 3, swaps: 1 } }), false, "in windows: weeks");
-  assert.equal(on({ waiverStartPhase: "merged" }), false, "waits for the merge: weeks");
+  assert.equal(on({ replaceRule: "windows", waiverWindows: { schedule: "every", every: 3, swaps: 1 } }), true, "an older one's set windows");
+  assert.equal(on({ replaceRule: "never", waiverStartPhase: "merged" }), true, "at the merge: as-you-go-merge.test.js");
   assert.equal(on({ ownershipMode: "exclusive" }), true, "one of a kind: whose turn it is, as-you-go-turns.test.js");
   // No week ever opens, and nobody can open one.
   const s = league({ through: 3, out: { 3: ["c0"] } });

@@ -11,6 +11,8 @@ const LineupDue = require("../sports/lineup-due.js");
 const { calledOf } = require("./cast-name.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
 const { askedToPick, askedToReplace, seatDone } = require("./seat-done.js");
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
+const { replaceWords } = require("./replace-words.js");
 
 // Everything in one league that's waiting on this player right now, as a pure function of league
 // state. Most urgent first: turns (others are waiting on you) before weekly choices (a deadline, but
@@ -257,8 +259,7 @@ function newItems(state, playerId, seenThrough, now) {
   const lossIds = askedToPick(view, playerId, w.after).lossIds.filter((id) => !asked.includes(id));
   if (!lossIds.length) return [];
   const names = lossIds.map((id) => calledOf(StateLogic.getCastaway(view, id))).filter(Boolean);
-  const text = names.length > 1 ? `Replace ${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : `Replace ${names[0] ?? "your castaway"}`;
-  return [{ kind: "pickup", text, drop: lossIds[0], drops: lossIds, by: w.until, deadline: w.until, detail: "pick someone new", episode: w.after + 1, asYouGo: true, watch: w.watch }];
+  return [{ kind: "pickup", text: replaceWords(names), drop: lossIds[0], drops: lossIds, by: w.until, deadline: w.until, detail: "pick someone new", episode: w.after + 1, asYouGo: true, watch: w.watch }];
 }
 
 // Waivers (docs/PLAN-midseason-waivers.md, PLAN-waivers-v2.md): only someone you can replace, the one

@@ -1,4 +1,5 @@
 import { called as first } from "@/lib/game/cast-name.js";
+import { replaceWords } from "@/lib/game/replace-words.js";
 import { draftSoonWords, draftWhen } from "./draft-words";
 import type { DraftGame, GameView, Move, WaiverWeek } from "../data";
 import { ordinal } from "../games";
@@ -130,14 +131,14 @@ export function movesOf(g: GameView, o: MoveContext): YourMove[] {
     const when = whenOf(turn, { episode: o.episode, ep: o.episode, names: o.names });
     const base = { kind: "waivers" as const, empty: 0, go: { pick: true as const } };
     if (left.length)
-      found.push({ ...base, title: `Replace ${names(left.map((p) => p.out.name))}`, line: when.by.replace(/^b/, "B"), faces: left.map((p) => p.out.id), out: left.map((p) => p.out.id), action: "Pick", due: true });
+      found.push({ ...base, title: replaceWords(left.map((p) => p.out.name)), line: when.by.replace(/^b/, "B"), faces: left.map((p) => p.out.id), out: left.map((p) => p.out.id), action: "Pick", due: true });
     else if (waits.length)
-      found.push({ ...base, title: `You picked ${names(waits.map((p) => p.asked!.name))} for ${names(waits.map((p) => p.out.name))}`, line: when.knows ? `You’ll know by ${when.knows}` : "", faces: waits.map((p) => p.asked!.id), out: [], action: "Change", due: false });
+      found.push({ ...base, title: waits.length > 2 ? `You picked ${waits.length} new people` : `You picked ${names(waits.map((p) => p.asked!.name))} for ${names(waits.map((p) => p.out.name))}`, line: when.knows ? `You’ll know by ${when.knows}` : "", faces: waits.map((p) => p.asked!.id), out: [], action: "Change", due: false });
     // (Once they've started watching, only what they didn't choose is news.)
     else if (made.length && (turn.open || made.some((p) => p.how === "app")))
       found.push({
         ...base,
-        title: `${names(made.map((p) => p.now!.name))}${made.length > 1 ? " are" : "’s"} in for ${names(made.map((p) => p.out.name))}`,
+        title: made.length > 2 ? `${made.length} new people are in` : `${names(made.map((p) => p.now!.name))}${made.length > 1 ? " are" : "’s"} in for ${names(made.map((p) => p.out.name))}`,
         line: made.length === 1 && made[0].beat ? beatWords(made[0].beat) : made.some((p) => p.how === "app") ? "The app’s pick" : `Change it until ${when.until}`,
         faces: made.map((p) => p.now!.id),
         out: [],
