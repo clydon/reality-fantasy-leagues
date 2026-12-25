@@ -17,7 +17,7 @@ import { someNamed } from "@/lib/game/people-named";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { Check, ChevronRight, Clock, EyeOff, Minus, X } from "lucide-react";
-import { useMatchupGames, useSportsResults, type MatchupGame, type ResultGame, type SportPick, type SportResult } from "../data";
+import { useHome, useMatchupGames, useSportsResults, type MatchupGame, type ResultGame, type SportPick, type SportResult } from "../data";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
 import { PushedPage } from "../ui/page";
@@ -580,6 +580,9 @@ function PicksBody({ league, lnow }: { league: string; lnow: LeagueNow | null })
       el?.scrollIntoView({ block: row ? "center" : "start" });
     });
   }, [res.ready, params]);
+  // (Somebody who's only in a game with them is on no couch, and it never says there is one.)
+  const { data: home } = useHome();
+  const them = home && !home.couches.length ? "others" : "the couch";
   if (res.error)
     return (
       <div className="px-4 pt-6" data-picks-error>
@@ -734,11 +737,11 @@ function PicksBody({ league, lnow }: { league: string; lnow: LeagueNow | null })
 
       {shared.length > 0 && (
         <section data-picks-couch className="px-4">
-          <SportsLabel>Against the couch</SportsLabel>
+          <SportsLabel>{them === "others" ? "Against the others" : "Against the couch"}</SportsLabel>
           <p className="text-row">
             {shared.length === 1
-              ? `You ${sharedWon ? "won" : "didn’t win"} the one game you played with the couch${people.size ? ":" : "."}`
-              : `You won ${sharedWon} of the ${shared.length} games you played with the couch${people.size ? ":" : "."}`}
+              ? `You ${sharedWon ? "won" : "didn’t win"} the one game you played with ${them}${people.size ? ":" : "."}`
+              : `You won ${sharedWon} of the ${shared.length} games you played with ${them}${people.size ? ":" : "."}`}
           </p>
           {people.size > 0 && (
             <div className="mt-1 flex flex-col">

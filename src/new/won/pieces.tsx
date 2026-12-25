@@ -36,11 +36,11 @@ export const useWon = () => useContext(Ctx)!;
 export const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 /** A person's colour across a stretch of the page, from the left, gone by its foot. */
 export const wash = (colour: string, reach = 74) => `linear-gradient(180deg, transparent 45%, var(--background) 100%), linear-gradient(100deg, color-mix(in oklab, ${colour} 44%, transparent) 0%, transparent ${reach}%)`;
-/** What somebody wears here: theirs on the couch; nothing for a computer player or somebody who's left. */
+/** What somebody wears here: their own, on the couch or only in the game; nothing for a computer player or somebody who's left. */
 export function useColour() {
   const look = useLook();
   const { w } = useWon();
-  return (i: number) => (w.people[i].gone ? null : look.colour(w.people[i].id));
+  return (i: number) => ((p) => (p.gone && p.gone !== "guest" ? null : look.colour(p.id)))(w.people[i]);
 }
 
 /** Somebody's face: yours ringed, somebody's who has left in no colour. */

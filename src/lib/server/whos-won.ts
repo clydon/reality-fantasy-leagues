@@ -81,7 +81,7 @@ export function wonInOf(g: GameStanding, header: SeasonHeader, o: { airAt: strin
     id: g.leagueId,
     name: g.name || g.gameName,
     header,
-    rows: g.rows.map((r) => ({ userId: r.userId, name: r.name, place: r.place, seat: r.seat, side: r.side, scored: scored(r), ...(r.bot ? { bot: true } : {}) })),
+    rows: g.rows.map((r) => ({ userId: r.userId, name: r.name, place: r.place, seat: r.seat, side: r.side, scored: scored(r), ...(r.bot ? { bot: true } : {}), ...(r.left ? { left: true } : {}) })),
     // Over once it is for them, whoever could still move it has watched, and, for one put away, they've got as far as it went.
     over: g.ended && !g.waiting?.length && !g.further,
     from: g.from,
@@ -99,7 +99,7 @@ export function wonInOf(g: GameStanding, header: SeasonHeader, o: { airAt: strin
 
 /** What a season's view of a game needs to say who won it: the whole view, or what its card keeps of one (season-games.ts SeenView). */
 export type WonView = Pick<GameView, "leagueId" | "name" | "gameName" | "from" | "to" | "through"> & {
-  table: (Pick<GameView["table"][number], "place" | "total" | "name" | "userId" | "playerId" | "bot"> & { record?: { wins: number } | null; side?: { id: string; place: number; points: number } | null })[];
+  table: (Pick<GameView["table"][number], "place" | "total" | "name" | "userId" | "playerId" | "bot" | "left"> & { record?: { wins: number } | null; side?: { id: string; place: number; points: number } | null })[];
   coop?: { result?: "won" | "lost" | null } | null;
   wonBy: string | null;
 };
@@ -114,7 +114,7 @@ export function wonInOfView(g: WonView, header: SeasonHeader, o: { ended: number
     name: g.name || g.gameName,
     header,
     // A team's people share its place; whoever's on none comes after the teams (hub-standing.ts standingOf).
-    rows: g.table.map((r) => ({ userId: r.userId ?? null, name: r.name, place: r.side ? r.side.place : teams ? last + ++lone : r.place, seat: r.playerId, scored: !!r.total || !!r.record?.wins || !!r.side?.points, ...(r.bot ? { bot: true } : {}), ...(r.side ? { side: r.side.id } : {}) })),
+    rows: g.table.map((r) => ({ userId: r.userId ?? null, name: r.name, place: r.side ? r.side.place : teams ? last + ++lone : r.place, seat: r.playerId, scored: !!r.total || !!r.record?.wins || !!r.side?.points, ...(r.bot ? { bot: true } : {}), ...(r.left ? { left: true } : {}), ...(r.side ? { side: r.side.id } : {}) })),
     over: true,
     from: g.from ?? 1,
     through: o.ended,

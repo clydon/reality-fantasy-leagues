@@ -50,6 +50,9 @@ else, the games that ended with that episode, and says so over the number: "Your
 - **A game nobody scored in** is nobody's: everybody's first in it, with nothing. (Added while building; a season's own page has always said "Nobody scored".)
 - **Somebody who has left**, and a computer player, keep what they won, by name: under the game ("Dana won"), and in the line ("Dana, who's left, won one"). When one of them has won
   more than anybody here, the line says "The most on the couch".
+- **Somebody who's only in the game** and not on the couch ("Just this game": PLAN-ways-in.md) is in that game's row and nowhere else: by name where they won it ("Theo won"), with their
+  own face on its season's page, and in the line ("Theo won one"). No column, and never "who's left". They have the game's result themselves, on its show's own pages (the season's page,
+  by the tab's row to the finished games), and nothing that says whose couch it was. With a couch of their own, that season's page has both; their couch's numbers don't count it.
 - **It's over only once it is for whoever's reading.** A season you haven't finished is still on, everywhere on the page, and nothing says there's more to see. So is a game whose final
   you're holding, one that waits on somebody who can still move it, and one put away further on than you've watched.
 
@@ -75,7 +78,7 @@ everybody's.
   good, and none ever finished. For this page they're stood up from their finals (`hub-standing.ts` finalStandingAt, kept in the game's card).
 
 **Proof:** `scripts/dev-test/whos-won-copy.js` (a copy of production, as each person: every place, winner and win against the game's own page), `check-whos-won.js` (made-up couches,
-through the engine and the app's routes), `whos-won-looks.js` (its pictures and taps on eighteen made-up couches: `src/new/dev/whos-won/`).
+through the engine and the app's routes), `whos-won-looks.js` (its pictures and taps on nineteen made-up couches: `src/new/dev/whos-won/`).
 
 ## Where everything went
 

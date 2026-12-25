@@ -6,7 +6,7 @@ import type { CouchHub, Home } from "../../data";
 import type { SeasonHeader } from "@/lib/server/show-space";
 import { wonInOf } from "@/lib/server/whos-won";
 
-export const CASES = ["five", "two", "three", "six", "eight", "none", "sports", "weeks", "tie", "level", "left", "bots", "behind", "team", "one", "all", "long", "empty"] as const;
+export const CASES = ["five", "two", "three", "six", "eight", "none", "sports", "weeks", "tie", "level", "left", "guest", "bots", "behind", "team", "one", "all", "long", "empty"] as const;
 export type CaseKey = (typeof CASES)[number];
 
 interface Pal {
@@ -129,6 +129,8 @@ const WORLDS: Record<CaseKey, { me: string; pals: string[]; games: G[] }> = {
   tie: { me: "alex", pals: five, games: swap("s51-cup", { order: ["riley=alex", "sam", "casey", "jordan"], how: undefined }).map((x) => (x.id === "s49-out" ? { ...x, order: "sam riley casey alex jordan".split(" ") } : x)) },
   level: { me: "alex", pals: ["alex", "riley", "sam"], games: [g("a", "s51", "Couch Cup", "riley alex sam", "won by 4 points"), g("b", "s50", "Couch Cup", "sam riley alex", "won by 2 points"), g("c", "s49", "Couch Cup", "alex riley sam", "won by 1 point")] },
   left: { me: "alex", pals: five, games: swap("s49-out", { order: "-Dana sam casey alex riley jordan".split(" ") }) },
+  // Theo's in one game with them and not on the couch ("Just this game"): he won it.
+  guest: { me: "alex", pals: five, games: swap("t4", { order: "+Theo alex jordan casey riley".split(" ") }) },
   bots: { me: "alex", pals: ["alex", "riley"], games: [g("a", "s51", "Couch Cup", "*Ada alex riley *Bix", "won by 4 points"), g("b", "s50", "Outlast", "alex *Bix riley *Ada", "won with 1 life left"), g("c", "t4", "Round Table", "*Bix riley alex *Ada", "won by 2 points"), g("d", "s49", "Couch Cup", "alex=*Ada riley *Bix")] },
   // The same couch as `five`, on Casey's phone: four episodes behind on Survivor 51, which everybody else has finished.
   behind: { me: "casey", pals: five, games: FIVE.map((x) => (x.id === "s51-cup" ? { ...x, order: "riley casey alex sam jordan".split(" "), how: undefined, over: ON(9) } : x.id === "s51-out" ? { ...x, order: "alex jordan casey riley sam".split(" "), how: undefined, over: ON(9) } : x)) },
@@ -155,9 +157,9 @@ function tableOf(x: G): StandingRow[] {
     const place = at.n + 1;
     at.n += names.length;
     return names.map((raw): StandingRow => {
-      const who = raw.replace(/^[*-]/, "");
+      const who = raw.replace(/^[*+-]/, "");
       const zero = x.id === "d" && x.name === "Long Game";
-      return { userId: raw === who ? who : null, name: raw === who ? PALS.find((p) => p.id === who)!.name : who, place, rank: String(place), total: zero ? 0 : 52 - k * 4, seat: `seat-${who}`, ...(raw[0] === "*" ? { bot: true as const } : raw[0] === "-" ? { left: true as const } : {}) };
+      return { userId: raw === who ? who : raw[0] === "+" ? `guest-${who}` : null, name: raw === who ? PALS.find((p) => p.id === who)!.name : who, place, rank: String(place), total: zero ? 0 : 52 - k * 4, seat: `seat-${who}`, ...(raw[0] === "*" ? { bot: true as const } : raw[0] === "-" ? { left: true as const } : {}) };
     });
   });
   // Two teams of two, the first two the winners.
@@ -192,6 +194,6 @@ export function world(key: string | undefined) {
     me: { id: w.me, name: mine.name },
     seasons: [...new Set(w.games.map((x) => x.season))],
     hub: { couchId: "couch", won, again, rankings: null, games: [], accolades: [], feed: [], watching: [], you: {} } as unknown as CouchHub,
-    home: { user: { ...mine, ...face(mine) }, couches: [{ id: "couch", name: "The couch", members: PALS.map((p) => ({ userId: p.id, name: p.name, ...face(p) })), games: [], seasons: [] }], shows: [], moves: [] } as unknown as Home,
+    home: { user: { ...mine, ...face(mine) }, couches: [{ id: "couch", name: "The couch", members: PALS.map((p) => ({ userId: p.id, name: p.name, ...face(p) })), games: [], seasons: [] }], mates: [{ userId: "guest-Theo", name: "Theo", colour: "#8a7fd6", face: "animal:frog" }], shows: [], moves: [] } as unknown as Home,
   };
 }

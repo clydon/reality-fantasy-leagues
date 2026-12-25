@@ -3441,10 +3441,11 @@ Three runs at once on the real game: a party of five and four strangers against 
 - **953** A question about a player slides out before his picture has come (a dark round for half a second). Ask for it as the break begins. [XS · watch along, the party]
 - **954** A break where nothing's near even still asks nothing: three that night, where only "How does the Eagles' next drive end?" was left, which is offered under Make a game and never asked by itself. It has four answers, and the party's row takes two (`midgame/parts.tsx` Pair). [S · look, then calls]
 
-### Who's won: what's left (2026-12-24, branch `whos-won-build`; 960 to 961)
+### Who's won: what's left (2026-12-24, branch `whos-won-build`; 960 to 962)
 
 - **960** For everything but Who's won, the couch's read has a sport's pick or stats game as never having started: its stored state has none of its finals, so `hub.games` keeps it among the games you're still in for good (the older Home's "28 games you're in"). `hub-standing.ts` finalStandingAt stands one up from its finals; the rest of the read could use it too. Look at what Home would then say of a pick that's over before it does. [S · server]
 - **961** Somebody who's left a game goes by the name they played under in its standings now (`game-view.ts` tableOf). `disablePlayer` still renames the seat, so a draft's board, a lineup or a night's row may say "disabled_player_4821": look at each, and name them the same way. [S · look]
+- **962** Somebody who's only in a game with a couch ("Just this game") has that game's result on its show's pages, and no record of their own: Your record is a couch's read, and with none their own page leaves the three numbers out, as it did before. [PLAN-ways-in.md](PLAN-ways-in.md) says a game leaves them "the game, their record". Every season's own read already has the games (`/archive?record=1`); what's missing is one across seasons, for whoever's on no couch. Goes with slice 2, Dad's Home. [S · server, look]
 
 ### What the readers' test found (2026-12-24; 891 to 893)
 

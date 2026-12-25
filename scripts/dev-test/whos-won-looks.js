@@ -23,7 +23,7 @@ const H = Number(arg("height", W === 412 ? "760" : "844"));
 const OUT = path.resolve(arg("out", path.join(lab.base, `looks-${W}`)));
 const only = arg("only", "").split(",").filter(Boolean);
 
-const CASES = ["five", "two", "three", "six", "eight", "none", "sports", "weeks", "tie", "level", "left", "bots", "behind", "team", "one", "all", "long", "empty"];
+const CASES = ["five", "two", "three", "six", "eight", "none", "sports", "weeks", "tie", "level", "left", "guest", "bots", "behind", "team", "one", "all", "long", "empty"];
 /** name: the lab's address; or [address, a scroll down, a slide across the table]. */
 const FRAMES = {
   ...Object.fromEntries(CASES.map((c) => [c, `case=${c}&page=won`])),

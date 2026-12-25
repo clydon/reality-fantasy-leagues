@@ -1,9 +1,9 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { seasonWords } from "@/lib/game/whos-won-words";
-import { seasonIn, type Won, type WonBand } from "@/lib/game/whos-won";
+import { seasonIn, withOwn, type Won, type WonBand } from "@/lib/game/whos-won";
 import { DidntLoad } from "../couch/people-table";
 import { useCouchHub, useHome, type CouchHub } from "../data";
 import { LookProvider, usePeopleLook } from "../show/people-look";
@@ -68,13 +68,15 @@ interface Props {
   me: string;
   /** The screen under it, as Back says it. */
   door: string;
+  /** The couch's, and the reader's own games on this season that it hasn't got (withOwn): what the season's page itself is of. */
+  here?: Won;
   /** A season's name and picture, where the screen under it has them already: they stand while the read's on its way. */
   early?: WonBand;
   /** It never came: ask again. */
   retry?: (() => unknown) | null;
 }
 
-function Pages({ pages, won, again, couchId, me, door, early, retry }: Props) {
+function Pages({ pages, won, here, again, couchId, me, door, early, retry }: Props) {
   const { stack, open, back } = useLevels(pages);
   const { data: home } = useHome();
   const couch = home?.couches.find((c) => c.id === couchId);
@@ -106,7 +108,7 @@ function Pages({ pages, won, again, couchId, me, door, early, retry }: Props) {
             </PushedPage>
           );
         if (l.k === "band" || l.k === "season") {
-          const w = !won ? null : l.k === "season" ? seasonIn(won, l.id) : { ...won, bands: won.bands.filter((b) => b.id === l.id), games: won.games.filter((g) => g.band === l.id), runs: won.runs.filter((r) => r.band === l.id), on: won.on.filter((g) => g.band === l.id) };
+          const w = !won ? null : l.k === "season" ? seasonIn(here ?? won, l.id) : { ...won, bands: won.bands.filter((b) => b.id === l.id), games: won.games.filter((g) => g.band === l.id), runs: won.runs.filter((r) => r.band === l.id), on: won.on.filter((g) => g.band === l.id) };
           const band: WonBand | undefined = w?.bands[0] ?? (l.k === "season" ? early : undefined);
           return (
             <PushedPage key={at} {...common} title={band?.name ?? "Games won"} head={band ? <SeasonHead band={band} line={w && seasonWords(w, w.people.findIndex((p) => p.id === me))} /> : undefined}>
@@ -152,6 +154,9 @@ const NoGame = ({ name }: { name: string }) => <p className="type-body px-4 pt-7
 export function WhosWon({ hub, couchId, me, on }: { hub: CouchHub | undefined; couchId: string | null; me: string; on: "home" | "you" }) {
   // (The read the screen's already made: asking here is only for when it never came.)
   const q = useCouchHub(couchId);
+  const { data: home } = useHome();
+  // On no couch there's nobody's to show: a link to it opens the screen it stands on. (A game you're only in is on its own show's pages.)
+  if (home && !home.couches.length) return null;
   return <Pages pages={on === "home" ? HOME : { record: { k: "person", id: me } }} won={hub?.won} again={hub?.again ?? []} couchId={couchId} me={me} door={on === "home" ? "Home" : "You"} retry={q.isError && !hub ? () => q.refetch() : null} />;
 }
 const HOME: Record<string, Level> = { won: { k: "all" }, trophies: { k: "all" } };
@@ -162,6 +167,9 @@ export function SeasonWon({ seasonId, couchId, own }: { seasonId: string; couchI
   const me = useMe();
   const open = useSearchParams().get("page") === "archive";
   const q = useCouchHub(open ? couchId : null);
-  const won = couchId && !q.isError ? q.data?.won : own;
-  return <Pages pages={{ archive: { k: "season", id: seasonId } }} won={won} again={q.data?.again ?? []} couchId={couchId && !q.isError ? couchId : null} me={me.id} door="Games" early={own && seasonIn(own, seasonId).bands[0]} />;
+  const told = couchId && !q.isError ? q.data?.won : undefined;
+  const won = couchId && !q.isError ? told : own;
+  // A game you're only in ("Just this game") is yours wherever you look at its season from, and the couch's read hasn't got it.
+  const here = useMemo(() => (told && own ? withOwn(told, own, me.id) : undefined), [told, own, me.id]);
+  return <Pages pages={{ archive: { k: "season", id: seasonId } }} won={won} here={here} again={q.data?.again ?? []} couchId={couchId && !q.isError ? couchId : null} me={me.id} door="Games" early={own && seasonIn(own, seasonId).bands[0]} />;
 }

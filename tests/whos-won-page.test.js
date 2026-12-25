@@ -1,4 +1,4 @@
-// Who's won's pages as they're drawn (src/new/won/), on eighteen made-up couches (src/new/dev/whos-won/world.ts), with no browser: what's lit under each face
+// Who's won's pages as they're drawn (src/new/won/), on nineteen made-up couches (src/new/dev/whos-won/world.ts), with no browser: what's lit under each face
 // is the number under it, everybody's wins come to the games there were once what's said beside them is counted, a row is read as a sentence, and nothing on a
 // couch where somebody's behind says so. How it looks, and tapping through it: scripts/dev-test/whos-won-looks.js.
 const test = require("node:test");
@@ -7,7 +7,7 @@ const { draw } = require("./helpers/draw.js");
 
 const AT = "2026-12-24T20:00:00Z";
 const page = (c, at = "all") => draw("src/new/dev/whos-won/still.tsx", "Still", { c, at }, { at: AT, address: "/home?page=won" });
-const CASES = ["five", "two", "three", "six", "sports", "tie", "level", "left", "bots", "behind", "team", "one", "all", "long"];
+const CASES = ["five", "two", "three", "six", "sports", "tie", "level", "left", "guest", "bots", "behind", "team", "one", "all", "long"];
 /** The scoreboard as its faces and its rows: [{ who, n }], [[{ place, won }, ...], ...], a row's cells in the faces' order. */
 function board(html) {
   const heads = [...html.matchAll(/data-across="([^"]+)"[\s\S]*?data-across-n="?[^>]*>(\d+)</g)].map((m) => ({ who: m[1], n: Number(m[2]) }));
@@ -38,6 +38,12 @@ test("a row is read as a sentence, and what a cell can't say is said", () => {
   assert.ok(labels("sports").some((l) => /^Weekly Pick’em, NFL 2026, 17 weeks: you won 4, Riley won 6/.test(l)));
   assert.match(page("left").text, /Outlast Dana won/);
   assert.match(page("left").text, /Dana, who’s left, won one\./);
+  // Theo's only in the one game with them ("Just this game"): there by name, with no column, and he hasn't left.
+  assert.match(page("guest").text, /Riley has won the most 4 of 7 games\. You’ve won 1\. Theo won one\./);
+  assert.match(page("guest").text, /Round Table Theo won/);
+  assert.doesNotMatch(page("guest").text, /left/);
+  assert.doesNotMatch(page("guest").html, /data-across="Theo"/);
+  assert.match(page("guest", "t4").text, /^Theo won Round Table by 3 points/);
   assert.match(page("bots").text, /Shared with Ada/);
   assert.match(page("team").text, /You, Sam and Riley have won the most 1 each, of 4 games\. One was a team’s\. You played one together\. Nobody scored in one\./);
 });

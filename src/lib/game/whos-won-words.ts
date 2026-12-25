@@ -78,6 +78,8 @@ function rest(w: Won, s: Wins, me: number): string[] {
   const mine = s.shared === 1 && !s.short && w.games.some((g) => sharedIn(g) && winnersOf(g).includes(me));
   const bots = s.gone.filter((g) => g.gone === "bot").reduce((n, g) => n + g.won, 0);
   const left = s.gone.filter((g) => g.gone === "left");
+  // Somebody who's only in the game with them is said as anybody is, by name.
+  const others = s.gone.filter((g) => g.gone === "guest");
   return [
     s.shared ? (mine ? "You shared one." : s.shared === 1 ? "One was shared." : `${s.shared} were shared.`) : "",
     s.teams ? (s.teams === 1 ? "One was a team’s." : `${s.teams} were teams’.`) : "",
@@ -86,6 +88,8 @@ function rest(w: Won, s: Wins, me: number): string[] {
     bots ? `Bots won ${one(bots)}.` : "",
     ...left.slice(0, 2).map((l) => `${l.name}, who’s left, won ${one(l.won)}.`),
     left.length > 2 ? `${left.length - 2} more who’ve left won ${one(left.slice(2).reduce((n, l) => n + l.won, 0))}.` : "",
+    ...others.slice(0, 2).map((g) => `${g.name} won ${one(g.won)}.`),
+    others.length > 2 ? `${others.length - 2} more won ${one(others.slice(2).reduce((n, g) => n + g.won, 0))}.` : "",
   ].filter(Boolean);
 }
 
@@ -118,9 +122,9 @@ export function headOf(w: Won, me: number): Head {
   if (!top.length) return said("Nobody’s won one yet", `${s.total} finished.`);
   const who = namesOf(w, top, me);
   const each = `${most} each, of ${count(s.total, part)}.`;
-  // Somebody who's gone won more: it isn't the most of all, and says so.
+  // Somebody with no column won more: it isn't the most of all, and says so.
   const bots = s.gone.filter((g) => g.gone === "bot").reduce((n, g) => n + g.won, 0);
-  if (Math.max(bots, ...s.gone.map((g) => (g.gone === "left" ? g.won : 0))) > most) return said(`${whoHas(w, top, me)} won ${most}${top.length > 1 ? " each," : ""} of ${s.total}`, "The most on the couch.");
+  if (Math.max(bots, ...s.gone.map((g) => (g.gone === "bot" ? 0 : g.won))) > most) return said(`${whoHas(w, top, me)} won ${most}${top.length > 1 ? " each," : ""} of ${s.total}`, "The most on the couch.");
   if (top.length === 1 && most === s.total) return said(`${whoHas(w, top, me)} won ${allOf(s.total, part)}`);
   if (top.length > 1 && top.length === s.rows.length) return said(top.length > 2 ? (top.includes(me) ? "You’re all level" : "Everybody’s level") : top.includes(me) ? "You’re level" : `${who} are level`, each);
   return said(`${whoHas(w, top, me)} won the most`, top.length > 1 ? each : `${most} of ${count(s.total, part)}.`);

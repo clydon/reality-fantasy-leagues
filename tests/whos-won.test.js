@@ -4,7 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src"), "@db": path.join(__dirname, "..", "db") } });
-const { winsIn, winnersOf, sharedIn, tiedIn, betweenIn, seasonIn, leadingIn } = jiti("../src/lib/game/whos-won.ts");
+const { winsIn, winnersOf, sharedIn, tiedIn, betweenIn, seasonIn, leadingIn, withOwn } = jiti("../src/lib/game/whos-won.ts");
 const W = jiti("../src/lib/game/whos-won-words.ts");
 const { seasonYear } = jiti("../src/lib/sports/season-year.ts");
 const { wonFrom } = require("./helpers/won.js");
@@ -75,11 +75,39 @@ test("the numbers add up to how many games there were, with what isn't in anybod
   assert.equal(W.rowSays(w, w.games.find((g) => g.id === "zero"), me(w)), "zero, Survivor 49: nobody scored");
 });
 
-test("somebody taken off the couch whose account still holds the seat has left it, by the name they played under", () => {
-  const w = wonFrom([game("a", "s51", ["zed", "ann", "bo"]), game("b", "s50", ["-zed", "ann"])], people);
-  assert.deepEqual(w.people.filter((p) => p.gone), [{ id: "left:zed", name: "zed", gone: "left" }], "one of them, however they left");
-  assert.deepEqual(winsIn(w).gone, [{ name: "zed", gone: "left", won: 2 }]);
-  assert.deepEqual(W.headOf(w, me(w)), { top: [], head: "Nobody’s won one yet", line: "2 finished. You’ve won none. Zed, who’s left, won 2.".replace("Zed", "zed") });
+// A seat in one of the couch's games and no place on the couch is all that says so (docs/PLAN-ways-in.md).
+test("somebody who's only in a game with them is in that one as themselves, with no column, and hasn't left", () => {
+  const w = wonFrom([game("a", "s51", ["zed", "ann", "bo"]), game("b", "s50", ["ann", "bo"])], people);
+  assert.deepEqual(w.people.filter((p) => p.gone), [{ id: "zed", name: "zed", gone: "guest" }], "by their own account, so with their own face");
+  assert.deepEqual([won(w), winsIn(w).gone], [{ ann: 1, bo: 0 }, [{ name: "zed", gone: "guest", won: 1 }]]);
+  assert.equal(W.rowSays(w, w.games.find((g) => g.id === "a"), me(w)), "a, Survivor 51: zed 1st, you 2nd, Bo 3rd");
+  assert.deepEqual(W.headOf(w, me(w)), { top: [me(w)], head: "You’ve won the most", line: "1 of 2 games. zed won one." });
+  // Out of a game is another thing, on the couch or off it.
+  assert.deepEqual(wonFrom([game("a", "s51", ["-zed", "ann"])], people).people.filter((p) => p.gone), [{ id: "left:zed", name: "zed", gone: "left" }]);
+});
+
+test("a season's page has the game you're only in as well as your own couch's, and your couch's numbers don't", () => {
+  const theirs = [{ userId: "theo", name: "Theo" }, { userId: "nell", name: "Nell" }];
+  const mine = game("mine", "s51", ["nell", "theo"]);
+  const dads = game("dads", "s51", ["theo", "riley", "alex"]);
+  const w = wonFrom([mine], theirs);
+  const own = wonFrom([dads, mine], [...theirs, { userId: "riley", name: "Riley" }, { userId: "alex", name: "Alex" }]);
+  const page = withOwn(w, own, "theo");
+  assert.deepEqual(page.games.map((g) => g.id).sort(), ["dads", "mine"]);
+  assert.deepEqual(page.people.map((p) => [p.id, p.gone ?? null]), [["nell", null], ["theo", null], ["riley", "guest"], ["alex", "guest"]]);
+  const at = (id) => Object.fromEntries(page.people.map((p, i) => [p.id, page.games.find((g) => g.id === id).at[i]]));
+  assert.deepEqual([at("mine"), at("dads")], [{ nell: 1, theo: 2, riley: null, alex: null }, { nell: null, theo: 1, riley: 2, alex: 3 }]);
+  assert.equal(W.seasonWords(seasonIn(page, "s51"), W.meIn(page, "theo")), "You and Nell won one each");
+  assert.deepEqual(won(w), { nell: 1, theo: 0 }, "the couch's own page is as it was");
+  assert.equal(withOwn(w, wonFrom([mine], theirs), "theo"), w, "nothing to add");
+  // On a couch with nothing finished yet, you're still you.
+  const alone = withOwn(wonFrom([], theirs), own, "nell");
+  assert.deepEqual(alone.people.filter((p) => !p.gone).map((p) => p.id), ["nell"]);
+  // One-week games go the same way, a card of their own.
+  const weeks = wonFrom([week("w1", 1, ["riley", "theo"]), week("w2", 2, ["theo", "riley"])], [...theirs, { userId: "riley", name: "Riley" }], { day: DAYS });
+  const both = withOwn(w, weeks, "theo");
+  assert.deepEqual(both.runs.map((r) => r.games.map((g) => g.who.map((i) => both.people[i].id))), [[["riley"], ["theo"]]]);
+  assert.ok(both.games.every((g) => g.at.length === both.people.length && g.at.every((p) => p !== undefined)));
 });
 
 test("when somebody who's gone has won more, it isn't said to be the most of all", () => {

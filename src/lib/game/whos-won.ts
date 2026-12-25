@@ -8,17 +8,18 @@
 //                  finished nothing else counts them.
 //   Together       a game everybody plays against the show is nobody's win over the rest.
 //   Nobody         a game nobody scored in is nobody's.
-//   Gone           somebody who's left, and a computer player, keep what they won, by name, so the games still add up.
+//   Gone           somebody who's left, and a computer player, keep what they won, by name, so the games still add up. So does somebody who's only in a
+//                  game with you and not on the couch ("Just this game": docs/PLAN-ways-in.md): there in that game, and nowhere else.
 //   Over           only once it is for whoever's reading: while it's on for them, or waits on somebody who can still move it, nobody has won it.
 //
 // Pure, for tests/whos-won.test.js. The sentences are whos-won-words.ts's.
 
-/** Somebody with a place in a game. A column is only for somebody on the couch: `gone` is everybody else. */
+/** Somebody with a place in a game. A column is only for somebody on the couch: `gone` is everybody else (`guest`: only in a game with them, as themselves). */
 export interface WonPerson {
   /** Their account; for a computer player or somebody who's left, a key of this read's own. */
   id: string;
   name: string;
-  gone?: "bot" | "left";
+  gone?: "bot" | "left" | "guest";
 }
 
 /** Where games stand together in the table: a show's season, or a sport's league for a year. */
@@ -87,6 +88,8 @@ export interface WonRowIn {
   name: string;
   place: number;
   bot?: boolean;
+  /** Out of the game, their seat going by the name they played under. */
+  left?: boolean;
   seat?: string;
   side?: string;
   /** Something of theirs has counted in it: points, a win, an episode won. */
@@ -128,12 +131,13 @@ export function wonOf(games: WonIn[], people: { userId: string; name: string }[]
   const who: WonPerson[] = [];
   const of = (r: WonRowIn): number => {
     const here = r.userId !== null && member.has(r.userId);
+    const guest = !here && r.userId !== null && !r.bot && !r.left;
     // Ada the computer player is one Ada, whichever games she was in; so is somebody who's left.
-    const id = here ? (r.userId as string) : `${r.bot ? "bot" : "left"}:${r.name}`;
+    const id = here || guest ? (r.userId as string) : `${r.bot ? "bot" : "left"}:${r.name}`;
     const at = ids.get(id);
     if (at !== undefined) return at;
     ids.set(id, who.length);
-    who.push({ id, name: here ? member.get(id)! : r.name, ...(here ? {} : { gone: r.bot ? ("bot" as const) : ("left" as const) }) });
+    who.push({ id, name: here ? member.get(id)! : r.name, ...(here ? {} : { gone: r.bot ? ("bot" as const) : guest ? ("guest" as const) : ("left" as const) }) });
     return who.length - 1;
   };
   const byDay = [...games].sort((a, b) => b.at - a.at || b.rows.length - a.rows.length || a.name.localeCompare(b.name));
@@ -231,8 +235,8 @@ export interface Wins {
   total: number;
   /** Everybody on the couch who has finished one, most won first; level on that, the better finishes. */
   rows: WinRow[];
-  /** What somebody who's gone won, most first. */
-  gone: { name: string; gone: "bot" | "left"; won: number }[];
+  /** What somebody with no column won, most first. */
+  gone: { name: string; gone: NonNullable<WonPerson["gone"]>; won: number }[];
   /** Of the ones counted: shared, won by a team, played together, and nobody's. */
   shared: number;
   teams: number;
@@ -244,7 +248,7 @@ export interface Wins {
 export function winsIn(w: Won): Wins {
   const short = !w.games.length && w.runs.length > 0;
   const week = w.runs.flatMap((r) => r.games);
-  const rows = w.people.map((p, i): WinRow & { gone?: "bot" | "left" } => {
+  const rows = w.people.map((p, i): WinRow & { gone?: WonPerson["gone"] } => {
     const mine = w.games.filter((g) => g.at[i] !== null);
     const places = mine.filter(ranked).map((g) => g.at[i] as number).sort((a, b) => a - b);
     const many = (n: number) => places.filter((x) => x === n).length;
@@ -293,6 +297,30 @@ export function seasonIn(w: Won, seasonId: string): Won {
   const runs = w.runs.flatMap((r) => ((xs) => (xs.length ? [{ ...r, games: xs }] : []))(r.games.filter((g) => g.seasonId === seasonId)));
   const bands = new Set([...games, ...on, ...runs].map((x) => x.band));
   return { people: w.people, bands: w.bands.filter((b) => bands.has(b.id)), games, runs, on };
+}
+
+/**
+ * A couch's games with somebody's own that it hasn't got, for the page of one season: a game they're only in ("Just this game"), or one that's everybody's.
+ * `own`: that season's own read (season-games.ts), which has all of theirs; `me`, whose. Whoever else is in those and not on the couch is there and nowhere else.
+ */
+export function withOwn(w: Won, own: Won, me: string): Won {
+  const had = new Set([...w.games, ...w.on, ...w.runs.flatMap((r) => r.games)].map((g) => g.id));
+  const games = own.games.filter((g) => !had.has(g.id));
+  const runs = own.runs.flatMap((r) => ((xs) => (xs.length ? [{ ...r, id: `${r.id}:own`, games: xs }] : []))(r.games.filter((g) => !had.has(g.id))));
+  if (!games.length && !runs.length) return w;
+  const people = [...w.people];
+  const at = own.people.map((p) => ((i) => (i < 0 ? people.push(p.id === me ? p : { ...p, gone: p.gone ?? "guest" }) - 1 : i))(people.findIndex((x) => x.id === p.id)));
+  // A list by person: the couch's own goes on for whoever's new here, and theirs goes by where each of them is now.
+  const on = <T>(xs: T[], none: T): T[] => people.map((_, i) => (i < xs.length ? xs[i] : none));
+  const moved = <T>(xs: T[], none: T): T[] => people.map((_, i) => ((k) => (k < 0 ? none : xs[k]))(at.indexOf(i)));
+  const game = (g: WonGame, by: <T>(xs: T[], none: T) => T[]): WonGame => ({ ...g, at: by(g.at, null), ...(g.side ? { side: by(g.side, null) } : {}) });
+  return {
+    people,
+    bands: [...w.bands, ...own.bands.filter((b) => !w.bands.some((x) => x.id === b.id))],
+    games: [...w.games.map((g) => game(g, on)), ...games.map((g) => game(g, moved))].sort((a, b) => b.ended!.localeCompare(a.ended!)),
+    runs: [...w.runs.map((r) => ({ ...r, played: on(r.played, 0) })), ...runs.map((r) => ({ ...r, played: moved(r.played, 0), games: r.games.map((g) => ({ ...g, who: g.who.map((i) => at[i]) })) }))],
+    on: w.on.map((g) => game(g, on)),
+  };
 }
 
 export interface Between {

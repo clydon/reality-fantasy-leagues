@@ -2,11 +2,11 @@
 // Dev-only: Who's won (docs/design-round/whos-won.md) on made-up couches, on the engine's own games and the app's own routes (in-process.js: no server). It
 // stands on look-couch-world.js's couch (two seasons over, one going; Riley ahead; Sam two episodes behind; Casey plays nothing), and changes it a case at a
 // time: two level at the top, somebody who leaves by the app's own way out, a computer player that wins, one-episode games, a game put away halfway with
-// somebody behind it, one at its own pace that waits on somebody, three people, thirteen, and nothing finished; and, on sport-live-fixture.js's couch, a
-// sport's final that one of them is holding. After each, as each person: the couch's read against every game's own page (whos-won-proof.js), and what that
-// case is for.
+// somebody behind it, one at its own pace that waits on somebody, three people, thirteen, nothing finished, and somebody who's only in one of their games
+// ("Just this game"), as the couch has them and as they have it; and, on sport-live-fixture.js's couch, a sport's final that one of them is holding. After
+// each, as each person: the couch's read against every game's own page (whos-won-proof.js), and what that case is for.
 //
-//   node scripts/dev-test/check-whos-won.js [--only=base,tie,left,bot,week,away,pace,behind,three,many,none,held] [--keep]
+//   node scripts/dev-test/check-whos-won.js [--only=base,tie,left,bot,week,away,pace,behind,three,many,none,guest,held] [--keep]
 //
 // A local database and zt rows only; it takes the couch down again (--keep leaves the last case up). One world at a time on the zt_nd couch.
 // Prints PASS/FAIL; exit 1 on a failure.
@@ -33,10 +33,18 @@ const check = (ok, what, detail = "") => {
   const pool = new Pool({ connectionString: DB });
   const a = app({ whole: true });
   const q = async (s, p) => (await pool.query(s, p)).rows;
-  const { winsIn, winnersOf } = a.load("src/lib/game/whos-won.ts");
+  const { winsIn, winnersOf, withOwn, seasonIn } = a.load("src/lib/game/whos-won.ts");
   const W = a.load("src/lib/game/whos-won-words.ts");
   const stateOf = async (id) => (await q("SELECT state FROM leagues WHERE id = $1", [id]))[0].state;
   const keep = (id, state) => q("UPDATE leagues SET state = $2, updated_at = now() WHERE id = $1", [id, JSON.stringify(state)]);
+  /** One of the finished games, won by Jordan: his seat and Riley's changed over, name and all. */
+  const jordans = async (w, id) => {
+    const s = await stateOf(id);
+    const [riley, jordan] = ["Riley", "Jordan"].map((n) => s.players.find((p) => p.name === n));
+    [riley.name, jordan.name] = [jordan.name, riley.name];
+    await keep(id, s);
+    for (const [who, seat] of [["riley", "zt-between"], ["jordan", riley.id], ["riley", jordan.id]]) await q("UPDATE league_memberships SET player_id = $3 WHERE league_id = $1 AND user_id = $2", [id, w.users[who], seat]);
+  };
   /** `more`: headers with every ask (a stand-in ESPN's). `call`: as browser.js's api answers. */
   const as = async (username, more = {}) => {
     const it = await world.sessionOf(pool, username);
@@ -81,11 +89,7 @@ const check = (ok, what, detail = "") => {
     async left(w) {
       // Jordan wins one, then leaves the couch by the app's own way out.
       const id = w.over["zt-nd-s49-cup"];
-      const s = await stateOf(id);
-      const [riley, jordan] = ["Riley", "Jordan"].map((n) => s.players.find((p) => p.name === n));
-      [riley.name, jordan.name] = [jordan.name, riley.name];
-      await keep(id, s);
-      for (const [who, seat] of [["riley", "zt-between"], ["jordan", riley.id], ["riley", jordan.id]]) await q("UPDATE league_memberships SET player_id = $3 WHERE league_id = $1 AND user_id = $2", [id, w.users[who], seat]);
+      await jordans(w, id);
       const r = await (await as("zt_nd_jordan")).post(`/api/couches/${w.couchId}/leave`, {});
       if (r.status !== 200) throw new Error(`jordan's leave: ${r.status} ${r.text.slice(0, 300)}`);
       const t = await all(w, "somebody who won one and left");
@@ -164,6 +168,50 @@ const check = (ok, what, detail = "") => {
       const t = await all(w, "nothing finished");
       const words = ((x) => W.onWords(x.w, x.w.on, x.me))(t.said("alex"));
       check(t.head("alex").head === "Nobody’s won one yet" && t.said("alex").w.on.length > 0 && /^After Episode 5, .*ahead/.test(words), "nobody's won one, and who's ahead", JSON.stringify([t.head("alex"), words]));
+    },
+    // Jordan's in one of their games, which he won, and is then left with just that by whoever started the couch, the app's own way. (His seats in the rest
+    // are Casey's here, so the rest are nothing to do with him.)
+    async guest(w) {
+      const id = w.over["zt-nd-s49-cup"];
+      const { jordan, casey } = w.users;
+      await jordans(w, id);
+      for (const { id: other } of await q("SELECT league_id AS id FROM league_memberships WHERE user_id = $1 AND league_id <> $2", [jordan, id])) {
+        const s = await stateOf(other);
+        s.players.find((p) => p.name === "Jordan" || p.name === "jordan").name = "Casey";
+        await keep(other, s);
+        await q("UPDATE league_memberships SET user_id = $3 WHERE user_id = $1 AND league_id = $2", [jordan, other, casey]);
+      }
+      const r = await (await as("zt_nd_alex")).call("POST", `/api/couches/${w.couchId}/people/${jordan}`, { action: "justGames" });
+      if (r.status !== 200) throw new Error(`just this game: ${r.status} ${JSON.stringify(r.body).slice(0, 200)}`);
+
+      // The couch's own page.
+      const t = await all(w, "somebody who's only in one of their games");
+      const x = t.said("alex");
+      const at = x.w.people.findIndex((p) => p.id === jordan);
+      check(JSON.stringify(Object.entries(t.wins("alex")).sort()) === JSON.stringify([["alex", 1], ["casey", 0], ["riley", 3], ["sam", 0]]) && x.w.people[at]?.gone === "guest", "Jordan has no column, and is there as himself", JSON.stringify([t.wins("alex"), x.w.people[at]]));
+      check(JSON.stringify([...x.w.games, ...x.w.on].filter((g) => g.at[at] !== null).map((g) => g.id)) === JSON.stringify([id]), "in the one game he played, and no other", JSON.stringify(x.w.games.map((g) => [g.name, g.at[at]])));
+      check(/ Jordan won one\./.test(t.head("alex").line) && !/left/.test(t.head("alex").line) && W.wonWords(x.w, t.game("alex", id), x.me) === "Jordan won", "what he won is said by his name, and never that he's left", t.head("alex").line);
+
+      // And his: the game, and nothing of the couch's.
+      const his = await as("zt_nd_jordan");
+      const others = Object.values(w.over).concat(Object.values(w.leagues)).filter((g) => typeof g === "string" && g !== id);
+      const tells = (json) => { const s = JSON.stringify(json); return [w.couchId, "Sofa Club", casey, ...others].filter((k) => s.includes(k)); };
+      check((await his.call("GET", `/api/couches/${w.couchId}/hub`)).status === 404, "to him there's no such couch");
+      const own = await his.get(`/api/seasons/${w.seasons[49]}/archive?record=1`);
+      const page = (await his.get(`/api/seasons/${w.seasons[49]}/games?only=${id}`)).games[0];
+      const places = Object.fromEntries(own.won.games.flatMap((g) => g.at.map((p, i) => [own.won.people[i].id, p])));
+      check(own.won.games.length === 1 && own.won.games[0].id === id && page.table.every((row) => places[row.userId] === row.place) && places[jordan] === 1, "his game's page and its season say who came where, and that he won it", JSON.stringify([own.won.games.map((g) => g.name), places]));
+      const rest = await his.call("GET", `/api/seasons/${w.seasons[50]}/archive?record=1`);
+      check(!tells(own).length && !tells(rest.body).length && !(rest.body?.won?.games ?? []).length, "and nothing of the couch: not its name, its other games, nor who's only on it", JSON.stringify([tells(own), rest.status, tells(rest.body)]));
+
+      // On a couch of his own, that couch's page hasn't got it, and the season it's on has.
+      const made = await his.call("POST", "/api/couches", { name: "Basement" });
+      const mine = made.body?.id ?? made.body?.couch?.id ?? made.body?.couchId ?? (await q("SELECT couch_id AS id FROM couch_members WHERE user_id = $1", [jordan]))[0]?.id;
+      const hub = await his.get(`/api/couches/${mine}/hub`);
+      const here = await his.get(`/api/seasons/${w.seasons[49]}/archive?couch=${mine}&record=1`);
+      const season = seasonIn(withOwn(hub.won, here.won, jordan), w.seasons[49]);
+      check(!hub.won.games.length && !tells(hub).length && !tells(here).length, "his own couch's page has nothing of theirs", JSON.stringify([hub.won.games.map((g) => g.name), tells(hub), tells(here)]));
+      check(season.games.length === 1 && /^You won /.test(W.seasonWords(season, W.meIn(season, jordan))) && season.people.every((p) => p.id === jordan || p.gone), "and the season he played with them has his game, and that he won it", JSON.stringify([W.seasonWords(season, W.meIn(season, jordan)), season.people]));
     },
     // A pick on one football game, over an hour ago and its final kept. Alex and Riley see scores as they come; Sam holds them, and hasn't asked for this one's.
     async held() {
