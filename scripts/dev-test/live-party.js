@@ -1,0 +1,229 @@
+// Dev-only: a real game, in real time, played on phones: a host and friends in a room, or strangers against the bots (--solo). Each is somebody with
+// habits (how fast they tap, how they watch, how large their text is, when their signal goes, who shuts the page and comes back), and everything that
+// happens on each phone is written down as it happens with a picture of it. It checks nothing: somebody reads the night and looks at the pictures.
+// First run on Texans at Eagles, December 24, 2026, where it found a television that ran late being asked nothing after it had let two go by.
+//
+//   node scripts/dev-test/try-rooms.js --ip=127.0.0.1 --port=3037                            the rooms and the page, on this PC, ESPN's own games
+//   node scripts/dev-test/live-party.js --site=http://127.0.0.1:3037 [--start=20:16]         five friends; the host taps Start it then (now, without)
+//   node scripts/dev-test/live-party.js --site=https://www.gameyourshow.com --solo           strangers at /play, no account, each on their own
+//
+//   --minutes=230   ends by itself then, or four minutes after the host's last page       --game=1   the second game offered, not the first
+//   --out=<dir>     .ui-atlas/live-party: night.log, <who>-001.jpg on, <who>-end.txt       --only=Sam,Mo
+//   --signal=off    nobody loses theirs
+//
+// It signs in as nobody and reads nothing of the app's own: a room is Cloudflare's, or this PC's copy of it, and the plays are ESPN's.
+const fs = require("fs");
+const path = require("path");
+const { launch } = require("./browser");
+
+const arg = (k, d) => (process.argv.slice(2).find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
+const has = (k) => process.argv.includes(`--${k}`);
+const SITE = arg("site", "http://127.0.0.1:3037").replace(/\/$/, "");
+const OUT = path.resolve(arg("out", path.join(__dirname, "../../.ui-atlas/live-party")));
+const MINUTES = Number(arg("minutes", "230"));
+const GAME = Number(arg("game", "0"));
+const SOLO = has("solo");
+
+// `think`: seconds before they tap. `skips`: how often they let a question go by. `tv`: the button they'd tap. `text`: how large their words are.
+// `drops`: [minute, seconds] with no signal. `away`: [minute, minutes] with the page shut. `comes`: minutes after the rest.
+const FRIENDS = [
+  { id: "Sam", size: [412, 760], think: [2, 6], skips: 0.08, tv: "Cable", host: true, says: ["here we go", "called it", "no way", "that spot was awful"] },
+  { id: "Rose", size: [390, 664], think: [7, 14], skips: 0.25, text: 1.3, says: ["Hello everyone it is Rose", "Oh I got one!"] },
+  { id: "Dev", size: [412, 915], think: [1, 3], skips: 0.08, tv: "An app", says: ["taking the odds", "9 plays, 75 yards"] },
+  { id: "Mo", size: [360, 640], think: [2, 7], skips: 0.08, tv: "No TV", drops: [[35, 60], [80, 100], [130, 45]], says: ["im back", "what did i miss"] },
+  { id: "Kim", size: [412, 760], think: [3, 8], skips: 0.08, tv: "An app", comes: 38, away: [70, 12], says: ["sorry im late"] },
+];
+const STRANGERS = [
+  { id: "Quinn", size: [412, 760], think: [2, 7], skips: 0.08, drops: [[45, 50]] },
+  { id: "Lou", size: [360, 640], think: [3, 9], skips: 0.08, comes: 50 },
+  { id: "Halle", size: [412, 760], think: [2, 6], skips: 0.08, comes: 92 },
+  { id: "Finn", size: [390, 664], think: [4, 10], skips: 0.2, text: 1.3, comes: 150 },
+];
+const only = arg("only", "").split(",").filter(Boolean);
+const PEOPLE = (SOLO ? STRANGERS : FRIENDS).filter((p) => !only.length || only.includes(p.id) || p.host);
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const between = ([a, b]) => a + Math.random() * (b - a);
+const began = Date.now();
+const minute = () => (Date.now() - began) / 60_000;
+const START = arg("start", "") ? (([h, m]) => new Date().setHours(h, m, 0, 0))(arg("start", "").split(":").map(Number)) : 0;
+fs.mkdirSync(OUT, { recursive: true });
+const log = (who, what) => {
+  const line = `${new Date().toLocaleTimeString("en-US", { hour12: false })} ${who}: ${what}`;
+  console.log(line);
+  fs.appendFileSync(path.join(OUT, "night.log"), `${line}\n`);
+};
+
+/** What a phone shows, read off the page (runs in it). */
+function read() {
+  const $ = (x) => document.querySelector(x);
+  const words = (x, n) => x?.innerText?.replace(/\s+/g, " ").trim().slice(0, n) ?? null;
+  const ask = $('[data-ask][data-phase="ask"]');
+  const quiz = $('[data-trivia="ask"]');
+  const came = $("[data-came-of]");
+  return {
+    at: $("[data-end]") ? "the last page" : $("[data-lobby]") ? "the lobby" : $("[data-watch-along]") ? "the game" : $("[data-missing]") ? "nothing to play" : "the door",
+    quiz: quiz?.dataset.asked ?? null,
+    ask: ask?.dataset.ask ?? null,
+    askSays: words(ask, 160),
+    came: came?.dataset.cameOf ?? null,
+    cameSays: words(came, 160),
+    card: $("[data-card]")?.dataset.card ?? null,
+    sheet: !!$('[role="dialog"]'),
+    score: words($("[data-score]"), 40),
+    you: words($("[data-you-bar]"), 60),
+  };
+}
+
+(async () => {
+  const browser = await launch();
+  let letters = null;
+  let over = false;
+
+  async function phone(p) {
+    while (p.comes && minute() < p.comes) await wait(3_000);
+    while (!SOLO && !p.host && !letters) await wait(1_000);
+    const ctx = await browser.newContext({ viewport: { width: p.size[0], height: p.size[1] }, deviceScaleFactor: 1.5, isMobile: true, hasTouch: true });
+    if (p.text) await ctx.addInitScript((t) => document.addEventListener("DOMContentLoaded", () => (document.documentElement.style.fontSize = `${16 * t}px`)), p.text);
+    const errors = new Set();
+    let page;
+    let n = 0;
+    const shot = async (what) => {
+      const f = `${p.id}-${String(++n).padStart(3, "0")}.jpg`;
+      await page.screenshot({ path: path.join(OUT, f), type: "jpeg", quality: 74 }).catch(() => {});
+      log(p.id, `[${f}] ${what}`);
+    };
+    /** Under a thumb, somewhere on it. True where there was one. */
+    const tap = async (sel, nth = 0) => {
+      const e = page.locator(sel).nth(nth);
+      if (!(await e.count().catch(() => 0))) return false;
+      return e.tap({ timeout: 2_500 }).then(() => true, () => (log(p.id, `a tap that didn't land: ${sel}`), false));
+    };
+    const open = async () => {
+      page = await ctx.newPage();
+      page.on("pageerror", (e) => {
+        const m = String(e.message).slice(0, 220);
+        if (!errors.has(m)) errors.add(m), log(p.id, `ERROR ${m}`);
+      });
+      await page.goto(`${SITE}/play`).catch((e) => log(p.id, `the page wouldn't open: ${e.message.slice(0, 80)}`));
+      await page.waitForSelector("[data-code-box],[data-door]:not([data-door=looking]),[data-watch-along],[data-lobby]", { timeout: 20_000 }).catch(() => {});
+      await wait(1_500);
+    };
+    const name = async () => {
+      const box = page.locator("[data-name]").first();
+      if (await box.count()) await box.fill(p.id).catch(() => {});
+    };
+    const say = async (words) => {
+      await page.locator("[data-say]").first().fill(words).catch(() => {});
+      await page.keyboard.press("Enter").catch(() => {});
+      log(p.id, `said "${words}"`);
+    };
+
+    await open();
+    await shot("opened /play");
+    await name();
+    if (SOLO) {
+      await tap('[data-bar="play"]');
+    } else if (p.host) {
+      await tap('[data-bar="start-one"]');
+      await page.waitForSelector("[data-watching]", { timeout: 15_000 }).catch(() => {});
+      await wait(1_000);
+      await shot("which game");
+      await tap("[data-watching]", GAME);
+      await page.waitForSelector("[data-letters]", { timeout: 20_000 }).catch(() => {});
+      letters = await page.locator("[data-letters]").first().getAttribute("data-letters").catch(() => null);
+      if (!letters) throw new Error("no room was opened");
+      await shot(`the room's letters are ${letters}`);
+    } else {
+      await page.locator("[data-code-box]").fill(letters);
+      await page.waitForSelector('[data-door="found"]', { timeout: 12_000 }).catch(() => log(p.id, "the letters weren't found"));
+      await shot("typed the letters");
+      await tap('[data-bar="join"]');
+      await page.waitForSelector("[data-lobby],[data-watch-along]", { timeout: 20_000 }).catch(() => log(p.id, "never got in"));
+      await wait(1_500);
+      await shot("in");
+    }
+    if (p.tv) {
+      await wait(between([3, 9]) * 1000);
+      if (!(await tap(`button:has-text("${p.tv}")`))) log(p.id, "wasn't asked how they're watching");
+      else await wait(900), await shot(`watching on: ${p.tv}`);
+    }
+
+    const drops = has("signal=off") || arg("signal", "") === "off" ? [] : [...(p.drops ?? [])];
+    const [asked, quizzed] = [new Set(), new Set()];
+    let [last, next, gone, line, open_] = [{}, Date.now() + 180_000, false, 0, 0];
+    if (p.says && !SOLO) setTimeout(() => void say(p.says[0]), between([20, 60]) * 1000);
+    while (minute() < MINUTES && !over) {
+      await wait(1_600);
+      if (drops.length && minute() >= drops[0][0]) {
+        const [, s] = drops.shift();
+        await ctx.setOffline(true);
+        log(p.id, `signal gone for ${s} s`);
+        await wait(9_000);
+        await shot("nine seconds with no signal");
+        await wait(Math.max(0, s - 9) * 1000);
+        await ctx.setOffline(false);
+        await wait(5_000);
+        await shot("signal back, five seconds on");
+      }
+      if (p.away && !gone && minute() >= p.away[0]) {
+        gone = true;
+        await page.close().catch(() => {});
+        log(p.id, `shut the page, for ${p.away[1]} minutes`);
+        await wait(p.away[1] * 60_000);
+        await open();
+        await shot("opened /play again");
+        await tap(SOLO ? '[data-bar="play"]' : '[data-bar="join"]');
+        await wait(3_000);
+        await shot("back");
+      }
+      const s = await page.evaluate(read).catch(() => null);
+      if (!s) continue;
+      if (s.at !== last.at) await shot(`now at ${s.at}`);
+      if (s.score && s.score !== last.score) log(p.id, `score ${s.score} · ${s.you ?? ""}`);
+      if (p.host && s.at === "the lobby" && Date.now() >= START && minute() > 1 && (await tap('[data-bar="start"]'))) await wait(1_500), await shot("tapped Start it");
+      // A sheet's read and shut: how to match a television, or the points.
+      open_ = s.sheet ? open_ + 1 : 0;
+      if (open_ === 6) await shot("a sheet"), await page.keyboard.press("Escape").catch(() => {});
+      if (s.card && s.card !== last.card) await shot(`a card: ${s.card}`), s.card === "tv" && (await tap('[data-btn="tv-level"]'));
+      if (s.quiz && !quizzed.has(s.quiz)) {
+        quizzed.add(s.quiz);
+        await wait(between(p.think) * 700);
+        await tap("[data-trivia] [data-answer]:not([disabled])", Math.round(Math.random()));
+        if (quizzed.size <= 3 || quizzed.size % 5 === 0) await shot(`trivia, ${quizzed.size}`);
+      }
+      if (s.ask && !asked.has(s.ask)) {
+        asked.add(s.ask);
+        log(p.id, `asked: ${s.askSays}`);
+        await shot(`question ${asked.size}`);
+        if (Math.random() < p.skips) log(p.id, "let it go by");
+        else {
+          await wait(between(p.think) * 1000);
+          const k = Math.round(Math.random());
+          if (s.sheet) await page.keyboard.press("Escape").catch(() => {});
+          if (await tap("[data-ask] [data-mid-answer]:not([disabled])", k)) log(p.id, `tapped answer ${k + 1}`);
+          else log(p.id, "it had shut before they tapped");
+        }
+      }
+      if (s.came && s.came !== last.came) {
+        log(p.id, `came: ${s.cameSays}`);
+        await wait(700);
+        await shot("how it came out");
+        if (p.says && !SOLO && Math.random() < 0.25) await say(p.says[++line % p.says.length]);
+      }
+      if (Date.now() > next) (next = Date.now() + 300_000), await shot("every five minutes");
+      if (s.at === "the last page" && last.at !== s.at) {
+        await wait(3_000);
+        await shot("the last page");
+        fs.writeFileSync(path.join(OUT, `${p.id}-end.txt`), await page.evaluate(() => document.body.innerText).catch(() => ""));
+        if (p.host || SOLO) setTimeout(() => (over = true), 240_000);
+      }
+      last = s;
+    }
+    log(p.id, `done: ${asked.size} questions, ${quizzed.size} of trivia, ${errors.size} page errors`);
+  }
+
+  await Promise.all(PEOPLE.map((p) => phone(p).catch((e) => log(p.id, `STOPPED: ${e.message.slice(0, 200)}`))));
+  await browser.close();
+  process.exit(0);
+})();
