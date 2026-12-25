@@ -222,7 +222,7 @@ const OwnTile = ({ q, first }: { q: string; first: boolean }) => (
 
 // ---------- the one you tapped ----------
 
-export function StartOne({ world, sport = false, k, len, open = null, live = false, all = false, onBack, onStart }: { world: World; sport?: boolean; k: Kind; len: string; open?: string | null; live?: boolean; all?: boolean; onBack?: () => void; onStart?: (g: LabGame) => void }) {
+export function StartOne({ world, sport = false, k, len, open = null, live = false, all = false, onBack, onStart }: { world: World; sport?: boolean; k: Kind; len: string; open?: string | null; live?: boolean; all?: boolean | string; onBack?: () => void; onStart?: (g: LabGame) => void }) {
   const game = useMemo(() => gameOf(k, sport, len), [k, sport, len]);
   const [set, setSet] = useState<unknown>(null);
   const part = sport ? "Week" : "Episode";

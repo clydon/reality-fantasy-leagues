@@ -1,6 +1,6 @@
 # A game's settings, seen; and what to play tonight
 
-2026-12-25, branch `game-board`. **Drawn and waiting for the user's look.** To tap through: https://claude.ai/artifact/8f4r5LCzKyw79e4MWrFrro. The lab: `src/new/dev/board-lab/`, `scripts/dev-test/board-lab.js` (check, shots, try), `board-try-walk.js`.
+2026-12-25, branch `game-board`. **The settings block and the wall picked at 10:55 AM, Start a game approved at 12:08 PM ("Yes build Start a game the way it was drawn").** Being built: the block on `game-settings`, the wall on `start-wall`. To tap through: https://claude.ai/artifact/8f4r5LCzKyw79e4MWrFrro. The lab: `src/new/dev/board-lab/`, `scripts/dev-test/board-lab.js` (check, shots, try), `board-try-walk.js`.
 
 ## What was asked
 
@@ -56,6 +56,27 @@ grandmother wanted C (one big picture, three steps, one button), which is what B
 - **A cover is drawn from the game** (`covers.tsx`), at three sizes, on tonight's colours or the show's picture. Whatever's picked, use them in Start a game too, so the two are one picker.
 - Opens on what anybody could answer (Touchdowns, "Who'll score?"; Who's going home), never on Draft.
 - The number beside All is how many fit one night. Twelve are drawn for each so far.
+
+## Start a game (the user, 12:08 PM: "Yes build Start a game the way it was drawn")
+
+The wall and the settings block, one after the other: making a game and changing it are the same page (`start.tsx`).
+
+- **The front:** how long it runs, drawn as the season's bars (All season, Just Episode 8; The season, This week, One game); the groups, with how many; the covers, the first one big, each with its name, a few words and how much of you it takes (Once, Weekly, 5 min). At the foot, always in reach: "Find or make your own", and the shuffle.
+- **The one you tap:** its cover, its name with a pencil, three steps read off the game itself, the block, who's in, Extras, Advanced, and Start it pinned to the foot with when it starts. Its settings page afterwards is that block with what the picks settled under "Already set".
+- **One name a kind on a show and a sport** ("It helps with parallel thinking"): Fantasy draft (turns, nobody shares), Pick a few (any three, sharing's fine, they add up), Fantasy league (all season, a lineup). Outlast isn't called fantasy: it pays for lasting.
+- **Fantasy points, said** ("we need to make sure that's explicit"): over the numbers, with the scoring's name at the right. Football: Standard, Half PPR, PPR, Your own, opened as what "Each catch" is worth. A show: Default ("'Survivor's own' could be confusing"), No negatives, each one saved by name, Your own: the Scoring page's own sets.
+- **No sight over a face:** "Get theirs out" is their person struck out, with whose it was, and +2.
+
+## Advanced ("i like them compact as they are, but if you tap it could expand to a control")
+
+One closed line at the foot (`advanced.tsx`): every other thing the engine can control, a compact row each, by the part it belongs to.
+
+- A row opens its control under itself, one at a time; on or off is a switch on the row.
+- Each lives there and nowhere else: the block has the main ones, Scoring has what each thing's worth and which count.
+- What isn't as it came is white; the closed line says how many are changed; Reset to default at the foot once something is.
+- What the picks settled is grey, with no arrow.
+- Controls: a choice, a count, some of many, which episodes (numbers to tap), places by position, a day and time.
+- In the lab the rows and their values are placeholders. The real list comes from the spec's own schema, with a test that fails when the engine gains a field nobody can reach.
 
 ## The parts that open on more than controls (`sheets.tsx`)
 

@@ -72,6 +72,33 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
       }
     }
     say(true, `${games.length} games, ${parts} parts opened, ${taps} steps taken`);
+    // Advanced: every row of every kind of game opened in place, one at a time, a few changed, and put back.
+    let rows = 0;
+    for (const g of games.filter((x) => x.startsWith("set-"))) {
+      await page.selectOption("select", g);
+      await page.waitForSelector("[data-advanced-line]");
+      await page.locator("[data-advanced-line]").click();
+      const ids = await page.$$eval("[data-row]:not([data-settled])", (x) => x.map((e) => e.dataset.row));
+      for (const id of ids) {
+        const row = page.locator(`[data-row="${id}"]`);
+        const sw = row.locator('[role="switch"], button[aria-checked]');
+        if (await row.locator("button[aria-expanded]").count()) {
+          await row.locator("button[aria-expanded]").click();
+          if ((await page.locator('[data-row] button[aria-expanded="true"]').count()) !== 1) say(false, `${g} ${id}: more than one open`);
+          const c = row.locator("button:not([aria-expanded]):not([disabled])");
+          if (!(await c.count())) say(false, `${g} ${id}: nothing to set`);
+          else await c.last().click();
+        } else if (await sw.count()) await sw.first().click();
+        rows++;
+      }
+      const said = await page.locator("[data-changed]").count();
+      if (!said) say(false, `${g}: nothing says what's been changed`);
+      else await page.locator("[data-reset]").click();
+      if (await page.locator("[data-changed]").count()) say(false, `${g}: Reset left something`);
+      const wide = await page.evaluate(() => { const p = document.querySelector("[data-try]"); return p.scrollWidth - p.clientWidth; });
+      if (wide > 1) say(false, `${g}: ${wide}px wider than the phone`);
+    }
+    say(rows > 120, `${rows} rows of Advanced opened and set`);
     // Start a game: every kind there is, for as long as each can run, opened from the wall with its parts; Back is where you were; and once it's started, the same block says what was set.
     let kinds = 0;
     for (const on of ["show", "sport"]) {
