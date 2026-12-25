@@ -7,8 +7,9 @@
 //   the same  after each kind of write (a score, a corrected final, a game moved or taken off, a player's position), the read says what a
 //             read of the whole season says
 //   profile   with --profile: the functions the written read spends its time in (V8's own profiler)
+//   memory    with --memory (and node's --expose-gc): what the process keeps of the season once a week's picks have been read, in MB
 //
-//   node scripts/dev-test/time-sport-reads.js [--week=9] [--from=1] [--runs=5] [--profile] [--keep]
+//   node scripts/dev-test/time-sport-reads.js [--week=9] [--from=1] [--runs=5] [--profile] [--memory] [--keep]
 // --from: the weeks from there played before it's timed (their finals and box scores kept, as a season under way has them).
 //
 // Needs the local database and the NFL recording (see nfl-slate-fixture.js); no app server, no browser, never the real ESPN.
@@ -86,8 +87,24 @@ const ms = (a) => a.map((x) => x.toFixed(0)).join(", ");
         s.disconnect();
       }
     }
-    // The same answers as a read of the whole season, after each kind of write a game gets.
     const { forgetSeasonRows, leagueGames } = fx.app("../../src/lib/server/sports/score.ts");
+    if (args.includes("--memory")) {
+      if (!global.gc) throw new Error("--memory needs node --expose-gc");
+      const heap = () => (global.gc(), global.gc(), process.memoryUsage().heapUsed / 1048576);
+      const read = async (id) => void (await gameQuestions(w.users.ann, w.seasonId, id));
+      const second = await w.start("ann", { league: fx.LEAGUE, slate: {}, game: "pickem", only: true, another: true, tell: false });
+      await read(g.leagueId);
+      await read(second.leagueId);
+      forgetSeasonRows();
+      const none = heap();
+      await read(g.leagueId);
+      const one = heap();
+      await read(second.leagueId);
+      const two = heap();
+      forgetSeasonRows();
+      console.log(`memory: ${(one - none).toFixed(1)} MB kept for the season and one sheet on it (${((one - none) / Math.max(1, kept.finals)).toFixed(3)} a final), ${(two - one).toFixed(1)} more for a second; ${(heap() - none).toFixed(1)} left once it's let go`);
+    }
+    // The same answers as a read of the whole season, after each kind of write a game gets.
     const state = (await ask("SELECT state FROM leagues WHERE id = $1", [g.leagueId])).rows[0].state;
     // Each map by its keys: a week's games come from the database in whatever order they lie on disk, which a write changes.
     const byKey = (m) => [...m].sort((a, b) => (String(a[0]) < String(b[0]) ? -1 : 1));

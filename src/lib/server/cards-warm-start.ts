@@ -64,7 +64,7 @@ export async function warmWhenQuiet(): Promise<void> {
   }
   // Then each person's first calls, for what has moved since they last looked (ask-ahead.ts).
   try {
-    const a = await (await import("./ask-ahead")).askAhead();
+    const a = await (await import("./ask-ahead")).askAhead({ sheets: true });
     console.log(`[cards] first looks made ahead: ${a.people} people, ${a.calls} calls, in ${(a.ms / 1000).toFixed(1)} s (${a.failed} failed)`);
   } catch (e) {
     console.error("[cards] first looks ahead:", e);
