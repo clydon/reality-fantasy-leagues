@@ -39,6 +39,7 @@ import { Row } from "./row";
 import { Enter, hrefOf } from "./enter";
 import { FirstPage } from "./first-page";
 import { LeagueLines } from "./league-line";
+import { oneSportGame, useOneGame, type One } from "./one-game";
 import { ShelfSheet, WhoSheet } from "./sheets";
 import { useSports } from "./sports";
 import { inTwo } from "./shares";
@@ -73,10 +74,19 @@ export function Channels({ home: read, couch, hub }: { home: Home; couch: Couch 
     return () => clearTimeout(t);
   }, [up]);
   // Nothing to put on: nobody here has said what they watch, or it's all out of season or over. (Known once their sport's reads are in, and not before: a slow
-  // line isn't nothing on.)
-  if (ready && !h.row.length) return <FirstPage h={h} home={home} couch={couch} hub={hub} />;
+  // line isn't nothing on.) Somebody here for one game has that, whatever its league is doing.
+  const one = useMemo(() => oneSportGame(home), [home]);
+  if (ready && !h.row.length) return one ? <OneGame one={one} h={h} home={home} hub={hub} /> : <FirstPage h={h} home={home} couch={couch} hub={hub} />;
   // (Made only once it goes up, so the first channel it draws is the one it opens on.)
   return up ? <Page h={h} home={home} couch={couch} hub={hub} sure={sure} waiting={!ready} /> : <ChannelsLoading />;
+}
+
+/** That game, as the page it is in season; where it can't be made one, a line of the first page's. */
+function OneGame({ one, h, home, hub }: { one: One; h: Hub; home: Home; hub: CouchHub | undefined }) {
+  const { c, none } = useOneGame(one, home, h);
+  const its = useMemo(() => (c ? { ...h, row: [c] } : h), [h, c]);
+  if (none) return <FirstPage h={h} home={home} couch={null} hub={hub} />;
+  return c ? <Page h={its} home={home} couch={null} hub={hub} sure waiting={false} /> : <ChannelsLoading />;
 }
 
 const Page = memo(function Page({ h, home, couch, hub, sure, waiting }: { h: Hub; home: Home; couch: Couch | null; hub: CouchHub | undefined; /** Nothing's still to come that could move a channel. */ sure: boolean; /** My leagues are still on their way. */ waiting: boolean; }) {

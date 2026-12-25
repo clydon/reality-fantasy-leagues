@@ -228,7 +228,7 @@ export const Door = memo(function Door({ c, on, enter }: { c: Chan; on: boolean;
         <Lines {...named(c, phoneSize())} />
       </span>
       <span data-part="name" data-of={c.id} {...(on ? { "data-door": c.id } : { "data-beside": c.id, inert: true, "aria-hidden": true })} className="relative z-[1] block w-fit max-w-full will-change-transform" style={{ marginTop: gap }}>
-        <GoTo c={c} enter={enter} />
+        {c.kind === "league" && c.title ? null : <GoTo c={c} enter={enter} />}
       </span>
     </span>
   );

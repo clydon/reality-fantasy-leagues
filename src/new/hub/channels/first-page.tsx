@@ -1,12 +1,12 @@
 "use client";
 
 // Home with nothing to put up yet (docs/PLAN-hub.md, "The first page"): somebody who's said nothing they watch, whose team or league is out of season, whose
-// shows are all over, or who came for one game that can't be read just now. The same top as ever, who's here with them, the one thing to do, then only what
+// shows are all over, or who came for a few games of somebody else's (one is a page of its own: one-game.ts). The same top as ever, who's here with them, the one thing to do, then only what
 // has something in it, each by Home's own part for it: no heading over nothing, and no arrow that goes nowhere. Somebody new, on no couch, has the card and
 // the two ways in.
 import { useMemo, useState } from "react";
 import { ChevronRight, Gamepad2, Link2 } from "lucide-react";
-import type { Hub, Person, Watch } from "@/lib/hub/channels";
+import { oneGame, type Hub, type Person, type Watch } from "@/lib/hub/channels";
 import { peopleOn } from "@/lib/hub/below";
 import { runsFor } from "@/lib/hub/sports";
 import { cap, names, when } from "@/lib/hub/words";
@@ -35,8 +35,8 @@ export function FirstPage({ h, home, couch, hub }: { h: Hub; home: Home; couch: 
   const { asking, sheet } = useAsking(couch?.id ?? null);
   const people = useMemo(() => peopleOn(h, couch), [h, couch]);
   const games = sportGames(home, couch, h);
-  // Here for a game of somebody else's and nothing more: that's the page, and nobody's asked who watches it with them.
-  const guest = !couch && games.length > 0 && !home.shows.some((s) => s.following || s.show.kind !== "sport");
+  // Here for games of somebody else's and nothing more: they're the page, and nobody's asked who watches them with them. (Just one is the page itself: one-game.ts.)
+  const guest = oneGame(home);
   const bare = !couch && !home.shows.length && !h.leagues.length;
   return (
     <div data-first-page data-under>

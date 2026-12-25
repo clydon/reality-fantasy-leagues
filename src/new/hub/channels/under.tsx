@@ -6,7 +6,7 @@
 // where somebody would look for it (the couch's name, a show's faces, your picture).
 import { memo, startTransition, useEffect, useMemo, useState } from "react";
 import { ChevronRight } from "lucide-react";
-import { gamesOf, type Hub } from "@/lib/hub/channels";
+import { gamesOf, oneGame, type Hub } from "@/lib/hub/channels";
 import { hasNew, peopleOn } from "@/lib/hub/below";
 import { useHubNumber, useSolo, type Couch, type CouchHub, type Home } from "../../data";
 import { NavLink, useNav } from "../../nav";
@@ -40,8 +40,10 @@ export const Under = memo(function Under({ home, couch, hub, h, asking, asked = 
       {!hasNew(people) && <Talked h={h} home={home} />}
       <Games h={h} hub={hub} />
       <BigNumber h={h} />
-      {!asked && <NextUp home={home} couch={couch} className="mx-4 mt-12" quiet />}
-      {!couch && <PlayOnYourOwn home={home} />}
+      {/* (Not to somebody here for one game of somebody else's: it asked who watches "Texans, 2026 season" with them.) */}
+      {!asked && !oneGame(home, h.row) && <NextUp home={home} couch={couch} className="mx-4 mt-12" quiet />}
+      {/* (Not to somebody here for a game a friend asked them to: a pool of strangers isn't what they came for.) */}
+      {!couch && !oneGame(home, h.row) && <PlayOnYourOwn home={home} />}
       </div>
       <Foot />
     </Loaded>

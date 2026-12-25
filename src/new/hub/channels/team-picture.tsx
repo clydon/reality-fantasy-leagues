@@ -4,7 +4,7 @@
 // show's face; a league's own photo; and the same small, for the row. A mark is only ever the couch's own picture for the team, or our
 // letters (docs/PLAN-team-logos.md): never a league's logo.
 import { useState, type CSSProperties } from "react";
-import { shortState, type LeagueChannel, type Match, type SportChannel, type TeamChannel } from "@/lib/hub/sports";
+import { shortState, type LeagueChannel, type Match, type Said, type SportChannel, type TeamChannel } from "@/lib/hub/sports";
 import { teamBg, teamInk } from "@/lib/sports/team-badge";
 import { NavLink } from "../../nav";
 import { paths } from "../../routes";
@@ -80,12 +80,12 @@ function bandsOf(c: LeagueChannel) {
 }
 /** One team on a band: the couch's picture of it, and its letters. With none (nobody's put one up, or whoever's looking is on no couch) the mark would be those
  *  same letters, so it's the team's name instead, once. Its score under that, where there's the height. */
-function BandSide({ t, h, home }: { t: Match["home"]; h: number; home?: boolean }) {
+function BandSide({ t, h, home, yours }: { t: Match["home"]; h: number; home?: boolean; /** The side I've said, on a week's picks: it's lit, and the other stands back. */ yours?: string | null }) {
   const low = h < 72;
   const picture = useTeamPicture(t.key);
   const end = home ? "flex-row-reverse" : "";
   return (
-    <span className={`relative flex min-w-0 flex-1 items-center gap-1.5 ${end}`} style={{ color: teamInk(t.color) }}>
+    <span data-yours={yours === t.id || undefined} className={`relative flex min-w-0 flex-1 items-center gap-1.5 ${end} ${yours && yours !== t.id ? "opacity-45" : ""}`} style={{ color: teamInk(t.color) }}>
       {picture && <TeamMarkAt t={t} size={h - (low ? 6 : 14)} />}
       <span className={`flex leading-none ${low ? `items-center gap-1.5 ${end}` : `flex-col gap-1 ${picture ? "items-center" : home ? "items-end" : "items-start"}`}`}>
         {picture ? (
@@ -112,9 +112,10 @@ export function Bands({ c }: { c: LeagueChannel }) {
       {c.games.slice(0, most).map((m, k) => (
         <span key={m.id} className="absolute inset-x-0 flex items-center gap-2 overflow-hidden px-4" style={at(k)}>
           <Half m={m} />
-          <BandSide t={m.away} h={h} />
+          {m.yours && <span className={`absolute top-0 h-[3px] w-1/2 bg-white ${m.yours === m.away.id ? "left-0" : "right-0"}`} />}
+          <BandSide t={m.away} h={h} yours={m.yours} />
           <b className="relative flex-none rounded-[3px] bg-[rgba(6,8,12,.62)] px-2 py-1 text-body-small font-bold text-white">{shortState(m)}</b>
-          <BandSide t={m.home} h={h} home />
+          <BandSide t={m.home} h={h} yours={m.yours} home />
         </span>
       ))}
     </span>
@@ -127,7 +128,7 @@ export function BandLinks({ c }: { c: LeagueChannel }) {
     <NavLink key={m.id} href={paths.matchup(m.league, m.id)} data-band={m.id} aria-label={`${m.away.name}${m.away.score != null ? ` ${m.away.score}` : ""} at ${m.home.name}${m.home.score != null ? ` ${m.home.score}` : ""}, ${shortState(m)}`} className="nd-press absolute inset-x-0" style={at(k)} />
   ));
 }
-const Half = ({ m }: { m: Match }) => (
+const Half = ({ m }: { m: Said }) => (
   <>
     <span className="absolute inset-0" style={{ background: `linear-gradient(90deg, ${teamBg(m.away.color)} 26%, ${colourField(teamBg(m.away.color), "lit")} 60%)` }} />
     <span className="absolute inset-y-0 left-[42%] right-0 [clip-path:polygon(24px_0,100%_0,100%_100%,0_100%)]" style={{ background: `linear-gradient(270deg, ${teamBg(m.home.color)} 45%, ${colourField(teamBg(m.home.color), "lit")})` }} />

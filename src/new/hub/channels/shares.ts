@@ -14,8 +14,9 @@ export interface Phone {
  *  row stay clear of both. */
 export const shortOf = (p: Phone) => p.h < 740;
 
-/** The button under a name. */
+/** The button under a name; none on a page that is somebody's picks (docs/PLAN-ways-in.md): its games come straight under what it's called. */
 export const DOOR = 38;
+const doorOf = (c: Chan | "show") => (c !== "show" && c.kind === "league" && c.title ? 0 : DOOR);
 /** How wide what's on the stage may be. */
 const wide = (p: Phone) => p.w - 32;
 /** From the stage's foot up to what a channel says first, with all of its lines, what it says on one (HEAD) and nothing under that: a show's; a team's, with its number and
@@ -47,7 +48,7 @@ export function shares(c: Chan | "show", p: Phone) {
   // (Clear to the eye by 3 more: a line's letters start that far down it.)
   const [name, gap, clear] = shortOf(p) ? [70, 10, 5] : [88, 14, 9];
   const words = Math.max(600, p.h - 46) - wordsOf(c, p) - p.notch;
-  return { name, gap, clear, words, most: words - clear - DOOR - gap - name };
+  return { name, gap, clear, words, most: words - clear - doorOf(c) - gap - name };
 }
 
 // ---------- a name: its lines, and how large ----------
@@ -113,6 +114,8 @@ export function sportNameOf(c: SportChannel, p: Phone): Named {
   const { most, clear } = shares(c, p);
   const short = shortOf(p);
   if (c.kind === "team" && c.match) return set({ the: null, lines: versusLines(c.match) }, short ? [52, 44] : [64, 64], most, p);
+  // (Somebody's picks by their whole name, on one line: "Week 16 picks".)
+  if (c.kind === "league" && c.title) return set({ the: null, lines: [c.title] }, [64, 64], Math.max(40, most - clear - bandsOf(short).least), p);
   return set({ the: null, lines: nameLines(c.name).lines }, short ? [92, 58] : [118, 84], c.kind === "league" && c.games.length ? Math.max(40, most - clear - bandsOf(short).least) : most, p);
 }
 export const named = (c: Chan, p: Phone) => (isShow(c) ? nameOf(c.w, shares(c, p).most, p) : sportNameOf(c, p));
@@ -129,7 +132,7 @@ export interface Under {
 export function underDoor(c: SportChannel, p: Phone): Under {
   const { name, gap, clear, words } = shares(c, p);
   const door = name + tallOf(sportNameOf(c, p), p) + gap;
-  return { short: shortOf(p), door: door + DOOR / 2, from: door + DOOR + clear, to: words - clear };
+  return { short: shortOf(p), door: door + DOOR / 2, from: door + doorOf(c) + clear, to: words - clear };
 }
 
 /** Two teams' marks between the button and the number: how large (the tallest of them fills 0.79 of its square, and may come a little under either), and where their middle is.
