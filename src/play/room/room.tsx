@@ -4,7 +4,7 @@
 // who won, and the pages for whoever isn't let in or is taken out. Loaded when there's a room to be in (app.tsx); playing alone never has it.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
-import type { No, Who } from "../../../rooms/src/protocol";
+import { CROWD, type No, type Who } from "../../../rooms/src/protocol";
 import { gameDay } from "../board";
 import { YOU } from "../alone";
 import { End } from "../end";
@@ -35,6 +35,7 @@ const WONT: Partial<Record<No, string>> = {
   word: "That one won’t go. Try other words",
   link: "No links, handles or phone numbers in here",
   soon: "One every few seconds",
+  again: "You’ve just said that",
   lots: "That’s 50 messages, the most anyone gets in a night",
   "not-now": "You can’t type in this room just now",
 };
@@ -96,7 +97,7 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone }: { base: stri
   if (m.ended && m.started == null) return <Page teams={m.game.teams} title={host ? "Your room’s closed" : `${names.get(m.host)?.name ?? ""} closed the room`} line="The game hadn’t started, so nobody’s lost anything." onDoor={done} />;
   const hostName = names.get(m.host)?.name ?? "";
   const nameOf = (id: string) => (id === s.me ? "You" : (names.get(id)?.name ?? ""));
-  const room: Room = { who, me: s.me, host: m.host, at, missed: (id) => g?.missedBy(id) ?? 0, lobby: !g };
+  const room: Room = { who, me: s.me, host: m.host, at, missed: (id) => g?.missedBy(id) ?? 0, typed: (id) => s.lines.filter((l) => l.who === id && at - l.t < CROWD.within).length, lobby: !g };
   const inIt = who.filter((w) => isIn(seenOf(w, at)));
   const fresh = ((xs) => (xs.length >= FLOOD ? xs : []))(inIt.filter((w) => w.id !== s.me && at - w.came < FRESH_MS && w.came - (names.get(m.host)?.came ?? 0) > FRESH_MS));
   const no = link.no?.k === "say" && now - link.no.at < 4_000 ? link.no.why : null;
@@ -115,7 +116,7 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone }: { base: stri
   })(g && now - since < SHOWN_MS + 3_000 && g.saved.asked.some((a) => a.mine));
   const saying = {
     onSay: (x: string) => link.say(x),
-    why: shut ? { text: shut, shut: true } : no ? { text: WONT[no] ?? "That didn’t go" } : null,
+    why: shut ? { text: shut, shut: true } : no ? { text: no === "soon" && (link.no?.wait ?? 0) > 6_000 ? `Your next in ${Math.ceil(link.no!.wait! / 1000)} seconds: there are a lot of you` : (WONT[no] ?? "That didn’t go") } : null,
     onType: () => link.seenNo(),
   };
 
@@ -401,7 +402,7 @@ function GettingIn({ r, code, me, onMe, onDoor, onAlone }: { r: ReturnType<typeo
     );
   const { game: at, host: whose } = readRoom(code);
   const own = <Own code={code} onAlone={onAlone} />;
-  if (why === "full") return <Page teams={at?.teams} title="It’s full" line="Twenty-five are in, which is all a room holds. You can still play the same game." more={own} onDoor={onDoor} />;
+  if (why === "full") return <Page teams={at?.teams} title="It’s full" line="Everybody it holds is in. You can still play the same game." more={own} onDoor={onDoor} />;
   if (why === "shut")
     return (
       <Page

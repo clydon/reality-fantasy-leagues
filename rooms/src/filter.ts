@@ -123,7 +123,8 @@ export function nameOf(raw: unknown): string | null {
 export const alike = (x: string) => once(plain(x).replace(/ /g, "").replace(/rn/g, "m").replace(/vv/g, "w").replace(/cl/g, "d").replace(/i/g, "l")) || x.trim().toLowerCase();
 /** What somebody typed, as it goes, or why it can't. */
 export function textOf(raw: unknown): { text: string } | { why: "word" | "link" } {
-  const text = tidy(typeof raw === "string" ? raw : "", TEXT_MAX);
+  // A letter held down is three of it: "aaaaaaaa" took three lines of everybody's phone.
+  const text = tidy(typeof raw === "string" ? raw : "", TEXT_MAX).replace(/(.)\1{3,}/gu, "$1$1$1");
   if (!text || foul(text)) return { why: "word" };
   if (link(text) || longNumber(text)) return { why: "link" };
   return { text };

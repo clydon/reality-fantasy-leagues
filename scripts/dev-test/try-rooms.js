@@ -1,7 +1,7 @@
 // Dev-only: the party's rooms for real phones on this house's Wi-Fi, with nothing put up anywhere: the page and the rooms both on this PC, the games
 // and players' numbers ESPN's own, live (docs/RELEASE-ROOMS.md, "Trying it").
 //
-//   node scripts/dev-test/try-rooms.js [--ip=192.168.x.x] [--port=3037]
+//   node scripts/dev-test/try-rooms.js [--ip=192.168.x.x] [--port=3037] [--holds=100: how many a room takes, not the usual 25]
 //
 // Prints the address to type into each phone. Windows may ask once whether Node.js may be reached from the network: private networks, yes. Ctrl+C
 // stops all of it and leaves nothing running or kept. Everybody on the same Wi-Fi is the host's own connection to a room, so nobody has to be let in.
@@ -33,7 +33,7 @@ const mine = () => {
   console.log("Building the page");
   execFileSync(process.execPath, [path.join(ROOT, "scripts/play/build.js"), `--out=${dir}`, `--rooms=${at}`], { cwd: ROOT, stdio: "ignore" });
   console.log("Starting the rooms");
-  const r = await rooms({ port: worker, sites: [at, `http://localhost:${port}`] });
+  const r = await rooms({ port: worker, sites: [at, `http://localhost:${port}`], vars: arg("holds", "") ? { HOLDS: arg("holds", "") } : {} });
   const page = await serve({ port: inner, dir, rooms: true });
   // One address for both, so there's one thing to type and one thing for the firewall to be asked about.
   const theirs = (url) => /^\/(open|look\/|r\/)/.test(url);

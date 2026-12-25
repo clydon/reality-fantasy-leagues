@@ -57,10 +57,13 @@ export interface Room {
   /** The room's time. */
   at: number;
   missed: (id: string) => number;
+  /** How many lines they've typed in the last four minutes. */
+  typed: (id: string) => number;
   lobby: boolean;
 }
 /** Everybody: whoever's lost their connection first, since that's what anyone opens this to see; then the host, you and the rest as they came; then
- *  whoever's left. A crowd is two across. */
+ *  whoever's left. A crowd is two across, and in one whoever's typing the most is on top: they're who a host comes here for, and in the talk itself
+ *  their lines go by faster than a thumb (2026-12-24, a hundred in). */
 export function Everyone({ room: r, fresh, onOne, onOutAll }: { room: Room; /** Just come in, a lot of them at once. */ fresh: Who[]; onOne: (w: Who) => void; onOutAll?: () => void }) {
   const seen = new Map(r.who.map((w) => [w.id, seenOf(w, r.at, { missed: r.missed(w.id), lobby: r.lobby })]));
   const of = (w: Who) => seen.get(w.id)!;
@@ -68,7 +71,8 @@ export function Everyone({ room: r, fresh, onOne, onOutAll }: { room: Room; /** 
   const on = r.who.filter((w) => isIn(of(w)) && of(w).line !== "lost" && !fresh.includes(w)).sort((a, b) => first(b) - first(a) || a.came - b.came);
   const lost = r.who.filter((w) => of(w).line === "lost");
   const crowd = r.who.length > 12;
-  const parts: [string, Who[]][] = [["Just came in", fresh], ["Lost connection", lost], [lost.length || fresh.length ? "Here" : "", on], ["Gone", r.who.filter((w) => !isIn(of(w)))]];
+  const typing = crowd ? on.filter((w) => w.id !== r.me && r.typed(w.id) >= 3).sort((a, b) => r.typed(b.id) - r.typed(a.id)) : [];
+  const parts: [string, Who[]][] = [["Just came in", fresh], ["Typing the most", typing], ["Lost connection", lost], [lost.length || fresh.length || typing.length ? "Here" : "", on.filter((w) => !typing.includes(w))], ["Gone", r.who.filter((w) => !isIn(of(w)))]];
   return (
     <div data-everyone={r.who.length}>
       {fresh.length > 0 && onOutAll && (
@@ -95,7 +99,7 @@ export function Everyone({ room: r, fresh, onOne, onOutAll }: { room: Room; /** 
                 const s = of(w);
                 const you = w.id === r.me;
                 // Under a heading that's said it already, only when.
-                const words = name === "Lost connection" ? s.words.replace("Lost connection, ", "").replace(/^./, (c) => c.toUpperCase()) : s.words;
+                const words = name === "Typing the most" ? `${r.typed(w.id)} lines in 4 minutes` : name === "Lost connection" ? s.words.replace("Lost connection, ", "").replace(/^./, (c) => c.toUpperCase()) : s.words;
                 return (
                   <li key={w.id} className="min-w-0 border-t border-border first:border-t-0">
                     <button type="button" data-person={w.name} data-line={s.line} disabled={you} onClick={() => onOne(w)} className={`nd-press flex w-full items-center gap-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${crowd ? "h-[50px]" : "min-h-[52px] py-1.5"}`}>

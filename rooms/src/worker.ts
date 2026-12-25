@@ -20,6 +20,8 @@ interface Env {
   SITES: string;
   /** "yes" opens new rooms; anything else and the ones already open go on by themselves. */
   OPEN: string;
+  /** How many a new room holds, where that isn't 25; 100 at most (a hundred was tried on a real game, December 24, 2026). */
+  HOLDS?: string;
   /** Checks only: take the address somebody's at from the x-test-ip header, and allow this many rooms a day. */
   TEST?: string;
 }
@@ -84,7 +86,7 @@ export class RoomObject extends DurableObject<Env> {
     if (this.room || this.tomb > Date.now()) return false;
     this.salt = crypto.randomUUID();
     this.room = this.make();
-    this.room.s = Room.fresh({ code, game, key, now: Date.now() });
+    this.room.s = Room.fresh({ code, game, key, now: Date.now(), holds: Math.min(100, Number(this.env.HOLDS) || FULL) });
     this.ctx.storage.kv.put("salt", this.salt);
     for (const p of PARTS) this.ctx.storage.kv.put(p, this.room.s[p]);
     await this.ctx.storage.setAlarm(this.room.nextAt());
@@ -97,7 +99,7 @@ export class RoomObject extends DurableObject<Env> {
     if (!this.room) return new Response(null, { status: 404 });
     const ip = await mark(req.headers.get("x-ip") ?? "", this.salt);
     // A room's people and a few more of each: past that it's nobody's phone.
-    if (this.room.conns.size >= FULL * 3 || [...this.room.conns.values()].filter((c) => c.ip === ip && !c.who).length >= 12) return new Response(null, { status: 429 });
+    if (this.room.conns.size >= (this.room.s.meta.holds ?? FULL) * 3 || [...this.room.conns.values()].filter((c) => c.ip === ip && !c.who).length >= 12) return new Response(null, { status: 429 });
     const [theirs, ours] = Object.values(new WebSocketPair());
     const conn: Conn = { id: crypto.randomUUID().slice(0, 13), ip, who: null };
     this.ctx.acceptWebSocket(ours, [conn.id]);

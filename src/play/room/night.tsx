@@ -177,6 +177,8 @@ export function Column({ g, now, names, lines, unsaid, onOne }: { /** Typed with
   const stuck = useRef(true);
   /** When a hand was last on it: only that takes it off what's newest. A question coming up over it moves it too. */
   const held = useRef(0);
+  /** Under a finger it stands still, or a line goes by before it's tapped. */
+  const finger = useRef(false);
   /** Scrolled back up it: what's new is a tap away, and nothing moves under them. */
   const [up, setUp] = useState(false);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
@@ -203,8 +205,12 @@ export function Column({ g, now, names, lines, unsaid, onOne }: { /** Typed with
   }, [plays, lines, told, late, g, open]);
   useEffect(() => {
     const el = box.current;
-    if (el && stuck.current) el.scrollTop = el.scrollHeight;
+    if (el && stuck.current && !finger.current) el.scrollTop = el.scrollHeight;
   }, [items]);
+  const lifted = useCallback(() => {
+    finger.current = false;
+    window.setTimeout(() => stuck.current && !finger.current && box.current && (box.current.scrollTop = box.current.scrollHeight), 500);
+  }, []);
   /** Back down to what's happening: at a tap, and by itself once they've stopped reading. */
   const down = useCallback(() => {
     stuck.current = true;
@@ -235,7 +241,9 @@ export function Column({ g, now, names, lines, unsaid, onOne }: { /** Typed with
         onTouchMove={(e) => (held.current = e.timeStamp)}
         onWheel={(e) => (held.current = e.timeStamp)}
         onKeyDown={(e) => (held.current = e.timeStamp)}
-        onPointerDown={(e) => (held.current = e.timeStamp)}
+        onPointerDown={(e) => ((held.current = e.timeStamp), (finger.current = true))}
+        onPointerUp={lifted}
+        onPointerCancel={lifted}
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:none]"
         tabIndex={0}
         role="log"

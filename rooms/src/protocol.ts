@@ -19,6 +19,9 @@ export const LATE_MS = 5 * 60_000;
 /** Most in a friends' room; past it is the audience. */
 export const FULL = 25;
 export const SAY_EVERY_MS = 5_000;
+/** Past a friends' room's size, somebody who goes on typing waits twice as long each time past their second line in four minutes, up to two minutes:
+ *  with a hundred in, six people typing as fast as they were let was all anybody could read (2026-12-24). Friends are never slowed. */
+export const CROWD = { from: 26, lines: 2, within: 4 * 60_000, most: 2 * 60_000 };
 export const UNDO_MS = 10_000;
 export const TALL = 5;
 
@@ -144,6 +147,8 @@ export interface Meta {
   climb: boolean;
   /** The lobby's trivia is on. */
   quiz: boolean;
+  /** How many it holds, where that isn't FULL. */
+  holds?: number;
   /** When it starts, on every phone (a moment still to come while it counts down). */
   started: number | null;
   ended: number | null;
@@ -202,7 +207,7 @@ export type In =
   | { k: "leave" };
 
 /** Why something didn't go. */
-export type No = "name-taken" | "name-host" | "name-word" | "full" | "shut" | "over" | "wait" | "word" | "soon" | "lots" | "link" | "vote-soon" | "vote-few" | "vote-kept" | "not-now";
+export type No = "name-taken" | "name-host" | "name-word" | "full" | "shut" | "over" | "wait" | "word" | "soon" | "again" | "lots" | "link" | "vote-soon" | "vote-few" | "vote-kept" | "not-now";
 
 /** Room to phone: what's changed, each thing whole, so the same one twice does nothing. `all`: everything, in place of what was had. */
 export interface Out {

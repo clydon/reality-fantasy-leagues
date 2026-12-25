@@ -8,7 +8,7 @@
 import { alike, nameOf, textOf, works } from "./filter";
 import { climb, off, topOf } from "./piles";
 import {
-  ASK_MS, BEHIND_MAX, CLOSED, COUNT_MS, FULL, LATE_MS, QUIZ, SAY_EVERY_MS, SETTLED_MS, UNDO_MS, runOf,
+  ASK_MS, BEHIND_MAX, CLOSED, COUNT_MS, CROWD, FULL, LATE_MS, QUIZ, SAY_EVERY_MS, SETTLED_MS, UNDO_MS, runOf,
   type Asker, type Body, type Call, type Door, type Found, type GameOn, type In, type Line, type Meta, type No, type Out, type Quiz, type Vote, type Who,
 } from "./protocol";
 
@@ -119,10 +119,10 @@ export class Room {
 
   constructor(private readonly port: Ports) {}
 
-  static fresh(o: { code: string; game: GameOn; key: string; now: number }): RoomState {
+  static fresh(o: { code: string; game: GameOn; key: string; now: number; holds?: number }): RoomState {
     return {
       v: 1,
-      meta: { code: o.code, host: "", keys: null, game: o.game, door: "yes", type: true, climb: true, quiz: true, started: null, ended: null, opened: o.now, hostKey: o.key },
+      meta: { code: o.code, host: "", keys: null, game: o.game, door: "yes", type: true, climb: true, quiz: true, started: null, ended: null, opened: o.now, hostKey: o.key, ...(o.holds && o.holds !== FULL && { holds: o.holds }) },
       people: [], calls: [], lines: [], on: {}, asks: [], barred: [], refused: [], named: [], vote: null, voted: [], votedAt: 0, undo: null, quiz: null, n: 0,
     };
   }
@@ -146,7 +146,7 @@ export class Room {
     return this.s.people.length > 1;
   }
   get full() {
-    return this.inIt().length >= FULL;
+    return this.inIt().length >= (this.s.meta.holds ?? FULL);
   }
   found(): Found {
     const h = this.host;
@@ -735,13 +735,21 @@ export class Room {
 
   // ---- the talk ----
 
+  /** How long somebody waits after a line of theirs. */
+  private pace(p: Person, now: number): number {
+    if (this.inIt().length < CROWD.from) return SAY_EVERY_MS;
+    const lately = this.s.lines.filter((l) => l.who === p.id && now - l.t < CROWD.within).length;
+    return Math.min(CROWD.most, SAY_EVERY_MS * 2 ** Math.max(0, lately - CROWD.lines));
+  }
   private type(c: Conn, p: Person, raw: string, now: number) {
     if (!this.filter || p.hush || p.mute) return this.no(c, "say", "not-now", now);
     if (p.typed >= MOST.typed) return this.no(c, "say", "lots", now);
-    const wait = (p.saidAt ?? -Infinity) + SAY_EVERY_MS - now;
+    const wait = (p.saidAt ?? -Infinity) + this.pace(p, now) - now;
     if (wait > 0) return this.no(c, "say", "soon", now, wait);
     const x = textOf(raw);
     if ("why" in x) return this.no(c, "say", x.why, now);
+    // The same thing over again is said once.
+    if (this.s.lines.filter((l) => l.who === p.id && now - l.t < CROWD.within).some((l) => l.text.toLowerCase() === x.text.toLowerCase())) return this.no(c, "say", "again", now);
     p.saidAt = now;
     p.typed++;
     const l: Line = { id: this.next(), who: p.id, text: x.text, t: now, ...(p.behind && { b: p.behind }), ...(this.s.meta.started == null && { lobby: true }) };

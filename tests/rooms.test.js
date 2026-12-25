@@ -16,11 +16,11 @@ const NOTHING = { me: null, you: null, who: [], calls: [], lines: [], meta: null
 const body = (id, more = {}) => ({ id, kind: "drive", at: 1, until: 2, text: "Do the Broncos score on this drive?", odds: { yes: 40, no: 60 }, make: {}, team: null, people: [], ...more });
 
 /** A room on a clock that's ours, and phones that only say what they're told to. Each has a connection of its own unless `ip` says. */
-function room({ mode = "live", host = "Sam", ip = "home" } = {}) {
+function room({ mode = "live", host = "Sam", ip = "home", holds } = {}) {
   const r = { now: 1_800_000_000_000, n: 0, ends: new Map() };
   const make = () => new Room({ send: (id, t) => r.ends.get(id)?.hear(t), close: (id, code) => r.ends.get(id)?.shut(code), random: Math.random });
   r.room = make();
-  r.room.s = Room.fresh({ code: "KQRM", game: { event: "401873137", league: "football/nfl", mode, starts: r.now, teams: [["Broncos", ""], ["Raiders", ""]] }, key: "sam".padEnd(24, "x"), now: r.now });
+  r.room.s = Room.fresh({ code: "KQRM", game: { event: "401873137", league: "football/nfl", mode, starts: r.now, teams: [["Broncos", ""], ["Raiders", ""]] }, key: "sam".padEnd(24, "x"), now: r.now, holds });
   // What's written down is what there is: a room that's slept is made again from its own notes and nothing else (rooms/src/worker.ts send).
   const kept = structuredClone(r.room.s);
   r.keep = () => {
@@ -723,6 +723,38 @@ test("code-posted: thirty phones in a minute, all typing; the host's three taps;
   assert.equal(r.host.s.lines.at(-1).text, "Hello loves");
 });
 
+test("a room holds twenty-five, or as many as it was told to", () => {
+  for (const [holds, n] of [[undefined, 25], [100, 100]]) {
+    const r = room({ holds });
+    for (let i = r.room.s.people.length; i < n; i++) assert.equal(r.phone(`Guest ${i}`).no, null, `number ${i + 1}`);
+    assert.equal(r.phone("Pia").no.why, "full");
+    assert.deepEqual([r.room.found().here, r.room.found().full], [n, true]);
+  }
+});
+
+test("talk, in a crowd: whoever goes on typing waits twice as long each time, whoever's said one thing doesn't; a few friends never do", () => {
+  const all = (n) => {
+    const r = room({ holds: 100 });
+    const [mo, dee] = [r.phone("Mo"), r.phone("Dee")];
+    for (let i = 3; i < n; i++) r.phone(`Guest ${i}`);
+    let [said, k] = [0, 0];
+    // As often as five friends may, for five minutes, something new each time.
+    for (let t = 0; t < 58; t++) {
+      r.on(5_100);
+      const was = r.host.s.lines.length;
+      mo.send({ k: "say", x: `shouting number ${++k}` });
+      said += r.host.s.lines.length - was;
+    }
+    dee.send({ k: "say", x: "good game everyone" });
+    assert.equal(r.host.s.lines.at(-1).text, "good game everyone", "somebody else isn't slowed by it");
+    return said;
+  };
+  assert.ok(all(5) >= 45, "among five friends, one every five seconds till the night's fifty");
+  assert.ok(all(25) >= 45, "and a friends' room that's full");
+  const crowd = all(40);
+  assert.ok(crowd >= 5 && crowd <= 12, `in a crowd of forty: ${crowd} in five minutes`);
+});
+
 test("talk, lobby-talk: five seconds between, a line long, no links, handles or long numbers, fifty a night, and one that's stopped is told", () => {
   const r = room();
   const mo = r.phone("Mo");
@@ -736,8 +768,16 @@ test("talk, lobby-talk: five seconds between, a line long, no links, handles or 
     assert.ok(dee.send({ k: "say", x }).no, JSON.stringify(x));
   }
   r.on(5_100);
-  dee.send({ k: "say", x: "z".repeat(900) });
+  dee.send({ k: "say", x: "ha ho ".repeat(150) });
   assert.equal(r.host.s.lines.at(-1).text.length, 140);
+  r.on(5_100);
+  dee.send({ k: "say", x: `nooo${"o".repeat(900)} way!!!!!!!!` });
+  assert.equal(r.host.s.lines.at(-1).text, "nooo", "a letter held down is three of it, and the rest was past the end");
+  r.on(5_100);
+  assert.equal(dee.send({ k: "say", x: "NOOO" }).no.why, "again", "the same again is said once");
+  r.on(4 * 60_000);
+  dee.send({ k: "say", x: "nooo" });
+  assert.equal(r.host.s.lines.at(-1).text, "nooo", "and later on it's news again");
   r.on(5_100);
   dee.send({ k: "say", x: "Damn, he\n\n\ndropped   it‮" });
   assert.equal(r.host.s.lines.at(-1).text, "Damn, he dropped it");
@@ -746,7 +786,7 @@ test("talk, lobby-talk: five seconds between, a line long, no links, handles or 
   r.on(5_100);
   assert.equal(dee.send({ k: "say", x: "Why" }).no.why, "not-now");
   const kit = r.phone("Kit");
-  for (let i = 0; i < 60; i++) (r.on(5_100), kit.send({ k: "say", x: "Again" }));
+  for (let i = 0; i < 60; i++) (r.on(5_100), kit.send({ k: "say", x: `Again ${i}` }));
   assert.equal(r.room.s.lines.filter((l) => l.who === kit.me).length, 50);
   assert.equal(kit.no.why, "lots");
   assert.ok("text" in textOf("It’s 27-24 with 2:10 left, 4th and 12 at the 35"));
