@@ -28,7 +28,7 @@ import { Avatar, useNow } from "../ui/bars";
 import { FitName } from "../ui/fit-line";
 import { toast } from "../ui/toast";
 import { useRecordsHeld } from "./records-held";
-import { clockOf, dayOf, isOver, useGameScores } from "./scores";
+import { clockOf, dayOf, isOn, isOver, useGameScores } from "./scores";
 import { gameName, showGames } from "./held";
 import { HalfLogo, blendOf } from "./team-half";
 import { TeamMark } from "./parts";
@@ -326,6 +326,8 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
   // Every one of them waiting only for your own clock on it (or watched as if live), never the shield: said as that, and which (lane 6
   // part 64: "1 result hidden" didn't say why the week had no places).
   const catching = heldGames.length > 0 && heldGames.every((w) => ((s) => !!s.place || s.recording)(scoreOf(w)));
+  // (While they may all still be on, there's no result yet: "1 result hidden" stood there with the first quarter being played.)
+  const hiddenWord = `${heldGames.length} ${heldGames.every((w) => isOn(w, true, now)) ? "score" : "result"}${heldGames.length === 1 ? "" : "s"} hidden`;
   const [askShow, setAskShow] = useState(false);
   // The race game by game (lane 6 part 2, l6-graph-shape.md): the finals seen, in start order, from the 2nd on; nothing while any is
   // hidden (a graph of the seen games alone would rewrite itself on Show).
@@ -416,7 +418,7 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
               </>
             ) : (
               <>
-                <span className="text-muted-foreground">{catching ? `You’re behind on ${heldGames.length === 1 ? gameName(heldGames[0]) : `${heldGames.length} games`}` : heldGames.length === 1 ? "1 result hidden" : `${heldGames.length} results hidden`}</span>
+                <span className="text-muted-foreground">{catching ? `You’re behind on ${heldGames.length === 1 ? gameName(heldGames[0]) : `${heldGames.length} games`}` : hiddenWord}</span>
                 <button type="button" data-slate-show-ask onClick={() => setAskShow(true)} className="nd-press inline-flex h-11 items-center font-semibold underline underline-offset-[3px]">
                   Show scores
                 </button>
@@ -697,7 +699,8 @@ export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, 
         <b className="text-badge font-bold uppercase tracking-[0.08em]">Postponed</b>
       ) : held ? (
         <>
-          <b className="text-badge font-bold uppercase tracking-[0.08em] text-muted-foreground">Hidden</b>
+          {/* While it may be on: there's no picking it now. Over by the clock, there's a result to show. */}
+          <b className="text-badge font-bold uppercase tracking-[0.08em] text-muted-foreground">{w && isOn(w, true) ? "Closed" : "Hidden"}</b>
           {g.startsAt && <b className="type-num text-num-row">{clockOf(g.startsAt)}</b>}
         </>
       ) : started && w ? (

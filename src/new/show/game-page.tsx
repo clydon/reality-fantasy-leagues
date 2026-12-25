@@ -950,7 +950,7 @@ function JoinHere({ couchId, leagueId }: { couchId: string; leagueId: string }) 
   if (!jg || jg.you?.playing || begun) return null;
   return (
     <section data-join-here={leagueId} className="relative mx-4 mt-2 rounded-[3px] bg-card px-3.5 py-3">
-      <JoinStart couchId={couchId} game={jg} inPlace />
+      <JoinStart door={couchId} game={jg} inPlace />
     </section>
   );
 }

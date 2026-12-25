@@ -1881,9 +1881,19 @@ export function useInviteCode(couchId: string | null, enabled = true) {
   return useQuery({ queryKey: couchKey(couchId, "invite"), queryFn: () => get<{ code: string }>(`/api/couches/${couchId}/invite`), enabled: !!couchId && enabled, staleTime: Infinity });
 }
 
-/** What an invite code opens on: the couch, then its games and who may join each. Signed out too. */
-export function useCouchInvite(code: string) {
-  return useQuery({ queryKey: ["new-design", "invite", code], queryFn: () => get<CouchInvite>(`/api/couches/invite/${encodeURIComponent(code)}`), retry: false });
+/** Your link for one game on a couch, which leads to it alone (made the first time; docs/PLAN-ways-in.md). */
+export function useGameCode(couchId: string | null, leagueId: string | null, enabled = true) {
+  return useQuery({
+    queryKey: couchKey(couchId, "game-code", leagueId),
+    queryFn: () => get<{ code: string }>(`/api/couches/${couchId}/games/${leagueId}/invite`),
+    enabled: !!couchId && !!leagueId && enabled,
+    staleTime: Infinity,
+  });
+}
+
+/** What an invite code opens on: the couch, then its games and who may join each; or, by a game's own link (`just`), that game. Signed out too. */
+export function useInvite(code: string, just: boolean) {
+  return useQuery({ queryKey: ["new-design", "invite", code], queryFn: () => get<CouchInvite>(`/api/${just ? "games" : "couches"}/invite/${encodeURIComponent(code)}`), retry: false });
 }
 
 /** Every game on a couch and who may join it. Calls (Make a game step 5) are moments of a game's watch along, not games: left out
@@ -1921,12 +1931,19 @@ export function useAfterJustGames(couchId: string, userId: string) {
   }, [qc, after, couchId, userId]);
 }
 
+/** How you've come to a game: from the couch it's on (its id), or by the game's own link (docs/PLAN-ways-in.md), whose code is all it asks. */
+export type Door = string | { code: string };
+/** Joining, asking and taking back an ask are one address a door. */
+const atDoor = <T,>(door: Door, leagueId: string, body: Record<string, unknown>) =>
+  typeof door === "string" ? post<T>(`/api/couches/${door}/games/${leagueId}`, body) : post<T>("/api/games/join", { code: door.code, ...body });
+
 /** Before joining an underway game: where you can start, and (once a start's chosen) the castaways for your team. */
-export function useJoinOptions(couchId: string | null, leagueId: string | null, start: number | null) {
+export function useJoinOptions(door: Door | null, leagueId: string | null, start: number | null) {
+  const from = start ? `start=${start}` : "";
   return useQuery({
-    queryKey: couchKey(couchId, "join", leagueId, start),
-    queryFn: () => get<JoinOptions>(`/api/couches/${couchId}/games/${leagueId}${start ? `?start=${start}` : ""}`),
-    enabled: !!couchId && !!leagueId,
+    queryKey: couchKey(typeof door === "object" ? (door && `link:${door.code}`) : door, "join", leagueId, start),
+    queryFn: () => get<JoinOptions>(typeof door === "string" ? `/api/couches/${door}/games/${leagueId}${from && `?${from}`}` : `/api/games/join?code=${door!.code}${from && `&${from}`}`),
+    enabled: !!door && !!leagueId,
     placeholderData: keepPreviousData,
   });
 }
@@ -1938,10 +1955,12 @@ export const couches = {
   /** Whoever started it leaves somebody with just the games they play on it (couch/just-this-game.tsx), and its Undo. */
   justGames: (couchId: string, userId: string) => post<{ id: string; name: string }>(`/api/couches/${couchId}/people/${encodeURIComponent(userId)}`, { action: "justGames" }),
   backOn: (couchId: string, userId: string, id: string) => post<{ ok: true }>(`/api/couches/${couchId}/people/${encodeURIComponent(userId)}`, { action: "undo", id }),
-  joinGame: (couchId: string, leagueId: string, body: { start?: number | null; team?: string[] }) =>
-    post<{ leagueId: string; seasonId: string | null; start: number | null; catchingUp: boolean }>(`/api/couches/${couchId}/games/${leagueId}`, { action: "join", ...body }),
-  ask: (couchId: string, leagueId: string) => post<{ asked: true }>(`/api/couches/${couchId}/games/${leagueId}`, { action: "ask" }),
-  withdraw: (couchId: string, leagueId: string) => post<{ asked: false }>(`/api/couches/${couchId}/games/${leagueId}`, { action: "withdraw" }),
+  joinGame: (door: Door, leagueId: string, body: { start?: number | null; team?: string[] }) =>
+    atDoor<{ leagueId: string; seasonId: string | null; start: number | null; catchingUp: boolean }>(door, leagueId, { action: "join", ...body }),
+  ask: (door: Door, leagueId: string) => atDoor<{ asked: true }>(door, leagueId, { action: "ask" }),
+  /** Whether whoever's signed in can come into a game by its own link: a 403 while early access hasn't let them in, where links don't. */
+  mayJoin: (code: string) => get<JoinOptions>(`/api/games/join?code=${code}`),
+  withdraw: (door: Door, leagueId: string) => atDoor<{ asked: false }>(door, leagueId, { action: "withdraw" }),
   answer: (couchId: string, requestId: string, letIn: boolean) => post<{ ok: true }>(`/api/couches/${couchId}/requests/${requestId}`, { letIn }),
   /** Catching up: reveal the next episode of your own season in a game you joined late. */
   /** `episode`: the one on the button, so linked games that move together never go past it. */

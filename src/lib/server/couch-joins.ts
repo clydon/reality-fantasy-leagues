@@ -12,10 +12,12 @@ import { asItStands } from "./answer-points";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { outPreview, takeOut } from "./backstage-members";
 import { plainChange, recordChange } from "./change-log";
+import { makeCode, normalizeCode } from "./codes";
 import { askedBack, couchMembers, ensureOwner, leftWithGames, newCouch, requireCouch } from "./couches";
 import { pool, HttpError, withLeagueLock } from "./db";
 import { lateStages, seatIn } from "./stages";
 import { followLeagueProgress } from "./follows";
+import { gameAt, type GameCode } from "./game-invites";
 import type { MakeAsk } from "@/lib/sports/make-game";
 import { EVERYTHING, seenThrough } from "./guard";
 import { joinLeague } from "./join-league";
@@ -51,8 +53,6 @@ const joinedName = (g: { name: string; gameName: string; on: unknown }) => (g.on
 // Spoiler-safe: nothing here says what happened in an episode. A live start's team is picked from who's still in, which
 // the join sheet says before anyone asks for it; joining live leaves your mark where it was (you reveal the rest as
 // anyone behind does).
-
-const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // 32: no I, O, 0 or 1
 const MAX_COUCHES = 25;
 const NAME_MAX = 40;
 
@@ -73,15 +73,6 @@ async function tx<T>(fn: (c: PoolClient) => Promise<T>): Promise<T> {
   }
 }
 
-/** A code as typed: upper case, letters and digits only. */
-export function normalizeCode(code: unknown): string {
-  return typeof code === "string" ? code.trim().toUpperCase().replace(/[^A-Z0-9]/g, "") : "";
-}
-
-function makeCode(): string {
-  return Array.from(crypto.randomBytes(6), (b) => CODE_CHARS[b % CODE_CHARS.length]).join("");
-}
-
 /** This person's invite code for the couch: theirs if they have one, else a new one. Since somebody was left with just their games (just-this-game.ts)
  *  it's a new one: the old goes on working for whoever has it, but doesn't bring that somebody back, and this may be the one sent to ask them. */
 async function codeFor(db: Queryable, couchId: string, userId: string): Promise<string> {
@@ -92,15 +83,7 @@ async function codeFor(db: Queryable, couchId: string, userId: string): Promise<
     [couchId, userId]
   );
   if (rows.length) return rows[0].code as string;
-  for (let i = 0; i < 6; i++) {
-    const { rows: made } = await db.query("INSERT INTO couch_invites (code, couch_id, created_by) VALUES ($1, $2, $3) ON CONFLICT (code) DO NOTHING RETURNING code", [
-      makeCode(),
-      couchId,
-      userId,
-    ]);
-    if (made.length) return made[0].code as string;
-  }
-  throw new HttpError(500, "Couldn't make a code. Try again.");
+  return makeCode(db, async (code) => (await db.query("INSERT INTO couch_invites (code, couch_id, created_by) VALUES ($1, $2, $3) ON CONFLICT (code) DO NOTHING RETURNING code", [code, couchId, userId])).rows.length > 0);
 }
 
 const nameOf = (user: SessionUser) => personName(user);
@@ -178,8 +161,9 @@ async function couchOfCode(code: string): Promise<{ couchId: string; from: strin
     [code]
   );
   if (rows.length) return { couchId: rows[0].couch_id, from: rows[0].from_name ?? null, at: rows[0].created_at };
+  // (A game made since, given the same letters as another's own link: that link's still to its game alone.)
   const { rows: league } = await pool.query(
-    "SELECT l.couch_id FROM leagues l JOIN couches c ON c.id = l.couch_id AND c.deleted_at IS NULL WHERE l.join_code = $1",
+    "SELECT l.couch_id FROM leagues l JOIN couches c ON c.id = l.couch_id AND c.deleted_at IS NULL WHERE l.join_code = $1 AND NOT EXISTS (SELECT 1 FROM game_invites i WHERE i.code = $1)",
     [code]
   );
   return league.length ? { couchId: league[0].couch_id, from: null, at: null } : null;
@@ -201,6 +185,8 @@ export interface CouchInvite {
   onIt: boolean;
   /** You were left with just these games (docs/PLAN-ways-in.md), and this link's from before: it opens them, and says nothing of the couch. */
   theirs?: true;
+  /** A game's own link (game-invites.ts): to this one game, and nothing here is of its couch. */
+  just?: true;
   /** The shows the couch is playing now, each with its games and who may join them. */
   seasons: CouchSeason[];
 }
@@ -220,6 +206,32 @@ export interface CouchSeason {
   sportsLeague?: string;
 }
 
+/** A couch nobody's told of. */
+const NO_COUCH: CouchInvite["couch"] = { id: "", name: "", size: 0, faces: [] };
+
+/** What a game's own link opens on (GET /api/games/invite/[code]; game-invites.ts): that game, who sent it, and who's in it by the face each chose. Open
+ *  signed out too. Whose couch it's on is nobody's to be told, whoever's looking, and how far each player is waits till you're one of them. */
+export async function gameInvite(rawCode: unknown, viewer: SessionUser | null): Promise<CouchInvite> {
+  const found = await gameAt(rawCode);
+  const seasons = await bySeason(await couchGameList(viewer, found.couchId, { says: true, only: found.leagueId }));
+  if (!seasons.length) throw new HttpError(404, "No game with that code. Check it with whoever sent it.");
+  const [{ rows: looks }, { rows: on }] = await Promise.all([
+    pool.query("SELECT m.user_id, s.face, s.colour, EXISTS (SELECT 1 FROM user_pictures p WHERE p.user_id = m.user_id) AS photo FROM league_memberships m LEFT JOIN user_settings s ON s.user_id = m.user_id WHERE m.league_id = $1", [found.leagueId]),
+    pool.query("SELECT 1 FROM couch_members WHERE couch_id = $1 AND user_id = $2", [found.couchId, viewer?.id ?? null]),
+  ]);
+  const drawn = resolveFaces(looks.map((r) => ({ id: r.user_id as string, face: (r.face as string | null) ?? null })));
+  const look = new Map(looks.map((r) => [r.user_id as string, { face: r.photo ? null : (drawn.get(r.user_id) ?? null), colour: (r.colour as string | null) ?? null }]));
+  return {
+    code: found.code,
+    couch: NO_COUCH,
+    from: found.from,
+    signedIn: !!viewer,
+    onIt: on.length > 0,
+    just: true,
+    seasons: seasons.map((s) => ({ ...s, games: s.games.map((g) => ({ ...g, faces: g.faces.map((f) => ({ ...f, ...look.get(f.userId) })) })) })),
+  };
+}
+
 /** What an invite opens on (GET /api/couches/invite/[code]): the couch, then its games. Open signed out (the code is the key). */
 export async function couchInvite(rawCode: unknown, viewer: SessionUser | null): Promise<CouchInvite> {
   const code = normalizeCode(rawCode);
@@ -228,11 +240,11 @@ export async function couchInvite(rawCode: unknown, viewer: SessionUser | null):
   const { rows } = await pool.query("SELECT id, name FROM couches WHERE id = $1 AND deleted_at IS NULL", [found.couchId]);
   if (!rows.length) throw new HttpError(404, "No couch with that code. Check it with whoever sent it.");
   const members = (await couchMembers([found.couchId])).get(found.couchId) ?? [];
-  const list = await couchGameList(viewer, found.couchId, true);
+  const list = await couchGameList(viewer, found.couchId, { says: true });
   if (viewer && !members.some((m) => m.userId === viewer.id) && (await fromBefore(found, viewer.id))) {
     const seasons = await bySeason(list.filter((g) => g.you?.playing));
     if (!seasons.length) throw new HttpError(404, "No couch with that code. Check it with whoever sent it.");
-    return { code, couch: { id: "", name: "", size: 0, faces: [] }, from: found.from, signedIn: true, onIt: false, theirs: true, seasons };
+    return { code, couch: NO_COUCH, from: found.from, signedIn: true, onIt: false, theirs: true, seasons };
   }
   const faces = resolveFaces(members.map((m) => ({ id: m.userId, face: m.face })));
   return {
@@ -350,8 +362,9 @@ export interface JoinGame {
   teamSize: number;
   /** Who runs it, who'd let you in. */
   runners: string[];
-  /** Everyone in it (a seat with an account), oldest seat first: Tonight's Join row shows them. */
-  faces: { userId: string; name: string }[];
+  /** Everyone in it (a seat with an account), oldest seat first: Tonight's Join row shows them. Their face and colour too on a game's own link, whose
+   *  reader has no home that knows them (never their photo, which is their couch's to see: null, drawn as their initial). */
+  faces: { userId: string; name: string; face?: string | null; colour?: string | null }[];
   ended: boolean;
   /** Archived (step 10 part 2b): the Games sheet folds it into its show's Archive. */
   archived?: boolean;
@@ -417,11 +430,12 @@ const oneGame = (s: LeagueState, schedule: SeasonSchedule | undefined): number |
   return from !== null && from === (StateLogic.endEpisode(s) ?? schedule?.episodeCount ?? null) ? from : null;
 };
 
-/** Every game on a couch with who may join it, in the couch's order; `seasons`: only those on these. */
-async function couchGameList(viewer: SessionUser | null, couchId: string, says = false, seasons?: Promise<ReadonlySet<string>>): Promise<JoinGame[]> {
+/** Every game on a couch with who may join it, in the couch's order. `says`: what each has you do, for an invite. `only`: this one alone. `seasons`: only
+ *  those on these. */
+async function couchGameList(viewer: SessionUser | null, couchId: string, { says = false, only, seasons }: { says?: boolean; only?: string; seasons?: Promise<ReadonlySet<string>> } = {}): Promise<JoinGame[]> {
   // A stage of a game in stages is part of its game (joined with it, opened from its page's stages), never a game of its own on the
   // couch: lane 3 part 4's redraft listed "Cut & Redraft · Guillotine" and "· New draft" as blank rows of Home's Games sheet.
-  const [all, on] = await Promise.all([games(viewer?.id ?? "", { couchIds: [couchId] }), seasons]);
+  const [all, on] = await Promise.all([games(viewer?.id ?? "", { couchIds: [couchId], ...(only ? { leagueId: only } : {}) }), seasons]);
   const list = all.filter((g) => !g.stageOf && (!on || (!!g.seasonId && on.has(g.seasonId))));
   if (!list.length) return [];
   const ids = list.map((g) => g.leagueId);
@@ -565,20 +579,30 @@ export async function couchGamesFor(user: SessionUser, couchId: string): Promise
 export async function couchGamesOnSeasons(user: SessionUser, couchId: string, seasons: Promise<ReadonlySet<string>>): Promise<JoinGame[]> {
   seasons.catch(() => {}); // awaited below
   const role = await requireCouch(user, couchId);
-  return couchGameList(role === "viewer" ? null : user, couchId, false, seasons);
+  return couchGameList(role === "viewer" ? null : user, couchId, { seasons });
 }
 
-async function gameOnCouch(user: SessionUser, couchId: string, leagueId: string): Promise<{ game: Game; state: LeagueState; join: JoinGame }> {
-  const role = await requireCouch(user, couchId);
-  if (role === "viewer") throw new HttpError(403, "Join the couch first");
-  if (!isUuid(leagueId)) throw new HttpError(404, "That game isn't on this couch");
-  const list = await couchGameList(user, couchId);
+/** How somebody comes to a game: from the couch it's on (that couch's id), or by the game's own link (docs/PLAN-ways-in.md), whose letters are all it asks. */
+export type Door = string | GameCode;
+
+async function gameAtDoor(user: SessionUser, door: Door, leagueId: string): Promise<{ game: Game; state: LeagueState; join: JoinGame }> {
+  const byLink = typeof door !== "string";
+  const couchId = byLink ? door.couchId : door;
+  const none = new HttpError(404, byLink ? "No game with that code. Check it with whoever sent it." : "That game isn't on this couch");
+  if (!byLink && (await requireCouch(user, couchId)) === "viewer") throw new HttpError(403, "Join the couch first");
+  if (!isUuid(leagueId) || (byLink && door.leagueId !== leagueId)) throw none;
+  const one = byLink ? { leagueId } : {};
+  const list = await couchGameList(user, couchId, byLink ? { only: leagueId } : {});
   const join = list.find((g) => g.leagueId === leagueId);
-  const game = (await games(user.id, { couchIds: [couchId] })).find((g) => g.leagueId === leagueId);
+  const game = (await games(user.id, { couchIds: [couchId], ...one })).find((g) => g.leagueId === leagueId);
   const state = (await leagueStates([leagueId])).get(leagueId);
-  if (!join || !game || !state) throw new HttpError(404, "That game isn't on this couch");
+  if (!join || !game || !state) throw none;
   return { game, state, join };
 }
+
+/** Whether somebody at a game's door is there from outside its couch. */
+const fromOutside = async (user: SessionUser, door: Door) =>
+  typeof door !== "string" && !(await pool.query("SELECT 1 FROM couch_members WHERE couch_id = $1 AND user_id = $2", [door.couchId, user.id])).rows.length;
 
 export interface JoinOptions {
   game: JoinGame;
@@ -593,7 +617,8 @@ export interface JoinOptions {
   /** Step A11 part 5c: the game's teams came out of a hat, so yours is dealt when you join (nothing to pick: `pool` is always empty). */
   dealt?: boolean;
   /** A game at your own pace: who's in it and the episode they're on (null once finished; computer players keep pace), with their
-   *  account (null for a computer player) for their face on the join's ruler. */
+   *  account (null for a computer player) for their face on the join's ruler. Not for somebody at the game's own link: how far each of them is is said to
+   *  whoever plays with them, and that's from when they're in. */
   playing?: { userId: string | null; name: string; bot: boolean; week: number | null }[];
   /** Exclusive teams at your own pace: your team comes from the draft everyone does together at the start. */
   drafts?: boolean;
@@ -601,8 +626,8 @@ export interface JoinOptions {
 }
 
 /** Before joining an underway game: where you can start, and (for a start) the castaways to pick your team from. */
-export async function joinOptions(user: SessionUser, couchId: string, leagueId: string, startAsked: unknown): Promise<JoinOptions> {
-  const { game, state, join } = await gameOnCouch(user, couchId, leagueId);
+export async function joinOptions(user: SessionUser, door: Door, leagueId: string, startAsked: unknown): Promise<JoinOptions> {
+  const { game, state, join } = await gameAtDoor(user, door, leagueId);
   const G = StateLogic.GhostLogic;
   const seenMark = game.seasonId ? await seenThrough(user.id, game.seasonId) : 0;
   const seen = seenMark === EVERYTHING ? null : seenMark;
@@ -624,10 +649,11 @@ export async function joinOptions(user: SessionUser, couchId: string, leagueId: 
   // A game whose teams came out of a hat deals yours as you join (StateLogic.DrawLogic.lateDeal): nothing to pick.
   const dealt = !!team && StateLogic.DrawLogic.dealsLate(state);
   // Who's in an own-pace game and where (the join sheet shows it before you join); computer players keep pace, so no episode.
+  const told = paced !== null && !(await fromOutside(user, door));
   const seats =
-    paced !== null ? new Map((await pool.query("SELECT player_id, user_id FROM league_memberships WHERE league_id = $1", [leagueId])).rows.map((r) => [r.player_id as string, r.user_id as string])) : null;
+    told ? new Map((await pool.query("SELECT player_id, user_id FROM league_memberships WHERE league_id = $1", [leagueId])).rows.map((r) => [r.player_id as string, r.user_id as string])) : null;
   const playing =
-    paced !== null
+    told
       ? state.players
           .filter((p) => !p.disabled && !G.isGhost(p))
           .map((p) => {
@@ -783,10 +809,13 @@ const teamOf = (body: { team?: unknown }) => (Array.isArray(body.team) ? body.te
 /** How long a join's notice to the game's players waits, so the join's Undo (its toast's 10 s, and a slow phone's request) tells nobody. */
 const JOIN_UNDO_HOLD_MS = 12_000;
 
-/** Join a game on the couch: open, or let in. Underway: `start` (live or catch up) and `team` (the castaways picked; a game whose
- *  teams came out of a hat deals them instead, and `team` isn't read: GhostLogic.begin). */
-export async function joinGame(user: SessionUser, couchId: string, leagueId: string, body: { start?: unknown; team?: unknown }, o: { /** Nobody in it hears: onto the week's sheet (sports/week-picks.ts). */ quiet?: boolean; /** By a winner tapped, not for the game itself (types.ts Player `came`). */ tapped?: boolean } = {}) {
-  const { game, state, join } = await gameOnCouch(user, couchId, leagueId);
+/** Somebody at a game's own link who early access hasn't let in yet: it lets them in, as a couch's code does (lib/signups.ts; the desk's Who gets in). */
+const letInBy = (c: Queryable, user: SessionUser) => c.query(`UPDATE "user" SET approved = true WHERE id = $1 AND approved IS NOT TRUE`, [user.id]);
+
+/** Join a game on the couch, or by its own link: open, or let in. Underway: `start` (live or catch up) and `team` (the castaways picked; a game whose
+ *  teams came out of a hat deals them instead, and `team` isn't read: GhostLogic.begin). A link puts nobody on the couch: it's a seat, and whose link. */
+export async function joinGame(user: SessionUser, door: Door, leagueId: string, body: { start?: unknown; team?: unknown }, o: { /** Nobody in it hears: onto the week's sheet (sports/week-picks.ts). */ quiet?: boolean; /** By a winner tapped, not for the game itself (types.ts Player `came`). */ tapped?: boolean } = {}) {
+  const { game, state, join } = await gameAtDoor(user, door, leagueId);
   const came = !o.tapped && !!join.sport;
   if (join.you?.playing) throw new HttpError(409, "You're already in it");
   // Somebody's call, or a question on one game: being in it is having answered, so nobody's told of a new league member (December 24: five answers to one
@@ -801,6 +830,9 @@ export async function joinGame(user: SessionUser, couchId: string, leagueId: str
   if (join.mode === "ask" && !letIn.length) throw new HttpError(403, "Ask to join first");
   const used = async (c: Queryable) => {
     if (letIn.length) await c.query("UPDATE game_join_requests SET outcome = 'joined' WHERE id = $1", [letIn[0].id]);
+    if (typeof door === "string") return;
+    await c.query("UPDATE league_memberships SET invited_by = $3 WHERE league_id = $1 AND user_id = $2 AND user_id <> $3", [leagueId, user.id, door.by]);
+    await letInBy(c, user);
   };
   const name = nameOf(user);
   const G = StateLogic.GhostLogic;
@@ -884,25 +916,27 @@ export async function joinGame(user: SessionUser, couchId: string, leagueId: str
 }
 
 /** Ask to join a game whose Who can join is "Ask me first"; whoever runs it hears. */
-export async function askToJoin(user: SessionUser, couchId: string, leagueId: string): Promise<{ asked: true }> {
-  const { join } = await gameOnCouch(user, couchId, leagueId);
+export async function askToJoin(user: SessionUser, door: Door, leagueId: string): Promise<{ asked: true }> {
+  const { join } = await gameAtDoor(user, door, leagueId);
+  const code = typeof door === "string" ? null : door.code;
   if (join.you?.playing) throw new HttpError(409, "You're already in it");
   if (join.mode === "locked") throw new HttpError(403, "Nobody new can join this game");
-  if (join.mode === "open") throw new HttpError(409, "Anyone on the couch can join this one");
+  if (join.mode === "open") throw new HttpError(409, code ? "Anyone with the link can join this one" : "Anyone on the couch can join this one");
   if (join.you?.letIn) throw new HttpError(409, "You're let in already: join it");
   const { rows } = await pool.query(
-    `INSERT INTO game_join_requests (league_id, user_id) VALUES ($1, $2)
+    `INSERT INTO game_join_requests (league_id, user_id, code) VALUES ($1, $2, $3)
      ON CONFLICT (league_id, user_id) WHERE decided_at IS NULL DO NOTHING RETURNING id`,
-    [leagueId, user.id]
+    [leagueId, user.id, code]
   );
+  if (code) await letInBy(pool, user);
   if (rows.length) notifyJoinRequest(rows[0].id, leagueId, join.seasonId, nameOf(user), joinedName(join));
   return { asked: true };
 }
 
 /** Take back a request that's still waiting. */
-export async function withdrawAsk(user: SessionUser, couchId: string, leagueId: string): Promise<{ asked: false }> {
-  await requireCouch(user, couchId);
-  if (!isUuid(leagueId)) throw new HttpError(404, "That game isn't on this couch");
+export async function withdrawAsk(user: SessionUser, door: Door, leagueId: string): Promise<{ asked: false }> {
+  if (typeof door === "string") await requireCouch(user, door);
+  if (!isUuid(leagueId) || (typeof door !== "string" && door.leagueId !== leagueId)) throw new HttpError(404, "That game isn't on this couch");
   await pool.query(
     "UPDATE game_join_requests SET decided_at = now(), decided_by = $2, outcome = 'withdrawn' WHERE league_id = $1 AND user_id = $2 AND decided_at IS NULL",
     [leagueId, user.id]
@@ -919,6 +953,8 @@ export interface JoinRequest {
   at: string;
   /** On the couch less than a week. */
   newToCouch: boolean;
+  /** Not on it: they came by the game's own link, and whose (a first name; null when that's not known). */
+  outside?: { by: string | null };
 }
 
 /** The requests waiting on these games (Backstage's Needs you, for whoever runs them). */
@@ -926,6 +962,7 @@ export async function requestsFor(games: { leagueId: string; name: string; gameN
   if (!games.length) return [];
   const { rows } = await pool.query(
     `SELECT r.id, r.league_id, r.user_id, r.created_at, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name, l.couch_id,
+            (SELECT left(split_part(COALESCE(NULLIF(trim(h.name), ''), h.username), ' ', 1), 15) FROM game_invites i JOIN "user" h ON h.id = i.created_by WHERE i.code = r.code) AS by_name,
             (SELECT cm.joined_at FROM couch_members cm WHERE cm.couch_id = l.couch_id AND cm.user_id = r.user_id) AS joined_at
        FROM game_join_requests r JOIN "user" u ON u.id = r.user_id JOIN leagues l ON l.id = r.league_id
       WHERE r.league_id = ANY($1::uuid[]) AND r.decided_at IS NULL ORDER BY r.created_at`,
@@ -939,7 +976,8 @@ export async function requestsFor(games: { leagueId: string; name: string; gameN
     userId: r.user_id,
     name: r.name,
     at: new Date(r.created_at).toISOString(),
-    newToCouch: !r.joined_at || Date.now() - new Date(r.joined_at).getTime() < week,
+    newToCouch: !!r.joined_at && Date.now() - new Date(r.joined_at).getTime() < week,
+    ...(r.joined_at ? {} : { outside: { by: (r.by_name as string | null) ?? null } }),
   }));
 }
 
@@ -948,7 +986,8 @@ export async function answerRequest(user: SessionUser, couchId: string, requestI
   await requireCouch(user, couchId);
   if (!isUuid(requestId)) throw new HttpError(404, "That request has been answered");
   const { rows } = await pool.query(
-    `SELECT r.id, r.league_id, r.user_id, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name, l.couch_id, l.name AS league_name
+    `SELECT r.id, r.league_id, r.user_id, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name, l.couch_id, l.name AS league_name,
+            CASE WHEN NOT EXISTS (SELECT 1 FROM couch_members cm WHERE cm.couch_id = l.couch_id AND cm.user_id = r.user_id) THEN r.code END AS code
        FROM game_join_requests r JOIN "user" u ON u.id = r.user_id JOIN leagues l ON l.id = r.league_id
       WHERE r.id = $1 AND r.decided_at IS NULL`,
     [requestId]
@@ -970,6 +1009,6 @@ export async function answerRequest(user: SessionUser, couchId: string, requestI
     if (!rowCount) throw new HttpError(404, "That request has been answered");
     if (letIn) await recordChange(c, r.league_id, null, plainChange(user.id, "member", `Let ${r.name} into ${game ? joinedName(game) : r.league_name}`));
   });
-  if (letIn) notifyLetIn(r.id, r.league_id, game?.seasonId ?? null, r.user_id, nameOf(user), game ? joinedName(game) : r.league_name);
+  if (letIn) notifyLetIn(r.id, r.league_id, game?.seasonId ?? null, r.user_id, nameOf(user), game ? joinedName(game) : r.league_name, (r.code as string | null) ?? null);
   return { ok: true };
 }

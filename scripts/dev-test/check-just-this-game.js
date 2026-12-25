@@ -8,6 +8,8 @@
 //              couch's once he has one: the whole of each answer searched for any of those words and for the couch's id; and none of it puts him back
 //   his        the game's still his: on Home, on its show's pages, its own page, his picks counted, a reveal; with a couch of his own and without
 //   link       the couch's link he still has opens his games and says nothing of the couch; it doesn't put him back; one made since does
+//   game       a game's own link (slice 1b): anybody on the couch has one; signed out its page is told the game and nothing of the couch; it's a seat and
+//              never a place on the couch, whoever asks the couch's routes with it; who it tells; asking first; who's made it off the couch; early access
 //   writes     what's the couch's to do is refused him, and nothing's written
 //   told       what the couch does reaches his phone and his bell not at all: a line in Chat, a game started, a night planned, a poll, somebody joining
 //   reveal     his reveal says nothing in the couch's Chat, and tells him nothing of it
@@ -83,6 +85,42 @@ const PROPS = {
     to: `  return !!left && !found.couchId;`,
     only: "link",
     says: /link/,
+  },
+  code: {
+    what: "a game's own link is a way onto its couch",
+    file: "src/lib/server/couch-joins.ts",
+    from: `  return league.length ? { couchId: league[0].couch_id, from: null, at: null } : null;`,
+    to: `  const { rows: any } = league.length ? { rows: [] } : await pool.query("SELECT l.couch_id FROM game_invites i JOIN leagues l ON l.id = i.league_id WHERE i.code = $1", [code]);
+  return league.length ? { couchId: league[0].couch_id, from: null, at: null } : any.length ? { couchId: any[0].couch_id, from: null, at: null } : null;`,
+    only: "game",
+    says: /to the couch's routes/,
+  },
+  name: {
+    what: "a game's own link says whose couch it's on",
+    file: "src/lib/server/couch-joins.ts",
+    from: `    code: found.code,
+    couch: NO_COUCH,`,
+    to: `    code: found.code,
+    couch: { ...NO_COUCH, id: found.couchId },`,
+    only: "game",
+    says: /signed out/,
+  },
+  far: {
+    what: "somebody at a game's own link is told how far each player is",
+    file: "src/lib/server/couch-joins.ts",
+    from: `  const told = paced !== null && !(await fromOutside(user, door));`,
+    to: `  const told = paced !== null;`,
+    only: "game",
+    says: /how far each/,
+  },
+  maker: {
+    what: "a game's link goes on working for somebody who's come off the couch",
+    file: "src/lib/server/game-invites.ts",
+    from: `       JOIN couch_members cm ON cm.couch_id = c.id AND cm.user_id = i.created_by
+`,
+    to: ``,
+    only: "game",
+    says: /stops with them/,
   },
   invites: {
     what: "a guest brings somebody in",
@@ -186,7 +224,10 @@ const check = (ok, what, got) => {
   const F = `/api/seasons/${w.picks.seasonId}`;
   const C = `couch=${couch}`;
   const PEOPLE = `/api/couches/${couch}/people/${users.theo}`;
-  const words = (text) => [...new Set([...(text.match(/\w*zqx\w*/gi) ?? []), ...(text.includes(couch) ? ["the couch's id"] : []), ...(text.includes(users.zqxpal) ? ["zqxpal's id"] : [])])];
+  // (A signed pass, a watch along's own since 5.20, is letters at random, and one in a few thousand spells zQx: what's read is what's in it. So a couch's id or a
+  // word of its put inside one is found too.)
+  const opened = (text) => text.replace(/\b[\w-]{40,}(?:\.[\w-]{20,})?/g, (t) => (/[a-z]/.test(t) && /[A-Z]/.test(t) && /\d/.test(t) ? Buffer.from(t.split(".")[0], "base64url").toString("latin1") : t));
+  const words = (raw) => ((text) => [...new Set([...(text.match(/\w*zqx\w*/gi) ?? []), ...(text.includes(couch) ? ["the couch's id"] : []), ...(text.includes(users.zqxpal) ? ["zqxpal's id"] : [])])])(opened(raw));
   const row = async () => (await q("SELECT role, via, joined_at, chat_notify FROM couch_members WHERE couch_id = $1 AND user_id = $2", [couch, users.theo]))[0] ?? null;
   const count = async (sql, v) => Number((await q(sql, v))[0].n);
   const lines = () => count("SELECT count(*) AS n FROM chat_messages WHERE couch_id = $1 OR league_id IN (SELECT id FROM leagues WHERE couch_id = $1)", [couch]);
@@ -266,10 +307,13 @@ const check = (ok, what, got) => {
   };
   const games = await Promise.all([leagues.lineup, w.picks.leagueId, leagues.outlast, w.squares.leagueId].map(gameOf));
   const { everyDoor } = require("./every-door");
+  // Riley's own link to one of the guest's games (0517), asked among the rest.
+  const LINK = (id) => `/api/couches/${couch}/games/${id}/invite`;
+  const own1 = (await riley("GET", LINK(leagues.lineup))).json?.code;
   const doorsOf = (asks, couches = [couch]) =>
     everyDoor({
       seasons: [season, w.picks.seasonId, w.traitors, w.watched, w.squares.seasonId], couches, games, people: [users.alex, users.zqxpal], asks,
-      messages: [w.said.chat.message.id], reactions: [w.said.along], plans: w.plan ? [w.plan.id] : undefined, polls: [w.said.poll.id], codes: [],
+      messages: [w.said.chat.message.id], reactions: [w.said.along], plans: w.plan ? [w.plan.id] : undefined, polls: [w.said.poll.id], codes: [own1, w.code],
       sport: { league: w.FB, event: w.night.id, team: w.night.home, athlete: "96401", round: new Date().toISOString().slice(0, 10) },
     });
   /** Asks them all as somebody: every word that came out, and where; and what broke. */
@@ -309,7 +353,7 @@ const check = (ok, what, got) => {
     const MUST = ["zqxchat", "zqxpage", "zqxold", "zqxgamechat", "zqxalong", "zqxgif", "zqxpoll", "zqxone", "zqxroom", "Zqxcouch", "Zqxcup", "Zqxpool", "Zqxsquares", "zt_nd_zqxpal", "the couch's id", "zqxpal's id"];
     const missed = MUST.filter((x) => !mine.all.has(x));
     check(!missed.length, `riley is sent every one of ${MUST.length}`, { missed, found: [...mine.all] });
-    check(unfilled.every(([r]) => r === "/api/couches/invite/[code]"), `no route left out unsaid (${doors.length} addresses of ${new Set(doors.map((d) => d.route)).size} routes; ${skipped.length} not a person's: ${[...new Set(skipped.map((s) => s[1]))].join(", ")})`, unfilled);
+    check(!unfilled.length, `no route left out unsaid (${doors.length} addresses of ${new Set(doors.map((d) => d.route)).size} routes; ${skipped.length} not a person's: ${[...new Set(skipped.map((s) => s[1]))].join(", ")})`, unfilled);
 
     console.log("\n-- every door, as a guest --");
     const his = await ask(theo, doors, theirWords, stillOff);
@@ -388,6 +432,106 @@ const check = (ok, what, got) => {
     await w.did("just this game again", alex("POST", PEOPLE, { action: "justGames" }));
   }
 
+  // ---------- a game's own link ----------
+  if (on("game")) {
+    console.log("\n-- a game's own link --");
+    const out = (method, url, body, headers) => app.ask(method, url, body, { ...espn, ...headers });
+    const dad = await w.account("dad");
+    const place = async (who) => (await q("SELECT m.invited_by, m.role FROM league_memberships m WHERE m.league_id = $1 AND m.user_id = $2", [leagues.lineup, users[who]]))[0] ?? null;
+    const off = async (who) => !(await w.onCouch(who));
+    const [again, sams] = [await riley("GET", LINK(leagues.lineup)), await sam("GET", LINK(leagues.lineup))];
+    check(/^[A-HJ-NP-Z2-9]{6}$/.test(own1) && again.json.code === own1 && sams.json.code !== own1, "each of the couch has a link of their own to a game, the same one each time", [own1, again.text, sams.text]);
+    const cant = [await theo("GET", LINK(leagues.lineup)), await dad("GET", LINK(leagues.lineup)), await out("GET", LINK(leagues.lineup)), await riley("GET", LINK("00000000-0000-4000-8000-000000000000"))];
+    check(cant.every((r) => r.status >= 400 && r.status < 500 && !words(r.text).length), "a guest hasn't, nor has anybody else", cant.map((r) => [r.status, r.text]));
+
+    const open = `/api/games/invite/${own1}`;
+    const page = await out("GET", open);
+    const [ses] = page.json.seasons ?? [];
+    check(page.status === 200 && page.json.just && page.json.from === "zt_nd_riley" && page.json.seasons.length === 1 && ses.games.length === 1 && ses.games[0].name === "Lineup League", "signed out, its page is told the one game and whose link it is", page.text.slice(0, 400));
+    check(!words(page.text).length && !page.json.couch.id && !page.json.couch.size, "signed out, and nothing of the couch it's on", [words(page.text), page.json.couch]);
+    check(ses.games[0].faces.length === 5 && ses.games[0].faces.every((f) => "face" in f) && !/seen|week"/i.test(JSON.stringify(ses.games[0].faces)), "who's in it is there, by the face each chose", ses.games[0].faces);
+    const his = await dad("GET", open);
+    check(his.status === 200 && !words(his.text).length && !his.json.onIt && his.json.seasons[0].games[0].you && !his.json.seasons[0].games[0].you.playing, "signed in it's told the same, and that he isn't in it", his.text.slice(0, 300));
+
+    const bad = [await out("GET", `/api/couches/invite/${own1}`), await dad("GET", `/api/couches/invite/${own1}`), await dad("POST", "/api/couches/join", { code: own1 })];
+    check(bad.every((r) => r.status === 404 && !words(r.text).length) && (await off("dad")), "to the couch's routes it's no such code, and puts nobody on the couch", bad.map((r) => [r.status, r.text]));
+    const other = [await out("GET", `/api/games/invite/${w.code}`), await dad("POST", "/api/games/join", { code: w.code, action: "join" }), await out("GET", `/api/games/join?code=${own1}`), await out("POST", "/api/games/join", { code: own1, action: "join" })];
+    check(other.map((r) => r.status).join() === "404,404,401,401" && other.every((r) => !words(r.text).length), "nor is the couch's code a game's; and it takes somebody signed in to join", other.map((r) => [r.status, r.text]));
+    check((await app.load("src/lib/server/game-invites.ts").isGameCode(own1)) && !(await app.load("src/lib/server/game-invites.ts").isGameCode(w.code)), "the page can tell which of the two a code is");
+
+    // Played at each one's own pace: who's in it, and not how far each is.
+    const paced = (yes) => q("UPDATE leagues SET state = jsonb_set(state, '{settings,ownPace}', $2::jsonb) WHERE id = $1", [leagues.lineup, JSON.stringify(yes)]);
+    await paced(true);
+    const [far, hers] = [await dad("GET", `/api/games/join?code=${own1}`), await alex("GET", `/api/couches/${couch}/games/${leagues.lineup}`)];
+    check(far.status === 200 && !("playing" in far.json) && !words(far.text).length && Array.isArray(hers.json.playing), "at your own pace, how far each player is waits till he's one of them; the couch is told", [far.text.slice(0, 300), hers.text.slice(0, 200)]);
+    await paced(false);
+
+    // In.
+    const ways = await dad("GET", `/api/games/join?code=${own1}&start=6`);
+    const team = ways.json.pool.slice(0, ways.json.team).map((c) => c.id);
+    const none = await dad("POST", "/api/games/join", { code: own1, action: "join", start: 6, team: [] });
+    check(none.status === 400 && !(await place("dad")), "what the game asks first is asked: no team, no seat", [none.status, none.text]);
+    const came = await pushed(() => dad("POST", "/api/games/join", { code: own1, action: "join", start: ways.json.starts.live, team }), 14_000);
+    check(came.r.status === 200 && (await place("dad"))?.invited_by === users.riley && (await off("dad")), "he joins by it: a seat, by riley's link, and no place on the couch", [came.r.text, await place("dad")]);
+    // (A join's told after its Undo has gone, so the world's own, a few seconds before, can come in among them.)
+    check(came.to("riley").some((p) => /zt_nd_dad joined|zt_nd_dad and|and zt_nd_dad/.test(p.title + p.body)) && !/Zqxcouch/i.test(JSON.stringify(came.all)), "whoever's in the game hears he's in", came.all);
+    await dad("GET", "/api/me/home?tz=America%2FNew_York", undefined, espn);
+    const again2 = await dad("POST", "/api/games/join", { code: own1, action: "join" });
+    check((await off("dad")) && again2.status === 409 && (await dad("GET", open)).json.seasons[0].games[0].you.playing, "nor does a look at Home put him there; the link opens his game now", again2.text);
+
+    // A week's picks: only whoever sent it hears.
+    const wk = (await riley("GET", LINK(w.picks.leagueId))).json.code;
+    const kim = await w.account("kim");
+    await phone(pool, users.alex, "alex");
+    const inWeek = await pushed(() => kim("POST", "/api/games/join", { code: wk, action: "join" }, espn), 14_000);
+    check(inWeek.r.status === 200 && (await off("kim")) && inWeek.to("riley").length === 1 && /kim/.test(JSON.stringify(inWeek.to("riley"))) && !inWeek.to("sam").length && !inWeek.to("alex").length && !inWeek.to("theo").length, "into a week's picks: riley, who sent it, hears she's in, and nobody else", [inWeek.r.text, inWeek.all]);
+
+    // Ask first, then nobody new.
+    const rule = (mode) => w.did(`who can join: ${mode}`, alex("PATCH", `${S}/backstage/settings?${C}`, { leagueId: leagues.lineup, set: { joinMode: mode } }));
+    await rule("ask");
+    const lee = await w.account("lee");
+    await phone(pool, users.lee, "lee");
+    const asked = [await lee("POST", "/api/games/join", { code: own1, action: "join", start: 6, team }), await lee("POST", "/api/games/join", { code: own1, action: "ask" })];
+    const [req] = await q("SELECT id, code FROM game_join_requests WHERE user_id = $1 AND decided_at IS NULL", [users.lee]);
+    check(asked[0].status === 403 && asked[1].status === 200 && req?.code === own1 && (await off("lee")), "a game that asks first asks her too", asked.map((r) => [r.status, r.text]));
+    const need = (await alex("GET", `${S}/backstage?${C}`)).json.needs?.find((n) => n.request?.id === req.id);
+    check(/zt_nd_riley’s link, not on the couch/.test(need?.detail ?? ""), "whoever runs it sees whose link she came by, and that she isn't on the couch", need);
+    const yes = await pushed(() => alex("POST", `/api/couches/${couch}/requests/${req.id}`, { letIn: true }));
+    const hears = yes.to("lee");
+    check(hears.length === 1 && JSON.stringify(hears[0]).includes(`/join/${own1}`) && !words(JSON.stringify(hears)).length, "she hears she's in, and it opens the same link", hears);
+    const bell = await lee("GET", "/api/me/notifications");
+    const told = (bell.json.notes ?? []).find((n) => n.act?.label === "Join");
+    check(told?.act.href === `/join/${own1}` && !words(bell.text).length, "and so does Join, on her bell: the game's own page isn't hers to open yet", bell.json.notes);
+    const inNow = await lee("POST", "/api/games/join", { code: own1, action: "join", start: 6, team });
+    check(inNow.status === 200 && (await off("lee")), "which lets her in, and not onto the couch", inNow.text);
+    await rule("locked");
+    const mo = await w.account("mo");
+    const shut = [await mo("POST", "/api/games/join", { code: own1, action: "join", start: 6, team }), await mo("GET", open)];
+    check(shut[0].status === 403 && shut[1].json.seasons[0].games[0].mode === "locked" && !words(shut[1].text).length, "a game that takes nobody new takes nobody by its link", shut.map((r) => [r.status, r.text.slice(0, 200)]));
+    await rule("open");
+
+    // Early access: it lets somebody in where a couch's code does, and not where it doesn't.
+    const setting = async (mode) => (await q("DELETE FROM app_settings WHERE key = 'signups'"), mode && (await q("INSERT INTO app_settings (key, value) VALUES ('signups', $1::jsonb)", [JSON.stringify(mode)])));
+    const [was] = await q("SELECT value FROM app_settings WHERE key = 'signups'");
+    const approved = async (who) => (await q(`SELECT approved FROM "user" WHERE id = $1`, [users[who]]))[0].approved;
+    await q(`UPDATE "user" SET approved = false WHERE id = $1`, [users.mo]);
+    await setting("approve");
+    const waits = await mo("POST", "/api/games/join", { code: own1, action: "join", start: 6, team });
+    await setting("invites");
+    const let1 = await mo("POST", "/api/games/join", { code: own1, action: "join", start: 6, team });
+    check(waits.status === 403 && let1.status === 200 && (await approved("mo")) === true, "early access: a link lets somebody in where invites do, and only there", [waits.text, let1.text]);
+    await setting(was?.value ?? null);
+
+    // It's as good as whoever made it being on the couch.
+    const casey = await w.account("nan");
+    await q("INSERT INTO couch_members (couch_id, user_id, role, via) VALUES ($1, $2, 'member', 'couch')", [couch, users.nan]);
+    const nans = (await casey("GET", LINK(leagues.lineup))).json.code;
+    const worked = (await out("GET", `/api/games/invite/${nans}`)).status;
+    await q("DELETE FROM couch_members WHERE couch_id = $1 AND user_id = $2", [couch, users.nan]);
+    const dead = [await out("GET", `/api/games/invite/${nans}`), await casey("POST", "/api/games/join", { code: nans, action: "join", start: 6, team })];
+    check(worked === 200 && dead.every((r) => r.status === 404 && !words(r.text).length), "somebody comes off the couch: their link stops with them", dead.map((r) => [r.status, r.text]));
+  }
+
   // ---------- what's the couch's to do ----------
   if (on("writes")) {
     console.log("\n-- what's the couch's to do --");
@@ -420,6 +564,7 @@ const check = (ok, what, got) => {
       ["ask to join one", "POST", `/api/couches/${couch}/games/${leagues.outlast}`, { action: "ask" }],
       ["pick on its week by the couch's sheet", "POST", `/api/sports/couch/picks?${C}`, { league: w.FB, picks: {} }],
       ["get its code", "GET", `/api/couches/${couch}/invite`],
+      ["get one of its games' links, his own game's too", "GET", LINK(leagues.lineup)],
       ["make it a new one", "POST", `/api/couches/${couch}/invite`],
       ["name it", "POST", `/api/couches/${couch}`, { action: "rename", name: "zt" }],
       ["bring somebody in", "POST", `/api/leagues/${leagues.lineup}/invites`, { identifier: "zt_nd_casey" }],
@@ -442,7 +587,9 @@ const check = (ok, what, got) => {
   // ---------- what the couch does ----------
   if (on("told")) {
     console.log("\n-- what the couch does, and his phone --");
-    const nobody = (got, what) => check(!got.to("theo").length, `${what}: nothing on his phone`, got.to("theo"));
+    // (Somebody into a game he's in is his to hear, and those of the parts before come late, all in one: said with none of the couch's words in it.)
+    const his = (p) => /^New league member/.test(p.title) && !words(JSON.stringify(p)).length;
+    const nobody = (got, what) => check(!got.to("theo").some((p) => !his(p)), `${what}: nothing on his phone`, got.to("theo"));
     for (const [what, say] of [
       ["a line in Chat", () => riley("POST", `${S}/chat?${C}`, { text: "zqxpush the vote" })],
       ["a line on an episode's page", () => riley("POST", `${S}/talk/5?${C}`, { text: "zqxpush on Five" })],
@@ -479,14 +626,16 @@ const check = (ok, what, got) => {
     check(his.r.status === 200 && !words(his.r.text).length, "he reveals Episode 5 in his game, and nothing of the couch's comes with it", [his.r.status, words(his.r.text), his.r.text.slice(0, 300)]);
     check(hers.status === 200 && (await reveals("riley")) > r0, "riley's reveal is said in the couch's Chat", hers.text.slice(0, 200));
     check((await reveals("theo")) === t0, "his says nothing in the couch's Chat");
-    check(!his.to("sam").length && !his.to("riley").length, "and nobody on the couch hears of it", his.all);
+    // (Whoever was put on the couch earlier in the check is told of in one go a while after, and that can land here: nothing to do with him.)
+    const other = (p) => /^couch-joined/.test(p.tag ?? "") && !/theo/i.test(`${p.title} ${p.body}`);
+    check(["sam", "riley"].every((x) => his.to(x).every(other)), "and nobody on the couch hears of it", his.all);
   }
 
   // ---------- what the couch is sent of him ----------
   if (on("couch")) {
     console.log("\n-- what the couch is sent of him --");
     const { doors } = doorsOf([couch]);
-    const got = await ask(alex, doors, (text) => [...new Set([...(text.match(/\w*zqy\w*/gi) ?? []), ...(text.includes(w.theirs) ? ["that show's id"] : [])])]);
+    const got = await ask(alex, doors, (raw) => ((text) => [...new Set([...(text.match(/\w*zqy\w*/gi) ?? []), ...(text.includes(w.theirs) ? ["that show's id"] : [])])])(opened(raw)));
     got.out.delete("/api/catalog");
     check(!got.out.size, `every door, as whoever started the couch: never what else he watches (${doors.length})`, Object.fromEntries(got.out));
     const home = (await alex("GET", "/api/me/home", undefined, espn)).json;

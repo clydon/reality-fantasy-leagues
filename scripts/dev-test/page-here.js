@@ -130,10 +130,16 @@ const ENTRY = `
   const OUTSIDE = [
     [/^\\/signin$/, () => <SignInScreen way={way} next={null} error={null} forgot={false} />],
     [/^\\/start\\/(\\d)$/, (m) => <StartScreen key={m[1]} step={Number(m[1])} way={way} asked={false} error={null} />],
-    [/^\\/join\\/([A-Za-z0-9]+)$/, (m, q) => <JoinScreen code={m[1]} way={way} welcome={q.get("welcome") === "1"} game={q.get("game")} />],
+    [/^\\/join\\/([A-Za-z0-9]+)$/, (m, q) => <Join key={m[1]} code={m[1]} q={q} />],
     [/^\\/about$/, () => <About />],
     [/^\\/terms$/, () => <Terms />],
   ];
+  /** (Whether the code's a game's own is the server's to say, before the page is drawn: app/(new)/join/[code].) */
+  function Join({ code, q }) {
+    const [just, setJust] = useState(null);
+    useEffect(() => void fetch("/__just/" + code).then((r) => r.json()).then(setJust), [code]);
+    return just === null ? null : <JoinScreen code={code} way={way} welcome={q.get("welcome") === "1"} game={q.get("game")} just={just} />;
+  }
   const at1 = (list, at) => list.map(([re, draw]) => [re.exec(at), draw]).find(([m]) => m);
   function Page() {
     const at = usePathname();
@@ -207,6 +213,8 @@ async function serve({ port = 3158, db } = {}) {
   const boot = INSTALLED ? `<script>${app.load("src/lib/resume-page.ts").RESUME_BOOT_SCRIPT}</script>` : "";
   const { readOwnFace } = app.load("src/lib/server/own-face.ts");
   const door = app.load("src/lib/server/way-in.ts");
+  /** Whether a code is a game's own (a `--root` from before there were any says no). */
+  const just = async (code) => fs.existsSync(path.join(ROOT, "src/lib/server/game-invites.ts")) && app.load("src/lib/server/game-invites.ts").isGameCode(code);
   /** Who's asking, as the signed-in layout tells the page ((new)/(in)/layout.tsx). */
   const meOf = async (headers) => {
     const s = await auth.api.getSession({ headers: new Headers({ cookie: headers.cookie ?? "" }) });
@@ -237,6 +245,7 @@ async function serve({ port = 3158, db } = {}) {
         r.writeHead(200, { "content-type": TYPES[path.extname(pub)] ?? "application/octet-stream" });
         return void fs.createReadStream(pub).pipe(r);
       }
+      if (at.pathname.startsWith("/__just/")) return r.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(await just(at.pathname.slice(8))));
       const { way = null, ...who } = (await meOf(q.headers)) ?? {};
       const me = way && who;
       if (at.pathname === "/__me") return r.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(me));

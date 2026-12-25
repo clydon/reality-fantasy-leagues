@@ -1,17 +1,20 @@
 "use client";
 
+import { useState } from "react";
 import { Send } from "lucide-react";
-import { useCouchGames, useHome, useInviteCode } from "../../data";
+import { useCouchGames, useGameCode, useHome, useInviteCode } from "../../data";
 import { ownName } from "../../games";
 import { paths } from "../../routes";
+import { Switch } from "../../settings/controls";
 import { Btn } from "../../ui/parts";
 import { toast } from "../../ui/toast";
 import { seasonTail } from "@/lib/game/season-name.js";
-import { picksAsked, sportsGameName } from "@/lib/sports/play-name";
+import { oneAsked, picksAsked, sportsGameName } from "@/lib/sports/play-name";
 
 // Send it to someone (docs/design-round/first-card-shape.md): a game's link, in the phone's own share sheet, else copied, with the code
-// under it for somebody on the other end of a call. The link is the sender's couch code with the game on it (/join/CODE?game=), so it
-// works for as long as the code does; what whoever opens it may do is what the game says about joining (couch-joins.ts).
+// under it for somebody on the other end of a call. It's the game they're asked to, and nothing else (docs/PLAN-ways-in.md): the link is the game's own
+// (/join/T4KW9P). "Invite to the couch too?" is asked on its own, off, and turns it into the sender's couch code with the game on it
+// (/join/CODE?game=): on the couch as well. What whoever opens either may do is what the game says about joining (couch-joins.ts).
 
 export interface SendWhat {
   couchId: string;
@@ -25,7 +28,9 @@ export interface SendWhat {
   message?: string | null;
 }
 
-export const gameLink = (code: string, leagueId: string) => `${typeof window === "undefined" ? "" : window.location.origin}${paths.joinGame(code, leagueId)}`;
+const here = () => (typeof window === "undefined" ? "" : window.location.origin);
+/** The game's own link, or, onto the couch too, the couch's code with the game on it. */
+export const gameLink = (code: string, leagueId: string, too: boolean) => `${here()}${too ? paths.joinGame(code, leagueId) : paths.join(code)}`;
 
 /** What the message says: who asks, what to, on what. */
 export const sendWords = (w: Pick<SendWhat, "game" | "show" | "question" | "message">) => w.message ?? `${w.question ? `${w.question} ` : ""}Play ${w.game} with me on ${w.show}.`;
@@ -36,18 +41,24 @@ export function SendGame({ couchId, leagueId, show, tone }: { couchId: string | 
   const g = games?.games.find((x) => x.leagueId === leagueId);
   if (!couchId || !g || g.mode === "locked" || g.ended) return null;
   const season = games?.seasons.find((s) => s.seasonId === g.seasonId);
-  const game = g.sport ? sportsGameName({ name: g.name, gameName: g.gameName, on: g.on ?? null, event: g.event ?? null }) : ownName(g);
-  return <SendIt tone={tone} what={{ couchId, leagueId, game, message: g.sport ? picksAsked({ ...g, on: g.on ?? null })?.message : null, show: show ?? (season ? `${season.name.replace(/^The /, "")}${seasonTail(season)}` : "it") }} />;
+  const one = g.sport ? oneAsked({ ...g, on: g.on ?? null }) : null;
+  const game = one?.name ?? (g.sport ? sportsGameName({ name: g.name, gameName: g.gameName, on: g.on ?? null, event: g.event ?? null }) : ownName(g));
+  return <SendIt tone={tone} what={{ couchId, leagueId, game, message: g.sport ? (one ?? picksAsked({ ...g, on: g.on ?? null }))?.message : null, show: show ?? (season ? `${season.name.replace(/^The /, "")}${seasonTail(season)}` : "it") }} />;
 }
 
 export function SendIt({ what, tone = "must", label = "Send it to someone", onSent }: { what: SendWhat; tone?: "must" | "optional"; label?: string; onSent?: () => void }) {
-  const code = useInviteCode(what.couchId).data?.code ?? null;
-  // Said before it's sent: the link is the couch's own, so whoever joins the game is on the couch as well (the user, 2026-12-24: "did I accidentally
-  // invite this user to our couch or just the game?").
-  const couch = useHome().data?.couches.find((c) => c.id === what.couchId)?.name;
+  // Asked on its own, and off (the user, 2026-12-24: "We should default to just this game then have an explicit "invite to couch too?""). Alone on a couch
+  // there's nobody to put them with, so nothing's asked: a game with nobody else there is only ever sent as a game.
+  const couch = useHome().data?.couches.find((c) => c.id === what.couchId);
+  const asks = (couch?.members.length ?? 0) > 1;
+  const [yes, setYes] = useState(false);
+  const too = asks && yes;
+  const own = useGameCode(what.couchId, what.leagueId).data?.code ?? null;
+  const onto = useInviteCode(what.couchId, too).data?.code ?? null;
+  const code = too ? onto : own;
   const share = async () => {
     if (!code) return;
-    const url = gameLink(code, what.leagueId);
+    const url = gameLink(code, what.leagueId, too);
     const text = sendWords(what);
     if (typeof navigator.share === "function") {
       try {
@@ -68,15 +79,28 @@ export function SendIt({ what, tone = "must", label = "Send it to someone", onSe
   };
   return (
     <div data-send-it={what.leagueId}>
+      {asks && (
+        <button
+          type="button"
+          role="switch"
+          aria-checked={yes}
+          data-couch-too={yes ? "on" : "off"}
+          onClick={() => setYes(!yes)}
+          className="nd-press mb-2.5 flex min-h-[64px] w-full items-center gap-3 rounded-[4px] bg-foreground/[0.06] px-3.5 py-2.5 text-left"
+        >
+          <span className="min-w-0 flex-1">
+            <b className="block text-row font-semibold">Invite to the couch too?</b>
+            <span className="mt-0.5 block text-detail leading-snug text-muted-foreground">{yes ? `Yes, onto ${couch!.name}` : `No, just ${what.game}`}</span>
+          </span>
+          <Switch on={yes} />
+        </button>
+      )}
       <Btn tone={tone} wide data-send disabled={!code} onClick={share}>
         <Send className="size-[18px]" aria-hidden />
         {label}
       </Btn>
-      <p data-send-couch className="mt-2 min-h-6 text-center text-body-small text-foreground/85">
-        {couch && `Whoever joins is on your couch too, ${couch}.`}
-      </p>
       {/* Its place is held, empty, until the code's in: a sentence never shows without its end. */}
-      <p className="mt-0.5 flex min-h-6 items-center justify-center gap-1.5 text-body-small text-muted-foreground">
+      <p className="mt-2 flex min-h-6 items-center justify-center gap-1.5 text-body-small text-muted-foreground">
         {code && (
           <>
             <span>

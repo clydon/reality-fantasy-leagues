@@ -1,9 +1,11 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { Check } from "lucide-react";
 import { colourOf, initialOf } from "@/lib/people";
 import type { WayIn } from "@/lib/server/way-in";
-import { couches as couchApi, setCouch, useAfterCouch, useHome, type CouchInvite, type JoinGame } from "../data";
+import { JoinGameSheet, JoinStart } from "../couch/join-game";
+import { couches as couchApi, setCouch, useAfterCouch, useHome, type CouchInvite, type Door, type JoinGame } from "../data";
 import { ownName, verbLine } from "../games";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
@@ -12,13 +14,20 @@ import { Btn, BtnLink } from "../ui/parts";
 import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
 import { InviteWayIn } from "./invite";
+import { Faces } from "./invite-faces";
 import { seasonTail } from "@/lib/game/season-name.js";
-import { picksAsked, sportsGameName } from "@/lib/sports/play-name";
+import { when } from "@/lib/hub/words";
+import { startWord } from "@/lib/sports/make-game";
+import { leagueName } from "@/lib/sports/matchup";
+import { closesAt, oneAsked, picksAsked, sportsGameName } from "@/lib/sports/play-name";
 
-// A game's link (/join/CODE?game=<id>; docs/design-round/first-card-shape.md, "Send it"): the game first, whoever sent it, one button. The
-// button takes someone new through an account and where they are in this one show (welcome/invite.tsx, the couch's own way in), puts them on
-// the couch, and into the game where the game lets anyone in with nothing to pick; else its page says the next thing. What the link never
-// does: name anybody who's still in the show (a face there is a spoiler for someone behind), or change who the game lets join.
+// A game's link (docs/design-round/first-card-shape.md, "Send it"): the game first, whoever sent it, one button. The button takes someone new through an
+// account and where they are in this one show (welcome/invite.tsx, the couch's own way in), then into the game. Two links open it (docs/PLAN-ways-in.md):
+//   /join/T4KW9P            the game's own (`inv.just`), the usual one: a seat in the game and no place on its couch, which nothing here says there is. What
+//                           there is to pick or choose first is asked here, since the game's own page isn't theirs to open till they're in it.
+//   /join/QKR8ET?game=<id>  the couch's code with the game on it: onto the couch, and into the game where it lets anyone in with nothing to pick; else the
+//                           game's page says the next thing.
+// What neither does: name anybody who's still in the show (a face there is a spoiler for someone behind), or change who the game lets join.
 
 type Season = CouchInvite["seasons"][number];
 
@@ -32,16 +41,18 @@ export function invitedGame(inv: CouchInvite | undefined, leagueId: string | nul
   return null;
 }
 
-/** Into the game: at once where anyone may join and there's nothing to choose first; else its own page asks (a team, where to start, a yes
- *  from whoever runs it). */
-export async function intoGame(couchId: string, g: JoinGame): Promise<{ joined: boolean; asked: boolean }> {
+/** Whether somebody has something to choose before they're in: a team, or where to start. */
+const chooses = (g: JoinGame) => g.teamSize > 0 || (g.underway && !g.ownPace);
+/** Into the game: at once where they may join and there's nothing to choose first; else it's asked next (a team, where to start, a yes from whoever
+ *  runs it). */
+export async function intoGame(door: Door, g: JoinGame): Promise<{ joined: boolean; asked: boolean }> {
   if (g.you?.playing) return { joined: false, asked: false };
   if (g.mode === "ask" && !g.you?.letIn) {
-    await couchApi.ask(couchId, g.leagueId);
+    await couchApi.ask(door, g.leagueId);
     return { joined: false, asked: true };
   }
-  if (g.mode !== "open" || g.teamSize > 0 || (g.underway && !g.ownPace)) return { joined: false, asked: false };
-  await couchApi.joinGame(couchId, g.leagueId, { start: null, team: [] });
+  if ((g.mode !== "open" && !g.you?.letIn) || chooses(g)) return { joined: false, asked: false };
+  await couchApi.joinGame(door, g.leagueId, { start: null, team: [] });
   return { joined: true, asked: false };
 }
 
@@ -76,16 +87,40 @@ export function GameInvite({ code, inv, g, season, way, welcome }: { code: strin
   const nav = useNav();
   const after = useAfterCouch();
   // A sport's game by the one name it has everywhere ("Week 16 picks"), and a week's picks by what they're on and what there is to do.
-  const name = g.sport ? sportsGameName({ name: g.name, gameName: g.gameName, on: g.on ?? null, event: g.event ?? null }) : ownName(g);
+  const one = g.sport ? oneAsked({ ...g, on: g.on ?? null }) : null;
+  const name = one?.name ?? (g.sport ? sportsGameName({ name: g.name, gameName: g.gameName, on: g.on ?? null, event: g.event ?? null }) : ownName(g));
   const picks = g.sport ? picksAsked({ ...g, on: g.on ?? null }) : null;
-  const show = picks?.of ?? `${season.name.replace(/^The /, "")}${seasonTail(season)}`;
+  // A game on one real game is closed as that starts: a link opened after it says so, before anybody's made an account to play it.
+  const [now] = useState(() => Date.now());
+  const at = closesAt(g);
+  const late = at !== null && at <= now;
+  const show = at !== null ? [leagueName(season.sportsLeague ?? ""), late ? (g.ended || g.played ? null : "on now") : when(at, now)].filter(Boolean).join(", ") : (picks?.of ?? `${season.name.replace(/^The /, "")}${seasonTail(season)}`);
   const runner = g.runners[0] ?? "whoever runs it";
   const playing = !!g.you?.playing;
-  const closed = g.mode === "locked" && !playing;
+  // (A couch's invite leaves out a game that's over; the game's own link is still in somebody's messages.)
+  const over = !playing && (g.ended || !!g.played);
+  const closed = over || (g.mode === "locked" && !playing);
   // Someone new, or on this show for the first time: where they are comes first, so nothing on it spoils them.
   const newcomer = !way.me || welcome || !way.me.approved;
   const open = () => nav.push(paths.gamePage(season.seasonId, g.leagueId));
+  /** Something to choose first, asked on a sheet over this page; and whether they've asked to be let in, while they're on it. */
+  const [choosing, setChoosing] = useState(false);
+  const [asked, setAsked] = useState(false);
+  /** In by the game's own link: nothing's a couch's, and the game opens once they're one of its players. */
+  const comeIn = async () => {
+    const r = await intoGame({ code }, g);
+    if (!r.joined && !r.asked && !playing) {
+      // (Somebody early access hasn't let in yet hears that here, not from a sheet that never fills.)
+      await couchApi.mayJoin(code);
+      return setChoosing(true);
+    }
+    await after();
+    if (r.asked) return setAsked(true);
+    if (r.joined) toast(one ? "You’re in" : `You're in ${name}`);
+    open();
+  };
   const enter = async (couchId: string) => {
+    if (inv.just) return comeIn();
     const r = await intoGame(couchId, g);
     await after();
     toast(r.joined ? `You're in ${name}` : r.asked ? `Asked ${runner} to let you in` : `Welcome to ${inv.couch.name}`);
@@ -93,11 +128,12 @@ export function GameInvite({ code, inv, g, season, way, welcome }: { code: strin
   };
   const play = async () => {
     if (playing) return open();
+    if (inv.just) return comeIn();
     if (!inv.onIt) setCouch((await couchApi.join(code)).couchId);
     await enter(inv.couch.id);
   };
-  const label = playing ? "Open it" : g.mode === "ask" && !g.you?.letIn ? `Ask ${runner} to let you in` : "Play it";
-  const wayInto = <InviteWayIn code={code} inv={{ ...inv, seasons: [season] }} way={way} welcome={welcome} game={{ leagueId: g.leagueId, label, from: g.ownPace && !g.sport ? g.start : null, open: enter }} />;
+  const label = playing ? "Open it" : late ? "See how it’s going" : g.mode === "ask" && !g.you?.letIn ? `Ask ${runner} to let you in` : "Play it";
+  const wayInto = <InviteWayIn code={code} inv={{ ...inv, seasons: [season] }} way={way} welcome={welcome} game={{ leagueId: g.leagueId, name, label, from: g.ownPace && !g.sport ? g.start : null, open: enter }} />;
   const playNow = (
     <Btn tone="must" wide data-invite-play action={play} busyLabel="Getting you in…">
       {label}
@@ -106,10 +142,10 @@ export function GameInvite({ code, inv, g, season, way, welcome }: { code: strin
   // At your own pace it's played from the episode it was made on: said before anyone says where they are.
   const from = g.ownPace && !g.sport && typeof g.start === "number" && g.start > 1 ? g.start : null;
   // What you'd do in it, in a line. A sport's has no episodes: a week's picks are who wins each game, and any other says it as its rules do.
-  const doing = !g.sport ? verbLine(g.gameType) : (picks?.line ?? (g.many && g.gameType === "questions" ? "Pick who wins each game" : (g.does ?? null)));
+  const doing = !g.sport ? verbLine(g.gameType) : late ? `${one ? "Picks" : "It"} closed at ${startWord(season.sportsLeague)}` : ((one ?? picks)?.line ?? (g.many && g.gameType === "questions" ? "Pick who wins each game" : (g.does ?? null)));
   const faces = g.faces.slice(0, 5);
   const names = g.faces.map((f) => f.name);
-  const who = !names.length ? null : names.length === 1 ? `${names[0]} is playing` : names.length === 2 ? `${names[0]} and ${names[1]} are playing` : `${names[0]}, ${names[1]} and ${names.length - 2} more are playing`;
+  const who = !names.length ? null : names.length === 1 ? `${names[0]} is playing` : names.length === 2 ? `${names[0]} and ${names[1]} are playing` : names.length === 3 ? `${names[0]}, ${names[1]} and ${names[2]} are playing` : `${names[0]}, ${names[1]} and ${names.length - 2} more are playing`;
   return (
     <div className="min-h-dvh pb-16" data-game-invite={g.leagueId}>
       <section className="dark relative isolate flex min-h-[56dvh] flex-col overflow-hidden px-4 pb-5 pt-[calc(14px+env(safe-area-inset-top,0px))] text-foreground">
@@ -128,6 +164,7 @@ export function GameInvite({ code, inv, g, season, way, welcome }: { code: strin
         {doing && <p className="text-num font-extrabold leading-tight tracking-[-0.01em]">{doing}.</p>}
         {who && (
           <p data-invite-playing className="mt-3 flex items-center gap-2.5 text-body-small text-muted-foreground">
+            {inv.just ? <Faces people={faces} size={30} apart /> : (
             <span className="flex gap-1">
               {faces.map((f) =>
                 way.me ? (
@@ -140,11 +177,29 @@ export function GameInvite({ code, inv, g, season, way, welcome }: { code: strin
                 )
               )}
             </span>
+            )}
             {who}
           </p>
         )}
         <div className="mt-5">
-          {closed ? (
+          {closed && inv.just ? (
+            <>
+              <p data-invite-closed className="text-body text-muted-foreground">
+                {over ? "This one’s over." : "Nobody new can join this one now."}{inv.onIt || !inv.from ? "" : ` Ask ${inv.from} about the next one.`}
+              </p>
+              <BtnLink wide className="mt-3" href={inv.onIt ? paths.gamePage(season.seasonId, g.leagueId) : way.me ? paths.home : paths.welcome}>
+                {inv.onIt ? "See how it’s going" : way.me ? "Home" : "Game Your Show"}
+              </BtnLink>
+            </>
+          ) : asked ? (
+            <p data-invite-asked className="flex min-h-[52px] items-center gap-3 rounded-[3px] bg-secondary px-4 py-2 text-row font-bold">
+              <Check className="size-4 flex-none text-good" strokeWidth={3} aria-hidden />
+              <span>
+                Asked {runner}
+                <span className="block text-detail font-normal text-muted-foreground">We’ll tell you when you’re let in, and this link opens the game.</span>
+              </span>
+            </p>
+          ) : closed ? (
             <>
               <p data-invite-closed className="text-body text-muted-foreground">Nobody new can join this one now. {inv.onIt ? "" : `${inv.couch.name} is still open to you.`}</p>
               <BtnLink tone="must" wide className="mt-3" href={inv.onIt ? paths.gamePage(season.seasonId, g.leagueId) : paths.join(code)}>
@@ -153,19 +208,22 @@ export function GameInvite({ code, inv, g, season, way, welcome }: { code: strin
             </>
           ) : newcomer ? (
             wayInto
-          ) : inv.onIt || g.sport ? (
+          ) : inv.just && !playing && g.mode === "ask" && !g.you?.letIn ? (
+            <JoinStart door={{ code }} game={g} noPlaying />
+          ) : inv.onIt || g.sport || playing ? (
             playNow
           ) : (
             <KnowsTheShow seasonId={season.seasonId} yes={playNow} no={wayInto} />
           )}
-          {!playing && !closed && (
+          {!playing && !closed && !asked && (
             <p className="mt-3 text-center text-body-small leading-snug text-muted-foreground">
               {/* (A sport's live: there's no episode of it to be on.) */}
-              {[from && `It starts with Episode ${from}.`, !season.sportsLeague && "Nothing past the episode you\u2019re on ever shows.", !inv.onIt && `You\u2019ll join ${inv.couch.name}, the group playing it.`].filter(Boolean).join(" ")}
+              {[from && `It starts with Episode ${from}.`, !season.sportsLeague && "Nothing past the episode you\u2019re on ever shows.", !inv.onIt && !inv.just && `You\u2019ll join ${inv.couch.name}, the group playing it.`].filter(Boolean).join(" ")}
             </p>
           )}
         </div>
       </section>
+      {inv.just && <JoinGameSheet door={{ code }} game={choosing ? g : null} onOpenChange={setChoosing} />}
     </div>
   );
 }

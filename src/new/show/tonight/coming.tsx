@@ -262,7 +262,7 @@ function ReadyCard({ show, people }: { show: ShowData; people: number }) {
           {r.quiet === "watch" ? "Just watching" : "Play along after all"}
         </Btn>
       )}
-      {couchId && <JoinGameSheet couchId={couchId} game={toJoin} onOpenChange={(o) => !o && setToJoin(null)} />}
+      {couchId && <JoinGameSheet door={couchId} game={toJoin} onOpenChange={(o) => !o && setToJoin(null)} />}
     </section>
   );
 }

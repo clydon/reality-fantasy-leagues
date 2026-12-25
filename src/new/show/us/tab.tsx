@@ -221,7 +221,7 @@ export function UsTab({ show, others, drafts, extras }: { show: ShowData; /** Th
         }
       />
       <StartShow show={show} open={startOpen} onOpenChange={setStartOpen} />
-      {couchId && <JoinGameSheet couchId={couchId} game={toJoin} onOpenChange={(o) => !o && setToJoin(null)} />}
+      {couchId && <JoinGameSheet door={couchId} game={toJoin} onOpenChange={(o) => !o && setToJoin(null)} />}
       <ArchivePage show={show} open={done.open} onClose={done.close} />
       <PushedPage open={more.open} onClose={more.close} title={`With each ${show.words.episode.toLowerCase()}`} back="Games">
         <div className="px-4 pb-12 pt-2">{extras}</div>

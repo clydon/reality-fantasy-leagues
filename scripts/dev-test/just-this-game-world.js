@@ -148,7 +148,7 @@ async function up(pool, app, { off = "route", own = false, say = () => {} } = {}
   if (own) mine = (await did("theo's own couch", as.theo("POST", "/api/couches", { name: "ZT Theo's" }))).id;
 
   return {
-    ...w, users, as, person, did, q, couch, season, traitors, leagues, football, FB: week.FB, watched, theirs, said, plan, code, own: mine, seat: seat.player_id, justThisGame,
+    ...w, users, as, person, account, did, q, couch, season, traitors, leagues, football, FB: week.FB, watched, theirs, said, plan, code, own: mine, seat: seat.player_id, justThisGame,
     picks: football.game, squares: squares.body, night,
     /** Whether theo's on the couch, by the row itself. */
     onCouch: async (who = "theo") => (await q("SELECT 1 FROM couch_members WHERE couch_id = $1 AND user_id = $2", [couch, users[who]])).length > 0,
