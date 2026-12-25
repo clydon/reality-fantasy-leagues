@@ -644,7 +644,7 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
       await openPage("numbers");
       await page.locator('[data-couch-page="numbers"] [data-accolades]').waitFor({ timeout: 20_000 });
       const pairRow = page.locator('[data-couch-page="numbers"] [data-accolade-row="chat"]');
-      check((await pairRow.locator('[data-faces="2"]').count()) === 1 && /zt_nd_kat and zt_nd_lee/.test(await pairRow.textContent()) && /Messages this month/.test(await pairRow.textContent()) && /9$/.test((await pairRow.textContent()).trim()), "and its row shows both faces in one square", await pairRow.textContent());
+      check((await pairRow.locator('[data-faces="2"]').count()) === 1 && /zt_nd_kat and zt_nd_lee/.test(await pairRow.textContent()) && /Says the most, this month$/.test((await pairRow.textContent()).trim()), "and its row shows both faces in one square, with no number (a number that grew would say more has come)", await pairRow.textContent());
       await pairRow.scrollIntoViewIfNeeded();
       await page.waitForTimeout(400);
       await page.screenshot({ path: path.join(out, "numbers-pair.png") });
