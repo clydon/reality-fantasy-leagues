@@ -488,7 +488,7 @@ function RowWatches({ w, sides, league, more, onDoor }: { w: MidStand; sides: Si
             <Climb v={v} s={w.s} league={league} mine={w.mine} />
           </span>
         ) : (
-          <small className="type-small block text-muted-foreground">{settled ? "" : v.lead}</small>
+          <small className="type-small block text-muted-foreground">{settled ? "" : v.lead === v.title ? v.short : v.lead}</small>
         )}
       </span>
       {/* Your other calls are behind it: the one still climbing leads. */}

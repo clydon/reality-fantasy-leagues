@@ -390,7 +390,7 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
               ) : (
                 <span>
                   {/* Over, the standings under it say so ("It's over: you won the week"): the tally alone here (the part 11 PFD: "over" twice). */}
-                  <b className="type-num text-num text-foreground">{right}</b> right of {finals}{toCome ? ` · ${gamesWord(toCome)} to come` : ""}
+                  <b className="type-num text-num text-foreground">{right}</b> right of {finals}{toCome ? ` · ${gamesWord(toCome)} left` : ""}
                 </span>
               )
             )}
@@ -604,7 +604,7 @@ function OutlookLine({ look, listed, games, people }: { look: Outlook; listed: M
         );
       break;
     case "can":
-      line = `You can still finish 1st · ${gamesWord(look.left)} to come.`;
+      line = `You can still finish 1st · ${gamesWord(look.left)} left.`;
       break;
     case "out":
       // With games enough left it read as a mistake (lane 6 part 65's cold read: two behind, five to come): why.
@@ -614,11 +614,11 @@ function OutlookLine({ look, listed, games, people }: { look: Outlook; listed: M
       // Everyone level (nothing final yet): said once, never four names strung with "and" (the check, casey's page).
       line =
         look.names.length > 1 && look.names.length === people
-          ? `All level · ${gamesWord(look.left)} to come.`
-          : `${andWords(look.names)} ${look.names.length > 1 ? "lead" : "leads"}${look.by ? ` by ${look.by}` : ""} · ${gamesWord(look.left)} to come.`;
+          ? `All level · ${gamesWord(look.left)} left.`
+          : `${andWords(look.names)} ${look.names.length > 1 ? "lead" : "leads"}${look.by ? ` by ${look.by}` : ""} · ${gamesWord(look.left)} left.`;
       break;
     case "early":
-      line = `${look.left} games to come.`;
+      line = `${look.left} games left.`;
       break;
   }
   return (
@@ -787,7 +787,7 @@ const bugDay = (at: string) =>
       ? new Date(at).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" })
       : new Date(at).toLocaleDateString(undefined, { weekday: "short" });
 
-/** "1 game", "7 games" (the cold read: "7 to come" was cryptic). */
+/** "1 game", "7 games" (the cold read: "7 to come" was cryptic). Left, not to come: one of them can be on now ("16 games to come" said so mid-game). */
 const gamesWord = (n: number) => `${n} ${n === 1 ? "game" : "games"}`;
 
 /** Names as a list is said: "Riley", "Riley and Sam", "Riley, Sam and Jordan". */
