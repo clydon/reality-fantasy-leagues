@@ -4,7 +4,7 @@
 // screen, so every case can be looked at and tapped through with no server and no database. Pictures and taps: scripts/dev-test/whos-won-looks.js; the still
 // page: scripts/dev-test/lab-static.js whos-won.
 //
-//   ?case=five|two|three|six|eight|none|sports|weeks|tie|level|left|bots|behind|team|one|all|long|empty
+//   ?case=five|two|three|six|eight|none|sports|weeks|tie|level|left|guest|bots|behind|team|one|all|long|empty
 //   &page=won                       Home's way in: everybody (`&won=riley` stands Riley's over it)
 //   &on=you&page=record             your own page's: your record
 //   &on=show&season=s51&page=archive     a show's Games tab's: that season (`&couch=no`: somebody on no couch, from the tab's own read)
