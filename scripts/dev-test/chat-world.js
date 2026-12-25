@@ -65,8 +65,8 @@ async function up(pool) {
   await q("UPDATE shows SET name = 'Survivor' WHERE slug = 'zt-nd-survivor'");
   await q("UPDATE shows SET name = 'The Traitors' WHERE slug = 'zt-nd-traitors'");
   await q("UPDATE couches SET name = 'Couch Club' WHERE id = $1", [w.couchId]);
-  // (The database's day turns over at 7 PM here, and from then to 8 PM the couch's last episode is an hour off: a day earlier, it's out.)
-  await q("UPDATE show_seasons SET premiere_date = premiere_date - 1 WHERE id = $1 AND ((premiere_date + 7 * ($2::int - 1)) + air_time) AT TIME ZONE COALESCE(air_tz, 'America/New_York') > now()", [w.seasonId, EP]);
+  // (The database's day turns over at 7 PM here, and from then on the couch's last episode is tonight's: a day earlier, it's out and talked about.)
+  await q("UPDATE show_seasons SET premiere_date = premiere_date - 1 WHERE id = $1 AND ((premiere_date + 7 * ($2::int - 1)) + air_time) AT TIME ZONE COALESCE(air_tz, 'America/New_York') > now() - interval '4 hours'", [w.seasonId, EP]);
   // Its Episode 4 the evening before Survivor's 11.
   await q("UPDATE show_seasons SET premiere_date = (SELECT premiere_date + 7 * ($2::int - 1) - 22 FROM show_seasons WHERE id = $3) WHERE id = $1", [w.traitorsSeasonId, EP, w.seasonId]);
   await q("DELETE FROM show_follows WHERE season_id = $1", [w.traitorsSeasonId]);
