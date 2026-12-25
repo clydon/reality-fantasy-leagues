@@ -623,7 +623,9 @@ const check = (ok, what, got) => {
     check(his.r.status === 200 && !words(his.r.text).length, "he reveals Episode 5 in his game, and nothing of the couch's comes with it", [his.r.status, words(his.r.text), his.r.text.slice(0, 300)]);
     check(hers.status === 200 && (await reveals("riley")) > r0, "riley's reveal is said in the couch's Chat", hers.text.slice(0, 200));
     check((await reveals("theo")) === t0, "his says nothing in the couch's Chat");
-    check(!his.to("sam").length && !his.to("riley").length, "and nobody on the couch hears of it", his.all);
+    // (Whoever was put on the couch earlier in the check is told of in one go a while after, and that can land here: nothing to do with him.)
+    const other = (p) => /^couch-joined/.test(p.tag ?? "") && !/theo/i.test(`${p.title} ${p.body}`);
+    check(["sam", "riley"].every((x) => his.to(x).every(other)), "and nobody on the couch hears of it", his.all);
   }
 
   // ---------- what the couch is sent of him ----------
