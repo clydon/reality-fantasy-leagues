@@ -116,7 +116,10 @@ const RUN = {};
 
 RUN.lock = async (T) => {
   // The app beside it: a server of our own at the same address, that notes whatever reaches it.
-  const api = fs.readdirSync(path.join(ROOT, "src/app/api"), { recursive: true }).map(String).filter((f) => /route\.tsx?$/.test(f)).map((f) => `/api/${path.dirname(f).replace(/\\/g, "/")}`.replace(/\[+\.*(\w+)\]+/g, "1"));
+  const api = fs.readdirSync(path.join(ROOT, "src/app/api"), { recursive: true }).map(String).filter((f) => /route\.tsx?$/.test(f)).map((f) => `/api/${path.dirname(f).replace(/\\/g, "/")}`.replace(/\[+\.*(\w+)\]+/g, "1"))
+    // But for the one folder it may (src/app/api/party: a night kept, and your own games on the match-up). Those two are check-nights.js's to spoil, and that
+    // nothing else gets out by them, from a page that's signed in, is check-nights-pages.js's.
+    .filter((u) => !u.startsWith("/api/party/"));
   const reached = [];
   const page = await serve({ port: 0, dir: T.dir, rooms: true });
   const inner = new URL(page.url).port;

@@ -101,10 +101,6 @@ function YourGame({ g, calls, now, place }: { g: Alone; calls: PointCall[]; now:
     setR(Math.min(180, Math.max(106, Math.ceil(wide) + 11)));
   }, [end.bank, end.mid, them]);
   const { right, of } = g.count(now);
-  const a = best && g.saved.asked[best.k];
-  const v = a && viewOf(a.q.make, a.q.at, g.plays, g.facts.sides, g.facts.people);
-  const said = a && v ? (v.answers.find((z) => z.value === a.mine!.answer)?.label ?? "") : "";
-  const won = a ? g.betOn(a, now) : null;
   return (
     <section data-your-game className="px-4 pt-9">
       <h2 className="type-title gl-44">Your game</h2>

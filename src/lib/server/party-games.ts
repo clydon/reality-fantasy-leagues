@@ -53,14 +53,22 @@ export async function partyGames(user: SessionUser, league: string, event: strin
         const only = new Set([r.league_id]);
         const teams = (r.teams ?? []).flatMap((t) => (typeof t?.id === "string" && typeof t.name === "string" ? [{ id: t.id, name: t.name }] : []));
         const base = { id: r.league_id, couch: r.couch, name: r.name, href: paths.gameOn(r.season_id, r.league_id, event) };
-        const [h] = (await gamesHere(user, r.season_id, null, null, only, { moment: { at, event } })).here;
+        const read = async (moment?: { at: number; event: string }) => {
+          const [h] = (await gamesHere(user, r.season_id, null, null, only, moment ? { moment } : {})).here;
+          return h ? { at: h.at, view: await viewWithCalls(user, r.season_id, h) } : null;
+        };
+        const h = await read({ at, event });
         if (!h) return null;
-        const v = await viewWithCalls(user, r.season_id, h);
+        const v = h.view;
         if (readsAtMoment(v)) {
-          // Counted at the moment asked for, or not at all: a read that wasn't is as it stands now.
-          const then = h.at !== undefined ? viewAtMoment(v, r.episode) : null;
+          // Counted at the moment asked for, or not at all: a read that wasn't is as it stands now. At the end of it that's the same thing: read there, or as
+          // their own app has it, which waits for them where it always does.
+          const then = (h.at !== undefined ? (viewAtMoment(v, r.episode) ?? (over && v.through >= r.episode ? v : null)) : null) ?? (over ? ((await read())?.view ?? null) : null);
           const here = new Set(teams.map((t) => t.name));
-          const people = holdingsOf(then ?? v, r.episode).filter((p) => p.team && here.has(p.team));
+          // Whoever's done most first, and anybody on the bench after them.
+          const people = holdingsOf(then ?? v, r.episode)
+            .filter((p) => p.team && here.has(p.team))
+            .sort((a, b) => Number(!!a.bench) - Number(!!b.bench) || (then ? (b.points ?? 0) - (a.points ?? 0) : 0));
           return { ...base, ...standing(then), people: people.map((p) => ({ name: p.name, points: then && p.points != null ? num(p.points) : null, ...(p.bench && { bench: true as const }) })), pick: null };
         }
         const q = await gameQuestions(user, r.season_id, r.league_id, r.episode).catch(() => null);
