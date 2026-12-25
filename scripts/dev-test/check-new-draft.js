@@ -3,11 +3,11 @@
 // Weekly Lineup's blind draft, 4 each), then on new-fixture.js for Waivers' Pick for them (on a person's sheet in a game's
 // Manage this game › Who's playing while a window is open, since settings Round 3a's pick):
 //   1. Before the start: both drafts and their roles, the cast by tribe, an unchanged draft answering only its version,
-//      Backstage's "Schedule the … draft" jobs (a Commissioner's, not a Game admin's), who may start it, a start time
+//      Backstage's "Start the … draft" jobs (a Commissioner's, not a Game admin's), who may start it, a start time
 //      with Undo, a time that's passed refused, a new order before the first pick, your queue (nobody else's).
 //   2. As alex in a browser at --width: the order and Start, a star that queues someone, Draft settings (A clock on each pick), Start, then
 //      Pick for riley (the for-bar, the bar's "For riley", the toast's Undo, the line in Recent changes), riley picking for
-//      himself, alex up four seconds later (the room polls), Tonight's "Your turn to draft" into the room, the queue
+//      himself, alex up four seconds later (the room polls), Tonight's "Your turn in the draft" into the room, the queue
 //      (taken by riley, Draft from it), and the ⋯ menu's Draft room and Blind draft rows, in the menu itself since settings
 //      Round 2 (on his turn, the needs-you dot is on the Draft room row; there's no Everything else).
 //   3. The rules: not your turn, someone already has them, a stale pick, classic's /draft/pick still drafting.
@@ -57,6 +57,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const pool = new Pool({ connectionString: DB });
   fs.mkdirSync(out, { recursive: true });
   const closers = [];
+  let look = async () => {};
   const realBefore = (await pool.query(REAL_LEAGUES)).rows;
   try {
     const fx = await fixture.up(pool);
@@ -121,6 +122,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const b = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width, height: 844 });
     closers.push(b.close);
     const { page, BASE, errors } = b;
+    page.setDefaultTimeout(12000);
+    look = () => page.screenshot({ path: path.join(out, "x-where-it-stopped.png") });
     const shot = async (p, name) => {
       await p.evaluate(() => document.querySelector("nextjs-portal")?.remove());
       await Promise.race([settle(p), p.waitForTimeout(3000)]);
@@ -147,7 +150,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await page.keyboard.press("Escape");
     await sheet.waitFor({ state: "hidden" });
     await page.locator("[data-draft-start]").click();
-    await page.locator("[data-clock]").waitFor();
+    await page.locator("[data-clock-kick]").waitFor();
     check(/riley.s turn/i.test(await page.locator("[data-clock]").innerText()), "whose turn it is, first: riley's");
     check((await changes("outlast")).some((c) => c.text === "Started the draft"), "Start is a line in Recent changes");
 
@@ -155,13 +158,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await page.locator("[data-for-bar]").waitFor();
     await page.locator(`[data-tile="${cid("Jelly")}"]`).click();
     check(/For riley · round 1/.test(await page.locator("[data-confirm]").innerText()), "picking for riley: the bar says For riley · round 1");
+    check(/^Draft for riley$/i.test((await page.locator("[data-sheet-draft]").innerText()).trim()), "and Jelly's own card says Draft for riley");
     await shot(page, "03-pick-for-riley");
-    await page.locator("[data-draft-go]").click();
+    await page.locator("[data-sheet-draft]").click();
     check(await toast(page, "Jelly drafted for riley"), "the toast: Jelly drafted for riley");
     let s = await state("outlast");
     check(s.draftPicksMade === 1 && s.draftLog?.[0]?.castawayId === cid("Jelly") && s.draftLog[0].by === fx.users.alex, "riley has Jelly; the log says alex made the pick");
     const forLine = (await changes("outlast")).find((c) => c.text === "Drafted Jelly for riley");
     check(forLine?.undo?.type === "draftPick", "a line in Recent changes, with Undo", JSON.stringify(forLine));
+    // (A toast takes no tap in its first half second.)
+    await sleep(700);
     await page.getByRole("status").getByRole("button", { name: "Undo" }).click();
     check(await until(async () => (await state("outlast")).draftPicksMade === 0), "the toast's Undo takes the pick back: riley's on the clock again");
     check((await changes("outlast")).find((c) => c.text === "Drafted Jelly for riley")?.undone_at != null, "and the line is marked undone");
@@ -180,11 +186,20 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check((await page.locator("[data-options-sheet]").getByRole("button", { name: /^Everything else/ }).count()) === 0, "and there's no Everything else in the ⋯");
     await page.keyboard.press("Escape");
     await page.locator("[data-options-sheet]").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
-    const card = page.locator(`[data-move="draftTurn-${L.outlast}"]`);
-    check(await card.waitFor({ timeout: 8000 }).then(() => true, () => false), "Tonight: Your turn to draft");
-    await card.getByRole("link").click();
-    await page.waitForURL(/\/draft\?game=/);
-    check(page.url().includes(`/draft?game=${L.outlast}`), "its Draft goes to the room");
+    // Before a season starts, what it's waiting on you for is Tonight's one button (tonight/coming.tsx). The other draft has its day, since one that's
+    // his to start is asked for first; and on a phone just opened, since Home is trusted for a minute.
+    await act("alex", "lineup", { action: "settings", scheduledAt: when });
+    const tb = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width, height: 844 });
+    closers.push(tb.close);
+    await tb.page.goto(`${BASE}/show/${sid}/tonight`, { waitUntil: "networkidle" });
+    const next = tb.page.locator("[data-ready-next]");
+    const asks = await next.waitFor({ timeout: 12000 }).then(() => next.innerText(), () => "nothing");
+    check(/your turn in the draft/i.test(asks), "Tonight: Your turn in the draft", asks);
+    await shot(tb.page, "05-tonight");
+    await next.click();
+    await tb.page.waitForURL(/\/draft\?game=/);
+    check(tb.page.url().includes(`/draft?game=${L.outlast}`), "its button goes to the room");
+    await page.goto(`${BASE}/show/${sid}/draft?game=${L.outlast}`, { waitUntil: "networkidle" });
     await page.locator('[data-seg="queue"]').click();
     check(/Taken by riley/.test(await page.locator(`[data-queue-row="${cid("Brady")}"]`).innerText()), "the queue: Brady, taken by riley");
     await page.locator(`[data-queue-row="${cid("Maggie")}"] [data-queue-draft]`).click();
@@ -242,7 +257,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check((await game("riley", "outlast")).clock?.nudged === true && (await act("alex", "outlast", { action: "nudge", n: 5 })).status === 409, "once a turn (a second nudge is refused)");
     await rp.locator('[data-clock] [data-pick-for]').click();
     await rp.locator(`[data-tile="${cid("Ori")}"]`).click();
-    await rp.locator("[data-draft-go]").click();
+    await rp.locator("[data-sheet-draft]").click();
     check(await toast(rp, "Ori drafted for sam"), "riley picks Ori for sam");
     await act("alex", "outlast", { action: "settings", timer: 0 });
 
@@ -291,7 +306,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check((await act("sam", "lineup", { action: "lock", playerId: seat(lu, "sam"), castawayIds: [lid("Brady")] })).status === 400, "the wrong number of picks is refused");
     await page.reload({ waitUntil: "networkidle" });
     await page.locator("[data-my-team]").waitFor();
-    for (const n of ["Aaliyah", "Jelly", "Carter", "Ori"]) await page.locator(`[data-tile="${lid(n)}"]`).click();
+    const add = async (names) => {
+      for (const n of names) {
+        await page.locator(`[data-tile="${lid(n)}"]`).click();
+        await page.locator("[data-sheet-pick]").click();
+        await page.locator("[data-sheet-pick]").waitFor({ state: "hidden" });
+      }
+    };
+    await add(["Aaliyah", "Jelly", "Carter", "Ori"]);
     await shot(page, "08-blind-picking");
     await page.locator("[data-lock]").click();
     check(await toast(page, "Locked in"), "alex locks in");
@@ -299,7 +321,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await page.locator('[data-pick-for]').click();
     await page.locator("[data-for-bar]").waitFor();
     check((await page.locator("[data-slot]").count()) === 0, "picking for sam starts empty (nothing of theirs is read)");
-    for (const n of ["Eric", "Maggie", "Ori", "Sharonda"]) await page.locator(`[data-tile="${lid(n)}"]`).click();
+    await add(["Eric", "Maggie", "Ori", "Sharonda"]);
     await page.locator("[data-lock]").click();
     check(await page.locator("[data-blind-reveal]").waitFor({ timeout: 12000 }).then(() => true, () => false), "Lock in for sam: everyone's in, the teams turn over");
     await shot(page, "09-blind-reveal");
@@ -354,6 +376,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check(pageErrors.length === 0, "no page errors", pageErrors.slice(0, 3).join(" | "));
   } catch (e) {
     console.error(e);
+    await look().catch(() => {});
     failures++;
   } finally {
     for (const c of closers.reverse()) await c().catch(() => {});

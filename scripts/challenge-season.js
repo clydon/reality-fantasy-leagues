@@ -83,17 +83,21 @@ async function played(f, key, ps, read, make, sources) {
   f.episodes = f.episodes.filter((e) => e.recap && !off.has(e.n)).map((e) => ({ ...e, readers: [] }));
   // By the names the file uses: nobody's is in quotes there.
   const named = (x) => ({ ...x, name: Season.fullOf(x.name) });
-  const mine = { ...read, cast: read.cast.map(named), facts: read.facts.map(named), days: Season.daysOf(ps, read.cast).map((d) => ({ ...d, people: d.people.map(Season.fullOf) })) };
+  const mine = { ...read, cast: read.cast.map(named), facts: read.facts.map(named), days: (read.days ?? Season.daysOf(ps, read.cast)).map((d) => ({ ...d, people: d.people.map(Season.fullOf), ...(d.mvp ? { mvp: Season.fullOf(d.mvp) } : {}) })) };
   const answers = await make.readAnswers(
     f,
     (n, asked) => {
       const e = f.season.episodes.find((x) => x.number === n);
       const got = Rules.answersFor(key, mine, nights, n, asked, blocks);
+      // Somebody who came in partway is in it from the episode they arrive in, and named there as new (server/library/make.ts asks it so).
+      const comes = new Map(mine.cast.filter((c) => c.since).map((c) => [c.name, nights.to.get(c.since) ?? c.since]));
+      for (const [who, from] of comes) if (n < from) for (const x of [got.people, got.unsure]) delete x[who];
+      const fresh = mine.cast.filter((c) => comes.get(c.name) === n);
       const one = {
         episode: n,
         title: e ? e.name : null,
         airDate: e ? e.airdate : null,
-        top: { summary: got.covered ? "Read by program from the sources named here." : "Nothing of the game is on either page for this one." },
+        top: { summary: got.covered ? "Read by program from the sources named here." : "Nothing of the game is on either page for this one.", ...(fresh.length ? { formatState: { playedAs: "teams", phase: null, groups: null, alone: [], newcomers: fresh.map((c) => ({ name: c.name, replaces: c.replaces ? Season.fullOf(c.replaces) : null, group: c.side })), wentHomeAs: "nobody", changes: [] } } : {}) },
         people: Object.fromEntries(Object.entries(got.people).map(([k, v]) => [k, { ...v, sources, confidence: "high" }])),
         unsure: got.unsure,
         sources,
@@ -148,7 +152,7 @@ function writeUpsQuestion(file, recaps) {
 
 async function build(file, key, { make, photo }) {
   const ps = await pages(key);
-  const read = Season.factsOf(ps);
+  const read = Rules.SEASONS[key]?.missions ? Season.missionsOf(ps) : Season.factsOf(ps);
   if (!read.facts.length) throw new Error(`No chart on either page for ${key}: it wants a reader (docs/SURVEY-challenge.md)`);
   // Everybody's been on the men's list or the women's of some season's page.
   const all = [];

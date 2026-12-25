@@ -36,7 +36,7 @@ export const PAGE_READS: Readonly<Record<string, number>> = {
   results: 1,
   "couch-moments": 1,
   "show-change": 1,
-  how: 1,
+  how: 2,
   aired: 1,
   calls: 1,
   bingo: 1,

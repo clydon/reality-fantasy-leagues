@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ChevronRight, X } from "lucide-react";
-import { epName } from "@/lib/game/show-words";
+import { epName, unbroken } from "@/lib/game/show-words";
 import { lockTime } from "../clock";
 import { likesApi, useAfterCouch, useLikes, useSeasonWaivers, waivers, type Like, type WaiverWeek } from "../data";
 import { NavLink, useNav } from "../nav";
@@ -116,9 +116,9 @@ export function IfYouLike({ show, className = "px-4 pt-2", swapsOnly = false }: 
     <>
       <span className="type-small min-w-0 text-pretty text-muted-foreground">
         {one ? "If you like: " : `${items.length} if you like: `}
-        <b className="font-semibold text-foreground">{one ? one.what : listed(items.map((x) => x.short))}</b>
+        <b className="font-semibold text-foreground">{unbroken(one ? one.what : listed(items.map((x) => x.short)))}</b>
         {/* (Its game's in the words already.) */}
-        {one && [...(one.key === "swap" ? one.line.slice(1) : one.line)].filter(Boolean).map((x) => ` · ${x}`)}
+        {one && [...(one.key === "swap" ? one.line.slice(1) : one.line)].filter(Boolean).map((x) => unbroken(` · ${x}`))}
       </span>
       <ChevronRight className="ml-1 size-4 flex-none text-muted-foreground" aria-hidden />
     </>

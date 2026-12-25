@@ -22,6 +22,7 @@ const { resultsData } = require('../explorer/publish.cjs');
 const root = path.resolve(__dirname, '../../..');
 const G = require(path.join(root, 'src/lib/game/start-gallery/index.js'));
 const Formats = require(path.join(root, 'src/lib/game/formats'));
+const { isReturn } = require(path.join(root, 'src/lib/game/stints.js'));
 
 const HOUR = 3600000;
 /** The preview's couch: made-up people (the zt fixture couch's names), Alex first: Alex runs the game and is the viewer. */
@@ -121,7 +122,8 @@ function realFacts(season, participants, known) {
     const scoringEvents = rows.filter((x) => x.kind === 'event' && known.has(x.type))
       .filter((x) => { const k = x.type + '|' + x.name; if (seen.has(k)) return false; seen.add(k); return true; })
       .map((x) => ({ id: momentId(n, x.type, x.name), type: x.type, castawayId: id(x.name) }));
-    facts.push({ id: 'fact-show-event-' + n, eventId: 'show-event-' + n, contextId: 'show', source: 'real-season', data: { events, scoringEvents, ...(events.length ? {} : { noExit: true }) } });
+    const returns = [...new Set(rows.filter((x) => x.kind === 'event' && isReturn(x.type)).map((x) => id(x.name)))];
+    facts.push({ id: 'fact-show-event-' + n, eventId: 'show-event-' + n, contextId: 'show', source: 'real-season', data: { events, scoringEvents, ...(returns.length ? { returns } : {}), ...(events.length ? {} : { noExit: true }) } });
   }
   return facts;
 }
@@ -129,7 +131,15 @@ function realFacts(season, participants, known) {
 /** Episodes after the mark and before the game starts, made up (someone goes home each, the moments at the season's rates). */
 function madeUpBefore(season, participants, facts, known, seed) {
   const rates = ratesOf(season), out = [], way = exitOf(season), safe = safeOf(season);
-  const gone = new Set(facts.flatMap((f) => (f.data.events || []).map((o) => o.castawayId)));
+  const gone = new Set();
+  for (const f of facts) {
+    const [out, back] = [(f.data.events || []).map((o) => o.castawayId), f.data.returns || []];
+    // Back before the night's exits for somebody out going into it, after them for somebody who went in it.
+    const first = back.filter((x) => gone.has(x));
+    first.forEach((x) => gone.delete(x));
+    out.forEach((x) => gone.add(x));
+    back.filter((x) => !first.includes(x)).forEach((x) => gone.delete(x));
+  }
   for (let n = season.mark + 1; n < season.from; n++) {
     const still = participants.map((p) => p.id).filter((x) => !gone.has(x));
     const who = still.slice().sort((a, b) => roll(seed, n, 'out', a) - roll(seed, n, 'out', b))[0];

@@ -77,7 +77,7 @@ import type { SeasonPolls } from "@/lib/server/polls";
 import type { EpisodeBingo } from "@/lib/server/bingo";
 import type { Like } from "@/lib/server/likes";
 import type { TriviaCard, TriviaRound } from "@/lib/server/trivia";
-import type { OnNow, Reaction, SessionWrite, TogetherAnswer, WatchCard, WatchRead } from "@/lib/server/watch-along";
+import type { OnNow, SessionWrite, TogetherAnswer, WatchCard, WatchRead } from "@/lib/server/watch-along";
 import type { ScoreIt } from "@/lib/server/score-it";
 import type { EveryStat } from "@/lib/stats/every";
 import type { ResultsRecord } from "@/lib/server/episode-record";
@@ -389,7 +389,7 @@ export interface Space extends SeasonHeader {
 
 /** One read on its own: its route's answer, or its error (with `status`). */
 async function getOne<T>(path: string): Promise<T> {
-  const res = await fetch(path);
+  const res = await ask(path);
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     throw Object.assign(new Error(body.error || `Request failed (${res.status})`), { status: res.status });
@@ -428,7 +428,7 @@ function sendTogether() {
   if (paths.length === 1) return void alone(paths[0]);
   for (let i = 0; i < paths.length; i += MAX_SCREEN_PARTS) {
     const chunk = paths.slice(i, i + MAX_SCREEN_PARTS);
-    fetch(`/api/screen?${chunk.map((p) => `p=${encodeURIComponent(p)}`).join("&")}`)
+    ask(`/api/screen?${chunk.map((p) => `p=${encodeURIComponent(p)}`).join("&")}`)
       .then(async (res) => {
         if (!res.ok) {
           if (res.status === 404) screenCalls = false;
@@ -926,12 +926,30 @@ export function roomEarlier(league: string, couchId: string, before: Pick<RoomLi
 /** A thread a message goes to: the game, its start and its words for the push. */
 export type RoomThread = { event: string; eventAt: string | null; eventName: string; moment?: number | null };
 
+/** What's been said on a game here and isn't in the room yet. */
+export const roomUnsent = (all: Errand[], league: string, couchId: string | null, event: string) => all.filter((e) => e.kind === "say" && e.note.place === `room:${league}|${couchId}|${event}`);
+
 /** What you can do in a league's room; each refreshes it (the badge, for a read). The show chat's sheet takes these. */
 export function useRoomActions(league: string, couchId: string | null) {
   const client = useQueryClient();
   const refresh = () => client.invalidateQueries({ queryKey: ["new-design", "room", league, couchId] });
   const at = (id: string, rest = "") => roomUrl(league, couchId as string, `/${encodeURIComponent(id)}${rest}`);
   return {
+    /** Said on a game while you watch: kept till it's answered (src/new/outbox.ts), and in the room as it's in. */
+    say(text: string, thread: RoomThread) {
+      const { done } = outbox.put({
+        kind: "say",
+        url: roomUrl(league, couchId as string),
+        body: { text, event: thread.event, eventAt: thread.eventAt, eventName: thread.eventName, ...(thread.moment != null ? { moment: thread.moment } : {}) },
+        note: { place: `room:${league}|${couchId}|${thread.event}` },
+      });
+      return done.then((r) => {
+        const line = r.message as RoomLine | undefined;
+        if (line) afterSaying<RoomChat>(client, ["new-design", "room", league, couchId, null], (d) => ({ ...d, messages: [...d.messages.filter((m) => m.id !== line.id), line] }));
+        void refresh();
+        return line ?? null;
+      });
+    },
     async post(text: string, gif?: GifHit, thread?: RoomThread | null) {
       const body = {
         ...(gif ? { gif: { id: gif.id, url: gif.url, w: gif.w, h: gif.h, title: gif.title } } : { text }),
@@ -1178,7 +1196,7 @@ export function useHowItWorks(seasonId: string, couchId: string | null, enabled 
 // ---- the moves' writes: the answer is only { ok } (api-route.ts `saved`), so what changed is read again after ----
 
 async function send(path: string, method: "PUT" | "POST" | "PATCH" | "DELETE", body?: unknown) {
-  const res = await fetch(path, {
+  const res = await ask(path, {
     method,
     headers: body === undefined ? undefined : { "content-type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -1218,6 +1236,8 @@ export const moves = {
  *  season (/api/seasons/[seasonId]/lock-in; strip-night.ts useLockIn). `undo` takes it back for a moment only (the toast's). */
 export const lockIn = {
   start: (seasonId: string, n: number) => send(`/api/seasons/${encodeURIComponent(seasonId)}/lock-in`, "POST", { episode: n }),
+  /** As the episode starts: kept till it's in (src/new/outbox.ts), so a dead zone just then doesn't leave your picks open all night. */
+  keep: (seasonId: string, n: number) => outbox.put({ kind: "lock", slot: `lock:${seasonId}:${n}`, url: `/api/seasons/${encodeURIComponent(seasonId)}/lock-in`, body: { episode: n } }).done,
   undo: (seasonId: string, n: number) => send(`/api/seasons/${encodeURIComponent(seasonId)}/lock-in`, "DELETE", { episode: n }),
 };
 
@@ -1246,7 +1266,7 @@ export const refusal = (e: unknown): string | null => {
 };
 
 async function post<T>(url: string, body?: unknown): Promise<T> {
-  const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body ?? {}) });
+  const res = await ask(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body ?? {}) });
   const out = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(new Error(out.error || `Couldn't save (${res.status})`), { status: res.status });
   return out as T;
@@ -1421,7 +1441,7 @@ export function useSayOnEpisode(seasonId: string, couchId: string | null, episod
       return line;
     },
     async unsay(id: string) {
-      await watchApi.unsay(seasonId, episode, id);
+      await watchApi.unsay(seasonId, episode, id).done;
       change((lines) => lines.filter((l) => l.id !== id).map((l) => (l.answers === id ? { ...l, answers: null } : l)));
       others();
     },
@@ -1637,7 +1657,7 @@ export const useMembers = (seasonId: string, couchId: string | null, enabled = t
 /** `keepalive`: the write outlives the page (a reload, the app swiped away), for an answer the screen shows before it's saved
  *  (BACKLOG 111: Not yet said, then the app closed at once). Only for small bodies: the browser caps keepalive at 64 KB. */
 async function sendJson<T>(url: string, method: "PUT" | "PATCH" | "POST", body: unknown, opts?: { keepalive?: boolean }): Promise<T> {
-  const res = await fetch(url, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body), keepalive: opts?.keepalive });
+  const res = await ask(url, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body), keepalive: opts?.keepalive });
   const out = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(new Error(out.error || `Couldn't save (${res.status})`), { status: res.status });
   return out as T;
@@ -2593,6 +2613,8 @@ export function usePlanOptions(seasonId: string | null, couchId: string | null, 
 export const plansApi = {
   plan: (seasonId: string, couchId: string, body: { episode: number; how: PlanHow; startsAt?: string; invite: string[]; now?: boolean }) =>
     post<PlanAnswerOut & { told: number }>(seasonUrl(seasonId, "/plans", { couch: couchId }), body),
+  /** I'm in on the live airing, or not any more: a quiet mark, told to nobody. */
+  mark: (seasonId: string, couchId: string, episode: number, on: boolean) => post<{ plan: WatchPlan | null; plans: WatchPlan[] }>(seasonUrl(seasonId, "/plans", { couch: couchId }), { episode, in: on }),
   answer: (planId: string, answer: "in" | "out") => post<PlanAnswerOut>(`/api/plans/${planId}`, { answer }),
   cancel: (planId: string, cancel: boolean) => post<PlanAnswerOut>(`/api/plans/${planId}`, { cancel }),
 };
@@ -2742,6 +2764,18 @@ export function useEpisodesCalls(seasonId: string | null, couchId: string | null
 }
 
 export const answersApi = {
+  /** The same on a call somebody made while you watch, in it with the same tap: kept till it's answered (src/new/outbox.ts). */
+  call: (couchId: string, seasonId: string, leagueId: string, episode: number | null, answers: Record<string, unknown>, at: number | undefined, join: boolean, o: { event?: string; had?: boolean; ago?: number } = {}) =>
+    outbox.put({
+      kind: "call",
+      slot: `call:${leagueId}`,
+      url: seasonUrl(seasonId, "/answers", { league: leagueId }),
+      body: { ...(episode ? { episode } : {}), answers, ...(at ? { at, ...(o.event && placeWaits(o.event) ? { stopped: true } : {}) } : { live: true }) },
+      first: [...(join ? [{ url: `/api/couches/${couchId}/games/${leagueId}`, body: { action: "join" } }] : []), ...(at && o.event ? placeFirst(o.event) : [])],
+      stands: !!o.had,
+      ago: o.ago,
+      note: { value: Object.values(answers)[0] ?? null },
+    }),
   /** Answer, change or take back (null) yours before each locks. */
   answer: (seasonId: string, leagueId: string, episode: number | null, answers: Record<string, unknown>, at?: number) =>
     post<GameQuestions>(seasonUrl(seasonId, "/answers", { league: leagueId }), { ...(episode ? { episode } : {}), answers, ...(at ? { at } : {}) }),
@@ -2881,12 +2915,14 @@ export function useEpisodeBingo(seasonId: string | null, couchId: string | null,
 }
 
 export const bingoApi = {
+  /** Kept till it's answered (src/new/outbox.ts): the square stays ticked with no signal. `done` is the card. */
   tick: (seasonId: string, couchId: string | null, episode: number, square: number, ticked: boolean) =>
-    post<EpisodeBingo>(seasonUrl(seasonId, `/bingo/${episode}`, couchQuery(couchId)), { square, ticked }),
+    outbox.put({ kind: "bingo", slot: `bingo:${seasonId}:${episode}:${couchId}:${square}`, url: seasonUrl(seasonId, `/bingo/${episode}`, couchQuery(couchId)), body: { square, ticked } }),
   /** A new card, until your first tick (at most two): the bingo bank's rerolls. */
   reroll: (seasonId: string, couchId: string | null, episode: number) => post<EpisodeBingo>(seasonUrl(seasonId, `/bingo/${episode}`, couchQuery(couchId)), { reroll: true }),
   /** Call BINGO on a line you've ticked all of (only a called line counts; the couch hears of it). */
-  call: (seasonId: string, couchId: string | null, episode: number, line: number) => post<EpisodeBingo>(seasonUrl(seasonId, `/bingo/${episode}`, couchQuery(couchId)), { call: line }),
+  call: (seasonId: string, couchId: string | null, episode: number, line: number) =>
+    outbox.put({ kind: "bingo", slot: `bingo:${seasonId}:${episode}:${couchId}:line${line}`, url: seasonUrl(seasonId, `/bingo/${episode}`, couchQuery(couchId)), body: { call: line } }),
   /** "This square's unfair": flag a square on your card (on: false takes it back). */
   flag: (seasonId: string, couchId: string | null, episode: number, square: string, on: boolean) =>
     post<EpisodeBingo>(seasonUrl(seasonId, `/bingo/${episode}`, couchQuery(couchId)), { flag: square, on }),
@@ -3022,13 +3058,10 @@ export const watchApi = {
       keepalive: true,
     }).catch(() => {});
   },
+  /** Kept till it's answered (src/new/outbox.ts), at the moment it was said; `done` is { reaction }. */
   say: (seasonId: string, couchId: string | null, episode: number, body: { at: number; kind: string; text?: string; gif?: Gif }) =>
-    post<{ reaction: Reaction }>(seasonUrl(seasonId, `/watch/${episode}`, couchQuery(couchId)), { ...body, at: Math.floor(body.at) }),
-  unsay: async (seasonId: string, episode: number, id: string) => {
-    const res = await fetch(`/api/seasons/${seasonId}/watch/${episode}/${encodeURIComponent(id)}`, { method: "DELETE" });
-    const out = await res.json().catch(() => ({}));
-    if (!res.ok) throw Object.assign(new Error(out.error || `Couldn't take it back (${res.status})`), { status: res.status });
-  },
+    outbox.put({ kind: "say", url: seasonUrl(seasonId, `/watch/${episode}`, couchQuery(couchId)), undo: `/api/seasons/${seasonId}/watch/${episode}/:key?sent=1`, body: { ...body, at: Math.floor(body.at) }, note: { place: `watch:${seasonId}:${episode}:${couchId}` } }),
+  unsay: (seasonId: string, episode: number, id: string) => outbox.put({ kind: "unsay", slot: `unsay:${id}`, method: "DELETE", url: `/api/seasons/${seasonId}/watch/${episode}/${encodeURIComponent(id)}` }),
   gifs: (q: string) => get<{ gifs: GifHit[] }>(`/api/gifs${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ""}`),
 };
 
@@ -3037,22 +3070,23 @@ export const scoreApi = {
   shapes: (seasonId: string, couchId: string | null, episode: number) => get<ScoreIt>(seasonUrl(seasonId, `/watch/${episode}/score-it`, couchQuery(couchId))),
   /** What locks when you start the episode: each of your games with a move for it, and what you've set (Round 2k). */
   locks: (seasonId: string, couchId: string | null, episode: number) => get<{ locks: LiveLock[] }>(seasonUrl(seasonId, `/watch/${episode}/locks`, couchQuery(couchId))),
+  /** Kept till it's answered, as the rest of these taps are (src/new/outbox.ts): `done` is { id, agreed }. */
   add: (seasonId: string, couchId: string | null, episode: number, body: ScoreAdd) =>
-    post<{ id: string; agreed: boolean }>(seasonUrl(seasonId, `/watch/${episode}/results`, couchQuery(couchId)), { ...body, at: Math.floor(body.at) }),
+    outbox.put({ kind: "score", url: seasonUrl(seasonId, `/watch/${episode}/results`, couchQuery(couchId)), undo: `/api/seasons/${seasonId}/watch/${episode}/results/:key?sent=1`, body: { ...body, at: Math.floor(body.at) } }),
   /** Score it by stage (docs/PLAN-watch-along-split.md W4): what's known of a stage's outcome (its entry) at your moment. */
   stage: (seasonId: string, couchId: string | null, episode: number, entry: string, at: number) =>
     get<StageRead>(seasonUrl(seasonId, `/watch/${episode}/results`, { ...couchQuery(couchId), entry, at: String(Math.floor(at)) })),
   /** A covered result's tap (W5): which part it's from, who marked it, when that part usually comes; never what it is. */
   covered: (seasonId: string, couchId: string | null, episode: number, id: string, at: number) =>
     get<CoveredRead>(seasonUrl(seasonId, `/watch/${episode}/results/${encodeURIComponent(id)}`, { ...couchQuery(couchId), at: String(Math.floor(at)) })),
-  /** Confirm a side of a split, open a covered one, or hide one for yourself. */
-  act: (seasonId: string, couchId: string | null, episode: number, id: string, body: { action: "confirm"; at: number } | { action: "reveal" | "hide" }) =>
-    post<{ ok: true }>(seasonUrl(seasonId, `/watch/${episode}/results/${encodeURIComponent(id)}`, couchQuery(couchId)), "at" in body ? { ...body, at: Math.floor(body.at) } : body),
-  takeBack: async (seasonId: string, couchId: string | null, episode: number, id: string) => {
-    const res = await fetch(seasonUrl(seasonId, `/watch/${episode}/results/${encodeURIComponent(id)}`, couchQuery(couchId)), { method: "DELETE" });
-    const out = await res.json().catch(() => ({}));
-    if (!res.ok) throw Object.assign(new Error(out.error || `Couldn't take it back (${res.status})`), { status: res.status });
-  },
+  /** Confirm a side of a split, or hide one for yourself. */
+  act: (seasonId: string, couchId: string | null, episode: number, id: string, body: { action: "confirm"; at: number } | { action: "hide" }) =>
+    outbox.put({ kind: "result", slot: `result:${id}`, url: seasonUrl(seasonId, `/watch/${episode}/results/${encodeURIComponent(id)}`, couchQuery(couchId)), body: "at" in body ? { ...body, at: Math.floor(body.at) } : body }),
+  /** Open a covered one: what it says is in the read after, so it's nothing without a signal. */
+  reveal: (seasonId: string, couchId: string | null, episode: number, id: string) =>
+    post<{ ok: true }>(seasonUrl(seasonId, `/watch/${episode}/results/${encodeURIComponent(id)}`, couchQuery(couchId)), { action: "reveal" }),
+  takeBack: (seasonId: string, couchId: string | null, episode: number, id: string) =>
+    outbox.put({ kind: "result", slot: `result:${id}`, method: "DELETE", url: seasonUrl(seasonId, `/watch/${episode}/results/${encodeURIComponent(id)}`, couchQuery(couchId)) }),
 };
 /** Show calls (docs/PLAN-show-calls.md; src/lib/server/show-calls.ts): what's offered at your point and the episode's calls, making
  *  one (with its 10 s Undo), answering, the couch's say, ending, carrying. */
@@ -3063,6 +3097,18 @@ export const showCallsApi = {
     post<{ id: string; undoUntil: number }>(seasonUrl(seasonId, `/watch/${episode}/calls`, couchQuery(couchId)), { ...body, at: Math.floor(body.at) }),
   act: (seasonId: string, couchId: string | null, episode: number, id: string, body: { answer: string | null; at?: number; before?: boolean } | { said: string; at: number } | { end: true } | { carry: true } | { uncarry: true } | { letGo: true }) =>
     post<{ ok: true; id?: string; undoUntil?: number }>(seasonUrl(seasonId, `/watch/${episode}/calls/${encodeURIComponent(id)}`, couchQuery(couchId)), "at" in body && typeof body.at === "number" ? { ...body, at: Math.floor(body.at) } : body),
+  /** Your answer while you watch, or what happened on the couch's own: kept till it's answered (src/new/outbox.ts). `stopped`: it's open where you are, and
+   *  the couch can't have heard where that is.
+   *  `had`: you'd one in already. */
+  tap: (seasonId: string, couchId: string | null, episode: number, id: string, body: { answer: string | null; at: number; stopped: boolean } | { said: string; at: number }, had = false) =>
+    outbox.put({
+      kind: "answer" in body ? "call" : "said",
+      slot: `${"answer" in body ? "call" : "said"}:${id}`,
+      url: seasonUrl(seasonId, `/watch/${episode}/calls/${encodeURIComponent(id)}`, couchQuery(couchId)),
+      body: { ...body, at: Math.floor(body.at) },
+      stands: had,
+      note: { value: "answer" in body ? body.answer : body.said },
+    }),
   /** Undo within 10 s; with `at` (your clock), delete one you made while it's open. */
   undo: async (seasonId: string, couchId: string | null, episode: number, id: string, at?: number) => {
     const res = await fetch(seasonUrl(seasonId, `/watch/${episode}/calls/${encodeURIComponent(id)}`, { ...couchQuery(couchId), ...(at == null ? {} : { at: String(Math.floor(at)) }) }), { method: "DELETE" });
@@ -3617,6 +3663,9 @@ export function useMakeLine(league: string | null, athlete: string | null, stat:
 export type { LoggedGame } from "@/lib/server/sports/player-log";
 import type { LoggedGame } from "@/lib/server/sports/player-log";
 import { markBotSeats } from "./ui/bot-seats";
+import type { Errand } from "@/lib/outbox";
+import { ask, outbox } from "./outbox";
+import { placeFirst, placeWaits } from "./sports/place";
 
 /** A sport's player's games in a season, newest first, up to where you may be told. */
 /** A sport's athlete's past seasons (sports/history.ts): the last three before this one, asked when their sheet opens. */
@@ -3973,19 +4022,41 @@ export function useMidCalls(couchId: string | null, league: string, event: strin
   });
 }
 const midKey = (couchId: string | null, league: string, event: string) => ["new-design", "midgame", couchId, league, event];
-/** Answer one; its call as it stands goes in the read at once. */
+export interface MidAnswer {
+  play: string;
+  at: number;
+  make: MakeAsk;
+  answer: string;
+  bet?: number | null;
+  moment?: number;
+  alone?: boolean;
+  /** Watching it live: when the call closed is the server's to say, not this phone's. */
+  live?: boolean;
+}
+/** Answer one, by way of what's kept till it's answered (src/new/outbox.ts): a tap in a dead zone, or just before the watch along's left, still
+ *  counts. Its call as it stands goes in the read as it's in. */
 export function useAnswerMidgame(couchId: string | null, league: string, event: string) {
   const client = useQueryClient();
   return useCallback(
-    async (body: { play: string; at: number; make: MakeAsk; answer: string; bet?: number | null; moment?: number; alone?: boolean }) => {
-      // keepalive: a tap just before the watch along's left still counts, and one never waits on a kept page (kept-reads.tsx): a break's short.
-      const { call } = await sendJson<{ call: MidCall }>(`/api/sports/midgame?couch=${couchId}`, "POST", { league, event, ...body }, { keepalive: true });
-      client.setQueryData<{ calls: MidCall[] }>(midKey(couchId, league, event), (was) => ({ calls: [...(was?.calls ?? []).filter((c) => c.id !== call.id), call].sort((a, b) => a.at - b.at) }));
-      return call;
+    (body: MidAnswer, o: { ago?: number; had?: boolean } = {}): { key: string; done: Promise<MidCall> } => {
+      const { key, done } = outbox.put({ kind: "mid", slot: `mid:${couchId}:${event}:${body.play}`, url: `/api/sports/midgame?couch=${couchId}`, body: { league, event, ...body, ...(!body.live && placeWaits(event) ? { stopped: true } : {}) }, first: body.live ? null : placeFirst(event), stands: !!o.had, ago: o.ago, note: { couchId, event, bet: body.bet ?? null } });
+      return {
+        key,
+        done: done.then((r) => {
+          const call = r.call as MidCall | undefined;
+          // (Another tab sent it: the next read has it.)
+          if (!call) throw new Error("");
+          client.setQueryData<{ calls: MidCall[] }>(midKey(couchId, league, event), (was) => ({ calls: [...(was?.calls ?? []).filter((c) => c.id !== call.id), call].sort((a, b) => a.at - b.at) }));
+          return call;
+        }),
+      };
     },
     [client, couchId, league, event]
   );
 }
+/** The answers to a game's calls that haven't been sent yet, newest last. */
+export const midWaiting = (waiting: Errand[], couchId: string | null, event: string): (MidAnswer & { key: string })[] =>
+  waiting.filter((e) => e.kind === "mid" && e.note.couchId === couchId && e.note.event === event).map((e) => ({ ...(e.body as unknown as MidAnswer), key: e.key }));
 
 type WhosWatching = { watching: import("@/lib/server/sports/watching").Watching[]; /** (Not in a read a phone kept from before.) */ in?: import("@/lib/server/sports/watching").Watching[] };
 /** You're watching it, or not after all; with `at`, when a game that hasn't started does, you're in for it. */

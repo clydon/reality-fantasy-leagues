@@ -10,6 +10,8 @@ import { showWords } from "@/lib/game/show-words";
 import { blocksAt } from "@/lib/game/formats/rulebook-patch.js";
 import { inForceEdits, knownPhaseStarts, lineage, rulebookForLeague, seasonRulebook, type Rulebook } from "@db/rulebooks.js";
 import { resolveFormat } from "@db/show-formats.js";
+import { toldAt } from "@/lib/game/formats/told.js";
+import { meansFor } from "@/lib/game/told-means";
 import type { SessionUser } from "./auth-helpers";
 import { fillPeople, pool, HttpError } from "./db";
 import { EVERYTHING, seenThrough } from "./guard";
@@ -23,11 +25,11 @@ import { copyState } from "@/lib/game/copy-state.js";
 // How it works for a season (docs/PLAN-new-design.md step 1; GET /api/seasons/[id]/how-it-works), for everyone,
 // playing or not: R1's view model (formats/rulebook-describe.js) on the rulebook the couch's games here play by, else
 // the season's own, else its show's format. Spoiler-safe through guard.ts: `seen` is the reader's mark, so a phase
-// they haven't reached shows only its condition and a later update is counted, never told; the format a game plays
+// they haven't reached shows only its condition and a later update isn't there at all, nor counted (docs/SHOW-GAPS.md row 26); the format a game plays
 // by is read from their own copy of the league (GhostLogic.viewFor), which leaves out a rule change from an episode
 // they haven't seen. "Who's playing" is the season's faces, in the groups they started in. A rulebook the desk edited
-// (step 6b part 2) reads as it stood at the reader's episode: a change from a later one is only counted on the timeline,
-// and what it added (a new twist) isn't on the page yet.
+// (step 6b part 2) reads as it stood at the reader's episode: a change from a later one, and
+// what it added (a new twist), isn't on the page yet, and nothing says there's one to come.
 
 export interface HowItWorksPage {
   how: HowItWorks;
@@ -86,12 +88,12 @@ export async function seasonHowItWorks(user: SessionUser, seasonId: string, couc
     // A game over a span (docs/PLAN-sports-data.md step 6) says where it ends too.
     const end = StateLogic.endEpisode(state);
     if (end !== null) updates.push({ episode: end, kind: "end", detail: "Nothing after it scores." });
-    // Every change the game adopted, from the full state: one from an episode they haven't seen is only counted.
+    // Every change the game adopted, from the full state: one from an episode they haven't seen isn't told, nor counted.
     for (const c of state.settings.adoptedRuleChanges ?? []) updates.push({ episode: c.effectiveEpisode, kind: "showChanged", detail: c.summary ?? "" });
   } else {
     row = await seasonRulebook(shared, seasonId);
     const { rows } = await pool.query("SELECT s.format FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1", [seasonId]);
-    format = row?.compiled ? formatForRulebook(row.compiled, row.reader) : await resolveFormat(pool, rows[0]?.format ?? null);
+    format = row?.compiled ? formatForRulebook(toldAt(row.compiled, seen), row.reader) : await resolveFormat(pool, rows[0]?.format ?? null);
     // The season's cast without groups: a season's tribes can be held back until an episode shows them.
     cast = (await seasonCastRows(seasonId)).map((c) => ({ name: c.name, photo: publicMediaSrc(c.photoUrl), colour: null }));
     updates.push({ episode: 1, kind: "start", detail: `Plays by the ${format.name.replace(/^The /, "")} rulebook.` });
@@ -105,9 +107,17 @@ export async function seasonHowItWorks(user: SessionUser, seasonId: string, couc
     row ? lineage(shared, row.id) : null,
     row?.provenance?.from === "made" ? pool.query(`SELECT COALESCE(username, name) AS who FROM "user" WHERE id = $1`, [row.createdBy]).then((r) => r.rows) : [],
   ]);
-  for (const e of edits) updates.push({ episode: e.fromEpisode, kind: "showChanged", detail: e.summary ?? "" });
+  for (const e of edits)
+    updates.push({
+      episode: e.fromEpisode,
+      kind: "showChanged",
+      detail: e.summary ?? "",
+      // What it means for the game this page is about, and that it's news to anybody further back.
+      ...((note) => (note ? { note } : {}))(game && state && (seen === EVERYTHING || e.fromEpisode <= seen) ? meansFor(state, game.name, row!.compiled, e) : null),
+    });
   const book = row?.blocks && plays ? { blocks: blocksAt(row.blocks, edits, mark ?? Infinity), aliases: row.aliases } : rulebookFor(format.id, format.data);
-  const phaseStarts = row && Object.keys(row.phaseStarts || {}).length ? row.phaseStarts : await knownPhaseStarts(pool, seasonId, book.blocks);
+  const known = new Set((book.blocks.season?.phases ?? []).map((p) => p.id));
+  const phaseStarts = row && Object.keys(row.phaseStarts || {}).length ? Object.fromEntries(Object.entries(row.phaseStarts).filter(([id]) => known.has(id))) : await knownPhaseStarts(pool, seasonId, book.blocks);
   // A rulebook someone made with Make it a game (step 10 part 2a) says so, and that it's new until another couch checks it
   // (step 10 part 3: Looks right to us), unless the desk made it or took it over.
   let made: string | null = null;

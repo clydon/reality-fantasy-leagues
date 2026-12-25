@@ -78,7 +78,7 @@ Looked at on a copy with a dozen Survivor seasons in, at 390: Add a show, the se
 | A, the seasons | 44 of 50 whole and passing: all but 7, 22, 23, 27, 38 and 40, which wait for `returns`. Eleven looked at on a phone, one played as a game |
 | A2, Australia | ten pass: 1, 3, 4, 5, 7, 9 to 13. 2, 6, 8 and 14 wait for `returns` |
 | B, the survey | done: [SURVEY-challenge.md](SURVEY-challenge.md) |
-| B, the seasons | 18 whole and passing: 5 to 15, 18, 19, 20, 22, 23, 34, All Stars 5. The rest wait for `every-show` (shape) or `returns`; 1 to 4 want a reader |
+| B, the seasons | 21 whole and passing: 2 to 15, 18, 19, 20, 22, 23, 34, All Stars 5. The rest wait for `every-show` (shape) or `returns`. 1 is five people who win or lose every mission together: nothing to pick between, so it isn't made |
 | C | looked at on a phone: Add a show lists a row a season and eight at most. The idea, one row a show, is drawn over the real screen and with the user |
 
 ## What bites

@@ -425,7 +425,7 @@ async function newcomer(pool, who, approved = true) {
       await sheet(page).locator("[data-add-input]").fill("zt old");
       await sheet(page).locator("[data-hit-kind]").first().waitFor();
       const old = await sheet(page).locator("[data-hit]").evaluateAll((els) => els.map((e) => `${e.getAttribute("data-hit")}:${e.getAttribute("data-hit-kind")}`));
-      check(old.join() === "ZT Old Show 2:season", "casey's ended talk show is here (so its listing isn't shown twice)", old.join());
+      check(old.join() === "ZT Old Show:season", "casey's ended talk show is here (so its listing isn't shown twice)", old.join());
       await sheet(page).locator("[data-add-input]").fill("ZT Brand Spanking");
       await sheet(page).locator("[data-add-new]").waitFor();
       check((await sheet(page).locator("[data-hit]").count()) === 0, "nothing called that, here or in the listings");
@@ -558,10 +558,10 @@ async function newcomer(pool, who, approved = true) {
       await p.locator("[data-search-shows]").waitFor({ timeout: 30_000 });
       await p.locator("[data-search-shows]").click();
       await sheet(p).locator("[data-search-input]").fill("zt drop");
-      await sheet(p).locator("[data-hit='ZT Drop Show 1']").waitFor();
+      await sheet(p).locator("[data-hit-season='ZT Drop Show 1']").waitFor();
       check((await sheet(p).locator("[data-hit-kind='listing']").count()) === 0, "first run's search finds sam's drop here (every show now, not only curated)");
       await sheet(p).locator("[data-search-input]").fill("zt late");
-      await sheet(p).locator("[data-hit='ZT Late Bloomer 1']").waitFor();
+      await sheet(p).locator("[data-hit-season='ZT Late Bloomer 1']").waitFor();
       tv.shows.push({ show: { ...tv.shows[0].show, id: 990007, name: "ZT Kim's Find", image: null, url: "https://www.tvmaze.com/shows/990007" }, seasons: tv.shows[0].seasons });
       await sheet(p).locator("[data-search-input]").fill("zt kim");
       await sheet(p).locator("[data-hit=\"ZT Kim's Find\"]").waitFor({ timeout: 15000 });

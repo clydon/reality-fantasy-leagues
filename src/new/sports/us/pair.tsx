@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useCouchRound } from "../../data";
+import { leaveFrom } from "../../couch/us/leave-from";
 import { PairGroup, PairSeason, YouAndThem, type PairTurn } from "../../couch/us/you-and-them";
 import { Steps } from "../../couch/us/steps";
 import { Btn } from "../../ui/parts";
@@ -17,12 +18,6 @@ import { GameWords, Said, useTeamsSaid } from "./round-parts";
 
 /** The page's own keys in the address (usePushedPage `owns` them): who, which round, the game you left from, and the page it was opened from. */
 export const PAIR_KEYS = ["who", "round", "at", "from"];
-/** Kept in this entry of the history before you leave it, so Back finds the week and the game you were on. */
-export const leaveFrom = (keys: Record<string, string>) => {
-  const url = new URL(window.location.href);
-  for (const [k, v] of Object.entries(keys)) url.searchParams.set(k, v);
-  window.history.replaceState(window.history.state, "", url);
-};
 
 export function PairPage({ league, couchId, t, open, onClose }: { league: string; couchId: string; t: CouchTable | null; open: boolean; onClose: () => void }) {
   const params = useSearchParams();

@@ -9,7 +9,7 @@ import { BEHIND_EVERY_MS, EVERY_MS, LiveGame } from "@/lib/sports/live";
 import { liveNflClock, nflSeconds } from "@/lib/sports/nfl-clock";
 import { estimateNbaClock, nbaSeconds } from "@/lib/sports/nba-clock";
 import { type GameState, type Play, type Stats } from "@/lib/sports/sport";
-import { useOnGame, useYourTeams, readReddit, useCouchGames, useGameQuestions, useGamesQuestions, redditWindow, useCurrentCouch, useHome, useLeagueRoom, useMySportsGames, useRedditGame, useRedditAdded, useRoomActions, useGamesAt, useSeasonsGames, useSetRecording, useSportsRecordings } from "../data";
+import { useOnGame, useYourTeams, readReddit, useCouchGames, useGameQuestions, useGamesQuestions, redditWindow, useCurrentCouch, useHome, useLeagueRoom, roomUnsent, useMySportsGames, useRedditGame, useRedditAdded, useRoomActions, useGamesAt, useSeasonsGames, useSetRecording, useSportsRecordings } from "../data";
 import type { RedditComment } from "@/lib/server/reddit";
 import type { MatchupCouchGame, RedditPlace, RoomChat, ThreadInUse } from "../data";
 import { useNav } from "../nav";
@@ -60,6 +60,7 @@ import { noteSeen, showScore, useHideSportsKnown, useNow, useScoreWaits, useShow
 import { LiveTabs, WatchStats } from "./watch-stats";
 import { EndStrip, Stage } from "./end-strip";
 import { useMe } from "../session";
+import { outbox, useOutbox } from "../outbox";
 import { GameChips, YoursPanel, type ShelfDoor } from "../show/watch-overview";
 import { useMatchupModel } from "./matchup/model";
 import { sideAhead, tableAtMoment } from "@/lib/sports/moment-table";
@@ -230,6 +231,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
   // default) or open; kept per person on this phone for sports. A door (the bar's Plays and Stats, the row's door, a call) widens it
   // for one look.
   const sp = useStops("sport", useMe().id ?? null);
+  const { lost } = useOutbox();
   const widen = sp.widen;
   // The overview: your games and calls on this matchup (the matchup screen's model), the chosen chip kept per game on this phone; the
   // pinned overview and its row, measured for the stops; the part a door opened.
@@ -826,9 +828,10 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
           {/* A long start ("PUCK DROP 2:00 PM", "FIRST PITCH 7:05 PM") breaks before its time rather than run under the home team's mark (the NHL live test). */}
           <b data-sport-where className="type-caption block text-balance text-[17px] leading-tight">{where}</b>
           <small data-sport-clock={clock?.mode ?? "none"} className="flex items-center justify-end gap-1.5 whitespace-nowrap text-detail text-muted-foreground">
-            {clock?.mode === "live" && !atEnd && started && <RefreshDot dot="bg-live" ring="text-live" askedAt={game.askedAt} nextAt={game.nextAt} />}
+            {clock?.mode === "live" && !atEnd && started && !lost && <RefreshDot dot="bg-live" ring="text-live" askedAt={game.askedAt} nextAt={game.nextAt} />}
             {clock?.mode === "synced" && !atEnd && <RefreshDot dot={clock.running ? "bg-good" : "bg-muted-foreground"} ring={clock.running ? "text-good" : "text-muted-foreground"} askedAt={game.askedAt} nextAt={game.nextAt} />}
-            {stateWord}
+            {/* With no signal it isn't live: the time of the last play stays, and nothing's said twice (the talk's edge has it). */}
+            {lost && clock?.mode === "live" && !atEnd && started ? "\u00a0" : stateWord}
           </small>
         </div>
         <button type="button" data-sport-sync aria-label="Where you are in the game" onClick={() => setSync(true)} disabled={!started} className="grid size-11 place-items-center rounded-full outline-1 -outline-offset-1 outline-border disabled:opacity-40">
@@ -1828,7 +1831,7 @@ function CallsList({ answers, league }: { answers: Answer[]; league: string }) {
               <span className="truncate">{a.person?.name ?? a.label}</span>
               {a.person?.number && <span className="type-num text-detail font-normal text-muted-foreground">#{a.person.number}</span>}
             </span>
-            <span className="truncate text-detail tabular-nums text-muted-foreground">{[a.about, a.second].filter(Boolean).join(" · ")}</span>
+            <span className="truncate text-detail tabular-nums text-muted-foreground">{[a.about, a.second, a.late].filter(Boolean).join(" · ")}</span>
             {a.toward && (
               <span aria-hidden data-call-toward className="relative mt-1.5 block h-1 overflow-hidden rounded-full bg-secondary">
                 <span className={`absolute inset-y-0 left-0 rounded-full ${a.state === "right" ? "bg-good" : "bg-foreground"}`} style={{ width: `${a.toward.under ? Math.max(0, ((a.toward.line - a.toward.now) / a.toward.line) * 100) : Math.min(100, (a.toward.now / a.toward.line) * 100)}%` }} />
@@ -1976,7 +1979,8 @@ function LiveChat(p: {
   const off = amount === "off";
   const follows = useYourTeams().data;
   const [draft, setDraft] = useState("");
-  const [busy, setBusy] = useState(false);
+  const { all: unsent, waiting } = useOutbox();
+  const you = useMe();
   const came = useRedditPacer({ pool: !p.reddit || off || p.paused ? NO_COMMENTS : p.reddit.comments, live: p.live, moment: p.momentAt, delay: redditDelay(p.live), catchUp: REDDIT_BACK });
   // One that came while you were live is out of sight once you've set your place earlier in the game, a minute short of there.
   const end = p.live ? Infinity : p.moment - redditDelay(false) + 1000;
@@ -1994,7 +1998,7 @@ function LiveChat(p: {
     // Said further on in the game than you are: it waits for your moment. Yours too, as on a show (a moment's grace, for one just sent): what
     // you said live, before going back, sat after everything here and Reddit was folded away behind it.
     if (!p.live && at > p.moment + (mine ? 2000 : 0)) continue;
-    const line = { key: `c:${m.id}`, place: at, when: p.stamp(at) ?? "Pre", fresh: Date.parse(m.at) > openedAt };
+    const line = { key: `c:${m.id}`, place: at, when: p.stamp(at) ?? "Pre", fresh: Date.parse(m.at) > openedAt && !outbox.justBack() };
     lines.push(
       m.call
         ? {
@@ -2009,6 +2013,13 @@ function LiveChat(p: {
         : { ...line, person: { id: m.userId ?? m.id, name: m.name, mine, body: m.text } }
     );
   }
+  // Yours still on their way: there as you send them, and "Waiting to send" with no signal.
+  for (const e of roomUnsent(unsent, p.league, p.couchId, p.event)) {
+    const said = e.body as { text: string; moment?: number };
+    const at = said.moment ?? e.tapped;
+    if (lines.some((l) => l.person?.mine && l.person.body === said.text && l.place >= at - 2000)) continue;
+    lines.push({ key: `say:${e.key}`, place: at, when: waiting.some((w) => w.key === e.key) ? "Waiting to send" : (p.stamp(at) ?? "Pre"), fresh: true, person: { id: you.id, name: you.name, mine: true, body: said.text } });
+  }
   lines.sort((a, b) => a.place - b.place);
   // Whose thread a comment's from: its team's colour, and your own team's a little ahead.
   const tints = Object.fromEntries(p.sides.flatMap((x) => ((s) => (s ? [[s.toLowerCase(), x.color]] : []))(subredditOf(p.league, x.abbr))));
@@ -2020,21 +2031,19 @@ function LiveChat(p: {
   const sp = p.overview.stops;
   const settle = useShelfLayout({ top: p.overview.top, pane: talkPane, over: p.overview.over, panel: p.overview.panel, stop: sp.stop, nonce: sp.nonce, pad: 6, on: true });
 
-  const send = async () => {
+  const send = () => {
     const t = draft.trim();
-    if (!t || busy || !p.couchId) return;
-    setBusy(true);
-    try {
-      const line = await act.post(t, undefined, { event: p.event, eventAt: p.eventAt, eventName: p.name, moment: !p.live && Number.isFinite(p.moment) ? Math.round(p.moment) : null });
-      if (!p.live && Number.isFinite(p.moment)) saidAtMoment.set(line.id, p.moment);
-      setDraft("");
-    } catch (e) {
-      // Kept in the box to send again, and said (it failed without a word: round 19).
-      const msg = (e as Error).message;
-      toast.quiet(/fetch|network|failed/i.test(msg) || !msg ? "Didn't send. Try again." : msg);
-    } finally {
-      setBusy(false);
-    }
+    if (!t || !p.couchId) return;
+    const moment = !p.live && Number.isFinite(p.moment) ? Math.round(p.moment) : null;
+    setDraft("");
+    act.say(t, { event: p.event, eventAt: p.eventAt, eventName: p.name, moment }).then(
+      (line) => void (line && moment != null && saidAtMoment.set(line.id, moment)),
+      (e: Error) => {
+        // Back in the box to send again, and said (it failed without a word: round 19).
+        setDraft((d) => d || t);
+        toast.quiet(e.message || "Didn't send. Try again.");
+      }
+    );
   };
 
   return (
@@ -2078,7 +2087,7 @@ function LiveChat(p: {
           mine: yourTeam ? subredditOf(p.league, yourTeam.abbreviation) : null,
         }}
         onPanel={p.mid.setPanel}
-        left={<Here here={inHere} alone={!p.couchId || !room ? null : lines.some((l) => l.person && !l.person.mine) ? "Just you now" : "Just you so far"} />}
+        left={<Here on="game" missed={p.mid.missed} here={inHere} alone={!p.couchId || !room ? null : lines.some((l) => l.person && !l.person.mine) ? "Just you now" : "Just you so far"} />}
         finder={{
           subs: p.reddit?.subs ?? [],
           at: p.eventAt ? Date.parse(p.eventAt) : null,
@@ -2121,7 +2130,7 @@ function LiveChat(p: {
         <button type="button" hidden={!!draft.trim()} data-live-calls data-make-door={p.event} aria-label="Make a game on this" onClick={() => openMakeGame({ league: p.league, event: p.event })} className="nd-press grid size-11 place-items-center rounded-full bg-card text-foreground">
           <Gamepad2 className="size-[22px]" aria-hidden />
         </button>
-        <button type="submit" hidden={!draft.trim()} data-sport-chat-send aria-label="Send" disabled={!draft.trim() || busy || !p.couchId} className="grid size-11 place-items-center rounded-full bg-plate text-plate-foreground disabled:bg-card disabled:text-muted-foreground">
+        <button type="submit" hidden={!draft.trim()} data-sport-chat-send aria-label="Send" disabled={!draft.trim() || !p.couchId} className="grid size-11 place-items-center rounded-full bg-plate text-plate-foreground disabled:bg-card disabled:text-muted-foreground">
           <Send className="size-5" aria-hidden />
         </button>
       </form>

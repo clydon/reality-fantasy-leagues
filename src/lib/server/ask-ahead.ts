@@ -46,9 +46,12 @@ interface Asked {
 
 /** Sports a person's results are made for, as many as they've games on. */
 const SPORTS = 4;
+/** Sheets asked for in one pass, whoever's they are (see sheetsOf). */
+const SHEETS = 6;
 
-/** The calls (see above), to this server's own door. `only`: these people's, however long since they were here. */
-export async function askAhead(o: { base?: string; days?: number; only?: string[] } = {}): Promise<Asked> {
+/** The calls (see above), to this server's own door. `only`: these people's, however long since they were here. `sheets`: each sport's sheets too, for a
+ *  server that has just started. */
+export async function askAhead(o: { base?: string; days?: number; only?: string[]; sheets?: boolean } = {}): Promise<Asked> {
   const base = o.base ?? `http://127.0.0.1:${process.env.PORT || 3000}`;
   const t0 = Date.now();
   const did: Asked = { people: 0, calls: 0, failed: 0, ms: 0 };
@@ -63,6 +66,7 @@ export async function askAhead(o: { base?: string; days?: number; only?: string[
     [o.days ?? DAYS, PEOPLE, o.only ?? null]
   );
   shared.key = randomBytes(32).toString("base64url");
+  const sheets = new Set<string>();
   try {
     for (const p of rows) {
       if (Date.now() - t0 > MINUTES * 60_000) break;
@@ -86,7 +90,14 @@ export async function askAhead(o: { base?: string; days?: number; only?: string[
         await ask([...(c ? [`/api/sports/couch?couch=${c}`] : []), "/api/sports/held", "/api/me/profile", "/api/sports/recordings"]);
         // Each sport they've games on: its Games tab's results, a part of its cards no other screen makes (19 of them, 3.8 s, for whoever
         // opened the NFL's first after release 5.12).
-        for (const l of leaguesOf(first.get("/api/sports/mine")).slice(0, SPORTS)) await read(`/api/sports/results?league=${encodeURIComponent(l)}`);
+        const mine = first.get("/api/sports/mine");
+        const leagues = leaguesOf(mine).slice(0, SPORTS);
+        for (const l of leagues) await read(`/api/sports/results?league=${encodeURIComponent(l)}`);
+        // And, once a start, its sheets: the first read of one works out what everybody did in every game of its season, and the server keeps it. A card's
+        // making used to; since they come made ahead of a release nothing had, and whoever opened the NFL's Games tab first waited 4 and 6 s (2026-12-24).
+        const fresh = o.sheets ? sheetsOf(mine, leagues).filter((s) => !sheets.has(s)).slice(0, SHEETS - sheets.size) : [];
+        fresh.forEach((s) => sheets.add(s));
+        if (fresh.length) await ask(fresh);
         for (const s of showsOf(first.get(home)).slice(0, SHOWS))
           await ask([`/api/seasons/${s}/space${c ? `?couch=${c}` : ""}`, `/api/seasons/${s}/games?running=1`, `/api/seasons/${s}/episodes${c ? `?couch=${c}` : ""}`]);
         did.people++;
@@ -107,6 +118,14 @@ export function leaguesOf(mine: unknown): string[] {
   const by = new Map<string, number>();
   for (const s of (mine as { seasons?: { league?: unknown }[] } | undefined)?.seasons ?? []) if (typeof s.league === "string") by.set(s.league, (by.get(s.league) ?? 0) + 1);
   return [...by].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([l]) => l);
+}
+
+/** The sheets that hold a week's games in these sports, each as its Games tab asks for it (src/new/sports/week-picks.ts). The same address whoever's asking,
+ *  so one on a couch is asked for once. */
+export function sheetsOf(mine: unknown, leagues: string[]): string[] {
+  type Of = { league?: string; games?: number; seasonId?: string; leagueId?: string; episode?: number };
+  const games = ((mine as { games?: Of[] } | undefined)?.games ?? []).filter((g) => (g.games ?? 0) > 1 && leagues.includes(g.league ?? ""));
+  return [...new Set(games.map((g) => `/api/seasons/${g.seasonId}/answers?league=${g.leagueId}&episode=${g.episode}`))];
 }
 
 /** Their shows with a game going or an episode to come, the soonest episode first. */

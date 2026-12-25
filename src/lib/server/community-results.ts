@@ -10,6 +10,7 @@ import { firstDecided, hadResultsBy, isExitKind, settleEpisode, sourcesLine, typ
 import type { LeagueState } from "@/lib/game/types";
 import { questionsGame } from "@/lib/game/game-spec/schema.js";
 import { saysNobodyLeft } from "@/lib/game/formats/answer-says.js";
+import { isReturn, outOfTurn } from "@/lib/game/stints.js";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { logChange } from "./change-log";
 import { requireCouch } from "./couches";
@@ -81,6 +82,12 @@ export const fullCovers = (run: { castNames: string[]; episodeNumber: number; fo
 const lockKey = (seasonId: string, episode: number) => `facts:${seasonId}:${episode}`;
 /** One writer at a time on an episode's results, in the caller's transaction. */
 export const lockEpisode = (client: PoolClient, seasonId: string, episode: number) => client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [lockKey(seasonId, episode)]);
+
+/** A result that says whether somebody's in the game: they left, or came back into it (docs/PLAN-returns.md). */
+const isPlace = (kind: string, eventType: string | null | undefined) => kind === "elimination" || (kind === "event" && isReturn(eventType));
+/** One writer at a time on who's left a season: an exit in one episode can move one in another. Taken after the episode's own lock, and before
+ *  anything's written to either. */
+const lockExits = (client: PoolClient, seasonId: string) => client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`exits:${seasonId}`]);
 
 /**
  * A full answer's facts, with "nobody went home" when it says so (step 6c): it's what lets an episode with no elimination settle.
@@ -262,6 +269,7 @@ function playerName(state: LeagueState, id: string): string {
 async function fileFacts(client: PoolClient, seasonId: string, episode: number, researchId: string, given: SubmittedFact[]): Promise<string[]> {
   const seen = new Set<string>();
   const facts: string[] = [];
+  if (given.some((f) => isPlace(f.kind, f.eventType))) await lockExits(client, seasonId);
   // The season cast's own spelling, so the same person from any couch lands on one fact.
   const castState = await seasonCastState(client, seasonId);
   for (const one of given) {
@@ -434,17 +442,128 @@ async function inputsFor(db: Db, seasonId: string, key: { showId: string; season
   return { facts, subs, submissions, inputs, flags, when: { finalAt, hadResults, decided } };
 }
 
+/** An exit or a return in the season, as nobody leaves twice reads it: whether somebody decided it (`firm`), or its sources do. */
+interface PlaceRow {
+  id: string;
+  n: number;
+  kind: string;
+  name: string;
+  type: string | null;
+  status: string;
+  firm: boolean;
+}
+/** An exit in another episode than the one being settled that goes in, or comes out to wait. */
+interface Turn {
+  id: string;
+  live: boolean;
+  factStatus: FactStatus;
+}
+
+/**
+ * Nobody leaves a season twice with nothing to say they came back between (docs/PLAN-returns.md): of two exits the earlier stands, in whichever
+ * order they came in, and the later one waits for the desk (return-doubts.ts). One somebody decided stands over one nobody did. For these people
+ * alone, whose exits or returns have just moved: what a season has had all along isn't gone over.
+ *
+ * `now`: what the episode being settled says of its own, not written yet. Gives back which of those are held, and what moves in other episodes:
+ * an exit held for one that's gone since goes in, by its own sources.
+ */
+async function exitsInTurn(client: PoolClient, seasonId: string, key: { showId: string; season: number }, names: Set<string>, now: ReadonlyMap<string, FactOutcome>): Promise<{ held: Set<string>; moves: Turn[] }> {
+  await lockExits(client, seasonId);
+  const { rows } = await client.query<PlaceRow>(
+    `SELECT id, episode_number AS n, kind, lower(COALESCE(applied->>'castawayName', castaway_name)) AS name, COALESCE(applied->>'eventType', event_type) AS type, status,
+            (locked_at IS NOT NULL OR fact_status IS NULL) AS firm
+       FROM season_decisions
+      WHERE season_id = $1 AND kind IN ('elimination', 'event') AND lower(COALESCE(applied->>'castawayName', castaway_name)) = ANY($2::text[])
+        AND (status = 'accepted' OR (locked_at IS NULL AND fact_status IS NOT NULL))
+      ORDER BY episode_number`,
+    [seasonId, [...names]]
+  );
+  const places = rows.filter((r) => isPlace(r.kind, r.type));
+  // One waiting in another episode: whether its own sources would have it in.
+  const said = new Map<string, FactOutcome>(now);
+  for (const n of new Set(places.filter((r) => r.kind === "elimination" && !r.firm && r.status === "pending" && !now.has(r.id)).map((r) => r.n))) {
+    const { submissions, inputs, when } = await inputsFor(client, seasonId, key, n);
+    for (const o of settleEpisode(inputs, submissions, { confirmAt: await confirmAt(client), ...when })) if (!now.has(o.id)) said.set(o.id, o);
+  }
+  const isIn = (r: PlaceRow) => (r.firm ? r.status === "accepted" : (said.get(r.id)?.live ?? r.status === "accepted"));
+  const held = new Set<string>();
+  const moves: Turn[] = [];
+  for (const name of names) {
+    const theirs = places.filter((r) => r.name === name && isIn(r));
+    const nights = [...new Set(theirs.map((r) => r.n))].map((n) => {
+      const out = theirs.find((r) => r.n === n && r.kind === "elimination") ?? null;
+      return { n, out, back: theirs.some((r) => r.n === n && r.kind !== "elimination"), firm: !!out?.firm };
+    });
+    const late = new Set(outOfTurn(nights));
+    for (const r of theirs) {
+      if (r.kind !== "elimination" || r.firm) continue;
+      const waits = late.has(r.n);
+      if (waits) held.add(r.id);
+      if (!now.has(r.id) && waits === (r.status === "accepted")) moves.push({ id: r.id, live: !waits, factStatus: waits ? "reported" : (said.get(r.id)?.factStatus ?? "reported") });
+    }
+  }
+  return { held, moves };
+}
+
+/** Writes what exitsInTurn moved in other episodes: a new version for the leagues each. */
+async function writeTurns(client: PoolClient, moves: Turn[]): Promise<void> {
+  for (const m of moves)
+    await client.query("UPDATE season_decisions SET fact_status = $2, status = $3, decided_at = clock_timestamp(), decided_by = NULL WHERE id = $1", [m.id, m.factStatus, m.live ? "accepted" : "pending"]);
+}
+
+/** The people these results say left, or came back into the game: whose exits to put in turn once somebody's decided one of them. */
+export async function placedBy(db: Db, ids: string[]): Promise<string[]> {
+  if (!ids.length) return [];
+  const { rows } = await db.query<{ kind: string; type: string | null; names: string[] }>(
+    `SELECT kind, COALESCE(applied->>'eventType', event_type) AS type, ARRAY[castaway_name, COALESCE(applied->>'castawayName', castaway_name)] AS names
+       FROM season_decisions WHERE id = ANY($1::uuid[])`,
+    [ids]
+  );
+  return [...new Set(rows.filter((r) => isPlace(r.kind, r.type)).flatMap((r) => r.names))];
+}
+
+/** After somebody's decided who left (the desk, a fix, an Undo): the exits of these people nobody decided, in turn with it (exitsInTurn). In the
+ *  caller's transaction, or its own. True when any moved. */
+export async function turnExits(seasonId: string, names: string[], client?: PoolClient): Promise<boolean> {
+  if (!names.length) return false;
+  if (client) {
+    const { moves } = await exitsInTurn(client, seasonId, await seasonKey(client, seasonId), new Set(names.map((n) => n.toLowerCase())), new Map());
+    await writeTurns(client, moves);
+    return moves.length > 0;
+  }
+  const own = await pool.connect();
+  try {
+    await own.query("BEGIN");
+    const moved = await turnExits(seasonId, names, own);
+    await own.query("COMMIT");
+    return moved;
+  } catch (e) {
+    await own.query("ROLLBACK");
+    throw e;
+  } finally {
+    own.release();
+  }
+}
+
 /** Settles one episode's facts again from their sources and flags, and writes what moved. Inside the caller's transaction. `only`: these facts and
  *  nothing else of the episode's (a fix's Undo). */
 async function settle(client: PoolClient, seasonId: string, key: { showId: string; season: number }, episode: number, only?: ReadonlySet<string>): Promise<Settled> {
   const { facts, submissions, inputs, flags, when } = await inputsFor(client, seasonId, key, episode);
   const outcomes = settleEpisode(only ? inputs.filter((f) => only.has(f.id)) : inputs, submissions, { confirmAt: await confirmAt(client), ...when });
   const out: Settled = { live: [], out: [], changed: [] };
+  // Whose exit or return goes in or comes out by it: nobody leaves twice.
+  const moving = outcomes.flatMap((o) => {
+    const f = facts.find((x) => x.id === o.id)!;
+    return isPlace(f.kind, f.event_type) && o.live !== (f.status === "accepted") ? [f.castaway_name.toLowerCase()] : [];
+  });
+  const turns = moving.length ? await exitsInTurn(client, seasonId, key, new Set(moving), new Map(outcomes.map((o) => [o.id, o]))) : null;
   for (const o of outcomes) {
     const f = facts.find((x) => x.id === o.id)!;
-    const status = o.live ? "accepted" : o.factStatus === "removed" ? "rejected" : "pending";
+    const held = !!turns?.held.has(o.id);
+    const factStatus: FactStatus = held && o.factStatus === "confirmed" ? "reported" : o.factStatus;
+    const status = o.live && !held ? "accepted" : factStatus === "removed" ? "rejected" : "pending";
     const method = o.method ?? f.method;
-    if (status === f.status && o.factStatus === f.fact_status && method === f.method) continue;
+    if (status === f.status && factStatus === f.fact_status && method === f.method) continue;
     // A new version for the leagues (decided_at is what the season sync's ledger compares): when it goes in or comes
     // out, or what it says changes. Only its status moving (reported to confirmed) changes nothing anywhere.
     const moved = status !== f.status || method !== f.method;
@@ -452,11 +571,15 @@ async function settle(client: PoolClient, seasonId: string, key: { showId: strin
       `UPDATE season_decisions SET fact_status = $2, status = $3, method = $4,
               decided_at = CASE WHEN $5 THEN clock_timestamp() ELSE decided_at END, decided_by = CASE WHEN $5 THEN NULL ELSE decided_by END
         WHERE id = $1`,
-      [o.id, o.factStatus, status, method, moved]
+      [o.id, factStatus, status, method, moved]
     );
     if (status === "accepted" && f.status !== "accepted") out.live.push(o.id);
     else if (status !== "accepted" && f.status === "accepted") out.out.push(o.id);
     else if (method !== f.method && status === "accepted") out.changed.push(o.id);
+  }
+  if (turns) {
+    await writeTurns(client, turns.moves);
+    for (const m of turns.moves) (m.live ? out.live : out.out).push(m.id);
   }
   for (const o of outcomes) {
     for (const s of o.settle) await client.query("UPDATE fact_disputes SET status = $2, settled_at = now() WHERE id = $1 AND status = 'open'", [s.id, s.status]);

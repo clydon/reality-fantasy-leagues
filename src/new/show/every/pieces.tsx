@@ -2,7 +2,7 @@
 
 // What Castaways' Stats is drawn with (docs/PLAN-every-stat.md; the design: docs/design-round/every-stat.md): a face, a few faces, a page's
 // own top with Back named for where you were, a row that goes somewhere; and what a page remembers while the app is open.
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, type LucideIcon } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { called } from "@/lib/game/cast-name.js";
@@ -226,18 +226,7 @@ export const keepLately = (seasonId: string, key: string) => store(`${LATELY}:${
 
 // ---------- measuring ----------
 
-/** How wide this is on screen (390 until it's known: a phone's). */
-export function useWidth(): [(el: HTMLElement | null) => void, number] {
-  const [w, setW] = useState(390);
-  const [el, setEl] = useState<HTMLElement | null>(null);
-  useEffect(() => {
-    if (!el) return;
-    const seen = new ResizeObserver(() => setW(el.clientWidth || 390));
-    seen.observe(el);
-    return () => seen.disconnect();
-  }, [el]);
-  return [setEl, w];
-}
+export { useWidth } from "../../ui/use-width";
 /** A table's rows gliding to their new places when what it's sorted by changes (the app's restack, 420 ms), whatever order they were in. */
 export function useGlide(sortedBy: string | undefined) {
   const box = useRef<HTMLTableSectionElement>(null);

@@ -477,7 +477,7 @@ const REAL_RESULTS = `SELECT md5(string_agg(d.id::text || d.status || COALESCE(d
     check(onIt.length === 4 && onIt.every((r) => r.v === beforeFix + 2), "all four zt games play by it, at the show change's version", JSON.stringify(onIt));
     check((await pool.query("SELECT value FROM app_settings WHERE key = 'rulebooks'")).rows[0]?.value !== true, "the rulebooks flag is still off (one season is)");
     const howJ = (await as.jordan.call("GET", `/api/seasons/${sid}/how-it-works${A}`)).body.how;
-    check(howJ.updates.hidden?.from === 6 && !howJ.updates.shown.some((u) => u.episode === 6), "How it works for jordan (seen 5): one update from Episode 6, counted, not told", JSON.stringify(howJ.updates));
+    check(!howJ.updates.hidden && !howJ.updates.shown.some((u) => u.episode === 6), "How it works for jordan (seen 5): nothing of the update from Episode 6, nor that there is one", JSON.stringify(howJ.updates));
     check(!(howJ.twists?.items ?? []).some((t) => t.name === "Block a Vote"), "and Block a Vote isn't on his page yet");
     await d.page.locator("[data-read-it]").click();
     await d.page.getByText("Block a Vote").first().waitFor({ timeout: 15000 });
@@ -496,7 +496,7 @@ const REAL_RESULTS = `SELECT md5(string_agg(d.id::text || d.status || COALESCE(d
     check((await as.desk.call("POST", `/api/desk/changes/${showLine.id}/undo`)).status === 200, "the show change undone from History");
     check((await pool.query("SELECT status FROM rulebook_edits WHERE rulebook_id = $1 AND source = 'admin'", [rb])).rows[0].status === "withdrawn", "its edit withdrawn");
     const howJ2 = (await as.jordan.call("GET", `/api/seasons/${sid}/how-it-works${A}`)).body.how;
-    check(!howJ2.updates.hidden, "and How it works has no update waiting", JSON.stringify(howJ2.updates));
+    check(!howJ2.updates.shown.some((u) => u.episode === 6), "and How it works has nothing of it", JSON.stringify(howJ2.updates));
     check((await as.desk.call("POST", `/api/desk/rulebooks/${rb}`, { action: "save", kind: "show_changed", fromEpisode: 1, blocks: back })).status === 400, "a show change from the premiere is refused (that's a fix)");
 
     // Check for changes: research describes the show again, from this rulebook (docs/PLAN-rulebook-research.md: Ask our bot

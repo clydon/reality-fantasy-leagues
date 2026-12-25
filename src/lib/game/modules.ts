@@ -987,6 +987,13 @@ export function glanceHow(gl: Pick<GlanceM, "byPlace" | "design">, g: Pick<GameV
   });
 }
 
+/** How it ended: how it was won (glanceHow) and, one won or lost together, that as its whole line (togetherWords). */
+export function glanceEnd(gl: Pick<GlanceM, "byPlace" | "design">, g: Pick<GameView, "page" | "matchups" | "table"> & Partial<Pick<GameView, "coop" | "teams">>): { how: string | null; together: string | null } {
+  const how = glanceHow(gl, g);
+  const sideOf = (id: string) => g.teams?.teams.find((t) => t.members.includes(id))?.id ?? null;
+  return { how, together: togetherWords({ how, alone: g.table.length === 1, coop: g.coop, teams: g.teams?.set ? gl.byPlace.map((p) => ({ name: p.name, place: p.place, side: sideOf(p.playerId), you: p.you })) : null }) };
+}
+
 /** A game's lifecycle and its words, from its production read (the season's episode count where the game has no end of its own). */
 export function glanceLife(gl: Pick<GlanceM, "byPlace" | "you" | "watcher" | "design">, g: Pick<GameView, "archived" | "over" | "drafting" | "pace" | "from" | "through" | "last" | "players" | "to" | "name" | "page" | "matchups"> & Partial<Pick<GameView, "coop" | "teams" | "plays">>, seasonLast?: number | null): { life: LifeState; line: string; chip: string } {
   const life = lifeOf(g, seasonLast);

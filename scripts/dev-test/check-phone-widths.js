@@ -156,7 +156,7 @@ async function couchWorld(pool) {
       ["show, an episode", "alex", `${show}/episodes?page=ep4`],
       ["show, the stats table", "alex", `${show}/cast/table`],
       ["show, somebody in the cast", "alex", `${show}/cast`, tap("[data-tab=cast] button:has(img), [data-cast-card], [data-castaway]")],
-      ["show, a move's sheet", "alex", `${show}/games`, tap('[data-your-move="lineup"], [data-card-move="due"]')],
+      ["show, a move's sheet", "alex", `${show}/games`, tap('[data-your-move="lineup"], [data-strip="due"] button')],
       ["show, watch along", "alex", `${show}/tonight?page=watch&ep=6`],
       ["a watched show, Tonight", "riley", `${other}/tonight`],
       ["a watch along, on", "jordan", `${show}/tonight?page=watch&ep=5`, async (pg) => { await pg.locator("button", { hasText: /^Start with your TV|^Watch it again|^Start/ }).first().click({ timeout: 8000 }); await pg.waitForTimeout(2500); }],

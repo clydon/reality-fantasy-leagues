@@ -317,6 +317,16 @@ out 16 minutes before (a line on a game to come), after the library's import had
 - **What moves nothing now** (0514): a show's pictures, a season's name and pictures, and a season added to a show that has two or more. 0482 moved every other season of the show for each.
 - `CARDS_QUIET=off` turns it off. The log, a line a pass: `[cards] in the quiet: 5 its season moved; 5 cards made (5 kept), 2 marks, 0 calls for 0 people, in 4.1 s`.
 
+**The first sports screen after a release** (the same day, for 5.20). Whoever opened the NFL's Games tab first after a restart waited 4 and 6 s: the week's Pick'em is graded on the season's
+games, and the first reading of one works out what everybody did in each of them (2.4 and 2.7 s live), with whatever else was asked for behind it. Making cards used to do it; since they come made
+ahead of a release, nothing had. So once a start, after a sport's results, the server asks itself for its sheets too (`ask-ahead.ts` `sheetsOf`): one for a couch, six at most.
+- On a copy of production, cards on: what the tab asks for takes 220 to 246 ms with it all in memory, 338 to 403 in a process that has just started, 194 to 307 with the sheets asked for ahead. Live
+  the difference is seconds: the server's slower, and it's also the first time that code runs there. Reading only the season's rows ahead changed nothing.
+- **Memory:** what the first person's opening keeps, only sooner. 6 MB for the couch's NFL season so far, 14 to 23 for a whole one (`time-sport-reads.js --memory`); a second sheet on it adds nothing.
+
+**Naming a sport's games** (`sports/game-names.ts`) made a date formatter again for each of some 290 games, 36 of the 80 to 110 ms a matchup's couch cost here each time it was asked for, every half
+minute somebody has one open. It's made once now.
+
 `cards-quiet.js` (new) does each thing that puts cards out on a copy of production, 142 cards for three people: after a pass nobody has a card to make, and everybody's told the same.
 
 **A tap that waited** (the same day). The first tap on Call it took 2.3 s live, and the couch's calls 2.4 to 3.1:

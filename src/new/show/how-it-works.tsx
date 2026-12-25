@@ -17,7 +17,7 @@ import { seasonTail } from "@/lib/game/season-name.js";
 // How it works (the mock's rulebook.js howPage), for everyone: a page pushed over the show from its ⋯ menu and the
 // Games tab (?page=how-it-works). It draws R1's view model (formats/rulebook-describe.js howItWorks): the premise,
 // each episode as a rundown, the season as a cell per episode with its phases (future ones by their condition), who's
-// playing, ways out, twists, what scores, and the rulebook's updates (later ones counted, never told). Served per
+// playing, ways out, twists, what scores, and the rulebook's updates (never a later one, nor that there is one). Served per
 // season through the guard (GET /api/seasons/[id]/how-it-works: the rulebook the couch's games play by, at your
 // episode), read once the page opens. "Something off? Suggest a fix" sends a note to the admin's Inbox (step 6b part 2);
 // a rulebook someone made can be checked by someone on another couch, "Looks right to us" (step 10 part 3); the desk's
@@ -81,6 +81,9 @@ function UpdateRow({ u }: { u: HowItWorksPage["how"]["updates"]["shown"][number]
       <span className="min-w-0 flex-1">
         <b className="block text-body">{u.title}</b>
         <small className="block text-detail leading-snug text-muted-foreground">{u.detail}</small>
+        {u.note && <small className="mt-1 block text-detail leading-snug">{u.note}</small>}
+        {/* Whoever's further on, or runs a game, may well be asked about it by somebody who isn't. */}
+        {u.kind === "showChanged" && <small data-told-from={u.episode} className="mt-1 block text-detail leading-snug text-muted-foreground">Only told to people who’ve seen Episode {u.episode}</small>}
       </span>
       {u.tag && <span className="type-caption rounded-[2px] bg-good px-2 py-0.5 text-[12px] tracking-[0.08em] text-good-foreground">{u.tag}</span>}
     </div>
@@ -341,28 +344,13 @@ export function HowItWorksBody({
       </div>
 
       {/* Updates: what changed, as far as you've seen */}
-      {(how.updates.shown.length > 0 || how.updates.hidden) && (
+      {how.updates.shown.length > 0 && (
         <>
           <Head title="Updates" />
           <div className="px-2">
-            {/* In episode order: what's hidden sits where it happens, before a game's end that's always shown. */}
-            {how.updates.shown.filter((u) => !how.updates.hidden || u.episode < how.updates.hidden.from).map((u) => (
+            {how.updates.shown.map((u) => (
               <UpdateRow key={`${u.episode}-${u.title}`} u={u} />
             ))}
-            {how.updates.hidden && (
-              <div className="flex items-start gap-4 border-t border-border py-3 text-muted-foreground">
-                <span className="w-9 flex-none text-center">
-                  <small className="type-kicker block ">Ep</small>
-                  <b className="type-num text-num-lead leading-none">{how.updates.hidden.from}</b>
-                </span>
-                <span className="min-w-0 flex-1">
-                  <b className="block text-body">{how.updates.hidden.title}</b>
-                  <small className="block text-body-small leading-snug">{how.updates.hidden.detail}</small>
-                </span>
-              </div>
-            )}
-            {how.updates.hidden &&
-              how.updates.shown.filter((u) => u.episode >= how.updates.hidden!.from).map((u) => <UpdateRow key={`${u.episode}-${u.title}`} u={u} />)}
           </div>
         </>
       )}

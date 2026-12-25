@@ -1,7 +1,7 @@
 // How each back season of The Challenge was played, as its own rulebook, and what happened in it poured into that rulebook's questions
 // (challenge-season.js has the facts; docs/SURVEY-challenge.md, "Its shape"). Only the seasons with one shape from start to end and nobody back:
 // the ones that change shape wait for the rulebook to be able to say so, and so do 21 and 24, where one of a pair went and the other got somebody new
-// (docs/SHOW-GAPS.md).
+// (docs/SHOW-GAPS.md). 2, 3 and 4 are missions between two teams, with nobody voted out; 1 is five people who win or lose together, and nobody to pick between.
 //
 // A season is a line in SEASONS: who stands together, what the elimination is called and how somebody's named for it, and how it's won. The
 // same three parts carry the same names every season (dailyChallenge, nomination, elimination), so somebody who's on six of them is counted alike in
@@ -18,9 +18,12 @@ const PAIRS = { groups: { type: 'couples', singular: 'pair', change: 'never' } }
 
 /**
  * elimination: what the show calls it; null where nobody faces anybody and they're voted out (`inner`: by whom). named: how somebody comes to be in it.
- * byGender: the two teams are the men and the women. alone: the daily is won by a person or a pair, though they're on teams. finale: groupWins (everybody left on the side that wins).
+ * missions: a mission an episode, and nobody's sent home by the game. byGender: the two teams are the men and the women. alone: the daily is won by a person or a pair, though they're on teams. finale: groupWins (everybody left on the side that wins).
  */
 const SEASONS = {
+  2: { ...TEAMS(2), missions: true, elimination: null, finale: 'groupWins' },
+  3: { ...TEAMS(2), missions: true, elimination: null, finale: 'groupWins' },
+  4: { ...TEAMS(2), missions: true, mvp: true, elimination: null, finale: 'groupWins' },
   5: { ...TEAMS(2), pairsWithin: true, alone: true, elimination: null, inner: 'The pairs with the most points on each team, the Inner Circle, vote another pair of their own team out.', finale: 'groupWins' },
   6: { ...TEAMS(2), byGender: true, alone: true, elimination: null, inner: 'The three with the most points on each team, the Inner Circle, vote somebody of their own team out.', lifeSaver: true, finale: 'groupWins' },
   7: { ...TEAMS(2), elimination: 'The Gauntlet', named: 'The losing team votes one of its own into The Gauntlet, and that person calls out who they face.', finale: 'groupWins' },
@@ -54,7 +57,7 @@ function rulesFor(key, { size, teams = [], show = 'The Challenge' }) {
   const segments = [
     {
       id: 'dailyChallenge',
-      name: 'Daily challenge',
+      name: s.missions ? 'Mission' : 'Daily challenge',
       often: 'everyEpisode',
       decidedBy: 'result',
       decides: 'winner',
@@ -62,16 +65,19 @@ function rulesFor(key, { size, teams = [], show = 'The Challenge' }) {
       onTheLine: 'nothing',
       // A pair that wins has each of them winning it; a team's win is a smaller thing for each of ten.
       ...(s.groups && !s.alone ? { groupWin: pairs ? 'won' : 'own' } : {}),
-      summary: s.alone ? 'Everyone competes for themselves or as a pair, and it counts towards who runs their team that night.' : sides ? 'The teams compete, for a prize and a say in who goes in next.' : pairs ? 'The pairs compete, for a prize and a say in who goes in next.' : 'Everyone competes, for a prize or to be safe.',
+      summary: s.missions ? 'The teams compete in a mission, for money or a prize.' : s.alone ? 'Everyone competes for themselves or as a pair, and it counts towards who runs their team that night.' : sides ? 'The teams compete, for a prize and a say in who goes in next.' : pairs ? 'The pairs compete, for a prize and a say in who goes in next.' : 'Everyone competes, for a prize or to be safe.',
     },
     ...(place
       ? [
           { id: 'nomination', name: 'Nominations', often: 'everyEpisode', decidedBy: 'pick', pickers: 'eachPerson', onTheLine: 'atRisk', takesPart: 'everyone', summary: s.named },
           { id: 'elimination', name: place, often: 'everyEpisode', decidedBy: 'headToHead', decides: 'winner', takesPart: 'atRisk', onTheLine: 'goingHome', summary: `Two ${pairs ? 'pairs' : 'people'} face each other. The winner goes back to the game, and the loser goes home.` },
         ]
-      : [{ id: 'elimination', name: 'The vote', often: 'everyEpisode', decidedBy: 'pick', pickers: 'panel', picked: 'leaves', takesPart: 'groups', onTheLine: 'goingHome', summary: s.inner }]),
+      : s.missions
+        ? []
+        : [{ id: 'elimination', name: 'The vote', often: 'everyEpisode', decidedBy: 'pick', pickers: 'panel', picked: 'leaves', takesPart: 'groups', onTheLine: 'goingHome', summary: s.inner }]),
   ];
   const moments = [
+    ...(s.mvp ? [{ id: 'missionMvp', label: 'Named the mission\'s MVP', counted: 'yesNo', answeredBy: 'research', reliability: 'reliable' }] : []),
     ...(s.lifeSaver ? [{ id: 'wonLifeSaver', label: key === '6' || key === '8' ? 'Won the Life Saver' : 'Won the Life Shield', counted: 'yesNo', answeredBy: 'research', reliability: 'reliable' }] : []),
   ];
   const named = teams.filter(Boolean);
@@ -80,11 +86,11 @@ function rulesFor(key, { size, teams = [], show = 'The Challenge' }) {
     schema: 1,
     kind: 'competition',
     show,
-    tagline: place ? `Daily challenges, and ${place}` : 'Daily challenges, and a vote',
-    premise: `${size} challengers. ${start} in a daily challenge, then ${place ? `some of them face each other in ${place}: whoever loses goes home` : 'some of their own team vote somebody out'}. The ones left at the end run the final challenge for the money.`,
+    tagline: s.missions ? 'A mission an episode, team against team' : place ? `Daily challenges, and ${place}` : 'Daily challenges, and a vote',
+    premise: s.missions ? `${size} challengers. ${start} in missions as they travel, for money and prizes. Nobody is voted out: the team that wins the last mission wins it all.` : `${size} challengers. ${start} in a daily challenge, then ${place ? `some of them face each other in ${place}: whoever loses goes home` : 'some of their own team vote somebody out'}. The ones left at the end run the final challenge for the money.`,
     cast: { unit: 'people', singular: 'challenger', plural: 'challengers', usualSize: size, groups: s.groups, properties: [] },
     season: {
-      phases: [{ id: 'season', name: 'The season', starts: { type: 'episode', n: 1 }, changes: [], summary: place ? `A daily challenge, then ${place}.` : 'A daily challenge, then a vote.' }],
+      phases: [{ id: 'season', name: 'The season', starts: { type: 'episode', n: 1 }, changes: [], summary: s.missions ? 'A mission nearly every episode.' : place ? `A daily challenge, then ${place}.` : 'A daily challenge, then a vote.' }],
       finale: { decidedBy: s.finale, summary: sides ? 'The final challenge: everybody left on the team that wins it has won.' : pairs ? 'The final challenge: the first pair home wins.' : 'The final challenge: the first to finish wins.' },
     },
     segments,
@@ -98,11 +104,11 @@ function rulesFor(key, { size, teams = [], show = 'The Challenge' }) {
       { id: 'disqualified', name: 'Disqualified', means: 'out', cause: 'removed' },
       { id: 'finalist', name: 'Finalist', means: 'finalist', winnerToo: true },
       { id: 'winner', name: 'Winner', means: 'winner' },
-    ].filter((w) => w.id !== 'pairLeft' || pairs || s.pairsWithin),
+    ].filter((w) => (w.id !== 'pairLeft' || pairs || s.pairsWithin) && !(s.missions && ['eliminated', 'lastInDaily'].includes(w.id))),
     twists: [],
     customMoments: moments,
     // As the show's own rulebook prices them (The Challenge 42's), whatever the season calls the place.
-    points: { winner: 7, finalist: 4, ...(place ? { eliminationWon: 4.5 } : {}), eliminated: -2, medicallyRemoved: 0, ...(s.lifeSaver ? { wonLifeSaver: 3 } : {}) },
+    points: { winner: 7, finalist: 4, ...(place ? { eliminationWon: 4.5 } : {}), ...(s.missions ? {} : { eliminated: -2 }), medicallyRemoved: 0, ...(s.mvp ? { missionMvp: 2 } : {}), ...(s.lifeSaver ? { wonLifeSaver: 3 } : {}) },
     leftOut: [],
   };
 }
@@ -150,9 +156,11 @@ function answersFor(key, read, nights, n, asked, blocks) {
       }
       if (sure) {
         const c = read.cast.find((x) => x.name === name) || {};
-        const on = days.map((d) => (!d.side ? false : sideIn(c, d.from) ? sideIn(c, d.from) === d.side : null));
+        // (Not come in yet: nothing's theirs.)
+        const on = days.map((d) => (!d.side || (c.since && d.from < c.since) ? false : sideIn(c, d.from) ? sideIn(c, d.from) === d.side : null));
         if (on.includes(true)) got.dailyChallengeGroupWon = 'yes';
         else if (!on.includes(null)) got.dailyChallengeGroupWon = 'no';
+        if (s.mvp) yes('missionMvp', days.some((d) => d.mvp === name));
         // Where nothing but a team ever wins one. The Inferno seasons have days on their own too, and no page tells them apart.
         if (!s.lifeSaver) yes('dailyChallengeWon', days.some((d) => d.people.includes(name)));
       }

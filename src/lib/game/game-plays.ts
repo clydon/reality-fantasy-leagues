@@ -227,7 +227,7 @@ export function playsOf(view: LeagueState, i: PlaysIn): GamePlays {
         if (ep) {
           const held = rosterAtEpisode(view, r.playerId, ep.id);
           sq.held = held.map((c) => c.id);
-          sq.left = held.filter((c) => c.status === "eliminated" && c.exitEpisodeId === ep.id).map((c) => c.id);
+          sq.left = held.filter((c) => StateLogic.StintLogic.at(view).leftIn(c, ep.number)).map((c) => c.id);
         }
       }
       return sq;

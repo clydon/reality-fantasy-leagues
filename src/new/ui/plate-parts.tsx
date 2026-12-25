@@ -22,7 +22,7 @@ export function Wedge({ colour, wide }: { colour?: string | null; wide?: boolean
   );
 }
 
-/** A plate's tag on its photo's corner, wiped on once the plate is up: Out (red: someone leaving), Survived (teal), Ep 4 (quiet). */
+/** A plate's tag on its photo's corner, wiped on once the plate is up: Out (red: someone leaving), Survived and Back (teal), Ep 4 (quiet). */
 export function FateTag({ tone, big, children }: { tone: "live" | "good" | "quiet"; big?: boolean; children: ReactNode }) {
   const fill = tone === "live" ? "bg-live text-live-foreground" : tone === "good" ? "bg-good text-good-foreground" : "bg-quiet-tag text-quiet-tag-foreground";
   return (

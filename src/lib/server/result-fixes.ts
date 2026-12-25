@@ -187,7 +187,7 @@ function exileIn(book: NonNullable<ScoreBook>): string | null {
   const exile = momentsFor(book.blocks as Parameters<typeof momentsFor>[0]).find((x) => x.exile);
   return exile ? ((book.aliases as { events?: Record<string, string> } | null)?.events?.[exile.id] ?? exile.id) : null;
 }
-const exileTypeOf = async (seasonId: string) => exileIn(await overBook(seasonId));
+const exileTypeOf = async (seasonId: string) => exileIn(await overBook(seasonId, Infinity));
 
 type Db = PoolClient | typeof pool;
 interface LiveRow {
@@ -226,7 +226,7 @@ async function resolve(seasonId: string, body: FixBody, o: { here?: boolean } = 
     castOf(seasonId),
     seasonFormat(pool, seasonId, { episode }) as Promise<{ data: { events: { id: string; implied?: boolean }[]; exitMethods: string[] } }>,
     seasonGroups(seasonId),
-    overBook(seasonId),
+    overBook(seasonId, episode),
   ]);
   const exileType = exileIn(book);
   const live = await liveOf(pool, seasonId, episode, exileType);
@@ -680,7 +680,7 @@ export async function fixNews(userId: string, seasonId: string, couchId: string 
 // ---------- asking ----------
 
 /** Each moment's words on an episode, by the show's rulebook (or its format's, where it has none). */
-const labelsOf = async (seasonId: string, episode: number): Promise<Record<string, string>> => (await shapesOf(seasonId, episode, await overBook(seasonId))).labels;
+const labelsOf = async (seasonId: string, episode: number): Promise<Record<string, string>> => (await shapesOf(seasonId, episode, await overBook(seasonId, episode), true)).labels;
 
 /** The questions a fix asks, in the show's own words and about its people as it calls them, with what to read first. */
 async function questionOf(f: FixRow) {

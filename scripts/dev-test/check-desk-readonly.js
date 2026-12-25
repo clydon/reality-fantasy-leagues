@@ -480,9 +480,9 @@ const REAL_LEAGUES = `SELECT md5(string_agg(id || name || join_code || coalesce(
     check(/You play it: it opens as you/.test(await pg.locator('[data-game-open="you"]').innerText()), "Mine: You play it: it opens as you");
     await pg.locator("[data-game-open]").click();
     await pg.waitForURL(new RegExp(`/show/${ids.season}/games`), { timeout: 30000 });
-    await pg.waitForSelector(`[data-game-card="${ids.mine}"]`, { timeout: 30000 });
+    await require("./show-tab").game(pg, ids.mine).waitFor({ timeout: 30000 });
     await pg.waitForTimeout(600);
-    check((await pg.locator("[data-read-only-bar]").count()) === 0 && (await pg.locator(`[data-table="${ids.mine}"]`).count()) === 0, "it opens as them: no plate, their own card");
+    check((await pg.locator("[data-read-only-bar]").count()) === 0 && (await pg.locator(`[data-table="${ids.mine}"]`).count()) === 0, "it opens as them: no plate, their own line");
     await shot("10-mine-as-you");
     check((await opens()) === before + 4, "four opens, four History lines");
 

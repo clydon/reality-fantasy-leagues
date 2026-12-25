@@ -8,6 +8,7 @@
 //     over          the game is over (its season is, or its span's last episode has results)
 //     episodes      Map: episode number -> { out, events, who, in, groups, roles } for the game's own episodes with results.
 //                   out: who went home (castaway ids; the winner leaving by winning isn't going home), [] when nobody did,
+//                   back: who came back into the game in it and was still in at its end (absent where nobody was),
 //                   ways: Map castaway id -> how each of them left (the exit's own name), for a question that counts some ways,
 //                   null while it isn't in; once the full results are in (null before): events, Map moment id -> how many
 //                   times it happened, who, Map moment id -> Map castaway id -> how many times it happened to them (a per-unit
@@ -286,8 +287,10 @@ function overWindow(q, w, facts) {
   if (st.by === 'results' && st.take === 'order') {
     // The order they went home in the window (A8: the boot order), once every one of its episodes is in.
     if (!w.ended || !eps.every((n) => { const e = at(n); return !!e && e.out !== null; })) return WAITING;
-    // Who went home the same night share their places: nothing in the results says which went first.
-    const nights = eps.map((n) => at(n).out).filter((g) => g.length);
+    // Who went home the same night share their places: nothing in the results says which went first. Somebody who came back and went
+    // again has the place they went in first (docs/PLAN-returns.md).
+    const been = new Set();
+    const nights = eps.map((n) => at(n).out.filter((id) => !been.has(id) && been.add(id))).filter((g) => g.length);
     if (!nights.length) return off('Nobody went home');
     const { order, places } = placesOf(nights);
     return ranked(order, places);
@@ -308,7 +311,7 @@ function overWindow(q, w, facts) {
     const groups = [];
     for (const n of eps) {
       const left = goneIn(st, at(n));
-      gone.push(...left);
+      gone.push(...left.filter((id) => !gone.includes(id)));
       for (const g of groupsIn(left, at(n))) if (!groups.includes(g)) groups.push(g);
     }
     return gone.length ? known(gone, undefined, groups) : off(nobodyWent(st));
@@ -863,7 +866,8 @@ function voided(q, v, a) {
 /**
  * Who outlasted whom (A8), for each of a pairs question's pairs: decided once one of them goes home (the other outlasted them),
  * both by who went later (at the season's end, by where they finished); off when both made it to the game's end. Known once any
- * pair is decided; each pair's own verdict, by its index.
+ * pair is decided; each pair's own verdict, by its index. Somebody who's come back is still in it: a pair their going had decided is
+ * open again, and goes by where the two of them end (docs/PLAN-returns.md).
  */
 function pairsVerdict(q, facts) {
   if (!Array.isArray(facts.startIn)) return WAITING;
@@ -873,7 +877,8 @@ function pairsVerdict(q, facts) {
   for (const n of spanEpisodes(facts)) {
     const e = facts.episodes.get(n);
     if (!e || e.out === null) break;
-    e.out.forEach((id) => { if (!left.has(id)) left.set(id, n); });
+    e.out.forEach((id) => left.set(id, n));
+    (e.back || []).forEach((id) => left.delete(id));
   }
   // Who went later; the same night, a tie (off), unless the season's finish order says (a game that runs to its end: its
   // finale's places); in a game with an end of its own, both still in at it is off too.

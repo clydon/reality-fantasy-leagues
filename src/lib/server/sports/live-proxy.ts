@@ -19,6 +19,7 @@ import { ESPN_SITE } from "@/lib/sports/live";
 import { trimSummary } from "@/lib/sports/summary";
 import { HttpError } from "../http-error";
 import { bothRefused, espnFetch } from "./espn-fetch";
+import { noteReach, reachOf } from "./reaches";
 
 export { trimSummary };
 
@@ -75,6 +76,14 @@ const kept = new Map<string, Kept>();
 const asking = new Map<string, Promise<Kept>>();
 const KEEP_MAX = 200;
 
+/** How far the game's got, noted as any phone's read of it passes (reaches.ts). Not where the stamps aren't the time (college baseball's: a
+ *  12-hour clock's). */
+function sawPlays(url: string, json: Record<string, unknown>, at: number, tape: boolean): void {
+  const event = /[?&]event=([\w.-]+)/.exec(url)?.[1];
+  const to = event && !url.includes("/college-baseball/") ? reachOf(json) : null;
+  if (event && to != null) noteReach(event, at, to, tape);
+}
+
 /** ESPN's answer for a checked address, at most once per FLOOR_MS per instance, one ask at a time. `base`: a stand-in (checks).
  *  `at`: when the answer was taken (this instance's clock), so a reader can tell a new answer from the one it read before. `refused`:
  *  an older answer of a game that can still change, both of ESPN's addresses refusing us; with none kept, its error says so. */
@@ -94,6 +103,7 @@ export async function liveAnswer(host: LiveHost, url: string, summary: boolean, 
       const body = summary ? trimSummary(json) : json;
       const k: Kept = { at: now, body: JSON.stringify(body), settled: summary ? settled(body) : false };
       kept.set(key, k);
+      if (summary) sawPlays(url, json, now, !!opts.base);
       if (kept.size > KEEP_MAX) kept.delete(kept.keys().next().value!);
       return k;
     })().finally(() => asking.delete(key));

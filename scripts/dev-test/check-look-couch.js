@@ -243,8 +243,8 @@ const until = async (fn, ms = 9000) => {
     await fits(a, "Recent changes", "[data-changes]");
 
     // ---------- start a game's settings ----------
-    await go(a, `/show/${S}/games`, '[data-start-row="start"]');
-    await a.locator('[data-start-row="start"]').first().click();
+    await go(a, `/show/${S}/games`, require("./show-tab").START);
+    await require("./show-tab").start(a);
     await a.locator("[data-range-more]").first().waitFor({ timeout: 30000 });
     await a.waitForTimeout(800);
     await a.locator("[data-range-more]").first().click();

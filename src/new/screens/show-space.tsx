@@ -16,7 +16,8 @@ import { Cast } from "../show/cast";
 import { Chat } from "../show/chat";
 import { MovesSheet } from "../show/dock";
 import { ProgressControl } from "../show/progress";
-import { MovesStrip, RunnerJobs } from "../show/strip";
+import { nightNow, UsNightOn } from "../show/us/night";
+import { MovesStrip, RunnerJobs, stripState } from "../show/strip";
 import { StartCard, UpNextCard, useStartSituation } from "../show/start-card";
 import { SeenItCard } from "../show/seen-it";
 import { RemindSheet } from "../show/remind";
@@ -152,6 +153,10 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
   // what Home's cache says (`sitAny`, a guess that only ever costs a read, never a frame), then with what they say.
   const dataKnown = show.known;
   const known = dataKnown && (tab !== "tonight" || whole);
+  // An episode that's on has its card over everything on the Games tab, and Watch along is on it (us/night.tsx).
+  const nightOn = tab === "games" && !ro && !!nightNow(show, 0)?.on;
+  // (With a move still to make before you watch, that's first and the card's under it.)
+  const moveFirst = nightOn && stripState(show)?.tone === "due";
   const sit = tab === "tonight" && !ro && !fillOn ? sitAny : null;
   // Tonight A 2.0 (docs/PLAN-tonight-a2.md part 1): a show's Tonight draws its art header (the answer, the season strip, the couch) in
   // the tall bar's and the progress control's place, and the one action under Due. A sport's Tonight keeps today's frame.
@@ -214,8 +219,9 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
         <div className={`animate-pulse bg-card ${tab === "tonight" ? "min-h-[calc(100svh-300px)]" : "h-24"}`} aria-busy />
       )}
       <main style={{ paddingBottom: `calc(${foot}px + env(safe-area-inset-bottom, 0px))` }}>
-        {!ro && tab !== "tonight" && !eps && !cast && !inner && show.header && <ProgressControl show={show} compact />}
+        {!ro && tab !== "tonight" && !eps && !cast && !inner && show.header && <ProgressControl show={show} compact watchBelow={nightOn} />}
         <div data-under-control hidden={tab === "tonight" && !known}>
+          {nightOn && !moveFirst && <UsNightOn show={show} />}
           {/* A 2.0: Due (the strip; under a Start card its Before you watch is the card's), then the one action. */}
           {a2 && !ro && !coming && <MovesStrip show={show} tab={tab} night={!sit} jobs={false} />}
           {a2 && !ro && !coming && <TonightAction show={show} sit={sit} />}
@@ -228,6 +234,7 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
           {/* Caught up with nothing on yet: the next episode as a short card in the same place (docs/PLAN-tonight-e.md). */}
           {!sit && tab === "tonight" && !a2 && !ro && !fillOn && <UpNextCard show={show} />}
           {!ro && !a2 && !eps && !cast && !inner && tab !== "chat" && show.header && <MovesStrip show={show} tab={tab} night={!sit} />}
+          {moveFirst && <UsNightOn show={show} />}
         </div>
         {/* A page of Castaways (a stat, a person) is read off the address, so one opens on the tap (nav.tsx `open`). */}
         <TonightShown.Provider value={setWhole}>{inner && !show.notFound ? <CastPage seasonId={seasonId} /> : children}</TonightShown.Provider>

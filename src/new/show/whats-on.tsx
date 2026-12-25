@@ -35,7 +35,7 @@ import { glanceCats } from "@/lib/sports/categories-view";
 /** A run of episodes as a tag: "Eps 4 to 8", a team's games by name ("KC @ BUF to NYJ @ BUF"); one alone is its tag. */
 const runTag = (w: ShowWords, a: number, b: number, W = w.ep) => (a === b ? epName({ ...w, ep: W }, a, "tag") : w.names ? `${epName(w, a, "tag")} to ${epName(w, b, "tag")}` : `${W}s ${a} to ${b}`);
 
-// A sport's Games tab, and the rows a show's shares with it (a show's is games-list.tsx since Tonight A 2.0's part 3: one card a game).
+// A sport's Games tab, and the words a show's shares with it (a show's is us/tab.tsx: how we're doing, then what's on).
 // The way into games (docs/design-round/games-launcher-spec.md, -first-view.md, -shape.md, -check.md; 2026-11-21),
 // after Round 3's "what's on" (docs/design-round/round3-short-games-spec.md, 2026-11-18): the next episode's one-episode games first
 // (yours, the couch's to join, Start one), your longer games a row each, longer games to join, Start, your record. No results: Tonight
@@ -184,7 +184,7 @@ export function AgainRow({ show, g }: { show: ShowData; g: GameView }) {
 
 /** Again in the Games tab's results (Round 3): each of the newest episode's finished games whose kind isn't on again yet, one tap
  *  each to its screen on the next episode. */
-export function AgainLine({ show, games }: { show: ShowData; games: ArchivedGame[] }) {
+function AgainLine({ show, games }: { show: ShowData; games: ArchivedGame[] }) {
   const seasonId = show.header?.seasonId ?? "";
   const seen = new Set<string>();
   const ready = games.filter((a) => a.to !== null && !seen.has(a.kind) && !!seen.add(a.kind) && nextAfter(show, a.to) !== null && !onAgain(show, a.kind, a.to));
@@ -211,7 +211,7 @@ export function AgainLine({ show, games }: { show: ShowData; games: ArchivedGame
 
 /** Where each game you play here sits (the spec's rule): a night's (one episode, not over: under its episode), the season's (any
  *  other span not over), starting later; finished games are the archive's. `next`: your next episode; `airing`: the next to air. */
-export function sortGames(show: ShowData) {
+function sortGames(show: ShowData) {
   const play = (show.play ?? []).filter((g) => !g.stageOf);
   const next = (show.seenThrough ?? show.latestAired) + 1;
   const airing = show.latestAired + 1;
@@ -501,7 +501,7 @@ export function LaunchRow({ data, dot, name, length, href, whole, second, right,
 }
 
 /** One of your one-episode games for an episode: who's in (you ringed, dashed until you've moved), your move's state, its button. */
-export function QuickRow({ show, g, move, length }: { show: ShowData; g: GameView; move: YourMove | null; /** Its episode, where no heading names it (a show's list of cards). */ length?: string }) {
+function QuickRow({ show, g, move, length }: { show: ShowData; g: GameView; move: YourMove | null; /** Its episode, where no heading names it (a show's list of cards). */ length?: string }) {
   const nav = useNav();
   const seasonId = show.header?.seasonId ?? "";
   const ep = g.from as number;

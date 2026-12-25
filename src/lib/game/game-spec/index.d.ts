@@ -412,6 +412,8 @@ export interface AnswerFacts {
     number,
     {
       out: string[] | null;
+      /** Who came back into the game in it, still in at its end (docs/PLAN-returns.md). */
+      back?: string[];
       events: Map<string, number> | null;
       /** A6's (AnswerLogic.facts always gives them; the grader reads a missing one as nobody). */
       who?: Map<string, Map<string, number>> | null;

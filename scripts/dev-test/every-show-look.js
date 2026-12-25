@@ -6,13 +6,13 @@
 //   AUTH_DATABASE_URL=.../restore_shows node scripts/dev-test/every-show-look.js [--shows=race,dance] [--stage=whole|on|draft] [--who=alex,riley]
 //        [--pages=tonight,episode,cast,stats,where,games,face,reveal,start,lineup,how,points,scoring,finished,draft] [--out=.ui-atlas/every-show/before] [--root=<checkout>]
 //        [--mark=9] (they've watched that far: their mark is moved first, in the show and its games) [--ep=6] (that episode's page, in place of the last
-//        one seen) [--face="Ann Lee"] [--width=390] [--port=3151] [--first] (the first view alone) [--at=<folder>] (another database's world, as the
+//        one seen) [--face="Ann Lee"] [--width=390] [--height=844] [--port=3151] [--first] (the first view alone) [--at=<folder>] (another database's world, as the
 //        world script kept it; its plan and its pictures are there too)
 //
 // Every page's words over words are listed (overlaps.js), and anything it threw. Heavy (the app and a browser): through the turn queue.
 // Several sets in one turn: plan.json beside the world (.ui-atlas/every-show), [{ shows, stage, who, pages, ep, face, mark, out }], or { root, sets } for another checkout's, read
 // as it starts and taken away, so what's to be drawn can still be changed while it waits; without one, the arguments are the set. A before and an after in
-// one turn: { runs: [{ at, db, root, width, sets }, ...] }, each on its own database and checkout, one after another.
+// one turn: { runs: [{ at, db, root, width, height, sets }, ...] }, each on its own database and checkout, one after another.
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
@@ -26,7 +26,7 @@ process.env.BASE = `http://127.0.0.1:${PORT}`;
 const AT = arg("at", path.join(".ui-atlas", "every-show"));
 const WORLD = fs.existsSync(path.join(AT, "world.json")) ? JSON.parse(fs.readFileSync(path.join(AT, "world.json"), "utf8")) : {};
 const W = Number(arg("width", "390"));
-const H = 844;
+const H = Number(arg("height", "844"));
 
 /** Each page: its address for a show (`w`) and a person's mark, the taps that lead to it, what has to be there first, and what's whole of it. */
 const PAGES = {
@@ -37,7 +37,7 @@ const PAGES = {
   where: { at: (w) => `/show/${w.seasonId}/tonight`, ready: "[data-a2-couch], [data-mark-door]", steps: ["button[data-a2-couch], [data-mark-door]"], of: "[role=dialog]" },
   games: { at: (w) => `/show/${w.seasonId}/games`, ready: "main" },
   face: { at: (w) => `/show/${w.seasonId}/cast?who=${encodeURIComponent(arg("face", SET.face_))}`, ready: "[data-face-card]", of: "[data-face-card]" },
-  start: { at: (w) => `/show/${w.seasonId}/games`, ready: "main", steps: ["[data-start-row=start]"], of: "[role=dialog]" },
+  start: { at: (w) => `/show/${w.seasonId}/games`, ready: "main", steps: ["[data-start-a-game]"], of: "[role=dialog]" },
   lineup: { at: (w) => `/show/${w.seasonId}/game/${w.leagues.lineup}`, ready: "[data-game-page]" },
   outlast: { at: (w) => `/show/${w.seasonId}/game/${w.leagues.outlast}`, ready: "[data-game-page]" },
   how: { at: (w) => `/show/${w.seasonId}/games?page=how-it-works`, ready: "[data-how]", of: "[data-how]" },
@@ -53,11 +53,11 @@ const PAGES = {
   const plan = fs.existsSync(PLAN) ? JSON.parse(fs.readFileSync(PLAN, "utf8")) : [{}];
   if (plan.runs) {
     fs.renameSync(PLAN, PLAN.replace(".json", "-runs.json"));
-    for (const { at = AT, db, width, ...run } of plan.runs) {
+    for (const { at = AT, db, width, height, ...run } of plan.runs) {
       fs.writeFileSync(path.join(at, "plan.json"), JSON.stringify(run, null, 1));
       const env = { ...process.env, ...(db ? { AUTH_DATABASE_URL: process.env.AUTH_DATABASE_URL.replace(/\/[^/?]+(\?|$)/, `/${db}$1`) } : {}) };
       console.log(`--- ${at}${run.root ? `, ${run.root}` : ""}`);
-      require("child_process").spawnSync(process.execPath, [__filename, ...args.filter((a) => !a.startsWith("--at=")), `--at=${at}`, ...(width ? [`--width=${width}`] : [])], { stdio: "inherit", env });
+      require("child_process").spawnSync(process.execPath, [__filename, ...args.filter((a) => !a.startsWith("--at=")), `--at=${at}`, ...(width ? [`--width=${width}`] : []), ...(height ? [`--height=${height}`] : [])], { stdio: "inherit", env });
     }
     return;
   }

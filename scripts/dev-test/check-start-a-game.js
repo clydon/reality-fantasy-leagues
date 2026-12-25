@@ -268,7 +268,7 @@ async function browserHalf(pool, fx, bot) {
     await page.goto(`${BASE}/show/${sid}/games`);
     // Start a game's own entry (the Games tab's Start row, or its first-game button): never What's on's Make a game rows, which
     // lead the tab while an episode airs and open the watch along (BACKLOG 414).
-    await page.locator('[data-start-row="start"], [data-play-start]').first().click({ timeout: 60000 });
+    await require("./show-tab").start(page);
     await page.locator("[data-gallery=gallery]").waitFor({ timeout: 60000 });
     await page.waitForTimeout(500);
   };

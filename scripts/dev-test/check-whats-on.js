@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other dev checks */
 // Dev-only browser check of a show's Games tab, one card a game (docs/design-round/tonight-a2/games-shape.md; before it the launcher's,
 // docs/PLAN-start-a-game-redo.md B3), its finished games' page, Tonight's night and Again, on short-games-fixture.js's busy season at a
 // phone's width:
@@ -57,21 +58,24 @@ async function main() {
     const S = fx.seasonId;
     await as("alex", `/show/${S}/games`, async (p) => {
       await p.locator("[data-whats-on]").waitFor({ timeout: 45000 });
-      await p.locator('[data-row="won-here"]').waitFor({ timeout: 30000 });
-      check((await count(p, "[data-games-season] [data-night-row]")) === 3, "alex · Episode 20's three one-episode games are in Your games");
-      check((await count(p, "[data-games-season] [data-night-move]")) === 3, "alex · each with its answer a tap away");
-      // What's due leads, in the strip's own order (games-due-spec.md); past five games the rest are behind a row.
-      check(await p.locator("[data-games-season] > *").first().evaluate((el) => el.matches('[data-due="yes"]') || !!el.querySelector('[data-due="yes"], [data-night-move]')), "alex · and what's due leads it");
-      if (await count(p, "[data-games-fold]")) await p.locator("[data-games-fold]").click();
-      check((await count(p, '[data-start-row="start"]')) === 1, "alex · one Start a game");
-      check((await count(p, "[data-games-season] [data-game-card]")) === 3, "alex · the three season games, a card each");
-      check((await count(p, "[data-game-card]")) === 3, "alex · no game has two cards on the tab");
-      check((await count(p, "[data-game-card] .bg-chyron")) === 0, "alex · no yellow on a card (the strip's)");
-      check((await count(p, "[data-night-results] [data-night-quick]")) >= 2, "alex · Episode 19's one-episode games, led by who won");
-      const door = await text(p, '[data-row="won-here"]');
-      check(/Finished games[\s\S]*You won \d+ of 57/.test(door), "alex · the row says how many of the 57 are won", door);
+      await p.locator("[data-finished]").waitFor({ timeout: 30000 });
+      const lines = '[data-our-game], [data-own-game], [data-on]';
+      check((await p.locator('[data-on-group="night"]').locator(lines).count()) === 3, "alex · Episode 20's three one-episode games are under What's on");
+      check(/20/.test(await text(p, '[data-on-group="night"]')), "alex · under their episode's name", await text(p, '[data-on-group="night"]'));
+      check((await count(p, '[data-strip="due"] button')) >= 1, "alex · what's due stands over it, once");
+      check((await count(p, "[data-start-a-game]")) === 1, "alex · one Start a game");
+      check((await p.locator('[data-on-group="season"]').locator(lines).count()) === 3, "alex · the three season games, a line each");
+      check((await count(p, "[data-doing-row][data-you] [data-doing-cell]")) === 3, "alex · and a place in each of them in the table");
+      const once = await p.locator(lines).evaluateAll((xs) => xs.map((x) => x.dataset.ourGame ?? x.dataset.ownGame ?? x.dataset.on));
+      check(new Set(once).size === once.length, "alex · no game is on the tab twice", once.join(" "));
+      // (Everybody's answers are different every run, since they go by the games' own ids: all three can end level.)
+      const results = await p.locator('[data-on-group="ended"]').locator(lines).allInnerTexts();
+      const ended = results.length;
+      check(ended >= 2 && results.every((t) => /\bwon\b|\btied\b|a tie|nobody scored/i.test(t)), "alex · Episode 19's one-episode games, and who won each", results.join(" | "));
+      const door = await text(p, "[data-finished]");
+      check(Number(/(\d+) finished games/.exec(door)?.[1]) + ended === 57, "alex · the row counts the rest of the 57 finished games", `${door}, and ${ended} over it`);
       check(!(await wide(p)), "alex · the tab fits the screen");
-      await p.locator('[data-row="won-here"]').click();
+      await p.locator("[data-finished]").click();
       await p.locator("[data-season-page] [data-run]").waitFor({ timeout: 30000 });
       check(/won the most[\s\S]*of 57 games/i.test(await text(p, "[data-run]")), "alex · one-episode games are one thing: whose the most were, of 57", (await text(p, "[data-run]")).slice(0, 200));
       const each = await p.locator("[data-run-game]").allInnerTexts();
@@ -91,10 +95,10 @@ async function main() {
     });
     await as("sam", `/show/${S}/games`, async (p) => {
       await p.locator("[data-whats-on]").waitFor({ timeout: 45000 });
-      await p.locator('[data-row="won-here"]').waitFor({ timeout: 30000 });
-      check(/reveal Eps 18 and 19/.test(await text(p, "[data-games-waiting]")), "sam · the games waiting on Episodes 18 and 19 are one row", await text(p, "[data-games-waiting]"));
-      check((await p.locator("[data-night-results]").getAttribute("data-night-results").catch(() => null)) === "17", "sam · the results on the tab are Episode 17's");
-      await p.locator('[data-row="won-here"]').click();
+      await p.locator("[data-finished]").waitFor({ timeout: 30000 });
+      check(/17/.test(await text(p, '[data-on-group="ended"]')), "sam · the results on the tab are Episode 17's", await text(p, '[data-on-group="ended"]'));
+      check(!/won/i.test(await text(p, '[data-on-group="night"]')), "sam · the games on Episodes 18 and 19 say nothing of how they went", await text(p, '[data-on-group="night"]'));
+      await p.locator("[data-finished]").click();
       await p.locator("[data-run-game]").first().waitFor({ timeout: 30000 });
       check((await p.locator("[data-run-game]").first().getAttribute("data-run-game")) === "Episode 17", "sam · the season's page ends at Episode 17", await p.locator("[data-run-game]").first().getAttribute("data-run-game"));
     });
@@ -103,11 +107,6 @@ async function main() {
     const fx2 = await shortGames.up(pool, { open: true, next: false });
     const S2 = fx2.seasonId;
     const newest = fx2.games.filter((g) => g.episode === 19)[0];
-    await as("alex", `/show/${S2}/games`, async (p) => {
-      await p.locator("[data-again-line]").waitFor({ timeout: 45000 });
-      check((await count(p, "[data-again-line] [data-again]")) === 3, "alex, no Episode 20 games yet · Again for each of Episode 19's three");
-      check(/Again for Episode 20/.test(await text(p, "[data-again-line]")), "alex · Again names Episode 20");
-    });
     await as("alex", `/show/${S2}/game/${newest.leagueId}`, async (p) => {
       await p.locator("[data-game-page]").waitFor({ timeout: 45000 });
       check((await count(p, `[data-again="${newest.leagueId}"]`)) === 1, "alex · Again on the newest finished game's page");

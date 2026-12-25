@@ -3,6 +3,8 @@
 // say now"), on every-show-world.js's made-up Challenge and dance, on a phone:
 //   a stage's groups ("Each on their own"; pairs, by their name), the stage a part of the show is over by, how many it sends home, whether everybody's place
 //   is known (only of a part that ends in an order), and who each of them is with; each kept in the draft as the rulebook says it, and nothing saved.
+//   And when a stage began, to an admin who's still watching the season (desk-held.ts): alex, put back to the episode the first one began in, is told of the
+//   others that they've started and never when, in what's drawn and in what's sent, till Show it.
 //
 //   node scripts/dev-test/every-show-world.js up --source=<a local copy> --only=challenge,dance
 //   BASE=http://localhost:3151 node scripts/dev-test/check-desk-stages.js [--width=390] [--shots=<dir>] [--world=.ui-atlas/every-show/world.json]
@@ -35,9 +37,50 @@ const check = (ok, what, detail) => {
   let n = 0;
   const shot = async (name) => shots && (fs.mkdirSync(shots, { recursive: true }), await page.screenshot({ path: path.join(shots, `${String(++n).padStart(2, "0")}-${name}.png`) }));
   const fits = async (what) => check((await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0, `${what} fits the phone`);
+  // Where alex is on the Challenge, in the show and each of its games: moved for a part of this, and put back.
+  const whole = world.challenge.whole;
+  const me = `(SELECT id FROM "user" WHERE username = 'zt_es_alex')`;
+  const marks = {
+    show: (await pool.query(`SELECT seen_through AS n FROM show_follows WHERE season_id = $1 AND user_id = ${me}`, [whole.seasonId])).rows[0]?.n ?? null,
+    games: (await pool.query(`SELECT league_id AS id, results_seen_through AS n FROM league_memberships WHERE league_id = ANY($1::uuid[]) AND user_id = ${me}`, [Object.values(whole.leagues)])).rows,
+  };
+  const markAt = async (show, games) => {
+    await pool.query(`UPDATE show_follows SET seen_through = $2 WHERE season_id = $1 AND user_id = ${me}`, [whole.seasonId, show]);
+    for (const g of marks.games) await pool.query(`UPDATE league_memberships SET results_seen_through = $2 WHERE league_id = $1 AND user_id = ${me}`, [g.id, games ?? g.n]);
+  };
   const chosen = async (sheet, q) => (await page.locator(`${sheet} [data-question='${q}'] [data-answer][aria-checked='true'], ${sheet} [data-question='${q}'] [data-answer][aria-pressed='true']`).first().getAttribute("data-answer").catch(() => null));
   try {
     const ch = await bookOf("challenge");
+
+    // When a stage began, to somebody who's seen the first one begin and not the rest.
+    const [first, ...rest] = Object.entries((await pool.query("SELECT phase_starts AS s FROM rulebooks WHERE id = $1", [ch.id])).rows[0].s).sort((x, y) => x[1] - y[1]);
+    const at = first[1];
+    await markAt(at, at);
+    const sent = async (q = "") => (await page.request.get(`${BASE}/api/desk/rulebooks/${ch.id}${q}`)).json();
+    // Every place in it that says one of those episodes: in words anywhere, or as a number of the stages', the changes' or How it works' own.
+    const says = (v, ns, p = "") =>
+      typeof v === "string" ? (ns.some((n) => new RegExp(`\\bep(?:isode)?s? ${n}\\b`, "i").test(v)) ? [`${p}: ${v}`] : []) : typeof v === "number" ? (ns.includes(v) && /^\.(phases|edits|lastChange|held)\b|^\.how\.(phases|updates)\b/.test(p) ? [`${p}: ${v}`] : []) : v && typeof v === "object" ? Object.entries(v).flatMap(([k, x]) => says(x, ns, `${p}.${k}`)) : [];
+    const later = rest.map(([, n]) => n);
+    const [held, whole_] = [await sent(), await sent("?all=1")];
+    const stage = (pg, id) => pg.phases.find((p) => p.id === id);
+    check(held.held?.upTo === at && stage(held, first[0]).confirmed === at, "a stage they've come to says when it began", { held: held.held, stage: stage(held, first[0]) });
+    check(rest.length > 1 && rest.every(([id]) => stage(held, id).confirmed === null && stage(held, id).later === true && stage(held, id).needs === false), "the ones after it have begun, and there's nothing to confirm", held.phases);
+    check(!says(held, later).length, "and nothing that's sent says when", says(held, later).slice(0, 4));
+    check(!whole_.held && rest.every(([id, n]) => stage(whole_, id).confirmed === n), "asked for, all of it's sent", whole_.phases);
+    await page.goto(`${BASE}/desk/rulebook/${ch.id}`);
+    await page.locator("[data-desk-rulebook]").waitFor({ timeout: 45000 });
+    await page.locator("[data-part='phases'], [data-part='season']").first().click();
+    const line = (id) => page.locator(`[data-list-sheet] [data-item='${id}']`).innerText();
+    await page.locator("[data-show-held]").waitFor();
+    check(new RegExp(`started in Episode ${at}`).test(await line(first[0])) && /started$/.test((await line(rest[0][0])).trim()), "drawn the same", [await line(first[0]), await line(rest[0][0])]);
+    await fits("the season, held back");
+    await shot("season-held");
+    await page.locator("[data-show-held]").click();
+    await page.locator("[data-show-held]").waitFor({ state: "detached", timeout: 15000 });
+    check(new RegExp(`started in Episode ${rest[0][1]}`).test(await line(rest[0][0])), "Show it says when", await line(rest[0][0]));
+    await shot("season-shown");
+    await markAt(marks.show, null);
+
     await page.goto(`${BASE}/desk/rulebook/${ch.id}`);
     await page.locator("[data-desk-rulebook]").waitFor({ timeout: 45000 });
     await fits("the rulebook");
@@ -99,6 +142,7 @@ const check = (ok, what, detail) => {
     check(now[0].version === ch.version, "nothing was saved", { was: ch.version, now: now[0].version });
     check(!b.errors.length, "no page errors", b.errors.slice(0, 2).join(" | "));
   } finally {
+    await markAt(marks.show, null).catch(() => {});
     await pool.query(`UPDATE "user" SET role = $1 WHERE username = 'zt_es_alex'`, [was]);
     await b.close();
     await pool.end();

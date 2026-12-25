@@ -61,17 +61,24 @@ jobs:
         run: node db/waivers.js
 
       # Its own step too: ESPN being down or slow never holds up the reminders or a waiver week.
+      # It reminds too (picks still to make, a lineup with somebody out, a week that's over: src/lib/server/sports/*-pushes.ts), so it has the push keys as the
+      # others do: without them, till December 24, 2026, all of it was kept in the bell and no phone was ever told.
       - name: Run sports-refresh.js
         if: ${{ !cancelled() }}
         env:
           AUTH_DATABASE_URL: ${{ secrets.AUTH_DATABASE_URL }}
+          NEXT_PUBLIC_VAPID_PUBLIC_KEY: ${{ secrets.NEXT_PUBLIC_VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
         run: node db/sports-refresh.js
 
       # The three above write to the database without the site knowing. This tells it (src/app/api/moved): it makes again whatever pages they put out,
       # so whoever opens the app first doesn't wait for it (BACKLOG 742). The route is open and says nothing back; no secret goes with it.
       - name: Tell the site
         if: ${{ !cancelled() }}
-        run: curl -fsS -m 20 -X POST https://www.gameyourshow.com/api/moved || echo "the site did not answer: the next look makes them"
+        # (A block: a colon and a space in a plain line is another key to YAML. This one was, from December 24, 3:08 to 6:25 PM, and GitHub ran none of the job.)
+        run: |
+          curl -fsS -m 20 -X POST https://www.gameyourshow.com/api/moved || echo "the site did not answer: the next look makes them"
 
       # Live previews' sweep (docs/PLAN-preview-release.md, step 7): any preview past its time goes, and any copy older than the
       # longest a preview lives, even one the registry never knew. The route is open (it only removes what's due) and does it at

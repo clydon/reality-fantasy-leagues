@@ -80,14 +80,14 @@ export async function everyStat(user: SessionUser, seasonId: string, couchId: st
     }
   }
   const has = new Set(did.map((d) => d[2]));
-  const later = partsToCome(f.book.blocks, (await blocksOf(seasonId)).phaseStarts, mark);
+  const later = partsToCome(f.book.blocks, (await blocksOf(seasonId, mark)).phaseStarts, mark);
   const parts = partsOfSeason(f, has, later)
     .map((p) => ({ ...p, stats: p.stats.filter((s) => !secret.has(s.key) || has.has(s.key)).map((s) => (secret.has(s.key) && p.id !== "waysOut" ? { ...s, secret: true as const } : s)) }))
     .filter((p) => p.stats.length);
   const [votes, turns] = await Promise.all([votesIn(seasonId, mark, f.facts, did, missing, parts, at), seasonTurns(seasonId, f)]);
   return {
     mark,
-    people: cast.cast.map((c) => ({ name: c.name, first: c.first, photo: c.photo, out: c.out, finish: c.finish ?? null })),
+    people: cast.cast.map((c) => ({ name: c.name, first: c.first, photo: c.photo, out: c.out, ...(c.away ? { away: c.away.map((a): [number, number] => [a.out, a.back]) } : {}), finish: c.finish ?? null })),
     parts,
     did,
     left,

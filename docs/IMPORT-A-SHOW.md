@@ -136,3 +136,28 @@ Several names go one after another. Where the file and the site differ, it's a l
 | A cast alone | 14 to 24 people, two readers | 2 min | 0.2 million |
 
 What ran out first was web searches: about 200 a turn, shared by every agent in it. Have readers open the pages they know, and search only for what those don't have.
+
+## A rule the show sprang halfway
+
+A way back in nobody knew of, an early merge, a second exit in a night: said in `season.rules.later`, never in the rules told from Episode 1. Whoever hasn't seen its episode is told nothing of it, nor that
+there's anything to tell; whoever gets there is told at that episode's reveal, and what it means for their games.
+
+```json
+"rules": {
+  "blocks": { "...": "the season's rules as somebody could have told them before Episode 1" },
+  "phaseStarts": { "merge": 7, "secondChances": 8 },
+  "later": [
+    {
+      "from": 8,
+      "says": "Everybody voted out has been waiting on the Edge, and one of them is coming back",
+      "blocks": {
+        "twists": [{ "id": "edge", "name": "The Edge", "type": "comeback", "who": "peopleWhoLeft", "how": "winHeadToHead", "place": "the Edge" }],
+        "points": { "edgeCameBack": 4 }
+      }
+    }
+  ]
+}
+```
+
+`blocks` has only what's different from then on: an item with an id the rules have takes its place, any other is new, and `points` are added. `season.rules.blocks` can be left out where the season is
+otherwise played as the show is. A twist the show announced before the season goes in the rules like any other.

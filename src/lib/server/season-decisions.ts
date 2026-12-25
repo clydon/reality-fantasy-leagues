@@ -4,7 +4,7 @@ import { holdingLabel, propLabel } from "@/lib/game/dated-fact-words";
 import type { Pool, PoolClient } from "pg";
 import StateLogic from "@/lib/game/state-logic.js";
 import type { LeagueDecisionSync, LeagueState } from "@/lib/game/types";
-import { applyDecision, orderPlacementsByEpisode, ownResults, removeOwn, settledKinds, undoDetail, unitsOf, type CastRef, type DecisionRow, type LedgerDetail, type OwnResult } from "@/lib/game/decision-apply";
+import { applyDecision, inTurn, isReturnRow, lift, orderPlacementsByEpisode, ownResults, putBack, removeOwn, settledKinds, undoDetail, unitsOf, type CastRef, type DecisionRow, type LedgerDetail, type OwnResult } from "@/lib/game/decision-apply";
 import { resultsDiff } from "@/lib/game/results-changes";
 import { recordChange, type ChangeUndo } from "./change-log";
 import { pool, withLeagueLock } from "./db";
@@ -192,12 +192,13 @@ export async function syncLeagueDecisions(client: PoolClient, leagueId: string, 
   // The season's order, as the query sorts it: episode, who went home first, then as the season had them (a night's exits in
   // the order they came).
   const at = (d: DecisionRow) => (d.created_at ? new Date(d.created_at).getTime() : 0);
-  const decisions: DecisionRow[] = [
+  const inOrder: DecisionRow[] = [
     ...shared,
     ...rulings
       .filter((r) => !r.keeps.absent && (gate === null || r.keeps.episode_number <= gate))
       .map((r) => ({ ...r.keeps, id: r.decision_id, decided_at: r.created_at, created_at: r.placed })),
   ].sort((a, b) => a.episode_number - b.episode_number || Number(b.kind === "elimination") - Number(a.kind === "elimination") || at(a) - at(b));
+  const decisions = inTurn(inOrder);
   const byId = new Map(decisions.map((d) => [d.id, d]));
 
   const { rows: ledger } = await client.query<{ decision_id: string; decided_at: Date | null; detail: LedgerDetail }>(
@@ -274,12 +275,52 @@ export async function syncLeagueDecisions(client: PoolClient, leagueId: string, 
     if (row.detail.kind === "elimination") outBy.set(row.decision_id, row.detail.castawayId);
   }
 
+  // A game that had "came back" as a moment before it put anybody back in the game (docs/PLAN-returns.md): it does now, and whatever was
+  // waiting on it (their second exit) goes in below.
+  for (const d of decisions) {
+    if (!current.has(d.id) || !isReturnRow(d)) continue;
+    const ep = state.episodes.find((e) => e.number === d.episode_number);
+    const { castaway } = StateLogic.Core.findSeasonCastaway(state, d.applied?.castawayName || d.castaway_name, cast);
+    if (!ep || !castaway || (ep.returns ?? []).some((r) => r.castawayId === castaway.id) || !StateLogic.addReturn(state, ep.id, castaway.id)) continue;
+    const row = ledger.find((r) => r.decision_id === d.id)!;
+    row.detail = { ...row.detail, returned: true };
+    await client.query("UPDATE league_applied_decisions SET detail=$3::jsonb WHERE league_id=$1 AND decision_id=$2", [leagueId, d.id, JSON.stringify(row.detail)]);
+    touched.add(d.episode_number);
+  }
+
+  // Somebody who comes back has exits and returns that stand on each other: with one of them changed, the rest are lifted out and go back
+  // in turn below, so the game is as replaying the season's results in order leaves it. One with nothing to stand on any more (their
+  // second exit, once the return before it is taken back) stays out, until it has.
+  const idIn = (d: DecisionRow) => StateLogic.Core.findSeasonCastaway(state, d.applied?.castawayName || d.castaway_name, cast).castaway?.id ?? "";
+  const back = new Set([...decisions.filter(isReturnRow).map(idIn), ...stale.filter((r) => r.detail.returned).map((r) => r.detail.castawayId)]);
+  const spell = (d: { kind: string }, returned: boolean) => d.kind === "elimination" || returned;
+  const moved = new Set(
+    back.size ? [...stale.filter((r) => spell(r.detail, !!r.detail.returned)).map((r) => r.detail.castawayId), ...decisions.filter((d) => !current.has(d.id) && spell(d, isReturnRow(d))).map(idIn)].filter((id) => back.has(id)) : []
+  );
+  const lifted = new Map(
+    lift(state, ledger.filter((r) => current.has(r.decision_id) && byId.has(r.decision_id) && !r.detail.preexisting && moved.has(r.detail.castawayId) && spell(r.detail, !!r.detail.returned)).map((r) => ({ ...r.detail, of: r.decision_id }))).map((x) => [
+      (x.detail as LedgerDetail & { of: string }).of,
+      x,
+    ])
+  );
+
   // An episode whose results the game already had in full: a result someone sent arriving there now is a correction too
   // (it adds). One an admin entered by hand (classic's Accept, a fact at a time) is still results coming in, not a correction.
   const sourced = new Set(accepted.filter((d) => d.sourced).map((d) => d.id));
   const finalBefore = new Set(before.episodes.filter((e) => StateLogic.episodeHasResults(e) && StateLogic.resultsStage(e) === "final").map((e) => e.number));
   for (const d of decisions) {
-    if (current.has(d.id)) continue;
+    if (current.has(d.id)) {
+      const x = lifted.get(d.id);
+      if (!x || putBack(state, x)) continue;
+      const name = d.applied?.castawayName || d.castaway_name;
+      await client.query("DELETE FROM league_applied_decisions WHERE league_id=$1 AND decision_id=$2", [leagueId, d.id]);
+      result.skipped.push({ name, why: x.ev ? "already eliminated in a different episode in this league" : "came back without having left" });
+      result.undone++;
+      touched.add(d.episode_number);
+      eliminationsChanged = true;
+      if (!opts.noCorrections) corrected.set(d.episode_number, [...(corrected.get(d.episode_number) ?? []), { id: d.id, name, label: labelOf(state, d), change: "removed", to: null, was: keptOf(d) }]);
+      continue;
+    }
     const { detail, skip } = applyDecision(state, d, cast);
     if (!detail) {
       result.skipped.push({ name: d.applied?.castawayName || d.castaway_name, why: skip || "couldn't be applied" });

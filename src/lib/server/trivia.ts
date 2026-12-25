@@ -86,7 +86,7 @@ async function seasonOf(user: SessionUser, id: string, couchId: string | null, h
     seasonId: id,
     label: labelOf(header),
     finished: done,
-    cast: stats.cast.map((c) => ({ name: c.name, photo: c.photo, out: c.out, how: c.how, points: c.points, counts: c.counts })),
+    cast: stats.cast.map((c) => ({ name: c.name, photo: c.photo, out: c.out, how: c.how, ...(c.away ? { away: c.away } : {}), points: c.points, counts: c.counts })),
     stats: stats.stats.filter((s) => s.key !== "points").map((s) => ({ key: s.key, name: s.name })),
     winners: named("winner"),
     finalists: named("finalist"),

@@ -22,6 +22,7 @@ const StateLogic = require("../src/lib/game/state-logic.js");
 const { syncWaivers } = require("../src/lib/server/waivers.js");
 const WP = require("../src/lib/server/waiver-pushes.js");
 const { loadSeasons } = require("./season-clock.js");
+const { sayOf } = require("./job-log.js");
 
 // Each episode's air time from the league's season (air-times.ts's rule, on seasons loaded once).
 function stampAirTimes(state, seasons) {
@@ -37,7 +38,7 @@ function stampAirTimes(state, seasons) {
 
 async function runWaivers(pool, opts = {}) {
   const now = opts.now || Date.now();
-  const log = opts.log || ((line) => console.log(`[waivers] ${line}`));
+  const log = opts.log || ((line) => sayOf(`[waivers] ${line}`));
   const seasons = new Map((await loadSeasons(pool, "TRUE")).map((s) => [`${s.slug}|${s.season_number}`, s]));
   // Every league whose waivers could do anything (WaiverLogic.enabled, coarsely; the clock in
   // stepLeague decides the rest): replacements on, swaps in its windows, or a week still running (a

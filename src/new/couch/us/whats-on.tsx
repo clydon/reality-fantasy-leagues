@@ -1,7 +1,8 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { ChevronRight, Plus } from "lucide-react";
+import { unbroken } from "@/lib/game/show-words";
 import { Pictogram } from "../gallery-bold/icons";
 import { NavLink } from "../../nav";
 
@@ -11,8 +12,8 @@ import { NavLink } from "../../nav";
 /** One of our games. */
 export interface OnLine {
   id: string;
-  /** Its picture (couch/gallery-bold/icons.tsx). */
-  icon: string;
+  /** Its picture (couch/gallery-bold/icons.tsx); none on a show's, where the castaways are the picture and a long name has the room. */
+  icon?: string;
   name: ReactNode;
   /** How it stands, in words ("You're ahead of Riley, 31 to 22"), never two bare numbers; or who's in it. */
   says?: ReactNode;
@@ -25,11 +26,15 @@ export interface OnLine {
   onLeave?: () => void;
   /** What stands at its end instead of the arrow (Join, Show). */
   end?: ReactNode;
+  /** Its line whole, where it's more than a line (a show's, with everybody's faces under its name): drawn as it's handed over. */
+  whole?: ReactNode;
 }
 export interface OnGroup {
   key: string;
   /** "Tonight", "This week", "All season". */
   label: string;
+  /** At the label's end: what the numbers down that side are ("Ep 5"). */
+  aside?: ReactNode;
   lines: OnLine[];
 }
 
@@ -38,17 +43,19 @@ const LINE = "nd-press flex min-h-[68px] min-w-0 flex-1 items-center gap-3 py-2 
 export function GameLine({ x }: { x: OnLine }) {
   const body = (
     <>
-      <span className="relative grid size-10 flex-none place-items-center rounded-[3px] bg-secondary">
-        <Pictogram id={x.icon} className="size-6" />
-        {x.due && <i aria-hidden className="absolute -right-[3px] -top-[3px] size-[9px] rounded-full bg-chyron-line ring-2 ring-card" />}
-      </span>
+      {x.icon && (
+        <span className="relative grid size-10 flex-none place-items-center rounded-[3px] bg-secondary">
+          <Pictogram id={x.icon} className="size-6" />
+          {x.due && <i aria-hidden className="absolute -right-[3px] -top-[3px] size-[9px] rounded-full bg-chyron-line ring-2 ring-card" />}
+        </span>
+      )}
       <span className="min-w-0 flex-1">
         <b className="type-row block text-pretty" data-on-name>
           {x.name}
         </b>
         {x.says && (
           <span className="mt-0.5 block text-pretty text-detail text-muted-foreground" data-on-says>
-            {x.says}
+            {typeof x.says === "string" ? unbroken(x.says) : x.says}
           </span>
         )}
       </span>
@@ -56,7 +63,8 @@ export function GameLine({ x }: { x: OnLine }) {
     </>
   );
   return (
-    <div data-on={x.id} data-due={x.due ? "yes" : undefined} className="flex items-center gap-3 border-t border-border pr-3.5 first:border-t-0">
+    // (`game-<id>`: what a game preview and a link into the page look for.)
+    <div id={`game-${x.id}`} data-on={x.id} data-due={x.due ? "yes" : undefined} className="flex items-center gap-3 border-t border-border pr-3.5 first:border-t-0">
       {x.href ? (
         <NavLink href={x.href} onClick={x.onLeave} className={LINE}>
           {body}
@@ -96,7 +104,7 @@ export const StartAGame = ({ onStart }: { onStart: () => void }) => (
 /** `lead`: what stands over the list (a night we watch together). `empty`: said where there's nothing on. `onStart` none: nothing can be started now. */
 export function WhatsOn({ title = "What’s on", groups, lead, empty, onStart, foot }: { title?: string; groups: OnGroup[]; lead?: ReactNode; empty?: ReactNode; onStart?: () => void; foot?: ReactNode }) {
   const some = groups.filter((g) => g.lines.length);
-  if (!some.length && !lead && !empty && !onStart) return null;
+  if (!some.length && !lead && !empty && !onStart && !foot) return null;
   return (
     <section className="pt-8" data-whats-on={some.reduce((n, g) => n + g.lines.length, 0)}>
       <div className="flex items-end justify-between gap-3">
@@ -105,14 +113,15 @@ export function WhatsOn({ title = "What’s on", groups, lead, empty, onStart, f
       </div>
       <div className="mt-4 flex flex-col gap-3">
         {lead}
-        {some.length > 0 ? (
-          <div className="overflow-hidden rounded-[4px] bg-card">
+        {some.length > 0 || foot ? (
+          <div className="overflow-hidden rounded-[4px] bg-card [&>*:first-child]:border-t-0">
             {some.map((g, i) => (
               <div key={g.key} data-on-group={g.key}>
-                <h3 className={`type-label bg-foreground/[0.04] px-3.5 py-2 text-muted-foreground ${i ? "border-t border-border" : ""}`}>{g.label}</h3>
-                {g.lines.map((x) => (
-                  <GameLine key={x.id} x={x} />
-                ))}
+                <h3 className={`type-label flex items-baseline justify-between gap-3 bg-foreground/[0.04] px-3.5 py-2 text-muted-foreground ${i ? "border-t border-border" : ""}`}>
+                  {g.label}
+                  {g.aside && <span className="text-badge normal-case tracking-normal">{g.aside}</span>}
+                </h3>
+                {g.lines.map((x) => (x.whole ? <Fragment key={x.id}>{x.whole}</Fragment> : <GameLine key={x.id} x={x} />))}
               </div>
             ))}
             {foot}

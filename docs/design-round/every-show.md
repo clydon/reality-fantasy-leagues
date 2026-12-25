@@ -70,6 +70,7 @@ And on the last pictures, once the made-up games played by their season's rulebo
 | 30 | "First in the Day One" | "First in Day One" (one of several by its number takes no "the") |
 | 31 | A place was listed with points ("Place in the Pit Stop 0") on How it works and Scoring | It's recorded and never listed for points |
 | 32 | A team of two had an empty picture on its card, unless each of them came with one | The one of them together |
+| 33 | Nobody's card said they'd been promoted (a crew's deckhand made lead) | On the night it came, in their story: "Lead deckhand from here, was Deckhand" |
 
 ## What a rulebook can say now
 
@@ -113,6 +114,8 @@ A place is a result to record and to draw, never one offered for points, a call 
   nothing from ahead, a role only once it's told, who won crowned and nobody else, no half of a name on a box, a stage's slide on its night and no other.
   7,232 things held; the code before fails 66 of them on five shows.
 - `scripts/dev-test/check-desk-stages.js`: the six fields on the desk, on a phone.
+- `check-step-through.js`, `check-new-draft.js`, `check-whats-on.js` and `check-cast-props.js`, which nobody had run on these pages and which had gone out of
+  date: brought up to what the pages say, and run on them joined to release 5.16.
 - `tests/`: finish, part-rules, part-words, stage-line, pairs, moment-names, rulebook-stages, tonight-a2-words, tonight-moments, every-stat,
   episode-moments, cast-stats, face-card, game-week.
 - `golden.js` on Survivor 49 and 50 and The Challenge 41: 74 games, 9,712 reads, every one the same. All 57 rulebooks on a copy of the site compile to the

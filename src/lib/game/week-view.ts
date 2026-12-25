@@ -206,10 +206,9 @@ export function castWeeks(view: LeagueState): CastWeeks | null {
  *  it. */
 function placeWeeks(view: LeagueState, eps: LeagueState["episodes"]): CastWeeks {
   const E = StateLogic.EliminationOrderScoringStrategy;
-  const numberOf = new Map(view.episodes.map((e) => [e.id, e.number]));
   const after = (n: number) => ({
     ...view,
-    castaways: view.castaways.map((c) => (c.status === "eliminated" && (numberOf.get(c.exitEpisodeId as string) ?? 0) > n ? { ...c, status: "active", placementOrder: null } : c)),
+    castaways: view.castaways.map((c) => StateLogic.StintLogic.asOf(view, c, n)),
   });
   const points: Record<string, number[]> = {};
   const was: Record<string, number> = {};
