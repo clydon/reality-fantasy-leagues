@@ -38,7 +38,7 @@ export function sportRule(text: string, league: string | null): string {
  *  the table a tap away. */
 export function RuleText({ text, league, points = null }: { text: string; league: string | null; points?: Points | null }) {
   const [open, setOpen] = useState(false);
-  const counts = league && (STATS.test(text) || COUNTED.test(text)) ? countsOf(league, points) : null;
+  const what = league && (STATS.test(text) || COUNTED.test(text)) ? countsOf(league, points) : null;
   const m = !league ? null : points && COUNTED.test(text) ? [text, Object.entries(points).filter(([, p]) => p).map(([k, p]) => `${p} a ${k}`).join(", ")] : STATS.exec(text);
   if (!m) return <>{sportRule(text, league)}</>;
   const sport = sportOf(league!);
@@ -63,7 +63,7 @@ export function RuleText({ text, league, points = null }: { text: string; league
   const at = (k: string) => (k.includes(":") ? rows.findIndex((r) => r.key === k) : (sport?.stats ?? []).findIndex((d) => d.key === k));
   return (
     <span data-rule-stats>
-      {counts ? <CountsLine counts={counts} /> : placed ? <>Points come from each player&rsquo;s stats and where they finish.</> : <>Points come from each player&rsquo;s stats.</>}{" "}
+      {what ? <CountsLine counts={what} /> : placed ? <>Points come from each player&rsquo;s stats and where they finish.</> : <>Points come from each player&rsquo;s stats.</>}{" "}
       <button type="button" aria-expanded={open} data-rule-stats-open onClick={() => setOpen(!open)} className="inline-flex min-h-11 items-center gap-0.5 font-semibold underline decoration-1 underline-offset-[3px]">
         {open ? "Hide the table" : placed ? "The points table" : `Each stat's points (${rows.length})`}
         <ChevronDown className={`size-4 transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`} aria-hidden />
