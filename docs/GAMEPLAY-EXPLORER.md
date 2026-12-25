@@ -997,12 +997,17 @@ What whoever runs a game does with its waivers: Open a waiver window (or change 
 A show's game whose teams are shared has no waiver week (`AsYouGoLogic`; docs/design-round/replacements-build.md, slice 2): a place is its seat's to fill once they've seen the episode that emptied it, till their next one starts; whoever forgets gets the best one free. One of a kind, the merge's refill, set windows and every sport keep the weeks above.
 
 - **Runtime** (`core-runtime-52`): `replace { gameId, personId, dropId, addId, forId? }`: `addId` in for `dropId` there and then (a swap where `dropId` is still in); null takes whoever came in back; `forId`, whoever runs the game picking for a friend. In the route's order of refusals (`replace.ts`). A reveal at a seat's own pace fills what it left empty as the next episode starts, and a live game's clock does at airtime. Ids and times are the scenario's, so a replay writes the same ones.
-- **Generator** (`proof-family-67`): the walk picks, changes, takes back, swaps and picks for a friend, some of it invalid. The specimens' own shapes, so few cases have one of these games: `focus.cjs` below is the walk over nothing else.
+- **Generator** (`proof-family-67`): the walk picks, changes, takes back, swaps and picks for a friend, some of it invalid. The specimens' own shapes, so about one case in eight has one of these games: `walk-as-you-go.js`, below, is the walk over nothing else.
 - **Invariant** (`as-you-go-honored`, from each step's own before and after): no week opens; an accepted pick changes one seat's team, one in for one out, by somebody still in as far as that seat has watched; a seat moving on leaves no place empty while there's somebody free; and on any step but new results, no seat's points for an episode it had already played move.
 - **A preview's seats** (`preview/players.cjs`) pick as the app's computer players do, read back as their own actions.
 - **Unit tests:** tests/as-you-go.test.js, tests/pick-view.test.js. **Real routes and pages:** scripts/dev-test/check-replace.js, and due-check.js tries a pick on the route for every seat.
 
-FOCUSNUMBERS
+- **A walk over nothing else** (`node scripts/dev-test/walk-as-you-go.js --cases=70 --seed=N`): every draft a case has is made shared, replacing each time or only when short, with none to three swaps, whatever else it was dealt. 200 cases over seeds 900 to 902 (2026-12-25): 126 of these games, 60 at their own pace; 196 picks taken (13 taken back, 18 for a friend, 46 of the moves that stood were swaps), 79 refused, 154 places filled by the app.
+  - It found one fault, fixed the same day: somebody swapped out and then picked in another's place in the same turn left the team one short when either move was taken back. They come back by taking the swap back now (`AsYouGoLogic.letGo`), and the app's own pick leaves them out.
+  - And three times the check was wrong, not the game: a bounty's points for an episode you've watched move while a friend who hasn't got there still changes their team, at your own pace; and a game that starts later has nothing to fill before it does.
+  - The rest of what failed fails without these games too (BACKLOG 992).
+- **Due** (`due-check.js --games=fantasy,market,h2h --pace=live,strict,own`): 288 seats at eight moments, no disagreement between what's said to be due and what the route takes.
+- **A preview season** of the lineup, head to head, the race and the market, every seat picking: nothing refused.
 
 ### Capability: stages (breadth program C, thirty-fifth capability, 2026-11-13)
 

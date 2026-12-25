@@ -58,7 +58,8 @@ function Row({ x, lost, open, onOpen, episode, onPick, onUndo }: { x: ReplacedRo
         ) : (
           <InFor out={x.out} />
         )}
-        <span className="min-w-[72px] flex-1">
+        {/* (Wide enough to say it on a line, so the button's under it in every row, one place or two.) */}
+        <span className="min-w-[min(8rem,30vw)] flex-1">
           <b className="type-row block">{nameOf(x.whose)}</b>
           <small className="type-small block text-pretty text-muted-foreground">{x.unseen ? `Hasn’t watched ${episode} yet` : "Hasn’t picked yet"}</small>
         </span>
