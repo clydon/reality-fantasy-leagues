@@ -106,6 +106,20 @@ Each can go live alone. 0513 to 0516 and 0520 are other branches'.
 | The page it opens says the game, who's in it, and nothing of the couch | `app/(new)/join/[code]`, `welcome/game-invite.tsx`; `couch-joins.ts` `gameOnCouch` takes a couch or a code. At your own pace, who's in it and not how far each is (`joinOptions` sends that before you've joined) |
 | Send it: "Invite to the couch too?", off, and under it what they get instead ("No, just the weekly picks"; "just this week's" till slice 2 is live). On, it's today's link | `couch/ready/send-it.tsx`, for all six places that send. No switch where you're alone on the couch |
 
+**Found while building it, and in it too:**
+
+- **The link asks before anybody's in.** A team, where to start, or a yes from whoever runs it is asked on the link's own page, since the game's isn't theirs to open yet. Let in, their notice goes back to the link.
+- **What the page doesn't say:** the couch, its photos (the animal each chose, instead), and in a game at your own pace how far each player is.
+- **Whoever sent a week's link hears they're in,** and nobody else does. A game anybody joins still tells everybody in it.
+- **Backstage says whose link they came by,** and that they're not on the couch.
+- **Somebody alone on their couch sees people come in** (Arrivals), and can send from there and from Who's in.
+- A link is as good as its sender's place on the couch: off it, theirs stop. Early access lets somebody in by one, as by a couch's code.
+
+**If the release before 1b comes back:**
+
+- **What happens to a guest:** they stay in their game, off the couch. A link nobody's opened yet says there's no such code, and works again once 1b is back. It never opens the couch.
+- **How we'd know:** `game_invites` has a row for every link that's out, and `invited_by` on a seat says who came in by one.
+
 **What could go wrong.** *Somebody sees more than they should:* a read that takes a seat for the couch. So neither half is done till `check-just-this-game.js` passes, made as `check-said-doors.js` is. A couch with a word found nowhere else in its name, its people, its Chat, its other
 games and its shows. A guest. Every route asked as them, with the couch's id, without it, and with their own couch's; the link's page, signed out; the pushes; and the whole of each answer searched for any of those words. It must fail when a door's propped open.
 *Somebody's put off a couch they were on:* before 1a, count the seats on production whose people aren't on the game's couch. It should be none. *Rolled back:* code from before 1a puts every guest on the couch again as soon as they look, so 1b can go back to 1a, and 1a is
@@ -182,6 +196,5 @@ A couch's own link and code. How a couch's people join its games. "Ask me first"
 ## Noticed, and left
 
 - An own-pace game tells everybody in it how far each of them is on that show, even somebody who hides it from the couch (`season-games.ts:110`). The game needs it; nothing says so where they hide it.
-- "Dad's in" (`Arrivals`, `league-page.tsx:210`) shows only where you aren't alone on your couch, so a host with no couch doesn't see anybody come. 1b should ask the game.
 - An old game's own code still opens its couch (`couch-joins.ts:177`). Nobody's shown one any more.
 - Leaving a couch takes you out of its games (`couch-joins.ts:274`). Once there are guests it could offer "Keep my games".
