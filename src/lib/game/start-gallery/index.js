@@ -934,6 +934,7 @@ const CHANGES = [
         write: (s, v) => ({ ...s, rank: { ...s.rank, cut: s.rank.cut.map((c) => ({ ...c, tie: v })) } }),
       }, true),
       segment('quiet', 'A night nobody goes home', 'rank.cut.quiet', [['cut', 'Cut anyway'], ['skip', 'Skipped']], S.CUT.quiet, {
+        when: (s, pg) => !(pg && pg.sport),
         read: (s) => (s.rank && s.rank.cut && s.rank.cut[0] && s.rank.cut[0].quiet) || S.CUT.quiet,
         write: (s, v) => ({ ...s, rank: { ...s.rank, cut: s.rank.cut.map((c) => ({ ...c, quiet: v })) } }),
       }, true),
@@ -1349,6 +1350,8 @@ const CHANGES = [
     controls: [
       segment('replace', 'When', null, [['always', 'Whenever one goes home'], ['whenShort', 'When your team is short'], ['windows', 'In set windows']], 'always', field('extras.waivers.replace', 'always')),
       segment('own', 'From', 'extras.waivers.own', [['exclusive', "Only who's free"], ['shared', 'Anyone still in']], 'exclusive', {
+        // (Where anybody can have anybody, whoever comes in is anybody too.)
+        when: (s) => isObj(s.get) && s.get.own === 'exclusive',
         read: (s) => (s.extras && s.extras.waivers && isObj(s.extras.waivers.own) && s.extras.waivers.own.replace) || (s.get && s.get.own) || 'exclusive',
         write: (s, v) => pathSet(clone(s), 'extras.waivers.own', { replace: v }),
       }, true),

@@ -307,6 +307,19 @@ export interface AdvancedOf {
 /** How a game comes, for one that's being made: every rarer control as its kind has it, so nothing's said to be changed that nobody has touched. */
 export const usualOf = (cat: C, s: Spec, pg: PageFacts): Record<string, unknown> =>
   Object.fromEntries((Object.keys(OPENS) as (CellId | "people")[]).flatMap((id) => leversOf(cat, id, s, pg, true)).map((x) => [leverKey(x), x.c.value ?? x.c.def]));
+/** Whether how it's set asks nothing of anybody: all of a list, or none of one. */
+const limitsNobody = ({ change, c }: LeverOf): boolean => {
+  const v = c.value ?? c.def;
+  switch (c.kind) {
+    case "counts": return Object.keys((v ?? {}) as object).length === 0;
+    case "checklist": return (v as unknown[]).length >= (c.options ?? []).length;
+    case "parts": case "texts": return (v as unknown[]).length === 0;
+    case "part": return v === null || v === undefined || same(v, c.def);
+    case "when": return !v;
+    case "stepper": return change === "ir" && !v;
+    default: return false;
+  }
+};
 /** Everything this game has set that isn't one of a part's main few, by the part it's in. A part's whole sheet and this between them are all there is, and neither says what the other does. */
 export function advancedOf(cat: C, { spec: s, run, open, pg, cells, words, usual = {} }: AdvancedOf): { name: string; rows: AdvancedRow[] }[] {
   const groups = new Map<string, AdvancedRow[]>();
@@ -320,8 +333,8 @@ export function advancedOf(cat: C, { spec: s, run, open, pg, cells, words, usual
       const value = valueOf(x, words);
       if (seen.has(key) || !value) continue;
       const can = isOpen(open, key);
-      // (Nothing counts double, and nothing can any more: there's nothing to say.)
-      if (!can && x.c.asleep && same(x.c.value, x.c.def)) continue;
+      // (Settled, and it only says that nothing's been asked for: anybody can be picked, nothing counts double, no day for the draft.)
+      if (!can && limitsNobody(x)) continue;
       put(part === "win" ? winOf(s).name : inWords(OPENS[part].title, words), { key, name: sayOf(x.change, x.c, words, s), value, can, changed: can && !same(x.c.value ?? x.c.def ?? null, usual[key] ?? x.c.def ?? null), lever: x });
     }
   // When: where it starts, till it has, and whether lineups are kept back.

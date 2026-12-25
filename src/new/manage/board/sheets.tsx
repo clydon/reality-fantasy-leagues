@@ -344,9 +344,11 @@ export function Long({ b, pg, open, tap, se, facts }: Part & { se: BoardSeason; 
   const ends = useMemo<Edge[]>(() => {
     if (!isOpen(open, "span.to")) return [];
     const held = heldTo(open, "span.to")?.only as Edge[] | undefined;
-    if (held) return held;
+    // (One that can still be made into anything is only offered an end it could have: a game with playoffs has to know its last ahead.)
+    const could = (v: Edge) => C.check({ ...s, span: { ...s.span, to: v } }, pg).ok;
+    if (held) return open["*"] ? held.filter((v) => same(v, s.span?.to ?? null) || could(v)) : held;
     const all: Edge[] = [...Array.from({ length: Math.max(0, se.total - first) }, (_, i) => first + i), ...(pg.later ?? []).slice(0, 1).map((x) => ({ phase: x.id })), null];
-    return all.filter((v) => C.check({ ...s, span: { ...s.span, to: v } }, pg).ok);
+    return all.filter(could);
   }, [open, s, pg, se.total, first]);
   const nums = (xs: Edge[]) => xs.filter((x): x is number => typeof x === "number").sort((a, z) => a - z);
   const stages = (xs: Edge[]) => xs.filter((x): x is { phase: string } => !!x && typeof x === "object");

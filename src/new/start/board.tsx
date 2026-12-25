@@ -19,6 +19,7 @@ import { changed, factsOf, linesOf, nextOf, onSet, openOf, ownFits, picturesOf, 
 import { sportOf } from "@/lib/sports";
 import { needPositions, type NeedPosition } from "@/lib/sports/your-way";
 import { hourOf } from "../clock";
+import { toast } from "../ui/toast";
 import { Advanced } from "../manage/board/advanced";
 import { PartSheet } from "../manage/board/sheet";
 import { BoardView } from "../manage/board/view";
@@ -66,7 +67,13 @@ export function MakeBoard({ on, page, g, came, onChange, without, onInvite, also
   const open = useMemo(() => openOf(on, g.spec), [on, g.spec]);
   const extras = useMemo(() => extrasOf(C, g.spec, pg).filter((id) => id !== "bot" || bots < C.MAX_BOTS), [g.spec, pg, bots]);
   const usual = useMemo(() => ({ ...usualOf(C, came, pg), ...on.usual }), [came, pg, on.usual]);
-  const put = (to: (was: BoardState) => BoardState) => onChange(changed(on, g, to(g)));
+  // One made into something a bot can't play has nobody but you in it: said, since you'd asked for them.
+  const put = (to: (was: BoardState) => BoardState) => {
+    const next = changed(on, g, to(g));
+    const out = !!next.bots && !!C.botsFit(next.spec);
+    onChange(out ? { ...next, bots: null } : next);
+    if (out) toast.quiet(`Bots can’t play that, so ${next.bots!.n === 1 ? "yours is" : "yours are"} out`);
+  };
   const tap = (t: Tap) => put((x) => tapped(C, x, t, pg));
   const drawn = { b: g, se: on.season, facts, pictures, open };
   const show = !facts.sport && !!facts.points?.set;
