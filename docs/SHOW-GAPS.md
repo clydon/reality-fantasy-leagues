@@ -22,7 +22,7 @@ field second, code for one show last). No results in here: seasons by name and n
 | 14 | Two hours in one night that the listings have as two episodes, and the reverse | One night, two boxes on the strip (or one box for two) | Survivor 35, 36, 49; 29 | Not begun |
 | 15 | Somebody goes before there are teams at all | They're in the cast and out in Episode 1, never told apart from a vote | Survivor 10 | Small; goes with 12 |
 | 16 | A pair changes: one of the two goes or is swapped, and the other plays on with somebody new | The rules can say pairs change, not that one of them goes home alone and the other stays | The Challenge 21, 24, 36, 37, 38, 41 (to be checked as each is read) | Not begun; after 2 |
-| 17 | Somebody new comes in partway for whoever left | That people arrive can be said, not who came in for whom | The Challenge, about 25 seasons, 21 and 24 for certain (to be counted) | Not begun; with 6 |
+| 17 | Somebody new comes in partway for whoever left | That people arrive can be said, not who came in for whom; and till they arrive they're listed with everybody still in, a pair of them as a pair of their own beside the teams (seen on a phone, The Challenge 27) | The Challenge, about 25 seasons, 21 and 24 for certain (to be counted) | Not begun; with 6 |
 | 18 | Judges' scores and viewers' votes decide it together | One way of deciding a part of the show | Dancing with the Stars 35 | Not begun |
 | 19 | Scores are out of a top that changes by the night | A score with no "out of" | Dancing with the Stars 35 | Not begun |
 | 20 | Half the cast perform one night and half the next | "Didn't dance" and "no score yet" look the same | Dancing with the Stars 35 | Not begun |

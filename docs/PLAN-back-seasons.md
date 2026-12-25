@@ -75,14 +75,17 @@ Looked at on a copy with a dozen Survivor seasons in, at 390: Add a show, the se
 | | |
 | --- | --- |
 | A, the step | done: `scripts/survivor-season.js`, `library.js survivor <n>`; a season's own rules, the readers' question, every face |
-| A, the seasons | 44 of 50 whole and passing: all but 7, 22, 23, 27, 38 and 40, which wait for `returns`. Eleven looked at on a phone, one played as a game |
-| A2, Australia | ten pass: 1, 3, 4, 5, 7, 9 to 13. 2, 6, 8 and 14 wait for `returns` |
+| A, the seasons | 49 of 50 whole and passing. 22, 23, 27, 38 and 40 are made with their way back (branch `library-5`, which is release-520 with this work on it): they go in once `returns` is live, and nobody has looked at them on a phone yet. 7's way back was sprung on everybody: it waits for `told-from` (`season.rules.later`, docs/IMPORT-A-SHOW.md there). Eleven of the others looked at on a phone, one played as a game |
+| A2, Australia | ten pass: 1, 3, 4, 5, 7, 9 to 13. 2, 6, 8 and 14 wait for `told-from`: in the data the place they wait first turns up in the middle of 6, 8 and 14 (`waitsAt`), so their rules can't say it from the start |
 | B, the survey | done: [SURVEY-challenge.md](SURVEY-challenge.md) |
-| B, the seasons | **38 made:** 2 to 20, 22, 23, 25, 27, 29, 31, 33, 34, 35, 39, 40, All Stars 1 to 5, USA 1 and 2, World Championship. The ones from `every-show` on (seventeen, on branch `library-4`) say each stage as a phase. 26, 28, 30 and 32 wait for `returns`; 21, 24, 36, 37, 38 and 41 for a pair that changes (SHOW-GAPS 16). 1 is five people who win or lose every mission together: nothing to pick between, so it isn't made |
-| C | looked at on a phone: Add a show lists a row a season and eight at most. The idea, one row a show, is drawn over the real screen and with the user |
+| B, the seasons | **38 made:** 2 to 20, 22, 23, 25, 27, 29, 31, 33, 34, 35, 39, 40, All Stars 1 to 5, USA 1 and 2, World Championship. The ones from `every-show` on (seventeen, on `library-4` and `library-5`) say each stage as a phase; 16, 27 and 40 are looked at on a phone, and one of the drawn kind (25), USA 1 and World Championship are still to be. 26, 28, 30 and 32 are still to be made, with a way back read off the chart (28's was sprung, and so was somebody's in 26); 21, 24, 36, 37, 38 and 41 for a pair that changes (SHOW-GAPS 16). 1 is five people who win or lose every mission together: nothing to pick between, so it isn't made |
+| C | one row a show: the user's yes, December 24, 5:38 PM; branch `one-row-519`, in release 5.19 |
 
 ## What bites
 
+- **A council is in the episode its votes say.** The dataset's list of who's in is a night ahead of its votes in a few seasons (22, 27, Australia 8), and an exit dated by it was a night late. The season's own write-ups said so: `check` names an episode whose write-up doesn't name whoever its results say went, and that's worth reading every time.
+- **Somebody who comes back** is `stintsOf` and `nightFor` (survivor-season.js): in and out night by night. `node ~/.gys/library/tools/survivor-over.js <library dir> <folder…>` prints it in counts.
+- **Somebody new partway is shown from the first night,** in a group of their own if they came as a pair (The Challenge 27): the app has no "not here yet" (SHOW-GAPS 17).
 - **Three Challenge spin-offs have an order.** All Stars 5, USA 1 and World Championship make their show a game here, so each goes in before its show's other seasons, which carry rules of their own (`FIRST` in `scripts/challenge-season.js`).
 - **What a chart marks as winning the day isn't the same thing all season.** Where a season has teams for a while, the guide says whose day it was in those weeks and the chart in the others (`stages` in `challenge-rules.js`). `node ~/.gys/challenge-sources/over.js <library dir> <folder…>` prints a season an episode a line, in counts: look at it before anything else.
 - **A week over two episodes:** the elimination is won the night somebody lost it, which the cast's own table dates.
