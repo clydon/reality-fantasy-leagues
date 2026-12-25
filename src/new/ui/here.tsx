@@ -62,7 +62,7 @@ function WhosHere({ here, door, coming = null, known, onCatchUp }: Props) {
   const alone = !here.length;
   const shut = !!door && !door.on;
   const one = n > 1 ? `${n} here` : "Just you";
-  const two = odd ? `${odd.name} ${SAID[odd.state]}` : !few && lost ? `${lost} dropped off` : !alone ? null : shut ? "Nobody can see you" : (coming ?? (door ? "The couch can walk in" : null));
+  const two = odd ? `${odd.name} ${SAID[odd.state]}` : !few && lost ? `${lost} dropped off` : !alone ? null : shut ? "Nobody can see you" : (coming ?? (door ? "The couch can walk\u00a0in" : null));
   const faces = [...here].sort(byGoing).slice(0, FACES);
   const edge = (
     <>

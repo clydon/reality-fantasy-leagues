@@ -155,9 +155,9 @@ from before he came, and nothing after he goes.
 
 **What's hard, hardest first:**
 
-1. **Everything in the live view is asked by the couch's id, and Dev may never have it** (that's what keeps a guest out of the rest: PLAN-ways-in, 1b). Five routes: the talk, who's here, the questions, the Reddit threads, who's watching. Each has to take the letters in place of a couch, and the server finds the couch.
+1. **Everything in the live view is asked by the couch's id, and Dev may never have it** (that's what keeps a guest out of the rest: PLAN-ways-in, 1b). Five routes: the talk, with who's here in it; the questions; the Reddit threads; who's watching; and the couch's games on it, which he doesn't get. The others have to take the letters in place of a couch, and the server finds the couch.
    Step 1 already gave the view a second kind of room besides the couch's (your own), so this is a third.
-2. **One address, two systems.** gameyourshow.com/KQRM is the party's page, which isn't allowed to talk to our server at all (its own rule, in the Caddyfile). So ours have to be told apart before anything's asked: letters that begin with one the party's skips, which Caddy sends to the app. Whoever types ours into /play is sent on.
+2. **One address, two systems.** gameyourshow.com/KQRM is the party's page, which isn't allowed to talk to our server at all (its own rule, in the Caddyfile). So ours have to be told apart before anything's asked: letters that begin with one the party's skips (it has no vowels), which Caddy sends to the app. Whoever types ours into /play is sent on.
 3. **The couch off and the letters on** (the office) has nowhere to live: a watch along's talk and questions belong to a couch. That's a new thing to keep, and a migration of its own. **Leave it out at first:** the letters come with the couch, and turning the couch off turns them off.
 4. **An account, at kickoff.** A name and a password on a small phone while the game starts. The first pick, then a name (PLAN-ways-in, slice 3) is the real answer, and should come before this or with it.
 5. **Faces.** Dev knows nobody's and they don't know his: who's here has to bring each face with it, the animal, never a photo.
