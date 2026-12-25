@@ -2,7 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Crown, Shield, Trophy, Tv, UserPlus, Users, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Crown, Shield, Tv, UserPlus, Users, type LucideIcon } from "lucide-react";
 import { calledOf } from "@/lib/game/cast-name.js";
 import { COUCH_POINTS, leadWorthNaming, type PointKind } from "@/lib/game/couch-standings";
 import {
