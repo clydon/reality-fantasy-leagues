@@ -20,12 +20,14 @@ globalThis.localStorage = {
 };
 let sent = [];
 let answer = {};
+let signal = true;
 globalThis.fetch = async (url, o) => {
   sent.push(JSON.parse(o.body));
+  if (!signal) throw new TypeError("Failed to fetch");
   return { ok: true, json: async () => answer };
 };
 
-const { writeLeft, readLeft, onBehind, setPlaceMoved } = jiti("../src/new/sports/place.ts");
+const { writeLeft, readLeft, placeFirst, onBehind, setPlaceMoved } = jiti("../src/new/sports/place.ts");
 let held = [];
 let moves = [];
 onBehind((event) => held.push(event));
@@ -112,4 +114,23 @@ test("the 15 seconds' own writes tell the account nothing new; leaving the page 
   writeLeft(g, null, { league: L });
   assert.equal(sent[2].place, null);
   assert.equal(readLeft(g), null);
+});
+
+test("one that didn't get through goes again with the next write, and ahead of an answer given behind live", async () => {
+  const g = game();
+  signal = false;
+  writeLeft(g, at({ mode: "synced", moment: PLAY }), { league: L });
+  await settle();
+  const [first] = placeFirst(g);
+  assert.equal(first.url, "/api/sports/places");
+  assert.equal(first.body.game, g);
+  assert.equal(first.body.place.moment, PLAY);
+  signal = true;
+  writeLeft(g, at({ mode: "synced", moment: PLAY + 15_000 }), { league: L });
+  assert.equal(sent.length, 2);
+  assert.equal(sent[1].place.moment, PLAY + 15_000);
+  await settle();
+  assert.deepEqual(placeFirst(g), [], "it's in: nothing to say first");
+  writeLeft(g, at({ mode: "synced", moment: PLAY + 30_000 }), { league: L });
+  assert.equal(sent.length, 2);
 });

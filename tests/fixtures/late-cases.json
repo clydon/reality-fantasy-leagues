@@ -1,0 +1,14 @@
+{
+  "about": "An answer tapped in time and sent late (docs/PLAN-lost-signal.md, \"In time, for five minutes\"). The app (src/lib/sports/late.ts) and the party's rooms (rooms/src/room.ts held) are held to the same cases. Seconds, from when the question closed: tapped, heard from last (null: never), sent; and how many of theirs had come late already.",
+  "cases": [
+    ["tapped as it was open, sent a minute after", { "tapped": -5, "heard": -20, "sent": 60, "lates": 0 }, true],
+    ["tapped the second it closed", { "tapped": 0, "heard": -20, "sent": 60, "lates": 0 }, true],
+    ["five minutes after, to the second", { "tapped": -5, "heard": -20, "sent": 300, "lates": 0 }, true],
+    ["a second past five minutes", { "tapped": -5, "heard": -20, "sent": 301, "lates": 0 }, false],
+    ["tapped half a minute after it closed", { "tapped": 30, "heard": -20, "sent": 90, "lates": 0 }, false],
+    ["heard from a minute after it closed: they were on the line", { "tapped": -5, "heard": 60, "sent": 90, "lates": 0 }, false],
+    ["the eighth of a night", { "tapped": -5, "heard": -20, "sent": 60, "lates": 7 }, true],
+    ["the ninth", { "tapped": -5, "heard": -20, "sent": 60, "lates": 8 }, false],
+    ["nothing of theirs ever heard from", { "tapped": -5, "heard": null, "sent": 200, "lates": 0 }, true]
+  ]
+}
