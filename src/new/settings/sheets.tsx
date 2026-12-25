@@ -145,11 +145,11 @@ export function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChan
   const name = draft ?? p?.name ?? "";
   const changed = !!p && name.trim() !== p.name;
   // What they'd sign in as: as they do now where the name still fits it, else made from the new one, and the next where somebody has that.
-  const own = p?.account.username ?? null;
+  const signIn = p?.account.username ?? null;
   const [taken, setTaken] = useState<string | null>(null);
   const animal = p?.drawn.startsWith("animal:") ? p.drawn.slice(7) : "owl";
   const logins = useMemo(() => (isName(name) ? usernamesFor(name, animal) : []), [name, animal]);
-  const login = [own, taken].find((u) => !!u && logins.includes(u)) ?? logins[0] ?? null;
+  const login = [signIn, taken].find((u) => !!u && logins.includes(u)) ?? logins[0] ?? null;
 
   const saveName = async () => {
     if (!login) return setError(NO_NAME);
@@ -330,7 +330,7 @@ export function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChan
           {/* What it's for, and what they sign in with (the user, 2026-12-21: "it's not clear if 'your name' is also your sign in username, or if it's just
               display name"). Mo signs in as mo1. */}
           <p id="profile-name-note" data-profile-name-note className="mt-1.5 text-detail text-muted-foreground">
-            {!own ? "Your couch sees it." : own === p?.name.toLowerCase() ? "Your couch sees it, and you sign in with it." : `Your couch sees it. You sign in as ${own}.`}
+            {!signIn ? "Your couch sees it." : signIn === p?.name.toLowerCase() ? "Your couch sees it, and you sign in with it." : `Your couch sees it. You sign in as ${signIn}.`}
           </p>
           {error && (
             <p role="alert" data-profile-error className="mt-2 text-detail font-semibold text-destructive">
@@ -339,7 +339,7 @@ export function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChan
           )}
           {changed && (
             <Btn tone="ink" wide className="mt-3" data-profile-save disabled={busy === "name" || !name.trim()} action={saveName}>
-              {busy === "name" ? "Saving…" : login && login !== own ? `Save · you'll sign in as ${login}` : "Save"}
+              {busy === "name" ? "Saving…" : login && login !== signIn ? `Save · you'll sign in as ${login}` : "Save"}
             </Btn>
           )}
         </div>
