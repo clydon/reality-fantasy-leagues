@@ -18,7 +18,7 @@
 //
 // Pure CommonJS, like ./schema.js.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS on purpose, see ./schema.js */
-const { LINE_GAME, CARD_OUT_HOURS, PRESET_LABELS, NAMES, fullSpec, countKind, presetOf, sameValue, own, spanStart, spanEnd, spanEndPhase, playsAs, callsAsk, finaleIn, draftQuestions, betsFit, poolParts, poolWays, budgetParts, keepParts, seatPeople, knockoutParts, answerParts, livesQuestion, matchupParts, categoryParts, squaresParts, ordinalWord, questionsGame, poolByPoints, teamParts, handicapParts, stageOn, ON_CHANGE, nextStageAts, fallsTo, stageSide, mainCount, stageAlongside, stageSeason, seasonKey, sameSeason, isPlayers, isBeat, waiverOwnOf, waiverMoves, weekParts, momentsPick, bankOf, oddsTimes, splitBet, isTicket, ticketOf, rolesOf, twistOf, poolFilter, cardOf, isCardQuestion, onlyCard, questionLines, lifeRides, askOf: linesOf, OUTSIDE } = require('./schema.js');
+const { LINE_GAME, CARD_OUT_HOURS, PRESET_LABELS, NAMES, fullSpec, countKind, presetOf, sameValue, own, spanStart, spanEnd, spanEndPhase, playsAs, callsAsk, finaleIn, draftQuestions, asYouGo, fillsAt, picksInTurn, swapsAsYouGo, betsFit, poolParts, poolWays, budgetParts, keepParts, seatPeople, knockoutParts, answerParts, livesQuestion, matchupParts, categoryParts, squaresParts, ordinalWord, questionsGame, poolByPoints, teamParts, handicapParts, stageOn, ON_CHANGE, nextStageAts, fallsTo, stageSide, mainCount, stageAlongside, stageSeason, seasonKey, sameSeason, isPlayers, isBeat, waiverOwnOf, waiverMoves, weekParts, momentsPick, bankOf, oddsTimes, splitBet, isTicket, ticketOf, rolesOf, twistOf, poolFilter, cardOf, isCardQuestion, onlyCard, questionLines, lifeRides, askOf: linesOf, OUTSIDE } = require('./schema.js');
 const { PLAYOFFS } = require('../sequence/bracket.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
@@ -41,6 +41,8 @@ function wordsOf(ctx) {
   const part = isObj(c.part) && c.part.singular ? c.part : { singular: 'episode', plural: 'episodes' };
   return {
     show: c.show || null,
+    // Everybody at their own pace (a rule or two is said otherwise: nobody waits for anybody).
+    ownPace: c.ownPace === true,
     castaway,
     castaways: c.castaways || (c.castaway ? `${castaway}s` : 'people'),
     part: part.singular,
@@ -369,9 +371,9 @@ function whenPhrase(t, w) {
 const timesRules = (sc, w) => (Array.isArray(sc.times) ? sc.times.filter(isObj) : []).map((t) => `Points ${whenPhrase(t, w)} count ${timesWord(t.times)}.`);
 /** C3: a multiplier on how a holding joined, in words: "half", "a quarter", "in full", "double". */
 const joinedWord = (x) => ({ 1: 'in full', 0.25: 'a quarter' })[x] || timesWord(x);
-const JOINED_NOUN = { draft: ['', ''], pickup: ['pickup', 'pickups'], replacement: ['replacement', 'replacements'], swap: ['swap', 'swaps'] };
+const JOINED_NOUN = { draft: ['', ''], pickup: ['new person', 'new people'], replacement: ['replacement', 'replacements'], swap: ['swap', 'swaps'] };
 /**
- * C3: a draft's multipliers on how a holding joined (score.multiply), a sentence each: "Who you draft scores double.", "Pickups score
+ * C3: a draft's multipliers on how a holding joined (score.multiply), a sentence each: "Who you draft scores double.", "New people score
  * half.", "Your first replacement scores half, your second a quarter, and every one after that a quarter." (per slot: "On each spot
  * on your team, the first replacement scores half, ..."; then 'ratio': "each one after that half the one before"). Only what's
  * said (a spec still being made can have it half-written).
@@ -406,17 +408,42 @@ function sharedMoves(s) {
   if (!replace && !swap) return null;
   return { replace, swap, ...made };
 }
+/** Somebody new, as you go: what the rules say of it, a sentence each (state-logic.js AsYouGoLogic). */
+function someoneNew(s, w) {
+  const waivers = s.extras.waivers, out = [];
+  if (!isObj(waivers) || !asYouGo(s)) return out;
+  const till = fillsAt(s), swap = swapsAsYouGo(s), win = isObj(waivers.windows) ? waivers.windows : {};
+  const FORGET = 'Forget, and the best one free comes in.', plays = s.count && (s.count.start || s.count.best), few = waivers.short;
+  // (How few that is can be the game's own: only once two are left, say.)
+  const short = Number.isInteger(few) && few !== plays - 1 ? (few ? `you’ve only ${say(few)} left` : 'you’ve nobody left') : plays ? `your team can’t play ${say(plays)}` : 'your team’s short';
+  const rule = waivers.replace === 'windows' && win.schedule === 'manual' ? 'never' : waivers.replace;
+  const every = win.schedule === 'everyEpisode' ? `Every ${w.part}` : `Every ${win.every || 3} ${w.parts}`;
+  const how = { always: 'When somebody’s out, pick someone new.', whenShort: `When ${short}, pick someone new for whoever’s out.`, windows: `${every}, pick someone new for whoever’s out.` }[rule];
+  if (till) {
+    out.push(`Nobody’s replaced till ${/merge/i.test(till) ? 'the merge' : `${phaseWord(till, w)} starts`}. Then pick someone new for everybody who’s out. ${FORGET}`);
+    if (swap && swap.once) out.push(`You can swap ${say(swap.of)} of yours then too.`);
+    out.push(how ? `After that: ${how.charAt(0).toLowerCase()}${how.slice(1)}` : 'After that, whoever goes home isn’t replaced.');
+  } else if (how) out.push(`${how} ${FORGET}`);
+  if (swap && !swap.once) out.push(`You can swap ${say(swap.of)} of yours ${swap.every === 1 ? `every ${w.part}` : `every ${swap.every} ${w.parts}`}.`);
+  // (Said only where it can happen: teams one of a kind. At your own pace nobody waits, so nobody goes first: state-logic.js MidSeasonLogic.bothGet.)
+  if (picksInTurn(s) && (how || till)) out.push(w.ownPace ? 'Two of you can end up with the same new person: you both get them.' : `If two of you want the same person, ${own(FIRST_WORDS, waivers.order) || FIRST_WORDS.rolling}.`);
+  return out;
+}
+/** Who goes first where two of them want the same new person (extras.waivers.order). */
+const FIRST_WORDS = { leastPoints: "whoever's behind goes first", mostPoints: "whoever's ahead goes first", rolling: 'you take turns going first' };
+/** What a swap's called: a sport's is an add/drop (its waivers); a show has none (AsYouGoLogic). */
+const swapNoun = (s) => (asYouGo(s) ? 'swap' : 'add/drop');
 /** C4: the sentence's few words for it: ", replacements from anyone still in". */
-function sharedMovesPhrase(m) {
-  if (m.replace && m.swap) return ', pickups from anyone still in';
-  return m.replace ? ', replacements from anyone still in' : ', add/drops from anyone still in';
+function sharedMovesPhrase(m, s) {
+  if (m.replace && m.swap) return asYouGo(s) ? ', replacements and swaps from anyone still in' : ', pickups from anyone still in';
+  return m.replace ? ', replacements from anyone still in' : `, ${swapNoun(s)}s from anyone still in`;
 }
 /** C4: How it works' rule for it ("Lose someone? Their replacement can be anyone still in, even a castaway on another team: ..."). */
-function sharedMovesRule(m, w) {
-  const anyone = `anyone still in, even a ${w.castaway} on another team: they're on both teams then.`;
+function sharedMovesRule(m, w, s) {
+  const anyone = `anyone still in, even a ${w.castaway} on another team: they're on both teams then.`, a = swapNoun(s) === 'swap' ? 'A swap' : 'An add/drop';
   if (m.replace && m.swap) return `Anyone you pick up can be ${anyone}`;
-  if (m.replace) return `Lose someone? Their replacement can be ${anyone}${m.swaps ? " An add/drop brings in only someone on nobody's team." : ''}`;
-  return `An add/drop can bring in ${anyone}${m.replaces ? " A replacement is someone on nobody's team." : ''}`;
+  if (m.replace) return `Lose someone? Their replacement can be ${anyone}${m.swaps ? ` ${a} brings in only someone on nobody's team.` : ''}`;
+  return `${a} can bring in ${anyone}${m.replaces ? " A replacement is someone on nobody's team." : ''}`;
 }
 /** A14 part 3: a bounty, the sentence's and How it works' first rule: "Bounties: when one of your castaways votes out someone else's,
  *  you take 2 points from them." Null for none. */
@@ -532,10 +559,10 @@ function sentenceParts(s, w) {
     if (acrossOf(s)) put(` from across the ${acrossWord(s, w)}s`, 'get');
     // Cast properties (chunk 4): what a team needs ("needing 1 Interior and 1 Deck").
     if (needsOf(s)) put(`, needing ${needsPhrase(s)}`, 'get');
-    // Part 3c: a stock market buys and sells when its waiver windows open.
+    // Part 3c: a stock market buys and sells as often as it trades (tradeWhen).
     if (budget && budget.trade && !budget.auction) put(` with ${budget.total} to spend`, 'get');
     else if (budget && !budget.auction) put(` under a salary cap of ${budget.total}`, 'get');
-    if (budget && budget.trade) put(`, then buys and sells ${tradeWhen(s, w)}`, 'get');
+    if (budget && budget.trade && tradeWhen(s, w)) put(`, then buys and sells ${tradeWhen(s, w)}`, 'get');
     if (count === 'start') put(` and starts ${s.count.start} each ${w.part}${slotsOf(s) ? ` (${slotsPhrase(s)})` : ''}`, 'count');
     // A9 part 2: a lineup's captain.
     if (count === 'start' && isObj(s.score.captain) && isNum(s.score.captain.times)) put(`, one of them a captain who scores ${timesWord(s.score.captain.times)}`, 'score');
@@ -551,7 +578,7 @@ function sentenceParts(s, w) {
     if (keep) put(keep.each === 1 ? `, keeping one of last season's team if they come back` : `, keeping up to ${say(keep.each)} of last season's team who come back`, 'get');
     // C4: an exclusive draft whose replacements (or swaps) are shared.
     const moves = sharedMoves(s);
-    if (moves) put(sharedMovesPhrase(moves), 'extras');
+    if (moves) put(sharedMovesPhrase(moves, s), 'extras');
     // C2 part 4c: its own questions beside the team.
     const asks = draftQuestions(s);
     if (asks.length) put(`, and answers ${say(asks.length)} ${asks.length === 1 ? 'question' : 'questions'} before ${askWhen(asks, w)}: ${listOf(asks.map(questionPhrase))}`, 'ask');
@@ -1411,9 +1438,15 @@ function groupSlotRules(s, w) {
   return out;
 }
 
-/** When a stock market trades (A10 part 3c), as its waiver windows open: "after every episode", "every 2 episodes", "when a
- *  window opens". */
+/** When a stock market trades (A10 part 3c), a trade being a swap: "after every episode", "every 2 episodes", "once, at the merge"; null where it never does. A
+ *  sport's as its waiver windows open, "when a window opens" where that's by hand. */
 function tradeWhen(s, w) {
+  if (asYouGo(s)) {
+    const swap = swapsAsYouGo(s), till = fillsAt(s);
+    if (!swap) return null;
+    if (swap.once) return /merge/i.test(till) ? 'once, at the merge' : `once, when ${phaseWord(till, w)} starts`;
+    return swap.every === 1 ? `after every ${w.part}` : `every ${say(swap.every)} ${w.parts}`;
+  }
   const win = isObj(s.extras.waivers) && isObj(s.extras.waivers.windows) ? s.extras.waivers.windows : null;
   if (!win || win.schedule === 'manual') return 'when a window opens';
   return win.schedule === 'everyEpisode' ? `after every ${w.part}` : `every ${say(win.every)} ${w.parts}`;
@@ -1431,11 +1464,11 @@ function marketRules(s, b, w) {
   const trades = out.length;
   const when = tradeWhen(s, w);
   const fee = b.trade.fee ? `, each trade costing ${b.trade.fee}` : '';
-  out.push(`${cap(when)}, until the next ${w.part} starts, sell one of yours at today's price and buy someone at theirs: ${swaps >= s.get.each ? 'as many as your team' : swaps === 1 ? 'one trade' : `up to ${say(swaps)} trades`} each time${fee}. What you sell for goes into your cash, and nobody spends more than they have.`);
+  if (when) out.push(`${cap(when)}, until the next ${w.part} starts, sell one of yours at today's price and buy someone at theirs: ${swaps >= s.get.each ? 'as many as your team' : swaps === 1 ? 'one trade' : `up to ${say(swaps)} trades`} each time${fee}. What you sell for goes into your cash, and nobody spends more than they have.`);
   if (isObj(s.extras.waivers) && s.extras.waivers.replace !== 'never') out.push(`Someone gone home sells for ${b.gone === 'last' ? 'what they cost when they went' : 'nothing'}, and you can buy someone in their place then too.`);
   else out.push(`Someone gone home is worth ${b.gone === 'last' ? 'what they cost when they went' : 'nothing'}.`);
   out.push(s.get.own === 'shared' ? `Anyone still in can be bought, by more than one of you.` : `You can buy only someone nobody holds.`);
-  out.push("Don't trade and you keep who you have.");
+  if (when) out.push("Don't trade and you keep who you have.");
   if (s.rank.by === 'worth') out.push(`Most worth wins: your cash plus your team at today's prices. Ties go to the most points.`);
   // B5b: each line's part (tagRules' parts): the money before it starts, the trades each episode, worth how you win.
   Object.defineProperty(out, 'at', { value: out.map((x, i) => (i < trades ? 'start' : /^Most worth wins/.test(x) ? 'win' : 'each')), enumerable: false });
@@ -1599,7 +1632,7 @@ function rulesOf(s, w) {
     if (draft) rules.push(draft);
     // C4: whom a replacement or a swap brings in, where it isn't the draft's own.
     const moves = sharedMoves(s);
-    if (moves) rules.push(sharedMovesRule(moves, w));
+    if (moves) rules.push(sharedMovesRule(moves, w, s));
     // A12 part 1: a draft that opens at its game's start drafts from who's still in then.
     if (isObj(s.extras.draft) && s.extras.draft.opens === 'start') rules.push(`The draft opens once it's known where the game starts and the ${w.part} before it has results, so you draft from who's still in.`);
     const draws = drawRules(s, w);
@@ -1668,10 +1701,11 @@ function rulesOf(s, w) {
       rules.push('No lineups to set. Just watch.');
     }
     // A10 part 3c: a stock market's moves are its trades (drawRules says them).
-    if ((count === 'start' || count === 'best') && !(budgetParts(s) || {}).trade) {
+    if ((count === 'start' || count === 'best' || (count === 'all' && asYouGo(s))) && !(budgetParts(s) || {}).trade) {
       const pickups = isObj(waivers) && waivers.replace !== 'never';
       const swaps = isObj(waivers) && isObj(waivers.windows) && waivers.windows.swaps > 0;
-      if (pickups) rules.push(`Lose someone? Pick who comes in on waivers.${swaps ? ' Waiver windows let you add/drop someone too.' : ''}`);
+      if (asYouGo(s)) rules.push(...someoneNew(s, w));
+      else if (pickups) rules.push(`Lose someone? Pick who comes in on waivers.${swaps ? ' Waiver windows let you add/drop someone too.' : ''}`);
       else if (swaps) rules.push(`Waiver windows let you drop one of your ${w.castaways} for someone new.`);
     }
     // C2 part 4c: its own questions, their points added to your team's.
@@ -1918,15 +1952,18 @@ function detailsOf(s, w) {
   out.push({ id: 'join', label: 'Who can join', recommended: e.join === null, value: e.lockedDown ? "Nobody new while it's frozen" : join });
   if (isObj(e.waivers) && isObj(e.waivers.windows)) {
     const win = e.waivers.windows;
+    const often = asYouGo(s) ? swapsAsYouGo(s) : null;
     // Step 2.5: waivers every game day (claims each morning, the window's swaps the week's). The words are 4.0's to finish.
-    const windows = win.schedule === 'manual' ? (win.swaps > 0 ? 'windows when you open one' : 'no windows unless you open one')
+    const windows = asYouGo(s) ? (often ? `${often.of === 1 ? 'one swap' : `${often.of} swaps`}${often.once ? ' then' : ` every ${often.every === 1 ? w.part : `${often.every} ${w.parts}`}`}` : 'no swaps')
+      : win.schedule === 'manual' ? (win.swaps > 0 ? 'windows when you open one' : 'no windows unless you open one')
       : e.waivers.daily === true ? `claims clear each game day's morning, free agents until its last game${win.swaps ? `, ${win.swaps === 1 ? 'one swap' : `${win.swaps} swaps`} a ${w.part}` : ''}`
       : `a window ${win.schedule === 'everyEpisode' ? `after every ${w.part}` : `every ${win.every} ${w.parts}`}${win.swaps ? `, ${win.swaps === 1 ? 'one swap' : `${win.swaps} swaps`}` : ''}`;
-    // Waivers that start with a phase: "From when Merged starts: ...".
-    const from = isObj(e.waivers.from) ? `From when ${phaseWord(e.waivers.from.phase, w)} starts: ` : '';
+    // As you go, waiting for a phase: "At the merge, everybody who's out, then when your team is short". (A sport's waivers never wait for one.)
+    const till = fillsAt(s), then = e.waivers.replace !== 'never' ? own(REPLACE_WORDS, e.waivers.replace) : null;
+    const from = till ? `${/merge/i.test(till) ? 'At the merge' : `When ${phaseWord(till, w)} starts`}, everybody who’s out${then ? ', then ' : ''}` : '';
     // C4: whom a shared replacement or swap brings in.
     const moves = sharedMoves(s);
-    out.push({ id: 'waivers', label: 'Replacing people who leave', recommended: rec('waivers'), value: `${from}${(own(REPLACE_WORDS, e.waivers.replace) || 'Replacements as set').replace(/^./, (c) => (from ? c.toLowerCase() : c))} · ${windows}${moves ? ` ·${sharedMovesPhrase(moves).slice(1)}` : ''}` });
+    out.push({ id: 'waivers', label: 'Replacing people who leave', recommended: rec('waivers'), value: `${from}${from ? (then || '').replace(/^./, (c) => c.toLowerCase()) : own(REPLACE_WORDS, e.waivers.replace) || 'Replacements as set'} · ${windows}${moves ? ` ·${sharedMovesPhrase(moves, s).slice(1)}` : ''}` });
   }
   // Side bets went (BACKLOG 607): only a game that had them says so (their points kept); none is offered them.
   if (betsFit(s) && isObj(e.bets)) out.push({ id: 'bets', label: 'Side bets', recommended: true, value: 'Ended; any made earlier keep their points' });
@@ -2148,7 +2185,7 @@ function twistShorts(s, w) {
   if (Array.isArray(sc.multiply) && sc.multiply.length) {
     const m = sc.multiply[0];
     const first = Array.isArray(m.times) ? m.times[0] : m.times;
-    out.push(`${m.joined === 'draft' ? 'Draftees' : m.joined === 'swap' ? 'Add/drops' : m.joined === 'pickup' ? 'Pickups' : 'Replacements'} score ${timesShort(first)}`);
+    out.push(`${m.joined === 'draft' ? 'Draftees' : m.joined === 'swap' ? cap(`${swapNoun(s)}s`) : m.joined === 'pickup' ? 'New people' : 'Replacements'} score ${timesShort(first)}`);
   }
   if (finaleIn(asks)) out.push('Finale picks');
   else if (g.by === 'draft' && asks.length) out.push(asks.length === 1 && typeof asks[0].ask === 'string' && asks[0].ask.trim() ? `Plus ${lowerFirst(asks[0].ask.trim().replace(/\?$/, ''))}` : `Plus ${asks.length} ${asks.length === 1 ? 'question' : 'questions'}`);

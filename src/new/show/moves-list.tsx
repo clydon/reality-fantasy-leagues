@@ -15,6 +15,7 @@ import { openCall } from "./calls";
 import { isRequired, moveCard, openMove } from "./moves";
 import { catchingUpIn } from "./pace-plate";
 import { openSheet } from "./questions";
+import { openPick } from "./replace/open";
 import { showLabel } from "./react";
 import { startRun } from "./moves-run-store";
 
@@ -95,16 +96,16 @@ export function MovesListSheet({ show }: { show: ShowData }) {
     rows.push({
       key: `${m.kind}:${m.leagueId}:${m.episode ?? ""}`,
       title: c.title,
-      sub: [m.leagueName, m.deadline ? `${m.kind === "pickup" ? "Choose by" : "Due"} ${lockTime(Date.parse(m.deadline))}` : c.line].filter(Boolean).join(" · "),
+      sub: [m.leagueName, m.kind === "pickup" ? c.line : m.deadline ? `Due ${lockTime(Date.parse(m.deadline))}` : c.line].filter(Boolean).join(" · "),
       due: true,
       at: m.deadline ? Date.parse(m.deadline) : null,
-      // A replacement's episode is the one that caused it, not the one the moves are for (round e3r: "Before Ep 12" over Ep 13's).
-      ep: m.kind === "pickup" ? null : (m.episode ?? null),
+      ep: m.episode ?? null,
       go: () => {
         if (c.href) {
           closeMovesList();
           return nav.push(c.href);
         }
+        if (c.pick) return openPick({ leagueId: c.pick });
         if (c.call != null) return openCall({ seasonId, couchId: show.couch?.id ?? null, episode: c.call, label: showLabel(show), solo: show.solo });
         // One game's move in its own sheet.
         if (c.tab) return openMove(c.tab, c.leagueId ?? m.leagueId);

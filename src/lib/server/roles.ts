@@ -1,8 +1,8 @@
 import type { PoolClient } from "pg";
 import { pool, HttpError, syncStagesFor } from "./db";
 
-// League roles (db/migrations/0105): Commissioner (results, waivers, rules and roles), Game admin (results and
-// waivers, can pick for people in a draft; not rules or roles) and member. Roles can be handed off or shared;
+// League roles (db/migrations/0105): Commissioner (results, a sport's waivers, rules and roles), Game admin (results and
+// a sport's waivers, can pick for people; not rules or roles) and member. Roles can be handed off or shared;
 // a league always keeps at least one Commissioner. The classic app knows only commissioner and member, so a
 // Game admin is a member there.
 

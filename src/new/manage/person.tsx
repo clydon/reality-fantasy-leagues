@@ -14,6 +14,7 @@ import { backstage, gameAdmin, moves, type GameBoard, type LeagueRole } from "..
 import { manageApi, type OutOfGame } from "../settings/api";
 import { ActionRow, Rows, ValueRow } from "../settings/rows";
 import { Face } from "../show/parts";
+import { openPick } from "../show/replace/open";
 import { HoldSheet } from "../ui/guards";
 import { FitName } from "../ui/fit-line";
 import { Btn } from "../ui/parts";
@@ -62,7 +63,7 @@ const dueOf = (g: GameBoard, s: BoardSeat) => g.due?.people.find((x) => x.player
 /** A game always has somebody who runs it. */
 const isLast = (g: GameBoard, s: BoardSeat) => s.role === "runs" && g.people.filter((x) => x.role === "runs").length < 2;
 /** Whether there's anything to do with somebody, for whoever's looking: a face with nothing on its sheet is only a face. */
-export const actsOn = (g: GameBoard, s: BoardSeat): boolean => !!dueOf(g, s) || !!claimOf(g, s) || (g.you === "runs" && (!!s.bot || (!!s.userId && !(s.you && isLast(g, s)))));
+export const actsOn = (g: GameBoard, s: BoardSeat): boolean => !!dueOf(g, s) || !!claimOf(g, s) || !!g.toFill[s.id] || (g.you === "runs" && (!!s.bot || (!!s.userId && !(s.you && isLast(g, s)))));
 
 /** Somebody, for whoever runs the game: what they do in it, what they haven't done yet, and the way out. */
 export function PersonSheet({ p, s }: { p: People; s: BoardSeat }) {
@@ -70,7 +71,7 @@ export function PersonSheet({ p, s }: { p: People; s: BoardSeat }) {
   const [doing, setDoing] = useState<"move" | "claim" | null>(null);
   const [hold, setHold] = useState<OutOfGame | false>(false);
   const runs = g.you === "runs";
-  const [due, week, claim, last] = [dueOf(g, s), weekOf(g), claimOf(g, s), isLast(g, s)];
+  const [due, week, claim, last, fill] = [dueOf(g, s), weekOf(g), claimOf(g, s), isLast(g, s), g.toFill[s.id] ?? 0];
   if (doing === "move" && due && g.due) return <MoveFor g={g} who={due} after={after} onClose={onClose} />;
   if (doing === "claim" && week && claim) return <ClaimFor seasonId={seasonId} couchId={couchId} game={week} who={{ playerId: claim.playerId, name: claim.name }} onClose={onClose} />;
   const role = async (to: LeagueRole) => {
@@ -83,9 +84,10 @@ export function PersonSheet({ p, s }: { p: People; s: BoardSeat }) {
     <>
       <Sheet open={hold === false} onOpenChange={(o) => !o && onClose()} title={s.you ? "You" : s.name}>
         <div data-person-sheet={s.name} className="flex flex-col gap-3 pb-2">
-          {(due || claim) && (
+          {(due || claim || fill > 0) && (
             <Rows flat>
               {due && <ValueRow data="move-for" title={g.due!.kind === "lineup" ? "Set their lineup" : "Make their pick"} value={g.due!.says} onClick={() => setDoing("move")} />}
+              {fill > 0 && <ValueRow data="pick-for" title="Pick for them" value={`${fill} to replace`} onClick={() => (onClose(), openPick({ leagueId: g.id, player: s.id, name: s.name }))} />}
               {claim && <ValueRow data="claim-for" title="Choose for them" value={week!.period!.due ? `by ${airTime(Date.parse(week!.period!.due))}` : null} onClick={() => setDoing("claim")} />}
             </Rows>
           )}

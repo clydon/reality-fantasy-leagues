@@ -50,7 +50,8 @@ const WINDOWS = [
   { id: "2h", within: 2 * HOUR },
   { id: "24h", within: 24 * HOUR },
 ];
-const REMINDABLE = new Set(["lineup", "pick", "prediction", "blindDraft"]);
+// ("pickup": somebody to replace before this one, in a game that replaces as you go. A sport's claim is optional, so nobody's reminded of one.)
+const REMINDABLE = new Set(["lineup", "pick", "prediction", "blindDraft", "pickup"]);
 // The morning after airtime (9am in the season's zone, at least six hours after it aired): morningAfter, which the final
 // results' time is reckoned from.
 const MORNING = "09:00";

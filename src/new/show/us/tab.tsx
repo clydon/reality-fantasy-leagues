@@ -14,7 +14,6 @@ import { epName, unbroken } from "@/lib/game/show-words";
 import { counting, friendsAlone, lengthOf, ours, usIn, type Length } from "@/lib/game/show-us";
 import { byWords, sayHow } from "@/lib/game/whos-won-words";
 import { GAME_NAMES } from "@/lib/server/league-season";
-import { lockTime } from "../../clock";
 import { joinable, JoinButton, JoinGameSheet } from "../../couch/join-game";
 import { WhatsOn, type OnLine } from "../../couch/us/whats-on";
 import { knownMark } from "../../couch/where";
@@ -30,7 +29,6 @@ import { gameLine } from "../board";
 import { IfYouLike } from "../if-you-like";
 import { latestSeen, quickName } from "../night";
 import { oneGame } from "../this-week";
-import { useRevealStakes } from "../seen-it";
 import { episodesOf, seasonOver, type ShowData } from "../use-show";
 import { SeasonWon } from "../../won/page";
 import { askOf, resultOf, resultWords, startWords } from "../whats-on";
@@ -149,20 +147,12 @@ export function UsTab({ show, others, drafts, extras }: { show: ShowData; /** Th
   const early = seen !== null && show.episodes?.episodes.find((e) => e.number === seen)?.stage === "early";
   const held = mine.filter((g) => here(g) && counting(g) && !g.over && !g.done && g.revealFirst !== null).map((g) => g.revealFirst as number);
   const revealFirst = held.length ? Math.min(...held) : null;
-  const stakes = useRevealStakes(show, revealFirst !== null);
   const aside = behind ? `After ${epName(show.words, seen!, "long")}` : early ? "Early results" : null;
 
   // (Behind, no game asks for a move till the next results are seen: said once, with why.)
   const why = revealFirst !== null && (
     <p className="mt-2 text-pretty text-body-small text-muted-foreground">
       {unbroken(`Your next moves open once you’ve seen ${epName(show.words, revealFirst, "short")}: who left decides who you can pick.`)}
-      {stakes && (
-        <span data-games-stakes className="mt-1 block">
-          {stakes.lead}
-          <b className="font-bold text-foreground">{lockTime(Date.parse(stakes.at))}</b>
-          {stakes.rest}
-        </span>
-      )}
     </p>
   );
   // Everything two of us are in, finished ones too: an episode back, a game that's over since was still on.

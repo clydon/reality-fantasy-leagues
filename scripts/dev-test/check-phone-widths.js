@@ -167,7 +167,6 @@ async function couchWorld(pool) {
       ["game, Outlast", "alex", game("outlast")],
       ["scoring", "alex", `${show}/scoring`],
       ["a game's scoring", "alex", `${game("lineup")}?page=scoring&game=${fx.leagues.lineup}`],
-      ["waivers", "alex", `${show}/waivers`],
       ["games you run", "alex", `${show}/backstage`],
       ["a game you run", "alex", `${show}/backstage?page=game-settings&game=${fx.leagues.lineup}`],
       ["results", "alex", `${show}/backstage/results`],

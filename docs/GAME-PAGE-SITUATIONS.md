@@ -57,10 +57,10 @@ id in the Open menu.
 | NFL: hides scores, a game behind | Nothing past their mark, and that the others can already see it | Route check only | `nfl-hides-behind` |
 | NFL: last week's game cancelled | The cancelled game named; a week for nobody; the next lineup open | No (today's slice) | `nfl-cancelled` |
 | NBA: a week of three games in progress | The week laid out by game, who's locked now, what's final so far marked provisional | Page check `sports slates` (no week in progress) | `nba-week-in-progress` |
-| **The pilot with an exclusive draft and waivers** (a snake: nobody's castaway on two teams; a loss replaced, one swap a week) | | | |
-| A loss to replace, the week open | Who you lost and that you're owed a replacement, your one swap, the free agents, that someone else has a claim in (not what), when claims run, that anything unclaimed is filled; this week's opponent beside it | No (no situation had waivers; the generator never made a lineup an exclusive snake) | `xw-waivers-open` |
-| Claims in, waiting (live) | Your claim, ranked; someone else's in too; when the week runs | No | `xw-claims-in` |
-| The week ran the moment you claimed (own pace) | What the week gave you (Ann lost her first choice to Bo, who was ahead of her), your team now, free agency open, the lineup due; that it ran early and why (BACKLOG 83) | No | `xw-waivers-run` |
+| **The pilot with an exclusive draft and replacements** (a snake: nobody's castaway on two teams; a loss replaced, one swap a week) | | | |
+| A loss to replace (own pace) | Who's out and that it's yours to pick somebody new before you watch on; everybody nobody drafted, a friend's face on whoever they've picked as far as you've watched; this week's opponent beside it | Page check `check-replace.js --only=both` | `xw-place-open` |
+| Your pick, waiting on a friend who goes first (live) | Who you've picked, who you'd have instead, whose face goes first, by when you'll know; nothing due; the friend isn't told | Page check `check-replace.js --only=one` | `xw-pick-waits` |
+| You and a friend have the same new person (own pace) | Who came in for whom, that they picked them too and you each get all their points, till when it can change; the lineup due with whoever came in in it | Page check `check-replace.js --only=both` | `xw-both-have` |
 | NFL: a real-size pool, your lineup due | The lineup by position from a fifteen-man roster out of 344 (40 quarterbacks, 110 receivers...): who starts where, the bench, each player's line | No (the NFL world was 49 players, the lineup's slots in turn) | `nfl-real-pool-due` |
 | NFL: waivers open on a real-size pool | Some 300 free agents to find a player in (search, position, recent lines), two swaps, when claims run; Bo's claim in | No | `nfl-waivers-open` |
 | **The staged pilot** (the same head to head before and after the merge, each stage its own draft and record; the playoff in the merged stage; the overall by points) | | | |

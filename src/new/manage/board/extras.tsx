@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { Plus, Trophy } from "lucide-react";
 import { EXTRAS, inWords } from "@/lib/game/game-levers";
 import { BusyBits, useAction } from "../../ui/busy";
-import { Theirs } from "./block";
+import { OutArt, Theirs } from "./block";
 import { Cast, Chips, Heart, Num, Person, someOf, Tick, useBoard, type Board } from "./kit";
 
 const BOT = { id: "bot", userId: null, name: "Bot", bot: true as const };
@@ -41,6 +41,7 @@ const PICS: Record<string, (b: Board) => ReactNode> = {
   toptwist: () => <span className="flex items-center gap-1.5"><Person who={null} size={30} /><Num size={26}>×2</Num></span>,
   slots: () => <span className="flex gap-0.5"><Cast face={null} w={24} h={32} /><Cast face={null} w={24} h={32} /></span>,
   joined: () => <span className="flex items-center gap-1.5"><Cast face={null} w={26} h={32} /><Num size={26}>×½</Num></span>,
+  waivers: () => <OutArt to="swap" small />,
 };
 const NAMES = Object.fromEntries(EXTRAS);
 

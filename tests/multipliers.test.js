@@ -56,7 +56,7 @@ test("how a holding joined: its shape, defaults, words and settings; what's refu
   assert.deepEqual(G.multipliersOf({ preset: "outlast" }), []);
   // Words.
   const d = (s) => G.describeSpec(s);
-  assert.ok(d(P23).sentence.endsWith("Pickups score double."), d(P23).sentence);
+  assert.ok(d(P23).sentence.endsWith("New people score double."), d(P23).sentence);
   assert.ok(d(GAME2).sentence.endsWith("Your first replacement scores half, your second a quarter, and every one after that a quarter."), d(GAME2).sentence);
   assert.ok(d(GAME2).rules.includes("Each counts the boots they outlast while they're yours (one you drafted, their whole place), and keeps for you what they earned before you let them go."));
   const ratio = d(bestBall([{ joined: "replacement", times: [0.5], then: "ratio", per: "slot" }]));

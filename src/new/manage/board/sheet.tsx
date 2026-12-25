@@ -77,7 +77,7 @@ export function PartBody({ id, b, se, facts, page, open, airs = null, onTap, onC
   const s = b.spec;
   const league = facts.sport ?? null;
   const anyway = bidsAnyway(s, league);
-  const pg = useMemo(() => factsFor(C, page, se, league, anyway), [page, se, league, anyway]);
+  const pg = useMemo(() => factsFor(C, page, se, { sport: league, anyway, pace: b.run.pace }), [page, se, league, anyway, b.run.pace]);
   // (Which of them count is ticked on the list of them all, where that's here.)
   const list = useMemo(() => leversOf(C, id, s, pg).filter((x) => !(lines && leverKey(x) === "only.of")), [id, s, pg, lines]);
   const sport = !!facts.sport;
@@ -146,7 +146,8 @@ export function PartBody({ id, b, se, facts, page, open, airs = null, onTap, onC
     ) : (
       <Lever key={leverKey(x)} s={s} pg={pg} change={x.change} c={x.c} fixed onSet={() => {}} />
     );
-  const takes = id === "people" ? [] : (TAKES_OUT[id] ?? []).filter((x) => isOpen(open, x));
+  // (A show has no waivers to take out: its swaps are a number, and nobody replaced is one of its ways.)
+  const takes = id === "people" || (id === "out" && !sport) ? [] : (TAKES_OUT[id] ?? []).filter((x) => isOpen(open, x));
   const bank = !!s.score?.bank;
   const page1 = one === null;
   const levers = page1 && can.length > 0 && <Levers className={worth && sport ? "mb-2" : ownWays ? "mt-2" : ""}>{can.map((x) => draw(x, can.length === 1 && !ownWays))}</Levers>;

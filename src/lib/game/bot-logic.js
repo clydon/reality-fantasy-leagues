@@ -508,10 +508,12 @@ function catchUpTo(state, n) {
     if (!lj || !lj.catchingUp || !Number.isInteger(lj.seenThrough)) return;
     while (lj.seenThrough < n) {
       const week = lj.seenThrough + 1;
-      made += playWeek(state, p, week);
+      made += pickNew(state, p.id) + playWeek(state, p, week);
       lj.seenThrough = week;
       G.markCaughtUp(state, p.id, week);
     }
+    // Whoever of theirs went in the one they've just got to: picked there and then, as a person can.
+    made += pickNew(state, p.id);
   });
   return made;
 }
@@ -541,10 +543,49 @@ function readyFor(state, n) {
   let made = 0;
   state.players.filter(isBot).forEach((p) => {
     const lj = p.lateJoin;
-    if (lj && lj.catchingUp && lj.seenThrough === n - 1) made += playWeek(state, p, n);
+    if (lj && lj.catchingUp && lj.seenThrough === n - 1) made += pickNew(state, p.id) + playWeek(state, p, n);
   });
   return made;
 }
+
+/** Whoever a computer player would have in a place of its, best first, on its own copy at its own episode: nothing past it exists there. */
+function placeChoice(state, playerId, after) {
+  const view = StateLogic.GhostLogic.viewFor(state, playerId, after);
+  return ranked(view, playerId, MidSeasonLogic.availableFor(view, playerId, "replace").map((c) => c.id), "value");
+}
+
+// Somebody of theirs is out, in a game that replaces as you go (StateLogic.AsYouGoLogic: a show's): a computer player picks the best it can have as soon as
+// it's seen them go, live as the results come in and at your own pace as it catches up, so nobody's ever waiting on one. Where teams are one of a kind, only
+// once nobody goes before it (AsYouGoLogic.before; the clock's own `settle` picks for it as its turn comes). Then its swaps, where the game has them, by a
+// claim's own rule (waiverClaim): its weakest still in, only for somebody who clearly beats them. Returns how many.
+function pickNew(state, playerId) {
+  const A = StateLogic.AsYouGoLogic;
+  if (!A.on(state)) return 0;
+  const w = A.window(state, playerId, null);
+  if (!w || !(A.open(state, playerId, w.after).count || A.swapsLeft(state, playerId, w.after))) return 0;
+  // Read on its own copy, at its own episode: nothing past it exists there.
+  const viewNow = () => StateLogic.GhostLogic.viewFor(state, playerId, w.after);
+  let made = 0;
+  for (let n = 0; n < 50; n++) {
+    const { count, lossIds } = A.open(state, playerId, w.after);
+    if (!count || A.before(state, playerId, w.after, lossIds[0]).length) break;
+    if (!placeChoice(state, playerId, w.after).some((id) => !A.take(state, playerId, w.after, lossIds[0], id).error)) break;
+    made++;
+  }
+  for (let n = A.swapsLeft(state, playerId, w.after); n > 0; n--) {
+    const view = viewNow();
+    const r = ratings(view, levelOf(view, playerId)), margin = levelOf(view, playerId).swap;
+    const fresh = new Set(A.made(state, playerId, w.after).map((tx) => tx.addedCastawayId));
+    const mine = view.castaways.filter((c) => c.status === "active" && (c.ownerIds || []).includes(playerId) && !fresh.has(c.id)).map((c) => c.id);
+    const drop = ranked(view, playerId, mine, "value").reverse()[0];
+    if (!drop || A.before(state, playerId, w.after, drop).length) break;
+    const best = ranked(view, playerId, MidSeasonLogic.availableFor(view, playerId, "swap").map((c) => c.id), "value").filter((id) => r[id].value - r[drop].value > margin);
+    if (!best.some((id) => !A.take(state, playerId, w.after, drop, id).error)) break;
+    made++;
+  }
+  return made;
+}
+const picksNew = (state) => (StateLogic.AsYouGoLogic.on(state) ? state.players.filter(isBot).reduce((n, p) => n + pickNew(state, p.id), 0) : 0);
 
 // A bot's claim for a waiver week (docs/PLAN-midseason-waivers.md, PLAN-waivers-v2.md), made when the
 // week processes: claims live outside `state` (they're private), so the server asks for this rather
@@ -627,7 +668,7 @@ function run(state) {
   if (!state.players.some(isBot)) return 0;
   let total = 0;
   for (let pass = 0; pass < 5; pass++) {
-    const made = snakeDraft(state) + irMoves(state) + lineups(state) + groupSlotPicks(state) + eliminatorPicks(state) + finalePicks(state) + squarePicks(state);
+    const made = snakeDraft(state) + irMoves(state) + picksNew(state) + lineups(state) + groupSlotPicks(state) + eliminatorPicks(state) + finalePicks(state) + squarePicks(state);
     total += made;
     if (!made) break;
   }
@@ -1184,4 +1225,4 @@ function catchUpWeeks(state, n) {
   return out;
 }
 
-module.exports = { LEVELS, DEFAULT_LEVEL, ruledOut, isBot, botIds, ratings, run, hasWork, draftFill, catchUpTo, readyFor, paceTeams, blindSubmissions, auctionBids, waiverClaim, groupSlotPicks, ANSWERS, answersQuestion, answersAll, answeredQuestions, answers, catchUpAnswers, catchUpWeeks, stakesPoints, needsRoom, hostLines, needsFacts, factsDue };
+module.exports = { LEVELS, DEFAULT_LEVEL, ruledOut, isBot, botIds, ratings, run, hasWork, draftFill, catchUpTo, readyFor, paceTeams, blindSubmissions, auctionBids, waiverClaim, placeChoice, groupSlotPicks, ANSWERS, answersQuestion, answersAll, answeredQuestions, answers, catchUpAnswers, catchUpWeeks, stakesPoints, needsRoom, hostLines, needsFacts, factsDue };

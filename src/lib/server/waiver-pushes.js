@@ -1,18 +1,18 @@
 // Every push mid-season waivers send (docs/PLAN-midseason-waivers.md, phase 3; the canvas's board 11),
-// in one place: who hears what when a week processes, the reminders six hours before it does, a
-// commissioner's Nudge, the line the results push gains when results open a week, and (waivers v2,
-// docs/PLAN-waivers-v2.md phase 3) "Waiver window open" when the commissioner opens, changes or turns
-// off a window, with a notice to anyone whose claim it trimmed.
+// in one place: who hears what when a week processes, the reminder six hours before it does, the line
+// the results push gains when results open a week, and (waivers v2, docs/PLAN-waivers-v2.md phase 3)
+// "Waiver window open" when the commissioner opens, changes or turns off a window, with a notice to
+// anyone whose claim it trimmed. Those are a sport's. A show has no weeks (StateLogic.AsYouGoLogic): a
+// pick that waited its turn says how it went, once (sendSettled).
 //
 // Plain CommonJS, like waivers.js beside it: withLeagueLock (db.ts) sends "Waivers processed" when a
 // week processes during a request (lazily, or on Process now), and the hourly job (db/waivers.js) when
 // it processes one on schedule with nobody looking. Both call sendProcessed, so a week is announced
 // once, by whoever processed it. Keep it free of Next.js imports.
 //
-// Spoilers: whether you're owed a pickup says one of yours left, so nothing here names a castaway, or
-// says you're owed anything, to someone who hasn't revealed the week's episode. They get the same
-// words whatever happened ("Waivers processed", "reveal Episode 3 before then"), and they get them
-// every week, owed or not, so even being sent one gives nothing away.
+// Spoilers: nothing here names anybody to someone who hasn't revealed the week's episode. They get the
+// same words whatever happened ("Waivers processed", "reveal Episode 3 before then"), and they get them
+// every week, so even being sent one gives nothing away.
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
 const StateLogic = require("../game/state-logic.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -20,7 +20,7 @@ const { calledOf } = require("../game/cast-name.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { seasonTail } = require("../game/season-name.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
-const { askedToReplace, seatDone } = require("../game/seat-done.js");
+const { seatDone } = require("../game/seat-done.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
 const { sendPush } = require("./push-core.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
@@ -144,16 +144,15 @@ function justProcessed(before, state) {
 
 /**
  * One message per member for a week that just processed, or none for them. Not revealed: the same
- * "Waivers processed" for everyone. Revealed: who you got, or that your claims missed, or that a
- * pickup's still yours to make; nothing at all for someone the week didn't touch, except on an
- * add/drop week with free agency, where an unused add/drop is still theirs.
+ * "Waivers processed" for everyone. Revealed: who you got, or that your claims missed; nothing at all
+ * for someone the week didn't touch, except on an add/drop week with free agency, where an unused
+ * add/drop is still theirs.
  * In the bell's grammar (lane 7 part 14): the game and what happened, then what's left to do, on a line each ("Couch Cup: you got Ori" / "On
  * your team for Ep 6"); four games that got Jelly said "You got Jelly" four times.
  */
 function processedMessages(state, period, name, people, label = null) {
   const n = period.episode;
   const fa = W.freeAgencyOn(state);
-  const cap = (s) => s.replace(/^./, (c) => c.toUpperCase());
   const out = [];
   // Step 2.5 (docs/PLAN-sports-ready.md): a game day's period (waivers every game day) tells only who got someone or missed: a push a
   // day to everyone ("waivers ran", "reveal first") would be noise.
@@ -168,33 +167,19 @@ function processedMessages(state, period, name, people, label = null) {
     const mine = period.run.results.filter((r) => r.playerId === m.playerId);
     const got = mine.filter((r) => r.outcome === "got" && r.castawayId);
     const missed = mine.some((r) => r.outcome === "missed");
-    const left = m.done ? { count: 0 } : W.replacementsOwed(state, m.playerId, period);
-    const owed = left.count;
-    const until = `Ep ${n + 1} ${period.closesAt ? "airs" : "is in"}`;
-    const fill = W.freeAgencyOn(state)
-      ? `pick a free agent before ${until}`
-      : W.autoFillOn(state)
-        ? `the top free agent comes in when ${until}`
-        : "no claim, no replacement this week";
     let title;
     let body;
     if (got.length) {
       title = `${name}: you got ${andList(got.map((r) => firstName(state, r.castawayId)))}`;
-      body = owed ? `${owed} more to replace before ${until}` : `On your team for Ep ${n + 1}`;
+      body = `On your team for Ep ${n + 1}`;
     } else if (missed) {
       // Who it was for, their first choice (lane 7 part 14): "Your claim didn't go through" left them to work out which.
       const wanted = [...new Set(mine.filter((r) => r.outcome === "missed").flatMap((r) => (r.passed || []).map((x) => x.castawayId)))].slice(0, 1);
       title = `${name}: ${wanted.length ? `you didn’t get ${firstName(state, wanted[0])}` : "your claim didn’t go through"}`;
-      body = `Someone ahead of you did${owed ? ` · ${fill}` : ""}`;
-    } else if (owed) {
-      title = `${name}: still ${owed === 1 ? "someone" : owed} to replace`;
-      body = cap(fill);
-    } else if (left.nobodyFree) {
-      title = `${name}: your spot stays empty`;
-      body = `Nobody free you can have before ${until}`;
+      body = "Someone ahead of you did";
     } else if (!daily && fa && W.swapsLeft(state, period, m.playerId) > 0) {
       title = `${name}: swaps are still open`;
-      body = `One of yours for a free agent, until ${until}`;
+      body = `One of yours for a free agent, until Ep ${n + 1} ${period.closesAt ? "airs" : "is in"}`;
     } else continue;
     out.push({ userId: m.userId, message: { title, body: body.trim(), run: true } });
   }
@@ -220,55 +205,35 @@ async function sendProcessed(db, leagueId, state, period, opts = {}) {
   }
 }
 
-// ---- Six hours before processing ----
+// ---- Six hours before a sport's week processes ----
 
 /**
- * The reminders before a week processes (once each, reminder_log): anyone owed a pickup with no claim
- * in hears they have one to claim; anyone who hasn't revealed the episode hears to reveal it first,
- * owed or not. An optional swap is never a push (the user, 2026-12-23: optional things mustn't become noise): the show's screens
- * say one's open. A held week (after an Undo) has no time to remind about. Returns how many were sent.
+ * The reminder before a week processes (once each, reminder_log): anyone who hasn't revealed the episode hears to reveal it first, since
+ * who's free depends on it. Nobody else is told: an add/drop is optional, and an optional thing is never a push (the user, 2026-12-23). A
+ * held week (after an Undo) has no time to remind about, and a game day's period (step 2.5) would be one a day. Returns how many were sent.
  */
 async function remindWaivers(db, league, now, opts = {}) {
   const state = league.state;
-  const p = W.enabled(state) ? W.current(state) : null;
-  if (!p || p.phase !== "open" || p.hold || !p.processAt) return 0;
-  // Step 2.5: a game day's period reminds nobody (nobody's owed a replacement in a sport; a reminder a day would be noise).
-  if (p.day) return 0;
+  const p = W.enabled(state) && !StateLogic.AsYouGoLogic.kind(state) ? W.current(state) : null;
+  if (!p || p.phase !== "open" || p.hold || p.day || !p.processAt) return 0;
   const left = Date.parse(p.processAt) - now;
   if (!(left > 0 && left <= REMIND_BEFORE)) return 0;
   const n = p.episode;
   const season = await seasonOf(db, state);
   let sent = 0;
   for (const m of await members(db, league.id, state)) {
-    if (m.done) continue;
-    let kind;
-    let title;
-    let body;
-    const due = clock(p.processAt, m.tz || season.tz, false);
-    const at = where(season.label, league.name);
-    const owed = m.seen < n ? null : askedToReplace(state, m.playerId, p, Number.isFinite(m.seen) ? m.seen : null);
-    if (m.seen < n) {
-      // Never who to replace before they've revealed: that would give away who went home.
-      kind = "waiverReveal";
-      title = `Ep ${n} waivers close at ${due}`;
-      body = `${at} · Reveal Ep ${n} first to claim`;
-    } else if (owed.count && !p.claimsIn.includes(m.playerId)) {
-      kind = "waiverPickup";
-      // The strip's own words for the move (step 8: the same move, the same words everywhere).
-      title = W.fillsSpots(state, p) ? `Fill ${owed.count === 1 ? "a spot" : `${owed.count} spots`} by ${due}` : `Replace ${andList(owed.lossIds.map((id) => firstName(state, id)))} by ${due}`;
-      body = `${at} · ${W.autoFillOn(state) ? "Or the best one free joins your team" : "Or the spot stays empty"}`;
-    } else continue;
+    if (m.done || m.seen >= n) continue;
     if (!opts.dry) {
       const { rowCount } = await db.query(
         `INSERT INTO reminder_log (user_id, league_id, kind, episode_number, reminder_window)
          VALUES ($1,$2,$3,$4,'6h') ON CONFLICT DO NOTHING`,
-        [m.userId, league.id, kind, n]
+        [m.userId, league.id, "waiverReveal", n]
       );
       if (!rowCount) continue;
     }
     const message = {
-      title,
-      body,
+      title: `Ep ${n} waivers close at ${clock(p.processAt, m.tz || season.tz, false)}`,
+      body: `${where(season.label, league.name)} · Reveal Ep ${n} first to claim`,
       next: waiversNext(season.id),
       tag: `waivers-${league.id}`,
       seasonId: season.id,
@@ -282,7 +247,67 @@ async function remindWaivers(db, league, now, opts = {}) {
   return sent;
 }
 
-// ---- Nudge ----
+// ---- One-of-a-kind teams, live: a pick that waited its turn is settled (StateLogic.AsYouGoLogic) ----
+
+/** The picks that had waited and were theirs by now, before a mutation: to tell afterwards which it settled. */
+function settledSoFar(state) {
+  const ms = state.midSeason || {};
+  return { ids: new Set((ms.log || []).filter((tx) => tx.waited).map((tx) => tx.id)), stayed: ms.queue ? `${ms.queue.after}:${(ms.queue.stayed || []).length}` : "" };
+}
+
+/** What's settled since `before`: [{ playerId, tx }], or a swap that didn't happen, [{ playerId, stayed }]. */
+function justSettled(before, state) {
+  const ms = state.midSeason || {};
+  const q = ms.queue;
+  const [after, had] = before.stayed.split(":").map(Number);
+  return [
+    ...(ms.log || []).filter((tx) => tx.waited && !before.ids.has(tx.id)).map((tx) => ({ playerId: tx.playerId, tx })),
+    ...(q && q.stayed ? q.stayed.slice(q.after === after ? had : 0) : []).map((stayed) => ({ playerId: stayed.playerId, stayed })),
+  ];
+}
+
+/** One line each, said once, when it's settled: "Kilby’s in for Rob"; or, where whoever goes first took who they'd picked, "Linnea’s in for Rob" and "Rose picked
+ *  Kilby first". (They've picked, so they've seen the episode.) */
+function settledMessage(state, x) {
+  const friend = (id) => (StateLogic.getPlayer(state, id) || {}).name || "Somebody";
+  const first = x.stayed ? x.stayed.wanted && { castawayId: x.stayed.wanted, byPlayerId: x.stayed.byPlayerId } : (x.tx.passed || [])[0];
+  const beat = first ? `${first.byPlayerId ? `${friend(first.byPlayerId)} picked ${firstName(state, first.castawayId)} first` : `${firstName(state, first.castawayId)} had gone`}` : null;
+  if (x.stayed) return { title: `${firstName(state, x.stayed.castawayId)} stays on your team`, beat };
+  return { title: `${firstName(state, x.tx.addedCastawayId)}’s in for ${firstName(state, x.tx.droppedCastawayId)}`, beat };
+}
+
+/** Tells each person what's settled of theirs (justSettled), once it's committed; `opts.except`, whoever's own tap settled it, is looking at it. Never throws. */
+async function sendSettled(db, leagueId, state, settled, opts = {}) {
+  try {
+    const seats = [...new Set(settled.map((x) => x.playerId))];
+    const [name, season, { rows }] = await Promise.all([
+      leagueName(db, leagueId),
+      seasonOf(db, state),
+      db.query("SELECT user_id, player_id FROM league_memberships WHERE league_id=$1 AND player_id = ANY($2::text[])", [leagueId, seats]),
+    ]);
+    let sent = 0;
+    for (const x of settled) {
+      const { title, beat } = settledMessage(state, x);
+      for (const { user_id: userId } of rows.filter((r) => r.player_id === x.playerId && r.user_id !== opts.except)) {
+        const message = {
+          title,
+          body: [beat, where(season.label, name)].filter(Boolean).join(" · "),
+          next: season.id ? `/show/${season.id}/game/${leagueId}?moves=replace&game=${leagueId}` : "/home",
+          tag: `replace-${leagueId}`,
+          key: `came:${leagueId}:${x.tx ? x.tx.id : `${state.midSeason.queue.after}-${x.stayed.castawayId}`}`,
+          seasonId: season.id,
+        };
+        if (opts.log) opts.log(`${opts.dry ? "(dry) " : ""}${userId} -- ${message.title}: ${message.body}`);
+        if (!opts.dry) await sendPush(db, [userId], "waivers", message, { seasonId: season.id });
+        sent++;
+      }
+    }
+    return sent;
+  } catch (e) {
+    console.error(`[waivers] settled push for ${leagueId} failed:`, e && e.message);
+    return 0;
+  }
+}
 
 // ---- Open a waiver window ----
 
@@ -382,9 +407,12 @@ module.exports = {
   processedMessages,
   sendProcessed,
   remindWaivers,
+  settledSoFar,
+  justSettled,
+  settledMessage,
+  sendSettled,
   windowSnapshot,
   windowMessages,
   sendWindow,
   resultsLine,
-  REMIND_BEFORE,
 };

@@ -17,6 +17,7 @@ import { deletedHere, restoreGame } from "./end-game";
 import { refused } from "./game-writes";
 import { undoRulebookChange } from "./ours";
 import { notifyPointsBack } from "./push-events";
+import { undoReplace } from "./replace";
 import { setLeagueRole } from "./roles";
 import { putSeatBack } from "./seat-back";
 import { shareCheck } from "./shared-seats";
@@ -267,7 +268,7 @@ export async function undoBatch(user: SessionUser, seasonId: string, couchId: st
         refused(StateLogic.updateSettings(s, undo.field, undo.before), 409);
       } else if (undo.type === "settingsSet") {
         if (Object.keys(undo.after).some((k) => JSON.stringify(settings[k] ?? null) !== JSON.stringify(undo.after[k]))) throw new HttpError(409, "Those settings have changed since");
-        await settingsBack(client, r.league_id, s, undo);
+        settingsBack(s, undo);
         // An archive taken back (step 10 part 2b): what came in while it stood still reaches it now.
         if ("archivedAt" in undo.before && !settings.archivedAt) await syncLeagueDecisions(client, r.league_id, s);
       } else if (undo.type === "ruling") {
@@ -288,6 +289,8 @@ export async function undoBatch(user: SessionUser, seasonId: string, couchId: st
         if (!p || p.id !== undo.periodId || p.phase !== "processed" || !p.run) throw new HttpError(409, "That waiver run can't be taken back any more");
         const refused = undoRun(s);
         if (refused) throw new HttpError(409, refused);
+      } else if (undo.type === "replace") {
+        await undoReplace(client, r.league_id, s, undo);
       } else if (undo.type === "draftPick") {
         // Only the draft's last pick comes back (the one after it was made with it gone from the board).
         const last = s.draftLog?.[s.draftLog.length - 1];

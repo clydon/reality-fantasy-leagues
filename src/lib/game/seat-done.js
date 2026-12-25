@@ -28,12 +28,31 @@ function seatDone(state, playerId, seen) {
   return StateLogic.MatchupLogic.isOut(at, playerId) ? "playoffs" : null;
 }
 
-/** What a seat is asked to replace in `period` (WaiverLogic.replacementsOwed): nothing once it can't score any more, and nothing when
- *  nobody free fits a market or a cap (lane 7 part 3: The Market's "Fill a spot" stayed due with $8 to spend and every free player at 17
- *  or more), which the claim route refuses by the same rule (BudgetLogic.moveProblem). `nobodyFree` says so to the page. */
-function askedToReplace(state, playerId, period, seen) {
-  if (seatDone(state, playerId, seen)) return NONE;
-  const owed = StateLogic.WaiverLogic.replacementsOwed(state, playerId, period);
+/** What a seat is asked to pick somebody new for (StateLogic.AsYouGoLogic): what's empty on their team after `after`, on their own copy (`view`). Nothing once it can't
+ *  score any more, and nothing when nobody free fits a market or a cap (lane 7 part 3: The Market's "Fill a spot" stayed due with $8 to spend and every free
+ *  player at 17 or more), which the pick's route refuses by the same rule (BudgetLogic.moveProblem); `nobodyFree` says so to the page. In a market, as many as
+ *  their money buys at the cheapest: places that emptied weeks ago with nothing to spend were asked for by name, all of them, once they'd a few dollars. The
+ *  last to have gone, as `open` has them. */
+function askedToPick(view, playerId, after) {
+  if (seatDone(view, playerId)) return NONE;
+  const owed = fitting(view, playerId, StateLogic.AsYouGoLogic.open(view, playerId, after));
+  if (owed.count < 2 || !StateLogic.MarketLogic.on(view)) return owed;
+  const prices = StateLogic.PriceLogic.prices(view);
+  const fee = StateLogic.MarketLogic.config(view).trade.fee || 0;
+  const costs = StateLogic.MidSeasonLogic.availableFor(view, playerId, "replace").map((c) => prices.get(typeof c === "string" ? c : c.id) || 0).sort((a, b) => a - b);
+  let cash = StateLogic.MarketLogic.cash(view, playerId);
+  let n = 0;
+  for (const lost of [...owed.lossIds].reverse()) {
+    cash += (prices.get(lost) || 0) - (costs[n] ?? Infinity) - fee;
+    if (cash < 0) break;
+    n++;
+  }
+  // (One at least: `fitting` found somebody.)
+  const count = Math.max(1, n);
+  return { ...owed, count, lossIds: owed.lossIds.slice(-count) };
+}
+
+function fitting(state, playerId, owed) {
   if (!owed.count || !(StateLogic.MarketLogic.on(state) || StateLogic.BudgetLogic.cap(state) !== null)) return owed;
   const prices = StateLogic.PriceLogic.prices(state);
   const free = StateLogic.MidSeasonLogic.availableFor(state, playerId, "replace");
@@ -41,4 +60,4 @@ function askedToReplace(state, playerId, period, seen) {
   return fits ? owed : { ...NONE, nobodyFree: true };
 }
 
-module.exports = { seatDone, askedToReplace };
+module.exports = { seatDone, askedToPick };

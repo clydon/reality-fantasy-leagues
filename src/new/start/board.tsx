@@ -63,7 +63,7 @@ export function MakeBoard({ on, page, g, came, onChange, without, onInvite, also
   const worth = g.spec.score?.points;
   const pages = useMemo(() => besides(page, { bots, needs: league ? needPositions(sportOf(league), worth ?? null) : null }), [page, bots, league, worth]);
   const anyway = bidsAnyway(g.spec, league);
-  const pg = useMemo(() => factsFor(C, pages, on.season, league, anyway), [pages, on.season, league, anyway]);
+  const pg = useMemo(() => factsFor(C, pages, on.season, { sport: league, anyway, pace: g.run.pace }), [pages, on.season, league, anyway, g.run.pace]);
   const facts = useMemo(() => factsOf(on, g), [on, g]);
   const pictures = useMemo(() => picturesOf(on, g), [on, g]);
   const open = useMemo(() => openOf(on, g.spec), [on, g.spec]);

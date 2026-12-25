@@ -18,6 +18,7 @@ import { openStartGame } from "../couch/start-game";
 import { Rows } from "../settings/rows";
 import { Btn, EmptyState } from "../ui/parts";
 import { ShowBar } from "../ui/show-bar";
+import { PickHost } from "../show/replace/host";
 import { isTabOf, useShow, type ShowData } from "../show/use-show";
 
 // What was Backstage (settings Round 3a retired it: docs/design-round/settings-r3-spec.md, "Retiring Backstage"). Its address
@@ -27,7 +28,7 @@ import { isTabOf, useShow, type ShowData } from "../show/use-show";
 // - Recent changes is the couch's to read, as before;
 // - Results (a runner's fix, reached from an episode) and the rulebook (This season's rules) are pages a game's settings open,
 //   titled for what they are, their Back to Games you run;
-// - Waivers is Games you run too: a game's week and how its waivers work live on its settings (the user's pick on 3a's
+// - Waivers is Games you run too: who's replaced, and a sport's week and how its waivers work, live on a game's settings (the user's pick on 3a's
 //   story, 2026-11-21), so an old /backstage/waivers link lands on the list of games.
 
 const TITLES = { results: "Results", rules: "This season's rules" } as const;
@@ -112,8 +113,7 @@ function GamesYouRun({ seasonId, show }: { seasonId: string; show: ShowData }) {
   const data = useGameSettings(seasonId, couchId);
   const one = useGameSettingsPage();
   const after = useAfter();
-  // (A week of replacements about to close is on its game's own row, with who still has to: said over the list too, it was said twice.)
-  const jobs = (bs.data?.needs ?? []).filter((n) => RUNNER_JOBS.has(n.id) && n.waivers?.kind !== "closing");
+  const jobs = (bs.data?.needs ?? []).filter((n) => RUNNER_JOBS.has(n.id));
   if (!data.data || !couchId) return <div aria-busy className="mx-4 mt-5 h-64 animate-pulse rounded-[6px] bg-card motion-reduce:animate-none" />;
   const sport = !!show.header?.sportsLeague;
   const freezes = data.data.games.filter((g) => g.commissioner).length;
@@ -133,6 +133,7 @@ function GamesYouRun({ seasonId, show }: { seasonId: string; show: ShowData }) {
       {sport && freezes > 0 && <FreezeRow seasonId={seasonId} couchId={couchId} n={freezes} frozen={data.data.games.some((g) => g.commissioner && g.frozen)} after={after} />}
       <PutAway seasonId={seasonId} couchId={couchId} />
       <GameSettingsPage seasonId={seasonId} show={show} />
+      {!sport && <PickHost show={show} seasonId={seasonId} />}
     </div>
   );
 }

@@ -22,8 +22,8 @@ const { chatMode, momentOf, mutedNow, pushAllowed } = require("../moments.js");
 // migrating that. Each belongs to one of moments.js's moments, which is what Settings switches.
 const TYPE_IDS = new Set([
   "draftTurn", // When the draft starts or reaches your pick.
-  "waivers", // Who you got when waivers process, or that you still have someone to replace. And when your commissioner opens a waiver window.
-  "waiverReminder", // Six hours before claims are due, if you have someone to replace with no claim in or haven't revealed the episode yet. And your commissioner's nudges.
+  "waivers", // Who's in for somebody of yours, once it's settled. And a sport's waivers: who you got as they run, and when whoever runs the game opens a window.
+  "waiverReminder", // A sport's: six hours before claims are due, if you haven't revealed the week's results yet.
   "reminder", // A day and two hours before an episode airs, if your lineup, pick or a prediction is still open. And when whoever runs your game sends one.
   "resultsDue", // Commissioners: the morning after an episode airs, if its results still aren't in.
   "episodeResults", // When who went home is in for your show.

@@ -50,7 +50,7 @@ export function Advanced({ b, se, facts, page, open, usual = {}, onTap, start = 
   const go = (key: string | null) => (setAt(key), setWhy(false));
   const sport = facts.sport ?? null;
   const anyway = bidsAnyway(b.spec, sport);
-  const pg = useMemo(() => factsFor(C, page, se, sport, anyway), [page, se, sport, anyway]);
+  const pg = useMemo(() => factsFor(C, page, se, { sport, anyway, pace: b.run.pace }), [page, se, sport, anyway, b.run.pace]);
   const groups = useMemo(() => advancedOf(C, { spec: b.spec, run: b.run, open, pg, cells: cellsOf(b.spec, se, facts), words, usual }), [b.spec, b.run, open, pg, se, facts, words, usual]);
   const rows = groups.flatMap((g) => g.rows);
   if (!rows.length) return null;

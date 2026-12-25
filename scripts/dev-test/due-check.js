@@ -102,7 +102,7 @@ function said(show, leagueId, extra) {
   const at = gl.now.locks ? lockTime(Date.parse(gl.now.locks)) : null;
   const until = g.ownPace || g.sheet?.late ? "Until you start watching" : at ? `${gl.now.state === "due" ? "Locks" : "Change until"} ${at}` : null;
   const mine = !g.over && !g.done;
-  const pace = mine ? paceMove(g, (k) => epName({ ...words, ep: words.episode }, k, "short"), { draftHref: "", waiversHref: "" }) : null;
+  const pace = mine ? paceMove(g, (k) => epName({ ...words, ep: words.episode }, k, "short"), { draftHref: "" }) : null;
   const rows = mine ? cardMoves(ms, gl.now, { name: (id) => g.cast.find((c) => c.id === id)?.name ?? id, until, pace, own: !!g.ownPace, said: null, people: words.people.toLowerCase() }) : [];
   out.card = { due: rows.some((r) => r.due), words: rows.map((r) => `${r.due ? "DUE " : r.set ? "set " : ""}${r.title} / ${r.line} [${r.action}]`).join(" + ") || "(nothing)", held: g.revealFirst != null };
   out.glance = { due: gl.now.state === "due", state: gl.now.state, words: [gl.now.title, gl.now.sub].filter(Boolean).join(" / "), at: gl.now.locks ? Date.parse(gl.now.locks) : null };
@@ -199,13 +199,10 @@ async function takes(x) {
       if (slot >= 0 && free) await tryIt("groupSlot", o.episode ?? null, "PUT", `/api/leagues/${L}/episodes/${o.epId}/group-slots/${pid}`, { slot, groupId: free.id ?? free });
     }
   }
-  const w = extra.waivers;
-  // After the claims run, whoever's still short takes someone free, first come, till the week closes.
-  if (w && !w.revealFirst && w.stage === "processed" && w.replace.length && w.free.length) for (const f of w.free.slice(0, 15)) if (await tryIt("pickup", w.period.episode, "POST", `/api/leagues/${L}/waivers/free-agency`, { addId: f.id, dropId: w.replace[0] })) break;
-  if (w && !w.revealFirst && w.stage === "open" && w.replace.length && !w.nobodyFree) {
-    const claims = w.replace.filter((id) => !w.spots.find((y) => y.dropId === id)?.addIds.length);
-    if (claims.length) for (const f of w.free.slice(0, 15)) if (await tryIt("pickup", w.period.episode, "PUT", `/api/leagues/${L}/waivers/claims`, { spot: { dropId: claims[0], addIds: [f.id] } })) break;
-  }
+  // Somebody of theirs is out: somebody new there and then, or waiting on whoever goes first (AsYouGoLogic).
+  const A = S.AsYouGoLogic, turn = A.on(full) ? A.window(full, pid, seen, clock) : null;
+  const gap = turn ? A.open(S.GhostLogic.viewFor(full, pid, turn.after), pid, turn.after).lossIds[0] : null;
+  if (gap) for (const c of S.availableFor(S.GhostLogic.viewFor(full, pid, turn.after), pid, "replace").slice(0, 15)) if (await tryIt("pickup", turn.after + 1, "POST", `/api/leagues/${L}/replace`, { drop: gap, add: c.id })) break;
   if (S.TwistLogic.of(full)) {
     const t = await ask("GET", `/api/leagues/${L}/twist`);
     if (t.json?.next?.youChoose && !t.json.next.choice) out.push({ kind: "twist", episode: t.json.next.episode });

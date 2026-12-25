@@ -113,7 +113,7 @@ export function Episodes({ seasonId, show }: { seasonId: string; show: ShowData 
   const weeks = (n: number) =>
     (wv.data?.games ?? []).flatMap((w) => [
       ...w.runs.filter((r) => r.episode === n && movesIn(r) > 0).map((r) => ({ w, r })),
-      ...(w.stage === "open" && w.period?.episode === n && (w.replace.length || w.swapsAllowed) ? [{ w, r: null }] : []),
+      ...(w.stage === "open" && w.period?.episode === n && w.swapsAllowed ? [{ w, r: null }] : []),
     ]);
   const waiverRows = (list: { w: WaiverWeek; r: WaiverRunView | null }[]) =>
     list.map(({ w, r }) => <WaiverEpisodeRow key={`${w.leagueId}-${r?.periodId ?? "open"}`} seasonId={seasonId} week={w} run={r} many={(wv.data?.games.length ?? 0) > 1} />);

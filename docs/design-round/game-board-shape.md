@@ -83,7 +83,7 @@ One closed line at the foot (`advanced.tsx`): every other thing the engine can c
 - **The questions:** each with what it's worth; a tap opens it one page down (Back beside its name), with its own controls and Take it out. Another question: a picture for each kind this season can settle.
 - **The chips:** the amounts first, then the questions.
 - **How you win:** every way this game could be won, each drawn, the settings of the one it's on under them.
-- **Somebody's out** (a show's): Pick new, When short, At the merge, Out is out: only what this game takes. A sport's is its waivers.
+- **Somebody's out** (a show's): Pick new, When short, At the merge, Out is out: only what this game takes. Its swaps are under them, a count and how often. Who chooses first, where a person is one team's and it's played together, is in Advanced. A sport's is its waivers.
 - **How long:** the usual ends drawn on the season's own line, and the last episode by one.
 - **Who's in:** how somebody new comes in, teams, a head start.
 - **Take it out:** whatever was put in (a captain, traitors, bounties, a price), last and quiet.
@@ -96,8 +96,9 @@ One closed line at the foot (`advanced.tsx`): every other thing the engine can c
 - **One read** (`GET backstage/game`), as far as whoever's reading has watched: the game, who's in the pictures, and `open`: what of it can change now, and to what. The page draws an arrow on exactly that, and the server refuses anything else. What the catalogue knows comes only once a page is open.
 - **A picture that says something of somebody is so, or it's a blank:** nobody's struck out who hasn't been seen to go, no friend is drawn knocked out, on a side or drafting first unless they are.
 - **A tap is sent as what it was** ("how many play, to 2"), never as a game: the server makes the change itself. One sheet is one line in Recent changes and one Undo, however many times it's sent.
-- **Nobody loses anything by the way there, or by an Undo.** Fewer play, and everybody's lineup loses its last ones; "Out is out" shuts the week that's on, on whatever's been asked for in it. Both are kept with the change and come back with it (`game-kept.ts`), and a sheet that's sent again starts from the game as it was when it was
-  opened. What people have asked for never leaves its own private table.
+- **Nobody loses anything by the way there, or by an Undo.** Fewer play, and everybody's lineup loses its last ones: they're kept with the change and come back with it (`game-kept.ts`), and a sheet that's sent again starts from the game as it was when it was opened. "Out is out" takes nothing: whoever's come in is on
+  the team, and a pick that's waiting its turn waits on.
+- **On a show there's no week to run.** Everybody picks as they go (`replacements-build.md`), so the sheet has no "This episode". A friend who hasn't picked is on their own face, for whoever runs it or helps ("Pick for them, 1 to replace"), as far as both have watched.
 - **A sport's waivers can't be put to a time that's gone by** while a week of them is open: it would run them there and then, for good. It isn't offered.
 - **Fantasy points** are the Scoring page's: a named scoring is tried in the sheet and saved once, at Done, by that page's own save, so every episode is counted again and everybody's told. Where the others say "From Episode 8" it says "Counts every episode again", and with its Undo.
 - **Over the block, only what's about the game itself:** that it's frozen, and whoever's asking to come in. What's due in it is said by Tonight, its own page and Games you run (looked at, 2026-12-25).
@@ -128,7 +129,7 @@ One closed line at the foot (`advanced.tsx`): every other thing the engine can c
 
 ### Everything the engine takes that nothing set (the list for piece B)
 
-Read off the schema's own list of keys (`KEYS`, 253 of them) against what every control of the catalogue writes when it's put to each of its values, on every kind of game. These were what was left; each is a row of Advanced, or of the part it's in. All of it's built but **Somebody's out**, which waits for `levers-3`.
+Read off the schema's own list of keys (`KEYS`, 253 of them) against what every control of the catalogue writes when it's put to each of its values, on every kind of game. These were what was left; each is a row of Advanced, or of the part it's in. All of it's built. "If you forget" (`waivers.autoFill`) came off the list with the replacements as you go: whoever forgets is always filled in for, and in a sport nobody's owed anybody.
 
 | Part | Row | Its control | In the spec |
 |---|---|---|---|
@@ -151,11 +152,12 @@ Read off the schema's own list of keys (`KEYS`, 253 of them) against what every 
 | Last one standing | Buy back till | an episode, or a stage | `score.buyback.before` |
 | | Lives ride on (a game of questions) | which questions | `score.livesOn` |
 | The stages | Points a place | an amount each | `overall.places` |
-| Somebody's out | Swaps each episode · How often | a count · every one, every few, when you open one | `waivers.windows.swaps`, `.schedule`, `.every` |
-| | How short | a count | `waivers.short` |
-| | If you forget | best one left · nobody | `waivers.autoFill` |
-| | After that, anybody left | first to ask · nobody | `waivers.freeAgency` |
-| | Swap for · Every day (a sport's) | who's free or anybody · on or off | `waivers.own.swap`, `waivers.daily` |
+| Somebody's out | Swaps · How often (in its own sheet) | a count · every one, every few, and in a sport when you say | `waivers.windows.swaps`, `.schedule` |
+| | Episodes between | a count | `waivers.windows.every` |
+| | Short means | a count, "2 left" | `waivers.short` |
+| | Who chooses first (one of a kind, played together) | behind · ahead · take turns | `waivers.order` |
+| | Swap for | who's free · anybody | `waivers.own.swap` |
+| | After that · They run (a sport's) | first to ask or nobody · once a week or every game day | `waivers.freeAgency`, `waivers.daily` |
 | A question | Opens | with the season, or its last few | `ask[].opens` |
 | | Nobody right · Shared · Earlier's worth more · It pays | on this one, where the changes on the wall put it on the first | `rollover`, `share`, `shrink`, `odds` |
 

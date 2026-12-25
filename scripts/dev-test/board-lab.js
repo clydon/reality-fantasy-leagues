@@ -3,7 +3,7 @@
 // No Next, no database, no app server: bundled once, handed out by a small server of its own, shot, closed.
 //
 //   node scripts/dev-test/board-lab.js check                          each frame drawn once without a browser: what breaks, said
-//   node scripts/dev-test/board-lab.js shots [--only=a,b] [--w=412 --h=844] [--whole] [--out=.ui-atlas/board/shots]     pictures, and what's cut off or runs together
+//   node scripts/dev-test/board-lab.js shots [--only=a,b (each with its own: row-out brings row-out-short)] [--w=412 --h=844] [--whole] [--out=.ui-atlas/board/shots]     pictures, and what's cut off or runs together
 //   node scripts/dev-test/board-lab.js try                            .ui-atlas/board/try/: the same screens to tap through, whole in one folder to publish (try-files.json lists it)
 //   node scripts/dev-test/board-lab.js up [--port=3192]               left up, to look at: /?f=set-league
 //
@@ -70,7 +70,7 @@ async function check() {
 }
 
 async function build() {
-  const js = bundle(`${COMMON}\nimport { createRoot } from "react-dom/client";\nfetch("/world.json").then((r) => r.json()).then((night) => createRoot(document.getElementById("root")).render(<App night={night} f={new URLSearchParams(location.search).get("f") ?? "set-league"} />));`, { platform: "browser", format: "iife", define: { "process.env.NODE_ENV": '"production"', "process.env": "{}", global: "globalThis" } });
+  const js = bundle(`${COMMON}\nimport { createRoot } from "react-dom/client";\nwindow.__frames = Object.keys(FRAMES);\nfetch("/world.json").then((r) => r.json()).then((night) => createRoot(document.getElementById("root")).render(<App night={night} f={new URLSearchParams(location.search).get("f") ?? "set-league"} />));`, { platform: "browser", format: "iife", define: { "process.env.NODE_ENV": '"production"', "process.env": "{}", global: "globalThis" } });
   const read = (f) => fs.readFileSync(f, "utf8").replace(/^@import "(\..*\.css)";\s*$/gm, (_, f2) => read(path.join(path.dirname(f), f2)));
   const from = path.join(HERE, "src", "app", "globals.css");
   const all = [from, path.join(HERE, "src/app/(new)/new.css"), path.join(HERE, "src/new/dev/guests-lab/guests.css"), ...["src/new/sports/midgame/midgame.css", "src/new/sports/field-plays.css"].map((f) => path.join(HERE, f)).filter((f) => fs.existsSync(f))];
@@ -101,7 +101,7 @@ async function serve(port) {
 async function shots() {
   const [w, h] = [Number(arg("w", "412")), Number(arg("h", "844"))];
   const only = arg("only", "").split(",").filter(Boolean);
-  const names = only.length ? only : await check();
+  let names = only.length ? only : await check();
   const whole = args.includes("--whole");
   const out = path.resolve(arg("out", path.join(OWN, "shots")));
   fs.mkdirSync(out, { recursive: true });
@@ -111,6 +111,12 @@ async function shots() {
   const { page, close } = await open({ width: w, height: h });
   page.on("pageerror", (e) => console.log("  page:", String(e.message ?? e).slice(0, 200)));
   try {
+    // (With one come its own others: row-out brings row-out-short.)
+    if (only.length) {
+      await page.goto(`${s.url}/?f=${only[0]}`, { waitUntil: "load" });
+      const all = await page.evaluate(() => window.__frames ?? []);
+      names = [...new Set(only.flatMap((o) => [o, ...all.filter((f) => f.startsWith(`${o}-`))]))];
+    }
     for (const f of names) {
       await page.goto(`${s.url}/?f=${f}`, { waitUntil: "load" });
       await page.waitForSelector(`[data-ready="${f}"]`, { timeout: 15000 }).catch(() => console.log(`${f}: never came up`));

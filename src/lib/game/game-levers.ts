@@ -54,7 +54,7 @@ export const SAY: Record<string, [string, Record<string, string>?]> = {
   "draft.own": ["Whose they are", { shared: "Anyone’s", exclusive: "Yours alone" }], "draft.order": ["The draft", { snake: "Take turns", blind: "In secret", draw: "From a hat", auction: "Bids" }], "draft.budget": ["To bid"], "draft.floor": ["Lowest bid"], "draft.short": ["Not enough bids", { fill: "Fill it", short: "Left short" }],
   "cap.total": ["To spend"], "cap.floor": ["Cheapest"], "cap.ceiling": ["Most expensive"], "market.floor": ["Cheapest"], "market.ceiling": ["Most expensive"], "cap.gone": ["Somebody out", { zero: "Costs nothing", last: "Still costs" }], "market.left": ["Left over", { cash: "Keep it", lost: "It’s gone", bids: "For bids" }], "market.fee": ["A trade costs"], "spread.of": ["One from each", { group: "{Group}", gender: "Men, women" }],
   "slots.slots": ["{Slot}s"], "slots.swap": ["Change your {slot}"], "slots.own": ["Whose they are", { shared: "Anyone’s", exclusive: "Yours alone" }], "slots.fallback": ["Not sure who", { void: "Doesn’t count", "carry-on": "Follow them", "next-stage": "Next stage" }], "slots.points": ["Their points", { mean: "Average", sum: "Added up" }],
-  "keepers.each": ["Keep"], "keepers.cost": ["It costs", { place: "A place", round: "Early pick", price: "Their price" }], "keepers.fallback": ["Nobody named", { best: "Your best", none: "Nobody" }], "replacements.replace": ["What happens", { always: "Pick new", whenShort: "When short", windows: "At set times", never: "Out is out" }], "replacements.own": ["Choose from", { exclusive: "Who’s free", shared: "Anyone in" }], "replacements.first": ["Who chooses first", { leastPoints: "Whoever’s behind", mostPoints: "Whoever’s ahead", rolling: "Take turns" }], "pool.where": ["Choose from", { stillIn: "Everyone in", props: "One kind", teams: "One team", positions: "One position", group: "One {group}" }], "pool.who": ["You can pick"], "pool.positions": ["You can pick"], "pool.needs": ["Has to have"],
+  "keepers.each": ["Keep"], "keepers.cost": ["It costs", { place: "A place", round: "Early pick", price: "Their price" }], "keepers.fallback": ["Nobody named", { best: "Your best", none: "Nobody" }], "replacements.replace": ["What happens", { always: "Pick new", whenShort: "When short", windows: "At set times", never: "Out is out" }], "replacements.own": ["Choose from", { exclusive: "Who’s free", shared: "Anyone in" }], "replacements.short": ["Short means"], "replacements.first": ["Who chooses first", { leastPoints: "Whoever’s behind", mostPoints: "Whoever’s ahead", rolling: "Take turns" }], "refill.first": ["Who chooses first", { leastPoints: "Whoever’s behind", mostPoints: "Whoever’s ahead", rolling: "Take turns" }], "pool.where": ["Choose from", { stillIn: "Everyone in", props: "One kind", teams: "One team", positions: "One position", group: "One {group}" }], "pool.who": ["You can pick"], "pool.positions": ["You can pick"], "pool.needs": ["Has to have"],
   "squares.grid": ["How many"], "squares.take": ["You get them", { pick: "By picking", deal: "Dealt out" }], "squares.pays": ["Each pays"], "squares.empty": ["Nobody’s square", { void: "Pays nobody", next: "Adds up" }], "squares.unread": ["Score not known", { final: "Final score pays", void: "Pays nobody" }], "lines.worth": ["A line’s worth"],
   "pickmeans.worth": ["Right is worth"], "pickmeans.means": ["Right when", { staysIn: "They stay", scores: "They score", points: "Their points" }], "pickmeans.each": ["Picks"], "pickmeans.ways": ["Which way out"], "repeat.repeat": ["Same one again", { cycle: "Not till all", never: "Never", any: "Any time" }], "repeat.fallback": ["Nobody left", { miss: "A miss", skip: "Sit out" }], "second.fallback": ["Only one goes", { void: "Doesn’t count", counts: "Counts too" }],
   "card.from": ["Who asks", { moments: "In turn", bot: "Our bot" }], "card.each": ["Questions"], "card.of": ["Chosen from"], "card.fallback": ["Not ready", { spec: "Next ones", void: "None" }], "what.by": ["Points for", { moments: "What they do", place: "Lasting longest" }], "only.of": ["Which count"], "only.hits": ["Each counts", { every: "Every time", pick: "Once each", objective: "Once for you" }], "captain.times": ["Captain"], "times.when": ["Points double", { finale: "Finale", episode: "One {part}", from: "From then on", phase: "New stage" }], "times.on": ["Counts double"], "times.x": ["How much"],
@@ -63,11 +63,12 @@ export const SAY: Record<string, [string, Record<string, string>?]> = {
   "toptwist.who": ["Who picks", { top: "Top scorer", bottom: "Bottom scorer" }], "toptwist.by": ["Of", { episode: "That {part}", total: "The season" }], "toptwist.of": ["Which twists"], "toptwist.fallback": ["Nobody chose", { none: "No twist", double: "Double points", half: "Half points", triple: "Triple points" }], "toptwist.tie": ["A tie", { total: "Season decides", none: "Nobody" }], "toptwist.closes": ["Hours before"], "majority.tie": ["A tie", { none: "Nobody’s right", all: "All right" }], "beatbot.none": ["Bot’s quiet", { plays: "Still counts", void: "Doesn’t count" }], "early.per": ["Shrinks with", { episode: "Each {part}", change: "Each change" }], "callearly.early": ["{Parts} before"],
   "redraft.overall": ["The winner", { points: "Most points", wins: "Most stages", places: "Best places" }], "overall.by": ["The winner", { points: "Most points", wins: "Most stages", places: "Best places" }], "overall.places": ["Points a place"],
   "shakeup.kinds": ["A new draft", { "teams-formed": "New teams", "pairs-formed": "New pairs", "split-into-individuals": "Everyone alone", merge: "The merge", swap: "A swap", "swap-all": "Every {group} changes", newcomer: "Somebody new", "new-phase": "New stage" }], "shakeup.ok": ["Who says", { auto: "By itself", maker: "You", vote: "All vote" }], "shakeup.unanswered": ["No answer", { start: "Starts anyway", "carry-on": "Carries on" }],
-  "waivers.order": ["Who’s first", { rolling: "Take turns", leastPoints: "Last place", mostPoints: "First place" }], "waivers.hours": ["Closes", { 6: "6 hours", 12: "12 hours", 24: "24 hours", 48: "48 hours" }], "waivers.feel": ["Strictness", { casual: "Relaxed", balanced: "Standard", competitive: "Strict" }],
+  "waivers.order": ["Who’s first", { rolling: "Take turns", leastPoints: "Last place", mostPoints: "First place" }], "waivers.hours": ["Closes", { 6: "6 hours", 12: "12 hours", 24: "24 hours", 48: "48 hours" }], "waivers.swaps": ["Swaps"], "waivers.often": ["How often", { everyEpisode: "Every {part}", every: "Every 3 {parts}", manual: "When you say" }], "waivers.every": ["{Parts} between"], "waivers.swap": ["Swap for", { exclusive: "Who’s free", shared: "Anyone in" }], "waivers.daily": ["They run", { false: "Once a {part}", true: "Every game day" }], "waivers.after": ["After that", { true: "First to ask", false: "Nobody" }], "waivers.feel": ["Strictness", { casual: "Relaxed", balanced: "Standard", competitive: "Strict" }],
   "room.at": ["Draft day", { null: "When you’re ready" }], "room.opens": ["Opens", { any: "Any time", start: "Once it’s set" }], "room.timer": ["Clock", { 0: "None", 60: "1 min", 120: "2 min" }], "room.away": ["Somebody’s away", { wait: "Wait", queue: "Their list" }], "lock.closes": ["Due", { game: "Their {start}", daily: "Each day", weekly: "Each week", start: "At the start" }], "join.join": ["New people", { open: "Walk in", ask: "Ask first", locked: "Nobody new" }],
 };
 /** A name that turns on what else the game is: a lineup's how many play, a best ball team's how many count. */
 const SAY_AS: Record<string, (s: Spec) => string | null> = {
+  "waivers.swaps": (s) => (s.extras?.waivers?.windows?.schedule === "everyEpisode" ? "Swaps each {part}" : null),
   "size.n": (s) => (s.count?.best ? "How many count" : null),
   "card.each": (s) => (s.get?.by === "pick" ? "How many count" : null),
   "times.on": (s) => { const by = s.score?.times?.[0]?.times ?? 2; return by === 2 ? null : by === 3 ? "Counts triple" : by < 1 ? "Counts less" : "Counts more"; },
@@ -76,7 +77,9 @@ const SAY_AS: Record<string, (s: Spec) => string | null> = {
 export const sayOf = (change: string, control: { id: string; label: string }, w: LeverWords, s: Spec = {}): string => inWords(SAY_AS[`${change}.${control.id}`]?.(s) ?? SAY[`${change}.${control.id}`]?.[0] ?? control.label, w);
 /** One of its choices', else the catalogue's own words for it. (Everybody a sport has is in it.) */
 export const optionOf = (change: string, id: string, v: unknown, own: string, w: LeverWords): string =>
-  w.start && change === "pool" && v === "stillIn" ? "Anybody" : inWords((SAY[`${change}.${id}`]?.[1]?.[String(v)] ?? own).replace("{start}", w.start ?? "start"), w);
+  w.start && change === "pool" && v === "stillIn" ? "Anybody"
+  // (How many go by between them is this game's own: the catalogue says it.)
+  : change === "waivers" && id === "often" && v === "every" ? inWords(`${own} {parts}`, w) : inWords((SAY[`${change}.${id}`]?.[1]?.[String(v)] ?? own).replace("{start}", w.start ?? "start"), w);
 
 /** What today's Start a game sets that something here says better: a list of ways where the season's own episodes can be tapped, one kind of person at a time. It goes with it. */
 const OLD: ReadonlySet<string> = new Set(["times.when", "pool.where", "redraft.overall"]);
@@ -172,6 +175,7 @@ const ALL: Record<string, string> = { "pool.who": "Everybody", "pool.positions":
 const NONE: Record<string, string> = { "pool.needs": "Anybody", "times.on": "Nothing" };
 /** A number that isn't said as itself. */
 const AS: Record<string, (n: number, w: LeverWords) => string | null> = {
+  "replacements.short": (n) => (n ? `${n} left` : "Nobody left"),
   "question.within": (n) => (n ? `Within ${n}` : null),
   "question.opens": (n, w) => (n ? `Last ${n === 1 ? w.part : `${n} ${w.parts}`}` : null),
   ...Object.fromEntries(["times.x", "captain.times", "joined.times", "parlay.times", "question.odds"].map((k) => [k, timesSay])),
@@ -261,8 +265,8 @@ export function leversOf(cat: C, id: CellId | "people", s: Spec, pg: PageFacts, 
     } catch {
       on = false;
     }
-    // (A show's waivers are Somebody's out's ways. How strict they feel is a show's too: a sport's come with the sport's own.)
-    if ((!on && !(rarer && sleeps(cat, change, s, pg))) || (change === "waivers" && !pg.sport)) return [];
+    // (A show has no waivers: who comes in for whom is Somebody's out's ways, and its swaps are with them, there to be put in too: sheets.tsx.)
+    if ((!on && !(rarer && sleeps(cat, change, s, pg))) || (change === "waivers" && !pg.sport && !rarer)) return [];
     return cat
       .controlsFor(s, change, pg)
       .filter((k) => (on || k.asleep) && RARER.has(`${change}.${k.id}`) === rarer && !OLD.has(`${change}.${k.id}`) && !["moments", "stats"].includes(k.kind as string) && (MINE[id]?.(change, k.id, s) ?? true) && !(change === "waivers" && k.id === "feel") && !(placed && change === "size" && !["each", "places"].includes(k.id)) && !(change === "room" && !["opens", "at"].includes(k.id) && !turns))
@@ -277,7 +281,7 @@ export function leversOf(cat: C, id: CellId | "people", s: Spec, pg: PageFacts, 
 export const RARER: ReadonlySet<string> = new Set([
   "teams.unplaced", "teams.names", "matchups.from", "matchups.odd", "matchups.quiet", "knockouts.tie", "knockouts.quiet", "knockouts.oneLeft", "standing.before", "standing.on", "standing.cost", "standing.allOut", "bank.out", "ticket.max", "pool.who", "pool.positions", "pool.needs", "ir.n", "ir.takes", "ir.healthy",
   "draft.floor", "draft.short", "cap.floor", "cap.ceiling", "cap.gone", "market.floor", "market.ceiling", "market.fee", "slots.swap", "slots.own", "slots.fallback", "slots.points", "keepers.fallback", "pickmeans.worth", "squares.empty", "squares.unread", "times.on", "times.x", "traitors.reveal", "toptwist.of", "toptwist.fallback", "room.at",
-  "replacements.own", "replacements.first", "repeat.fallback", "card.fallback", "only.hits", "joined.per", "joined.then", "traitors.mates", "traitors.name", "host.closes", "host.hostAnswers", "toptwist.by", "toptwist.tie", "toptwist.closes", "shakeup.unanswered", "waivers.order", "waivers.hours", "room.opens", "room.away",
+  "replacements.own", "replacements.short", "replacements.first", "refill.first", "repeat.fallback", "card.fallback", "only.hits", "joined.per", "joined.then", "traitors.mates", "traitors.name", "host.closes", "host.hostAnswers", "toptwist.by", "toptwist.tie", "toptwist.closes", "shakeup.unanswered", "waivers.order", "waivers.hours", "waivers.every", "waivers.swap", "waivers.daily", "waivers.after", "room.opens", "room.away",
 ]);
 /** What's there too, that isn't in the catalogue: where it starts, and whether lineups are kept from the others till they're due. */
 export type OwnRow = "span.from" | "hidden";
@@ -349,17 +353,17 @@ export function advancedOf(cat: C, { spec: s, run, open, pg, cells, words, usual
 }
 
 /** The parts that were put in, not dealt: what takes each out again. */
-export const TAKES_OUT: Partial<Record<CellId, string[]>> = { captain: ["captain"], roles: ["traitors"], bounty: ["bounty"], odds: ["parlay", "ticket"], cap: ["cap"], handicap: ["handicap"], twist: ["toptwist"], spread: ["spread"], slots: ["slots"], keepers: ["keepers"] };
+export const TAKES_OUT: Partial<Record<CellId, string[]>> = { captain: ["captain"], roles: ["traitors"], bounty: ["bounty"], odds: ["parlay", "ticket"], cap: ["cap"], handicap: ["handicap"], twist: ["toptwist"], out: ["waivers"], spread: ["spread"], slots: ["slots"], keepers: ["keepers"] };
 
 /** What a game could still have, most wanted first, and what each is called on its tile. */
 export const EXTRAS: [string, string][] = [
   ["captain", "Captain"], ["times", "Double finale"], ["bounty", "Get theirs out"], ["traitors", "Secret traitors"], ["second", "Second pick"], ["standing", "Lives"], ["bank", "Chips to bet"], ["teams", "Teams"], ["bot", "A bot"], ["handicap", "Head start"],
   ["majority", "Read each other"], ["beatbot", "Beat the bot"], ["double", "Double or nothing"], ["jackpot", "Jackpot"], ["early", "Early pays more"], ["only", "Only some count"], ["reverse", "Backwards"], ["stake", "Stakes"], ["pot", "Split the pot"], ["cap", "On a budget"], ["spread", "One a {group}"], ["toptwist", "Weekly twist"], ["slots", "Plus a {slot}"], ["joined", "New ones half"],
-  ["parlay", "All right pays"], ["ticket", "Combine bets"], ["bootcall", "Guess who goes"], ["finalepicks", "Call the finale"],
+  ["parlay", "All right pays"], ["ticket", "Combine bets"], ["bootcall", "Guess who goes"], ["finalepicks", "Call the finale"], ["waivers", "Waivers"],
 ];
 /** Those this game, this couch and this season can take, by the catalogue's own check. A game in stages has none: each stage has its own. (A sport's season has no finale to count double: which
- *  of its weeks do is Advanced's.) */
-export const extrasOf = (cat: C, s: Spec, pg: PageFacts): string[] => (Array.isArray(s.stages) ? [] : EXTRAS.map(([id]) => id).filter((id) => (id === "bot" ? !cat.botsFit(s) : !(id === "times" && pg.sport) && cat.canPut(s, id, pg))));
+ *  of its weeks do is Advanced's. A show's swaps are with who's replaced.) */
+export const extrasOf = (cat: C, s: Spec, pg: PageFacts): string[] => (Array.isArray(s.stages) ? [] : EXTRAS.map(([id]) => id).filter((id) => (id === "bot" ? !cat.botsFit(s) : !(id === "times" && pg.sport) && !(id === "waivers" && !pg.sport) && cat.canPut(s, id, pg))));
 /** The kinds one more question can be, by the catalogue's. */
 export const ASK_KINDS: Record<string, string> = {
   out: "Who goes home", winner: "Who wins", who: "Who does it", happens: "Yes or no", count: "How many", ou: "Over or under", most: "Who does most", first: "Who’s first", group: "Which {group}", choice: "Pick a number", order: "In what order", confidence: "Rank them", votes: "How many votes",

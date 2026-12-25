@@ -1,7 +1,6 @@
 // Dev-only check for the draft room and the blind draft (docs/PLAN-new-design.md step 7), against the dev server, on
 // draft-fixture.js (a couch about to draft: Outlast's turn-based draft in the mock's order riley, alex, jordan, sam, and
-// Weekly Lineup's blind draft, 4 each), then on new-fixture.js for Waivers' Pick for them (on a person's sheet in a game's
-// a face in Who's in, on its settings, while a window is open):
+// Weekly Lineup's blind draft, 4 each):
 //   1. Before the start: both drafts and their roles, the cast by tribe, an unchanged draft answering only its version,
 //      Backstage's "Start the … draft" jobs (a Commissioner's, not a Game admin's), who may start it, a start time
 //      with Undo, a time that's passed refused, a new order before the first pick, your queue (nobody else's).
@@ -17,15 +16,13 @@
 //   6. The blind draft: Start, locks through the API (your own picks back to you, nobody else's, a withdraw), refusals (a
 //      player locking for someone, the wrong count), alex locking in the browser, Pick for sam, the reveal (nothing left
 //      in blind_draft_picks, every team in the league, a line naming nobody's picks).
-//   7. Pick for them in Backstage › Waivers (new-fixture.js): someone's week without their picks, a spot sent for them,
-//      the line in Recent changes, a player refused; in the browser, the sheet.
 // Every real league is as it was; nothing wider than the screen; no page errors. Screenshots go to <outDir>.
 //
 //   npm run dev                                                  (in another terminal)
 //   node scripts/dev-test/check-new-draft.js <outDir> [--width=390] [--keep]
 //
-// Brings draft-fixture.js and new-fixture.js up and takes them down (--keep leaves the draft fixture); touches zt-dr and
-// zt-nd rows only; refuses a non-local database. Prints PASS/FAIL.
+// Brings draft-fixture.js up and takes it down (--keep leaves it); touches zt-dr rows only; refuses a non-local database.
+// Prints PASS/FAIL.
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
@@ -34,8 +31,6 @@ const Ways = require("./game-ways");
 const { open, api } = require("./browser");
 const { settle } = require("./motion");
 const fixture = require("./draft-fixture");
-const newFixture = require("./new-fixture");
-const P = require("./board-page");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-new-draft runs against a local database only");
@@ -335,44 +330,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const jordanView = await game("jordan", "lineup");
     check(jordanView.phase === "done" && jordanView.teams.length === 4, "jordan sees the teams");
 
-    // ---- 7. Pick for them, in Backstage › Waivers (new-fixture.js) ----
-    const nf = await newFixture.up(pool);
-    closers.push(() => newFixture.down(pool));
-    const nq = `?couch=${nf.couchId}`;
-    await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/survivor.jpg' WHERE slug = 'zt-nd-survivor'`);
-    const nd = {};
-    for (const who of ["alex", "sam"]) nd[who] = await api({ user: newFixture.username(who), pass: newFixture.PASSWORD });
-    const bsw = (who, body) => nd[who].call("POST", `/api/seasons/${nf.seasonId}/backstage/waivers${nq}`, { leagueId: nf.leagues.outlast, ...body });
-    const win = await bsw("alex", { action: "window", swaps: 1 });
-    check(win.status === 200, "a waiver window with a swap each (to have something to pick for)", JSON.stringify(win.body));
-    const ns = (await pool.query("SELECT state FROM leagues WHERE id = $1", [nf.leagues.outlast])).rows[0].state;
-    const jordanSeat = ns.players.find((p) => p.name === "jordan").id;
-    const samSeat = ns.players.find((p) => p.name === "sam").id;
-    const view = await bsw("alex", { action: "claimView", playerId: jordanSeat });
-    const wk = view.body.week;
-    check(view.status === 200 && wk?.team?.length > 0 && wk.free.length > 0 && wk.spots.length === 0 && wk.swapsAllowed === 1, "jordan's week, as he'd see it, without his picks", JSON.stringify(view.body).slice(0, 160));
-    const drop = wk.team.find((f) => f.out == null).id;
-    const sent = await bsw("alex", { action: "claimFor", playerId: jordanSeat, dropId: drop, addIds: [wk.free[0].id] });
-    const claim = (await pool.query("SELECT pairs, updated_by FROM waiver_claims WHERE league_id = $1 AND player_id = $2", [nf.leagues.outlast, jordanSeat])).rows[0];
-    check(sent.status === 200 && claim?.updated_by === nf.users.alex && JSON.stringify(claim.pairs).includes(wk.free[0].id), "a spot sent for jordan: in his claim, sent by alex");
-    const sentLine = (await pool.query("SELECT text FROM league_changes WHERE league_id = $1 AND text LIKE 'Sent %'", [nf.leagues.outlast])).rows[0]?.text;
-    check(sentLine === "Sent jordan's waiver pick", "a line in Recent changes naming nobody picked", sentLine);
-    check((await bsw("sam", { action: "claimView", playerId: jordanSeat })).status >= 403, "a player can't");
-    const cb = await open({ user: newFixture.username("alex"), pass: newFixture.PASSWORD, width, height: 844 });
-    closers.push(cb.close);
-    await P.open(cb.page, { BASE, seasonId: nf.seasonId, leagueId: nf.leagues.outlast });
-    const open_ = (await P.person(cb.page, "sam")).locator('[data-row="claim-for"]');
-    check(await open_.waitFor({ timeout: 10000 }).then(() => true, () => false), "A game's settings, sam's face: Choose for them (no picks yet)");
-    await open_.click();
-    const cs = cb.page.locator("[role=dialog][data-open] [data-claim-for]");
-    await cs.locator("[data-claim-add]").first().waitFor();
-    await cs.locator("[data-claim-add]").first().click();
-    await shot(cb.page, "10-pick-for-them");
-    await cs.locator("[data-claim-send]").click();
-    check(await toast(cb.page, "Sent sam's pick"), "Send sam's pick: the toast");
-    check((await pool.query("SELECT 1 FROM waiver_claims WHERE league_id = $1 AND player_id = $2", [nf.leagues.outlast, samSeat])).rows.length === 1, "sam's pick is in");
-
-    const pageErrors = [...errors, ...rb.errors, ...cb.errors].filter((e) => !/favicon/.test(e));
+    const pageErrors = [...errors, ...rb.errors].filter((e) => !/favicon/.test(e));
     check(pageErrors.length === 0, "no page errors", pageErrors.slice(0, 3).join(" | "));
   } catch (e) {
     console.error(e);

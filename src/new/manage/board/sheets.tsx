@@ -15,7 +15,7 @@ import { Switch } from "../../settings/controls";
 import { Row } from "./advanced";
 import { AdvancedLine } from "./advanced-line";
 import { AnswerArt, Line, OutArt, WinArt } from "./block";
-import { Frame, Label, Levers, Picks, Step, Toggle } from "./controls";
+import { Frame, Label, Levers, Picks, Step, Stepped, Toggle } from "./controls";
 import { Lever } from "./levers";
 import { Blank, Cast, Chips, Num, Person, someOf, Tick, useBoard, type Board } from "./kit";
 import { Said } from "./why";
@@ -272,8 +272,24 @@ export function Outs({ b, pg, open, tap, facts }: Part & { facts: BoardFacts }) 
   const NAMES: Record<OutWay | "windows", string> = { always: "Pick new", whenShort: "When short", windows: "At set times", refill: stage && stage.split(" ").length < 3 ? cap(`at ${stage}`) : "Later on", none: `Out is out` };
   const DRAW = { always: "new", whenShort: "short", windows: "new", refill: "later", none: "none" } as const;
   const ways: (OutWay | "windows")[] = how === "windows" ? [...can, "windows"] : can.includes(how) ? can : [...can, how];
+  // One of theirs who's still in, for somebody else: how many each time, and how often. (Filling up comes with one.)
+  const windows = s.extras?.waivers?.windows;
+  const n: number = windows && (windows.schedule !== "manual" || how === "refill") ? windows.swaps : 0;
+  const often = C.controlsFor(s, "waivers", pg).find((c) => c.id === "often");
+  const put = (id: string, v: unknown) => tap({ set: ["waivers", id, v] });
   return (
+    <>
     <Picks name={inWords("Somebody’s out", w)} cols={2} data="out" on={how} onPick={(v) => v !== "windows" && tap({ out: v })} options={ways.map((v) => ({ v, data: v, says: <b className="text-center text-row font-bold leading-tight">{NAMES[v]}</b>, art: <span className="flex h-[46px] items-center justify-center"><OutArt to={DRAW[v]} small /></span> }))} />
+    {isOpen(open, "waivers.swaps") && (
+      <Levers className="mt-2">
+        <Frame data="waivers.swaps">
+          <Label>{inWords(n > 0 && often?.value === "everyEpisode" ? "Swaps each {part}" : "Swaps", w)}</Label>
+          <Stepped n={n} min={0} max={3} what="Swaps" onSet={(v) => put("swaps", v)} />
+        </Frame>
+        {n > 0 && how !== "refill" && often && <Lever s={s} pg={pg} change="waivers" c={often} onSet={(v) => put("often", v)} />}
+      </Levers>
+    )}
+    </>
   );
 }
 

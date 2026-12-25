@@ -422,7 +422,8 @@ function outCell(s: Spec, se: BoardSeason, f: BoardFacts): Cell | null {
   if (w.replace === "whenShort") return cell("New when short", "short");
   if (w.replace === "windows") return cell("At set times", "new");
   if (w.replace === "always") return cell("Pick new", "new");
-  return swaps > 0 ? cell(`${swaps} ${swaps === 1 ? "swap" : "swaps"} each ${se.part}`, "swap") : cell("Out is out", "none");
+  // (Nobody's replaced, and one of yours can still be swapped: after every one, or every third.)
+  return swaps > 0 ? cell(`${swaps} ${swaps === 1 ? "swap" : "swaps"} ${w.windows?.schedule === "every" ? `every ${w.windows.every ?? 3}` : `each ${se.part}`}`, "swap") : cell("Out is out", "none");
 }
 /** A group's word as one of them is said: "One a tribe". */
 const groupSays = (f: BoardFacts): string => (f.group ?? "group").toLowerCase().split(" ").pop()!;

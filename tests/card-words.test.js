@@ -167,25 +167,16 @@ test("a sheet of questions and a card come from the glance; one answer is named"
   assert.equal(moves([], now({ state: "due", title: "Tick your card", sub: "Tick a square when it happens", editor: "tick" }), { until: "Locks Wed 8 PM" })[0].line, "Tick a square when it happens");
 });
 
-const pace = (p, over = {}) => ({ archived: false, yourRole: "player", catchUp: { week: 4, latest: 8 }, pace: { others: [], last: 13, team: null, draft: null, gather: null, ...p }, ...over });
-const paced = (g) => W.paceMove(g, (n) => `Episode ${n}`, { draftHref: "/draft", waiversHref: "/waivers" });
+const pace = (p, over = {}) => ({ archived: false, yourRole: "player", catchUp: { week: 4, latest: 8 }, pace: { others: [], last: 13, team: null, draft: null, ...p }, ...over });
+const paced = (g) => W.paceMove(g, (n) => `Episode ${n}`, { draftHref: "/draft" });
 
-test("an own-pace game's moment is its card's move: draft, team, waivers together", () => {
+test("an own-pace game's moment is its card's move: the draft together, or your team", () => {
   assert.equal(paced(pace({})), null);
   assert.deepEqual([paced(pace({ draft: "waiting" })).due, paced(pace({ draft: "waiting" })).action], [false, "Draft room"]);
   const runs = paced(pace({ draft: "waiting" }, { yourRole: "commissioner" }));
   assert.deepEqual([runs.due, runs.action, runs.go], [true, "Start the draft", { start: "draft" }]);
   assert.equal(paced(pace({ draft: "live" })).title, "The draft's on");
   assert.match(paced(pace({ team: { need: 3, pool: [] } })).line, /^3 from who was still in before Episode 4/);
-  const wait = paced(pace({ gather: { episode: 4, lost: [{ name: "Jenna Roe", team: "Sam", yours: false }], waiting: ["Riley", "Jordan"], open: false } }));
-  assert.equal(wait.line, "Jenna went home from Sam's team. Wait for Riley and Jordan before you watch on, so it's fair");
-  assert.equal(wait.title, "Replacements after Episode 4");
-  assert.deepEqual([wait.due, wait.action], [false, null]);
-  const open = paced(pace({ gather: { episode: 4, lost: [{ name: "Jenna Roe", team: "You", yours: true }], waiting: [], open: true } }));
-  assert.deepEqual([open.due, open.title, open.action], [true, "Everyone's here: choose who comes in", "Choose"]);
-  // Everyone's there and nobody of yours left: theirs to choose, nothing due of you.
-  const theirs = paced(pace({ gather: { episode: 4, lost: [{ name: "Jenna Roe", team: "Sam", yours: false }], waiting: [], open: true } }));
-  assert.deepEqual([theirs.due, theirs.title, theirs.action], [false, "Replacements after Episode 4", "See"]);
   assert.equal(paced(pace({ draft: "live" }, { archived: true })), null);
   // And it stands alone on the card: nothing else can be set until it's done.
   assert.equal(moves([mv()], now(), { pace: runs }).length, 1);
@@ -213,13 +204,6 @@ test("a cut or the playoffs is a line between two standings rows; a race's finis
   assert.deepEqual(W.lineMarks(ids, ids, [{ kind: "finish", label: "First to 50", at: 50 }]), []);
 });
 
-test("Tonight's one row for the replacements due before you've caught up, however many games", () => {
-  const ahead = W.waiversAheadWords([{ name: "Couch Cup", soFar: 1, window: null, revealFirst: 7 }, { name: "Rivals", soFar: 1, window: 2, revealFirst: 7 }], "Tue 8 PM", (k) => `Ep ${k}`);
-  assert.deepEqual(ahead, { title: "Choose replacements by Tue 8 PM · 2 games", line: "2 spots to fill so far · you can swap up to 2 too · watch Ep 7 first" });
-  // Nothing owed yet as far as you've seen: never a word that someone of yours has gone.
-  assert.deepEqual(W.waiversAheadWords([{ name: "Couch Cup", soFar: 0, window: 2, revealFirst: 7 }], "Tue 8 PM", (k) => `Ep ${k}`), { title: "Any replacements by Tue 8 PM · Couch Cup", line: "you can swap up to 2 too · watch Ep 7 first" });
-});
-
 test("a finish says how it was won where it wasn't by a margin", () => {
   const seat = (name, place, total, you = false) => ({ name, you, place, total });
   const race = [seat("Riley Ross", 1, 51), seat("Alex", 2, 46, true)];
@@ -236,16 +220,4 @@ test("a finish says how it was won where it wasn't by a margin", () => {
   assert.equal(W.finishFact(market.map((s) => ({ ...s, you: !s.you })), (n) => `$${n}`), "$56 · $48 ahead of Alex");
   // Tied at the top, nobody reached it first.
   assert.equal(W.finishFact([seat("Riley", 1, 51), seat("Alex", 1, 51, true)], undefined, "reached 50 first"), "51 points · shared with Riley");
-});
-
-test("what waits on a reveal is one line however many games: the time, how many, one game's spots so far", () => {
-  const g = (name, over = {}) => ({ name, closes: "2026-11-18T01:00:00Z", soFar: 0, swaps: 0, ...over });
-  const said = (s) => s && `${s.lead}T${s.rest}`;
-  assert.equal(W.seenStakes([]), null);
-  assert.equal(said(W.seenStakes([g("Couch Cup", { soFar: 1 })])), "Couch Cup · choose replacements by T · 1 spot to fill so far");
-  assert.equal(said(W.seenStakes([g("Couch Cup", { swaps: 2 })])), "Couch Cup · choose any replacements by T · you can swap up to 2 too");
-  assert.equal(said(W.seenStakes([g("Couch Cup", { soFar: 1 }), g("Rivals"), g("Best Ball")])), "Choose replacements by T · 3 games");
-  const two = W.seenStakes([g("Rivals"), g("Couch Cup", { closes: "2026-11-17T01:00:00Z" })]);
-  assert.equal(two.at, "2026-11-17T01:00:00Z");
-  assert.equal(said(two), "Choose any replacements by T · the first of 2 games");
 });

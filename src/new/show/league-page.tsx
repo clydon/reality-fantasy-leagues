@@ -63,11 +63,13 @@ import { ScrubStep, ThenRows } from "./scrub";
 import { GroupTag } from "./night-parts";
 import { ChangedPart, CutsPart, EpisodesWonPart, GoalsNight, GoalsSeason, MarketHoldings, MarketNight, RaceTrack, SlotsPart, stageLinesOf, StagesPart, stageStepsOf, TeamCards, TogetherPart, WhoHolds, WorthChart } from "./own-part";
 import { LEVEL_WORDS, playoffRun, runWords } from "@/lib/game/playoff-runs";
-import { AuctionDraftTab, CardStrip, OutlastNight, OutlastStandings, outlastOf, BountyPanel, PairSlotPanel, SlotRows, TwistLater, RoleLine, episodeTimes, OneEpLine, BotSeason, botTally, StagedStandings, StageLine, StageRail, stagesOf, BlindDraftTab, DraftBoardTab, DraftLine, draftOn, DraftRoomLink, SnakeDraftTab, championsOf, ClaimSheet, FinalePanel, FinalLine, FinalTab, finaleAhead, finaleNext, KeptBoard, RunSheet, useFinalePicks, WaiverBlock, X2, YourSeasonPicks } from "./league-moments";
+import { AuctionDraftTab, CardStrip, OutlastNight, OutlastStandings, outlastOf, BountyPanel, PairSlotPanel, SlotRows, TwistLater, RoleLine, episodeTimes, OneEpLine, BotSeason, botTally, StagedStandings, StageLine, StageRail, stagesOf, BlindDraftTab, DraftBoardTab, DraftLine, draftOn, DraftRoomLink, SnakeDraftTab, championsOf, FinalePanel, FinalLine, FinalTab, finaleAhead, finaleNext, KeptBoard, RunSheet, useFinalePicks, WaiverBlock, X2, YourSeasonPicks } from "./league-moments";
 import { someNamed, teamNamed } from "@/lib/game/people-named";
 import { twistWhy } from "@/lib/game/move-words";
 import { aheadWords } from "@/lib/game/level-split";
 import { AloneSeason, isAlone, YoursOnTheShow } from "./alone-season";
+import { hasTooWords, ReplacementsDoor, SwapDoor, TurnCard, useOwnTurn } from "./replace/on-team";
+import { placesIn } from "./replace/turn";
 import { hasScoring, useScoringPage } from "./scoring-page";
 import { WatchOrSeen } from "./next-watch";
 import { seasonTail } from "@/lib/game/season-name.js";
@@ -672,7 +674,7 @@ export function poolTally(x: PoolSeat, livesOf: number | null): TallyItem[] {
 // ---------- My tab: your entry for the upcoming episode, edited in place ----------
 
 function waiversNote(p: LeagueProps): string | null {
-  return waiverLine(p.waivers, p.wg, when, p.show.words, false);
+  return waiverLine(p.waivers, p.wg, when);
 }
 
 function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabKey) => void }) {
@@ -681,16 +683,16 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
   const n = gl.now;
   // (A secret role is the lineup's own line, a tribe slot its own row.)
   const note = (x: { tag: string }) => x.tag !== "Secret" && !(wg.lineup && /^Group slot/.test(x.tag));
-  // Which of today's strips a state still needs (the draft, waivers, a card, a call, airing): the move this tab doesn't draw itself.
-  // A week of waivers this tab draws (its card says who went home and has the Replace button): the strip over it said the same in a
-  // second yellow (the check's cold read, lane 3 part 4: two yellow asks for one move).
-  const waiversDrawn = p.moveKind === "waivers" && !!p.waivers && (p.waivers.stage === "open" || (p.waivers.stage === "processed" && !!p.waivers.run) || p.waivers.revealFirst !== null);
+  // Which of today's strips a state still needs (the draft, a card, a call, airing): the move this tab doesn't draw itself.
+  // Somebody to replace is drawn here (TurnCard, with its Replace button): the strip over it said the same in a second yellow (the check's cold read,
+  // lane 3 part 4: two yellow asks for one move).
+  const replaceDrawn = p.moveKind === "waivers";
   // Lane 5, C18: a game scored by the show's calls (Weekly Calls) draws its calls in place, a row a call.
   const callsOwn = gl.design.value === "calls" && !!gl.you && wg.call && wg.call.call === null ? wg.call : null;
   const callTarget = (episode: number): CallTarget => ({ seasonId, couchId: show.couch?.id ?? null, episode, label: show.header?.show.name ?? "", solo: !show.couch });
-  const drawn = (n.editor === "lineup" && !!wg.lineup) || (n.editor === "pick" && !!wg.pick) || (n.editor === "answers" && m.inPlace === "questions") || !!callsOwn || waiversDrawn;
+  const drawn = (n.editor === "lineup" && !!wg.lineup) || (n.editor === "pick" && !!wg.pick) || (n.editor === "answers" && m.inPlace === "questions") || !!callsOwn || replaceDrawn;
   const stripNode = drawn || n.state === "out" ? null : strip.due || strip.tag === "Draft" ? <Strip strip={strip} g={wg} show={show} className="mb-3" /> : strip.go && !strip.inPlace ? <OptionalLine strip={strip} g={wg} show={show} /> : null;
-  const waiver = waiverLine(p.waivers, wg, when, show.words, p.moveKind === "waivers" && strip.due);
+  const waiver = waiverLine(p.waivers, wg, when);
   // The finale next (its season picks lead or follow), whether or not it counts double (lane 3: an Outlast's "Who wins?").
   const finale = finaleNext(show, wg) || finaleAhead(show, wg);
   // A parlay (slice 6): the game's first, and what its questions are worth on their own (from the answers read).
@@ -705,9 +707,9 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
   const rows = !parlay && n.editor === "answers" && m.inPlace === "questions" && rowsFit(sheetQ.data) ? sheetQ.data! : null;
   const bankRows = !parlay && n.editor === "answers" && m.inPlace === "questions" && sheetQ.data?.bank ? sheetQ.data : null;
   const ranking = !parlay && !bankRows && n.editor === "answers" && m.inPlace === "questions" && rankingOf(sheetQ.data) ? sheetQ.data! : null;
-  // A week you haven't revealed counts too (round e3m): it still has a time and, from what you've seen, maybe a spot to fill.
+  // A sport's week. One you haven't revealed counts too (round e3m): it still has a time.
   const wk = p.waivers && (p.waivers.stage === "open" || (p.waivers.stage === "processed" && !!p.waivers.run) || p.waivers.revealFirst !== null) ? p.waivers : null;
-  const [sheet, setSheet] = useState<"claim" | "run" | null>(null);
+  const [runOpen, setRunOpen] = useState(false);
   const finalePicks = useFinalePicks(seasonId, wg, finale);
   // A bank (round e3b): the answers read's numbers, for an empty bank's card.
   const bankQ = useGameQuestions(seasonId, wg.leagueId, null, wg.page.facts.bank != null && !!wg.you && !wg.over);
@@ -839,10 +841,11 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
   return (
     <div data-mine>
       {stripNode}
-      {/* A waiver window (slice 4): the block above the lineup, owed, claimed or run, with its sheets. */}
-      {wk && <WaiverBlock show={show} wg={wg} wk={wk} onClaim={() => setSheet("claim")} onRun={() => setSheet("run")} />}
-      {wk && <ClaimSheet show={show} wg={wg} wk={wk} open={sheet === "claim"} onClose={() => setSheet(null)} />}
-      {wk && <RunSheet show={show} wk={wk} open={sheet === "run"} onClose={() => setSheet(null)} />}
+      {/* Somebody of yours is out: your team with the gap in it, and the one yellow (replace/on-team.tsx). */}
+      <TurnCard show={show} leagueId={wg.leagueId} wg={wg} />
+      {/* A sport's waiver window (slice 4): the block above the lineup, open or run, with who got whom. */}
+      {wk && <WaiverBlock show={show} wg={wg} wk={wk} onRun={() => setRunOpen(true)} />}
+      {wk && <RunSheet show={show} wk={wk} open={runOpen} onClose={() => setRunOpen(false)} />}
       {/* Anything else of a window's (today's line, opening today's Waivers page). */}
       {waiver && !wk && (
         <NavLink href={paths.showPage(seasonId, "waivers")} data-waiver-line className="nd-press mb-3 flex min-h-12 items-center justify-between gap-2 rounded-[12px] bg-card px-3.5 py-2 text-[14.5px] font-semibold">
@@ -866,11 +869,14 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
       {/* The finale (slice 4): its season picks lead while one is due (a winner who went home), else follow the lineup. */}
       {finale && finalePicks.qs.length > 0 && finalePicks.due.length > 0 && (
         <div className="mb-3">
-          {/* One yellow a screen, on the soonest lock (the plan's batch, rule 2): a sooner move due (waivers) keeps this one quiet. */}
+          {/* One yellow a screen, on the soonest lock (the plan's batch, rule 2): a sooner move due (somebody to replace) keeps this one quiet. */}
           <FinalePanel show={show} wg={wg} gl={gl} picks={finalePicks} quiet={!!strip.due && p.moveKind !== "answers"} onPlayer={(_, name) => drill.open({ kind: "cast", name })} />
         </div>
       )}
+      {/* (In a market the trade is the game, so it comes first.) */}
+      {wg.market && <SwapDoor show={show} leagueId={wg.leagueId} className="mb-3" />}
       {entry}
+      {!wg.market && <SwapDoor show={show} leagueId={wg.leagueId} className="mt-3" />}
       {finale && finalePicks.qs.length > 0 && finalePicks.due.length === 0 && (
         <div className="mt-3">
           <FinalePanel show={show} wg={wg} gl={gl} picks={finalePicks} onPlayer={(_, name) => drill.open({ kind: "cast", name })} />
@@ -903,6 +909,7 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
       )}
         </>
       )}
+      <ReplacementsDoor show={show} leagueId={wg.leagueId} runs={p.runs} />
     </div>
   );
 }
@@ -919,7 +926,8 @@ function Panel({ children, due = false, data }: { children: ReactNode; due?: boo
 
 function MineHead({ title, lock, due = false, x2 = false, times = 1, dot = false }: { title: string; lock: ReactNode; due?: boolean; x2?: boolean; times?: number; dot?: boolean }) {
   return (
-    // (Short of room, the lock goes under the title: at 200% text the title stood a word a line beside it.)
+    // (Short of room, the lock goes under the title: at 200% text the title stood a word a line beside it. Longer than the row, it goes on to a second line: at
+    // 320 "change it until you start watching" ran off the phone.)
     <div className="flex flex-wrap items-baseline justify-between gap-x-2.5">
       <b className="type-head min-w-0">
         {/* A move due with no yellow button of its own (a pool's faces are the pick): the 8px dot is its present mark (games-shape §2). */}
@@ -932,7 +940,7 @@ function MineHead({ title, lock, due = false, x2 = false, times = 1, dot = false
           </>
         )}
       </b>
-      {lock && <span className={`flex-none whitespace-nowrap text-detail font-bold ${due ? "text-foreground" : "text-muted-foreground"}`}>{lock}</span>}
+      {lock && <span className={`max-w-full flex-none text-pretty text-detail font-bold ${due ? "text-foreground" : "text-muted-foreground"}`}>{lock}</span>}
     </div>
   );
 }
@@ -962,17 +970,21 @@ function LineupEntry(p: LeagueProps) {
   const L = wg.lineup!;
   const gl = glanceOf(wg, { next: show.upNext?.number ?? null });
   const n = gl.now;
+  // Somebody of yours is out, and it's yours to pick who's in for them (replace/on-team.tsx TurnCard, over this).
+  const turn = useOwnTurn(show, wg.leagueId).turn;
+  const toFill = turn?.open ? turn.places.filter((x) => !x.now) : [];
   const cw = wg.castWeeks;
   const castOf = (id: string) => wg.cast.find((c) => c.id === id);
   const starters = L.starters.map(castOf).filter((c) => !!c);
   const roster = L.roster.map(castOf).filter((c) => !!c);
   const bench = roster.filter((c) => !L.starters.includes(c.id) && !c.left);
-  const gone = roster.filter((c) => c.left);
+  // (Whoever's being replaced is the gap in your team, over this.)
+  const gone = roster.filter((c) => c.left && !toFill.some((x) => x.out.id === c.id));
   const open = Math.max(0, L.slots - starters.length);
   // Spots the bench can fill, and the rest nobody can (round e3r §3: one line, never three identical empty rows).
   const fillable = Math.min(open, bench.length);
-  // Replacements owed while the lineup has nothing to fill: Waivers' button holds the yellow (one yellow a screen).
-  const owesNow = p.waivers?.stage === "open" && (p.waivers.replace?.length ?? 0) > 0;
+  // Somebody to replace while the lineup has nothing to fill: that button holds the yellow (one yellow a screen).
+  const owesNow = toFill.length > 0;
   const empty = open - fillable;
   // Nothing has scored yet: no points line, and a line on what starting means (E3: "0 pts · 0 Ep 0", nothing said only starters score).
   const scored = wg.through >= Math.max(1, wg.from ?? 1);
@@ -1057,7 +1069,7 @@ function LineupEntry(p: LeagueProps) {
   const suggest = ins.length > 0 && ins.length === outs.length && sum(ins) > sum(outs) ? `Start ${ins.map(nameOf).join(" and ")}, bench ${outs.map(nameOf).join(" and ")}` : null;
   const and = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}` : (xs[0] ?? ""));
   // Waivers just ran: who came in for you is tagged New on the bench (slice 4).
-  const isNew = new Set(p.waivers?.stage === "processed" ? (p.waivers.run?.moves ?? []).filter((m) => m.you && m.add).map((m) => m.add!.id) : []);
+  const isNew = new Set(p.waivers?.stage === "processed" ? (p.waivers.run?.moves ?? []).filter((m) => m.you && m.add).map((m) => m.add!.id) : turn ? placesIn(turn).map((x) => x.now!.id) : []);
   const row = (c: NonNullable<ReturnType<typeof castOf>>, btn: string | null) => {
     return (
       <div key={c.id} data-lineup-row={c.id} data-lifted={lift === c.id || undefined} className={`grid grid-cols-[44px_minmax(0,1fr)_auto_auto] items-center gap-x-2.5 border-t border-border py-2 ${c.left ? "text-muted-foreground [&>*:first-child]:opacity-45" : ""} ${lift === c.id ? "chosen -mx-2 px-2" : ""}`}>
@@ -1079,6 +1091,7 @@ function LineupEntry(p: LeagueProps) {
           <small className="line-clamp-2 block text-detail text-muted-foreground">
             {wg.twists?.captain?.castawayId === c.id && !c.left && <span className="font-semibold text-foreground">Captain · </span>}
             {c.left ? `Went home ${epName(show.words, c.out ?? wg.through, "short")}` : wg.market?.price[c.id] ? marketWords(wg.market.price[c.id], epName(show.words, wg.market.through, "short")) : !scored ? `Plays ${epName(show.words, L.episode, "short")}` : <SplitLine total={c.points ?? 0} weeks={scoringWeeks(cw, c.id)} words={show.words} />}
+            {!c.left && hasTooWords(wg, c.id) ? ` · ${hasTooWords(wg, c.id)}` : ""}
           </small>
         </span>
         {c.left || wg.market ? <span /> : <ScoreSpark weeks={(scoringWeeks(cw, c.id) ?? []).slice(-5)} label={sparkLabel(scoringWeeks(cw, c.id) ?? [], show.words)} />}
@@ -1184,7 +1197,8 @@ function LineupEntry(p: LeagueProps) {
         !wg.done &&
         (() => {
           // Round e3m: the empty row is a door to Waivers with the week's time (it was a grey line nobody could tap).
-          const wv = wg.page.places.includes("move:waivers");
+          if (toFill.length) return null;
+          const wv = !wg.asYouGo && wg.page.places.includes("move:waivers");
           const closes = p.waivers?.closes ?? null;
           const behind = p.waivers?.revealFirst ?? null;
           const line = !wv ? "Nobody's left on your team to start" : closes ? `Fill it in Waivers${behind ? ` after ${epName(show.words, behind, "short")}` : ""} · by ${lockTime(Date.parse(closes))}` : "Fill it in Waivers";
@@ -1238,7 +1252,7 @@ function LineupEntry(p: LeagueProps) {
       {/* Due with a full lineup shown, the one yellow says who starts and saves it; set, Best lately's swap while it's better; the
           sheet stays for what the card can't do in place (a captain, blind backups, group slots) and a lineup that isn't full. */}
       {editable && inPlace && n.state === "due" && starters.length === L.slots ? (
-        // One yellow a screen (piece 6's critique, P1): a replacement owed holds it (Waivers' Replace), so this one is grey then.
+        // One yellow a screen (piece 6's critique, P1): somebody to replace holds it, so this one is grey then.
         <button type="button" data-edit-lineup="save" disabled={busy} onClick={() => void setStarters(L.starters, `${and(L.starters.map(nameOf))} start`, null)} className={`nd-press mt-3.5 flex min-h-[52px] w-full items-center justify-center rounded-[3px] px-4 text-center text-row font-bold leading-tight ${owesNow ? "bg-secondary text-foreground" : "bg-chyron text-chyron-foreground"}`}>
           Start {and(L.starters.map(nameOf))}
         </button>
@@ -1313,7 +1327,9 @@ function TeamEntry({ show, wg, drill }: LeagueProps) {
   // Nor whoever was there when a season nobody wins ended.
   const stayed = (c: (typeof team)[number]) => !c.left || c.finish === "end";
   const inn = [...champ, ...team.filter(stayed)];
-  const gone = team.filter((c) => !stayed(c) && !c.won);
+  // (Whoever's being replaced is the gap in your team, over this: replace/on-team.tsx.)
+  const turn = useOwnTurn(show, wg.leagueId).turn;
+  const gone = team.filter((c) => !stayed(c) && !c.won && !(turn?.open && turn.places.some((x) => !x.now && x.out.id === c.id)));
   const series = (id: string) => (cw ? cw.episodes.map((_, i) => cw.points[id]?.[i] ?? null) : []);
   // Best ball (the catalog's `best-ball`, l3-shape.md A13): the last episode's best n in words, and each castaway's counted rate.
   const bestN = wg.page.facts.best ?? null;
@@ -1343,6 +1359,7 @@ function TeamEntry({ show, wg, drill }: LeagueProps) {
             </>
           )}
           {c.won ? `Won it all${outlast ? ` · ${plural(c.points ?? 0, "point")}` : ""}` : c.finish === "end" ? "Finished the season" : c.left ? `Went home ${epName(show.words, c.out ?? wg.through, "short")}${outlast && c.place ? ` · ${ord(c.place)} · ${plural(c.points ?? 0, "point")}` : ""}` : outlast ? `${plural(c.points ?? 0, "point")} · still in` : bw && weeks.length ? `${plural(c.points ?? 0, "point")} · counted ${countedIn(c.id)} of ${heldFor(c.id)}` : `${plural(c.points ?? 0, "point")} this season`}
+          {!c.left && hasTooWords(wg, c.id) ? ` · ${hasTooWords(wg, c.id)}` : ""}
         </small>
       </span>
       {/* (An Outlast's weeks are a point a boot while they're in: a flat line, so no sparkline.) */}
@@ -3581,7 +3598,7 @@ function CastawaysTab({ show, wg, m, drill }: LeagueProps & { gl: GlanceM }) {
         latest={show.latestAired ?? null}
         onOpen={(id, name) => (id ? drill.open({ kind: "cast", id }) : drill.open({ kind: "cast", name }))}
       />
-      {wg.page.places.includes("move:waivers") && (
+      {wg.page.places.includes("move:waivers") && !wg.asYouGo && (
         <NavLink href={paths.showPage(show.header?.seasonId ?? "", "waivers")} className="mt-3 flex min-h-11 items-center gap-0.5 text-body-small font-bold">
           Waivers
           <ChevronRight className="size-4" aria-hidden />

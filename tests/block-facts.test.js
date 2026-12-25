@@ -17,7 +17,7 @@ const { pageCtx } = jiti("../src/lib/game/capability-rows.ts");
 const WEEKS = { part: "week", parts: "weeks", total: 38, next: 3, end: null };
 const pageOf = (league) => ({ ...sportPageContext(league, { part: { singular: "week", plural: "weeks" } }), couch: 6, pool: 344 });
 const kind = (id, league) => SP.sportSpec(SP.sportBase(id, league) ?? SP.sportBase(id), league, { from: 3, to: null });
-const facts = (spec, league) => factsFor(C, pageOf(league), WEEKS, league, bidsAnyway(spec, league));
+const facts = (spec, league) => factsFor(C, pageOf(league), WEEKS, { sport: league, anyway: bidsAnyway(spec, league), pace: "live" });
 const ways = (spec, league) => C.reachOf(spec, "draft", "order", facts(spec, league)).options.map(([o]) => o);
 
 test("a sport's draft offers bids only where they can be placed: a team with a lineup, in football, basketball, baseball and hockey", () => {
@@ -29,7 +29,7 @@ test("a sport's draft offers bids only where they can be placed: a team with a l
 
 test("a show's always does", () => {
   const page = { ctx: { ...pageCtx({ show: "Survivor", season: 51, rulebook: "survivor" }), couch: 5, pool: 14 }, pack: { episodes: { total: 13, aired: 7, next: { number: 8 } } } };
-  const pg = factsFor(C, page, { part: "episode", parts: "episodes", total: 13, next: 8, end: "finale" }, null);
+  const pg = factsFor(C, page, { part: "episode", parts: "episodes", total: 13, next: 8, end: "finale" }, { sport: null, anyway: false, pace: "live" });
   const spec = C.baseSpec(C.baseById("fantasy"), { from: 8, to: null }, pg);
   assert.ok(C.reachOf(C.setControl(spec, "draft", "own", "exclusive", pg), "draft", "order", pg).options.some(([o]) => o === "auction"));
 });
