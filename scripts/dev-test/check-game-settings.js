@@ -5,8 +5,8 @@
 //     one "Saved" once the sheet's shut, its Undo; put back where it was, no "Saved". A tap twice is one save. Didn't save: the number goes back and the sheet says so, and it's kept once
 //     it can be. When it's due, how long, who's out, who can come in: each opened, set and undone. Fewer play and back: nobody's lineup has moved. A named scoring tried, saved at Done and
 //     undone. The question mark: what the choice it's on does, and it changes with it. Advanced: shut, opened, a switch that saves by itself. The links that used to open one of the old
-//     page's lines open its part. The name, by the pencil beside it; frozen and not; somebody's role, and the ways out; the week of replacements. riley, who helps: the lock and nothing else. jordan, who plays: no arrows, no jobs, her way out. casey, who
-//     only watches: the page, and nothing to do on it.
+//     page's lines open its part. The name, by the pencil beside it; frozen and not; somebody's role, and the ways out; the week of replacements. riley, who helps: the lock and nothing else. jordan, who plays: no arrows, no jobs, her way out. (Somebody
+//     who only watches is game-board-shots.js's, on a couch with one: --who=casey.)
 //   short-games-fixture.js's busy season: the finished games folded on the list, put away in one tap, and the toast's Undo bringing them all back.
 //   Nothing wider than the screen; no page errors.
 //
@@ -43,7 +43,9 @@ async function as(who, what, fn) {
   const b = await open({ user: fixture.username(who), pass: fixture.PASSWORD, width: W, height: H, motion: "reduce" });
   try {
     await fn(b.page, b.BASE);
-    if (b.errors.length) check(false, `${who} · ${what}: no page errors`, b.errors.slice(0, 3).join(" | "));
+    // (The one it makes itself, to see what a save that fails says.)
+    const errors = b.errors.filter((e) => !/status of 500.*backstage\/game\?/.test(e));
+    if (errors.length) check(false, `${who} · ${what}: no page errors`, errors.slice(0, 3).join(" | "));
   } catch (e) {
     check(false, `${who} · ${what}`, e.message.split("\n").slice(0, 3).join(" "));
   } finally {
@@ -207,7 +209,7 @@ async function page(pool) {
     const sam = await S.person(p, "sam");
     await sam.locator('[data-row="take-out"]').click();
     const hold = p.locator("[role=dialog]").last();
-    check(await until(async () => /Take sam out of Lineup League/.test(await words(hold))), "sam out: asked first", await words(hold));
+    check(await until(async () => /Take sam out of Lineup League/i.test(await words(hold))), "sam out: asked first", await words(hold));
     await p.keyboard.press("Escape");
     check((await pool.query("SELECT count(*)::int AS n FROM league_memberships WHERE league_id = $1", [L.lineup])).rows[0].n === 4, "and not till it's held");
   });
@@ -268,10 +270,6 @@ async function page(pool) {
     check((await p.locator('[data-quiet] [data-row="leave-game"]').count()) === 1, "and her way out");
   });
 
-  await as("casey", "who only watches", async (p, BASE) => {
-    await S.open(p, { BASE, seasonId, leagueId: L.lineup });
-    check((await arrows(p)).length === 0 && (await p.locator('[data-quiet] [data-row="leave-game"]').count()) === 0, "read, with nothing to do on it");
-  });
   if (!KEEP) await fixture.down(pool);
 }
 

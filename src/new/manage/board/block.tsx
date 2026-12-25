@@ -99,8 +99,8 @@ function Picks({ d, fixed }: { d: Of<"picks">; fixed: boolean }) {
   return (
     <div className="px-3.5 pb-3 pt-3.5">
       <div className="flex items-end gap-1.5">
-        {made.map((f) => (
-          <span key={f.id} className="relative">
+        {made.map((f, i) => (
+          <span key={`${f.id} ${i}`} className="relative">
             <Cast face={f} w={46} h={56} out={!f.right} />
             {f.right && <span className="absolute -right-1 -top-1"><Tick size={18} /></span>}
           </span>
@@ -435,7 +435,7 @@ function PlacePoints({ c, fixed }: { c: Cell; fixed: boolean }) {
       <div className="flex flex-col gap-1.5">
         {rows.map((r, i) => (
           <span key={r.face?.id ?? i} className="flex items-center gap-2">
-            <span className="relative h-[24px] flex-1"><i className="absolute inset-y-[9px] left-0 rounded bg-foreground/30" style={{ width: `${r.far * 92}%` }} /><span className="absolute" style={{ left: `calc(${r.far * 92}% - 12px)` }}><Cast face={r.face} w={24} h={24} /></span></span>
+            <span className="relative h-[24px] flex-1"><i className="absolute inset-y-[9px] left-0 rounded bg-foreground/30" style={{ width: `${r.far * 92}%` }} /><span className="absolute" style={{ left: `max(0px, calc(${r.far * 92}% - 12px))` }}><Cast face={r.face} w={24} h={24} /></span></span>
             <Num size={20} className="w-8 text-right">+{r.points}</Num>
           </span>
         ))}

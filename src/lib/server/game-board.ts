@@ -263,7 +263,8 @@ function toldSpec(kept: Spec, untold: string[]): Spec {
 }
 /** What else the season could ask: not what it's asking, nor (in a game that ends before the season does) what only the season's end answers. */
 const offeredIn = (offered: Awaited<ReturnType<typeof sheetQuestions>>["offered"], spec: Spec, toEnd: boolean): Spec[] =>
-  offered.filter((c) => (toEnd || !c.season) && !(spec.ask ?? []).some((q: { id: string }) => q.id === c.question.id)).map((c) => c.question as unknown as Spec);
+  // (Not one it's asking already, under another id.)
+  offered.filter((c) => (toEnd || !c.season) && !(spec.ask ?? []).some((q: { id: string; ask?: string }) => q.id === c.question.id || q.ask === c.question.ask)).map((c) => c.question as unknown as Spec);
 
 /** A stage of the season as it's said after "To" or "At": "the merge", "final four". A name of its own keeps its capitals. */
 export function stageSays(name: string): string {
