@@ -97,6 +97,10 @@ const events = [
 const yes = (answer) => ({ answer, is: 'yes' });
 const notYes = (answer) => ({ answer, isNot: 'yes' });
 const FINALISTS = ['Lost Final Tribal (Jury Vote)', 'Sole Survivor'];
+// Lived through the vote: still in, or at the finale (where everyone leaves that night one way or another) out some other way than by it.
+const NOT_VOTED_OUT = { any: [notYes('leftTheGame'), ...['Lost Fire-Making', ...FINALISTS].map((x) => ({ answer: 'exitMethod', is: x }))] };
+// Not on a tribe whose win kept it from Tribal, going by the answers: whoever cast a vote there was there, whatever their tribe or pair won.
+const WAS_THERE = { any: [notYes('wonTribeImmunity'), { answer: 'votedFor', present: true }] };
 
 // One castaway's answers -> the results they imply. rewardWin covers both individual and tribe reward
 // with the SAME event type, matching the wiki connector's own catalog, so winning both in one episode
@@ -112,23 +116,23 @@ const researchRules = [
   // counts: nobody voted for a quit or a medevac. votedFor may be written "Nicole" where the checklist
   // says "Nicole Mazullo", so names are compared by who they are.
   {
-    when: notYes('leftTheGame'),
+    when: NOT_VOTED_OUT,
     builtIn: 'votedForLeaver', vote: 'votedFor', exitMethod: 'Voted Out', award: 'votedWithMajority', otherwise: 'votedAgainstMajority',
   },
   { when: yes('wonTribeImmunity'), award: 'tribeImmunity' },
   { when: { any: [yes('wonIndividualReward'), yes('wonTribeReward')] }, award: 'rewardWin' },
   { when: yes('foundAdvantage'), award: 'idolFound' },
   { when: yes('playedAdvantage'), award: 'idolPlayed' },
-  // Safe means at the vote and not voted for: never a tribe immunity winner (pre-merge, they don't go)
-  // and never whoever left. episodeProblems below also clears an attendance the rest of the episode
+  // Safe means at the vote and not voted for: never a tribe immunity winner who didn't vote (pre-merge, they don't go)
+  // and never whoever was voted out. episodeProblems below also clears an attendance the rest of the episode
   // contradicts, since this is the event a wrong "attended" turns into points.
   {
-    when: { all: [yes('attendedTribal'), { answer: 'votesReceived', equals: 0 }, notYes('wonTribeImmunity'), notYes('leftTheGame')] },
+    when: { all: [yes('attendedTribal'), { answer: 'votesReceived', equals: 0 }, WAS_THERE, NOT_VOTED_OUT] },
     award: 'zeroVotesSafe',
   },
   // Survived, not eliminated THIS episode: someone voted out with votes against them was voted out,
   // not "safe despite votes".
-  { when: { all: [{ answer: 'votesReceived', greaterThan: 0 }, notYes('leftTheGame')] }, award: 'survivedVotes' },
+  { when: { all: [{ answer: 'votesReceived', greaterThan: 0 }, NOT_VOTED_OUT] }, award: 'survivedVotes' },
   { when: yes('advantageUsedAgainstThem'), award: 'advantageTargeted' },
   { when: yes('satOutOfChallenge'), award: 'satOut' },
   { when: { all: [yes('chosenForReward'), notYes('wonIndividualReward'), notYes('wonTribeReward')] }, award: 'chosenForReward' },
@@ -351,7 +355,7 @@ function researchEpisodeProblems(payload) {
     problems.push("No Tribal Council this episode, but some people were marked as attending it (cleared)");
   }
   for (const c of attendees()) {
-    if (c.wonTribeImmunity === "yes") {
+    if (c.wonTribeImmunity === "yes" && !c.votedFor) {
       Object.assign(c, { attendedTribal: "unknown" });
       problems.push(`${c.name}: marked as at Tribal, but on the tribe that won immunity (attendance cleared to unknown)`);
     }

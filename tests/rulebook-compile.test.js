@@ -448,9 +448,10 @@ test("a show's own conditions as block fields: each compiles to its rule, and st
   assert.deepEqual(data.recap.find((r) => r.label === "Prize"), { label: "Prize", events: ["prizeWon"] });
   // 2nd and 3rd from one finishing place, each scored once.
   assert.deepEqual([rule("shieldSecond"), rule("shieldThird")], [{ when: { answer: "shieldPlace", equals: 2 }, award: "shieldSecond" }, { when: { answer: "shieldPlace", equals: 3 }, award: "shieldThird" }]);
-  // The team that wins the shield skips the council; whoever left scores none of its moments.
-  assert.deepEqual(rule("councilZeroVotes").when, { all: [yes("councilAttended"), { answer: "councilVotesReceived", equals: 0 }, no("shieldGroupWon"), no("leftTheGame")] });
-  assert.deepEqual(data.rules.research.find((r) => r.builtIn === "votedForLeaver").when, no("leftTheGame"));
+  // The team that wins the shield skips the council, but for whoever voted there; whoever the council sent home scores none of its moments.
+  const stayed = { any: [no("leftTheGame"), { answer: "exitMethod", is: "Runner-up" }, { answer: "exitMethod", is: "Champion" }] };
+  assert.deepEqual(rule("councilZeroVotes").when, { all: [yes("councilAttended"), { answer: "councilVotesReceived", equals: 0 }, { any: [no("shieldGroupWon"), { answer: "councilVotedFor", present: true }] }, stayed] });
+  assert.deepEqual(data.rules.research.find((r) => r.builtIn === "votedForLeaver").when, stayed);
   // Votes a token cancelled: a count, of someone who played one, scored once.
   assert.deepEqual(rule("tokensCancelledVotes"), { when: { all: [yes("tokensPlayed"), { answer: "tokensVotesCancelled", greaterThan: 0 }] }, award: "tokensCancelledVotes" });
   // Invited along to a prize they didn't win, alone or as a team.
@@ -475,6 +476,14 @@ test("a show's own conditions as block fields: each compiles to its rule, and st
     "Bo Example invited", "Bo Example tokensPlayed", "Bo Example tokensCancelledVotes", "Bo Example councilZeroVotes",
     "Cy Example prizeWon", "Cy Example shieldThird",
   ]));
+  // The finale: everyone there leaves that night, and whoever the council didn't send home earned what they did at it. Someone gone another way
+  // the same night (a quit isn't the end) didn't.
+  const vote = (name, got, votedFor, out, more) => person(name, { councilAttended: "yes", councilVotesReceived: got, councilVotedFor: votedFor, ...(out ? { leftTheGame: "yes", exitMethod: out } : {}), ...more });
+  assert.deepEqual(sorted(stagedAs([vote("Ann Example", 0, "Cy Example", "Champion"), vote("Bo Example", 1, "Cy Example", "Runner-up"), vote("Cy Example", 2, "Bo Example", "Voted out"), vote("Di Example", 0, "Cy Example", "Other")]).filter((x) => x.includes("council"))), sorted([
+    "Ann Example councilZeroVotes", "Ann Example councilVotedWithMajority", "Bo Example councilSurvivedVotes", "Bo Example councilVotedWithMajority",
+  ]));
+  // At the council with a vote cast, though their team won the shield: they were there.
+  assert.ok(stagedAs([vote("Ann Example", 0, "Cy Example", null, { shieldGroupWon: "yes" }), vote("Cy Example", 1, "Ann Example", "Voted out")]).includes("Ann Example councilZeroVotes"));
   const ep = { number: 5, events: [{ castawayId: "c1", method: "Champion", juryVotes: 3 }, { castawayId: "c2", method: "Runner-up", juryVotes: 0 }], exiled: [{ castawayId: "c3" }], roles: [] };
   assert.deepEqual(sorted(format.impliedEvents(ep, {}).map((e) => `${e.castawayId} ${e.type}`)), sorted([
     "c3 islandWent", "c1 champion", "c1 runnerUp", "c2 runnerUp", "c2 finaleNoJuryVotes", "c1 finaleJuryVote", "c1 finaleJuryVote", "c1 finaleJuryVote",

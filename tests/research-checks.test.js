@@ -56,6 +56,43 @@ test("Tribal: someone on the tribe that won immunity is never safe at Tribal, an
   assert.ok(!safe(p).includes("Brady Booker"));
 });
 
+test("Tribal: whoever won immunity as a pair and voted at it all the same was there, and is safe with no votes (Survivor 51, Episode 8)", () => {
+  const p = episode([...savuTribal(), person("Sharonda Cox", { attendedTribal: "yes", votesReceived: 0, wonTribeImmunity: "yes", votedFor: "Jelly Loblack" })], { merged: "yes" });
+  const review = R.validateResearch(p, p.castaways.map((c) => c.name), TERMS, survivor);
+  assert.ok(!review.problems.some((m) => /Sharonda Cox/.test(m)), review.problems.join("; "));
+  assert.ok(safe(p).includes("Sharonda Cox"));
+});
+
+test("Tribal: at a finale, everyone the vote didn't send home earned what they did at it, whatever place they finish in (Survivor 51's final five)", () => {
+  const there = (name, got, votedFor, exitMethod) => person(name, { attendedTribal: "yes", votesReceived: got, votedFor, leftTheGame: "yes", exitMethod });
+  const p = episode([
+    there("Sharonda Cox", 0, "Mike Pinsky", "Sole Survivor"),
+    there("Devin Way", 0, "Mike Pinsky", "Lost Final Tribal (Jury Vote)"),
+    there("Eric Macksoud", 1, "Mike Pinsky", "Lost Final Tribal (Jury Vote)"),
+    there("Jelly Loblack", 0, "Mike Pinsky", "Lost Fire-Making"),
+    there("Mike Pinsky", 4, "Eric Macksoud", "Voted Out"),
+  ], { merged: "yes" });
+  R.validateResearch(p, p.castaways.map((c) => c.name), TERMS, survivor);
+  const votes = ["zeroVotesSafe", "survivedVotes", "votedWithMajority", "votedAgainstMajority"];
+  const got = R.candidatesFor(p, survivor, 13).filter((c) => votes.includes(c.eventType)).map((c) => `${c.castawayName}: ${c.eventType}`).sort();
+  assert.deepEqual(got, [
+    "Devin Way: votedWithMajority", "Devin Way: zeroVotesSafe", "Eric Macksoud: survivedVotes", "Eric Macksoud: votedWithMajority",
+    "Jelly Loblack: votedWithMajority", "Jelly Loblack: zeroVotesSafe", "Sharonda Cox: votedWithMajority", "Sharonda Cox: zeroVotesSafe",
+  ]);
+});
+
+test("Round Table: at The Traitors' finale, whoever was there to the end earned what they did at it too", () => {
+  const traitors = Formats.formatFor("traitors");
+  const there = (name, got, exitMethod) => ({ ...R.pasteSkeleton({ castNames: [name], format: traitors }, []).castaways[0], name, confidence: "high", sources: ["https://example.com/recap"], attendedRoundTable: "yes", votesReceived: got, leftTheGame: "yes", exitMethod });
+  const got = R.candidatesFor(episode([there("Ann", 0, "Winner"), there("Bo", 2, "Finalist"), there("Cy", 3, "Banished")]), traitors, 12).filter((c) => ["zeroVotes", "survivedRoundTable"].includes(c.eventType));
+  assert.deepEqual(got.map((c) => `${c.castawayName}: ${c.eventType}`).sort(), ["Ann: zeroVotes", "Bo: survivedRoundTable"]);
+});
+
+test("Tribal: on any other night, whoever leaves another way than by the vote still scores none of it", () => {
+  const p = episode([...savuTribal(), person("Kim", { attendedTribal: "yes", votesReceived: 0, votedFor: "Jenna Doore", leftTheGame: "yes", exitMethod: "Medically Evacuated" })]);
+  assert.ok(!safe(p).includes("Kim"));
+});
+
 test("Tribal: after the merge, an individual immunity winner at Tribal with no votes is still safe", () => {
   const p = episode(
     [...savuTribal(), person("Kim", { attendedTribal: "yes", votesReceived: 0, wonIndividualImmunity: "yes", votedFor: "Jenna Doore" })],

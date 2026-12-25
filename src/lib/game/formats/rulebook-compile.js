@@ -386,18 +386,26 @@ function compileRulebook(blocks, { aliases = {}, id, reader, base, phaseStarts =
   };
   const fresh = (mid) => built.has(ev(mid)) && !covered(ev(mid)) && momentOf.get(ev(mid)) && momentOf.get(ev(mid)).id === mid;
   const causedBy = (s) => [...new Set(exitWays.filter((w) => w.cause && typeof w.cause === 'object' && w.cause.segment === s.id).map(exitName))];
+  // How someone who lived through the finale's vote goes down as leaving that same night: reaching the end (finalists, the winner), or
+  // knocked out by something else the finale holds (Survivor's fire-making). Never the vote's own way out.
+  const inFinale = (w) => FINISH.includes(w.means) || (!!w.cause && !!segById.get(w.cause.segment) && segById.get(w.cause.segment).often === 'onePhase' && segById.get(w.cause.segment).phase === 'finale');
+  const afterVote = (s) => inOrder([...new Set(exitWays.filter(inFinale).map(exitName))]).filter((x) => !causedBy(s).includes(x));
   for (const s of segs.filter((x) => !talk && x.decidedBy === 'vote' && x.voters === 'cast')) {
     const has = (x) => fresh(`${s.id}${x}`);
     if (!VOTE_SUFFIXES.some(has)) continue;
     voteFields(s);
     const at = { from: { segment: s.id } };
-    // Whoever left this episode scores none of the vote's moments.
-    const stayed = N('leftTheGame');
+    // Whoever left this episode scores none of the vote's moments, but for the finale's: everyone there leaves that night one way or
+    // another, and whoever the vote didn't send home earned what they did at it, whatever place they finish in.
+    const later = afterVote(s).map((x) => ({ answer: 'exitMethod', is: x }));
+    const stayed = later.length ? { any: [N('leftTheGame'), ...later] } : N('leftTheGame');
     if (has('ZeroVotes')) {
-      // Not someone whose group's win skipped the vote: they were never at it (a wrong "attended" is what scores here).
+      // Not someone whose group's win skipped the vote: they were never at it (a wrong "attended" is what scores here). Whoever cast a
+      // vote there was, whatever their group or their pair had won.
       const skipped = list(momentOf.get(ev(`${s.id}ZeroVotes`)).unless);
       referenced.push(...skipped);
-      gated({ when: { all: [Y(`${s.id}Attended`), { answer: qk(`${s.id}VotesReceived`), equals: 0 }, ...skipped.map((a) => N(a.key)), stayed] }, award: ev(`${s.id}ZeroVotes`) }, at);
+      const there = skipped.length ? [{ any: [skipped.length > 1 ? { all: skipped.map((a) => N(a.key)) } : N(skipped[0].key), { answer: qk(`${s.id}VotedFor`), present: true }] }] : [];
+      gated({ when: { all: [Y(`${s.id}Attended`), { answer: qk(`${s.id}VotesReceived`), equals: 0 }, ...there, stayed] }, award: ev(`${s.id}ZeroVotes`) }, at);
     }
     if (has('SurvivedVotes')) gated({ when: { all: [{ answer: qk(`${s.id}VotesReceived`), greaterThan: 0 }, stayed] }, award: ev(`${s.id}SurvivedVotes`) }, at);
     if (has('VotedWithMajority') && has('VotedAgainstMajority')) {
@@ -701,12 +709,12 @@ function compileRulebook(blocks, { aliases = {}, id, reader, base, phaseStarts =
           say: `No ${s.name} this ${part}, but some people were marked as attending it (cleared)`,
         });
       }
-      // A group whose win skips the vote was never at it, and the rest go one group at a time.
+      // A group whose win skips the vote was never at it (but for whoever cast a vote there), and the rest go one group at a time.
       const by = s.skippedBy ? segById.get(s.skippedBy) : null;
       if (by) votes.push({ id: `${s.id}GroupMove`, attended: A, say: `{name} was at {group}'s ${s.name} but was still on {was}: added a move to {group} (reject it in review if that's wrong)` });
       if (by && asks(`${by.id}GroupWon`)) {
         out.push({
-          id: `${s.id}SkippedBy`, of: 'episode', who: { all: [at, Y(`${by.id}GroupWon`)] }, each: true, set: { [A]: 'unknown' },
+          id: `${s.id}SkippedBy`, of: 'episode', who: { all: [at, Y(`${by.id}GroupWon`), { answer: F, present: false }] }, each: true, set: { [A]: 'unknown' },
           say: `{name}: marked as at ${s.name}, but in the ${group} that won ${the(by.name)} (cleared to unknown)`,
         });
       }
