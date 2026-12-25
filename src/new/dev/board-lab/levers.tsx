@@ -13,6 +13,7 @@ import type { PageFacts } from "@/lib/game/start-gallery/index.js";
 import { Owned, SETS, Versus, winOf, type Season, type Spec } from "./board";
 import { Heart, Icon, Num, Over, Pick, Tick, You } from "./kit";
 import { Back, Long, PeopleSheet, Questions, TakeOut } from "./sheets";
+import { Ask, PARTS, Said, whyLever } from "./why";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- the catalogue is read loosely here */
 
@@ -136,7 +137,11 @@ function OwnAmount({ v, other, x, onSet, line = false }: { v: number; other: { m
 }
 
 /** One thing that can be set, drawn by the kind of thing it is, and offered only at what this game can really have (reachOf). Null where there's nothing to choose. */
-export function Lever({ s, pg, change, c, onSet, fixed = false, moved = false, question = null, alone = false }: { /** The only one in its sheet: the sheet's title has said its name. */ alone?: boolean; s: Spec; pg: PageFacts; change: string; c: C.Control; onSet: (v: unknown) => void; fixed?: boolean; moved?: boolean; /** One of the game's questions' own. */ question?: number | null }) {
+export function Lever({ help = false, ...p }: { /** The sheet's question mark has been tapped: what it does, as it's set. */ help?: boolean } & Parameters<typeof LeverIt>[0]) {
+  const w = help ? whyLever(`${p.change}.${p.c.id}`, p.c.value ?? p.c.def) : null;
+  return w ? <div className="border-t border-border first:border-t-0"><LeverIt {...p} /><Said className="-mt-1 px-3.5 pb-3.5">{w}</Said></div> : <LeverIt {...p} />;
+}
+function LeverIt({ s, pg, change, c, onSet, fixed = false, moved = false, question = null, alone = false }: { /** The only one in its sheet: the sheet's title has said its name. */ alone?: boolean; s: Spec; pg: PageFacts; change: string; c: C.Control; onSet: (v: unknown) => void; fixed?: boolean; moved?: boolean; /** One of the game's questions' own. */ question?: number | null }) {
   const [own, setOwn] = useState(false);
   const key = `${change}.${c.id}`;
   const name = sayOf(change, c);
@@ -307,7 +312,7 @@ export function leversOf(id: string, s: Spec, pg: PageFacts): { change: string; 
 /** The parts that were put in, not dealt: what takes each out again. */
 const TAKES_OUT: Record<string, string[]> = { captain: ["captain"], roles: ["traitors"], bounty: ["bounty"], odds: ["parlay", "ticket"], cap: ["cap"] };
 
-export function Levers({ id, s, pg, se, art, fixed, onSet, onChange, onSpec, sub = null, at = null }: { sub?: ReactNode; /** One of its questions, open already. */ at?: number | "add" | null; id: string; s: Spec; pg: PageFacts; se: Season; art: ReactNode; fixed: (key: string) => boolean; onSet: (change: string, control: string, v: unknown) => void; onChange: (change: string) => void; onSpec: (f: (s: Spec) => Spec) => void }) {
+export function Levers({ id, s, pg, se, art, fixed, onSet, onChange, onSpec, sub = null, at = null, asked = false }: { /** Its question mark has been tapped. */ asked?: boolean; sub?: ReactNode; /** One of its questions, open already. */ at?: number | "add" | null; id: string; s: Spec; pg: PageFacts; se: Season; art: ReactNode; fixed: (key: string) => boolean; onSet: (change: string, control: string, v: unknown) => void; onChange: (change: string) => void; onSpec: (f: (s: Spec) => Spec) => void }) {
   const list = id === "out" && !pg.sport ? [] : leversOf(id, s, pg);
   const open = list.filter((x) => !fixed(`${x.change}.${x.c.id}`));
   const shut = list.filter((x) => fixed(`${x.change}.${x.c.id}`));
@@ -318,12 +323,16 @@ export function Levers({ id, s, pg, se, art, fixed, onSet, onChange, onSpec, sub
   const moved = new Set(Object.keys(now).filter((k) => k in before.current && before.current[k] !== now[k] && k !== tapped.current));
   before.current = now;
   const [one, setOne] = useState<number | "add" | null>(at);
+  const [help, setHelp] = useState(asked);
+  const about = PARTS[id] ?? null;
+  const some = !!about || open.some((x) => whyLever(`${x.change}.${x.c.id}`, x.c.value ?? x.c.def));
   const still = fixed("size.n") && fixed("questions");
   const out = !still && TAKES_OUT[id];
   const title = id === "asks" ? (one === "add" ? "Another question" : typeof one === "number" ? "This question" : s.score?.bank ? "The chips" : "The questions") : id === "people" ? "Who’s in" : id === "points" ? "Fantasy points" : titleOf(id);
   return (
-    <Over title={one !== null ? <Back onClick={() => setOne(null)}>{title}</Back> : title} h="auto" done sub={sub}>
+    <Over title={one !== null ? <Back onClick={() => setOne(null)}>{title}</Back> : title} h="auto" done sub={sub} ask={some && one === null ? <Ask about={title} on={help} onClick={() => setHelp(!help)} /> : null}>
       <div className="max-h-[70dvh]">
+        {help && about && one === null && <Said className="mb-3">{about}</Said>}
         {id === "asks" && !still && (!s.score?.bank || one !== null) && <Questions s={s} pg={pg} set={onSpec} one={one} setOne={setOne} />}
         {id === "people" && <PeopleSheet s={s} pg={pg} set={onSpec} />}
         {(id === "asks" ? still : ["team", "pick", "season", "stages"].includes(id)) && <div className="mb-2 overflow-hidden rounded-[4px] bg-background/45">{art}</div>}
@@ -341,7 +350,7 @@ export function Levers({ id, s, pg, se, art, fixed, onSet, onChange, onSpec, sub
         )}
         {id === "season" && !still && <Long s={s} pg={pg} se={se} set={onSpec} />}
         {id === "points" && !pg.sport && <div className="-mt-2 mb-2"><Sets on={s.lab?.set ?? "show"} onPick={(v) => onSpec((x) => ({ ...x, lab: { ...x.lab, set: v } }))} /><Worth sport={false} zero={s.lab?.set === "nominus"} /></div>}
-        {open.length > 0 && one === null && <div className="overflow-hidden rounded-[4px] bg-card">{open.map((x) => <Lever key={`${x.change}.${x.c.id}`} alone={open.length === 1} s={s} pg={pg} change={x.change} c={x.c} moved={moved.has(`${x.change}.${x.c.id}`)} onSet={(v) => ((tapped.current = `${x.change}.${x.c.id}`), onSet(x.change, x.c.id, v))} />)}</div>}
+        {open.length > 0 && one === null && <div className="overflow-hidden rounded-[4px] bg-card">{open.map((x) => <Lever key={`${x.change}.${x.c.id}`} help={help} alone={open.length === 1} s={s} pg={pg} change={x.change} c={x.c} moved={moved.has(`${x.change}.${x.c.id}`)} onSet={(v) => ((tapped.current = `${x.change}.${x.c.id}`), onSet(x.change, x.c.id, v))} />)}</div>}
         {id === "points" && pg.sport && <Worth sport />}
         {id === "asks" && !still && s.score?.bank && one === null && <div className="mt-2"><Questions s={s} pg={pg} set={onSpec} one={one} setOne={setOne} /></div>}
         {out && s && <TakeOut onClick={() => onSpec((x) => out.reduce((y, ch) => (C.changeById(ch) as unknown as { on: (s: Spec, pg: PageFacts) => boolean }).on(y, pg) ? C.dropChange(y, ch, pg) : y, x))} />}

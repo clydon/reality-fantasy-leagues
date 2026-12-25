@@ -8,6 +8,7 @@ import { Check, ChevronDown, Minus, Plus, SlidersHorizontal, Undo2 } from "lucid
 import type { Season, Spec } from "./board";
 import { Num } from "./kit";
 import { LIT, Toggle } from "./levers";
+import { Ask, Said, whyRow } from "./why";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- a spec is read loosely here, as the catalogue does */
 /** The kinds of control a row can open: each a value, and how it's said on the row. */
@@ -181,9 +182,12 @@ function Control({ name, c, set }: { name: string; c: Ctl; set: (c: Ctl) => void
   }
 }
 
-export function Advanced({ s, se, sport = false, start = false, one = null, changed = {}, going = false }: { /** People have picked already: what that settles is only said. */ going?: boolean; s: Spec; se: Season; sport?: boolean; /** Open from the first, and which row's control stands open. */ start?: boolean; one?: string | null; /** What's been set already. */ changed?: Record<string, Ctl> }) {
+export function Advanced({ s, se, sport = false, start = false, one = null, changed = {}, going = false, asked = false }: { /** The open row's question mark has been tapped. */ asked?: boolean; /** People have picked already: what that settles is only said. */ going?: boolean; s: Spec; se: Season; sport?: boolean; /** Open from the first, and which row's control stands open. */ start?: boolean; one?: string | null; /** What's been set already. */ changed?: Record<string, Ctl> }) {
   const [open, setOpen] = useState(start);
   const [at, setAt] = useState<string | null>(one);
+  // The question mark's open for the row that is; another row starts without it.
+  const [why, setWhy] = useState(asked);
+  const go = (id: string | null) => (setAt(id), setWhy(false));
   const [mine, setMine] = useState<Record<string, Ctl>>(changed);
   const groups = advancedOf(s, se, sport);
   const rows = groups.flatMap((g) => g.rows);
@@ -214,28 +218,40 @@ export function Advanced({ s, se, sport = false, start = false, one = null, chan
                       <span className="max-w-[54%] text-right text-row font-semibold leading-tight">{said(c)}</span>
                     </div>
                   );
+                // On or off has nothing to open but what it means.
                 if (c.k === "switch")
                   return (
-                    <div key={r.id} data-row={r.id} className="flex min-h-11 items-center gap-3 px-3.5 py-1">
-                      <b className="flex-1 text-row font-semibold leading-tight">{r.name}</b>
-                      <span className="origin-right scale-[.86]"><Toggle on={c.v} name={r.name} onClick={() => set({ ...c, v: !c.v })} /></span>
+                    <div key={r.id} data-row={r.id} className={up ? "bg-foreground/[.06] shadow-[inset_0_2px_0_#fff]" : ""}>
+                      <div className="flex min-h-11 items-center gap-3 px-3.5 py-1">
+                        <button type="button" data-name aria-expanded={up} onClick={() => go(up ? null : r.id)} className="nd-press min-h-9 flex-1 text-left text-row font-semibold leading-tight">{r.name}</button>
+                        <span className="origin-right scale-[.86]"><Toggle on={c.v} name={r.name} onClick={() => set({ ...c, v: !c.v })} /></span>
+                      </div>
+                      {up && <Said className="px-3.5 pb-3">{whyRow(r.id, null)}</Said>}
                     </div>
                   );
                 return (
                   <div key={r.id} data-row={r.id} className={up ? "bg-foreground/[.06] shadow-[inset_0_2px_0_#fff]" : ""}>
-                    <button type="button" aria-expanded={up} onClick={() => setAt(up ? null : r.id)} className="nd-press flex min-h-11 w-full items-center gap-3 px-3.5 py-1.5 text-left">
-                      <b className="flex-1 text-row font-semibold leading-tight">{r.name}</b>
+                    <div className="relative">
+                    <button type="button" aria-expanded={up} onClick={() => go(up ? null : r.id)} className="nd-press flex min-h-11 w-full items-center gap-3 px-3.5 py-1.5 text-left">
+                      <span className="flex min-w-0 flex-1 items-center gap-1 text-row font-semibold leading-tight">{r.name}{up && <span aria-hidden className="w-9 flex-none" />}</span>
                       <span data-value className={`max-w-[54%] text-right text-row leading-tight ${off(r) ? "font-bold" : "font-semibold text-muted-foreground"}`}>{said(c)}</span>
                       <ChevronDown className={`-ml-1.5 size-4 flex-none text-muted-foreground transition-transform ${up ? "rotate-180" : ""}`} strokeWidth={2.75} aria-hidden />
                     </button>
-                    {up && <div className="board-in px-3.5 pb-3.5 pt-1"><Control name={r.name} c={c} set={set} /></div>}
+                    {up && whyRow(r.id, 0) && <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center"><span aria-hidden className="invisible text-row font-semibold leading-tight">{r.name}</span><span className="pointer-events-auto"><Ask about={r.name} on={why} onClick={() => setWhy(!why)} /></span></span>}
+                    </div>
+                    {up && (
+                      <div className="board-in px-3.5 pb-3.5 pt-0.5">
+                        {why && <Said className="pb-3">{whyRow(r.id, c.k === "choice" ? c.v : null)}</Said>}
+                        <Control name={r.name} c={c} set={set} />
+                      </div>
+                    )}
                   </div>
                 );
               })}
             </div>
           ))}
           {n > 0 && (
-            <button type="button" data-reset onClick={() => (setMine({}), setAt(null))} className="nd-press flex min-h-12 items-center justify-center gap-2 bg-card text-row font-bold text-muted-foreground">
+            <button type="button" data-reset onClick={() => (setMine({}), go(null))} className="nd-press flex min-h-12 items-center justify-center gap-2 bg-card text-row font-bold text-muted-foreground">
               <Undo2 className="size-4" strokeWidth={2.75} aria-hidden />Reset to default
             </button>
           )}

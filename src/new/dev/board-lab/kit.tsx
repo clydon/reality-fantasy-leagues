@@ -146,7 +146,7 @@ export const Logo = ({ t, size = 40 }: { t: "MIN" | "DET"; size?: number }) => (
 export const headshot = (id: string) => (globalThis as { BOARD_TRY?: boolean }).BOARD_TRY ? `nfl/${id}.png` : `https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/${id}.png&w=560&h=408&cb=1`;
 
 /** The app's sheet, over whatever it was opened from. */
-export function Over({ title, children, foot, h = "88%", aside = null, done = false, sub = null }: { /** Under its title: from when what's changed counts, or how the saving went. */ sub?: ReactNode; title: ReactNode; children: ReactNode; foot?: ReactNode; h?: string; aside?: ReactNode; /** What's tapped is kept as it's tapped: it closes on Done, never an X that looks like taking it back. */ done?: boolean }) {
+export function Over({ title, children, foot, h = "88%", aside = null, done = false, sub = null, ask = null }: { /** Beside its title: the small question mark. */ ask?: ReactNode; /** Under its title: from when what's changed counts, or how the saving went. */ sub?: ReactNode; title: ReactNode; children: ReactNode; foot?: ReactNode; h?: string; aside?: ReactNode; /** What's tapped is kept as it's tapped: it closes on Done, never an X that looks like taking it back. */ done?: boolean }) {
   return (
     <div className="absolute inset-0 z-40 flex flex-col justify-end">
       <span className="absolute inset-0 bg-black/60" />
@@ -154,7 +154,7 @@ export function Over({ title, children, foot, h = "88%", aside = null, done = fa
         <span aria-hidden className="mx-auto mb-1 mt-2 h-1 w-10 flex-none rounded-full bg-edge" />
         <div className="flex flex-none items-center justify-between gap-3 px-4 pb-2.5 pt-1">
           <span className="min-w-0">
-            <h2 className="type-sheet-title text-[30px] leading-none">{title}</h2>
+            <span className="flex items-center gap-1.5"><h2 className="type-sheet-title text-[30px] leading-none">{title}</h2>{ask}</span>
             {sub && <span className="mt-1.5 block text-detail font-semibold text-muted-foreground">{sub}</span>}
           </span>
           <span className="-mr-2 flex flex-none items-center">

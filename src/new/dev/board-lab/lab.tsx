@@ -104,7 +104,7 @@ const Frozen = () => (
     <Toggle on name="Frozen for the season" />
   </div>
 );
-export function Settings({ world, id, open = null, live = false, state = "on", one = null, game, top, mid, foot, keep, all = false }: { one?: number | "add" | null; world: World; id: string; open?: string | null; /** It can be tapped through. */ live?: boolean; state?: State; /** Start a game's: a kind that isn't one of the lab's games, what stands where the page's head does, over the block, and pinned to the foot; and what's been set, handed on. */ game?: LabGame; top?: ReactNode; mid?: (spec: unknown) => ReactNode; foot?: ReactNode; keep?: (spec: unknown) => void; /** Advanced stands open, and which of its rows does. */ all?: boolean | string }) {
+export function Settings({ world, id, open = null, live = false, state = "on", one = null, game, top, mid, foot, keep, all = false, asked = false }: { /** The open sheet's question mark has been tapped. */ asked?: boolean; one?: number | "add" | null; world: World; id: string; open?: string | null; /** It can be tapped through. */ live?: boolean; state?: State; /** Start a game's: a kind that isn't one of the lab's games, what stands where the page's head does, over the block, and pinned to the foot; and what's been set, handed on. */ game?: LabGame; top?: ReactNode; mid?: (spec: unknown) => ReactNode; foot?: ReactNode; keep?: (spec: unknown) => void; /** Advanced stands open, and which of its rows does. */ all?: boolean | string }) {
   const g = game ?? [...GAMES, ...FAR].find((x) => x.id === id) ?? GAMES[0];
   const [spec, setSpec] = useState(() => g.spec());
   const [at, setAt] = useState(open);
@@ -132,7 +132,7 @@ export function Settings({ world, id, open = null, live = false, state = "on", o
           {state === "loading" ? <Waiting /> : <Board cells={cells} open={at} still={still} onOpen={setAt} />}
           <People n={g.crowd ?? COUCH.length} runs={state === "theirs" ? "mo" : "sam"} joins={optionOf("join", "join", C.controlsFor(spec, "join", pg)[0]?.value ?? "ask", "Ask first")} onOpen={still || state === "loading" ? undefined : () => setAt("people")} />
           {!still && state !== "loading" && <More s={spec} pg={pg} onAdd={(ch) => change((s) => C.applyChange(s, ch, pg) as typeof spec)} />}
-          {!still && state !== "loading" && <Advanced going={state === "on" || state === "asks"} s={spec} se={se} sport={g.sport} start={!!all} one={typeof all === "string" ? all : null} changed={typeof all === "string" ? { late: { k: "choice", of: ["Too late", "2 hours’ grace", "A day’s grace"], v: 2 } } : {}} />}
+          {!still && state !== "loading" && <Advanced going={state === "on" || state === "asks"} s={spec} se={se} sport={g.sport} start={!!all} one={typeof all === "string" ? all.replace("?", "") : null} asked={typeof all === "string" && all.endsWith("?")} changed={typeof all === "string" ? { late: { k: "choice", of: ["Too late", "2 hours’ grace", "A day’s grace"], v: 2 } } : {}} />}
         </main>
         {foot && <div className="sticky bottom-0 z-10 border-t border-border bg-background px-4 pb-4 pt-3">{foot}</div>}
       </div>
@@ -140,6 +140,7 @@ export function Settings({ world, id, open = null, live = false, state = "on", o
         <div className={live ? "fixed inset-0 z-50" : "absolute inset-x-0 top-0 z-50 h-dvh"} onClick={(e) => { if ((e.target as HTMLElement).closest("[aria-label=Close]") || !(e.target as HTMLElement).closest("[role=dialog]")) setAt(null); }}>
           <Levers
             id={at}
+            asked={asked}
             at={one}
             s={spec}
             pg={pg}
@@ -231,6 +232,12 @@ export const FRAMES: Record<string, F> = {
   "set-advanced": ({ world }) => <Settings world={world} id="league" all live />,
   ...Object.fromEntries((["double", "swaps", "playoffs"] as const).map((r) => [`adv-${r}`, ({ world }: { world: World }) => <Settings world={world} id="league" all={r} live />])),
   ...Object.fromEntries((["pool", "must", "day"] as const).map((r) => [`adv-${r}`, ({ world }: { world: World }) => <StartOne world={world} k={kindsFor(false, "all").kinds.find((k) => k.id === "h2h")!} len="all" all={r} live />])),
+  "why-forget": ({ world }) => <StartOne world={world} k={kindsFor(false, "all").kinds.find((k) => k.id === "h2h")!} len="all" all="forget?" live />,
+  "why-odd": ({ world }) => <StartOne world={world} k={kindsFor(false, "all").kinds.find((k) => k.id === "h2h")!} len="all" all="odd?" live />,
+  "why-hidden": ({ world }) => <StartOne world={world} k={kindsFor(false, "all").kinds.find((k) => k.id === "h2h")!} len="all" all="hidden" live />,
+  "why-team": ({ world }) => <Settings world={world} id="league" open="team" asked />,
+  "why-points": ({ world }) => <Settings world={world} id="nfl" open="points" asked />,
+  "why-off": ({ world }) => <Settings world={world} id="nfl" open="points" />,
   "adv-lineup": ({ world }) => <StartOne world={world} sport k={kindsFor(true, "season").kinds.find((k) => k.id === "sp-league")!} len="season" all="lineup" live />,
   ...Object.fromEntries(GAMES.map((g) => [`set-${g.id}`, ({ world }: { world: World }) => <Settings world={world} id={g.id} live />])),
   ...Object.fromEntries(FAR.map((g) => [g.id, ({ world }: { world: World }) => <Settings world={world} id={g.id} live />])),
