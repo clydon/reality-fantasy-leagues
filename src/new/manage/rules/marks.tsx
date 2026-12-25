@@ -86,6 +86,6 @@ export const LongMark = ({ done, all }: { done: number; all: number }) => (
 /** The best thing they can do, by what it's worth. */
 export const PointsMark = ({ n }: { n: number }) => (
   <span aria-hidden className={`${BOX} !grid place-items-center`}>
-    <b className="type-num text-[17px]">{`+${n}`}</b>
+    <b className="type-num text-body">{`+${n}`}</b>
   </span>
 );

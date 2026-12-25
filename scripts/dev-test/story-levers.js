@@ -13,7 +13,14 @@ const sharp = require("sharp");
 const base = path.join(__dirname, "..", "..", ".ui-atlas", "levers");
 const OUT = (process.argv.find((a) => a.startsWith("--out=")) || "").slice(6) || path.join(base, "story");
 const words = require("./story-levers.json");
-const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+// Typed plainly in the words file, set as a page sets them: ’ and “ ”.
+const esc = (s) =>
+  String(s)
+    .replace(/(^|[\s(\[*])"/g, "$1“")
+    .replace(/"/g, "”")
+    .replace(/'/g, "’")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;");
 const rich = (s) =>
   esc(s)
     .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
@@ -49,7 +56,7 @@ async function figure(f) {
 async function block(b) {
   if (b.row || b.pair) {
     const all = (await Promise.all((b.row || b.pair).map(figure))).join("");
-    return b.pair ? `<div class="pair">${all}</div>` : `<div class="strip n${Math.min(b.row.length, 3)}" role="group" aria-label="${esc(b.name || "Pictures")}" tabindex="0">${all}</div>`;
+    return b.pair ? `<div class="pair">${all}</div>` : `<div class="strip n${b.row.length}" role="group" aria-label="${esc(b.name || "Pictures")}" tabindex="0">${all}</div>`;
   }
   if (b.numbers) return `<dl class="numbers">${b.numbers.map(([n, t]) => `<div><dt>${esc(n)}</dt><dd>${rich(t)}</dd></div>`).join("")}</dl>`;
   if (b.line) return `<p class="line">${rich(b.line)}</p>`;
@@ -127,6 +134,7 @@ dialog::backdrop { background: rgba(4, 6, 10, .92); }
   body { padding-block: 64px 96px; }
   .strip { display: grid; gap: 32px 24px; overflow: visible; margin: 0; padding: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .strip.n1, .strip.n2 { grid-template-columns: repeat(2, minmax(0, 317px)); }
+  .strip.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px 20px; }
   .numbers { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .pair { gap: 24px; }
   .fate li { grid-template-columns: 250px 110px minmax(0, 1fr); }

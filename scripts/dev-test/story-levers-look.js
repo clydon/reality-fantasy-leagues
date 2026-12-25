@@ -29,9 +29,9 @@ const TYPE = { ".html": "text/html; charset=utf-8", ".webp": "image/webp" };
     });
     await p.waitForTimeout(500);
     const say = await p.evaluate(() => ({ over: document.documentElement.scrollWidth - innerWidth, gone: [...document.images].filter((i) => !i.naturalWidth).map((i) => i.src), tall: document.documentElement.scrollHeight, h2: [...document.querySelectorAll("h2")].filter((h) => h.scrollWidth > h.clientWidth + 1).map((h) => h.textContent), strips: [...document.querySelectorAll(".strip")].map((x) => `${x.getAttribute("aria-label")}: ${x.scrollWidth}/${x.clientWidth}`) }));
-    if (say.over > 0) (bad++, console.log(`FAIL  ${width}: ${say.over} px too wide`));
-    if (say.gone.length) (bad++, console.log(`FAIL  ${width}: no picture ${say.gone}`));
-    if (say.h2.length) (bad++, console.log(`FAIL  ${width}: a heading cut ${say.h2}`));
+    const wrong = [say.over > 0 && `${say.over} px too wide`, say.gone.length && `no picture ${say.gone}`, say.h2.length && `a heading cut ${say.h2}`].filter(Boolean);
+    bad += wrong.length;
+    for (const w of wrong) console.log(`FAIL  ${width}: ${w}`);
     console.log(width, `${say.tall} px tall`, say.strips.join(" | "));
     const slice = width === 412 ? 2200 : 2000;
     for (let y = 0, i = 1; y < say.tall; y += slice, i++) {

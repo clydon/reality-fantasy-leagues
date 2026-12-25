@@ -155,7 +155,7 @@ function MakeView({ w, q }: ViewProps) {
     <PushedPage open onClose={() => {}} title="Start a game" back="Games">
       <div className="flex flex-col gap-4 px-4 pb-28 pt-4">
         <div>
-          <h2 className="type-title text-[40px]">Fantasy league</h2>
+          <h2 className="type-title text-headline">Fantasy league</h2>
         </div>
         {q.every != null ? <EverySetting groups={g.groups} start={q.open ?? null} /> : <Sentences rules={g.rules} open={open} onOpen={setOpen} foot={<ValueRow title="Every setting" value={String(every.length)} onClick={() => {}} />} />}
       </div>

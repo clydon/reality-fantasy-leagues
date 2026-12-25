@@ -62,7 +62,7 @@ function settle(s, wants, given) {
   return now;
 }
 
-let same = 0, picks = 0, atOnce = 0, alone = 0, weeks = 0;
+let same = 0, picks = 0, atOnce = 0, weeks = 0;
 for (let i = 0; i < arg("weeks", 2000); i++) {
   const run = week();
   const go = JSON.parse(JSON.stringify(run));
@@ -78,7 +78,6 @@ for (let i = 0; i < arg("weeks", 2000); i++) {
     picks++;
     if (settle(go, wants, given).includes(p)) atOnce++;
   }
-  if (who.length === 1) alone++;
   const [a, b] = [teams(run), teams(go)].map((t) => t.split(" "));
   // Which of their own places somebody stands in isn't who they have: teams are what's compared.
   if (a.join() !== b.join()) {
