@@ -410,7 +410,7 @@ test("waivers that start when a phase does: none before it, a window replacing e
   assert.deepEqual(at("tribes"), ["extras.waivers.from.phase"], "the first phase is from the start");
   assert.deepEqual(at("jury"), ["extras.waivers.from.phase"]);
   assert.deepEqual(at(""), ["extras.waivers.from"]);
-  assert.match(G.describeSpec(spec, { phases: [{ id: "merged", name: "Merged" }] }).details.find((d) => d.id === "waivers").value, /^From when Merged starts: no replacements · /);
+  assert.match(G.describeSpec(spec, { phases: [{ id: "merged", name: "Merged" }] }).details.find((d) => d.id === "waivers").value, /^At the merge, everybody who’s out · /);
 });
 
 // ---- Replacement rules ----
