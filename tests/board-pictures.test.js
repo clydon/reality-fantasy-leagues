@@ -123,3 +123,19 @@ test("knocked out of a game: said once they've seen the episode it happened in, 
   assert.equal(picturesOf(seen(s, "ann", 1), "ann", userOf).picks.length, 1);
   assert.deepEqual(picturesOf(seen(s, "bo", 3), "bo", userOf).picks.map((x) => x.right), [true, false], "his run ends where he went out");
 });
+
+test("a point a place: from when the game starts, so one that starts partway counts nobody who'd gone", () => {
+  const worth = (startEpisode) => {
+    const s = S.migrateLeagueState({
+      settings: { leagueTypeId: "classic-draft", teamSize: 2, showFormat: "survivor", startEpisode },
+      players: [{ id: "ann", name: "Ann", color: "#111" }, { id: "bo", name: "Bo", color: "#222" }],
+      castaways: "abcdefghijkl".split("").map((id) => ({ id, name: id.toUpperCase(), ownerIds: [], status: "active" })),
+      episodes: [1, 2, 3, 4].map((n) => ({ id: `ep${n}`, number: n, events: [], lineups: {}, scoringEvents: [] })),
+    });
+    S.addElimination(s, "ep1", "a", "Voted Out");
+    S.addElimination(s, "ep2", "b", "Voted Out");
+    return picturesOf(seen(s, "ann", 3), "ann", userOf).places.map((p) => [p.face, p.points]);
+  };
+  assert.deepEqual(worth(1), [[null, 12], [null, 6], [null, 1]]);
+  assert.deepEqual(worth(3), [[null, 10], [null, 5], [null, 1]]);
+});

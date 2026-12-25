@@ -118,7 +118,8 @@ function picksOf(view: LeagueState, me: string | null): { id: string; right: boo
 
 /** A point for everybody who's gone before them: three of yours, how far each has got; with no team yet, what a place is worth (the winner, the middle, the first to go). */
 function placesOf(view: LeagueState, mine: Castaway[], face: (c: Castaway) => BoardFace): NonNullable<BoardPictures["places"]> {
-  const most = Math.max(1, view.castaways.length);
+  // (Whoever was gone before it started is nobody anybody's outlasted.)
+  const most = Math.max(1, view.castaways.length - StateLogic.EliminationOrderScoringStrategy.baseOf(view));
   const rows = mine.map((c) => ({ face: face(c), points: castawayPoints(view, c) })).sort((a, b) => b.points - a.points);
   if (rows.length) return [rows[0], ...rows.slice(1, -1).slice(0, 1), ...(rows.length > 1 ? [rows[rows.length - 1]] : [])].map((r) => ({ ...r, far: Math.min(1, r.points / most) }));
   const reverse = !!(StateLogic.gameOf(view) as unknown as Spec).score?.reverse;
