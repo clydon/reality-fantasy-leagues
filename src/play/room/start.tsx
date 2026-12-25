@@ -4,16 +4,14 @@
 // within the hour, then finished ones to play back together. Football alone for now: another sport is one more list, a show is the search.
 import { useEffect, useState } from "react";
 import { ChevronLeft } from "lucide-react";
-import type { GameOn } from "../../../rooms/src/protocol";
-import type { Card } from "../board";
+import { gameOf, type Card } from "../board";
 import { Halves } from "../door";
 import { Fit } from "../parts";
-import { LEAGUE } from "../sports";
 
 const HOUR = 3_600_000;
 /** The half hour after a game should have begun, it still might. */
 const LATE_MS = 30 * 60_000;
-export const gameOf = (c: Card): GameOn => ({ event: c.event, league: LEAGUE, mode: c.mode === "back" ? "back" : "live", starts: c.starts, teams: c.teams.map((t) => [t.name, (t.color ?? "").replace("#", "")]) });
+export { gameOf };
 
 export function StartRoom({ list, busy, why, onBack, onPick }: { /** Null while ESPN's being asked. */ list: { live: Card[]; back: Card[]; next: Card[] } | null; /** The one that's being opened. */ busy: string | null; /** Why there's no room. */ why: string | null; onBack: () => void; onPick: (c: Card) => void }) {
   const [now] = useState(() => Date.now());

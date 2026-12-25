@@ -334,9 +334,14 @@ const Friend = ({ w, l, onOne }: { w: Who | undefined; l: Line; onOne: (id: stri
 const rise = (fresh: boolean) => (fresh ? "motion-safe:animate-[chat-in_.22s_cubic-bezier(.2,.8,.3,1)_both]" : "");
 
 /** The talk goes on under who won: that's when there's most to say. */
-export function Goodnight({ names, lines, me, saying, onOne }: { names: ReadonlyMap<string, Who>; lines: Line[]; me: string; saying: Saying; onOne: (id: string, line: number) => void }) {
+export function Goodnight({ still, shut, names, lines, me, saying, onOne }: { /** A public lobby's: how many haven't gone. */ still?: number; /** It's closed: what it says in place of the box. */ shut?: string; names: ReadonlyMap<string, Who>; lines: Line[]; me: string; saying: Saying; onOne: (id: string, line: number) => void }) {
   return (
     <section data-goodnight className="px-4 pt-6 text-foreground">
+      {still != null && !shut && (
+        <h2 className="mb-3 flex items-baseline gap-1.5 text-body font-bold">
+          Still here <span className="type-num text-num-row text-muted-foreground">{still}</span>
+        </h2>
+      )}
       <ol className="mb-3 flex flex-col gap-2.5">
         {lines.slice(-4).map((l) =>
           l.who === me ? (
@@ -350,7 +355,13 @@ export function Goodnight({ names, lines, me, saying, onOne }: { names: Readonly
           )
         )}
       </ol>
-      <Say {...saying} ask="Say goodnight" />
+      {shut ? (
+        <p role="status" data-closed className="py-3 text-body font-semibold text-muted-foreground">
+          {shut}
+        </p>
+      ) : (
+        <Say {...saying} ask="Say goodnight" />
+      )}
     </section>
   );
 }

@@ -41,6 +41,13 @@ From this folder. Steps 1 to 4 change nothing anybody can see.
 5. **Open:** `. scripts/server/target.sh; gys_ssh 'sudo touch /opt/gys/rooms-on'`
 6. **Look:** /play on two phones, one of them on mobile data. Start a room on one, type its letters on the other, play a question.
 
+## Public lobbies (branch `public-lobby`, not up)
+
+- **The rooms first, then the page.** The page asks the rooms whether there are any, and with the old rooms, or with `LOBBIES` "no", it's the door it was. `npx wrangler deploy` makes one more
+  object (`HALL`) by itself (`migrations`, `v2`). *A migration can't be rolled back past:* `wrangler rollback` won't go to before it, so going back is this code with `LOBBIES` "no".
+- **On and off:** the desk's switch, once it's there. Till then `"LOBBIES": "yes"` in `rooms/wrangler.jsonc` and a deploy.
+- **Rooms that are open as it's deployed** are read as they were written, and written the new way from then on.
+
 ## To turn it off
 
 - **All of it, in a second:** `. scripts/server/target.sh; gys_ssh 'sudo rm /opt/gys/rooms-on'`. Whoever's in a room stays in it till they reload; nobody new gets in.

@@ -252,6 +252,65 @@ number alone; each phone writes them out from its own numbers. It starts by itse
 `party`). Its scripts and pictures come from /play's own two folders, it may ask ESPN and the rooms, and a window of the app's opened from it can't be read. The build refuses a page with one of our
 routes in it. Every route was tried from its own console, every way a page has (`check-rooms-page.js lock`).
 
+## The public lobby
+
+> The user, 2026-12-25: "when joining the /play url you can join anonymously or as a signed in user to a public lobby ... New lobbys will be created as others are filled", "it's not created until someone
+> actually joins", "yes, build the lobby, typing for any user but we should censor hate speech and slurs", and "maybe 4 (5 players total) And they get replaced as people come in". Drawn:
+> `src/new/dev/board-lab/public-lobby.tsx` (`pub-*`). Branch `public-lobby`. **This takes the place of "Public rooms" below** where the two differ. Off till it's turned on.
+
+**A lobby is a room with no host** (`rooms/src/room.ts`, `public`): the same questions, trivia, talk and points. **The desk that gives out the seats** is one small object for them all
+(`rooms/src/lobbies.ts`): which there are, how many are in each, what the day has left. A phone asks it for a seat (`POST /seat`), is given a lobby's name, and connects to that
+(`/l/<name>`); the lobby itself keeps the seat a minute while the phone's on its way. Asked one at a time for a game, so two people at the same moment are in one lobby.
+
+| What a host settles | Here |
+|---|---|
+| Who comes in | Anybody; a hundred, then the next opens. Somebody's put where there's company first (under 12), then in the fullest with a seat |
+| Starting it | It starts as the phones' plays do: two of them say so, or one in ten, on different connections. Alone, your own word; beside a phone that never says, 45 seconds after it was to begin |
+| The first question | Whoever's been there longest asks it, and the next along every four seconds if nothing comes |
+| Trivia | The first phone deals it. A phone that can't make sense of what was dealt says what it'd ask, and enough of those deal it again |
+| Closing it | An hour after the final, by enough of their plays (a third of whoever's looking), never inside two hours of the start |
+
+**Never fewer than five.** Four bots with somebody alone, and each person who comes has one's place: whichever was doing worst as they came, with its points (`together.ts` `leaving`, the
+same on every phone). Playing alone has the same four.
+
+**The same seat.** Which lobby you were in is kept with your key on the phone: closed, reloaded, no signal or left, it's the same seat and points till it closes.
+
+**An animal, never a photo** (the user, 2026-12-25): what strangers see of anybody in a lobby is their animal, its colour and the name they go by there, signed in or not. The room is told nothing else, so
+it has nothing else to pass on.
+
+### The ways into one from inside the app
+
+**`GET /api/sports/lobbies`** (`src/lib/server/lobbies.ts`): every lobby with somebody in it, in one answer, the same for everyone and open signed out.
+
+```
+{ "open": true, "games": [{ "league": "football/nfl", "event": "401873137", "here": 12, "href": "/play#join-401873137" }] }
+```
+
+- **`open`** false: there's nothing to offer (they're off, used up for today, or the rooms aren't answering). True: any football game that's on or still to come today can be joined at
+  `/play#join-<event>`, listed or not; the first one in makes it. An `event` is ESPN's id.
+- **`here`** is people, never computers, in the one you'd be put in. A game nobody's in isn't listed: say nothing about how many.
+- **One ask a page, never one a game.** The edge keeps it ten seconds, and this machine asks Cloudflare at most once in ten seconds while anybody's looking, once a minute while there are none, and never when nobody is.
+- **On a development PC** it says none, unless `ROOMS_URL` is a local Worker's address and `ROOMS_ON_FILE` a file that's there.
+
+### What it takes of the free day
+
+Counted on the real code with `scripts/dev-test/lobby-cost.js`: a hundred people from half an hour before a game to its end, two in three answering, one in five talking, phones locked and
+picked up every eighteen minutes.
+
+| | A free day | A person | Set aside for a seat | Public lobbies may have |
+|---|---|---|---|---|
+| Requests (each message counted as one) | 100,000 | 34 | 35 | 60,000 |
+| **Rows written** | **100,000** | 18 | 18 | 45,000 |
+| Time awake | 29 hours of one room | 19 seconds | 20 seconds | 15 hours |
+
+- **Rows are the limit nobody had counted.** Past them no room can so much as open. A friends' room wrote a row for each part of itself that changed and one for each alarm; every room is
+  one row now, and a lobby writes once in three seconds at most.
+- **Ten games and 2,000 people** is 68,000 requests by that count, with some 10,000 more for the door: more than lobbies may have, so the last 500 or so are told they're full for today. Cloudflare says twenty messages
+  are billed as one and doesn't say whether the free day counts so; if it does, 2,000 people are a tenth of it.
+- **When the share's gone** the door says so, with when they open again (midnight UTC, 7 PM in New York in winter) and that friends' parties are still open; nobody's put out of a lobby they're in.
+  Friends' parties always have the other 40,000. A seat isn't given unless the day can see it to the end.
+- **When the whole day's gone** nothing at Cloudflare answers: the door is as it was before there were any rooms to join, and says rooms are full for today.
+
 ## How it runs: the phone does the work
 
 > Where this says `play.gameyourshow.com`, it's gameyourshow.com/play now, and only the room is at Cloudflare.
@@ -447,6 +506,8 @@ Past 25 people, where the host has an account and the code's been read out to a 
 with one button: "14 people just came in. Remove all 14". And the host can have new letters at any time, from Your room.
 
 ### Public rooms
+
+> Drawn on December 22 and 23, 2026, and since then changed by the user: "The public lobby", above, is what's built. What still holds from here is the talk's rules, the reports and the desk.
 
 **One a game, fifty people.** Full, a second opens, and it says so as you land: "The first room's full, so this is a second one." Never a queue. Fifty is one number.
 

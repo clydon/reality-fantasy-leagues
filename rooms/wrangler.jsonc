@@ -6,14 +6,16 @@
   "send_metrics": false,
   "workers_dev": false,
   "routes": [{ "pattern": "room.gameyourshow.com", "custom_domain": true }],
+  // LOBBIES: "yes" and /play has public lobbies, till the switch on the desk says otherwise (src/lobbies.ts). "no", and nothing here is any different.
   // HOLDS: a hundred, tried on Cloudflare itself (December 24, 2026): a question on every phone in 200 ms at most, every answer kept.
-  "vars": { "SITES": "https://www.gameyourshow.com", "OPEN": "yes", "HOLDS": "100" },
+  "vars": { "SITES": "https://www.gameyourshow.com", "OPEN": "yes", "HOLDS": "100", "LOBBIES": "no" },
   "durable_objects": {
     "bindings": [
       { "name": "ROOMS", "class_name": "RoomObject" },
-      { "name": "GATES", "class_name": "Gate" }
+      { "name": "GATES", "class_name": "Gate" },
+      { "name": "HALL", "class_name": "Lobbies" }
     ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RoomObject", "Gate"] }],
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RoomObject", "Gate"] }, { "tag": "v2", "new_sqlite_classes": ["Lobbies"] }],
   "ratelimits": [{ "name": "FAST", "namespace_id": "790", "simple": { "limit": 40, "period": 10 } }]
 }

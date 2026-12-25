@@ -36,7 +36,7 @@ async function mode(): Promise<SignupMode> {
 
 /** Whether friends can start a room at /play right now: the one switch Caddy goes by too (scripts/server/Caddyfile), a file on the machine. */
 const ROOMS_ON = process.env.ROOMS_ON_FILE || "/opt/gys/rooms-on";
-const roomsOn = () => stat(/* turbopackIgnore: true */ ROOMS_ON).then(() => true, () => false);
+export const roomsOn = () => stat(/* turbopackIgnore: true */ ROOMS_ON).then(() => true, () => false);
 
 /** Whether there's a front page to hand out. Taken away (docs/RELEASE-FRONT-DOOR.md, "To take it down"), the page before it is back. */
 export const hasFrontPage = async () => !!(await built("front.html"));

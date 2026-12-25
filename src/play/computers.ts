@@ -17,18 +17,20 @@ const [LOW, MID, HIGH] = SIZES;
 const likelier = (odds: [string, number][]) => [...odds].sort((a, b) => b[1] - a[1])[0][0];
 const longer = (odds: [string, number][]) => [...odds].sort((a, b) => a[1] - b[1])[0][0];
 
-/** Marked as a computer wherever a list has them (game.tsx Pet). Their colours are their own; an animal you've picked, its owner gives up. */
+/** Four of them, no two alike (six, till the user made it five at a table, 2026-12-25). Marked as a computer wherever a list has them (game.tsx Pet). Their colours are their own; an animal you've picked, its owner gives up. */
 export const COMPUTERS: Computer[] = [
   // The one to beat: big till well ahead, then sits on it. The bets are fair, so nobody can be far better than anybody: it ends in front of
   // someone tapping 20 on 57 nights in 100, and Joy, below, on 44 (scripts/dev-test/check-play-alone.js deals them).
   { id: "bot:rex", name: "Rex", animal: "shark", colour: "#5089c9", play: ({ odds, bank }) => ({ answer: likelier(odds), bet: bank >= 235 ? LOW : HIGH }) },
-  { id: "bot:ada", name: "Ada", animal: "elephant", colour: "#cfc8bb", play: ({ odds }) => ({ answer: likelier(odds), bet: MID }) },
   { id: "bot:gus", name: "Gus", animal: "moose", colour: "#f2804b", play: ({ odds, dice }) => ({ answer: longer(odds), bet: dice() < 0.5 ? LOW : MID }) },
-  { id: "bot:max", name: "Max", animal: "monkey", colour: "#a76bb0", play: ({ odds, dice }) => (dice() < 0.2 ? null : { answer: odds[dice() < 0.5 ? 0 : 1][0], bet: SIZES[Math.floor(dice() * SIZES.length)] }) },
   { id: "bot:ivy", name: "Ivy", animal: "hedgehog", colour: "#8db85e", play: ({ odds, dice }) => ({ answer: dice() < 0.7 ? likelier(odds) : longer(odds), bet: LOW }) },
   // The easy one: always says yes, big till it goes wrong, then loses heart and never gets it back.
   { id: "bot:joy", name: "Joy", animal: "chick", colour: "#e86f9a", play: ({ odds, bank }) => ({ answer: odds[0][0], bet: bank < 200 ? LOW : HIGH }) },
 ];
+
+/** A game's never fewer than this many of you, alone or in a public lobby: a computer in each place nobody's come to (the user, 2026-12-25). */
+export const TABLE = 1 + COMPUTERS.length;
+export const isBot = (id: string) => id.startsWith("bot:");
 
 /** Dice of its own for one computer on one question: the same numbers every time. */
 function diceFor(key: string): () => number {

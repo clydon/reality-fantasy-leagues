@@ -133,7 +133,7 @@ const Act = ({ icon: I, t, s, red = false, data, onClick, off = false }: { icon:
 );
 
 /** One person, tapped anywhere they are. The host takes them out; anyone else hides what they say, or asks the room. */
-export function Person({ w, onClose, line, host, isHost, hostName, said, hidden, can, onHide, onHush, onOut, onVote }: { w: Who; onClose: () => void; /** When they came, or how they're doing. */ line: string; /** You're the host. */ host: boolean; /** They are. */ isHost: boolean; hostName: string; /** What they've said tonight. */ said: { text: string; when: string }[]; hidden: boolean; /** How many could answer a vote on them, and why there can't be one. */ can: { of: number; not: string | null }; onHide: () => void; onHush: () => void; onOut: () => void; onVote: () => void }) {
+export function Person({ open: isOpen = false, w, onClose, line, host, isHost, hostName, said, hidden, can, onHide, onHush, onOut, onVote }: { /** A public lobby: nobody's asked to take anybody out. */ open?: boolean; w: Who; onClose: () => void; /** When they came, or how they're doing. */ line: string; /** You're the host. */ host: boolean; /** They are. */ isHost: boolean; hostName: string; /** What they've said tonight. */ said: { text: string; when: string }[]; hidden: boolean; /** How many could answer a vote on them, and why there can't be one. */ can: { of: number; not: string | null }; onHide: () => void; onHush: () => void; onOut: () => void; onVote: () => void }) {
   const [ask, setAsk] = useState(false);
   const n = needsOf(can.of);
   return (
@@ -183,7 +183,7 @@ export function Person({ w, onClose, line, host, isHost, hostName, said, hidden,
           ) : (
             <>
               <Act icon={hidden ? MessageSquare : EyeOff} data="hide" t={hidden ? "Show what they say" : "Hide what they say"} s="Only for you" onClick={onHide} />
-              {!isHost && !w.out && <Act icon={Users} data="vote" t="Ask the room to remove them" s={can.not ?? `It takes ${n} of you, or ${hostName}`} off={!!can.not} onClick={() => setAsk(true)} />}
+              {!isHost && !w.out && !isOpen && <Act icon={Users} data="vote" t="Ask the room to remove them" s={can.not ?? `It takes ${n} of you, or ${hostName}`} off={!!can.not} onClick={() => setAsk(true)} />}
             </>
           )}
         </div>

@@ -18,6 +18,16 @@ export const BEHIND_MAX = 60;
 export const LATE_MS = 5 * 60_000;
 /** Two questions this near each other are at the same break, as every phone has it (src/lib/sports/call-prompt.ts SAME_BREAK_MS). */
 export const SAME_BREAK_MS = 4 * 60_000;
+/** A public lobby (docs/PLAN-guests.md, "The public lobby"): one room of a game on tonight, made as the first person joins it, with no host and nobody's
+ *  letters. How many it holds; how many come in from one connection, and from one provider's corner of the net (an IPv6 /48); how long a seat's kept
+ *  for a phone that's been given it and is on its way; how many questions gone by without somebody give their place in the count up; how long
+ *  somebody's lost before they've left; the most it ever keeps, whoever counts; how long the talk goes on after the final; and what no
+ *  game's over inside of. */
+export const LOBBY = { holds: 100, house: 3, net: 20, hold: 60_000, idle: 3, gone: 10 * 60_000, most: 160, ever: 400, lone: 45_000, after: 60 * 60_000, whole: 2 * 3_600_000 };
+/** What a lobby's called: never four letters, and nobody guesses one. */
+export const isLobby = (id: string) => /^[a-z0-9]{14}$/.test(id);
+/** How many have to say something's so before a lobby does it, where one stranger's word is nobody's: itself alone, two, then one in ten. */
+export const enoughOf = (here: number) => (here < 2 ? 1 : Math.max(2, Math.ceil(here / 10)));
 /** Most in a friends' room; past it is the audience. */
 export const FULL = 25;
 export const SAY_EVERY_MS = 5_000;
@@ -161,6 +171,10 @@ export interface Meta {
   quiz: boolean;
   /** How many it holds, where that isn't FULL. */
   holds?: number;
+  /** Open to anybody: no host, no letters, and it starts itself. */
+  public?: true;
+  /** Its game's over, and this is when it closes. */
+  closes?: number;
   /** When it starts, on every phone (a moment still to come while it counts down). */
   started: number | null;
   ended: number | null;
@@ -207,6 +221,7 @@ export interface Asker {
 /** Phone to room. */
 export type In =
   | { k: "join"; key: string; name: string; animal: string; colour: string; auto?: boolean }
+  /** The host's; in a public lobby, anybody's: their plays say the game's begun. */
   | { k: "start"; list?: { body: Body; after: number; quick: number }[]; tail?: number }
   | { k: "q"; body: Body; first?: boolean }
   | { k: "a"; q: string; a: string; b: number; /** When it was tapped, by the room's clock: read only where the connection was down. */ at?: number }
@@ -231,10 +246,12 @@ export type In =
   | { k: "ballot"; out: boolean }
   | { k: "skip" }
   | { k: "end" }
-  | { k: "leave" };
+  | { k: "leave" }
+  /** A public lobby's: this phone's plays say the game's over. */
+  | { k: "final" };
 
 /** Why something didn't go. */
-export type No = "name-taken" | "name-host" | "name-word" | "full" | "shut" | "over" | "wait" | "word" | "soon" | "again" | "lots" | "link" | "vote-soon" | "vote-few" | "vote-kept" | "not-now";
+export type No = "house" | "name-taken" | "name-host" | "name-word" | "full" | "shut" | "over" | "wait" | "word" | "soon" | "again" | "lots" | "link" | "vote-soon" | "vote-few" | "vote-kept" | "not-now";
 
 /** Room to phone: what's changed, each thing whole, so the same one twice does nothing. `all`: everything, in place of what was had. */
 export interface Out {
@@ -266,6 +283,13 @@ export interface Found {
   door: Door;
   full: boolean;
   started: boolean;
+}
+
+/** The public lobbies, as the door has them: whether there are any, whether tonight's are used up, and who's in the one you'd be put in, a game each. */
+export interface Lobbies {
+  on: boolean;
+  full?: boolean;
+  games: Record<string, { n: number; faces: [animal: string, colour: string][] }>;
 }
 
 /** Why a socket was closed for good (the rest are tried again). */

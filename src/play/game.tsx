@@ -17,7 +17,7 @@ import { Chip, useChipMoves } from "../new/ui/chip";
 import { useWakeLock } from "../new/ui/keep-awake";
 import { netOf, YOU, type Alone, type Asked } from "./alone";
 import type { Card } from "./board";
-import { COMPUTERS } from "./computers";
+import { COMPUTERS, isBot } from "./computers";
 import type { Me } from "./keep";
 import { calledOf } from "./me";
 import { Pet } from "./pet";
@@ -262,7 +262,7 @@ function Question({ g, a, now, first }: { g: Alone; a: Asked; now: number; first
   useChipMoves(mine, bet);
   const call = closed ? g.calls(now)[g.saved.asked.indexOf(a)] : null;
   const said = closed
-    ? call!.answers.map((x) => ({ who: x.who, name: x.name, userId: x.who, you: x.you, bot: !x.you && !g.room, answer: x.answer, bet: x.bet }))
+    ? call!.answers.map((x) => ({ who: x.who, name: x.name, userId: x.who, you: x.you, bot: !x.you && isBot(x.who), answer: x.answer, bet: x.bet }))
     : mine
       ? [{ who: YOU, name: "You", userId: YOU, you: true, bot: false, answer: mine, bet }]
       : [];
@@ -283,7 +283,7 @@ function Question({ g, a, now, first }: { g: Alone; a: Asked; now: number; first
       <div className="-mb-2 mt-1 flex h-11 items-center gap-2.5">
         {!closed && left > 0 && <Tray bet={bet} left={left} onSize={(n) => g.size(n, Date.now())} placed={mine != null} />}
         <small className="type-small min-w-0 text-muted-foreground">
-          {closed ? `${g.dark ? "Closed" : g.room ? `${call!.answers.length} of ${g.others(now).length + 1} answered` : "The bots are in"}. ${mine && bet ? `If you’re right, you win ${wins}. ` : ""}We’ll know ${known(a)}` : mine ? (g.dark ? "No signal. It’ll count" : waiting.length > 0 && waiting.length < 3 ? `Waiting for ${waiting.join(" and ")}` : "You can still change it") : left <= 0 ? (g.saved.asked.some((x) => x.mine?.bet && !x.told) ? "All your points are on others. This still counts" : "Out of points. This still counts") : first ? `${bet} of your ${left} points on it. Wrong, they’re gone` : left < 100 ? `${left} left to put on one` : "Skip it, and it costs nothing"}
+          {closed ? `${g.dark ? "Closed" : g.room ? `${call!.answers.length} of ${g.others(now).length + 1} answered` : "The bots are in"}. ${mine && bet ? `If you’re right, you win ${wins}. ` : ""}We’ll know ${known(a)}` : mine ? (g.dark ? (g.late ? "No signal. It’ll count" : "No signal. It counts if you’re back in time") : waiting.length > 0 && waiting.length < 3 ? `Waiting for ${waiting.join(" and ")}` : "You can still change it") : left <= 0 ? (g.saved.asked.some((x) => x.mine?.bet && !x.told) ? "All your points are on others. This still counts" : "Out of points. This still counts") : first ? `${bet} of your ${left} points on it. Wrong, they’re gone` : left < 100 ? `${left} left to put on one` : "Skip it, and it costs nothing"}
         </small>
       </div>
       {!closed && <TimeLeft key={g.up!.since} ms={g.up!.ms} held={g.held} />}
@@ -429,7 +429,9 @@ function Note({ g, asked, day, trouble }: { g: Alone; asked: number; day: string
   const b = g.back;
   const text = trouble
     ? trouble === "signal"
-      ? g.room
+      ? g.room && !g.late
+        ? "No signal. Your place is kept, and what goes by costs nothing."
+        : g.room
         ? "No signal. Anything you tap in time still counts when it’s back."
         : "No signal. It picks up where the game is when you’re back, and what goes by costs nothing."
       : "The game’s plays aren’t coming through. It carries on when they do."
@@ -491,7 +493,7 @@ export function Table({ rows, me, room = false, notes, moved, who }: { rows: Nig
             </span>
             <b className={`type-row min-w-0 flex-1 truncate ${r.you ? "font-extrabold" : ""}`}>
               {r.you ? calledOf(me) : r.name}
-              <span className="type-small ml-2 font-normal text-muted-foreground max-[359px]:hidden">{r.you ? "you" : room ? notes?.get(r.who) : "bot"}</span>
+              <span className="type-small ml-2 font-normal text-muted-foreground max-[359px]:hidden">{r.you ? "you" : isBot(r.who) ? "bot" : notes?.get(r.who)}</span>
               {by !== 0 && (
                 <span data-moved={by} className="type-small ml-2 whitespace-nowrap font-semibold text-muted-foreground" aria-label={`${by > 0 ? "up" : "down"} ${Math.abs(by)}`}>
                   {by > 0 ? "↑" : "↓"}

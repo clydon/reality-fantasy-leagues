@@ -39,6 +39,8 @@ export function Pet({ id, size = 34 }: { id: string; size?: number }) {
   const crowned = useContext(CrownContext).has(id);
   const face = useContext(FacesContext).get(id);
   const c = COMPUTERS.find((x) => x.id === id);
+  // A place in a public lobby nobody's come to yet: a robot, and no name of its own till there's a table to be on.
+  if (id.startsWith("seat:")) return <Face animal="robot" colour="#1a2030" size={size} />;
   const animal = c ? (c.animal === me?.animal ? SPARE : c.animal) : (face?.animal ?? me?.animal ?? null);
   const robot = Math.min(26, Math.max(12, Math.round(size * 0.44)));
   return (

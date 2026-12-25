@@ -1161,7 +1161,7 @@ test("talk, lobby-talk: five seconds between, a line long, no links, handles or 
   assert.equal(mo.no.why, "soon");
   assert.ok(mo.no.wait > 0 && mo.no.wait <= 5_000);
   const dee = r.phone("Dee");
-  for (const x of ["go to foo.com", "https://x.y", "@bigtuna", "call 212 555 0147", "two one two five five five oh one four seven", "f u c k", "ｆｕｃｋ", "kys", "", "   ", null, 7]) {
+  for (const x of ["go to foo.com", "https://x.y", "@bigtuna", "call 212 555 0147", "two one two five five five oh one four seven", "k y s", "ｋｙｓ", "kys", "", "   ", null, 7]) {
     r.on(5_100);
     assert.ok(dee.send({ k: "say", x }).no, JSON.stringify(x));
   }

@@ -126,7 +126,7 @@ export function Door({ me, onMe, offer, onPlay }: { me: Me | null; onMe: (me: Me
 
 /** The door once there are rooms (docs/design-round/guests-shape.md, "The door"): the code, your name, Play, in the order they're said to you. No
  *  code: what there is to play now, a room of your own, and the rest as it was. */
-export function CodeDoor({ me, onMe, offer, onPlay, code, onCode, look, onJoin, onStart }: { me: Me | null; onMe: (me: Me) => void; offer: Offer | null; onPlay: (c: Card) => void; code: string; onCode: (x: string) => void; look: Look | null; onJoin: () => void; onStart: () => void }) {
+export function CodeDoor({ full, me, onMe, offer, onPlay, code, onCode, look, onJoin, onStart }: { /** Public lobbies are used up for the day: when there are more. */ full?: string; me: Me | null; onMe: (me: Me) => void; offer: Offer | null; onPlay: (c: Card) => void; code: string; onCode: (x: string) => void; look: Look | null; onJoin: () => void; onStart: () => void }) {
   const found = look && "found" in look ? look.found : null;
   const lead = offer?.lead ?? null;
   const live = lead?.mode === "live";
@@ -169,6 +169,11 @@ export function CodeDoor({ me, onMe, offer, onPlay, code, onCode, look, onJoin, 
       </form>
       <section data-no-code className="px-4 pb-[calc(20px+env(safe-area-inset-bottom,0px))] pt-7">
         <h2 className="gl-22 mb-2.5 font-bold">No code?</h2>
+        {full && (
+          <p role="status" data-lobbies-full className="mb-2.5 text-body leading-snug text-white/90">
+            Public lobbies are full for today, and open again at {full}. Your friends’ parties are still open.
+          </p>
+        )}
         <button type="button" data-lead={lead?.event ?? ""} data-bar="play" disabled={!lead} onClick={() => lead && onPlay(lead)} className="nd-press relative isolate flex min-h-[112px] w-full items-end justify-between overflow-hidden rounded-[3px] bg-[#1d2331] px-3.5 py-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
           {lead && (
             <span className="gl-fade min-w-0">
@@ -177,7 +182,7 @@ export function CodeDoor({ me, onMe, offer, onPlay, code, onCode, look, onJoin, 
               <b className="type-caption gl-34 mt-1.5 block leading-none [text-shadow:0_2px_10px_rgba(0,0,0,.45)]">{nameOf(lead)}</b>
               <span className="mt-2 flex items-center gap-2 text-body-small font-semibold">
                 {live && <Dot />}
-                {live ? lead.when : "On your own, against six bots"}
+                {live ? lead.when : "On your own, against four bots"}
               </span>
             </span>
           )}
@@ -203,7 +208,7 @@ export function CodeDoor({ me, onMe, offer, onPlay, code, onCode, look, onJoin, 
   );
 }
 
-function Cells({ title, cards, onPlay }: { title: string; cards: Card[]; onPlay: (c: Card) => void }) {
+export function Cells({ title, cards, onPlay }: { title: string; cards: Card[]; onPlay: (c: Card) => void }) {
   return (
     <section className="gl-fade mt-6">
       <h2 className="mb-2 text-row font-bold">{title}</h2>

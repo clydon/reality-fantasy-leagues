@@ -94,6 +94,8 @@ export interface KeptRoom {
   asked?: boolean;
   /** And whether the wait for it's right. */
   matched?: boolean;
+  /** A public lobby. */
+  open?: boolean;
 }
 const ROOMS = 6;
 export const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(18)), (x) => x.toString(36).padStart(2, "0")).join("").slice(0, 32);
@@ -103,9 +105,21 @@ const held = new Map<string, KeptRoom>();
 export const wasIn = (code: string) => !!(held.get(code) ?? read<KeptRoom>(`room:${code}`))?.was;
 /** The room this phone was in tonight: whoever closes the page and opens /play again has no letters to hand. */
 export function lastRoom(now: number): string {
-  const code = (read<string[]>("rooms") ?? [])[0] ?? "";
+  const code = (read<string[]>("rooms") ?? []).find((c) => c.length === 4) ?? "";
   const k = code ? read<KeptRoom>(`room:${code}`) : null;
   return k?.was && now - k.at < 5 * 3_600_000 ? code : "";
+}
+/** The public lobby this phone's in for a game: closed and opened again, it's the same one, with the same points. */
+export function lobbyFor(event: string, now: number): string {
+  const all = [...new Set([...held.keys(), ...(read<string[]>("rooms") ?? [])])];
+  return all.find((id) => ((k) => !!k?.open && !!k.was && k.game?.event === event && now - k.at < 8 * 3_600_000)(held.get(id) ?? read<KeptRoom>(`room:${id}`))) ?? "";
+}
+/** That one's over. */
+export function dropRoom(code: string) {
+  held.delete(code);
+  try {
+    localStorage.removeItem(`${PRE}room:${code}`);
+  } catch {}
 }
 export function readRoom(code: string): KeptRoom {
   const had = held.get(code) ?? read<KeptRoom>(`room:${code}`);
