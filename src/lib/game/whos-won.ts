@@ -217,8 +217,10 @@ export interface WinRow {
   name: string;
   won: number;
   of: number;
+  /** Where they came in each that has places, the best first. */
+  places: number[];
   best: number | null;
-  /** The place they come in at least half their games: what "usually" may say. Null when no place is. */
+  /** The place they come in more than any other, and in at least half of three games or more: what "usually" may say. */
   usual: number | null;
   average: number | null;
 }
@@ -244,17 +246,18 @@ export function winsIn(w: Won): Wins {
   const week = w.runs.flatMap((r) => r.games);
   const rows = w.people.map((p, i): WinRow & { gone?: "bot" | "left" } => {
     const mine = w.games.filter((g) => g.at[i] !== null);
-    const places = mine.filter(ranked).map((g) => g.at[i] as number);
+    const places = mine.filter(ranked).map((g) => g.at[i] as number).sort((a, b) => a - b);
     const many = (n: number) => places.filter((x) => x === n).length;
-    const most = [...new Set(places)].sort((a, b) => many(b) - many(a) || a - b)[0];
+    const [most, next] = [...new Set(places)].sort((a, b) => many(b) - many(a));
     return {
       i,
       id: p.id,
       name: p.name,
       won: short ? week.filter((g) => g.who.includes(i)).length : mine.filter((g) => winnersOf(g).includes(i)).length,
       of: short ? w.runs.reduce((n, r) => n + r.played[i], 0) : mine.length,
-      best: places.length ? Math.min(...places) : null,
-      usual: places.length && many(most) * 2 >= places.length ? most : null,
+      places,
+      best: places[0] ?? null,
+      usual: places.length > 2 && many(most) * 2 >= places.length && many(most) > many(next) ? most : null,
       average: places.length ? places.reduce((a, b) => a + b, 0) / places.length : null,
       ...(p.gone ? { gone: p.gone } : {}),
     };

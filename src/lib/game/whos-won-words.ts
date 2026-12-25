@@ -147,10 +147,12 @@ export function yoursOf(s: Wins, me: number): { head: string; line: string | nul
   if (!r) return { head: "No games won yet", line: null };
   return { head: `You’ve won ${r.won === r.of && r.of > 1 ? allOf(r.of, GAMES) : `${r.won || "none"} of ${r.of}`}`, line: finishWords(r) };
 }
-/** Where somebody comes, to them: "You usually finish 1st.", "You finish about 2nd on average (2.1).", "You came 3rd." */
-export function finishWords(r: Pick<WinRow, "best" | "usual" | "average" | "of">): string | null {
-  if (r.average === null) return null;
-  if (r.of === 1) return `You came ${nth(r.best!)}.`;
+/** Where somebody comes, to them: "You usually finish 1st.", "You finish about 2nd on average (2.1).", "You came 1st and 3rd." Nothing where they've
+ *  won them all, which says it. */
+export function finishWords(r: Pick<WinRow, "won" | "of" | "places" | "usual" | "average">): string | null {
+  const [a, b] = r.places;
+  if (r.average === null || r.won === r.of) return null;
+  if (r.places.length < 3) return `You came ${nth(a)}${b === undefined ? "" : a === b ? " both times" : ` and ${nth(b)}`}.`;
   if (r.usual !== null) return `You usually finish ${nth(r.usual)}.`;
   return `You finish about ${nth(Math.round(r.average))} on average (${r.average.toFixed(1)}).`;
 }

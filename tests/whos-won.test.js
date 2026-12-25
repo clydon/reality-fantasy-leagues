@@ -178,7 +178,9 @@ test("you, and you against somebody", () => {
   assert.deepEqual([b.you, b.them, b.level, b.games.map((x) => x.g.id)], [1, 2, 1, ["a", "b", "c", "d"]]);
   assert.deepEqual(W.beatWords("Bo", b), { head: "Bo’s beaten you twice", line: "You’ve beaten Bo once, in 4 games together." });
   assert.deepEqual(W.beatWords("Di", betweenIn(w, me(w), 99)), { head: "No game together yet", line: null });
-  assert.equal(W.finishWords({ of: 3, best: 1, usual: null, average: 2.13 }), "You finish about 2nd on average (2.1).");
+  // "Usually" is one place more than any other, in half of three games or more; two are both said, and all of them won say it themselves.
+  const finish = (...places) => W.finishWords(winsIn(wonFrom(places.map((p, k) => game(`g${k}`, "s51", ["bo", "cy", "di"].toSpliced(p - 1, 0, "ann"))), people)).rows.find((r) => r.id === "ann"));
+  assert.deepEqual([finish(1, 3, 2, 3), finish(1, 1, 2, 2), finish(1, 2, 3), finish(2), finish(1, 2), finish(3, 3), finish(1, 1, 1)], ["You usually finish 3rd.", "You finish about 2nd on average (1.5).", "You finish about 2nd on average (2.0).", "You came 2nd.", "You came 1st and 2nd.", "You came 3rd both times.", null]);
   // Only weeks between you: how many each has won.
   const only = wonFrom([week("w1", 1, ["ann", "bo"]), week("w2", 2, ["bo", "ann"]), week("w3", 3, ["bo", "ann"])], people);
   const k = betweenIn(only, me(only), me(only, "bo"));
