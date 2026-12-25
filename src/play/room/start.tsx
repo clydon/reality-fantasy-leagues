@@ -6,8 +6,7 @@ import { useEffect, useState } from "react";
 import { ChevronLeft } from "lucide-react";
 import type { GameOn } from "../../../rooms/src/protocol";
 import type { Card } from "../board";
-import { Halves } from "../door";
-import { Fit } from "../parts";
+import { Fit, Halves } from "../parts";
 import { LEAGUE } from "../sports";
 
 const HOUR = 3_600_000;

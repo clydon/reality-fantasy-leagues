@@ -57,6 +57,8 @@ const SEASON_TABLES = [
 const OWN_TABLES = [
   "user_days", "user_pictures", "league_art_pictures", "team_follows", "league_follows", "saved_games", "sports_shown", "sports_recordings",
   "sports_places", "sports_suggestion_dismissals", "early_access_answers",
+  // A party's night, kept for whoever was in it: nothing else has it (0521).
+  "kept_nights",
 ];
 const PEOPLE_TABLES = ["user", "user_settings", "notification_prefs"];
 const TABLES = [...LEAGUE_TABLES, ...SEASON_TABLES, ...OWN_TABLES, ...PEOPLE_TABLES];

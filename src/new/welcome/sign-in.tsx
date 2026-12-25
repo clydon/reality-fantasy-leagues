@@ -11,6 +11,7 @@ import { Wordmark } from "../ui/bars";
 import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { authError, Field, GoogleButton, OrLine } from "./account";
+import { NobodyHere } from "../party/left-word";
 import { AskForLink } from "./password";
 
 // Signing in (/signin, docs/PLAN-new-design.md step 9 part 2; the mock's landing.js signinRoute): Continue with Google
@@ -37,6 +38,7 @@ export function SignInScreen({ way, next, error, forgot: asking = false }: { way
 
   return (
     <div className="flex min-h-dvh flex-col px-4 pb-10" data-signin>
+      {!way.me && <NobodyHere />}
       <header className="-mx-1.5 flex h-14 items-center justify-between pt-[env(safe-area-inset-top,0px)]">
         <button type="button" aria-label="Back" onClick={() => nav.back(paths.welcome)} className="grid size-11 place-items-center rounded-[3px]">
           <ChevronLeft className="size-5" aria-hidden />

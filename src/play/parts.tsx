@@ -58,6 +58,17 @@ export function Fields({ sides, lit = null, parted = false }: { sides: Coloured[
   );
 }
 
+/** A game's picture: its two teams' colours on the slant. */
+export function Halves({ teams }: { teams: { name: string; color: string | null }[] }) {
+  return (
+    <span aria-hidden className="absolute inset-0 -z-10 block">
+      {teams.map((t, i) => (
+        <span key={i} className={`absolute inset-y-0 block ${i ? "left-[calc(50%-9px)] right-0 [clip-path:polygon(18px_0,100%_0,100%_100%,0_100%)]" : "left-0 right-[calc(50%-9px)]"}`} style={{ background: `linear-gradient(${i ? 250 : 110}deg, ${colourField(css(t.color), "lit", !i)}, ${colourField(css(t.color), "rest", !i)} 90%)` }} />
+      ))}
+    </span>
+  );
+}
+
 /** The one thing to do: the hub's own bar, cut on the forward slant. */
 export function Bar({ title, line, tone = "must", onClick, end, disabled, type = "button", data }: { title: string; line?: ReactNode; tone?: "must" | "glass"; onClick?: () => void; end?: ReactNode; disabled?: boolean; type?: "button" | "submit"; data?: string }) {
   const must = tone === "must";

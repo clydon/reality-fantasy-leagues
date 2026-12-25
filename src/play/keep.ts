@@ -1,6 +1,7 @@
 // What the page keeps on the phone (docs/PLAN-guests.md, slice 1): you, and each game you're in. Its own names, none of them the app's, and
 // never needed: with nothing kept (a private window), a game lasts as long as the page does.
 import type { GameOn } from "../../rooms/src/protocol";
+import { readHere, readTonight, writeTonight } from "../lib/party";
 import type { Saved } from "./alone";
 import type { Mine } from "./room/together";
 
@@ -29,8 +30,17 @@ function write(key: string, v: unknown) {
   }
 }
 
-export const readMe = () => read<Me>("me");
-export const writeMe = (me: Me) => write("me", me);
+/** Who you are here: signed in, yourself as the app has you (src/lib/party.ts), or as you've changed it for tonight. */
+export function readMe(): Me | null {
+  const here = readHere();
+  return here ? (readTonight(here) ?? { name: here.name, animal: here.animal, colour: here.colour }) : read<Me>("me");
+}
+/** Signed in, it's for tonight, and never the next person's on this phone. */
+export function writeMe(me: Me) {
+  const here = readHere();
+  if (here) writeTonight(here, me);
+  else write("me", me);
+}
 
 export const keyOf = (event: string, mode: Saved["mode"]) => `game:${event}:${mode}`;
 export function readGame(event: string, mode: Saved["mode"]): Saved | null {

@@ -15,6 +15,8 @@ import { KEPT, kept, keptCard } from "./kept";
 import { lastGame, lastRoom, newKey, played, readGame, readMe, writeMe, writeRoom, type Me } from "./keep";
 import { anyone } from "./me";
 import { BASE } from "./base";
+import { sendWaiting } from "../lib/party";
+import { useHere } from "./here";
 import { Bar } from "./parts";
 import { MeContext } from "./pet";
 import { LEAGUE } from "./sports";
@@ -158,6 +160,18 @@ export function App({ rooms }: { /** Where the rooms are, once they're open: scr
     };
   }, [rooms]);
   /* eslint-enable react-hooks/set-state-in-effect */
+  // Signed in, out, or as somebody else, in the app or another tab: the door has whoever it is now. In a room you're who you came in as.
+  const here = useHere();
+  const [as, setAs] = useState<string | null>(null);
+  if (ready && where.at !== "room" && as !== (here ? JSON.stringify(here) : "")) {
+    if (as !== null) setMe(readMe() ?? anyone());
+    setAs(here ? JSON.stringify(here) : "");
+  }
+  // Nights of theirs that ended with no signal, or were left for good.
+  const mine = here?.id;
+  useEffect(() => {
+    if (mine) void sendWaiting(mine);
+  }, [mine]);
   const list = useList(ready && !event && where.at !== "room");
   const onMe = (m: Me) => {
     setMe(m);
@@ -233,7 +247,7 @@ export function App({ rooms }: { /** Where the rooms are, once they're open: scr
             <Landing card={{ teams: [{ name: "", color: null }, { name: "", color: null }] }} gone={false} late />
           </div>
         ) : !rooms ? (
-          <Door me={me} onMe={onMe} offer={offer} onPlay={play} />
+          <Door me={me} here={!!here} onMe={onMe} offer={offer} onPlay={play} />
         ) : (
           <Suspense fallback={<div className="min-h-[100svh]" />}>
             {where.at === "room" ? (
@@ -243,6 +257,7 @@ export function App({ rooms }: { /** Where the rooms are, once they're open: scr
             ) : (
               <Coded
                 base={rooms}
+                here={!!here}
                 left={where.left}
                 me={me}
                 onMe={onMe}
@@ -264,7 +279,7 @@ export function App({ rooms }: { /** Where the rooms are, once they're open: scr
 }
 
 /** The door with the code first. */
-function Coded({ base, left, me, onMe, offer, onPlay, onJoin, onStart }: { base: string; /** The room they've just come out of. */ left?: string; me: Me | null; onMe: (m: Me) => void; offer: Offer | null; onPlay: (c: Card) => void; onJoin: (code: string) => void; onStart: () => void }) {
+function Coded({ base, here, left, me, onMe, offer, onPlay, onJoin, onStart }: { base: string; /** Signed in. */ here: boolean; /** The room they've just come out of. */ left?: string; me: Me | null; onMe: (m: Me) => void; offer: Offer | null; onPlay: (c: Card) => void; onJoin: (code: string) => void; onStart: () => void }) {
   const { code, setCode, back, look } = useCode(base);
   useEffect(() => {
     const at = left ?? lettersIn();
@@ -276,6 +291,7 @@ function Coded({ base, left, me, onMe, offer, onPlay, onJoin, onStart }: { base:
   return (
     <CodeDoor
       me={me}
+      here={here}
       onMe={onMe}
       offer={offer}
       onPlay={onPlay}
