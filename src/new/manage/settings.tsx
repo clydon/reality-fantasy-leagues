@@ -1,12 +1,14 @@
 "use client";
 
-// What's on a game's settings page (settings-page.tsx): the game as board/view.tsx draws it, on the one read (use-board.ts), and what each tap does here. What's waiting on whoever runs it is
-// over the block; what isn't what the game is (its name, its changes, putting it away) is under everything, quiet.
+// What's on a game's settings page (settings-page.tsx): the game as board/view.tsx draws it, on the one read (use-board.ts), and what each tap does here. Over the block, only what's about the
+// game itself: that it's frozen, whoever's asking to come in. What isn't what the game is (its changes, putting it away) is under everything, quiet.
 import { useEffect, useState } from "react";
-import { ArrowLeftRight, BookOpen, CalendarClock, History, Layers, LogOut, Snowflake, Sparkles, UserPlus, UserRoundSearch } from "lucide-react";
+import { ArrowLeftRight, BookOpen, History, Layers, LogOut, Sparkles } from "lucide-react";
 import type { CellId } from "@/lib/game/game-board";
 import { canChange, FROM_NEXT } from "@/lib/game/game-levers";
+import { countsAgain } from "@/lib/game/scoring-words";
 import { dayWord } from "../backstage/changes";
+import { freezePath } from "../backstage/freeze";
 import { AwayRows } from "../backstage/settings";
 import { WaiverRule, WaiverWeek } from "../backstage/waivers";
 import { hourOf, lockTime } from "../clock";
@@ -14,16 +16,15 @@ import { DidntLoad } from "../couch/people-table";
 import { couches, gameAdmin, useAfterCouch, useHome, type GameBoard, type Need } from "../data";
 import { useNav } from "../nav";
 import { paths } from "../routes";
-import { ActionRow, RowBox, Rows, ToggleRow, ValueRow } from "../settings/rows";
+import { ActionRow, RowBox, Rows, ValueRow } from "../settings/rows";
 import { Avatar } from "../ui/bars";
-import { Btn, BtnLink } from "../ui/parts";
+import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { Advanced, PartSheet } from "./board/part-sheet";
 import { Waiting } from "./board/head";
 import { BoardView, FrozenRow, TopRow } from "./board/view";
 import { useGameSettingsPage } from "./settings-page";
-import { toReplace } from "./jobs";
 import { useLeave } from "./leave";
 import { NameSheet } from "./name";
 import { actsOn, BotSheet, InviteSheet, PersonSheet } from "./person";
@@ -67,7 +68,8 @@ export function GameSettingsBody({ seasonId, couchId, leagueId, called, line, sh
   const person = g.people.find((x) => x.id === who) ?? null;
   const part = at && at !== "week" && at !== "twists" ? at : null;
   const facts = { ...points.facts!, strict: g.run.pace === "strict" };
-  const from = part && g.from && FROM_NEXT.includes(part) && canChange(part, g.open, g.spec) ? `From ${g.from}` : null;
+  // From when what's changed here counts: the next one, but for a scoring, which counts every one there's been again.
+  const from = !part || g.is !== "on" || !canChange(part, g.open, g.spec) ? null : part === "points" ? countsAgain(g.season.part) : g.from && FROM_NEXT.includes(part) ? `From ${g.from}` : null;
   return (
     <BoardView
       b={g}
@@ -84,7 +86,7 @@ export function GameSettingsBody({ seasonId, couchId, leagueId, called, line, sh
       extras={g.extras}
       onAdd={g.you ? add : undefined}
       advanced={<Advanced b={g} se={g.season} facts={facts} page={g.page} open={g.open} usual={g.usual} one={(line && ROWS[line]) || null} onTap={(taps) => taps.forEach((e) => saver.tap(e, { alone: true }))} />}
-      top={<Tops seasonId={seasonId} couchId={couchId} g={g} board={board} onInvite={onInvite} onWeek={() => setAt("week")} />}
+      top={<Tops seasonId={seasonId} couchId={couchId} g={g} board={board} />}
     >
       <Quiet seasonId={seasonId} couchId={couchId} g={g} called={called} board={board} onTwists={() => setAt("twists")} />
       {part && (
@@ -124,17 +126,13 @@ export function GameSettingsBody({ seasonId, couchId, leagueId, called, line, sh
   );
 }
 
-// ---------- what's waiting on whoever runs it ----------
+// ---------- over the block ----------
 
-/** The rows over the block: frozen, somebody asking to come in, a draft to start, a week of waivers that's open. The first that's theirs to do is the page's one yellow. */
-function Tops({ seasonId, couchId, g, board, onInvite, onWeek }: { seasonId: string; couchId: string; g: GameBoard; board: BoardOf; onInvite?: () => void; onWeek: () => void }) {
-  const freeze = useFreeze(seasonId, couchId, g, board);
+/** That it's frozen, and whoever's asking to come in: what's about the game itself. (What's due in it is said where it's done: Tonight, its own page, and Games you run.) */
+function Tops({ seasonId, couchId, g, board }: { seasonId: string; couchId: string; g: GameBoard; board: BoardOf }) {
+  const nav = useNav();
   const answered = useAfterCouch();
   const [gone, setGone] = useState<string[]>([]);
-  const week = g.waivers?.period?.phase === "open" && g.waivers.owing ? g.waivers : null;
-  // (A week that's closing is said by how it stands, below, and once.)
-  const jobs = g.jobs.filter((n) => !(n.id === "request" && gone.includes(n.request!.id)) && n.waivers?.kind !== "closing");
-  const yours = !!week?.owing?.you;
   const answer = async (n: Need, letIn: boolean) => {
     await couches.answer(couchId, n.request!.id, letIn);
     setGone((x) => [...x, n.request!.id]);
@@ -144,69 +142,16 @@ function Tops({ seasonId, couchId, g, board, onInvite, onWeek }: { seasonId: str
   };
   return (
     <>
-      {g.frozen && g.is !== "over" && <FrozenRow onThaw={g.you === "runs" ? () => void freeze(false) : undefined} />}
-      {jobs.map((n, i) => {
-        const must = i === 0;
-        const tone = must ? "must" : "optional";
-        if (n.id === "request")
-          return (
-            <TopRow key={n.request!.id} data="request" must={must} mark={<Avatar id={n.request!.userId} name={n.request!.name} size={40} />} title={`${n.request!.name} wants in`} line={n.request!.from}>
-              <Btn small className="flex-none" data-decline aria-label={`No: ${n.request!.name} isn’t told`} action={() => answer(n, false)}>No</Btn>
-              <Btn small tone={tone} className="flex-none" data-let-in action={() => answer(n, true)}>Let in</Btn>
-            </TopRow>
-          );
-        if (n.id === "draft")
-          return (
-            <TopRow key="draft" data="draft" must={must} mark={<CalendarClock className="size-5" aria-hidden />} title="The draft hasn’t started">
-              <BtnLink small tone={tone} className="flex-none" href={`${paths.showPage(seasonId, n.draft === "blind" ? "blind" : "draft")}?game=${g.id}`}>Start it</BtnLink>
-            </TopRow>
-          );
-        if (n.id === "invite")
-          return (
-            <TopRow key="invite" data="invite" must={must} mark={<UserPlus className="size-5" aria-hidden />} title="Nobody else is in">
-              {onInvite && <Btn small tone={tone} className="flex-none" onClick={onInvite}>Invite</Btn>}
-            </TopRow>
-          );
-        if (n.id === "waivers")
-          return (
-            <TopRow key="short" data="waivers" must={must} mark={<ArrowLeftRight className="size-5" aria-hidden />} title={`${n.waivers!.short} ${n.waivers!.short === 1 ? "team is" : "teams are"} short`}>
-              <Btn small tone={tone} className="flex-none" onClick={onWeek}>Open</Btn>
-            </TopRow>
-          );
-        if (n.id === "neverLeft")
-          return (
-            <TopRow key="never" data="neverLeft" must={must} mark={<UserRoundSearch className="size-5" aria-hidden />} title={n.title}>
-              <BtnLink small tone={tone} className="flex-none" href={n.neverLeft?.names[0] ? paths.episode(seasonId, n.episode, { who: n.neverLeft.names[0], add: true }) : paths.backstage(seasonId, "results")}>Add</BtnLink>
-            </TopRow>
-          );
-        return null;
-      })}
-      {/* Yours is said first, and it's yours to do; whoever's still left after that is theirs. */}
-      {week && (
-        <TopRow data="week" must={!jobs.length && yours} mark={<ArrowLeftRight className="size-5" aria-hidden />} title={yours ? toReplace({ out: 1, of: 1, who: week.owing!.yours, you: true }) : toReplace(week.owing!)} line={week.period!.due ? `by ${lockTime(Date.parse(week.period!.due))}` : null}>
-          {yours ? (
-            <BtnLink small tone={jobs.length ? "optional" : "must"} className="flex-none" href={paths.gamePage(seasonId, g.id)}>Choose</BtnLink>
-          ) : (
-            <Btn small className="flex-none" data-see-who onClick={onWeek}>See who</Btn>
-          )}
+      {g.frozen && g.is !== "over" && <FrozenRow onOpen={g.you === "runs" ? () => nav.push(freezePath(seasonId, !!g.facts.sport)) : undefined} />}
+      {/* The first is the page's one yellow. */}
+      {g.asking.filter((n) => !gone.includes(n.request!.id)).map((n, i) => (
+        <TopRow key={n.request!.id} data="request" must={i === 0} mark={<Avatar id={n.request!.userId} name={n.request!.name} size={40} />} title={`${n.request!.name} wants in`} line={n.request!.from}>
+          <Btn small className="flex-none" data-decline aria-label={`No: ${n.request!.name} isn’t told`} action={() => answer(n, false)}>No</Btn>
+          <Btn small tone={i === 0 ? "must" : "optional"} className="flex-none" data-let-in action={() => answer(n, true)}>Let in</Btn>
         </TopRow>
-      )}
+      ))}
     </>
   );
-}
-
-/** Frozen for the season, or not any more: every game on the show they run, in one go, with its Undo. */
-function useFreeze(seasonId: string, couchId: string, g: GameBoard, { after, undo }: BoardOf) {
-  return async (on: boolean) => {
-    try {
-      const r = await gameAdmin.lockDown(seasonId, couchId, on);
-      await after();
-      const which = g.alike.length > 1 ? `all ${g.alike.length} of your games here` : g.name;
-      toast(on ? `Frozen: ${which}` : `Open again: ${which}`, undo(r.batch));
-    } catch (e) {
-      toast.quiet((e as Error).message);
-    }
-  };
 }
 
 // ---------- the stages of a game in stages ----------
@@ -232,7 +177,6 @@ function Quiet({ seasonId, couchId, g, called, board, onTwists }: { seasonId: st
   const me = useHome().data?.user.id;
   const page = useGameSettingsPage();
   const runs = g.you === "runs";
-  const freeze = useFreeze(seasonId, couchId, g, board);
   const leave = useLeave({ seasonId, couchId, leagueId: g.id, name: called, picks: g.spec.get?.by !== "draft", after: board.after });
   const last = g.changed;
   const when = last && dayWord(Date.parse(last.at));
@@ -245,7 +189,6 @@ function Quiet({ seasonId, couchId, g, called, board, onTwists }: { seasonId: st
         <RowBox><ValueRow data="changes" icon={History} title="Recent changes" value={said} href={paths.backstage(seasonId, "history")} /></RowBox>
         {g.you && !g.facts.sport && <RowBox><ValueRow data="rulebook" icon={BookOpen} title="This season’s rules" href={paths.backstage(seasonId, "rules")} /></RowBox>}
         {g.moments && <RowBox><ValueRow data="twists" icon={Sparkles} title="New twists" value={pending ? "You’re voting" : { start: "From the start", next: "From then on", vote: "You all vote" }[g.moments.rule]} onClick={onTwists} /></RowBox>}
-        {runs && !g.frozen && g.is !== "over" && !g.archived && <RowBox><ToggleRow data="freeze" icon={Snowflake} title="Freeze for the season" line={g.alike.length > 1 ? `All ${g.alike.length} of your games here` : undefined} on={false} waits onChange={freeze} /></RowBox>}
       </Rows>
       {runs && <AwayRows seasonId={seasonId} couchId={couchId} g={{ leagueId: g.id, name: g.name, archived: g.archived }} after={board.after} />}
       {g.plays && !g.archived && (

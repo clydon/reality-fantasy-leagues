@@ -19,7 +19,7 @@ import { rescopePool } from "./sports/scope";
 // (league-changes.ts) both come here. Nobody loses points they have by any of it: it counts from the next episode.
 
 /** A game whose rules don't change for the season (StateLogic.GhostLogic.lockedDown). */
-export const FROZEN = "Frozen for the season: nothing in it changes till it’s unfrozen in its settings.";
+export const FROZEN = "Frozen for the season: nothing in it changes till it’s unfrozen.";
 /** What that holds still: a game's settings and its points. A run of waivers goes on. An Undo asks too. */
 export const FROZEN_FIELDS = new Set(["activeSlots", "benchSlots", "teamSize", "allowLateJoiners", "joinMode", "endEpisode", "endPhase", "startEpisode", "startPhase", "newMoments", "hideStartersUntilLock", "eventPoints"]);
 

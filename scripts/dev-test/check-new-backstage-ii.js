@@ -240,8 +240,6 @@ const first = (name) => name.split(" ")[0];
       if (!(await page.locator("[data-waiver-rule]").count())) await openWeek("[data-waiver-rule]");
     };
     await manage(L.outlast);
-    await page.locator("[data-job=week]").waitFor({ timeout: 20000 });
-    check(/to replace/.test(await page.locator("[data-job=week]").innerText()), "a game's settings: the open week over the block, with who still has somebody to replace", await page.locator("[data-job=week]").innerText());
     await openWeek();
     check((await page.locator("[data-claim]").count()) === 4, "Waivers: the week, and who's picked, in place");
     check(/Picks in/.test(await page.locator('[data-claim="alex"]').innerText()) && /No picks yet/.test(await page.locator('[data-claim="jordan"]').innerText()), "who has picks in, and who hasn't");
@@ -301,8 +299,6 @@ const first = (name) => name.split(" ")[0];
     check(ori.ownerIds.includes(alexOut) && !s.castaways.find((c) => c.id === carter.id).ownerIds.includes(alexOut), `alex got ${firstName} for Carter`);
     const runLine = (await as.alex.call("GET", `/api/seasons/${sid}/changes${q}`)).body.lines[0];
     check(/^Ran waivers: \d+ moves?$/.test(runLine.text) && runLine.tier === 2 && runLine.undoable, "Recent changes: the run, tier 2, with Undo", runLine.text);
-    await page.locator("[data-job=week]").waitFor({ state: "detached" });
-    check(true, "the week's job goes once it's run");
     await openRule();
     await page.locator("[data-bs-undo-run]").waitFor();
     check((await page.locator("[data-last-run]").innerText()).includes(`alex got ${firstName}`), "Last run: who got whom, in Replacing people who leave");
@@ -400,12 +396,12 @@ const first = (name) => name.split(" ")[0];
     await fits("Game settings");
     await shot("settings");
 
-    // Freeze for the season (every game alex runs here at once): a switch at the foot of each game's settings.
-    await gameSettings(L.lineup);
+    // Freeze for the season (every game alex runs here at once): one switch, on This season's rules.
     check((await bs("riley", "settings", "PATCH", { lockDown: true })).status === 403, "Freeze for the season: a Helper can't");
     check((await bs("alex", "settings", "PATCH", { lockDown: "yes" })).status === 400, "lockDown must be true or false");
-    const freeze = page.locator('[data-quiet] [data-row="freeze"]');
-    await freeze.scrollIntoViewIfNeeded();
+    const freeze = page.locator('[data-rows="freeze"] [data-row="freeze"]');
+    await page.goto(`${BASE}/show/${sid}/backstage/rules`);
+    await freeze.waitFor({ timeout: 45000 });
     check((await freeze.getAttribute("data-on")) === "off" && /All 3 of your games here/.test(await freeze.innerText()), "off, and it's all three of them", await freeze.innerText());
     // A points change just before it (4 play above is the settings one), for Recent changes' Undo below.
     const pointsOf = async () => (await bs("alex", "rules")).body.games.find((g) => g.leagueId === L.lineup).points.flatMap((g) => g.items).filter((i) => typeof i.points === "number");
@@ -425,7 +421,7 @@ const first = (name) => name.split(" ")[0];
     // Frozen: said over the block, and no part of it has an arrow.
     for (const id of [L.outlast, L.lineup]) {
       await gameSettings(id);
-      check((await page.locator('[data-freeze="on"]').count()) === 1 && (await page.locator("[data-game-settings] [data-cell]:not([data-fixed]):not([data-cell=points])").count()) === 0, `frozen: ${id === L.outlast ? "Couch Cup" : "Lineup League"} says so, and nothing in it opens to change`);
+      check((await page.locator("[data-frozen]").count()) === 1 && (await page.locator("[data-game-settings] [data-cell]:not([data-fixed]):not([data-cell=points])").count()) === 0, `frozen: ${id === L.outlast ? "Couch Cup" : "Lineup League"} says so, and nothing in it opens to change`);
     }
     check((await board("alex").save(L.lineup, { activeSlots: 3 })).status === 409, "a settings change is refused (409)");
     check((await bs("alex", "rules", "POST", { action: "ours" })).status === 409, "and Make it ours (409)");
@@ -454,11 +450,13 @@ const first = (name) => name.split(" ")[0];
     await page.locator(`[data-undo="${ptsBatch}"]`).click();
     check(/Frozen for the season/.test(await toasted(/Frozen/)) && (await page.locator("[role=status] [data-toast]").getAttribute("data-toast")) === "quiet", "on the page: its Undo says why, in the quiet toast");
     await shot("history-locked-undo");
-    // Off from another game's settings: the switch over its block is every game's at once.
+    // Off again: another game's page says it's frozen, and goes to the switch.
     await gameSettings(L.pool);
-    await page.locator('button[data-freeze="on"]').click();
+    await page.locator("button[data-frozen]").click();
+    await freeze.waitFor({ timeout: 45000 });
+    await freeze.click();
     const openToast = await toasted(/Open again/);
-    check(/Open again: all 3 of your games here/.test(openToast), "off again, from Pool Party's page", openToast);
+    check(/Open again: all 3 of your games here/.test(openToast), "off again, from the switch Pool Party's page goes to", openToast);
     check((await Promise.all(["outlast", "lineup", "pool"].map(state))).every((x) => !x.settings.lockedDown), "every game off lock down");
     await toastUndo();
     await page.waitForTimeout(1500);

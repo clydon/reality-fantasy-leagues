@@ -357,7 +357,7 @@ export function CountList({ c, bar }: { c: Change; bar: (m: Placed) => ReactNode
 /** Save and Cancel, along the bottom once something's different: the page's one yellow. What it would do is said here too, unless it's up on
  *  the page already, and a tap has everybody's. */
 export function SaveBar({ show, g, d, c, answer, said, onName }: { show: ShowData; g: GameView; d: ScoringRead; c: Change; answer: Answer; said: boolean; onName: () => void }) {
-  const save = useSave(g, d, c);
+  const save = useSave(show, g, d, c);
   const [all, setAll] = useState(false);
   if (!c.dirty) return null;
   const { effect, waiting, failed } = answer;
@@ -401,9 +401,9 @@ export function SaveBar({ show, g, d, c, answer, said, onName }: { show: ShowDat
     </div>
   );
 }
-function useSave(g: GameView, d: ScoringRead, c: Change) {
+function useSave(show: ShowData, g: GameView, d: ScoringRead, c: Change) {
   const after = useAfterResults();
-  return (keep: { name?: string; into?: string } = {}) => savePoints(g.leagueId, c.draft, { keep, told: told(g), counted: !!d.through, after, landed: () => c.drop(true) });
+  return (keep: { name?: string; into?: string } = {}) => savePoints(g.leagueId, c.draft, { keep, told: told(g), counted: !!d.through, part: show.words.episode, after, landed: () => c.drop(true) });
 }
 
 // ---------- which points to use ----------
@@ -543,7 +543,7 @@ export function NameSheet({ show, g, d, c, open, onClose }: { show: ShowData; g:
   const mine = c.from ? (sets.data?.saved.find((s) => s.id === c.from!.id && s.mine) ?? null) : null;
   const [name, setName] = useState("");
   const [as, setAs] = useState<"same" | "new">("same");
-  const save = useSave(g, d, c);
+  const save = useSave(show, g, d, c);
   const into = mine && as === "same" ? mine : null;
   const showName = (show.header?.show.name ?? "").replace(/^The /, "");
   return (

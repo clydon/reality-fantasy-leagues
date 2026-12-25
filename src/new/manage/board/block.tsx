@@ -161,7 +161,8 @@ const Asks = ({ d, fixed }: { d: Of<"asks">; fixed: boolean }) => (
         </span>
       ))}
     </div>
-    {d.bank ? d.more > 0 && <div className="mt-1.5 text-detail font-semibold text-muted-foreground">and {d.more} more</div> : <div className="mt-2"><Lead n={d.n} fixed={fixed}>{d.lead}</Lead></div>}
+    {d.more > 0 && <div data-more={d.more} className="mt-1.5 text-detail font-semibold text-muted-foreground">and {d.more} more</div>}
+    {!d.bank && <div className="mt-2"><Lead n={d.n} fixed={fixed}>{d.lead}</Lead></div>}
   </div>
 );
 const Side = ({ t, mine, n }: { t: BoardTeam | null; mine: boolean; n: number | null }) => (
@@ -536,7 +537,7 @@ export function Small({ d }: { d: Draw }) {
       return <span className="flex gap-1">{[a, b, c].map((f, i) => <Fragment key={i}>{face(f, 24, 32)}</Fragment>)}</span>;
     case "pair":
       // Who goes with whom is the show's to say, never a picture's.
-      return <span className="flex gap-px">{face(null, 28, 38)}{face(null, 28, 38)}</span>;
+      return <span className="flex gap-px">{Array.from({ length: d.of }, (_, i) => <Cast key={i} face={null} w={28} h={38} />)}</span>;
     case "keep":
       return <Num size={36}>{d.n}</Num>;
     default:

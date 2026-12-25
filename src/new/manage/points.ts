@@ -31,7 +31,7 @@ export function usePoints(g: GameBoard | undefined, { after, onOwn }: { after: (
   const shut = () => {
     if (!tried || tried.going) return;
     setTried({ ...tried, going: true });
-    void savePoints(g.id, { set: tried.key, points: {} }, { told: g.people.some((p) => !p.you && !p.bot), counted: g.is === "on", after, landed: () => setTried(null) }).catch((e: unknown) => {
+    void savePoints(g.id, { set: tried.key, points: {} }, { told: g.people.some((p) => !p.you && !p.bot), counted: g.is === "on", part: g.season.part, after, landed: () => setTried(null) }).catch((e: unknown) => {
       setTried(null);
       toast.quiet(`Didn’t save: ${failWords(e)}`);
     });

@@ -4,10 +4,11 @@ import { KeyRound } from "lucide-react";
 import { type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChangesPage } from "../backstage/changes";
+import { FreezeRow } from "../backstage/freeze";
 import { SettingsList } from "../backstage/game-settings";
 import { ResultsPage } from "../backstage/results";
 import { RulesPage } from "../backstage/rules";
-import { PutAway } from "../backstage/settings";
+import { PutAway, useAfter } from "../backstage/settings";
 import { useBackstage, useGameSettings } from "../data";
 import { useNav } from "../nav";
 import { JobRow, RUNNER_JOBS } from "../manage/jobs";
@@ -110,9 +111,12 @@ function GamesYouRun({ seasonId, show }: { seasonId: string; show: ShowData }) {
   const bs = useBackstage(seasonId, couchId, null, { enabled: show.runs.length > 0 });
   const data = useGameSettings(seasonId, couchId);
   const one = useGameSettingsPage();
+  const after = useAfter();
   // (A week of replacements about to close is on its game's own row, with who still has to: said over the list too, it was said twice.)
   const jobs = (bs.data?.needs ?? []).filter((n) => RUNNER_JOBS.has(n.id) && n.waivers?.kind !== "closing");
   if (!data.data || !couchId) return <div aria-busy className="mx-4 mt-5 h-64 animate-pulse rounded-[6px] bg-card motion-reduce:animate-none" />;
+  const sport = !!show.header?.sportsLeague;
+  const freezes = data.data.games.filter((g) => g.commissioner).length;
   return (
     <div data-games-you-run className="flex flex-col gap-3.5 px-4 pb-12 pt-5">
       {jobs.length > 0 && (
@@ -125,6 +129,8 @@ function GamesYouRun({ seasonId, show }: { seasonId: string; show: ShowData }) {
         </Rows>
       )}
       <SettingsList seasonId={seasonId} couchId={couchId} games={data.data.games} show={show} needs={new Set(jobs.flatMap((n) => n.leagueId ?? []))} onOpen={(id) => one.showWith({ game: id, from: "games" })} />
+      {/* (A show's is with the season's rules: backstage/rules.tsx.) */}
+      {sport && freezes > 0 && <FreezeRow seasonId={seasonId} couchId={couchId} n={freezes} frozen={data.data.games.some((g) => g.commissioner && g.frozen)} after={after} />}
       <PutAway seasonId={seasonId} couchId={couchId} />
       <GameSettingsPage seasonId={seasonId} show={show} />
     </div>

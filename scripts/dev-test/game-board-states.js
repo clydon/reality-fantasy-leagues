@@ -38,7 +38,7 @@ async function main() {
   let bad = 0;
   /** One state in a browser of its own, so nothing of the last one's is left in it. */
   const look = async (name, fn) => {
-    if (only.length && !only.includes(name)) return;
+    if (only.length && !only.some((x) => name === x || name.endsWith(`-${x}`))) return;
     const { page, close } = await open({ user: "zt_nd_alex", pass: PASS, width: W, height: H });
     page.on("pageerror", (e) => (bad++, console.log(`  FAIL ${name} threw: ${String(e.message ?? e).slice(0, 200)}`)));
     try {
@@ -56,14 +56,20 @@ async function main() {
     }
   };
   const up = (page) => S.open(page, { BASE, ...g });
+  // Where the season's freeze is.
+  const rules = async (page) => {
+    await page.goto(`${BASE}/show/${g.seasonId}/backstage/rules`, { waitUntil: "load", timeout: 90000 });
+    await page.locator('[data-rows="freeze"]').waitFor({ timeout: 45000 });
+  };
   const mine = "**/backstage/game?**";
   const only_ = (method, then) => (r) => (r.request().method() === method ? then(r) : r.fallback());
   const no = (r) => r.fulfill({ status: 500, contentType: "application/json", body: "{}" });
   try {
     if (!only.length || only.includes("frozen")) {
       const cold = ok(await board.freeze(true), "freeze");
-      await look("frozen", up).finally(() => board.undo(cold.batch));
+      await look("frozen", up).then(() => look("rules-frozen", rules)).finally(() => board.undo(cold.batch));
     }
+    await look("rules", rules);
     if (!only.length || only.includes("asked")) {
       const ask = ok(await board.save(g.leagueId, { joinMode: "ask" }), "ask first");
       const on = `/api/couches/${world.couchId}/games/${g.leagueId}`;

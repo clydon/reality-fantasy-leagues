@@ -284,6 +284,26 @@ test("Advanced says what's been changed, and what can't be", () => {
   assert.deepEqual([hours({ "waivers.hours": league.extras.waivers.hours }).changed, hours({ "waivers.hours": 48 }).changed], [false, league.extras.waivers.hours !== 48]);
 });
 
+test("a place for a group on every team is a pair's only where the show's had pairs, and a pair's own rows are in Advanced only then", () => {
+  const s = C.applyChange(base("fantasy").spec, "slots", pg);
+  const at = (pairs, words = { part: "episode", parts: "episodes", group: "tribe", slot: pairs ? "pair" : "tribe" }) => {
+    const cells = cellsOf(s, SHOW, { ...facts, pairs });
+    return { cell: cells.find((c) => c.id === "slots"), groups: advancedOf(C, { spec: s, run: { pace: "live", lock: null, hidden: null }, open: { "*": true }, pg, cells, words }).map((g) => g.name) };
+  };
+  const [pairs, tribes] = [at(true), at(false)];
+  assert.deepEqual([pairs.cell.name, pairs.cell.draw.of, pairs.groups.includes("Pairs")], ["Plus a pair", 2, true]);
+  assert.deepEqual([tribes.cell.name, tribes.cell.draw.of, tribes.groups.some((g) => /pair|tribe/i.test(g))], ["Plus a tribe", 3, false]);
+});
+
+test("a list of questions with more in it than there's room for says how many more, a bank's and any other", () => {
+  const q = (id) => ({ id, ask: `Who ${id}?`, answer: "person", points: 2, asked: "each" });
+  for (const [n, more] of [[3, 0], [4, 1], [7, 4]]) {
+    const s = { ...C.baseSpec(C.baseById("sheet"), { from: 1, to: null }, pg), ask: Array.from({ length: n }, (_, i) => q(`q${i}`)) };
+    const d = cellsOf(s, SHOW, facts).find((c) => c.id === "asks").draw;
+    assert.deepEqual([d.asks.length, d.more, d.n], [3, more, n]);
+  }
+});
+
 test("a show's points: the few on the block, the six in its sheet, and the same six on another scoring", () => {
   const of = (id, v, show = v) => ({ id, v, n: String(v), says: id, show });
   const p = { things: [of("win", 4), of("idol", 2), of("reward", 1.5), of("found", 1), of("final", 1), of("out", -3), of("vote", -1)], all: 23, name: "Default", set: "show" };

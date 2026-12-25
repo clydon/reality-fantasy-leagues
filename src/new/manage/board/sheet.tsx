@@ -8,7 +8,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import * as C from "@/lib/game/start-gallery/index.js";
 import { cellsOf, mostOf, type BoardFacts, type BoardSeason, type CellId } from "@/lib/game/game-board";
-import { leverKey, leversOf, OPENS, pictured, TAKES_OUT, valueOf, type LeverOf } from "@/lib/game/game-levers";
+import { inWords, leverKey, leversOf, OPENS, pictured, TAKES_OUT, valueOf, type LeverOf } from "@/lib/game/game-levers";
 import { heldTo, isOpen, tapped, type BoardState, type Open, type Tap } from "@/lib/game/game-taps";
 import { whyOf, whyPart } from "@/lib/game/game-why";
 import { Sheet } from "../../ui/sheet";
@@ -55,7 +55,7 @@ export function PartSheet({ onClose, at = null, asked = false, ...p }: PartProps
   // Whether anything's been written of what's in it.
   const some = useMemo(() => !!whyPart(p.id, { spec, run, facts: p.facts, words }) || leversOf(C, p.id, spec, C.pageFacts(p.page, {})).some((x) => whyOf(leverKey(x), x.c.value ?? x.c.def, words, spec)), [p.id, spec, run, p.facts, p.page, words]);
   const score = p.b.spec.score ?? {};
-  const title = one === "add" ? "Another question" : one !== null ? "This question" : p.id === "asks" && score.bank ? "The chips" : p.id === "points" && Array.isArray(score.categories) ? "The stats" : p.id === "points" && p.facts.points && ["moments", "stats"].includes(score.by) ? "Fantasy points" : OPENS[p.id].title;
+  const title = one === "add" ? "Another question" : one !== null ? "This question" : p.id === "asks" && score.bank ? "The chips" : p.id === "points" && Array.isArray(score.categories) ? "The stats" : p.id === "points" && p.facts.points && ["moments", "stats"].includes(score.by) ? "Fantasy points" : inWords(OPENS[p.id].title, words);
   return (
     <Sheet open done onOpenChange={(o) => !o && onClose()} title={title} subtitle={p.sub} back={one !== null ? { label: "Back", onClick: () => setOne(null) } : undefined} ask={some && one === null ? <Ask about={title} on={help} onClick={() => setHelp(!help)} /> : undefined}>
       <PartBody {...p} one={one} onOne={setOne} onClose={onClose} help={help} />

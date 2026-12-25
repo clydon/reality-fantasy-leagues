@@ -5,7 +5,7 @@
 //     one "Saved" once the sheet's shut, its Undo; put back where it was, no "Saved". A tap twice is one save. Didn't save: the number goes back and the sheet says so, and it's kept once
 //     it can be. When it's due, how long, who's out, who can come in: each opened, set and undone. Fewer play and back: nobody's lineup has moved. A named scoring tried, saved at Done and
 //     undone. The question mark: what the choice it's on does, and it changes with it. Advanced: shut, opened, a switch that saves by itself. The links that used to open one of the old
-//     page's lines open its part. The name, by the pencil beside it; frozen and not; somebody's role, and the ways out; the week of replacements. riley, who helps: the lock and nothing else. jordan, who plays: no arrows, no jobs, her way out. (Somebody
+//     page's lines open its part. The name, by the pencil beside it; frozen and not, from This season's rules; somebody's role, and the ways out; the week of replacements. riley, who helps: the lock and nothing else. jordan, who plays: no arrows, no jobs, her way out. (Somebody
 //     who only watches is game-board-shots.js's, on a couch with one: --who=casey.)
 //   short-games-fixture.js's busy season: the finished games folded on the list, put away in one tap, and the toast's Undo bringing them all back.
 //   Nothing wider than the screen; no page errors.
@@ -120,14 +120,17 @@ async function page(pool) {
     check((await S.done(p)) === "Saved" && /Out is out/.test(await words(S.cell(p, "out"))), "somebody's out: out is out", await words(S.cell(p, "out")));
     await S.undo(p);
 
-    // A named scoring: tried in the sheet, saved at Done by the Scoring page's own save.
+    // A named scoring: tried in the sheet, saved at Done by the Scoring page's own save. It counts every episode again, and says so where the others say from when, and with its Undo.
     const points = () => words(S.cell(p, "points"));
     const was = await points();
     await S.part(p, "points");
+    check(/Counts every episode again/.test(await words(p.locator("[role=dialog]").last())), "the points' sheet says it counts every episode again", (await words(p.locator("[role=dialog]").last())).slice(0, 80));
     await p.locator('[data-point-sets] [data-set="nominus"]').click();
     check(await until(async () => /No negatives/.test(await points()), 2000) && (await setting(L.lineup, "pointsSet"))?.key !== "nominus", "no negatives, tried: the block says it, and nothing's saved yet", await points());
     await p.locator("[data-sheet-done]").last().click();
     check(await until(async () => (await setting(L.lineup, "pointsSet")) != null, 15000), "saved at Done", JSON.stringify(await setting(L.lineup, "pointsSet")));
+    await S.saved(p);
+    check(/Saved\. Counts every episode again/.test(await words(S.saysSaved(p).last())), "and says it again with its Undo", await words(S.saysSaved(p).last()));
     await S.undo(p, /back|Undone/i);
     check(await until(async () => (await points()) === was, 10000), "and its Undo", await points());
 
@@ -188,15 +191,28 @@ async function page(pool) {
     await S.undo(p, "Back to Lineup League");
     check((await pool.query("SELECT name FROM leagues WHERE id = $1", [L.lineup])).rows[0].name === "Lineup League", "and back");
 
-    // Frozen: nothing changes till it's not.
-    await p.locator('[data-quiet] [data-row="freeze"]').click();
-    await p.locator('[data-freeze="on"]').waitFor({ timeout: 15000 });
-    check((await arrows(p)).length === 0 && (await state(L.pool)).settings.lockedDown !== undefined ? true : (await arrows(p)).length === 0, "frozen: no arrows");
+    // Frozen: every game at once, from This season's rules and never from one game's page, which says that it is and goes there. Nothing changes till it's not.
+    const freeze = p.locator('[data-rows="freeze"] [data-row="freeze"]');
+    const all = async () => (await Promise.all([L.lineup, L.outlast, L.pool].map((id) => setting(id, "lockedDown")))).map(Boolean).join();
+    check((await p.locator('[data-game-settings] [data-row="freeze"]').count()) === 0, "freezing the season isn't on one game's page");
+    await p.locator('[data-quiet] [data-row="rulebook"]').click();
+    await freeze.waitFor({ timeout: 45000 });
+    check((await freeze.getAttribute("aria-checked")) === "false" && /Freeze for the season All 3 of your games here/.test(await words(freeze)), "it's with the season's rules, and says how many games", await words(freeze));
+    await freeze.click();
+    check((await until(async () => (await freeze.getAttribute("aria-checked")) === "true", 20000)) && (await all()) === "true,true,true", "frozen: all three", await all());
+    check(!(await wide(p)), "the rules page fits the screen");
+    await S.open(p, { BASE, seasonId, leagueId: L.lineup });
+    check((await arrows(p)).length === 0 && (await p.locator("[data-frozen]").count()) === 1, "its page says so over the block, and has no arrows");
     await S.part(p, "team");
     check((await p.locator("[data-board-sheet] [data-step], [data-board-sheet] [data-pick]").count()) === 0 && (await p.locator("[data-board-sheet] [data-already]").count()) === 1, "and nothing in a sheet to tap, only how it's set");
     await S.done(p, { saves: false });
-    await p.locator('button[data-freeze="on"]').click();
-    check(await until(async () => (await p.locator('[data-freeze="on"]').count()) === 0 && (await arrows(p)).length === 5), "open again");
+    await p.locator("button[data-frozen]").click();
+    await freeze.waitFor({ timeout: 45000 });
+    check((await freeze.getAttribute("aria-checked")) === "true", "tapped, it goes to the switch");
+    await freeze.click();
+    check((await until(async () => (await freeze.getAttribute("aria-checked")) === "false", 20000)) && (await all()) === "false,false,false", "and off again, all three", await all());
+    await S.open(p, { BASE, seasonId, leagueId: L.lineup });
+    check((await p.locator("[data-frozen]").count()) === 0 && (await arrows(p)).length === 5, "open again");
 
     // What somebody does in it, and out.
     const riley = await S.person(p, "riley");
@@ -228,11 +244,10 @@ async function page(pool) {
     }
   });
 
-  // A week of replacements, on the draft where a castaway is one team's.
+  // A week of replacements, on the draft where a castaway is one team's. What's due in it is Tonight's and the game's own page's to say, never this one's.
   await as("alex", "somebody's out", async (p, BASE) => {
     await S.open(p, { BASE, seasonId, leagueId: L.outlast });
-    const row = p.locator("[data-job=week]");
-    check(/to replace/.test(await words(row)), "whoever still has somebody to replace, over the block", await words(row));
+    check((await p.locator("[data-game-settings] [data-job]").count()) === 0 && !/to replace/.test(await words(p.locator("[data-game-settings]"))), "nothing over the block says what's due");
     await S.part(p, "out");
     await p.locator('[data-board-sheet="out"] [data-row="week"]').click();
     await p.locator("[data-waiver-week]").waitFor({ timeout: 20000 });
@@ -253,7 +268,10 @@ async function page(pool) {
     await S.pick(p, "lock", "locked");
     check((await S.done(p)) === "Saved" && (await state(L.lineup)).episodes.some((e) => e.lineupsLocked && !e.scoringEvents?.length), "shut now, by whoever helps");
     await S.undo(p);
-    check((await p.locator('[data-rename-open], [data-quiet] [data-row="freeze"]').count()) === 0, "its name and freezing it aren't hers");
+    check((await p.locator("[data-rename-open]").count()) === 0, "its name isn't hers");
+    await p.locator('[data-quiet] [data-row="rulebook"]').click();
+    await p.locator("[data-rulebook]").waitFor({ timeout: 45000 });
+    check((await p.locator('[data-row="freeze"]').count()) === 0, "nor is freezing the season");
   });
 
   await as("jordan", "who plays", async (p, BASE) => {

@@ -19,12 +19,14 @@ export interface LeverWords {
   parts: string;
   /** "tribe". */
   group?: string | null;
+  /** What a group's place on a team holds: "pair" (game-board.ts slotSays). */
+  slot?: string | null;
 }
 const cap = (w: string) => (w ? w[0].toUpperCase() + w.slice(1) : w);
-/** `{part}`, `{Parts}`, `{group}` in a name, as this show says them. */
+/** `{part}`, `{Parts}`, `{group}`, `{slot}` in a name, as this show says them. */
 export const inWords = (t: string, w: LeverWords): string =>
   t.replace(/\{(\w+)\}/g, (_, k: string) => {
-    const said = { part: w.part, parts: w.parts, group: (w.group ?? "group").toLowerCase() }[k.toLowerCase()] ?? k;
+    const said = { part: w.part, parts: w.parts, group: (w.group ?? "group").toLowerCase(), slot: w.slot ?? "pair" }[k.toLowerCase()] ?? k;
     return /^[A-Z]/.test(k) ? cap(said) : said;
   });
 
@@ -42,7 +44,7 @@ export const SAY: Record<string, [string, Record<string, string>?]> = {
   "pot.pot": ["The pot"], "parlay.times": ["It pays"], "ticket.min": ["At least"], "ticket.max": ["At most"],
   "size.each": ["On your team"], "size.plays": ["Who scores", { start: "You choose", best: "Your best", all: "Everyone" }], "size.n": ["Play"], "draft.own": ["Whose they are", { shared: "Anyone’s", exclusive: "Yours alone" }], "draft.order": ["The draft", { snake: "Take turns", blind: "In secret", draw: "From a hat", auction: "Bids" }], "draft.budget": ["To bid"], "draft.short": ["Not enough bids", { fill: "Fill it", short: "Left short" }],
   "cap.total": ["To spend"], "cap.gone": ["Somebody out", { zero: "Costs nothing", last: "Still costs" }], "market.left": ["Left over", { cash: "Keep it", lost: "It’s gone", bids: "For bids" }], "market.fee": ["A trade costs"], "spread.of": ["One from each", { group: "{Group}", gender: "Men, women" }],
-  "slots.slots": ["Pairs"], "slots.own": ["Whose they are", { shared: "Anyone’s", exclusive: "Yours alone" }], "slots.fallback": ["Not sure who", { void: "Doesn’t count", "carry-on": "Follow them", "next-stage": "Next stage" }], "slots.points": ["Their points", { mean: "Average", sum: "Added up" }],
+  "slots.slots": ["{Slot}s"], "slots.own": ["Whose they are", { shared: "Anyone’s", exclusive: "Yours alone" }], "slots.fallback": ["Not sure who", { void: "Doesn’t count", "carry-on": "Follow them", "next-stage": "Next stage" }], "slots.points": ["Their points", { mean: "Average", sum: "Added up" }],
   "keepers.each": ["Keep"], "keepers.cost": ["It costs", { place: "A place", round: "Early pick", price: "Their price" }], "keepers.fallback": ["Nobody named", { best: "Your best", none: "Nobody" }], "replacements.replace": ["What happens", { always: "Pick new", whenShort: "When short", windows: "At set times", never: "Out is out" }], "replacements.own": ["Choose from", { exclusive: "Who’s free", shared: "Anyone in" }], "replacements.first": ["Who chooses first", { leastPoints: "Whoever’s behind", mostPoints: "Whoever’s ahead", rolling: "Take turns" }], "pool.where": ["Choose from", { stillIn: "Everyone in", props: "One kind", teams: "One team", positions: "One position", group: "One {group}" }],
   "pickmeans.means": ["Right when", { staysIn: "They stay", scores: "They score", points: "Their points" }], "pickmeans.each": ["Picks"], "pickmeans.ways": ["Which way out"], "repeat.repeat": ["Same one again", { cycle: "Not till all", never: "Never", any: "Any time" }], "repeat.fallback": ["Nobody left", { miss: "A miss", skip: "Sit out" }], "second.fallback": ["Only one goes", { void: "Doesn’t count", counts: "Counts too" }],
   "card.from": ["Who asks", { moments: "In turn", bot: "Our bot" }], "card.each": ["Questions"], "card.fallback": ["Not ready", { spec: "Next ones", void: "None" }], "what.by": ["Points for", { moments: "What they do", place: "Lasting longest" }], "only.hits": ["Each counts", { every: "Every time", pick: "Once each", objective: "Once for you" }], "captain.times": ["Captain"], "times.when": ["Points double", { finale: "Finale", episode: "One {part}", from: "From then on", phase: "New stage" }], "times.x": ["Worth"],
@@ -88,7 +90,7 @@ export const OPENS: Record<CellId | "people", { title: string; changes: string[]
   handicap: { title: "Head start", changes: ["handicap"] },
   twist: { title: "The twist", changes: ["toptwist"] },
   spread: { title: "One from each", changes: ["spread"] },
-  slots: { title: "Pairs", changes: ["slots"] },
+  slots: { title: "{Slot}s", changes: ["slots"] },
   keepers: { title: "Keepers", changes: ["keepers"] },
   people: { title: "Who’s in", changes: ["join", "teams", "share", "handicap", "bot", "solo"] },
 };
@@ -208,13 +210,15 @@ export function advancedOf(cat: C, { spec: s, run, open, pg, cells, words, phase
   const groups = new Map<string, AdvancedRow[]>();
   const seen = new Set<string>();
   const put = (name: string, row: AdvancedRow) => (seen.add(row.key), groups.set(name, [...(groups.get(name) ?? []), row]));
-  for (const part of [...cells.map((c) => c.id), "people" as const])
+  // (A pair's own rows are for a season that's had pairs, whatever its rulebook has room for: most have tribes, and those have nothing to settle.)
+  const parts = cells.filter((c) => c.draw.as !== "pair" || c.draw.of === 2).map((c) => c.id);
+  for (const part of [...parts, "people" as const])
     for (const x of leversOf(cat, part, s, pg, true)) {
       const key = leverKey(x);
       const value = valueOf(x, words);
       if (seen.has(key) || !value) continue;
       const can = isOpen(open, key);
-      put(part === "win" ? winOf(s).name : OPENS[part].title, { key, name: sayOf(x.change, x.c, words, s), value, can, changed: can && JSON.stringify(x.c.value ?? x.c.def ?? null) !== JSON.stringify(usual[key] ?? x.c.def ?? null), lever: x });
+      put(part === "win" ? winOf(s).name : inWords(OPENS[part].title, words), { key, name: sayOf(x.change, x.c, words, s), value, can, changed: can && JSON.stringify(x.c.value ?? x.c.def ?? null) !== JSON.stringify(usual[key] ?? x.c.def ?? null), lever: x });
     }
   // When: where it starts, till it has, and whether lineups are kept back.
   if (cells.some((c) => c.id === "season") && !Array.isArray(s.stages) && !s.part) {

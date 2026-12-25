@@ -53,6 +53,8 @@ export interface BoardFacts {
   games?: number | null;
   /** What the show calls one of its groups ("tribe"). */
   group?: string | null;
+  /** Of a game with a place for one of them on every team: whether the show has put its people in pairs, as far as whoever's looking has seen. Else it's a tribe's place, or a team's. */
+  pairs?: boolean | null;
 }
 /** One thing that scores: its number, as it's written too ("+3½"), and in a word or two. */
 export interface BoardWorth {
@@ -209,7 +211,7 @@ export type Draw =
   | { as: "start"; points: number }
   | { as: "twist" }
   | { as: "spread" }
-  | { as: "pair"; n: number }
+  | { as: "pair"; n: number; /** How many it's drawn as: two, or a few. */ of: 2 | 3 }
   | { as: "keep"; n: number };
 export interface Beside {
   n: number;
@@ -412,7 +414,10 @@ function outCell(s: Spec, se: BoardSeason, f: BoardFacts): Cell | null {
   return swaps > 0 ? cell(`${swaps} ${swaps === 1 ? "swap" : "swaps"} each ${se.part}`, "swap") : cell("Out is out", "none");
 }
 /** A group's word as one of them is said: "One a tribe". */
-const spreadSays = (s: Spec, f: BoardFacts) => (s.get.across.of === "gender" ? "Men and women" : `One a ${(f.group ?? "group").toLowerCase().split(" ").pop()}`);
+const groupSays = (f: BoardFacts): string => (f.group ?? "group").toLowerCase().split(" ").pop()!;
+const spreadSays = (s: Spec, f: BoardFacts) => (s.get.across.of === "gender" ? "Men and women" : `One a ${groupSays(f)}`);
+/** What a group's place on a team holds, in a season's own word: "pair", or its "tribe" where it's never had pairs. */
+export const slotSays = (f: BoardFacts): string => (f.pairs === false ? groupSays(f) : "pair");
 
 /** What makes this game itself: straight after how it's won and when it's due. */
 const OWN: readonly CellId[] = ["roles", "lives", "buyback", "cap", "bounty", "captain", "twist", "odds", "asks"];
@@ -454,7 +459,7 @@ export function cellsOf(s: Spec, se: BoardSeason, f: BoardFacts = {}): Cell[] {
     const way = (s.get.order ?? "snake") as keyof typeof WAYS;
     put("way", WAYS[way] ?? WAYS.snake, { as: "way", way: way in WAYS ? way : "snake" });
     if (has(s.get.across)) put("spread", spreadSays(s, f), { as: "spread" });
-    if (has(s.get.groups)) put("slots", s.get.groups.slots > 1 ? `Plus ${s.get.groups.slots} pairs` : "Plus a pair", { as: "pair", n: s.get.groups.slots ?? 1 });
+    if (has(s.get.groups)) put("slots", s.get.groups.slots > 1 ? `Plus ${s.get.groups.slots} ${slotSays(f)}s` : `Plus a ${slotSays(f)}`, { as: "pair", n: s.get.groups.slots ?? 1, of: f.pairs === false ? 3 : 2 });
     if (has(s.get.keep)) put("keepers", `Keep ${s.get.keep.each}`, { as: "keep", n: s.get.keep.each });
   }
   if (kind === "pick" && !once(s)) {

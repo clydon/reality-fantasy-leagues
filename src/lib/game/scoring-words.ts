@@ -50,6 +50,9 @@ export function ordered<T extends { points: number; did: [number, string[]][] }>
 /** "1st", "2nd", "11th". */
 export const nth = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
 const things = (n: number) => (n === 1 ? "1 thing" : `${n} things`);
+/** What a change of points does that no other setting of a game does, said where the others say "From Episode 8", and with its Undo. */
+export const countsAgain = (part: string) => `Counts every ${part.toLowerCase()} again`;
+
 /** What a change was, in Recent changes. */
 export function savedLine(o: { set: SetSaid; things: number; scored: boolean }): string {
   const s = o.set;

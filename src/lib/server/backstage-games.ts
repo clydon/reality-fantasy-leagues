@@ -529,6 +529,8 @@ export interface GameSettings {
   waivers: boolean;
   /** It has a team to draft, and hasn't. */
   toDraft: boolean;
+  /** Frozen for the season. */
+  frozen: boolean;
 }
 
 export async function gameSettings(scope: BackstageScope): Promise<{ games: GameSettings[] }> {
@@ -552,6 +554,7 @@ export async function gameSettings(scope: BackstageScope): Promise<{ games: Game
         missing: missing && { kind: missing.kind, n: missing.people.length, of: missing.of },
         waivers: StateLogic.WaiverLogic.supported(s),
         toDraft: !!type.hasRoster && !type.hasActiveRoster && !StateLogic.DraftLogic.isStarted(s),
+        frozen: StateLogic.GhostLogic.lockedDown(s),
       };
     }),
   };
@@ -563,7 +566,7 @@ export async function gameSettings(scope: BackstageScope): Promise<{ games: Game
  */
 export async function lockDownWrite(scope: BackstageScope, on: unknown): Promise<{ batch: string | null; games: number }> {
   if (typeof on !== "boolean") throw new HttpError(400, "lockDown must be true or false");
-  const mine = scope.games.filter((g) => g.yourRole === "commissioner" || isSuperAdminUser(scope.user));
+  const mine = ownedBy(scope);
   if (!mine.length) throw new HttpError(403, "Only a Commissioner changes this");
   const batch = crypto.randomUUID();
   let changed = 0;
@@ -581,6 +584,9 @@ export async function lockDownWrite(scope: BackstageScope, on: unknown): Promise
   }
   return { batch: changed ? batch : null, games: changed };
 }
+
+/** The games here that are theirs to freeze: every one they run. */
+const ownedBy = (scope: BackstageScope) => scope.games.filter((g) => g.yourRole === "commissioner" || isSuperAdminUser(scope.user));
 
 /** Whether any of these games is locked down: Make it ours and the couch's rules are frozen while one is. */
 export async function anyLockedDown(leagueIds: string[]): Promise<boolean> {
@@ -612,6 +618,8 @@ export interface ScoringRules {
   ours: OurRules;
   /** A game here is locked down (step 15 part 4): the rules are frozen for the season, nothing on this page changes. */
   frozen: boolean;
+  /** How many games here Freeze for the season would freeze: every one they run. 0: it isn't theirs to. */
+  freezes: number;
 }
 
 export async function scoringRules(scope: BackstageScope): Promise<ScoringRules> {
@@ -655,6 +663,7 @@ export async function scoringRules(scope: BackstageScope): Promise<ScoringRules>
     games,
     ours: await ourRules(scope),
     frozen: loaded.some((l) => StateLogic.GhostLogic.lockedDown(l.state)),
+    freezes: ownedBy(scope).length,
   };
 }
 

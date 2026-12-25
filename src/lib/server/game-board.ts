@@ -9,6 +9,7 @@ import { MAX_STARTERS, type SpecContext } from "@/lib/game/game-spec/index.js";
 import { isOpen, lastOfEach, outWay, tapOn, type BoardRun, type BoardState, type Edge, type Open, type Tap } from "@/lib/game/game-taps";
 import type { Pack } from "@/lib/game/game-words/index.js";
 import type { GameView } from "@/lib/game/game-view";
+import { arePairs } from "@/lib/game/pairs";
 import { settingsSaid } from "@/lib/game/settings-said";
 import { epName, showWords } from "@/lib/game/show-words";
 import { startOf } from "@/lib/game/spans";
@@ -23,7 +24,7 @@ import { regularEnd } from "./air-times";
 import { keepsAnswers } from "./answer-points";
 import { contextOf, leagueBook } from "./answers";
 import { isSuperAdminUser, isUuid, type SessionUser } from "./auth-helpers";
-import { draftNeed, inviteNeed, neverLeftNeed, requestNeed, waiverNeed, type Need } from "./backstage";
+import { requestNeed, type Need } from "./backstage";
 import { missingOf, momentsOf, runBatches, waiverAdmin, type MissingMoves, type NewMoments, type WaiverAdminGame } from "./backstage-games";
 import { recordChange, settingsDiff, type ChangeUndo, type EpisodeLockUndo } from "./change-log";
 import { gameBots } from "./computer-players";
@@ -33,7 +34,7 @@ import { HttpError, pool, withLeagueLock } from "./db";
 import { settingsBack, settle, stands, type KeptUndo } from "./game-kept";
 import { pointsGlance } from "./game-points";
 import { applyLock, applyOut, applyPace, applySettings, applyWaiver, FROZEN, hasLineup, hoursNow, lockOf, joinSet, placed, questionsBack, setLockFlags, setQuestions, sheetQuestions, spanOf, type GameSpan, type SetWith } from "./game-set";
-import { EVERYTHING, seenThrough } from "./guard";
+import { EVERYTHING } from "./guard";
 import { leagueStates } from "./league-states";
 import { voteTallies } from "./moment-votes";
 import { PERSON_NAME_SQL } from "./person-name";
@@ -85,7 +86,8 @@ export interface GameBoard extends BoardState {
   changed: { who: { userId: string; name: string } | null; at: string } | null;
 
   // ---- for whoever runs it, or helps ----
-  jobs: Need[];
+  /** Whoever's asking to come in. (What else is due is said where it's done: Tonight, the game's own page and Games you run.) */
+  asking: Need[];
   /** Who hasn't set theirs for the one that's next, and who each could put in. `says`: that one ("Episode 8"). */
   due: (MissingMoves & { says: string }) | null;
   /** Its waivers' week: the ones open now, who's in, the last run. */
@@ -93,8 +95,6 @@ export interface GameBoard extends BoardState {
   moments: NewMoments | null;
   /** Its bots: whether they stay (its draft's open), and whether each has a team to take with it. */
   bots: { stay: boolean; team: boolean } | null;
-  /** The games on this show they run, by name: freezing one freezes them all. */
-  alike: string[];
 }
 
 const NOT_HERE = "That game isn’t here";
@@ -224,6 +224,7 @@ export async function gameBoard(user: SessionUser, seasonId: string, couchId: st
       waivers: sport && waits ? waiverDay(view, schedule?.airTz) : null,
       games: week?.games ?? null,
       group: header.show.terms.tribe || null,
+      pairs: spec.get?.groups ? pairedIn(view) : null,
       won: over && whole ? wonOf(whole) : null,
     },
     pictures: drawn,
@@ -242,12 +243,11 @@ export async function gameBoard(user: SessionUser, seasonId: string, couchId: st
     stages: stages?.list ?? [],
     stageOf: game.stageOf ? { leagueId: game.stageOf, name: here.find((g) => g.leagueId === game.stageOf)?.name ?? "Its game" } : null,
     changed,
-    jobs: staff ? [...requests.map(requestNeed), ...draftNeed(l), ...inviteNeed(l), ...waiverNeed(l, mark), ...neverLeftNeed(l, await seenThrough(user.id, seasonId))] : [],
+    asking: requests.map(requestNeed),
     due: missing && { ...missing, says: epName(words, missing.episode) },
     waivers: staff ? waiverAdmin(l, user.id, mark, users, batches, phases) : null,
     moments: staff ? momentsOf(full, newMoments, tallies, seen) : null,
     bots: bots && { stay: !!bots.remove, team: bots.drafted },
-    alike: you === "runs" ? here.filter((g) => g.couchId === couchId && !g.archived && !g.liveCall && g.yourRole === "commissioner").map((g) => g.name) : [],
   };
 }
 
@@ -266,6 +266,9 @@ function toldSpec(kept: Spec, untold: string[]): Spec {
 const offeredIn = (offered: Awaited<ReturnType<typeof sheetQuestions>>["offered"], spec: Spec, toEnd: boolean): Spec[] =>
   // (Not one it's asking already, under another id.)
   offered.filter((c) => (toEnd || !c.season) && !(spec.ask ?? []).some((q: { id: string; ask?: string }) => q.id === c.question.id || q.ask === c.question.ask)).map((c) => c.question as unknown as Spec);
+
+/** Whether the show has put its people in pairs, as far as they've watched: a place for a group on every team is for a pair then, else for a tribe or a team. */
+const pairedIn = (view: LeagueState): boolean => view.episodes.some((e) => arePairs((StateLogic.GroupSlotLogic.record(view, e.number)?.end.groups ?? []).map((g) => ({ people: g.members }))));
 
 /** A stage of the season as it's said after "To" or "At": "the merge", "final four". A name of its own keeps its capitals. */
 export function stageSays(name: string): string {

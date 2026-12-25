@@ -1,5 +1,6 @@
 "use client";
 
+import { countsAgain } from "@/lib/game/scoring-words";
 import type { PointsDraft } from "@/lib/game/scoring-worth";
 import { gamePoints } from "../data";
 import { toast } from "../ui/toast";
@@ -9,14 +10,15 @@ import { toast } from "../ui/toast";
 /** How long the toast's Undo is up: as long as everybody else waits to be told. */
 const UNDO_MS = 9_000;
 
-/** `told`: somebody else is in it, and is told; `counted`: an episode's been scored, so every one's counted again. `after`: read again once it's in; `landed`: then, before it's said. */
-export async function savePoints(leagueId: string, draft: PointsDraft, o: { keep?: { name?: string; into?: string }; told: boolean; counted: boolean; after: () => Promise<unknown>; landed?: () => void }): Promise<void> {
+/** `told`: somebody else is in it, and is told; `counted`: an episode's been scored, so every one (`part`: "week") is counted again. `after`: read again once it's in; `landed`: then, before
+ *  it's said. */
+export async function savePoints(leagueId: string, draft: PointsDraft, o: { keep?: { name?: string; into?: string }; told: boolean; counted: boolean; part: string; after: () => Promise<unknown>; landed?: () => void }): Promise<void> {
   const r = await gamePoints.save(leagueId, draft, o.keep);
   await o.after();
   o.landed?.();
   const said = r.named ? `Saved as ${r.named}` : "Saved";
   if (!r.batch) return toast(said);
-  toast(`${said}. ${o.told ? "Everybody’s told in a moment" : o.counted ? "Every episode’s counted again" : "The game’s on them now"}`, {
+  toast(`${said}. ${o.counted ? countsAgain(o.part) : o.told ? "Everybody’s told in a moment" : "The game’s on them now"}`, {
     ms: UNDO_MS,
     undo: async () => {
       try {

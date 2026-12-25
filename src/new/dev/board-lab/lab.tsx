@@ -8,6 +8,7 @@ import * as C from "@/lib/game/start-gallery/index.js";
 import { SET_NAMES, withSet } from "@/lib/game/board-points";
 import { cellsOf, type BoardPoints, type Cell, type CellId, type Spec } from "@/lib/game/game-board";
 import { extrasOf, FROM_NEXT, usualOf } from "@/lib/game/game-levers";
+import { countsAgain } from "@/lib/game/scoring-words";
 import { tapped, type BoardState, type Open } from "@/lib/game/game-taps";
 import { Advanced } from "../../manage/board/advanced";
 import { Block } from "../../manage/board/block";
@@ -81,7 +82,7 @@ export function Settings({ world, id, open = null, live = false, state = "on", o
   };
   const drawn = { b, se, facts, pictures, open: can };
   const sets = !still && !sport ? { on: set ?? null, list: [{ key: "show", name: SET_NAMES.show }, { key: "nominus", name: SET_NAMES.nominus }, { key: `saved:${COUCH_RULES.id}`, name: COUCH_RULES.name }], pick: (k: string) => setSet(k as BoardPoints["set"]), own: () => {} } : null;
-  const part = at && { id: at, ...drawn, page, airs: "8 PM", sets, onAllPoints: sport ? undefined : () => {}, sub: state === "on" && FROM_NEXT.includes(at) ? `From ${sport ? "Week" : "Episode"} ${se.next}` : null, onTap: (_: unknown, to: (was: BoardState) => BoardState) => put(to), onClose: () => setAt(null) };
+  const part = at && { id: at, ...drawn, page, airs: "8 PM", sets, onAllPoints: sport ? undefined : () => {}, sub: state !== "on" ? null : at === "points" && !sport ? countsAgain(se.part) : FROM_NEXT.includes(at) ? `From ${sport ? "Week" : "Episode"} ${se.next}` : null, onTap: (_: unknown, to: (was: BoardState) => BoardState) => put(to), onClose: () => setAt(null) };
   const art = sport ? (
     <span className="absolute inset-0" style={{ background: "linear-gradient(120deg,#16305c,#0b0e15 78%)" }} />
   ) : (
@@ -112,7 +113,7 @@ export function Settings({ world, id, open = null, live = false, state = "on", o
               extras={extras}
               onAdd={still ? undefined : (ch) => put((x) => tapped(C, x, { put: ch }, pg))}
               advanced={<Advanced b={b} se={se} facts={facts} page={page} open={can} usual={usual} start={!!all} one={typeof all === "string" ? all.replace("?", "") : null} asked={typeof all === "string" && all.endsWith("?")} onTap={(taps) => put((x) => taps.reduce((y, t) => t.to(y), x))} />}
-              top={state === "asks" ? <Asks /> : state === "frozen" ? <FrozenRow onThaw={() => {}} /> : null}
+              top={state === "asks" ? <Asks /> : state === "frozen" ? <FrozenRow onOpen={() => {}} /> : null}
             >
               {part && (typeof window === "undefined" ? <PartBody {...part} one={one} onOne={() => {}} help={asked} /> : <PartSheet {...part} at={one} asked={asked} />)}
             </BoardView>
