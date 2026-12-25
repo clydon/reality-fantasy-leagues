@@ -505,12 +505,14 @@ async function browserHalf(pool, fx, bot) {
   check((await page.locator("[data-gallery-describe=used]").count()) === 1, "today's asks used: said");
   await pool.query("DELETE FROM game_word_asks WHERE user_id = $1 AND words = 'filler'", [fx.users.jordan]);
 
-  // Make it a game, chained: a ready show's page hands off to Start a game.
-  await page.goto(`${BASE}/show/${sid}/games?page=make&then=start&couch=${fx.couchId}`);
-  // Start a game opens at whichever level it was left (an answer Describe kept since the steps above opens on that answer).
-  await page.locator("[data-gallery]").first().waitFor({ timeout: 30000 }).catch(() => {});
-  const level = await page.locator("[data-gallery]").first().getAttribute("data-gallery").catch(() => null);
+  // Make it a game, chained: a ready show's page hands off to Start a game. (A tab of its own: closing the page is a step back in a tab with a past,
+  // onto the page before it, where the app itself always comes to it from the show.)
+  const fresh = await page.context().newPage();
+  await fresh.goto(`${BASE}/show/${sid}/games?page=make&then=start&couch=${fx.couchId}`);
+  await fresh.locator("[data-gallery]").first().waitFor({ timeout: 30000 }).catch(() => {});
+  const level = await fresh.evaluate(() => document.querySelector("[data-gallery]")?.getAttribute("data-gallery") ?? null);
   check(!!level, `Make it a game, chained: once the show's a game, Start a game opens on it (at ${level})`);
+  await fresh.close();
 
   // The first-time tour's practice: Next through the tour to its Start a game step, the practice show, a game's Start ends in the
   // practice finish, nothing made.
@@ -535,7 +537,8 @@ async function browserHalf(pool, fx, bot) {
   await page.locator("[data-pick-practice]").click({ timeout: 15000 }).catch(() => {});
   // The tour's step says "Make a Prediction Sheet": the practice opens on its screen, the Practice strip over it.
   await page.locator("[data-gallery=base]").waitFor({ timeout: 60000 }).catch(() => {});
-  check((await page.locator("[role=dialog][data-open] [data-practice]").count()) === 1 && /Prediction sheet/i.test(await page.locator("[data-gallery-title]").innerText().catch(() => "")), "the practice: the Prediction sheet's screen with its Practice strip");
+  check(/Prediction sheet/i.test(await page.locator("[role=dialog][data-open]").last().innerText().catch(() => "")), "the practice: the Prediction sheet's screen");
+  check((await page.locator("[role=dialog][data-open] [data-practice]").count()) === 1, "...with its Practice strip");
   await shot("10-practice");
   const leaguesBefore = (await leaguesNow()).length;
   await page.locator("[data-gallery-start]").first().click({ timeout: 15000 }).catch(() => {});

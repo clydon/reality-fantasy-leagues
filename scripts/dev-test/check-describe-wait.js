@@ -160,6 +160,8 @@ async function browserHalf(pool, fx, bot) {
   const describe = async () => {
     await page.goto(`${BASE}/show/${fx.seasonId}/games`);
     await page.addStyleTag({ content: "nextjs-portal{display:none!important}" }).catch(() => {});
+    // (A tap in the moment a kept page is brought up to date is held back when what's under it has moved: kept-reads.tsx onTap.)
+    await page.waitForTimeout(2500);
     await page.locator(`[data-start-row="start"], [data-play-start]`).first().click({ timeout: 60000 });
     // (It opens where it was left: on an answer, that's a step back.)
     await page.locator("[data-gallery]").first().waitFor({ timeout: 30000 }).catch(async (e) => {
