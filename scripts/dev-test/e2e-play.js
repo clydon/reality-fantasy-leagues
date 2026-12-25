@@ -3984,7 +3984,9 @@ function teamChecks(r, add, eng, pg, rows, strip, sheet, seat) {
   const first = (x) => String(x || "").split(" ")[0];
   const want = eng.table.map((x) => `${first(x.name)} ${x.total}`);
   const saw = rows.map((x) => `${first(x.name)} ${x.total}`);
-  add("the standings: everyone, the engine's totals at this seat's mark", want.length === saw.length && want.every((w) => saw.includes(w)), saw.join(" · "), want.join(" · "));
+  // (Before the first results there's nothing to stand on: the page says who's in and with whom, though the engine has a point each for whoever's still in.)
+  const none = !saw.length && !(Math.min(eng.seen ?? 0, eng.latest ?? 0) > 0);
+  add("the standings: everyone, the engine's totals at this seat's mark", none || (want.length === saw.length && want.every((w) => saw.includes(w))), saw.join(" · "), want.join(" · "));
   add("the standings: in order of total", rows.every((x, i) => i === 0 || rows[i - 1].total >= x.total), rows.map((x) => `${x.place}. ${first(x.name)}`).join(" "), "highest first");
   // Every team's people gone home, as far as this seat has watched: no more (nothing ahead), no fewer.
   if (rows.length && rows[0].out) {
@@ -4408,8 +4410,7 @@ async function atMark(r, mark, n, { looksOnly = false, dirName = `mark-${mark}`,
       // The table: the same people, in the engine's order, with the engine's numbers, as far as this seat has watched.
       const want = eng.table.map((x) => `${x.name} ${x.total}`);
       const saw = rows.map((x) => `${x.name.replace(/^You$/, "You")} ${x.total}`);
-      // (Alone there's nobody to stand against, and before the first results nothing to: the page has no table then, only who's in, though an Outlast's engine has
-      // three each for three still in.)
+      // (Alone there's nobody to stand against, and before the first results nothing to: the page has no table then, only who's in.)
       const same = (want.length === saw.length && want.every((w) => saw.includes(w))) || (!saw.length && (CASE === "solo" || !(Math.min(eng.seen ?? 0, eng.latest ?? 0) > 0) || eng.table.every((x) => !x.total)));
       const ordered = rows.every((x, i) => i === 0 || rows[i - 1].total >= x.total);
       add("the standings: everyone, the engine's totals at this seat's mark", same, saw.join(" · "), want.join(" · "));
