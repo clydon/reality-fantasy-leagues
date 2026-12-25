@@ -132,7 +132,7 @@ export function ComeInSheet({ open, onOpenChange, door, on }: { open: boolean; o
           <p role="img" className="mt-1.5 flex gap-1.5" aria-label={letters?.split("").join(" ") ?? "No letters yet"}>
             {[0, 1, 2, 3].map((i) => (
               // (To be read out across a room: larger than any step.)
-              <b key={i} aria-hidden className="type-score grid h-[74px] flex-1 place-items-center rounded-[4px] bg-white/[.12] leading-none" style={{ fontSize: 56 }}>
+              <b key={i} aria-hidden className="type-score grid h-[74px] flex-1 place-items-center rounded-[4px] bg-white/[.12] leading-none" style={{ fontSize: "min(56px, 14vw)" }}>
                 {letters?.[i] ?? ""}
               </b>
             ))}

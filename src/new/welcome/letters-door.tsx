@@ -219,7 +219,7 @@ function LettersBox({ ready }: { ready: boolean }) {
     <div className="mt-6">
       <div className="relative grid grid-cols-4 gap-1.5">
         {[0, 1, 2, 3].map((i) => (
-          <b key={i} aria-hidden style={{ fontSize: 56 }} className={`type-score grid h-[84px] place-items-center rounded-[4px] bg-secondary leading-none ${wrong ? "outline-2 -outline-offset-2 outline-live" : on && i === Math.min(3, typed.length) ? "outline-2 -outline-offset-2 outline-foreground" : "outline-1 -outline-offset-1 outline-edge"}`}>
+          <b key={i} aria-hidden style={{ fontSize: "min(56px, 14vw)" }} className={`type-score grid h-[84px] place-items-center rounded-[4px] bg-secondary leading-none ${wrong ? "outline-2 -outline-offset-2 outline-live" : on && i === Math.min(3, typed.length) ? "outline-2 -outline-offset-2 outline-foreground" : "outline-1 -outline-offset-1 outline-edge"}`}>
             {/* Where the next one goes, as a field's own caret says it. */}
             {typed[i] ?? (on && i === typed.length && <i className="h-10 w-[3px] bg-foreground motion-safe:animate-[nd-caret_1.1s_steps(1)_infinite]" />)}
           </b>

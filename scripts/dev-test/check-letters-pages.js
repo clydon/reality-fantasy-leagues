@@ -167,6 +167,15 @@ const flat = (t) => t.replace(/\s+/g, " ").trim();
       await sam.p.locator("[data-letters-send]").click();
       const sent = await sam.p.evaluate(() => window.__sent);
       check(sent.length === 1 && sent[0].url === `${BASE}/${letters}` && /^Watch .+ at .+ with me\.$/.test(sent[0].text), "Send it: the phone's own sheet has the address and what it's for", sent);
+      // The widest there is, in each of the four, on every size of phone it's looked at on.
+      for (const [w_, h] of [[W, H], ...ALSO]) {
+        await sam.p.setViewportSize({ width: w_, height: h });
+        await wait(400);
+        const over = await sam.p.locator("[data-letters] b[aria-hidden]").evaluateAll((els) => els.map((e) => ((t) => ((e.textContent = "W"), e.scrollWidth - e.clientWidth, [e.scrollWidth - e.clientWidth, (e.textContent = t)][0]))(e.textContent)));
+        check(over.length === 4 && over.every((n) => n <= 0), `a W fits its tile at ${w_}`, over);
+      }
+      await sam.p.setViewportSize({ width: W, height: H });
+      await wait(400);
       const was = await places(sam.p, PARTS);
       await sam.p.locator("[data-letters-switch]").click();
       await sam.p.locator('[data-letters-switch="off"]').waitFor();
