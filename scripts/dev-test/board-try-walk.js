@@ -72,22 +72,59 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
       }
     }
     say(true, `${games.length} games, ${parts} parts opened, ${taps} steps taken`);
-    await page.locator('[data-tab="pick"]').click();
-    for (const show of [false, true]) {
-      if (show) await page.locator("[data-sport]").click();
-      for (const id of ["a", "b", "c"]) {
-        await page.locator(`[data-picker="${id}"]`).click();
-        await page.waitForTimeout(500);
-        await page.screenshot({ path: path.join(out, `3-${id}${show ? "s" : ""}.png`) });
+    // Start a game: every kind there is, for as long as each can run, opened from the wall with its parts; Back is where you were; and once it's started, the same block says what was set.
+    let kinds = 0;
+    for (const on of ["show", "sport"]) {
+      await page.goto("about:blank");
+      await page.goto(`${process.env.BASE}/#start${on === "sport" ? "-nfl" : ""}`, { waitUntil: "load" });
+      await page.waitForSelector("[data-kind]");
+      for (const len of await page.$$eval("[data-length]", (x) => x.map((e) => e.dataset.length))) {
+        await page.locator(`[data-length="${len}"]`).click();
+        await page.screenshot({ path: path.join(out, `3-${on}-${len}.png`) });
+        for (const k of await page.$$eval("[data-kind]", (x) => x.map((e) => e.dataset.kind))) {
+          await page.locator(`[data-kind="${k}"]`).click();
+          const there = await page.waitForSelector("[data-board]", { timeout: 4000 }).then(() => true, () => false);
+          if (!there) { say(false, `${on} ${len} ${k}: nothing opened`); continue; }
+          kinds++;
+          const said = (await page.locator("h1").first().innerText()).trim();
+          if (!said) say(false, `${on} ${len} ${k}: no name`);
+          for (const id of (await page.$$eval("[data-cell]", (c) => c.map((x) => x.dataset.cell))).slice(0, 3)) {
+            await cell(id).click();
+            const d = page.locator('[role="dialog"]');
+            if (!(await d.count())) { if (id !== "points") say(false, `${on} ${len} ${k} ${id}: didn't open`); continue; }
+            await shut();
+          }
+          const wide = await page.evaluate(() => { const p = document.querySelector("[data-try]"); return p.scrollWidth - p.clientWidth; });
+          if (wide > 1) say(false, `${on} ${len} ${k}: ${wide}px wider than the phone`);
+          await page.locator("[data-back]").click();
+          if ((await page.locator('[data-length][aria-pressed="true"]').getAttribute("data-length")) !== len) say(false, `${on} ${len} ${k}: Back went elsewhere`);
+        }
       }
     }
-    await page.locator("[data-sport]").click();
-    await page.locator('[data-picker="b"]').click();
-    await page.locator('[role="dialog"] button', { hasText: "Draft" }).first().click();
-    await page.waitForTimeout(300);
-    await page.screenshot({ path: path.join(out, "4-card.png") });
+    say(kinds > 60, `${kinds} kinds opened from the wall`);
+    await page.goto("about:blank");
+    await page.goto(`${process.env.BASE}/#start`, { waitUntil: "load" });
+    await page.locator('[data-kind="fantasy"]').click();
+    await cell("team").click();
+    await page.locator('[role="dialog"] [data-step="1"]').first().click();
+    await shut();
+    const before = (await cell("team").innerText()).replace(/\s+/g, " ");
+    await page.screenshot({ path: path.join(out, "4-one.png") });
     await page.locator("[data-go]").first().click();
-    say((await page.locator("h2", { hasText: "Pick a game" }).count()) === 1, "Add it goes back");
+    await page.waitForSelector("h1:text-is('Settings'), h1:has-text('Settings')");
+    say((await cell("team").innerText()).replace(/\s+/g, " ") === before, `started, its settings say the same: "${before}"`);
+    await page.screenshot({ path: path.join(out, "5-started.png") });
+    await page.locator("[data-out]").click();
+    await page.locator("input").fill("draft");
+    say((await page.locator("[data-kind]").count()) >= 2 && (await page.locator("[data-own]").count()) === 1, "typed: what it finds, and your own under it");
+    await page.locator("input").fill("pick two people, lose one a week");
+    say((await page.locator("[data-kind]").count()) === 0 && (await page.locator("[data-own]").count()) === 1, "nothing like it: your own");
+    await page.locator('[data-tab="watch"]').click();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: path.join(out, "6-watch.png") });
+    await page.locator('[role="dialog"] button', { hasText: "Draft" }).first().click();
+    await page.locator("[data-go]").first().click();
+    say((await page.locator("h2", { hasText: "Pick a game" }).count()) === 1, "at a watch along, Add it goes back");
   } finally {
     await close();
     server.closeAllConnections();

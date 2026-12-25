@@ -4,7 +4,7 @@
 // the game drawn as the thing itself: how many as that many of them, when as a place on the season's line, what it's worth as the number. A tap opens what changes it
 // (levers.tsx), the same six controls for every game.
 import { Fragment, type ReactNode } from "react";
-import { ArrowRight, ChevronDown, ChevronRight, Crosshair, EyeOff, Lock, Trophy, Tv } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronRight, EyeOff, Lock, Trophy, Tv } from "lucide-react";
 import { FitName } from "../../ui/fit-line";
 import { Blank, COUCH, Heart, Icon, Logo, Num, PEOPLE, Pick, STARS, TEAMS, Tick, useWorld, You, type Who } from "./kit";
 
@@ -480,7 +480,7 @@ function rest(s: Spec, se: Season, k: ReturnType<typeof kindOf>, sport: boolean,
   }
   if (has(st.captain)) small.push({ id: "captain", w: 4, name: "Captain, each episode", art: <span className="flex items-center gap-2.5"><Pick i={0} w={40} h={46} /><Num size={38}>×{st.captain.times}</Num></span> });
   if (has(st.roles)) small.push({ id: "roles", w: 4, name: `${st.roles.count} secret traitors`, art: <span className="flex gap-1">{Array.from({ length: Math.min(3, st.roles.count) }, (_, i) => <Masked key={i} />)}</span> });
-  if (has(st.bounty)) small.push({ id: "bounty", w: 4, name: "Get theirs out", art: <span className="flex items-center gap-2.5"><span className="relative"><Pick i={5} w={40} h={46} /><Crosshair className="absolute inset-0 m-auto size-9 text-live" strokeWidth={2.25} aria-hidden /></span><Num size={36}>+{st.bounty.points}</Num></span> });
+  if (has(st.bounty)) small.push({ id: "bounty", w: 4, name: "Get theirs out", art: <span className="flex items-center gap-2.5"><span className="relative"><Pick i={5} w={40} h={46} out /><span className="absolute -bottom-1 -left-1.5"><You who="mo" size={20} /></span></span><Num size={36}>+{st.bounty.points}</Num></span> });
   const ticket = (s.ask ?? []).find((q: any) => q.answer === "ticket");
   if (ticket?.pays?.length) small.push({ id: "odds", w: 4, name: ticket.legs?.max > 2 ? "All right" : "Both right", art: <span className="flex items-center gap-2"><span className="flex gap-1">{Array.from({ length: Math.min(4, ticket.legs?.max ?? 2) }, (_, i) => <Tick key={i} size={24} />)}</span><Num size={38}>×{ticket.pays[ticket.pays.length - 1]}</Num></span> });
   if (r.handicap) small.push({ id: "handicap", w: 4, name: "Head start", art: <Num size={36}>+{r.handicap.points}</Num> });
@@ -499,15 +499,37 @@ export const Owned = ({ shared, size = 44 }: { shared: boolean; size?: number })
   </span>
 );
 
-/** What's worth the most, as big as it is on the Scoring page, and what costs you. */
+/** Fantasy football's three ways, by what a catch is worth, and your own once any number's been changed; null where the sport has no such thing. */
+export const FANTASY = (s: Spec): string | null => {
+  const p = s.score?.points ?? {};
+  if (!("PYDS" in p)) return null;
+  return p.PTD !== 4 || p.RTD !== 6 || p.RECYDS !== 0.1 ? "Your own" : (({ 0: "Standard", 0.5: "Half PPR", 1: "PPR" }) as Record<number, string>)[p.REC ?? 0] ?? "Your own";
+};
+/** What's worth the most, as big as it is on the Scoring page, and what costs you. A sport's says it's fantasy points, and which kind (the user, 2026-12-25: "we need to make sure that's explicit"). */
 function Points({ sport, s }: { sport: boolean; s: Spec }) {
   const { world } = useWorld();
+  const only = sport ? Object.entries(s.score?.points ?? {}) : [];
+  if (sport && only.length <= 2)
+    return (
+      <div className="flex h-[84px] items-center gap-3 px-3.5">
+        <Num size={34}>+{String(only[0]?.[1] ?? 1)}</Num>
+        <span className="flex items-center text-row font-bold">A touchdown<Mark /></span>
+      </div>
+    );
+  const kind = sport ? FANTASY(s) : null;
   const short = (l: string) => l.replace(/^Tribe won.*$/i, "Tribe win").replace(/^Won the /, "").replace(/ challenge$/, "").replace(/^Got an? /, "").replace(/^Played an idol.*$/, "Idol played").replace(/^Idol or advantage$/i, "Idol");
   const rows: [string, string, boolean][] = sport
     ? [["+6", "Touchdown", true], ["+4", "Pass TD", true], [s.score.points?.REC ? `+${s.score.points.REC}` : "+1", s.score.points?.REC ? "Catch" : "10 yards", true], ["−2", "Fumble", false]]
     : [...world.top.slice(0, 3).map((t) => [`+${t.points}`, short(t.label), true] as [string, string, boolean]), ["−1", "A vote", false]];
   const all = sport ? 25 : world.things;
   return (
+    <>
+    {sport && (
+      <div className="flex items-baseline justify-between px-3.5 pt-2.5">
+        <b className="type-label text-muted-foreground">Fantasy points</b>
+        {kind && <b data-kind-of-points className="flex items-center text-row font-bold">{kind}<Mark /></b>}
+      </div>
+    )}
     <div className="flex items-stretch">
       <div className="grid flex-1 grid-cols-4 max-[359px]:grid-cols-3">
         {rows.map(([n, l, good], i) => (
@@ -522,6 +544,7 @@ function Points({ sport, s }: { sport: boolean; s: Spec }) {
         <span className="mt-1 flex items-center"><Num size={24}>{all}</Num><ChevronRight className="-mr-1 size-4 text-muted-foreground" aria-hidden /></span>
       </span>
     </div>
+    </>
   );
 }
 

@@ -7,6 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { Avatar } from "../../ui/bars";
 import { Pictogram } from "../../couch/gallery-bold/icons";
+import { PicProvider } from "../../couch/gallery-bold/pictures";
 import { teamField } from "../../sports/team-field";
 
 export interface World {
@@ -52,7 +53,16 @@ export function Lab({ world, sport = false, children }: { world: World; sport?: 
     qc.setQueryData(["new-design", "team-pictures"], { "team:football/nfl:16": TEAMS.MIN.logo, "team:football/nfl:8": TEAMS.DET.logo });
   }, [qc]);
   const v = useMemo(() => ({ world, sport }), [world, sport]);
-  return <Ctx.Provider value={v}>{children}</Ctx.Provider>;
+  // Today's small scenes of a game (couch/start-range/kind-pic.tsx), for a kind with no cover of its own.
+  const pic = useMemo(
+    () => ({
+      couch: COUCH.map((w) => ({ id: PEOPLE[w].id, name: PEOPLE[w].name })),
+      faces: sport ? STARS.map((s) => ({ name: s.last, photo: headshot(s.id) })) : world.cast.filter((c) => !c.out || c.out > 7).map((c) => ({ name: c.call, photo: c.photo })),
+      eps: [], more: false, stageAt: null, stageName: null, groups: [], perOne: null, ep: "episode", person: "castaway", people: "castaways", group: "tribe", bets: [],
+    }),
+    [world, sport]
+  );
+  return <Ctx.Provider value={v}><PicProvider value={pic as never}>{children}</PicProvider></Ctx.Provider>;
 }
 
 // ---------- small pieces ----------

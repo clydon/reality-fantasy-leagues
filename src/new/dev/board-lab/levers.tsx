@@ -18,6 +18,8 @@ import { Back, Long, PeopleSheet, Questions, TakeOut } from "./sheets";
 
 /** Every choice there is, in three words at most, by change, control and value. */
 const SAY: Record<string, [string, Record<string, string>?]> = {
+  // A catch is the one thing fantasy football's three kinds differ by, so it's what the choice is called.
+  "stats.preset": ["Each catch", { standard: "Standard", half: "Half PPR", ppr: "PPR", own: "Your own" }],
   "teams.of": ["Teams"], "teams.made": ["Made by", { draw: "Drawn", choose: "You choose" }], "teams.score": ["Their points", { mean: "Average", sum: "Added up" }], "teams.unplaced": ["Nobody’s team", { smallest: "Smallest team", none: "Plays alone" }], "teams.names": ["Names"],
   "share.people": ["On one team"], "bot.n": ["Bots"], "bot.level": ["How good", { easy: "Easy", normal: "Normal", sharp: "Sharp" }], "handicap.points": ["Each episode"], "handicap.newTo": ["New to", { couch: "This couch", show: "This show" }],
   "matchups.playoffs": ["Finale", { 0: "None", 2: "Top 2", 4: "Top 4" }], "matchups.odd": ["Odd one out", { median: "Middle score", bye: "Week off" }], "matchups.quiet": ["Nobody scores", { skip: "Doesn’t count", tie: "All tie" }], "weeks.ties": ["A tie", { all: "All win it", split: "Shared", none: "Nobody" }],
@@ -33,7 +35,7 @@ const SAY: Record<string, [string, Record<string, string>?]> = {
   "keepers.each": ["Keep"], "keepers.cost": ["It costs", { place: "A place", round: "Early pick", price: "Their price" }], "keepers.fallback": ["Nobody named", { best: "Your best", none: "Nobody" }], "replacements.replace": ["", { always: "Pick new", whenShort: "When short", windows: "Out is out" }], "replacements.own": ["Choose from", { exclusive: "Who’s free", shared: "Anyone in" }], "pool.where": ["Choose from", { stillIn: "Everyone in", props: "One kind", teams: "One team", positions: "One position", group: "One tribe" }],
   "pickmeans.means": ["Right when", { staysIn: "They stay", scores: "They score", points: "Their points" }], "pickmeans.each": ["Picks"], "pickmeans.ways": ["Which way out"], "repeat.repeat": ["Same one again", { cycle: "Not till all", never: "Never", any: "Any time" }], "repeat.fallback": ["Nobody left", { miss: "A miss", skip: "Sit out" }], "second.fallback": ["Only one goes", { void: "Doesn’t count", counts: "Counts too" }],
   "card.from": ["Who asks", { moments: "In turn", bot: "Our bot" }], "card.each": ["Questions"], "card.fallback": ["Not ready", { spec: "Next ones", void: "None" }], "what.by": ["Points for", { moments: "What they do", place: "Lasting longest" }], "only.hits": ["Each counts", { every: "Every time", pick: "Once each", objective: "Once for you" }], "captain.times": ["Captain"], "times.when": ["Points double", { finale: "Finale", episode: "One episode", from: "From then on", phase: "New stage" }], "times.x": ["Worth"],
-  "joined.joined": ["Who", { replacement: "New ones", pickup: "Any pickup", swap: "Swaps", draft: "Drafted" }], "joined.per": ["Counted by", { team: "Your team", slot: "Each place" }], "joined.then": ["After that", { repeat: "The same", ratio: "Halves" }], "bounty.points": ["Vote theirs out"], "stats.preset": ["Points", { standard: "Standard", half: "Half PPR", ppr: "PPR", own: "Your own" }],
+  "joined.joined": ["Who", { replacement: "New ones", pickup: "Any pickup", swap: "Swaps", draft: "Drafted" }], "joined.per": ["Counted by", { team: "Your team", slot: "Each place" }], "joined.then": ["After that", { repeat: "The same", ratio: "Halves" }], "bounty.points": ["Vote theirs out"],
   "traitors.count": ["Traitors"], "traitors.on": ["They score when", { out: "One goes home", votedOut: "One’s voted out" }], "traitors.points": ["Each time"], "traitors.mates": ["Know each other"], "traitors.name": ["Called"], "host.each": ["Questions"], "host.closes": ["Hours before"], "host.hostAnswers": ["Host plays too"],
   "toptwist.who": ["Who picks", { top: "Top scorer", bottom: "Bottom scorer" }], "toptwist.by": ["Of", { episode: "That episode", total: "The season" }], "toptwist.tie": ["A tie", { total: "Season decides", none: "Nobody" }], "toptwist.closes": ["Hours before"], "majority.tie": ["A tie", { none: "Nobody’s right", all: "All right" }], "beatbot.none": ["Bot’s quiet", { plays: "Still counts", void: "Doesn’t count" }], "early.per": ["Shrinks with", { episode: "Each episode", change: "Each change" }], "callearly.early": ["Episodes before"],
   "redraft.overall": ["The winner", { points: "Most points", wins: "Most stages", places: "Best places" }], "shakeup.ok": ["Who says", { auto: "By itself", maker: "You", vote: "All vote" }], "shakeup.unanswered": ["No answer", { start: "Starts anyway", "carry-on": "Carries on" }],
@@ -60,6 +62,10 @@ const DRAWN: Record<string, () => ReactNode> = {
   "replacements.replace.always": () => <Box>{small(8, { out: true })}<ArrowRight className="size-3.5" />{small(3)}</Box>,
   "replacements.replace.whenShort": () => <Box>{small(8, { out: true })}{small(6, { out: true })}<ArrowRight className="size-3.5" />{small(3)}</Box>,
   "replacements.replace.windows": () => <Box>{small(8, { out: true })}</Box>,
+  "stats.preset.standard": () => <Box><Num size={30} className="text-muted-foreground">0</Num></Box>,
+  "stats.preset.half": () => <Box><Num size={30}>+0.5</Num></Box>,
+  "stats.preset.ppr": () => <Box><Num size={30}>+1</Num></Box>,
+  "stats.preset.own": () => <Box><Pencil className="size-6" strokeWidth={2.5} /></Box>,
   "what.by.moments": () => <Box><Num size={26}>+3.5</Num></Box>,
   "what.by.place": () => <Box><span className="flex w-16 items-center"><i className="h-[4px] flex-1 rounded-l bg-foreground/35" />{small(0)}</span></Box>,
   "repeat.repeat.cycle": () => <Box>{small(2)}{small(5)}{small(7)}<ArrowRight className="size-3.5" />{small(2)}</Box>,
@@ -270,7 +276,7 @@ const OPENS: Record<string, { title: string; changes: string[]; row?: string }> 
   bounty: { title: "Bounties", changes: ["bounty"] },
   due: { title: "When it’s due", changes: ["lock"] },
   odds: { title: "Both right", changes: ["parlay", "ticket"] },
-  points: { title: "Points", changes: ["what", "captain", "times", "only"] },
+  points: { title: "Points", changes: ["stats", "what", "captain", "times", "only"] },
   stages: { title: "The stages", changes: ["redraft", "shakeup"] },
 };
 export const titleOf = (id: string) => OPENS[id]?.title ?? ({ due: "When it’s due", season: "How long" } as Record<string, string>)[id] ?? "";
@@ -314,7 +320,7 @@ export function Levers({ id, s, pg, se, art, fixed, onSet, onChange, onSpec, sub
   const [one, setOne] = useState<number | "add" | null>(at);
   const still = fixed("size.n") && fixed("questions");
   const out = !still && TAKES_OUT[id];
-  const title = id === "asks" ? (one === "add" ? "Another question" : typeof one === "number" ? "This question" : s.score?.bank ? "The chips" : "The questions") : id === "people" ? "Who’s in" : titleOf(id);
+  const title = id === "asks" ? (one === "add" ? "Another question" : typeof one === "number" ? "This question" : s.score?.bank ? "The chips" : "The questions") : id === "people" ? "Who’s in" : id === "points" && pg.sport ? "Fantasy points" : titleOf(id);
   return (
     <Over title={one !== null ? <Back onClick={() => setOne(null)}>{title}</Back> : title} h="auto" done sub={sub}>
       <div className="max-h-[70dvh]">
@@ -335,6 +341,7 @@ export function Levers({ id, s, pg, se, art, fixed, onSet, onChange, onSpec, sub
         )}
         {id === "season" && !still && <Long s={s} pg={pg} se={se} set={onSpec} />}
         {open.length > 0 && one === null && <div className="overflow-hidden rounded-[4px] bg-card">{open.map((x) => <Lever key={`${x.change}.${x.c.id}`} alone={open.length === 1} s={s} pg={pg} change={x.change} c={x.c} moved={moved.has(`${x.change}.${x.c.id}`)} onSet={(v) => ((tapped.current = `${x.change}.${x.c.id}`), onSet(x.change, x.c.id, v))} />)}</div>}
+        {id === "points" && pg.sport && <Worth />}
         {id === "asks" && !still && s.score?.bank && one === null && <div className="mt-2"><Questions s={s} pg={pg} set={onSpec} one={one} setOne={setOne} /></div>}
         {out && s && <TakeOut onClick={() => onSpec((x) => out.reduce((y, ch) => (C.changeById(ch) as unknown as { on: (s: Spec, pg: PageFacts) => boolean }).on(y, pg) ? C.dropChange(y, ch, pg) : y, x))} />}
         {shut.length > 0 && one === null && <div className="mt-2 overflow-hidden rounded-[4px] bg-background/45"><b className="type-label block px-3.5 pt-3 text-muted-foreground">Already set</b>{shut.map((x) => <Lever key={`${x.change}.${x.c.id}`} s={s} pg={pg} change={x.change} c={x.c} fixed onSet={() => {}} />)}</div>}
@@ -342,6 +349,21 @@ export function Levers({ id, s, pg, se, art, fixed, onSet, onChange, onSpec, sub
     </Over>
   );
 }
+
+/** What each thing's worth in football, the few that matter most, and the rest a tap away (the Scoring page). */
+const Worth = () => (
+  <div className="mt-2 overflow-hidden rounded-[4px] bg-card">
+    <div className="grid grid-cols-3 gap-px bg-border">
+      {([["+6", "Touchdown"], ["+4", "Passing TD"], ["+1", "10 yards"], ["+1", "25 passing"], ["−2", "Fumble lost"], ["−1", "Interception"]] as const).map(([n, w]) => (
+        <span key={w} className="flex flex-col items-center gap-1 bg-card px-1 pb-2.5 pt-3 text-center">
+          <Num size={28} className={n.startsWith("+") ? "" : "text-live"}>{n}</Num>
+          <span className="text-detail font-semibold leading-tight text-muted-foreground">{w}</span>
+        </span>
+      ))}
+    </div>
+    <button type="button" className="nd-press flex min-h-12 w-full items-center gap-2 border-t border-border px-3.5 text-left text-row font-bold"><span className="flex-1">All 25</span><ArrowRight className="size-5 text-muted-foreground" aria-hidden /></button>
+  </div>
+);
 
 /** Somebody of yours is out: what this game can do about it, each drawn. A sport's is its waivers instead. */
 function Outs({ s, pg, onSpec, onSet }: { s: Spec; pg: PageFacts; onSpec: (f: (s: Spec) => Spec) => void; onSet: (change: string, control: string, v: unknown) => void }) {

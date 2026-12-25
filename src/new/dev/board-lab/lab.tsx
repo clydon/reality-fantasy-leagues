@@ -5,11 +5,14 @@ import { useMemo, useState, type ReactNode } from "react";
 import { ChevronLeft, Lock, Plus, Snowflake, UserPlus } from "lucide-react";
 import { Board, cellsOf, Mark } from "./board";
 import * as C from "@/lib/game/start-gallery/index.js";
-import { FAR, GAMES, NFL, NFL_PG, nightDraft, SHOW, SHOW_PG, TONIGHT } from "./games";
+import { Advanced } from "./advanced";
+import { FAR, GAMES, NFL, NFL_PG, nightDraft, SHOW, SHOW_PG, TONIGHT, type LabGame } from "./games";
 import { Levers, optionOf, Toggle } from "./levers";
 import { More } from "./more";
 import { COUCH, Lab, Num, PEOPLE, TEAMS, You, type Who, type World } from "./kit";
 import { CardUp, Deck, Dial, Wall } from "./picker";
+import { kindsFor, StartOne, StartWall } from "./start";
+import { Cover } from "./covers";
 import { teamField } from "../../sports/team-field";
 import { FitName } from "../../ui/fit-line";
 
@@ -24,7 +27,7 @@ function Head({ world, name, sport, crowd }: { world: World; name: string; sport
         <img src={world.art} alt="" className="absolute inset-0 size-full object-cover object-[50%_24%] opacity-80" />
       )}
       <span className="absolute inset-0 bg-gradient-to-t from-background via-background/35 to-transparent" />
-      <span className="absolute left-2.5 top-2.5 flex h-11 items-center gap-1 rounded-[4px] bg-background/70 pl-2 pr-3.5 text-row font-bold"><ChevronLeft className="size-5" aria-hidden />Back</span>
+      <button type="button" data-out className="nd-press absolute left-2.5 top-2.5 flex h-11 items-center gap-1 rounded-[4px] bg-background/70 pl-2 pr-3.5 text-row font-bold"><ChevronLeft className="size-5" aria-hidden />Back</button>
       <div className="relative px-4 pb-2.5">
         <span className="type-kicker mb-1 block">{sport ? "NFL" : "Survivor · Season 51"}</span>
         <h1 className="type-title text-[42px] leading-[.86]">Settings</h1>
@@ -73,7 +76,7 @@ const People = ({ n, runs = "sam", onOpen, joins = "Ask first" }: { n: number; /
 };
 /** Set for good once people have picked: how the draft ran, how many each, whether two can have the same one. */
 const FIXED = /^(draft\.|size\.each|spread\.|keepers\.|pool\.|cap\.total)/;
-type State = "on" | "before" | "over" | "theirs" | "frozen" | "asks" | "loading";
+type State = "on" | "before" | "start" | "over" | "theirs" | "frozen" | "asks" | "loading";
 /** What the page is while it's fetched: the block's own shape. */
 const Waiting = () => (
   <div aria-busy className="grid animate-pulse grid-cols-12 gap-px overflow-hidden rounded-[4px] bg-border motion-reduce:animate-none">
@@ -101,8 +104,8 @@ const Frozen = () => (
     <Toggle on name="Frozen for the season" />
   </div>
 );
-export function Settings({ world, id, open = null, live = false, state = "on", one = null }: { one?: number | "add" | null; world: World; id: string; open?: string | null; /** It can be tapped through. */ live?: boolean; state?: State }) {
-  const g = [...GAMES, ...FAR].find((x) => x.id === id) ?? GAMES[0];
+export function Settings({ world, id, open = null, live = false, state = "on", one = null, game, top, mid, foot, keep, all = false }: { one?: number | "add" | null; world: World; id: string; open?: string | null; /** It can be tapped through. */ live?: boolean; state?: State; /** Start a game's: a kind that isn't one of the lab's games, what stands where the page's head does, over the block, and pinned to the foot; and what's been set, handed on. */ game?: LabGame; top?: ReactNode; mid?: (spec: unknown) => ReactNode; foot?: ReactNode; keep?: (spec: unknown) => void; /** Advanced stands open. */ all?: boolean }) {
+  const g = game ?? [...GAMES, ...FAR].find((x) => x.id === id) ?? GAMES[0];
   const [spec, setSpec] = useState(() => g.spec());
   const [at, setAt] = useState(open);
   const pg = g.pg ?? (g.sport ? NFL_PG : SHOW_PG);
@@ -110,24 +113,28 @@ export function Settings({ world, id, open = null, live = false, state = "on", o
   const still = state === "over" || state === "theirs" || state === "frozen";
   const cells = useMemo(() => {
     const at = state === "over" ? { ...se, next: se.total + 1 } : state === "before" ? { ...se, next: 1 } : se;
-    return cellsOf(spec, at, g.sport, state === "over" ? "rose" : null).map((c) => (state === "before" ? { ...c, fixed: false } : c));
+    return cellsOf(spec, at, g.sport, state === "over" ? "rose" : null).filter((c) => !(spec.span?.to != null && spec.span.from === spec.span.to && ["season", "out"].includes(c.id))).map((c) => (state === "before" || state === "start" ? { ...c, fixed: false } : c));
   }, [spec, se, g.sport, state]);
   const change = (f: (s: typeof spec) => typeof spec) => {
-    const next = f(spec);
-    setSpec(C.fitToLimits(next, pg).spec);
+    const next = C.fitToLimits(f(spec), pg).spec;
+    setSpec(next);
+    keep?.(next);
   };
   const cell = cells.find((c) => c.id === at);
   return (
     <Lab world={world} sport={g.sport}>
       <div className={at && !live ? "h-dvh overflow-hidden" : ""}>
-        <Head world={world} name={g.name} sport={g.sport} crowd={g.crowd ?? COUCH.length} />
-        <main className="px-4 pb-14 pt-1">
+        {top ?? <Head world={world} name={g.name} sport={g.sport} crowd={g.crowd ?? COUCH.length} />}
+        <main className={`px-4 pt-1 ${foot ? "pb-6" : "pb-14"}`}>
+          {mid?.(spec)}
           {state === "asks" && <Asks />}
           {state === "frozen" && <Frozen />}
-          {state === "loading" ? <Waiting /> : <Board cells={cells} open={at} still={still} onOpen={(x) => x !== "points" && setAt(x)} />}
+          {state === "loading" ? <Waiting /> : <Board cells={cells} open={at} still={still} onOpen={(x) => (x !== "points" || g.sport) && setAt(x)} />}
           <People n={g.crowd ?? COUCH.length} runs={state === "theirs" ? "mo" : "sam"} joins={optionOf("join", "join", C.controlsFor(spec, "join", pg)[0]?.value ?? "ask", "Ask first")} onOpen={still || state === "loading" ? undefined : () => setAt("people")} />
           {!still && state !== "loading" && <More s={spec} pg={pg} onAdd={(ch) => change((s) => C.applyChange(s, ch, pg) as typeof spec)} />}
+          {!still && state !== "loading" && <Advanced s={spec} se={se} sport={g.sport} start={all} onOpen={setAt} />}
         </main>
+        {foot && <div className="sticky bottom-0 z-10 border-t border-border bg-background px-4 pb-4 pt-3">{foot}</div>}
       </div>
       {at && (
         <div className={live ? "fixed inset-0 z-50" : "absolute inset-x-0 top-0 z-50 h-dvh"} onClick={(e) => { if ((e.target as HTMLElement).closest("[aria-label=Close]") || !(e.target as HTMLElement).closest("[role=dialog]")) setAt(null); }}>
@@ -139,7 +146,7 @@ export function Settings({ world, id, open = null, live = false, state = "on", o
             se={se}
             art={cell?.whole ? cell.art : <span className="flex h-[92px] items-center justify-center">{cell?.art}</span>}
             sub={state === "on" ? `From ${g.sport ? "Week" : "Episode"} ${se.next}` : null}
-            fixed={(k) => state !== "before" && (still || FIXED.test(k))}
+            fixed={(k) => state !== "before" && state !== "start" && (still || FIXED.test(k))}
             onSet={(ch, c, v) => change((s) => C.setControl(s, ch, c, v, pg) as typeof spec)}
             onSpec={(f) => change(f as (x: typeof spec) => typeof spec)}
             onChange={(ch) => change((s) => C.applyChange(s, ch, pg) as typeof spec)}
@@ -188,8 +195,39 @@ export const Night = ({ sport = false }: { sport?: boolean }) => (
 
 // ---------- the frames ----------
 
+/** Every cover there is at the wall's size, for looking them over. */
+const Covers = ({ world, sport = false }: { world: World; sport?: boolean }) => {
+  const all = sport ? ["season", "week", "game"].flatMap((l) => kindsFor(true, l).kinds) : kindsFor(false, "all").kinds;
+  return (
+    <Lab world={world} sport={sport}>
+      <div className="grid grid-cols-2 gap-1.5 p-3">
+        {all.filter((k, i) => all.findIndex((x) => x.id === k.id) === i).map((k) => <span key={k.id} className="block overflow-hidden rounded-[4px] bg-card"><span className="relative block h-[112px]"><Cover id={k.cover} k={1.35} /></span><b className="block px-2 py-1 text-detail">{k.name}</b></span>)}
+      </div>
+    </Lab>
+  );
+};
 type F = (p: { world: World }) => ReactNode;
 export const FRAMES: Record<string, F> = {
+  "start-wall": ({ world }) => <StartWall world={world} />,
+  "start-one-night": ({ world }) => <StartWall world={world} len="one" />,
+  "start-bets": ({ world }) => <StartWall world={world} group="bets" />,
+  "start-find": ({ world }) => <StartWall world={world} typed="draft" />,
+  "start-own": ({ world }) => <StartWall world={world} typed="Pick two people, lose one a week" />,
+  "start-nfl": ({ world }) => <StartWall world={world} sport />,
+  "start-nfl-week": ({ world }) => <StartWall world={world} sport len="week" />,
+  "start-nfl-game": ({ world }) => <StartWall world={world} sport len="game" />,
+  ...Object.fromEntries(["outlast", "h2h", "bank", "lives", "traitors", "sheet", "cap", "coop", "seasonpred", "hat"].map((id) => [`start-${id}`, ({ world }: { world: World }) => <StartOne world={world} k={kindsFor(false, "all").kinds.find((k) => k.id === id)!} len="all" live />])),
+  "start-open": ({ world }) => <StartOne world={world} k={kindsFor(false, "all").kinds.find((k) => k.id === "outlast")!} len="all" open="team" />,
+  "start-night-draft": ({ world }) => <StartOne world={world} k={kindsFor(false, "one").kinds.find((k) => k.id === "draft")!} len="one" live />,
+  "start-sp-league": ({ world }) => <StartOne world={world} sport k={kindsFor(true, "season").kinds.find((k) => k.id === "sp-league")!} len="season" live />,
+  "start-sp-draft": ({ world }) => <StartOne world={world} sport k={kindsFor(true, "game").kinds.find((k) => k.id === "sp-game-draft")!} len="game" live />,
+  "start-sp-few": ({ world }) => <StartOne world={world} sport k={kindsFor(true, "game").kinds.find((k) => k.id === "sp-pick-a-few")!} len="game" live />,
+  "start-sp-td": ({ world }) => <StartOne world={world} sport k={kindsFor(true, "game").kinds.find((k) => k.id === "sp-scorer-pool")!} len="game" live />,
+  "open-points": ({ world }) => <Settings world={world} id="nfl" open="points" />,
+  "start-sp-pickem": ({ world }) => <StartOne world={world} sport k={kindsFor(true, "week").kinds.find((k) => k.id === "sp-pickem")!} len="week" live />,
+  "covers-show": ({ world }) => <Covers world={world} />,
+  "covers-sport": ({ world }) => <Covers world={world} sport />,
+  "set-advanced": ({ world }) => <Settings world={world} id="league" all live />,
   ...Object.fromEntries(GAMES.map((g) => [`set-${g.id}`, ({ world }: { world: World }) => <Settings world={world} id={g.id} live />])),
   ...Object.fromEntries(FAR.map((g) => [g.id, ({ world }: { world: World }) => <Settings world={world} id={g.id} live />])),
   "open-far-team": ({ world }) => <Settings world={world} id="far-team" open="team" />,

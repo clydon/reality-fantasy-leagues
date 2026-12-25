@@ -10,7 +10,7 @@ import { Cover, GAMES, type Game } from "./covers";
 import { Go, Icon, Num, Over, useWorld } from "./kit";
 
 const useGames = () => GAMES[useWorld().sport ? "sport" : "show"];
-const COUNT = { sport: 14, show: 26 };
+const COUNT = { sport: 15, show: 26 };
 
 const Chip = ({ on = false, children, n, onClick }: { on?: boolean; children: ReactNode; n?: number; onClick?: () => void }) => (
   <button type="button" onClick={onClick} className={`nd-press flex h-10 flex-none items-center gap-1.5 whitespace-nowrap rounded-[4px] px-3 text-row font-bold ${on ? "bg-[color-mix(in_oklab,var(--color-foreground)_14%,var(--color-card))] shadow-[inset_0_2px_0_#fff]" : "bg-secondary"}`}>

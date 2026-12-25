@@ -179,8 +179,8 @@ async function exportTry() {
   }
   put("index.html", `<!DOCTYPE html>
 <html lang="en" class="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Settings and tonight's picker, to tap through</title>
-<meta name="claude:search" content="A phone app design to tap through. One part is a game's settings page drawn as pictures instead of sentences, for 29 kinds of fantasy and prediction game; tapping a part opens what changes it. The other is a game picker for one night's watch party, three ways. A menu at the top chooses the screen. Nothing is saved.">
+<title>Start a game and its settings, to tap through</title>
+<meta name="claude:search" content="A phone app design to tap through. Start a game: every kind there is as a picture, for a TV show or for football, how long it runs, then the one you tap with its settings as pictures and a Start button; its settings page after that is the same block. A second part is any of 48 games' settings on their own, a third the same wall of pictures at a watch party. Nothing is saved.">
 ${FONTS.replace("display=block", "display=swap")}<link rel="stylesheet" href="lab.css">
 <style>:root{--font-archivo:"Archivo";color-scheme:dark}html,body{height:100%}body{margin:0;background:#06080c;color:#f3f6fb}#root{max-width:460px;margin:0 auto;height:100%;position:relative}</style></head>
 <body><div class="nd" id="root"></div><script src="lab.js"></script></body></html>`);

@@ -143,9 +143,9 @@ export function Long({ s, pg, se, set }: { s: Spec; pg: PageFacts; se: Season; s
     <>
       <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${ways.length}, minmax(0,1fr))` }}>
         {ways.map(([id, name, at, v]) => (
-          <button key={id} type="button" aria-pressed={on === id && !own} onClick={() => (setOwn(false), put(v))} className={`nd-press flex min-w-0 flex-col justify-end gap-2 rounded-[4px] px-2 pb-3 pt-2 text-center ${on === id ? LIT : "bg-foreground/[.06]"}`}>
+          <button key={String(id)} type="button" aria-pressed={on === id && !own} onClick={() => (setOwn(false), put(v))} className={`nd-press flex min-w-0 flex-col justify-end gap-2 rounded-[4px] px-2 pb-3 pt-2 text-center ${on === id ? LIT : "bg-foreground/[.06]"}`}>
             <Line se={{ ...se, next: 0 }} from={id === "night" ? (at as number) : 1} to={at as number} h={46} />
-            <b className="text-balance text-body-small font-bold leading-tight">{name}</b>
+            <b className="text-balance text-body-small font-bold leading-tight">{String(name)}</b>
           </button>
         ))}
       </div>
