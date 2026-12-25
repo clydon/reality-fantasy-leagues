@@ -386,9 +386,8 @@ function check(ok, what, detail = "") {
       // A listing on tomorrow: added from the day's list, then a night of it planned from its own poster.
       await pg.locator("[data-week-rest='1']").evaluate((e) => e.click());
       await pg.locator('[data-day-add="ZT Plan Night"]').click();
-      const where = pg.locator(`[data-add-listing='${LISTING}']`);
-      await where.locator("[data-where-save]").waitFor({ timeout: 15_000 });
-      await where.locator("[data-where-save]").click();
+      await pg.locator(`[data-add-listing='${LISTING}']`).waitFor({ timeout: 15_000 });
+      await pg.locator("[role=dialog][data-open] [data-where-save]:enabled").click({ timeout: 15_000 });
       await pg.waitForFunction(() => [...document.querySelectorAll("[role=status]")].some((x) => /added to your shows/.test(x.textContent)), null, { timeout: 20_000 }).catch(() => {});
       const added = (await pool.query("SELECT ss.id FROM shows s JOIN show_seasons ss ON ss.show_id = s.id WHERE s.tvmaze_id = $1", [LISTING])).rows[0];
       check(!!added && (await pool.query("SELECT following FROM show_follows WHERE user_id = $1 AND season_id = $2", [U.alex, added.id])).rows[0]?.following === true, "a listing added from the day's list: his");
@@ -414,12 +413,12 @@ function check(ok, what, detail = "") {
       const rPlate = R.pg.locator(`[data-plan="${p7?.id}"]`);
       await rPlate.waitFor({ timeout: 30_000 });
       await R.pg.waitForTimeout(800);
-      check((await rPlate.getAttribute("data-plan-you")) === "invited" && /You.re invited/.test(await rPlate.innerText()), "riley's Tonight: Episode 7's plate, invited", await rPlate.innerText());
+      check((await rPlate.getAttribute("data-plan-you")) === "invited" && /asked you/.test(await rPlate.innerText()), "riley's Tonight: Episode 7's plate, invited", await rPlate.innerText());
       await rPlate.scrollIntoViewIfNeeded();
       await R.shot("tonight-invited");
       await rPlate.locator("[data-plan-in]").click();
       await R.pg.waitForFunction((id) => document.querySelector(`[data-plan="${id}"]`)?.getAttribute("data-plan-you") === "in", p7?.id, { timeout: 10_000 }).catch(() => {});
-      check((await rPlate.getAttribute("data-plan-you")) === "in" && /You're in/.test(await statuses(R.pg)), "I'm in: the plate says so, and the toast", await statuses(R.pg));
+      check((await rPlate.getAttribute("data-plan-you")) === "in" && /You.re in/.test(await statuses(R.pg)), "I'm in: the plate says so, and the toast", await statuses(R.pg));
       await R.shot("tonight-in");
       check(R.errors().length === 0, "no page errors (riley)", R.errors().join(" | "));
 

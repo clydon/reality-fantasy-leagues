@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { revealedBy } from "@/lib/game/chat-fold";
-import type { HeldBy, SaidIn } from "@/lib/game/said";
+import type { HeldBy, SaidIn, SaidReader } from "@/lib/game/said";
 import type { ChatReaction } from "@/lib/game/types";
 import { isReadyQuestion } from "@/lib/hub/questions";
 import type { Gif } from "@/lib/game/watch-along";
@@ -12,18 +12,19 @@ import { pool, HttpError } from "./db";
 import { seenThrough, switchOn } from "./guard";
 import { hiddenFromGroup } from "./late-join";
 import { notifyCouchChat } from "./push-events";
-import { earlierThan, inChat, lastOut, lineToChange, linesIn, placeIn, revealedIn, roomState, seasonRoom, unreadIn, type Room, type SaidRow } from "./said";
+import { couchRoom, earlierThan, inChat, lastOut, lineToChange, linesIn, placeIn, revealedIn, roomState, seasonRoom, unreadIn, type SaidRow } from "./said";
 import { writeLine } from "./said-write";
 import { games } from "./show-space";
 import { ask } from "./ask";
 
 // One chat per couch and show (docs/PLAN-new-design.md step 4; GET/POST /api/seasons/[id]/chat?couch=). A line says its couch and season
 // (said-write.ts), and the episode it's held to (placeOf); one from before migration 0510 may say only the game it was typed in (league_id), so
-// the conversation is what's in the couch's games there and what's on its season. What's said in a watch along is the couch's too, and isn't
-// here yet (said.ts inChat: docs/PLAN-talk.md slice 4).
+// the conversation is what's in the couch's games there and what's on its season. The Chat page is one-chat.ts's now, a night a card
+// (docs/PLAN-talk.md slice 4): this file's read is the page before it, kept a release for a phone that still has it open, without what's
+// said in a watch along (said.ts inChat). Saying something on a show (Share this, a question from Home, its Chat tab) is still here.
 //
 // Spoiler-safe on the server (said.ts, the one way out for anybody's words; chat-fold.ts): once an episode you haven't seen has aired,
-// everyone else's messages from its airtime on wait, until you ask (`unfold`); on a season watched at its own pace (step 14 part 2), a
+// everyone else's messages from its airtime on wait; on a season watched at its own pace (step 14 part 2), a
 // message carrying its author's mark only while that's past yours. What waits isn't sent, nor how many there are, nor when: only whose
 // (`fold`). Kept small for its 5-second poll (docs/HOSTING.md): `v` fingerprints what you may read and whose waits, worked out in the
 // database, so an unchanged chat sends 32 characters, and one more message that waits changes nothing.
@@ -54,12 +55,6 @@ export interface ChatScope {
   out: boolean;
 }
 
-/** `?unfold=<episode>`: what you've asked to be shown through ("Show them anyway"), on a read and on what you do to a message it showed. */
-export function unfoldOf(req: Request): number | null {
-  const n = Number(new URL(req.url).searchParams.get("unfold"));
-  return Number.isInteger(n) && n > 0 ? n : null;
-}
-
 /** Who you are in this couch's chat about this season. 404 for a couch you're not on, or a season that isn't. */
 export async function chatScope(user: SessionUser, seasonId: string, couchId: string | null): Promise<ChatScope> {
   if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
@@ -80,19 +75,15 @@ export async function chatScope(user: SessionUser, seasonId: string, couchId: st
   };
 }
 
-/** The conversation as this person may have it (said.ts): $1 its games, $2 the couch, $3 the season. `unfold`: what they've asked to be shown. */
-const roomFor = (user: SessionUser, scope: ChatScope, unfold: number | null = null): Promise<Room> =>
-  seasonRoom(
-    user.id,
-    {
-      couchId: scope.couchId,
-      seasonId: scope.seasonId,
-      where: `(league_id = ANY($1::uuid[]) OR (league_id IS NULL AND couch_id = $2 AND season_id = $3)) AND ${inChat("chat_messages")}`,
-      params: [scope.leagueIds, scope.couchId, scope.seasonId],
-      out: scope.out,
-    },
-    unfold
-  );
+/** The conversation as this person may have it (said.ts): $1 its games, $2 the couch, $3 the season. */
+const roomFor = (user: SessionUser, scope: ChatScope) =>
+  seasonRoom(user.id, {
+    couchId: scope.couchId,
+    seasonId: scope.seasonId,
+    where: `(league_id = ANY($1::uuid[]) OR (league_id IS NULL AND couch_id = $2 AND season_id = $3)) AND ${inChat("chat_messages")}`,
+    params: [scope.leagueIds, scope.couchId, scope.seasonId],
+    out: scope.out,
+  });
 
 export interface ChatLine {
   id: string;
@@ -112,7 +103,7 @@ export interface CouchChat {
   messages: ChatLine[];
   /** There are earlier messages than these (step 15 part 4: Earlier messages). */
   more: boolean;
-  /** Past an episode you haven't seen: which one, the latest aired (what "Show them" unfolds through), whose messages wait (names, and
+  /** Past an episode you haven't seen: which one, the latest aired, whose messages wait (names, and
    *  nobody where none do), and who the chat's own reveal lines say has revealed it. `byMark`: they wait by how far their authors had seen
    *  (a season watched at its own pace), not by airtime. Null when nothing's past you. */
   fold: (HeldBy & { episode: number; latest: number; revealed: string[]; byMark: boolean }) | null;
@@ -138,18 +129,17 @@ async function linesOf(rows: SaidRow[]): Promise<ChatLine[]> {
 }
 
 /**
- * The conversation as you may read it: held past where you are (chat-fold.ts), open through `unfold` when
- * you've asked. With `v`, just { unchanged } when nothing it's built from has changed. With `since` (a message of this
+ * The conversation as you may read it: held past where you are (chat-fold.ts). With `v`, just { unchanged } when nothing it's built from has changed. With `since` (a message of this
  * conversation, and `at` its time), everything from it on rather than the newest 300 (step 15 part 4: once you've read back,
  * the open chat keeps what you read); from the next one on once it's been deleted.
  */
 export async function readCouchChat(
   user: SessionUser,
   scope: ChatScope,
-  opts: { v?: string | null; unfold?: number | null; since?: string | null; at?: string | null } = {}
+  opts: { v?: string | null; since?: string | null; at?: string | null } = {}
 ): Promise<CouchChat | { unchanged: true; v: string } | { out: true }> {
   if (scope.out) return { out: true };
-  const room = await roomFor(user, scope, opts.unfold ?? null);
+  const room = await roomFor(user, scope);
   const { fold } = room.reader;
   const { v: said, held } = await roomState(room);
   const whose = { who: held[0]?.who ?? [], others: !!held[0]?.others, couch: !!held[0]?.couch };
@@ -177,10 +167,10 @@ export async function readCouchChat(
 export async function readEarlierChat(
   user: SessionUser,
   scope: ChatScope,
-  opts: { before: string | null; at?: string | null; unfold?: number | null }
+  opts: { before: string | null; at?: string | null }
 ): Promise<{ messages: ChatLine[]; more: boolean } | { out: true }> {
   if (scope.out) return { out: true };
-  const room = await roomFor(user, scope, opts.unfold ?? null);
+  const room = await roomFor(user, scope);
   const before = await placeIn(room, opts.before, opts.at);
   if (!before) throw new HttpError(404, "That message isn't in this chat");
   const { rows, more } = await linesIn(room, { need: CHAT_PAGE, before });
@@ -228,7 +218,7 @@ export async function postCouchChat(user: SessionUser, scope: ChatScope, rawText
   const place = await placeOf(user.id, scope, gif ? null : await askedAbout(user.id, scope.seasonId, text, about));
   const m = await writeLine(pool, { user: user as { id: string; name: string; username?: string | null }, couchId: scope.couchId, seasonId: scope.seasonId, ...place, text, gif });
   // Everyone in the conversation hears, as it would show them it (step 15 part 2: folded, quiet or not at all).
-  notifyCouchChat({ messageId: m.id, authorId: user.id, authorName: name, text, leagueId: scope.postTo, couchId: scope.couchId, seasonId: scope.seasonId });
+  notifyCouchChat({ messageId: m.id, authorId: user.id, authorName: name, text, leagueId: scope.postTo, couchId: scope.couchId, seasonId: scope.seasonId, ...(place.saidIn === "episode" ? { saidIn: "episode" as const, episode: place.episode } : {}) });
   return { id: m.id, userId: m.user_id, name: m.author_name, type: "message", text: m.text, ...(gif ? { gif } : {}), at: new Date(m.created_at).toISOString(), edited: false, reactions: {} };
 }
 
@@ -240,10 +230,9 @@ export async function editInChat(by: SessionUser, scope: ChatScope, line: { user
   return editMessage(messageId, text, { episode: Math.max(...places.map((p) => p.episode)), authorSeen: seen.length ? Math.max(...seen) : null, asked: line.asked });
 }
 
-/** A message in this conversation, for reacting, editing or removing; 404 when it isn't one, or it waits for you (`unfold`: unless you've
- *  asked to be shown it). */
-export async function messageInScope(user: SessionUser, scope: ChatScope, messageId: string, unfold: number | null = null): Promise<{ user_id: string | null; type: string; asked: boolean }> {
-  return lineToChange(await roomFor(user, scope, unfold), messageId);
+/** A message in this conversation, for reacting, editing or removing; 404 when it isn't one, or it waits for you. */
+export async function messageInScope(user: SessionUser, scope: ChatScope, messageId: string): Promise<{ user_id: string | null; type: string; asked: boolean }> {
+  return lineToChange(await roomFor(user, scope), messageId);
 }
 
 /**
@@ -268,20 +257,22 @@ export async function markCouchChatRead(userId: string, scope: ChatScope, at: un
   }
 }
 
+/** How many lines on a show, its nights' among them, they may read and haven't looked at (its Chat tab's dot). */
+async function showUnread(user: SessionUser, couchId: string, season: string, reader: SaidReader): Promise<number> {
+  const room = couchRoom(user.id, { couchId, shows: new Map([[season, reader]]), season });
+  return unreadIn(room, (n) => [`(SELECT last_read_at FROM couch_chat_reads WHERE couch_id = $1 AND season_id = $${n} AND user_id = $3)`, [season]]);
+}
+
 /**
- * The Chat tab's badge: how many of the conversation's newest 300 are someone else's, yours to read, and newer than what you've read
- * (the later of this couch's read and classic's in its games here), counted in the database (a number comes back). One that waits for you
- * isn't counted. With `reveal`, also who the chat's reveal lines say has revealed that episode (Tonight's Results are in).
+ * The Chat tab's badge: how many of the show's newest 300, its nights' among them, are someone else's, yours to read, and newer than what
+ * you've read, counted in the database (a number comes back; the tab draws a dot). One that waits for you
+ * isn't counted, nor one you heard as it was said. With `reveal`, also who the chat's reveal lines say has revealed that episode (Tonight's Results are in).
  */
 export async function couchChatUnread(user: SessionUser, scope: ChatScope, reveal: number | null): Promise<{ unread: number; revealed?: string[] }> {
   if (scope.out) return { unread: 0 };
   const room = await roomFor(user, scope);
   const [unread, revealed] = await Promise.all([
-    unreadIn(room, (n) => [
-      `GREATEST((SELECT last_read_at FROM couch_chat_reads WHERE couch_id = $2 AND season_id = $3 AND user_id = $${n}),
-                (SELECT max(last_read_at) FROM chat_reads WHERE league_id = ANY($1::uuid[]) AND user_id = $${n}))`,
-      [user.id],
-    ]),
+    showUnread(user, scope.couchId, scope.seasonId, room.reader),
     reveal === null ? null : revealedIn(room, reveal),
   ]);
   return { unread, ...(revealed ? { revealed } : {}) };

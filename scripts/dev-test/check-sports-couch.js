@@ -586,6 +586,8 @@ async function browserChecks(pool, headers, couch) {
   // And the Yankees, in their off-season (their league's line on Home, A2).
   await (await signIn({ user: fixture.username("alex"), pass: fixture.PASSWORD, headers })).call("POST", "/api/sports/follow", { league: MB, team: "9501", follow: true });
   const { page, errors, close } = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width, headers });
+  // Nothing kept from the last load: this changes the account behind the app and looks again at once.
+  await page.addInitScript(() => localStorage.removeItem("gys.kept-reads"));
   const shot = (name) => page.screenshot({ path: path.join(outDir, `${name}-${width}.png`), fullPage: false });
   const wide = async (what) => {
     const w = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
@@ -630,7 +632,7 @@ async function browserChecks(pool, headers, couch) {
     let release = () => {};
     const held = new Promise((r) => (release = r));
     const hold = async (route) => {
-      await Promise.race([held, new Promise((r) => setTimeout(r, 8000))]);
+      await Promise.race([held, new Promise((r) => setTimeout(r, 30_000))]);
       await route.continue().catch(() => {});
     };
     await page.route("**/api/me/profile", hold);
@@ -640,10 +642,10 @@ async function browserChecks(pool, headers, couch) {
       const early = await homeSays();
       check(/On now/.test(early.head) && !early.big && !TOLD.test(`${early.words} ${early.tile}`), "before the profile answers: Home says the game's on, no score", early);
       await page.goto(BASE + `/league/${FB}/week`, { waitUntil: "load" });
-      // A league as a show (docs/PLAN-sport-show.md): This week's game cards, no record on any of them yet.
-      await page.locator("[data-this-week] [data-game-card]").first().waitFor({ timeout: 8000 });
-      const records = await page.locator("[data-this-week] [data-card-record]").count();
-      check(records === 0, "before the profile answers: This week's cards show no record", records);
+      // A league as a show (docs/PLAN-sport-show.md): its Schedule's game cards, where an old link to This week lands, no record on any of them yet.
+      await page.locator("[data-league-scores] [data-game-card]").first().waitFor({ timeout: 20_000 });
+      const records = await page.locator("[data-league-scores] [data-card-record]").count();
+      check(records === 0, "before the profile answers: the schedule's cards show no record", records);
     } finally {
       release();
       await page.unroute("**/api/me/profile", hold);

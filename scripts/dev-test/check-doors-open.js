@@ -71,7 +71,7 @@ async function walk(pool, port) {
   if (!r.ok) throw new Error(`sign-in on ${port}: ${r.status}`);
   const b = await open({ width: 390, height: 844, motion: "reduce" });
   const p = b.page;
-  await p.context().addCookies([...r.headers.getSetCookie().map((c) => c.split(";")[0]).map((c) => ({ name: c.slice(0, c.indexOf("=")), value: c.slice(c.indexOf("=") + 1), url: base })), { name: "gys_tour", value: "off", url: base }]);
+  await p.context().addCookies(r.headers.getSetCookie().map((c) => c.split(";")[0]).map((c) => ({ name: c.slice(0, c.indexOf("=")), value: c.slice(c.indexOf("=") + 1), url: base })));
   const show = `/show/${w.seasonId}`;
   const pages = {
     home: "/home",

@@ -16,6 +16,8 @@ const MAY = {
   "src/lib/server/said-write.ts": "the writer, which answers its own writer with it",
   "src/lib/server/chat.ts": "one edited, its writer answered with it",
   "src/lib/server/couch-chat.ts": "which lines are a show's Chat, asked of the reader",
+  "src/lib/server/one-chat.ts": "names the table to its own conditions, asked of the reader",
+  "src/app/api/couches/[couchId]/chat/[messageId]/route.ts": "deletes one, by id",
   "src/lib/server/league-chat.ts": "names it in words only",
   "src/lib/server/watch-along.ts": "somebody's own on an episode counted, and one taken back, by id",
   "src/lib/server/reveal.ts": "writes 'riley revealed episode 5'",
@@ -65,7 +67,7 @@ test("only the reader selects anybody's words", () => {
 });
 
 test("only the writer puts anybody's words in", () => {
-  // The app's own line of who revealed what isn't anybody's words, and goes with slice 4.
+  // The app's own line of who revealed what isn't anybody's words: Chat doesn't draw it since slice 4, and Tonight says who's revealed it by it.
   const FREE = new Set(["src/lib/server/said-write.ts", "src/lib/server/reveal.ts"]);
   assert.deepEqual(files.filter((f) => /INSERT INTO (?:chat_messages|watch_reactions)\b/.test(f.text) && !FREE.has(f.name)).map((f) => f.name), []);
 });

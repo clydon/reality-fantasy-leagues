@@ -185,3 +185,13 @@ test("calm clocks: days when it's more than a day out, a ticking countdown insid
   C.clockFor(false);
   assert.match(C.airTime(at(4, 13)), /^Wed 1\sPM$/);
 });
+
+test("the couch's one Chat: a push from Home, a crossfade to a show's own, and up to Home", () => {
+  assert.ok(R.isNewDesignRoute("/chat"));
+  assert.equal(R.paths.chat("c1"), "/chat?couch=c1");
+  assert.equal(R.navKind("/home", "/chat"), "push");
+  assert.equal(R.navKind("/chat", `${S}/chat`), "fade");
+  assert.equal(R.navKind(`${S}/chat`, R.paths.chat("c1")), "fade");
+  assert.equal(R.navKind("/chat", R.paths.episode("s1", 12)), "fade");
+  assert.equal(R.upFrom("/chat"), "/home");
+});

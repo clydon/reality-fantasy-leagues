@@ -26,7 +26,10 @@ Newest first. The plan or archive section named holds the detail.
   `check-new-couches.js`): types over the last two commits, `npm run lint:styles-prune`, and a run of `check-game-settings.js --only=busy`, `control-limits.js` and the older checks that were moved to the new page.
 - **One Home: built, not released** (2026-12-25, branch `old-home-out`, with release-521 to b750a20d4 joined in; [PLAN-hub.md](PLAN-hub.md), "One Home"). No migration. The older Home, its switch in Settings, the TV guide's page and
   the hub's lab are out; somebody with nothing on Home yet has a page of its own (`channels/first-page.tsx`). To reuse: `home-ways.js` (Home as a hand uses it, for any check), `check-first-page.js`
-  (eighteen kinds of person, on a built release too). Later: the two columns nobody reads (BACKLOG 985).
+  (nineteen kinds of person, on a built release too). Later: the two columns nobody reads (BACKLOG 985). In the same branch, found by its checks: "Not yet" to "Watched all of Episode 4?", asked from Home or a
+  notification, brought the question straight back; Next's router heard a closing sheet's step back before the sheets did (`ui/sheet-history.ts` hearSteps, which has to stay where it is; `check-sheet-back.js`).
+  **The first-time tour went the same day,** on the user's yes, in a commit of its own ([DEAD-CODE.md](DEAD-CODE.md)): what somebody new needs is in the first evening. A check that sent `gys_tour=off` needn't: `browser.js` has
+  `lean: true` for a phone Home has never been on.
 - **Who's won, the Scoreboard: built, not released** (2026-12-25, branch `whos-won-build`, over 5.20 as it's live; [whos-won.md](design-round/whos-won.md)). No migration. One page in place of the
   Trophy shelf, Head to head, Your record and a season's Finished games. What a win is has one rule, `src/lib/game/whos-won.ts`, and whatever says how many somebody's won asks it. Left: BACKLOG 960 to 962. To reuse:
   `whos-won-copy.js` (the couch's games on a copy, as each person), `check-whos-won.js` (thirteen made-up couches; `--cards`), `whos-won-looks.js` (nineteen more, drawn, with no server), `copy-pages.js`, `read-speed.sh`, and

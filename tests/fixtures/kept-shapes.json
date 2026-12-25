@@ -17,7 +17,7 @@
   },
   "episodes": {
     "n": 1,
-    "shape": "b9c2209245d6"
+    "shape": "f91f1a634c98"
   },
   "archive": {
     "n": 2,
@@ -119,9 +119,9 @@
     "n": 1,
     "shape": "83747425df68"
   },
-  "chat": {
-    "n": 2,
-    "shape": "87455ea5b955"
+  "one-chat": {
+    "n": 1,
+    "shape": "c1cf40078f37"
   },
   "chat-badge": {
     "n": 1,
@@ -145,11 +145,11 @@
   },
   "home": {
     "n": 4,
-    "shape": "68239670d454"
+    "shape": "77a802c2420f"
   },
   "couch-hub": {
     "n": 4,
-    "shape": "3c0ea4624bf7"
+    "shape": "6bb70d2fe8b4"
   },
   "on-now": {
     "n": 1,

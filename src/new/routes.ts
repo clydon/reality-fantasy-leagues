@@ -3,6 +3,8 @@
 //
 //   /home                                    the hub (depth 0)
 //   /show/[seasonId]/[tab]                   a show space's five tabs (depth 1)
+//   /chat                                    the couch's one Chat, every show in it (depth 1; docs/PLAN-talk.md slice 4); a show's Chat tab is
+//                                            the same page, on that show
 //   /show/[seasonId]/backstage|draft|blind|waivers|scoring   pushed over the show (depth 2; a Backstage page is 3)
 //   /show/[seasonId]/cast/stats|people|table/... a stat, two people side by side, the table: under Castaways, inside its tab (depth 2;
 //                                            docs/PLAN-every-stat.md)
@@ -31,7 +33,7 @@
 // "/" is Home or the front page (next.config.ts), and the older design's addresses go to these (src/lib/old-addresses.ts).
 
 /** The first parts of the app's own addresses. */
-export const NEW_DESIGN_PREFIXES = ["/home", "/games", "/show", "/league", "/settings", "/start", "/join", "/desk", "/welcome", "/signin", "/about", "/terms", "/reset-password"] as const;
+export const NEW_DESIGN_PREFIXES = ["/home", "/games", "/chat", "/show", "/league", "/settings", "/start", "/join", "/desk", "/welcome", "/signin", "/about", "/terms", "/reset-password"] as const;
 
 export function isNewDesignRoute(pathname: string): boolean {
   return NEW_DESIGN_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
@@ -77,6 +79,8 @@ export const paths = {
   home: "/home",
   /** Games (docs/PLAN-play.md): your games in a row, then the wall. */
   games: "/games",
+  /** The couch's one Chat; `couchId`, one of your couches that isn't the one you're on. */
+  chat: (couchId?: string | null) => (couchId ? `/chat?couch=${couchId}` : "/chat"),
   welcome: "/welcome",
   /** Signing in, then on to `next` (a path of this site) once you're in. */
   signin: (next?: string) => (next ? `/signin?next=${encodeURIComponent(next)}` : "/signin"),
@@ -240,6 +244,7 @@ export function depthOf(href: string): number {
       // A team's page (B2) and a game's matchup screen are a level under its league's tabs.
       return (p[3] === "team" || p[3] === "game") && p[4] ? 2 : 1;
     case "games":
+    case "chat":
     case "settings":
     case "start":
     case "join":

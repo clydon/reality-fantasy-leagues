@@ -53,7 +53,7 @@ const s = (ms) => `${(ms / 1000).toFixed(2)} s`;
       const at = `http://localhost:${port}`;
       const { page, close, quiet } = await open({ width: 390, height: 844, motion: "reduce" });
       try {
-        await page.context().addCookies([{ name: "gys_tour", value: "off", url: at }, ...(signedIn ? [{ name: "better-auth.session_token", value: cookie, url: at }] : [])]);
+        if (signedIn) await page.context().addCookies([{ name: "better-auth.session_token", value: cookie, url: at }]);
         await page.route((u) => u.hostname !== "localhost", (r) => r.abort());
         const cdp = await page.context().newCDPSession(page);
         await cdp.send("Network.enable");

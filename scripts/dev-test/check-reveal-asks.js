@@ -35,7 +35,8 @@
 // hidden episode to Reveal (the final review, finding 3: a watcher would get the players' ask).
 // Brings each world up and takes it down. It IS new-fixture's zt_nd_ couch: never run it beside another check on it. Local database only.
 //
-//   npx next dev -p 3026   (BASE from .env.local)
+//   npx next dev -p 3026   (BASE from .env.local; or a build, which has the app's own worker: it's kept out, or it asks in the page's place and the answers
+//                          held back or refused here are never seen)
 //   node scripts/dev-test/check-reveal-asks.js [--games=2] [--width=390] [--only=pace|night|others|watcher]
 require("dotenv").config({ path: ".env.local", quiet: true });
 const crypto = require("crypto");
@@ -105,7 +106,7 @@ async function main() {
     const w = await paceNight.up(pool, { games: GAMES });
     const marks = async () => (await pool.query("SELECT results_seen_through AS n FROM league_memberships WHERE league_id = ANY($1::uuid[]) AND user_id = $2", [w.ids, w.users.casey])).rows.map((x) => x.n);
     const start = await marks();
-    b = await open({ user: fixture.username("casey"), pass: fixture.PASSWORD, width: WIDTH, motion: "off" });
+    b = await open({ user: fixture.username("casey"), pass: fixture.PASSWORD, width: WIDTH, motion: "off", worker: false });
     const writes = [];
     b.page.on("request", (r) => {
       if (r.method() === "POST" && /\/catchup$/.test(new URL(r.url()).pathname)) writes.push(r.postData());
@@ -131,6 +132,8 @@ async function main() {
     // name alone, never a count of every game catching up on the episode.
     const lineOf = async () => {
       await b.page.goto(b.BASE + `/show/${w.seasonId}/game/${w.ids[0]}`, { waitUntil: "load" });
+      // (By the server's answer, not by the copy this phone kept of the page, which is up first.)
+      await b.page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
       await reveal.waitFor({ timeout: 60000 });
       await reveal.click();
       const t = (await ask.waitFor({ timeout: 5000 }).then(() => ask.innerText(), () => null))?.trim() ?? null;
@@ -254,6 +257,8 @@ async function main() {
         await b.page.locator("[data-progress-pace]").first().waitFor({ timeout: 60000 });
         await b.page.locator("[data-progress-pace]").first().click();
         await ask.waitFor({ timeout: 5000 });
+        // (A second tap within half a second, where the first one was, isn't an answer: ui/busy.tsx secondTap.)
+        await b.page.waitForTimeout(700);
         slow = true;
         const t0 = Date.now();
         await b.page.locator("[data-reveal-yes]").first().click();
@@ -289,7 +294,7 @@ async function main() {
   b = null;
   if (part("night")) try {
     const w = await night.up(pool, { phase: "results" });
-    b = await open({ user: fixture.username(w.viewer), pass: fixture.PASSWORD, width: WIDTH, motion: "off" });
+    b = await open({ user: fixture.username(w.viewer), pass: fixture.PASSWORD, width: WIDTH, motion: "off", worker: false });
     const writes = [];
     b.page.on("request", (r) => {
       if (r.method() === "POST" && /\/(reveal|catchup)$/.test(new URL(r.url()).pathname)) writes.push(r.url());
@@ -391,7 +396,7 @@ async function everyOtherWay(pool) {
     const f = (await pool.query("SELECT seen_through AS n FROM show_follows WHERE user_id = $1 AND season_id = $2", [user, sid])).rows[0]?.n ?? null;
     return `${rows.map((x) => x.n).join(",")}|${f}`;
   };
-  let b = await open({ user: fixture.username("sam"), pass: fixture.PASSWORD, width: WIDTH, motion: "off" });
+  let b = await open({ user: fixture.username("sam"), pass: fixture.PASSWORD, width: WIDTH, motion: "off", worker: false });
   try {
     const writes = [];
     b.page.on("request", (r) => {
@@ -427,16 +432,6 @@ async function everyOtherWay(pool) {
       await b.page.waitForTimeout(1200);
       check(/Watch Ep(isode)? 4/.test(said) && there && !(await sheetOf(4).isVisible().catch(() => false)) && !writes.length && !(await overlayUp()), "Home's bar, two behind: Watch Episode 4, to its watch along, nothing played or written", { said, url: b.page.url(), writes });
     } else check(false, "Home has sam's bar");
-
-    // The review of the three asks, finding 4: the Chat tab's fold (riley and jordan talking since Ep 4 aired) and its "I've seen Ep 4":
-    // asks first (it played and wrote on the tap).
-    await b.page.goto(b.BASE + `/show/${sid}/chat`, { waitUntil: "load" });
-    const foldReveal = b.page.locator("[data-fold-reveal]").first();
-    if (await foldReveal.waitFor({ timeout: 30000 }).then(() => true, () => false)) {
-      const n = Number(((await foldReveal.textContent()) || "").match(/(\d+)\s*$/)?.[1]);
-      await foldReveal.click();
-      await asksFirst("the chat fold's I've seen it", n);
-    } else check(false, "the Chat tab's fold offers I've seen it");
 
     // The bar on the show's other tabs: Seen it, beside Watch Ep 4 (two behind: the one-at-a-time guard).
     await b.page.goto(b.BASE + `/show/${sid}/games`, { waitUntil: "load" });
@@ -519,7 +514,10 @@ async function everyOtherWay(pool) {
     if (await begin.waitFor({ timeout: 30000 }).then(() => true, () => false)) {
       await begin.click();
       await b.page.locator("[data-watch-start]").waitFor({ state: "detached", timeout: 10000 }).catch(() => {});
+      // (At a person's pace: a tap on what has only just moved in under it isn't its own.)
+      await b.page.waitForTimeout(1500);
       await b.page.locator('[data-watch-nudge="time"]').first().click();
+      await b.page.waitForTimeout(800);
       await b.page.locator('[data-watch-nudge="end"]').first().click();
       await b.page.locator("[data-watch-end]").waitFor({ timeout: 10000 });
       await b.page.locator("[data-watch-reveal]").click();
@@ -584,7 +582,7 @@ async function everyOtherWay(pool) {
   await kat.call("POST", `/api/seasons/${sid}/catchup`, { leagueId: L.pool, couch: fx.couchId });
   const katMark = async () => (await pool.query("SELECT results_seen_through AS n FROM league_memberships WHERE league_id = $1 AND user_id = $2", [L.pool, katId])).rows[0]?.n ?? null;
   const was = await katMark();
-  b = await open({ user: fixture.username("kat"), pass: fixture.PASSWORD, width: WIDTH, motion: "off" });
+  b = await open({ user: fixture.username("kat"), pass: fixture.PASSWORD, width: WIDTH, motion: "off", worker: false });
   try {
     const writes = [];
     b.page.on("request", (r) => {
@@ -691,7 +689,7 @@ async function watcherRows(pool) {
   // The Episodes tab as `who`, every hidden episode that ever appears, from the first frame (Home's cached guess included), with Ep 4's
   // box then Ep 5's tapped.
   const tab = async (who) => {
-    const b = await open({ user: fixture.username(who), pass: fixture.PASSWORD, width: WIDTH, motion: "off" });
+    const b = await open({ user: fixture.username(who), pass: fixture.PASSWORD, width: WIDTH, motion: "off", worker: false });
     try {
       await b.page.context().addInitScript(() => {
         window.__hidden = [];

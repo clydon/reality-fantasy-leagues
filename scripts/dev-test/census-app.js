@@ -114,7 +114,6 @@ function situations() {
     { id: "hub-solo", surface: "hub", who: "zt_so_alex", go: "/home", ready: "[data-hub]", flavor: "competition", lens: "solo: on no couch", full: true },
     { id: "hub-riley", surface: "hub", who: "riley", go: "/home", ready: "[data-hub]", flavor: "competition", lens: "caught up, all set or a move due, a Game admin", full: false },
     { id: "hub-add-show", surface: "hub", who: "alex", go: "/home", ready: "[data-hub]", act: async (p) => { await tap(p, "[data-add-show-poster]"); await sheetOpen(p); }, flavor: "mixed", lens: "following: Add a show", full: false },
-    { id: "hub-tour", surface: "onboarding", who: "sam", tour: true, go: "/home?tour=1", ready: "[data-hub]", flavor: "competition", lens: "first-time tour, its welcome card", full: false },
     { id: "hub-bell-dot", surface: "notifications", who: "alex", go: "/home", ready: "[data-hub]", flavor: "competition", lens: "notifications: the bell's dot on the hub, a week unread", full: false },
     { id: "hub-bell", surface: "notifications", who: "alex", go: "/home", ready: "[data-hub]", act: async (p) => { await tap(p, "[data-bell]"); await p.waitForTimeout(900); }, flavor: "mixed", lens: "notifications: the bell", full: false },
     { id: "hub-bell-sam", surface: "notifications", who: "sam", go: "/home", ready: "[data-hub]", act: async (p) => { await tap(p, "[data-bell]"); await p.waitForTimeout(900); }, flavor: "competition", lens: "notifications: the bell, two episodes behind (the guard's words)", full: false },
@@ -286,15 +285,15 @@ async function capture(p, s) {
   const want = (id) => !ONLY || new RegExp(ONLY).test(id);
   await setup();
   const sessions = new Map();
-  const session = async (who, tour) => {
-    const key = (who || "anon") + (tour ? ":tour" : "");
-    if (!sessions.has(key)) sessions.set(key, await open(who ? { user: u(who), pass: PASS, width: W, height: H, motion: "reduce", tour: !!tour } : { width: W, height: H, motion: "reduce" }));
+  const session = async (who) => {
+    const key = who || "anon";
+    if (!sessions.has(key)) sessions.set(key, await open(who ? { user: u(who), pass: PASS, width: W, height: H, motion: "reduce" } : { width: W, height: H, motion: "reduce" }));
     return sessions.get(key);
   };
   try {
     for (const s of situations().filter((x) => want(x.id))) {
       try {
-        const b = await session(s.who, s.tour);
+        const b = await session(s.who);
         if (!s.continue) {
           const go = typeof s.go === "function" ? s.go() : s.go;
           if (!go || /undefined/.test(go)) throw new Error("its fixture id is missing (run with --up)");

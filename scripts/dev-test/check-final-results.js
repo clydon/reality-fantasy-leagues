@@ -21,7 +21,7 @@ require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path_ = require("path");
 const { Pool } = require("pg");
-const { open, api } = require("./browser");
+const { onScreen, open, api } = require("./browser");
 const fixture = require("./new-fixture");
 const { loadSeasons } = require("../../db/season-clock.js");
 const { finalResults } = require("../../db/reminders.js");
@@ -102,6 +102,7 @@ function fullAnswer(prompt) {
     check(r.status === 200 && r.body.stage === "early" && r.body.finalAt === finalAt.toISOString(), "alex reveals Episode 6 early; the reveal knows its final time", JSON.stringify({ stage: r.body.stage, finalAt: r.body.finalAt }));
 
     const b = await open({ user: fixture.username("jordan"), pass: fixture.PASSWORD, width, motion: "off" });
+    onScreen(b.page);
     close = b.close;
     const { page, BASE, errors } = b;
     const shot = (name) => shots && page.screenshot({ path: path_.join(shots, `${name}.png`) });
@@ -109,9 +110,11 @@ function fullAnswer(prompt) {
     const door = page.locator("[data-act=watch]");
     await door.waitFor({ timeout: 30000 });
     const status = await door.innerText();
-    check(/Watch Ep(isode)? 6/i.test(status) && /Your results open after/i.test(status), "jordan's Home: Watch Episode 6, and that the results open after it", status.slice(0, 300));
+    // (Its short words when there's a move after them too: "Results after, then 1 move", lib/hub/channels.ts watchOne.)
+    const AFTER = /(Your results open|Results) after/i;
+    check(/Watch Ep(isode)? 6/i.test(status) && AFTER.test(status), "jordan's Home: Watch Episode 6, and that the results open after it", status.slice(0, 300));
     const all = () => page.locator("[data-hub]").innerText();
-    check((await page.locator('[data-status="reveal"]').count()) === 1 && !(await all()).includes(OUT6), "with I've seen it beside it, and no names");
+    check((await page.locator('[data-channel] [data-seen="reveal"]').count()) === 1 && !(await all()).includes(OUT6), "with I've seen it beside it, and no names");
     await shot("hub-early");
     await page.goto(`${BASE}/show/${sid}/tonight`, { waitUntil: "load" });
     await page.locator("[data-seen-it='6']").waitFor({ timeout: 30000 });
@@ -141,7 +144,7 @@ function fullAnswer(prompt) {
     // (Home keeps its last answer for a minute, data.ts useHome: read again before it's asked what it says now.)
     await page.waitForTimeout(3000);
     const now6 = await door.innerText();
-    check(/Watch Ep(isode)? 6/i.test(now6) && /Your results open after/i.test(now6) && !(await all()).includes(OUT6), "jordan's Home now: the same, and still no names", now6);
+    check(/Watch Ep(isode)? 6/i.test(now6) && AFTER.test(now6) && !(await all()).includes(OUT6), "jordan's Home now: the same, and still no names", now6);
 
     // ---------- at their time: the hourly job ----------
     const [season] = await loadSeasons(pool, "ss.id = $1", [sid]);
@@ -160,6 +163,7 @@ function fullAnswer(prompt) {
 
     // ---------- the reveal again ----------
     const a = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width, motion: "off" });
+    onScreen(a.page);
     const ap = a.page;
     await ap.goto(`${BASE}/show/${sid}/tonight`, { waitUntil: "load" });
     await ap.locator("[data-morning='6']").waitFor({ timeout: 30000 });
@@ -181,6 +185,7 @@ function fullAnswer(prompt) {
     await wait(1500);
     check((await overlay.getAttribute("aria-hidden")) !== "false", "it never opens by itself (a reload)");
     const rr = await open({ user: fixture.username("riley"), pass: fixture.PASSWORD, width, motion: "off" });
+    onScreen(rr.page);
     await rr.page.goto(`${BASE}${of("riley").link}`, { waitUntil: "load" });
     // A link asks first, as every way to a reveal does (check-reveal-asks.js).
     await rr.page.locator("[data-watched-yes]").click({ timeout: 30000 });

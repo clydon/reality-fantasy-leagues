@@ -185,8 +185,9 @@ export function TabBar({
   seasonId: string;
   tabs: readonly ShowTab[];
   current: ShowTab;
-  /** How many things wait on a tab: Tonight's are moves to make and a reveal waiting, Chat's are messages you haven't read. A quiet count
-   *  on a show (yellow is the strip's, red is for leaving), none on the tab you're on; a sport keeps its red. */
+  /** How many things wait on a tab: Tonight's are moves to make and a reveal waiting. A quiet count
+   *  on a show (yellow is the strip's, red is for leaving), none on the tab you're on; a sport keeps its red. Chat's are lines you haven't read, and
+   *  only ever a dot: a watch along is thirty of them. */
   badges?: Partial<Record<ShowTab, number>>;
   sport?: boolean;
   /** The show's own words for a tab ("Schedule", "Players": lib/game/show-words.ts); null until the show's in (its tabs
@@ -221,13 +222,19 @@ export function TabBar({
             />
             {/* Unseen, not gone: the tab keeps its name for a screen reader. */}
             <span className={labels === null ? "opacity-0" : undefined}>{label}</span>
-            {!!badge && (
+            {!!badge && tab === "chat" && (
+              <>
+                <i data-tab-badge={badge} aria-hidden className={`absolute left-[calc(50%+7px)] top-2 size-2.5 rounded-full ${sport ? "bg-live" : "bg-foreground"}`} />
+                <span className="sr-only">, something new</span>
+              </>
+            )}
+            {!!badge && tab !== "chat" && (
               <span
                 data-tab-badge={badge}
                 className={`absolute left-[calc(50%+5px)] top-[7px] grid h-[18px] min-w-[18px] place-items-center rounded-[9px] px-[5px] text-badge font-extrabold ${sport ? "bg-live text-live-foreground" : "bg-foreground text-background"}`}
               >
                 {badge}
-                {!sport && <span className="sr-only">{tab === "chat" ? " unread" : " to do"}</span>}
+                {!sport && <span className="sr-only"> to do</span>}
               </span>
             )}
           </NavLink>

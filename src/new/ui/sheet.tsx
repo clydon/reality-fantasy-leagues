@@ -7,6 +7,7 @@ import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useSheetSwipe } from "@/new/ui/use-sheet-swipe";
 import { useSheetHistory } from "./sheet-history";
 import { ARRIVE, SPRING } from "./swipe-pager";
+import { useTitleStep } from "./title-card";
 
 // The new design's sheet (the mock's .sheet): rises from the bottom of the phone column over a scrim, a grab
 // handle, a condensed caps title with one line under it, and a close button. Base UI's Dialog traps focus and
@@ -42,6 +43,7 @@ export function Sheet({
   clear,
   done,
   ask,
+  hero,
   children,
 }: {
   open: boolean;
@@ -71,6 +73,10 @@ export function Sheet({
   done?: boolean;
   /** Beside its title: the small mark that says what what's in it does (manage/board/why.tsx). */
   ask?: ReactNode;
+  /** What the sheet is about is its whole head (Add to my shows: watching/add-it.tsx): a picture edge to edge, `kicker` and the title big over its foot,
+   *  `aside` at the title's right, and Close (and Back) on dark discs. As tall as it is whether the picture's come or not; the sheet may be nearly the
+   *  screen. */
+  hero?: { art: ReactNode; kicker?: ReactNode; aside?: ReactNode };
   children: ReactNode;
 }) {
   const popupRef = useRef<HTMLDivElement>(null);
@@ -99,7 +105,7 @@ export function Sheet({
           }}
           {...swipe}
           data-keyboard={keyboard ? "" : undefined}
-          className={`nd-fixed-x fixed bottom-0 z-[81] flex ${low ? "max-h-[68dvh]" : "max-h-[88dvh]"} ${tall ? "h-[88dvh]" : ""} flex-col rounded-t-[14px] bg-card text-foreground shadow-sheet outline-none transition-transform duration-[380ms] ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none data-[ending-style]:translate-y-[105%] data-[starting-style]:translate-y-[105%]`}
+          className={`nd-fixed-x fixed bottom-0 z-[81] flex ${low ? "max-h-[68dvh]" : hero ? "max-h-[96dvh]" : "max-h-[88dvh]"} ${tall ? "h-[88dvh]" : ""} flex-col rounded-t-[14px] bg-card text-foreground shadow-sheet outline-none transition-transform duration-[380ms] ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none data-[ending-style]:translate-y-[105%] data-[starting-style]:translate-y-[105%]`}
           style={
             keyboard
               ? // Over the keyboard: its bottom on it, and no taller than the viewport that's left (the handle at the top of it).
@@ -113,6 +119,8 @@ export function Sheet({
               <span className="absolute inset-0 bg-[linear-gradient(180deg,rgba(16,14,21,.3),rgba(16,14,21,.62)_45%,var(--card)_96%)]" />
             </div>
           )}
+          {hero && <Hero hero={hero} title={title} back={back} busy={busy} />}
+          {!hero && <>
           <div data-sheet-handle className="relative z-[1] flex-none cursor-grab pb-1.5 pt-2.5" style={{ touchAction: "none" }} aria-hidden>
             <i className={`mx-auto block h-1 w-10 rounded-full ${cover ? "bg-white/50" : "bg-input"}`} />
           </div>
@@ -173,18 +181,58 @@ export function Sheet({
               )}
             </div>
           </div>
+          </>}
           {bar}
           {/* A tall sheet's body takes the room, so its foot sits at the bottom however short the body (BACKLOG 348 b: Start it rode up
               under a short setup, half the screen empty below it). */}
-          <div className={`min-h-0 ${tall ? "flex-1" : ""} overflow-y-auto overscroll-contain px-4 ${foot ? "pb-3" : "pb-[22px]"} ${stepper ? "overflow-x-hidden" : ""}`}>{stepper ? <div ref={body}>{children}</div> : children}</div>
+          <div className={`min-h-0 ${tall ? "flex-1" : ""} overflow-y-auto overscroll-contain px-4 ${hero ? "pb-4" : foot ? "pb-3" : "pb-[22px]"} ${stepper ? "overflow-x-hidden" : ""}`}>{stepper ? <div ref={body}>{children}</div> : children}</div>
           {foot && (
-            <div data-sheet-foot className="relative flex-none px-4 pb-4 pt-2 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-5 before:bg-gradient-to-t before:from-card before:to-transparent">
+            <div data-sheet-foot className={`relative flex-none px-4 pb-4 ${hero ? "" : "pt-2"} before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-5 before:bg-gradient-to-t before:from-card before:to-transparent`}>
               {foot}
             </div>
           )}
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>
+  );
+}
+
+/** On a picture: Close and Back. */
+const DISC = "nd-press absolute top-2.5 grid size-11 place-items-center rounded-full bg-background/70 text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground";
+/** The title's sizes on a picture that has something at its right (title-card.ts). */
+const HERO_STEPS = [44, 36, 30, 26];
+
+function Hero({ hero, title, back, busy }: { hero: { art: ReactNode; kicker?: ReactNode; aside?: ReactNode }; title: ReactNode; back?: { label: string; onClick: () => void }; busy?: boolean }) {
+  const name = useRef<HTMLHeadingElement>(null);
+  const size = useTitleStep(name, typeof title === "string" ? title : "", HERO_STEPS);
+  return (
+    <div data-sheet-hero className="relative flex min-h-[196px] flex-none flex-col justify-end rounded-t-[14px] [@media(max-height:680px)]:min-h-[156px]">
+      <span aria-hidden className="absolute inset-0 overflow-hidden rounded-t-[14px]">
+        {hero.art}
+        <span className="absolute inset-0 bg-gradient-to-t from-card via-card/45 to-transparent" />
+      </span>
+      <span aria-hidden data-sheet-handle style={{ touchAction: "none" }} className="absolute inset-x-0 top-0 h-7 cursor-grab">
+        <i className="mx-auto mt-2 block h-1 w-10 rounded-full bg-white/70" />
+      </span>
+      {back && (
+        <button type="button" aria-label={back.label} data-sheet-back onClick={back.onClick} className={`${DISC} left-2.5`}>
+          <ChevronLeft className="size-5" aria-hidden />
+        </button>
+      )}
+      {/* (A long name on a narrow phone makes room for itself: it never runs under Close or Back.) */}
+      <div className="pointer-events-none relative flex items-end justify-between gap-3 px-4 pb-1 pt-[62px] [&>:last-child]:pointer-events-auto">
+        <div className="min-w-0 flex-1">
+          <span data-sheet-kicker className="type-kicker block min-h-[11px]">{hero.kicker}</span>
+          <Dialog.Title ref={name} className="type-title mt-1.5 text-balance [overflow-wrap:anywhere]" style={{ fontSize: size }}>
+            {title}
+          </Dialog.Title>
+        </div>
+        {hero.aside}
+      </div>
+      <Dialog.Close aria-label="Close" disabled={busy} className={`${DISC} right-2.5 disabled:pointer-events-none disabled:opacity-30`}>
+        <X className="size-5" aria-hidden />
+      </Dialog.Close>
+    </div>
   );
 }
 

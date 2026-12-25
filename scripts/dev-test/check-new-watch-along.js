@@ -81,6 +81,8 @@ const out = args.find((a) => !a.startsWith("--"));
 if (!out) throw new Error("usage: check-new-watch-along.js <outDir> [--width=390] [--keep] [--api]");
 const width = Number((args.find((a) => a.startsWith("--width=")) || "--width=390").slice(8));
 const apiOnly = args.includes("--api");
+// The API half, then only the browsers watching together (part 3).
+const onlyTogether = args.includes("--together");
 const PASSWORD = fixture.PASSWORD;
 const u = fixture.username;
 
@@ -100,7 +102,7 @@ const MIN = 60_000;
   closers.push(gifs.close);
   try {
     const fx = await fixture.up(pool);
-    const so = await soloFixture.up(pool);
+    await soloFixture.up(pool);
     const sid = fx.seasonId;
     const tsid = fx.traitorsSeasonId;
     const A = fx.couchId;
@@ -688,9 +690,14 @@ const MIN = 60_000;
       // Episode 6 back to three days off for sam's and riley's own time (alex's live night comes last).
       await pool.query("UPDATE show_seasons SET premiere_date = current_date + 3 - 35, air_time = '20:00' WHERE id = $1", [sid]);
 
-      // ---------- sam: Episode 4, on his own time, with GIFs ----------
       const S = await browse(u("sam"), "sam", { "x-gys-gifs": gifs.url });
       const pg = S.pg;
+      const R = await browse(u("riley"), "riley", { "x-gys-gifs": "off" });
+      const rp = R.pg;
+      const X1 = await browse(u("alex"), "alex");
+      const xp = X1.pg;
+      if (!onlyTogether) {
+      // ---------- sam: Episode 4, on his own time, with GIFs ----------
       await pg.goto(`${BASE}/show/${sid}/tonight`, { waitUntil: "load" });
       const cardEl = pg.locator('[data-watch-card="4"]');
       // Tonight's Watch along card left Tonight in its redesign (d91c6807, 2026-11-15): where it isn't, the watch along opens by its
@@ -739,7 +746,15 @@ const MIN = 60_000;
       check((await pg.locator("[data-watch-bar] [data-gif-button]").count()) === 0 && (await pg.locator("[data-watch-send]").isEnabled()), "typing: the GIF chip becomes send");
       await pg.locator("[data-watch-say]").press("Enter");
       await pg.locator('[data-watch-chat] [data-chat-mine]:has-text("zt: watching along")').waitFor({ timeout: 10_000 });
-      check((await said("sam")).some((x) => x.said_in === "watch" && x.at_ms > 0 && x.text === "zt: watching along" && x.couch_id === A), "saying something: in the stream as you, kept on the couch");
+      // (In the stream at once, and on its way to the couch behind it: outbox.)
+      const kept = async (is) => {
+        for (let i = 0; i < 40; i++) {
+          if (is(await said("sam"))) return true;
+          await pg.waitForTimeout(250);
+        }
+        return false;
+      };
+      check(await kept((all) => all.some((x) => x.said_in === "watch" && x.at_ms > 0 && x.text === "zt: watching along" && x.couch_id === A)), "saying something: in the stream as you, kept on the couch");
       // A GIF from the stand-in.
       await pg.locator("[data-gif-button]").click();
       await S.sheet().locator("[data-gif-grid] [data-gif]").first().waitFor({ timeout: 10_000 });
@@ -749,7 +764,7 @@ const MIN = 60_000;
       await S.shot("gif-sheet");
       await S.sheet().locator("[data-gif]").first().click();
       await pg.locator("[data-watch-chat] [data-chat-mine] img").waitFor({ timeout: 10_000 });
-      check((await said("sam")).some((x) => x.text === "GIF" && x.gif?.id === fakeGifs.idOf("Plot twist")), "a GIF: Plot twist, kept with its picture");
+      check(await kept((all) => all.some((x) => x.text === "GIF" && x.gif?.id === fakeGifs.idOf("Plot twist"))), "a GIF: Plot twist, kept with its picture");
       await pg.waitForTimeout(600);
       await S.shot("gif-sent");
       await S.wide("the watch along");
@@ -757,7 +772,7 @@ const MIN = 60_000;
       // Take it back: the small X on his own bubble (the room sheet's job, placed: W1).
       await pg.locator('[data-watch-chat] [data-chat-mine]:has-text("zt: watching along") [data-take-back]').click();
       await pg.locator('[data-watch-chat] [data-chat-mine]:has-text("zt: watching along")').waitFor({ state: "detached", timeout: 10_000 });
-      check(!(await said("sam")).some((x) => x.text === "zt: watching along"), "taken back: gone from the stream and the couch");
+      check(await kept((all) => !all.some((x) => x.text === "zt: watching along")), "taken back: gone from the stream and the couch");
       // Pause, then on again.
       await pg.locator("[data-watch-pause]").click();
       const paused = await clockOf(pg);
@@ -810,8 +825,6 @@ const MIN = 60_000;
       check(errs.length === 0, "sam: no page errors", errs.join(" | "));
 
       // ---------- riley: the Traitors (a show she only watches), no GIFs ----------
-      const R = await browse(u("riley"), "riley", { "x-gys-gifs": "off" });
-      const rp = R.pg;
       await rp.goto(`${BASE}/show/${tsid}/tonight`, { waitUntil: "load" });
       const tcard = rp.locator('[data-watch-card="3"]');
       if (await tcard.waitFor({ timeout: 10_000 }).then(() => true, () => false)) {
@@ -827,6 +840,8 @@ const MIN = 60_000;
       await rp.waitForTimeout(600);
       check((await rp.locator("[data-gif-button]").count()) === 0 && (await rp.locator("[data-watch-send]").count()) === 1, "no GIFs set up: no GIF chip, send only");
       await rp.locator('[data-watch-nudge="time"]').first().click();
+      // (At a person's pace: a tap on what has only just moved in under it isn't its own, kept-reads.tsx.)
+      await rp.waitForTimeout(800);
       await rp.locator('[data-watch-nudge="end"]').click();
       await rp.locator("[data-watch-end]").waitFor({ timeout: 5000 });
       const endText = await rp.locator("[data-watch-end]").innerText();
@@ -902,8 +917,6 @@ const MIN = 60_000;
 
       // ---------- alex: Episode 6 on air, and the hub's ways in ----------
       await onAir();
-      const X1 = await browse(u("alex"), "alex");
-      const xp = X1.pg;
       await xp.goto(`${BASE}/show/${sid}/tonight`, { waitUntil: "load" });
       const live = xp.locator('[data-watch-card="6"][data-watch-status="live"]');
       if (await live.waitFor({ timeout: 10_000 }).then(() => true, () => false)) {
@@ -943,7 +956,7 @@ const MIN = 60_000;
       await xp.locator("[data-watch-say]").fill("zt: live from the couch");
       await xp.locator("[data-watch-say]").press("Enter");
       await xp.locator("[data-watch-chat] [data-chat-mine]").waitFor({ timeout: 10_000 });
-      check((await said("alex")).some((x) => x.episode === 6 && x.text === "zt: live from the couch"), "saying something live: kept on Episode 6");
+      check(await until(async () => (await said("alex")).some((x) => x.episode === 6 && x.text === "zt: live from the couch")), "saying something live: kept on Episode 6");
       // Move the clock to 4:40: riley's 4:00 has reached him.
       await xp.locator('[data-watch-nudge="time"]').click();
       await X1.sheet().locator("[data-watch-time]").fill("4:40");
@@ -980,21 +993,23 @@ const MIN = 60_000;
       await xp.goto(`${BASE}/home`, { waitUntil: "load" });
       await xp.locator("[data-says]").first().waitFor({ timeout: 30_000 });
       await xp.locator(`[data-tile="${sid}"]`).evaluate((e) => e.scrollIntoView({ inline: "center", block: "nearest" }));
-      if ((await xp.locator(`[data-tile="${sid}"][data-lit]`).count()) === 0) await xp.locator(`[data-tile="${sid}"]`).click();
-      const way = xp.locator('[data-hub] [data-act="join"]:visible, [data-hub] [data-join]:visible, [data-hub] [data-watch-too]:visible').first();
+      if ((await xp.locator(`[data-tile="${sid}"][aria-current]`).count()) === 0) await xp.locator(`[data-tile="${sid}"]`).click();
+      const way = xp.locator('[data-hub] [data-channel] [data-act="join"], [data-hub] [data-join]:visible, [data-hub] [data-watch-too]:visible').first();
       await way.waitFor({ timeout: 20_000 });
       const home = (await xp.locator("[data-stage]").innerText()).replace(/\s+/g, " ");
       check(/zt_nd_riley/i.test(home) && /On now|is in|watching/i.test(home), "Home: riley is on it now", home.slice(0, 300));
       await X1.shot("home-on-now");
       await way.click();
       await xp.locator(`${layer} [data-watch-start]`).waitFor({ timeout: 20_000 });
-      check(/ep=6/.test(xp.url()) && /In step with zt_nd_riley/.test(await xp.locator('[data-start="join-live"]').innerText()), "and it opens his watch along of Episode 6: join it in step with riley", xp.url());
+      const his = `${await xp.locator('[data-start="join-live"]').innerText()} | ${await xp.locator("[data-start-who]").innerText().catch(() => "")}`.replace(/\s+/g, " ");
+      check(/ep=6/.test(xp.url()) && /Join (the )?live/.test(his) && /zt_nd_riley/.test(his), "and it opens his watch along of Episode 6: join it live, and riley is on it", `${his} ${xp.url()}`);
       // The story so far, from who's on it.
       await xp.goto(`${BASE}/home?page=previously`, { waitUntil: "load" });
       const poWatch = xp.locator(`[data-previously="${sid}"] [data-po-watch]`);
       await xp.locator("[data-previously]").first().waitFor({ timeout: 30_000 });
-      // (It opens on one of your shows: Survivor's.)
-      if (!(await poWatch.count())) await xp.locator(`[data-po="${sid}"]`).first().click();
+      // (It opens on one of your shows; its others are a tap away, where there are any.)
+      await poWatch.waitFor({ timeout: 10_000 }).catch(() => {});
+      if (!(await poWatch.count()) && (await xp.locator(`[data-po="${sid}"]`).count())) await xp.locator(`[data-po="${sid}"]`).first().click();
       await poWatch.waitFor({ timeout: 15_000 }).catch(() => {});
       check((await poWatch.count()) === 1 && /Watch along · Episode 6/.test(await poWatch.innerText()), "The story so far: Watch along · Episode 6");
       if (await poWatch.count()) {
@@ -1011,7 +1026,7 @@ const MIN = 60_000;
       await xp.goto(`${BASE}/home`, { waitUntil: "load" });
       await xp.locator(`[data-tile="${tsid}"]`).waitFor({ timeout: 30_000 });
       await xp.locator(`[data-tile="${tsid}"]`).evaluate((e) => e.scrollIntoView({ inline: "center", block: "nearest" }));
-      if ((await xp.locator(`[data-tile="${tsid}"][data-lit]`).count()) === 0) await xp.locator(`[data-tile="${tsid}"]`).click();
+      if ((await xp.locator(`[data-tile="${tsid}"][aria-current]`).count()) === 0) await xp.locator(`[data-tile="${tsid}"]`).click();
       await xp.waitForTimeout(1500);
       const onT = (await xp.locator("[data-stage]").innerText()).replace(/\s+/g, " ");
       check(/zt_nd_riley/i.test(onT) && /ZT Traitors/i.test(onT), "Home on the Traitors: riley's on it", onT.slice(0, 300));
@@ -1020,7 +1035,12 @@ const MIN = 60_000;
       check(R.errors().length === 0, "riley (part 2): no page errors", R.errors().join(" | "));
       check(X1.errors().length === 0, "alex: no page errors", X1.errors().join(" | "));
 
+      }
       // ---------- part 3: three at once in one together session (sam's shared start of Episode 4) ----------
+      // Episode 6 is three days off again: Tonight has a planned night only while nothing's on air (tonight.tsx NextEpisode, BACKLOG 859), and
+      // this one's an evening with nothing on. (The schedule is kept half a minute.)
+      await pool.query("UPDATE show_seasons SET premiere_date = current_date + 3 - 35, air_time = '20:00' WHERE id = $1", [sid]);
+      await pg.waitForTimeout(31_000);
       await pool.query("UPDATE show_follows SET seen_through = 3 WHERE user_id = $1 AND season_id = $2", [U.sam, sid]);
       await pool.query("UPDATE show_follows SET seen_through = 5 WHERE user_id = ANY($1::text[]) AND season_id = $2", [[U.riley, U.jordan, U.alex], sid]);
       await pool.query("DELETE FROM watch_plans WHERE couch_id = $1", [A]);
@@ -1066,7 +1086,7 @@ const MIN = 60_000;
       const jp = JT.pg;
       await jp.goto(`${BASE}/home`, { waitUntil: "load" });
       await jp.locator(`[data-tile="${sid}"]`).waitFor({ timeout: 30_000 });
-      if ((await jp.locator(`[data-tile="${sid}"][data-lit]`).count()) === 0) await jp.locator(`[data-tile="${sid}"]`).click();
+      if ((await jp.locator(`[data-tile="${sid}"][aria-current]`).count()) === 0) await jp.locator(`[data-tile="${sid}"]`).click();
       const night = jp.locator('[data-living="plan"]:visible');
       await night.waitFor({ timeout: 30_000 }).catch(() => {});
       await jp.waitForTimeout(800);
@@ -1134,6 +1154,9 @@ const MIN = 60_000;
       await rp3.locator("[data-watch-say]").press("Enter");
       const heard = await pg.waitForFunction(() => /right here with you/.test(document.querySelector("[data-watch-chat]")?.textContent ?? ""), null, { timeout: 20_000 }).then(() => true, () => false);
       check(heard && Date.now() - saidAt < 15_000, "riley says something: sam has it within a poll or two", `${Date.now() - saidAt} ms`);
+      // (Where it's kept since migration 0510: with Chat's lines, on its episode, at her minute.)
+      const line = (await said("riley")).find((x) => x.text === "zt: right here with you");
+      check(line?.said_in === "watch" && line.episode === 4 && Math.abs(line.at_ms / 1000 - (await clockOf(rp3))) <= 20, "and it's kept on Episode 4, at the minute they were all at", JSON.stringify(line));
 
       // Bingo's ticks together were here; Bingo has no door in the watch along since W1 (Bingo keeps its own checks: check-bingo-bank.js, check-desk-bingo.js).
 
@@ -1168,7 +1191,7 @@ const MIN = 60_000;
       const SO = await browse(soloFixture.username("sam"), "solo");
       const sp = SO.pg;
       await sp.goto(`${BASE}/home`, { waitUntil: "load" });
-      const watchIt = sp.locator('[data-act="watch"]:visible').first();
+      const watchIt = sp.locator('[data-channel] [data-act="watch"]').first();
       await watchIt.waitFor({ timeout: 30_000 });
       await sp.waitForTimeout(800);
       await SO.shot("home-alone");

@@ -111,9 +111,7 @@ const SHOW = arg("show");
       await them.page.fill("#you-password", crypto.randomBytes(9).toString("hex"));
       await them.page.locator("[data-who-go]").click();
       // Further back than the game starts: partway, four episodes in.
-      await them.page.locator('[data-invite-where] [data-far="some"]').first().click();
-      const at = async () => Number(await them.page.locator("[data-invite-where] [data-stepper] b").first().innerText());
-      for (let k = 0; k < 30 && (await at()) !== 4; k++) await them.page.locator("[data-invite-where] [data-stepper] button").nth((await at()) < 4 ? 1 : 0).click();
+      await them.page.locator('[data-invite-where] [data-episode="4"]').first().click();
       await them.page.waitForTimeout(500);
       await shot(them, "c3-where");
       await them.page.locator("[data-invite-where] [data-far-done]").first().click();

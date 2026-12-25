@@ -23,6 +23,8 @@ import { first, type Lab } from "./data";
 import { ColourShift, Draw, EASE, STEP, T, useLook } from "./motion";
 import { mentionOrder as byMention, stripBox, titlePx, type BoxWords } from "./words";
 import { facesShown } from "@/lib/game/people-named";
+import { dayOnly } from "@/lib/game/day-only";
+import { dayDiff, dayOf, hourOf } from "../../clock";
 import { colourField } from "../../sports/team-field";
 import { useShowColour } from "../../tune-in";
 
@@ -73,11 +75,14 @@ export function useWatchingNow(show: ShowData): Map<string, number> {
 }
 
 const shortDate = (at: string | null | undefined) => (at ? new Date(at).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }).replace(",", "") : null);
+/** The next to air, in its box: "Tonight / 8 PM", "Sun / 9 PM"; a week off or more, how many days ("9 / days to go": a bare "Sun" read as the coming one),
+ *  since its date stands under it. Nobody's said its hour: how far off it is instead. */
 const nextWhen = (at: number | null, now: number) => {
   if (at == null) return { big: "Soon", small: "Date to come" };
-  const d = new Date(at);
-  const day = d.toDateString() === new Date(now).toDateString() ? "Tonight" : d.toLocaleDateString("en-US", { weekday: "short" });
-  return { big: day, small: d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(":00", "") };
+  const days = dayDiff(at, now);
+  if (days >= 7) return { big: String(days), small: "days to go" };
+  const day = days <= 0 ? (new Date(at).getHours() >= 17 ? "Tonight" : "Today") : dayOf(at);
+  return { big: day, small: dayOnly(at) ? (days <= 0 ? "Any time" : days === 1 ? "Tomorrow" : `In ${days} days`) : hourOf(at) };
 };
 
 /**
@@ -240,7 +245,8 @@ function WideStrip({ show, lab, now }: { show: ShowData; lab: Lab; now: number }
           const standers = facesShown(here);
           const isNext = lab.next?.n === n && lab.stage !== "complete";
           const kind = e ? "seen" : isNext ? "next" : "ahead";
-          const date = shortDate(row?.airAt ?? e?.airAt);
+          // Every one says its day, the ones still to come too, as soon as anybody has said it.
+          const date = shortDate(row?.airAt ?? e?.airAt ?? show.episodes?.dates?.[n] ?? (isNext && lab.next?.at != null ? new Date(lab.next.at).toISOString() : null));
           const focused = focus.at === n;
           const plays = look === "news" && Math.abs(n - waveFrom) <= 3;
           return (

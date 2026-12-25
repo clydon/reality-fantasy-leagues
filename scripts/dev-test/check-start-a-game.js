@@ -26,7 +26,7 @@
 //   it was saved with, the heart takes it off, a browser's older saves move up once); Include it on an episode on now (the fixture's Episode 6 moved to half an hour ago, then back); Describe (the wait, the result
 //   from the stand-in bot, Start it to Ready to start; words asking for computer players start with them: E1d), leaving it (a See it toast reopens it), and its errors (our AI away with the
 //   words kept, no game in the words, today's asks used); Make it a game chained (a ready show's ?page=make&then=start opens the
-//   gallery); the first-time tour's practice (its strip, Start ends in the practice finish, nothing made). No page errors.
+//   gallery). No page errors.
 //
 //   npm run dev  (or node scripts/lane.js dev; in another terminal)
 //   node scripts/dev-test/check-start-a-game.js <outDir> [--width=390] [--keep] [--api | --browser]
@@ -513,38 +513,6 @@ async function browserHalf(pool, fx, bot) {
   const level = await fresh.evaluate(() => document.querySelector("[data-gallery]")?.getAttribute("data-gallery") ?? null);
   check(!!level, `Make it a game, chained: once the show's a game, Start a game opens on it (at ${level})`);
   await fresh.close();
-
-  // The first-time tour's practice: Next through the tour to its Start a game step, the practice show, a game's Start ends in the
-  // practice finish, nothing made.
-  await page.goto(`${BASE}/home?tour=1`);
-  await page.locator("[data-tour-go]").click({ timeout: 20000 }).catch(() => {});
-  for (let i = 0; i < 40 && !(await page.locator('[role=dialog][data-tour="start"]').count()); i++) {
-    await page.locator("[role=dialog][data-tour] [data-tour-next]").first().click({ timeout: 8000 }).catch(() => {});
-    await page.waitForTimeout(1200);
-  }
-  check((await page.locator('[role=dialog][data-tour="start"]').count()) === 1, "the tour: its Start a game step");
-  await page.locator('[role=dialog][data-tour="start"][data-tour-lit="on"]').waitFor({ timeout: 15000 }).catch(() => {});
-  await page.waitForTimeout(600);
-  const ring = await page.evaluate(() => {
-    const root = document.querySelector('[role="dialog"][data-tour]');
-    const r = root && root.querySelector("svg rect[stroke-width]");
-    if (!r) return null;
-    const b = root.getBoundingClientRect();
-    const n = (a) => Number(r.getAttribute(a));
-    return { x: b.left + n("x") + n("width") / 2, y: b.top + n("y") + n("height") / 2 };
-  });
-  if (ring) await page.mouse.click(ring.x, ring.y);
-  await page.locator("[data-pick-practice]").click({ timeout: 15000 }).catch(() => {});
-  // The tour's step says "Make a Prediction Sheet": the practice opens on its screen, the Practice strip over it.
-  await page.locator("[data-gallery=base]").waitFor({ timeout: 60000 }).catch(() => {});
-  check(/Prediction sheet/i.test(await page.locator("[role=dialog][data-open]").last().innerText().catch(() => "")), "the practice: the Prediction sheet's screen");
-  check((await page.locator("[role=dialog][data-open] [data-practice]").count()) === 1, "...with its Practice strip");
-  await shot("10-practice");
-  const leaguesBefore = (await leaguesNow()).length;
-  await page.locator("[data-gallery-start]").first().click({ timeout: 15000 }).catch(() => {});
-  await page.locator("[data-practice-done]").waitFor({ timeout: 10000 }).catch(() => {});
-  check(/isn't saved/.test(await page.locator("[data-practice-done]").innerText().catch(() => "")) && (await leaguesNow()).length === leaguesBefore, "Start ends in the practice's finish: nothing made");
-  await shot("11-practice-done");
 
   check(errors.length === 0, "no page errors", errors.slice(0, 3).join(" | "));
   await close();

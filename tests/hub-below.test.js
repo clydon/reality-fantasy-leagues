@@ -9,7 +9,7 @@ const path = require("path");
 const jiti = require("jiti")(__filename, { interopDefault: true, alias: { "@": path.join(__dirname, "..", "src"), "@db": path.join(__dirname, "..", "db") } });
 const { hubOf } = jiti("../src/lib/hub/channels.ts");
 const { matchOf } = jiti("../src/lib/hub/sports.ts");
-const { weekOn, peopleOn, hasNew, saysOf, farOf, isLeague } = jiti("../src/lib/hub/below.ts");
+const { weekOn, peopleOn, hasNew, saysOf, farOf, isLeague, toAdd } = jiti("../src/lib/hub/below.ts");
 const { talkOf } = jiti("../src/lib/game/tv-listings.ts");
 
 const NOW = new Date(2026, 10, 10, 19, 30).getTime(); // a Tuesday evening, on this machine's clock
@@ -82,6 +82,15 @@ test("a planned night is on its own show's row, with who's going; one at another
   assert.deepEqual([one.length, one[0].plan.going.length, one[0].plan.mine, one[0].n], [1, 2, true, 8]);
   const two = world({ shows, plans: [plan("p", at(1, 19), null)] }).week[0].list;
   assert.deepEqual(two.map((x) => [x.name, x.line, !!x.plan]), [["Mine", "7 PM, Episode 8", true], ["Mine", "9 PM, Episode 8", false]]);
+});
+
+test("a night my couch has planned on a show I don't watch is the night, with who's going, not a show to add", () => {
+  const night = { id: "p", couchId: "c", seasonId: "Theirs", showId: "s-Theirs", name: "Theirs", seasonNumber: 1, artUrl: null, episode: 3, how: "live", startsAt: at(1, 21), endsAt: at(1, 22), you: null, people: [{ userId: "riley", name: "riley", answer: "in" }] };
+  const all = (plans) => world({ couchShows: [show("Theirs", { week: on(3, at(1, 21)) })], people: [member("riley", { Theirs: 2 })], plans }).week[0].list;
+  const [without, withIt] = [all([])[0], all([night])[0]];
+  assert.deepEqual([without.yours, toAdd(without)], [false, true]);
+  assert.deepEqual([withIt.yours, withIt.plan.going.map((p) => p.id), toAdd(withIt)], [false, ["riley"], false]);
+  assert.equal(toAdd({ yours: true, plan: null }), false, "one of mine is never to add");
 });
 
 // ---- a sport

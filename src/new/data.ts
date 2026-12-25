@@ -21,7 +21,7 @@ import type { PicksIn } from "@/lib/server/sports/picks-in";
 import type { ResultGame, SportPick, SportResult } from "@/lib/server/sports/results";
 import type { SeasonStats } from "@/lib/server/season-stats";
 import type { LeagueTable, PlayerGame } from "@/lib/server/sports/leaders";
-import type { ChatLine, CouchChat } from "@/lib/server/couch-chat";
+import type { ChatLine } from "@/lib/server/couch-chat";
 import { afterSaying } from "@/lib/after-saying";
 import type { RoomChat, RoomLine } from "@/lib/server/league-chat";
 import type { Backstage, Chosen, PasteResult } from "@/lib/server/backstage";
@@ -41,6 +41,7 @@ import type { OutPreview } from "@/lib/server/backstage-members";
 import type { AskRun, Ways } from "@/lib/server/results-ways";
 import type { SeasonDraft } from "@/lib/server/season-draft";
 import type { CouchHub } from "@/lib/server/couch-hub";
+import type { OneChat } from "@/lib/server/one-chat";
 import type { WatchingNow } from "@/lib/server/watching-now";
 import type { HubNumber } from "@/lib/hub/number";
 import type { ShowCut } from "@/lib/server/show-cuts";
@@ -357,9 +358,8 @@ export interface CouchShow extends SeasonHeader {
 }
 
 export interface Home {
-  /** You: your face; whether you've seen the first-time tour (docs/PLAN-first-time-tour.md);
-   *  whether you share Where I am (What your couch sees), for your own person sheet. */
-  user: { id: string; name: string; colour: string | null; picture: number | null; face?: string | null; tourSeen?: boolean; shareWhere?: boolean; hubCouch?: string | null; hidden?: number; /** Who asked what they watch, not answered yet (hub/watch-ask.tsx). */ watchAsk?: string };
+  /** You: your face; whether you share Where I am (What your couch sees), for your own person sheet. */
+  user: { id: string; name: string; colour: string | null; picture: number | null; face?: string | null; shareWhere?: boolean; hubCouch?: string | null; hidden?: number; /** Who asked what they watch, not answered yet (hub/watch-ask.tsx). */ watchAsk?: string };
   /** The couches where asking "What do you watch?" would reach somebody. */
   askable?: string[];
   /** Who you play with and share no couch with (server/own-face.ts gameMates): their name and the face they chose, never a photo. */
@@ -782,8 +782,8 @@ export function useSeasonEpisodes(seasonId: string, couchId: string | null, enab
   });
 }
 
-/** The one reveal: episode n in every game of yours on the show, at once; answers its beats (POST .../reveal). `replay` (the
- *  first-time tour's) plays one you've revealed again and writes nothing. */
+/** The one reveal: episode n in every game of yours on the show, at once; answers its beats (POST .../reveal). `replay` plays one
+ *  you've revealed again and writes nothing. */
 export async function revealEpisode(seasonId: string, couchId: string | null, episode: number, { replay = false }: { replay?: boolean } = {}): Promise<SeasonReveal> {
   const res = await fetch(`/api/seasons/${seasonId}/reveal`, {
     method: "POST",
@@ -795,7 +795,7 @@ export async function revealEpisode(seasonId: string, couchId: string | null, ep
   return body as SeasonReveal;
 }
 
-// ---- the couch's chat about a show (GET/POST /api/seasons/[id]/chat?couch=, couch-chat.ts) ----
+// ---- something said on a show (POST /api/seasons/[id]/chat?couch=, couch-chat.ts), and its Chat tab's dot; reading it is the one Chat's, below ----
 
 const chatUrl = (seasonId: string, couchId: string, rest = "", query: Record<string, string> = {}) =>
   `/api/seasons/${seasonId}/chat${rest}?${new URLSearchParams({ couch: couchId, ...query })}`;
@@ -818,8 +818,6 @@ export async function postToCouch(seasonId: string, couchId: string, text: strin
   const body = gif ? { gif: { id: gif.id, url: gif.url, w: gif.w, h: gif.h, title: gif.title } } : { text, about };
   return (await chatSend<{ message: ChatLine }>(chatUrl(seasonId, couchId), "POST", body)).message;
 }
-
-export type ChatRead = CouchChat | { out: true };
 
 // ---- a league's room (GET/POST /api/sports/league/chat?league=&couch=, league-chat.ts; docs/PLAN-sports-couch.md B1 session 5) ----
 
@@ -952,39 +950,73 @@ export function useRoomActions(league: string, couchId: string | null) {
   };
 }
 
-/**
- * The couch's chat about this show, held past where you are (open through `unfold` once you've asked), polled
- * every 5 s while it's on screen. Each poll sends the version it has, and an unchanged chat keeps what's here.
- */
-/** The open chat, polled. `since` (step 15 part 4): once you've read back (Earlier messages), everything from the message the
- *  first window started at, so it never slides away under what you've read; its time goes too, for when it's been deleted.
- *  `poll` false (Tonight's last few lines): read once, and again on coming back to it, never every 5 s. */
-export function useCouchChat(seasonId: string, couchId: string | null, unfold: number | null, since: Pick<ChatLine, "id" | "at"> | null = null, poll = true) {
+// ---- the one Chat (GET/POST /api/couches/[id]/chat; server/one-chat.ts; docs/PLAN-talk.md slice 4) ----
+
+export type { CardLine, ChatItem, ChatLeague, ChatShow, GameCard, HeldRow, LooseLine, NightCard, OneChat } from "@/lib/server/one-chat";
+export type OneChatRead = OneChat | { out: true };
+
+const oneChatUrl = (couchId: string, seasonId: string | null, rest = "", query: Record<string, string> = {}) => {
+  const q = new URLSearchParams({ ...(seasonId ? { season: seasonId } : {}), ...query });
+  return `/api/couches/${couchId}/chat${rest}${q.size ? `?${q}` : ""}`;
+};
+
+/** The couch's Chat as you may read it, or one show's (`seasonId`), polled every 5 s while it's on screen: each poll sends the version it has, and an
+ *  unchanged one keeps what's here. `from`: you've read back to there (an earlier answer's `back`), so it never slides away under you. */
+export function useOneChat(couchId: string | null, seasonId: string | null, from: string | null) {
   const client = useQueryClient();
-  const key = ["new-design", "chat", seasonId, couchId, unfold, since?.id ?? null] as const;
+  const key = ["new-design", "one-chat", couchId, seasonId, from] as const;
   return useQuery({
     queryKey: key,
-    queryFn: async (): Promise<ChatRead> => {
-      const have = client.getQueryData<ChatRead>(key);
+    queryFn: async (): Promise<OneChatRead> => {
+      const have = client.getQueryData<OneChatRead>(key);
       const v = have && "v" in have ? have.v : null;
-      const query: Record<string, string> = {};
-      if (unfold) query.unfold = String(unfold);
-      if (since) Object.assign(query, { since: since.id, at: since.at });
-      if (v) query.v = v;
-      const body = await get<ChatRead | { unchanged: true; v: string }>(chatUrl(seasonId, couchId as string, "", query));
-      return "unchanged" in body && have ? have : (body as ChatRead);
+      const body = await get<OneChatRead | { unchanged: true; v: string }>(oneChatUrl(couchId as string, seasonId, "", { ...(from ? { from } : {}), ...(v ? { v } : {}) }));
+      return "unchanged" in body && have ? have : (body as OneChatRead);
     },
     enabled: !!couchId,
-    staleTime: poll ? 0 : 30_000,
-    refetchInterval: poll ? 5_000 : false,
+    staleTime: 0,
+    refetchInterval: 5_000,
     refetchIntervalInBackground: false,
-    // Show them asks again with `unfold`: the folded chat stays up until the unfolded one is back (this show's only).
-    placeholderData: (prev, prevQuery) => (prevQuery?.queryKey[2] === seasonId && prevQuery?.queryKey[3] === couchId ? prev : undefined),
+    // Reading back asks again from further off: what's here stays up till that's in.
+    placeholderData: (prev, was) => (was?.queryKey[2] === couchId && was?.queryKey[3] === seasonId ? prev : undefined),
   });
 }
 
+/** What you can do in it; each refreshes the open Chat (and the dots, for a look at it). */
+export function useOneChatActions(couchId: string | null, seasonId: string | null) {
+  const client = useQueryClient();
+  const refresh = () => client.invalidateQueries({ queryKey: ["new-design", "one-chat", couchId] });
+  const at = (id: string, rest = "") => oneChatUrl(couchId as string, seasonId, `/${encodeURIComponent(id)}${rest}`);
+  return {
+    /** On a show's own, it's said there; else to the couch: `hold`, the show whose last episode out it waits for, null for nobody. */
+    async post(text: string, gif?: GifHit, hold: string | null = null) {
+      if (seasonId) await postToCouch(seasonId, couchId as string, text, gif);
+      else await chatSend(oneChatUrl(couchId as string, null), "POST", { ...(gif ? { gif: { id: gif.id, url: gif.url, w: gif.w, h: gif.h, title: gif.title } } : { text }), hold });
+      await refresh();
+    },
+    react: (id: string, emoji: string) => chatSend(at(id, "/react"), "POST", { emoji }).then(refresh),
+    edit: (id: string, text: string) => chatSend(at(id), "PATCH", { text }).then(refresh),
+    remove: (id: string) => chatSend(at(id), "DELETE").then(refresh),
+    /** One of yours that waits for somebody: they may read it now. */
+    open: (id: string) => chatSend(at(id), "PATCH", { hold: null }).then(refresh),
+    /** Leaving it, looked at: no dot on it (or, the couch's own, on any) in what's kept, so none is there coming back. */
+    seen() {
+      const off = <T extends { unread: boolean }>(x: T, mine: boolean): T => (mine && x.unread ? { ...x, unread: false } : x);
+      client.setQueriesData<OneChatRead>({ queryKey: ["new-design", "one-chat", couchId] }, (d) =>
+        d && "shows" in d ? { ...d, unread: d.unread && !!seasonId, shows: d.shows.map((s) => off(s, !seasonId || s.seasonId === seasonId)), leagues: d.leagues.map((l) => off(l, !seasonId)) } : d
+      );
+    },
+    async read(upTo: string) {
+      await chatSend(oneChatUrl(couchId as string, seasonId, "/read"), "POST", { at: upTo });
+      client.setQueriesData<{ unread: number; revealed?: string[] }>({ queryKey: seasonId ? ["new-design", "chat-badge", seasonId, couchId] : ["new-design", "chat-badge"] }, (d) => (d ? { ...d, unread: 0 } : d));
+      // Home's dot is every show's: one show looked at isn't all of them.
+      if (!seasonId) client.setQueriesData<CouchHub>({ queryKey: ["new-design", "couch-hub", couchId] }, (d) => (d?.chatUnread ? { ...d, chatUnread: undefined } : d));
+    },
+  };
+}
+
 /**
- * The Chat tab's badge: how many messages you haven't read (a count, every 30 s where `poll`); with `reveal`, who the
+ * The Chat tab's dot: how many messages you haven't read (a count, every 30 s where `poll`; drawn as a dot, since a watch along is thirty lines); with `reveal`, who the
  * chat's reveal lines say has revealed that episode. Shared by the frame and Tonight (one query, the frame polls it).
  */
 export function useChatBadge(seasonId: string, couchId: string | null, reveal: number | null, poll = false) {
@@ -1018,35 +1050,6 @@ export const nightApi = {
 
 /** The couch whose chat a show has: none when you're on your own there (no Chat tab). */
 export const chatCouch = (show: { solo: boolean; couch: { id: string } | null }) => (show.solo ? null : (show.couch?.id ?? null));
-
-/** Earlier messages (step 15 part 4): the 100 before a message, folded as the rest are; read on a tap, never polled. */
-export function chatEarlier(seasonId: string, couchId: string, before: Pick<ChatLine, "id" | "at">, unfold: number | null) {
-  return get<{ messages: ChatLine[]; more: boolean } | { out: true }>(
-    chatUrl(seasonId, couchId, "", { before: before.id, at: before.at, ...(unfold ? { unfold: String(unfold) } : {}) })
-  );
-}
-
-/** What you can do in the couch's chat (`unfold`: what you've asked to be shown through); each refreshes the open chat (and the badge, for a read). */
-export function useChatActions(seasonId: string, couchId: string | null, unfold: number | null = null) {
-  const client = useQueryClient();
-  const refresh = () => client.invalidateQueries({ queryKey: ["new-design", "chat", seasonId, couchId] });
-  // A message you asked to be shown is only there for you while you say so.
-  const at = (id: string, rest = "") => chatUrl(seasonId, couchId as string, `/${encodeURIComponent(id)}${rest}`, unfold ? { unfold: String(unfold) } : {});
-  return {
-    async post(text: string, gif?: GifHit) {
-      const line = await postToCouch(seasonId, couchId as string, text, gif);
-      await refresh();
-      return line;
-    },
-    react: (id: string, emoji: string) => chatSend(at(id, "/react"), "POST", { emoji }).then(refresh),
-    edit: (id: string, text: string) => chatSend(at(id), "PATCH", { text }).then(refresh),
-    remove: (id: string) => chatSend(at(id), "DELETE").then(refresh),
-    async read(upTo: string) {
-      await chatSend(chatUrl(seasonId, couchId as string, "/read"), "POST", { at: upTo });
-      client.setQueriesData<{ unread: number; revealed?: string[] }>({ queryKey: ["new-design", "chat-badge", seasonId, couchId] }, (d) => (d ? { ...d, unread: 0 } : d));
-    },
-  };
-}
 
 /** After a reveal: everything the new design reads moves on (where you are, the tables, the moves, the episodes). */
 export function useAfterReveal() {
@@ -1411,9 +1414,9 @@ export function useSayOnEpisode(seasonId: string, couchId: string | null, episod
   const client = useQueryClient();
   const { queryKey } = talkRead(seasonId, couchId, episode);
   const change = (to: (lines: EpisodeLine[]) => EpisodeLine[]) => client.setQueryData<EpisodeTalk>(queryKey, (d) => (d && "lines" in d ? { ...d, lines: to(d.lines) } : d));
-  // It's in the show's Chat too, and on Home.
+  // Its night is in Chat too, and on Home.
   const others = () => {
-    void client.invalidateQueries({ queryKey: ["new-design", "chat", seasonId, couchId] });
+    void client.invalidateQueries({ queryKey: ["new-design", "one-chat", couchId] });
     void client.invalidateQueries({ queryKey: ["new-design", "couch-hub"] });
   };
   return {
@@ -2122,22 +2125,6 @@ export function useAfterProfile() {
 
 /** After joining or leaving a couch or a game: everything the new design reads moves on. */
 export const useAfterCouch = useAfterReveal;
-
-/**
- * The first-time tour finished or skipped (docs/PLAN-first-time-tour.md; /api/me/tour): Home stops asking at once, and the
- * account keeps it (the furthest step it got to). A write that fails leaves it to play again next time.
- */
-export function useTourSeen() {
-  const qc = useQueryClient();
-  return useCallback(
-    (reached: number) => {
-      qc.setQueryData<Home>(HOME_KEY, (h) => (h ? { ...h, user: { ...h.user, tourSeen: true } } : h));
-      // keepalive: it's sent even if the page is left or reloaded straight after.
-      return fetch("/api/me/tour", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ reached }), keepalive: true }).catch(() => null);
-    },
-    [qc]
-  );
-}
 
 // ---- notifications (step 15 part 2; notify-prefs.ts): the bell, read when it opens (its count rides on the home read, never
 // polled), and a show's own switches, read when its sheet opens ----

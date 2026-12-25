@@ -108,9 +108,9 @@ async function as(who, o = {}) {
   page.on("response", (r) => r.url().includes("/api/") && r.status() >= 400 && wrong.push(`${r.status()} ${r.url().replace(BASE, "")}`));
   return { page, close: async () => (none([...new Set(wrong)], `${who}: nothing went wrong on the page`), await close()) };
 }
-/** Somebody with no account and no cookie, the app as it meets them: its first-time tour and its front not turned off. */
+/** Somebody with no account and no cookie, the app as it meets them: its front not turned off, and nothing shown to this phone before. */
 const stranger = async () => {
-  const { page, close } = await open({ width: 390, height: 844, tour: true, front: true });
+  const { page, close } = await open({ width: 390, height: 844, lean: true, front: true });
   if (CLOCK) await page.context().addInitScript(clockScript(CLOCK));
   page.setDefaultTimeout(30000);
   const wrong = [];

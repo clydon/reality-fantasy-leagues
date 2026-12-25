@@ -19,7 +19,7 @@
 //   - /api/me/home: a show's results ask you to reveal (sam) or nothing (alex).
 //   In a real browser as alex, at --width (390 by default):
 //   - Home (Channels: check-hub-channels.js has the rest of it): a move due is the bar on Survivor 51, what jordan said is on it and nothing from a show
-//     alex hasn't started; a week behind, the bar is Watch Episode 5, and it opens the show's Tonight, which asks, never the reveal;
+//     alex hasn't started; a week behind, the bar is Watch Episode 5, and it opens that episode's watch along, never the reveal;
 //   - the couch's name says who joins in most and who's won most, and each of its pages opens from there over Home (?page=)
 //     with real data (rankings: who joins in most on top, everybody's points with their wins under their name, what's behind a number
 //     under its row and adding up to it, How you earn them, and Head to head with the games behind each score; By the numbers: who's
@@ -41,10 +41,11 @@ const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 const { Pool } = require("pg");
-const { open, api } = require("./browser");
+const { onScreen, open, api } = require("./browser");
 const { wonGame } = require("./won-game");
 const fixture = require("./new-fixture");
 const hubFixture = require("./hub-fixture");
+const Home = require("./home-ways");
 const { sayOnNight } = require("./said-lines");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src") } });
 const every = jiti("../../src/lib/stats/every.ts");
@@ -383,7 +384,9 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
     // ---------------- the browser ----------------
     const b = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width, height: 844 });
     close = b.close;
-    const { page, BASE, errors } = b;
+    const { page, errors } = b;
+    // (What's looked for on Home is the show's that's on screen, never the one waiting beside it.)
+    onScreen(page);
     await page.context().addInitScript(() => {
       // Next's dev badge sits over the screen's bottom-left.
       document.addEventListener("DOMContentLoaded", () => {
@@ -407,25 +410,12 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
       }
       await page.evaluate((s) => (s ? (document.querySelector(s).scrollTop = 0) : window.scrollTo(0, 0)), scroller);
     }
-    const homeReady = async () => {
-      // 'load', not network idle: the week's listings are stale-while-revalidate, so the browser answers from its cache and
-      // refreshes them in the background, a request Playwright never sees finish.
-      await page.goto(`${BASE}/home`, { waitUntil: "load" });
-      await page.locator("[data-channels] [data-says]").first().waitFor({ timeout: 30_000 });
-      await page.waitForTimeout(900);
-    };
-    const on = () => page.locator("[data-channel]").getAttribute("data-channel");
-    /** That show, filling the page. */
-    const tune = async (id) => {
-      if ((await on()) !== id) await page.locator(`[data-tile="${id}"]`).evaluate((e) => e.click());
-      await page.waitForFunction((x) => document.querySelector("[data-channel]")?.getAttribute("data-channel") === x, id, { timeout: 10_000 });
-      await page.waitForTimeout(600);
-    };
-    /** The couch's sheet, from its name. */
+    const homeReady = () => Home.open(page);
+    const tune = (id) => Home.tune(page, id);
+    /** The couch's sheet, from its name, its pages' rows on it. */
     const couchSheet = async () => {
-      await page.locator("[data-hub-couch]").first().click();
+      await Home.couch(page);
       await page.locator('[data-couch-details] [data-row="points"]').waitFor({ timeout: 15_000 });
-      await page.waitForTimeout(500);
     };
     const rowText = async (key) => text(`[data-couch-details] [data-row="${ROWS[key]}"]`);
     /** One of the pages over Home, by its own way in. */
@@ -585,9 +575,9 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
     check((await page.locator("[data-act]").getAttribute("data-act")) === "watch" && /Watch Ep(isode)? 5/.test(await text("[data-act]")), "a week behind: the bar is the one to watch", await text("[data-act]"));
     await page.screenshot({ path: path.join(out, "home-a-week-behind.png") });
     await page.locator("[data-act]").click();
-    await page.waitForURL(`**/show/${sid}/tonight`);
-    await page.locator("[data-seen-it='5']").waitFor({ timeout: 20_000 });
-    check(!/page=reveal/.test(page.url()), "it opens the show's Tonight, never the reveal: Seen it? is asked there", page.url());
+    await page.waitForURL((u) => u.pathname === `/show/${sid}/tonight`);
+    await page.waitForTimeout(1500);
+    check(/page=watch&ep=5/.test(page.url()), "it opens that episode's watch along, never the reveal", page.url());
     await markTo("alex", 5);
 
     // ---- two newcomers level on Couch points share a place; last year's activity brings This year back ----

@@ -149,7 +149,7 @@ async function say(pool, w, name) {
   return ids;
 }
 
-/** Somebody's browser, at 390, with what an arrival or a tour would put in the way left out. */
+/** Somebody's browser, at 390, with what an arrival would put in the way left out. */
 async function browse(who) {
   const { open } = require("./browser");
   return open({ user: `zt_nd_${who}`, pass: nf.PASSWORD, width: 390, height: 844, motion: "off", worker: false });
@@ -517,7 +517,7 @@ async function checks(pool, dir) {
   return failed;
 }
 
-module.exports = { up, say, found, EP, CASES };
+module.exports = { up, say, found, EP, CASES, GIFS };
 
 if (require.main === module)
   (async () => {

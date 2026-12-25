@@ -21,7 +21,7 @@ import { ShowBar } from "../ui/show-bar";
 import { isTabOf, useShow, type ShowData } from "../show/use-show";
 
 // What was Backstage (settings Round 3a retired it: docs/design-round/settings-r3-spec.md, "Retiring Backstage"). Its address
-// stays, so old links, pushes and the tour land somewhere true:
+// stays, so old links and pushes land somewhere true:
 // - its home, Members & roles and Game settings are **Games you run**: the games you run on this show, a row each with what
 //   needs you, each opening its settings (manage/settings-page.tsx), finished ones folded, and Bring a game back below;
 // - Recent changes is the couch's to read, as before;

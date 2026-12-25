@@ -268,7 +268,8 @@ export function KeptReads({ who, hidden, children }: { who: string | null; hidde
       const ro = readOnlyNow()?.seasonId;
       for (const r of use) if (r.group !== ro) putBack(qc, r);
     };
-    const here = /^\/show\/([^/]+)/.exec(window.location.pathname)?.[1];
+    // (The couch's Chat is a couch's: keptOf brings those whatever it's asked for.)
+    const here = /^\/show\/([^/]+)/.exec(window.location.pathname)?.[1] ?? (window.location.pathname === "/chat" ? "chat" : undefined);
     void (async () => {
       if (here) show(await keptOf(here));
       await new Promise((r) => setTimeout(r, here ? 1200 : 300));

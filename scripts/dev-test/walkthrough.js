@@ -1953,11 +1953,6 @@ async function busyWorld(pool) {
         const st = document.createElement("style");
         st.textContent = "nextjs-portal{display:none!important}";
         document.head.appendChild(st);
-        try {
-          localStorage.setItem("gys_tour", "off");
-        } catch {
-          /* the tour shows: the shot says so */
-        }
       })
     );
     return b;
@@ -2140,13 +2135,6 @@ async function matchupWorld() {
   const game = (e) => `${BASE}/league/${FB}/game/${e}`;
   const b = await open({ user: fixture.username("casey"), pass: fixture.PASSWORD, width: W, height: 844, headers: W0.headers });
   const p = b.page;
-  await p.context().addInitScript(() => {
-    try {
-      localStorage.setItem("gys_tour", "off");
-    } catch {
-      /* the tour shows: the shot says so */
-    }
-  });
   const centre = async (loc) => {
     const bb = await loc.boundingBox({ timeout: 8000 });
     if (!bb) throw new Error("not on screen");
@@ -2245,11 +2233,6 @@ async function spoilWorld(pool) {
         const st = document.createElement("style");
         st.textContent = "nextjs-portal{display:none!important}";
         document.head.appendChild(st);
-        try {
-          localStorage.setItem("gys_tour", "off");
-        } catch {
-          /* the tour shows: the shot says so */
-        }
       })
     );
     return b;

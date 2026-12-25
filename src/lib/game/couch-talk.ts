@@ -18,6 +18,8 @@ export interface TalkBit {
   gif?: Gif;
   /** Their GIF for the episode itself (React with a GIF), not one sent in the chat. */
   react?: true;
+  /** The episode it was said on, in its watch along or on its page: where it's read. Not a place its writer's said to be at. */
+  on?: number;
 }
 /** What's waiting further on: whose, and at which episode it opens. One thing or ten, it reads the same. */
 export interface TalkWaiting {
@@ -39,6 +41,8 @@ export interface SaidRow extends FoldableMessage {
   seasonId: string;
   /** How far its author is on that show, where they share it; null where they don't. */
   authorAt: number | null;
+  /** The episode it says it's on. */
+  on?: number | null;
 }
 export interface GifRow {
   userId: string;
@@ -76,14 +80,14 @@ export function talkOf(said: SaidRow[], gifs: GifRow[], r: TalkReader): CouchTal
     if (m.type !== "message" || !m.user_id || m.user_id === r.me || !r.members.has(m.user_id)) continue;
     const at = new Date(m.created_at);
     const marked = byAuthorMark(m) ? (m.author_seen as number) : null;
-    const out = outAt(r.airsOf(m.seasonId), at.getTime());
+    const out = m.on ?? outAt(r.airsOf(m.seasonId), at.getTime());
     if (m.held) {
       // The episode the fold lifts at: it's what the reader watches to get to it.
       if (m.authorAt != null && (marked ?? out) > r.markOf(m.seasonId)) wait(m.user_id, m.seasonId, marked ?? out);
       continue;
     }
     const episode = m.authorAt == null ? null : Math.min(marked ?? m.authorAt, out || Infinity, r.markOf(m.seasonId));
-    bits.push({ userId: m.user_id, seasonId: m.seasonId, episode: episode && Number.isFinite(episode) ? episode : null, at: at.toISOString(), ...(m.gif ? { gif: m.gif } : { text: cut(m.text ?? "") }) });
+    bits.push({ userId: m.user_id, seasonId: m.seasonId, episode: episode && Number.isFinite(episode) ? episode : null, at: at.toISOString(), ...(m.gif ? { gif: m.gif } : { text: cut(m.text ?? "") }), ...(m.on ? { on: m.on } : {}) });
   }
   for (const g of gifs) {
     if (!r.members.has(g.userId)) continue;

@@ -239,8 +239,9 @@ html[data-nav="right"]::view-transition-new(root) {
 }
 
 /* Changing the channel: the show's art grows from the tapped card into the show's header (or shrinks back into it);
-   the screens just crossfade under it. The card is named by nav.tsx; the show bar's art here. */
-html[data-nav="channel"] .nd-showbar [data-art] {
+   the screens just crossfade under it. The card is named by nav.tsx; the show bar's art here. (Never Chat's: it's a row of
+   posters, and one name on several of them stops the whole move.) */
+html[data-nav="channel"] .nd-showbar:not([data-chat-bar]) [data-art] {
   view-transition-name: nd-art;
 }
 html[data-nav="channel"]::view-transition-old(root) {
@@ -853,53 +854,6 @@ html[data-nav-me] [data-edit-profile] {
   .nd-slash,
   .nd-cover {
     transition: none;
-  }
-}
-
-/* The first-time tour (docs/PLAN-first-time-tour.md version 2, src/new/tour/): a step's words rising in as the page moves to it,
-   and the pulse breathing out of the ring round what's lit when it can be tried (the same ~10px out on any size: --sx, --sy set
-   from its box). Reduced motion: neither. */
-@keyframes nd-tour-rise {
-  from { opacity: 0; transform: translateY(6px); }
-}
-.nd-tour-rise {
-  animation: nd-tour-rise 260ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-@keyframes nd-tour-pulse {
-  from { opacity: 0.85; transform: none; }
-  to { opacity: 0; transform: scale(var(--sx, 1.05), var(--sy, 1.05)); }
-}
-.nd-tour-pulse {
-  animation: nd-tour-pulse 1.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
-}
-/* Add a show's demo tapping for you (watching/sheets.tsx runDemo): what it's about to tap ringed, then pressed in, so each tap
-   is seen (the user, 2026-11-01). Reduced motion: the ring, no press. */
-[data-tour-tap] {
-  outline: 2px solid var(--foreground);
-  outline-offset: 2px;
-  transition: transform 0.14s cubic-bezier(0.16, 1, 0.3, 1);
-}
-[data-tour-tap="press"] {
-  transform: scale(0.97);
-}
-/* A practice sheet's one path (tour/practice.tsx keepToPath): what's chosen there can't be changed, so its outline, or a switch
-   that's on (Tell the couch), isn't the yellow of your move; the one thing to tap keeps its yellow (the critique, 2026-11-01). */
-[data-practice-path] .outline-chyron-line {
-  outline-color: color-mix(in srgb, var(--foreground) 45%, transparent);
-}
-[data-practice-path] [role="switch"] .bg-chyron {
-  background-color: color-mix(in srgb, var(--foreground) 35%, transparent);
-}
-@media (prefers-reduced-motion: reduce) {
-  .nd-tour-rise,
-  .nd-tour-pulse {
-    animation: none;
-  }
-  .nd-tour-pulse {
-    opacity: 0;
-  }
-  [data-tour-tap="press"] {
-    transform: none;
   }
 }
 

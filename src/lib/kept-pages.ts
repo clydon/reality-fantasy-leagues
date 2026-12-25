@@ -49,7 +49,8 @@ export const PAGE_READS: Readonly<Record<string, number>> = {
   backstage: 1,
   recaps: 1,
   scoring: 1,
-  chat: 2,
+  // The one Chat, whole (its group the couch's) or a show's.
+  "one-chat": 1,
   "chat-badge": 1,
   "couch-games": 1,
   // A sport's game page: which of its week's games a season is on, then the game's card (sport-game-page.tsx).
@@ -84,15 +85,16 @@ export const HOME_READS: Readonly<Record<string, number>> = {
   "team-pictures": 1,
 };
 
-/** A page's read by its query key: its name and whose it is (a season, or a couch's games), or null when it isn't kept. A slider's, an
- *  unfolded chat's or another episode's own copy isn't: only the page as it opens. */
+/** A page's read by its query key: its name and whose it is (a season, or a couch's games), or null when it isn't kept. A slider's, a
+ *  chat's read back in or another episode's own copy isn't: only the page as it opens. */
 export function pageRead(key: readonly unknown[]): { name: string; group: string } | null {
   if (key[0] !== "new-design") return null;
   if (key[1] === "couch") return key[3] === "games" && key.length === 4 && key[2] ? { name: "couch-games", group: `couch:${key[2]}` } : null;
+  if (key[1] === "one-chat") return key[2] && key[4] == null ? { name: "one-chat", group: key[3] ? String(key[3]) : `couch:${key[2]}` } : null;
   const name = String(key[1]);
   if (!(name in PAGE_READS) || typeof key[2] !== "string" || !key[2]) return null;
   if (name === "stats" && key[4] === "every") return { name: "every-stat", group: key[2] };
-  if ((name === "stats" || name === "chat") && (key[4] != null || key[5] != null)) return null;
+  if (name === "stats" && (key[4] != null || key[5] != null)) return null;
   if (name === "start" && (key[4] != null || key[5] || key[6] != null)) return null;
   if (name === "backstage" && (key[4] != null || key[5])) return null;
   return { name, group: key[2] };

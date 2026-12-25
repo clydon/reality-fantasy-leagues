@@ -7,7 +7,7 @@ import { inRequest } from "./request-once";
 import { inBackground, lookStarted, stirred, untilQuiet } from "./looks";
 import { askedAheadFor } from "./ask-ahead";
 import { inAiRequest } from "./ai-usage";
-import { OLD_PAGES } from "@/lib/old-addresses";
+import { OLD_PAGES, OURS_AGAIN } from "@/lib/old-addresses";
 
 const READS = new Set(["GET", "HEAD", "OPTIONS"]);
 
@@ -64,7 +64,7 @@ export function apiRoute<Args extends unknown[]>(
 export function saved(req: Request): Response {
   const from = req.headers.get("referer");
   const page = from && URL.canParse(from) ? new URL(from).pathname.split("/")[1] : null;
-  if (page && (OLD_PAGES as readonly string[]).includes(page))
+  if (page && (OLD_PAGES as readonly string[]).includes(page) && !OURS_AGAIN.includes(page))
     return NextResponse.json({ error: "Saved. Game Your Show has been updated since you opened this. Reload the page to carry on." }, { status: 409 });
   return NextResponse.json({ ok: true });
 }

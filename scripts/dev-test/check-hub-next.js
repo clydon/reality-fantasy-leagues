@@ -10,7 +10,7 @@
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
-const { open, BASE } = require("./browser");
+const { onScreen, open, BASE } = require("./browser");
 
 const args = process.argv.slice(2);
 const opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
@@ -26,6 +26,7 @@ const shot = async (page, name) => OUT && page.screenshot({ path: path.join(OUT,
 
 async function as(who, fn) {
   const b = await open({ user: `zt_nd_${who}`, pass: PASS, width: W, height: 844, motion: "reduce" });
+  onScreen(b.page);
   try {
     await b.page.goto(BASE + "/home", { waitUntil: "domcontentloaded" });
     await b.page.locator("[data-act]").first().waitFor({ timeout: 45000 });
@@ -42,7 +43,7 @@ async function as(who, fn) {
   if (OUT) fs.mkdirSync(OUT, { recursive: true });
   for (const who of ["alex", "casey"]) await as(who, async (p) => {
     const alex = who;
-    const yellow = await p.evaluate(() => [...document.querySelectorAll("[data-hub] a, [data-hub] button")].filter((e) => e.getClientRects().length && e.classList.contains("bg-chyron")).length);
+    const yellow = await p.evaluate(() => [...document.querySelectorAll("[data-hub] a, [data-hub] button")].filter((e) => e.getClientRects().length && !e.closest("[data-beside]") && [e, ...e.querySelectorAll("*")].some((x) => x.classList.contains("bg-chyron"))).length);
     check(yellow === 1, `${who}: one yellow thing on Home`, String(yellow));
     const plate = p.locator('[data-act="move"]');
     check((await plate.count()) === 1, `${alex}: the bar holds the due move`);
@@ -78,7 +79,7 @@ async function as(who, fn) {
     check(/watch/.test(p.url()) && !/page=reveal/.test(p.url()), "sam: the bar goes to its watch along, never straight to the reveal", p.url());
     await p.goBack();
     await p.locator('[data-seen="reveal"]').first().click();
-    check(await p.locator("[data-step-guard], [data-reveal-ask]").first().waitFor({ timeout: 15000 }).then(() => true, () => false), "sam: I've seen it asks first, Seen Ep 4?");
+    check(await p.locator('[data-watched-sheet="4"]').first().waitFor({ timeout: 15000 }).then(() => true, () => false), "sam: I've seen it asks first, Seen Ep 4?");
     await p.waitForTimeout(1500);
     await shot(p, "2-seen-asks-first");
   });

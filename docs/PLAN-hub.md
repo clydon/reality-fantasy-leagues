@@ -411,7 +411,7 @@ the bar." **Slide to look, tap to go.** (Until then a thumb along it went throug
 - **How** (`row.tsx`, `channels.css`): the row has a mask, and one mark (`data-card`), which an IntersectionObserver writes once 52 of Add's 70 px have come in: the mask's fade moves off to the right and the card comes up, 0.2 s, at
   once with less motion. Nothing of ours runs as a thumb moves. The plus at rest stands beside the row, as what melts the posters would melt it too: a picture and no more. The card has its own, and one or the other is in sight,
   never both: whichever's next starts where the other was and goes to its own place in the same 0.2 s. The button is Add itself, in the row all along (a thumb that starts on it slides the row): sticky, its right side allowed 34 px
-  past the row's, and it reaches 8 px to the left, over a gap. So 44 px at the edge are its to a thumb, and a poster that's melting is its own up to there. Come to with Tab, or by the tour, the row goes to its end.
+  past the row's, and it reaches 8 px to the left, over a gap. So 44 px at the edge are its to a thumb, and a poster that's melting is its own up to there. Come to with Tab, the row goes to its end.
 - **The gaps** are 8 px on every phone. (They were worked out from its width, so that the edge cut a poster and there was plainly more; what melts is wider than a poster and its gap, so there's always one in it.) One brought into the
   row stands clear of what melts (`scroll-padding`, 92 px).
 - **No snap.** On a copy of the row in this PC's Chrome, `proximity` brought the same flick to rest at 156 px once and at 546 the next time, sped the row up after the thumb had gone, and stopped a hard one at 312 that runs to the end
@@ -488,7 +488,10 @@ The older Home is out, with the row in Settings that went back to it, the TV gui
 - **Gone, on purpose:** the lines of who joined, added a show, started a game, planned a night or called BINGO (the last two reach the bell); closing the champions; Hide from guide; cards for leagues and the sheet
   of every score; a poster that says a show is getting ready (BACKLOG). How each of my sports games stands was already the league's.
 - **A Home that can't be read says so.** With none kept on the phone it said "Loading" for good, asking again 26 times in 45 seconds: a part of the page made after the failure forgot it had failed.
-- **Lighter to make.** The couch's read still put together the older Home's list of news on every load: who joined, started, planned, called BINGO, each a read. What it sends keeps an empty `feed` for a page left open since (BACKLOG 985 takes it out).
+- **Lighter.** A first Home sends a phone 1,922 KB where it was 1,960, 1,523 of them scripts (1,559), over the wire on Lighthouse's phone (`page-weight.js`, against 5.21 without this, the middle of five each); its first
+  words are there as soon (1.55 s, 1.58), and so is all of it (14.1 s). Every other signed-in page is 19 KB lighter too (`page-scripts.js`).
+- **The couch's read** still put together the older Home's list of news on every load: who joined, started, planned, called BINGO. 46 queries are 41 on the couch that plays the most, and it's no quicker there: they ran beside
+  longer ones. On a couch with people and no games yet 25 are 20, and 0.39 s is 0.16 (`trips.js`, 16 ms a trip). What it sends keeps an empty `feed` for a page left open since (BACKLOG 985 takes it out).
 
 ### The first page
 
@@ -506,10 +509,10 @@ Somebody brand new, on no couch, has 1, 3 and 7 and nothing else, as they always
 
 **Somebody here for one game of somebody else's** has that game as their Home, as they have in season (docs/PLAN-ways-in.md): its name large, the two teams' halves with when, their side lit, "You said Red Sox
 tomorrow", the way in, who's in it with them. In season the league's week has the game; out of it its own result does (`channels/one-game.ts`, and `lib/hub/sports.ts` `oneGameChannel`, tested by
-`tests/hub-one-game.test.js`), so the page is one page. Over and held it says only that it's over, by the clock, and offers the score. Two of them or more are lines on the first page, and nobody here for somebody
+`tests/hub-one-game.test.js`), so the page is one page. With a pick still to make, that's the bar, and the one yellow thing. Over and held it says only that it's over, by the clock, and offers the score. Two of them or more are lines on the first page, and nobody here for somebody
 else's game is asked who they watch it with.
 
-**Checked** by `check-first-page.js` (eighteen kinds of person, a phone of 412 by 760 and of 320; it signs people in by itself, so a built release will do) and looked at beside the release before, each kind and the
+**Checked** by `check-first-page.js` (nineteen kinds of person, a phone of 412 by 760 and of 320; it signs people in by itself, so a built release will do) and looked at beside the release before, each kind and the
 couch's own three on a copy of their data.
 
 **The checks** that walked the older Home walk this one: a person's posters, doors and league lines are found through one place, `scripts/dev-test/home-ways.js`. `older-home.js` went with its last use. New:

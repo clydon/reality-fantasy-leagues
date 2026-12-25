@@ -133,7 +133,7 @@ Thien An Nguyen on the desk. [M · redesign]
   wrong. Live today. [S · which is right is a rule]
 - **"This page could not be found" has no way on** (release 4.2, 2026-12-23): Next's own words, dark now, with no Home to tap. Signed in, on an address nothing answers. [S · words and a button]
 - **`preview-trace-check.js`** says fantasy with the redraft change isn't previewable (4.2); what previews load is in the package and loads. Previews are off since the move to Oracle. [S · with previews]
-- **Three checks to mend:** `check-reveal-asks.js` (a refused write), `check-watch-return.js` (Back to Episode 3), `check-new-tour.js` (a copy with a real Saturday Night Live). [S]
+- **A check to mend:** `check-watch-return.js` (Back to Episode 3). (`check-reveal-asks.js` passes whole, 2026-12-25.) [S]
 
 **682. One door: what each kind of notification still can't say** (2026-12-23; docs/design-round/settings-one-door.md). The kinds are four lumps:
 "New games and watch alongs" is two or three things, and a sport has no switch of its own for a start, a lead change or a final. The data lover
@@ -156,7 +156,7 @@ left without them.
 - Holding a finger on a show's poster doesn't open its options. Both walkers half expected it. [S]
 - The bell isn't on a show's own page, only on Home. [S]
 - A phone keeps its read of your account up to 5 minutes, so a change made on another phone shows late on your page. [S]
-- Nothing on Home says "settings": someone who doesn't know a picture is a button has no word to find. The tour points at it. [watch for it]
+- Nothing on Home says "settings": someone who doesn't know a picture is a button has no word to find. [watch for it]
 - The redesigned watch along (branch watch-along) moves its sliders; Reddit comments stays on your page and must keep saying the same as it.
   [when it merges]
 
@@ -1200,10 +1200,10 @@ look-before-anything walks (night-tonight, night-games-tab, night-chat) fail as 
   `src/components/landing` (its `showcase.json` is read by tests/front-door.test.js and names who went when: keep that much), the classic tour's
   demo season behind it, and `startWith` in way-in.ts. The fallback when the front page's file is taken away (docs/RELEASE-FRONT-DOOR.md) needs
   something else to show first: `/signin` would do. [S]
-- **692. The first-time tour: keep it behind your picture, or take it out?** It doesn't start by itself any more. Recommended: out, with its practice
-  sheets and stand-in reveal (src/new/tour, some 1,900 lines), after a month in which nobody asks for it. **For the user.** [S to take out]
+- ~~**692. The first-time tour: keep it behind your picture, or take it out?**~~ **Out** (the user, 2026-12-25: "yes it's way old and outdated"; branch `old-home-out`; what went:
+  [DEAD-CODE.md](DEAD-CODE.md)). What it kept in the database goes later: 987.
 - **693. The old checks that walk first run by its old four steps:** check-new-way-in.js, check-new-shell.js, check-new-watching.js,
-  check-new-tour.js, story-early-access.js. What they covered that `first-evening-walk.js` doesn't: an email sign-up verified by its link, first run's
+  story-early-access.js. What they covered that `first-evening-walk.js` doesn't: an email sign-up verified by its link, first run's
   search for a show that isn't there, the desk's Who gets in. Move those three in, and let the rest go. [S to M]
 
 ### The small print's leftovers (2026-12-23, branch `small-print`; src/lib/small-print.json, src/new/welcome/about.tsx)
@@ -1330,8 +1330,6 @@ commit each:
 - check-new-sharing.js (found by settings Round 1, which skips these rather than fails them): Severed's Who's watching (the
   show's page lost `[data-whos-watching]` in the design round's step 3, d91c6807) and the hub rail's who-line
   (`[data-rail-who]` is now a kind, not "riley Ep 6 · +1", since step 7). Decide what each should check now, or drop it.
-- check-new-tour (phase J), and run it once as a solo account: if the reveal step lights Up next with nothing to tap, light the
-  made-up reveal's button or skip the step.
 - check-new-episode-games: talk-fixture.js dates its show by the database's UTC day, so part 2 fails in the evening, Eastern.
   Date it by the Eastern day, and run it before and after 8 PM Eastern.
 - check-episode-lock.js's "a new pick doesn't go in": look at it as a possible lock bug before changing the check.
@@ -1781,6 +1779,8 @@ everyone starts with the points of those already out. Done when each DN entry is
   here would know, and are the counts right? If it's mostly anime, the ask goes to the shows on last night's list instead.
 - **985** What a page left open since the older Home may still ask for goes a release after it did (`old-home-out`, 2026-12-25): the columns `user_settings.hub` and `user_settings.champ_closed` (a migration,
   after a backup), `CouchHub.feed` (sent empty), `OwnSwitches.seasons` (`lib/sports/hide.ts`), `PUT /api/me/profile`'s quiet yes to `hub`, and what's hidden from the guide's `hidden: true`. [XS]
+- **987** What the first-time tour kept, with nobody to read it since it went (`old-home-out`, 2026-12-25): the columns `user_settings.tour_seen_at` and `user_settings.tour_reached` (0158). To drop with 985's, a
+  release after this one, in a migration of its own after a backup. [XS]
 - **763** Getting it ready as the show's own page (the audit's 7, its last line): a show added opens at once and each part says so until it's in, where
   today a sheet steps through it. Not begun.
 - **764** Wrestling is listed as a sport on TVmaze, so WWE and AEW are on neither a day's list nor a league's line. Searching finds them.
@@ -3378,6 +3378,13 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
 
 - **905** `check-new-show.js` fails five steps, the same on 5.6 as on the branch after it, so none came with that branch. It expects: a lineup's button on a move row (`[data-move^="lineup-"]`), so "Tonight and your moves" stops there; "N of 4 lineups set · N of 4 picks made" on the next episode's page; one `[data-foot-games]` and somebody's exit when Ep 4's box on the strip is tapped; a Rules button on a game's table on the Games tab; and "N of 4" (`[data-progress]`) on Home's Up next. For each: read where the app says it now and look there, or drop the step if it's gone. [S · checks]
 - **906** `check-own-pace-start.js` passes its rules and today's Start a game (48), then stops: Manage this game, opened from Backstage's settings on the game at its own pace, doesn't show the line "How moves lock" the check waits for (`[data-setting-line="pace"]`). Look at what's on the page there, then the last steps (a made-for game with teams of its own), which nobody has run since the gallery changed. [S · checks]
+- **986** Checks behind the app, found on 2026-12-25 while everything that walks Home was run on a build and on a development server; none of it came with `old-home-out`. `check-new-settings.js`: a name as short as
+  you like, its capitals kept (since 4fdcbb642), eleven steps, and the order of your page's rows. `check-every-screen.js`: your lineup from the Games tab (`[data-your-move="lineup"]`), a Reveal button on Tonight, a
+  quiet toast, and "Nothing on" on the old landing at 1.4 to 1. `check-busy-buttons.js`: a side bet isn't in a sheet any more, seven steps. `check-new-couches.js`: joining a game from an invite, from its first choices
+  on (`[data-join-starts]`). `check-gone-behind.js`: the couch's calls, two steps of the holder's part. `check-sports-couch.js`: the Eagles' season by the calendar, four steps, and a league's page from This week on.
+  `check-bingo-bank.js`: Episode 5's row on Tonight (`[data-bingo-row]`). `check-spans.js`: `[data-gallery-title]`, which only describing a game has now. `check-new-start-game.js`: a season made a game wants its cast
+  first. `check-new-watching.js`: from the page of a show with no game on (`[data-couch-line]`, which only a page somebody's just looking at has now), and first run's old steps (693); all of Home and Add a show
+  before it passes. `check-getting-ready.js`: "legs" where the app says episodes. `check-flashes.js --only=load-settings`: "…" and "Your couch" as Settings lands. [M · checks]
 - **907** `check-arrivals.js` hasn't been run since the arrivals alert (5.1) and taking the old design out (5.6) were joined, and both changed the same files. It needs a development server for about five minutes, with 3 GB free: `visits.ts` ignores its settings in anything built. [XS · checks]
 
 ### Seen while the row of posters was made to browse (2026-12-24; 894 to 896)
@@ -3474,13 +3481,14 @@ Three runs at once on the real game: a party of five and four strangers against 
 The user picked C, one Chat for the couch ("Chat Ill take your rec"). **The build's order is [PLAN-talk.md](PLAN-talk.md); its slices are what's open.** The design: [design-round/talk/intent.md](design-round/talk/intent.md) (what's true, the hard questions, the columns, trying to spoil it), pfd.md, shape.md; the lab `/welcome/talk-lab`, or with no
 server `scripts/dev-test/talk-lab-static.js`.
 
-- **850** The build, in six slices. 1 and 2 are written on `talk-round` (one reader, `said.ts`; one writer, `said-write.ts`, and 0510: every line knows its place), to be released; 3 too (the episode's page with what was said on it, Tonight's one card), waiting for the user's look; 4 is next: the one Chat, then answering, the notes. [L]
+- **850** The build, in six slices. 1 to 3 are live (5.8 and 5.13). 4, the one Chat, has the user's yes and goes up in 5.21 (RELEASE-TALK-4.md); then 5, answering, and 6, the notes. [L]
 - **857** "Show the score" on a held game you're watching as if live does nothing in its league's Chat (league-chat.tsx): the recording holds its talk whether the score's shown or not. Its tap should end the recording, as the watch along's Skip does. [S]
 - **858** The night's ask moves the moment anybody writes (`room_versions`), so a phone's traffic says something was just said, never what. Only worth it if a couch of strangers ever uses it. [S]
 - **859** (tonight.tsx NextEpisode) While an episode is on air, a night planned for an earlier one isn't on Tonight. (The rest of 859, buttons moving on the watch along's start and on Your clock as late reads came in, is fixed on `lost-signal`: the ways in stand at the phone's foot, check-start-still.js.) [S]
+- **881** (not the talk's: nav.tsx, or Next's router) A link tapped in the first half second after a page is loaded whole goes nowhere. Seen on a show's Tonight, on the built package, two times in three: "Ep 11 in full" (`data-last-recap`) and the couch's card (`data-night-talk`), both to `/episodes?page=ep11`, tapped 0 to 0.8 s after the load event. The click's handled (no full page load), the
+  next page is asked for (`_rsc`) and answered, and the address never changes; the same tap 3 s after the load always goes. When it fails the request's `_rsc` differs from when it works. A tab in the bar tapped as early goes. Look at what the show's page does to the history or the router as it settles (Next 16 and `replaceState`). [M]
 - **853** (slice 6) A poll's push opens Tonight, which doesn't draw it; a poll is seen only in a folded row at the foot of Games (the structure audit's find). Goes with 850: a poll is a line with answers to tap. [S]
 - **854** The ask on a planned watch along promises "a line in the couch chat" (up-next.tsx) and nothing writes one. [S]
-- **855** (slice 4) "riley revealed Episode 5" is two thirds of what's in shows' Chat. The faces on a night say who's seen it. Goes with 850. [S]
 
 ### Start a game's held choices: the screen each one wants (2026-12-23; 750 to 754, and 800)
 
@@ -4996,8 +5004,7 @@ and builds.
   regenerate only if the image server works again (107).*
 - **106. DESIGN.md's type ramp.** It leaves out 14 px (483 uses), 12 (114), 17 (106) and 20 (65), so Impeccable flags them.
   *Recommended: name them in the ramp with a role each. Moving 768 uses would change the look everywhere for nothing.*
-- **38. The tour's network key art.** The welcome's three posters are network key art in a public repo with no confirmed rights
-  (PRODUCT.md:72). *Recommended: swap them for the player's own shows' art, falling back to the art-less placeholder.*
+- ~~**38. The tour's network key art.**~~ Gone with the tour (2026-12-25). The three posters (`public/tour/`) are still in the public repo's history.
 - **172. A shuffled bank of questions (C9), its rules.** Decided 2026-11-19 on the `writer` branch only. *Recommended: a deck
   (no line again until the bank is used up), out `CARD_OUT_HOURS` before the episode like the bot's, no peeking or rerolling,
   and one bank may mix answer kinds.*
@@ -5162,6 +5169,32 @@ Kept here so their numbers still lead somewhere.
 ---
 
 ## Ideas (not planned)
+
+**1020. Make your own face** *(the user, 2026-12-25: "I also want to rethink the avatars, I think the animals are too juvenile. I'm thinking we can almost do a 'create your own' where you can pick a base character face (alien, woman, man, old, some kind of
+animal face) then you can cycle between types of eyes or eyewear, different hair or hats, different mouths/lips/whatever. Back log this idea because I don't want it to hold us back from the upcoming releases").* Not before the releases under way; the animals stay
+till then. To think about first:
+- **One drawing style that isn't a children's book**, by one hand, that reads at 18 px in a list and at 200 on a page: a face is seen small far more than large. Three or four looks drawn for the user to pick from, beside real screens (Home's friends, a table, Chat), before any parts are made.
+- **Parts:** a base (woman, man, older, alien, an animal or two), eyes and eyewear, hair and hats, mouth, skin and colour. Each a layer that fits every base; a few hundred thousand faces out of forty drawings. Kept as a short code on the account, drawn on the phone, so it costs the server nothing.
+- **Making it:** the face big, and under it a row a part with arrows either side, a swipe or a tap for the next one; Surprise me; Undo. Under a minute, and never asked for: everybody starts with a ready-made one of their own, no two alike on a couch (faces.ts deals the animals so now), so nobody has to make one to play.
+- **What it replaces:** the animals (faces.ts, public/art/faces), the pick in your settings, the party's and a guest's face (dealt, changed before you join), the crown and the bot. A picture of your own stays a choice. Somebody who picked an animal keeps it till they change it.
+- **Never:** anything that mocks a kind of person; no guessing what somebody looks like from their name.
+[L · design round first: shape, looks, the user's pick]
+
+**1024. Bots that play like people** *(the user, 2026-12-25: "we record some watch along party game user decisions (public and private) to make our bots mimic real people. (But probably not make the perfect team because then we'd always lose)")*
+- **What's kept, and it's never who:** for each question, what was asked, its odds, the score and the clock, what was picked, how long it took, what was bet, and whether it was right; for Pick a few, which players and how many others had them. No name, no account, no room, nothing anybody said. A room's night becomes a few counts and
+  a handful of nameless "ways of playing", written once at the end by the room itself.
+- **How a bot uses it:** it's dealt one way of playing for the night and keeps to it: the one who always backs the home team, the one who taps in two seconds, the one who only takes long shots, the one who forgets a question now and then. Its picks are drawn from what people really picked at those odds, mistakes included, so a bot lands
+  in the middle of a room and somebody real wins most nights. Measure it: over a season's games, bots finish first no more often than a person would.
+- **Say it plainly** in the small print (how you answer, never who you are or what you say, teaches the bots), for private parties too, before any of it is kept.
+- The cheap first step is the keeping: the sooner a night leaves its nameless record, the sooner there's something to learn from. Till there's enough, today's bots stay.
+- Where: `rooms/src/room.ts` (a night's answers are in its memory till it closes), `src/play/computers.ts` (today's bots).
+
+**1025. A simulated game for somebody watching alone, at their own pace** *(the user, 2026-12-25: "it could be good if you're watching solo on your own pace you can join a simulated game, probably minus their chat")*
+- A recording of the game, your own TV's clock, and a room to play against: the same questions at the same moments as that night, with the others' picks arriving as they did. They're bots by 1024's ways of playing, or, where a lobby was really played on that game, the picks people really made, nameless. **No chat:** it was theirs, and it
+  would tell you what's coming.
+- Never a score or a play ahead of your clock, the room's standing included; pause when you pause. Marked as bots, as everywhere.
+- It's the one party game that isn't live, so it's its own way in: an own-pace watch along of a game that's over, when you're on your own. Shows could have it as well once 1024 has a few nights of a show's calls.
+- Needs 1024's record of a night (each question with its moment). Own-pace questions at a game's own clock are there already (docs/PLAN-guests.md, the watch along's clock).
 
 Kept so they aren't lost. Each waits for a reason to pick it up.
 - **323.** Buying advantages, paused by the user (2026-12-01) right after saying yes. Points would buy an advantage for an episode,

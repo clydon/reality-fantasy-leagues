@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-import { OLD_OVERVIEW, OLD_PAGES } from "./src/lib/old-addresses";
+import { OLD_OVERVIEW, OLD_PAGES, OURS_AGAIN } from "./src/lib/old-addresses";
 
 // Live previews (docs/PLAN-preview-release.md, step 6): their routes load the gameplay bench's runtime from disk at run time
 // (src/lib/server/preview-live.ts and preview-definition.ts, createRequire), outside what the bundler sees, and the engine it plays
@@ -11,6 +11,8 @@ const PREVIEW_FILES = [
   "./tools/gameplay-bench/**/*.{cjs,js,json}",
   "./tools/ui-atlas/**/*.{cjs,js,json}",
   "./src/lib/**/*",
+  // What the server's own code borrows of the screens' (routes, clocks, an episode's words). The engine borrows nothing: tests/engine-files.test.js.
+  "./src/new/**/*.ts",
   "./tests/fixtures/gameplay-explorer/**/*",
   "./db/rulebooks.js",
   "./db/show-formats.js",
@@ -74,7 +76,7 @@ const nextConfig: NextConfig = {
         // The older design's addresses, each to the page that does its job now, by who's asking (src/lib/old-addresses.ts).
         { source: "/", has: [LEAGUE], destination: `/was/${OLD_OVERVIEW}` },
         ...OLD_PAGES.flatMap((page) => [
-          { source: `/${page}`, destination: `/was/${page}` },
+          { source: `/${page}`, ...(OURS_AGAIN.includes(page) ? { has: [LEAGUE] } : {}), destination: `/was/${page}` },
           { source: `/${page}/:rest+`, destination: `/was/${page}/:rest+` },
         ]),
       ],

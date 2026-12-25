@@ -5,20 +5,21 @@
 // quiet row (EpisodeExtras' bingo half: who got bingo, the moments that hit, the couch's cards). The episode is the last one you've seen;
 // nothing past your mark reaches it.
 import { useMemo } from "react";
-import { ChevronRight, CornerDownRight, MessageCircle } from "lucide-react";
-import { gifGoes, howMany, minutesIn, tell, twoOf, whoHears, type Picked } from "@/lib/game/told-night";
-import { useEpisodeTalk, type EpisodeLine } from "../../data";
+import { ChevronRight, MessageCircle } from "lucide-react";
+import { gifGoes, howMany, minutesIn, tell, twoOf, whoHears } from "@/lib/game/told-night";
+import { useEpisodeTalk } from "../../data";
 import { useMe } from "../../session";
-import { Avatar, useNow, usePersonColour } from "../../ui/bars";
+import { useNow } from "../../ui/bars";
 import { NavLink } from "../../nav";
 import { paths } from "../../routes";
+import { CardLine } from "../card-line";
 import { EpisodeGifStrip, showLabel } from "../react";
 import { EpisodeExtras } from "../night";
 import { spoken } from "../record/spoken";
 import { useWaitsFor } from "../record/waits-for";
 import type { ShowData } from "../../screens/show-space";
 import type { Lab } from "./data";
-import { Head, Photo } from "./parts";
+import { Head } from "./parts";
 import { agoWords } from "./words";
 
 export function OnTheCouch({ show, lab, bingo = false }: { show: ShowData; lab: Lab; bingo?: boolean }) {
@@ -78,7 +79,16 @@ function Night({ show, lab, n }: { show: ShowData; lab: Lab; n: number }) {
       {two.map((p) => {
         // Whose moment it was said at, where that's one person.
         const who = p.moment === null ? null : minutes[Number(p.moment)].people;
-        return <Two key={p.said.line.id} p={p} me={me.id} photo={who?.length === 1 ? (lab.cast.find((c) => c.name === who[0]) ?? null) : null} />;
+        const { line, answers } = p.said;
+        const a = answers[answers.length - 1];
+        return (
+          <CardLine
+            key={line.id}
+            line={{ ...line, answer: a ? { userId: a.userId, name: a.name, text: a.text || "GIF" } : null }}
+            when={line.at != null ? minutesIn(line.at) : "afterwards"}
+            photo={who?.length === 1 ? (lab.cast.find((c) => c.name === who[0]) ?? null) : null}
+          />
+        );
       })}
       {/* The way in, said by what's in it. */}
       <span className="flex min-h-11 items-center gap-1 text-body-small font-bold">
@@ -86,34 +96,5 @@ function Night({ show, lab, n }: { show: ShowData; lab: Lab; n: number }) {
         <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
       </span>
     </NavLink>
-  );
-}
-
-function Two({ p, me, photo }: { p: Picked<EpisodeLine>; me: string; photo: Lab["cast"][number] | null }) {
-  const { line, answers } = p.said;
-  const mine = line.userId === me;
-  const colour = usePersonColour(line.userId ?? line.name);
-  const a = answers[answers.length - 1];
-  return (
-    <span className="flex items-start gap-3 border-b border-border py-3">
-      <span className={`flex-none ${mine ? "rounded-[3px] outline-2 outline-offset-1 outline-foreground" : ""}`}>
-        <Avatar id={line.userId ?? line.name} name={line.name} size={40} />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="type-small block truncate text-muted-foreground">
-          <b style={{ color: mine ? "var(--foreground)" : colour }}>{mine ? "You" : line.name}</b>
-          {line.at != null ? `, ${minutesIn(line.at)}` : ", afterwards"}
-        </span>
-        <span className="type-row mt-0.5 line-clamp-2 [overflow-wrap:anywhere]">{line.text}</span>
-        {a && (
-          <span className="mt-1 flex items-center gap-1.5 text-body-small">
-            <CornerDownRight className="size-3.5 flex-none text-muted-foreground" aria-hidden />
-            <Avatar id={a.userId ?? a.name} name={a.name} size={18} />
-            <span className="min-w-0 truncate">{a.text || "GIF"}</span>
-          </span>
-        )}
-      </span>
-      {photo && <Photo c={photo} size={36} />}
-    </span>
   );
 }

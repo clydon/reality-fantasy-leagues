@@ -117,7 +117,7 @@ export function Wordmark() {
  *  your page, and grows into its head on the way (nav.tsx, new.css nd-me). */
 export function YouDoor({ me, round }: { me: { id: string; name: string }; round?: boolean }) {
   return (
-    <NavLink href={paths.settings} aria-label="You: your settings and your record" data-you-door data-tour="you" className="nd-press grid size-11 flex-none place-items-center rounded-[3px]">
+    <NavLink href={paths.settings} aria-label="You: your settings and your record" data-you-door className="nd-press grid size-11 flex-none place-items-center rounded-[3px]">
       <span data-me-face className={`block ${round ? "overflow-hidden rounded-full" : ""}`}>
         <Avatar id={me.id} name={me.name} />
       </span>

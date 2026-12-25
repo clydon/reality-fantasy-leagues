@@ -20,8 +20,8 @@
 //   In a real browser at --width (390 by default): the hub's header naming its couch (opening Your couches), alex's profile
 //   couch line and the switcher (the hub's couch first as a card with Couch settings, no "details" row; switching couches,
 //   saved to his account too, and back), Couch settings (members, code, seasons, Make someone else the owner, leaving it
-//   guarded), starting a couch (its code on its own
-//   sheet), joining one with the code boxes (to its invite page); kat's invite page (Join the couch, then each game's
+//   guarded), starting a couch (its code by Invite a
+//   friend), joining one with the code boxes (to its invite page); kat's invite page (Join the couch, then each game's
 //   button), joining Weekly Lineup live with a team, Tonight's catch-up strip and a catch-up reveal, Commercial break's
 //   Join a game; alex's request in Games you run's Needs you (Let in), a game's settings' Who can join, the show's ⋯ Invite a friend
 //   (Members' Invite went with Members & roles in settings Round 3a: inviting is the couch's, so the ⋯'s is the one now),
@@ -38,7 +38,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const { Pool } = require("pg");
-const { open, api, BASE, openFold } = require("./browser");
+const { open, api, BASE } = require("./browser");
 const fixture = require("./new-fixture");
 const { settings } = require("./board-api");
 const P = require("./board-page");
@@ -360,15 +360,16 @@ async function newcomer(pool, who) {
       check(/^[A-HJ-NP-Z2-9]{6}$/.test(bookCode ?? ""), "ZT Book Club is ready, with a code to send", bookCode);
       await shot("couch-made", page);
       await sheet(page).getByRole("button", { name: "Go to ZT Book Club" }).click();
-      // Home on a couch with nobody else on it: the couch's own sheet has the code (Home itself asks who they watch with once nothing's due:
-      // tests/next-thing.test.js).
+      // Home on a couch with nobody else on it: Invite a friend, from its name, has the code (Home itself asks who they watch with once nothing's
+      // due: tests/next-thing.test.js).
       await page.locator('[data-hub-couch="ZT Book Club"]').waitFor({ timeout: 15_000 });
       await fits("a new couch's Home", page);
       await shot("new-couch-home", page);
       await page.locator('[data-hub-couch="ZT Book Club"]').click();
-      await page.locator("[data-couch-switcher] [data-couch-settings]").click();
-      await sheet(page).locator(`[data-invite-code="${bookCode}"]`).waitFor({ timeout: 10_000 });
-      check(true, "the new couch's own sheet has the code to send");
+      await page.locator("[data-couch-switcher] [data-couch-invite]").click();
+      await sheet(page).locator("[data-invite-code]").waitFor({ timeout: 10_000 });
+      await page.waitForFunction(() => document.querySelector("[role=dialog][data-open] [data-invite-code]")?.getAttribute("data-invite-code"), null, { timeout: 10_000 }).catch(() => {});
+      check((await sheet(page).locator("[data-invite-code]").getAttribute("data-invite-code")) === bookCode, "Invite a friend, from the new couch's name on Home, has its code to send");
       await page.keyboard.press("Escape");
       await sheetGone(page);
       await page.locator('[data-hub-couch="ZT Book Club"]').click();
@@ -418,17 +419,18 @@ async function newcomer(pool, who) {
       await page.keyboard.press("Escape");
       await sheetGone(page);
 
-      // ---- Settings: your couches; leaving one ----
+      // ---- Settings: your couches, a row each; leaving one ----
       await page.goto(`${BASE}/settings`);
-      await openFold(page, "couches");
-      await page.locator("[data-settings-couches]").waitFor({ timeout: 30_000 });
-      await page.waitForFunction(() => document.querySelectorAll("[data-settings-couch]").length >= 4, null, { timeout: 15_000 }).catch(() => {});
-      const listed = await page.locator("[data-settings-couch]").evaluateAll((els) => els.map((e) => e.getAttribute("data-settings-couch")));
-      check(["ZT Survivor 51", "ZT Extra", "ZT Book Club", "ZT Watch Club"].every((x) => listed.includes(x)), "Settings: every couch alex is on", listed.join());
+      const onPage = page.locator('[data-row^="couch-"]');
+      await onPage.first().waitFor({ timeout: 30_000 });
+      await page.waitForFunction(() => document.querySelectorAll('[data-row^="couch-"]').length >= 4, null, { timeout: 15_000 }).catch(() => {});
+      const listed = (await onPage.allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim());
+      check(["ZT Survivor 51", "ZT Extra", "ZT Book Club", "ZT Watch Club"].every((x) => listed.some((l) => l.startsWith(x))), "Settings: every couch alex is on", listed.join());
       await fits("Settings", page);
-      await page.locator("[data-settings-couches]").scrollIntoViewIfNeeded();
+      await onPage.first().scrollIntoViewIfNeeded();
       await shot("settings-couches", page);
-      await page.locator('[data-settings-couch="ZT Book Club"]').click();
+      await onPage.filter({ hasText: "ZT Book Club" }).click();
+      await page.locator("[data-couch-details]").waitFor({ timeout: 15_000 });
       await sheet(page).getByText("Leave this couch").click();
       await hold(page);
       check(/You left ZT Book Club/.test(await toasted(/You left/, page)), "a hold leaves ZT Book Club");

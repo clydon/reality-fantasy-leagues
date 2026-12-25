@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { farOf, hasNew, isLeague, saysOf, weekOn, whoSays, type Lately, type OnCard, type OnDay, type OnLeague, type PersonOn } from "@/lib/hub/below";
+import { farOf, hasNew, isLeague, saysOf, toAdd, weekOn, whoSays, type Lately, type OnCard, type OnDay, type OnLeague, type PersonOn } from "@/lib/hub/below";
 import { canAsk, type Hub, type Person, type Watch } from "@/lib/hub/channels";
 import { hitOfListing, type WeekListing } from "@/lib/game/tv-listings";
 import { hourOf } from "../../clock";
@@ -25,7 +25,7 @@ import { openWatching } from "../../watching/sheets";
 import { ListingsCredit } from "../../watching/search";
 import { hides } from "../guide-shows";
 import { Face, Faces, sized } from "./parts";
-import { plainField } from "./stage";
+import { plainField } from "../../ui/plain-field";
 import { AskPill, type Asking } from "./talk";
 
 const PILL = "nd-press flex h-11 flex-none items-center rounded-full bg-foreground/10 px-4 text-body-small font-bold";
@@ -37,13 +37,13 @@ function addSeason(home: Home, w: Watch) {
   openWatching({
     kind: "where",
     target: {
-      seasonId: w.id, label: seasonLabel(s), show: w.name, artUrl: s.show.artUrl, artPosition: "center", aired: w.out, episodeWord: w.word,
+      seasonId: w.id, label: seasonLabel(s), show: w.name, artUrl: s.show.artUrl, artPosition: "center", wideUrl: s.show.backdropUrl, aired: w.out, total: s.episodeCount, next: s.upNext && !s.upNext.live ? { number: s.upNext.number, airAt: s.upNext.airAt } : null, lastAt: s.latestAt, episodeWord: w.word,
       status: s.status === "upcoming" || s.status === "completed" ? s.status : "airing", premiere: s.premiereDate, seen: 0, following: false, plays: false,
     },
   });
 }
-/** How to add what's on a card; null for one that's mine. */
-const adding = (c: OnCard, home: Home): (() => void) | null => (c.yours ? null : c.listing ? () => openWatching({ kind: "listing", hit: hitOfListing(c.listing!) }) : c.w ? () => addSeason(home, c.w!) : null);
+/** How to add what's on a card; null where that isn't what there is to do with it. */
+const adding = (c: OnCard, home: Home): (() => void) | null => (!toAdd(c) ? null : c.listing ? () => openWatching({ kind: "listing", hit: hitOfListing(c.listing!) }) : c.w ? () => addSeason(home, c.w!) : null);
 
 function Art({ src, name, id }: { src: string | null; name: string; id: string }) {
   const [broken, setBroken] = useState(false);

@@ -759,12 +759,18 @@ interface ChatPosted {
   /** Posted on a show the couch only watches. */
   couchId?: string | null;
   seasonId?: string | null;
+  /** Said to the couch on no show (`seasonId`: the one it's held to, null for nobody), or on an episode, and which. Neither: in the show's Chat. */
+  saidIn?: "couch" | "episode";
+  episode?: number;
 }
 
 /**
  * A message in a couch's chat about a show: everyone on the couch who plays there or follows it hears, worded as the chat would show it to them
  * (step 15 part 2; couch-chat.ts). Only the couch: a seat in one of its games is no place in its conversation (a guest's: docs/PLAN-ways-in.md).
  * It went to everybody with a seat till December 2026, words and all.
+ *
+ * Said to the couch on no show (docs/PLAN-talk.md slice 4), everyone on it hears, and somebody who doesn't watch the show it's held to reads it
+ * at once. It opens where it's read: the couch's Chat, the show's, or the episode it's on.
  *
  * Waiting for someone (said.ts: past where they are) it says who wrote, never what; with Couch chat on Skip possible
  * spoilers (the recommended one) one that waits isn't pushed at all, and Never sends nothing; each couch can have its own. One notification per
@@ -777,6 +783,7 @@ export function notifyCouchChat(posted: ChatPosted) {
     let label = "";
     let leagueIds: string[] = [];
     let sport = false;
+    const everyone = posted.saidIn === "couch";
     if (posted.leagueId) {
       const ls = await leagueSeason(posted.leagueId);
       couchId = ls.couchId;
@@ -795,10 +802,14 @@ export function notifyCouchChat(posted: ChatPosted) {
       const info = await seasonInfo(seasonId);
       label = info?.label ?? "";
       sport = !!info?.sport;
+      if (everyone) {
+        const { rows } = await pool.query(`SELECT l.id FROM leagues l ${LEAGUE_SEASON_JOIN} WHERE l.couch_id = $1 AND ss.id = $2 AND l.deleted_at IS NULL AND l.solo IS NULL`, [couchId, seasonId]);
+        leagueIds = rows.map((r) => r.id as string);
+      }
     }
     if (!couchId && !leagueIds.length) return null;
 
-    const [{ rows: players }, { rows: followers }, message, couch] = await Promise.all([
+    const [{ rows: players }, { rows: followers }, message, couch, { rows: members }] = await Promise.all([
       pool.query(
         `SELECT DISTINCT m.user_id FROM league_memberships m
           WHERE m.league_id = ANY($1::uuid[]) AND ($2::uuid IS NULL OR EXISTS (SELECT 1 FROM couch_members cm WHERE cm.couch_id = $2 AND cm.user_id = m.user_id))`,
@@ -813,38 +824,44 @@ export function notifyCouchChat(posted: ChatPosted) {
         : Promise.resolve({ rows: [] as { user_id: string }[] }),
       lineToTell(posted.messageId, couchId ?? posted.leagueId!),
       couchId ? pool.query("SELECT name FROM couches WHERE id = $1", [couchId]) : Promise.resolve({ rows: [] as { name: string }[] }),
+      everyone ? pool.query("SELECT user_id FROM couch_members WHERE couch_id = $1", [couchId]) : Promise.resolve({ rows: [] as { user_id: string }[] }),
     ]);
     if (!message) return null;
     // Out of the conversation: a ghost the games can't see.
     const ghosts = leagueIds.length ? await hiddenFromGroup(leagueIds) : new Set<string>();
-    const userIds = [...new Set([...players.map((p) => p.user_id as string), ...followers.map((f) => f.user_id as string)])].filter((id) => id !== posted.authorId && !ghosts.has(id));
+    const watch = new Set([...players.map((p) => p.user_id as string), ...followers.map((f) => f.user_id as string)]);
+    const userIds = [...new Set([...watch, ...members.map((m) => m.user_id as string)])].filter((id) => id !== posted.authorId && !ghosts.has(id));
     if (!userIds.length) return null;
     // "Survivor 51 · Couch Council" (a couch named for the show says it once).
-    const title = [...new Set([label, couch.rows[0]?.name].filter(Boolean))].join(" · ") || (posted.leagueId ? await leagueName(posted.leagueId) : "Couch chat");
-    const tag = `chat-${couchId ?? posted.leagueId}-${seasonId ?? ""}`;
+    const title = [...new Set([everyone ? "" : label, couch.rows[0]?.name].filter(Boolean))].join(" · ") || (posted.leagueId ? await leagueName(posted.leagueId) : "Couch chat");
+    const tag = everyone ? `chat-${couchId}` : `chat-${couchId ?? posted.leagueId}-${seasonId ?? ""}`;
+    const next = everyone ? `/chat?couch=${couchId}` : !seasonId ? "/home" : posted.saidIn === "episode" ? `/show/${seasonId}/episodes?page=ep${posted.episode}` : `/show/${seasonId}/chat`;
     // A team's games' names, read once and only when one that waits needs one.
     let names: Promise<Record<number, GameLabel> | null> | null = null;
     const namesNow = () => (names ??= gameNames(seasonId, sport));
     return {
       userIds,
-      seasonId,
+      // (A show kept quiet is that show's: what's said to the couch isn't on it.)
+      seasonId: everyone ? null : seasonId,
       // The couch's own chat choice applies (settings Round 1, A9): reader.chat is it, when they've set one there.
       couchId,
       bell: false,
       message: async (reader: PushReader): Promise<PushMessage | null> => {
-        const as = await seasonReader(reader.userId, seasonId);
+        const as = { ...(await seasonReader(reader.userId, seasonId)), off: !watch.has(reader.userId) };
         const waits = !mayRead(message, as);
         if (waits && reader.chat === "quiet") return null;
         return {
           title,
           body: waits
-            ? byAuthorMark(message)
+            ? everyone
+              ? `${posted.authorName} said something to the couch. It's there once you've seen ${label}, ${pushEp(await namesNow(), message.episode ?? as.mark + 1)}.`
+              : byAuthorMark(message)
               ? `${posted.authorName} sent a message from further along. Catch up to read it.`
               : `${posted.authorName} sent a message. It may be about ${pushEp(await namesNow(), as.fold?.episode ?? as.mark + 1)}: catch up when you reveal.`
             : truncate(`${posted.authorName}: ${posted.text}`),
-          next: seasonId ? `/show/${seasonId}/chat` : "/home",
+          next,
           tag,
-          seasonId,
+          seasonId: everyone ? null : seasonId,
         };
       },
     };

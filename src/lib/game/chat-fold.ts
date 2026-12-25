@@ -5,14 +5,11 @@
 // (SpoilerLogic.chatWindow) on the season's schedule rather than one league's episodes, so a show the couch only
 // watches folds the same way.
 //
-// "Show them" unfolds through the latest episode that had aired when you tapped (`unfold`): what's said once the
-// next one airs folds again, so one tap never lets a later episode through.
-//
 // By progress (step 14 part 2): on a season watched at its own pace (a streaming drop, or a finished season with no game in
 // the conversation: streaming.ts ownPace), everything is out at once, so airtime says nothing about what people have seen and
 // folded everything said after the drop until you finished. There a message keeps its author's mark when they wrote it
 // (chat_messages.author_seen, written by chat.ts insertMessage: `marksAuthor` says when), and it's folded for you while its
-// author had seen more than you (or than you've unfolded through). A message without one (a weekly season's, or from
+// author had seen more than you. A message without one (a weekly season's, or from
 // before 0134) folds by airtime as ever.
 //
 // Pure (no database): tests/chat-fold.test.js.
@@ -28,35 +25,26 @@ export interface AirTime {
 export interface Fold {
   /** The first episode you haven't seen that has aired: what the folded messages may be about. */
   episode: number;
-  /** The latest episode that has aired: what "Show them" unfolds through. */
+  /** The latest episode that has aired. */
   latest: number;
-  /** Others' messages from this moment on are folded (ISO); null when nothing is, after an unfold to the end. */
+  /** Others' messages from this moment on are folded (ISO). */
   from: string | null;
-  /** For a message that carries its author's mark: folded while that's past this (where you are, or what you've unfolded
-   *  through). */
+  /** For a message that carries its author's mark: folded while that's past this: where you are. */
   mark: number;
 }
 
 const aired = (e: AirTime, now: number) => !!e.airAt && Date.parse(e.airAt) <= now;
 
 /**
- * The fold for someone who has seen through episode `seen` (Infinity: spoiler protection off), having unfolded
- * through episode `unfold` (null: not), at `now`. Null when there's nothing they haven't seen on the air.
+ * The fold for someone who has seen through episode `seen` (Infinity: spoiler protection off), at `now`. Null when there's nothing they
+ * haven't seen on the air.
  */
-export function foldFor(episodes: AirTime[], seen: number, unfold: number | null, now = Date.now()): Fold | null {
+export function foldFor(episodes: AirTime[], seen: number, now = Date.now()): Fold | null {
   if (!Number.isFinite(seen)) return null;
   const on = episodes.filter((e) => aired(e, now)).sort((a, b) => a.number - b.number);
   const first = on.find((e) => e.number > seen);
   if (!first) return null;
-  const latest = on[on.length - 1].number;
-  let from: string | null = first.airAt;
-  let mark = seen;
-  if (Number.isInteger(unfold) && (unfold as number) >= first.number) {
-    // Unfolded through `unfold`: folded again from when the episode after it airs (nothing after the last one).
-    from = episodes.find((e) => e.number === (unfold as number) + 1)?.airAt ?? null;
-    mark = unfold as number;
-  }
-  return { episode: first.number, latest, from, mark };
+  return { episode: first.number, latest: on[on.length - 1].number, from: first.airAt, mark: seen };
 }
 
 export interface FoldableMessage {
@@ -71,8 +59,7 @@ export interface FoldableMessage {
 export const byAuthorMark = (m: FoldableMessage) => Number.isInteger(m.author_seen);
 
 /**
- * Whether this message is folded for `me` under `fold`: someone else's message whose author had seen past where you are (or
- * have unfolded through), or, carrying no mark, posted from `fold.from` on.
+ * Whether this message is folded for `me` under `fold`: someone else's message whose author had seen past where you are, or, carrying no mark, posted from `fold.from` on.
  */
 export function isFolded(m: FoldableMessage, fold: Fold | null, me: string): boolean {
   if (!fold || m.type !== "message" || m.user_id === me) return false;

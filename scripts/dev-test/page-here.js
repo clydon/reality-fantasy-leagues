@@ -12,7 +12,7 @@
 // Also a module, for a check that opens and closes it itself: `const s = await require("./page-here").serve({ port, db }); ... await s.close()` (start node
 // with fake-clock.cjs and espn-kept.cjs preloaded there; run as a program it preloads them itself).
 //
-// Which pages: ROUTES below, a line each: Home, Games, Settings, a show's tabs and its pages, a game's own, the league's tabs, a matchup, the desk; and OUTSIDE,
+// Which pages: ROUTES below, a line each: Home, Games, the couch's Chat, Settings, a show's tabs and its pages, a game's own, the league's tabs, a matchup, the desk; and OUTSIDE,
 // the ones anybody can open: signing in, first run, an invite (a game's own too, ?game=), About, Terms; an account made there walks into the app. Any other address says which it was, so a tap that leaves can be checked by where it went, and Back from it works as the browser has it. What it isn't: the server's own first paint, the service worker, the phone's kept
 // reads (kept-reads.tsx), the edge. Those are looked at on a package (scripts/server/build.sh).
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other dev checks */
@@ -68,6 +68,8 @@ const LIVE = /function SportLivePage/.test(fs.readFileSync(path.join(ROOT, "src/
 const OUTBOX = fs.existsSync(path.join(ROOT, "src/new/outbox.ts"));
 /** What the installed app's layouts mount (--installed). */
 const INSTALLED = args.includes("--installed");
+/** The couch's one Chat is there (docs/PLAN-talk.md slice 4). */
+const ONE_CHAT = fs.existsSync(path.join(ROOT, "src/new/screens/couch-chat.tsx"));
 const ENTRY = `
   ${OUTBOX ? 'import { OutboxHost } from "@/new/outbox";' : ""}
   ${INSTALLED ? 'import { PhoneBack } from "@/new/app/phone-back"; import { RememberPage } from "@/new/last-page";' : ""}
@@ -109,10 +111,14 @@ const ENTRY = `
   import { JoinScreen } from "@/new/screens/you";
   import About from "@/app/(new)/about/page";
   import Terms from "@/app/(new)/terms/page";
+  ${ONE_CHAT ? 'import { CouchChat } from "@/new/screens/couch-chat";' : "const CouchChat = null;"}
   const league = (m) => decodeURIComponent(m[1] + "/" + m[2]);
   const ROUTES = [
     [/^\\/league\\/([^/]+)\\/([^/]+)\\/(schedule|games|players|chat)$/, (m) => <LeagueFrame key={league(m)} league={league(m)}><LeagueTabScreen league={league(m)} tab={m[3]} /></LeagueFrame>],
     [/^\\/league\\/([^/]+)\\/([^/]+)\\/game\\/([^/]+)$/, (m) => <MatchupScreen key={m[0]} league={league(m)} event={decodeURIComponent(m[3])} />],
+    [/^\\/home$/, () => <HomeScreen />],
+    ...(CouchChat ? [[/^\\/chat$/, () => <CouchChat />]] : []),
+    [/^\\/show\\/([^/]+)\\/(tonight|episodes|games|cast|chat)$/, (m) => <SpaceFrame key={m[1]} seasonId={m[1]}><TabScreen seasonId={m[1]} tab={m[2]} /></SpaceFrame>],
     [/^\\/show\\/([^/]+)\\/game\\/([^/]+)$/, (m) => <GamePageScreen key={m[0]} seasonId={m[1]} leagueId={m[2]} />],
     [/^\\/home$/, () => <HomeScreen />],
     [/^\\/games$/, () => <GamesPage />],

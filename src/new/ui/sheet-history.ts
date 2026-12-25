@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { floor, FLOOR, putEntry, SHEET } from "@/lib/history-entries";
+import { pageLocked } from "./busy";
 
 // Back closes a bottom sheet (the user, 2026-10-29): the phone's back, the browser's back, takes the sheet down instead
 // of leaving the page, as classic's More sheet does (mobile-nav.tsx). Every new-design sheet (./sheet.tsx) gets it here.
@@ -15,6 +16,8 @@ import { floor, FLOOR, putEntry, SHEET } from "@/lib/history-entries";
 // and a push Next makes while one is in flight waits for it to land. One sheet for another in the same tap (Add a
 // run, then its time) swaps the entry.
 //
+// Never sees them, so long as the sheets hear a pop before it does: hearSteps, which has to stay where it is.
+//
 // A navigation from a sheet to another page takes the sheet's entry rather than going above it, so back from there
 // comes to the page under the sheet; so does one in the tap that closes the sheet. A push on the same page with the
 // sheet still up (a page pushed over it) goes above it, and back comes to the sheet. An entry left behind by a sheet
@@ -24,8 +27,9 @@ import { floor, FLOOR, putEntry, SHEET } from "@/lib/history-entries";
 // The installed app's floor (new/app/phone-back.tsx) stays under the page: a sheet opening while "Press back again
 // to exit" is up puts the page back above the floor first. scripts/dev-test/check-sheet-back.js checks it in a browser.
 
-/** `close`: what Back does to it (its own arrow, where it has one). `shut`: it goes, its page being left. */
-type Open = { id: string; close: () => void; shut: () => void; leaving: boolean; put: boolean; reput?: boolean };
+/** `close`: what Back does to it (its own arrow, where it has one). `shut`: it goes, its page being left. `from`: the address its entry went up
+ *  over, where a pop of the sheet's own lands. */
+type Open = { id: string; close: () => void; shut: () => void; leaving: boolean; put: boolean; from?: string; reput?: boolean };
 
 /** Open sheets, oldest first. */
 const stack: Open[] = [];
@@ -33,9 +37,10 @@ const stack: Open[] = [];
 const LOAD = Math.random().toString(36).slice(2, 8);
 let count = 0;
 let wrapped: { push: History["pushState"]; replace: History["replaceState"] } | null = null;
-/** The sheets' own pops not yet landed, the entry the last one left, and what Next did meanwhile. */
+/** The sheets' own pops not yet landed, the entry the last one left and the address under it, and what Next did meanwhile. */
 let pendingPops = 0;
 let leftEntry: string | null = null;
+let leftFrom: string | undefined;
 let held: (() => void)[] = [];
 let holdTimer: ReturnType<typeof setTimeout> | undefined;
 /** The address and place in the history on screen as of the last change. A sheet's own pop keeps the address (a page
@@ -75,10 +80,11 @@ function flush() {
   for (const call of calls) call();
 }
 
-/** A pop of the sheets' own: back, or forward past a gone sheet's entry. */
-function step(forward = false) {
+/** A pop of the sheets' own: back (to `from`, where the sheet is known), or forward past a gone sheet's entry. */
+function step(forward = false, from?: string) {
   pendingPops++;
   leftEntry = sheetOf(window.history.state);
+  leftFrom = from;
   clearTimeout(holdTimer);
   // A pop that never lands mustn't hold Next's pushes for ever; one that's only slow (a busy phone) still lands first.
   let waited = 0;
@@ -114,18 +120,38 @@ function onPop(e: PopStateEvent) {
   // the next sheet is already up by then, and a friend's, opened from the couch's, went straight back.
   const above = forward ? [] : stack.filter((s, i) => i > at && s.put);
   for (const s of above) stack.splice(stack.indexOf(s), 1);
-  // The same page under a sheet: the sheets' own business. Another page (Chrome's back passed over a sheet's entry put
-  // up with no tap) is Next's.
-  const samePage = new URL(left || window.location.href).pathname === window.location.pathname;
-  if ((above.length || ours) && samePage) {
+  // The page right under a sheet: the sheets' own business. Another page (Chrome's back passed over a sheet's entry put
+  // up with no tap) is Next's, and so is another address of this one: a page in it gone back out of with a sheet still up
+  // over it (ui/page.tsx), which only Next can close.
+  const under = above.length ? above[0].from : ours ? leftFrom : undefined;
+  const own = new URL(left || window.location.href).pathname === window.location.pathname && (under == null || under === window.location.href);
+  if ((above.length || ours) && own) {
     e.stopImmediatePropagation();
     if (left && left !== window.location.href) {
       putEntry(false, window.history.state, left);
       onScreen();
     }
   }
-  for (const s of above.reverse()) (samePage ? s.close : s.shut)();
+  for (const s of above.reverse()) (own ? s.close : s.shut)();
   if (pendingPops === 0) flush();
+}
+
+let hearing = false;
+/**
+ * The sheets' ear for a pop, put on with the app's own first effects (nav.tsx NavMotion), and so before Next's router puts on its own: a page's
+ * effects run before the router's, which is round it all. **It has to be there first.** Chrome calls a window's popstate listeners in the order
+ * they were added, a capturing one no sooner than the rest (tried in Chromium, 2026-12-25). Added at the first sheet, as it was, it heard every
+ * pop after Next had. Mostly nothing showed. But a page that closes by taking itself off the address (ui/page.tsx) with a sheet up over it leaves
+ * its old address on the entry underneath till onPop puts that right, and Next, there first, read it and drew the page again: "Not yet" to an
+ * episode's results, asked from Home's I've seen it or from a notification, brought the question straight back, every time
+ * (scripts/dev-test/check-sheet-back.js, tests/sheet-history.test.js).
+ */
+export function hearSteps() {
+  if (hearing) return;
+  hearing = true;
+  // Nothing of the sheets' to hear till one has been up. Nor while a write holds the page: Back is PageLock's then (busy.tsx). Its ear and the floor's
+  // are there before this one, but in development React runs each effect twice, and theirs go on again after it.
+  window.addEventListener("popstate", (e) => wrapped && !pageLocked() && onPop(e), true);
 }
 
 function install() {
@@ -205,7 +231,8 @@ function install() {
   window.history.pushState = ourPush;
   window.history.replaceState = ourReplace;
   if (!wrapped) {
-    window.addEventListener("popstate", onPop, true);
+    // (Already, wherever the app's own frame is.)
+    hearSteps();
     // A sheet's entry kept through a reload: just the page's now.
     if (sheetOf(window.history.state) != null) putEntry(false, withoutSheet(window.history.state));
   }
@@ -230,6 +257,7 @@ function put(s: Open) {
   floor.lift();
   const state = withoutSheet(window.history.state ?? {});
   delete state[FLOOR];
+  s.from = window.location.href;
   putEntry(true, { ...state, [SHEET]: s.id });
   s.put = true;
   onScreen();
@@ -241,7 +269,7 @@ function leave(s: Open) {
   if (at < 0) return;
   stack.splice(at, 1);
   if (!s.put || sheetOf(window.history.state) !== s.id) return;
-  if (!navStarting()) return step();
+  if (!navStarting()) return step(false, s.from);
   // Closed in the tap that goes somewhere: the navigation takes the entry. If none comes (it went nowhere), the entry
   // comes out once it's clearly not coming.
   dangling = s.id;
@@ -251,7 +279,7 @@ function leave(s: Open) {
       if (dangling !== s.id) return;
       if (navStarting()) return check();
       dangling = null;
-      if (sheetOf(window.history.state) === s.id) step();
+      if (sheetOf(window.history.state) === s.id) step(false, s.from);
     }, 1000);
   };
   check();
@@ -321,6 +349,7 @@ export function useSheetHistory(open: boolean, close: () => void, back?: () => v
         stack.pop();
         putEntry(false, { ...window.history.state, [SHEET]: s.id });
         s.put = true;
+        s.from = top.from;
         stack.push(s);
       } else {
         stack.push(s);

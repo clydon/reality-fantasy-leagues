@@ -71,9 +71,9 @@ const cut = (page) =>
 let [SIZE, SHOTS] = ["", 0];
 /** The last phone opened: a step that stops half way leaves it up. */
 let LAST = null;
-/** `user` null: somebody with no account, the app as it meets them (its tour not turned off). */
+/** `user` null: somebody with no account, the app as it meets them. */
 async function phone(who, size, { user = `zt_nd_${who}` } = {}) {
-  const { page, close } = await open({ ...(user ? { user, pass: PASS } : { tour: true, front: true }), width: size[0], height: size[1] });
+  const { page, close } = await open({ ...(user ? { user, pass: PASS } : { lean: true, front: true }), width: size[0], height: size[1] });
   await page.context().addInitScript(clockScript(CLOCK));
   page.setDefaultTimeout(30000);
   const [wrong, fine] = [[], []];
@@ -388,9 +388,6 @@ const STEPS = {
     await p.page.locator("[data-slate-pick]").first().click();
     await p.page.waitForTimeout(1500);
     await p.go("/home");
-    // (The first-time tour is his to skip.)
-    const skip = p.page.getByRole("button", { name: /skip/i }).first();
-    if (await skip.count()) await skip.click().catch(() => {});
     await p.settled();
     await p.shot("dads-home");
     await says(p, "his next visit", OTHER);

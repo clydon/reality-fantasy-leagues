@@ -45,6 +45,9 @@ export interface OnCard {
   n: number | null;
   plan: Night | null;
 }
+/** Whether what's to do with it is adding it: one that isn't mine, but for a night of it my couch has planned, which is what it's there to say (who's
+ *  going, and whether I am). Its picture is still the way to the show, and to adding it. */
+export const toAdd = (c: Pick<OnCard, "yours" | "plan">): boolean => !c.yours && !c.plan;
 /** A league that day, in a line: the games of teams somebody here follows, or (`who` nobody) the league's own. */
 export interface OnLeague {
   key: string;

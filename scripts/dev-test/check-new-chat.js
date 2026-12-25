@@ -1,383 +1,288 @@
-// Dev-only check for the couch's chat about a show (docs/PLAN-new-design.md step 4), against the dev server, on
-// new-fixture.js (its chat is timed around episodes 4 and 5 across the three linked leagues, plus a chat on the
-// Traitors, which the couch watches without a game):
-//   - GET /api/seasons/[id]/chat?couch=: one conversation from all three leagues, reactions, reveal lines; `?v=`
-//     answers { unchanged } until something changes; a couch you're not on is refused;
-//   - the fold, on the server: sam (on 3 of 5) gets everyone else's messages since Episode 4 aired without their words
-//     or reactions, his own and the reveal lines in full, and who has revealed it; `&unfold=5` shows them, `&unfold=4`
-//     only what was said before Episode 5 aired;
-//   - posting goes into the couch's first game (classic's group chat shows it); a show the couch only watches posts to
-//     the couch and season (no league); reads move the couch's and classic's marks, and the badge's count; editing and
-//     removing: your own, or anyone's for whoever runs a game here; a message from another couch's chat is refused,
-//     here and in classic's react route;
-//   - in a browser at --width as alex: the Chat tab (no Preview), days, runs, reveal lines, the composer above the tab
-//     bar, opening at the newest; send, react and edit through a message's sheet; the badge on the Chat tab and
-//     Tonight; the open chat's poll sends its version; as sam: the fold and Show them; as riley: the Traitors' chat, folded past Episode 2;
-//   - Earlier messages (step 15 part 4): with 520 more said since Episode 4 aired, a read sends the newest 300 and says there
-//     are more; `&before=` the 100 before a message, oldest first, folded for sam exactly as the rest (nothing of theirs leaves
-//     the server), refused for a message that isn't this chat's; `&since=` everything from a message on; in the browser, as
-//     alex, Earlier messages at the top adds 100 and keeps his place, and the open chat's poll asks `since` from then on; that
-//     very message deleted while it's open: `since`/`before` with its time (`&at=`) read from where it was, and the page drops it;
-//   - GIFs (0156; KLIPY, here fake-gifs.js through `x-gys-gifs`): a GIF is its own message, its text "GIF", refused with no GIFs
-//     set up (409) or from anywhere but KLIPY (400), not editable, folded for sam like any message; the read says whether GIFs are
-//     on; in a browser, no GIF button without them, and with them jordan picks one from the sheet and it shows in the chat;
-//   - nothing wider than the screen, no page errors.
-// Screenshots go to <outDir>.
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other scripts */
+// Dev-only: the couch's one Chat in a browser (docs/PLAN-talk.md slice 4; src/new/show/one-chat.tsx), on chat-world.js's made-up couch: what stands
+// where, the ways in and out, saying something and what it waits for, a line of yours changed and taken out, reading back, the dots, and what
+// somebody behind is told. That no words get out is check-said-doors.js's; the order alone, tests/one-chat.test.js's.
 //
-//   npm run dev                                                  (in another terminal)
-//   node scripts/dev-test/check-new-chat.js <outDir> [--width=390] [--keep]
+//   BASE=http://localhost:3033 node scripts/dev-test/check-new-chat.js [outDir] [--keep]
 //
-// Brings new-fixture.js up and takes it down (--keep leaves it); touches zt-nd rows only; refuses a non-local
-// database. Prints PASS/FAIL.
+// Needs what chat-world.js needs and a BASE (a dev server, or serve-routes.js with a package's pages). Brings its couch up and takes it down
+// (`--keep` leaves it). `outDir`: a picture at each step. Exit 1 on a failure.
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
-const crypto = require("crypto");
 const path = require("path");
 const { Pool } = require("pg");
-const { open, api } = require("./browser");
-const fixture = require("./new-fixture");
-const fakeGifs = require("./fake-gifs");
+const world = require("./chat-world");
 
-const DB = process.env.AUTH_DATABASE_URL || "";
-if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-new-chat runs against a local database only");
-
-const args = process.argv.slice(2);
-const out = args.find((a) => !a.startsWith("--"));
-if (!out) throw new Error("usage: check-new-chat.js <outDir> [--width=390] [--keep]");
-const width = Number((args.find((a) => a.startsWith("--width=")) || "--width=390").slice(8));
-
-let failures = 0;
-function check(ok, what, detail = "") {
-  console.log(`${ok ? "PASS" : "FAIL"}  ${what}${!ok && detail ? `  (${detail})` : ""}`);
-  if (!ok) failures++;
-}
+const keep = process.argv.includes("--keep");
+const OUT = process.argv.slice(2).find((a) => !a.startsWith("--")) || null;
+if (OUT) fs.mkdirSync(OUT, { recursive: true });
+const BASE = process.env.BASE || "http://localhost:3000";
+let failed = 0;
+const check = (ok, what, got) => {
+  console.log(`${ok ? "PASS" : "FAIL"}  ${what}${ok || got === undefined ? "" : `  (${JSON.stringify(got).slice(0, 500)})`}`);
+  if (!ok) failed++;
+};
 
 (async () => {
-  const pool = new Pool({ connectionString: DB });
-  fs.mkdirSync(out, { recursive: true });
-  const closers = [];
-  try {
-    const fx = await fixture.up(pool);
-    const sid = fx.seasonId;
-    const tid = fx.traitorsSeasonId;
-    const L = fx.leagues;
-    await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/survivor.jpg' WHERE slug = 'zt-nd-survivor'`);
-    const as = {};
-    // `x-gys-gifs: off`: no GIFs for these, whatever .env.local says (gifs.ts); the GIF steps name the stand-in instead.
-    for (const who of ["alex", "sam", "riley", "jordan", "casey"]) as[who] = await api({ user: fixture.username(who), pass: fixture.PASSWORD, headers: { "x-gys-gifs": "off" } });
-    const chat = (who, season, q = "") => as[who].call("GET", `/api/seasons/${season}/chat?couch=${fx.couchId}${q}`);
-    const airOf = async (season, n) =>
-      (await pool.query(`SELECT (((premiere_date + $2::int * 7) + air_time) AT TIME ZONE air_tz) AS t FROM show_seasons WHERE id = $1`, [season, n - 1])).rows[0].t;
-    const seeded = fixture.CHAT.length;
-
-    // ---- one conversation ----
-    let r = await chat("alex", sid);
-    const a = r.body;
-    check(r.status === 200 && a.messages.length === seeded && !a.fold && a.messages.every((m) => m.text), "alex (on 5): every message in full, nothing folded", `${r.status} ${a.messages && a.messages.length}`);
-    const leaguesSeen = (await pool.query(`SELECT DISTINCT league_id FROM chat_messages WHERE id = ANY($1::uuid[])`, [a.messages.map((m) => m.id)])).rows.map((x) => x.league_id);
-    check(leaguesSeen.length === 3 && [L.outlast, L.lineup, L.pool].every((id) => leaguesSeen.includes(id)), "the three linked leagues' chats are one conversation");
-    check(a.messages.filter((m) => m.type === "reveal").length === 4 && a.messages[0].reactions["😂"]?.count === 2, "reveal lines and reactions come with it");
-    check(/^[0-9a-f]{32}$/.test(a.v) && JSON.stringify((await chat("alex", sid, `&v=${a.v}`)).body) === JSON.stringify({ unchanged: true, v: a.v }), "the same version again: { unchanged }");
-    check((await chat("casey", sid)).status === 404, "a couch you're not on is refused");
-
-    // ---- the fold, on the server ----
-    const ep4 = await airOf(sid, 4);
-    const ep5 = await airOf(sid, 5);
-    const s = (await chat("sam", sid)).body;
-    const othersSince = (r, t) => r.messages.filter((m) => m.type === "message" && m.userId !== fx.users.sam && new Date(m.at) >= t);
-    const nameOf = (who) => fixture.username(who).slice(0, 15);
-    check(s.fold && s.fold.episode === 4 && s.fold.latest === 5 && !othersSince(s, ep4).length && s.fold.who.join() === [nameOf("riley"), nameOf("jordan")].join() && !s.fold.others && !("count" in s.fold), "sam (on 3): whose wait since Episode 4 aired, never how many, and none of them sent", JSON.stringify(s.fold));
-    check(!JSON.stringify(s).includes("blindside") && !JSON.stringify(s).includes("never safe"), "not a word of them");
-    check(s.messages.some((m) => m.userId === fx.users.sam && m.text) && s.messages.filter((m) => m.type === "reveal").every((m) => m.text), "his own message and the reveal lines show");
-    check(s.messages.find((m) => /running this camp/.test(m.text || "")) && s.fold.revealed.join() === "riley,jordan", "what was said before Episode 4 aired shows; riley and jordan have revealed it", s.fold.revealed.join());
-    const u5 = (await chat("sam", sid, "&unfold=5")).body;
-    check(!u5.fold.who.length && u5.messages.some((m) => /blindside/.test(m.text || "")), "&unfold=5 shows them");
-    const u4 = (await chat("sam", sid, "&unfold=4")).body;
-    check(u4.messages.some((m) => /blindside/.test(m.text || "")) && u4.fold.who.length > 0 && !othersSince(u4, ep5).length, "&unfold=4: only what was said before Episode 5 aired", JSON.stringify(u4.fold));
-
-    // ---- reads and the badge ----
-    const badge = async (who, q = "") => (await as[who].call("GET", `/api/seasons/${sid}/chat/unread?couch=${fx.couchId}${q}`)).body;
-    check((await badge("alex")).unread === seeded, "alex hasn't read any of it", JSON.stringify(await badge("alex")));
-    const samBadge = await badge("sam", "&reveal=4");
-    check(JSON.stringify(samBadge.revealed) === JSON.stringify(["riley", "jordan"]), "the badge's read says who has revealed Episode 4", JSON.stringify(samBadge));
-    const newest = a.messages[a.messages.length - 1].at;
-    check((await as.alex.call("POST", `/api/seasons/${sid}/chat/read?couch=${fx.couchId}`, { at: newest })).status === 200 && (await badge("alex")).unread === 0, "reading it clears the badge");
-    const reads = (await pool.query(`SELECT count(*)::int AS n FROM chat_reads WHERE user_id = $1 AND league_id = ANY($2::uuid[]) AND last_read_at >= $3`, [fx.users.alex, [L.outlast, L.lineup, L.pool], newest])).rows[0].n;
-    const couchRead = (await pool.query(`SELECT last_read_at FROM couch_chat_reads WHERE user_id = $1 AND couch_id = $2 AND season_id = $3`, [fx.users.alex, fx.couchId, sid])).rows[0];
-    check(reads === 3 && couchRead && new Date(couchRead.last_read_at).toISOString() === newest, "the couch's mark and each of its three games' moved");
-
-    // ---- posting, editing, removing ----
-    const p = await as.riley.call("POST", `/api/seasons/${sid}/chat?couch=${fx.couchId}`, { text: "zt check: who's watching live?" });
-    const row = (await pool.query(`SELECT league_id, couch_id, season_id FROM chat_messages WHERE id = $1`, [p.body.message && p.body.message.id])).rows[0];
-    check(p.status === 200 && row && row.league_id === null && row.couch_id === fx.couchId && row.season_id === sid, "a post says its couch and season, and no game", JSON.stringify(row));
-    check((await badge("alex")).unread === 1 && (await chat("alex", sid, `&v=${a.v}`)).body.unchanged === undefined, "alex: one unread, and a new version");
-    const mid = p.body.message.id;
-    check((await as.sam.call("PATCH", `/api/seasons/${sid}/chat/${mid}?couch=${fx.couchId}`, { text: "hacked" })).status === 404, "riley's message waits for sam: to an edit of theirs it isn't there");
-    check((await as.jordan.call("PATCH", `/api/seasons/${sid}/chat/${mid}?couch=${fx.couchId}`, { text: "hacked" })).status === 403, "jordan, who can read it, can't edit it");
-    const ed = await as.riley.call("PATCH", `/api/seasons/${sid}/chat/${mid}?couch=${fx.couchId}`, { text: "zt check: who's watching live tonight?" });
-    check(ed.status === 200 && ed.body.message.edited, "riley edits her own");
-    const revealLine = a.messages.find((m) => m.type === "reveal");
-    check((await as.sam.call("DELETE", `/api/seasons/${sid}/chat/${revealLine.id}?couch=${fx.couchId}`)).status === 400, "sam can't remove a reveal line");
-    await as.riley.call("POST", `/api/seasons/${sid}/chat/${mid}/react?couch=${fx.couchId}`, { emoji: "🔥" });
-    const reacted = (await chat("riley", sid)).body.messages.find((m) => m.id === mid);
-    await as.riley.call("POST", `/api/seasons/${sid}/chat/${mid}/react?couch=${fx.couchId}`, { emoji: "🔥" });
-    const unreacted = (await chat("riley", sid)).body.messages.find((m) => m.id === mid);
-    check(reacted.reactions["🔥"]?.count === 1 && !unreacted.reactions["🔥"], "a reaction toggles");
-    check((await as.alex.call("DELETE", `/api/seasons/${sid}/chat/${mid}?couch=${fx.couchId}`)).status === 200, "alex (runs the games here) removes anyone's");
-    const elsewhere = (await pool.query(`INSERT INTO chat_messages (league_id, user_id, author_name, text) VALUES ($1, $2, 'casey', 'zt other couch') RETURNING id`, [L.extra, fx.users.casey])).rows[0].id;
-    check((await as.riley.call("POST", `/api/seasons/${sid}/chat/${elsewhere}/react?couch=${fx.couchId}`, { emoji: "👍" })).status === 404, "a message from another couch's chat is refused");
-
-    // ---- a show the couch only watches ----
-    const t = (await chat("riley", tid)).body;
-    check(t.messages.length === fixture.TRAITORS_CHAT.length - 2 && t.fold && t.fold.episode === 3 && t.fold.who.join() === nameOf("jordan") && t.messages.find((m) => /castle/.test(m.text || "")), "the Traitors (watched, no game): jordan's two from Episode 3 wait for riley (on 2)", JSON.stringify(t.fold));
-    check(!(await chat("jordan", tid)).body.fold, "jordan (on 4) has nothing folded");
-    const tp = await as.riley.call("POST", `/api/seasons/${tid}/chat?couch=${fx.couchId}`, { text: "zt check: castle tour when?" });
-    const trow = (await pool.query(`SELECT league_id, couch_id, season_id FROM chat_messages WHERE id = $1`, [tp.body.message.id])).rows[0];
-    check(tp.status === 200 && trow.league_id === null && trow.couch_id === fx.couchId && trow.season_id === tid, "a post there goes to the couch and season, no league", JSON.stringify(trow));
-    await pool.query(`DELETE FROM chat_messages WHERE id = $1`, [tp.body.message.id]);
-    // ---- GIFs (0156; KLIPY since 2026-10-31, the stand-in here) ----
-    const gifs = await fakeGifs.start();
-    closers.push(gifs.close);
-    const chatPath = `/api/seasons/${sid}/chat?couch=${fx.couchId}`;
-    const gifAlex = await api({ user: fixture.username("alex"), pass: fixture.PASSWORD, headers: { "x-gys-gifs": gifs.url } });
-    const hit = (await gifAlex.call("GET", "/api/gifs?q=clap")).body.gifs?.[0];
-    check(!!hit && hit.url.startsWith(gifs.url), "the stand-in's search answers, in KLIPY's shape", JSON.stringify(hit));
-    const keep = { id: hit.id, url: hit.url, w: hit.w, h: hit.h, title: hit.title };
-    check((await as.alex.call("POST", chatPath, { gif: keep })).status === 409, "a GIF with no GIFs set up: 409");
-    check((await gifAlex.call("POST", chatPath, { gif: { ...keep, url: "https://example.com/x.gif" } })).status === 400, "a GIF from anywhere but KLIPY: 400");
-    const gp = await gifAlex.call("POST", chatPath, { gif: keep });
-    const gm = gp.body.message;
-    check(gp.status === 200 && gm.gif?.url === keep.url && gm.text === "GIF", "a GIF posts as its own message, its text GIF (for classic and the push)", JSON.stringify(gp.body));
-    check((await gifAlex.call("PATCH", `/api/seasons/${sid}/chat/${gm.id}?couch=${fx.couchId}`, { text: "words" })).status === 400, "a GIF can't be edited");
-    const gifSam = (await chat("sam", sid)).body;
-    check(!JSON.stringify(gifSam).includes(gm.id) && !JSON.stringify(gifSam).includes(keep.url), "it waits for sam (past Episode 4): no picture, nor that there is one");
-    check((await chat("riley", sid)).body.messages.find((m) => m.id === gm.id)?.gif?.url === keep.url, "riley (on 5) sees the GIF");
-    check((await gifAlex.call("GET", chatPath)).body.gifs === true && (await chat("alex", sid)).body.gifs === false, "the read says whether GIFs are on (the composer's GIF button)");
-    await pool.query(`DELETE FROM chat_messages WHERE id = $1`, [gm.id]);
-    const alexT = (await chat("alex", tid)).body;
-    check(alexT.fold && alexT.fold.episode === 1 && !alexT.messages.length && alexT.fold.who.length === 2, "alex (not following it): everyone's waits from Episode 1", JSON.stringify(alexT.fold));
-
-    // ---- in a browser, as alex ----
-    const b = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width, height: 844, headers: { "x-gys-gifs": "off" } });
-    closers.push(b.close);
-    const { page, BASE, errors } = b;
-    const hideBadge = () =>
-      document.addEventListener("DOMContentLoaded", () => {
-        const st = document.createElement("style");
-        st.textContent = "nextjs-portal{display:none!important}";
-        document.head.appendChild(st);
-      });
-    await page.context().addInitScript(hideBadge);
-    const fits = async (where, pg = page) => {
-      const wide = await pg.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-      check(wide <= 0, `${where}: nothing wider than the screen`, `${wide}px over`);
-    };
-    const shot = (name, pg = page) => pg.screenshot({ path: path.join(out, `${name}.png`) });
-    const text = async (sel, pg = page) => ((await pg.locator(sel).first().textContent()) || "").replace(/\s+/g, " ").trim();
-
-    // Someone else posts: the Chat tab's badge says so on Tonight.
-    await as.riley.call("POST", `/api/seasons/${sid}/chat?couch=${fx.couchId}`, { text: "Carter's going far, mark my words" });
-    await page.goto(`${BASE}/show/${sid}/tonight`, { waitUntil: "networkidle" });
-    const chatTab = page.locator('nav[aria-label="Show"] a', { hasText: "Chat" });
-    await chatTab.locator("span").first().waitFor({ timeout: 15_000 });
-    check((await chatTab.textContent()).includes("1"), "Tonight: the Chat tab's badge says 1", await chatTab.textContent());
-
-    const polls = [];
-    page.on("response", async (res) => {
-      if (!/\/api\/seasons\/[^/]+\/chat\?/.test(res.url())) return;
-      polls.push({ url: res.url(), body: await res.json().catch(() => null) });
-    });
-    await chatTab.click();
-    await page.locator("[data-chat]").waitFor({ timeout: 20_000 });
-    await page.waitForTimeout(1500);
-    check((await page.locator("[data-preview]").count()) === 0, "the Chat tab has no Preview left");
-    check((await page.locator("[data-msg]").count()) === seeded - 4 + 1 && (await page.locator("[data-reveal-line]").count()) === 2, "every message, and one reveal line an episode", `${await page.locator("[data-msg]").count()}`);
-    check((await page.locator("[data-day]").count()) >= 2 && /revealed Ep(isode)? 5/.test(await text("[data-reveal-line] >> nth=1")), "day lines, and reveal lines say which episode");
-    const last = page.locator("[data-msg]").last();
-    const lastBox = await last.boundingBox();
-    const composer = await page.locator("[data-composer]").boundingBox();
-    const tabbar = await page.locator('nav[aria-label="Show"]').boundingBox();
-    check(composer && tabbar && composer.y + composer.height <= tabbar.y + 1 && lastBox && lastBox.y + lastBox.height <= composer.y + 1 && lastBox.y > 0, "opens at the newest, above the composer, which sits on the tab bar", JSON.stringify({ lastBox, composer, tabbar }));
-    check(!(await chatTab.textContent()).match(/\d/), "the badge is gone on Chat");
-    const marked = (await pool.query(`SELECT last_read_at FROM couch_chat_reads WHERE user_id = $1 AND couch_id = $2 AND season_id = $3`, [fx.users.alex, fx.couchId, sid])).rows[0];
-    check(marked && Date.now() - new Date(marked.last_read_at).getTime() < 60_000, "opening it marks it read");
-    await fits("Chat");
-    await shot("chat");
-
-    await page.locator('textarea[aria-label="Message"]').fill("I'm starting Kristin, she's due");
-    await page.keyboard.press("Enter");
-    await page.locator("[data-msg]", { hasText: "she's due" }).waitFor({ timeout: 10_000 });
-    const sent = (await pool.query(`SELECT couch_id, season_id, said_in, episode FROM chat_messages WHERE user_id = $1 AND text = $2`, [fx.users.alex, "I'm starting Kristin, she's due"])).rows;
-    check(sent.length === 1 && sent[0].couch_id === fx.couchId && sent[0].season_id === sid && sent[0].said_in === "show" && sent[0].episode === 5, "Enter sends it, on the last episode out");
-    await page.waitForTimeout(6000);
-    check(polls.some((x) => /[?&]v=[0-9a-f]{32}/.test(x.url) && x.body && x.body.unchanged === true), "the open chat polls its version (answered { unchanged })", `${polls.length} polls`);
-
-    await page.getByText("running this camp").click();
-    const sheet = page.locator("[data-message-sheet]");
-    await sheet.waitFor();
-    await page.waitForTimeout(400);
-    await shot("chat-message-sheet");
-    await sheet.getByRole("button", { name: "React 🔥" }).click();
-    await page.locator("[data-msg]", { hasText: "running this camp" }).getByRole("button", { name: /🔥 1, including you/ }).waitFor({ timeout: 10_000 });
-    check(true, "a reaction from the sheet shows under the message");
-    await page.locator("[data-msg]", { hasText: "she's due" }).locator("button").first().click();
-    await sheet.waitFor();
-    await sheet.getByRole("button", { name: "Edit" }).click();
-    const editField = page.locator('[role=dialog] textarea[aria-label="Message"]');
-    await editField.fill("I'm starting Kristin, she's so due");
-    await page.locator("[role=dialog]").getByRole("button", { name: "Save" }).click();
-    await page.locator("[data-msg]", { hasText: "she's so due" }).getByText("edited").waitFor({ timeout: 10_000 });
-    check(true, "Edit from the sheet: the new words, marked edited");
-    await page.waitForTimeout(500);
-    await fits("Chat after sending");
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    await shot("chat-sent");
-
-    // ---- as sam: the fold ----
-    const sb = await open({ user: fixture.username("sam"), pass: fixture.PASSWORD, width, height: 844 });
-    closers.push(sb.close);
-    await sb.page.context().addInitScript(hideBadge);
-    await sb.page.goto(`${sb.BASE}/show/${sid}/chat`, { waitUntil: "networkidle" });
-    await sb.page.locator("[data-fold]").first().waitFor({ timeout: 20_000 });
-    await sb.page.waitForTimeout(800);
-    const foldText = await text("[data-fold]", sb.page);
-    const samFold = (await chat("sam", sid)).body.fold;
-    check((await sb.page.locator("[data-fold]").count()) === 1 && foldText.includes(`${samFold.others ? `${samFold.who.join(", ")} and others` : samFold.who.join(" and ")} talked after Ep 4 aired`) && /riley and jordan have revealed it/.test(foldText) && /I.ve seen Ep 4/.test(foldText), "sam's chat: one line for all that waits, who has revealed, I've seen Ep 4", foldText);
-    const pageText = await sb.page.locator("[data-chat]").textContent();
-    check(!/blindside|never safe|so due/.test(pageText) && /running this camp/.test(pageText), "what's folded isn't on the page; what came before is");
-    await fits("sam's chat", sb.page);
-    await sb.page.locator("[data-fold]").first().scrollIntoViewIfNeeded();
-    await shot("chat-sam-folded", sb.page);
-    await sb.page.locator("[data-fold]").first().getByRole("button", { name: "Show it" }).click();
-    await sb.page.locator("[data-msg]", { hasText: "blindside" }).waitFor({ timeout: 10_000 });
-    check((await sb.page.locator("[data-fold]").count()) === 0, "Show it anyway opens it");
-    await shot("chat-sam-shown", sb.page);
-
-    // ---- as riley: the Traitors, watched without a game ----
-    const rb = await open({ user: fixture.username("riley"), pass: fixture.PASSWORD, width, height: 844 });
-    closers.push(rb.close);
-    await rb.page.context().addInitScript(hideBadge);
-    await rb.page.goto(`${rb.BASE}/show/${tid}/chat`, { waitUntil: "networkidle" });
-    await rb.page.locator("[data-fold]").first().waitFor({ timeout: 20_000 });
-    const tFold = await text("[data-fold]", rb.page);
-    check(new RegExp(`${nameOf("jordan")} talked after Ep 3 aired`).test(tFold) && !/\d+ messages?/.test(tFold) && !/I.ve seen/.test(tFold), "the Traitors' chat: that jordan talked, no I've seen it (no game)", tFold);
-    check((await rb.page.locator('textarea[aria-label="Message"]').getAttribute("placeholder")) === "Message the couch", "its composer: Message the couch");
-    await fits("the Traitors' chat", rb.page);
-    await shot("chat-traitors", rb.page);
-
-    // ---- Earlier messages (step 15 part 4) ----
-    // 520 more from jordan in the hour and a half after Episode 4 aired (folded for sam, on 3), so the conversation runs past one read.
-    const ep4At = await airOf(sid, 4);
-    await pool.query(
-      `INSERT INTO chat_messages (league_id, user_id, author_name, type, text, created_at)
-       SELECT $1, $2, 'jordan', 'message', 'zt-earlier ' || g, $3::timestamptz + (g * interval '10 seconds') FROM generate_series(1, 520) g`,
-      [L.lineup, fx.users.jordan, ep4At]
+  const pool = new Pool({ connectionString: process.env.AUTH_DATABASE_URL });
+  const q = (s, v) => pool.query(s, v).then((r) => r.rows);
+  const w = await world.up(pool);
+  const S = `/show/${w.seasonId}/chat`;
+  const pic = async (p, name) => OUT && p.screenshot({ path: path.join(OUT, `${name}.png`) });
+  const loaded = async (p) => {
+    await p.locator("[data-one-chat] [data-chat-all]").waitFor({ timeout: 45_000 });
+    await p.locator("[data-chat-loading]").waitFor({ state: "detached", timeout: 45_000 });
+    await p.waitForTimeout(900);
+  };
+  const go = async (p, to) => (await p.goto(`${BASE}${to}`, { waitUntil: "load" }), loaded(p));
+  /** What stands in the stream, in order: "night 11", "row 10", "held 11", "line <words>". */
+  const stream = (p) =>
+    p.locator("[data-one-chat]").evaluate((el) =>
+      [...el.querySelectorAll("[data-night], [data-held], [data-msg]")].map((x) =>
+        x.dataset.msg ? `line ${x.querySelector("button[aria-haspopup]").innerText.replace(/\s+/g, " ").trim()}` : x.dataset.held ? `held ${x.dataset.held.split(":").pop()}` : `${"nightRow" in x.dataset ? "row" : "night"} ${x.dataset.night.split(":").pop()}`
+      )
     );
-    const total = Number((await pool.query(
-      `SELECT count(*) FROM chat_messages WHERE (league_id = ANY($1::uuid[])) AND type <> 'system'`, [[L.outlast, L.lineup, L.pool]]
-    )).rows[0].count);
-    const main = (await chat("alex", sid)).body;
-    check(main.messages.length === 300 && main.more === true, "a read sends the newest 300, and says there are more", `${main.messages.length} of ${total}, more ${main.more}`);
-    const first = main.messages[0];
-    const page1 = (await chat("alex", sid, `&before=${first.id}`)).body;
-    check(page1.messages.length === 100 && page1.more === (total > 400), "&before=: the 100 before it, and whether there are more", `${page1.messages.length} more ${page1.more}`);
-    check(
-      page1.messages.every((m, i) => i === 0 || m.at >= page1.messages[i - 1].at) && page1.messages[99].at <= first.at && !page1.messages.some((m) => main.messages.some((x) => x.id === m.id)),
-      "oldest first, all of them before the read's first, none of them twice"
-    );
-    const samMain = (await chat("sam", sid)).body;
-    const samPage = (await chat("sam", sid, `&before=${crypto.randomUUID()}&at=2099-01-01T00:00:00Z`)).body;
-    check(
-      samMain.more === false && samMain.messages.length > 0 && ![samMain, samPage].some((r) => JSON.stringify(r).includes("zt-earlier")),
-      "sam (on 3): 520 lines that wait take the place of nothing, and nobody's told there are any more to read",
-      `${samMain.messages.length}, more ${samMain.more}`
-    );
-    check((await chat("alex", sid, `&before=${elsewhere}`)).status === 404 && (await chat("alex", sid, "&before=nope")).status === 404, "&before= a message that isn't this chat's: 404");
-    const since = (await chat("alex", sid, `&since=${page1.messages[0].id}`)).body;
-    check(since.messages.length === 400 && since.messages[0].id === page1.messages[0].id && since.more === (total > 400), "&since=: everything from that message on", `${since.messages.length}`);
+  const type = async (p, text) => {
+    await p.locator("[data-composer] textarea").fill(text);
+    await p.locator('[data-composer] button[aria-label="Send"]').click();
+    await p.locator("[data-msg]", { hasText: text }).waitFor({ timeout: 15_000 }).catch(() => {});
+    await p.waitForTimeout(500);
+  };
+  const kept = (text) => q("SELECT said_in, episode, season_id, couch_id, league_id FROM chat_messages WHERE text = $1", [text]);
 
-    // In the browser: Earlier messages at the top, the place kept, and the poll asking from there on.
-    const sinceAsked = [];
-    page.on("request", (rq) => /\/chat\?.*since=/.test(rq.url()) && sinceAsked.push(rq.url()));
-    await page.goto(`${BASE}/show/${sid}/chat`, { waitUntil: "load" });
-    await page.locator("[data-msg]").first().waitFor({ timeout: 20_000 });
-    await page.waitForTimeout(1200);
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await page.waitForTimeout(400);
-    const earlierBtn = page.locator("[data-earlier]");
-    check((await earlierBtn.count()) === 1 && /Earlier messages/.test(await earlierBtn.innerText()), "Earlier messages, at the top of the chat");
-    const shown = await page.locator("[data-msg]").count();
-    const firstId = await page.locator("[data-msg]").first().getAttribute("data-msg");
-    await shot("chat-earlier-before");
-    await earlierBtn.click();
-    await page.waitForFunction((n) => document.querySelectorAll("[data-msg]").length > n, shown, { timeout: 15_000 });
-    await page.waitForTimeout(600);
-    const after = await page.locator("[data-msg]").count();
-    const kept = await page.evaluate((id) => document.querySelector(`[data-msg="${id}"]`)?.getBoundingClientRect().top ?? -1, firstId);
-    check(after - shown === 100 - page1.messages.filter((m) => m.type === "reveal").length, "a tap adds the 100 before", `${shown} → ${after}`);
-    check(kept > 0 && kept < 844, "and keeps your place: what was first is still on screen", `${kept}`);
-    await shot("chat-earlier-after");
-    await page.waitForTimeout(6000);
-    check(sinceAsked.length > 0, "the open chat asks since the earliest you've read from then on", `${sinceAsked.length}`);
-    check((await page.locator("[data-msg]").count()) === after, "and keeps them all", `${await page.locator("[data-msg]").count()}`);
+  await world.say(pool, w, "few");
+  const b = await world.browse("alex");
+  const p = b.page;
 
-    // The message the open chat reads from, deleted while it's open (whoever runs a game removes it): the read goes on from the next
-    // one, placed by the time the page sends with it, and the page drops it and keeps the rest.
-    const anchor = page1.messages[0];
-    const next = since.messages[1];
-    check((await as.alex.call("DELETE", `/api/seasons/${sid}/chat/${anchor.id}?couch=${fx.couchId}`)).status === 200, "alex removes the message his open chat reads from");
-    const at = encodeURIComponent(anchor.at);
-    const gone = (await chat("alex", sid, `&since=${anchor.id}&at=${at}`)).body;
-    check(
-      gone.messages.length === since.messages.length - 1 && gone.messages[0].id === next.id && !gone.messages.some((m) => m.id === anchor.id),
-      "&since= a deleted message, with its time: from the next one on (not the newest 300)",
-      `${gone.messages.length}, from the next ${gone.messages[0]?.id === next.id}`
-    );
-    const before = (await chat("alex", sid, `&before=${anchor.id}&at=${at}`)).body;
-    check(before.messages?.length > 0 && before.messages.every((m) => m.at <= anchor.at), "&before= a deleted message, with its time: the ones before where it was", `${before.messages?.length}`);
-    check((await chat("alex", sid, `&before=${anchor.id}`)).status === 404, "and without its time, 404 as before");
-    const asked = sinceAsked.length;
-    await page.waitForFunction((id) => !document.querySelector(`[data-msg="${id}"]`), anchor.id, { timeout: 15_000 }).catch(() => {});
-    await page.waitForTimeout(5500);
-    check(!(await page.locator(`[data-msg="${anchor.id}"]`).count()), "the open chat drops the deleted message");
-    check((await page.locator("[data-msg]").count()) === after - (anchor.type === "message" ? 1 : 0), "and keeps the rest it had read back to", `${after} → ${await page.locator("[data-msg]").count()}`);
-    check(sinceAsked.slice(asked).some((u) => u.includes(`since=${anchor.id}`) && /[?&]at=/.test(u)), "its poll still asks from there, with the time");
-    await shot("chat-earlier-deleted");
+  console.log("\n-- what stands where --");
+  await p.goto(`${BASE}/home`, { waitUntil: "load" });
+  await p.locator("[data-door-chat] [data-dot]").waitFor({ timeout: 45_000 }).catch(() => {});
+  check((await p.locator("[data-door-chat] [data-dot]").count()) === 1, "Home's way in has a dot: something's been said");
+  await p.waitForTimeout(1200);
+  await p.locator("[data-door-chat]").click();
+  await p.waitForURL(/\/chat/, { timeout: 15_000 });
+  await loaded(p);
+  await pic(p, "all");
+  const all = await stream(p);
+  check(all.map((x) => (x.startsWith("line") ? "line" : x)).join() === "row 3,row 10,line,line,line,night 4,line,night 11", "each night once, where the last of it was said; the last two open, the ones before a row each", all);
+  check(all.filter((x) => x.startsWith("line")).length === 4 && /^line Riley on Survivor · /.test(all[2]) && ![all[3], all[4], all[6]].some((x) => / on /.test(x.split("·")[0].slice(0, 20))), "the rest as lines: on Survivor where it was said there, and nothing where it was said to everybody", all.slice(3));
+  check(!/revealed|Show it anyway|Show them/.test(await p.locator("[data-one-chat]").innerText()), "no line of who revealed what, and no Show it anyway");
+  const place = await p.evaluate(() => ({ left: document.documentElement.scrollHeight - scrollY - innerHeight, wide: document.documentElement.scrollWidth }));
+  check(place.left < 4 && place.wide === 390, "it opens at the newest, and nothing's wider than the phone", place);
+  check((await p.locator("[data-chat-show] [data-dot]").count()) === 2 && (await p.locator(`[data-chat-show="${w.quietSeasonId}"] [data-dot]`).count()) === 0, "a dot on the two shows somebody's talked about, none on the one nobody has");
+  const reads = await q("SELECT count(*)::int AS n FROM couch_chat_reads WHERE couch_id = $1 AND user_id = $2", [w.couchId, w.users.alex]);
+  check(reads[0].n >= 3, "looked at: every show on it is marked", reads);
 
-    // ---- GIFs in the browser: none without them; with them, jordan sends one from the sheet ----
-    check((await page.locator("[data-chat-gif-button]").count()) === 0, "no GIFs set up: no GIF button in the composer");
-    const jb = await open({ user: fixture.username("jordan"), pass: fixture.PASSWORD, width, height: 844, headers: { "x-gys-gifs": gifs.url } });
-    closers.push(jb.close);
-    await jb.page.goto(`${BASE}/show/${sid}/chat`, { waitUntil: "load" });
-    await jb.page.locator("[data-chat-gif-button]").waitFor({ timeout: 30_000 });
-    await jb.page.locator("[data-chat-gif-button]").click();
-    const gifSheet = jb.page.locator("[role=dialog][data-open]");
-    await gifSheet.locator("[data-gif-grid] [data-gif]").first().waitFor({ timeout: 10_000 });
-    check(/Powered by KLIPY/.test(await gifSheet.innerText()) && (await gifSheet.locator("[data-gif]").count()) === fakeGifs.GIFS.length, "the GIF sheet: what's featured, Powered by KLIPY");
-    await jb.page.screenshot({ path: path.join(out, "chat-gif-sheet.png") });
-    await gifSheet.locator("[data-gif-search]").fill("plot");
-    await jb.page.waitForFunction(() => document.querySelectorAll("[role=dialog][data-open] [data-gif]").length === 1, null, { timeout: 10_000 }).catch(() => {});
-    await gifSheet.locator("[data-gif]").first().click();
-    await jb.page.locator("[data-chat-gif]").last().waitFor({ timeout: 15_000 });
-    const sentGif = (await pool.query(`SELECT text, gif FROM chat_messages WHERE user_id = $1 AND gif IS NOT NULL ORDER BY created_at DESC LIMIT 1`, [fx.users.jordan])).rows[0];
-    check(sentGif?.text === "GIF" && sentGif.gif?.id === fakeGifs.idOf("Plot twist"), "picked from a search, it shows in the chat (kept as GIF with its picture)", JSON.stringify(sentGif));
-    await jb.page.waitForTimeout(600);
-    await jb.page.screenshot({ path: path.join(out, "chat-gif-sent.png") });
-    await jb.page.locator("[data-chat-gif]").last().click();
-    const jsheet = jb.page.locator("[data-message-sheet]");
-    await jsheet.waitFor();
-    check((await jsheet.getByRole("button", { name: "Edit" }).count()) === 0 && (await jsheet.getByRole("button", { name: "Copy text" }).count()) === 0, "a GIF's sheet has no Edit or Copy text");
+  console.log("\n-- saying something, and what it waits for --");
+  const wait = () => p.locator("[data-wait]").innerText().then((x) => x.replace(/\s+/g, " ").trim(), () => null);
+  const letters = (text) => p.locator("[data-composer] textarea").fill(text).then(() => p.waitForTimeout(300));
+  check((await wait()) === null, "nothing typed, nothing asked");
+  await letters("W");
+  check(/^Could it spoil Survivor, Episode 11\? Sam hasn.t seen it Yes, Sam waits No, everybody now$/.test((await wait()) ?? ""), "a letter in it, the box asks about the last to air where somebody's behind", await wait());
+  await pic(p, "typing");
+  check((await p.locator('[data-wait-pick="wait"]').getAttribute("aria-checked")) === "true", "and it waits unless you say not");
+  await type(p, "Who's bringing the sofa");
+  const [held] = await kept("Who's bringing the sofa");
+  check(held?.said_in === "couch" && held.episode === world.EP && held.season_id === w.seasonId && !held.league_id, "left on Wait: to the couch, held to that episode", held);
+  check((await wait()) === null, "sent, and it asks nothing again");
+  const says = p.locator("[data-msg]", { hasText: "Who's bringing the sofa" }).locator("[data-waits]");
+  await says.waitFor({ timeout: 15_000 }).catch(() => {});
+  check(/^Sam sees this after Survivor, Episode 11 Show it now$/.test((await says.innerText().catch(() => "")).replace(/\s+/g, " ").trim()), "the line says who's still to read it", await says.innerText().catch(() => null));
+  await pic(p, "waits");
+  await says.locator("[data-waits-now]").click();
+  await says.waitFor({ state: "detached", timeout: 15_000 }).catch(() => {});
+  const [opened] = await kept("Who's bringing the sofa");
+  check((await says.count()) === 0 && opened.episode === 0 && opened.season_id === null, "Show it now, on the line: it waits for nobody", opened);
+  await letters("Is");
+  await p.locator('[data-wait-pick="now"]').click();
+  await pic(p, "show-now");
+  await type(p, "Is anybody there on Sunday");
+  const [now] = await kept("Is anybody there on Sunday");
+  check(now?.said_in === "couch" && now.episode === 0 && now.season_id === null, "Show it now: held to nothing", now);
+  await letters("x");
+  check((await p.locator('[data-wait-pick="wait"]').getAttribute("aria-checked")) === "true", "and it asks afresh for the next");
+  await letters("");
+  check((await stream(p)).at(-1).endsWith("Is anybody there on Sunday"), "it's there, at the foot", (await stream(p)).at(-1));
 
-    const real = [...errors, ...sb.errors, ...rb.errors, ...jb.errors].filter((e) => !/Download the React DevTools|\[HMR\]|\[Fast Refresh\]/.test(e));
-    check(real.length === 0, "no page errors", real.slice(0, 3).join(" | "));
-  } catch (e) {
-    failures++;
-    console.log("FAIL  " + (e.stack || e));
-  } finally {
-    for (const close of closers.reverse()) await close().catch(() => {});
-    if (!args.includes("--keep")) await fixture.down(pool);
-    await pool.end();
-    console.log(failures ? `\n${failures} failed` : "\nall passed");
-    process.exitCode = failures ? 1 : 0;
+  console.log("\n-- a line of yours --");
+  const mine = p.locator("[data-msg]", { hasText: "Is anybody there on Sunday" });
+  await mine.locator("button[aria-haspopup]").click();
+  await p.locator("[data-message-sheet]").getByRole("button", { name: "Edit", exact: true }).click();
+  await p.locator('textarea[aria-label="Message"]').last().fill("Is anybody there on Saturday");
+  await p.getByRole("button", { name: "Save", exact: true }).click();
+  const changed = p.locator("[data-msg]", { hasText: "Is anybody there on Saturday" });
+  await changed.waitFor({ timeout: 15_000 }).catch(() => {});
+  check((await changed.count()) === 1 && (await kept("Is anybody there on Saturday")).length === 1, "changed, and it says so", await changed.innerText().catch(() => null));
+  await p.waitForTimeout(700);
+  await changed.locator("button[aria-haspopup]").click();
+  await p.locator("[data-message-sheet]").getByRole("button", { name: "Delete", exact: true }).click();
+  await changed.waitFor({ state: "detached", timeout: 15_000 }).catch(() => {});
+  check((await changed.count()) === 0 && !(await kept("Is anybody there on Saturday")).length, "and taken out");
+  await p.waitForTimeout(700);
+  const theirs = p.locator("[data-msg]", { hasText: "Still thinking about that vote" });
+  await theirs.locator("button[aria-haspopup]").click();
+  await p.locator('[data-message-sheet] [aria-label="React 🔥"]').click();
+  await theirs.locator('[aria-label^="🔥 1"]').waitFor({ timeout: 15_000 }).catch(() => {});
+  check((await theirs.locator('[aria-label^="🔥 1, including you"]').count()) === 1, "an emoji on somebody else's");
+
+  console.log("\n-- one show, and back --");
+  await p.locator(`[data-chat-show="${w.seasonId}"]`).click();
+  await p.waitForURL(new RegExp(S), { timeout: 15_000 });
+  await p.locator(`[data-one-chat="${w.seasonId}"] [data-night]`).first().waitFor({ timeout: 30_000 });
+  await p.waitForTimeout(900);
+  await pic(p, "show");
+  const one = await stream(p);
+  check(one[0] === "night 10" && one[2] === "night 11" && one.length === 3 && /Riley/.test(one[1]) && !/on Survivor/.test(one[1]), "its poster picked: its nights and its lines alone, none saying which show", one);
+  check((await p.locator("nav[aria-label=Show]").count()) === 1 && (await p.locator("[data-one-chat] h1").innerText()).toLowerCase() === "chat" && (await p.locator("[data-progress-control]").count()) === 0, "the show's tabs under it, and the couch's top over it");
+  await letters("S");
+  check((await wait()) === null, "and no question: what's said here is on the show");
+  await letters("");
+  await type(p, "Said on the show's own");
+  const [on] = await kept("Said on the show's own");
+  check(on?.said_in === "show" && on.season_id === w.seasonId && on.episode === world.EP, "said there, it's the show's", on);
+  await p.locator("[data-chat-all]").click();
+  await p.waitForURL(/\/chat(\?|$)/, { timeout: 15_000 });
+  await loaded(p);
+  check((await stream(p)).at(-1).includes("on Survivor"), "All again: the same line, saying which show", (await stream(p)).at(-1));
+  await p.locator('[data-one-chat] button[aria-label="Back"]').click();
+  await p.waitForURL(/\/home/, { timeout: 15_000 });
+  await p.waitForTimeout(1500);
+  check(true, "Back is Home, whichever posters were tapped");
+  check((await p.locator("[data-door-chat]").count()) === 1 && (await p.locator("[data-door-chat] [data-dot]").count()) === 0, "with no dot now");
+
+  console.log("\n-- a night opens its episode --");
+  await go(p, "/chat");
+  await p.waitForTimeout(800);
+  await p.locator(`[data-night="night:${w.seasonId}:${world.EP}"]`).click();
+  await p.waitForURL(/\/episodes\?page=ep11/, { timeout: 15_000 });
+  await p.locator(`[data-record="${world.EP}"] [data-how-was-it]`).waitFor({ timeout: 30_000 });
+  check(true, "Episode 11's page, told with what was said");
+  await p.locator(".nd-showbar").getByRole("button", { name: "Chat", exact: true }).click({ timeout: 10_000 }).catch((e) => check(false, "its Back says Chat", e.message.split("\n")[0]));
+  await p.waitForURL(/\/chat$/, { timeout: 10_000 }).catch(() => p.goBack());
+  await loaded(p);
+  check((await stream(p)).length > 5, "and back is Chat");
+
+  console.log("\n-- as somebody else speaks --");
+  await p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await q("INSERT INTO chat_messages (couch_id, user_id, author_name, type, text, episode, said_in) VALUES ($1, $2, 'Riley', 'message', 'Just now, to everybody', 0, 'couch')", [w.couchId, w.users.riley]);
+  const fresh = p.locator("[data-msg]", { hasText: "Just now, to everybody" });
+  await fresh.waitFor({ timeout: 12_000 }).catch(() => {});
+  await p.waitForTimeout(900);
+  check((await fresh.count()) === 1 && (await p.evaluate(() => document.documentElement.scrollHeight - scrollY - innerHeight)) < 6, "it's there within a poll, and the page is still at the foot");
+
+  console.log("\n-- a show nobody's said a word about --");
+  await go(p, `/show/${w.quietSeasonId}/chat`);
+  await pic(p, "empty");
+  const empty = (await p.locator("[data-chat-empty]").innerText()).replace(/\s+/g, " ").trim();
+  check(empty === "Episode 3 Riley and you have seen it. Nobody’s said a word yet", "the last you've seen, who else has, and the way to it", empty);
+  check(/\/episodes\?page=ep3/.test(await p.locator("[data-chat-empty]").getAttribute("href")), "which is its page");
+
+  console.log("\n-- an old address --");
+  const [game] = await q("SELECT id FROM leagues WHERE slug = 'zt-nd-lineup'");
+  await p.goto(`${BASE}/chat?league=${game.id}`, { waitUntil: "load" });
+  check(new URL(p.url()).pathname === S, "the older design's /chat?league= still goes to that game's show", p.url());
+  check(!b.errors.length, "no page errors (alex)", b.errors.slice(0, 4));
+
+  console.log("\n-- reading back --");
+  await world.say(pool, w, "long");
+  await go(p, "/chat");
+  await pic(p, "long");
+  const had = await stream(p);
+  check(had.length === 60 && (await p.locator("[data-earlier]").count()) === 1, "sixty of them, and Earlier over them", had.length);
+  await p.locator("[data-earlier]").scrollIntoViewIfNeeded();
+  const spot = () => p.locator("[data-msg]", { hasText: had[2].replace(/^line .*(?:AM|PM|\d) /, "").slice(0, 60) }).first().evaluate((e) => Math.round(e.getBoundingClientRect().top)).catch(() => null);
+  const top = await spot();
+  await p.locator("[data-earlier]").click();
+  await p.waitForFunction(() => document.querySelectorAll("[data-msg], [data-night], [data-held]").length > 60, null, { timeout: 20_000 }).catch(() => {});
+  await p.waitForTimeout(600);
+  const more = await stream(p);
+  check(more.length === 120 && more.slice(-60).join() === had.join(), "sixty more, over the ones that were there", more.length);
+  const after = await spot();
+  check(top !== null && after !== null && Math.abs(after - top) < 80, "and the page hasn't moved from what was being read", [top, after]);
+  await p.locator("[data-earlier]").click();
+  await p.waitForFunction(() => !document.querySelector("[data-earlier]"), null, { timeout: 20_000 }).catch(() => {});
+  check((await p.locator("[data-earlier]").count()) === 0, "back to the first of it, there's no more to ask for", (await stream(p)).length);
+  for (const width of [390, 320]) {
+    await p.setViewportSize({ width, height: 700 });
+    await p.waitForTimeout(500);
+    const wide = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    check(wide <= 0, `long names and long lines, at ${width}: nothing wider than the phone`, wide);
   }
-})();
+  await go(p, S);
+  const asks = await p.locator("[data-composer] textarea").evaluate((el) => {
+    const c = document.createElement("canvas").getContext("2d");
+    const s = getComputedStyle(el);
+    c.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+    return { says: el.placeholder, wide: Math.ceil(c.measureText(el.placeholder).width), room: el.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) };
+  });
+  check(asks.wide <= asks.room && /Survivor/.test(asks.says), "what the box says fits on one line at 320, and still says the show", asks);
+  await p.setViewportSize({ width: 390, height: 844 });
+
+  console.log("\n-- nobody's said anything --");
+  await world.say(pool, w, "quiet");
+  await go(p, "/chat");
+  await pic(p, "quiet");
+  check(/Nobody.s said a word yet/i.test(await p.locator("[data-chat-empty]").innerText()) && (await p.locator("[data-composer]").count()) === 1, "it says so, and there's the box");
+  check(!b.errors.length, "no page errors (alex, long and quiet)", b.errors.slice(0, 4));
+  await b.close();
+
+  console.log("\n-- a night behind --");
+  await world.say(pool, w, "few");
+  const s = await world.browse("sam");
+  await go(s.page, "/chat");
+  await pic(s.page, "behind");
+  const behind = await stream(s.page);
+  check(behind.includes("held 11") && !behind.includes("night 11") && behind.includes("night 10"), "Sam: Episode 10's card, and a row for 11 where it aired", behind);
+  const row = (await s.page.locator("[data-held]").innerText()).replace(/\s+/g, " ").trim();
+  check(row === "Alex, Riley and others talked about Survivor, Episode 11 To read it, watch it or say you’ve seen it", "whose, and where it opens", row);
+  check(!/POCKET|rice in|Sharonda|thinking about that vote/.test(await s.page.locator("body").innerText()), "none of the words");
+  check(behind.filter((x) => x.startsWith("line")).length === 3, "what was said to the couch is Sam's, though it waits for a show Sam doesn't watch", behind);
+  await s.page.locator("[data-composer] textarea").fill("x");
+  check((await s.page.locator("[data-wait]").count()) === 0, "and nobody's behind Sam to ask about");
+  await s.page.locator("[data-composer] textarea").fill("");
+  const was = await s.page.locator("[data-one-chat]").innerHTML();
+  for (let i = 0; i < 5; i++) await q("INSERT INTO chat_messages (couch_id, season_id, user_id, author_name, type, text, episode, said_in) VALUES ($1, $2, $3, 'Riley', 'message', 'zt held', 11, 'show')", [w.couchId, w.seasonId, w.users.riley]);
+  await s.page.waitForTimeout(7000);
+  check((await s.page.locator("[data-one-chat]").innerHTML()) === was, "five more on 11, and nothing on the page has changed");
+  await s.page.locator("[data-held]").click();
+  await s.page.waitForURL(/page=ep11/, { timeout: 15_000 });
+  await s.page.locator("[data-not-seen]").waitFor({ timeout: 30_000 });
+  check((await s.page.locator("[data-not-seen-act]").count()) > 0 && (await s.page.locator("[data-held-talk]").count()) === 1, "it opens the episode, where Watch and I've seen it are");
+  check(!s.errors.length, "no page errors (sam)", s.errors.slice(0, 4));
+  await s.close();
+
+  console.log("\n-- on no couch --");
+  // Casey, left with the show alone: its Chat tab isn't there, and an old link to it still opens.
+  await q("DELETE FROM couch_members WHERE user_id = $1", [w.users.casey]);
+  const c = await world.browse("casey");
+  await c.page.goto(`${BASE}/show/${w.seasonId}/chat`, { waitUntil: "load" });
+  await c.page.locator("[data-chat-alone]").waitFor({ timeout: 45_000 }).catch(() => {});
+  await c.page.waitForTimeout(1200);
+  await pic(c.page, "no-couch-show");
+  const said = (await c.page.locator("[data-chat-alone]").innerText().catch(() => "")).replace(/\s+/g, " ").trim();
+  check(/^Chat is for a couch: your friends talking about Survivor.*Start a couch Join one$/.test(said), "a show's Chat says what it's for, and how to have one", said);
+  const over = await c.page.evaluate(() => {
+    const [bar, words] = [document.querySelector(".nd-showbar, header"), document.querySelector("[data-chat-alone]")].map((e) => e?.getBoundingClientRect());
+    return bar && words && { bar: [bar.top, bar.bottom], words: words.top, tabs: document.querySelectorAll("nav[aria-label=Show]").length };
+  });
+  check(over && over.bar[0] >= -1 && over.words >= over.bar[1] - 1 && over.tabs === 1 && (await c.page.locator("[data-one-chat]").count()) === 0, "under the show's own bar, none of it covered, and its tabs", over);
+  await c.page.locator("header").getByRole("button", { name: /Home/ }).first().click({ timeout: 10_000 }).catch((e) => check(false, "a way back", e.message.split("\n")[0]));
+  await c.page.waitForURL(/\/home/, { timeout: 15_000 }).catch(() => {});
+  check(/\/home/.test(c.page.url()), "and Back is Home", c.page.url());
+  check((await c.page.locator("[data-door-chat]").count()) === 0, "which has no way in to a Chat");
+  await c.page.goto(`${BASE}/chat`, { waitUntil: "load" });
+  await c.page.locator("[data-chat-alone]").waitFor({ timeout: 45_000 }).catch(() => {});
+  await c.page.waitForTimeout(700);
+  await pic(c.page, "no-couch");
+  check(/It.s only you here/i.test(await c.page.locator("[data-chat-alone]").innerText().catch(() => "")), "the couch's own says it's only you, and how to start one");
+  check(!c.errors.length, "no page errors (casey)", c.errors.slice(0, 4));
+  await c.close();
+
+  if (!keep) await world.down(pool);
+  await pool.end();
+  console.log(failed ? `\n${failed} failed` : "\nChat holds.");
+  process.exit(failed ? 1 : 0);
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

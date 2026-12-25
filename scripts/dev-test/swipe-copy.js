@@ -42,7 +42,7 @@ const say = (ok, what, more) => {
         const cookie = encodeURIComponent(`${token}.${crypto.createHmac("sha256", process.env.BETTER_AUTH_SECRET).update(token).digest("base64")}`);
         const b = await open({ height, beside: true });
         const { page } = b;
-        await page.context().addCookies([{ name: "better-auth.session_token", value: cookie, url: BASE }, { name: "gys_tour", value: "off", url: BASE }]);
+        await page.context().addCookies([{ name: "better-auth.session_token", value: cookie, url: BASE }]);
         const f = await finger(page);
         await page.goto(`${BASE}/home`, { waitUntil: "load" });
         await b.quiet(800, 20000);

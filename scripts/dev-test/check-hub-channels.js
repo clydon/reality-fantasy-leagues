@@ -30,7 +30,6 @@
 //   notes         one left for me: its envelope, that it waits and where; I've seen it opens it, and it's been read; one of mine: left from Where
 //                 everyone is, at the episode picked, once however often it's tapped, Undo, and taken back
 //   afresh        put away for half an hour, it opens on what can't wait
-//   tour          ?tour=1 plays through, each step lighting something of Channels'
 //   no couch      someone on none: their shows, how to start one, and nothing of a couch's; the night their last one aired on Reddit (made up here),
 //                 asked for after the page is up, there from the first paint the next time, its sheet, and nothing where nobody talked about it
 //   everybody     whoever turned it off while there was an older Home, never touched that switch, or has no settings at all, has Channels from the first
@@ -477,32 +476,34 @@ const PARTS = {
       check((await on()) === row[row.indexOf(was) - 1], "and it still turns", await on());
       await page.emulateMedia({ reducedMotion: "no-preference" });
 
-      // Once a phone, the next one leans in: for somebody new too, who's never had the tour.
-      await page.context().clearCookies({ name: "gys_tour" });
-      await q("UPDATE user_settings SET tour_seen_at = NULL WHERE user_id = $1", [WORLD.users.alex]);
-      await page.evaluate(() => localStorage.removeItem("gys.hub-lean"));
+    } finally {
+      await close();
+    }
+
+    // Once a phone, the next one leans in: a phone Home has never been on.
+    const fresh = await phone("alex", { lean: true });
+    try {
       const leans = async () => {
-        await home(page);
+        await home(fresh.page);
         let far = 0;
         for (let k = 0; k < 45; k++) {
           far = Math.min(
             far,
-            await page.evaluate(() => {
+            await fresh.page.evaluate(() => {
               const c = document.querySelector("[data-channel]");
               return c ? new DOMMatrix(getComputedStyle(c).transform).m41 : 0;
             })
           );
-          await page.waitForTimeout(80);
+          await fresh.page.waitForTimeout(80);
         }
         return Math.round(far);
       };
       const once = await leans();
       check(once < -30 && once > -60, "the first time, the next show leans in and goes back", once);
       const twice = await leans();
-      await q("UPDATE user_settings SET tour_seen_at = now() WHERE user_id = $1", [WORLD.users.alex]);
       check(twice === 0, "once", twice);
     } finally {
-      await close();
+      await fresh.close();
     }
   },
 
@@ -989,35 +990,6 @@ const PARTS = {
       check((await channel(page)) === ids.survivor, "half an hour away: what can't wait");
     } finally {
       await close();
-    }
-  },
-
-  tour: async () => {
-    const { page, close } = await phone("alex", { tour: true });
-    try {
-      await home(page, "?tour=1");
-      await page.locator("[data-tour-go]").waitFor({ timeout: 30000 });
-      await page.locator("[data-tour-go]").click();
-      const said = [];
-      for (let k = 0; k < 16; k++) {
-        await page.waitForTimeout(1500);
-        const at = await page.locator("[role=dialog][data-tour]").first().getAttribute("data-tour").catch(() => null);
-        if (!at || said.some((x) => x[0] === at)) break;
-        // (The page rides to it first.)
-        await page.locator('[role=dialog][data-tour-lit="on"]').waitFor({ timeout: at === "done" ? 100 : 5000 }).catch(() => {});
-        const lit = await page.locator("[role=dialog][data-tour]").first().getAttribute("data-tour-lit");
-        said.push([at, lit]);
-        await shot(page, `tour-${k}-${at}`);
-        if (at === "done") break;
-        // (A step with something to tap is passed by, the practices being check-new-tour.js's.)
-        await page.locator("[data-tour-skip-step], [data-tour-next]").first().click();
-      }
-      const steps = said.map((x) => x[0]);
-      check(["home", "shows", "moves", "add", "guide", "reveal", "start", "done"].every((s) => steps.includes(s)), "the tour plays to its end", said);
-      check(said.filter(([s]) => s !== "done").every(([, lit]) => lit === "on"), "each step lighting something of Channels'", said);
-    } finally {
-      await close();
-      await q("UPDATE user_settings SET tour_seen_at = now() WHERE user_id = $1", [WORLD.users.alex]);
     }
   },
 

@@ -74,7 +74,7 @@ const CHECKS = {
       const own = new URL(site.front).origin;
       ok(asked.every((u) => u.startsWith(own) || u.startsWith("data:")), "it asks its own site for its files and nobody for anything else", asked.filter((u) => !u.startsWith(own)));
       ok(asked.every((u) => u.startsWith("data:") || /^\/($|play\/(_|a)\/)/.test(new URL(u).pathname)), "none of them is our API", asked.filter((u) => !/^\/($|play\/)/.test(new URL(u).pathname)));
-      ok((await t.page.context().cookies()).filter((c) => !["gys_tour", "gys_beside"].includes(c.name)).length === 0, "no cookie");
+      ok((await t.page.context().cookies()).filter((c) => c.name !== "gys_beside").length === 0, "no cookie");
       const html = fs.readFileSync(path.join(ROOT, ".play", "front.html"), "utf8");
       const text = html.replace(/<style[\s\S]*?<\/style>/, "").replace(/<[^>]+>/g, " ");
       const seasons = [...text.matchAll(/\b(Survivor|Traitors|Challenge|Race|Deck|Brother) (\d+)/g)].map((m) => m[0]);

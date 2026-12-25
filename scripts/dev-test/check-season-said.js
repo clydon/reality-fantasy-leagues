@@ -2,7 +2,7 @@
 //   - Season predictions opened on Tonight and on the game's Answers tab: answers read as people and words (never as stored), a long
 //     question stays inside its card, a question still to settle says so (never "Nobody saw it coming"), and someone who answered
 //     nothing is said once.
-//   - The chat: someone who revealed an episode in two of the couch's games is said once ("Andrew and Andrew revealed Ep 12").
+//   - The chat said "Andrew and Andrew revealed Ep 12" of one person in two games; it says nothing of who revealed what now.
 // Needs the lane's dev server (BASE) and a --live glance world of the `season` game (Morgan answered nothing there):
 //   node scripts/dev-test/glance-world.js --games=season --episodes=8 --live --dress=real --out=.ui-atlas/glance/world-season.json
 //   node scripts/dev-test/glance-world.js --games=season --state=over --live --dress=real --out=.ui-atlas/glance/world-season-over.json
@@ -69,10 +69,11 @@ const ok = (c, what, more = "") => { if (!c) bad++; console.log(`${c ? "PASS" : 
   await page.goto(`${BASE}/show/${w.live.seasonId}/game/${league}?tab=answers`);
   await page.locator("[data-calls-board]").first().waitFor({ timeout: 60000 });
   await look(page.locator("[data-results]").first(), "answers");
+  // Who's revealed what isn't in the chat any more (docs/PLAN-talk.md slice 4): Tonight says who has.
   await page.goto(`${BASE}/show/${w.live.seasonId}/chat`);
-  await page.locator("[data-reveal-line]").first().waitFor({ timeout: 60000 });
-  const lines = (await page.locator("[data-reveal-line]").allInnerTexts()).filter((t) => /Riley/.test(t));
-  ok(lines.length === 2 && lines.every((t) => (t.match(/Riley/g) ?? []).length === 1), "chat: a person once per episode", JSON.stringify(lines));
+  await page.locator("[data-one-chat] [data-chat-all]").waitFor({ timeout: 60000 });
+  await page.waitForTimeout(1500);
+  ok(!/revealed/i.test(await page.locator("[data-one-chat]").innerText()), "chat: no line of who revealed what");
   await page.screenshot({ path: path.join(OUT, `chat-${WIDTH}${SETTLED ? "-settled" : ""}.png`) });
   ok(!errors.length, "no page errors", errors.join("\n"));
   await close();

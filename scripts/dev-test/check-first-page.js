@@ -88,7 +88,6 @@ const ON = TEAMS[month >= 9 || month === 1 ? "nfl" : month <= 3 ? "nba" : "mlb"]
   const person = async (who, name = names.shift() ?? who) => {
     const id = uid();
     await q(`INSERT INTO "user" (id, name, email, "emailVerified", username, "displayUsername", "createdAt", "updatedAt") VALUES ($1, $2, $3, true, $4, $4, now(), now())`, [id, name, `${TAG}${who}@example.invalid`, `${TAG}${who}`]);
-    await q("INSERT INTO user_settings (user_id, tour_seen_at) VALUES ($1, now()) ON CONFLICT (user_id) DO UPDATE SET tour_seen_at = now()", [id]);
     return { id, name };
   };
   const couch = async (name, ...on) => {

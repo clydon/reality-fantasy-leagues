@@ -10,6 +10,8 @@ import { paths } from "../new/routes";
 
 /** Every first part an old address had. "/" itself only with `?league=` (a notification about a game). */
 export const OLD_PAGES = ["account", "cast", "chat", "draft", "episodes", "late-join", "lineup", "mid-season", "new-league", "pick", "reports", "research", "reveal", "scoreboard", "setup", "sign-in", "team", "waivers"] as const;
+/** The ones that are pages of ours again: the old one only with the game it was about (`?league=`), as every link to it had. */
+export const OURS_AGAIN: readonly string[] = ["chat"];
 /** What "/" is called on its way through /was. */
 export const OLD_OVERVIEW = "overview";
 

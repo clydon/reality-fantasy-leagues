@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, Vie
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { navKind, type NavKind } from "./routes";
-import { leaveThroughSheets, navigating, sheetsAbove } from "./ui/sheet-history";
+import { hearSteps, leaveThroughSheets, navigating, sheetsAbove } from "./ui/sheet-history";
 import { startTuneIn } from "./tune-in";
 import { useTouchAhead } from "./ahead";
 
@@ -352,6 +352,8 @@ export function NavMotion() {
       else if (window.location.pathname !== last.current) markNav(navKind(last.current, window.location.pathname));
     };
     window.addEventListener("popstate", onPop);
+    // And the sheets', now: before Next's router adds its own, or it hears what's theirs first (ui/sheet-history.ts).
+    hearSteps();
     return () => window.removeEventListener("popstate", onPop);
   }, []);
   return (

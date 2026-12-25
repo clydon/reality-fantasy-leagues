@@ -114,9 +114,6 @@ function recordTransitions() {
       if (!reduce) for (const a of also) check(ran(a), `${what}: ${a} ran`, vt ? vt.anims.join(", ") : "none");
       await page.evaluate(() => (window.__vt.length = 0));
     }
-    // Each Home the page itself was answered, for the badge below.
-    const homes = [];
-    page.on("response", async (r) => new URL(r.url()).pathname === "/api/me/home" && homes.push(await r.json().catch(() => null)));
     // ---- signed in, "/" is Home, on a device that has never been here too ----
     await page.goto(BASE + "/", { waitUntil: "networkidle" });
     check(new URL(page.url()).pathname === "/home", `"/" goes to /home`, page.url());
@@ -154,16 +151,16 @@ function recordTransitions() {
     // The people's tab takes the show's own word (show words): the fixture's show calls them Castaways.
     check(tabs.join(",") === "Tonight,Episodes,Games,Castaways,Chat", "five tabs on a couch's show", tabs.join(","));
     // The moves due in this show's games, as the home counts them (how many depends on the day the fixture runs, and
-    // the league clocks can add one after the hub first read it): a reload reads it fresh, then the API agrees.
+    // the league clocks can add one after the hub first read it): a reload reads it fresh, then the API agrees. (Nothing kept from the last
+    // load: a phone trusts its last Home for a minute.)
+    await page.addInitScript(() => localStorage.removeItem("gys.kept-reads"));
     await page.reload({ waitUntil: "networkidle" });
     await page.locator("nav[aria-label=Show]").waitFor();
     // Only this couch's games: alex also plays this show on a second couch (the fixture's "ZT Extra").
     const home = await (await page.request.get(BASE + "/api/me/home")).json();
     const space = await (await page.request.get(`${BASE}/api/seasons/${sid}/space?couch=${fx.couchId}`)).json();
     const here = new Set(space.games.filter((g) => g.yourRole).map((g) => g.leagueId));
-    const dueIn = (h) => (h?.moves ?? []).filter((m) => here.has(m.leagueId));
-    // As the page's own last Home had them: a waiver week opened by a look since is on it at its next read (use-show.ts, `settled`).
-    const due = dueIn(homes.filter(Boolean).at(-1) ?? home).length;
+    const due = home.moves.filter((m) => here.has(m.leagueId)).length;
     await snap("tonight");
 
     // ---- tabs slide sideways ----
@@ -172,7 +169,7 @@ function recordTransitions() {
     await moved("Tonight → Episodes", "left", "nd-tabind");
     // (Not said on Tonight itself, where they are.)
     const badge = Number((await page.locator("nav[aria-label=Show] a", { hasText: "Tonight" }).textContent()).replace(/\D+/g, ""));
-    check(due > 0 && badge === due, `Tonight's badge counts alex's ${due} moves due in this couch's games`, `${badge}; asked now ${dueIn(home).map((m) => m.kind).join()}; the page's own reads ${homes.map((h) => dueIn(h).map((m) => m.kind).join() || "none").join(" | ")}`);
+    check(due > 0 && badge === due, `Tonight's badge counts alex's ${due} moves due in this couch's games`, badge);
     // The tab's content can still be coming in once the move has played: wait for it, don't just look once.
     const last = await page.getByRole("heading", { name: "Episode 5" }).first().waitFor({ timeout: 8000 }).then(() => true, () => false);
     check(last, "Episodes opens on the last one alex has seen (5)");

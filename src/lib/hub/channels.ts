@@ -108,6 +108,8 @@ export interface Said {
   gif: Gif | null;
   /** Their GIF for the episode itself, not one sent in the chat. */
   react: boolean;
+  /** The episode it's read on; null, the chat. */
+  on: number | null;
 }
 /** Someone has something waiting further on than I am in a show of mine: who, and at which episode it opens; never what, nor how much. `note`:
  *  notes they left there for me, and how many. */
@@ -470,7 +472,7 @@ export function hubOf(home: Home, couch: Couch | null, hub: CouchHub | undefined
     const [p, w] = [person(b.userId), of(b.seasonId)];
     // Never past my mark, whatever the couch's read said: one kept on the phone can be older than the home read beside it.
     if (!p || !w || (b.episode ?? 0) > (w.mine ?? 0)) return [];
-    return [{ key: `${b.userId}|${b.seasonId}|${b.at}`, p, w, n: b.episode, at: Date.parse(b.at), text: b.gif ? null : (b.text ?? ""), gif: b.gif ?? null, react: !!b.react }];
+    return [{ key: `${b.userId}|${b.seasonId}|${b.at}`, p, w, n: b.episode, at: Date.parse(b.at), text: b.gif ? null : (b.text ?? ""), gif: b.gif ?? null, react: !!b.react, on: b.on ?? (b.react ? b.episode : null) }];
   });
   const ahead: Ahead[] = (hub?.talk?.waiting ?? [])
     .flatMap((x): Ahead[] => {
@@ -602,7 +604,7 @@ function actOf(w: Watch, x: Ctx): Act | null {
   const m = moves[0];
   const at = time(m?.deadline);
   const reveal = w.home?.results?.reveal;
-  // One I've seen (its early results shown, or the tour's replay) is mine to reveal; one I haven't is mine to watch first (below).
+  // One I've seen (its early results shown) is mine to reveal; one I haven't is mine to watch first (below).
   const today = at != null && !m.late && at - now < 12 * HOUR;
   const then = moves.length ? `, then ${moves.length} ${moves.length === 1 ? "move" : "moves"}` : "";
   if (reveal && reveal.episode <= w.mine! && !today)
@@ -748,8 +750,8 @@ export function steady<T extends { id: string; theirs: boolean }>(row: T[], was:
 }
 
 /** Somebody here for a game they were asked to and nothing else yet (docs/PLAN-ways-in.md): on no couch, every game of theirs somebody else's, no show of
- *  their own beside it, and (`row`) one thing on their page. It's about that: no Games, no pools of strangers, and the tour of all the rest waits till
- *  there's a rest. */
+ *  their own beside it, and (`row`) one thing on their page. It's about that: no Games, no pools of strangers, and nothing of all the rest till there's
+ *  a rest. */
 export const oneGame = (home: Pick<Home, "couches" | "shows">, row: { id: string }[] = []): boolean =>
   !home.couches.length &&
   row.length < 2 &&

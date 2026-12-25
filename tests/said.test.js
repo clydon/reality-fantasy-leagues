@@ -16,7 +16,7 @@ const min = (m) => m * 60_000;
 
 const reader = (o = {}) => {
   const mark = o.mark ?? 11;
-  return { me: "casey", here: true, mark, fold: foldFor(EPISODES, mark, null, NOW), watching: null, shares: () => true, ...o };
+  return { me: "casey", here: true, mark, fold: foldFor(EPISODES, mark, NOW), watching: null, shares: () => true, ...o };
 };
 const line = (o = {}) => ({ user_id: "riley", type: "message", created_at: new Date(NOW - 36e5).toISOString(), author_seen: 12, couch_id: "c", episode: 12, at_ms: min(81), said_in: "watch", ...o });
 
@@ -26,6 +26,15 @@ test("a line on an episode: once you've seen it, and not before, wherever it was
     assert.equal(mayRead(line({ said_in }), reader({ mark: 12 })), true, said_in);
     assert.equal(mayRead(line({ said_in }), reader({ mark: Infinity })), true, said_in);
   }
+});
+
+test("said to the couch and held to a show you don't watch: yours at once, and nothing else on that show is", () => {
+  const off = reader({ mark: 0, off: true });
+  assert.equal(mayRead(line({ said_in: "couch", at_ms: null }), off), true, "dinner at seven?");
+  for (const said_in of ["watch", "note", "episode", "show"]) assert.equal(mayRead(line({ said_in }), off), false, said_in);
+  assert.equal(mayRead(line({ said_in: null }), off), false, "one from before");
+  assert.equal(mayRead(line({ said_in: "couch", at_ms: null }), reader({ mark: 11 })), false, "but it waits for whoever's still to see it");
+  assert.equal(mayRead(line({ said_in: "couch", at_ms: null }), { ...off, here: false }), false, "and it's the couch's alone");
 });
 
 test("a mark moved back closes it again", () => {

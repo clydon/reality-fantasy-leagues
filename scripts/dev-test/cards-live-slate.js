@@ -104,7 +104,7 @@ const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
     const { GET } = fx.app("../../src/app/api/me/home/route.ts");
     const { readHome } = fx.app("../../src/lib/server/home-cards.ts");
     const signed = await auth.api.signInUsername({ body: { username: "zt_nfl_ann", password: fx.PASSWORD }, asResponse: true });
-    const cookie = [...(signed.headers.getSetCookie?.() ?? [signed.headers.get("set-cookie") ?? ""]).map((c) => c.split(";")[0]), "gys_tour=off"].join("; ");
+    const cookie = (signed.headers.getSetCookie?.() ?? [signed.headers.get("set-cookie") ?? ""]).map((c) => c.split(";")[0]).join("; ");
     const look = async () => {
       const c0 = process.cpuUsage();
       const res = await GET(new Request("http://localhost/api/me/home?tz=America%2FNew_York", { headers: { cookie } }));

@@ -347,11 +347,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       await pg.locator('[data-day-add="ZT Prime B"]').click();
       const where = pg.locator("[data-add-listing='990102']");
       await where.waitFor();
-      await where.locator("[data-where-save]").waitFor();
-      check(/Where are you in ZT Prime B/.test(await sheet().last().innerText()), "Add asks where you are (from its listing)");
+      const add = pg.locator("[role=dialog][data-open] [data-where-save]:enabled");
+      await add.waitFor();
+      check(/ZT Prime B/i.test(await sheet().last().innerText()), "Add opens it, headed with its name (from its listing)");
       await pg.waitForTimeout(400);
       await shot("add-from-listing");
-      await where.locator("[data-where-save]").click();
+      await add.click();
       await pg.waitForFunction(() => [...document.querySelectorAll("[role=status]")].some((x) => /ZT Prime B 1 added/.test(x.textContent)), null, { timeout: 15_000 }).catch(() => {});
       // It gets ready by itself now (Getting it ready), so it isn't "not a game yet" for long.
       check([...(await pg.locator("[role=status]").allTextContents())].some((x) => /ZT Prime B 1 added to your shows/.test(x)), "added: ZT Prime B 1", (await pg.locator("[role=status]").allTextContents()).join(" | "));

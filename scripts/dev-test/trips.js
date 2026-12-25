@@ -6,6 +6,7 @@
 //   node scripts/dev-test/trips.js --db=restore_<name> [--path=/api/me/home] [--rtt=16] [--runs=3] [--long=60] [--answer=<file>]
 //     --path     a read's address (/api/me/home, /api/me/sports/mine, /api/couches/COUCH/hub: COUCH is their couch, SEASON the show they play
 //                the most on, GAME its biggest game; or a screen's, /api/screen?p=...)
+//     --by=games  their couch: the one with the most games, not the one with the most people
 //     --post     a write instead: its body, or several with | between, sent in turn each run (--post='{...,"side":"TEAM"}|{...,"side":null}': a call made, then
 //                taken back). EVENT and TEAM are the next game to start in --league that their couch plays on, and its home team
 //     --port     the database's, where a proxy that waits is in front of it (first-looks.js lag: 16 ms a trip; then --rtt=0), which holds each
@@ -51,7 +52,9 @@ function patch(owner, own) {
 
 async function main() {
   const one = async (q, p) => (await pool.query(q, p)).rows[0];
-  const { couch_id: couch } = await one("SELECT couch_id FROM couch_members GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1");
+  const { couch_id: couch } = await one(
+    opt("by") === "games" ? "SELECT couch_id FROM leagues WHERE deleted_at IS NULL AND couch_id IS NOT NULL GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1" : "SELECT couch_id FROM couch_members GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1"
+  );
   const { id: user } = await one("SELECT cm.user_id AS id FROM couch_members cm JOIN league_memberships m ON m.user_id = cm.user_id WHERE cm.couch_id = $1 GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1", [couch]);
   const token = crypto.randomBytes(24).toString("base64url");
   await pool.query(`INSERT INTO session (id, token, "userId", "expiresAt", "createdAt", "updatedAt") VALUES ($1, $2, $3, now() + interval '1 hour', now(), now())`, [crypto.randomUUID(), token, user]);
