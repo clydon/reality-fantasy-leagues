@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import type { PickTurn } from "@/lib/game/pick-view";
 import { epName } from "@/lib/game/show-words";
 import { replace as write, useAfterReplace, useReplacements, useSeasonWaivers } from "../../data";
-import { failWords } from "../../ui/busy";
+import { failWords, secondTap } from "../../ui/busy";
 import { EmptyState } from "../../ui/parts";
 import { PushedPage, usePushedPage } from "../../ui/page";
 import { Sheet } from "../../ui/sheet";
@@ -48,6 +48,8 @@ export function useTurn(base: PickTurn | null | undefined, read: number, o: { le
     );
   };
   const onTap = (id: string) => {
+    // A double tap is a pick, never a pick and a take-back; nor does the second of the one that brought the faces up land on whoever's under it.
+    if (secondTap()) return;
     const to = turn && tapOn(turn, id, last, o.swap);
     if (turn && to) put(turn, to.out, to.now);
   };

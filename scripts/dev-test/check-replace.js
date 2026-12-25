@@ -237,7 +237,8 @@ async function pages(m) {
   await sam.p.click('[data-pick-for="Rose"]');
   check("a friend's, by name", (await sam.seen("[data-pick-someone]")) && /PATT’S OUT\. PICK FOR ROSE/i.test(await sam.text("[role=dialog]:has([data-pick-someone])")));
   await sam.shot("for-rose");
-  await sam.p.locator("[data-pick-someone] [data-pick]").first().click();
+  // (Tapped twice, as people do: one pick, not a pick and a take-back.)
+  await sam.p.locator("[data-pick-someone] [data-pick]").first().dblclick();
   await sam.p.click("[data-pick-done]");
   await sam.p.locator('[data-came-in="Rose"] [data-came-in-open]').click();
   check("her row says who picked", /You picked for Rose/.test(await sam.text('[data-came-in="Rose"]')), await sam.text('[data-came-in="Rose"]'));
