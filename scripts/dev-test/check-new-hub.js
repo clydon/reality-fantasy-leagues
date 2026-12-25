@@ -606,6 +606,8 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
     check(vts.length === 0, "Up next: the Tune in bumper plays into the show, no view transition under it", JSON.stringify(vts));
 
     // ---- two newcomers level on Couch points share a place; last year's activity brings This year back ----
+    // (What this phone was told a moment ago isn't asked for again for a minute: from here each load starts with nothing kept.)
+    await page.addInitScript(() => localStorage.removeItem("gys.kept-reads"));
     const openPage = async (key) => {
       await hubReady();
       const row = page.locator(`[data-more="${key}"] button`);
