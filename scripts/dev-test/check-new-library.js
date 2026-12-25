@@ -147,7 +147,6 @@ const RULEBOOKS = "SELECT id, version, is_template, status, review_status, md5(b
     const deskId = crypto.randomUUID();
     await pool.query(`INSERT INTO "user" (id, name, email, "emailVerified", username, "displayUsername", role, "createdAt", "updatedAt") VALUES ($1, $2, $3, true, $2, $2, 'admin', now(), now())`, [deskId, DESK, `${DESK}@example.invalid`]);
     await pool.query(`INSERT INTO account (id, "accountId", "providerId", "userId", password, "createdAt", "updatedAt") VALUES ($1, $2, 'credential', $2, $3, now(), now())`, [crypto.randomUUID(), deskId, await hashPassword(PASSWORD)]);
-    await pool.query(`INSERT INTO user_settings (user_id, ui) SELECT unnest($1::text[]), 'new' ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [[...Object.values(fx.users), deskId]]);
     const A = fx.couchId;
     const B = fx.extraCouchId;
     const as = { desk: await api({ user: DESK, pass: PASSWORD, headers }) };

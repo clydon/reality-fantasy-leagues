@@ -12,8 +12,7 @@
 //     here and in classic's react route;
 //   - in a browser at --width as alex: the Chat tab (no Preview), days, runs, reveal lines, the composer above the tab
 //     bar, opening at the newest; send, react and edit through a message's sheet; the badge on the Chat tab and
-//     Tonight; the open chat's poll sends its version; as sam: the fold, Show them, and Tonight's "riley and jordan
-//     have revealed"; as riley: the Traitors' chat, folded past Episode 2;
+//     Tonight; the open chat's poll sends its version; as sam: the fold and Show them; as riley: the Traitors' chat, folded past Episode 2;
 //   - Earlier messages (step 15 part 4): with 520 more said since Episode 4 aired, a read sends the newest 300 and says there
 //     are more; `&before=` the 100 before a message, oldest first, folded for sam exactly as the rest (nothing of theirs leaves
 //     the server), refused for a message that isn't this chat's; `&since=` everything from a message on; in the browser, as
@@ -32,6 +31,7 @@
 // database. Prints PASS/FAIL.
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
+const crypto = require("crypto");
 const path = require("path");
 const { Pool } = require("pg");
 const { open, api } = require("./browser");
@@ -62,9 +62,6 @@ function check(ok, what, detail = "") {
     const tid = fx.traitorsSeasonId;
     const L = fx.leagues;
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/survivor.jpg' WHERE slug = 'zt-nd-survivor'`);
-    await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new'), ($2, 'new'), ($3, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [
-      fx.users.alex, fx.users.sam, fx.users.riley,
-    ]);
     const as = {};
     // `x-gys-gifs: off`: no GIFs for these, whatever .env.local says (gifs.ts); the GIF steps name the stand-in instead.
     for (const who of ["alex", "sam", "riley", "jordan", "casey"]) as[who] = await api({ user: fixture.username(who), pass: fixture.PASSWORD, headers: { "x-gys-gifs": "off" } });
@@ -87,17 +84,16 @@ function check(ok, what, detail = "") {
     const ep4 = await airOf(sid, 4);
     const ep5 = await airOf(sid, 5);
     const s = (await chat("sam", sid)).body;
-    const othersSince = (t) => s.messages.filter((m) => m.type === "message" && m.userId !== fx.users.sam && new Date(m.at) >= t);
-    const folded = s.messages.filter((m) => m.folded);
-    check(s.fold && s.fold.episode === 4 && s.fold.latest === 5 && folded.length === othersSince(ep4).length && folded.length === s.fold.count && folded.length === 5, "sam (on 3): everyone else's messages since Episode 4 aired are folded", JSON.stringify(s.fold));
-    check(folded.every((m) => m.text === null && !Object.keys(m.reactions).length) && !JSON.stringify(s).includes("blindside") && !JSON.stringify(s).includes("never safe"), "folded messages arrive without their words or reactions");
+    const othersSince = (r, t) => r.messages.filter((m) => m.type === "message" && m.userId !== fx.users.sam && new Date(m.at) >= t);
+    const nameOf = (who) => fixture.username(who).slice(0, 15);
+    check(s.fold && s.fold.episode === 4 && s.fold.latest === 5 && !othersSince(s, ep4).length && s.fold.who.join() === [nameOf("riley"), nameOf("jordan")].join() && !s.fold.others && !("count" in s.fold), "sam (on 3): whose wait since Episode 4 aired, never how many, and none of them sent", JSON.stringify(s.fold));
+    check(!JSON.stringify(s).includes("blindside") && !JSON.stringify(s).includes("never safe"), "not a word of them");
     check(s.messages.some((m) => m.userId === fx.users.sam && m.text) && s.messages.filter((m) => m.type === "reveal").every((m) => m.text), "his own message and the reveal lines show");
     check(s.messages.find((m) => /running this camp/.test(m.text || "")) && s.fold.revealed.join() === "riley,jordan", "what was said before Episode 4 aired shows; riley and jordan have revealed it", s.fold.revealed.join());
     const u5 = (await chat("sam", sid, "&unfold=5")).body;
-    check(u5.messages.every((m) => !m.folded) && u5.messages.some((m) => /blindside/.test(m.text || "")), "&unfold=5 shows them");
+    check(!u5.fold.who.length && u5.messages.some((m) => /blindside/.test(m.text || "")), "&unfold=5 shows them");
     const u4 = (await chat("sam", sid, "&unfold=4")).body;
-    const u4folded = u4.messages.filter((m) => m.folded);
-    check(u4.messages.some((m) => /blindside/.test(m.text || "")) && u4folded.length > 0 && u4folded.every((m) => new Date(m.at) >= ep5), "&unfold=4: only what was said before Episode 5 aired", `${u4folded.length}`);
+    check(u4.messages.some((m) => /blindside/.test(m.text || "")) && u4.fold.who.length > 0 && !othersSince(u4, ep5).length, "&unfold=4: only what was said before Episode 5 aired", JSON.stringify(u4.fold));
 
     // ---- reads and the badge ----
     const badge = async (who, q = "") => (await as[who].call("GET", `/api/seasons/${sid}/chat/unread?couch=${fx.couchId}${q}`)).body;
@@ -108,19 +104,16 @@ function check(ok, what, detail = "") {
     check((await as.alex.call("POST", `/api/seasons/${sid}/chat/read?couch=${fx.couchId}`, { at: newest })).status === 200 && (await badge("alex")).unread === 0, "reading it clears the badge");
     const reads = (await pool.query(`SELECT count(*)::int AS n FROM chat_reads WHERE user_id = $1 AND league_id = ANY($2::uuid[]) AND last_read_at >= $3`, [fx.users.alex, [L.outlast, L.lineup, L.pool], newest])).rows[0].n;
     const couchRead = (await pool.query(`SELECT last_read_at FROM couch_chat_reads WHERE user_id = $1 AND couch_id = $2 AND season_id = $3`, [fx.users.alex, fx.couchId, sid])).rows[0];
-    check(reads === 3 && couchRead && new Date(couchRead.last_read_at).toISOString() === newest, "the couch's mark and classic's in all three leagues moved");
-    const classicUnread = (await as.alex.call("GET", `/api/leagues/${L.pool}/chat/unread`)).body.unread;
-    check(classicUnread === 0, "classic's badge agrees", `${classicUnread}`);
+    check(reads === 3 && couchRead && new Date(couchRead.last_read_at).toISOString() === newest, "the couch's mark and each of its three games' moved");
 
     // ---- posting, editing, removing ----
     const p = await as.riley.call("POST", `/api/seasons/${sid}/chat?couch=${fx.couchId}`, { text: "zt check: who's watching live?" });
     const row = (await pool.query(`SELECT league_id, couch_id, season_id FROM chat_messages WHERE id = $1`, [p.body.message && p.body.message.id])).rows[0];
-    check(p.status === 200 && row && row.league_id === L.outlast && !row.couch_id, "a post goes into the couch's first game", JSON.stringify(row));
-    const classic = (await as.alex.call("GET", `/api/leagues/${L.lineup}/chat`)).body;
-    check(classic.messages.some((m) => m.id === p.body.message.id), "classic's group chat shows it");
+    check(p.status === 200 && row && row.league_id === null && row.couch_id === fx.couchId && row.season_id === sid, "a post says its couch and season, and no game", JSON.stringify(row));
     check((await badge("alex")).unread === 1 && (await chat("alex", sid, `&v=${a.v}`)).body.unchanged === undefined, "alex: one unread, and a new version");
     const mid = p.body.message.id;
-    check((await as.sam.call("PATCH", `/api/seasons/${sid}/chat/${mid}?couch=${fx.couchId}`, { text: "hacked" })).status === 403, "sam can't edit riley's message");
+    check((await as.sam.call("PATCH", `/api/seasons/${sid}/chat/${mid}?couch=${fx.couchId}`, { text: "hacked" })).status === 404, "riley's message waits for sam: to an edit of theirs it isn't there");
+    check((await as.jordan.call("PATCH", `/api/seasons/${sid}/chat/${mid}?couch=${fx.couchId}`, { text: "hacked" })).status === 403, "jordan, who can read it, can't edit it");
     const ed = await as.riley.call("PATCH", `/api/seasons/${sid}/chat/${mid}?couch=${fx.couchId}`, { text: "zt check: who's watching live tonight?" });
     check(ed.status === 200 && ed.body.message.edited, "riley edits her own");
     const revealLine = a.messages.find((m) => m.type === "reveal");
@@ -133,11 +126,10 @@ function check(ok, what, detail = "") {
     check((await as.alex.call("DELETE", `/api/seasons/${sid}/chat/${mid}?couch=${fx.couchId}`)).status === 200, "alex (runs the games here) removes anyone's");
     const elsewhere = (await pool.query(`INSERT INTO chat_messages (league_id, user_id, author_name, text) VALUES ($1, $2, 'casey', 'zt other couch') RETURNING id`, [L.extra, fx.users.casey])).rows[0].id;
     check((await as.riley.call("POST", `/api/seasons/${sid}/chat/${elsewhere}/react?couch=${fx.couchId}`, { emoji: "👍" })).status === 404, "a message from another couch's chat is refused");
-    check((await as.riley.call("POST", `/api/leagues/${L.lineup}/chat/${elsewhere}/react`, { emoji: "👍" })).status === 404, "and in classic's react route (it never checked)");
 
     // ---- a show the couch only watches ----
     const t = (await chat("riley", tid)).body;
-    check(t.messages.length === fixture.TRAITORS_CHAT.length && t.fold && t.fold.episode === 3 && t.messages.filter((m) => m.folded).length === 2 && t.messages.find((m) => /castle/.test(m.text || "")), "the Traitors (watched, no game): riley (on 2) has jordan's two from Episode 3 folded", JSON.stringify(t.fold));
+    check(t.messages.length === fixture.TRAITORS_CHAT.length - 2 && t.fold && t.fold.episode === 3 && t.fold.who.join() === nameOf("jordan") && t.messages.find((m) => /castle/.test(m.text || "")), "the Traitors (watched, no game): jordan's two from Episode 3 wait for riley (on 2)", JSON.stringify(t.fold));
     check(!(await chat("jordan", tid)).body.fold, "jordan (on 4) has nothing folded");
     const tp = await as.riley.call("POST", `/api/seasons/${tid}/chat?couch=${fx.couchId}`, { text: "zt check: castle tour when?" });
     const trow = (await pool.query(`SELECT league_id, couch_id, season_id FROM chat_messages WHERE id = $1`, [tp.body.message.id])).rows[0];
@@ -157,13 +149,13 @@ function check(ok, what, detail = "") {
     const gm = gp.body.message;
     check(gp.status === 200 && gm.gif?.url === keep.url && gm.text === "GIF", "a GIF posts as its own message, its text GIF (for classic and the push)", JSON.stringify(gp.body));
     check((await gifAlex.call("PATCH", `/api/seasons/${sid}/chat/${gm.id}?couch=${fx.couchId}`, { text: "words" })).status === 400, "a GIF can't be edited");
-    const gifSam = (await chat("sam", sid)).body.messages.find((m) => m.id === gm.id);
-    check(!!gifSam && gifSam.folded && !gifSam.gif && gifSam.text === null, "folded for sam (past Episode 4): no picture, as no words", JSON.stringify(gifSam));
+    const gifSam = (await chat("sam", sid)).body;
+    check(!JSON.stringify(gifSam).includes(gm.id) && !JSON.stringify(gifSam).includes(keep.url), "it waits for sam (past Episode 4): no picture, nor that there is one");
     check((await chat("riley", sid)).body.messages.find((m) => m.id === gm.id)?.gif?.url === keep.url, "riley (on 5) sees the GIF");
     check((await gifAlex.call("GET", chatPath)).body.gifs === true && (await chat("alex", sid)).body.gifs === false, "the read says whether GIFs are on (the composer's GIF button)");
     await pool.query(`DELETE FROM chat_messages WHERE id = $1`, [gm.id]);
     const alexT = (await chat("alex", tid)).body;
-    check(alexT.fold && alexT.fold.episode === 1 && alexT.messages.filter((m) => m.folded).length === 3, "alex (not following it) has everyone's folded from Episode 1", JSON.stringify(alexT.fold));
+    check(alexT.fold && alexT.fold.episode === 1 && !alexT.messages.length && alexT.fold.who.length === 2, "alex (not following it): everyone's waits from Episode 1", JSON.stringify(alexT.fold));
 
     // ---- in a browser, as alex ----
     const b = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width, height: 844, headers: { "x-gys-gifs": "off" } });
@@ -199,8 +191,8 @@ function check(ok, what, detail = "") {
     await page.locator("[data-chat]").waitFor({ timeout: 20_000 });
     await page.waitForTimeout(1500);
     check((await page.locator("[data-preview]").count()) === 0, "the Chat tab has no Preview left");
-    check((await page.locator("[data-msg]").count()) === seeded - 4 + 1 && (await page.locator("[data-reveal-line]").count()) === 4, "every message and reveal line", `${await page.locator("[data-msg]").count()}`);
-    check((await page.locator("[data-day]").count()) >= 2 && /revealed Episode 5/.test(await text("[data-reveal-line] >> nth=3")), "day lines, and reveal lines say Episode");
+    check((await page.locator("[data-msg]").count()) === seeded - 4 + 1 && (await page.locator("[data-reveal-line]").count()) === 2, "every message, and one reveal line an episode", `${await page.locator("[data-msg]").count()}`);
+    check((await page.locator("[data-day]").count()) >= 2 && /revealed Ep(isode)? 5/.test(await text("[data-reveal-line] >> nth=1")), "day lines, and reveal lines say which episode");
     const last = page.locator("[data-msg]").last();
     const lastBox = await last.boundingBox();
     const composer = await page.locator("[data-composer]").boundingBox();
@@ -215,12 +207,12 @@ function check(ok, what, detail = "") {
     await page.locator('textarea[aria-label="Message"]').fill("I'm starting Kristin, she's due");
     await page.keyboard.press("Enter");
     await page.locator("[data-msg]", { hasText: "she's due" }).waitFor({ timeout: 10_000 });
-    const sent = (await pool.query(`SELECT league_id FROM chat_messages WHERE user_id = $1 AND text = $2`, [fx.users.alex, "I'm starting Kristin, she's due"])).rows;
-    check(sent.length === 1 && sent[0].league_id === L.outlast, "Enter sends it, into the couch's first game");
+    const sent = (await pool.query(`SELECT couch_id, season_id, said_in, episode FROM chat_messages WHERE user_id = $1 AND text = $2`, [fx.users.alex, "I'm starting Kristin, she's due"])).rows;
+    check(sent.length === 1 && sent[0].couch_id === fx.couchId && sent[0].season_id === sid && sent[0].said_in === "show" && sent[0].episode === 5, "Enter sends it, on the last episode out");
     await page.waitForTimeout(6000);
     check(polls.some((x) => /[?&]v=[0-9a-f]{32}/.test(x.url) && x.body && x.body.unchanged === true), "the open chat polls its version (answered { unchanged })", `${polls.length} polls`);
 
-    await page.locator("[data-msg]", { hasText: "running this camp" }).locator("button").first().click();
+    await page.getByText("running this camp").click();
     const sheet = page.locator("[data-message-sheet]");
     await sheet.waitFor();
     await page.waitForTimeout(400);
@@ -245,24 +237,20 @@ function check(ok, what, detail = "") {
     const sb = await open({ user: fixture.username("sam"), pass: fixture.PASSWORD, width, height: 844 });
     closers.push(sb.close);
     await sb.page.context().addInitScript(hideBadge);
-    await sb.page.goto(`${sb.BASE}/show/${sid}/tonight`, { waitUntil: "networkidle" });
-    await sb.page.locator("[data-results-in='4'] [data-revealed]").waitFor({ timeout: 20_000 });
-    check(/riley and jordan have revealed · chat is folded for you/.test(await text("[data-results-in='4'] [data-revealed]", sb.page)), "Tonight: riley and jordan have revealed · chat is folded for you");
-    await sb.page.locator("[data-results-in='4']").screenshot({ path: path.join(out, "sam-tonight-revealed.png") });
     await sb.page.goto(`${sb.BASE}/show/${sid}/chat`, { waitUntil: "networkidle" });
     await sb.page.locator("[data-fold]").first().waitFor({ timeout: 20_000 });
     await sb.page.waitForTimeout(800);
     const foldText = await text("[data-fold]", sb.page);
     const samFold = (await chat("sam", sid)).body.fold;
-    check((await sb.page.locator("[data-fold]").count()) === 1 && foldText.includes(`${samFold.count} messages since Episode 4 aired`) && /riley and jordan have revealed it/.test(foldText) && /I.ve seen Ep 4/.test(foldText), "sam's chat: one fold for all of them, who has revealed, I've seen Ep 4", foldText);
+    check((await sb.page.locator("[data-fold]").count()) === 1 && foldText.includes(`${samFold.others ? `${samFold.who.join(", ")} and others` : samFold.who.join(" and ")} talked after Ep 4 aired`) && /riley and jordan have revealed it/.test(foldText) && /I.ve seen Ep 4/.test(foldText), "sam's chat: one line for all that waits, who has revealed, I've seen Ep 4", foldText);
     const pageText = await sb.page.locator("[data-chat]").textContent();
     check(!/blindside|never safe|so due/.test(pageText) && /running this camp/.test(pageText), "what's folded isn't on the page; what came before is");
     await fits("sam's chat", sb.page);
     await sb.page.locator("[data-fold]").first().scrollIntoViewIfNeeded();
     await shot("chat-sam-folded", sb.page);
-    await sb.page.locator("[data-fold]").first().getByRole("button", { name: "Show them" }).click();
+    await sb.page.locator("[data-fold]").first().getByRole("button", { name: "Show it" }).click();
     await sb.page.locator("[data-msg]", { hasText: "blindside" }).waitFor({ timeout: 10_000 });
-    check((await sb.page.locator("[data-fold]").count()) === 0, "Show them unfolds them");
+    check((await sb.page.locator("[data-fold]").count()) === 0, "Show it anyway opens it");
     await shot("chat-sam-shown", sb.page);
 
     // ---- as riley: the Traitors, watched without a game ----
@@ -272,8 +260,8 @@ function check(ok, what, detail = "") {
     await rb.page.goto(`${rb.BASE}/show/${tid}/chat`, { waitUntil: "networkidle" });
     await rb.page.locator("[data-fold]").first().waitFor({ timeout: 20_000 });
     const tFold = await text("[data-fold]", rb.page);
-    check(/2 messages since Episode 3 aired/.test(tFold) && /From jordan/.test(tFold) && !/I.ve seen/.test(tFold), "the Traitors' chat: jordan's two folded, no I've seen it (no game)", tFold);
-    check((await rb.page.locator('textarea[aria-label="Message"]').getAttribute("placeholder")) === "Message the couch about ZT Traitors 5", "its composer: Message the couch about ZT Traitors 5");
+    check(new RegExp(`${nameOf("jordan")} talked after Ep 3 aired`).test(tFold) && !/\d+ messages?/.test(tFold) && !/I.ve seen/.test(tFold), "the Traitors' chat: that jordan talked, no I've seen it (no game)", tFold);
+    check((await rb.page.locator('textarea[aria-label="Message"]').getAttribute("placeholder")) === "Message the couch", "its composer: Message the couch");
     await fits("the Traitors' chat", rb.page);
     await shot("chat-traitors", rb.page);
 
@@ -297,16 +285,13 @@ function check(ok, what, detail = "") {
       page1.messages.every((m, i) => i === 0 || m.at >= page1.messages[i - 1].at) && page1.messages[99].at <= first.at && !page1.messages.some((m) => main.messages.some((x) => x.id === m.id)),
       "oldest first, all of them before the read's first, none of them twice"
     );
-    check(page1.messages.every((m) => !m.folded), "alex (on 5): in full");
     const samMain = (await chat("sam", sid)).body;
-    const samPage = (await chat("sam", sid, `&before=${samMain.messages[0].id}`)).body;
-    const theirs = samPage.messages.filter((m) => m.userId === fx.users.jordan && new Date(m.at) >= new Date(ep4At));
+    const samPage = (await chat("sam", sid, `&before=${crypto.randomUUID()}&at=2099-01-01T00:00:00Z`)).body;
     check(
-      samMain.more === true && theirs.length > 0 && theirs.every((m) => m.folded && m.text === null) && !JSON.stringify(samPage).includes("zt-earlier"),
-      "sam (on 3): an earlier page folds what was said since Episode 4 aired, as the rest (nothing of it leaves the server)",
-      `${theirs.length} folded`
+      samMain.more === false && samMain.messages.length > 0 && ![samMain, samPage].some((r) => JSON.stringify(r).includes("zt-earlier")),
+      "sam (on 3): 520 lines that wait take the place of nothing, and nobody's told there are any more to read",
+      `${samMain.messages.length}, more ${samMain.more}`
     );
-    check(samPage.messages.filter((m) => new Date(m.at) < new Date(ep4At)).every((m) => !m.folded), "and what came before it shows");
     check((await chat("alex", sid, `&before=${elsewhere}`)).status === 404 && (await chat("alex", sid, "&before=nope")).status === 404, "&before= a message that isn't this chat's: 404");
     const since = (await chat("alex", sid, `&since=${page1.messages[0].id}`)).body;
     check(since.messages.length === 400 && since.messages[0].id === page1.messages[0].id && since.more === (total > 400), "&since=: everything from that message on", `${since.messages.length}`);

@@ -73,7 +73,6 @@ async function newcomer(pool, who, approved = true) {
     id,
     await hashPassword(PASSWORD),
   ]);
-  await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [id]);
   return id;
 }
 
@@ -89,7 +88,6 @@ async function newcomer(pool, who, approved = true) {
     const tsid = fx.traitorsSeasonId;
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/survivor.jpg' WHERE slug = 'zt-nd-survivor'`);
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/traitors.jpg' WHERE slug = 'zt-nd-traitors'`);
-    for (const u of Object.values(fx.users)) await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [u]);
     const as = {};
     for (const who of ["alex", "riley", "jordan", "sam", "casey"]) as[who] = await api({ user: `zt_nd_${who}`, pass: PASSWORD, headers });
     const anon = (url) => fetch(BASE + url, { headers }).then(async (r) => ({ status: r.status, headers: r.headers, body: await r.json().catch(() => null) }));
@@ -427,7 +425,7 @@ async function newcomer(pool, who, approved = true) {
       await sheet(page).locator("[data-add-input]").fill("zt old");
       await sheet(page).locator("[data-hit-kind]").first().waitFor();
       const old = await sheet(page).locator("[data-hit]").evaluateAll((els) => els.map((e) => `${e.getAttribute("data-hit")}:${e.getAttribute("data-hit-kind")}`));
-      check(old.join() === "ZT Old Show 2:season", "casey's ended talk show is here (so its listing isn't shown twice)", old.join());
+      check(old.join() === "ZT Old Show:season", "casey's ended talk show is here (so its listing isn't shown twice)", old.join());
       await sheet(page).locator("[data-add-input]").fill("ZT Brand Spanking");
       await sheet(page).locator("[data-add-new]").waitFor();
       check((await sheet(page).locator("[data-hit]").count()) === 0, "nothing called that, here or in the listings");
@@ -448,11 +446,12 @@ async function newcomer(pool, who, approved = true) {
       await page.locator("[data-add-show-poster]").click();
       await sheet(page).locator("[data-add-input]").fill("zt late bloom");
       await sheet(page).locator("[data-hit='ZT Late Bloomer']").waitFor({ timeout: 15000 });
-      check(/Not a game yet/i.test(await sheet(page).locator("[data-hit='ZT Late Bloomer']").innerText()), "a listing that isn't here: Not a game yet");
+      check(/Add$/.test((await sheet(page).locator("[data-hit='ZT Late Bloomer']").innerText()).trim()), "a listing that isn't here: Add");
       await shot("listing-row", page);
       await sheet(page).locator("[data-hit='ZT Late Bloomer']").click();
       await sheet(page).locator("[data-where-ask]").waitFor();
-      check(/Haven't started/.test(await sheet(page).locator("[data-where-line]").innerText()) && (await sheet(page).locator("[data-stepper]").count()) === 1, "where you are, from the listing (three aired)");
+      const far = (k) => sheet(page).locator(`[data-far="${k}"]`);
+      check((await far("none").getAttribute("aria-pressed")) === "true" && (await far("all").count()) === 1 && (await far("some").count()) === 1, "how far you are, from the listing (three aired): not started, unless you say");
       // Its listing has two seasons (the undated 0 and 1): the picker, latest first; picking the other reads that season's
       // row (the listing's own again after), the save still the season shown.
       await sheet(page).locator("[data-where-season-pick]").waitFor();
@@ -461,10 +460,10 @@ async function newcomer(pool, who, approved = true) {
       await shot("season-picker", page);
       await sheet(page).locator("[data-where-season-pick]").selectOption("0");
       await sheet(page).locator("[data-where='ZT Late Bloomer 0']").waitFor({ timeout: 15000 });
-      check((await sheet(page).locator("[data-stepper]").count()) === 0 && (await sheet(page).locator("[data-where-season='0']").count()) === 1, "the other season: its row, nothing aired so no stepper");
+      check((await far("all").count()) === 0 && (await sheet(page).locator("[data-where-season='0']").count()) === 1, "the other season: nothing aired, so nothing to ask");
       await sheet(page).locator("[data-where-season-pick]").selectOption("1");
       await sheet(page).locator("[data-where='ZT Late Bloomer 1']").waitFor({ timeout: 15000 });
-      check((await sheet(page).locator("[data-stepper]").count()) === 1, "and back to the listing's own");
+      check((await far("all").count()) === 1, "and back to the listing's own");
       // Add a show's step (settings Round 2): I'm up to date under the row, no Keep me live, and while he's on a couch, Hide it
       // from my couch.
       const upBox = await sheet(page).locator("[data-where-up-to-date]").boundingBox();
@@ -475,12 +474,10 @@ async function newcomer(pool, who, approved = true) {
       check((await hide.count()) === 1 && /Hide it from my couch/.test(await hide.innerText()) && (await hide.getAttribute("data-on")) === "off", "on a couch: Hide it from my couch, off");
       await hide.click();
       check((await hide.getAttribute("data-on")) === "on", "it switches on (saved with the add)");
-      for (let i = 0; i < 3; i++) await sheet(page).getByRole("button", { name: /^Later in/ }).click();
-      check(
-        /Caught up through Episode 3/.test(await sheet(page).locator("[data-where-line]").innerText()) && (await sheet(page).getByRole("button", { name: /^Later in/ }).isDisabled()),
-        "never past what's aired",
-        await sheet(page).locator("[data-where-line]").innerText()
-      );
+      await far("some").click();
+      check(/Through Episode 2/.test(await far("part").innerText()) && (await sheet(page).getByRole("button", { name: /^Later in/ }).isDisabled()), "partway: to the one before the last, and no further", await far("part").innerText());
+      await far("all").click();
+      check(/Episode 3/.test(await sheet(page).locator("[data-where-step]").innerText()), "caught up: the last one out, by name", await sheet(page).locator("[data-where-step]").innerText());
       await sheet(page).locator("[data-where-save]").click();
       await sheet(page).locator("[data-added-ready]").waitFor({ timeout: 15000 });
       check(/ZT Late Bloomer 1 is on your shows/.test(await sheet(page).innerText()), "added from the listing: getting it ready");
@@ -561,10 +558,10 @@ async function newcomer(pool, who, approved = true) {
       await p.locator("[data-search-shows]").waitFor({ timeout: 30_000 });
       await p.locator("[data-search-shows]").click();
       await sheet(p).locator("[data-search-input]").fill("zt drop");
-      await sheet(p).locator("[data-hit='ZT Drop Show 1']").waitFor();
+      await sheet(p).locator("[data-hit-season='ZT Drop Show 1']").waitFor();
       check((await sheet(p).locator("[data-hit-kind='listing']").count()) === 0, "first run's search finds sam's drop here (every show now, not only curated)");
       await sheet(p).locator("[data-search-input]").fill("zt late");
-      await sheet(p).locator("[data-hit='ZT Late Bloomer 1']").waitFor();
+      await sheet(p).locator("[data-hit-season='ZT Late Bloomer 1']").waitFor();
       tv.shows.push({ show: { ...tv.shows[0].show, id: 990007, name: "ZT Kim's Find", image: null, url: "https://www.tvmaze.com/shows/990007" }, seasons: tv.shows[0].seasons });
       await sheet(p).locator("[data-search-input]").fill("zt kim");
       await sheet(p).locator("[data-hit=\"ZT Kim's Find\"]").waitFor({ timeout: 15000 });

@@ -10,8 +10,8 @@ show-season's AI costs, and how much other couches' answers and a show's own sou
 Every automated ask goes through one gateway, `askBot` (src/lib/server/ask-bot.ts). It sends the question to our bot, llm-browser-api
 on our own VM, which asks ChatGPT in a browser, the Claude Code CLI or Codex. All three run on flat subscriptions, so an ask costs us
 nothing per question today. **Nothing under `src/` calls a paid AI API.** db/episode-research.js's Anthropic, Gemini and Grok providers
-run only from its command line on our machines. `@anthropic-ai/sdk` is still a dependency but no route calls it. Embeddings
-(db/embeddings.js) are a local model with no key.
+run only from its command line on our machines. `@anthropic-ai/sdk` is still a dependency but no route calls it. (The local
+language model that indexed research for the old side bets' Suggested answer left the app on 2026-12-23.)
 
 | Way in | Where | Who can set it off | Which AI | Whose money today |
 |---|---|---|---|---|

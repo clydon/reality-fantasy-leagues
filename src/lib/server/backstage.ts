@@ -1,6 +1,6 @@
 import StateLogic from "@/lib/game/state-logic.js";
 import { askedToReplace } from "@/lib/game/seat-done.js";
-import { applyDecision, orderPlacementsByEpisode, type CastRef, type DecisionFact } from "@/lib/game/decision-apply";
+import { applyDecision, inTurn, orderPlacementsByEpisode, type CastRef, type DecisionFact } from "@/lib/game/decision-apply";
 import { draftKind, type DraftKind } from "@/lib/game/draft-view";
 import { draftStartDue } from "@/lib/game/action-items.js";
 import { exitMethodFor, previewLines, QUICK_DOUBTS, quickVerdict, type PreviewLine, type QuickDoubt } from "@/lib/game/results-changes";
@@ -285,9 +285,9 @@ function asRow(state: LeagueState, d: StagedResearchDecision, refs: CastRef): Re
 
 /** Who's still in going into episode n (and whoever left in it), for entering who went home by hand. */
 function castGoingInto(state: LeagueState, n: number): Face[] {
-  const ep = state.episodes.find((e) => e.number === n);
+  const stints = StateLogic.StintLogic.at(state);
   return state.castaways
-    .filter((c) => c.status !== "eliminated" || (ep && c.exitEpisodeId === ep.id))
+    .filter((c) => stints.playedIn(c, n))
     .map((c) => ({ name: c.name, photo: publicMediaSrc(c.photoUrl) }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -540,7 +540,7 @@ function applyFacts(state: LeagueState, n: number, facts: Fact[], refs: CastRef,
   let applied = 0;
   const skipped: string[] = [];
   let outs = false;
-  for (const f of facts) {
+  for (const f of inTurn(facts, state.castaways.filter((c) => c.status === "eliminated").map((c) => c.name))) {
     const { detail, skip } = applyDecision(state, f, refs);
     if (!detail) skipped.push(`${f.castaway_name}: ${skip}`);
     else if (!detail.preexisting) {
@@ -558,8 +558,9 @@ function applyFacts(state: LeagueState, n: number, facts: Fact[], refs: CastRef,
 }
 
 const WORDS = {
-  quick: (n: number, own: boolean) => (own ? `Applied who went home in Episode ${n} on its own` : `Entered who went home in Episode ${n}`),
-  full: (n: number, own: boolean, count: number) => (own ? `Applied Episode ${n}'s results on their own (${count})` : `Applied ${count} of Episode ${n}'s results`),
+  // One wording however they came (the bot's, a pasted answer's, by hand): whose they were is the line's own face and name.
+  quick: (n: number) => `Episode ${n}: who went home is in`,
+  full: (n: number, own: boolean, count: number) => (own ? `Episode ${n}: the points are in` : `Episode ${n}: ${count} more ${count === 1 ? "thing" : "things"} put in`),
 };
 
 /** A result as an answer reports it (community-results.ts). */
@@ -624,7 +625,7 @@ export async function pasteResults(scope: BackstageScope, n: number, kind: "quic
     const via = opts.via ?? "paste";
     if (verdict.trusted) {
       const facts = verdict.out.map((o) => submitted(fact(n, { kind: "elimination", castawayName: o.name, method: o.method }), "high", q.sources));
-      const r = await send(scope, n, opts.via ? "bot" : "quick", { people: stillIn, kinds: ["elimination"] }, facts, { kind: "results.quick", text: () => WORDS.quick(n, true), detail: { own: true, sources: q.sources.length, via } }, { payload: q });
+      const r = await send(scope, n, opts.via ? "bot" : "quick", { people: stillIn, kinds: ["elimination"] }, facts, { kind: "results.quick", text: () => WORDS.quick(n), detail: { own: true, sources: q.sources.length, via } }, { payload: q });
       await closeWaits({ seasonId: scope.seasonId, episode: n, couchId: scope.couchId }, "replaced", scope.user.id);
       return { kind: "quick", applied: { games: r.games, sources: q.sources.length, batch: r.batch }, waiting: null };
     }
@@ -762,7 +763,7 @@ export async function applyChosen(scope: BackstageScope, n: number, items: Chose
   const r = opts.quick
     ? await send(scope, n, "hand", { people: castGoingInto(loaded[0].state, n).map((c) => c.name), kinds: ["elimination", "noexit"] }, facts.map((f) => submitted(f)), {
         kind: "results.quick",
-        text: () => WORDS.quick(n, false),
+        text: () => WORDS.quick(n),
         detail: { own: false },
       })
     : await send(scope, n, "hand", { only: true }, facts.map((f) => submitted(f)), { kind: "results.full", text: (count) => WORDS.full(n, false, count), detail: { own: false } });

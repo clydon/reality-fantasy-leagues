@@ -5,7 +5,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { showWords, pluralWord, episodeWordFromTitles, epName } = jiti("../src/lib/game/show-words.ts");
+const { showWords, pluralWord, episodeWordFromTitles, epName, epCount, epList, allOutWords, unbroken } = jiti("../src/lib/game/show-words.ts");
 
 test("a show made of episodes keeps Episode, Ep and its people's word", () => {
   const w = showWords({ castaway: "Castaway", episode: "Episode" });
@@ -48,6 +48,24 @@ test("plurals, and a word that's already plural", () => {
   assert.deepEqual(["Celebrity", "Match", "Contestants", "Houseguest"].map(pluralWord), ["Celebrities", "Matches", "Contestants", "Houseguests"]);
 });
 
+test("a season with every episode out says episodes: \"13 out\", on Survivor, is thirteen people gone home", () => {
+  assert.deepEqual([allOutWords("Episode", 13), allOutWords("Race", 24), allOutWords("Match", 5), allOutWords("Episode", 1)], ["all 13 episodes are out", "all 24 races are out", "all 5 matches are out", "1 episode out"]);
+  assert.deepEqual([epCount("Episode", 13), epCount("Episode", 1), epCount("Night", 0)], ["13 episodes", "1 episode", "0 nights"]);
+});
+
+test("several episodes said together, and never one that isn't among them", () => {
+  const w = showWords({ episode: "Episode" });
+  const say = (...ns) => epList(w, ns);
+  assert.deepEqual([say(4), say(11, 12), say(7, 8, 9), say(1, 3), say(12, 8, 11)], ["Episode 4", "Episodes 11 and 12", "Episodes 7–9", "Episodes 1 and 3", "Episodes 8, 11 and 12"]);
+  assert.deepEqual([say(1, 2, 3, 4, 8, 11, 12), say(5, 5, 6, 7, 8), say(1, 2, 4, 5)], ["Episodes 1–4, 8 and 11–12", "Episodes 5–8", "Episodes 1–2 and 4–5"]);
+  assert.equal(say(1, 3, 5, 7, 9, 11), "6 episodes", "in more pieces than three it's how many");
+  assert.equal(say(), "Episodes");
+  assert.equal(epList(showWords({ episode: "Race" }), [2, 3]), "Races 2 and 3");
+  const names = Object.fromEntries([1, 2, 3, 4].map((n) => [n, { long: `Jets at Bills, Week ${n}`, short: `Jets ${n}`, tag: "" }]));
+  const t = showWords({ episode: "Game" }, names);
+  assert.deepEqual([epList(t, [2]), epList(t, [2, 3]), epList(t, [1, 2, 3, 4])], ["Jets at Bills, Week 2", "Jets 2 and Jets 3", "Jets 1 to Jets 4"]);
+});
+
 test("a sport's word from its titles: more than half start with it before a number", () => {
   assert.equal(episodeWordFromTitles(["Game 1: Rays at Brewers", "Game 2: Rays at Brewers", null, "Game 3: Brewers at Rays"]), "Game");
   assert.equal(episodeWordFromTitles(["Race 1", "Bahrain Grand Prix", "Saudi Grand Prix"]), null);
@@ -62,4 +80,12 @@ test("a team's game is named by its two teams, never its number (the user, 2026-
   // A game with no name (not linked yet), and a show's episode, keep the word and number.
   assert.equal(epName(w, 11), "Game 11");
   assert.equal(epName(showWords({ episode: "Episode" }), 4, "short"), "Ep 4");
+});
+
+test("an episode's number stays beside its word, and an hour beside its AM or PM, where a sentence is drawn", () => {
+  const say = (t) => unbroken(t).replace(/\u00a0/g, "_");
+  assert.equal(say("Avoid Elimination Streak · before you watch Ep 13"), "Avoid Elimination Streak · before you watch Ep_13");
+  assert.equal(say("By 8 PM tonight, then Week 16 and Eps 4 to 7"), "By 8_PM tonight, then Week_16 and Eps_4 to 7");
+  assert.equal(say("After you reveal Leg 3 · until Sun 11:30 AM"), "After you reveal Leg_3 · until Sun 11:30_AM");
+  assert.equal(say("3 PMs ago: 2 games to join"), "3 PMs ago: 2 games to join", "nothing else is touched");
 });

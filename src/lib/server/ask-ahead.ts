@@ -13,9 +13,10 @@ import { untilQuiet } from "./looks";
 //   - as whom: nobody signs in. The call carries a key made for this pass, known to this process alone and forgotten as it ends, and
 //     auth-helpers.ts answers for the person it names, for a GET only. It never counts as their being here: no last seen, no day opened, no
 //     arrival, no time zone. It does what a look at a game does by itself (settle what's due, a mark that keeps up by itself), as cards-warm.ts does.
-// One line logged. CARDS_WARM=off turns it off with the cards'.
+// One line logged. CARDS_WARM=off turns it off with the cards'. Between releases cards-quiet.ts asks the same for whoever has something its own making
+// couldn't name (a card at a new mark, a new game), those people alone.
 
-const DAYS = 8;
+const DAYS = 14;
 const PEOPLE = 40;
 const MINUTES = 8;
 /** Shows and sports a person's Tonight is made for: those on now or soonest, as Home has them. */
@@ -43,8 +44,14 @@ interface Asked {
   ms: number;
 }
 
-/** The calls (see above), to this server's own door. */
-export async function askAhead(o: { base?: string; days?: number } = {}): Promise<Asked> {
+/** Sports a person's results are made for, as many as they've games on. */
+const SPORTS = 4;
+/** Sheets asked for in one pass, whoever's they are (see sheetsOf). */
+const SHEETS = 6;
+
+/** The calls (see above), to this server's own door. `only`: these people's, however long since they were here. `sheets`: each sport's sheets too, for a
+ *  server that has just started. */
+export async function askAhead(o: { base?: string; days?: number; only?: string[]; sheets?: boolean } = {}): Promise<Asked> {
   const base = o.base ?? `http://127.0.0.1:${process.env.PORT || 3000}`;
   const t0 = Date.now();
   const did: Asked = { people: 0, calls: 0, failed: 0, ms: 0 };
@@ -54,20 +61,24 @@ export async function askAhead(o: { base?: string; days?: number } = {}): Promis
                      (SELECT cm.couch_id FROM couch_members cm JOIN couches c ON c.id = cm.couch_id AND c.deleted_at IS NULL WHERE cm.user_id = s.user_id
                        ORDER BY (SELECT count(*) FROM leagues l WHERE l.couch_id = c.id AND l.deleted_at IS NULL) DESC, c.id LIMIT 1)) AS couch
        FROM user_last_seen s JOIN "user" u ON u.id = s.user_id
-      WHERE s.last_seen_at > now() - make_interval(days => $1)
+      WHERE CASE WHEN $3::text[] IS NULL THEN s.last_seen_at > now() - make_interval(days => $1) ELSE s.user_id = ANY($3::text[]) END
       ORDER BY s.last_seen_at DESC LIMIT $2`,
-    [o.days ?? DAYS, PEOPLE]
+    [o.days ?? DAYS, PEOPLE, o.only ?? null]
   );
   shared.key = randomBytes(32).toString("base64url");
+  const sheets = new Set<string>();
   try {
     for (const p of rows) {
       if (Date.now() - t0 > MINUTES * 60_000) break;
-      const ask = async (parts: string[]): Promise<Map<string, unknown>> => {
+      const read = async (path: string): Promise<unknown> => {
         await untilQuiet();
         did.calls++;
-        const res = await fetch(`${base}/api/screen?${parts.map((x) => `p=${encodeURIComponent(x)}`).join("&")}`, { headers: { [AHEAD_HEADER]: `${shared.key}:${p.id}` } });
-        if (!res.ok) throw new Error(`${res.status}`);
-        const { parts: got } = (await res.json()) as { parts: [string, number, unknown][] };
+        const res = await fetch(`${base}${path}`, { headers: { [AHEAD_HEADER]: `${shared.key}:${p.id}` } });
+        if (!res.ok) throw new Error(`${res.status} from ${path.split("?")[0]}`);
+        return res.json();
+      };
+      const ask = async (parts: string[]): Promise<Map<string, unknown>> => {
+        const { parts: got } = (await read(`/api/screen?${parts.map((x) => `p=${encodeURIComponent(x)}`).join("&")}`)) as { parts: [string, number, unknown][] };
         const bad = got?.find(([, status]) => status >= 500);
         if (bad) throw new Error(`${bad[1]} from ${bad[0].split("?")[0]}`);
         return new Map((got ?? []).map(([path, , body]) => [path, body]));
@@ -77,6 +88,16 @@ export async function askAhead(o: { base?: string; days?: number } = {}): Promis
         const home = `/api/me/home${c ? `?first=${c}` : "?first=1"}`;
         const first = await ask([home, ...(c ? [`/api/couches/${c}/hub`, `/api/couches/${c}/now`] : []), "/api/sports/mine"]);
         await ask([...(c ? [`/api/sports/couch?couch=${c}`] : []), "/api/sports/held", "/api/me/profile", "/api/sports/recordings"]);
+        // Each sport they've games on: its Games tab's results, a part of its cards no other screen makes (19 of them, 3.8 s, for whoever
+        // opened the NFL's first after release 5.12).
+        const mine = first.get("/api/sports/mine");
+        const leagues = leaguesOf(mine).slice(0, SPORTS);
+        for (const l of leagues) await read(`/api/sports/results?league=${encodeURIComponent(l)}`);
+        // And, once a start, its sheets: the first read of one works out what everybody did in every game of its season, and the server keeps it. A card's
+        // making used to; since they come made ahead of a release nothing had, and whoever opened the NFL's Games tab first waited 4 and 6 s (2026-12-24).
+        const fresh = o.sheets ? sheetsOf(mine, leagues).filter((s) => !sheets.has(s)).slice(0, SHEETS - sheets.size) : [];
+        fresh.forEach((s) => sheets.add(s));
+        if (fresh.length) await ask(fresh);
         for (const s of showsOf(first.get(home)).slice(0, SHOWS))
           await ask([`/api/seasons/${s}/space${c ? `?couch=${c}` : ""}`, `/api/seasons/${s}/games?running=1`, `/api/seasons/${s}/episodes${c ? `?couch=${c}` : ""}`]);
         did.people++;
@@ -90,6 +111,21 @@ export async function askAhead(o: { base?: string; days?: number } = {}): Promis
   }
   did.ms = Date.now() - t0;
   return did;
+}
+
+/** The sports their games are on, the one with the most of their seasons first. */
+export function leaguesOf(mine: unknown): string[] {
+  const by = new Map<string, number>();
+  for (const s of (mine as { seasons?: { league?: unknown }[] } | undefined)?.seasons ?? []) if (typeof s.league === "string") by.set(s.league, (by.get(s.league) ?? 0) + 1);
+  return [...by].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([l]) => l);
+}
+
+/** The sheets that hold a week's games in these sports, each as its Games tab asks for it (src/new/sports/week-picks.ts). The same address whoever's asking,
+ *  so one on a couch is asked for once. */
+export function sheetsOf(mine: unknown, leagues: string[]): string[] {
+  type Of = { league?: string; games?: number; seasonId?: string; leagueId?: string; episode?: number };
+  const games = ((mine as { games?: Of[] } | undefined)?.games ?? []).filter((g) => (g.games ?? 0) > 1 && leagues.includes(g.league ?? ""));
+  return [...new Set(games.map((g) => `/api/seasons/${g.seasonId}/answers?league=${g.leagueId}&episode=${g.episode}`))];
 }
 
 /** Their shows with a game going or an episode to come, the soonest episode first. */

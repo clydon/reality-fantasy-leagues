@@ -65,8 +65,11 @@ What was decided:
 - **Acting on it:** opening things is instant. A change sent while the page is still the kept one waits for the server's answer to the page;
   if that answer took away what was tapped (a pick already made on another phone), it isn't sent, and the phone says "That's changed since
   you were last here. Take another look."
-- **Nothing jumps under a thumb:** a tap within 0.35 s of the answer landing, on a control that has just moved in under it, does nothing. Scrolled into a
-  page, what's being read holds its place (Safari doesn't do that itself).
+- **Nothing jumps under a thumb:** a tap within 0.35 s of an answer being drawn, on a control that has just moved in under it, isn't that control's. If a link was there
+  before, that link opens; anything else does nothing. Scrolled into a page, what's being read holds its place (Safari doesn't do that itself).
+  Till 2026-12-23 each tap was held against the page as it was before the **first** answer, and every answer after it made the wait longer, so a link the first one had moved or
+  brought did nothing till a third of a second after the last (BACKLOG 881). It's held now against the page as it was a third of a second before the tap, and one with nothing
+  under it before is let through. `check-early-tap.js`.
 - **The person is told:** a thin line of light along the top while it updates (after 0.4 s, so a quick answer never shows it). When it can't:
   "Couldn't update. This is from Tue 4:41 AM." with Try again.
 - **After a release** (the main session's case): each read kept has a number for its answer's shape, in `src/lib/kept-pages.ts`.
@@ -244,6 +247,101 @@ Release 3's reads were written before steps 3 and 4: they copied game states to 
 - **Less from the database:** a season's results with their pages are kept while no row of theirs has changed (240 KB a look at Survivor 51's record);
   who voted for whom is read by its own fields, not each person's answer whole (207 KB of a finished season's Tonight).
 
+## Step 9: Home's trips, again (2026-12-23, evening; for the release after 5.4)
+
+Live, a first Home with every card there still took 2.4 s: the redesign and the own-pace games had put waits back. `trips.js` (new) runs one read on a
+copy and says its trips to the database in a row, who asked for each, and what it only worked out here. Medians at 16 ms a trip and ten connections, as
+live has (a PC's timer makes each trip about 28):
+
+| Read, the player with 35 games | Trips in a row | Took | After |
+|---|---|---|---|
+| Home's own | 18 to **3 or 4** | 830 ms | **245 ms** |
+| The same after a quiet spell (every connection to open) | the same | 1,010 ms | **340 ms** |
+| Home's whole call, the couch's part in it | 14 to **7** | 700 ms (Home's own already done) | **435 ms** |
+| A show's Games | 11 to **8** | 550 ms | **430 ms** |
+
+- **A question sheet at your own pace was read in full on every look**, five of them, a third of the queries. Its card says its move now, at the seat's
+  own mark (cards.ts `sheetPart`); a sport's week somebody is behind on live is still read in full.
+- **What waits on nothing is asked at once**: who's on the couch, your settings, your cards, beside the check that your couches are right; your marks beside
+  the schedule (it's needed only for a mark worked out again); the couch's feed and accolades beside its games' standings.
+- **Each season's header once a request**, a league's teams and calendar together.
+- **More connections than ten:** 455 ms to 420 at twenty. Not worth the memory on the live machine.
+
+**Live, the first Home after release 5.5** (10:29 PM, every card there): Home's own 1.2 s, the whole call **1.4 s**, where it was 2.4 to 2.6 on 5.4.
+
+**The same answers:** `cards-proof.js --here` (new: no servers, one process) for every person on the copy at every mark, against release 5.4's package: the
+couch's part byte for byte (216), Home but for a field that release added and `plays` below (204), a show's Games against today's read (540).
+
+## Step 10: a page brings what it's for (2026-12-24, branch `lean`; BACKLOG 883)
+
+Every signed-in page fetched all of the app before it could be used: 1.9 MB of script (zipped), 1.5 of it the signed-in layout's, whatever the page was.
+`page-scripts.js` weighs a package's pages:
+
+| Page | Release 5.9 | After |
+|---|---|---|
+| Home | 1,933 KB | **1,450** |
+| A show's tabs | 1,843 KB | **1,570** |
+| A game's page | 1,930 KB | **1,507** |
+| A sport's matchup | 1,858 KB | **1,374** |
+
+- **Five parts come by themselves** (`src/new/later.tsx`): Start a game, a sport's live view, Make a game, a game's settings and a show's watch along. What opens each is a small file every page has
+  (`start-game.tsx`, `live-open.tsx`, `make-sheet.tsx`, `game-settings-page.tsx`, `watch-open.tsx`); what's heavy is behind it.
+- **When** (`ahead.tsx`): once the page's own answers are in and the phone has been quiet two seconds, one at a time, the likeliest first (a show's watch along from Tonight, a sport's live view from a league, Start a game anywhere
+  else). Not at all while the phone is saving data. Opened before then, its sheet is up at once and is itself when its code lands.
+- **It doesn't come** (no signal): "Couldn't load the watch along. Check your connection." with Try again, and the way back; it tries by itself when the signal's back, and Try again says it's trying. Ten seconds on its way: "Still loading.
+  Your connection is slow." (`ui/later-failed.tsx`, one look for all five.) A page left open across a release still finds its parts: deploy.sh keeps the last one's files.
+- **Timed** (`check-later.js`, its package beside 5.9's, turn about, a phone four times slower and 60 ms off, medians of four or five). Something to tap at: Home 6.8 s to 5.8, a game 7.1 to 6.2, Games 8.1 to 7.7, Tonight 9.6 to 9.3.
+  A part tapped once the page has settled is itself as soon as it was, with nothing fetched: Start a game 2.06 s to 2.03, a watch along 1.53 to 1.49, a sport's live view 0.36 to 0.39, Make a game 0.02 to 0.02, a game's settings 0.91 to 1.08.
+  Tapped the instant the page can be it's up to half a second later (Start a game 2.1 to 2.5), and level counted from asking for the page, or sooner; the watch along (10.6 to 11.0) and the live view (5.9 to 6.1) a little later.
+- **Every kind of button on eleven pages opens what it did** (`check-doors-open.js`: it taps them all on two packages and lays the two lists side by side).
+- **To hold to:** nothing every page has may import from `show/watch-along`, `sports/live-view`, `sports/make-game`, `gallery-bold/bold-sheet`, `backstage/game-settings` or `screens/show-space`, or the weight is back. `page-scripts.js` on two packages says so.
+- **Home had a show's screens in it** for the sake of what reads a show. That has a file of its own now (`show/use-show.ts`), and one show's page is fetched ahead from Home as one game's was.
+- **What decides it isn't the sheets' own size** but what only they bring: the couch's, trivia, bingo and polls are used by Home as well, so taking them off the layout saves nothing. The next to look at: the rulebook's
+  schema and the rules' words (`game-spec/schema.js`, `describe.js`: 310 KB before zipping) on every page.
+
+## Step 11: nobody's first Home pays for what moved while nobody was on (2026-12-24, branch `quiet-cards`; BACKLOG 742)
+
+The user's Home at 10:30 AM, 55 minutes after release 5.12, took about 10 s: 5 of its 35 cards to make and 7 of the couch's 41, "its season moved". The hourly job had put them
+out 16 minutes before (a line on a game to come), after the library's import had put out others. A card is about 0.5 s of the live server, and whoever looked first paid.
+
+- **The server makes them itself, once it's quiet** (`src/lib/server/cards-quiet.ts`; when, `cards-warm-start.ts` `passDue`). Half a minute after anything that could have moved one: a look, a
+  write, an import, the hourly job's knock (`POST /api/moved`, its last step). Or as the next card's own moment comes. One card at a time after two quiet seconds each, giving way to anybody
+  who's on, for whoever's been here in two weeks. What no kept card names (a mark that moved, a new game) is found by asking for that person's first screens, as after a release.
+- **Bounded:** a pass begins nothing after four minutes, and they have three minutes' work an hour between them, so on the busiest night about a twentieth of the core. Between passes it looks at a
+  clock in memory and asks the database nothing. The look at what's due is one read of versions (3 ms, 4 KB).
+- **By age too:** a mark lapses after six hours whatever happens, so a night with nobody on lapsed all of them. They're made again in their last hour.
+- **A sport's results join the first looks made ahead** (`ask-ahead.ts`), so in the step beside a release too: 19 cards had "no such part" for whoever opened the NFL's Games tab first.
+- **While a game's on** (`cards.ts` `liveFor`): a card was never kept while any game of its season was being played, so on a Thursday night every opening of the NFL's Games tab made last week's picks and all the weeks before
+  again (4 to 6 s live). One whose own games are all over is kept now, but for a game scored by its players' stats. `cards-ended-live.js` (new): 72 such cards, the same with the live feed and without. Nor does its season's next
+  kickoff lapse it any more (111 of the couch's football cards did, each time): `cards-at-rest.js`, 330 cards made as of now and 1, 3 and 6.5 days on, all the same.
+- **What moves nothing now** (0514): a show's pictures, a season's name and pictures, and a season added to a show that has two or more. 0482 moved every other season of the show for each.
+- `CARDS_QUIET=off` turns it off. The log, a line a pass: `[cards] in the quiet: 5 its season moved; 5 cards made (5 kept), 2 marks, 0 calls for 0 people, in 4.1 s`.
+
+**The first sports screen after a release** (the same day, for 5.20). Whoever opened the NFL's Games tab first after a restart waited 4 and 6 s: the week's Pick'em is graded on the season's
+games, and the first reading of one works out what everybody did in each of them (2.4 and 2.7 s live), with whatever else was asked for behind it. Making cards used to do it; since they come made
+ahead of a release, nothing had. So once a start, after a sport's results, the server asks itself for its sheets too (`ask-ahead.ts` `sheetsOf`): one for a couch, six at most.
+- On a copy of production, cards on: what the tab asks for takes 220 to 246 ms with it all in memory, 338 to 403 in a process that has just started, 194 to 307 with the sheets asked for ahead. Live
+  the difference is seconds: the server's slower, and it's also the first time that code runs there. Reading only the season's rows ahead changed nothing.
+- **Memory:** what the first person's opening keeps, only sooner. 6 MB for the couch's NFL season so far, 14 to 23 for a whole one (`time-sport-reads.js --memory`); a second sheet on it adds nothing.
+
+**Naming a sport's games** (`sports/game-names.ts`) made a date formatter again for each of some 290 games, 36 of the 80 to 110 ms a matchup's couch cost here each time it was asked for, every half
+minute somebody has one open. It's made once now.
+
+`cards-quiet.js` (new) does each thing that puts cards out on a copy of production, 142 cards for three people: after a pass nobody has a card to make, and everybody's told the same.
+
+**A tap that waited** (the same day). The first tap on Call it took 2.3 s live, and the couch's calls 2.4 to 3.1:
+
+| On a copy of production, 16 ms a trip | Trips in a row | Took here |
+|---|---|---|
+| A call's first tap (it starts the couch's game on that matchup) | 110 to **42** | 3.5 s to **1.5** |
+| The couch's calls in a league | 5, but 14 MB: each game's state once for each game of its season | 0.53 s to **0.19** |
+
+- **A week's first pick** (it makes the week's sheet; 4.4 s live) is the same start: 55 trips in a row now.
+- **A write shares its reads now**, as a look does (`request-once.ts`): starting a game asked for its season five times over. As soon as it has written it says so (`wrote`), and what's asked from there is read again.
+- **What a new game takes from its season is read while the start is still being checked** (`new-game.ts` `readSeason`), so the game's own lock takes 19 trips and not 31. Every start is quicker by it, a show's too.
+- **The same games, the same calls:** `starts-same.js` (new) starts 342 games by the old code and the new, every kind on four shows and the NFL, and lays them side by side: the same but for whom two secret Traitors were dealt to, which is chance.
+  `calls-evening.js` (new) plays an evening of a real game on a made-up couch, five people, one of them behind on a clock of his own: 48 answers, the same from both.
+
 ## With release 3: what was proven (2026-12-22, on the merged code)
 
 | Check | What it says |
@@ -263,7 +361,10 @@ make a game in this database, as before); blind.js --bots, Survivor 49: 163 of 1
 kept results, the votes' own fields), which the answers and the writes cover; the season rehearsal (nothing here scores or settles differently); real phones; Continue with Google; the live server's own times until it's
 there; the four commits release 3 gained after d0aaaad59 (a fix that changes only what it says, and release 2.2's sports fixes), which aren't merged here.
 
-## The first look after a release: what it would take (2026-12-22, not built)
+## The first look after a release: what it would take (2026-12-22; the last of these built 2026-12-24)
+
+**Built, two days later:** the new release makes the cards before it takes over (BACKLOG 890; DEPLOY.md, step 3; `ahead-release.sh` runs it both ways here). Both costs
+below were met: it has only what the live one leaves of the core (0.7 to 1.3 s a Home meanwhile), and it can't write, so a release that's rolled back has written nothing.
 
 Every card is made again after a release that changes any of the 465 files a card is made with. The last four changed 34, 85, 21 and 30 of them.
 

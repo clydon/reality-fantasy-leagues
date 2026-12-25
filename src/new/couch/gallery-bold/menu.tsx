@@ -496,6 +496,12 @@ function usePeople(input: Input, sport: SportView | null) {
   }, [sport, roster.data, stats.data]);
 }
 
+/** Nobody's been announced yet (docs/design-round/coming-season.md): a team waits to be drafted, and the menu says so. */
+function useNobody(input: Input, sport: SportView | null): boolean {
+  const stats = useSeasonStats(input.seasonId, input.couch.id, null, !sport);
+  return !sport && !input.aired && !!stats.data && !stats.data.cast.length;
+}
+
 export interface ThisGame {
   league: string;
   games: MatchGame[];
@@ -563,6 +569,7 @@ export function MenuBody(p: MenuProps) {
   const chip = chips.some((c) => c.id === p.chip) ? p.chip : chips[0]?.id ?? "now";
   const list = chip === "saved" ? [] : Menu.chipBases(chip, opts);
   const people = usePeople(input, sport);
+  const nobody = useNobody(input, sport);
   // B5b: How it plays for a list of squares, built when a mark or a hold opens it (each game checked then, not on every render).
   const group = chips.find((c) => c.id === chip)?.name ?? "";
   const howFor = (bs: Base[], i: number) => {
@@ -636,6 +643,11 @@ export function MenuBody(p: MenuProps) {
             <h3 id={`gallery-group-${g.id}`} className="mb-2.5 type-kicker text-muted-foreground">
               {g.name}
             </h3>
+            {g.id === "team" && nobody && (
+              <p data-gallery-later className="-mt-1.5 mb-2.5 text-detail text-muted-foreground">
+                Start it now, draft once they&rsquo;re announced
+              </p>
+            )}
             <div className="grid grid-cols-2 gap-2.5">
               {g.bases.map((b, i) => {
                 const t = tileOf(b);

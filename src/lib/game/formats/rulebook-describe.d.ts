@@ -18,6 +18,10 @@ export interface PointItem {
   league: boolean;
   /** With `league`: our AI looks it up each episode, the league's word over it (own-looks.ts). */
   ai?: true;
+  /** Recaps often leave it out (the rulebook's reliability, patchy). */
+  rare?: true;
+  /** Only the season's last episode has it (a finalist, the winner, a jury's vote). */
+  end?: true;
 }
 export interface PointGroup {
   id: string;
@@ -31,9 +35,13 @@ export interface RulebookUpdate {
   kind: "start" | "end" | "fix" | "showChanged";
   title?: string;
   detail?: string;
+  /** What it means for the game the page is about, once it's told. */
+  note?: string;
 }
 
 export interface PointsOpts {
+  /** Each moment by the rulebook's own name, as every screen a person reads says it (moment-names.ts). */
+  names?: boolean;
   /** The format data the league or season plays by: its catalog and points. */
   compiled?: FormatData;
   aliases?: RulebookAliases;
@@ -84,10 +92,8 @@ export interface HowItWorks {
   waysOut: { label: string; out: { id: string; name: string; means: string }[]; finish: { id: string; name: string; means: string }[]; end: string | null } | null;
   twists: { label: string; items: { id: string; name: string; type: string; typeLabel: string; line: string }[] } | null;
   points: { label: string | null; aside: string; noPoints: boolean; groups: PointGroup[] };
-  updates: {
-    shown: { episode: number; kind: string; title: string; detail: string; tag: string | null }[];
-    hidden: { count: number; from: number; title: string; detail: string } | null;
-  };
+  /** What changed, as far as the reader's seen: one from a later episode isn't here, and nothing says there is one. */
+  updates: { shown: { episode: number; kind: RulebookUpdate["kind"]; title: string; detail: string; note?: string; tag: string | null }[] };
   lineage: string | null;
   results: string;
   games: { key: string; name: string }[];

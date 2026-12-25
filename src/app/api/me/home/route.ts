@@ -26,8 +26,15 @@ import { stopwatch } from "@/lib/server/timing";
 import { cardsMode, differences, fallBack, shadowNow } from "@/lib/server/cards";
 import * as Cards from "@/lib/server/home-cards";
 import { seasonMarks } from "@/lib/server/marks";
+import { ASK_COLUMNS } from "@/lib/server/watch-ask";
 import { sportsFor, sportsTape } from "@/lib/server/sports";
 import { firstSport } from "@/lib/server/sports/first";
+import { seasonTail } from "@/lib/game/season-name.js";
+import { ownOf, ownSwitches } from "@/lib/server/sports/score-switch";
+import { onNewHome } from "@/lib/hub/whose";
+import { isTurnPicks } from "@/lib/sports/play-name";
+import { picksIn } from "@/lib/server/sports/picks-in";
+import { leagueOf } from "@/new/couch/where";
 
 // The new design's home (docs/PLAN-new-design.md step 0b; the hub, step 8): your couches with their people and
 // games, the shows you follow or play with where you are in each and what's on next (and who's set for it, step 1),
@@ -48,7 +55,7 @@ import { firstSport } from "@/lib/server/sports/first";
 //
 // Channels' first visit (docs/PLAN-hub.md): `?first=<the phone's couch, or 1>` from a phone on Channels that has none of its sport yet, and the
 // answer carries `first` (sports/first.ts: my teams and their leagues' days as they're kept, never a score), read beside the steps below so it
-// adds no wait. Someone with nothing of theirs a sport, or on today's Home, is answered as ever.
+// adds no wait. Someone with nothing of theirs a sport, or on the older Home, is answered as ever.
 //
 // Cards (docs/PLAN-settle-once.md step 3): with CARDS_HOME=on your games' moves, progress and results due are read from cards
 // (home-cards.ts) instead of from every game read in full; =shadow serves today's read and, one read in twenty (CARDS_SHADOW_EVERY), makes
@@ -62,24 +69,26 @@ export const GET = apiRoute(async (req) => {
   const sw = stopwatch("home");
   const session = await requireAuthSession(req);
   sw.mark("auth");
-  // BACKLOG 343: each await below is a round trip to the database on production; what doesn't wait on another goes side by side.
-  await Promise.all([isImpersonating(session) ? null : keepTimeZone(session.user.id, new URL(req.url).searchParams.get("tz")), healCouches(session.user.id)]);
+  // BACKLOG 343: each await below is a round trip to the database on production; what doesn't wait on another goes side by side. These two
+  // go beside the read's first step, which waits for them before it uses what they could change.
+  const written = Promise.all([healCouches(session.user.id), isImpersonating(session) ? null : keepTimeZone(session.user.id, new URL(req.url).searchParams.get("tz"))]).then(([healed]) => healed);
+  written.catch(() => {}); // awaited in home()
   const flag = await cardsMode("CARDS_HOME");
   if (flag === "on") {
-    const got = await home(req, session, sw, true).catch(fallBack("[cards] home fell back to today's read:"));
+    const got = await home(req, session, sw, true, written).catch(fallBack("[cards] home fell back to today's read:"));
     if (got) return got.res;
     // Today's read on a stopwatch of its own: the failed read's marks are on `sw`, so its `home` line would have every step twice.
-    return (await home(req, session, stopwatch("home"), false)).res;
+    return (await home(req, session, stopwatch("home"), false, written)).res;
   } else if (flag === "shadow" && !isImpersonating(session) && shadowNow()) {
     // Cards first: a miss settles what's due in a game (as a look at a game does today, and as `on` will), and today's read then sees the
     // same games, so a settle never shows as a difference.
-    const viaCards = await home(req, session, null, true).catch(fallBack("[cards] home's shadow failed:"));
+    const viaCards = await home(req, session, null, true, written).catch(fallBack("[cards] home's shadow failed:"));
     // Today's read on a stopwatch of its own: on the request's, its first step would hold the whole cards read before it.
-    const today = await home(req, session, stopwatch("home"), false);
+    const today = await home(req, session, stopwatch("home"), false, written);
     if (viaCards) for (const d of differences(today.body, viaCards.body, viaCards.where)) console.warn(`[cards] differs home ${d}`);
     return today.res;
   }
-  return (await home(req, session, sw, false)).res;
+  return (await home(req, session, sw, false, written)).res;
 });
 
 /** Home's answer, today's way or through cards (`viaCards`); `body` for the shadow to compare and `where` for its log. What GET writes
@@ -89,67 +98,87 @@ export const GET = apiRoute(async (req) => {
  *  or a twist come due (air-times.ts), and both work out marks through seenThrough, which moves a follow that keeps up by itself
  *  (advanceAuto). Through cards, an admin looking as someone settles no game and keeps no card or mark (Reading), but the stamps and
  *  advanceAuto still write, as today's read does for them (BACKLOG 505). */
-async function home(req: Request, session: Awaited<ReturnType<typeof requireAuthSession>>, timing: ReturnType<typeof stopwatch> | null, viaCards: boolean) {
+async function home(req: Request, session: Awaited<ReturnType<typeof requireAuthSession>>, timing: ReturnType<typeof stopwatch> | null, viaCards: boolean, written: Promise<boolean>) {
   const sw = timing ?? stopwatch("home-shadow", Infinity);
   const user = session.user;
-  // Through cards: your games' cards in one read (home-cards.ts), in place of their states; asked first, since nothing below says which.
-  const viaRead = viaCards ? Cards.readHome(user.id, { readOnly: isImpersonating(session) }) : null;
-  viaRead?.catch(() => {}); // awaited below; a failure surfaces there
-  const { rows: couchRows } = await pool.query(
-    "SELECT c.id, c.name, cm.role FROM couch_members cm JOIN couches c ON c.id = cm.couch_id WHERE cm.user_id = $1 AND c.deleted_at IS NULL ORDER BY c.name, c.id",
-    [user.id]
-  );
-  const couchIds = couchRows.map((c) => c.id as string);
-  sw.mark("couches");
-  const [members, couchGamesAll, myGamesAll, face, notes, fan] = await Promise.all([
-    couchMembers(couchIds),
-    games(user.id, { couchIds }),
-    games(user.id, { mine: true }),
+  // What waits on nothing, all asked at once. Your couches, and through cards your games' cards in one read (home-cards.ts), in place of
+  // their states: both asked again in the rare case a couch of yours was just put right (healCouches).
+  const asCards = () => {
+    const read = viaCards ? Cards.readHome(user.id, { readOnly: isImpersonating(session) }) : null;
+    read?.catch(() => {}); // awaited below; a failure surfaces there
+    return read;
+  };
+  const myCouches = async () =>
+    (await pool.query("SELECT c.id, c.name, cm.role FROM couch_members cm JOIN couches c ON c.id = cm.couch_id WHERE cm.user_id = $1 AND c.deleted_at IS NULL ORDER BY c.name, c.id", [user.id])).rows;
+  let viaRead = asCards();
+  let couchesRead = myCouches();
+  couchesRead.catch(() => {}); // awaited below
+  const about = Promise.all([
     // Your own face (step 15 part 1): your colour and picture, for your avatar wherever it shows; and your theme (part 4). And
     // whether you've seen the first-time tour (docs/PLAN-first-time-tour.md, 0158). And whether you share Where I am (0137), so
     // your own person sheet says what the couch really sees of you (couch/person-sheet.tsx).
     pool.query(
-      `SELECT s.colour, s.face, s.tour_seen_at IS NOT NULL AS tour_seen, COALESCE(s.share_where, true) AS share_where, s.hub_couch, s.hub, s.champ_closed, COALESCE(s.hide_sports_scores, true) AS holds,
-              (EXTRACT(EPOCH FROM p.updated_at) * 1000)::bigint AS picture, (SELECT count(*) FROM user_hidden_again h WHERE h.user_id = u.id)::int AS hidden
+      `SELECT s.colour, s.face, s.tour_seen_at IS NOT NULL AS tour_seen, COALESCE(s.share_where, true) AS share_where, s.hub_couch, s.hub, s.champ_closed, COALESCE(s.hide_sports_scores, true) AS holds, ${ownSwitches("u.id")} AS own_scores,
+              (EXTRACT(EPOCH FROM p.updated_at) * 1000)::bigint AS picture, (SELECT count(*) FROM user_hidden_again h WHERE h.user_id = u.id)::int AS hidden,
+              ${ASK_COLUMNS}
          FROM "user" u LEFT JOIN user_settings s ON s.user_id = u.id LEFT JOIN user_pictures p ON p.user_id = u.id WHERE u.id = $1`,
       [user.id]
     ),
     unreadNotes(user.id),
-    // Whether you follow a team or a league (`sports`, below).
+    // The leagues you follow, or follow a team in (`sports`, below).
     pool
-      .query("SELECT (EXISTS (SELECT 1 FROM team_follows WHERE user_id = $1) OR EXISTS (SELECT 1 FROM league_follows WHERE user_id = $1)) AS fan", [user.id])
-      .then((r) => r.rows[0]?.fan === true)
+      .query("SELECT league FROM league_follows WHERE user_id = $1 UNION SELECT league FROM team_follows WHERE user_id = $1", [user.id])
+      .then((r) => new Set(r.rows.map((x) => x.league as string)))
       // Unknown: the hub asks its sports reads, as it always did.
-      .catch(() => true),
+      .catch(() => null),
+    hiddenFor(user.id),
   ]);
+  about.catch(() => {}); // awaited below
+  if (await written) {
+    viaRead = asCards();
+    couchesRead = myCouches();
+  }
+  const couchRows = await couchesRead;
+  const couchIds = couchRows.map((c) => c.id as string);
+  sw.mark("couches");
+  // Who's on them, and what they and you follow, beside your games.
+  const membersRead = couchMembers(couchIds);
+  const followsRead = membersRead.then((on) => {
+    const people = [user.id, ...[...on.values()].flat().map((m) => m.userId)];
+    const others = people.filter((id) => id !== user.id);
+    return Promise.all([
+      followsOf(user.id, people),
+      others.length
+        ? pool.query<{ user_id: string; at: Date }>("SELECT user_id, last_seen_at AS at FROM user_last_seen WHERE user_id = ANY($1::text[])", [others]).catch(() => ({ rows: [] as { user_id: string; at: Date }[] }))
+        : { rows: [] as { user_id: string; at: Date }[] },
+    ]);
+  });
+  followsRead.catch(() => {}); // awaited below
+  const [members, couchGamesAll, myGamesAll, [face, notes, leagues, guideHidden]] = await Promise.all([membersRead, games(user.id, { couchIds }), games(user.id, { mine: true }), about]);
+  const fan = !leagues || leagues.size > 0;
   // A call (BACKLOG 308) is a moment of a game's watch along, not a game: never one of your shows' games or moves, nor a show of
   // yours because of it (docs/design-round/call-elsewhere-journey.md).
   const callIds = new Set([...couchGamesAll, ...myGamesAll].filter((g) => g.liveCall).map((g) => g.leagueId));
   const couchGames = couchGamesAll.filter((g) => !g.liveCall);
   const myGames = myGamesAll.filter((g) => !g.liveCall);
+  // The week's picks, yours and your couches' in a league of yours: how many you've made, and who else has (sports/picks-in.ts).
+  const picksRead = picksIn(user.id, [...myGames, ...couchGames].filter((g) => !g.archived && isTurnPicks(g)), new Set(myGames.map((g) => g.leagueId)), leagues).catch((e) => (console.error("[home] picks:", e), []));
   const query = new URL(req.url).searchParams;
   const asked = query.get("first");
   const first =
-    asked && face.rows[0]?.hub === "channels" && (fan || myGames.some((g) => g.on && !g.archived)) && sportsFor(req) === (sportsTape() ?? undefined)
+    asked && onNewHome(face.rows[0]?.hub) && (fan || myGames.some((g) => g.on && !g.archived && !isTurnPicks(g))) && sportsFor(req) === (sportsTape() ?? undefined)
       ? sw.time("first", firstSport({
           userId: user.id,
           // The couch the phone will open on (data.ts useCurrentCouch).
           couchId: [face.rows[0].hub_couch, asked].find((id) => couchIds.includes(id)) ?? busiest(couchIds, (id) => [couchGames.filter((g) => g.couchId === id).length, members.get(id)?.length ?? 0]),
           tz: ((tz) => (isTimeZone(tz) ? tz : null))(query.get("tz")),
           games: myGames,
-          holds: face.rows[0].holds !== false,
+          scores: { hides: face.rows[0].holds !== false, own: ownOf(face.rows[0].own_scores) },
           // Without it the page asks for itself, as it did.
         })).catch((e) => void console.error("[home] first:", e))
       : null;
-  const people = [user.id, ...[...members.values()].flat().map((m) => m.userId)];
-  const others = people.filter((id) => id !== user.id);
   sw.mark("games");
-  const [follows, lastSeen] = await Promise.all([
-    followsOf(user.id, people),
-    others.length
-      ? pool.query<{ user_id: string; at: Date }>("SELECT user_id, last_seen_at AS at FROM user_last_seen WHERE user_id = ANY($1::text[])", [others]).catch(() => ({ rows: [] as { user_id: string; at: Date }[] }))
-      : { rows: [] as { user_id: string; at: Date }[] },
-  ]);
+  const [follows, lastSeen] = await followsRead;
   const open = (userId: string) => follows.filter((f) => f.userId === userId && f.following && !f.private);
   const watching = (userId: string) => open(userId).map((f) => f.seasonId);
   // How far each is in what they watch openly (Where I am: followsOf has left out anyone who doesn't share it).
@@ -157,6 +186,8 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
   // When each last moved on in it (0497), this last week's: Channels' "Riley just watched" (docs/PLAN-hub.md).
   const weekAgo = Date.now() - 7 * 86_400_000;
   const moved = (userId: string) => Object.fromEntries(open(userId).flatMap((f) => (f.movedAt && f.movedAt.getTime() > weekAgo ? [[f.seasonId, f.movedAt.toISOString()]] : [])));
+  // What each took up this last week, and when: said below Home's first screen.
+  const began = (userId: string) => Object.fromEntries(open(userId).flatMap((f) => (f.startedAt.getTime() > weekAgo ? [[f.seasonId, f.startedAt.toISOString()]] : [])));
   // Away (the design round's step 7, the user's Joanna: "she hasn't recorded a watched episode, but she also hasn't logged in since
   // the new one aired, maybe she's up to date, who knows"): the shows someone shares where they're behind the latest aired episode
   // and haven't been on the app since it aired. Only that list leaves the server, never when anyone was last on.
@@ -185,21 +216,30 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
     (id) => !seasonIds.includes(id)
   );
   sw.mark("follows");
-  const [headers, schedules, moves, guideHidden] = await Promise.all([
-    seasonHeaders([...seasonIds, ...couchSeasonIds, ...theirs]),
-    seasonSchedules([...seasonIds, ...theirs]),
-    viaRead ? viaRead.then(Cards.movesOf) : dueMoves(user.id),
-    hiddenFor(user.id),
-  ]);
+  const schedulesRead = seasonSchedules([...seasonIds, ...theirs]);
+  schedulesRead.catch(() => {}); // awaited below
   // Where you are on each show (two round trips a show), started now beside what follows, awaited where the shows are made. Through
   // cards, kept marks (marks.ts), once the cards are read: a miss settles its game (keepSportPace moves a seat's mark and its follow),
   // and a mark worked out before that settle would be kept for the request (guard.ts once), leaving results due and the sheets one mark
   // behind the cards beside them.
-  const shown = seasonIds.filter((id) => headers.has(id));
   const seenOnRead = viaRead
-    ? viaRead.then(() => seasonMarks(user.id, shown, schedules, { readOnly: isImpersonating(session) })).then((m) => shown.map((id) => [id, m.get(id)!] as const))
-    : Promise.all(shown.map(async (id) => [id, await seenThrough(user.id, id)] as const));
+    ? viaRead.then(() => seasonMarks(user.id, seasonIds, schedulesRead, { readOnly: isImpersonating(session) })).then((m) => seasonIds.map((id) => [id, m.get(id)!] as const))
+    : Promise.all(seasonIds.map(async (id) => [id, await seenThrough(user.id, id)] as const));
   seenOnRead.catch(() => {}); // awaited below; a failure surfaces there
+  // A Prediction Sheet's questions (step A4 part 2 of docs/PLAN-start-a-game-gpt.md) aren't in a game's state. Through cards they're begun as
+  // soon as the cards are there: a sheet its card can't say is read in full, the longest of what's below.
+  const sheetsVia = viaRead?.then((via) => Cards.sheetMovesOf(via, user, myGames, seenOnRead, undefined, { readOnly: isImpersonating(session) }));
+  sheetsVia?.catch(() => {}); // awaited below
+  // What you've said of each show (its nudge, how it keeps up, an early look), and your seats (through cards, each card knows its own).
+  const saidRead = Promise.all([
+    pool.query(
+      "SELECT season_id, early_seen, nudge_off_at IS NOT NULL AS nudge_off, keep_up, not_yet FROM show_follows WHERE user_id = $1 AND (early_seen IS NOT NULL OR nudge_off_at IS NOT NULL OR keep_up <> 'off')",
+      [user.id]
+    ),
+    viaCards ? { rows: [] } : pool.query("SELECT league_id, player_id FROM league_memberships WHERE user_id = $1", [user.id]),
+  ]);
+  saidRead.catch(() => {}); // awaited below
+  const [headers, schedules, moves] = await Promise.all([seasonHeaders([...seasonIds, ...couchSeasonIds, ...theirs]), schedulesRead, viaRead ? viaRead.then(Cards.movesOf) : dueMoves(user.id)]);
   // Your games' states, read after dueMoves read them so each costs a hash (league-states.ts): which games the moves below are
   // for is in each one's pieces (step R1 part 2 of docs/PLAN-start-a-game-gpt.md), and what its results ask of you further down.
   sw.mark("headers+moves");
@@ -208,22 +248,16 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
   sw.mark("states");
   // The couches' planned nights (step 11 part 3), with what's been read already; and Weekly Calls' moves (step 12 part 2), whose
   // calls aren't in a league's state for actionItems to see.
-  // A Prediction Sheet's questions (step A4 part 2 of docs/PLAN-start-a-game-gpt.md) aren't in its state either.
   // Who's set this week in your games with a weekly move (progressOf), read after the moves so each state costs a hash, beside them.
-  const [plans, callMoves, sheetMoves, progress, early, seats, keeping] = await Promise.all([
+  const [plans, callMoves, sheetMoves, progress, [said, seats]] = await Promise.all([
     sw.time("plans", plansFor(user.id, couchIds, new Date(), { members, schedules, headers })),
     sw.time("callMoves", via ? Cards.callMovesOf(via, user.id, myGames) : weeklyCallMoves(user.id, myGames, states)),
     sw.time(
       "sheetMoves",
-      via ? Cards.sheetMovesOf(via, user, myGames, seenOnRead, undefined, { readOnly: isImpersonating(session) }) : stillAsking(user.id, myGames, states, seenOnRead).then((asking) => questionMoves(user, asking, states))
+      sheetsVia ?? stillAsking(user.id, myGames, states, seenOnRead).then((asking) => questionMoves(user, asking, states))
     ),
     sw.time("progress", via ? Promise.resolve(Cards.progressOf(via, user.id, myGames)) : progressOf(user, myGames)),
-    pool.query(
-      "SELECT season_id, early_seen, nudge_off_at IS NOT NULL AS nudge_off FROM show_follows WHERE user_id = $1 AND (early_seen IS NOT NULL OR nudge_off_at IS NOT NULL)",
-      [user.id]
-    ),
-    pool.query("SELECT league_id, player_id FROM league_memberships WHERE user_id = $1", [user.id]),
-    pool.query("SELECT season_id, keep_up, not_yet FROM show_follows WHERE user_id = $1 AND keep_up <> 'off'", [user.id]),
+    saidRead,
   ]);
   // Whoever runs a game's own move (docs/design-round/draft-start-spec.md): a draft with no time set that waits for them to start
   // it (action-items.js runnerItems). The classic bar's control room says it its own way, so it's added here, not in dueMoves.
@@ -237,7 +271,7 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
   }
   sw.mark("moves+progress");
   const KEEP_OFF = { keepUp: "off" as KeepUp, notYet: null };
-  const keepUp = new Map(keeping.rows.map((r) => [r.season_id as string, { keepUp: r.keep_up as KeepUp, notYet: r.not_yet as number | null }]));
+  const keepUp = new Map(said.rows.filter((r) => r.keep_up !== "off").map((r) => [r.season_id as string, { keepUp: r.keep_up as KeepUp, notYet: r.not_yet as number | null }]));
   // A game you're catching up in (step 9) reveals from its own strip, not the hub's "Results are in".
   const seatIn = new Map(seats.rows.map((r) => [r.league_id as string, r.player_id as string | null]));
   const live = (g: Game) => {
@@ -245,8 +279,8 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
     const st = states.get(g.leagueId);
     return !!st && !StateLogic.GhostLogic.isCatchingUp(st, seatIn.get(g.leagueId) ?? null);
   };
-  const earlySeen = new Map(early.rows.filter((r) => r.early_seen != null).map((r) => [r.season_id as string, r.early_seen as number]));
-  const nudged = new Set(early.rows.filter((r) => r.nudge_off).map((r) => r.season_id as string));
+  const earlySeen = new Map(said.rows.filter((r) => r.early_seen != null).map((r) => [r.season_id as string, r.early_seen as number]));
+  const nudged = new Set(said.rows.filter((r) => r.nudge_off).map((r) => r.season_id as string));
   const now = new Date();
   const seenOn = new Map(await seenOnRead);
   /** When a season's latest aired episode came out. */
@@ -260,6 +294,10 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
     const header = headers.get(id);
     if (!header) continue;
     const follow = mine.find((f) => f.seasonId === id);
+    // A winner or two tapped in a league you don't follow (Christmas's: sports/week-picks.ts) isn't a sport of yours: Home stays as it was, till there's
+    // something of a week begun on left to do. Your games on Games has them (play/your-row.tsx).
+    const here = myGames.filter((g) => g.seasonId === id);
+    if (header.show.kind === "sport" && leagues && !leagues.has(header.sportsLeague ?? "") && !follow?.following && here.every((g) => isTurnPicks(g) && !sheetMoves.some((m) => m.leagueId === g.leagueId))) continue;
     const seen = seenOn.get(id)!;
     // Off on a season you play: where you are moves with your games' reveals.
     const keeps = myGames.some((g) => g.seasonId === id) ? KEEP_OFF : (keepUp.get(id) ?? KEEP_OFF);
@@ -313,12 +351,14 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
       shareWhere: face.rows[0]?.share_where !== false,
       // Which couch the hub shows, for your account (settings Round 2, C25): a new phone opens on it.
       hubCouch: (face.rows[0]?.hub_couch as string | null) ?? null,
-      // Which hub is yours (0497): "channels", or null for today's Home.
+      // Which Home they've asked for (lib/hub/whose.ts).
       hub: (face.rows[0]?.hub as string | null) ?? null,
       // Home's champion plates you closed (0484), by season: closed on every device.
       champClosed: (face.rows[0]?.champ_closed as string[] | null) ?? [],
       // How many times something you'd been shown was hidden again (0493): the phone forgets the pages it kept when it moves.
       hidden: Number(face.rows[0]?.hidden ?? 0),
+      // Somebody on a couch asked what they watch, and it isn't answered yet: who (watch-ask.ts). Theirs alone to be told: not an admin looking as them.
+      ...(face.rows[0]?.asked_by == null || isImpersonating(session) ? {} : { watchAsk: face.rows[0].asked_by as string }),
     },
     couches: couchRows.map((c) => ({
       id: c.id,
@@ -336,13 +376,15 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
         at: at(m.userId),
         away: away(m.userId),
         moved: moved(m.userId),
+        began: began(m.userId),
       })),
       games: couchGames.filter((g) => g.couchId === c.id).map((g) => gameOut(g)),
       seasons: [...new Set(couchGames.filter((g) => g.couchId === c.id && g.seasonId).map((g) => g.seasonId as string))]
         .map((id) => headers.get(id))
         .filter((h) => !!h)
         .sort((a, b) => (b.premiereDate ?? "").localeCompare(a.premiereDate ?? ""))
-        .map((h) => ({ seasonId: h.seasonId, label: `${h.show.name.replace(/^The /, "")}${h.seasonNumber ? ` ${h.seasonNumber}` : ""}`, status: h.status })),
+        // (A sport's with its league, one row on the couch's sheet however many teams' seasons its games are on: couch/where.ts playedRows.)
+        .map((h) => ({ seasonId: h.seasonId, label: `${h.show.name.replace(/^The /, "")}${seasonTail(h)}`, status: h.status, ...((league) => (league ? { league } : {}))(leagueOf(h)) })),
     })),
     shows,
     // The couches' shows you don't follow (step 10's The couch is watching): who watches each is in the couch's members.
@@ -366,11 +408,14 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
     guideHidden,
     // Your couches' planned nights still to come (step 11 part 3): the guide, a show's Tonight.
     plans,
+    // The couches where there's somebody who's never been asked what they watch; none while that's off.
+    ...(face.rows[0]?.askable?.length ? { askable: face.rows[0].askable as string[] } : {}),
     // The bell (step 15 part 2): how many notices are new since you last looked.
     notes: { unread: notes },
     // Whether anything of yours is a sport (a team or league you follow, a sport's season among your shows): false, and the hub asks
     // none of its sports reads (the scores strip's, the league cards', the spoiler shield's: BACKLOG 475, "only use calls we need").
     sports: fan || shows.some((s) => s.show.kind === "sport"),
+    ...((picks) => (picks.length ? { picks } : {}))(await picksRead),
     ...(sport ? { first: sport } : {}),
   };
   const res = NextResponse.json(body);

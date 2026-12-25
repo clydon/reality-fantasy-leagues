@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronRight, Copy, Crown, KeyRound, LogOut, PenLine, Plus, RefreshCw, Repeat, Share2, UserPlus } from "lucide-react";
-import { couches, setCouch, useAfterCouch, useCurrentCouch, useHome, useInviteCode, type Couch, type LeaveCouch } from "../data";
+import { ChartColumn, Check, ChevronRight, Copy, Crown, KeyRound, LogOut, Medal, PenLine, Plus, RefreshCw, Repeat, Share2, Trophy, UserPlus } from "lucide-react";
+import { couches, setCouch, useAfterCouch, useCouchTeams, useCouchHub, useCurrentCouch, useHome, useInviteCode, useLeagueNames, type LeaveCouch } from "../data";
 import { useMe } from "../session";
 import { useNav } from "../nav";
 import { paths } from "../routes";
@@ -16,13 +16,13 @@ import { Ask } from "../settings/controls";
 import { CouchChatRow } from "../settings/couch-chat";
 import { Rows, Under, ValueRow } from "../settings/rows";
 import { Tile, Tiles } from "../ui/options";
-import { PersonSheet } from "./person-sheet";
+import { PersonSheet, TeamsFollowed } from "./person-sheet";
+import { couchLine, followedHere, playedRows } from "./where";
 import { WhereSheet } from "./where-sheet";
-import { ownName } from "../games";
 
 // Couches (docs/PLAN-new-design.md step 9; the mock's round2.js couchSwitch and newCouchSheet, index.html couchSheet and
 // joinSheet): the switcher (the hub shows one couch at a time; your profile's couch line opens it), a couch's details
-// (who's on it, your invite code, seasons together, leaving it), starting one, joining one with a code, and inviting
+// (who's on it, your invite code, what you play together, leaving it), starting one, joining one with a code, and inviting
 // people (Get the couch going, a show's ⋯ menu, Backstage's Members). Any screen opens them with openCouchSheet; the
 // signed-in layout mounts the one host (CouchSheets). Step 15 part 1: whoever runs a couch (its owner) renames it and hands
 // it on, and anyone on it gets a new code (their old one stops working).
@@ -38,8 +38,8 @@ export type CouchSheet =
   | { kind: "handOn"; couchId: string }
   /** Someone on the couch: what they watch and how far they are (person-sheet.tsx). `back`: the sheet it was opened from. */
   | { kind: "person"; couchId: string; userId: string; back?: { kind: "details"; couchId: string } | { kind: "where"; couchId: string; seasonId: string } }
-  /** Where everyone is on a show (where-sheet.tsx): Tonight's header line of numbered faces opens it. */
-  | { kind: "where"; couchId: string; seasonId: string };
+  /** Who's seen what on a show (where-sheet.tsx): Tonight's line about the couch opens it, with the page's own way to a reveal. */
+  | { kind: "where"; couchId: string; seasonId: string; openReveal?: (n: number, o?: { through?: number }) => void };
 
 // The open sheet, and how many times each kind has opened: a sheet is keyed by its count, so each opening starts fresh
 // (and a closing one keeps its key until it's gone).
@@ -76,14 +76,6 @@ function useCouchSheet(): Store {
   );
 }
 
-/** A couch's line: what it's playing now (else lately), and how many are on it. "Survivor 51 · Traitors 5 · 4 people". */
-export function couchLine(c: Couch): string {
-  const now = c.seasons.filter((s) => s.status !== "completed");
-  const shows = (now.length ? now : c.seasons.slice(0, 1)).slice(0, 2).map((s) => s.label);
-  const people = `${c.members.length} ${c.members.length === 1 ? "person" : "people"}`;
-  return [...shows, people].join(" · ");
-}
-
 /** Up to three faces, overlapping. */
 export function FaceStack({ people, size = 26 }: { people: { userId: string; name: string }[]; size?: number }) {
   return (
@@ -116,12 +108,12 @@ export function CouchSheets() {
         userId={sheet?.kind === "person" ? sheet.userId : null}
         back={
           sheet?.kind === "person" && sheet.back
-            ? { label: sheet.back.kind === "details" ? "Back to the couch" : "Back to where everyone is", onClick: () => sheet.back && openCouchSheet(sheet.back) }
+            ? { label: sheet.back.kind === "details" ? "Back to the couch" : "Back to who’s seen what", onClick: () => sheet.back && openCouchSheet(sheet.back) }
             : undefined
         }
         onOpenChange={close}
       />
-      <WhereSheet couchId={sheet?.kind === "where" ? sheet.couchId : null} seasonId={sheet?.kind === "where" ? sheet.seasonId : null} onOpenChange={close} />
+      <WhereSheet couchId={sheet?.kind === "where" ? sheet.couchId : null} seasonId={sheet?.kind === "where" ? sheet.seasonId : null} openReveal={sheet?.kind === "where" ? sheet.openReveal : undefined} onOpenChange={close} />
     </>
   );
 }
@@ -133,8 +125,9 @@ function SwitchSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
   const couch = useCurrentCouch(home);
   const nav = useNav();
   const list = home?.couches ?? [];
+  const names = useLeagueNames(open ? [...new Set(list.flatMap((c) => c.seasons.flatMap((s) => s.league ?? [])))] : []);
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title="Your couches" subtitle={list.length > 1 ? "The hub shows one at a time, on every phone of yours" : undefined}>
+    <Sheet open={open} onOpenChange={onOpenChange} title="Your couches" subtitle={list.length > 1 ? "Home shows one at a time, on every phone of yours" : undefined}>
       {/* The couch shown first, as a card with its settings (settings Round 2); the others switch with a tap; start and join last. */}
       <div className="flex flex-col" data-couch-switcher>
         {couch && (
@@ -158,7 +151,7 @@ function SwitchSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
             </Btn>
           </div>
         )}
-        {list.length > 1 && <p className="type-label mb-0.5 mt-4 text-muted-foreground">Switch the hub to</p>}
+        {list.length > 1 && <p className="type-label mb-0.5 mt-4 text-muted-foreground">Switch Home to</p>}
         {list
           .filter((c) => c.id !== couch?.id)
           .map((c) => (
@@ -177,7 +170,7 @@ function SwitchSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
               <FaceStack people={c.members} />
               <span className="min-w-0 flex-1">
                 <b className="block truncate text-row font-semibold">{c.name}</b>
-                <small className="block truncate text-detail text-muted-foreground">{couchLine(c)}</small>
+                <small className="block truncate text-detail text-muted-foreground">{couchLine(c, names)}</small>
               </span>
               <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
             </button>
@@ -280,7 +273,27 @@ function DetailsSheet({ couchId, onOpenChange }: { couchId: string | null; onOpe
   const { data: home } = useHome();
   const couch = home?.couches.find((c) => c.id === couchId) ?? null;
   const code = useInviteCode(couchId, !!couchId).data?.code ?? null;
-  const oldest = couch?.seasons.at(-1)?.label;
+  // What they play (couch/where.ts): a row a show, then one a league with the teams somebody here follows, as a person's sheet has it.
+  const plays = couch ? playedRows(couch) : [];
+  const leagues = plays.flatMap((r) => r.league ?? []);
+  const names = useLeagueNames(leagues);
+  const follows = useCouchTeams(leagues.length ? couchId : null).data;
+  const teams = home && couch && follows ? followedHere(home, couch, follows) : [];
+  // The first show they had together, one of the rows below. Not said when a sport goes back further: a team's season is no way to say since when.
+  const first = couch?.seasons.at(-1);
+  const since = first && !first.league ? first.label : null;
+  // Who joins in, the trophy shelf and By the numbers (docs/design-round/home-below.md, look-couch-spec.md): the couch's, so they're here, by the names their
+  // pages have. The pages are Home's, and Home shows one couch.
+  const here = useCurrentCouch(home)?.id === couchId;
+  const hub = useCouchHub(here ? couchId : null).data;
+  const top = (hub?.rankings?.all.length ?? 0) > 1 ? (hub?.rankings?.year ?? hub?.rankings?.all)?.[0] : null;
+  // Whoever's won the most: somebody else, or you alone.
+  const won = hub?.trophies?.leader ?? (hub?.trophies?.titles && home ? { who: { userId: home.user.id, name: "You" }, titles: hub.trophies.titles } : null);
+  const nav = useNav();
+  const openPage = (page: "rankings" | "trophies" | "numbers") => {
+    closeCouchSheet();
+    nav.push(`${paths.home}?page=${page}`);
+  };
   const qc = useQueryClient();
   const [renewing, setRenewing] = useState<"ask" | "busy" | null>(null);
   const renew = async () => {
@@ -301,7 +314,7 @@ function DetailsSheet({ couchId, onOpenChange }: { couchId: string | null; onOpe
       open={!!couchId && !!couch}
       onOpenChange={onOpenChange}
       title={couch?.name ?? "Couch"}
-      subtitle={couch ? `${couch.members.length} on the couch${oldest ? ` · since ${oldest}` : ""}` : undefined}
+      subtitle={couch ? `${couch.members.length} on the couch${since ? ` · since ${since}` : ""}` : undefined}
     >
       {couch && (
         <div data-couch-details={couch.name}>
@@ -345,20 +358,26 @@ function DetailsSheet({ couchId, onOpenChange }: { couchId: string | null; onOpe
               </Under>
             )}
           </Rows>
-          {couch.seasons.length > 0 && (
+          {/* What it's done together, once there's something: each opens its page over Home, which shows this couch. */}
+          {here && (hub?.rankings || hub?.trophies) && (
+            <Rows flat data="couch-pages" className="mt-3">
+              {hub.rankings && <ValueRow data="points" icon={Medal} title="Who joins in" value={top?.total ? `${top.userId === home?.user.id ? "You" : top.name}, the most` : null} onClick={() => openPage("rankings")} />}
+              {hub.trophies && <ValueRow data="trophies" icon={Trophy} title="Trophy shelf" value={won ? `${won.who.userId === home?.user.id ? "You’ve" : `${won.who.name} has`} won ${won.titles}` : null} onClick={() => openPage("trophies")} />}
+              <ValueRow data="numbers" icon={ChartColumn} title="By the numbers" onClick={() => openPage("numbers")} />
+            </Rows>
+          )}
+          {plays.length > 0 && (
             <>
-              <p className="mb-2 mt-5 text-detail font-semibold text-muted-foreground">Seasons together</p>
-              <ol className="relative ml-2 border-l-2 border-border pl-5">
-                {couch.seasons.map((s) => {
-                  const games = couch.games.filter((g) => g.seasonId === s.seasonId);
-                  const now = s.status !== "completed";
+              <p className="mb-2 mt-5 text-detail font-semibold text-muted-foreground">What you play together</p>
+              <ol data-couch-plays className="relative ml-2 border-l-2 border-border pl-5">
+                {plays.map((r) => {
+                  const theirs = r.league ? teams.filter((t) => t.league === r.league) : [];
                   return (
-                    <li key={s.seasonId} className="relative pb-3.5 last:pb-1">
-                      <i className={`absolute -left-[29px] top-1 size-4 rounded-full border-2 ${now ? "border-foreground bg-foreground" : "border-input bg-card"}`} aria-hidden />
-                      <b className="type-head block">{s.label}</b>
-                      <small className="block text-detail text-muted-foreground">
-                        {now ? (s.status === "upcoming" ? "Coming up" : "Now") : "Finished"} · {games.map((g) => ownName(g)).filter((n, i, a) => a.indexOf(n) === i).join(", ")}
-                      </small>
+                    <li key={r.id} data-couch-league={r.league ?? undefined} className="relative pb-3.5 last:pb-1">
+                      <i className={`absolute -left-[29px] top-1 size-4 rounded-full border-2 ${r.over ? "border-input bg-card" : "border-foreground bg-foreground"}`} aria-hidden />
+                      <b className="type-head block">{r.league ? (names[r.league] ?? "\u00a0") : r.name}</b>
+                      {theirs.length > 0 && <TeamsFollowed teams={theirs} />}
+                      <small className={`block text-detail text-muted-foreground ${theirs.length ? "mt-1" : ""}`}>{r.line}</small>
                     </li>
                   );
                 })}

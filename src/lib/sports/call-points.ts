@@ -34,6 +34,7 @@ export interface PointAnswer {
   bet?: number | null;
   /** Where in the game they were as they answered (ms on its timeline). */
   t?: number | null;
+  late?: true;
 }
 /** A call as the points have it: the night's count's (call-view.ts), its break, how likely each answer was, when it was settled. */
 export interface PointCall extends NightCall {
@@ -99,6 +100,8 @@ export interface NightRow {
   /** Right calls, of how many settled. */
   right: number;
   of: number;
+  /** How many of theirs came late, tapped in time with no signal: why their points moved by themselves. */
+  late?: number;
   /** 1 for the most, the same for two who are level on both; null without points, or while nobody has more than anyone. */
   place: number | null;
 }
@@ -108,8 +111,9 @@ export interface NightRow {
 export function tableOf(calls: PointCall[], others: NightCall[] = []): NightRow[] {
   const people = new Map<string, { name: string; you: boolean; bets: boolean }>();
   for (const c of [...calls, ...others]) for (const a of c.answers as PointAnswer[]) people.set(a.who, { name: a.name, you: a.you, bets: !!people.get(a.who)?.bets || !!a.bet });
+  const lateOf = (who: string) => [...calls, ...others].filter((c) => (c.answers as PointAnswer[]).some((a) => a.who === who && a.late)).length;
   const counted = new Map(countOf([...calls, ...others]).rows.map((r) => [r.who, r]));
-  const rows = [...people].map(([who, p]): NightRow => ({ who, name: p.name, you: p.you, bank: p.bets ? ledgerOf(calls, who).bank : null, right: counted.get(who)?.points ?? 0, of: counted.get(who)?.of ?? 0, place: null }));
+  const rows = [...people].map(([who, p]): NightRow => ({ who, name: p.name, you: p.you, bank: p.bets ? ledgerOf(calls, who).bank : null, right: counted.get(who)?.points ?? 0, of: counted.get(who)?.of ?? 0, late: lateOf(who), place: null }));
   // Computer players who sat in for a few before anyone came aren't in it once someone has: those who've answered half of them are.
   const few = calls.filter((c) => c.answers.length).length / 2;
   const met = rows.some((r) => !r.you && r.bank != null && !r.who.startsWith("bot:"));

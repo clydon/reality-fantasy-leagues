@@ -4,7 +4,7 @@
 //   /home                                    the hub (depth 0)
 //   /show/[seasonId]/[tab]                   a show space's five tabs (depth 1)
 //   /show/[seasonId]/backstage|draft|blind|waivers|scoring   pushed over the show (depth 2; a Backstage page is 3)
-//   /show/[seasonId]/cast/stats|people|table/... a stat, a person, two side by side, the table: under Castaways, inside its tab (depth 2;
+//   /show/[seasonId]/cast/stats|people|table/... a stat, two people side by side, the table: under Castaways, inside its tab (depth 2;
 //                                            docs/PLAN-every-stat.md)
 //   /show/[seasonId]/game/[leagueId]         a game's own page, pushed over the show (depth 2; docs/PLAN-start-a-game-gpt.md U1)
 //   /welcome                                 the landing, for anyone signed out (depth 0; step 9 part 2)
@@ -28,14 +28,10 @@
 //   /desk/show/[id]/sites                    a page under a show: its Research sites (depth 3: step 7, part 7a)
 //   /desk/show/[id]/art                      its Art and photos: each frame's source and framing, cast photos (depth 3: part 7b)
 //
-// Classic owns everything else ("/", /account, /waivers, /setup, /admin...); the two designs never share a path.
+// "/" is Home or the front page (next.config.ts), and the older design's addresses go to these (src/lib/old-addresses.ts).
 
-/** This device's copy of which design the account opens on (src/lib/server/ui-choice.ts); next.config.ts's
- *  redirect of "/" reads it. */
-export const UI_COOKIE = "gys_ui";
-
-/** The paths the new design owns. AuthGate (classic's shell) leaves these alone. */
-export const NEW_DESIGN_PREFIXES = ["/home", "/games", "/show", "/league", "/settings", "/start", "/join", "/desk", "/welcome", "/signin", "/about", "/reset-password"] as const;
+/** The first parts of the app's own addresses. */
+export const NEW_DESIGN_PREFIXES = ["/home", "/games", "/show", "/league", "/settings", "/start", "/join", "/desk", "/welcome", "/signin", "/about", "/terms", "/reset-password"] as const;
 
 export function isNewDesignRoute(pathname: string): boolean {
   return NEW_DESIGN_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
@@ -94,8 +90,8 @@ export const paths = {
   /** One sports game, its matchup screen (docs/design-round/matchup-spec.md, the general redesign's piece 1): every door to a game
    *  lands here, under its league (decisions.md 2026-11-30: the league is the home, the game is the place). */
   matchup: (league: string, event: string) => `/league/${league}/game/${encodeURIComponent(event)}`,
-  /** The Games tab at one game's table, on an episode (Weekly Lineup's view of it): a game's line on Tonight or an episode page. */
-  game: (seasonId: string, leagueId: string, ep?: number | null) => `/show/${seasonId}/games?game=${encodeURIComponent(leagueId)}${ep ? `&ep=${ep}` : ""}`,
+  /** A game's Scoring page, over the game. */
+  scoring: (seasonId: string, leagueId: string) => `/show/${seasonId}/game/${leagueId}?page=scoring&game=${leagueId}`,
   /** The show's Tonight with its watch along open (step 13): your next episode, or `ep`; a planned night's, together (`plan`). */
   watch: (seasonId: string, ep?: number | null, plan?: string | null) => `/show/${seasonId}/tonight?page=watch${ep ? `&ep=${ep}` : ""}${plan ? `&plan=${plan}` : ""}`,
   /** The show's Tonight with the reveal of episode `ep` open (reveal.tsx reads a link's `ep` first): from anywhere on the show. It asks
@@ -110,13 +106,15 @@ export const paths = {
   /** Castaways on its Stats side (docs/PLAN-every-stat.md). */
   castStats: (seasonId: string) => `/show/${seasonId}/cast?view=stats`,
   /** One of the season's stats, by a moment's id as the results name it ("idolPlayed"), or one worked out (lib/stats/every.ts VOTES).
-   *  `who`: their row in the middle, and `ep` that night of theirs marked; `sheet`: opened on them. */
-  stat: (seasonId: string, stat: string, at: { who?: string | null; ep?: number | null; by?: "totals" | "episode"; sheet?: boolean } = {}) => {
-    const qs = new URLSearchParams([...(at.who ? [["who", at.who]] : []), ...(at.ep ? [["ep", String(at.ep)]] : []), ...(at.by ? [["by", at.by]] : []), ...(at.sheet ? [["sheet", "1"]] : [])]);
+   *  `who`: their row in the middle, and `ep` that night of theirs marked. */
+  stat: (seasonId: string, stat: string, at: { who?: string | null; ep?: number | null; by?: "totals" | "episode" } = {}) => {
+    const qs = new URLSearchParams([...(at.who ? [["who", at.who]] : []), ...(at.ep ? [["ep", String(at.ep)]] : []), ...(at.by ? [["by", at.by]] : [])]);
     return `/show/${seasonId}/cast/stats/${encodeURIComponent(stat)}${qs.size ? `?${qs}` : ""}`;
   },
-  /** Someone's whole season, by their full name; with `and`, the two of them side by side. */
-  person: (seasonId: string, name: string, and?: string | null) => `/show/${seasonId}/cast/people/${encodeURIComponent(name)}${and ? `/with/${encodeURIComponent(and)}` : ""}`,
+  /** Somebody, by their full name: Castaways with their card over it (src/new/face). On a screen, openFace(...) puts it over that screen. */
+  person: (seasonId: string, name: string) => `/show/${seasonId}/cast?who=${encodeURIComponent(name)}`,
+  /** Two of them side by side. */
+  two: (seasonId: string, name: string, and: string) => `/show/${seasonId}/cast/people/${encodeURIComponent(name)}/with/${encodeURIComponent(and)}`,
   /** Everyone by everything. */
   castTable: (seasonId: string) => `/show/${seasonId}/cast/table`,
   /** A game's own page (U1), over the show: its title card, your move, where you stand, the couch, what happened, how it plays. */
@@ -136,6 +134,8 @@ export const paths = {
   join: (code: string) => `/join/${code}`,
   /** What this is, and where its pictures and scores come from: open to anyone. In the app the same page is behind Help. */
   about: "/about",
+  /** The terms, open to anyone: a stand-in until they're written. */
+  terms: "/terms",
   /** A game's own link: the couch's code with the game on it (welcome/game-invite.tsx). */
   joinGame: (code: string, leagueId: string) => `/join/${code}?game=${leagueId}`,
   desk: (tab?: "find" | "settings" | "library") => `/desk${tab ? `/${tab}` : ""}`,
@@ -146,6 +146,8 @@ export const paths = {
   },
   /** Find › AI use (docs/AI-USAGE.md): what our AI asks cost. */
   deskAi: () => "/desk/ai",
+  /** Imported shows (docs/PLAN-show-library.md). */
+  deskImports: () => "/desk/imports",
   /** Find › The wall (docs/PLAN-play.md slice 2): every kind of game, playing on a season you watch. */
   deskWall: (season?: string) => `/desk/wall${season ? `?season=${encodeURIComponent(season)}` : ""}`,
   /** Find › Reports, open or done, searched from the start (Find's "All N reports matching"). */
@@ -188,7 +190,7 @@ export const paths = {
 /** The desk's tabs, and the kinds of thing it has a page for. */
 export const DESK_TABS = ["inbox", "find", "settings"] as const;
 /** The desk's own pages, a level down from its tabs. */
-export const DESK_PAGES = ["library", "new", "people", "reports", "games", "couches", "shows", "ai", "wall"] as const;
+export const DESK_PAGES = ["library", "new", "people", "reports", "games", "couches", "shows", "ai", "wall", "imports"] as const;
 export const DESK_KINDS = ["fact", "season", "castaway", "couch", "person", "show", "rulebook", "report", "game"] as const;
 export type DeskKind = (typeof DESK_KINDS)[number];
 export const isDeskKind = (v: string): v is DeskKind => (DESK_KINDS as readonly string[]).includes(v);
@@ -251,10 +253,9 @@ export function depthOf(href: string): number {
 }
 
 /**
- * Up from a page: where its own Back button leads, without the page you came from (src/components/phone-back.tsx,
+ * Up from a page: where its own Back button leads, without the page you came from (src/new/app/phone-back.tsx,
  * the phone's back once the trail has run out). Null at the top: the hub, the landing. A page pushed over the screen
- * (`?page=`) is up to the screen under it. A show's tabs are all up to the hub, as the show bar's Back says. Classic's
- * pages aren't here (lib/nav-trail.ts has theirs).
+ * (`?page=`) is up to the screen under it. A show's tabs are all up to the hub, as the show bar's Back says.
  */
 export function upFrom(href: string, { signedIn = true }: { signedIn?: boolean } = {}): string | null {
   const [path, query = ""] = href.split("#")[0].split("?");
@@ -288,7 +289,7 @@ export function upFrom(href: string, { signedIn = true }: { signedIn?: boolean }
       if (p[2] === "cast" && p[3]) return paths.castStats(p[1]);
       return paths.home;
     case "desk":
-      if (p[1] === "library" || p[1] === "people" || p[1] === "reports" || p[1] === "games" || p[1] === "couches" || p[1] === "shows" || p[1] === "ai" || p[1] === "wall") return paths.desk("find");
+      if (p[1] === "library" || p[1] === "people" || p[1] === "reports" || p[1] === "games" || p[1] === "couches" || p[1] === "shows" || p[1] === "ai" || p[1] === "wall" || p[1] === "imports") return paths.desk("find");
       if (p[1] === "report") return paths.deskReports();
       if (p[1] === "game") return paths.deskGames();
       if (p[1] === "couch") return paths.deskCouches();

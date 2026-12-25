@@ -4,12 +4,14 @@
 // show's face; a league's own photo; and the same small, for the row. A mark is only ever the couch's own picture for the team, or our
 // letters (docs/PLAN-team-logos.md): never a league's logo.
 import { useState, type CSSProperties } from "react";
-import { shortState, versusLines, type LeagueChannel, type Match, type SportChannel, type TeamChannel } from "@/lib/hub/sports";
+import { shortState, type LeagueChannel, type Match, type SportChannel, type TeamChannel } from "@/lib/hub/sports";
 import { teamBg, teamInk } from "@/lib/sports/team-badge";
 import { NavLink } from "../../nav";
 import { paths } from "../../routes";
 import { useTeamPicture } from "../../ui/team-pictures";
 import { colourField } from "../../sports/team-field";
+import { phoneSize } from "./parts";
+import { bandsIn, marksIn, underDoor } from "./shares";
 
 interface Mark {
   abbr: string;
@@ -36,34 +38,33 @@ export function TeamMarkAt({ t, size, plain = false, className = "", style }: { 
 /** A team's colour round its mark (`at`: where that is; `size`: how large), lifted toward the edges of its half. */
 const ground = (t: Mark, at: string, size: number, angle: number) => `radial-gradient(circle at ${at}, ${teamBg(t.color)} ${Math.round(size * 0.38)}px, transparent ${Math.round(size * 0.92)}px), linear-gradient(${angle}deg, ${colourField(teamBg(t.color), "lit")}, ${colourField(teamBg(t.color), "rest")} 85%)`;
 
-/** The two of them, each mark at its outer edge, part of it off the phone. On a short phone they're smaller and higher: the time or the score
- *  stands under them, never on them. While its game's on its way, my team's own colour alone; the two come in over it. */
-export function Fields({ c, short }: { c: TeamChannel; short: boolean }) {
+/** The two of them, each mark at its outer edge, part of it off the phone, between the button and the number. Where that leaves them no size they're small, on the
+ *  button's own line. */
+export function Fields({ c }: { c: TeamChannel }) {
   const [late] = useState(!c.match);
   const { away, home } = c.match ?? { away: c.team, home: c.team };
-  // Between the name, one line or two, and the number.
-  const two = !!c.match && versusLines(c.match).length > 1;
-  const [size, y, off] = short ? [150, 180, 12] : two ? [200, 280, 14] : [238, 266, 32];
+  const room = underDoor(c, phoneSize());
+  const marks = marksIn(room);
+  const { size, y } = marks ?? { size: 150, y: room.door };
+  const off = Math.round(size * 0.13);
   const x = size / 2 - off;
   // (Under a phone's notch the picture starts higher, and they don't.)
-  const down = (n: number) => `calc(${n}px + env(safe-area-inset-top, 0px))`;
+  const down = (n: number) => `calc(${Math.round(n)}px + env(safe-area-inset-top, 0px))`;
   const mark = { top: down(y - size / 2) };
-  // A short phone's two lines leave them no room: small, past the time, till a score wants the place.
-  const small = short && two;
   return (
     <span aria-hidden className="absolute inset-0 block overflow-hidden" style={late ? { background: ground(c.team, `50% ${down(y)}`, size, 110) } : undefined}>
       {c.match && (
         <span className={`absolute inset-0 block ${late ? "ch-fade" : ""}`}>
           <span className="absolute inset-0 overflow-hidden" style={{ background: ground(away, `${x}px ${down(y)}`, size, 110) }}>
-            {!small && <TeamMarkAt t={away} size={size} className="absolute" style={{ ...mark, left: -off }} />}
+            {marks && <TeamMarkAt t={away} size={size} className="absolute" style={{ ...mark, left: -off }} />}
           </span>
           <span className="absolute inset-y-0 left-[43%] right-0 overflow-hidden [clip-path:polygon(56px_0,100%_0,100%_100%,0_100%)]" style={{ background: ground(home, `calc(100% - ${x}px) ${down(y)}`, size, 250) }}>
-            {!small && <TeamMarkAt t={home} size={size} className="absolute" style={{ ...mark, right: -off }} />}
+            {marks && <TeamMarkAt t={home} size={size} className="absolute" style={{ ...mark, right: -off }} />}
           </span>
-          {small && !c.match.told && (
-            <span className="absolute right-3 flex gap-1.5" style={{ top: down(204) }}>
-              <TeamMarkAt t={away} size={46} plain />
-              <TeamMarkAt t={home} size={46} plain />
+          {!marks && (
+            <span className="absolute right-4 flex gap-1.5" style={{ top: down(room.door - 21) }}>
+              <TeamMarkAt t={away} size={42} plain />
+              <TeamMarkAt t={home} size={42} plain />
             </span>
           )}
         </span>
@@ -72,20 +73,23 @@ export function Fields({ c, short }: { c: TeamChannel; short: boolean }) {
   );
 }
 
-/** Where a league's bands sit: how far down, how tall, how many. */
-const BANDS = (short: boolean) => (short ? { top: 172, h: 46, most: 2 } : { top: 186, h: 84, most: 3 });
-const bandAt = (k: number, short: boolean): CSSProperties => ((b) => ({ top: `calc(${b.top + k * (b.h + 6)}px + env(safe-area-inset-top, 0px))`, height: b.h }))(BANDS(short));
+/** Where a league's bands sit, under its button. */
+function bandsOf(c: LeagueChannel) {
+  const { n, h, top } = bandsIn(underDoor(c, phoneSize()));
+  return { most: n, h, at: (k: number): CSSProperties => ({ top: `calc(${Math.round(top(k))}px + env(safe-area-inset-top, 0px))`, height: h }) };
+}
 /** A league's picture: its next games, or the ones on now, a band each, the two teams' colours meeting on it. */
-export function Bands({ c, short }: { c: LeagueChannel; short: boolean }) {
+export function Bands({ c }: { c: LeagueChannel }) {
   if (!c.games.length) return <LeaguePhoto c={c} />;
-  const { h, most } = BANDS(short);
+  const { most, h, at } = bandsOf(c);
+  const low = h < 72;
   const side = (t: Match["home"], end: string) => (
     <span className={`relative flex min-w-0 flex-1 items-center gap-1.5 ${end}`} style={{ color: teamInk(t.color) }}>
-      <TeamMarkAt t={t} size={h - (short ? 6 : 14)} />
+      <TeamMarkAt t={t} size={h - (low ? 6 : 14)} />
       {/* Its score under its letters, where there's the height. */}
-      <span className={`flex items-center leading-none ${short ? `gap-1.5 ${end}` : "flex-col gap-1"}`}>
-        <b className={`type-caption ${short ? "text-row" : "text-num"}`}>{t.abbr}</b>
-        {t.score != null && <span className={`type-score ${short ? "text-row" : "text-num"}`}>{t.score}</span>}
+      <span className={`flex items-center leading-none ${low ? `gap-1.5 ${end}` : "flex-col gap-1"}`}>
+        <b className={`type-caption ${low ? "text-row" : "text-num"}`}>{t.abbr}</b>
+        {t.score != null && <span className={`type-score ${low ? "text-row" : "text-num"}`}>{t.score}</span>}
       </span>
     </span>
   );
@@ -95,7 +99,7 @@ export function Bands({ c, short }: { c: LeagueChannel; short: boolean }) {
       <Half m={c.games[0]} />
       <span className="absolute inset-0 bg-[linear-gradient(180deg,rgba(6,8,12,.42),rgba(6,8,12,.62)_30%,rgba(6,8,12,.94)_64%)]" />
       {c.games.slice(0, most).map((m, k) => (
-        <span key={m.id} className="absolute inset-x-0 flex items-center gap-2 overflow-hidden px-4" style={bandAt(k, short)}>
+        <span key={m.id} className="absolute inset-x-0 flex items-center gap-2 overflow-hidden px-4" style={at(k)}>
           <Half m={m} />
           {side(m.away, "")}
           <b className="relative flex-none rounded-[3px] bg-[rgba(6,8,12,.62)] px-2 py-1 text-body-small font-bold text-white">{shortState(m)}</b>
@@ -106,9 +110,10 @@ export function Bands({ c, short }: { c: LeagueChannel; short: boolean }) {
   );
 }
 /** Each band is its game's way in. */
-export function BandLinks({ c, short }: { c: LeagueChannel; short: boolean }) {
-  return c.games.slice(0, BANDS(short).most).map((m, k) => (
-    <NavLink key={m.id} href={paths.matchup(m.league, m.id)} data-band={m.id} aria-label={`${m.away.name}${m.away.score != null ? ` ${m.away.score}` : ""} at ${m.home.name}${m.home.score != null ? ` ${m.home.score}` : ""}, ${shortState(m)}`} className="nd-press absolute inset-x-0" style={bandAt(k, short)} />
+export function BandLinks({ c }: { c: LeagueChannel }) {
+  const { most, at } = bandsOf(c);
+  return c.games.slice(0, most).map((m, k) => (
+    <NavLink key={m.id} href={paths.matchup(m.league, m.id)} data-band={m.id} aria-label={`${m.away.name}${m.away.score != null ? ` ${m.away.score}` : ""} at ${m.home.name}${m.home.score != null ? ` ${m.home.score}` : ""}, ${shortState(m)}`} className="nd-press absolute inset-x-0" style={at(k)} />
   ));
 }
 const Half = ({ m }: { m: Match }) => (

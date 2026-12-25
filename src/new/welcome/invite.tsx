@@ -12,6 +12,8 @@ import { toast } from "../ui/toast";
 import { CheckEmail } from "./account";
 import { WhoForm } from "./you";
 import { FarChoices } from "./how-far";
+import { seasonTail } from "@/lib/game/season-name.js";
+import { asksFar, placesOf } from "./places";
 
 // An invite for someone new (docs/PLAN-new-design.md step 9 part 2; the mock's landing.js joinRoute, joinAccount and
 // joinWhereSheet): the couch is on the page first (JoinScreen), then joining asks for an account (a sheet: Google when
@@ -32,28 +34,18 @@ export function InviteWayIn({ code, inv, way, welcome, game }: { code: string; i
   const [where, setWhere] = useState<Record<string, number>>({});
   /** Which of the couch's shows they've answered for; one that hasn't begun has nothing to ask. */
   const [said, setSaid] = useState<string[]>([]);
-  const asks = inv.seasons.filter((s) => s.aired > 0);
+  const asks = asksFar(inv.seasons);
   const all = asks.every((s) => said.includes(s.seasonId));
   const [busy, setBusy] = useState(false);
   const link = game ? paths.joinGame(code, game.leagueId) : paths.join(code);
   const here = `${link}${game ? "&" : "?"}welcome=1`;
   const name = inv.couch.name;
 
-  // Back from Google or an emailed link: on to where you are.
-  const carried = useRef(false);
-  useEffect(() => {
-    if (welcome && way.me && named && !carried.current) {
-      carried.current = true;
-      setPhase("where");
-    }
-  }, [welcome, way.me, named]);
-
   async function join(at = where) {
     setBusy(true);
     try {
-      if (inv.seasons.length) {
-        await saveFirstRun(inv.seasons.map((s) => ({ seasonId: s.seasonId, seenThrough: Math.min(at[s.seasonId] ?? 0, s.aired) })));
-      }
+      const { follows, leagues } = placesOf(inv.seasons, at);
+      if (follows.length || leagues.length) await saveFirstRun(follows, leagues);
       const r = await couchApi.join(code);
       setCouch(r.couchId);
       setPhase("idle");
@@ -67,6 +59,19 @@ export function InviteWayIn({ code, inv, way, welcome, game }: { code: string; i
       setBusy(false);
     }
   }
+
+  /** Signed in: where they are in its shows, or, with nothing to ask (a sport, nothing out yet), straight in. */
+  const next = () => (asks.length ? setPhase("where") : void join());
+
+  // Back from Google or an emailed link: on to where you are.
+  const carried = useRef(false);
+  useEffect(() => {
+    if (welcome && way.me && named && !carried.current) {
+      carried.current = true;
+      next();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as they come back
+  }, [welcome, way.me, named]);
 
   if (phase === "waiting") {
     return (
@@ -85,7 +90,7 @@ export function InviteWayIn({ code, inv, way, welcome, game }: { code: string; i
   return (
     <div data-invite-way-in>
       {!game && <p className="type-body text-muted-foreground">See what everyone&rsquo;s watching, talk about it with nothing spoiled, and play along.</p>}
-      <Btn tone="must" wide className={game ? "" : "mt-3"} data-join-couch disabled={busy} onClick={() => setPhase(signedIn ? "where" : "account")}>
+      <Btn tone="must" wide className={game ? "" : "mt-3"} data-join-couch disabled={busy} onClick={() => (signedIn ? next() : setPhase("account"))}>
         {busy ? "Joining…" : (game?.label ?? `Join ${name}`)}
       </Btn>
       {!signedIn && (
@@ -113,7 +118,7 @@ export function InviteWayIn({ code, inv, way, welcome, game }: { code: string; i
                 setNamed(true);
                 setPhase("idle");
                 // One sheet down, the next up.
-                setTimeout(() => setPhase("where"), 300);
+                setTimeout(next, 300);
               }}
             />
           )}
@@ -123,12 +128,12 @@ export function InviteWayIn({ code, inv, way, welcome, game }: { code: string; i
       <Sheet
         open={phase === "where"}
         onOpenChange={(o) => !o && setPhase("idle")}
-        title={inv.seasons.length === 1 ? `How far are you in ${inv.seasons[0].name.replace(/^The /, "")}${inv.seasons[0].seasonNumber ? ` ${inv.seasons[0].seasonNumber}` : ""}?` : "How far are you in its shows?"}
+        title={inv.seasons.length === 1 ? `How far are you in ${inv.seasons[0].name.replace(/^The /, "")}${seasonTail(inv.seasons[0])}?` : "How far are you in its shows?"}
         subtitle={game ? (game.from && (where[inv.seasons[0]?.seasonId] ?? 0) < game.from - 1 ? `The game starts with Episode ${game.from}: you join in once you've watched up to it` : "Nothing past it shows") : "So nothing on the couch spoils it"}
       >
         <div data-invite-where>
           {asks.map((s) => {
-            const label = `${s.name.replace(/^The /, "")}${s.seasonNumber ? ` ${s.seasonNumber}` : ""}`;
+            const label = `${s.name.replace(/^The /, "")}${seasonTail(s)}`;
             return (
               <div key={s.seasonId} data-where={label} className="mt-4 first:mt-1">
                 {asks.length > 1 && <h3 className="mb-2 type-head">{label}</h3>}
@@ -150,7 +155,6 @@ export function InviteWayIn({ code, inv, way, welcome, game }: { code: string; i
               </div>
             );
           })}
-          {!inv.seasons.length && <p className="text-row text-muted-foreground">{name} isn&rsquo;t playing anything right now.</p>}
           {(busy || all) && (
             <Btn tone="must" wide className="mt-4" data-where-go disabled={busy} action={() => join()}>
               {busy ? "Joining…" : game ? "Play" : "Continue"}

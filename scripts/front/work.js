@@ -4,10 +4,11 @@
 //
 //   node scripts/front/work.js [cast couch yours] [--size=390x844] [--slow=4] [--part=games]        (built: scripts/front/build.js; it's served here)
 //
+// A page that goes a beat at a time under a thumb (yours, on a phone's size) is swiped through, a beat a swipe; any other's scrolled steadily.
 // Prints each part's middle frame and its slowest one in twenty, in that phone's milliseconds; exits 1 when a middle one is over 16.7 (or --most).
 const { spawn } = require("child_process");
 const path = require("path");
-const { open } = require("../dev-test/browser");
+const { finger, open } = require("../dev-test/browser");
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}=${d}`).slice(k.length + 3);
 const names = args.filter((a) => !a.startsWith("--"));
@@ -25,10 +26,12 @@ const [slow, most, only] = [Number(arg("slow", 4)), Number(arg("most", 16.7)), a
       await page.goto(`http://localhost:3033/${name}/`);
       await page.waitForTimeout(5000);
       const parts = await page.evaluate(() => {
-        const l = [...document.querySelectorAll("[data-part]")].filter((e) => !e.hidden).map((e) => [e.dataset.part, e.getBoundingClientRect().top + scrollY, e.offsetHeight]);
+        const l = [...document.querySelectorAll("[data-part]")].filter((e) => !e.hidden).map((e) => [e.dataset.part, e.getBoundingClientRect().top + scrollY, e.offsetHeight, e.querySelectorAll(".y-stop").length || 1]);
         return l.length ? l : [["page", innerHeight, document.documentElement.scrollHeight - innerHeight]];
       });
-      for (const [part, top, h] of parts) {
+      const beats = await page.evaluate(() => document.documentElement.classList.contains("thumb"));
+      const thumb = await finger(page);
+      for (const [part, top, h, n] of parts) {
         if (only && part !== only) continue;
         const ev = [];
         cdp.removeAllListeners("Tracing.dataCollected");
@@ -38,7 +41,11 @@ const [slow, most, only] = [Number(arg("slow", 4)), Number(arg("most", 16.7)), a
         await cdp.send("Tracing.start", { traceConfig: { includedCategories: ["toplevel", "devtools.timeline", "blink.user_timing"] } });
         // A scroll as the browser hears one from outside: the page finds out where it is, and nobody asks it to work itself out first.
         const from = await page.evaluate(() => scrollY);
-        await cdp.send("Input.synthesizeScrollGesture", { x: width / 2, y: height * 0.6, yDistance: -Math.min(h, 4000), speed: 1100, gestureSourceType: "mouse" });
+        for (let i = 0; beats && i < n; i++) {
+          await thumb.swipe([width * 0.6, height * 0.76], [width * 0.6, height * 0.42], 1.1);
+          await page.waitForTimeout(900);
+        }
+        if (!beats) await cdp.send("Input.synthesizeScrollGesture", { x: width / 2, y: height * 0.6, yDistance: -Math.min(h, 4000), speed: 1100, gestureSourceType: "mouse" });
         const went = (await page.evaluate(() => scrollY)) - from;
         const done = new Promise((r) => cdp.once("Tracing.tracingComplete", r));
         await cdp.send("Tracing.end");

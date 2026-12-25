@@ -21,10 +21,6 @@
 // and so is a rule that no longer makes sense without what was skipped. withChanges builds the runtime
 // format from that, memoised per changes list -- the one formatOf calls for a league's adopted changes.
 //
-// What this does NOT cover: a built-in format's wiki read is hand-written code with the show's own
-// exit methods, so an exit method a change adds reaches research (whose schema is built from data) but
-// not the built-in's wiki read. That's the season-level wiring's concern (phase 2 of the plan).
-//
 // Plain CommonJS with no dependencies outside formats/, like everything here.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS on purpose, see index.js */
 const { defineFormat, formatProblems } = require('./define.js');

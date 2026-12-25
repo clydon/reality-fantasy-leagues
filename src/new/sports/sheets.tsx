@@ -7,14 +7,13 @@ import { paths } from "../routes";
 import { gameDoor, toTheMove } from "./door";
 import { moveCard } from "../show/moves";
 import { Sheet } from "../ui/sheet";
-import { MoreAction, OpenRow, PlayPlate, SportsLabel, WeekRow } from "./parts";
+import { PlayPlate, SportsLabel, WeekRow } from "./parts";
 import { begun, dayOf, useHideSports, useNow } from "./scores";
-import { useStartSport } from "./start";
 import { SportStartHandoff, type SportTarget } from "./start-handoff";
 import type { StartWhen } from "./team";
 import { usePlacesSync } from "./place";
 import { GameBug } from "./game-bug";
-import { MakeGameSheet } from "./make-game";
+import { MakeGameSheet } from "./make-sheet";
 
 export { gameDoor, toTheMove };
 
@@ -28,7 +27,8 @@ export type SportsView =
   | { kind: "game"; league: string; team: string; game: string; back?: SportsView }
   /** A series (docs/PLAN-sport-show.md slice 4): its games, and Start a game on it. */
   | { kind: "series"; league: string; team: string; games: string[] }
-  | { kind: "start"; target: SportTarget; back?: SportsView };
+  /** `back`: what its first step goes back to: another of these, or whatever opened it. */
+  | { kind: "start"; target: SportTarget; back?: SportsView | (() => void) };
 
 let current: { view: SportsView | null; n: number } = { view: null, n: 0 };
 const listeners = new Set<() => void>();
@@ -46,7 +46,7 @@ const subscribe = (l: () => void) => {
 const useView = () => useSyncExternalStore(subscribe, () => current, () => current);
 
 /** The Start a game a team's sheet opens, by what was picked. */
-export const startOn = (league: string, team: string, teamName: string, when: StartWhen, back?: SportsView): SportsView => ({
+export const startOn = (league: string, team: string, teamName: string, when: StartWhen, back?: SportsView | (() => void)): SportsView => ({
   kind: "start",
   target: { kind: "team", league, team, teamName, when },
   back,
@@ -67,6 +67,7 @@ export function SportsSheets() {
     nav.push(view.kind === "team" ? paths.team(view.league, view.team) : paths.matchup(view.league, view.game));
   }, [view, nav]);
   const seriesView = view && view.kind === "series" ? view : null;
+  const from = view?.kind === "start" ? view.back : undefined;
   return (
     <>
       <Sheet key={`series-${n}`} open={!!seriesView} onOpenChange={close} title="The series">
@@ -76,7 +77,7 @@ export function SportsSheets() {
         key={`sports-start-${n}`}
         target={view?.kind === "start" ? view.target : null}
         onOpenChange={close}
-        onBack={view?.kind === "start" && view.back ? () => openSports(view.back!) : undefined}
+        onBack={typeof from === "function" ? from : from && (() => openSports(from))}
       />
       {/* Make a game (docs/PLAN-make-a-game.md step 4): from a game's sheet, the live view's game button, the Games tab's On now. */}
       <MakeGameSheet />
@@ -92,7 +93,7 @@ function SeriesSheet({ league, team, games }: { league: string; team: string; ga
   const sched = useTeamSchedule(league, team);
   const s = sched.data;
   const now = useNow();
-  const hidden = useHideSports();
+  const hidden = useHideSports(league);
   const list = s ? games.map((id) => s.games.find((g) => g.id === id)).filter((g): g is NonNullable<typeof g> => !!g) : [];
   if (!s) return <p className="text-detail text-muted-foreground">{sched.isLoading ? "Loading…" : "That series isn't on their schedule."}</p>;
   const opp = list[0]?.opponent?.short ?? "them";
@@ -144,44 +145,16 @@ export function useLeagueGames(league: string) {
   const here = new Set((seasons ?? []).filter((s) => s.league === league).map((s) => s.seasonId));
   const yours = (home?.shows ?? []).filter((s) => here.has(s.seasonId)).flatMap((s) => s.games.filter((g) => !g.archived).map((g) => ({ g, seasonId: s.seasonId })));
   const seasonOf = new Map(yours.map(({ g, seasonId }) => [g.leagueId, seasonId]));
-  // A move's own href is the classic app's, inside "the league you're in" ("/lineup", "/episodes/10/research"): from a sports page that
-  // league is whichever you last opened (a Survivor game's results page, 2026-11-23). Here it goes to its game's own door instead: the
-  // show strip's (a draft room, waivers), else the game's page, which says the move.
+  // A move with no page of its own goes to its game's door: the show strip's (a draft room, waivers), else the game's page, which says it.
   const moveOf = (leagueId: string) => {
     const m = home?.moves.find((x) => x.leagueId === leagueId);
     const seasonId = seasonOf.get(leagueId);
     if (!m || !seasonId) return null;
-    const href = toTheMove(gameDoor(m.href?.startsWith("/show/") ? m.href : (moveCard(m, seasonId, false).href ?? paths.gamePage(seasonId, leagueId)), seasonId, leagueId), m.kind);
+    const href = toTheMove(gameDoor(m.href ?? moveCard(m, seasonId, false).href ?? paths.gamePage(seasonId, leagueId), seasonId, leagueId), m.kind);
     return { ...m, href };
   };
   const moves = yours.map(({ g }) => moveOf(g.leagueId)).filter((m): m is NonNullable<typeof m> => !!m);
   return { yours, moveOf, moves, due: moves.length > 0, ready: !!home && !!seasons };
-}
-
-/** Your games in a league, each its due move in its own words (chyron-line) or Open the game, the move's own door. */
-export function LeagueGameRows({ league, quiet, skip }: { league: string; quiet?: boolean; skip?: Set<string> }) {
-  const { yours: all, moveOf } = useLeagueGames(league);
-  const nav = useNav();
-  // `skip`: games shown elsewhere on the page (a one-game call is its card: docs/PLAN-sports-polish.md step 2).
-  const yours = skip ? all.filter(({ g }) => !skip.has(g.leagueId)) : all;
-  if (!yours.length) return null;
-  return (
-    <div data-league-yours>
-      {yours.map(({ g, seasonId }) => {
-        const m = moveOf(g.leagueId);
-        return (
-          <OpenRow
-            key={g.leagueId}
-            data={`yours-${g.leagueId}`}
-            title={g.name}
-            // `quiet`: a page whose strip already says the move (This week) keeps it muted here, said once in yellow.
-            line={m ? <span className={quiet ? "font-semibold" : "font-semibold text-chyron-line"}>{m.text}</span> : "Open the game"}
-            onClick={() => nav.push(m?.href ?? paths.gamePage(seasonId, g.leagueId), { channel: true })}
-          />
-        );
-      })}
-    </div>
-  );
 }
 
 /** A league's week of games (`from`: the week's first day in the East, else from today; `to` its last), that league's alone. */
@@ -192,50 +165,6 @@ export function useLeagueWeek(league: string, from: string | null = null, to: st
     .map((d) => ({ ...d, games: d.games.filter((g) => g.league === league) }))
     .filter((d) => d.games.length);
   return { days, games: days.flatMap((d) => d.games), loading: week.isLoading, error: week.isError, refetch: week.refetch };
-}
-
-/**
- * Starting a game on a league (U0's board: "a league opens This week and Next week"): Play this week's games (Pick'em on every game
- * still to come, one tap) and the season week by week. The one yellow only while nothing of yours is due (the One Chyron Rule).
- */
-export function LeagueStart({ league, leagueName, from, to, quiet, rows }: { league: string; leagueName: string; from?: string | null; to?: string | null; quiet?: boolean; rows?: boolean }) {
-  const { games } = useLeagueWeek(league, from ?? null, to ?? null);
-  const { due } = useLeagueGames(league);
-  const { start, busy, couch } = useStartSport();
-  const now = useNow();
-  const left = games.filter((g) => !begun(g, now)).length;
-  // A sports start needs a couch today (C4 brings solo play): with none, nothing here that would only say so (the Games tab's
-  // spec: a solo player's This week offered a start that dead-ended).
-  if (!couch) return null;
-  const play = () => void start({ league, slate: {}, game: "pickem", only: true });
-  return (
-    <div data-league-start>
-      {/* `quiet` (This week): never the yellow there, and only this week's; the season is the Games tab's. */}
-      {/* The plate's line stops at the count: "· tells the couch" wrapped it to three lines (the Games tab's check); the toast says
-          the couch hears. `rows` (Games): when it isn't the plate, a start is a quiet row, not a box (PFD: boxes outweighed a due move). */}
-      {left > 0 &&
-        (due || quiet ? (
-          rows ? (
-            <OpenRow data="week" title="Play this week's games" line={`Pick'em on every game still to come · ${left} ${left === 1 ? "game" : "games"}`} onClick={play} />
-          ) : (
-            <MoreAction data="week" title="Play this week's games" line={`Pick'em on every game still to come · ${left} ${left === 1 ? "game" : "games"}`} onClick={play} />
-          )
-        ) : (
-          <PlayPlate data="week" disabled={busy} title="Play this week's games" line={`Pick'em on every game still to come · ${left} ${left === 1 ? "game" : "games"}`} onClick={play} />
-        ))}
-      {!quiet &&
-        (rows ? (
-          <OpenRow data="league-season" title="Play the season, week by week" line="A season-long league, or pick'em every week" onClick={() => openSports({ kind: "start", target: { kind: "slate", league, leagueName } })} />
-        ) : (
-          <MoreAction
-            data="league-season"
-            title="Play the season, week by week"
-            line="A season-long league, or pick'em every week"
-            onClick={() => openSports({ kind: "start", target: { kind: "slate", league, leagueName } })}
-          />
-        ))}
-    </div>
-  );
 }
 
 /** A league's week, day by day, each game the guide's row (a tap: the home side's sheet). */

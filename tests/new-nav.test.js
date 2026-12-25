@@ -23,7 +23,7 @@ test("depth: the hub, a show's tabs, pages pushed over a show, Backstage's own p
   assert.equal(R.depthOf(`${S}/backstage/members`), 3);
   assert.equal(R.depthOf("/settings"), 1);
   // Castaways' own pages (docs/PLAN-every-stat.md): a level under the tab, and up is its Stats side.
-  for (const to of [R.paths.stat("s1", "votes:stayed", { who: "Devin Way", ep: 8, by: "episode" }), R.paths.person("s1", "Devin Way"), R.paths.person("s1", "Devin Way", "Mike O'Neil"), R.paths.castTable("s1")]) {
+  for (const to of [R.paths.stat("s1", "votes:stayed", { who: "Devin Way", ep: 8, by: "episode" }), R.paths.two("s1", "Devin Way", "Mike O'Neil"), R.paths.castTable("s1")]) {
     assert.equal(R.depthOf(to), 2, to);
     assert.equal(R.upFrom(to), "/show/s1/cast?view=stats", to);
     assert.equal(R.navKind("/show/s1/cast", to), "push");
@@ -82,7 +82,7 @@ test("the hub and a show: the channel change when there's art to grow, and alway
   assert.equal(R.navKind(`${S}/backstage`, "/home"), "pop");
 });
 
-test("up from a page: where its own Back leads, on up to the hub (the phone's back, components/phone-back.tsx)", () => {
+test("up from a page: where its own Back leads, on up to the hub (the phone's back, new/app/phone-back.tsx)", () => {
   assert.equal(R.upFrom("/home"), null);
   assert.equal(R.upFrom("/welcome"), null);
   for (const tab of R.SHOW_TABS) assert.equal(R.upFrom(`${S}/${tab}`), "/home", tab);

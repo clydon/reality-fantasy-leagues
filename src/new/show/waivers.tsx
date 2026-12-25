@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
@@ -8,11 +8,11 @@ import { ArrowLeftRight, ArrowRight, Calendar, Check, ChevronDown, ChevronRight,
 import { airTime, lockTime } from "../clock";
 import { claimPlays } from "./league-moments";
 import { useSeasonStats, useSeasonWaivers, waivers as write, type SeasonStats, type WaiverFace, type WaiverMove, type WaiverRunView, type WaiverWeek } from "../data";
-import { gameInk, ordinal } from "../games";
+import { gameColour, ordinal } from "../games";
 import { gameMark } from "../ui/game-mark";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
-import { isTabOf, useShow, type ShowData } from "../screens/show-space";
+import { isTabOf, useShow, type ShowData } from "./use-show";
 import { Avatar, useNow } from "../ui/bars";
 import { FitName } from "../ui/fit-line";
 import { usePushedPage, PushedPage } from "../ui/page";
@@ -22,7 +22,8 @@ import { Sheet } from "../ui/sheet";
 import { ShowBar } from "../ui/show-bar";
 import { toast } from "../ui/toast";
 import { EpisodeSlider, Select } from "./cast";
-import { AthleteSheetBody, CastSheetBody } from "./cast-sheet";
+import { WhoMark } from "../face/card";
+import { AthleteFace, ShowFace } from "../face/face";
 import { useGameDrill, type Door } from "./game-sheets";
 import { first } from "./moves";
 import { WatchOrSeen } from "./next-watch";
@@ -30,7 +31,8 @@ import { useCastNames } from "../sports/faces";
 import { Face, IconBox } from "./parts";
 import { epName } from "@/lib/game/show-words";
 import { whyWorth } from "@/lib/game/waiver-worth";
-import { swapWindowWords, waiversAheadWords } from "./card-words";
+import { waiversAheadWords } from "./card-words";
+import { IfYouLike } from "./if-you-like";
 import { resultsAsk } from "./seen-it";
 import { useRevealAsk } from "./reveal";
 import { runSaved } from "./moves-run-store";
@@ -173,7 +175,7 @@ function WaiverEpisodeRowBody({ seasonId, week, run, many, plain }: { seasonId: 
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline justify-between gap-2">
-            <span className="type-caption truncate text-detail tracking-[0.04em]" style={{ color: gameInk(week.gameName) }}>
+            <span className="type-caption truncate text-detail tracking-[0.04em]" style={{ color: gameColour(week.gameName) }}>
               {label} <span className="text-muted-foreground">· after Ep {run.episode}</span>
             </span>
             <small className="flex-none text-detail text-muted-foreground">
@@ -240,7 +242,6 @@ export function SwapWindowRows({ seasonId, show }: { seasonId: string; show: Sho
     const waiversAt = (gs: { leagueId: string }[]) => `${paths.showPage(seasonId, "waivers")}${gs.length === 1 ? `?game=${gs[0].leagueId}` : ""}`;
     const soonest = (gs: { closes: string | null }[]) => lockTime(Math.min(...gs.map((g) => Date.parse(g.closes!))));
     const ahead = behind.length ? waiversAheadWords(behind.map((g) => ({ name: g.name, soFar: g.soFar ?? 0, window: g.window?.swaps ?? null, revealFirst: g.revealFirst! })), soonest(behind), (n) => epName(show.words, n, "short")) : null;
-    const window = open.length ? swapWindowWords(open.map((g) => ({ name: g.name, left: g.window!.left! }))) : null;
     const row = (words: { title: string; line: string }, href: string, data: Record<string, string | number>, until?: string) => (
       <NavLink href={href} {...data} className="nd-press mx-4 flex min-h-[64px] items-center gap-3 border-b border-border py-3">
         <IconBox icon={ArrowLeftRight} />
@@ -261,7 +262,8 @@ export function SwapWindowRows({ seasonId, show }: { seasonId: string; show: Sho
     return (
       <>
         {ahead && row(ahead, waiversAt(behind), { "data-waiver-ahead": behind.length })}
-        {window && row(window, waiversAt(open), { "data-swap-window": open.length }, soonest(open))}
+        {/* What's optional is one line, the Games tab's own, put away with a tap. */}
+        <IfYouLike show={show} swapsOnly className="mx-4 border-b border-border" />
       </>
     );
   }
@@ -407,7 +409,7 @@ function WaiversScreenBody({ seasonId }: { seasonId: string }) {
     <>
       {show.header ? (
         <ShowBar
-          show={{ seasonId, name, seasonNumber: show.header.seasonNumber, artUrl: show.header.show.artUrl, backdropUrl: show.header.show.backdropUrl }}
+          show={{ seasonId, name, seasonNumber: show.header.seasonNumber, seasonCalled: show.header.seasonCalled, artUrl: show.header.show.artUrl, backdropUrl: show.header.show.backdropUrl }}
           back={back}
           status={
             week && (data.data?.games.length ?? 0) < 2 ? (
@@ -558,7 +560,7 @@ function Week({ seasonId, show, week }: { seasonId: string; show: ShowData; week
       ) : week.stage === "open" && (week.replace.length || week.swapsAllowed) ? (
         <OpenWeek seasonId={seasonId} show={show} week={week} />
       ) : week.stage === "processed" ? (
-        <RanWeek week={week} show={show} />
+        <RanWeek seasonId={seasonId} week={week} show={show} />
       ) : (
         <Quiet week={week} show={show} />
       )}
@@ -780,28 +782,20 @@ function MovePlate({ due, tag, title, line, onTap, done }: { due: boolean; tag: 
   );
 }
 
-/** Their sheet (step 5's person sheet, an athlete's on a sport), with the week's action at its foot. */
+/** Their card, with the week's action at its foot; opened at the game whose waivers these are. */
 function WaiverFaceSheet({ seasonId, show, leagueId, face, onClose, foot }: { seasonId: string; show: ShowData; leagueId: string; face: WaiverFace | null; onClose: () => void; foot: ReactNode }) {
   const role = useContext(CastRoles);
   const [last, setLast] = useState(face);
   if (face && face !== last) setLast(face);
   const f = face ?? last;
-  const sport = show.header?.show.kind === "sport";
-  // The sheet's own doors (a stat's board, a holder, a compare) open over it, as levels of one path (game-sheets.tsx).
+  // The card's own doors (a holder, a compare) open over it, as levels of one path (game-sheets.tsx).
   const drill = useGameDrill(show);
+  const from = useMemo(() => ({ game: leagueId }), [leagueId]);
+  const league = show.header?.sportsLeague;
+  const at = { show, seasonId, from, go: drill, foot, open: !!face, onOpenChange: (o: boolean) => !o && onClose() };
   return (
     <>
-      <Sheet open={!!face} onOpenChange={(o) => !o && onClose()} title={f?.name ?? ""} subtitle={f ? [role(f.name), f.group?.name].filter(Boolean).join(" · ") || undefined : undefined} foot={f ? foot : undefined}>
-        {f && (
-          <div data-wv-sheet={f.id}>
-            {sport ? (
-              <AthleteSheetBody seasonId={seasonId} show={show} p={{ name: f.name, role: role(f.name), photoUrl: f.photo, team: f.group?.name ?? "", line: null }} go={drill} />
-            ) : (
-              <CastSheetBody seasonId={seasonId} show={show} name={f.name} go={drill} leagueId={leagueId} />
-            )}
-          </div>
-        )}
-      </Sheet>
+      {f && (league ? <AthleteFace key={f.id} {...at} league={league} who={{ name: f.name, role: role(f.name), photo: f.photo, team: f.group?.name ?? null }} /> : <ShowFace key={f.id} {...at} name={f.name} photo={f.photo} />)}
       {drill.sheets}
     </>
   );
@@ -933,10 +927,13 @@ function PickSomeone({ out, week, taken, pts, when, comesIn, empty, onAll, onFac
           {free.slice(0, FIRST_FEW).map(({ f, total }) => {
             const why = whyWorth(f.id, free.map((x) => ({ id: x.f.id, total: x.total, last: x.last, tag: x.f.tag })), week.weeksThrough != null || !role(f.name) ? "episode" : "game");
             return (
-              <li key={f.id} className="flex items-center gap-3 border-b border-border">
+              <li key={f.id} className="relative flex items-center gap-3 border-b border-border">
                 <button type="button" data-door-cast={f.name} aria-label={`${f.name}: their season`} onClick={() => onFace(f)} className="nd-press flex-none py-2">
                   <Face src={f.photo} name={f.name} className="size-12 rounded-[3px]" />
                 </button>
+                <span className="pointer-events-none absolute left-0 top-1/2 size-12 -translate-y-1/2 [&>button]:pointer-events-auto">
+                  <WhoMark small name={nm(f.name)} onOpen={() => onFace(f)} />
+                </span>
                 <button type="button" data-wv-bring={f.name} disabled={!!going} aria-busy={going === f.id || undefined} onClick={() => void picking.run(() => pick(f))} className="nd-press flex min-h-[68px] min-w-0 flex-1 items-center gap-3 py-2 text-left">
                   <span className="min-w-0 flex-1">
                     <b className="block truncate text-body font-semibold leading-tight">{nm(f.name)}</b>
@@ -1254,7 +1251,7 @@ function moveLine(m: WaiverMove, shared: boolean, nm: Namer): { title: string; l
   return { title: `${who} got ${nm(m.add.name)}`, line: `for ${m.drop ? nm(m.drop.name) : "a spot"}${shared || !m.why ? "" : ` · ${m.why}`}` };
 }
 
-function RanWeek({ week, show }: { week: WaiverWeek; show: ShowData }) {
+function RanWeek({ seasonId, week, show }: { seasonId: string; week: WaiverWeek; show: ShowData }) {
   const nm = useContext(CastNames);
   const drill = useGameDrill(show);
   const [fa, setFa] = useState(false);
@@ -1301,7 +1298,7 @@ function RanWeek({ week, show }: { week: WaiverWeek; show: ShowData }) {
           </Btn>
         </section>
       )}
-      <FreeAgencySheet key={faPick?.id ?? "all"} open={fa} onOpenChange={setFa} week={week} pick={faPick} />
+      <FreeAgencySheet seasonId={seasonId} show={show} key={faPick?.id ?? "all"} open={fa} onOpenChange={setFa} week={week} pick={faPick} />
       {drill.sheets}
     </>
   );
@@ -1603,11 +1600,12 @@ function PickSheet({
 
 // ---------- free agency: instant, first come, first served ----------
 
-function FreeAgencySheet({ open, onOpenChange, week, pick = null }: { open: boolean; onOpenChange: (o: boolean) => void; week: WaiverWeek; pick?: WaiverFace | null }) {
+function FreeAgencySheet({ seasonId, show, open, onOpenChange, week, pick = null }: { seasonId: string; show: ShowData; open: boolean; onOpenChange: (o: boolean) => void; week: WaiverWeek; pick?: WaiverFace | null }) {
   const nm = useContext(CastNames);
   const role = useContext(CastRoles);
   // Opened on someone (the page's Swap in): straight to who goes for them.
   const [add, setAdd] = useState<WaiverFace | null>(pick);
+  const [looking, setLooking] = useState<WaiverFace | null>(null);
   const [busy, setBusy] = useState(false);
   const after = useAfterWaivers();
   const owed = week.team.filter((f) => week.replace.includes(f.id));
@@ -1630,6 +1628,7 @@ function FreeAgencySheet({ open, onOpenChange, week, pick = null }: { open: bool
     }
   };
   return (
+    <>
     <Sheet
       open={open}
       onOpenChange={(o) => {
@@ -1645,7 +1644,9 @@ function FreeAgencySheet({ open, onOpenChange, week, pick = null }: { open: bool
             <ul className="flex flex-col">
               {week.free.map((f) => (
                 <li key={f.id} className="flex min-h-[56px] items-center gap-2.5 border-t border-border py-1.5 first:border-t-0">
-                  <Face src={f.photo} name={f.name} className="size-10 flex-none rounded-[3px]" />
+                  <button type="button" data-door-cast={f.name} aria-label={`${f.name}: their season`} onClick={() => setLooking(f)} className="nd-press grid min-h-11 flex-none place-items-center">
+                    <Face src={f.photo} name={f.name} className="size-10 rounded-[3px]" />
+                  </button>
                   <span className="min-w-0 flex-1">
                     <b className="block text-row">{f.name}</b>
                     <small className="block text-detail text-muted-foreground">
@@ -1667,7 +1668,7 @@ function FreeAgencySheet({ open, onOpenChange, week, pick = null }: { open: bool
         ) : (
           <ul className="flex flex-col">
             {drops.map((f) => (
-              <li key={f.id}>
+              <li key={f.id} className="relative">
                 <button type="button" data-fa-drop={f.name} disabled={busy} onClick={() => go(f)} className="nd-press flex min-h-[56px] w-full items-center gap-2.5 border-t border-border py-1.5 text-left">
                   <Face src={f.photo} name={f.name} out={f.out != null} className="size-10 flex-none rounded-[3px]" />
                   <span className="min-w-0 flex-1">
@@ -1675,12 +1676,39 @@ function FreeAgencySheet({ open, onOpenChange, week, pick = null }: { open: bool
                     <small className="block text-detail text-muted-foreground">{f.out != null ? `Out · Episode ${f.out}` : `${f.points} points`}</small>
                   </span>
                 </button>
+                <span className="pointer-events-none absolute left-0 top-1/2 size-10 -translate-y-1/2 [&>button]:pointer-events-auto">
+                  <WhoMark small name={nm(f.name)} onOpen={() => setLooking(f)} />
+                </span>
               </li>
             ))}
           </ul>
         )}
       </div>
     </Sheet>
+      <WaiverFaceSheet
+        seasonId={seasonId}
+        show={show}
+        leagueId={week.leagueId}
+        face={looking}
+        onClose={() => setLooking(null)}
+        foot={
+          !looking || (!add && !can) ? null : (
+            <Btn
+              wide
+              data-fa-card-pick
+              disabled={busy}
+              onClick={() => {
+                setLooking(null);
+                if (add) void go(looking);
+                else setAdd(looking);
+              }}
+            >
+              {add ? `Send ${nm(looking.name)} back` : `Add ${nm(looking.name)}`}
+            </Btn>
+          )
+        }
+      />
+    </>
   );
 }
 
@@ -1958,7 +1986,7 @@ export function WaiverRunPage({ weeks }: { weeks: WaiverWeek[] | null }) {
     <PushedPage open={page.open && !!run} onClose={page.close} title={run ? `Waivers · after Episode ${run.episode}` : "Waivers"}>
       {week && run && (
         <div data-wv-run-page className="px-4 pb-12 pt-4">
-          <p className="type-caption text-body-small tracking-[0.04em]" style={{ color: gameInk(week.gameName) }}>
+          <p className="type-caption text-body-small tracking-[0.04em]" style={{ color: gameColour(week.gameName) }}>
             {week.name}
           </p>
           <p className="mt-1 text-detail text-muted-foreground">

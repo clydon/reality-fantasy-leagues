@@ -6,12 +6,14 @@ import { momentsFor } from "@/lib/game/formats/rulebook-moments.js";
 import { blockLabel } from "@/lib/game/formats/rulebook-schema.js";
 import type { LeagueState } from "@/lib/game/types";
 import { sayPart, sayStat, type EveryStat, type PartRead, type VoteNight } from "@/lib/stats/every";
-import { eventOf } from "@/new/show/record/moments";
+import { holdsOf } from "@/lib/stats/holds";
+import { partRules, partsToCome } from "@/lib/game/part-rules";
+import { eventOf, voteWords } from "@/new/show/record/moments";
 import type { SessionUser } from "./auth-helpers";
 import { pool } from "./db";
 import { readStates } from "./league-states";
 import type { ScoreIt } from "./score-it";
-import { seasonFactsFor, seasonTurns, type SeasonFactsFor } from "./season-stats";
+import { blocksOf, seasonFactsFor, seasonTurns, type SeasonFactsFor } from "./season-stats";
 import { games } from "./show-space";
 import { voteFields, votesSql } from "./vote-records";
 
@@ -78,13 +80,14 @@ export async function everyStat(user: SessionUser, seasonId: string, couchId: st
     }
   }
   const has = new Set(did.map((d) => d[2]));
-  const parts = partsOfSeason(f, has)
+  const later = partsToCome(f.book.blocks, (await blocksOf(seasonId, mark)).phaseStarts, mark);
+  const parts = partsOfSeason(f, has, later)
     .map((p) => ({ ...p, stats: p.stats.filter((s) => !secret.has(s.key) || has.has(s.key)).map((s) => (secret.has(s.key) && p.id !== "waysOut" ? { ...s, secret: true as const } : s)) }))
     .filter((p) => p.stats.length);
   const [votes, turns] = await Promise.all([votesIn(seasonId, mark, f.facts, did, missing, parts, at), seasonTurns(seasonId, f)]);
   return {
     mark,
-    people: cast.cast.map((c) => ({ name: c.name, first: c.first, photo: c.photo, out: c.out, finish: c.finish ?? null })),
+    people: cast.cast.map((c) => ({ name: c.name, first: c.first, photo: c.photo, out: c.out, ...(c.away ? { away: c.away.map((a): [number, number] => [a.out, a.back]) } : {}), finish: c.finish ?? null })),
     parts,
     did,
     left,
@@ -93,6 +96,7 @@ export async function everyStat(user: SessionUser, seasonId: string, couchId: st
     votes,
     games: yourGames(yours, mark, at),
     turns,
+    holds: holdsOf(f.book.blocks, (id) => f.book.aliases?.events?.[id] ?? id),
   };
 }
 
@@ -105,21 +109,26 @@ function waysIn(book: SeasonFactsFor["book"]): [key: string, exit: string][] {
 }
 
 /** Everything the season can count, by the show's own parts in its rulebook's order, named as the Episodes tab names it
- *  (show/record/moments.ts eventOf). A part nobody decides is one too (Below Deck's charter). */
-function partsOfSeason(f: SeasonFactsFor, has: Set<string>): PartRead[] {
+ *  (show/record/moments.ts eventOf). A part nobody decides is one too (Below Deck's charter). One that belongs to a stage you haven't come to isn't
+ *  listed yet, nor a way out through it ("Cut on day one of the final", to somebody in Episode 3): nobody can have any of it (part-rules.ts). */
+function partsOfSeason(f: SeasonFactsFor, has: Set<string>, later: ReturnType<typeof partsToCome>): PartRead[] {
   const { blocks, aliases } = f.book;
   const keyOf = (id: string) => aliases?.events?.[id] ?? id;
-  const all = momentsFor(blocks);
+  const all = momentsFor(blocks).filter((m) => !later(m.from) || has.has(keyOf(m.id)));
   const sc = {
     shapes: entryShapes(blocks),
     labels: Object.fromEntries(all.flatMap((m) => [[m.id, m.label], [keyOf(m.id), m.label]])),
     events: aliases?.events ?? {},
+    parts: partRules(blocks, aliases),
+    words: { person: blocks.cast?.singular ?? "person" },
     groups: [],
     phases: (blocks.season?.phases ?? []).map((p) => p.id),
   } as unknown as ScoreIt;
+  const sides = (blocks.twists ?? []).some((t) => t.type === "secretRole");
   const named = (xs: unknown) => (xs ?? []) as { id: string; name: string; decidedBy?: string; voters?: string }[];
-  const parts: { id: string; label: string; of: typeof all; vote?: string }[] = [
-    ...named(blocks.segments).map((s) => ({ id: `segment:${s.id}`, label: s.name, of: all.filter((m) => m.from.segment === s.id), ...(s.decidedBy === "vote" && s.voters === "cast" ? { vote: s.id } : {}) })),
+  const parts: { id: string; seg?: string; label: string; of: typeof all; vote?: string }[] = [
+    // (Where everybody came isn't a count of anything: it's the part's board, and its average place.)
+    ...named(blocks.segments).map((s) => ({ id: `segment:${s.id}`, seg: s.id, label: s.name, of: all.filter((m) => m.from.segment === s.id && !m.place), ...(s.decidedBy === "vote" && s.voters === "cast" ? { vote: s.id } : {}) })),
     ...named(blocks.twists).map((t) => ({ id: `twist:${t.id}`, label: t.name, of: all.filter((m) => m.from.twist === t.id) })),
     { id: "waysOut", label: blockLabel(blocks, "waysOut") ?? "Ways out", of: all.filter((m) => m.from.wayOut) },
     { id: "finale", label: "Finale", of: all.filter((m) => m.from.finale) },
@@ -129,19 +138,22 @@ function partsOfSeason(f: SeasonFactsFor, has: Set<string>): PartRead[] {
     const said = p.of.map((m) => ({ m, e: eventOf(sc, keyOf(m.id)) }));
     // A part's one result by the part's own name ("Won Immunity"); two kinds of winning in it, each by its whole name.
     const one = said.filter((x) => x.e.outcome).length === 1;
+    // A vote that only puts people up is one nobody survives: votes got at it are said as that.
+    const up = !!p.vote && sc.parts?.[p.vote]?.vote === "up";
+    const nameOf = (m: (typeof all)[number]) => (up && /^received votes/i.test(m.label) ? voteWords(m, true) : m.label);
     const stats = new Map(
       said.map(({ m, e }) => {
         const bad = (m.tags ?? []).includes("danger" as never) || (typeof m.defaultPoints === "number" && m.defaultPoints < 0);
-        return [keyOf(m.id), { key: keyOf(m.id), label: sayStat(e.outcome && one ? e.label : m.label, p.label), full: m.label, short: sayStat(m.short, p.label), ...(bad ? { bad: true as const } : {}) }] as const;
+        return [keyOf(m.id), { key: keyOf(m.id), label: sayStat(e.outcome && one ? e.label : nameOf(m), p.label), full: nameOf(m), short: sayStat(m.short, p.label), ...(bad ? { bad: true as const } : {}) }] as const;
       })
     );
     const four = p.vote ? (["ZeroVotes", "SurvivedVotes", "VotedWithMajority", "VotedAgainstMajority"] as const).map((x) => p.of.find((m) => m.id === `${p.vote}${x}`)) : [];
     const [none, stayed, right, wrong] = four.map((m) => (m ? keyOf(m.id) : null));
-    return { id: p.id, label: sayPart(p.id, p.label), full: p.label, stats: [...stats.values()], ...(p.vote ? { vote: { none, stayed, right, wrong } } : {}) };
+    return { id: p.id, label: sayPart(p.id, p.label), full: p.label, stats: [...stats.values()], ...(p.vote ? { vote: { none, stayed, right, wrong, ...(up ? { up: true as const } : {}), ...(sides ? { sides: true as const } : {}) } } : {}), ...((b) => (b?.key ? { board: { kind: b.kind, key: b.key } } : {}))(p.seg ? sc.parts?.[p.seg]?.board : undefined) };
   });
   if (has.has(OTHER_WAY)) out.find((p) => p.id === "waysOut")!.stats.push({ key: OTHER_WAY, label: "Left another way", full: "Left another way", short: "Another way" });
   // A result the rulebook has no moment for (one its rules dropped since): counted still, by the format's own name for it.
-  const known = new Set(out.flatMap((p) => p.stats.map((s) => s.key)));
+  const known = new Set(out.flatMap((p) => [...p.stats.map((s) => s.key), ...(p.board ? [p.board.key] : [])]));
   const format = StateLogic.formatOf(f.facts);
   for (const type of has) {
     const label = known.has(type) ? null : format.events.find((e) => e.id === type)?.label;
@@ -153,14 +165,27 @@ function partsOfSeason(f: SeasonFactsFor, has: Set<string>): PartRead[] {
 /** Each night's votes from the season's research, the answers vote-records.ts reads who voted for whom from, with the count beside them: the
  *  pages often give a count without every name. */
 async function votesIn(seasonId: string, mark: number, state: LeagueState, did: EveryStat["did"], missing: number[], parts: PartRead[], at: Map<string, number>): Promise<VoteNight[]> {
-  const format = StateLogic.formatOf(state);
-  const defs = Formats.votesOf(format);
   const vote = parts.find((p) => p.vote)?.vote;
-  if (!defs.length || !vote || mark < 1) return [];
+  if (!vote) return [];
+  const nights = await ballotsIn(seasonId, mark, state, at);
+  return nights
+    .filter(({ ep }) => !missing.includes(ep))
+    .map((v) => {
+      const voted = v.out.length > 0 || did.some(([n, , type]) => n === v.ep && (type === vote.stayed || type === vote.right));
+      return { ...v, known: !voted || v.against.length > 0 };
+    });
+}
+
+/** Who voted for whom on each night through `mark`, as the season's research says it, whether or not the show counts votes for anything
+ *  (a stat's page and the Episodes tab read it alike). `at`: each of the cast's place in the caller's own list. None for a show nobody votes on. */
+export async function ballotsIn(seasonId: string, mark: number, state: LeagueState, at: Map<string, number>): Promise<Omit<VoteNight, "known">[]> {
+  const format = StateLogic.formatOf(state);
+  const defs = Formats.ballotsOf(format);
+  if (!defs.length || mark < 1) return [];
   const { rows } = await pool.query<{ ep: number; cast: unknown }>(
     `SELECT er.episode_number AS ep, ${votesSql("er.payload", "$3")} AS cast FROM episode_research er JOIN show_seasons ss ON ss.show_id = er.show_id AND ss.season_number = er.season_number
       WHERE ss.id = $1 AND er.source = 'combined' AND er.episode_number <= $2`,
-    [seasonId, mark, voteFields(format)]
+    [seasonId, mark, voteFields(format, defs)]
   );
   const by = new Map(rows.map((r) => [Number(r.ep), Array.isArray(r.cast) ? (r.cast as Record<string, unknown>[]) : []]));
   const known = new Map<string, number | null>();
@@ -172,7 +197,6 @@ async function votesIn(seasonId: string, mark: number, state: LeagueState, did: 
   const exits = new Set(defs.flatMap((d) => d.exitMethods.map((x) => x.toLowerCase())));
   const seat = new Map(state.castaways.map((c) => [c.id, at.get(c.name)]));
   return Array.from({ length: mark }, (_, i) => i + 1)
-    .filter((n) => !missing.includes(n))
     .map((ep) => {
       const against = new Map<number, number>();
       const wrote: [number, number][] = [];
@@ -189,8 +213,7 @@ async function votesIn(seasonId: string, mark: number, state: LeagueState, did: 
         }
       }
       const out = (state.episodes.find((e) => e.number === ep)?.events ?? []).filter((x) => exits.has((x.method ?? "").toLowerCase())).flatMap((x) => seat.get(x.castawayId) ?? []);
-      const voted = out.length > 0 || did.some(([n, , type]) => n === ep && (type === vote.stayed || type === vote.right));
-      return { ep, known: !voted || against.size > 0, against: [...against], wrote, out };
+      return { ep, against: [...against], wrote, out };
     });
 }
 

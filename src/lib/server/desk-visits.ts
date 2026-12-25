@@ -1,9 +1,11 @@
 import { deviceName } from "@/lib/device-name";
+import { SEASON_NAME_SQL } from "@/lib/game/season-name.js";
 import { sportsGameName } from "@/lib/sports/play-name";
 import { stepSaid, visitsOf, type Did, type Names, type Visit } from "@/lib/visits";
 import type { SessionUser } from "./auth-helpers";
 import { HttpError, pool } from "./db";
 import { PERSON_NAME_SQL } from "./person-name";
+import { inChat, inNight, quickOf } from "./said";
 import { flushSteps } from "./visits";
 
 // What they've been doing (docs/RELEASE-ARRIVALS.md): somebody's last thirty days on the desk, by visit, a time and one plain line each; and who's
@@ -36,14 +38,15 @@ const ACTS = `
   UNION ALL SELECT 'call', updated_at, season_id, NULL, NULL, false, NULL FROM episode_calls WHERE user_id = $1
   UNION ALL SELECT 'call', a.answered_at, c.season_id, NULL, NULL, false, NULL FROM show_call_answers a JOIN show_calls c ON c.id = a.call_id WHERE a.user_id = $1
   UNION ALL SELECT 'call', answered_at, NULL, NULL, NULL, false, NULL FROM midgame_call_answers WHERE user_id = $1
-  UNION ALL SELECT 'chat', created_at, NULL, NULL, NULL, false, NULL FROM chat_messages WHERE user_id = $1 AND type = 'message'
+  UNION ALL SELECT 'chat', created_at, NULL, NULL, NULL, false, NULL FROM chat_messages WHERE user_id = $1 AND type = 'message' AND ${inChat("chat_messages")}
   UNION ALL SELECT 'reacted', created_at, NULL, NULL, NULL, false, NULL FROM chat_reactions WHERE user_id = $1
   UNION ALL SELECT 'poll', created_at, NULL, NULL, NULL, false, NULL FROM couch_polls WHERE created_by = $1
   UNION ALL SELECT 'vote', voted_at, NULL, NULL, NULL, false, NULL FROM couch_poll_votes WHERE user_id = $1
   UNION ALL SELECT 'gif', updated_at, season_id, NULL, episode, false, NULL FROM episode_gifs WHERE user_id = $1
   UNION ALL SELECT 'plan', created_at, season_id, NULL, NULL, false, NULL FROM watch_plans WHERE created_by = $1
   UNION ALL SELECT 'watch', p.joined_at, s.season_id, NULL, NULL, false, NULL FROM watch_session_people p JOIN watch_sessions s ON s.id = p.session_id WHERE p.user_id = $1
-  UNION ALL SELECT 'live', created_at, season_id, NULL, NULL, false, NULL FROM watch_reactions WHERE user_id = $1
+  UNION ALL SELECT 'live', created_at, season_id, NULL, NULL, false, NULL FROM chat_messages WHERE user_id = $1 AND ${inNight("chat_messages")}
+  UNION ALL SELECT 'live', created_at, season_id, NULL, NULL, false, NULL FROM watch_reactions WHERE user_id = $1 AND ${quickOf("watch_reactions")}
   UNION ALL SELECT 'trivia', played_at, NULL, NULL, NULL, false, NULL FROM trivia_plays WHERE user_id = $1
   UNION ALL SELECT 'flag', created_at, season_id, NULL, NULL, false, NULL FROM fact_disputes WHERE user_id = $1
   UNION ALL SELECT 'opinion', answered_at, season_id, NULL, NULL, false, NULL FROM result_opinions WHERE asked_of = $1
@@ -124,7 +127,7 @@ async function namesFor(seasons: string[], games: string[]): Promise<Names> {
   const [{ rows: ss }, { rows: gs }] = await Promise.all([
     seasons.length
       ? pool.query(
-          `SELECT ss.id, COALESCE(ss.name, s.name || ' ' || ss.season_number, s.name) AS name, s.castaway_term AS castaway, s.castaway_plural AS people, s.episode_term AS episode
+          `SELECT ss.id, COALESCE(${SEASON_NAME_SQL}, s.name) AS name, s.castaway_term AS castaway, s.castaway_plural AS people, s.episode_term AS episode
              FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = ANY($1::uuid[])`,
           [seasons]
         )

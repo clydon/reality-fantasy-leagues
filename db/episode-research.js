@@ -51,6 +51,7 @@ const { z } = require("zod");
 const { termsFor } = require("./wiki-sync.js");
 const StateLogic = require("../src/lib/game/state-logic.js");
 const { askedAs } = require("../src/lib/game/show-asked.js");
+const { askedSeason } = require("../src/lib/game/season-name.js");
 const { listedAs, listedNote, whoIs, rosterOf, calledIn } = require("../src/lib/game/formats/cast-listed.js");
 // The show's game rules (docs/PLAN-show-formats.md): what the checklist asks, which contradictions to
 // flag, and which answers become which results are the format's. The run, the providers, the
@@ -63,7 +64,6 @@ const ShowFormats = require("./show-formats.js");
 // rules ask by the episode it's researching, not just what the show's format asks.
 const SeasonRuleChanges = require("./season-rule-changes.js");
 const Rulebooks = require("./rulebooks.js");
-const embeddings = require("./embeddings.js");
 const Air = require("../src/lib/game/air-schedule.js");
 // The format section (F2): how the game is organised at each episode's end, its vocabulary and our reading of it.
 const FormatStates = require("../src/lib/game/formats/format-state.js");
@@ -74,6 +74,7 @@ const EpisodeFacts = require("../src/lib/game/formats/episode-facts.js");
 const Timeline = require("../src/lib/game/formats/format-timeline.js");
 const FormatTimelines = require("./format-timeline.js");
 const { researchAwards, researchUnsureFrom } = require("../src/lib/game/formats/rules.js");
+const { comebackFromLeft } = require("../src/lib/game/formats/rulebook-roster.js");
 
 // ---------- the checklist ----------
 // Deliberately three-valued. `unknown` is not a failure state, it is the honest answer when the
@@ -481,7 +482,7 @@ const BetAnswers = z
 // Provider-neutral on purpose: it says "search" and never names a tool, because the three providers
 // expose search as three different mechanisms (a server tool, a grounding flag, a search parameter)
 // and none of them needs to be told what its own search is called.
-function buildPrompt({ showName, season, episodeNumber, castNames, called = {}, castGroups = {}, formatGoingIn = null, groupWord = null, terms, domains = [], format, bets = [] }) {
+function buildPrompt({ showName, season, seasonAsked = season, episodeNumber, castNames, called = {}, castGroups = {}, formatGoingIn = null, groupWord = null, terms, domains = [], format, bets = [] }) {
   // The season's word for its groups when the timeline says it (F3 part 2: the context's), else the show's own.
   const group = String(groupWord || terms.tribe || "tribe").toLowerCase();
   const groupOf = (n) => (format.hasGroups && castGroups[n] ? castGroups[n] : null);
@@ -509,7 +510,7 @@ function buildPrompt({ showName, season, episodeNumber, castNames, called = {}, 
   ].join("\n");
 
   const user = [
-    `${showName} season ${season}, episode ${episodeNumber}.`,
+    `${showName} season ${seasonAsked}, episode ${episodeNumber}.`,
     "",
     `Research what happened in this episode and fill in the checklist for each of these ${castNames.length} ${terms.castaways}:`,
     "",
@@ -1493,7 +1494,7 @@ function validateResearch(parsed, castNames, terms, format, opts = {}) {
     const newcomers = (opts.formatGoingIn && opts.formatGoingIn.newcomers) || [];
     problems.push(...FormatStates.formatStateProblems(parsed.formatState, { resolve, entries: [...byName.values()], goingIn, newcomers, episode: opts.episode || null }));
     problems.push(...newGroupDisagreements(parsed.formatState, [...byName.values()]));
-    if (format.hasGroups) fromState = applyStateMoves([...byName.values()], parsed.formatState, opts.groups);
+    if (format.hasGroups) fromState = applyStateMoves([...byName.values()], parsed.formatState, opts.groups, inPairs(format, opts.episode));
     // F3 part 2: someone new isn't on the list until the next episode's research asks about them (the timeline has them), and
     // reaches a game only once a person adds them to its cast: the cue, for whoever reviews this.
     for (const x of parsed.formatState.newcomers || []) {
@@ -1505,7 +1506,7 @@ function validateResearch(parsed, castNames, terms, format, opts = {}) {
   } else if (format.hasGroups && opts.storedState && Array.isArray(opts.storedState.groups)) {
     // A pass about some of the cast leaves the section out (formatForAsking): the stored one is the whole cast's, so its moves
     // speak for whoever it places among those asked again, as a full pass's would (F3 part 1's Noticed).
-    fromState = applyStateMoves([...byName.values()], opts.storedState, opts.groups);
+    fromState = applyStateMoves([...byName.values()], opts.storedState, opts.groups, inPairs(format, opts.episode));
   }
   problems.push(...tribalGroupProblems(parsed, castNames, format, opts.groups, fromState));
 
@@ -1519,14 +1520,20 @@ function validateResearch(parsed, castNames, terms, format, opts = {}) {
   return { entries: answered, problems, fatal, counts };
 }
 
+// Whether the season's rulebook has everyone in pairs at an episode (rulebook-compile.js research.pairs): then a pair is a group like any other.
+function inPairs(format, episode) {
+  const spans = (format.data && format.data.research && format.data.research.pairs) || [];
+  return Number.isInteger(episode) && spans.some((s) => s.fromEpisode <= episode && (s.untilEpisode == null || episode <= s.untilEpisode));
+}
+
 // Each person's group move from the format section (F3; FormatStates.movesFromState), worked out once, here, with the same
 // groups going in the review shows (a league's own cast too), and stored as newGroup, which staging reads. The section speaks
 // for everyone it places on a named tribe or team, moved or not, over any newGroup the answer has; anyone else (someone who
 // moved and went home the same night, whom the groups at the end can't hold; a section that doesn't say) keeps what the
 // answer said. Returns { placed: who it spoke for (lower case), atEnd: whether its grouping change came at the episode's
 // end, so the groups at a vote before it were the ones going in }, for the Tribal check. In place.
-function applyStateMoves(entries, state, goingIn) {
-  const moves = FormatStates.movesFromState(state, goingIn || {});
+function applyStateMoves(entries, state, goingIn, pairs = false) {
+  const moves = FormatStates.movesFromState(state, goingIn || {}, { pairs });
   const low = (s) => String(s || "").trim().toLowerCase();
   const byName = new Map([...moves].map(([name, group]) => [low(name), group]));
   for (const e of entries) if (e && byName.has(low(e.name))) e.newGroup = byName.get(low(e.name));
@@ -1599,7 +1606,7 @@ async function catalogEntry(pool, showSlug, season, label) {
   const { rows } = await pool.query(
     `SELECT s.id AS show_id, s.name AS show_name, s.listing, s.castaway_term, s.tribe_term,
             s.research_domains, s.wiki_api_url, s.format,
-            ss.id AS season_id, ss.name AS season_name
+            ss.id AS season_id, ss.name AS season_name, ss.called AS season_called
        FROM shows s LEFT JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number = $2
       WHERE s.slug = $1`,
     [showSlug, season]
@@ -1618,6 +1625,9 @@ async function catalogEntry(pool, showSlug, season, label) {
   const asking = await Rulebooks.seasonResearchRulebook(pool, rows[0].season_id, { formatId: rows[0].format });
   rows[0].rulebook_format = asking.format;
   rows[0].rulebook_asking = asking.rulebook;
+  // People who left can come back into it, by the rulebook that asks: nobody's dropped from the questions once they've gone (stillInGame).
+  const { rows: rb } = asking.format ? await pool.query("SELECT r.blocks FROM show_seasons ss JOIN rulebooks r ON r.id = ss.rulebook_id WHERE ss.id = $1", [rows[0].season_id]) : { rows: [] };
+  rows[0].comes_back = comebackFromLeft(rb[0] && rb[0].blocks);
   // ...and the season's approved rule changes, which contextFrom layers on by episode.
   rows[0].rule_changes = await SeasonRuleChanges.approvedChanges(pool, rows[0].season_id);
   return rows[0];
@@ -1685,7 +1695,10 @@ function domainsFor(entry) {
 // research stored whole (the catch-up's answers aren't, nor what's entered by hand), who its accepted
 // results say left: The Traitors 5's last two episodes would have asked about three people who'd gone
 // (2026-12-22) -- matched by name the same forgiving way everything else here matches names.
-async function stillInGame(pool, showId, season, episodeNumber, castNames, called = {}) {
+// Where the show brings back people who left (`comesBack`: a second chance, a viewers' vote), everyone's still asked about, as
+// formats/rulebook-roster.js whoToAsk has it: whatever they did once they were back was lost (Love Island USA 8, 2026-12-23).
+async function stillInGame(pool, showId, season, episodeNumber, castNames, called = {}, comesBack = false) {
+  if (comesBack) return { active: castNames, skipped: [] };
   const gone = new Set();
   const { rows: ext } = await pool.query(
     "SELECT payload FROM wiki_extractions WHERE show_id=$1 AND season_number=$2 AND kind='episodes'",
@@ -1743,6 +1756,8 @@ function contextFrom(entry, showSlug, season, episodeNumber, castNames, called, 
     showSlug,
     showName: askedAs({ name: entry.show_name, listing: entry.listing }),
     season: Number(season),
+    // How the question says it: what people call the season, which isn't always the number it's filed by.
+    seasonAsked: askedSeason({ season_number: Number(season), called: entry.season_called }),
     seasonId: entry.season_id || null,
     seasonName: entry.season_name || null,
     episodeNumber,
@@ -1770,7 +1785,7 @@ async function resolveSeasonResearchContext(pool, showSlug, season, episodeNumbe
         "the checklist is one question per person, so it needs the list of people."
     );
   }
-  const { active, skipped } = await stillInGame(pool, entry.show_id, season, episodeNumber, castNames, called);
+  const { active, skipped } = await stillInGame(pool, entry.show_id, season, episodeNumber, castNames, called, entry.comes_back);
   const [castGroups, timeline] = await Promise.all([
     groupsGoingInto(pool, entry.season_id, episodeNumber),
     FormatTimelines.seasonFormatTimeline(pool, { showId: entry.show_id, season, cast: castNames, before: episodeNumber }),
@@ -1851,7 +1866,7 @@ async function resolveResearchContext(pool, leagueId, episodeNumber) {
         "cast in Admin > Shows & Seasons first, or enter the cast in the league."
     );
   }
-  const { active, skipped } = await stillInGame(pool, entry.show_id, season, episodeNumber, castNames, called);
+  const { active, skipped } = await stillInGame(pool, entry.show_id, season, episodeNumber, castNames, called, entry.comes_back);
   const [castGroups, timeline] = await Promise.all([
     groupsGoingInto(pool, entry.season_id, episodeNumber, castFrom === "league" ? league : null),
     FormatTimelines.seasonFormatTimeline(pool, { showId: entry.show_id, season, cast: castNames, before: episodeNumber }),
@@ -1872,7 +1887,7 @@ async function resolveResearchContext(pool, leagueId, episodeNumber) {
 // unpredictable spend. Their commissioners grade by hand.
 const MAX_BETS = 30;
 
-// How a bet's wording is matched to its answer later (the suggested-answer route): case, spacing and
+// How a bet's wording is matched to its answer later (BetLogic.settleByAI): case, spacing and
 // trailing punctuation don't make it a different question.
 // The engine's own rule (BetLogic.key), so a league's bet and its research answer always agree on it.
 function betKey(label) {
@@ -1921,21 +1936,6 @@ function betAnswersFrom(parsed, bets) {
         confidence: a.confidence || "low",
       };
     });
-}
-
-/**
- * The research answer to one side bet, looked up by its wording, or null when this episode's research
- * didn't settle that bet (no research yet, or the bet was made after it ran).
- */
-async function storedBetAnswer(pool, { showId, season, episodeNumber, label }) {
-  const { rows } = await pool.query(
-    "SELECT payload, researched_at FROM episode_research WHERE show_id=$1 AND season_number=$2 AND episode_number=$3 AND source = 'combined'",
-    [showId, season, episodeNumber]
-  );
-  if (!rows.length) return { researched: false, answer: null };
-  const key = betKey(label);
-  const found = ((rows[0].payload && rows[0].payload.betAnswers) || []).find((a) => betKey(a.question) === key) || null;
-  return { researched: true, researchedAt: rows[0].researched_at, answer: found };
 }
 
 // ---------- the cache (db/migrations/0014) ----------
@@ -3065,15 +3065,6 @@ async function pastedRun(pool, ctx, episodeNumber, trimmed, opts) {
   const stored = await storeResearch(pool, ctx, parsed, provenance, opts);
   const payload = stored.payload;
 
-  if (!opts.dry && stored.id) {
-    try {
-      const { stored: chunkCount } = await embeddings.storeChunksForEpisode(pool, ctx, payload);
-      console.log(`[research] embedded ${chunkCount} chunk(s) for semantic search`);
-    } catch (e) {
-      console.log(`[research] ! could not embed for semantic search (side-bet suggestions won't see this episode): ${e.message}`);
-    }
-  }
-
   // A second pass that contradicts the first on whether something happened: the reviewer decides.
   if (stored.merged && stored.merged.disagreements && stored.merged.disagreements.length) review.problems.push(...stored.merged.disagreements);
   // `submitted`: this paste's own answers, before they were folded into the stored ones (step 6b keeps each as a source).
@@ -3109,7 +3100,7 @@ async function runFor(pool, ctx, opts) {
     `[research] tokens: ${out.usage.input_tokens} in / ${out.usage.output_tokens} out` +
       ` (${out.passes} call${out.passes === 1 ? "" : "s"}), ${out.pagesRead.length} page(s) read`
   );
-  // Stored with the bets' own wording (the model answered by number), for the suggested-answer route.
+  // Stored with the bets' own wording (the model answered by number), for the engine that settles them.
   if (bets.length) out.parsed.betAnswers = betAnswersFrom(out.parsed, bets);
 
   const review = validateResearch(out.parsed, ctx.castNames, ctx.terms, ctx.format, { called: ctx.called, groups: ctx.castGroups, formatGoingIn: ctx.formatGoingIn, episode: episodeNumber });
@@ -3153,20 +3144,6 @@ async function runFor(pool, ctx, opts) {
     betsAsked: bets.map((b) => b.label),
   };
   const stored = await storeResearch(pool, ctx, out.parsed, provenance, opts);
-
-  // Semantic search (db/embeddings.js) over the same answer, best-effort. Deliberately not fatal to
-  // this run: the checklist itself is already stored and is the valuable part, and an embedding
-  // hiccup (the model failing to load, a transient error) shouldn't undo a successful research
-  // run over a feature that only backs side-bet suggestions. --dry skips it, same as storeResearch
-  // itself -- there is nothing durable yet to search against.
-  if (!opts.dry && stored.id) {
-    try {
-      const { stored: chunkCount } = await embeddings.storeChunksForEpisode(pool, ctx, out.parsed);
-      console.log(`[research] embedded ${chunkCount} chunk(s) for semantic search`);
-    } catch (e) {
-      console.log(`[research] ! could not embed for semantic search (side-bet suggestions won't see this episode): ${e.message}`);
-    }
-  }
 
   return { ...ctx, ...review, payload: out.parsed, provenance, cached: false, id: stored.id };
 }
@@ -3247,7 +3224,6 @@ module.exports = {
   betKey,
   openBetsFor,
   betAnswersFrom,
-  storedBetAnswer,
   validateResearch,
   researchEpisode,
   researchSeasonEpisode,

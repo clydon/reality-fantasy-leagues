@@ -1,6 +1,6 @@
 # The hub, round 3: the shape (impeccable shape, bolder, animate)
 
-Pass A. First-view rules: [hub-r3-pfd.md](hub-r3-pfd.md). Built at `/home/lab?d=premiere|lit|lineup|feature` (dev only, a 404 in
+Pass A. First-view rules: [hub-r3-pfd.md](hub-r3-pfd.md). Built at `/home/lab?d=premiere|lit|lineup|feature` (in git until 2026-12-23; dev only, a 404 in
 production), over the app's own home reads.
 
 ## One order, four stagings

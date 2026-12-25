@@ -175,15 +175,6 @@ export async function botLanes(o: BotChoice = {}): Promise<BotLane[]> {
   return [...out.filter((l) => l.provider === "codex"), ...out.filter((l) => l.provider !== "codex")];
 }
 
-/** How many questions the bots answer at once for this kind: each bot answering now gives one for a browser (ChatGPT, Claude)
- *  and CODEX_AT_ONCE for Codex (llm-browser-api's CODEX_PARALLEL, 3 by default). 0 with none up. */
-const CODEX_AT_ONCE = 3;
-export async function askBotSlots(o: BotChoice = {}): Promise<number> {
-  if (!configured(o)) return 0;
-  const provider = o.provider ?? (await askedProvider(o.kind));
-  const up = (await Promise.all(urlsFor(o).map(health))).filter(Boolean).length;
-  return up * (provider === "codex" ? CODEX_AT_ONCE : 1);
-}
 const configured = (o: BotChoice = {}) => !!o.bot || askBotConfigured;
 
 /**

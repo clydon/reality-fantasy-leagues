@@ -13,7 +13,7 @@
 //   scores     a touchdown while I look: it crosses the page and the score rolls
 //   league     its line's Show: small scores for the games on; Hide again
 //   watch      Watch along opens the game's live view over Home, says I'm in it; back is Home, on the same channel
-//   doors      the picture and the lit poster's second tap open the matchup; the league's line its page
+//   doors      the picture and the lit poster's second tap open the matchup; "Go to Patriots" the team's own page; the league's line its page
 //   over       held, "It's over" with the next one; told, who won
 //   ahead      tomorrow: the time is the number, and nothing's held
 //   due        a pick due on the team's next game (this week's own, on the real clock) is its bar, and opens the pick
@@ -131,9 +131,12 @@ const PARTS = {
     check(became(cold, "row").length === 1 && became(cold, "channel").length === 1 && /On now/.test(end.tags), "they come, and nothing changes place", [became(cold, "row"), became(cold, "channel"), end.tags]);
     const casey = await visit("casey");
     check(!casey.first && casey.seen[0].row && !/"holds"|"first"/.test(casey.home), "someone with no sport: nothing more in their home read", casey.home.slice(-200));
-    await q("UPDATE user_settings SET hub = NULL WHERE user_id = $1", [me]);
+    await q("UPDATE user_settings SET hub = 'today' WHERE user_id = $1", [me]);
     const off = await visit("alex", null, "[data-scores-strip]");
-    check(!/first=/.test(off.url) && !off.first && off.home.length > 1000, "the switch off: today's Home asks for none of it and is sent none", off.url);
+    check(!/first=/.test(off.url) && !off.first && off.home.length > 1000, "the switch off: the older Home asks for none of it and is sent none", off.url);
+    await q("UPDATE user_settings SET hub = NULL WHERE user_id = $1", [me]);
+    const never = await visit("alex");
+    check(never.first && never.seen[0].channel === NE, "somebody who has never touched the switch: up on the home read, on the game that's on", never.seen[0]);
     await q("UPDATE user_settings SET hub = 'channels' WHERE user_id = $1", [me]);
     await q("DELETE FROM team_follows WHERE user_id = $1 AND league = 'hockey/nhl'", [me]);
     await q("DELETE FROM league_follows WHERE user_id = $1 AND league = 'hockey/nhl'", [me]);
@@ -343,6 +346,13 @@ const PARTS = {
       check(true, "so does the lit poster's second tap");
       await b.page.goBack();
       await b.page.locator("[data-channels]").waitFor({ timeout: 30000 });
+      await b.page.waitForTimeout(700);
+      const way = b.page.locator("[data-door] [data-go]");
+      const says = (await way.innerText()).trim();
+      await way.tap();
+      check(says === "Go to Patriots" && (await b.page.waitForURL(/\/schedule\?team=17/, { timeout: 60000 }).then(() => true, () => false)), "Go to Patriots opens the team's own page", [says, b.page.url()]);
+      await b.page.goBack();
+      await b.page.locator("[data-channels]").waitFor({ timeout: 30000 });
       await b.page.locator('[data-league="football/nfl"] a').first().tap();
       await b.page.waitForURL(/\/league\/football\/nfl/, { timeout: 60000 });
       check(!/\/game\//.test(b.page.url()), "the league's line opens the league");
@@ -352,12 +362,12 @@ const PARTS = {
   }],
 
   "the switch": ["G3", async () => {
-    await q("UPDATE user_settings SET hub = NULL WHERE user_id = $1", [world.users.alex]);
+    await q("UPDATE user_settings SET hub = 'today' WHERE user_id = $1", [world.users.alex]);
     const b = await phone("alex");
     try {
       await b.page.goto(`${BASE}/home`, { waitUntil: "load", timeout: 180000 });
       await b.page.locator("[data-scores-strip]").waitFor({ timeout: 60000 });
-      check((await b.page.locator("[data-channels]").count()) === 0 && (await b.page.locator("[data-league-card]").count()) === 1, "off: today's Home, its scores strip and its league's card");
+      check((await b.page.locator("[data-channels]").count()) === 0 && (await b.page.locator("[data-league-card]").count()) === 1, "off: the older Home, its scores strip and its league's card");
     } finally {
       await b.close();
       await q("UPDATE user_settings SET hub = 'channels' WHERE user_id = $1", [world.users.alex]);

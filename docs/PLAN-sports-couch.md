@@ -290,7 +290,7 @@ recommendations: decisions.md). The design: [league-scores-spec.md](design-round
 - **Leftovers:** BACKLOG 254 (k)–(n).
 
 **B1's build notes, session 3: Games (2026-11-22, lane `sports-couch`, port 3019; not merged; no migration).** Story: https://claude.ai/artifact/4ncmkRanywVoPbH6N7pTjh. **Approved as built** (the user, 2026-11-22, taking both
-recommendations: decisions.md). The design: [league-games-spec.md](design-round/league-games-spec.md) (Intent), `-first-view.md` (PFD), `-shape.md`
+recommendations: decisions.md). The design: [league-games-spec-2026-11-22.md](design-round/league-games-spec-2026-11-22.md) (Intent), `-first-view.md` (PFD), `-shape.md`
 (Impeccable), `-check.md` (the check and its one batch).
 - **Where:** `src/new/screens/league-games.tsx` (`LeagueGames`), round 2's groups: **Your games here** (the show launcher's
   `LaunchRow`, due first, the move in chyron line, else "All set"; faces from the couch's games read), **With the couch** (its games
@@ -462,6 +462,8 @@ Story: https://claude.ai/artifact/BqzTDp21SuBUZ7raWkf7Qx. **Approved as built** 
 
 - **C1. Rivalries** (L): found from follows and the schedule; the rivalry card; the challenge (Winner and margin, an invite to one
   person); sides as public picks; margins hidden until kickoff; the result; the couch's rivalry record across seasons.
+**Gone since:** the league page's redesign (2026-11-29) stopped drawing the rivalry card, and it went on 2026-12-23 with its route, its push
+and its story (docs/DEAD-CODE.md, 4a; git has them). `rivalriesOf`, who meets whom, stays, and so does the game's spec.
 **C1's build notes (2026-11-22, lane `sports-couch`, port 3019; not committed; no migration, no new ESPN read; one engine change).**
 Story: https://claude.ai/artifact/7nq5aqBuq4o2Eh5YnsfAt7. **Approved as built** (the user, 2026-11-22, taking the three recommendations:
 decisions.md). The design:

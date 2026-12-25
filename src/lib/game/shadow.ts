@@ -7,7 +7,7 @@ import type { LeagueRulebook, LeagueState } from "./types";
 
 // Shadow games (docs/PLAN-researched-survivor.md): a couch's real games copied, every move and result as they are, to be
 // played on other rules without touching the real ones. The local tool (scripts/dev-test/shadow-leagues.js, from a backup)
-// and production's test couch (src/lib/server/test-couch.ts, from the live games) both build them with these. Pure.
+// and production's test couch (from the live games, until it was retired: BACKLOG 36) both built them with these. Pure.
 //
 // The rules a shadow plays by:
 //   same        the real game's own, unchanged (the baseline: every table matches)

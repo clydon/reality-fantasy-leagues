@@ -47,7 +47,6 @@ function check(ok, what, detail = "") {
   const closers = [];
   try {
     const fx = await fixture.up(pool);
-    for (const u of Object.values(fx.users)) await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [u]);
     const sid = fx.seasonId;
     const q = `?couch=${fx.couchId}`;
     const as = {};
@@ -161,20 +160,20 @@ function check(ok, what, detail = "") {
       };
 
       await page.goto(`${BASE}/show/${sid}/games`, { waitUntil: "load" });
-      await page.locator('[data-start-row="start"]').waitFor({ timeout: 30000 }).catch(() => {});
+      await require("./show-tab").canStart(page, { timeout: 30000 }).catch(() => {});
       check((await page.locator("[data-couch-practice], [data-practice]").count()) === 0, "the Games tab: no practice couch (retired)");
       await wide("the Games tab");
 
       // Start a game (docs/PLAN-start-a-game-redo.md E1a) offers computer players in Who's playing on every base they play (a draft,
       // a pick): how many and how sharp, under the square. check-start-a-game.js starts a game with them.
-      await page.locator('[data-start-row="start"]').click();
+      await require("./show-tab").start(page);
       await page.locator("[data-gallery=gallery]").waitFor({ timeout: 60000 });
       await page.locator("[data-gallery-lead]").first().click();
       await page.locator("[data-gallery-row=who]").click();
       await page.locator('[data-gallery-choice="bot"]').waitFor({ timeout: 10000 }).catch(() => {});
       await page.locator('[data-gallery-choice="bot"]').click().catch(() => {});
-      await page.locator('[data-gallery-controls] [data-control="level"]').waitFor({ timeout: 5000 }).catch(() => {});
-      check((await page.locator('[data-gallery-choice="bot"][data-chosen]').count()) === 1 && (await page.locator('[data-gallery-controls] [data-control="level"] [data-option]').count()) === 3, "Start a game: Computer players in Who's playing, with how many and how sharp");
+      await page.locator('[data-trow="bot"] [data-control="level"]').waitFor({ timeout: 5000 }).catch(() => {});
+      check((await page.locator('[data-gallery-choice="bot"][data-chosen]').count()) === 1 && (await page.locator('[data-trow="bot"] [data-control="level"] [data-option]').count()) === 3, "Start a game: Computer players in Who's playing, with how many and how sharp");
       await shot("start-bots");
       await wide("Start a game");
       await page.keyboard.press("Escape");
@@ -188,7 +187,7 @@ function check(ok, what, detail = "") {
       await page.locator("[data-computer-players]").scrollIntoViewIfNeeded();
       await shot("members-bots");
       await wide("Manage this game");
-      await page.locator("[data-bot-menu]").first().click();
+      await page.locator("[data-computer-players] [data-bot] button").first().click();
       await page.locator("[data-bot-sheet]").waitFor();
       await b.settle();
       await shot("bot-sheet");

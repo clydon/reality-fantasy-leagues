@@ -1,7 +1,7 @@
 // Dev-only: Channels, the real hub (docs/PLAN-hub.md), photographed at 390 on the world hub-i-world.js has up, each frame beside the lab's
 // (hub-j-shots.js's stills in .ui-atlas/hub-j/shots) where there is one: what the build is judged against.
 //   BASE=http://localhost:3035 node scripts/dev-test/hub-shots.js [--who=alex] [--views=open,traitors] [--height=844] [--light] [--whole] [--reduce]
-//        [--off]           today's Home instead (their switch off)
+//        [--off]           the older Home instead (their switch off)
 //        [--beside=0]      the page alone
 //        [--slow=<ms>]     the couch's read held back so long: the page as it stands before it, and how far anything moved when it landed
 //        [--cold]          every read held back: the loading look
@@ -41,7 +41,7 @@ async function beside(browser, a, b, out) {
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const pool = new Pool({ connectionString: url });
-  await pool.query("UPDATE user_settings SET hub = $2 WHERE user_id = ANY($1::text[])", [Object.values(WORLD.users), has("off") ? null : "channels"]);
+  await pool.query("UPDATE user_settings SET hub = $2 WHERE user_id = ANY($1::text[])", [Object.values(WORLD.users), has("off") ? "today" : "channels"]);
   await pool.end();
   const { page, close } = await open({ user: `zt_hi_${WHO}`, pass: "zt-pass-12345", width: 390, height: H, motion: has("reduce") ? "reduce" : "on", keep: true });
   onScreen(page);

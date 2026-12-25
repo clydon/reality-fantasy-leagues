@@ -75,12 +75,13 @@ export async function nudgeMove(user: SessionUser, leagueId: string, playerId: s
   const byName = ((me.rows[0]?.name as string | undefined) || (me.rows[0]?.username as string | undefined) || "A friend").split(" ")[0];
   const coming = seasonId ? upNext(schedules?.get(seasonId), now) : null;
   const next = coming ? { number: coming.number, airAt: coming.airAt } : episode ? { number: episode, airAt: null } : null;
-  const moves = open.map((it) => ({ leagueId, leagueName: it.leagueName, text: it.text, href: it.href ?? "/", kind: it.kind, episode: it.episode ?? undefined, ownPace: !!it.late }));
-  const message = remindMessage(moves, { id: seasonId ?? leagueId, label: ls.label, ep: shortEp(term?.rows[0]?.episode_term as string | null | undefined) }, next, byName, now, "nudged you");
+  const moves = open.map((it) => ({ leagueId, leagueName: it.leagueName, text: it.text, kind: it.kind, episode: it.episode ?? undefined, ownPace: !!it.late }));
+  const say = (tz: string | null) => remindMessage(moves, { id: seasonId ?? leagueId, label: ls.label, ep: shortEp(term?.rows[0]?.episode_term as string | null | undefined) }, next, byName, now, "nudged you", tz);
+  const message = say(null);
   if (message) {
     // The bell's key (notify-prefs.ts readNotes): the episode it's about, so the bell drops it once that episode locks for them.
-    message.key = `remind:${seasonId ?? leagueId}:${episode}:before:nudge-${user.id}`;
-    after(() => sendPush(pool, [target], "reminder", message, { seasonId }));
+    const key = `remind:${seasonId ?? leagueId}:${episode}:before:nudge-${user.id}`;
+    after(() => sendPush(pool, [target], "reminder", (reader) => ({ ...say(reader.tz ?? null)!, key }), { seasonId }));
   }
   return { episode, name };
 }

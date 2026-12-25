@@ -45,10 +45,16 @@ export function GroupChips({ groups, value, onPick, onAll }: { groups: KindGroup
   );
 }
 
-/** Every kind there is, by group, on a page of its own: a tap puts it up on the dial. `after`: what else there is to start from. */
-export function AllKinds({ groups, chosen, onPick, after }: { groups: KindGroup[]; chosen: string | null; onPick: (id: string) => void; after?: ReactNode }) {
+/** Every kind there is, by group, on a page of its own: a tap puts it up on the dial. `lead`: what's true of all of them now (nobody's been
+ *  announced); `after`: what else there is to start from; `not`: the kinds `show` can't have, and why, last. */
+export function AllKinds({ groups, chosen, onPick, lead, after, not = [], show }: { groups: KindGroup[]; chosen: string | null; onPick: (id: string) => void; lead?: string | null; after?: ReactNode; not?: { why: string; names: string[] }[]; show?: string }) {
   return (
     <div data-range-page className="flex flex-col gap-6">
+      {lead && (
+        <p data-range-later className="-mb-1 text-body-small leading-snug text-muted-foreground">
+          {lead}
+        </p>
+      )}
       {groups.map((g) => (
         <section key={g.id} data-range-section={g.id} aria-labelledby={`range-${g.id}`}>
           <h3 id={`range-${g.id}`} className="mb-2 flex items-baseline gap-2 text-body font-bold">
@@ -63,6 +69,21 @@ export function AllKinds({ groups, chosen, onPick, after }: { groups: KindGroup[
         </section>
       ))}
       {after}
+      {not.length > 0 && (
+        <section data-range-not aria-labelledby="range-not">
+          <h3 id="range-not" className="mb-1 text-body font-bold">
+            Not on {show}
+          </h3>
+          <dl className="divide-y divide-border">
+            {not.map((x) => (
+              <div key={x.why} className="py-2">
+                <dt className="text-body-small font-semibold leading-snug">{x.names.join(", ")}</dt>
+                <dd className="mt-0.5 text-body-small leading-snug text-muted-foreground">{x.why}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
     </div>
   );
 }

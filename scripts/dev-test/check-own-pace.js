@@ -25,6 +25,7 @@ const fs = require("fs");
 const { Pool } = require("pg");
 const { api, open } = require("./browser");
 const fixture = require("./new-fixture");
+const Show = require("./show-tab");
 const fakeBot = require("./fake-bot");
 const S2 = require("../../src/lib/game/state-logic.js");
 const bingo = require("./bingo-fixture");
@@ -213,15 +214,17 @@ async function main() {
       a.page.setDefaultTimeout(15000);
       try {
         await a.page.goto(`${a.BASE}/show/${season}/games`);
-        await a.page.locator("[data-start-row='pace']").waitFor();
-        // The episode's extras are folded for someone who plays (Also each episode).
-        await a.page.locator("[data-night-extras='closed'] button").first().click();
+        await Show.canStart(a.page);
+        // What each episode comes with is a page of its own from the tab's list.
+        await Show.extras(a.page);
         await a.page.locator("[data-this-week]").waitFor();
         // One of its calls made (there may be two): the row is there for Episode 5, made or not.
         check((await a.page.locator("[data-this-week] [data-call-row='5']").count()) === 1, "with Call it for Episode 5");
         await a.page.locator("[data-this-week]").scrollIntoViewIfNeeded();
         await shot(a.page, "games-your-episode");
-        await a.page.locator("[data-start-row='pace']").click();
+        await a.page.goBack();
+        await a.page.waitForTimeout(700);
+        await Show.start(a.page);
         // Start a game (docs/PLAN-start-a-game-redo.md B1): the gallery on a finished season, a game's screen with where it starts.
         await a.page.locator("[data-gallery=gallery]").waitFor({ timeout: 60000 });
         await a.page.locator("[data-gallery-lead], [data-gallery-base]").first().click();
@@ -296,7 +299,7 @@ async function main() {
       c.page.setDefaultTimeout(15000);
       try {
         await c.page.goto(`${c.BASE}/show/${season}/games`);
-        await c.page.locator(`[data-card-join='${leagueId}'], [data-join-row='${leagueId}'] [data-join-button]`).first().click();
+        await c.page.locator(`[data-on='${leagueId}'] [data-join-button]`).first().click();
         await c.page.locator("[data-join-start]").waitFor();
         await shot(c.page, "join-sheet");
         const who = (await c.page.locator("[data-join-start]").innerText()) || "";
@@ -313,15 +316,15 @@ async function main() {
       const d = await open({ user: fixture.username("alex"), pass: PASSWORD, width: 390, height: 844 });
       d.page.setDefaultTimeout(15000);
       try {
-        // (A show's finish is its Games tab's card since Tonight A 2.0's part 3.)
+        // (A show's finish is on its Games tab: everybody's place in the table, and who won it on the game's line.)
         await d.page.goto(`${d.BASE}/show/${season}/games`);
-        const fin = d.page.locator(`[data-game-card='${leagueId}']`);
+        const fin = Show.game(d.page, leagueId);
         await fin.waitFor();
         const text = (await fin.textContent()) || "";
 // A pool decided only as far as riley has played isn't over yet (E3's rule): it says who leads and who it waits on; over, how you
         // finished, hidden from riley.
-        check(new RegExp(`Hidden from ${RILEY} until they finish`).test(text) || new RegExp(RILEY).test(text), "alex's card at the end: how it finished, or that it waits on riley", text);
-        check((await d.page.locator("[data-game-card] .bg-chyron").count()) === 0, "no yellow on a card");
+        check(new RegExp(`Hidden from ${RILEY} until they finish`).test(text) || new RegExp(RILEY).test(text) || /won|ahead of|behind|Level/.test(text), "alex's line at the end: how it finished, or that it waits on riley", text);
+        check((await fin.locator(".bg-chyron").count()) === 0, "no yellow on it");
         await shot(d.page, "finish-plate");
       } finally {
         await d.close();
@@ -474,7 +477,11 @@ async function main() {
         try {
           await t.page.goto(`${t.BASE}/show/${season}/tonight`);
           // The strip says it, and lands on the game's card on the Games tab (Tonight A 2.0's part 3).
-          await t.page.locator('[data-strip="due"]').filter({ hasText: /choose who comes in/ }).locator("button").first().click();
+          const strip = t.page.locator('[data-strip="due"]').filter({ hasText: /choose who comes in/ });
+          if (!(await strip.first().waitFor({ timeout: 15000 }).then(() => true, () => false))) {
+            check(false, "the strip says everyone's here, and to choose who comes in", await t.page.evaluate(() => document.querySelector("[data-strip]")?.textContent ?? "no strip"));
+            await t.page.goto(`${t.BASE}/show/${season}/games`);
+          } else await strip.locator("button").first().click();
           await t.page.locator(`[data-pace-waivers='${outlastId}']`).waitFor();
           await shotAs(t.page, "outlast-waivers-on");
         } finally {

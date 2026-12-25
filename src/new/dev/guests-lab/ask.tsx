@@ -4,7 +4,7 @@
 // on Thursday. Survivor 49's real cast at Episode 12, when Steven went home; the people playing are made up. Local development only.
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { Check, ChevronRight } from "lucide-react";
-import showcase from "@/components/landing/showcase.json";
+import showcase from "@/new/welcome/showcase.json";
 import { Segmented } from "../../settings/controls";
 import { Btn } from "../../ui/parts";
 import { Sheet } from "../../ui/sheet";

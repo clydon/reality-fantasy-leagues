@@ -55,6 +55,9 @@ const PICTURES = `SELECT 'couch' AS of, key, octet_length(picture) AS size, md5(
     const chat = JSON.parse(fs.readFileSync(path.join(dir, "chat_messages.json"), "utf8"));
     assert.ok(chat.some((m) => !m.league_id && m.couch_id && m.season_id), "the couch's own chat about the season (0110) comes with it");
     assert.ok(chat.some((m) => m.sports_league && !m.season_id), "and its room for a sport's league (0314)");
+    const placed = chat.filter((m) => m.said_in);
+    assert.deepEqual(placed.map((m) => m.said_in).sort(), ["couch", "note", "watch", "watch"], "and the lines that know where they were typed (0510): in a watch along, alone, and to the couch on no show");
+    assert.ok(placed.some((m) => m.answers && placed.some((x) => x.id === m.answers)), "an answer with the line it answers");
     // The bot's run log without its parsed answers (backup-common.js LEFT_OUT).
     const runs = fs.readFileSync(path.join(dir, "bot_research_runs.json"), "utf8");
     assert.match(runs, /zt: one went home/);
@@ -160,6 +163,7 @@ const PICTURES = `SELECT 'couch' AS of, key, octet_length(picture) AS size, md5(
     // Its database had these, and backups didn't take them yet: said, by name, since what they held is gone.
     assert.match(r.out, /NOT IN THIS BACKUP: 2 tables its database had, which backups took only from 2026-12-22.*\n +issue_reports, app_settings/);
     assert.match(r.out, /everything matches/);
+    assert.match(r.out, /filled in again, as 0510_lines_know_their_place\.sql does: chat_messages[^]*as 0510_watch_lines\.after\.sql does/, "and what was said in its watch alongs is where it's read now");
 
     console.log("check-backup-restore: all good");
   } finally {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Eye } from "lucide-react";
 import { useProfile, useSportsHeld, useSportsRecordings } from "../data";
 import { toast } from "../ui/toast";
@@ -40,20 +40,14 @@ export function setShownReread(f: typeof reread) {
   reread = f;
 }
 
-/** Show this game's score for the visit (and tell the server, for the seasons you follow with it). Resolves once the server has it
- *  (a page counting the game from then on reads again after it: game-page.tsx). Asks first where it would lock in a game of yours at
- *  your own pace (the asker): "no" shows nothing (false); "lock" shows it and counts it watched there. `quiet`: one of several, the
- *  last of which reads again. */
-export async function showScore(id: string, league?: string, o: { asked?: boolean; lockIn?: boolean; quiet?: boolean } = {}): Promise<boolean> {
-  if (!o.asked && asker && league) {
-    const said = await asker(id, league).catch(() => "show" as const);
-    if (said === "no") return false;
-    return showScore(id, league, { asked: true, lockIn: said === "lock" });
-  }
-  dropped.delete(id);
-  noteSeen(id);
+/** Shown on this phone, for the visit: every screen that asks, at once. */
+function showHere(ids: string[]) {
   const s = new Set(read());
-  s.add(id);
+  for (const id of ids) {
+    dropped.delete(id);
+    noteSeen(id);
+    s.add(id);
+  }
   shown = s;
   try {
     sessionStorage.setItem(KEY, JSON.stringify([...s]));
@@ -61,26 +55,48 @@ export async function showScore(id: string, league?: string, o: { asked?: boolea
     /* private mode: kept in memory for the visit */
   }
   listeners.forEach((l) => l());
-  if (!league) return true;
-  // Kept going if the page is left, and asked once more if it didn't get through: reaching the end shows it, which is just when people close the
-  // app, and this phone then had the score while the server still hid what it settled (the live test of 12-22).
-  const tell = () => fetch("/api/sports/shown", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ league, event: id, ...(o.lockIn ? { lockIn: true } : {}) }), keepalive: true }).then((r) => r.ok || r.status < 500, () => false);
+}
+
+/** The server told of one shown. Kept going if the page is left, and asked once more if it didn't get through: reaching the end shows it, which is
+ *  just when people close the app, and this phone then had the score while the server still hid what it settled (the live test of 12-22). One taken back
+ *  before its turn came isn't told. */
+async function tellShown(id: string, league: string, lockIn = false): Promise<void> {
+  const tell = async () => dropped.has(id) || (await fetch("/api/sports/shown", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ league, event: id, ...(lockIn ? { lockIn: true } : {}) }), keepalive: true }).then((r) => r.ok || r.status < 500, () => false));
   if (!(await tell())) await new Promise((r) => setTimeout(r, 2000)).then(tell);
-  if (!o.quiet) reread?.();
+}
+
+/** Show this game's score for the visit (and tell the server, for the seasons you follow with it). Resolves once the server has it
+ *  (a page counting the game from then on reads again after it: game-page.tsx). Asks first where it would lock in a game of yours at
+ *  your own pace (the asker): "no" shows nothing (false); "lock" shows it and counts it watched there. */
+export async function showScore(id: string, league?: string, o: { asked?: boolean; lockIn?: boolean } = {}): Promise<boolean> {
+  if (!o.asked && asker && league) {
+    const said = await asker(id, league).catch(() => "show" as const);
+    if (said === "no") return false;
+    return showScore(id, league, { asked: true, lockIn: said === "lock" });
+  }
+  showHere([id]);
+  if (!league) return true;
+  await tellShown(id, league, o.lockIn);
+  reread?.();
   return true;
 }
 
-/** Several games' scores at once (a held row's Show: a week's hidden results, glance-words.tsx HeldShow), asked once, on the first:
- *  "no" shows none; "lock" shows them all and counts them watched. */
-export async function showScores(ids: string[], league?: string, o: { later?: string[]; week?: string | null } = {}): Promise<boolean> {
+/** Several games' scores at once (a held row's Show: a week's hidden results, glance-words.tsx HeldShow; a league's Show all, held.tsx), asked once,
+ *  on the first: "no" shows none; "lock" shows them all and counts them watched. All of them show here in one go (`here`: that moment); the server is told
+ *  of each after that, and what they change is read again once, not once a game. */
+export async function showScores(ids: string[], league?: string, o: { later?: string[]; week?: string | null; here?: () => void } = {}): Promise<boolean> {
   if (!ids.length) return false;
   // How many it shows, for the ask's words (lane 6 part 8: a week's Show named one of its games); a week's, by its name.
   const said = asker && league ? await asker(ids[0], league, ids.length, o.week ?? null).catch(() => "show" as const) : "show";
   if (said === "no") return false;
-  for (const id of ids) await showScore(id, league, { asked: true, lockIn: said === "lock", quiet: true });
+  showHere([...ids, ...(o.later ?? [])]);
+  o.here?.();
+  if (!league) return true;
+  // (One after another: each moves a season's mark as far as what's been shown before it lets it.)
+  for (const id of ids) await tellShown(id, league, said === "lock");
   // Lane 6 part 9 (the main session's call): a week's Show covers its games still to kick off, shown as they play (never locked in
   // ahead: the lock-in goes with a game begun).
-  for (const id of o.later ?? []) await showScore(id, league, { asked: true, quiet: true });
+  for (const id of o.later ?? []) await tellShown(id, league);
   reread?.();
   return true;
 }
@@ -209,27 +225,6 @@ const subscribe = (l: () => void) => {
 };
 const NONE = new Set<string>();
 
-/** The games seen on an earlier visit, as this visit began (seen since is in the visit's shown games). */
-function seenEarlier(): Set<string> {
-  if (typeof window === "undefined") return NONE;
-  seenAtLoad ??= new Set(Object.keys(seenStore()));
-  return seenAtLoad;
-}
-const useSeenEarlier = () => useSyncExternalStore(subscribe, seenEarlier, () => NONE);
-/** Whether you've seen a game, as a test for many (a list's rows): its score shown, or watched live, this visit or an earlier one. */
-export function useSeenGames(): (id: string) => boolean {
-  const shown = useShownScores();
-  const seen = useSeenEarlier();
-  return (id) => shown.has(id) || seen.has(id);
-}
-
-/** Whether you've seen this game: its score shown, or watched live, this visit or an earlier one. */
-export function useSeenGame(id: string): boolean {
-  const shown = useShownScores();
-  const seen = useSeenEarlier();
-  return shown.has(id) || seen.has(id);
-}
-
 /** The clock the sports screens are drawn at, moved on each minute (a game begins while you look). */
 export function useNow(): number {
   const [now, setNow] = useState(() => Date.now());
@@ -240,15 +235,52 @@ export function useNow(): number {
   return now;
 }
 
-/** Whether you hide sports scores (Settings' Sports scores too; off by default). Hidden until the profile read answers: reading it
- *  as off for that moment drew a result someone hides on every sports screen (the hub's strip, the team sheet, a league's page;
- *  BACKLOG 254 k), so the safe side is the default and a shown result arrives a moment later. A failed read falls back to off. */
-export function useHideSports(enabled = true): boolean {
+// When a score shows for you: your switches (Settings' Hide sports scores, and a league's, a team's season's or one game's own, which go first), by
+// one rule (lib/sports/hide.ts scoreWaits), read here and nowhere else on the phone. What a screen asks:
+//   one game's score        useGameScore, useGameScores (whether it's held now: shown, aged out, as if live and your own clock too), or, where only
+//                           the switches count, useScoreWaits
+//   what adds games up      useHideSports(league), useSumsWait: a record, a table, a season's numbers. A team's own page counts the games it may tell
+//                           (each by useGameScores) and covers the rest, so it asks nothing more
+//   a season alone          useSeasonWaits (the guide's cards, which don't know their game)
+//   the switch in Settings  useAccountHides, for the row that says it
+// tests/score-switch.test.js lists who asks which: a screen that draws a score, or a sum of them, belongs on it.
+
+/** Until the profile read answers, or if it fails: every score waits. Reading it as off for that moment drew a result someone hides on every sports
+ *  screen (the hub's strip, the team sheet, a league's page; BACKLOG 254 k), so the safe side is the default and a shown result arrives a moment later. */
+const UNKNOWN: ScoreSwitch = { hides: true, own: NO_OWN };
+function useScoreSwitch(enabled = true): ScoreSwitch {
   const p = useProfile(enabled);
-  return p.isFetched ? (p.data?.hideSportsScores ?? true) : true;
+  return useMemo(() => (p.isFetched && p.data ? { hides: p.data.hideSportsScores, own: p.data.ownScores ?? NO_OWN } : UNKNOWN), [p.isFetched, p.data]);
 }
 
-/** Whether Hide sports scores is known yet (the profile read has answered, or failed). Until then a screen can't tell whether to
+/** Whether Settings' Hide sports scores is on: only for saying so. */
+export const useAccountHides = (): boolean => useScoreSwitch().hides;
+
+/** Whether a game's score waits for you by your switches alone, before what you've shown or seen (`id` null: a league's games in general). */
+export function useScoreWaits(enabled = true): (g: { id: string | null; league: string | null }) => boolean {
+  const s = useScoreSwitch(enabled);
+  return useCallback((g) => scoreWaits(s, g), [s]);
+}
+
+/** Whether a sport's season's scores wait for you, where the season is all that's known. */
+export function useSeasonWaits(enabled = true): (x: { seasonId: string; league: string | null }) => boolean {
+  const s = useScoreSwitch(enabled);
+  return useCallback((x) => seasonWaits(s, x), [s]);
+}
+
+/** Whether what adds a league's games up waits for you (a record, a table), asked of several leagues. The games you've shown and each league's window
+ *  are only asked for where a game has a switch of its own. */
+export function useSumsWait(enabled = true): (league: string | null) => boolean {
+  const s = useScoreSwitch(enabled);
+  const some = enabled && Object.values(s.own.leagues).some((l) => Object.values(l.games).some((g) => g.waits));
+  const shown = useShownScores(some);
+  const windows = useSportsHeld(some).data?.windows;
+  return useCallback((league) => sumsWait(s, league, { shown, windowFrom: league && windows?.[league] ? Date.parse(windows[league]) : null }), [s, shown, windows]);
+}
+/** The same, of one league. */
+export const useHideSports = (league: string | null, enabled = true): boolean => useSumsWait(enabled)(league);
+
+/** Whether your switches are known yet (the profile read has answered, or failed). Until then a screen can't tell whether to
  *  hide, so it must neither show a result nor count one as seen (a live row's "watching it here is seeing it" would otherwise mark
  *  a hidden game seen in the moment before the setting arrives: the Scores tab's check, 2026-11-22). */
 export function useHideSportsKnown(): boolean {
@@ -265,7 +297,7 @@ export function useShownScores(enabled = true): Set<string> {
 }
 
 export { begun, clockOf, dayOf, gameWords, isOn, isOver, type GameMoment } from "@/lib/sports/hide";
-import { gameScoreFor, type GameMoment, type GameScore as Score } from "@/lib/sports/hide";
+import { gameScoreFor, NO_OWN, scoreWaits, seasonWaits, sumsWait, type GameMoment, type GameScore as Score, type ScoreSwitch } from "@/lib/sports/hide";
 
 /**
  * A game's words for you, with its Show the score. Held (not `open`) when: you hide sports scores; you're watching it as if live
@@ -286,7 +318,7 @@ export function useGameScores(enabled = true): (g: GameMoment | null) => GameSco
 
 type GameScore = Score<Left>;
 type ScoreRules = {
-  hidden: boolean;
+  switches: ScoreSwitch;
   shownSet: Set<string>;
   places: ReturnType<typeof useLeftPlaces>;
   recordings: { game: string }[] | undefined;
@@ -299,15 +331,23 @@ function useScoreRules(enabled = true): ScoreRules {
   // A game you're watching as if live (the design round's step 7) says only when it started, everywhere, whatever else is on,
   // until you've watched it. `enabled` false (nothing of yours a sport: the hub's league cards): none of its reads asked.
   const held = useSportsHeld(enabled);
-  return { hidden: useHideSports(enabled), shownSet: useShownScores(enabled), places: useLeftPlaces(), recordings: useSportsRecordings(enabled).data?.recordings, windows: held.data?.windows ?? null };
+  return { switches: useScoreSwitch(enabled), shownSet: useShownScores(enabled), places: useLeftPlaces(), recordings: useSportsRecordings(enabled).data?.recordings, windows: held.data?.windows ?? null };
+}
+
+/** Whether any of a league's games could be held from you now: its scores wait for you, or one of its games is being watched as if live, or you're behind on
+ *  one. Where none could, nothing needs its week's games to be read first. (Until your recordings are known, one could.) */
+export function useMayHold(league: string, enabled = true): boolean {
+  const waits = useHideSports(league, enabled);
+  const { data, isFetched } = useSportsRecordings(enabled);
+  const places = useLeftPlaces();
+  return waits || !isFetched || !!data?.recordings.some((r) => r.league === league) || Object.values(places).some((p) => p.mode === "synced");
 }
 
 /**
- * When the first of these games that's held for you began (ISO), or null when none is: what a stats read counts up to
- * (docs/PLAN-player-stats.md 1.5: a sport you're hiding counts through the last game you've seen). `known`: false until Hide
- * sports scores is known (then nothing should be read yet).
+ * When the first of these games that's held for you began (ISO), or null when none is. `known`: false until Hide sports scores is known
+ * (then nothing should be read yet). A league's own is held.tsx useHeldFrom, which knows which of its games to ask about.
  */
-export function useHeldFrom(games: GameMoment[]): { from: string | null; known: boolean } {
+export function useFirstHeld(games: GameMoment[]): { from: string | null; known: boolean } {
   const rules = useScoreRules();
   const known = useHideSportsKnown();
   let from: string | null = null;
@@ -320,9 +360,9 @@ export function useHeldFrom(games: GameMoment[]): { from: string | null; known: 
 
 /** The shield's rule (hide.ts gameScoreFor): held only inside its league's hold window (hold.ts: a weekly league's current week, a
  *  daily league's latest day), and with holding off, nothing held but your own clock's. */
-function gameScoreOf(g: GameMoment | null, { hidden, shownSet, places, recordings, windows }: ScoreRules): GameScore {
+function gameScoreOf(g: GameMoment | null, { switches, shownSet, places, recordings, windows }: ScoreRules): GameScore {
   const w = g?.league ? windows?.[g.league] : undefined;
-  return gameScoreFor(g, { hidden, shown: !!g && shownSet.has(g.id), recording: !!g && !!recordings?.some((r) => r.game === g.id), place: g ? (places[g.id] ?? null) : null, windowFrom: w ? Date.parse(w) : null });
+  return gameScoreFor(g, { hidden: scoreWaits(switches, g ?? { id: null, league: null }), shown: !!g && shownSet.has(g.id), recording: !!g && !!recordings?.some((r) => r.game === g.id), place: g ? (places[g.id] ?? null) : null, windowFrom: w ? Date.parse(w) : null });
 }
 
 /**
@@ -332,7 +372,7 @@ function gameScoreOf(g: GameMoment | null, { hidden, shownSet, places, recording
  * a game of yours in (showScores), then a toast with Hide again (a mis-tap has an easy undo: the user's rule). `name`: the game's,
  * for the toast ("Bills at Chiefs shown"). What's hidden wears the crossed eye (the Scores strip's tile, a card); the open eye is this button's alone.
  */
-export function ShowButton({ ids, league, name, className = "", data, week = null, later = [], what = null }: { ids: string[]; league?: string; name?: string | null; className?: string; data?: Record<string, string>; /** A week's Show (lane 6 part 9): its name ("Wk 10") on the button, the ask and the toast; `later`, its games still to kick off. */ week?: string | null; later?: string[]; /** The button's words when they name what's held ("Show Broncos D/ST": lane 6 part 10). */ what?: string | null }) {
+export function ShowButton({ ids, league, name, className = "", data, week = null, later = [], what = null, bare = false }: { ids: string[]; league?: string; name?: string | null; className?: string; data?: Record<string, string>; /** The eye alone, on a line with no room for its words (a week's games, each with everybody's picks). */ bare?: boolean; /** A week's Show (lane 6 part 9): its name ("Wk 10") on the button, the ask and the toast; `later`, its games still to kick off. */ week?: string | null; later?: string[]; /** The button's words when they name what's held ("Show Broncos D/ST": lane 6 part 10). */ what?: string | null }) {
   const [busy, setBusy] = useState(false);
   if (!ids.length) return null;
   const many = ids.length > 1;
@@ -341,6 +381,7 @@ export function ShowButton({ ids, league, name, className = "", data, week = nul
       type="button"
       {...data}
       data-show-button={ids.length}
+      aria-label={bare ? `Show ${name ?? "the score"}` : undefined}
       disabled={busy}
       onClick={(e) => {
         e.stopPropagation();
@@ -355,11 +396,15 @@ export function ShowButton({ ids, league, name, className = "", data, week = nul
       }}
       className={`nd-press group inline-flex h-11 flex-none items-center disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-foreground ${className}`}
     >
-      <span className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-[3px] px-2.5 text-[13.5px] font-bold outline-1 -outline-offset-1 outline-edge">
-        <Eye className="size-4" aria-hidden />
-        {/* A week's says which (the part 8 check: "Show all" read as every score on the account). */}
-        {what ?? (week ? `Show ${week}` : many ? "Show all" : "Show score")}
-      </span>
+      {bare ? (
+        <Eye className="size-[18px] text-muted-foreground" aria-hidden />
+      ) : (
+        <span className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-[3px] px-2.5 text-[13.5px] font-bold outline-1 -outline-offset-1 outline-edge">
+          <Eye className="size-4" aria-hidden />
+          {/* A week's says which (the part 8 check: "Show all" read as every score on the account). */}
+          {what ?? (week ? `Show ${week}` : many ? "Show all" : "Show score")}
+        </span>
+      )}
     </button>
   );
 }

@@ -85,7 +85,6 @@ function check(ok, what, detail = "") {
     await pool.query(`INSERT INTO account (id, "accountId", "providerId", "userId", password, "createdAt", "updatedAt") VALUES ($1, $2, 'credential', $2, $3, now(), now())`, [
       crypto.randomUUID(), deskId, await hashPassword(PASSWORD),
     ]);
-    await pool.query(`INSERT INTO user_settings (user_id, ui) SELECT unnest($1::text[]), 'new' ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [[...Object.values(fx.users), deskId]]);
 
     const q = `?couch=${couch}`;
     const as = {};
@@ -140,8 +139,7 @@ function check(ok, what, detail = "") {
       closers.push(b.close);
       const { page } = b;
       await page.goto(`${BASE}/show/${sid}/games`, { waitUntil: "load" });
-      await page.locator("[data-start-row]").waitFor();
-      await page.locator("[data-start-row]").click();
+      await require("./show-tab").start(page);
       // Start a game (docs/PLAN-start-a-game-redo.md B1): a game's screen offers the season's stages as lengths; "From the merge"
       // starts when Merged does and runs to the season's end.
       await page.locator("[data-gallery=gallery]").waitFor({ timeout: 60000 });
@@ -185,8 +183,6 @@ function check(ok, what, detail = "") {
     check(gp?.from === null && gp.pick === null, "  the pool asks for no pick", JSON.stringify(gp && { from: gp.from, pick: gp.pick }));
     const home = (await as.jordan.call("GET", "/api/me/home")).body;
     check(!(home.moves ?? []).some((m) => m.leagueId === LINEUP || m.leagueId === POOL), "  home asks nothing of either", JSON.stringify((home.moves ?? []).map((m) => [m.kind, m.leagueName])));
-    r = await as.jordan.call("POST", `/api/leagues/${LINEUP}/episodes/upcoming/bets`, { label: "Who goes first?", points: 1 });
-    check(r.status === 409 && /hasn't started/.test(r.body.error ?? ""), "  a side bet: refused, it hasn't started", `${r.status} ${JSON.stringify(r.body)}`);
     const join = (await as.alex.call("GET", `/api/couches/${couch}/games`)).body.games.find((g) => g.leagueId === LINEUP);
     check(join?.start === null && join.span === null && join.underway === false && join.ended === false, "  the couch's join list: no start yet, not underway", JSON.stringify(join && { start: join.start, span: join.span, underway: join.underway }));
     check((await as.alex.call("POST", `/api/couches/${couch}/games/${LINEUP}`, { action: "join" })).status === 200, "  alex joins it");
@@ -313,7 +309,7 @@ function check(ok, what, detail = "") {
     const LATE = r.body.leagueId;
     check(r.status === 200 && r.body.from === 9 && G.sameValue((await span(LATE)).game, { from: { phase: "merged", at: 9 }, to: null }), "  a Weekly Lineup when Merged starts: settled at Start a game, from Episode 9", JSON.stringify(r.body));
     const again = (await as.jordan.call("GET", `/api/seasons/${sid}/start${q}&again=${LINEUP}`)).body;
-    check(again.again?.phase === "merged", "Run it back keeps the phase start where the season has it still to come", JSON.stringify(again.again));
+    check(again.again?.phase === "merged", "Play it again keeps the phase start where the season has it still to come", JSON.stringify(again.again));
 
     // ---------- The flag ----------
     const waiting = (await start({ game: "outlast", tell: false, phase: "merged" })).body.leagueId;

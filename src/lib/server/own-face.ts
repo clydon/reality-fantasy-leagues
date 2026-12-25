@@ -14,7 +14,7 @@ export interface OwnFace {
   picture: number | null;
 }
 /** With it, how many times something you'd been shown was hidden from you again (0493): the phone shows the pages it kept only while it's
- *  the same (src/new/kept-reads.tsx). And which hub is theirs (0497), so the first paint is of the right one. */
+ *  the same (src/new/kept-reads.tsx). And which Home they've asked for (lib/hub/whose.ts reads it), so the first paint is of the right one. */
 export type OwnFaceRead = OwnFace & { hidden: number; hub: string | null };
 
 /**

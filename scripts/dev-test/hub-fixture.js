@@ -1,7 +1,7 @@
 // Dev-only fixture for the hub's couch pages (docs/PLAN-new-design.md step 8: power rankings, the trophy shelf, your
 // numbers), layered on new-fixture.js's couch: two finished seasons of its zt show, played by the same four people.
 //   ZT Survivor 49 (premiered in March last year): "Cup 49", an Outlast riley won.
-//   ZT Survivor 50 (premiered about 230 days ago): "Cup 50", an Outlast riley won again (Ran it back), and "Pool 50",
+//   ZT Survivor 50 (premiered about 230 days ago): "Cup 50", an Outlast riley won again, and "Pool 50",
 //   a Survival Pool alex won.
 // Everyone has seen both to the end (show_follows and league marks at 13), so the seasons have ended for them: the
 // trophy shelf shows, and both seasons count in the rankings (Survivor 49 only all-time). Built from the demo builder at
@@ -41,12 +41,12 @@ const LEAGUES = [
 ];
 
 /** A finished season of `type`, its seats renamed so `winner` finished first. */
-function finished(type, number, winner) {
+function finished(type, number, winner, PEOPLE = ["alex", "riley", "jordan", "sam"]) {
   const data = {
     id: `zt-nd-${number}`, showId: SHOW, showName: "ZT Survivor", seasonName: `ZT Survivor ${number}`, episodeCount: EPISODES,
     players: PEOPLE.map((key) => ({ key, name: key, color: "#888" })),
     castaways: FACES.map((slug, i) => ({
-      key: `k${i}`, name: nameOf(slug), placement: i + 1, photoUrl: `/mock/showcase/img/survivor-51/${slug}.jpg`,
+      key: `k${i}`, name: nameOf(slug), placement: i + 1, photoUrl: `/landing/survivor-51/${slug}.jpg`,
       exitEpisode: Math.min(i + 1, EPISODES), exitMethod: i === 17 ? "Sole Survivor" : "Voted Out",
     })),
   };
@@ -108,7 +108,7 @@ async function up(pool, fx, { art = false } = {}) {
   return { seasons, leagues };
 }
 
-module.exports = { up, down };
+module.exports = { up, down, finished, EPISODES };
 
 if (require.main === module) {
   if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("hub-fixture runs against a local database only");

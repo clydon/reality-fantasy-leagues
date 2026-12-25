@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, typ
 import { createPortal } from "react-dom";
 import { useParams, useSearchParams } from "next/navigation";
 import { ChevronRight, Eye, Send, X } from "lucide-react";
+import { gifGoes } from "@/lib/game/told-night";
 import { useGameDrill } from "./game-sheets";
 import { chatCouch, postToCouch, revealEpisode, useAfterReveal, useAiredEpisodes, useEndedGames, useEpisodeBingo, useEpisodeGifs, type CatchUpReveal, type PaceNight, type SeasonReveal } from "../data";
 import { ordinal } from "../games";
@@ -39,11 +40,15 @@ import { endingWords, waitingWords } from "./waiting-words";
 import { GameSlide, hasSlides, podiumsOf, Tight, WinnerSlide, YourSeasonSlide, type Podium } from "./reveal-slides";
 import { whoAt } from "@/lib/game/next-up";
 import { finishWords, howWonWords, poolSeatsOf } from "@/lib/game/pool-words";
-import { exitTag } from "@/lib/game/exits";
+import { endsOf, exitTag, finishedAs, wasA, whoWon } from "@/lib/game/finished";
+import { arePairs } from "@/lib/game/pairs";
+import { PairTile } from "./pair-tile";
+import { alike } from "./crowd";
 import { rowsShown, someNamed } from "@/lib/game/people-named";
 import { nightsHead } from "@/lib/game/night-words";
 import { nightLines, runLines } from "@/lib/game/your-night";
 import { YourNight } from "./your-night";
+import { seasonTail, seasonWord } from "@/lib/game/season-name.js";
 
 // The one reveal (the mock's episode.js revealPlay, stages.js, share.js; docs/PLAN-new-design.md step 2): one
 // broadcast per episode for every game you play on the show. Tapping Reveal asks the server to reveal it in all of
@@ -250,7 +255,7 @@ export function RevealScreen({ show, seasonId }: { show: ShowData; seasonId: str
       aria-modal="true"
       aria-hidden={!up}
       aria-label="The reveal"
-      // Night in both themes (step 15 part 4): the reveal is the broadcast's own moment.
+      // Over everything: the reveal is the broadcast's own moment.
       className={`dark nd-fixed-x fixed inset-y-0 z-[75] isolate flex flex-col bg-[#0b0a10] text-foreground transition-[opacity,visibility] duration-300 motion-reduce:transition-none ${
         up ? "visible opacity-100" : "invisible opacity-0"
       }`}
@@ -306,7 +311,7 @@ function Broadcast({ show, seasonId, n, replay, run, atEnd, onClose }: { show: S
   // where you are (the server sends them only to someone who's seen it).
   const label = showLabel(show);
   // A sport's week by its own name ("Add your GIF for Week 4"), never the episode word's code ("G 4": lane 6 part 39's noticed).
-  const gifTarget: GifTarget = { seasonId, couchId: show.couch?.id ?? null, episode: n, label, solo: show.solo, ...(show.header?.sportsLeague ? { name: epName(show.words, n, "long") } : {}) };
+  const gifTarget: GifTarget = { seasonId, couchId: show.couch?.id ?? null, episode: n, label, solo: show.solo, goes: gifGoes(show), ...(show.header?.sportsLeague ? { name: epName(show.words, n, "long") } : {}) };
   const gifRead = useEpisodeGifs(seasonId, couchId, n, !!r);
   // A watcher's next one is read while this one's on screen (it writes nothing), its GIFs with it.
   const ahead = show.plays || !r ? null : next;
@@ -422,7 +427,7 @@ function Broadcast({ show, seasonId, n, replay, run, atEnd, onClose }: { show: S
     <>
       <Beats
         name={name}
-        season={show.header?.seasonNumber ?? null}
+        season={seasonWord(show.header) || null}
         n={n}
         airAt={airAt}
         // Its games, from the one before it in the run while its own are on the way: they come in where they stand.
@@ -593,7 +598,8 @@ function Beats({
   onEnd,
 }: {
   name: string;
-  season: number | null;
+  /** "Season 51", or what its network calls it. */
+  season: string | null;
   n: number;
   /** When it aired, and the games it covers, for its first card while its answer is on the way. */
   airAt?: string | null;
@@ -653,17 +659,27 @@ function Beats({
   const episode = episodeName ?? `Episode ${n}`;
   const opener = <Opener n={n} r={r} name={name} airAt={airAt} covers={covers} replay={replay} episode={episode} sport={!!league} next={!!run && !run.first} error={error} />;
   type Beat = { key: string; node: ReactNode; action?: ReactNode };
+  const finale = !!r?.out.some((o) => finishedAs(o));
   const night: Beat[] = r
     ? [
         { key: "open", node: opener },
         // In this episode: first when nobody left, but after the vote cards when someone did, since a write-up says who went home
         // and would give the boot away a beat early (the user, 2026-11-23: "Summary after the vote").
-        ...(r.summary && !r.out.length ? [{ key: "recap", node: <Recap r={r} episode={episodeName} /> }] : []),
-        ...(r.happened.length ? [{ key: "happened", node: <Challenges r={r} /> }] : []),
+        // A stage of the season that begins tonight comes before what depends on it (docs/design-round/every-show.md, R4).
+        ...(r.night?.began ? [{ key: "began", node: <NewStage b={r.night.began} /> }] : []),
+        // What the show sprang on everybody in it, and what that means for your games (docs/SHOW-GAPS.md row 26): before what comes of it.
+        ...(r.night?.sprung ? [{ key: "sprung", node: <Sprung s={r.night.sprung} /> }] : []),
+        ...(r.summary && !r.out.length && !r.back?.length ? [{ key: "recap", node: <Recap r={r} episode={episodeName} /> }] : []),
+        ...(r.happened.length || (r.night?.boards && !finale) ? [{ key: "happened", node: <Challenges r={r} boards={finale ? [] : r.night?.boards} /> }] : []),
+        // Somebody back in the game (docs/PLAN-returns.md): the night's own news, before who went home.
+        ...(r.back?.length ? [{ key: "back", node: <BackCards r={r} /> }] : []),
         // Who went home: always in a game's reveal ("Nobody went home" is news there); on a show you only watch, only when someone did.
         // A sport's week has nobody going home: said only when someone left (a knockout's), never "Nobody went home" (lane 6 part 39).
-        ...(r.out.length || (!league && (r.lineup || r.games.length || r.predictions.length || r.table)) ? [{ key: "out", node: <VoteCards r={r} /> }] : []),
-        ...(r.summary && r.out.length ? [{ key: "recap", node: <Recap r={r} episode={episodeName} /> }] : []),
+        // Nor on a show people hardly ever leave ("Nobody went home", every week of Below Deck).
+        ...(r.out.length || (!league && r.night?.leaves !== false && !r.back?.length && (r.lineup || r.games.length || r.predictions.length || r.table)) ? [{ key: "out", node: <VoteCards r={r} /> }] : []),
+        // A finale's order gives away who won it, so it's told after.
+        ...(finale && r.night?.boards ? [{ key: "boards", node: <Challenges r={{ ...r, happened: [] }} boards={r.night.boards} /> }] : []),
+        ...(r.summary && (r.out.length || r.back?.length) ? [{ key: "recap", node: <Recap r={r} episode={episodeName} /> }] : []),
       ]
     : // Its first card stands while its answer is on the way: which episode, and when it aired, are known already.
       [{ key: "open", node: opener }];
@@ -708,7 +724,7 @@ function Beats({
               // A season's end: a winner's slide a game (every kind), then your season when there's more than one.
               ...podiums.map((p) => ({ key: `winner-${p.leagueId}`, node: <WinnerSlide p={p} /> })),
               ...(inAll.length ? [{ key: "together", node: <YourNight run lines={inAll} title={`Episodes ${together!.from} to ${n}`} onOpen={null} /> }] : []),
-              ...(podiums.length > 1 ? [{ key: "season", node: <YourSeasonSlide podiums={podiums} season={season ? `Season ${season}` : name} all={allGames} /> }] : []),
+              ...(podiums.length > 1 ? [{ key: "season", node: <YourSeasonSlide podiums={podiums} season={season ?? name} all={allGames} /> }] : []),
             ]
           : [
               ...(r.lineup ? [{ key: "lineup", node: <LineupBeat r={r} /> }] : []),
@@ -983,7 +999,7 @@ export function PaceRevealScreen({ show, reveals, night = null, end, onClose }: 
         <Beats
           key={reveals[0].episode}
           name={name}
-          season={show.header?.seasonNumber ?? null}
+          season={seasonWord(show.header) || null}
           n={reveals[0].episode}
           r={paceBeats(reveals, night)}
           airAt={night?.airAt ?? null}
@@ -1005,7 +1021,7 @@ export function PaceRevealScreen({ show, reveals, night = null, end, onClose }: 
 }
 
 /** The first-time tour's reveal: the last episode you revealed on a show you play, again, or a made-up one. */
-export type TourRevealPlay = { name: string; season: number | null } & ({ seasonId: string; couchId: string | null; n: number } | { made: SeasonReveal });
+export type TourRevealPlay = { name: string; season: string | null } & ({ seasonId: string; couchId: string | null; n: number } | { made: SeasonReveal });
 
 /**
  * The first-time tour's reveal (docs/PLAN-first-time-tour.md version 2), over Home: a replay (POST .../reveal with `replay`, which
@@ -1060,6 +1076,7 @@ export function TourReveal({ play, onFail, onClose }: { play: TourRevealPlay; on
 const cardsOf = (show: ShowData, play: GameView[]) =>
   show.header ? { seasonId: show.header.seasonId, couchId: show.solo ? null : (show.couch?.id ?? null), leagues: new Set(play.filter((g) => g.page.main === "card").map((g) => g.leagueId)) } : null;
 
+const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 function Kicker({ children }: { children: ReactNode }) {
   return <span className="type-kicker mb-3 block text-muted-foreground">{children}</span>;
 }
@@ -1088,7 +1105,7 @@ function Opener({ n, r, name, airAt, covers, replay, episode, sport, next, error
   const finalWords = useFinalLine(r?.stage, r?.finalAt);
   const games = r ? gamesIn(r) : covers;
   const title = sport ? null : boxTitle(r?.title);
-  const finale = !sport && !!r?.out.some((o) => o.place === 1);
+  const finale = !sport && !!r?.out.some((o) => finishedAs(o));
   const night = sport ? null : nightOf(airAt);
   const about = [finale ? "The finale" : null, title, night].filter(Boolean).join(" · ");
   const early = r?.stage === "early" ? `Early results: who went home. ${finalWords ? `${finalWords}.` : `${r.lineup?.gameName ?? "The game"}'s full scores come later.`}` : null;
@@ -1218,16 +1235,19 @@ function PlateTile({ f, i, fate, tag, dense }: { f: Plated; i: number; fate?: Fa
 }
 
 /** One winner on their own: a lower third, the face beside a plate with their name big and their tribe under it. */
-function PlateHero({ f, i }: { f: Plated; i: number }) {
+function PlateHero({ f, i, n }: { f: Plated; i: number; /** What they scored, or where they came. */ n?: string }) {
   return (
     <div data-plate={first(f.name)} className="nd-plate flex h-[112px] items-stretch shadow-plate" style={{ ["--i" as string]: i }}>
       <Face src={f.photo} name={f.name} className="aspect-[4/5] h-full flex-none rounded-l-[3px] text-[40px]" />
-      <div className="nd-strip relative flex min-w-0 flex-1 flex-col justify-center overflow-hidden rounded-r-[3px] bg-plate pl-4 pr-9 text-plate-foreground">
-        <b className="type-caption block text-[44px] leading-[.9]">
-          <FitLine two className="name-gap" sizes={[44, 38, 32, 28]}>{first(f.name)}</FitLine>
-        </b>
-        {f.tribe && <small className="mt-1.5 block truncate text-body-small font-semibold text-plate-muted">{f.tribe.name}</small>}
-        <Wedge colour={f.tribe?.colour} wide />
+      <div className={`nd-strip relative flex min-w-0 flex-1 justify-center overflow-hidden rounded-r-[3px] bg-plate pl-4 text-plate-foreground ${n ? "items-center gap-3 pr-4" : "flex-col pr-9"}`}>
+        <span className={n ? "min-w-0 flex-1" : "contents"}>
+          <b className="type-caption block text-[44px] leading-[.9]">
+            {/* (Beside a number a pair takes two lines, never a name smaller than whoever came second's.) */}
+            <FitLine two className="name-gap" sizes={[44, 38, 32, 28]} {...(n ? { least: 21, leading: 0.95 } : {})}>{first(f.name)}</FitLine>
+          </b>
+          {f.tribe && <small className="mt-1.5 block truncate text-body-small font-semibold text-plate-muted">{f.tribe.name}</small>}
+        </span>
+        {n ? <b data-hero-n className="type-num flex-none text-headline leading-none">{n}</b> : <Wedge colour={f.tribe?.colour} wide />}
       </div>
     </div>
   );
@@ -1256,8 +1276,109 @@ function TribePlate({ name, colour, members, i }: { name: string; colour: string
   );
 }
 
-/** What happened: each headline win under its tag, its winners as plates (one alone a lower third; a tribe a plate of its own). */
-function Challenges({ r }: { r: SeasonReveal }) {
+/** What the show sprang on everybody in this episode: what changed, as big as a stage's name, then what it means for each of your games it touches. */
+function Sprung({ s }: { s: NonNullable<NonNullable<SeasonReveal["night"]>["sprung"]> }) {
+  return (
+    <div data-reveal-sprung>
+      <h2 className="nd-recap-line type-caption text-headline italic leading-[.95] [text-wrap:balance]" style={{ ["--i" as string]: 0 }}>
+        {s.says}
+      </h2>
+      {s.means.length > 0 && (
+        <ul className="mt-6 flex flex-col gap-4">
+          {s.means.map((m, i) => (
+            <li key={m.game} data-sprung-game={m.game} className="nd-recap-line" style={{ ["--i" as string]: i + 1 }}>
+              <b className="type-row block">{m.game}</b>
+              <span className="mt-0.5 block text-body leading-snug text-foreground/90">{m.line}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** A stage of the season that begins with this episode: its own name, big, and one line on what's different from tonight (lib/game/stage-line.ts), then
+ *  who's with whom from it on, pairs as the tiles they are everywhere, teams as plates. */
+function NewStage({ b }: { b: NonNullable<NonNullable<SeasonReveal["night"]>["began"]> }) {
+  const pairs = arePairs(b.groups);
+  return (
+    <div data-reveal-began={b.name}>
+      <h2 className="nd-recap-line type-caption italic leading-[.92]" style={{ ["--i" as string]: 0 }}>
+        <span className="block">
+          <FitLine two sizes={[60, 52, 44, 38]}>{b.name}</FitLine>
+        </span>
+      </h2>
+      {b.about && (
+        <p className="nd-recap-line type-head mt-3 leading-snug text-foreground/90 [text-wrap:balance]" style={{ ["--i" as string]: 1 }}>
+          {b.about}
+        </p>
+      )}
+      {pairs ? (
+        <div data-pairs={b.groups.length} className="mt-5 grid grid-cols-3 gap-x-2.5 gap-y-3">
+          {b.groups.map((g) => (
+            <PairTile key={g.name} px={12} pair={{ name: g.name, people: g.people.map((p) => ({ name: p.name, first: first(p.name), photo: p.photo })) }} />
+          ))}
+        </div>
+      ) : (
+        b.groups.length > 0 && (
+          <div className="mt-5 flex flex-col gap-2.5">
+            {b.groups.map((g, i) =>
+              g.people.length > 2 ? (
+                <TribePlate key={g.name} name={g.name} colour={g.colour} members={g.people} i={i} />
+              ) : (
+                // One or two moved over: who, and to where ("Ramsay moves a chef to the other kitchen").
+                g.people.map((p) => (
+                  <div key={p.name} data-moved={p.name} className="nd-plate flex items-center gap-3" style={{ ["--i" as string]: i }}>
+                    <Face src={p.photo} name={p.name} className="size-14 flex-none rounded-[3px] text-num" />
+                    <span className="min-w-0">
+                      <b className="type-row block">{first(p.name)}</b>
+                      <small className="type-small block text-muted-foreground">Now on {g.name}</small>
+                    </span>
+                  </div>
+                ))
+              )
+            )}
+          </div>
+        )
+      )}
+    </div>
+  );
+}
+
+/** Whoever led something everybody's put in order by: the one in front as a win's lower third, with the score or their place, the next two in a row
+ *  under it. Three level at the top are a row each. */
+function BoardTop({ b, i }: { b: NonNullable<NonNullable<SeasonReveal["night"]>["boards"]>[number]; i: number }) {
+  const said = (r: (typeof b.top)[number]) => (b.kind === "score" ? String(Math.round(r.n * 10) / 10) : ordinal(r.place));
+  const led = b.top.filter((r) => r.place === 1);
+  const big = led.length < 3 ? led : [];
+  return (
+    <section data-reveal-board={b.label} className="flex flex-col gap-2">
+      <div>
+        <Tag>{b.label}</Tag>
+      </div>
+      {big.map((r, at) => (
+        <PlateHero key={r.face.name} f={r.face} i={i + at} n={said(r)} />
+      ))}
+      <ul className="flex flex-col gap-2">
+        {b.top.slice(big.length).map((r, at) => (
+          <li key={r.face.name} data-plate={first(r.face.name)} className="nd-plate" style={{ ["--i" as string]: i + big.length + at }}>
+            <span className="nd-strip relative flex h-[60px] items-center gap-3 overflow-hidden rounded-[3px] bg-plate pr-4 text-plate-foreground shadow-plate">
+              <Face src={r.face.photo} name={r.face.name} className="aspect-square h-full flex-none text-num" />
+              <b className="type-caption min-w-0 flex-1 text-num-lead leading-none">
+                <FitLine className="name-gap" sizes={[26, 24, 22, 20, 18, 16]}>{first(r.face.name)}</FitLine>
+              </b>
+              <b className="type-num flex-none text-num-lead">{said(r)}</b>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** What happened: each headline win under its tag, its winners as plates (one alone a lower third; a tribe a plate of its own), then whoever led what
+ *  puts everybody in order that night (`boards`). */
+function Challenges({ r, boards = [] }: { r: SeasonReveal; boards?: NonNullable<SeasonReveal["night"]>["boards"] }) {
   const people = (h: SeasonReveal["happened"][number]): Plated[] =>
     h.winners.filter((w) => !w.members && !w.colour).map((w) => w.face ?? { name: w.name, photo: null, tribe: null });
   let i = 0;
@@ -1305,7 +1426,43 @@ function Challenges({ r }: { r: SeasonReveal }) {
             </section>
           );
         })}
+        {boards.map((b) => (
+          <BoardTop key={b.label} b={b} i={i++} />
+        ))}
       </div>
+    </div>
+  );
+}
+
+/** One face the night turned on, a slide's own size (two or more: half each), with how it went for them on it and what's to say under their name. */
+function NightPlate({ c, two, tag, data, children }: { c: { name: string; photo: string | null; tribe?: { colour?: string | null } | null }; two: boolean; tag: ReactNode; data: Record<string, string>; children?: ReactNode }) {
+  return (
+    <div {...data} className="nd-vote overflow-hidden rounded-[4px] bg-plate text-plate-foreground shadow-plate">
+      <div className="relative">
+        <Face src={c.photo} name={c.name} className={`w-full ${two ? "aspect-[3/4] text-[48px]" : "aspect-square max-h-[48dvh] text-[80px]"}`} />
+        {tag}
+      </div>
+      <div className="relative px-3 pb-3 pr-9 pt-2">
+        <b className={`type-caption name-gap block leading-none ${two ? "text-[22px]" : "text-[34px]"}`}>{c.name}</b>
+        {children}
+        <Wedge colour={c.tribe?.colour} wide />
+      </div>
+    </div>
+  );
+}
+
+/** Whoever came back into the game that night: their plate in colour, as who went home has theirs, and how long they were gone. */
+function BackCards({ r }: { r: SeasonReveal }) {
+  const back = r.back!;
+  const two = back.length > 1;
+  return (
+    <div className={two ? "grid grid-cols-2 gap-2.5" : ""}>
+      {back.map((c) => (
+        <NightPlate key={c.id} c={c} two={two} data={{ "data-back": c.name }} tag={<FateTag tone="good" big>Back in the game</FateTag>}>
+          <small className="mt-1 block text-sm text-plate-muted">{c.left === r.episode ? "Left and came back tonight" : `Out since Episode ${c.left}`}</small>
+          {c.mine && <small data-back-mine className="mt-1 block text-sm font-semibold">Still on your team</small>}
+        </NightPlate>
+      ))}
     </div>
   );
 }
@@ -1320,28 +1477,33 @@ function VoteCards({ r }: { r: SeasonReveal }) {
     );
   }
   // The finale (round e3r §6; E3: the show's winner was cropped off the slide): the winner first, as the hero card, everyone else
-  // under it in smaller cards, all of it inside the phone's screen.
-  // The winner by the format's end (lib/game/exits.ts), not by a place: a final of two has its winner too (the release 1.2 finale fix).
-  const winner = r.out.find((c) => exitTag(c).tone === "won");
-  if (winner) {
-    const rest = r.out.filter((c) => c !== winner).sort((a, b) => (a.place ?? 99) - (b.place ?? 99));
+  // under it in smaller cards, all of it inside the phone's screen. Two who share it (The Traitors) stand side by side.
+  // The winner by the format's end (lib/game/finished.ts), not by a place: a final of two has its winner too (the release 1.2 finale fix).
+  const winners = whoWon(r.out);
+  if (winners.length) {
+    const rest = r.out.filter((c) => !winners.includes(c)).sort((a, b) => (a.place ?? 99) - (b.place ?? 99));
     // "On your team" marks something only when some aren't (round e3r check: all five said it).
     const mixed = r.out.some((c) => c.mine) && r.out.some((c) => !c.mine);
     const cols = rest.length === 4 ? "grid-cols-2" : rest.length >= 3 ? "grid-cols-3" : "grid-cols-2";
     return (
       <div data-out-finale className="flex flex-col gap-2.5">
-        <div data-out={winner.name} data-out-winner className="nd-vote overflow-hidden rounded-[4px] bg-plate text-plate-foreground shadow-plate">
-          <div className="relative">
-            <Face src={winner.photo} name={winner.name} className="aspect-[16/10] max-h-[30dvh] w-full text-[64px]" />
-            <span className="type-caption absolute bottom-0 left-0 bg-good py-1.5 pl-3 pr-6 text-row tracking-[0.04em] text-good-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_12px)_100%,0_100%)]">
-              Won{winner.method && !/^won/i.test(winner.method) ? ` · ${winner.method}` : ""}
-            </span>
-          </div>
-          <div className="relative px-3 pb-3 pr-9 pt-2">
-            <b className="type-caption name-gap block text-[34px] leading-none">{winner.name}</b>
-            {winner.mine && mixed && <small className="mt-1 block text-sm font-semibold text-plate-foreground">On your team</small>}
-            <Wedge colour={winner.tribe?.colour} wide />
-          </div>
+        <div className={winners.length > 1 ? "grid grid-cols-2 gap-2.5" : ""}>
+          {winners.map((winner) => (
+            <div key={winner.id} data-out={winner.name} data-out-winner className="nd-vote overflow-hidden rounded-[4px] bg-plate text-plate-foreground shadow-plate">
+              <div className="relative">
+                <Face src={winner.photo} name={winner.name} className={`max-h-[30dvh] w-full ${winners.length > 1 ? "aspect-[4/5] text-headline" : "aspect-[16/10] text-[64px]"}`} />
+                <span className="type-caption absolute bottom-0 left-0 bg-good py-1.5 pl-3 pr-6 text-row tracking-[0.04em] text-good-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_12px)_100%,0_100%)]">
+                  Won{winners.length === 1 && winner.method && !/^won\b|\bwinners?$/i.test(winner.method) ? ` · ${winner.method}` : ""}
+                </span>
+              </div>
+              <div className="relative px-3 pb-3 pr-9 pt-2">
+                <b className={`type-caption name-gap block leading-none ${winners.length > 1 ? "text-num" : "text-[34px]"}`}>{winner.name}</b>
+                {wasA(winner.role, winner.method) && <small data-was={winner.role} className="mt-1 block text-sm font-semibold">{upper(wasA(winner.role, winner.method)!)}</small>}
+                {winner.mine && mixed && <small className="mt-1 block text-sm font-semibold text-plate-foreground">On your team</small>}
+                <Wedge colour={winner.tribe?.colour} wide />
+              </div>
+            </div>
+          ))}
         </div>
         <div className={`grid gap-2 ${cols}`}>
           {rest.map((c) => (
@@ -1357,7 +1519,7 @@ function VoteCards({ r }: { r: SeasonReveal }) {
                 <b className="type-caption block text-body leading-none">
                   <FitName px={16}>{first(c.name)}</FitName>
                 </b>
-                <small className="mt-0.5 block truncate text-[11.5px] text-plate-muted">{c.mine && mixed ? "On your team" : (c.method ?? "Out")}</small>
+                <small className="mt-0.5 block text-[11.5px] leading-tight text-plate-muted">{[c.mine && mixed ? "On your team" : (c.method ?? "Out").replace(/,.*$/, ""), wasA(c.role, c.method)].filter(Boolean).join(" · ")}</small>
               </div>
             </div>
           ))}
@@ -1365,25 +1527,75 @@ function VoteCards({ r }: { r: SeasonReveal }) {
       </div>
     );
   }
+  // A season nobody wins, over: whoever was there at the end of it, then anyone who left that night. Nobody here "went home".
+  const ends = endsOf(r.out);
+  if (ends.length) {
+    const left = r.out.filter((c) => finishedAs(c) !== "end");
+    return (
+      <div data-out-ends={ends.length} className="flex flex-col gap-5">
+        {ends.map((x) => (
+          <section key={x.how}>
+            <h2 className="type-caption text-headline italic leading-[.95]">{x.said}</h2>
+            <ul className="mt-3 grid grid-cols-4 gap-2">
+              {[...x.people].sort((a, b) => Number(!!b.mine) - Number(!!a.mine)).slice(0, 16).map((c) => (
+                <li key={c.id} data-out={c.name} className="min-w-0">
+                  <Face src={c.photo} name={c.name} className="aspect-square w-full rounded-[3px] text-num" />
+                  <b className="mt-1 block text-detail font-semibold leading-tight">
+                    <FitName px={13}>{first(c.name)}</FitName>
+                  </b>
+                  {c.mine && <small className="block text-badge font-semibold leading-tight text-muted-foreground">On your team</small>}
+                </li>
+              ))}
+            </ul>
+            {x.people.length > 16 && <p className="mt-2 text-body-small text-muted-foreground">And {x.people.length - 16} more</p>}
+          </section>
+        ))}
+        {left.length > 0 && <VoteCards r={{ ...r, out: left }} />}
+      </div>
+    );
+  }
+  // A night dozens go (Beast Games): how many, then who, yours first. Fourteen screens of plates say nothing.
+  if (r.out.length > 8) {
+    const how = alike(r.out);
+    const sorted = [...r.out].sort((a, b) => Number(!!b.mine) - Number(!!a.mine) || a.name.localeCompare(b.name));
+    const shown = sorted.length > 32 ? sorted.slice(0, 30) : sorted;
+    return (
+      <div data-out-crowd={r.out.length}>
+        <Kicker>Episode {r.episode}</Kicker>
+        <h2 className="type-caption text-headline italic leading-[.95]">{r.out.length} went home</h2>
+        {how && <p className="mt-1.5 text-body text-muted-foreground">{how}</p>}
+        <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-1">
+          {shown.map((c) => (
+            <li key={c.id} data-out={c.name} className={`min-w-0 text-body-small leading-snug ${c.mine ? "font-extrabold" : "text-foreground/85"}`}>
+              {c.name}
+              {c.mine && <small className="block text-detail font-semibold text-muted-foreground">On your team</small>}
+            </li>
+          ))}
+        </ul>
+        {shown.length < sorted.length && <p className="mt-2 text-body-small text-muted-foreground">And {sorted.length - shown.length} more</p>}
+      </div>
+    );
+  }
   const two = r.out.length > 1;
   return (
     <div className={two ? "grid grid-cols-2 gap-2.5" : ""}>
       {r.out.map((c) => (
-        <div key={c.id} data-out={c.name} className="nd-vote overflow-hidden rounded-[4px] bg-plate text-plate-foreground shadow-plate">
-          <div className="relative">
-            <Face src={c.photo} name={c.name} className={`w-full ${two ? "aspect-[3/4] text-[48px]" : "aspect-square max-h-[48dvh] text-[80px]"}`} />
-            {/* Red only for someone knocked out (lib/game/exits.ts): a finalist leaving keeps the quiet tag. */}
+        <NightPlate
+          key={c.id}
+          c={c}
+          two={two}
+          data={{ "data-out": c.name }}
+          tag={
+            // Red only for someone knocked out (lib/game/exits.ts): a finalist leaving keeps the quiet tag.
             <span className={`type-caption absolute bottom-0 left-0 py-1.5 pl-3 pr-6 text-row tracking-[0.04em] [clip-path:polygon(0_0,100%_0,calc(100%_-_12px)_100%,0_100%)] ${c.knocked ? "bg-live text-live-foreground" : "bg-quiet-tag text-quiet-tag-foreground"}`}>
               {c.method ?? exitTag(c).word}
             </span>
-          </div>
-          <div className="relative px-3 pb-3 pr-9 pt-2">
-            <b className={`type-caption name-gap block leading-none ${two ? "text-[22px]" : "text-[34px]"}`}>{c.name}</b>
-            {c.place && <small className="mt-1 block text-sm text-plate-muted">Finished {ordinal(c.place)}</small>}
-            {c.mine && <small data-out-mine className="mt-1 block text-sm font-semibold">On your team</small>}
-            <Wedge colour={c.tribe?.colour} wide />
-          </div>
-        </div>
+          }
+        >
+          {wasA(c.role, c.method) && <small data-was={c.role} className="mt-1 block text-sm font-semibold">{upper(wasA(c.role, c.method)!)}</small>}
+          {c.place && <small className="mt-1 block text-sm text-plate-muted">Finished {ordinal(c.place)}</small>}
+          {c.mine && <small data-out-mine className="mt-1 block text-sm font-semibold">On your team</small>}
+        </NightPlate>
       ))}
     </div>
   );
@@ -1654,7 +1866,7 @@ function TeamBeat({ g }: { g: FacedGame }) {
             i={i}
             dense={faces.length > 8}
             fate={f.fate === "final" ? "in" : f.fate}
-            tag={f.fate === "won" ? "Won" : f.place != null ? ordinal(f.place) : f.fate === "out" ? "Out" : f.fate === "gone" && f.outEp ? `Ep ${f.outEp}` : undefined}
+            tag={f.fate === "won" ? "Won" : f.place != null ? ordinal(f.place) : f.fate === "out" ? "Out" : f.fate === "gone" && f.outEp ? `Ep ${f.outEp}` : f.back ? "Back" : undefined}
           />
         ))}
       </div>
@@ -1793,7 +2005,7 @@ function TableBeat({ r, ending = null, toPlay = {}, endings = [] }: { r: SeasonR
 
 /** The card's words: who it's from, the headline, and its line. */
 function cardWords(r: SeasonReveal, show: ShowData, withOut: boolean) {
-  const showName = `${(show.header?.show.name ?? "").replace(/^The /, "")}${show.header?.seasonNumber ? ` ${show.header.seasonNumber}` : ""}`;
+  const showName = `${(show.header?.show.name ?? "").replace(/^The /, "")}${seasonTail(show.header)}`;
   const line = [r.lineup ? `${signed(r.lineup.total)}${r.lineup.soFar ? " so far" : ""} in ${r.lineup.gameName}` : r.games[0]?.title, `${showName}, ${show.header?.sportsLeague ? epName(show.words, r.episode, "long") : `Episode ${r.episode}`}`]
     .filter(Boolean)
     .join(" · ");

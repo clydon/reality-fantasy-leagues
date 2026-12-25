@@ -3,22 +3,28 @@
 // up at stage A3 (alex: two moves due, one of theirs behind; casey only watches).
 //   BASE=http://localhost:3035 node scripts/dev-test/check-hub-channels.js [--only=<words of a part>] [--shots=<dir>]
 //
-//   kept          opened again, the page is there from what the phone kept before the server has said a word, and nothing on it moves after
+//   kept          opened again, the page is there from what the phone kept before the server has said a word, and nothing on it moves after; where the server
+//                 never answers it stays, and says when it's from
 //   row           a tap tunes; the lit poster's second tap goes in; back from the show lands on the channel it was left by, the row as it was
-//   thumb         a finger slid along the row (real touches, the CPU slowed 4 times): the channels it tunes through, how many frames came late
-//                 and that nothing but transforms and opacity moved
+//   door          the button under every show's name, on seven phones and with the text at twice its size: its words, 38 tall and 44 or more to a thumb, 14 px under
+//                 the name (10 on a short phone), clear of the words, there with the name from the first paint and never moved; it opens the show, a swipe
+//                 begun on it is a swipe, once in the tab order and said with the show's name; the line that says how it stands is no link
+//   thumb         a finger slid along the row (real touches, the CPU slowed 4 times): the show stays, nothing on the page is written, and how many
+//                 frames came late (--where: what the page's own time went on)
 //   swipe         a thumb across the page above the row (real touches): each part at its own speed, on, back, caught, one a flick, the ends, the
 //                 phone's own edges, up and down, nothing under it tapped; a poster, the arrow keys, less motion, and the lean once a phone
 //   in front      the person cut out of the picture stands in front of the name: whole letters in sight, never without what's behind them; a crowd,
 //                 a name on two lines, the desk's switch, another picture since, and pictures that don't come: the name in front
 //   twice         a double tap on the row or the bar does one thing
-//   addresses     ?start=1, ?page=break, ?page=guide, ?page=rankings; the bell, the couch switcher, your picture
+//   addresses     ?start=1, ?page=break, ?page=rankings, and ?page=guide, which is the week on Home now; the bell, the couch switcher, your picture
 //   where         everyone on it, and someone opened from there
 //   line          the fifth line: news with Ask, the last word where the bar has told the news, never a word past me; a channel with nothing
 //                 to say closes its room
-//   ask           a question from the line and from Where everyone is: posted once however often it's tapped, in the show's chat; the way in
+//   ask           a question from the line and from Who's seen what: posted once however often it's tapped, in the show's chat; the way in
 //                 is the chat after
-//   on the couch  the GIFs, the words, who to ask, what waits, and each one's way in
+//   on the couch  the GIFs, the words, what waits, and each one's way in
+//   below         the week: slid, its title is the day; a day's whole list, the day after it, and a night planned from its row; each of us, a tap
+//                 opening their shelf; Who joins in, the trophy shelf and By the numbers from the couch's name, the story so far from who's on a show; and no More
 //   seen          I've seen it on a show only watched: at once, once for a double tap, saved, Undo; one that doesn't save goes back; on a show
 //                 played, its reveal, which asks first
 //   notes         one left for me: its envelope, that it waits and where; I've seen it opens it, and it's been read; one of mine: left from Where
@@ -27,7 +33,8 @@
 //   tour          ?tour=1 plays through, each step lighting something of Channels'
 //   no couch      someone on none: their shows, how to start one, and nothing of a couch's; the night their last one aired on Reddit (made up here),
 //                 asked for after the page is up, there from the first paint the next time, its sheet, and nothing where nobody talked about it
-//   the switch    Settings turns it on and off, with Undo, and Home is the one it says from the first paint
+//   the switch    whoever has never touched it, or has no settings at all, has the new Home from the first paint, and from what the phone kept; Settings puts
+//                 the older one back and takes it off again, with Undo, and Home is the one it says from the first paint
 // Needs the app at BASE on the world's clock (hub-i-world.js's header) and a local database; writes to zt_hi_ people only, and puts back what
 // it changes. Exit 1 on a failure.
 require("dotenv").config({ path: ".env.local", quiet: true });
@@ -75,9 +82,17 @@ const shut = async (page) => {
 };
 const ids = Object.fromEntries(Object.entries(WORLD.seasons).map(([k, s]) => [k, s.seasonId]));
 
+/** A thumb on a poster, slid into sight first and the row at rest: Add stands over one that's at its edge, and a tap on a moving row only stops it. */
+const tapTile = async (page, id) => {
+  const tile = page.locator(`[data-tile="${id}"]`);
+  await tile.evaluate((e) => ((r, w) => (r.left < w.left || r.right > w.right - 62) && e.scrollIntoView({ inline: "center", block: "nearest", behavior: "instant" }))(e.getBoundingClientRect(), e.parentElement.getBoundingClientRect()));
+  await page.waitForTimeout(300);
+  await tile.tap();
+};
 const PARTS = {
   kept: async () => {
-    const { page, close } = await phone("alex");
+    // (A release's service worker asks in the page's place, where a read can't be held back: browser.js.)
+    const { page, close } = await phone("alex", { worker: false });
     try {
       await home(page);
       await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
@@ -97,6 +112,21 @@ const PARTS = {
       await page.waitForTimeout(5500);
       const after = await places();
       check(Object.keys(before).length > 3 && JSON.stringify(before) === JSON.stringify(after), "and nothing in the first view moves, or says another thing, when the server answers", { before, after });
+      await page.unrouteAll({ behavior: "ignoreErrors" });
+      await page.route(/\/api\//, (r) => r.abort("failed").catch(() => {}));
+      // Kept two hours ago: one kept a moment ago isn't asked for again.
+      await page.addInitScript((k) => {
+        const x = JSON.parse(localStorage.getItem(k) ?? "null");
+        if (!x) return;
+        x.at -= 7_200_000;
+        for (const r of x.state.queries) r.state.dataUpdatedAt -= 7_200_000;
+        localStorage.setItem(k, JSON.stringify(x));
+      }, "gys.kept-reads");
+      await page.goto(`${BASE}/home`, { waitUntil: "load" });
+      // Said once its tries are over (one, two and four seconds apart).
+      const words = await page.locator("[data-toast]", { hasText: "Try again" }).first().innerText({ timeout: 20000 }).catch(() => "nothing");
+      await page.waitForTimeout(2000);
+      check(/Couldn.t update\. This is from/.test(words) && (await page.locator("[data-channels]").count()) === 1 && !/Couldn.t load your couch/.test(await page.evaluate(() => document.body.innerText)), "no answer at all: the page stays, and says when it's from", words);
     } finally {
       await close();
     }
@@ -110,12 +140,12 @@ const PARTS = {
       const was = await order(page);
       check((await channel(page)) === ids.survivor && was[0] === ids.survivor, "it opens on the soonest move due");
       check((await page.locator("[data-act]").evaluate((e) => getComputedStyle(e.firstElementChild).backgroundColor)) !== "" && (await page.locator("[data-due]").evaluate((e) => getComputedStyle(e).backgroundColor)) === "rgb(255, 255, 255)", "the bar has the yellow, so Games' count is white");
-      await page.locator(`[data-tile="${ids["the-traitors"]}"]`).tap();
+      await tapTile(page, ids["the-traitors"]);
       await page.waitForTimeout(700);
       check((await channel(page)) === ids["the-traitors"], "a tap on another poster tunes to it");
       check((await page.locator("[data-due]").evaluate((e) => getComputedStyle(e).backgroundColor)) !== "rgb(255, 255, 255)", "nothing's due here: Games' count is the yellow");
       check(JSON.stringify(await order(page)) === JSON.stringify(was), "the row holds its order");
-      await page.locator(`[data-tile="${ids["the-traitors"]}"]`).tap();
+      await tapTile(page, ids["the-traitors"]);
       await page.waitForURL(/\/show\//, { timeout: 60000 });
       check(page.url().includes(ids["the-traitors"]), "a second tap on the lit poster goes in");
       const fold = page.locator(".nd-showbar").first();
@@ -140,6 +170,107 @@ const PARTS = {
     }
   },
 
+  door: async () => {
+    /** Where the name ends, the button and what's first said stand, on the channel that's up: from the stage's top. */
+    const stands = (page) => page.evaluate(() => {
+      const s = document.querySelector("[data-stage]");
+      const [top, p, d] = [s.getBoundingClientRect().top, document.querySelector("[data-channel]"), document.querySelector("[data-door] [data-go]")];
+      const at = (e) => ((r) => [Math.round((r.top - top) * 10) / 10, Math.round((r.bottom - top) * 10) / 10])(e.getBoundingClientRect());
+      const r = d.getBoundingClientRect();
+      // The first of its words that can be seen.
+      const words = [];
+      for (let w = document.createTreeWalker(p, NodeFilter.SHOW_TEXT), t; (t = w.nextNode()); ) {
+        if (!t.data.trim() || t.parentElement.closest(".sr-only")) continue;
+        const g = document.createRange();
+        g.selectNodeContents(t);
+        // (A team's number is set tighter than its letters' own box, which stands over it: its line is what's there.)
+        const r = (t.parentElement.closest("[data-big] > span") ?? g).getBoundingClientRect();
+        if (r.height > 2) words.push(r.top - top);
+      }
+      const hit = (dy) => document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2 + dy)?.closest("[data-go]") === d;
+      const bar = p.querySelector("[data-act] .type-caption");
+      const [name, up] = [s.querySelector(`[data-part="name"][data-of="${CSS.escape(p.dataset.channel)}"]`).firstElementChild, Array.from({ length: 41 }, (_, k) => k - 20).filter(hit).length === 41];
+      const reach = [1, -1].reduce((t, way) => { let n = 0; while (n < 40 && hit(way * n)) n++; return t + n - 0.5; }, 0);
+      return { says: [...d.firstElementChild.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data).join(""), tall: Math.round(r.height), reach: up ? Math.round(reach) : 0, left: Math.round(r.left - s.getBoundingClientRect().left), right: r.right <= s.getBoundingClientRect().right - 15, name: at(name), door: at(d), words: Math.round(Math.min(...words)), over: s.getBoundingClientRect().height, link: !!p.querySelector("[data-says]").closest("a, button") || !!p.querySelector("[data-says]").parentElement.querySelector("svg"),
+        bar: bar && { says: bar.innerText, px: parseFloat(getComputedStyle(bar).fontSize), cut: bar.scrollWidth - bar.clientWidth } };
+    });
+    for (const [width, height, text] of [[390, 844], [412, 830], [390, 664], [360, 740], [360, 640], [375, 553], [320, 568], [390, 844, 2], [360, 640, 2]]) {
+      if (text) process.env.TEXT = text;
+      const { page, close } = await phone("alex", { width, height, motion: "reduce" });
+      delete process.env.TEXT;
+      try {
+        await home(page);
+        await page.waitForTimeout(1300);
+        const [wrong, all] = [[], []];
+        for (const id of (await order(page)).filter((x) => x !== "finished")) {
+          await page.evaluate((id) => ((t) => t.hasAttribute("aria-current") || t.click())(document.querySelector(`[data-tile="${CSS.escape(id)}"]`)), id);
+          await page.waitForFunction((id) => document.querySelector("[data-channel]").dataset.channel === id, id, { timeout: 8000, polling: 60 });
+          // (Past the half second in which a second tap is the same one's.)
+          await page.waitForTimeout(620);
+          const s = await stands(page);
+          all.push(s);
+          const under = Math.round((s.door[0] - s.name[1]) * 10) / 10;
+          if (s.left !== 16 || !s.right || Math.abs(under - (height < 740 ? 10 : 14)) > 0.6 || (text ? s.tall < 38 : s.tall !== 38) || s.reach < 44 || s.words - s.door[1] < 6 || s.link || !/^Go to \S/.test(s.says)) wrong.push({ id: id.slice(0, 30), under, ...s });
+        }
+        check(!wrong.length, `${width} by ${height}${text ? ", text at twice its size" : ""}: on all ${all.length}, ${[...new Set(all.map((s) => s.says))].join(", ")} under the name and clear of the words (${Math.min(...all.map((s) => Math.round(s.words - s.door[1])))} px at the least)`, wrong);
+        // (At 320 a fifth line beside Ask is four lines, and the stage makes room for the one more.)
+        if (!text) check(all.every((s) => Math.abs(s.over - Math.max(600, height - 46)) <= (width < 360 ? 24 : 1)), "and the stage is as tall as it was", all.map((s) => s.over));
+        // (Only words too long even at the smallest they go are cut.)
+        const bars = all.flatMap((s) => (s.bar ? [s.bar] : []));
+        if (!text) check(bars.length > 0 && bars.every((b) => b.cut <= 0 || b.px <= 14), `and the one thing to do is said whole (${bars.map((b) => `${b.says} at ${Math.round(b.px)}`).join(", ")})`, bars.filter((b) => b.cut > 0));
+      } finally {
+        await close();
+      }
+    }
+    const { page, close } = await phone("alex");
+    try {
+      // There with the name, and where it stays.
+      await page.addInitScript(() => {
+        window.__door = [];
+        const look = () => {
+          const [d, n] = [document.querySelector("[data-door] [data-go]"), document.querySelector('[data-picture="on"] [data-part="name"]')];
+          const at = d && n && [d.getBoundingClientRect(), n.firstElementChild.getBoundingClientRect()].map((r) => Math.round(r.top * 2) / 2).join();
+          if ((d || n) && window.__door.at(-1) !== at) window.__door.push(at ?? "one without the other");
+          requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
+      });
+      await home(page);
+      await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+      await page.waitForTimeout(1500);
+      const places = await page.evaluate(() => window.__door);
+      check(places.length === 1 && /,/.test(places[0]), "it's there with the name from the first paint, and neither moves after", places);
+      // By keyboard: once, and with the show's name.
+      await page.locator("[data-top-start]").focus();
+      const stops = [];
+      for (let k = 0; k < 9; k++) {
+        await page.keyboard.press("Tab");
+        stops.push(await page.evaluate(() => ((e) => (e.closest("[data-go]") ? "go" : e.closest("[data-enter]") ? "picture" : e.closest("[data-row]") ? "row" : (e.getAttribute("aria-label") ?? e.innerText).slice(0, 20)))(document.activeElement)));
+      }
+      check(stops.filter((x) => x === "go").length === 1 && !stops.includes("picture"), "in the tab order once, the picture not at all", stops);
+      const said = await page.locator("[data-door] [data-go]").evaluate((e) => e.textContent);
+      check(/^Go to show, .+ \d+$/.test(said), `a screen reader hears which show ("${said}")`);
+      // Swiped from, tapped.
+      const f = await finger(page);
+      const row = await order(page);
+      const b = await page.locator("[data-door] [data-go]").boundingBox();
+      await f.drag([b.x + b.width - 12, b.y + 19], [b.x + b.width - 100, b.y + 23], { ms: 90, steps: 6 });
+      await page.waitForFunction(() => !("turning" in document.querySelector("[data-stage]").dataset), null, { timeout: 8000, polling: 60 });
+      await page.waitForTimeout(300);
+      check(/\/home$/.test(page.url()) && (await channel(page)) === row[1], "a swipe that begins on it turns the show, and isn't a tap on it", [page.url(), await channel(page)]);
+      await shot(page, "door");
+      await page.waitForTimeout(500);
+      await page.locator("[data-door] [data-go]").tap();
+      check(await page.waitForURL(/\/show\//, { timeout: 60000 }).then(() => page.url().includes(row[1]), () => false), "a tap opens the show", page.url());
+      await page.waitForTimeout(2500);
+      await page.goBack();
+      await page.locator("[data-channels]").waitFor({ timeout: 30000 });
+      check((await channel(page)) === row[1], "and back is Home, on that show");
+    } finally {
+      await close();
+    }
+  },
+
   thumb: async () => {
     const { page, close } = await phone("alex");
     try {
@@ -148,22 +279,16 @@ const PARTS = {
       await page.waitForTimeout(1000);
       const cdp = await page.context().newCDPSession(page);
       const box = await page.locator("[data-row]").boundingBox();
+      const was = await channel(page);
       await page.evaluate(() => {
         const w = window;
-        w.__seen = [];
         w.__frames = [];
         const tick = (t) => (w.__frames.push(t), requestAnimationFrame(tick));
         requestAnimationFrame(tick);
-        w.__bad = new Set();
+        w.__wrote = [];
         w.__shift = 0;
         new PerformanceObserver((l) => l.getEntries().forEach((e) => (w.__shift += e.hadRecentInput ? 0 : e.value))).observe({ type: "layout-shift" });
-        new MutationObserver(() => {
-          const c = document.querySelector("[data-channel]")?.dataset.channel;
-          if (c && w.__seen.at(-1) !== c) w.__seen.push(c);
-          // (Asking what's moving costs the page a restyle: not while its time is what's measured.)
-          if (w.__plain) return;
-          for (const a of document.getAnimations()) for (const k of a.effect?.getKeyframes?.() ?? []) for (const p of Object.keys(k)) if (!["offset", "computedOffset", "easing", "composite", "opacity", "transform"].includes(p)) w.__bad.add(p);
-        }).observe(document.querySelector("[data-channels]"), { subtree: true, childList: true, attributes: true });
+        new MutationObserver((l) => l.forEach((m) => w.__wrote.push(`${m.type} ${m.attributeName ?? ""} on ${m.target.nodeName}`))).observe(document.querySelector("[data-channels]"), { subtree: true, childList: true, attributes: true });
       });
       const slide = async (from, to) => {
         const y = box.y + 60;
@@ -179,7 +304,7 @@ const PARTS = {
       await page.waitForTimeout(500);
       await slide(60, 370);
       await page.waitForTimeout(500);
-      await page.evaluate(() => ((window.__plain = true), (window.__frames.length = 0)));
+      await page.evaluate(() => (window.__frames.length = 0));
       await cdp.send("Emulation.setCPUThrottlingRate", { rate: Number(arg("cpu", "4")) });
       // --selectors: which of the stylesheet's rules the styling's time goes on (asking slows it: its times aren't the others').
       await cdp.send("Tracing.start", { categories: `devtools.timeline,toplevel,disabled-by-default-devtools.timeline${args.includes("--selectors") ? ",disabled-by-default-blink.debug" : ""}`, transferMode: "ReportEvents" });
@@ -197,9 +322,11 @@ const PARTS = {
       await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
       const gaps = (await page.evaluate(() => window.__frames)).map((t, k, a) => (k ? t - a[k - 1] : 0)).slice(1).sort((a, b) => a - b);
       const busy = events.filter((e) => /RunTask/.test(e.name)).reduce((t, e) => t + (e.dur || 0), 0) / 1000;
-      const seen = await page.evaluate(() => ({ seen: window.__seen, bad: [...window.__bad], shift: window.__shift }));
-      check(seen.seen.length >= 4, `a thumb tunes through the channels as it goes (${seen.seen.length} changes in three slides there and back)`, seen.seen);
-      check(!seen.bad.length, "only transforms and opacity moved", seen.bad);
+      const seen = await page.evaluate(() => ({ wrote: window.__wrote, shift: window.__shift }));
+      check((await channel(page)) === was, "a thumb along the row, three times there and back: the show it was on", await channel(page));
+      // (But for Add's own mark, as it comes to be a card at the row's end, or stops being one.)
+      const wrote = seen.wrote.filter((w) => w !== "attributes data-card on DIV");
+      check(!wrote.length, "and nothing on the page was written as it went", [wrote.length, ...new Set(wrote)].slice(0, 6));
       check(seen.shift < 0.02, "nothing was laid out anew under it", seen.shift);
       if (args.includes("--selectors")) {
         const by = new Map();
@@ -220,8 +347,8 @@ const PARTS = {
         for (const t of events.filter((e) => e.tid === main && /RunTask/.test(e.name) && e.dur > 60_000).sort((a, b) => b.dur - a.dur).slice(0, 4)) console.log(`  ${Math.round(t.dur / 1000)} ms:`, events.filter((e) => e.tid === main && e !== t && e.ts >= t.ts && e.ts + (e.dur || 0) <= t.ts + t.dur && e.dur > 8000).map((e) => `${e.name} ${Math.round(e.dur / 1000)}${e.args?.data?.functionName ? ` ${e.args.data.functionName}` : e.args?.elementCount ? ` (${e.args.elementCount} elements)` : ""}`).join(", "));
       }
       const long = events.filter((e) => /RunTask/.test(e.name) && e.dur > 50_000).map((e) => Math.round(e.dur / 1000)).sort((a, b) => b - a);
-      const layout = events.filter((e) => e.name === "Layout").reduce((t, e) => t + (e.dur || 0), 0) / 1000;
-      console.log(`      at a ${arg("cpu", "4")}x slower CPU: ${gaps.length} frames, half within ${Math.round(gaps[gaps.length >> 1])} ms, 19 in 20 within ${Math.round(gaps[Math.floor(gaps.length * 0.95)])} ms, the longest ${Math.round(gaps.at(-1))} ms; tasks over 50 ms: ${long.length ? long.join(", ") : "none"}; layout ${Math.round(layout)} ms of ${Math.round(busy)} ms of work (no graphics card in a headless browser: a phone's own draws the pictures and their blur)`);
+      const [layout, styling] = ["Layout", "UpdateLayoutTree"].map((k) => events.filter((e) => e.name === k).reduce((t, e) => t + (e.dur || 0), 0) / 1000);
+      console.log(`      at a ${arg("cpu", "4")}x slower CPU: ${gaps.length} frames, half within ${Math.round(gaps[gaps.length >> 1])} ms, 19 in 20 within ${Math.round(gaps[Math.floor(gaps.length * 0.95)])} ms, the longest ${Math.round(gaps.at(-1))} ms; tasks over 50 ms: ${long.length ? long.join(", ") : "none"}; styling ${Math.round(styling)} ms and layout ${Math.round(layout)} of ${Math.round(busy)} ms of work (no graphics card in a headless browser: a phone's own draws the pictures and their blur)`);
     } finally {
       await close();
     }
@@ -317,7 +444,7 @@ const PARTS = {
       check(/\/home/.test(page.url()) && (await on()) === row[1], "a swipe that begins on the bar turns the show, and isn't a tap on it", page.url());
 
       // A poster further along, the keys, and a team's own channel.
-      await page.locator(`[data-tile="${row[3]}"]`).tap();
+      await tapTile(page, row[3]);
       await page.waitForTimeout(140);
       const mid = await stands(row[1]);
       check(mid.name[0] < -4 && mid.name[0] >= -390, "a tap on a poster further along makes the same journey", mid.name);
@@ -348,8 +475,9 @@ const PARTS = {
       check((await on()) === row[row.indexOf(was) - 1], "and it still turns", await on());
       await page.emulateMedia({ reducedMotion: "no-preference" });
 
-      // Once a phone, the next one leans in.
+      // Once a phone, the next one leans in: for somebody new too, who's never had the tour.
       await page.context().clearCookies({ name: "gys_tour" });
+      await q("UPDATE user_settings SET tour_seen_at = NULL WHERE user_id = $1", [WORLD.users.alex]);
       await page.evaluate(() => localStorage.removeItem("gys.hub-lean"));
       const leans = async () => {
         await home(page);
@@ -369,6 +497,7 @@ const PARTS = {
       const once = await leans();
       check(once < -30 && once > -60, "the first time, the next show leans in and goes back", once);
       const twice = await leans();
+      await q("UPDATE user_settings SET tour_seen_at = now() WHERE user_id = $1", [WORLD.users.alex]);
       check(twice === 0, "once", twice);
     } finally {
       await close();
@@ -453,24 +582,24 @@ const PARTS = {
         await page.waitForURL(/\/home$/, { timeout: 8000 }).catch(() => {});
         check(says.test(await sheet(page).innerText()) && !/start=1|page=break/.test(page.url()), `${ask} opens Games, and the address is Home's again`, page.url());
       }
-      for (const [ask, sel] of [["?page=guide", "text=/TV guide/i"], ["?page=rankings", '[data-couch-page="rankings"]']]) {
-        await home(page, ask);
-        check(await page.locator(sel).first().waitFor({ timeout: 15000 }).then(() => true, () => false), `${ask} opens its page`);
-      }
-      await home(page);
-      await page.waitForTimeout(800);
-      await page.locator('[data-way="guide"]').tap();
-      await page.waitForTimeout(700);
-      check(/page=guide/.test(page.url()), "More's TV guide opens it");
-      await page.goBack();
+      await home(page, "?page=rankings");
+      check(await page.locator('[data-couch-page="rankings"]').first().waitFor({ timeout: 15000 }).then(() => true, () => false), "?page=rankings opens its page");
+      await home(page, "?page=guide&day=1");
+      await page.waitForURL(/\/home$/, { timeout: 15000 }).catch(() => {});
       await page.waitForTimeout(500);
-      check(/\/home$/.test(page.url()) && (await page.locator("[data-channels]").count()) === 1, "and back closes it onto Home");
+      const week = page.locator('[data-below="week"]');
+      check(/\/home$/.test(page.url()) && Math.abs((await week.boundingBox())?.y ?? 999) < 60 && /^Tomorrow/i.test(await week.locator("h2").innerText()), "the TV guide's old address is the week on Home, at the day it asked for", [page.url(), (await week.boundingBox())?.y, await week.locator("h2").innerText()]);
       await page.evaluate(() => scrollTo(0, 0));
-      for (const [what, sel] of [["Games", "[data-top-start]"], ["the couch switcher", "[data-hub-couch]"], ["the bell", 'header button[aria-label*="otif"], header button[aria-label*="new"], [data-bell]']]) {
+      for (const [what, sel] of [["the couch switcher", "[data-hub-couch]"], ["the bell", 'header button[aria-label*="otif"], header button[aria-label*="new"], [data-bell]']]) {
         await page.locator(sel).first().tap();
         check(await sheet(page).waitFor({ timeout: 10000 }).then(() => true, () => false), `${what} opens`);
         await shut(page);
       }
+      // Games is a page of its own (release 5), and so is yours.
+      await page.locator("[data-top-start]").first().tap();
+      check(await page.waitForURL(/\/games$/, { timeout: 20000 }).then(() => true, () => false), "Games opens its page");
+      await page.goBack();
+      await page.locator("[data-channels]").waitFor({ timeout: 20000 });
       // Your picture is a door, not a sheet: your page, and back to the channel it was left on.
       await page.locator("[data-you-door]").tap();
       check(await page.locator("[data-me-card]").waitFor({ timeout: 30000 }).then(() => true, () => false), "your picture opens your page");
@@ -491,15 +620,18 @@ const PARTS = {
       await sheet(page).waitFor();
       await page.waitForTimeout(500);
       await shot(page, "where");
-      check((await page.locator("[data-who-row]").count()) === 3, "a tap on where everyone is: all of them");
+      check((await page.locator("[data-who-row]").count()) === 3, "a tap on who's seen what: all of them");
       await page.locator("[data-who-row]").last().tap();
       await page.waitForTimeout(900);
       check((await page.locator("[role=dialog][data-open]").count()) === 1 && (await page.locator("[data-who-row]").count()) === 0, "someone opened from there, in its place");
       await shot(page, "person");
       await shut(page);
-      await page.locator("[data-show-row]").nth(1).scrollIntoViewIfNeeded();
-      await page.locator("[data-show-row]").nth(1).tap();
-      check(await page.locator("[data-who-row]").first().waitFor({ timeout: 5000 }).then(() => true, () => false), "and from Where everyone is, under the fold");
+      await page.locator("[data-where]").tap();
+      await page.locator("[data-who-story]").tap();
+      check(await page.locator('[data-couch-page="previously"]').waitFor({ timeout: 15000 }).then(() => true, () => false) && /page=previously&show=/.test(page.url()), "the story so far, of the show it was asked on", page.url());
+      await page.goBack();
+      await page.waitForTimeout(500);
+      check(/\/home$/.test(page.url()), "and back is Home", page.url());
     } finally {
       await close();
     }
@@ -594,7 +726,7 @@ const PARTS = {
       await page.waitForTimeout(3200);
       await page.locator("[data-where]").tap();
       await sheet(page).waitFor();
-      check((await page.locator("[data-who-row] [data-ask]").count()) === 2, "Where everyone is: the two who are where I am can be asked");
+      check((await page.locator("[data-who-row] [data-ask]").count()) === 2, "Who's seen what: the two who are where I am can be asked");
       await page.locator("[data-who-row] [data-ask]").first().tap();
       await page.locator("[data-ask-text]").waitFor({ timeout: 5000 });
       check(/what did you think of Episode 7\?$/.test(await page.locator("[data-ask-text]").inputValue()), "from there too, about that show");
@@ -621,14 +753,69 @@ const PARTS = {
       await life.waitFor({ timeout: 15000 });
       const words = await life.innerText();
       check((await life.locator("[data-gifs] img[alt]").count()) >= 2, "two people's GIFs for one episode");
-      check((await life.locator("[data-said]").count()) === 2 && (await life.locator("[data-ask]").count()) === 2 && (await life.locator("[data-ahead]").count()) === 2, "two said something, two to ask, two with something waiting", words);
+      check((await life.locator("[data-said]").count()) === 2 && (await life.locator("[data-below-person]").count()) === 2 && (await life.locator("[data-ahead]").count()) === 2, "each of us, two said something, two with something waiting", words);
       check(!/feast|Chef Moe/i.test(await page.locator("[data-channels]").innerText()), "none of it a word past me");
-      check(/Watch The Traitors, Episode 9 to see them/.test(words) && /sent 2 things/.test(words), "what waits: whose, where and how much");
+      check(/Watch The Traitors, Episode 9 to see it/.test(words) && /said something/.test(words) && !/sent \d+ things/.test(words), "what waits: whose and where, never how much");
       await life.scrollIntoViewIfNeeded();
       await shot(page, "couch");
       await life.locator("[data-ahead]").first().tap();
       await page.waitForURL(/\/show\//, { timeout: 60000 });
       check(page.url().includes(ids["the-traitors"]), "it opens on the way there: the next one of mine", page.url());
+    } finally {
+      await close();
+    }
+  },
+
+  below: async () => {
+    const { page, close } = await phone("alex");
+    try {
+      await home(page);
+      await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+      const week = page.locator('[data-below="week"]');
+      await week.scrollIntoViewIfNeeded();
+      const title = () => week.locator("h2").innerText();
+      const first = await title();
+      const days = week.locator("[data-below-day]");
+      await days.nth(1).tap();
+      await page.waitForTimeout(900);
+      check((await title()) !== first && (await days.nth(1).getAttribute("aria-pressed")) === "true", "a day tapped: its title, and its place lit", [first, await title()]);
+      await shot(page, "week");
+      await week.locator("[data-week-rest]").nth(1).tap();
+      const list = page.locator("[data-day-list]");
+      await list.waitFor({ timeout: 8000 });
+      const was = await list.getAttribute("data-day-list");
+      await shot(page, "day");
+      check((await list.locator("[data-yours] [data-day-plan]").count()) > 0 && (await list.locator("[data-yours] [data-day-add]").count()) === 0, "the whole day: a show of mine can be planned, never added");
+      await list.locator("[data-yours] [data-day-plan]").first().tap();
+      await page.waitForTimeout(900);
+      check((await page.locator("[role=dialog][data-open]").count()) >= 1 && /watch along|together/i.test(await page.locator("[role=dialog][data-open]").last().innerText()), "Watch together opens planning that one");
+      await shot(page, "plan");
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(500);
+      if (!(await list.count())) await week.locator("[data-week-all]").tap();
+      await sheet(page).locator("[data-sheet-next]").tap();
+      await page.waitForTimeout(700);
+      check((await list.getAttribute("data-day-list")) !== was, "› is the next day");
+      await shut(page);
+      const riley = page.locator("[data-below-person]").first();
+      await riley.scrollIntoViewIfNeeded();
+      await riley.locator("[aria-expanded]").tap();
+      check(await riley.locator("[data-below-shelf]").waitFor({ timeout: 5000 }).then(() => true, () => false), "a tap on one of us opens everything they're on, there");
+      await page.waitForTimeout(400);
+      await shot(page, "shelf");
+      const add = riley.locator("[data-below-add]");
+      if (await add.count()) {
+        await add.first().tap();
+        check(await page.locator("[data-where-ask]").waitFor({ timeout: 10000 }).then(() => true, () => false), "Add asks where I am in it");
+        await shut(page);
+      }
+      check((await page.locator("[data-more-couch]").count()) === 0, "there's no More");
+      await page.evaluate(() => scrollTo(0, 0));
+      await page.locator("[data-hub-couch]").tap();
+      const points = page.locator('[data-row="points"], [data-points]').or(sheet(page).getByText("Who joins in")).first();
+      await points.waitFor({ timeout: 10000 });
+      await points.tap();
+      check(await page.locator('[data-couch-page="rankings"]').waitFor({ timeout: 15000 }).then(() => true, () => false), "Who joins in, from the couch's name");
     } finally {
       await close();
     }
@@ -672,7 +859,7 @@ const PARTS = {
       await page.locator("[data-where]").tap();
       await sheet(page).waitFor();
       await page.waitForTimeout(400);
-      check((await page.locator("[data-who-seen]").count()) === 1 && (await page.locator("[data-who-row] [data-ask]").count()) === 0, "Where everyone is has it on my own row, and nobody to ask while the newest one out is still to see: the chat would keep their answer from me");
+      check((await page.locator("[data-who-seen]").count()) === 1 && (await page.locator("[data-who-row] [data-ask]").count()) === 0, "Who's seen what has it on my own row, and nobody to ask while the newest one out is still to see: the chat would keep their answer from me");
       await shot(page, "who-seen");
       await shut(page);
       // A show I play: one behind, it's the reveal's to move me, and it asks first.
@@ -766,7 +953,7 @@ const PARTS = {
       await page.waitForTimeout(1500);
       await page.locator("[data-where]").tap();
       await sheet(page).locator("[data-between]").waitFor({ timeout: 15000 }).catch(() => {});
-      check(/Sit down for it\.\s+For Riley, waits at Episode 4/.test(await sheet(page).innerText()), "mine's in Where everyone is, waiting");
+      check(/Sit down for it\.\s+For Riley, waits at Episode 4/.test(await sheet(page).innerText()), "mine's in Who's seen what, waiting");
       await page.waitForTimeout(400);
       await shot(page, "note-between");
       await sheet(page).locator("[data-note-back]").tap();
@@ -783,7 +970,7 @@ const PARTS = {
     try {
       await home(page);
       await page.waitForTimeout(900);
-      await page.locator(`[data-tile="${ids["the-traitors"]}"]`).tap();
+      await tapTile(page, ids["the-traitors"]);
       await page.waitForTimeout(600);
       const put = (state, min) => page.evaluate(([s, m]) => {
         const at = Date.now() + m * 60_000;
@@ -825,7 +1012,7 @@ const PARTS = {
         await page.locator("[data-tour-skip-step], [data-tour-next]").first().click();
       }
       const steps = said.map((x) => x[0]);
-      check(["home", "shows", "more", "moves", "add", "guide", "reveal", "start", "done"].every((s) => steps.includes(s)), "the tour plays to its end", said);
+      check(["home", "shows", "moves", "add", "guide", "reveal", "start", "done"].every((s) => steps.includes(s)), "the tour plays to its end", said);
       check(said.filter(([s]) => s !== "done").every(([, lit]) => lit === "on"), "each step lighting something of Channels'", said);
     } finally {
       await close();
@@ -884,42 +1071,76 @@ const PARTS = {
   },
 
   "the switch": async () => {
-    await q("UPDATE user_settings SET hub = NULL WHERE user_id = $1", [WORLD.users.alex]);
+    const me = WORLD.users.alex;
+    const kept = async () => (await q("SELECT hub FROM user_settings WHERE user_id = $1", [me]))[0]?.hub;
+    const [{ was }] = await q("SELECT to_jsonb(s) AS was FROM user_settings s WHERE user_id = $1", [me]);
+    /** Their settings as they were, but for this. */
+    const back = async (hub) => (await q("DELETE FROM user_settings WHERE user_id = $1", [me]), await q("INSERT INTO user_settings SELECT * FROM jsonb_populate_record(NULL::user_settings, $1::jsonb)", [JSON.stringify({ ...was, hub })]));
     // On its own clock: Undo lets a tap go in its first moment (ui/toast.tsx), which on a stopped one never passes.
     const { page, close } = await phone("alex", { clock: false });
     try {
-      await page.goto(`${BASE}/home`, { waitUntil: "load", timeout: 180000 });
-      await page.locator("[data-upnext]").waitFor({ timeout: 60000 });
-      check((await page.locator("[data-channels]").count()) === 0 && (await page.locator('[data-hub="focus"], [data-hub="grow"]').count()) === 1, "off for everybody: today's Home");
+      // Which of the two was ever on the page, from its first paint.
+      const seen = new Set();
+      await page.exposeFunction("__saw", (x) => seen.add(x));
+      // (Each has its loading look, the older one's with the next thing already under it, out of sight: the bar over it says whose it is.)
+      await page.addInitScript(() => {
+        const is = (s) => !!document.querySelector(s);
+        const which = () => (is("[data-channels]") ? (is("[data-upnext]") ? "both" : "new") : is("[data-upnext]") ? "older" : !is("[data-home-loading]") ? "-" : is("[data-top-start]:not([data-foot-start])") ? "older" : "new");
+        new MutationObserver(() => window.__saw(which())).observe(document, { childList: true, subtree: true });
+      });
+      // The next page opens with nothing of Home kept on the phone. (The app keeps it once more as a page goes.)
+      await page.addInitScript(() => sessionStorage.getItem("zt-fresh") && (sessionStorage.removeItem("zt-fresh"), localStorage.removeItem("gys.kept-reads")));
+      const forget = () => page.evaluate(() => sessionStorage.setItem("zt-fresh", "1")).catch(() => {});
+      const first = async (which) => {
+        seen.clear();
+        await page.goto(`${BASE}/home`, { waitUntil: "load", timeout: 180000 });
+        await page.locator(which === "new" ? "[data-channels]" : "[data-upnext]").waitFor({ timeout: 60000 });
+        await page.waitForTimeout(1500);
+        return [...seen].filter((x) => x !== "-").join() === which;
+      };
+      for (const [who, sql] of [["somebody who has never touched the switch", "UPDATE user_settings SET hub = NULL WHERE user_id = $1"], ["somebody with no settings at all", "DELETE FROM user_settings WHERE user_id = $1"]]) {
+        await q(sql, [me]);
+        await forget();
+        check(await first("new"), `${who}: the new Home from the first paint, and never the older one`, [...seen]);
+        check(await first("new"), "and again, from what the phone kept", [...seen]);
+      }
+      await back(null);
+
       await page.goto(`${BASE}/settings`, { waitUntil: "load", timeout: 180000 });
       const row = page.locator('[data-setting="hub"]');
-      await row.waitFor({ timeout: 60000 });
-      await row.scrollIntoViewIfNeeded();
-      check((await row.getAttribute("aria-checked")) === "false", "The new hub, on your page: off");
+      const ready = async () => (await row.waitFor({ timeout: 60000 }), await row.scrollIntoViewIfNeeded(), await page.waitForTimeout(500));
+      const on = () => row.getAttribute("aria-checked");
+      await ready();
+      check((await on()) === "true" && /Turn it off to get the old one back/.test(await row.innerText()), "The new Home, on their page: on, and how to get the old one", await row.innerText());
+      await shot(page, "settings");
       await row.tap();
       await page.waitForTimeout(900);
-      await shot(page, "settings");
-      check((await row.getAttribute("aria-checked")) === "true" && (await q("SELECT hub FROM user_settings WHERE user_id = $1", [WORLD.users.alex]))[0].hub === "channels", "on, and kept on the account");
-      const seen = [];
-      await page.exposeFunction("__saw", (x) => seen.push(x));
-      await page.addInitScript(() => new MutationObserver(() => window.__saw(document.querySelector("[data-channels], [data-home-loading]") ? (document.querySelector("[data-upnext]") ? "both" : document.querySelector("[data-top-start]:not([data-foot-start])") ? "today" : "channels") : document.querySelector("[data-upnext]") ? "today" : "-")).observe(document, { childList: true, subtree: true }));
-      await home(page);
-      await page.waitForTimeout(1500);
-      check(!seen.includes("today") && !seen.includes("both"), "Home is Channels from the first paint", [...new Set(seen)]);
+      check((await on()) === "false" && (await kept()) === "today" && /You have the old one/.test(await row.innerText()), "off, and kept on the account", [await kept(), await row.innerText()]);
+      await shot(page, "settings-off");
+      check(await first("older"), "Home is the older one, from the first paint", [...seen]);
+      await q("UPDATE user_settings SET hub = NULL WHERE user_id = $1", [me]);
+      check(await first("new"), "turned on from another phone: the new one here from the first paint, whatever this one kept", [...seen]);
+      await q("UPDATE user_settings SET hub = 'today' WHERE user_id = $1", [me]);
       await page.goto(`${BASE}/settings`, { waitUntil: "load" });
-      await row.waitFor();
-      await row.scrollIntoViewIfNeeded();
-      await page.waitForTimeout(500);
+      await ready();
+      await row.tap();
+      await page.waitForTimeout(900);
+      check((await on()) === "true" && (await kept()) === "channels", "on again", await kept());
+      check(await first("new"), "and Home is the new one from the first paint", [...seen]);
+      await page.goto(`${BASE}/settings`, { waitUntil: "load" });
+      await ready();
       await row.tap();
       await page.getByRole("button", { name: "Undo" }).waitFor();
       await page.waitForTimeout(500);
       await page.getByRole("button", { name: "Undo" }).tap();
-      await page.waitForTimeout(300);
-      await page.waitForTimeout(1500);
-      check((await row.getAttribute("aria-checked")) === "true" && (await q("SELECT hub FROM user_settings WHERE user_id = $1", [WORLD.users.alex]))[0].hub === "channels", "off, and Undo puts it back");
+      await page.waitForTimeout(1800);
+      check((await on()) === "true" && (await kept()) === "channels", "off, and Undo puts it back", await kept());
+      // An app that's been open since before everybody had it says off as null.
+      const put = async (hub) => (await page.request.put(`${BASE}/api/me/profile`, { data: { hub }, headers: { origin: BASE } })).status();
+      check((await put(null)) === 200 && (await kept()) === "today" && (await put("other")) === 400, "off from an app opened before the release is off; a word it doesn't know isn't kept", await kept());
     } finally {
       await close();
-      await q("UPDATE user_settings SET hub = 'channels' WHERE user_id = $1", [WORLD.users.alex]);
+      await back("channels");
     }
   },
 };

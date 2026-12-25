@@ -61,10 +61,9 @@ const pool_ = (from, ways) => ({ spec: 1, preset: "survival-pool", span: { from,
     };
     const gallery = async (season, base) => {
       await p.goto(`${b.BASE}/show/${season}/games`, { waitUntil: "domcontentloaded" });
-      const start = p.locator("[data-start-row], [data-play-start]").first();
-      await start.waitFor({ timeout: 90000 });
+      await require("./show-tab").canStart(p, { timeout: 90000 });
       await wait(1200);
-      await start.click();
+      await require("./show-tab").start(p);
       await p.locator("[data-gallery=gallery]").waitFor({ timeout: 90000 });
       await wait(1300);
       await tap(`[data-gallery-base="${base}"], [data-gallery-lead="${base}"]`);

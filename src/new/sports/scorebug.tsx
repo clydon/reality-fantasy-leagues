@@ -14,7 +14,7 @@ import { EyeOff, Gamepad2, Tv } from "lucide-react";
 import { useLiveNow, type WeekGame } from "../data";
 import { Avatar } from "../ui/bars";
 import { teamBg } from "./parts";
-import { clockOf, dayOf, noteSeen, useGameScore, useHideSports, useHideSportsKnown, useShownScores } from "./scores";
+import { clockOf, dayOf, noteSeen, useGameScore, useHideSports, useHideSportsKnown, useScoreWaits, useShownScores } from "./scores";
 import { openSports, type SportsView } from "./sheets";
 import type { StripBucket } from "@/lib/sports/strip";
 import { teamKeyOf } from "@/lib/sports/team-badge";
@@ -54,6 +54,9 @@ function useOnScreen<T extends Element>(on: boolean) {
 const SPORT = (league: string) => league.split("/")[0];
 const ORD = ["", "first", "second", "third", "fourth"];
 
+/** Who has it, in the room a row's bug has (a Thursday's read "Prime V…"): the whole name is in its spoken words, or its title. */
+export const onAir = (network: string) => ({ "Prime Video": "Prime", "NFL Network": "NFL Net", "NBA League Pass": "League Pass" })[network] ?? network;
+
 /** The period as a scorebug writes it: Q3, P2, OT, Half; ESPN's own words where the sport has no short form yet (A1b). */
 export function periodOf(league: string, period: number | null, half: boolean, detail: string | null): { short: string; words: string } {
   const sport = SPORT(league);
@@ -81,8 +84,7 @@ const downWords = (d: string) => d.replace("&", "and");
  * says Final alone. `finalsOpen`: a final shows its score unless hidden (the sports pages' rule: B1's decision 2); without it, a
  * final asks first (the hub's: A1). `pollOnScreen`: a live game asks for its clock only while on screen (a list of many).
  */
-/** A side's tag on the bug: the team's colour as a slab (a tag, never a fill; its edge from the foreground so a pale colour holds on
- *  Studio too), or your couch's picture for the team in its place, a 22 px square that carries the colour on its own cut corner
+/** A side's tag on the bug: the team's colour as a slab (a tag, never a fill; its edge from the foreground), or your couch's picture for the team in its place, a 22 px square that carries the colour on its own cut corner
  *  (docs/PLAN-team-logos.md). */
 function TeamSlab({ team, color }: { team: string; color: string | null | undefined }) {
   const picture = useTeamPicture(team);
@@ -117,7 +119,8 @@ export function Scorebug({
   const pending = !!bug.pending;
   const s = useGameScore(g);
   const shownNow = useShownScores();
-  const hide = useHideSports();
+  const waits = useScoreWaits()(g);
+  const sums = useHideSports(g.league);
   const known = useHideSportsKnown();
   const live = bucket === "live";
   const [ref, onScreen] = useOnScreen<HTMLElement>(!!pollOnScreen && live);
@@ -131,7 +134,7 @@ export function Scorebug({
   const final = bucket === "final";
   // A final shows its score once you've chosen (Show the score, or seen it live), straight away on a sports page, and straight away
   // for anyone not holding scores (the user, 2026-12-20: "yes, show finished games too when holding is off"); a hidden game never.
-  const scored = (live || (final && (finalsOpen || !hide || shownNow.has(g.id)))) && s.open && !s.recording;
+  const scored = (live || (final && (finalsOpen || !waits || shownNow.has(g.id)))) && s.open && !s.recording;
   const ask = !pending && (bucket === "started" || (final && !scored));
   const scoreOf = (i: number) => (situation ? String(situation.scores[g.sides[i].id] ?? g.sides[i].score ?? 0) : (g.sides[i].score ?? "0"));
   const nums = scored ? [Number(scoreOf(0)), Number(scoreOf(1))] : null;
@@ -140,7 +143,7 @@ export function Scorebug({
   const down = scored && live ? (situation?.down ?? null) : null;
   const clock = situation ? { period: situation.period, display: situation.clock, detail: situation.detail, half: situation.half } : g.clock;
   const period = periodOf(g.league, clock?.period ?? null, !!clock?.half, clock?.detail ?? null);
-  const records = !hide && (bucket === "today" || bucket === "next");
+  const records = !sums && (bucket === "today" || bucket === "next");
   const today = g.at ? dayOf(g.at, now) === "Today" : false;
   const time = g.at ? clockOf(g.at) : "";
   const [hm, ampm] = time.split(" ");
@@ -196,7 +199,7 @@ export function Scorebug({
         </b>
         {/* A long network ("NBA League Pass") stops at the column's edge rather than over the record (the NBA live test); the
             whole name is in the bug's spoken words. */}
-        {g.network && <small className={`${small} max-w-full overflow-hidden text-ellipsis`}>{g.network}</small>}
+        {g.network && <small className={`${small} max-w-full overflow-hidden text-ellipsis`}>{onAir(g.network)}</small>}
         {g.line && (
           <small data-bug-line className={`${small} ${tiny}`}>
             {g.line}

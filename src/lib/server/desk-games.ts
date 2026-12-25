@@ -13,6 +13,7 @@ import { notifyGameDeleted } from "./push-events";
 import { seenThrough } from "./guard";
 import { seasonSchedules } from "./schedule";
 import { syncLeagueDecisions } from "./season-decisions";
+import { SEASON_NAME_SQL } from "@/lib/game/season-name.js";
 
 // Games on the desk (docs/PLAN-desk-parity.md step 6, part 6a; the mock's desk.js DK_LIST.games and desk-games.js):
 // Find › Games, every game by name, its season, its couch or its join code (Playing · Nobody runs it · Ended · Archived ·
@@ -21,7 +22,7 @@ import { syncLeagueDecisions } from "./season-decisions";
 // page: its lower third and facts, Part of (its couch, its season, its rulebook), its Join code, Hand it on when nobody runs
 // it, History, and its Delete last (decision 4): Archive offered first (tier 1, Undo), then the new design's soft delete
 // (end-game.ts deleteLeague: restorable for 30 days, its players told), Restore (Undo deletes it again), and for a deleted
-// one, Delete for good, now. Classic's league delete was a hard DELETE FROM leagues with no way back, and its leagueDeleted
+// one, Delete for good, now. Classic's league delete was a hard DELETE FROM leagues with no way back, and it
 // also deleted a couch left with no games (Noticed m): the desk never does either until the 30 days are up or it's asked
 // to delete for good, and a couch stays. Seats are part 6b's (desk-seat-moves.ts). Open it (6c): as you when you've a seat,
 // else read-only (read-only.ts), a line in its History.
@@ -79,7 +80,7 @@ export function codeQuery(q: string | null | undefined): string | null {
   return normalizeCode(t);
 }
 
-const SEASON = `COALESCE(ss.name, s.name || ' ' || ss.season_number)`;
+const SEASON = SEASON_NAME_SQL;
 const FROM = `leagues l LEFT JOIN couches c ON c.id = l.couch_id
   LEFT JOIN shows s ON s.slug = l.settings->>'showId'
   LEFT JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'`;

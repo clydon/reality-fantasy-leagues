@@ -5,6 +5,7 @@ import { pluralWord, showWords } from "@/lib/game/show-words";
 import type { LeagueState } from "@/lib/game/types";
 import { castChanges, type TheirCastaway } from "@/lib/desk-cast-diff";
 import { ensureSeasonRulebook } from "@db/rulebooks.js";
+import { whoIsIn } from "@db/who-is-in.js";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { pool, tx, withLeagueLock, HttpError } from "./db";
 import { byNewest, deskLines, logDesk, type DeskLine } from "./desk";
@@ -12,11 +13,12 @@ import { plural } from "./desk-dates";
 import { hasSchedule, latestAired, seasonSchedules } from "./schedule";
 import { LEAGUE_SEASON_JOIN } from "./league-season";
 import { castPhotosFor } from "./show-art";
-import { bioOf, propertyViews, propsOf, seasonCastProperties, type CastPropertyView } from "./cast-props";
+import { bioOf, propertyViews, propsOf, seasonCastAsked, seasonCastProperties, type CastPropertyView } from "./cast-props";
 import { bioLine, propsLine } from "@/lib/cast-props-words";
 import { cleanBio, setGoesBy, type CastBio } from "@/lib/game/formats/cast-prompt.js";
 import { calledOf, fromName, quotedName } from "@/lib/game/cast-name.js";
 import { applyApprovedCastToLeagues, renameInSeasonDecisions, seasonCastRows, tribesDue } from "./season-cast";
+import { SEASON_NAME_SQL } from "@/lib/game/season-name.js";
 
 // A season and its cast on the desk (docs/PLAN-new-design.md step 6b part 2; docs/PLAN-desk-parity.md step 5): a season's
 // rulebook (its cast is the Cast page's, desk-cast-page.ts); and (part 5b, the mock's desk-cast.js csPersonPage) a castaway's
@@ -30,7 +32,7 @@ import { applyApprovedCastToLeagues, renameInSeasonDecisions, seasonCastRows, tr
 // secret role (Traitors 5's "Traitor" and "Faithful") goes with every other one so named, since one left behind still gives
 // the role away. Hold them until Episode 1 (tribes_from_episode) is changed without un-approving the cast (Noticed i).
 
-const seasonName = `COALESCE(ss.name, s.name || ' ' || ss.season_number)`;
+const seasonName = SEASON_NAME_SQL;
 
 /** The roles a season's rulebook keeps secret, lowercased: a group named like one gives the role away. */
 export const secretRolesOf = (blocks: { twists?: unknown } | null | undefined) =>
@@ -216,6 +218,8 @@ export interface DeskCastaway {
   props: Record<string, string>;
   properties: CastPropertyView[];
   bio: CastBio | null;
+  /** What the show calls the one who's with each of them (its rulebook's cast.partner: "pro"); null where nobody is. */
+  partner: string | null;
   season: { id: string; name: string };
   terms: { person: string; people: string; group: string; groups: string };
   castSize: number;
@@ -235,7 +239,7 @@ export async function deskCastaway(id: string): Promise<DeskCastaway> {
   const c = await castRow(id);
   const s = await seasonRow(c.season_id);
   const terms = termsOf(s);
-  const [games, use, colors, roles, { rows: changes }, { rows: groupRows }, { rows: out }, { rows: size }, lines, properties] = await Promise.all([
+  const [games, use, colors, roles, { rows: changes }, { rows: groupRows }, out, { rows: size }, lines, { properties, partner }] = await Promise.all([
     gamesOn(s.id),
     usesOf(c, s.id),
     groupColors(s.id),
@@ -247,22 +251,18 @@ export async function deskCastaway(id: string): Promise<DeskCastaway> {
       [id]
     ),
     pool.query("SELECT DISTINCT tribe_name FROM season_cast WHERE season_id = $1 AND tribe_name IS NOT NULL ORDER BY 1", [c.season_id]),
-    pool.query(
-      `SELECT d.episode_number AS ep, d.method FROM season_decisions d WHERE d.season_id = $1 AND d.kind = 'elimination' AND d.status = 'accepted'
-          AND lower(COALESCE(d.applied->>'castawayName', d.castaway_name)) = lower($2) ORDER BY d.episode_number LIMIT 1`,
-      [s.id, c.name]
-    ),
+    whoIsIn(pool, s.id).then((at) => at.exit(c.name)),
     pool.query("SELECT count(*)::int AS n FROM season_cast WHERE season_id = $1", [s.id]),
     deskLines("castaway", id),
-    seasonCastProperties(s.id),
+    seasonCastAsked(s.id),
   ]);
   const views = propertyViews(properties);
   const first = shortOf(c);
   const groupSecret = !!c.tribe_name && isSecretRole(c.tribe_name, roles);
   const joined = changes.some((r) => r.field === "added" && s.cast_approved_at && r.changed_at > s.cast_approved_at);
-  const tag: DeskCastaway["tag"] = out.length ? "Out" : joined && !use.teams ? "New" : "Still in";
-  const detail = out.length
-    ? `Out in Episode ${out[0].ep}${out[0].method ? ` · ${String(out[0].method).toLowerCase()}` : ""}`
+  const tag: DeskCastaway["tag"] = out ? "Out" : joined && !use.teams ? "New" : "Still in";
+  const detail = out
+    ? `Out in Episode ${out.episode}${out.method ? ` · ${out.method.toLowerCase()}` : ""}`
     : c.tribe_name && !groupSecret
       ? `Started on ${c.tribe_name}`
       : s.name;
@@ -303,6 +303,7 @@ export async function deskCastaway(id: string): Promise<DeskCastaway> {
     props: propsOf(c.props),
     properties: views,
     bio: bioOf(c.bio),
+    partner,
     season: { id: s.id, name: s.name },
     terms,
     castSize: size[0].n,
@@ -537,7 +538,13 @@ async function overrideDetails(user: SessionUser, id: string, field: "props" | "
     line = `Details: ${propsLine(out, views) || "none"}`;
   } else {
     const repairs: { at: string; message: string }[] = [];
-    const bio = cleanBio(raw, repairs, "bio");
+    const given = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+    const had = bioOf(was.bio);
+    // Whoever's with them keeps their picture where it's still the same one.
+    const partner = typeof given.partner === "string" && had?.partner && had.partner.name.toLowerCase() === given.partner.trim().toLowerCase() ? had.partner : given.partner;
+    const said = cleanBio({ ...given, partner }, repairs, "bio");
+    // (The two of a team of two aren't the bio's to change: they stay.)
+    const bio = had?.two ? { ...(said ?? {}), two: had.two } : said;
     if (repairs.length) throw new HttpError(400, repairs[0].message.replace(/ --.*$/, ""));
     value = bio ? JSON.stringify(bio) : null;
     if (value === (was.bio ? JSON.stringify(bioOf(was.bio)) : null)) throw new HttpError(409, "That's their bio already");

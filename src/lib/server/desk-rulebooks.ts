@@ -1,5 +1,7 @@
 import { howItWorks, blockSummaries, type HowItWorks } from "@/lib/game/formats/rulebook-describe";
 import { askedAs } from "@/lib/game/show-asked.js";
+import StateLogic from "@/lib/game/state-logic.js";
+import { holdPoints } from "@/lib/game/scoring-sets";
 import { gamesFor } from "@/lib/game/formats/rulebook-fits.js";
 import type { GameFit } from "@/lib/game/formats/rulebook-fits";
 import { shapeById, shapesOf } from "@/lib/game/formats/rulebook-shapes.js";
@@ -18,7 +20,8 @@ import { askBot } from "./ask-bot";
 import type { BotRunKind, RunProvider } from "@/lib/bot-runs";
 import { pool, withLeagueLock, HttpError } from "./db";
 import { byNewest, deskLines, logDesk, type DeskLine } from "./desk";
-import { EVERYTHING, seenThrough } from "./guard";
+import { lineUpTo, startsUpTo } from "@/lib/desk-held";
+import { deskSeenThrough, EVERYTHING, seenThrough } from "./guard";
 import { madeLine, saveTemplate } from "./desk-library";
 import { reachCopies } from "./ours";
 import { settleSeasonStarts } from "./phase-starts";
@@ -27,6 +30,7 @@ import { seasonStats } from "./season-stats";
 import { LADDER } from "@/lib/game/formats/rulebook-scores";
 import { deskNotices } from "./show-changes";
 import { latestAired, seasonSchedules } from "./schedule";
+import { askedSeason, SEASON_NAME_SQL } from "@/lib/game/season-name.js";
 
 // A rulebook on the desk (docs/PLAN-new-design.md step 6b part 2; rulebooks phases 4-6; the mock's rulebook.js
 // adminRulebook): the rulebook's page is its editor. Each part (who's playing, the season, each episode, ways out,
@@ -44,8 +48,9 @@ import { latestAired, seasonSchedules } from "./schedule";
 // (rulebook-scores.js). Either is asked of our bot (queued like Run now: desk-research.ts queueRulebook, then
 // askRulebookNow here) or pasted from Ask an AI; the answer is staged in rulebook_answers (0432) and the page reviews the
 // latest as the changes it would make, for the admin to put in the draft (then save as a fix or a show change) or put away.
-// Lock (couches' suggestions still reach the Inbox), the Timeline (not spoiler-safe: it's the admin's), History with undo,
-// and Save as a starting point for new shows.
+// Lock (couches' suggestions still reach the Inbox), the Timeline, History with undo, and Save as a starting point for new shows.
+// When a stage began and which episode the show changed from are sent as far as the admin has seen (desk-held.ts), all of it once
+// they ask (`?all=1`: Show it) and to one who doesn't watch it.
 
 export interface DeskRulebookEdit {
   id: string;
@@ -118,7 +123,11 @@ export interface DeskRulebook {
   base: RulebookBlocks;
   now: RulebookBlocks;
   parts: { block: string; label: string; summary: string }[];
-  phases: { id: string; name: string; confirmed: number | null; needs: boolean }[];
+  /** `later`: it's begun, past where this admin is on the season, and when isn't sent. */
+  phases: { id: string; name: string; confirmed: number | null; later: boolean; needs: boolean }[];
+  /** What's past the episode this admin's on (`upTo`) isn't here: when a stage began (`phases[].later`) and, `changes`, what changed and when. Null: nothing's
+   *  held back. */
+  held: { upTo: number; changes: boolean } | null;
   edits: DeskRulebookEdit[];
   /** The latest show change's episode: a new one starts there or later. */
   lastChange: number;
@@ -156,7 +165,7 @@ async function seasonOf(r: Rulebook) {
   const seasonId = r.seasonId ?? (r.leagueId ? (await leagueSeason(r.leagueId)).seasonId : null);
   if (!seasonId) return null;
   const { rows } = await pool.query(
-    `SELECT ss.id, COALESCE(ss.name, s.name || ' ' || ss.season_number) AS name, s.name AS show, s.listing, ${cardArtSql()} AS art_url, ss.episode_count, ss.rulebook_live, ss.status, ss.season_number
+    `SELECT ss.id, ${SEASON_NAME_SQL} AS name, s.name AS show, s.listing, ${cardArtSql()} AS art_url, ss.episode_count, ss.rulebook_live, ss.status, ss.season_number, ss.called
        FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1`,
     [seasonId]
   );
@@ -176,14 +185,17 @@ async function seasonOf(r: Rulebook) {
     everywhere: flag[0]?.value === true,
     airing: s.status === "airing",
     number: s.season_number as number,
+    asked: askedSeason({ season_number: s.season_number as number, called: s.called as string | null }),
   };
 }
 
-/** The rulebook's page: its parts, its edits, who it reaches, and How it works as the admin reads it (everything). */
-/** `user`: whoever reads it, for research's suggested episode (where they are on the season). */
-export async function deskRulebook(id: string, user?: SessionUser): Promise<DeskRulebook> {
+/** The rulebook's page: its parts, its edits, who it reaches, and How it works. `user`: whoever reads it, for how far it says when things happened (where they
+ *  are on the season) and research's suggested episode. `all`: they've asked to see what's past that. */
+export async function deskRulebook(id: string, user?: SessionUser, { all: everything = false }: { all?: boolean } = {}): Promise<DeskRulebook> {
   const r = await row(id);
   const season = await seasonOf(r);
+  const upTo = user && season && !everything ? await deskSeenThrough(user.id, season.id) : EVERYTHING;
+  const starts = startsUpTo(r.phaseStarts, upTo);
   const edits = await inForceEdits(pool, id);
   const now = blocksAt(r.blocks, edits, Infinity);
   const using = await leaguesUsing(pool, id);
@@ -206,14 +218,17 @@ export async function deskRulebook(id: string, user?: SessionUser): Promise<Desk
   const phases = (now.season?.phases ?? []).map((p) => ({
     id: p.id,
     name: p.name,
-    confirmed: r.phaseStarts[p.id] ?? null,
+    confirmed: starts[p.id] ?? null,
+    later: r.phaseStarts[p.id] != null && starts[p.id] == null,
     needs: p.starts?.type !== "episode" && r.phaseStarts[p.id] == null,
   }));
   const updates = [
     { episode: 1, kind: "start" as const, detail: r.provenance?.from === "rulebook" || r.parentKind === "rulebook" ? "Started from the show's rulebook." : "In force from the premiere." },
     ...edits.map((e) => ({ episode: e.fromEpisode, kind: "showChanged" as const, detail: e.summary ?? "" })),
   ];
-  const how = howItWorks(now, { compiled: r.compiled ?? undefined, aliases: r.aliases, seen: Infinity, episodeCount: season?.episodeCount ?? undefined, phaseStarts: r.phaseStarts, updates });
+  const how = howItWorks(now, { compiled: r.compiled ?? undefined, aliases: r.aliases, seen: upTo, episodeCount: season?.episodeCount ?? undefined, phaseStarts: starts, updates });
+  const [notices, history] = await Promise.all([season ? deskNotices().then((ns) => ns.filter((n) => n.seasonId === season.id)) : [], deskLines("rulebook", id).then(byNewest)]);
+  const changes = all.some((e) => e.from_episode > upTo) || notices.some((n) => n.episode > upTo) || history.some((l) => lineUpTo(l.text, upTo) !== l.text);
   return {
     id,
     name: r.name,
@@ -235,12 +250,13 @@ export async function deskRulebook(id: string, user?: SessionUser): Promise<Desk
     now,
     parts: blockSummaries(now),
     phases,
-    edits: all.map((e) => ({ id: e.id, kind: e.kind, fromEpisode: e.from_episode, summary: e.summary, lines: lineFor(e), at: e.at.toISOString(), who: e.who, status: e.status })),
-    lastChange: Math.max(1, ...edits.map((e) => e.fromEpisode)),
+    held: changes || phases.some((p) => p.later) ? { upTo, changes } : null,
+    edits: all.filter((e) => e.from_episode <= upTo).map((e) => ({ id: e.id, kind: e.kind, fromEpisode: e.from_episode, summary: e.summary, lines: lineFor(e), at: e.at.toISOString(), who: e.who, status: e.status })),
+    lastChange: Math.max(1, ...edits.map((e) => e.fromEpisode).filter((n) => n <= upTo)),
     how,
     suggestions: tips.map((t) => ({ id: t.id, who: t.who ?? "Someone", about: ABOUT[t.about] ?? t.about, note: t.note, at: t.created_at.toISOString() })),
-    notices: season ? (await deskNotices()).filter((n) => n.seasonId === season.id).map((n) => ({ id: n.id, episode: n.episode, note: n.note, line: n.line, yes: n.yes, no: n.no })) : [],
-    history: byNewest(await deskLines("rulebook", id)),
+    notices: notices.filter((n) => n.episode <= upTo).map((n) => ({ id: n.id, episode: n.episode, note: n.note, line: n.line, yes: n.yes, no: n.no })),
+    history: history.map((l) => ({ ...l, text: lineUpTo(l.text, upTo) })),
     fits: gamesFor(now, r.compiled),
     made: await madeOf(r),
     library: r.ownerKind === "library" ? await libraryOf(r) : null,
@@ -395,7 +411,8 @@ async function libraryOf(r: Rulebook): Promise<DeskRulebook["library"]> {
   };
 }
 
-/** Every league following rulebook `id` gets its version now (or none, while its season's leagues don't play by it). */
+/** Every league following rulebook `id` gets its version now (or none, while its season's leagues don't play by it). One that's been
+ *  scored keeps the points it had: the show changing what something's worth never moves a score its own people didn't move. */
 export async function pushRulebook(id: string): Promise<{ written: number; stayed: string[] }> {
   const using = await leaguesUsing(pool, id);
   let written = 0;
@@ -404,7 +421,10 @@ export async function pushRulebook(id: string): Promise<{ written: number; staye
     try {
       let out: Awaited<ReturnType<typeof syncLeagueRulebook>> | null = null;
       await withLeagueLock(l.id, async (s, client) => {
+        // What the show gave before, for a game that's been scored: its points stay what they were (scoring-sets.ts holdPoints).
+        const was = StateLogic.piecesOf(s).scores === "moments" ? StateLogic.defaultEventPoints(s) : null;
         out = await syncLeagueRulebook(client, l.id, s.settings as never);
+        if (was) holdPoints(s, was);
       });
       const r = out as unknown as Awaited<ReturnType<typeof syncLeagueRulebook>>;
       if (r.written) written++;
@@ -459,7 +479,8 @@ export async function saveRulebook(
     const n = Number(body.fromEpisode);
     const last = Math.max(1, ...edits.map((e) => e.fromEpisode));
     if (!Number.isInteger(n) || n < 2) throw new HttpError(400, "The show changed from episode 2 or later; from the premiere is a fix");
-    if (n < last) throw new HttpError(400, `There's a change from Episode ${last} already: this one starts there or later`);
+    const upTo = season ? await deskSeenThrough(user.id, season.id) : EVERYTHING;
+    if (n < last) throw new HttpError(400, `There's a change from ${last > upTo ? "a later episode, past where you are (Show it says which)" : `Episode ${last}`} already: this one starts there or later`);
     const { rows: made } = await pool.query(
       `INSERT INTO rulebook_edits (rulebook_id, kind, from_episode, status, ops, summary, reach, source, base_version, created_by, approved_by, approved_at)
        VALUES ($1, 'show_changed', $2, 'in_force', $3::jsonb, $4, 'everyone', 'admin', $5, $6, $6, now()) RETURNING id`,
@@ -477,7 +498,7 @@ export async function saveRulebook(
   } else throw new HttpError(400, "kind is fix or show_changed");
   const push = await pushRulebook(id);
   const restaged = season ? (await restageSeason(season.id, from, user.id)).episodes : [];
-  return { page: await deskRulebook(id), push, restaged };
+  return { page: await deskRulebook(id, user), push, restaged };
 }
 
 /** History's Undo of a fix (the blocks it replaced go back) or of a show change (the edit is withdrawn). */
@@ -514,7 +535,13 @@ export async function setLive(user: SessionUser, id: string, live: unknown): Pro
     undo: { type: "live", id, live: !live },
     userId: user.id,
   });
-  return { page: await deskRulebook(id), push };
+  return { page: await deskRulebook(id, user), push };
+}
+
+/** A rulebook's History line, as far as whoever reads it has seen. */
+export async function heldLine(userId: string, id: string, text: string): Promise<string> {
+  const season = await seasonOf(await row(id));
+  return season ? lineUpTo(text, await deskSeenThrough(userId, season.id)) : text;
 }
 
 export async function restoreLive(userId: string, id: string, live: boolean) {
@@ -541,7 +568,7 @@ export async function confirmPhase(user: SessionUser, id: string, body: { phaseI
     undo: { type: "phase", id, phaseId, episode: before },
     userId: user.id,
   });
-  return deskRulebook(id);
+  return deskRulebook(id, user);
 }
 
 export async function writePhase(userId: string, r: Rulebook, phaseId: string, episode: number | null) {
@@ -571,7 +598,7 @@ export async function lockRulebook(user: SessionUser, id: string, locked: unknow
   await row(id);
   await pool.query("UPDATE rulebooks SET locked_at = CASE WHEN $2 THEN now() ELSE NULL END, locked_by = CASE WHEN $2 THEN $3 ELSE NULL END WHERE id = $1", [id, locked, user.id]);
   await logDesk(pool, { entity: "rulebook", entityId: id, action: locked ? "lock" : "unlock", text: locked ? "Locked: only the desk changes it" : "Unlocked", userId: user.id });
-  return deskRulebook(id);
+  return deskRulebook(id, user);
 }
 
 /** A copy in the library, as a starting point for new shows like it (desk-library.ts saveTemplate; step 10 part 3). */
@@ -583,7 +610,7 @@ export async function saveAsTemplate(user: SessionUser, id: string): Promise<{ i
 /** What a season's rulebook research knows of the season: the show, the season, whether it's airing and how far it's got. */
 async function askContext(r: Rulebook) {
   const season = await seasonOf(r);
-  return { show: season?.askedAs ?? r.name, season: season ? `season ${season.number}` : undefined, airing: !!season?.airing, aired: season?.aired ?? 0, episodeCount: season?.episodeCount ?? null };
+  return { show: season?.askedAs ?? r.name, season: season ? `season ${season.asked}` : undefined, airing: !!season?.airing, aired: season?.aired ?? 0, episodeCount: season?.episodeCount ?? null };
 }
 
 /**
@@ -744,7 +771,7 @@ export async function settleSuggestion(user: SessionUser, id: string, body: { su
     user.id,
   ]);
   if (!rowCount) throw new HttpError(404, "That suggestion isn't open");
-  return deskRulebook(id);
+  return deskRulebook(id, user);
 }
 
 /**

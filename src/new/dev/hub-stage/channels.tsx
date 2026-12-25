@@ -60,8 +60,8 @@ export function Channels({ st, onStart, start, onYellow, onSeen }: { st: Stage; 
         {/* The poster that's lit already: a second tap goes in. */}
         <Row st={st} chans={chans} i={i} go={(n) => (n === i ? router.push(c.kind === "team" ? paths.matchup("football/nfl", c.game) : paths.show(c.w.id)) : go(n))} />
       </section>
-      {/* The page under the picture: the light still falls on it at night, and by day it's paper. */}
-      <div className="relative bg-background dark:bg-transparent">
+      {/* The page under the picture: the light still falls on it. */}
+      <div className="relative">
         <LeagueLine st={st} />
         <Everyone st={st} />
         <Life st={st} skip={st.hot ? [st.hot.key] : []} />
@@ -323,7 +323,7 @@ function Where({ st, w, pace }: { st: Stage; w: Watch; pace: string | null }) {
     else if (upcoming && cols.length < 4) cols.push(dot("next", upcoming.n, w.nextDay ?? "Next", false));
   }
   return (
-    <button type="button" data-where={w.who.length} onClick={() => open(w)} aria-label={`Where everyone is on ${w.s.name}: ${w.who.map((x) => `${x.p.you ? "you" : x.p.name} ${x.n ? `on Episode ${x.n}` : "not started"}`).join(", ")}`} className="nd-press relative mt-3 flex min-h-[60px] w-full items-start justify-between focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
+    <button type="button" data-where={w.who.length} onClick={() => open(w)} aria-label={`Who’s seen what of ${w.s.name}: ${w.who.map((x) => `${x.p.you ? "you" : x.p.name} ${x.n ? `on Episode ${x.n}` : "not started"}`).join(", ")}`} className="nd-press relative mt-3 flex min-h-[60px] w-full items-start justify-between focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
       {(cols.length > 1 || w.s.over) && <span aria-hidden className="absolute inset-x-4 top-[18px] h-[2px] bg-white/40" />}
       {/* All of us at the end of a season: we stand at the end of its line. */}
       {cols.length === 1 && w.s.over && <span />}

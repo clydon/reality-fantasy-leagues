@@ -116,7 +116,7 @@ function fullAnswer(prompt) {
     check(/Ep 6.s results are in/i.test(card) && !card.includes(OUT6), "Tonight's Seen it?: they're in, no names", card);
     await page.locator("[data-stage-bar=early]").waitFor({ timeout: 30000 });
     const stages = await page.locator("[data-stage-bar=early]").innerText();
-    check(/Final results/i.test(stages) && /By \d{1,2}:\d{2} [AP]M (today|tomorrow)/i.test(stages), "and its stages: Final results, by when", stages);
+    check(/Everything else/i.test(stages) && /By \d{1,2}:\d{2} [AP]M (today|tomorrow)/i.test(stages), "and what's in and what's to come: everything else, by when", stages);
     await shot("tonight-early");
     await page.goto(`${BASE}/show/${sid}/episodes`, { waitUntil: "load" });
     // Its own page there, a box on the strip (docs/PLAN-episodes-tab.md): not seen yet, when the rest is in, Watch and I've seen it.

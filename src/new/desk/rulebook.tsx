@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMemo, useState, type ReactNode } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { BookOpen, Check, ChevronRight, Clock, Gauge, ListChecks, Plus, Sparkles, X } from "lucide-react";
-import { OPT, QUESTIONS, TWIST_FIELDS, blockLabel, blocksProblems, camelId, dropMisfitRefinements, labelOf, optionsFor, type RulebookBlocks } from "@/lib/game/formats/rulebook-schema.js";
+import { OPT, QUESTIONS, TWIST_FIELDS, blockLabel, blocksProblems, camelId, cap, dropMisfitRefinements, labelOf, optionsFor, type RulebookBlocks } from "@/lib/game/formats/rulebook-schema.js";
 import { momentsFor, WAY_POINTS } from "@/lib/game/formats/rulebook-moments.js";
 import { pickScores } from "@/lib/game/formats/rulebook-scores.js";
 import { diffBlocks, opLines } from "@/lib/game/formats/rulebook-patch.js";
@@ -56,10 +56,13 @@ function newId(blocks: RulebookBlocks, name: string) {
 }
 
 export function RulebookPage({ id }: { id: string }) {
-  const path = `/rulebooks/${id}`;
+  // When its stages began and what changed, past the episode you're on too: they've asked for it here (Show it), till they leave the page.
+  const [all, setAll] = useState(false);
+  const path = `/rulebooks/${id}${all ? "?all=1" : ""}`;
   const q = useQuery({
     queryKey: ["new-design", "desk", path],
     queryFn: () => deskGet<DeskRulebook>(path),
+    placeholderData: keepPreviousData,
     staleTime: 15_000,
     // While our bot answers research: its answer as it lands.
     refetchInterval: (x) => (x.state.data?.research.check.asking || x.state.data?.research.scores.asking ? 4000 : false),
@@ -352,7 +355,7 @@ export function RulebookPage({ id }: { id: string }) {
         />
       </Section>
 
-      <Section title="Timeline" aside="Not spoiler-safe">
+      <Section title="Timeline" aside={!page.held ? "Not spoiler-safe" : page.held.changes && page.held.upTo ? `To Episode ${page.held.upTo}` : null}>
         <div data-timeline>
           <div className="border-t border-border py-2.5 first:border-t-0">
             <b className="block text-row">In force from the premiere</b>
@@ -363,13 +366,16 @@ export function RulebookPage({ id }: { id: string }) {
             .map((e) => (
               <div key={e.id} data-edit={e.fromEpisode} className="border-t border-border py-2.5">
                 <b className="block text-row">Episode {e.fromEpisode} · The show changed</b>
+                {e.summary && <small className="block text-detail">{e.summary}</small>}
                 {e.lines.map((l) => (
                   <small key={l} className="block text-detail text-muted-foreground">
                     {l}
                   </small>
                 ))}
+                <small className="block text-detail text-muted-foreground">Only told to people who’ve seen Episode {e.fromEpisode}: anybody further back sees nothing of it</small>
               </div>
             ))}
+          {page.held?.changes && <Held upTo={page.held.upTo} line="There’s more after that." onShow={() => setAll(true)} />}
         </div>
       </Section>
       <Section title="History">
@@ -408,7 +414,7 @@ export function RulebookPage({ id }: { id: string }) {
         </div>
       )}
 
-      {editing && <PartEditor key={JSON.stringify(editing)} draft={draft} setDraft={setDraft} editing={editing} setEditing={setEditing} page={page} />}
+      {editing && <PartEditor key={JSON.stringify(editing)} draft={draft} setDraft={setDraft} editing={editing} setEditing={setEditing} page={page} onShowHeld={() => setAll(true)} />}
       {saving && (
         <SaveSheet
           page={page}
@@ -426,7 +432,7 @@ export function RulebookPage({ id }: { id: string }) {
       {reading && (
         <Sheet open onOpenChange={setReading} title="How it works" subtitle={`${page.season?.name ?? page.name}, as everyone reads it now`}>
           <div className="-mx-2">
-            <HowItWorksBody page={{ how: page.how, cast: [] }} seasonId={page.season?.id ?? page.id} name={page.season?.name ?? page.name} seasonNumber={null} artUrl={page.season?.art ?? null} />
+            <HowItWorksBody page={{ how: page.how, cast: [] }} seasonId={page.season?.id ?? page.id} name={page.season?.name ?? page.name} seasonNumber={null} seasonCalled={null} artUrl={page.season?.art ?? null} />
           </div>
         </Sheet>
       )}
@@ -768,12 +774,14 @@ function PartEditor({
   editing,
   setEditing,
   page,
+  onShowHeld,
 }: {
   draft: RulebookBlocks;
   setDraft: (b: RulebookBlocks) => void;
   editing: Editing;
   setEditing: (e: Editing | null) => void;
   page: DeskRulebook;
+  onShowHeld: () => void;
 }) {
   const close = () => setEditing(null);
   // A refinement the edit no longer fits (a group's win on a part nobody plays as a group) goes with it: the sheets don't
@@ -796,6 +804,7 @@ function PartEditor({
           lede="A phase is a stretch of the season that plays differently, like the merge."
           items={lst<Obj>(draft.season?.phases).map((p) => ({ id: str(p.id), title: str(p.name), line: phaseLine(p, page) }))}
           extra={{ id: "finale", title: "Finale", line: draft.season?.finale ? labelOf("finale", draft.season.finale.decidedBy) : "None" }}
+          foot={page.held && page.phases.some((p) => p.later) && <Held upTo={page.held.upTo} line="What began after that says so, not when." onShow={onShowHeld} />}
           addLabel="Add a phase"
           onOpen={(id) => setEditing(id === "finale" ? { block: "finale", id: null } : { block: "phase", id })}
           onAdd={() => setEditing({ block: "phase", id: null })}
@@ -855,11 +864,20 @@ function PartEditor({
   }
 }
 
+/** What's past the episode you're on isn't here till you ask: whoever mends a rulebook may still be watching the season. */
+const Held = ({ upTo, line, onShow }: { upTo: number; line: string; onShow: () => void }) => (
+  <div data-held={upTo} className="flex min-h-[60px] items-center gap-3 border-t border-border py-2">
+    <span className="min-w-0 flex-1 text-pretty text-detail leading-snug text-muted-foreground">{`${upTo ? `You’re on Episode ${upTo}.` : "You haven’t started it."} ${line}`}</span>
+    <Btn data-show-held className="h-11 flex-none px-4" onClick={onShow}>
+      Show it
+    </Btn>
+  </div>
+);
 const phaseLine = (p: Obj, page: DeskRulebook) => {
   const s = (p.starts ?? {}) as Obj;
-  const confirmed = page.phases.find((x) => x.id === p.id)?.confirmed;
+  const { confirmed, later } = page.phases.find((x) => x.id === p.id) ?? {};
   const start = s.type === "episode" ? `From episode ${s.n}` : s.type === "remaining" ? `When ${s.n} are left` : "When the show says so";
-  return `${start}${confirmed ? ` · started in Episode ${confirmed}` : ""}`;
+  return `${start}${confirmed ? ` · started in Episode ${confirmed}` : later ? " · started" : ""}`;
 };
 const causeLabel = (b: RulebookBlocks, cause: unknown) => (cause && typeof cause === "object" ? lst<Obj>(b.segments).find((s) => s.id === (cause as Obj).segment)?.name ?? "a segment" : labelOf("cause", cause));
 
@@ -888,6 +906,7 @@ function ListSheet({
   lede,
   items,
   extra,
+  foot,
   addLabel,
   onOpen,
   onAdd,
@@ -897,6 +916,8 @@ function ListSheet({
   lede: string;
   items: { id: string; title: string; line: string }[];
   extra?: { id: string; title: string; line: string };
+  /** Under them, over Add. */
+  foot?: ReactNode;
   addLabel: string;
   onOpen: (id: string) => void;
   onAdd: () => void;
@@ -914,6 +935,7 @@ function ListSheet({
             <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
           </button>
         ))}
+        {foot}
         <Btn data-add wide className="mt-3" onClick={onAdd}>
           <Plus className="size-4" aria-hidden />
           {addLabel}
@@ -958,6 +980,8 @@ function CastSheet({ draft, title, onDone, onClose }: { draft: RulebookBlocks; t
   const [groupName, setGroupName] = useState(g ? str(g.singular) : "");
   const [groupChange, setGroupChange] = useState(g ? str(g.change) : "never");
   const [props, setProps] = useState<PropDraft[]>(() => lst<Obj>(c.properties).map(propDraftOf));
+  // The one who's with each of them (a dancer's pro), by what the show calls them.
+  const [partner, setPartner] = useState<string | null>(c.partner ? str((c.partner as Obj).singular) : null);
   const q = QUESTIONS.cast;
   const built = props.map(propOf);
   // The properties' own problems, as the validator says them (the rest of the rulebook is checked on Save).
@@ -972,6 +996,10 @@ function CastSheet({ draft, title, onDone, onClose }: { draft: RulebookBlocks; t
         <Text data="plural" label={q.plural} value={plural} onChange={setPlural} placeholder="castaways" />
       </div>
       <Stepper data="usualSize" label={q.usualSize} value={size} onChange={setSize} max={200} />
+      {unit !== "pairs" && (
+        <Choice data="partner" label={q.partner} value={partner === null ? "no" : "yes"} options={[["no", "No", ""], ["yes", "Yes", "A celebrity's pro. Each person's own is on their page under Cast."]]} onChange={(v) => setPartner(v === "yes" ? partner ?? "pro" : null)} />
+      )}
+      {unit !== "pairs" && partner !== null && <Text data="partnerSingular" label={q.partnerSingular} value={partner} onChange={setPartner} placeholder="pro" />}
       <Choice data="groups" label={q.groups} value={groupType} options={opts("groupType")} onChange={setGroupType} />
       {groupType !== "none" && (
         <>
@@ -982,7 +1010,7 @@ function CastSheet({ draft, title, onDone, onClose }: { draft: RulebookBlocks; t
       <PropertiesEditor props={props} setProps={setProps} problems={propProblems} />
       <Footer
         onClose={onClose}
-        disabled={!singular.trim() || !plural.trim() || (groupType !== "none" && !groupName.trim()) || propProblems.length > 0}
+        disabled={!singular.trim() || !plural.trim() || (groupType !== "none" && !groupName.trim()) || (unit !== "pairs" && partner !== null && !partner.trim()) || propProblems.length > 0}
         onDone={() => {
           const b = clone(draft);
           b.cast = {
@@ -994,6 +1022,8 @@ function CastSheet({ draft, title, onDone, onClose }: { draft: RulebookBlocks; t
             groups: groupType === "none" ? null : ({ type: groupType, singular: groupName.trim(), change: groupChange } as never),
             properties: built,
           } as never;
+          if (unit !== "pairs" && partner?.trim()) (b.cast as Obj).partner = { singular: partner.trim() };
+          else delete (b.cast as Obj).partner;
           if (!size) delete (b.cast as Obj).usualSize;
           if (!built.length) delete (b.cast as Obj).properties;
           onDone(b);
@@ -1131,11 +1161,14 @@ function SegmentSheet({ draft, id, onDone, onClose }: { draft: RulebookBlocks; i
     set("voters", decidedBy === "vote" ? str(item.voters) || "cast" : undefined);
     set("pickers", decidedBy === "pick" ? str(item.pickers) || "onePerson" : undefined);
     if (decidedBy !== "pick") set("picked", undefined);
-    set("decides", ["result", "judges", "headToHead"].includes(decidedBy) ? str(item.decides) || "winner" : undefined);
-    set("takesPart", decidedBy !== "nobody" ? str(item.takesPart) || "everyone" : undefined);
+    const contest = ["result", "judges", "headToHead"].includes(decidedBy);
+    set("decides", contest ? str(item.decides) || "winner" : undefined);
+    if (!contest) set("places", undefined);
+    set("takesPart", decidedBy === "nobody" ? undefined : item.takesPart === "drawn" && !contest ? "everyone" : str(item.takesPart) || "everyone");
   };
   // What being picked means only goes with a pick that sends someone home; picked to leave builds no moments, so none is off.
   const asksPicked = d === "pick" && item.onTheLine === "goingHome";
+  const contest = ["result", "judges", "headToHead"].includes(d);
   const built = id ? momentsFor(draft, { includeOff: true }).filter((m) => m.from.segment === id && !m.custom) : [];
   const off = lst<string>(item.momentsOff);
   return (
@@ -1146,12 +1179,22 @@ function SegmentSheet({ draft, id, onDone, onClose }: { draft: RulebookBlocks; i
         <Choice data="decidedBy" label={q.decidedBy} value={d} options={opts("decidedBy")} onChange={pick} />
         {d === "vote" && <Choice data="voters" label={q.voters} value={str(item.voters)} options={opts("voters")} onChange={(v) => set("voters", v)} />}
         {d === "pick" && <Choice data="pickers" label={q.pickers} value={str(item.pickers)} options={opts("pickers")} onChange={(v) => set("pickers", v)} />}
-        {d !== "nobody" && <Choice data="takesPart" label={q.takesPart} value={str(item.takesPart)} options={opts("takesPart")} onChange={(v) => set("takesPart", v)} />}
-        {["result", "judges", "headToHead"].includes(d) && <Choice data="decides" label={q.decides} value={str(item.decides)} options={opts("decides")} onChange={(v) => set("decides", v)} />}
-        {d !== "nobody" && <Choice data="onTheLine" label={q.onTheLine} value={str(item.onTheLine)} options={opts("onTheLine")} onChange={(v) => { set("onTheLine", v); if (v !== "goingHome") set("picked", undefined); }} />}
+        {d !== "nobody" && <Choice data="takesPart" label={q.takesPart} value={str(item.takesPart)} options={opts("takesPart").filter(([v]) => v !== "drawn" || contest)} onChange={(v) => set("takesPart", v)} />}
+        {contest && <Choice data="decides" label={q.decides} value={str(item.decides)} options={opts("decides")} onChange={(v) => { set("decides", v); set("places", undefined); }} />}
+        {contest && item.decides === "fullOrder" && (
+          <Choice data="places" label="Is everybody's place known?" value={item.places === "place" ? "place" : "ends"} options={[["ends", "Only first and last", ""], ["place", "Everybody's", "Where each of them came, asked every time. It scores nothing of its own."]]} onChange={(v) => set("places", v === "place" ? v : undefined)} />
+        )}
+        {d !== "nobody" && <Choice data="onTheLine" label={q.onTheLine} value={str(item.onTheLine)} options={opts("onTheLine")} onChange={(v) => { set("onTheLine", v); if (v !== "goingHome") { set("picked", undefined); set("cuts", undefined); } }} />}
+        {item.onTheLine === "goingHome" && <Stepper data="cuts" label={`${q.cuts} (0 where it varies)`} value={Number(item.cuts) || 0} min={0} max={50} onChange={(n) => set("cuts", n || undefined)} />}
         {asksPicked && <Choice data="picked" label={q.picked} value={str(item.picked)} options={opts("picked")} onChange={(v) => { set("picked", v); if (v === "leaves") set("momentsOff", undefined); }} />}
-        <Choice data="often" label={q.often} value={str(item.often)} options={opts("often")} onChange={(v) => { set("often", v); set("phase", v === "onePhase" ? str(item.phase) || "finale" : undefined); }} />
+        <Choice data="often" label={q.often} value={str(item.often)} options={opts("often")} onChange={(v) => { set("often", v); set("phase", v === "onePhase" ? str(item.phase) || "finale" : undefined); if (v === "onePhase") { set("from", undefined); set("until", undefined); } }} />
         {item.often === "onePhase" && <Choice data="phase" label={q.phase} value={str(item.phase)} options={opts("phase", draft)} onChange={(v) => set("phase", v)} />}
+        {item.often !== "onePhase" && opts("from", draft).length > 0 && (
+          <>
+            <Choice data="from" label={q.from} value={str(item.from) || "all"} options={[["all", "It's there from the start", ""], ...opts("from", draft)]} onChange={(v) => set("from", v === "all" ? undefined : v)} />
+            <Choice data="until" label={q.until} value={str(item.until) || "all"} options={[["all", "It runs to the end", ""], ...opts("until", draft)]} onChange={(v) => set("until", v === "all" ? undefined : v)} />
+          </>
+        )}
         {built.length > 0 && (
           <div className="mt-4">
             <b className="block text-row">{q.moments}</b>
@@ -1250,11 +1293,12 @@ function TwistSheet({ draft, id, onDone, onClose }: { draft: RulebookBlocks; id:
               <Text data="roles" label={q.roles} value={roles.join(", ")} onChange={(v) => set("roles", v.split(",").map((x) => x.trim()))} placeholder="Traitor, Faithful" />
             )}
             {(type === "advantage" || type === "sideTrip") && <Text data="oneIsCalled" label={q.oneIsCalled} value={str(item.oneIsCalled)} onChange={(v) => set("oneIsCalled", v)} placeholder="an idol, a journey" />}
+            {type === "comeback" && item.who === "peopleWhoLeft" && <Text data="place" label={q.place} value={str(item.place)} onChange={(v) => set("place", v.slice(0, 24) || undefined)} placeholder="Redemption Island" />}
             {Object.entries(fields).map(([field, key]) =>
               Array.isArray(key) ? (
                 <Multi key={field} data={field} label={label(key[0])} value={lst<string>(item[field])} options={opts(key[0])} onChange={(v) => set(field, v)} />
               ) : (
-                <Choice key={field} data={field} label={label(key === "comebackWho" || key === "tripWho" ? key : key === "comebackHow" ? "comebackHow" : key)} value={str(item[field])} options={opts(key)} onChange={(v) => { set(field, v); if (field === "gotBy") set("wonAt", v === "wonAt" ? str(item.wonAt) || str(opts("wonAt", draft)[0]?.[0]) : undefined); }} />
+                <Choice key={field} data={field} label={label(key === "comebackWho" || key === "tripWho" ? key : key === "comebackHow" ? "comebackHow" : key)} value={str(item[field])} options={opts(key)} onChange={(v) => { set(field, v); if (type === "comeback" && field === "who" && v !== "peopleWhoLeft") set("place", undefined); if (field === "gotBy") set("wonAt", v === "wonAt" ? str(item.wonAt) || str(opts("wonAt", draft)[0]?.[0]) : undefined); }} />
               )
             )}
             {type === "advantage" && item.gotBy === "wonAt" && <Choice data="wonAt" label={q.wonAt} value={str(item.wonAt)} options={opts("wonAt", draft)} onChange={(v) => set("wonAt", v)} />}
@@ -1271,6 +1315,8 @@ function PhaseSheet({ draft, id, onDone, onClose }: { draft: RulebookBlocks; id:
   const { item, set, save, remove, isNew } = useItem(draft, "phases", id, () => ({ name: "", starts: { type: "episode", n: 2 }, changes: [] }));
   const q = QUESTIONS.phase;
   const starts = (item.starts ?? { type: "episode" }) as Obj;
+  // What everyone's in from it on, where that's its own.
+  const groups = (item.groups ?? null) as Obj | null;
   const only = lst<Obj>(draft.season?.phases).length <= 1;
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()} title={isNew ? "Add a phase" : str(item.name) || "Phase"} subtitle="A stretch of the season that plays differently">
@@ -1287,8 +1333,21 @@ function PhaseSheet({ draft, id, onDone, onClose }: { draft: RulebookBlocks; id:
           <Stepper data="n" label={starts.type === "episode" ? q.episode : q.remaining} value={Number(starts.n) || 1} min={1} max={60} onChange={(n) => set("starts", { ...starts, n })} />
         )}
         <Multi data="changes" label={q.changes} value={lst<string>(item.changes)} options={opts("changes")} onChange={(v) => set("changes", v)} />
+        <Choice
+          data="groups"
+          label={q.groups}
+          value={item.groups === undefined ? "same" : groups ? str(groups.type) : "none"}
+          options={[["same", "The same as before", ""], ["none", "Each on their own", "Nobody's in a group from then on."], ...opts("groupType").filter(([v]) => v !== "none").map(([v, l, h]): [string, string, string] => [v, cap(l.replace(/^Yes, into /, "")), h])]}
+          onChange={(v) => set("groups", v === "same" ? undefined : v === "none" ? null : { type: v, singular: str(groups?.singular) || (v === "couples" ? "pair" : "team"), change: str(groups?.change) || "never" })}
+        />
+        {groups && (
+          <>
+            <Text data="groupSingular" label={q.groupSingular} value={str(groups.singular)} onChange={(v) => set("groups", { ...groups, singular: v })} placeholder="pair" />
+            <Choice data="groupChange" label={QUESTIONS.cast.groupChange} value={str(groups.change)} options={opts("groupChange")} onChange={(v) => set("groups", { ...groups, change: v })} />
+          </>
+        )}
         <Text data="summary" label={q.summary} value={str(item.summary)} onChange={(v) => set("summary", v || undefined)} multiline />
-        <Footer onClose={onClose} disabled={!str(item.name).trim()} onDone={() => onDone(save())} onRemove={isNew || only ? undefined : () => onDone(remove())} />
+        <Footer onClose={onClose} disabled={!str(item.name).trim() || (!!groups && !str(groups.singular).trim())} onDone={() => onDone(save())} onRemove={isNew || only ? undefined : () => onDone(remove())} />
       </div>
     </Sheet>
   );
@@ -1434,7 +1493,7 @@ function SaveSheet({ page, lines, onClose, onSave }: { page: DeskRulebook; lines
         {live
           ? kind === "fix"
             ? `Reaches every league that follows it (${reach}), from the premiere: each one's scores are worked out again.`
-            : `Reaches every league that follows it (${reach}) from Episode ${from}. Episodes before it keep their rules and scores.`
+            : `Reaches every league that follows it (${reach}) from Episode ${from}. Episodes before it keep their rules and scores, and only people who’ve seen Episode ${from} are told.`
           : `Saved to the rulebook. Its leagues still play by the show's rules: switch them on and they get it then.`}
       </p>
       <div className="mt-4 flex gap-2">

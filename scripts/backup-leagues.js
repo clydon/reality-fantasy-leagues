@@ -157,6 +157,8 @@ const GROUP_SLICES = {
       AND (user_id IS NULL OR user_id IN (SELECT user_id FROM league_memberships WHERE league_id = ANY($L::uuid[])))`,
   // The couch's polls (0129): the group's couches' polls on its seasons, and their votes.
   episode_notes: "couch_id IN (SELECT couch_id FROM leagues WHERE id = ANY($L::uuid[])) AND season_id = ANY($S::uuid[])",
+  // Points saved with a name (0509): the group's couches'.
+  point_sets: "couch_id IN (SELECT couch_id FROM leagues WHERE id = ANY($L::uuid[]))",
   couch_polls: "couch_id IN (SELECT couch_id FROM leagues WHERE id = ANY($L::uuid[])) AND season_id = ANY($S::uuid[])",
   couch_poll_votes: `poll_id IN (SELECT id FROM couch_polls WHERE couch_id IN (SELECT couch_id FROM leagues WHERE id = ANY($L::uuid[]))
       AND season_id = ANY($S::uuid[]))`,
@@ -221,6 +223,7 @@ const GROUP_SLICES = {
   rulebook_notice_votes: "notice_id IN (SELECT id FROM rulebook_notices WHERE season_id = ANY($S::uuid[]))",
   show_setups: "season_id = ANY($S::uuid[])",
   season_fills: "season_id = ANY($S::uuid[])",
+  library_imports: "season_id = ANY($S::uuid[])",
   research_asks: "season_id = ANY($S::uuid[])",
   season_catchups: "season_id = ANY($S::uuid[])",
   catchup_episodes: "season_id = ANY($S::uuid[])",
@@ -251,7 +254,10 @@ const GROUP_SLICES = {
 function CHAT_IN(chatCols) {
   if (!chatCols.includes("couch_id")) return "league_id = ANY($L::uuid[])";
   const room = chatCols.includes("sports_league") ? " OR sports_league IS NOT NULL" : "";
-  return `(league_id = ANY($L::uuid[]) OR (league_id IS NULL AND couch_id IN ${COUCHES} AND (season_id = ANY($S::uuid[])${room})))`;
+  // Since 0510: what's said to the couch on no show, and what the group's people said watching one of its seasons alone.
+  const placed = chatCols.includes("said_in");
+  const alone = placed ? ` OR (league_id IS NULL AND couch_id IS NULL AND season_id = ANY($S::uuid[]) AND user_id IN ${PEOPLE})` : "";
+  return `(league_id = ANY($L::uuid[]) OR (league_id IS NULL AND couch_id IN ${COUCHES} AND (season_id = ANY($S::uuid[])${room}${placed ? " OR season_id IS NULL" : ""}))${alone})`;
 }
 
 // Rows another table points at that a slice can miss (a result read from a wiki extraction of another

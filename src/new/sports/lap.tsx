@@ -1,8 +1,8 @@
 "use client";
 
 // The victory lap (docs/PLAN-sports-couch.md C3; the design: docs/design-round/victory-lap-spec.md (Intent), -first-view.md (PFD),
-// -shape.md (Impeccable)). When a couch member's team wins, that fan gets one prompt, easy to ignore: This week's lap card (under the
-// move strip) and the game's sheet once it's final. React to the win opens the lap sheet: a GIF (React with a GIF's picker, already
+// -shape.md (Impeccable)). When a couch member's team wins, that fan gets one prompt, easy to ignore, over the
+// league's scores once the game's final. React to the win opens the lap sheet: a GIF (React with a GIF's picker, already
 // searching "<team> win"), then a line if they like, then Post: it lands in the game's thread in the league's room (no push) and on
 // the couch's feed. Not this time ends the prompt on every phone; the sheet keeps a quiet "React to the win" until the team plays
 // again. The thesis: the result earns the GIF, so a lap always wears the final that earned it, from the fan's side.
@@ -13,7 +13,6 @@ import { useState } from "react";
 import { ChevronRight, Smile } from "lucide-react";
 import { Pictogram } from "../couch/gallery-bold/icons";
 import { useLapActions, type GifHit, type Lap, type LapResult, type OpenLap } from "../data";
-import { Avatar } from "../ui/bars";
 import { Btn } from "../ui/parts";
 import { GifPicker } from "../ui/gif-sheet";
 import { Sheet } from "../ui/sheet";
@@ -21,7 +20,6 @@ import { GifTile } from "../show/react";
 import { TeamMark } from "./parts";
 import { dayOf, useGameScore } from "./scores";
 import { teamKeyOf } from "@/lib/sports/team-badge";
-import type { Fan } from "@/lib/sports/couch-table";
 import { leagueName } from "@/lib/sports/matchup";
 
 const LINE_MAX = 120;
@@ -62,13 +60,6 @@ export function LapResultLine({ r, league, after }: { r: LapResult; league: stri
   );
 }
 
-/** "vs Bears", or "at Riley's Eagles" when a couch fan has the other side (the rivalry, said by its opponent). */
-function againstWords(l: OpenLap, fansOf: (team: string) => Fan[], meId: string) {
-  const fans = fansOf(l.opponent.id).filter((f) => f.id !== meId);
-  const who = fans.length === 1 ? `${fans[0].name}’s ` : fans.length > 1 ? `${fans[0].name} and ${fans.length - 1} more’s ` : "";
-  return `${l.home === false ? "at" : "vs"} ${who}${l.opponent.short}`;
-}
-
 /** Your open lap to show (the newest you haven't answered), when its game may be told to you. */
 export function useOpenLap(open: OpenLap[] | undefined, opts: { event?: string } = {}): OpenLap | null {
   const lap = (open ?? []).find((l) => (opts.event ? l.event === opts.event : !l.skipped)) ?? null;
@@ -106,132 +97,6 @@ export function LapRow(p: { lap: OpenLap; laps: Lap[]; meId: string; standalone?
         </span>
         <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
       </button>
-    </>
-  );
-}
-
-/**
- * This week's lap card, under the move strip: the result your way round in the caption type, what else it settled, and the ask (the ink
- * button, never the page's yellow: a lap isn't a due move). Gone once answered.
- */
-export function LapCard(p: { lap: OpenLap | null; laps: Lap[]; league: string; couchId: string; meId: string; gifs: boolean; fansOf: (team: string) => Fan[] }) {
-  const { lap } = p;
-  const { take } = useLapActions(p.couchId, p.league);
-  // The sheet keeps its lap once opened: posting answers the lap, and the card (with the read) lets it go while the sheet shows it posted.
-  const [sheetLap, setSheetLap] = useState<OpenLap | null>(null);
-  const [leaving, setLeaving] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const sheet = <LapSheet lap={sheetLap} league={p.league} couchId={p.couchId} gifs={p.gifs} onClose={() => setSheetLap(null)} />;
-  // The sheet stays in one place in the tree, so posting (which answers the lap and takes the card away) never remounts it.
-  if (!lap) return <>{null}{sheet}</>;
-  const coFans = p.laps.filter((l) => l.event === lap.event && l.userId !== p.meId);
-  const skip = async () => {
-    setFailed(false);
-    setLeaving(true);
-    try {
-      await take({ event: lap.event, team: lap.team.id, skip: true });
-    } catch {
-      setLeaving(false);
-      setFailed(true);
-    }
-  };
-  return (
-    <>
-    <div className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none ${leaving ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr]"}`}>
-      <section data-lap-card={lap.event} aria-label={`${lap.team.short} won: react to the win`} className="mt-4 min-h-0 overflow-hidden">
-        <div className="rounded-[4px] bg-card px-3.5 pb-2 pt-2.5">
-          <div className="flex items-center gap-2.5">
-            <TeamMark abbr={lap.team.abbreviation ?? lap.team.short.slice(0, 3)} color={lap.team.color} size="sm" team={teamKeyOf(p.league, lap.team.id)} />
-            <h2 className="type-caption min-w-0 flex-1 truncate text-[22px] italic leading-none">{lap.team.short} won</h2>
-            <span className="type-num flex-none text-num leading-none">
-              {lap.score[0]}–{lap.score[1]}
-            </span>
-          </div>
-          <p className="mt-1 truncate text-detail leading-4 text-muted-foreground">
-            {againstWords(lap, p.fansOf, p.meId)}
-            {lap.called && <span className="font-semibold text-foreground"> · You called it</span>}
-          </p>
-          <div className="mt-2 flex items-center gap-2">
-            <Btn tone="ink" data-lap-take className="h-11! flex-1" onClick={() => setSheetLap(lap)}>
-              React to the win
-            </Btn>
-            <button type="button" data-lap-skip onClick={() => void skip()} className="nd-press inline-flex h-11 flex-none items-center px-2 text-body-small font-semibold text-muted-foreground focus-visible:outline-2 focus-visible:outline-foreground">
-              Not this time
-            </button>
-          </div>
-          {coFans.length > 0 && (
-            <p data-lap-cofans className="mt-1 flex items-center gap-1.5 text-detail text-muted-foreground">
-              <Avatar id={coFans[0].userId} name={coFans[0].name} size={16} />
-              {coFans.length === 1 ? `${coFans[0].name} took one` : `${coFans[0].name} and ${coFans.length - 1} more took one`}
-            </p>
-          )}
-          {failed && (
-            <p role="alert" className="mt-1 text-detail font-semibold">
-              Didn&rsquo;t save · Try again
-            </p>
-          )}
-        </div>
-      </section>
-    </div>
-    {sheet}
-    </>
-  );
-}
-
-/**
- * The game's sheet once it's final, for the winning fan: the ask alone (the bug above says the score). After Not this time, a quiet
- * "React to the win" until the team plays again; after a lap, nothing (the laps below show it).
- */
-export function LapPrompt({ lap, league, couchId, gifs }: { lap: OpenLap | null; league: string; couchId: string; gifs: boolean }) {
-  const { take } = useLapActions(couchId, league);
-  const [sheetLap, setSheetLap] = useState<OpenLap | null>(null);
-  const [skipped, setSkipped] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const sheet = <LapSheet lap={sheetLap} league={league} couchId={couchId} gifs={gifs} onClose={() => setSheetLap(null)} />;
-  if (!lap) return <>{null}{sheet}</>;
-  const quiet = lap.skipped || skipped;
-  const skip = async () => {
-    setFailed(false);
-    setSkipped(true);
-    try {
-      await take({ event: lap.event, team: lap.team.id, skip: true });
-    } catch {
-      setSkipped(false);
-      setFailed(true);
-    }
-  };
-  return (
-    <>
-    <div data-lap-prompt={quiet ? "quiet" : "ask"} className="mt-3">
-      {quiet ? (
-        <button type="button" data-lap-take onClick={() => setSheetLap(lap)} className="nd-press inline-flex h-11 items-center gap-1.5 text-body-small font-semibold underline underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-foreground">
-          <Smile className="size-4" aria-hidden />
-          React to the win
-        </button>
-      ) : (
-        // Flush on the sheet (a panel on the sheet's own ground read as a stray indent: the check).
-        <div>
-          <p className="text-row">
-            <b className="font-semibold">{lap.team.short} won</b>
-            {lap.called && <span className="text-muted-foreground"> · You called it</span>}
-          </p>
-          <div className="mt-2 flex items-center gap-2">
-            <Btn tone="ink" data-lap-take className="h-11! flex-1" onClick={() => setSheetLap(lap)}>
-              React to the win
-            </Btn>
-            <button type="button" data-lap-skip onClick={() => void skip()} className="nd-press inline-flex h-11 flex-none items-center px-2 text-body-small font-semibold text-muted-foreground focus-visible:outline-2 focus-visible:outline-foreground">
-              Not this time
-            </button>
-          </div>
-          {failed && (
-            <p role="alert" className="mt-1 text-detail font-semibold">
-              Didn&rsquo;t save · Try again
-            </p>
-          )}
-        </div>
-      )}
-    </div>
-    {sheet}
     </>
   );
 }
@@ -356,30 +221,5 @@ function LapPreview({ r, league, gif, line }: { r: LapResult; league: string; gi
       {gif && <GifTile gif={gif} you wide />}
       {line && <p className="px-1 pt-2 text-row">{line}</p>}
     </div>
-  );
-}
-
-/** The game's sheet, once final: the couch's laps on it, each GIF whole with its name strip and the line under it. */
-export function VictoryLaps({ laps, meId }: { laps: Lap[]; meId: string }) {
-  if (!laps.length) return null;
-  return (
-    <section data-victory-laps={laps.length}>
-      <div className="mb-2.5 mt-6 flex items-center gap-1.5 text-muted-foreground">
-        <Smile className="size-4" aria-hidden />
-        <span className="type-label text-muted-foreground">Reactions</span>
-      </div>
-      <div className="grid grid-cols-2 gap-2">
-        {laps.map((l) => (
-          <div key={l.messageId} data-lap={l.userId} className={`min-w-0 ${laps.length === 1 ? "col-span-2" : ""}`}>
-            {l.gif ? (
-              <GifTile gif={l.gif} name={l.name} you={l.userId === meId} wide={laps.length === 1} />
-            ) : (
-              <span className="type-caption flex h-6 items-center bg-plate px-2 text-body-small text-plate-foreground">{l.userId === meId ? "You" : l.name}</span>
-            )}
-            {l.line && <p className="mt-1 text-detail leading-snug">{l.line}</p>}
-          </div>
-        ))}
-      </div>
-    </section>
   );
 }

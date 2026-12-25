@@ -3,24 +3,23 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChevronRight, EyeOff, MessageCircle, Plus, Tv, Users } from "lucide-react";
-import { airTime, calm, dayDiff, justAired, ticks } from "../clock";
-import { openEpisodeAsk } from "./episode-ask";
-import { NoRecap } from "./episodes";
+import { gifGoes } from "@/lib/game/told-night";
+import { airTime, calm, dayDiff, ticks } from "../clock";
+import { NoRecap, ResultsComing } from "./coming";
 import { AskAiSheet, checkFull } from "../backstage/ask-ai";
 import { backstage, useAfterResults, useSeasonPolls, type GameView, type PasteResult } from "../data";
 import { ordinal } from "../games";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
-import { episodesOf, openWhere, type ShowData } from "../screens/show-space";
+import { episodesOf, openWhere, type ShowData } from "./use-show";
 import { useMe } from "../session";
 import { namesOf } from "../hub/sections";
 import { PlayIt } from "./games";
 import { Avatar, useNow } from "../ui/bars";
-import { useFinalWhen } from "../final-words";
-import { epName, type ShowWords } from "@/lib/game/show-words";
+import { epName } from "@/lib/game/show-words";
 import { Btn } from "../ui/parts";
 import { toast } from "../ui/toast";
-import { Block, Face, IconBox } from "./parts";
+import { Face, IconBox } from "./parts";
 import { SwapWindowRows, WaiversRanPlate } from "./waivers";
 import { useGameDrill, type Door } from "./game-sheets";
 import { CatchUpSheet, CatchUpStrips } from "../couch/join-game";
@@ -36,7 +35,7 @@ import { PollRow } from "./polls";
 import { bingoEpisode as toBingo, BingoRow, openBingo, type BingoTarget } from "./bingo";
 import { RemindRow } from "./remind";
 import { SeenItCard } from "./seen-it";
-import { useOpenWatch } from "./watch-along";
+import { useOpenWatch } from "./watch-open";
 import { TonightNights } from "./whats-on";
 import { CouchGames, EpisodeExtras, JoinRows, latestSeen, YourNight } from "./night";
 import { PastChapter } from "./chapters";
@@ -47,10 +46,12 @@ import { Pictogram } from "../couch/gallery-bold/icons";
 import { startWord } from "@/lib/sports/make-game";
 import { ExitTag } from "./exit-tag";
 import { useTonightLab } from "./tonight/header";
+import { comingNow, ComingPage } from "./tonight/coming";
 import { TonightBody, useBodyReads } from "./tonight/body";
 import { useEpisodesAhead } from "./record/ahead";
 import { FixedLine } from "./tonight/fixed-line";
 import { useLook } from "./tonight/motion";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // Tonight (the design round's step 3: docs/design-round/step3-tonight-spec.md, its first view step3-tonight-first-view.md, its
 // look step3-tonight-shape.md). Where you are, the couch and the one watching action are the show bar's progress control
@@ -88,6 +89,15 @@ function ShowTonight({ seasonId, show }: { seasonId: string; show: ShowData }) {
   useEpisodesAhead(show);
   const open = (name: string) => drill.open({ kind: "cast", name });
   const calls = seen != null && <CallsAfter seasonId={seasonId} couchId={show.couch?.id ?? null} n={seen} title={epName(show.words, seen, "short")} />;
+  const now = useNow(false);
+  // Not started (tonight/coming.tsx): a page of its own until its first night, when this is it again.
+  if (!sit && comingNow(show, now))
+    return (
+      <>
+        <ComingPage show={show} lab={lab} open={open} />
+        {drill.sheets}
+      </>
+    );
   return (
     <>
       <BingoLink show={show} />
@@ -349,32 +359,6 @@ function Following({ show }: { show: ShowData }) {
 
 // ---------- after an episode, before you've seen its results ----------
 
-/** The three stages of an episode's results, for the wait and early results. */
-function StageBar({ episode, stage, airAt, finalAt, words }: { episode: number; stage: "waiting" | "early" | "final"; airAt: string | null; finalAt: string | null; words: ShowWords }) {
-  // When the final results come (final-words.ts: 12:00 noon the day after it airs, in your own time).
-  const finalWhen = useFinalWhen(stage === "final" ? null : finalAt);
-  const steps: [typeof stage, string, string][] = [
-    ["waiting", "Aired", airAt ? (justAired(airAt) ? "Just now" : airTime(Date.parse(airAt))) : "It's out"],
-    ["early", "Early results", "Who went home"],
-    ["final", "Final results", finalWhen ?? "Every point"],
-  ];
-  const at = steps.findIndex((s) => s[0] === stage);
-  return (
-    <div data-stage-bar={stage} className="mt-3 rounded-[4px] p-3.5 outline-1 -outline-offset-1 outline-border">
-      <span className="type-caption block text-detail tracking-[0.04em] text-muted-foreground">{epName({ ...words, ep: words.episode }, episode, "tag")} results</span>
-      <div className="mt-2.5 grid grid-cols-3 gap-2">
-        {steps.map(([k, title, line], i) => (
-          <div key={k} aria-current={i === at ? "step" : undefined}>
-            <i className={`block h-1 rounded-[2px] ${i < at ? "bg-foreground/70" : i === at ? "bg-foreground" : "bg-secondary"}`} />
-            <b className={`mt-2 block text-row ${i <= at ? "" : "text-muted-foreground"}`}>{title}</b>
-            <small className="block text-xs leading-snug text-muted-foreground">{line}</small>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 /** An episode's results on their way, in Last time's place: waiting for them, early ones in (still to reveal), or the morning
  *  update's final scores after an early reveal. The reveal itself is the progress control's. */
 function AfterEpisode({ show }: { show: ShowData }) {
@@ -383,33 +367,13 @@ function AfterEpisode({ show }: { show: ShowData }) {
   if (!eps || !show.plays || show.upNext?.live) return null;
   if (eps.reveal?.stage === "early") {
     const r = eps.reveal;
-    return (
-      <Block title={epName(show.words, r.episode, "tag")} aside="Early results">
-        <StageBar episode={r.episode} stage="early" airAt={eps.episodes.find((e) => e.number === r.episode)?.airAt ?? null} finalAt={r.finalAt} words={show.words} />
-      </Block>
-    );
+    return <ResultsComing show={show} n={r.episode} stage="early" airAt={eps.episodes.find((e) => e.number === r.episode)?.airAt ?? null} finalAt={r.finalAt} ask={false} />;
   }
   if (eps.reveal) return null;
   // Partway through a season (one of the commonest people here), results on their way for an episode they're not up to yet are nobody's
   // news: it reads once it's the next one they'd watch, or they've seen it.
   if (eps.waiting && (eps.seenThrough ?? eps.waiting.episode) >= eps.waiting.episode - 1) {
-    return (
-      <Block title={epName(show.words, eps.waiting.episode, "tag")} aside={justAired(eps.waiting.airAt) ? "Just aired" : "Aired"}>
-        <div data-waiting={eps.waiting.episode} className="flex items-start gap-3 rounded-[4px] bg-card p-4">
-          <span className="mt-1 grid size-6 flex-none place-items-center rounded-full bg-foreground/10">
-            <i className="size-2.5 animate-pulse rounded-full bg-foreground/70" />
-          </span>
-          <span>
-            <b className="type-caption block text-[24px] leading-none">Waiting for results</b>
-            <small className="mt-1.5 block text-sm leading-snug text-muted-foreground">They usually land by themselves a little after the episode. Anyone here can get them sooner.</small>
-          </span>
-        </div>
-        <Btn wide data-waiting-get={eps.waiting.episode} onClick={() => openEpisodeAsk(eps.waiting!.episode)} className="mt-2.5">
-          Get the results
-        </Btn>
-        <StageBar episode={eps.waiting.episode} stage="waiting" airAt={eps.waiting.airAt} finalAt={eps.waiting.finalAt ?? null} words={show.words} />
-      </Block>
-    );
+    return <ResultsComing show={show} n={eps.waiting.episode} stage="waiting" airAt={eps.waiting.airAt} finalAt={eps.waiting.finalAt ?? null} ask />;
   }
   if (eps.final) {
     const n = eps.final.episode;
@@ -473,7 +437,7 @@ function FillItIn({ seasonId, show }: { seasonId: string; show: ShowData }) {
         check={checkFull}
         onUse={async (answer, opts) => thanks(await backstage.paste(seasonId, couchId, { episode: n, kind: "full", answer, ...opts }))}
         onTapped={thanks}
-        seasonName={show.header ? `${show.header.show.name} ${show.header.seasonNumber}` : "this season"}
+        seasonName={show.header ? `${show.header.show.name}${seasonTail(show.header)}` : "this season"}
       />
     </section>
   );
@@ -492,7 +456,7 @@ function LastTime({ seasonId, show, open }: { seasonId: string; show: ShowData; 
   if (!n || !show.header) return null;
   const e = show.episodes?.episodes.find((x) => x.number === n);
   const ep = show.words.ep;
-  const target = { seasonId, couchId, episode: n, label: showLabel(show), solo: show.solo, name: show.words.names?.[n]?.short };
+  const target = { seasonId, couchId, episode: n, label: showLabel(show), solo: show.solo, goes: gifGoes(show), name: show.words.names?.[n]?.short };
   const outs = (e?.out ?? []).map((c) => c.name);
   return (
     // Inside You last watched (chapters.tsx), whose heading names the episode.
@@ -564,8 +528,8 @@ const LEANS = new Set(["a", "an", "the", "and", "or", "but", "of", "to", "in", "
 
 /**
  * An episode's write-up in Last time: "In this episode" (docs/design-round/tonight-writeup-bolder.md, the user's pick B,
- * 2026-11-23). The stat plate's sibling, built the same way: a raised panel (Night's raised fill, Studio's raised grey, so it
- * stays apart from the white plates in both), the system's angled caption tag in the show's own word ("In this game"), the
+ * 2026-11-23). The stat plate's sibling, built the same way: a raised panel (the raised fill, so it
+ * stays apart from the plates), the system's angled caption tag in the show's own word ("In this game"), the
  * headline in the caption caps at the stat title's size, never more than two lines (HEADLINE_MAX, 45 characters, is one on an
  * ordinary phone), then the write-up. Under a headline it's quiet and two lines; alone, or once opened, the foreground. A vote
  * count never breaks at its dash. The lines end on "… more", which opens the rest in place, ending in "less". The cut is measured

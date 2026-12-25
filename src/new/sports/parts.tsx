@@ -1,8 +1,8 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
-import { clockOf, dayOf, ShowScore, useGameScore, type GameMoment } from "./scores";
+import { clockOf, ShowScore, useGameScore, type GameMoment } from "./scores";
 import { useTeamPicture } from "../ui/team-pictures";
 
 // The sports screens' parts (docs/PLAN-start-a-game-gpt.md U1's sports slice; U0's boards "Find a team", "The guide's Sports",
@@ -16,6 +16,7 @@ export { teamBg, teamInk } from "@/lib/sports/team-badge";
 import { teamBg, teamInk } from "@/lib/sports/team-badge";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import { teamField } from "./team-field";
+import { FitLine } from "../ui/fit-line";
 
 /** A team's mark: its abbreviation on its colour. */
 export function TeamMark(props: { abbr: string | null | undefined; color: string | null | undefined; size?: "xs" | "sm" | "md" | "lg"; className?: string; team?: string | null }) {
@@ -26,12 +27,24 @@ export function TeamMark(props: { abbr: string | null | undefined; color: string
 
 const PICTURE_SIZE = { xs: "size-[26px] rounded-[3px]", sm: "size-[30px] rounded-[4px]", md: "size-10 rounded-[6px]", lg: "size-16 rounded-[10px]" } as const;
 
+/** The pictures already drawn this visit: straight there from then on, no letters first. */
+const drawn = new Set<string>();
+
 function TeamMarkOrPicture({ team, size = "md", className = "", ...rest }: Parameters<typeof TeamMark>[0] & { team: string }) {
   const picture = useTeamPicture(team);
+  const [came, setCame] = useState<string | null>(null);
   if (!picture) return <OwnMark {...rest} size={size} className={className} />;
-  // The couch's finished square (the logo on the white plate, the team's colour on its cut corner): no clip, it carries its own.
-  // eslint-disable-next-line @next/next/no-img-element -- a couch's own picture, already the size shown
-  return <img src={picture} alt="" aria-hidden className={`flex-none object-cover ${PICTURE_SIZE[size]} ${className}`} />;
+  const here = came === picture || drawn.has(picture);
+  const land = () => (drawn.add(picture), setCame(picture));
+  // The couch's finished square (the logo on the team's colour, its corner cut): no clip, it carries its own. The letters stand in its place till it's in: a
+  // tick sat on an empty square, and a wrong pick, greyed and with no tick, looked like no pick at all (BACKLOG 926).
+  return (
+    <span aria-hidden data-team-mark={here ? "picture" : "letters"} className={`relative block flex-none ${PICTURE_SIZE[size]} ${className}`}>
+      {!here && <OwnMark {...rest} size={size} className="!absolute !inset-0 !size-full" />}
+      {/* eslint-disable-next-line @next/next/no-img-element -- a couch's own picture, already the size shown */}
+      <img ref={(el) => void (!here && el?.complete && el.naturalWidth && land())} src={picture} alt="" onLoad={land} className={`size-full rounded-[inherit] object-cover ${here ? "" : "opacity-0"}`} />
+    </span>
+  );
 }
 
 function OwnMark({ abbr, color, size = "md", className = "" }: { abbr: string | null | undefined; color: string | null | undefined; size?: "xs" | "sm" | "md" | "lg"; className?: string }) {
@@ -56,11 +69,15 @@ function OwnMark({ abbr, color, size = "md", className = "" }: { abbr: string | 
  */
 export function TeamPlate({ league, id, name, abbr, color, sub, action }: { league: string; id: string; name: string; abbr: string | null | undefined; color: string | null | undefined; sub?: string | null; action?: ReactNode }) {
   return (
-    <div data-team-plate className="flex h-14 items-center gap-3 rounded-[3px] pl-2 pr-1.5" style={{ background: teamField(color, "rest") }}>
+    <div data-team-plate className="flex min-h-14 items-center gap-3 rounded-[3px] py-1.5 pl-2 pr-1.5" style={{ background: teamField(color, "rest") }}>
       <TeamMark abbr={abbr ?? name.slice(0, 3)} color={color} size="md" team={teamKeyOf(league, id)} />
       <span className="min-w-0 flex-1">
-        <h2 className="type-caption truncate text-[26px] leading-none text-white [text-shadow:0_1px_2px_rgba(0,0,0,.5)]">{name}</h2>
-        {sub && <span className="type-num mt-1 block truncate text-detail text-white/75">{sub}</span>}
+        <h2 className="type-caption leading-none text-white [text-shadow:0_1px_2px_rgba(0,0,0,.5)]">
+          <FitLine sizes={[26, 24, 22, 20, 18]} two>
+            {name}
+          </FitLine>
+        </h2>
+        {sub && <span className="type-num mt-1 block text-pretty text-detail leading-tight text-white/75 [word-spacing:0.1em]">{sub}</span>}
       </span>
       {action}
     </div>
@@ -109,6 +126,17 @@ export function SportsLabel({ children, aside }: { children: ReactNode; aside?: 
   );
 }
 
+/** A stretch of a league's Standings, Playoffs, Players or a team's page, headed as the app's other pages are (ui/parts.tsx SectionHead): the italic caps, with
+ *  one thing at its end. */
+export function SportsHead({ children, aside, className = "" }: { children: ReactNode; aside?: ReactNode; className?: string }) {
+  return (
+    <div className={`mb-2.5 mt-7 flex items-baseline justify-between gap-3 ${className}`}>
+      <h2 className="type-section min-w-0">{children}</h2>
+      {aside != null && <span className="flex-none text-detail text-muted-foreground">{aside}</span>}
+    </div>
+  );
+}
+
 /** A row that opens the next view down. */
 export function OpenRow({ title, line, onClick, data, start }: { title: ReactNode; line?: ReactNode; onClick: () => void; data?: string; start?: ReactNode }) {
   return (
@@ -130,34 +158,6 @@ export type TeamGame = GameMoment & {
   result: "W" | "L" | "T" | null;
   note?: string | null;
 };
-
-/**
- * One of a team's games from its side: its day and time, the opponent's mark, "vs Cowboys" or "at Cowboys", and, only when the
- * game may be told (useGameScore), its result and score; hidden, "Started 8:20 PM" and nothing else.
- */
-export function GameRow({ g, league, onClick }: { g: TeamGame; league: string; onClick: () => void }) {
-  const s = useGameScore(g);
-  const result = s.open && s.started && g.score ? `${g.result ?? ""} ${g.score[0]}–${g.score[1]}`.trim() : null;
-  return (
-    <div className="flex items-center border-b border-border" data-game-row={g.id}>
-      <button type="button" onClick={onClick} className="nd-press flex min-h-[58px] min-w-0 flex-1 items-center gap-2.5 py-1.5 text-left">
-        <span className="flex w-[84px] flex-none flex-col gap-0.5">
-          <span className="text-detail font-bold">{g.at ? dayOf(g.at) : "To be set"}</span>
-          <span className="text-[12px] text-muted-foreground">{s.started && !s.open ? s.when : s.started ? s.when : g.at ? clockOf(g.at) : ""}</span>
-        </span>
-        <TeamMark abbr={g.opponent?.abbreviation ?? g.opponent?.short.slice(0, 3)} color={g.opponent?.color} size="sm" team={g.opponent && teamKeyOf(league, g.opponent.id)} />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-row font-semibold">
-            {g.home === false ? "at" : "vs"} {g.opponent?.short ?? "To be decided"}
-          </span>
-          {g.note && <span className="mt-0.5 block truncate text-detail text-muted-foreground">{g.note}</span>}
-        </span>
-        {result && <span className={`flex-none text-detail font-bold tabular-nums ${g.result === "W" ? "text-(--nd-good)" : "text-muted-foreground"}`}>{result}</span>}
-      </button>
-      {s.started && !s.open && <ShowScore id={g.id} league={league} className="ml-2" />}
-    </div>
-  );
-}
 
 export type WeekRowGame = GameMoment & {
   league: string;

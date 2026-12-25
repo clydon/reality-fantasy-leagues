@@ -1,5 +1,6 @@
 # Dev-only: Castaways' Stats beside its approved frames (docs/PLAN-every-stat.md): for each name, the design round's frame on top and the
-# real page's under it, on one sheet. The shots are episodes-lab-shots.js's (--set=stats and --set=real); both stay in .ui-atlas.
+# real page's under it, on one sheet. The real ones are episodes-lab-shots.js's (--set=real), the approved ones the design round's, shot from
+# its lab before that went (2026-12-23); both stay in .ui-atlas.
 #
 #   python scripts/dev-test/every-stat-sheet.py complete s-home v-totals p-devin [--out=.ui-atlas/es/sheet.png] [--width=390]
 import os

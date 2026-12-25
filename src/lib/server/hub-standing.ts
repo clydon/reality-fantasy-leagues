@@ -19,6 +19,7 @@ import { callRights, endedThrough } from "./calls";
 import { EVERYTHING } from "./guard";
 import { latestAired, type SeasonSchedule } from "./schedule";
 import type { Game, SeasonHeader } from "./show-space";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // The hub's standing of one game (couch-hub.ts; docs/PLAN-settle-once.md step 3, the hub's standings): what its table says to one
 // seat at one season mark, and the moves its state keeps for Couch points. Made here for both of the hub's reads, today's from the
@@ -269,7 +270,7 @@ export function gameStanding(g: Game & { seasonId: string }, header: SeasonHeade
     showId: header.show.id,
     showName: header.show.name.replace(/^The /, ""),
     // A sport's game by what it's on ("Cowboys at Eagles": BACKLOG 305), never the team season it's filed under.
-    label: g.on?.what ?? `${header.show.name.replace(/^The /, "")}${header.seasonNumber ? ` ${header.seasonNumber}` : ""}`,
+    label: g.on?.what ?? `${header.show.name.replace(/^The /, "")}${seasonTail(header)}`,
     when: g.on ? g.on.when : null,
     span: spanOf(s.from, s.end, header.show.terms.episode),
     artUrl: header.show.artUrl,

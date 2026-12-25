@@ -28,7 +28,7 @@ on that game's row); the hub.
 | 2 | **For Ep N+1** (your next episode) | the episode's one-episode games: **yours** first (its state, its move), then **the couch's you're not in** (who's in, when it locks, Join); then **Start a one-episode game**, with **Again** for last episode's kinds not on again yet; then the episode's extras as one quiet fold (bingo, trivia, Call it, polls, sheets) | a game's row: its move (the button) or its page (the name); Join's sheet; Start a game on a one-episode game (`length: "next"`) |
 | 3 | **Your longer games** | each game you play that runs more than one episode, a row each, soonest to end first, a game starting later last | the game's page (mid-draft: the draft room) |
 | 4 | **Longer games to join** | the couch's games over more than one episode you're not in and could join or ask to join, a row each | Join's sheet, or Ask |
-| 5 | **Start a longer game** | one dashed row; over a finished season, at your own pace and Run it back (as today) | Start a game |
+| 5 | **Start a longer game** | one dashed row; over a finished season, at your own pace and Play it again (as today) | Start a game |
 | 6 | **Your record** | one row: finished games (a count), your firsts and where that puts you on the couch | the finished games' page (as today: the record by opponent and kind, every finished game by episode) |
 | 7 | How it works | as today | its page |
 
@@ -79,7 +79,7 @@ A game nobody new can join isn't listed: there's nothing to do with it here, and
 | A draft not started | | "Draft · Sun 8 PM" or "Draft · not started" | | |
 | A sport (Gridiron, 15 rounds) | | the same row; the second line's faces cap at four, then "+11" | | |
 | Many one-episode games (three an episode for 20 episodes) | the next episode's three, then Start one and Again | the season's longer games | | 57 finished, 12 firsts |
-| A finished season | none (Start a longer game offers own pace and Run it back) | none: a finished game is the record's | none | the record |
+| A finished season | none (Start a longer game offers own pace and Play it again) | none: a finished game is the record's | none | the record |
 | Solo | your games; your public pool and practice as today | | none | |
 | Read-only (the desk's Open it) | unchanged: the one game's table | | | |
 

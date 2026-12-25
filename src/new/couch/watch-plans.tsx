@@ -2,30 +2,34 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
-import { CalendarPlus, Check, ChevronRight, Tv, UserPlus } from "lucide-react";
-import { airTime, calm, dayDiff, dayOf } from "../clock";
+import { CalendarPlus, Check, Tv, UserPlus } from "lucide-react";
+import { calm, comingTime, dayDiff, dayOf } from "../clock";
 import { plansApi, useHome, usePlanOptions, useSetPlans, type PlanEpisode, type PlanHow, type PlanOptions, type WatchPlan } from "../data";
+import { NoteLook } from "../hub/note-look";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
+import { Segmented } from "../settings/controls";
 import { Avatar, useNow } from "../ui/bars";
+import { FitName } from "../ui/fit-line";
 import { Btn, Chip } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
 import { namesOf } from "../hub/sections";
-import { useOpenTogether } from "../show/watch-along";
+import { useOpenTogether } from "../show/watch-open";
+import { sayTime } from "@/lib/game/due-words.js";
+import { planAsk, planHow } from "@/lib/game/plan-words";
 import { nightDue, START_EARLY_MS } from "@/lib/game/watch-along";
 import { openCouchSheet } from "./couch-sheets";
 
-// Planned nights (docs/PLAN-new-design.md step 11 part 3; the mock's watching.js inviteWatch and wTonight's w-plan / w-inv,
-// streaming.js's plans), opened from anywhere signed in with openPlan:
-//   new   Plan a watch along: which episode (your next by default), the live airing or a shared start (a day and a time, any
-//         you like since step 13 part 3; a streaming season or an episode that's aired is always a shared start), who on the
-//         couch to invite (those who watch it, by default), Send invites (one push to each).
+// Planned nights (docs/PLAN-new-design.md step 11 part 3; docs/design-round/look-couch-spec.md), opened from anywhere signed in with openPlan:
+//   new   Plan a watch along: which episode (your next by default), as it airs or at your own time (a day and a time; a streaming season or an
+//         episode that's aired is always your own), who's asked, as faces (those who watch it, to begin with), the very message they'll get
+//         (lib/game/plan-words.ts, the one wording the push and the bell use), and Send.
 //   plan  One planned night: when, who's in, I'm in / Can't make it, for whoever planned it Call it off (Undo), and Open the
 //         watch along: together, one clock for everyone in it (step 13 part 3, watch-along.tsx useOpenTogether).
-// Also the plate a show's Tonight and a couch show's sheet carry for each plan (PlanPlates), and the row that plans one
-// (PlanInvite). The plans come with the home read (watch-plans.ts); a write puts the answer's list back in it.
+// Also the plate a show's Tonight and a couch show's sheet carry for each plan (PlanPlates). The plans come
+// with the home read (watch-plans.ts); a write puts the answer's list back in it.
 
 export type PlanTarget = { kind: "new"; seasonId: string; couchId: string; episode?: number } | { kind: "plan"; planId: string };
 
@@ -75,112 +79,76 @@ export function PlanSheets() {
 
 // ---------- the words ----------
 
-/** "The live airing", "Starting together". */
-export const howWords = (how: PlanHow) => (how === "live" ? "The live airing" : "Starting together");
-
-/** Who's in and who's asked, from where you sit: "riley and sam are in · jordan invited", "You're invited · alex planned it". */
+/** Who's in and who's asked, from where you sit: "Riley and Sam are in · Jordan's asked", "Riley asked you". */
 export function whoLine(p: WatchPlan, me: string): string {
   const others = p.people.filter((x) => x.userId !== me);
   const ins = others.filter((x) => x.answer === "in").map((x) => x.name);
   const asked = others.filter((x) => x.answer === "invited").map((x) => x.name);
-  const parts: string[] = [];
-  if (p.you === "invited") parts.push(`You're invited · ${p.host.name} planned it`);
-  else if (ins.length) parts.push(`${namesOf(p.you === "host" || p.you === "in" ? ["You", ...ins] : ins)} ${ins.length === 1 && !(p.you === "host" || p.you === "in") ? "is" : "are"} in`);
-  else if (p.you === "host" || p.you === "in") parts.push("You're in so far");
-  if (p.you !== "invited" && asked.length) parts.push(`${namesOf(asked)} invited`);
+  const yours = p.you === "host" || p.you === "in";
+  if (p.you === "invited") return `${p.host.name} asked you`;
+  const parts = ins.length ? [`${namesOf(yours ? ["You", ...ins] : ins)} ${ins.length === 1 && !yours ? "is" : "are"} in`] : yours ? ["Just you so far"] : [];
+  if (asked.length) parts.push(`${namesOf(asked)} asked`);
   return parts.join(" · ");
 }
 
 // ---------- on a show's Tonight and a couch show's sheet ----------
 
-/** The plate for each planned night here (the mock's w-plan): when, who's in, and I'm in for whoever hasn't said. */
+/** The row for each planned night here: whose idea, when, who's in, and I'm in for whoever hasn't said (the bell's own row). */
 export function PlanPlates({ plans, me }: { plans: WatchPlan[]; me: string }) {
   const setPlans = useSetPlans();
   const openTogether = useOpenTogether();
-  const [busy, setBusy] = useState<string | null>(null);
   const now = useNow(false);
   if (!plans.length) return null;
   const answer = async (p: WatchPlan) => {
-    setBusy(p.id);
-    try {
-      setPlans((await plansApi.answer(p.id, "in")).plans);
-      toast(`You're in · ${p.label} Episode ${p.episode}, ${airTime(Date.parse(p.startsAt))}`);
-    } catch (e) {
-      toast.quiet((e as Error).message);
-    } finally {
-      setBusy(null);
-    }
+    setPlans((await plansApi.answer(p.id, "in")).plans);
+    toast(`You’re in · ${p.label} Episode ${p.episode}, ${comingTime(Date.parse(p.startsAt))}`);
   };
   return (
-    <div className="flex flex-col gap-2.5">
+    <div className="flex flex-col gap-2">
       {plans.map((p) => {
-        const at = Date.parse(p.startsAt);
         const yours = p.you === "host" || p.you === "in";
         return (
-          <div key={p.id} data-plan={p.id} data-plan-you={p.you ?? "none"} className="flex min-h-[86px] items-stretch overflow-hidden rounded-[3px] bg-plate text-plate-foreground shadow-plate">
-            <button type="button" data-plan-open onClick={() => openPlan({ kind: "plan", planId: p.id })} className="nd-press flex min-w-0 flex-1 flex-col items-start gap-1 py-3 pl-3.5 pr-2 text-left">
-              <span className="type-kicker bg-plate-foreground py-[3px] pl-2 pr-3.5 text-plate [clip-path:polygon(0_0,100%_0,calc(100%_-_7px)_100%,0_100%)]">
-                Watch along
-              </span>
-              <b className="text-[17px] leading-tight">
-                Episode {p.episode} · {airTime(at)}
-              </b>
-              <small className="text-detail leading-snug text-plate-muted">
-                {howWords(p.how)} · {whoLine(p, me)}
-              </small>
-            </button>
-            <span className="flex flex-none items-center pr-3">
-              {yours && !nightDue(p, now) ? (
-                <span data-plan-yours className="type-row whitespace-nowrap pl-1">You&rsquo;re in</span>
-              ) : yours ? (
-                // The night's watch along, together: one clock for everyone in it (step 13 part 3).
-                <button type="button" data-plan-together onClick={() => openTogether(p)} className="nd-press h-11 rounded-[3px] bg-plate-foreground px-4 text-row font-bold text-plate">
-                  Open
+          <div key={p.id} data-plan={p.id} data-plan-you={p.you ?? "none"} className="relative rounded-[4px] bg-plate px-3">
+            <NoteLook
+              mark={p.host.userId ? <Avatar id={p.host.userId} name={p.host.name} size={40} /> : <PlanMark />}
+              title={
+                <button type="button" data-plan-open onClick={() => openPlan({ kind: "plan", planId: p.id })} className="text-left after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-ring">
+                  Watch along, Episode {p.episode}, {comingTime(Date.parse(p.startsAt))}
                 </button>
-              ) : p.you === "out" ? (
-                <button type="button" onClick={() => openPlan({ kind: "plan", planId: p.id })} className="h-11 rounded-[3px] px-3 text-detail font-bold text-plate-muted outline-1 -outline-offset-1 outline-plate-muted/40">
-                  Can&rsquo;t make it
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  data-plan-in
-                  disabled={busy === p.id}
-                  onClick={() => answer(p)}
-                  className="nd-press h-11 rounded-[3px] bg-plate-foreground px-4 text-row font-bold text-plate disabled:opacity-50"
-                >
-                  I&rsquo;m in
-                </button>
-              )}
-            </span>
+              }
+              line={`${planHow(p.how === "live")} · ${whoLine(p, me)}`}
+              end={
+                yours && !nightDue(p, now) ? (
+                  <span data-plan-yours className="flex items-center gap-1 whitespace-nowrap text-body-small font-bold text-good">
+                    <Check className="size-4" strokeWidth={3} aria-hidden />
+                    You&rsquo;re in
+                  </span>
+                ) : yours ? (
+                  // The night's watch along, together: one clock for everyone in it (step 13 part 3).
+                  <Btn small data-plan-together onClick={() => openTogether(p)} className={END}>
+                    Open
+                  </Btn>
+                ) : p.you === "out" ? (
+                  <span className="text-body-small font-semibold text-muted-foreground">Can&rsquo;t make it</span>
+                ) : (
+                  <Btn small data-plan-in action={() => answer(p)} className={END}>
+                    I&rsquo;m in
+                  </Btn>
+                )
+              }
+            />
           </div>
         );
       })}
     </div>
   );
 }
-
-/** Plan a watch along (the mock's w-inv): a quiet row, never yellow. */
-export function PlanInvite({
-  onClick,
-  title = "Plan a watch along",
-  line = "Invite the couch for the live airing, or start at the same time",
-}: {
-  onClick: () => void;
-  title?: string;
-  line?: string;
-}) {
-  return (
-    <button type="button" data-plan-invite onClick={onClick} className="nd-press flex min-h-[64px] w-full items-center gap-3 rounded-[4px] bg-card p-3.5 text-left outline-1 -outline-offset-1 outline-border">
-      <UserPlus className="size-6 flex-none text-good" aria-hidden />
-      <span className="min-w-0 flex-1">
-        <b className="block text-body">{title}</b>
-        <small className="block text-detail leading-snug text-muted-foreground">{line}</small>
-      </span>
-      <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
-    </button>
-  );
-}
+const END = "relative z-[1]";
+const PlanMark = () => (
+  <span className="grid size-10 place-items-center rounded-[3px] bg-secondary">
+    <Tv className="size-5" aria-hidden />
+  </span>
+);
 
 // ---------- Plan a watch along ----------
 
@@ -241,13 +209,13 @@ const dayWord = (day: number, now: number) => {
   return d === 0 ? "Tonight" : d === 1 ? "Tomorrow" : d < 7 ? dayOf(day) : `${dayOf(day)} ${dateOf(day)}`;
 };
 
-/** An episode chip's line: "Ep 6 · Thu", "Ep 7 · Nov 5", "Ep 4 · aired" (a streaming season's: "out"), "Ep 6 · planned". */
-const episodeChip = (e: PlanEpisode, now: number, streaming = false) => {
-  if (e.planned) return `Ep ${e.number} · planned`;
-  if (e.aired) return `Ep ${e.number} · ${streaming ? "out" : "aired"}`;
+/** When an episode's out, under its number: "Thu", "Nov 5", "aired" (a streaming season's: "out"), "planned". */
+const episodeWhen = (e: PlanEpisode, now: number, streaming = false) => {
+  if (e.planned) return "planned";
+  if (e.aired) return streaming ? "out" : "aired";
   const at = Date.parse(e.airAt!);
   const d = dayDiff(at, now);
-  return `Ep ${e.number} · ${d === 0 ? "tonight" : d === 1 ? "tomorrow" : d < 7 ? dayOf(at) : dateOf(at)}`;
+  return d === 0 ? "tonight" : d === 1 ? "tomorrow" : d < 7 ? dayOf(at) : dateOf(at);
 };
 
 function NewPlanSheet({ target, onOpenChange }: { target: { seasonId: string; couchId: string; episode?: number } | null; onOpenChange: (o: boolean) => void }) {
@@ -263,12 +231,15 @@ function NewPlanSheet({ target, onOpenChange }: { target: { seasonId: string; co
         ) : !o || !t ? (
           <div aria-busy className="h-64 animate-pulse rounded-[4px] bg-secondary" />
         ) : o.blocked ? (
-          <>
-            <p data-plan-blocked className="type-body text-muted-foreground">
-              {o.blocked}.
+          <div className="flex flex-col items-center gap-2 py-6 text-center">
+            <Tv className="size-7 text-muted-foreground" aria-hidden />
+            <b className="type-head">{o.people.length ? o.blocked.split(": ")[0] : "Nobody to watch with yet"}</b>
+            <p data-plan-blocked className="type-small max-w-[32ch] text-muted-foreground">
+              {o.people.length ? (/no episode has a time/.test(o.blocked) ? "Once an episode has a time you can ask them." : "The next season is the next one to plan.") : "Get somebody on the couch, and ask them here."}
             </p>
             {!o.people.length && (
               <Btn
+                tone="must"
                 wide
                 className="mt-3"
                 onClick={() => {
@@ -277,10 +248,10 @@ function NewPlanSheet({ target, onOpenChange }: { target: { seasonId: string; co
                 }}
               >
                 <UserPlus className="size-5" aria-hidden />
-                Invite someone to the couch
+                Invite somebody
               </Btn>
             )}
-          </>
+          </div>
         ) : (
           <PlanForm o={o} episode={t.episode ?? null} />
         )}
@@ -318,78 +289,62 @@ function PlanForm({ o, episode: asked }: { o: PlanOptions; episode: number | nul
   const at = how === "live" ? out : time && ok(day, time) && momentOf(day, time) <= latest ? momentOf(day, time) : null;
   const [picked, setPicked] = useState<Set<string> | null>(null);
   const invited = picked ?? new Set(o.people.filter((p) => p.watches).map((p) => p.userId));
-  const [busy, setBusy] = useState(false);
   const existing = e.planned ? (home?.plans ?? []).find((p) => p.id === e.planned) ?? o.plans.find((p) => p.id === e.planned) : null;
+  const going = o.people.filter((p) => invited.has(p.userId));
 
   const send = async () => {
     if (at == null || !invited.size) return;
-    setBusy(true);
-    try {
-      const r = await plansApi.plan(o.seasonId, o.couchId, { episode: e.number, how, startsAt: how === "start" ? new Date(at).toISOString() : undefined, invite: [...invited] });
-      setPlans(r.plans);
-      toast(`Invites sent · ${o.label} Episode ${e.number}, ${airTime(Date.parse(r.plan.startsAt))}`);
-      close();
-    } catch (err) {
-      toast.quiet((err as Error).message);
-    } finally {
-      setBusy(false);
-    }
+    const r = await plansApi.plan(o.seasonId, o.couchId, { episode: e.number, how, startsAt: how === "start" ? new Date(at).toISOString() : undefined, invite: [...invited] });
+    setPlans(r.plans);
+    toast(`Invites sent · ${o.label} Episode ${e.number}, ${comingTime(Date.parse(r.plan.startsAt))}`);
+    close();
   };
 
-  const label = "type-caption mb-2 mt-4 block text-detail tracking-[0.06em] text-muted-foreground first:mt-0";
+  const chosenDay = `${dayWord(day, now)}${time ? `, ${clockWords(time)}` : ""}`;
+  const ask = at == null ? null : planAsk({ host: home?.user.name ?? "You", show: o.label, ep: `Episode ${e.number}`, live: how === "live", when: sayTime(at, now) });
   return (
     <>
       {o.episodes.length > 1 && (
-        <>
-          <span className={label}>Episode</span>
-          {/* One row, sideways: your next first. */}
-          <div className={ROW} data-plan-episodes>
-            {o.episodes.map((x) => (
-              <Chip key={x.number} on={x.number === e.number} data-plan-episode={x.number} onClick={() => setEpisode(x.number)} className="flex-none whitespace-nowrap">
-                {episodeChip(x, now, o.release === "binge")}
-              </Chip>
-            ))}
-          </div>
-        </>
+        // One row, sideways: your next first.
+        <div className={ROW} data-plan-episodes role="group" aria-label="Which episode">
+          {o.episodes.map((x) => (
+            <Chip key={x.number} on={x.number === e.number} data-plan-episode={x.number} onClick={() => setEpisode(x.number)} className="h-[52px] flex-none flex-col justify-center whitespace-nowrap !px-3.5">
+              <span className="text-body-small font-bold leading-tight">Ep {x.number}</span>
+              <small className="text-[12px] font-medium leading-tight text-muted-foreground">{episodeWhen(x, now, o.release === "binge")}</small>
+            </Chip>
+          ))}
+        </div>
       )}
       {existing ? (
         <div className="mt-4 flex flex-col gap-2.5" data-plan-existing={existing.id}>
           <p className="type-body text-muted-foreground">
-            There&rsquo;s a watch along for Episode {e.number} already. {existing.you === "host" || existing.you === "in" ? "You're in." : "Say you're in, and you're on it."}
+            {existing.you === "host" || existing.you === "in" ? `You’re in for Episode ${e.number} already.` : `${existing.host.name} got there first.`}
           </p>
           <PlanPlates plans={[existing]} me={me} />
         </div>
       ) : (
         <>
-          <span className={`${label} ${o.episodes.length > 1 ? "" : "!mt-0"}`}>How</span>
-          <div className="flex flex-col gap-2" data-plan-how={how}>
-            {e.live && (
-              <HowCard
-                on={how === "live"}
-                dot="var(--live)"
-                title="The live airing"
-                line={`${airTime(out)} · everyone follows the broadcast, Ad break included`}
-                data-how="live"
-                onClick={() => setHow("live")}
+          <div className="mt-3" data-plan-how={how}>
+            {e.live ? (
+              <Segmented<PlanHow>
+                label="When"
+                options={[
+                  { id: "live", title: "As it airs", sub: comingTime(out, now) },
+                  { id: "start", title: "Another time", sub: how === "start" ? chosenDay : "You pick" },
+                ]}
+                value={how}
+                attrs={(id) => ({ "data-how": id, "aria-pressed": String(how === id) })}
+                onPick={setHow}
               />
+            ) : (
+              <p className="type-row" data-how="start">
+                {o.release === "binge" && !e.aired ? `It’s out ${comingTime(out, now)}. When do you all start?` : "When do you all start?"}
+              </p>
             )}
-            <HowCard
-              on={how === "start"}
-              dot="var(--good)"
-              title="Start at the same time"
-              line={
-                e.live
-                  ? "Streaming · one shared clock · anyone can pause for everyone"
-                  : `${o.release === "binge" ? (e.aired || !e.airAt ? "It's streaming" : `It drops ${airTime(Date.parse(e.airAt))}`) : `Episode ${e.number} has aired`} · one shared start · anyone can pause for everyone`
-              }
-              data-how="start"
-              onClick={() => setHow("start")}
-            />
           </div>
           {how === "start" && (
-            <>
-              <span className={label}>Day</span>
-              <div className={ROW} data-plan-days>
+            <div className="nd-unfold">
+              <div className={`${ROW} mt-2.5`} data-plan-days role="group" aria-label="Which day">
                 {days.map((d, i) => (
                   <Chip
                     key={d}
@@ -401,12 +356,12 @@ function PlanForm({ o, episode: asked }: { o: PlanOptions; episode: number | nul
                       setOwnDay(null);
                       setAskDay(false);
                     }}
-                    className="flex-none whitespace-nowrap disabled:opacity-40"
+                    className="h-11 flex-none whitespace-nowrap disabled:opacity-40"
                   >
                     {dayWord(d, now)}
                   </Chip>
                 ))}
-                <Chip on={ownDay != null || askDay} data-plan-day="own" onClick={() => setAskDay(true)} className="flex-none whitespace-nowrap">
+                <Chip on={ownDay != null || askDay} data-plan-day="own" onClick={() => setAskDay(true)} className="h-11 flex-none whitespace-nowrap">
                   {ownDay != null ? dayWord(ownDay, now) : "Another day"}
                 </Chip>
               </div>
@@ -428,8 +383,7 @@ function PlanForm({ o, episode: asked }: { o: PlanOptions; episode: number | nul
                   className="mt-2 h-11 w-full rounded-[3px] border border-input bg-background px-3 text-base outline-0 focus:border-chyron-line"
                 />
               )}
-              <span className={label}>Start at</span>
-              <div className={ROW} data-plan-times>
+              <div className={`${ROW} mt-2`} data-plan-times role="group" aria-label="What time">
                 {TIMES.map((tm, i) => (
                   <Chip
                     key={i}
@@ -441,12 +395,12 @@ function PlanForm({ o, episode: asked }: { o: PlanOptions; episode: number | nul
                       setOwnTime(null);
                       setAskTime(false);
                     }}
-                    className="flex-none whitespace-nowrap disabled:opacity-40"
+                    className="h-11 flex-none whitespace-nowrap disabled:opacity-40"
                   >
                     {timeLabel(tm)}
                   </Chip>
                 ))}
-                <Chip on={ownTime != null || askTime} data-plan-time="own" onClick={() => setAskTime(true)} className="flex-none whitespace-nowrap">
+                <Chip on={ownTime != null || askTime} data-plan-time="own" onClick={() => setAskTime(true)} className="h-11 flex-none whitespace-nowrap">
                   {ownTime ? clockWords(ownTime) : "Another time"}
                 </Chip>
               </div>
@@ -471,94 +425,98 @@ function PlanForm({ o, episode: asked }: { o: PlanOptions; episode: number | nul
                   {time && momentOf(day, time) > latest ? "Plan it within two months" : `Pick a time still to come${out > now ? `, once Episode ${e.number} is out` : ""}`}
                 </p>
               )}
-            </>
+            </div>
           )}
-          <span className={label}>Invite</span>
-          <div className="flex flex-wrap gap-1.5" data-plan-people>
-            {o.people.map((p) => (
-              <Chip
-                key={p.userId}
-                on={invited.has(p.userId)}
-                data-plan-person={p.name}
-                onClick={() => {
-                  const next = new Set(invited);
-                  if (next.has(p.userId)) next.delete(p.userId);
-                  else next.add(p.userId);
-                  setPicked(next);
-                }}
-              >
-                {p.name}
-                {!p.watches && <span className="font-normal opacity-75">&nbsp;· new to it</span>}
-              </Chip>
-            ))}
+
+          <div className={`mt-4 grid gap-1.5 ${o.people.some((p) => p.name.length > 9) ? "grid-cols-4" : "grid-cols-5"}`} data-plan-people role="group" aria-label="Who to ask">
+            {o.people.map((p) => {
+              const on = invited.has(p.userId);
+              return (
+                <button
+                  key={p.userId}
+                  type="button"
+                  aria-pressed={on}
+                  aria-label={`${p.name}${p.watches ? "" : ", new to it"}: ${on ? "asked" : "not asked"}`}
+                  data-plan-person={p.name}
+                  onClick={() => {
+                    const next = new Set(invited);
+                    if (next.has(p.userId)) next.delete(p.userId);
+                    else next.add(p.userId);
+                    setPicked(next);
+                  }}
+                  className={`nd-press flex min-w-0 flex-col items-center rounded-[3px] px-1 pb-1.5 pt-2.5 transition-colors ${on ? "chosen" : "text-muted-foreground"}`}
+                >
+                  <span className={`transition-opacity ${on ? "" : "opacity-35"}`}>
+                    <Avatar id={p.userId} name={p.name} size={44} />
+                  </span>
+                  <span className="mt-1 w-full text-center font-semibold leading-tight">
+                    <FitName px={12}>{p.name}</FitName>
+                  </span>
+                  {!p.watches && <small className="text-badge font-normal leading-tight text-muted-foreground">new to it</small>}
+                </button>
+              );
+            })}
           </div>
-          <p className="mt-3 text-detail leading-snug text-muted-foreground">Can&rsquo;t make it? They can watch along later. Everyone&rsquo;s reactions wait for them.</p>
-          <Btn tone="must" wide className="mt-3" data-plan-send disabled={busy || !invited.size || at == null} onClick={send}>
-            Send invites
-          </Btn>
+
+          {/* What lands on their phone and in their bell, as it will read: drawn as the bell draws it. */}
+          {ask && (
+            <div className="mt-4" data-plan-ask>
+              <p className="type-small mb-1.5 text-muted-foreground">What they&rsquo;ll get</p>
+              <div className="rounded-[4px] bg-background/55 px-3">
+                <NoteLook
+                  mark={<Avatar id={me} name={home?.user.name ?? "You"} size={40} />}
+                  title={ask.title}
+                  line={ask.body}
+                />
+              </div>
+            </div>
+          )}
+          <div className="sticky -bottom-[22px] -mx-4 -mb-[22px] bg-card px-4 pb-[22px] pt-4">
+            <Btn tone="must" wide data-plan-send disabled={!invited.size || at == null} action={send}>
+              {!going.length ? "Pick somebody to ask" : going.length < 3 ? `Ask ${going.map((p) => p.name).join(" and ")}` : going.length === o.people.length ? `Ask all ${going.length}` : `Ask ${going.length} of them`}
+            </Btn>
+          </div>
         </>
       )}
     </>
   );
 }
 
-function HowCard({ on, dot, title, line, onClick, ...data }: { on: boolean; dot: string; title: string; line: string; onClick: () => void; "data-how": PlanHow }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={on}
-      onClick={onClick}
-      {...data}
-      className={`flex w-full items-start gap-3 rounded-[4px] p-3 text-left ${on ? "bg-plate text-plate-foreground outline-[3px] -outline-offset-[3px] outline-chyron-line" : "bg-secondary/60"}`}
-    >
-      <i className="mt-[5px] size-3 flex-none rounded-full" style={{ background: dot }} aria-hidden />
-      <span className="min-w-0 flex-1">
-        <b className="block text-body">{title}</b>
-        <small className={`block text-detail leading-snug ${on ? "text-plate-muted" : "text-muted-foreground"}`}>{line}</small>
-      </span>
-    </button>
-  );
-}
-
 // ---------- one planned night ----------
 
-const ANSWER_WORD = { in: "In", invited: "Invited", out: "Can't make it" } as const;
+const ANSWER_WORD = { in: "In", invited: "Asked", out: "Can\u2019t make it" } as const;
 
 function PlanSheet({ planId, onOpenChange }: { planId: string | null; onOpenChange: (o: boolean) => void }) {
   const home = useHome().data;
   const setPlans = useSetPlans();
   const openTogether = useOpenTogether();
   const pathname = usePathname();
-  const [busy, setBusy] = useState(false);
   const [shownId] = useState(planId);
   const id = planId ?? shownId;
   const p = (home?.plans ?? []).find((x) => x.id === id) ?? null;
   const me = home?.user.id ?? "";
 
   const run = async (what: () => Promise<{ plans: WatchPlan[] }>, said: string, undo?: () => Promise<{ plans: WatchPlan[] }>) => {
-    setBusy(true);
-    try {
-      setPlans((await what()).plans);
-      toast(said, undo ? { undo: () => void undo().then((r) => setPlans(r.plans)).catch((e) => toast.quiet((e as Error).message)) } : {});
-    } catch (e) {
-      toast.quiet((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
+    setPlans((await what()).plans);
+    toast(said, undo ? { undo: () => void undo().then((r) => setPlans(r.plans)).catch((e) => toast.quiet((e as Error).message)) } : {});
   };
 
   const at = p ? Date.parse(p.startsAt) : 0;
   const now = useNow(false);
+  const live = p?.how === "live";
   // Past six people the buttons stay at the sheet's foot (l7-p18-twelve-shape.md T15: twelve rows stood over the way in).
   const footed = !!p && p.people.length > 6;
   const acts = p && (
-    <div className={`${footed ? "" : "mt-3 "}flex flex-col gap-2.5`}>
+    <div className={`${footed ? "" : "mt-4 "}flex flex-col gap-2.5`}>
       {(p.you === "host" || p.you === "in") && !nightDue(p, now) ? (
         // Before it opens the button led to a start screen that couldn't start (the check): what's true instead.
-        <p data-plan-waits className="type-row py-2 text-center">You&rsquo;re in · it opens {airTime(at - (p.how === "live" ? 0 : START_EARLY_MS))}</p>
+        <p data-plan-waits className="flex items-center justify-center gap-1.5 py-2 text-row font-semibold">
+          <Check className="size-[18px] text-good" strokeWidth={3} aria-hidden />
+          You&rsquo;re in. It opens {comingTime(at - (live ? 0 : START_EARLY_MS), now)}
+        </p>
       ) : p.you === "host" || p.you === "in" ? (
         <Btn
-          tone="ink"
+          tone="must"
           wide
           data-plan-watch
           onClick={() => {
@@ -570,70 +528,70 @@ function PlanSheet({ planId, onOpenChange }: { planId: string | null; onOpenChan
           Open the watch along
         </Btn>
       ) : (
-        <Btn tone="ink" wide data-plan-yes disabled={busy} onClick={() => run(() => plansApi.answer(p.id, "in"), `You're in · ${p.label} Episode ${p.episode}`)}>
-          <Check className="size-5" aria-hidden />
+        <Btn tone="must" wide data-plan-yes action={() => run(() => plansApi.answer(p.id, "in"), `You\u2019re in · ${p.label} Episode ${p.episode}`)}>
           I&rsquo;m in
         </Btn>
+      )}
+      {!pathname.startsWith(`/show/${p.seasonId}/`) && (
+        <NavLink href={paths.show(p.seasonId)} className="nd-press grid h-[52px] place-items-center rounded-[3px] text-row font-bold outline-1 -outline-offset-1 outline-input">
+          Open {p.label}
+        </NavLink>
       )}
       {p.you === "host" ? (
         <Btn
           wide
           data-plan-cancel
-          disabled={busy}
-          onClick={() =>
-            run(
+          className="text-live"
+          action={async () => {
+            await run(
               () => plansApi.cancel(p.id, true),
               `Watch along called off · ${p.label} Episode ${p.episode}`,
               () => plansApi.cancel(p.id, false)
-            ).then(close)
-          }
+            );
+            close();
+          }}
         >
           Call it off
         </Btn>
       ) : p.you !== "out" ? (
-        <Btn wide data-plan-no disabled={busy} onClick={() => run(() => plansApi.answer(p.id, "out"), "Got it · they'll watch along without you")}>
+        <Btn wide data-plan-no action={() => run(() => plansApi.answer(p.id, "out"), "Got it. They\u2019ll watch along without you")}>
           Can&rsquo;t make it
         </Btn>
       ) : null}
-      {!pathname.startsWith(`/show/${p.seasonId}/`) && (
-        <NavLink href={paths.show(p.seasonId)} className="grid h-11 place-items-center text-sm font-semibold text-muted-foreground underline-offset-2 hover:underline">
-          Open the show
-        </NavLink>
-      )}
     </div>
   );
   return (
-    <Sheet open={!!planId} onOpenChange={onOpenChange} title="Watch along" subtitle={p ? `${p.label} · Episode ${p.episode}` : undefined} foot={footed ? acts : undefined}>
+    <Sheet
+      open={!!planId}
+      onOpenChange={onOpenChange}
+      title="Watch along"
+      subtitle={p ? `${p.label} · Episode ${p.episode}` : undefined}
+      cover={p ? <ShowArt seasonId={`plan-${p.seasonId}`} artUrl={p.artUrl} name={p.name} bare className="size-full" /> : undefined}
+      foot={footed ? acts : undefined}
+    >
       {!p ? (
-        <p className="pb-4 text-row text-muted-foreground">This watch along was called off or is over.</p>
+        <p className="pb-4 text-row text-muted-foreground">This one was called off, or it&rsquo;s over.</p>
       ) : (
         <div data-plan-detail={p.id} data-plan-you={p.you ?? "none"} className="flex flex-col pb-2">
-          <div className="relative isolate mb-3 flex h-[150px] flex-col items-start justify-end gap-1 overflow-hidden rounded-[4px] p-3.5 text-white">
-            <ShowArt seasonId={`plan-${p.seasonId}`} artUrl={p.artUrl} name={p.name} className="absolute inset-0 -z-[2] size-full" />
-            <span aria-hidden className="absolute inset-0 -z-[1] bg-[linear-gradient(180deg,rgba(16,14,21,.1),rgba(16,14,21,.88))]" />
-            <span className="type-kicker bg-good py-[3px] pl-2 pr-4 text-good-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_8px)_100%,0_100%)]">
-              {howWords(p.how)}
-            </span>
-            <b className="type-caption text-[30px] leading-none">{airTime(at)}</b>
-            <small className="text-detail opacity-90">
-              {p.name} · Episode {p.episode} · {calm(at)}
-            </small>
-          </div>
+          <p className="type-caption italic text-headline-card leading-[.95]">{comingTime(at, now)}</p>
+          <p className="type-sub mt-1.5 text-muted-foreground">
+            {planHow(live)}, {calm(at, now)}
+          </p>
           {p.people.length > 3 && (
-            <p data-plan-count className="type-row pb-2">
+            <p data-plan-count className="type-row pt-4">
               {p.people.filter((x) => x.answer === "in" || x.userId === p.host.userId).length} of {p.people.length} are in
             </p>
           )}
-          <div data-plan-people-list>
+          <div data-plan-people-list className="mt-2">
             {p.people.map((x) => (
-              <div key={x.userId} data-plan-row={x.name} data-answer={x.answer} className="flex min-h-[52px] items-center gap-3 border-t border-border py-1.5 first:border-t-0">
-                <Avatar id={x.userId} name={x.name} size={30} />
-                <b className="min-w-0 flex-1 truncate text-row font-semibold">
-                  {x.name}
-                  {x.userId === me && <span className="font-normal text-muted-foreground"> · you</span>}
-                </b>
-                <small className={`text-detail font-semibold ${x.answer === "in" ? "text-good" : "text-muted-foreground"}`}>
-                  {x.userId === p.host.userId ? "Planned it" : ANSWER_WORD[x.answer]}
+              <div key={x.userId} data-plan-row={x.name} data-answer={x.answer} className="flex min-h-[54px] items-center gap-3 border-t border-border py-1.5 first:border-t-0">
+                <span className={`rounded-[3px] ${x.userId === me ? "outline-2 outline-offset-1 outline-foreground" : ""}`}>
+                  <Avatar id={x.userId} name={x.name} size={36} />
+                </span>
+                <b className="type-row min-w-0 flex-1 truncate">{x.userId === me ? "You" : x.name}</b>
+                <small className={`flex items-center gap-1 text-body-small font-semibold ${x.answer === "in" ? "text-good" : "text-muted-foreground"}`}>
+                  {x.answer === "in" && <Check className="size-4" strokeWidth={3} aria-hidden />}
+                  {x.userId === p.host.userId ? (x.userId === me ? "Your idea" : "Their idea") : ANSWER_WORD[x.answer]}
                 </small>
               </div>
             ))}

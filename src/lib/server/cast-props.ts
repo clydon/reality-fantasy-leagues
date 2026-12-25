@@ -5,6 +5,7 @@ import { castProperties, mainProperty, propertyPlural, withGender, type Rulebook
 import type { CastBio } from "@/lib/game/formats/cast-prompt";
 import type { RulebookBlocks } from "@/lib/game/formats/rulebook-schema";
 import { groupsOverOf, type GroupsOver } from "@/lib/game/one-group";
+import { publicMediaSrc } from "@/lib/game/selectors";
 import { pool } from "./db";
 import { once } from "./request-once";
 
@@ -15,14 +16,27 @@ export async function seasonCastProperties(seasonId: string, db: Db = pool): Pro
   return (await seasonCastRules(seasonId, db)).properties;
 }
 
-/** What a season's rulebook says of its people: their properties, and the phases that end their groups (one-group.ts: the merge). */
-async function seasonCastRules(seasonId: string, db: Db): Promise<{ properties: RulebookCastProperty[]; over: GroupsOver[] }> {
+/** The same, whether its people play in teams of two, and what the show calls the one who's with each of them (a dancer's "pro"): what a cast is
+ *  asked for and read against. */
+export async function seasonCastAsked(seasonId: string, db: Db = pool): Promise<{ properties: RulebookCastProperty[]; pairs: boolean; partner: string | null }> {
+  const { properties, pairs, partner } = await seasonCastRules(seasonId, db);
+  return { properties, pairs, partner };
+}
+
+/** What a rulebook's cast calls the one who's with each of them (cast.partner), or null. */
+const partnerWord = (cast: unknown): string | null => {
+  const word = (cast as { partner?: { singular?: unknown } } | null | undefined)?.partner?.singular;
+  return typeof word === "string" && word.trim() ? word.trim() : null;
+};
+/** What a season's rulebook says of its people: their properties, whether they're teams of two, who's with each, and the phases that end their
+ *  groups (one-group.ts: the merge). */
+async function seasonCastRules(seasonId: string, db: Db): Promise<{ properties: RulebookCastProperty[]; pairs: boolean; partner: string | null; over: GroupsOver[] }> {
   const { rows } = await db.query(
     "SELECT blocks->'cast' AS cast, blocks->'season' AS season, phase_starts FROM rulebooks WHERE owner_kind = 'season' AND season_id = $1 AND status <> 'archived' ORDER BY updated_at DESC LIMIT 1",
     [seasonId]
   );
   const r = rows[0] as { cast: unknown; season: RulebookBlocks["season"] | null; phase_starts: Record<string, number> | null } | undefined;
-  return { properties: withGender(castProperties({ cast: r?.cast ?? null } as never)), over: r?.season ? groupsOverOf({ season: r.season }, r.phase_starts) : [] };
+  return { properties: withGender(castProperties({ cast: r?.cast ?? null } as never)), pairs: (r?.cast as { unit?: unknown } | null | undefined)?.unit === "pairs", partner: partnerWord(r?.cast), over: r?.season ? groupsOverOf({ season: r.season }, r.phase_starts) : [] };
 }
 
 /** What a page needs to show a season's properties: each one's key, its names, its values, and which is shown under a name. */
@@ -184,5 +198,11 @@ export function bioOf(v: unknown): CastBio | null {
   const out: CastBio = {};
   for (const k of ["hometown", "residence", "occupation", "line", "source"] as const) if (typeof b[k] === "string" && (b[k] as string).trim()) out[k] = (b[k] as string).trim();
   if (Number.isInteger(b.age)) out.age = b.age as number;
+  // A team of two (season_cast.bio.two): each of them by name, with a face where there's one.
+  const two = Array.isArray(b.two) ? (b.two as { name?: unknown; photo?: unknown }[]).filter((x) => typeof x?.name === "string" && x.name.trim()).map((x) => ({ name: (x.name as string).trim(), photo: typeof x.photo === "string" ? publicMediaSrc(x.photo) : null })) : [];
+  if (two.length === 2) out.two = two;
+  // Whoever is with them (season_cast.bio.partner: a dancer's pro).
+  const p = b.partner as { name?: unknown; photo?: unknown } | null | undefined;
+  if (typeof p?.name === "string" && p.name.trim()) out.partner = { name: p.name.trim(), photo: typeof p.photo === "string" ? publicMediaSrc(p.photo) : null };
   return Object.keys(out).some((k) => k !== "source") ? out : null;
 }

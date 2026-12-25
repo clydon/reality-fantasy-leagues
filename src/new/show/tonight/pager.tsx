@@ -9,12 +9,14 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, Crown } from "lucide-react";
 import type { EpisodeRow } from "@/lib/server/season-episodes";
-import { m } from "@/components/motion";
+import { endsOf, finishedAs, wasA, whoWon } from "@/lib/game/finished";
+import { m } from "@/new/ui/motion";
 import { aired, first, names, nth, type Lab } from "./data";
 import { Photo, Tag } from "./parts";
 import { EASE, STEP, T, useLook } from "./motion";
 import { mentionOrder, useEpisodeFocus } from "./strip";
 import { writeUpOf } from "./words";
+import { alike, Crowd } from "../crowd";
 import { NavLink } from "../../nav";
 
 const DEPTH = `
@@ -30,15 +32,31 @@ const DEPTH = `
 }`;
 
 type Out = NonNullable<EpisodeRow["out"]>[number];
-const kind = (c: Out): "won" | "final" | "out" => (c.place === 1 ? "won" : !c.knocked || /final tribal|jury|runner/i.test(c.method ?? "") ? "final" : "out");
+/** How they left, by the show's own rules (lib/game/finished.ts): never by a place, or a way out's words. */
+const kind = (c: Out) => finishedAs(c) ?? ("out" as const);
+/** What the row under their name says: how they left and where they finished, with what they were, on a show with secret roles, first; and whoever
+ *  was with them (a dancer's pro). */
+const saidOf = (c: Out, lab: Lab) => {
+  const [k, place] = [kind(c), c.place ? nth(c.place) : null];
+  const was = wasA(c.role ?? lab.was[c.name], c.method);
+  const how = k === "won" ? "won the season" : k === "final" ? [place, "finalist"].filter(Boolean).join(" · ") : [c.method, place].filter(Boolean).join(" · ");
+  const said = [was, lab.mate[c.name] ? `with ${lab.mate[c.name]}` : null, how].filter((x): x is string => !!x);
+  return said.map((x, i) => (i ? x : x.charAt(0).toUpperCase() + x.slice(1))).join(" · ");
+};
 
 /** The card's caps headline: who left, in first names, else the episode's title, else its number. Short, never a whole sentence. */
 export function capsHeadline(e: EpisodeRow, lab: Lab): string {
   const short = (c: { name: string }) => lab.short[c.name] ?? first(c.name);
   const outs = e.out ?? [];
-  const won = outs.filter((c) => kind(c) === "won");
-  if (won.length) return won.length === 1 ? `${short(won[0])} wins` : won.length === 2 ? `${short(won[0])} and ${short(won[1])} win` : `${won.length} winners`;
+  const won = whoWon(outs);
+  if (won.length) return won.length === 1 ? `${short(won[0])} ${/\s(?:&|and)\s/.test(short(won[0])) ? "win" : "wins"}` : won.length === 2 ? `${short(won[0])} and ${short(won[1])} win` : `${won.length} winners`;
   const gone = mentionOrder(outs.filter((c) => kind(c) === "out"), e);
+  // Somebody back in the game is the rarer news, so it leads: "Ada back, Cal out" (docs/PLAN-returns.md).
+  const back = e.back ?? [];
+  if (back.length) {
+    const said = (list: { name: string }[], word: string) => (list.length > 2 ? `${list.length} ${word}` : `${list.map(short).join(" and ")} ${word}`);
+    return [said(back, "back"), gone.length ? said(gone, "out") : null].filter(Boolean).join(", ");
+  }
   if (gone.length === 1) return `${short(gone[0])} out`;
   if (gone.length === 2) return `${short(gone[0])} and ${short(gone[1])} out`;
   if (gone.length > 2) return `${gone.length} out`;
@@ -175,8 +193,10 @@ function Card({ e, lab, open, arrive, ask, recap }: { e: EpisodeRow; lab: Lab; o
   const [box, setBox] = useState(false);
   const short = (n: string) => lab.short[n] ?? first(n);
   const title = lab.titles[e.number] ?? null;
-  // Who left, by place, best first: the finale reads winner, 2nd, 3rd, then 4th and 5th (never 5th before 4th).
-  const outs = (e.out ?? []).slice().sort((a, b) => (a.place ?? 99) - (b.place ?? 99));
+  // Who left, by place, best first: the finale reads winner, 2nd, 3rd, then 4th and 5th (never 5th before 4th). Whoever was there when a season
+  // nobody wins ended didn't leave: they're said together, under anyone who did.
+  const ends = endsOf(e.out ?? []);
+  const outs = (e.out ?? []).filter((c) => kind(c) !== "end").sort((a, b) => (a.place ?? 99) - (b.place ?? 99));
   const highs = (e.happened ?? []).filter((h) => h.winners.length);
   const moments = lab.moments[e.number] ?? [];
   const caps = capsHeadline(e, lab);
@@ -199,10 +219,39 @@ function Card({ e, lab, open, arrive, ask, recap }: { e: EpisodeRow; lab: Lab; o
       ) : (
         !e.summary && ask && <div className="mt-2.5">{ask(e.number)}</div>
       )}
+      {/* A stage of the season that began with it, by its own name, before who left: a pair goes home together because of it. */}
+      {lab.began[e.number] && (
+        <div data-stage-began={lab.began[e.number].name} className="mt-3 border-t border-border pt-3">
+          <b className="type-row block">{lab.began[e.number].name}</b>
+          <small className="type-small block text-muted-foreground">{lab.began[e.number].about}</small>
+        </div>
+      )}
       {/* Who left; nobody, only where the results say so (an episode with none yet says nothing) and people usually do (never Below Deck). */}
-      {(outs.length > 0 || (e.out && lab.leaves)) && (
+      {(e.back?.length ?? 0) > 0 && (
+        <ul data-card-back className={`mt-3 flex flex-col gap-2 border-t border-border pt-3 ${outs.length ? "-mb-1" : ""}`}>
+          {e.back!.map((c) => (
+            <li key={c.id}>
+              <button type="button" onClick={() => open(c.name)} className="nd-press flex min-h-11 w-full items-center gap-2.5 text-left">
+                <Photo c={c} size={40} />
+                <span className="min-w-0 flex-1">
+                  <b className="block type-row">{c.name}</b>
+                  <small className="block type-small text-muted-foreground">{c.left === e.number ? "Left and came back the same night" : `Out since Ep ${c.left}`}</small>
+                </span>
+                <Tag tone="good">Back</Tag>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {(outs.length > 0 || ends.length > 0 || (e.out && lab.leaves && !e.back?.length)) && (
       <div className="mt-3 border-t border-border pt-3">
-        {outs.length ? (
+        {outs.length > 8 ? (
+          <>
+            {/* A night dozens go (Beast Games): their names, and how, said once where it's the same for all of them. */}
+            {alike(outs) && <p className="type-small text-muted-foreground">{alike(outs)}</p>}
+            <Crowd people={outs} first={12} onOpen={(c) => open(c.name)} line={(c) => (alike(outs) ? null : (c.method ?? null))} label={`All ${outs.length}`} />
+          </>
+        ) : outs.length ? (
           <ul className="flex flex-col gap-2">
             {outs.map((c) => {
               const k = kind(c);
@@ -212,7 +261,7 @@ function Card({ e, lab, open, arrive, ask, recap }: { e: EpisodeRow; lab: Lab; o
                     <Photo c={c} size={40} gone={k === "out"} />
                     <span className="min-w-0 flex-1">
                       <b className="block type-row">{c.name}</b>
-                      <small className="block type-small text-muted-foreground">{k === "won" ? "Won the season" : k === "final" ? `${c.place ? nth(c.place) : ""} · finalist` : [c.method, c.place ? nth(c.place) : null].filter(Boolean).join(" · ")}</small>
+                      <small className="block type-small text-muted-foreground">{saidOf(c, lab)}</small>
                     </span>
                     {k === "won" ? <Crown className="size-5 text-good" aria-label="Winner" /> : k === "final" ? <Tag tone="quiet">Finalist</Tag> : <Tag tone="live">Out</Tag>}
                   </button>
@@ -221,8 +270,20 @@ function Card({ e, lab, open, arrive, ask, recap }: { e: EpisodeRow; lab: Lab; o
             })}
           </ul>
         ) : (
-          <p className="type-row text-muted-foreground">Nobody left this episode</p>
+          !ends.length && <p className="type-row text-muted-foreground">Nobody left this episode</p>
         )}
+        {ends.map((x, i) => (
+          <div key={x.how} data-ends={x.how} className={outs.length || i ? "mt-3" : ""}>
+            <p className="type-row">{x.said}</p>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {x.people.map((c) => (
+                <button key={c.id} type="button" aria-label={c.name} onClick={() => open(c.name)} className="nd-press">
+                  <Photo c={c} size={44} />
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
       </div>
       )}
       {(highs.length > 0 || moments.length > 0) && (

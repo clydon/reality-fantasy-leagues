@@ -15,7 +15,7 @@
 //   - Episodes: nothing due on it (Tonight's tab counts your moves), open on where you are; the next episode's page has who's set,
 //     a box on its strip opens an episode (who went home, your games), and turning to one is no step of Back's;
 //   - Games: a card per game with your real place and your move, its standings one tap open, a row opens that person's sheet, the How it
-//     works row opens the page (the season's view model, real faces), whose jump bar scrolls to What scores;
+//     works row opens the page (the season's view model, real faces), whose jump bar scrolls to Scoring;
 //   - the hub's Up next: who's set, real;
 //   - the guard: sam, behind on results (seen 3 of 5), gets no standings, exits or cast changes past Episode 3 from
 //     /games or How it works, and their pick waits on revealing Episode 4 (its button is the reveal: check-new-reveal.js);
@@ -23,8 +23,7 @@
 //     head sorts the rows, which glide to their new places;
 //   - Chat: the messages and the composer, no dock;
 //   - a show alex doesn't play (the fixture's Traitors): Play it in place of the tables, no dock;
-//   - every show.* entry of the Preview registry (src/new/preview.ts) renders somewhere, a Preview tap says Coming
-//     soon, nothing is wider than the screen, and no page errors.
+//   - nothing is wider than the screen, and no page errors.
 // Screenshots of each tab (a screen at a time down the page), each sheet and page go to <outDir>.
 //
 //   npm run dev                                                  (in another terminal)
@@ -38,8 +37,7 @@ const path = require("path");
 const { Pool } = require("pg");
 const { open } = require("./browser");
 const fixture = require("./new-fixture");
-const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src") } });
-const { PREVIEWS } = jiti("../../src/new/preview.ts");
+const Show = require("./show-tab");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-new-show runs against a local database only");
@@ -49,8 +47,6 @@ const out = args.find((a) => !a.startsWith("--"));
 if (!out) throw new Error("usage: check-new-show.js <outDir> [--width=390] [--keep]");
 const width = Number((args.find((a) => a.startsWith("--width=")) || "--width=390").slice(8));
 // Pages pushed over the show used to have placeholders of their own; the drafts are real since step 7 (check-new-draft.js).
-// Previews that only show where this fixture has nothing (none since step 13 part 3 made a planned night's Open real).
-const ELSEWHERE = [];
 const REQUIRED = ["lineup", "pickup", "pick", "draftTurn", "blindDraft"];
 const BET = "Will an idol be played?";
 
@@ -68,7 +64,6 @@ function check(ok, what, detail = "") {
     const fx = await fixture.up(pool);
     const sid = fx.seasonId;
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/survivor.jpg' WHERE slug = 'zt-nd-survivor'`);
-    await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new'), ($2, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [fx.users.alex, fx.users.sam]);
     const stateOf = async (leagueId) => (await pool.query("SELECT state FROM leagues WHERE id = $1", [leagueId])).rows[0].state;
 
     const b = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width, height: 844 });
@@ -96,8 +91,6 @@ function check(ok, what, detail = "") {
     });
     await page.context().addInitScript(hideBadge);
 
-    const seen = new Set();
-    const collect = async (p = page) => (await p.$$eval("[data-preview]", (els) => els.map((e) => e.dataset.preview))).forEach((id) => seen.add(id));
     const fits = async (where) => {
       const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       check(wide <= 0, `${where}: nothing wider than the screen`, `${wide}px over`);
@@ -146,9 +139,6 @@ function check(ok, what, detail = "") {
       await page.request.put(`${BASE}/api/leagues/${lineupGame.leagueId}/episodes/${lineupGame.lineup.epId}/lineups/${lineupGame.playerId}?quiet`, { data: { castawayIds: [] } })
     );
     check(cleared.status === 200 && cleared.body && cleared.body.ok === true && !("castaways" in cleared.body), "a write asked ?quiet answers { ok }, not the league's state", JSON.stringify(cleared).slice(0, 120));
-    const proposed = await page.request.post(`${BASE}/api/leagues/${outlastGame.leagueId}/episodes/upcoming/bets`, { data: { label: BET, points: 2 } });
-    // Side bets went with the redesign's release (the user, 2026-12-21).
-    check(proposed.status() === 410, "no new side bet on the next episode", `${proposed.status()}`);
 
     // What the server says now: the moves due in this couch's games here, and the next episode.
     home = await (await page.request.get(`${BASE}/api/me/home`)).json();
@@ -181,7 +171,6 @@ function check(ok, what, detail = "") {
       const strip = page.locator("[data-strip=due]");
       check((await strip.count()) === 1 && (await strip.innerText()).includes(`${required.length - 1} more move`), `one strip for every required move due here (${required.length}: ${required.map((m) => m.kind).join(", ")})`, await strip.innerText().catch(() => "none"));
       check((await page.locator(".nd-dock").count()) === 0, "no dock on Tonight before airtime");
-      await collect();
       await fits("Tonight");
       await shoot("tonight");
 
@@ -320,7 +309,6 @@ function check(ok, what, detail = "") {
       check((await page.locator("nav[aria-label=Show] a", { hasText: /^Tonight/i }).locator("[data-tab-badge]").count()) === (due ? 1 : 0), `Tonight's tab counts what's due instead (${due})`);
       await page.locator('[data-record="5"]').waitFor({ timeout: 20_000 });
       check((await page.locator("[data-season-strip] [aria-current]").getAttribute("data-strip-ep")) === "5", "it opens on where you are: Ep 5");
-      await collect();
       await fits("Episodes");
       await shoot("episodes");
       await page.locator(`[data-strip-ep="${up.number}"]`).click();
@@ -332,30 +320,28 @@ function check(ok, what, detail = "") {
       await page.locator('[data-record="4"]').waitFor({ timeout: 10_000 });
       check((await page.locator('[data-moment*="4:out:"]').count()) > 0 && (await page.locator("[data-foot-games]").count()) === 1, "a box on the strip opens its episode (real: who went home, your games)");
       check(!page.url().includes("page="), "turning to an episode is no step of Back's");
-      await collect();
       await shoot("episode-4");
     });
 
     // ---- Games ----
     await part("Games", async () => {
       await tabTo("Games");
-      // No dock on Games (2026-10-31): each game's card under its name says your move (your-move.ts).
+      // What's due is over it (strip.tsx), then all of us (us/tab.tsx): a line a person, and everybody's faces under each game.
       check((await page.locator(".nd-dock").count()) === 0, "no dock on Games");
-      check((await page.locator("[data-game-card] [data-card-move-row]").count()) >= 2, "your move on its game's card", `${await page.locator("[data-game-card] [data-card-move-row]").count()}`);
-      check((await page.locator("[data-game-card]").count()) === 3 && (await page.locator("[data-game-card] [data-place-chip]").count()) === 3, "a card per game, with your real place");
-      // A card's night, one tap open, has everyone.
-      const lineupCard = page.locator(`[data-game-card="${lineupGame.leagueId}"]`);
-      await lineupCard.locator("[data-board-toggle]").click();
-      check((await lineupCard.locator("[data-board-standing]").count()) === 4, "four people in its standings", `${await lineupCard.locator("[data-board-standing]").count()}`);
-      await collect();
+      check((await page.locator("[data-doing-row]").count()) === 4, "How we're doing: a line for each of the four", `${await page.locator("[data-doing-row]").count()}`);
+      const places = await page.locator("[data-doing-row][data-you] [data-doing-cell]").evaluateAll((xs) => xs.map((x) => x.getAttribute("aria-label")));
+      check(places.length === 3 && places.every((x) => /: (\d+(st|nd|rd|th)|Level|Out|none)\b/.test(x)), "your place in each of the three games", places.join(" | "));
+      const line = Show.game(page, lineupGame.leagueId);
+      check((await line.locator("[data-our-line]").count()) === 4, "everybody's people under the lineup's name", `${await line.locator("[data-our-line]").count()}`);
       await fits("Games");
       await shoot("games");
-      await lineupCard.locator('[data-board-standing="riley"]').click();
-      await dialog().getByText(/riley/i).first().waitFor();
-      await page.waitForTimeout(500);
-      check(true, "a standings row opens that person's sheet");
-      await page.screenshot({ path: path.join(out, "player-sheet.png") });
-      await closeSheet();
+      await page.locator("[data-doing-open]").filter({ hasText: /riley/i }).click();
+      await page.locator("[data-pair]").waitFor();
+      await page.waitForTimeout(700);
+      check(/Ahead in|points|Level/.test(await page.locator("[data-pair]").innerText()), "a tap on somebody is the two of you, game by game");
+      await page.screenshot({ path: path.join(out, "you-and-riley.png") });
+      await page.goBack();
+      await page.waitForTimeout(700);
     });
 
     await part("a game's rules", async () => {
@@ -375,13 +361,11 @@ function check(ok, what, detail = "") {
       const howPage = page.locator("[role=dialog][aria-hidden=false]");
       check(await howPage.getByText("Each episode", { exact: true }).first().isVisible(), "How it works draws the season's rulebook");
       check((await howPage.locator("[data-how] img").count()) >= 18, "Who's playing: the season's real faces");
-      await collect();
       await shoot("how-it-works", "[role=dialog][aria-hidden=false]");
       await howPage.locator("nav[aria-label='Jump to'] button").last().click();
       await page.waitForTimeout(900);
       const jumped = await page.evaluate(() => document.querySelector("[role=dialog][aria-hidden=false]").scrollTop);
       check(jumped > 400, "its jump bar scrolls the page", `${jumped}`);
-      await collect();
       await page.goBack();
       await page.waitForTimeout(600);
     });
@@ -427,8 +411,8 @@ function check(ok, what, detail = "") {
       // The moves that wait on it are said over his games, with when they're due.
       await s.page.goto(`${BASE}/show/${sid}/games`, { waitUntil: "networkidle" });
       await s.page.locator("[data-games-stakes]").waitFor({ timeout: 30_000 }).catch(() => {});
-      const samWait = ((await s.page.locator("[data-whats-on]").textContent().catch(() => "")) || "").replace(/\s+/g, " ");
-      check(/Your next moves open once you've seen Ep 4/.test(samWait) && /Choose any replacements by/.test(samWait), "sam's moves wait on seeing Episode 4, said over his games", samWait.slice(0, 300));
+      const samWait = ((await s.page.locator("[data-show-us]").textContent().catch(() => "")) || "").replace(/\s+/g, " ");
+      check(/Your next moves open once you.ve seen Ep 4/.test(samWait) && /Choose any replacements by/.test(samWait), "sam's moves wait on seeing Episode 4, said over his games", samWait.slice(0, 300));
       await s.page.screenshot({ path: path.join(out, "moves-reveal-first-games.png") });
       await s.close();
       closers.pop();
@@ -440,15 +424,14 @@ function check(ok, what, detail = "") {
       await page.locator("[data-tab=tonight]").waitFor();
       await tabTo("Cast");
       check((await page.locator("[data-cast]").count()) > 10, "Faces shows the cast");
-      await collect();
       await fits("Cast");
       await shoot("cast-faces");
       await page.locator("[data-cast]").first().click();
-      await page.locator("[data-person-page]").waitFor({ timeout: 20_000 });
+      await page.locator("[data-face-card]").waitFor({ timeout: 20_000 });
       await page.waitForTimeout(400);
       check(true, "a face opens their page");
       await page.screenshot({ path: path.join(out, "cast-person.png") });
-      await page.locator("[data-back]").click();
+      await page.goBack();
       await page.locator('[data-two-way="stats"]').click();
       await page.locator('[data-every-stat="home"]').waitFor({ timeout: 20_000 });
       check(true, "Stats switches in");
@@ -477,7 +460,6 @@ function check(ok, what, detail = "") {
       await tabTo("Chat");
       check(await page.getByPlaceholder(/Message the/).waitFor({ timeout: 20_000 }).then(() => true, () => false), "Chat has its composer");
       check((await page.locator(".nd-dock").count()) === 0, "no dock on Chat");
-      await collect();
       await fits("Chat");
       await shoot("chat");
     });
@@ -487,15 +469,14 @@ function check(ok, what, detail = "") {
       await page.goto(`${BASE}/show/${fx.traitorsSeasonId}/games`, { waitUntil: "networkidle" });
       await page.locator("[data-tab=games]").waitFor({ timeout: 30_000 });
       await page.waitForTimeout(600);
-      check((await page.locator('[data-games-none] ~ * [data-start-row="make"], [data-start-row="make"]').first().isVisible()) && (await page.locator("[data-games-none]").count()) === 1, "a show you don't play: no game yet, and the way to make one, in place of the cards");
-      check((await page.locator(".nd-dock").count()) === 0 && (await page.locator("[data-game-card]").count()) === 0, "no cards and no dock there");
-      await collect();
+      check((await page.locator("[data-nobody-plays]").count()) === 1 && (await page.locator("[data-start-a-game]").isVisible()), "a show nobody plays: that, who watches it, and Start a game, in place of the cards");
+      check((await page.locator(".nd-dock").count()) === 0 && (await page.locator("[data-doing-row]").count()) === 0, "no table and no dock there");
       await fits("Games, a show you don't play");
       await page.screenshot({ path: path.join(out, "games-not-playing.png") });
       // How it works for a show nobody here plays: the season's own rulebook.
       await page.getByRole("button", { name: /^How .* works/ }).click();
       await page.locator("[data-how] h2").first().waitFor({ timeout: 15_000 });
-      check(await page.locator("[role=dialog][aria-hidden=false]").getByText("What scores", { exact: true }).first().isVisible(), "How it works for a show nobody plays: the season's rulebook");
+      check(await page.locator("[role=dialog][aria-hidden=false]").getByText("Scoring", { exact: true }).first().isVisible(), "How it works for a show nobody plays: the season's rulebook");
       await page.goBack();
       await page.waitForTimeout(600);
       await page.goto(`${BASE}/show/${sid}/tonight`, { waitUntil: "networkidle" });
@@ -507,10 +488,7 @@ function check(ok, what, detail = "") {
       await page.locator("[data-show-options]").click();
       await dialog().getByText("How it works").waitFor();
       await page.waitForTimeout(400);
-      await collect();
       await closeSheet();
-      const missing = Object.keys(PREVIEWS).filter((id) => id.startsWith("show.") && !ELSEWHERE.includes(id) && !seen.has(id));
-      check(missing.length === 0, "every show.* Preview entry renders", missing.join(", "));
     });
 
     // ---- a move that slipped by: alex's Episode 5 pick taken out (last: it resets his streak), and the closed row comes back

@@ -84,7 +84,7 @@ export const MODULES: Record<ModuleId, ModuleDef> = {
   claims: { group: "yours", sizes: at(null, null, null, "waivers.tsx") },
   "point-why": { group: "yours", sizes: at(null, null, "game-sheets.tsx the person sheet", "league-page.tsx Castaways") },
   // The user's ask of 2026-12-19 ~11:30 PM: each player's points split into scored-for, neutral and against (lane 2 builds it).
-  "player-scoring": { group: "yours", sizes: at("league-page.tsx LineupEntry SplitLine", "people-look.tsx ScoreSpark", "cast-sheet.tsx GameSplit", "cast-sheet.tsx GameSplit") },
+  "player-scoring": { group: "yours", sizes: at("league-page.tsx LineupEntry SplitLine", "people-look.tsx ScoreSpark", "face/card.tsx Nights", "face/card.tsx Nights") },
   answers: { group: "answers", sizes: at("glance.ts nowOf", "board.tsx Rail", null, "league-page.tsx My answers") },
   "live-calls": { group: "answers", sizes: at("watch-overview.tsx GameChips (Calls)", "watch-overview.tsx YoursRow (calls)", "calls.tsx", "calls.tsx") },
   stakes: { group: "answers", sizes: at(null, null, null, "league-page.tsx My answers") },
@@ -985,6 +985,13 @@ export function glanceHow(gl: Pick<GlanceM, "byPlace" | "design">, g: Pick<GameV
     cut,
     final: !!g.matchups && wonFinal(g.matchups.playoffs),
   });
+}
+
+/** How it ended: how it was won (glanceHow) and, one won or lost together, that as its whole line (togetherWords). */
+export function glanceEnd(gl: Pick<GlanceM, "byPlace" | "design">, g: Pick<GameView, "page" | "matchups" | "table"> & Partial<Pick<GameView, "coop" | "teams">>): { how: string | null; together: string | null } {
+  const how = glanceHow(gl, g);
+  const sideOf = (id: string) => g.teams?.teams.find((t) => t.members.includes(id))?.id ?? null;
+  return { how, together: togetherWords({ how, alone: g.table.length === 1, coop: g.coop, teams: g.teams?.set ? gl.byPlace.map((p) => ({ name: p.name, place: p.place, side: sideOf(p.playerId), you: p.you })) : null }) };
 }
 
 /** A game's lifecycle and its words, from its production read (the season's episode count where the game has no end of its own). */

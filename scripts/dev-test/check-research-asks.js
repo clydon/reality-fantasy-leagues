@@ -25,7 +25,7 @@
 //   Try again for the one not found. No page errors; nothing wider than the screen. Screenshots go to <outDir>.
 //
 //   npm run dev                                                  (in another terminal; CRON_SECRET in .env.local)
-//   node scripts/dev-test/check-research-asks.js <outDir> [--width=390] [--theme=light|dark] [--keep] [--api]
+//   node scripts/dev-test/check-research-asks.js <outDir> [--width=390] [--keep] [--api]
 //   node scripts/dev-test/check-research-asks.js down            (removes what it made: zt_ra_ people, the show 990041)
 //
 // It drives the bot's clock route, which plans every season: it stops before calling it if anything that isn't its own is
@@ -48,8 +48,6 @@ if (!out) throw new Error("usage: check-research-asks.js <outDir> [--width=390] 
 const width = Number((args.find((a) => a.startsWith("--width=")) || "--width=390").slice(8));
 const apiOnly = args.includes("--api");
 const keep = args.includes("--keep");
-// --theme=light (Studio) or dark (Night) for the browser's screenshots; the app's own default otherwise.
-const theme = (args.find((a) => a.startsWith("--theme=")) || "").slice(8) || null;
 
 const fx = require("./castle-fixture");
 const { PASSWORD, PEOPLE, TV_ID, SLUG, CAST, PHOTOS, down, up, castleShow, fullAnswer, recapAnswer, RULEBOOK } = fx;
@@ -135,12 +133,6 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     if (!apiOnly) {
       browser = await open({ user: "zt_ra_watcher", pass: PASSWORD, width, headers });
       browser.page.on("pageerror", (e) => check(false, "no page errors", e.message));
-      // The new design's theme is the account's (user_settings.theme, 0138), copied to the gys_theme cookie for the first paint.
-      if (theme) {
-        const t = theme === "light" ? "studio" : "night";
-        await pool.query("UPDATE user_settings SET theme = $2 WHERE user_id = $1", [users.watcher, t]);
-        await browser.page.context().addCookies([{ name: "gys_theme", value: t, url: BASE }]);
-      }
     }
 
     // ---- Make it a game: photos before Looks right ----
@@ -186,7 +178,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       check((await page.locator("[data-no-stats] [data-cast]").count()) === 6 && (await page.locator("[data-no-stats] img").count()) === 6, "the Cast tab with nothing counted: the six faces, with photos");
       check((await page.getByText("Nothing to show yet").count()) === 0, "not \"Nothing to show yet\"");
       await page.locator("[data-recaps]").waitFor({ timeout: 10_000 });
-      check(/have no results yet/.test(await page.locator("[data-recaps]").innerText()) && (await page.locator("[data-recaps-ask]").count()) === 1, "its card: no results yet, Ask ChatGPT for me");
+      check(/isn.t in yet/i.test(await page.locator("[data-recaps]").innerText()) && (await page.locator("[data-recaps-ask]").count()) === 1, "its card: what isn't in yet, and one button gets it");
       check((await wide(page)) <= width, "the Cast tab fits the screen");
       await shot(page, "2-cast-nothing-counted");
     }
@@ -230,11 +222,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       await page.goto(`${BASE}/show/${sid}/episodes`);
       await page.locator("[data-results-now]").waitFor({ timeout: 10_000 }).catch(() => {});
       const nowText = (await page.locator("[data-results-now]").count()) ? await page.locator("[data-results-now]").innerText() : "";
-      const lit = await page.locator('[data-results-rail="6"] [data-seg="on"]').count();
+      const tile = await page.locator('[data-result-ep="1"][data-status="asking"]').first().getAttribute("style").catch(() => null);
       check(
-        /Ep 1/i.test(nowText) && /\d of 6 written up/i.test(nowText) && lit >= 1 && lit <= 6 && (await page.locator('[data-result-ep="1"] [data-chip-meter]').count()) === 1,
-        "in the browser: the roll call (\"Ep 1 · n of 6 written up\", a lit segment per person so far) and Episode 1's chip filling",
-        `${nowText} · ${lit} lit`
+        /Ep 1/i.test(nowText) && /\d of 6 [a-z ]+ written up/i.test(nowText) && /gradient/.test(tile ?? ""),
+        "in the browser: what's being got now (\"Ep 1 · n of 6 castaways written up\") and Episode 1's tile filling as it comes",
+        `${nowText} · ${tile}`
       );
       await shot(page, "3b-episodes-progress");
     }
@@ -251,7 +243,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       await page.goto(`${BASE}/show/${sid}/episodes`);
       await page.locator("[data-results-progress]").waitFor({ timeout: 20_000 });
       check(
-        (await page.locator('[data-result-ep="1"][data-status="done"]').count()) === 1 && (await page.locator('[data-result-ep="4"][data-status="waiting"]').count()) === 1 && /1 of 4 in/.test(await page.locator("[data-results-count]").innerText()) &&
+        (await page.locator('[data-result-ep="1"][data-status="done"]').count()) === 1 && (await page.locator('[data-result-ep="4"][data-status="waiting"]').count()) === 1 && /1 of 4/.test(await page.locator('[data-slate="results"]').innerText()) &&
           /Ep 2[\s\S]*Starting/i.test((await page.locator("[data-results-now][data-queued]").count()) ? await page.locator("[data-results-now][data-queued]").innerText() : ""),
         "the Episodes tab's card: 1 of 4 in, the rest waiting, and between runs the next one already showing as starting"
       );
@@ -310,8 +302,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       await page.locator("[data-results-now][data-queued]").waitFor({ timeout: 5_000 }).catch(() => {});
       const startText = (await page.locator("[data-results-now][data-queued]").count()) ? await page.locator("[data-results-now][data-queued]").innerText() : "";
       check(
-        /Ep 3[\s\S]*Starting/i.test(startText) && (await page.locator('[data-result-ep="3"] svg.animate-spin').count()) === 1,
-        "the moment it's tapped: Episode 3 shows as starting (its plate, its chip spinning) before the bot's clock picks it up",
+        /Ep 3[\s\S]*Starting/i.test(startText) && (await page.locator('[data-result-ep="3"].nd-tally').count()) === 1,
+        "the moment it's tapped: Episode 3 shows as starting (its line, its tile lit) before the bot's clock picks it up",
         startText
       );
       await shot(page, "4b-try-again-starting");

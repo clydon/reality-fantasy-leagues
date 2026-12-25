@@ -29,7 +29,7 @@ import { startWord } from "@/lib/sports/make-game";
 import { endsOf } from "@/lib/sports/call-settle";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import { weekAt, type LeagueNow } from "@/lib/sports/league-now";
-import { ShowButton, isOver, useGameScores, useHideSports, useHideSportsKnown, useNow } from "./scores";
+import { ShowButton, isOver, useAccountHides, useGameScores, useHideSports, useHideSportsKnown, useNow } from "./scores";
 import { useLeagueGames, useLeagueWeek } from "./sheets";
 import { eastDay as eastDayOf } from "@/lib/sports/hold";
 import { SportsLabel, TeamMark } from "./parts";
@@ -257,13 +257,6 @@ function tally(picks: Counted[], seen: Seen[]) {
   }
   const missed = seen.filter((s) => !s.held && s.done && s.r.asks && !s.r.bank && s.r.picks.length === 0).length;
   return { right, wrong, decided, rate: decided ? Math.round((right / decided) * 100) : null, run, missed };
-}
-
-/** This week's right and picked, as far as you've seen (This week's fold says it). */
-export function useWeekTally(league: string, lnow: LeagueNow | null) {
-  const res = useResults(league, lnow);
-  const key = weekOf(new Date().toISOString(), lnow).key;
-  return tally(res.counted.filter((c) => c.week.key === key), []);
 }
 
 /** What an answer named, in words: a side's name, "Over 47.5", a person's name. */
@@ -553,13 +546,14 @@ function useFilter(): [Filter, (f: Filter) => void] {
   return [f, set];
 }
 
-/** The page's own address keys (usePushedPage `owns` them): the filter, the row you left from, where it opened. */
-export const PICKS_KEYS = ["pf", "pr", "to"];
+/** The page's own address keys (usePushedPage `owns` them): the filter, the row you left from, where it opened, and the page it was opened from. */
+export const PICKS_KEYS = ["pf", "pr", "to", "from"];
 
 /** Your picks: the rate, by week, by kind, your teams, against the couch; then a row for each pick, by week, narrowed by a tap above. */
 export function YourPicksPage({ league, lnow, open, onClose }: { league: string; lnow: LeagueNow | null; open: boolean; onClose: () => void }) {
+  const from = useSearchParams().get("from");
   return (
-    <PushedPage open={open} onClose={onClose} title="Your picks" back="Games">
+    <PushedPage open={open} onClose={onClose} title="Your picks" back={(open && from) || "Games"}>
       {open && <PicksBody league={league} lnow={lnow} />}
     </PushedPage>
   );
@@ -567,7 +561,8 @@ export function YourPicksPage({ league, lnow, open, onClose }: { league: string;
 
 function PicksBody({ league, lnow }: { league: string; lnow: LeagueNow | null }) {
   const res = useResults(league, lnow);
-  const hidden = useHideSports();
+  const hidden = useHideSports(league);
+  const account = useAccountHides();
   const params = useSearchParams();
   const { teams, meId } = useTableTeams(league);
   const [filter, setFilter] = useFilter();
@@ -661,7 +656,9 @@ function PicksBody({ league, lnow }: { league: string; lnow: LeagueNow | null })
     <div data-your-picks className="pb-16">
       <section data-picks-head className="px-4 pt-4">
         {allHeld && hidden ? (
-          <p className="type-body ">Your results are hidden while Hide sports scores is on. A game whose score you show on the Games tab counts here.</p>
+          <p className="type-body ">
+            {account ? "Your results are hidden while Hide sports scores is on." : `Your results are hidden: ${lnow?.leagueName ?? "this league"}\u2019s scores show after you watch.`} A game whose score you show on the Games tab counts here.
+          </p>
         ) : t.decided === 0 ? (
           <p className="text-row text-muted-foreground">Nothing settled yet, as far as you&rsquo;ve seen.</p>
         ) : (

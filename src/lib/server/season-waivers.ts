@@ -12,10 +12,27 @@ import { stampAirTimes } from "./air-times";
 // each of your games that has waivers, as waiver-view.ts words it, from your copy at your mark. Your own claim comes from
 // waiver_claims for you alone (src/lib/server/waivers.js readOwnClaim), and only once you've revealed the week's
 // episode: a claim made for you would say one of yours left. The writes go through the league routes the classic app
-// uses (/waivers/claims, /waivers/free-agency, asked `?quiet`). Not polled: read on opening the page and after a save.
+// uses (/waivers/claims, /waivers/free-agency). Not polled: read on opening the page and after a save.
 //
 // `seen`: the runs you've watched (step 15 part 2: per account, so Tonight's "Waivers ran" plate goes on every phone once you've
 // watched it on one; waiver_runs_seen), as "<leagueId>:<periodId>".
+
+// "If you like" (docs/design-round/games-due-spec.md): an optional swap window you put away is kept in the same table, its period as
+// "away:<periodId>": per account, so it's gone from every phone, and gone for that window alone. Three put away with no swap of yours since,
+// and the ones after stay away by themselves till you use one: no setting.
+const AWAY = "away:";
+/** How many in a row, put away and none used, before it stops coming up by itself. */
+const ENOUGH = 3;
+
+/** Whether this week's window is put away, or has been often enough: `away`, the periods you put away in this game. */
+export function putAwayNow(week: Pick<WaiverWeek, "period" | "runs">, away: Set<string>): boolean {
+  if (!week.period || !away.size) return false;
+  if (away.has(week.period.id)) return true;
+  // Since the last one you used.
+  const used = [...week.runs].reverse().find((r) => r.moves.some((m) => m.you && m.kind === "swap" && m.outcome === "got"))?.episode ?? -1;
+  const before = new Map(week.runs.map((r) => [r.periodId, r.episode]));
+  return [...away].filter((id) => (before.get(id) ?? Infinity) > used).length >= ENOUGH;
+}
 
 export async function seasonWaivers(user: SessionUser, seasonId: string, couchId: string | null): Promise<{ games: WaiverWeek[]; seen: string[] }> {
   const { here } = await gamesHere(user, seasonId, couchId);
@@ -50,11 +67,35 @@ export async function seasonWaivers(user: SessionUser, seasonId: string, couchId
       console.error(`[season-waivers] league ${read.game.leagueId}:`, e);
     }
   }
-  const runs = out.filter((w) => w.run).map((w) => w.leagueId);
+  const runs = out.filter((w) => w.run || w.window).map((w) => w.leagueId);
   const { rows } = runs.length
     ? await pool.query("SELECT league_id, period_id FROM waiver_runs_seen WHERE user_id = $1 AND league_id = ANY($2::uuid[])", [user.id, runs])
     : { rows: [] as { league_id: string; period_id: string }[] };
-  return { games: out, seen: rows.map((r) => `${r.league_id}:${r.period_id}`) };
+  for (const w of out) {
+    if (!w.window) continue;
+    w.window.away = putAwayNow(w, new Set(rows.filter((r) => r.league_id === w.leagueId && r.period_id.startsWith(AWAY)).map((r) => r.period_id.slice(AWAY.length))));
+    w.window.uses = w.runs.some((r) => r.moves.some((m) => m.you && m.kind === "swap" && m.outcome === "got")) || w.season.some((m) => m.you && m.kind === "swap");
+  }
+  return { games: out, seen: rows.filter((r) => !r.period_id.startsWith(AWAY)).map((r) => `${r.league_id}:${r.period_id}`) };
+}
+
+/** Puts this window's optional swaps away in games of yours, or brings them back (POST /api/seasons/[id]/waivers { away: { games, on } }). */
+export async function putWindowsAway(user: SessionUser, away: unknown): Promise<void> {
+  const a = (away ?? {}) as { games?: unknown; on?: unknown };
+  const games = (Array.isArray(a.games) ? a.games : []) as { leagueId?: unknown; periodId?: unknown }[];
+  const ok = (g: { leagueId?: unknown; periodId?: unknown }) => typeof g?.leagueId === "string" && isUuid(g.leagueId) && typeof g.periodId === "string" && !!g.periodId && g.periodId.length <= 90;
+  if (!games.length || games.length > 60 || !games.every(ok)) throw new HttpError(400, "away: { games: [{ leagueId, periodId }], on }");
+  const [ids, periods] = [games.map((g) => g.leagueId as string), games.map((g) => AWAY + (g.periodId as string))];
+  if (a.on === false) {
+    await pool.query("DELETE FROM waiver_runs_seen s USING unnest($2::uuid[], $3::text[]) AS x(l, p) WHERE s.user_id = $1 AND s.league_id = x.l AND s.period_id = x.p", [user.id, ids, periods]);
+    return;
+  }
+  await pool.query(
+    `INSERT INTO waiver_runs_seen (user_id, league_id, period_id)
+     SELECT $1, x.l, x.p FROM unnest($2::uuid[], $3::text[]) AS x(l, p) WHERE EXISTS (SELECT 1 FROM league_memberships m WHERE m.league_id = x.l AND m.user_id = $1)
+     ON CONFLICT DO NOTHING`,
+    [user.id, ids, periods]
+  );
 }
 
 /** You've watched a game's waiver run (POST /api/seasons/[id]/waivers { seen: { leagueId, periodId } }): a game of yours. */

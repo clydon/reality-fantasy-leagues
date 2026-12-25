@@ -23,7 +23,7 @@
 //   on its sheet, and Make them your team on a second team's sheet (leagueFollowBrowser).
 //   A league's page (docs/PLAN-sports-couch.md B1): league-now's week dates and the couch's table read (leaguePageChecks); on screen
 //   the league card opening the page, This week's table with your team's row and your games after it, the Scores tab, the bar's
-//   Follow, and a league followed alone getting its page (leagueFollowBrowser). story-league-page.js shoots its situations.
+//   Follow, and a league followed alone getting its page (leagueFollowBrowser).
 //   Its Scores tab (B1 session 2): league-now's weeks and game days, the week read of one league alone and a longer week
 //   (leaguePageChecks); on screen the switcher on this week, the game on now as a full-width scorebug with its score, the week
 //   before (its final), and This week back. Its Games tab (B1 session 3): the couch's starts, your team's season (handing off to Start
@@ -52,6 +52,7 @@ const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, ".
 const { open, api: signIn, BASE } = require("./browser");
 const fixture = require("./new-fixture");
 const fakeEspn = require("./fake-espn");
+const Tab = require("./league-tab");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-sports-couch runs against a local database only");
@@ -263,13 +264,20 @@ async function leaguePageChecks(me) {
 }
 
 /** A league's room (B1 session 5; league-chat.ts): leaves one room message and one thread message from Riley, for the browser. */
-async function roomChecks(me, couch) {
+async function roomChecks(pool, me, couch) {
   const url = (rest = "") => `/api/sports/league/chat${rest}?league=${encodeURIComponent(FB)}&couch=${couch}`;
   const riley = await signIn({ user: fixture.username("riley"), pass: fixture.PASSWORD, headers: me.headers });
   const live = EVENTS.find((e) => e.id === "93103");
   const room = await me.call("POST", url(), { text: "ZT room: Sunday's here" });
   const said = await riley.call("POST", url(), { text: "ZT thread: what a catch", event: live.id, eventAt: live.at, eventName: "Eagles at Jets" });
   check(room.status === 200 && room.body.message?.event === null && said.status === 200 && said.body.message?.event === "93103" && said.body.message.eventName === "Eagles at Jets", "the room: a message to the room and one in a game's thread", [room.status, said.status, said.body.message?.event]);
+  // Whoever hides scores (everybody, till they say) has the room's own talk, and of the game's only whose it is; and it isn't there to touch.
+  const held = (await me.call("GET", url())).body;
+  const whose = held.held?.find((h) => h.event === live.id);
+  check(!JSON.stringify(held).includes("what a catch") && whose?.who?.length === 1 && whose.name === "Eagles at Jets" && !("count" in whose), "hiding scores: that Riley talked about the game, and not what", held.held);
+  check((await me.call("POST", url(`/${said.body.message.id}/react`), { emoji: "🔥" })).status === 404, "and nothing to put an emoji on");
+  // Its score shown, it's theirs to read.
+  await pool.query(`INSERT INTO sports_shown (user_id, league, event_id) SELECT id, $2, $3 FROM "user" WHERE username = ANY($1::text[]) ON CONFLICT DO NOTHING`, [["alex", "sam"].map(fixture.username), FB, live.id]);
   const got = (await me.call("GET", url())).body;
   const t = got.messages?.find((m) => m.id === said.body.message?.id);
   check(got.messages?.length >= 2 && t?.eventAt && Date.parse(t.eventAt) === Date.parse(live.at) && got.you?.canPost, "another member reads both, the thread's game and its start with it", { n: got.messages?.length, t });
@@ -293,6 +301,7 @@ async function roomChecks(me, couch) {
   const counts = (await me.call("GET", url("/counts"))).body.counts;
   const latest = (await me.call("GET", url() + "&latest=1")).body.messages;
   check(counts?.["93103"] === 1 && latest?.length >= 2 && !("v" in ((await me.call("GET", url() + "&latest=1")).body)), "the thread counts by game, and the room's newest few", { counts, n: latest?.length });
+  await pool.query("DELETE FROM sports_shown WHERE league = $1 AND event_id = $2", [FB, live.id]);
   const casey = await signIn({ user: fixture.username("casey"), pass: fixture.PASSWORD, headers: me.headers }).catch(() => null);
   const off = casey ? await casey.call("GET", `/api/sports/league/chat?league=${encodeURIComponent(FB)}&couch=00000000-0000-4000-8000-000000000000`) : { status: 404 };
   check(off.status === 404 || off.status === 403, "a couch you're not on: refused", off.status);
@@ -319,7 +328,7 @@ async function apiChecks(pool, me, couch, started) {
   check(ct.body.teams?.[0]?.id === "9301" && ct.body.teams[0].you && ct.body.teams[0].followers.length === 1, "the couch's teams: yours first, with who follows", ct.body);
   await leagueFollowChecks(me, couch);
   await leaguePageChecks(me);
-  await roomChecks(me, couch);
+  await roomChecks(pool, me, couch);
 
   const wk = await me.call("GET", `/api/sports/week?also=${FB},${BB}`);
   const games = (wk.body.days ?? []).flatMap((d) => d.games);
@@ -741,14 +750,11 @@ async function browserChecks(pool, headers, couch) {
     await page.click('nav[aria-label="League"] a[href$="/games"]');
     await page.locator("[data-league-games-tab]").waitFor({ timeout: 15000 }).catch(() => {});
     await page.waitForTimeout(2500);
-    const gt = await page.evaluate(() => ({
-      couch: document.querySelectorAll("[data-game-tile]").length >= 3 && !!document.querySelector("[data-games-season]"),
-      team: !!document.querySelector('[data-game-tile="season-team"]'),
-      results: /\b\d+[–-]\d+\b/.test(document.querySelector("[data-league-games-tab]")?.textContent ?? ""),
-    }));
-    check(gt.couch && gt.team && !gt.results, "its Games tab: the games to start as tiles, your team's season among them, no results", gt);
-    await page.click('[data-game-tile="season-team"]');
-    check(await page.locator("[data-sport-handoff]").waitFor({ timeout: 10000 }).then(() => true, () => false), "a team's season tile hands off to Start a game");
+    const offered = await Tab.kinds(page);
+    const gt = { ...offered, results: /\b\d+[–-]\d+\b/.test((await page.textContent("[data-league-games-tab]")) ?? "") };
+    check((offered.night?.length ?? 0) >= 3 && !!offered.season?.includes("team") && !gt.results, "its Games tab: what there is to start by how long, your team's season among them, no results", gt);
+    await Tab.start(page, { long: "season", kind: "team" });
+    check(await page.locator("[data-sport-handoff]").waitFor({ timeout: 10000 }).then(() => true, () => false), "a team's season hands off to Start a game");
     await page.keyboard.press("Escape");
     await page.waitForTimeout(800);
     // Every team on This week (docs/PLAN-sport-show.md: Standings folded in): the table, your team's row raised with its record; a row
@@ -814,14 +820,13 @@ async function browserChecks(pool, headers, couch) {
     await page.waitForSelector('[data-team-schedule="9301"]', { timeout: 20000 });
     await page.waitForSelector("[data-team-plate]", { timeout: 15000 });
     check(/\/schedule\?team=9301/.test(page.url()), "a team from search opens the league's Schedule filtered to it", page.url());
-    check(!(await page.$("[data-season-strip]")) && !!(await page.$("[data-season-hidden]")), "scores hidden: the season held behind Show the season");
-    const plate = await page.textContent("[data-team-plate]");
-    check(!/\d+–\d+/.test(plate), "scores hidden: no record on the plate", plate);
-    check(!/\b(W|L) \d|\d+–\d+/.test((await page.textContent("section[data-team-schedule]")) ?? ""), "scores hidden: no result in the schedule");
+    // (Since 2026-12-24 a team's page holds one game at a time, as every page does: the hold window's are covered, the season round them shows.)
+    const heldRows = await page.locator("[data-team-schedule] [data-sched-row]").filter({ hasText: "Started" }).count();
+    const heldBars = await page.locator("[data-strip-held]").count();
+    check(heldBars === heldRows, "scores hidden: each held game covered on the season's strip", `${heldBars} bars, ${heldRows} rows`);
+    check((await page.locator("[data-season-strip], [data-season-ahead]").count()) > 0, "scores hidden: the season round them shows");
     await wide("a team's schedule");
     await shot("2-team-hidden");
-    await page.click("[data-show-season]");
-    check(await page.locator("[data-season-strip]").waitFor({ timeout: 5000 }).then(() => true, () => false), "Show the season draws the season's bars");
     // Start a game on (docs/PLAN-start-a-game-redo.md B1): the team's games added, then the same gallery as a show's on that season,
     // every game opening on just the next one (what The next game picked).
     // The next game's sheet (from its schedule row): Start a game on, This game (docs/PLAN-sport-show.md slice 4).

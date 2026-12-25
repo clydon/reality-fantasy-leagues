@@ -116,6 +116,13 @@ function postsOf(got: (Listing<Post> | null)[]) {
   return [...by.values()].map((post) => ({ post, title: post.title!, at: post.created_utc! * 1000, comments: post.num_comments ?? 0 }));
 }
 
+/** Last night's loudest episode threads anywhere, by how many comments: which subreddit's and what it's titled, for tv-listings.ts talkOf to say of which
+ *  show. One ask. */
+export async function loudest(base?: string): Promise<{ sub: string; title: string; comments: number }[]> {
+  const got = await ask<Listing<Post>>(`/search?${new URLSearchParams({ q: 'title:"episode discussion"', sort: "comments", t: "day", limit: "100", raw_json: "1" })}`, base);
+  return postsOf([got]).map((p) => ({ sub: p.post.subreddit ?? "", title: p.title, comments: p.comments }));
+}
+
 const asThread = (p: Post, sub: string): RedditThread => ({
   sub: p.subreddit || sub,
   id: p.id!,
@@ -610,9 +617,6 @@ export function episodeFit(title: string, ask: EpisodeAsk): 0 | 1 | 2 {
   if (spin && !new RegExp(`\\b${spin}`, "i").test(`${ask.show ?? ""} ${ask.names ?? ""}`)) return 0;
   return ours && named.includes(ours) ? 2 : 1;
 }
-
-/** The old test (an episode's number and a discussion), for callers that know nothing more. */
-export const isEpisodeThread = (title: string, n: number) => episodeFit(title, { n, airAt: 0 }) > 0;
 
 type Found = Post & { stickied?: boolean; distinguished?: string | null; author?: string; num_comments?: number };
 const official = (p: Found) => !!p.stickied || p.distinguished === "moderator" || p.author === "AutoModerator";

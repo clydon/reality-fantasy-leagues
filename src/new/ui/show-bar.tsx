@@ -1,12 +1,13 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { CalendarDays, ChevronLeft, Gamepad2, List, MessageCircle, Tv, Users, type LucideIcon } from "lucide-react";
 import { frameStyle, splitFrame, UNFRAMED } from "@/lib/art-frame";
 import { NavLink } from "../nav";
 import { colourField } from "../sports/team-field";
 import { useShowColour } from "../tune-in";
 import { paths, type ShowTab } from "../routes";
+import { seasonShort, seasonWord } from "@/lib/game/season-name.js";
 
 // A show space's frame (the mock's .sbar and .tabbar, show.js showBar / tabBar): the show bar with the show's art
 // behind it, tall on Tonight and compact on the other tabs (sticky, under the Read-only plate while one's on: --nd-top,
@@ -34,17 +35,20 @@ export function ShowArt({
   /** No art: the dark plate alone, without the name set large (where the name is already on it: Tonight's tall bar). */
   bare?: boolean;
 }) {
-  const { src, frame } = splitFrame(artUrl);
+  const { src: at, frame } = splitFrame(artUrl);
+  // A picture that doesn't come is the plate with its name, as one there never was.
+  const [broken, setBroken] = useState<string | null>(null);
+  const src = at !== broken ? at : null;
   if (src && frame && frame.zoom > 1)
     return (
       <span data-art={seasonId} className={`overflow-hidden ${className}`} style={{ display: "block" }}>
         {/* eslint-disable-next-line @next/next/no-img-element -- art_url can be an arbitrary external URL */}
-        <img src={src} alt="" className="block size-full object-cover" style={frameStyle(frame)} />
+        <img src={src} alt="" onError={() => setBroken(src)} className="block size-full object-cover" style={frameStyle(frame)} />
       </span>
     );
   return src ? (
     // eslint-disable-next-line @next/next/no-img-element -- art_url can be an arbitrary external URL
-    <img src={src} alt="" data-art={seasonId} className={`object-cover ${className}`} style={frame ? frameStyle(frame) : { objectPosition: position }} />
+    <img src={src} alt="" onError={() => setBroken(src)} data-art={seasonId} className={`object-cover ${className}`} style={frame ? frameStyle(frame) : { objectPosition: position }} />
   ) : (
     <span
       data-art={seasonId}
@@ -59,6 +63,8 @@ export interface ShowBarShow {
   seasonId: string;
   name: string;
   seasonNumber: number | null;
+  /** What its network calls it, where that isn't its number (season-name.js). */
+  seasonCalled: string | null;
   artUrl: string | null;
   /** A landscape image (TMDB's backdrop, often wordless): when there is one it fills the bar; else the poster does. */
   backdropUrl?: string | null;
@@ -87,7 +93,7 @@ export function ShowBar({
   below?: ReactNode;
   progress?: ReactNode;
 }) {
-  const season = show.seasonNumber ? `S${show.seasonNumber}` : null;
+  const season = seasonShort(show);
   // A wide image fills the tall bar under the same fade, so the name sits on its dark left; a poster keeps to the right.
   const wide = !!show.backdropUrl;
   // The show's own colour (Prime Time: a show owns its bar as a team owns its half): its field where the name sits, fading into the
@@ -96,7 +102,7 @@ export function ShowBar({
   const field = colourField(colour, "rest");
   return (
     <header
-      // Night in both themes (step 15 part 4): it's the show's art, on its own dark plate; on Studio a dark band over the light page.
+      // The show's art, on its own dark plate.
       className={`nd-showbar dark isolate z-20 flex flex-col overflow-hidden px-2 pb-2.5 pt-[calc(8px+env(safe-area-inset-top,0px))] text-white ${
         tall ? "relative min-h-[250px] pb-4" : "sticky top-[var(--nd-top,0px)] min-h-[96px]"
       }`}
@@ -142,7 +148,7 @@ export function ShowBar({
           <h1 className="type-caption mt-auto px-2 pt-6 text-[40px] leading-[.9] [text-shadow:0_2px_20px_rgba(0,0,0,.5)]">
             {show.name.replace(/^The /, "")}
             {show.seasonNumber && (
-              <small className="mt-1.5 block text-row font-semibold normal-case tracking-normal opacity-90 [font-stretch:100%]">Season {show.seasonNumber}</small>
+              <small className="mt-1.5 block text-row font-semibold normal-case tracking-normal opacity-90 [font-stretch:100%]">{seasonWord(show)}</small>
             )}
           </h1>
           {below}

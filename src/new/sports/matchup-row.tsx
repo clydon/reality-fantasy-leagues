@@ -10,7 +10,7 @@ import { useListedGames, type Picker } from "./week-picks";
 
 // Matchups to find a game by (the redesign's piece 3, docs/design-round/piece3-shape.md: one matchup form wherever a game is offered):
 // piece 2's slate row, bare (no record, network or line: a row to find, not to study), the whole row opening the matchup, the couch
-// band showing who picked which side. Play's Join in, the team pane's Next game and search's team card draw it. One read for the list
+// band showing who picked which side. Play's Join in, the team pane's Next game and search's team card draw it; a team's page its last game too, with its score. One read for the list
 // (the week's listing: colours and short names); until it's in, each row's place holds a wordless plate (the slow filmstrip's rule).
 // And a longer game's row (Play's long rows: its name by what you do, faces and "N playing"), which the team pane draws too.
 
@@ -24,6 +24,10 @@ export interface FindMatchup {
   /** Under way (the team pane's On now): the bug says the clock, or Held where the score is held for you (`held`). */
   started?: boolean;
   held?: boolean;
+  /** Over, and yours to see: the side that won, or "void" for a tie. */
+  result?: string | null;
+  /** A sheet of yours asks who wins it and you haven't said. */
+  todo?: boolean;
 }
 
 export function MatchupRows({ items, onOpen, show = 3, data = "find" }: { items: FindMatchup[]; onOpen: (m: FindMatchup) => void; show?: number; data?: string }) {
@@ -45,7 +49,7 @@ export function MatchupRows({ items, onOpen, show = 3, data = "find" }: { items:
         for (const p of m.picks) pickers.set(p.side, [...(pickers.get(p.side) ?? []), { id: p.userId ?? p.name, name: p.you ? "You" : p.name, you: p.you }]);
         return (
           <div key={m.event} data-find-matchup={m.event} className="overflow-hidden rounded-[2px]">
-            <SlateRow g={qs[i] as never} w={w} pick={null} pickers={pickers} canPick={false} started={!!m.started} held={!!m.held} result={null} chance={null} onPick={() => undefined} onOpen={() => onOpen(m)} bare />
+            <SlateRow g={qs[i] as never} w={w} pick={null} pickers={pickers} canPick={false} started={!!m.started} held={!!m.held} result={m.held ? null : (m.result ?? null)} chance={null} onPick={() => undefined} onOpen={() => onOpen(m)} bare todo={m.todo} />
           </div>
         );
       })}
@@ -64,7 +68,7 @@ export function teamGameMatchup(
   team: { id: string; short: string },
   g: { id: string; at: string | null; home: boolean | null; opponent: { id: string; short: string } | null },
   picks: MatchupPick[],
-  o: { started?: boolean; held?: boolean } = {}
+  o: { started?: boolean; held?: boolean; result?: string | null; todo?: boolean } = {}
 ): FindMatchup {
   const us = { id: team.id, name: team.short };
   const them = { id: g.opponent?.id ?? "", name: g.opponent?.short ?? "TBD" };
@@ -92,7 +96,7 @@ export function PlayingLine({ g }: { g: JoinGame }) {
     <span className="mt-0.5 flex items-center gap-1.5 text-detail text-muted-foreground">
       {g.faces.length > 0 && <Faces marks={g.faces.map((f) => ({ userId: f.userId, name: f.name }))} size={20} max={3} />}
       <span className="truncate">
-        {g.players} playing{g.you?.asked ? " · asked" : g.mode === "ask" ? " · ask to join" : ""}
+        {g.players} playing{g.you?.asked ? " · asked" : g.mode === "ask" && !g.you?.playing ? " · ask to join" : ""}
       </span>
     </span>
   );

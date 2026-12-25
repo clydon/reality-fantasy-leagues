@@ -11,7 +11,7 @@ import type { AnswerLines, AnswerWalk, StageWalk } from "@/lib/game/state-logic.
 import type { LeagueState } from "@/lib/game/types";
 import type { CallBook } from "@/lib/game/calls";
 import { leagueGroupFacts } from "@db/format-timeline.js";
-import { HttpError, pool } from "./db";
+import { pool } from "./db";
 import { stagesOf } from "./stages";
 import { triviaKeyFor } from "./trivia-key";
 import { episodeFactsFor } from "./episode-facts";
@@ -36,12 +36,14 @@ export interface AnswerRow {
    *  changed once the game had started (a call whose points shrink). */
   late?: number;
   changes?: number;
+  /** On a call on a part of a game: it came after that had closed, tapped in time with no signal (docs/PLAN-lost-signal.md). */
+  cameLate?: true;
 }
 
 /** Every answer stored for a game (game_answers, migrations 0200 and 0201). */
 export async function storedAnswers(leagueId: string, client: { query: typeof pool.query } = pool): Promise<AnswerRow[]> {
-  const { rows } = await client.query("SELECT player_id, question, episode, answer, late, changes FROM game_answers WHERE league_id = $1", [leagueId]);
-  return rows.map((r) => ({ playerId: r.player_id as string, question: r.question as string, episode: r.episode as number, answer: r.answer, late: r.late as number, changes: r.changes as number }));
+  const { rows } = await client.query("SELECT player_id, question, episode, answer, late, changes, late_at IS NOT NULL AS came_late FROM game_answers WHERE league_id = $1", [leagueId]);
+  return rows.map((r) => ({ playerId: r.player_id as string, question: r.question as string, episode: r.episode as number, answer: r.answer, late: r.late as number, changes: r.changes as number, ...(r.came_late ? { cameLate: true as const } : {}) }));
 }
 
 /** Whether a game keeps answers in game_answers (step C2 part 4c): a game of questions, or a draft with its own questions (beyond its
@@ -257,7 +259,7 @@ async function outsideCounts(leagueId: string, state: LeagueState, seasons: Map<
   ]);
   const { seasonId, couchId } = await leagueSeason(leagueId);
   if (!seasonId) return null;
-  if (!seasons.has(seasonId)) seasons.set(seasonId, (async () => ({ schedule: (await seasonSchedules([seasonId])).get(seasonId), book: await seasonBook(seasonId) }))());
+  if (!seasons.has(seasonId)) seasons.set(seasonId, (async () => ({ schedule: (await seasonSchedules([seasonId])).get(seasonId), book: await seasonBook(seasonId, Infinity) }))());
   const { schedule, book } = (await seasons.get(seasonId)) as SeasonReads;
   const aired = latestAired(schedule);
   const start = StateLogic.startEpisode(state);
@@ -562,25 +564,4 @@ export async function sheetNights(o: { leagueId: string; state: LeagueState; pla
     if (cover) n.covered = cover;
   }
   return out;
-}
-
-/**
- * Classic's finale routes (step A4): a draft's finale predictions lock when the season's last episode starts (its schedule's
- * episode count says which), and with no finale listed, once the season is over. Returns the check to run on the league's state inside
- * its lock (the state's air times are stamped there): it throws 409 once they're closed.
- */
-export async function finaleLock(leagueId: string, now = new Date()): Promise<(state: LeagueState) => void> {
-  const { leagueSeason } = await import("./push-events");
-  const { seasonSchedules } = await import("./schedule");
-  const { seasonId } = await leagueSeason(leagueId);
-  const finale = finaleEpisode(seasonId ? (await seasonSchedules([seasonId], now)).get(seasonId) : undefined);
-  const n = finale?.number ?? null;
-  const airAt = finale?.airAt ?? null;
-  return (state) => {
-    const q = StateLogic.AnswerLogic.questions(state).find((x) => x.id === "winner" || x.id === "top3");
-    if (!q || !StateLogic.finaleOfGame(state)) throw new HttpError(409, "This game has no finale predictions");
-    if (StateLogic.AnswerLogic.closed(state, q, 0, { now: now.getTime(), finale: n, airAt })) {
-      throw new HttpError(409, n ? `Finale predictions closed when Episode ${n} started` : "Finale predictions are closed: the season is over");
-    }
-  };
 }

@@ -6,7 +6,7 @@
 // show bar's and the progress control's place on a show's Tonight (a sport's keeps them). Its frame paints from the first frame on
 // the cached show; the answer and the strip hold their places until the page is known, never a guess.
 import { useMemo, type ReactNode } from "react";
-import { couchPeople, type ShowData } from "../../screens/show-space";
+import { couchPeople, type ShowData } from "../use-show";
 import { useSeasonStats } from "../../data";
 import { useMe } from "../../session";
 import { Avatar, useNow } from "../../ui/bars";
@@ -14,11 +14,13 @@ import { openCouchSheet } from "../../couch/couch-sheets";
 import { knownMark, marksOf } from "../../couch/where";
 import { labOf, type Lab } from "./data";
 import { ArtField, GlassBar, MarkDoor, RollWords } from "./parts";
+import { useOpenReveal } from "../reveal";
 import { WaitBar } from "../wait-bar";
 import { SeasonStrip, useWatchingNow } from "./strip";
 import { Enter, Rise, useLook } from "./motion";
 import { answerOf, couchWords } from "./words";
 import { facesShown } from "@/lib/game/people-named";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 const NO_TITLES: Record<number, string> = {};
 
@@ -42,7 +44,7 @@ export function useTonightLab(show: ShowData, on = true, titles: Record<number, 
  *  the first one you haven't seen aired (the episodes read has every one that's out, with its day). */
 export function answerFor(show: ShowData, lab: Lab, now: number) {
   const outAt = show.episodes?.episodes.find((e) => e.number === lab.mark + 1)?.airAt;
-  return answerOf({ mark: lab.mark, total: lab.show.total, complete: lab.stage === "complete", next: lab.next, dropAt: show.dropAt, aired: show.latestAired, allOut: show.ownPace && !show.upNext, outAt: outAt ? Date.parse(outAt) : null }, now);
+  return answerOf({ mark: lab.mark, total: lab.show.total, complete: lab.stage === "complete", next: lab.next, dropAt: show.dropAt, aired: show.latestAired, allOut: show.ownPace && !show.upNext, outAt: outAt ? Date.parse(outAt) : null, word: show.words.episode }, now);
 }
 
 export function TonightHeader({
@@ -65,14 +67,14 @@ export function TonightHeader({
   const { play } = useLook();
   const h = show.header!;
   const a = lab ? answerFor(show, lab, now) : null;
-  const title = `${h.show.name.replace(/^ZT\s+/, "")}${h.seasonNumber ? ` ${h.seasonNumber}` : ""}`;
+  const title = `${h.show.name.replace(/^ZT\s+/, "")}${seasonTail(h)}`;
   return (
     // The art's room: at least the phone's height less Due, the one action and the tab bar (so on a tall phone the first view ends at
     // the one action, the art filling the rest), never less than its content (fix 1: on a short phone the art band is its content,
     // and the strip's boxes shorten, so the strip, Due and the one action stay in the first view).
     // `nd-showbar`: the show's header on every tab, which the Tune in bumper folds into (and lifts off, going back) and a tab move morphs.
     <ArtField show={show} wash="side" className="nd-showbar flex min-h-[min(calc(100svh-300px),560px)] flex-col pb-3">
-      <GlassBar title={chip ? undefined : title} back={back} right={chip} menu={menu} />
+      <GlassBar title={title} back={back} under={chip} menu={menu} />
       {line && <div className="px-4 pt-2">{line}</div>}
       <div key={`answer${play}`} className="px-4 pt-4" data-a2-answer>
         {a ? (
@@ -126,12 +128,13 @@ function HeldStrip() {
 
 /**
  * The couch in words under the strip (PFD R4: once as a picture, once in words): who's with you in one sentence, a line for each person
- * elsewhere ("Sam · Ep 6 · 2 behind"), and how many play here without sharing; the whole is the door to where everyone is (the old
+ * elsewhere ("Sam · Ep 6 · 2 behind"), and how many play here without sharing; the whole is the door to who's seen what (the old
  * ruler's). Solo: "Watching solo". Read-only (the desk): the couch and the game, as the old frame's line said.
  */
 function CouchWords({ show, lab }: { show: ShowData; lab: Lab }) {
   const me = useMe();
   const watching = useWatchingNow(show);
+  const openReveal = useOpenReveal();
   if (show.readOnly)
     return (
       <p className="mt-2.5 px-4 type-small text-white/85" data-a2-couch>
@@ -183,9 +186,9 @@ function CouchWords({ show, lab }: { show: ShowData; lab: Lab }) {
   return (
     <Enter delay={0.7} y={4} className="mt-1.5 px-2">
       {couchId ? (
-        <button type="button" data-a2-couch onClick={() => openCouchSheet({ kind: "where", couchId, seasonId })} className="nd-press flex min-h-11 w-full flex-col justify-center rounded-[3px] px-2 py-1 text-left">
+        <button type="button" data-a2-couch onClick={() => openCouchSheet({ kind: "where", couchId, seasonId, openReveal })} className="nd-press flex min-h-11 w-full flex-col justify-center rounded-[3px] px-2 py-1 text-left">
           {body}
-          <span className="sr-only">: where everyone is</span>
+          <span className="sr-only">: who&rsquo;s seen what</span>
         </button>
       ) : (
         <div data-a2-couch className="px-2 py-1">{body}</div>

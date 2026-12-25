@@ -6,7 +6,7 @@ sections by name. It's history: never act on a "waits on" or "not merged" there.
 
 **Read in this order:** this page, then [BACKLOG.md](BACKLOG.md) (everything open, in session-sized groups, and what waits on
 the user), then [PLANS.md](PLANS.md) (every plan's status and the order of the big work), then the plan named for your work.
-`README.md` has the architecture and its history; `CLAUDE.md` and `AGENTS.md` hold the standing rules.
+`README.md` is the map of the code (its history is in [archive/README-until-2026-12-23.md](archive/README-until-2026-12-23.md)); `CLAUDE.md` and `AGENTS.md` hold the standing rules.
 
 There's also a **User Manual & Product Guide** (https://claude.ai/code/artifact/cf6a3dd3-ecd3-4d80-88ea-d71b925a2042), a Claude
 Doc written from the product side (no code). It isn't updated automatically; open it with the Docs tool when you need how the
@@ -20,6 +20,16 @@ puts its build notes in its plan, not here.
 ## Live (production = origin/master: the clock's episode write-ups fixed, pushed 2026-12-06 night)
 
 Newest first. The plan or archive section named holds the detail.
+- **Somebody who leaves and comes back: built, not released** (2026-12-24, branch `returns`, over looks-live; [PLAN-returns.md](PLAN-returns.md), "As built"). No migration. The user said yes to its
+  five answers (December 24, 5:38 PM); to go live December 25. To reuse: `check-returns.js`, `check-exit-turns.js` (nobody accepted as out twice), `returns-look.js`, and golden's `--after=<ref>` and `--views`.
+- **Told from Episode N: built, not released** (2026-12-24, branch `told-from`, from release-520's 13131c636; BACKLOG 935). No migration. What a show springs partway through (a way back in nobody knew of) is told
+  only to whoever's seen its episode: a season's file says it in `season.rules.later` ([IMPORT-A-SHOW.md](IMPORT-A-SHOW.md)), and the desk's "The show changed" is the same thing. Anything new that reads a
+  rulebook for a person goes through `asKnown` (known-rules.ts) or `toldAt` (formats/told.js). To reuse: `check-told-from.js` (every GET route with the change and without; `--prop` must fail).
+- **Scoring, release 2: changing the points, built** (2026-12-24, branch `scoring-round`, over 5.8; migration 0509; [RELEASE-SCORING-2.md](RELEASE-SCORING-2.md)). It waits for the user's yes. To reuse: `check-scoring-change.js`, `points-change-real.js` (every real game on a backup, read only: what a change does and doesn't), and
+  `scoring-page-static.js`, which works out a draft too.
+- **One Scoring page: picked, being built** (2026-12-23, branch `scoring-round`, joined with 5.3; [scoring-spec.md](design-round/scoring-spec.md)). The user picked Big numbers. Release 1 of six, "See it", for everybody and
+  changing nothing, is built and checked, over 5.4 and the old design's removal, and **waits for the user's yes** (BACKLOG 831; [RELEASE-SCORING-1.md](RELEASE-SCORING-1.md); the pictures: https://claude.ai/artifact/Vf73RJcbAedV1DVfEJE1pu). Release 2, changing the
+  points there, starts after that. New to reuse: `check-scoring-page.js` (it runs on a built package too) and `scoring-page-static.js` (the page's pictures with no server).
 - **A moment you add is our AI's to look up: built, not released** (2026-12-23, branch `own-moments`, over release 5; [RELEASE-OWN-MOMENTS.md](RELEASE-OWN-MOMENTS.md),
   migration 0506). Start a game's Scoring, a show's rules and a typed game on a couch with its own rules, all one way. Left: BACKLOG 815 to 818.
 - **Release 2 is checked and ready, not released** (2026-12-22, branch `release-2`; docs/RELEASE-2.md has what changes, every check, what's
@@ -383,6 +393,7 @@ Newest first. The plan or archive section named holds the detail.
   move starts it from your own next episode; Send it to someone (a link to the game, on the made moment, the game's page and Manage this game); `/games`, your games in a row and the wall; every moment's points where Scoring
   first says them. PLAN-play.md "Games, as built", design-round/first-card-shape.md, BACKLOG 710 to 719. **The release needs migration 0498** (`what_ifs`, one new table); `WHAT_IFS=off` stops the replays being made.
   Kept read: start at 2. Walk it: `games-page-story.js`. Cost of a replay: `what-if-cost.js`. **Next:** the three things in its hand-off prompt.
+- **The structure audit** (2026-12-23, branch `structure-audit`, docs only): what each screen not redone yet folds into, [STRUCTURE-AUDIT.md](STRUCTURE-AUDIT.md). The user said yes to one card for a face (843: **built on `one-face`**, live once they've looked at it on five more shows; `src/new/face`, no migration, `npm test`'s one-face.test.js keeps it the only one: [design-round/one-face.md](design-round/one-face.md), "As built"), the guide into Home (846) and Games' aim (841); the other five weren't picked that day and stay open.
 - **The whole app as two people** (2026-12-23, branch `persona-pass`, folder rfl-redesign, cut from release-5 at 457a30afe): scored and ranked in [PERSONA-PASS.md](PERSONA-PASS.md), story
   https://claude.ai/artifact/7e5hrbdLrCcmCvqMuzigYf. Small fixes, and one that's more than small: the own-pace reveal plays every slide Replay does (`catchUpRevealMany`'s `night`). No migration; CARDS_FORMAT 37. In
   release-5, all of it (up to 036816c3b). **Next:** the user's order for BACKLOG 700 to 709.

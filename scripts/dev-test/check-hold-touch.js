@@ -57,7 +57,6 @@ const TRIES = [
   try {
     for (const t of TRIES.filter((x) => !only.length || only.includes(x.name))) {
       const fx = await fixture.up(pool);
-      await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [fx.users.alex]);
       const b = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width, height: 844 });
       try {
         const { page, errors, BASE } = b;
@@ -75,8 +74,7 @@ const TRIES = [
         await page.goto(`${BASE}/show/${fx.seasonId}/backstage?page=game-settings&game=${fx.leagues.lineup}`, { waitUntil: "load" });
         const end = page.locator(`[data-game-settings="${fx.leagues.lineup}"] [data-end-games]`);
         await end.waitFor({ timeout: 30000 });
-        await end.locator("[data-end-toggle]").click();
-        await end.locator('[data-end="delete"]').click();
+        await end.locator('[data-end="delete"] button').click();
         await page.locator("[data-hold]:not([disabled])").waitFor();
         await page.waitForTimeout(600); // the sheet's rise
         const box = await page.locator("[data-hold]").boundingBox();

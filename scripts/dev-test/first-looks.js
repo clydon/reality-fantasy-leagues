@@ -9,6 +9,9 @@
 //   node scripts/dev-test/first-looks.js look --db=restore_<name> --base=http://127.0.0.1:3150 [--days=8] [--out=<file>]
 //       each person seen in the last --days (of the copy's own latest look), by number, the latest first: the first call their Home makes and the
 //       one beside it, in ms; then again, for what a second look costs. Compare a package with this on and one without, each on its own copy
+//   node scripts/dev-test/first-looks.js on --db=restore_<name> [--league=football/nfl]        a game put on now: the next to come on the season most games are on
+//   node scripts/dev-test/first-looks.js tab --db=restore_<name> --base=... [--league=football/nfl] [--times=3]      a sport's Games tab's results opened,
+//       by whoever plays the most there, that many times five seconds apart, in ms
 //   node scripts/dev-test/first-looks.js sums --db=restore_<name> --out=<file>
 //       every table's rows and a sum of them, to compare before and after the server's own looks: nothing of anybody's may have moved but what a
 //       look at a game does
@@ -103,6 +106,46 @@ async function look(db) {
   if (opt("out")) fs.writeFileSync(opt("out"), JSON.stringify(said, null, 1));
 }
 
+/** An evening's kickoff, as the rows have it. (With nothing outside reached there are no lines to read: what's timed is the making.) */
+async function on(db) {
+  const league = opt("league", "football/nfl");
+  const { rows } = await db.query(
+    `SELECT f.provider, f.event_id FROM sports_events f JOIN season_events x USING (provider, league, event_id) JOIN show_seasons ss ON ss.id = x.season_id JOIN shows s ON s.id = ss.show_id WHERE f.league = $1 AND f.state = 'pre'
+      ORDER BY (SELECT count(*) FROM leagues l WHERE l.deleted_at IS NULL AND l.settings->>'showId' = s.slug AND l.settings->>'wikiSeason' = ss.season_number::text) DESC, f.starts_at LIMIT 1`,
+    [league]
+  );
+  if (!rows[0]) throw new Error("no game to come");
+  const key = [rows[0].provider, league, rows[0].event_id];
+  await db.query("UPDATE sports_events SET state = 'in', starts_at = now() - interval '20 minutes' WHERE provider = $1 AND league = $2 AND event_id = $3", key);
+  await db.query("UPDATE season_events SET starts_at = now() - interval '20 minutes' WHERE provider = $1 AND league = $2 AND event_id = $3", key);
+  console.log("a game on");
+}
+
+async function tab(db) {
+  const base = opt("base", "http://127.0.0.1:3150");
+  const league = opt("league", "football/nfl");
+  const { rows } = await db.query(
+    "SELECT m.user_id AS id, count(*)::int AS n FROM league_memberships m JOIN leagues l ON l.id = m.league_id AND l.deleted_at IS NULL JOIN shows s ON s.slug = l.settings->>'showId' WHERE s.sports_league LIKE '%:' || $1 AND m.user_id IS NOT NULL GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 1",
+    [league]
+  );
+  const token = crypto.randomBytes(24).toString("base64url");
+  await db.query(`INSERT INTO session (id, token, "userId", "expiresAt", "createdAt", "updatedAt") VALUES ($1, $2, $3, now() + interval '3 days', now(), now())`, [crypto.randomUUID(), token, rows[0].id]);
+  try {
+    const headers = { cookie: `better-auth.session_token=${encodeURIComponent(`${token}.${crypto.createHmac("sha256", process.env.BETTER_AUTH_SECRET).update(token).digest("base64")}`)}` };
+    const said = [];
+    for (let i = 0; i < Number(opt("times", "3")); i++) {
+      if (i) await new Promise((r) => setTimeout(r, 5000));
+      const t = Date.now();
+      const res = await fetch(`${base}/api/sports/results?league=${encodeURIComponent(league)}`, { headers });
+      await res.text();
+      said.push(`${Date.now() - t} ms${res.status === 200 ? "" : ` (${res.status})`}`);
+    }
+    console.log(`the Games tab's results, ${rows[0].n} games: ${said.join(", ")}`);
+  } finally {
+    await db.query("DELETE FROM session WHERE token = $1", [token]);
+  }
+}
+
 async function sums(db) {
   const { rows } = await db.query("SELECT quote_ident(tablename) AS t FROM pg_tables WHERE schemaname = 'public' ORDER BY 1");
   const out = {};
@@ -113,8 +156,8 @@ async function sums(db) {
 
 (async () => {
   if (cmd === "lag") return lag();
-  const run = { moved, look, sums }[cmd];
-  if (!run) throw new Error("moved, lag, look or sums");
+  const run = { moved, look, on, tab, sums }[cmd];
+  if (!run) throw new Error("moved, lag, look, on, tab or sums");
   const db = await connect();
   try {
     await run(db);

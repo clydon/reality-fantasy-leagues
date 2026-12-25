@@ -21,31 +21,34 @@ export const PAGE_READS: Readonly<Record<string, number>> = {
   archive: 1,
   answers: 2,
   waivers: 1,
+  // "If you like" over the games (likes.ts).
+  likes: 1,
   stats: 1,
   // Castaways' Stats, its pages and Tonight's boards (data.ts useEveryStat, under the stats' own key: pageRead).
   "every-stat": 1,
-  // A show's Episodes tab: the season's results, the episode's shapes and its fixes; then what its foot reads, an episode each (its changes, a
+  // A show's Episodes tab: the season's results, the episode's shapes, what was said on it and its fixes; then what its foot reads, an episode each (its changes, a
   // moment the couch added, a change in the show).
   record: 1,
   shapes: 1,
+  "episode-talk": 1,
   fixes: 1,
   results: 1,
   "couch-moments": 1,
   "show-change": 1,
-  how: 1,
+  how: 2,
   aired: 1,
   calls: 1,
   bingo: 1,
   trivia: 1,
   "episode-gifs": 1,
-  "watch-card": 1,
+  "watch-card": 2,
   "moment-votes": 1,
   // A watcher's Games tab holds for it (the couch's polls on the next episode).
   polls: 1,
   backstage: 1,
   recaps: 1,
   scoring: 1,
-  chat: 1,
+  chat: 2,
   "chat-badge": 1,
   "couch-games": 1,
   // A sport's game page: which of its week's games a season is on, then the game's card (sport-game-page.tsx).
@@ -57,8 +60,10 @@ export const PAGE_READS: Readonly<Record<string, number>> = {
 
 /** Home's reads, numbered the same way (kept apart, in localStorage, so Home is there before the first paint). */
 export const HOME_READS: Readonly<Record<string, number>> = {
-  home: 3,
-  "couch-hub": 2,
+  // 4: a move no longer carries the older design's address.
+  home: 4,
+  // 3: the couch's own stats have a number and what's left of their line, and the games behind everybody's wins (the looks pass).
+  "couch-hub": 3,
   "on-now": 1,
   "couch-teams": 1,
   "your-teams": 1,
@@ -73,7 +78,8 @@ export const HOME_READS: Readonly<Record<string, number>> = {
   "matchup-game": 1,
   "league-art": 1,
   "listings-week": 1,
-  profile: 1,
+  // 2: a league's, a season's or a game's own switch for its scores (hide.ts OwnSwitches): one kept from before would draw what that hides.
+  profile: 2,
   "team-pictures": 1,
 };
 

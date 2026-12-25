@@ -3,7 +3,7 @@
 // mistakes, writes the expectation before each step and checks what the page shows. Same notes as walkthrough.js: a table a
 // scenario in <out>/walk.md, a shot a step. Not pass/fail: it writes down surprises and carries on.
 //
-// Run:   node scripts/dev-test/walk-mock.js --file=.impeccable/mocks/stats-pick/index.html --walk=scripts/dev-test/walks/stats-pick.js
+// Run:   node scripts/dev-test/walk-mock.js --file=.impeccable/mocks/create-a-game/index.html --walk=scripts/dev-test/walks/create-a-game.js
 //        [--out=<dir>] [--only=<scenario ids>] [--width=390]
 // A walk file exports [{ id, title, why, frame, steps: [{ you, expect, do: async (p) => {}, check: async (p) => bool }] }].
 // Needs Playwright's Chromium (browser.js); touches no database, no account, no server.

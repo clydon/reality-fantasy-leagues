@@ -202,21 +202,21 @@ test("Home's fallback from cards, and the shadow's sampled read, time today's re
   const fs = require("fs");
   const route = fs.readFileSync(path.join(__dirname, "..", "src", "app", "api", "me", "home", "route.ts"), "utf8");
   const on = route.slice(route.indexOf('if (flag === "on")'), route.indexOf('} else if (flag === "shadow"'));
-  assert.match(on, /home\(req, session, sw, true\)/, "the cards read is timed on the request's stopwatch");
-  assert.match(on, /return \(await home\(req, session, stopwatch\("home"\), false\)\)\.res;/, "its fallback on a fresh one, and returned there");
+  assert.match(on, /home\(req, session, sw, true, written\)/, "the cards read is timed on the request's stopwatch");
+  assert.match(on, /return \(await home\(req, session, stopwatch\("home"\), false, written\)\)\.res;/, "its fallback on a fresh one, and returned there");
   // The shadow (the fourth review's): its cards read isn't timed, and today's read after it is on a fresh stopwatch, so its first step
   // doesn't hold the cards read.
-  const shadow = route.slice(route.indexOf('} else if (flag === "shadow"'), route.indexOf("return (await home(req, session, sw, false)).res;"));
-  assert.match(shadow, /home\(req, session, null, true\)/, "the shadow's cards read isn't timed");
-  assert.match(shadow, /const today = await home\(req, session, stopwatch\("home"\), false\);/, "today's read after it on a fresh one");
-  assert.doesNotMatch(shadow, /home\(req, session, sw, false\)/, "never on the request's");
+  const shadow = route.slice(route.indexOf('} else if (flag === "shadow"'), route.indexOf("return (await home(req, session, sw, false, written)).res;"));
+  assert.match(shadow, /home\(req, session, null, true, written\)/, "the shadow's cards read isn't timed");
+  assert.match(shadow, /const today = await home\(req, session, stopwatch\("home"\), false, written\);/, "today's read after it on a fresh one");
+  assert.doesNotMatch(shadow, /home\(req, session, sw, false/, "never on the request's");
 });
 
 test("an admin looking as someone reads Home's cards and marks read only, and is never one the shadow samples", () => {
   const fs = require("fs");
   const route = fs.readFileSync(path.join(__dirname, "..", "src", "app", "api", "me", "home", "route.ts"), "utf8");
   assert.match(route, /Cards\.readHome\(user\.id, \{ readOnly: isImpersonating\(session\) \}\)/, "the cards read");
-  assert.match(route, /seasonMarks\(user\.id, shown, schedules, \{ readOnly: isImpersonating\(session\) \}\)/, "the kept marks");
+  assert.match(route, /seasonMarks\(user\.id, seasonIds, schedulesRead, \{ readOnly: isImpersonating\(session\) \}\)/, "the kept marks");
   assert.match(route, /flag === "shadow" && !isImpersonating\(session\) && shadowNow\(\)/, "the shadow's sample");
 });
 
@@ -224,7 +224,7 @@ test("through cards, Home's kept marks are read once the cards are (a miss's set
   const fs = require("fs");
   const route = fs.readFileSync(path.join(__dirname, "..", "src", "app", "api", "me", "home", "route.ts"), "utf8");
   // The fifth review's: seasonMarks began beside readHome, so seenThrough could read a mark before the settle and keep it for the request.
-  assert.match(route, /viaRead\s*\?\s*viaRead\.then\(\(\) => seasonMarks\(user\.id, shown, schedules,/, "seasonMarks after the cards read");
+  assert.match(route, /viaRead\s*\?\s*viaRead\.then\(\(\) => seasonMarks\(user\.id, seasonIds, schedulesRead,/, "seasonMarks after the cards read");
   assert.match(route, /const flag = await cardsMode\("CARDS_HOME"\);/, "no card while 0480's versions are off");
 });
 

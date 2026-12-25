@@ -37,7 +37,8 @@ export async function myGames(userId: string): Promise<MyGame[]> {
        JOIN leagues l ON l.id = m.league_id AND l.deleted_at IS NULL
        ${LEAGUE_SEASON_JOIN}
        JOIN season_events e ON e.season_id = ss.id
-      WHERE m.user_id = $1 AND e.starts_at > now() - interval '2 days' AND e.starts_at < now() + interval '15 days' AND ${NOT_A_CALL}`,
+      WHERE m.user_id = $1 AND e.starts_at > now() - interval '2 days' AND e.starts_at < now() + interval '15 days' AND ${NOT_A_CALL}
+      ORDER BY e.starts_at, e.event_id, l.created_at, l.id`,
     [userId]
   );
   // Each league's state once (hashed, kept in the function: league-states.ts), never a copy on every event row: a season of games is
@@ -67,15 +68,25 @@ export async function myGames(userId: string): Promise<MyGame[]> {
   const out = new Map<string, MyGame>();
   const games = new Map<string, number>();
   for (const r of inSpan) games.set(`${r.league_id}|${r.episode}`, (games.get(`${r.league_id}|${r.episode}`) ?? 0) + 1);
+  const sheets = new Map<string, boolean>();
+  const isSheet = (id: string) => {
+    if (!sheets.has(id)) {
+      const s = (states.get(id) as { settings?: { game?: { ask?: { each?: string }[] }; questions?: { each?: string }[] } } | undefined)?.settings;
+      sheets.set(id, (s?.game?.ask ?? s?.questions ?? []).some((q) => q?.each === "game"));
+    }
+    return sheets.get(id)!;
+  };
   for (const r of inSpan) {
     const teams = new Set<string>((Array.isArray(r.teams) ? r.teams : []).map((t: { id?: unknown }) => String(t?.id ?? "")).filter(Boolean));
     // An answer about each game is { event: side }: this game's pick (a week's Pick'em); any other, the side it names.
     const named = pickOn(picks.get(`${r.league_id}|${r.episode}`) ?? [], r.event_id, teams);
     const had = out.get(r.event_id);
     const n = games.get(`${r.league_id}|${r.episode}`) ?? 1;
-    // One row a game: the first game of yours on it, with a pick if any of them has one.
-    if (!had) out.set(r.event_id, { league: r.league, event: r.event_id, seasonId: r.season_id, episode: r.episode, leagueId: r.league_id, name: r.name, pick: named, games: n });
-    else if (!had.pick && named) Object.assign(had, { pick: named, leagueId: r.league_id, seasonId: r.season_id, episode: r.episode, name: r.name, games: n });
+    const is: MyGame = { league: r.league, event: r.event_id, seasonId: r.season_id, episode: r.episode, leagueId: r.league_id, name: r.name, pick: named, games: n };
+    // One row a game: one of yours with a pick on it before one without, and the week's sheet before a game on this one alone, a season league or a
+    // team's own Pick'em (BACKLOG 925: whichever the database happened to say first); then the one that was there first.
+    const rank = (g: MyGame) => (g.pick ? 2 : 0) + (g.games > 1 && isSheet(g.leagueId) ? 1 : 0);
+    if (!had || rank(is) > rank(had)) out.set(r.event_id, is);
   }
   return [...out.values()];
 }

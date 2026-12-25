@@ -29,7 +29,7 @@ test("the choices: the rest of the season first, just the next one, and a sport'
   assert.deepEqual(spanEnds(eps, 4).map((e) => e.number), [5, 6, 7], "any later listed one can be the end");
 });
 
-test("run it back: the next series after a series, else the same length again, as far as the listing goes", () => {
+test("play it again: the next series after a series, else the same length again, as far as the listing goes", () => {
   // Games 1-3 Rays and Brewers, 4-6 Rays and Cubs, 7 the Mets.
   const METS = { id: "21", name: "New York Mets" };
   const eps = [1, 2, 3].map((n) => ep(n, [RAYS, BREWERS])).concat([4, 5, 6].map((n) => ep(n, [CUBS, RAYS])), [ep(7, [METS, RAYS])]);
@@ -202,7 +202,7 @@ test("How it works' updates say where a game ends as well as where it starts, wh
     { episode: 6, kind: "end", detail: "Nothing after it scores." },
   ], 2);
   assert.deepEqual(u.shown.map((x) => [x.episode, x.title]), [[3, "In force from Episode 3"], [6, "Ends with Episode 6"]]);
-  assert.deepEqual([u.hidden.count, u.hidden.from], [1, 5], "the show's change waits until you've seen it; the end doesn't");
+  assert.deepEqual(Object.keys(u), ["shown"], "and nothing says the show changes later");
 });
 
 test("a start moved later and back: this week is its start again, not the episodes made for the later one", () => {

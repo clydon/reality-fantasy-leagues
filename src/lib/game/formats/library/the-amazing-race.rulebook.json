@@ -648,7 +648,7 @@
         {
           "key": "leftTheGame",
           "type": "answer",
-          "description": "Did this person leave the game permanently in THIS leg?"
+          "description": "Did this person leave the game permanently in THIS episode?"
         },
         {
           "key": "exitMethod",
@@ -660,163 +660,163 @@
           "key": "teamSwitchesDetour",
           "type": "integer",
           "nullable": true,
-          "description": "This leg, how many times did each person: team Switches Detour Tasks at the Detour? This person's number; 0 if none, null if unknown.",
+          "description": "This episode, how many times did each person: team Switches Detour Tasks at the Detour? This person's number; 0 if none, null if unknown.",
           "note": "team Switches Detour Tasks"
         },
         {
           "key": "driversSeatPicked",
           "type": "answer",
-          "description": "At risk at the Driver's Seat, this leg: yes, no, or unknown.",
+          "description": "At risk at the Driver's Seat, this episode: yes, no, or unknown.",
           "note": "at risk at the Driver's Seat"
         },
         {
           "key": "pitStopFirst",
           "type": "answer",
-          "description": "First in the Pit Stop, this leg: yes, no, or unknown.",
+          "description": "First in the Pit Stop, this episode: yes, no, or unknown.",
           "note": "first in the Pit Stop"
         },
         {
           "key": "pitStopLast",
           "type": "answer",
-          "description": "Last in the Pit Stop, this leg: yes, no, or unknown.",
+          "description": "Last in the Pit Stop, this episode: yes, no, or unknown.",
           "note": "last in the Pit Stop"
         },
         {
           "key": "pitStopAtRisk",
           "type": "answer",
-          "description": "Put at risk at the Pit Stop, this leg: yes, no, or unknown.",
+          "description": "Put at risk at the Pit Stop, this episode: yes, no, or unknown.",
           "note": "put at risk at the Pit Stop"
         },
         {
           "key": "finalLegFirst",
           "type": "answer",
-          "description": "First in the Final Leg, this leg: yes, no, or unknown.",
+          "description": "First in the Final Leg, this episode: yes, no, or unknown.",
           "note": "first in the Final Leg"
         },
         {
           "key": "finalLegLast",
           "type": "answer",
-          "description": "Last in the Final Leg, this leg: yes, no, or unknown.",
+          "description": "Last in the Final Leg, this episode: yes, no, or unknown.",
           "note": "last in the Final Leg"
         },
         {
           "key": "expressPassGot",
           "type": "answer",
-          "description": "Got an Express Pass, this leg: yes, no, or unknown.",
+          "description": "Got an Express Pass, this episode: yes, no, or unknown.",
           "note": "got an Express Pass"
         },
         {
           "key": "expressPassPlayed",
           "type": "answer",
-          "description": "Played an Express Pass, this leg: yes, no, or unknown.",
+          "description": "Played an Express Pass, this episode: yes, no, or unknown.",
           "note": "played an Express Pass"
         },
         {
           "key": "expressPassSkippedTask",
           "type": "answer",
-          "description": "Skipped a task with an Express Pass, this leg: yes, no, or unknown.",
+          "description": "Skipped a task with an Express Pass, this episode: yes, no, or unknown.",
           "note": "skipped a task with an Express Pass"
         },
         {
           "key": "roadsideAssistanceGot",
           "type": "answer",
-          "description": "Got Roadside Assistance, this leg: yes, no, or unknown.",
+          "description": "Got Roadside Assistance, this episode: yes, no, or unknown.",
           "note": "got Roadside Assistance"
         },
         {
           "key": "roadsideAssistancePlayed",
           "type": "answer",
-          "description": "Played Roadside Assistance, this leg: yes, no, or unknown.",
+          "description": "Played Roadside Assistance, this episode: yes, no, or unknown.",
           "note": "played Roadside Assistance"
         },
         {
           "key": "roadsideAssistanceSavedSomeone",
           "type": "answer",
-          "description": "Used Roadside Assistance to save someone, this leg: yes, no, or unknown.",
+          "description": "Used Roadside Assistance to save someone, this episode: yes, no, or unknown.",
           "note": "used Roadside Assistance to save someone"
         },
         {
           "key": "driversSeatAdvantageGot",
           "type": "answer",
-          "description": "Got the Driver's Seat, this leg: yes, no, or unknown.",
+          "description": "Got the Driver's Seat, this episode: yes, no, or unknown.",
           "note": "got the Driver's Seat"
         },
         {
           "key": "driversSeatAdvantagePlayed",
           "type": "answer",
-          "description": "Played the Driver's Seat, this leg: yes, no, or unknown.",
+          "description": "Played the Driver's Seat, this episode: yes, no, or unknown.",
           "note": "played the Driver's Seat"
         },
         {
           "key": "driversSeatAdvantageUsedAgainst",
           "type": "answer",
-          "description": "Had the Driver's Seat used against them, this leg: yes, no, or unknown.",
+          "description": "Had the Driver's Seat used against them, this episode: yes, no, or unknown.",
           "note": "had the Driver's Seat used against them"
         },
         {
           "key": "teamGetsLost",
           "type": "answer",
-          "description": "Team Gets Lost, this leg: yes, no, or unknown.",
+          "description": "Team Gets Lost, this episode: yes, no, or unknown.",
           "note": "team Gets Lost"
         },
         {
           "key": "teamMakesNavigationMistake",
           "type": "integer",
           "nullable": true,
-          "description": "This leg, how many times did each person: team Makes a Navigation Mistake? This person's number; 0 if none, null if unknown.",
+          "description": "This episode, how many times did each person: team Makes a Navigation Mistake? This person's number; 0 if none, null if unknown.",
           "note": "team Makes a Navigation Mistake"
         },
         {
           "key": "teamUsesWrongTransportation",
           "type": "answer",
-          "description": "Team Takes the Wrong Transportation, this leg: yes, no, or unknown.",
+          "description": "Team Takes the Wrong Transportation, this episode: yes, no, or unknown.",
           "note": "team Takes the Wrong Transportation"
         },
         {
           "key": "teamHelpsAnotherTeam",
           "type": "integer",
           "nullable": true,
-          "description": "This leg, how many times did each person: team Helps Another Team? This person's number; 0 if none, null if unknown.",
+          "description": "This episode, how many times did each person: team Helps Another Team? This person's number; 0 if none, null if unknown.",
           "note": "team Helps Another Team"
         },
         {
           "key": "teamArgues",
           "type": "integer",
           "nullable": true,
-          "description": "This leg, how many times did each person: team Argues? This person's number; 0 if none, null if unknown.",
+          "description": "This episode, how many times did each person: team Argues? This person's number; 0 if none, null if unknown.",
           "note": "team Argues"
         },
         {
           "key": "teamHasEmotionalBreakdown",
           "type": "answer",
-          "description": "Team Has an Emotional Breakdown, this leg: yes, no, or unknown.",
+          "description": "Team Has an Emotional Breakdown, this episode: yes, no, or unknown.",
           "note": "team Has an Emotional Breakdown"
         },
         {
           "key": "teamReceivesPenalty",
           "type": "integer",
           "nullable": true,
-          "description": "This leg, how many times did each person: team Receives a Time Penalty? This person's number; 0 if none, null if unknown.",
+          "description": "This episode, how many times did each person: team Receives a Time Penalty? This person's number; 0 if none, null if unknown.",
           "note": "team Receives a Time Penalty"
         },
         {
           "key": "teamCooperatesStrategically",
           "type": "answer",
-          "description": "Teams Cooperate Strategically, this leg: yes, no, or unknown.",
+          "description": "Teams Cooperate Strategically, this episode: yes, no, or unknown.",
           "note": "teams Cooperate Strategically"
         },
         {
           "key": "teamCompletesTaskFirstTry",
           "type": "integer",
           "nullable": true,
-          "description": "This leg, how many times did each person: team Completes a Task on the First Try? This person's number; 0 if none, null if unknown.",
+          "description": "This episode, how many times did each person: team Completes a Task on the First Try? This person's number; 0 if none, null if unknown.",
           "note": "team Completes a Task on the First Try"
         },
         {
           "key": "teamGetsTaskHelp",
           "type": "integer",
           "nullable": true,
-          "description": "This leg, how many times did each person: team Receives Help from Another Team? This person's number; 0 if none, null if unknown.",
+          "description": "This episode, how many times did each person: team Receives Help from Another Team? This person's number; 0 if none, null if unknown.",
           "note": "team Receives Help from Another Team"
         },
         {
@@ -824,7 +824,7 @@
           "type": "string",
           "nullable": true,
           "note": "{value}",
-          "description": "Any other notable, checkable thing that happened to this person this leg, in one short phrase. Null if nothing."
+          "description": "Any other notable, checkable thing that happened to this person this episode, in one short phrase. Null if nothing."
         },
         {
           "key": "sources",
@@ -844,7 +844,7 @@
       ],
       "episodeFields": [],
       "searchHint": [
-        "Search for this leg's recap and any reporting on Driver's Seat, Pit Stop, Final Leg, what happened to each person, and who left.",
+        "Search for this episode's recap and any reporting on Driver's Seat, Pit Stop, Final Leg, what happened to each person, and who left.",
         "Then answer the checklist for every person above."
       ],
       "claims": [

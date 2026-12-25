@@ -1,4 +1,4 @@
-// Service worker, registered by src/components/service-worker-registrar.tsx.
+// Service worker, registered by src/new/app/service-worker-registrar.tsx.
 //
 // Deliberately minimal. It does NOT cache pages, JS or API responses: league state, scores and chat
 // have to be live, and a cache-first service worker serving yesterday's standings is the classic PWA
@@ -11,10 +11,15 @@
 // It also receives Web Push messages (sent by src/lib/server/push-core.js) and opens the right page
 // when one is tapped -- see the push/notificationclick handlers at the bottom.
 //
+// And it brings along a tab left open since before the older design came out (December 2026): see the fetch handler.
+//
 // Bump VERSION when this file's behaviour, offline.html or the precached icons change.
-const VERSION = "v6";
+const VERSION = "v8";
 const CACHE = `rfl-offline-${VERSION}`;
-const PRECACHE = ["/offline.html", "/icons/icon-192.png"];
+const ICON = "/icons/icon-192.png";
+// A phone keeps only the shape of a badge (its see-through parts), so the icon, which has none, showed as a white square in the status bar.
+const BADGE = "/icons/badge-96.png";
+const PRECACHE = ["/offline.html", ICON];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)));
@@ -32,9 +37,26 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const req = event.request;
+  // Only a page of the older design asks for this, every 15 seconds, and its server is gone: that tab would sit on yesterday's results for
+  // ever, each tap an error. Loading its own address again, with the game it was on, opens the page that does its job now
+  // (src/lib/old-addresses.ts). For taking out once nobody can have such a tab open: a few weeks.
+  const old = /^\/api\/leagues\/([^/]+)\/state$/.exec(new URL(req.url).pathname);
+  if (old && event.clientId) {
+    event.waitUntil(
+      self.clients.get(event.clientId).then((tab) => {
+        if (!tab || !("navigate" in tab)) return;
+        const to = new URL(tab.url);
+        to.searchParams.set("league", old[1]);
+        return tab.navigate(to.href).catch(() => {});
+      })
+    );
+    return;
+  }
   // Only top-level page loads get the offline fallback. Everything else -- API calls, JS chunks,
   // images -- goes straight to the network untouched, so the app behaves exactly as it does without
-  // a service worker whenever there IS a connection.
+  // a service worker whenever there IS a connection. The offline page's own picture is kept with it (2026-12-23: it was
+  // precached and never served, so the page showed a broken picture).
+  if (new URL(req.url).pathname === ICON) return event.respondWith(fetch(req).catch(() => caches.match(ICON)));
   if (req.mode !== "navigate") return;
   event.respondWith(fetch(req).catch(() => caches.match("/offline.html")));
 });
@@ -53,8 +75,8 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(title, {
       body: data.body || "",
-      icon: "/icons/icon-192.png",
-      badge: "/icons/icon-192.png",
+      icon: ICON,
+      badge: BADGE,
       // Same tag replaces the previous notification instead of stacking: five chat messages become
       // one up-to-date alert, not five.
       tag: data.tag,

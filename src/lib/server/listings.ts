@@ -1,7 +1,8 @@
-import { airedOf, episodesOf, hitOf, pickSeason, seasonChoices, seasonStatus, type ListingHit, type SeasonChoice, type TvEpisode, type TvSeason, type TvShow } from "@/lib/game/listing";
+import { airedOf, episodesOf, hitOf, pickSeason, seasonChoices, seasonSpan, seasonStatus, type ListingHit, type SeasonChoice, type TvEpisode, type TvSeason, type TvShow } from "@/lib/game/listing";
 import type { TvCastRow } from "@/lib/game/make-game";
 import type { TvGuestCast } from "@/lib/game/show-art";
 import type { TvScheduleEntry } from "@/lib/game/tv-listings";
+import { pool } from "./pool";
 import { stepEpisodes, type StepEpisode } from "./schedule";
 
 // TV listings from TVmaze (docs/PLAN-new-design.md step 10 part 1; docs/HOSTING.md): free, no key, CC BY-SA (credited with
@@ -111,12 +112,15 @@ export interface ListingSeason {
 export async function listingSeason(id: number, base = TVMAZE, now = new Date(), number: number | null = null): Promise<ListingSeason | null> {
   const found = await showListing(id, base);
   if (!found) return null;
-  const seasons = seasonChoices(found.seasons, now);
+  const { rows: called } = await pool.query<{ n: number; called: string }>("SELECT ss.season_number AS n, ss.called FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE s.tvmaze_id = $1 AND ss.called IS NOT NULL", [id]);
+  const seasons = seasonChoices(found.seasons, now, found.show.name).map((s) => ({ ...s, called: called.find((c) => c.n === s.number)?.called ?? null }));
   const season = number != null ? (found.seasons.find((s) => s.number === number) ?? null) : pickSeason(found.seasons, now);
   if (number != null && !season) return null;
   if (!season) return { hit: hitOf(found.show), season: null, seasons, episodes: [], next: null };
-  const episodes = episodesOf(await seasonListing(season.id, base));
-  const status = seasonStatus(season, now);
+  const raw = await seasonListing(season.id, base);
+  const episodes = episodesOf(raw);
+  const span = seasonSpan(season, raw);
+  const status = seasonStatus(span, now);
   const hit = hitOf(found.show);
   const aired = airedOf(episodes, now);
   const next = episodes.find((e) => e.airAt && Date.parse(e.airAt) > now.getTime()) ?? null;
@@ -126,7 +130,7 @@ export async function listingSeason(id: number, base = TVMAZE, now = new Date(),
       number: season.number,
       name: season.name?.trim() || null,
       status,
-      premiere: season.premiereDate ?? null,
+      premiere: span.premiereDate,
       aired,
       episodeCount: season.episodeOrder && season.episodeOrder > 0 ? season.episodeOrder : status === "completed" ? episodes.length || null : null,
       art: season.image?.medium ?? null,

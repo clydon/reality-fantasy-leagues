@@ -4,9 +4,10 @@ import { READ_ONLY_HEADER, READ_ONLY_SAYS, writableWhileReadOnly } from "@/lib/r
 import { sportsFor } from "./sports";
 import { requestSports } from "./sports/request-sports";
 import { inRequest } from "./request-once";
-import { inBackground, lookStarted, untilQuiet } from "./looks";
+import { inBackground, lookStarted, stirred, untilQuiet } from "./looks";
 import { askedAheadFor } from "./ask-ahead";
 import { inAiRequest } from "./ai-usage";
+import { OLD_PAGES } from "@/lib/old-addresses";
 
 const READS = new Set(["GET", "HEAD", "OPTIONS"]);
 
@@ -39,7 +40,10 @@ export function apiRoute<Args extends unknown[]>(
       // again after it from the kept answer, and said "Nothing to reveal for that episode yet" with every mark moved).
       // Who and which game, for any AI asked inside it (ai-usage.ts): its row says so without each route passing it.
       const answer = () => inAiRequest(new URL(req.url).pathname, () => (READS.has(req.method) ? inRequest(run) : run()));
-      return await (ahead ? inBackground({ promoted: false, pausedMs: 0 }, answer) : answer());
+      const res = await (ahead ? inBackground({ promoted: false, pausedMs: 0 }, answer) : answer());
+      // A write that was taken may have moved everybody's kept cards: they're made again once it's quiet (cards-quiet.ts).
+      if (!READS.has(req.method) && res.status < 400) stirred();
+      return res;
     } catch (e) {
       if (e instanceof HttpError) {
         return NextResponse.json({ error: e.message, ...e.more }, { status: e.status });
@@ -53,10 +57,14 @@ export function apiRoute<Args extends unknown[]>(
 }
 
 /**
- * A league write's answer: the league's whole state, which the classic app adopts; or `{ ok: true }` when the caller
- * asks with `?quiet`. The new design reads its own spoiler-guarded view after a save (guard.ts), so the full state,
- * results it hasn't revealed and all, never reaches it.
+ * A move's answer, to whoever saved it: that it's saved, and never the game itself, which holds results they may not have watched (the
+ * older design adopted the whole state; a screen reads its own guarded view after a save: guard.ts). A page of that design still open from
+ * before it came out would take this for its game and fall over, so it hears what to do instead, in the only place it shows words.
  */
-export function stateResponse(req: Request, state: unknown): Response {
-  return new URL(req.url).searchParams.has("quiet") ? NextResponse.json({ ok: true }) : NextResponse.json(state);
+export function saved(req: Request): Response {
+  const from = req.headers.get("referer");
+  const page = from && URL.canParse(from) ? new URL(from).pathname.split("/")[1] : null;
+  if (page && (OLD_PAGES as readonly string[]).includes(page))
+    return NextResponse.json({ error: "Saved. Game Your Show has been updated since you opened this. Reload the page to carry on." }, { status: 409 });
+  return NextResponse.json({ ok: true });
 }

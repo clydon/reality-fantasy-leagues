@@ -168,34 +168,30 @@ async function main() {
       await p.waitForTimeout(800);
       const end = (await toastText(p)).trim();
       await shot(p, "run-end");
-      ok(!(await sheetUp(p)), "after the last, no sheet");
+      // (The one question that may follow, once ever and only now: a reminder next time, under what's done. It's put away like any sheet.)
+      const nudge = p.locator("[data-remind-later]:visible");
+      if (await nudge.count()) {
+        ok(/All set/i.test(await p.locator('[role="dialog"]:visible').last().innerText()), "the reminder's question says what's done first");
+        await nudge.click();
+        await p.waitForTimeout(700);
+      }
+      ok(!(await sheetUp(p)), "after the last, no move's sheet");
       ok(/^All set for Ep 6/.test(end), `after the last: "${end}"`);
       ok(onTonight(), "after the last: on Tonight");
       ok((await p.locator('[data-strip="due"]').count()) === 0, `the strip isn't due any more (${await p.locator("[data-strip]").first().getAttribute("data-strip").catch(() => "none")})`);
     }
 
     if (!ONLY || ONLY === "out") {
-      // 4. A way out from a card's chip: X ends the run on Tonight.
+      // 4. A way out: X ends the run on Tonight.
       await clearLineup(pool, w.leagues.W1, w.through + 1);
       // (Changed in the database, not by a tap: a Home this phone read within the minute isn't asked for again, BACKLOG 666.)
       await p.addInitScript(() => localStorage.removeItem("gys.kept-reads"));
       await fresh();
-      const chip = p.locator('[data-card-move="due"]').first();
-      if (await chip.count()) {
-        await chip.click();
-        await p.waitForTimeout(900);
-        ok(!!(await runBar(p)), `a card's chip opens its sheet in a run (${await runBar(p)})`);
-        await p.locator('[role="dialog"]:visible [aria-label="Close"]').last().click();
-        await p.waitForTimeout(900);
-        ok(!(await sheetUp(p)) && onTonight(), "its X ends the run on Tonight");
-      } else {
-        // The strip is the way in when the board draws no chip.
-        await p.locator('[data-strip="due"] button').first().click();
-        await p.waitForTimeout(900);
-        await p.locator('[role="dialog"]:visible [aria-label="Close"]').last().click();
-        await p.waitForTimeout(900);
-        ok(!(await sheetUp(p)) && onTonight(), "the X ends the run on Tonight (no card chip drawn)");
-      }
+      await p.locator('[data-strip="due"] button').first().click();
+      await p.waitForTimeout(900);
+      await p.locator('[role="dialog"]:visible [aria-label="Close"]').last().click();
+      await p.waitForTimeout(900);
+      ok(!(await sheetUp(p)) && onTonight(), "the X ends the run on Tonight");
     }
   } finally {
     await close();

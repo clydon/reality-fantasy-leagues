@@ -6,8 +6,8 @@
 // it's fixed, never yellow.
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { create } from "zustand";
-import { ExternalLink, PencilLine, Plus, X } from "lucide-react";
-import { AnimatePresence, m, useReducedMotion } from "@/components/motion";
+import { ExternalLink, Plus, X } from "lucide-react";
+import { AnimatePresence, m, useReducedMotion } from "@/new/ui/motion";
 import { chatLink } from "@/lib/ai-brief";
 import { resultFixes, useAfterResults, type FixView, type OpinionView } from "../../data";
 import { Btn } from "../../ui/parts";
@@ -40,9 +40,9 @@ export function FixButton() {
     return () => window.removeEventListener("keydown", key);
   }, [on, setOn]);
   return (
-    <button type="button" data-fix-something aria-pressed={on} onClick={() => setOn(!on)} className={`nd-press type-row flex h-11 min-w-[78px] flex-none items-center justify-center gap-1.5 rounded-[3px] border font-bold ${on ? "border-white bg-white px-3 text-background" : "border-white/45 bg-[rgba(16,14,21,.6)] pl-2.5 pr-3.5 text-white"}`}>
-      {!on && <PencilLine className="size-[18px]" aria-hidden />}
-      {on ? "Done" : "Fix"}
+    <button type="button" data-fix-something aria-pressed={on} onClick={() => setOn(!on)} className={`nd-press flex h-11 flex-none items-center justify-center ${on ? "type-row min-w-[78px] rounded-[3px] bg-white px-3 font-bold text-background" : "type-small min-w-11 justify-end font-semibold text-white/85 underline decoration-white/40 underline-offset-4"}`}>
+      {/* As a phone's own lists have it. ("Fix" beside a title read as the episode being broken; "Something wrong?" as the phone being.) */}
+      {on ? "Done" : "Edit"}
     </button>
   );
 }
@@ -175,7 +175,8 @@ const TAG = "type-caption relative flex w-[88px] flex-none items-center overflow
  * Over the tab bar: a broadcast correcting itself. What to tap, once Fix is on; a second opinion asked of you; a fix being checked, with the
  * pages it's reading and Take it back; one that's settled, with what it moved. One at a time, the newest; several being checked are one check.
  */
-export function LowerThird({ ctx, asked, onAnswer, onOpen }: { ctx: Ctx; asked: OpinionView | null; onAnswer: (o: OpinionView) => void; onOpen: (f: FixView) => void }) {
+/** `over`: how tall what it stands on is (the episode's box: talk.tsx), over the tab bar. */
+export function LowerThird({ ctx, asked, onAnswer, onOpen, over = 0 }: { ctx: Ctx; asked: OpinionView | null; onAnswer: (o: OpinionView) => void; onOpen: (f: FixView) => void; over?: number }) {
   const { on, setOn, openAdd } = useFixing();
   const calm = useReducedMotion();
   const [closed, close] = useSeenFixes();
@@ -186,7 +187,7 @@ export function LowerThird({ ctx, asked, onAnswer, onOpen }: { ctx: Ctx; asked: 
   const f = checking.at(-1) ?? settled.at(-1);
   const enter = { initial: calm ? { opacity: 0 } : { y: "105%" }, animate: { y: 0, opacity: 1 }, exit: calm ? { opacity: 0 } : { y: "105%" }, transition: { duration: T.standard, ease: EASE } };
   return (
-    <div aria-live="polite" data-toast-floor className="nd-fixed-x pointer-events-none fixed bottom-[calc(66px+env(safe-area-inset-bottom,0px))] z-20 overflow-hidden">
+    <div aria-live="polite" data-toast-floor className="nd-fixed-x pointer-events-none fixed z-20 overflow-hidden" style={{ bottom: `calc(${66 + (on ? 0 : over)}px + env(safe-area-inset-bottom, 0px))` }}>
       {/* (Fix stays on from one episode to the next: this one's bar is there at once, in the last one's place.) */}
       <AnimatePresence initial={!on}>
         {on ? (

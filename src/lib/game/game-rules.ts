@@ -31,13 +31,6 @@ function runningOf(state: LeagueState, fallback?: "start" | "next"): { benchFill
   return out;
 }
 
-/** The game's short line ("All season · Pick 1 to stay in"): its title card's (describe.js short). */
-export function gameShort(state: LeagueState, castaway = StateLogic.formatOf(state).terms.castaway.toLowerCase()): string {
-  const format = StateLogic.formatOf(state);
-  const groups = format.eventCategories.map((c) => c.label).filter(Boolean) as string[];
-  return describeSpec(StateLogic.gameOf(state), { castaway, groups, group: format.terms.tribe }).short?.line ?? "";
-}
-
 /** A game's rules as one short fingerprint (its spec written stably, hashed): the setup's sentence stands only while it matches. */
 export function gameFingerprint(game: unknown): string {
   // FNV-1a (fnv.js, the one copy: the same number this computed, so fingerprints already kept still match).

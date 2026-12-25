@@ -17,9 +17,8 @@
 //
 // (The copy has to sit in db/ so its own relative requires resolve.)
 const path = require("path");
-const { fakeResearchDb, stubEmbeddings } = require("./fake-research-db.js");
+const { fakeResearchDb } = require("./fake-research-db.js");
 
-stubEmbeddings();
 const file = process.argv[2] ? path.resolve(process.argv[2]) : path.join(__dirname, "../../db/episode-research.js");
 const R = require(file);
 const Formats = require("../../src/lib/game/formats/index.js");

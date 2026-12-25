@@ -17,6 +17,43 @@ export interface GameMoment {
   called?: string | null;
 }
 
+// ---------- whose scores wait: your switches ----------
+
+/** Somebody's own switches on sports (a season's options, Scores: "After I watch" or "Straight away"), which go before their account's: "NFL 2026" for the
+ *  whole league, a team's season for its games, a season of one game for that one. Worked out by the server (sports/score-switch.ts), where two say
+ *  different things about a game too; it comes with the profile. True: it waits till they've watched. */
+export interface OwnSwitches {
+  /** Each season with one, by its id. */
+  seasons: Record<string, boolean>;
+  /** Each league with one, or with a game that has ("football/nfl"). `waits` null: the league has none of its own. */
+  leagues: Record<string, { waits: boolean | null; games: Record<string, { waits: boolean; at: string | null }> }>;
+}
+/** When scores show for somebody: the account's switch (Settings, Hide sports scores), and their own. */
+export interface ScoreSwitch {
+  hides: boolean;
+  own: OwnSwitches;
+}
+export const NO_OWN: OwnSwitches = { seasons: {}, leagues: {} };
+
+/** Whether a game's score waits for you, by your switches: the game's own (or its team's season's), else its league's, else your account's. The one
+ *  place the phone asks (scores.tsx); in the database it's score-switch.ts scoresWait. `id` null: a league's games in general. */
+export function scoreWaits(s: ScoreSwitch, g: { id: string | null; league: string | null }): boolean {
+  const l = g.league ? s.own.leagues[g.league] : undefined;
+  return (g.id ? l?.games[g.id]?.waits : undefined) ?? l?.waits ?? s.hides;
+}
+/** A season's, where that's all that's known: its own, else its league's, else your account's. */
+export const seasonWaits = (s: ScoreSwitch, x: { seasonId: string; league: string | null }): boolean => s.own.seasons[x.seasonId] ?? scoreWaits(s, { id: null, league: x.league });
+
+/**
+ * Whether what adds a league's games up waits for you: a record, a table, a team's season. A record is a result, so where the league waits it always
+ * does; where it doesn't, while a game of it that waits on its own is held from you (begun, not shown, not seen by its age: it's in every one of them).
+ */
+export function sumsWait(s: ScoreSwitch, league: string | null, o: { shown: ReadonlySet<string>; windowFrom: number | null }, now = Date.now()): boolean {
+  if (scoreWaits(s, { id: null, league })) return true;
+  const games = (league ? s.own.leagues[league]?.games : null) ?? {};
+  return Object.entries(games).some(([id, g]) => g.waits && !!g.at && Date.parse(g.at) <= now && !o.shown.has(id) && !agedOut(g.at, o.windowFrom));
+}
+
 /** Whether a game has begun (by the provider, or by the clock). */
 export const begun = (g: Pick<GameMoment, "state" | "at">, now = Date.now()) => g.state !== "pre" || (!!g.at && Date.parse(g.at) <= now);
 

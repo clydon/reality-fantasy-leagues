@@ -2,6 +2,7 @@ import { goingHomeEachEpisode } from "./formats/rulebook-fits.js";
 import { momentsFor, type Moment } from "./formats/rulebook-moments.js";
 import { kindOf, partWord } from "./formats/rulebook-schema.js";
 import { drawInTurn } from "./game-spec/index.js";
+import { stintsOf, type Night } from "./stints.js";
 import type { RulebookAliases, RulebookBlocks } from "./formats/rulebook-schema";
 
 // Call it (docs/PLAN-new-design.md step 12 part 2; the mock's watching.js callSheet, show.js predictSheet and rulebook.js's
@@ -146,6 +147,18 @@ export interface EpisodeFacts {
   out: string[] | null;
   /** Every result is in: the moments that happened (event ids). null: not final yet. */
   events: Set<string> | null;
+  /** Who came back into the game in it, having left (docs/PLAN-returns.md); absent where nobody did. */
+  back?: string[];
+}
+
+/** Who's out going into episode `n`, by the episodes' results: somebody who's come back isn't, until they go again. */
+export function goneBefore(facts: Map<number, EpisodeFacts>, n: number): Set<string> {
+  const nights = new Map<string, Night<true>[]>();
+  for (const [ep, f] of [...facts].filter(([ep]) => ep < n).sort(([a], [b]) => a - b)) {
+    const [out, back] = [new Set(f.out ?? []), new Set(f.back ?? [])];
+    for (const id of new Set([...out, ...back])) nights.set(id, [...(nights.get(id) ?? []), { n: ep, out: out.has(id) || null, back: back.has(id) }]);
+  }
+  return new Set([...nights].filter(([, theirs]) => stintsOf(theirs).stints.at(-1)!.out !== null).map(([id]) => id));
 }
 
 export type Verdict =

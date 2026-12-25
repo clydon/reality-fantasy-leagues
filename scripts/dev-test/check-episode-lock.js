@@ -45,7 +45,6 @@ function check(ok, what, detail = "") {
   const closers = [];
   try {
     const fx = await fixture.up(pool);
-    for (const u of Object.values(fx.users)) await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [u]);
     const sid = fx.seasonId;
     const q = `?couch=${fx.couchId}`;
     // Episode 6 started an hour ago; 7 is in six days.
@@ -126,7 +125,7 @@ function check(ok, what, detail = "") {
 
       await page.goto(`${BASE}/show/${sid}/games`, { waitUntil: "load" });
       // Start a game (docs/PLAN-start-a-game-redo.md B1): Include it is a card under a game's How long?.
-      await page.locator('[data-start-row="start"]').click();
+      await require("./show-tab").start(page);
       await page.locator("[data-gallery=gallery]").waitFor({ timeout: 60000 });
       await page.locator("[data-gallery-lead]").first().click();
       await page.locator("[data-gallery-option=late]").waitFor({ timeout: 10000 }).catch(() => {});
@@ -151,7 +150,7 @@ function check(ok, what, detail = "") {
       await page.locator("[data-settings-lock]").first().waitFor({ timeout: 15000 }).catch(() => {});
       const row = page.locator(`[data-settings-game] [data-settings-lock]`).first();
       // Settings Round 3b (BACKLOG 157): the lock row's value is its state by effect; it opens in place to the states it can take.
-      check((await page.locator('[data-lock-state="open"]').count()) >= 1 && /Open to everyone/.test(await row.innerText()), "Manage: Episode 6's picks, open to everyone");
+      check((await page.locator('[data-lock-state="open"]').count()) >= 1 && /Open to all/.test(await row.innerText()), "Manage: Episode 6's picks, open to everyone");
       await row.scrollIntoViewIfNeeded();
       await shot("settings-lock");
       await wide("Settings");

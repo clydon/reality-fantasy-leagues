@@ -2,16 +2,17 @@
 
 // What Castaways' Stats is drawn with (docs/PLAN-every-stat.md; the design: docs/design-round/every-stat.md): a face, a few faces, a page's
 // own top with Back named for where you were, a row that goes somewhere; and what a page remembers while the app is open.
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, type LucideIcon } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { called } from "@/lib/game/cast-name.js";
-import type { Book, Person, Stat } from "@/lib/stats/every";
+import type { Book, Person } from "@/lib/stats/every";
 import type { ShowData } from "../../screens/show-space";
 import { useCameFromAddress, useNav } from "../../nav";
 import { isShowTab, paths } from "../../routes";
 import { FitLine } from "../../ui/fit-line";
 import { tabLabel } from "../../ui/show-bar";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 /** What every page of it reads. */
 export interface Ctx {
@@ -29,7 +30,7 @@ export interface Ctx {
 }
 export const press = "nd-press text-left";
 
-export const season = (show: ShowData) => `${show.header!.show.name.replace(/^ZT\s+/, "")}${show.header!.seasonNumber ? ` ${show.header!.seasonNumber}` : ""}`;
+export const season = (show: ShowData) => `${show.header!.show.name.replace(/^ZT\s+/, "")}${seasonTail(show.header!)}`;
 
 // ---------- colour ----------
 
@@ -142,7 +143,6 @@ export interface Seat {
   who?: "all" | "in";
   span?: [number, number];
   /** Someone's sheet on this stat, on a night (null: their latest or biggest). */
-  open?: { name: string; ep: number | null } | null;
   /** The table's column, the search on the way in, Faces or Stats. */
   sort?: string;
   q?: string;
@@ -202,6 +202,20 @@ export function useOpenStats(): (seasonId: string) => void {
     nav.push(paths.show(seasonId, "cast"));
   };
 }
+/** Which side of Castaways it's on, for the page and its top alike: a link's ?view=, else the last one used on this phone, which is read on the
+ *  phone (the server's render shows Faces). A link's side holds until you turn it yourself: Back to here finds the side you left. */
+export function useCastView(seasonId: string): [CastView, (v: CastView) => void] {
+  const asked = useSearchParams().get("view");
+  const [seat, setSeat] = useSeat(sideKey(seasonId, asked));
+  const kept = useSyncExternalStore(() => () => {}, readView, () => "faces" as CastView);
+  return [
+    seat.side ?? (asked === "stats" || asked === "faces" ? asked : kept),
+    (v) => {
+      setSeat({ side: v });
+      keepView(v);
+    },
+  ];
+}
 /** Where the tab's side is remembered, by what its link asked for. */
 export const sideKey = (seasonId: string, asked: string | null = null) => `${seasonId}:side:${asked}`;
 export const readBy = (): "totals" | "episode" => (stored(BY) === "episode" ? "episode" : "totals");
@@ -212,18 +226,7 @@ export const keepLately = (seasonId: string, key: string) => store(`${LATELY}:${
 
 // ---------- measuring ----------
 
-/** How wide this is on screen (390 until it's known: a phone's). */
-export function useWidth(): [(el: HTMLElement | null) => void, number] {
-  const [w, setW] = useState(390);
-  const [el, setEl] = useState<HTMLElement | null>(null);
-  useEffect(() => {
-    if (!el) return;
-    const seen = new ResizeObserver(() => setW(el.clientWidth || 390));
-    seen.observe(el);
-    return () => seen.disconnect();
-  }, [el]);
-  return [setEl, w];
-}
+export { useWidth } from "../../ui/use-width";
 /** A table's rows gliding to their new places when what it's sorted by changes (the app's restack, 420 ms), whatever order they were in. */
 export function useGlide(sortedBy: string | undefined) {
   const box = useRef<HTMLTableSectionElement>(null);
@@ -253,5 +256,3 @@ export function useBring(on: boolean) {
   }, [on]);
   return ref;
 }
-
-export const byStat = (ctx: Ctx, key: string | null | undefined): Stat | undefined => (key ? ctx.book.statOf(key) : undefined);

@@ -7,6 +7,9 @@
 .ch-ep { font-size: 17px; }
 .ch-tag { font-size: 12px; }
 .ch-head { font-size: 34px; }
+@media (max-width: 359px) {
+  .ch-head { font-size: 28px; }
+}
 .ch-more { font-size: 20px; }
 .ch-quote { font-size: 22px; font-weight: 600; line-height: 1.22; letter-spacing: -0.012em; }
 .ch-big { font-size: 96px; line-height: 0.86; }
@@ -15,6 +18,21 @@
 .ch-flash { font-size: 54px; }
 .ch-sweep { height: 96px; }
 .ch-name { text-shadow: 0 6px 26px rgba(0, 0, 0, 0.45); }
+
+/* The row, while there's more to slide to: it melts into the page over its last 92 px, and a plus stands there by itself. At its end Add's a card: what melts moves off
+   to the right, and the part the card has come in on (no poster's there by then) is clear at once, for its plus. There's one plus in sight at any time (row.tsx). */
+.ch-row {
+  mask-image: linear-gradient(#000, #000), linear-gradient(90deg, #000 calc(100% - 92px), rgba(0, 0, 0, 0.1) calc(100% - 26px), transparent);
+  mask-size: 50px 100%, 100% 100%;
+  mask-position: right -50px top 0, 0 0;
+  mask-repeat: no-repeat;
+}
+.ch-row[data-card] { mask-size: 50px 100%, calc(100% + 92px) 100%; mask-position: right 0 top 0, 0 0; }
+.ch-row:not([data-card]) :is(.ch-card, .ch-own), .ch-row[data-card] + .ch-lone { opacity: 0; }
+.ch-lone { filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.6)); transition: transform 0.14s cubic-bezier(0.16, 1, 0.3, 1); }
+.ch-row:has([data-add]:active) + .ch-lone { transform: scale(0.88); }
+.ch-row[data-turns] { transition: mask-size 0.2s cubic-bezier(0.16, 1, 0.3, 1); }
+.ch-row[data-turns] .ch-card { transition: opacity 0.2s ease; }
 
 /* On a short phone the words ride up the picture: they bring their own shade. */
 .ch-shade { display: none; }
@@ -115,7 +133,7 @@
   .ch-rise { animation: ch-fade 0.2s both; }
   .ch-seal { display: none; }
   .ch-unseal { animation: none; }
-  .ch-t { transition: none !important; }
+  .ch-t, .ch-row, .ch-card, .ch-lone { transition: none !important; }
   .ch-land { display: none; }
   .ch-before { transform: none; }
 }

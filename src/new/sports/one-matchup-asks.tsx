@@ -199,7 +199,7 @@ function WhoPickedWhom({ q, g, answers, right, stats }: { q: QuestionView; g: Ga
 }
 
 /** One person's several (Pick a few's three, a draft's team), each a face with its name and its number, and what they come to. */
-export function PersonPicks({ who, picks, end, sub = null, dim = false, onOpen }: { who: Who; picks: { id: string; name: string; photo: string | null; number: string | null; note: ReactNode; state: "right" | "wrong" | null }[]; end: ReactNode; sub?: string | null; dim?: boolean; onOpen?: () => void }) {
+export function PersonPicks({ who, picks, end, sub = null, dim = false, slots = 0, onOpen }: { /** At least this many places, the ones still to fill empty: it keeps its height as they go in. */ slots?: number; who: Who; picks: { id: string; name: string; photo: string | null; number: string | null; note: ReactNode; state: "right" | "wrong" | null }[]; end: ReactNode; sub?: string | null; dim?: boolean; onOpen?: () => void }) {
   const head = (
     <span className="flex min-h-9 items-center gap-2.5">
       <span className={`flex-none rounded-[3px] ${who.you ? "outline-2 outline-offset-1 outline-foreground" : ""}`}>
@@ -215,7 +215,7 @@ export function PersonPicks({ who, picks, end, sub = null, dim = false, onOpen }
   const body = (
     <>
       {head}
-      {picks.length ? (
+      {picks.length || slots ? (
         <span className="mt-2 grid grid-cols-3 gap-x-2 gap-y-3">
           {picks.map((p) => (
             <span key={p.id} className={`flex min-w-0 items-center gap-2 ${p.state === "wrong" ? "opacity-55" : ""}`}>
@@ -234,6 +234,9 @@ export function PersonPicks({ who, picks, end, sub = null, dim = false, onOpen }
                 {p.note != null && <span className="block truncate text-badge tabular-nums text-muted-foreground">{p.note}</span>}
               </span>
             </span>
+          ))}
+          {Array.from({ length: Math.max(0, slots - picks.length) }, (_, i) => (
+            <span key={`left-${i}`} aria-hidden className="block size-9 rounded-[2px] bg-secondary" />
           ))}
         </span>
       ) : null}
@@ -319,6 +322,13 @@ export function OneAsks({ d, skip, g, view, league, moment, held, me, mineOf, on
               <Halves q={q} options={options} mine={typeof mine === "string" ? mine : null} open={open} league={league} people={on} right={right} note={note} onAnswer={(x) => onAnswer(q, x)} />
             ) : open ? (
               <div className="mt-2.5">
+                {/* Several of them: yours over the list, a place each from the start (Sam's three were sixteen rows down it, one inside its fold,
+                    and the page still said "Pick three": the live night of 2026-12-23). */}
+                {several && q.answer === "person" && (
+                  <ul className="-mt-1 mb-3" data-one-mine={idsOf(mine).length}>
+                    <PersonPicks who={you} picks={idsOf(mine).map((id) => pickOf(q, view, id, null, null))} slots={q.pick ?? 1} end={<span className="flex-none text-body-small font-semibold tabular-nums text-muted-foreground">{idsOf(mine).length} of {q.pick}</span>} />
+                  </ul>
+                )}
                 <Answer q={q} value={mine} onValue={(x) => onAnswer(q, x)} others={d.questions} onPlayer={(_, name) => onPlayer(name)} />
               </div>
             ) : q.answer === "person" && !several ? (

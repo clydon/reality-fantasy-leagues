@@ -25,7 +25,9 @@ import { scopePool, scopeTeams, scorePool } from "./sports/scope";
 import { noSideBets } from "@/lib/game/start-gallery/index.js";
 import { asksToday, packFor } from "./game-words";
 import { refused } from "./game-writes";
-import { makeLeague } from "./new-game";
+import { makeLeague, readSeason } from "./new-game";
+import { untoldMoments } from "@/lib/game/formats/told.js";
+import { seenThrough } from "./guard";
 import { copyOf } from "./ours";
 import { addOwnMoments, ownMomentsOf } from "./own-moments";
 import { suggestedMoments, type SuggestedMoment } from "./suggested-moments";
@@ -33,6 +35,7 @@ import { leaguePhases, scheduleOf, settleIn } from "./phase-starts";
 import { queueSeasonBingo } from "./desk-research";
 import { madeGames, type MadeGame } from "./made-games";
 import { notifyGameStarted } from "./push-events";
+import { inRequest, wrote } from "./request-once";
 import { sportsGameNames } from "./sports/game-names";
 import { seenTo } from "./sports/places";
 import { applyPace, couchGamesOn, gameName, linkIn, locksByGame, paceAsked, startOptions, watchersOf, type StartOptions } from "./start-game";
@@ -80,7 +83,7 @@ export interface WizardPage {
 
 export type WizardOptions = StartOptions & {
   wizard: WizardPage | null;
-  /** Run it back: the game it plays again, as its rules (its spec, its dates left out: the sheet sets them on this season). */
+  /** Play it again: the game it plays again, as its rules (its spec, its dates left out: the sheet sets them on this season). */
   againSpec: Record<string, unknown> | null;
 };
 
@@ -97,17 +100,23 @@ export async function wizardOptions(user: SessionUser, seasonId: string, couchId
   const scope = pack.kind === "sport" ? { team: teams && teams.length === 1 ? teams[0] : null, filling: !(Array.isArray(ctx.poolOf) && ctx.poolOf.length) } : null;
   const listed = Math.max(0, ...opts.starts.map((e) => e.number));
   const last = pack.episodes.total ?? (listed >= opts.from ? listed : null);
-  return { ...opts, wizard: { page: { ctx, pack }, last, asksLeft: asks.left, tells: tells.length, made, scope, suggested }, againSpec: opts.again ? await againSpecOf(opts.again.leagueId, opts.again.questions) : null };
+  return { ...opts, wizard: { page: { ctx, pack }, last, asksLeft: asks.left, tells: tells.length, made, scope, suggested }, againSpec: opts.again ? await againSpecOf(opts.again.leagueId, opts.again.questions, await seenThrough(user.id, seasonId)) : null };
 }
 
-/** Run it back's game as its rules: the league's spec (StateLogic.gameOf), its span left for the sheet to set on this season. */
-async function againSpecOf(leagueId: string, canAsk: string[] | null): Promise<Record<string, unknown> | null> {
+/** Play it again's game as its rules: the league's spec (StateLogic.gameOf), its span left for the sheet to set on this season. */
+async function againSpecOf(leagueId: string, canAsk: string[] | null, seen: number): Promise<Record<string, unknown> | null> {
   const { rows } = await pool.query("SELECT state FROM leagues WHERE id = $1 AND deleted_at IS NULL", [leagueId]);
   const state = rows[0]?.state as LeagueState | undefined;
   if (!state) return null;
   const spec = structuredClone(StateLogic.gameOf(state)) as unknown as Record<string, unknown>;
   delete spec.span;
-  // A draft held to today's limits, as Run it back always did (start-game.ts againParts): starters, bench, a team's size.
+  // What it gives a moment the show sprang in an episode they haven't seen isn't theirs to know of (told.js): the new game has it from the rules.
+  const score = spec.score as { points?: Record<string, number>; only?: unknown } | undefined;
+  for (const id of untoldMoments(state.settings.rulebook?.data, seen)) {
+    if (score?.points) delete score.points[id];
+    if (score && Array.isArray(score.only)) score.only = score.only.filter((x) => x !== id);
+  }
+  // A draft held to today's limits, as Play it again always did (start-game.ts againParts): starters, bench, a team's size.
   const get = spec.get as { by?: string; each?: number } | undefined;
   const count = spec.count as { start?: number } | undefined;
   if (get?.by === "draft" && typeof get.each === "number") {
@@ -173,17 +182,26 @@ async function sameGameOn(here: { leagueId: string; name: string; archived?: boo
  * the starter sees it, made on the couch with them its Commissioner, linked to the couch's other games here, the couch told after
  * the hold. `made` says how the sheet got it (a rail game, Surprise me's seed, a typed ask's id), kept in Recent changes' detail.
  */
-export async function startFromSpec(
+export function startFromSpec(
   user: SessionUser,
   seasonId: string,
   couchId: string | null,
-  body: { spec?: unknown; name?: unknown; typed?: unknown; tell?: unknown; bots?: unknown; level?: unknown; late?: unknown; made?: unknown; pace?: unknown; timing?: unknown; at?: unknown; another?: unknown; own?: unknown; first?: unknown },
+  body: StartBody,
   now = new Date(),
-  o: { origin?: string; bot?: string; providers?: SportsProvider[] } = {}
+  o: { origin?: string; bot?: string; providers?: SportsProvider[]; /** A sport's, whose starter came for the game itself (types.ts Player). */ came?: boolean } = {}
 ): Promise<SpecStarted> {
+  // Its reads of the season shared, up to the game being made (request-once.ts `wrote`).
+  return inRequest(() => startOn(user, seasonId, couchId, body, now, o));
+}
+
+type StartBody = { spec?: unknown; name?: unknown; typed?: unknown; tell?: unknown; bots?: unknown; level?: unknown; late?: unknown; made?: unknown; pace?: unknown; timing?: unknown; at?: unknown; another?: unknown; own?: unknown; first?: unknown };
+
+async function startOn(user: SessionUser, seasonId: string, couchId: string | null, body: StartBody, now: Date, o: { origin?: string; bot?: string; providers?: SportsProvider[]; came?: boolean }): Promise<SpecStarted> {
   if (!isObj(body.spec)) throw new HttpError(400, "spec: the game to start");
   const late = body.late === true;
   const first = firstMoveOf(body.first);
+  // What the game will take from its season, read while the start is checked (new-game.ts readSeason).
+  const reading = isUuid(seasonId) ? readSeason(seasonId) : null;
   // A start on an episode that's aired is a catch-up at your own pace (startOptions' `start`); any other start is checked below.
   const asked = isObj(body.spec) && isObj(body.spec.span) && typeof body.spec.span.from === "number" ? body.spec.span.from : null;
   const opts = await startOptions(user, seasonId, couchId, null, now, late, asked);
@@ -280,25 +298,31 @@ export async function startFromSpec(
   // BACKLOG 344: the same game again on the couch (this season, the same rules over the same span: a tap, a reload and a tap) opens
   // the one it has, unless `another` asks for a second. A call (Make a game's, made at a moment of the game) is never the same twice.
   const call = isObj(body.made) && isObj(body.made.make) && body.made.make.kind === "call";
+  // Beside it, what the game is named by and the rules it plays by, should it be made.
+  const one = Spec.spanStart(spec.span as never);
+  const only = typeof one === "number" && Spec.spanEnd(spec.span as never) === one;
+  const about = Promise.all([
+    // A team's game by what it is ("Week 11 at Bengals": sports/game-names.ts), never "Game 10" (the user, 2026-11-23).
+    // A league's slate by its own episode's name ("Week 13", "Sun, Dec 7", "Round 12": slate.ts episodeLabel), never the sport's word
+    // and number ("Pick'em · Game 13": the user, 2026-12-03).
+    only ? sportsGameNames([seasonId], o.providers).then(async (names) => names.get(seasonId)?.[one as number]?.long ?? (await slateEpisodeName(seasonId, one as number))) : Promise.resolve(null),
+    copyOf(here.map((g) => g.leagueId)),
+  ]);
+  about.catch(() => {}); // awaited below
   if (couch && body.another !== true && !staged && !call) {
     const same = await sameGameOn(here, spec);
     if (same) return { leagueId: same.leagueId, name: same.name, from: Spec.spanStart(spec.span as never) ?? null, to: Spec.spanEnd(spec.span as never) ?? null, linked: false, told: 0, holdMs: 0, already: true };
   }
   const want = typeof body.name === "string" && body.name.trim() ? body.name.trim().slice(0, 60) : describe.short.title || "A game";
-  const { rows: seasonRow } = await pool.query("SELECT ss.season_number, s.slug FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1", [seasonId]);
+  const [label, copy] = await about;
+  const read = await reading;
+  if (!read?.row) throw new HttpError(404, "Season not found");
   // A one-episode game says its episode (start-game.ts gameName: Round 3's archive reads a game's kind from its name).
-  const one = Spec.spanStart(spec.span as never);
-  const only = typeof one === "number" && Spec.spanEnd(spec.span as never) === one;
   // (`typed`: the person typed the name, sent as typed: true. The sheet sends its base's name on every start and has no field to type
   // one yet, so a sent name alone isn't typed: the branch review, 2026-11-19.)
-  // A team's game by what it is ("Week 11 at Bengals": sports/game-names.ts), never "Game 10" (the user, 2026-11-23).
-  // A league's slate by its own episode's name ("Week 13", "Sun, Dec 7", "Round 12": slate.ts episodeLabel), never the sport's word
-  // and number ("Pick'em · Game 13": the user, 2026-12-03).
-  const label = only ? ((await sportsGameNames([seasonId], o.providers)).get(seasonId)?.[one as number]?.long ?? (await slateEpisodeName(seasonId, one as number))) : null;
   const name = gameName(want, here, only ? { episode: one as number, word: opts.part.singular.replace(/^./, (c) => c.toUpperCase()), label } : null, body.typed === true && typeof body.name === "string" && !!body.name.trim(), { userId: user.id, name: personName(user) });
   const starter = personName(user);
-  const row = { id: seasonId, number: seasonRow[0].season_number as number, slug: seasonRow[0].slug as string };
-  const copy = await copyOf(here.map((g) => g.leagueId));
+  const row = read.row;
   // A game in stages ends where its last stage does (span is its first stage's: where it starts). The branch review, 2026-11-19.
   const stagesList = staged ? (spec.stages as Record<string, unknown>[]) : [];
   const lastSpan = staged && isObj(stagesList[stagesList.length - 1]?.game) ? ((stagesList[stagesList.length - 1].game as Record<string, unknown>).span as Record<string, unknown> | undefined) : null;
@@ -322,8 +346,11 @@ export async function startFromSpec(
     couchId: couch,
     solo: couch ? null : "own",
     rulebookId: copy?.id ?? null,
+    read,
     before: (s) => {
-      seat = StateLogic.addPlayer(s, starter).id;
+      const p = StateLogic.addPlayer(s, starter);
+      if (o.came) p.came = true;
+      seat = p.id;
       for (let i = 0; i < bots; i++) addBot(s, level);
     },
     after: async (s, client, id) => {
@@ -398,6 +425,7 @@ export async function startFromSpec(
     }
     throw e;
   });
+  wrote("game");
   if (!leagueId) throw new HttpError(500, "Couldn't make the game, try again");
   if (staged) {
     await makeStages(user, leagueId, name, spec, { ...row, label: opts.label }, couch!, copy?.id ?? null, ctx, new Map(), false).catch(async (e) => {
@@ -425,11 +453,13 @@ export async function startFromSpec(
   // questions are in from the start (bots.ts answerForBots).
   // A failure here doesn't undo a game that's made: their answers then come with the next write to it.
   if (bots) await withLeagueLock(leagueId, () => undefined).catch((e) => console.error(`[start-spec] bots' first answers for ${leagueId}:`, e));
-  const linked = await linkIn(leagueId, here, user.id).catch((e) => {
-    console.error(`[start-spec] couldn't link ${leagueId}:`, e);
-    return false;
-  });
-  await followLeagueProgress(user.id, leagueId);
+  const [linked] = await Promise.all([
+    linkIn(leagueId, here, user.id).catch((e) => {
+      console.error(`[start-spec] couldn't link ${leagueId}:`, e);
+      return false;
+    }),
+    followLeagueProgress(user.id, leagueId),
+  ]);
   // At your own pace, bingo needs a bank the season may not have: asked of our bot, not waited on (start-game.ts's).
   if (opts.ownPace && o.origin) after(() => queueSeasonBingo(user.id, seasonId, o.origin!, now, o.bot));
 
@@ -439,7 +469,6 @@ export async function startFromSpec(
     seasonId,
     leagueId,
     starter,
-    show: opts.show,
     gameName: name,
     label: opts.label,
     from: fromPhase ? `when ${opts.phases.find((p) => p.id === fromPhase)?.name ?? "it"} starts` : `${P} ${span.from}`,

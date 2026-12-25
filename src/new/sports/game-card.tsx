@@ -5,6 +5,7 @@ import { HalfLogo } from "./team-half";
 import { useEffect } from "react";
 import { Check, ChevronRight, EyeOff, Pause, Play } from "lucide-react";
 import type { CallPick } from "@/lib/sports/fan-call";
+import { finalWords } from "@/lib/sports/schedule-day";
 import { useLiveNow, type WeekGame } from "../data";
 import { Avatar } from "../ui/bars";
 import { periodOf } from "./scorebug";
@@ -124,7 +125,7 @@ export function GameCard({
     top = (
       <>
         <span>
-          <b className="font-semibold text-foreground">Final</b>
+          <b className="font-semibold text-foreground">{finalWords(g)}</b>
           {g.at ? ` · ${dayOf(g.at, now)}` : ""}
         </span>
         {g.network && <span>{g.network}</span>}
@@ -186,7 +187,8 @@ export function GameCard({
         {hidden && shield && <HeldCover name={`${g.sides[0].short} at ${g.sides[1].short}`} onShow={shield.onShow} className="absolute bottom-1.5 right-0 top-1.5 z-[2] w-[58px]" />}
         <Wrap onOpen={onOpen} label={`${g.sides[0].short} at ${g.sides[1].short}: the game${hidden ? ", its score hidden" : ""}`}>
           {g.sides.map((x, i) => {
-            const lost = final && !hidden && x.winner === false;
+            // (A tie beats nobody: both went grey.)
+            const lost = final && !hidden && !x.winner && g.sides.some((s) => s.winner);
             const yours = mine === x.id;
             // Who picked this side: everyone's as they're made (calls are public; a sheet's show as made since 2026-12-19), you first.
             const faces: Picker[] = sheet ? (pickers?.get(x.id) ?? []) : counts[i].map((c) => ({ id: c.userId, name: c.userId === meId ? "You" : c.name, you: c.userId === meId }));
@@ -204,7 +206,7 @@ export function GameCard({
                   <div className="flex items-baseline gap-[7px]">
                     <span className={`type-caption truncate text-[20px] leading-tight text-white [text-shadow:0_1px_2px_rgba(0,0,0,.45)] ${lost ? "opacity-60" : ""}`}>{x.short}</span>
                     {final && !hidden && winner === x.id && <Check className="size-4 flex-none stroke-[3.5] text-white" aria-label="Won" />}
-                    {!hidden && !s.hidden && x.record && <span data-card-record className="type-num text-detail text-white/70">{recordWords(x.record, g.league)}</span>}
+                    {!hidden && !s.hidden && x.record && <span data-card-record className="type-num text-detail text-white/70 [word-spacing:0.12em]">{recordWords(x.record, g.league)}</span>}
                   </div>
                   {shown.length > 0 && (
                     <div data-card-pickers={x.id} className="mt-[3px] flex min-w-0 items-center gap-1.5 text-[12.5px] text-white/80">

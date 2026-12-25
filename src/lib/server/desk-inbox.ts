@@ -7,9 +7,12 @@ import { SEASON_NAME as seasonName, STRANDED } from "./desk";
 import { lackingUsual, scheduleOf } from "./desk-bot";
 import { castInboxItems } from "./desk-cast-page";
 import { openReports } from "./desk-reports";
+import { returnDoubts } from "./return-doubts";
 import { andList } from "./desk-seats";
+import { deskSeenThrough } from "./guard";
 import { hasSchedule, seasonSchedules, upNext } from "./schedule";
 import { deskNotices } from "./show-changes";
+import { libraryItems } from "./library/fresh";
 import { episodesLeft } from "./watched-results";
 import { signupMode, WAITING } from "./way-in";
 
@@ -26,7 +29,7 @@ import { signupMode, WAITING } from "./way-in";
 // with no schedule, and Coming up with "research N h later"; what the desk leaves behind is in the plan's As built.
 
 export interface InboxItem {
-  kind: "split" | "stale" | "phase" | "change" | "stranded" | "schedule" | "usual" | "cast" | "people" | "report" | "suggestion" | "made" | "show" | "catchup" | "sports";
+  kind: "split" | "stale" | "phase" | "change" | "stranded" | "schedule" | "usual" | "cast" | "people" | "report" | "suggestion" | "made" | "show" | "catchup" | "sports" | "library";
   title: string;
   line: string;
   href: string;
@@ -139,6 +142,19 @@ async function disputes(): Promise<InboxItem[]> {
     .map((o) => o.item);
 }
 
+/** Somebody a season's results have leaving twice, or on a show that brings people back doing something after they'd gone, with nothing to say
+ *  they came back (return-doubts.ts): one item an episode, never who. An exit that's waiting is told of with what else is waiting. */
+async function returnsInDoubt(): Promise<InboxItem[]> {
+  return (await returnDoubts()).flatMap((s) =>
+    [...new Set(s.doubts.filter((d) => !d.held).map((d) => d.episode))].slice(0, 5).map((n) => ({
+      kind: "stale" as const,
+      title: `${s.season}, Episode ${n}: a result doesn't fit with who's in the game`,
+      line: "The games leave it out till it's settled · on the episode's page",
+      href: `/desk/season/${s.seasonId}/e/${n}`,
+    }))
+  );
+}
+
 /** The episodes of a show somebody watches or plays that our bot has stopped looking up by itself, with no results from anyone
  *  (watched-results.ts): it found nothing four times over, or its games are past it. One item a season and reason. */
 async function missedEpisodes(now: Date): Promise<InboxItem[]> {
@@ -153,8 +169,9 @@ async function missedEpisodes(now: Date): Promise<InboxItem[]> {
   });
 }
 
-/** A phase that starts when the show says so (or when N are left), on an airing season, once something says it's begun. */
-async function phaseStarts(): Promise<InboxItem[]> {
+/** A phase that starts when the show says so (or when N are left), on an airing season, once something says it's begun; when, as far as `userId` has seen
+ *  (desk-held.ts). */
+async function phaseStarts(userId: string): Promise<InboxItem[]> {
   const { rows: books } = await pool.query(
     `SELECT r.id, r.season_id, r.blocks, r.phase_starts, ${seasonName} AS season FROM rulebooks r JOIN show_seasons ss ON ss.id = r.season_id JOIN shows s ON s.id = ss.show_id
       WHERE r.owner_kind = 'season' AND r.status = 'in_force' AND ss.status = 'airing'`
@@ -163,11 +180,11 @@ async function phaseStarts(): Promise<InboxItem[]> {
   for (const b of books) {
     const open = (b.blocks?.season?.phases ?? []).filter((p: { id: string; starts?: { type: string } }) => p?.starts && p.starts.type !== "episode" && (b.phase_starts ?? {})[p.id] == null);
     if (!open.length) continue;
-    const cues = await phaseCues(pool, b.season_id, b.blocks);
+    const [cues, upTo] = await Promise.all([phaseCues(pool, b.season_id, b.blocks), deskSeenThrough(userId, b.season_id)]);
     for (const p of open) {
       const c = cues[p.id];
       if (!c) continue;
-      const why = c.by === "left" ? `${c.left} left going into Episode ${c.episode}` : `${c.by === "research" ? "Research says" : "The results say"} it began in Episode ${c.episode}`;
+      const why = c.episode > upTo ? "It's begun, past where you are" : c.by === "left" ? `${c.left} left going into Episode ${c.episode}` : `${c.by === "research" ? "Research says" : "The results say"} it began in Episode ${c.episode}`;
       out.push({ kind: "phase", title: `${b.season}: when did ${String(p.name).toLowerCase().startsWith("the ") ? p.name : `the ${p.name}`} start?`, line: `${why} · its segments wait until it's set`, href: `/desk/rulebook/${b.id}` });
     }
   }
@@ -270,13 +287,14 @@ async function waiting(): Promise<InboxItem[]> {
 }
 
 /** Only what needs the admin: the community and its couches handle the rest. Most urgent first. */
-export async function inbox(now = new Date()): Promise<Inbox> {
+export async function inbox(userId: string, now = new Date()): Promise<Inbox> {
   const usual = await usualSchedule(pool);
-  const [split, fixes, missed, phases, notices, stranded, week, casts, people, reports, lacking] = await Promise.all([
+  const [split, doubts, fixes, missed, phases, notices, stranded, week, casts, people, reports, lacking] = await Promise.all([
     disputes(),
+    returnsInDoubt(),
     uncheckedFixes(),
     missedEpisodes(now),
-    phaseStarts(),
+    phaseStarts(userId),
     deskNotices(),
     strandedCouches(),
     theWeek(usual, now),
@@ -285,7 +303,7 @@ export async function inbox(now = new Date()): Promise<Inbox> {
     openReports(20),
     lackingUsual(usual),
   ]);
-  const items: InboxItem[] = [...fixes, ...split, ...missed, ...phases];
+  const items: InboxItem[] = [...fixes, ...split, ...doubts, ...missed, ...phases];
   // Something new the couches split on, or that couldn't go in on its own (step 6c part 2).
   for (const n of notices) {
     items.push({ kind: "change", title: `${n.season}: something new in Episode ${n.episode}?`, line: `${n.line ?? "The couches split"} · "${n.note.slice(0, 80)}"`, href: n.rulebookId ? `/desk/rulebook/${n.rulebookId}` : `/desk/season/${n.seasonId}` });
@@ -303,6 +321,8 @@ export async function inbox(now = new Date()): Promise<Inbox> {
       add: { seasonId: l.id, kind: l.kind },
     });
   items.push(...casts, ...people);
+  // The show library: an import that says otherwise than the site, and new shows wanted.
+  items.push(...(await libraryItems(now)));
   // A sports final kept as none because nothing could be read (docs/PLAN-sports-ready.md step 1.2: never zeroed silently), on a
   // season a game plays: it counts for nobody until it reads, and every run asks again (sports/finals.ts).
   const { rows: unread } = await pool.query(

@@ -1,4 +1,4 @@
-import { apiRoute, stateResponse } from "@/lib/server/api-route";
+import { apiRoute, saved } from "@/lib/server/api-route";
 import { requireLeagueRole } from "@/lib/server/auth-helpers";
 import { withLeagueLock, HttpError } from "@/lib/server/db";
 import { forPlayerChange } from "@/lib/server/change-log";
@@ -9,15 +9,15 @@ import { requireWaivers, waiverActor } from "@/lib/server/waiver-actor";
 // ranked, replacing the whole claim; empty withdraws it. The pre-v2 body { pickupIds, dropId, addIds } is
 // still accepted for one release, saved by part (waivers.js saveClaim). { spot: { dropId, addIds } } sets one
 // spot's ranked choices and keeps the rest (what Claim for sends). `playerId` is the commissioner claiming for someone. The
-// claim goes to waiver_claims, never into state -- what comes back is the league with its public
-// "who has claims in" updated. Read yours back with GET /waivers.
+// claim goes to waiver_claims, never into state, where only the public "who has claims in" changes.
+// Read yours back with GET /waivers.
 export const PUT = apiRoute(async (req, { params }: { params: Promise<{ leagueId: string }> }) => {
   const { leagueId } = await params;
   const { user, membership } = await requireLeagueRole(req, leagueId, "member");
   const body = (await req.json().catch(() => ({}))) as { playerId?: unknown; pairs?: unknown; pickupIds?: unknown; dropId?: unknown; addIds?: unknown };
 
   let actedFor = "";
-  const state = await withLeagueLock(
+  await withLeagueLock(
     leagueId,
     async (s, client) => {
       requireWaivers(s);
@@ -32,5 +32,5 @@ export const PUT = apiRoute(async (req, { params }: { params: Promise<{ leagueId
       return typeof change === "function" ? change(before, after) : change;
     }
   );
-  return stateResponse(req, state);
+  return saved(req);
 });

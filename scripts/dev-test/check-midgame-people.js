@@ -13,7 +13,8 @@
 //             phone, double every time; casey with points turned off; sam from the half, half each time; then riley, 20 minutes behind, at every
 //             break. Each phone's bank, and everyone's at that phone's moment, against this file's own sum
 //   twelve    the same with twelve on the couch: the table, the end, and a graphic with eleven others' answers
-//   rules     the route's own: more than there is, two phones at once, a changed answer, a moment behind, made-up odds, a result put right
+//   rules     the route's own: more than there is, two phones at once, a changed answer, a moment behind, made-up odds, a result put right,
+//             an answer to a break long gone from a phone that's had the game live since
 //   nba, nhl  (others: both) a game of theirs: nothing asks, nothing's read, the switch isn't there, no errors
 //   cost      five minutes at real speed with one phone live: each of its reads, how often (--minutes=5)
 //
@@ -682,6 +683,19 @@ async function rules() {
     const bots = bets.map((k) => [k.said["bot:Ada"]?.bet, k.said["bot:Max"]?.bet]);
     ok(bots.every((k) => k.every((n) => Number.isInteger(n) && n >= 0)), "alone, Ada and Max bet on each", bots.map((k) => k.join("/")).join(" "));
     ok(["bot:Ada", "bot:Max"].every((k) => sumOf(bets, plan, settles, k, Infinity) >= 0), "...and end on something", ["bot:Ada", "bot:Max"].map((k) => sumOf(bets, plan, settles, k, Infinity)).join(", "));
+    // The moment's on the phone's word, but not from someone whose phone has had the game live since (lib/sports/late.ts): the page left open on it,
+    // and an answer sent by hand for a break long gone. Refused once the plays have been out for half a minute.
+    await db.query("DELETE FROM midgame_calls WHERE couch_id = $1", [w.couchId]);
+    const room = `/api/sports/league/chat?${new URLSearchParams({ league: w.league, couch: w.couchId, on: w.event })}`;
+    await alex.call("GET", room);
+    ok((await say(alex, d, v(d)[0], 40)).status === 200, "on it live, with nothing of the plays on that phone: on its word");
+    await alex.call("GET", `${room}&told=1`);
+    ok((await say(alex, d, v(d)[0], 40)).status === 200, "told it live, the plays only just out: a send can be that slow");
+    await new Promise((x) => setTimeout(x, 31_000));
+    await alex.call("GET", `${room}&told=1`);
+    r = await say(alex, d, v(d)[1], 40);
+    ok(r.status === 409 && /too late/i.test(r.body.error), "told it live since: neither a new answer nor another one", `${r.status} ${r.body.error ?? ""}`);
+    ok((await say(riley, d, v(d)[0], 20)).status === 200, "riley, behind and never told: still theirs to answer");
   });
 }
 

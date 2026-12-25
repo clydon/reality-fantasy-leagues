@@ -1,5 +1,6 @@
 import type { Pool, PoolClient } from "pg";
 import { TIEBREAK_AFTER_MS, tiebreakOn } from "@db/bot-research.js";
+import { askSwitch } from "./watch-ask";
 import { isSuperAdminUser, requireAuth, type SessionUser } from "./auth-helpers";
 import { confirmAt, settleEverything } from "./community-results";
 import { pool, HttpError } from "./db";
@@ -11,6 +12,7 @@ import { signupMode, waitingCount } from "./way-in";
 import { SIGNUP_MODES, type SignupMode } from "@/lib/signups";
 import { previewSwitch, previewUsage, type PreviewMonth, type PreviewSwitch } from "./previews";
 import { shareNow } from "./preview-allowance";
+import { SEASON_NAME_SQL } from "@/lib/game/season-name.js";
 
 // The admin's desk (docs/PLAN-new-design.md step 6b part 2; the mock's community.js admin): results settle by
 // community, and the admin is the exception desk. Three tabs from the profile menu: Inbox (desk-inbox.ts: only what needs
@@ -81,6 +83,8 @@ export interface DeskSettings {
   confirmAt: number;
   /** Who can fill in results on a couch made from now on. */
   newCouchesAnyone: boolean;
+  /** Whether a couch can ask each other what they watch (watch-ask.ts). */
+  watchAsk: boolean;
   /** The rulebooks flag (every season's leagues play by its rulebook), the seasons switched on one by one (with how many games
    *  play by each one's rulebook), and how many leagues play by a rulebook now. */
   rulebooks: { everywhere: boolean; seasons: { id: string; name: string; games: number }[]; leagues: number };
@@ -120,7 +124,7 @@ export async function newCouchesAnyone(db: Db = pool): Promise<boolean> {
 
 export async function deskSettings(): Promise<DeskSettings> {
   const { rows: live } = await pool.query(
-    `SELECT ss.id, COALESCE(ss.name, s.name || ' ' || ss.season_number) AS name,
+    `SELECT ss.id, ${SEASON_NAME_SQL} AS name,
             (SELECT count(*)::int FROM leagues l WHERE l.deleted_at IS NULL AND l.settings ? 'rulebook'
                 AND l.settings->>'showId' = s.slug AND l.settings->>'wikiSeason' = ss.season_number::text) AS games
        FROM show_seasons ss JOIN shows s ON s.id = ss.show_id
@@ -130,6 +134,7 @@ export async function deskSettings(): Promise<DeskSettings> {
   return {
     confirmAt: await confirmAt(),
     newCouchesAnyone: await newCouchesAnyone(),
+    watchAsk: await askSwitch(),
     rulebooks: { everywhere: (await setting("rulebooks")) === true, seasons: live, leagues: on[0].n },
     tiebreak: { on: await tiebreakOn(pool), hours: TIEBREAK_AFTER_MS / 3600000, reach: await tiebreakReach() },
     autopilot: await autopilotSeasons(),
@@ -175,7 +180,7 @@ export async function settleAgain(user: SessionUser): Promise<{ seasons: number;
 /** Changes one setting (with its undo in History); the Confirmed threshold settles every community fact again. */
 export async function setDeskSetting(
   user: SessionUser,
-  body: { confirmAt?: unknown; newCouchesAnyone?: unknown; tiebreak?: unknown; signups?: unknown; botAi?: unknown; botAiRuns?: unknown; livePreviews?: unknown }
+  body: { confirmAt?: unknown; newCouchesAnyone?: unknown; watchAsk?: unknown; tiebreak?: unknown; signups?: unknown; botAi?: unknown; botAiRuns?: unknown; livePreviews?: unknown }
 ): Promise<DeskSettings & { changeIds: string[] }> {
   const was = await deskSettings();
   // The changes made, for the toast's Undo (each sheet changes one setting; a PUT may change several).
@@ -204,6 +209,25 @@ export async function setDeskSetting(
         undo: { type: "setting", key: "new_couch_fill", value: was.newCouchesAnyone },
         userId: user.id,
       })
+      );
+    }
+  }
+  // Whether friends can ask each other what they watch: off hides the asking and what's been asked.
+  if (body.watchAsk !== undefined) {
+    if (typeof body.watchAsk !== "boolean") throw new HttpError(400, "watchAsk is true or false");
+    if (body.watchAsk !== was.watchAsk) {
+      await putSetting("watch_ask", body.watchAsk);
+      changeIds.push(
+        await logDesk(pool, {
+          entity: "settings",
+          entityId: "watch_ask",
+          action: "set",
+          text: body.watchAsk ? "Friends can ask each other what they watch: on" : "Friends can ask each other what they watch: off",
+          before: was.watchAsk,
+          after: body.watchAsk,
+          undo: { type: "setting", key: "watch_ask", value: was.watchAsk },
+          userId: user.id,
+        })
       );
     }
   }
@@ -326,6 +350,7 @@ export async function restoreSetting(key: string, value: unknown, userId: string
     await putSetting("confirm_at", value);
     await settleEverything(userId);
   } else if (key === "new_couch_fill") await putSetting("new_couch_fill", value);
+  else if (key === "watch_ask") await putSetting("watch_ask", value === true);
   else if (key === "tiebreak") {
     await putSetting("tiebreak", value === true);
     nudgeBotClock();
@@ -342,6 +367,7 @@ export const settingsLines = async () =>
   byNewest([
     ...(await deskLines("settings", "confirm_at")),
     ...(await deskLines("settings", "new_couch_fill")),
+    ...(await deskLines("settings", "watch_ask")),
     ...(await deskLines("settings", "tiebreak")),
     ...(await deskLines("settings", "signups")),
     ...(await deskLines("settings", "bot_ai")),
@@ -353,7 +379,7 @@ export const settingsLines = async () =>
 // ---------- shared by the Inbox (desk-inbox.ts) and Find ----------
 
 /** A season's name, as SQL over `show_seasons ss` joined to `shows s`. */
-export const SEASON_NAME = `COALESCE(ss.name, s.name || ' ' || ss.season_number)`;
+export const SEASON_NAME = SEASON_NAME_SQL;
 const seasonName = SEASON_NAME;
 /** League `l` has people playing it and nobody running it (no Commissioner, no site admin among them). */
 export const STRANDED = `EXISTS (SELECT 1 FROM league_memberships m WHERE m.league_id = l.id)

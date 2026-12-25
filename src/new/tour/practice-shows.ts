@@ -67,6 +67,7 @@ export function practiceShow(tvmazeId: number, l: ListingSeason, now = Date.now(
   return {
     seasonId: id,
     seasonNumber: l.season?.number ?? null,
+    seasonCalled: null,
     seasonName: l.season?.name ?? null,
     status: l.season?.status ?? "upcoming",
     episodeCount: l.season?.episodeCount ?? null,

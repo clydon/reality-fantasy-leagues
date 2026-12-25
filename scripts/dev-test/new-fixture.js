@@ -30,6 +30,7 @@ const { Pool } = require("pg");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src") } });
 const { buildDemoState } = jiti("../../src/lib/game/demo-season-builder.ts");
 const S = require("../../src/lib/game/state-logic.js");
+const { olderHome } = require("./older-home");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
 const PASSWORD = "zt-pass-12345";
@@ -47,7 +48,7 @@ let SEEN = { alex: 5, riley: 5, jordan: 5, sam: 3 };
 let FINALISTS = false;
 const id = () => Array.from(crypto.randomBytes(24), (b) => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("");
 
-// The cast: Survivor 51's real castaways and the mock's photos of them (public/mock/showcase), never app users.
+// The cast: Survivor 51's real castaways and the front page's photos of them (public/landing), never app users.
 // The first one listed goes home first; placement counts up from the first out, the winner last.
 const FACES = [
   "aaliyah-puglia", "alexis-levine", "ana-sani", "brady-booker", "carter-krull", "cristian-chavez", "danny-kilby", "devin-way",
@@ -104,7 +105,7 @@ const billed = () => {
   for (let i = 0; out.length < REAL.cast.length; i++) for (const t of by) if (t[i]) out.push(t[i]);
   return out;
 };
-const castOf = () => REAL ? billed().map((c) => ({ name: c.name, photo: c.photo, tribe: REAL.tribes.find((t) => t.key === c.tribe)?.name ?? null })) : [...FACES.map((slug) => ({ name: nameOf(slug), photo: `/mock/showcase/img/survivor-51/${slug}.jpg` })), ...MORE.slice(0, Math.max(0, EPISODES + 1 - FACES.length)).map((name) => ({ name, photo: null }))];
+const castOf = () => REAL ? billed().map((c) => ({ name: c.name, photo: c.photo, tribe: REAL.tribes.find((t) => t.key === c.tribe)?.name ?? null })) : [...FACES.map((slug) => ({ name: nameOf(slug), photo: `/landing/survivor-51/${slug}.jpg` })), ...MORE.slice(0, Math.max(0, EPISODES + 1 - FACES.length)).map((name) => ({ name, photo: null }))];
 const dataOf = () => {
   if (REAL) {
     const n = REAL.cast.length;
@@ -185,7 +186,7 @@ async function insertResults(pool, seasonId, rows) {
   for (const [n, kind, who, method, eventType, postMerge = false] of rows) {
     await pool.query(
       `INSERT INTO season_decisions (season_id, episode_number, kind, castaway_name, method, event_type, post_merge, status, from_research, decided_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 'accepted', true, now())`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 'accepted', true, now()) ON CONFLICT DO NOTHING`, // (a real season's can say one thing of somebody twice)
       [seasonId, n, kind, who, method, eventType, postMerge]
     );
   }
@@ -265,6 +266,7 @@ async function up(pool, { art = false, episodes = 13, through = 5, seen = null, 
       id(), users[who], hash,
     ]);
   }
+  await olderHome(pool, Object.values(users));
 
   // The episode after the results (Episode 6 by default) airs three days from today at 8 PM Eastern, weekly from the premiere. A real
   // season with no premiere of its own (the snapshot) keeps its day: the next episode airs on the coming Wednesday (today's, before

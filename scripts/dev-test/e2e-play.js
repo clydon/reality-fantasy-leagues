@@ -46,8 +46,8 @@
 //        window that passed without them said once they've seen it. The run is <base>-<case>-<pace>-noclaim; shots in
 //        <run>/midseason/, a week's only when one of its checks fails (--shots=all: every week's).
 //        Speed (BACKLOG 459 (3), (5)): a page is read once it has settled (its own marker, no skeleton, a quiet DOM: settle()), never
-//        after a fixed sleep; a missing element reads as "" at once (textOf()); seats keep their sessions (browser.js keep); results
-//        filed here aren't embedded (EMBED_RESEARCH=off); e2e-serve.js serves a production build for a long pass.
+//        after a fixed sleep; a missing element reads as "" at once (textOf()); seats keep their sessions (browser.js keep);
+//        e2e-serve.js serves a production build for a long pass.
 //        Notifications and pushes (the user, 2026-12-10): the hourly reminder job runs on the run's own game at the reminder times (a
 //        day and two hours before airtime, after it at own pace), and after each episode every seat's notifications (the bell's rows,
 //        what a push says) are kept in run.json `pushes` for the reviewers, with a check that none gives away an episode the seat
@@ -116,8 +116,6 @@ process.env.AUTH_DATABASE_URL = (process.env.AUTH_DATABASE_URL || "").replace(/\
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(process.env.AUTH_DATABASE_URL)) throw new Error("e2e-play runs against a local database only");
 process.env.BASE = opt("base-url", process.env.BASE || "http://localhost:3013");
 const BASE = process.env.BASE;
-// Results filed here (playtest.js fileResults, in this process) skip research's embedding: no screen a run reads uses it (db/embeddings.js).
-process.env.EMBED_RESEARCH ||= "off";
 const W = 390, H = 844;
 const CASE = opt("case", "couch");
 if (!["couch", "solo", "bots"].includes(CASE)) throw new Error("--case is couch, solo or bots");
@@ -171,6 +169,8 @@ const GALLERY_BASE = MATCHUP ? "sp-game-draft" : SPORT ? "sp-league" : BASE_ID;
 // The app the run talks to reads its sports from the tape (e2e-serve.js --tape), and so does this process's app code (its jobs).
 if (SPORT) process.env.SPORTS_TAPE_URL ||= `http://127.0.0.1:${opt("tape", ST.PORT)}`;
 
+const Ways = require("./game-ways");
+const Tab = require("./league-tab");
 const E2E = require("./e2e-create");
 const ARCH = ["live", "behind", "binge", "forgets"];
 
@@ -673,16 +673,19 @@ async function matchupFromGamesTab(r, p, dir) {
   await p.goto(`${BASE}/league/${LEAGUE}/games`, { waitUntil: "domcontentloaded" });
   await p.addStyleTag({ content: "nextjs-portal{display:none!important}" }).catch(() => {});
   await p.locator("[data-league-games-tab]:not([data-loading])").waitFor({ timeout: 90000 });
-  const row = p.locator(`[data-games-next="${EVENT}"]`).first();
-  const found = await row.waitFor({ timeout: 30000 }).then(() => true).catch(() => false);
+  // (Start a game's first length is one real game: the fans' own team's next.)
+  await Tab.sheet(p, "night");
+  const row = p.locator('[data-covers="night"]').first();
+  const ours = (await pool().query("SELECT teams FROM season_events WHERE event_id = $1 LIMIT 1", [EVENT])).rows[0]?.teams?.map((t) => t.name) ?? [];
+  const found = ours.length === 2 && (await row.innerText().catch(() => "")).split("\n").some((l) => ours.every((t) => l.includes(t.split(" ").pop())));
   await settle(p, null, { quiet: 400, max: 4000 });
   await E2E.shot(p, path.join(dir, "0-league-games.jpg"));
   await fullShot(p, path.join(dir, "0-league-games-full.jpg"));
-  const head = found ? (await row.innerText().catch(() => "")).split("\n").slice(0, 3).join(" · ") : (await textOf(p, "[data-games-next]")).slice(0, 120);
+  const head = (await textOf(p, '[data-covers="night"]')).slice(0, 120);
   r.nextGame = { ok: found, head };
   r.steps.push(`The league's Games tab: ${found ? `the fans' next game first (${head})` : `NOT the run's game (${head || "no next game"})`}`);
   if (!found) throw new Error(`the league's Games tab doesn't offer ${EVENT} as the next game: ${head}`);
-  await row.locator('[data-game-tile="next-draft"]').first().click();
+  await Tab.start(p, { kind: "sp-game-draft" });
   const base = p.locator('[data-gallery="base"]').first();
   if (!(await base.waitFor({ timeout: 20000 }).then(() => true).catch(() => false))) {
     // A tile may open How it plays first: its Set it up goes on.
@@ -1043,20 +1046,23 @@ async function makeGame(r) {
   else if (SPORT) {
     await p.goto(`${BASE}/league/${LEAGUE}/games`, { waitUntil: "domcontentloaded" });
     await p.locator("[data-league-games-tab]:not([data-loading])").waitFor({ timeout: 90000 });
-    await p.locator("[data-games-season], [data-games-off]").first().waitFor({ timeout: 30000 }).catch(() => {});
+    await Tab.ready(p);
     await E2E.shot(p, path.join(dir, "0-league-games.jpg"), { whole: true });
+    // (A season that hasn't begun has one length to start, all of it: "It starts September 9".)
+    if (await p.locator("[data-start-a-game]").count()) await Tab.sheet(p, "season").catch(() => {});
     const seen = {
-      season: await p.locator("[data-games-season]").count(),
-      label: (await p.locator("[data-games-season]").first().innerText().catch(() => "")).split("\n")[0],
-      off: await p.locator("[data-games-off]").count(),
-      week: await p.locator("[data-games-week], [data-games-next]").count(),
+      season: await p.locator('[data-start-by-length="season"]').count(),
+      label: (await textOf(p, '[data-covers="season"]')).split("\n")[0],
+      off: await p.locator("[data-start-a-game]").count() ? 0 : 1,
+      week: await p.locator('[data-length="week"], [data-length="night"]').count(),
       bar: await p.locator("[data-league-bar]").first().innerText().catch(() => ""),
     };
-    const ok = seen.season > 0 && !seen.off && !seen.week && /the season to come/i.test(seen.label) && /preseason/i.test(seen.bar);
+    const ok = seen.season > 0 && !seen.off && !seen.week && /it starts|the season to come/i.test(seen.label) && /preseason/i.test(seen.bar);
     r.preseason = { ok, ...seen, bar: seen.bar.replace(/\s+/g, " ").slice(0, 120) };
     if (!ok) r.problems.push(`The league's Games tab in the preseason: ${JSON.stringify(r.preseason)}`);
     r.steps.push(`The league's Games tab in the preseason: ${ok ? "the season to come offered" : "NOT as designed"}`);
   }
+  if (SPORT && !MATCHUP) await p.keyboard.press("Escape").catch(() => {});
   if (!MATCHUP) await E2E.openSheet(p, r.season.seasonId);
   if (MATCHUP && r.na) return;
   // Start a game reviewed as a flow (the user, 2026-12-10): its sheet as it opens, the game chosen (first view and whole), the rows
@@ -1488,7 +1494,7 @@ async function draftStage(r) {
   for (const seat of r.seats.slice(1).filter((x) => x !== away)) {
     const theirs = preferOf(seat, st, ids).slice(0, need);
     const a = await apiOf(seat);
-    const res = await a.call("POST", `/api/leagues/${r.leagueId}/draft/blind/lock`, { playerId: r.pids[seat.username], castawayIds: theirs });
+    const res = await Ways.lock(a, r.leagueId, { playerId: r.pids[seat.username], castawayIds: theirs });
     if (res.status !== 200) r.problems.push(`${seat.label}'s draft lock: ${res.status} ${JSON.stringify(res.body).slice(0, 160)}`);
     D.picks[seat.username] = theirs;
   }
@@ -3229,7 +3235,7 @@ async function watchAlongShots(r, n, dirName = "watch") {
       await p.locator("[role=dialog]:visible").getByRole("button", { name: /^Start Episode \d+$/ }).waitFor({ state: "detached", timeout: 10000 }).catch(() => log(`Ep ${n}: the Start sheet stayed after Start`));
     }
     // The live view's top line (its clock ticks each second, so it settles at its cap).
-    await settle(p, "[data-watch-top], [data-watch-card]", { timeout: 20000, max: 4000 });
+    await settle(p, "[data-watch-top]", { timeout: 20000, max: 4000 });
     await E2E.shot(p, path.join(dir, `ep${n}-watch.jpg`));
     await E2E.shot(p, path.join(dir, `ep${n}-watch-full.jpg`), { whole: true });
   } catch (e) {
@@ -4744,7 +4750,8 @@ function checkMap(m) {
 const EXTRAS = [
   { key: "scores", at: "game", what: "the game page's Scores tab", full: true, open: (p) => tapSel(p, "[data-league-tab-button='scores']") },
   { key: "grid-start", at: "game", what: "the standings grid scrolled to its first episodes", open: async (p) => (await tapSel(p, "[data-league-tab-button='standings']")) && gridToStart(p) },
-  { key: "rules", at: "game", what: "Rules: how the game scores, waivers, how it ends", sheet: true, open: (p) => tapName(p, /^Rules$/) },
+  { key: "rules", at: "game", what: "How to play: the rules, waivers, how it ends", sheet: true, open: (p) => tapName(p, /^How to play$/) },
+  { key: "scoring", at: "game", what: "Scoring: what everything's worth, and your last episode (a game scored by moments)", open: async (p) => (await tapName(p, /^How to play$/)) && tapSel(p, "[data-to-scoring]") },
   { key: "claim", at: "game", what: "the claim sheet from the game page (Replace all)", sheet: true, open: (p) => tapName(p, /^Replace all/) },
   { key: "bot", at: "game", what: "a computer player's own sheet (its team, its weeks)", sheet: true, open: async (p) => (await tapSel(p, "[data-league-tab-button='standings']")) && tapSel(p, "button:has([data-face='bot']), button:has([data-bot-face])") },
   { key: "moves-stats", at: "tonight", what: "the lineup sheet's Stats side", sheet: true, open: async (p) => (await tapSel(p, "[data-strip] button")) && ((await tapSel(p, "[role=dialog] [data-moves-row]")) || true) && tapSel(p, "[role=dialog] [data-two-way='stats']") },

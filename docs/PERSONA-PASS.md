@@ -46,6 +46,39 @@ Ranked by how often people are there (5 = every visit) times how far from ten it
 
 **If only three:** 1 with 7 (one decision, one night: what the yellow button is for somebody who hasn't watched yet), then 4, then the reveal's "Your night".
 
+## What it missed (2026-12-23, afternoon)
+
+The screens with no design pass since the Prime Time look, and not among the 25 above, by how often somebody meets them (my guess). BACKLOG 830 for the lot. The Scoring round
+([scoring-spec.md](design-round/scoring-spec.md)) takes 2, 20 and 22, the points in 4 and 13, and the scoring in 12 and 19.
+
+| | Screen | Where |
+|---|---|---|
+| 1 | Episodes you've watched | `watching/where.tsx` |
+| 2 | A game's Rules | `show/league-sheets.tsx`, `show/game-sheets.tsx` |
+| 3 | Who's seen what, and a person | A person's sheet had its sports put right on Dec 23 |
+| 4 | How it works | `show/how-it-works.tsx` |
+| 5 | Add a show or team | `watching/search.tsx` |
+| 6 | The GIF sheet | `ui/gif-sheet.tsx` |
+| 7 | Finished games | |
+| 8 | The older episode page | `show/episodes.tsx` (`EpisodePage`, `EpisodeNight`), still opened from Previously on and a castaway's sheet: it should go, and those two open the new one (`show/record/`) |
+| 9 | Polls | |
+| 10 | Plan a watch along | |
+| 11 | Recent changes | |
+| 12 | Start a game's deeper settings | |
+| 13 | Getting a show ready | `show/getting-ready.tsx`, `show/make-game.tsx` |
+| 14 | Missing results and recaps | |
+| 15 | A league's Players, Chat, Call the season | |
+| 16 | Your couch's moments | |
+| 17 | The public pool for somebody alone | |
+| 18 | The tour | |
+| | **Only whoever runs a game** | |
+| 19 | Manage this game | |
+| 20 | This season's rules | `backstage/rules.tsx` |
+| 21 | Games you run, and Results | |
+| 22 | The maker's Scoring | `show/scoring.tsx` |
+
+**Of the 25 above, today:** built and live 1, 5, 6, 7, 11, 12, 14; partly 9 and 24; 2 is live behind each person's switch; 3 and 4 are the watch along's release; not built 8, 10, 13, 15 to 23.
+
 ## What runs through all of it
 
 - **The loudest thing is often a chore or a trap.** On most of the unfinished games' pages the yellow button is "I've watched Ep 8 · Reveal", false for whoever's reading it. Both Grandma readers had her tapping Reveal.

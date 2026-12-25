@@ -4,7 +4,7 @@
 // Situations (each its own viewer, so they can't disturb each other):
 //   survivor-watcher  zt_nd_casey follows the local copy of the REAL Survivor 51 through Ep 3, playing nothing there: Rob quit and
 //                     Patt was voted out (two Out plates), and Ep 3's real write-up, which ends in a "[Source: …](…)" link. Also Ep 3
-//                     on Episodes (What happened, at its foot, opened: the write-up there, its source line gone). Real castaways: frames stay in .ui-atlas.
+//                     on Episodes (What happened, under its title, read whole). Real castaways: frames stay in .ui-atlas.
 //   survivor-player   zt_nd_jordan on night-fixture's ZT Survivor 51 couch (three games), Ep 6 watched (Cristian out), with a
 //                     made-up write-up that matches the fixture's boot, at the longest a write-up runs (about 600 characters).
 //   story-show        zt_nd_alex on crew-fixture's ZT Yacht (a series standing in for Below Deck), through Ep 2, playing nothing:
@@ -15,14 +15,13 @@
 //   reveal-survivor   casey replays the real Survivor 51's Ep 3 reveal (two out): In this episode must come after the vote cards.
 //   reveal-story      alex replays ZT Yacht's Ep 2 reveal (nobody out): In this episode stays first.
 //                     Each records its slides in order (index.json `<id>.beats`) and shoots the vote and recap slides.
-// `--theme=studio` draws each page in Studio (light), in the page only (appearance.tsx paint's classes; nothing saved).
 // Frames per situation, under --out: <situation>.first.jpg (the page's top), .last.jpg (scrolled to Last time), .open.jpg (the
 // write-up opened; not with --before), .episodes.jpg (survivor-watcher only), .full.jpg; each one's words in a .txt; index.json
 // with where Last time, the write-up and Your night sit on the first view (R5 of the first-view requirements); overlaps.json.
 //
 // `--before` shoots today's page: run it with src/ stashed (`git stash push -- src/`, then `git stash pop`).
 // Headlines (migration 0456): ZT Survivor's Ep 6 and ZT Yacht's Ep 2 get one (made up); ZT Yacht's Ep 1 has none, so story-short
-// shows "In this episode" without one. The real Survivor 51's come from scripts/headlines-once.js on the local copy.
+// shows "In this episode" without one. The real Survivor 51's come with the local copy of production.
 //
 //   npm run dev   (BASE= for another server)
 //   node scripts/dev-test/story-writeup.js up        bring the fixtures and write-ups up (night-fixture watched, crew-fixture)
@@ -49,8 +48,6 @@ const OUT = path.resolve(opt("out", `.ui-atlas/stories/tonight-writeup/${BEFORE 
 const ZT_EP6_HEADLINE = "Cristian out 5–2, his Shot in the Dark missed";
 // A headline that disagrees with its write-up (a count the write-up doesn't have): Tonight leaves it off, the write-up shows alone.
 const WRONG_HEADLINE = "Cristian out 7–1, his Shot in the Dark missed";
-// --theme=studio: the page drawn in Studio (light) as appearance.tsx paint() draws it, in the page only, nothing saved.
-const THEME = opt("theme", null);
 const YACHT_HEADLINES = { 2: "Aesha's rules split the interior" };
 const W = Number(opt("width", 390)), H = Number(opt("height", 844));
 const ONLY = opt("only", null);
@@ -179,11 +176,6 @@ async function tonight(state, { id, who, season }) {
     await p.goto(`${process.env.BASE || "http://localhost:3000"}/show/${season}/tonight`, { waitUntil: "domcontentloaded" });
     await p.locator("[data-progress]").first().waitFor({ timeout: 90000 });
     await p.locator("[data-last-time]").first().waitFor({ timeout: 30000 });
-    if (THEME === "studio")
-      await p.evaluate(() => {
-        document.documentElement.classList.remove("dark");
-        document.documentElement.setAttribute("data-nd-theme", "studio");
-      });
     await p.waitForTimeout(2500);
     const m = await measure(p);
     console.log(`[writeup] ${id}: ${JSON.stringify(m)}`);
@@ -211,7 +203,10 @@ async function episodes(state, { id, who, season, n }) {
   const { page: p, close } = await open({ user: NF.username(who), pass: NF.PASSWORD, width: W, height: H, motion: "off" });
   try {
     await p.goto(`${process.env.BASE || "http://localhost:3000"}/show/${season}/episodes?page=ep${n}`, { waitUntil: "domcontentloaded" });
-    await p.locator(`[data-record="${n}"] [data-foot-story]`).first().click({ timeout: 90000 });
+    await p.locator(`[data-record="${n}"] [data-what-happened]`).first().waitFor({ timeout: 90000 });
+    // (A short one is all there: it has nothing to open.)
+    const more = p.locator(`[data-record="${n}"] [data-foot-story]`).first();
+    if (await more.count()) await more.click();
     await p.locator("[data-episode-story]").first().waitFor({ timeout: 15000 });
     await p.waitForTimeout(1500);
     await shoot(p, `${id}.episodes`);

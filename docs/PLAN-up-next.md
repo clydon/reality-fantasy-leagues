@@ -1,6 +1,6 @@
 # Up next for you (Tonight), and a slim All set
 
-> **Status (2026-11-19): Done.** Built 2026-11-02 (eb7188f6), the user's pick A. The plate and 'I watched it' still stand under one episode at a time and episode night. Left: the held work of making every reveal door ask first (BACKLOG 159).
+> **Status (2026-11-19): Done.** Built 2026-11-02 (eb7188f6), the user's pick A. 'I watched it' still stands under one episode at a time and episode night; the plate gave way to the progress control on 2026-11-15, and went with its Ask the couch sheet and its check on 2026-12-23. Left: the held work of making every reveal door ask first (BACKLOG 159).
 
 The user, 2026-11-01, after React with a GIF shipped: "put much more thought into the reveal next episode UI/UX": a way to ask
 people to watch along, to move on to the next episode yourself, and to add your GIF when you reveal (or wherever makes the best

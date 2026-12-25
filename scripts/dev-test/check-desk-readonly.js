@@ -68,7 +68,7 @@ function check(ok, what, detail = "") {
 
 // ---------- the fixture ----------
 
-// The cast: Survivor 51's real castaways and the mock's photos of them (public/mock/showcase), never app users (as
+// The cast: Survivor 51's real castaways and the front page's photos of them (public/landing), never app users (as
 // new-fixture.js). The first listed goes home first.
 const FACES = [
   "aaliyah-puglia", "alexis-levine", "ana-sani", "brady-booker", "carter-krull", "cristian-chavez", "danny-kilby", "devin-way",
@@ -82,7 +82,7 @@ const data = (players) => ({
   players: players.map((k) => ({ key: k, name: U(k), color: "#888" })),
   groups: TRIBES.map(([key, name, color]) => ({ key, name, color })),
   castaways: FACES.map((slug, i) => ({
-    key: `k${i}`, name: nameOf(slug), placement: i + 1, photoUrl: `/mock/showcase/img/survivor-51/${slug}.jpg`, groupKey: TRIBES[i % 3][0],
+    key: `k${i}`, name: nameOf(slug), placement: i + 1, photoUrl: `/landing/survivor-51/${slug}.jpg`, groupKey: TRIBES[i % 3][0],
     exitEpisode: Math.min(i + 1, EPISODES), exitMethod: i === 17 ? "Sole Survivor" : "Voted Out",
   })),
 });
@@ -172,7 +172,7 @@ async function up(pool) {
   // The season's cast and accepted results (the Cast tab's stats count these), from Outlast's own.
   for (const [i, slug] of FACES.entries()) {
     await pool.query("INSERT INTO season_cast (season_id, name, tribe_name, photo_url, sort_order) VALUES ($1, $2, $3, $4, $5)", [
-      ids.season, nameOf(slug), TRIBES[i % 3][1], `/mock/showcase/img/survivor-51/${slug}.jpg`, i,
+      ids.season, nameOf(slug), TRIBES[i % 3][1], `/landing/survivor-51/${slug}.jpg`, i,
     ]);
   }
   await pool.query("UPDATE show_seasons SET cast_approved_at = now() WHERE id = $1", [ids.season]);
@@ -351,7 +351,7 @@ const REAL_LEAGUES = `SELECT md5(string_agg(id || name || join_code || coalesce(
     check(tableRows === 4 && you === 0, "Games: its table, four rows, nobody \"you\"", `${tableRows} rows, ${you} you`);
     const foot = (await pg.locator("[data-read-only-foot]").innerText()).trim();
     check(foot === `Through Episode 3, where you are. 4 players · run by ${U("nina")}.`, "the foot line: through 3, where you are; who runs it", foot);
-    check((await pg.locator("[data-dock], [data-games-join]").count()) === 0, "no dock, nothing to join");
+    check((await pg.locator("[data-dock], [data-join-button]").count()) === 0, "no dock, nothing to join");
     await shot("02-games");
     await wide("Games");
     const games = sent.find((s) => s.ro && (s.path === `/api/seasons/${ids.season}/games` || s.path === "/api/screen"));
@@ -427,8 +427,7 @@ const REAL_LEAGUES = `SELECT md5(string_agg(id || name || join_code || coalesce(
     check((await pg.locator("[data-read-only-bar]").count()) === 1, "under the Read-only plate still");
     await shot("08c-stat");
     await pg.locator("[data-total], [data-grid-row]").first().click();
-    await pg.locator('[data-door="person"]').click();
-    await pg.waitForSelector("[data-person-page]", { timeout: 15000 });
+    await pg.waitForSelector("[data-face-card]", { timeout: 15000 });
     await shot("08d-person");
     await wide("a person's page");
     await pg.locator("[data-back]").click();
@@ -481,9 +480,9 @@ const REAL_LEAGUES = `SELECT md5(string_agg(id || name || join_code || coalesce(
     check(/You play it: it opens as you/.test(await pg.locator('[data-game-open="you"]').innerText()), "Mine: You play it: it opens as you");
     await pg.locator("[data-game-open]").click();
     await pg.waitForURL(new RegExp(`/show/${ids.season}/games`), { timeout: 30000 });
-    await pg.waitForSelector(`[data-game-card="${ids.mine}"]`, { timeout: 30000 });
+    await require("./show-tab").game(pg, ids.mine).waitFor({ timeout: 30000 });
     await pg.waitForTimeout(600);
-    check((await pg.locator("[data-read-only-bar]").count()) === 0 && (await pg.locator(`[data-table="${ids.mine}"]`).count()) === 0, "it opens as them: no plate, their own card");
+    check((await pg.locator("[data-read-only-bar]").count()) === 0 && (await pg.locator(`[data-table="${ids.mine}"]`).count()) === 0, "it opens as them: no plate, their own line");
     await shot("10-mine-as-you");
     check((await opens()) === before + 4, "four opens, four History lines");
 

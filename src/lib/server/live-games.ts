@@ -874,7 +874,7 @@ async function facesOf(seasonId: string, n: number, names: string[]): Promise<(n
     pool.query<{ name: string; photo_url: string | null }>("SELECT name, photo_url FROM season_cast WHERE season_id = $1 AND name = ANY($2)", [seasonId, names]),
     groupsAt(seasonId, n, n - 1),
     groupColors(seasonId),
-    scoreBook(seasonId),
+    scoreBook(seasonId, n),
   ]);
   const blocks = (book?.blocks ?? null) as RulebookBlocks | null;
   const groupsOk = !!blocks?.cast?.groups && !(blocks.twists ?? []).some((t) => t.type === "secretRole");

@@ -1,3 +1,4 @@
+import { asDoing } from "../game/due-words.js";
 import { someNamed } from "../game/people-named";
 import { num } from "../game/glance";
 import { amountOf, leadOf, leadWords, ordinal, placeWords, type LeadWords } from "../game/modules";
@@ -495,7 +496,8 @@ export interface GlanceBank {
  * A Betting pool's row (lane 6 part 49, the bank module's G: "Bank 640 · 2 bets open"): your bank, never one of your bets as if it were
  * the game's pick ("Your pick: Under 47.5", "You were wrong · Under 47.5"). Before and while it's on, your bets and what's riding
  * ("3 bets · 250 riding": every bet settles at the final, so nothing's won till then); held, the shield's words; at a final you've seen,
- * your bank and place ("Bank 550 · up 50 · tied 2nd"). No bets before the start: null (the row's move says it); after, "No bets".
+ * your bank and place ("Bank 550 · up 50 · tied 2nd"; one played alone has nobody to be placed against, and is settled once every bet
+ * says how it went). No bets before the start: null (the row's move says it); after, "No bets".
  */
 export function bankGlance(x: SportGlanceIn, b: GlanceBank): SportGlance | null {
   const g = x.games.find((y) => y.id === x.events[0]);
@@ -506,9 +508,11 @@ export function bankGlance(x: SportGlanceIn, b: GlanceBank): SportGlance | null 
   const riding = `${b.bets} ${b.bets === 1 ? "bet" : "bets"} · ${n(b.staked)} riding`;
   if (!begun) return line(riding, `${n(b.staked)} riding`);
   if (x.held(g!.id)) return line(`${riding} · score hidden`, "Hidden");
-  const me = (x.seats ?? []).find((s) => s.you);
+  const alone = x.players < 2 && x.picks.length > 0 && x.picks.every((p) => p.outcome !== "waiting") ? { points: x.you.points, place: null } : undefined;
+  const me = (x.seats ?? []).find((s) => s.you) ?? alone;
   if (!x.over || !me) return line(`${riding} · ${g!.final ? "settling" : "under way"}`, `${n(b.staked)} riding`);
   const d = me.points - b.start;
+  if (me.place === null) return line(`Bank ${n(me.points)} · ${d > 0 ? `up ${n(d)}` : d < 0 ? `down ${n(-d)}` : "even"}`, `Bank ${n(me.points)}`);
   const tied = (x.seats ?? []).filter((s) => s.place === me.place).length > 1;
   const words = `Bank ${n(me.points)} · ${d > 0 ? `up ${n(d)}` : d < 0 ? `down ${n(-d)}` : "even"} · ${tied ? "tied " : ""}${ordinal(me.place)}`;
   return { ...line(words, `Bank ${n(me.points)}`), outcome: me.place === 1 && !tied ? "right" : null };
@@ -968,7 +972,8 @@ export function chipLines(name: string, number: string | null, second: string | 
 
 /**
  * A week's picks move as a row says it, short enough for its lock beside it at 390 (lane 6 part 12: "Finish your picks (3 to go) ·
- * locks Wed 1…" was cut): "Pick 3 more", "Make your 7 picks"; any other move's words as they are, a bracket's count after a dot.
+ * locks Wed 1…" was cut): "Pick 3 more", "Make your 7 picks"; one question by what you do ("Pick who wins": due-words.js); any other move's
+ * words as they are, a bracket's count after a dot.
  */
 export function moveWords(text: string): string {
   const left = /^Finish your picks \((\d+) to go\)$/.exec(text);
@@ -981,7 +986,7 @@ export function moveWords(text: string): string {
   // Full, but someone in it won't play: "Fix your lineup" (part 58: the league's row said "Fix your episode 12 lineup · 2 to fix").
   const lineup = /^(Set|Fix) your episode \d+ lineup/.exec(text);
   if (lineup) return `${lineup[1]} your lineup`;
-  return text.replace(/ \(([^)]+)\)$/, " · $1");
+  return asDoing(text.replace(/ \(([^)]+)\)$/, " · $1"));
 }
 
 /**

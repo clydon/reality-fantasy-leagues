@@ -35,19 +35,6 @@ export function sharingFrom(raw: unknown, now: Sharing): Sharing | null {
   return { ...now, ...(r as Partial<Sharing>) };
 }
 
-export const PRESET_WORDS: { id: SharePreset; title: string; line: string; recommended?: boolean }[] = [
-  { id: "all", title: "Everything", line: "Where you are in each show, when you're watching, your GIFs and reactions", recommended: true },
-  { id: "games", title: "Just my games", line: "Your games, GIFs and reactions. Not what you watch or where you are" },
-  { id: "min", title: "Only what games need", line: "Your picks and scores once they lock. Nothing else" },
-];
-
-export const SWITCH_WORDS: Record<ShareSwitch, { title: string; line: string }> = {
-  where: { title: "Where I am in each show", line: "What you watch, and how far you are" },
-  now: { title: "When I'm watching", line: "That you're watching along right now, and which episode" },
-  gifs: { title: "My episode GIFs", line: "The GIF you react to each episode with" },
-  reactions: { title: "My watch along reactions", line: "For whoever watches the episode after you" },
-};
-
 /**
  * How far someone is, as the couch sees it when they share Where I am (the mock's watching.js Who's watching and couchWatchHTML,
  * streaming.js progress): a weekly show "Caught up", "Up to Episode 5", "Not started"; one watched at your own pace "Finished", "Ep

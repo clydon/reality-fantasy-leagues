@@ -1,6 +1,6 @@
 import StateLogic from "@/lib/game/state-logic.js";
 import * as Seq from "@/lib/game/sequence/index.js";
-import { callKeys, callQuestions, isRight, settleSays, verdictOf, type CallBook, type CallFace, type CallQuestion, type EpisodeFacts, type MadeCall, type Verdict } from "@/lib/game/calls";
+import { callKeys, callQuestions, goneBefore, isRight, settleSays, verdictOf, type CallBook, type CallFace, type CallQuestion, type EpisodeFacts, type MadeCall, type Verdict } from "@/lib/game/calls";
 import { poolCallOf, type GameCalls } from "@/lib/game/game-view";
 import { episodesByPlayer } from "@/lib/game/game-plays";
 import { pickWindow } from "@/lib/game/pool-view";
@@ -11,11 +11,13 @@ import type { RulebookBlocks } from "@/lib/game/formats/rulebook-schema";
 import { publicMediaSrc } from "@/lib/game/selectors";
 import { seasonRulebook } from "@db/rulebooks.js";
 import { resolveFormat } from "@db/show-formats.js";
+import { asKnown } from "./known-rules";
 import { shared } from "./ask";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { requireCouch } from "./couches";
 import { HttpError, pool } from "./db";
 import { fnvUnit } from "@/lib/game/fnv.js";
+import { isReturn } from "@/lib/game/stints.js";
 import { EVERYTHING, seenThrough } from "./guard";
 import { LEAGUE_SEASON_JOIN } from "./league-season";
 import { latestAired, seasonSchedules, type SeasonSchedule } from "./schedule";
@@ -89,9 +91,11 @@ function episodeNumber(n: unknown): number {
   return e;
 }
 
-/** The season's rulebook as its calls read it: its own, else its show's format read back as blocks. */
-export async function seasonBook(seasonId: string): Promise<CallBook> {
-  const row = await seasonRulebook(shared, seasonId);
+/** The season's rulebook as its calls read it: its own, else its show's format read back as blocks. `told`: how far whoever it's for has got
+ *  (known-rules.ts); Infinity where it only works something out. */
+export async function seasonBook(seasonId: string, told: number): Promise<CallBook> {
+  const own = await seasonRulebook(shared, seasonId);
+  const row = own && (await asKnown(own, told, shared as never));
   if (row?.blocks) return { blocks: row.blocks as RulebookBlocks, aliases: row.aliases ?? null };
   const { rows } = await pool.query("SELECT s.format FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1", [seasonId]);
   const format = await resolveFormat(pool, rows[0]?.format ?? null);
@@ -145,14 +149,15 @@ export async function episodeFacts(seasonId: string, book: CallBook, through: nu
   const idOf = new Map(people.map((c) => [norm(c.name), c.id]));
   const wins = winnerMethods(book);
   const finals = new Set<number>(full.map((r) => r.n as number));
-  const byEp = new Map<number, { out: string[]; noexit: boolean; events: Set<string> }>();
+  const byEp = new Map<number, { out: string[]; back: string[]; noexit: boolean; events: Set<string> }>();
   for (const r of rows) {
-    const e = byEp.get(r.n) ?? { out: [], noexit: false, events: new Set<string>() };
+    const e = byEp.get(r.n) ?? { out: [], back: [], noexit: false, events: new Set<string>() };
     if (r.kind === "elimination" && !wins.has(r.method)) e.out.push(idOf.get(norm(r.name ?? "")) ?? `name:${r.name}`);
     if (r.kind === "noexit") e.noexit = true;
     if (r.kind === "event" && r.event && (r.units == null || Number(r.units) > 0)) {
       e.events.add(r.event);
       finals.add(r.n);
+      if (isReturn(r.event)) e.back.push(idOf.get(norm(r.name ?? "")) ?? `name:${r.name}`);
     }
     byEp.set(r.n, e);
   }
@@ -162,15 +167,15 @@ export async function episodeFacts(seasonId: string, book: CallBook, through: nu
     out.set(n, {
       out: e && e.out.length ? e.out : e?.noexit || final ? [] : null,
       events: final ? (e?.events ?? new Set()) : null,
+      ...(e?.back.length ? { back: e.back } : {}),
     });
   }
   return out;
 }
 
-/** Who's still in going into episode `n`: the season's cast, less who went home before it. */
+/** Who's still in going into episode `n`: the season's cast, less who went home before it (and hasn't come back). */
 function stillInAt(cast: SeasonCastRow[], facts: Map<number, EpisodeFacts>, n: number): CallFace[] {
-  const gone = new Set<string>();
-  for (const [ep, f] of facts) if (ep < n) for (const id of f.out ?? []) gone.add(id);
+  const gone = goneBefore(facts, n);
   return cast.filter((c) => !gone.has(c.id)).map((c) => ({ id: c.id, name: c.name, ...(c.goesBy ? { goesBy: c.goesBy } : {}), photo: c.photo }));
 }
 
@@ -298,7 +303,7 @@ async function context(user: SessionUser, seasonId: string, couchId: string | nu
   const [schedule, seen, book, couch, cast] = await Promise.all([
     seasonSchedules([seasonId], now).then((m) => m.get(seasonId)),
     seenThrough(user.id, seasonId),
-    seasonBook(seasonId),
+    seasonBook(seasonId, n - 1),
     scopeOf(user, couchId),
     castOf(seasonId),
   ]);
@@ -495,7 +500,7 @@ export async function callRights(
       ])
     : { rows: [] as { user_id: string; episode: number; question: string; answer: string }[] };
   const calls: MadeCall[] = rows.map((r) => ({ userId: r.user_id, episode: r.episode, key: r.question, answer: r.answer }));
-  const book = opts.book ?? (await seasonBook(seasonId));
+  const book = opts.book ?? (await seasonBook(seasonId, upTo));
   const talk = kindOf(book.blocks) === "talk";
   const factsAll = talk || !bots.length ? null : await episodeFacts(seasonId, book, upTo);
   // E1c: computer players' calls, guessed (the user, 2026-11-18: "calls are guesses so that could be essentially randomized"), the
@@ -545,11 +550,11 @@ async function botCalls(seasonId: string, book: CallBook, bots: { playerId: stri
   if (to < from) return [];
   const cast = await castOf(seasonId);
   const out: MadeCall[] = [];
-  const gone = new Set<string>();
   for (let n = 1; n <= to; n++) {
     if (n >= from) {
       const keys = callKeys(book, n, cast.length > 0);
-      const still = cast.filter((c) => !gone.has(c.id));
+      const gone = facts ? goneBefore(facts, n) : null;
+      const still = cast.filter((c) => !gone?.has(c.id));
       for (const b of bots) {
         const lean = b.level === "sharp" ? 0.3 : b.level === "casual" ? 0.5 : 0.4;
         for (const key of keys) {
@@ -559,21 +564,27 @@ async function botCalls(seasonId: string, book: CallBook, bots: { playerId: stri
         }
       }
     }
-    for (const id of facts?.get(n)?.out ?? []) gone.add(id);
   }
   return out;
 }
 
 /** Your calls on the open episode (how many of its questions you've called, of how many), for a Weekly Calls move. */
-export async function callsMade(userId: string, seasonId: string, now = new Date()): Promise<{ episode: number; airAt: string; made: number; of: number } | null> {
-  const schedule = (await seasonSchedules([seasonId], now)).get(seasonId);
-  const open = openEpisode(schedule, now);
+export async function callsMade(userId: string, seasonId: string, now = new Date()): Promise<{ episode: number; airAt: string | null; made: number; of: number; late?: true } | null> {
+  const [schedule, seen] = await Promise.all([seasonSchedules([seasonId], now).then((m) => m.get(seasonId)), seenThrough(userId, seasonId)]);
+  // The episode that aired while you haven't watched it is the one to call first, until you do (readCalls' `late`); the next one's calls
+  // ask for the one before it to be seen (its `behind`), so they aren't due before then: Home said they were (the due check, 2026-12-23).
+  const mark = seen === EVERYTHING ? Number.POSITIVE_INFINITY : seen;
+  const book = await seasonBook(seasonId, mark);
+  const aired = latestAired(schedule, now);
+  const late = mark === aired - 1 && (await lateOn(userId, seasonId, aired, mark, schedule, now));
+  const next = late ? null : openEpisode(schedule, now);
+  if (next && kindOf(book.blocks) !== "talk" && mark < next.number - 1) return null;
+  const open = late ? { number: aired, airAt: null } : next;
   if (!open) return null;
-  const book = await seasonBook(seasonId);
   const cast = (await pool.query("SELECT 1 FROM season_cast WHERE season_id = $1 LIMIT 1", [seasonId])).rows.length > 0;
   const keys = callKeys(book, open.number, kindOf(book.blocks) !== "talk" && cast);
   const { rows } = await pool.query("SELECT question FROM episode_calls WHERE user_id = $1 AND season_id = $2 AND episode = $3", [userId, seasonId, open.number]);
-  return { episode: open.number, airAt: open.airAt, made: rows.filter((r) => keys.includes(r.question)).length, of: keys.length };
+  return { episode: open.number, airAt: open.airAt, made: rows.filter((r) => keys.includes(r.question)).length, of: keys.length, ...(late ? { late } : {}) };
 }
 
 /** A season's cast by id, for mapping a league's castaways to the season's (a pool's Who goes home?). */
@@ -605,7 +616,7 @@ export async function leagueCalls(o: {
   // A game over a span counts its own shows only (settings.endEpisode).
   const end = StateLogic.endEpisode(o.state);
   const through = Math.min(o.mark ?? Number.POSITIVE_INFINITY, end ?? Number.POSITIVE_INFINITY);
-  const book = o.book ?? (await seasonBook(o.seasonId));
+  const book = o.book ?? (await seasonBook(o.seasonId, through));
   const userIds = o.state.players.map((p) => o.userOf(p.id)).filter((id): id is string => !!id);
   // E1c: Weekly Calls' computer players call too (their tally is by seat); a pool's Who goes home? is a person's alone.
   const bots = calls && !pooled ? (o.state.players as (LeagueState["players"][number] & { botLevel?: string })[]).filter((p) => p.automated && !p.disabled).map((p) => ({ playerId: p.id, level: p.botLevel })) : [];
@@ -676,7 +687,7 @@ export function weeklyCallMoves(userId: string, games: CallGame[], states: Map<s
 export const hasCalls = (state: LeagueState): boolean => !!StateLogic.piecesOf(state).hasCalls;
 
 type CallGame = { leagueId: string; name: string; seasonId: string | null; archived?: boolean; span?: { from: number; to: number } | null };
-type CallMove = { kind: "calls"; text: string; href: string; leagueId: string; leagueName: string; episode: number; deadline: string; who: "you" };
+type CallMove = { kind: "calls"; text: string; href: string; leagueId: string; leagueName: string; episode: number; deadline: string | null; late?: true; who: "you" };
 
 /** The home's Weekly Calls moves, given whether each game is Weekly Calls (`calls`: read from its state above, or from its card:
  *  home-cards.ts), so both reads make them one way (BACKLOG 506). */
@@ -696,6 +707,7 @@ export async function callMoves<G extends CallGame>(userId: string, games: G[], 
       leagueName: g.name,
       episode: made.episode,
       deadline: made.airAt,
+      ...(made.late ? { late: true as const } : {}),
       who: "you" as const,
     });
   }

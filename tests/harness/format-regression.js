@@ -1,7 +1,7 @@
 // Regression harness for the show formats (src/lib/game/formats/). Not a test: it prints everything a
 // format feeds into -- every request the connectors would send (system prompt, user prompt, the JSON
 // schema in all three provider dialects), the paste prompts and skeleton, parse/repair/validation of
-// fixed answers, the staged results, the reviewer notes, the wiki read's validation, implied events,
+// fixed answers, the staged results, the reviewer notes, implied events,
 // default points and Active Roster scores -- for every registered format, on fixed fixtures.
 //
 // The method docs/PLAN-show-formats.md phase 1 used and docs/PLAN-ai-generated-show-formats.md phase 2
@@ -24,7 +24,6 @@ const crypto = require("node:crypto");
 const { z } = require("zod");
 const { zodOutputFormat } = require("@anthropic-ai/sdk/helpers/zod");
 const R = require("../../db/episode-research.js");
-const W = require("../../db/wiki-sync.js");
 const Formats = require("../../src/lib/game/formats/index.js");
 const StateLogic = require("../../src/lib/game/state-logic.js");
 
@@ -132,107 +131,6 @@ for (const id of FORMAT_IDS) {
     // A ctx that's falsy-free but has neither field.
     emptyCtx: run(entry, {}),
   })));
-}
-
-// ---------- the wiki read ----------
-const WIKI_CAST = ["Ada Lovelace", "Grace Hopper", "Alan Turing", "Katherine Johnson", "Hedy Lamarr", "Claude Shannon", "Barbara Liskov", "Edsger Dijkstra"];
-const wikiState = () =>
-  StateLogic.migrateLeagueState({
-    settings: {},
-    castaways: WIKI_CAST.map((name, i) => ({ id: `c${i}`, name, status: "active", ownerIds: [] })),
-    episodes: [],
-  });
-
-function wikiExtractions(format) {
-  const m = format.exitMethods;
-  const win = format.winnerExitMethod;
-  const base = (eps) => ({ episodes: eps });
-  const common = [
-    {
-      number: 1, title: "One", airDate: "Jan 1", postMerge: false,
-      eliminations: [{ name: "Ada", method: m[0] }],
-      groupChanges: [{ name: "Grace Hopper", group: "Blue" }, { name: "Alan Turing", group: "Hedy & Alan" }],
-      events: [],
-    },
-    {
-      number: 2, title: "Two", airDate: null, postMerge: true,
-      eliminations: [{ name: "Grace Hopper", method: m[1] }, { name: "Alan Turing", method: m[2] }, { name: "Ada Lovelace", method: m[0] }, { name: "Mystery Person", method: m[0] }],
-      groupChanges: [{ name: "Ada Lovelace", group: "Red" }, { name: "Katherine", group: null }],
-      events: [],
-    },
-    {
-      number: 3, title: "Finale", airDate: "Mar 3", postMerge: true,
-      eliminations: [{ name: "Katherine Johnson", method: m[m.length - 3] || m[0] }, { name: "Hedy Lamarr", method: win }],
-      events: [],
-    },
-    { number: 3, title: "dup", eliminations: [], events: [] },
-    { number: 99, eliminations: [], events: [] },
-  ];
-  const types = format.wiki.eventTypes;
-  common.forEach((ep, i) => {
-    for (const [j, type] of types.entries()) {
-      ep.events.push({ type, name: WIKI_CAST[(i + j) % WIKI_CAST.length], confidence: j % 2 ? "low" : "high" });
-    }
-    if (types.length) ep.events.push({ type: types[0], name: WIKI_CAST[i % WIKI_CAST.length], confidence: "high" });
-  });
-  const list = [["common", base(common)]];
-  if (format.id === "survivor") {
-    list.push([
-      "survivor",
-      {
-        mergeEpisode: 2,
-        episodes: [
-          { number: 1, title: "A", airDate: null, postMerge: true, eliminations: [{ name: "Ada", method: "Voted Out" }], exiled: [{ name: "Grace" }, { name: "Nobody" }],
-            events: [{ type: "individualImmunity", name: "Alan Turing", confidence: "high" }, { type: "zeroVotesSafe", name: "Ada", confidence: "low" }] },
-          { number: 2, title: "B", airDate: null, postMerge: false, eliminations: [],
-            events: [{ type: "individualImmunity", name: "Alan Turing", confidence: "high" }, { type: "idolPlayed", name: "Claude", confidence: "low" }] },
-        ],
-      },
-    ]);
-  }
-  if (format.id === "traitors") {
-    list.push([
-      "traitors",
-      {
-        originalTraitors: [{ name: "Ada Lovelace" }, { name: "Grace Hopper" }, { name: "Ada" }],
-        episodes: [
-          { number: 1, title: "A", airDate: null, recruited: [], eliminations: [{ name: "Alan Turing", method: "Murdered" }, { name: "Katherine Johnson", method: "Banished" }],
-            roundTables: [{ banished: "Katherine Johnson", votes: [{ voter: "Ada", votedFor: "Katherine" }, { voter: "Hedy Lamarr", votedFor: "Katherine Johnson" }, { voter: "Katherine Johnson", votedFor: "Hedy" }, { voter: "Claude Shannon", votedFor: "Barbara Liskov" }, { voter: "Barbara Liskov", votedFor: "Hedy Lamarr" }] }],
-            events: [{ type: "shieldWon", name: "Claude", confidence: "high" }] },
-          { number: 2, title: "B", airDate: null, recruited: [{ name: "Hedy Lamarr" }], eliminations: [{ name: "Grace Hopper", method: "Banished" }],
-            roundTables: [{ banished: "Grace Hopper", votes: [{ voter: "Hedy Lamarr", votedFor: "Grace Hopper" }, { voter: "Claude", votedFor: "Grace" }, { voter: "Grace Hopper", votedFor: "Claude Shannon" }, { voter: "Edsger Dijkstra", votedFor: "Claude Shannon" }] }, { banished: null, votes: [{ voter: "Ada", votedFor: "Edsger" }] }],
-            events: [] },
-          { number: 3, title: "Fin", airDate: null, recruited: [], eliminations: [{ name: "Barbara Liskov", method: "Banished" }, { name: "Claude Shannon", method: "Finalist" }, { name: "Ada Lovelace", method: "Winner" }, { name: "Hedy Lamarr", method: "Winner" }],
-            roundTables: [{ banished: "Barbara Liskov", votes: [{ voter: "Ada", votedFor: "Barbara" }, { voter: "Claude Shannon", votedFor: "Barbara Liskov" }] }], events: [] },
-        ],
-      },
-    ]);
-  }
-  if (format.id === "challenge") {
-    list.push([
-      "challenge",
-      {
-        episodes: [
-          { number: 1, title: "A", airDate: "x", dailyWinners: [{ name: "Ada" }, { name: "Grace Hopper" }],
-            eliminationRound: [{ name: "Alan Turing", via: "nominated", result: "won" }, { name: "Katherine Johnson", via: "nominated", result: "lost" }, { name: "Hedy Lamarr", via: "volunteer", result: "won" }, { name: "Claude Shannon", via: "nominated", result: "not needed" }, { name: "Barbara Liskov", via: "nominated", result: "not needed" }],
-            eliminations: [{ name: "Katherine Johnson", method: "Eliminated" }, { name: "Barbara Liskov", method: "Quit" }],
-            groupChanges: [], events: [{ type: "captain", name: "Ada", confidence: "high" }] },
-          { number: 2, title: "Final", airDate: null, dailyWinners: [], eliminationRound: [],
-            eliminations: [{ name: "Edsger Dijkstra", method: "Finalist" }, { name: "Alan Turing", method: "Finalist" }, { name: "Grace Hopper", method: "Winner" }], groupChanges: [], events: [] },
-        ],
-      },
-    ]);
-  }
-  return list;
-}
-
-for (const id of FORMAT_IDS) {
-  const format = Formats.formatFor(id);
-  section(`${id} :: wiki episodes schema :: sent to Anthropic`, sent(format.wiki.episodesSchema(z)));
-  for (const [tname, terms] of Object.entries(TERM_SETS)) section(`${id} :: wiki episodes prompt (${tname})`, format.wiki.episodesPrompt(terms));
-  for (const [label, extracted] of wikiExtractions(format)) {
-    section(`${id} :: wiki validate, ${label}`, attempt(() => W.validateEpisodes(extracted, wikiState(), TERM_SETS.default, format)));
-  }
 }
 
 // ---------- league state: points, implied events, scores ----------

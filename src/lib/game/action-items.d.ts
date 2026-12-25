@@ -11,10 +11,10 @@ export interface ActionItem {
   kind: ActionKind;
   /** Short, imperative: what to do. The league's name is shown alongside it, not in it. */
   text: string;
-  /** Where doing it happens, within the league. Hash targets an Overview section. */
-  href: string;
   /** Weekly items (lineup, pick, results): the episode number it's for. */
   episode?: number;
+  /** "pickup": who left, whose place it is to fill (a castaway's id). */
+  drop?: string;
   /** "pickup": the deadline (ISO), shown in the viewer's own time ("by Tue 8 PM"); null when there's none. */
   by?: string | null;
   /** When it's due (ISO): a lineup or pick locks at air time, a claim at its deadline, a guess before the
@@ -74,20 +74,8 @@ export function actionItems(
 /** The ended, in-play episode with no results that a commissioner should fill in next, if any. */
 export function resultsDueEpisode(state: LeagueState, now?: number): Episode | null;
 
-/** Whether an episode's results are a commissioner's to fill in at `now`: it has ended, and in a researched game our bot has had its turn. */
-export function resultsDueBy(state: LeagueState, ep: Episode, now: number): boolean;
-
 /** When an episode's results become its commissioner's (resultsDueBy's moment, ms), or null with no air time. */
 export function resultsDueAt(state: LeagueState, ep: Episode): number | null;
 
-/** Where a commissioner fills in an episode's results: research when the league has a season, else by hand. */
-export function resultsHref(state: LeagueState, ep: Episode): string;
-
 /** When an item is due, for sorting: -Infinity for "now" (a draft turn, results, choosing where to start), Infinity for no deadline. */
 export function dueAt(item: ActionItem): number;
-
-/** Soonest first (Up next's order); ties keep their order. */
-export function byDue(a: ActionItem, b: ActionItem): number;
-
-/** Where this league's Waivers pages live: /waivers (Active Roster's old /research/waivers redirects there). */
-export function waiversHref(state: LeagueState): "/waivers";

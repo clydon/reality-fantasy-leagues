@@ -7,7 +7,7 @@
 //   - when it's open for each person (their own clock), how it's decided (the moment someone scores it; research corrects it after;
 //     the couch says for its own question), whether it can carry to the next episode, and the night's tally.
 import { entryShapes, type Entry, type EntryShapes } from "./formats/rulebook-entry.js";
-import { phaseRanges } from "./formats/rulebook-compile.js";
+import { phaseRanges, segmentRange } from "./formats/rulebook-compile.js";
 import { momentsFor } from "./formats/rulebook-moments.js";
 import type { RulebookBlocks } from "./formats/rulebook-schema";
 import { confirmedOf, counting, momentOf, standing as stands, type LiveResult } from "./live-results";
@@ -218,13 +218,13 @@ const list = <T>(v: T[] | null | undefined): T[] => (Array.isArray(v) ? v : []);
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const lowerFirst = (s: string) => (s ? s[0].toLowerCase() + s.slice(1) : s);
 
-type Seg = { id: string; name: string; often?: string; phase?: string; decidedBy?: string; decides?: string };
+type Seg = { id: string; name: string; often?: string; phase?: string; from?: string; until?: string; decidedBy?: string; decides?: string };
 
-/** Whether a segment runs this episode: one of a single phase only in it (the finale only on the last episode). */
+/** Whether a segment runs this episode: one of a single phase only in it (the finale only on the last episode), one of several while they're on. */
 function inPhase(seg: Seg, ctx: OffersCtx, ranges: ReturnType<typeof phaseRanges>): boolean {
-  if (seg.often !== "onePhase" || !seg.phase) return true;
-  if (seg.phase === "finale") return ctx.lastEpisode != null && ctx.episode === ctx.lastEpisode;
-  const r = ranges[seg.phase];
+  if (seg.often === "onePhase" ? !seg.phase : !seg.from && !seg.until) return true;
+  if (seg.often === "onePhase" && seg.phase === "finale") return ctx.lastEpisode != null && ctx.episode === ctx.lastEpisode;
+  const r = segmentRange(seg as Parameters<typeof segmentRange>[0], ranges);
   return !!r && ctx.episode >= r.from && (r.until == null || ctx.episode <= r.until);
 }
 
@@ -554,6 +554,11 @@ export function openFor(call: Pick<ShowCall, "madeAtMs" | "spanMs" | "ended">, p
   if (p.atMs < call.madeAtMs) return "notYet";
   return p.atMs < call.madeAtMs + call.spanMs ? "open" : "closed";
 }
+
+/** Whether somebody may be told a call's words, as a line's (said.ts): one made from what's offered says nothing of what's happened, so it's there
+ *  before they start; a question its maker typed may say anything, so it's heard at its moment on their own clock, or once they've seen the episode. */
+export const mayHear = (call: Pick<ShowCall, "madeAtMs"> & { ask: Pick<CallAsk, "form"> }, p: { mine: boolean; seen: boolean; atMs: number | null }): boolean =>
+  call.ask.form !== "own" || p.mine || p.seen || (p.atMs !== null && p.atMs >= call.madeAtMs);
 
 /** When it closes on everyone's clock, ms into the episode. */
 export const closesAtMs = (call: Pick<ShowCall, "madeAtMs" | "spanMs">) => call.madeAtMs + call.spanMs;

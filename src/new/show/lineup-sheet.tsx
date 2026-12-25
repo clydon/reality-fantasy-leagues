@@ -15,6 +15,7 @@ import { SwipePager, type PagerHandle } from "../ui/swipe-pager";
 import { castName, faceIn, openMoves } from "./moves";
 import { Face } from "./parts";
 import { groupShort } from "./dock";
+import { bySlots, slotsFor, slotWord } from "./slot-words";
 
 // A Weekly Lineup player's sheet (the 2026-10-30 mock): week by week as bars, the dashed line their average; then the week
 // picked: who started, with what each scored that episode and why, and the bench (scored, didn't count), or for the episode
@@ -63,11 +64,6 @@ export function nextWeek(g: GameView): { episode: number; airsAt: string | null;
   // Before the draft nobody has a lineup, set or not (lane 6 part 58: a season league's page said "Set" to a seat with no team).
   for (const r of g.table) if (undrafted(r)) out.add(r.playerId);
   return { episode: p.episode, airsAt: g.lineup?.episode === p.episode ? g.lineup.airsAt : null, done: new Map(p.people.filter((x) => !out.has(x.playerId)).map((x) => [x.playerId, x.done])) };
-}
-
-/** The week a sheet opens on when nothing asked for one: the latest with results, else the one being set. */
-export function latestWeek(g: GameView, r: TableRow): number | null {
-  return r.weeks.at(-1)?.episode ?? nextWeek(g)?.episode ?? null;
 }
 
 /** What scored, without the rulebook's aside: "Voted with the majority (voted for who went home)" is "Voted with the majority". */
@@ -218,8 +214,8 @@ function WeekPane({ g, r, it, next, words, onClose, onFace: face, openEpisode }:
         : g.lineup?.eachGame
         ? // (Game by game, TEMP-UI: Designs needed item 38.)
           set
-          ? "Each player locks when their game starts. Nobody sees it before then."
-          : `Not set yet. Each player locks when their game starts${carries ? "; until you set one, last week's stands in." : "."}`
+          ? "You can change anyone until their game starts. Nobody sees it before then."
+          : `Not set yet. You can change anyone until their game starts${carries ? "; until you set one, last week's stands in." : "."}`
         : set
         ? g.lineup?.sportLock ? "Yours to change until it locks. Nobody sees it before then." : "Yours to change until it airs. Nobody sees it before then."
         : `Not set yet.${carries ? " Until you set one, last week's stands in." : ""}`
@@ -271,6 +267,9 @@ function WeekPane({ g, r, it, next, words, onClose, onFace: face, openEpisode }:
   const started = cap ? [...w.started].sort((a, b) => Number(b.id === cap.id) - Number(a.id === cap.id)) : w.started;
   // Its square: set late by someone playing at their own pace, or (head to head) a matchup waiting on their lineup.
   const sq = g.plays.rows[r.playerId]?.find((s) => s.episode === it.n);
+  // An athlete's position is on his face (cast-props.ts); a castaway has none.
+  const sport = [...w.started, ...w.bench].some((s) => !!faceIn(g, s.id)?.role);
+  const spots = slotsFor(w.started.map((s) => s.id), g.lineup?.lineupSlots);
   const wait = sq?.waiting ? g.waiting?.find((x) => x.episode === it.n && (x.playerId === r.playerId || x.playerId === sq.result?.against)) : undefined;
   return (
     <div data-week-pane={it.n}>
@@ -296,8 +295,17 @@ function WeekPane({ g, r, it, next, words, onClose, onFace: face, openEpisode }:
       </div>
       <p className="type-label mb-2 mt-[18px] text-muted-foreground">Started</p>
       {w.started.length === 0 && <p className="text-sm text-muted-foreground">Nobody started this week.</p>}
-      {/* Cells to the top: a card is a button, and a button stretched to the row's height centres what's in it, so a starter with
-          a shorter line under the name (none, for a 0) sat lower than the rest (the user, 2026-11-22; check-lineup-week-cards.js). */}
+      {sport ? (
+        // A sport's nine or ten, a row each as the lineup is set (dock.tsx SportLineup): his spot, his face, what he scored it with, his points.
+        <div data-week-rows={started.length}>
+          {bySlots(started.map((s) => s.id), g.lineup?.lineupSlots).map((id) => {
+            const s = started.find((x) => x.id === id)!;
+            return <AthleteRow key={id} g={g} id={id} spot={spots.get(id)} points={s.points} line={[cap?.id === id ? `Captain ×${cap.times}` : null, s.why.length ? shortWhy(s.why[0]) : null].filter(Boolean).join(" · ")} onFace={onFace} attrs={{ "data-starter": id }} />;
+          })}
+        </div>
+      ) : (
+      /* Cells to the top: a card is a button, and a button stretched to the row's height centres what's in it, so a starter with
+          a shorter line under the name (none, for a 0) sat lower than the rest (the user, 2026-11-22; check-lineup-week-cards.js). */
       <div className="grid grid-cols-3 items-start gap-2">
         {started.map((s) => {
           const c = faceIn(g, s.id);
@@ -320,6 +328,7 @@ function WeekPane({ g, r, it, next, words, onClose, onFace: face, openEpisode }:
           );
         })}
       </div>
+      )}
       {(w.slots ?? []).map((x) => (
           <div key={x.slot} data-week-slot={x.slot} className="mt-3 flex min-h-[52px] items-center gap-3 border-t border-border pt-2">
             <span className={`type-kicker flex-none rounded-[2px] px-1.5 py-0.5 ${x.status === "held" ? "bg-good text-good-foreground" : "bg-quiet-tag text-quiet-tag-foreground"}`}>Group slot{(w.slots ?? []).length > 1 ? ` ${x.slot + 1}` : ""}</span>
@@ -347,6 +356,7 @@ function WeekPane({ g, r, it, next, words, onClose, onFace: face, openEpisode }:
           </div>
           {w.bench.map((s) => {
             const c = faceIn(g, s.id);
+            if (sport) return <AthleteRow key={s.id} g={g} id={s.id} points={s.points} line="" onFace={onFace} attrs={{ "data-bench": s.id }} quiet />;
             return (
               <FaceDoor key={s.id} id={s.id} onFace={onFace} attrs={{ "data-bench": s.id }} className="flex min-h-[52px] w-full items-center gap-3 border-t border-border">
                 <Face src={c?.photo ?? null} name={c?.name} draggable={false} className="size-9 rounded-[3px] opacity-55 grayscale-[0.5]" />
@@ -359,6 +369,30 @@ function WeekPane({ g, r, it, next, words, onClose, onFace: face, openEpisode }:
       )}
       <div className="h-2" />
     </div>
+  );
+}
+
+/** An athlete in a week that's been played: his spot (else his position), his face, his surname and number, his team and what scored most, and his
+ *  points. */
+function AthleteRow({ g, id, spot, points, line, onFace, attrs, quiet = false, plain = false, className = "" }: { g: GameView; id: string; spot?: string; points: number; line: string; onFace?: (id: string) => void; attrs: Record<string, string>; /** The bench: it didn't count. */ quiet?: boolean; /** A sum, not what one week gave: no plus. */ plain?: boolean; className?: string }) {
+  const c = faceIn(g, id);
+  return (
+    <FaceDoor id={id} onFace={onFace} attrs={attrs} className={`flex min-h-14 w-full items-center gap-2.5 border-t border-border py-1 ${className}`}>
+      <span className={`type-caption grid h-7 w-10 flex-none place-items-center rounded-[3px] text-detail tracking-[0.02em] ${quiet ? "text-muted-foreground" : "bg-secondary"}`}>{spot ?? slotWord(c?.role)}</span>
+      <Face src={c?.photo ?? null} name={c?.name} draggable={false} className={`size-10 flex-none rounded-[3px] bg-secondary text-detail ${quiet ? "opacity-60" : ""}`} />
+      <span className="min-w-0 flex-1">
+        <span className="type-row flex min-w-0 items-baseline gap-1.5 font-bold">
+          <span className="min-w-0">
+            <FitName px={15} least={12}>
+              {castName(c, g)}
+            </FitName>
+          </span>
+          {c?.number ? <span className="type-num flex-none text-detail text-muted-foreground">#{c.number}</span> : null}
+        </span>
+        <small className="mt-1 block truncate text-detail leading-tight text-muted-foreground">{[c?.tribe?.name.trim().split(/\s+/).at(-1), line].filter(Boolean).join(" · ")}</small>
+      </span>
+      <b className={`type-num flex-none text-num ${quiet ? "text-muted-foreground" : ""}`}>{plain ? (points < 0 ? `−${fmt(-points)}` : fmt(points)) : signed(points)}</b>
+    </FaceDoor>
   );
 }
 
@@ -382,7 +416,7 @@ function SeasonTeam({ g, r, words, onFace }: { g: GameView; r: TableRow; words: 
           ? `Joined ${epName(words, joined, "long")}`
           : "Still in";
     const parts = [status, `${starts.length} ${starts.length === 1 ? "start" : "starts"}`, ...(c && !c.left && c.points !== null ? [`${fmt(c.points)} all season`] : [])];
-    return { id, c, earned, gone: !on || !!c?.knocked, line: parts.join(" · ") };
+    return { id, c, earned, gone: !on || !!c?.knocked, line: (c?.role && status === "Still in" ? parts.slice(1) : parts).join(" · ") };
   });
   rows.sort((a, b) => Number(a.gone) - Number(b.gone) || b.earned - a.earned || (a.c?.name ?? "").localeCompare(b.c?.name ?? ""));
   if (!rows.length) return null;
@@ -392,7 +426,9 @@ function SeasonTeam({ g, r, words, onFace }: { g: GameView; r: TableRow; words: 
         <p className="type-label text-muted-foreground">The team</p>
         <small className="text-[12px] text-muted-foreground">{r.you ? "Points for you" : `Points for ${r.name}`}</small>
       </div>
-      {rows.map(({ id, c, earned, gone, line }) => (
+      {rows.map(({ id, c, earned, gone, line }) => c?.role ? (
+        <AthleteRow key={id} g={g} id={id} points={earned} line={line} onFace={onFace} attrs={{ "data-team-row": id }} plain className={gone ? "opacity-(--nd-dim)" : ""} />
+      ) : (
         <FaceDoor key={id} id={id} onFace={onFace} attrs={{ "data-team-row": id }} className={`flex min-h-14 w-full items-center gap-3 border-t border-border py-1.5 ${gone ? "opacity-(--nd-dim)" : ""}`}>
           <Face src={c?.photo ?? null} name={c?.name} out={c?.knocked} draggable={false} className="size-10 rounded-[3px]" />
           <span className="min-w-0 flex-1">

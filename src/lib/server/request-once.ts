@@ -17,17 +17,31 @@ export function inRequest<T>(fn: () => Promise<T>): Promise<T> {
   return store.getStore() ? fn() : store.run(new Map(), fn);
 }
 
-/** `read()`'s answer, read once for the request: the same promise to everyone in it who asks with `key`. */
-export function once<T>(key: string, read: () => Promise<T>): Promise<T> {
+/** `read()`'s answer, read once for the request: the same promise to everyone in it who asks with `key`. `own`: a store of the reader's
+ *  own, which it writes to (never frozen; what it puts there is its to freeze). */
+export function once<T>(key: string, read: () => Promise<T>, own = false): Promise<T> {
   const kept = store.getStore();
   if (!kept) return read();
   const had = kept.get(key);
   if (had) return had as Promise<T>;
-  const p = read().then((v) => (process.env.ONCE_FREEZE === "1" ? deepFreeze(v) : v));
+  const p = read().then((v) => (process.env.ONCE_FREEZE === "1" && !own ? deepFreeze(v) : v));
   kept.set(key, p);
   // A read that failed is read again by the next to ask (it may have been this one's own refusal).
   p.catch(() => kept.delete(key));
   return p;
+}
+
+/** What a write to a game leaves as it was: who's asking, and a season's own facts (ask.ts, its header and its schedule). */
+const SEASONS_OWN = /^(session:|ahead:|ask:|season-headers$|schedules:|note:)/;
+/**
+ * For a write that reads as much as a look does (starting a game asks for its season five times over: a call's first tap was 110 trips to the database one
+ * after another, 2026-12-24): its reads are shared too (inRequest), and as soon as it has written it says so, and what's asked from there on is read
+ * again. `"game"`: a game was made, or written; its season's own facts still hold. `"season"`: a season was, so nothing does but who's asking.
+ */
+export function wrote(what: "game" | "season"): void {
+  const kept = store.getStore();
+  if (!kept) return;
+  for (const k of [...kept.keys()]) if (what === "season" ? !/^(session:|ahead:|note:)/.test(k) : !SEASONS_OWN.test(k)) kept.delete(k);
 }
 
 /** Something this request did that a part of it says in its answer (a game settled as it was looked at: league-read.ts). */

@@ -59,3 +59,11 @@ export function moveWords(show: Pick<ShowData, "games">, m: Pick<Move, "kind" | 
   const g = show.games.find((x) => x.leagueId === m.leagueId);
   return g ? `${ownName(g)}: ${base.charAt(0).toLowerCase()}${base.slice(1)}` : base;
 }
+
+/** How the moves after the first are said, one line: "Then set your lineup · Lineup League"; past one, how many and whose. */
+export function thenWords(rest: { verb: string; game: string }[]): string | null {
+  if (!rest.length) return null;
+  if (rest.length === 1) return `Then ${rest[0].verb.replace(/^./, (c) => c.toLowerCase())}${rest[0].game ? ` · ${rest[0].game}` : ""}`;
+  const games = [...new Set(rest.map((r) => r.game).filter(Boolean))];
+  return `Then ${rest.length} more: ${games.length > 3 ? `${games.slice(0, 2).join(", ")} and ${games.length - 2} others` : `${games.slice(0, -1).join(", ")}${games.length > 1 ? " and " : ""}${games.at(-1) ?? ""}`}`;
+}

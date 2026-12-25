@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { X } from "lucide-react";
+import { cameLate } from "@/lib/late-words";
 import { sizesOf, TAP, topOf, winOf, type NightRow } from "@/lib/sports/call-points";
 import type { CallView, Standing } from "@/lib/sports/call-view";
 import type { MidWho } from "@/lib/server/sports/midgame";
@@ -16,7 +17,7 @@ import { TeamMark } from "../parts";
 // what's on it, and the night's table.
 
 /** Everyone's answers, as far as you may see them. */
-export type Said = (MidWho & { answer: string; bet?: number | null; t?: number | null })[];
+export type Said = (MidWho & { answer: string; bet?: number | null; t?: number | null; late?: true })[];
 
 /** ESPN's picture of a player by their id, at the size the rosters' come in; one it hasn't got is their initial (Face). */
 export const headshotOf = (league: string, id: string) => `https://a.espncdn.com/combiner/i?img=/i/headshots/${league.split("/").pop()}/players/full/${id}.png&w=160&h=160&scale=crop`;
@@ -112,7 +113,11 @@ export function Pair({ v, odds, bet = null, sides, league, mine, said, onAnswer 
                   {pc != null && !a.person && !side && <Odds pc={pc} bet={bet} />}
                 </span>
                 {here.length > 0 ? (
-                  <SaidIt here={here} wins={bet && on ? winOf(bet, odds?.[a.value] ?? 50) : null} />
+                  <>
+                    <SaidIt here={here} wins={bet && on ? winOf(bet, odds?.[a.value] ?? 50) : null} />
+                    {/* (Faces alone, and their chips: whose came late is said under them. With names, it's in them.) */}
+                    {here.some((w) => w.bet) && cameLate(here) && <small aria-hidden className="mt-0.5 truncate text-detail text-muted-foreground">{cameLate(here)}</small>}
+                  </>
                 ) : (
                   pc != null && (a.person || side) && <Odds pc={pc} bet={bet} />
                 )}
@@ -179,7 +184,7 @@ function SaidIt({ here, wins }: { here: Said; wins: number | null }) {
   );
 }
 /** Who said it, with what each of the others put on it (yours is said under the answers). */
-export const names = (xs: { you: boolean; name: string; bet?: number | null }[]) => xs.map((x) => (x.you ? "You" : `${x.name}${x.bet ? ` ${x.bet}` : ""}`)).join(", ");
+export const names = (xs: { you: boolean; name: string; bet?: number | null; late?: true }[]) => xs.map((x) => (x.you ? "You" : `${x.name}${x.bet ? ` ${x.bet}` : ""}${x.late ? " late" : ""}`)).join(", ");
 
 /** How likely an answer is, quieter than the answer; with points on it, what it would win. */
 function Odds({ pc, bet }: { pc: number; bet: number | null }) {
@@ -233,7 +238,7 @@ export function NightTable({ rows, top = null }: { rows: NightRow[]; /** Only th
             <span className="type-num w-4 flex-none text-num-row text-muted-foreground">{r.place ?? ""}</span>
             <Avatar id={r.who} name={r.name} size={26} bot={r.who.startsWith("bot:")} />
             <b className={`type-row min-w-0 flex-1 truncate ${r.you ? "font-extrabold" : ""}`}>{r.you ? "You" : r.name}</b>
-            <small className="type-small flex-none tabular-nums text-muted-foreground">{r.of ? `${r.right} of ${r.of} right` : ""}</small>
+            <small className="type-small flex-none tabular-nums text-muted-foreground">{[r.of ? `${r.right} of ${r.of} right` : null, r.late ? `${r.late} late` : null].filter(Boolean).join(" · ")}</small>
             {r.bank == null ? <small className="type-small w-16 flex-none text-right text-muted-foreground">no points</small> : <b className={`type-num w-11 flex-none text-right text-num leading-none ${r.place === 1 || r.you ? "" : "text-muted-foreground"}`}>{r.bank}</b>}
           </li>
         ))}

@@ -91,7 +91,6 @@ function fullAnswer(prompt) {
     const A = `?couch=${fx.couchId}`;
     const B = `?couch=${fx.extraCouchId}`;
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/survivor.jpg' WHERE slug = 'zt-nd-survivor'`);
-    await pool.query(`INSERT INTO user_settings (user_id, ui) SELECT unnest($1::text[]), 'new' ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [Object.values(fx.users)]);
     // Episode 6 (weekly from the premiere, 90 minutes) ended six minutes ago: the scheduled runs' test clock stays near
     // the real one, as their retries count from when a try really started.
     await pool.query(
@@ -239,16 +238,20 @@ function fullAnswer(prompt) {
     };
 
     await page.goto(`${BASE}/show/${sid}/backstage/results?ep=6`);
+    // How they get in is a row, shut to how it's done now; a tap opens the three.
+    const howIn = page.locator('[data-row="how-in"]');
+    await howIn.waitFor({ timeout: 20000 });
+    check(/Copy and paste/.test(await howIn.innerText()) && (await page.locator("[data-ways]").count()) === 0, "How they get in, shut: copy and paste, and no price in sight", await howIn.innerText());
+    await howIn.click();
     await page.locator("[data-ways=paste]").waitFor({ timeout: 20000 });
     check((await page.locator("[data-way=paste][aria-pressed=true]").count()) === 1, "How results get in: copy and paste is how you do it now");
     const waysText = (await page.locator("[data-ways]").innerText()).toLowerCase();
     check(/one tap/.test(waysText) && /\$1 a season/.test(waysText) && /\$5 a season/.test(waysText) && /coming soon/.test(waysText), "One tap $1 a season, Autopilot $5 a season · coming soon", waysText.slice(0, 300));
-    check(/free during beta/i.test(await page.locator("section", { has: page.locator("[data-ways]") }).innerText()), "Free during beta");
+    check(/free during beta/i.test(await page.locator("[data-beta]").innerText()), "Free during beta");
     await page.locator("[data-ways]").scrollIntoViewIfNeeded();
     await fits("Backstage › Results with How results get in");
     await shot("results-ways");
-    await page.locator("[data-way=autopilot]").click({ force: true });
-    check(/Autopilot is coming soon/.test(await toasted(/Autopilot is coming soon/)), "Autopilot: coming soon");
+    check((await page.locator("[data-way=autopilot]").getAttribute("aria-disabled")) === "true" && /Coming soon/.test(await page.locator("[data-way=autopilot]").innerText()), "Autopilot: coming soon, and nothing to tap");
     await page.locator("[data-way=tap]").click();
     await page.locator("[data-unlock-sheet]").waitFor();
     check(/for the whole season/.test(await sheet.innerText()) && /Nothing is charged during beta/i.test(await sheet.innerText()), "One tap opens its unlock sheet: $1 for the whole season, nothing charged");
@@ -317,6 +320,7 @@ function fullAnswer(prompt) {
     const full = await toasted(/applied to 3 games/);
     check(/results? applied to 3 games/.test(full), "then the bot's answer: applied to every game here", full);
     await page.locator("[data-ways=tap]").waitFor();
+    check(/One tap/.test(await howIn.innerText()), "How they get in says One tap");
     check(/unlocked for this season by zt_nd_alex/i.test(await page.locator("[data-way=tap]").innerText()), "How results get in: One tap, unlocked by alex");
     await page.locator("[data-ways]").scrollIntoViewIfNeeded();
     await shot("ways-unlocked");
@@ -401,8 +405,10 @@ function fullAnswer(prompt) {
     const fill = (await backstage()).fill.episodes.find((e) => e.episode === 6);
     check(fill?.bot && !fill.here, "Full scores: filled in by our bot", JSON.stringify(fill));
     await page.goto(`${BASE}/show/${sid}/backstage/results?ep=6`);
+    await page.locator('[data-row="came-from"]').click({ timeout: 20000 });
     await page.locator("[data-filled='6']").waitFor({ timeout: 20000 });
-    check(/filled in by our bot/.test(await page.locator("[data-filled='6']").innerText()), "the screen says so");
+    check(/From our bot/.test(await page.locator("[data-filled='6']").innerText()), "the screen says so");
+    await howIn.click();
     check(/On for this season/.test(await page.locator("[data-way=autopilot]").innerText()), "and Autopilot is on for this season");
     await page.locator("[data-ways]").scrollIntoViewIfNeeded();
     await fits("Results with Autopilot on");

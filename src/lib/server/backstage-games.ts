@@ -3,15 +3,19 @@ import StateLogic from "@/lib/game/state-logic.js";
 import { rulebookFor } from "@/lib/game/formats/blocks/index.js";
 import { pointGroups } from "@/lib/game/formats/rulebook-describe.js";
 import type { PointGroup } from "@/lib/game/formats/rulebook-describe";
+import { calledOf } from "@/lib/game/cast-name.js";
 import { castOf } from "@/lib/game/game-view";
-import { previewLines, type PreviewLine } from "@/lib/game/results-changes";
+import { compileGame } from "@/lib/game/game-page/compile";
 import { gameRules } from "@/lib/game/game-rules";
+import { headLine } from "@/lib/game/page-parts";
 import type { AddedMoment, LeagueState, ReplaceRule, WaiverFeel, WaiverWindows } from "@/lib/game/types";
+import { askedToReplace } from "@/lib/game/seat-done.js";
 import { waiverHow, waiverWeek, type WaiverWeek } from "@/lib/game/waiver-view";
 import { windowLine } from "@/lib/game/waiver-words.js";
 import { blocksAt } from "@/lib/game/formats/rulebook-patch.js";
 import { MAX_BENCH, MAX_STARTERS, MAX_TEAM } from "@/lib/game/game-spec/index.js";
 import { defaultNewMoments, inForceEdits, lineage, rulebookForLeague } from "@db/rulebooks.js";
+import { untoldMoments } from "@/lib/game/formats/told.js";
 import { voteTallies } from "./moment-votes";
 import { isSuperAdminUser } from "./auth-helpers";
 import type { BackstageScope } from "./backstage";
@@ -166,6 +170,9 @@ export interface WaiverAdminGame {
   /** BACKLOG 71: the game's over as far as you've seen (crowned, or its span's last episode in): no window to open. */
   over: boolean;
   claims: { playerId: string; userId: string | null; name: string; in: boolean; you: boolean }[];
+  /** Who still has somebody to replace in the open week, as far as you've watched: how many, of how many who had to, who left where it's the same one
+   *  for all of them, and whether you're one of them. Null with no week open, nobody to replace, or an episode of it you haven't seen. */
+  owing: { out: number; of: number; who: string | null; you: boolean } | null;
   run: {
     periodId: string;
     episode: number;
@@ -200,6 +207,18 @@ function waiverAdmin(l: Loaded, me: string, mark: number | null, users: Map<stri
   const w = c.waiverWindows;
   const feelWord = FEEL_NAMES[c.waiverFeel as keyof typeof FEEL_NAMES] ?? c.waiverFeel;
   const recommended = W.isRecommended(s);
+  // Read as the runner's jobs are (backstage.ts waiverJob): a loss past where you've watched isn't there to count.
+  const all = StateLogic.GhostLogic.viewFor(s, null, mark);
+  const open = W.current(all);
+  const owe =
+    open?.phase === "open" && !hidden
+      ? W.rotation(all)
+          .filter((id) => !all.players.find((p) => p.id === id)?.automated)
+          .map((id) => ({ id, ...askedToReplace(all, id, open) }))
+          .filter((x) => x.count > 0)
+      : [];
+  const left = owe.filter((x) => !(open?.claimsIn ?? []).includes(x.id));
+  const lost = [...new Set((left.length ? left : owe).flatMap((x) => x.lossIds))];
   // When they start: the phase by its name, and where it started only once you've seen it (`at` below).
   const starts = W.startsAt(view);
   const startName = starts ? (phases.find((p) => p.id === starts.phase)?.name ?? starts.phase) : null;
@@ -243,6 +262,7 @@ function waiverAdmin(l: Loaded, me: string, mark: number | null, users: Map<stri
         : null,
     revealFirst: hidden ? current!.episode : null,
     over: StateLogic.gameOver(view),
+    owing: owe.length ? { out: left.length, of: owe.length, who: lost.length === 1 ? calledOf(faces.get(lost[0]) ?? all.castaways.find((x) => x.id === lost[0])) || null : null, you: left.some((x) => users.get(x.id) === me) } : null,
     claims: current
       ? W.rotation(s).map((id) => ({ playerId: id, userId: users.get(id) ?? null, name: nameOf(id), in: current.claimsIn.includes(id), you: users.get(id) === me }))
       : [],
@@ -309,8 +329,8 @@ export async function waiversAdmin(scope: BackstageScope): Promise<{ games: Waiv
   const [mark, users, batches] = await Promise.all([markOf(scope), usersByLeague(ids, scope.user.id), runBatches(ids)]);
   // Each game's phases (the rulebook it plays by, the season's read once): When waivers start's choices.
   const W = StateLogic.WaiverLogic;
-  const season = loaded.some((l) => W.supported(l.state)) ? await seasonBlocks(scope.seasonId) : null;
-  const phases = await Promise.all(loaded.map((l) => (season && W.supported(l.state) ? leaguePhases(pool, l.game.leagueId, scope.seasonId, season) : Promise.resolve([]))));
+  const season = loaded.some((l) => W.supported(l.state)) ? await seasonBlocks(scope.seasonId, mark ?? Infinity) : null;
+  const phases = await Promise.all(loaded.map((l) => (season && W.supported(l.state) ? leaguePhases(pool, l.game.leagueId, scope.seasonId, season, mark ?? Infinity) : Promise.resolve([]))));
   const games: WaiverAdminGame[] = [];
   for (const [i, l] of loaded.entries()) {
     const g = waiverAdmin(l, scope.user.id, mark, users.get(l.game.leagueId) ?? new Map(), batches, phases[i]);
@@ -507,9 +527,13 @@ export interface GameSettings {
   name: string;
   gameName: string;
   gameType: string;
+  /** What you do in it and how it's won ("Start 3 each episode · most points wins"), as its page says under its name. */
+  does: string;
   commissioner: boolean;
   shared: boolean;
   draftStarted: boolean;
+  /** Scored by what people do on the show: it has a Scoring page, where whoever runs it changes its points. */
+  scoring: boolean;
   /** The next episode: lineup changes start there. */
   from: number | null;
   /** Weekly Lineup: who scores each week and the bench (the bench is set at the draft); `max`: the most each can be now (the
@@ -611,15 +635,17 @@ export interface GameSettings {
     epId: string;
     kind: "lineup" | "pick";
     starters: number;
+    /** How many could: the people `people` is some of (never the runner). */
+    of: number;
     people: { playerId: string; userId: string | null; name: string; options: { id: string; name: string; photo: string | null }[] }[];
   } | null;
 }
 
 /** A Prediction Sheet's questions for Game settings: its own, then what else the show's moments can ask. */
-async function questionsOf(l: Loaded, seasonId: string, started: boolean, part: string): Promise<GameSettings["questions"]> {
+async function questionsOf(l: Loaded, seasonId: string, started: boolean, part: string, told: number): Promise<GameSettings["questions"]> {
   const s = l.state;
   if (!StateLogic.getLeagueType(s).hasQuestions) return null;
-  const { own, offered } = await sheetQuestions(s, l.game.leagueId, seasonId);
+  const { own, offered } = await sheetQuestions(s, l.game.leagueId, seasonId, told);
   const ids = new Set(own.map((q) => q.id));
   const toEnd = StateLogic.endEpisode(s) === null;
   const list = [
@@ -630,9 +656,10 @@ async function questionsOf(l: Loaded, seasonId: string, started: boolean, part: 
   return { list, editable: !why, why };
 }
 
-/** A game of questions' own questions, and what the show's moments can ask (by the rules it plays by), with the show's ctx. */
-async function sheetQuestions(s: LeagueState, leagueId: string, seasonId: string) {
-  const book = await leagueBook(leagueId, seasonId);
+/** A game of questions' own questions, and what the show's moments can ask (by the rules it plays by), with the show's ctx. `told`: as far as whoever's
+ *  offered them has got (known-rules.ts); all of them where it only checks what was sent. */
+async function sheetQuestions(s: LeagueState, leagueId: string, seasonId: string, told = Infinity) {
+  const book = await leagueBook(leagueId, seasonId, told);
   const ctx = contextOf(book);
   // The spec's own (step C7: a question on the card is one, not its lines: AnswerLogic.questions makes those).
   const own = StateLogic.gameOf(s).ask as Question[];
@@ -844,19 +871,21 @@ export async function gameSettings(scope: BackstageScope): Promise<{ games: Game
   const [loaded, schedules] = await Promise.all([load(scope), seasonSchedules([scope.seasonId])]);
   const schedule = schedules.get(scope.seasonId);
   // Each game's phases, from the rulebook it plays by (its couch's own copy, else the season's, read once): Starts' phases.
-  const season = await seasonBlocks(scope.seasonId);
-  const phases = await Promise.all(loaded.map((l) => leaguePhases(pool, l.game.leagueId, scope.seasonId, season)));
+  const told = (await markOf(scope)) ?? Infinity;
+  const season = await seasonBlocks(scope.seasonId, told);
+  const phases = await Promise.all(loaded.map((l) => leaguePhases(pool, l.game.leagueId, scope.seasonId, season, told)));
   // Step 2.7: a sport's season that goes on into its playoffs (a full slate, a team's season).
-  const { rows: sportRows } = await pool.query("SELECT s.sports_league FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1 AND s.kind = 'sport'", [scope.seasonId]);
-  const sportLeague = typeof sportRows[0]?.sports_league === "string" ? (sportRows[0].sports_league as string).replace(/^[a-z]+:/, "") : null;
+  const { rows: [on] } = await pool.query<{ kind: string; sports_league: string | null; episode_term: string | null }>("SELECT s.kind, s.sports_league, s.episode_term FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1", [scope.seasonId]);
+  const sportLeague = on?.kind === "sport" && on.sports_league ? on.sports_league.replace(/^[a-z]+:/, "") : null;
+  // The show's word for an episode.
+  const word = showWords({ episode: on?.episode_term ?? null }).episode;
   const reg = sportLeague ? await regularEnd(pool, scope.seasonId) : null;
   const playoffs = reg && sportLeague ? { ...reg, final: finalName(sportLeague) } : null;
   // A Prediction Sheet's questions (step A4 part 2), switchable until it starts, in the show's word for an episode (as Start a game).
   const sheets = loaded.some((l) => StateLogic.getLeagueType(l.state).hasQuestions)
     ? await (async () => {
-        const { rows } = await pool.query("SELECT s.episode_term FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1", [scope.seasonId]);
-        const part = showWords({ episode: rows[0]?.episode_term ?? null }).episode.toLowerCase();
-        return Promise.all(loaded.map((l, i) => questionsOf(l, scope.seasonId, spanState(l.state, schedule, phases[i]).started, part)));
+        const part = word.toLowerCase();
+        return Promise.all(loaded.map((l, i) => questionsOf(l, scope.seasonId, spanState(l.state, schedule, phases[i]).started, part, told)));
       })()
     : loaded.map(() => null);
   // Settings Round 3b (A17): the show's default for a moment added mid-season, and each vote's tally.
@@ -882,9 +911,11 @@ export async function gameSettings(scope: BackstageScope): Promise<{ games: Game
         name: l.game.name,
         gameName: l.game.gameName,
         gameType: l.game.gameType,
+        does: headLine({ page: compileGame(StateLogic.gameOf(s) as unknown as Record<string, unknown>) }, word, StateLogic.piecesOf(s).hasActiveRoster ? StateLogic.ActiveRosterLogic.activeSlots(s) : null),
         commissioner: l.commissioner,
         shared: s.settings.ownershipMode === "shared",
         draftStarted: StateLogic.DraftLogic.isStarted(s),
+        scoring: StateLogic.piecesOf(s).scores === "moments",
         from: next?.number ?? null,
         lineup: type.hasActiveRoster && hasLineup(s) ? lineupOf(s) : null,
         team: type.hasRoster && !type.hasActiveRoster ? { size: StateLogic.rosterSize(s), rec: recommendedOf(s).teamSize, max: MAX_TEAM } : null,
@@ -896,7 +927,7 @@ export async function gameSettings(scope: BackstageScope): Promise<{ games: Game
         lock: lockOf(s),
         questions: sheets[i],
         missing: missingOf(s, seen, members.get(l.game.leagueId) ?? new Map(), scope.user.id),
-        moments: momentsOf(s, rec, tallies[i]),
+        moments: momentsOf(s, rec, tallies[i], told),
       };
     }),
   };
@@ -1110,65 +1141,6 @@ export async function anyLockedDown(leagueIds: string[]): Promise<boolean> {
   });
 }
 
-// ---- Scoring rules: a game's points ----
-
-/**
- * Change the points (step 6b part 3): Weekly Lineup's points for some of its moments, for the whole season (the engine
- * keeps one number per moment, so every episode is scored again). Commissioner only; `preview` says what moves first
- * (tier 2), then one batch with Undo.
- */
-export async function pointsWrite(
-  scope: BackstageScope,
-  leagueId: unknown,
-  body: { points?: unknown; preview?: boolean }
-): Promise<{ lines: PreviewLine[] } | { batch: string | null }> {
-  const game = gameIn(scope, leagueId, { commissioner: true });
-  const s0 = (await leagueStates([game.leagueId])).get(game.leagueId) as LeagueState | undefined;
-  if (!s0) throw new HttpError(404, "League not found");
-  // Step R1: a game that scores by moments (the spec's score.by), never a type compared by name.
-  if (StateLogic.piecesOf(s0).scores !== "moments") throw new HttpError(400, "Only Weekly Lineup scores by moment");
-  if (StateLogic.GhostLogic.lockedDown(s0)) throw new HttpError(409, FROZEN);
-  const known = new Set(StateLogic.formatOf(s0).events.map((e: { id: string }) => e.id));
-  const given = body.points && typeof body.points === "object" ? Object.entries(body.points as Record<string, unknown>) : [];
-  if (!given.length) throw new HttpError(400, "Nothing changed");
-  const points: Record<string, number> = {};
-  for (const [id, v] of given) {
-    const n = Number(v);
-    if (!known.has(id)) throw new HttpError(400, `"${id}" isn't one of this game's moments`);
-    if (!Number.isFinite(n) || n < -50 || n > 50) throw new HttpError(400, "Points are -50 to 50");
-    points[id] = StateLogic.roundPoints(n);
-  }
-  const apply = (s: LeagueState) => refused(StateLogic.updateSettings(s, "eventPoints", { ...(s.settings.eventPoints ?? {}), ...points }));
-  if (body.preview) {
-    const after = structuredClone(s0);
-    apply(after);
-    const { rows: seats } = await pool.query("SELECT player_id, user_id FROM league_memberships WHERE league_id = $1 AND player_id IS NOT NULL", [game.leagueId]);
-    const users = new Map(seats.map((r) => [r.player_id, r.user_id]));
-    return { lines: previewLines(s0, after, game.gameName, (p) => users.get(p) ?? null) };
-  }
-  const batch = crypto.randomUUID();
-  let changed = false;
-  const n = Object.keys(points).length;
-  // Points aren't a plain setting (settingsSetChange leaves them out): their own line, and an Undo that puts them back.
-  await withLeagueLock(game.leagueId, (s) => {
-    if (StateLogic.GhostLogic.lockedDown(s)) throw new HttpError(409, FROZEN);
-    apply(s);
-  }, (b, a) => {
-    if (JSON.stringify(b.settings.eventPoints ?? null) === JSON.stringify(a.settings.eventPoints ?? null)) return null;
-    changed = true;
-    return {
-      userId: scope.user.id,
-      kind: "rules.points",
-      tier: 2,
-      text: `Changed the points for ${n} ${n === 1 ? "moment" : "moments"}: the season is scored again`,
-      batch,
-      detail: { fields: ["eventPoints"] },
-      undo: { type: "settingsSet", before: { eventPoints: b.settings.eventPoints ?? null }, after: { eventPoints: a.settings.eventPoints ?? null } },
-    };
-  });
-  return { batch: changed ? batch : null };
-}
-
 // ---- Scoring rules: the read side ----
 
 export interface GameRules {
@@ -1249,9 +1221,10 @@ function missingOf(s: LeagueState, seen: number | null, users: Map<string, strin
   const view = StateLogic.GhostLogic.viewFor(s, null, seen);
   const faces = new Map(castOf(view).map((f) => [f.id, f]));
   const face = (id: string) => ({ id, name: faces.get(id)?.name ?? view.castaways.find((c) => c.id === id)?.name ?? "?", photo: faces.get(id)?.photo ?? null });
-  const people = view.players
-    // Not the runner's own: that's their strip's move (the check's fix: the count matched the rows).
-    .filter((p) => !p.automated && !p.disabled && users.has(p.id) && users.get(p.id) !== me && !StateLogic.GhostLogic.movedFor(view, p.id, ep.id))
+  // Not the runner's own: that's their strip's move (the check's fix: the count matched the rows).
+  const others = view.players.filter((p) => !p.automated && !p.disabled && users.has(p.id) && users.get(p.id) !== me);
+  const people = others
+    .filter((p) => !StateLogic.GhostLogic.movedFor(view, p.id, ep.id))
     .map((p) => {
       const options = lineup
         ? view.castaways.filter((c) => c.status === "active" && (c.ownerIds ?? []).includes(p.id)).map((c) => face(c.id))
@@ -1259,14 +1232,17 @@ function missingOf(s: LeagueState, seen: number | null, users: Map<string, strin
       return { playerId: p.id, userId: users.get(p.id) ?? null, name: p.name, options };
     })
     .filter((x) => x.options.length > 0);
-  return people.length ? { episode: ep.number, epId: ep.id, kind: lineup ? "lineup" : "pick", starters: lineup ? StateLogic.ActiveRosterLogic.activeSlots(s) : 1, people } : null;
+  return people.length ? { episode: ep.number, epId: ep.id, kind: lineup ? "lineup" : "pick", starters: lineup ? StateLogic.ActiveRosterLogic.activeSlots(s) : 1, of: others.length, people } : null;
 }
 
 /** A game's moments gained mid-season for Manage this game (GameSettings.moments): only a game scored by the rulebook's moments. */
-function momentsOf(s: LeagueState, rec: "start" | "next", tallies: Map<string, { start: number; next: number; of: number; tie: boolean }>): GameSettings["moments"] {
+function momentsOf(s: LeagueState, rec: "start" | "next", tallies: Map<string, { start: number; next: number; of: number; tie: boolean }>, told: number): GameSettings["moments"] {
   if (!s.settings.rulebook || StateLogic.gameOf(s).score.by !== "moments") return null;
   const set = s.settings.newMoments === "start" || s.settings.newMoments === "next" || s.settings.newMoments === "vote";
+  // (One a later change to the show brought isn't there yet for whoever runs it and hasn't got there.)
+  const later = new Set(untoldMoments(s.settings.rulebook.data, told));
   const added = Object.entries(s.settings.momentsFrom ?? {})
+    .filter(([id]) => !later.has(id))
     .map(([id, m]) => ({ id, name: m.name, points: StateLogic.ActiveRosterLogic.pointsFor(s, id), from: m.from, rule: m.rule, closes: m.closes, settled: m.settled ?? null, tally: tallies.get(id) ?? null }))
     .sort((a, b) => b.from - a.from || a.name.localeCompare(b.name));
   return { rule: set ? s.settings.newMoments! : rec, rec, set, added };

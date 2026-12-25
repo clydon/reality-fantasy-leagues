@@ -179,8 +179,9 @@ export function bellNight(part: RevealPart, view: LeagueState, me: string, n: nu
   const worth = part.table.unit === "worth";
   const bench = night.bench ? lower(night.bench.passes) : null;
   // Under news: the place and the gap, or in the gap's place what your bench would have done.
-  const left = standing([cap(place), ...gap].slice(0, worth ? 3 : 2).join(" · "));
-  const under = bench ? `${cap(place)} · ${bench}` : left;
+  // (Alone in a game there's no place, and the line began with a dot.)
+  const left = standing([cap(place), ...gap].filter(Boolean).slice(0, worth ? 3 : 2).join(" · "));
+  const under = bench ? [cap(place), bench].filter(Boolean).join(" · ") : left;
   const eve = bench ? { last: bench } : {};
 
   // A bounty or a secret role that moved points of yours, the biggest of the night: over the leaving that paid it, which it names. One that

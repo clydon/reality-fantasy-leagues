@@ -187,7 +187,7 @@ function exileIn(book: NonNullable<ScoreBook>): string | null {
   const exile = momentsFor(book.blocks as Parameters<typeof momentsFor>[0]).find((x) => x.exile);
   return exile ? ((book.aliases as { events?: Record<string, string> } | null)?.events?.[exile.id] ?? exile.id) : null;
 }
-const exileTypeOf = async (seasonId: string) => exileIn(await overBook(seasonId));
+const exileTypeOf = async (seasonId: string) => exileIn(await overBook(seasonId, Infinity));
 
 type Db = PoolClient | typeof pool;
 interface LiveRow {
@@ -226,7 +226,7 @@ async function resolve(seasonId: string, body: FixBody, o: { here?: boolean } = 
     castOf(seasonId),
     seasonFormat(pool, seasonId, { episode }) as Promise<{ data: { events: { id: string; implied?: boolean }[]; exitMethods: string[] } }>,
     seasonGroups(seasonId),
-    overBook(seasonId),
+    overBook(seasonId, episode),
   ]);
   const exileType = exileIn(book);
   const live = await liveOf(pool, seasonId, episode, exileType);
@@ -315,7 +315,7 @@ async function askerOf(user: SessionUser, seasonId: string, couchId: string | nu
   // Side by side, the door's own answer first.
   const asked = Promise.all([
     games(user.id, couchId ? { couchIds: [couchId], seasonId } : { mine: true, seasonId }),
-    // A test couch (test-couch.ts) mimics a real one's games: never a couch of its own here.
+    // A test couch (retired 2026-10-31; its rows may stand: BACKLOG 36) mimics a real one's games: never a couch of its own here.
     pool.query<{ n: number }>(
       `SELECT count(DISTINCT COALESCE(l.couch_id::text, l.id::text))::int AS n FROM leagues l JOIN shows s ON s.slug = l.settings->>'showId'
          JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
@@ -680,7 +680,7 @@ export async function fixNews(userId: string, seasonId: string, couchId: string 
 // ---------- asking ----------
 
 /** Each moment's words on an episode, by the show's rulebook (or its format's, where it has none). */
-const labelsOf = async (seasonId: string, episode: number): Promise<Record<string, string>> => (await shapesOf(seasonId, episode, await overBook(seasonId))).labels;
+const labelsOf = async (seasonId: string, episode: number): Promise<Record<string, string>> => (await shapesOf(seasonId, episode, await overBook(seasonId, episode), true)).labels;
 
 /** The questions a fix asks, in the show's own words and about its people as it calls them, with what to read first. */
 async function questionOf(f: FixRow) {

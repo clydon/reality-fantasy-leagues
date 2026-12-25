@@ -3,7 +3,8 @@
 import { draftRoomPage, draftSoonWords, draftWhen, startWords } from "../show/draft-words";
 import { useState } from "react";
 import { Check, ChevronDown, ChevronRight, Gamepad2, Hourglass, Link2, Plus, RotateCcw, Tv } from "lucide-react";
-import { airTime, calmWhen, comingTime, ticks } from "../clock";
+import { dueTitle } from "@/lib/game/due-words.js";
+import { airTime, calmWhen, comingTime, dayDiff, hourOf, lockTime, ticks } from "../clock";
 import { START_EARLY_MS } from "@/lib/game/watch-along";
 import { UNFRAMED } from "@/lib/art-frame";
 import {
@@ -38,7 +39,7 @@ import { lineupDueLine } from "@/lib/sports/lineup-words";
 import { LeagueCard, useLeagueCards } from "./league-cards";
 import { GamesMark } from "./games-mark";
 import { openWatching } from "../watching/sheets";
-import { useOpenTogether } from "../show/watch-along";
+import { useOpenTogether } from "../show/watch-open";
 import { usePracticeShows } from "../tour/practice-shows";
 import { epName, showWords, type GameLabel } from "@/lib/game/show-words";
 import { moveCard } from "../show/moves";
@@ -48,7 +49,9 @@ import { teamKeyOf } from "@/lib/sports/team-badge";
 import { plateRows, verbOf, type PlateRow } from "./plate-rows";
 import { someNamed } from "@/lib/game/people-named";
 import { moveHref } from "./move-href";
+import { missedHere } from "@/lib/hub/missed";
 import { movesByDue, nextShow, revealing, showOfMove } from "./next-show";
+import { seasonTail, seasonWord } from "@/lib/game/season-name.js";
 
 export { movesByDue, nextShow, showOfMove };
 
@@ -158,11 +161,12 @@ export { moveHref };
 function useSportRows(show: HomeShow): SportPlateRow[] {
   const league = show.sportsLeague ?? "";
   const res = useResults(league, null, !!league);
-  const said = useGlances(league, res, useNow(false));
+  const now = useNow(false);
+  const said = useGlances(league, res, now);
   if (!league || !res.ready) return [];
   return res.seen
     .filter((x) => show.games.some((g) => g.leagueId === x.r.leagueId && !g.archived))
-    .map((x) => ({ row: { id: x.r.leagueId, name: x.kind ?? x.r.name, glance: said.get(x.r.leagueId)?.line ?? "", danger: false, to: paths.gamePage(show.seasonId, x.r.leagueId) }, over: x.r.over && !x.held }));
+    .map((x) => ({ row: { id: x.r.leagueId, name: x.kind ?? x.r.name, glance: said.get(x.r.leagueId)?.line ?? "", danger: false, to: paths.gamePage(show.seasonId, x.r.leagueId) }, over: x.r.over && !x.held, begun: x.games.length > 0 && x.games.every((g) => !!g.at && Date.parse(g.at) <= now), on: x.games.length === 1 && x.games[0].sides.length === 2 ? `${x.games[0].sides[0].short} at ${x.games[0].sides[1].short}` : null }));
 }
 
 /**
@@ -180,11 +184,16 @@ export function UpNext(p: UpNextIn) {
 }
 
 type UpNextIn = { home: Home; show: HomeShow; couch: Couch | null; hub?: CouchHub };
-type SportPlateRow = { row: PlateRow; over: boolean };
+/** `begun`: every one of its games has started, so it isn't about the one that's next; `on`: the one it's on ("Steelers at Jaguars"). */
+type SportPlateRow = { row: PlateRow; over: boolean; begun: boolean; on: string | null };
 
 function SportUpNext(p: UpNextIn) {
   return <UpNextOf {...p} sportRows={useSportRows(p.show)} />;
 }
+
+/** By when a show's move is yours, on the move itself (the walk, 2026-12-23: Home named it and left the time to the show's name over it), in the
+ *  strip's and the push's words: "by 8 PM tonight", "choose by Tue 8 PM", "before you start watching". */
+const byLine = (m: Move, at: number | null) => (m.late || (at == null && (m.kind === "lineup" || m.kind === "pick")) ? "before you start watching" : at == null ? null : `${m.kind === "pickup" || m.kind === "twist" ? "choose by" : "by"} ${lockTime(at)}`);
 
 function UpNextOf({ home, show, couch, hub, sportRows }: UpNextIn & { sportRows: SportPlateRow[] }) {
   const up = show.upNext;
@@ -296,7 +305,7 @@ function UpNextOf({ home, show, couch, hub, sportRows }: UpNextIn & { sportRows:
             : // "Couch Cup · Mon 8:00 PM": the game by its own name and the lock on one line (Home's round), the couch's count when
               // the lock is the airtime the head already says.
               // The episode it's for counts more: said beside the game (lane 7 part 17), since the move is the title.
-              [move.leagueName, todo, (hub?.games ?? []).find((h) => h.leagueId === move.leagueId)?.counts?.replace(/^Ep \d+ /, "").replace(/^F/, "f") ?? null, lock && lockAt != null ? `${move.kind === "twist" ? "Choose by" : move.kind !== "pickup" ? "Locks" : show.sportsLeague ? "Due" : "Choose by"} ${comingTime(lockAt)}` : null].filter(Boolean).join(" · "),
+              [move.leagueName, todo, (hub?.games ?? []).find((h) => h.leagueId === move.leagueId)?.counts?.replace(/^Ep \d+ /, "").replace(/^F/, "f") ?? null, show.sportsLeague ? (lock && lockAt != null ? `${move.kind === "pickup" ? "Due" : "Locks"} ${comingTime(lockAt)}` : null) : byLine(move, lockAt)].filter(Boolean).join(" · "),
       // A sport's game opens its own page (its season's Tonight is the league's page: round 21's two taps to the picks), on the move.
       // The rest of your games under it (part 13's check: one pick due hid how every other game stood, a last life among them): two at
       // most, in danger first, never one whose own move is due (that's the "Also" line's).
@@ -327,15 +336,31 @@ function UpNextOf({ home, show, couch, hub, sportRows }: UpNextIn & { sportRows:
     // Nor does one whose draft you're in for: your sheet is made and the draft waits on the others, with no team yet to be set.
     for (const g of hub?.games ?? []) if (g.life === "draft") gone.add(g.leagueId);
     const asks = yours.some((g) => !gone.has(g.leagueId) && (g.asks === undefined || g.asks === "each" || (g.asks === "finale" && finale)));
+    // The next one's moves open with the last one's results: nothing to do, and nothing done, till they're in (the walk, 2026-12-23: "All set for
+    // Ep 7" with no pick made for it, minutes after Ep 6). The strip's words.
+    const weekly = yours.filter((g) => !gone.has(g.leagueId) && show.progress.some((p) => p.leagueId === g.leagueId));
+    const pending = !sport && !own && weekly.length > 0 && show.progress.every((p) => p.episode < up.number) && !yours.some((g) => !gone.has(g.leagueId) && !weekly.includes(g) && ["questions", "weekly-calls"].includes(g.gameType));
     // Every game waiting on the same first episode says it once, on the head ("3 games start Ep 6"); each row then what its game asks.
     const starts = listed.length > 1 ? [...new Set(listed.map((r) => r.starts ?? "-"))] : [];
     const together = starts.length === 1 && starts[0] !== "-" ? (up.number === Number(starts[0]) ? `${listed.length} games start` : `${listed.length} games start Ep ${starts[0]}`) : null;
     const rows = together ? listed.map((r) => ({ ...r, glance: r.asks || r.glance })) : listed;
-    plate = !asks && rows.length <= 1 && !together ? {
+    // A game of yours that isn't on the one that's next says which it was ("Final · You were wrong · Jaguars won by 6 · Who wins, Steelers at Jaguars"):
+    // under Texans at Eagles, tagged HOU @ PHI, last week's result read as this week's.
+    const past = rows.length === 1 ? sportRows.find((x) => x.row.id === rows[0].id && x.begun) : undefined;
+    plate = pending ? {
       tag: tagOf(up.number),
       tone: "set",
+      title: "Nothing to do yet",
+      line: `Your ${tagOf(up.number, "short")} ${show.progress.some((p) => p.label === "picked") ? "pick" : "lineup"} opens after ${tagOf(up.number - 1, "short")}'s results`,
+      to: href,
+      rows: rows.length > 1 ? rows.slice(0, 3) : undefined,
+      more: Math.max(0, rows.length - 3),
+      tick: false,
+    } : !asks && rows.length <= 1 && !together ? {
+      tag: past ? (past.over ? "Final" : "Started") : tagOf(up.number),
+      tone: "set",
       title: rows[0]?.glance ? rows[0].glance : `${tagOf(up.number, "short")} next`,
-      line: rows[0] ? rows[0].name : yours[0] && !gone.has(yours[0].leagueId) ? ownName(yours[0]) : null,
+      line: rows[0] ? [rows[0].name, past?.on].filter(Boolean).join(" · ") : yours[0] && !gone.has(yours[0].leagueId) ? ownName(yours[0]) : null,
       to: href,
       // No move, so nothing to tick (part 15: a tick beside "under 6.5 is wrong").
       tick: false,
@@ -367,7 +392,7 @@ function UpNextOf({ home, show, couch, hub, sportRows }: UpNextIn & { sportRows:
   }
   const head = game ? null : mineNext != null ? tagOf(mineNext) : reveal ? tagOf(reveal.episode) : up ? tagOf(up.number) : null;
   // The season line, unless it only repeats the name (a sport's game: "Cowboys at Eagles, Nov 17").
-  const season = game ? "" : show.seasonNumber ? `Season ${show.seasonNumber}` : show.seasonName && show.seasonName !== show.show.name ? show.seasonName : "";
+  const season = game ? "" : show.seasonNumber ? seasonWord(show) : show.seasonName && show.seasonName !== show.show.name ? show.seasonName : "";
   // More moves: the show's own (Tonight's strip lists them) and other shows' (the first one's move, or that show).
   const more = moreHere + elsewhere.length;
   const moreTo = moreHere
@@ -380,12 +405,20 @@ function UpNextOf({ home, show, couch, hub, sportRows }: UpNextIn & { sportRows:
   // "Also Pool Party": the next move's game by its own name (Home's round); never "+N", which means points (PFD R14).
   const others = [...new Map(due.filter((m) => m !== move && m.leagueId !== move?.leagueId && (here(m) || elsewhere.includes(m))).map((m) => [m.leagueId, m])).values()];
   const nextMove = others[0];
-  const moreWords = nextMove ? `${nextMove.kind === "draftTurn" ? `Your turn in ${nextMove.leagueName}` : `Also ${nextMove.leagueName}`}${others.length > 1 ? ` and ${others.length - 1} more` : ""}` : `${more} more ${more === 1 ? "move" : "moves"}`;
+  // On the same show it's a row of its own right under the first, with its verb and its time (the walk's critique, 2026-12-23: "Also Pool Party", below a
+  // game with nothing to do, said neither).
+  const second = kind === "move" && !sport && nextMove && here(nextMove) && plate ? nextMove : null;
+  if (second && plate) {
+    const c = moveCard(second, show.seasonId, false, false, words.episode, words.names);
+    plate.rows = [{ id: `then-${second.leagueId}`, name: `Then ${dueTitle(c.title).replace(/^./, (x) => x.toLowerCase())}`, glance: [second.leagueName, byLine(second, second.deadline ? Date.parse(second.deadline) : null)].filter(Boolean).join(" · "), danger: false, due: true, to: moveHref(second, show.seasonId) }, ...(plate.rows ?? [])].slice(0, 3);
+  }
+  const left = second ? more - due.filter((m) => m.leagueId === second.leagueId && here(m)).length : more;
+  const moreWords = second ? `And ${left} more to do` : nextMove ? `${nextMove.kind === "draftTurn" ? `Your turn in ${nextMove.leagueName}` : `Also ${nextMove.leagueName}`}${others.length > 1 ? ` and ${others.length - 1} more` : ""}` : `${more} more ${more === 1 ? "move" : "moves"}`;
+  const missed = plate ? null : missedHere(show, home.moves, hub?.games, home.user.id);
   // A long name (past 14 letters) at 34 px, DESIGN.md's title card rule.
   const long = name.length > 14;
   return (
-    // Over the show's header art, as its page's show bar (desk parity 7b: the Header's Up next crop), else its cards': Night in
-    // both themes (step 15 part 4).
+    // Over the show's header art, as its page's show bar (desk parity 7b: the Header's Up next crop), else its cards'.
     <section
       data-art-scope
       data-upnext={kind}
@@ -454,7 +487,7 @@ function UpNextOf({ home, show, couch, hub, sportRows }: UpNextIn & { sportRows:
         )}
         {!reveal && t != null && !live && mineNext == null && (          <div className="type-caption -mt-1.5 text-[20px] tracking-[0.02em]" data-upnext-when>
             {/* The day and time, no countdown beside it (PFD R1: each time once, in one form). */}
-            {comingTime(t)}
+            {show.show.kind !== "sport" && dayDiff(t) === 0 ? `${new Date(t).getHours() >= 17 ? "Tonight" : "Today"} ${hourOf(t)}` : comingTime(t)}
           </div>
         )}
         {plate?.rows && kind === "set" ? (
@@ -502,9 +535,9 @@ function UpNextOf({ home, show, couch, hub, sportRows }: UpNextIn & { sportRows:
             <PlannedNight plan={night} me={home.user.id} names={show.gameNames} />
           </div>
         )}
-        {(more > 0 || (!night && toWatch && !(reveal && mineNext != null))) && (
+        {(left > 0 || (!night && toWatch && !(reveal && mineNext != null))) && (
           <div className="flex min-h-11 items-center justify-between gap-2.5">
-            {more > 0 ? (
+            {left > 0 ? (
               <NavLink
                 href={moreTo}
                 data-upnext-more={more}
@@ -514,6 +547,12 @@ function UpNextOf({ home, show, couch, hub, sportRows }: UpNextIn & { sportRows:
                 <span className="truncate">{moreWords}</span>
                 <ChevronRight className="size-4 flex-none" aria-hidden />
               </NavLink>
+            ) : missed ? (
+              // Too late for this one: said once, where the due one was, with nothing to tap (the card opens the show).
+              <p data-upnext-missed className="type-small min-w-0 text-pretty leading-snug text-white/75 [text-shadow:0_1px_6px_rgba(0,0,0,.6)]">
+                <span className="block font-semibold text-white">{missed.title}</span>
+                {missed.line}
+              </p>
             ) : (
               <span />
             )}
@@ -579,7 +618,7 @@ function PlateRowList({ rows, more, couchId }: { rows: PlateRow[]; more: number;
           <li key={r.id} className="border-b border-white/10 last:border-b-0">
             <NavLink href={r.to} data-plate-row={r.danger ? "danger" : "game"} className="nd-press flex min-h-11 items-center gap-2 py-2 pl-3 pr-2.5">
               <span className="flex min-w-0 flex-1 flex-col gap-px">
-                <b className="text-row font-bold leading-tight text-white">{r.name}</b>
+                <b className="text-row font-bold leading-tight text-white">{r.due && <i className="mr-2 inline-block size-[7px] -translate-y-0.5 rounded-full bg-chyron-line" aria-hidden />}{r.name}</b>
                 <small className="text-body-small leading-snug text-pretty text-white/70">
                   {r.word && <b className="font-bold text-live">{r.word}</b>}
                   {r.word && r.glance ? " · " : ""}
@@ -710,7 +749,7 @@ function Poster({ show, due, places }: { show: HomeShow; due: boolean; places: P
             <b className="type-caption text-[28px] leading-[.92]">{showName(show)}</b>
             {/* The games' chips left the front in the design round's step 7: the corner turns it over to each game and your place. */}
             <span className={`mt-1 text-xs font-semibold opacity-90 ${places.length ? "pr-8" : ""}`}>
-              {show.seasonNumber ? `Season ${show.seasonNumber}` : show.seasonName}
+              {show.seasonNumber ? seasonWord(show) : show.seasonName}
               {night ? ` · ${night}` : ""}
             </span>
           </NavLink>
@@ -1154,7 +1193,7 @@ export function startShow(home: Home, couch: Couch | null): HomeShow | null {
 
 /** "Survival Pool needs no draft: Survivor 51 can start with Episode 6 on Wednesday." */
 function startLineOf(s: HomeShow): string {
-  const label = `${plainName(s.show.name).replace(/^The /, "")}${s.seasonNumber ? ` ${s.seasonNumber}` : ""}`;
+  const label = `${plainName(s.show.name).replace(/^The /, "")}${seasonTail(s)}`;
   const when = s.upNext ? ` with ${epName({ episode: "Episode", names: s.gameNames }, s.upNext.number)}${s.upNext.airAt ? ` on ${new Date(s.upNext.airAt).toLocaleDateString("en-US", { weekday: "long" })}` : ""}` : " with the next episode";
   if (s.show.kind === "series") return `Weekly Lineup on ${label}: draft the cast, and it can start${when}.`;
   if (s.show.kind === "sport") return `Weekly Lineup on ${label}: draft from the whole field, and it can start with the next event.`;

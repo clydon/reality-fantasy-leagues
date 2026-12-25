@@ -530,431 +530,6 @@
           "#83dacc",
           "#b9fff3"
         ]
-      },
-      "studio-ground": {
-        "role": "neutral",
-        "displayName": "Studio Ground",
-        "canonical": "#ecebf1",
-        "mode": "studio",
-        "purpose": "The page in light mode (Lower Third's value, kept until Studio's own step).",
-        "tonalRamp": [
-          "#0b0b0e",
-          "#242328",
-          "#403f44",
-          "#5e5d62",
-          "#807f85",
-          "#a1a1a6",
-          "#c7c6cc",
-          "#eeedf3"
-        ]
-      },
-      "studio-panel": {
-        "role": "neutral",
-        "displayName": "Studio Panel",
-        "canonical": "#f8f7fb",
-        "mode": "studio",
-        "purpose": "Cards, sheets, fields, header and tab bar in light mode.",
-        "tonalRamp": [
-          "#0b0b0d",
-          "#242326",
-          "#403f42",
-          "#5e5d60",
-          "#807f83",
-          "#a2a1a4",
-          "#c7c6ca",
-          "#efeef2"
-        ]
-      },
-      "studio-raised": {
-        "role": "neutral",
-        "displayName": "Studio Raised",
-        "canonical": "#e1dfe8",
-        "mode": "studio",
-        "purpose": "Muted fills in light mode.",
-        "tonalRamp": [
-          "#0c0a10",
-          "#242329",
-          "#403e46",
-          "#5e5c64",
-          "#817f87",
-          "#a2a0a8",
-          "#c8c6cf",
-          "#efedf6"
-        ]
-      },
-      "studio-hover": {
-        "role": "neutral",
-        "displayName": "Studio Hover",
-        "canonical": "#dcd9e4",
-        "mode": "studio",
-        "purpose": "Hover in light mode.",
-        "tonalRamp": [
-          "#0c0a11",
-          "#25222b",
-          "#413e47",
-          "#5e5c65",
-          "#817e88",
-          "#a2a0aa",
-          "#c8c5d0",
-          "#efecf8"
-        ]
-      },
-      "studio-line": {
-        "role": "neutral",
-        "displayName": "Studio Line",
-        "canonical": "#d6d3de",
-        "mode": "studio",
-        "purpose": "Hairlines in light mode.",
-        "tonalRamp": [
-          "#0c0a11",
-          "#25222b",
-          "#413e47",
-          "#5e5c65",
-          "#817e88",
-          "#a2a0aa",
-          "#c8c5d0",
-          "#efecf8"
-        ]
-      },
-      "studio-field-line": {
-        "role": "neutral",
-        "displayName": "Studio Field Line",
-        "canonical": "#b9b4c6",
-        "mode": "studio",
-        "purpose": "Input borders in light mode.",
-        "tonalRamp": [
-          "#0d0915",
-          "#25212f",
-          "#413d4c",
-          "#5f5b6b",
-          "#827d8e",
-          "#a39eb0",
-          "#c9c4d6",
-          "#f0ebfe"
-        ]
-      },
-      "studio-edge": {
-        "role": "neutral",
-        "displayName": "Studio Control Edge",
-        "canonical": "#7a748a",
-        "mode": "studio",
-        "purpose": "A control's only edge in light mode.",
-        "tonalRamp": [
-          "#0d0818",
-          "#262033",
-          "#423c50",
-          "#605a6f",
-          "#827c92",
-          "#a49db5",
-          "#c9c3db",
-          "#f0ebfe"
-        ]
-      },
-      "studio-ink": {
-        "role": "neutral",
-        "displayName": "Studio Ink",
-        "canonical": "#16141d",
-        "mode": "studio",
-        "purpose": "Body text and the quiet tag in light mode.",
-        "tonalRamp": [
-          "#0c0a12",
-          "#24222c",
-          "#403e49",
-          "#5e5c67",
-          "#817e8a",
-          "#a29fac",
-          "#c8c5d2",
-          "#efecfa"
-        ]
-      },
-      "studio-muted": {
-        "role": "neutral",
-        "displayName": "Studio Muted",
-        "canonical": "#5d586b",
-        "mode": "studio",
-        "purpose": "Second lines in light mode.",
-        "tonalRamp": [
-          "#0d0816",
-          "#262131",
-          "#413c4e",
-          "#5f5a6d",
-          "#827d91",
-          "#a39eb3",
-          "#c9c4d9",
-          "#f0ebff"
-        ]
-      },
-      "studio-plate-ink": {
-        "role": "neutral",
-        "displayName": "Plate Ink",
-        "canonical": "#121018",
-        "mode": "studio",
-        "purpose": "Text on Studio's white plate.",
-        "tonalRamp": [
-          "#0c0a11",
-          "#25222b",
-          "#403e48",
-          "#5e5c66",
-          "#817e89",
-          "#a2a0ab",
-          "#c8c5d1",
-          "#efecf9"
-        ]
-      },
-      "studio-plate-muted": {
-        "role": "neutral",
-        "displayName": "Plate Muted (Studio)",
-        "canonical": "#4a4558",
-        "mode": "studio",
-        "purpose": "Second line on Studio's white plate.",
-        "tonalRamp": [
-          "#0d0817",
-          "#262132",
-          "#413c4f",
-          "#5f5a6e",
-          "#827d92",
-          "#a39eb4",
-          "#c9c3da",
-          "#f0ebfe"
-        ]
-      },
-      "studio-chyron-line": {
-        "role": "primary",
-        "displayName": "Chyron Line (Studio)",
-        "canonical": "#845800",
-        "mode": "studio",
-        "purpose": "Yellow as text, a line or a dot on a light ground: deep amber.",
-        "tonalRamp": [
-          "#130900",
-          "#332000",
-          "#573902",
-          "#7e5402",
-          "#a4762f",
-          "#c79852",
-          "#efbe78",
-          "#ffebd1"
-        ]
-      },
-      "studio-live": {
-        "role": "secondary",
-        "displayName": "Live Red (Studio)",
-        "canonical": "#c02a34",
-        "mode": "studio",
-        "purpose": "Live Red deepened, with white ink.",
-        "tonalRamp": [
-          "#1f0001",
-          "#4b0008",
-          "#7c0014",
-          "#ae1125",
-          "#d94448",
-          "#fe6b6a",
-          "#ffb0ab",
-          "#fee9e7"
-        ]
-      },
-      "studio-good": {
-        "role": "secondary",
-        "displayName": "Good (Studio)",
-        "canonical": "#0b7568",
-        "mode": "studio",
-        "purpose": "The win colour deepened, with white ink.",
-        "tonalRamp": [
-          "#000f0c",
-          "#002b25",
-          "#004b42",
-          "#086d61",
-          "#369184",
-          "#5bb4a5",
-          "#82dbcb",
-          "#bafff1"
-        ]
-      },
-      "studio-gold": {
-        "role": "tertiary",
-        "displayName": "Gold (Studio)",
-        "canonical": "#85601a",
-        "mode": "studio",
-        "purpose": "Gold Accent deepened.",
-        "tonalRamp": [
-          "#120900",
-          "#322000",
-          "#553a01",
-          "#7a560a",
-          "#9f7937",
-          "#c29a59",
-          "#e9c07e",
-          "#ffecce"
-        ]
-      },
-      "studio-backdrop": {
-        "role": "neutral",
-        "displayName": "Studio Backdrop",
-        "canonical": "#d9d7e0",
-        "mode": "studio",
-        "purpose": "Round the phone column in light mode.",
-        "tonalRamp": [
-          "#0c0a10",
-          "#242329",
-          "#403e46",
-          "#5e5c64",
-          "#817f87",
-          "#a2a0a9",
-          "#c8c6cf",
-          "#efedf6"
-        ]
-      },
-      "studio-chart-ember": {
-        "role": "tertiary",
-        "displayName": "Ember (Studio)",
-        "canonical": "#e0703f",
-        "mode": "studio",
-        "purpose": "Chart 1 in light mode.",
-        "tonalRamp": [
-          "#1a0400",
-          "#411300",
-          "#6d2600",
-          "#9b3a02",
-          "#c95b28",
-          "#ef7d4d",
-          "#ffb293",
-          "#fee9e1"
-        ]
-      },
-      "studio-chart-teal": {
-        "role": "tertiary",
-        "displayName": "Teal (Studio)",
-        "canonical": "#1f9a8a",
-        "mode": "studio",
-        "purpose": "Chart 2 in light mode.",
-        "tonalRamp": [
-          "#000f0c",
-          "#002b25",
-          "#004b42",
-          "#076d61",
-          "#139484",
-          "#46b7a6",
-          "#71decc",
-          "#bafff2"
-        ]
-      },
-      "studio-chart-orchid": {
-        "role": "tertiary",
-        "displayName": "Orchid (Studio)",
-        "canonical": "#9a5ea3",
-        "mode": "studio",
-        "purpose": "Chart 3 in light mode.",
-        "tonalRamp": [
-          "#18001c",
-          "#3d0046",
-          "#5c2365",
-          "#7d4386",
-          "#a266ab",
-          "#c587cf",
-          "#edacf6",
-          "#fce6ff"
-        ]
-      },
-      "studio-chart-lake": {
-        "role": "tertiary",
-        "displayName": "Lake (Studio)",
-        "canonical": "#4a7fc0",
-        "mode": "studio",
-        "purpose": "Chart 4 in light mode.",
-        "tonalRamp": [
-          "#000b1f",
-          "#00234b",
-          "#053f7a",
-          "#2a5e9d",
-          "#4d82c4",
-          "#6ea4e8",
-          "#a2cbfe",
-          "#e4f0fe"
-        ]
-      },
-      "studio-chart-yellow": {
-        "role": "tertiary",
-        "displayName": "Yellow (Studio)",
-        "canonical": "#d29b00",
-        "mode": "studio",
-        "purpose": "Chart 5 in light mode.",
-        "tonalRamp": [
-          "#110a00",
-          "#302101",
-          "#533b02",
-          "#785700",
-          "#a37803",
-          "#cd9808",
-          "#f6bd42",
-          "#ffecca"
-        ]
-      },
-      "studio-band-deep": {
-        "role": "tertiary",
-        "displayName": "Deep Green (Studio)",
-        "canonical": "#06463f",
-        "mode": "studio",
-        "purpose": "A great moment band in light mode.",
-        "tonalRamp": [
-          "#000f0c",
-          "#002b26",
-          "#0d4a43",
-          "#316961",
-          "#558c84",
-          "#76aea5",
-          "#9bd5cb",
-          "#c2fcf2"
-        ]
-      },
-      "studio-band-neutral": {
-        "role": "tertiary",
-        "displayName": "Band Neutral (Studio)",
-        "canonical": "#8e889c",
-        "mode": "studio",
-        "purpose": "A neutral moment band in light mode.",
-        "tonalRamp": [
-          "#0d0816",
-          "#262131",
-          "#423c4e",
-          "#605a6d",
-          "#827d90",
-          "#a49eb2",
-          "#cac3d9",
-          "#f1ebfe"
-        ]
-      },
-      "studio-band-setback": {
-        "role": "tertiary",
-        "displayName": "Setback (Studio)",
-        "canonical": "#b4541c",
-        "mode": "studio",
-        "purpose": "A setback band in light mode.",
-        "tonalRamp": [
-          "#190500",
-          "#3f1600",
-          "#692a00",
-          "#973f02",
-          "#c2612c",
-          "#e8834f",
-          "#feb38f",
-          "#ffeae0"
-        ]
-      },
-      "studio-amount": {
-        "role": "tertiary",
-        "displayName": "Amount (Studio)",
-        "canonical": "#7d7566",
-        "mode": "studio",
-        "purpose": "An amount's bars in light mode.",
-        "tonalRamp": [
-          "#100a02",
-          "#2a2316",
-          "#463f31",
-          "#645d4e",
-          "#877f70",
-          "#a9a091",
-          "#cfc6b6",
-          "#f6eddc"
-        ]
       }
     },
     "typographyMeta": {
@@ -1077,20 +652,17 @@
       {
         "name": "plate",
         "value": "0 6px 18px rgba(0,0,0,0.35)",
-        "purpose": "Caption plates (--plate-shadow, Night).",
-        "studio": "0 1px 2px rgba(22,20,29,0.1), 0 4px 14px rgba(22,20,29,0.14)"
+        "purpose": "Caption plates (--plate-shadow, Night)."
       },
       {
         "name": "sheet",
         "value": "0 -12px 30px rgba(0,0,0,0.5)",
-        "purpose": "Bottom sheets rising from below (--sheet-shadow, Night).",
-        "studio": "0 -10px 30px rgba(22,20,29,0.16)"
+        "purpose": "Bottom sheets rising from below (--sheet-shadow, Night)."
       },
       {
         "name": "bar",
         "value": "0 -10px 24px rgba(0,0,0,0.4)",
-        "purpose": "Sticky action bars (--bar-shadow, Night).",
-        "studio": "0 -6px 18px rgba(22,20,29,0.1)"
+        "purpose": "Sticky action bars (--bar-shadow, Night)."
       },
       {
         "name": "score-bug",
@@ -1105,14 +677,12 @@
       {
         "name": "scrim",
         "value": "rgba(4,6,10,0.62)",
-        "purpose": "Behind sheets (--scrim, Night).",
-        "studio": "rgba(22,20,29,0.45)"
+        "purpose": "Behind sheets (--scrim, Night)."
       },
       {
         "name": "focus-halo",
         "value": "0 0 0 3px rgba(255,197,49,0.18)",
-        "purpose": "A field's focus halo (--focus-halo, Night).",
-        "studio": "0 0 0 3px rgba(132,88,0,0.16)"
+        "purpose": "A field's focus halo (--focus-halo, Night)."
       },
       {
         "name": "chosen",
@@ -1212,13 +782,8 @@
     "modes": [
       {
         "name": "Night",
-        "selector": ".dark",
-        "purpose": "Prime Time, the look's home and the default: a blue-cast black, team fields and show art the brightest things on it."
-      },
-      {
-        "name": "Studio",
-        "selector": ":root",
-        "purpose": "Light mode: Lower Third's light values, kept coherent until Studio's own design step."
+        "selector": ":root, .dark",
+        "purpose": "Prime Time, the one look: a blue-cast black, team fields and show art the brightest things on it. Light mode was retired on 2026-12-23."
       }
     ],
     "teamField": {
@@ -1349,7 +914,7 @@
       },
       {
         "name": "The Fill Not Line Rule",
-        "body": "`chyron` and `primary` are only ever a fill with Chyron Ink on it. Yellow as text, an outline, a border or a dot is `chyron-line`. On Night they look the same, so the mistake shows only on Studio. The same split holds for `good` and `good-foreground`; never hard-code a tag's ink.",
+        "body": "`chyron` and `primary` are only ever a fill with Chyron Ink on it. Yellow as text, an outline, a border or a dot is `chyron-line`. They look the same today, so a mistake doesn't show: keep them apart all the same. The same split holds for `good` and `good-foreground`; never hard-code a tag's ink.",
         "section": "colors"
       },
       {

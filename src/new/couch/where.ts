@@ -1,16 +1,19 @@
 import { ownPace } from "@/lib/game/streaming";
 import { epName, showWords } from "@/lib/game/show-words";
 import { whereWords } from "@/lib/sharing";
+import { seasonTail } from "@/lib/game/season-name.js";
 import { leagueName, theLeague } from "@/lib/sports/matchup";
+import { sportsGameName } from "@/lib/sports/play-name";
 import type { Couch, CouchLeague, CouchShow, CouchTeam, Home, HomeShow, OnNow, Space, WatchingNow } from "../data";
+import { ownName } from "../games";
 
-// Where everyone is (the user's picks of the 2026-11-01 mocks, F, C and B): what one person on the couch watches and how far they
+// Who's seen what (the user's picks of the 2026-11-01 mocks, F, C and B): what one person on the couch watches and how far they
 // are in each (the hub's couch row opens it: person-sheet.tsx), who's up to which episode on a show's Episodes tab, and Tonight's
 // header line of numbered faces with the list it opens (where-sheet.tsx). Only
 // what the home and space reads already carry: someone's follows they share Where I am on (guard.ts visibleFollows), so a show
 // watched privately, or someone who shares nothing, never shows. The words are lib/sharing.ts whereWords' ("Up to Episode 5",
 // never "On Episode 5", which reads as halfway through it). A sport is its league and the teams they follow there, never a season of a
-// team's games (foldSports). Pure, for tests/couch-where.test.js.
+// team's games (foldSports), on a person's sheet and on the couch's own (what it plays: playedRows). Pure, for tests/couch-where.test.js.
 
 type Season = HomeShow | CouchShow;
 
@@ -18,7 +21,7 @@ type Season = HomeShow | CouchShow;
 export const plainName = (name: string) => name.replace(/\s*\([^)]*\)\s*$/, "").trim() || name;
 
 /** "Survivor 51", "The Traitors 5": the show as people say it, and its season. */
-export const seasonLabel = (s: Pick<Season, "show" | "seasonNumber">) => `${plainName(s.show.name)}${s.seasonNumber ? ` ${s.seasonNumber}` : ""}`;
+export const seasonLabel = (s: Pick<Season, "show" | "seasonNumber" | "seasonCalled">) => `${plainName(s.show.name)}${seasonTail(s)}`;
 
 export interface PersonShow {
   seasonId: string;
@@ -37,6 +40,9 @@ export interface PersonShow {
   /** Only you see it: a show you watch privately, or every one of yours while your Where I am is off. On your own sheet only. */
   private: boolean;
 }
+
+/** Said of everything of yours while the couch sees none of it. */
+const NOT_SHARING = "Only you see it: your Where I am is off";
 
 /**
  * What `userId` watches that the viewer may see, and how far they are in each. The viewer's own sheet is what the couch sees of
@@ -75,7 +81,7 @@ export function personShows(
     else if (userId !== me && yours && seen > myMark(yours) && s.latestAired > 0) line = `${seen - myMark(yours)} ahead of you`;
     out.push({ seasonId, label: seasonLabel(s), season: s, word, where, line, now: !!on, yours: !!yours, private: !!priv });
   };
-  const hidden = userId === me && !youShare ? "Only you see it: your Where I am is off" : null;
+  const hidden = userId === me && !youShare ? NOT_SHARING : null;
   for (const id of member.watching) add(id, member.at?.[id] ?? 0, hidden);
   // Your own private follows: on your sheet only, said as private.
   if (userId === me) for (const s of home.shows) if (s.following && s.private && !member.watching.includes(s.seasonId)) add(s.seasonId, myMark(s), "Watching privately: only you see it");
@@ -86,22 +92,33 @@ export function personShows(
 
 /** A season's league when it's a sport's ("football/nfl"). Null for a show, and for a sport no league is known of (one added from the TV
  *  listings), which is watched as a show is. */
-export const leagueOf = (s: Pick<Season, "show" | "sportsLeague">): string | null => (s.show.kind === "sport" ? (s.sportsLeague ?? null) : null);
+export const leagueOf = (s: { show: { kind: string }; sportsLeague?: string | null }): string | null => (s.show.kind === "sport" ? (s.sportsLeague ?? null) : null);
 
 /**
  * Shows, and a sport's seasons folded to one a league (the user, 2026-12-23, of a friend who watches football: "way too many shows for NFL").
  * A game on a matchup plays on its team's season, so somebody who has played a few is on a dozen seasons of the NFL; what they watch is the
- * NFL. The shows keep their order; the leagues go by name.
+ * NFL. The shows keep their order; the leagues go by name. `on`: the league a thing is on, null for a show's (leagueOf, of a season).
  */
-export function foldSports<T>(xs: T[], seasonOf: (x: T) => Pick<Season, "show" | "sportsLeague">): { shows: T[]; leagues: { league: string; name: string; all: T[] }[] } {
+export function foldSports<T>(xs: T[], on: (x: T) => string | null): { shows: T[]; leagues: { league: string; name: string; all: T[] }[] } {
   const shows: T[] = [];
   const by = new Map<string, T[]>();
   for (const x of xs) {
-    const league = leagueOf(seasonOf(x));
+    const league = on(x);
     if (league) by.set(league, [...(by.get(league) ?? []), x]);
     else shows.push(x);
   }
   return { shows, leagues: [...by].map(([league, all]) => ({ league, name: leagueName(league), all })).sort((a, b) => a.name.localeCompare(b.name)) };
+}
+
+/** The teams people follow (`counts`: whose follow, in which league), each once: anybody's own first, then in the order they were followed. */
+function followedBy(teams: CouchTeam[], counts: (userId: string, league: string) => boolean): CouchTeam[] {
+  return teams
+    .flatMap((t) => {
+      const by = t.followers.filter((f) => counts(f.id, t.league));
+      return by.length ? [{ t, own: by.some((f) => f.myTeam), since: by.map((f) => f.since ?? "").sort()[0] }] : [];
+    })
+    .sort((a, b) => Number(b.own) - Number(a.own) || a.since.localeCompare(b.since))
+    .map((x) => x.t);
 }
 
 /** A league on somebody's sheet, however many of its seasons they're on. */
@@ -113,28 +130,26 @@ export interface PersonLeague {
   /** Said under it: the game they're watching now, or that only you see it. */
   line: string | null;
   now: boolean;
-  /** Only you see it: every season of yours there is private, and you follow nothing there. */
+  /** Only you see it: every season of it you're on is private, or your Where I am is off. On your own sheet only. */
   private: boolean;
 }
 
 /**
  * What somebody's sheet lists: their shows (`all`: personShows), then one row a league: any among the seasons they share, any they follow, and
- * any they follow a team in (`follows`: the couch's read of them, as the league's own page shows them). Nothing says how far they are in one: "up to
- * Game 13 of 14" is about a team's season, not about them. `games`: who's watching which game now. Watching now first, then by name, what only you
- * see last.
+ * any they follow a team in (`follows`: the couch's read of them, which has nobody who keeps that to themselves). Nothing says how far they are in
+ * one: "up to Game 13 of 14" is about a team's season, not about them. `games`: who's watching which game now. `hidden`: your own while your Where I
+ * am is off, when the couch sees none of it. Watching now first, then by name, what only you see last.
  */
 export function personSheet(
   all: PersonShow[],
   userId: string,
   follows?: { teams: CouchTeam[]; leagues: CouchLeague[] },
-  games: Pick<WatchingNow, "userId" | "league" | "what">[] = []
+  games: Pick<WatchingNow, "userId" | "league" | "what">[] = [],
+  hidden = false
 ): { shows: PersonShow[]; leagues: PersonLeague[] } {
-  const { shows, leagues } = foldSports(all, (p) => p.season);
+  const { shows, leagues } = foldSports(all, (p) => leagueOf(p.season));
   const seasons = new Map(leagues.map((l) => [l.league, l.all]));
-  const teams = (follows?.teams ?? [])
-    .flatMap((t) => t.followers.filter((f) => f.id === userId).map((f) => ({ t, own: !!f.myTeam, since: f.since ?? "" })))
-    .sort((a, b) => Number(b.own) - Number(a.own) || a.since.localeCompare(b.since))
-    .map((x) => x.t);
+  const teams = followedBy(follows?.teams ?? [], (id) => id === userId);
   const followed = new Set([...(follows?.leagues ?? []).filter((l) => l.followers.some((f) => f.id === userId)), ...teams].map((x) => x.league));
   const on = new Map(games.filter((g) => g.userId === userId && g.league).map((g) => [g.league!, g.what]));
   const rank = (l: PersonLeague) => (l.now ? 0 : l.private ? 2 : 1);
@@ -145,8 +160,8 @@ export function personSheet(
         const here = seasons.get(league) ?? [];
         const game = on.get(league);
         const now = game ? `Watching ${game} now` : (here.find((p) => p.now)?.line ?? null);
-        const hidden = !now && !followed.has(league) && here.every((p) => p.private);
-        return { league, name: leagueName(league), teams: teams.filter((t) => t.league === league), line: now ?? (hidden ? here[0].line : null), now: !!now, private: hidden };
+        const only = hidden ? NOT_SHARING : here.length > 0 && here.every((p) => p.private) ? here[0].line : null;
+        return { league, name: leagueName(league), teams: teams.filter((t) => t.league === league), line: now ?? only, now: !!now, private: !!only };
       })
       .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name)),
   };
@@ -156,6 +171,58 @@ export function personSheet(
 export function countWords(shows: number, leagues: string[]): string {
   const sports = leagues.length > 1 ? `${leagues.length} sports` : leagues.length ? theLeague(leagues[0]) : "";
   return [shows ? `${shows} ${shows === 1 ? "show" : "shows"}` : "", sports].filter(Boolean).join(" and ");
+}
+
+/** A row of what the couch plays, on its own sheet: a show's season, or a league. */
+export interface PlayedRow {
+  /** The season's id, or the league ("football/nfl"). */
+  id: string;
+  league: string | null;
+  name: string;
+  /** Nothing of it is on, or to come. */
+  over: boolean;
+  /** "Now · Lineup League, Pool Party", "Finished · Outlast"; a league's games by their kinds, the most played first: "Now · Who wins, Pick'em and 4 more". */
+  line: string;
+}
+
+/**
+ * What a couch plays: its shows, newest first, then one row a league, folded as a person's sheet folds them (foldSports): a couch with a game on
+ * every week's football is on a score of teams' seasons. Its own sheet lists these, and its line in the switcher names the first of them.
+ */
+export function playedRows(couch: Pick<Couch, "seasons" | "games">): PlayedRow[] {
+  const { shows, leagues } = foldSports(couch.seasons, (s) => s.league ?? null);
+  const row = (id: string, league: string | null, name: string, all: Couch["seasons"]): PlayedRow => {
+    const games = couch.games.filter((g) => all.some((s) => s.seasonId === g.seasonId));
+    const on = all.filter((s) => s.status !== "completed");
+    // What each goes by: a show's game its own name; a league's what you do in it, without the match it's on, which is another one every week.
+    const times = new Map<string, number>();
+    for (const n of games.map((g) => (league ? sportsGameName({ name: g.name, gameName: g.gameName, on: null }) : ownName(g)))) times.set(n, (times.get(n) ?? 0) + 1);
+    const names = league ? [...times].sort((a, b) => b[1] - a[1]).map(([n]) => n) : [...times.keys()];
+    const when = !on.length ? "Finished" : on.every((s) => s.status === "upcoming") ? "Coming up" : "Now";
+    return { id, league, name, over: !on.length, line: [when, league && names.length > 3 ? namesLine(names) : names.join(", ")].filter(Boolean).join(" · ") };
+  };
+  return [...shows.map((s) => row(s.seasonId, null, s.label, [s])), ...leagues.map((l) => row(l.league, l.league, l.name, l.all))];
+}
+
+/**
+ * The teams somebody on the couch follows, for its own sheet, by a person's rule (followedBy). Not one only you know you follow (that league hidden
+ * from the couch, or your Where I am off): what's here, the couch sees.
+ */
+export function followedHere(home: Pick<Home, "user" | "shows" | "couchShows">, couch: Pick<Couch, "members" | "games">, follows: { teams: CouchTeam[]; leagues: CouchLeague[] }): CouchTeam[] {
+  const me = home.user.id;
+  const share = home.user.shareWhere !== false;
+  const yours = personSheet(personShows(home, couch, me, [], share), me, follows, [], !share).leagues;
+  const only = new Set(yours.filter((l) => l.private).map((l) => l.league));
+  return followedBy(follows.teams, (id, league) => id !== me || !only.has(league));
+}
+
+/** A couch in one line: what it's playing now (else lately), and how many are on it. "Survivor 51 · NFL · 4 people". `names`: what each league goes
+ *  by (data.ts useLeagueNames), left out while it's on its way. */
+export function couchLine(c: Pick<Couch, "seasons" | "games" | "members">, names: Record<string, string | null> = {}): string {
+  const rows = playedRows(c);
+  const now = rows.filter((r) => !r.over);
+  const plays = (now.length ? now : rows.slice(0, 1)).slice(0, 2).map((r) => (r.league && r.league in names ? names[r.league] : r.name));
+  return [...plays, `${c.members.length} ${c.members.length === 1 ? "person" : "people"}`].filter(Boolean).join(" · ");
 }
 
 export interface Mark {
@@ -218,7 +285,7 @@ export type Pace = { aired: number; total: number; ownPace: boolean; word?: stri
 export const atEnd = (seen: number, p: Pace) => p.aired > 0 && seen >= (p.ownPace && p.total > 0 ? p.total : p.aired);
 
 /**
- * Where everyone is on a show, as its header's list has it (the user's pick B, 2026-11-01): one group per place, furthest first,
+ * Who's seen what on a show, as its header's list has it (the user's pick B, 2026-11-01): one group per place, furthest first,
  * in the couch's own words (lib/sharing.ts whereWords' "full": "Caught up · Episode 7", "Up to Episode 6 of 7", "Not started";
  * at your own pace "Finished", "Up to Episode 4 of 8"). Everyone at the end is one group. Who doesn't share follows in the sheet.
  */

@@ -1,11 +1,12 @@
 import StateLogic from "./state-logic.js";
-import { applyDecision, orderPlacementsByEpisode, type DecisionFact } from "./decision-apply";
+import { awayOf, type Away } from "./away";
+import { applyDecision, inTurn, orderPlacementsByEpisode, type DecisionFact } from "./decision-apply";
 import { voteExits, type GameFormat } from "./formats/index";
 import { momentsFor } from "./formats/rulebook-moments.js";
 import { typicalOf } from "./moment-bands";
 import type { RulebookAliases, RulebookBlocks } from "./formats/rulebook-schema";
 import { calledOf } from "./cast-name.js";
-import { finishOf, publicMediaSrc } from "./selectors";
+import { exitWord, finishOf, placeOf, publicMediaSrc, toldRole, waitsAt, type Finish } from "./selectors";
 import type { Castaway, LeagueSettings, LeagueState } from "./types";
 
 // The cast's stats for the new design's Cast tab, Tonight's Stats card, the stats page and By the numbers
@@ -46,9 +47,7 @@ export function seasonFacts(opts: { settings: Partial<LeagueSettings>; cast: Cas
   StateLogic.applySeasonCast(state, opts.cast, { withTribes: opts.withTribes });
   const refs = opts.cast.map((c) => ({ id: c.id, name: c.name }));
   // Episode order, eliminations first in each (placements count up in the order they're applied).
-  const order = opts.decisions
-    .filter((d) => d.episode_number >= 1 && d.episode_number <= opts.seen)
-    .sort((a, b) => a.episode_number - b.episode_number || Number(b.kind === "elimination") - Number(a.kind === "elimination"));
+  const order = inTurn(opts.decisions.filter((d) => d.episode_number >= 1 && d.episode_number <= opts.seen));
   for (const d of order) applyDecision(state, d, refs);
   orderPlacementsByEpisode(state);
   return state;
@@ -84,13 +83,18 @@ export interface CastStat {
   start: string | null;
   /** The episode they left in, and how, when you've seen it. */
   out: number | null;
-  /** Where they finished, once out: the winner 1st (the season's own order: a night's exits as they came). */
+  /** Where they finished, once out: each winner 1st (the season's own order: a night's exits as they came). Absent on a show nobody wins. */
   place?: number;
   how: string | null;
-  /** They left by reaching the end (BACKLOG 96): the winner ("won") or a finalist ("final"); every face and chart keeps them in
-   *  colour, never as going home. Absent for anyone in, or knocked out. */
-  finish?: "won" | "final";
-  /** A secret role, only once they've left by your episode. */
+  /** Somebody who's come back (docs/PLAN-returns.md), as far as you've seen: each time they were gone and back, the episode they left in,
+   *  how, and the one they came back in. `out` and `how` are where they stand now. */
+  away?: Away[];
+  /** Where they wait to come back, in the show's words ("Redemption Island"; selectors.ts waitsAt); absent once they can't, and on most shows. */
+  waits?: string;
+  /** They left by reaching the end (BACKLOG 96; selectors.ts finishOf): each winner ("won"), a finalist ("final"), or there when a season nobody
+   *  wins ended ("end"); every face and chart keeps them in colour, never as going home. Absent for anyone in, or knocked out. */
+  finish?: Finish;
+  /** A secret role, only once they've left by your episode, and as that night told it (selectors.ts toldRole). */
   role: string | null;
   /** What they do, never a secret (season_cast.role: a crew's "Chief stew", a sport's "WR"); added by the stats read (step 5). */
   position?: string | null;
@@ -127,6 +131,8 @@ export interface CastStats {
   /** "tribe", "castaways": the rulebook's words. */
   groupWord: string;
   castWord: string;
+  /** What the show calls one of its people ("baker"). */
+  castOne?: string;
   /** The groups people still in are on now, to group Faces and filter by; empty when there are none. */
   groups: { name: string; colour: string }[];
   /** A secret role is part of this show (shown on someone only once they've left). */
@@ -245,7 +251,9 @@ function rolesNamed(format: GameFormat, book: StatsBook | null): RegExp | null {
 function statDefs(format: GameFormat, book: StatsBook | null): StatDef[] {
   const known = new Set(format.events.map((e) => e.id));
   const defs: StatDef[] = [];
-  const add = (d: StatDef) => known.has(d.key) && !defs.some((x) => x.key === d.key) && defs.push(d);
+  // (Where everybody came isn't a count of anything: Every stat has its average.)
+  const places = new Set(book ? momentsFor(book.blocks, { places: true }).flatMap((m) => (m.place ? [book.aliases?.events?.[m.id] ?? m.id] : [])) : []);
+  const add = (d: StatDef) => known.has(d.key) && !places.has(d.key) && !defs.some((x) => x.key === d.key) && defs.push(d);
   if (book) {
     for (const m of momentsFor(book.blocks)) {
       if (m.from.wayOut) continue;
@@ -282,7 +290,7 @@ export function castStats(state: LeagueState, opts: { seen: number; book: StatsB
   const through = Math.max(0, Math.min(opts.seen, StateLogic.SpoilerLogic.latestWithResults(state)));
   const from = through ? clampInt(opts.from, 1, through, 1) : 0;
   const to = through ? clampInt(opts.to, from, through, through) : 0;
-  const epNumber = new Map(state.episodes.map((e) => [e.id, e.number]));
+  const stints = StateLogic.StintLogic.at(state);
   const secret = secretEvents(format, opts.book);
   // A show with a secret role has groups only if its format has real ones, and never one named for a role: a
   // season's cast can carry the faction as its "tribe" (the Traitors' wiki table), which would tell everyone.
@@ -291,8 +299,8 @@ export function castStats(state: LeagueState, opts: { seen: number; book: StatsB
   const tribes = new Map(state.tribes.filter((t) => !secretGroup(t.name)).map((t) => [t.id, t]));
   const groupOf = (id: string | null | undefined) => (id ? (tribes.get(id)?.name ?? null) : null);
   const outOf = (c: Castaway) => {
-    const n = c.status === "eliminated" && c.exitEpisodeId ? (epNumber.get(c.exitEpisodeId) ?? null) : null;
-    return n !== null && n <= through ? n : null;
+    const exit = stints.exit(c, through);
+    return exit?.recorded ? exit.episode : null;
   };
 
   // What each castaway did, episode by episode, as far as you may know it.
@@ -318,7 +326,7 @@ export function castStats(state: LeagueState, opts: { seen: number; book: StatsB
   // Every moment the rulebook scores (not its ways out, nor an amount), so the bands don't move as the season's moments arrive.
   const scoring = opts.book
     ? momentsFor(opts.book.blocks)
-        .filter((m) => !m.from.wayOut && !(m.ask && m.ask.type === "number" && !m.ask.when))
+        .filter((m) => !m.from.wayOut && !m.place && !(m.ask && m.ask.type === "number" && !m.ask.when))
         .map((m) => opts.book!.aliases?.events?.[m.id] ?? m.id)
     : format.events.filter((e) => !e.implied).map((e) => e.id);
   const typical = typicalOf(scoring.map(worth));
@@ -326,11 +334,12 @@ export function castStats(state: LeagueState, opts: { seen: number; book: StatsB
   const first = firstNames(state.castaways);
   const cast: CastStat[] = state.castaways.map((c) => {
     const left = out.get(c.id) ?? null;
+    const [finish, place] = left !== null ? [finishOf(state, c), placeOf(state, c)] : [null, null];
     const mine = did.get(c.id)!.filter((d) => d.ep >= from && d.ep <= to);
     const counts: Record<string, number> = {};
     for (const d of mine) if (statKeys.has(d.type)) counts[d.type] = round((counts[d.type] ?? 0) + d.units);
     const perEp = Array.from({ length: to - from + 1 }, (_, i) => from + i).map((n) =>
-      left !== null && n > left ? null : round(mine.filter((d) => d.ep === n).reduce((a, d) => a + d.points, 0))
+      !stints.playedIn(c, n) && stints.exit(c, n - 1)?.recorded ? null : round(mine.filter((d) => d.ep === n).reduce((a, d) => a + d.points, 0))
     );
     return {
       name: c.name,
@@ -340,10 +349,12 @@ export function castStats(state: LeagueState, opts: { seen: number; book: StatsB
       group: groupOf(c.tribeId),
       start: groupOf(c.startTribeId === undefined ? c.tribeId : c.startTribeId),
       out: left,
-      ...(left !== null && c.placementOrder ? { place: state.castaways.length - c.placementOrder + 1 } : {}),
-      how: left !== null ? c.exitMethod || null : null,
-      ...(left !== null && finishOf(state, c) ? { finish: finishOf(state, c)! } : {}),
-      role: left !== null && format.roles ? StateLogic.roleOf(state, c.id) : null,
+      ...(place ? { place } : {}),
+      how: left !== null ? exitWord(state, c) || null : null,
+      ...(c.stints ? { away: awayOf(state, c) } : {}),
+      ...(waitsAt(state, c) ? { waits: waitsAt(state, c)! } : {}),
+      ...(finish ? { finish } : {}),
+      role: left !== null ? toldRole(state, c) : null,
       points: round(mine.reduce((a, d) => a + d.points, 0)),
       counts,
       perEp: through ? perEp : [],
@@ -370,6 +381,7 @@ export function castStats(state: LeagueState, opts: { seen: number; book: StatsB
     from,
     to,
     groupWord: blocks?.cast.groups?.singular ?? format.terms.tribe.toLowerCase(),
+    castOne: blocks?.cast.singular ?? format.terms.castaway.toLowerCase(),
     castWord: blocks?.cast.plural ?? `${format.terms.castaway.toLowerCase()}s`,
     groups,
     roles: !!format.roles,

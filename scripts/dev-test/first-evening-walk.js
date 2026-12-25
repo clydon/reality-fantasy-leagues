@@ -3,7 +3,7 @@
 // be true of. Against a dev server on a local database with the hub round's world up (hub-round-world.js, scene a) and its moment on the server's clock:
 //
 //   node --env-file=.env.local scripts/dev-test/first-evening-walk.js [--only=alone,invited,play,game,waiting,watcher] [--out=.ui-atlas/front-door/evening]
-//        [--w=390] [--h=844] [--hub=channels] [--film] [--as=Theo,Mia]
+//        [--w=390] [--h=844] [--hub=today] [--film] [--as=Theo,Mia]
 //     alone     nobody to play with: two shows, a name, Just me, then Home and its one next thing: a game, asked of them alone
 //     invited   a friend's link: their name, how far they are, the couch, and nothing asked twice
 //     play      came from gameyourshow.com/play: the same name and animal, a link sent, the code to say, no game just now
@@ -125,7 +125,7 @@ const WALKS = {
     await x.at(/\/home/);
     await x.see("[data-next-thing]");
     if (HUB) {
-      // The other Home, which a setting turns on.
+      // The older Home, which a setting puts back.
       await pool.query('UPDATE user_settings SET hub = $2 WHERE user_id = (SELECT id FROM "user" WHERE username = $1)', [name, HUB]);
       await x.p.reload({ waitUntil: "load" });
       await x.see("[data-next-thing]");
@@ -336,4 +336,8 @@ async function down() {
   }
   console.log(bad ? `${bad} wrong` : "all right");
   process.exitCode = bad ? 1 : 0;
-})().finally(() => pool.end());
+})()
+  .catch((e) => ((process.exitCode = 1), console.error(e)))
+  .finally(() => pool.end())
+  // A part that failed has left its browser open, which by itself keeps this running for good, and the browser with it.
+  .finally(() => process.exit());

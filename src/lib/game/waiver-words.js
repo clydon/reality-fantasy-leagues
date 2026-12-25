@@ -2,7 +2,7 @@
 // ("Players get"), the open window's plate shows it, and the "Waiver window open" push
 // (waiver-pushes.js) sends it, so all three say the same words. Plain CommonJS so the server's push
 // code can require it beside state-logic.js; the rest of waivers' words are in
-// src/components/waivers/waivers-words.ts. Types in waiver-words.d.ts.
+// src/lib/game/waiver-sentences.ts. Types in waiver-words.d.ts.
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
 const StateLogic = require("./state-logic.js");
 

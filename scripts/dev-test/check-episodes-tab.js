@@ -98,7 +98,7 @@ async function swipes() {
     await turn(-1);
     const back = await now();
     check(back.n === n - 1 && back.head === n - 1 && back.lit === n - 1, `swipe: a whole one is Ep ${n - 1}, its title and its box`, back);
-    check((await page.locator("[data-said]").textContent()).startsWith(`Episode ${n - 1}`), "swipe: and it's said to whoever hears the page", await page.locator("[data-said]").textContent());
+    check((await page.locator("p[data-said]").textContent()).startsWith(`Episode ${n - 1}`), "swipe: and it's said to whoever hears the page", await page.locator("p[data-said]").textContent());
     await ready();
     await turn(1);
     check((await now()).n === n, "swipe: the other way is back again");
@@ -152,14 +152,14 @@ async function swipes() {
     await page.locator('[data-title]:not([aria-hidden]) [data-fix-something]').click();
     await ready();
     await page.locator("[data-page]:not([aria-hidden]) [data-person]").first().click();
-    await page.locator("[data-record-night]").waitFor();
+    await page.locator("[data-face-card]").waitFor();
     await page.waitForTimeout(500);
     await f.drag([90, 700], [330, 704], { ms: 220 });
     await page.waitForTimeout(500);
     // (The browser may take it for its own Back, which closes the sheet: that's the browser's, on any sheet.)
     check((await now()).n === n - 2 && (await now()).pulled === 0, "swipe: over a sheet, the page under it stays", await now());
-    if (await page.locator("[data-record-night]").count()) await page.keyboard.press("Escape");
-    await page.locator("[data-record-night]").waitFor({ state: "detached" });
+    if (await page.locator("[data-face-card]").count()) await page.keyboard.press("Escape");
+    await page.locator("[data-face-card]").waitFor({ state: "detached" });
 
     // The arrow keys, and the foot's way.
     await page.waitForTimeout(400);
@@ -239,7 +239,10 @@ async function swipes() {
       await landed();
       await ready();
     }
-    const five = [...asked];
+    // (What was said on an episode is asked for with its shapes, each once.)
+    const talk = asked.filter((p) => /^\/talk\/\d+$/.test(p));
+    const five = asked.filter((p) => !talk.includes(p));
+    check(new Set(talk).size === talk.length, "swipe: and what was said on each once", talk);
     check((await now()).n === n - 5 && most <= 3, "swipe: five in a row, and never more than three drawn", { most, ...(await now()) });
     const shapes = five.filter((p) => /^\/record\/\d+$/.test(p));
     check(shapes.length <= 6 && new Set(shapes).size === shapes.length && five.length - shapes.length <= 1, "swipe: they ask for each episode ahead once, and nothing else", five);
@@ -294,9 +297,10 @@ async function swipes() {
       await has('[data-season-strip="slim"] [aria-current]', "the strip, on this episode");
       await has('[data-record] [data-moment*=":out:"]', "who left");
       await has("[data-everyone] [data-person]", "everyone's night");
-      await has("[data-foot-story]", "what happened, or the ask for it");
-      await has("[data-foot] [data-gif-row]", "the GIFs");
-      await has("[data-foot] [data-ep-discuss]", "the couch's talk");
+      await has("[data-what-happened], [data-no-recap]", "what happened, or the ask for it");
+      await has("[data-how-was-it] [data-gif-row]", "how was it, and the GIFs");
+      await has("[data-composer]", "the box to say something about it");
+      check((await page.locator("[data-ep-discuss]").count()) === 0, `${who}: no door to Chat from it`);
       await has("[data-foot] [data-replay-reveal]", "the reveal again");
       check((await page.locator("[data-foot-games]").count() > 0) === (who !== "casey"), `${who}: your games that night, for a player`);
 
@@ -372,7 +376,7 @@ async function swipes() {
       for (const e of ["requestfinished", "requestfailed"]) page.on(e, (r) => log.filter((l) => l.r === r).forEach((l) => (l.end = Date.now())));
       return log;
     };
-    const FIRST = (n) => ["/record", `/record/${n}`, "/fixes"];
+    const FIRST = (n) => ["/record", `/record/${n}`, `/talk/${n}`, "/fixes"];
     for (const way of ["address", "tonight"]) {
       const { page, close, quiet } = await open({ user: "zt_nd_alex", pass: "zt-pass-12345", width: 390, height: 844, motion: "reduce", keep: true });
       try {

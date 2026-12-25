@@ -13,6 +13,8 @@ export interface StageSource {
   shapes: EntryShapes;
   /** The season's phases on at this episode (a stage of one phase shows only in it). */
   phases?: string[];
+  /** The parts that run through some of the phases and aren't on at this episode (rulebook-compile.js segmentRange). */
+  off?: string[];
   /** The show's groups as the episode began: while there are any, a stage's group win is its outcome. */
   groups: { name: string }[];
 }
@@ -54,8 +56,9 @@ export function stageOutcome(seg: Segment, hasGroups: boolean): Entry | null {
 /** The episode's stages, in the rulebook's order: segments with something to score, a phase's only while it's on. */
 export function stagesOf(src: StageSource): Stage[] {
   const on = new Set(src.phases ?? []);
+  const off = new Set(src.off ?? []);
   return src.shapes.segments
-    .filter((s) => s.entries.length && (s.often !== "onePhase" || (s.phase ? on.has(s.phase) : true)))
+    .filter((s) => s.entries.length && !off.has(s.id) && (s.often !== "onePhase" || (s.phase ? on.has(s.phase) : true)))
     .map((s) => {
       const outcome = stageOutcome(s, src.groups.length > 0);
       // The outcome's other half (a group's win, or each person's: Survivor's Immunity) isn't an extra: it's the same question.

@@ -1,11 +1,12 @@
 import { calledOf } from "@/lib/game/cast-name.js";
 import { momentName } from "@/lib/game/moment-names";
-import { finishOf } from "@/lib/game/selectors";
+import { finishOf, placeOf } from "@/lib/game/selectors";
 import StateLogic from "@/lib/game/state-logic.js";
 import { seatDone, type SeatDone } from "@/lib/game/seat-done.js";
 import { ownKindOf } from "@/lib/sports/own-calls";
 import * as Spec from "@/lib/game/game-spec/index.js";
 import * as Wallet from "@/lib/game/wallet/index.js";
+import { asKnown } from "./known-rules";
 import { moveMoment } from "./air-times";
 import { surname } from "@/lib/sports/matchup-game";
 import { satNames, satWords } from "@/lib/sports/play-name";
@@ -57,10 +58,15 @@ function sportLeagueOf(seasonId: string): Promise<string | null> {
 }
 import { sportsGameNames } from "./sports/game-names";
 import { providersFor, sportsProviders } from "./sports/index";
-import { seenTo } from "./sports/places";
+import { momentsOn, seenTo } from "./sports/places";
+import { toldTill } from "./sports/here";
+import { hadAt } from "./sports/reaches";
+import { cameIn, lateWords, tapOf, toldFirst } from "@/lib/sports/late";
 import { showWords, type GameLabel } from "@/lib/game/show-words";
+import { fewPicked } from "@/lib/sports/big-days";
 import { cadenceWord } from "@/lib/sports/slate";
 import { ask } from "./ask";
+import { inRequest, wrote } from "./request-once";
 import { someNamed } from "@/lib/game/people-named";
 import { startWord } from "@/lib/sports/make-game";
 
@@ -130,6 +136,8 @@ export interface QuestionPerson {
   /** Null while it's still to be settled (as far as you've seen). */
   right: boolean | null;
   earned: number;
+  /** It came late, tapped in time with no signal (a call on a part of a game). */
+  late?: true;
 }
 
 export interface QuestionView {
@@ -196,7 +204,7 @@ export interface QuestionView {
   shown: boolean;
   /** L3 part 2f part 2, a question about each game: the episode's games as linked, in the order they start, each with its sides
    *  (a side answer's faces: the teams by name) and whether it's started (its pick locked, kept as it was); null for any other. */
-  games: { id: string; league: string | null; name: string | null; startsAt: string | null; started: boolean; sides: QuestionFace[]; line: number | null; called: "postponed" | "canceled" | null }[] | null;
+  games: { id: string; league: string | null; name: string | null; startsAt: string | null; started: boolean; sides: QuestionFace[]; line: number | null; called: "postponed" | "canceled" | null; /** Picked on its own line, and none's out yet: no pick to make. */ waits?: true }[] | null;
   /** The episode it's answered for (asked each), or null (the game's own). */
   episode: number | null;
   /** open: yours to answer; behind: see Episode `catchUp` first (it says who's still in), or catch up on the game first (null);
@@ -209,6 +217,8 @@ export interface QuestionView {
   catchUp: number | null;
   /** When it locks (the closing episode's air time), when that's known. */
   closesAt: string | null;
+  /** Its episode has aired and you haven't watched it, in a game played live: still yours until you do (GhostLogic.lateWindow). */
+  late?: true;
   /** Who a person answer can name: who's still in as far as you've seen (or, from your own team, yours); a group answer, the groups
    *  someone still in is on; a question about each person, who it asks about. */
   faces: QuestionFace[] | null;
@@ -281,6 +291,8 @@ export interface GameQuestions {
   out: number | null;
   /** You can't score any more, as far as you've seen (seat-done.js: a head to head's playoffs too): its sheet is no move. */
   done: SeatDone | null;
+  /** You came for the game itself, never onto it by a winner tapped somewhere (types.ts Player): from your first pick the rest is yours to make. */
+  came?: true;
   /** Where the game ended early (a race won, one left; step A11 part 3: a co-op game's last life lost; part 4b: head to head's
    *  final played), as far as you've seen, else null: nothing after it is asked. */
   ended: number | null;
@@ -386,6 +398,7 @@ const sideFaces = (g: SportsGameFacts | undefined): QuestionFace[] | null =>
   g ? (g.listing?.sides ?? g.sides.map((x) => ({ id: x.id, name: null }))).map((x) => ({ id: x.id, name: x.name ?? "A team", photo: null })) : null;
 
 function gamesView(facts: AnswerFacts, q: Question, ep: number, now: number): NonNullable<QuestionView["games"]> {
+  const waits = (id: string) => q.line === Spec.LINE_GAME && keptLine(facts, q, ep, id) === null;
   return [...(facts.slate?.get(ep) ?? new Map<string, SportsGameFacts>())]
     .map(([id, g]) => ({
       id,
@@ -397,6 +410,7 @@ function gamesView(facts: AnswerFacts, q: Question, ep: number, now: number): No
       // L3 part 3b: an over/under on each game's own line, the one kept when its pick opened (null: none out yet: no pick for it).
       line: q.line === Spec.LINE_GAME ? keptLine(facts, q, ep, id) : null,
       called: g.status === "off" ? (g.called ?? null) : null,
+      ...(waits(id) ? { waits: true as const } : {}),
     }))
     .sort((a, b) => (a.startsAt ?? "").localeCompare(b.startsAt ?? "") || a.id.localeCompare(b.id));
 }
@@ -764,6 +778,8 @@ export async function gameQuestions(user: SessionUser, seasonId: string, leagueI
   return readQuestions(r, episodeIn, sports);
 }
 
+const lateOf = (a: AnswerRow) => (a.cameLate ? { late: true as const } : {});
+
 async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | null): Promise<GameQuestions> {
   const { h, view, facts } = r;
   const me = h.playerId;
@@ -822,6 +838,7 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
     const seen = needsSeen(r, q, ep);
     // A call open only for the finale's last episodes (`opens`): not yours to answer before you've seen the one it opens after.
     const later = closed ? null : opensLater(r, q);
+    const openLate = !closed && later === null && !kicks && !untilWatching && q.each !== "game" && !!airAt && Date.parse(airAt) <= r.now.getTime();
     const behind = !closed && later === null && (catching || (seen !== null && mark < seen));
     // L3 part 3b: an over/under on the game's own line keeps the latest one read as it opens; before there's one it waits.
     if (!closed) await openLines(r, q, ep);
@@ -884,7 +901,9 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
       opensAfter: later,
       catchUp: behind && !catching ? seen : null,
       // At your own pace no clock closes it: you do, by revealing the episode (the page says so: game-page/model.ts).
-      closesAt: untilWatching ? null : ((q.each === "game" ? lastStartOf(facts, ep) : null) ?? airAt),
+      // (Played live, one still open after its episode aired waits for you to watch it: the time that's gone isn't its lock.)
+      closesAt: untilWatching || openLate ? null : ((q.each === "game" ? lastStartOf(facts, ep) : null) ?? airAt),
+      ...(openLate ? { late: true as const } : {}),
       // A pairs question's faces are its pairs'; a side's (one game's: Pick'em on a matchup's game) its game's two teams.
       faces:
         later !== null
@@ -909,13 +928,15 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
     };
     if (!closed && !behind && !q.each && (q.answer === "yesNo" || q.answer === "number" || q.answer === "overUnder" || q.answer === "choice") && q.settle?.by === "moment") {
       // A question about a moment: its track record (docs/PLAN-player-stats.md, "Which moves get Pick · Stats").
-      if (!leadCtx.has(h.state)) leadCtx.set(h.state, leadContext(h.game.leagueId, h.state, h.game.name).catch(() => null));
+      if (!leadCtx.has(h.state)) leadCtx.set(h.state, leadContext(h.game.leagueId, h.state, h.game.name, mark ?? Infinity).catch(() => null));
       const l = questionLead(q, await leadCtx.get(h.state)!);
       if (l?.kind === "track") Object.assign(view1, { track: l.col, seasonId: r.seasonId });
     }
+    // Whose season its people are on: somebody in it can be looked up before they're named.
+    if (!closed && !behind && view1.faces?.length && q.answer !== "side") view1.seasonId = r.seasonId;
     if (!closed && !behind && view1.faces?.length && q.answer !== "side" && !q.each) {
       // A show's question naming its people: the number that leads it (docs/PLAN-player-stats.md 1.3), the faces' order and Stats.
-      if (!leadCtx.has(h.state)) leadCtx.set(h.state, leadContext(h.game.leagueId, h.state, h.game.name).catch(() => null));
+      if (!leadCtx.has(h.state)) leadCtx.set(h.state, leadContext(h.game.leagueId, h.state, h.game.name, mark ?? Infinity).catch(() => null));
       const l = questionLead(q, await leadCtx.get(h.state)!);
       if (l?.kind === "table") Object.assign(view1, { lead: l.col, seasonId: r.seasonId });
       // A group answer: each group's record on that moment, as far as you've seen, through swaps and merges.
@@ -936,7 +957,7 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
           .map((a) => {
             const all = a.answer && typeof a.answer === "object" && !Array.isArray(a.answer) ? (a.answer as Record<string, unknown>) : {};
             const cut = Object.fromEntries(Object.entries(all).filter(([id, x]) => started.has(id) && x != null));
-            return { playerId: a.playerId, userId: h.userOf(a.playerId), name: names.get(a.playerId) ?? "Someone", you: a.playerId === me, answer: cut as unknown, right: null, earned: 0 };
+            return { playerId: a.playerId, userId: h.userOf(a.playerId), name: names.get(a.playerId) ?? "Someone", you: a.playerId === me, answer: cut as unknown, right: null, earned: 0, ...lateOf(a) };
           })
           .filter((x) => Object.keys(x.answer as object).length > 0)
           .sort((x, y) => Number(y.you) - Number(x.you) || x.name.localeCompare(y.name));
@@ -944,7 +965,7 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
     if (!closed && q.shown === "picked" && !behind) {
       // C1 (a rivalry's public sides): who's picked which side, as they pick, nothing settled yet. Only a side (our check).
       view1.people = theirs
-        .map((a) => ({ playerId: a.playerId, userId: h.userOf(a.playerId), name: names.get(a.playerId) ?? "Someone", you: a.playerId === me, answer: a.answer, right: null, earned: 0 }))
+        .map((a) => ({ playerId: a.playerId, userId: h.userOf(a.playerId), name: names.get(a.playerId) ?? "Someone", you: a.playerId === me, answer: a.answer, right: null, earned: 0, ...lateOf(a) }))
         .sort((x, y) => Number(y.you) - Number(x.you) || x.name.localeCompare(y.name));
     }
     if (closed) {
@@ -963,6 +984,7 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
           answer: a.answer,
           right: Spec.isRight(q, v as Verdict, { playerId: a.playerId, answer: a.answer }, list, facts),
           earned: earned.get(a.playerId) ?? 0,
+          ...lateOf(a),
         }))
         .sort((x, y) => Number(y.you) - Number(x.you) || y.earned - x.earned || x.name.localeCompare(y.name));
       // A14 part 2: the bot's call, once it's closed for you (the grade's facts carry it from the game's lock: botCallsFor).
@@ -1002,6 +1024,7 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
     untilWatching,
     out: StateLogic.KnockoutLogic.outOf(view, me),
     done: seatDone(view, me),
+    ...(h.state.players.some((p) => p.id === me && p.came) ? { came: true as const } : {}),
     // Step C2 part 4c: a draft's own questions, where its knockouts or head to head ended it.
     ended: r.walk || r.lines ? endedAt(view) : null,
     coop: r.walk?.coop ?? null,
@@ -1084,14 +1107,56 @@ async function episodeWord(seasonId: string): Promise<string> {
   return cadenceWord(rows[0]?.cadence) ?? showWords({ episode: rows[0]?.episode_term ?? null }).episode;
 }
 
+/** The moment an answer on a part of a game is held to, and whether it came late, and counts. Behind live, where they say they are, unless a phone
+ *  of theirs has had the game live since the part began (BACKLOG 726: from somebody live on a laptop, a call long closed isn't taken on their
+ *  word). Live, or with no clock of their own kept on the game, the part's shut by when its first play had reached this server, and by
+ *  whether they'd been told, or had no signal (lib/sports/late.ts). */
+async function partMoment(userId: string, seasonId: string, leagueId: string, state: LeagueState, body: { at?: unknown; live?: unknown; stopped?: unknown; tapped?: unknown }, now: Date): Promise<{ at: Date; late: boolean }> {
+  const episode = StateLogic.startEpisode(state) ?? 1;
+  const seen = await seenTo(userId, { seasonId, episode });
+  const said = Math.max(moveMoment(body.at, now.getTime()), seen);
+  const as = (at: number | Date, late = false) => ({ at: new Date(at), late });
+  const lock = Date.parse((state.episodes.find((e) => e.number === episode) as { partLock?: string | null } | undefined)?.partLock ?? "");
+  // Not begun.
+  if (!Number.isFinite(lock)) return as(said);
+  const { rows } = await pool.query<{ event_id: string }>("SELECT event_id FROM season_events WHERE season_id = $1 AND episode = $2 AND provider = 'espn' LIMIT 1", [seasonId, episode]);
+  const event = rows[0]?.event_id;
+  if (!event) return as(said);
+  const live = body.live === true || !(await momentsOn(userId, [event])).has(event);
+  // Begun at their own moment already, or by the time live had told them.
+  if (live ? seen >= lock : said >= lock) return as(live ? now : said);
+  const [had, heard] = [hadAt(event, lock), toldTill(userId, event)];
+  // (Set there with no signal, it's their word alone: judged as a late one.)
+  const stopped = !live && body.stopped === true;
+  if (!live && !stopped) return as(toldFirst(had, heard, now.getTime()) ? now : said);
+  // (Over, its plays are kept and nobody's read them here: they reached people within a minute or so.)
+  const { rows: lates } = await pool.query("SELECT count(*)::int AS n FROM game_answers WHERE answered_by = $1 AND league_id <> $2 AND late_at > now() - interval '12 hours'", [userId, leagueId]);
+  const came = cameIn({ closed: had ?? lock + 60_000, stopped, tapped: tapOf(body.tapped, now.getTime()), heard, now: now.getTime(), lates: lates[0].n });
+  if (came === "long" || came === "lots") throw new HttpError(409, lateWords(came));
+  return came === "closed" ? as(now) : as(lock - 1, came === "late");
+}
+
 /** Answer, change or take back your answers before each question locks. */
-export async function answerQuestions(user: SessionUser, seasonId: string, leagueId: unknown, body: { episode?: unknown; answers?: unknown; at?: unknown }, now = new Date(), sports?: string | null): Promise<GameQuestions> {
+export function answerQuestions(user: SessionUser, seasonId: string, leagueId: unknown, body: { episode?: unknown; answers?: unknown; at?: unknown; live?: unknown; stopped?: unknown; tapped?: unknown }, now = new Date(), sports?: string | null): Promise<GameQuestions> {
+  // Its reads shared, up to the answer being written (request-once.ts `wrote`).
+  return inRequest(async () => readQuestions((await answerAt(user, seasonId, leagueId, body, now))!, undefined, sports));
+}
+
+/** The same, for whoever says it their own way (a call: sports/calls.ts): the answers written, and nothing read back. */
+export const answerOnly = (user: SessionUser, seasonId: string, leagueId: unknown, body: { episode?: unknown; answers?: unknown; at?: unknown; live?: unknown; stopped?: unknown; tapped?: unknown }, now = new Date()): Promise<void> =>
+  inRequest(async () => void (await answerAt(user, seasonId, leagueId, body, now, false)));
+
+/** The answers written, and the game's questions read again with them (`back`). */
+async function answerAt(user: SessionUser, seasonId: string, leagueId: unknown, body: { episode?: unknown; answers?: unknown; at?: unknown; live?: unknown; stopped?: unknown; tapped?: unknown }, now: Date, back = true): Promise<Awaited<ReturnType<typeof readOf>> | null> {
   const read = await readOf(user, seasonId, leagueId, now);
   // A part of the game (docs/PLAN-make-a-game.md step 1b): answered at the answerer's moment (behind live, their clock's; on their
   // word, never later than now), so its lock (the part's first play: state-logic.js lockAt's partLock) is theirs; never earlier than live
   // had told them by, before they put their clock behind (places.ts seenTo): what had closed to them stays closed.
   const part = !!(StateLogic.gameOf(read.h.state) as { part?: unknown } | null)?.part;
-  const r = part ? { ...read, now: new Date(Math.max(moveMoment(body.at, now.getTime()), await seenTo(user.id, { seasonId, episode: StateLogic.startEpisode(read.h.state) ?? 1 }))) } : read;
+  const held = part ? await partMoment(user.id, seasonId, read.h.game.leagueId, read.h.state, body, now) : null;
+  const r = held ? { ...read, now: held.at } : read;
+  /** When it was given, so the newer of two from two phones is known (lib/sports/late.ts). */
+  const tapped = part ? tapOf(body.tapped, now.getTime()) : null;
   const { h, view } = r;
   const isMap = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
   if (!isMap(body.answers)) throw new HttpError(400, "answers must be { question: answer }");
@@ -1142,6 +1207,10 @@ export async function answerQuestions(user: SessionUser, seasonId: string, leagu
     const q = qs.find((x) => x.id === key);
     if (!q) throw new HttpError(400, `"${key}" isn't one of this game's questions`);
     let ep = 0;
+    // A call on a part of a game, said again with its first answer lost on the way (docs/PLAN-lost-signal.md): it's in already, though the
+    // call has closed since, or been settled.
+    const had = part && value !== null ? r.rows.find((a) => a.playerId === h.playerId && a.question === q.id) : undefined;
+    if (had && JSON.stringify(had.answer) === JSON.stringify(value) && (ended !== null || isClosed(r, q, had.episode))) continue;
     if (q.asked !== "once") {
       // Its window this week (A7): an episode named is this week's, or the one its window opens at.
       const at = windowFor(r, q, thisWeek);
@@ -1268,12 +1337,13 @@ export async function answerQuestions(user: SessionUser, seasonId: string, leagu
         // When it was made (A9): a first answer once the game's on counts as a change (sealing it early is the point), and so does
         // each change after, which makes it as late as now; the same answer again doesn't.
         await client.query(
-          `INSERT INTO game_answers (league_id, player_id, question, episode, answer, answered_by, late, changes) VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, CASE WHEN $7 > 0 THEN 1 ELSE 0 END)
+          `INSERT INTO game_answers (league_id, player_id, question, episode, answer, answered_by, late, changes, late_at, updated_at) VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, CASE WHEN $7 > 0 THEN 1 ELSE 0 END, CASE WHEN $8 THEN now() END, COALESCE(to_timestamp($9::float8 / 1000), now()))
            ON CONFLICT (league_id, player_id, question, episode) DO UPDATE SET
              changes = game_answers.changes + CASE WHEN game_answers.answer IS DISTINCT FROM EXCLUDED.answer AND EXCLUDED.late > 0 THEN 1 ELSE 0 END,
              late = CASE WHEN game_answers.answer IS DISTINCT FROM EXCLUDED.answer THEN EXCLUDED.late ELSE game_answers.late END,
-             answer = EXCLUDED.answer, answered_by = EXCLUDED.answered_by, updated_at = now()`,
-          [h.game.leagueId, h.playerId, w.q.id, w.ep, JSON.stringify(w.value), user.id, late]
+             answer = EXCLUDED.answer, answered_by = EXCLUDED.answered_by, late_at = EXCLUDED.late_at, updated_at = EXCLUDED.updated_at
+             WHERE $9::float8 IS NULL OR game_answers.updated_at <= EXCLUDED.updated_at + interval '2 seconds'`,
+          [h.game.leagueId, h.playerId, w.q.id, w.ep, JSON.stringify(w.value), user.id, late, !!held?.late, tapped]
         );
       }
       const shut = rows.find((w) => isClosed({ ...r, now: part ? r.now : new Date() }, w.q, w.ep));
@@ -1288,9 +1358,11 @@ export async function answerQuestions(user: SessionUser, seasonId: string, leagu
       client.release();
     }
   }
+  wrote("game");
   // Read again with what was written: the state's, or the answers (an answer to an open question settles nothing, so the walk the
   // league carries still holds).
-  return readQuestions(stateWrites.length ? await readOf(user, seasonId, leagueId, now) : rows.length ? await readFrom({ ...h, answers: undefined }, seasonId, now, undefined, user.id) : r, undefined, sports);
+  if (!back) return null;
+  return stateWrites.length ? readOf(user, seasonId, leagueId, now) : rows.length ? readFrom({ ...h, answers: undefined }, seasonId, now, undefined, user.id) : r;
 }
 
 /**
@@ -1299,24 +1371,26 @@ export async function answerQuestions(user: SessionUser, seasonId: string, leagu
  * built-in's aliases), and who answers each; whether the results say who goes home (a series' and a talk show's don't),
  * whether anyone wins, who settles the show's calls, and its phases.
  */
-export async function questionContext(leagueId: string, seasonId: string): Promise<SpecContext> {
+export async function questionContext(leagueId: string, seasonId: string, told = Infinity): Promise<SpecContext> {
   // A13: and whether the season's research writes the trivia a trivia question is settled by; part 2, what research has returned
   // of each episode fact on the show; A14 part 7, whether the season is linked to TVmaze (an episode's rating).
-  const [book, trivia, facts, tvmaze] = await Promise.all([leagueBook(leagueId, seasonId), triviaWritten(seasonId), factContextForSeason(seasonId), tvmazeLinked(seasonId)]);
+  const [book, trivia, facts, tvmaze] = await Promise.all([leagueBook(leagueId, seasonId, told), triviaWritten(seasonId), factContextForSeason(seasonId), tvmazeLinked(seasonId)]);
   return { ...contextOf(book), trivia, facts, tvmaze };
 }
 
 /** The rules a game plays by: the couch's own copy (Make it ours), else the season's rulebook, else its show's format read back
- *  as blocks (with a built-in's aliases): calls.ts seasonBook. */
-export async function leagueBook(leagueId: string, seasonId: string): Promise<CallBook> {
-  const { rows } = await pool.query("SELECT r.blocks, r.aliases FROM rulebooks r JOIN leagues l ON l.rulebook_id = r.id WHERE l.id = $1 AND r.status <> 'archived'", [leagueId]);
-  return rows[0]?.blocks ? { blocks: rows[0].blocks as RulebookBlocks, aliases: rows[0].aliases } : seasonBook(seasonId);
+ *  as blocks (with a built-in's aliases): calls.ts seasonBook. `told`: how far whoever it's for has got (known-rules.ts). */
+export async function leagueBook(leagueId: string, seasonId: string, told: number): Promise<CallBook> {
+  const { rows } = await pool.query("SELECT r.id, r.blocks, r.aliases, COALESCE(r.compiled ? 'told', false) AS sprung FROM rulebooks r JOIN leagues l ON l.rulebook_id = r.id WHERE l.id = $1 AND r.status <> 'archived'", [leagueId]);
+  if (!rows[0]?.blocks) return seasonBook(seasonId, told);
+  const own = await asKnown({ id: rows[0].id as string, blocks: rows[0].blocks as unknown, compiled: rows[0].sprung ? { told: [] } : null }, told);
+  return { blocks: own.blocks as RulebookBlocks, aliases: rows[0].aliases };
 }
 
 /** The rules a game will play by for its questions: a couch's own copy (Make it ours, ours.ts copyOf, already read), else the
  *  season's (as leagueBook says for a game that exists). */
-export async function questionBook(seasonId: string, copy: { blocks?: unknown; aliases?: unknown } | null): Promise<CallBook> {
-  return copy?.blocks ? { blocks: copy.blocks as RulebookBlocks, aliases: copy.aliases as CallBook["aliases"] } : seasonBook(seasonId);
+export async function questionBook(seasonId: string, copy: { id: string; blocks: unknown; compiled?: unknown; aliases?: unknown } | null, told: number): Promise<CallBook> {
+  return copy?.blocks ? { blocks: (await asKnown(copy, told)).blocks as RulebookBlocks, aliases: copy.aliases as CallBook["aliases"] } : seasonBook(seasonId, told);
 }
 
 /** questionContext's ctx from the rules themselves (question-choices.ts, pure). */
@@ -1347,6 +1421,12 @@ export async function homeSheetOf(user: SessionUser, seasonId: string, h: GameHe
 const finaleIds = (state: LeagueState): Set<string> => finaleSkip(finaleOn(state));
 const finaleSkip = (on: boolean): Set<string> => new Set(on ? ["top3", "winner"] : []);
 
+/** Answers that are somebody in it, or their group. */
+const PERSON_ANSWERS = new Set<string>(["person", "confidence", "group"]);
+
+/** Whether what's picked of a week isn't a week begun on (big-days.ts fewPicked). */
+const fewOf = (games: { id: string; league: string | null; startsAt: string | null }[], mine: Record<string, unknown>) => fewPicked(games[0]?.league ?? null, games.length, games.filter((x) => hasPick(mine[x.id])).map((x) => x.startsAt));
+
 /** A read's questions as a move: none once you're out (step A11 part 2b: you answer nothing more). `skip`: the questions it doesn't
  *  count (step C2 part 4c: a draft's finale predictions beside its own questions). */
 export function summaryOf(g: GameQuestions, finale: boolean, skip: Set<string> = new Set()): SheetMove | null {
@@ -1362,9 +1442,10 @@ export function summaryOf(g: GameQuestions, finale: boolean, skip: Set<string> =
     const staked = bets.reduce((n, q) => n + (q.mine && typeof q.mine === "object" && Number.isInteger((q.mine as { stake?: number }).stake) ? (q.mine as { stake: number }).stake : 0), 0);
     const locks = bets.map((q) => (q.closesAt ? Date.parse(q.closesAt) : Infinity));
     const first = Math.min(...locks, Infinity);
-    return { episode: g.episode, of: 1, answered: staked > 0 ? 1 : 0, closesAt: Number.isFinite(first) ? new Date(first).toISOString() : null, behind: behindB, finale, ask: null, points: null, called: null, bank: { balance: g.bank.balance, staked, ...(g.bank.bonus ? { bonus: g.bank.bonus.each, left: g.bank.bonus.left } : {}) } };
+    return { episode: g.episode, of: 1, answered: staked > 0 ? 1 : 0, closesAt: Number.isFinite(first) ? new Date(first).toISOString() : null, behind: behindB, finale, ask: null, points: null, called: null, ...(bets.some((q) => q.late) ? { late: true as const } : {}), bank: { balance: g.bank.balance, staked, ...(g.bank.bonus ? { bonus: g.bank.bonus.each, left: g.bank.bonus.left } : {}) } };
   }
-  const questions = g.questions.filter((q) => !skip.has(q.id));
+  // Nobody's been announced yet: a question whose answer is one of them can't be answered, so it isn't owed (docs/PLAN-show-library.md).
+  const questions = g.questions.filter((q) => !skip.has(q.id) && !(PERSON_ANSWERS.has(q.answer) && !(q.answer === "group" ? g.groups : g.cast).length));
   // A13: a trivia round with nothing you can answer yet (no questions, or every one played in the trivia sheet) asks nothing of you.
   // A14 part 6: nor do the lines of a card you chose and sit out.
   const all = questions.filter((q) => q.status === "open" && !q.card?.sitOut && !(q.trivia && !q.trivia.some((t) => !t.played)));
@@ -1373,6 +1454,9 @@ export function summaryOf(g: GameQuestions, finale: boolean, skip: Set<string> =
   const open = sided ? all.filter((q) => q.shown || answered(q.mine)) : all;
   // A question about each game (a week's Pick'em): counted by its games still to pick, each with your pick or not.
   const picks = eachGamePicks(open);
+  // Every game left waiting on its line, and nothing picked: nothing to do, and nothing done (an NBA week's over/under asked for 26 picks when
+  // the lines were out for three of them: due-check-sports.js, 2026-12-23).
+  if (picks && !picks.of && open.every((q) => q.each === "game") && open.some((q) => q.games?.some((x) => x.waits)) && !open.some((q) => answered(q.mine) && Object.keys(q.mine as object).length)) return null;
   const done = (q: QuestionView) => (q.each === "game" && q.games ? gamePicks(q).picked >= gamePicks(q).of : answered(q.mine));
   const behind = questions.find((q) => q.status === "behind")?.catchUp ?? null;
   if (!open.length && behind === null) return null;
@@ -1383,7 +1467,7 @@ export function summaryOf(g: GameQuestions, finale: boolean, skip: Set<string> =
   const starts = weekOf.map((x) => (x.startsAt ? Date.parse(x.startsAt) : NaN)).filter(Number.isFinite);
   const toCome = weekOf.filter((x) => !x.started && x.startsAt).map((x) => Date.parse(x.startsAt!));
   const mineOf = (q: QuestionView) => (q.mine && typeof q.mine === "object" && !Array.isArray(q.mine) ? (q.mine as Record<string, unknown>) : {});
-  const unpicked = open.flatMap((q) => (q.each === "game" ? (q.games ?? []).filter((x) => !x.called && !x.started && x.startsAt && !hasPick(mineOf(q)[x.id])).map((x) => Date.parse(x.startsAt!)) : []));
+  const unpicked = open.flatMap((q) => (q.each === "game" ? (q.games ?? []).filter((x) => !x.called && !x.started && !x.waits && x.startsAt && !hasPick(mineOf(q)[x.id])).map((x) => Date.parse(x.startsAt!)) : []));
   return {
     episode: g.episode,
     of: open.length,
@@ -1391,6 +1475,7 @@ export function summaryOf(g: GameQuestions, finale: boolean, skip: Set<string> =
     closesAt: Number.isFinite(first) ? new Date(first).toISOString() : null,
     behind,
     finale,
+    ...(open.some((q) => q.late && !done(q)) ? { late: true as const } : {}),
     ask: open.length === 1 ? open[0].ask : null,
     points: open.length === 1 ? open[0].points : null,
     called: open.length === 1 && typeof open[0].mine === "string" ? (g.cast.find((c) => c.id === open[0].mine)?.name ?? null) : null,
@@ -1399,17 +1484,21 @@ export function summaryOf(g: GameQuestions, finale: boolean, skip: Set<string> =
     ...(open.length && open.every((q) => q.asked === "once") && !finale ? { once: true } : {}),
     ...(starts.length ? { games: { first: new Date(Math.min(...starts)).toISOString(), last: new Date(Math.max(...starts)).toISOString(), next: toCome.length ? new Date(Math.min(...toCome)).toISOString() : null, due: unpicked.length ? new Date(Math.min(...unpicked)).toISOString() : null } } : {}),
     ...(picks ? { picks } : {}),
+    // One pick of a week's many, made on that game's own page: that game was all they wanted (sheetMoves). So are Christmas's, picked by themselves. Not for
+    // somebody who came for the week's picks (its link, its button). And a night's in a league with games most nights (its season cut by the day): the rest of
+    // the night is nobody's to do.
+    ...(open.length === 1 && open[0].each === "game" && (g.word === "Day" || (!g.came && fewOf(open[0].games ?? [], mineOf(open[0])))) ? { one: true as const } : {}),
   };
 }
 
 /** Whether an answer is in (an empty list is none). */
 const answered = (v: unknown) => v !== null && v !== undefined && !(Array.isArray(v) && v.length === 0);
 
-/** A question about each game's games still to pick (not started, not called off), and how many of them have your pick (a side,
+/** A question about each game's games still to pick (not started, not called off, its line out where it's picked on one), and how many of them have your pick (a side,
  *  or { answer } when ranked by how sure). */
 function gamePicks(q: QuestionView): { of: number; picked: number } {
   const mine = q.mine && typeof q.mine === "object" && !Array.isArray(q.mine) ? (q.mine as Record<string, unknown>) : {};
-  const left = (q.games ?? []).filter((x) => !x.started && !x.called);
+  const left = (q.games ?? []).filter((x) => !x.started && !x.called && !x.waits);
   return { of: left.length, picked: left.filter((x) => hasPick(mine[x.id])).length };
 }
 
@@ -1463,8 +1552,8 @@ export async function revealAnswers(h: GameHere, seasonId: string, n: number): P
   // How someone left, in words: a finalist by their place, never "went home" (lib/game/exits.ts).
   const leftHow = (id: string) => {
     const c = StateLogic.getCastaway(r.view, id);
-    const place = c && typeof c.placementOrder === "number" ? r.view.castaways.length - c.placementOrder + 1 : null;
-    return c && finishOf(r.view, c) === "final" && place ? `Finished ${ord(place)}` : "Went home";
+    const [how, place] = c ? [finishOf(r.view, c), placeOf(r.view, c)] : [null, null];
+    return how === "end" ? "Finished the season" : how === "final" && place ? `Finished ${ord(place)}` : "Went home";
   };
   const paid = (x: number) => (x > 0 ? `+${n0(x)}` : x < 0 ? `−${n0(-x)}` : null);
   const out: RevealAnswer[] = [];
@@ -1558,7 +1647,9 @@ export async function revealAnswers(h: GameHere, seasonId: string, n: number): P
   const epOf = new Map(r.view.episodes.map((e) => [e.id, e.number]));
   const outAt = new Map(r.view.castaways.filter((c) => c.status !== "active" && c.exitEpisodeId && epOf.has(c.exitEpisodeId)).map((c) => [c.id, epOf.get(c.exitEpisodeId!)!]));
   // The night the show's winner is crowned, a season call's news is whether you had them, never that anyone "is out".
-  const champion = r.view.castaways.find((c) => finishOf(r.view, c) === "won") ?? null;
+  // (Two can share it: The Traitors' last ones standing.)
+  const champions = r.view.castaways.filter((c) => finishOf(r.view, c) === "won");
+  const champion = champions[0] ?? null;
   const words = champion && !out.length ? null : sheetNightWords(d, n, outAt, r.facts.slate?.get(n));
   // The finale: the first of yours to leave with no place, never a finalist ("Your 3rd finished 2nd" is its row's).
   const best = out.find((a) => a.plain && a.ask === "Went home");
@@ -1571,9 +1662,8 @@ export async function revealAnswers(h: GameHere, seasonId: string, n: number): P
   const stands = (id: string, top: number): { mark: "right" | "wrong" | "open"; line: string } => {
     const c = StateLogic.getCastaway(r.view, id);
     if (!c || c.status === "active") return { mark: "open", line: "Still in" };
-    const place = typeof c.placementOrder === "number" ? r.view.castaways.length - c.placementOrder + 1 : null;
-    const how = finishOf(r.view, c);
-    return { mark: how === "won" || (place !== null && place <= top) ? "right" : "wrong", line: how === "won" ? "Won" : how === "final" && place ? `Finished ${ord(place)}` : `Out Ep ${outAt.get(id) ?? "?"}` };
+    const [how, place] = [finishOf(r.view, c), placeOf(r.view, c)];
+    return { mark: how === "won" || (place !== null && place <= top) ? "right" : "wrong", line: how === "won" ? "Won" : how === "end" ? "Finished the season" : how === "final" && place ? `Finished ${ord(place)}` : `Out Ep ${outAt.get(id) ?? "?"}` };
   };
   for (const q of people) {
     const me = q.people.find((p) => p.you);
@@ -1611,7 +1701,7 @@ export async function revealAnswers(h: GameHere, seasonId: string, n: number): P
   const winnerCall = champion ? people.filter(takesWinner).map((q) => q.people.find((p) => p.you)).find((p) => p?.answer != null) : null;
   const standing = champion
     ? winnerCall
-      ? { head: winnerCall.right ? `you called ${firstOf(champion.id)} to win` : `${firstOf(champion.id)} won, you said ${firstOf(ids(winnerCall.answer)[0] ?? "")}` }
+      ? { head: winnerCall.right ? `you called ${firstOf(champions.find((c) => ids(winnerCall.answer).includes(c.id))?.id ?? champion.id)} to win` : `${and(champions.map((c) => firstOf(c.id)))} won, you said ${firstOf(ids(winnerCall.answer)[0] ?? "")}` }
       : null
     : open ? { head: all.some((a) => a.mark === "wrong") ? `${all.filter((a) => a.mark !== "wrong").length} of ${all.length} calls still in` : "Your calls all still in" } : null;
   return { answers: out, news: news ?? standing, note: gone.length ? gone.map((x) => `${x.who}'s winner, ${firstOf(x.id!)}, is out`).join(" · ") : null };
@@ -1712,7 +1802,7 @@ export const finaleOn = (state: LeagueState): boolean => !!StateLogic.finaleOfGa
 export const askedAsCalls = (state: LeagueState): boolean => ownKindOf({ ask: StateLogic.AnswerLogic.questions(state) }) === "calls";
 
 type SheetGame = { leagueId: string; name: string; seasonId: string | null; archived?: boolean };
-type SheetMoveItem = { kind: "questions"; text: string; href: string; leagueId: string; leagueName: string; episode?: number; deadline: string | null; nextLock?: boolean; who: "you" };
+type SheetMoveItem = { kind: "questions"; text: string; href: string; leagueId: string; leagueName: string; episode?: number; deadline: string | null; nextLock?: boolean; late?: true; who: "you" };
 
 /** What the home's sheet moves read of a game, each asked only where today's read asked it: whether it keeps answers, then (a sheet's)
  *  whether its finale predictions are on and whether its questions are a fan's own calls. From its state (questionMoves) or its card
@@ -1750,7 +1840,8 @@ export async function sheetMoves<G extends SheetGame>(user: SessionUser, games: 
   const out = [];
   for (const [i, g] of sheets.entries()) {
     const m = reads[i];
-    if (!m || m.answered >= m.of) continue;
+    // A week's picks are always there, and a tap on one game is a pick on its sheet (sports/week-picks.ts): it doesn't put the other fifteen on your list.
+    if (!m || m.answered >= m.of || m.one) continue;
     const call = callOf(g);
     out.push({
       kind: "questions" as const,
@@ -1762,6 +1853,7 @@ export async function sheetMoves<G extends SheetGame>(user: SessionUser, games: 
       // A week's picks: the next game's kickoff (its pick locks then), not the week's last (the hub said "Locks Wed" an hour before
       // Sunday's first game: the design check, 2026-12-06); of those, the first you haven't picked (lane 6 part 11).
       ...(m.picks && m.games?.next ? { deadline: m.games.due ?? m.games.next, nextLock: true } : { deadline: m.closesAt }),
+      ...(m.late ? { late: true as const } : {}),
       who: "you" as const,
     });
   }

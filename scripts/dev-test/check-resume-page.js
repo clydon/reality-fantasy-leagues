@@ -1,9 +1,8 @@
-// Dev-only test bank: reopening the installed app where you left off, on the new design (src/lib/resume-page.ts,
-// src/new/last-page.tsx; classic's own is check-last-page.js). Needs npm run dev.
+// Dev-only test bank: reopening the installed app where you left off (src/lib/resume-page.ts, src/new/last-page.tsx). Needs npm run dev.
 //
 //   node scripts/dev-test/check-resume-page.js [width] [--keep]
 //
-// Brings linked-fixture.js up (zt_tester, on the new design: the gys_ui cookie) and simulates launches of the installed
+// Brings linked-fixture.js up (zt_tester) and simulates launches of the installed
 // app: each launch is a fresh tab (new sessionStorage, same localStorage) with navigator.standalone set, the fallback iOS
 // reads, opening at the start URL "/" (which the server sends on to /home). Checks that a page you visit is remembered,
 // that a launch reopens it with its query and without Home painting first, and that nothing is reopened on a reload,
@@ -32,7 +31,6 @@ const KEY = "gys.lastPage";
     const { rows: [{ id: userId }] } = await pool.query(`SELECT id FROM "user" WHERE username = $1`, [fixture.USERNAME]);
     const { page: first, errors, BASE, close } = await open({ user: fixture.USERNAME, pass: fixture.PASSWORD, width: parseInt(w, 10) });
     const context = first.context();
-    await context.addCookies([{ name: "gys_ui", value: "new", url: BASE }]);
     await first.close();
 
     // One launch: a new tab, optionally as the installed app, optionally with a remembered page planted first. `painted`

@@ -12,6 +12,8 @@ import { Btn, BtnLink } from "../ui/parts";
 import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
 import { InviteWayIn } from "./invite";
+import { seasonTail } from "@/lib/game/season-name.js";
+import { picksAsked, sportsGameName } from "@/lib/sports/play-name";
 
 // A game's link (/join/CODE?game=<id>; docs/design-round/first-card-shape.md, "Send it"): the game first, whoever sent it, one button. The
 // button takes someone new through an account and where they are in this one show (welcome/invite.tsx, the couch's own way in), puts them on
@@ -73,7 +75,10 @@ function KnowsTheShow({ seasonId, yes, no }: { seasonId: string; yes: ReactNode;
 export function GameInvite({ code, inv, g, season, way, welcome }: { code: string; inv: CouchInvite; g: JoinGame; season: Season; way: WayIn; welcome: boolean }) {
   const nav = useNav();
   const after = useAfterCouch();
-  const show = `${season.name.replace(/^The /, "")}${season.seasonNumber ? ` ${season.seasonNumber}` : ""}`;
+  // A sport's game by the one name it has everywhere ("Week 16 picks"), and a week's picks by what they're on and what there is to do.
+  const name = g.sport ? sportsGameName({ name: g.name, gameName: g.gameName, on: g.on ?? null, event: g.event ?? null }) : ownName(g);
+  const picks = g.sport ? picksAsked({ ...g, on: g.on ?? null }) : null;
+  const show = picks?.of ?? `${season.name.replace(/^The /, "")}${seasonTail(season)}`;
   const runner = g.runners[0] ?? "whoever runs it";
   const playing = !!g.you?.playing;
   const closed = g.mode === "locked" && !playing;
@@ -83,7 +88,7 @@ export function GameInvite({ code, inv, g, season, way, welcome }: { code: strin
   const enter = async (couchId: string) => {
     const r = await intoGame(couchId, g);
     await after();
-    toast(r.joined ? `You're in ${ownName(g)}` : r.asked ? `Asked ${runner} to let you in` : `Welcome to ${inv.couch.name}`);
+    toast(r.joined ? `You're in ${name}` : r.asked ? `Asked ${runner} to let you in` : `Welcome to ${inv.couch.name}`);
     open();
   };
   const play = async () => {
@@ -100,6 +105,8 @@ export function GameInvite({ code, inv, g, season, way, welcome }: { code: strin
   );
   // At your own pace it's played from the episode it was made on: said before anyone says where they are.
   const from = g.ownPace && !g.sport && typeof g.start === "number" && g.start > 1 ? g.start : null;
+  // What you'd do in it, in a line. A sport's has no episodes: a week's picks are who wins each game, and any other says it as its rules do.
+  const doing = !g.sport ? verbLine(g.gameType) : (picks?.line ?? (g.many && g.gameType === "questions" ? "Pick who wins each game" : (g.does ?? null)));
   const faces = g.faces.slice(0, 5);
   const names = g.faces.map((f) => f.name);
   const who = !names.length ? null : names.length === 1 ? `${names[0]} is playing` : names.length === 2 ? `${names[0]} and ${names[1]} are playing` : `${names[0]}, ${names[1]} and ${names.length - 2} more are playing`;
@@ -113,12 +120,12 @@ export function GameInvite({ code, inv, g, season, way, welcome }: { code: strin
         </NavLink>
         <div className="mt-auto pt-24">
           <p className="text-body font-semibold">{inv.from ? `${inv.from} wants you in this one` : "You're invited to this one"}</p>
-          <h1 className="type-caption mt-1.5 text-balance text-headline italic leading-[.9]">{ownName(g)}</h1>
+          <h1 className="type-caption mt-1.5 text-balance text-headline italic leading-[.9]">{name}</h1>
           <p className="mt-2 text-body text-foreground/85">{show}</p>
         </div>
       </section>
       <section className="px-4 pt-2">
-        {verbLine(g.gameType) && <p className="text-num font-extrabold leading-tight tracking-[-0.01em]">{verbLine(g.gameType)}.</p>}
+        {doing && <p className="text-num font-extrabold leading-tight tracking-[-0.01em]">{doing}.</p>}
         {who && (
           <p data-invite-playing className="mt-3 flex items-center gap-2.5 text-body-small text-muted-foreground">
             <span className="flex gap-1">
@@ -153,7 +160,8 @@ export function GameInvite({ code, inv, g, season, way, welcome }: { code: strin
           )}
           {!playing && !closed && (
             <p className="mt-3 text-center text-body-small leading-snug text-muted-foreground">
-              {from ? `It starts with Episode ${from}. ` : ""}Nothing past the episode you&rsquo;re on ever shows.{inv.onIt ? "" : ` You'll join ${inv.couch.name}, the group playing it.`}
+              {/* (A sport's live: there's no episode of it to be on.) */}
+              {[from && `It starts with Episode ${from}.`, !season.sportsLeague && "Nothing past the episode you\u2019re on ever shows.", !inv.onIt && `You\u2019ll join ${inv.couch.name}, the group playing it.`].filter(Boolean).join(" ")}
             </p>
           )}
         </div>

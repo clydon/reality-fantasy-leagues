@@ -7,9 +7,8 @@
 // key, or a dead subscription must never turn a successful mutation into a failed request.
 //
 // Notifications by moment (docs/PLAN-new-design.md step 15 part 2): a push is worded per reader (`message` may be a function of
-// the reader, which is where the spoiler guard decides what the words may say, and in whose time zone), and opens the design
-// the reader is on (`next` for the new design, `url` for classic: user_settings.ui). Everyone a notice is for gets it in the
-// bell (the `notifications` table, read by the new design's hub), whatever their switches say; the push itself goes only where
+// the reader, which is where the spoiler guard decides what the words may say, and in whose time zone), and opens the page it's
+// about (`next`). Everyone a notice is for gets it in the bell (the `notifications` table, read by Home), whatever their switches say; the push itself goes only where
 // the reader's switches let it (moments.js: the type, its moment for this show) and to devices they've turned on.
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
@@ -17,68 +16,36 @@ const webpush = require("web-push");
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
 const http = require("http");
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
-const { chatMode, momentOf, mutedNow, NEW_ONLY, pushAllowed } = require("../moments.js");
+const { chatMode, momentOf, mutedNow, pushAllowed } = require("../moments.js");
 
-// Every notification type, in the order classic's Account settings lists them. `id` is what's stored in
-// notification_prefs.disabled (db/migrations/0010) -- never rename one without migrating that. `sample` is what Account
-// settings' per-type "Test" button sends -- worded like the real one (push-events.ts / db/reminders.js), with a stand-in
-// league and names. Each belongs to one of moments.js's moments; the new design's switches are those.
-const NOTIFICATION_TYPES = [
-  { id: "draftTurn", label: "It's your turn to draft", description: "When the draft starts or reaches your pick.",
-    sample: { title: "You're on the clock", body: "It's your turn to draft in Sample League." } },
-  { id: "waivers", label: "Waivers", description: "Who you got when waivers process, or that you still have someone to replace. And when your commissioner opens a waiver window.",
-    sample: { title: "You got Rob and Maggie", body: "Sample League: waivers processed. Free agency is open until Episode 4 airs." } },
-  { id: "waiverReminder", label: "Waiver reminders", description: "Six hours before claims are due, if you have someone to replace with no claim in or haven't revealed the episode yet. And your commissioner's nudges.",
-    sample: { title: "Claims due at 8:00 PM EDT", body: "Sample League: you have someone to replace." } },
-  { id: "reminder", label: "Reminders before an episode", description: "A day and two hours before an episode airs, if your lineup, pick or a prediction is still open. And when whoever runs your game sends one.",
-    sample: { title: "Sample League: episode 9 airs in about 2 hours", body: "Set your episode 9 lineup (1 empty slot)" } },
-  { id: "resultsDue", label: "Results to fill in", description: "Commissioners: the morning after an episode airs, if its results still aren't in.",
-    sample: { title: "Sample League: episode 9 needs its results", body: "Nothing's in yet. Copy the question into any AI chat, paste its answer back, then apply." } },
-  { id: "episodeResults", label: "Episode results", description: "When who went home is in for your show.",
-    sample: { title: "Ep 9 results are in", body: "Survivor 50 · Reveal when you've watched." } },
-  { id: "finalScores", label: "Final scores", description: "When an episode's full results are in: at 12:00 noon the day after it airs (the show's own time).",
-    sample: { title: "Ep 9 final results are in", body: "Survivor 50 · Reveal when you've watched." } },
-  { id: "newBet", label: "New predictions", description: "When someone proposes a prediction you can guess on.",
-    sample: { title: "New prediction", body: "“Who finds the next idol?” · Sample League" } },
-  { id: "betResult", label: "Prediction results", description: "When your guess on a prediction is graded.",
-    sample: { title: "You got it right (+2)", body: "“Who finds the next idol?” — you guessed Kyle" } },
-  { id: "chat", label: "League chat", description: "When someone posts in your league's chat.",
-    sample: { title: "Sample League", body: "Alex: Did anyone else see that blindside coming?" } },
-  { id: "invite", label: "League invites", description: "When you're invited to join a league.",
-    sample: { title: "League invite", body: "Alex invited you to Sample League." } },
-  { id: "memberJoined", label: "New league members", description: "When someone joins a league you're in.",
-    sample: { title: "New league member", body: "Alex joined Sample League." } },
-  { id: "couchJoined", label: "New on your couch", description: "When someone joins a couch you're on.",
-    sample: { title: "kat joined Couch Council", body: "Say hi in the chat." } },
-  { id: "wikiReview", label: "Results ready to review", description: "Commissioners: when new episode results arrive from the wiki.",
-    sample: { title: "Results ready to review", body: "Episode 9 results for Sample League are waiting for you." } },
-  // The new design's own (moments.js NEW_ONLY): classic's Account settings doesn't list them.
-  { id: "gameStarted", label: "A game started", description: "When someone on your couch starts a game, and when a game of yours is drafted.",
-    sample: { title: "alex started a game for Survivor", body: "Weekly Lineup on Survivor 50, from Episode 5. Join from the Games tab." } },
-  { id: "planned", label: "Watch alongs", description: "When someone invites you to a watch along.",
-    sample: { title: "alex planned a watch along", body: "Survivor 50 · Episode 5 · the live airing, Wed 8:00 PM. Are you in?" } },
-  { id: "planOff", label: "A watch along called off", description: "When a watch along you were in on is called off.",
-    sample: { title: "alex called off Wednesday's watch along", body: "Survivor 50 · Episode 5." } },
-  { id: "poll", label: "Polls", description: "When someone on your couch starts a poll.",
-    sample: { title: "riley started a poll", body: "Survivor 50 · Episode 5: Who goes home?" } },
-  { id: "opinion", label: "Second opinions", description: "When someone on your couch asks what you saw in an episode, and when someone answers you.",
-    sample: { title: "riley asks about Ep 5", body: "Survivor 50 · Kyle: “Found an idol”? Say what you saw." } },
-  { id: "liveCall", label: "Calls on what you're watching", description: "When someone on your couch makes a call on a game or an episode you're watching and you're not in its watch along.",
-    sample: { title: "alex's call", body: "How does the next drive end?" } },
-  { id: "bingoLine", label: "Bingo", description: "When someone on your couch calls BINGO (on an older card, when a line of yours or theirs counts).",
-    sample: { title: "riley called BINGO", body: "Survivor 50 · Episode 5 · Look at their card" } },
-  { id: "flagSettled", label: "Flags settled", description: "How a result you flagged was settled.",
-    sample: { title: "Ep 5: you were right", body: "Survivor 50 · Kyle · voted out: every game has it put right." } },
-  // docs/PLAN-results-settle.md A3. WORDS: provisional until the design pass.
-  { id: "resultsChanged", label: "Results changed after final", description: "When an episode's results change after its final results: what changed, and how your points moved.",
-    sample: { title: "Ep 5 results changed", body: "Survivor 50 · Kyle: Found an idol added. Your points: +2 in Sample League." } },
-  { id: "researchDone", label: "Results you asked for", description: "As each episode's results come in, when you asked our bot to look them up.",
-    sample: { title: "Episode 5's results are in", body: "Traitors 5 · 12 results. The Players tab counts them now." } },
-  // Site admins alone (visits.ts): sent to nobody else, its switch shown to nobody else, never kept in the bell.
-  { id: "arrival", label: "Somebody's here", description: "Site admins: when somebody opens the site after an hour or more away, signs in on something new or makes an account.",
-    sample: { title: "Sam's here", body: "11:24 AM. First time since Sunday" } },
-];
-const TYPE_IDS = new Set(NOTIFICATION_TYPES.map((t) => t.id));
+// Every notification type. Its name is what's stored in notification_prefs.disabled (db/migrations/0010): never rename one without
+// migrating that. Each belongs to one of moments.js's moments, which is what Settings switches.
+const TYPE_IDS = new Set([
+  "draftTurn", // When the draft starts or reaches your pick.
+  "waivers", // Who you got when waivers process, or that you still have someone to replace. And when your commissioner opens a waiver window.
+  "waiverReminder", // Six hours before claims are due, if you have someone to replace with no claim in or haven't revealed the episode yet. And your commissioner's nudges.
+  "reminder", // A day and two hours before an episode airs, if your lineup, pick or a prediction is still open. And when whoever runs your game sends one.
+  "resultsDue", // Commissioners: the morning after an episode airs, if its results still aren't in.
+  "episodeResults", // When who went home is in for your show.
+  "finalScores", // When an episode's full results are in: at 12:00 noon the day after it airs (the show's own time).
+  "newBet", // When someone proposes a prediction you can guess on.
+  "betResult", // When your guess on a prediction is graded.
+  "chat", // When someone posts in your league's chat.
+  "invite", // When you're invited to join a league.
+  "memberJoined", // When someone joins a league you're in.
+  "couchJoined", // When someone joins a couch you're on.
+  "gameStarted", // When someone on your couch starts a game, and when a game of yours is drafted.
+  "planned", // When someone invites you to a watch along.
+  "planOff", // When a watch along you were in on is called off.
+  "poll", // When someone on your couch starts a poll.
+  "opinion", // When someone on your couch asks what you saw in an episode, and when someone answers you.
+  "liveCall", // When someone on your couch makes a call on a game or an episode you're watching and you're not in its watch along.
+  "bingoLine", // When someone on your couch calls BINGO (on an older card, when a line of yours or theirs counts).
+  "flagSettled", // How a result you flagged was settled.
+  "resultsChanged", // When an episode's results change after its final results: what changed, and how your points moved.
+  "researchDone", // As each episode's results come in, when you asked our bot to look them up.
+  "arrival", // Site admins alone (visits.ts): when somebody opens the site after an hour or more away. Never kept in the bell.
+]);
 
 let configured = null; // null = not tried yet, true/false = result
 function ensureConfigured() {
@@ -103,14 +70,14 @@ function ensureConfigured() {
 }
 
 /**
- * The people a notice is for, with what decides their words and whether it's pushed: the design they're on, their time zone
+ * The people a notice is for, with what decides their words and whether it's pushed: their time zone
  * (kept from their phone), their switches, Couch chat's choice (this couch's own, when `couchId` is the chat's couch and they've
  * set one: settings Round 1, A9), what they've turned off for this season's show, whether they've muted that show (A6), and whether
  * they've turned everything off until morning.
  */
 async function readersOf(db, ids, seasonId, couchId) {
   const { rows } = await db.query(
-    `SELECT u.id AS user_id, s.ui, s.tz, p.disabled, p.chat,
+    `SELECT u.id AS user_id, s.tz, p.disabled, p.chat,
             CASE WHEN $2::uuid IS NULL THEN NULL ELSE p.shows -> (SELECT show_id::text FROM show_seasons WHERE id = $2::uuid) END AS show_off,
             CASE WHEN $2::uuid IS NULL THEN NULL ELSE p.muted ->> (SELECT show_id::text FROM show_seasons WHERE id = $2::uuid) END AS muted,
             p.muted ->> 'all' AS paused,
@@ -126,7 +93,6 @@ async function readersOf(db, ids, seasonId, couchId) {
       const r = byId.get(id);
       return {
         userId: id,
-        ui: r.ui === "classic" ? "classic" : "new",
         tz: r.tz || null,
         chat: r.couch_chat === "all" || r.couch_chat === "quiet" || r.couch_chat === "off" ? r.couch_chat : chatMode(r.disabled, r.chat),
         disabled: r.disabled || {},
@@ -197,7 +163,7 @@ async function deliver(sub, payload, options) {
 // Sends one notification of `type` to each of `userIds`: worded for each (`message`, or `message(reader)` -> words or null for
 // nobody), kept in each one's bell, and pushed to every device of everyone whose switches let it through.
 //
-// Words: { title, body, url (classic's link), next (the new design's), tag (collapses repeats on a device: a second "your turn"
+// Words: { title, body, next (the page it opens), tag (collapses repeats on a device: a second "your turn"
 // replaces the first), key (once per person: a notice with a key someone already has is neither kept nor pushed again),
 // seasonId, spoils + safe (the episode the words give away, and the words for someone not past it: the bell reads rows back
 // through the guard), anyOf (any of these types on is enough to push) }.
@@ -229,7 +195,7 @@ async function sendPush(pool, userIds, type, message, opts) {
       try {
         words = typeof message === "function" ? await message(reader) : message;
       } catch (e) {
-        console.error(`[push] ${type} words for ${reader.userId} failed:`, e && e.message);
+        console.error(`[push] ${type} words for ${process.env.GITHUB_ACTIONS ? "somebody" : reader.userId} failed:`, e && e.message);
         continue;
       }
       if (!words) continue;
@@ -240,8 +206,6 @@ async function sendPush(pool, userIds, type, message, opts) {
       if (o.push === false || words.bellOnly) continue;
       if (!o.ignorePrefs) {
         if (!pushAllowed(type, reader.disabled, reader.showOff, words.anyOf, { muted: reader.muted, paused: reader.paused, chat: type === "chat" ? reader.chat : null })) continue;
-        // Something only the new design can open isn't pushed to someone on classic (it's in their bell for later).
-        if (NEW_ONLY.has(type) && reader.ui !== "new") continue;
       }
       out.push({ reader, words });
     }
@@ -255,19 +219,18 @@ async function sendPush(pool, userIds, type, message, opts) {
 
     await Promise.all(
       rows.map(async (sub) => {
-        const { reader, words } = byUser.get(sub.user_id);
+        const { words } = byUser.get(sub.user_id);
         // `pushSafe` (a sports game's held result, sports/game-pushes.ts): the phone gets the safe words; the bell keeps both.
         // `push`: one line for several (sports/bell-fold.ts foldPushes), said and opened instead of its own.
         const said = words.push || (words.pushSafe && words.safe ? words.safe : words);
         const payload = JSON.stringify({
           title: said.title,
           body: said.body,
-          // The design they're on (step 15 part 2): the new design's page, or classic's.
-          url: reader.ui === "new" ? (words.push && words.push.next) || words.next || "/home" : words.url || "/",
+          url: (words.push && words.push.next) || words.next || "/home",
           tag: words.tag || type,
           // Takes the place of the one before it on the phone without buzzing again (public/sw.js): an alert that grew.
           ...(words.quiet ? { quiet: true } : {}),
-          settings: reader.ui === "new" ? settingsFor(words.seasonId || o.seasonId) : null,
+          settings: settingsFor(words.seasonId || o.seasonId),
         });
         try {
           // A day is plenty: "it's your turn" delivered two days late is noise, not news. Somebody's here, an hour.
@@ -299,4 +262,4 @@ function _setWebPushForTests(fake) {
   configured = null;
 }
 
-module.exports = { sendPush, NOTIFICATION_TYPES, momentOf, loopback, _setWebPushForTests };
+module.exports = { sendPush, TYPE_IDS, momentOf, loopback, _setWebPushForTests };

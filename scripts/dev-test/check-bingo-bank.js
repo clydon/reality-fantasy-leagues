@@ -113,7 +113,6 @@ function bingoBot({ extra = [], fail = {}, short = false } = {}) {
     await pool.query(`INSERT INTO account (id, "accountId", "providerId", "userId", password, "createdAt", "updatedAt") VALUES ($1, $2, 'credential', $2, $3, now(), now())`, [
       crypto.randomUUID(), deskId, await hashPassword(PASSWORD),
     ]);
-    await pool.query(`INSERT INTO user_settings (user_id, ui) SELECT unnest($1::text[]), 'new' ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [[...Object.values(U), deskId]]);
 
     const as = {};
     for (const who of ["alex", "riley", "jordan", "sam", "desk"]) as[who] = await api({ user: u(who), pass: PASSWORD });

@@ -6,17 +6,20 @@
 // answer, and the game's own questions. Any difference is printed. Then playtest.js down. Two runs of the replays differ by
 // themselves (waiver fills and computer players choose among equals), so their tables are never compared run to run.
 //
-//   node scripts/dev-test/golden.js [--before=HEAD] [--seasons="survivor 49,the-traitors-us 4"] [--keep-trees]
+//   node scripts/dev-test/golden.js [--before=HEAD] [--after=<ref>] [--seasons="survivor 49,the-traitors-us 4"] [--views] [--keep-trees]
 //
 //   --before   the code before the step: a git ref (default HEAD, so run it with the step uncommitted)
-//   after      the working tree as it stands: tracked and untracked files git doesn't ignore
+//   --after    the code after it: a git ref (default the working tree as it stands: tracked and untracked files git doesn't
+//              ignore), so a committed step can wait for its turn while the next one is written
+//   --views    the screens' reads too (gameView, the episodes seen, the reveal of each, a cast's stats and weeks), each tree's own
+//              TypeScript run by jiti: each seat at its first, middle and last mark. Slower; for a step that moves how they read a state
 //   --seasons  which taped seasons (default: every season on tape that this database has loaded)
 //
 // Needs: this lane's .env.local (a local database), the tapes (C:\Users\<you>\rfl-tapes, or TAPES_DIR), each season loaded into
 // this lane's database once (LLM_BROWSER_API_URL=http://127.0.0.1:8765 node scripts/dev-test/tapes.js load <show> <season>: a
 // load names only the local bot, and asks it nothing). The tapes are copied first and never written: a load gives the season
 // this database's id, so the copy's season.json points at it. Both trees go in the OS temp folder, sharing this folder's
-// node_modules and .models by directory links, taken out (links first, never their targets) at the end unless --keep-trees.
+// node_modules by a directory link, taken out (the link first, never its target) at the end unless --keep-trees.
 // No dev server; it uses zt-pt- rows only (playtest.js), so it can run beside a check on the zt_nd_ fixture. Exit 1 on any
 // difference. About 5 minutes for five seasons.
 require("dotenv").config({ path: ".env.local", quiet: true });
@@ -34,6 +37,7 @@ if (MAIN && !/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("
 const args = MAIN ? process.argv.slice(2) : [];
 const opt = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
 const before = opt("before", "HEAD");
+const after = opt("after", "") || null;
 const TAPES = process.env.TAPES_DIR || path.join(os.homedir(), "rfl-tapes");
 // The work folder (the trees, the tapes' copies). Required as a module, it's `tree`, `untree` and `read` (season-forward.js
 // reads its kept states through these trees), in a work folder of the caller's (setWork).
@@ -44,7 +48,7 @@ const run = (cmd, argv, o = {}) => {
   return r.stdout;
 };
 
-/** A code tree: `ref`'s files (git archive), or the working tree's (null). Shares node_modules and .models by directory links. */
+/** A code tree: `ref`'s files (git archive), or the working tree's (null). Shares node_modules by a directory link. */
 function tree(dir, ref) {
   fs.mkdirSync(dir, { recursive: true });
   fs.mkdirSync(work, { recursive: true });
@@ -62,16 +66,13 @@ function tree(dir, ref) {
     }
   }
   fs.copyFileSync(path.join(ROOT, ".env.local"), path.join(dir, ".env.local"));
-  for (const link of ["node_modules", ".models"]) {
-    const target = fs.realpathSync(path.join(ROOT, link));
-    fs.symlinkSync(target, path.join(dir, link), "junction");
-  }
+  fs.symlinkSync(fs.realpathSync(path.join(ROOT, "node_modules")), path.join(dir, "node_modules"), "junction");
   return dir;
 }
-/** Takes a tree's directory links out (never what they point at), then the tree; a link that won't come out leaves the tree
+/** Takes a tree's directory link out (never what it points at), then the tree; a link that won't come out leaves the tree
  *  where it is (false), so nothing ever deletes through it. */
 function untree(dir) {
-  for (const link of ["node_modules", ".models"]) {
+  for (const link of ["node_modules"]) {
     const p = path.join(dir, link);
     if (!fs.existsSync(p)) continue;
     try {
@@ -103,6 +104,32 @@ function read(S, st) {
     actual: S.AnswerLogic.finaleActual(st),
     questions: S.AnswerLogic.questions(st).filter((q) => q.answer !== "calls").map((q) => q.id),
   });
+}
+
+/** Everything the screens read of a game as one viewer, by one tree's own TypeScript (`screensOf`), as a string: a throw is part of the read. */
+function screensOf(dir) {
+  const jiti = require("jiti")(path.join(dir, "scripts", "dev-test", "golden.js"), { alias: { "@": path.join(dir, "src"), "@db": path.join(dir, "db") }, moduleCache: true });
+  const [{ gameView }, { episodesSeen, revealIn }, { castStats }, { castWeeks }] = ["game-view", "episode-view", "cast-stats", "week-view"].map((f) => jiti(path.join(dir, "src/lib/game", `${f}.ts`)));
+  const S = require(path.join(dir, "src/lib/game/state-logic.js"));
+  const game = { leagueId: "golden", name: "Golden", gameType: "", gameName: "Golden", yourRole: null };
+  const tried = (f) => {
+    try {
+      return f() ?? null;
+    } catch (e) {
+      return `threw: ${e.message}`;
+    }
+  };
+  return (state, seat, mark) => {
+    const st = () => JSON.parse(JSON.stringify(state));
+    const view = tried(() => S.GhostLogic.viewFor(st(), seat, mark));
+    return JSON.stringify({
+      game: tried(() => gameView(game, st(), seat, mark, () => null, undefined, { now: 0 })),
+      episodes: tried(() => episodesSeen(game, st(), seat, mark)),
+      reveal: seat && mark ? tried(() => revealIn(game, st(), seat, mark, () => null)) : null,
+      stats: tried(() => castStats(view, { seen: mark ?? Infinity, book: null })),
+      weeks: tried(() => castWeeks(view)),
+    });
+  };
 }
 
 /** Where two reads part (before → after): the first few paths whose values differ, each value cut short, a name never shown. */
@@ -157,10 +184,11 @@ if (MAIN) (async () => {
     }
     const beforeTree = tree(path.join(work, "before"), before);
     trees.push(beforeTree);
-    const afterTree = tree(path.join(work, "after"), null);
+    const afterTree = tree(path.join(work, "after"), after);
     trees.push(afterTree);
     const SB = require(path.join(beforeTree, "src/lib/game/state-logic.js"));
     const SA = require(path.join(afterTree, "src/lib/game/state-logic.js"));
+    const views = args.includes("--views") ? [screensOf(beforeTree), screensOf(afterTree)] : null;
     const env = { ...process.env, TAPES_DIR: tapes };
     let games = 0;
     let reads = 0;
@@ -187,6 +215,10 @@ if (MAIN) (async () => {
             const b = read(SA, SA.GhostLogic.viewFor(JSON.parse(JSON.stringify(state)), seat, mark));
             n++;
             if (a !== b) diffs.push(`${name} (${id}) seat ${seat} mark ${mark}: ${whereApart(JSON.parse(a), JSON.parse(b)).join("; ")}`);
+            if (!views || ![marks[2], marks[Math.floor((marks.length + 2) / 2)], marks[marks.length - 1], null].includes(mark)) continue;
+            const [x, y] = views.map((screens) => screens(state, seat, mark));
+            n++;
+            if (x !== y) diffs.push(`${name} (${id}) seat ${seat} mark ${mark}: screens ${whereApart(JSON.parse(x), JSON.parse(y)).join("; ")}`);
           }
         }
       }

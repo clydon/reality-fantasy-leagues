@@ -19,8 +19,6 @@
 const SURE = ['high', 'low'];
 /** Whether the episode's title is a line someone says in it. */
 const IS_QUOTE = ['yes', 'no', 'unknown'];
-/** How reliably research answers a fact on a show, in a moment's words (rulebook-schema.js OPT.reliability). */
-const RELIABILITY = ['reliable', 'usually', 'patchy'];
 /** The ratings our check accepts a fact at. The user's to set (reliable only, or usually too): reliable only until then. */
 const BAR = ['reliable'];
 /** How many of a show's episodes research has to have been asked a fact on before it's rated at all. */
@@ -220,7 +218,7 @@ function entryFor(show, fact, live) {
 
 /**
  * How reliably research answers a fact on a show, from what it returned there (`entry`: { asked, settled }, entryFor's): its rate
- * once it has been asked on MEASURED episodes or more, else none. { rating: one of RELIABILITY or null, asked, settled }. Pure.
+ * once it has been asked on MEASURED episodes or more, else none. { rating: 'reliable', 'usually', 'patchy' or null, asked, settled }. Pure.
  */
 function ratingOf(entry) {
   const e = isObj(entry) ? entry : {};
@@ -249,4 +247,4 @@ function factProblem(fact, entry) {
   return `Research said ${what} for sure on ${r.settled} of the ${r.asked} episodes it was asked on this show: not reliably enough to settle it`;
 }
 
-module.exports = { SURE, IS_QUOTE, RELIABILITY, BAR, MEASURED, FACTS, FACT_IDS, measuredSeasons, looseEpisodeFacts, sureOf, fillFacts, personIn, outcomeOf, pendingUntil, measure, entryFor, ratingOf, factProblem };
+module.exports = { SURE, IS_QUOTE, BAR, MEASURED, FACTS, FACT_IDS, measuredSeasons, looseEpisodeFacts, sureOf, fillFacts, personIn, outcomeOf, pendingUntil, measure, entryFor, ratingOf, factProblem };

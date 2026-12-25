@@ -2,15 +2,19 @@ import StateLogic from "@/lib/game/state-logic.js";
 import { holdsAt, holdsLine, holdingFact, ledger, type Holding, type HoldingFact } from "@/lib/game/holdings";
 import { holdingLabel, holdingType } from "@/lib/game/dated-fact-words";
 import { castStats, seasonFacts, secretHolding, type CastStats, type StatsBook } from "@/lib/game/cast-stats";
+import { groupsAt } from "@/lib/game/formats/rulebook-compile.js";
 import { groupsOverIn, groupsOverOf, onOneGroup } from "@/lib/game/one-group";
 import type { DecisionFact } from "@/lib/game/decision-apply";
 import { isBuiltInFormat } from "@/lib/game/formats/index.js";
 import { rulebookFor } from "@/lib/game/formats/blocks/index.js";
 import { blocksAt } from "@/lib/game/formats/rulebook-patch.js";
-import type { RulebookBlocks } from "@/lib/game/formats/rulebook-schema.js";
+import type { RulebookBlocks, RulebookPhase } from "@/lib/game/formats/rulebook-schema.js";
+import { fromHere } from "@/lib/game/stage-line";
 import type { LeagueSettings, LeagueState } from "@/lib/game/types";
 import { inForceEdits, rulebookForLeague, seasonRulebook } from "@db/rulebooks.js";
 import { resolveFormat } from "@db/show-formats.js";
+import { toldAt } from "@/lib/game/formats/told.js";
+import { asKnown } from "./known-rules";
 import type { SessionUser } from "./auth-helpers";
 import { unsettledFacts } from "./community-results";
 import { fillPeople, pool } from "./db";
@@ -21,7 +25,7 @@ import { games } from "./show-space";
 import { bioOf, propertyViews, propsOf, seasonCastProperties, type CastPropertyView } from "./cast-props";
 import { showTable } from "@/lib/stats/show";
 import { pluralWord } from "@/lib/game/show-words";
-import { phasesFrom, seasonBlocks, type SeasonBook } from "./phase-starts";
+import { phasesFrom, seasonRules, type SeasonBook } from "./phase-starts";
 import { frozenForChecks, once } from "./request-once";
 import type { StatsTable } from "@/lib/stats/table";
 import { shared } from "./ask";
@@ -57,7 +61,25 @@ export interface SeasonStats extends CastStats {
   /** The season's turning points, as the stats table's span presets (docs/design-round/stats-table.md, chosen 2026-12-01): a phase's
    *  first episode ("Merged", the rulebook's name for it) and the episode a group change took effect ("Tribes changed"), up to your
    *  mark, latest first. A season without them has none. */
-  turns: { label: string; from: number }[];
+  turns: Turn[];
+  /** Where the season is at your mark, on one whose rulebook has it in more than one stage: the last to begin, its first episode, and what
+   *  everyone's in ("pair"; null: each on their own). */
+  stage: SeasonStage | null;
+}
+
+/** An episode the season turned at: a stage of it began (`stage`, with a line on what's different from it on: stage-line.ts), or the groups changed. */
+export interface Turn {
+  label: string;
+  from: number;
+  stage?: true;
+  about?: string;
+}
+export interface SeasonStage {
+  name: string;
+  from: number;
+  /** What the season began as: its name says nothing yet ("Regular season"), so no page says it. */
+  first?: true;
+  groups: { type: string; singular: string } | null;
 }
 
 /** What a facts state takes from a game's settings: what scores, and how. */
@@ -90,8 +112,8 @@ async function acceptedResults(seasonId: string): Promise<DecisionFact[]> {
 export interface SeasonFactsFor {
   /** The season's results as a league holds them, up to where you are (or the couch's game, as you've seen it). */
   facts: LeagueState;
-  /** The phase that ended the season's groups by your mark (the merge): its name and first episode; null while they stand. */
-  over: { name: string; from: number } | null;
+  /** The phase that ended the season's groups by your mark (the merge) and its first episode (one-group.ts); null while they stand. */
+  over: ReturnType<typeof groupsOverIn>;
   /** Where you are (EVERYTHING when you see it all), as a number to count up to. */
   seen: number;
   mark: number;
@@ -119,9 +141,12 @@ async function bookOf(row: { id: string; blocks: unknown; aliases: unknown }, ma
   return { blocks, aliases: row.aliases as StatsBook["aliases"] };
 }
 
-/** The season's rules as blocks, read once a request: the facts and the turning points both ask. `row`: its rulebook, already read. */
-const blocksOf = (seasonId: string, row: Awaited<ReturnType<typeof seasonRulebook>> = null) =>
-  once<SeasonBook>(`blocks:${seasonId}`, async () => (row?.blocks ? { blocks: row.blocks as RulebookBlocks, compiled: row.compiled ?? null, phaseStarts: row.phaseStarts ?? {} } : seasonBlocks(seasonId)));
+/** The season's rules as blocks, with when each of its phases began, read once a request: the facts, the turning points and Every stat ask. `row`: its
+ *  rulebook, already read. */
+export async function blocksOf(seasonId: string, mark: number, row: Awaited<ReturnType<typeof seasonRulebook>> = null): Promise<SeasonBook> {
+  const whole = await once<SeasonBook>(`blocks:${seasonId}`, async () => (row?.blocks ? { id: row.id, blocks: row.blocks as RulebookBlocks, compiled: row.compiled ?? null, phaseStarts: row.phaseStarts ?? {} } : seasonRules(seasonId)));
+  return whole.id ? asKnown({ ...whole, id: whole.id }, mark) : whole;
+}
 
 /** The facts a viewer's stats are counted from, and how to name and score them. With nobody and a mark (season-number.ts), as anyone there may
  *  know the season: its own results by its own rules, nothing of a game's. */
@@ -166,9 +191,9 @@ export async function seasonFactsFor(user: SessionUser | null, seasonId: string,
   let seasonRow: Awaited<ReturnType<typeof seasonRulebook>> = null;
   if (game && state) {
     view = StateLogic.GhostLogic.viewFor(state, seat, Number.isFinite(mark) ? mark : null);
-    settings = Object.fromEntries(SCORING.filter((k) => state.settings[k] != null).map((k) => [k, state.settings[k]]));
+    settings = Object.fromEntries(SCORING.filter((k) => view!.settings[k] != null).map((k) => [k, view!.settings[k]]));
     // A game that scores by moments: its own points, read as it reads them (game spec: a Weekly Lineup's points).
-    if (moments(game)) Object.assign(settings, { leagueTypeId: "active-roster", eventPoints: state.settings.eventPoints });
+    if (moments(game)) Object.assign(settings, { leagueTypeId: "active-roster", eventPoints: view.settings.eventPoints });
     const row = gameRow;
     const format = StateLogic.formatOf(view);
     book = row?.blocks ? await bookOf(row, mark) : rulebookFor(format.id, format.data);
@@ -178,14 +203,14 @@ export async function seasonFactsFor(user: SessionUser | null, seasonId: string,
     if (row?.blocks) seasonRow = row;
     const format = await resolveFormat(pool, season.format ?? null);
     settings = row?.compiled
-      ? { rulebook: { data: row.compiled, reader: row.reader } as LeagueSettings["rulebook"] }
+      ? { rulebook: { data: toldAt(row.compiled, mark), reader: row.reader } as LeagueSettings["rulebook"] }
       : ({ showFormat: format.id, showFormatData: isBuiltInFormat(format.id) ? null : format.data } as Partial<LeagueSettings>);
     book = row?.blocks ? await bookOf(row, mark) : rulebookFor(format.id, format.data);
   }
 
   // The season's results, or (none accepted yet) the game's own as you've seen them. Once the phase that ends the groups has begun (the
   // merge), everyone still in is on one, recorded or not (one-group.ts), so a watcher's cast reads as a player's does.
-  const phases = await blocksOf(seasonId, seasonRow).catch(() => null);
+  const phases = await blocksOf(seasonId, mark, seasonRow).catch(() => null);
   const over = phases ? groupsOverOf(phases.blocks, phases.phaseStarts) : [];
   // A group in the couch's games' own colour, so every read draws it alike.
   const colours = Object.fromEntries((view?.tribes ?? []).map((t) => [t.name.toLowerCase(), t.color]));
@@ -263,11 +288,24 @@ export async function seasonStats(user: SessionUser, seasonId: string, couchId: 
     // "as far as you've watched" only when there's more you haven't (results past your mark).
     table: showTable({ ...stats, cast, seenThrough: seenThrough !== null && f.latest > seenThrough ? seenThrough : null, properties: views }, f.book.blocks, { aliases: f.book.aliases?.events ?? null }),
     turns: await seasonTurns(seasonId, f),
+    stage: await stageAt(seasonId, f.mark).catch(() => null),
   };
 }
 
+/** The stage a season is in at a mark (SeasonStats.stage): the last to begin of those worth a line (stage-line.ts), or the one it began in; null on one
+ *  played the same way all through, and before its first episode's seen. */
+async function stageAt(seasonId: string, mark: number): Promise<SeasonStage | null> {
+  const book = await blocksOf(seasonId, mark);
+  const at = Number.isFinite(mark) ? mark : 100_000;
+  const phases = phasesFrom(book, null).filter((p) => p.first || fromHere(book.blocks.season?.phases?.find((x) => x.id === p.id)));
+  const on = phases.length > 1 ? phases.filter((p) => p.from !== null && p.from <= at).sort((a, b) => b.from! - a.from!)[0] : null;
+  if (!on) return null;
+  const groups = groupsAt(book.blocks, book.phaseStarts, at);
+  return { name: on.name, from: on.from!, ...(on.first ? { first: true as const } : {}), groups: groups ? { type: groups.type, singular: groups.singular } : null };
+}
+
 /** The season's turning points for a viewer's facts (every-stat.ts asks too); none where its schedule can't be read. */
-export const seasonTurns = (seasonId: string, f: SeasonFactsFor) => turningPoints(seasonId, f.facts, f.mark, f.book.blocks, f.over).catch(() => []);
+export const seasonTurns = (seasonId: string, f: SeasonFactsFor) => turningPoints(seasonId, f.facts, f.mark, f.over).catch(() => []);
 
 /**
  * The season's turning points up to your mark (SeasonStats.turns): each phase that has begun (its first episode, confirmed on the desk
@@ -276,13 +314,18 @@ export const seasonTurns = (seasonId: string, f: SeasonFactsFor) => turningPoint
  * moves everyone at once), latest first. `over`: the phase that ended the groups, whose start the results themselves can say
  * before the desk has confirmed it (one-group.ts).
  */
-async function turningPoints(seasonId: string, facts: LeagueState, mark: number, blocks: RulebookBlocks | undefined, over: { name: string; from: number } | null): Promise<{ label: string; from: number }[]> {
+async function turningPoints(seasonId: string, facts: LeagueState, mark: number, over: SeasonFactsFor["over"]): Promise<Turn[]> {
   const at = Number.isFinite(mark) ? mark : Infinity;
-  const out = new Map<number, string>();
-  if (over && over.from > 1) out.set(over.from, over.name);
-  for (const p of phasesFrom(await blocksOf(seasonId), null)) if (!p.first && p.from !== null && p.from > 1 && p.from <= at) out.set(p.from, p.name);
-  const group = (blocks as { cast?: { groups?: { singular?: string } } } | undefined)?.cast?.groups?.singular;
-  const word = group ? pluralWord(group) : "groups";
-  for (const e of facts.episodes) if (e.number > 1 && e.number <= at && (e.groups ?? []).length && !out.has(e.number)) out.set(e.number, `${word.charAt(0).toUpperCase()}${word.slice(1)} changed`);
-  return [...out].sort((a, b) => b[0] - a[0]).map(([from, label]) => ({ label, from }));
+  const out = new Map<number, Omit<Turn, "from">>();
+  const book = await blocksOf(seasonId, mark);
+  const told = (is: (p: RulebookPhase) => boolean) => ((about) => (about ? { stage: true as const, about } : {}))(fromHere(book.blocks.season?.phases?.find(is)));
+  if (over && over.from > 1) out.set(over.from, { label: over.phase, ...told((p) => p.name === over.phase) });
+  for (const p of phasesFrom(book, null)) if (!p.first && p.from !== null && p.from > 1 && p.from <= at) out.set(p.from, { label: p.name, ...told((x) => x.id === p.id) });
+  for (const e of facts.episodes) {
+    if (e.number < 2 || e.number > at || !(e.groups ?? []).length || out.has(e.number)) continue;
+    // By the word for what they were in by then ("Pairs changed").
+    const word = pluralWord(groupsAt(book.blocks, book.phaseStarts, e.number)?.singular ?? "group");
+    out.set(e.number, { label: `${word.charAt(0).toUpperCase()}${word.slice(1)} changed` });
+  }
+  return [...out].sort((a, b) => b[0] - a[0]).map(([from, x]) => ({ ...x, from }));
 }

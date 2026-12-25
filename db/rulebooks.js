@@ -292,13 +292,17 @@ function compileChain(row, blocks, edits, phaseStarts) {
   const warnings = [...first.warnings];
   let data = first.data;
   let b = blocks;
+  // What they were before each change, for whoever hasn't got there (told.js toldAt).
+  const told = [];
   for (const e of edits) {
+    if (e.fromEpisode > 1 && (told.length ? told[told.length - 1].from : 1) < e.fromEpisode) told.push({ from: e.fromEpisode, data });
     b = applyOps(b, e.ops);
     const next = compileRow(row, b, phaseStarts);
     if (next.problems.length) return { data: null, problems: next.problems.map((p) => `From episode ${e.fromEpisode}: ${p}`), warnings };
     warnings.push(...next.warnings.map((w) => `From episode ${e.fromEpisode}: ${w}`));
     data = mergeAtEpisode(data, next.data, e.fromEpisode);
   }
+  if (told.length) data = { ...data, told };
   const p = formatProblems(data);
   return p.length ? { data: null, problems: p, warnings } : { data, problems: [], warnings };
 }
@@ -571,7 +575,8 @@ async function phaseCues(db, seasonId, blocks) {
     [seasonId]
   );
   const { rows: results } = await db.query(
-    `SELECT episode_number AS n, bool_or(post_merge) AS merged, count(DISTINCT castaway_name) FILTER (WHERE kind = 'elimination')::int AS out
+    `SELECT episode_number AS n, bool_or(post_merge) AS merged, count(DISTINCT castaway_name) FILTER (WHERE kind = 'elimination')::int AS out,
+            count(DISTINCT castaway_name) FILTER (WHERE kind = 'event' AND event_type LIKE '%CameBack')::int AS back
        FROM season_decisions WHERE season_id=$1 AND status='accepted' GROUP BY episode_number ORDER BY episode_number`,
     [seasonId]
   );
@@ -588,7 +593,8 @@ async function phaseCues(db, seasonId, blocks) {
       if (r.merged && p === ends) cue(p, r.n, "results");
       if (p.starts.type === "remaining" && cast > 0 && left <= p.starts.n) cue(p, r.n, "left", left);
     }
-    left -= r.out;
+    // Somebody who came back is in again (docs/PLAN-returns.md).
+    left += (r.back || 0) - r.out;
   }
   return cues;
 }

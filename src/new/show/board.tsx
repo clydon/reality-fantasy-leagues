@@ -6,23 +6,23 @@ import { Hearts } from "../ui/hearts";
 import { epName } from "@/lib/game/show-words";
 import { glanceOf, num, plural, rec, recordWords, type GlanceM, type GPerson } from "@/lib/game/glance";
 import type { GameView } from "@/lib/game/game-view";
-import { amountOf, cardWords, finaleTimesOf, glanceHow, glanceLead, glanceLife, isSeasonWinner, leadOf, matchOf, placeWords, togetherWords, type LeadIn } from "@/lib/game/modules";
+import { amountOf, cardWords, finaleTimesOf, glanceEnd, glanceLead, glanceLife, isSeasonWinner, leadOf, matchOf, placeWords, togetherWords, type LeadIn } from "@/lib/game/modules";
 import { headLine } from "@/lib/game/page-parts";
 import { finishWords, howWonWords, lastedWords, poolSeatsOf } from "@/lib/game/pool-words";
 import { lockTime } from "../clock";
-import { backstage, couches, draftAct, gamesApi, useAfterCouch, useAfterReveal, type DraftGame, type JoinGame } from "../data";
+import { backstage, draftAct, gamesApi, useAfterCouch, useAfterReveal, type DraftGame } from "../data";
 import { toast } from "../ui/toast";
 import { useAction } from "../ui/busy";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
-import { episodesOf, type ShowData } from "../screens/show-space";
+import { episodesOf, type ShowData } from "./use-show";
 import { PlaceChip } from "../ui/place-chip";
 import { CardNight } from "./bingo";
 import { CallsNight } from "./calls";
 import { BeforeOpen, DraftOpen, EndOpen, NightOpen, OpenGame, opensOn, OverUnderFact, picksMade } from "./card-open";
 import { overUnderOf, wentHome } from "./card-rows";
 import { cardPicture, StepPicture } from "./card-picture";
-import { cardMoves, finishFact, nightWords, paceMove, teamFaces, totalAndGap, type CardMove } from "./card-words";
+import { cardMoves, finishFact, nightCell, nightWords, paceMove, teamFaces, totalAndGap, type CardMove } from "./card-words";
 import type { Door } from "./game-sheets";
 import { castName, openMoves } from "./moves";
 import { openEditor } from "./moves-list";
@@ -37,8 +37,8 @@ import type { YourMove } from "./your-move";
 import { bestYet } from "@/lib/game/alone";
 import { isAlone, nightsHere } from "./alone-season";
 
-// The Games tab's one card a game (docs/PLAN-tonight-a2.md part 3; docs/design-round/tonight-a2/games-shape.md; the lab's approved frames:
-// src/new/dev/tonight-lab/a2-games.tsx): its name with your place, your total and the one gap in words, your team as faces with whole
+// The Games tab's one card a game (docs/PLAN-tonight-a2.md part 3; docs/design-round/tonight-a2/games-shape.md; approved on the
+// lab's frames): its name with your place, your total and the one gap in words, your team as faces with whole
 // names, your move, and the last episode one tap open in place (the standings, everyone's plays, the way into the game). It took over
 // from two cards a game: Tonight's board (lane 1's, docs/design-round/l1-views-shape.md) and the Games tab's (game-glance.md). Every state
 // is this card: a draft, an own-pace game's moment, not started, over, archived, in stages, and the couch's games for someone who
@@ -59,9 +59,7 @@ const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 function finishOf(show: ShowData, g: GameView, gl: GlanceM, won: boolean, said: string, unit: LeadIn["unit"], byTotal: boolean): string {
   const you = gl.you;
   const alone = g.table.length === 1;
-  const sideOf = (id: string) => g.teams?.teams.find((t) => t.members.includes(id))?.id ?? null;
-  const how = glanceHow(gl, g);
-  const together = togetherWords({ how, alone: g.table.length === 1, coop: g.coop, teams: g.teams?.set ? gl.byPlace.map((p) => ({ name: p.name, place: p.place, side: sideOf(p.playerId), you: p.you })) : null });
+  const { how, together } = glanceEnd(gl, g);
   if (together) return together;
   const pool = g.table.some((r) => r.lives !== undefined) ? poolSeatsOf(g) : null;
   const me = pool?.find((x) => x.you);
@@ -258,7 +256,7 @@ function MoveRow({ show, g, gl, m }: { show: ShowData; g: GameView; gl: GlanceM;
           {busy ? "Starting…" : m.action}
         </button>
       )}
-      {"sheet" in m.go && g.pace?.team && <TeamSheet g={g} open={team} onOpenChange={setTeam} names={show.words.names} />}
+      {"sheet" in m.go && g.pace?.team && <TeamSheet seasonId={show.header?.seasonId ?? null} g={g} open={team} onOpenChange={setTeam} names={show.words.names} />}
     </div>
   );
 }
@@ -283,13 +281,37 @@ function Moved({ by }: { by: number }) {
   );
 }
 
+/** A game as one line of a list (a show's Games tab: us/solo.tsx, us/our-game.tsx): its place, how it stands, what its last episode gave, from the card's own reading. */
+export function gameLine(show: ShowData, g: GameView, drafting: boolean) {
+  const ctx = { next: show.upNext?.number ?? null, watcher: false };
+  const all = glanceOf(g, ctx);
+  const stages = g.plays.kind === "staged" ? (show.play ?? []).filter((x) => x.stageOf === g.leagueId) : [];
+  const stage = stages.filter((x) => !x.over).sort((a, b) => (a.from ?? 999) - (b.from ?? 999))[0] ?? null;
+  const n = g.through;
+  const played = stages.find((x) => x.from !== null && x.from <= n && (x.to === null || x.to >= n)) ?? stage ?? g;
+  const gl = played === g ? all : glanceOf(played, ctx);
+  const { life } = glanceLife(all, g, episodesOf(show));
+  const w = lineOf(show, g, all, { watcher: false, drafting: drafting || life === "draft", stage });
+  const over = life === "end" || life === "archived";
+  const has = !drafting && life !== "before" && life !== "draft" && !over && played.plays.episodes.includes(n);
+  const row = played.plays.rows[gl.you?.playerId ?? ""]?.find((x) => x.episode === n)?.points ?? null;
+  // Season calls pay at the end: a "0" a night says nothing.
+  const later = isSeasonWinner(glanceLead(all, g).fact) || (!!overUnderOf(g) && all.field.every((p) => p.value === 0));
+  const night = has && !later && gl.last.ep >= 1 ? nightCell(gl.last, { kind: gl.design.last, money: gl.design.value === "worth", calls: gl.design.value === "calls" ? (row ?? 0) : null, lines: gl.design.last === "lines" && row != null ? row / (played.linePoints ?? 1) : null }) : null;
+  // The column is places: a game led by something else ("1 life", "Up 3") says that first in its line, where the place was.
+  const you = gl.you ?? all.you;
+  const place = you && w.chip && !/^\d+(st|nd|rd|th)$|^(Tied|Won|Finished|Out)/.test(w.chip) && !g.coop ? placeWords(you.place, you.tied) : null;
+  if (place && !over) return { chip: place.replace(/^T(?=\d)/, "Tied "), won: false, fact: [w.chip, w.fact.replace(PLACE, "")].filter(Boolean).join(" · "), night, over };
+  return { chip: overUnderOf(g) ? null : w.chip, won: w.won, fact: over || life !== "before" ? w.fact : startsOf(show, stage?.from ? { ...g, from: stage.from } : g), night, over };
+}
+
 /**
  * One game, one card (games-shape.md). `moves`: every move the game asks of you (your-move.ts movesOf; a game in stages, the stage being
  * played's); `draft`: its draft while it isn't done. `watcher`: a couch game you don't play: nobody ringed, who leads, everyone at
  * their total, and `join` (its way in) beside the night. `startOpen`: a link asked for this game's episode. `among`: the read its
  * stages are in, where it isn't yours (the couch's).
  */
-export function GameCard({ show, g, name, moves = [], draft = null, watcher = false, join = null, open: openDoor, startOpen = false, among = null, tall = false, picture, faces = false }: { show: ShowData; g: GameView; name: string; moves?: YourMove[]; draft?: DraftGame | null; watcher?: boolean; join?: ReactNode; open: Opener; startOpen?: boolean; among?: GameView[] | null; /** Few enough games that each closed card has its whole picture, not the low one (docs/design-round/card-picture-shape.md). */ tall?: boolean; /** Its picture as something else plays it (a season week by week: Play and the wall), in place of the card's own. */ picture?: ReactNode; /** With `picture`: your people over it, as the tab has them. */ faces?: boolean }) {
+export function GameCard({ show, g, name, moves = [], draft = null, watcher = false, join = null, open: openDoor, startOpen = false, among = null, tall = false, picture, faces = false, under = false, liked = false, asked = false }: { /** Its due move is the open strip's button. */ asked?: boolean; /** Opened under its own line (game-lines.tsx), which has its name, place and standing: the card without them, and the way to its page at its foot. */ under?: boolean; /** Its optional swap is said over the games ("If you like"). */ liked?: boolean; show: ShowData; g: GameView; name: string; moves?: YourMove[]; draft?: DraftGame | null; watcher?: boolean; join?: ReactNode; open: Opener; startOpen?: boolean; among?: GameView[] | null; /** Few enough games that each closed card has its whole picture, not the low one (docs/design-round/card-picture-shape.md). */ tall?: boolean; /** Its picture as something else plays it (a season week by week: Play and the wall), in place of the card's own. */ picture?: ReactNode; /** With `picture`: your people over it, as the tab has them. */ faces?: boolean }) {
   const seasonId = show.header?.seasonId ?? "";
   const [open, setOpen] = useState(startOpen);
   const ctx = { next: show.upNext?.number ?? null, watcher };
@@ -352,8 +374,8 @@ export function GameCard({ show, g, name, moves = [], draft = null, watcher = fa
   const epWhole = (k: number) => epName({ ...show.words, ep: show.words.episode }, k, "short");
   const pace = mine ? paceMove(g, epWhole, { draftHref: paths.showPage(seasonId, "draft"), waiversHref: `${paths.showPage(seasonId, "waivers")}?game=${g.leagueId}` }) : null;
   const at = nowGl.now.locks ? lockTime(Date.parse(nowGl.now.locks)) : null;
-  const until = now.ownPace ? "Until you start watching" : at ? `${nowGl.now.state === "due" ? "Locks" : "Change until"} ${at}` : null;
-  const rows = mine ? cardMoves(moves, nowGl.now, { name: (id) => castName(now.cast.find((c) => c.id === id), now), until, pace, own: !!now.ownPace, said: now.sheet?.of === 1 ? (now.sheet.called ?? null) : null, people: show.words.people.toLowerCase() }) : [];
+  const until = now.ownPace || now.sheet?.late ? "Until you start watching" : at ? `${nowGl.now.state === "due" ? "By" : "Change until"} ${at}` : null;
+  const rows = mine ? cardMoves(moves, nowGl.now, { name: (id) => castName(now.cast.find((c) => c.id === id), now), until, pace, own: !!now.ownPace, said: now.sheet?.of === 1 ? (now.sheet.called ?? null) : null, people: show.words.people.toLowerCase(), liked, asked }) : [];
 
   // The week you sit out: a lineup already in reads as playing.
   const bye = nowGl.design.value === "record" && matchOf(now.matchups, now.you?.playerId ?? null, () => null)?.bye === nowGl.now.ep;
@@ -408,6 +430,7 @@ export function GameCard({ show, g, name, moves = [], draft = null, watcher = fa
   const behind = over ? (g.pace?.others ?? []).filter((o) => o.week !== null).map((o) => o.name) : [];
   // Beside the night: a watcher's way in, or an archived game's way back.
   const end = join ?? (!watcher && g.archived && g.yourRole === "commissioner" && show.couch ? <BringBack g={g} seasonId={seasonId} couchId={show.couch.id} /> : null);
+  const moveRows = rows.map((m) => <MoveRow key={m.key} show={show} g={now} gl={nowGl} m={m} />);
   const label = [name, w.chip === "Won" ? "You won" : w.chip, w.fact, team?.label].filter(Boolean).join(". ");
   const href = draft ? `${paths.showPage(seasonId, draft.kind === "blind" ? "blind" : "draft")}?game=${draft.leagueId}` : paths.gamePage(seasonId, g.leagueId);
   return (
@@ -421,17 +444,19 @@ export function GameCard({ show, g, name, moves = [], draft = null, watcher = fa
       data-board-open={open ? "open" : "closed"}
       data-pace-finish={over && !watcher ? g.leagueId : undefined}
       data-due={rows.some((r) => r.due) ? "yes" : undefined}
-      className="scroll-mt-28 rounded-[4px] bg-card px-3.5 outline-1 -outline-offset-1 outline-border"
+      className={under ? "scroll-mt-28" : "scroll-mt-28 rounded-[4px] bg-card px-3.5 outline-1 -outline-offset-1 outline-border"}
     >
-      <NavLink href={href} data-card-open={g.leagueId} data-game-open={g.leagueId} aria-label={label} className="nd-press block pb-3 pt-3">
-        <span className="flex items-baseline gap-3">
+      {/* Opened from its line, what's to do comes before how it stands. */}
+      {under && moveRows}
+      <NavLink href={href} data-card-open={g.leagueId} data-game-open={g.leagueId} aria-label={label} className={`nd-press block pb-3 ${under ? "empty:hidden" : "pt-3"}`}>
+        {!under && <span className="flex items-baseline gap-3">
           <b className="type-row min-w-0 flex-1 font-bold [overflow-wrap:anywhere]" data-launch-name>
             {name}
           </b>
           {w.chip && !overUnder && <PlaceChip form={w.chip} tone={w.won ? "good" : g.archived ? "muted" : "ink"} roll={motion === "play"} />}
           <ChevronRight className="size-4 flex-none self-center text-muted-foreground" aria-hidden />
-        </span>
-        {w.fact && (
+        </span>}
+        {w.fact && !under && (
           <small data-card-goal className="type-small mt-0.5 block text-muted-foreground">
             {overUnder ? picture === undefined ? <OverUnderFact show={show} g={g} watcher={watcher} /> : "Your guess is in" : w.fact}
           </small>
@@ -440,9 +465,7 @@ export function GameCard({ show, g, name, moves = [], draft = null, watcher = fa
         {picture ?? (shot && drawn(shot, shot.size === "low" ? "mt-3" : "mt-3.5"))}
       </NavLink>
       {behind.length > 0 && <p className="-mt-1 pb-2.5 text-detail text-muted-foreground">Hidden from {behind.length > 2 ? `${behind.slice(0, -1).join(", ")} and ${behind[behind.length - 1]}` : behind.join(" and ")} until they finish</p>}
-      {rows.map((m) => (
-        <MoveRow key={m.key} show={show} g={now} gl={nowGl} m={m} />
-      ))}
+      {!under && moveRows}
       {(nightRow || end) && (
         <div className={`flex items-center gap-2.5 border-t border-border ${end ? "min-h-[60px]" : "min-h-[48px]"}`}>
           {opens && nightRow ? (
@@ -475,6 +498,11 @@ export function GameCard({ show, g, name, moves = [], draft = null, watcher = fa
               <NightOpen show={show} g={played} gl={nightGl} whole={g} wholeGl={all} stages={stages} n={n} watcher={watcher} openDoor={openDoor} />
             </>
           )}
+          {!under && <OpenGame show={show} whole={g} over={over} />}
+        </div>
+      )}
+      {under && (
+        <div className="border-t border-border pb-3 pt-3">
           <OpenGame show={show} whole={g} over={over} />
         </div>
       )}
@@ -500,50 +528,6 @@ function BringBack({ g, seasonId, couchId }: { g: GameView; seasonId: string; co
   return (
     <button type="button" data-archived={g.leagueId} data-unarchive={g.leagueId} aria-disabled={state !== "idle" || undefined} onClick={() => void back()} className={moveButton(false)}>
       {state === "idle" ? "Bring it back" : "Bringing it back…"}
-    </button>
-  );
-}
-
-/** A couch game's way in on a watcher's card (the mock's "Join from Ep 9"): Join (today's join sheet), Ask, or Asked (a tap takes the
- *  request back); nothing for a game nobody new can join. `from`: the episode a new player starts from, when there's one to say. */
-export function JoinChip({ couchId, g, from, onJoin }: { couchId: string; g: JoinGame; from: string | null; onJoin: (g: JoinGame) => void }) {
-  const after = useAfterCouch();
-  const [busy, setBusy] = useState(false);
-  const runner = g.runners[0] ?? "whoever runs it";
-  const act = async (fn: () => Promise<unknown>, said: string) => {
-    setBusy(true);
-    try {
-      await fn();
-      await after();
-      toast(said);
-    } catch (e) {
-      toast.quiet((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-  const CHIP = "nd-press inline-flex h-11 flex-none items-center gap-1.5 whitespace-nowrap rounded-[3px] bg-secondary px-3 text-body-small font-bold disabled:opacity-60";
-  if (g.you?.playing || g.ended || g.mode === "locked") return null;
-  // Down to the finale (JoinGame.lateFrom, lane 1 part 7): no live start can matter, so never "Join from Ep 13". A shared game still
-  // takes someone catching up from its start (the sheet offers it); a game of its own teams is too late, so no way in is offered.
-  const late = !g.ownPace && g.lateFrom != null && g.underway && g.latest + 1 >= g.lateFrom;
-  if (late && !g.shared) return null;
-  if (g.mode === "open" || g.you?.letIn)
-    return (
-      <button type="button" data-card-join={g.leagueId} onClick={() => onJoin(g)} className={CHIP}>
-        {from && !late ? `Join from ${from}` : "Join"}
-      </button>
-    );
-  if (g.you?.asked)
-    return (
-      <button type="button" data-asked disabled={busy} aria-label={`Asked ${runner}. Tap to take the request back`} onClick={() => act(() => couches.withdraw(couchId, g.leagueId), "Request taken back")} className={`${CHIP} text-muted-foreground`}>
-        <Check className="size-4 text-good" strokeWidth={3} aria-hidden />
-        Asked
-      </button>
-    );
-  return (
-    <button type="button" data-ask-button disabled={busy} onClick={() => act(() => couches.ask(couchId, g.leagueId), `Request sent to ${runner}`)} className={CHIP}>
-      Ask to join
     </button>
   );
 }

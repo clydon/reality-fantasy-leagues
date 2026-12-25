@@ -234,7 +234,7 @@ const DATE = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|
       const words = await p.locator("[data-reveal-opener] h2").boundingBox();
       check(!!toast && !!words && (toast.y + toast.height <= words.y + 1 || toast.y >= words.y + words.height), "run: You're through Episode 7 (Undo) never covers the card's words", { toast, words });
       const all = await through(p);
-      check(all.every((x) => /^ZT YACHT 13 EPISODE \d+ \d of 3$/i.test(x.head)), "run: every slide says the show, the episode and which of 3", all.map((x) => x.head));
+      check(all.every((x) => /^ZT YACHT (?:SEASON )?13 EPISODE \d+ \d of 3$/i.test(x.head)), "run: every slide says the show, the episode and which of 3", all.map((x) => x.head));
       const order = all.map(epOf);
       check(order.join() === [...order].sort((x, y) => x - y).join() && [...new Set(order)].join() === "5,6,7", "run: 5, 6, 7, in one story", order);
       check(!all.some((x) => x.buttons.some((b) => /recap$|seen Ep|too$/i.test(b))), "run: no button between them, none about Ep 8", all.map((x) => x.buttons));
@@ -279,7 +279,7 @@ const DATE = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|
       check(/Seen Ep 5\?/i.test(await said(s.page, sheet)) && (await count(s.page, "[data-step-guard-pick]")) === 1, "one: I've seen it asks about Ep 5, Up to… beside Yes", await said(s.page, sheet));
       await s.page.locator("[data-step-guard-yes]").click();
       const all = await through(s.page);
-      check(all.every((x) => /^ZT YACHT 13 EPISODE 5$/i.test(x.head)), "one: every slide says Episode 5, with no count", all.map((x) => x.head));
+      check(all.every((x) => /^ZT YACHT (?:SEASON )?13 EPISODE 5$/i.test(x.head)), "one: every slide says Episode 5, with no count", all.map((x) => x.head));
       check(ways(all.at(-1)).join() === "Back to ZT Yacht", "one: its end is Back alone, nothing about Ep 6", all.at(-1).buttons);
       check((await follow("riley", Y)).seen_through === 5, "one: the mark moved one");
       await s.close();
@@ -604,10 +604,10 @@ const DATE = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|
           await tap(p);
           await p.waitForTimeout(1500);
           check(epOf(await slide(p)) === 4 && s.reads.join() === "4" && (await follow("sam", S)).seen_through === 4, "play-due: and a tap goes nowhere: revealing Ep 5 would lock it", { at: (await slide(p)).head, reads: s.reads });
-          await p.locator(`${sheet} [data-watch-next="5"]`).click();
-          await p.waitForURL(/page=watch&ep=5/, { timeout: 8000 }).catch(() => {});
-          await p.waitForTimeout(1000);
-          check(/page=watch&ep=5/.test(p.url()) && (await follow("sam", S)).seen_through === 4, "play-due: Watch Episode 5 is still there, and reveals nothing", p.url());
+          // The rest of a run a move stopped is to reveal, not to watch: they've said they've seen it (partway-spec.md). It asks first.
+          await p.locator(`${sheet} [data-reveal-next="5"]`).click();
+          await p.waitForTimeout(1500);
+          check((await follow("sam", S)).seen_through === 4 && s.reads.join() === "4", "play-due: Reveal Episode 5 is still there, and asks before it does", s.reads);
         } else {
           await tap(p);
           await p.waitForTimeout(2500);

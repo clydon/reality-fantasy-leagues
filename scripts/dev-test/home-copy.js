@@ -2,14 +2,14 @@
 // which no made-up world has. Two uses:
 //
 //   node scripts/dev-test/home-copy.js same --db=restore_<name> --port=<old build> --with=<new build> [--heights=844,667] [--shots=<dir>]
-//       today's Home drawn by both builds on the same copy at the same minute, the whole page, dot for dot; the pictures of one that differs are
-//       kept, with what differs in red. Their Channels switch is put off first. --pages=tonight,games,episodes,cast,chat,game: those pages of
+//       the older Home drawn by both builds on the same copy at the same minute, the whole page, dot for dot; the pictures of one that differs are
+//       kept, with what differs in red. Their switch for the new one is put off first. --pages=tonight,games,episodes,cast,chat,game: those pages of
 //       each show on their Home (--shows=4, a game each; --who=1,2,3) after it; an Episodes page has nothing drawn beside it
 //       (On a fresh copy, run it twice: a first visit can catch a mark up, and the build opened second is without what that takes away)
 //   node scripts/dev-test/home-copy.js look --db=restore_<name> --port=<build> --shots=<dir> [--who=1,2,3] [--heights=844] [--light]
-//       Channels, turned on as they'd turn it on (Settings, Home): every channel of the row in turn, what each says, then the page under
-//       the first view, whole; anything cut short, wider than the phone, with no picture, or an error. Then turned off again: today's Home,
-//       word for word as before
+//       the new Home, turned on as they'd turn it on (Settings): every channel of the row in turn, what each says, then the page under
+//       the first view, whole; anything cut short, wider than the phone, with no picture, or an error. Then turned off again: the older Home,
+//       word for word as before. They're left on the new one, as somebody who has never touched the switch
 //   node scripts/dev-test/home-copy.js walk --db=restore_<name> --port=<build> --shots=<dir> [--who=1,2,3]
 //       Channels used: into each show and back to the same channel, I've seen it on a show only watched (and Undo) and on one played (its
 //       reveal, which asks), who's where, a question asked, On the couch and its ways in. It writes to the copy
@@ -22,6 +22,7 @@ const fs = require("fs");
 const path = require("path");
 const { Client } = require("pg");
 const { onScreen, open } = require("./browser");
+const { newHome, olderHome } = require("./older-home");
 
 const mode = process.argv[2];
 const args = process.argv.slice(3);
@@ -35,7 +36,7 @@ const at = (port) => `http://localhost:${port}`;
 const heights = arg("heights", mode === "same" ? "844,667" : "844").split(",").map(Number);
 const SHOTS = arg("shots", ".ui-atlas/home-copy");
 const NL = String.fromCharCode(10);
-// A show's colour is read from a picture the page may already hold without leave to read it, and falls back to a stock one: known, on today's Home
+// A show's colour is read from a picture the page may already hold without leave to read it, and falls back to a stock one: known, on the older Home
 // too (docs/design-round/hub-channels.md, "Left").
 const real = (errors) => errors.filter((e) => !/blocked by CORS policy|net::ERR_FAILED https:\/\/image\.tmdb\.org/.test(e));
 let bad = 0;
@@ -98,7 +99,7 @@ const differ = (page, a, b) =>
     };
 
     if (mode === "same") {
-      await q("UPDATE user_settings SET hub = NULL");
+      await olderHome(c, people.map((p) => p.id));
       const ports = [arg("port", ""), arg("with", "")];
       const kinds = arg("pages", "").split(",").filter(Boolean);
       const whom = arg("who", "").split(",").filter(Boolean).map(Number);
@@ -220,7 +221,7 @@ const differ = (page, a, b) =>
           for (let i = 0; i < 3 && (await page.locator("[role=dialog][data-open]").count()); i++) { await page.keyboard.press("Escape"); await page.waitForTimeout(500); }
         }
         // On the couch.
-        const life = page.locator("[data-gifs], [data-said], [data-ahead], [data-moved]");
+        const life = page.locator("[data-gifs], [data-said], [data-ahead], [data-below-person]");
         console.log(`      person ${n}, on the couch: ${(await life.allInnerTexts()).join(" / ").replace(/\s*\n\s*/g, " | ").slice(0, 500)}`);
         if (await life.count()) { await life.first().scrollIntoViewIfNeeded(); await page.waitForTimeout(600); await snap("couch"); }
         say(!real(errors).length, `person ${n}: no error${real(errors).length ? ` ${[...new Set(real(errors))].slice(0, 3).join(" / ").slice(0, 300)}` : ""}`);
@@ -232,6 +233,7 @@ const differ = (page, a, b) =>
       const who = arg("who", people.map((_, i) => i + 1).join(",")).split(",").map(Number);
       for (const n of who)
         for (const h of heights) {
+          await olderHome(c, [people[n - 1].id]);
           const { page, quiet, errors, close } = await phone(people[n - 1].id, port, h);
           const name = (s) => path.join(SHOTS, `p${n}-${h}${args.includes("--light") ? "-light" : ""}-${s}.png`);
           const words = async () => page.evaluate(() => document.body.innerText.replace(/\d+ (min|sec|hour)\w*/g, "#"));
@@ -286,9 +288,10 @@ const differ = (page, a, b) =>
           await page.goto(`${at(port)}/home`, { waitUntil: "load" });
           await settled(page, quiet);
           const [was, is] = [before.split(NL), (await words()).split(NL)];
-          say(was.join() === is.join(), `person ${n}, ${h}: off again, today's Home as it was${was.join() === is.join() ? "" : ` (${was.length} lines, ${is.length}; first apart: "${was.find((x, i) => x !== is[i])}", "${is.find((x, i) => x !== was[i])}")`}`);
+          say(was.join() === is.join(), `person ${n}, ${h}: off again, the older Home as it was${was.join() === is.join() ? "" : ` (${was.length} lines, ${is.length}; first apart: "${was.find((x, i) => x !== is[i])}", "${is.find((x, i) => x !== was[i])}")`}`);
           await page.screenshot({ path: name("99-off") });
           await close();
+          await newHome(c, [people[n - 1].id]);
         }
     }
   } finally {

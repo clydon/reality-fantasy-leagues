@@ -282,10 +282,10 @@ export function draftView(
   const phase = phaseOf(full, kind);
   const view = StateLogic.GhostLogic.viewFor(full, playerId, seen) as LeagueState;
   const hidden = StateLogic.SpoilerLogic.hiddenEpisodes(full, seen);
-  // Results past your mark only shut the draft when someone left in them: who's left to draft would give it away. Otherwise
+  // Results past your mark only shut the draft when someone left (or came back) in them: who's left to draft would give it away. Otherwise
   // (a sport, whose games fill in live; an episode nobody went home in) you draft from the cast and points as you've seen them.
   const hiddenIds = new Set(hidden.map((e) => e.id));
-  const leftUnseen = full.castaways.some((c) => c.exitEpisodeId && hiddenIds.has(c.exitEpisodeId));
+  const leftUnseen = full.castaways.some((c) => (c.exitEpisodeId && hiddenIds.has(c.exitEpisodeId)) || (c.stints ?? []).some((s) => hiddenIds.has(s.from ?? "") || hiddenIds.has(s.out ?? "")));
   const size = StateLogic.rosterSize(full);
   const role = game.yourRole;
   const nameOf = (id: string) => full.players.find((p) => p.id === id)?.name ?? "someone";

@@ -5,7 +5,9 @@ import { easternDay } from "@/lib/game/tv-listings";
 import { keptPrefix, sportsProviders } from "./sports";
 import { keptDay } from "./sports/cache";
 import { SportsUnavailable, type SportsProvider } from "./sports/types";
+import { ONLY_IN } from "./sports/watching";
 import { couchOnNow } from "./watch-along";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // Who on the couch is watching something right now (docs/design-round/couch-quiet-journey.md; the user, 2026-12-06: "we can always
 // mention 'User_X is currently watching' if they are watching live (or at own pace) any show or sport"). The one piece of sports
@@ -43,7 +45,7 @@ export async function watchingNow(user: SessionUser, couchId: string, providers:
               e.teams, e.name AS event_name
          FROM (
            SELECT w.user_id, w.league, w.game_id, true AS live, w.created_at AS at FROM sports_watching w
-            WHERE w.couch_id = $1 AND w.created_at > now() - interval '5 hours'
+            WHERE w.couch_id = $1 AND w.created_at > now() - interval '5 hours' AND NOT ${ONLY_IN}
            UNION ALL
            SELECT p.user_id, p.league, p.game_id, COALESCE(p.place->>'mode', 'live') = 'live' AS live, p.updated_at AS at FROM sports_places p
             WHERE p.updated_at > now() - interval '20 minutes'
@@ -88,7 +90,7 @@ export async function watchingNow(user: SessionUser, couchId: string, providers:
       userId: s.userId,
       name: s.name,
       kind: "show",
-      what: `${plain(h.show.name)}${h.seasonNumber ? ` ${h.seasonNumber}` : ""} · Ep ${s.episode}`,
+      what: `${plain(h.show.name)}${seasonTail(h)} · Ep ${s.episode}`,
       // The live airing, watched live; a stream or a recording is their own pace.
       live: s.live && s.mode === "live",
       seasonId: s.seasonId,

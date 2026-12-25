@@ -19,7 +19,10 @@ five lines and takes about 8 minutes; the full output is in `~/.gys/releases/<co
   up is in its header; 2 to 4 minutes). It plays every kind of game on a season and opens each one's card, and fails if one that should play is
   blank, has lost its picture or has no line. **Don't release on a failure.** `release.sh` doesn't run it: it needs a local world, not the server.
 - **A migration that changes data:** rehearse it first on a Neon branch of production (`scripts/rehearse-migrations.js`, the
-  clipboard window in `.session-loop/`). A migration that only adds is run by the release itself.
+  clipboard window in `.session-loop/`). A migration that only adds is run by the release itself. One named
+  `*.after.sql` waits till the new release answers (deploy.sh): for rows the release before would show wrongly.
+- **Checks on a package, with no dev server:** `try-release.sh up <tgz> <your port>`, then `node scripts/dev-test/serve-routes.js --port=<yours> --pages=http://127.0.0.1:<that port>`
+  and `BASE=http://localhost:<yours>`: the routes from the checkout with their stand-ins (GIFs, Reddit, a sport), the pages from the package. A few hundred MB.
 
 ## A release tried here
 
@@ -37,12 +40,22 @@ ten seconds.
 
 ## What the release does
 
-1. **Builds** the commit in a Linux container (`build.sh`): Next's standalone server (`NEXT_OUTPUT=standalone`), the embedding model,
-   `public/`, and `db/` for the migrations. Nothing on the server changes if this fails.
-2. **Deploys** (`deploy.sh`): copies the release to `/opt/gys/releases/`, runs `db/migrate.js` with the server's settings, points
-   `/opt/gys/current` at it, restarts `gys-app` and waits for `/api/me` to answer. If it doesn't, the server goes back to the release
+1. **Builds** the commit in a Linux container (`build.sh`): Next's standalone server (`NEXT_OUTPUT=standalone`), `public/` (but the checks'
+   pictures, `public/mock`), and `db/` for the migrations. Nothing on the server changes if this fails.
+2. **Migrates** (`deploy.sh`): copies the release to `/opt/gys/releases/` and runs `db/migrate.js` with the server's settings.
+3. **Makes its cards before it's live** (`src/lib/server/ahead.ts`): the new release started beside the live one, on port 3001 where nobody is sent,
+   for two minutes at most. It asks itself for what the people here lately ask for first, and ends. It can't change anything: Postgres
+   holds its connections read-only but for two tables of its own (`ahead_game_cards`, `ahead_season_marks`), which the release takes in and
+   drops as it starts, and it hasn't the keys that send pushes, email or the bot's work. It has the lowest priority, 380 MB, and is the
+   first to go if the machine runs short. Too little room (under 250 MB free), a failure or the two minutes up: the release goes on without
+   what's left, and the `ahead:` line says so. `AHEAD=off bash scripts/server/release.sh` leaves it out.
+   **So a migration before the switch only adds:** the release that's live runs on it for those two minutes.
+4. **Switches:** points `/opt/gys/current` at it, restarts `gys-app` and waits for `/api/me` to answer. If it doesn't, the server goes back to the release
    before by itself. The server keeps three releases. Caddy holds requests during the few seconds of the restart.
-3. **Checks** the public site: `/welcome` (200) and `/api/me` (401 signed out).
+   Before the switch it copies the last release's own page files (`.next/static`) in beside the new one's, so a page left open across a
+   release still finds the parts of the app it hasn't fetched yet (`src/new/later.tsx`). One release back, no more: about 9 MB a release on
+   the disk, 28 for the three.
+5. **Checks** the public site: `/welcome` (200) and `/api/me` (401 signed out).
 
 ## Caddy's own file
 
@@ -53,18 +66,37 @@ and whether Caddy takes it; `--go` puts it there, and puts the old one back if t
 A rollback takes it back too. A release with no such folder has no such page: the app answers its own 404. [RELEASE-PLAY.md](RELEASE-PLAY.md) says
 how to turn it off alone.
 
+## One season's rules, changed once
+
+A stage a show has and its rulebook didn't say (The Challenge 42's Final) goes in with a script, not a migration: which episode it starts with is in the
+season's own results, and whoever runs it may be part-way through that season, so it's worked out on the server and never printed.
+
+```
+bash scripts/server/season-rules.sh the-challenge-42-final              # a try on the live data: all of it done and checked, then taken back
+bash scripts/server/season-rules.sh the-challenge-42-final --go         # the same, kept
+bash scripts/server/season-rules.sh the-challenge-42-final --back --go  # as it was before, to the letter
+```
+
+It takes a second, restarts nothing, and can run any time after the release is live. In one transaction it checks that the rules are the ones it was written
+for, that nothing but where a part stops is different in them, and that every game that plays by them reads the same before and after, for each seat at every
+episode; if any of that fails it says so and changes nothing. No result is read again or written. `SEASON_RULES_HERE=1` runs it on a local copy.
+
 ## When something's wrong
 
 | | |
 |---|---|
 | `bash scripts/server/status.sh` | The app, the release live, memory, disk, the last hour's requests and errors, which ESPN address answers the server, the certificate |
 | `bash scripts/server/logs.sh [minutes]` | The app's errors grouped, failed (5xx) requests, the slowest requests (60 minutes by default) |
+| `bash scripts/server/watch-night.sh [minutes]` | A watch along's night: how often each of its reads goes, how slow and how big, from how many people, Reddit's reads, errors, memory. It writes nothing there |
 | `bash scripts/server/rollback.sh` | Back to the release before. It doesn't undo a migration |
+| `bash scripts/server/talk-back.sh` | The same, from Talk's first part to a release before it ([RELEASE-TALK-1.md](RELEASE-TALK-1.md)): rollback.sh says when it's this one |
 | `CARDS_VERSIONS=off` (copy `off`, then `set-setting.ps1 CARDS_VERSIONS`) | Migration 0480's triggers off and no card served, with no release (docs/HOSTING.md, "Cards' way back") |
 | `WHAT_IFS=quiet` or `off` (copy the word, then `set-setting.ps1 WHAT_IFS`) | Games' replays: `quiet`, what somebody asks for is made once nobody's been here for five minutes, so nobody's page is slowed; `off`, none is made. What's kept still shows, else a way to start a game. `WHAT_IFS_AHEAD=on` makes them before anybody asks, while nobody's here (off by itself) |
 | `ARRIVALS=off` (copy `off`, then `set-setting.ps1 ARRIVALS`) | No alert when somebody's here, and no list of the pages they open ([RELEASE-ARRIVALS.md](RELEASE-ARRIVALS.md)) |
 | `journalctl -u gys-app \| grep play-wall` | Why the wall's replays stopped partway (Find › The wall). They're made again with a tap, and a release starts with none |
+| `journalctl -u gys-app \| grep "the first Home"` | After a release: how many cards whoever came first still waited for ("14 s on: 0 of 35 cards to make"). `journalctl -u gys-ahead` is what the new release did before it was live |
 | `journalctl -u gys-app \| grep "cards\] warmed"` | After a release: the cards it made stale made again before anyone looked, and how long it took (`CARDS_WARM=off` turns it off) |
+| `journalctl -u gys-app \| grep "in the quiet"` | Between releases: the cards that something moved while nobody was on, made again before anybody looked ([PLAN-speed.md](PLAN-speed.md), step 11). `CARDS_QUIET=off` (copy `off`, then `set-setting.ps1 CARDS_QUIET`) turns it off |
 
 Everything in full: `ssh -i ~/.ssh/oracle-gys-app ubuntu@<server>`, then `journalctl -u gys-app` (the app) or `journalctl -u caddy`
 (every request, one JSON line). Kept 30 days, at most 1 GB.

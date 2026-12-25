@@ -103,6 +103,9 @@ export async function requireAuth(req: Request): Promise<SessionUser> {
   // client can read `approved: false` and show the pending screen; everything built on top of
   // requireAuth -- every league/admin action -- is where early access actually blocks them.
   if (!isSuperAdminUser(user) && !isApprovedUser(user)) throw new HttpError(403, "Pending approval");
+  // A tap kept on a phone says whose it is (src/new/outbox.ts): somebody else has signed in on that browser since, and it isn't theirs.
+  const as = req.headers.get("x-gys-as");
+  if (as && as !== user.id) throw new HttpError(401, "Signed in as somebody else");
   return user;
 }
 
@@ -111,12 +114,6 @@ export async function requireAuthSession(req: Request): Promise<Session> {
   const session = await requireSession(req);
   if (!isSuperAdminUser(session.user) && !isApprovedUser(session.user)) throw new HttpError(403, "Pending approval");
   return session;
-}
-
-export async function requireSuperAdmin(req: Request): Promise<SessionUser> {
-  const user = await requireAuth(req);
-  if (!isSuperAdminUser(user)) throw new HttpError(403, "Super-admin only");
-  return user;
 }
 
 // A super-admin who ALSO happens to be a real member of this league (e.g. they created it and

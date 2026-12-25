@@ -34,6 +34,7 @@ const os = require("os");
 const path = require("path");
 const { Pool } = require("pg");
 const sharp = require("sharp");
+const Ways = require("./game-ways");
 const { open, api, BASE } = require("./browser");
 const fixture = require("./new-fixture");
 const live = require("./sport-live-fixture");
@@ -161,7 +162,7 @@ async function drafted(pool, w, d, jordan) {
           const x = await api({ user: fixture.username(who), pass: fixture.PASSWORD, headers: w.headers });
           for (const id of ids) {
             const code = (await pool.query("SELECT join_code FROM leagues WHERE id = $1", [id])).rows[0].join_code;
-            const j = await x.call("POST", "/api/leagues/join", { code });
+            const j = await Ways.join(x, { code });
             if (j.status !== 200) throw new Error(`${who} didn't join: ${j.status} ${JSON.stringify(j.body).slice(0, 200)}`);
           }
           return x;
@@ -348,7 +349,7 @@ async function drafted(pool, w, d, jordan) {
       const made = await alex.call("POST", `/api/sports/start?couch=${couch}`, { game: "make", tell: false, league: L, team: world.home.id, games: [E], only: true, make: makeOf(drive) });
       if (made.status !== 200) throw new Error(`alex's call: ${made.status} ${JSON.stringify(made.body).slice(0, 200)}`);
       const code = (await pool.query("SELECT join_code FROM leagues WHERE id = $1", [made.body.leagueId])).rows[0].join_code;
-      await sam.call("POST", "/api/leagues/join", { code });
+      await Ways.join(sam, { code });
       const began = windowOpenedAt(plays, drive);
       world.replay.set(began + 90_000);
       const call = (at) => sam.call("POST", `/api/seasons/${made.body.seasonId}/answers?league=${made.body.leagueId}`, { episode: made.body.from, answers: { call: "yes" }, ...(at ? { at } : {}) });
@@ -700,7 +701,7 @@ async function drafted(pool, w, d, jordan) {
       await riley.call("POST", `/api/sports/watching?couch=${world.couchId}`, { league: L, game: E, on: true });
       const at = world.first + 60 * MIN;
       await alex.call("POST", "/api/sports/places", { game: E, league: L, place: { wall: Date.now(), moment: at, words: "Q2 6:10", mode: "synced", running: false }, clock: { mode: "synced", at, wall: Date.now(), running: false } });
-      const pages = { matchup: `/league/${L}/game/${E}`, "the Schedule": `/league/${L}/schedule`, "a team's page": `/league/${L}/schedule?team=${world.home.id}`, "the league's Games tab": `/league/${L}/games`, "Make a game": [`/league/${L}/games`, `[data-game-tile="on-now-${E}"]`], pickem: `/show/${world.seasonId}/game/${world.leagueId}`, squares: `/show/${world.seasonId}/game/${world.also[0].leagueId}`, draft: `/show/${world.also.at(-1).seasonId}/game/${world.also.at(-1).leagueId}` };
+      const pages = { matchup: `/league/${L}/game/${E}`, "the Schedule": `/league/${L}/schedule`, "a team's page": `/league/${L}/schedule?team=${world.home.id}`, "the league's Games tab": `/league/${L}/games`, "Make a game": [`/league/${L}/games`, (p) => require("./league-tab").start(p, { event: E, kind: "on-now" })], pickem: `/show/${world.seasonId}/game/${world.leagueId}`, squares: `/show/${world.seasonId}/game/${world.also[0].leagueId}`, draft: `/show/${world.also.at(-1).seasonId}/game/${world.also.at(-1).leagueId}` };
       const looks = { jordan: await phone("jordan"), alex: await phone("alex") };
       const read = async (name) => {
         const out = {};
@@ -723,7 +724,7 @@ async function drafted(pool, w, d, jordan) {
             await b.page.waitForTimeout(1800);
             await b.quiet(900, 20_000);
             if (tap) {
-              await b.page.locator(tap).first().click({ timeout: 10_000 }).catch(() => {});
+              await tap(b.page).catch(() => {});
               await b.page.waitForTimeout(1200);
               await b.quiet(900, 20_000);
             }

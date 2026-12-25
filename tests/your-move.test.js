@@ -198,3 +198,18 @@ test("a seat that can't score any more is asked for nothing (seat-done.js)", () 
   assert.equal(movesOf(due, ctx()).length, 1);
   for (const done of ["cut", "lives", "playoffs"]) assert.deepEqual(movesOf({ ...due, done }, ctx()), []);
 });
+
+test("the claims have run and somebody's still to replace: first come, first served, and due", () => {
+  const after = { stage: "processed", freeAgency: true, period: { id: "p", episode: 6, window: false, swaps: 0, due: null, until: "Wed" } };
+  const m = yourMove(game(), ctx({ waivers: waivers(after) }));
+  assert.deepEqual([m.kind, m.title, m.line, m.due], ["waivers", "Replace Carter", "First to choose gets them · until at Wed", true]);
+  assert.equal(yourMove(game(), ctx({ waivers: waivers({ ...after, free: [] }) })).due, false, "nobody free");
+  assert.equal(yourMove(game(), ctx({ waivers: waivers({ ...after, freeAgency: false }) })).due, false, "no free agency in this game");
+});
+
+test("behind, with your week locked: the next one still open says so when nothing's in it", () => {
+  const behind = (has) => game({ gameType: "pickem", revealFirst: 6, pick: pick({ open: false, pick: null, episode: 6 }), ahead: { episode: 7, locksAt: "Wed", has } });
+  const m = yourMove(behind(false), ctx());
+  assert.deepEqual([m.title, m.line, m.due, m.go], ["Make your Episode 7 pick", "Locks at Wed", true, { href: "/show/S/game/L1" }]);
+  assert.equal(movesOf(behind(true), ctx()).some((x) => x.due), false);
+});

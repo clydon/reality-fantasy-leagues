@@ -6,6 +6,7 @@
 // TVmaze's data is CC BY-SA: wherever it's shown, it's credited with a link back (Add a show's foot).
 
 import { countryWord } from "./show-asked.js";
+import { seasonWord } from "./season-name.js";
 
 export type ShowKind = "competition" | "series" | "talk" | "sport";
 
@@ -126,12 +127,43 @@ const dayOf = (now: Date) => now.toISOString().slice(0, 10);
 
 export type SeasonStatus = "upcoming" | "airing" | "completed";
 
-/** A season's status on `now`'s date: no premiere yet (or none known) is upcoming; past its end date, completed. */
-export function seasonStatus(season: TvSeason, now = new Date()): SeasonStatus {
+/** After the last episode has started: it's over, its morning after too (recaps, the results run). */
+const OVER_MS = 36 * 3600_000;
+
+/**
+ * On now, coming or finished: the one place it's decided, from a season's own dates and episodes. No premiere yet (or none known) is upcoming.
+ * Finished is past its last day, or, whatever that says, once the last episode it's known to have has aired (`lastAt`: when that one did): a
+ * season whose dates nobody closed, or that a listing still calls running after its finale, isn't on now (Survivor 51, 2026-12-23).
+ */
+export function seasonStatus(season: Pick<TvSeason, "premiereDate" | "endDate"> & { lastAt?: string | Date | null }, now = new Date()): SeasonStatus {
   const today = dayOf(now);
   if (!season.premiereDate || season.premiereDate > today) return "upcoming";
   if (season.endDate && season.endDate < today) return "completed";
+  if (season.lastAt && new Date(season.lastAt).getTime() + OVER_MS < now.getTime()) return "completed";
   return "airing";
+}
+
+/**
+ * A season's first and last day by its own episodes. The listing's own dates run from its first special to its last (2026-12-23: Bake Off 17 was
+ * "on now" till New Year's Day for its holiday specials, five weeks after its final; Drag Race 19 since a cast special five weeks before it
+ * starts). The last day moves back only once every episode the season has is listed: until then there may be more to come after the special.
+ */
+export function seasonSpan(season: TvSeason, episodes: TvEpisode[]): { premiereDate: string | null; endDate: string | null } {
+  const premiere = season.premiereDate ?? null;
+  const end = season.endDate ?? null;
+  const regular = episodes.filter((e) => Number.isInteger(e.number) && (e.number as number) > 0 && (!e.type || e.type === "regular"));
+  const days = regular
+    .map((e) => e.airdate)
+    .filter((d): d is string => !!d)
+    .sort();
+  if (!days.length) return { premiereDate: premiere, endDate: end };
+  const [first, last] = [days[0], days[days.length - 1]];
+  const special = (day: string) => !days.includes(day) && episodes.some((e) => e.airdate === day);
+  const whole = !!season.episodeOrder && days.length >= season.episodeOrder;
+  return {
+    premiereDate: premiere && premiere < first && special(premiere) ? first : premiere,
+    endDate: end && end > last && whole && special(end) ? last : end,
+  };
 }
 
 /**
@@ -159,17 +191,28 @@ export interface SeasonChoice {
   episodeCount: number | null;
   /** The season's own poster (medium), when it has one: the row's art while it's picked. */
   art: string | null;
+  /** What its network calls it, where that isn't its number (show_seasons.called: listings.ts adds it). */
+  called?: string | null;
 }
 
-/** Every season of a listed show, latest first, each with its name, status and when it aired; a number listed twice is kept once. */
-export function seasonChoices(seasons: TvSeason[], now = new Date()): SeasonChoice[] {
+/** A season's own name without its show's in front ("Survivor 51: The Open Era", "Survivor: Borneo"): beside "Season 51" the show is said already, and a
+ *  phone's picker cut it off before the part that tells one from another. Null where that was all of it. */
+function ownName(name: string | null | undefined, show: string | undefined): string | null {
+  const said = name?.trim() ?? "";
+  if (!show || !said.toLowerCase().startsWith(show.toLowerCase())) return said || null;
+  const rest = /^(?:\s*\d+)?\s*(?:[:–-]\s*(.+))?$/.exec(said.slice(show.length));
+  return rest ? (rest[1]?.trim() ?? null) : said;
+}
+
+/** Every season of a listed show (`show`: its name), latest first, each with its name, status and when it aired; a number listed twice is kept once. */
+export function seasonChoices(seasons: TvSeason[], now = new Date(), show?: string): SeasonChoice[] {
   const byNumber = new Map<number, SeasonChoice>();
   for (const s of [...seasons].sort((a, b) => a.number - b.number)) {
     if (!Number.isInteger(s.number) || byNumber.has(s.number)) continue;
     const status = seasonStatus(s, now);
     byNumber.set(s.number, {
       number: s.number,
-      name: s.name?.trim() || null,
+      name: ownName(s.name, show),
       status,
       premiere: s.premiereDate ?? null,
       episodeCount: s.episodeOrder && s.episodeOrder > 0 ? s.episodeOrder : null,
@@ -184,7 +227,7 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 /** "Season 13 · On now · 18 episodes", "Season 12 · 2024 · 18 episodes", "Season 3: Battle of the Eras · 2024", "Season 14 · Coming Jan 2027":
  *  one season as the picker's option, short enough for a phone's picker. */
 export function seasonChoiceLine(c: SeasonChoice): string {
-  const head = `Season ${c.number}${c.name ? `: ${c.name}` : ""}`;
+  const head = c.called ? seasonWord({ seasonNumber: c.number, seasonCalled: c.called }) : `Season ${c.number}${c.name ? `: ${c.name}` : ""}`;
   const m = c.premiere ? /^(\d{4})-(\d{2})/.exec(c.premiere) : null;
   const when =
     c.status === "airing"

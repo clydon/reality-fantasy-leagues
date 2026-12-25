@@ -129,7 +129,7 @@ export const CARDS_FORMAT = 38;
  *  A script or test outside a build has none: its cards are "unbuilt". */
 export const ENGINE = process.env.CARDS_ENGINE || "unbuilt";
 
-const SIX_HOURS = 6 * 3600_000;
+export const SIX_HOURS = 6 * 3600_000;
 const DAY = 24 * 3600_000;
 /** How long after its last game a sport's game is at rest (atRest). */
 const REST_AFTER = 2 * DAY;
@@ -149,6 +149,13 @@ export function atRest(clock: SeasonClock | undefined, end: number | null): numb
   const mine = (clock?.episodes ?? []).filter((e) => end === null || e.n <= end);
   return mine.length && mine.every((e) => !e.open) && (end === null || mine.some((e) => e.n === end)) ? Math.max(...mine.map((e) => e.last)) : null;
 }
+/**
+ * Whether a game of its own is being played, where one of its season's is (cardContexts' `live`): not once every game up to its end is over, so its card's
+ * kept while a later one's on. A week's picks from last week read nothing of tonight's game, and every look made them again all evening: 19 of the 20 on
+ * the user's couch, 4 to 6 s for whoever opened the NFL's Games tab. cards-ended-live.js proves they say the same with the feed and without it. A game
+ * scored by its players' stats stays as its season is: what it shows of a player isn't only its own weeks'.
+ */
+export const liveFor = (live: boolean, clock: SeasonClock | undefined, state: LeagueState) => live && (StateLogic.StatsLogic.on(state) || atRest(clock, StateLogic.endEpisode(state)) === null);
 /** How soon a card one of whose parts threw is made again (homeList): a database blip heals, and a part that throws every time costs a
  *  making every ten minutes, not one a look. */
 const PART_RETRY_MS = 10 * 60_000;
@@ -328,11 +335,14 @@ export function partsFor(screen: Screen): Set<Screen> {
   return new Set([screen, ...(READ_WITH[screen] ?? []).filter((s) => cardsFlag(SCREENS[s].flag) !== "off")]);
 }
 
-/** A game whose sheet Home's card says the move of (HomeList `sheetMove`): one that keeps answers, isn't over, and isn't at its own pace
- *  (a seat there answers the week after its own mark, and the others' marks move only their own person: read in full, as before), nor in
+/** A game whose sheet Home's card says the move of (HomeList `sheetMove`): one that keeps answers and has something left to ask, not in
  *  stages (gameQuestions walks a stage on another season at the asking account's mark there, answer-points.ts asItStands; the card's
- *  game is walked as no one, so its sheet could say another move: the review of the CPU pass, finding 4). */
-const sheetPart = (state: LeagueState) => keepsAnswers(state) && !StateLogic.gameOver(state) && !StateLogic.GhostLogic.ownPace(state) && !StateLogic.StageLogic.on(state);
+ *  game is walked as no one, so its sheet could say another move: the review of the CPU pass, finding 4). At its own pace it's said
+ *  too, over or not (it asks each seat about the week after its own mark until they've watched it, and nobody else's mark is in that: the
+ *  move is said at the seat's mark and served only there), but for a sport's week somebody's behind on live, which waits for them
+ *  (season-games.ts heldWeek): home-cards.ts sheetsKept leaves that one to be read in full. */
+const sheetPart = (state: LeagueState) =>
+  keepsAnswers(state) && !StateLogic.StageLogic.on(state) && (StateLogic.GhostLogic.ownPace(state) || !StateLogic.gameOver(state));
 
 /** Each screen's part in a card's list. */
 const PART_KEYS = ["hub", "sport", "games", "episodes"] as const;
@@ -368,6 +378,8 @@ function whyMade(missed: Want[], rows: Kept[], now: number): string {
 }
 /** As many made in one read as is worth a line. */
 const SAY_FROM = 5;
+/** Whether the first Home since the start has been said. */
+let firstSaid = false;
 
 /** These seats' kept cards, each with whether it still holds for this screen (the clock aside: `next_at`). A seat's other marks come too.
  *  A final card outlives the engine that made it for Home alone, whose list is small and read on every visit; every other screen's part
@@ -484,6 +496,11 @@ async function fromKept(pairs: Want[], screen: Screen): Promise<{ out: Map<strin
       continue;
     }
     out.set(pairKey(w.leagueId, w.seat), { mark: h.mark, list: had.list, ...(viewed ? { view: had.view ?? null } : {}), made: false });
+  }
+  // What a release cost whoever came first (BACKLOG 890): once a start, a person's own look, whether or not there was anything to make.
+  if (screen === "home" && pairs.length && !firstSaid && !backgroundNow()) {
+    firstSaid = true;
+    console.log(`[cards] the first Home after the start, ${Math.round(process.uptime())} s on: ${missed.length} of ${pairs.length} cards to make`);
   }
   if (missed.length >= SAY_FROM) console.log(`[cards] ${screen}: ${missed.length} of ${pairs.length} to make: ${whyMade(missed, rows, now)}`);
   return { out, missed };
@@ -796,13 +813,14 @@ async function makeCards(wants: Want[], o: Reading, parts: ReadonlySet<Screen>, 
     [...vs.values()].map(async (v) => {
       const state = states.get(v.id);
       if (!state) return;
+      const live = liveFor(v.live, v.of.clock, state);
       for (const w of byLeague.get(v.id) ?? []) {
         const now = Date.now();
         let made: Awaited<ReturnType<typeof homeList>>;
         try {
           await yieldToLooks();
           const sheet = o.readOnly ? false : sheetFor === "home" ? "home" : unsettled.has(v.id) ? false : "kept";
-          made = await homeList(v.id, state, w.seat, w.markOf, { ...v.of, now, parts, sheet, live: v.live, leaveLive, seasonMark, was: before.get(v.id) });
+          made = await homeList(v.id, state, w.seat, w.markOf, { ...v.of, now, parts, sheet, live, leaveLive, seasonMark, was: before.get(v.id) });
         } catch (e) {
           // A card that can't be made is left out (logged), as dueMoves leaves out a game it can't read: the others are made and kept.
           // Home then shows nothing of that game's moves, progress or results, where today's read catches what it catches (homeList
@@ -819,8 +837,8 @@ async function makeCards(wants: Want[], o: Reading, parts: ReadonlySet<Screen>, 
         });
         // Each card made, by id, seat, mark and parts alone, for a check that counts makings (CARDS_LOG_MAKINGS=1; never on production).
         if (process.env.CARDS_LOG_MAKINGS === "1") console.log(`[cards] made game=${v.id} seat=${w.seat || "-"} mark=${made.mark === ALL ? "all" : made.mark} parts=${[...parts].sort().join("+") || "home"}${backgroundNow() ? " background" : ""}`);
-        // While a sports game on its season is being played, only a card that reads nothing of it live is kept (BACKLOG 515: Home's).
-        if ((v.live && made.readsLive) || !made.kept || unsettled.has(v.id)) continue;
+        // While a game of its own is being played, only a card that reads nothing of it live is kept (BACKLOG 515: Home's).
+        if ((live && made.readsLive) || !made.kept || unsettled.has(v.id)) continue;
         keep.push({ league_id: v.id, seat: w.seat, mark: made.mark, season_id: v.season_id, league_v: v.league_v, season_v: v.season_v, next_at: made.nextAt === null ? null : new Date(made.nextAt).toISOString(), final: made.final, list: JSON.stringify(made.list), view: made.view });
       }
     })
@@ -1434,7 +1452,10 @@ export async function homeList(
   let worked: number[] = [];
   try {
     const schedule = airings ? await scheduleOf() : undefined;
-    worked = [...clockMoments(s1, o.clock), ...clockMoments(s0), ...scheduleMoments(schedule, StateLogic.endEpisode(s0) ?? (running ? null : StateLogic.lastEpisode(s0)))];
+    // The season's next game isn't one of a game's own once its own are all over (liveFor): made again at every kickoff since, whoever opened the NFL's
+    // Games tab at 8:16 waited 9 s for last week's. (At your own pace a seat moves on by the season's games, its own or not.)
+    const over = !StateLogic.StatsLogic.on(s0) && !G.ownPace(s0) && atRest(o.clock, StateLogic.endEpisode(s0)) !== null;
+    worked = [...clockMoments(s1, o.clock && over ? { ...o.clock, next: null } : o.clock), ...clockMoments(s0), ...scheduleMoments(schedule, StateLogic.endEpisode(s0) ?? (running ? null : StateLogic.lastEpisode(s0)))];
   } catch (e) {
     console.error(`[cards] moments ${leagueId}:`, e);
     caught = true;

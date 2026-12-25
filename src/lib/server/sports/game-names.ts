@@ -1,5 +1,6 @@
 import { easternDay } from "@/lib/game/tv-listings";
 import { eventLabel, type GameLabel } from "@/lib/game/show-words";
+import { namedDay } from "@/lib/sports/big-days";
 import { weekAt } from "@/lib/sports/league-now";
 import { pool } from "../db";
 import { sportsProviders } from "./index";
@@ -13,6 +14,11 @@ import { ask } from "../ask";
 // season only (sports_matchups keyed by its team: team-season.ts teamOfKey), the side that isn't the team being the opponent. A
 // league's season (a slate: "Week 11") and a matchup's (its own two teams every game) keep their own words. A schedule is public: no
 // spoiler in a name.
+
+/** A day in the East, "Sat, Dec 26" and "12/26". One formatter each: made again for every game of every season named, they were 36 of the 43 ms a couch's
+ *  matchup cost each time it was asked for, every half minute somebody had one open (2026-12-24). */
+const DATE = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric" });
+const NUMBERS = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "numeric", day: "numeric" });
 
 type Side = { id?: unknown; name?: unknown; abbreviation?: unknown; home?: unknown };
 
@@ -29,12 +35,16 @@ export async function sportsGameNames(seasonIds: string[], providers: SportsProv
   if (!seasonIds.length) return out;
   // An event with no teams (a golf tournament, a tennis major: a tour's season, lane 6 part 25) by its own name, whatever season it's
   // in ("TOUR Championship", never "Game 1"); a team's game below takes its episode's name over it.
+  // And a league's season cut by the day, a day at a time: "Christmas", "Sat, Dec 26" (it was "Day 63").
   const eventsRead = ask(
     pool,
-    `SELECT season_id, episode, name FROM season_events
+    `SELECT season_id, episode, name, NULL::timestamptz AS at, NULL AS league FROM season_events
       WHERE season_id = ANY($1::uuid[]) AND part IS NULL AND name IS NOT NULL AND btrim(name) <> ''
         AND (teams IS NULL OR jsonb_typeof(teams) <> 'array' OR jsonb_array_length(teams) = 0)
-      ORDER BY season_id, episode`,
+     UNION ALL
+     SELECT x.season_id, e.episode, NULL, min(e.starts_at), x.league FROM sports_slates x JOIN season_events e ON e.season_id = x.season_id
+      WHERE x.season_id = ANY($1::uuid[]) AND x.cadence = 'day' AND e.starts_at IS NOT NULL GROUP BY x.season_id, x.league, e.episode
+      ORDER BY 1, 2`,
     [seasonIds]
   );
   const matchupsRead = ask(
@@ -47,7 +57,12 @@ export async function sportsGameNames(seasonIds: string[], providers: SportsProv
     [seasonIds]
   );
   const [{ rows: events }, { rows }] = await Promise.all([eventsRead, matchupsRead]);
-  for (const e of events) out.set(e.season_id, { ...(out.get(e.season_id) ?? {}), [e.episode as number]: eventLabel(e.name as string) });
+  const dayLabel = (league: string, at: Date): GameLabel => {
+    const [day, date] = [namedDay(league, easternDay(at)), DATE.format(at)];
+    const said = day ?? date;
+    return { long: said, short: said, tag: day ?? date.replace(/^\w+, /, ""), col: NUMBERS.format(at) };
+  };
+  for (const e of events) out.set(e.season_id, { ...(out.get(e.season_id) ?? {}), [e.episode as number]: e.at ? dayLabel(e.league as string, new Date(e.at)) : eventLabel(e.name as string) });
   if (!rows.length) return out;
   // The providers' short names ("Bengals", "Red Sox"), from the league's team list (cached; an outage falls back to the last word).
   const nicks = new Map<string, string>();
@@ -55,20 +70,20 @@ export async function sportsGameNames(seasonIds: string[], providers: SportsProv
   // source every screen's week comes from, so a season here that starts mid-way never counts its own: "Week 3" beside the Call it's
   // "Week 12", lane 6 part 39); a league by days, or no calendar to read, by its date.
   const weeksOf = new Map<string, { label: string; from: string; to: string }[]>();
-  for (const key of new Set(rows.map((r) => `${r.provider}|${r.league}`))) {
-    const [pid, league] = key.split("|");
-    const p = providers.find((x) => x.id === pid);
-    try {
-      for (const t of (await p?.teams(league))?.teams ?? []) if (t.also[0]) nicks.set(`${league}|${t.id}`, t.also[0]);
-    } catch (e) {
-      if (!(e instanceof SportsUnavailable)) console.error("[sports] game names:", e);
-    }
-    try {
-      weeksOf.set(key, p ? ((await leagueNow(league, { providers: [p] }))?.weeks ?? []) : []);
-    } catch (e) {
-      if (!(e instanceof SportsUnavailable)) console.error("[sports] game names' calendar:", e);
-    }
-  }
+  // Every league's two at once (2026-12-23: one after another, they were four trips in a row for somebody on two leagues).
+  await Promise.all(
+    [...new Set(rows.map((r) => `${r.provider}|${r.league}`))].map(async (key) => {
+      const [pid, league] = key.split("|");
+      const p = providers.find((x) => x.id === pid);
+      const missing = (what: string) => (e: unknown) => {
+        if (!(e instanceof SportsUnavailable)) console.error(`[sports] ${what}:`, e);
+        return null;
+      };
+      const [teams, now] = await Promise.all([p ? p.teams(league).catch(missing("game names")) : null, p ? leagueNow(league, { providers: [p] }).catch(missing("game names' calendar")) : null]);
+      for (const t of teams?.teams ?? []) if (t.also[0]) nicks.set(`${league}|${t.id}`, t.also[0]);
+      weeksOf.set(key, now?.weeks ?? []);
+    })
+  );
   const bySeason = new Map<string, typeof rows>();
   for (const r of rows) bySeason.set(r.season_id, [...(bySeason.get(r.season_id) ?? []), r]);
   for (const [seasonId, eps] of bySeason) {
@@ -94,7 +109,7 @@ export async function sportsGameNames(seasonIds: string[], providers: SportsProv
       const round = playoff && typeof e.note === "string" && e.note.trim() ? e.note.replace(/\s*-\s*Game \d+$/i, "").trim() : null;
       // The league's own week (its regular season's: a playoff game says its round), else its date.
       const week = !playoff && at ? weekAt(weeks, easternDay(at))?.label : undefined;
-      const date = at ? at.toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric" }) : null;
+      const date = at ? DATE.format(at) : null;
       const when = round ?? week ?? date;
       names[e.episode as number] = {
         long: when ? `${pair}, ${when}` : pair,

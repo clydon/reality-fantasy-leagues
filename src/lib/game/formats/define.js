@@ -5,8 +5,8 @@
 //         and the events implied by exits, exile and roles). What a database row could hold, and what
 //         a model could one day propose for a show nobody has modelled yet. formatProblems() says
 //         whether it's usable.
-//   CODE  functions -- the wiki read's schema, prompt and derivedEvents, research's contradiction
-//         checks and reviewer notes. What still needs a developer.
+//   CODE  functions -- research's contradiction checks and reviewer notes, and what a recorded role
+//         makes someone. What still needs a developer.
 //
 // defineFormat puts the two back together as the one object every caller has always read (formatFor),
 // so nothing outside formats/ knows or cares which half a piece came from. The data stays reachable as
@@ -21,26 +21,28 @@ const { tagsProblem } = require('./moment-tags.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 // What each half may hold, in the order the assembled object lists them.
-const DATA_KEYS = ['id', 'name', 'exitMethods', 'terms', 'winnerExitMethod', 'endgameExitMethods', 'events', 'eventCategories', 'recap', 'hasMerge', 'hasGroups', 'roles', 'wiki', 'research', 'rules'];
+const DATA_KEYS = ['id', 'name', 'exitMethods', 'terms', 'winnerExitMethod', 'endgameExitMethods', 'events', 'eventCategories', 'recap', 'hasMerge', 'hasGroups', 'roles', 'wayBack', 'wiki', 'research', 'rules', 'told'];
 // impliedEvents and research.items are built from data.rules, so code can't supply them.
-const CODE_KEYS = ['roles', 'wiki', 'research'];
-const ORDER = ['id', 'name', 'exitMethods', 'terms', 'winnerExitMethod', 'endgameExitMethods', 'events', 'eventCategories', 'recap', 'impliedEvents', 'hasMerge', 'hasGroups', 'roles', 'wiki', 'research'];
+const CODE_KEYS = ['roles', 'research'];
+const ORDER = ['id', 'name', 'exitMethods', 'terms', 'winnerExitMethod', 'endgameExitMethods', 'events', 'eventCategories', 'recap', 'impliedEvents', 'hasMerge', 'hasGroups', 'roles', 'wayBack', 'wiki', 'research'];
+// The old wiki read's data (nothing reads it since the read retired, 2026-10-29): stored formats and rulebooks carry it, so it's still
+// checked and kept. Its code half went on 2026-12-23.
 const WIKI_DATA = ['version', 'voteSections', 'guideSections', 'contextSections', 'missingVotesNote', 'missingGuideNote', 'castNote', 'eventTypes', 'routineEliminations'];
-const WIKI_CODE = ['episodesSchema', 'episodesPrompt', 'rejectEvent', 'derivedEvents', 'roles'];
-const WIKI_ORDER = ['version', 'voteSections', 'guideSections', 'contextSections', 'missingVotesNote', 'missingGuideNote', 'castNote', 'eventTypes', 'episodesSchema', 'episodesPrompt', 'rejectEvent', 'derivedEvents', 'roles', 'routineEliminations'];
 // checks (research-review.js): conditions over the answers that report a contradiction or repair it, which a data-only
 // format's research runs (a built-in's code half has its own). groupVotes: who was at each vote one group goes to at a
 // time, which research reads to fill in a missed group move (db/episode-research.js tribalGroupProblems).
 // propChanges (cast properties, chunk 6): the questions research asks for a property's change, [{ key, answer, values? }].
 // holdings (chunk 6b): the advantage twists research asks who holds, [{ twist, name, oneIsCalled }].
-const RESEARCH_DATA = ['checklist', 'episodeFields', 'searchHint', 'claims', 'checks', 'groupVotes', 'propChanges', 'holdings'];
+// pairs: the episodes a rulebook's phases have everyone in pairs, [{ fromEpisode, untilEpisode }]: who's with whom is then a group's moves.
+const RESEARCH_DATA = ['checklist', 'episodeFields', 'searchHint', 'claims', 'checks', 'groupVotes', 'propChanges', 'holdings', 'pairs'];
 const RESEARCH_CODE = ['entryProblems', 'notes', 'sentences'];
 // Code a format MAY supply: episodeProblems(payload) checks answers against each other across the whole
 // cast (who attended Tribal against who won immunity, say), repairing what it must and reporting it.
 const RESEARCH_OPTIONAL_CODE = ['episodeProblems'];
 // `becomes` (optional): a recorded value that makes someone another role ("Recruited Traitor" -> "Traitor"),
 // read by a data-only format's roleFor (custom.js); a built-in's own roleFor says it in code.
-const ROLES_DATA = ['default', 'values', 'becomes'];
+// `told` (optional, 'finale'): nobody's role is told till the season's won (the Mole's), not as each of them leaves.
+const ROLES_DATA = ['default', 'values', 'becomes', 'told'];
 const ROLES_CODE = ['roleFor'];
 // Keys research's episode-level answer already has (db/episode-research.js researchSchemaFor).
 const EPISODE_RESERVED = ['episodeTitle', 'airDate', 'summary', 'rulesNote', 'castaways', 'betAnswers', 'merged', 'sourcesRead', 'formatState'];
@@ -66,6 +68,8 @@ function formatProblems(data) {
   }
   if (containsNonJson(data)) p.push('not plain JSON (a function, undefined or a non-finite number)');
   p.push(...unknownKeys(data, DATA_KEYS, 'format'));
+  // What the rules were before each change the show sprang (told.js toldAt), the earliest first; each was a format of its own.
+  if ('told' in data && !(Array.isArray(data.told) && data.told.length && data.told.every((t, i) => t && Number.isInteger(t.from) && t.from > 1 && (!i || t.from > data.told[i - 1].from) && t.data && typeof t.data === 'object' && !('told' in t.data)))) p.push('told: the rules before each change, by the episode it was from');
   if (!isText(data.id) || !/^[a-z][a-z0-9-]*$/.test(data.id)) p.push('id: lowercase letters, digits and dashes');
   if (!isText(data.name)) p.push('name: missing');
 
@@ -146,6 +150,12 @@ function formatProblems(data) {
     }
   }
 
+  // Where people who've left wait to come back (docs/PLAN-returns.md): its name, and the moments that say somebody's back from it, or out of it.
+  if ('wayBack' in data) {
+    p.push(...unknownKeys(data.wayBack, ['place', 'back', 'gone'], 'wayBack'));
+    if (!data.wayBack || !isText(data.wayBack.place) || !ids.has(data.wayBack.back) || !ids.has(data.wayBack.gone)) p.push('wayBack: a place, and the moments for back and for gone, in the catalog');
+  }
+
   const w = data.wiki;
   if (!w || typeof w !== 'object') p.push('wiki: missing');
   else {
@@ -212,12 +222,8 @@ function defineFormat(data, code) {
   const problems = formatProblems(data);
   if (problems.length) throw new Error(`format ${data && data.id}: ${problems.join('; ')}`);
   for (const k of Object.keys(code)) if (!CODE_KEYS.includes(k)) throw new Error(`format ${data.id}: code can't supply "${k}"`);
-  checkCode(code.wiki, WIKI_CODE, `format ${data.id} wiki`);
   checkCode(code.research, [...RESEARCH_CODE, ...RESEARCH_OPTIONAL_CODE], `format ${data.id} research`);
   checkCode(code.roles, ROLES_CODE, `format ${data.id} roles`);
-  for (const k of ['episodesSchema', 'episodesPrompt', 'rejectEvent']) {
-    if (!code.wiki || !code.wiki[k]) throw new Error(`format ${data.id}: wiki.${k} is missing`);
-  }
   for (const k of RESEARCH_CODE) if (!code.research || !code.research[k]) throw new Error(`format ${data.id}: research.${k} is missing`);
   if (!!data.roles !== !!code.roles) throw new Error(`format ${data.id}: roles needs both its data and roleFor`);
 
@@ -234,7 +240,7 @@ function defineFormat(data, code) {
     // A format with nothing implied has no impliedEvents at all, which is what state-logic checks for.
     impliedEvents: data.rules.implied.length ? impliedEventsFrom(data.rules.implied, data) : undefined,
     roles: data.roles && ordered([...ROLES_DATA, ...ROLES_CODE], data.roles, code.roles),
-    wiki: ordered(WIKI_ORDER, data.wiki, code.wiki),
+    wiki: ordered(WIKI_DATA, data.wiki),
     // propChanges and holdings (cast properties, chunks 6 and 6b) are read off the format by research, so they're kept here too.
     research: ordered(['checklistSchema', 'episodeFields', 'searchHint', 'entryProblems', 'episodeProblems', 'claims', 'items', 'notes', 'sentences', 'propChanges', 'holdings'], research, code.research),
   });
@@ -242,7 +248,7 @@ function defineFormat(data, code) {
   if (!format.impliedEvents) delete format.impliedEvents;
   Object.defineProperty(format, 'data', { value: data, enumerable: false });
   // The code half too, so a season's rule changes (season-changes.js) can rebuild this format from
-  // changed data without losing what only code supplies (a built-in's wiki read, reviewer notes).
+  // changed data without losing what only code supplies (a built-in's checks, reviewer notes).
   Object.defineProperty(format, 'code', { value: code, enumerable: false });
   return format;
 }

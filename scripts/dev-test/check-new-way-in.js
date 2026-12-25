@@ -119,7 +119,6 @@ const toastText = (page) => page.getByRole("status").last().innerText().catch(()
     await pool.query(`INSERT INTO account (id, "accountId", "providerId", "userId", password, "createdAt", "updatedAt") VALUES ($1, $2, 'credential', $2, $3, now(), now())`, [
       crypto.randomUUID(), deskId, await hashPassword(PASSWORD),
     ]);
-    await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [deskId]);
     const as = { alex: await api({ user: fixture.username("alex"), pass: PASSWORD }), desk: await api({ user: DESK, pass: PASSWORD }) };
     const code = (await as.alex.call("GET", `/api/couches/${fx.couchId}/invite`)).body.code;
     check(/^[A-Z2-9]{6}$/.test(code || ""), "alex's invite code for ZT Survivor 51", code);
@@ -133,14 +132,14 @@ const toastText = (page) => page.getByRole("status").last().innerText().catch(()
     const seasons = (await cat.json()).seasons || [];
     const ours = (id) => seasons.find((s) => s.seasonId === id);
     check(cat.status === 200 && /public/.test(cat.headers.get("cache-control") || ""), "the catalog answers signed out, cached at the edge", cat.headers.get("cache-control"));
-    check(ours(on)?.label === "ZT Way In 7" && ours(on).aired === 5 && ours(on).wall && ours(on).status === "airing", "ZT Way In 7: on now, Episode 5 aired, on the wall", JSON.stringify(ours(on)));
-    check(ours(soon)?.aired === 0 && ours(soon).wall && ours(soon).status === "upcoming", "ZT Way In 8: coming up, nothing aired", JSON.stringify(ours(soon)));
-    // Since step 10 the catalog has every show (Add a show and first run's search), first run's wall only the curated.
+    check(ours(on)?.label === "ZT Way In 7" && ours(on).aired === 5 && ours(on).shelf === "now" && ours(on).status === "airing", "ZT Way In 7: on now, Episode 5 aired, on the wall", JSON.stringify(ours(on)));
+    check(ours(soon)?.aired === 0 && ours(soon).shelf === "soon" && ours(soon).status === "upcoming", "ZT Way In 8: coming up, nothing aired", JSON.stringify(ours(soon)));
+    // Since step 10 the catalog has every show (Add a show and first run's search), first run's shelves only what's a game and either curated or in the TV listings (lib/shelf.ts).
     const own = seasons.find((s) => s.seasonId === fx.seasonId);
-    check(!!own && own.curated === false && own.wall === false, "a player's own show (the fixture's ZT Survivor) is in it, not on the wall", JSON.stringify(own));
+    check(!!own && own.curated === false && own.shelf === null, "a player's own show the TV listings don't know (the fixture's ZT Survivor) is in it, not on a shelf", JSON.stringify(own));
     const keys = new Set(seasons.flatMap((s) => Object.keys(s)));
     check(
-      [...keys].every((k) => ["seasonId", "show", "label", "season", "artUrl", "artPosition", "status", "premiere", "aired", "airsOn", "wall", "ready", "curated", "tvmazeId", "network", "country"].includes(k)),
+      [...keys].every((k) => ["seasonId", "show", "label", "season", "seasonNumber", "seasonCalled", "artUrl", "artPosition", "status", "premiere", "aired", "airsOn", "shelf", "ready", "curated", "tvmazeId", "network", "country"].includes(k)),
       "nothing about any episode in it",
       [...keys].join()
     );
@@ -163,7 +162,6 @@ const toastText = (page) => page.getByRole("status").last().innerText().catch(()
     const fOn = follows.find((f) => f.season_id === on);
     const fSoon = follows.find((f) => f.season_id === soon);
     check(fOn?.seen_through === 3 && fOn.following && !fOn.private && fSoon?.following && fSoon.seen_through === 2, "followed openly, with where it is in each", JSON.stringify(follows));
-    check((await pool.query(`SELECT ui FROM user_settings WHERE user_id = $1`, [(await userOf(ann)).id])).rows[0]?.ui === "new", "and the new design is the one it opens on");
     check((await A.call("POST", "/api/couches", { name: "ZT Way" })).status === 403, "while it waits, starting a couch is refused");
     const j1 = await A.call("POST", "/api/couches/join", { code });
     check(j1.status === 403 && /Pending/.test(j1.body.error || ""), "approve: joining with an invite is refused too", JSON.stringify(j1));
@@ -243,14 +241,14 @@ const toastText = (page) => page.getByRole("status").last().innerText().catch(()
     p = F.page;
     await p.goto(`${BASE}/start/1`);
     await p.locator("[data-show-wall] [data-pick='ZT Way In 7']").waitFor();
-    check((await p.locator("[data-show-wall] [data-pick]").count()) === seasons.filter((s) => s.wall).length, "the wall: every season on now or coming up");
+    check((await p.locator("[data-show-wall] [data-pick]").count()) === seasons.filter((s) => s.shelf).length, "the wall: every season on now, starting soon or just over");
     check(await p.locator("[data-next]").isDisabled(), "nothing picked: Pick at least one");
     await p.locator("[data-show-wall] [data-pick='ZT Way In 7']").click();
     await shot(p, "03-start-1");
     await p.locator("[data-search-shows]").click();
     await dialog(p).locator("[data-search-input]").fill("way in");
-    await dialog(p).locator("[data-hit='ZT Way In 8']").waitFor();
-    check((await dialog(p).locator("[data-hit]").count()) === 2, "search finds both ZT Way In seasons");
+    await dialog(p).locator("[data-hit-season='ZT Way In 7']").waitFor();
+    check((await dialog(p).locator("[data-hit]").count()) === 1 && /or type another season’s number/.test(await dialog(p).locator("[data-hit]").first().innerText()), "search finds the show once, on the season that's on, and says how to get another");
     await dialog(p).locator("[data-search-input]").fill("Not A Real Show Zz");
     await dialog(p).locator("[data-add-new]").waitFor();
     check((await dialog(p).locator("[data-hit]").count()) === 0, "no match, here or in the listings: Add it as a new show (step 10)");

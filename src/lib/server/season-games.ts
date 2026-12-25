@@ -4,6 +4,8 @@ import * as Spec from "@/lib/game/game-spec/index.js";
 import { asItStands, finaleEpisode, keepsAnswers, leagueAnswers, storedAnswers, type AnswerRow } from "./answer-points";
 import { sheetOf } from "./answers";
 import { gameView, weekProgress, type GameRefIn, type GameView, type UserOf, type WeekProgress } from "@/lib/game/game-view";
+import { glanceOf, num, recordWords, type GlanceM } from "@/lib/game/glance";
+import { amountOf, glanceEnd } from "@/lib/game/modules";
 import type { LeagueState } from "@/lib/game/types";
 import type { SessionUser } from "./auth-helpers";
 import { leagueBingo } from "./bingo";
@@ -19,6 +21,7 @@ import { paceMarks, type MarkMemo } from "./own-pace-seats";
 import type { ReadOnly } from "./read-only";
 import { heldWeek } from "./sport-pace";
 import { momentsIn } from "./sports/places";
+import { scoreOpen } from "./sports/score-switch";
 import { games, type Game } from "./show-space";
 import { kindOf } from "@/lib/game/spans";
 import { defaultNewMoments } from "@db/rulebooks.js";
@@ -154,7 +157,7 @@ function liveFor(state: LeagueState, seat: Seat, seen: number): boolean {
  * Lane 6 part 16's find (BACKLOG 590): a Squares game pays as its game goes (a quarter's end, the half), but a player hiding sports
  * scores reads it at their mark, with no game being played counted (liveFor), so the one who taps Show on its game (sports_shown, the
  * shield's Show the score: the only one a pay is told to, game-pushes.ts tellSquares) read no live score and no pay, on the page or in
- * the push. Its one game shown (every game of its episode, and there's one), it reads as everything: a Squares game rests on that
+ * the push. Its one game theirs to see (score-switch.ts scoreOpen) (every game of its episode, and there's one), it reads as everything: a Squares game rests on that
  * game alone. Not at its own pace (a seat's mark there is its game's), nor a late joiner's seat. One query, only for such a game.
  */
 async function shownSquares(userId: string, seasonId: string, state: LeagueState, seat: Seat, seen: number): Promise<boolean> {
@@ -163,7 +166,7 @@ async function shownSquares(userId: string, seasonId: string, state: LeagueState
   if (ep === null) return false;
   const { rows } = await pool.query(
     `SELECT count(*)::int AS games,
-            count(*) FILTER (WHERE EXISTS (SELECT 1 FROM sports_shown s WHERE s.user_id = $1 AND s.event_id = e.event_id))::int AS shown
+            count(*) FILTER (WHERE ${scoreOpen("$1", "e.league", "e.event_id")})::int AS shown
        FROM season_events e WHERE e.season_id = $2 AND e.episode = $3`,
     [userId, seasonId, ep]
   );
@@ -182,7 +185,7 @@ export interface Moment {
  * at what mark (null: everything); undefined when not. Its games being played are cut at the moment (live-lines.ts `at`), so nothing
  * past where you are is read: a categories week so far at your moment (lane 6 part 43). Someone the season shows everything to reads
  * as ever (their mark none). Someone hiding sports scores, only when that game's week is the one after their mark (every week before
- * it seen) and every other game of it begun is one they've shown: then at that week. Never at its own pace or for a late joiner (their
+ * it seen) and every other game of it begun is theirs to see (score-switch.ts scoreOpen): then at that week. Never at its own pace or for a late joiner (their
  * mark is their game's), nor for a game of a week ahead.
  */
 async function momentMark(userId: string, seasonId: string, state: LeagueState, seat: Seat, seen: number, m: Moment): Promise<number | null | undefined> {
@@ -193,7 +196,7 @@ async function momentMark(userId: string, seasonId: string, state: LeagueState, 
   const { rows } = await pool.query(
     `SELECT e.episode,
             count(o.event_id) FILTER (WHERE o.event_id <> $3 AND o.starts_at IS NOT NULL AND o.starts_at <= now()
-                                        AND NOT EXISTS (SELECT 1 FROM sports_shown s WHERE s.user_id = $1 AND s.event_id = o.event_id))::int AS unseen
+                                        AND NOT ${scoreOpen("$1", "o.league", "o.event_id")})::int AS unseen
        FROM season_events e
        LEFT JOIN season_events o ON o.season_id = e.season_id AND o.episode = e.episode
       WHERE e.season_id = $2 AND e.event_id = $3
@@ -310,7 +313,7 @@ export async function gamesHere(
   const listed = await listHere(user, seasonId, couchId, only);
   // E2: a game over as far as you've seen, left out before it's read in full (its state says so: overByMark). B3: only a game with an
   // end of its own (a span: a night's game, Episodes 4 to 6), never a season-long game or a stage: those are few, and Tonight's own-pace
-  // plate (See how you finished), a game's stages and Run it back on the next season read them once they're over.
+  // plate (See how you finished), a game's stages and Play it again on the next season read them once they're over.
   const stages = new Set(listed.list.filter((g) => g.stageOf).map((g) => g.leagueId));
   const skip = (state: LeagueState, mark: number | null, id: string) => o.over === "skip" && !stages.has(id) && StateLogic.endEpisode(state) !== null && overByMark(state, mark) === true;
   const unread: string[] = [];
@@ -548,8 +551,42 @@ export interface ArchivedGame {
   /** Everyone level at the end (nobody won outright), and whether nobody scored at all (Round 3: "Nobody scored", never a win). */
   level: boolean;
   nobody: boolean;
+  /** How it was won, where something says more than the winner's name (modules.ts glanceHow: "won by 6 points", "reached 50 first",
+   *  "won · last one standing"), and a game won or lost together said whole ("The couch won with 1 life left"). Null: nothing does. */
+  wonBy: string | null;
+  wonTogether: string | null;
+  /** What you ended on in the game's own measure ("41 points", "6 in a row"), where it has one. */
+  yourEnd: string | null;
   /** Your place and total, or null when you didn't play it (read-only). */
   you: { rank: string; place: number; total: number } | null;
+}
+
+/** What somebody ended on, in the measure the game is won by. */
+function endOf(gl: GlanceM, bank: boolean): string | null {
+  const me = gl.you;
+  const v = gl.design.value;
+  if (!me) return null;
+  if (v === "streak") return `${num(me.value)} in a row`;
+  if (v === "weeks") return `${num(me.value)} ${me.value === 1 ? "episode" : "episodes"} won`;
+  if (v === "record") return me.record ? recordWords(me.record) : null;
+  return amountOf(me.value, bank ? "bank" : v === "lines" || v === "calls" || v === "worth" ? v : "points");
+}
+
+/** How a finished game was won and, one won together, the whole line: from its view, or as its card kept them. A game whose words can't
+ *  be made is still a finished game, only without them. */
+function howWon(g: GameView): Pick<ArchivedGame, "wonBy" | "wonTogether" | "yourEnd"> {
+  const kept = g as GameView & Partial<Pick<ArchivedGame, "wonBy" | "wonTogether" | "yourEnd">>;
+  if (kept.wonBy !== undefined) return { wonBy: kept.wonBy, wonTogether: kept.wonTogether ?? null, yourEnd: kept.yourEnd ?? null };
+  if (!g.over || !g.page) return { wonBy: null, wonTogether: null, yourEnd: null };
+  try {
+    const gl = glanceOf(g);
+    const { how, together: wonTogether } = glanceEnd(gl, g);
+    // In the order its card's come back in, so the archive reads the same byte for byte either way (cards-misses.js).
+    return { wonBy: how, wonTogether, yourEnd: endOf(gl, g.page.facts.bank != null) };
+  } catch (e) {
+    console.error(`[season-games] how league ${g.leagueId} was won:`, e);
+    return { wonBy: null, wonTogether: null, yourEnd: null };
+  }
 }
 
 /** A finished game kept small (the archive's row, the reveal's night beat): from its view at your mark. */
@@ -568,6 +605,7 @@ export function archivedOf(g: GameView, ended: number): ArchivedGame {
     winners: top.map((r) => ({ name: r.name, you: r.you, id: r.userId ?? r.playerId, bot: !!r.bot })),
     level: g.table.length > 1 && top.length === g.table.length,
     nobody: g.table.every((r) => r.total === 0 && !r.record?.wins),
+    ...howWon(g),
     you: mine ? { rank: mine.rank, place: mine.place, total: mine.total } : null,
   };
 }
@@ -823,10 +861,10 @@ async function readViewWithCalls(user: SessionUser, seasonId: string, h: GameHer
   }
   // A game that starts when a phase does (step A3 of docs/PLAN-start-a-game-gpt.md): the phase by name, from its rulebook.
   const phase = StateLogic.startPhase(h.state);
-  if (phase) view.phase = (await leaguePhases(pool, h.game.leagueId, seasonId)).find((p) => p.id === phase)?.name ?? phase;
+  if (phase) view.phase = (await leaguePhases(pool, h.game.leagueId, seasonId, undefined, h.mark ?? Infinity)).find((p) => p.id === phase)?.name ?? "a later part of the season";
   // The number that leads a pick or a lineup (docs/PLAN-player-stats.md 1.3): from the spec and the game's rulebook, the server's choice.
   if (!h.readOnly && ((view.pick && view.pick.open) || view.lineup))
-    view.lead = await moveLead(h.game.leagueId, h.state, view.name).catch(() => {
+    view.lead = await moveLead(h.game.leagueId, h.state, view.name, h.mark ?? Infinity).catch(() => {
       caught?.();
       return null;
     });
@@ -902,6 +940,10 @@ export interface SeenView {
   ended: number;
   table: { place: number; rank: string; total: number; you: boolean; name: string; userId: string | null; playerId: string; bot: boolean; wins: number }[];
   you: { rank: string; place: number; total: number } | null;
+  /** How it was won (archivedOf's), once it's over. */
+  wonBy: string | null;
+  wonTogether: string | null;
+  yourEnd: string | null;
 }
 
 /** Why a game is read today's way on the Games tab and the archive, from its state (GamesPart `today`); null: it's carded. */
@@ -985,6 +1027,7 @@ export async function gamesCard(
     ended: endedOf(walked.state),
     table: view.table.map((r) => ({ place: r.place, rank: r.rank, total: r.total, you: r.you, name: r.name, userId: r.userId ?? null, playerId: r.playerId, bot: !!r.bot, wins: r.record?.wins ?? 0 })),
     you: view.you ? { rank: view.you.rank, place: view.you.place, total: view.you.total } : null,
+    ...howWon(view),
   };
   const rest = Object.fromEntries(Object.entries(view).filter(([k]) => !REF_KEYS.has(k)));
   return { part: { today: null, made, ...stored, seen, waits }, view: JSON.stringify(rest), caught };
@@ -1022,7 +1065,7 @@ export async function wantsHere(user: SessionUser, seasonId: string, list: Game[
     ids.length
       ? pool.query("SELECT league_id, player_id, results_seen_through FROM league_memberships WHERE league_id = ANY($1::uuid[]) AND user_id = $2 ORDER BY seat_slot, created_at", [ids, user.id])
       : { rows: [] },
-    seasonSchedules([seasonId]).then((schedules) => seasonMarks(user.id, [seasonId], schedules, { readOnly: via.readOnly })),
+    seasonMarks(user.id, [seasonId], seasonSchedules([seasonId]), { readOnly: via.readOnly }),
   ]);
   const seat = new Map<string, Seat>();
   for (const r of seated.rows) if (r.player_id) seat.set(r.league_id, { playerId: r.player_id, marked: r.results_seen_through });
@@ -1086,8 +1129,8 @@ async function cardsHere(user: SessionUser, seasonId: string, list: Game[], via:
 
 /**
  * The Games tab through cards (seasonGames' answer, `running` as it asks): your games on the season, each served from its card's view
- * with the listing's fields put back, or read today's way (seasonGames with `only` set to them): those at their own pace first (the
- * listing readies a sport's such game before it reads your mark), then the others the cards say. The running read's choice made as
+ * with the listing's fields put back, or read today's way (seasonGames with `only` set to them): those at their own pace (a sport's
+ * first: the listing readies it before it reads your mark), then the others the cards say. The running read's choice made as
  * gamesHere's and seasonGames' are, from the card: a finished game with a span of its own left out by its stored state (a stage never),
  * then by its view (`over`, `to`).
  */
@@ -1099,9 +1142,12 @@ export async function seasonGamesViaCards(
   via: GamesVia
 ): Promise<{ seenThrough: number | null; games: GameView[] }> {
   const { list, paced } = await listedOnly(user, seasonId, couchId, o.only);
-  const first = paced.size ? await seasonViews(user, seasonId, couchId, null, { running: o.running, only: paced }) : null;
+  const own = paced.size ? seasonViews(user, seasonId, couchId, null, { running: o.running, only: paced }) : null;
+  own?.catch(() => {}); // awaited below
+  // A sport's first: its listing moves its seats on before your mark is read. A show's beside the cards.
+  if (list.some((g) => paced.has(g.leagueId) && g.on)) await own;
   const rest = list.filter((g) => !paced.has(g.leagueId));
-  const { seat, seen, carded } = await cardsHere(user, seasonId, rest, via, o.only ? "page" : "games");
+  const [first, { seat, seen, carded }] = await Promise.all([own, cardsHere(user, seasonId, rest, via, o.only ? "page" : "games")]);
   const todays = new Set(rest.filter((g) => seat.has(g.leagueId) && !carded.has(g.leagueId)).map((g) => g.leagueId));
   const then = todays.size ? await seasonViews(user, seasonId, couchId, null, { running: o.running, only: todays }) : null;
   const pairs = [...(first?.out ?? []), ...(then?.out ?? [])];
@@ -1185,6 +1231,9 @@ export async function seasonArchiveViaCards(user: SessionUser, seasonId: string,
       over: c.part.seen.over,
       table: c.part.seen.table.map(({ wins, ...r }) => ({ ...r, record: { wins } })),
       you: c.part.seen.you,
+      wonBy: c.part.seen.wonBy ?? null,
+      wonTogether: c.part.seen.wonTogether ?? null,
+      yourEnd: c.part.seen.yourEnd ?? null,
     }) as unknown as GameView;
   return archiveFrom(
     {

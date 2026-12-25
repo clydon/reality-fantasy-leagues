@@ -2,8 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Check, ChevronDown, Plus } from "lucide-react";
+import { findShows, type Found } from "@/lib/find-shows";
 import { nameKey, sameShow } from "@/lib/game/listing";
+import { startsLine } from "@/lib/shelf";
 import { useListingSearch, type CatalogSeason, type ListingHit } from "../data";
+import { Face } from "../hub/channels/parts";
 import { ShowArt } from "../ui/show-bar";
 
 // Searching for a show (docs/PLAN-new-design.md step 10 part 1; the mock's refine.js addShowSheet): what's here (every
@@ -12,7 +15,8 @@ import { ShowArt } from "../ui/show-bar";
 // run's search (welcome/first-run.tsx) picks it.
 
 export type SearchRow =
-  | { kind: "season"; key: string; season: CatalogSeason; title: string; sub: string; art: string | null; position: string; state: RowState }
+  // One row a show, with the season most people mean (or the one typed). `more`: it has others to pick from; `ids`: every season of it that's here.
+  | { kind: "season"; key: string; season: CatalogSeason; more: boolean; ids: string[]; title: string; sub: string; art: string | null; position: string; state: RowState }
   | { kind: "listing"; key: string; hit: ListingHit; title: string; sub: string; art: string | null; position: string; state: RowState };
 
 /** On your list, set up as a game, the latest season of a show that's here, or not a game yet. */
@@ -22,34 +26,50 @@ const DAYS: Record<string, string> = { Mon: "Mondays", Tue: "Tuesdays", Wed: "We
 
 const country = (code: string | null) => (code && code !== "US" ? (code === "GB" ? "UK" : code) : null);
 
-/** "Season 51 · Wednesdays", "Season 9 · Coming up", "Season 1 · Finished · ZT Two · UK" (a listing's network told apart). */
+/** Under a season's own name: what it's called where the name has only its number ("Cutthroat"), when it's on, and where ("Finished · ZT Two · UK": a
+ *  listing's network told apart). */
 export function seasonLine(s: CatalogSeason) {
-  const when = s.status === "airing" ? (s.airsOn ? (DAYS[s.airsOn] ?? "On now") : "On now") : s.status === "upcoming" ? "Coming up" : "Finished";
-  return [s.season, when, s.network, country(s.country)].filter(Boolean).join(" · ");
+  const called = /^Season \d+$/.test(s.season) || s.label.includes(s.season) ? null : s.season;
+  return [called, whenLine(s), s.network, country(s.country)].filter(Boolean).join(" · ");
 }
+/** When it's on: all a card says under a name that has the season in it. */
+export const whenLine = (s: CatalogSeason) =>
+  s.status === "airing" ? (s.airsOn ? (DAYS[s.airsOn] ?? "On now") : "On now") : s.status === "upcoming" ? startsLine(s.premiere) : "Finished";
 
 /** "2019 · Peacock", "2015 · ITV2 · UK": enough to tell shows with one name apart. */
 export function listingLine(h: ListingHit) {
   return [h.year, h.network, country(h.country), h.running ? null : "ended"].filter(Boolean).join(" · ");
 }
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** A show's row when it has more seasons than one: which is chosen for you, and that any can be picked. "Season 51 on now · pick any season". */
+export function seasonsLine(f: Found<CatalogSeason>, mine: Set<string>, watching: string[]) {
+  const s = f.season;
+  if (mine.has(s.seasonId)) return `${s.season} is on your list · pick another`;
+  if (watching.length) return `${watchedBy(watching)} ${s.season}`;
+  const day = s.premiere ? `${MONTHS[Number(s.premiere.slice(5, 7)) - 1]} ${Number(s.premiere.slice(8, 10))}` : null;
+  return `${s.season} ${s.status === "airing" ? "on now" : s.status === "completed" ? "finished" : day ? `starts ${day}` : "coming up"} · pick any season`;
+}
+/** "Theo and Ann watch", "Theo watches". */
+const watchedBy = (who: string[]) => `${who.slice(0, 2).join(" and ")}${who.length > 2 ? ` and ${who.length - 2} more` : ""} ${who.length === 1 ? "watches" : "watch"}`;
+
 /** A season here of a show an admin named before the listings came in, matched by name (and country). */
 const namedAs = (s: CatalogSeason, hit: ListingHit) => s.tvmazeId == null && sameShow(s.show, hit);
 
 /**
- * Does a season here stand for this listing (so it isn't shown twice)? A season of the same show (made from or linked to this
- * listing, or matched by name) does when it's on now or coming up, or the show has ended; otherwise the listing is offered
- * too, as its latest season (adding it links the show and follows that). So a newer season than any here can be added: The
- * Challenge's 42 once only 37 was here (the user, 2026-11-01).
+ * Does a show here stand for this listing (so it isn't shown twice)? One linked to it does, where every season it has can be picked from its row
+ * (`picks`). Else one of its seasons does when it's on now or coming up, or the show has ended; otherwise the listing is offered too, as its latest
+ * season. So a newer season than any here can always be added: The Challenge's 42 once only 37 was here (the user, 2026-11-01).
  */
-function covered(hit: ListingHit, catalog: CatalogSeason[]) {
-  return catalog.some((s) => (s.tvmazeId === hit.tvmazeId || namedAs(s, hit)) && (s.status !== "completed" || !hit.running));
+function covered(hit: ListingHit, catalog: CatalogSeason[], picks: boolean) {
+  return catalog.some((s) => (picks && s.tvmazeId === hit.tvmazeId) || ((s.tvmazeId === hit.tvmazeId || namedAs(s, hit)) && (s.status !== "completed" || !hit.running)));
 }
 
 /** A listing whose show is here already (linked to it, or by name): adding it follows that show's latest season. */
 const known = (hit: ListingHit, catalog: CatalogSeason[]) => catalog.some((s) => s.tvmazeId === hit.tvmazeId || namedAs(s, hit));
 
-export function useShowSearch(q: string, catalog: CatalogSeason[], mine: Set<string>, watchers?: (seasonId: string) => string[]) {
+/** `picks`: a tap asks which season (Add a show); without, it takes the row's (first run), so the row says which that is. */
+export function useShowSearch(q: string, catalog: CatalogSeason[], mine: Set<string>, watchers?: (seasonId: string) => string[], picks = false) {
   const t = q.trim().toLowerCase();
   // The listings are asked once typing pauses (each answer sits in the edge cache, so a repeat costs nothing).
   const [asked, setAsked] = useState(q);
@@ -60,69 +80,81 @@ export function useShowSearch(q: string, catalog: CatalogSeason[], mine: Set<str
   const listings = useListingSearch(asked);
   return useMemo(() => {
     if (!t) return { rows: [] as SearchRow[], exact: false, loading: false, unavailable: false };
-    const seasons = catalog.filter((s) => `${s.show} ${s.label}`.toLowerCase().includes(t)).slice(0, 8);
-    const rows: SearchRow[] = seasons.map((s) => {
+    const found = findShows(catalog, t);
+    const rows: SearchRow[] = found.map((f) => {
+      const s = f.season;
       const who = watchers?.(s.seasonId) ?? [];
+      const whole = picks && f.more && !f.named;
+      // Two shows of one name are told apart by where they're on.
+      const twin = found.some((o) => o !== f && !o.named && o.season.show === s.show);
+      const where = [s.network, country(s.country)];
       return {
         kind: "season",
         key: s.seasonId,
         season: s,
-        title: s.label,
-        sub:
-          who.length && !mine.has(s.seasonId)
-            ? [`${who.slice(0, 2).join(" and ")}${who.length > 2 ? ` and ${who.length - 2} more` : ""} ${who.length === 1 ? "watches" : "watch"}`, s.network, country(s.country)].filter(Boolean).join(" · ")
-            : seasonLine(s),
+        more: f.more,
+        ids: f.all.map((x) => x.seasonId),
+        // A show with one season has nothing to say about seasons.
+        title: whole || !f.more ? s.show : s.label,
+        sub: whole
+          ? [seasonsLine(f, mine, who), ...(twin ? where : [])].filter(Boolean).join(" · ")
+          : who.length && !mine.has(s.seasonId)
+            ? [watchedBy(who), ...where].filter(Boolean).join(" · ")
+            : // First run takes the row's season as it is, so the row says how to get another.
+              !picks && f.more && !f.named
+              ? `${whenLine(s)} · or type another season’s number`
+              : seasonLine(s),
         art: s.artUrl,
         position: s.artPosition,
-        state: mine.has(s.seasonId) ? "yours" : s.ready ? "ready" : "new",
+        // On your list with nothing else to add; a show with other seasons still has those.
+        state: mine.has(s.seasonId) && !whole ? "yours" : s.ready ? "ready" : "new",
       };
     });
     for (const h of listings.data?.hits ?? []) {
-      if (covered(h, catalog)) continue;
+      if (covered(h, catalog, picks)) continue;
       rows.push({ kind: "listing", key: `tv:${h.tvmazeId}`, hit: h, title: h.name, sub: listingLine(h), art: h.thumb, position: "center", state: known(h, catalog) ? "season" : "new" });
     }
     const key = nameKey(q);
-    const exact = rows.some((r) => nameKey(r.kind === "season" ? r.season.show : r.hit.name) === key);
+    const exact = rows.some((r) => (r.kind === "season" ? [r.season.show, r.season.label] : [r.hit.name]).some((n) => nameKey(n) === key));
     return { rows, exact, loading: (asked !== q || listings.isFetching) && t.length >= 2, unavailable: !!listings.data?.unavailable };
-  }, [t, q, asked, catalog, mine, watchers, listings.data, listings.isFetching]);
+  }, [t, q, asked, catalog, mine, watchers, picks, listings.data, listings.isFetching]);
 }
 
-const PILL: Record<RowState, [string, string]> = {
-  yours: ["On your list", "bg-good/15 text-(--nd-good)"],
-  ready: ["Ready", "outline-1 -outline-offset-1 outline-input"],
-  season: ["Latest season", "outline-1 -outline-offset-1 outline-dashed outline-input"],
-  new: ["Not a game yet", "outline-1 -outline-offset-1 outline-dashed outline-input text-muted-foreground"],
-};
-
-export function StatePill({ state }: { state: RowState }) {
-  const [text, cls] = PILL[state];
-  return <span className={`type-kicker flex-none whitespace-nowrap rounded-[2px] px-[7px] py-[3px] ${cls}`}>{text}</span>;
+/** What a row's tap does, at its end: Add, or that there's nothing left to. (Where it stands as a game, "Ready" or "Not a game yet", was the
+ *  desk's word for it: whoever's adding a show to watch has no use for it.) */
+export function RowEnd({ state }: { state: RowState }) {
+  return state === "yours" ? (
+    <span data-row-end="yours" className="flex-none text-detail text-muted-foreground">On your list</span>
+  ) : (
+    <span data-row-end="add" className="grid h-9 flex-none place-items-center rounded-full bg-foreground/10 px-4 text-body-small font-bold">Add</span>
+  );
 }
 
 /** The rows, each a tap: its art, name, one line, and where it stands (or `picked` instead, in first run). `ringed`: the row the
- *  first-time tour's practice asks for (its key), ringed. */
-export function SearchRows({ rows, onPick, picked, ringed, quietNew }: { rows: SearchRow[]; onPick: (r: SearchRow) => void; picked?: Set<string>; ringed?: string; quietNew?: boolean }) {
+ *  first-time tour's practice asks for (its key, or any season of its show's), ringed. */
+export function SearchRows({ rows, onPick, picked, ringed }: { rows: SearchRow[]; onPick: (r: SearchRow) => void; picked?: Set<string>; ringed?: string }) {
   return (
     <div className="mt-1" data-search-results>
-      {rows.map((r) => (
+      {rows.map((r) => ({ r, ring: !!ringed && (r.key === ringed || (r.kind === "season" && r.ids.includes(ringed))) })).map(({ r, ring }) => (
         <button
           key={r.key}
           type="button"
           data-hit={r.title}
           data-hit-kind={r.kind}
-          data-practice-pick={r.key === ringed || undefined}
+          data-hit-season={r.kind === "season" ? r.season.label : undefined}
+          data-practice-pick={ring || undefined}
           onClick={() => onPick(r)}
-          className={`nd-press flex min-h-16 w-full items-center gap-3 border-b border-border text-left ${r.key === ringed ? "relative z-[1] rounded-[3px] px-2 outline-2 outline-offset-2 outline-foreground" : ""}`}
+          className={`nd-press flex min-h-[76px] w-full items-center gap-3.5 border-b border-border py-2 text-left ${ring ? "relative z-[1] rounded-[3px] px-2 outline-2 outline-offset-2 outline-foreground" : ""}`}
         >
-          <ShowArt seasonId={`search-${r.key}`} artUrl={r.art} name={r.title[0]} position={r.position} className="size-12 flex-none rounded-[3px] text-[22px]" />
+          <ShowArt seasonId={`search-${r.key}`} artUrl={r.art} name={r.title[0]} position={r.position} className="h-[60px] w-10 flex-none rounded-[3px] text-num" />
           <span className="min-w-0 flex-1">
-            <b className="block truncate text-body">{r.title}</b>
-            <small className="block truncate text-[12px] text-muted-foreground">{r.sub}</small>
+            <b className="line-clamp-2 text-row font-bold leading-tight">{r.title}</b>
+            <small className="mt-0.5 block truncate text-detail text-muted-foreground">{r.sub}</small>
           </span>
           {picked ? (
             picked.has(r.key) && <span className="type-kicker flex-none rounded-[2px] bg-chyron px-[7px] py-[3px] text-chyron-foreground">Picked</span>
           ) : (
-            !(quietNew && r.state === "new") && <StatePill state={r.state} />
+            <RowEnd state={r.state} />
           )}
         </button>
       ))}
@@ -137,9 +169,9 @@ export function AddNewBlock({ q, any, onPick }: { q: string; any: boolean; onPic
       type="button"
       data-add-new={q.trim()}
       onClick={onPick}
-      className="nd-press mt-3 flex min-h-16 w-full items-center gap-3 rounded-[4px] p-3 text-left outline-1 -outline-offset-1 outline-dashed outline-input"
+      className="nd-press mt-3 flex min-h-16 w-full items-center gap-3 rounded-[4px] bg-secondary p-3 text-left"
     >
-      <span className="grid size-10 flex-none place-items-center rounded-[3px] bg-secondary">
+      <span className="grid size-10 flex-none place-items-center rounded-full bg-foreground/10">
         <Plus className="size-5" aria-hidden />
       </span>
       <span className="min-w-0 flex-1">
@@ -163,7 +195,7 @@ export function SearchNote({ loading, unavailable }: { loading: boolean; unavail
 /** TVmaze's data is CC BY-SA: credited, with a link back, wherever it's shown. */
 export function ListingsCredit() {
   return (
-    <p className="mt-4 text-center text-[12px] text-muted-foreground">
+    <p className="mt-4 text-center text-detail text-muted-foreground">
       TV listings from{" "}
       <a href="https://www.tvmaze.com" target="_blank" rel="noreferrer" className="font-semibold underline underline-offset-2">
         TVmaze
@@ -172,29 +204,30 @@ export function ListingsCredit() {
   );
 }
 
-/** A suggestion card (the mock's art grid): art, name, one line, a + or a tick. */
-export function SuggestionCard({ title, sub, art, position, on, onClick }: { title: string; sub: string; art: string | null; position: string; on: boolean; onClick: () => void }) {
+/** A show to add before anything's typed: its poster, whole, with who here is on it standing on it, and Add under it, never on it, as on Home's week
+ *  (hub/channels/below.tsx). Its name was written over the picture's own before. */
+export function SuggestionCard({ title, sub, art, position, who = [], on, onClick }: { title: string; sub: string; art: string | null; position: string; who?: { id: string; name: string }[]; on: boolean; onClick: () => void }) {
   return (
-    <button
-      type="button"
-      data-suggest={title}
-      aria-pressed={on}
-      onClick={onClick}
-      className={`relative isolate flex aspect-[4/3] flex-col justify-end overflow-hidden rounded-[4px] p-2.5 text-left text-white ${on ? "shadow-[0_0_0_3px_var(--chyron-line)]" : ""}`}
-    >
-      <ShowArt seasonId={`suggest-${title}`} artUrl={art} name={title} position={position} className="absolute inset-0 -z-[2] size-full" />
-      <span aria-hidden className="absolute inset-0 -z-[1] bg-[linear-gradient(180deg,transparent_30%,rgba(10,8,14,.92))]" />
-      <span aria-hidden className={`absolute right-2 top-2 grid size-[30px] place-items-center rounded-full ${on ? "bg-chyron text-chyron-foreground" : "bg-[rgba(10,8,14,.6)]"}`}>
-        {on ? <Check className="size-4" strokeWidth={3} /> : <Plus className="size-4" />}
+    <button type="button" data-suggest={title} aria-label={[on ? title : `Add ${title}`, on ? "on your list" : sub].join(", ")} onClick={onClick} className="nd-press flex min-w-0 flex-col text-left">
+      <span className="relative block">
+        <ShowArt seasonId={`suggest-${title}`} artUrl={art} name={title} position={position} className="aspect-[2/3] w-full rounded-t-[4px] text-row" />
+        {who.length > 0 && (
+          <span aria-hidden className="absolute bottom-[38px] left-1.5 flex">
+            {who.slice(0, 2).map((p, i) => (
+              <Face key={p.id} p={{ ...p, you: false }} size={26} className={i ? "-ml-2" : ""} />
+            ))}
+          </span>
+        )}
+        <span aria-hidden className={`grid h-8 place-items-center rounded-b-[4px] text-body-small font-bold ${on ? "bg-foreground/[.05] text-muted-foreground" : "bg-foreground/[.13]"}`}>{on ? <Check className="size-4" strokeWidth={3} /> : "Add"}</span>
       </span>
-      <b className="type-caption text-[18px] leading-none">{title}</b>
-      <small className="mt-1 block truncate text-[12px] opacity-85">{on ? "On your list" : sub}</small>
+      <b className="mt-2 line-clamp-2 text-body-small font-bold leading-tight">{title}</b>
+      <small className="mt-0.5 line-clamp-2 text-detail leading-snug text-muted-foreground">{on ? "On your list" : sub}</small>
     </button>
   );
 }
 
 /** Shows found, in two groups (docs/design-round/search-first-view.md R1: a label every row shares is said once): the shows here, then
- *  From the TV listings (no "Not a game yet" on each: the group says it). `limit` rows in all (three under a sports card), then
+ *  the TV listings'. `limit` rows in all (three under a sports card), then
  *  "More shows · N". */
 export function ShowGroups({ rows, limit, onMore, onFewer, onPick, picked, ringed }: { rows: SearchRow[]; limit: number; onMore: () => void; onFewer?: () => void; onPick: (r: SearchRow) => void; picked?: Set<string>; ringed?: string }) {
   const here = rows.filter((r) => r.kind === "season");
@@ -207,8 +240,8 @@ export function ShowGroups({ rows, limit, onMore, onFewer, onPick, picked, ringe
     <div data-show-groups>
       {shownHere.length > 0 && <GroupLabel>Shows</GroupLabel>}
       <SearchRows rows={shownHere} onPick={onPick} picked={picked} ringed={ringed} />
-      {shownListed.length > 0 && <GroupLabel>From the TV listings</GroupLabel>}
-      <SearchRows rows={shownListed} onPick={onPick} picked={picked} ringed={ringed} quietNew />
+      {shownListed.length > 0 && <GroupLabel>{shownHere.length ? "More on TV" : "On TV"}</GroupLabel>}
+      <SearchRows rows={shownListed} onPick={onPick} picked={picked} ringed={ringed} />
       {hidden > 0 && (
         <button type="button" data-more-shows onClick={onMore} className="nd-press flex min-h-12 w-full items-center gap-1 border-b border-border text-left text-body-small font-semibold text-muted-foreground">
           More shows · {hidden}
@@ -225,7 +258,7 @@ export function ShowGroups({ rows, limit, onMore, onFewer, onPick, picked, ringe
   );
 }
 
-const GroupLabel = ({ children }: { children: React.ReactNode }) => <p className="type-caption mb-0 mt-5 text-detail tracking-[0.04em] text-muted-foreground">{children}</p>;
+const GroupLabel = ({ children }: { children: React.ReactNode }) => <p className="mb-0 mt-6 text-row font-bold">{children}</p>;
 
 /** All · Shows · Sports: text tabs under the field, the chosen one in ink with an ink rule (B1's chosen-chip rule: never yellow). */
 export function ScopeSwitch<S extends string>({ scope, onScope, scopes = [["all", "All"], ["shows", "Shows"], ["sports", "Sports"]] as [S, string][] }: { scope: S; onScope: (s: S) => void; scopes?: [S, string][] }) {

@@ -1,5 +1,5 @@
 import StateLogic from "@/lib/game/state-logic.js";
-import { apiRoute, stateResponse } from "@/lib/server/api-route";
+import { apiRoute, saved } from "@/lib/server/api-route";
 import { requireLeagueRole } from "@/lib/server/auth-helpers";
 import { withLeagueLock, HttpError } from "@/lib/server/db";
 import { requireWaivers, waiverActor } from "@/lib/server/waiver-actor";
@@ -18,11 +18,11 @@ export const POST = apiRoute(async (req, { params }: { params: Promise<{ leagueI
   const addId = body.addId;
   const dropId = typeof body.dropId === "string" && body.dropId ? body.dropId : null;
 
-  const state = await withLeagueLock(leagueId, async (s) => {
+  await withLeagueLock(leagueId, async (s) => {
     requireWaivers(s);
     const playerId = await waiverActor(user.id, leagueId, membership, s, body.playerId);
     const refused = StateLogic.WaiverLogic.freeAgencyMove(s, playerId, addId, dropId, Date.now());
     if (refused) throw new HttpError(refused.startsWith("They’re not a free agent") ? 409 : 400, refused);
   });
-  return stateResponse(req, state);
+  return saved(req);
 });

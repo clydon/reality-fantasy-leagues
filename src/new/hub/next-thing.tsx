@@ -13,6 +13,7 @@ import { paths } from "../routes";
 import { Avatar } from "../ui/bars";
 import { Btn, BtnLink } from "../ui/parts";
 import { openWatching } from "../watching/sheets";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 const KEY = "gys.nextThing.away";
 const listeners = new Set<() => void>();
@@ -45,7 +46,7 @@ const useAway = () =>
   );
 
 /** "Survivor 51", "The Traitors 5"; a sport's season by its name alone. */
-const labelOf = (s: HomeShow) => `${plainName(s.show.name)}${s.show.kind !== "sport" && s.seasonNumber ? ` ${s.seasonNumber}` : ""}`;
+const labelOf = (s: HomeShow) => `${plainName(s.show.name)}${s.show.kind !== "sport" ? seasonTail(s) : ""}`;
 /** "Riley", "Riley and Sam", "Riley and 3 others". */
 const withWho = (names: string[]) => (names.length < 3 ? names.join(" and ") : `${names[0]} and ${names.length - 1} others`);
 /** "Episode 9 is on Wednesday". */
@@ -56,7 +57,8 @@ function whenOf(s: HomeShow | undefined): string {
   return `Guess who goes home, draft a team, and more. Episode ${s.upNext.number} is ${day}.`;
 }
 
-export function NextUp({ home, couch, className = "mx-4 mt-3" }: { home: Home; couch: Couch | null; className?: string }) {
+export function NextUp({ home, couch, className = "mx-4 mt-3", quiet }: { home: Home; couch: Couch | null; className?: string; /** Under a page whose yellow is what's due: this never is. */ quiet?: boolean }) {
+  const tone = quiet ? "ink" : "must";
   const away = useAway();
   const after = useAfterCouch();
   const others = (couch?.members ?? []).filter((m) => m.userId !== home.user.id);
@@ -82,14 +84,14 @@ export function NextUp({ home, couch, className = "mx-4 mt-3" }: { home: Home; c
   const yours = `${home.user.name}’s couch`;
 
   const words = {
-    show: () => ({ title: "What do you watch?", line: "Pick your shows and teams, and they’ll be here.", go: <BtnLink href={paths.start(1)} tone="must" wide className="h-14 text-body" data-next-go>Pick them</BtnLink>, no: null as string | null }),
-    over: () => ({ title: `${(n as { label: string }).label} is over`, line: "What are you watching next?", go: <Btn tone="must" wide className="h-14 text-body" data-next-go onClick={() => openWatching({ kind: "add" })}>Pick a show</Btn>, no: "Not now" }),
+    show: () => ({ title: "What do you watch?", line: "Pick your shows and teams, and they’ll be here.", go: <BtnLink href={paths.start(1)} tone={tone} wide className="h-14 text-body" data-next-go>Pick them</BtnLink>, no: null as string | null }),
+    over: () => ({ title: `${(n as { label: string }).label} is over`, line: "What are you watching next?", go: <Btn tone={tone} wide className="h-14 text-body" data-next-go onClick={() => openWatching({ kind: "add" })}>Pick a show</Btn>, no: "Not now" }),
     people: () => ({
       title: (n as { label: string | null }).label ? `Who watches ${(n as { label: string }).label} with you?` : "Who do you watch with?",
       line: "Send them a link. They’ll be right here.",
       go: (
         <Btn
-          tone="must"
+          tone={tone}
           wide
           className="h-14 text-body"
           data-next-go
@@ -117,7 +119,7 @@ export function NextUp({ home, couch, className = "mx-4 mt-3" }: { home: Home; c
         line: whenOf(home.shows.find((s) => s.seasonId === g.seasonId)),
         go: (
           <Btn
-            tone="must"
+            tone={tone}
             wide
             className="h-14 text-body"
             data-next-go

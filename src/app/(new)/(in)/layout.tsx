@@ -15,10 +15,11 @@ import { TriviaSheets } from "@/new/show/trivia";
 import { ShowOptionsHost } from "@/new/settings/show-options";
 import { WatchingSheets } from "@/new/watching/sheets";
 import { SportsSheets } from "@/new/sports/sheets";
-import { SportLivePage } from "@/new/sports/live-view";
+import { SportLivePage } from "@/new/sports/live-open";
 import { TourBack } from "@/new/tour/back";
 import { RememberPage } from "@/new/last-page";
 import { KeptReads } from "@/new/kept-reads";
+import { OutboxHost } from "@/new/outbox";
 import { Suspense } from "react";
 import { paths, START_STEPS } from "@/new/routes";
 import { viewAsFor } from "@/lib/server/view-as";
@@ -67,6 +68,8 @@ export default async function SignedInLayout({ children }: { children: React.Rea
   return (
     <SessionProvider me={me}>
       <ReadOnlyLayer />
+      {/* What was tapped with no signal, kept on this phone and sent as it can be (new/outbox.ts). */}
+      <OutboxHost who={me.id} />
       {/* Home's and a show's reads kept on this phone between visits, put back as it opens (new/kept-reads.tsx); the sheets inside, so
           one that can't draw something kept draws again too. An admin's hour as someone keeps and shows nothing. */}
       <KeptReads who={me.impersonating ? null : viewingAs ? `${me.id}>${JSON.stringify(viewingAs).slice(0, 200)}` : me.id} hidden={face?.hidden ?? null}>

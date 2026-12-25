@@ -71,6 +71,7 @@
 const Air = require("../src/lib/game/air-schedule.js");
 const StateLogic = require("../src/lib/game/state-logic.js");
 const { askedAs } = require("../src/lib/game/show-asked.js");
+const { askedSeason } = require("../src/lib/game/season-name.js");
 const { calledIn, listed, listedNote, rosterOf } = require("../src/lib/game/formats/cast-listed.js");
 const SeasonClock = require("./season-clock.js");
 const Research = require("./episode-research.js");
@@ -85,7 +86,7 @@ const CardResearch = require("./card-research.js");
 const CallResearch = require("./call-research.js");
 const BotCalls = require("./bot-calls.js");
 // The schedule's shapes and its cleaning (db/bot-schedule.js): there so a route that only reads the schedule (the hub's trivia
-// key) needn't load research and its embedding model.
+// key) needn't load research.
 const { KINDS, DEFAULT_SCHEDULE, USUAL_KEY, MAX_WAS, SLOT_RE, MAX_RUNS, MAX_AFTER, slotOf, normalizeSchedule, usualSchedule } = require("./bot-schedule.js");
 
 // A tie-break's run rows (kind 'tiebreak', 0116) carry this slot.
@@ -138,7 +139,6 @@ const ASKED_RETRY_MS = 2 * MIN;
 const WATCHED_SLOT = "watched";
 // What a full research answer's people are counted by while it's written (each person's entry has a name): its progress.
 const PEOPLE_PATTERN = '"name"\\s*:';
-
 
 /**
  * The slots whose tries count as a run's in an episode whose runs are `list`: its own, those it moved from (`was`), and our
@@ -425,7 +425,7 @@ async function cardJob(pool, job, { ask, dry, runId, finish }) {
   const term = show[0] && show[0].castaway_term ? `${show[0].castaway_term.toLowerCase()}s` : "cast members";
   const prompt = CardResearch.buildCardPrompt({
     showName: show[0] ? askedAs(show[0]) : season.slug,
-    season: season.season_number,
+    season: askedSeason(season),
     episode,
     airAt: airedAt ? Air.formatInTz(airedAt, season.air_tz) : null,
     moments,
@@ -526,7 +526,7 @@ async function callJob(pool, job, { ask, dry, runId, finish }) {
   const term = show[0] && show[0].castaway_term ? `${show[0].castaway_term.toLowerCase()}s` : "cast members";
   const prompt = CallResearch.buildCallPrompt({
     showName: show[0] ? askedAs(show[0]) : season.slug,
-    season: season.season_number,
+    season: askedSeason(season),
     episode,
     airAt: airedAt ? Air.formatInTz(airedAt, season.air_tz) : null,
     asked,
@@ -636,7 +636,6 @@ async function settleAsk(pool, seasonId, episode, ok, message, found) {
   // quiet (0161): Getting it ready's own ask, whose one notification comes when everything's in (season-fill.ts tellReady).
   return rows[0] ? { userId: rows[0].asked_by, askedAt: rows[0].asked_at, ok, found: ok ? found : null, message: ok ? null : message, quiet: !!rows[0].quiet } : null;
 }
-
 
 /**
  * The runs of `after` with what they were in `before`: of each kind, the runs that went and the runs that came, in time
@@ -761,7 +760,7 @@ function buildQuickPrompt(ctx, airedAt, tz) {
   const exits = (ctx.format && ctx.format.exitMethods) || [];
   const when = airedAt ? `, which aired ${Air.formatInTz(airedAt, tz)}` : "";
   return [
-    `Search the web for ${ctx.showName} season ${ctx.season}, episode ${ctx.episodeNumber}${when}.`,
+    `Search the web for ${ctx.showName} season ${ctx.seasonAsked ?? ctx.season}, episode ${ctx.episodeNumber}${when}.`,
     "It aired very recently, so look for tonight's live blogs, recaps and news posts about this exact episode.",
     "",
     "Answer two things:",
@@ -868,11 +867,6 @@ function episodeAirTimes(season) {
     out.push(runtimes[n] ? { episode: n, at, minutes: Number(runtimes[n]) } : { episode: n, at });
   }
   return out;
-}
-
-/** Episodes of a season that have aired by `now`: [{ episode, at }]. */
-function airedEpisodes(season, now) {
-  return episodeAirTimes(season).filter((e) => e.at <= now);
 }
 
 /** How long a season's episodes run, in minutes (0066): its own setting, else an hour. */
@@ -1005,7 +999,7 @@ async function runJob(pool, job, { ask: askAny, send = null, dry = false, record
       const { rows: show } = await pool.query("SELECT name, listing FROM shows WHERE id=$1", [season.show_id]);
       const showName = show[0] ? askedAs(show[0]) : season.slug;
       const airedAt = Air.episodeAirTime(season.schedule, episode, season.wikiAirDates);
-      const { answer } = await ask(buildSchedulePrompt(showName, season.season_number, episode, airedAt, season.air_tz));
+      const { answer } = await ask(buildSchedulePrompt(showName, askedSeason(season), episode, airedAt, season.air_tz));
       const a = parseScheduleAnswer(answer);
       if (!a.found) return finish(false, `No source yet for when episode ${episode + 1} airs`, a);
       if (dry) return finish(true, `Episode ${episode + 1}: ${a.airsAt || "time not given"}, ${a.minutes ?? "?"} min (dry run: not filed)`, a);
@@ -1288,7 +1282,6 @@ module.exports = {
   parseScheduleAnswer,
   parseQuickAnswer,
   quickMessage,
-  airedEpisodes,
   episodeAirTimes,
   episodeMinutesOf,
   DEFAULT_EPISODE_MINUTES,

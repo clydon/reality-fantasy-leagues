@@ -15,9 +15,10 @@ on the channel; one critique (two separate reviewers), one batch.
 
 ## The page: five lines, always in the same place
 
-1. **The name,** at the top, in the same place on every channel. The picture is set to it, never it to the picture.
-2. **What the show says** ("Episode 8, tomorrow at 8 PM", "Out since Thursday", "You're up to date"), and under it how I'm doing ("You're
-   2nd, 7 points behind Riley"). It's the way into the show; so are the picture and a second tap on the lit poster.
+1. **The name,** at the top, in the same place on every channel, and under it **the way in: "Go to show"** ("Go to Patriots", "Go to NFL"; the user,
+   2026-12-24). The picture and a second tap on the lit poster go in too. The picture is set to the name, never it to the picture.
+2. **What the show says** ("Episode 8, tomorrow at 8 PM", "1 episode to watch", "You're up to date"), and under it how I'm doing ("You're
+   2nd, 7 points behind Riley"). Words, not a link.
 3. **Where everyone is,** with no tap.
 4. **One thing to do.**
 5. **The newest thing** anyone did or said, with one way to answer.
@@ -45,6 +46,8 @@ says "then 1 more" and Games wears a 2; the second move has no line of its own.
   a note. Someone who hides where they are is on none of it.
 - **I've seen it** is on the bar beside Watch: the hub lives on people moving their mark, and most episodes are watched on a TV.
 - **Said once.** News that only repeats the bar ("Riley has seen it") gives its line to the note, or the last word about the show.
+- **Episodes are said as episodes:** "8 of 13 episodes out", "all 13 episodes are out", never "13 of 13 out", which on Survivor is everybody gone
+  home (2026-12-23; lib/hub/channels.ts outWords).
 - **The fifth line, in order:** (a due move, when something live took the page); who's in it now; a note I've just reached; who just
   finished one; a note waiting further on; the last word or GIF, with its episode; the night it aired, for someone alone. News of another
   show wears that show's poster, and a tap goes to its channel. Play's what-if (being designed beside this) goes here when all of those
@@ -74,8 +77,9 @@ longest two teams there are.
 ## Motion
 
 Everything moves by transform and opacity, under half a second a move; only what's on now, or in its last hour, loops.
-- **A thumb along the row** tunes through the channels as it goes, the lit edge travelling with it, one tick a channel where the phone can.
-  The next picture comes in over the last, never through black; the person moves further than what's behind them.
+- **A thumb along the row** moves the row and nothing else: slide to look, tap to go (the user, 2026-12-24). The lit edge belongs to the
+  show you're on, and goes out of sight with its poster. When the show changes the row follows by itself, calmly, no further than it must.
+- **From one show to the next** its picture comes in over the last, never through black; the person moves further than what's behind them.
 - **Opening with news:** the friend's face lands on their show's poster; a new episode's poster flashes on.
 - **A move done:** Home says "Your lineup is set", it leaves, and the next takes its place.
 - **I've seen it:** my face steps along the line; the note that waited there opens.
@@ -99,7 +103,7 @@ Everything moves by transform and opacity, under half a second a move; only what
 | On TV and the guide | every poster's word says when; the guide is under More | moved down |
 | Scores strip | my team is a channel (built: slice 4); the league is one line, two rows taller while games are on (scores only if asked for) | replaced |
 | Your games on a sport | the team's channel | not drawn past a match-up |
-| Your shows (bands, the faces' ruler) | the row, and Where everyone is under it | replaced |
+| Your shows (bands, the faces' ruler) | the row, and Who's seen what under it | replaced |
 | Start a game on a show's band | Games | moved |
 | League cards, their art | the league's line | dropped as a card |
 | Finished fold | the shelf at the row's end | kept |

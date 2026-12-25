@@ -130,7 +130,6 @@ function rulebookAnswer(prompt) {
     await pool.query(`INSERT INTO account (id, "accountId", "providerId", "userId", password, "createdAt", "updatedAt") VALUES ($1, $2, 'credential', $2, $3, now(), now())`, [
       crypto.randomUUID(), deskId, await hashPassword(fixture.PASSWORD),
     ]);
-    await pool.query(`INSERT INTO user_settings (user_id, ui) SELECT unnest($1::text[]), 'new' ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [[...Object.values(fx.users), deskId]]);
     await pool.query("DELETE FROM app_settings WHERE key = 'tiebreak'");
     // Episode 6 (weekly from the premiere, 90 minutes) ended six minutes ago.
     await pool.query(
@@ -340,8 +339,8 @@ function rulebookAnswer(prompt) {
     await page.goto(`${BASE}/show/${sid}/backstage/results?ep=6`);
     await page.locator("[data-question='6']").waitFor({ timeout: 20000 });
     check(
-      (await page.locator("[data-question='6']").getAttribute("data-settling")) === "bot" && /Our bot is checking a result again/.test(await page.locator("[data-question='6']").innerText()),
-      "Backstage: our bot is checking a result again (nothing for the couch to do)"
+      (await page.locator("[data-question='6']").getAttribute("data-settling")) === "bot" && /Our bot is checking one thing again/.test(await page.locator("[data-question='6']").innerText()),
+      "Backstage: our bot is checking one thing again (nothing for the couch to do)"
     );
     check(!(await page.locator("[data-question='6'] button").count()), "no button on it");
     await page.locator("[data-question='6']").scrollIntoViewIfNeeded();

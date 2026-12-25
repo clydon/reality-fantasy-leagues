@@ -7,7 +7,7 @@ const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
 const { stepAction, stepsShown, tileIn, tileState, fillLine, restToCome } = jiti("../src/lib/season-fill.ts");
 
-const facts = (o = {}) => ({ kind: "competition", setUp: true, hasRulebook: false, cast: 0, games: 0, episodes: true, recapsMissing: 0, resultsMissing: 0, ...o });
+const facts = (o = {}) => ({ kind: "competition", setUp: true, hasRulebook: false, cast: 0, games: 0, startsIn: null, episodes: true, recapsMissing: 0, resultsMissing: 0, ...o });
 
 test("a show that's a game: its rulebook made at once, its cast asked, then what happened", () => {
   // The Challenge 42 as the user added it: a game already, no rulebook row yet, nobody in its cast, 14 aired with no recap.
@@ -34,6 +34,13 @@ test("a cast that's there, a game on the season, or a talk show: no cast step", 
   assert.equal(stepAction("cast", facts({ cast: 34 })), "skip");
   assert.equal(stepAction("cast", facts({ games: 1 })), "skip");
   assert.equal(stepAction("cast", facts({ kind: "talk" })), "skip");
+});
+
+test("a season that hasn't started: nobody's asked who's in it until shows say", () => {
+  assert.equal(stepAction("cast", facts({ startsIn: Infinity })), "skip", "no date yet");
+  assert.equal(stepAction("cast", facts({ startsIn: 60 })), "skip");
+  assert.equal(stepAction("cast", facts({ startsIn: 45 })), "bot");
+  assert.equal(stepAction("cast", facts({ startsIn: 0 })), "bot");
 });
 
 test("a sport: only its episodes", () => {
@@ -81,9 +88,9 @@ test("the call sheet's line says what's happening, in the show's words", () => {
   assert.equal(line({ step: "cast" }), "Finding the challengers");
   assert.equal(line({ step: "episodes", tiles: ["done", "done", "asking", "waiting"] }), "Catching up on Episode 3 of 4");
   assert.equal(line({ step: "episodes", tiles: ["asking", "asking", "asking"] }), "Looking up what happened in 3 episodes");
-  assert.equal(line({ step: "episodes", tiles: ["done", "half", "half"] }), "Results: 1 of 3 episodes in");
+  assert.equal(line({ step: "episodes", tiles: ["done", "half", "half"] }), "1 of 3 episodes in, the rest on the way");
   assert.equal(line({ step: "episodes", tiles: ["done", "none", "waiting"] }), "2 of 3 episodes in");
-  assert.equal(line({ step: "cast", away: true }), "Waiting for our bot to come back");
+  assert.equal(line({ step: "cast", away: true }), "On hold for now. It carries on by itself.");
   assert.equal(line({ status: "stuck" }), "Stopped partway. Try again.");
   assert.equal(line({ status: "done" }), "All set");
   assert.equal(line({ status: "done", tiles: ["done", "none"] }), "All set", "a sport's older game nobody wrote up: nothing more is coming");

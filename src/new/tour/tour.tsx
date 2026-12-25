@@ -37,9 +37,9 @@ import { Welcome } from "./welcome";
 // page scrolls (eased in and out, slower for further; a shelf scrolls sideways to its card), and the spotlight comes on once
 // the target has arrived; a target on the same screen gets a glide instead. Back to the top at the end.
 //
-// It plays once an account (Home's read says `tourSeen`; finished or skipped, it's kept: data.ts useTourSeen), never while an
-// admin acts as someone or views as a player, never over a sheet or a pushed page; again from the menu behind your picture or
-// Settings (store.ts), or /home?tour=1. While it's up (and not stepped aside), Home underneath is inert and doesn't scroll by hand.
+// It never starts by itself: what somebody new needs is said where they need it (docs/PLAN-front-door.md part 2). It plays when it's asked for, from Help
+// under your picture (store.ts) or /home?tour=1, never over a sheet or a pushed page; and that it's been seen is kept (data.ts
+// useTourSeen). While it's up (and not stepped aside), Home underneath is inert and doesn't scroll by hand.
 
 const FIRST_BEAT = 500;
 const LIGHT_OFF = 260;
@@ -146,8 +146,9 @@ function shelfOf(el: HTMLElement): HTMLElement | null {
   return null;
 }
 
-/** Where the shelf scrolls to so `el` is in view (where it is, when it's in view already). */
+/** Where the shelf scrolls to so `el` is in view (where it is, when it's in view already): its end, for one that stands at the shelf's edge till then (Channels' Add). */
 function shelfPlan(el: HTMLElement, shelf: HTMLElement) {
+  if (getComputedStyle(el).position === "sticky") return shelf.scrollWidth - shelf.clientWidth;
   const r = el.getBoundingClientRect();
   const s = shelf.getBoundingClientRect();
   if (r.left >= s.left + 8 && r.right <= s.right - 8) return shelf.scrollLeft;
@@ -483,6 +484,8 @@ function Running({
     // Back to the top of Home as the tour goes, briskly, its (now clear) layer still taking taps so nothing's tapped on a moving
     // page; then Home's foot as it was, and Home back.
     const y0 = window.scrollY;
+    // (And the row it slid along, to Add, to its start.)
+    document.querySelector("[data-your-shows]")?.scrollTo({ left: 0, behavior: reduce ? "auto" : "smooth" });
     void Promise.all([tween(reduce ? 0 : Math.min(900, scrollMs(y0)), (p) => window.scrollTo(0, y0 * (1 - p)), easeInOut), wait(reduce ? 0 : 340)]).then(() => {
       giveRoomBack();
       // The step it got to as the count said it (down Home's beats are one).

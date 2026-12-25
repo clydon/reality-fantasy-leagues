@@ -4,7 +4,7 @@ import { askedToReplace, seatDone, type SeatDone } from "./seat-done.js";
 import { castawayEventStats } from "./active-roster-rows";
 import { telling } from "./episode-view";
 import { castOf, type CastFace, type GameRefIn, type UserOf } from "./game-view";
-import { phaseWord, ruleAnswers, waiversAhead } from "@/components/waivers/waivers-words";
+import { phaseWord, ruleAnswers, waiversAhead } from "@/lib/game/waiver-sentences";
 
 // Simple waivers as one player reads them (docs/PLAN-new-design.md step 6a; the mock's waivers.js, "simple"): the week
 // that's running in one of your games, who of yours to replace and how many optional swaps you have, your whole team,
@@ -81,7 +81,7 @@ export interface WaiverWeek extends GameRefIn {
    *  runs the game's, never a result's. `left`: your swaps still unused (none claimed, none made); null behind, when who's free depends
    *  on an episode you haven't seen (the user, 2026-12-10: "even if someone's team is full, are they appropriately alerted that they
    *  could swap players?"). */
-  window: { swaps: number; left: number | null } | null;
+  window: { swaps: number; left: number | null; /** You put it away (season-waivers.ts): "If you like" doesn't say it, the game's own card does. */ away?: boolean; /** You've swapped before in this game. */ uses?: boolean } | null;
   /** The latest swap window you may see that closed with none of your swaps used, and how many it had. */
   missedWindow: { episode: number; swaps: number } | null;
   /** The next episode whose results open a window on the schedule, or null (windows by hand only, or none left). */
@@ -188,14 +188,16 @@ function faceOf(view: LeagueState, c: CastFace | undefined, scored: FactsOf | nu
 }
 
 /** A castaway's points by episode at the game's own scoring (castawayEventStats' count, one episode at a time): the last eight
- *  through the latest with results, null after the episode they left in. */
+ *  through the latest with results, null after the episode they left in (while they were gone, for one who came back). */
 function ownWeeks(view: LeagueState, castawayId: string, out: number | null): (number | null)[] {
   const latest = StateLogic.SpoilerLogic.latestWithResults(view);
   const byNumber = new Map(view.episodes.map((e) => [e.number, e]));
   const weeks: (number | null)[] = [];
+  const c = StateLogic.getCastaway(view, castawayId);
+  const stints = c?.stints ? StateLogic.StintLogic.at(view) : null;
   for (let n = Math.max(1, latest - 7); n <= latest; n++) {
     const ep = byNumber.get(n);
-    if (out != null && n > out) weeks.push(null);
+    if (stints ? !stints.playedIn(c, n) : out != null && n > out) weeks.push(null);
     else if (!ep || !StateLogic.inPlay(view, n)) weeks.push(0);
     else
       weeks.push(

@@ -48,111 +48,18 @@ function formatIdFor(name) {
 }
 
 /** "Won the challenge!" -> "wonTheChallenge": an event id or question key from a label. */
+// (Never one that ends as a rulebook's own "came back into the game" does, `<twist>CameBack`: that moment puts somebody back in the game,
+// lib/game/stints.js, and one added by hand never may.)
 function camelId(label) {
+  return plainId(label).replace(/([A-Za-z0-9])CameBack$/, '$1IsBack');
+}
+function plainId(label) {
   const parts = text(label).normalize('NFKD').replace(/[^A-Za-z0-9\s]/g, ' ').trim().split(/\s+/).filter(Boolean);
   const id = parts.map((w, i) => (i === 0 ? w.toLowerCase() : w[0].toUpperCase() + w.slice(1).toLowerCase())).join('');
   return /^[a-z]/.test(id) ? id : id ? `x${id}` : '';
 }
 
 // ---------- the prompt ----------
-
-// The JSON shape the chat fills in, written out for it. Hand-written (no zod here) and kept beside the
-// checks below, which are the real contract.
-const PROPOSAL_SHAPE = {
-  show: { name: 'string', castawayTerm: 'what the show calls a contestant, singular', tribeTerm: 'what it calls a group/team, singular', hasMerge: 'boolean: do groups merge into one partway through?', hasGroups: 'boolean: are people in groups that can change?' },
-  seasonsChecked: ['the seasons you actually researched, by name'],
-  exitMethods: [{ name: 'how someone leaves, in the show\'s words', kind: 'out | finalist | winner', meaning: 'one line' }],
-  questions: [{ key: 'camelCase', type: 'answer | integer | string | stringList | enum', values: ['only for enum'], question: 'what research is asked about EACH person EACH episode', note: 'a 1-4 word phrase for a reviewer when the answer is yes', tier: 'A | B | C | D', where: 'where this is reported' }],
-  events: [{ id: 'camelCase', label: 'shown to players', category: 'a display group', points: 'number', tier: 'A | B | C | D', why: 'why a fantasy player would care, and how reliably it\'s reported', headline: 'boolean: one of the episode\'s headline wins' }],
-  rules: { research: ['rules reading the questions (see the rules language)'], implied: ['rules reading exits (see the rules language)'] },
-  notTrackable: [{ fact: 'something a fantasy league would want', why: 'why recaps don\'t report it reliably' }],
-  flagged: [{ name: 'a mechanic the rules language can\'t express', what: 'how it works', whyCode: 'why it needs more than these rules', findings: 'what you found, with sources' }],
-  domains: [{ domain: 'example.com', why: 'what it reliably reports' }],
-  sources: ['every URL you read'],
-};
-
-// The built-ins a proposed format can use: not those that need secret roles, which a data-only format
-// can't have yet (custom.js) -- a role mechanic is flagged instead.
-function builtInLines() {
-  return Object.entries(BUILT_INS).filter(([, b]) => !Object.values(b.params).some((s) => s.type === 'role')).map(([name, b]) => {
-    const params = Object.entries(b.params).map(([k, s]) => `${k} (${s.type === 'field' ? `a ${s.fieldTypes.join('/')} question key` : s.type})`).join(', ');
-    return `  - ${name} [${b.context} rules; params: ${params}]: ${b.describe}`;
-  });
-}
-
-/**
- * The prompt an admin copies into a web-searching chat to research a new show's format.
- * `terms` is an optional hint ({ castaway, tribe }), `seasons` an optional hint of which seasons to read.
- */
-function buildProposalPrompt({ showName, wikiUrl, terms, seasons } = {}) {
-  const show = text(showName) || 'the show';
-  const lines = [
-    `You are designing the data model for a fantasy league built on the reality show "${show}".`,
-    wikiUrl ? `Its fan wiki: ${text(wikiUrl)}` : '',
-    terms && (terms.castaway || terms.tribe) ? `It calls a contestant "${text(terms.castaway) || '?'}" and a group "${text(terms.tribe) || '?'}" (correct this if the show doesn't).` : '',
-    '',
-    'HOW YOUR ANSWER GETS USED, so you can judge what matters: after every episode, a web-searching model',
-    'is asked your per-person QUESTIONS about that episode and answers them from recaps (yes / no /',
-    'unknown, a number, a name). Code then turns those answers into fantasy points with your RULES. So a',
-    'question is only worth asking if recaps report it plainly, every episode, season after season. A',
-    'question that sounds extractable but isn\'t is worse than useless: the model will invent a plausible',
-    'answer and nothing downstream can catch it.',
-    '',
-    'WHAT TO DO',
-    `1. Search for and read episode recaps and the wiki pages of ${text(seasons) || 'at least four recent seasons, plus one or two older ones'}. Name them in seasonsChecked.`,
-    '2. Work out every way someone leaves the game (exitMethods). Exactly one is the winner.',
-    '3. List the per-person facts recaps report. Ask for PRIMITIVES -- what a recap states (who was at',
-    '   risk, how many votes they got, who they voted for) -- not conclusions you can compute from them.',
-    '   Prefer numbers to yes/no wherever recaps give a number.',
-    '4. Propose the scoring events a fantasy player would care about, and the rules that award each one',
-    '   from the questions or from how someone left.',
-    '5. Say what a league would want but recaps don\'t reliably report (notTrackable), and any mechanic the',
-    '   rules language below can\'t express (flagged) -- don\'t force it into rules that are wrong. Secret',
-    '   roles (a hidden Traitor, a Mole) always go in flagged.',
-    '',
-    'TIERS (give one for every question and event):',
-    '  A -- stated plainly every episode (a table, or every recap says it)',
-    '  B -- worked out from other answers (counting, comparing)',
-    '  C -- reported often but not always, or only in some seasons',
-    '  D -- rarely, or only as speculation. Put these in notTrackable instead of questions/events.',
-    '',
-    'POINTS: one number per event, on the scale other formats here use: a rare decisive moment 3-4, a',
-    'frequent minor one 0.5-1, leaving -3, quitting -5, winning the season 6-10. 0 is fine for something',
-    'worth tracking but not scoring yet.',
-    '',
-    'DON\'T ADD these questions -- every format already asks them: name, leftTheGame (did they leave this',
-    'episode, yes/no/unknown), exitMethod (how, one of your exitMethods), sources, confidence. Your rules',
-    'CAN read leftTheGame and exitMethod. Question keys and event ids are camelCase and unique.',
-    '',
-    'THE RULES LANGUAGE. A rule says "when this is true, award this event".',
-    '  research rules read one person\'s answers:',
-    '    { "when": { "answer": "wonChallenge", "is": "yes" }, "award": "challengeWin" }',
-    '    { "when": { "all": [{ "answer": "atRisk", "is": "yes" }, { "answer": "leftTheGame", "isNot": "yes" }] }, "award": "survivedDumping" }',
-    '    { "when": { "answer": "votesReceived", "greaterThan": 0 }, "award": "receivedVotes" }',
-    '  tests: is / isNot (exact text: yes, no, unknown, or an enum value), equals / greaterThan (a',
-    '  number question), present: true|false (a text or list question has an answer). Combine with',
-    '  { "all": [...] }, { "any": [...] }, { "not": {...} }.',
-    '  implied rules read how someone left, so they always follow the recorded exit:',
-    '    { "whenExit": "Dumped", "award": "dumped" }',
-    '    { "whenExit": ["Finalist", "Winner"], "award": "reachedFinal" }',
-    '  An event is awarded by research rules OR implied rules, never both.',
-    '  Built-ins: for rules that look across people (who went home decides who voted with the majority).',
-    '  Write { "builtIn": "<name>", ...params } (optionally with a "when"):',
-    ...builtInLines(),
-    '',
-    'RULES FOR YOUR RESEARCH',
-    '  - Name the pages you actually read in sources. Don\'t claim anything about a page you didn\'t open.',
-    '  - Don\'t list a fact you haven\'t seen reported. No inference from how you think the show works.',
-    '  - Flag uncertainty in the `why`/`where` text ("only from series 7 on") rather than sounding sure.',
-    '',
-    'Answer with ONE JSON object and nothing else, in this shape (the values describe what goes there):',
-    '',
-    JSON.stringify(PROPOSAL_SHAPE, null, 1),
-    '',
-    'Paste the JSON back into Game Your Show\'s "Research a new show" box.',
-  ];
-  return lines.filter((l, i) => l !== '' || lines[i - 1] !== '').join('\n').replace(/^\n+/, '');
-}
 
 // ---------- parsing ----------
 
@@ -474,4 +381,4 @@ function reviewProposal(proposal, { id } = {}) {
 // awardsOf and locate are also reused by ruleset-review.js, which runs the same "what does this rule
 // award, where does a formatProblems message belong" logic over an already-valid FormatData (a
 // league's own ruleset) instead of a raw proposal.
-module.exports = { PROPOSAL_SHAPE, buildProposalPrompt, parseProposal, reviewProposal, formatIdFor, camelId, awardsOf, locate };
+module.exports = { parseProposal, reviewProposal, formatIdFor, camelId };

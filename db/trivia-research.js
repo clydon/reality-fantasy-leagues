@@ -17,6 +17,8 @@
 // bot research's 'trivia' run (db/bot-research.js), due a day before the next episode airs.
 const StateLogic = require("../src/lib/game/state-logic.js");
 const { askedAs } = require("../src/lib/game/show-asked.js");
+const { whoIsIn } = require("./who-is-in.js");
+const { askedSeason } = require("../src/lib/game/season-name.js");
 const { calledIn, listedAs, listedNote, rosterOf } = require("../src/lib/game/formats/cast-listed.js");
 const Research = require("./episode-research.js");
 
@@ -201,29 +203,25 @@ function judged(parsed, checks) {
  */
 async function castFor(pool, seasonId, n) {
   const { rows: head } = await pool.query(
-    "SELECT s.name, s.listing, s.castaway_term, ss.season_number FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1",
+    "SELECT s.name, s.listing, s.castaway_term, ss.season_number, ss.called FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1",
     [seasonId]
   );
   if (!head[0]) throw new Error("Season not found");
-  const [{ rows: cast }, { rows: exits }] = await Promise.all([
+  const [{ rows: cast }, at] = await Promise.all([
     pool.query("SELECT name, goes_by AS \"goesBy\" FROM season_cast WHERE season_id = $1 ORDER BY sort_order ASC, name ASC", [seasonId]),
-    pool.query(
-      `SELECT castaway_name, min(episode_number) AS out FROM season_decisions
-        WHERE season_id = $1 AND kind = 'elimination' AND status <> 'rejected' AND episode_number <= $2 GROUP BY castaway_name`,
-      [seasonId, n]
-    ),
+    whoIsIn(pool, seasonId, { through: n, staged: true }),
   ]);
   if (!cast.length) throw new Error("No cast to write trivia about: pull the season's cast first");
   const names = cast.map((c) => c.name);
   const called = calledIn(cast);
   const roster = rosterOf(names, called);
   const out = new Map();
-  for (const e of exits) {
-    const { castaway } = StateLogic.Core.findCastawayByName(roster, e.castaway_name);
-    if (castaway && !out.has(castaway.name)) out.set(castaway.name, Number(e.out));
+  for (const name of at.names.filter((x) => at.gone(x))) {
+    const { castaway } = StateLogic.Core.findCastawayByName(roster, name);
+    if (castaway && !out.has(castaway.name)) out.set(castaway.name, at.exit(name).episode);
   }
   const term = head[0].castaway_term ? `${head[0].castaway_term.toLowerCase()}s` : "cast members";
-  return { showName: askedAs(head[0]), season: head[0].season_number, term, cast: names.map((name) => ({ name, ...(called[name] ? { goesBy: called[name] } : {}), out: out.get(name) ?? null })) };
+  return { showName: askedAs(head[0]), season: askedSeason(head[0]), term, cast: names.map((name) => ({ name, ...(called[name] ? { goesBy: called[name] } : {}), out: out.get(name) ?? null })) };
 }
 
 /**

@@ -1,5 +1,5 @@
 import { cardArtSql, framedCard, framedHeader } from "./art-sql";
-import { once } from "./request-once";
+import { frozen, once } from "./request-once";
 import { pool } from "./db";
 import { gameName } from "./league-season";
 import { sharingOf, visibleFollows, type FollowShare } from "./guard";
@@ -22,6 +22,8 @@ import { sportsOn, type SportsOn } from "@/lib/sports/game-title";
 export interface SeasonHeader {
   seasonId: string;
   seasonNumber: number;
+  /** What its network calls it, where that isn't its number: \"5\", \"New Blood\" (season-name.js). */
+  seasonCalled: string | null;
   seasonName: string | null;
   status: "upcoming" | "airing" | "completed";
   episodeCount: number | null;
@@ -74,14 +76,34 @@ export interface SeasonHeader {
  *  games' names (lane 6 part 32: the stand-in league's calendar read from ESPN found nothing, so Bills at Chiefs was "Week 3" on its
  *  pages and "Week 12" on its Call it). */
 export async function seasonHeaders(seasonIds: string[], providers?: SportsProvider[]): Promise<Map<string, SeasonHeader>> {
-  const out = new Map<string, SeasonHeader>();
   const ids = [...new Set(seasonIds)];
-  if (!ids.length) return out;
+  if (!ids.length) return new Map();
+  if (providers) return readHeaders(ids, providers);
+  // Each season once a request (request-once.ts), whoever asks with which others: Home asked for its games' sports seasons, its couches'
+  // and then every one of its shows', the first two over again (2026-12-23). Shared, so read only; each caller gets its own Map.
+  const asked = await once("season-headers", async () => ({ by: new Map<string, Promise<Map<string, SeasonHeader>>>() }), true);
+  const missing = ids.filter((id) => !asked.by.has(id));
+  if (missing.length) {
+    const read = readHeaders(missing).then((m) => (process.env.ONCE_FREEZE === "1" ? frozen(m) : m));
+    for (const id of missing) asked.by.set(id, read);
+    // One that failed is read again by the next to ask.
+    read.catch(() => missing.forEach((id) => asked.by.delete(id)));
+  }
+  const out = new Map<string, SeasonHeader>();
+  for (const id of ids) {
+    const h = (await asked.by.get(id)!).get(id);
+    if (h) out.set(id, h);
+  }
+  return out;
+}
+
+async function readHeaders(ids: string[], providers?: SportsProvider[]): Promise<Map<string, SeasonHeader>> {
+  const out = new Map<string, SeasonHeader>();
   // A team's season's games by name, asked beside the headers (a show's season has none: sportsGameNames).
   const naming = sportsGameNames(ids, providers);
   naming.catch(() => {}); // awaited below
   const { rows } = await pool.query(
-    `SELECT ss.id, ss.season_number, ss.name, ss.status, ss.episode_count, to_char(ss.premiere_date, 'YYYY-MM-DD') AS premiere_date,
+    `SELECT ss.id, ss.season_number, ss.called, ss.name, ss.status, ss.episode_count, to_char(ss.premiere_date, 'YYYY-MM-DD') AS premiere_date,
             ss.release, ss.drop_at, s.set_up_at IS NOT NULL AS ready, s.sports_league IS NOT NULL AND s.kind = 'sport' AS league_season,
             CASE WHEN f.stuck_at IS NOT NULL THEN 'stuck'
                  WHEN (f.season_id IS NOT NULL AND f.done_at IS NULL) OR EXISTS (SELECT 1 FROM research_asks a WHERE a.season_id = ss.id AND a.done_at IS NULL) THEN 'going'
@@ -91,7 +113,7 @@ export async function seasonHeaders(seasonIds: string[], providers?: SportsProvi
             s.id AS show_id, s.slug, s.name AS show_name, s.kind, ${cardArtSql()} AS art_url, s.art_url AS own_art, s.art_style,
             CASE WHEN s.art_off THEN NULL ELSE s.backdrop_url END AS backdrop_url, s.backdrop_style, s.cut, s.castaway_term, s.castaway_plural, s.tribe_term, s.episode_term, s.tvmaze_id, s.listing->>'network' AS network, s.listing->>'country' AS country, s.sports_league,
             (SELECT x.cadence FROM sports_slates x WHERE x.season_id = ss.id LIMIT 1) AS slate,
-            CASE WHEN s.kind <> 'sport' THEN (SELECT json_object_agg(c.name, c.goes_by) FROM season_cast c WHERE c.season_id = ss.id AND c.goes_by IS NOT NULL) END AS called
+            CASE WHEN s.kind <> 'sport' THEN (SELECT json_object_agg(c.name, c.goes_by) FROM season_cast c WHERE c.season_id = ss.id AND c.goes_by IS NOT NULL) END AS go_by
        FROM show_seasons ss JOIN shows s ON s.id = ss.show_id LEFT JOIN season_fills f ON f.season_id = ss.id
       WHERE ss.id = ANY($1::uuid[])`,
     [ids]
@@ -108,6 +130,7 @@ export async function seasonHeaders(seasonIds: string[], providers?: SportsProvi
     out.set(r.id, {
       seasonId: r.id,
       seasonNumber: own ? null : r.season_number,
+      seasonCalled: own ? null : (r.called ?? null),
       seasonName: r.name,
       status: r.status,
       episodeCount: r.episode_count,
@@ -132,13 +155,13 @@ export async function seasonHeaders(seasonIds: string[], providers?: SportsProvi
         tvmazeId: r.tvmaze_id ?? null,
         network: r.network ?? null,
       },
-      ...(r.called ? { called: r.called as Record<string, string> } : {}),
+      ...(r.go_by ? { called: r.go_by as Record<string, string> } : {}),
       ...(league ? { sportsLeague: league } : {}),
       ...(league && r.slate ? { sportsSlate: true as const } : {}),
     });
   }
   // A team's season's games by what they are ("Week 11 at Bengals"), never its index.
-  // (sportsGameNames takes only a team's season, by its key: a league's slate and a matchup keep their own names.)
+  // (sportsGameNames takes only a team's season, by its key, and a league's cut by the day: one by the week and a matchup keep their own names.)
   const teams = new Set(rows.filter((r) => r.kind === "sport").map((r) => r.id as string));
   if (teams.size) for (const [id, names] of await naming) if (teams.has(id)) out.get(id)!.gameNames = names;
   return out;
@@ -262,10 +285,10 @@ function sportOn(h: SeasonHeader | undefined, r: { start_episode: unknown; end_e
   if (!h) return null;
   const from = Number.isInteger(r.start_episode) ? (r.start_episode as number) : r.start_phase ? null : 1;
   const to = Number.isInteger(r.end_episode) ? (r.end_episode as number) : null;
-  // One week (or day, or round) of a league's slate: named by it ("Week 12", as its move names it), never the league's season ("NFL
-  // 2026": BACKLOG 424 d).
+  // One week (or day, or round) of a league's slate: named by it ("Week 12", as its move names it; a day by its date, or its name:
+  // game-names.ts), never the league's season ("NFL 2026": BACKLOG 424 d).
   const term = h.show.terms.episode;
-  if (h.sportsSlate && from !== null && from === to && term) return { what: `${term} ${from}`, when: null };
+  if (h.sportsSlate && from !== null && from === to && term) return { what: h.gameNames?.[from]?.short ?? `${term} ${from}`, when: null };
   return sportsOn({ from, to, names: h.gameNames ?? null, season: h.seasonName || h.show.name, count: h.episodeCount });
 }
 

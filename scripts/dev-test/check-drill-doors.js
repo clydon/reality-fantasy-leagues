@@ -47,7 +47,7 @@
 //   draft-blind-slot   Lineup League's blind draft: someone added to your team, then their slot opens their sheet (Take them out)
 //   draft-done-cell    the draft done ("Couch Cup is set"): a cell on the board opens their sheet ("On …'s team")
 //
-// waivers: waivers-fixture.js --ui=new as Sam (zt_wplayer, owed a replacement for Jelly), brought up here phase by phase; taken
+// waivers: waivers-fixture.js as Sam (zt_wplayer, owed a replacement for Jelly), brought up here phase by phase; taken
 // down at the end unless --keep
 //   waiver-spot        phase open: the spot plate's face (Jelly, out) opens her sheet
 //   waiver-picker-face the claim picker: a free agent's photo opens their sheet over it (Pick at its foot), the picker under it
@@ -179,7 +179,7 @@ const wanted = (id) => !ONLY || new RegExp(ONLY).test(id);
   }
   const couchPerson = async () => p.locator("[data-person-sheet]").last().waitFor({ timeout: 15000 });
   const anotherSheet = async (was) => p.waitForFunction((n) => document.querySelectorAll('[role="dialog"]').length > n, was, { timeout: 15000 });
-  const castSheet = async () => p.locator("[data-cast-sheet]").last().waitFor({ timeout: 20000 });
+  const castSheet = async () => p.locator("[data-face-card]").last().waitFor({ timeout: 20000 });
 
   try {
     if (SETS.includes("couch")) {
@@ -204,16 +204,21 @@ const wanted = (id) => !ONLY || new RegExp(ONLY).test(id);
         await p.locator('[data-couch-page="rankings"]').waitFor({ timeout: 45000 });
         await wait(p, 1000);
       };
-      await door("rank-row", { go: rankings, door: async () => p.locator("[data-rank-row]:not(:disabled)").nth(1), opened: couchPerson, still: '[data-couch-page="rankings"]' });
+      // A row opens what's behind its number; who they are is its last line.
+      const openRow = async (table) => {
+        await p.locator(`${table} [data-person-row]:not([data-you]) button`).first().click();
+        await wait(p, 500);
+      };
+      await door("rank-row", { go: rankings, door: async () => (await openRow('[data-people-table="points"]'), p.locator("[data-see-person]").first()), opened: couchPerson, still: '[data-couch-page="rankings"]' });
       await door("h2h-row", {
         go: async () => {
           await rankings();
           await p.locator('[data-couch-page="rankings"] button:has-text("Head to head")').first().click();
           await wait(p, 700);
         },
-        door: async () => p.locator("[data-h2h]:not(:disabled)").first(),
+        door: async () => (await openRow('[data-people-table="h2h"]'), p.locator("[data-see-person]").first()),
         opened: couchPerson,
-        still: "[data-h2h]",
+        still: '[data-people-table="h2h"]',
       });
       await door("bet-caller", {
         go: async () => {
@@ -265,32 +270,7 @@ const wanted = (id) => !ONLY || new RegExp(ONLY).test(id);
       await door("episode-out", { go: episode, door: async () => p.locator(OUT5).first(), opened: moment, still: '[data-record="5"]', skip: "nobody left in Episode 5" });
       // (Not a way out, a vote or a card's line: the results over them, a person's or a tribe's.)
       await door("episode-winner", { go: episodeOf(4), door: async () => p.locator('[data-record="4"] > div [data-moment]:not([data-moment*=":out:"])').first(), opened: moment, still: '[data-record="4"]', skip: "nothing won on Episode 4 (the test season's own rulebook has no name for its results' kinds)" });
-      await door("episode-scorer", { go: episode, door: async () => p.locator('[data-record="5"] [data-everyone] [data-person]').first(), opened: async () => p.locator("[data-record-night]").last().waitFor({ timeout: 15000 }), still: '[data-record="5"]', skip: "nobody has a night in Episode 5" });
-      await step("episode-season", async () => {
-        await episode();
-        const out = p.locator(OUT5).first();
-        if (!(await out.count())) return "SKIP: nobody left in Episode 5";
-        const was = await dialogs(p).count();
-        await out.click();
-        await moment();
-        await wait(p, 700);
-        await p.locator('[data-moment-sheet] [data-door="night"]').first().click();
-        await p.locator("[data-record-night]").last().waitFor({ timeout: 15000 });
-        const name = await p.locator("[data-record-night]").last().getAttribute("data-record-night");
-        await wait(p, 700);
-        await shot("episode-season", "before");
-        await p.locator('[data-record-night] [data-door="season"]').last().click();
-        await castSheet();
-        await wait(p, 900);
-        await shot("episode-season", "after");
-        if ((await p.locator("[data-cast-sheet]").last().getAttribute("data-cast-sheet")) !== name) return `it opened someone else's sheet, not ${name}'s`;
-        await p.goBack();
-        await wait(p, 900);
-        await shot("episode-season", "back");
-        const up = await dialogs(p).count();
-        return up === was && (await p.locator('[data-record="5"]').first().isVisible()) ? null : `back left ${up} sheets up (want ${was})`;
-      });
-
+      await door("episode-scorer", { go: episode, door: async () => p.locator('[data-record="5"] [data-everyone] [data-person]').first(), opened: async () => p.locator("[data-face-card]").last().waitFor({ timeout: 15000 }), still: '[data-record="5"]', skip: "nobody has a night in Episode 5" });
       // A game's weeks and numbers (step 3): Lineup League's page, alex's own season sheet (a lineup and the season under it).
       const gamePage = async () => {
         await p.goto(`${BASE}/show/${season}/game/${lineup}`, { waitUntil: "domcontentloaded" });
@@ -299,24 +279,18 @@ const wanted = (id) => !ONLY || new RegExp(ONLY).test(id);
       };
       const yourSheet = async () => {
         await gamePage();
-        await p.locator("[data-door-you]").first().click();
+        await p.locator('[data-door-you], [data-game-page] button:has-text("Your season")').first().click();
         await p.locator("[data-sheet-player]").last().waitFor({ timeout: 15000 });
         await wait(p, 900);
       };
+      // Their card, open on that episode: what it's made of is in view, whether it came from a story or a game's week.
       const storyAt = (sel, attr) => async () => {
-        // The castaway's sheet opened at that episode: their story's episode in view (the story runs newest first, so its first
-        // episode can only come up as far as the sheet's end allows).
         const v = await p.locator(sel).first().getAttribute(attr);
         const n = v?.includes(":") ? v.split(":")[1] : v;
-        const box = await p.locator(`[data-cast-sheet] [data-story-ep="${n}"]`).last().boundingBox({ timeout: 5000 }).catch(() => null);
-        return box && box.y > 0 && box.y + 24 < H ? null : `Episode ${n} of their story isn't in view (${box ? Math.round(box.y) : "missing"})`;
+        const box = await p.locator(`[data-face-card] [data-receipt="${n}"]`).last().boundingBox({ timeout: 5000 }).catch(() => null);
+        return box && box.y > 0 && box.y + 24 < H ? null : `Episode ${n} isn't the one open on their card (${box ? Math.round(box.y) : "missing"})`;
       };
-      // A number in a game that scores people week by week (BACKLOG 251): the castaway's sheet leads with that week, at its top.
-      const weekAt = (sel, attr) => async () => {
-        const n = (await p.locator(sel).first().getAttribute(attr))?.split(":")[1];
-        const box = await p.locator(`[data-cast-sheet] [data-week-block="${n}"]`).last().boundingBox({ timeout: 5000 }).catch(() => null);
-        return box && box.y > 0 && box.y < H / 2 ? null : `Episode ${n}'s week isn't leading the sheet (${box ? Math.round(box.y) : "missing"})`;
-      };
+      const weekAt = storyAt;
       // The one of several in view (a pager keeps every week's pane in the page, side by side).
       const inView = async (loc) => {
         for (let i = 0; i < (await loc.count()); i++) {
@@ -358,7 +332,10 @@ const wanted = (id) => !ONLY || new RegExp(ONLY).test(id);
       await door("table-cell", {
         go: async () => {
           await gamePage();
-          await p.locator('[data-game-page] button:has-text("Everyone in this game")').first().click();
+          // (The older game page's own button: a league page has everyone on Castaways, so there it's skipped.)
+          const all = p.locator('[data-game-page] button:has-text("Everyone in this game")').first();
+          if (!(await all.count())) return;
+          await all.click();
           await p.locator("[data-game-table]").last().waitFor({ timeout: 15000 });
           await wait(p, 900);
         },
@@ -373,7 +350,7 @@ const wanted = (id) => !ONLY || new RegExp(ONLY).test(id);
           await p.goto(`${BASE}/show/${season}/game/${poolGame}`, { waitUntil: "domcontentloaded" });
           await p.locator("[data-game-page]").first().waitFor({ timeout: 45000 });
           await wait(p, 1200);
-          await p.locator("[data-door-you]").first().click();
+          await p.locator('[data-door-you], [data-game-page] button:has-text("Your season")').first().click();
           await p.locator("[data-sheet-player]").last().waitFor({ timeout: 15000 });
           await wait(p, 900);
         },
@@ -408,61 +385,6 @@ const wanted = (id) => !ONLY || new RegExp(ONLY).test(id);
         if ((await wk.getAttribute("aria-pressed")) !== "true") return "the column isn't marked as the week read";
         const heads = await p.locator("[data-compare]").last().innerText();
         return new RegExp(`Ep ${await wk.getAttribute("data-compare-week")} ·`).test(heads) ? null : "the heads don't read the week";
-      });
-      // The night itself over a sheet (step 3): a castaway's story names its episodes, each opening the episode's page as a level.
-      await door("story-night", {
-        go: async () => {
-          await tonight();
-          await p.locator(LAST_OUT).first().click();
-          await castSheet();
-          await wait(p, 900);
-        },
-        door: async () => p.locator("[data-cast-sheet] [data-story-door]").first(),
-        opened: async () => p.locator("[data-night-sheet] [data-episode-page]").last().waitFor({ timeout: 15000 }),
-        under: 1,
-        still: "[data-cast-sheet]",
-        skip: "no castaway with a story on Tonight",
-      });
-      const lastOut = async () => {
-        await tonight();
-        await p.locator(LAST_OUT).first().click();
-        await castSheet();
-        await wait(p, 900);
-      };
-      // The castaway's status names the night they left: it opens that night over their sheet.
-      await door("status-night", {
-        go: lastOut,
-        door: async () => p.locator("[data-cast-sheet] [data-night-door]").first(),
-        opened: async () => p.locator("[data-night-sheet] [data-episode-page]").last().waitFor({ timeout: 15000 }),
-        under: 1,
-        still: "[data-cast-sheet]",
-        skip: "nobody who left on Tonight",
-      });
-      // A stat's strip (Their numbers, a row opened): an episode in it goes to that episode of their story, in place.
-      await step("strip-story", async () => {
-        // Someone on alex's team (Lineup League's page), who has numbers.
-        await gamePage();
-        await p.locator("[data-game-page] [data-door-cast]").first().click();
-        await castSheet();
-        await wait(p, 900);
-        const row = p.locator("[data-cast-sheet] [data-stat-open]").first();
-        if (!(await row.count())) return "SKIP: no numbers for them";
-        await row.scrollIntoViewIfNeeded();
-        await row.click();
-        await wait(p, 600);
-        const marks = p.locator("[data-cast-sheet] [data-strip-episode]:not(:disabled)");
-        if (!(await marks.count())) return "SKIP: no episode in the strip";
-        const ep = marks.first();
-        const n = await ep.getAttribute("data-strip-episode");
-        const was = await dialogs(p).count();
-        await ep.scrollIntoViewIfNeeded();
-        await shot("strip-story", "before");
-        await ep.click();
-        await wait(p, 900);
-        await shot("strip-story", "after");
-        if ((await dialogs(p).count()) !== was) return "the strip opened a level";
-        const box = await p.locator(`[data-cast-sheet] [data-story-ep="${n}"]`).last().boundingBox();
-        return box && box.y > 0 && box.y + 24 < H ? null : `Episode ${n} of their story isn't in view`;
       });
       // Chat's landmark for an episode you've seen: the episode's page (a jump to the Episodes tab), back to the chat.
       await step("chat-episode", async () => {
@@ -508,7 +430,7 @@ const wanted = (id) => !ONLY || new RegExp(ONLY).test(id);
         await p.locator("[data-previously]").first().waitFor({ timeout: 45000 });
         await wait(p, 1500);
       };
-      const castOrNight = async () => p.locator("[data-cast-sheet], [data-night-sheet]").last().waitFor({ timeout: 20000 });
+      const castOrNight = async () => p.locator("[data-face-card], [data-night-sheet]").last().waitFor({ timeout: 20000 });
       await door("po-last", { go: previously, door: async () => p.locator("[data-po-last]").first(), opened: castOrNight, still: "[data-previously]", skip: "no Last time" });
       await door("po-gone", { go: previously, door: async () => p.locator("[data-po-gone] [data-door-cast]").first(), opened: castSheet, still: "[data-previously]", skip: "nobody gone yet" });
       await door("po-still", { go: previously, door: async () => p.locator("[data-po-still] [data-door-cast]").first(), opened: castSheet, still: "[data-previously]", skip: "nobody still in" });
@@ -530,7 +452,7 @@ const wanted = (id) => !ONLY || new RegExp(ONLY).test(id);
     // The draft room (step 2b): every castaway on it opens the one castaway sheet, the room's action (or who has them) at its foot.
     if (SETS.includes("draft") && ["draft-taken", "draft-slot", "draft-board-cell", "draft-queue-row", "draft-blind-slot", "draft-done-cell"].some(wanted)) {
       const dfx = require("./draft-fixture");
-      const draftSheet = async () => p.locator("[data-draft-sheet-body]").last().waitFor({ timeout: 20000 });
+      const draftSheet = async () => p.locator("[data-face-card]").last().waitFor({ timeout: 20000 });
       const footSays = (text) => async () => {
         const t = ((await p.locator("[data-draft-sheet-foot]").last().innerText().catch(() => "")) || "").replace(/\s+/g, " ").trim();
         return t.includes(text) ? null : `the foot says "${t}", not "${text}"`;
@@ -616,26 +538,26 @@ const wanted = (id) => !ONLY || new RegExp(ONLY).test(id);
     const WAIVERS = { open: ["waiver-spot", "waiver-picker-face", "waiver-picker-pick"], processed: ["waiver-move-face", "waiver-move-person"], idle: ["waiver-last-face"] };
     if (SETS.includes("waivers") && Object.values(WAIVERS).flat().some(wanted)) {
       const wfx = require("./waivers-fixture");
-      const wvSheet = async () => p.locator("[data-wv-sheet]").last().waitFor({ timeout: 20000 });
+      const wvSheet = async () => p.locator("[data-face-card]").last().waitFor({ timeout: 20000 });
       try {
         for (const [phase, ids] of Object.entries(WAIVERS)) {
           if (!ids.some(wanted)) continue;
-          await wfx.up(pool, [`--phase=${phase}`, "--ui=new"]);
+          await wfx.up(pool, [`--phase=${phase}`]);
           const season = (await one(`SELECT id FROM show_seasons WHERE name = 'zt-waivers' ORDER BY season_number DESC LIMIT 1`)).id;
           await as("zt_wplayer");
           const page = async () => {
             await p.goto(`${BASE}/show/${season}/waivers`, { waitUntil: "domcontentloaded" });
-            await p.locator("[data-wv-week], [data-wv-plate]").first().waitFor({ timeout: 45000 });
+            await p.locator("[data-wv-week], [data-wv-plate], [data-wv-head]").first().waitFor({ state: "attached", timeout: 45000 });
             await wait(p, 1500);
           };
           const picker = async () => {
             await page();
-            await p.locator("[data-wv-spot] [data-swap]").first().click();
+            await p.locator("[data-wv-all]").first().click();
             await p.locator("[data-wv-picker]").waitFor({ timeout: 15000 });
             await wait(p, 900);
           };
           if (phase === "open") {
-            await door("waiver-spot", { go: page, door: async () => p.locator("[data-wv-spot] [data-door-cast]").first(), opened: wvSheet, still: "[data-wv-spot]", skip: "no spot to fill" });
+            await door("waiver-spot", { go: page, door: async () => p.locator("li:has([data-wv-bring]) [data-door-cast]").first(), opened: wvSheet, still: "[data-wv-bring]", skip: "no spot to fill" });
             await door("waiver-picker-face", {
               go: picker,
               door: async () => p.locator("[data-wv-picker] [data-door-cast]").first(),
@@ -768,7 +690,7 @@ const wanted = (id) => !ONLY || new RegExp(ONLY).test(id);
           await p.locator("[data-sport-list]").first().waitFor({ timeout: 45000 });
           await wait(p, 1500);
         };
-        const athlete = async () => p.locator("[data-athlete-sheet]").last().waitFor({ timeout: 20000 });
+        const athlete = async () => p.locator("[data-face-card]").last().waitFor({ timeout: 20000 });
         await door("roster-person", { go: players, door: async () => p.locator("[data-roster-person]").first(), opened: athlete, still: "[data-roster]", skip: "nobody on the Players tab" });
         await door("roster-team", {
           go: players,
@@ -782,13 +704,13 @@ const wanted = (id) => !ONLY || new RegExp(ONLY).test(id);
             await sportCast(seasonId);
             await p.locator(qb ? `[data-sport-list] [data-athlete="${qb}"]` : "[data-sport-list] [data-athlete]").first().click();
             await athlete();
-            await p.locator("[data-athlete-sheet] [data-log-game]").first().waitFor({ timeout: 20000 }).catch(() => {});
+            await p.locator("[data-face-card] [data-log-game]").first().waitFor({ timeout: 20000 }).catch(() => {});
             await wait(p, 700);
           },
-          door: async () => p.locator("[data-athlete-sheet] [data-game-door]").first(),
+          door: async () => p.locator("[data-face-card] [data-game-door]").first(),
           opened: async () => p.locator("[data-game-view]").last().waitFor({ timeout: 20000 }),
           under: 1,
-          still: "[data-athlete-sheet]",
+          still: "[data-face-card]",
           skip: "no game in the athlete's log",
         });
         // A game on it: the season is a game now, and its Cast tab lists everyone by team.

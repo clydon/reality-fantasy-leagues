@@ -4,9 +4,13 @@
 // last week's answers one tap down), the roster and Gone (B's wall, the user's pick, with the gone as small greyed faces: the user
 // struck out the big Out cards), the final order (B's, crowned), Best on the night (B's bars) and the season's stats (two side by
 // side, names whole). Dev only (the lab).
+import { backIn } from "@/lib/game/away";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronRight } from "lucide-react";
-import { m, useInView } from "@/components/motion";
+import { m, useInView } from "@/new/ui/motion";
+import { endsOf, wasA, whoWon } from "@/lib/game/finished";
+import { arePairs } from "@/lib/game/pairs";
+import { resultIn } from "@/lib/game/part-words";
 import { newsOf, numberOf, unitOf, type Standing, type Stat } from "@/lib/stats/every";
 import { useTrivia, type SeasonStats } from "../../data";
 import { Avatar } from "../../ui/bars";
@@ -14,7 +18,7 @@ import { FitLine, FitName } from "../../ui/fit-line";
 import { useMe } from "../../session";
 import type { ShowData } from "../../screens/show-space";
 import { openTrivia } from "../../show/trivia";
-import { statColour } from "../../show/cast-sheet";
+import { statColour } from "../../show/board-row";
 import { useEvery } from "../../show/every/page";
 import { upTo } from "../../show/every/home";
 import { useOpenStats } from "../../show/every/pieces";
@@ -22,9 +26,12 @@ import { useNav } from "../../nav";
 import { paths } from "../../routes";
 import { first, nth, tribesOf, winnersOf, type Lab, type LabCast } from "./data";
 import { FinalsLine, Head, Photo, Tag } from "./parts";
+import { Crowd, isCrowd } from "../crowd";
+import { PairTile } from "../pair-tile";
 import { rosterMarks, triviaAnswers, type Answered } from "./words";
 import { ColourShift, EASE, Enter, Rise, STEP, T, useLook, Waits } from "./motion";
 
+const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const shortOf = (lab: Lab) => (name: string) => lab.short[name] ?? first(name);
 
 /** Grows from its left end the first time it's scrolled into view on a news look (a wave, one bar a beat); otherwise simply there. */
@@ -109,7 +116,7 @@ export function Trivia({ show, lab }: { show: ShowData; lab: Lab }) {
   );
   return (
     <section className="mt-8 px-4" data-a2-trivia>
-      <Head aside={`${lab.show.name}${lab.show.season ? ` ${lab.show.season}` : ""}`}>Trivia</Head>
+      <Head aside={`${lab.show.name}${lab.show.tail}`}>Trivia</Head>
       <div className={`mt-3 rounded-[4px] bg-card px-4 pt-3.5 outline-1 -outline-offset-1 outline-border ${opens ? "pb-1" : "pb-3.5"}`}>
         <div className="flex items-center gap-3">
           <span className="min-w-0 flex-1">
@@ -185,20 +192,30 @@ export function Trivia({ show, lab }: { show: ShowData; lab: Lab }) {
 
 // ---------- the roster and Gone ----------
 
-/** Everyone still in, under their group, the last episode's Immunity and Reward on their faces; then Gone, small greyed faces. */
+/** Everyone still in, under their group, the last episode's Immunity and Reward on their faces; then Gone, small greyed faces. Once a season
+ *  nobody wins is over, whoever was there at the end of it stands where they did. */
 export function Roster({ show, lab, open }: { show: ShowData; lab: Lab; open: (name: string) => void }) {
   const short = shortOf(lab);
-  const tribes = tribesOf(lab.stillIn);
-  const { marks: news, said } = rosterMarks(winnersOf(lab.last).map((w) => ({ label: w.label, names: w.faces.map((f) => f.name) })), tribes.map((t) => ({ name: t.name, people: t.people.map((p) => p.name) })));
+  const ended = endsOf(lab.cast);
+  const here = [...lab.stillIn, ...ended.flatMap((x) => x.people)];
+  const tribes = tribesOf(here);
+  const won = winnersOf(lab.last).map((w) => ({ label: w.label, names: w.faces.map((f) => f.name) }));
+  const { marks: news, said } = rosterMarks(won, tribes.map((t) => ({ name: t.name, people: t.people.map((p) => p.name) })), short);
   const grouped = tribes.some((t) => t.name !== "—") && tribes.length > 1;
+  // Pairs are a tile each under one heading, never nine headings.
+  const pairs = grouped && arePairs(tribes, lab.phase?.groups?.type);
   const gone = lab.cast.filter((c) => c.left && !c.won && c.knocked).sort((a, b) => (b.out ?? 0) - (a.out ?? 0) || (a.place ?? 0) - (b.place ?? 0));
+  // Where the show keeps whoever's left until they're back or out for good, under its own name for it (docs/PLAN-returns.md).
+  const waiting = gone.filter((c) => c.waits);
+  const home = gone.filter((c) => !c.waits);
   const word = show.words.people.toLowerCase();
   const { look } = useLook();
   // No cast known (a show nobody's set up): no heading over nothing.
-  if (!lab.stillIn.length && !gone.length) return null;
+  if (!here.length && !gone.length) return null;
   const tile = (c: LabCast, gone?: boolean) => {
     const mark = news.get(c.name);
     const fresh = gone && c.out === lab.mark && look === "news";
+    const back = !gone && backIn(c, lab.mark);
     return (
       <button key={c.id} type="button" onClick={() => open(c.name)} className="nd-press min-w-0 self-start text-left">
         {fresh && c.photo ? (
@@ -207,20 +224,28 @@ export function Roster({ show, lab, open }: { show: ShowData; lab: Lab; open: (n
             <ColourShift src={c.photo} mode="drain" to={0} delay={0.15} className="absolute inset-0" imgClassName="object-top" greyClassName="opacity-55" inView />
           </span>
         ) : (
-          <Photo c={c} gone={gone} className={`aspect-square w-full ${mark?.tone === "good" ? "shadow-[0_0_0_2px_var(--good)]" : ""}`} mark={mark && !gone && <Tag tone={mark.tone} className="absolute bottom-[3px] left-0 max-w-full whitespace-nowrap text-badge">{mark.label}</Tag>} />
+          <Photo c={c} gone={gone} className={`aspect-square w-full ${mark?.tone === "good" ? "shadow-[0_0_0_2px_var(--good)]" : ""}`} mark={back ? <Tag tone="good" className="absolute bottom-[3px] left-0 text-badge">Back</Tag> : mark && !gone && <Tag tone={mark.tone} className="absolute bottom-[3px] left-0 max-w-full whitespace-nowrap text-badge">{mark.label}</Tag>} />
         )}
         <span className={`mt-1 block text-badge font-semibold leading-tight ${gone ? "text-muted-foreground" : ""}`}>
           <FitName px={11}>{short(c.name)}</FitName>
         </span>
         {gone && <span className="block type-num text-badge text-muted-foreground">Ep {c.out}</span>}
+        {gone && lab.was[c.name] && <span data-was={lab.was[c.name]} className="block text-badge font-semibold leading-tight">{lab.was[c.name]}</span>}
       </button>
     );
   };
   return (
     <>
       <section className="mt-8 px-4" data-a2-roster>
-        <Head aside={lab.mark ? `After Ep ${lab.mark}` : `${lab.stillIn.length} ${word}`}>{gone.length ? `${lab.stillIn.length} left` : `The ${word}`}</Head>
-        <div className="mt-3 flex flex-col gap-4">
+        <Head aside={lab.mark ? `${lab.phase && !lab.phase.first ? `${lab.phase.name} · after` : "After"} Ep ${lab.mark}` : `${here.length} ${word}`}>{ended.length ? ended.map((x) => x.said).join(", ") : gone.length ? `${lab.stillIn.length} still in` : `The ${word}`}</Head>
+        {pairs && (
+          <div data-pairs={tribes.length} className="mt-3 grid grid-cols-3 gap-x-2.5 gap-y-3">
+            {tribes.map((t) => (
+              <PairTile key={t.name} px={12} onOpen={open} pair={{ name: t.name, people: t.people.map((c) => ({ name: c.name, first: short(c.name), photo: c.photo })) }} sub={won.filter((w) => t.people.some((c) => w.names.includes(c.name))).map((w) => resultIn(`Won the ${w.label}`, null, 20)).find(Boolean) || undefined} />
+            ))}
+          </div>
+        )}
+        {!pairs && <div className="mt-3 flex flex-col gap-4">
           {tribes.map((t) => (
             <div key={t.name}>
               {grouped && (
@@ -231,15 +256,21 @@ export function Roster({ show, lab, open }: { show: ShowData; lab: Lab; open: (n
                 </div>
               )}
               {!grouped && said.has(t.name) && <p className="-mt-1.5 mb-2.5 type-small text-muted-foreground">{said.get(t.name)}</p>}
-              <div className="grid grid-cols-5 gap-x-2 gap-y-2.5">{t.people.map((c) => tile(c))}</div>
+              {isCrowd(t.people) ? <Crowd people={t.people} first={12} onOpen={(c) => open(c.name)} label={`All ${t.people.length} ${word}`} /> : <div className="grid grid-cols-5 gap-x-2 gap-y-2.5">{t.people.map((c) => tile(c))}</div>}
             </div>
           ))}
-        </div>
+        </div>}
       </section>
-      {gone.length > 0 && (
+      {waiting.length > 0 && (
+        <section className="mt-7 px-4" data-a2-waiting>
+          <Head aside={`${waiting.length} could come back`}>{waiting[0].waits}</Head>
+          <div className="mt-3 grid grid-cols-5 gap-x-2 gap-y-2.5">{waiting.map((c) => tile(c, true))}</div>
+        </section>
+      )}
+      {home.length > 0 && (
         <section className="mt-7 px-4" data-a2-gone>
-          <Head aside={`${gone.length} gone`}>Gone</Head>
-          <div className="mt-3 grid grid-cols-5 gap-x-2 gap-y-2.5">{gone.map((c) => tile(c, true))}</div>
+          <Head aside={`${home.length} gone`}>Gone</Head>
+          <div className="mt-3">{isCrowd(home) ? <Crowd people={home} first={12} onOpen={(c) => open(c.name)} line={(c) => (c.out ? `Ep ${c.out}` : null)} label={`All ${home.length} gone`} /> : <div className="grid grid-cols-5 gap-x-2 gap-y-2.5">{home.map((c) => tile(c, true))}</div>}</div>
         </section>
       )}
     </>
@@ -248,18 +279,22 @@ export function Roster({ show, lab, open }: { show: ShowData; lab: Lab; open: (n
 
 // ---------- the final order ----------
 
-/** The season over: the winner crowned, the finalists by place, everyone else greyed with their place, then your games in one line. */
-export function FinalOrder({ lab, open, seasonId, word }: { lab: Lab; open: (name: string) => void; seasonId: string; /** The show's word for its people ("Castaways"). */ word: string }) {
+/** The season over: whoever won it crowned, the finalists by place, everyone else greyed with their place, then your games in one line. Who
+ *  won and who was a finalist is the show's own rules' (lib/game/finished.ts), never a place: eight can make a final. */
+export function FinalOrder({ lab, open, seasonId, word, ep }: { lab: Lab; open: (name: string) => void; seasonId: string; /** The show's word for its people ("Castaways"). */ word: string; /** Its short word for an episode ("Ep"). */ ep: string }) {
   const short = shortOf(lab);
   const order = lab.cast.slice().sort((a, b) => (a.place ?? 99) - (b.place ?? 99));
   // Winners by name (The Traitors can have several): one is crowned large, several stand side by side, each with the tag.
-  const winners = order.filter((c) => c.won || c.place === 1);
+  const winners = lab.winners;
   const w = winners.length === 1 ? winners[0] : null;
   const rest = order.filter((c) => !winners.includes(c));
   // The show's own title for it ("Sole Survivor", "Winner"), as its results say it.
-  const title = lab.seen.flatMap((e) => e.out ?? []).find((o) => o.place === 1)?.method || "Winner";
-  const finalists = rest.filter((c) => c.place != null && c.place <= 3);
-  const others = rest.filter((c) => !(c.place != null && c.place <= 3));
+  const title = whoWon(lab.seen.flatMap((e) => e.out ?? []))[0]?.method || "Winner";
+  const finalists = rest.filter((c) => c.left && !c.knocked);
+  const others = rest.filter((c) => !finalists.includes(c));
+  // Somebody cut on an earlier night of a final that ran over several: which, beside the place.
+  const lastNight = Math.max(...winners.map((c) => c.out ?? 0));
+  const reached = (c: LabCast) => (c.out && c.out < lastNight ? `cut in ${ep} ${c.out}` : "finalist");
   return (
     <Waits className="mt-6 px-4" data-final-order="">
       <Head aside={`${lab.cast.length} ${word.toLowerCase()}`}>The final order</Head>
@@ -277,7 +312,7 @@ export function FinalOrder({ lab, open, seasonId, word }: { lab: Lab; open: (nam
               <b className="type-caption text-headline-card leading-[.95]">
                 <Rise delay={0.5} className="name-gap">{w.name}</Rise>
               </b>
-              <small className="type-small text-plate-muted">Outlasted {lab.cast.length - 1}</small>
+              <small className="type-small text-plate-muted">{[lab.was[w.name] && upper(wasA(lab.was[w.name], title) ?? ""), lab.mate[w.name] && `With ${lab.mate[w.name]}`, `Outlasted ${lab.cast.length - 1}`].filter(Boolean).join(" · ")}</small>
             </span>
           </button>
         </Enter>
@@ -294,6 +329,7 @@ export function FinalOrder({ lab, open, seasonId, word }: { lab: Lab; open: (nam
                       {c.name}
                     </FitLine>
                   </b>
+                  {(lab.was[c.name] || lab.mate[c.name]) && <small className="mt-1 block type-small text-plate-muted">{[lab.was[c.name] && upper(wasA(lab.was[c.name], title) ?? ""), lab.mate[c.name] && `With ${lab.mate[c.name]}`].filter(Boolean).join(" · ")}</small>}
                 </span>
               </button>
             </Enter>
@@ -308,7 +344,7 @@ export function FinalOrder({ lab, open, seasonId, word }: { lab: Lab; open: (nam
                 <Photo c={c} size={48} />
                 <span className="min-w-0">
                   <b className="block type-row leading-tight">{c.name}</b>
-                  <small className="block type-small text-muted-foreground">{c.place ? `${nth(c.place)} · finalist` : "Finalist"}</small>
+                  <small className="block type-small text-muted-foreground">{[c.place ? nth(c.place) : null, reached(c), lab.was[c.name] && wasA(lab.was[c.name]), lab.mate[c.name] && `with ${lab.mate[c.name]}`].filter(Boolean).join(" · ")}</small>
                 </span>
               </button>
             </Enter>
@@ -323,6 +359,7 @@ export function FinalOrder({ lab, open, seasonId, word }: { lab: Lab; open: (nam
               <FitName px={11}>{short(c.name)}</FitName>
             </span>
             <span className="block type-num text-badge text-muted-foreground">{c.place ? nth(c.place) : ""}</span>
+            {lab.was[c.name] && <span data-was={lab.was[c.name]} className="block text-badge font-semibold leading-tight">{lab.was[c.name]}</span>}
           </Placed>
         ))}
       </div>

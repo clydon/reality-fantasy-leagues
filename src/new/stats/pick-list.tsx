@@ -3,7 +3,9 @@
 import { useMemo, useState } from "react";
 import { Check, ChevronDown, ChevronLeft } from "lucide-react";
 import { barOf, shown, sortRows, type TableCol, type TableRow } from "@/lib/stats/table";
+import { WhoMark } from "../face/card";
 import { Face } from "../show/parts";
+import { HurtTag } from "./player-line";
 import { RowTag, TwoWay } from "./stats-table";
 
 // A pick's Pick side as a list (docs/PLAN-player-stats.md Phase 4; the mock's s-pick, the journey's path 1: Andrew at halftime): each
@@ -39,7 +41,7 @@ export function PickStatsSwitch({ view, onView, picked }: { view: "pick" | "stat
 }
 
 /** Who can be picked when nothing counts them (no numbers for this league, or none read yet): by name, saying so; nothing pretends. */
-export function PlainPickList({ rows, first, picked, onToggle, line, restLabel }: { rows: TableRow[]; first: (row: TableRow) => boolean; picked: (row: TableRow) => boolean; onToggle: (row: TableRow) => void; line: string; restLabel: (n: number) => string }) {
+export function PlainPickList({ rows, first, picked, onToggle, onOpen, line, restLabel }: { rows: TableRow[]; /** Their card, by the i on their face: the row picks. */ onOpen?: (row: TableRow) => void; first: (row: TableRow) => boolean; picked: (row: TableRow) => boolean; onToggle: (row: TableRow) => void; line: string; restLabel: (n: number) => string }) {
   const [open, setOpen] = useState(false);
   const by = (a: TableRow, b: TableRow) => Number(!!a.out) - Number(!!b.out) || a.name.localeCompare(b.name);
   // Whoever usually does it first (a pool's positions), the rest folded; a pick already made shows wherever it is.
@@ -48,7 +50,7 @@ export function PlainPickList({ rows, first, picked, onToggle, line, restLabel }
   const item = (r: TableRow) => {
     const on = picked(r);
     return (
-      <li key={r.id} className={`border-b border-border ${r.out && !on ? "opacity-55" : ""}`}>
+      <li key={r.id} className={`relative border-b border-border ${r.out && !on ? "opacity-55" : ""}`}>
         <button type="button" aria-pressed={on} data-ring={r.id} data-answer-face={r.id} data-answer-name={r.name} disabled={!!r.out && !on} onClick={() => onToggle(r)} className="nd-press flex min-h-16 w-full items-center gap-3 px-4 text-left">
           {/* The face plate, as the numbers' list has it: no list of people is names alone (the user, 2026-12-04). */}
           <Face src={r.photo} name={r.short || r.name} out={!!r.out} className="size-9 flex-none rounded-[6px] bg-secondary" />
@@ -61,6 +63,11 @@ export function PlainPickList({ rows, first, picked, onToggle, line, restLabel }
           </span>
           <i aria-hidden className={`grid size-7 flex-none place-items-center rounded-full ${on ? "bg-foreground text-background" : "shadow-[inset_0_0_0_2px_var(--edge)]"}`}>{on && <Check className="size-4 stroke-[3]" />}</i>
         </button>
+        {onOpen && (
+          <span className="pointer-events-none absolute left-4 top-1/2 size-9 -translate-y-1/2 [&>button]:pointer-events-auto">
+            <WhoMark small name={r.short || r.name} onOpen={() => onOpen(r)} />
+          </span>
+        )}
       </li>
     );
   };
@@ -104,6 +111,8 @@ export function PlayerRow({
   projected = false,
   className = "",
   yours = false,
+  own = null,
+  hurt = null,
 }: {
   row: TableRow;
   col: TableCol | null;
@@ -123,14 +132,20 @@ export function PlayerRow({
   className?: string;
   /** His face wears the white ring that says yours (a bid of yours, in an auction). */
   yours?: boolean;
+  /** His position's own number, in words ("88.4 yards a game"), in the line under his name ("" to have his team there, as without it): one number leads
+   *  the row, so the season's under it isn't said. */
+  own?: string | null;
+  /** Hurt, by the letter his league uses. */
+  hurt?: { code: string; status: string } | null;
 }) {
   let total = 0;
   if (col) for (const k in col.of) total += (r.stats[k] ?? 0) * col.of[k];
-  const how = projected && col && r.games ? `${Math.round((total / r.games) * 10) / 10} a game so far` : col && col.per === "game" && r.games ? `${Math.round(total * 10) / 10} in ${r.games} ${r.games === 1 ? "game" : "games"}` : null;
+  const averaged = projected && col && r.games ? `${Math.round((total / r.games) * 10) / 10} a game` : null;
+  const how = averaged ? `${averaged} so far` : col && col.per === "game" && r.games ? `${Math.round(total * 10) / 10} in ${r.games} ${r.games === 1 ? "game" : "games"}` : null;
   return (
     <li {...data} className={`relative flex min-h-16 items-center gap-1 border-b border-border pl-4 pr-3 ${why ? "opacity-55" : ""} ${className}`}>
-      <button type="button" data-open-row={r.id} onClick={onOpen} aria-label={`${r.name}${r.sub ? `, ${r.sub}` : ""}${col ? `, ${shown(col, value)} ${col.label.toLowerCase()}` : ""}. Open`} className="nd-press grid min-h-16 min-w-0 flex-1 grid-cols-[36px_1fr_auto] items-center gap-2.5 text-left">
-        <Face src={r.photo} name={r.short} out={!!why} className={`size-9 rounded-[6px] bg-secondary ${yours ? "shadow-[0_0_0_2px_var(--foreground)]" : ""}`} />
+      <button type="button" data-open-row={r.id} onClick={onOpen} aria-label={`${r.name}${r.sub ? `, ${r.sub}` : ""}${col ? `, ${shown(col, value)} ${col.label.toLowerCase()}` : ""}. Open`} className="nd-press grid min-h-16 min-w-0 flex-1 grid-cols-[44px_1fr_auto] items-center gap-2.5 text-left">
+        <Face src={r.photo} name={r.short} out={!!why} className={`size-11 rounded-[3px] bg-secondary ${yours ? "shadow-[0_0_0_2px_var(--foreground)]" : ""}`} />
         <span className="min-w-0 py-2">
           <b className="block truncate text-row font-bold">
             {/* An athlete by surname and number, as the Players tab has them (lane 6 part 61: the draft said "Jaxson Dart"). */}
@@ -139,18 +154,24 @@ export function PlayerRow({
           </b>
           <small className="mt-0.5 flex min-w-0 items-center gap-[5px] text-detail text-muted-foreground">
             <RowTag row={r} sport={sport} />
-            <span className="truncate">{[r.sub, r.tag?.name, why].filter(Boolean).join(" · ")}</span>
+            <HurtTag hurt={hurt} />
+            {/* (With one number leading the row, a projection's own average so far goes here; his team's name gives way first.) */}
+            <span className="truncate">
+              {[r.sub, own || (own != null && averaged ? null : r.tag?.name)].filter(Boolean).join(" · ")}
+              {own != null && averaged && r.tag?.name ? <span className="max-[374px]:hidden">{` · ${r.tag.name}`}</span> : null}
+              {[own != null ? averaged : null, why].filter(Boolean).map((x) => ` · ${x}`)}
+            </span>
           </small>
         </span>
         {col && (
           <span className="text-right">
             <b className={`type-num block text-num-lead ${value ? "" : "text-muted-foreground"}`}>{shown(col, value)}</b>
-            {(unit ? col.short : how) && <small className="mt-0.5 block text-badge text-muted-foreground">{unit ? col.short : how}</small>}
+            {(unit ? col.short : own != null ? null : how) && <small className="mt-0.5 block text-badge text-muted-foreground">{unit ? col.short : how}</small>}
           </span>
         )}
       </button>
       {end}
-      {bar > 0 && <i aria-hidden className={`pointer-events-none absolute bottom-[-1px] left-[62px] block rounded-[2px] ${lead ? "h-1 bg-foreground" : "h-[3px] bg-edge"}`} style={{ width: `calc((100% - 62px - 56px - 44px) * ${Math.min(1, bar).toFixed(3)})` }} />}
+      {bar > 0 && <i aria-hidden className={`pointer-events-none absolute bottom-[-1px] left-[70px] block rounded-[2px] ${lead ? "h-1 bg-foreground" : "h-[3px] bg-edge"}`} style={{ width: `calc((100% - 70px - 56px - 44px) * ${Math.min(1, bar).toFixed(3)})` }} />}
     </li>
   );
 }

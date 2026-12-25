@@ -9,10 +9,10 @@ import { epName, type GameLabel } from "@/lib/game/show-words";
 import { nightRowOf, type NightChange, type NightLine } from "@/lib/game/night-rows";
 import { nightKind, type Square } from "@/lib/game/game-plays";
 import { useCouchGames, useCouchOthers, useEpisodeBingo, useSeasonArchive, useSeasonGame, useTrivia, type ArchivedGame, type GameView, type JoinGame, type TableRow } from "../data";
-import { gameInk, ordinal, ownName } from "../games";
+import { gameColour, ordinal, ownName } from "../games";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
-import { episodesOf, type ShowData } from "../screens/show-space";
+import { episodesOf, type ShowData } from "./use-show";
 import { Avatar } from "../ui/bars";
 import { FitName } from "../ui/fit-line";
 import { Btn } from "../ui/parts";
@@ -78,7 +78,7 @@ const sqAt = (g: GameView, playerId: string, n: number): Square | null => g.play
 
 /** How each seat moved over episode `n` (up positive), by player id: the engine's places before it (GameView.was), else, for a game
  *  ranked by points the server counts (calls, bingo, answers), their totals before it ranked the same way. */
-function movesOf(g: GameView, n: number): Map<string, number> | null {
+export function movesOf(g: GameView, n: number): Map<string, number> | null {
   if (g.through !== n || !g.plays.episodes.includes(n) || (g.from !== null && n <= g.from)) return null;
   const out = new Map<string, number>();
   if (g.was) {
@@ -236,7 +236,7 @@ function nightOf(g: GameView, n: number): Night {
 
 
 /** How a place moved: a teal caret up, a bone one down, a muted dash held; nothing when it can't be said. */
-function Moved({ by, small, motion }: { by: number | null | undefined; small?: boolean; motion?: boolean }) {
+export function Moved({ by, small, motion }: { by: number | null | undefined; small?: boolean; motion?: boolean }) {
   if (by === null || by === undefined) return null;
   if (by === 0) return null;
   const up = by > 0;
@@ -523,7 +523,7 @@ function NightCard({ night, name, show, parent = null, open: openDoor }: { night
       opens={opens}
       onToggle={() => opens && setOpen((o) => !o)}
       name={name}
-      dot={gameInk(whole.gameName)}
+      dot={gameColour(whole.gameName)}
       // A game in stages names the stage that played (with what's left of the game) where another game says its span.
       length={parent ? [g.name.startsWith(`${parent.name} · `) ? g.name.slice(parent.name.length + 3) : g.name, lengthOf(whole, show, n).split(" · ")[1]].filter(Boolean).join(" · ") : lengthOf(whole, show, n)}
       second={
@@ -609,7 +609,7 @@ function QuickCard({ a, show, n, open: openDoor }: { a: ArchivedGame; show: Show
       opens={opens}
       onToggle={() => opens && setOpen(!open)}
       name={name}
-      dot={gameInk(a.gameName)}
+      dot={gameColour(a.gameName)}
       second={
         <small className={`min-w-0 text-detail text-muted-foreground ${whole ? "" : "truncate"}`}>
           {a.you && !a.nobody ? `You ${placeWord(a.you)} of ${a.players} · ${fmt(a.you.total)} ${a.you.total === 1 ? "point" : "points"}` : a.you ? `${a.players} played` : "You didn't play"}
@@ -842,9 +842,9 @@ export function EpisodeExtras({ show, n, part }: { show: ShowData; n: number; pa
 /** A group's label inside the section: "One-episode games", "Longer games". */
 const GroupLabel = ({ children }: { children: ReactNode }) => <p className="type-label pb-1.5 text-muted-foreground">{children}</p>;
 
-/** The one-episode games that played episode `n`, a row each led by who won; three, or two and a fold. On a show's Games tab
- *  (games-list.tsx) and in a sport's night. */
-export function QuickResults({ quick, show, n, open }: { quick: ArchivedGame[]; show: ShowData; n: number; open: (d: Door) => void }) {
+/** The one-episode games that played episode `n`, a row each led by who won; three, or two and a fold: in a sport's
+ *  night (a show's Games tab says them under What's on: us/tab.tsx). */
+function QuickResults({ quick, show, n, open }: { quick: ArchivedGame[]; show: ShowData; n: number; open: (d: Door) => void }) {
   const [all, setAll] = useState(false);
   const shown = all || quick.length <= 3 ? quick : quick.slice(0, 2);
   const firsts = quick.filter((a) => a.you && a.you.place === 1 && !a.level && !a.nobody).length;
@@ -938,7 +938,7 @@ function Stamp({ words, quiet }: { words: string; quiet: boolean }) {
 // ---------- the couch's games, for someone who watches ----------
 
 /**
- * In a sport's You last watched (a show's are its Games tab's cards: games-list.tsx), for someone who plays no game on it (the user's yes, 2026-11-28, decisions.md: "Someone who watches sees
+ * In a sport's You last watched (a show's are on its Games tab, everybody's in the one table: us/tab.tsx), for someone who plays no game on it (the user's yes, 2026-11-28, decisions.md: "Someone who watches sees
  * the couch's games"): the couch's games here that are still on, each read at your own mark by the server (couchOthers, the castaway
  * sheet's read), so nothing past the episode you've seen. A row a game: its night in its own words ("sam had the night", "jordan's
  * pick went home"), who leads; it opens to everyone's standing. A game you could still join says so; joining is above, with the
@@ -974,7 +974,7 @@ export function CouchGames({ show, open }: { show: ShowData; open: (d: Door) => 
             opens={counted && g.table.length > 0}
             onToggle={() => setOpened((o) => (o === g.leagueId ? null : g.leagueId))}
             name={name}
-            dot={gameInk(g.gameName)}
+            dot={gameColour(g.gameName)}
             length={lengthOf(g, show, n)}
             second={
               <small className={`min-w-0 truncate text-detail ${news ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
@@ -1024,7 +1024,7 @@ export function JoinRows({ show, ep }: { show: ShowData; ep: number }) {
           <LaunchRow
             key={g.leagueId}
             data={{ "data-join-row": g.leagueId }}
-            dot={quickOne ? undefined : gameInk(g.gameName)}
+            dot={quickOne ? undefined : gameColour(g.gameName)}
             name={quickOne ? quickName(g.name) : ownName(g)}
             length={quickOne ? null : g.span ? `${show.words.ep}s ${g.span.from}–${g.span.to}` : "Season"}
             href={paths.gamePage(seasonId, g.leagueId)}

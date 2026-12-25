@@ -12,7 +12,7 @@
 //     have, a spec our check refuses, someone not on the couch); a game in stages with a computer player seated in each stage (E1e); computer
 //     players answering a Prediction sheet (at once Together; at your own pace, each week as alex reveals the one before, never past
 //     the game: E1b), answering a boot order and staking the Bank game's (E1b), playing Bingo and Weekly Calls (E1c);
-//   - Run it back's page: `again` gives the old game's rules (`againSpec`, its dates left out);
+//   - Play it again's page: `again` gives the old game's rules (`againSpec`, its dates left out);
 //   - a moment added for research from our AI's offer (added-moments: what Describe's "Add it for research" calls), read back
 //     on the page and scored by a game built with it.
 //   In a real browser at --width (390 by default), as jordan: the Games tab's Start a game opens the gallery (Choose a game, the
@@ -110,7 +110,7 @@ async function apiHalf(pool, fx, bot) {
   const pack = o.wizard.page.pack;
   check(pack.couch && pack.couch.people === 4, `...the couch's 4 (${pack.couch && pack.couch.people})`);
   check(pack.cast.length > 0 && pack.cast.every((c) => !c.out || c.out.episode <= 5), "...the cast as alex has seen it (no exit past Episode 5)");
-  check(o.wizard.asksLeft === 10 && o.wizard.tells === 3 && o.from === 6 && o.againSpec === null, `...asks left ${o.wizard.asksLeft}, Start tells ${o.wizard.tells}, from Episode ${o.from}, no Run it back`);
+  check(o.wizard.asksLeft === 10 && o.wizard.tells === 3 && o.from === 6 && o.againSpec === null, `...asks left ${o.wizard.asksLeft}, Start tells ${o.wizard.tells}, from Episode ${o.from}, no Play it again`);
 
   // A catalog game, changed by the catalog's own change.
   const { pg, spec: fantasy } = baseGame(o, "fantasy");
@@ -222,10 +222,10 @@ async function apiHalf(pool, fx, bot) {
   const off = await casey.call("POST", url, { spec: captained, tell: false });
   check(off.status === 403 || off.status === 404, `someone not on the couch (${off.status})`);
 
-  // Run it back's page: the old game's rules, its dates left out.
+  // Play it again's page: the old game's rules, its dates left out.
   const back = await alex.call("GET", `${url}&wizard=1&again=${lid}`);
   const as = back.body && back.body.againSpec;
-  check(back.status === 200 && as && !as.span && as.score && as.score.captain && back.body.again && back.body.again.leagueId === lid, "Run it back's page: the old game's rules (the captain), its dates left out", JSON.stringify(back.body && { again: back.body.again, as }).slice(0, 300));
+  check(back.status === 200 && as && !as.span && as.score && as.score.captain && back.body.again && back.body.again.leagueId === lid, "Play it again's page: the old game's rules (the captain), its dates left out", JSON.stringify(back.body && { again: back.body.again, as }).slice(0, 300));
 
   // A moment added for research, from our AI's offer (Describe's "Add it for research"), then scored.
   const wordsUrl = `/api/seasons/${sid}/game-words`;
@@ -268,7 +268,7 @@ async function browserHalf(pool, fx, bot) {
     await page.goto(`${BASE}/show/${sid}/games`);
     // Start a game's own entry (the Games tab's Start row, or its first-game button): never What's on's Make a game rows, which
     // lead the tab while an episode airs and open the watch along (BACKLOG 414).
-    await page.locator('[data-start-row="start"], [data-play-start]').first().click({ timeout: 60000 });
+    await require("./show-tab").start(page);
     await page.locator("[data-gallery=gallery]").waitFor({ timeout: 60000 });
     await page.waitForTimeout(500);
   };

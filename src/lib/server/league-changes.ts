@@ -5,6 +5,7 @@ import { undoResults } from "@/lib/game/results-changes";
 import type { LeagueState } from "@/lib/game/types";
 import type { ChangeUndo, GameUndo, MemberUndo, Tier } from "./change-log";
 import { isSuperAdminUser, type SessionUser } from "./auth-helpers";
+import { EVERYTHING, seenThrough } from "./guard";
 import { withdrawResults } from "./community-results";
 import { joinedLeague, requireCouch } from "./couches";
 import { anyLockedDown, FROZEN, FROZEN_FIELDS, setLockFlags, setQuestions } from "./backstage-games";
@@ -13,7 +14,9 @@ import { pool, withLeagueLock, HttpError } from "./db";
 import { deletedHere, restoreGame } from "./end-game";
 import { refused } from "./game-writes";
 import { undoRulebookChange } from "./ours";
+import { notifyPointsBack } from "./push-events";
 import { setLeagueRole } from "./roles";
+import { putSeatBack } from "./seat-back";
 import { shareCheck } from "./shared-seats";
 import { syncLeagueDecisions } from "./season-decisions";
 import { games } from "./show-space";
@@ -156,7 +159,9 @@ export async function changesFor(user: SessionUser, seasonId: string, couchId: s
   const names = new Map([...here, ...gone].map((g) => [g.leagueId, g.name]));
   const latest = await latestResults(ids);
   const batches = new Map<string, ChangeRow[]>();
-  for (const r of rows) batches.set(r.batch, [...(batches.get(r.batch) ?? []), r]);
+  // (Points changed on something the show only sprang later is news from that episode: game-points.ts pointsSave.)
+  const seen = rows.some((r) => r.kind === "rules.points" && r.episode !== null) ? await seenThrough(user.id, seasonId) : EVERYTHING;
+  for (const r of rows) if (r.kind !== "rules.points" || (r.episode ?? 0) <= seen) batches.set(r.batch, [...(batches.get(r.batch) ?? []), r]);
   return { lines: [...batches.values()].map((b) => lineOf(b, names, runs, latest, user.id, commissions)), runs: runs.size > 0 };
 }
 
@@ -325,6 +330,8 @@ export async function undoBatch(user: SessionUser, seasonId: string, couchId: st
       await mark(client);
     });
     if (undo.type === "member") await joinedLeague(r.league_id, undo.userId);
+    // A game's points, put back after its people had been told they'd changed (game-points.ts): they're told that too.
+    if (r.kind === "rules.points") notifyPointsBack({ leagueId: r.league_id, batch: r.batch });
   }
   return { undone: rows.length, text: rows[0].text };
 }
@@ -338,7 +345,7 @@ function freezes(undo: ChangeUndo): boolean {
 }
 
 /**
- * Someone taken out of a game (or who left it) comes back: their seat (reclaimed, or a new one if it went before the draft) and
+ * Someone taken out of a game (or who left it) comes back: their seat (reclaimed, or put back as it was if it went: seat-back.ts) and
  * membership. Recent changes' Undo, and the desk's Put back (docs/PLAN-desk-parity.md part 6b), at any time.
  */
 export async function restoreMember(s: LeagueState, client: PoolClient, leagueId: string, undo: MemberUndo): Promise<void> {
@@ -355,7 +362,7 @@ export async function restoreMember(s: LeagueState, client: PoolClient, leagueId
     if ("problem" in share) throw new HttpError(409, `Their team has changed since: ${share.problem.charAt(0).toLowerCase()}${share.problem.slice(1)}`);
     slot = share.slot;
   } else if (seat?.disabled && (!seat.disabledFromUserId || seat.disabledFromUserId === undo.userId)) StateLogic.reclaimPlayer(s, playerId);
-  else if (undo.removed || !seat) playerId = StateLogic.addPlayer(s, undo.name).id;
+  else if (undo.removed || !seat) playerId = putSeatBack(s, undo);
   else throw new HttpError(409, "Their seat has changed since");
   await client.query("INSERT INTO league_memberships (league_id, user_id, player_id, role, results_seen_through, explainer_seen_at, seat_slot) VALUES ($1, $2, $3, $4, $5, now(), $6)", [
     leagueId,

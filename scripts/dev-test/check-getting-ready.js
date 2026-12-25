@@ -111,7 +111,6 @@ const showIn = (prompt) => Object.keys(ANSWERS).find((name) => prompt.includes(n
   let close = async () => {};
   try {
     const fx = await fixture.up(pool);
-    for (const u of Object.values(fx.users)) await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [u]);
     const as = {};
     for (const who of ["alex", "riley", "casey"]) as[who] = await api({ user: `zt_nd_${who}`, pass: fixture.PASSWORD, headers });
     const add = async (who, listing, seenThrough = 0) => {
@@ -164,7 +163,7 @@ const showIn = (prompt) => Object.keys(ANSWERS).find((name) => prompt.includes(n
       await row.click();
       await page.locator('[data-setting="where-look-up"]').waitFor({ timeout: 20000 });
       const looks = await page.locator('[data-setting="where-look-up"]').textContent();
-      check(/Look up all 3 that are out/.test(looks ?? ""), "Where are you offers to look up all 3 that are out, on", looks);
+      check(/Get what happened in all 3/.test(looks ?? ""), "How far are you offers to get what happened in all 3, on", looks);
       await shot("where-look-up");
       await page.locator("[data-where-save]").click();
       await page.locator("[data-added-ready]").waitFor({ timeout: 20000 });
@@ -202,7 +201,7 @@ const showIn = (prompt) => Object.keys(ANSWERS).find((name) => prompt.includes(n
       await page.waitForTimeout(700);
       await shot("sheet-from-header");
       const browse = (await page.locator("[data-browse]").count()) ? await page.locator("[data-browse]").innerText() : "";
-      check(/What happened is in|Leg 1 is in|Episode 1 is in/i.test(browse) && /let you know when we.re done/.test(browse) && /look around/i.test(browse), "once the first is in: we'll grab the rest and let you know, look around meanwhile", browse);
+      check(/You don.t have to wait/.test(browse) && /We.ll tell you when it.s all in, about .+ for/.test(browse), "once the first is in: nobody has to wait, and about how long the rest are", browse);
       check(!(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)), "nothing wider than the screen");
       check(!A.errors.length, "no page errors", A.errors.slice(0, 3).join(" | "));
       sheet = { page, shot, errors: A.errors };
@@ -377,12 +376,12 @@ const showIn = (prompt) => Object.keys(ANSWERS).find((name) => prompt.includes(n
       await C.page.goto(`${C.BASE}/home`);
       await C.page.locator("[data-add-show-poster]").click();
       await C.page.locator("[data-add-input]").fill("ZT Love Shack");
-      await C.page.locator('[data-hit="ZT Love Shack"][data-hit-kind="listing"]').first().waitFor({ timeout: 20000 }).catch(() => null);
+      await C.page.locator('[data-hit-season="ZT Love Shack 1"]').first().waitFor({ timeout: 20000 }).catch(() => null);
       const kinds = await C.page.locator("[data-hit]").evaluateAll((els) => els.map((e) => `${e.getAttribute("data-hit")}:${e.getAttribute("data-hit-kind")}:${/Latest season/.test(e.textContent ?? "")}`));
-      check(kinds.includes("ZT Love Shack:listing:true"), "a linked show whose seasons here are finished: its listing offered as the latest season", kinds.join(" | "));
+      check(kinds.length === 1 && kinds[0].startsWith("ZT Love Shack:season"), "a linked show whose seasons here are finished: one row, its newer seasons in the picker a tap opens", kinds.join(" | "));
       // The season's deleted (on the desk) after the list was read: picking it adds it from its TV listing instead.
       await pool.query("DELETE FROM show_seasons WHERE id = $1", [shack]);
-      await C.page.locator('[data-hit="ZT Love Shack 1"][data-hit-kind="season"]').first().click();
+      await C.page.locator('[data-hit-season="ZT Love Shack 1"]').first().click();
       await C.page.locator("[data-where-save]").waitFor({ timeout: 20000 });
       await C.page.locator("[data-where-save]").click();
       await C.page.locator("[data-added-ready]").waitFor({ timeout: 20000 }).catch(() => null);

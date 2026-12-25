@@ -87,3 +87,34 @@ The user's yes: "yes, put front page C live after release 5". What they asked fo
   second. They lead the first screen, the shelf, the wall, the scoring, the ideas and most of the later parts.
 - **Nobody's face is under the words** on a phone: where a part's words end is measured, and its people stand under that (`under()` in main.js).
 - **What's there before any code runs is the whole sentence,** "Turn any show into a game", in lettering as narrow as ours; the first show comes in over it.
+
+## Five parts again, and one swipe a page (2026-12-24)
+
+The user, looking at it live: "The transition to modifications is too fast, and it doesn't read explicitly like a different way to play. Also generally make sure
+all the game types displayed read well to a first time viewer. The sports section is too long ... The bots section needs to be better and not sound lame. Sell
+games at your own pace better." Then: "Party games are always live. And speaking of the party game watch along, I think that's how we should frame and sell it on
+the homepage tour." Each part was drawn two to four ways on a page to try (`src/front2/try`, letters at the foot: `node scripts/front/build.js try`; it stands on
+the page as it was, `try/was`). "Homepage looks good", and what's in the page:
+
+- **A game's changed on a swipe of its own,** and said as big as its name: Fantasy league, "or with a captain"; Survival pool, "or with three lives". Two, not
+  four: the rest go by behind the number, each a setting Start a game has.
+- **Each game says what you do, then how you win,** and its labels say whose something is. A first reader took "Goes home" on a face for a result, and "Maya" on
+  a photo for a contestant's name. The bracket's four, whole. Betting says it's never money.
+- **Sports is one screen:** the league in season, and the others a tap away.
+- **The party** ("Turn the game into a party"): they gather, you all call it, it happens, the same animals walking from one to the next. Only what a room does.
+  Till rooms are open it's the six bots, each by how it plays: "Rex bets big. Gus loves a long shot."
+- **Your own pace is one scoreboard** that stops where you have, and everybody along the season over it; then you catch up, an episode at a time, and go past
+  Maya at the ninth. (Two scoreboards side by side were read as a mistake.)
+
+Then: "do another pass to make sure motion seems good. Image someone swiping up 1/3 of the screen with their thumbs. Make sure it shows the story in a good pacing
+as they would expect." Measured with a real finger (`scripts/front/walk.js`), an ordinary swipe was half a screen and the parts were as long as they were: 41
+swipes, 20 of them stopping off their mark, the very first one too. So **a swipe is a beat** (`src/front2/yours/beats.js`): 24 of them, each a page of the story.
+What that changed besides:
+
+- **Shows go by on their own** in "Every moment scores itself" and "Or just watch", as the first screen's do. A swipe each, they'd have been swipes 2 to 5, all
+  making one point, just where somebody decides whether to go on. The first four are: any show, it scores itself, add your own, your first game.
+- **What's drawn goes by the clock, never the thumb** (`timed.js`), and is over about when the page stands still, but what's meant to go by itself.
+- **Nothing fights a hand:** a finger that stays down holds it, a small nudge goes back, a swipe back goes back one (`scripts/front/gestures.js`).
+- **Tapping, for whoever can't swipe** (the user asked): the strip's bars are a finger tall; keys, and a Next and a Back that show only while somebody's on them,
+  go a beat at a time; each is said once to a screen reader. No Next button to see: that was taken off on purpose.
+- **A small phone, or one with everything bigger, has the same page smaller** (`fit.js`), never one with its foot cut off.

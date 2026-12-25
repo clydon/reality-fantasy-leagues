@@ -10,11 +10,13 @@
 import { useMemo, useState } from "react";
 import type { Person } from "@/lib/hub/channels";
 import { matchOf, type League, type Match, type Sports, type Team } from "@/lib/hub/sports";
+import { scoreWaits } from "@/lib/sports/hide";
 import { artInUse } from "@/lib/sports/league-art";
 import { leagueName } from "@/lib/sports/matchup";
 import { needsLaterWeek } from "@/lib/sports/strip";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import { useCouchTeams, useFirstSport, useLeagueArt, useLeaguesNow, useMySportsGames, useProfile, useSportsHeld, useYourTeams, type Couch, type Home } from "../../data";
+import { paths } from "../../routes";
 import { seenBefore, useGameScores } from "../../sports/scores";
 import { useWeekWithScores } from "../../sports/week-scores";
 
@@ -51,6 +53,7 @@ export function useSports(home: Home, couch: Couch | null, now: number): { sport
     const one = new Map<string, string | null>(mineQ.data ? mineQ.data.times.map((t) => [t.leagueId, t.event]) : Object.entries(early?.on ?? {}));
     return new Map(home.shows.flatMap((s) => (s.show.kind === "sport" && s.sportsLeague ? s.games.filter((g) => !g.archived).map((g) => [g.leagueId, { league: s.sportsLeague!, events: ((e) => (e ? [e] : []))(one.get(g.leagueId)) }] as const) : [])));
   }, [mineQ.data, early, home.shows]);
+  const picks = useMemo<Sports["picks"]>(() => (home.picks ?? []).filter((p) => !couch || p.couchId === couch.id).map((p) => ({ ...p, href: paths.gamePage(p.seasonId, p.leagueId) })), [home.picks, couch]);
   const followed = couch ? (couchQ.data?.leagues ?? NONE).filter((l) => l.you).map((l) => l.league) : (ownQ.data?.leagues ?? NONE);
   const leagues = [...new Set([...followed, ...teams.map((t) => t.league), ...[...plays.values()].map((p) => p.league)])].sort();
   const known = (couch ? couchQ : ownQ).data !== undefined && (mineQ.data !== undefined || !!early);
@@ -68,12 +71,12 @@ export function useSports(home: Home, couch: Couch | null, now: number): { sport
   const score = useGameScores(on);
   const settings = useProfile(on).isFetched;
   const heldQ = useSportsHeld(on);
-  // Someone who shows scores isn't offered to show one while the phone still has to hear that they do: it's on its way.
-  const shows = !settings && early?.holds === false;
+  // One that doesn't wait for me isn't offered to show while the phone still has to hear that it doesn't: it's on its way.
+  const arriving = (g: (typeof first.games)[number]) => !settings && !!early?.scores && !scoreWaits(early.scores, g);
   const raw = [...first.games, ...later.games];
   const said = raw.map((g) => {
     const s = score(g);
-    return { open: (s.open || shows) && !s.recording, waiting: first.waiting.has(g.id) || later.waiting.has(g.id), place: s.place?.words ?? null };
+    return { open: (s.open || arriving(g)) && !s.recording, waiting: first.waiting.has(g.id) || later.waiting.has(g.id), place: s.place?.words ?? null };
   });
   const key = said.map((s) => `${Number(s.open)}${Number(s.waiting)}${s.place ?? ""}`).join();
   const matches = useMemo<Match[]>(
@@ -100,6 +103,6 @@ export function useSports(home: Home, couch: Couch | null, now: number): { sport
   const failed = lost(couch ? couchQ : ownQ) || (lost(mineQ) && !early) || (first.isError && !first.data);
   // (With the home read's, a league whose calendar nobody had asked for is said as in season till it's here.)
   const ready = !on || failed || (known && (!leagues.length || (!!first.data && (!!early || nows.every((q) => q.data !== undefined || q.isError)))));
-  const sports = useMemo<Sports | null>(() => (on && ready && !failed ? { teams, leagues: lines, matches, plays, coming: new Set(coming ? coming.split(",") : []), seen: seenBefore } : null), [on, ready, failed, teams, lines, matches, plays, coming]);
+  const sports = useMemo<Sports | null>(() => (on && ready && !failed ? { teams, leagues: lines, matches, plays, picks, coming: new Set(coming ? coming.split(",") : []), seen: seenBefore } : null), [on, ready, failed, teams, lines, matches, plays, picks, coming]);
   return { sports, ready, sure: !on || (ready && settings && heldQ.data !== undefined && mineQ.data !== undefined && !coming) };
 }

@@ -1,5 +1,5 @@
 import StateLogic from "@/lib/game/state-logic.js";
-import { apiRoute, stateResponse } from "@/lib/server/api-route";
+import { apiRoute, saved } from "@/lib/server/api-route";
 import { requireLeagueRole } from "@/lib/server/auth-helpers";
 import { withLeagueLock, HttpError } from "@/lib/server/db";
 import { forPlayerChange } from "@/lib/server/change-log";
@@ -10,7 +10,7 @@ import { seeFirst } from "@/lib/server/waiver-actor";
 //   POST { action: "place", castawayId }           -> someone their roster lists as the IR takes goes on it (an open spot to add into)
 //   POST { action: "back", castawayId, dropId? }    -> they come back to the roster; `dropId` makes room when it's full
 //   POST { action: "drop", castawayId }             -> a drop on its own (to make room, or someone healthy on IR not wanted back)
-// `playerId`: whose seat (a member's own; whoever runs the game, anyone's). Answers the league's state, as the other move routes do;
+// `playerId`: whose seat (a member's own; whoever runs the game, anyone's). Answers { ok }, as the other move routes do;
 // 400 with the reason (not hurt, the IR full, the roster full, a starter whose game has started, a seat out of the playoffs: that one
 // is a result, so someone who hasn't seen the last week is asked to first, as a claim asks). The rosters' injuries are stamped
 // on the state the lock hands this (withLeagueLock's read, cast-props.ts), so "hurt" is as of now.
@@ -28,7 +28,7 @@ export const POST = apiRoute(async (req, { params }: { params: Promise<{ leagueI
   if (membership.role !== "commissioner" && playerId !== membership.playerId) throw new HttpError(403, "You can only move your own players");
   const IR = StateLogic.IrLogic;
   const verb = action === "place" ? "put someone on IR" : action === "back" ? "brought someone back from IR" : "dropped someone";
-  const state = await withLeagueLock(
+  await withLeagueLock(
     leagueId,
     async (s) => {
       const now = Date.now();
@@ -42,5 +42,5 @@ export const POST = apiRoute(async (req, { params }: { params: Promise<{ leagueI
     },
     forPlayerChange(user.id, membership.playerId, playerId, "ir", (name) => `For ${name}: ${verb}`)
   );
-  return stateResponse(req, state);
+  return saved(req);
 });

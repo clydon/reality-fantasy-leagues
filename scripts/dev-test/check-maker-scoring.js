@@ -21,7 +21,7 @@
 //   several teams, an event id is refused; in the browser, + moves both, says what they were, and they save whole.
 //
 //   npm run dev                                                  (in another terminal; CRON_SECRET in .env.local)
-//   node scripts/dev-test/check-maker-scoring.js [<outDir> [--width=390] [--theme=light|dark]] [--keep]   (<outDir>: the browser half too)
+//   node scripts/dev-test/check-maker-scoring.js [<outDir> [--width=390]] [--keep]   (<outDir>: the browser half too)
 //   node scripts/dev-test/check-maker-scoring.js down            (removes what it made)
 //
 // It drives the bot's clock route, which plans every season: it stops before calling it if anything that isn't its own is
@@ -43,10 +43,9 @@ const DB = process.env.AUTH_DATABASE_URL || "";
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-maker-scoring runs against a local database only");
 const args = process.argv.slice(2);
 const keep = args.includes("--keep");
-// <outDir>: the browser half too, its screenshots there, at --width (390) and --theme=light|dark.
+// <outDir>: the browser half too, its screenshots there, at --width (390).
 const out = args.find((a) => !a.startsWith("--") && a !== "down") || null;
 const width = Number((args.find((a) => a.startsWith("--width=")) || "--width=390").slice(8));
-const theme = (args.find((a) => a.startsWith("--theme=")) || "").slice(8) || null;
 
 let failures = 0;
 function check(ok, what, detail = "") {
@@ -313,15 +312,9 @@ async function freshSurvivor(pool) {
       fs.mkdirSync(out, { recursive: true });
       const shot = (page, name) => page.screenshot({ path: path.join(out, `${name}.png`), fullPage: true });
       const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth);
-      const users = Object.fromEntries((await pool.query(`SELECT username, id FROM "user" WHERE username LIKE 'zt\_ra\_%'`)).rows.map((r) => [r.username, r.id]));
       for (const who of ["watcher", "friend"]) {
         const b = await open({ user: `zt_ra_${who}`, pass: fx.PASSWORD, width, headers });
         b.page.on("pageerror", (e) => check(false, `no page errors (${who})`, e.message));
-        if (theme) {
-          const t = theme === "light" ? "studio" : "night";
-          await pool.query("UPDATE user_settings SET theme = $2 WHERE user_id = $1", [users[`zt_ra_${who}`], t]);
-          await b.page.context().addCookies([{ name: "gys_theme", value: t, url: BASE }]);
-        }
         const { page } = b;
         try {
           await page.goto(`${BASE}/show/${sid}/cast`);
@@ -382,7 +375,7 @@ async function freshSurvivor(pool) {
           await page.locator('[data-scoring-again="asking"]').click();
           await page.locator("[data-results-now]").waitFor({ timeout: 20_000 }).catch(() => {});
           const roll = (await page.locator("[data-results-again]").count()) ? await page.locator("[data-results-again]").innerText() : "";
-          check(/^The new question · /.test(roll) && (await wide(page)) <= width, "the Episodes tab's roll call: the next one's for the new question", roll);
+          check(/The new question/.test(roll) && (await wide(page)) <= width, "the Episodes tab: the next one's for the new question", roll);
           await page.waitForURL(/\/episodes/, { timeout: 10_000 }).catch(() => {});
           await page.locator("[data-results-progress]").scrollIntoViewIfNeeded();
           await page.waitForTimeout(800);
@@ -394,7 +387,6 @@ async function freshSurvivor(pool) {
       // Step 6 in the browser: the Survivor season's split worth, moved with + and saved whole.
       const b = await open({ user: "zt_ra_watcher", pass: fx.PASSWORD, width, headers });
       b.page.on("pageerror", (e) => check(false, "no page errors (the Survivor season)", e.message));
-      if (theme) await b.page.context().addCookies([{ name: "gys_theme", value: theme === "light" ? "studio" : "night", url: BASE }]);
       try {
         const { page } = b;
         await page.goto(`${BASE}/show/${survivorSeason}/scoring`);

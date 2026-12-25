@@ -13,7 +13,7 @@ const { formatProblems, defineFormat } = require('./define.js');
 const { buildDataFormat, rolesCode } = require('./custom.js');
 const { withChanges, applyChanges, changeProblems } = require('./season-changes.js');
 // A14 part 3: who voted for whom, from an episode's research.
-const { votesOf, voteExits, recordOf: voteRecordOf } = require('./votes.js');
+const { votesOf, ballotsOf, voteExits, recordOf: voteRecordOf } = require('./votes.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 const FORMATS = { survivor, traitors, challenge, generic };
@@ -69,7 +69,7 @@ function formatForRuleset(data) {
 }
 
 // A compiled rulebook's runtime format (docs/PLAN-rulebooks-implementation.md 4.3, decision 6). `reader` is
-// the code half that reads its show: one of the built-ins' (BUILT_IN_READERS), whose wiki read, contradiction
+// the code half that reads its show: one of the built-ins' (BUILT_IN_READERS), whose contradiction
 // checks and reviewer notes know that family's own questions -- which is why a rulebook on one compiles on top
 // of the family's data (rulebook-compile.js `base`) -- or anything else ('research', 'league', none) for a
 // data-only format (custom.js). The family's roleFor goes only with data that has roles; data with roles on a
@@ -148,7 +148,7 @@ module.exports = {
   // What a format's moments and votes say, for the computer players and research (moment-tags.js).
   momentTags, groupVotesOf,
   // Who voted for whom, for a bounty (votes.js).
-  votesOf, voteExits, voteRecordOf,
+  votesOf, ballotsOf, voteExits, voteRecordOf,
   // Season rule changes (season-changes.js, docs/PLAN-season-rule-changes.md).
   withChanges, applyChanges, changeProblems,
 };

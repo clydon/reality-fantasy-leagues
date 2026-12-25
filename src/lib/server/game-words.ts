@@ -15,9 +15,12 @@ import { seasonSchedules } from "./schedule";
 import { games, seasonHeaders } from "./show-space";
 import { startFrom } from "./start-game";
 import { groupsGoingInto } from "@db/format-timeline.js";
+import { whoIsIn } from "@db/who-is-in.js";
 import { groupOf, sportOf } from "@/lib/sports";
 import { sportGames, sportPageContext, sportStandard, statWords } from "@/lib/sports/page";
 import { toStartBy } from "@/lib/sports/week-count";
+import { seasonTail } from "@/lib/game/season-name.js";
+import { pluralWord, showWords } from "@/lib/game/show-words";
 
 // The Start-a-game GPT's words to a game (docs/PLAN-start-a-game-gpt.md step G1; POST /api/seasons/[seasonId]/game-words): someone
 // on a show's page types the game they want; our bot drafts it from the context pack (what the app knows about the page, gathered
@@ -175,14 +178,16 @@ export async function packFor(user: SessionUser, seasonId: string, couchId: stri
     seasonHeaders([seasonId]),
     seasonSchedules([seasonId], now),
     seenThrough(user.id, seasonId),
-    stageContext(seasonId, couchId).catch((e: unknown) => e),
+    seenThrough(user.id, seasonId)
+      .then((far) => stageContext(seasonId, couchId, far))
+      .catch((e: unknown) => e),
   ]);
   // Everything (results straight away; a sport's season, live) as the largest episode SQL's integer holds.
   const h = headers.get(seasonId);
   if (!h) throw new HttpError(404, "Season not found");
   const mark = Math.min(Number.isFinite(seen) ? seen : 2_147_483_646, startsAt !== null && h.show.kind !== "sport" ? startsAt - 1 : 2_147_483_646);
   const schedule = schedules.get(seasonId);
-  const label = `${h.show.name}${h.seasonNumber ? ` ${h.seasonNumber}` : ""}`;
+  const label = `${h.show.name}${seasonTail(h)}`;
   // G3: a sport's page is its linked games' sport (a show of kind sport whose games aren't linked to one ESPN reads is a show's).
   const sport = h.show.kind === "sport" ? await sportPart(seasonId, label, h.show.terms, now) : null;
   const kind = sport ? "sport" : "show";
@@ -190,23 +195,18 @@ export async function packFor(user: SessionUser, seasonId: string, couchId: stri
   // (a matchup's is "Not a game yet" until someone plays one).
   if (!sport && showRules instanceof Error) throw showRules;
   const rules: SpecContext = sport ? sport.ctx : (showRules as SpecContext);
-  const [{ rows: cast }, { rows: outs }, members, here, now_] = await Promise.all([
+  const [{ rows: cast }, at, members, here, now_] = await Promise.all([
     // A sport's people are shown from the game whose box score brought them in (season_cast.shown_from): through their mark only.
     pool.query("SELECT id, name, goes_by, tribe_name, role, shown_from, provider_ids IS NOT NULL AS linked FROM season_cast WHERE season_id = $1 AND (shown_from IS NULL OR shown_from <= $2) ORDER BY sort_order, name", [seasonId, mark]),
     // Who's gone, and who's with whom: a show's (nobody goes home in a sport, and its groups are its teams).
     sport
-      ? Promise.resolve({ rows: [] as Record<string, unknown>[] })
-      : pool.query(
-          `SELECT lower(COALESCE(d.applied->>'castawayName', d.castaway_name)) AS name, min(d.episode_number)::int AS ep, min(d.method) AS how
-             FROM season_decisions d WHERE d.season_id = $1 AND d.kind = 'elimination' AND d.status = 'accepted' AND d.episode_number <= $2 GROUP BY 1`,
-          [seasonId, mark]
-        ),
+      ? Promise.resolve(null)
+      : whoIsIn(pool, seasonId, { through: mark }),
     couchId ? couchMembers([couchId]) : Promise.resolve(new Map()),
     couchId ? games(user.id, { couchIds: [couchId], seasonId }) : Promise.resolve([]),
     // G1 part 4: who is with whom now, as far as they've seen (F3's timeline from the season's research): the starting groups until then.
     sport ? Promise.resolve(null) : groupsGoingInto(pool, seasonId, mark + 1),
   ]);
-  const out = new Map(outs.map((r) => [r.name as string, { episode: r.ep as number, how: (r.how as string | null) ?? undefined }]));
   const eps = schedule?.episodes ?? [];
   const next = startFrom(schedule, now);
   const nextEp = eps.find((e) => e.number === next);
@@ -228,12 +228,15 @@ export async function packFor(user: SessionUser, seasonId: string, couchId: stri
     cast: (sport ? cast.slice(0, SPORT_CAST) : cast).map((c) => {
       // A sport's players: each with their team and position, nobody gone.
       if (sport) return { id: c.id as string, name: c.name as string, in: true, group: (c.tribe_name as string | null) ?? null, role: (c.role as string | null) ?? null };
-      const gone = out.get(String(c.name).toLowerCase());
+      const exit = at?.exit(String(c.name));
+      const gone = exit ? { episode: exit.episode, how: exit.method ?? undefined } : undefined;
       const key = String(c.name).toLowerCase();
       const group = now_ && now_.has(key) ? now_.get(key)! : ((c.tribe_name as string | null) ?? null);
       return { id: c.id as string, name: c.name as string, called: (c.goes_by as string | null) ?? null, in: !gone, out: gone ?? null, group: gone ? ((c.tribe_name as string | null) ?? null) : group };
     }),
     ...(sport && cast.length > SPORT_CAST ? { castMore: cast.length - SPORT_CAST } : {}),
+    // The show's own word for its people (a baker, a queen): Start a game said "cast members" of every show but Survivor.
+    ...(sport ? {} : { castWord: ((one) => ({ one, many: pluralWord(one) }))(showWords(h.show.terms).person.toLowerCase()) }),
     ctx: rules,
     ...(sport ? sport.input : {}),
     couch: couchId ? { people, games: here.filter((g) => !g.archived).map((g) => ({ name: g.name, says: g.gameName })) } : null,

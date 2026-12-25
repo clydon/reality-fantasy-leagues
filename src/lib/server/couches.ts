@@ -68,18 +68,6 @@ async function addLeagueMembers(c: PoolClient, couchId: string, leagueId: string
   );
 }
 
-/** Off the couch: everyone there only for its games who's in none of them now (the classic rule), then an owner if it
- *  lost its own. Someone on the couch in its own right (via 'couch') stays. */
-async function pruneMembers(c: PoolClient, couchId: string) {
-  await c.query(
-    `DELETE FROM couch_members cm WHERE cm.couch_id = $1 AND cm.via = 'game'
-        AND NOT EXISTS (SELECT 1 FROM league_memberships m JOIN leagues l ON l.id = m.league_id
-                         WHERE l.couch_id = $1 AND m.user_id = cm.user_id)`,
-    [couchId]
-  );
-  await ensureOwner(c, couchId);
-}
-
 export async function newCouch(c: PoolClient, name: string, createdBy: string | null): Promise<string> {
   // Who can fill in its results starts as the desk's default for new couches (app_settings 'new_couch_fill', step 6b).
   const { rows } = await c.query(
@@ -88,17 +76,6 @@ export async function newCouch(c: PoolClient, name: string, createdBy: string | 
     [name.slice(0, 80), createdBy]
   );
   return rows[0].id as string;
-}
-
-/** A league made in classic: a couch of its own, named after it, its maker the owner. */
-export function couchForNewLeague(leagueId: string, userId: string, name: string): Promise<void> {
-  return inStep(`new league ${leagueId}`, () =>
-    tx(async (c) => {
-      const couchId = await newCouch(c, name, userId);
-      await c.query("UPDATE leagues SET couch_id = $1 WHERE id = $2 AND couch_id IS NULL", [couchId, leagueId]);
-      await c.query("INSERT INTO couch_members (couch_id, user_id, role) VALUES ($1, $2, 'owner') ON CONFLICT DO NOTHING", [couchId, userId]);
-    })
-  );
 }
 
 /** Someone joined a league (a code, an invite, an admin): they're on its couch (never a deleted one: it comes back with its own people). */
@@ -111,32 +88,6 @@ export function joinedLeague(leagueId: string, userId: string): Promise<void> {
         [leagueId, userId]
       );
       if (rows.length) await ensureOwner(c, rows[0].couch_id);
-    })
-  );
-}
-
-/** Someone left a league or was taken out of it: off its couch too, unless another of its leagues still has them. */
-export function leftLeague(leagueId: string): Promise<void> {
-  return inStep(`leave ${leagueId}`, () =>
-    tx(async (c) => {
-      const { rows } = await c.query("SELECT couch_id FROM leagues WHERE id = $1", [leagueId]);
-      if (rows[0]?.couch_id) await pruneMembers(c, rows[0].couch_id);
-    })
-  );
-}
-
-/** A league was deleted (its memberships went with it): its couch loses whoever that leaves in none, and goes once it has
- *  no games and nobody on it in its own right (a couch someone started or joined stays, games or not). */
-export function leagueDeleted(couchId: string | null): Promise<void> {
-  if (!couchId) return Promise.resolve();
-  return inStep(`deleted league's couch ${couchId}`, () =>
-    tx(async (c) => {
-      await pruneMembers(c, couchId);
-      const { rows } = await c.query(
-        "SELECT EXISTS (SELECT 1 FROM leagues WHERE couch_id = $1) OR EXISTS (SELECT 1 FROM couch_members WHERE couch_id = $1) AS keep",
-        [couchId]
-      );
-      if (!rows[0].keep) await c.query("DELETE FROM couches WHERE id = $1", [couchId]);
     })
   );
 }
@@ -157,69 +108,12 @@ export function stayedOnCouch(leagueId: string, userId: string): Promise<void> {
 }
 
 /**
- * `leagueId` was linked into `intoLeagueId`'s group: it joins that league's couch, with its people. A couch it
- * leaves with no games is folded in (members and invite codes) and goes; one with games left keeps them and
- * loses whoever is now in none of them.
- */
-export function linkedLeague(leagueId: string, intoLeagueId: string): Promise<void> {
-  return inStep(`link ${leagueId} into ${intoLeagueId}`, () =>
-    tx(async (c) => {
-      const { rows } = await c.query("SELECT id, couch_id FROM leagues WHERE id = ANY($1::uuid[]) FOR UPDATE", [[leagueId, intoLeagueId]]);
-      const from = rows.find((r) => r.id === leagueId)?.couch_id as string | null | undefined;
-      const into = rows.find((r) => r.id === intoLeagueId)?.couch_id as string | null | undefined;
-      if (!into || from === into) return; // no couch to join (healCouches settles it), or already there
-      await c.query("UPDATE leagues SET couch_id = $1 WHERE id = $2", [into, leagueId]);
-      await addLeagueMembers(c, into, leagueId);
-      if (from) {
-        const { rows: left } = await c.query("SELECT 1 FROM leagues WHERE couch_id = $1 LIMIT 1", [from]);
-        if (left.length) {
-          await pruneMembers(c, from);
-        } else {
-          await c.query(
-            `INSERT INTO couch_members (couch_id, user_id, role, joined_at) SELECT $1, user_id, 'member', joined_at FROM couch_members WHERE couch_id = $2
-             ON CONFLICT (couch_id, user_id) DO NOTHING`,
-            [into, from]
-          );
-          await c.query("UPDATE couch_invites SET couch_id = $1 WHERE couch_id = $2", [into, from]);
-          await c.query("DELETE FROM couches WHERE id = $1", [from]);
-        }
-      }
-      await ensureOwner(c, into);
-    })
-  );
-}
-
-/**
- * A league was taken out of its group: outside a group it's a couch of its own again, named after it, with its
- * people (`userId`, who unlinked it, the owner when they play it). The couch it leaves keeps its other games.
- */
-export function unlinkedLeague(leagueId: string, userId: string): Promise<void> {
-  return inStep(`unlink ${leagueId}`, () =>
-    tx(async (c) => {
-      const { rows } = await c.query("SELECT name, couch_id FROM leagues WHERE id = $1 FOR UPDATE", [leagueId]);
-      if (!rows.length) return;
-      const from = rows[0].couch_id as string | null;
-      if (from) {
-        const { rows: others } = await c.query("SELECT 1 FROM leagues WHERE couch_id = $1 AND id <> $2 LIMIT 1", [from, leagueId]);
-        if (!others.length) return; // already on a couch of its own
-      }
-      const couchId = await newCouch(c, rows[0].name, userId);
-      await c.query("UPDATE leagues SET couch_id = $1 WHERE id = $2", [couchId, leagueId]);
-      await addLeagueMembers(c, couchId, leagueId);
-      await c.query("UPDATE couch_members SET role = 'owner' WHERE couch_id = $1 AND user_id = $2", [couchId, userId]);
-      await ensureOwner(c, couchId);
-      if (from) await pruneMembers(c, from);
-    })
-  );
-}
-
-/**
  * Puts right this person's couches before the new design reads them: a league of theirs with no couch gets
  * one (its group's, if the group has one; else a new one, named as 0101 names them), and they're on the couch
  * of every league they're in. A read with nothing to fix costs one query. A solo game (a public pool, a practice
- * couch: leagues.solo, step 9 part 3) is on no couch on purpose and is left alone.
+ * couch: leagues.solo, step 9 part 3) is on no couch on purpose and is left alone. Answers whether anything was put right.
  */
-export async function healCouches(userId: string): Promise<void> {
+export async function healCouches(userId: string): Promise<boolean> {
   const { rows } = await pool.query(
     `SELECT l.id, l.couch_id, (cm.user_id IS NOT NULL) AS on_couch
        FROM league_memberships m JOIN leagues l ON l.id = m.league_id
@@ -263,6 +157,7 @@ export async function healCouches(userId: string): Promise<void> {
       await ensureOwner(c, couchId);
     });
   }
+  return rows.length > 0;
 }
 
 export type CouchRole = "owner" | "member";

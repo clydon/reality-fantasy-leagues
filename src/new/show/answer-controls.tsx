@@ -1,5 +1,6 @@
 "use client";
 
+import { Peek } from "@/new/face/peek";
 import { called as first } from "@/lib/game/cast-name.js";
 import { useMemo, useState } from "react";
 import { sportOf } from "@/lib/sports";
@@ -10,9 +11,10 @@ import { useSeasonStats, type QuestionFace, type QuestionView } from "../data";
 import { Chip } from "../ui/parts";
 import { FitName } from "../ui/fit-line";
 import { toast } from "../ui/toast";
+import { CrowdPick, isCrowd } from "./crowd";
 import { Face } from "./parts";
 import { TeamMark } from "../sports/parts";
-import { clockOf, dayOf, useHideSports, useNow } from "../sports/scores";
+import { clockOf, dayOf, useNow, useSumsWait } from "../sports/scores";
 import { MatchupPanel } from "../sports/matchup-panel";
 import { favoriteOf, pickersIn, useListedGames, type Picker } from "../sports/week-picks";
 import { useCouchTeams, useCurrentCouch, useHome, type WeekGame } from "../data";
@@ -113,27 +115,30 @@ function Options({ q, value, onValue }: Props) {
 }
 
 /** A face to tap: its photo, its name and qualifier under it, a badge in its corner (a tick, a rank). */
-function FaceButton({ f, on, dim, badge, onClick, group, label }: { f: QuestionFace; on: boolean; dim?: boolean; badge?: string | null; onClick: () => void; group?: boolean; label?: string }) {
+function FaceButton({ seasonId, f, on, dim, badge, onClick, group, label }: { seasonId?: string; f: QuestionFace; on: boolean; dim?: boolean; badge?: string | null; onClick: () => void; group?: boolean; label?: string }) {
   return (
-    <button
-      type="button"
-      aria-pressed={on}
-      data-answer-face={f.id}
-      data-answer-name={f.name}
-      aria-label={f.name}
-      onClick={onClick}
-      className={`nd-press relative min-w-0 rounded-[3px] text-left ${on ? "outline-2 outline-offset-1 outline-foreground" : ""}`}
-    >
-      <Face src={f.photo} name={f.name} className={`aspect-square w-full rounded-[3px] text-[24px] ${dim ? "saturate-[.5]" : ""}`} />
-      {badge && (
-        <span className="type-num absolute right-1 top-1 grid size-6 place-items-center rounded-full bg-foreground text-num-row text-background">
-          {badge === "✓" ? <Check className="size-3.5" strokeWidth={3} aria-hidden /> : badge}
-        </span>
-      )}
-      <b className="type-caption mt-1 block text-body-small">
-        <FitName px={14}>{group ? f.name : (label ?? first(f.name))}</FitName>
-      </b>
-    </button>
+    <div className="relative min-w-0">
+      <button
+        type="button"
+        aria-pressed={on}
+        data-answer-face={f.id}
+        data-answer-name={f.name}
+        aria-label={f.name}
+        onClick={onClick}
+        className={`nd-press relative block w-full min-w-0 rounded-[3px] text-left ${on ? "outline-2 outline-offset-1 outline-foreground" : ""}`}
+      >
+        <Face src={f.photo} name={f.name} className={`aspect-square w-full rounded-[3px] text-[24px] ${dim ? "saturate-[.5]" : ""}`} />
+        {badge && (
+          <span className="type-num absolute left-1 top-1 grid size-6 place-items-center rounded-full bg-foreground text-num-row text-background">
+            {badge === "✓" ? <Check className="size-3.5" strokeWidth={3} aria-hidden /> : badge}
+          </span>
+        )}
+        <b className="type-caption mt-1 block text-body-small">
+          <FitName px={14}>{group ? f.name : (label ?? first(f.name))}</FitName>
+        </b>
+      </button>
+      {!group && <Peek seasonId={seasonId} who={f} called={label ?? first(f.name)} choose={{ label: on ? "Take it back" : `Answer ${label ?? first(f.name)}`, quiet: on, onChoose: onClick }} />}
+    </div>
   );
 }
 
@@ -209,7 +214,7 @@ function StatPicker({ q, value, onValue, onPlayer }: Props) {
         s.games ? (
           <PickNumberList rows={rows} col={per} through={table.through} picked={(r) => chosen.includes(r.id)} onToggle={(r) => tap(r.id)} onOpen={open} why={(r) => r.out ?? null} restLabel={(n) => `Everyone else in this game · ${n}`} />
         ) : (
-          <PlainPickList rows={rows} first={(r) => (GROUP_POSITIONS[s.group] ?? []).includes(r.sub ?? "")} picked={(r) => chosen.includes(r.id)} onToggle={(r) => tap(r.id)} line="No games yet this season, so here's everyone by name, the likeliest positions first." restLabel={(n) => `Everyone else in this game · ${n}`} />
+          <PlainPickList rows={rows} first={(r) => (GROUP_POSITIONS[s.group] ?? []).includes(r.sub ?? "")} picked={(r) => chosen.includes(r.id)} onToggle={(r) => tap(r.id)} onOpen={onPlayer && open} line="No games yet this season, so here's everyone by name, the likeliest positions first." restLabel={(n) => `Everyone else in this game · ${n}`} />
         )
       ) : (
         <div className="mt-3" data-pick-stats>
@@ -251,10 +256,12 @@ function Faces({ q, value, onValue, onPlayer, plain = false }: Props) {
     if (chosen.length >= pick) return toast.quiet(`${pick} at most: take one off first`);
     onValue([...chosen, id]);
   };
-  const plates = (
+  const plates = q.answer === "person" && isCrowd(q.faces ?? []) ? (
+    <CrowdPick people={q.faces ?? []} chosen={chosen} onTap={tap} attrs={(id, name) => ({ "data-answer-face": id, "data-answer-name": name })} label={q.ask} />
+  ) : (
     <div className="grid grid-cols-4 gap-2" role="group" aria-label={q.ask}>
       {(q.faces ?? []).map((f) => (
-        <FaceButton key={f.id} f={f} label={short(f.name)} on={chosen.includes(f.id)} dim={!!chosen.length && !chosen.includes(f.id)} badge={chosen.includes(f.id) && !plain ? "✓" : null} onClick={() => tap(f.id)} group={q.answer === "group"} />
+        <FaceButton key={f.id} seasonId={q.seasonId} f={f} label={short(f.name)} on={chosen.includes(f.id)} dim={!!chosen.length && !chosen.includes(f.id)} badge={chosen.includes(f.id) && !plain ? "✓" : null} onClick={() => tap(f.id)} group={q.answer === "group"} />
       ))}
     </div>
   );
@@ -405,7 +412,7 @@ function Order({ q, value, onValue, plain = false }: Props) {
       <div className="grid grid-cols-4 gap-2" role="group" aria-label={q.ask}>
         {(q.faces ?? []).map((f) => {
           const at = order.indexOf(f.id);
-          return <FaceButton key={f.id} f={f} label={short(f.name)} on={at >= 0} dim={at < 0 && order.length >= most} badge={at >= 0 ? String(at + 1) : null} onClick={() => tap(f.id)} />;
+          return <FaceButton key={f.id} seasonId={q.seasonId} f={f} label={short(f.name)} on={at >= 0} dim={at < 0 && order.length >= most} badge={at >= 0 ? String(at + 1) : null} onClick={() => tap(f.id)} />;
         })}
       </div>
       {/* Lane 5, C15: the order so far in words under the faces, so a long ranking reads without counting badges. */}
@@ -495,12 +502,15 @@ function Pairs({ q, value, onValue }: Props) {
           {p.faces.map((f, i) => (
             <span key={f.id} className="contents">
               {i === 1 && <span className="flex-none px-1 text-detail text-muted-foreground">or</span>}
-              <button type="button" aria-pressed={v[p.key] === f.id} data-answer-pair={`${p.key}:${f.id}`} onClick={() => set(p.key, f.id)} className={`nd-press flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-[3px] px-1.5 ${v[p.key] === f.id ? "bg-foreground text-background" : "bg-secondary"}`}>
-                <Face src={f.photo} name={f.name} className="size-8 flex-none rounded-[2px] text-xs" />
-                <b className="type-caption min-w-0 flex-1 text-left text-body">
-                  <FitName px={16}>{shortPairs(f.name)}</FitName>
-                </b>
-              </button>
+              <div className="relative min-w-0 flex-1">
+                <button type="button" aria-pressed={v[p.key] === f.id} data-answer-pair={`${p.key}:${f.id}`} onClick={() => set(p.key, f.id)} className={`nd-press flex min-h-11 w-full min-w-0 items-center gap-2 rounded-[3px] px-1.5 ${v[p.key] === f.id ? "bg-foreground text-background" : "bg-secondary"}`}>
+                  <Face src={f.photo} name={f.name} className="size-8 flex-none rounded-[2px] text-xs" />
+                  <b className="type-caption min-w-0 flex-1 text-left text-body">
+                    <FitName px={16}>{shortPairs(f.name)}</FitName>
+                  </b>
+                </button>
+                <Peek at="left-1.5 size-8" seasonId={q.seasonId} who={f} called={shortPairs(f.name)} choose={{ label: v[p.key] === f.id ? "Take it back" : `Answer ${shortPairs(f.name)}`, quiet: v[p.key] === f.id, onChoose: () => set(p.key, f.id) }} />
+              </div>
             </span>
           ))}
         </div>
@@ -542,7 +552,7 @@ function EachGame({ q, value, onValue }: Props) {
   const n = q.games?.length ?? 0;
   const listed = useListedGames(q.games);
   const now = useNow();
-  const hide = useHideSports();
+  const waits = useSumsWait();
   // The couch's fans of each team, as nameplates under it (This week's cards show the same: whose team it is).
   const home = useHome().data;
   const couchTeams = useCouchTeams(useCurrentCouch(home)?.id ?? null).data?.teams;
@@ -550,7 +560,7 @@ function EachGame({ q, value, onValue }: Props) {
     (couchTeams ?? []).find((t) => t.league === league && t.id === team)?.followers.map((f) => ({ id: f.id, name: f.name, you: f.id === home?.user.id })) ?? [];
   // Show records: every matchup and row on the page, for this visit (records and results are scores).
   const [recordsShown, setRecordsShown] = useState(false);
-  const shown = !hide || recordsShown;
+  const shown = (league: string | null) => recordsShown || !waits(league);
   // Matchups open where they're asked, each on its own (opening one never closes another above it, which would move the page).
   const [opened, setOpened] = useState<Set<string>>(() => new Set());
   const toggle = (id: string) => setOpened((s) => (s.has(id) ? new Set([...s].filter((x) => x !== id)) : new Set([...s, id])));
@@ -641,7 +651,7 @@ function EachGame({ q, value, onValue }: Props) {
                 g={g}
                 listed={listed.get(g.id) ?? null}
                 started={started(g)}
-                records={shown}
+                records={shown(g.league ?? listed.get(g.id)?.league ?? null)}
                 // Everyone's pick on a game: as it's made where the game shows picks so (every sports pick game's since 2026-12-19),
                 // else once it starts.
                 pickers={started(g) || q.shown ? pickersIn(q.people, g.id) : null}

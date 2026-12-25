@@ -1,0 +1,85 @@
+/* Scoring (scoring-page.tsx, brought in by app/(new)/new.css; docs/design-round/scoring-spec.md, "Big numbers, as it's built"). The app's own tokens and type roles; what's
+   here is this page's: the show's picture under its name, and the front page's slanted bars. A worth is told by its place, its number and
+   the depth of its colour: three greens for what pays, one warm brown for what costs (never the red of somebody leaving). */
+.scp-top { position: relative; isolation: isolate; display: flex; min-height: 196px; flex-direction: column; justify-content: flex-end; overflow: hidden; padding: 64px 16px 14px; }
+.scp-art { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; }
+.scp-top::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, transparent 40%, rgb(11 14 21 / .7) 78%, var(--background)), linear-gradient(90deg, rgb(11 14 21 / .72), rgb(11 14 21 / .1) 75%); }
+.scp-top h1 { text-shadow: 0 2px 18px rgb(0 0 0 / .5); }
+.scp-of { margin-top: 7px; font-size: 15px; font-weight: 600; line-height: 1.3; text-wrap: balance; overflow-wrap: anywhere; }
+
+/* ---------- whose points these are, and yours: one card, a hairline between its rows ---------- */
+.scp-card { margin: 10px 16px 0; padding: 0 12px 0 14px; border-radius: 4px; background: var(--card); }
+.scp-card > * + * { border-top: 1px solid var(--border); }
+.scp-row { display: flex; flex-wrap: wrap; min-height: 60px; align-items: center; gap: 10px; padding: 8px 0; }
+.scp-small { position: relative; display: inline-flex; min-width: 44px; min-height: 36px; flex: none; align-items: center; justify-content: center; padding: 6px 11px; border-radius: 2px; outline: 1px solid var(--edge); outline-offset: -1px; font-size: 14px; font-weight: 700; line-height: 1.25; }
+.scp-small:focus-visible, .scp-step:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }
+.scp-small::after { content: ""; position: absolute; inset: -4px 0; }
+.scp-step { position: relative; display: grid; width: 40px; height: 44px; flex: none; place-items: center; border-radius: 3px; background: var(--secondary); }
+.scp-step::after { content: ""; position: absolute; inset: 0 -2px; }
+.scp-receipt { padding-bottom: 8px; }
+.scp-receipt section + section { border-top: 1px solid var(--border); }
+.scp-star { display: flex; width: 100%; min-height: 56px; align-items: center; gap: 10px; padding: 8px 0; }
+.scp-wrong { display: flex; min-height: 48px; align-items: center; gap: 10px; border-top: 1px solid var(--border); margin-top: 6px; padding: 8px 0 2px; font-size: 14px; }
+.scp-line { display: flex; width: 100%; min-height: 44px; align-items: center; gap: 10px; padding: 5px 0 5px 52px; }
+
+/* ---------- the bars ---------- */
+.scp-h { padding: 28px 16px 12px; }
+.scp-bars { padding: 0 16px; }
+.scp-bars-in { padding: 0; }
+.scp-fold + .scp-bars-in { padding: 4px 0 14px; }
+.scp-bars > li + li { margin-top: 3px; }
+.scp-bars > li[data-step] { margin-top: 10px; }
+.scp-bar { position: relative; display: flex; width: 100%; min-height: 50px; align-items: stretch; background: var(--plate); clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); text-align: left; }
+.scp-bar > b { display: grid; flex: none; width: 84px; place-items: center; padding-right: 8px; background: var(--scp-fill); clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); color: #fff; font-size: 29px; }
+.scp-bar > .type-row { flex: 1; align-self: center; min-width: 0; padding: 8px 10px 8px 6px; font-size: 16px; line-height: 1.25; }
+.scp-bar[data-band="great"] { --scp-fill: #17784f; }
+.scp-bar[data-band="good"] { --scp-fill: #125a3e; }
+.scp-bar[data-band="small"] { --scp-fill: #1f4038; }
+.scp-bar[data-band="cost"] { --scp-fill: #6b3620; }
+.scp-bar[data-band="nil"] { --scp-fill: var(--secondary); }
+div.scp-bar { padding-right: 12px; }
+.scp-yours { display: flex; flex: none; align-self: center; align-items: center; gap: 8px; margin-right: 8px; }
+.scp-opened { padding: 14px 14px 6px; border-radius: 0 0 4px 4px; background: var(--card); }
+.scp-fold .scp-yours { margin-right: 0; }
+.scp-fold { display: flex; width: 100%; min-height: 62px; align-items: center; gap: 12px; border-top: 1px solid var(--border); padding: 10px 0; }
+.scp-more { display: flex; min-height: 48px; align-items: center; gap: 6px; font-size: 15px; font-weight: 700; }
+.scp-did { display: flex; width: 100%; min-height: 54px; align-items: center; gap: 10px; border-bottom: 1px solid var(--border); padding: 7px 0; text-align: left; }
+.scp-opened li:last-child .scp-did { border-bottom: 0; }
+
+/* ---------- changing them (scoring-change.tsx) ---------- */
+.scp-reset { display: flex; width: 100%; min-height: 50px; align-items: center; gap: 12px; }
+.scp-pm { position: relative; display: grid; width: 60px; height: 56px; flex: none; place-items: center; border-radius: 3px; background: var(--secondary); outline: 1px solid var(--edge); outline-offset: -1px; }
+.scp-n { font-size: 52px; }
+.scp-pm[aria-disabled="true"] { opacity: .35; }
+.scp-pm:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }
+.scp-effect { padding: 13px 14px 10px; border-radius: 4px; background: color-mix(in oklab, var(--foreground) 8%, transparent); transition: opacity .16s; }
+.scp-effect[aria-busy="true"] { opacity: .8; }
+.scp-seat { display: flex; min-height: 42px; align-items: center; gap: 10px; }
+.scp-seat + .scp-seat { border-top: 1px solid color-mix(in oklab, var(--foreground) 14%, transparent); }
+.scp-all { max-height: 38dvh; overflow-y: auto; }
+/* Clear of Save along the bottom, which comes up with the first tap. */
+.scp-steps { scroll-margin-bottom: 330px; }
+.scp-save { position: sticky; bottom: 0; z-index: 4; display: grid; gap: 9px; border-top: 1px solid var(--border); background: var(--background); padding: 12px 16px calc(env(safe-area-inset-bottom, 0px) + 12px); }
+.scp-name { min-height: 44px; font-size: 15px; font-weight: 700; text-align: left; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.scp-group { overflow: hidden; border-radius: 4px; background: var(--background); }
+.scp-group > li + li { border-top: 1px solid var(--border); }
+.scp-opt { display: flex; width: 100%; min-width: 0; flex: 1; min-height: 64px; align-items: center; gap: 12px; padding: 12px 14px; }
+.scp-opt[aria-pressed="true"], .scp-clear[aria-pressed="true"] { background: color-mix(in oklab, var(--foreground) 13%, transparent); }
+.scp-now { flex: none; font-size: 11px; font-style: normal; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.scp-clear { display: flex; width: 100%; min-height: 62px; align-items: center; margin-top: 18px; padding: 11px 14px; border-radius: 4px; outline: 1px solid var(--edge); outline-offset: -1px; }
+.scp-field { display: block; width: 100%; height: 50px; border-radius: 3px; background: var(--background); padding: 0 12px; outline: 1px solid var(--input); outline-offset: -1px; font-size: 16px; }
+.scp-field:focus { outline: 2px solid var(--foreground); outline-offset: -1px; }
+
+/* A focus ring inside the slant, where one outside it is cut off. */
+.scp-bar:focus-visible, .scp-opt:focus-visible, .scp-clear:focus-visible, .scp-reset:focus-visible, .scp-name:focus-visible { outline: 2px solid var(--foreground); outline-offset: -3px; }
+
+@media (max-width: 340px) {
+  .scp-bar > b { width: 70px; font-size: 25px; }
+  .scp-bar > .type-row { font-size: 15px; }
+  .scp-line { padding-left: 0; }
+  .scp-row, .scp-did { gap: 8px; }
+  .scp-step { width: 34px; }
+  .scp-step::after { inset: 0 -5px; }
+  .scp-row[data-scoring-whose] > span { flex-basis: 100%; }
+  .scp-faces > :nth-child(3) { display: none; }
+}

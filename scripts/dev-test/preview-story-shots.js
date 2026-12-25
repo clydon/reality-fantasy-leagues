@@ -121,7 +121,7 @@ async function capture({ doc, seed, tag, log = console.log }) {
     await shoot(`${label}-picked`, `The draft room: Alex's ${want.alex.length}, picked in private`, { proof: () => textBoxes(/Nobody sees until/) });
     await p.locator("[data-lock]").first().click(); await p.waitForTimeout(2500);
     for (const pid of Object.keys(want).filter((x) => x !== "alex")) {
-      const r = await c.call(pid, "POST", `/api/leagues/${c.league(g)}/draft/blind/lock`, { playerId: pid, castawayIds: want[pid] });
+      const r = await c.call(pid, "POST", `/api/seasons/${c.season}/draft`, { leagueId: c.league(g), action: "lock", playerId: pid, castawayIds: want[pid] });
       if (r.status !== 200) throw Error(`${pid} couldn't lock in (${r.status}): ${JSON.stringify(r.body).slice(0, 200)}`);
     }
     const real = (await c.Live.read(c.ids)).states.get(c.league(g));

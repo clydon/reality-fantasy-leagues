@@ -14,10 +14,13 @@ import {
   type Seen,
   type Viewer,
 } from "@/lib/game/live-results";
+import type { KnownMinute } from "@/lib/game/told-night";
 import { LATE_MS } from "@/lib/game/watch-along";
 import type { PoolClient } from "pg";
+import { asKnown } from "./known-rules";
 import { finalAtOf, seasonSchedules } from "./schedule";
 import { pool } from "./db";
+import { whoIsIn } from "@db/who-is-in.js";
 import { sharesSql } from "./guard";
 import { frozenForChecks } from "./request-once";
 
@@ -80,16 +83,24 @@ export const researchItemId = (seasonId: string, n: number, key: string) => `rs_
 // The parts of a season's rulebook Score it reads (its blocks and aliases, the phase starts the desk confirmed; one rulebook a
 // season, rulebooks_one_per_season), kept 30 s a season: taps come in bursts, the read asks each 5 s, and the whole row is ~30 KB.
 const BOOK_KEPT_MS = 30_000;
+// `told`: the last episode whoever it's for has seen, so what the show sprang in a later one isn't in it (known-rules.ts).
 export type ScoreBook = { blocks: unknown; aliases: unknown; phaseStarts: Record<string, number> } | null;
-const bookKept = new Map<string, { at: number; book: ScoreBook }>();
-export async function scoreBook(seasonId: string): Promise<ScoreBook> {
+type KeptBook = NonNullable<ScoreBook> & { id: string; compiled: { told: unknown[] } | null };
+const bookKept = new Map<string, { at: number; book: KeptBook | null }>();
+export async function scoreBook(seasonId: string, told: number): Promise<ScoreBook> {
+  const book = await wholeBook(seasonId);
+  if (!book) return null;
+  const { blocks, aliases, phaseStarts } = await asKnown(book, told);
+  return { blocks, aliases, phaseStarts };
+}
+async function wholeBook(seasonId: string): Promise<KeptBook | null> {
   const kept = bookKept.get(seasonId);
   if (kept && Date.now() - kept.at < BOOK_KEPT_MS) return kept.book;
-  const { rows } = await pool.query<{ blocks: unknown; aliases: unknown; phase_starts: Record<string, number> | null }>(
-    "SELECT blocks, aliases, phase_starts FROM rulebooks WHERE owner_kind = 'season' AND season_id = $1 AND status <> 'archived'",
+  const { rows } = await pool.query<{ id: string; blocks: unknown; aliases: unknown; phase_starts: Record<string, number> | null; sprung: boolean }>(
+    "SELECT id, blocks, aliases, phase_starts, COALESCE(compiled ? 'told', false) AS sprung FROM rulebooks WHERE owner_kind = 'season' AND season_id = $1 AND status <> 'archived'",
     [seasonId]
   );
-  const book = rows[0] ? { blocks: rows[0].blocks, aliases: rows[0].aliases, phaseStarts: rows[0].phase_starts ?? {} } : null;
+  const book = rows[0] ? { id: rows[0].id, blocks: rows[0].blocks, aliases: rows[0].aliases, phaseStarts: rows[0].phase_starts ?? {}, compiled: rows[0].sprung ? { told: [] } : null } : null;
   bookKept.delete(seasonId);
   bookKept.set(seasonId, { at: Date.now(), book: frozenForChecks(book) });
   if (bookKept.size > 100) bookKept.delete(bookKept.keys().next().value as string);
@@ -109,19 +120,30 @@ export function waysOf(book: ScoreBook): { id: string; name: string }[] {
  * last moved them to by `through` (n: a swap tonight included; n - 1: as the episode began, which spoils nothing). One small
  * query, as research has the season's groups. From the phase that ends the groups (Survivor's merge, confirmed on the desk) nobody
  * has one, whatever research last recorded: a merged episode's challenges are each person's, never their old tribe's.
+ * `told`: for somebody who's seen it (or the couch's own results once they're in): whoever came back in the episode was in it too. As it
+ * began nobody had, and saying so would tell whoever is still watching.
  */
-export async function groupsAt(seasonId: string, n: number, through = n): Promise<Map<string, string | null>> {
-  const [{ rows }, book] = await Promise.all([pool.query<{ name: string; grp: string | null }>(
+export async function groupsAt(seasonId: string, n: number, through = n, told = through >= n): Promise<Map<string, string | null>> {
+  const [{ rows }, book, at] = await Promise.all([pool.query<{ name: string; grp: string | null }>(
     `SELECT c.name, NULLIF(COALESCE((SELECT d.method FROM season_decisions d
-              WHERE d.season_id = c.season_id AND d.kind = 'group' AND d.status = 'accepted' AND d.castaway_name = c.name AND d.episode_number <= $3
+              WHERE d.season_id = c.season_id AND d.kind = 'group' AND d.status = 'accepted' AND d.castaway_name = c.name AND d.episode_number <= $2
               ORDER BY d.episode_number DESC LIMIT 1), c.tribe_name), '') AS grp
-       FROM season_cast c
-      WHERE c.season_id = $1 AND NOT EXISTS (SELECT 1 FROM season_decisions e WHERE e.season_id = c.season_id AND e.kind = 'elimination'
-              AND e.status = 'accepted' AND e.castaway_name = c.name AND e.episode_number < $2)`,
-    [seasonId, n, through]
-  ), scoreBook(seasonId)]);
+       FROM season_cast c WHERE c.season_id = $1`,
+    [seasonId, through]
+  ), scoreBook(seasonId, n), whoIsIn(pool, seasonId, { through: told ? n : n - 1 })]);
   const over = !!book && groupsEndAt(book.blocks as never, book.phaseStarts, n);
-  return new Map(rows.map((r) => [r.name, over ? null : r.grp]));
+  return new Map(rows.filter((r) => at.playedIn(r.name, n)).map((r) => [r.name, over ? null : r.grp]));
+}
+
+/** When what the couch scored on an episode happened, for somebody who's seen it: the first tap on each that they may see (its page hangs what was
+ *  said there on it: lib/game/told-night.ts). */
+export async function minutesScored(me: string, seasonId: string, n: number, couchId: string | null): Promise<KnownMinute[]> {
+  const { rows } = await pool.query(
+    `SELECT r.kind, r.moment AS type, r.people, min(t.runtime_ms) AS at FROM live_results r JOIN live_result_taps t ON t.result_id = r.id
+      WHERE ${ON_EPISODE} AND t.taken_back_at IS NULL AND ${TAP_SEEN} GROUP BY r.id ORDER BY at`,
+    [seasonId, n, couchId, me, null]
+  );
+  return rows.map((r) => ({ kind: r.kind, type: r.kind === "elimination" ? "" : r.type, people: r.people, at: r.at }));
 }
 
 /**
@@ -288,7 +310,7 @@ async function researchSeen(
   view: LiveView,
   timeOf: (f: ResearchFact) => number | null
 ): Promise<Seen[]> {
-  const book = await scoreBook(seasonId);
+  const book = await scoreBook(seasonId, n);
   if (!book || !book.blocks) return [];
   const placeOf = placesOf(entryShapes(book.blocks as never), book.aliases as never, waysOf(book));
   const items = researchItems(research, results, placeOf, view.end, answered, ctx, timeOf).map((it) => ({ ...it, id: researchItemId(seasonId, n, it.key) }));

@@ -26,6 +26,7 @@ const OUT = path.resolve(opt("out", ".ui-atlas/e2e/matchup-make"));
 if (!LEAGUE || !/^[a-z]+\/zt-/.test(LEAGUE) || !USER || !/^zt_/.test(USER)) throw new Error("--league=<a zt league> --user=<a zt account> --couch=<id>");
 if (!/@(localhost|127\.0\.0\.1)[:/]/.test(process.env.AUTH_DATABASE_URL || "")) throw new Error("a local database only");
 const E2E = require("./e2e-create");
+const Tab = require("./league-tab");
 const { Pool } = require("pg");
 
 // Each recipe: the user's words, then the taps (in a person's order: what scores, then positions, then whose), then what the stored
@@ -62,7 +63,8 @@ async function main() {
       await p.goto(`${BASE}/home`, { waitUntil: "domcontentloaded" });
       if (COUCH) await p.evaluate((c) => localStorage.setItem("gys.couch", c), COUCH);
       await p.goto(`${BASE}/league/${LEAGUE}/games`, { waitUntil: "domcontentloaded" });
-      await p.locator(`[data-games-next="${EVENT}"] [data-game-tile="next-draft"]`).first().click({ timeout: 90000 });
+      await Tab.ready(p);
+      await Tab.start(p, { event: EVENT, kind: "sp-game-draft" });
       await p.locator('[data-gallery="base"]:visible').first().waitFor({ timeout: 30000 });
       await p.waitForTimeout(800);
       await E2E.shot(p, path.join(OUT, `${id}-0-open.jpg`));

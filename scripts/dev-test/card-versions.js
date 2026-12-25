@@ -174,6 +174,24 @@ async function checkCards(c, check, note = () => {}) {
   await moves("its own row touched", () => c.query("UPDATE show_seasons SET updated_at = now() + interval '1 minute' WHERE id = $1", [at.season]), 0, [season]);
   await moves("its show", () => c.query("UPDATE shows SET name = name || ' zt' WHERE id = $1", [at.show]), 1, [season]);
   await moves("its show touched", () => c.query("UPDATE shows SET updated_at = now() + interval '1 minute' WHERE id = $1", [at.show]), 0, [season]);
+  // 0514: a show's pictures, a season's name and pictures, and its research clock are nothing a card says.
+  const has0514 = !!(await c.query("SELECT 1 FROM pg_trigger WHERE tgname = 'cards_bump_siblings_added'").then((r) => r.rowCount));
+  if (has0514) {
+    await moves("its show's pictures", () => c.query("UPDATE shows SET art_url = 'zt', backdrop_url = 'zt', logo_url = 'zt', tmdb_id = 1, art_checked_at = now(), subreddit = 'zt' WHERE id = $1", [at.show]), 0, [season]);
+    await moves("its name and pictures", () => c.query("UPDATE show_seasons SET called = 'zt', art_url = 'zt', photos_checked_at = now(), bot_research_schedule = '{}' WHERE id = $1", [at.season]), 0, [season]);
+    // And a season added to its show, or taken from it, but for the show's second, which changes what a moment added mid-season counts from.
+    await c.query("SAVEPOINT zt_seasons");
+    const add = (n) => c.query("INSERT INTO show_seasons (show_id, season_number) VALUES ($1, $2)", [at.show, n]);
+    const drop = (n) => c.query("DELETE FROM show_seasons WHERE show_id = $1 AND season_number = $2", [at.show, n]);
+    await moves("a third season added to its show", () => add(21), 0, [season]);
+    await moves("and taken from it", () => drop(21), 0, [season]);
+    await c.query("DELETE FROM show_seasons WHERE show_id = $1 AND id <> $2", [at.show, at.season]);
+    await moves("a second season added to its show", () => add(21), 1, [season]);
+    await moves("two more at once", () => c.query("INSERT INTO show_seasons (show_id, season_number) VALUES ($1, 22), ($1, 23)", [at.show]), 0, [season]);
+    await moves("all but it taken from the show", () => c.query("DELETE FROM show_seasons WHERE show_id = $1 AND id <> $2", [at.show, at.season]), 1, [season]);
+    await moves("two added at once to a show with one", () => c.query("INSERT INTO show_seasons (show_id, season_number) VALUES ($1, 22), ($1, 23)", [at.show]), 1, [season]);
+    await c.query("ROLLBACK TO SAVEPOINT zt_seasons");
+  } else note("migration 0514 not applied here: a show's pictures and its other seasons not checked");
   await moves("research's report", () => c.query("INSERT INTO episode_research (show_id, season_number, episode_number, payload, provenance) VALUES ($1, $2, 999, '{}', '{}')", [at.show, at.num]), 1, [season]);
   await moves("the wiki's episodes", () => c.query("INSERT INTO wiki_extractions (show_id, season_number, kind, payload, provenance) VALUES ($1, $2, 'episodes', '{}', '{}')", [at.show, at.num]), 1, [season]);
 
@@ -280,9 +298,9 @@ async function checkCards(c, check, note = () => {}) {
   await remade("a show renamed to the slug a game names", newSlug, null, () => c.query("UPDATE shows SET slug = $2 WHERE id = $1", [at.show, `${w.slug}-renamed`]));
   await c.query("UPDATE shows SET slug = $2 WHERE id = $1", [at.show, w.slug]);
   await remade("a season deleted", laterSeason, third, () => c.query("DELETE FROM show_seasons WHERE id = $1", [third]));
-  // 0482: a season added to the show, or taken from it, moves its other seasons.
+  // 0482: a season added to the show, or taken from it, moves its other seasons (since 0514, only its second: above).
   let seventh;
-  if (has0482) {
+  if (has0482 && !has0514) {
     await moves("a season added to its show", async () => {
       seventh = (await c.query("INSERT INTO show_seasons (show_id, season_number) VALUES ($1, 7) RETURNING id", [at.show])).rows[0].id;
       w.extraSeasons.push(seventh);
@@ -343,7 +361,7 @@ async function checkCards(c, check, note = () => {}) {
     await inOrder("a flagger made an admin (the seasons of their flags)", () => c.query(`UPDATE "user" SET role = 'admin' WHERE id = $1`, [runner]));
   }
   // 0482: a trivia round played by someone in three games; a show's format (its seasons); a rulebook three games point at (the games,
-  // then its season); a season added to a show (its seasons).
+  // then its season).
   if (has0482) {
     await inOrder("a trivia round played by someone in three games", () =>
       c.query("INSERT INTO trivia_plays (user_id, show_id, week, season_id, score, questions, answers, round) VALUES ($1, $2, '2099-02-01', $3, 1, 1, '{}', 'zt')", [runner, at.show, at.season])
@@ -357,10 +375,6 @@ async function checkCards(c, check, note = () => {}) {
     const book = (await c.query("SELECT id FROM rulebooks WHERE season_id = $1 AND league_id IS NULL ORDER BY created_at LIMIT 1", [at.season])).rows[0].id;
     await c.query("UPDATE leagues SET rulebook_id = $2 WHERE id = ANY($1::uuid[])", [w.games, book]);
     await inOrder("a rulebook three games point at (the games, then its season)", () => c.query("UPDATE rulebooks SET name = name || ' zt' WHERE id = $1", [book]));
-    await inOrder("a season added to a show (its seasons)", async () => {
-      const id = (await c.query("INSERT INTO show_seasons (show_id, season_number) VALUES ($1, 8) RETURNING id", [at.show])).rows[0].id;
-      w.extraSeasons.push(id);
-    });
   }
   await inOrder("a seat moved to another game (both games, then the person)", () => c.query("UPDATE league_memberships SET league_id = $2 WHERE league_id = $1 AND user_id = $3", [at.league, other, at.user]));
 

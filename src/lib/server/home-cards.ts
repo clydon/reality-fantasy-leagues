@@ -13,6 +13,7 @@ import { MEMBER_IMMEDIATE_SQL } from "./guard";
 import { watchMark } from "./own-pace-seats";
 import type { Game } from "./show-space";
 import { markOver } from "./season-games";
+import { momentsIn } from "./sports/places";
 import { stillAskingOf } from "./still-asking";
 
 // Home read through cards (docs/PLAN-settle-once.md step 3, Home's moves, progress and results due): /api/me/home asks this in place of
@@ -144,8 +145,8 @@ export async function sheetMovesOf(h: HomeRead, user: SessionUser, games: Game[]
  * season mark moves on writes of your own that move no game's version: a held sports game you've shown, a spoiler setting) asks for its
  * card again, which says it at this one and is kept (the review of the CPU pass, finding 5: every look read that sheet in full until the
  * card's next moment, up to six hours); not a card made on this read (made at this mark, something else differs), nor one asked again for
- * this mark in the last ten minutes. Left out, so read in full as before: a game whose card says none (at its own pace, over, a seat two
- * share, or saying it threw), one still said at another mark, and one where you hold two seats. An admin's look as you never reads these
+ * this mark in the last ten minutes. Left out, so read in full as before: a game whose card says none (over, a seat two share, or saying
+ * it threw), one still said at another mark, one where you hold two seats, and one at its own pace on a season you're behind live on. An admin's look as you never reads these
  * (sheetMovesOf).
  */
 async function sheetsKept(h: HomeRead, user: SessionUser, games: Game[], seen: Promise<(readonly [string, number])[]>): Promise<Map<string, SheetMove | null>> {
@@ -153,14 +154,15 @@ async function sheetsKept(h: HomeRead, user: SessionUser, games: Game[], seen: P
   const again: { g: Game; at: number; want: Want }[] = [];
   const sheets = games.filter((g) => onSeason(h, g)?.sheetMove !== undefined && !g.archived);
   if (!sheets.length) return out;
-  const seenOn = new Map(await seen);
+  const [marks, behind] = await Promise.all([seen, sheets.some((g) => g.ownPace && g.on) ? momentsIn(user.id) : null]);
+  const seenOn = new Map(marks);
   const seats = new Map<string, Membership[]>();
   for (const m of h.memberships) if (m.player_id) seats.set(m.id, [...(seats.get(m.id) ?? []), m]);
   for (const g of sheets) {
     const list = h.lists.get(g.leagueId)!;
     const mine = seats.get(g.leagueId);
     const through = seenOn.get(g.seasonId!);
-    if (mine?.length !== 1 || through === undefined) continue;
+    if (mine?.length !== 1 || through === undefined || (g.ownPace && behind?.has(g.seasonId!))) continue;
     const seat = { playerId: mine[0].player_id!, marked: mine[0].results_seen_through };
     const at = markOver(list.lj && { catchingUp: list.lj.catchingUp, startEpisode: list.lj.start }, seat, through) ?? ALL;
     const holders = list.progress.holders[seat.playerId];

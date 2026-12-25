@@ -3,7 +3,7 @@
 //
 //   "ZT Solo" (slug zt-so-solo, created_by NULL so it's curated, like a real show an admin made):
 //     season 51 airing weekly at 8 PM Eastern, Episode 6 three days from today, its cast approved (Survivor 51's faces from
-//       public/mock/showcase, never app users) in three tribes, and who went home in Episodes 1-5 accepted by an admin
+//       public/landing, never app users) in three tribes, and who went home in Episodes 1-5 accepted by an admin
 //       (results_by 'admin', so the season sync brings them to every league on it, a pool's too);
 //     season 50 finished (nothing solo to play on it).
 //   People on no couch, password zt-pass-12345: zt_so_alex (on Episode 5, caught up, follows 50 too), zt_so_riley and
@@ -20,6 +20,7 @@
 require("dotenv").config({ path: ".env.local", quiet: true });
 const crypto = require("crypto");
 const { Pool } = require("pg");
+const { olderHome } = require("./older-home");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
 const PASSWORD = "zt-pass-12345";
@@ -78,6 +79,7 @@ async function up(pool) {
       id(), users[who], hash,
     ]);
   }
+  await olderHome(pool, Object.values(users));
 
   const show = (await one(`INSERT INTO shows (slug, name, created_by) VALUES ($1, 'ZT Solo', NULL) RETURNING id`, [SHOW])).id;
   const season = (await one(
@@ -94,7 +96,7 @@ async function up(pool) {
   for (const s of [season, finished]) {
     for (const [i, slug] of FACES.entries()) {
       const row = await one(`INSERT INTO season_cast (season_id, name, tribe_name, photo_url, sort_order) VALUES ($1, $2, $3, $4, $5) RETURNING id`, [
-        s, nameOf(slug), TRIBES[i % 3], `/mock/showcase/img/survivor-51/${slug}.jpg`, i,
+        s, nameOf(slug), TRIBES[i % 3], `/landing/survivor-51/${slug}.jpg`, i,
       ]);
       if (s === season) cast.push({ id: row.id, name: nameOf(slug) });
     }

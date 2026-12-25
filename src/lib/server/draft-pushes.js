@@ -29,7 +29,7 @@ function openedMessages(state, league) {
   const B = StateLogic.BlindDraftLogic;
   const A = StateLogic.AuctionLogic;
   const room = (page) => (league.seasonId ? `/show/${league.seasonId}/${page}?game=${league.id}` : "/home");
-  const base = (page) => ({ url: `/draft?league=${encodeURIComponent(league.id)}`, next: room(page), tag: `draft-${league.id}`, seasonId: league.seasonId });
+  const base = (page) => ({ next: room(page), tag: `draft-${league.id}`, seasonId: league.seasonId });
   // The bell drops it once the draft's done (notify-prefs.ts readNotes: `ddone:`).
   const key = `dopen:${league.id}`;
   const each = StateLogic.rosterSize(state);

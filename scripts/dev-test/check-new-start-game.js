@@ -1,4 +1,4 @@
-// Dev-only check for Start a game that fits, Run it back, and archiving or deleting a game (docs/PLAN-new-design.md step 10
+// Dev-only check for Start a game that fits, Play it again, and archiving or deleting a game (docs/PLAN-new-design.md step 10
 // part 2b), against the dev server, on new-fixture.js's couch (alex, riley, jordan, sam on ZT Survivor 51's three linked
 // games; casey on a couch of their own) with hub-fixture.js's two finished seasons, a stand-in for TVmaze (fake-listings.js:
 // ZT Yacht Life a reality series, ZT Grand Prix a sport, ZT Love Shack a reality competition, plus ZT Late Night, a talk show
@@ -8,13 +8,13 @@
 //     series Weekly Lineup (draft the crew), both with a Prediction Sheet last (step A4 part 2: check-questions.js), a sport the draft of athletes and Survival Pool (its own word for an event), a
 //     talk show Weekly Bingo and Weekly Calls (both startable since step 12); the doesn't-fit line; who
 //     watches it; where it starts;
-//     a show that isn't a game yet, and a season that's over (with the show's next season to run it back on);
+//     a show that isn't a game yet, and a season that's over (with the show's next season to play it again on);
 //   - starting one: jordan's Weekly Lineup on ZT Survivor 51 (from Episode 6, linked into the couch's group, the couch told:
 //     three pushes, a line in Recent changes and the couch's feed, the season's results there as history so alex joins
 //     into its draft), names kept apart ("Weekly Lineup 2"), refusals (off the couch, a game that doesn't fit, one that's
 //     coming), a made series and sport playing by their season's rulebook and stored format (made-<slug>), the sport's
 //     shared draft and its pool surviving by scoring, the couch's own rules (Make it ours) reaching a new game;
-//   - Run it back: the hub's finished games and the show's next season, the same game with its name and settings;
+//   - Play it again: the hub's finished games and the show's next season, the same game with its name and settings;
 //   - pools for a competition a player made a game (Noticed: "Solo games are for curated competition
 //     shows");
 //   - archive (only its Commissioner; it stands still while Episode 6 comes in for the rest; Undo brings Episode 6 in),
@@ -111,7 +111,6 @@ function lateNight(shows) {
   try {
     const fx = await fixture.up(pool);
     await hubFixture.up(pool, fx);
-    for (const u of Object.values(fx.users)) await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [u]);
     const couch = fx.couchId;
     const sid = fx.seasonId;
     // Results an admin accepted reach every league on the season (as on Survivor 51), so a game started mid-season has them.
@@ -244,7 +243,7 @@ function lateNight(shows) {
     check(pool1.blocked === null, "ZT Love Shack (made a game by alex): its public pool is open", `${pool1.blocked}`);
     check((await as.alex.call("GET", `/api/seasons/${yacht}/pool`)).body.blocked === "Solo games come to this kind of show later", "a series still has none");
 
-    // ---------- Run it back ----------
+    // ---------- Play it again ----------
     const show = (await pool.query("SELECT show_id FROM show_seasons WHERE id = $1", [sid])).rows[0].show_id;
     const s52 = (await pool.query(
       `INSERT INTO show_seasons (show_id, season_number, name, status, premiere_date, air_time, air_tz, episode_minutes, episode_count)
@@ -261,7 +260,7 @@ function lateNight(shows) {
     const cup50 = hub.trophies?.plaques.find((p) => p.label === "ZT Survivor 50" && p.gameName === "Outlast");
     check(cup50 && hub.again.some((a) => a.leagueId === cup50.leagueId && a.seasonId === s52 && a.label === "ZT Survivor 52"), "the trophy shelf: run ZT Survivor 50's Outlast back on Survivor 52", JSON.stringify(hub.again));
     const ao = (await opts("alex", s52, `&again=${cup50.leagueId}`)).body;
-    check(ao.again?.key === "outlast" && ao.again.label === "ZT Survivor 50" && ao.blocked === null && ao.from === 1, "Run it back: the same Outlast, from Survivor 52's first episode", JSON.stringify(ao.again));
+    check(ao.again?.key === "outlast" && ao.again.label === "ZT Survivor 50" && ao.blocked === null && ao.from === 1, "Play it again: the same Outlast, from Survivor 52's first episode", JSON.stringify(ao.again));
     const oldCup = await league(cup50.leagueId);
     r = await start("alex", s52, { game: "outlast", again: cup50.leagueId, tell: false });
     const R = await league(r.body.leagueId);
@@ -346,8 +345,7 @@ function lateNight(shows) {
       // The Games tab's Start a game (docs/PLAN-start-a-game-redo.md B1: the gallery for every start; check-start-a-game.js checks
       // it whole): an Outlast started from its square, the toast, its page, its table on the Games tab.
       await page.goto(`${BASE}/show/${sid}/games`, { waitUntil: "load" });
-      await page.locator("[data-start-row]").waitFor();
-      await page.locator("[data-start-row]").click();
+      await require("./show-tab").start(page);
       await page.locator("[data-gallery=gallery]").waitFor({ timeout: 60000 });
       check((await page.locator("[data-gallery-chip]").count()) >= 3 && /Choose a game/.test(await page.locator("[role=dialog]").last().innerText()), "the Games tab's Start a game: the gallery (Choose a game, its categories)");
       await shot("start-competition");
@@ -356,7 +354,7 @@ function lateNight(shows) {
       await outlast.scrollIntoViewIfNeeded();
       await outlast.click();
       await page.locator("[data-gallery=base]").waitFor();
-      check(/Tells 3 who watch it/.test(await page.locator("[data-gallery-startbar]").innerText()), "Start tells the three who watch it");
+      check(/Tells 3 who watch it|tells 3 people/.test(await page.locator("[data-gallery-startbar]").innerText()), "Start tells the three who watch it");
       await page.locator("[data-gallery-start]").click();
       await page.waitForURL(/\/game\//, { timeout: 20000 });
       await page.locator("text=Outlast started").first().waitFor();
@@ -392,7 +390,7 @@ function lateNight(shows) {
 
       // a talk show from the Games tab (the ⋯ menu leaves Start a game to the tab and Tonight)
       await page.goto(`${BASE}/show/${late}/games`, { waitUntil: "load" });
-      await page.locator("[data-start-row], [data-play-start]").first().click();
+      await require("./show-tab").start(page);
       await page.locator("[data-gallery=gallery]").waitFor({ timeout: 60000 });
       check((await page.locator("[data-gallery-lead]").count()) >= 1, `a talk show: the gallery, its categories led by games that play (${await page.locator("[data-gallery-lead]").count()} leads)`);
       await shot("start-talk");
@@ -412,23 +410,21 @@ function lateNight(shows) {
       await page.goto(`${BASE}/show/${sid}/backstage?page=game-settings&game=${started[0].id}`, { waitUntil: "load" });
       const end = page.locator(`[data-game-settings="${started[0].id}"] [data-end-games]`);
       await end.waitFor({ timeout: 30000 });
-      await end.locator("[data-end-toggle]").click();
-      check((await end.locator('[data-end-toggle][aria-expanded="true"]').count()) === 1, "Stop this game unfolds");
       await end.locator('[data-end="delete"]').scrollIntoViewIfNeeded();
       await page.waitForTimeout(300);
       await shot("end-games");
-      await end.locator('[data-end="archive"]').click();
-      await page.locator("text=Outlast archived").first().waitFor();
-      check(!!(await league(started[0].id)).state.settings.archivedAt, "Archive: done at once, with Undo on the toast");
+      await end.locator('[data-end="archive"] button').first().click();
+      check((await end.locator('[data-ask="archive"]').count()) === 1, "Put it away says what it does before it does it");
+      await end.locator('[data-ask="archive"] [data-ask-go]').click();
+      await page.locator("text=Outlast put away").first().waitFor();
+      check(!!(await league(started[0].id)).state.settings.archivedAt, "put away, with Undo on the toast");
       await page.getByRole("button", { name: "Undo" }).click();
       await page.locator("text=Undone").first().waitFor();
       check(!(await league(started[0].id)).state.settings.archivedAt, "Undo brings it straight back");
-      // (Undo may redraw the page with Stop this game folded again.)
       await end.waitFor({ timeout: 30000 });
-      if (!(await end.locator('[data-end="delete"]').isVisible().catch(() => false))) await end.locator("[data-end-toggle]").click();
-      await end.locator('[data-end="delete"]').click();
+      await end.locator('[data-end="delete"] button').click();
       await page.locator("[data-guard='3'] p", { hasText: "for this season" }).first().waitFor();
-      check(/You lose your teams and places in Outlast for this season/.test(await page.locator("[data-guard='3']").innerText()) && /Archive it instead/.test(await page.locator("[data-guard='3']").innerText()), "Delete: the hold's sentence, archive offered first");
+      check(/You lose your teams and places in Outlast for this season/.test(await page.locator("[data-guard='3']").innerText()) && /Put it away instead/.test(await page.locator("[data-guard='3']").innerText()), "Delete: the hold's sentence, putting it away offered first");
       await shot("delete-hold");
       const hold = page.locator("[data-hold]");
       await hold.scrollIntoViewIfNeeded();

@@ -1832,7 +1832,7 @@
   group is "Your team", not round 2's "On your own": every start is on the couch.
 - Also settled in the check, by the process's rules: starts are quiet rows on Games unless this week's is the plate; a rival's
   Start is a quiet text button; the focus ring, the marks' 11 px letters and the folds stay as the app has them elsewhere.
-- Rests on: docs/design-round/league-games-spec.md, -first-view.md, -shape.md, -check.md; docs/PLAN-sports-couch.md, B1 session 3.
+- Rests on: docs/design-round/league-games-spec-2026-11-22.md, league-games-first-view.md, -shape.md, -check.md; docs/PLAN-sports-couch.md, B1 session 3.
 
 ## 2026-11-22 · A league's Standings tab, with BACKLOG 254 (k) (sports-couch B1, session 4)
 - Decided by: Claude, on the user's "Continue" after B1 session 4's story https://claude.ai/artifact/9ydPz541VZbpKE5u8sZXvY, read as
@@ -4163,8 +4163,8 @@ CC0) from the sample sheet. The story: https://claude.ai/artifact/7whn8ampbC1ZYj
 ## 2026-12-20 · The type scale: the twelve decisions applied (BACKLOG 601)
 
 The user, on the specimen (https://claude.ai/artifact/Kumqh9wTSP2VmAkBUNtk4y): "take your recommendations on all 12". Applied in one
-commit (7e442cba): the roles' values, the hand-typed places moved by scripts/design-system/apply-scale.js (a one-off kept as the
-record), the ratchet pruned. The story: https://claude.ai/artifact/KzjDndoKtCrZqBQmMSFfih; what each became: named-styles-inventory.md
+commit (7e442cba): the roles' values, the hand-typed places moved by scripts/design-system/apply-scale.js (a one-off, in git
+until 2026-12-23), the ratchet pruned. The story: https://claude.ai/artifact/KzjDndoKtCrZqBQmMSFfih; what each became: named-styles-inventory.md
 "Settled"; DESIGN.md's Typography and Named styles. Decided in the session loop:
 
 1. **Only intrinsic elements were moved.** A named step beside a component's own size can flip which one wins (Tailwind sorts named
@@ -6985,3 +6985,20 @@ under it; Start a game on a couch of one shows half its kinds faded ("With a com
 - **Decided while building, for the user to overrule:** a game's field stays on top with the shelf under it, so the app's calls come out under the doors; nobody's marked on the cast (their 12-02
   words stand); a thing that's folded never opens itself; closed lasts for the night on that phone; games show whole or not at all ("2 more").
 - **What a tap made with no signal does** is next (BACKLOG 723 to 725): never lost, and in time if it was tapped in time, for five minutes.
+
+## 2026-12-23 · One Chat for the couch, and a line keeps where it was said
+
+- **"Chat Ill take your rec"** (the user, about 5:50 PM, relayed by the main session), to way C of three: one Chat with every show in it, a night opening the episode with what was said under the moment it was about. The story:
+  https://claude.ai/artifact/GsW4rsVq15DZjX7eg3x97T.
+- **Yes to three more in the same words:** a message to one friend is seen by the whole couch once they've got to that point (notes already sent stay private); "Casey watched Episode 12 and heard what you said", once a night; "Riley revealed Episode 5" leaves the chat.
+- **Why C:** 42 lines typed in three months is too little for a room a show, and people look for a Chat button.
+- **Decided while planning, for the user to overrule:** a night you haven't seen says who and nothing else, not even that more has come; a line to everybody asks whether to wait for whoever's behind, only when somebody who shares where they are is; the app's guess at which show a line
+  is about locks it and is never shown; "Show them anyway" goes, since a held night opens its episode.
+- The build: [PLAN-talk.md](../PLAN-talk.md).
+
+## 2026-12-24 · Two names: Play it again, Who's seen what
+
+- **"Run it back" is "Play it again"** (a finished game started again on the next season or the next stretch of this one: "Play it again on Survivor 52"), and **"Where everyone is" is "Who's seen what"** (the sheet with everybody on the
+  couch and how far each has watched). The looks pass proposed both; they go in with the user's yes to its four sets of pages (Dec 24, 9:13 AM), as the main session relayed it.
+- Changed everywhere they were said: the screens, what a screen reader says, the checks and tests, and the docs that say what the app has now. Files, functions and data attributes keep their names (`where-sheet.tsx`, `ranItBack`), and so do dated
+  records and the user's own words, so an older note may still use the first ones.

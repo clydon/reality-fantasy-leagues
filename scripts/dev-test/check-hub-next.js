@@ -58,8 +58,11 @@ async function as(who, fn) {
       await p.waitForURL(new RegExp(`/${own}\\b`), { timeout: 30000 });
       check(true, `${alex}: one tap on the plate opens the ${own} page`);
     } else {
-      await p.locator('[role="dialog"]').filter({ hasText: "Your moves" }).first().waitFor({ timeout: 30000 });
-      check(true, `${alex}: one tap on the plate opens Your moves`);
+      // (The move's own sheet, titled by it: "Set your lineup for Ep 6".)
+      const sheet = p.locator('[role="dialog"][data-open]').first();
+      await sheet.waitFor({ timeout: 30000 });
+      const said = (await sheet.innerText()).replace(/\s+/g, " ");
+      check(/lineup|pick|moves/i.test(said), `${alex}: one tap on the plate opens the move`, said);
       await p.waitForTimeout(400);
       check(!/[?&]moves=/.test(p.url()), `${alex}: the address drops ?moves= once it's open`, p.url());
     }

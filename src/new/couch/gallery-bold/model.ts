@@ -2,7 +2,7 @@ import type * as GalleryModule from "@/lib/game/start-gallery/index.js";
 import type { Base, PageFacts, Spec } from "@/lib/game/start-gallery/index.js";
 import type { MadeGame } from "@/lib/server/made-games";
 import type { Home, WizardOptions } from "../../data";
-import { dayDiff, lockTime } from "../../clock";
+import { dayDiff, hourOf, lockTime } from "../../clock";
 import { epName, type GameLabel } from "@/lib/game/show-words";
 
 // Start a game's gallery, the screens' model (docs/design-round/wizard-r2-spec.md; Round 2 of the redo): what the gallery's screens
@@ -115,7 +115,7 @@ export function inputOf(o: WizardOptions, home: Home | undefined, couchId: strin
     sport: !!o.sport,
     league: o.sport?.league ?? null,
     playoffs: o.sport?.playoffs ?? null,
-    nouns: nounsOf({ show: o.show }, (pack as { words?: { person?: string; people?: string; group?: string } }).words),
+    nouns: nounsOf((pack as { words?: { person?: string; people?: string; group?: string } }).words),
     names: (show ?? home?.couchShows?.find((s) => s.seasonId === o.seasonId))?.gameNames ?? null,
   };
 }
@@ -136,12 +136,11 @@ export function shortDate(airAt: string | null): string | null {
   const d = new Date(t);
   return `${d.toLocaleDateString("en-US", { weekday: "short" })} ${d.getDate()}`;
 }
-/** "Wed 8 PM": a lock, for Start's line. */
+/** "Wed 8 PM", and today's "8 PM tonight", "1 PM today", on a sport's pages too: a lock, for Start's line. */
 export function lockWords(airAt: string | null): string | null {
   const t = airAt ? Date.parse(airAt) : NaN;
   if (!Number.isFinite(t)) return null;
-  const d = dayDiff(t);
-  return d === 0 ? `tonight ${lockTime(t).replace(/^\w+ /, "").replace(":00", "")}` : lockTime(t).replace(":00", "");
+  return (dayDiff(t) === 0 ? `${hourOf(t)} ${new Date(t).getHours() >= 17 ? "tonight" : "today"}` : lockTime(t)).replace(":00", "");
 }
 
 /** A stage's start name in a chip: "the merge", else its name. */
@@ -514,16 +513,6 @@ export function communityOf(input: Input, bases: Base[], gm: G): Community[] {
   });
 }
 
-// ---------- what everyone does ----------
-
-/** How much a base asks of everyone each week, 0 to 3, for the effort mark. */
-export function effortOf(effort: string): 0 | 1 | 2 | 3 {
-  if (/nothing/i.test(effort)) return 0;
-  if (/once|just watch|change it/i.test(effort)) return 1;
-  if (/^1 (pick|guess)|a card while|a quiz/i.test(effort)) return 2;
-  return 3;
-}
-
 // ---------- a fitted draft's number ----------
 
 const WORD_N: Record<number, string> = { 1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight" };
@@ -549,11 +538,11 @@ export function fitWords(text: string, fitted: { each: number; to: number | "sha
 
 // ---------- the show's own nouns ----------
 
-/** The season's nouns (the payload's words: a show with tribes is Survivor's kind), so a base written in Survivor's words reads in
- *  this show's: castaways, tribes and the show's own moments are Survivor's, and on another show its cast and groups say so. */
-export function nounsOf(o: { show: string }, words: { person?: string; people?: string; group?: string } | undefined) {
+/** The season's nouns, from the payload's words (its rulebook's), so a base written in Survivor's words reads in this show's: castaways in
+ *  tribes are Survivor's kind, whatever the show's called, and any other show's cast and groups say so. */
+export function nounsOf(words: { person?: string; people?: string; group?: string } | undefined) {
   const group = words?.group;
-  const survivor = /survivor/i.test(o.show) || group === "tribe";
+  const survivor = group === "tribe" || words?.person === "castaway";
   const person = survivor ? "castaway" : words?.person && words.person !== "person" ? words.person : "cast member";
   const people = survivor ? "castaways" : words?.people && words.people !== "people" ? words.people : "cast members";
   return { survivor, person, people, group: group || "group", groups: group ? `${group}s` : "groups" };
@@ -580,7 +569,7 @@ export function say(text: string, n: Nouns, line = false): string {
 
 // ---------- a game's base ----------
 
-/** The base a game was made from, for a game that comes without one (Run it back's, our AI's): baseFor's, else the catalog's base
+/** The base a game was made from, for a game that comes without one (Play it again's, our AI's): baseFor's, else the catalog's base
  *  whose shape is nearest (its kind, how people are got and owned, how it scores, its preset): a sport's bases, say. */
 export const baseOfGame = (spec: Spec, bases: Base[], gm: G): Base | null => baseFor(spec, bases, gm) ?? nearestBase(spec, bases, gm);
 

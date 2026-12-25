@@ -44,7 +44,7 @@ function tablesIn(html) {
   return out;
 }
 
-/** One table's grid: grid[row][column] = { text, head, row, col } where row and col are the cell's own first row and column. */
+/** One table's grid: grid[row][column] = { text, head, row, col, bg? } where row and col are the cell's own first row and column. */
 function gridOf(tableHtml) {
   const grid = [];
   const rows = String(tableHtml).split(/<tr\b[^>]*>/i).slice(1);
@@ -56,6 +56,9 @@ function gridOf(tableHtml) {
       while (grid[r][c]) c++;
       const span = (name) => Math.max(1, Number((new RegExp(`${name}\\s*=\\s*"?(\\d+)`, 'i').exec(m[2]) || [])[1]) || 1);
       const value = { text: words(m[3].replace(/<\/t[hd]>\s*$/i, '')), head: m[1].toLowerCase() === 'th', row: r, col: c };
+      // Its colour, where the page gives it one: some charts say what happened by that alone.
+      const bg = (/(?:background(?:-color)?|bgcolor)\s*[:=]\s*"?\s*([#a-z0-9]+)/i.exec(m[2]) || [])[1];
+      if (bg) value.bg = bg.toLowerCase();
       for (let dr = 0; dr < span('rowspan'); dr++) {
         grid[r + dr] = grid[r + dr] || [];
         for (let dc = 0; dc < span('colspan'); dc++) grid[r + dr][c + dc] = value;

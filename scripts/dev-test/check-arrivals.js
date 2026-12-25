@@ -87,7 +87,7 @@ async function main() {
     const ids = { ...fx.users, ada: await add("zt_nd_ada", { name: "Ada", role: "admin" }), lou: await add("zt_nd_lou", { name: "Lou", role: "admin" }), quiet: await add("zt_ar_quiet"), kit: await add("zt_nd_kit", { name: "Kit", approved: false, age: "1 minute" }) };
     for (const [who, name] of [["sam", "Sam"], ["riley", "Riley"], ["jordan", "Mo"]]) await pool.query(`UPDATE "user" SET name = $2, "createdAt" = now() - interval '40 days' WHERE id = $1`, [ids[who], name]);
     for (const [who, tz] of [["ada", "America/New_York"], ["lou", "America/Los_Angeles"]]) {
-      await pool.query("INSERT INTO user_settings (user_id, ui, tz) VALUES ($1, 'new', $2) ON CONFLICT (user_id) DO UPDATE SET tz = $2", [ids[who], tz]);
+      await pool.query("INSERT INTO user_settings (user_id, tz) VALUES ($1, $2) ON CONFLICT (user_id) DO UPDATE SET tz = $2", [ids[who], tz]);
       const s = push.subscription(who);
       await pool.query("INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES ($1, $2, $3, $4)", [ids[who], s.endpoint, s.p256dh, s.auth]);
     }
@@ -296,9 +296,6 @@ async function screens({ ids, mo, sam }) {
     await page.goto(`${BASE}/settings?page=notifications`);
     await page.locator("[data-row=moment-arrivals]").waitFor({ timeout: 60_000 });
     await shot("notifications");
-    await page.goto(`${BASE}/about`);
-    await page.locator("[data-about-part=seen]").scrollIntoViewIfNeeded();
-    await shot("about");
     check(!b.errors.length, `no page errors at ${width}`, b.errors.slice(0, 4));
     await b.close();
     // Somebody with a couch: who sees what they watch.

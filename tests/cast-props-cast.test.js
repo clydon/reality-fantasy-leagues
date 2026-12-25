@@ -48,8 +48,6 @@ test("the parser keeps what's stated: values matched to their spelling, free tex
   const said = r.repairs.map((x) => x.message).join("\n");
   assert.match(said, /Dropped Department "Engine" -- not one of Interior, Deck, Galley, Bridge/);
   assert.match(said, /Dropped the age "twenty"/);
-  // toCastImport carries them.
-  assert.deepEqual(C.toCastImport(r).castaways[0].props, { department: "Interior", job: "Chief Stew" });
   // A show without properties drops them quietly.
   assert.deepEqual(C.parseCastImport({ castaways: [{ name: "Dee", properties: { department: "Deck" } }] }, { ...format, properties: [] }).castaways[0].props, {});
 });

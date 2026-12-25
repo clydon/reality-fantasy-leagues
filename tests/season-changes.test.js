@@ -135,7 +135,6 @@ test("a built-in keeps its own code, and a reviewer sees the added questions aft
   const f = Formats.withChanges(survivor, [twist()]);
   const entry = { name: "A", wonIndividualImmunity: "yes", sentAway: "yes" };
   assert.deepEqual(f.research.notes(entry), [...survivor.research.notes(entry), "sent away"]);
-  assert.equal(f.wiki.episodesSchema, survivor.wiki.episodesSchema);
   assert.equal(f.research.entryProblems, survivor.research.entryProblems);
 });
 

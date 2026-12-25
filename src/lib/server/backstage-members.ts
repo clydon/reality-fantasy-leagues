@@ -11,6 +11,7 @@ import { gameBots, type GameBots } from "./computer-players";
 import { couchGames } from "./league-changes";
 import { leagueStates } from "./league-states";
 import { LEAGUE_ROLES, lastCommissionerProblem, setLeagueRole, type LeagueRole } from "./roles";
+import { seatAsItWas } from "./seat-back";
 import type { Game } from "./show-space";
 import { othersOnSeat } from "./shared-seats";
 import { stagesBegun } from "./stages";
@@ -189,6 +190,7 @@ export async function takeOut(
       const seat = me.player_id ? s.players.find((p) => p.id === me.player_id) : null;
       // A team they share stays with the others on it (step A10 part 4b): Undo puts them back on it.
       const shared = !!seat && rows.some((r) => r.player_id === seat.id && r.user_id !== userId);
+      const was = seat ? seatAsItWas(s, seat) : null;
       const removed = await freeSeat(s, client, leagueId, seat, userId);
       await client.query("DELETE FROM league_memberships WHERE league_id = $1 AND user_id = $2", [leagueId, userId]);
       // Leaving a seat that went whole (never played) leaves an ask-first game's let-in standing again, as before the join (its Undo).
@@ -197,7 +199,7 @@ export async function takeOut(
           "UPDATE game_join_requests SET outcome = 'let-in' WHERE id = (SELECT id FROM game_join_requests WHERE league_id = $1 AND user_id = $2 AND outcome = 'joined' ORDER BY decided_at DESC LIMIT 1)",
           [leagueId, userId]
         );
-      undo = { type: "member", userId, playerId: me.player_id ?? "", name: seat?.formerName ?? seat?.name ?? "someone", role: me.role, seen: me.results_seen_through, removed, ...(shared ? { shared: true } : {}) };
+      undo = { type: "member", userId, playerId: me.player_id ?? "", name: seat?.formerName ?? seat?.name ?? "someone", role: me.role, seen: me.results_seen_through, removed, ...(removed && was ? { seat: was } : {}), ...(shared ? { shared: true } : {}) };
       await spec.inside?.(client, undo);
     },
     (): ChangeSpec | null =>
@@ -299,10 +301,4 @@ export async function leaveGames(user: SessionUser, seasonId: string, couchId: s
   const batch = crypto.randomUUID();
   for (const g of mine) await takeOut(g.leagueId, user.id, { actor: user.id, batch, text: leagueId ? `${out.name} left ${g.name}` : `${out.name} left the games` });
   return { ...out, batch };
-}
-
-/** Classic's leave (POST /api/leagues/[id]/leave): the same guard, so a league is never left without a Commissioner. */
-export async function leaveProblem(leagueId: string, userId: string): Promise<string | null> {
-  const { rows } = await pool.query("SELECT user_id, role FROM league_memberships WHERE league_id = $1", [leagueId]);
-  return lastCommissionerProblem(rows.map((r) => ({ userId: r.user_id, role: r.role })), userId, "member");
 }

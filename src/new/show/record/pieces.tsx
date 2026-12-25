@@ -6,7 +6,8 @@
 // yours. What moves plays only on news: an episode arriving (`ctx.play`), a fix landing (landing.ts); otherwise everything is simply there.
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ChevronRight, Crown } from "lucide-react";
-import { AnimatePresence, m, useReducedMotion } from "@/components/motion";
+import { AnimatePresence, m, useReducedMotion } from "@/new/ui/motion";
+import { wasA } from "@/lib/game/finished";
 import { TOLD_LATER, TOLD_LATER_KEY } from "@/lib/game/told-later";
 import type { FixesRead, FixView, ScoreIt } from "../../data";
 import type { ShowData } from "../../screens/show-space";
@@ -16,7 +17,7 @@ import { EASE, EASE_IN_OUT, T } from "../tonight/motion";
 import { Tag, useShowField } from "../tonight/parts";
 import { newsFor, newsOf } from "./fixes";
 import { News, StateTag } from "./fixing";
-import { broughtBy, chipOf, ended, heldOf, leaving, paidOf, pointsFor, signed, sum, voteWords, wayOf, wayWords, whoOf, worthOf, type Call, type Moment, type RecordFact, type RecordNight, type ResultsRecord, type Unit } from "./moments";
+import { broughtBy, cameBack, chipOf, ended, heldOf, leaving, paidOf, pointsFor, signed, sum, voteWords, wayOf, wayWords, whoOf, worthOf, type Call, type Moment, type RecordFact, type RecordNight, type ResultsRecord, type Unit } from "./moments";
 
 /** What every part of an episode's page reads. */
 export interface Ctx {
@@ -30,6 +31,10 @@ export interface Ctx {
   /** Your game's night, or null: someone who plays none here, or an episode the game doesn't play. */
   night: RecordNight | null;
   call: Call;
+  /** Whoever's with somebody and isn't playing for themselves (a dancer's pro), by name; none where nobody is. */
+  mate?: (name: string) => string | null;
+  /** What somebody was, on a show with secret roles, once they've left ("Traitor"). */
+  was?: (name: string) => string | null;
   /** The episode is news: its parts arrive (motion). */
   play: boolean;
   /** Every fix on the season as far as you've seen; and what you may do about one (null until known, and in a read-only look). */
@@ -95,6 +100,7 @@ export function Pic({ name, ctx, size, gone, className = "", style }: { name: st
   );
 }
 
+const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const tribeField = (ctx: Ctx, name: string, state: "lit" | "rest" = "lit") => {
   const c = ctx.sc.groups.find((g) => g.name === name)?.color;
   return c ? colourField(c, state) : "var(--secondary)";
@@ -139,7 +145,8 @@ export function Worth({ mo, ctx, flat, className = "" }: { mo: Moment; ctx: Ctx;
     <span data-worth className={`flex-none whitespace-nowrap ${flat ? "flex items-baseline gap-1.5" : "text-right"} ${className}`}>
       <span className={flat ? "" : "block leading-none"}>
         <Num v={each} className="type-num text-num" />
-        {many && <span className="type-small opacity-85"> each</span>}
+        {/* On a plate, the one number up there says what it counts; under it, they all do. */}
+        {(many || flat) && <span className="type-small opacity-85">{`${flat ? ` ${Math.abs(each) === 1 ? "point" : "points"}` : ""}${many ? " each" : ""}`}</span>}
       </span>
       {!!paid && same && <b className={`type-small font-bold ${flat ? "" : "mt-0.5 block leading-none"}`}>to you</b>}
       {!!paid && !same && <b className={`type-small font-bold ${flat ? "" : "mt-0.5 block leading-none"}`}>{signed(paid)} to you</b>}
@@ -192,12 +199,13 @@ export function Plate({ mo, ctx, h, onOpen, big, still, foot = true }: { mo: Mom
   const calm = !!useReducedMotion() || !!still || !ctx.play;
   const won = ended(mo);
   const out = leaving(mo);
-  const tagged = out || won;
+  const back = cameBack(mo);
+  const tagged = out || won || back;
   const news = foot ? newsOf(ctx.fixes, mo) : undefined;
   const units = mo.units;
   const tribes = units.every((u) => u.group);
   const ns = units.flatMap((u) => u.people);
-  const ground = out ? GONE : won ? "color-mix(in oklab, var(--good) 34%, #0b0e15)" : field.lit;
+  const ground = out ? GONE : won || back ? "color-mix(in oklab, var(--good) 34%, #0b0e15)" : field.lit;
   const seen = { viewport: { once: true, amount: 0.35 }, transition: { duration: T.slow, ease: EASE } };
   const longest = Math.max(...ns.map((n) => ctx.call(n).length));
   const size = ns.length > 2 && !tribes ? "text-num" : big && longest < (ns.length > 1 ? 9 : 14) ? "text-headline" : "text-headline-card";
@@ -225,7 +233,7 @@ export function Plate({ mo, ctx, h, onOpen, big, still, foot = true }: { mo: Mom
     </span>
   ) : ns.length > 4 ? (
     <span className={`absolute inset-0 flex flex-col justify-between p-3.5 ${tagged ? "pt-12" : ""}`}>
-      <PlateName size={size} calm={calm}>{`${ns.length} people`}</PlateName>
+      <PlateName size={size} calm={calm}>{`${ns.length} ${ctx.show.words.people.toLowerCase()}`}</PlateName>
       <FaceRow names={ns} ctx={ctx} size={40} max={9} on={ground} />
     </span>
   ) : (
@@ -246,6 +254,10 @@ export function Plate({ mo, ctx, h, onOpen, big, still, foot = true }: { mo: Mom
         {ns.map((n, i) => (
           <span key={n} className="min-w-0 flex-1">
             <PlateName size={size} right={ns.length === 2 && i === 1} calm={calm}>{ctx.call(n)}</PlateName>
+            {/* What they were, which is the news of it on a show with secret roles. */}
+            {mo.kind === "elimination" && wasA(ctx.was?.(n), out ? wayWords(mo) : mo.label) && (
+              <span data-was={ctx.was!(n)!} className={`type-row mt-0.5 block text-white [text-shadow:0_1px_8px_rgba(0,0,0,.8)] ${ns.length === 2 && i === 1 ? "text-right" : ""}`}>{upper(wasA(ctx.was!(n), out ? wayWords(mo) : mo.label)!)}</span>
+            )}
           </span>
         ))}
       </span>
@@ -262,7 +274,7 @@ export function Plate({ mo, ctx, h, onOpen, big, still, foot = true }: { mo: Mom
             <m.span className="absolute left-0 top-3 flex items-center gap-2.5" initial={calm ? false : { x: -40, opacity: 0 }} whileInView={{ x: 0, opacity: 1 }} viewport={{ once: true }} transition={{ duration: T.standard, delay: 0.5, ease: EASE }}>
               <Tag tone={out ? "live" : "good"} className="!py-1.5 !pl-3.5 !pr-5">
                 {won && <Crown className="mr-1.5 size-3.5" aria-hidden />}
-                {out ? wayWords(mo) : mo.label}
+                {out ? wayWords(mo) : back ? "Back in" : mo.label}
               </Tag>
               <Worth mo={mo} ctx={ctx} flat className="[text-shadow:0_1px_8px_rgba(0,0,0,.8)]" />
             </m.span>
@@ -312,7 +324,7 @@ export function Third({ mo, ctx, word, onOpen, i }: { mo: Moment; ctx: Ctx; word
   const sizes = names.length > 1 && Math.max(...names.map((n) => n.length)) > 7 ? WON_SMALL : WON;
   return (
     <m.button type="button" data-moment={mo.key} onClick={onOpen} aria-label={`${word}: ${whoOf(mo.units, ctx.call, 4)}${worthWords(mo, ctx)}. Open it`} initial={calm ? false : { x: -32, opacity: 0.3 }} animate={{ x: 0, opacity: 1 }} transition={{ duration: T.standard, delay: 0.08 + i * 0.07, ease: EASE }} className="nd-press flex min-h-[68px] w-full items-stretch overflow-hidden bg-plate text-left text-plate-foreground">
-      <span className={`type-caption relative z-[1] -mr-3 flex flex-none items-center bg-quiet-tag pl-4 pr-5 leading-[1.05] text-quiet-tag-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_14px)_100%,0_100%)] ${word.length > 11 ? "w-[132px] text-detail" : "w-[104px] text-body"}`}>{word}</span>
+      <span className={`type-caption relative z-[1] -mr-3 flex flex-none items-center bg-quiet-tag pl-4 pr-5 leading-[1.05] text-quiet-tag-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_14px)_100%,0_100%)] ${word.length > 10 ? "w-[132px] text-detail" : "w-[104px] text-body"}`}>{word}</span>
       {mo.units.every((u) => u.group) ? (
         // A tribe: its colour with its name on it, its people beside it.
         <span className="flex min-w-0 flex-1 flex-col">
@@ -432,7 +444,11 @@ export function VoteBoard({ moments, ctx, onOpen }: { moments: Moment[]; ctx: Ct
  *  line that scored, so its lines always add up to its number. With no game, how the vote went for them where nothing else did. */
 export function linesOn(night: Moment[], ctx: Ctx, name: string): { mo: Moment; points: number }[] {
   const all = night.map((mo) => ({ mo, points: pointsFor(mo, ctx.night, name, ctx.facts) })).filter((x) => !leaving(x.mo) || x.points);
-  const said = [...all.filter((x) => leaving(x.mo)), ...all.filter((x) => !x.mo.minor && !leaving(x.mo)), ...all.filter((x) => x.mo.minor && x.points)];
+  // (Where they came, or what they scored, is theirs to say whatever it was worth.)
+  // First, last, and a second or a third said by hand, are where they came already ("1st in the Pit Stop" over "First in the Pit Stop").
+  const placed = new Set(all.filter((x) => !x.mo.board && /^(first|second|third|last) in\b/i.test(x.mo.label)).map((x) => x.mo.part));
+  const theirs = (x: { mo: Moment }) => !!x.mo.board && !(x.mo.board.kind === "order" && placed.has(x.mo.part));
+  const said = [...all.filter((x) => leaving(x.mo)), ...all.filter(theirs), ...all.filter((x) => !x.mo.minor && !leaving(x.mo)), ...all.filter((x) => x.mo.minor && x.points && !theirs(x))];
   return said.length || night.some(leaving) ? said : all.slice(0, ctx.night ? 1 : 2);
 }
 /** The lines a card has room for: past six, five and what the rest come to (their night has them all). */
@@ -464,7 +480,7 @@ export function FaceCard({ name, night, ctx, onOpen, i = 0 }: { name: string; ni
       type="button"
       data-person={name}
       onClick={onOpen}
-      aria-label={`${name}${gone ? `, ${wayWords(gone)}` : ""}${came ? `, ${signed(came.points)}${came.yours ? " for you" : ""}` : ""}: ${[...every.map((x) => `${chipOf(x.mo, ctx.sc)}${x.points ? ` ${signed(x.points)}` : ""}`), ...(held ? [`${TOLD_LATER} ${signed(held)}`] : [])].join(", ") || "a quiet night"}. Open their night`}
+      aria-label={`${name}${gone ? `, ${wayWords(gone)}` : ""}${came ? `, ${signed(came.points)}${came.yours ? " for you" : ""}` : ""}: ${[...every.map((x) => `${chipOf(x.mo, ctx.sc, name)}${x.points ? ` ${signed(x.points)}` : ""}`), ...(held ? [`${TOLD_LATER} ${signed(held)}`] : [])].join(", ") || "a quiet night"}. Open their night`}
       className="nd-press relative flex min-w-0 flex-col overflow-hidden rounded-[3px] bg-card text-left"
       initial={calm ? false : { y: 8, opacity: 0.4 }}
       whileInView={{ y: 0, opacity: 1 }}
@@ -484,6 +500,7 @@ export function FaceCard({ name, night, ctx, onOpen, i = 0 }: { name: string; ni
         </span>
       </span>
       <span ref={hold} className="flex flex-1 flex-col gap-1.5 px-1.5 pb-2.5 pt-2">
+        {gone && wasA(ctx.was?.(name), wayWords(gone)) && <span data-was={ctx.was!(name)!} className="text-detail font-semibold leading-[1.2]">{upper(wasA(ctx.was!(name), wayWords(gone))!)}</span>}
         {/* A fix's first beat: the wrong line lifts out, and the ones under it close up. */}
         <AnimatePresence initial={false}>
           {lines.map(({ mo, points }) => (
@@ -497,7 +514,7 @@ export function FaceCard({ name, night, ctx, onOpen, i = 0 }: { name: string; ni
               exit={still ? { opacity: 0, transition: { duration: T.quick } } : { y: -14, opacity: 0 }}
               transition={{ duration: T.standard, ease: EASE }}
             >
-              <span className="min-w-0">{chipOf(mo, ctx.sc)}</span>
+              <span className="min-w-0">{chipOf(mo, ctx.sc, name)}</span>
               {points !== 0 && <b className="type-num flex-none text-detail">{signed(points)}</b>}
             </m.span>
           ))}

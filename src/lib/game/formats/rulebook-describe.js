@@ -46,11 +46,13 @@ function stakeOf(segment) {
 }
 
 const phaseName = (blocks, id) => (id === 'finale' ? 'Finale' : (list(blocks.season && blocks.season.phases).find((p) => p.id === id) || {}).name || 'One phase');
-/** How often, when it isn't every episode: "Some episodes", "Merged only", "Finale only". */
+/** How often, when it isn't every episode: "Some episodes", "Merged only", "Finale only"; "From Pairs", "Until The Final", "Some episodes until The Final". */
 function oftenLine(segment, blocks) {
-  if (!segment || segment.often === 'everyEpisode') return null;
+  if (!segment) return null;
   if (segment.often === 'onePhase') return `${phaseName(blocks, segment.phase)} only`;
-  return labelOf('often', segment.often);
+  const some = segment.often === 'everyEpisode' ? null : labelOf('often', segment.often);
+  const span = [segment.from ? `from ${phaseName(blocks, segment.from)}` : null, segment.until ? `until ${phaseName(blocks, segment.until)}` : null].filter(Boolean).join(' ');
+  return span ? cap([some, span].filter(Boolean).join(' ')) : some;
 }
 
 const STAKE_PHRASE = { nothing: 'nothing on the line', reward: 'for a reward', advantage: 'for an advantage', safety: 'for safety', atRisk: 'puts someone at risk', goingHome: 'sends someone home', points: 'for points' };
@@ -59,7 +61,9 @@ function segmentLine(segment, blocks) {
   const s = segment || {};
   const many = s.decidedBy === 'pick' && Number.isInteger(s.picks) ? ` ${s.picks}` : '';
   const who = s.decidedBy === 'vote' ? `${lowerFirst(labelOf('voters', s.voters))} votes` : s.decidedBy === 'pick' ? `${lowerFirst(labelOf('pickers', s.pickers))} picks${many}` : lowerFirst(decidedLine(s, blocks) || 'nothing decided');
-  return [oftenLine(s, blocks) || 'Every episode', who, STAKE_PHRASE[s.onTheLine || 'nothing']].join(' · ');
+  const drawn = s.takesPart === 'drawn' ? 'in teams drawn for it' : null;
+  const stake = Number.isInteger(s.cuts) ? `sends ${s.cuts} home` : STAKE_PHRASE[s.onTheLine || 'nothing'];
+  return [oftenLine(s, blocks) || 'Every episode', who, drawn, stake].filter(Boolean).join(' · ');
 }
 function lowerFirst(s) {
   return s ? s.charAt(0).toLowerCase() + s.slice(1) : '';
@@ -95,15 +99,24 @@ function whoLine(blocks, count) {
   const cast = (blocks && blocks.cast) || {};
   const n = Number.isInteger(count) ? count : Number.isInteger(cast.usualSize) && cast.usualSize > 0 ? cast.usualSize : null;
   const g = groupsWord(blocks);
-  return `${n !== null ? `${n} ` : ''}${n === null ? cap(cast.plural || '') : cast.plural || ''}${g ? `, in ${g}` : ''}.`;
+  const partner = cast.partner && cast.partner.singular ? `, each with a ${cast.partner.singular}` : '';
+  return `${n !== null ? `${n} ` : ''}${n === null ? cap(cast.plural || '') : cast.plural || ''}${partner}${g ? `, in ${g}` : ''}.`;
 }
 
-/** How the groups change: "Tribes change at set points. Tribes end when Merged begins." Null without groups. */
+/** How the groups change: "Tribes change at set points. Tribes end when Merged begins."; a season whose phases have groups of their own, in the
+ *  order they come: "In teams, then in pairs, then each on their own." (their names and when they begin are listed right by it). Null without groups. */
 function groupsLine(blocks) {
   const g = blocks && blocks.cast && blocks.cast.groups;
+  const phases = list(blocks && blocks.season && blocks.season.phases);
+  const own = phases.filter((p) => p && p.groups !== undefined);
+  if (own.length) {
+    const said = (x) => (x ? `in ${pluralOf(x.singular)}` : 'each on their own');
+    const all = [said(g), ...own.map((p) => said(p.groups))];
+    return `${cap(all.filter((x, i) => x !== all[i - 1]).join(', then '))}.`;
+  }
   if (!g) return null;
   const word = cap(pluralOf(g.singular));
-  const ends = list(blocks.season && blocks.season.phases).find((p) => list(p.changes).includes('groupsEnd'));
+  const ends = phases.find((p) => list(p.changes).includes('groupsEnd'));
   const change = { atPhases: `${word} change at set points.`, often: `${word} change all the time.` }[g.change] || '';
   return [change, ends ? `${word} end when ${ends.name} begins.` : ''].filter(Boolean).join(' ') || null;
 }
@@ -136,7 +149,7 @@ function twistLine(twist) {
   const join = (xs) => xs.map((x, i) => (i ? lowerFirst(x) : x)).join(', ');
   if (t.type === 'secretRole') return `${list(t.roles).join(' and ')}. Revealed ${lowerFirst(labelOf('revealed', t.revealed))}.`;
   if (t.type === 'advantage') return `${cap(t.oneIsCalled || 'One')}: ${lowerFirst(labelOf('gotBy', t.gotBy))}. ${join(list(t.does).map((d) => labelOf('does', d)))}.`.replace(/\. \.$/, '.');
-  if (t.type === 'comeback') return `${labelOf('comebackWho', t.who)}: ${lowerFirst(labelOf('comebackHow', t.how))}.`;
+  if (t.type === 'comeback') return `${labelOf('comebackWho', t.who)}: ${lowerFirst(labelOf('comebackHow', t.how))}.${t.place ? ` They wait on ${t.place}.` : ''}`;
   if (t.type === 'sideTrip') return `${cap(t.oneIsCalled || 'One')}: ${lowerFirst(labelOf('tripWho', t.who))}.`;
   return '';
 }
@@ -153,40 +166,64 @@ function startsFrom(eventId, compiled) {
   return Math.min(...rules.map((r) => r.fromEpisode));
 }
 
+/** Whether only the season's last episode can have a moment: the finale's own, how the last ones finish (a finalist, the winner), and a part
+ *  of the show played only then (Survivor's fire-making, won or lost). */
+function endsWith(blocks) {
+  const last = new Set(list(blocks.segments).filter((s) => s.often === 'onePhase' && s.phase === 'finale').map((s) => s.id));
+  const finish = new Set(list(blocks.waysOut).filter((w) => w.means === 'finalist' || w.means === 'winner' || (w.cause && last.has(w.cause.segment))).map((w) => w.id));
+  return (m) => !!m.from.finale || finish.has(m.from.wayOut) || last.has(m.from.segment);
+}
+
 /**
  * What scores, in groups. With `compiled` (the format data the league or season plays by) it lists that
  * catalog in its own category order with its own points; without, the moments the blocks build, grouped by
  * where they come from. `points` is a league's own values (settings.eventPoints) over the suggested ones,
  * `ownership` picks a shared-or-exclusive default, and `seen` keeps later changes out (see the header).
+ * `names`: each moment by the rulebook's own name (moment-names.ts: one name everywhere a person reads it), where a format compiled on an
+ * older one keeps its first ("Individual immunity win"); left out, the catalog's own, as whoever edits it reads it.
  * Each item: { id, label, points, auto, league }: auto = known without asking (how they left, a role),
- * league = the league answers it (ai: our AI looks it up first, the league's word over it).
+ * league = the league answers it (ai: our AI looks it up first, the league's word over it), end = only the last episode has it.
  */
-function pointGroups(blocks, { compiled, aliases, points, ownership, seen } = {}) {
+function pointGroups(blocks, { compiled, aliases, points, ownership, seen, names } = {}) {
   const s = seenOf(seen);
   const moments = momentsFor(blocks);
   const legacy = (m) => (aliases && aliases.events && aliases.events[m.id]) || m.id;
   const leagueAnswers = new Set(moments.filter((m) => m.answeredBy === 'league').map(legacy));
   const aiLooks = new Set(moments.filter((m) => m.aiFrom).map(legacy));
+  // Looked for, and recaps often leave it out: whoever gives it points should know it can go unseen. (One a person answers has no such trouble.)
+  const rarely = (m) => m.reliability === 'patchy' && m.answeredBy !== 'league' && !m.aiFrom;
+  const rare = new Set(moments.filter(rarely).map(legacy));
+  const atEnd = endsWith(blocks);
+  const ends = new Set(moments.filter(atEnd).map(legacy));
   const value = (id, def) => (points && Number.isFinite(points[id]) ? points[id] : pointsOf(def, ownership));
   if (compiled && Array.isArray(compiled.events)) {
     const byId = new Map(compiled.events.map((e) => [e.id, e]));
+    // (Where somebody came is recorded, and never worth points: momentsFor leaves it out, and the rules a game plays by hold it.)
+    const places = new Set(momentsFor(blocks, { places: true }).filter((m) => m.place).map(legacy));
     // The moment each event is (its first, as the compiler has it), through the rulebook's aliases.
     const momentOf = new Map();
-    for (const m of moments) if (!momentOf.has(legacy(m))) momentOf.set(legacy(m), m.id);
+    const nameOf = new Map();
+    // (A season's one ending is said as somebody's own: "Finished the season", not "Season Ends", as part-rules.ts wayRules has it.)
+    const endings = list(blocks.waysOut).filter((w) => w.means === 'ending');
+    for (const m of moments) {
+      if (momentOf.has(legacy(m))) continue;
+      momentOf.set(legacy(m), m.id);
+      nameOf.set(legacy(m), endings.length === 1 && m.from.wayOut === endings[0].id ? 'Finished the season' : m.label);
+    }
     return list(compiled.eventCategories)
       .map((c) => ({
         id: c.id,
         label: c.label,
         items: list(c.events)
           .map((id) => byId.get(id))
-          .filter((e) => e && !(Number.isInteger(e.retiredFrom) && e.retiredFrom <= Math.max(1, s)))
+          .filter((e) => e && !places.has(e.id) && !(Number.isInteger(e.retiredFrom) && e.retiredFrom <= Math.max(1, s)))
           .filter((e) => {
             const from = startsFrom(e.id, compiled);
             return from === null || from <= s;
           })
           .map((e) => ({
-            id: e.id, momentId: momentOf.get(e.id) ?? e.id, label: e.label, points: value(e.id, e.defaultPoints), defaultPoints: e.defaultPoints,
-            auto: !!e.implied, league: leagueAnswers.has(e.id), ...(aiLooks.has(e.id) ? { ai: true } : {}),
+            id: e.id, momentId: momentOf.get(e.id) ?? e.id, label: (names && nameOf.get(e.id)) || e.label, points: value(e.id, e.defaultPoints), defaultPoints: e.defaultPoints,
+            auto: !!e.implied, league: leagueAnswers.has(e.id), ...(aiLooks.has(e.id) ? { ai: true } : {}), ...(rare.has(e.id) ? { rare: true } : {}), ...(ends.has(e.id) ? { end: true } : {}),
           })),
       }))
       .filter((g) => g.items.length);
@@ -195,7 +232,7 @@ function pointGroups(blocks, { compiled, aliases, points, ownership, seen } = {}
   const into = (id, label, m) => {
     let g = groups.find((x) => x.id === id);
     if (!g) groups.push((g = { id, label, items: [] }));
-    g.items.push({ id: m.id, momentId: m.id, label: m.label, points: value(m.id, m.defaultPoints), defaultPoints: m.defaultPoints, auto: !!m.auto, league: m.answeredBy === 'league', ...(m.aiFrom ? { ai: true } : {}) });
+    g.items.push({ id: m.id, momentId: m.id, label: m.label, points: value(m.id, m.defaultPoints), defaultPoints: m.defaultPoints, auto: !!m.auto, league: m.answeredBy === 'league', ...(m.aiFrom ? { ai: true } : {}), ...(rarely(m) ? { rare: true } : {}), ...(atEnd(m) ? { end: true } : {}) });
   };
   const segName = (id) => (list(blocks.segments).find((x) => x.id === id) || {}).name;
   const twistName = (id) => (list(blocks.twists).find((x) => x.id === id) || {}).name;
@@ -214,9 +251,9 @@ const UPDATE_TITLES = { fix: 'Fixed a mistake', showChanged: 'The show changed' 
 const UPDATE_TAGS = { fix: 'Fix', showChanged: 'New' };
 
 /**
- * The rulebook's timeline for a reader at `seen`: [{ episode, kind, title, detail }] in, { shown, hidden } out.
- * Where it started always shows; an update from a later episode is only counted ("1 update from Episode 8 ·
- * It shows once you've seen it").
+ * The rulebook's timeline for a reader at `seen`: [{ episode, kind, title, detail, note }] in, { shown } out.
+ * Where it started always shows; an update from a later episode isn't there, nor counted: that there's something to come is the
+ * surprise given away (docs/SHOW-GAPS.md row 26). One that's told says what it means for the game (`note`).
  */
 function updatesFor(blocks, updates, seen) {
   const s = seenOf(seen);
@@ -234,16 +271,12 @@ function updatesFor(blocks, updates, seen) {
         ? u.episode <= 1 ? 'In force from the premiere' : `In force from ${unit} ${u.episode}`
         : u.kind === 'end' ? `Ends with ${unit} ${u.episode}` : UPDATE_TITLES[u.kind] || 'Updated'),
     detail: u.detail || '',
+    ...(u.note ? { note: u.note } : {}),
     tag: UPDATE_TAGS[u.kind] || null,
   });
   // Where a game starts and ends are its own settings, not news from the show: always shown.
   const always = (u) => u.kind === 'start' || u.kind === 'end';
-  const shown = all.filter((u) => always(u) || u.episode <= s).map(view);
-  const later = all.filter((u) => !(always(u) || u.episode <= s));
-  const hidden = later.length
-    ? { count: later.length, from: later[0].episode, title: `${later.length} update${later.length > 1 ? 's' : ''} from ${unit} ${later[0].episode}`, detail: "It shows once you've seen it" }
-    : null;
-  return { shown, hidden };
+  return { shown: all.filter((u) => always(u) || u.episode <= s).map(view) };
 }
 
 // ---------- the page ----------
@@ -283,7 +316,7 @@ function howItWorks(blocks, opts = {}) {
   const twistsLabel = blockLabel(b, 'twists');
   const pointsLabel = blockLabel(b, 'points');
   const noPoints = kind === 'talk';
-  const groups = pointGroups(b, opts);
+  const groups = pointGroups(b, { ...opts, names: true });
 
   return {
     kind: { key: kind, name: K.name, start, line: start ? `${K.name} · ${start}` : K.name },
@@ -314,7 +347,8 @@ function howItWorks(blocks, opts = {}) {
     who: {
       label: blockLabel(b, 'cast'),
       count: Number.isInteger(opts.castCount) ? opts.castCount : (b.cast && b.cast.usualSize) || null,
-      line: whoLine(b, opts.castCount),
+      // (What they're in, once: "24 challengers." then "In teams, then in pairs, then each on their own.")
+      line: whoLine(list(b.season && b.season.phases).some((p) => p && p.groups !== undefined) ? { ...b, cast: { ...b.cast, groups: null } } : b, opts.castCount),
       groups: groupsLine(b),
     },
     waysOut: waysLabel && (ways.length || finaleLine(b))

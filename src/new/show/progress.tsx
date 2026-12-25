@@ -1,12 +1,13 @@
 "use client";
 
-import { epName } from "@/lib/game/show-words";
+import { allOutWords, epName } from "@/lib/game/show-words";
+import { cap } from "@/lib/hub/words";
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { ChevronRight } from "lucide-react";
 import { airTime, calmWhen, dayDiff, justAired, lockTime, ticks } from "../clock";
 import { openCouchSheet } from "../couch/couch-sheets";
 import { knownMark, marksOf, type Where } from "../couch/where";
-import { couchPeople, episodesOf, openWhere, seasonOver, type ShowData } from "../screens/show-space";
+import { couchPeople, episodesOf, openWhere, seasonOver, type ShowData } from "./use-show";
 import { useMe } from "../session";
 import { Avatar, useNow } from "../ui/bars";
 import { isRequired } from "./moves";
@@ -14,14 +15,13 @@ import { useOpenReveal } from "./reveal";
 import { upNextEpisode } from "./up-next";
 import { WatchedSheet } from "./reveal-ask";
 import { useCatchingUp } from "./behind-ask";
-import { useOpenWatch } from "./watch-along";
+import { useOpenWatch } from "./watch-open";
 import { paceReveal, usePaceReveal } from "./pace-plate";
-import { stripState, WatchLockSheet } from "./strip";
+import { useStartWatch } from "./start-watch";
+import { stripState } from "./strip";
 import { useWatchCard } from "../data";
 import { upNextCardFor, type StartSit } from "./start-card";
 import { useArrival } from "./chapters";
-import { openMoves } from "./moves";
-import { useLockIn, windowEpisode } from "./strip-night";
 import { usePeopleLook } from "./people-look";
 import { StepGuard, StepLaterLine, StepLine } from "./step-through";
 import { WaitBar } from "./wait-bar";
@@ -40,7 +40,8 @@ export interface ProgressWords {
   /** "Watched Ep 4", "Watched Ep 3 · 2 to watch", "You haven't started", "Watched all 13" (a sport: "Through Ep 4", "You finished it"); null when
    *  your mark isn't yours to show. */
   mark: string | null;
-  /** What's next, once: "Ep 5 · Sun 8 PM, in 2 days", "Ep 5 · on now", "Ep 5 results are in", "Up next: Ep 4" (a sport: "Ep 4 and 5 are out"). */
+  /** What's next, once: "Ep 5 · Sun 8 PM, in 2 days", "Ep 5 · on now", "Ep 5 results are in", "Up next: Ep 4" (a sport: "Ep 4 and 5 are out"); a season
+   *  with nothing left to air, for somebody who hasn't said where they are, "All 13 episodes are out". */
   next: string | null;
   live: boolean;
 }
@@ -79,7 +80,7 @@ export function progressWords(show: ShowData, now: number): ProgressWords {
   else if (seen != null && seen < aired) next = !sport ? `Up next: ${epName(show.words, seen + 1, "short")}` : aired - seen === 1 ? `${epName(show.words, aired, "short")} is out` : aired - seen === 2 ? `${ep} ${seen + 1} and ${aired} are out` : `${ep} ${seen + 1} to ${aired} are out`;
   // (Watched while it's still on: nothing more to say about it.)
   else if (up && t != null && !(up.live && seen != null && seen >= up.number)) next = `${epName(show.words, up.number, "tag")} ${at(t)}`;
-  else if (show.ownPace && !up && total > 0 && (seen ?? 0) < total) next = `All ${total} are out`;
+  else if (show.ownPace && !up && total > 0 && (seen ?? 0) < total) next = sport ? over : cap(allOutWords(show.words.episode, total));
   else if (seasonOver(show)) next = over;
   return { mark, next, live: !!up?.live && !(seen != null && seen >= up.number) };
 }
@@ -117,12 +118,15 @@ export function ProgressControl({
   upCard = false,
   pageKnown,
   actionsOnly = false,
+  watchBelow = false,
 }: {
   show: ShowData;
   compact?: boolean;
   /** Tonight A 2.0 (docs/PLAN-tonight-a2.md part 1): the control's watching action alone, on the page's ground under Due (the header
    *  says your mark and the season), with Watch along as A 2.0's quiet row. */
   actionsOnly?: boolean;
+  /** The episode that's on has a card of its own right under this line (a show's Games tab), with Watch along on it. */
+  watchBelow?: boolean;
   startCard?: StartSit | null;
   upCard?: boolean;
   /** The page's own "known" (show-space.tsx): on Tonight it waits for the page to be whole too, so the buttons come with it. */
@@ -154,30 +158,8 @@ export function ProgressControl({
   const action = startCard || !ready ? null : watchAction(show);
   const openReveal = useOpenReveal();
   const openWatch = useOpenWatch();
-  // Episode night (strip-night.ts): Watch along is watching, so while your moves for the episode on air are open it says first that
-  // starting locks them (the server's lock; once locked in there's no window, so it just opens).
-  const nightEp = windowEpisode(show);
-  const lock = useLockIn(show.header?.seasonId ?? "");
-  const [watchAsk, setWatchAsk] = useState<number | null>(null);
-  const startWatch = (n: number) => (nightEp === n && show.upNext?.live ? setWatchAsk(n) : openWatch(n));
-  const watchLock = watchAsk != null && (
-    <WatchLockSheet
-      show={show}
-      n={watchAsk}
-      open
-      onOpenChange={(o) => !o && setWatchAsk(null)}
-      onStart={() => {
-        const n = watchAsk;
-        setWatchAsk(null);
-        void lock(n, `Locked in for ${epName(show.words, n)}. Enjoy the episode.`).then(() => openWatch(n));
-      }}
-      onChange={() => {
-        const lead = stripState(show)?.open;
-        setWatchAsk(null);
-        openMoves(lead?.tab ?? "lineup", lead?.leagueId ?? null);
-      }}
-    />
-  );
+  // Watch along is watching: it says first that starting locks your moves, while they're open (start-watch.tsx).
+  const { start: startWatch, node: watchLock } = useStartWatch(show);
   const [confirm, setConfirm] = useState(false);
   const seasonId = show.header?.seasonId ?? "";
   const couchId = show.readOnly ? null : (show.couch?.id ?? null);
@@ -197,7 +179,7 @@ export function ProgressControl({
   const aired = show.airedKnown ? Math.min(show.latestAired, total) : Math.min(seen ?? 0, total);
   const others = known.filter((w) => !w.you).length;
   const onRuler = !show.solo && (others > 0 || quiet.length > 0);
-  // The Where everyone is line's place: held while the couch's people aren't known yet (BACKLOG 532: the page never shifts as they
+  // The Who's seen what line's place: held while the couch's people aren't known yet (BACKLOG 532: the page never shifts as they
   // come), let go once it's settled that nobody shares a mark (the review of the three asks, finding 6: an empty 20 px row under the
   // ruler on every couch show); once it has shown its words, it stays (harden: a line never goes after you've read it).
   const [spoke, setSpoke] = useState(false);
@@ -253,7 +235,7 @@ export function ProgressControl({
         <SmallButton data-progress-watched={action.n} onClick={() => setConfirm(true)}>
           I watched {epName(show.words, action.n, "short")}
         </SmallButton>
-      ) : action?.kind === "live" ? (
+      ) : action?.kind === "live" && !watchBelow ? (
         <SmallButton data-progress-watch={action.n} onClick={() => startWatch(action.n)}>
           Watch along
         </SmallButton>
@@ -495,7 +477,7 @@ export function ProgressControl({
   );
 }
 
-/** The one action on the page's ground (Tonight A 2.0): the one yellow (`primary`), else the foreground's plate; either theme. */
+/** The one action on the page's ground (Tonight A 2.0): the one yellow (`primary`), else the foreground's plate. */
 function GroundButton({ primary, className = "", children, ...props }: React.ComponentProps<"button"> & { primary?: boolean }) {
   return (
     <button
@@ -542,7 +524,7 @@ function PlateButton({ primary, fill, className = "", children, ...props }: Reac
  * The season as a ruler, its marks one meaning each in every mode (the user, 2026-12-18), from the data alone: solid up to your face
  * (watched), dotted bright from it to the latest aired (out, yours to watch), faint and thin past that (not out yet); the next airing an
  * outlined chip with its day under it, live red. Each person's face stands on the last episode they've seen, you ringed. Who plays here without sharing their place is a count at the end. The whole ruler
- * opens where everyone is (each person's row opens their own sheet there). On entry the faces walk from the start to their marks.
+ * opens who's seen what (each person's row opens their own sheet there). On entry the faces walk from the start to their marks.
  */
 function Ruler({
   known,
@@ -577,7 +559,7 @@ function Ruler({
   couch: boolean;
   /** How tall a column of faces to hold room for from the first frame (the couch's, before its faces show: BACKLOG 532). */
   room?: number;
-  /** Hold the Where everyone is line's place (a couch with others on it), its words or not. */
+  /** Hold the Who's seen what line's place (a couch with others on it), its words or not. */
   couchRoom?: boolean;
   onOpen: () => void;
   /** Your mark while behind (step-through.tsx): the run from it to the latest aired is drawn dashed (out, unseen). */
@@ -749,12 +731,12 @@ function Ruler({
   );
   const everyone = couch && (
     <>
-      {quietCount ? `${quietCount} not sharing · ` : ""}Where everyone is
+      {quietCount ? `${quietCount} not sharing · ` : ""}Who&rsquo;s seen what
       <ChevronRight className="size-4" aria-hidden />
     </>
   );
   // On Tonight the two marked chips are doors of their own (docs/PLAN-tonight-e.md, "A chip tapped"): yours to You last watched, the
-  // card's to the card. Buttons can't nest, so the ruler is a wrapper: its door to where everyone is covers it, the chips' sit over
+  // card's to the card. Buttons can't nest, so the ruler is a wrapper: its door to who's seen what covers it, the chips' sit over
   // that as siblings. Each stands over its chip where placeChips put it, never on its tick (the chips move apart on a long season), as
   // wide as it can be up to 44 px without reaching another chip; a chip with no number has none (the second review, 2026-12-18: a
   // door on the card's hidden 6 took the taps on yours and the next airing's either side of it).
@@ -771,7 +753,7 @@ function Ruler({
     : [];
   return (
     <div data-ruler data-arrive={arriving || undefined} className="relative -mx-1 mt-2 w-[calc(100%+8px)] px-[18px] pb-1">
-      <button type="button" data-ruler-open onClick={onOpen} aria-label={`Where everyone is: ${label}`} className="absolute inset-0 rounded-[4px]" />
+      <button type="button" data-ruler-open onClick={onOpen} aria-label={`Who’s seen what: ${label}`} className="absolute inset-0 rounded-[4px]" />
       <span data-ruler-body className="pointer-events-none relative block">
         {body}
         {/* Its place held on a couch from the first frame; its words come with the couch's faces (BACKLOG 532). */}

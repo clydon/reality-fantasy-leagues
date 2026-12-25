@@ -2,10 +2,8 @@ import { personName } from "./person-name";
 import { marksAuthor } from "@/lib/game/chat-fold";
 import { ownPace } from "@/lib/game/streaming";
 import type { ChatMessage, ChatReaction } from "@/lib/game/types";
-import type { Gif } from "@/lib/game/watch-along";
 import { pool, HttpError } from "./db";
 import { seenThrough, switchOn } from "./guard";
-import { LEAGUE_SEASON_JOIN } from "./league-season";
 import { seasonSchedules } from "./schedule";
 
 type RawMessage = Omit<ChatMessage, "reactions">;
@@ -15,7 +13,8 @@ type RawMessage = Omit<ChatMessage, "reactions">;
 // through a couch and season. Both post, validate, react, edit and remove through here, so a message behaves the same
 // whichever design wrote it.
 
-/** The columns a message is sent with (never author_seen: how far someone had seen is nobody else's). */
+/** The columns a message's own writer is answered with (never author_seen: how far someone had seen is nobody else's). Anybody else's words are
+ *  read by said.ts alone. */
 export const MESSAGE_COLUMNS = "id, user_id, author_name, type, text, gif, created_at, edited_at";
 
 /**
@@ -23,29 +22,19 @@ export const MESSAGE_COLUMNS = "id, user_id, author_name, type, text, gif, creat
  * am (step 15 part 3's What your couch sees, guard.ts switchOn), else null, so the message folds by airtime and says nothing about
  * how far they were. Never sent: it decides the fold.
  */
-export const AUTHOR_SEEN = `CASE WHEN ${switchOn("where", "chat_messages.user_id")} THEN chat_messages.author_seen END AS author_seen`;
+export const AUTHOR_MARK = `CASE WHEN ${switchOn("where", "chat_messages.user_id")} THEN chat_messages.author_seen END`;
 
 /** A reveal line ("riley revealed episode 5") only from someone who shares Where I am, or from `me` (a condition, unaliased). */
 export const REVEAL_SHARED = (me: string) => `(chat_messages.type <> 'reveal' OR chat_messages.user_id = ${me} OR ${switchOn("where", "chat_messages.user_id")})`;
 
-/** Where a message goes: a game's chat, or a couch's about a season it has no game on (couch-chat.ts). */
-export type ChatPlace = { leagueId: string; seasonId?: string } | { leagueId?: null; couchId: string; seasonId: string };
-
 /**
  * How far the author had seen when they wrote, kept on the message (chat_messages.author_seen, migration 0134) where the couch
- * chat's fold goes by it: a season watched at its own pace (chat-fold.ts marksAuthor; a game's chat is a game "in the
- * conversation"). Their mark (guard.ts seenThrough), or the episode they had open in a watch along in the last few hours when
+ * chat's fold goes by it: a season watched at its own pace (chat-fold.ts marksAuthor; `played`: the couch has a game on it). Their mark (guard.ts seenThrough), or the episode they had open in a watch along in the last few hours when
  * that's further: someone watching Episode 4 along talks about it before End marks it seen. Null: the fold goes by airtime (a
  * weekly season, or someone who sees results straight away, whose mark says nothing).
  */
-export async function authorMark(userId: string, place: ChatPlace): Promise<number | null> {
-  const played = !!place.leagueId;
-  const { rows } = await pool.query(
-    place.leagueId && !place.seasonId
-      ? `SELECT ss.id, ss.release, ss.status FROM leagues l ${LEAGUE_SEASON_JOIN} WHERE l.id = $1`
-      : "SELECT id, release, status FROM show_seasons WHERE id = $1",
-    [place.seasonId ?? place.leagueId]
-  );
+export async function authorMark(userId: string, seasonId: string, played: boolean): Promise<number | null> {
+  const { rows } = await pool.query("SELECT id, release, status FROM show_seasons WHERE id = $1", [seasonId]);
   const season = rows[0] as { id: string; release: "weekly" | "nightly" | "binge"; status: string | null } | undefined;
   if (!season || !ownPace({ ...season, played })) return null;
   const episodes = season.release === "binge" ? [] : ((await seasonSchedules([season.id])).get(season.id)?.episodes ?? []);
@@ -60,19 +49,6 @@ export async function authorMark(userId: string, place: ChatPlace): Promise<numb
   ]);
   if (!Number.isFinite(seen)) return null;
   return Math.max(seen, (along[0]?.n as number | null) ?? 0);
-}
-
-/** Posts a message, signed with the author's name and, where the fold goes by it, their mark (authorMark). `about`: the episode it's about,
- *  known (a question asked from Home: couch-chat.ts askedAbout), which the fold goes by instead. */
-export async function insertMessage(user: { id: string; name: string; username?: string | null }, place: ChatPlace, text: string, gif: Gif | null = null, about: number | null = null): Promise<RawMessage> {
-  const mark = about ?? (await authorMark(user.id, place));
-  const couch = "couchId" in place && !place.leagueId ? place : null;
-  const { rows } = await pool.query(
-    `INSERT INTO chat_messages (league_id, couch_id, season_id, user_id, author_name, type, text, author_seen, gif)
-     VALUES ($1, $2, $3, $4, $5, 'message', $6, $7, $8) RETURNING ${MESSAGE_COLUMNS}`,
-    [couch ? null : place.leagueId, couch?.couchId ?? null, couch?.seasonId ?? null, user.id, authorName(user), text, mark, gif ? JSON.stringify(gif) : null]
-  );
-  return rows[0];
 }
 
 /** A message's text, trimmed; refused when empty or too long. */
@@ -90,7 +66,7 @@ export function authorName(user: { name: string; username?: string | null }): st
 
 // Port of SurvivorDraft's server/routes/chat.js withReactions -- batches one query for every
 // message's reactions rather than N+1ing per message.
-export async function withReactions(messages: RawMessage[]): Promise<ChatMessage[]> {
+export async function withReactions<T extends { id: string }>(messages: T[]): Promise<(T & Pick<ChatMessage, "reactions">)[]> {
   const ids = messages.map((m) => m.id);
   if (!ids.length) return messages.map((m) => ({ ...m, reactions: {} }));
 
@@ -117,11 +93,25 @@ export async function toggleReaction(messageId: string, userId: string, rawEmoji
   }
 }
 
-/** A message's new text (marked edited), with its reactions. */
-export async function editMessage(messageId: string, rawText: unknown): Promise<ChatMessage> {
+/**
+ * A message's new text (marked edited), with its reactions. What it says now is held as it would be typed now: on a show, to `now`, the episode and
+ * mark a line typed there gets today, never less than it had (one that says it's on an episode stays on that one, but for a ready question, `asked`:
+ * in other words it's a line like any other); on a sport's game
+ * that's begun, to this moment of it.
+ */
+export async function editMessage(messageId: string, rawText: unknown, now?: { episode: number; authorSeen: number | null; asked?: boolean }): Promise<ChatMessage> {
   const text = messageText(rawText);
+  const typed = "text IS DISTINCT FROM $1 AND sports_league IS NULL AND (COALESCE(said_in, 'show') = 'show' OR ($5::boolean AND said_in = 'episode'))";
   // A GIF is sent as it is (0156): it can be removed, not edited.
-  const updated = await pool.query(`UPDATE chat_messages SET text=$1, edited_at=now() WHERE id=$2 AND gif IS NULL RETURNING ${MESSAGE_COLUMNS}`, [text, messageId]);
+  const updated = await pool.query<RawMessage>(
+    `UPDATE chat_messages SET text=$1, edited_at=now(),
+            said_in = CASE WHEN ${typed} AND said_in = 'episode' THEN 'show' ELSE said_in END,
+            episode = CASE WHEN ${typed} THEN GREATEST(episode, $3::int) ELSE episode END,
+            author_seen = CASE WHEN ${typed} AND author_seen IS NOT NULL THEN GREATEST(author_seen, $4::int) ELSE author_seen END,
+            sports_moment = CASE WHEN text IS DISTINCT FROM $1 AND sports_event IS NOT NULL AND COALESCE(sports_event_at <= now(), true) THEN GREATEST(sports_moment, floor(extract(epoch FROM now()) * 1000)::bigint) ELSE sports_moment END
+      WHERE id=$2 AND gif IS NULL RETURNING ${MESSAGE_COLUMNS}`,
+    [text, messageId, now?.episode ?? null, now?.authorSeen ?? null, !!now?.asked]
+  );
   if (!updated.rows.length) throw new HttpError(400, "A GIF can't be edited");
   return (await withReactions(updated.rows))[0];
 }

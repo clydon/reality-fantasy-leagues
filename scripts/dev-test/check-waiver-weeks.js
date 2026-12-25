@@ -49,7 +49,6 @@ const firstName = (n) => n.split(" ")[0];
     const L = fx.leagues;
     const q = `?couch=${fx.couchId}`;
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/survivor.jpg' WHERE slug = 'zt-nd-survivor'`);
-    await pool.query(`INSERT INTO user_settings (user_id, ui) SELECT unnest($1::text[]), 'new' ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [[fx.users.alex, fx.users.sam]]);
 
     // ---- Weekly Lineup's past weeks: after Episode 3 alex and riley each replaced someone (jordan had no pick in); after Episode 4
     // nobody moved. Written into the league's own week list, before the week that's open. ----

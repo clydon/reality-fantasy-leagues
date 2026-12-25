@@ -4,6 +4,8 @@ import { momentsFor } from "@/lib/game/formats/rulebook-moments.js";
 import { blocksAt, diffBlocks, opLines } from "@/lib/game/formats/rulebook-patch.js";
 import { blocksProblems, type RulebookBlocks, type RulebookCustomMoment } from "@/lib/game/formats/rulebook-schema.js";
 import { inForceEdits, saveChain, seasonRulebook } from "@db/rulebooks.js";
+import { seenThrough } from "./guard";
+import { asKnown } from "./known-rules";
 import { isSuperAdminUser, isUuid, type SessionUser } from "./auth-helpers";
 import { restageSeason } from "./community-results";
 import { pool, HttpError } from "./db";
@@ -66,8 +68,8 @@ const worthOf = (p: unknown): { points: number; shared: number | null } =>
   typeof p === "number" ? { points: p, shared: null } : isSplit(p) ? { points: p.exclusive, shared: p.shared === p.exclusive ? null : p.shared } : { points: 0, shared: null };
 const capFirst = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 
-/** The season's rulebook, and whether `user` may change its scoring (and why not). */
-async function scope(user: SessionUser, seasonId: string): Promise<{ row: Row; editable: boolean; why: string | null }> {
+/** The season's rulebook (`row`: whole, to save to; `known`: as far as they've watched, to read), and whether `user` may change its scoring (and why not). */
+async function scope(user: SessionUser, seasonId: string): Promise<{ row: Row; known: Row; editable: boolean; why: string | null }> {
   if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
   const row = await seasonRulebook(pool, seasonId);
   if (!row || row.status !== "in_force" || !row.blocks) throw new HttpError(404, "This show isn't a game yet");
@@ -86,8 +88,13 @@ async function scope(user: SessionUser, seasonId: string): Promise<{ row: Row; e
       : rows[0]?.locked
         ? "Its rules are locked."
         : null;
-  return { row, editable: !why, why };
+  const seen = await seenThrough(user.id, seasonId);
+  const known = { ...(await asKnown(row, seen)), sprung: !!(row.compiled as { told?: unknown } | null)?.told } as Row;
+  return { row, known, editable: !why, why };
 }
+
+/** Whether it's a rulebook the show sprang something on (rulebook edits compiled with what the rules were before each: told.js). */
+const sprungOn = (row: Row) => (row as { sprung?: boolean }).sprung === true;
 
 /** The rules as they are now (every in-force edit on the base). */
 async function blocksNow(row: Row): Promise<RulebookBlocks> {
@@ -95,7 +102,8 @@ async function blocksNow(row: Row): Promise<RulebookBlocks> {
 }
 
 async function pageOf(seasonId: string, row: Row, editable: boolean, why: string | null): Promise<ScoringPage> {
-  const now = await blocksNow(row);
+  // (Handed as they know it: asKnown has put in each change they've got to. One with nothing sprung on it takes the desk's edits as it always did.)
+  const now = sprungOn(row) ? (row.blocks as RulebookBlocks) : await blocksNow(row);
   const moments = new Map(momentsFor(now).map((m) => [m.id, m]));
   // Each by its moment's own id, which points are saved by, not the event id it's recorded under (a built-in's aliases:
   // Survivor's "individualImmunity" is "immunityChallengeWon"), and its worth as the compiled rules score it.
@@ -145,19 +153,19 @@ async function behindOf(seasonId: string, now: RulebookBlocks): Promise<{ behind
  */
 export async function lookUpAgain(user: SessionUser, seasonId: string, mode: unknown): Promise<{ page: ScoringPage; asked: number }> {
   if (mode !== "missing" && mode !== "full") throw new HttpError(400, "Just the new questions, or everything");
-  const { row, editable, why } = await scope(user, seasonId);
+  const { known, editable, why } = await scope(user, seasonId);
   if (!editable) throw new HttpError(403, why ?? "You can't change this scoring");
-  const { behind, stored } = await behindOf(seasonId, await blocksNow(row));
+  const { behind, stored } = await behindOf(seasonId, sprungOn(known) ? (known.blocks as RulebookBlocks) : await blocksNow(known));
   const episodes = mode === "full" ? stored : behind;
   if (!episodes.length) throw new HttpError(400, mode === "full" ? "No episode has been looked up yet" : "Every episode has its answers to the new questions");
   const asked = await askAgain(user.id, seasonId, episodes, mode);
-  return { page: await pageOf(seasonId, row, editable, why), asked };
+  return { page: await pageOf(seasonId, known, editable, why), asked };
 }
 
 /** The scoring page: every moment's points (as the rules are now), the questions to score from, who may change it. */
 export async function scoringPage(user: SessionUser, seasonId: string): Promise<ScoringPage> {
-  const { row, editable, why } = await scope(user, seasonId);
-  return pageOf(seasonId, row, editable, why);
+  const { known, editable, why } = await scope(user, seasonId);
+  return pageOf(seasonId, known, editable, why);
 }
 
 /** The same, or null for a season with no rulebook of its own (not made a game): the Players tab asks of every show. */
@@ -195,14 +203,9 @@ const worthOrSplit = (v: unknown, what: string): number | Split =>
 export async function saveScoring(user: SessionUser, seasonId: string, body: ScoringSave): Promise<{ page: ScoringPage; ask: { id: string; label: string }[]; restaged: number[] }> {
   const { row, editable, why } = await scope(user, seasonId);
   if (!editable) throw new HttpError(403, why ?? "You can't change this scoring");
-  // A fix from the premiere: the changes go on the base (a later "the show changed" edit stays on top of it, as it was). An
-  // edit keeps the points block whole, so one that set points would put back its own from its episode, undoing these
-  // (BACKLOG): refused, with why, rather than saved and lost.
+  // A fix from the premiere: the changes go on the base (a later "the show changed" edit stays on top of it, as it was). An edit keeps the
+  // points block whole, so one that set points would put back its own from its episode, undoing these: it's given them too, below.
   const edits = await inForceEdits(pool, row.id);
-  const setsPoints = edits.find((e) => ((e.ops ?? []) as { block?: string }[]).some((o) => o.block === "points"));
-  if (setsPoints && (Object.keys(body.points ?? {}).length || (body.add ?? []).length)) {
-    throw new HttpError(409, `The show changed from Episode ${setsPoints.fromEpisode} with points of its own: the desk changes the scoring from here`);
-  }
   const base = row.blocks as RulebookBlocks;
   const now = await blocksNow(row);
   const next: RulebookBlocks = JSON.parse(JSON.stringify(base));
@@ -250,7 +253,16 @@ export async function saveScoring(user: SessionUser, seasonId: string, body: Sco
   if (problems.length) throw new HttpError(400, problems.map((p) => p.message).join(" · "));
   const ops = diffBlocks(base, next);
   if (!ops.length) throw new HttpError(400, "Nothing changed");
+  // What each moment's worth now, in every later change that says points of its own; whoever's changing them needn't know there is one.
+  const worths = Object.fromEntries([...Object.keys(body.points ?? {}), ...added.map((m) => m.id)].map((id) => [id, next.points![id]]));
+  const setting = edits.filter((e) => (e.ops as { block?: string }[]).some((o) => o.block === "points"));
+  const before = setting.map((e) => ({ id: e.id, ops: e.ops }));
+  for (const e of setting) {
+    const ops = (e.ops as { block?: string; value?: unknown }[]).map((o) => (o.block === "points" ? { ...o, value: { ...(o.value as object), ...worths } } : o));
+    await pool.query("UPDATE rulebook_edits SET ops = $2::jsonb, updated_at = now() WHERE id = $1", [e.id, JSON.stringify(ops)]);
+  }
   const saved = await saveChain(pool, row.id, { blocks: next, userId: user.id });
+  if (!saved || "refused" in saved) for (const e of before) await pool.query("UPDATE rulebook_edits SET ops = $2::jsonb WHERE id = $1", [e.id, JSON.stringify(e.ops)]);
   if (!saved) throw new HttpError(404, "Rulebook not found");
   if ("refused" in saved) throw new HttpError(400, (saved.refused as { message: string }[]).map((p) => p.message).join(" · "));
   const summary = opLines(ops, base, next).slice(0, 3).join(" · ");

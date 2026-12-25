@@ -3,23 +3,24 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Check, Eye, EyeOff, Hand, Lock, Minus, Plus, Search, Shuffle, Star, Undo2, Users, X } from "lucide-react";
+import { Check, ChevronRight, Eye, EyeOff, Hand, Lock, Minus, Plus, Search, Shuffle, Star, Undo2, Users, X } from "lucide-react";
 import { OptionsButton } from "../ui/options";
 import { airTime, calm, lockTime, timeOf, ticks } from "../clock";
 import { epName } from "@/lib/game/show-words";
 import { backupsOf as bidBackups, lower, moneyLeft, openingBid, raise, sheetWords, type BidMoney, type BidRow } from "@/lib/game/auction-sheet";
-import { backstage, draftAct, useSeasonDraft, useSeasonStats, type DraftAction, type DraftFace, type DraftGame, type DraftSeat } from "../data";
+import { backstage, draftAct, useLeagueRosters, useSeasonDraft, useSeasonStats, type DraftAction, type DraftFace, type DraftGame, type DraftSeat } from "../data";
 import { gameMark } from "../ui/game-mark";
 import { POSITION_ORDER, slotWord } from "./game-week";
 import { useNav } from "../nav";
 import { paths } from "../routes";
-import { isTabOf, useShow, type ShowData } from "../screens/show-space";
+import { isTabOf, useShow, type ShowData } from "./use-show";
 import { Avatar, useNow } from "../ui/bars";
 import { FitLine, FitName } from "../ui/fit-line";
 import { Btn, BtnLink, EmptyState } from "../ui/parts";
 import { Recommended } from "../ui/recommended";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
+import { againWords, TurnCard, turnWords } from "./draft-turn";
 import { first } from "./moves";
 import { draftRoomPage } from "./draft-words";
 import { AuctionOpening } from "./auction-opening";
@@ -28,15 +29,17 @@ import { crowded, HelpSomeone, TeamRows, WaitingOn } from "./draft-people";
 import { andList } from "@/lib/game/modules";
 import { Segmented } from "../settings/controls";
 import { useCastNames } from "../sports/faces";
+import { CrowdPick, isCrowd } from "./crowd";
 import { Face } from "./parts";
-import { AthleteSheetBody, CastSheetBody } from "./cast-sheet";
+import { AthleteFace, ShowFace } from "../face/face";
 import { PlayerRow } from "../stats/pick-list";
 import { headlinePoints, usePlayerNumbers, type PickCandidate } from "../stats/sport-pick";
 import { nameAnswers, playerMatches, sortRows, type TableRow } from "@/lib/stats/table";
 import { useGameDrill } from "./game-sheets";
 import { startWord } from "@/lib/sports/make-game";
 import { sportOf } from "@/lib/sports";
-import { backupsOf } from "@/lib/sports/leaders";
+import { backupsOf, ownWords } from "@/lib/sports/leaders";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // The draft room and the blind draft (docs/PLAN-new-design.md step 7; the mock's draft.js), pushed over a show from
 // Tonight's move card, the dock and the show's ⋯ menu. Casual first: no timer unless the Commissioner sets one, nobody
@@ -63,7 +66,8 @@ const CastNames = createContext<{ name: (n: string | null | undefined) => string
 /** What each of a show's cast has scored so far by the show's own points, as far as you've seen, while the game itself has scored nothing
  *  ("+11 so far": ten people all on "0 points" told nobody apart). Null once the game's own points say it, and on a sport. */
 const SoFar = createContext<Map<string, number> | null>(null);
-const soFarWords = (n: number) => `${n > 0 ? "+" : ""}${Math.round(n * 10) / 10} so far`;
+/** Before a season starts, how old each of its cast is, where they're billed with it: the one number there is. */
+const Ages = createContext<Map<string, number> | null>(null);
 const pts = (n: number) => `${(Math.round(n * 10) / 10).toLocaleString("en-US")} ${Math.abs(n) === 1 ? "point" : "points"}`;
 
 /** A sport's draft by its name's two parts: what it is ("A draft", "Jordan's draft") and what it's on ("Cowboys at Giants, Week 12"). */
@@ -159,14 +163,16 @@ export function DraftScreen({ seasonId, kind }: { seasonId: string; kind: "snake
   // cut), and its chips only what tells them apart.
   const onOne = sport && games.length > 1 && new Set(games.map((g) => draftSaid(g.name).on)).size === 1;
   const head = game ? (sport ? draftSaid(game.name).head : game.name) : "";
-  const sub = game && sport ? [draftSaid(game.name).on ?? name, game.kind === "auction" ? null : kind === "snake" ? "in turns" : (game.seats?.length ?? 2) > 1 ? "shared" : null].filter(Boolean).join(" · ") : game ? [game.name, show.header ? `${name.replace(/^The /, "")}${show.header.seasonNumber ? ` ${show.header.seasonNumber}` : ""}` : null, game.kind === "auction" ? null : kind === "snake" ? "in turns" : (game.seats?.length ?? 2) > 1 ? "shared" : null].filter(Boolean).join(" · ") : "";
+  const sub = game && sport ? [draftSaid(game.name).on ?? name, game.kind === "auction" ? null : kind === "snake" ? "in turns" : (game.seats?.length ?? 2) > 1 ? "shared" : null].filter(Boolean).join(" · ") : game ? [game.kind !== "auction" && kind === "snake" ? "Picking teams" : null, show.header ? `${name.replace(/^The /, "")}${seasonTail(show.header)}` : null, game.kind === "auction" || kind === "snake" || (game.seats?.length ?? 2) < 2 ? null : "shared"].filter(Boolean).join(" · ") : "";
 
   const fresh = !sport && !!game && game.phase !== "done" && game.cast.every((c) => !c.points);
   const scored = useSeasonStats(seasonId, couchId, null, fresh).data?.cast;
   const soFar = fresh && scored?.some((c) => c.points) ? new Map(scored.map((c) => [c.name, c.points])) : null;
+  const ages = !soFar && scored?.some((c) => c.bio?.age) ? new Map(scored.flatMap((c) => (Number(c.bio?.age) ? [[c.name, Number(c.bio!.age)] as [string, number]] : []))) : null;
 
   return (
     <SoFar.Provider value={soFar}>
+    <Ages.Provider value={ages}>
     <CastNames.Provider value={names}>
     {/* Opaque (round e3r §7: it slid in see-through over the game page, two layers of words at once). */}
     <div className="flex min-h-dvh flex-col bg-background pb-28" data-draft={kind}>
@@ -251,6 +257,7 @@ export function DraftScreen({ seasonId, kind }: { seasonId: string; kind: "snake
       {game && <DraftSettings seasonId={seasonId} show={show} game={game} open={settings} onOpenChange={setSettings} />}
     </div>
     </CastNames.Provider>
+    </Ages.Provider>
     </SoFar.Provider>
   );
 }
@@ -258,7 +265,7 @@ export function DraftScreen({ seasonId, kind }: { seasonId: string; kind: "snake
 // ---------- shared parts ----------
 
 /** "Survivor 51": the show and its season, for Go to. */
-const showName = (show: ShowData) => `${(show.header?.show.name ?? "the show").replace(/^The /, "")}${show.header?.seasonNumber ? ` ${show.header.seasonNumber}` : ""}`;
+const showName = (show: ShowData) => `${(show.header?.show.name ?? "the show").replace(/^The /, "")}${seasonTail(show.header)}`;
 const seatOf = (game: DraftGame, playerId: string | null | undefined): DraftSeat | undefined => game.seats.find((s) => s.playerId === playerId);
 const seatName = (game: DraftGame, playerId: string | null | undefined) => {
   const s = seatOf(game, playerId);
@@ -293,9 +300,34 @@ function ClockCard({ tone, lead, kick, line, sub, end }: { tone: "you" | "away" 
 
 /** Your team as it fills (step 6): numbered slots, faces as they're drafted, and the line under them for what it still needs ("Needs:
  *  1 Interior": docs/PLAN-cast-properties.md, after the round). Until that rule exists a sport says what it holds by position. */
-function YourSlots({ game, ids, needs, onFace }: { game: DraftGame; ids: string[]; needs?: string | null; onFace?: (c: DraftFace) => void }) {
+function YourSlots({ game, ids, needs, onFace, small = false }: { game: DraftGame; ids: string[]; needs?: string | null; onFace?: (c: DraftFace) => void; /** A game night's few players: on one line, so the list of who's left starts sooner. */ small?: boolean }) {
   const nm = useContext(CastNames);
   const faces = new Map(game.cast.map((c) => [c.id, c]));
+  if (small && Math.max(game.size, ids.length) <= 5)
+    return (
+      <section data-your-slots="small" className="mx-4 mt-3 flex items-center gap-3">
+        <span className="min-w-0 flex-1">
+          <b className="type-row block">Your team</b>
+          <small data-team-needs className="type-small mt-0.5 block text-muted-foreground">
+            {[`${ids.length} of ${game.size}`, needs?.replace(/^Yours: /, "")].filter(Boolean).join(" · ")}
+          </small>
+        </span>
+        <span className="flex flex-none gap-1.5">
+          {Array.from({ length: Math.max(game.size, ids.length) }, (_, k) => {
+            const c = faces.get(ids[k]);
+            return c ? (
+              <button key={k} type="button" data-slot-filled={c.id} data-door-cast={c.name} aria-label={`${c.name}: their season`} disabled={!onFace} onClick={() => onFace?.(c)} className="nd-press focus-visible:outline-2 focus-visible:outline-foreground">
+                <Face src={c.photo} name={c.name} title={c.name} className="size-11 rounded-[3px] bg-secondary text-xs" />
+              </button>
+            ) : (
+              <span key={k} aria-hidden className="type-num grid size-11 place-items-center rounded-[3px] bg-card text-num-row text-muted-foreground">
+                {k + 1}
+              </span>
+            );
+          })}
+        </span>
+      </section>
+    );
   // Past eight (a sport's fifteen), the faces drafted and the count: empty boxes would push the pool a third of a screen down.
   const many = Math.max(game.size, ids.length) > 8;
   const slots = many ? ids.length : Math.max(game.size, ids.length);
@@ -320,7 +352,7 @@ function YourSlots({ game, ids, needs, onFace }: { game: DraftGame; ids: string[
               )}
             </button>
           ) : (
-            <span key={k} className="type-num grid aspect-square place-items-center rounded-[3px] text-num-row text-muted-foreground outline-[1.5px] -outline-offset-[1.5px] outline-dashed outline-input">
+            <span key={k} className="type-num grid aspect-square place-items-center rounded-[3px] text-num-row text-muted-foreground outline-1 -outline-offset-1 outline-input">
               {k + 1}
             </span>
           );
@@ -348,8 +380,10 @@ function holds(ids: string[], cast: DraftFace[], role: (n: string) => string | n
 /** A castaway on the wall (step 5's face wall, four to a row): the photo, a star on its corner, the first name, and a line. */
 function WallTile({ face, selected, price, taken, starred, onTap, onStar, disabled }: { face: DraftFace; selected?: boolean; /** Your bid on them (an auction): the price on their photo, and the white ring that says yours. */ price?: number; taken?: { name: string; id: string } | null; starred?: boolean; onTap?: () => void; onStar?: () => void; disabled?: boolean }) {
   const nm = useContext(CastNames);
-  const been = useContext(SoFar)?.get(face.name);
-  const sub = taken ? first(taken.name) : been !== undefined ? soFarWords(been) : face.points != null ? pts(face.points) : nm.role(face.name);
+  const been = useContext(SoFar)?.get(face.name) ?? face.points;
+  const age = useContext(Ages)?.get(face.name);
+  // One number a face, in words under the name as the cast's own wall has it: what they've scored so far; before a season starts, how old they are.
+  const sub = taken ? first(taken.name) : been != null ? pts(been).replace("-", "−") : age != null ? `Age ${age}` : nm.role(face.name);
   return (
     <div className="relative min-w-0">
       <button
@@ -361,27 +395,26 @@ function WallTile({ face, selected, price, taken, starred, onTap, onStar, disabl
         onClick={onTap}
         className="nd-press block w-full min-w-0 text-left disabled:opacity-100"
       >
-        <Face
-          src={face.photo}
-          name={face.name}
-          className={`mb-1 aspect-[4/5] w-full rounded-[3px] transition-shadow duration-200 ${taken ? "opacity-45 grayscale" : ""} ${selected ? "shadow-[0_0_0_3px_var(--foreground)]" : price !== undefined ? "shadow-[0_0_0_2px_var(--foreground)]" : ""}`}
-        />
+        <span className={`relative mb-1 block overflow-hidden rounded-[3px] transition-shadow duration-200 ${selected ? "shadow-[0_0_0_3px_var(--foreground)]" : price !== undefined ? "shadow-[0_0_0_2px_var(--foreground)]" : ""}`}>
+          <Face src={face.photo} name={face.name} className={`aspect-[4/5] w-full ${taken ? "opacity-45 grayscale" : ""}`} />
+        </span>
         {price !== undefined && <span className="type-num absolute right-0 top-0 rounded-[2px] bg-background px-1.5 py-0.5 text-num-row text-foreground">{`$${price}`}</span>}
         <b className={`type-caption block text-body-small leading-tight ${taken ? "text-muted-foreground" : ""}`}>
           <FitName px={14}>{nm.name(face.name)}</FitName>
         </b>
-        {sub && <small className="block truncate text-[12px] leading-tight text-muted-foreground">{sub}</small>}
+        {/* Its place is kept with nothing in it: the ages and the points come in on a read of their own, and the faces mustn't move as they land. */}
+        <small data-so-far={!taken && been != null ? been : undefined} className="block truncate text-[12px] leading-tight text-muted-foreground">{sub || "\u00a0"}</small>
       </button>
       {!taken && onStar && (
         <button
           type="button"
           data-star={face.id}
           aria-pressed={starred}
-          aria-label={starred ? `Take ${nm.name(face.name)} out of your queue` : `Queue ${nm.name(face.name)}`}
+          aria-label={starred ? `Take the star off ${nm.name(face.name)}` : `Star ${nm.name(face.name)}`}
           onClick={onStar}
-          className="absolute right-0 top-0 grid size-9 place-items-center"
+          className="absolute -right-1 -top-1 grid size-11 place-items-center"
         >
-          <span className={`grid size-[26px] place-items-center rounded-full ${starred ? "bg-chyron-line text-chyron-foreground" : "bg-[rgba(16,14,21,.62)] text-white/80"}`}>
+          <span className={`grid size-[26px] place-items-center rounded-full ${starred ? "bg-foreground text-background" : "bg-[rgba(16,14,21,.62)] text-white/80"}`}>
             <Star className="size-[14px]" fill={starred ? "currentColor" : "none"} aria-hidden />
           </span>
         </button>
@@ -390,8 +423,24 @@ function WallTile({ face, selected, price, taken, starred, onTap, onStar, disabl
   );
 }
 
+/** The star at a name's end, where a cast is names (crowd.tsx). */
+const RowStar = ({ face, on, onStar }: { face: DraftFace; on: boolean; onStar: () => void }) => (
+  <button type="button" data-star={face.id} aria-pressed={on} aria-label={on ? `Take the star off ${face.name}` : `Star ${face.name}`} onClick={onStar} className="grid size-11 place-items-center">
+    <Star className={`size-[18px] ${on ? "text-foreground" : "text-muted-foreground"}`} fill={on ? "currentColor" : "none"} aria-hidden />
+  </button>
+);
+
 /** Who's free, on a show: the wall by tribe (step 5), taken ones only when asked. */
-function Wall({ list, tribes, render, aside }: { list: DraftFace[]; tribes: boolean; render: (c: DraftFace) => ReactNode; aside?: ReactNode }) {
+function Wall({ list, tribes, render, aside, taken, crowd }: { list: DraftFace[]; tribes: boolean; render: (c: DraftFace) => ReactNode; aside?: ReactNode; /** Drafted as they go: a group's number is how many are left of it, and says so. */ taken?: (c: DraftFace) => boolean; /** A cast too big for faces (crowd.tsx): who's chosen, what a tap does, what's said of each, and the star. */ crowd: { on: string[]; onTap: (c: DraftFace) => void; line?: (c: DraftFace) => string | null; end?: (c: DraftFace) => ReactNode } }) {
+  if (isCrowd(list)) {
+    const of = new Map(list.map((c) => [c.id, c]));
+    return (
+      <div data-draft-wall className="px-4 pb-5 pt-3">
+        {aside && <div className="-mt-2 flex justify-end">{aside}</div>}
+        <CrowdPick people={list.map((c) => ({ id: c.id, name: c.name, line: crowd.line?.(c) ?? (tribes ? (c.tribe?.name ?? null) : null) }))} chosen={crowd.on} say={false} onTap={(id) => crowd.onTap(of.get(id)!)} end={crowd.end ? (id) => crowd.end!(of.get(id)!) : undefined} attrs={(id) => ({ "data-tile": id })} label="Who's free" />
+      </div>
+    );
+  }
   const groups: [string, string | null, DraftFace[]][] = [];
   for (const c of list) {
     const key = tribes ? (c.tribe?.name ?? "") : "";
@@ -407,8 +456,8 @@ function Wall({ list, tribes, render, aside }: { list: DraftFace[]; tribes: bool
             <div className="mb-2 flex min-h-9 items-center gap-2">
               {colour && <i className="size-2.5 rounded-[2px]" style={{ background: colour }} aria-hidden />}
               {name && <b className="type-caption text-[17px] leading-none">{name}</b>}
-              {name && <small className="text-detail text-muted-foreground">{faces.length}</small>}
-              {i === 0 && aside && <span className="ml-auto">{aside}</span>}
+              {name && <small className="text-detail text-muted-foreground">{taken ? `${faces.filter((c) => !taken(c)).length} left` : faces.length}</small>}
+              {i === 0 && aside && <span className="ml-auto flex items-center">{aside}</span>}
             </div>
           )}
           <div className="grid grid-cols-4 gap-x-2 gap-y-2.5">{faces.map(render)}</div>
@@ -420,9 +469,9 @@ function Wall({ list, tribes, render, aside }: { list: DraftFace[]; tribes: bool
 
 const PAGE = 40;
 
-/** Who's free, on a sport (step 5's list at a pool's size): search, positions, then rows 40 at a time in the pool's own order, each
- *  the player row every list of players uses (BACKLOG 350: the face plate, the team's mark, points a game in this game's scoring with
- *  a bar against the best still free, "N in G"), ending in the queue's star. A row's name opens the player. */
+/** Who's free, on a sport (step 5's list at a pool's size): search, positions, then rows 40 at a time, best first, each the player row every list of
+ *  players uses (BACKLOG 350: the face plate, the team's mark, his position's own number, hurt with his league's letter; what he's worth in this game,
+ *  large, with a bar against the best still free), ending in the queue's star. A row's name opens the player. */
 function DraftList({
   league,
   scoring,
@@ -431,6 +480,7 @@ function DraftList({
   starred,
   onTap,
   onStar,
+  up = false,
 }: {
   league: string | null;
   scoring: Record<string, number> | null;
@@ -439,6 +489,8 @@ function DraftList({
   starred?: (c: DraftFace) => boolean;
   onTap: (c: DraftFace) => void;
   onStar?: (c: DraftFace) => void;
+  /** You're picking now: a row's the way in, so its end says so (the star, for a turn to come, read as the button that takes him). */
+  up?: boolean;
 }) {
   const nm = useContext(CastNames);
   const [q, setQ] = useState("");
@@ -448,8 +500,10 @@ function DraftList({
   const posOf = (c: DraftFace) => slotWord((nm.role(c.name) ?? "").toUpperCase());
   const cast = useMemo<PickCandidate[]>(() => list.map((c) => ({ id: c.id, name: c.name, team: c.tribe?.name ?? null, position: posOf(c) || null, photo: c.photo })), [list]); // eslint-disable-line react-hooks/exhaustive-deps
   const points = scoring ?? headlinePoints(league);
-  const { lead, rows } = usePlayerNumbers(league ?? "", cast, points);
+  const { lead, rows, table } = usePlayerNumbers(league ?? "", cast, points);
   const byId = useMemo(() => new Map(rows.map((r) => [r.id, r])), [rows]);
+  const by = (league ? sportOf(league)?.leaders?.by : null) ?? [];
+  const hurt = useLeagueRosters(league ?? "", !!league).data?.hurt;
   // Each free player's number, and the best of those free (the bars are against it).
   // BACKLOG 471 (the user, 2026-12-13): projected points for the game at this game's table, where the pool has them, lead (never a
   // spoiler, and the season's numbers wait while the spoiler shield holds last week); else the season's.
@@ -502,7 +556,7 @@ function DraftList({
                 setPos(p);
                 setShown(PAGE);
               }}
-              className={`h-9 flex-none rounded-[3px] px-3 text-detail font-bold ${pos === p ? "chosen" : "text-muted-foreground outline-1 -outline-offset-1 outline-edge"}`}
+              className={`nd-press h-11 min-w-10 flex-none rounded-[3px] px-3 text-body-small font-bold focus-visible:outline-2 focus-visible:outline-foreground ${pos === p ? "chosen" : "outline-1 -outline-offset-1 outline-edge"}`}
             >
               {p === "all" ? "All" : p}
             </button>
@@ -511,14 +565,14 @@ function DraftList({
       )}
       {/* What the number is and why the order's what it is, said once (the round's R4). */}
       <p data-draft-lead className="mb-1 mt-3 flex items-baseline justify-between gap-2 text-detail text-muted-foreground">
-        <span className="min-w-0">{projected ? <><b className="font-bold text-foreground">Projected for this game</b> · best first</> : lead ? <><b className="font-bold text-foreground">{scoring ? "Average points" : lead.label}</b>{scoring ? " · this draft's scoring" : ""} · best first</> : "By the draft's order"}</span>
+        <span className="min-w-0">{projected ? <><b className="font-bold text-foreground">Projected points for this game</b><span className="max-[359px]:hidden"> · best first</span></> : lead ? <><b className="font-bold text-foreground">{scoring ? "Average points" : lead.label}</b>{scoring ? " · this draft's scoring" : ""} · best first</> : "By the draft's order"}</span>
         <span className="flex-none">{found.length === list.length ? `${list.length} free` : `${found.length} of ${list.length} free`}</span>
       </p>
       {found.length === 0 && (
         <div className="py-6 text-center text-detail text-muted-foreground">
           <p>{pos === "all" ? "Nobody free" : `No ${pos} free`} matches “{q.trim()}”.</p>
           {pos !== "all" && (
-            <button type="button" onClick={() => setPos("all")} className="mt-2 h-10 px-3 font-bold text-foreground underline underline-offset-2">
+            <button type="button" onClick={() => setPos("all")} className="mt-2 h-11 px-3 font-bold text-foreground underline underline-offset-2">
               Search every position
             </button>
           )}
@@ -528,7 +582,7 @@ function DraftList({
         {found.slice(0, shown).map((c) => {
           const got = byId.get(c.id) ?? { id: c.id, name: c.name, short: nm.name(c.name), photo: c.photo, tag: null, sub: posOf(c) || null, team: null, games: 0, stats: {} };
           // Their team in words where the league's numbers haven't brought its tag ("QB · Giants"): never a position alone.
-          const row = { ...got, number: (got as TableRow).number ?? c.number ?? null, ...(!got.tag && c.tribe?.name ? { sub: [got.sub, c.tribe.name].filter(Boolean).join(" · ") } : {}) };
+          const row = { ...got, sub: slotWord(got.sub) || null, number: (got as TableRow).number ?? c.number ?? null, ...(!got.tag && c.tribe?.name ? { sub: [slotWord(got.sub), c.tribe.name].filter(Boolean).join(" · ") } : {}) };
           const v = values.get(c.id) ?? null;
           const on = selected(c);
           const star = starred?.(c) ?? false;
@@ -541,13 +595,21 @@ function DraftList({
               bar={best > 0 && v ? Math.min(1, v / best) : 0}
               lead={!!v && v === best}
               projected={!!projected}
+              // (Beside a projection a season's number argued with it: 18 yards a game over 38.)
+              own={projected ? "" : ownWords(by, table?.chips ?? [], got as TableRow)}
+              hurt={hurt?.[(got as { athlete?: string }).athlete ?? ""]}
               onOpen={() => onTap(c)}
               data={{ "data-tile": c.id, "data-draft-row": c.id, "aria-current": on ? "true" : undefined }}
-              className={on ? "bg-secondary shadow-[inset_0_0_0_2px_var(--chyron-line)]" : ""}
+              // (Chosen, the lighter grey: the yellow's the Draft button's.)
+              className={on ? "chosen" : ""}
               end={
-                onStar ? (
-                  <button type="button" data-star={c.id} aria-pressed={star} aria-label={star ? `Take ${c.name} out of your queue` : `Queue ${c.name}`} onClick={() => onStar(c)} className="grid size-11 flex-none place-items-center">
-                    <span className={`grid size-[28px] place-items-center rounded-full ${star ? "bg-chyron-line text-chyron-foreground" : "text-muted-foreground outline-1 -outline-offset-1 outline-edge"}`}>
+                up ? (
+                  <button type="button" tabIndex={-1} aria-hidden onClick={() => onTap(c)} className="grid size-11 flex-none place-items-center text-muted-foreground">
+                    {star ? <Star className="size-[15px]" fill="currentColor" /> : <ChevronRight className="size-5" />}
+                  </button>
+                ) : onStar ? (
+                  <button type="button" data-star={c.id} aria-pressed={star} aria-label={star ? `Take the star off ${c.name}` : `Star ${c.name}`} onClick={() => onStar(c)} className="grid size-11 flex-none place-items-center">
+                    <span className={`grid size-[28px] place-items-center rounded-full ${star ? "bg-secondary text-foreground" : "text-muted-foreground outline-1 -outline-offset-1 outline-edge"}`}>
                       <Star className="size-[14px]" fill={star ? "currentColor" : "none"} aria-hidden />
                     </span>
                   </button>
@@ -560,7 +622,7 @@ function DraftList({
         })}
       </ul>
       {found.length > shown && (
-        <button type="button" data-show-more onClick={() => setShown((n) => n + PAGE)} className="nd-press mt-3 h-11 w-full rounded-[6px] text-body-small font-bold outline-1 -outline-offset-1 outline-edge">
+        <button type="button" data-show-more onClick={() => setShown((n) => n + PAGE)} className="nd-press mt-3 h-11 w-full rounded-[3px] text-body-small font-bold outline-1 -outline-offset-1 outline-edge">
           Show {Math.min(PAGE, found.length - shown)} more
         </button>
       )}
@@ -656,7 +718,7 @@ function useQueue(seasonId: string, show: ShowData, game: DraftGame) {
   const toggle = async (id: string, name: string) => {
     const next = queue.includes(id) ? queue.filter((x) => x !== id) : [...queue, id];
     setPending(next);
-    toast(next.includes(id) ? `${nm.name(name)} queued` : `${nm.name(name)} unqueued`);
+    toast(next.includes(id) ? `${nm.name(name)} starred` : `${nm.name(name)}'s star is off`);
     await write(game.leagueId, { action: "queue", castawayIds: next });
     setPending(null);
   };
@@ -674,7 +736,7 @@ function Segments<T extends string>({ value, onChange, items }: { value: T; onCh
           aria-selected={value === k}
           data-seg={k}
           onClick={() => onChange(k)}
-          className={`h-9 flex-1 rounded-[2px] text-detail font-bold ${value === k ? "chosen" : "text-muted-foreground"}`}
+          className={`nd-press h-11 flex-1 rounded-[2px] text-detail font-bold ${value === k ? "chosen" : "text-muted-foreground"}`}
         >
           {label}
         </button>
@@ -683,31 +745,18 @@ function Segments<T extends string>({ value, onChange, items }: { value: T; onCh
   );
 }
 
-/**
- * A castaway's or athlete's sheet in the draft (step 6; the user, 2026-11-15: tapping one "should" open it; "Sports it's important
- * to get historical stats"): who they are and what they've done (step 5's person sheet on a show; on a sport the athlete's sheet,
- * past seasons first before this one has a game), with the draft's own actions in its foot.
- */
+/** Somebody's card in the draft (step 6; the user, 2026-11-15: tapping one "should" open it), with the draft's own actions in its foot. */
 function DraftFaceSheet({ seasonId, show, sport, face, onClose, foot, line = null }: { seasonId: string; show: ShowData; sport: boolean; face: DraftFace | null; onClose: () => void; foot: ReactNode; /** An athlete's one line, first on their sheet ("24.3 points a game": what an auction's price rests on). */ line?: string | null }) {
   const nm = useContext(CastNames);
   const [last, setLast] = useState(face);
   if (face && face !== last) setLast(face);
   const f = face ?? last;
-  // The sheet's own doors (a stat's board, a holder, a compare) open over it, as levels of one path (game-sheets.tsx).
+  // The card's own doors (a holder, a compare) open over it, as levels of one path (game-sheets.tsx).
   const drill = useGameDrill(show);
+  const at = { show, seasonId, go: drill, foot, open: !!face, onOpenChange: (o: boolean) => !o && onClose() };
   return (
     <>
-      <Sheet open={!!face} onOpenChange={(o) => !o && onClose()} title={f?.name ?? ""} subtitle={f ? [nm.role(f.name), f.tribe?.name].filter(Boolean).join(" · ") || undefined : undefined} foot={f ? foot : undefined}>
-        {f && (
-          <div data-draft-sheet-body={f.id}>
-            {sport ? (
-              <AthleteSheetBody seasonId={seasonId} show={show} p={{ name: f.name, role: nm.role(f.name), photoUrl: f.photo, team: f.tribe?.name ?? "", line }} go={drill} />
-            ) : (
-              <CastSheetBody seasonId={seasonId} show={show} name={f.name} go={drill} />
-            )}
-          </div>
-        )}
-      </Sheet>
+      {f && (sport ? <AthleteFace key={f.id} {...at} league={show.header?.sportsLeague ?? ""} who={{ name: f.name, role: nm.role(f.name), photo: f.photo, team: f.tribe?.name ?? null }} line={line} /> : <ShowFace key={f.id} {...at} name={f.name} photo={f.photo} />)}
       {drill.sheets}
     </>
   );
@@ -792,10 +841,8 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
   const until = game.you ? game.turns.slice(game.made).indexOf(game.you) : -1;
   const lastPick = game.picks.at(-1);
   const lastLine = lastPick?.castawayId
-    ? `${seatOf(game, lastPick.playerId)?.you ? "You" : first(seatOf(game, lastPick.playerId)?.name ?? "someone")} took ${nm.name(faces.get(lastPick.castawayId)?.name)} with pick ${lastPick.n}${lastPick.by ? `, made by ${lastPick.by}` : ""}${lastPick.auto ? ", from their queue" : ""}`
-    : live
-      ? "The draft is open"
-      : null;
+    ? `${seatOf(game, lastPick.playerId)?.you ? "You" : first(seatOf(game, lastPick.playerId)?.name ?? "someone")} took ${nm.name(faces.get(lastPick.castawayId)?.name)}${lastPick.by ? `, made by ${lastPick.by}` : ""}${lastPick.auto ? ", from their starred ones" : ""}`
+    : null;
   const whereYou = until === 1 ? "You're next" : until > 1 ? `${until} picks until yours` : game.you ? "Your team is full" : null;
   const mineIds = game.teams.find((t) => t.playerId === game.you)?.castawayIds ?? [];
   const tile = (c: DraftFace) => {
@@ -816,21 +863,24 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
   return (
     <>
       {live && clock ? (
-        <ClockCard
+        <TurnCard
+          game={game}
           tone={mine ? "you" : slow ? "away" : "quiet"}
-          lead={<SeatFace game={game} playerId={clock.playerId} size={44} />}
-          kick={mine ? "You're up" : slow ? `${onClock} hasn't picked yet` : `${onClock} is picking`}
-          line={
-            mine
-              ? `Round ${clock.round} · pick ${clock.n}${ends != null ? ` · ${timeUp ? "time's up" : `${calm(ends, now)} left`}` : ""}`
-              : slow
-                ? `${clock.nudged ? "Nudged · waiting for them" : timeUp ? "Time's up · waiting for them" : `Their turn since ${timeOf(since!)}`}`
-                : [whereYou, ends != null ? `${calm(ends, now)} left` : `Round ${clock.round} · no timer`].filter(Boolean).join(" · ")
-          }
-          sub={lastLine}
-          end={
-            !mine && game.runs && slow ? (
-              <div className="flex flex-none flex-col gap-1.5">
+          kick={mine ? "Your turn" : turnWords(onClock)}
+          line={[
+            mine ? "Tap whoever you want" : againWords(game, onClock),
+            `pick ${clock.n} of ${game.turns.length}`,
+            slow ? (clock.nudged ? "nudged, waiting for them" : timeUp ? "time’s up, waiting for them" : `their turn since ${timeOf(since!)}`) : ends != null ? (timeUp ? "time’s up" : `${calm(ends, now)} left`) : "no timer",
+          ]
+            .filter(Boolean)
+            .join(" · ")
+            .replace(/^./, (c) => c.toUpperCase())}
+          until={until}
+          note={!mine && until < 0 && game.you ? "Your team is full" : null}
+          last={lastLine ? { face: lastPick?.castawayId ? (faces.get(lastPick.castawayId) ?? null) : null, words: lastLine } : null}
+        >
+          {!mine && game.runs && slow ? (
+              <>
                 {!clock.nudged && (
                   <button
                     type="button"
@@ -838,7 +888,7 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
                     onClick={async () => {
                       if (await write(game.leagueId, { action: "nudge", n: clock.n })) toast(`Nudged ${onClock}: "You're up in the ${game.name} draft"`);
                     }}
-                    className="h-9 rounded-[3px] bg-card px-3 text-detail font-bold outline-1 -outline-offset-1 outline-input"
+                    className="nd-press h-11 flex-1 rounded-[3px] bg-card px-3 text-row font-bold outline-1 -outline-offset-1 outline-input"
                   >
                     Nudge
                   </button>
@@ -851,22 +901,21 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
                       setForWho(clock.playerId);
                       setView("board");
                     }}
-                    className="h-9 rounded-[3px] bg-card px-3 text-detail font-bold outline-1 -outline-offset-1 outline-input"
+                    className="nd-press h-11 flex-1 rounded-[3px] bg-card px-3 text-row font-bold outline-1 -outline-offset-1 outline-input"
                   >
                     Pick for {first(onClock)}
                   </button>
                 )}
-              </div>
-            ) : null
-          }
-        />
+              </>
+          ) : null}
+        </TurnCard>
       ) : (
         <WaitingCard seasonId={seasonId} show={show} game={game} onSettings={onSettings} />
       )}
 
       {/* Whoever runs the game can always pick for someone; it's a button on the clock once their turn drags on. */}
       {live && clock && !mine && game.runs && !slow && !forWho && (
-        <p className="px-4 pt-1.5 text-right text-detail text-muted-foreground">
+        <p className="px-4 text-right text-detail text-muted-foreground">
           Helping {first(onClock)}?{" "}
           <button
             type="button"
@@ -875,7 +924,7 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
               setForWho(clock.playerId);
               setView("board");
             }}
-            className="h-8 font-bold text-foreground underline underline-offset-2"
+            className="nd-press h-11 font-bold text-foreground underline underline-offset-2"
           >
             Pick for them
           </button>
@@ -904,7 +953,7 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
       {!live && <OrderList seasonId={seasonId} show={show} game={game} />}
 
       {/* Your team as it fills, with the line for what it still needs (cast properties, after the round). */}
-      {live && game.you && <YourSlots game={game} ids={mineIds} needs={game.needs ?? (sport ? holds(mineIds, game.cast, (n) => nm.role(n)) : null)} onFace={tap} />}
+      {live && game.you && <YourSlots game={game} ids={mineIds} needs={game.needs ?? (sport ? holds(mineIds, game.cast, (n) => nm.role(n)) : null)} onFace={tap} small={sport} />}
 
       <Segments
         value={view}
@@ -912,13 +961,13 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
         items={[
           ["board", <>Available <b className="type-num ml-0.5 text-num-row">{available.length}</b></>],
           ...(live ? [["picks", "Picks"] as ["picks", ReactNode]] : []),
-          ["queue", <>Queue <b className="type-num ml-0.5 text-num-row">{queue.filter((id) => !ownerOf(id)).length}</b></>],
+          ["queue", <>Starred <b className="type-num ml-0.5 text-num-row">{queue.filter((id) => !ownerOf(id)).length}</b></>],
         ]}
       />
 
       {view === "board" && live && !acting && game.you && queue.length === 0 && (
         <p data-queue-hint className="px-4 pt-2.5 text-detail text-muted-foreground">
-          Tap a {sport ? "player" : "face"} to see them; the star queues them for your turn.
+          Star the ones you want: they&rsquo;ll be ready when it&rsquo;s your turn.
         </p>
       )}
       {view === "board" &&
@@ -931,16 +980,29 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
             starred={(c) => queue.includes(c.id)}
             onTap={tap}
             onStar={game.you ? (c) => void toggle(c.id, c.name) : undefined}
+            up={live && acting}
           />
         ) : (
           <>
             <Wall
               list={list}
               tribes
+              taken={(c) => !!ownerOf(c.id)}
               render={tile}
+              crowd={{
+                on: selected ? [selected.id] : [],
+                onTap: tap,
+                line: (c) => (ownerOf(c.id) ? `Taken by ${seatName(game, ownerOf(c.id)!)}` : (c.tribe?.name ?? null)),
+                end: game.you
+                  ? (c) =>
+                      ownerOf(c.id) ? null : (
+                        <RowStar face={c} on={queue.includes(c.id)} onStar={() => void toggle(c.id, c.name)} />
+                      )
+                  : undefined,
+              }}
               aside={
                 game.made > 0 ? (
-                  <button type="button" data-show-taken aria-pressed={showTaken} onClick={() => setShowTaken((v) => !v)} className="h-9 text-detail font-bold text-muted-foreground aria-pressed:text-foreground">
+                  <button type="button" data-show-taken aria-pressed={showTaken} onClick={() => setShowTaken((v) => !v)} className="h-11 text-detail font-bold text-muted-foreground aria-pressed:text-foreground">
                     {showTaken ? "Hide taken" : "Show taken"}
                   </button>
                 ) : null
@@ -967,7 +1029,7 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
           const star = game.you ? (
             <Btn data-sheet-queue onClick={() => void toggle(c.id, c.name)} className="h-12 flex-1">
               <Star className="size-4" fill={queued ? "currentColor" : "none"} aria-hidden />
-              {queued ? "Queued" : "Queue"}
+              {queued ? "Starred" : "Star"}
             </Btn>
           ) : null;
           return live && acting ? (
@@ -986,8 +1048,7 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
       {view === "queue" && (
         <div className="pt-3">
           <p className="px-4 text-detail leading-snug text-muted-foreground">
-            Star {sport ? "players" : "castaways"} on the board. When you&rsquo;re up, your queue is ready.{" "}
-            {game.timer && game.away === "queue" ? "If your time runs out, the first of them still free is drafted for you." : "Nobody auto-picks from it."}
+            {game.timer && game.away === "queue" ? "If your time runs out, the first one here still free is picked for you." : `The ${sport ? "players" : show.words.people.toLowerCase()} you star are here when it’s your turn.`}
           </p>
           <div className="mt-2">
             {queue.map((id, i) => {
@@ -1021,7 +1082,7 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
                 </div>
               );
             })}
-            {!queue.length && <p className="px-4 py-4 text-muted-foreground">Nobody queued yet.</p>}
+            {!queue.length && <p className="type-row px-4 py-4 font-normal text-muted-foreground">Nobody starred yet</p>}
           </div>
         </div>
       )}
@@ -1044,7 +1105,7 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
           ) : (
             <>
               <span className="flex-1">
-                <small className="block text-xs text-muted-foreground">{forWho ? `Picking for ${onClock}` : "You're up"}</small>
+                <small className="block text-xs text-muted-foreground">{forWho ? `Picking for ${onClock}` : "Your turn"}</small>
                 <b className="text-base">{view === "board" ? "Tap" : "Choose"} a {sport ? "player" : show.words.person.toLowerCase()}</b>
               </span>
               {/* On Picks or Queue there's nobody to tap: the way to them (the check). */}
@@ -1353,7 +1414,7 @@ function BlindRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
       {sport ? (
         <DraftList league={show.header?.sportsLeague ?? null} scoring={game.scoring} list={game.cast} selected={(c) => shown.includes(c.id)} onTap={setLooking} />
       ) : (
-        <Wall list={game.cast} tribes render={(c) => <WallTile key={c.id} face={c} selected={shown.includes(c.id)} onTap={() => setLooking(c)} />} />
+        <Wall list={game.cast} tribes crowd={{ on: shown, onTap: setLooking }} render={(c) => <WallTile key={c.id} face={c} selected={shown.includes(c.id)} onTap={() => setLooking(c)} />} />
       )}
       <DraftFaceSheet
         seasonId={seasonId}
@@ -1702,7 +1763,7 @@ function ShowAuction({ seasonId, show, game, onSettings, sport }: { seasonId: st
       {done ? null : sport ? (
         <DraftList league={show.header?.sportsLeague ?? null} scoring={game.scoring} list={game.cast} selected={(c) => rows.some((r) => r.castawayId === c.id)} onTap={setLooking} />
       ) : (
-        <Wall list={game.cast} tribes render={(c) => <WallTile key={c.id} face={c} price={rows.find((r) => r.castawayId === c.id)?.bid} onTap={() => setLooking(c)} />} />
+        <Wall list={game.cast} tribes crowd={{ on: rows.map((x) => x.castawayId), onTap: setLooking, line: (c) => ((b) => (b === undefined ? (c.tribe?.name ?? null) : `$${b}`))(rows.find((x) => x.castawayId === c.id)?.bid) }} render={(c) => <WallTile key={c.id} face={c} price={rows.find((r) => r.castawayId === c.id)?.bid} onTap={() => setLooking(c)} />} />
       )}
 
       <DraftFaceSheet
@@ -1907,10 +1968,11 @@ function markRevealSeen(leagueId: string) {
   revealListeners.forEach((l) => l());
 }
 
-/** `onAgain`: an auction's teams (lane 7 part 15), already told one by one, so face up, each with its price: the way back to that, and a face the way to its own bids. */
+/** `onAgain`: an auction's teams (lane 7 part 15), already told one by one, so face up, each with its price: the way back to that, and from somebody's card to their own bids. */
 function BlindReveal({ seasonId, show, game, onAgain }: { seasonId: string; show: ShowData; game: DraftGame; onAgain?: (castawayId?: string) => void }) {
   // An athlete by surname (castName, through the room's names), a show's cast by first name.
   const nm = useContext(CastNames);
+  const [looking, setLooking] = useState<DraftFace | null>(null);
   const seenRaw = useSyncExternalStore(
     (l) => {
       revealListeners.add(l);
@@ -1997,7 +2059,7 @@ function BlindReveal({ seasonId, show, game, onAgain }: { seasonId: string; show
                           <FitName px={teams.length === 1 ? 18 : 13} least={10}>{nm.name(c?.name)}</FitName>
                         </b>
                         {paid.has(id) && <span className={given.has(id) ? "absolute right-0 top-0 rounded-[2px] bg-background px-1 py-0.5 text-badge font-semibold text-muted-foreground" : "type-num absolute right-0 top-0 rounded-[2px] bg-background px-1.5 py-0.5 text-num-row text-foreground"}>{given.has(id) ? "given" : cash(paid.get(id)!)}</span>}
-                        {onAgain && <button type="button" data-auction-face={nm.name(c?.name)} aria-label={`${c?.name}: every bid`} onClick={() => onAgain(id)} className="absolute inset-0" />}
+                        {c && <button type="button" data-door-cast={c.name} aria-label={`${c.name}: their season`} onClick={() => setLooking(c)} className="absolute inset-0" />}
                         {n > 1 && <span className="absolute right-1 top-1 rounded-[2px] bg-background px-[5px] py-0.5 text-badge font-extrabold text-foreground">On {n} teams</span>}
                       </div>
                       <div className="nd-flip-back" aria-hidden />
@@ -2014,7 +2076,7 @@ function BlindReveal({ seasonId, show, game, onAgain }: { seasonId: string; show
           <TeamRows
             rows={small.flatMap((t) => (seatOf(game, t.playerId) ? [{ seat: seatOf(game, t.playerId)!, cells: t.castawayIds.map((id) => ({ face: faces.get(id) ?? null, tag: given.has(id) ? "given" : paid.has(id) ? `${tied.has(id) ? "tie · " : ""}${cash(paid.get(id)!)}` : null })) }] : []))}
             name={nm.name}
-            onFace={onAgain ? (c) => onAgain(c.id) : undefined}
+            onFace={setLooking}
             delay={big.length ? 0.9 : 0}
           />
         </div>
@@ -2047,6 +2109,20 @@ function BlindReveal({ seasonId, show, game, onAgain }: { seasonId: string; show
           </BtnLink>
         )}
       </div>
+      <DraftFaceSheet
+        seasonId={seasonId}
+        show={show}
+        sport={show.header?.show.kind === "sport"}
+        face={looking}
+        onClose={() => setLooking(null)}
+        foot={
+          looking && onAgain && (game.auction?.lots ?? []).some((l) => l.castawayId === looking.id) ? (
+            <Btn wide tone="optional" data-auction-bids={looking.id} onClick={() => onAgain(looking.id)}>
+              See every bid on {nm.name(looking.name)}
+            </Btn>
+          ) : null
+        }
+      />
     </div>
   );
 }
@@ -2125,7 +2201,7 @@ function DraftSettings({ seasonId, show, game, open, onOpenChange }: { seasonId:
                 {(
                   [
                     ["wait", "Wait for them", "Nobody gets picked for automatically"],
-                    ["queue", "Use their list", `The first ${show.header?.sportsLeague ? "player" : "castaway"} they starred who's still free`],
+                    ["queue", "Use their list", `The first ${show.header?.sportsLeague ? "player" : show.words.person.toLowerCase()} they starred who's still free`],
                   ] as const
                 ).map(([k, t, d]) => (
                   <button

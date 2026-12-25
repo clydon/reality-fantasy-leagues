@@ -1,19 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChevronRight, Clock, Eye, EyeOff, MessageCircle, PencilLine, Play } from "lucide-react";
+import { gifGoes } from "@/lib/game/told-night";
 import { airedAt, airTime, dayOf } from "../clock";
 import { episodeMarks, knownMark, marksLine, namesLine, type Mark } from "../couch/where";
 import { useMe } from "../session";
 import { Faces } from "../ui/bars";
 import { useEpisodeResults, useFill, useSeasonWaivers, type EpisodeRow, type GameNight, type WaiverRunView, type WaiverWeek } from "../data";
 import { midLine, useFinalLine } from "../final-words";
-import { gameInk, ordinal } from "../games";
+import { gameColour, ordinal } from "../games";
 import { NavLink, useCameFrom, useNav } from "../nav";
 import { paths, type ShowTab } from "../routes";
-import { episodesOf, isTabOf, type ShowData } from "../screens/show-space";
-import { epName, type GameLabel } from "@/lib/game/show-words";
+import { episodesOf, isTabOf, type ShowData } from "./use-show";
+import { allOutWords, epName, type GameLabel } from "@/lib/game/show-words";
+import { cap } from "@/lib/hub/words";
 import { PushedPage, usePushedPage } from "../ui/page";
 import { Btn } from "../ui/parts";
 import { ShowArt, tabLabel } from "../ui/show-bar";
@@ -37,7 +39,9 @@ import { movesIn, playsWaivers, WaiverEpisodeRow } from "./waivers";
 import { RecapsCard } from "./recaps";
 import { EpisodesComing } from "./getting-ready";
 import { CallsAfter } from "./show-calls";
-import { ExitTag } from "./exit-tag";
+import { NoRecap } from "./coming";
+import { BackTag, ExitTag } from "./exit-tag";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // The design round's step 4 (docs/design-round/step4-episodes-spec.md, -first-view.md, -shape.md): the season as one list under the
 // compact progress control (which holds the reveal: no plate, no Reveal on a row), the next episode its top row with the couch's
@@ -52,9 +56,9 @@ import { ExitTag } from "./exit-tag";
 // this episode?" it ends with (step 6b, something-wrong.tsx), never lines in this list. Each episode you've seen carries
 // a few of its GIFs, yours first (React with a GIF, react.tsx; docs/PLAN-gif-reactions.md): a show you only watch opens the
 // GIF sheet from the row, a show you play from its page.
-// A streaming season (step 14; the mock's streaming.js wEpisodes): the drop instead of this week's episode, "All 8 out ·
-// Netflix", and a season you only watch from Episode 1 down, the way you'll watch it.
-// Where everyone is (the user's pick C of the 2026-11-01 mocks): on a couch, each row carries the faces of whoever's up to it
+// A streaming season (step 14; the mock's streaming.js wEpisodes): the drop instead of this week's episode, "All 8 episodes are
+// out · Netflix", and a season you only watch from Episode 1 down, the way you'll watch it.
+// Who's seen what (the user's pick C of the 2026-11-01 mocks): on a couch, each row carries the faces of whoever's up to it
 // (the last episode they've seen, as they share it: couch/where.ts), yours lifted with "You're here"; under the list, who
 // hasn't started and who plays here without sharing where they are. Never on the desk's read-only view.
 
@@ -103,7 +107,7 @@ export function Episodes({ seasonId, show }: { seasonId: string; show: ShowData 
   const fillState = useFill(seasonId, !!filling).data;
   const catching = fillState?.status === "going" && fillState.steps.some((s) => s.key === "episodes");
   const looking = (n: number) => !!catching && fillState!.episodes.some((t) => t.number === n && (t.state === "waiting" || t.state === "asking"));
-  const gifFor = (n: number): GifTarget => ({ seasonId, couchId: show.couch?.id ?? null, episode: n, label: showLabel(show), solo: show.solo });
+  const gifFor = (n: number): GifTarget => ({ seasonId, couchId: show.couch?.id ?? null, episode: n, label: showLabel(show), solo: show.solo, goes: gifGoes(show) });
   // Each waiver week after the episode that opened it, in a newest-first list just above that episode's row: every week anyone
   // moved in (a quiet week says nothing), and the week still open while there's something for you to do in it.
   const weeks = (n: number) =>
@@ -147,7 +151,7 @@ export function Episodes({ seasonId, show }: { seasonId: string; show: ShowData 
   const aside = show.streaming
     ? drop
       ? `${n ? `All ${n} drop` : "Drops"} ${dayOf(t!)}`
-      : `${n ? `All ${n} out` : "All out"}${network ? ` · ${network}` : ""}`
+      : [n ? cap(allOutWords(show.words.episode, n)) : null, network].filter(Boolean).join(" · ") || null
     : eps?.stillIn != null
       ? `${eps.stillIn} still in`
       : null;
@@ -267,7 +271,7 @@ export function Episodes({ seasonId, show }: { seasonId: string; show: ShowData 
 const LIFT = "-mx-2 w-[calc(100%+1rem)] rounded-[3px] border-t-transparent bg-secondary px-2";
 const mineIn = (who?: Mark[]) => !!who?.some((m) => m.you);
 
-/** Who's up to this episode: their faces (their names are the faces' label and Where everyone is's), and "You're here" on
+/** Who's up to this episode: their faces (their names are the faces' label and Who's seen what's), and "You're here" on
  *  yours (step 4's check: the names line repeated what the faces show). */
 function WhoHere({ who }: { who?: Mark[] }) {
   if (!who?.length) return null;
@@ -439,19 +443,20 @@ type ReadOnlyLine = { name: string; from: number | null; to: number | null };
 function SeenRow({ e, who, ro, word, names }: { e: EpisodeRow; who?: Mark[]; ro: ReadOnlyLine | null; word?: string | null; names?: Record<number, GameLabel> | null }) {
   const page = usePushedPage(`ep${e.number}`);
   const out = e.out ?? [];
+  const back = e.back ?? [];
   const mine = mineIn(who);
   return (
     <button type="button" data-ep={e.number} onClick={page.show} className={`nd-press flex min-h-[68px] items-center gap-3 border-t border-border py-2 text-left ${mine ? LIFT : "w-full"}`}>
       <EpNum n={e.number} names={names} className={mine ? "" : "text-muted-foreground"} />
-      {out.length > 0 && (
+      {out.length + back.length > 0 && (
         <span className="flex flex-none">
-          {out.slice(0, 3).map((c, i) => (
-            <Face key={c.id} src={c.photo} name={c.name} out className={`size-10 rounded-[3px] ${mine ? "shadow-[0_0_0_2px_var(--secondary)]" : "shadow-[0_0_0_2px_var(--background)]"} ${i ? "-ml-3" : ""}`} />
+          {[...back.map((c) => ({ c, gone: false })), ...out.map((c) => ({ c, gone: true }))].slice(0, 3).map(({ c, gone }, i) => (
+            <Face key={`${c.id}-${gone}`} src={c.photo} name={c.name} out={gone} className={`size-10 rounded-[3px] ${mine ? "shadow-[0_0_0_2px_var(--secondary)]" : "shadow-[0_0_0_2px_var(--background)]"} ${i ? "-ml-3" : ""}`} />
           ))}
         </span>
       )}
       <span className="min-w-0 flex-1">
-        <b className="block text-base font-semibold leading-snug">{out.length ? `${out.map((c) => first(c.name)).join(" and ")} out` : word ? (e.title ?? epName({ episode: word, names }, e.number, "long")) : "No one out"}</b>
+        <b className="block text-base font-semibold leading-snug">{out.length || back.length ? [back.length ? `${back.map((c) => first(c.name)).join(" and ")} back` : null, out.length ? `${out.map((c) => first(c.name)).join(" and ")} out` : null].filter(Boolean).join(" · ") : word ? (e.title ?? epName({ episode: word, names }, e.number, "long")) : "No one out"}</b>
         <small className="mt-0.5 block truncate text-detail text-muted-foreground">
           {rowLine(e, ro)}
           {e.stage === "early" ? " · full scores to come" : ""}
@@ -506,17 +511,33 @@ export function EpisodeNight({ seasonId, show, e, open, flush = false }: { seaso
       seasonId={seasonId}
       couchId={show.couch?.id ?? null}
       e={e}
-      seasonName={show.header ? `${show.header.show.name} ${show.header.seasonNumber}` : "this season"}
-      target={{ seasonId, couchId: show.couch?.id ?? null, episode: e.number, label: showLabel(show), solo: show.solo }}
+      seasonName={show.header ? `${show.header.show.name}${seasonTail(show.header)}` : "this season"}
+      target={{ seasonId, couchId: show.couch?.id ?? null, episode: e.number, label: showLabel(show), solo: show.solo, goes: gifGoes(show) }}
       sheets={show.games.filter((g) => g.yourRole && g.gameType === "questions" && !g.archived).map((g) => ({ leagueId: g.leagueId, name: g.name }))}
       ep={show.words.ep}
       names={show.words.names}
-      talk={!show.solo && !!show.couch?.id && !show.readOnly}
+      // A show's own page has what was said on it (record/talk.tsx).
+      talk={!show.solo && !!show.couch?.id && !show.readOnly && show.header?.show.kind === "sport"}
       open={open}
       flush={flush}
       runs={show.runs.length > 0 && !show.readOnly}
       canAsk={!show.readOnly && show.header?.show.kind !== "sport"}
     />
+  );
+}
+
+/** Somebody the night turned on, on a plate: their face, how it went for them, and the way to their card. */
+function PersonPlate({ c, tag, line, out, data, onOpen }: { c: { name: string; photo: string | null }; tag: ReactNode; line: string; out?: boolean; data: Record<string, string>; onOpen: () => void }) {
+  return (
+    <button type="button" {...data} onClick={onOpen} className="nd-press flex min-h-[64px] w-full items-stretch overflow-hidden rounded-[3px] bg-plate text-left text-plate-foreground shadow-plate">
+      <Face src={c.photo} name={c.name} out={out} className="w-16 flex-none text-2xl" />
+      {tag}
+      <span className="flex flex-1 flex-col justify-center py-2 pl-5 pr-1">
+        <b className="type-caption text-[19px]">{c.name}</b>
+        <small className="block text-detail text-plate-muted">{line}</small>
+      </span>
+      <ChevronRight className="mr-3 size-4 flex-none self-center text-plate-muted" aria-hidden />
+    </button>
   );
 }
 
@@ -527,7 +548,7 @@ export function GameLine({ l, href }: { l: GameNight; href: string }) {
     <NavLink href={href} data-game-line={l.leagueId} className="nd-press grid grid-cols-[118px_1fr_auto] gap-x-2.5 gap-y-0.5 border-t border-border py-3">
       <span
         className="type-caption row-span-2 self-center text-detail tracking-[0.04em]"
-        style={{ color: l.gameType === "predictions" ? "var(--muted-foreground)" : gameInk(l.gameName) }}
+        style={{ color: l.gameType === "predictions" ? "var(--muted-foreground)" : gameColour(l.gameName) }}
       >
         {nameOf(l)}
       </span>
@@ -535,20 +556,6 @@ export function GameLine({ l, href }: { l: GameNight; href: string }) {
       <ChevronRight className="row-span-2 size-5 self-center text-muted-foreground" aria-hidden />
       <small className="block text-detail text-muted-foreground">{l.line}</small>
     </NavLink>
-  );
-}
-
-/** No write-up yet, on an episode you've seen: the way to get one, in the place it will stand. */
-/** `inCard`: inside a card (Tonight A 2.0's recap card), raised off it rather than another card. */
-export function NoRecap({ n, inCard }: { n: number; inCard?: boolean }) {
-  return (
-    <button type="button" data-no-recap={n} onClick={() => openEpisodeAsk(n)} className={`nd-press flex min-h-[60px] w-full items-center gap-3 rounded-[4px] px-3.5 text-left ${inCard ? "bg-secondary py-2.5" : "mb-3 bg-card"}`}>
-      <span className="min-w-0 flex-1">
-        <b className="block text-body">No recap yet</b>
-        <small className="block text-detail text-muted-foreground">Anyone here can get one. About a minute.</small>
-      </span>
-      <span className="flex-none text-row font-bold underline decoration-input underline-offset-4">Get it</span>
-    </button>
   );
 }
 
@@ -596,17 +603,12 @@ function EpisodeBody({
         <p className="mb-3 rounded-[3px] bg-card px-3 py-2.5 text-sm text-muted-foreground">Early results: who went home is in. {finalWords ? `${finalWords}.` : "Weekly Lineup’s full scores come later."}</p>
       )}
       <div className="flex flex-col gap-2.5">
+        {(e.back ?? []).map((c) => (
+          <PersonPlate key={`back-${c.id}`} data={{ "data-ep-back": c.name }} c={c} tag={<BackTag />} line={c.left === e.number ? "Left and came back the same night" : `Back in the game, out since Ep ${c.left}`} onOpen={() => open({ kind: "cast", name: c.name })} />
+        ))}
+        {/* The finale (round e3o): a finalist by their place, the winner Won in the good colour; Out (red) only for a boot. */}
         {out.map((c) => (
-          <button key={c.id} type="button" data-door-cast={c.name} onClick={() => open({ kind: "cast", name: c.name })} className="nd-press flex min-h-[64px] w-full items-stretch overflow-hidden rounded-[3px] bg-plate text-left text-plate-foreground shadow-plate">
-            <Face src={c.photo} name={c.name} out={c.knocked} className="w-16 flex-none text-2xl" />
-            {/* The finale (round e3o): a finalist by their place, the winner Won in the good colour; Out (red) only for a boot. */}
-            <ExitTag c={c} />
-            <span className="flex flex-1 flex-col justify-center py-2 pl-5 pr-1">
-              <b className="type-caption text-[19px]">{c.name}</b>
-              <small className="block text-detail text-plate-muted">{[c.method, c.place ? `finished ${ordinal(c.place)}` : null].filter(Boolean).join(" · ")}</small>
-            </span>
-            <ChevronRight className="mr-3 size-4 flex-none self-center text-plate-muted" aria-hidden />
-          </button>
+          <PersonPlate key={c.id} data={{ "data-door-cast": c.name }} c={c} out={c.knocked} tag={<ExitTag c={c} />} line={[c.method, c.place ? `finished ${ordinal(c.place)}` : null].filter(Boolean).join(" · ")} onOpen={() => open({ kind: "cast", name: c.name })} />
         ))}
         {out.length === 0 && <p className="text-row text-muted-foreground">Nobody went home this episode.</p>}
       </div>
@@ -662,7 +664,7 @@ function EpisodeBody({
           <h2 className="type-caption mb-3 text-[24px]">Your games</h2>
           {e.lines!.map((l, i) => (
             <div key={`${l.leagueId}-${l.gameType}`} className="contents">
-              <GameLine l={l} href={paths.game(seasonId, l.leagueId, e.number)} />
+              <GameLine l={l} href={paths.gamePage(seasonId, l.leagueId)} />
               {/* The episode's best scorers are a game's points: under the first game that scores moments, named as its. */}
               {i === e.lines!.findIndex((x) => x.gameType === "active-roster") && (e.scorers?.length ?? 0) > 0 && (
                 <div data-ep-scorers className="mb-2 ml-[128px] flex flex-col">

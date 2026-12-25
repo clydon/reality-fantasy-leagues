@@ -5,8 +5,8 @@
 import { memo, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, Lock, Send } from "lucide-react";
-import { canWrite, leftYou, lifeOf, questionsFor, somethings, type Asked, type Hub, type News, type Person, type Said } from "@/lib/hub/channels";
-import { agoOf, cap, names } from "@/lib/hub/words";
+import { canWrite, leftYou, lifeOf, questionsFor, SAID_SOMETHING, type Asked, type Hub, type Person, type Said } from "@/lib/hub/channels";
+import { agoOf, names } from "@/lib/hub/words";
 import { postToCouch } from "../../data";
 import { NavLink, useNav } from "../../nav";
 import { paths } from "../../routes";
@@ -16,7 +16,7 @@ import { toast } from "../../ui/toast";
 import { Face } from "./parts";
 
 export const askKey = (a: Asked) => `${a.p.id}|${a.w.id}|${a.n}`;
-/** What's asked here, whoever of it shows it: the fifth line, On the couch, Where everyone is. */
+/** What's asked here, whoever of it shows it: the fifth line, On the couch, Who's seen what. */
 export interface Asking {
   ask: (a: Asked) => void;
   /** Asked already, while the app's open: the way in is the answer's now. */
@@ -135,28 +135,31 @@ export const LockedFace = ({ p, page }: { p: Person; /** On the page under the p
   </span>
 );
 
-/** What the others are up to past the first thing: the faces they pulled at the last one we've both seen, what they said about it, who I
- *  could ask, and what waits for me further on (whose, never what). */
-export function Life({ h, asking }: { h: Hub; asking: Asking }) {
+/** What the others are up to past the first thing: each of us and what we're on (below.tsx), then the faces they pulled at the last one we've both
+ *  seen, what they said about it, and what waits for me further on (whose, never what). */
+export function Life({ h, people }: { h: Hub; people: ReactNode }) {
   const life = lifeOf(h);
-  if (!life) return null;
-  const { gifs, said, ask, ahead } = life;
+  if (!life && !people) return null;
+  const { gifs, said, ahead } = life ?? { gifs: null, said: [], ahead: [] };
   const chat = (said[0] ?? gifs?.who[0])?.w;
   return (
     <section data-life data-feed-list className="pt-14">
       <div className="flex items-baseline justify-between px-4">
         <h2 className="type-section ch-head">On the couch</h2>
         {chat && (
-          <NavLink href={paths.show(chat.id, "chat")} aria-label={`Open the ${chatName(chat.name)}`} className="nd-press -my-2 flex h-11 items-center text-body-small font-bold">
+          <NavLink href={paths.show(chat.id, "chat")} aria-label={`Open the ${chatName(chat.name)}`} className="nd-press -my-2 flex h-11 flex-none items-center whitespace-nowrap text-body-small font-bold">
             {chatName(chat.name)}
+            <ChevronRight className="ml-0.5 size-4" aria-hidden />
           </NavLink>
         )}
       </div>
+      {people}
       {gifs && (
         // (One alone is half as wide, its words beside it: blown up, it's only its dots.)
-        <NavLink href={placeOf(gifs.who[0])} data-gifs={gifs.who.length} className={`nd-press mt-4 ${gifs.who.length > 1 ? "block" : "flex items-center"}`}>
+        <NavLink href={placeOf(gifs.who[0])} data-gifs={gifs.who.length} className={`nd-press mt-4 min-h-11 ${gifs.who.length > 1 ? "block" : "flex items-center"}`}>
           {/* Side by side at one height, each as wide as its own shape asks: nothing of a joke is cut off. */}
-          <span className={`flex gap-1 ${gifs.who.length > 1 ? "" : "w-1/2 flex-none"}`}>
+          {/* (Not where motion's turned down, as every GIF here: the words say whose and of what, and a tap goes to them.) */}
+          <span className={`flex gap-1 motion-reduce:hidden ${gifs.who.length > 1 ? "" : "w-1/2 flex-none"}`}>
             {gifs.who.map((x) => (
               <span key={x.p.id} className="relative block overflow-hidden bg-card" style={{ flex: `${wideOf(x)} 1 0`, aspectRatio: String(wideOf(x)) }}>
                 {/* eslint-disable-next-line @next/next/no-img-element -- a GIF from KLIPY's own hosts (gifs.ts) */}
@@ -184,15 +187,12 @@ export function Life({ h, asking }: { h: Hub; asking: Asking }) {
           </span>
         </NavLink>
       ))}
-      {(ask.length > 0 || ahead.length > 0) && (
+      {ahead.length > 0 && (
         <div className="mt-7">
-          {ask.map((n) => (
-            <Moved key={n.key} n={n} asking={asking} />
-          ))}
           {ahead.map((x) => (
             <NavLink key={x.key} href={paths.watch(x.w.id, x.w.mine! + 1)} data-ahead={x.p.id} className="nd-press flex min-h-[72px] items-center gap-3.5 px-4 py-2">
               <LockedFace p={x.p} page />
-              <Two title={<><b className="font-bold">{x.p.name}</b> {x.note ? leftYou(x.count) : somethings(x.count)}</>} line={`Watch ${x.w.name}, ${x.w.word} ${x.n} to ${x.note ? "read" : "see"} ${x.count > 1 ? "them" : "it"}`} />
+              <Two title={<><b className="font-bold">{x.p.name}</b> {x.note ? leftYou(x.count ?? 1) : SAID_SOMETHING}</>} line={`Watch ${x.w.name}, ${x.w.word} ${x.n} to ${x.note ? "read" : "see"} ${(x.count ?? 1) > 1 ? "them" : "it"}`} />
               <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
             </NavLink>
           ))}
@@ -207,14 +207,4 @@ const Two = ({ title, line }: { title: ReactNode; line: string }) => (
     <span className="block">{title}</span>
     <small className="mt-0.5 block text-detail text-muted-foreground">{line}</small>
   </span>
-);
-
-const Moved = ({ n, asking }: { n: News; asking: Asking }) => (
-  <div data-moved={n.p.id} className="flex min-h-[68px] items-center gap-3.5 px-4 py-2">
-    <Face p={n.p} size={40} ring="none" />
-    <NavLink href={paths.show(n.w.id)} className="nd-press min-w-0 flex-1">
-      <Two title={<><b className="font-bold">{n.p.name}</b> watched {n.w.name}, {n.w.word} {n.n}</>} line={cap(n.ago)} />
-    </NavLink>
-    <AskPill a={n} asking={asking} className="nd-press flex h-11 flex-none items-center rounded-full bg-foreground/10 px-3.5 text-body-small font-bold" />
-  </div>
 );

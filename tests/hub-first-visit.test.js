@@ -46,20 +46,21 @@ const whole = () => ({
   [`espn:teams:${NFL}`]: [{ teams: [{ id: "17", name: "New England Patriots", color: "002a5c" }, { id: "20", name: "New York Jets", color: "115740" }] }, inTime],
   ...Object.fromEntries(DAYS.map((d) => [`espn:events:${NFL}:${d}`, [d === "2026-10-17" ? [OVER] : d === "2026-10-18" ? [LIVE] : d === "2026-10-25" ? [event("next", "2026-10-25T17:00Z")] : [], inTime]])),
 });
-const ask = (o = {}) => firstSport({ userId: "me", couchId: "c", tz: "America/New_York", games: [], holds: true, now: NOW, ...o });
+const HOLDS = { hides: true, own: { seasons: {}, leagues: {} } };
+const ask = (o = {}) => firstSport({ userId: "me", couchId: "c", tz: "America/New_York", games: [], scores: HOLDS, now: NOW, ...o });
 const gamesOf = (f) => f.week.days.flatMap((d) => d.games);
 
 test("never a score in it, nor how a game stands: for someone who holds them, and for someone who doesn't", async () => {
-  for (const holds of [true, false]) {
+  for (const scores of [HOLDS, { ...HOLDS, hides: false }]) {
     database(whole());
-    const f = await ask({ holds });
+    const f = await ask({ scores });
     assert.deepEqual(gamesOf(f).map((g) => g.id), ["over", "on", "next"], "the games themselves are there");
     for (const g of gamesOf(f)) {
       assert.deepEqual([g.state, g.final, g.clock, g.note], ["pre", false, null, null], g.id);
       for (const s of g.sides) assert.deepEqual([s.score, s.winner, s.record], [null, null, null], g.id);
     }
     assert.doesNotMatch(JSON.stringify(f), /"(21|33|30)"|0:56|2nd|OT|3-2|"(in|post)"/);
-    assert.equal(f.holds, holds, "only whether they hold them");
+    assert.deepEqual(f.scores, scores, "only when they show");
   }
 });
 

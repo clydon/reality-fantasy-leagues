@@ -10,6 +10,7 @@
 //   await client.query("BEGIN"); await checkRooms(client, check); await client.query("ROLLBACK");
 // `check(ok, what, detail)` records each; `note(line)` says what it couldn't check.
 const { versionWorld, strayWrites } = require("./version-world");
+const { sayOnNight } = require("./said-lines");
 
 const SEASON_ROOM = "00000000-0000-0000-0000-000000000000";
 
@@ -29,9 +30,9 @@ async function checkRooms(c, check, note = () => {}) {
     check(moved === by, `${what}: ${by ? "moves" : "doesn't move"} ${of === season ? "the season's room" : "the couch's room"}`, `moved ${moved}`);
   };
 
-  await moves("a line said on the couch", () => c.query("INSERT INTO watch_reactions (season_id, episode, runtime_ms, user_id, couch_id, kind, text) VALUES ($1, 1, 60000, $2, $3, 'text', 'zt')", [s, u, couch]));
-  await moves("a solo line", () => c.query("INSERT INTO watch_reactions (season_id, episode, runtime_ms, user_id, couch_id, kind, text) VALUES ($1, 1, 60000, $2, NULL, 'text', 'zt')", [s, u]), 0);
-  await moves("a line taken back", () => c.query("DELETE FROM watch_reactions WHERE season_id = $1 AND couch_id = $2 AND text = 'zt'", [s, couch]));
+  await moves("a line said on the couch", () => sayOnNight(c, { seasonId: s, episode: 1, ms: 60000, userId: u, couchId: couch, text: "zt" }));
+  await moves("a solo line", () => sayOnNight(c, { seasonId: s, episode: 1, ms: 60000, userId: u, couchId: null, text: "zt" }), 0);
+  await moves("a line taken back", () => c.query("DELETE FROM chat_messages WHERE season_id = $1 AND couch_id = $2 AND said_in = 'watch' AND text = 'zt'", [s, couch]));
 
   const session = (await c.query("INSERT INTO watch_sessions (season_id, episode, couch_id, started_by, mode, clock_ms) VALUES ($1, 1, $2, $3, 'stream', 0) RETURNING id", [s, couch, u])).rows[0].id;
   await moves("someone joining", () => c.query("INSERT INTO watch_session_people (session_id, user_id) VALUES ($1, $2)", [session, u]));

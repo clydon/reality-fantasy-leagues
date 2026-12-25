@@ -5,7 +5,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { playName, sportsGameName } = jiti("../src/lib/sports/play-name.ts");
+const { playName, sportsGameName, isTurnPicks, turnIn, picksAsked } = jiti("../src/lib/sports/play-name.ts");
 
 const g = (o) => ({ picked: null, sport: true, event: null, on: null, gameName: "", name: "", ...o });
 
@@ -18,6 +18,30 @@ test("a week's sheet has one name, its week's, before, during and after", () => 
   // "This week's picks" on one screen was "Week 12 picks" on the next (lane 6 part 63).
   assert.equal(playName(g({ on: { what: "Week 12" }, gameName: "Pick'em", name: "Pick'em · Week 12" })), "Week 12 picks");
   assert.equal(sportsGameName({ name: "Pick'em · Week 12", on: { what: "Week 12" } }), "Week 12 picks");
+});
+
+test("only the picks are a week's or a day's picks: what else is played that week keeps its own name, and the week after it", () => {
+  const said = (name, what) => [playName(g({ on: { what }, gameName: name.split(" · ")[0], name })), sportsGameName({ name, on: { what } })];
+  assert.deepEqual(said("A draft · Week 16", "Week 16"), ["A draft", "A draft · Week 16"]);
+  assert.deepEqual(said("Confidence pool · Week 16", "Week 16"), ["Confidence pool", "Confidence pool · Week 16"]);
+  // A day by its name where it has one, else its date; never "Day 63".
+  assert.deepEqual(said("Pick'em · Christmas", "Christmas"), ["Christmas picks", "Christmas picks"]);
+  assert.deepEqual(said("Pick'em · Sat, Dec 26", "Sat, Dec 26"), ["Sat, Dec 26 picks", "Sat, Dec 26 picks"]);
+  // What a tap on a winner puts you on, which Home doesn't take for a sport of yours.
+  const turn = (name, what, event = null) => isTurnPicks({ name, gameName: name, on: what && { what }, event });
+  assert.deepEqual([turn("Pick'em · Week 16", "Week 16"), turn("Pick'em · Christmas", "Christmas"), turn("A draft · Week 16", "Week 16"), turn("Pick'em", "Every Giants game"), turn("Pick'em · Bills at Chiefs", "Bills at Chiefs", "1")], [true, true, false, false, false]);
+});
+
+test("a week's picks as a stranger's asked to them: what to do, never a show's words", () => {
+  const picks = (what, league, games, o = {}) => ({ name: `Pick'em · ${what}`, gameName: "Pick'em", on: { what }, event: null, many: { league, games }, ...o });
+  assert.deepEqual(picksAsked(picks("Week 16", "football/nfl", 16)), { of: "NFL, 16 games", line: "Tap who you think wins", message: "Pick the winners with me: NFL, Week 16." });
+  assert.equal(picksAsked(picks("Christmas", "basketball/nba", 5)).message, "Pick the winners with me: NBA, Christmas.");
+  assert.deepEqual([picksAsked(picks("Week 16", "football/nfl", 16, { gameName: "A draft", name: "A draft · Week 16" })), picksAsked(picks("Week 16", "football/nfl", 16, { many: undefined }))], [null, null]);
+});
+
+test("the turn a game's own name says it's on, as a push says it", () => {
+  assert.deepEqual(["Pick'em · Week 16", "Pick'em · Wk 4", "Pick'em · Christmas", "Pick'em · Sat, Dec 26"].map(turnIn), ["Week 16", "Week 4", "Christmas", "Sat, Dec 26"]);
+  assert.deepEqual(["Pick'em", "Pick'em · Bills at Chiefs", "Every Giants game", "Our Christmas pool"].map(turnIn), [null, null, null, null]);
 });
 
 test("no jargon: a draft builds a team, squares are a score grid, a team's Pick'em is its games", () => {

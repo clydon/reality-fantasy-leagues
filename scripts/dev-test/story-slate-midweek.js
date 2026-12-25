@@ -74,7 +74,7 @@ async function frame(page, id) {
       const games = `${b.BASE}/league/${fx.LEAGUE}/games`;
       const tile = async () => {
         await b.page.goto(games, { waitUntil: "domcontentloaded", timeout: 90000 });
-        const t = b.page.locator('[data-tile="week-pickem"], [data-game-tile="week-pickem"], [data-week-pickem]').first();
+        const t = b.page.locator("[data-due-plate]").first();
         await t.waitFor({ timeout: 90000 }).catch(() => {});
         await sleep(1200);
         return t;
@@ -83,9 +83,9 @@ async function frame(page, id) {
       if (await t.count()) await t.scrollIntoViewIfNeeded();
       await frame(b.page, "tile");
       // BACKLOG 383: the Confidence tile's Start a game sheet, at How long? (the rest of the week under way, offered and chosen).
-      const conf = b.page.locator('[data-game-tile="week-confidence"]').first();
-      if (await conf.count()) {
-        await conf.click();
+      const Tab = require("./league-tab");
+      if ((await Tab.kinds(b.page)).week?.includes("sp-confidence")) {
+        await Tab.start(b.page, { long: "week", kind: "sp-confidence" });
         const length = b.page.locator("[data-gallery-length]").first();
         await length.waitFor({ timeout: 90000 }).catch(() => {});
         await sleep(1500);

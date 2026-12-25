@@ -1,13 +1,13 @@
-// Dev-only check: the Games tab's "This week · Pick'em" tile (league-games.tsx week-pickem, start.ts useStartSport: { league,
-// slate: {}, game: "pickem", only: true }), tapped as a person on a couch would, then the page loaded again. The user, 2026-12-03, on
-// production a few minutes before Thursday's game: "as I tapped the square nothing happened. Then I refreshed" and the Games tab
-// showed "You don't play a game in NFL yet" (the no-couch view: home didn't load).
+// Dev-only check: the week's own picks, opened from the Games tab's plate with nobody having started them (league-games.tsx's due plate; the server's
+// sports/week-picks.ts makes the couch's one sheet), tapped as a person on a couch would, then the page loaded again. It was a "This week · Pick'em" tile
+// till 2026-12-24. The user, 2026-12-03, on production a few minutes before Thursday's game: "as I tapped the square nothing happened. Then I
+// refreshed" and the Games tab showed "You don't play a game in NFL yet" (the no-couch view: home didn't load).
 //
 // On nfl-slate-fixture.js (the recorded NFL season through its stand-in ESPN), as zt_nfl_ann, the clock --before minutes ahead of
-// --week's first game: the league's Games tab, the tile tapped, what the start answered and how long it took, the page after, a
-// reload, and /api/me/home's answer; the tile is tapped twice, and one start must go out (five taps made five games on production).
-// --slow=<ms> holds the start back that long (production's took up to 21 s that night): the shots then show the working toast and
-// the tile's spinner (2-just-tapped), and "Still starting" after six seconds (2b-still). Shots and the network lines go to --out.
+// --week's first game: the league's Games tab, the button tapped, what it answered and how long it took, the page after, a
+// reload, and /api/me/home's answer; it's tapped twice, and one request must go out (five taps made five games on production).
+// --slow=<ms> holds the answer back that long (production's took up to 21 s that night): the shots then show the button waiting
+// (2-just-tapped, and 2b-still after six seconds more). Shots and the network lines go to --out.
 //
 //   BASE=http://localhost:3013 node scripts/dev-test/check-week-pickem-tile.js [--week=11] [--before=5] [--slow=8000] [--width=390] [--out=<dir>] [--keep]
 //
@@ -46,7 +46,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const log = [];
     p.on("response", async (r) => {
       const u = r.url();
-      if (!/\/api\/(sports\/start|me\/home)/.test(u)) return;
+      if (!/\/api\/(sports\/couch\/picks|sports\/start|me\/home)/.test(u)) return;
       let body = "";
       try {
         body = (await r.text()).slice(0, 300);
@@ -54,10 +54,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       log.push(`${new Date().toISOString()} ${r.request().method()} ${u.replace(b.BASE, "")} ${r.status()} ${r.status() >= 400 ? body : ""}`);
     });
     p.on("pageerror", (e) => log.push(`PAGEERROR ${e.message}`));
-    if (SLOW) await p.route("**/api/sports/start?*", async (route) => (route.request().method() === "POST" ? (await sleep(SLOW), route.continue()) : route.continue()));
+    if (SLOW) await p.route("**/api/sports/couch/picks?*", async (route) => (route.request().method() === "POST" ? (await sleep(SLOW), route.continue()) : route.continue()));
     try {
       await p.goto(`${b.BASE}/league/${fx.LEAGUE}/games`, { waitUntil: "domcontentloaded", timeout: 90000 });
-      const tile = p.locator('[data-game-tile="week-pickem"]');
+      const tile = p.locator("[data-due-go]");
       await tile.waitFor({ timeout: 90000 });
       await tile.scrollIntoViewIfNeeded();
       await p.screenshot({ path: path.join(OUT, `1-before-${W}.png`) });
@@ -67,16 +67,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       await tile.click({ timeout: 2000 }).catch(() => {});
       // What the person sees while it starts.
       await sleep(300);
-      const shown = await tile.textContent().catch(() => "");
-      console.log(`the tile while it starts: ${/Starting/.test(shown || "") ? "says Starting…" : "says nothing new"}`);
+      console.log(`the button while it's on its way: ${(await tile.getAttribute("aria-busy", { timeout: 1000 }).catch(() => null)) === "true" ? "waiting" : "says nothing new"}`);
       await sleep(1200);
       await p.screenshot({ path: path.join(OUT, `2-just-tapped-${W}.png`) });
-      const said = await p.locator('[data-toast="working"]').textContent().catch(() => null);
-      console.log(`the toast while it starts: ${said ?? "none"}`);
       if (SLOW > 7000) {
         await sleep(5500);
         await p.screenshot({ path: path.join(OUT, `2b-still-${W}.png`) });
-        console.log(`the toast after six seconds: ${(await p.locator('[data-toast="working"]').textContent().catch(() => null)) ?? "none"}`);
       }
       await p.waitForURL(/\/game\//, { timeout: 120000, waitUntil: "commit" }).catch(() => {});
       console.log(`after the tap: ${p.url().replace(b.BASE, "")} (${Date.now() - t0} ms)`);
@@ -93,15 +89,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       await p.locator("[data-league-games-tab]").waitFor({ timeout: 90000 });
       await sleep(4000);
       await p.screenshot({ path: path.join(OUT, `4-reloaded-${W}.png`) });
-      const solo = await p.locator("[data-games-solo]").count();
+      const solo = await p.locator('[data-league-games-tab][data-couch="no"]').count();
       const home = await p.evaluate(async () => {
         const r = await fetch("/api/me/home");
         return `${r.status} ${r.ok ? "" : (await r.text()).slice(0, 400)}`;
       });
       console.log(`home: ${home}`);
       console.log(solo ? "FAIL the Games tab shows the no-couch view after a reload" : "PASS the Games tab shows the couch's games after a reload");
-      const starts = log.filter((l) => /POST \/api\/sports\/start/.test(l)).length;
-      console.log(starts === 1 ? "PASS one start for two taps" : `FAIL ${starts} starts for two taps`);
+      const starts = log.filter((l) => /POST \/api\/sports\/(couch\/picks|start)/.test(l)).length;
+      console.log(starts === 1 ? "PASS one request for two taps" : `FAIL ${starts} requests for two taps`);
       if (solo || !home.startsWith("200") || starts !== 1) failed = true;
     } finally {
       for (const l of log) console.log(l);
