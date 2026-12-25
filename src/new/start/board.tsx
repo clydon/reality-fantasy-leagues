@@ -37,11 +37,13 @@ export interface MakeBoardProps {
   /** Parts the page says somewhere else on it ("season": how long, picked on the wall). */
   without?: readonly CellId[];
   onInvite?: () => void;
+  /** What else is in a part that isn't one of the catalogue's controls: a sport's, whose players there are to pick from. */
+  also?: (id: CellId | "people") => ReactNode;
   top?: ReactNode;
   /** After it all. */
   children?: ReactNode;
 }
-export function MakeBoard({ on, page, g, came, onChange, without, onInvite, top, children }: MakeBoardProps) {
+export function MakeBoard({ on, page, g, came, onChange, without, onInvite, also, top, children }: MakeBoardProps) {
   const [at, setAt] = useState<CellId | "people" | "bot" | null>(null);
   const bots = g.bots?.n ?? 0;
   // The bots beside you count as players: a game that needs four has you and three of them.
@@ -82,7 +84,7 @@ export function MakeBoard({ on, page, g, came, onChange, without, onInvite, top,
       top={top}
     >
       {children}
-      {part && <PartSheet {...drawn} id={part} page={pages} sets={sets} airs={on.airsAt ? hourOf(Date.parse(on.airsAt)) : null} onTap={(_, to) => put(to)} onClose={() => setAt(null)} />}
+      {part && <PartSheet {...drawn} id={part} page={pages} sets={sets} airs={on.airsAt ? hourOf(Date.parse(on.airsAt)) : null} onTap={(_, to) => put(to)} onClose={() => setAt(null)} also={also?.(part)} />}
       {at === "bot" && g.bots && <BotSettings bots={g.bots} onChange={(b) => (onChange({ ...g, bots: b }), b === null && setAt(null))} onClose={() => setAt(null)} />}
     </BoardView>
   );
