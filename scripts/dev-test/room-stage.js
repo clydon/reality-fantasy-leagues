@@ -134,6 +134,7 @@ async function open(r, { mode = "live", ip = "10.0.0.1", name = "Sam", game = GA
   return { phone, code };
 }
 /** A question as a phone names one, good enough for a room (only a phone knows whether it's real). */
-const body = (id, more = {}) => ({ id, kind: "drive", at: 1_800_000_000_000, until: 1_800_000_060_000, text: "Do the Broncos score on this drive?", odds: { yes: 40, no: 60 }, make: {}, team: null, people: [], ...more });
+const breaks = [];
+const body = (id, more = {}) => ({ id, kind: "drive", at: 1_800_000_000_000 + (breaks.includes(id) ? breaks.indexOf(id) : breaks.push(id) - 1) * 300_000, until: 1_900_000_000_000, text: "Do the Broncos score on this drive?", odds: { yes: 40, no: 60 }, make: {}, team: null, people: [], ...more });
 
 module.exports = { rooms, Phone, open, body, wait, GAME, PAGE };

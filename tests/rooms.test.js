@@ -13,7 +13,10 @@ const { told } = jiti("../src/play/room/link.ts");
 
 const MIN = 60_000;
 const NOTHING = { me: null, you: null, who: [], calls: [], lines: [], meta: null, on: {}, vote: null, quiz: null, asks: [], undo: null };
-const body = (id, more = {}) => ({ id, kind: "drive", at: 1, until: 2, text: "Do the Broncos score on this drive?", odds: { yes: 40, no: 60 }, make: {}, team: null, people: [], ...more });
+// Each at a break of its own, five minutes after the last.
+const breaks = [];
+const breakOf = (id) => (breaks.includes(id) ? breaks.indexOf(id) : breaks.push(id) - 1) * 300_000 + 1;
+const body = (id, more = {}) => ({ id, kind: "drive", at: breakOf(id), until: 2, text: "Do the Broncos score on this drive?", odds: { yes: 40, no: 60 }, make: {}, team: null, people: [], ...more });
 
 /** A room on a clock that's ours, and phones that only say what they're told to. Each has a connection of its own unless `ip` says. */
 function room({ mode = "live", host = "Sam", ip = "home", holds } = {}) {
@@ -721,6 +724,23 @@ test("code-posted: thirty phones in a minute, all typing; the host's three taps;
   r.host.send({ k: "hush", who: gran.me, on: false });
   gran.send({ k: "say", x: "Hello loves" });
   assert.equal(r.host.s.lines.at(-1).text, "Hello loves");
+});
+
+test("one question a break: the host's own first one and the break's, named by phones that haven't heard of each other's", () => {
+  const r = room();
+  const [mo, dee] = [r.phone("Mo"), r.phone("Dee")];
+  r.host.send({ k: "start" });
+  r.on(4_000);
+  const [first, theirs] = [body("mine"), body("theirs", { at: breakOf("mine") + 6_000 })];
+  r.host.send({ k: "q", first: true, body: first });
+  mo.send({ k: "q", body: theirs });
+  dee.send({ k: "q", body: theirs });
+  assert.deepEqual(r.host.s.calls.map((c) => c.id), ["theirs"], "two phones have the same one: that's the break's");
+  r.on(8_000);
+  assert.deepEqual(r.host.s.calls.map((c) => c.id), ["theirs"], "and his, which only he had named, never opens on top of it");
+  r.on(5 * 60_000);
+  for (const p of [mo, dee]) p.send({ k: "q", body: body("next") });
+  assert.equal(r.host.s.calls.length, 2, "the next break has its own");
 });
 
 test("a room holds twenty-five, or as many as it was told to", () => {

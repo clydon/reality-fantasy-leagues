@@ -8,7 +8,7 @@
 import { alike, nameOf, textOf, works } from "./filter";
 import { climb, off, topOf } from "./piles";
 import {
-  ASK_MS, BEHIND_MAX, CLOSED, COUNT_MS, CROWD, FULL, LATE_MS, needsOf, QUIZ, SAY_EVERY_MS, SETTLED_MS, UNDO_MS, runOf,
+  ASK_MS, BEHIND_MAX, CLOSED, COUNT_MS, CROWD, FULL, LATE_MS, needsOf, QUIZ, SAME_BREAK_MS, SAY_EVERY_MS, SETTLED_MS, UNDO_MS, runOf,
   type Asker, type Body, type Call, type Door, type Found, type GameOn, type In, type Line, type Meta, type No, type Out, type Quiz, type Vote, type Who,
 } from "./protocol";
 
@@ -643,7 +643,9 @@ export class Room {
   private name(p: Person, m: Extract<In, { k: "q" }>, now: number) {
     const { meta } = this.s;
     if (meta.game.mode !== "live" || meta.started == null || now < meta.started || meta.ended || !sane(m.body) || p.named >= MOST.named) return;
-    if (this.s.calls.some((c) => c.id === m.body.id)) return;
+    // One a break: the host's own first one and the break's were both opened, four seconds apart, by phones that hadn't heard of each other's yet
+    // (2026-12-24, a hundred in). Every phone shows one of them, and the other was one that everybody had missed.
+    if (this.s.calls.some((c) => c.id === m.body.id || Math.abs(c.body.at - m.body.at) < SAME_BREAK_MS)) return;
     p.named++;
     const h = JSON.stringify(m.body);
     let n = this.s.named.find((x) => x.id === m.body.id);
@@ -656,7 +658,8 @@ export class Room {
     if (n.bodies.reduce((k, x) => k + x.by.length, 0) >= 2 || this.present().length < 2) this.openNamed(n, now);
   }
   private openNamed(n: RoomState["named"][number], now: number) {
-    this.s.named = this.s.named.filter((x) => x !== n);
+    const at = n.bodies[0].body.at;
+    this.s.named = this.s.named.filter((x) => x !== n && Math.abs(x.bodies[0].body.at - at) >= SAME_BREAK_MS);
     this.touch("named");
     // What most of them have; level, whoever said it first. Every phone checks it against its own plays before showing it.
     const b = n.bodies.reduce((a, x) => (x.by.length > a.by.length ? x : a));

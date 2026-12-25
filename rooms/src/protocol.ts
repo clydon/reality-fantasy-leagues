@@ -16,6 +16,8 @@ export const BEHIND_MAX = 60;
 /** An answer tapped in time with no signal counts this long after its question shut, from a phone whose connection was down as it did (the user,
  *  2026-12-23: "so brief disconnections like this don't ruin their experience"). */
 export const LATE_MS = 5 * 60_000;
+/** Two questions this near each other are at the same break, as every phone has it (src/lib/sports/call-prompt.ts SAME_BREAK_MS). */
+export const SAME_BREAK_MS = 4 * 60_000;
 /** Most in a friends' room; past it is the audience. */
 export const FULL = 25;
 export const SAY_EVERY_MS = 5_000;

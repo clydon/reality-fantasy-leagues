@@ -24,6 +24,7 @@ test("the rooms' numbers are these", (t) => {
   const [protocol, room] = ["protocol.ts", "room.ts"].map((f) => path.join(__dirname, "..", "rooms", "src", f));
   if (!fs.existsSync(protocol)) return t.skip("no rooms on this branch");
   assert.equal(jiti(protocol).LATE_MS, LATE_MS);
+  assert.equal(jiti(protocol).SAME_BREAK_MS, jiti("../src/lib/sports/call-prompt.ts").SAME_BREAK_MS);
   assert.match(fs.readFileSync(room, "utf8"), new RegExp(`late: ${LATE_MOST}\\b`));
 });
 
