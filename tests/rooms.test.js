@@ -8,7 +8,7 @@ const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, ".
 const { Room } = jiti("../rooms/src/room.ts");
 const { heightOf } = jiti("../rooms/src/piles.ts");
 const { nameOf, textOf, codeOk, codeFrom, alike, works } = jiti("../rooms/src/filter.ts");
-const { LETTERS, runOf } = jiti("../rooms/src/protocol.ts");
+const { HALF, LETTERS, runOf } = jiti("../rooms/src/protocol.ts");
 const { told } = jiti("../src/play/room/link.ts");
 
 const MIN = 60_000;
@@ -394,6 +394,290 @@ test("trivia: nobody sees what anybody said till it's up, it waits for nobody, a
   mo.send({ k: "t", n: now, a: 0 });
   r.on(60_000);
   assert.equal(r.room.s.quiz.k, now);
+});
+
+// ---- trivia at half-time ----
+
+const DEALT = Array.from({ length: 12 }, (_, i) => `receptions:${i + 1}:${i + 101}`);
+const NEXT = Array.from({ length: 10 }, (_, i) => `sacks:${i + 1}:${i + 101}`);
+/** What a phone whose plays have got to half-time says. */
+const half = (p, ids = NEXT, n = p.s.quiz?.rounds?.length ?? 0) => p.send({ k: "half", n, ids });
+const rounds = (r) => r.room.s.quiz?.rounds ?? [];
+
+test("half-alone: one phone can't start it, however often it says so, nor one connection with two; two people's phones can", () => {
+  const r = room();
+  const [mo, dee] = [r.phone("Mo"), r.phone("Dee")];
+  half(mo);
+  assert.equal(r.room.s.half, null, "nor before the game's on");
+  r.start();
+  r.on(20 * MIN);
+  for (let i = 0; i < 5; i++) half(mo);
+  r.on(5 * MIN);
+  assert.equal(rounds(r).length, 0, "in the middle of a drive, or whenever it likes");
+  assert.equal(dee.s.quiz, null, "and nobody's told");
+  // Their other phone, on the same Wi-Fi.
+  half(r.phone("Mo 2", { ip: mo.ip }));
+  r.on(5 * MIN);
+  assert.equal(rounds(r).length, 0);
+  // Somebody else's plays say so too.
+  half(dee);
+  r.on(HALF.wait - 500);
+  assert.equal(rounds(r).length, 0, "not at once: the half has a question of its own coming");
+  r.on(1_000);
+  assert.deepEqual([rounds(r).length, mo.s.quiz.ids.length, dee.s.quiz.rounds[0].of], [1, 10, 10]);
+  // At a house, everybody's on the host's own Wi-Fi.
+  const home = room();
+  const kid = home.phone("Kid", { ip: "home" });
+  home.start();
+  half(kid);
+  half(home.host);
+  home.on(HALF.wait + 500);
+  assert.equal(rounds(home).length, 1);
+  // A game played back hasn't one, nor has a room where the host's turned it off.
+  const back = room({ mode: "back" });
+  const kit = back.phone("Kit");
+  back.host.send({ k: "start", list: [], tail: 60_000 });
+  back.on(5_000);
+  for (const p of [kit, back.host]) half(p);
+  back.on(MIN);
+  assert.equal(back.room.s.quiz, null);
+  const off = room();
+  const jo = off.phone("Jo");
+  off.start();
+  off.host.send({ k: "set", quiz: false });
+  for (const p of [jo, off.host]) half(p);
+  off.on(MIN);
+  assert.equal(rounds(off).length, 0);
+});
+
+test("half-list: ids and nothing else, never one the lobby's asked; what most of them would ask, and on a level the host's", () => {
+  const r = room();
+  const [mo, dee, kit] = ["Mo", "Dee", "Kit"].map((n) => r.phone(n));
+  r.host.send({ k: "quiz", ids: DEALT });
+  r.on(3_600);
+  // Two questions in the lobby, the second still up as it starts.
+  for (const p of [r.host, mo, dee, kit]) p.send({ k: "t", n: 0, a: 0 });
+  r.on(9_000);
+  assert.equal(mo.s.quiz.k, 1);
+  r.start();
+  const theirs = [...DEALT.slice(0, 4), ...NEXT.slice(0, 7)];
+  half(mo, ["<b>x</b>", "sacks:1:101", 7, null, "sacks:1:101", "receptions:1:101"]);
+  assert.equal(r.room.s.half, null, "too few that are anything, once it's looked at");
+  half(mo, theirs);
+  half(dee, NEXT);
+  half(kit, NEXT);
+  r.on(HALF.wait + 500);
+  const { ids, k, rounds: all } = dee.s.quiz;
+  assert.deepEqual(ids, [...DEALT.slice(0, 2), ...NEXT], "the lobby's two, and what two of the three said");
+  assert.deepEqual([k, all], [1, [{ k: 2, of: 10, t: all[0].t }]]);
+  // Two that differ: the host's, whoever was first.
+  const l = room();
+  const jo = l.phone("Jo");
+  l.start();
+  half(jo, theirs);
+  half(l.host, NEXT);
+  l.on(HALF.wait + 500);
+  assert.deepEqual(l.room.s.quiz.ids, NEXT);
+  // Nobody in it can make it as long as they like.
+  const long = room();
+  const al = long.phone("Al");
+  long.start();
+  for (const p of [al, long.host]) half(p, Array.from({ length: 60 }, (_, i) => `sacks:${i + 1}:${i + 101}`));
+  long.on(HALF.wait + 500);
+  assert.equal(long.room.s.quiz.ids.length, HALF.round);
+  // The half's own question comes up after they've said what they'd ask. With points on those two, a tick on one of them would read as how it came out.
+  const own = room();
+  const [bo, cy] = ["Bo", "Cy"].map((n) => own.phone(n));
+  own.start();
+  const both = [...NEXT, ...DEALT.slice(0, HALF.spare)];
+  for (const p of [bo, cy]) half(p, both);
+  own.ask("p1", bo, cy, { kind: "pair", people: ["102", "2"] });
+  own.on(75_000 + HALF.after + 500);
+  assert.deepEqual(own.room.s.quiz.ids, both.filter((id) => !/:2:102$/.test(id)).slice(0, HALF.round), "neither thing about the two of them, and ten all the same");
+  // All there is to ask is about them: then it's asked.
+  const few = room();
+  const [ed, flo] = ["Ed", "Flo"].map((n) => few.phone(n));
+  few.start();
+  const only = ["sacks:2:102", "receptions:2:102", "carries:2:102", "sacks:3:103"];
+  for (const p of [ed, flo]) half(p, only);
+  few.ask("p1", ed, flo, { kind: "pair", people: ["2", "102"] });
+  few.on(75_000 + HALF.after + 500);
+  assert.deepEqual(few.room.s.quiz.ids, only);
+});
+
+test("half-when: after the half's own question has shut on every phone, and every television's got there", () => {
+  const r = room();
+  const [mo, dee] = [r.phone("Mo"), r.phone("Dee")];
+  dee.send({ k: "behind", s: 50 });
+  r.start();
+  r.on(5 * MIN);
+  for (const p of [mo, dee, r.host]) half(p);
+  // The half's own comes up a few seconds after they've said so, and everybody but Dee, who hasn't seen it, is in.
+  r.on(4_000);
+  const t = r.now;
+  r.ask("p1", mo, dee);
+  for (const p of [mo, r.host]) p.send({ k: "a", q: "p1", a: "yes", b: 20 });
+  r.on(74_000 + HALF.after);
+  assert.equal(rounds(r).length, 0, "Dee's has twenty-five seconds more after her fifty");
+  r.on(2_000);
+  assert.equal(rounds(r)[0].t, t + 75_000 + HALF.after);
+  // Nobody behind, and everybody in: there's nothing to wait for.
+  const s = room();
+  const [al, jo] = [s.phone("Al"), s.phone("Jo")];
+  s.start();
+  s.on(5 * MIN);
+  for (const p of [al, jo]) half(p);
+  s.ask("p2", al, jo);
+  for (const p of [al, jo, s.host]) p.send({ k: "a", q: "p2", a: "yes", b: 20 });
+  s.on(HALF.wait + 500);
+  assert.equal(rounds(s).length, 1);
+  // With no question at all it's the furthest television, and a minute at the very most.
+  const u = room();
+  const [bea, tess] = [u.phone("Bea"), u.phone("Tess")];
+  tess.send({ k: "behind", s: 600 });
+  u.start();
+  for (const p of [bea, tess]) half(p);
+  u.on(60_000 + HALF.wait - 500);
+  assert.equal(rounds(u).length, 0);
+  u.on(1_000);
+  assert.equal(rounds(u).length, 1);
+});
+
+/** On to the next question of the round. */
+const upTo = (r, k) => {
+  for (let i = 0; i < 200 && !(r.room.s.quiz.k === k && r.room.s.quiz.shut == null); i++) r.on(500);
+  assert.equal(r.room.s.quiz.k, k);
+};
+test("a round: ten, each shut when whoever's playing is in; nobody's told what anybody said till then; and it's over", () => {
+  const r = room();
+  const [mo, dee] = ["Mo", "Dee", "Nan"].map((n) => r.phone(n));
+  r.start();
+  for (const p of [mo, dee]) half(p);
+  r.on(HALF.wait + 500);
+  assert.equal(mo.s.quiz.k, -1);
+  upTo(r, 0);
+  assert.equal(r.now - rounds(r)[0].t >= HALF.title, true, "its card first");
+  const from = mo.got.length;
+  r.on(2_000);
+  dee.send({ k: "t", n: 0, a: 1 });
+  dee.send({ k: "t", n: 0, a: 0 });
+  assert.ok(!mo.got.slice(from).some((t) => t.includes(`["${dee.me}",`)), "that she's tapped, never what");
+  for (const p of [mo, r.host]) p.send({ k: "t", n: 0, a: 1 });
+  r.on(3_000);
+  assert.equal(mo.s.quiz.shut, undefined, "Nan might be about to");
+  r.on(HALF.ask);
+  assert.deepEqual(mo.s.quiz.said[0].map((x) => x[1]).sort(), [0, 1, 1], "the last thing each of them tapped");
+  const said = structuredClone(mo.s.quiz.said[0]);
+  mo.send({ k: "t", n: 0, a: 0 });
+  mo.send({ k: "t", n: 1, a: 0 });
+  assert.deepEqual(mo.s.quiz.said[0], said, "and it's shut");
+  const first = mo.s.quiz.shut;
+  // Nan lets two go by: nobody waits for her.
+  upTo(r, 1);
+  assert.equal(r.room.s.quiz.t - first, HALF.closed + HALF.told + HALF.gap, "and there's time to talk before the next");
+  for (const p of [mo, dee, r.host]) p.send({ k: "t", n: 1, a: 0 });
+  upTo(r, 2);
+  for (const p of [mo, dee, r.host]) p.send({ k: "t", n: 2, a: 0 });
+  r.on(2_000);
+  assert.ok(mo.s.quiz.shut, "everybody who's playing is in");
+  const { t } = r.room.s.quiz;
+  upTo(r, 3);
+  assert.equal(r.room.s.quiz.t - t, HALF.every, "and however quick they are, no sooner than that");
+  for (let k = 3; k < 10; k++) {
+    upTo(r, k);
+    mo.send({ k: "t", n: k, a: 0 });
+  }
+  r.on(HALF.ask + 2_000);
+  const { over } = mo.s.quiz.rounds[0];
+  assert.equal(over, mo.s.quiz.shut + HALF.closed + HALF.told);
+  r.on(10 * MIN);
+  assert.equal(r.room.s.quiz.k, 9, "ten, and no more by itself");
+  // Somebody who comes in late has all of it, to the byte.
+  assert.deepEqual(r.phone("Kit").s.quiz, { ...mo.s.quiz, ids: r.room.s.quiz.ids });
+  // A television, a table and a crown are nowhere in what the room holds.
+  assert.ok(!/crown|"right"/.test(JSON.stringify(r.room.s)));
+});
+
+test("a round nobody's playing rests, and one with the room gone quiet waits; neither turns up in the third quarter", () => {
+  const r = room();
+  const [mo, dee] = [r.phone("Mo"), r.phone("Dee")];
+  r.start();
+  for (const p of [mo, dee]) half(p);
+  r.on(HALF.wait + HALF.title + 1_000);
+  mo.send({ k: "t", n: 0, a: 0 });
+  r.on(6 * MIN);
+  assert.equal(r.room.s.quiz.k, 3, "one they answered, and three nobody did");
+  assert.ok(rounds(r)[0].over);
+  // Two in the kitchen and one looking at it.
+  const s = room();
+  const [al, jo] = [s.phone("Al"), s.phone("Jo")];
+  s.start();
+  for (const p of [al, jo]) half(p);
+  s.on(HALF.wait + HALF.title + 1_000);
+  for (const p of [al, s.host]) p.send({ k: "away", on: true });
+  s.on(5 * MIN);
+  assert.equal(s.room.s.quiz.k, 0, "nobody's asked anything by themselves");
+  al.send({ k: "away", on: false });
+  s.on(1_000);
+  assert.equal(s.room.s.quiz.k, 1, "and it's there when they're back");
+  al.send({ k: "away", on: true });
+  s.on(25 * MIN);
+  al.send({ k: "away", on: false });
+  s.on(MIN);
+  assert.equal(s.room.s.quiz.k, 1);
+  assert.ok(rounds(s)[0].over);
+});
+
+test("another round: one of them asking is told it's waiting for one more, and everybody else that they did; the next is new questions", () => {
+  const r = room();
+  const [mo, dee, kit] = ["Mo", "Dee", "Kit"].map((n) => r.phone(n));
+  r.start();
+  const three = NEXT.slice(0, 3);
+  for (const p of [mo, dee]) half(p, three);
+  r.on(HALF.wait + HALF.title + 1_000);
+  // Somebody asking in the middle of one is asking for the one after it.
+  half(kit, DEALT, 0);
+  assert.equal(r.room.s.half, null, "and what's said about the last one isn't said about the next");
+  for (let k = 0; k < 3; k++) (upTo(r, k), mo.send({ k: "t", n: k, a: 0 }));
+  r.on(HALF.ask + HALF.closed + HALF.told + HALF.crown + 1_000);
+  assert.equal(mo.s.quiz.want, null);
+  half(kit, DEALT);
+  r.on(MIN);
+  assert.equal(rounds(r).length, 1, "one of them can't have everybody through another ten");
+  assert.deepEqual([mo.s.quiz.want, kit.s.quiz.want], [{ who: [kit.me], needs: 2 }, { who: [kit.me], needs: 2 }]);
+  half(kit, DEALT);
+  assert.equal(mo.s.quiz.want.who.length, 1);
+  half(mo, DEALT);
+  r.on(2_000);
+  assert.equal(rounds(r).length, 2, "straight away, once there are two");
+  assert.deepEqual(mo.s.quiz.rounds.map((x) => [x.k, x.of]), [[0, 3], [3, 10]]);
+  assert.deepEqual(mo.s.quiz.ids, [...three, ...DEALT.slice(0, 10)]);
+  assert.equal(mo.s.quiz.want, null);
+  // So many a night from each of them, whatever they say it is.
+  const s = room();
+  const [al, jo] = [s.phone("Al"), s.phone("Jo")];
+  s.start();
+  for (let i = 0; i < 12; i++) {
+    for (const p of [al, jo]) half(p, Array.from({ length: 3 }, (_, k) => `sacks:${i * 3 + k + 1}:1`));
+    s.on(5 * MIN);
+  }
+  assert.ok(rounds(s).length <= 6, `${rounds(s).length} rounds`);
+});
+
+test("a hundred: one in ten says so, one question to all of them, and each shuts by its clock with every answer kept", () => {
+  const r = room({ holds: 100 });
+  const all = [r.host, ...Array.from({ length: 99 }, (_, i) => r.phone(`Guest ${i}`))];
+  r.start();
+  for (const p of all.slice(0, 9)) half(p);
+  r.on(MIN);
+  assert.equal(rounds(r).length, 0, "nine of a hundred aren't enough");
+  half(all[9]);
+  r.on(HALF.wait + HALF.title + 1_000);
+  assert.equal(r.room.s.quiz.k, 0);
+  all.forEach((p, i) => i < 60 && p.send({ k: "t", n: 0, a: i % 2 }));
+  r.on(HALF.ask);
+  assert.equal(all[99].s.quiz.said[0].length, 60);
+  assert.ok(all.every((p) => p.s.quiz.k === 0 && p.s.quiz.shut));
 });
 
 test("phone-lies: only a real answer at a real size, the last before it shuts, and none for anybody else", () => {

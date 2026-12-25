@@ -78,6 +78,10 @@ export interface RoomParts {
   column: ReactNode;
   foot: ReactNode;
   card?: ReactNode;
+  /** In a question's place, on a question's graphic, while the game has nothing there; `key`: the same one, whatever it's come to. */
+  tile?: { key: string; body: ReactNode } | null;
+  /** One line over the talk. */
+  row?: ReactNode;
   /** Your line opens the room's own sheet. */
   onTable: () => void;
   /** How many are playing. */
@@ -102,6 +106,7 @@ export function Game({ game: g, now, me, trouble, day, onLeave, room }: { room?:
   const score = field?.hold ?? last?.score ?? {};
   const [a, h] = [score[away.id] ?? 0, score[home.id] ?? 0];
   const up = g.up;
+  const tile = up ? null : room?.tile;
   const riding = g.saved.asked.filter((x) => x.mine && !x.told && x !== g.current);
   const asked = g.saved.asked.filter((x) => x.seen).length;
   const where = !last ? START : last.period > 4 ? (last.period > 5 ? `OT ${last.period - 4}` : "OT") : ordinal(last.period);
@@ -159,15 +164,23 @@ export function Game({ game: g, now, me, trouble, day, onLeave, room }: { room?:
         </div>
         <div className="relative mt-1 flex min-h-0 flex-1 flex-col border-t border-border">
           <div data-mid-place className="pointer-events-none absolute inset-x-0 top-px z-10 overflow-hidden pb-10 pl-3">
-            {up && g.current && (
+            {up && g.current ? (
               <Plate key={`${up.key}:${up.phase === "result"}`} onTall={setTall}>
                 {up.phase === "result" ? up.also?.length ? <CameAll g={g} ids={[up.key, ...up.also]} now={now} /> : <Came g={g} a={g.current} now={now} /> : <Question g={g} a={g.current} now={now} first={asked <= 2} />}
               </Plate>
+            ) : (
+              tile && (
+                <Plate key={tile.key} onTall={setTall}>
+                  {tile.body}
+                </Plate>
+              )
             )}
           </div>
-          <div className="flex min-h-0 flex-1 flex-col transition-[padding] duration-200 motion-reduce:transition-none" style={{ paddingTop: up ? tall + 14 : 0 }}>
+          <div className="flex min-h-0 flex-1 flex-col transition-[padding] duration-200 motion-reduce:transition-none" style={{ paddingTop: up || tile ? tall + 14 : 0 }}>
             {(!room || trouble || g.back || g.off) && <Note g={g} asked={asked} day={day} trouble={trouble} />}
-            {riding.length > 0 && <Riding g={g} a={riding[riding.length - 1]} more={riding.length - 1} now={now} onOpen={() => setOpen(true)} />}
+            {/* The room's own graphic goes over it: nothing's riding on that, and the talk has the height. */}
+            {riding.length > 0 && !tile && <Riding g={g} a={riding[riding.length - 1]} more={riding.length - 1} now={now} onOpen={() => setOpen(true)} />}
+            {room?.row}
             {room?.column ?? (
               <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:none]" tabIndex={0} role="region" aria-label="The plays, newest first">
                 {plays.length > 0 && <FootballLog plays={plays} sides={sides} league={LEAGUE} scoresOnly={false} live={live && !g.ended} />}
@@ -207,9 +220,9 @@ function Plate({ onTall, children }: { onTall: (px: number) => void; children: R
 }
 
 /** Past this many answers a face each is a wall: they're counted. */
-const FEW = 12;
+export const FEW = 12;
 /** Everyone's answer at once, on every phone as it shuts: the line between the two goes to where the room split. */
-function Split({ v, answers, mine }: { v: CallView; answers: { answer: string }[]; mine: string | null }) {
+export function Split({ v, answers, mine }: { v: CallView; answers: { answer: string }[]; mine: string | null }) {
   const n = v.answers.map((x) => answers.filter((y) => y.answer === x.value).length);
   const [open, setOpen] = useState(false);
   useEffect(() => {

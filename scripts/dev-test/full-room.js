@@ -7,7 +7,8 @@
 //   node scripts/dev-test/full-room.js --rooms=http://localhost:3301 --letters=KQRM --n=95 [--minutes=90] [--over=1: how many try once it's full]
 //        [--trolls=6: that many of them type as fast as they're let from two minutes in, for whoever has the tools to deal with]
 //
-// A pretend phone has no page: it says what a page says, over the same connection. Reads and writes nothing of the app's.
+// A pretend phone has no page: it says what a page says, over the same connection, but for what a page reads in the plays: it's never half-time on one, and one
+// in ten of a room has to say so before there's trivia at it (check-half-time.js --people=100 has theirs do). Reads and writes nothing of the app's.
 const { Phone, wait } = require("./room-stage");
 const arg = (k, d) => (process.argv.slice(2).find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
 const [ROOMS, CODE, N, MINUTES, OVER] = [arg("rooms", "http://localhost:3088"), arg("letters", ""), Number(arg("n", "20")), Number(arg("minutes", "90")), Number(arg("over", "1"))];

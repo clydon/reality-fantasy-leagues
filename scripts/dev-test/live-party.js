@@ -61,9 +61,13 @@ function read() {
   const ask = $('[data-ask][data-phase="ask"]');
   const quiz = $('[data-trivia="ask"]');
   const came = $("[data-came-of]");
+  const half = $("[data-half]");
   return {
     at: $("[data-end]") ? "the last page" : $("[data-lobby]") ? "the lobby" : $("[data-watch-along]") ? "the game" : $("[data-missing]") ? "nothing to play" : "the door",
     quiz: quiz?.dataset.asked ?? null,
+    half: half ? `${half.dataset.half} ${half.dataset.halfOf ?? ""}` : null,
+    halfSays: words(half, 160),
+    another: $("[data-another]") ? words($("[data-half-row]"), 80) : null,
     ask: ask?.dataset.ask ?? null,
     askSays: words(ask, 160),
     came: came?.dataset.cameOf ?? null,
@@ -150,7 +154,7 @@ function read() {
     }
 
     const drops = has("signal=off") || arg("signal", "") === "off" ? [] : [...(p.drops ?? [])];
-    const [asked, quizzed] = [new Set(), new Set()];
+    const [asked, quizzed, halves] = [new Set(), new Set(), new Set()];
     let [last, next, gone, line, open_] = [{}, Date.now() + 180_000, false, 0, 0];
     if (p.says && !SOLO) setTimeout(() => void say(p.says[0]), between([20, 60]) * 1000);
     while (minute() < MINUTES && !over) {
@@ -191,6 +195,19 @@ function read() {
         await wait(between(p.think) * 700);
         await tap("[data-trivia] [data-answer]:not([disabled])", Math.round(Math.random()));
         if (quizzed.size <= 3 || quizzed.size % 5 === 0) await shot(`trivia, ${quizzed.size}`);
+      }
+      // Half-time's: tapped as the lobby's is, and somebody who's keen has another round.
+      if (s.half && s.half !== last.half) {
+        log(p.id, `half-time, ${s.half.split(" ")[0]}: ${s.halfSays}`);
+        if (s.half.startsWith("ask ") && Math.random() > p.skips) {
+          await wait(between(p.think) * 700);
+          await tap("[data-half] [data-mid-answer]:not([disabled])", Math.round(Math.random()));
+        }
+        if (!/^closed/.test(s.half) && halves.add(s.half).size <= 5) await shot(`half-time, ${s.half.split(" ")[0]}`);
+      }
+      if (s.another && s.another !== last.another) {
+        await shot(`half-time: ${s.another}`);
+        if (Math.random() < 0.4) await wait(between([4, 20]) * 1000), (await tap("[data-another]")) && log(p.id, "tapped for another round");
       }
       if (s.ask && !asked.has(s.ask)) {
         asked.add(s.ask);

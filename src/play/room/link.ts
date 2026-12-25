@@ -47,7 +47,7 @@ export function told(s: Told, o: Out): Told {
   if (o.meta) n.meta = { ...n.meta, ...o.meta, ...(o.meta.run && { run: { skip: undefined, ...n.meta?.run, ...("skip" in o.meta.run ? {} : { skip: undefined }), ...o.meta.run } }) } as Meta;
   if (o.on) n.on = o.on;
   if ("vote" in o) n.vote = o.vote ?? null;
-  if (o.quiz) n.quiz = { ids: [], ...n.quiz, ...o.quiz, shut: o.quiz.shut, said: { ...n.quiz?.said, ...o.quiz.said } } as Quiz;
+  if (o.quiz) n.quiz = { ids: [], ...n.quiz, ...o.quiz, shut: o.quiz.shut, said: { ...n.quiz?.said, ...o.quiz.said }, at: { ...n.quiz?.at, ...o.quiz.at } } as Quiz;
   if (o.asks) n.asks = o.asks;
   if ("undo" in o) n.undo = o.undo ?? null;
   return n;

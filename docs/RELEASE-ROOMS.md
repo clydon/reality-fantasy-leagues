@@ -8,7 +8,9 @@ Branch `rooms` (folder `C:\Users\conor\rfl-calls`), built 2026-12-23. **No migra
 1. **gameyourshow.com/play opens on a code:** four letters, your name, Play. Playing against the bots is under it.
 2. **gameyourshow.com/KQRM** is the same page with the letters in.
 3. **Start a room:** a football game that's on or within the hour, or last Sunday's played back in 20 minutes with no TV.
-4. **The lobby:** everybody's animal, a chat, standing on each other, and trivia about tonight's players. Whoever does best wears a paper crown all night.
+4. **The lobby:** everybody's animal, a chat, standing on each other, and trivia about tonight's players. Whoever does best wears a paper crown.
+   At half-time there's a round for the crown again, on the game's own card, for no points ([halftime-trivia.md](design-round/halftime-trivia.md)): the room and the page each need the other's new version for it, and without it
+   half-time is as it was.
 5. **The same questions to everybody at once,** 200 points each, one table, who won. Each shuts as soon as everyone who's playing is in. The talk goes on under who won.
 6. **Who's here,** in words. The host removes somebody in two taps, with ten seconds of Undo; anyone else can ask the room.
 7. **The host's two settings:** who can come in, and whether new people can type.
@@ -74,6 +76,7 @@ From this folder. Steps 1 to 4 change nothing anybody can see.
 | `tests/rooms.test.js`, `tests/rooms-night.test.js` | The attacks in the plan's table that a friends' room has, each tried against the room itself; whole nights with three phones, played back and live, every table the same |
 | `check-rooms.js` | Over the network: other sites turned away, guessing, three rooms a day, a room that's slept, one that's knocked over and comes back with everybody in their seats |
 | `check-rooms-page.js` | In the browser, on the built page: every way out of it to our own routes, the door, names, the host's powers, the talk, trivia, no signal, a reload, a second tab, a live game forty seconds behind read twice a second, 320 to 412 wide |
+| `check-half-time.js` | In the browser: a room started a minute before half-time, two real pages (one forty seconds behind) with up to a hundred in, followed to the second half's kick-off |
 | `check-play-release.sh` | Caddy, the switch both ways, the letters in either case, a rollback |
 | `watch-night.js` | It checks nothing: a whole real game with fifteen people in it, seven of them real browsers, for somebody to judge (`night-cast.js`, `night-numbers.js`) |
 | `room-load.js` | 25 phones through a night over WebSockets; the room's own work, for 25 and 100 |

@@ -11,7 +11,7 @@ import { Bar, Fields, Sheet, textScale } from "../parts";
 import { CrownContext, Pet } from "../pet";
 import { Crowd } from "./crowd";
 import { Letters, Say, useSend } from "./kit";
-import { DOOR, seenOf, Switch } from "./people";
+import { DOOR, seenOf, Switch, TriviaSwitch } from "./people";
 import { Trivia, useQuiz } from "./quiz";
 import type { InRoom } from "./use-room";
 
@@ -361,7 +361,7 @@ function Tools({ open, onClose, r, onPeople }: { open: boolean; onClose: () => v
     >
       <div data-tools-sheet>
         <div className="-mx-3">
-          <Switch id="quiz" name="Trivia while you wait" note={m.quiz ? "It stops when you start the game" : "Off for everyone"} on={m.quiz} onChange={(on) => r.link.send({ k: "set", quiz: on })} />
+          <TriviaSwitch on={m.quiz} live={m.game.mode === "live"} onChange={(on) => r.link.send({ k: "set", quiz: on })} />
           <Switch id="climb" name="Standing on each other" note={m.climb ? "Tap an animal to climb on it" : "Nobody can"} on={m.climb} onChange={(on) => r.link.send({ k: "set", climb: on })} />
         </div>
         <button type="button" data-tools-people onClick={() => (onClose(), onPeople())} className={row}>

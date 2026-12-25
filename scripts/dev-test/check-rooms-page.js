@@ -2,6 +2,7 @@
 // real clock; the other people are pretend phones. docs/PLAN-guests.md, "At the door, and in a room", for the checks' names.
 //
 //   node scripts/dev-test/check-rooms-page.js [parts: lock,door,name,host,room,taken,seat,trivia,tunnel,behind,away,sizes] [--shots=<dir>] [--port=8787]
+//     --port=3371 --dir=.play-mine   beside somebody else's: with the page built for it (--rooms=http://localhost:3371 --out=.play-mine)
 //
 //   lock     play-cannot-ask, play-cannot-act: from the page's own console, signed in to the app beside it, every one of our routes by every way a
 //            page has of reaching one; a window of the app's opened from it; and the build with a route of ours pasted in, which has to fail
@@ -29,6 +30,8 @@ const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
 const PARTS = (args.find((a) => !a.startsWith("--")) ?? "lock,door,name,host,room,taken,seat,trivia,tunnel,behind,away,sizes").split(",");
 const PORT = Number(arg("port", "8787"));
+/** Anything asked of the rooms. */
+const ROOMS = new RegExp(`:${PORT}`);
 const SHOTS = arg("shots", null);
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 let [passed, failed] = [0, 0];
@@ -43,9 +46,21 @@ const text = (p, sel) => p.locator(sel).first().innerText({ timeout: 5_000 }).ca
 const shot = async (p, name) => SHOTS && (await wait(500), await p.screenshot({ path: path.join(SHOTS, `${name}.png`) }));
 
 /** The page on a phone of its own, with an ESPN that answers what it's told to. */
-async function phone(T, { width = 390, height = 844, at = "/play", name = "Theo", espn = null, ip = null, pics = false } = {}) {
-  const o = await browser({ width, height });
+async function phone(T, { width = 390, height = 844, at = "/play", site = T.site, name = "Theo", espn = null, ip = null, pics = false, text = 1, motion } = {}) {
+  const o = await browser({ width, height, ...(motion && { motion }) });
   const p = o.page;
+  // The size somebody has their words at: every size the page names, as a phone's own setting does it (watch-night.js).
+  if (text !== 1)
+    await p.addInitScript((t) => {
+      const bigger = (v) => v.replace(/([\d.]+)(px|rem)/g, (_, n, u) => `${n * t}${u}`);
+      const walk = (rules) => {
+        for (const r of rules) {
+          if (r.cssRules) walk(r.cssRules);
+          for (const k of r.style ? [...r.style] : []) if (k === "font-size" || (/^--text-/.test(k) && !/--(line-height|letter-spacing|font-weight)$/.test(k))) r.style.setProperty(k, bigger(r.style.getPropertyValue(k)), r.style.getPropertyPriority(k));
+        }
+      };
+      document.addEventListener("DOMContentLoaded", () => [...document.styleSheets].forEach((s) => walk(s.cssRules)));
+    }, text);
   const e = { answer: espn, asked: 0 };
   await p.context().route(/site(\.web)?\.api\.espn\.com/, (route) => {
     e.asked++;
@@ -54,15 +69,15 @@ async function phone(T, { width = 390, height = 844, at = "/play", name = "Theo"
   });
   if (!pics) await p.context().route(/a\.espncdn\.com/, (route) => route.fulfill({ status: 404, body: "" }));
   // Its own connection, as the rooms would see it.
-  if (ip) await p.addInitScript((ip) => {
+  if (ip) await p.addInitScript(([ip, port]) => {
     const [F, W] = [window.fetch, window.WebSocket];
-    const to = (u) => (String(u).includes(":8787") || String(u).includes("/look/") || String(u).includes("/r/") || String(u).endsWith("/open") ? `${u}${String(u).includes("?") ? "&" : "?"}ip=${ip}` : u);
+    const to = (u) => (String(u).includes(`:${port}`) || String(u).includes("/look/") || String(u).includes("/r/") || String(u).endsWith("/open") ? `${u}${String(u).includes("?") ? "&" : "?"}ip=${ip}` : u);
     window.fetch = (u, x) => F(to(u), x);
     // A tunnel: what's open goes dead and nothing new gets through, till it's out the other side.
     const open = new Set();
     window.WebSocket = class extends W {
       constructor(u, x) {
-        super(window.__dark ? "ws://localhost:8787/nowhere" : to(u), x);
+        super(window.__dark ? `ws://localhost:${port}/nowhere` : to(u), x);
         open.add(this);
       }
       send(m) {
@@ -74,8 +89,8 @@ async function phone(T, { width = 390, height = 844, at = "/play", name = "Theo"
       if (on) for (const w of open) w.close();
       open.clear();
     };
-  }, ip);
-  await p.goto(T.site + at);
+  }, [ip, PORT]);
+  await p.goto(site + at);
   await p.waitForSelector("[data-door],[data-lobby],[data-play],[data-page]");
   if (name && (await p.locator("[data-name]").count())) await p.locator("[data-name]").first().fill(name);
   return (T.last = { p, espn: e, errors: o.errors, close: o.close, context: p.context() });
@@ -189,12 +204,14 @@ RUN.lock = async (T) => {
 // ---- a live game of ours ----
 
 const recorded = () => JSON.parse(fs.readFileSync(path.join(ROOT, "tests/fixtures/espn", fs.readdirSync(path.join(ROOT, "tests/fixtures/espn")).find((f) => /^nfl-\d+\.json$/.test(f) && ((x) => !!x.header.competitions[0].date && football.timeline(x).length > 120)(JSON.parse(fs.readFileSync(path.join(ROOT, "tests/fixtures/espn", f), "utf8"))))), "utf8"));
-/** A recorded game as if it were on now, `from` ms into it: every time in it moved to today. */
-function liveGame(from) {
-  const s = recorded();
+/** A recorded game as if it were on now, `from` ms into it: every time in it moved to today. `toHalf`: this long before the first half ends instead;
+ *  `half`: with a half-time this long, whatever the real one ran; `s`: a game of one's own; `teams`: what ESPN says of a team's players this season. */
+function liveGame(from, { toHalf = null, half = null, s = recorded(), teams = () => ({ results: [] }) } = {}) {
   const plays = football.timeline(s).filter((p) => !p.final);
-  const by = Date.now() - (Date.parse(plays[0].at) + from);
-  const moved = JSON.parse(JSON.stringify(s).replace(/"(\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?Z)"/g, (_, t) => `"${new Date(Date.parse(t) + by).toISOString()}"`));
+  const [end, kick] = [plays.find((p) => p.kind === "end-of-half" && p.period === 2), plays.find((p) => p.period > 2)].map((p) => Date.parse(p.at));
+  const by = Date.now() - (toHalf == null ? Date.parse(plays[0].at) + from : end - toHalf);
+  const less = half == null ? 0 : half - (kick - end);
+  const moved = JSON.parse(JSON.stringify(s).replace(/"(\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?Z)"/g, (_, t) => `"${new Date(Date.parse(t) + by + (Date.parse(t) >= kick ? less : 0)).toISOString()}"`));
   const event = String(moved.header.id ?? moved.header.competitions[0].id);
   const c = moved.header.competitions[0];
   const now = () => replay.asOf(moved, Date.now() - 8_000, { sport: football });
@@ -205,9 +222,9 @@ function liveGame(from) {
       const last = n[n.length - 1];
       return { season: { year: 2026 }, leagues: [{ calendar: [] }], events: [{ id: event, date: c.date, competitions: [{ status: { period: last?.period ?? 1, clock: 600, type: { name: "STATUS_IN_PROGRESS", state: "in", completed: false } }, broadcasts: [{ names: ["CBS"] }], situation: { lastPlay: { id: last?.id } }, competitors: c.competitors.map((x) => ({ homeAway: x.homeAway, score: String(last?.score[String(x.team.id)] ?? 0), team: { id: x.team.id, name: x.team.name ?? x.team.displayName.split(" ").pop(), color: x.team.color } })) }] }] };
     }
-    return { results: [] };
+    return teams(u);
   };
-  return { event, answer, plays: football.timeline(moved).filter((p) => !p.final), sides: c.competitors.map((x) => ({ id: String(x.team.id), home: x.homeAway === "home" })) };
+  return { event, answer, moved, plays: football.timeline(moved).filter((p) => !p.final), sides: c.competitors.map((x) => ({ id: String(x.team.id), home: x.homeAway === "home" })) };
 }
 
 RUN.door = async (T) => {
@@ -244,7 +261,7 @@ RUN.door = async (T) => {
   await g.close();
   // The day's allowance gone, however Cloudflare says so; then no signal.
   for (const [how, go] of [["1027's page", (r) => r.fulfill({ status: 429, contentType: "text/html", body: "<h1>error code: 1027</h1>" })], ["an error of the room's", (r) => r.fulfill({ status: 500, body: "" })], ["nothing at all", (r) => r.abort()]]) {
-    await p.context().route(/:8787/, go);
+    await p.context().route(ROOMS, go);
     await p.locator("[data-code-box]").fill("");
     await p.locator("[data-code-box]").fill(code);
     ok(await there(p, '[data-found="full-day"]'), `day-gone: ${how} is "Rooms are full for today"`);
@@ -258,7 +275,7 @@ RUN.door = async (T) => {
       await tap(p, "[data-back]");
       await there(p, "[data-door]");
     }
-    await p.context().unroute(/:8787/);
+    await p.context().unroute(ROOMS);
   }
   ok(s.errors.filter((e) => !/Failed to load|429|500|ERR_|1027/.test(e)).length === 0, "nothing thrown", s.errors.filter((e) => !/Failed to load|429|500|ERR_/.test(e)).join(" / "));
   await s.close();
@@ -471,12 +488,12 @@ RUN.seat = async (T) => {
   // No signal, and back.
   await s.context.setOffline(true);
   await p.evaluate(() => dispatchEvent(new Event("offline")));
-  await p.context().route(/:8787/, (r) => r.abort());
+  await p.context().route(ROOMS, (r) => r.abort());
   ok(await there(p, '[data-signal="signal"]'), "no signal says so");
   await shot(p, "no-signal");
   await wait(1_500);
   await s.context.setOffline(false);
-  await p.context().unroute(/:8787/);
+  await p.context().unroute(ROOMS);
   await p.evaluate(() => dispatchEvent(new Event("online")));
   await wait(2_500);
   ok((await p.locator('[data-way="in"]').count()) === 1 && (await p.locator('[data-signal="signal"]').count()) === 0, "and with it back, so are you");
@@ -725,18 +742,18 @@ RUN.sizes = async (T) => {
   }
 };
 
-/** The built page and this PC's rooms, for the checks here and for rooms-shots.js. */
-async function stage() {
+/** The built page and this PC's rooms, for the checks here and for rooms-shots.js. `more`: other pages that may use the rooms. */
+async function stage(more = []) {
   const dir = path.resolve(arg("dir", path.join(ROOT, ".play")));
   if (!/data-rooms="http:\/\/localhost/.test(fs.readFileSync(path.join(dir, "rooms.html"), "utf8").slice(0, 300))) throw new Error("build it for this PC first: node scripts/play/build.js --rooms=http://localhost:8787");
   const page = await serve({ port: 0, dir, rooms: true });
   const site = new URL(page.url).origin;
-  const r = await rooms({ port: PORT, sites: [site] });
+  const r = await rooms({ port: PORT, sites: [site, ...more], ...(arg("holds", "") && { vars: { HOLDS: arg("holds", "") } }) });
   const T = { r, dir, site, back: { event: "401873137", league: "football/nfl", mode: "back", starts: Date.parse("2026-12-20T21:05Z"), teams: [["Broncos", "fb4f14"], ["Raiders", "101010"]] } };
   T.back.event = JSON.parse(fs.readFileSync(path.join(ROOT, "src/play/kept-card.json"), "utf8")).event;
   return { T, r, page };
 }
-module.exports = { stage, phone, join, start, guest, liveGame, tap, there, text, wait, jiti };
+module.exports = { stage, phone, join, start, guest, liveGame, recorded, tap, there, text, wait, jiti };
 
 if (require.main === module) (async () => {
   const { T, r, page } = await stage();

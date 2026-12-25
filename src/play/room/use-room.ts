@@ -58,7 +58,7 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
   const [pool, setPool] = useState<Pool | null>(null);
   const ref = useRef<Together | null>(null);
   const again = useRef<(() => void) | null>(null);
-  const read = useRef<{ facts: Facts | null; averages: ProjectedPlayer[] }>({ facts: null, averages: [] });
+  const read = useRef<{ facts: Facts | null; averages: ProjectedPlayer[]; pool: Pool | null }>({ facts: null, averages: [], pool: null });
 
   // The line, and the clock everything's drawn by.
   useEffect(() => {
@@ -99,10 +99,10 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
   const [event, mode] = [on?.event ?? null, on?.mode ?? null];
   const started = link.s.meta?.started ?? null;
   const begin = useCallback(() => {
-    const { facts, averages: a } = read.current;
+    const { facts, averages: a, pool } = read.current;
     if (ref.current || !facts || !mode) return;
     const k = readRoom(code);
-    const g = new Together({ facts, averages: a, link, mine: k.mine, mode, now: Date.now() });
+    const g = new Together({ facts, averages: a, pool, link, mine: k.mine, mode, now: Date.now() });
     g.kept = () => writeRoom(code, { mine: g.mine });
     g.tapped = () => setNow(Date.now());
     if (document.visibilityState !== "visible") g.hide(Date.now());
@@ -115,12 +115,16 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
     if (!event || !mode) return;
     let live = true;
     let poller: LiveGame | null = null;
-    // Either page not here, and there's nobody from one side to ask about: asked for again, for as long as there's a lobby to play it in.
+    // Either page not here, and there's nobody from one side to ask about: asked for again, for the lobby's sake and half-time's.
     const trivia = (sides: Side[], year: number | null, tries = 0): void =>
       void teamPages(sides, year).then((p) => {
         if (!live) return;
-        if (p.every((x) => x)) setPool(((x) => (x.length ? x : null))(poolOf(p)));
-        else if (tries < 6) window.setTimeout(() => live && trivia(sides, year, tries + 1), 15_000);
+        if (p.every((x) => x)) {
+          const x = poolOf(p);
+          read.current.pool = x.length ? x : null;
+          if (ref.current) ref.current.pool = read.current.pool;
+          setPool(read.current.pool);
+        } else if (tries < 6) window.setTimeout(() => live && trivia(sides, year, tries + 1), 15_000);
       });
     const learn = (sides: Side[], year: number | null, less: Facts | null) =>
       averages(sides, year, less && linesOf(less)).then(({ players, whole }) => {
@@ -135,7 +139,7 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
       if (mode === "back") {
         if (event === KEPT) {
           const k = await kept();
-          read.current = { facts: k.facts, averages: k.averages };
+          read.current = { ...read.current, facts: k.facts, averages: k.averages };
           trivia(k.facts.sides, seasonOfDay(k.facts.starts));
         } else {
           const s = await summary(event);

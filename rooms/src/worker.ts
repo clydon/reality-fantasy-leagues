@@ -30,7 +30,7 @@ interface Env {
 const GATHER_MS = 400;
 const DAY = 86_400_000;
 const LETTERS_REST = 90 * DAY;
-const PARTS = ["meta", "people", "calls", "lines", "on", "asks", "barred", "refused", "named", "vote", "voted", "votedAt", "undo", "quiz", "n"] as const;
+const PARTS = ["meta", "people", "calls", "lines", "on", "asks", "barred", "refused", "named", "vote", "voted", "votedAt", "undo", "quiz", "half", "n"] as const;
 
 /** One connection, as something that can be matched and not read back: an IPv6 address by its home's half of it. */
 async function mark(ip: string, salt: string): Promise<string> {

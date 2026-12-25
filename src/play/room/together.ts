@@ -5,15 +5,20 @@
 // Everything waits for your television. How far behind it is, is yours to say (`behind`, seconds), and then nothing reaches this screen before
 // its time on it: a play, so what a play settled, the points, the table and who's in front; and whatever a person did, said or is called
 // (`shown`), unless they were as far behind themselves. A question comes with the break it's asked at, and you've as long to answer as anybody.
-import { ASK_MS, BEHIND_MAX, LATE_MS, type Call, type Line, type Who } from "../../../rooms/src/protocol";
+// Half-time is the one stretch of a game with nothing to give away: once it's half-time on your television too, trivia and what's said come to
+// everybody at once (half.ts).
+import { ASK_MS, BEHIND_MAX, HALF, LATE_MS, type Call, type Line, type Who } from "../../../rooms/src/protocol";
 import { opened, promptNow, promptsOf, SAME_BREAK_MS, type CallPrompt } from "../../lib/sports/call-prompt";
 import { ledgerOf, TAP, type NightRow, type PointAnswer, type PointCall } from "../../lib/sports/call-points";
 import type { ProjectedPlayer } from "../../lib/sports/projections";
 import type { Play } from "../../lib/sports/sport";
 import { Alone, AWAY_MS, fresh, placed, standings, YOU, type Asked, type Up } from "../alone";
+import { linesOf } from "../espn";
 import { inputOf, type Facts } from "../facts";
+import { calledIn, Half, halfOf, still, type HalfNow, type HalfTime } from "./half";
 import type { RoomLink } from "./link";
 import { BEAT_MS, bodyOf, checked, clean, costsOf, firstOf, promptOf, questionsOf, reachedAt, RESULT_MS, timeOf } from "./questions";
+import { dealt, type Pool } from "./trivia";
 
 /** Everyone's answers are up this long, once it's shut. */
 const CLOSED_MS = 3_200;
@@ -35,6 +40,8 @@ export interface Mine {
   /** Told what came of them. */
   told: string[];
   behind: number;
+  /** What you've tapped of the trivia question that's up. */
+  tap?: { k: number; a: 0 | 1 };
 }
 
 export class Together extends Alone {
@@ -48,6 +55,7 @@ export class Together extends Alone {
   private reached = 1;
   private readonly seenAt = new Map<string, number>();
   private named = new Map<string, number>();
+  private noneTill = 0;
   private saying: ReturnType<typeof setTimeout> | null = null;
   private theirs = "";
   /** The room's time as you came in: what was over by then is no news. */
@@ -60,13 +68,14 @@ export class Together extends Alone {
   upAt = (id: string) => this.ups.get(id) ?? 0;
   toldAt = (id: string) => this.told.get(id) ?? 0;
   /** When a line reached this screen. */
-  lineAt = (l: Line) => (l.who === this.link.s.me ? l.t : l.t + Math.max(0, this.behind - (l.b ?? 0)) * 1_000);
+  lineAt = (l: Line) => (l.who === this.link.s.me ? l.t : this.quiet(l.t, l.b) ? Math.max(l.t, this.upAt(this.halfAll!.id)) : l.t + Math.max(0, this.behind - (l.b ?? 0)) * 1_000);
   /** Put away by you before it shut. */
   private passed = new Set<string>();
   kept: (() => void) | null = null;
 
-  constructor(o: { facts: Facts; averages?: ProjectedPlayer[]; link: RoomLink; mine: Mine; mode: "live" | "back"; now: number }) {
+  constructor(o: { facts: Facts; averages?: ProjectedPlayer[]; pool?: Pool | null; link: RoomLink; mine: Mine; mode: "live" | "back"; now: number }) {
     super({ facts: o.facts, averages: o.averages, saved: fresh(o.facts.event, o.mode, o.now), now: o.now });
+    this.pool = o.pool ?? null;
     this.link = o.link;
     this.mine = o.mine;
     for (const p of o.facts.plays) this.seenAt.set(p.id, Math.min(o.now, timeOf(p) + FEED_MS || o.now));
@@ -93,12 +102,28 @@ export class Together extends Alone {
   shown(t: number, now: number, theirs = 0): boolean {
     return this.at(now) >= t + Math.max(0, this.behind - theirs) * 1_000;
   }
+  /** Half-time by every play there is, and by those this television's got to: kept for as long as the plays are the same. */
+  private halves: { n: string; all: HalfTime | null; here: HalfTime | null } | null = null;
+  private halfTime(): { all: HalfTime | null; here: HalfTime | null } {
+    const [all, here] = [this.facts.plays, this.plays];
+    const n = `${all.length}:${here.length}:${all[all.length - 1]?.id}`;
+    if (this.halves?.n !== n) this.halves = { n, all: halfOf(all), here: halfOf(here) };
+    return this.halves!;
+  }
+  private get halfAll() {
+    return this.halfTime().all;
+  }
+  /** Said by somebody who's nearer the game than you are, with their television at half-time: "What a kick" isn't yours to read till your own has got
+   *  there. From then on it's yours at once: nothing's happening that it could give away. */
+  private quiet = (t: number, theirs = 0) => theirs < this.behind && still(this.halfAll, t - theirs * 1_000);
+  /** Whether what a person said or did has reached this screen. */
+  private heard = (t: number, now: number, theirs = 0) => (this.quiet(t, theirs) ? !!this.halfTime().here : this.shown(t, now, theirs));
   people(now: number): Who[] {
-    return this.link.s.who.filter((w) => w.id === this.link.s.me || this.shown(w.came, now, w.behind));
+    return this.link.s.who.filter((w) => w.id === this.link.s.me || this.heard(w.came, now, w.behind));
   }
   lines(now: number): Line[] {
     const out = new Set(this.link.s.who.filter((w) => w.out).map((w) => w.id));
-    return this.link.s.lines.filter((l) => !out.has(l.who) && (l.who === this.link.s.me || this.shown(l.t, now, l.b)));
+    return this.link.s.lines.filter((l) => !out.has(l.who) && (l.who === this.link.s.me || this.heard(l.t, now, l.b)));
   }
   others(now: number) {
     return this.people(now).filter((w) => w.id !== this.link.s.me).map((w) => ({ id: w.id, name: w.name }));
@@ -268,9 +293,11 @@ export class Together extends Alone {
     let q: CallPrompt | null = newest ? promptNow(input, live, opened(this.facts.plays, newest.make.part) ? null : newest) : null;
     let first = false;
     // Started between breaks: the host's phone asks the best there is, never five minutes of nothing.
-    if (!q && !calls.length && this.link.host && this.at(now) - start > 1_200 && last.period <= 4 && this.averages.length) {
+    if (!q && !calls.length && this.link.host && this.at(now) - start > 1_200 && last.period <= 4 && this.averages.length && now >= this.noneTill) {
       q = firstOf(this.facts, this.averages, this.facts.plays, live);
       first = !!q;
+      // Nothing near even just now: looked for again in a moment, not ten times a second.
+      if (!q) this.noneTill = now + 2_000;
     }
     if (!q || calls.some((c) => c.id === q!.id || Math.abs(c.body.at - q!.at) < SAME_BREAK_MS)) return;
     const since = this.named.get(q.id);
@@ -287,13 +314,77 @@ export class Together extends Alone {
     return this.asks.all;
   }
 
+  // ---- trivia at half-time ----
+
+  /** This season's numbers for tonight's players, which it's made of (trivia.ts). */
+  pool: Pool | null = null;
+  private readonly half = new Half();
+  private halfWas = "";
+  private halfSaid: { sig: string; due: number } | null = null;
+  private deals: { sig: string; ids: string[] } | null = null;
+  /** Trivia as it stands here, and whose the crown is. */
+  trivia(now: number): HalfNow {
+    const { quiz, meta } = this.link.s;
+    const { all, here } = this.halfTime();
+    const on = this.mode === "live" && !!meta?.quiz && !this.stopped && !this.dark;
+    return this.half.now({ quiz, pool: this.pool, h: here && { ...here, to: all!.to }, out: this.link.s.who.filter((w) => w.out).map((w) => w.id), at: this.at(now), on, more: on && here && !here.kick && quiz?.rounds?.at(-1)?.over ? Math.min(HALF.round, this.deal().length) : 0, kickedAt: here?.kick ? this.upAt(here.kick) : 0, tap: this.mine.tap ?? null });
+  }
+  /** A round of it, and a few over: about whoever's been in the game so far, nothing that's been asked tonight, and never the two a question with points
+   *  on it was between: one of them costs something and the other doesn't. (The half's own comes up after this: room.ts callRound.) The same on every phone. */
+  private deal(): string[] {
+    const { quiz, meta } = this.link.s;
+    if (!this.pool || !meta) return [];
+    const sig = `${quiz?.k}:${quiz?.rounds?.length ?? 0}:${this.facts.plays.length}`;
+    if (this.deals?.sig !== sig) {
+      const ids = dealt(this.pool, `${meta.code}:${quiz?.rounds?.length ?? 0}`, HALF.round + HALF.spare, { not: quiz?.ids.slice(0, quiz.k + 1), told: quiz?.ids.slice(quiz.rounds?.[0]?.k ?? Infinity, quiz.k + 1), today: linesOf(this.facts), apart: this.link.s.calls.map((c) => (c.body?.people as string[] | undefined) ?? []) });
+      this.deals = { sig, ids: ids.length < HALF.least ? [] : ids };
+    }
+    return this.deals.ids;
+  }
+  /** It's half-time: said to the room as this phone's plays come, television or no television, with what it would ask. The room waits for a second one to
+   *  say so, and for whoever's furthest behind. */
+  private sayHalf(now: number) {
+    const [h, q] = [this.halfAll, this.link.s.quiz];
+    if (this.mode !== "live" || !h || h.kick || !this.pool || this.over || this.link.way !== "in" || !this.link.s.meta?.quiz || q?.rounds?.some((r) => calledIn(h, r))) return;
+    const sig = `${h.id}:${q?.rounds?.length ?? 0}`;
+    if (this.halfSaid?.sig !== sig) this.halfSaid = { sig, due: now + this.turn };
+    if (now < this.halfSaid.due) return;
+    this.halfSaid.due = Infinity;
+    this.askRound();
+  }
+  private askRound() {
+    const ids = this.deal();
+    if (ids.length) this.link.send({ k: "half", n: this.link.s.quiz?.rounds?.length ?? 0, ids });
+  }
+  /** Another round, if somebody else would. */
+  another() {
+    this.askRound();
+    this.tapped?.();
+  }
+  /** One of the two. It can be changed till it's shut. */
+  pick(k: number, a: 0 | 1) {
+    if (this.dark) return;
+    this.mine.tap = { k, a };
+    this.link.send({ k: "t", n: k, a });
+    this.kept?.();
+    this.touch();
+    this.tapped?.();
+  }
+  /** The screen's drawn again as any of it changes, not at the next second. */
+  private halftime(now: number) {
+    this.sayHalf(now);
+    const { on, card, row, line, crowns } = this.trivia(now);
+    const sig = `${on}:${card?.key}:${card?.phase}:${!!row}:${line?.key}:${crowns.join()}`;
+    if (sig !== this.halfWas) (this.halfWas = sig), this.touch();
+  }
+
   // ---- the order of things ----
 
   tick(now: number): boolean {
     if (this.finished) return false;
     const was = this.version;
     this.sync(now);
-    if (this.hiddenAt == null) this.step(now);
+    if (this.hiddenAt == null) this.step(now), this.halftime(now);
     this.saved.seenAt = now;
     return this.version !== was;
   }
@@ -486,6 +577,10 @@ export class Together extends Alone {
     if (on === this.lined) return;
     this.lined = on;
     if (!on) return void (this.gone ??= this.link.heard);
+    // Trivia's only what's up now: a tap the signal went under is made again, and that it's half-time is said again.
+    this.halfSaid = null;
+    const [z, tap, me] = [this.link.s.quiz, this.mine.tap, this.link.s.me!];
+    if (z && tap && tap.k === z.k && z.shut == null && !z.in.includes(me)) this.link.send({ k: "t", n: tap.k, a: tap.a });
     const now = this.link.time();
     for (const c of this.link.s.calls) {
       const x = this.mine.answers[c.id];
