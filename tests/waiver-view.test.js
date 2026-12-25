@@ -65,6 +65,18 @@ test("behind on results: reveal it first, and nothing in the week says who left"
   assert.ok(w.team.every((f) => f.out === null), "A1 still in, as far as ann has seen");
 });
 
+test("whoever runs it is told a team's short while the game's on, and never once it's over, however far behind they are", () => {
+  const { waiverJob } = jiti("../src/lib/server/backstage.ts");
+  const s = league({ settings: { waiverWindows: { schedule: "manual", swaps: 0 } } });
+  assert.equal(waiverJob(s, 3)?.waivers.kind, "short");
+  assert.equal(waiverJob(s, 3).waivers.short, 3, "B3, C3 and A1 are out");
+  assert.equal(waiverJob(s, 2).waivers.short, 2, "and as far as they've watched, two");
+  for (const [i, id] of ["a2", "a3", "b1", "b2", "c1", "c2", "f1", "f2", "f3"].entries()) S.addElimination(s, `ep${i + 4}`, id, "Voted Out");
+  S.addElimination(s, "ep13", "f4", S.formatOf ? S.formatOf(s).winnerExitMethod : "Sole Survivor");
+  assert.ok(S.gameOver(s), "it's over");
+  for (const seen of [13, 7, 3, null]) assert.equal(waiverJob(s, seen), null, `seen to ${seen}`);
+});
+
 // Round e3m (docs/design-round/e3m-spec.md): midseason moves you can't miss.
 test("behind: the week's time is everyone's, and what's owed is said only as far as your own mark shows it", () => {
   const s = league();

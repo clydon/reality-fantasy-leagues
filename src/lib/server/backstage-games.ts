@@ -167,7 +167,7 @@ export interface WaiverAdminGame {
   } | null;
   /** The week's episode you haven't revealed: its run's moves stay hidden from you. */
   revealFirst: number | null;
-  /** BACKLOG 71: the game's over as far as you've seen (crowned, or its span's last episode in): no window to open. */
+  /** BACKLOG 71: the game's over (crowned, or its span's last episode in), as the page's other lines have it: no window to open, for somebody behind too. */
   over: boolean;
   claims: { playerId: string; userId: string | null; name: string; in: boolean; you: boolean }[];
   /** Who still has somebody to replace in the open week, as far as you've watched: how many, of how many who had to, who left where it's the same one
@@ -261,7 +261,7 @@ function waiverAdmin(l: Loaded, me: string, mark: number | null, users: Map<stri
           }
         : null,
     revealFirst: hidden ? current!.episode : null,
-    over: StateLogic.gameOver(view),
+    over: StateLogic.gameOver(s),
     owing: owe.length ? { out: left.length, of: owe.length, who: lost.length === 1 ? calledOf(faces.get(lost[0]) ?? all.castaways.find((x) => x.id === lost[0])) || null : null, you: left.some((x) => users.get(x.id) === me) } : null,
     claims: current
       ? W.rotation(s).map((id) => ({ playerId: id, userId: users.get(id) ?? null, name: nameOf(id), in: current.claimsIn.includes(id), you: users.get(id) === me }))
