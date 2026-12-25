@@ -2,10 +2,11 @@
 // Dev-only: Who's won (docs/design-round/whos-won.md) on made-up couches, on the engine's own games and the app's own routes (in-process.js: no server). It
 // stands on look-couch-world.js's couch (two seasons over, one going; Riley ahead; Sam two episodes behind; Casey plays nothing), and changes it a case at a
 // time: two level at the top, somebody who leaves by the app's own way out, a computer player that wins, one-episode games, a game put away halfway with
-// somebody behind it, one at its own pace that waits on somebody, three people, thirteen, and nothing finished. After each, as each person: the couch's read
-// against every game's own page (whos-won-proof.js), and what that case is for.
+// somebody behind it, one at its own pace that waits on somebody, three people, thirteen, and nothing finished; and, on sport-live-fixture.js's couch, a
+// sport's final that one of them is holding. After each, as each person: the couch's read against every game's own page (whos-won-proof.js), and what that
+// case is for.
 //
-//   node scripts/dev-test/check-whos-won.js [--only=base,tie,left,bot,week,away,pace,behind,three,many,none] [--keep]
+//   node scripts/dev-test/check-whos-won.js [--only=base,tie,left,bot,week,away,pace,behind,three,many,none,held] [--keep]
 //
 // A local database and zt rows only; it takes the couch down again (--keep leaves the last case up). One world at a time on the zt_nd couch.
 // Prints PASS/FAIL; exit 1 on a failure.
@@ -14,6 +15,9 @@ const { Pool } = require("pg");
 const { app } = require("./in-process");
 const { prover } = require("./whos-won-proof");
 const world = require("./look-couch-world");
+const Ways = require("./game-ways");
+const live = require("./sport-live-fixture");
+const fixture = require("./new-fixture");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-whos-won runs against a local database only");
@@ -33,12 +37,14 @@ const check = (ok, what, detail = "") => {
   const W = a.load("src/lib/game/whos-won-words.ts");
   const stateOf = async (id) => (await q("SELECT state FROM leagues WHERE id = $1", [id]))[0].state;
   const keep = (id, state) => q("UPDATE leagues SET state = $2, updated_at = now() WHERE id = $1", [id, JSON.stringify(state)]);
-  const as = async (username) => {
+  /** `more`: headers with every ask (a stand-in ESPN's). `call`: as browser.js's api answers. */
+  const as = async (username, more = {}) => {
     const it = await world.sessionOf(pool, username);
-    const cookie = `${it.name}=${it.value}`;
+    const headers = { cookie: `${it.name}=${it.value}`, ...more };
     return {
-      get: async (p) => ((r) => (r.status === 200 ? r.json : Promise.reject(new Error(`${r.status} ${p} ${r.text.slice(0, 200)}`))))(await a.ask("GET", p, undefined, { cookie })),
-      post: (p, body) => a.ask("POST", p, body, { cookie }),
+      get: async (p) => ((r) => (r.status === 200 ? r.json : Promise.reject(new Error(`${r.status} ${p} ${r.text.slice(0, 200)}`))))(await a.ask("GET", p, undefined, headers)),
+      post: (p, body) => a.ask("POST", p, body, headers),
+      call: async (method, p, body) => ((r) => ({ status: r.status, body: r.json }))(await a.ask(method, p, body, headers)),
     };
   };
   /** Everybody's look at the couch against the games' own pages; what each of `who` has. */
@@ -46,7 +52,7 @@ const check = (ok, what, detail = "") => {
     const p = prover({ load: a.load, q, couch: w.couchId });
     const { people } = await p.ready();
     const told = {};
-    for (const [who, id] of Object.entries(w.users)) if (people.includes(id)) told[who] = await p.prove((await as(`zt_nd_${who}`)).get, id);
+    for (const [who, id] of Object.entries(w.users)) if (people.includes(id)) told[who] = await p.prove((await as(`zt_nd_${who}`, w.headers)).get, id);
     check(!p.differs(), `${name}: every game says who came where, whether it's over and who won it as its own page does, for ${Object.keys(told).length} people`, `${p.differs()} of ${p.looked()}`);
     const said = (who) => ((x) => ({ w: x.hub.won, me: W.meIn(x.hub.won, w.users[who]), s: winsIn(x.hub.won) }))(told[who]);
     const wins = (who) => Object.fromEntries(said(who).s.rows.map((r) => [r.name.toLowerCase(), r.won]));
@@ -159,13 +165,53 @@ const check = (ok, what, detail = "") => {
       const words = ((x) => W.onWords(x.w, x.w.on, x.me))(t.said("alex"));
       check(t.head("alex").head === "Nobody’s won one yet" && t.said("alex").w.on.length > 0 && /^After Episode 5, .*ahead/.test(words), "nobody's won one, and who's ahead", JSON.stringify([t.head("alex"), words]));
     },
+    // A pick on one football game, over an hour ago and its final kept. Alex and Riley see scores as they come; Sam holds them, and hasn't asked for this one's.
+    async held() {
+      let g = null;
+      const must = (r, what) => (r.status === 200 ? r : Promise.reject(new Error(`${what}: ${r.status} ${JSON.stringify(r.body).slice(0, 200)}`)));
+      try {
+        g = await live.up(pool, {
+          signedIn: ({ user, headers }) => as(user, headers),
+          over: 60,
+          before: async (x) => {
+            const [{ join_code: code }] = await q("SELECT join_code FROM leagues WHERE id = $1", [x.leagueId]);
+            const url = `/api/seasons/${x.seasonId}/answers?league=${x.leagueId}`;
+            for (const [who, side] of [["alex", x.home.id], ["riley", x.away.id], ["sam", x.home.id]]) {
+              const me = await as(fixture.username(who), x.headers);
+              if (who !== "alex") await must(await Ways.join(me, { code }), `${who} joins`);
+              const ask = (await must(await me.call("GET", url), `${who}'s question`)).body.questions[0];
+              await must(await me.call("POST", url, { answers: { [ask.id]: side } }), `${who}'s pick`);
+            }
+          },
+        });
+        for (const [who, hold] of [["alex", false], ["riley", false], ["sam", true]]) await must(await (await as(fixture.username(who), g.headers)).call("PUT", "/api/me/profile", { hideSportsScores: hold }), `${who}'s scores`);
+        const providers = a.load("src/lib/server/sports/index.ts").sportsProviders({ base: g.espn.url });
+        const day = new Date(g.espn.events.find((e) => e.id === g.event).at).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+        await a.load("src/lib/server/sports/matchup.ts").storeEvents(providers[0].id, g.league, (await providers[0].eventsOn(g.league, day)).filter((e) => e.id === g.event));
+        await a.load("src/lib/server/sports/finals.ts").saveFinals({ providers, only: [{ provider: providers[0].id, league: g.league, event: g.event }] });
+        const [final] = await q("SELECT final FROM sports_events WHERE league = $1 AND event_id = $2", [g.league, g.event]);
+        if (!final?.final) throw new Error("the game's final wasn't kept");
+        const users = {};
+        for (const who of ["alex", "riley", "sam"]) users[who] = (await q('SELECT id FROM "user" WHERE username = $1', [fixture.username(who)]))[0].id;
+        const w = { couchId: g.couchId, users, headers: g.headers };
+        const row = (t, who) => t.said(who).w.runs.flatMap((r) => r.games).find((x) => x.id === g.leagueId);
+        const t = await all(w, "a sport's final somebody's holding");
+        check((row(t, "alex")?.who.length ?? 0) > 0 && JSON.stringify(row(t, "riley")?.who.length) === JSON.stringify(row(t, "alex")?.who.length), "for Alex and Riley it's over, and somebody won it", JSON.stringify([row(t, "alex"), row(t, "riley")]));
+        check(!JSON.stringify(t.said("sam").w).includes(g.leagueId), "and nothing Sam's sent has it: not who won, not that it's over", JSON.stringify(t.said("sam").w).slice(0, 300));
+        await must(await (await as(fixture.username("sam"), g.headers)).call("POST", "/api/sports/shown", { league: g.league, event: g.event }), "sam's Show the score");
+        const after = await all(w, "then Sam asks for the score");
+        check((row(after, "sam")?.who.length ?? 0) > 0, "and it's over for Sam too", JSON.stringify(row(after, "sam")));
+      } finally {
+        await live.down(pool, g);
+      }
+    },
   };
   const PEOPLE = { three: 3, many: 12 };
   try {
     for (const [k, run] of Object.entries(CASES)) {
       if (only.length && !only.includes(k)) continue;
-      const w = await world.up(pool, { people: PEOPLE[k] ?? 5 });
-      await run(w);
+      // (`held` brings its own couch up, and takes it down.)
+      await run(k === "held" ? null : await world.up(pool, { people: PEOPLE[k] ?? 5 }));
     }
   } catch (e) {
     console.error(e);
