@@ -633,7 +633,7 @@ function OutlookLine({ look, listed, games, people }: { look: Outlook; listed: M
  * the colours blending under the bug), then the couch band: who picked which side, you first and ringed. Before its lock (and only
  * then) a field is your pick; the bug and the band open the game. From its lock, or for someone not playing, the whole row opens it.
  */
-export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, chance, onPick, onOpen, recordsHeld, bare = false, todo = false, nobody = false }: { /** Teams whose record waits for you, or null while that isn't known; none given: nobody's does. */ recordsHeld?: ReadonlySet<string> | null; g: QGame; w: WeekGame | null; pick: string | null; pickers: Map<string, Picker[]>; canPick: boolean; started: boolean; held: boolean; result: SlateGame["result"]; chance: [number, number] | null; onPick: (side: string) => void; onOpen: () => void; bare?: boolean; /** Yours is still to make (and nobody else's shows till it is). */ todo?: boolean; /** There's no couch here for anybody's picks to be of: nothing's said of them. */ nobody?: boolean }) {
+export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, chance, onPick, onOpen, recordsHeld, bare = false, todo = false, nobody = false }: { /** Teams whose record waits for you, or null while that isn't known; none given: nobody's does. */ recordsHeld?: ReadonlySet<string> | null; g: QGame; w: WeekGame | null; pick: string | null; /** Who picked each side, or null while it isn't known yet. */ pickers: Map<string, Picker[]> | null; canPick: boolean; started: boolean; held: boolean; result: SlateGame["result"]; chance: [number, number] | null; onPick: (side: string) => void; onOpen: () => void; bare?: boolean; /** Yours is still to make (and nobody else's shows till it is). */ todo?: boolean; /** There's no couch here for anybody's picks to be of: nothing's said of them. */ nobody?: boolean }) {
   const [awayQ, homeQ] = g.sides;
   const sideOfW = (id: string) => w?.sides.find((s) => s.id === id) ?? null;
   const league = g.league ?? w?.league ?? "";
@@ -741,11 +741,11 @@ export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, 
       )}
     </span>
   );
-  const awayP = pickers.get(awayQ.id) ?? [];
-  const homeP = pickers.get(homeQ.id) ?? [];
+  const awayP = pickers?.get(awayQ.id) ?? [];
+  const homeP = pickers?.get(homeQ.id) ?? [];
   const band = !nobody && !(bare && final && !awayP.length && !homeP.length) && (
     <span className="dark grid h-11 grid-cols-[1fr_64px_1fr] items-center bg-black/50 pl-3 pr-2 text-[12.5px] font-semibold text-white/90">
-      {awayP.length || homeP.length ? face(awayP, "away") : todo && !started && !g.called ? <span className="whitespace-nowrap font-bold text-chyron-line">Pick who wins</span> : <span className="whitespace-nowrap text-muted-foreground">{started || g.called ? "Nobody picked" : "No picks yet"}</span>}
+      {awayP.length || homeP.length ? face(awayP, "away") : !pickers ? <span aria-hidden /> : todo && !started && !g.called ? <span className="whitespace-nowrap font-bold text-chyron-line">Pick who wins</span> : <span className="whitespace-nowrap text-muted-foreground">{started || g.called ? "Nobody picked" : "No picks yet"}</span>}
       <span aria-hidden />
       <span className="flex min-w-0 items-center justify-end gap-1">
         {face(homeP, "home")}
