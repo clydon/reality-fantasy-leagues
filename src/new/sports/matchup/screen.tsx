@@ -17,7 +17,7 @@ import { MatchupHero, pickPlan } from "./hero";
 import { LastPlay, MatchupStats } from "./insight";
 import { useMatchupModel } from "./model";
 import { HelpMeChoose } from "../matchup-panel";
-import { QuietRow, ShowAsk, WatchPlate } from "./ways";
+import { QuietRow, ShowAsk, usePlaysAnd, WatchPlate } from "./ways";
 import { scoreSaid, startWord } from "@/lib/sports/make-game";
 
 // One sports game, its matchup screen (docs/design-round/matchup-spec.md; first view: matchup-first-view.md; the general redesign's
@@ -50,6 +50,7 @@ export function MatchupScreen({ league, event }: { league: string; event: string
   const qc = useQueryClient();
   const openLive = useOpenSportLive();
   const setWatching = useSetWatching(m.couchId, league);
+  const playsAnd = usePlaysAnd();
   const hide = useHideSports(league);
   const [records, setRecords] = useState(false);
   const [upFront, setUpFront] = useState<boolean | null>(null);
@@ -137,8 +138,8 @@ export function MatchupScreen({ league, event }: { league: string; event: string
             <div className="mt-8 border-t border-border">
               {/* Before the start it's in More picks' fold (More ways to play), when that draws. */}
               {!(m.moment === "pre" && m.couchId && m.asks.length) && <StartRow league={league} leagueName={m.leagueName} event={event} moment={m.moment} />}
-              {m.moment === "pre" && <QuietRow data="watch-pre" title="Watch along" line={`The plays and the couch's chat, from ${startWord(league)}`} onClick={watch} />}
-              {m.moment === "final" && !m.held && <QuietRow data="watch-final" title="Every play" line="The plays and the couch's chat" onClick={watch} />}
+              {m.moment === "pre" && <QuietRow data="watch-pre" title="Watch along" line={`${playsAnd}, from ${startWord(league)}`} onClick={watch} />}
+              {m.moment === "final" && !m.held && <QuietRow data="watch-final" title="Every play" line={playsAnd} onClick={watch} />}
             </div>
           )}
         </>
