@@ -252,7 +252,7 @@ export const DOOR = [
   ["ask", "Ask me first", "You say yes to each one"],
   ["no", "Can’t join", "Anyone who’s been here can still come back"],
 ] as const;
-export function Rules({ door, onDoor, type, onType }: { door: "yes" | "ask" | "no"; onDoor: (v: "yes" | "ask" | "no") => void; type: boolean; onType: (v: boolean) => void }) {
+export function Rules({ door, onDoor, type, onType, children }: { door: "yes" | "ask" | "no"; onDoor: (v: "yes" | "ask" | "no") => void; type: boolean; onType: (v: boolean) => void; children?: ReactNode }) {
   return (
     <div className="divide-y divide-border rounded-[4px] bg-background">
       <div className="px-3 pb-2.5 pt-2.5">
@@ -269,9 +269,12 @@ export function Rules({ door, onDoor, type, onType }: { door: "yes" | "ask" | "n
         <p className="mt-2 text-body-small text-muted-foreground">{DOOR.find((x) => x[0] === door)![2]}</p>
       </div>
       <Switch id="type" name="New people can type" note={type ? "Everyone can" : "Only whoever was here already"} on={type} onChange={onType} />
+      {children}
     </div>
   );
 }
+/** One switch for the lobby's and half-time's, wherever the host has it. A game played back has no half-time. */
+export const TriviaSwitch = ({ on, live, onChange }: { on: boolean; live: boolean; onChange: (v: boolean) => void }) => <Switch id="quiz" name="Trivia" note={!on ? "Off for everyone" : live ? "While you wait, and at halftime. No points" : "While you wait. It stops when you start"} on={on} onChange={onChange} />;
 export function Switch({ id, name, on, onChange, note }: { id: string; name: string; on: boolean; onChange: (v: boolean) => void; note: ReactNode }) {
   return (
     <button type="button" role="switch" aria-checked={on} data-switch={id} onClick={() => onChange(!on)} className="nd-press flex min-h-[60px] w-full items-center gap-3 px-3 py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground">

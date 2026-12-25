@@ -32,6 +32,11 @@ export const TALL = 5;
 
 /** The lobby's trivia: a question's time, everyone's run to their answers, and how long the answer's up. */
 export const QUIZ = { ask: 12_000, settle: 350, over: 4_300, first: 3_500, most: 40 };
+/** Trivia at half-time, on the game's own card (docs/design-round/halftime-trivia.md): how many in a round, how many more a phone names in case some can't
+ *  be asked, and the fewest there's a round of; how long one can be answered, everyone's answers, which it was, and then nothing but the talk, with never
+ *  two inside `every`; the card that starts a round, and the one its crown's handed over on. The room holds a round back: `wait` from when enough phones
+ *  have said it's half-time, for the half's own question to have come up, and `after` that one's shut on everybody's. */
+export const HALF = { round: 10, spare: 4, least: 3, ask: 15_000, closed: 1_800, told: 4_700, gap: 6_000, every: 20_000, title: 6_000, crown: 7_000, wait: 12_000, after: 8_000 };
 /** Trivia's run to the two answers: over in this long whoever took how long over it, a hop across, and the stage to themselves for whoever's last. */
 const RUN = { most: 3_500, hop: 460, alone: 520, first: 600 };
 /** When each sets off (ms after it's up), from how long they took to tap, soonest first. As far apart as they really were: at full speed where the
@@ -160,8 +165,15 @@ export interface Meta {
   /** Played back: the plays run from `from`, and reach the next question (or the end) at `next`; `skip`: hurried on from then. */
   run?: { from: number; next: number | null; k: number; of: number; skip?: number; list: { body: Body; after: number; quick: number }[] };
 }
+/** A round at half-time: from which question, how many of them, when it was called, and when it's over (known as the last of them shuts). */
+export interface Round {
+  k: number;
+  of: number;
+  t: number;
+  over?: number;
+}
 export interface Quiz {
-  /** Which they are, by what each is about: the phones write them out. Given once. */
+  /** Which they are, by what each is about: the phones write them out. Given once, and again as a round's called at half-time. */
   ids: string[];
   /** The one that's up, or was. */
   k: number;
@@ -175,6 +187,11 @@ export interface Quiz {
   said: Record<number, [who: string, a: 0 | 1, ms: number][]>;
   /** Nobody's tapped for three of them: it waits to be asked for. */
   rest?: boolean;
+  rounds?: Round[];
+  /** When each of theirs opened: which of them count is each phone's to say, by its own plays (src/play/room/half.ts). */
+  at?: Record<number, number>;
+  /** Who'd have another round, and how many it takes. */
+  want?: { who: string[]; needs: number } | null;
 }
 export interface Asker {
   id: string;
@@ -200,6 +217,9 @@ export type In =
   | { k: "quiz"; ids: string[] }
   | { k: "t"; n: number; a: 0 | 1 }
   | { k: "more" }
+  /** This phone's own plays have got to half-time, or somebody's tapped Another round: what it would ask. `n`: how many rounds there've been, so that
+   *  what's said about one isn't taken for the next. */
+  | { k: "half"; n: number; ids: string[] }
   | { k: "out"; who: string[] }
   | { k: "undo" }
   | { k: "hush"; who: string; on: boolean }

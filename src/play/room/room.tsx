@@ -15,6 +15,7 @@ import { AskingContext, Bar, Fields, Fit, ordinal, Sheet } from "../parts";
 import { CrownContext, FacesContext, MeContext, Pet } from "../pet";
 import { About, Btn, Code, CodeSheet, Note, Over, Say } from "./kit";
 import { gameLine, Lobby, WHY_TV } from "./lobby";
+import { HalfRowLine, HalfTile, roomFor } from "./half-card";
 import { BehindSheet, Column, Goodnight, HostBar, NightSheet, type Tab } from "./night";
 import { scoredOf } from "./quiz";
 import { AskerCard, Everyone, isIn, Person, seenOf, VoteCard, type Room } from "./people";
@@ -65,8 +66,10 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone }: { base: stri
   const mine = s.me ? names.get(s.me) : null;
   // The room may have given you another colour: nobody's a twin here.
   const seenAs = useMemo<Me | null>(() => (mine && me ? { ...me, animal: mine.animal, colour: mine.colour, name: mine.name } : me), [mine, me]);
-  // Whoever's in front at trivia wears it while it's fought over, and keeps it once it's on.
-  const crowns = useMemo(() => new Set(scoredOf(s.quiz, r.pool, m?.started == null ? s.quiz?.k : undefined).crowns.flatMap((id) => (id === s.me ? [YOU, id] : [id]))), [s.quiz, s.me, r.pool, m?.started]);
+  const half = g ? g.trivia(now) : null;
+  // Whoever's in front at trivia wears it while it's fought over, and keeps it once it's on: till half-time, when it's anybody's again.
+  const wear = half ? half.crowns.join() : null;
+  const crowns = useMemo(() => new Set((wear != null ? wear.split(",").filter(Boolean) : scoredOf(s.quiz, r.pool, m?.started == null ? s.quiz?.k : undefined).crowns).flatMap((id) => (id === s.me ? [YOU, id] : [id]))), [wear, s.quiz, s.me, r.pool, m?.started]);
   const lines = useMemo(() => (g ? g.lines(now) : s.lines).filter((l) => !hidden.has(l.who)), [g, now, s.lines, hidden]);
 
   const answered = () => {
@@ -148,6 +151,8 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone }: { base: stri
   else if (v?.came && about && at - (v.done ?? 0) < SHOWN_MS)
     card = <Note data={v.came === "out" ? "voted-out" : "voted-kept"}>{v.came === "out" ? <About id={v.who} off t={`${about.name}’s been removed`} s={v.yes ? `${v.yes} of ${v.of} said so. For the night` : "For the night"} /> : <About id={v.who} t={`${about.name} stays`} />}</Note>;
   else if (voteNo) card = <Note data="vote-no"><b className="type-head block">{voteNo === "vote-few" ? "There aren’t enough of you to ask" : voteNo === "vote-kept" ? "The room’s kept them tonight" : "There was one just now. Try again in a few minutes"}</b></Note>;
+  // A round of trivia's on, or somebody's asked for another: what's below can wait, and two things aren't asked at once.
+  else if (half?.on || half?.row?.want.length) card = null;
   else if (g && m.game.mode === "live" && !asked && !g.ended && at > (m.started ?? 0) + SETTLED_IN_MS)
     card = (
       <Note data="tv" urgent label="How are you watching?">
@@ -254,7 +259,10 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone }: { base: stri
               ),
               // Live there's nothing to hurry on: who's here is a tap under the points, as it is for everybody.
               bar: host && m.game.mode === "back" ? <HostBar here={inIt.length} lost={who.filter((w) => seenOf(w, at).line === "lost").length} asks={s.asks.length} g={g} onPeople={() => setTab("here")} /> : undefined,
-              column: <Column g={g} now={now} names={names} lines={lines} unsaid={link.unsaid} onOne={(id, line) => id !== s.me && setOne({ id, line })} />,
+              // One that couldn't wait has the place to itself, on a phone without the height for both.
+              tile: half?.card && !(card && roomFor() < 710) ? { key: half.card.key, body: <HalfTile key={half.card.key} z={half.card} g={g} now={now} names={names} /> } : null,
+              row: half?.row && <HalfRowLine key={s.quiz?.rounds?.length} row={half.row} names={names} me={s.me} onAnother={() => g.another()} />,
+              column: <Column g={g} now={now} names={names} lines={lines} unsaid={link.unsaid} crowned={half?.line ?? null} onOne={(id, line) => id !== s.me && setOne({ id, line })} />,
               foot: (
                 <div data-foot className="relative z-20 flex-none border-t border-border bg-background px-3 pb-[calc(env(safe-area-inset-bottom,0px)+10px)] pt-2">
                   <Say {...saying} />

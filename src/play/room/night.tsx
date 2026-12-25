@@ -15,9 +15,11 @@ import { movedOf } from "../record";
 import type { Me } from "../keep";
 import { Sheet } from "../parts";
 import { Pet } from "../pet";
+import type { CrownLine } from "./half";
+import { CrownItem } from "./half-card";
 import { Btn, Say } from "./kit";
 import type { Saying } from "./lobby";
-import { Everyone, isIn, Rules, seenOf, type Room } from "./people";
+import { Everyone, isIn, Rules, seenOf, TriviaSwitch, type Room } from "./people";
 import type { Together } from "./together";
 
 // ---- what's happening, and what everyone says about it ----
@@ -139,7 +141,7 @@ function LateLine({ g, id, who, name, now }: { g: Together; id: string; who: str
   );
 }
 
-type Item = { t: number; key: string } & ({ k: "play"; r: LogPlay } | { k: "drive"; f: Fold } | { k: "part"; words: string } | { k: "line"; l: Line } | { k: "came"; id: string } | { k: "late"; id: string; who: string });
+type Item = { t: number; key: string } & ({ k: "play"; r: LogPlay } | { k: "drive"; f: Fold } | { k: "part"; words: string } | { k: "line"; l: Line } | { k: "came"; id: string } | { k: "late"; id: string; who: string } | { k: "crown"; x: CrownLine });
 /** How much of the night it keeps: enough to scroll back through a few drives and what was said over them. */
 const PLAYS = 60;
 /** Up the column and not touching it this long: they've read it, or a thumb slipped. */
@@ -172,7 +174,7 @@ function folded(items: Item[], abbrOf: (unit: string | null | undefined) => stri
   }
   return out;
 }
-export function Column({ g, now, names, lines, unsaid, onOne }: { /** Typed with no signal: yours, waiting. */ unsaid: string[]; g: Together; now: number; names: ReadonlyMap<string, Who>; lines: Line[]; onOne: (id: string, line: number) => void }) {
+export function Column({ g, now, names, lines, unsaid, crowned, onOne }: { /** Who won half-time's trivia, once it's been. */ crowned: CrownLine | null; /** Typed with no signal: yours, waiting. */ unsaid: string[]; g: Together; now: number; names: ReadonlyMap<string, Who>; lines: Line[]; onOne: (id: string, line: number) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const stuck = useRef(true);
   /** When a hand was last on it: only that takes it off what's newest. A question coming up over it moves it too. */
@@ -187,6 +189,7 @@ export function Column({ g, now, names, lines, unsaid, onOne }: { /** Typed with
   const told = g.saved.asked.filter((a) => a.told && g.callOf(a)?.said?.length && !(g.up?.phase === "result" && (g.up.key === a.q.id || g.up.also?.includes(a.q.id)))).map((a) => a.q.id).join();
   const lates = g.lates(now);
   const late = lates.map((x) => `${x.id}/${x.who}/${x.at}`).join();
+  const crown = JSON.stringify(crowned);
   const items = useMemo<Item[]>(() => {
     const log = plays.length ? footballLog(plays, g.facts.sides) : [];
     const out: Item[] = [
@@ -197,16 +200,25 @@ export function Column({ g, now, names, lines, unsaid, onOne }: { /** Typed with
       ...lines.map((l): Item => ({ k: "line", l, t: g.lineAt(l), key: `l${l.id}` })),
       ...(told ? told.split(",") : []).map((id): Item => ({ k: "came", id, t: g.toldAt(id), key: `c${id}` })).filter((x) => x.t > 0),
       ...(late ? late.split(",") : []).map((x): Item => (([id, who, t]) => ({ k: "late", id, who, t: Number(t), key: `w${id}${who}` }))(x.split("/"))),
+      ...[JSON.parse(crown) as CrownLine | null].flatMap((x): Item[] => (x ? [{ k: "crown", x, t: x.t, key: x.key }] : [])),
     ];
     out.sort((a, b) => a.t - b.t);
     if (lines[0]?.lobby) out.unshift({ k: "part", words: "Before the game", t: 0, key: "before" });
     const team = new Map(log.map((d) => [d.unit, d.team]));
     return folded(out, (unit) => g.facts.sides.find((s) => s.id === team.get(unit ?? ""))?.abbr ?? null, open);
-  }, [plays, lines, told, late, g, open]);
+  }, [plays, lines, told, late, crown, g, open]);
   useEffect(() => {
     const el = box.current;
     if (el && stuck.current && !finger.current) el.scrollTop = el.scrollHeight;
   }, [items]);
+  // Whatever slides out over it takes its height off the top: the last thing anybody said stays at the foot, with nothing new to say so.
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => void (stuck.current && !finger.current && (el.scrollTop = el.scrollHeight)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const lifted = useCallback(() => {
     finger.current = false;
     window.setTimeout(() => stuck.current && !finger.current && box.current && (box.current.scrollTop = box.current.scrollHeight), 500);
@@ -244,7 +256,7 @@ export function Column({ g, now, names, lines, unsaid, onOne }: { /** Typed with
         onPointerDown={(e) => ((held.current = e.timeStamp), (finger.current = true))}
         onPointerUp={lifted}
         onPointerCancel={lifted}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:none]"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain [mask-image:linear-gradient(transparent,#000_14px)] [scrollbar-width:none]"
         tabIndex={0}
         role="log"
         aria-label="The plays, and what everyone's saying"
@@ -262,6 +274,7 @@ export function Column({ g, now, names, lines, unsaid, onOne }: { /** Typed with
               );
             if (x.k === "late") return <LateLine key={x.key} g={g} id={x.id} who={x.who} name={names.get(x.who)?.name ?? ""} now={now} />;
             if (x.k === "came") return <CameLine key={x.key} g={g} id={x.id} now={now} />;
+            if (x.k === "crown") return <CrownItem key={x.key} x={x.x} names={names} me={g.link.s.me} />;
             const w = names.get(x.l.who);
             const fresh = at - x.t < 1_000;
             if (x.l.who === g.link.s.me)
@@ -404,7 +417,9 @@ export function NightSheet({ open, tab, onTab, onClose, g, now, me, room, host, 
         <>
           {host && (
             <div className="mb-3">
-              <Rules door={m.door} onDoor={(door) => g.link.send({ k: "set", door })} type={m.type} onType={(type) => g.link.send({ k: "set", type })} />
+              <Rules door={m.door} onDoor={(door) => g.link.send({ k: "set", door })} type={m.type} onType={(type) => g.link.send({ k: "set", type })}>
+                {m.game.mode === "live" && <TriviaSwitch on={m.quiz} live onChange={(quiz) => g.link.send({ k: "set", quiz })} />}
+              </Rules>
             </div>
           )}
           <Everyone room={room} fresh={fresh} onOne={onOne} onOutAll={host ? onOutAll : undefined} />

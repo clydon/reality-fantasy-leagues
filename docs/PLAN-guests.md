@@ -402,6 +402,8 @@ Its rules are the night's (below), from the first minute. A show's lobby is behi
 
 ### Trivia in the lobby
 
+> **And at half-time, since release 5.20** (the user, 2026-12-24): the same questions on the game's own card, for the crown and no points: [halftime-trivia.md](design-round/halftime-trivia.md).
+
 > **Changed 2026-12-23, by the user:** the question sits on its answers under the thumb; everybody's grey till they've tapped; then they run in the order and timing they tapped, the last one alone with how long they took. [guests-shape.md](design-round/guests-shape.md), "A guess, and what happened". It costs one number more a
 > person a question: how long into it they tapped, sent with the answer at the close, so nobody's phone knows anybody's answer before then.
 

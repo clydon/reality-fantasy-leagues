@@ -12,10 +12,14 @@ const { told } = jiti("../src/play/room/link.ts");
 const { Together } = jiti("../src/play/room/together.ts");
 const { bodyOf, checked, listOf, questionsOf } = jiti("../src/play/room/questions.ts");
 const { factsOf } = jiti("../src/play/facts.ts");
+const { linesOf } = jiti("../src/play/espn.ts");
 const { football } = jiti("../src/play/sports.ts");
 const { standingOf } = jiti("../src/lib/sports/call-view.ts");
 const { ledgerOf, START } = jiti("../src/lib/sports/call-points.ts");
 const { makeWords } = jiti("../src/lib/sports/make-game.ts");
+const { dealt, written } = jiti("../src/play/room/trivia.ts");
+const { halfOf } = jiti("../src/play/room/half.ts");
+const { HALF } = jiti("../rooms/src/protocol.ts");
 const replay = require("../scripts/dev-test/espn-replay");
 
 const KEPT = JSON.parse(fs.readFileSync(path.join(__dirname, "../src/play/kept-game.json"), "utf8"));
@@ -52,7 +56,7 @@ function night({ mode, starts = 0, now: from }) {
     n.room.message(p.id, JSON.stringify({ k: "join", key: p.name.toLowerCase().padEnd(24, "x"), name: p.name, animal: "owl", colour: "#5089c9" }), n.now);
     n.room.flush(n.now);
   };
-  n.play = (p, facts, averages, behind = 0) => (p.game = new Together({ facts, averages, link: p, mine: { answers: {}, told: [], behind }, mode, now: n.now + p.skew }));
+  n.play = (p, facts, averages, behind = 0, pool = null) => (p.game = new Together({ facts, averages, pool, link: p, mine: { answers: {}, told: [], behind }, mode, now: n.now + p.skew }));
   // What's written down is what there is: a room that's slept is made again from it.
   const kept = structuredClone(n.room.s);
   n.keep = () => {
@@ -226,6 +230,30 @@ test("live: the room's questions are the app's, opened as a second phone sees th
   assert.deepEqual(table(bea, n), table(sam, n));
 });
 
+test("live, started between breaks: the first question's the best there is, whoever it's about, and it's on every phone", () => {
+  const f = feedOf(LIVE);
+  let players = 0;
+  // Ten minutes into each quarter or so, with everybody's numbers.
+  for (const into of [35, 62, 78, 128]) {
+    const from = Date.parse(f.plays[0].at) + into * 60_000;
+    const n = night({ mode: "live", starts: from - into * 60_000, now: from });
+    const [sam, mo] = [n.phone("Sam"), n.phone("Mo")];
+    const averages = f.averages.map((a) => ((l) => ({ ...a, PYDS: l?.PATT ? 230 : 0, RYDS: l?.RATT > 3 ? 60 : 0, RECYDS: l?.TGT ? 55 : 0 }))(linesOf(f.whole)[a.id]));
+    let [last, t] = [f.at(from), n.now];
+    for (const p of [sam, mo]) n.play(p, last, averages);
+    sam.send({ k: "start" });
+    n.run(60_000, () => {
+      if (n.now - t >= 10_000) (t = n.now), (last = f.at(n.now)), [sam, mo].forEach((p) => p.game.take(last, { over: false, off: false, now: n.now }));
+      return !sam.game.up || !mo.game.up;
+    }, 250);
+    const c = sam.s.calls[0];
+    if (!c) continue;
+    players += c.body.people.length > 0;
+    for (const p of [sam, mo]) assert.equal(p.game.up?.phase, "ask", `${into} minutes in, on ${p.name}'s: ${c.body.text}`);
+  }
+  assert.ok(players > 0, "one of them about somebody");
+});
+
 test("live: a television that's behind is asked again after two let go by, however quick the rest are", () => {
   const f = feedOf(LIVE);
   const kick = Date.parse(f.plays[0].at);
@@ -250,6 +278,242 @@ test("live: a television that's behind is asked again after two let go by, howev
   const had = sam.s.calls.find((c) => c.said?.some((x) => x.who === dev.s.me));
   assert.ok(had.closes < had.t + 15_000, "the rest had shut it by then");
   assert.deepEqual(table(dev, n), table(sam, n));
+});
+
+// ---- half-time ----
+
+/** What each team's players have done this season, made up for whoever does something in the game: what trivia's asked from. Far enough apart that nothing
+ *  in one half turns it round. */
+function poolFor(whole) {
+  const by = { PATT: ["passingYards", "passingTouchdowns", "completions"], RATT: ["rushingYards", "rushingAttempts", "rushingTouchdowns"], TGT: ["receptions", "receivingYards", "receivingTouchdowns", "receivingYardsAfterCatch"], SACK: ["sacks"], FGA: ["fieldGoalsMade"] };
+  const lines = linesOf(whole);
+  const n = (p, k) => (whole.sides[0].id === p.team ? 4_000 : 3_000) + ((Number(p.id.slice(-4)) * k) % 9) * 300;
+  return Object.values(whole.people).flatMap((p) => ((stats) => (stats.length ? [{ id: p.id, name: p.name, side: whole.sides.findIndex((s) => s.id === p.team), n: Object.fromEntries(stats.map((s, i) => [s, n(p, i + 7)])) }] : []))(Object.entries(by).flatMap(([k, stats]) => (lines[p.id]?.[k] ? stats : []))));
+}
+const read = new Map();
+/** The feed at a moment, read once for each play that's come. */
+const factsAt = (f, t) => ((k) => read.get(k) ?? read.set(k, f.at(t)).get(k))(f.plays.filter((p) => Date.parse(p.at) <= t - 20_000).length);
+/** A real game from `before` minutes ahead of its half, with friends in it: everybody taps their bets, and trivia as `knows` has it (how often each is
+ *  right, by question). */
+function halfNight({ before = 4, knows = {}, behind = {}, lobby = 0, bets = true }) {
+  const f = feedOf(LIVE);
+  const pool = poolFor(f.whole);
+  const h = halfOf(f.plays);
+  const n = night({ mode: "live", starts: h.from - 90 * 60_000, now: h.from - before * 60_000 });
+  const w = { n, f, pool, h, seen: new Map(), early: [], think: {} };
+  const right = (z, p) => (knows[p.name]?.(z.n, z.k) ?? false ? z.q.right : 1 - z.q.right);
+  w.join = (name, late = true) => {
+    const p = n.phone(name);
+    if (late) n.play(p, w.facts, f.averages, behind[name] ?? 0, pool), p.game.take(w.facts, { over: false, off: false, now: n.now });
+    return p;
+  };
+  w.facts = factsAt(f, n.now);
+  w.sam = w.join("Sam", false);
+  w.mo = w.join("Mo", false);
+  if (lobby) {
+    w.sam.send({ k: "quiz", ids: dealt(pool, "KQRM") });
+    n.run(lobby, () => {
+      const q = n.room.s.quiz;
+      if (q.k < 0 || q.shut || q.in.length) return;
+      const x = written(q.ids[q.k], pool);
+      w.sam.send({ k: "t", n: q.k, a: x.right });
+      w.mo.send({ k: "t", n: q.k, a: 1 - x.right });
+    });
+  }
+  const bet = tapsOf(n, (p, q, since) => bets && since > 3_000 && { answer: Object.keys(q.odds)[p.name.length % 2] });
+  let t = 0;
+  w.tick = () => {
+    if (n.now - t >= 10_000) {
+      t = n.now;
+      w.facts = factsAt(f, n.now);
+      for (const p of n.phones) p.game?.take(w.facts, { over: false, off: false, now: n.now });
+    }
+    bet();
+    for (const p of n.phones) {
+      const z = p.game?.trivia(n.now);
+      const card = z?.card;
+      // Never a word of it before this phone's own half-time, nor after its own kick-off.
+      const own = p.game && halfOf(p.game.plays);
+      if ((card || z?.row) && (!own || own.kick)) w.early.push(`${p.name} ${card?.phase} ${(n.now - h.from) / 1000}`);
+      if (!card) continue;
+      const key = `${card.key}:${card.phase}`;
+      if (p.last !== key) (p.last = key), w.seen.set(p.name, [...(w.seen.get(p.name) ?? []), { key, t: n.now, phase: card.phase, id: card.q?.id, crowns: card.crowns }]);
+      if (card.phase !== "ask") continue;
+      p.shownAt = p.shownKey === card.key ? p.shownAt : n.now;
+      p.shownKey = card.key;
+      if (knows[p.name] && p.tapped !== card.k && n.now - p.shownAt >= (w.think[p.name] ?? 2_000)) (p.tapped = card.k), p.game.pick(card.k, right(card, p));
+    }
+  };
+  w.start = () => {
+    for (const p of n.phones) n.play(p, w.facts, f.averages, behind[p.name] ?? 0, pool), p.game.setBehind(behind[p.name] ?? 0, n.now);
+    w.sam.send({ k: "start" });
+  };
+  w.to = (ms, each) => n.run(h.from + ms - n.now, () => (w.tick(), each?.()), 250);
+  w.crowns = (p) => p.game.trivia(n.now).crowns.map((id) => p.s.who.find((x) => x.id === id).name);
+  w.lose = (p) => (n.room.gone(p.id, n.now), (p.heard = n.now), (p.way = "lost"));
+  w.back = (p) => ((p.id = `m${n.now}`), n.rejoin(p));
+  return w;
+}
+
+test("half-time: the same questions at the same moment on every phone once each one's television is there, and every phone the same crown at the end of it", () => {
+  // Mo knows the most of the first ten and Kit, who comes in for the second, of all of it; Dee's signal goes in the middle of the first.
+  const w = halfNight({ lobby: 75_000, behind: { Bea: 50 }, knows: { Sam: (n) => n % 3 === 0, Mo: (n, k) => k % 10 !== 4, Bea: (n) => n % 2 === 0, Dee: () => true, Kit: () => true, Late: () => true } });
+  const { n, h, sam, mo } = w;
+  const [bea, dee] = [w.join("Bea", false), w.join("Dee", false)];
+  w.start();
+  w.to(-30_000);
+  for (const p of n.phones) assert.deepEqual(w.crowns(p), ["Sam"], "the lobby's crown, all the first half");
+  const asked = new Set(n.room.s.quiz.ids.slice(0, n.room.s.quiz.k + 1));
+  assert.ok(asked.size >= 4);
+  const banks = () => n.phones.map((p) => table(p, n));
+  // Dee's in a tunnel for a minute and a half of it, with an answer just tapped.
+  w.to(210_000, () => !(dee.game.trivia(n.now).card?.phase === "ask" && dee.tapped === dee.game.trivia(n.now).card.k));
+  const cut = n.room.s.quiz.k;
+  w.lose(dee);
+  w.to(n.now - h.from + 90_000);
+  assert.equal(dee.game.trivia(n.now).card, null, "nothing's asked of a phone that nobody can hear");
+  w.back(dee);
+  dee.game.take(w.facts, { over: false, off: false, now: n.now });
+  w.to(10.4 * 60_000);
+  assert.deepEqual(w.early, [], "not before a phone's own half-time");
+  // One round, the same for everybody who was there.
+  const { rounds, ids } = n.room.s.quiz;
+  assert.equal(rounds.length, 1);
+  assert.ok(rounds[0].t - h.from > 60_000 && rounds[0].t - h.from < 150_000, `called ${(rounds[0].t - h.from) / 1000} s in`);
+  assert.ok(ids.slice(rounds[0].k).every((id) => !asked.has(id)), "nothing the lobby's had");
+  const pairs = n.room.s.calls.map((c) => c.body.people).filter((x) => x.length === 2);
+  assert.ok(ids.slice(rounds[0].k).every((id) => !pairs.some((two) => two.every((x) => id.split(":").includes(x)))), "nor about two there are points on");
+  const asks = (p) => w.seen.get(p.name).filter((x) => x.phase === "ask");
+  assert.equal(asks(sam).length, 10);
+  for (const p of [mo, bea]) {
+    assert.deepEqual(asks(p).map((x) => x.id), asks(sam).map((x) => x.id));
+    assert.ok(asks(p).every((x, i) => Math.abs(x.t - asks(sam)[i].t) <= 500), `${p.name}'s at the same moment, fifty seconds behind or not`);
+  }
+  assert.ok(asks(dee).length < 9 && asks(dee).length > 3, `${asks(dee).length}`);
+  const gaps = asks(sam).slice(1).map((x, i) => x.t - asks(sam)[i].t);
+  assert.ok(Math.min(...gaps) >= HALF.every - 250 && Math.max(...gaps) <= 30_000, `one every ${Math.min(...gaps) / 1000} to ${Math.max(...gaps) / 1000} s`);
+  assert.ok(n.room.s.quiz.said[cut].some((x) => x[0] === dee.s.me), "what she'd tapped before it went is in");
+  // Handed over at the same moment, to the same person.
+  for (const p of [sam, mo, bea, dee]) {
+    assert.deepEqual(w.crowns(p), ["Mo"], p.name);
+    assert.deepEqual(w.seen.get(p.name).filter((x) => x.phase === "crown").map((x) => x.crowns), [[mo.s.me]]);
+    assert.deepEqual(((x) => [x.crowns, x.right, x.of])(p.game.trivia(n.now).line), [[mo.s.me], 9, 10], "one line of it in the talk, for whoever was in the kitchen");
+  }
+  assert.ok(!sam.game.saved.asked.some((a) => ids.includes(a.q.id)), "nothing of it's in the questions with points on them");
+  const before = banks();
+  // Kit comes in, and two of them would have another: the kick-off cuts it off.
+  const kit = w.join("Kit");
+  w.think.Sam = 9_000;
+  w.to(12 * 60_000);
+  for (const p of [sam, kit]) assert.ok(p.game.trivia(n.now).row, "a way to have another");
+  kit.game.another();
+  w.to(12 * 60_000 + 10_000);
+  assert.deepEqual(kit.game.trivia(n.now).row.want, [kit.s.me], "one of them asking waits for somebody else");
+  assert.equal(n.room.s.quiz.rounds.length, 1);
+  bea.game.another();
+  w.to(12 * 60_000 + 15_000);
+  assert.equal(n.room.s.quiz.rounds.length, 2);
+  // On to the kick-off, as each phone has it.
+  const kick = f(w);
+  let [samGone, beaGone] = [0, 0];
+  w.to(kick - h.from + 4 * 60_000, () => {
+    const z = (p) => p.game.trivia(n.now).card;
+    if (!samGone && halfOf(sam.game.plays).kick) (samGone = n.now), assert.equal(z(sam), null, "gone the moment it kicks off, whatever it was in the middle of");
+    if (!beaGone && halfOf(bea.game.plays).kick) (beaGone = n.now), assert.equal(z(bea), null);
+  });
+  assert.ok(beaGone - samGone >= 49_000, "each in its own time");
+  assert.deepEqual(w.early, []);
+  const quiz = n.room.s.quiz;
+  const last = Math.max(...Object.entries(quiz.at).filter(([, t]) => t < kick).map(([k]) => Number(k)));
+  assert.ok(w.seen.get("Bea").some((x) => x.key === `q${last}:told`), "the one that's behind is told what was up as it kicked off");
+  assert.ok(quiz.k > last, "the room, which can't read a play, goes on");
+  assert.deepEqual(w.seen.get("Bea").filter((x) => x.phase === "ask" && x.t > samGone), [], "but nobody's asked what would count for nothing");
+  assert.ok(quiz.rounds[1].over, "and it rests, with nobody answering");
+  // Somebody who comes in when it's all over counts as the rest do.
+  const late = w.join("Late");
+  w.to(kick - h.from + 5 * 60_000);
+  const told = n.phones.map((p) => [w.crowns(p), ((x) => [x.crowns, x.right, x.of])(p.game.trivia(n.now).line)]);
+  for (const x of told) assert.deepEqual(x, told[0], "every phone the same crown, and the same count");
+  assert.deepEqual(told[0][0], ["Mo"]);
+  const counted = Object.entries(quiz.at).filter(([, t]) => t < kick).length;
+  assert.equal(told[0][1][2], counted, "of the ones that opened before the kick-off, and no more");
+  assert.ok(n.phones.every((p) => !p.game.trivia(n.now).row && !p.game.trivia(n.now).card));
+  void [late, before];
+});
+/** When the second half kicked off. */
+const f = (w) => Date.parse(w.f.plays.find((p) => p.period > 2).at);
+
+test("half-early, on the phones: a round two of them start in the middle of a drive is nobody else's, and half-time has its own all the same", () => {
+  const w = halfNight({ before: 8, knows: { Sam: () => true, Mo: (n) => n % 2 === 0 } });
+  const { n, sam, mo, h } = w;
+  // Two phones that aren't the page at all.
+  const [al, jo] = [n.phone("Al"), n.phone("Jo")];
+  w.start();
+  al.game = jo.game = null;
+  const ids = dealt(w.pool, "theirs", 10);
+  n.run(20_000, w.tick, 250);
+  for (const p of [al, jo]) p.send({ k: "half", n: 0, ids });
+  const cheat = () => {
+    const q = n.room.s.quiz;
+    if (q && q.shut == null) for (const p of [al, jo]) if (!q.in.includes(p.s.me)) p.send({ k: "t", n: q.k, a: written(q.ids[q.k], w.pool).right });
+  };
+  w.to(-20_000, cheat);
+  assert.equal(n.room.s.quiz.rounds.length, 1);
+  assert.ok(n.room.s.quiz.k >= 3, "the two of them have it to themselves");
+  for (const p of [sam, mo]) {
+    assert.equal(w.seen.get(p.name), undefined, "nobody else sees a word of it");
+    assert.deepEqual(w.crowns(p), [], "nor is there a crown in it");
+  }
+  // (They'd know every answer at half-time too, as anybody who reads this page's numbers does: here they've had their fun.)
+  w.to(9 * 60_000);
+  const { rounds } = n.room.s.quiz;
+  assert.equal(rounds.length, 2, "half-time's own");
+  assert.ok(rounds[1].t > h.from);
+  assert.deepEqual(w.early, []);
+  for (const p of [sam, mo]) {
+    assert.equal(w.seen.get(p.name).filter((x) => x.phase === "ask").length, 10);
+    assert.deepEqual(w.crowns(p), ["Sam"], "for what was asked at half-time and nothing before it");
+  }
+});
+
+test("half-time's talk: what somebody says as the half ends waits for your own half-time, and from then on it's there at once, for eleven minutes of it", () => {
+  const w = halfNight({ behind: { Bea: 50, Ed: 50 } });
+  const { n, h, sam, mo } = w;
+  const [bea, ed] = [w.join("Bea", false), w.join("Ed", false)];
+  w.start();
+  const has = (p, x) => p.game.lines(n.now).some((l) => l.text === x);
+  const own = (p) => !!halfOf(p.game.plays);
+  w.to(10_000);
+  sam.send({ k: "say", x: "WHAT A KICK" });
+  // Somebody as far behind as she is hasn't seen it either: what they say is said beside her, as ever.
+  ed.send({ k: "say", x: "come on, one more play" });
+  n.run(500, w.tick, 250);
+  assert.ok(has(mo, "WHAT A KICK"), "nobody's kept waiting who isn't behind");
+  assert.ok(has(bea, "come on, one more play"));
+  let shown = null;
+  w.to(150_000, () => {
+    if (!own(bea)) assert.ok(!has(bea, "WHAT A KICK"), `told ${(n.now - h.from) / 1000} s in, before her own half-time`);
+    else if (has(bea, "WHAT A KICK")) shown ??= n.now;
+  });
+  const hers = bea.game.upAt(h.id);
+  assert.ok(hers - h.from >= 65_000, "her television's fifty seconds after the feed");
+  assert.ok(shown - hers <= 500, "and there as it comes");
+  // Her own half-time has come: beside the question it's about, not fifty seconds after it.
+  sam.send({ k: "say", x: "no way he has 61" });
+  n.run(500, w.tick, 250);
+  assert.ok(has(bea, "no way he has 61"));
+  assert.ok(Math.abs(bea.game.lineAt(bea.s.lines.at(-1)) - n.now) < 1_000);
+  // From the half's own end, and not from when anybody said so.
+  w.to(11 * 60_000 - 2_000);
+  mo.send({ k: "say", x: "pizza is here" });
+  n.run(500, w.tick, 250);
+  assert.ok(has(bea, "pizza is here"));
+  w.to(11 * 60_000 + 1_000);
+  sam.send({ k: "say", x: "they are coming back out" });
+  n.run(48_000, w.tick, 250);
+  assert.ok(!has(bea, "they are coming back out"), "the second half could be on somebody's television by now");
+  n.run(3_000, w.tick, 250);
+  assert.ok(has(bea, "they are coming back out"));
 });
 
 test("a question's words are the app's own, whoever passes it on: no name, number or part of it is anybody's to type", () => {

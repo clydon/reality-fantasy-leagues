@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext } from "react";
+import { createContext, useContext, type CSSProperties } from "react";
 import { animalSrc } from "./base";
 import { COMPUTERS } from "./computers";
 import type { Me } from "./keep";
@@ -10,15 +10,17 @@ export const MeContext = createContext<Me | null>(null);
 /** Everybody else's, in a room: by their number in it. */
 export const FacesContext = createContext<ReadonlyMap<string, { animal: string; colour: string }>>(new Map());
 
-/** Whoever has the paper crown from the lobby's trivia, for the rest of the night. */
+/** Whoever has the paper crown: the lobby's best at trivia, and from half-time whoever's best at that. */
 export const CrownContext = createContext<ReadonlySet<string>>(new Set());
-/** Drawn to sit on a head at any size: five points, a little crooked, no smaller than reads at 20 px. */
-const Crown = ({ size }: { size: number }) => (
-  <svg viewBox="0 0 24 17" width={size * 0.66} height={(size * 0.66 * 17) / 24} aria-hidden data-crown className="gl-crown absolute left-1/2 z-10" style={{ top: -size * 0.3, marginLeft: -size * 0.33, transform: "rotate(-7deg)" }}>
+/** The paper crown by itself: what trivia's for. Five points, a little crooked, no smaller than reads at 20 px. */
+export const PaperCrown = ({ width, className = "", style, ...rest }: { width: number; className?: string; style?: CSSProperties; "data-crown"?: boolean }) => (
+  <svg viewBox="0 0 24 17" width={width} height={(width * 17) / 24} aria-hidden className={className} style={{ transform: "rotate(-7deg)", ...style }} {...rest}>
     <path d="M2 15.5 L1 4.5 L7 9 L12 1.5 L17 9 L23 4.5 L22 15.5 Z" fill="#ffcf4d" stroke="#241a04" strokeWidth="1.7" strokeLinejoin="round" />
     <path d="M3.4 12.2 H20.6" stroke="#b7811b" strokeWidth="1.5" />
   </svg>
 );
+/** Sat on a head at any size. */
+const Crown = ({ size }: { size: number }) => <PaperCrown data-crown width={size * 0.66} className="gl-crown absolute left-1/2 z-10" style={{ top: -size * 0.3, marginLeft: -size * 0.33 }} />;
 /** An animal on a colour, whoever's it is. */
 export const Face = ({ animal, colour, size }: { animal: string; colour: string; size: number }) => (
   <span className="block flex-none overflow-hidden rounded-[3px]" style={{ width: size, height: size, background: colour }} aria-hidden>
