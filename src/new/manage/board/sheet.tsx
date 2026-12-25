@@ -18,7 +18,7 @@ import { useBoard } from "./kit";
 import { Lever } from "./levers";
 import { Due, Long, Outs, Questions, TakeOut, Ways, WhosIn } from "./sheets";
 import { Ask, Said } from "./why";
-import { Sets, Stats, Worth, type PointSets } from "./worth";
+import { Sets, Stats, Worth, type PointLines, type PointSets } from "./worth";
 
 export interface PartProps {
   id: CellId | "people";
@@ -41,6 +41,8 @@ export interface PartProps {
   /** The scorings a show's game could be on, where that can change; and the way to everything that scores. */
   sets?: PointSets | null;
   onAllPoints?: () => void;
+  /** Everything that scores, where it's changed here and not on a page of its own. */
+  lines?: PointLines | null;
   /** One of its questions, open already; its question mark tapped already. */
   at?: number | "add" | null;
   asked?: boolean;
@@ -63,7 +65,7 @@ export function PartSheet({ onClose, at = null, asked = false, ...p }: PartProps
   );
 }
 
-export function PartBody({ id, b, se, facts, page, open, airs = null, onTap, onClose, also, sets = null, onAllPoints, one, onOne, help = false }: Omit<PartProps, "sub" | "at" | "asked"> & { one: number | "add" | null; onOne: (to: number | "add" | null) => void; /** Its question mark's been tapped: what each thing in it does, as it's set. */ help?: boolean }) {
+export function PartBody({ id, b, se, facts, page, open, airs = null, onTap, onClose, also, sets = null, onAllPoints, lines = null, one, onOne, help = false }: Omit<PartProps, "sub" | "at" | "asked"> & { one: number | "add" | null; onOne: (to: number | "add" | null) => void; /** Its question mark's been tapped: what each thing in it does, as it's set. */ help?: boolean }) {
   const { words } = useBoard();
   const s = b.spec;
   const pg = useMemo(() => C.pageFacts(page, { line: lineOf(se) }), [page, se]);
@@ -151,7 +153,7 @@ export function PartBody({ id, b, se, facts, page, open, airs = null, onTap, onC
       {stats && <Stats rows={stats} />}
       {worth && sport && levers}
       {worth && sets && <Sets s={sets} onOwn={() => setEvery(true)} />}
-      {worth && <Worth things={mostOf(sport ? worth : { ...worth, six: worth.six ?? six ?? undefined })} all={worth.all} onAll={onAllPoints} rest={facts.table} each={sets?.each ? { rows: worth.things, set: sets.each } : null} open={every} onOpen={setEvery} />}
+      {worth && <Worth things={mostOf(sport ? worth : { ...worth, six: worth.six ?? six ?? undefined })} all={worth.all} onAll={onAllPoints} rest={facts.table} each={lines} open={every} onOpen={setEvery} />}
       {!(worth && sport) && levers}
       {asks && bank && page1 && <div className="mt-2"><Questions {...part} at={one} onAt={onOne} /></div>}
       {takes.length > 0 && <TakeOut onClick={() => (tap({ take: takes }), onClose())} />}

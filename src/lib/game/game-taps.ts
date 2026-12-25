@@ -25,6 +25,8 @@ export type Tap =
   /** One of a question's own controls, by its place in the list; one more question, by its kind; one taken out. */
   | { ask: readonly [at: number, control: string, value: unknown] }
   | { another: string }
+  /** One in their own words, and which of the show's moments settles it. */
+  | { own: readonly [words: string, moment: string] }
   | { drop: number }
   /** The questions it asks, of its own and what this season could ask, by id. */
   | { asked: readonly string[] }
@@ -111,6 +113,7 @@ function specOf(cat: C, s: Spec, tap: Tap, pg: PageFacts): Spec {
   }
   if ("ask" in tap) return cat.setQuestion(s, tap.ask[0], tap.ask[1], tap.ask[2], pg);
   if ("another" in tap) return cat.addQuestion(s, tap.another, pg).spec;
+  if ("own" in tap) return cat.addOwnQuestion(s, tap.own[0], { answer: "yesNo", by: "research", moment: tap.own[1] }, pg).spec;
   if ("drop" in tap) return { ...s, ask: s.ask.filter((_: unknown, i: number) => i !== tap.drop) };
   if ("span" in tap) return { ...s, span: { ...s.span, ...tap.span } };
   return s;

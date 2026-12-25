@@ -71,7 +71,9 @@ export async function addOwnMoments(user: SessionUser, seasonId: string, couchId
     const g = StateLogic.gameOf(s) as { score: { points?: unknown } };
     const was = g.score.points && typeof g.score.points === "object" ? (g.score.points as Record<string, number>) : {};
     const points = { ...was, ...Object.fromEntries(ids.map((id, i) => [id, own[i].points])) };
-    const problems = StateLogic.setGame(s, { ...g, score: { ...g.score, points } } as never, { ctx });
+    // (Where only some things count, theirs do too: it's what they were added for.)
+    const only = (g.score as { only?: unknown }).only;
+    const problems = StateLogic.setGame(s, { ...g, score: { ...g.score, points, ...(Array.isArray(only) ? { only: [...only, ...ids] } : {}) } } as never, { ctx });
     if (problems.length) throw new HttpError(409, problems[0].problem ?? "Our check won't take those moments");
   });
   // Behind the answer: whether recaps say such things, then, where the game starts on an episode that's aired, a look at it.

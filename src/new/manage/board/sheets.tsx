@@ -2,16 +2,18 @@
 
 // What a part opens when it's more than a row of controls (docs/design-round/game-board-shape.md): the questions a game asks, one of them, one more; how it's won; how long it runs;
 // when it's due; what happens when somebody of yours is out; who can come in. The same six controls as everything else (levers.tsx), and never more than one page down.
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { ArrowUpDown, ChevronRight, Clock, Minus, Plus, Quote, Shield, Trophy, Tv } from "lucide-react";
 import * as C from "@/lib/game/start-gallery/index.js";
-import type { PageFacts } from "@/lib/game/start-gallery/index.js";
+import type { Control, PageFacts } from "@/lib/game/start-gallery/index.js";
 import { askOf, winOf, type BoardAsk, type BoardFacts, type BoardSeason, type Spec } from "@/lib/game/game-board";
-import { ASK_KINDS, inWords, RARER } from "@/lib/game/game-levers";
+import { ASK_KINDS, inWords, RARER, sayOf, valueOf, type AdvancedRow, type LeverWords } from "@/lib/game/game-levers";
 import { heldTo, isOpen, leanedOn, outWay, type BoardRun, type BoardState, type Edge, type LockState, type Open, type OutWay, type Tap } from "@/lib/game/game-taps";
 import { whyOf } from "@/lib/game/game-why";
 import { endOf, startOf } from "@/lib/game/spans";
 import { Switch } from "../../settings/controls";
+import { Row } from "./advanced";
+import { AdvancedLine } from "./advanced-line";
 import { AnswerArt, Line, OutArt, WinArt } from "./block";
 import { Frame, Label, Levers, Picks, Step, Toggle } from "./controls";
 import { Lever } from "./levers";
@@ -74,6 +76,8 @@ export function Questions({ b, pg, open, tap, at, onAt }: Part & { at: number | 
   const kinds = useMemo(() => (at === "add" ? C.questionKindsFor(pg).flatMap((k) => { const r = C.addQuestion(s, k.id, pg); return r.added && C.check(r.spec, pg).ok ? [{ id: k.id, name: k.name, index: r.index }] : []; }) : []), [at, s, pg]);
   if (at === "add")
     return (
+      <>
+      <OwnWords pg={pg} onAdd={(words, moment) => (tap({ own: [words, moment] }), onAt(asks.length))} />
       <div className="grid grid-cols-3 gap-1.5">
         {kinds.map((k) => (
           <button key={k.id} type="button" data-kind={k.id} onClick={() => (tap({ another: k.id }), onAt(k.index))} className="nd-press flex min-h-[88px] min-w-0 flex-col items-center justify-center gap-2 rounded-[3px] bg-foreground/[.06] px-1 py-2 text-center">
@@ -82,6 +86,7 @@ export function Questions({ b, pg, open, tap, at, onAt }: Part & { at: number | 
           </button>
         ))}
       </div>
+      </>
     );
   if (typeof at === "number" && asks[at]) return <OneQuestion key={at} b={b} pg={pg} tap={tap} at={at} onOut={() => onAt(null)} />;
   const row = "flex min-h-[58px] w-full items-center gap-2.5 border-t border-border px-3 py-2 text-left first:border-t-0";
@@ -138,9 +143,15 @@ export function Questions({ b, pg, open, tap, at, onAt }: Part & { at: number | 
 
 /** One of its questions: what it asks, what it's worth, and its own controls. */
 function OneQuestion({ b, pg, tap, at, onOut }: Pick<Part, "b" | "pg" | "tap"> & { at: number; onOut: () => void }) {
+  const { words } = useBoard();
   const raw = b.spec.ask[at];
   const q = askOf(raw);
-  const list = C.questionControls(raw, pg).filter((c) => !["each", "from", "fallback"].includes(c.id) && !(c.id === "points" && (raw.wager || raw.odds)));
+  const all = useMemo(() => {
+    const list = C.questionControls(raw, pg).filter((c) => !(c.id === "points" && (raw.wager || raw.odds)));
+    // What there's a choice about, and only that: most of the rarer ones are for one kind of question.
+    const rows = list.filter((c) => c.more && !FIRST.has(c.id)).filter((c) => { if (c.kind === "switch") return true; const r = C.reachOfQuestion(b.spec, at, c.id, pg); return !!r && ((r.options?.length ?? 0) + (r.other ? 1 : 0) > 1 || (r.min !== undefined && r.min < (r.max ?? r.min))); });
+    return { main: list.filter((c) => !c.more || FIRST.has(c.id)), rows };
+  }, [b.spec, raw, at, pg]);
   return (
     <>
       <div className="mb-2 flex items-center gap-3 rounded-[4px] bg-background/45 px-3.5 py-3">
@@ -148,9 +159,60 @@ function OneQuestion({ b, pg, tap, at, onOut }: Pick<Part, "b" | "pg" | "tap"> &
         <b className="min-w-0 flex-1 text-body font-bold leading-snug">{q.says}</b>
         <Pays q={q} size={26} />
       </div>
-      <Levers>{list.map((c) => <Lever key={c.id} s={b.spec} pg={pg} change="question" c={c} question={at} onSet={(v) => tap({ ask: [at, c.id, v] })} />)}</Levers>
+      <Levers>{all.main.map((c) => <Lever key={c.id} s={b.spec} pg={pg} change="question" c={c} question={at} onSet={(v) => tap({ ask: [at, c.id, v] })} />)}</Levers>
+      <More rows={all.rows} b={b} pg={pg} at={at} put={tap} words={words} />
       {b.spec.ask.length > 1 && <TakeOut onClick={() => (tap({ drop: at }), onOut())} />}
     </>
+  );
+}
+/** Of what the catalogue keeps back, what a question's page says all the same. */
+const FIRST: ReadonlySet<string> = new Set(["closes", "pick"]);
+/** The rarer things about one question: each a row, as a game's own are in Advanced, and shut till somebody wants them. */
+function More({ rows, b, pg, at, put, words }: { rows: Control[]; b: BoardState; pg: PageFacts; at: number; put: (t: Tap) => void; words: LeverWords }) {
+  const [open, setOpen] = useState(false);
+  const [one, setOne] = useState<string | null>(null);
+  const [why, setWhy] = useState(false);
+  if (!rows.length) return null;
+  const is = rows.map((c): AdvancedRow => {
+    const lever = { change: "question", c };
+    return { key: `question.${c.id}`, name: sayOf("question", c, words), value: valueOf(lever, words), can: true, changed: (c.value ?? c.def) !== c.def, lever };
+  });
+  return (
+    <AdvancedLine n={is.length} changed={is.filter((r) => r.changed).length} open={open} onOpen={() => setOpen(!open)}>
+      <div className="bg-card py-1.5">
+        {is.map((r) => <Row key={r.key} r={r} up={one === r.key} onUp={() => (setOne(one === r.key ? null : r.key), setWhy(false))} why={why} onWhy={() => setWhy(!why)} b={b} pg={pg} open={{}} put={put} ask={at} />)}
+      </div>
+    </AdvancedLine>
+  );
+}
+/** One of their own: what they'd ask, in their words. What settles it is the show's moment it sounds like; where none does, they say which. */
+function OwnWords({ pg, onAdd }: { pg: PageFacts; onAdd: (words: string, moment: string) => void }) {
+  const [text, setText] = useState("");
+  const [which, setWhich] = useState(false);
+  const moments = pg.moments.filter((m) => m.label && m.answeredBy !== "couch");
+  if (pg.sport || !moments.length) return null;
+  const ready = text.trim().length > 2;
+  const add = () => {
+    if (!ready) return;
+    const m = C.momentFor(text, { ...pg, moments });
+    if (m) onAdd(text, m);
+    else setWhich(true);
+  };
+  return (
+    <div data-own-question className="mb-2 rounded-[4px] bg-card p-3">
+      <form className="flex items-center gap-1.5" onSubmit={(e) => (e.preventDefault(), add())}>
+        <input value={text} onChange={(e) => (setText(e.target.value), setWhich(false))} maxLength={199} enterKeyHint="done" aria-label="Ask one of your own" placeholder="Ask your own" className="h-12 min-w-0 flex-1 rounded-[3px] bg-foreground/[.07] px-3 text-body font-semibold placeholder:text-muted-foreground" />
+        <button type="submit" aria-label="Add it" disabled={!ready} className="nd-press grid size-12 flex-none place-items-center rounded-[3px] bg-foreground/[.1] disabled:opacity-25"><Plus className="size-5" strokeWidth={2.75} aria-hidden /></button>
+      </form>
+      {which && (
+        <div className="board-in">
+          <b className="block pb-1.5 pt-3 text-row font-bold">What is it about?</b>
+          <div className="max-h-[264px] overflow-y-auto rounded-[3px] bg-foreground/[.06]">
+            {moments.map((m) => <button key={m.id} type="button" data-pick={m.id} onClick={() => onAdd(text, m.id)} className="nd-press flex min-h-11 w-full items-center border-t border-border px-3 py-1.5 text-left text-row font-semibold leading-tight first:border-t-0">{m.label}</button>)}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 

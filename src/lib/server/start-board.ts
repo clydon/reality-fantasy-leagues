@@ -5,6 +5,7 @@ import { arePairs } from "@/lib/game/pairs";
 import { seasonWorth } from "@/lib/game/points-glance";
 import { publicMediaSrc } from "@/lib/game/selectors";
 import type { StartBoard } from "@/lib/game/start-board";
+import { suggestionsFor } from "@/lib/game/suggested-moments.js";
 import { finalName } from "@/lib/sports";
 import { startWord } from "@/lib/sports/make-game";
 import { questionBook } from "./answers";
@@ -67,6 +68,7 @@ export async function startBoard(user: SessionUser, seasonId: string, o: { opts:
     runs: opts.runs,
     worth: book ? seasonWorth(book, known) : [],
     saved: saved.map(({ id, name, base, points }) => ({ id, name, base, points })),
+    hints: opts.couch.id && !league ? suggestionsFor(header?.show.kind ?? "competition") : null,
     usual: league ? usualWaivers(league) : {},
     airsAt: opts.starts.find((e) => e.number === opts.from)?.airAt ?? null,
   };

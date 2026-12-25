@@ -360,7 +360,7 @@ test("every part of every kind of game says what it is, once it's asked", () => 
 });
 test("and so does everything in it, whatever it's put to", () => {
   // (Which way out counts is the sheet's own pictures; each thing's points are the Scoring page's; what a question asks says itself.)
-  const elsewhere = ["replacements.replace", "shows.points", "stats.points", "waivers.feel", ...["asked", "closes", "points", "pick", "moment", "about", "ways", "line"].map((k) => `question.${k}`)];
+  const elsewhere = ["replacements.replace", "shows.points", "stats.points", "waivers.feel", ...["words", "answer", "asked", "closes", "points", "pick", "moment", "about", "ways", "line"].map((k) => `question.${k}`)];
   for (const [key, [, options]] of Object.entries(SAY)) {
     if (elsewhere.includes(key)) continue;
     // One that's on or off is either; one with a number can be any number.

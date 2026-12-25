@@ -34,6 +34,7 @@ const on = {
     { id: "out", says: "Voted out", show: -3, of: "out" },
   ],
   saved: [{ id: "mom", name: "Mom rules", base: "nominus", points: { imm: 10 } }],
+  hints: ["Someone cries"],
   usual: {},
   airsAt: null,
 };

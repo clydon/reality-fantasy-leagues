@@ -117,6 +117,8 @@ export interface Control {
   limit?: Limit;
   /** It's there while its change is off, and setting it puts the change in (what counts double: nothing, till an episode's tapped). */
   asleep?: boolean;
+  /** Of a long list, any of them is as good as another to the game. */
+  alike?: boolean;
   /** A part of the season that can be none of them; and whether the last of its episodes is the show's finale. */
   none?: boolean;
   finale?: boolean;
@@ -262,6 +264,8 @@ export interface OwnQuestion {
 }
 /** Your own question in a season game, or why not (in words). */
 export function ownQuestion(words: string, o: OwnQuestion, pg: PageFacts): { question: Record<string, unknown> | null; why: string | null };
+/** Which of the season's moments a question in somebody's own words sounds like, by its id; null where none does. */
+export function momentFor(words: string, pg: PageFacts): string | null;
 /** Your own question added (as addQuestion: never a silent duplicate). */
 export function addOwnQuestion(spec: Spec, words: string, o: OwnQuestion, pg: PageFacts): { spec: Spec; question: Record<string, unknown> | null; index: number; added: boolean; why: string | null };
 export function homesOf(): { key: string; value: string; row: string; change: string | null; control: string | null }[];

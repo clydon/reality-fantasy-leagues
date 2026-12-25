@@ -29,6 +29,7 @@ export function boardOf(world: World, sport: boolean): StartBoard {
     runs: { choices: ["own", "live", "strict"], recommended: sport ? "live" : "own", exclusive: "live", alone: sport ? "own" : null },
     worth: sport ? [] : world.top.map((t) => ({ id: t.id, says: t.label, show: t.points, of: t.id })),
     saved: sport ? [] : [{ id: "couch", name: "Couch rules", base: "show", points: {} }],
+    hints: sport ? null : ["Someone cries", "A blindside", "Someone quits"],
     usual: {},
     airsAt: null,
   };
@@ -70,5 +71,14 @@ export const MADE: Record<string, { k: string; sport?: "season" | "game" | "week
   hurt: { k: "sp-league", sport: "season", starts: { row: "ir.takes" } },
   weeks: { k: "sp-league", sport: "season", starts: { row: "matchups.from" } },
   positions: { k: "sp-game-draft", sport: "game", starts: { row: "pool.needs" } },
+  points: { k: "h2h", starts: { part: "points" } },
+  stats: { k: "sp-league", sport: "season", starts: { part: "points" } },
+  some: { k: "fantasy", starts: { part: "points" }, made: (s, pg) => C.applyChange(s, "only", pg) },
+  chosen: { k: "objectives", starts: { part: "pick" } },
+  asks: { k: "sheet", starts: { part: "asks" } },
+  ask: { k: "sheet", starts: { part: "asks", ask: 1 } },
+  another: { k: "sheet", starts: { part: "asks", ask: "add" } },
+  own: { k: "sheet", starts: { part: "asks", ask: 3 }, made: (s, pg) => C.addOwnQuestion(s, "Does anybody find an idol", { answer: "yesNo", by: "research", moment: "idolFound" }, pg).spec },
+  bet: { k: "bank", starts: { part: "asks", ask: 0 } },
   squares: { k: "sp-squares", sport: "game", starts: { part: "squares" } },
 };

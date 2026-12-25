@@ -72,14 +72,15 @@ export function Advanced({ b, se, facts, page, open, usual = {}, onTap, start = 
   );
 }
 
-function Row({ r, up, onUp, why, onWhy, b, pg, se, facts, open, put }: { r: AdvancedRow; up: boolean; onUp: () => void; why: boolean; onWhy: () => void; b: BoardState; pg: PageFacts; se: BoardSeason; facts: BoardFacts; open: Open; put: (t: Tap) => void }) {
+/** `ask`: it's one of a question's own, by the question's place (sheets.tsx). */
+export function Row({ r, up, onUp, why, onWhy, b, pg, se, facts, open, put, ask = null }: { r: AdvancedRow; up: boolean; onUp: () => void; why: boolean; onWhy: () => void; b: BoardState; pg: PageFacts; se?: BoardSeason; facts?: BoardFacts; open: Open; put: (t: Tap) => void; ask?: number | null }) {
   const { words } = useBoard();
   const row = "flex min-h-11 w-full items-center gap-3 px-3.5 py-1.5 text-left";
   const name = <b className="min-w-0 flex-1 text-row font-semibold leading-tight">{r.name}</b>;
   const said = `max-w-[54%] text-right text-row leading-tight ${r.changed ? "font-bold" : "font-semibold text-muted-foreground"}`;
   // Settled: how it is, and nothing to open.
   if (!r.can) return <div data-advanced-row={r.key} data-settled className={`${row} text-muted-foreground`}>{name}<span className={said}>{r.value}</span></div>;
-  const change = r.lever ? (v: unknown): Tap => ({ set: [r.lever!.change, r.lever!.c.id, v] }) : null;
+  const change = r.lever ? (v: unknown): Tap => (ask !== null ? { ask: [ask, r.lever!.c.id, v] } : { set: [r.lever!.change, r.lever!.c.id, v] }) : null;
   const says = whyOf(r.key, r.lever ? (r.lever.c.value ?? r.lever.c.def) : null, words);
   const lit = up ? "bg-foreground/[.06] shadow-[inset_0_2px_0_#fff]" : "";
   // On or off has nothing to open but what it means: its name says that, its switch does it.
@@ -116,7 +117,7 @@ function Row({ r, up, onUp, why, onWhy, b, pg, se, facts, open, put }: { r: Adva
       {up && (
         <div data-advanced-control className="board-in px-3.5 pb-3.5 pt-1">
           {why && says && <Said className="pb-3">{says}</Said>}
-          {r.lever ? <Lever bare s={b.spec} pg={pg} change={r.lever.change} c={r.lever.c} held={heldTo(open, r.key)} onSet={(v) => put(change!(v))} /> : <Starts b={b} se={se} facts={facts} open={open} part={words.part} put={put} />}
+          {r.lever ? <Lever bare s={b.spec} pg={pg} change={r.lever.change} c={r.lever.c} held={heldTo(open, r.key)} question={ask} onSet={(v) => put(change!(v))} /> : se && facts ? <Starts b={b} se={se} facts={facts} open={open} part={words.part} put={put} /> : null}
         </div>
       )}
     </div>

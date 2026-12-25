@@ -1468,15 +1468,21 @@ const CHANGES = [
   // ---- The questions ----
   { id: 'addq', row: 'play', kinds: ['questions'], name: 'Add a question', line: 'Who goes home, who does a moment, how many, the order…', icon: 'plus', on: () => false, sheet: 'question' },
   {
-    id: 'card', row: 'play', kinds: ['questions'], name: 'A new card each episode', line: 'Lines drawn from the show’s moments, or our bot’s pick', icon: 'sheet',
+    id: 'card', row: 'play', kinds: ['questions', 'pick'], name: 'A new card each episode', line: 'Lines drawn from the show’s moments, or our bot’s pick', icon: 'sheet',
     homes: { 'card.from': ['moments', 'bot'] },
     fits: (s, pg) => fitsOr(isQuestions(s) && pg.moments.length >= 2, 'A sheet needs moments to draw from'),
     on: (s) => isObj(s.card) && s.card.from !== 'host',
     apply: (s, pg) => ({ ...s, card: { from: 'moments', each: Math.min(4, pg.moments.length), of: pg.moments.slice(0, 8).map((m) => m.id) }, ask: [...asks(s).filter((q) => !q.card), { id: 'sheet', ask: 'This episode’s sheet', answer: 'yesNo', points: 1, asked: 'each', card: true, settle: { by: 'moment', take: 'happened' } }] }),
-    off: (s) => ({ ...Object.fromEntries(Object.entries(s).filter(([k]) => k !== 'card')), ask: asks(s).filter((q) => !q.card) }),
+    // (A pick that's scored by what's on the card is nothing without it.)
+    off: (s) => (isPick(s) ? s : { ...Object.fromEntries(Object.entries(s).filter(([k]) => k !== 'card')), ask: asks(s).filter((q) => !q.card) }),
     controls: [
       segment('from', 'Who picks the lines', 'card.from', [['moments', 'In turn from the moments'], ['bot', 'Our bot, before each episode']], 'moments', field('card.from', 'moments')),
       stepper('each', 'Lines an episode', [1, S.MAX_CARD], 4, field('card.each', 4)),
+      ticks('of', 'Chosen from', (pg) => ((pg && pg.moments) || []).map((m) => [m.id, String(m.label || m.id)]), {
+        alike: true,
+        read: (s) => (Array.isArray(s.card.of) ? s.card.of : []),
+        write: (s, v, pg) => ({ ...s, card: { ...s.card, of: ((pg && pg.moments) || []).map((m) => m.id).filter((id) => v.includes(id)) } }),
+      }),
       segment('fallback', 'Not ready in time', 'card.fallback', [['spec', 'The next ones in turn'], ['void', 'No sheet that episode']], S.CARD.fallback, { ...field('card.fallback', S.CARD.fallback), when: (s) => isObj(s.card) && s.card.from !== 'moments' }, true),
     ],
   },
@@ -1518,7 +1524,13 @@ const CHANGES = [
     // The three it scores highest, never whichever come first in the rulebook; the list under it says which, and changes them.
     apply: (s, pg) => ({ ...s, score: { ...s.score, only: biggestFirst(pg).slice(0, 3).map((m) => m.id) } }),
     off: (s) => ({ ...s, score: Object.fromEntries(Object.entries(s.score).filter(([k]) => !['only', 'hits'].includes(k))) }),
-    controls: [segment('hits', 'Each moment counts', 'score.hits', [['every', 'Every time'], ['pick', 'Once for each of yours'], ['objective', 'Once for you']], 'every', { read: (s) => (s.score && s.score.hits) || 'every', write: (s, v) => pathSet(clone(s), 'score.hits', v === 'every' ? undefined : v) }, true)],
+    controls: [
+      // Which: the list its points are on ticks them (worth.tsx), so it's no control of its own there.
+      { id: 'of', label: 'Which count', kind: 'moments', vocab: null, options: [], def: [], more: false,
+        optionsFor: (pg) => ((pg && pg.moments) || []).map((m) => [m.id, String(m.label || m.id)]),
+        read: (s) => s.score.only,
+        write: (s, v, pg) => { const of = pg.moments.map((m) => m.id).filter((id) => v.includes(id)); return of.length ? { ...s, score: { ...s.score, only: of } } : s; } },
+      segment('hits', 'Each moment counts', 'score.hits', [['every', 'Every time'], ['pick', 'Once for each of yours'], ['objective', 'Once for you']], 'every', { read: (s) => (s.score && s.score.hits) || 'every', write: (s, v) => pathSet(clone(s), 'score.hits', v === 'every' ? undefined : v) }, true)],
   },
   {
     id: 'captain', row: 'scoring', kinds: ['draft'], name: 'A captain', line: 'One of yours scores double each week', icon: 'crown',
@@ -1619,10 +1631,15 @@ const CHANGES = [
         // Every stat the sport counts, with its points here (0: it scores nothing); a yard's fraction ("1 per 25") is the screen's to say.
         optionsFor: (pg, s) => ((pg && pg.ctx && Array.isArray(pg.ctx.stats) ? pg.ctx.stats : [])).map((x) => [x.key, String(x.label || x.key), statPoints(s)[x.key] || 0]),
         read: (s) => ({ ...statPoints(s) }),
-        // { key, points }: one stat's; 0 leaves it out (scores nothing), one the sport doesn't count changes nothing.
+        // { key, points }: one stat's; 0 leaves it out (scores nothing), one the sport doesn't count changes nothing. `by` and `on`: its points at one place ('byPlace', '4-10'), for one position
+        // ('byPosition', 'GK') or in one length of match ('byFormat', '5'), where this game has a table of those.
         write: (s, v, pg) => {
           const known = pg && pg.ctx && Array.isArray(pg.ctx.stats) ? pg.ctx.stats.some((x) => x.key === (isObj(v) && v.key)) : false;
-          return known && Number.isFinite(Number(v.points)) ? withStat(s, v.key, Number(v.points)) : s;
+          if (!known || !Number.isFinite(Number(v.points))) return s;
+          if (!v.by) return withStat(s, v.key, Number(v.points));
+          const [a, b] = v.by === 'byFormat' ? [v.on, v.key] : [v.key, v.on];
+          const table = ['byPlace', 'byPosition', 'byFormat'].includes(v.by) && isObj(s.score[v.by]) ? s.score[v.by] : null;
+          return table && isObj(table[a]) && (b in table[a] || v.by === 'byPosition') ? { ...s, score: { ...s.score, [v.by]: { ...table, [a]: { ...table[a], [b]: Number(v.points) } } } } : s;
         } },
     ],
   },
@@ -1943,6 +1960,9 @@ const QUESTION_KINDS = [
 ];
 /** A question's own controls (its sheet under The questions): how it's asked, until when, from whom, about each, its points. */
 const QUESTION_CONTROLS = [
+  // One in their own words: what it says, and whether it's answered yes or no or with somebody. (Which of the show's moments settles it is `moment`, below.)
+  text('words', 'What it asks', 199, '', { when: (q) => q.own === true, read: (q) => String(q.ask || ''), write: (q, v) => { const w = String(v || '').trim().replace(/\s+/g, ' ').slice(0, 199); return w.length < 3 ? q : { ...q, ask: /[?.!]$/.test(w) ? w : `${w}?` }; } }),
+  segment('answer', 'Answered with', 'ask.answer', [['yesNo', 'Yes or no'], ['person', 'Somebody']], 'yesNo', { when: (q) => q.own === true && isObj(q.settle) && q.settle.by === 'moment', read: (q) => q.answer, write: (q, v) => ({ ...q, answer: v, settle: { ...q.settle, take: OWN_TAKE[v] } }) }),
   segment('asked', 'Asked', 'ask.asked', [['each', 'Each episode'], ['once', 'Once'], ['every', 'Every few episodes'], ['phase', 'Each stage']], 'each', { read: (q) => q.asked || 'once', write: (q, v) => ({ ...q, asked: v, ...(v === 'every' ? { every: 2 } : {}) }) }),
   segment('closes', 'Open until', 'ask.closes', [['start', 'It starts'], ['finale', 'The finale starts']], 'start', { read: (q) => q.closes || 'start', write: (q, v) => ({ ...q, closes: v }) }, true),
   chips('points', 'Worth', [[1, '1'], [2, '2'], [3, '3'], [5, '5']], { min: 0, max: S.MAX_QUESTION_POINTS }, 2, { read: (q) => q.points, write: (q, v) => ({ ...q, points: v }) }),
@@ -1965,7 +1985,7 @@ const QUESTION_CONTROLS = [
   // are the season's (optionsFor), so a screen reads them through questionControls; writing one rewords the question (askWords)
   // unless it's in someone's own words.
   { id: 'moment', label: "What's counted", kind: 'segment', vocab: null, options: [], def: null, more: false,
-    when: (q) => counted(q), optionsFor: (pg) => [...(pg && pg.votes ? [['votes', 'Votes against']] : []), ...((pg && pg.moments) || []).map((m) => [m.id, String(m.label || m.id)])],
+    when: (q) => counted(q) || (q.own === true && isObj(q.settle) && q.settle.by === 'moment'), optionsFor: (pg) => [...(pg && pg.votes ? [['votes', 'Votes against']] : []), ...((pg && pg.moments) || []).map((m) => [m.id, String(m.label || m.id)])],
     read: (q) => (isVotes(q) ? 'votes' : q.settle && q.settle.moment) || null,
     write: (q, v) => {
       const st = { ...q.settle };
@@ -2156,6 +2176,17 @@ function ownQuestion(words, o = {}, pg) {
     q.settle = { by: 'moment', moment: m.id, take: OWN_TAKE[answer] };
   } else q.settle = { by: 'couch' };
   return { question: q, why: null };
+}
+/** Which of the season's moments a question in somebody's own words sounds like (its id): the one that shares the most of its longer words; null where none does, and they say which. */
+function momentFor(words, pg) {
+  const roots = (t) => String(t || '').toLowerCase().split(/[^a-z]+/).filter((w) => w.length > 3).map((w) => w.replace(/(ies|es|s|ed|ing)$/, ''));
+  const said = new Set(roots(words));
+  let best = null;
+  for (const m of (pg && pg.moments) || []) {
+    const n = roots(m.label).filter((w) => said.has(w)).length;
+    if (n && (!best || n > best.n)) best = { id: m.id, n };
+  }
+  return best && best.id;
 }
 /** Your own question added to a spec (addQuestion's answer: never a silent duplicate, at most the engine's questions). */
 function addOwnQuestion(spec, words, o, pg) {
@@ -2430,7 +2461,10 @@ function reachWith(k, takes, sense, at = { nums: [], stages: [] }) {
   if (k.kind === 'amounts') return { rows: (k.options || []).map(([key, words], i) => { const put = (n) => was.map((x, j) => (j === i ? n : x)); return [key, words, holds(put(was[i] - k.step)), holds(put(was[i] + k.step))]; }), say };
   // Each that can be ticked, or is: `stuck`, those that can't be unticked (the last one there is; one the game doesn't work without).
   if (k.kind === 'checklist') {
-    const all = (k.options || []).map(([v, words]) => [v, words, holds(was.includes(v) ? was.filter((x) => x !== v) : [...was, v])]);
+    // (`alike`: many, and one's as good as another to the game, so one that's in and one that isn't are asked for all of them.)
+    const can = new Map();
+    const goes = (v) => { const key = k.alike ? was.includes(v) : v; if (!can.has(key)) can.set(key, holds(was.includes(v) ? was.filter((x) => x !== v) : [...was, v])); return can.get(key); };
+    const all = (k.options || []).map(([v, words]) => [v, words, goes(v)]);
     return { options: all.filter(([v, , can]) => can || was.includes(v)).map(([v, words]) => [v, words]), stuck: all.filter(([v, , can]) => !can && was.includes(v)).map(([v]) => v), say };
   }
   const fits = (v) => !k.fits || k.fits(v);
@@ -2664,5 +2698,5 @@ module.exports = {
   KIND, CATS, BASES, SPORT, ROWS, CHANGES, QUESTION_KINDS, QUESTION_CONTROLS,
   kindOf, expand, pageFacts, check, baseById, baseSpec, leftOut, galleryFor, playRow, changeStates, changeById, applyChange, dropChange, setControl, rowLine, homesOf, betOn, offBets, noSideBets,
   searchKnown, botsFit, couchOf, questionKindsFor, addQuestion, questionControls, setQuestion, askWords,
-  MAKE_IT, makeItFor, makeIt, limitsFor, fitToLimits, controlsFor, reachOf, reachOfQuestion, MAX_BOTS, MOMENT_POINTS, ownQuestion, addOwnQuestion, OWN_ANSWERS, bankExample,
+  MAKE_IT, makeItFor, makeIt, limitsFor, fitToLimits, controlsFor, reachOf, reachOfQuestion, MAX_BOTS, MOMENT_POINTS, ownQuestion, momentFor, addOwnQuestion, OWN_ANSWERS, bankExample,
 };

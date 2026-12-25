@@ -4,21 +4,33 @@
 // changing a number, is the Scoring page's (`onAll`, `sets.own`: whoever draws these says what they do), or here under them for a game that hasn't got one yet (`sets.each`). No server
 // here: a show's sets are handed in by name.
 import { useState } from "react";
-import { ArrowRight, ChevronDown, Pencil } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, Pencil, Plus, Repeat, X } from "lucide-react";
 import type { BoardFacts, BoardWorth } from "@/lib/game/game-board";
 import { pts } from "@/lib/game/scoring-words";
-import { LEAST, MOST, STEP } from "@/lib/game/scoring-worth";
-import { Stepped } from "./controls";
+import type { OwnMoment, PointLine } from "@/lib/game/start-board";
+import { Step } from "./controls";
 import { Num } from "./kit";
 
 /** The scorings by name, in the order they're wanted: the show's own, none that take any off, each one saved. Your own numbers are always last: `own` goes to the page that changes them,
- *  `each` changes one of them here. */
+ *  under everything that scores (`PointLines`) each can be changed here. */
 export interface PointSets {
   on: string | null;
   list: { key: string; name: string }[];
   pick: (key: string) => void;
   own?: () => void;
-  each?: (id: string, points: number) => void;
+}
+/** Everything that scores, each number to change here: for a game that hasn't got a Scoring page yet. */
+export interface PointLines {
+  rows: PointLine[];
+  /** What one tap makes it; null where it goes no further. */
+  next: (line: PointLine, dir: 1 | -1) => number | null;
+  set: (id: string, points: number) => void;
+  /** Only some of them count, and which is said here: one ticked, or not. */
+  tick?: (id: string) => void;
+  /** Each counts for one: there's no number to change. */
+  still?: boolean;
+  /** Their own, scoring for whoever has the person it happens to. */
+  own?: { list: OwnMoment[]; most: number; hints: string[]; put: (list: OwnMoment[]) => void };
 }
 export function Sets({ s, onOwn }: { s: PointSets; /** Where there's no page of them to go to. */ onOwn: () => void }) {
   const tile = (on: boolean) => `nd-press flex min-h-[52px] min-w-0 items-center justify-center gap-2 rounded-[3px] px-2 py-1.5 text-center text-row font-bold leading-tight ${on ? "chosen" : "bg-foreground/[.06]"}`;
@@ -46,26 +58,101 @@ export const Stats = ({ rows }: { rows: NonNullable<BoardFacts["table"]> }) => (
   </div>
 );
 
-/** Everything that scores, each with its number to change, in the order they were in when it was opened: a row that moved as its number did would be another's by the next tap. */
-function Every({ rows, each }: { rows: BoardWorth[]; each: (id: string, points: number) => void }) {
-  const [order] = useState(() => rows.map((r) => r.id));
-  const at = new Map(rows.map((r) => [r.id, r]));
+/** One of them: its tick where only some count, its name, and its number between minus and plus. */
+function Line({ says, n, down, up, ticked, onTick, quiet = false, children, data }: { says: string; n: string | null; down?: () => void; up?: () => void; ticked?: boolean; onTick?: () => void; quiet?: boolean; children?: React.ReactNode; data: string }) {
   return (
-    <div data-points-each className="board-in bg-background/45">
-      {[...order, ...rows.map((r) => r.id).filter((id) => !order.includes(id))].flatMap((id) => {
-        const r = at.get(id);
-        return r ? [
-          <div key={id} data-each={id} className="flex min-h-[54px] items-center gap-3 border-t border-border py-1 pl-3.5 pr-2">
-            <span className={`min-w-0 flex-1 text-row font-semibold leading-tight ${r.v ? "" : "text-muted-foreground"}`}>{r.says}</span>
-            <Stepped n={r.v / STEP} min={LEAST / STEP} max={MOST / STEP} what={r.says} shown={<span style={{ fontSize: 24 }}>{pts(r.v)}</span>} onSet={(n) => each(id, n * STEP)} />
-          </div>,
-        ] : [];
-      })}
+    <div data-each={data} className="flex min-h-[54px] items-center gap-2.5 border-t border-border py-1 pl-3.5 pr-1.5">
+      {onTick && (
+        <button type="button" role="checkbox" aria-checked={!!ticked} aria-label={says} onClick={onTick} className="nd-press -my-1 -ml-3.5 grid h-[52px] w-[46px] flex-none place-items-center">
+          <span aria-hidden className={`grid size-[22px] place-items-center rounded-[3px] ${ticked ? "bg-good text-good-foreground" : "shadow-[inset_0_0_0_2px_var(--edge)]"}`}>{ticked && <Check className="size-4" strokeWidth={3.25} />}</span>
+        </button>
+      )}
+      <span className={`min-w-0 flex-1 text-row font-semibold leading-tight ${quiet ? "text-muted-foreground" : ""}`}>{says}{children}</span>
+      {n !== null && (
+        <span className="flex flex-none items-center">
+          <Step dir={-1} off={!down} what={says} onClick={() => down?.()} />
+          <output aria-label={says} className="grid w-[62px] place-items-center"><Num key={n} size={n.length > 6 ? 17 : 24} className="board-in whitespace-nowrap text-center">{n}</Num></output>
+          <Step dir={1} off={!up} what={says} onClick={() => up?.()} />
+        </span>
+      )}
     </div>
   );
 }
+const Under = ({ children }: { children: string }) => <h4 className="type-label border-t border-border px-3.5 pb-1 pt-3.5 text-muted-foreground">{children}</h4>;
+/** Everything that scores, each with its number to change, in the order they were in when it was opened: a row that moved as its number did would be another's by the next tap. A long list is
+ *  by its parts, and what pays nothing is under it all, a tap away. */
+function Every({ p }: { p: PointLines }) {
+  const [came] = useState(() => new Map(p.rows.map((r, i) => [r.id, { i, off: !!r.of && !r.v }])));
+  const [more, setMore] = useState(false);
+  const rows = [...p.rows].sort((a, b) => (came.get(a.id)?.i ?? 999) - (came.get(b.id)?.i ?? 999));
+  const [on, off] = [rows.filter((r) => !came.get(r.id)?.off), rows.filter((r) => came.get(r.id)?.off)];
+  const list = (xs: PointLine[]) =>
+    xs.map((r, i) => {
+      const [down, up] = [p.next(r, -1), p.next(r, 1)];
+      const out = r.counts === false;
+      return (
+        <div key={r.id} className="contents">
+          {r.of && r.of !== xs[i - 1]?.of && <Under>{r.of}</Under>}
+          <Line data={r.id} says={r.says} quiet={out || !r.v} n={p.still || out ? null : r.n} down={down === null ? undefined : () => p.set(r.id, down)} up={up === null ? undefined : () => p.set(r.id, up)} ticked={r.counts} onTick={p.tick && r.counts !== undefined ? () => p.tick!(r.id) : undefined} />
+        </div>
+      );
+    });
+  return (
+    <div data-points-each className="board-in bg-background/45">
+      {p.own && <Own o={p.own} />}
+      {list(on)}
+      {off.length > 0 && (
+        <button type="button" data-points-rest aria-expanded={more} onClick={() => setMore(!more)} className="nd-press flex min-h-12 w-full items-center gap-2 border-t border-border px-3.5 text-left text-row font-bold">
+          <span className="flex-1">Worth nothing <Num size={19} className="ml-1 text-muted-foreground">{off.length}</Num></span>
+          <ChevronDown className={`size-4 text-muted-foreground transition-transform ${more ? "rotate-180" : ""}`} strokeWidth={2.75} aria-hidden />
+        </button>
+      )}
+      {more && list(off)}
+    </div>
+  );
+}
+const OFTEN: Record<OwnMoment["counted"], string> = { yesNo: "Once an episode", eachTime: "Every time" };
+/** Something of their own, in their words: a line to say it on, and each one said with its number, how often it counts, and a way to take it off. */
+function Own({ o }: { o: NonNullable<PointLines["own"]> }) {
+  const [text, setText] = useState("");
+  const full = o.list.length >= o.most;
+  const add = (words: string) => {
+    const label = words.trim().replace(/\s+/g, " ").slice(0, 60);
+    if (label.length < 3 || full || o.list.some((m) => m.label.toLowerCase() === label.toLowerCase())) return;
+    o.put([...o.list, { label, counted: "yesNo", points: 1 }]);
+    setText("");
+  };
+  const put = (i: number, m: Partial<OwnMoment>) => o.put(o.list.map((x, k) => (k === i ? { ...x, ...m } : x)));
+  const hints = o.hints.filter((h) => !o.list.some((m) => m.label === h)).slice(0, 3);
+  return (
+    <>
+      <Under>Your own</Under>
+      {o.list.map((m, i) => (
+        <div key={m.label} className="relative">
+          <Line data={`own-${i}`} says={m.label} n={pts(m.points)} down={m.points > 1 ? () => put(i, { points: m.points - 1 }) : undefined} up={m.points < 10 ? () => put(i, { points: m.points + 1 }) : undefined}>
+            <span className="mt-0.5 flex items-center gap-1">
+              <button type="button" data-own-often={m.counted} onClick={() => put(i, { counted: m.counted === "yesNo" ? "eachTime" : "yesNo" })} className="nd-press -my-1.5 flex min-h-9 items-center gap-1.5 text-detail font-semibold text-muted-foreground"><Repeat className="size-3.5" aria-hidden />{OFTEN[m.counted]}</button>
+              <button type="button" aria-label={`Take off: ${m.label}`} data-own-off={i} onClick={() => o.put(o.list.filter((_, k) => k !== i))} className="nd-press -my-1.5 grid size-9 place-items-center text-muted-foreground"><X className="size-4" strokeWidth={2.5} aria-hidden /></button>
+            </span>
+          </Line>
+        </div>
+      ))}
+      {!full && (
+        <form data-own-add className="flex items-center gap-1.5 border-t border-border px-3.5 py-2.5" onSubmit={(e) => (e.preventDefault(), add(text))}>
+          <input value={text} onChange={(e) => setText(e.target.value)} maxLength={60} enterKeyHint="done" aria-label="Something of your own that scores" placeholder={hints[0] ?? "Somebody cries"} className="h-11 min-w-0 flex-1 rounded-[3px] bg-foreground/[.07] px-3 text-body font-semibold placeholder:text-muted-foreground" />
+          <button type="submit" aria-label="Add it" disabled={text.trim().length < 3} className="nd-press grid size-11 flex-none place-items-center rounded-[3px] bg-foreground/[.1] disabled:opacity-25"><Plus className="size-5" strokeWidth={2.75} aria-hidden /></button>
+        </form>
+      )}
+      {!full && !o.list.length && hints.length > 1 && (
+        <div className="flex flex-wrap gap-1.5 px-3.5 pb-3.5">
+          {hints.slice(1).map((h) => <button key={h} type="button" onClick={() => add(h)} className="nd-press flex min-h-10 items-center gap-1.5 rounded-[3px] bg-foreground/[.07] px-2.5 text-body-small font-bold"><Plus className="size-3.5" strokeWidth={2.75} aria-hidden />{h}</button>)}
+        </div>
+      )}
+    </>
+  );
+}
 /** Six of them, each where it stays whichever scoring is tried, and the way to all of them: their page (`onAll`), or here under them, to read (`rest`) or to change (`each`). */
-export function Worth({ things, all, onAll, rest = null, each = null, open, onOpen }: { things: BoardWorth[]; all: number; onAll?: () => void; rest?: { n: string; says: string }[] | null; each?: { rows: BoardWorth[]; set: (id: string, points: number) => void } | null; open: boolean; onOpen: (open: boolean) => void }) {
+export function Worth({ things, all, onAll, rest = null, each = null, open, onOpen }: { things: BoardWorth[]; all: number; onAll?: () => void; rest?: { n: string; says: string }[] | null; each?: PointLines | null; open: boolean; onOpen: (open: boolean) => void }) {
   const foot = "nd-press flex min-h-12 w-full items-center gap-2 border-t border-border px-3.5 text-left text-row font-bold";
   return (
     <div data-worth className="overflow-hidden rounded-[4px] bg-card">
@@ -82,7 +169,7 @@ export function Worth({ things, all, onAll, rest = null, each = null, open, onOp
       ) : each ? (
         <>
           <button type="button" data-all-points aria-expanded={open} onClick={() => onOpen(!open)} className={foot}><span className="flex-1">All {all}</span><ChevronDown className={`size-4 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} strokeWidth={2.75} aria-hidden /></button>
-          {open && <Every rows={each.rows} each={each.set} />}
+          {open && <Every p={each} />}
         </>
       ) : rest && rest.length > things.length ? (
         <>

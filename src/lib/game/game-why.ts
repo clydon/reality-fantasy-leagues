@@ -137,6 +137,8 @@ export const WHY: Record<string, string | Record<string, string>> = {
   // ---- the questions ----
   "card.from": { moments: "What it asks comes from what can happen on this show, a few at a time, in turn.", bot: "Our bot chooses what to ask before each {part}, from what could happen in it." },
   "card.each": "How many of these there are each {part}.",
+  "card.of": "They’re only ever chosen from these.",
+  "only.of": "Only the ones that are ticked score anything.",
   "card.fallback": { spec: "If our bot hasn’t chosen in time, the next few on its list are asked.", void: "If our bot hasn’t chosen in time, nothing’s asked for that {part}." },
   "host.closes": "Whoever’s asking has to have them ready this many hours before it airs.",
   "host.hostAnswers": { true: "Whoever asks them answers them too.", false: "Whoever asks them sits them out." },
