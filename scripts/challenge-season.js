@@ -184,7 +184,10 @@ async function played(f, key, ps, read, make, sources) {
   for (const c of cast) if (!c.startingGroup && began !== "own" && read.pairOf.has(full.get(c.name))) c.startingGroup = read.pairOf.get(full.get(c.name));
   const pairs = (at) => Season.pairsAt(ps, read, at, !!S.weekly).map((p) => p.map(Season.fullOf));
   const short = (who) => cast.find((c) => c.name === who)?.goesBy || who.split(" ")[0];
+  // Somebody who comes in partway is in no pair yet: by themselves till then, and not two strangers side by side.
+  const unpaired = began === "pairs" ? cast.filter((x) => !x.startingGroup && read.cast.find((c) => Season.fullOf(c.name) === x.name)?.since) : [];
   if (began === "pairs" && (S.stages || S.weekly)) for (const p of pairs(1)) for (const c of cast.filter((x) => p.includes(x.name))) c.startingGroup = p.map(short).join(" & ");
+  for (const c of unpaired) c.startingGroup ||= short(c.name);
   const blocks = Rules.rulesFor(key, { size: cast.length, teams: [...new Set(cast.map((c) => c.startingGroup))].sort() });
   if (!blocks) return null;
   const off = new Set(nights.nights.filter((x) => x.kind === "reunion").map((x) => x.n));
@@ -211,7 +214,7 @@ async function played(f, key, ps, read, make, sources) {
       // (Whoever's out and waiting to come back is asked about too, and answers nothing.)
       const still = asked.people.filter((x) => (comes.get(x) ?? 0) <= n && got.people[x]?.leftTheGame !== "yes" && (!mine.stints || got.people[x]?.leftTheGame === "no"));
       const how = standing(S, n, { nights, cast: mine.cast, pairs, still, fresh, short, weeks });
-      const news = fresh.map((c) => ({ name: c.name, replaces: c.replaces ? Season.fullOf(c.replaces) : null, group: c.side ?? null }));
+      const news = fresh.map((c) => ({ name: c.name, replaces: c.replaces ? Season.fullOf(c.replaces) : null, group: how?.playedAs === "teams" || (S.groups?.type === "sides" && !S.stages) ? (c.side ?? null) : null }));
       const one = {
         episode: n,
         title: e ? e.name : null,
