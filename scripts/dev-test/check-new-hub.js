@@ -563,7 +563,7 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
       check(!page.url().includes("page=") && new URL(page.url()).pathname === "/home", `back closes ${key}`);
     }
 
-    // ---- your page's numbers, and your record behind them (settings/you-record.tsx) ----
+    // ---- your page's numbers, and your record behind them (won/page.tsx) ----
     await page.locator("[data-you-door]").click();
     await page.locator("[data-your-record]").waitFor({ timeout: 30_000 });
     const me = nowHub.rankings.all.find((r) => r.userId === fx.users.alex);

@@ -53,7 +53,7 @@ const TOP = ({ screen = false } = {}) => {
 
 async function visit(page, base, q) {
   await page.goto(`${base}?${q}`, { waitUntil: "load", timeout: 120000 });
-  await page.locator("[data-lab]").first().waitFor({ timeout: 60000 });
+  await page.locator("[data-lab]").first().waitFor({ timeout: 20000, state: "attached" });
   await page.evaluate(() => document.fonts.ready);
   await page.waitForLoadState("networkidle", { timeout: 9000 }).catch(() => {});
   await page.waitForTimeout(700);
@@ -232,6 +232,10 @@ async function taps(b, base) {
       console.log("page errors:", [...new Set(b.errors)].slice(0, 6));
       process.exitCode = 1;
     }
+  } catch (e) {
+    // What the page itself said, where it never came up.
+    console.log("page errors:", [...new Set(b.errors)].slice(0, 6));
+    throw e;
   } finally {
     await b.close();
     await still.close();

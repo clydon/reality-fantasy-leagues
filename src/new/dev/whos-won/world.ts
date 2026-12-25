@@ -161,7 +161,7 @@ function tableOf(x: G): StandingRow[] {
     });
   });
   // Two teams of two, the first two the winners.
-  return x.over?.teams ? rows.map((r, i) => ({ ...r, side: i < 2 ? "t1" : "t2", sidePoints: i < 2 ? 60 : 54, place: i < 2 ? 1 : 3 })) : rows;
+  return x.over?.teams ? rows.map((r, i) => ({ ...r, side: i < 2 ? "t1" : "t2", sidePoints: i < 2 ? 60 : 54, place: i < 2 ? 1 : 2 })) : rows;
 }
 
 export function world(key: string | undefined) {

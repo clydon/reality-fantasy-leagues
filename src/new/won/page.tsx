@@ -52,11 +52,11 @@ function useLevels(pages: Record<string, Level>) {
     },
   };
 }
-/** Whether what's behind this page is the screen it stands on: only then is Back that screen's name. */
+/** Whether what's behind this page is the screen it stands on, with nothing else open over it: only then is Back that screen's name. */
 function onItsOwn(): boolean {
   const nav = typeof window === "undefined" ? undefined : (window as unknown as Browser).navigation;
   const was = nav?.currentEntry ? nav.entries()[nav.currentEntry.index - 1]?.url : null;
-  return !was || new URL(was).pathname === window.location.pathname;
+  return !was || (new URL(was).pathname === window.location.pathname && !new URL(was).searchParams.has("page"));
 }
 
 interface Props {
@@ -88,15 +88,20 @@ function Pages({ pages, won, again, couchId, me, door, retry }: Props) {
     <LookProvider look={look}>
       {Array.from({ length: DEEPEST }, (_, at) => {
         const l = stack[at];
-        const back1 = !at ? (l && onItsOwn() ? door : "Back") : nameOf(stack[at - 1]);
-        const common = { open: !!l, onClose: at === top ? back : () => {}, back: back1 };
+        const under = stack[at - 1];
+        const common = { open: !!l, onClose: at === top ? back : () => {}, back: under ? nameOf(under) : !at && l && onItsOwn() ? door : "Back" };
         const wait = retry ? <DidntLoad again={retry} /> : <Waiting />;
         const reading = (w: Won, body: ReactNode) => (
           <WonRead won={w} me={me} couchId={couchId} again={again}>
             {body}
           </WonRead>
         );
-        if (!l) return <PushedPage key={at} {...common} title="" >{null}</PushedPage>;
+        if (!l)
+          return (
+            <PushedPage key={at} {...common} title="">
+              {null}
+            </PushedPage>
+          );
         if (l.k === "band" || l.k === "season") {
           const w = !won ? null : l.k === "season" ? seasonIn(won, l.id) : { ...won, bands: won.bands.filter((b) => b.id === l.id), games: won.games.filter((g) => g.band === l.id), runs: won.runs.filter((r) => r.band === l.id), on: won.on.filter((g) => g.band === l.id) };
           const band: WonBand | undefined = w?.bands[0];

@@ -25,7 +25,7 @@ import { scoreOpen } from "./sports/score-switch";
 import { games, seasonHeaders, type Game } from "./show-space";
 import { kindOf, spanName } from "@/lib/game/spans";
 import { showWords } from "@/lib/game/show-words";
-import { wonOf, type Won } from "@/lib/game/whos-won";
+import { nobodyScored, wonOf, type Won } from "@/lib/game/whos-won";
 import { wonInOfView, type WonView } from "./whos-won";
 import { defaultNewMoments } from "@db/rulebooks.js";
 import { moveLead } from "./pick-lead";
@@ -591,7 +591,7 @@ export function archivedOf(g: GameView, ended: number): ArchivedGame {
     players: g.players,
     winners: top.map((r) => ({ name: r.name, you: r.you, id: r.userId ?? r.playerId, bot: !!r.bot })),
     level: g.table.length > 1 && top.length === g.table.length,
-    nobody: g.table.every((r) => r.total === 0 && !r.record?.wins),
+    nobody: nobodyScored(g.table.map((r) => ({ place: r.place, scored: !!r.total || !!r.record?.wins }))),
     you: mine ? { rank: mine.rank, place: mine.place, total: mine.total } : null,
   };
 }

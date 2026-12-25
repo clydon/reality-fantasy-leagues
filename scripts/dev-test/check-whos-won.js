@@ -157,7 +157,8 @@ const check = (ok, what, detail = "") => {
     async none(w) {
       await q("DELETE FROM leagues WHERE id = ANY($1::uuid[])", [Object.values(w.over)]);
       const t = await all(w, "nothing finished");
-      check(t.head("alex").head === "Nobody’s won one yet" && t.said("alex").w.on.length > 0 && /ahead/.test(t.head("alex").line), "nobody's won one, and who's ahead", JSON.stringify(t.head("alex")));
+      const words = ((x) => W.onWords(x.w, x.w.on, x.me))(t.said("alex"));
+      check(t.head("alex").head === "Nobody’s won one yet" && t.said("alex").w.on.length > 0 && /^After Episode 5, .*ahead/.test(words), "nobody's won one, and who's ahead", JSON.stringify([t.head("alex"), words]));
     },
   };
   const PEOPLE = { three: 3, many: 12 };

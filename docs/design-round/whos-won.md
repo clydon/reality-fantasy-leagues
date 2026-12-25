@@ -1,34 +1,107 @@
-# Who's won: one page, drawn two ways (Intent, first view, shape)
+# Who's won: one page, as the scoreboard
 
-2026-12-24, branch `whos-won`, from looks-live's second join. **Drawn, not built.** The user picked **People** at the first story, with one thing added: "one thing I feel like we need
-'Shows where everybody came in every game, without a tap', that's important I believe." So the seasons told in sentences are gone and every game is a row of a table, drawn two ways:
-**Where everybody came**, below, is the page as it now stands, and what's under it is how it got there. The skills ran once each: Intent (organize), Perception-First
-Design (solve), Impeccable (shape, then the drawing). The lab is `src/new/dev/whos-won/`; `scripts/dev-test/lab-static.js whos-won` draws it with no server. `whos-won-shots.js` takes its
-pictures and taps it through. The story: https://claude.ai/artifact/9QAnkmzRfVnNuxBDxsxZKS (the user's own).
+**Built 2026-12-24, branch `whos-won-build`** (from release-519). The user picked People at the first story, with one thing added: "one thing I feel like we need 'Shows where everybody
+came in every game, without a tap', that's important I believe." Then, of the two ways that was drawn, the scoreboard. This is the page as it's built. The drawing and how it got there
+are below: [How it was drawn](#how-it-was-drawn-2026-12-24-branch-whos-won).
 
-## Where everybody came
+**The sentence:** "Who's won our games, and where everybody came in every one."
 
-**The sentence now:** "Who's won our games, and where everybody came in every one."
+## What's on it
 
-**Every game is a row, everybody's a column.** The faces stand across the top and stay there as it scrolls. You're the first column, beside the games' names, so "where did I come?" is
-read straight down. Seasons are bands, newest first: the season's name quiet, its poster beside it, a line a game under it.
+Every game is a row, everybody's a column. The faces stand across the top with how many each has won under them, and stay there as it scrolls. You're the first column, beside the
+games' names. Seasons are bands, the one that finished last first.
 
 | In a cell | Means |
 |---|---|
-| A place in a square of somebody's own colour | they won it. So what's lit in a column is that person's wins, and a check adds them up |
+| A place in a square of somebody's own colour | they won it. The number under a face is the squares under it |
 | A place in the ink | where you came |
 | A place, quiet | where somebody else came |
 | "tied" under it | they shared that place |
-| A dash | they weren't in it |
-| "6 won", no square | a weekly game's own count: the season's Pick'em is one row, "of 17 weeks", and in nobody's wins |
+| A dash | they weren't in it, or it had no places |
+| "6 won", no square | a season's one-week games: a row for all of them, "of 17 weeks", in nobody's wins |
 
-- **What can't be a cell is said.** A game somebody won who has since left says "Dana won" under its name, and nobody's square is lit. A season you haven't finished stands over the
-  table with no places at all: "After Episode 9, Riley's ahead in Couch Cup and Alex in Outlast."
-- **The last line is each one's average place.** For whoever looks for a pattern; it's below everything.
-- **Read aloud, a row is a sentence:** "Couch Cup, Survivor 51: Riley 1st, Sam 2nd, you 3rd, Casey 4th, Jordan 5th".
-- **A tap** on a face is you and them, on yours your record, on a game that game. A finished season's own door still lands on its cards.
+Over it, whoever has won the most, large, in their colour. Then what's still on, as far as you've seen: a season's a row ("After Episode 9, Riley's ahead in Couch Cup and Alex in
+Outlast"); from two seasons on, one row says how many, and opens. Then the last game to finish, with how it was won and Play it again. The last line of all is everybody's average place.
 
-**Two ways.**
+A tap on a face is you and them; on yours, your record; on a game, that game; on a season's one-week games, that season's own page.
+
+**What the drawing didn't have to settle, and the couch's own games did:**
+
+- **Only whoever has finished a game has a column.** The couch has twelve people and three of them play. Somebody with none is told so in the line, and the first column is whoever's won
+  the most.
+- **A row is as tall as its game's name.** "Avoid Elimination Streak" beside six faces is three lines.
+- **From three games on in one season, what's still on is a count:** "After Episode 7, you're ahead in 5 of 10 games".
+- **One-week picks that are still on aren't listed.** Somebody can have twenty.
+- **Newest first is by the day a game ended**, not by its show's name or number. An old season played now ended when it was played.
+- **A sport's seasons are its league's year**, one band ("NFL 2026"), whichever team's season or matchup a game was made on.
+
+## What a win is
+
+One rule, in one place (`src/lib/game/whos-won.ts`), and every number of games won in the app is counted by it: this page, Wins on your own page, Won 4 of 5 games under a name on Who
+joins in, the row on the couch's own sheet, and a season's page.
+
+- **A finished game that ran longer than one episode or one week** is one win, to whoever came first in it.
+- **A shared first** is a win for each of them, and the page says one was shared. A team's win is each of its people's, and isn't shared.
+- **A game over in one episode or one week** isn't counted with those. A season's are one row, with their own count. A couch that has finished nothing else counts those.
+- **A game everybody played together** is nobody's win over the rest: "You played one together."
+- **A game nobody scored in** is nobody's: everybody's first in it, with nothing. (Added while building; a season's own page has always said "Nobody scored".)
+- **Somebody who has left**, and a computer player, keep what they won, by name: under the game ("Dana won"), and in the line ("Dana, who's left, won one"). When one of them has won
+  more than anybody here, the line says "The most on the couch".
+- **It's over only once it is for whoever's reading.** A season you haven't finished is still on, everywhere on the page, and nothing says there's more to see. So is a game whose final
+  you're holding, one that waits on somebody who can still move it, and one put away further on than you've watched.
+
+## The doors
+
+| From | Opens | At |
+|---|---|---|
+| The couch's own sheet (its name on Home), Who joins in, the older Home's More on the couch | everybody | `/home?page=won` (`?page=trophies`, the Trophy shelf's, too) |
+| Your page, the three numbers | your record | `/settings?page=record` |
+| A show's Games tab, "Who won here" | that season | `/show/<season>/games?page=archive` |
+
+What's tapped from there stands over it, a level each (`won=` in the address), so Back takes one off, and the last one goes to where you came from. A page a door landed on has one row to
+everybody's.
+
+## Where it is
+
+- `src/lib/game/whos-won.ts` the rule, the sums, who's beaten whom; `whos-won-words.ts` every sentence. Pure; `tests/whos-won.test.js`.
+- `src/lib/server/whos-won.ts` a game as it's counted, from a couch's standing or a season's view. `couch-hub.ts` puts it in the couch's one read (`won`), at the reader's own mark on
+  each season; `season-games.ts` in a season's (`/archive?record=1`), for its door and for somebody on no couch.
+- `src/new/won/` the page: `board.tsx` the scoreboard, `people.tsx` the rest of its pages, `pieces.tsx` what they share, `page.tsx` its levels and addresses, `door.tsx` what the rows that
+  open it say.
+- **A sport's game that reads its finals** (a pick on who wins, squares, a team scored by stats) keeps none of them in its state, so the couch's read had each of them scoring nothing for
+  good, and none ever finished. For this page they're stood up from their finals (`hub-standing.ts` finalStandingAt, kept in the game's card).
+
+**Proof:** `scripts/dev-test/whos-won-copy.js` (a copy of production, as each person: every place, winner and win against the game's own page), `check-whos-won.js` (made-up couches,
+through the engine and the app's routes), `whos-won-looks.js` (its pictures and taps on eighteen made-up couches: `src/new/dev/whos-won/`).
+
+## Where everything went
+
+| It was | Now |
+|---|---|
+| Trophy shelf: the sentence, everybody's wins, finished games by season | the page |
+| Trophy shelf: the games behind somebody's wins | their column; a tap on them is you and them |
+| Trophy shelf: Play one again | on the last game, and on each game of a season's own page |
+| Trophy shelf: Couch records | "Riley won again" where the game is; the longest run of right picks is a line of By the numbers |
+| Head to head (a tab of Who joins in) | gone: a tap on somebody, and you against each of them on your record. Who joins in is only who joins in, with one line: who's won the most |
+| Your record: won how many, where you came | you, on this page |
+| Your record: the games you're in now | gone from here: the Games tab has them, with your move. They stand here while you've finished none |
+| Your record: where your points came from | your row on Who joins in opens it |
+| Your record: predictions right, bingo lines | By the numbers, under us |
+| Finished games: who's won how many, the cards | that season, on this page |
+| Finished games: you against each of them | your record |
+| Finished games: only some kinds of game | gone: the one-episode ones are one thing, so there's nothing left to sift |
+| Finished games: a page at a time | kept: twenty games, then the older ones |
+| By the numbers: "Games won" under us | gone: it's this page |
+
+**Left out on purpose:** everybody against everybody as a grid; your own points, which the game's page has; why somebody's total is 5 where another's is 7, since saying it would say that
+something had ended.
+
+# How it was drawn (2026-12-24, branch `whos-won`)
+
+From looks-live's second join. The skills ran once each: Intent (organize), Perception-First Design (solve), Impeccable (shape, then the drawing). The drawing's lab is on that branch
+(69ee0ff91). The story: https://claude.ai/artifact/9QAnkmzRfVnNuxBDxsxZKS (the user's own).
+
+## Where everybody came, two ways
 
 | | **List** | **Scoreboard** |
 |---|---|---|
@@ -58,18 +131,6 @@ reading two of them last night, said they were the same page twice. They become 
 # How it got here: the first two ways
 
 (People against Games. The seasons in People were a sentence a game then; Games was a card a game, and was not picked: commit 8efebdb6f has its drawing.)
-
-## What a win is
-
-The big number has to be true, and it has to add up, whoever checks it.
-
-- **A game that ran longer than an episode or a week** is one win, to whoever came first in it.
-- **A shared first** is a win for each of them, and the page says one was shared, so four and two and one can come to six games.
-- **A game over in one episode or one week** isn't counted with those. The weekly ones of a season are **one entry**, however many there were, with their own count: whose the most
-  weeks were, of how many. A couch that only ever plays those counts those.
-- **A game everybody won or lost together** is nobody's win over the rest: its entry says so, and it's in nobody's number.
-- **Somebody who has left**, and a bot that won, keep what they won, on a quiet last row, so the column still adds up. Nothing's behind the row.
-- **A season you haven't seen the end of isn't over**, for you, anywhere on the page (below).
 
 ## The two ways (Intent)
 
@@ -149,45 +210,6 @@ The world is the app's own (DESIGN.md, Prime Time): dark, faces, people's colour
   everybody else in the order they came, small, each over its place, you ringed.
 - **Seventeen weeks are one thing:** in People a row with a count under each face, in Games a strip of seventeen faces under "Riley won the most weeks".
 - **Motion, when it's built:** the rows' pictures slide out from behind each face once, on arrival; a face chosen in Games moves the list, not the page. Nothing else moves.
-
-## Where everything went
-
-| It was | Now |
-|---|---|
-| Trophy shelf: the sentence, everybody's wins | the top of the page |
-| Trophy shelf: the games behind somebody's wins | a tap on them |
-| Trophy shelf: finished games by season | the seasons on the page |
-| Trophy shelf: Play one again | on the game itself: Play it again, on the next season |
-| Trophy shelf: Couch records | "Won it two seasons running" is said on that game's own page; the longest run of right picks is a line of By the numbers |
-| Head to head (a tab of Who joins in) | gone: a tap on somebody, and you against each of them on your record. Who joins in is only who joins in, with one line: who's won most |
-| Head to head: what somebody watches | their face opens their card, as it does everywhere |
-| Your record: won how many, where you came, by season | you, on this page |
-| Your record: the games you're in now | gone from here: the Games tab has them, with your move |
-| Your record: where your points came from | gone from here: your row on Who joins in opens it |
-| Your record: predictions right, bingo lines | By the numbers, under us |
-| Finished games: who's won how many, the cards | that season, on this page |
-| Finished games: you against each of them | your record |
-| Finished games: only some kinds of game | gone: the weekly ones are one entry, so there's nothing left to sift |
-| Finished games: a page at a time | kept: a season with more than twenty opens twenty at a time |
-| By the numbers: "Games won" under us | gone: it's this page. The rest of us stays |
-
-**Left out on purpose:** everybody against everybody as a grid. The data lover asked for it last night; it's a page for one person, and every number in it is a tap away for the pair
-that asks.
-
-## What building it takes
-
-Read from the code, for the build. Nothing here is started. `show/finished.tsx` is in `looks-live` since 1fa217899, so a branch from there has all four of the old pages.
-
-- **The couch's read has most of it** (`couch-hub.ts`): `played` is every game with the place of everybody on the couch, which is the table; `trophies.plaques` has each finished game's
-  winners, its margin in points and its season's picture; `again` what can be played again on what. It's read at the reader's own mark on each season, so nobody behind needs anything new.
-- **It lacks:** the places of somebody who's left and of a computer player (`playedOf` keeps only people still on the couch, so today their wins vanish from the count); which games were
-  over in one episode or one week; how a game was won when it isn't by points (a season's archive has the words: `season-games.ts`); the day it ended; who's ahead in the running games you
-  aren't in. Its kept copy's number goes up with it.
-- **`winsOf` counts a week's Pick'em as a win like a season's.** On the Trophy shelf as it is, seventeen weeks of football can make somebody "won the most" over whoever won three
-  seasons of Survivor. The split has to be in the count, not on the page, with its own tests.
-- **One place for the addresses:** the page, with `person=` and `season=` on it, so each door is a link and Back is the browser's; the old pages' addresses go to it.
-- **Then the old ones come out:** the Trophy shelf, Head to head's tab, Your record and Finished games, with their checks moved over (`check-look-couch.js`, `check-new-hub.js`,
-  `check-new-solo.js`, and look-show's own).
 
 ## What the first look taught
 

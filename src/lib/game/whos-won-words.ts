@@ -77,6 +77,7 @@ function rest(w: Won, s: Wins, me: number): string[] {
   const left = s.gone.filter((g) => g.gone === "left");
   return [
     s.shared ? (mine ? "You shared one." : s.shared === 1 ? "One was shared." : `${s.shared} were shared.`) : "",
+    s.teams ? (s.teams === 1 ? "One was a team’s." : `${s.teams} were teams’.`) : "",
     s.together ? `You played ${one(s.together)} together.` : "",
     s.nobody ? (s.short ? `Nobody won ${one(s.nobody)}.` : `Nobody scored in ${one(s.nobody)}.`) : "",
     bots ? `Bots won ${one(bots)}.` : "",
@@ -91,7 +92,9 @@ export function headOf(w: Won, me: number): Head {
   if (!s.total) {
     const rows = leadingIn(w);
     const lead = rows.filter((r) => r.won && r.won === rows[0].won).map((r) => r.i);
-    const line = !w.on.length ? null : !lead.length ? "Nobody’s ahead yet." : `${namesOf(w, lead, me)}${are(lead, me)} ahead in ${w.on.length === 1 ? w.on[0].name : `${rows[0].won} of ${w.on.length} so far`}.`;
+    // One season on says it in its own row, right under the faces.
+    const more = new Set(w.on.map((g) => g.band)).size > 1;
+    const line = !more ? null : !lead.length ? "Nobody’s ahead yet." : `${namesOf(w, lead, me)}${are(lead, me)} ahead in ${rows[0].won === w.on.length ? (w.on.length === 2 ? "both" : `all ${w.on.length}`) : `${rows[0].won} of ${w.on.length}`} so far.`;
     return { top: [], head: "Nobody’s won one yet", line };
   }
   const part = partOf(w, s);
@@ -114,7 +117,7 @@ export function headOf(w: Won, me: number): Head {
   const each = `${most} each, of ${count(s.total, part)}.`;
   // Somebody who's gone won more: it isn't the most of all, and says so.
   const bots = s.gone.filter((g) => g.gone === "bot").reduce((n, g) => n + g.won, 0);
-  if (Math.max(bots, ...s.gone.map((g) => (g.gone === "left" ? g.won : 0))) > most) return said(`${whoHas(w, top, me)} won ${most}${top.length > 1 ? " each" : ""}`, `The most on the couch, of ${count(s.total, part)}.`);
+  if (Math.max(bots, ...s.gone.map((g) => (g.gone === "left" ? g.won : 0))) > most) return said(`${whoHas(w, top, me)} won ${most}${top.length > 1 ? " each," : ""} of ${s.total}`, "The most on the couch.");
   if (top.length === 1 && most === s.total) return said(`${whoHas(w, top, me)} won ${allOf(s.total, part)}`);
   if (top.length > 1 && top.length === s.rows.length) return said(top.length > 2 ? (top.includes(me) ? "You’re all level" : "Everybody’s level") : top.includes(me) ? "You’re level" : `${who} are level`, each);
   return said(`${whoHas(w, top, me)} won the most`, top.length > 1 ? each : `${most} of ${count(s.total, part)}.`);
@@ -179,7 +182,7 @@ export function onWords(w: Won, games: WonGame[], me: number): string {
   if (games.length > 2) {
     const n = w.people.map((_, i) => led.filter((g) => winnersOf(g).includes(i)).length);
     const best = me >= 0 && n[me] ? me : n.indexOf(Math.max(...n));
-    return n[best] ? say(`${called(w, best, me)}${best === me ? "’re" : "’s"} ahead in ${n[best]} of ${games.length} games`) : `${after ? `${after}n` : "N"}obody’s ahead in any of ${games.length} games`;
+    return n[best] ? say(`${called(w, best, me)}${best === me ? "’re" : "’s"} ahead in ${n[best] === games.length ? `all ${games.length}` : `${n[best]} of ${games.length}`} games`) : `${after ? `${after}n` : "N"}obody’s ahead in any of ${games.length} games`;
   }
   const lead = (g: WonGame, first: boolean) => {
     const ids = winnersOf(g);

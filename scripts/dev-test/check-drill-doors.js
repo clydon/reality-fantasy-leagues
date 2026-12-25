@@ -410,10 +410,10 @@ const wanted = (id) => !ONLY || new RegExp(ONLY).test(id);
         await shot("chat-episode", "back");
         return p.url() === chatUrl ? null : `back landed on ${p.url()}, not the chat`;
       });
-      // Your record (settings/you-record.tsx): a game on it opens that game, and back lands on the record.
+      // Your record (won/page.tsx): a game on it opens that game, and back lands on the record.
       await step("record-game", async () => {
         await p.goto(`${BASE}/settings?page=record`, { waitUntil: "domcontentloaded" });
-        const row = p.locator('[data-you-page="Your record"] [data-row^="game-"]').first();
+        const row = p.locator("[data-yours] [data-came-game]").first();
         await row.waitFor({ timeout: 45000 }).catch(() => {});
         if (!(await row.count())) return "SKIP: no game on alex's record";
         await wait(p, 700);

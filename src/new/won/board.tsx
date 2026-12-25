@@ -130,10 +130,12 @@ export function Board({ onPerson, onSeason }: { onPerson: (id: string) => void; 
   return (
     <div ref={box} data-board={people.length} data-slides={slides || undefined}>
       <div className="sticky top-14 z-[2] flex items-stretch border-b border-border bg-background/95 pb-2.5 pt-2 backdrop-blur-sm" style={{ paddingLeft: GUTTER }}>
-        <span className="type-small flex flex-none items-end pb-0.5 text-muted-foreground" style={{ width: label }}>
-          {counted}
+        <span className={`relative z-[1] flex flex-none ${edge}`}>
+          <span className="type-small flex flex-none items-end pb-0.5 text-muted-foreground" style={{ width: label }}>
+            {counted}
+          </span>
+          {you && faces([me])}
         </span>
-        {you && faces([me])}
         <div ref={head} className={`min-w-0 flex-1 overflow-hidden ${fade}`}>
           <div className="flex h-full" style={{ width: wide }}>
             {faces(rest)}

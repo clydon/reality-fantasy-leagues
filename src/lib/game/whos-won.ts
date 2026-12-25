@@ -231,8 +231,9 @@ export interface Wins {
   rows: WinRow[];
   /** What somebody who's gone won, most first. */
   gone: { name: string; gone: "bot" | "left"; won: number }[];
-  /** Of the ones counted: shared, played together, and nobody's. */
+  /** Of the ones counted: shared, won by a team, played together, and nobody's. */
   shared: number;
+  teams: number;
   together: number;
   nobody: number;
 }
@@ -265,6 +266,7 @@ export function winsIn(w: Won): Wins {
     rows: rows.filter((r) => !r.gone && r.of > 0).sort(order),
     gone: rows.flatMap((r) => (r.gone && r.won ? [{ name: r.name, gone: r.gone, won: r.won }] : [])).sort((a, b) => b.won - a.won || a.name.localeCompare(b.name)),
     shared: short ? week.filter((g) => g.who.length > 1).length : w.games.filter(sharedIn).length,
+    teams: short ? 0 : w.games.filter((g) => winnersOf(g).length > 1 && !sharedIn(g)).length,
     together: short ? 0 : w.games.filter((g) => g.together).length,
     nobody: short ? week.filter((g) => !g.who.length).length : w.games.filter((g) => g.nobody).length,
   };

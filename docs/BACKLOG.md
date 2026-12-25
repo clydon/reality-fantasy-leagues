@@ -3411,7 +3411,7 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
 - **928** With nothing kept on the phone and no signal, Home says "Loading your couch…" for as long as it lasts, and never that there's no signal. It comes back by itself a few seconds after. [XS · words]
 - **929** Somebody new who comes by a link waits about 4.8 s here (nearer 10 on a busy PC) between "That's me" and the picks: an account made, the game joined, the page read, one after the other. Time each, and draw the picks while the account's still being made. [S · speed]
 - **930** A pool somebody plays alone ends on a nearly bare page: no field to be placed in, and nothing that says how they did against what was likely. It wants an end of its own. [S · design]
-- **931** `winsOf` (src/lib/server/couch-standings.ts) counts a week's Pick'em as a whole win beside a season's, and drops whoever has left the couch. Who's won needs both settled first. [S · with Who's won]
+- ~~**931**~~ **done** (2026-12-24, branch `whos-won-build`): one rule for what a win is, in one place (`src/lib/game/whos-won.ts`). A season's one-week games are a row of their own, in nobody's wins; somebody who's left keeps theirs, by name; and every number of games won in the app is counted by it ([whos-won.md](design-round/whos-won.md)).
 - **932** A game at its own pace tells everybody in it how far each person has watched, somebody who hides that in Settings (Who sees what) included. Say so where it's hidden, or hold it there too: the end of [PLAN-ways-in.md](PLAN-ways-in.md) on branch `ways-in`. [S · privacy]
 - **933** Tonight's Stats were seen twice as empty grey boxes in pictures at 412 px. Find what they were waiting on, and draw nothing till there's something. [XS · look]
 - **934** `tests/cards.test.js` ("0480's way back") fails now and then when another run is on the same database. Give it a season of its own. [XS · tests]
@@ -3423,6 +3423,11 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
 - **940** The first opening of a league's Schedule and Games after a restart took 6 s on the live server (December 24, 3:53 PM: /api/sports/calls, laps and screen, all behind a season's stats asked of ESPN, `readyLeague` stats=2702). Make it in the quiet, or don't wait for it. [S · speed]
 - **941** A sport's Start a game asks "When you play: Your own pace", which only keeps the result from you till you've watched, as each person's own Scores switch does already. The user (December 24): "shouldn't they always be live? At least with sports right?" See whether it can go from every sport's set-up: always live, picks lock at the start, scores kept by each person's switch. [S · game, waits on a look at what it still does]
 - **942** Somebody new who puts a whole old season on their list waits 4 to 5 s for Home's first two reads after it (seen here on a busy PC, December 24; quick after that): the season's episodes are read for the first time with them waiting. Make its card as the season's added. [S · speed]
+
+### Who's won: what's left (2026-12-24, branch `whos-won-build`; 960 to 961)
+
+- **960** For everything but Who's won, the couch's read has a sport's pick or stats game as never having started: its stored state has none of its finals, so `hub.games` keeps it among the games you're still in for good (the older Home's "28 games you're in"). `hub-standing.ts` finalStandingAt stands one up from its finals; the rest of the read could use it too. Look at what Home would then say of a pick that's over before it does. [S · server]
+- **961** Somebody who's left a game goes by the name they played under in its standings now (`game-view.ts` tableOf). `disablePlayer` still renames the seat, so a draft's board, a lineup or a night's row may say "disabled_player_4821": look at each, and name them the same way. [S · look]
 
 ### What the readers' test found (2026-12-24; 891 to 893)
 

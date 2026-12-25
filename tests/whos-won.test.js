@@ -84,7 +84,7 @@ test("somebody taken off the couch whose account still holds the seat has left i
 
 test("when somebody who's gone has won more, it isn't said to be the most of all", () => {
   const w = wonFrom([game("a", "s51", ["*Ada", "ann", "bo"]), game("b", "s50", ["*Bix", "ann", "bo"]), game("c", "s49", ["bo", "ann"])], people);
-  assert.deepEqual(W.headOf(w, me(w)), { top: [me(w, "bo")], head: "Bo has won 1", line: "The most on the couch, of 3 games. You’ve won none. Bots won 2." });
+  assert.deepEqual(W.headOf(w, me(w)), { top: [me(w, "bo")], head: "Bo has won 1 of 3", line: "The most on the couch. You’ve won none. Bots won 2." });
 });
 
 test("a team's win is each of its people's, and they never played each other; two sharing a seat are one", () => {
@@ -93,7 +93,8 @@ test("a team's win is each of its people's, and they never played each other; tw
   const seat = game("seat", "s50", ["x"], { rows: rows(["cy=di", "ann"], { cy: { seat: "one" }, di: { seat: "one" } }) });
   const w = wonFrom([teams, seat], people);
   assert.deepEqual(won(w), { ann: 1, bo: 1, cy: 1, di: 1 });
-  assert.equal(winsIn(w).shared, 0, "a team's isn't shared between two who were level");
+  assert.deepEqual([winsIn(w).shared, winsIn(w).teams], [0, 2], "a team's isn't shared between two who were level");
+  assert.match(W.headOf(w, me(w)).line, /2 were teams’\./, "and is said, or four wins in two games wouldn't add up");
   const g = w.games.find((x) => x.id === "teams");
   assert.deepEqual([sharedIn(g), tiedIn(g, me(w)), winnersOf(g).length], [false, false, 2]);
   assert.equal(W.wonWords(w, g, me(w)), "You and Bo won");
@@ -118,7 +119,11 @@ test("it isn't over for you till it is: behind, waiting on somebody, or put away
   // Whoever's level on it is said as the others are: the same words for a season that isn't over for anybody.
   const live = wonFrom([game("behind", "s51", ["bo", "ann"], { ended: false, through: 9 })], people);
   assert.equal(W.onWords(live, live.on, me(live)), "After Episode 9, Bo’s ahead in behind");
-  assert.deepEqual(W.headOf(live, me(live)), { top: [], head: "Nobody’s won one yet", line: "Bo’s ahead in behind." });
+  assert.deepEqual(W.headOf(live, me(live)), { top: [], head: "Nobody’s won one yet", line: null }, "its one season says who's ahead, in its own row");
+  const two = wonFrom([game("x", "s51", ["bo", "ann"], { ended: false, through: 9 }), game("y", "t4", ["bo", "ann"], { ended: false, through: 3 })], people);
+  assert.equal(W.headOf(two, me(two)).line, "Bo’s ahead in both so far.");
+  const three = wonFrom(["a", "b", "c"].map((k) => game(k, "s51", ["bo", "ann"], { ended: false, through: 12 })), people);
+  assert.equal(W.onWords(three, three.on, me(three)), "After Episode 12, Bo’s ahead in all 3 games");
   assert.deepEqual(leadingIn(live).map((r) => [r.name, r.won]), [["Bo", 1], ["Ann", 0]]);
   // Put away where you'd got to is over where it stood.
   assert.deepEqual(wonFrom([game("away", "s51", ["cy", "ann"], { ended: true, through: 9 })], people).games.map((g) => g.id), ["away"]);
