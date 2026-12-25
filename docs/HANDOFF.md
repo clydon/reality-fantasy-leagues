@@ -20,6 +20,9 @@ puts its build notes in its plan, not here.
 ## Live (production = origin/master: the clock's episode write-ups fixed, pushed 2026-12-06 night)
 
 Newest first. The plan or archive section named holds the detail.
+- **A party knows you when you're signed in, and a night can be kept: built, not released** (2026-12-25, branch `kept-nights`, over release 5.21 and `one-room-2`; [PLAN-guests.md](PLAN-guests.md), "A night kept, and the couch line, as built"). **Migration 0521, and `caddy.sh --go` with it** ([RELEASE-ROOMS.md](RELEASE-ROOMS.md)). The user sees the last page
+  before it goes live. The party's page may ask our server two things now (`/api/party/`), for somebody signed in or as a night's kept, and nothing else. To reuse: `check-nights-pages.js` (the party's page, the rooms and the app at one address, on phones), `check-couch-line.js` `up` (a live NFL game with a drafted game and a Pick'em on it),
+  `src/play/podium.tsx` (who won, for anything that has a table). Left: BACKLOG 1021 to 1023.
 - **One Home: built, not released** (2026-12-25, branch `old-home-out`, with release-521 to b750a20d4 joined in; [PLAN-hub.md](PLAN-hub.md), "One Home"). No migration. The older Home, its switch in Settings, the TV guide's page and
   the hub's lab are out; somebody with nothing on Home yet has a page of its own (`channels/first-page.tsx`). To reuse: `home-ways.js` (Home as a hand uses it, for any check), `check-first-page.js`
   (nineteen kinds of person, on a built release too). Later: the two columns nobody reads (BACKLOG 985). In the same branch, found by its checks: "Not yet" to "Watched all of Episode 4?", asked from Home or a
