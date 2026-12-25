@@ -86,14 +86,23 @@ function doneWords(l: Stats | undefined): string {
   ].filter(Boolean);
   return out.length ? out.join(", ").replace(/^./, (x) => x.toUpperCase()) : "Nothing yet";
 }
-const Pairs = ({ rows }: { rows: [string, number | null, string, number | null][] }) => {
+/** What a number's of, and the same in fewer letters for a narrow phone. */
+type Of = string | [wide: string, narrow: string];
+const Pairs = ({ rows }: { rows: [Of, number | null, Of, number | null][] }) => {
   const fine = rows.filter((r) => r[1] != null || r[3] != null);
   if (!fine.length) return null;
-  const cell = (what: string, n: number | null) => (
+  const cell = (what: Of, n: number | null) => (
     <span className="flex min-w-0 flex-1 items-baseline justify-between gap-2 text-row font-semibold">
       {n != null && (
         <>
-          <span className="min-w-0 truncate">{what}</span>
+          {typeof what === "string" ? (
+            <span className="min-w-0 truncate">{what}</span>
+          ) : (
+            <span className="min-w-0 truncate">
+              <span className="max-[374px]:hidden">{what[0]}</span>
+              <span className="hidden max-[374px]:inline">{what[1]}</span>
+            </span>
+          )}
           <b className="type-num gl-20 leading-none">{n.toFixed(1)}</b>
         </>
       )}
@@ -102,7 +111,7 @@ const Pairs = ({ rows }: { rows: [string, number | null, string, number | null][
   return (
     <div className="mt-2 overflow-hidden rounded-[4px] bg-background px-3.5">
       {fine.map(([a, x, b, y]) => (
-        <div key={a} className="flex min-h-11 items-center gap-3 border-t border-border first:border-t-0">
+        <div key={String(a)} className="flex min-h-11 items-center gap-3 border-t border-border first:border-t-0">
           {cell(a, x)}
           <i aria-hidden className="h-6 w-px flex-none bg-border" />
           {cell(b, y)}
@@ -148,7 +157,7 @@ export function PlayerSheet({ id, n, g, onClose }: { id: string | null; n: Numbe
             <LastFive five={m.five} h={56} wide colour={teamField(side.color, "lit")} />
           </div>
         )}
-        {m && <Pairs rows={[["Away", m.away, "Home", m.home], [`Against the ${other?.short ?? ""}`, m.vs, "Indoors", m.in], ["First half", m.first, "Second half", m.second]]} />}
+        {m && <Pairs rows={[["Away", m.away, "Home", m.home], [[`Against the ${other?.short ?? ""}`, `vs ${other?.abbr ?? ""}`], m.vs, "Indoors", m.in], [["First half", "1st half"], m.first, ["Second half", "2nd half"], m.second]]} />}
       </div>
     </Sheet>
   );
