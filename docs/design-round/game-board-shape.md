@@ -1,0 +1,51 @@
+# A game's settings, seen; and what to play tonight
+
+2026-12-25, branch `game-board`. **Drawn and waiting for the user's look.** To tap through: https://claude.ai/artifact/8f4r5LCzKyw79e4MWrFrro. The lab: `src/new/dev/board-lab/`, `scripts/dev-test/board-lab.js` (check, shots, try), `board-try-walk.js`.
+
+## What was asked
+
+- On the page drawn as seven sentences (`replacements-spec.md`, 6:35 AM): "The sentences does not mesh well with the app, I've seen you suggest sentences with dropdowns in the sentence before and I don't want to see that ever again. What I see from you is very wordy, the
+  graphics do not help the at-a-glance understanding. It needs much more thought. Consider the fact we might have to make dynamic setting components. Also more importantly consider all the game types and capabilities in a game."
+- On the four rows inside a watch along (6:45 AM): "The what we are playing should resemble our game picker right? Because we can basically do anything the game does as long as it's locked to one episode/game. We want this picker to look good, modern and approachable for newcomers. Show me options."
+
+## The settings page
+
+**One block that is the game**, not a list about it. In the order somebody asks: what do I have, how do I win, when's it due, what makes this game itself (lives, a captain, traitors, a price), how long, what's worth points, and the rest. Then who's in it, then what it could still have.
+
+- **A part is drawn as the thing.** Three of five play: three faces large, two small beside them. Three lives: three hearts. Head to head: two of you. The season: its line, with the next episode on it and whoever plays for it at the end. Points: the numbers.
+- **One word where the drawing can't say which question it answers** (To win, Due). Nothing is explained in a line of text. No name is longer than three words, or four with the number in it.
+- **Six controls and no more**, chosen by the kind of value: a count (minus and plus), a choice (each way as a picture), an amount (the numbers), on or off (a switch), when (a place on the season's line), what it's worth (its own page: Scoring). Every one of the catalogue's 95 controls is one of them, and has
+  its short name in `levers.tsx` `SAY`.
+- **It's never drawn for one game.** `cellsOf(spec)` reads the parts off the game's own spec; `leversOf` reads what can change, and to what, off `start-gallery`'s `changeStates`. So a kind nobody has made yet has a page. 29 kinds drawn, 172 parts opened in the walk.
+- **What it could still have** (Extras) is on the page with how many, and only what the engine's own check takes for this game, couch and season.
+- **Set for good:** no arrow, and under "Already set" in its sheet. A padlock is only ever "due".
+
+### Read cold, once (a grandmother of 68 and a man who runs three leagues, from the pictures alone)
+
+| Read as | Now |
+|---|---|
+| "Can share": send the photo to family. "One each": one player per person | Anyone's · Yours alone |
+| Can't see how to add somebody | Everybody's faces and a plus in the page's head; Who's in before Extras |
+| "+24 more", "+13 games": points, a spread | All 28 · 14 games |
+| Who are the fox and the bear? The trophy is somewhere else | "To win" over it; whoever plays for it at the end stands by the trophy |
+| "500 to bet": money | 500 chips, Most chips |
+| A sheet's X: did it keep my 4? | Done |
+| Grey is sitting, voted out, used and knocked out | Grey only with the red stroke. Whoever sits is small, in colour |
+| Padlocks for "due" and "can't change" | Due only |
+| Longest lasting +18: points for what? | A point a place |
+| Bounties "I can't vote"; a bank; crossed arrows for a hat; prices that move | A target on a face · chips · a hat · $34 → $41 |
+
+## Tonight's picker
+
+Start a game's own groups, held to one night. **A**, the dial as it is. **B**, a wall of covers made of tonight's own players or cast; one opens on how it plays in three steps, how it's set (the same block as Settings) and one yellow button. **C**, one at a time. Mine is **B**: whoever's new chooses by looking. The
+grandmother wanted C (one big picture, three steps, one button), which is what B opens on.
+
+- **A cover is drawn from the game** (`covers.tsx`), at three sizes, on tonight's colours or the show's picture. Whatever's picked, use them in Start a game too, so the two are one picker.
+- Opens on what anybody could answer (Touchdowns, "Who'll score?"; Who's going home), never on Draft.
+- The number beside All is how many fit one night. Twelve are drawn for each so far.
+
+## Building it, once it's picked
+
+1. The page: `cellsOf` and the drawings into `src/lib/game/` and `src/new/manage/`; the lab's levers over today's writes (`settingsWrite` knows what can change once a game's on: that decides what's under "Already set"). One read in place of the seven there are now (`replacements-build.md`, slice 1's numbers).
+2. The covers, then the wall in the watch along (one-room's step 4), then in Start a game.
+3. A new control in the catalogue without a short name in `SAY`, or a change no part opens, fails a test.
