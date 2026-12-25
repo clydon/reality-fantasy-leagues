@@ -15,7 +15,7 @@ something to be about and stays out of its way.
 | Ten times | A question, up to 15 seconds, less once everybody who's playing is in; who said what; which it was. Then nothing but the talk, till at least 20 seconds after it came up. About four minutes in all |
 | Then | The crown changes heads on a card of its own. One line in the talk says so |
 | Till the kick-off | A line under the field: "Mo has the crown", and "10 more questions". It takes two of you |
-| The second half kicks off, on that phone | It's gone, whatever it was in the middle of |
+| The second half kicks off, on that phone | It's gone, whatever it was in the middle of. A phone that's behind has what was up told to it, and then the talk till its own kick-off |
 
 ## Decided, and why
 
@@ -46,7 +46,8 @@ something to be about and stays out of its way.
 The room can't read a play. Each phone says so when its own plays get there, with what it would ask; the room starts a round when two people's phones have, on two connections (or the host's own Wi-Fi), one in
 ten of a crowd. What most of them would ask is what's asked, as ids; each phone writes the words from its own numbers. **Two phones that lie start a round nobody else sees:** a phone shows
 it only while its own plays are at half-time, and only a round called then counts. **A question counts for the crown if it opened before the kick-off, by ESPN's own time for it.** That's one time, the same on every
-phone, so the one that was fifty seconds behind and had two more, somebody who came in halfway, one that lost its signal and one opened in the 4th quarter all end with the same crown.
+phone, so the one that was fifty seconds behind, somebody who came in halfway, one that lost its signal and one opened in the 4th quarter all end with the same crown. What opens after it isn't asked, not even on a phone
+that's still at half-time: "You had it", and a count that didn't move.
 
 `src/play/room/half.ts` is all of that; `half-card.tsx` draws it; the room's side is `halfTime`, `halfAt` and `callRound` in `rooms/src/room.ts`; the times are `HALF` in `protocol.ts`.
 

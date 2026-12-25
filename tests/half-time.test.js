@@ -97,7 +97,7 @@ test("nobody with three right leaves the crown where it was; nor does anybody we
   const q = quizOf({ a: 5 }, { t: T0 + MIN, n: 10, knows: { b: 9, c: 7 } });
   assert.deepEqual(now(q, q.rounds[0].over + 1_000, { out: ["b"] }).crowns, ["c"]);
   assert.deepEqual(now(q, q.rounds[0].over + 1_000, { out: ["a", "b", "c"] }).crowns, []);
-  // Four of the ten had opened as they kicked off, and the phone that's fifty seconds behind goes on for three more.
+  // Four of the ten had opened as they kicked off, and three more before anybody's phone knew.
   const to = q.at[q.rounds[0].k + 4] - 1;
   const cut = quizOf({ a: 5 }, { t: T0 + MIN, n: 7, knows: { b: 3, c: 7 }, over: false });
   cut.said[cut.rounds[0].k + 3] = [["b", right(cut.rounds[0].k + 3), 900], ["c", 1 - right(cut.rounds[0].k + 3), 900]];
@@ -137,6 +137,12 @@ test("a question goes as its room says: out, everyone's answers, which it was, a
   assert.equal(now(q, shut + HALF.closed + HALF.told + 1_000).on, true, "the quiet between them's still the round");
   // Nobody answered: there's nobody's answer to show.
   assert.equal(now({ ...q, said: { ...q.said, [k]: [] } }, shut + 10).card.phase, "told");
+  // The second half's kicked off, and this television hasn't got there: what was up is told all the same, and one that's opened since would count for
+  // nobody, so it isn't asked.
+  const kicked = (to) => now(q, shut + HALF.closed + 10, { h: { ...H, to } }).card?.phase ?? null;
+  assert.deepEqual([kicked(q.at[k] + 1), kicked(q.at[k] - 1)], ["told", null]);
+  const none = now(open, q.at[k] + 4_000, { h: { ...H, to: q.at[k] - 1 } });
+  assert.deepEqual([none.card, none.on, none.row], [null, true, null]);
   // Off, or no line to the room: nothing up, and the crown where it was.
   const off = now(q, shut + 10, { on: false });
   assert.deepEqual([off.card, off.on], [null, false]);

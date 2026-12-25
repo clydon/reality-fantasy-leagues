@@ -415,20 +415,20 @@ test("half-time: the same questions at the same moment on every phone once each 
   assert.equal(n.room.s.quiz.rounds.length, 2);
   // On to the kick-off, as each phone has it.
   const kick = f(w);
-  let [samGone, beaGone, open] = [0, 0, null];
+  let [samGone, beaGone] = [0, 0];
   w.to(kick - h.from + 4 * 60_000, () => {
     const z = (p) => p.game.trivia(n.now).card;
-    if (!samGone && halfOf(sam.game.plays).kick) (samGone = n.now), (open = n.room.s.quiz.shut == null), assert.equal(z(sam), null, "gone the moment it kicks off, whatever it was in the middle of");
-    if (samGone && !beaGone && !halfOf(bea.game.plays).kick && z(bea)?.phase === "ask") bea.last50 = true;
+    if (!samGone && halfOf(sam.game.plays).kick) (samGone = n.now), assert.equal(z(sam), null, "gone the moment it kicks off, whatever it was in the middle of");
     if (!beaGone && halfOf(bea.game.plays).kick) (beaGone = n.now), assert.equal(z(bea), null);
   });
-  void open;
-  assert.ok(beaGone - samGone >= 49_000 && bea.last50, "the one that's behind has its last seconds of it");
+  assert.ok(beaGone - samGone >= 49_000, "each in its own time");
   assert.deepEqual(w.early, []);
   const quiz = n.room.s.quiz;
-  const after = Object.entries(quiz.at).filter(([, t]) => t >= kick).map(([k]) => Number(k));
-  assert.ok(after.length >= 1, "and was asked something after everybody else's had kicked off");
-  assert.ok(after.some((k) => quiz.said[k]?.some((x) => x[0] === bea.s.me)), "which it answered");
+  const last = Math.max(...Object.entries(quiz.at).filter(([, t]) => t < kick).map(([k]) => Number(k)));
+  assert.ok(w.seen.get("Bea").some((x) => x.key === `q${last}:told`), "the one that's behind is told what was up as it kicked off");
+  assert.ok(quiz.k > last, "the room, which can't read a play, goes on");
+  assert.deepEqual(w.seen.get("Bea").filter((x) => x.phase === "ask" && x.t > samGone), [], "but nobody's asked what would count for nothing");
+  assert.ok(quiz.rounds[1].over, "and it rests, with nobody answering");
   // Somebody who comes in when it's all over counts as the rest do.
   const late = w.join("Late");
   w.to(kick - h.from + 5 * 60_000);

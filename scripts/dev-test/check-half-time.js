@@ -391,7 +391,8 @@ function read() {
       await wait(150);
     }
     ok(kicked.Sam && kicked.Dev && kicked.Dev - kicked.Sam > BEHIND - 12_000, "each in its own time", `${Math.round((kicked.Dev - kicked.Sam) / 1000)} s apart`);
-    note(`Dev was asked ${after} after Sam's had kicked off`);
+    // One that came up in the moment between two phones hearing of it is all there can be.
+    ok(after < 2, "nor is anything asked, once it's kicked off, that would count for nobody", String(after));
     await wait(4_000);
     const end2 = [await crowned(a), await crowned(b)];
     ok(end2[0] === end2[1] && end2[0], "the second half starts with the same crown on both", end2.join(" / "));
