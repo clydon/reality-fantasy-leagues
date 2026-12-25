@@ -184,7 +184,7 @@ const showIn = (prompt) => Object.keys(ANSWERS).find((name) => prompt.includes(n
       await shot("call-sheet-faces");
       shack = (await pool.query("SELECT ss.id FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE s.tvmaze_id = 990001 ORDER BY ss.season_number DESC LIMIT 1")).rows[0].id;
       // Continue in background, and it's on Home (its poster says nothing of getting ready: BACKLOG 673).
-      await page.locator("[data-added-done]").click();
+      await page.locator("[role=dialog][data-open] [aria-label=Close]").click();
       await Home.tune(page, shack);
       await shot("home");
       await page.goto(`${A.BASE}/show/${shack}/episodes`);

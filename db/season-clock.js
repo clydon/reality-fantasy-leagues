@@ -11,7 +11,7 @@ async function loadSeasons(pool, where, params = []) {
   // No default: auto-research's was its own switch, and a caller that forgot would read every season or none without a word.
   if (typeof where !== "string" || !where.trim()) throw new Error("loadSeasons: say which seasons (a WHERE over ss and s)");
   const { rows } = await pool.query(
-    `SELECT ss.id, ss.season_number, ss.called, s.slug, s.id AS show_id,
+    `SELECT ss.id, ss.season_number, ss.called, s.slug, s.id AS show_id, s.kind,
             to_char(ss.premiere_date, 'YYYY-MM-DD') AS premiere_date, to_char(ss.air_time, 'HH24:MI') AS air_time, ss.air_tz,
             ss.episode_count, ss.status, ss.release, ss.drop_at,
             ss.bot_research_on, ss.bot_research_schedule, ss.bot_research_since, ss.episode_minutes,
@@ -34,6 +34,8 @@ async function loadSeasons(pool, where, params = []) {
       // How it airs (0104): a nightly season's episodes a day apart, a binge one's all at its drop.
       release: r.release,
       dropAt: r.drop_at,
+      // Its games say their own hours (day-only.js).
+      sport: r.kind === "sport",
     },
     bot_research_episodes: r.bot_research_episodes || {},
     wikiAirDates: r.wiki_air_dates || {},

@@ -1,5 +1,6 @@
 "use client";
 
+import { dayOnly } from "@/lib/game/day-only";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { BellRing, X } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -133,7 +134,10 @@ function lockScreen(show: ShowData, kinds: string[]) {
   const at = new Date(up.airAt);
   if (next) at.setDate(at.getDate() + 7);
   const airs = at.getTime();
-  at.setHours(at.getHours() - 2);
+  // (Out that day, at an hour nobody has said: the one reminder comes the evening before.)
+  const eve = dayOnly(airs);
+  if (eve) at.setHours(-6, 0, 0, 0);
+  else at.setHours(at.getHours() - 2);
   const kind = kinds.includes("pick") ? "pick" : kinds.includes("lineup") ? "lineup" : show.play?.some((g) => g.pick) ? "pick" : "lineup";
   const verb = kind === "pick" ? "Pick who stays" : "Set your lineup";
   const game = show.play?.find((g) => (kind === "pick" ? g.pick : g.lineup)) ?? show.play?.[0];
@@ -141,9 +145,9 @@ function lockScreen(show: ShowData, kinds: string[]) {
     clock: at.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M$/i, ""),
     date: at.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }),
     // As remind-moves.js says it, two hours before and a day before.
-    title: `${verb} by ${sayTime(airs, at.getTime())}`,
+    title: eve ? `${verb} tonight` : `${verb} by ${sayTime(airs, at.getTime())}`,
     body: [showLabel(show), game?.name].filter(Boolean).join(" · "),
-    before: `${verb} by ${sayTime(airs, airs - 864e5)}`,
+    before: eve ? null : `${verb} by ${sayTime(airs, airs - 864e5)}`,
   };
 }
 
@@ -229,7 +233,7 @@ export function RemindSheet({ show }: { show: ShowData }) {
                 <div className="text-center text-[64px] font-light leading-none tracking-[-.02em] text-white">{pic.clock}</div>
                 <div className="mb-3.5 mt-0.5 text-center text-body-small font-semibold text-white/85">{pic.date}</div>
                 <Notification title={pic.title} body={pic.body} when="now" />
-                <Notification title={pic.before} when="yesterday" dim />
+                {pic.before && <Notification title={pic.before} when="yesterday" dim />}
               </div>
             )}
             <Btn tone="ink" wide data-remind-on data-toast-floor onClick={() => turnOn(close).then(() => qc.invalidateQueries({ queryKey: ["new-design", "profile"] }))}>

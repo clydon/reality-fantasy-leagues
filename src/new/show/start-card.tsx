@@ -1,5 +1,6 @@
 "use client";
 
+import { dayOnly } from "@/lib/game/day-only";
 import { useState } from "react";
 import { epName } from "@/lib/game/show-words";
 import { useWatchCard, type GameView } from "../data";
@@ -69,7 +70,8 @@ export function startSituation(show: ShowData, now: number): StartSit | null {
   }
   if (seen < latest) return seen === latest - 1 ? { kind: "one", n: latest, seen, latest } : { kind: "several", n: seen + 1, seen, latest };
   const t = up?.airAt ? Date.parse(up.airAt) : null;
-  if (up && t != null && now >= t - EARLY_MS && now < t + EARLY_MS) return { kind: "early", n: up.number, seen, latest };
+  // (Nobody has said its hour: there's no hour before it.)
+  if (up && t != null && !dayOnly(t) && now >= t - EARLY_MS && now < t + EARLY_MS) return { kind: "early", n: up.number, seen, latest };
   return null;
 }
 
@@ -269,7 +271,7 @@ export function UpNextCard({ show }: { show: ShowData }) {
   const d = card.at != null ? dayDiff(card.at, now) : null;
   // One time in one form on every surface (round e3r §8: clock.ts lockTime, as the strip, the sheet and the game page say it; E3 found
   // "Tomorrow 2:50 AM" here beside "Wed 2:50 AM" under it). Today it's the time alone.
-  const when = card.at == null || d == null ? null : d === 0 ? hourOf(card.at) : `${lockTime(card.at, now)}${d > 1 && d < 7 ? ` · in ${d} days` : ""}`;
+  const when = card.at == null || d == null ? null : d === 0 ? (dayOnly(card.at) ? "Today" : hourOf(card.at)) : `${lockTime(card.at, now)}${d > 1 && d < 7 ? ` · in ${d} days` : ""}`;
   return (
     // The show's colour as the card's field from its leading edge (Prime Time: the next episode on the show's own colour, as a game
     // stands on its teams'); white type holds on the field's rest step.

@@ -8,6 +8,10 @@
 //   node db/reminders.js          # send whatever is due now
 //   node db/reminders.js --dry    # say what would be sent, send and record nothing
 //
+// An episode whose listing gives its day and no hour (most streaming services': src/lib/game/day-only.js) has one reminder in place of the
+// two, on the evening before in the reader's own zone, whatever moment the season's clock closes it at: "in 15 minutes" would be a guess, and
+// by then the day's own morning has shut it.
+//
 // Run hourly by .github/workflows/reminders-waivers.yml, before waivers.js. Each (person,
 // league, kind, episode, window) is sent at most once -- reminder_log's primary key -- so running it
 // more often only makes it more punctual.
@@ -32,6 +36,7 @@
 require("dotenv").config({ path: ".env.local", quiet: true });
 const { Pool } = require("pg");
 const Air = require("../src/lib/game/air-schedule.js");
+const { dayOnly, markedStart } = require("../src/lib/game/day-only.js");
 const StateLogic = require("../src/lib/game/state-logic.js");
 const { actionItems } = require("../src/lib/game/action-items.js");
 const { sendPush } = require("../src/lib/server/push-core.js");
@@ -59,11 +64,31 @@ const MORNING_GAP = 6 * HOUR;
 // The final results' push: from its time, for a day.
 const FINAL_LASTS = 24 * HOUR;
 
-function windowFor(airAt, now) {
+// The evening before one with no hour said: from 6 PM till 10, so an hour the job missed is made up and nobody's woken.
+const EVE = [18, 22];
+function windowFor(airAt, now, tz = null) {
   const left = airAt.getTime() - now.getTime();
   if (left <= 0) return null;
+  if (dayOnly(airAt.getTime())) {
+    const zone = zoneOf(tz);
+    const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: zone, hour: "numeric", hourCycle: "h23" }).format(now));
+    const eve = Air.localDate(now, zone) === Air.addDays(airAt.toISOString().slice(0, 10), -1);
+    return eve && hour >= EVE[0] && hour < EVE[1] ? WINDOWS[1] : null;
+  }
   return WINDOWS.find((w) => left <= w.within) || null;
 }
+
+/** A zone somebody's phone gave, or New York's where it gave none we know. */
+function zoneOf(tz) {
+  try {
+    if (tz) return new Intl.DateTimeFormat("en-US", { timeZone: tz }).resolvedOptions().timeZone;
+  } catch {
+    // Not a zone.
+  }
+  return "America/New_York";
+}
+/** An episode's start as its games are stamped with it (src/lib/server/air-times.ts): marked where nobody has said its hour. */
+const startOf = (season, n) => markedStart(Air.episodeAirTime(season.schedule, n, season.wikiAirDates), season.schedule, season.wikiAirDates);
 
 function whenText(airAt, now) {
   const hours = Math.max(1, Math.round((airAt.getTime() - now.getTime()) / HOUR));
@@ -402,7 +427,7 @@ async function remindLate(pool, league, seasons, now, opts, queue = null) {
       );
       if (!rowCount) continue;
     }
-    const airAt = Air.episodeAirTime(season.schedule, w.episode, season.wikiAirDates);
+    const airAt = startOf(season, w.episode);
     const moves = due.map((it) => ({ leagueId: league.id, leagueName: league.name, text: it.text, kind: it.kind, episode: w.episode, ownPace: true }));
     if (queue) enqueue(queue, { userId: m.user_id, season, episode: w.episode, airAt, window: "late", moves });
     else await sendOne(pool, { userId: m.user_id, season, episode: w.episode, airAt, window: "late", moves }, now, opts);
@@ -418,15 +443,17 @@ async function remindLeague(pool, league, seasons, now, opts, queue = null) {
   if (!season || StateLogic.RevealLogic.isCatchingUp(state)) return 0;
   const ep = StateLogic.currentEpisode(state);
   if (!ep) return 0;
-  const airAt = Air.episodeAirTime(season.schedule, ep.number, season.wikiAirDates);
-  const win = airAt && windowFor(airAt, now);
-  if (!win) return 0;
+  const airAt = startOf(season, ep.number);
+  // (With no hour said, it's each reader's own evening before: asked of each below.)
+  const eve = !!airAt && dayOnly(airAt.getTime()) && airAt > now;
+  const all = airAt && !eve && windowFor(airAt, now);
+  if (!all && !eve) return 0;
 
   let sent = 0;
   // Each at their own mark, as Home reads it (due-moves.ts): read without one, someone two behind was told "1 empty slot", which says one
   // of theirs went home in an episode they haven't watched (the due check, 2026-12-23).
   const { rows: members } = await pool.query(
-    `SELECT m.user_id, m.player_id, COALESCE(m.results_seen_through, f.seen_through, 0) AS seen, COALESCE(CASE WHEN f.results IS NOT NULL THEN f.results = 'now' END, us.show_results_immediately, false) AS immediate
+    `SELECT m.user_id, m.player_id, COALESCE(m.results_seen_through, f.seen_through, 0) AS seen, COALESCE(CASE WHEN f.results IS NOT NULL THEN f.results = 'now' END, us.show_results_immediately, false) AS immediate, us.tz
        FROM league_memberships m
        LEFT JOIN show_follows f ON f.user_id = m.user_id AND f.season_id = $2
        LEFT JOIN user_settings us ON us.user_id = m.user_id
@@ -435,6 +462,8 @@ async function remindLeague(pool, league, seasons, now, opts, queue = null) {
   );
   for (const m of members) {
     if (!m.player_id) continue;
+    const win = all || windowFor(airAt, now, m.tz || season.schedule.airTz);
+    if (!win) continue;
     // Behind at their own pace, the next one isn't theirs to make until they've watched the one before it (Home leaves it out: due-moves.ts):
     // one behind hears to watch first; further back it waits for them, and nothing's said (the walk, 2026-12-23).
     const G = StateLogic.GhostLogic;
@@ -483,16 +512,22 @@ async function remindSheets(pool, leagues, seasons, now, opts, queue) {
     const season = seasons.get(`${(st.settings || {}).showId}|${(st.settings || {}).wikiSeason}`);
     const ep = StateLogic.currentEpisode(st);
     if (!season || !ep || StateLogic.RevealLogic.isCatchingUp(st) || StateLogic.GhostLogic.kicksOff(st) || StateLogic.gameOver(st)) continue;
-    const airAt = Air.episodeAirTime(season.schedule, ep.number, season.wikiAirDates);
-    const win = airAt && windowFor(airAt, now);
-    if (win) due.push({ league, season, episode: ep.number, airAt, win });
+    const airAt = startOf(season, ep.number);
+    const eve = !!airAt && dayOnly(airAt.getTime()) && airAt > now;
+    const win = airAt && !eve && windowFor(airAt, now);
+    if (win || eve) due.push({ league, season, episode: ep.number, airAt, win });
   }
   if (!due.length) return;
   // The app's own code, loaded only now. If it won't load here nobody's sheet can be read: said once, by the caller.
   const read = opts.sheetDues || SheetDues.reader();
-  const { rows: seats } = await pool.query("SELECT league_id, user_id FROM league_memberships WHERE league_id = ANY($1::uuid[]) AND user_id IS NOT NULL AND player_id IS NOT NULL", [due.map((d) => d.league.id)]);
+  const { rows: seats } = await pool.query("SELECT m.league_id, m.user_id, us.tz FROM league_memberships m LEFT JOIN user_settings us ON us.user_id = m.user_id WHERE m.league_id = ANY($1::uuid[]) AND m.user_id IS NOT NULL AND m.player_id IS NOT NULL", [due.map((d) => d.league.id)]);
   for (const userId of new Set(seats.map((s) => s.user_id))) {
-    const mine = due.filter((d) => seats.some((s) => s.user_id === userId && s.league_id === d.league.id));
+    const tz = seats.find((s) => s.user_id === userId).tz;
+    const mine = due
+      .filter((d) => seats.some((s) => s.user_id === userId && s.league_id === d.league.id))
+      .map((d) => ({ ...d, win: d.win || windowFor(d.airAt, now, tz || d.season.schedule.airTz) }))
+      .filter((d) => d.win);
+    if (!mine.length) continue;
     // One person's that can't be read costs nobody else theirs; nothing's written down for them, so the next hour tries again.
     const items = await Promise.resolve(read(userId, mine.map((d) => ({ leagueId: d.league.id, name: d.league.name, seasonId: d.season.id })), new Map(mine.map((d) => [d.league.id, d.league.state])), now)).catch((e) => (leftOut(`${who(userId)}'s questions and calls couldn't be read: ${e.message}`), []));
     for (const it of items) {

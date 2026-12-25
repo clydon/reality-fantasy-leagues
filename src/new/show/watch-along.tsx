@@ -1,5 +1,6 @@
 "use client";
 
+import { dayOnly } from "@/lib/game/day-only";
 import { gifGoes } from "@/lib/game/told-night";
 import { called } from "@/lib/game/cast-name.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -46,7 +47,7 @@ import {
   type Dropped,
   type Watcher,
 } from "@/lib/game/watch-along";
-import { airTime } from "../clock";
+import { airTime, comingTime, dayDiff } from "../clock";
 import {
   nightApi,
   nightWatching,
@@ -2483,6 +2484,8 @@ function StartPanel({ show, episode: n, saved, runtimeMs, onStart, onCarry, onSe
   const ahead = onIt.filter((w) => w.at > 5000).sort((a, b) => b.at - a.at)[0] ?? null;
   // Seen it already, or here by mistake: said as plainly as Start. (Nothing on this screen writes: the X leaves it all as it was.)
   const seen = useSeenAlready(show, n, onClose);
+  // Out that day, and nobody has said when: there's no moment to start with the TV at.
+  const noHour = soon && airAt != null && dayOnly(airAt);
   const go = () => (soon && airAt != null ? onStart("live", 0, false, airAt) : live ? onStart("live", live.at, live.ad) : onStart("stream", 0));
   // Until the episode's own read is in, which way in fits isn't known (still to air, on now, aired): a wordless place, never a guess
   // that changes when it comes (the slow filmstrip's finding: "Start from 0:00" then "Start at 8:00 PM").
@@ -2493,11 +2496,13 @@ function StartPanel({ show, episode: n, saved, runtimeMs, onStart, onCarry, onSe
   const tag = resume
     ? `You left ${minIn(resume.at)}${resume.savedAt ? ` · ${awayText(now - resume.savedAt)} ago` : ""}`
     : soon && airAt != null
-      ? `Airs ${airTime(airAt)}`
+      ? `${dayOnly(airAt) ? "Out" : "Airs"} ${dayOnly(airAt) ? comingTime(airAt, now) : airTime(airAt)}`
       : live
         ? `On air · ${minIn(live.at)}`
         : airAt != null
-          ? now - airAt < 24 * 3600_000
+          ? dayOnly(airAt) && dayDiff(airAt, now) === 0
+            ? "Out today"
+          : now - airAt < 24 * 3600_000
             ? `Aired ${now - airAt < 3600_000 ? awayText(now - airAt) : `${Math.floor((now - airAt) / 3600_000)} h`} ago`
             : `Aired ${new Date(airAt).toLocaleDateString([], { month: "short", day: "numeric" })}`
           : null;
@@ -2574,8 +2579,8 @@ function StartPanel({ show, episode: n, saved, runtimeMs, onStart, onCarry, onSe
                 </Btn>
               )}
               {/* Each way in says its outcome (PFD R3), never one "Start" for three things. */}
-              <Btn tone={unmade.length ? "ink" : "must"} wide data-start={soon ? "soon" : live ? "join-live" : "stream"} onClick={go}>
-                {soon && airAt != null ? `Start with your TV at ${hourOf(airAt)}` : live ? `Join live · ${minIn(live.at)}` : "Start with your TV"}
+              <Btn tone={unmade.length ? "ink" : "must"} wide data-start={soon ? "soon" : live ? "join-live" : "stream"} onClick={go} disabled={noHour}>
+                {noHour ? "Start once it’s out" : soon && airAt != null ? `Start with your TV at ${hourOf(airAt)}` : live ? `Join live · ${minIn(live.at)}` : "Start with your TV"}
               </Btn>
               {!soon && !live && <SeenAlready show={show} n={n} seen={seen} />}
               {/* The same row before airtime and after it: at 8:00 the button above stays where it was. */}

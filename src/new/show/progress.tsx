@@ -1,10 +1,11 @@
 "use client";
 
+import { dayOnly } from "@/lib/game/day-only";
 import { allOutWords, epName } from "@/lib/game/show-words";
 import { cap } from "@/lib/hub/words";
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { ChevronRight } from "lucide-react";
-import { airTime, calmWhen, dayDiff, justAired, lockTime, ticks } from "../clock";
+import { airTime, calmWhen, comingTime, dayDiff, justAired, lockTime, ticks } from "../clock";
 import { openCouchSheet } from "../couch/couch-sheets";
 import { knownMark, marksOf, type Where } from "../couch/where";
 import { couchPeople, episodesOf, openWhere, seasonOver, type ShowData } from "./use-show";
@@ -300,7 +301,7 @@ export function ProgressControl({
     const dropping = show.dropAt != null && show.dropAt > now;
     const watchN = action ? action.n : up && !up.live && !dropping && !show.readOnly ? up.number : null;
     // The day too, unless it's today ("Opens at 8 PM" under an episode six days off read as tonight).
-    const opens = action?.kind === "live" ? "On now" : up && !up.live && up.number === watchN && t != null ? (dayDiff(t, now) === 0 ? `Opens at ${clock(t)}` : `Opens ${lockTime(t, now)}`) : "Opens when you start";
+    const opens = action?.kind === "live" ? "On now" : up && !up.live && up.number === watchN && t != null ? (dayOnly(t) ? `Out ${comingTime(t, now)}` : dayDiff(t, now) === 0 ? `Opens at ${clock(t)}` : `Opens ${lockTime(t, now)}`) : "Opens when you start";
     const sub = `${opens}${show.solo ? "" : ", with the couch"}`;
     const reveal =
       action && !behind && action.kind !== "live" ? (
