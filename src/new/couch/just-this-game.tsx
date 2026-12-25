@@ -2,7 +2,7 @@
 
 import { Gamepad2, MessageCircle, Tv, type LucideIcon } from "lucide-react";
 import type { JustGames, KeptGame } from "@/lib/server/just-this-game";
-import { couches, useAfterCouch } from "../data";
+import { couches, useAfterJustGames } from "../data";
 import { Rows, ValueRow } from "../settings/rows";
 import { Btn } from "../ui/parts";
 import { ShowArt } from "../ui/show-bar";
@@ -41,7 +41,7 @@ const Gone = ({ icon: Icon, children }: { icon: LucideIcon; children: string }) 
 
 /** Asked before it's done, in the sheet's place. */
 export function JustThisGameAsk({ couchId, userId, d, onBack, onDone }: { couchId: string; userId: string; d: JustGames; onBack: () => void; onDone: () => void }) {
-  const after = useAfterCouch();
+  const after = useAfterJustGames(couchId, userId);
   const { name, keeps, others } = d;
   const more = keeps.length - NAMED;
   return (

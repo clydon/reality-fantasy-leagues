@@ -1888,6 +1888,15 @@ export function useJustGames(couchId: string | null, userId: string | null) {
     enabled: !!couchId && !!userId,
   });
 }
+/** After it's done, or undone: everything the couch is read by again, and not this of somebody who mayn't be on it. */
+export function useAfterJustGames(couchId: string, userId: string) {
+  const qc = useQueryClient();
+  const after = useAfterCouch();
+  return useCallback(() => {
+    qc.removeQueries({ queryKey: couchKey(couchId, "just-games", userId) });
+    return after();
+  }, [qc, after, couchId, userId]);
+}
 
 /** Before joining an underway game: where you can start, and (once a start's chosen) the castaways for your team. */
 export function useJoinOptions(couchId: string | null, leagueId: string | null, start: number | null) {

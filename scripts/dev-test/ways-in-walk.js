@@ -69,6 +69,8 @@ const cut = (page) =>
   });
 
 let [SIZE, SHOTS] = ["", 0];
+/** The last phone opened: a step that stops half way leaves it up. */
+let LAST = null;
 async function phone(who, size, { user = `zt_nd_${who}` } = {}) {
   const { page, close } = await open({ user, pass: PASS, width: size[0], height: size[1] });
   await page.context().addInitScript(clockScript(CLOCK));
@@ -113,6 +115,7 @@ async function phone(who, size, { user = `zt_nd_${who}` } = {}) {
     at: () => new URL(page.url()).pathname + new URL(page.url()).search,
     close: async () => (none([...new Set(wrong)], `${who}: nothing went wrong on the pages`), await close()),
   };
+  LAST = { page, shut: close };
   return p;
 }
 /** Nothing on it from this list: the couch's name, its other games. */
@@ -287,7 +290,8 @@ const STEPS = {
     const p = await phone("kit", size, { user: "kit" });
     await p.go("/settings");
     await p.tap("[data-row=couch]");
-    await p.page.waitForSelector("[data-couch-switcher]");
+    await p.page.waitForSelector("[data-new-couch]");
+    await p.page.waitForTimeout(500);
     await p.shot("a-couch-of-his-own-asked");
     await p.tap("[data-new-couch]");
     await p.page.fill("[data-couch-name]", "Kit’s Couch");
@@ -406,7 +410,12 @@ const up = () =>
         kid = await up();
         const from = Date.now();
         console.log(`\n--- ${step}, ${SIZE}`);
-        await STEPS[step](F, size).catch((e) => ok(false, `${step} got to its end`, String(e.stack ?? e).split("\n").slice(0, 5).join("\n       ")));
+        await STEPS[step](F, size).catch(async (e) => {
+          ok(false, `${step} got to its end`, String(e.stack ?? e).split("\n").slice(0, 16).join("\n       "));
+          // Where it stopped, to look at.
+          await LAST?.page.screenshot({ path: path.join(OUT, `${SIZE}-${step}-stopped.png`) }).catch(() => {});
+          await LAST?.shut().catch(() => {});
+        });
         console.log(`    ${Math.round((Date.now() - from) / 1000)} s`);
       }
     }
