@@ -6,6 +6,7 @@ import { Users, VolumeX } from "lucide-react";
 import type { LobbiesDesk } from "@/lib/server/lobbies-desk";
 import { paths } from "../routes";
 import { useNow } from "../ui/bars";
+import { useAction } from "../ui/busy";
 import { HoldSheet } from "../ui/guards";
 import { Btn, EmptyState } from "../ui/parts";
 import { toast } from "../ui/toast";
@@ -27,7 +28,8 @@ export function LobbiesPage() {
   const q = useDesk<LobbiesDesk>(PATH);
   const client = useQueryClient();
   const now = useNow(false);
-  const [busy, setBusy] = useState(false);
+  const { state, run } = useAction();
+  const busy = state !== "idle";
   const [sure, setSure] = useState<{ shut: LobbiesDesk["lobbies"][number] } | "off" | null>(null);
   const { refetch } = q;
   useEffect(() => {
@@ -36,16 +38,8 @@ export function LobbiesPage() {
   }, [refetch]);
   const back = { label: "Find", href: paths.desk("find") };
   const send = async (body: unknown, done: string) => {
-    setBusy(true);
-    try {
-      client.setQueryData(["new-design", "desk", PATH], await deskSend<LobbiesDesk>(PATH, body));
-      toast(done);
-    } catch (e) {
-      toast.quiet((e as Error).message);
-      throw e;
-    } finally {
-      setBusy(false);
-    }
+    client.setQueryData(["new-design", "desk", PATH], await deskSend<LobbiesDesk>(PATH, body));
+    toast(done);
   };
   const d = q.data;
   if (!d)
@@ -60,7 +54,7 @@ export function LobbiesPage() {
     <div className="pb-16" data-desk-lobbies={d.on ? "on" : "off"}>
       <DeskHeader title="Public lobbies" back={back} />
       <Section className="mt-4">
-        <SwitchRow on={d.on} data="lobbies" disabled={busy} title={d.on ? "On" : "Off"} line={d.on ? "Anybody at /play can join one for tonight’s games" : "Friends’ parties and playing alone aren’t touched"} onChange={(on) => (on || !inThem ? void send({ do: "switch", on }, on ? "Public lobbies are on" : "Public lobbies are off").catch(() => {}) : setSure("off"))} />
+        <SwitchRow on={d.on} data="lobbies" disabled={busy} title={d.on ? "On" : "Off"} line={d.on ? "Anybody at /play can join one for tonight’s games" : "Friends’ parties and playing alone aren’t touched"} onChange={(on) => (on || !inThem ? void run(() => send({ do: "switch", on }, on ? "Public lobbies are on" : "Public lobbies are off")) : setSure("off"))} />
         {d.on && <p data-lobbies-used className="mt-2.5 text-detail text-muted-foreground">{d.used}% of what they may use today</p>}
       </Section>
       <Section title="Open now" aside={d.lobbies.length ? people(inThem) : undefined}>
@@ -103,7 +97,7 @@ export function LobbiesPage() {
                     </small>
                   </span>
                   {t.k === "quiet" && !t.undone && (
-                    <Btn data-undo={t.id} disabled={busy} onClick={() => void send({ do: "undo", id: t.id }, `${t.name} can be heard again`).catch(() => {})}>
+                    <Btn data-undo={t.id} action={() => send({ do: "undo", id: t.id }, `${t.name} can be heard again`)}>
                       Undo
                     </Btn>
                   )}

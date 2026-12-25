@@ -13,6 +13,7 @@ import { deskSeenThrough } from "./guard";
 import { hasSchedule, seasonSchedules, upNext } from "./schedule";
 import { deskNotices } from "./show-changes";
 import { libraryItems } from "./library/fresh";
+import { lobbiesUsed } from "./lobbies";
 import { episodesLeft } from "./watched-results";
 import { signupMode, WAITING } from "./way-in";
 
@@ -29,7 +30,7 @@ import { signupMode, WAITING } from "./way-in";
 // with no schedule, and Coming up with "research N h later"; what the desk leaves behind is in the plan's As built.
 
 export interface InboxItem {
-  kind: "split" | "stale" | "phase" | "change" | "stranded" | "schedule" | "usual" | "cast" | "people" | "report" | "suggestion" | "made" | "show" | "catchup" | "sports" | "library";
+  kind: "split" | "stale" | "phase" | "change" | "stranded" | "schedule" | "usual" | "cast" | "people" | "report" | "suggestion" | "made" | "show" | "catchup" | "sports" | "library" | "lobbies";
   title: string;
   line: string;
   href: string;
@@ -321,6 +322,9 @@ export async function inbox(userId: string, now = new Date()): Promise<Inbox> {
       add: { seasonId: l.id, kind: l.kind },
     });
   items.push(...casts, ...people);
+  // The public lobbies near the end of what Cloudflare gives for nothing, before anybody at /play is told they're full: from 70% (lobbies.ts keeps it a day).
+  const used = lobbiesUsed();
+  if (used) items.unshift({ kind: "lobbies", title: `Public lobbies have used ${used}% of today’s share`, line: `${used >= 100 ? "Nobody new gets in" : "At 100% nobody new gets in"} till midnight UTC. Friends’ parties aren’t touched`, href: "/desk/lobbies" });
   // The show library: an import that says otherwise than the site, and new shows wanted.
   items.push(...(await libraryItems(now)));
   // A sports final kept as none because nothing could be read (docs/PLAN-sports-ready.md step 1.2: never zeroed silently), on a

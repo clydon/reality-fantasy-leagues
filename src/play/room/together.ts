@@ -7,7 +7,7 @@
 // (`shown`), unless they were as far behind themselves. A question comes with the break it's asked at, and you've as long to answer as anybody.
 // Half-time is the one stretch of a game with nothing to give away: once it's half-time on your television too, trivia and what's said come to
 // everybody at once (half.ts).
-import { ASK_MS, BEHIND_MAX, HALF, LATE_MS, type Call, type Line, type Who } from "../../../rooms/src/protocol";
+import { ASK_MS, BEHIND_MAX, HALF, LATE_MS, LOBBY, type Call, type Line, type Who } from "../../../rooms/src/protocol";
 import { opened, promptNow, promptsOf, SAME_BREAK_MS, type CallPrompt } from "../../lib/sports/call-prompt";
 import { ledgerOf, TAP, type NightRow, type PointAnswer, type PointCall } from "../../lib/sports/call-points";
 import type { ProjectedPlayer } from "../../lib/sports/projections";
@@ -169,9 +169,23 @@ export class Together extends Alone {
   get late() {
     return !this.link.open;
   }
-  /** How long after a question's shut an answer tapped in time is still taken. */
+  came2late(a: Asked, now: number) {
+    return this.tooLate(now).some((x) => x.id === a.q.id);
+  }
+  /** How long after a question's shut an answer tapped in time is still taken (room.ts `held`): five minutes among friends, ten seconds among strangers. */
   private get lateMs() {
-    return this.late ? LATE_MS : 0;
+    return this.late ? LATE_MS : LOBBY.late;
+  }
+  private readonly noted = new Map<string, number>();
+  /** Yours that were tapped in time and got there too late to count, and when that was known: said on your own screen, never just nothing. */
+  tooLate(now: number): { id: string; at: number }[] {
+    if (this.link.way !== "in") return [];
+    return this.saved.asked.flatMap((a) => {
+      const c = this.callOf(a);
+      if (!this.mine.answers[a.q.id]?.at || !c?.shut || !c.said || this.owed(a, now) || this.waits(a, now) || c.said.some((x) => x.who === this.link.s.me)) return [];
+      if (!this.noted.has(a.q.id)) this.noted.set(a.q.id, this.at(now));
+      return [{ id: a.q.id, at: this.noted.get(a.q.id)! }];
+    });
   }
   get stopped() {
     return !!this.link.s.meta?.ended && !(this.mode === "back" ? this.reached >= this.facts.plays.length : this.over || this.off);
@@ -645,7 +659,7 @@ export class Together extends Alone {
     const now = this.link.time();
     for (const c of this.link.s.calls) {
       const x = this.mine.answers[c.id];
-      if (!x?.at || now > this.till(c) + (this.late ? LATE_MS + 60_000 : 0)) continue;
+      if (!x?.at || now > this.till(c) + this.lateMs + (this.late ? 60_000 : 5_000)) continue;
       const said = c.said?.find((w) => w.who === this.link.s.me);
       if (said ? said.answer === x.answer && said.bet === x.bet : c.in.includes(this.link.s.me!) && x.at < this.gone!) continue;
       this.link.send({ k: "a", q: c.id, a: x.answer, b: x.bet, at: x.at });

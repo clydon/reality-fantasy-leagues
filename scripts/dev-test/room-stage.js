@@ -25,9 +25,14 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function rooms({ port = 8787, sites = [], opens = 500, vars = {}, log = false, keep: stays = false, from = null } = {}) {
   const keep = from ?? fs.mkdtempSync(path.join(os.tmpdir(), "gys-rooms-"));
   const all = { SITES: [PAGE, ...sites].join(","), TEST: String(opens), ...vars };
+  // A copy as it is now: wrangler starts itself again as a file it's reading changes, and everybody in it is dropped in the middle of a check.
+  const still = path.join(ROOT, "rooms", ".still", String(port));
+  fs.rmSync(still, { recursive: true, force: true });
+  fs.mkdirSync(still, { recursive: true });
+  for (const f of ["src", "wrangler.jsonc", "tsconfig.json"]) fs.cpSync(path.join(ROOT, "rooms", f), path.join(still, f), { recursive: true });
   const args = [path.join(ROOT, "rooms", "node_modules", "wrangler", "bin", "wrangler.js"), "dev", "--port", String(port), "--persist-to", keep, "--show-interactive-dev-session=false"];
   for (const [k, v] of Object.entries(all)) args.push("--var", `${k}:${v}`);
-  const p = spawn(process.execPath, args, { cwd: path.join(ROOT, "rooms"), env: { ...process.env, WRANGLER_SEND_METRICS: "false", WRANGLER_HIDE_BANNER: "true", CI: "1" }, stdio: ["ignore", "pipe", "pipe"] });
+  const p = spawn(process.execPath, args, { cwd: still, env: { ...process.env, WRANGLER_SEND_METRICS: "false", WRANGLER_HIDE_BANNER: "true", CI: "1" }, stdio: ["ignore", "pipe", "pipe"] });
   let out = "";
   for (const s of [p.stdout, p.stderr]) s.on("data", (d) => ((out += d), log && process.stdout.write(d)));
   const url = `http://localhost:${port}`;
@@ -48,6 +53,7 @@ async function rooms({ port = 8787, sites = [], opens = 500, vars = {}, log = fa
       else p.kill();
       await new Promise((r) => (p.exitCode != null ? r() : p.once("exit", r)));
       await wait(300);
+      fs.rmSync(still, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
       if (stays && !gone) return;
       try {
         fs.rmSync(keep, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });

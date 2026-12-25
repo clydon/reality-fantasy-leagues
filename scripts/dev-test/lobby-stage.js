@@ -10,6 +10,7 @@
 //   await c.door()              what /play's told            await c.ask("/seat", { ip, body })     anything else of the Worker's
 //   c.sleep()                   every object that could be put away is: it's made again from what it wrote and nothing else
 //   c.took()                    { req, rows, ms }: requests, rows written and time awake, all objects together
+//   stage(vars, { code: "<folder>" })      another version's rooms/src, to hold beside this one (party-cost.js)
 //
 // Reads and writes nothing, and needs nothing installed in rooms/.
 const path = require("path");
@@ -22,7 +23,8 @@ const GAMES = { 401873137: ["Broncos", "Raiders"], 401873138: ["Vikings", "Lions
 const stub = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "gys-lobby-")), "workers.js");
 fs.writeFileSync(stub, "exports.DurableObject = class { constructor(ctx, env) { this.ctx = ctx; this.env = env; } };");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src"), "cloudflare:workers": stub }, moduleCache: true });
-const worker = jiti("../../rooms/src/worker.ts");
+const own = path.join(__dirname, "..", "..", "rooms", "src");
+const worker = jiti(path.join(own, "worker.ts"));
 const { told } = jiti("../../src/play/room/link.ts");
 const NOTHING = { me: null, you: null, who: [], calls: [], lines: [], meta: null, on: {}, vote: null, quiz: null, asks: [], undo: null };
 const real = { now: Date.now, setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout, Response: globalThis.Response, digest: crypto.subtle.digest };
@@ -30,15 +32,18 @@ const settle = async () => {
   for (let i = 0; i < 6; i++) await new Promise((r) => setImmediate(r));
 };
 
-function stage(vars = {}, { now = Date.parse("2027-01-10T18:00:00Z") } = {}) {
-  const c = { now, due: [], n: 0, cost: { req: 0, rows: 0 }, awake: new Map() };
+function stage(vars = {}, { now = Date.parse("2027-01-10T18:00:00Z"), code = own } = {}) {
+  const worker = jiti(path.join(code, "worker.ts"));
+  const c = { now, due: [], n: 0, cost: { req: 0, rows: 0, ms: 0 }, till: 0 };
+  /** Awake till then: an object with a timer to come isn't asleep, and is charged for the wait. (All of them as one: for a night with one room.) */
+  const awake = (till) => ((c.cost.ms += Math.max(0, till - Math.max(c.now, c.till))), (c.till = Math.max(c.till, till)));
   Date.now = () => c.now;
   const later = (at, run, of = null) => {
     const x = { at, run, of, n: ++c.n };
     c.due.push(x);
     return x;
   };
-  globalThis.setTimeout = (run, ms = 0) => later(c.now + ms, run);
+  globalThis.setTimeout = (run, ms = 0) => (c.phones || awake(c.now + ms), later(c.now + ms, run));
   globalThis.clearTimeout = (x) => void (c.due = c.due.filter((y) => y !== x));
   // Quicker than a thread of its own, and in its turn.
   crypto.subtle.digest = async (_, b) => require("crypto").createHash("sha256").update(Buffer.from(b)).digest().buffer.slice(0);
@@ -57,7 +62,8 @@ function stage(vars = {}, { now = Date.parse("2027-01-10T18:00:00Z") } = {}) {
           far: y,
           accept() {},
           send: (t) => y.on.message?.(t),
-          close: (code) => x.shut ?? ((x.shut = y.shut = code ?? 1000), y.on.close?.(code)),
+          // Whoever shuts it, both ends hear.
+          close: (code) => x.shut ?? ((x.shut = y.shut = code ?? 1000), y.on.close?.(code), queueMicrotask(() => x.on.close?.(code))),
           serializeAttachment: (v) => (x.kept = structuredClone(v)),
           deserializeAttachment: () => structuredClone(x.kept),
         });
@@ -95,7 +101,7 @@ function stage(vars = {}, { now = Date.parse("2027-01-10T18:00:00Z") } = {}) {
           ws.on.close = () => live().webSocketClose(ws);
         },
       };
-      const live = () => (o.obj ??= new (make())(ctx, env));
+      const live = () => (awake(c.now + 20), (o.obj ??= new (make())(ctx, env)));
       return new Proxy({}, { get: (_, f) => (f === "then" ? undefined : (...a) => (c.cost.req++, Promise.resolve().then(() => live()[f](...a.map((x) => (x instanceof Request ? x : structuredClone(x)))))) ) });
     };
     spaces.push(all);
@@ -143,7 +149,7 @@ function stage(vars = {}, { now = Date.parse("2027-01-10T18:00:00Z") } = {}) {
     p.back = async () => {
       p.closed = p.no = null;
       const h = new Headers({ origin: PAGE });
-      const req = new Request(`http://rooms.test/l/${p.id}?ip=${p.ip}`, { headers: h });
+      const req = new Request(`http://rooms.test/${p.id.length > 4 ? "l" : "r"}/${p.id}?ip=${p.ip}`, { headers: h });
       // A Request can't be made with this header by hand; the Worker only asks whether it's there.
       Object.defineProperty(req, "headers", { value: { get: (k) => (k === "upgrade" ? "websocket" : h.get(k)), [Symbol.iterator]: () => h[Symbol.iterator](), entries: () => h.entries() } });
       const r = await worker.default.fetch(req, env);

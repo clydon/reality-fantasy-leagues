@@ -109,30 +109,37 @@ on("the same phone's the same seat: closed and opened again, an hour later, with
   assert.equal(a.s.who.length, 2, "and nobody new");
 });
 
-on("house: three from one connection, and the fourth's told; three more as they leave, and no more than that", {}, async (c) => {
-  const three = await people(c, 3, { ip: "9.9.9.9" });
-  assert.ok(three.every((p) => p.me));
-  const four = await c.phone({ ip: "9.9.9.9" }).join(G);
-  assert.equal(four.why, "house");
+on("house: a family of eight on one Wi-Fi are all in, a few seconds apart; the ninth's told; and no more than that as they come and go", {}, async (c) => {
+  // All at once, as they'd be: some are asked to wait a moment, which their phones do by themselves.
+  const eight = Array.from({ length: 8 }, (_, i) => c.phone({ ip: "9.9.9.9", name: `Zed ${i}` }));
+  await Promise.all(eight.map((p) => p.join(G)));
+  assert.equal(eight.filter((p) => p.me).length, 3);
+  assert.ok(eight.every((p) => p.me || p.why === "wait"));
+  for (const p of eight.filter((x) => !x.me)) await c.on(4_100), await p.join(G);
+  assert.ok(eight.every((p) => p.me));
+  await c.on(4_100);
+  const nine = await c.phone({ ip: "9.9.9.9" }).join(G);
+  assert.equal(nine.why, "house");
   assert.ok((await c.phone({ ip: "9.9.9.8" }).join(G)).me);
-  let n = 3;
-  for (let i = 0; i < 20; i++) {
-    three.shift().send({ k: "leave" });
+  let n = 8;
+  for (let i = 0; i < 40; i++) {
+    eight.shift().send({ k: "leave" });
+    await c.on(4_100);
     const p = await c.phone({ ip: "9.9.9.9" }).join(G);
     if (!p.me) break;
-    three.push(p);
+    eight.push(p);
     n++;
   }
-  assert.equal(n, 9);
-  // A home's one connection however its phones are numbered, and one provider's corner of the net isn't all of a lobby.
-  const v6 = await people(c, 4, {}).then(() => Promise.all([1, 2, 3, 4].map((i) => c.phone({ ip: `2001:db8:0:7::${i}` }).join(G))));
+  assert.equal(n, 24);
+  // A home's one connection however its phones are numbered.
+  const v6 = await Promise.all([1, 2, 3, 4].map((i) => c.phone({ ip: `2001:db8:0:7::${i}` }).join(G)));
   assert.equal(v6.filter((p) => p.me).length, 3);
-  assert.equal((await c.phone({ ip: "2001:0db8:0000:0007:1:2:3:4" }).join(G)).why, "house", "the same home, written another way");
+  assert.equal((await c.phone({ ip: "2001:0db8:0000:0007:1:2:3:4" }).join(G)).why, "wait", "the same home, written another way");
 });
 
 on("fake-crowd: one home with 256 addresses can't have a lobby to itself", {}, async (c) => {
   let n = 0;
-  for (let i = 0; i < 60; i++) n += Number(!!(await c.phone({ ip: `2001:db8:5:${i.toString(16)}::1` }).join(G)).me);
+  for (let i = 0; i < 80; i++) n += Number(!!(await c.phone({ ip: `2001:db8:5:${i.toString(16)}::1` }).join(G)).me);
   assert.equal(n, LOBBY.net);
 });
 
@@ -256,18 +263,35 @@ on("early-call: a made-up question can't take a real one's place, by one phone o
   assert.equal(c.rooms()[0].shown(c.now).n, 12);
 });
 
-on("no late answers among strangers: taken off the line to see what came of it, it doesn't count", {}, async (c) => {
-  const [a, b] = await people(c, 2);
-  await begin(c, [a, b]);
-  await ask(c, [a, b], "late1");
-  const t = a.s.calls.find((x) => x.id === "late1").t;
-  a.drop();
-  b.send({ k: "a", q: "late1", a: "no", b: 20 });
-  await c.on(MIN);
-  await a.back();
-  a.send({ k: "a", q: "late1", a: "yes", b: 40, at: t + 5_000 });
+on("dead zone: tapped in time and held up, it counts ten seconds after and no more; and a phone that was connected is late", {}, async (c) => {
+  const [a, b, d] = await people(c, 3);
+  await begin(c, [a, b, d]);
+  const once = async (id, back, more = {}) => {
+    await ask(c, [a, b], id);
+    const { t } = b.s.calls.find((x) => x.id === id);
+    a.drop();
+    b.send({ k: "a", q: id, a: "no", b: 20 });
+    await c.on(back);
+    await a.back();
+    a.send({ k: "a", q: id, a: "yes", b: 40, at: t + 5_000, ...more });
+    await c.on(1000);
+    const said = () => b.s.calls.find((x) => x.id === id).said.find((x) => x.who === a.me);
+    const got = said();
+    await c.on(5 * MIN);
+    return got && [got.t - t, !!got.late];
+  };
+  // Open for 25 seconds; back at 33.
+  assert.deepEqual(await once("dz1", 32_000), [22_500, true], "and its moment's put back no further than ten seconds");
+  assert.equal(await once("dz2", 40_000), undefined);
+  assert.equal(await once("dz3", 32_000, { at: undefined }), undefined, "one that doesn't say when it was tapped");
+  // Never off the line, and only slow about it.
+  await ask(c, [a, b], "dz4");
+  const { t } = b.s.calls.find((x) => x.id === "dz4");
+  b.send({ k: "a", q: "dz4", a: "no", b: 20 });
+  await c.on(30_000);
+  a.send({ k: "a", q: "dz4", a: "yes", b: 40, at: t + 5_000 });
   await c.on(1000);
-  assert.deepEqual(b.s.calls.find((x) => x.id === "late1").said.map((x) => x.who), [b.me]);
+  assert.deepEqual(b.s.calls.find((x) => x.id === "dz4").said.map((x) => x.who), [b.me]);
 });
 
 on("lost ten minutes, they've left: the door doesn't say somebody's there all night", {}, async (c) => {

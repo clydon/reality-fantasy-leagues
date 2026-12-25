@@ -125,6 +125,7 @@ function DeskTabs({ tab }: { tab: Tab }) {
 
 // Each kind's tag (the mock's desk-inbox.js): yellow only where the couches couldn't settle a result.
 const TAGS: Record<InboxItem["kind"], [string, "must" | "quiet"]> = {
+  lobbies: ["Lobbies", "quiet"],
   split: ["Still split", "must"],
   stale: ["Still split", "must"],
   phase: ["Confirm", "must"],

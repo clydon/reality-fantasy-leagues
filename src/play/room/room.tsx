@@ -100,6 +100,13 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
   useEffect(() => {
     if (ended) onGone?.();
   }, [ended, onGone]);
+  // Another on this Wi-Fi was in just before: again in a moment, with nothing to tap.
+  const again = onParty && !inside && link.no?.k === "join" && link.no.why === "wait" ? link.no.at : 0;
+  useEffect(() => {
+    if (!again) return;
+    const id = window.setTimeout(() => link.rename({}), 3_000 + Math.random() * 3_000);
+    return () => window.clearTimeout(id);
+  }, [again, link]);
   const open = !!m?.public;
   if (link.way === "elsewhere") return <Page teams={teams} title="You’re in on another tab" line="This phone’s place is open there." act="Play here instead" onAct={() => location.reload()} onDoor={onDoor} />;
   // An hour after its game a public lobby closes. Whoever's still on the last page has it, and it says so there.
@@ -461,7 +468,7 @@ function GettingIn({ r, code, me, onMe, onDoor, onAlone, onParty }: { onParty?: 
         onDoor={onDoor}
       />
     );
-  if (why === "wait") return <Page teams={at?.teams} title="It isn’t open yet" line="Whoever started it is on their way in. Try again in a moment." act="Try again" onAct={() => location.reload()} onDoor={onDoor} />;
+  if (why === "wait" && !onParty) return <Page teams={at?.teams} title="It isn’t open yet" line="Whoever started it is on their way in. Try again in a moment." act="Try again" onAct={() => location.reload()} onDoor={onDoor} />;
   return (
     <Shell data="joining" teams={at?.teams}>
       <h1 className="type-title">

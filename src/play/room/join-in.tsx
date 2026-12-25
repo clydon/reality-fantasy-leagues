@@ -15,7 +15,7 @@ type Why = "house" | "lots" | "full-day" | "signal";
 /** Midnight in Greenwich, when there's a new day's allowance, by this phone's clock. */
 const again = (now: number) => hourOf(new Date(now).setUTCHours(24, 0, 0, 0));
 const WHY: Record<Why, (now: number) => [title: string, line: string]> = {
-  house: () => ["Three of you are in", "That’s as many as one Wi-Fi gets in a public lobby. A party of your own holds everybody."],
+  house: () => ["Eight of you are in", "That’s as many as one Wi-Fi gets in a public lobby. A party of your own holds everybody."],
   lots: () => ["Not just now", "That’s as many new lobbies as one connection gets in a day. You can still play on your own, or start a party."],
   "full-day": (now) => ["Full for today", `Public lobbies open again at ${again(now)}. Your friends’ parties are still open.`],
   signal: () => ["No signal", "Try again once it’s back."],
@@ -39,7 +39,14 @@ export function JoinIn({ base, event, game, none, me, onMe, onDoor, onAlone, onP
     asking.current = true;
     setWhy(null);
     const key = newKey();
-    const r = await seat(base, game, key);
+    let r = await seat(base, game, key);
+    // A few of them are getting in on this Wi-Fi at the same time: one after another, and nobody has to know.
+    for (let i = 0; r && "wait" in r && i < 12; i++) {
+      const { wait } = r;
+      await new Promise((ok) => setTimeout(ok, wait * (0.6 + Math.random() * 0.8)));
+      r = await seat(base, game, key);
+    }
+    if ("wait" in r) r = { why: "signal" };
     asking.current = false;
     if ("id" in r) return void (writeRoom(r.id, { key, game, open: true }), setId(r.id));
     if (r.why === "off") return onDoor();

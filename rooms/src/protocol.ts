@@ -19,11 +19,12 @@ export const LATE_MS = 5 * 60_000;
 /** Two questions this near each other are at the same break, as every phone has it (src/lib/sports/call-prompt.ts SAME_BREAK_MS). */
 export const SAME_BREAK_MS = 4 * 60_000;
 /** A public lobby (docs/PLAN-guests.md, "The public lobby"): one room of a game on tonight, made as the first person joins it, with no host and nobody's
- *  letters. How many it holds; how many come in from one connection, and from one provider's corner of the net (an IPv6 /48); how long a seat's kept
+ *  letters. How many it holds; how many come in from one connection (a family on one couch, a bar), past `quick` of them one every `pace`, and from one
+ *  provider's corner of the net (an IPv6 /48); how long after a question's shut an answer tapped before it still counts; how long a seat's kept
  *  for a phone that's been given it and is on its way; how many questions gone by without somebody give their place in the count up; how long
  *  somebody's lost before they've left; the most it ever keeps, whoever counts; how long the talk goes on after the final; and what no
  *  game's over inside of. */
-export const LOBBY = { holds: 100, house: 3, net: 20, hold: 60_000, idle: 3, gone: 10 * 60_000, most: 160, ever: 400, lone: 45_000, after: 60 * 60_000, whole: 2 * 3_600_000 };
+export const LOBBY = { holds: 100, house: 8, quick: 3, pace: 4_000, net: 40, late: 10_000, hold: 60_000, idle: 3, gone: 10 * 60_000, most: 160, ever: 400, lone: 45_000, after: 60 * 60_000, whole: 2 * 3_600_000 };
 /** What a lobby's called: never four letters, and nobody guesses one. */
 export const isLobby = (id: string) => /^[a-z0-9]{14}$/.test(id);
 /** How many have to say something's so before a lobby does it, where one stranger's word is nobody's: itself alone, two, then one in ten. */
@@ -336,6 +337,8 @@ export interface Found {
 export interface Lobbies {
   on: boolean;
   full?: boolean;
+  /** From 70 on, how much of what they may have today is gone, in hundredths: our own server's to tell whoever runs the site before it's 100. */
+  used?: number;
   games: Record<string, { n: number; faces: [animal: string, colour: string][] }>;
 }
 
@@ -375,8 +378,8 @@ export interface Desk {
   lobbies: { id: string; event: string; teams: string[]; starts: number; n: number; full: boolean; opened: number; closes?: number }[];
   /** Newest first. */
   trouble: Trouble[];
-  /** What the day's come to, and what it may. */
-  day: { spent: Spent; share: Spent };
+  /** How much of what lobbies may have of the day is gone or spoken for, in hundredths. */
+  used: number;
 }
 
 /** Why a socket was closed for good (the rest are tried again). */

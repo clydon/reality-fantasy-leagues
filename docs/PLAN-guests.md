@@ -278,6 +278,16 @@ same on every phone). Playing alone has the same four.
 **An animal, never a photo** (the user, 2026-12-25): what strangers see of anybody in a lobby is their animal, its colour and the name they go by there, signed in or not. The room is told nothing else, so
 it has nothing else to pass on.
 
+### A record of a night (BACKLOG 1024; not built)
+
+As a room closes it still has every question with its odds, everybody's answer, how much and how long into it, the trivia and the picks. With each person a number of their own and no name, animal, connection or line of
+talk, a hundred people's whole night is **24 KB, 8 packed** (5 without the trivia); a party of six is about 1. Two hundred full nights are under 2 MB.
+
+- **When:** in `RoomObject.over()` (`rooms/src/worker.ts`), before the room's store is emptied. It's the one moment it's all there and nobody's in it.
+- **Where:** a bucket at Cloudflare (R2, 10 GB free) is the least to go wrong: one write a night, and it doesn't need our server to be up at one in the morning. A row a night in the lobbies' own desk (`lobbies.ts`) does as
+  well, with nothing new to set up, up to 2 MB a row. Either's read by our own server with the key it has.
+- **What it needs first:** a line in the small print saying nights are kept, nameless, to teach the bots. A question's body has the players' names, which are public; nobody's own words are in any of it.
+
 ### Playing along
 
 Five small things to be in on beside the questions, in a lobby and in friends' parties alike (`src/play/room/along.ts`, `along-parts.tsx`): **Pick a few** (three players, sharing's fine, their fantasy points added up by
@@ -314,12 +324,12 @@ Each tried (`tests/lobbies.test.js`, `lobbies-talk.test.js`, `rooms-night.test.j
 
 | They try | What happens | What's left |
 |---|---|---|
-| Fill one with made-up people | Three from a connection, twenty from one provider's corner of the net, nine in all as they come and go. A seat that lets three questions by gives up its place in the count, and the next lobby opens | Somebody with forty connections can crowd one. Real people are put in the next |
-| Use up the day | Lobbies have a share of it, and a seat isn't given that the day can't see through. Six first-ins a connection | Some 1,600 seats' worth, from 540 connections, would shut lobbies for the day. Friends' parties go on |
+| Fill one with made-up people | Eight from a connection, the fourth on one every four seconds; forty from one provider's corner of the net; twenty-four in all as they come and go. A seat that lets three questions by gives up its place in the count, and the next lobby opens | Somebody with thirteen connections can crowd one. Real people are put in the next |
+| Use up the day | Lobbies have a share of it, and a seat isn't given that the day can't see through. Six first-ins a connection | Some 1,600 seats' worth, from 200 connections, would shut lobbies for the day. Friends' parties go on |
 | Make up a question | It can't open on one connection's word, can't stand in a real one's way, and no phone shows one its own plays wouldn't ask | In a lobby of two, one of them can delay a question by six seconds |
 | Start or close it for everybody | Two connections, or a tenth, have to say it's begun; a third to say it's over, never inside two hours | Two people in a small one could start it early: it waits with nothing asked |
 | Say who's winning, or what they picked | Nobody's phone reads what another's says it scored; a late pick counts for nobody | |
-| Answer late from a dead zone | It doesn't count here, as it does among friends | A real tunnel costs a stranger that question |
+| Answer late from a dead zone | Ten seconds after it's shut, from a phone whose line was down, and never put further back than ten seconds | Longer than that costs them the question, and their own screen says it got there too late |
 | Say their television's behind to have longer | An answer after the play that settled it counts for nothing | A few plays' more to go on, up to a minute |
 | Watch on something faster than everybody's | Nothing stops it | The same few plays |
 | Play both sides on two phones | One loses what the other wins | |
@@ -353,10 +363,20 @@ picked up every eighteen minutes.
 | **Rows written** | **100,000** | 19 | 19 | 45,000 |
 | Time awake | 29 hours of one room | 21 seconds | 21 seconds | 15 hours |
 
-- **Rows are the limit nobody had counted.** Past them no room can so much as open. A friends' room wrote a row for each part of itself that changed and one for each alarm; every room is
+- **Rows are a limit nobody had counted.** Past them no room can so much as open. A friends' room wrote a row for each part of itself that changed and one for each alarm; every room is
   one row now, and a lobby writes once in three seconds at most.
+- **A friends' party, an hour of it, as it's been live since December 25 and as it is here** (`scripts/dev-test/party-cost.js`: the phones' own code over a real game, ten minutes of the lobby and the first fifty of the game,
+  the same hour on both):
+
+  | | Requests | Rows, live | Rows, here | Such hours a free day holds, live | Here |
+  |---|---|---|---|---|---|
+  | 6 of them | about 420 | 734 | 471 | 136 | 212 |
+  | 25 of them | about 1,270 | 1,389 | 822 | 71 | 78 |
+
+  So the ones that are live were never near it: some twenty parties of twenty-five in a day, for a whole game each. With this the requests run out first.
 - **Ten games and 2,000 people** is 73,000 requests by that count, with some 10,000 more for the door: more than lobbies may have, so the last 500 or so are told they're full for today. Cloudflare says twenty messages
   are billed as one and doesn't say whether the free day counts so; if it does, 2,000 people are a tenth of it.
+- **Before it's gone** the desk's Inbox has a line, from 70% on with how much, and it's in the log at 70, 90 and 100.
 - **When the share's gone** the door says so, with when they open again (midnight UTC, 7 PM in New York in winter) and that friends' parties are still open; nobody's put out of a lobby they're in.
   Friends' parties always have the other 40,000. A seat isn't given unless the day can see it to the end.
 - **When the whole day's gone** nothing at Cloudflare answers: the door is as it was before there were any rooms to join, and says rooms are full for today.

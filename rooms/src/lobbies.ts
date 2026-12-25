@@ -65,8 +65,13 @@ export function spare(over: Spent, open: { n: number; spent: Spent; before?: Spe
   const then = add(all, SEAT);
   return then.req <= SHARE.req && then.rows <= SHARE.rows && then.ms <= SHARE.ms;
 }
+/** How much of what lobbies may have is gone or spoken for, in hundredths, by whichever's furthest: at 100 there isn't another seat. */
+export function usedOf(over: Spent, open: { n: number; spent: Spent; before?: Spent }[], asked: number): number {
+  const all = open.reduce((s, x) => add(s, most(today(x), add(NONE, SEAT, x.n))), add(over, { req: asked, rows: 0, ms: 0 }));
+  return Math.min(100, Math.floor(Math.max(all.req / SHARE.req, all.rows / SHARE.rows, all.ms / SHARE.ms) * 100));
+}
 
-export type Seat = { id: string } | { why: "off" | "full-day" | "house" | "lots" };
+export type Seat = { id: string } | { why: "off" | "full-day" | "house" | "lots" } | { why: "wait"; wait: number };
 
 export class Lobbies extends DurableObject<Env> {
   private readonly all: Kept[];
@@ -129,7 +134,8 @@ export class Lobbies extends DurableObject<Env> {
       const x = pick(this.all.filter((y) => y.event === event && !y.closes));
       if (x?.n) games[event] = { n: x.n, faces: x.faces };
     }
-    return { on: true, ...(!this.spare() && { full: true }), games };
+    const used = usedOf(this.day.spent, this.all, this.day.asked);
+    return { on: true, ...(!this.spare() && { full: true }), ...(used >= 70 && { used }), games };
   }
 
   /** A seat in this game's lobby, which is made now if there isn't one with room. */
@@ -165,6 +171,7 @@ export class Lobbies extends DurableObject<Env> {
       }
       Object.assign(x, { n: r.n, faces: r.faces, full: r.full, at: now });
       if (r.may === "house") return { why: "house" };
+      if (r.may === "wait") return { why: "wait", wait: LOBBY.pace };
       if (r.may !== "full") return (this.keep(now), { id: x.id });
     }
     if ((this.day.by[who] ?? 0) >= FIRSTS) return { why: "lots" };
@@ -230,7 +237,7 @@ export class Lobbies extends DurableObject<Env> {
       lobbies: [...this.all].sort((a, b) => b.n - a.n).map(({ id, event, teams, starts, n, full, opened, closes }) => ({ id, event, teams, starts, n, full, opened, ...(closes && { closes }) })),
       // Never a connection's mark: it's nothing to anybody but here.
       trouble: [...this.trouble].reverse().map(({ mark: _, ...x }) => (void _, x)),
-      day: { spent: this.all.reduce((s, x) => add(s, today(x)), add(this.day.spent, { req: this.day.asked, rows: 0, ms: 0 })), share: SHARE },
+      used: usedOf(this.day.spent, this.all, this.day.asked),
     };
   }
   private async close(x: Kept) {

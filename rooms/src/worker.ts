@@ -9,8 +9,8 @@
 // A room sleeps between messages and isn't charged for it, so nothing here uses a timer for longer than a few seconds: what's due later is an alarm.
 // What it holds is written before anybody's told it, so a room that's woken is the room it was. It's written whole, as one row: the free plan's day is
 // 100,000 rows written, and past it no room can so much as open (developers.cloudflare.com/durable-objects/platform/pricing, read 2026-12-25). An alarm's
-// a row too. So a public lobby, with a hundred people's doings, trades time awake (there's five times what it needs) for rows: it writes at most once in
-// WRITE_MS and stays awake till it has, and waits for what's due within SOON_MS by itself. If it falls in between, its phones come back and say it again.
+// a row too. So a public lobby, with a hundred people's doings, trades time awake for rows: it writes at most once in WRITE_MS and stays awake till it has,
+// and waits for what's due within SOON_MS by itself. A friends' room doesn't: there it's the time that would run out first (scripts/dev-test/party-cost.js). If it falls in between, its phones come back and say it again.
 import { DurableObject } from "cloudflare:workers";
 import { codeFrom, codeOk } from "./filter";
 import type { Lobbies as Hall } from "./lobbies";
@@ -69,7 +69,7 @@ export class RoomObject extends DurableObject<Env> {
   private timer = false;
   private wroteAt = 0;
   private writing = false;
-  /** A public lobby's own wait for what's next. */
+  /** A public lobby's own wait for what's next, where that's soon. */
   private wait: { at: number; id: ReturnType<typeof setTimeout> } | null = null;
   /** When the alarm's set for, so far as this knows; undefined till it's looked. */
   private alarmAt: number | null | undefined;
@@ -140,7 +140,7 @@ export class RoomObject extends DurableObject<Env> {
     return this.room!.diesAt();
   }
   /** A seat for this phone, or why there isn't one, and how many there are now. */
-  async hold(key: string, ip: string, who?: { mark: string; quiet: boolean }): Promise<{ may: "yours" | "yes" | "full" | "house"; n: number; faces: [string, string][]; full: boolean } | null> {
+  async hold(key: string, ip: string, who?: { mark: string; quiet: boolean }): Promise<{ may: "yours" | "yes" | "full" | "house" | "wait"; n: number; faces: [string, string][]; full: boolean } | null> {
     if (!this.room?.public) return null;
     const now = Date.now();
     this.busy(now);
@@ -184,7 +184,7 @@ export class RoomObject extends DurableObject<Env> {
     const closing = !!r.s.meta.closes && !this.closing;
     this.closing ||= closing;
     const said = JSON.stringify(x);
-    const soon = !x.n !== !was.n || x.full !== was.full ? 0 : Math.abs(x.n - was.n) >= Math.max(1, was.n / 4) ? WRITE_MS : TELL_MS;
+    const soon = !x.n !== !was.n || x.full !== was.full ? 0 : Math.abs(x.n - was.n) >= Math.max(1, was.n / 4) ? WRITE_MS - 500 : TELL_MS;
     if (!over && !closing && (said === this.told || now - this.toldAt < soon)) return;
     this.told = said;
     this.toldAt = now;

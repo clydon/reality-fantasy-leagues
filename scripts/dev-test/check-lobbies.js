@@ -9,7 +9,7 @@
 //   alone    the first in: four bots, trivia, and the second takes a bot's place; close it and open it, the same seat
 //   crowd    sixty-four of them before it starts, on a phone of each size
 //   live     it starts by itself on two phones, the same question on both, a pretend stranger's made-up one on neither
-//   seats    three from one Wi-Fi, the day's share gone, a lobby that's over: what each says, and what there is to do
+//   seats    eight from one Wi-Fi, the day's share gone, a lobby that's over: what each says, and what there is to do
 // Trivia's numbers and the players' pictures are ESPN's own, today's. Reads and writes nothing of the app's.
 const fs = require("fs");
 const path = require("path");
@@ -208,11 +208,14 @@ RUN.live = async (T) => {
 };
 RUN.seats = async (T) => {
   const t = tonight(-14);
-  for (let i = 0; i < 3; i++) await guest(T, i, { ip: "10.77.7.7" }).lobby(t.game);
+  for (let i = 0; i < 8; i++) {
+    const p = guest(T, i, { ip: "10.77.7.7" });
+    for (let n = 0; n < 4 && !p.s.me; n++) await p.lobby(t.game), p.s.me || (await wait(4_200));
+  }
   const s = await page(T, t, { ip: "10.77.7.7" });
   await s.p.waitForSelector(`[data-lobby="${t.event}"]`);
   await tap(s.p, `[data-lobby="${t.event}"]`);
-  ok(await there(s.p, "[data-page='Three of you are in']"), "the fourth from one Wi-Fi's told");
+  ok(await there(s.p, "[data-page='Eight of you are in']", 20_000), "the ninth from one Wi-Fi's told");
   ok((await s.p.locator('[data-bar="party"]').count()) === 1 && (await s.p.locator('[data-bar="audience"]').count()) === 1, "with a party of their own, or the bots");
   await looked(s, "no seat");
   await shot(s, "house");

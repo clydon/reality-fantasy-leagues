@@ -114,6 +114,10 @@ export class Alone {
   get late() {
     return this.room;
   }
+  /** Yours, tapped in time, that got to the room too late to count. */
+  came2late(a: Asked, now: number): boolean {
+    return void a, void now, false;
+  }
   /** A tap's answered at once, not at the clock's next step: the screen's to set. */
   tapped: (() => void) | null = null;
   /** Live: when the newest play came in while you were here (this phone's clock), and when this began. */

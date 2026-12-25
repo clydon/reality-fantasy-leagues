@@ -126,6 +126,8 @@ export interface RoomState {
   cheers?: Record<string, [string, 0 | 1 | 2][]>;
 }
 interface Place {
+  /** When it was given. */
+  t: number;
   mark?: string;
   quiet?: boolean;
   key: string;
@@ -231,7 +233,7 @@ export class Room {
     return this.counts(now).length + kept >= (this.s.meta.holds ?? LOBBY.holds) || this.near(now).length + kept >= Math.max(LOBBY.most, this.s.meta.holds ?? 0) || this.s.people.length >= LOBBY.ever;
   }
   /** A seat for a phone that's asked for one, kept while it's on its way: two people at the same second can't both have the last. */
-  hold(key: string, from: { ip: string; net?: string; mark?: string; quiet?: boolean }, now: number): "yours" | "yes" | "full" | "house" {
+  hold(key: string, from: { ip: string; net?: string; mark?: string; quiet?: boolean }, now: number): "yours" | "yes" | "full" | "house" | "wait" {
     if (this.s.people.some((p) => p.key === key)) return "yours";
     const kept = this.kept(now);
     const had = kept.find((x) => x.key === key);
@@ -241,8 +243,10 @@ export class Room {
       // One connection's three, and not three and three again as they leave.
       if (by("ip") >= LOBBY.house || by("net") >= LOBBY.net || this.s.people.filter((p) => p.ip === from.ip).length >= LOBBY.house * 3) return "house";
       if (this.noRoom(now)) return "full";
+      // A couch of six are all in within the time it takes to sit down; a script with a hundred names is at it for a while.
+      if (by("ip") >= LOBBY.quick && [...kept, ...this.s.people.map((p) => ({ ip: p.ip, t: p.came }))].some((x) => x.ip === from.ip && now - x.t < LOBBY.pace)) return "wait";
     }
-    this.s.places = [...kept.filter((x) => x !== had), { ...had, key, ip: from.ip, ...(from.net && { net: from.net }), ...(from.mark && { mark: from.mark }), ...(from.quiet && { quiet: true }), until: now + LOBBY.hold }];
+    this.s.places = [...kept.filter((x) => x !== had), { t: now, ...had, key, ip: from.ip, ...(from.net && { net: from.net }), ...(from.mark && { mark: from.mark }), ...(from.quiet && { quiet: true }), until: now + LOBBY.hold }];
     this.loose.add("places");
     return "yes";
   }
@@ -253,7 +257,7 @@ export class Room {
   }
   private enter(c: Conn, m: Extract<In, { k: "join" }>, now: number, look: { name: string; animal: string; colour: string }, same: (x: string) => boolean) {
     const may = this.hold(m.key, c, now);
-    if (may !== "yes") return this.no(c, "join", may === "house" ? "house" : "full", now);
+    if (may !== "yes") return this.no(c, "join", may === "house" || may === "wait" ? may : "full", now, may === "wait" ? LOBBY.pace : undefined);
     const place = this.s.places!.find((x) => x.key === m.key)!;
     this.s.places = this.s.places!.filter((x) => x !== place);
     // Strangers with one name are two of them: nobody's sent back to think of another.
@@ -922,17 +926,18 @@ export class Room {
    *  one that was connected and a second late is still late. A changed page can lie about the moment while it's really off the line: it fools a
    *  table of friends for a few points, a few times a night. */
   private held(p: Person, c: Kept, m: Extract<In, { k: "a" }>, now: number) {
-    // Never among strangers: whoever took their phone off the line to see what came of it first would win every night.
-    if (this.public) return;
+    // Among strangers it's ten seconds, which is before the next snap: whoever took their phone off the line to see what came of it first would win every
+    // night. And its moment's never put further back than that, for a television that's behind and has seen a play since.
+    const late = this.public ? LOBBY.late : LATE_MS;
     // Everybody else being in shuts it early; a phone in a tunnel couldn't know, and has the whole of its time.
     const until = c.latest + this.more(c, p);
     const at = m.at;
-    if (typeof at !== "number" || !(at >= c.t - 1_000 && at <= until + 300) || now > until + LATE_MS || (p.lates ?? 0) >= MOST.late) return;
+    if (typeof at !== "number" || !(at >= c.t - 1_000 && at <= until + 300) || now > until + late || (p.lates ?? 0) >= MOST.late) return;
     if (!(p.downs ?? []).some(([from, to]) => from <= Math.max(at, c.closes) && to >= c.closes)) return;
     const had = c.ans[p.id];
     if (had && had.t >= at) return;
     if (!had?.late) p.lates = (p.lates ?? 0) + 1;
-    c.ans[p.id] = { a: m.a, b: m.b, t: Math.max(c.t, Math.min(at, until)), late: now };
+    c.ans[p.id] = { a: m.a, b: m.b, t: Math.max(c.t, Math.min(this.public ? Math.max(at, now - late) : at, until)), late: now };
     if (!c.in.includes(p.id)) c.in.push(p.id);
     this.touch("people");
     this.tellCall(c);

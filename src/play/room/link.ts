@@ -330,10 +330,11 @@ export async function lobbies(base: string): Promise<Lobbies> {
   }
 }
 /** A seat in a game's lobby: which one it is, or why there isn't one. */
-export async function seat(base: string, game: GameOn, key: string): Promise<{ id: string } | { why: "house" | "lots" | "full-day" | "off" | "signal" }> {
+export async function seat(base: string, game: GameOn, key: string): Promise<{ id: string } | { why: "house" | "lots" | "full-day" | "off" | "signal" } | { why: "wait"; wait: number }> {
   try {
     const r = await fetch(`${base}/seat`, { method: "POST", credentials: "omit", body: JSON.stringify({ game, key }), signal: AbortSignal.timeout?.(10_000) });
-    const m = (await r.json().catch(() => ({}))) as { id?: string; why?: string };
+    const m = (await r.json().catch(() => ({}))) as { id?: string; why?: string; wait?: number };
+    if (m.why === "wait") return { why: "wait", wait: m.wait ?? 4_000 };
     return r.ok && m.id ? { id: m.id } : { why: m.why === "house" || m.why === "lots" || m.why === "off" ? m.why : "full-day" };
   } catch {
     return { why: navigator.onLine === false ? "signal" : "full-day" };

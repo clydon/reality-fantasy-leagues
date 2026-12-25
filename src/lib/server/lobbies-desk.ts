@@ -5,10 +5,7 @@ import { roomsAddress } from "./lobbies";
 // The public lobbies on the desk (docs/PLAN-guests.md, "The public lobby"): the switch, the ones open now, and trouble. They're all at Cloudflare
 // (rooms/src/lobbies.ts `desk`), and this machine has the one key to them: LOBBIES_KEY here, DESK_KEY there. Read only while somebody has the page open.
 
-export type LobbiesDesk = Omit<Desk, "day"> & {
-  /** How much of what public lobbies may have of the day is gone, in hundredths: of requests, rows written or time, whichever is furthest. */
-  used: number;
-};
+export type LobbiesDesk = Desk;
 type Ask = { do: "look" } | { do: "switch"; on: boolean } | { do: "shut" | "undo"; id: string };
 
 export async function lobbiesDesk(m: Ask): Promise<LobbiesDesk> {
@@ -17,8 +14,7 @@ export async function lobbiesDesk(m: Ask): Promise<LobbiesDesk> {
   const r = await fetch(`${base}/desk`, { method: "POST", headers: { authorization: `Bearer ${key}` }, body: JSON.stringify(m), cache: "no-store", signal: AbortSignal.timeout(8_000) }).catch(() => null);
   if (r?.status === 403 || r?.status === 404) throw new HttpError(503, "The rooms didn't take this site's key");
   if (!r?.ok) throw new HttpError(502, "The rooms aren't answering. Today's allowance could be gone: it's back at midnight UTC");
-  const { day, ...x } = (await r.json()) as Desk;
-  return { ...x, used: Math.min(100, Math.round(Math.max(day.spent.req / day.share.req, day.spent.rows / day.share.rows, day.spent.ms / day.share.ms) * 100)) };
+  return (await r.json()) as Desk;
 }
 /** What a page may ask for, or null. */
 export function askOf(b: unknown): Ask | null {

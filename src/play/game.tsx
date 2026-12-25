@@ -283,7 +283,7 @@ function Question({ g, a, now, first }: { g: Alone; a: Asked; now: number; first
       <div className="-mb-2 mt-1 flex h-11 items-center gap-2.5">
         {!closed && left > 0 && <Tray bet={bet} left={left} onSize={(n) => g.size(n, Date.now())} placed={mine != null} />}
         <small className="type-small min-w-0 text-muted-foreground">
-          {closed ? `${g.dark ? "Closed" : g.room ? `${call!.answers.length} of ${g.others(now).length + 1} answered` : "The bots are in"}. ${mine && bet ? `If you’re right, you win ${wins}. ` : ""}We’ll know ${known(a)}` : mine ? (g.dark ? (g.late ? "No signal. It’ll count" : "No signal. It counts if you’re back in time") : waiting.length > 0 && waiting.length < 3 ? `Waiting for ${waiting.join(" and ")}` : "You can still change it") : left <= 0 ? (g.saved.asked.some((x) => x.mine?.bet && !x.told) ? "All your points are on others. This still counts" : "Out of points. This still counts") : first ? `${bet} of your ${left} points on it. Wrong, they’re gone` : left < 100 ? `${left} left to put on one` : "Skip it, and it costs nothing"}
+          {closed ? `${g.dark ? "Closed" : g.room ? `${call!.answers.length} of ${g.others(now).length + 1} answered` : "The bots are in"}. ${mine && bet ? `If you’re right, you win ${wins}. ` : ""}We’ll know ${known(a)}` : mine ? (g.dark ? (g.late ? "No signal. It’ll count" : "No signal. It counts if you’re back ten seconds after it shuts") : waiting.length > 0 && waiting.length < 3 ? `Waiting for ${waiting.join(" and ")}` : "You can still change it") : left <= 0 ? (g.saved.asked.some((x) => x.mine?.bet && !x.told) ? "All your points are on others. This still counts" : "Out of points. This still counts") : first ? `${bet} of your ${left} points on it. Wrong, they’re gone` : left < 100 ? `${left} left to put on one` : "Skip it, and it costs nothing"}
         </small>
       </div>
       {!closed && <TimeLeft key={g.up!.since} ms={g.up!.ms} held={g.held} />}
@@ -327,7 +327,7 @@ function Came({ g, a, now }: { g: Alone; a: Asked; now: number }) {
         <Mark v={v} sides={g.facts.sides} league={LEAGUE} />
         <span className="min-w-0 flex-1">
           <b className="type-head block text-balance">{r.what}</b>
-          <span className={`type-small mt-0.5 block ${won ? "font-bold text-good" : "text-muted-foreground"}`}>{r.right == null ? (g.room && !a.mine ? "You didn’t answer this one" : "") : r.how}</span>
+          <span className={`type-small mt-0.5 block ${won ? "font-bold text-good" : "text-muted-foreground"}`}>{r.right == null ? (g.room && !a.mine ? (g.came2late(a, now) ? "Yours got here too late to count" : "You didn’t answer this one") : "") : r.how}</span>
         </span>
         {!!bet?.bet && (
           <span className="flex flex-none items-center gap-1.5">
@@ -430,7 +430,7 @@ function Note({ g, asked, day, trouble }: { g: Alone; asked: number; day: string
   const text = trouble
     ? trouble === "signal"
       ? g.room && !g.late
-        ? "No signal. Your place is kept, and what goes by costs nothing."
+        ? "No signal. What you tap counts if you’re back within ten seconds of it shutting."
         : g.room
         ? "No signal. Anything you tap in time still counts when it’s back."
         : "No signal. It picks up where the game is when you’re back, and what goes by costs nothing."

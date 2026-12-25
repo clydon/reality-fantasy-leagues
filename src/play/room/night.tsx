@@ -213,7 +213,7 @@ function LateLine({ g, id, who, name, now }: { g: Together; id: string; who: str
   );
 }
 
-type Item = { t: number; key: string } & ({ k: "play"; r: LogPlay } | { k: "drive"; f: Fold } | { k: "part"; words: string } | { k: "line"; l: Line } | { k: "came"; id: string } | { k: "late"; id: string; who: string } | { k: "crown"; x: CrownLine });
+type Item = { t: number; key: string } & ({ k: "play"; r: LogPlay } | { k: "drive"; f: Fold } | { k: "part"; words: string } | { k: "line"; l: Line } | { k: "came"; id: string } | { k: "late"; id: string; who: string } | { k: "toolate"; id: string } | { k: "crown"; x: CrownLine });
 /** How much of the night it keeps: enough to scroll back through a few drives and what was said over them. */
 const PLAYS = 60;
 /** Up the column and not touching it this long: they've read it, or a thumb slipped. */
@@ -263,6 +263,7 @@ export function Column({ g, now, names, lines, unsaid, crowned, hidden, reddit =
   const told = g.saved.asked.filter((a) => a.told && g.callOf(a)?.said?.length && !(g.up?.phase === "result" && (g.up.key === a.q.id || g.up.also?.includes(a.q.id)))).map((a) => a.q.id).join();
   const lates = g.lates(now);
   const late = lates.map((x) => `${x.id}/${x.who}/${x.at}`).join();
+  const missed = g.tooLate(now).map((x) => `${x.id}/${x.at}`).join();
   const crown = JSON.stringify(crowned);
   // Nobody's whose words you've hidden, and nobody's who's been taken out.
   const cheers = g.link.s.cheers;
@@ -278,13 +279,14 @@ export function Column({ g, now, names, lines, unsaid, crowned, hidden, reddit =
       ...lines.map((l): Item => ({ k: "line", l, t: g.lineAt(l), key: `l${l.id}` })),
       ...(told ? told.split(",") : []).map((id): Item => ({ k: "came", id, t: g.toldAt(id), key: `c${id}` })).filter((x) => x.t > 0),
       ...(late ? late.split(",") : []).map((x): Item => (([id, who, t]) => ({ k: "late", id, who, t: Number(t), key: `w${id}${who}` }))(x.split("/"))),
+      ...(missed ? missed.split(",") : []).map((x): Item => (([id, t]) => ({ k: "toolate", id, t: Number(t), key: `m${id}` }))(x.split("/"))),
       ...[JSON.parse(crown) as CrownLine | null].flatMap((x): Item[] => (x ? [{ k: "crown", x, t: x.t, key: x.key }] : [])),
     ];
     out.sort((a, b) => a.t - b.t);
     if (lines[0]?.lobby) out.unshift({ k: "part", words: "Before the game", t: 0, key: "before" });
     const team = new Map(log.map((d) => [d.unit, d.team]));
     return folded(out, new Set(cheered.split(",")), (unit) => g.facts.sides.find((s) => s.id === team.get(unit ?? ""))?.abbr ?? null, open);
-  }, [plays, landing, lines, told, late, crown, cheered, g, open]);
+  }, [plays, landing, lines, told, late, missed, crown, cheered, g, open]);
   useEffect(() => {
     const el = box.current;
     if (el && stuck.current && !finger.current) el.scrollTop = el.scrollHeight;
@@ -360,6 +362,13 @@ export function Column({ g, now, names, lines, unsaid, crowned, hidden, reddit =
                 </li>
               );
             if (x.k === "late") return <LateLine key={x.key} g={g} id={x.id} who={x.who} name={names.get(x.who)?.name ?? ""} now={now} />;
+            if (x.k === "toolate")
+              return (
+                <li key={x.key} data-too-late={x.id} className="flex flex-none items-center gap-2.5 text-body-small font-semibold">
+                  <Pet id="you" size={22} />
+                  Your answer got here too late to count
+                </li>
+              );
             if (x.k === "came") return <CameLine key={x.key} g={g} id={x.id} now={now} />;
             if (x.k === "crown") return <CrownItem key={x.key} x={x.x} names={names} me={g.link.s.me} />;
             const w = names.get(x.l.who);

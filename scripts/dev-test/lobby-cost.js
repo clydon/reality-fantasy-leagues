@@ -81,6 +81,14 @@ const ids = Array.from({ length: 36 }, (_, i) => `passingYards:${100 + i}:${200 
   const objs = [...c.env.ROOMS.all.values()].map((o) => o.obj).filter((o) => o?.room);
   const people = rooms.reduce((n, r) => n + r.s.people.length, 0);
   for (const o of objs) console.log(`a lobby: ${o.room.s.people.length} people, ${o.room.s.calls.length} questions, ${o.room.s.quiz?.k + 1} of trivia, ${o.room.s.lines.length} lines kept; took ${JSON.stringify({ ...o.spent, ms: Math.round(o.spent.ms) })}`);
+  // What a nameless record of a night would weigh (BACKLOG 1024): each question with its odds and its moment, and everybody's answer, size and time by a number of their own.
+  for (const { room: { s } } of objs.slice(0, 1)) {
+    const no = new Map(s.people.map((p, i) => [p.id, i]));
+    const from = s.meta.started ?? 0;
+    const night = { v: 1, game: s.meta.game.event, people: s.people.length, asked: s.calls.map((x) => [x.id, x.body.kind, x.body.odds, x.t - from, Object.entries(x.ans).map(([w, a]) => [no.get(w), Object.keys(x.body.odds).indexOf(a.a), a.b, a.t - x.t])]), trivia: Object.values(s.quiz?.said ?? {}).map((xs) => xs.map(([w, a, ms]) => [no.get(w), a, ms])), picks: Object.fromEntries(Object.entries(s.picks ?? {}).map(([g, by]) => [g, Object.entries(by).map(([w, p]) => [no.get(w), ...p.x])])) };
+    const [all, core] = [JSON.stringify(night), JSON.stringify({ ...night, trivia: undefined })].map((t) => [t.length, require("zlib").gzipSync(t).length]);
+    console.log(`a nameless record of its night: ${(all[0] / 1024).toFixed(1)} KB, ${(all[1] / 1024).toFixed(1)} packed; without the trivia ${(core[0] / 1024).toFixed(1)} and ${(core[1] / 1024).toFixed(1)}`);
+  }
   const all = objs.reduce((s, o) => ({ req: s.req + o.spent.req, rows: s.rows + o.spent.rows, ms: s.ms + o.spent.ms }), { req: 0, rows: 0, ms: 0 });
   for (const g of games) for (const p of g.all) sent += p.sent;
   const each = Object.fromEntries(Object.entries(all).map(([k, v]) => [k, Math.round((v / people) * 10) / 10]));
