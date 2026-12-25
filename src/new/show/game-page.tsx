@@ -914,7 +914,7 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
         title={`Leave ${g.name}?`}
         consequence={
           leaving
-            ? `You leave ${g.name}. ${leaving.drafted ? "Your team and points stay in the standings, but nobody plays it." : "Nothing's been drafted yet, so your seat just goes."} ${guest ? "" : "Your other games here and the couch stay. "}Whoever runs it can bring you back.`
+            ? `You leave ${g.name}. ${leaving.drafted ? "Your team and points stay in the standings, but nobody plays it." : g.gameType === "questions" ? "Your picks go with you." : "Nothing's been drafted yet, so your seat just goes."} ${guest ? "" : "Your other games here and the couch stay. "}Whoever runs it can bring you back.`
             : null
         }
         problem={leaving ? leaving.problem : null}

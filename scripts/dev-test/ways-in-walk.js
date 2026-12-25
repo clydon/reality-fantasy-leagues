@@ -3,7 +3,7 @@
 // couch's, when something's cut short, or when the page has gone wrong. What every route answers is check-just-this-game.js's; this is what's on the screen.
 //
 //   bash .session-loop/turn.sh "Ways in: the walk" --need=1000 -- node scripts/dev-test/ways-in-walk.js --espn=<kept answers>
-//        [--from=rfl_ways_week] [--sizes=412x760,390x844] [--only=owner,guest,show,own,leave,member,alone] [--out=.ui-atlas/ways-in/walk] [--port=3174]
+//        [--from=rfl_ways_week] [--sizes=412x760,390x844] [--only=owner,guest,show,own,leave,member] [--out=.ui-atlas/ways-in/walk] [--port=3174]
 //        [--root=<a folder with another commit's src and db>]   what it was before: the same screens, holding it to nothing
 //
 // The world is friend-week-world.js's couch with league-us-scenes-stranger.js's Kit on it, who came by the link to Week 16's picks and landed on the couch
@@ -281,17 +281,35 @@ const STEPS = {
     await p.close();
   },
 
-  /** Kit starts a couch of his own: its name's at the top, and the picks are still one of the things on his Home. */
+  /** Kit starts a couch of his own: its name's at the top, and the picks he was asked to are still on his Home, beside whatever it plays. */
   async own(F, size) {
     await leftWith(F, "kit");
     const p = await phone("kit", size, { user: "kit" });
     await p.go("/settings");
-    await p.page.evaluate(() => window.scrollTo(0, 0));
-    const start = p.page.locator("[data-row=couch], [data-row=start-couch]").first();
-    if (!(await start.count())) return ok(false, "Settings has a way to start a couch"), p.close();
-    await start.click();
-    await p.page.waitForTimeout(700);
-    await p.shot("a-couch-of-his-own");
+    await p.tap("[data-row=couch]");
+    await p.page.waitForSelector("[data-couch-switcher]");
+    await p.shot("a-couch-of-his-own-asked");
+    await p.tap("[data-new-couch]");
+    await p.page.fill("[data-couch-name]", "Kit’s Couch");
+    await p.button("Start the couch");
+    await p.page.waitForSelector("[data-couch-made]");
+    await p.shot("a-couch-of-his-own-made");
+    await p.button("Go to Kit’s Couch");
+    await p.page.waitForSelector("[data-hub-couch]");
+    await p.settled();
+    ok((await p.text("[data-hub-couch]")) === "Kit’s Couch", "Home is his couch’s", await p.text("[data-hub-couch]"));
+    ok(/Week 16/.test(await p.text("[data-channels]")), "and his picks are still on it");
+    await p.shot("his-couchs-home");
+    await says(p, "his couch’s Home", OTHER);
+    for (const tab of ["games", "chat"]) {
+      await p.go(`/league/${NFL}/${tab}`);
+      await p.shot(`his-couchs-nfl-${tab}`);
+      await says(p, `the NFL’s ${tab}, on his couch`, OTHER);
+    }
+    await p.go(`/show/${F.week.season}/game/${F.week.id}`);
+    ok(/Riley/.test(await p.all()), "the picks still have Riley in them");
+    await says(p, "the picks, on his couch", OTHER);
+    ok(!(await onCouch(F, "kit")), "and he's still not on theirs");
     await p.close();
   },
 
@@ -302,9 +320,36 @@ const STEPS = {
     await p.go(`/show/${F.week.season}/game/${F.week.id}`);
     await p.tap("[data-game-menu-open]");
     await p.tap("[data-leave-game]");
-    await p.page.waitForTimeout(900);
+    await p.page.waitForSelector("[data-hold]");
     await p.shot("leave-asked");
     await says(p, "Leave", OTHER);
+    // Held, as a thumb does.
+    const box = await p.page.locator("[data-hold]").boundingBox();
+    await p.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await p.page.mouse.down();
+    await p.page.waitForTimeout(2300);
+    await p.page.mouse.up();
+    await p.page.waitForFunction(() => location.pathname === "/home", null, { timeout: 15000 });
+    await p.settled();
+    ok(!(await rows("SELECT 1 FROM league_memberships m JOIN \"user\" u ON u.id = m.user_id WHERE m.league_id = $1 AND u.username = 'kit'", [F.week.id])).length, "he's out of them");
+    await p.shot("home-with-nothing");
+    await says(p, "Home, with nothing", OTHER);
+    await p.close();
+  },
+
+  /** Jordan's on the couch and not in the week's picks: one tap on a team, as it always was, and still one of the couch. */
+  async member(F, size) {
+    const p = await phone("jordan", size);
+    await p.go(`/league/${NFL}/games`);
+    const seat = () => rows("SELECT 1 FROM league_memberships m JOIN \"user\" u ON u.id = m.user_id WHERE m.league_id = $1 AND u.username = 'zt_nd_jordan'", [F.week.id]);
+    ok(!(await seat()).length, "Jordan isn't in the week's picks");
+    const team = p.page.locator("[data-slate-pick]").first();
+    if (!(await team.count())) await p.go(`/show/${F.week.season}/game/${F.week.id}`);
+    if (await team.count()) await team.click();
+    else await p.page.locator("[data-join-here] [data-start=join], [data-start=join]").first().click();
+    await p.page.waitForTimeout(2500);
+    ok((await seat()).length === 1 && (await onCouch(F, "zt_nd_jordan")), "one tap and they are, and on the couch as they were");
+    await p.shot("jordan-picks");
     await p.close();
   },
 };
