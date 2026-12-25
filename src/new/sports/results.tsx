@@ -29,7 +29,7 @@ import { startWord } from "@/lib/sports/make-game";
 import { endsOf } from "@/lib/sports/call-settle";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import { weekAt, type LeagueNow } from "@/lib/sports/league-now";
-import { ShowButton, isOver, useAccountHides, useGameScores, useHideSports, useHideSportsKnown, useNow } from "./scores";
+import { ShowButton, isOn, isOver, useAccountHides, useGameScores, useHideSports, useHideSportsKnown, useNow } from "./scores";
 import { useLeagueGames, useLeagueWeek } from "./sheets";
 import { eastDay as eastDayOf } from "@/lib/sports/hold";
 import { SportsLabel, TeamMark } from "./parts";
@@ -203,7 +203,7 @@ export function glancesOf(res: Results, now: number, live?: LiveScores, league?:
     const games = s.r.events.map((id) => res.byId.get(id)).filter((g): g is ResultGame => !!g);
     const words = sportGlance({
       events: s.r.events,
-      games: games.map((g) => ({ id: g.id, final: g.final, live: !g.final && !!g.at && Date.parse(g.at) <= now, ...(yards?.has(g.id) ? { yards: yards.get(g.id) } : {}), ...(live?.has(g.id) && !g.final ? { sides: g.sides.map((x) => ({ ...x, score: live.get(g.id)!.score.get(x.id) ?? x.score })), ends: live.get(g.id)!.ends } : { sides: g.sides }) })),
+      games: games.map((g) => ({ id: g.id, final: g.final, live: !g.final && !!g.at && Date.parse(g.at) <= now, mayBeOn: isOn({ at: g.at, state: "in", final: false }, true, now), ...(yards?.has(g.id) ? { yards: yards.get(g.id) } : {}), ...(live?.has(g.id) && !g.final ? { sides: g.sides.map((x) => ({ ...x, score: live.get(g.id)!.score.get(x.id) ?? x.score })), ends: live.get(g.id)!.ends } : { sides: g.sides }) })),
       picks: s.r.picks,
       asks: s.r.asks,
       over: s.r.over,

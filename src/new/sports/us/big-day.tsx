@@ -14,16 +14,21 @@ import type { BigDay } from "@/lib/sports/big-days";
 import { chanceFromLine } from "@/lib/sports/slate-standings";
 import { bigSays } from "@/lib/sports/us";
 import { favoriteOf } from "@/lib/sports/week-pick";
-import { begun, useGameScores, useHideSports, useNow } from "../scores";
+import { useRecordsHeld } from "../records-held";
+import { begun, useGameScores, useNow } from "../scores";
 import { SlateRow } from "../slate";
 
-/** `round`: the couch's own round these games are in, for who picked what; null where nobody there has ever picked in this league. */
-export function BigDaySection({ league, big, couchId, round }: { league: string; big: BigDay<WeekGame>; couchId: string | null; round: string | null }) {
-  const w = useCouchRound(couchId, league, round).data ?? null;
+/** `round`: the couch's own round these games are in, for who picked what; null where nobody there has ever picked in this league, and undefined while that's
+ *  still being asked. */
+export function BigDaySection({ league, big, couchId, round }: { league: string; big: BigDay<WeekGame>; couchId: string | null; round: string | null | undefined }) {
+  const w = useCouchRound(couchId, league, round ?? null).data ?? null;
+  // Who picked what is known. Till then nothing here says anything of it, never "Nobody picked" for not having heard yet.
+  const known = !couchId || round === null || !!w;
   const me = useHome().data?.user.id ?? "";
   const { pick } = useWeekPick(couchId, league);
   const scores = useGameScores();
-  const hides = useHideSports(league);
+  // Whose record waits for you: theirs counts a game that's held. Everybody else's stays, as on the week's sheet.
+  const recordsHeld = useRecordsHeld(league);
   const now = useNow();
   const nav = useNav();
   // As tapped, at once, till the read says the same; a refusal puts it back.
@@ -69,7 +74,7 @@ export function BigDaySection({ league, big, couchId, round }: { league: string;
       </div>
       {words && (
         <p data-big-says className="mt-2 text-pretty text-row">
-          {words}
+          {known ? words : "\u00a0"}
         </p>
       )}
       <div className="mt-4 flex flex-col gap-1.5">
@@ -83,10 +88,10 @@ export function BigDaySection({ league, big, couchId, round }: { league: string;
             <div key={g.id} data-big-game={g.id} className="overflow-hidden rounded-[4px]">
               <SlateRow
                 g={row as never}
-                // (A team's record counts last night's game, so it waits for whoever hides scores.)
-                w={hides ? { ...g, sides: g.sides.map((x) => ({ ...x, record: null })) } : g}
+                w={g}
+                recordsHeld={recordsHeld}
                 pick={mine(g.id)}
-                pickers={said(g)}
+                pickers={known || mine(g.id) ? said(g) : null}
                 canPick={open(g)}
                 started={started}
                 held={held}

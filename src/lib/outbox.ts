@@ -158,6 +158,8 @@ export class Outbox {
   private eager = false;
   private stopWait: (() => void) | null = null;
   private failed: "signal" | "server" | null = null;
+  /** The last one sent at once because something else had been answered. */
+  private hurried: string | null = null;
   private going: Promise<void> | null = null;
   private tryEnds: (() => void)[] = [];
   /** What's been asked and not answered since anything last was: when the first of it was, and the timer on it. */
@@ -210,9 +212,12 @@ export class Outbox {
     if (was) this.wasGone = { from: this.since ?? this.w.steady(), to: this.w.steady() };
     this.lost = false;
     this.since = null;
-    // What was waiting for a signal goes at once.
-    if (this.failed === "signal" && this.list.length) this.back();
-    else if (was && !this.list.length) this.owed = false;
+    // What was waiting for a signal goes at once: each time there was none, and once where nothing had said so yet. Not through even then, with everything
+    // else answered, it isn't the signal it's short of, and it keeps to the wait it has (December 24, 2026: one went 18 times in 5.6 seconds).
+    if (this.failed === "signal" && this.list.length && (was || this.hurried !== this.list[0].key)) {
+      this.hurried = this.list[0].key;
+      this.back();
+    } else if (was && !this.list.length) this.owed = false;
     if (was) this.say();
   }
   noSignal() {

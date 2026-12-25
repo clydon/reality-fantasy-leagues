@@ -945,6 +945,7 @@ export function useRoomActions(league: string, couchId: string | null) {
       const { done } = outbox.put({
         kind: "say",
         url: roomUrl(league, couchId as string),
+        undo: roomUrl(league, couchId as string, "/:key", { sent: "1" }),
         body: { text, event: thread.event, eventAt: thread.eventAt, eventName: thread.eventName, ...(thread.moment != null ? { moment: thread.moment } : {}) },
         note: { place: `room:${league}|${couchId}|${thread.event}` },
       });
@@ -964,6 +965,8 @@ export function useRoomActions(league: string, couchId: string | null) {
       await refresh();
       return line;
     },
+    /** Taken back while you watch: kept till it's answered, as what's said is. */
+    unsay: (id: string) => outbox.put({ kind: "unsay", slot: `unsay:${id}`, method: "DELETE", url: at(id) }).done.then(refresh),
     react: (id: string, emoji: string) => chatSend(at(id, "/react"), "POST", { emoji }).then(refresh),
     edit: (id: string, text: string) => chatSend(at(id), "PATCH", { text }).then(refresh),
     remove: (id: string) => chatSend(at(id), "DELETE").then(refresh),
