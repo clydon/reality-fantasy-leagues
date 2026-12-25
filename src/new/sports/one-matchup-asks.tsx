@@ -57,7 +57,7 @@ export function useTapAnswers(seasonId: string, leagueId: string, d: GameQuestio
         } catch (e) {
           drop();
           const why = (e as Error).message || "";
-          toast.quiet(/start|closed|lock/i.test(why) ? `Locked at ${startWord(league)}` : "That didn't save. Tap it again.");
+          toast.quiet(/too late|too long/i.test(why) ? why : /start|closed|lock/i.test(why) ? `Locked at ${startWord(league)}` : "That didn't save. Tap it again.");
         }
       }
     } finally {

@@ -61,7 +61,8 @@ import { providersFor, sportsProviders } from "./sports/index";
 import { momentsOn, seenTo } from "./sports/places";
 import { toldTill } from "./sports/here";
 import { hadAt } from "./sports/reaches";
-import { cameIn, lateWords, tapOf, toldFirst } from "@/lib/sports/late";
+import { cameIn, LATE_MS, lateWords, tapOf, toldFirst } from "@/lib/sports/late";
+import { lateMoment, tooLate, type Tap } from "./late-pick";
 import { showWords, type GameLabel } from "@/lib/game/show-words";
 import { fewPicked } from "@/lib/sports/big-days";
 import { cadenceWord } from "@/lib/sports/slate";
@@ -1171,6 +1172,31 @@ export type Also = (given: Question[]) => Promise<void> | undefined;
 export const answerOnly = (user: SessionUser, seasonId: string, leagueId: unknown, body: { episode?: unknown; answers?: unknown; at?: unknown; live?: unknown; stopped?: unknown; tapped?: unknown }, now = new Date()): Promise<void> =>
   inRequest(async () => void (await answerAt(user, seasonId, leagueId, body, now, false)));
 
+/** When a pick closed as it was on its way (a week's, one game's, an episode's), and was tapped before that with no signal: the moment it's judged by;
+ *  null for one that's in time as it comes, or stays refused. */
+async function cameBehind(userId: string, r: Read, body: { episode?: unknown; answers?: unknown } & Tap): Promise<number | null> {
+  const now = r.now.getTime();
+  const tapped = tapOf(body.tapped, now);
+  if (tapped === null || now - tapped < 1_000 || !body.answers || typeof body.answers !== "object") return null;
+  const then = { ...r, now: new Date(Math.max(tapped, now - LATE_MS)) };
+  const refused = (x: Read, q: Question, ep: number, value: unknown) => {
+    if (isClosed(x, q, ep)) return true;
+    try {
+      if (q.each === "game") keepStarted(x, q, ep, value);
+      return false;
+    } catch {
+      return true;
+    }
+  };
+  const shut = Object.entries(body.answers as Record<string, unknown>).some(([id, value]) => {
+    const q = questionsOf(r.h.state).find((x) => x.id === id);
+    if (!q) return false;
+    const ep = q.asked === "once" ? 0 : (windowFor(then, q, weekOf(then)) ?? 0);
+    return refused(r, q, ep, value) && !refused(then, q, ep, value);
+  });
+  return shut ? lateMoment(userId, body, now) : null;
+}
+
 /** The answers written, and the game's questions read again with them (`back`). */
 async function answerAt(user: SessionUser, seasonId: string, leagueId: unknown, body: { episode?: unknown; answers?: unknown; at?: unknown; live?: unknown; stopped?: unknown; tapped?: unknown }, now: Date, back = true, written?: (given: Question[]) => void): Promise<Awaited<ReturnType<typeof readOf>> | null> {
   const read = await readOf(user, seasonId, leagueId, now);
@@ -1179,9 +1205,11 @@ async function answerAt(user: SessionUser, seasonId: string, leagueId: unknown, 
   // had told them by, before they put their clock behind (places.ts seenTo): what had closed to them stays closed.
   const part = !!(StateLogic.gameOf(read.h.state) as { part?: unknown } | null)?.part;
   const held = part ? await partMoment(user.id, seasonId, read.h.game.leagueId, read.h.state, body, now) : null;
-  const r = held ? { ...read, now: held.at } : read;
+  // Any other pick tapped before it closed, with no signal: judged as of the tap, where something it answers has closed since (late-pick.ts).
+  const asOf = part ? null : await cameBehind(user.id, read, body);
+  const r = held ? { ...read, now: held.at } : asOf !== null ? { ...read, now: new Date(asOf) } : read;
   /** When it was given, so the newer of two from two phones is known (lib/sports/late.ts). */
-  const tapped = part ? tapOf(body.tapped, now.getTime()) : null;
+  const tapped = part || asOf !== null ? tapOf(body.tapped, now.getTime()) : null;
   const { h, view } = r;
   const isMap = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
   if (!isMap(body.answers)) throw new HttpError(400, "answers must be { question: answer }");
@@ -1236,6 +1264,12 @@ async function answerAt(user: SessionUser, seasonId: string, leagueId: unknown, 
     // call has closed since, or been settled.
     const had = part && value !== null ? r.rows.find((a) => a.playerId === h.playerId && a.question === q.id) : undefined;
     if (had && JSON.stringify(had.answer) === JSON.stringify(value) && (ended !== null || isClosed(r, q, had.episode))) continue;
+    // The same of any other pick: in already, and closed since.
+    if (!part && body.tapped !== undefined && value !== null) {
+      const at = q.asked === "once" ? 0 : Number(body.episode ?? thisWeek);
+      const kept = r.rows.find((a) => a.playerId === h.playerId && a.question === q.id && a.episode === at);
+      if (kept && JSON.stringify(kept.answer) === JSON.stringify(value) && isClosed(r, q, at)) continue;
+    }
     if (q.asked !== "once") {
       // Its window this week (A7): an episode named is this week's, or the one its window opens at.
       const at = windowFor(r, q, thisWeek);
@@ -1258,6 +1292,8 @@ async function answerAt(user: SessionUser, seasonId: string, leagueId: unknown, 
       // A sport's game closes at its start in the sport's word ("closed at puck drop"), never an episode's (the NHL live test: Pick a
       // few said "closed when Episode 1 started", the over/under "Episode 38").
       const sport = at === null || part ? null : await sportLeagueOf(seasonId);
+      const late = part ? null : tooLate(body.tapped, now.getTime());
+      if (late) throw new HttpError(409, late);
       throw new HttpError(409, part ? `"${q.ask}" closed: it's under way` : at === null ? `"${q.ask}" is closed` : sport ? `"${q.ask}" closed at ${startWord(sport)}` : `"${q.ask}" closed when Episode ${at} started`);
     }
     // L3 part 3b: an over/under on the game's own line, its line kept as it opens; none out yet, nothing to answer.
@@ -1368,13 +1404,13 @@ async function answerAt(user: SessionUser, seasonId: string, leagueId: unknown, 
              late = CASE WHEN game_answers.answer IS DISTINCT FROM EXCLUDED.answer THEN EXCLUDED.late ELSE game_answers.late END,
              answer = EXCLUDED.answer, answered_by = EXCLUDED.answered_by, late_at = EXCLUDED.late_at, updated_at = EXCLUDED.updated_at
              WHERE $9::float8 IS NULL OR game_answers.updated_at <= EXCLUDED.updated_at + interval '2 seconds'`,
-          [h.game.leagueId, h.playerId, w.q.id, w.ep, JSON.stringify(w.value), user.id, late, !!held?.late, tapped]
+          [h.game.leagueId, h.playerId, w.q.id, w.ep, JSON.stringify(w.value), user.id, late, !!held?.late || asOf !== null, tapped]
         );
       }
-      const shut = rows.find((w) => isClosed({ ...r, now: part ? r.now : new Date() }, w.q, w.ep));
+      const shut = rows.find((w) => isClosed({ ...r, now: part || asOf !== null ? r.now : new Date() }, w.q, w.ep));
       if (shut) throw new HttpError(409, `"${shut.q.ask}" closed as it was answered`);
       // L3 part 2f part 2: and each game's pick of a question about each game, at its own game's start.
-      for (const w of rows) if (w.q.each === "game") keepStarted({ ...r, now: new Date() }, w.q, w.ep, w.value);
+      for (const w of rows) if (w.q.each === "game") keepStarted(asOf !== null ? r : { ...r, now: new Date() }, w.q, w.ep, w.value);
       await client.query("COMMIT");
     } catch (e) {
       await client.query("ROLLBACK").catch(() => {});

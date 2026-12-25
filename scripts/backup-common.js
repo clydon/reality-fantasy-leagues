@@ -100,6 +100,8 @@ const NOT_KEPT = {
     live_preview_entries: "a way in to a preview, used once; empty in the app's database",
     live_preview_months: "the preview service's own count; empty in the app's database",
     preview_uses: "a count against the week's allowance",
+    late_moves: "a count of one night's late picks, for its limit; the picks themselves are kept where every pick is (0529)",
+    phone_clocks: "how far each phone's clock is from the server's, learned again the next time it asks for anything (0529)",
     sent_lines: "a phone's own key for a line it sent, two days at most, so one sent again is said once; the line itself is chat_messages, kept (0508)",
     user_steps: "which pages people opened, thirty days at most: a log, and not one to keep copies of (0505)",
     preview_week_shares: "the week's allowance",

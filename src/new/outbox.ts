@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useSyncExternalStore } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Outbox, TakenOut, unheard, type Errand, type Heard, type NewErrand, type OutboxState, type Told } from "@/lib/outbox";
+import { ClockWatch } from "@/lib/late-clock";
 import { steady } from "@/lib/steady";
 import { winBack } from "@/lib/late-words";
 import { toast } from "./ui/toast";
@@ -18,19 +19,36 @@ let stop: () => void = () => {};
 const looks = new Set<() => void>();
 const ears = new Set<(t: Told) => void>();
 
+/** This phone, by a made-up name it keeps, and its own clock as each request goes: a pick that comes late is held to what the server had seen of it
+ *  (src/lib/late-clock.ts). */
+let phone: string | null = null;
+const here = (): Record<string, string> => {
+  if (typeof window === "undefined") return {};
+  try {
+    phone ??= localStorage.getItem("gys-phone");
+    if (!phone) localStorage.setItem("gys-phone", (phone = crypto.randomUUID()));
+  } catch {
+    phone ??= crypto.randomUUID();
+  }
+  return { "x-gys-phone": `${phone}.${Date.now()}` };
+};
+/** Whether the phone's clock has been set back since the server last said the time. */
+const watch = new ClockWatch(() => Date.now(), () => (typeof performance === "undefined" ? 0 : performance.now()));
+
 /** Whose it is, said with it: another account signed in on this browser since, in another tab, isn't who tapped it (auth-helpers.ts: a 401). */
 const as = (who: string) => ({ "x-gys-as": who });
 
 /** Our server's answer, or nothing: a hotel's sign-in page answers everything with a page of its own, which isn't one. */
-async function trying(who: string, url: string, method: "POST" | "DELETE", body: Record<string, unknown> | null, ms: number): Promise<Heard> {
+async function trying(who: string, url: string, method: Errand["method"], body: Record<string, unknown> | null, ms: number): Promise<Heard> {
   const nothing: Heard = { status: 0, body: {}, date: null };
   const c = new AbortController();
   const t = setTimeout(() => c.abort(), ms);
   try {
     // keepalive: a page that goes meanwhile doesn't take it along.
-    const res = await fetch(url, { method, signal: c.signal, keepalive: true, headers: { ...as(who), ...(body ? { "content-type": "application/json" } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
+    const res = await fetch(url, { method, signal: c.signal, keepalive: true, headers: { ...here(), ...as(who), ...(body ? { "content-type": "application/json" } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
     const said = (await res.json().catch(() => null)) as Heard["body"] | null;
     if (res.redirected || (!said && res.status !== 204 && res.status < 500)) return nothing;
+    watch.heard();
     return { status: res.status, body: said ?? {}, date: dateOf(res) };
   } catch {
     return nothing;
@@ -84,7 +102,7 @@ function start(who: string) {
   box = b;
   const away = new AbortController();
   const { signal } = away;
-  const back = () => document.visibilityState === "visible" && b.back();
+  const back = () => (watch.look(), document.visibilityState === "visible" && b.back());
   window.addEventListener("online", () => b.back(), { signal });
   window.addEventListener("offline", () => b.noSignal(), { signal });
   window.addEventListener("pageshow", back, { signal });
@@ -136,7 +154,10 @@ export async function ask(url: string, init?: RequestInit): Promise<Response> {
   if (path === null) throw new Error(NO_SIGNAL);
   const heard = mine ? box?.asked() : undefined;
   try {
-    const res = await fetch(path, mine && !init?.signal && typeof AbortSignal.timeout === "function" ? { ...init, signal: AbortSignal.timeout(path.includes("/together") ? SHARED_MS : READ_MS) } : init);
+    const headers = new Headers(init?.headers);
+    for (const [k, v] of Object.entries(here())) headers.set(k, v);
+    const res = await fetch(path, { ...init, headers, ...(mine && !init?.signal && typeof AbortSignal.timeout === "function" ? { signal: AbortSignal.timeout(path.includes("/together") ? SHARED_MS : READ_MS) } : {}) });
+    watch.heard();
     if (heard) heard({ ok: true, date: dateOf(res) });
     else box?.answered(dateOf(res));
     return res;
@@ -166,6 +187,18 @@ export function orWaiting<T>(sent: { key: string; done: Promise<unknown> }): Pro
     look();
   });
 }
+/** A pick, a lineup, a captain (docs: late-pick.ts): kept on the phone and sent when the signal's back, by when it was tapped. What the server said, or
+ *  "waiting" as soon as it can't just go; what comes of it then is said by OutboxHost, and the picks' line says it's still to send (ui/sending.tsx). */
+export async function keepPick<T>(slot: string, method: "POST" | "PUT", url: string, body: Record<string, unknown>): Promise<{ body: T } | "waiting"> {
+  if (!box) throw new Error(NO_SIGNAL);
+  const sent = outbox.put({ kind: "pick", slot: `pick:${slot}`, method, url, body: { ...body, wall: Date.now(), ...(watch.look() ? { moved: true } : {}) } });
+  const got = await orWaiting<T>(sent);
+  if (got === "waiting") picksLeft.add(sent.key);
+  return got;
+}
+/** Picks whoever tapped them has stopped waiting on: what comes of one is said here, as if they'd left. */
+const picksLeft = new Set<string>();
+
 /** Nothing came back, rather than a no: what can't be done says so in words of its own, or this. */
 export const noSignal = (e: unknown) => !(e as { status?: number } | null)?.status;
 export const NO_SIGNAL = "No signal. Try when you’re back";
@@ -178,7 +211,7 @@ export function OutboxHost({ who }: { who: string }) {
   useLayoutEffect(() => start(who), [who]);
   useEffect(() => {
     const told = ({ errand, ok, why, heard }: Told) => {
-      if (heard) return;
+      if (!picksLeft.delete(errand.key) && heard) return;
       // Whoever tapped it isn't there any more (the page was closed, or left): what it changes is read again, and a no is said here.
       void client.invalidateQueries({ queryKey: ["new-design"] });
       if (!ok) toast.quiet(refusalOf(errand, why));

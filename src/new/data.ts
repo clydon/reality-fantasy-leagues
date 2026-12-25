@@ -1193,22 +1193,25 @@ async function send(path: string, method: "PUT" | "POST" | "PATCH" | "DELETE", b
 
 const episode = (leagueId: string, epId: string) => `/api/leagues/${leagueId}/episodes/${encodeURIComponent(epId)}`;
 
+/** Your own move, kept till it's in: tapped before it locks with no signal, it still counts (late-pick.ts). Its slot is the move, so a change before it's
+ *  gone takes its place. Waiting to send, it's as good as saved here: the picks' line says it's still to go. */
+const keepMove = async (slot: string, url: string, body: Record<string, unknown>): Promise<void> => void (await keepPick(slot, "PUT", url, body));
 export const moves = {
   // Round 5 (B2): `captainId` names the captain with the lineup (null: none); left out, the captain stays as it is.
   // `blind` (E3): set without spoilers, from the team as you've seen it (the route keeps someone who has since left, says nothing).
   // `backups` with `blind`: the bench in the order they'd come in for a starter who's gone (the user, 2026-12-08).
   lineup: (leagueId: string, epId: string, playerId: string, castawayIds: string[], captainId?: string | null, blind?: boolean, backups?: string[]) =>
-    send(`${episode(leagueId, epId)}/lineups/${encodeURIComponent(playerId)}`, "PUT", { castawayIds, ...(captainId === undefined ? {} : { captainId }), ...(blind ? { blind: true, backups: backups ?? [] } : {}) }),
+    keepMove(`lineup:${leagueId}:${epId}:${playerId}`, `${episode(leagueId, epId)}/lineups/${encodeURIComponent(playerId)}`, { castawayIds, ...(captainId === undefined ? {} : { captainId }), ...(blind ? { blind: true, backups: backups ?? [] } : {}) }),
   // BACKLOG 471 (13): a whole team's captain (a sport's draft where everyone counts), named on its own until the game starts.
-  captain: (leagueId: string, epId: string, playerId: string, captainId: string | null) => send(`${episode(leagueId, epId)}/captain/${encodeURIComponent(playerId)}`, "PUT", { captainId }),
+  captain: (leagueId: string, epId: string, playerId: string, captainId: string | null) => keepMove(`captain:${leagueId}:${epId}:${playerId}`, `${episode(leagueId, epId)}/captain/${encodeURIComponent(playerId)}`, { captainId }),
   // Round 5 (B2): a pool's second pick, beside a first already made (null takes it back).
   second: (leagueId: string, epId: string, playerId: string, castawayId: string | null) =>
     castawayId
-      ? send(`${episode(leagueId, epId)}/picks`, "PUT", { playerId, castawayId, second: true })
+      ? keepMove(`second:${leagueId}:${epId}:${playerId}`, `${episode(leagueId, epId)}/picks`, { playerId, castawayId, second: true })
       : send(`${episode(leagueId, epId)}/picks/${encodeURIComponent(playerId)}?second=1`, "DELETE"),
   // Several at once (a game picking get.each per episode) go as castawayIds, the whole pick in order.
   pick: (leagueId: string, epId: string, playerId: string, castawayId: string | string[]) =>
-    send(`${episode(leagueId, epId)}/picks`, "PUT", Array.isArray(castawayId) ? { playerId, castawayIds: castawayId } : { playerId, castawayId }),
+    keepMove(`pick:${leagueId}:${epId}:${playerId}`, `${episode(leagueId, epId)}/picks`, Array.isArray(castawayId) ? { playerId, castawayIds: castawayId } : { playerId, castawayId }),
   // A pick taken back whole (the game page's Undo, piece 6: a face tapped is the pick, saved at once).
   unpick: (leagueId: string, epId: string, playerId: string) => send(`${episode(leagueId, epId)}/picks/${encodeURIComponent(playerId)}`, "DELETE"),
   // Picked without spoilers (E3's pool, the user 2026-12-09): from who you've seen, with backups in order; the route answers only ok.
@@ -2731,12 +2734,21 @@ export function useAfterCalls() {
 export function useGameQuestions(seasonId: string | null, leagueId: string | null, episode: number | null, enabled = true) {
   return useQuery({
     queryKey: ["new-design", "answers", seasonId, leagueId, episode],
-    queryFn: () => get<GameQuestions>(seasonUrl(seasonId!, "/answers", { league: leagueId!, ...(episode ? { episode: String(episode) } : {}) })),
+    queryFn: () => get<GameQuestions>(seasonUrl(seasonId!, "/answers", { league: leagueId!, ...(episode ? { episode: String(episode) } : {}) })).then((d) => sheetSeen(leagueId!, d)),
     enabled: enabled && !!seasonId && !!leagueId,
     staleTime: 30_000,
     retry: (n, e) => n < 2 && ![400, 403, 404, 409].includes((e as { status?: number }).status ?? 0),
   });
 }
+
+/** Each game's questions as this phone last had them, for an answer given with no signal (answersApi.answer). */
+const sheets = new Map<string, GameQuestions>();
+const sheetSeen = (leagueId: string, d: GameQuestions) => (sheets.set(`${leagueId}:${d.episode ?? ""}`, d), d);
+/** The same with your answers in, as they'll be once they're through. */
+export const withMine = (d: GameQuestions, answers: Record<string, unknown>): GameQuestions => ({
+  ...d,
+  questions: d.questions.map((q) => (q.id in answers ? { ...q, mine: answers[q.id] as typeof q.mine, people: q.people.map((p) => (p.you ? { ...p, answer: answers[q.id] as typeof p.answer } : p)) } : q)),
+});
 
 /** Several games' questions at once (the chat's calls on a game, for the night's tally: Make a game step 5). */
 export function useGamesQuestions(games: { seasonId: string; leagueId: string }[], every: number | false = false) {
@@ -2789,8 +2801,17 @@ export const answersApi = {
       note: { value: Object.values(answers)[0] ?? null },
     }),
   /** Answer, change or take back (null) yours before each locks. */
-  answer: (seasonId: string, leagueId: string, episode: number | null, answers: Record<string, unknown>, at?: number) =>
-    post<GameQuestions>(seasonUrl(seasonId, "/answers", { league: leagueId }), { ...(episode ? { episode } : {}), answers, ...(at ? { at } : {}) }),
+  answer: async (seasonId: string, leagueId: string, episode: number | null, answers: Record<string, unknown>, at?: number): Promise<GameQuestions> => {
+    const url = seasonUrl(seasonId, "/answers", { league: leagueId });
+    const body = { ...(episode ? { episode } : {}), answers };
+    const had = sheets.get(`${leagueId}:${episode ?? ""}`) ?? [...sheets].find(([k]) => k.startsWith(`${leagueId}:`))?.[1];
+    // An answer on a part of a game at your own moment has its own way (`call`, above).
+    if (at || !had) return post<GameQuestions>(url, { ...body, ...(at ? { at } : {}) });
+    // Kept till it's in: tapped before it closes with no signal, it still counts (late-pick.ts). Till then the page has it as it'll be, and the
+    // picks' line says it's still to send. Each question's own, so one never takes another's place.
+    const sent = await keepPick<GameQuestions>(`${leagueId}:${episode ?? ""}:${Object.keys(answers).sort().join(",")}`, "POST", url, body);
+    return sheetSeen(leagueId, sent === "waiting" ? withMine(had, answers) : sent.body);
+  },
 };
 
 /** After answers: the sheet's read put in place, and what counts them read again (the games, the home's moves). */
@@ -3681,7 +3702,7 @@ export type { LoggedGame } from "@/lib/server/sports/player-log";
 import type { LoggedGame } from "@/lib/server/sports/player-log";
 import { markBotSeats } from "./ui/bot-seats";
 import type { Errand } from "@/lib/outbox";
-import { ask, outbox } from "./outbox";
+import { ask, keepPick, outbox } from "./outbox";
 import { placeFirst, placeWaits } from "./sports/place";
 
 /** A sport's player's games in a season, newest first, up to where you may be told. */

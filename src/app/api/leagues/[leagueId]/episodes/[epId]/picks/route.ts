@@ -6,6 +6,7 @@ import { catchingUpMark } from "@/lib/server/late-join";
 import { lateMark } from "@/lib/server/own-pace-seats";
 import { forPlayerChange } from "@/lib/server/change-log";
 import { seenThrough } from "@/lib/server/guard";
+import { cameLate, lateMoment, tapOn, tooLate } from "@/lib/server/late-pick";
 import { leagueSeason } from "@/lib/server/push-events";
 import { NextResponse } from "next/server";
 
@@ -24,7 +25,7 @@ import { NextResponse } from "next/server";
 export const PUT = apiRoute(async (req, { params }: { params: Promise<{ leagueId: string; epId: string }> }) => {
   const { leagueId, epId } = await params;
   const { user, membership } = await requireLeagueRole(req, leagueId, "member");
-  const body = (await req.json().catch(() => ({}))) as { playerId?: string; castawayId?: string; castawayIds?: unknown; second?: boolean; blind?: boolean; backups?: unknown };
+  const body = (await req.json().catch(() => ({}))) as { playerId?: string; castawayId?: string; castawayIds?: unknown; second?: boolean; blind?: boolean; backups?: unknown; tapped?: unknown; wall?: unknown; moved?: unknown };
   const { playerId, second } = body;
   const ids = Array.isArray(body.castawayIds) && body.castawayIds.length && body.castawayIds.every((x) => typeof x === "string") ? (body.castawayIds as string[]) : null;
   const castawayId = ids ? ids[0] : body.castawayId;
@@ -55,6 +56,7 @@ export const PUT = apiRoute(async (req, { params }: { params: Promise<{ leagueId
     return NextResponse.json({ ok: true });
   }
 
+  let cameAt: number | null = null;
   await withLeagueLock(leagueId, async (s) => {
     // A late joiner catching up (StateLogic.GhostLogic): their week, as they see the league.
     const caught = await catchingUpMark(leagueId, s, playerId);
@@ -65,11 +67,20 @@ export const PUT = apiRoute(async (req, { params }: { params: Promise<{ leagueId
       // Played together, a pick locks when its episode starts: refused, and said (E3: a pick an hour after airtime was answered 200
       // and quietly dropped). Only the lock is said: a rule the page never offers (someone gone, a repeat, out of the pool) stays
       // the engine's silent no-op, since saying "you're out" to a seat behind would spoil it.
-      if (StateLogic.ActiveRosterLogic.isLineupLocked(s, epId)) throw new HttpError(400, "This episode has started -- picks are locked");
-      return StateLogic.setPickEmPick(s, epId, playerId, castawayId, opts);
+      if (StateLogic.ActiveRosterLogic.isLineupLocked(s, epId)) {
+        // Tapped before it locked, with no signal (late-pick.ts): as of then; one sent again because its answer was lost is in already.
+        const mine = playerId === membership.playerId;
+        const had = s.episodes.find((e) => e.id === epId)?.picks?.find((p) => p.playerId === playerId) as { castawayId?: string; more?: string[]; second?: string } | undefined;
+        if (mine && had && (second === true ? had.second === castawayId : JSON.stringify([had.castawayId, ...(had.more ?? [])]) === JSON.stringify(ids ?? [castawayId]))) return;
+        const at = mine ? await lateMoment(user.id, tapOn(req, body)) : null;
+        if (at === null || StateLogic.ActiveRosterLogic.isLineupLocked(s, epId, at)) throw new HttpError(400, (mine && tooLate(body.tapped)) || "This episode has started -- picks are locked");
+        cameAt = at;
+      }
+      return StateLogic.setPickEmPick(s, epId, playerId, castawayId, cameAt === null ? opts : { ...opts, now: cameAt });
     }
     const problem = StateLogic.GhostLogic.applyAs(s, playerId, mark, epId, (v) => StateLogic.setPickEmPick(v, epId, playerId, castawayId, opts), { late: late !== null });
     if (problem) throw new HttpError(400, problem);
   }, forPlayerChange(user.id, membership.playerId, playerId ?? "", "pick", (name) => (second === true ? `Made ${name}'s second pick` : `Made ${name}'s pick`), { kind: "pick", episodeId: epId }));
+  if (cameAt !== null) await cameLate(user.id, leagueId);
   return saved(req);
 });
