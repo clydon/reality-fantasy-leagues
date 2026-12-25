@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other scripts */
 // Dev-only: the couch as its own pages show it (the looks pass of 2026-12-23, docs/design-round/look-couch-spec.md): the bell, power rankings, by the
-// numbers, the trophy shelf, your record, head to head, a watch along to plan, running a game, and somebody with no couch. It stands on
+// numbers, who's won, a watch along to plan, running a game, and somebody with no couch. It stands on
 // game-types-world.js's zt_nd couch in the middle of a season (Survivor 51 to Ep 5: Lineup League, Pool Party, Couch Cup and Rivals, alex running them),
 // with two finished seasons behind it: five games over, riley the winner of four and alex of one, while alex has joined in the most.
 //

@@ -440,7 +440,7 @@ const REAL_LEAGUES = `SELECT md5(string_agg(id || name || join_code || coalesce(
     await pg.getByRole("button", { name: "Archive it instead" }).click();
     check(/ZT DG Outlast archived/.test(await toasted(/archived/)), "Archive it instead: a toast");
     await pg.locator("[data-desk-game='archived']").waitFor({ timeout: 15000 });
-    check(/Archived \w+ \d+ by zt_dg_desk · on the trophy shelf/.test(await pg.locator("[data-game-facts]").innerText()) && /The game's over/.test(await pg.locator("[data-game-code-note]").innerText()), "archived: said in its facts, its code lets nobody in");
+    check(/Archived \w+ \d+ by zt_dg_desk · in Who’s won/.test(await pg.locator("[data-game-facts]").innerText()) && /The game's over/.test(await pg.locator("[data-game-code-note]").innerText()), "archived: said in its facts, its code lets nobody in");
     await pg.locator("[data-toast] button", { hasText: "Undo" }).click();
     await pg.locator("[data-desk-game='playing']").waitFor({ timeout: 15000 });
     check((await get(ids.outlast)).state === "playing", "the toast's Undo: playing again");

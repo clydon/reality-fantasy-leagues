@@ -74,8 +74,8 @@ async function main() {
       await p.locator('[data-row="won-here"]').click();
       await p.locator("[data-season-page] [data-run]").waitFor({ timeout: 30000 });
       check(/won the most[\s\S]*of 57 games/i.test(await text(p, "[data-run]")), "alex · one-episode games are one thing: whose the most were, of 57", (await text(p, "[data-run]")).slice(0, 200));
-      const lines = await p.locator("[data-run-game]").allInnerTexts();
-      check(lines.length === 6 && lines.every((x) => !/\[object|undefined|null/.test(x) && /won/i.test(x)), "alex · then the last six, each saying who won it", lines.slice(0, 4).join(" | "));
+      const each = await p.locator("[data-run-game]").allInnerTexts();
+      check(each.length === 6 && each.every((x) => !/\[object|undefined|null/.test(x) && /won/i.test(x)), "alex · then the last six, each saying who won it", each.slice(0, 4).join(" | "));
       check((await p.locator("[data-run-game]").first().getAttribute("data-run-game")) === "Episode 19", "alex · the newest is Episode 19's", await p.locator("[data-run-game]").first().getAttribute("data-run-game"));
       await p.locator("[data-run-all]").click();
       check((await count(p, "[data-run-game]")) === 57, "alex · and all 57 a tap away");
