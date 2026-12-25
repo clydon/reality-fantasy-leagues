@@ -20,7 +20,7 @@ export function StartFrame({ open, onClose, foot, over, children, data }: { open
           ref={popup}
           initialFocus={popup}
           data-start-frame={data ?? ""}
-          className="nd nd-fixed-x fixed inset-y-0 z-[78] flex flex-col bg-background text-foreground outline-none transition-transform duration-[380ms] ease-[cubic-bezier(.16,1,.3,1)] data-[ending-style]:translate-y-full data-[starting-style]:translate-y-full motion-reduce:transition-none"
+          className="nd-fixed-x fixed inset-y-0 z-[78] flex flex-col bg-background text-foreground outline-none transition-transform duration-[380ms] ease-[cubic-bezier(.16,1,.3,1)] data-[ending-style]:translate-y-full data-[starting-style]:translate-y-full motion-reduce:transition-none"
           style={keyboard ? { bottom: "auto", height: keyboard.height } : undefined}
         >
           <div data-start-scroll className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:none]">

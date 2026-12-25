@@ -63,6 +63,12 @@ export function Gone({ i = 0, ...box }: Box & { i?: number }) {
   const face = faceAt(gone, gone.length ? start % gone.length : 0, i);
   return <Person face={face} grey struck {...box} />;
 }
+/** The i-th one's own team's colour, what a cover of them alone stands on. */
+export function useTheirs(i: number): string {
+  const { people, teams } = useCovers();
+  const { start } = useContext(One);
+  return teamField(faceAt(people, start, i)?.colour ?? teams[0]?.color ?? null, "lit");
+}
 /** What the i-th has made so far, or nothing where there's nothing to say. */
 export function usePoints(of: number[]): (number | null)[] {
   const { people } = useCovers();

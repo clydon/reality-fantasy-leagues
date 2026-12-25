@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Bot, ChevronRight, Pencil, Plus, Search, Shuffle, X } from "lucide-react";
 import type { Base } from "@/lib/game/start-gallery/index.js";
 import { findKinds, type Wall, type WallKind } from "@/lib/game/start-gallery/wall.js";
@@ -194,6 +194,12 @@ export function KindWall({ wall, beyond = [], bases, group, onGroup, q = "", onP
   const on = shelf || wall.groups.some((g) => g.id === group) ? group : "all";
   const list = on === "all" ? wall.kinds : wall.kinds.filter((k) => k.group === on);
   const [why, setWhy] = useState(false);
+  // As it opens, what's in sight; everything under it once that's up, so the page comes in without a hitch.
+  const [whole, setWhole] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setWhole(true), 420);
+    return () => clearTimeout(t);
+  }, []);
   if (words) {
     const cant = not.flatMap((x) => x.names.filter((n) => n.toLowerCase().includes(words.toLowerCase())).map((n) => ({ n, why: x.why })));
     return (
@@ -231,14 +237,15 @@ export function KindWall({ wall, beyond = [], bases, group, onGroup, q = "", onP
           </Chip>
         ))}
       </div>
+      {!wall.kinds.length && !shelves.length && <p data-wall-none className="mt-2.5 rounded-[4px] bg-card px-3.5 py-4 text-row leading-snug">Nothing here plays on it yet. Say the game you want, below.</p>}
       {!shelf && (
         <div data-kinds={on} className="mt-2.5 grid grid-cols-2 gap-1.5">
-          {list.map((k, i) => (
+          {(whole ? list : list.slice(0, 9)).map((k, i) => (
             <KindTile key={k.id} k={k} wide={i === 0} onPick={() => onPick(k)} />
           ))}
         </div>
       )}
-      {(shelf ? [shelf] : on === "all" ? shelves : []).map((s) => (
+      {(shelf ? [shelf] : on === "all" && whole ? shelves : []).map((s) => (
         <Fragment key={s.id}>
           {!shelf && <h2 className="type-section mb-2 mt-7">{s.name}</h2>}
           <div data-shelf={s.id} className={`grid grid-cols-2 gap-1.5 ${shelf ? "mt-2.5" : ""}`}>

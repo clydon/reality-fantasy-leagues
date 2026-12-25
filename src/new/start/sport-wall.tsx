@@ -5,7 +5,7 @@ import { ChevronDown } from "lucide-react";
 import * as MG from "@/lib/sports/make-game";
 import type * as GalleryModule from "@/lib/game/start-gallery/index.js";
 import type { Base, Spec } from "@/lib/game/start-gallery/index.js";
-import { sportWall, type SportLen, type WallKind } from "@/lib/game/start-gallery/wall.js";
+import { sportWall, type SportLen, type Wall, type WallKind } from "@/lib/game/start-gallery/wall.js";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import { paceWins } from "@/lib/sports/own-calls";
 import { useOwnCalls } from "../data";
@@ -29,6 +29,7 @@ import { KindWall, Lengths, LIT, WallFoot, type WallLength } from "./wall";
 // (sports/make-model.ts), each in place of the catalogue's that asks the same (start-gallery/wall.js), and the team's season is there too.
 
 type GM = typeof GalleryModule;
+const NONE: Wall = { groups: [], kinds: [] };
 type Made = Pick<WallKind, "id" | "group" | "name" | "line">;
 const lastWord = (name: string) => name.trim().split(/\s+/).pop() ?? name;
 const markOf = (marks: Map<string, Mark>, s: { id: string; name: string }): Mark => marks.get(s.id) ?? { abbr: lastWord(s.name).slice(0, 3).toUpperCase(), color: null, short: lastWord(s.name) };
@@ -185,7 +186,7 @@ function Standing(p: SportWallProps & { made?: Made[]; onMade?: (id: string) => 
       ),
     [lengths, len?.id, every, bases, sport, game?.id, gm, input, daily, made, theirs, p.own, p.playing]
   );
-  const wall = len ? walls.get(len.id as SportLen)! : { groups: [], kinds: [] };
+  const wall = (len && walls.get(len.id as SportLen)) || NONE;
   const beyond = useMemo(() => {
     const seen = new Set(wall.kinds.map((k) => k.id));
     return [...walls].flatMap(([id, w]) => w.kinds.filter((k) => !seen.has(k.id) && seen.add(k.id)).map((k) => ({ ...k, len: id })));
@@ -216,7 +217,7 @@ function Standing(p: SportWallProps & { made?: Made[]; onMade?: (id: string) => 
     >
       <StartHead
         ground={<span className="absolute inset-0" style={{ background: `linear-gradient(112deg, ${teamField(teams[0]?.color, "rest")} 30%, ${teamField(teams[1]?.color, "rest", true)} 78%)` }} />}
-        kicker={curly(`${input.label.replace(/\s+\d{4}$/, "")} · ${cap(epOf(input, len?.id === "game" && game ? game.episode : input.from, "long"))}`)}
+        kicker={curly([input.label.replace(/\s+\d{4}(-\d\d)?$/, ""), input.total === 1 ? null : cap(epOf(input, len?.id === "game" && game ? game.episode : input.from, "long"))].filter(Boolean).join(" · "))}
         title="Start a game"
         onBack={p.onBack}
       />

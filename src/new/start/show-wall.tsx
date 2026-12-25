@@ -18,6 +18,7 @@ import { KindWall, Lengths, WallFoot, type KindWallProps, type WallLength } from
 
 type GM = typeof GalleryModule;
 export type LenId = HowLong["id"];
+type Verdict = { state: string; need?: number; bots?: number };
 export interface WallAt {
   len: string;
   group: string;
@@ -53,8 +54,8 @@ export function showLengths(input: Pick<Input, "from" | "total" | "ep" | "eps" |
 }
 
 /** Start a game on a show. */
-export function ShowWall(p: StartWallProps & { gm: GM; input: Input; pg: PageFacts; bases: Base[]; o: WizardOptions; show: HomeShow | null; stats: CastStats | undefined; again: boolean; few: boolean; own: boolean; not: KindWallProps["not"]; onKind: (id: string, len: LenId) => void }) {
-  const { gm, input, pg, bases, at } = p;
+export function ShowWall(p: StartWallProps & { gm: GM; input: Input; pg: PageFacts; bases: Base[]; o: WizardOptions; show: HomeShow | null; stats: CastStats | undefined; again: boolean; few: boolean; own: boolean; /** What plays to the end of the season, asked already. */ verdicts: Map<string, Verdict>; not: KindWallProps["not"]; onKind: (id: string, len: LenId) => void }) {
+  const { gm, input, pg, bases, at, verdicts } = p;
   const lengths = useMemo(() => showLengths(input, p.few), [input, p.few]);
   const len = lengths.find((l) => l.id === at.len) ?? lengths[0];
   const world = useShowWorld({ seasonId: input.seasonId, art: p.show?.show.backdropUrl || p.show?.show.artUrl || p.o.artUrl, stats: p.stats, seats: p.seats, again: p.again });
@@ -65,13 +66,13 @@ export function ShowWall(p: StartWallProps & { gm: GM; input: Input; pg: PageFac
     return new Map(
       lengths.flatMap((l) => {
         if (l.id !== len.id && !every) return [];
-        const by = new Map(gm.galleryFor(pg, l.span as never).map((v) => [v.id, v as { state: string; need?: number; bots?: number }]));
+        const by = l.span.to === null ? verdicts : new Map(gm.galleryFor(pg, l.span as never).map((v) => [v.id, v as Verdict]));
         const w = showWall({ bases, state: (id) => by.get(id), one: l.id === "next", each, own: p.own, playing: p.playing });
         const words = (t: string) => say(t, input.nouns, true);
         return [[l.id, { ...w, kinds: w.kinds.map((k) => ({ ...k, name: words(k.name), line: words(k.line) })) }] as const];
       })
     );
-  }, [lengths, len.id, every, gm, pg, bases, input, p.own, p.playing]);
+  }, [lengths, len.id, every, gm, pg, bases, input, verdicts, p.own, p.playing]);
   const wall = walls.get(len.id)!;
   const beyond = useMemo(() => {
     const seen = new Set(wall.kinds.map((k) => k.id));

@@ -4,7 +4,7 @@
 // yours (cast.ts says who). One drawing at every size: `z` scales what isn't a picture. A kind with none here fails tests/covers.test.js.
 import { Fragment, type ComponentType } from "react";
 import { ArrowDown, ArrowRight, ArrowUp, Eye, Mic, RefreshCw, Trophy, Tv } from "lucide-react";
-import { Badge, Big, Chips, Foot, Gone, Heart, Num, Pick, Plate, Row, Team, Tick, useCovers, useField, usePoints, You } from "./parts";
+import { Badge, Big, Chips, Foot, Gone, Heart, Num, Pick, Plate, Row, Team, Tick, useCovers, useField, usePoints, useTheirs, You } from "./parts";
 
 export interface DrawProps {
   z: (n: number) => number;
@@ -23,7 +23,7 @@ const Arrows = ({ s }: { s: number }) => (
 
 const draft: Draw = function Draft({ z }) {
   const pts = usePoints([0, 1, 2]);
-  const tells = pts.every((p) => p != null) && pts.some((p) => p! > 0);
+  const tells = pts.every((p) => p != null && p > 0);
   return (
     <span className="flex size-full items-end">
       {([[1, 82], [0, 100], [2, 82]] as const).map(([who, h], i) => (
@@ -149,7 +149,7 @@ const three: Draw = function Three({ z }) {
 };
 const scores: Draw = function Scores({ z, k }) {
   const { scores: what = "+1" } = useCovers();
-  const field = useField(0);
+  const field = useTheirs(0);
   return (
     <span className="relative size-full overflow-hidden" style={{ background: field }}>
       <Pick i={0} w={k < 1.6 ? "66%" : "52%"} className="!absolute bottom-0 right-0 !rounded-none" style={{ background: field }} />
@@ -174,7 +174,7 @@ const ou: Draw = function OverUnder({ z }) {
   const n = sport ? total : 5;
   return (
     <span className="flex items-center" style={{ gap: z(6) }}>
-      {n != null && <Big size={z(38)}>{said(n)}</Big>}
+      {n != null && <Big size={z(said(n).length > 3 ? 29 : 38)}>{said(n)}</Big>}
       <Arrows s={z(n != null ? 20 : 32)} />
     </span>
   );
@@ -243,7 +243,7 @@ const parlay: Draw = ({ z }) => (
       </span>
     ))}
     <span className="grid w-[34%] place-items-center">
-      <Big size={z(30)}>×3</Big>
+      <Big size={z(25)}>×3</Big>
     </span>
   </span>
 );

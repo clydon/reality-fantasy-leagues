@@ -30,7 +30,7 @@ import { DraftControl, type Setting } from "./draft-control";
 import { bidsOn, draftLine } from "./draft-words";
 import { FoldedQuestion } from "./open-fold";
 import { ASK_FIRST, OWN_MOMENTS, plainStart, SUGGESTED_MOMENTS, TRY_IT } from "./flags";
-import { AddButton, AddQuestionBody, canOwn, Group, Opened, ownDraftOf, OwnQuestionBody, ownOptions, PartLabel, QuestionList, QuestionSetup, Row, Seg, SettleLine, Stepper, kindOfQuestion, type OwnDraft } from "./setup";
+import { AddButton, AddQuestionBody, canOwn, Group, Opened, ownDraftOf, OwnQuestionBody, ownOptions, PartLabel, QuestionList, QuestionSetup, Row, SettleLine, Stepper, kindOfQuestion, type OwnDraft } from "./setup";
 import type { CastStats } from "@/lib/game/cast-stats";
 import { Pictogram } from "./icons";
 import { ChipRow, ChoiceSquare, ControlView, FOCUS, Label, OptionCard, PICKED, QuestionHead, StartBar, StatTable, Summary, Timeline } from "./parts";
@@ -38,7 +38,7 @@ import { Avatar } from "../../ui/bars";
 import { colourOf } from "@/lib/people";
 import { locksByGame } from "@/lib/game/spans";
 import { toast } from "../../ui/toast";
-import { askedRun, baseOfGame, communityOf, costWords, epOf, fitWords, inputOf, lengthId, lengthsOf, lockOf, lockWords, regularTo, say, shortDate, shortWhy, sizeFit, stretchLine, stripOf, withSpan, earlyFits, howLongOf, type Community, type HowLong, type Input, type Pace, type Span } from "./model";
+import { askedRun, baseOfGame, communityOf, costWords, epOf, fitWords, inputOf, lengthId, lengthsOf, lockOf, lockWords, regularTo, say, shortDate, shortWhy, sizeFit, stretchLine, stripOf, withSpan, earlyFits, type Community, type HowLong, type Input, type Pace, type Span } from "./model";
 import { keyOf, savedRows, useSaved, useToggleSaved, type SavedRow } from "./saved";
 import { MomentPoints, momentsLine } from "./moment-points";
 import { LeftOut, OwnMomentsPart, type OwnMoment } from "./own-moments";
@@ -59,7 +59,7 @@ import { POINTS_NAMES } from "@/lib/game/scoring-worth";
 import { sportOf } from "@/lib/sports";
 import { failWords, secondTap } from "../../ui/busy";
 import { startWord } from "@/lib/sports/make-game";
-import { askWords, byEpisode, firstAsk, madeSaid, readyGames, sharedDraft } from "../ready/ready";
+import { askWords, byEpisode, firstAsk, madeSaid } from "../ready/ready";
 import { ReadyCard, type Moved, type Person } from "../ready/ready-card";
 import { Made, type MadeGame } from "../ready/made";
 import { Replay } from "../../play/replay";
@@ -412,7 +412,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   };
   const back = () => {
     // Off a kind somebody had set their way and back on the wall: there to pick up again.
-    if (front === "wall" && levels.length === 2 && level.k === "base" && game && Object.keys(game.before).length) setKept({ seasonId: input.seasonId, couchId: input.couch.id, game, levels });
+    keepSet();
     setLevels((ls) => (ls.length > 1 ? ls.slice(0, -1) : ls));
   };
   // Try it (docs/PLAN-preview-release.md, step 15): the game exactly as set up, played on a made-up season on the preview service; the
@@ -508,6 +508,10 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     // eslint-disable-next-line react-hooks/exhaustive-deps
     []
   );
+  function keepSet() {
+    const { game: g, levels: ls } = keepRef.current;
+    if (front === "wall" && ls.length === 2 && ls[1].k === "base" && g && Object.keys(g.before).length) setKept({ seasonId: input.seasonId, couchId: input.couch.id, game: g, levels: ls });
+  }
   const [said, setSaid] = useState<string | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -533,7 +537,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   const askOf = (spec: Spec) => (plain || sport || input.sport || start.practice ? null : firstAsk(gm, spec, people.length));
   /** Nobody's been announced yet (docs/design-round/coming-season.md): a team waits to be drafted, and the front says so. */
   const nobody = !input.sport && !input.aired && !!stats && !people.length;
-  /** The move on the front: with nobody to choose from, only a question that isn't about somebody. */
+  /** The move Start leads to: with nobody to choose from, only a question that isn't about somebody. */
   const firstOf = (spec: Spec) => {
     const ask = askOf(spec);
     return people.length || (ask?.kind === "question" && ask.answer !== "person") ? ask : null;
@@ -555,7 +559,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   const agreed = useRef(false);
   /** Start, from anywhere: a game with a first move of its own goes to it (the move starts it: one start, never two), any other starts. */
   const begin = (g: Game, extra: Record<string, unknown> = {}) => {
-    if (!askOf(g.spec) || !people.length) return void startGame(g, extra);
+    if (!firstOf(g.spec)) return void startGame(g, extra);
     setGame(g);
     push({ k: "first" });
   };
@@ -1093,7 +1097,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
               : null
           }
           // (From its settings the button says it starts the game too: two people who'd never seen it both missed that it did.)
-          label={((a) => (!a || !people.length ? "Start it" : settings ? (a.kind === "pick" ? "Start it and pick" : a.kind === "team" ? `Start it, pick your ${a.n}` : "Start it and answer") : a.kind === "pick" ? "Make your pick" : a.kind === "team" ? `Pick your ${a.n}` : "Answer the first one"))(askOf(game.spec))}
+          label={((a) => (!a ? "Start it" : settings ? (a.kind === "pick" ? "Start it and pick" : a.kind === "team" ? `Start it, pick your ${a.n}` : "Start it and answer") : a.kind === "pick" ? "Make your pick" : a.kind === "team" ? `Pick your ${a.n}` : "Answer the first one"))(firstOf(game.spec))}
           summary={settings ? undefined : summaryOf(game)}
           tells={((t) => (settings ? t.replace(/^Tells (\d+) who watch it/, (_, n: string) => `Tells ${n} ${n === "1" ? "person" : "people"}`) : t))(tellsLine(input, game.bots && !gm.botsFit(game.spec) ? game.bots : null, game.spec))}
           asked={game.asked ? `Asked the couch · 0 of ${Math.max(1, input.couch.members - 1)} in so far` : null}
@@ -1332,6 +1336,14 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     subtitle = `${input.label} · ${sportSay(input, stretchLine(game.span, input))}`;
     backTo = { label: "Back to Start a game", onClick: back };
     ({ body, foot } = gameScreen(game, null, null, null, true));
+    // And this kind as it would have gone, on the season they've been watching.
+    if (!sport && input.couch.id && !start.practice)
+      body = (
+        <>
+          {body}
+          <Replay key={`r-${game.base.id}`} seasonId={input.seasonId} couchId={input.couch.id} kind={game.base.id} className="mt-6" />
+        </>
+      );
   } else if (game && level.k === "change") {
     const row = level.row;
     // A computer player is a player: the changes that need 2 or more of you count it (pg.bots).
@@ -1767,7 +1779,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
       }}
     />
   ) : (
-    <ShowWall {...onWall} sheets={sheets} gm={gm} input={input} pg={pg} bases={bases} o={o} show={home?.shows.find((s) => s.seasonId === input.seasonId) ?? null} stats={stats} again={rewatch} few={start.length === "few"} own={canOwn(input)} not={cant} onKind={openKind} />
+    <ShowWall {...onWall} sheets={sheets} gm={gm} input={input} pg={pg} bases={bases} o={o} show={home?.shows.find((s) => s.seasonId === input.seasonId) ?? null} stats={stats} again={rewatch} few={start.length === "few"} own={canOwn(input)} verdicts={verdicts as never} not={cant} onKind={openKind} />
   );
 }
 
