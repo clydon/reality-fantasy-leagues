@@ -80,7 +80,8 @@ export function Channels({ home: read, couch, hub, onNone }: { home: Home; couch
     const t = setTimeout(() => setUp(true), SPORT_MS);
     return () => clearTimeout(t);
   }, [up]);
-  const empty = up && !h.row.length;
+  // (Known once their sport's reads are in, and not before: a slow line isn't nothing on, and somebody in one game had the older Home for it.)
+  const empty = ready && !h.row.length;
   useEffect(() => {
     if (empty) onNone();
   }, [empty, onNone]);
