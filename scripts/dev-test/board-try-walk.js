@@ -29,7 +29,7 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
   const cell = (id) => page.locator(`[data-cell="${id}"]`).first();
   const shut = async () => { await page.locator('[role="dialog"] [aria-label="Close"]').first().click(); await page.waitForTimeout(80); };
   try {
-    await page.goto(`${process.env.BASE}/`, { waitUntil: "load" });
+    await page.goto(`${process.env.BASE}/#game-league`, { waitUntil: "load" });
     await page.waitForSelector("[data-board]");
     await page.waitForTimeout(700);
     await page.screenshot({ path: path.join(out, "1-first.png") });
@@ -72,12 +72,17 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
       }
     }
     say(true, `${games.length} games, ${parts} parts opened, ${taps} steps taken`);
-    for (const [v, f] of [["pick-a-sport", "a"], ["pick-b-sport", "b"], ["pick-c-sport", "c"], ["pick-b-show", "bs"]]) {
-      await page.selectOption("select", v);
-      await page.waitForTimeout(500);
-      await page.screenshot({ path: path.join(out, `3-${f}.png`) });
+    await page.locator('[data-tab="pick"]').click();
+    for (const show of [false, true]) {
+      if (show) await page.locator("[data-sport]").click();
+      for (const id of ["a", "b", "c"]) {
+        await page.locator(`[data-picker="${id}"]`).click();
+        await page.waitForTimeout(500);
+        await page.screenshot({ path: path.join(out, `3-${id}${show ? "s" : ""}.png`) });
+      }
     }
-    await page.selectOption("select", "pick-b-sport");
+    await page.locator("[data-sport]").click();
+    await page.locator('[data-picker="b"]').click();
     await page.locator('[role="dialog"] button', { hasText: "Draft" }).first().click();
     await page.waitForTimeout(300);
     await page.screenshot({ path: path.join(out, "4-card.png") });
