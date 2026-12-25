@@ -874,7 +874,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   const toggleSaved = useToggleSaved();
   const toggleSave = async (g: { base: Base; spec: Spec; span: Span; name: string; from: Game["from"] }) => {
     const on = await toggleSaved(g, input, saved);
-    if (on !== null) setSaid(on ? "Saved. It's in Community and saved games" : "Taken off your saved games");
+    if (on !== null) setSaid(on ? "Saved. Find it under Saved in Start a game" : "Taken off your saved games");
   };
   /** A saved game opened: its screen, from the next episode, for the length it was saved with. */
   const openSaved = (r: SavedRow) => {
