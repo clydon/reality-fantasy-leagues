@@ -196,7 +196,7 @@ export function useGame(w: World, game: GameKey, at: At, start: Partial<Set> = {
       name: "When somebody’s out",
       settings: [
         { id: "out", name: "Somebody’s out", value: outAnswer, usually: s.out !== "new" ? "pick someone new" : null, change: open(change.out, ["start", "mid"]) },
-        { id: "two", name: "Two of you want the same new person", value: shared ? TWO.both : TWO[s.two], usually: !shared && s.two !== "behind" ? "whoever’s behind" : null, change: shared ? undefined : open(change.two, ["start", "mid"]) },
+        { id: "two", name: "Two want the same person", value: shared ? TWO.both : { behind: "Whoever’s behind", ahead: "Whoever’s ahead", turns: "You take turns", both: TWO.both }[s.two], usually: !shared && s.two !== "behind" ? "whoever’s behind" : null, change: shared ? undefined : open(change.two, ["start", "mid"]) },
         { id: "swap", name: "Swap somebody who’s still in", value: SWAP[s.swap], usually: s.swap !== "no" ? "no" : null, change: open(change.swap, ["start", "mid"]) },
         { id: "came", name: "Who came in so far", value: game === "league" ? "9 people" : "4 people", page: true },
       ].filter((x) => at !== "start" || x.id !== "came"),
@@ -283,7 +283,7 @@ export function useGame(w: World, game: GameKey, at: At, start: Partial<Set> = {
     { id: "play", title: "Play each episode", value: `${s.play} of ${s.people}` },
     { id: "due", title: "Choose by", value: DUE[s.due] },
     { id: "out", title: "When somebody’s out", value: outAnswer },
-    { id: "win", title: "How it’s won", value: "One of the others, weekly" },
+    { id: "win", title: "How it’s won", value: "Weekly matchups" },
     { id: "long", title: "How long", value: s.long === "finale" ? "To the finale" : "To the merge" },
   ].map((x) => ({ ...x, change: by.get(x.id)?.change }));
   return { s, put, rules, groups, change, drawn, list, ep, cast: c, from: at === "mid" ? `Episode ${ep + 1}` : null };

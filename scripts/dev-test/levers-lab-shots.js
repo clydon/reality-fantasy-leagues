@@ -68,6 +68,8 @@ const FRAMES = [
   ["games-bumped", "v=games&case=bumped&me=mo"],
   ["games-app", "v=games&case=app&me=kim"],
   ["games-shared", "v=games&case=shared&me=kim"],
+  ["games-in", "v=games&case=in&me=rose"],
+  ["games-switch", "v=games&case=switch&me=rose"],
   // Who came in.
   ["came-waiting", "v=came&stage=waiting"],
   ["came-later", "v=came&stage=later"],

@@ -2,6 +2,7 @@
 
 import { ChevronLeft, ChevronRight, MoreHorizontal, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { DuePlate } from "../../couch/us/due-plate";
 import { DrawnRules } from "../../manage/rules/drawn";
 import { EverySetting } from "../../manage/rules/every";
@@ -11,7 +12,7 @@ import { GameTitleCard } from "../../show/game-title";
 import { Face } from "../../show/parts";
 import { WhoCameIn } from "../../show/replace/came-in";
 import { Compare } from "../../show/replace/compare";
-import { On, TeamLine } from "../../show/replace/faces";
+import { InFor, On, TeamLine } from "../../show/replace/faces";
 import { BothHave, FreeFaces, GoesFirst, PickSheet, PickTitle } from "../../show/replace/pick-someone";
 import { num, type Friend, type Place, type Someone } from "../../show/replace/types";
 import { Avatar } from "../../ui/bars";
@@ -136,6 +137,7 @@ function MakeView({ w, q }: ViewProps) {
   const [open, setOpen] = useState<string | null>(q.open ?? null);
   const every = g.groups.flatMap((x) => x.settings);
   return (
+    <>
     <PushedPage open onClose={() => {}} title="Start a game" back="Games">
       <div className="flex flex-col gap-4 px-4 pb-28 pt-4">
         <div>
@@ -143,12 +145,16 @@ function MakeView({ w, q }: ViewProps) {
         </div>
         {q.every != null ? <EverySetting groups={g.groups} start={q.open ?? null} /> : <Sentences rules={g.rules} open={open} onOpen={setOpen} foot={<ValueRow title="Every setting" value={String(every.length)} onClick={() => {}} />} />}
       </div>
-      <div data-stuck className="nd-fixed-x fixed bottom-0 z-[4] border-t border-border bg-background/95 px-4 pb-4 pt-3">
-        <Btn tone="must" wide>
-          Start it
-        </Btn>
-      </div>
     </PushedPage>
+      {createPortal(
+        <div data-stuck className="nd-fixed-x fixed bottom-0 z-[72] border-t border-border bg-background px-4 pb-4 pt-3">
+          <Btn tone="must" wide>
+            Start it
+          </Btn>
+        </div>,
+        document.body
+      )}
+    </>
   );
 }
 
@@ -282,7 +288,7 @@ function RevealView({ w, q }: ViewProps) {
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-5 [scrollbar-width:none]">
         <span className="type-kicker mb-2 block text-muted-foreground">{x.game}</span>
-        <h2 className="type-caption mb-4 text-balance text-headline italic leading-[.95]">
+        <h2 className="type-caption mb-4 text-balance italic leading-[.95]" style={{ fontSize: "min(40px, 10.2vw)" }}>
           <PickTitle places={places} whose={x.whose} />
         </h2>
         <div className="flex flex-col gap-4 [--card:#0b0a10]">
@@ -408,6 +414,7 @@ function GamesView({ w, q }: ViewProps) {
       {k === "in" && news(duo(c.at("Kilby", 7)), <><b className="font-semibold">Kilby’s in for Brady</b><small className="type-small block text-muted-foreground">Fantasy league</small></>, change)}
       {k === "bumped" && news(duo(c.at("Linnea", 3)), <><b className="font-semibold">Linnea’s in for Rob</b><small className="type-small block text-muted-foreground">Rose picked Kilby first</small></>, change)}
       {k === "app" && news(duo(c.at("Mike", 4)), <><b className="font-semibold">Mike’s in for Jenna</b><small className="type-small block text-muted-foreground">You hadn’t picked, so we did</small></>, change)}
+      {k === "switch" && news(<InFor out={c.at("Brady", 7)} now={c.at("Kilby", 7)} />, <><b className="font-semibold">From Episode 8, whoever you pick is yours straight away</b><small className="type-small block text-muted-foreground">Everything you’ve played stays as it was</small></>)}
       {k === "shared" && news(duo(c.at("Kilby", 8), friend("mo")), <><b className="font-semibold">Mo picked Kilby too</b><small className="type-small block text-muted-foreground">Now you’ve both got Kilby</small></>)}
     </div>
   );

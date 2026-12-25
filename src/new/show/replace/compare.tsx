@@ -49,11 +49,11 @@ export function Compare({ free, also = {}, chosen, episode, onPick }: { free: So
                 <span className="min-w-0 flex-1">
                   <b className="type-row block">{f.name}</b>
                   {with_.length > 0 && (
-                    <span className="mt-0.5 flex items-center gap-1 text-detail text-muted-foreground">
+                    <span className="mt-0.5 flex flex-wrap items-center gap-1 text-detail text-muted-foreground">
                       {with_.map((x) => (
                         <Avatar key={x.id} id={x.id} name={x.name} size={18} />
                       ))}
-                      <span className="truncate">{andList(with_.map((x) => x.name))}</span>
+                      <span>{andList(with_.map((x) => x.name))}</span>
                     </span>
                   )}
                 </span>

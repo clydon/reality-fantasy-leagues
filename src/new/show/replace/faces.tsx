@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowRight } from "lucide-react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Avatar } from "../../ui/bars";
 import { FitName } from "../../ui/fit-line";
 import { Face } from "../parts";
@@ -47,44 +48,66 @@ export function InFor({ out, now, size = 40 }: { out: Someone; now?: Someone | n
   );
 }
 
-const TILE = "flex min-w-0 flex-col items-center gap-1.5";
+const LEAST = 11;
 
-/** Your team in a line, a place whose person is out among them: the one thing on it that's different. */
+/** Your team in a line, a place whose person is out among them: the one thing on it that's different. Tiles share the width and never pass `size`; with a
+ *  phone's text set large enough that two names would meet, they widen to the longest name and go on to a second line. */
 export function TeamLine({ team, places }: { team: Someone[]; places: Place[] }) {
   const n = team.length + places.length;
   // Three or four stand large; five or six share the width.
   const size = n <= 4 ? 76 : 62;
+  const list = useRef<HTMLUListElement>(null);
+  const [wide, setWide] = useState(0);
+  const names = [...places.map((p) => (p.now ?? p.out).name), ...team.map((t) => t.name)];
+  const key = names.join("|");
+  useLayoutEffect(() => {
+    const longest = () => setWide(Math.ceil(Math.max(0, ...[...(list.current?.querySelectorAll<HTMLElement>("[data-measure]") ?? [])].map((e) => e.offsetWidth))));
+    longest();
+    let on = true;
+    void document.fonts?.ready.then(() => on && longest());
+    return () => {
+      on = false;
+    };
+  }, [key]);
+  const column = wide > size ? `${wide}px` : `minmax(0, ${size}px)`;
+  const tile = (key: string, photo: ReactNode, name: string, more: { state?: string; muted?: boolean } = {}) => (
+    <li key={key} data-place={more.state} className="flex min-w-0 flex-col items-center gap-1.5">
+      <span className="relative block aspect-square w-full" style={{ maxWidth: size }}>
+        {photo}
+      </span>
+      <span className={`relative w-full text-center text-detail font-semibold leading-tight ${more.muted ? "text-muted-foreground" : ""}`}>
+        <FitName px={13}>{name}</FitName>
+        <span data-measure aria-hidden className="invisible absolute left-0 top-0 whitespace-nowrap" style={{ fontSize: LEAST }}>
+          {name}
+        </span>
+      </span>
+    </li>
+  );
   return (
-    <ul data-team-line={n} className="flex justify-start gap-2.5">
-      {places.map((p) => (
-        <li key={p.out.id} data-place={p.now ? (p.unless ? "unless" : "in") : "empty"} className={TILE} style={{ width: size }}>
-          <span className="relative block" style={{ width: size, height: size }}>
-            {p.now ? (
+    <ul ref={list} data-team-line={n} className="grid gap-x-2.5 gap-y-3" style={{ gridTemplateColumns: wide > size ? `repeat(auto-fill, ${column})` : `repeat(${n}, ${column})` }}>
+      {places.map((p) =>
+        p.now
+          ? tile(
+              p.out.id,
               <span key={p.now.id} className="chip-land relative block size-full">
                 <Face src={p.now.photo} name={p.now.name} className="size-full rounded-[3px] text-row" />
                 <i aria-hidden className="absolute inset-x-0 top-0 h-[3px] rounded-t-[3px] bg-foreground" />
                 {p.unless ? <On who={[p.unless]} /> : p.with?.length ? <On who={p.with} /> : null}
-              </span>
-            ) : (
+              </span>,
+              p.now.name,
+              { state: p.unless ? "unless" : "in" }
+            )
+          : tile(
+              p.out.id,
               <span className="relative block size-full overflow-hidden rounded-[3px] shadow-[inset_0_0_0_2px_var(--edge)]">
                 <Face src={p.out.photo} name={p.out.name} className="size-full text-row opacity-45 grayscale" />
                 <Stroke />
-              </span>
-            )}
-          </span>
-          <span className={`w-full text-center text-detail font-semibold leading-tight ${p.now ? "" : "text-muted-foreground"}`}>
-            <FitName px={13}>{p.now ? p.now.name : p.out.name}</FitName>
-          </span>
-        </li>
-      ))}
-      {team.map((x) => (
-        <li key={x.id} className={TILE} style={{ width: size }}>
-          <Face src={x.photo} name={x.name} className="rounded-[3px] text-row" style={{ width: size, height: size }} />
-          <span className="w-full text-center text-detail font-semibold leading-tight">
-            <FitName px={13}>{x.name}</FitName>
-          </span>
-        </li>
-      ))}
+              </span>,
+              p.out.name,
+              { state: "empty", muted: true }
+            )
+      )}
+      {team.map((x) => tile(x.id, <Face src={x.photo} name={x.name} className="size-full rounded-[3px] text-row" />, x.name))}
     </ul>
   );
 }

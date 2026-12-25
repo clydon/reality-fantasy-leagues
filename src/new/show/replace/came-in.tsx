@@ -65,10 +65,10 @@ function Row({ x, runs, open, onOpen, onPickFor, onUndo, words }: { x: CameIn; r
   );
   if (!x.now)
     return (
-      <li data-came-in={x.whose.name} data-open-place className="flex min-h-[68px] items-center gap-3 border-t border-border px-3.5 py-2.5 first:border-t-0">
+      <li data-came-in={x.whose.name} data-open-place className="flex min-h-[68px] flex-wrap items-center gap-3 border-t border-border px-3.5 py-2.5 first:border-t-0">
         {face}
         <InFor out={x.out} />
-        <span className="min-w-0 flex-1">
+        <span className="min-w-[72px] flex-1">
           <b className="type-row block">{nameOf(x.whose)}</b>
           <small className="type-small block text-pretty text-muted-foreground">{x.unseen ? `Hasn’t watched ${words} yet` : x.waitsFor ? `${x.whose.you ? "You’ve" : "Has"} picked. ${nameOf(x.waitsFor)} goes first` : x.whose.you ? "Still to pick" : "Hasn’t picked yet"}</small>
         </span>
@@ -125,9 +125,9 @@ function Row({ x, runs, open, onOpen, onPickFor, onUndo, words }: { x: CameIn; r
                 </div>
               </div>
             ) : (
-              <button type="button" data-undo onClick={() => setAsks(true)} className="nd-press mt-1 min-h-11 px-1 text-body-small font-bold">
+              <Btn small data-undo className="mt-3" onClick={() => setAsks(true)}>
                 Undo
-              </button>
+              </Btn>
             ))}
         </div>
       )}
