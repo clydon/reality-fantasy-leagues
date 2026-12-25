@@ -220,12 +220,12 @@ export function Board({ onPerson, onSeason }: { onPerson: (id: string) => void; 
 }
 
 /** A game's name beside its places: whole, on as many lines as it takes. Under it, what the cells can't say: what it was on, and somebody with no column of
- *  their own who won it. `band`: not under its season's line, so it says which. */
+ *  their own who won it. `band`: the last one, which isn't under its season's line, so it says which; who won it is the line under it. */
 function Name({ g, band, width, bare }: { g: WonGame; band?: WonBand; width: number; bare: boolean }) {
   const { w, me } = useWon();
   const ids = winnersOf(g);
   const gone = ids.filter((i) => w.people[i].gone);
-  const won = !gone.length ? null : gone.length === ids.length ? `${namesOf(w, gone, me)} won` : `Shared with ${namesOf(w, gone, me)}`;
+  const won = band || !gone.length ? null : gone.length === ids.length ? `${namesOf(w, gone, me)} won` : `Shared with ${namesOf(w, gone, me)}`;
   return <Label name={g.name} lines={[band?.name, g.on, won, g.nobody ? "Nobody scored" : g.together ? "Together" : null]} width={width} bare={bare} art={band} />;
 }
 function Label({ name, lines, width, bare, art }: { name: string; lines: (string | null | undefined)[]; width: number; bare: boolean; art?: WonBand }) {
