@@ -3222,7 +3222,7 @@ export type { SportsWeek, WeekGame, WeekSide } from "@/lib/server/sports/week";
 export type { CouchLeague, CouchTeam, FollowedTeam, YourFollows } from "@/lib/server/sports/team-follows";
 export type { SportStarted } from "@/lib/server/sports/start";
 import type { FoundTeams, TeamSchedule } from "@/lib/server/sports/find";
-import type { SportsWeek } from "@/lib/server/sports/week";
+import type { SportsWeek, WeekGame } from "@/lib/server/sports/week";
 import type { CouchLeague, CouchTeam, YourFollows } from "@/lib/server/sports/team-follows";
 import type { GameTimes, MyGame, SportSeason } from "@/lib/server/sports/mine";
 export type { GameTimes } from "@/lib/server/sports/mine";
