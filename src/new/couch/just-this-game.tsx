@@ -50,7 +50,7 @@ export function JustThisGameAsk({ couchId, userId, d, onBack, onDone }: { couchI
       <ul data-keeps className="rounded-[4px] bg-background">
         {(more > 1 ? keeps.slice(0, NAMED) : keeps).map((g) => (
           <li key={g.leagueId} className="flex min-h-[56px] items-center gap-3 border-t border-border px-3.5 py-2 first:border-t-0">
-            <ShowArt seasonId={`keeps-${g.leagueId}`} artUrl={g.artUrl} name={g.league ? g.league.split("/")[1].toUpperCase() : g.show} bare={!!g.league} className="h-8 w-11 flex-none rounded-[3px] text-[13px]" />
+            <ShowArt seasonId={`keeps-${g.leagueId}`} artUrl={g.artUrl} name={g.league ? g.league.split("/")[1].toUpperCase() : g.show} bare={!!g.league} className="h-8 w-11 flex-none rounded-[3px] text-detail" />
             <b className="type-row min-w-0 flex-1 truncate">{g.name}</b>
           </li>
         ))}
