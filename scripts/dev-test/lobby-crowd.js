@@ -67,6 +67,8 @@ const note = (x) => fs.appendFileSync(path.join(DIR, "talk.jsonl"), `${JSON.stri
 
   /** Typed; and whether it got anywhere, a few seconds later. */
   async function type(p, kind, text, quiet = false, again = 3) {
+    // No signal: they'd see it waiting on their own phone.
+    if (p.ws?.readyState !== 1) return null;
     const t = Date.now();
     p.saidAt = t;
     p.s.no = null;
