@@ -10,6 +10,7 @@ import { headshotOf } from "../../new/sports/midgame/parts";
 import { TeamMark } from "../../new/sports/parts";
 import { teamField } from "../../new/sports/team-field";
 import { Face } from "../../new/show/parts";
+import { startWord } from "../../lib/sports/make-game";
 import { surname } from "../../lib/sports/matchup-game";
 import type { Facts } from "../facts";
 import { Bar, ordinal, Sheet } from "../parts";
@@ -148,7 +149,7 @@ export function AlongLine({ p, className = "" }: { p: Playable; className?: stri
         <span className="ml-auto text-body-small font-semibold text-white/80">{mine ? `You’re in ${mine}` : "Pick a few, squares and more"}</span>
         <ChevronDown className="size-4 flex-none -rotate-90" aria-hidden />
       </button>
-      <Sheet open={list && !open} onClose={() => setList(false)} title="Play along" line="In by kickoff. Everybody’s picks show then">
+      <Sheet open={list && !open} onClose={() => setList(false)} title="Play along" line={`In by ${startWord(LEAGUE)}. Everybody’s picks show then`}>
         <div className="grid grid-cols-2 gap-1.5">
           {all.map((g) => (
             <Tile key={g} g={g} p={p} wide onOpen={() => setOpen(g)} />

@@ -40,9 +40,9 @@ const FRIENDS = [
 // on a small phone, watching a recording a minute behind; and one who comes in at the third quarter.
 const LOBBYERS = [
   { id: "Sam", size: [412, 760], think: [2, 6], skips: 0.05, tv: "Cable", host: true, says: ["here we go", "called it", "no way", "that spot was awful"] },
-  { id: "Dev", size: [412, 760], think: [1, 3], skips: 0.05, tv: "Cable", hand: [3, 9], says: ["taking the odds", "9 plays, 75 yards"] },
-  { id: "Mo", size: [412, 760], think: [2, 7], skips: 0.08, tv: "No TV", after: [[40, 240]], says: ["im back", "what did i miss"] },
-  { id: "Rose", size: [320, 640], think: [5, 9], skips: 0.1, tv: "An app", behind: 60, says: ["Hello everyone it is Rose", "Oh I got one!"] },
+  { id: "Dev", comes: 3, size: [412, 760], think: [1, 3], skips: 0.05, tv: "Cable", hand: [3, 9], says: ["taking the odds", "9 plays, 75 yards"] },
+  { id: "Mo", comes: 6, size: [412, 760], think: [2, 7], skips: 0.08, tv: "No TV", after: [[40, 240]], says: ["im back", "what did i miss"] },
+  { id: "Rose", comes: 9, size: [320, 640], think: [5, 9], skips: 0.1, tv: "An app", behind: 60, says: ["Hello everyone it is Rose", "Oh I got one!"] },
   { id: "Kim", size: [412, 760], think: [3, 8], skips: 0.08, tv: "Cable", third: true, says: ["sorry im late"] },
 ];
 const STRANGERS = [

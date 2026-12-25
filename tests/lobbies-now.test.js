@@ -67,7 +67,8 @@ test("how much of the day is gone: known from 70 up, only ever goes up in a day,
   const switched = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "gys-used-")), "rooms-on");
   fs.writeFileSync(switched, "");
   let says = { on: true, games: {} };
-  const app = http.createServer((q, r) => r.end(JSON.stringify(says)));
+  let asked = 0;
+  const app = http.createServer((q, r) => (asked++, r.end(JSON.stringify(says))));
   await new Promise((y) => app.listen(0, y));
   t.after(() => app.close());
   Object.assign(process.env, { ROOMS_URL: `http://localhost:${app.address().port}`, ROOMS_ON_FILE: switched });
@@ -78,8 +79,11 @@ test("how much of the day is gone: known from 70 up, only ever goes up in a day,
   let now = Date.now();
   for (const x of [{}, { used: "80" }, { used: 71 }, { used: 74 }, { used: 73 }, { used: 91 }, { full: true }]) {
     says = { on: true, games: {}, ...x };
+    const was = asked;
     await lobbiesNow((now += 120_000));
-    await new Promise((r) => setTimeout(r, 60));
+    // It's answered with what there was, and asked behind that: once it's been, and been read.
+    for (let i = 0; i < 400 && (asked === was || i < 6); i++) await new Promise((r) => setTimeout(r, 10));
+    await new Promise((r) => setTimeout(r, 80));
     seen.push(lobbiesUsed());
   }
   assert.deepEqual(seen, [null, null, 71, 74, 74, 91, 100]);
