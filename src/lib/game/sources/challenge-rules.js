@@ -35,7 +35,7 @@ const SEASONS = {
   2: { ...TEAMS(2), missions: true, elimination: null, finale: 'groupWins' },
   3: { ...TEAMS(2), missions: true, elimination: null, finale: 'groupWins' },
   4: { ...TEAMS(2), missions: true, mvp: true, elimination: null, finale: 'groupWins' },
-  5: { ...TEAMS(2), pairsWithin: true, alone: true, elimination: null, inner: 'The pairs with the most points on each team, the Inner Circle, vote another pair of their own team out.', finale: 'groupWins' },
+  5: { ...TEAMS(2), read: { fanDates: true }, pairsWithin: true, alone: true, elimination: null, inner: 'The pairs with the most points on each team, the Inner Circle, vote another pair of their own team out.', finale: 'groupWins' },
   6: { ...TEAMS(2), byGender: true, alone: true, elimination: null, inner: 'The three with the most points on each team, the Inner Circle, vote somebody of their own team out.', lifeSaver: true, finale: 'groupWins' },
   7: { ...TEAMS(2), elimination: 'The Gauntlet', named: 'The losing team votes one of its own into The Gauntlet, and that person calls out who they face.', finale: 'groupWins' },
   8: { ...TEAMS(2), elimination: 'The Inferno', named: 'Each team puts up two of its own, and the other team picks which of them goes in. Another challenge is for a Life Saver, which can change it.', lifeSaver: true, finale: 'groupWins' },
@@ -273,7 +273,9 @@ function answersFor(key, read, nights, n, asked, blocks) {
     const yes = (k, on) => (got[k] = on ? 'yes' : 'no');
     const end = is('end');
     const left = is('left');
-    if (covered) {
+    // Somebody cut on an earlier day of the final got there, and went that night.
+    if (read.cut && read.cut.has(name) && to(read.cut.get(name)) === n && n < last) Object.assign(got, { leftTheGame: 'yes', exitMethod: wayOut('finalist') });
+    else if (covered) {
       // (On the last night, only somebody a week of the chart still has something about: the final has no daily.)
       if (!end || n !== last || theirs.some((f) => !f.finale && f.key !== 'left' && to(f.n) === n)) {
         // A pair's win is each of theirs, and asked both ways.

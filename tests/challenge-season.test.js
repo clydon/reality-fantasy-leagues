@@ -243,3 +243,21 @@ test("a season that changes shape is answered by what they stand in that week, a
   const moved = at(3, Rules.SEASONS.USA2, { cast: cast.map((c) => ({ ...c, weeks: [{ from: 1, to: 3, side: c.side }, { from: 4, to: 4, side: c.name === "Dee" ? "Era I" : c.side }] })) });
   assert.deepEqual([moved.groups.map((g) => [g.name, g.members]), moved.changes.map((c) => [c.kind, c.from])], [[["Era I", ["Ann", "Dee"]], ["Era II", ["Cal"]]], [["swap", 4]]]);
 });
+
+test("somebody cut on an earlier day of the final goes that night, as a finalist, and the fan wiki's date is taken only where it's asked for", () => {
+  const Rules = require("../src/lib/game/sources/challenge-rules.js");
+  const eps = `<table><tr><th>No. in season</th><th>Title</th><th>Original air date</th></tr>${["One", "Two", "Three", "Four", "The Climb", "The End"].map((t, i) => `<tr><td>${i + 1}</td><td>"${t}"</td><td>January ${i + 1}, 2021</td></tr>`).join("")}</table>`;
+  const ends = `<table><tr><th>Contestant</th><th>Finish</th></tr>${[["Ann Moat", "Winner<br>in The End"], ["Ben Keep", "Runner-up<br>in The Climb"], ["Fay Weir", "Runner-up<br>in The End"], ["Cal Gate", "Eliminated<br>in Two"]].map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table>`;
+  const both = { wikipedia: page(eps + wikipedia.parse.text), "fan-wiki": page(ends + fan.parse.text) };
+  assert.deepEqual(Wiki.finishedIn(both["fan-wiki"])[1], { name: "Ben Keep", title: "The Climb" });
+  // Wikipedia has Cal in the third and the fan wiki in the second, and the week was both.
+  const wide = { wikipedia: page(both.wikipedia.parse.text.replace(/<th>3<\/th>/g, "<th>2/3</th>")), "fan-wiki": page(both["fan-wiki"].parse.text.replace(/<th>3<\/th>/g, "<th>2/3</th>")) };
+  const went = (o) => Season.factsOf(wide, o).facts.find((f) => f.name === "Cal Gate" && f.key === "left").n;
+  assert.deepEqual([went(), went({ fanDates: true })], [3, 2]);
+  const read = Season.factsOf(both);
+  assert.deepEqual([...read.cut], [['Ben "Tower" Keep', 5]]);
+  const nights = { to: new Map([1, 2, 3, 4, 5, 6].map((n) => [n, n])), nights: [1, 2, 3, 4, 5, 6].map((n) => ({ n, kind: "played" })) };
+  const blocks = Rules.rulesFor("35", { size: 6 });
+  const at = (n) => Rules.answersFor("35", read, nights, n, { people: read.cast.map((c) => c.name), checklist: ["leftTheGame", "exitMethod"].map((key) => ({ key })) }, blocks).people;
+  assert.deepEqual([at(5)['Ben "Tower" Keep'], at(5)["Ann Moat"].exitMethod, at(6)["Ann Moat"].exitMethod], [{ leftTheGame: "yes", exitMethod: "Finalist" }, undefined, "Winner"]);
+});

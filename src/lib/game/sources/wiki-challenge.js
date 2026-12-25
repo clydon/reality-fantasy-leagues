@@ -424,6 +424,21 @@ function finishesOf(page) {
   return out;
 }
 
+/** The episode each of them finished in, by its title, where the page's cast tables say: [{ name, title }] ("Runner-up / in Handsome Reward"). */
+function finishedIn(page) {
+  const out = [];
+  for (const g of gridsIn(htmlOf(page))) {
+    const h = g.slice(0, 3).findIndex((r) => r.some((c) => /^finish$/i.test(text(c))));
+    if (h < 0) continue;
+    const at = g[h].findIndex((c) => /^finish$/i.test(text(c)));
+    for (const r of g.slice(h + 1)) {
+      const title = text(r[at]).split('/').map((x) => x.trim()).find((x) => /^in /i.test(x));
+      if (title) for (const name of uniq(r.slice(0, at).map((c) => text(c).split('/')[0].trim()).filter(Boolean))) out.push({ name, title: title.replace(/^in /i, '') });
+    }
+  }
+  return out;
+}
+
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
 /** The page's own list of episodes: [{ n, title, date }], by its own numbers. */
 function episodesOf(page) {
@@ -524,4 +539,4 @@ function agree(one, two) {
   return out;
 }
 
-module.exports = { TITLES, urlOf, legendOf, meaning, chartOf, sidesOf, teamsOf, pairsOf, partnersOf, rosterOf, finishesOf, guideOf, castOf, episodesOf, facesOf, personFor, folded, agree };
+module.exports = { TITLES, urlOf, legendOf, meaning, chartOf, sidesOf, teamsOf, pairsOf, partnersOf, rosterOf, finishesOf, finishedIn, guideOf, castOf, episodesOf, facesOf, personFor, folded, agree };

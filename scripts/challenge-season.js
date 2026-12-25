@@ -135,7 +135,7 @@ async function played(f, key, ps, read, make, sources) {
   f.episodes = f.episodes.filter((e) => e.recap && !off.has(e.n)).map((e) => ({ ...e, readers: [] }));
   // By the names the file uses: nobody's is in quotes there.
   const named = (x) => ({ ...x, name: Season.fullOf(x.name) });
-  const mine = { ...read, cast: read.cast.map(named), facts: read.facts.map(named), days: (read.days ?? Season.daysOf(ps, read.cast)).map((d) => ({ ...d, people: d.people.map(Season.fullOf), ...(d.mvp ? { mvp: Season.fullOf(d.mvp) } : {}) })) };
+  const mine = { ...read, cast: read.cast.map(named), cut: new Map([...(read.cut ?? [])].map(([who, n]) => [Season.fullOf(who), n])), facts: read.facts.map(named), days: (read.days ?? Season.daysOf(ps, read.cast)).map((d) => ({ ...d, people: d.people.map(Season.fullOf), ...(d.mvp ? { mvp: Season.fullOf(d.mvp) } : {}) })) };
   const answers = await make.readAnswers(
     f,
     (n, asked) => {

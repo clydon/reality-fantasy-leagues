@@ -88,7 +88,8 @@ const KEYS = ['daily', 'power', 'named', 'elim', 'left', 'end', 'away'];
 
 /**
  * `o`: what's a season's own to say (challenge-rules.js): `means` (chartOf's), `weeks` (its page charts the teams week by week, and then everybody on their
- * own), `arrive` (whoever's row begins with nothing came in partway, and wasn't sitting there).
+ * own), `arrive` (whoever's row begins with nothing came in partway, and wasn't sitting there), `fanDates` (which of a week's two episodes somebody went in
+ * is the fan wiki's to say: the season's write-ups bear it out, and not Wikipedia's).
  */
 function factsOf(pages, o = {}) {
   const cast = castOfSeason(pages);
@@ -142,6 +143,15 @@ function factsOf(pages, o = {}) {
   }
   // The daily is in a column's first episode and what it led to in its last; who went is dated by the cast's own table.
   const wentIn = new Map(cast.map((c) => [c.name, (/^Episode (\d+)(?:\/(\d+))?/.exec(c.finish || '') || []).slice(1).filter(Boolean).map(Number)]));
+  // The fan wiki dates everybody by the title of the episode: a second look at when they went, and at who went partway through the final.
+  const eps = pages.wikipedia ? Wiki.episodesOf(pages.wikipedia) : [];
+  const title = (s) => plain(s).replace(/^the /, '');
+  const finished = pages['fan-wiki'] ? Wiki.finishedIn(pages['fan-wiki']) : [];
+  const finisher = placed(uniq(finished.map((x) => x.name)), cast);
+  const fan = new Map(finished.flatMap((x) => {
+    const e = eps.find((y) => title(y.title) === title(x.title));
+    return finisher.has(x.name) && e ? [[finisher.get(x.name).name, e.n]] : [];
+  }));
   const last = Math.max(0, ...cast.flatMap((c) => wentIn.get(c.name)), ...facts.map((f) => f.to || 0));
   for (const f of facts) {
     const went = wentIn.get(f.name);
@@ -151,6 +161,7 @@ function factsOf(pages, o = {}) {
       const it = went.includes(f.to) ? f.to : went.find((n) => n >= f.from && n <= f.to);
       if (it) f.n = it;
       else if (!f.one) odd.push({ what: 'left in another episode than the cast table says', who: f.name, label: f.label, says: went.join('/') });
+      if (o.fanDates && fan.get(f.name) >= f.from && fan.get(f.name) <= f.to) f.n = fan.get(f.name);
     }
   }
   // Whoever won an elimination won it the night the ones who lost it went.
@@ -198,7 +209,9 @@ function factsOf(pages, o = {}) {
         const c = x.where.get(r.who);
         if (c && first > 0 && none.slice(0, first).some(Boolean)) c.since = x.chart.columns[first].from;
       }
-  return { cast, called, sure, cells, pairOf, facts, how, odd, last, charts: charts.map((x) => ({ by: x.by, unit: x.chart.unit, columns: x.chart.columns })) };
+  // Out of the final in an episode before its last: { full name: the episode }.
+  const cut = new Map([...fan].filter(([name, n]) => eps.length && n < eps[eps.length - 1].n && facts.some((f) => f.name === name && f.finale && (f.key === 'left' || (f.key === 'end' && f.value === 'lost')))));
+  return { cast, called, sure, cells, pairOf, facts, cut, how, odd, last, charts: charts.map((x) => ({ by: x.by, unit: x.chart.unit, columns: x.chart.columns })) };
 }
 
 /**
