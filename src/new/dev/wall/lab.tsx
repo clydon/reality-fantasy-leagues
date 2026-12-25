@@ -61,6 +61,8 @@ function resized(w: World, n: number): World {
   const wizard = structuredClone(w.wizard);
   (wizard.wizard!.page.ctx as { couch?: number }).couch = n;
   wizard.couch = { ...wizard.couch, members: n };
+  const b = wizard.wizard!.board;
+  b.people = couch.members.map((m, i) => (m.userId === home.user.id ? { ...b.people[0], id: m.userId, name: m.name } : { id: m.userId ?? String(i), userId: m.userId, name: m.name, asked: true as const })).sort((a, z) => Number(!!z.you) - Number(!!a.you));
   return { ...w, home, wizard };
 }
 

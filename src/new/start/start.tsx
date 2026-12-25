@@ -188,7 +188,7 @@ function Started({ open, onOpenChange, on, start, waiting }: { open: boolean; on
       if (!b || !["plays", "small"].includes(verdicts.get(id)?.state ?? "")) continue;
       const it = settingOf(on, b, { span, name: "Your own question" });
       if (!it || gm.kindOf(it.g.spec) !== "questions") continue;
-      setX(it);
+      setX({ ...it, kind: "own" });
       setAsk(NO_ASK);
       return push({ k: "own" });
     }

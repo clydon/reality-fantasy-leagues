@@ -238,7 +238,8 @@ export function One(p: OneProps) {
         </>
       }
     >
-      <OneHead kind={x.base.id} n={numberOf(spec)} bots={bots?.n ?? 0} name={name} line={lineOf(on, x)} often={oftenSaid(on, x)} onBack={p.onBack} onName={() => setSheet("name")}>
+      {/* (With its question under it, what it asks is said there: once.) */}
+      <OneHead kind={x.kind ?? x.base.id} n={numberOf(spec)} bots={bots?.n ?? 0} name={x.kind === "own" ? "Your own" : name} line={tap || x.kind ? null : lineOf(on, x)} often={tap || x.kind ? null : oftenSaid(on, x)} onBack={p.onBack} onName={x.kind ? undefined : () => setSheet("name")}>
         {(preview.try || preview.played) && !p.undone && (
           <button type="button" data-one-preview-open onClick={() => (preview.played || !preview.try ? setSheet("preview") : preview.try.go())} className="nd-press flex h-11 items-center gap-1.5 rounded-[4px] bg-background/80 px-3.5 text-row font-bold focus-visible:outline-2 focus-visible:outline-foreground">
             <Play className="size-4 fill-current" aria-hidden />
@@ -246,7 +247,7 @@ export function One(p: OneProps) {
           </button>
         )}
       </OneHead>
-      <div data-one-page={x.base.id} className="px-4 pb-6">
+      <div data-one-page={x.kind ?? x.base.id} className="px-4 pb-6">
         {x.cant?.map((c) => (
           <div key={c.what} data-one-cant className="mb-2 rounded-[4px] bg-card px-3.5 py-3">
             <b className="block text-row font-bold leading-tight">Not in it: {c.what}</b>

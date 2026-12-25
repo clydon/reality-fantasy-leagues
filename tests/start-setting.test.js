@@ -87,8 +87,9 @@ test("somebody behind who'd miss a turn is said, with the way to wait for them",
   const w = on();
   w.input.aired = 7;
   w.input.marks = [{ userId: "me", name: "Sam", seen: 7, you: true }, { userId: "riley", name: "Riley", seen: 4, you: false }];
-  const x = S.settingOf(w, base("draft"));
-  assert.equal(x.g.run.pace, "live");
+  assert.equal(S.behindOf(w, S.settingOf(w, base("draft"))), null, "a team picked once asks nothing of them each time");
+  const lineup = S.settingOf(w, base("fantasy"));
+  const x = { ...lineup, g: { ...lineup.g, run: { ...lineup.g.run, pace: "live" } } };
   assert.deepEqual(S.behindOf(w, x), { userId: "riley", name: "Riley", behind: 3, waits: true });
   assert.equal(S.behindOf(w, { ...x, g: { ...x.g, run: { ...x.g.run, pace: "own" } } }), null);
   assert.equal(startWith(x.g).pace, "live");

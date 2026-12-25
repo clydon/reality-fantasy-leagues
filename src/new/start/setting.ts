@@ -27,6 +27,8 @@ export interface Setting {
   /** As it was picked: what Advanced says has been changed, and what Reset goes back to. */
   came: Spec;
   g: Making;
+  /** What it's drawn as, where that isn't its base: your own question. */
+  kind?: "own";
   /** What it goes by: its kind's own name till somebody's given it one. */
   name: string;
   /** How it came to be here. */
@@ -72,9 +74,10 @@ export function settingOf(on: On, base: Base, x: { spec?: Spec | null; span?: Sp
   let span: Span = next ?? season ?? x.span ?? (base.len === "1 episode" ? { from: input.from, to: input.from } : { from: input.from, to: null });
   const spec = x.spec ?? on1(span);
   if (!spec) return null;
-  // A season that goes on into its playoffs: its regular season, till somebody says to the end of it.
+  // A season that goes on into its playoffs: its regular season, till somebody says to the end of it; as far as it takes to be a game at all, where that's too short for one.
   const reg = !next && span.to === null ? regularTo(input, spec) : null;
-  if (reg !== null) span = { from: input.from, to: reg };
+  const to = reg === null ? undefined : [reg, input.playoffs?.through ?? reg].find((n) => gm.check(scoped(withSpan(spec, { from: input.from, to: n }), whoseOf(o, { from: input.from, to: n })), pg).ok);
+  if (to !== undefined) span = { from: input.from, to };
   const fit = earlyFits(withSpan(spec, span), span, input.total);
   const open = kind ? openToAll(on, fit, base) : null;
   const came = open ?? fit;
@@ -138,7 +141,9 @@ export function shortOf(on: On, x: Setting): { title: string; line: string; shar
 /** Somebody behind, who'd miss a move the way it's played now: who, and whether it can wait for them. */
 export function behindOf(on: On, x: Setting): { userId: string; name: string; behind: number; waits: boolean } | null {
   const { spec, run } = x.g;
-  if (on.input.ownPace || run.pace === "own" || on.sport) return null;
+  // (A team picked once asks nothing of anybody each time, so there's no turn to miss.)
+  const once = spec.get?.by === "draft" && typeof (spec.count as { start?: number } | null | undefined)?.start !== "number";
+  if (on.input.ownPace || run.pace === "own" || on.sport || once) return null;
   const lock = lockOf(spec, spanOf(spec), on.input, "live" as Pace);
   const who = lock.costs && on.input.marks.find((m) => m.name === lock.costs!.name);
   return who ? { userId: who.userId, name: who.name, behind: lock.costs!.behind, waits: !lock.phased } : null;
@@ -165,7 +170,7 @@ export function startsOf(on: On, s: Spec, at: { late: boolean }): StartAt[] {
     return [{ id: "rest", says: name(number), under: `${left} ${left === 1 ? "game" : "games"} left`, on: at.late, ask: { late: true, catchUp: null } }, { id: "next", says: name(number + 1), under: "Next", on: !at.late, ask: { late: false, catchUp: null } }];
   }
   const { pace } = o;
-  if (!pace || pace.here === null || at.late) return [];
+  if (!pace || pace.here === null || at.late || on.sport) return [];
   const over = !o.starts.length;
   const from = (n: number | null) => (n === null ? !input.ownPace : input.ownPace && input.from === n);
   return [
