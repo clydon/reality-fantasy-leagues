@@ -107,7 +107,7 @@ export function SportYours({ night, you, me, lead: first, n, start = "lab-dynast
   const mine = useMemo(() => ["Pickens", "McManus"].map((x) => night.pool.find((p) => p.name === x)).filter((x) => !!x), [night]);
   const games = [
     { leagueId: "lab-dynasty", name: "Sunday League", measure: "pts", rows: [row("Riley", false, 1, 101.2), row("Theo", true, 2, 96.4)], picture: null, lead: lead("2nd", "2nd", "4.8 behind Riley"), life: null, season: [] },
-    { leagueId: "lab-pickem", name: "Pick ’em", measure: "pts", rows: [row("Theo", true, 1, 9), row("Joanna", false, 2, 8)], picture: null, lead: lead("1st", "1st", "9 of 12 right"), life: null, season: [] },
+    { leagueId: "lab-pickem", name: "Pick ’em", measure: "pts", rows: [row("Theo", true, 1, 9), row("Kim", false, 2, 8)], picture: null, lead: lead("1st", "1st", "9 of 12 right"), life: null, season: [] },
   ] as unknown as Game[];
   const rowOf = (g: Game) => {
     const answers: Answer[] =
