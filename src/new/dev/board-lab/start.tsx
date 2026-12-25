@@ -1,4 +1,5 @@
 "use client";
+/* eslint-disable design-system/no-hand-typed-size -- the wall as it was drawn, for the lab alone: the app's own covers and wall have the app's own type */
 
 // Start a game (docs/design-round/game-board-shape.md): every kind there is as a picture, how long it runs over them, and one place to find one or say your own. The one you tap opens
 // on the very block its settings are (src/new/manage/board), so making a game and changing it later are the same page. The kinds, their groups and lines are the catalogue's.
