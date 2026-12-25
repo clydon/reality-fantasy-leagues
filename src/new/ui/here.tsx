@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronRight, DoorClosed } from "lucide-react";
+import { ChevronRight, DoorClosed, Users } from "lucide-react";
 import { useMe } from "../session";
 import { Switch } from "../settings/controls";
 import { Avatar } from "./bars";
@@ -36,6 +36,8 @@ type Props = {
   /** Whether it's known yet who's here: your own face till then, and not a word. */
   known: boolean;
   onCatchUp?: (h: InIt) => void;
+  /** Watching it with everybody instead (a game's public lobby: sports/lobbies.tsx), where there's one: how many are in, and in. */
+  everybody?: { here: number | null; go: () => void } | null;
 };
 
 /** With no signal nobody knows who's here: that's said in their place (signal.tsx). */
@@ -51,7 +53,7 @@ export function Here({ on, missed, ...p }: Props & { on: "show" | "game"; missed
   );
 }
 
-function WhosHere({ here, door, coming = null, known, onCatchUp }: Props) {
+function WhosHere({ here, door, coming = null, known, onCatchUp, everybody = null }: Props) {
   const me = useMe();
   const [open, setOpen] = useState(false);
   const few = here.length <= FACES;
@@ -91,7 +93,7 @@ function WhosHere({ here, door, coming = null, known, onCatchUp }: Props) {
     </>
   );
   // With nobody here and nobody who could be, there's nothing to open.
-  if (alone && !door)
+  if (alone && !door && !everybody)
     return (
       <p data-talk-here={0} className="flex h-10 min-w-0 items-center gap-2 text-detail font-semibold text-muted-foreground">
         {edge}
@@ -111,13 +113,13 @@ function WhosHere({ here, door, coming = null, known, onCatchUp }: Props) {
       >
         {edge}
       </button>
-      {open && <HereList here={here} door={door} onCatchUp={onCatchUp} onClose={() => setOpen(false)} />}
+      {open && <HereList here={here} door={door} onCatchUp={onCatchUp} everybody={everybody} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
 /** Everyone on it: you, those with you or apart by how much, then whoever's stopped, and why. Someone ahead: Catch up. Then who else can come in. */
-function HereList({ here, door, onCatchUp, onClose }: Pick<Props, "here" | "door" | "onCatchUp"> & { onClose: () => void }) {
+function HereList({ here, door, onCatchUp, everybody, onClose }: Pick<Props, "here" | "door" | "onCatchUp" | "everybody"> & { onClose: () => void }) {
   useSheetHistory(true, onClose);
   const me = useMe();
   const box = useRef<HTMLDivElement>(null);
@@ -157,6 +159,18 @@ function HereList({ here, door, onCatchUp, onClose }: Pick<Props, "here" | "door
             )}
           </div>
         ))}
+        {everybody && (
+          <button type="button" data-watch-everybody={everybody.here ?? 0} onClick={everybody.go} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left">
+            <span className="mx-px grid size-8 flex-none place-items-center rounded-[3px] bg-secondary">
+              <Users className="size-[18px]" aria-hidden />
+            </span>
+            <span className="min-w-0 flex-1">
+              <b className="block text-row font-semibold">Watch with everybody</b>
+              <small className="block text-detail leading-snug text-muted-foreground">{everybody.here ? `${everybody.here} ${everybody.here === 1 ? "is" : "are"} in` : "Just bots so far"}</small>
+            </span>
+            <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
+          </button>
+        )}
         {door && <Door door={door} onClose={onClose} />}
       </div>
     </>

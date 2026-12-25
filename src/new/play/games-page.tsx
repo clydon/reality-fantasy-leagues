@@ -16,6 +16,7 @@ import { LookProvider, usePeopleLook } from "../show/people-look";
 import { PageHeader } from "../ui/bars";
 import { Btn } from "../ui/parts";
 import { ShowArt } from "../ui/show-bar";
+import { OnNow } from "./on-now";
 import type { Run } from "./run-card";
 import { WhatIf } from "./what-if";
 import { YourRow, type Hub } from "./your-row";
@@ -90,6 +91,7 @@ export function GamesPage() {
   return (
     <div className="pb-24" data-games-page>
       <PageHeader title="Games" back={{ label: "Home", parent: paths.home }} />
+      {home && <OnNow home={home} couch={couch} hub={hub} />}
       <YourRow home={home} hub={hub} couch={couch} />
       {home && sportAlone(home) ? (
         <LookProvider look={look}>

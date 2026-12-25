@@ -129,7 +129,6 @@ function lockScreen(show: ShowData, kinds: string[]) {
   if (!up?.airAt) return null;
   const last = episodesOf(show);
   const next = !last || up.number < last;
-  const n = next ? up.number + 1 : up.number;
   // A week on by the calendar, not by the hour (a week can cross a clock change), then two hours before.
   const at = new Date(up.airAt);
   if (next) at.setDate(at.getDate() + 7);

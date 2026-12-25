@@ -22,6 +22,7 @@ import { panelThreads, useAmount, useSilenced } from "../ui/reddit-panel";
 import { useRedditPacer, useRedditTalk } from "../ui/reddit-pacer";
 import { Talk, type TalkLine } from "../ui/talk";
 import { Here, lastHeard, type CouchDoor, type InIt } from "../ui/here";
+import { lobbyTime, useEverybody } from "./lobbies";
 import { couchDoor } from "../ui/couch-door";
 import { sayAlone, unsayAlone, useAloneRoom } from "./alone";
 import { offsetText, PRESENT_MS } from "@/lib/game/watch-along";
@@ -2027,6 +2028,7 @@ function LiveChat(p: {
   useOnGame(p.league, p.couchId, p.event, () => ({ clock: p.live || !Number.isFinite(p.moment) ? null : p.moment, running: p.running, told: p.live && p.asOf != null && Date.now() - p.asOf < TOLD_MS }));
   // As of the poll's last answer, every 5 s.
   const wall = roomRead.dataUpdatedAt;
+  const everybody = useEverybody(p.league, p.event, !p.over && lobbyTime(p.eventAt, nowT));
   const inHere = (room?.here ?? []).map((h): InIt => {
     if (h.agoMs >= PRESENT_MS) return { id: h.userId, name: h.name, ...(h.live || h.running ? { state: "lost", where: lastHeard(h.agoMs) } : { state: "paused", where: "paused" }) };
     if (!h.live && !h.running) return { id: h.userId, name: h.name, state: "paused", where: "paused" };
@@ -2172,7 +2174,7 @@ function LiveChat(p: {
           mine: yourTeam ? subredditOf(p.league, yourTeam.abbreviation) : null,
         }}
         onPanel={p.mid.setPanel}
-        left={<Here on="game" missed={p.mid.missed} here={inHere} door={p.door} known={p.just || !p.couchId || !!room} />}
+        left={<Here on="game" missed={p.mid.missed} here={inHere} door={p.door} known={p.just || !p.couchId || !!room} everybody={everybody} />}
         finder={{
           subs: p.reddit?.subs ?? [],
           at: p.eventAt ? Date.parse(p.eventAt) : null,

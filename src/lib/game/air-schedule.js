@@ -10,6 +10,7 @@
 // Eastern" means noon Eastern whichever side of a DST change it falls on. No date library: Intl gives
 // us each zone's offset at a given instant, which is all the conversion needs.
 
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose: the bare-node jobs load it
 const { dayOnly, markedStart } = require("./day-only.js");
 
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];

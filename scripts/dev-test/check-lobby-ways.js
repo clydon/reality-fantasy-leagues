@@ -1,0 +1,243 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other scripts */
+// Dev-only: the ways into a public lobby from inside the app (src/new/sports/lobbies.tsx), on hub-i-world.js's football Sunday (G3: Sunday 18 October,
+// 2:26 PM, the Patriots in the 2nd quarter with riley watching along, six more games on; alex follows them, casey follows no sport). The app's pages are this
+// checkout's source (page-here.js) on that world's clock and ESPN (espn-at.js). What the lobbies answer (GET /api/sports/lobbies) is said here, as there are
+// none on a development PC; going out to one is caught as it leaves.
+//
+//   home     the band's under the posters, whole on the first screen, with who of the couch is in and how many in all; a tap asks who with
+//   first    nobody in the lobby yet: "Just bots so far", and no number
+//   couch    Your couch: the watch along opens, and Everybody is under who's here; back on Home a tap goes straight in, unasked
+//   league   the games on now are first, each with its Watch along once
+//   games    first on Games, for casey too, who follows none of it
+//   all      Everybody goes out to the lobby, and next time straight there; somebody with nobody on a couch isn't asked at all
+//   closed   the lobbies closed: nothing of it on any of the three, nor its room; nor with no such address, nor with no football on (the day before: unasked)
+//
+//   node scripts/dev-test/check-lobby-ways.js <pictures folder> [--w=412 --h=760] [--only=home,first]
+//
+// Needs .env.local's own local database, migrated, a backup's show files (hub-i-world.js), and ESPN's pages of that week (.ui-atlas/espn-at, kept). Ports
+// 3166 and 3167. Its people are zt_hi_, taken out after. About three minutes, through the turn queue. Exit 1 on a failure.
+const PORT = 3166;
+const ESPN = 3167;
+process.env.BASE = `http://127.0.0.1:${PORT}`;
+require("dotenv").config({ path: ".env.local", quiet: true });
+const fs = require("fs");
+const path = require("path");
+const { execFileSync, spawn } = require("child_process");
+const { onScreen, open, BASE } = require("./browser");
+
+const args = process.argv.slice(2);
+const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}=${d}`).slice(k.length + 3);
+const [W, H] = [Number(arg("w", 412)), Number(arg("h", 760))];
+const OUT = args.find((a) => !a.startsWith("--")) ?? path.join(".ui-atlas", "lobby-ways");
+const ONLY = arg("only", "").split(",").filter(Boolean);
+const NFL = "football/nfl";
+const url = process.env.AUTH_DATABASE_URL || "";
+if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(url)) throw new Error("a local database only");
+
+let failed = 0;
+const check = (ok, what, got) => {
+  console.log(`${ok ? "PASS" : "FAIL"}  ${what}${ok || got === undefined ? "" : `  (${JSON.stringify(got).slice(0, 500)})`}`);
+  if (!ok) failed++;
+};
+const CLOCK = path.join(".ui-atlas", "hub-i", "clock.json");
+const stage = (name) => execFileSync(process.execPath, ["scripts/dev-test/hub-i-world.js", "up", `--stage=${name}`], { stdio: ["ignore", "ignore", "inherit"] });
+const said = (t) => (t ?? "").replace(/\s+/g, " ").trim();
+
+/** A phone. `lobbies`: what they answer, or null for no such address. */
+async function phone(who, lobbies, o = {}) {
+  const clock = JSON.parse(fs.readFileSync(CLOCK, "utf8"));
+  const b = await open({ user: `zt_hi_${who}`, pass: "zt-pass-12345", width: W, height: H, motion: "reduce", keep: true });
+  onScreen(b.page);
+  await b.page.clock.install({ time: Date.parse(clock.at) + (Date.now() - clock.set) });
+  await b.page.clock.resume();
+  b.asked = 0;
+  b.left = null;
+  b.lobbies = lobbies;
+  await b.page.route("**/api/sports/lobbies", (r) => (b.asked++, b.lobbies ? r.fulfill({ json: b.lobbies }) : r.fulfill({ status: 404, body: "" })));
+  // Out to the lobby: where it was going, and no further.
+  await b.page.route(/\/play(\?|#|$)/, (r) => r.fulfill({ contentType: "text/html", body: "<title>play</title>" }));
+  // Nobody on a couch with them, whatever the world has.
+  if (o.alone) await b.page.route("**/api/me/home*", async (r) => {
+    const a = await r.fetch();
+    const x = await a.json();
+    r.fulfill({ response: a, json: { ...x, couches: x.couches.map((c) => ({ ...c, members: c.members.filter((m) => m.userId === x.user.id) })) } });
+  });
+  b.page.on("pageerror", (e) => check(false, "no page error", String(e).slice(0, 200)));
+  return b;
+}
+const at = async (page, to, sel) => {
+  await page.goto(`${BASE}${to}`, { waitUntil: "load", timeout: 120000 });
+  await page.locator(sel).first().waitFor({ timeout: 60000 });
+  await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+  await page.waitForTimeout(900);
+};
+const home = (page) => at(page, "/home", "[data-channels] [data-says], [data-channels] [data-channel]");
+const shot = async (page, name) => (fs.mkdirSync(OUT, { recursive: true }), await page.screenshot({ path: path.join(OUT, `${name}-${W}.png`) }));
+const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+const outTo = (page) => page.waitForURL(/\/play#join-/, { timeout: 15000 }).then(() => page.url().replace(BASE, ""), () => page.url());
+
+(async () => {
+  stage("G3");
+  const tape = `http://127.0.0.1:${ESPN}`;
+  const env = { ...process.env, SPORTS_TAPE_URL: tape };
+  const kids = [spawn(process.execPath, ["scripts/dev-test/espn-at.js", `--port=${ESPN}`, `--clock=${CLOCK}`], { stdio: "ignore", env }), spawn(process.execPath, ["scripts/dev-test/page-here.js", `--port=${PORT}`, `--db=${new URL(url).pathname.slice(1)}`, `--clock=${CLOCK}`, "--kept"], { stdio: ["ignore", "inherit", "inherit"], env })];
+  const phones = [];
+  const on = (name) => !ONLY.length || ONLY.includes(name);
+  try {
+    for (let i = 0; i < 90 && !(await fetch(BASE, { redirect: "manual" }).then(() => true, () => false)); i++) await new Promise((f) => setTimeout(f, 1000));
+    const alex = await phone("alex", { open: true, games: [] });
+    phones.push(alex);
+    const p = alex.page;
+    // Which games are on, as the page has them.
+    await at(p, `/league/${encodeURIComponent("football")}/nfl/schedule`, "[data-scores-list]");
+    const ids = await p.locator("[data-lobby-row]").evaluateAll((els) => els.map((e) => e.dataset.lobbyRow));
+    check(ids.length > 3 && !ids.includes("held"), `the games on now each have their Watch along (${ids.length})`, ids);
+    const pats = ids[0];
+    const game = (event, here) => ({ league: NFL, event, here, href: `/play#join-${event}` });
+    const busy = { open: true, games: [game(ids[2], 118), game(pats, 64), game(ids[1], 9)] };
+
+    if (on("home")) {
+      alex.lobbies = busy;
+      await home(p);
+      const band = p.locator("[data-lobby-band]");
+      const box = await band.boundingBox();
+      check((await band.count()) === 1 && (await band.getAttribute("data-lobby-band")) === pats, "one band on Home, and it's the one the couch is in", await band.getAttribute("data-lobby-band"));
+      check(/65 watching/.test(said(await band.innerText())), "how many are watching, the couch's one with them", said(await band.innerText()));
+      if (H >= 700) check(!!box && box.y + box.height <= H, "whole on the first screen", box);
+      else console.log(`  its foot is ${Math.round(box.y + box.height - H)} px past the first screen`);
+      check(!/\b(14|17|7|3|10)\s*[-–]\s*\d/.test(await band.innerText()), "and no score on it");
+      await shot(p, "home");
+      const foot = await p.locator("[data-stage]").evaluate((e) => Math.round(e.getBoundingClientRect().height));
+      await p.waitForTimeout(500);
+      check(foot === (await p.locator("[data-stage]").evaluate((e) => Math.round(e.getBoundingClientRect().height))), "nothing moves once it's up");
+      await band.scrollIntoViewIfNeeded();
+      await band.click();
+      const ask = p.locator("[data-who-with]");
+      await ask.waitFor({ timeout: 8000 });
+      await p.waitForTimeout(600);
+      const t = said(await ask.innerText());
+      check(/Riley is in/i.test(t) && /64 are in/.test(t), "it asks who with, and who's in each", t);
+      check((await wide(p)) <= 0, "nothing wider than the phone");
+      await shot(p, "who");
+    }
+    if (on("first")) {
+      alex.lobbies = { open: true, games: [] };
+      await home(p);
+      const band = p.locator("[data-lobby-band]");
+      await shot(p, "home-first");
+      await band.scrollIntoViewIfNeeded();
+      await band.click();
+      const ask = p.locator("[data-who-with]");
+      await ask.waitFor({ timeout: 8000 });
+      await p.waitForTimeout(600);
+      check(/Just bots so far/.test(await ask.innerText()), "nobody in it yet: just bots so far", said(await ask.innerText()));
+      await shot(p, "who-first");
+    }
+    if (on("league")) {
+      alex.lobbies = busy;
+      await at(p, "/league/football/nfl/schedule", "[data-scores-on]");
+      const first = await p.locator("[data-scores-list] section").first().getAttribute("data-scores-on");
+      check(Number(first) === ids.length, "on its league's page they're first", first);
+      check((await p.locator("[data-scores-on] [data-card-watch]").count()) === 0, "with one Watch along each");
+      const row = said(await p.locator(`[data-lobby-row="${pats}"]`).innerText());
+      check(/65 in/.test(row), "and how many are in", row);
+      check(!/\d/.test(said(await p.locator(`[data-lobby-row="${ids[4] ?? ids[3]}"]`).innerText())), "none said where nobody is");
+      check((await wide(p)) <= 0, "nothing wider than the phone");
+      await shot(p, "league");
+      await p.locator(`[data-lobby-row="${ids[2]}"]`).scrollIntoViewIfNeeded();
+      await shot(p, "league-more");
+    }
+    if (on("games")) {
+      alex.lobbies = busy;
+      await at(p, "/games", "[data-games-on]");
+      check((await p.locator("[data-games-on] [data-lobby-band]").getAttribute("data-lobby-band")) === pats, "first on Games, the couch's own first");
+      await shot(p, "games");
+      const casey = await phone("casey", busy);
+      phones.push(casey);
+      await at(casey.page, "/games", "[data-games-page]");
+      await casey.page.locator("[data-games-on] [data-lobby-band]").waitFor({ timeout: 20000 }).catch(() => {});
+      check((await casey.page.locator("[data-games-on] [data-lobby-band]").count()) === 1, "and for somebody who follows none of it");
+      check(/more on now/.test(await casey.page.locator("[data-games-on]").innerText().catch(() => "")), "with a line to the rest");
+      check((await wide(casey.page)) <= 0, "nothing wider than the phone");
+      await shot(casey.page, "games-casey");
+    }
+    if (on("couch")) {
+      alex.lobbies = busy;
+      await p.evaluate(() => localStorage.removeItem("gys.with"));
+      await home(p);
+      await p.locator("[data-lobby-band]").scrollIntoViewIfNeeded();
+      await p.locator("[data-lobby-band]").click();
+      await p.locator('[data-with="couch"]').click();
+      await p.waitForURL(/page=live/, { timeout: 15000 }).catch(() => {});
+      check(p.url().includes(`event=${pats}`), "Your couch: its watch along", p.url());
+      const from = p.locator("[data-wf-live], [data-watch-live], button:has-text('Live')").first();
+      await p.locator("[data-talk-here]").or(from).first().waitFor({ timeout: 30000 });
+      if (!(await p.locator("[data-talk-here]").count())) await from.click();
+      await p.locator("button[data-talk-here]").click({ timeout: 30000 });
+      const every = p.locator("[data-watch-everybody]");
+      await every.waitFor({ timeout: 20000 });
+      check(/64 are in/.test(await every.innerText()), "and Watch with everybody is under who's here", said(await every.innerText()));
+      await p.waitForTimeout(500);
+      await shot(p, "inside");
+      await home(p);
+      await p.locator("[data-lobby-band]").scrollIntoViewIfNeeded();
+      await p.locator("[data-lobby-band]").click();
+      await p.waitForURL(/page=live/, { timeout: 15000 }).catch(() => {});
+      check(/page=live/.test(p.url()) && !(await p.locator("[data-who-with]").count()), "chosen once: the next time it goes straight in", p.url());
+    }
+    if (on("all")) {
+      alex.lobbies = busy;
+      await p.evaluate(() => localStorage.removeItem("gys.with"));
+      await home(p);
+      await p.locator("[data-lobby-band]").scrollIntoViewIfNeeded();
+      await p.locator("[data-lobby-band]").click();
+      await p.locator('[data-with="all"]').click();
+      check((await outTo(p)) === `/play#join-${pats}`, "Everybody: out to that game's lobby", p.url());
+      await p.goBack();
+      await p.waitForTimeout(1500);
+      check(p.url().endsWith("/home"), "Back is Home", p.url());
+      await home(p);
+      await p.locator("[data-lobby-band]").scrollIntoViewIfNeeded();
+      await p.locator("[data-lobby-band]").click();
+      check((await outTo(p)) === `/play#join-${pats}`, "and the next time straight there");
+      const solo = await phone("alex", busy, { alone: true });
+      phones.push(solo);
+      await home(solo.page);
+      await solo.page.locator("[data-lobby-band]").scrollIntoViewIfNeeded();
+      await solo.page.locator("[data-lobby-band]").click();
+      check(/#join-/.test(await outTo(solo.page)), "with nobody on a couch with you, nothing's asked");
+    }
+    if (on("closed")) {
+      for (const [what, is] of [["closed", { open: false, games: [] }], ["no such address", null]]) {
+        const b = await phone("alex", is);
+        phones.push(b);
+        for (const [to, sel] of [["/home", "[data-channels]"], ["/league/football/nfl/schedule", "[data-scores-list]"], ["/games", "[data-games-page]"]]) {
+          await at(b.page, to, sel);
+          const n = await b.page.locator("[data-lobby-band], [data-lobby-row], [data-games-on], [data-scores-on], [data-watch-everybody]").count();
+          check(n === 0, `${what}: nothing of it on ${to}`, n);
+          if (to === "/home") {
+            const tall = await b.page.locator("[data-stage]").evaluate((e) => Math.round(e.getBoundingClientRect().height));
+            check(tall >= Math.max(600, H - 46), "nor its room", tall);
+            if (is) await shot(b.page, "home-closed");
+          }
+        }
+      }
+      stage("M3");
+      const sat = await phone("alex", busy);
+      phones.push(sat);
+      await new Promise((f) => setTimeout(f, 1500));
+      await home(sat.page);
+      check(sat.asked === 0 && (await sat.page.locator("[data-lobby-band]").count()) === 0, "with no football on they're never asked", sat.asked);
+    }
+  } catch (e) {
+    check(false, "it got to the end", String(e.stack ?? e).slice(0, 700));
+    await Promise.all(phones.map((b, i) => shot(b.page, `failed-${i}`).catch(() => {})));
+  } finally {
+    for (const b of phones) await b.close().catch(() => {});
+    // (page-here starts itself again with the clock: its child goes with it.)
+    for (const k of kids) execFileSync("taskkill", ["/T", "/F", "/PID", String(k.pid)], { stdio: "ignore" });
+    execFileSync(process.execPath, ["scripts/dev-test/hub-i-world.js", "down"], { stdio: "ignore" });
+  }
+  console.log(failed ? `${failed} failed` : "all good");
+  process.exit(failed ? 1 : 0);
+})();
