@@ -72,7 +72,7 @@ async function main() {
     let t = await sam.turn(live);
     check("live: whoever's watched it has a place to fill, by when, and who they'd get", t?.open && same(t.places.map((p) => [p.out.name, p.now]), [["Brady", null]]) && t.from === 8 && !!t.until && !t.watch && !!t.ifNot, t);
     check("everybody they could have, the most points first, none of theirs and nobody who's out", t.free.length > 6 && t.free.every((f, i, xs) => !i || xs[i - 1].points >= f.points) && !t.free.some((f) => ["Maggie", "Carter", "Patt", "Brady"].includes(f.name)), t.free.map((f) => f.name));
-    check("Home asks for it, by name and with the time", (await sam.moves()).some((x) => x.text === "Replace Brady" && x.asYouGo && x.deadline), await sam.moves());
+    check("Home asks for it, by name and with the time", (await sam.moves()).some((x) => x.text === "Replace Brady" && x.kind === "pickup" && x.deadline), await sam.moves());
     check("somebody who hasn't watched it is told nothing: no turn, nothing due, an empty list", (await mo.turn(live)) === null && !(await mo.moves()).some((x) => x.leagueId === live.leagueId) && same((await mo.list(live)).body.list, []));
     let r = await mo.pick(live, { drop: c("Brady"), add: c("Lewis") });
     check("nor can they pick before they have, and the refusal says nothing of it", r.status === 409 && !/out|Brady|7/.test(r.body.error), r);
