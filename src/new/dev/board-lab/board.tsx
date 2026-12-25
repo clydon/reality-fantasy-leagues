@@ -5,7 +5,8 @@
 // (levers.tsx), the same six controls for every game.
 import { Fragment, type ReactNode } from "react";
 import { ArrowRight, ChevronDown, ChevronRight, Crosshair, EyeOff, Lock, Trophy, Tv } from "lucide-react";
-import { Blank, COUCH, Heart, Icon, Logo, Num, Pick, STARS, TEAMS, Tick, useWorld, You, type Who } from "./kit";
+import { FitName } from "../../ui/fit-line";
+import { Blank, COUCH, Heart, Icon, Logo, Num, PEOPLE, Pick, STARS, TEAMS, Tick, useWorld, You, type Who } from "./kit";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- a spec is read loosely here, as the catalogue does */
 export type Spec = any;
@@ -36,41 +37,51 @@ export const kindOf = (s: Spec): "draft" | "pick" | "asks" | "card" | "squares" 
 
 // ---------- what you hold ----------
 
-/** Your team: the ones who play, large and lit, and the ones who sit, small and grey. */
+/** Your team: the ones who play, large, and the ones who sit, small. Three or fourteen: past eight it's two rows, and whoever sits has a row of their own once there's no room beside. */
 function Team({ s, part }: { s: Spec; part: string }) {
   const each: number = s.get.each;
-  const n: number = s.count?.start ?? s.count?.best ?? each;
+  const n: number = Math.min(each, s.count?.start ?? s.count?.best ?? each);
   const best = s.count?.best != null && s.count.best < each;
-  const sit = Math.max(0, each - n);
+  const sit = best ? 0 : Math.max(0, each - n);
   const price = has(s.get.budget);
-  const small = each > 6;
+  const shown = best ? each : n;
+  const beside = sit > 0 && sit <= 3 && shown <= 5;
+  const cols = shown > 8 ? Math.ceil(shown / 2) : shown;
+  const h = cols <= 3 ? 88 : cols <= 5 ? 74 : cols === 6 ? 62 : 52;
   return (
     <div className="px-3.5 pb-3 pt-3.5">
       <div className="flex items-end gap-1.5">
-        {Array.from({ length: best ? each : n }, (_, i) => (
-          <span key={i} className="relative min-w-0 flex-1" style={{ maxWidth: n === 1 ? 92 : 104 }}>
-            <Pick i={i} h={small ? 58 : n > 4 ? 74 : 88} w="100%" />
-            {best && i < n && <span className="absolute -right-1 -top-1"><Tick size={20} /></span>}
-            {price && <Tag>${[34, 28, 22, 16, 12][i % 5]}</Tag>}
-          </span>
-        ))}
-        {!best && sit > 0 && (
+        <span className="grid min-w-0 flex-1 gap-1.5" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, maxWidth: cols * 110 }}>
+          {Array.from({ length: shown }, (_, i) => (
+            <span key={i} data-plays className="board-in relative min-w-0">
+              <Pick i={i} h={h} w="100%" />
+              {best && i < n && <span className="absolute -right-1 -top-1"><Tick size={cols > 6 ? 16 : 20} /></span>}
+              {price && <Tag small={cols > 5}>${[34, 28, 22, 16, 12, 9, 7, 5][i % 8]}</Tag>}
+            </span>
+          ))}
+        </span>
+        {beside && (
           <>
             <i aria-hidden className="mx-0.5 h-[70px] w-[2px] flex-none -skew-x-12 self-center bg-edge/60" />
             {Array.from({ length: sit }, (_, i) => (
-              <Pick key={i} i={n + i} w={sit > 2 ? 34 : 42} h={50} className="flex-none opacity-80" />
+              <span key={i} className="board-in flex-none"><Pick i={n + i} w={sit > 2 ? 34 : 42} h={50} className="opacity-80" /></span>
             ))}
           </>
         )}
       </div>
-      <div className="mt-2.5 flex items-baseline justify-between">
-        <span className="flex items-baseline gap-1.5 text-body font-bold">
+      {sit > 0 && !beside && (
+        <div className="mt-1.5 flex gap-1.5">
+          {Array.from({ length: sit }, (_, i) => <span key={i} className="board-in flex-none"><Pick i={n + i} w={30} h={36} className="opacity-80" /></span>)}
+        </div>
+      )}
+      <div className="mt-2.5 flex items-baseline justify-between gap-3">
+        <span className="flex min-w-0 items-baseline gap-1.5 text-body font-bold">
           <Num size={34}>{n}</Num>
           {best ? "best count" : sit ? `play each ${part}` : `on your team`}
           <Mark />
         </span>
-        {sit > 0 && (
-          <span className="flex items-baseline gap-1.5 text-body-small font-semibold text-muted-foreground">
+        {(sit > 0 || best) && (
+          <span className="flex flex-none items-baseline gap-1.5 text-body-small font-semibold text-muted-foreground">
             <Num size={24}>{best ? each : sit}</Num>
             {best ? "on your team" : sit === 1 ? "sits" : "sit"}
           </span>
@@ -79,38 +90,35 @@ function Team({ s, part }: { s: Spec; part: string }) {
     </div>
   );
 }
-const Tag = ({ children }: { children: ReactNode }) => <b className="type-num absolute bottom-1 left-1 rounded-[2px] bg-background px-1 py-[2px] text-[15px] leading-none">{children}</b>;
+const Tag = ({ children, small = false }: { children: ReactNode; small?: boolean }) => <b className={`type-num absolute bottom-1 left-1 rounded-[2px] bg-background px-1 py-[2px] leading-none ${small ? "text-[12px]" : "text-[15px]"}`}>{children}</b>;
 
-/** A sport's team: its places by name, the ones that score lit. */
+/** A sport's team: its places by name. A long one (a baseball team's twenty-three) says each place once, with how many. */
 function Places({ s }: { s: Spec }) {
-  const slots: string[] = (s.count.slots as { label: string; n: number }[]).flatMap((x) => Array.from({ length: x.n }, () => x.label));
+  const places = (s.count.slots as { label: string; n: number }[]).map((x) => ({ ...x, label: x.label === "W/R/T" ? "FLEX" : x.label }));
+  const total = places.reduce((t, x) => t + x.n, 0);
+  const grouped = total > 10;
+  const tiles = grouped ? places : places.flatMap((x) => Array.from({ length: x.n }, () => ({ label: x.label, n: 1 })));
   const bench = s.get.each - s.count.start;
   const ir = s.get.ir?.n ?? 0;
   return (
     <div className="px-3.5 pb-3 pt-3.5">
-      <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${Math.min(slots.length, 5)}, minmax(0, 1fr))` }}>
-        {slots.map((x, i) => (
-          <b key={i} className="type-caption grid h-[42px] place-items-center rounded-[3px] bg-foreground/[.16] text-[19px] leading-none">
-            {x === "W/R/T" ? "FLEX" : x}
+      <div className="grid grid-cols-5 gap-1.5">
+        {tiles.map((x, i) => (
+          <b key={i} className="type-caption flex h-[42px] min-w-0 items-center justify-center gap-1 rounded-[3px] bg-foreground/[.16] text-[19px] leading-none max-[359px]:text-[16px]">
+            <span>{x.label}</span>
+            {x.n > 1 && <Num size={17} className="text-muted-foreground">×{x.n}</Num>}
           </b>
         ))}
-        {slots.length % 5 === 4 && <span className="flex items-center justify-center gap-[3px]" aria-hidden />}
       </div>
-      <div className="mt-2.5 flex items-baseline justify-between">
+      <div className="mt-2.5 flex items-baseline justify-between gap-3">
         <span className="flex items-baseline gap-1.5 text-body font-bold">
-          <Num size={34}>{slots.length}</Num>
+          <Num size={34}>{total}</Num>
           start
           <Mark />
         </span>
-        <span className="flex items-baseline gap-1.5 text-body-small font-semibold text-muted-foreground">
-          <Num size={24}>{bench}</Num>
-          bench
-          {ir > 0 && (
-            <>
-              <Num size={24} className="ml-2">{ir}</Num>
-              injured
-            </>
-          )}
+        <span className="flex flex-none items-baseline gap-1.5 text-body-small font-semibold text-muted-foreground">
+          {bench > 0 && (<><Num size={24}>{bench}</Num> bench</>)}
+          {ir > 0 && (<><Num size={24} className="ml-2">{ir}</Num> injured</>)}
         </span>
       </div>
     </div>
@@ -132,7 +140,7 @@ function Picks({ s, part }: { s: Spec; part: string }) {
         ))}
         {survive && <i aria-hidden className="mx-0.5 h-[70px] w-[2px] flex-none -skew-x-12 self-center bg-edge/60" />}
         {Array.from({ length: n }, (_, i) => (
-          <Blank key={i} w={n > 5 ? undefined : 84} h={88} className="min-w-0 flex-1" >{survive ? <Num size={26} className="text-foreground">Who’s safe?</Num> : <Num size={42} className="text-foreground/70">?</Num>}</Blank>
+          <Blank key={i} h={n > 4 ? 62 : 88} className="board-in min-w-0 flex-1">{survive ? <Num size={24} className="px-1 text-center text-foreground">Who’s safe?</Num> : <Num size={n > 4 ? 28 : 42} className="text-foreground/70">?</Num>}</Blank>
         ))}
       </div>
       <div className="mt-2.5 flex items-baseline gap-1.5 text-body font-bold">
@@ -176,32 +184,33 @@ function Asks({ s, part, bank }: { s: Spec; part: string; bank?: any }) {
   return (
     <div className="px-3.5 pb-3 pt-3.5">
       {bank && (
-        <div className="mb-3 flex items-center gap-3">
-          <Chips />
-          <span className="flex items-baseline gap-1.5 text-body font-bold">
-            <Num size={44}>{bank.start}</Num> chips
+        <div className="mb-3 flex items-center gap-3 max-[359px]:gap-2">
+          <span className="flex-none max-[359px]:hidden"><Chips /></span>
+          <span className="flex min-w-0 items-baseline gap-1.5 text-body font-bold">
+            <Num size={bank.start > 9999 ? 36 : 44}>{bank.start.toLocaleString("en-US")}</Num> chips
             <Mark />
           </span>
           {bank.bonus && (
-            <span className="ml-auto text-right leading-none">
-              <Num size={26} className="text-good">+{bank.bonus}</Num>
-              <span className="mt-1 block text-detail font-semibold text-muted-foreground">each {part}</span>
+            <span className="ml-auto flex-none text-right leading-none">
+              <Num size={26} className="text-good">+{bank.bonus.toLocaleString("en-US")}</Num>
+              <span className="mt-1 block whitespace-nowrap text-detail font-semibold text-muted-foreground">each {part}</span>
             </span>
           )}
         </div>
       )}
       <div className="flex flex-col gap-1">
         {asks.slice(0, 3).map((q, i) => (
-          <span key={i} className="flex h-10 items-center gap-2.5 rounded-[3px] bg-foreground/[.07] pl-1.5 pr-3">
+          <span key={i} className="flex min-h-10 items-center gap-2.5 rounded-[3px] bg-foreground/[.07] py-1 pl-1.5 pr-3">
             <span className="flex w-[52px] flex-none gap-[3px]">
               {q.answer === "yesNo" ? ["Y", "N"].map((x) => <b key={x} className="type-caption grid size-[24px] place-items-center rounded-[2px] bg-foreground/[.16] text-[15px] leading-none">{x}</b>) : [0, 1].map((k) => <Pick key={k} i={i * 2 + k + 1} w={24} h={28} />)}
             </span>
-            <span className="min-w-0 flex-1 truncate text-row font-semibold">{shortAsk(q)}</span>
+            <span className="line-clamp-2 min-w-0 flex-1 text-row font-semibold leading-tight">{shortAsk(q)}</span>
             <Num size={22}>{q.odds ? `×${q.odds}` : q.wager ? "×2" : `+${q.points}`}</Num>
             {q.answer === "order" && <span className="-ml-1 text-detail font-semibold text-muted-foreground">a spot</span>}
           </span>
         ))}
       </div>
+      {asks.length > 3 && bank && <div className="mt-1.5 text-detail font-semibold text-muted-foreground">and {asks.length - 3} more</div>}
       {!bank && (
         <div className="mt-2 flex items-baseline gap-1.5 text-body font-bold">
           <Num size={34}>{asks.length}</Num>
@@ -241,16 +250,18 @@ function Card9() {
 }
 function Stages({ s }: { s: Spec }) {
   const list: any[] = s.stages;
+  const many = list.length > 3;
   return (
-    <div className="flex items-stretch gap-1.5 px-3.5 py-3.5">
+    <div className={`px-3.5 py-3.5 ${many ? "grid grid-cols-3 gap-1.5" : "flex items-stretch gap-1.5"}`}>
       {list.map((x, i) => (
         <Fragment key={x.id}>
-          {i > 0 && <ArrowRight className="size-5 flex-none self-center text-muted-foreground" aria-hidden />}
+          {i > 0 && !many && <ArrowRight className="size-5 flex-none self-center text-muted-foreground" aria-hidden />}
           <span className="min-w-0 flex-1 rounded-[3px] bg-foreground/[.07] p-2">
             <span className="flex gap-1">
-              {Array.from({ length: Math.min(3, x.game.get?.each ?? 1) }, (_, k) => <Pick key={k} i={i * 3 + k} w="100%" h={44} className="flex-1" />)}
+              {many && <Num size={26} className="mr-1 self-center text-muted-foreground">{i + 1}</Num>}
+              {Array.from({ length: Math.min(many ? 2 : 3, x.game.get?.each ?? 1) }, (_, k) => <Pick key={k} i={i * 3 + k} w="100%" h={many ? 34 : 44} className="flex-1" />)}
             </span>
-            <b className="mt-2 block text-row font-bold leading-tight">{x.name}</b>
+            <b className="mt-2 block font-bold leading-tight"><FitName px={many ? 13 : 15}>{x.name}</FitName></b>
           </span>
         </Fragment>
       ))}
@@ -260,7 +271,7 @@ function Stages({ s }: { s: Spec }) {
 
 // ---------- how you win ----------
 
-const Podium = ({ who = ["sam", "rose", "mo"] as Who[] }) => (
+export const Podium = ({ who = ["sam", "rose", "mo"] as Who[] }) => (
   <span className="flex items-end gap-1.5">
     {([[1, 26], [0, 44], [2, 14]] as const).map(([k, h]) => (
       <span key={k} className="flex flex-col items-center gap-1">
@@ -341,10 +352,19 @@ const Race = ({ to }: { to: number }) => (
 // ---------- when ----------
 
 /** The season's line: played, the next one marked, to come, and how it ends; what counts double, and where a stage turns. */
-export function Line({ se, from = 1, to = null, doubles = [], split = null, finals = 0, meet = 0, open = false, h = 58 }: { se: Season; from?: number; to?: number | null; doubles?: number[]; split?: number | null; finals?: number; /** How many of you play for it at the end. */ meet?: number; /** It ends when somebody gets there. */ open?: boolean; h?: number }) {
+export function Line({ se, from = 1, to = null, doubles = [], split = null, finals = 0, meet = 0, open = false, won = null, h = 58 }: { se: Season; from?: number; to?: number | null; doubles?: number[]; split?: number | null; finals?: number; /** How many of you play for it at the end. */ meet?: number; /** It ends when somebody gets there. */ open?: boolean; won?: Who | null; h?: number }) {
   const last = to ?? se.total;
+  if (se.total > 34)
+    return (
+      <span className="relative block w-full" aria-hidden style={{ height: h }}>
+        <i className="absolute inset-x-0 bottom-0 h-[18px] rounded-[2px] bg-foreground/50" />
+        <i className="absolute bottom-0 left-0 h-[18px] rounded-l-[2px] bg-[color-mix(in_oklab,var(--color-foreground)_20%,var(--color-card))]" style={{ width: `${((se.next - 1) / se.total) * 100}%` }} />
+        <span className="absolute bottom-0 flex flex-col items-center" style={{ left: `${((se.next - 1) / se.total) * 100}%`, transform: "translateX(-50%)" }}><Num size={19} className="mb-1">{se.next}</Num><i className="h-[18px] w-[6px] rounded-[2px] bg-foreground" /></span>
+        <Trophy className="absolute right-0 top-0 size-[19px]" strokeWidth={2.25} />
+      </span>
+    );
   return (
-    <span className="flex w-full items-end gap-[3px]" aria-hidden style={{ height: h }}>
+    <span className={`flex w-full items-end ${se.total > 20 ? "gap-[2px]" : "gap-[3px]"}`} aria-hidden style={{ height: h }}>
       {Array.from({ length: se.total }, (_, i) => i + 1).map((e) => {
         const on = e >= from && e <= last;
         const end = e === last;
@@ -352,7 +372,7 @@ export function Line({ se, from = 1, to = null, doubles = [], split = null, fina
         const next = e === se.next;
         return (
           <span key={e} className={`relative flex min-w-0 flex-1 flex-col items-center justify-end ${split === e ? "ml-[5px]" : ""}`} style={{ height: "100%" }}>
-            {end && open ? null : end ? <span className="mb-1.5 flex items-center gap-[3px] self-end">{meet > 0 && (["sam", "rose", "mo", "kim"] as Who[]).slice(0, Math.min(4, meet)).map((w) => <You key={w} who={w} size={19} />)}{doubles.includes(e) && <Num size={18}>×2</Num>}<Trophy className="size-[19px] flex-none" strokeWidth={2.25} /></span> : doubles.includes(e) ? <Num size={15} className="mb-1">×2</Num> : next ? <Num size={19} className="mb-1">{e}</Num> : null}
+            {end && open ? null : end ? <span className="mb-1.5 flex items-center gap-[3px] self-end">{won && <You who={won} size={24} />}{meet > 0 && (["sam", "rose", "mo", "kim"] as Who[]).slice(0, Math.min(4, meet)).map((w) => <You key={w} who={w} size={19} />)}{doubles.includes(e) && <Num size={18}>×2</Num>}<Trophy className="size-[19px] flex-none" strokeWidth={2.25} /></span> : doubles.includes(e) ? <Num size={15} className="mb-1">×2</Num> : next ? <Num size={19} className="mb-1">{e}</Num> : null}
             <i className={`block w-full rounded-[2px] ${!on ? "bg-foreground/[.07]" : next ? "bg-foreground" : e < se.next ? "bg-foreground/20" : late || end ? "bg-foreground/75" : split && e >= split ? "bg-[#7fb0e6]/70" : "bg-foreground/50"}`} style={{ height: end || late ? 26 : 18 }} />
           </span>
         );
@@ -364,7 +384,7 @@ export function Line({ se, from = 1, to = null, doubles = [], split = null, fina
 // ---------- the block ----------
 
 /** What this game's block says, in the order somebody asks it: what do I do, when, how do I win, what's it worth, and then the rest. */
-export function cellsOf(s: Spec, se: Season, sport = false): Cell[] {
+export function cellsOf(s: Spec, se: Season, sport = false, won: Who | null = null): Cell[] {
   const k = kindOf(s);
   const out: Cell[] = [];
   const part = se.part;
@@ -392,12 +412,12 @@ export function cellsOf(s: Spec, se: Season, sport = false): Cell[] {
       </span>
     ),
   });
-  const more = rest(s, se, k, sport);
+  const more = rest(s, se, k, sport, won);
   const OWN = ["roles", "lives", "buyback", "cap", "bounty", "captain", "odds"];
   return [...out, ...more.filter((c) => OWN.includes(c.id)), ...more.filter((c) => !OWN.includes(c.id))];
 }
 
-function rest(s: Spec, se: Season, k: ReturnType<typeof kindOf>, sport: boolean): Cell[] {
+function rest(s: Spec, se: Season, k: ReturnType<typeof kindOf>, sport: boolean, won: Who | null): Cell[] {
   const out: Cell[] = [];
   const st = s.score ?? {};
   const r = s.rank ?? {};
@@ -410,9 +430,9 @@ function rest(s: Spec, se: Season, k: ReturnType<typeof kindOf>, sport: boolean)
     whole: true,
     art: (
       <div className="px-3.5 pb-3 pt-3">
-        <Line se={se} doubles={doubles} split={s.stages ? 8 : null} finals={r.playoffs ? Math.ceil(Math.log2(r.playoffs.teams)) : 0} meet={r.playoffs?.teams ?? 0} open={!!r.race} />
+        <Line se={se} doubles={doubles} split={s.stages ? 8 : null} finals={r.playoffs ? Math.ceil(Math.log2(r.playoffs.teams)) : 0} meet={won ? 0 : (r.playoffs?.teams ?? 0)} open={!!r.race && !won} won={won} />
         <div className="mt-2.5 flex items-baseline justify-between">
-          <span className="flex items-center gap-0.5 text-row font-bold">{r.race ? `Till someone hits ${r.race.to}` : r.playoffs ? `Top ${r.playoffs.teams} of you at the end` : `To the ${se.end}`}<Mark /></span>
+          <span className="flex items-center gap-0.5 text-row font-bold">{won ? `${PEOPLE[won].name} won` : r.race ? `Till someone hits ${r.race.to}` : r.playoffs ? `Top ${r.playoffs.teams} of you at the end` : `To the ${se.end}`}<Mark /></span>
           <span className="flex items-baseline gap-1 text-body-small font-semibold text-muted-foreground"><Num size={19}>{se.total}</Num>{se.part}s</span>
         </div>
       </div>
@@ -452,7 +472,7 @@ function rest(s: Spec, se: Season, k: ReturnType<typeof kindOf>, sport: boolean)
     else small.push({ id: "out", w: 4, name: "Out is out", art: <Pick i={8} w={34} h={40} out /> });
     const way = { snake: ["Draft in turns", "order"], blind: ["Secret draft", "blind"], draw: ["Out of a hat", "hat"], auction: ["Draft by bids", "auction"] }[s.get.order as string] ?? ["Draft in turns", "order"];
     small.push({ id: "way", fixed: true, w: 4, name: way[0], art: s.get.order === "blind" ? <EyeOff className="size-9" strokeWidth={2} aria-hidden /> : s.get.order === "snake" ? <Turns /> : s.get.order === "draw" ? <Icon id="hat" size={38} /> : <Icon id={way[1]} size={38} /> });
-    if (has(s.get.budget)) small.push({ id: "cap", w: 4, name: s.get.order === "auction" ? "To bid with" : s.get.budget.trade ? "Prices move" : "To spend", art: s.get.budget.trade ? <span className="flex items-center gap-1.5"><Num size={28} className="text-muted-foreground">$34</Num><ArrowRight className="size-4" /><Num size={34}>$41</Num></span> : <Num size={36}>${s.get.budget.total}</Num> });
+    if (has(s.get.budget)) small.push({ id: "cap", w: 4, name: s.get.order === "auction" ? "To bid with" : s.get.budget.trade ? "Prices move" : "To spend", art: s.get.budget.trade ? <span className="flex items-center gap-1.5"><Num size={28} className="text-muted-foreground">$34</Num><ArrowRight className="size-4" /><Num size={34}>$41</Num></span> : <Num size={36}>${s.get.budget.total.toLocaleString("en-US")}</Num> });
   }
   if (k === "pick") {
     const rep = s.get.repeat ?? "any";
@@ -489,11 +509,11 @@ function Points({ sport, s }: { sport: boolean; s: Spec }) {
   const all = sport ? 25 : world.things;
   return (
     <div className="flex items-stretch">
-      <div className="grid flex-1 grid-cols-4">
-        {rows.map(([n, l, good]) => (
-          <span key={l} className="flex min-w-0 flex-col items-center px-1 pb-3 pt-3.5 text-center">
+      <div className="grid flex-1 grid-cols-4 max-[359px]:grid-cols-3">
+        {rows.map(([n, l, good], i) => (
+          <span key={l} className={`flex min-w-0 flex-col items-center px-1 pb-3 pt-3.5 text-center ${i === 2 ? "max-[359px]:hidden" : ""}`}>
             <Num size={34} className={good ? "" : "text-muted-foreground"}>{n}</Num>
-            <span className="mt-1.5 line-clamp-1 text-detail font-semibold text-muted-foreground">{l}</span>
+            <span className="mt-1.5 line-clamp-2 text-balance text-detail font-semibold leading-tight text-muted-foreground">{l}</span>
           </span>
         ))}
       </div>
@@ -506,7 +526,7 @@ function Points({ sport, s }: { sport: boolean; s: Spec }) {
 }
 
 /** It can change: an arrow. What's set for good has none. */
-export const Mark = ({ fixed = false }: { fixed?: boolean }) => (fixed ? null : <ChevronDown className="size-4 flex-none self-center text-muted-foreground" strokeWidth={2.75} aria-hidden />);
+export const Mark = ({ fixed = false }: { fixed?: boolean }) => (fixed ? null : <ChevronDown data-mark className="ml-0.5 inline size-4 flex-none -translate-y-px self-center text-muted-foreground" strokeWidth={2.75} aria-hidden />);
 
 /** Rows that fill: the small ones three across, two where two are left, one alone the whole way. */
 export function packed(cells: Cell[]): Cell[] {
@@ -526,9 +546,9 @@ export function packed(cells: Cell[]): Cell[] {
   return out;
 }
 
-export function Board({ cells, open, onOpen }: { cells: Cell[]; open?: string | null; onOpen?: (id: string) => void }) {
+export function Board({ cells, open, onOpen, still = false }: { cells: Cell[]; open?: string | null; onOpen?: (id: string) => void; /** Nothing on it can change (it's over, or it isn't yours to run): no arrows. */ still?: boolean }) {
   return (
-    <div data-board className="grid grid-cols-12 gap-px overflow-hidden rounded-[4px] bg-border">
+    <div data-board data-still={still ? "" : undefined} className="grid grid-cols-12 gap-px overflow-hidden rounded-[4px] bg-border">
       {packed(cells).map((c) => (
         <button
           key={c.id}
@@ -544,10 +564,10 @@ export function Board({ cells, open, onOpen }: { cells: Cell[]; open?: string | 
           ) : (
             <span className={`flex flex-col px-3 pb-3 ${c.over ? "pt-2.5" : "pt-3"} ${c.w === 4 ? "h-[104px] items-center text-center" : c.w === 12 ? "h-[84px] flex-row items-center gap-3" : "h-[136px]"}`}>
               {c.over && <b className="type-label mb-0.5 block text-muted-foreground">{c.over}</b>}
-              <span className={`flex min-h-0 flex-1 items-center ${c.w === 4 ? "justify-center" : c.w === 12 ? "flex-none" : "w-full"}`}>{c.art}</span>
-              <b className={`${c.w === 4 ? "justify-center text-detail leading-tight" : "text-row leading-tight"} mt-2 flex items-center gap-0.5 font-bold`}>
-                {c.name}
-                <Mark fixed={c.fixed} />
+              <span className={`flex min-h-0 flex-1 items-center max-[359px]:[zoom:.8] ${c.w === 4 ? "justify-center" : c.w === 12 ? "flex-none" : "w-full"}`}>{c.art}</span>
+              <b className={`${c.w === 4 ? "text-detail" : "text-row"} ${c.w === 12 ? "" : "mt-2"} block text-balance font-bold leading-tight`}>
+                {c.name.replace(/ (\S+)$/, "\u00a0$1")}
+                {!c.fixed && <span className="whitespace-nowrap">{"\u2060"}<Mark /></span>}
               </b>
             </span>
           )}

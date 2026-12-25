@@ -71,7 +71,7 @@ async function build() {
   const js = bundle(`${COMMON}\nimport { createRoot } from "react-dom/client";\nfetch("/world.json").then((r) => r.json()).then((night) => createRoot(document.getElementById("root")).render(<App night={night} f={new URLSearchParams(location.search).get("f") ?? "set-league"} />));`, { platform: "browser", format: "iife", define: { "process.env.NODE_ENV": '"production"', "process.env": "{}", global: "globalThis" } });
   const read = (f) => fs.readFileSync(f, "utf8").replace(/^@import "(\..*\.css)";\s*$/gm, (_, f2) => read(path.join(path.dirname(f), f2)));
   const from = path.join(HERE, "src", "app", "globals.css");
-  const all = [from, path.join(HERE, "src/app/(new)/new.css"), path.join(HERE, "src/new/dev/guests-lab/guests.css"), ...["src/new/sports/midgame/midgame.css", "src/new/sports/field-plays.css"].map((f) => path.join(HERE, f)).filter((f) => fs.existsSync(f))];
+  const all = [from, path.join(HERE, "src/app/(new)/new.css"), path.join(HERE, "src/new/dev/guests-lab/guests.css"), path.join(HERE, "src/new/dev/board-lab/board.css"), ...["src/new/sports/midgame/midgame.css", "src/new/sports/field-plays.css"].map((f) => path.join(HERE, f)).filter((f) => fs.existsSync(f))];
   const css = await require("postcss")([require("@tailwindcss/postcss")({ base: HERE })]).process(all.map(read).join("\n"), { from });
   return { js: (await js).outputFiles[0].text, css: `:root{--font-archivo:"Archivo";--font-plex-mono:monospace}\n${css.css}` };
 }

@@ -35,34 +35,43 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
     await page.screenshot({ path: path.join(out, "1-first.png") });
     // Four of five play: said on the sheet and on the block behind it.
     await cell("team").click();
-    await page.locator('[role="dialog"] [aria-label="More"]').first().click();
+    await page.locator('[role="dialog"] [data-step="1"]').first().click();
     await shut();
     say(/4\s*play each episode/.test(await cell("team").innerText()), `one more plays: "${(await cell("team").innerText()).replace(/\s+/g, " ")}"`);
     await cell("win").click();
     await page.locator('[role="dialog"] button', { hasText: "Most weeks won" }).first().click();
     await shut();
-    say(/Most weeks won/.test(await cell("win").innerText()), "won by weeks");
+    say(/Most weeks won/.test((await cell("win").innerText()).replace(/[\s\u00a0\u2060]+/g, " ")), "won by weeks");
     await page.locator("button", { hasText: "Double finale" }).first().click();
     await page.waitForTimeout(100);
     await page.screenshot({ path: path.join(out, "2-changed.png") });
     // Every game, every part of it.
-    const games = await page.$$eval("select option", (o) => o.map((x) => x.value).filter((v) => v.startsWith("set-")));
+    const games = await page.$$eval("select option", (o) => o.map((x) => x.value).filter((v) => /^(set-|is-|big_)/.test(v)));
     let parts = 0;
+    let taps = 0;
     for (const g of games) {
       await page.selectOption("select", g);
       await page.waitForSelector("[data-board]");
       for (const id of await page.$$eval("[data-cell]", (c) => c.map((x) => x.dataset.cell))) {
         if (id === "points") continue;
+        // (Something stepped down to none takes its own part off the block: the game's dealt again.)
+        if (!(await cell(id).count())) {
+          await page.selectOption("select", g === games[0] ? games[1] : games[0]);
+          await page.selectOption("select", g);
+          await page.waitForSelector("[data-board]");
+        }
         await cell(id).click();
         const d = page.locator('[role="dialog"]');
         const there = await d.count();
         const words = there ? (await d.innerText()).trim() : "";
+        // Every step it offers, taken to its end and back, and every choice: the block has to go on standing.
+        for (const dir of [1, -1]) for (const b of there ? await d.locator(`[data-step="${dir}"]`).all() : []) for (let i = 0; i < 15 && (await b.count()) && !(await b.isDisabled()); i++) (await b.click(), taps++);
         if (!there || words.split("\n").filter(Boolean).length < 2) say(false, `${g} ${id}: ${there ? `nothing in it ("${words.replace(/\s+/g, " ")}")` : "didn't open"}`);
         parts++;
         if (there) await shut();
       }
     }
-    say(true, `${games.length} games, ${parts} parts opened`);
+    say(true, `${games.length} games, ${parts} parts opened, ${taps} steps taken`);
     for (const [v, f] of [["pick-a-sport", "a"], ["pick-b-sport", "b"], ["pick-c-sport", "c"], ["pick-b-show", "bs"]]) {
       await page.selectOption("select", v);
       await page.waitForTimeout(500);

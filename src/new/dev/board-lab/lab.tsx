@@ -2,35 +2,37 @@
 
 // The board round's pictures, one a frame: ?f=<frame>. Shot by scripts/dev-test/board-lab.js. Drawing only: nothing here is kept or sent.
 import { useMemo, useState, type ReactNode } from "react";
-import { ChevronLeft, Lock, Plus, UserPlus } from "lucide-react";
+import { ChevronLeft, Lock, Plus, Snowflake, UserPlus } from "lucide-react";
 import { Board, cellsOf } from "./board";
 import * as C from "@/lib/game/start-gallery/index.js";
-import { GAMES, NFL, NFL_PG, nightDraft, SHOW, SHOW_PG, TONIGHT } from "./games";
-import { Levers } from "./levers";
+import { FAR, GAMES, NFL, NFL_PG, nightDraft, SHOW, SHOW_PG, TONIGHT } from "./games";
+import { Levers, Toggle } from "./levers";
 import { More } from "./more";
-import { COUCH, Lab, Num, PEOPLE, TEAMS, You, type World } from "./kit";
+import { COUCH, Lab, Num, PEOPLE, TEAMS, You, type Who, type World } from "./kit";
 import { CardUp, Deck, Dial, Wall } from "./picker";
 import { teamField } from "../../sports/team-field";
+import { FitName } from "../../ui/fit-line";
 
 // ---------- a game's settings page ----------
 
 /** The page's head, as Scoring's: the show's picture, the page's name, whose it is. */
-function Head({ world, name, sport }: { world: World; name: string; sport?: boolean }) {
+function Head({ world, name, sport, crowd }: { world: World; name: string; sport?: boolean; crowd: number }) {
   return (
-    <header className="relative h-[162px] overflow-hidden">
+    <header className="relative flex min-h-[162px] flex-col justify-end overflow-hidden pt-[66px]">
       {sport ? <span className="absolute inset-0" style={{ background: "linear-gradient(120deg,#16305c,#0b0e15 78%)" }} /> : (
         // eslint-disable-next-line @next/next/no-img-element -- the lab's
         <img src={world.art} alt="" className="absolute inset-0 size-full object-cover object-[50%_24%] opacity-80" />
       )}
       <span className="absolute inset-0 bg-gradient-to-t from-background via-background/35 to-transparent" />
       <span className="absolute left-2.5 top-2.5 flex h-11 items-center gap-1 rounded-[4px] bg-background/70 pl-2 pr-3.5 text-row font-bold"><ChevronLeft className="size-5" aria-hidden />Back</span>
-      <div className="absolute inset-x-4 bottom-2.5">
+      <div className="relative px-4 pb-2.5">
         <span className="type-kicker mb-1 block">{sport ? "NFL" : "Survivor · Season 51"}</span>
         <h1 className="type-title text-[42px] leading-[.86]">Settings</h1>
         <div className="mt-2 flex items-end justify-between gap-3">
-          <p className="min-w-0 truncate text-row font-semibold">{name}</p>
+          <p className="line-clamp-2 min-w-0 text-balance text-row font-semibold leading-tight">{name}</p>
           <span className="flex flex-none items-center gap-1">
-            {COUCH.map((w) => <You key={w} who={w} size={26} />)}
+            {COUCH.slice(0, crowd > COUCH.length ? 3 : crowd).map((w) => <You key={w} who={w} size={26} />)}
+            {crowd > COUCH.length && <b className="type-num grid h-[26px] min-w-[26px] place-items-center rounded-[3px] bg-foreground/20 px-1.5 text-[15px]">+{crowd - 3}</b>}
             <span className="grid size-[26px] place-items-center rounded-[3px] bg-foreground/20"><Plus className="size-4" strokeWidth={3} aria-label="Invite" /></span>
           </span>
         </div>
@@ -38,32 +40,75 @@ function Head({ world, name, sport }: { world: World; name: string; sport?: bool
     </header>
   );
 }
-const People = () => (
-  <section className="mt-6">
-    <h2 className="type-section mb-2">Who’s in</h2>
-    <div className="flex items-center gap-2 rounded-[4px] bg-card p-3">
-      {COUCH.map((w) => (
-        <span key={w} className="flex min-w-0 flex-1 flex-col items-center gap-1.5">
-          <You who={w} size={44} ring={w === "sam"} />
-          <span className="text-detail font-semibold">{w === "sam" ? "You" : PEOPLE[w].name}</span>
-        </span>
-      ))}
-      <span className="flex min-w-0 flex-1 flex-col items-center gap-1.5">
-        <span className="grid size-11 place-items-center rounded-[3px] bg-foreground/[.1]"><UserPlus className="size-5" aria-hidden /></span>
-        <span className="text-detail font-semibold text-muted-foreground">Invite</span>
-      </span>
-    </div>
-  </section>
-);
+/** Everybody in it, you first: two rows of them at most, then how many more. */
+const People = ({ n, runs = "sam" }: { n: number; /** Whoever runs it. */ runs?: Who }) => {
+  const shown = n > 11 ? 10 : n;
+  const name = "min-w-0 max-w-full truncate text-detail font-semibold";
+  return (
+    <section className="mt-6">
+      <h2 className="type-section mb-2 flex items-baseline gap-2">Who’s in <Num size={22} className="text-muted-foreground">{n}</Num></h2>
+      <div className="grid grid-cols-6 gap-x-1 gap-y-3 rounded-[4px] bg-card p-3 max-[359px]:grid-cols-5">
+        {Array.from({ length: shown }, (_, i) => COUCH[i % COUCH.length]).map((w, i) => (
+          <span key={i} className="flex min-w-0 flex-col items-center gap-1.5">
+            <You who={w} size={44} ring={i === 0} />
+            <span className="block w-full min-w-0 text-center font-semibold"><FitName px={13}>{i === 0 ? "You" : i > 4 && i % 3 === 0 ? "Christopher" : PEOPLE[w].name}</FitName>{w === runs && i < COUCH.length && <small className="mt-0.5 block text-badge font-semibold text-muted-foreground">Runs it</small>}</span>
+          </span>
+        ))}
+        {n > shown && (
+          <button type="button" className="nd-press flex min-w-0 flex-col items-center gap-1.5">
+            <b className="type-num grid size-11 place-items-center rounded-[3px] bg-foreground/[.1] text-[19px]">+{n - shown}</b>
+            <span className={`${name} text-muted-foreground`}>All</span>
+          </button>
+        )}
+        <button type="button" className="nd-press flex min-w-0 flex-col items-center gap-1.5">
+          <span className="grid size-11 place-items-center rounded-[3px] bg-foreground/[.1]"><UserPlus className="size-5" aria-hidden /></span>
+          <span className={`${name} text-muted-foreground`}>Invite</span>
+        </button>
+      </div>
+    </section>
+  );
+};
 /** Set for good once people have picked: how the draft ran, how many each, whether two can have the same one. */
 const FIXED = /^(draft\.|size\.each|spread\.|keepers\.|pool\.|cap\.total)/;
-export function Settings({ world, id, open = null, live = false }: { world: World; id: string; open?: string | null; /** It can be tapped through. */ live?: boolean }) {
-  const g = GAMES.find((x) => x.id === id) ?? GAMES[0];
+type State = "on" | "before" | "over" | "theirs" | "frozen" | "asks" | "loading";
+/** What the page is while it's fetched: the block's own shape. */
+const Waiting = () => (
+  <div aria-busy className="grid animate-pulse grid-cols-12 gap-px overflow-hidden rounded-[4px] bg-border motion-reduce:animate-none">
+    {([[12, 164], [6, 136], [6, 136], [12, 118], [12, 92], [4, 104], [4, 104], [4, 104]] as const).map(([w, h], i) => (
+      <span key={i} className="flex flex-col justify-between gap-3 bg-card p-3.5" style={{ gridColumn: `span ${w}`, height: h }}>
+        <i className="block min-h-0 flex-1 rounded-[3px] bg-secondary" style={{ width: w === 12 ? "100%" : "70%" }} />
+        <i className="block h-3 flex-none rounded-[2px] bg-secondary" style={{ width: w === 12 ? "44%" : "60%" }} />
+      </span>
+    ))}
+  </div>
+);
+/** Somebody's asking to join: the one thing on the page that's waiting on you, over everything else. */
+const Asks = () => (
+  <div className="mb-2 flex items-center gap-3 rounded-[4px] bg-card p-2.5 shadow-[inset_0_2px_0_var(--color-chyron)]">
+    <You who="dev" size={40} />
+    <b className="min-w-0 flex-1 text-row font-bold">Dev wants in</b>
+    <button type="button" className="nd-press h-11 rounded-[3px] bg-foreground/[.12] px-3.5 text-row font-bold">No</button>
+    <button type="button" className="nd-press h-11 rounded-[3px] bg-chyron px-4 text-row font-bold text-chyron-foreground">Let in</button>
+  </div>
+);
+const Frozen = () => (
+  <div className="mb-2 flex h-14 items-center gap-3 rounded-[4px] bg-card px-3.5">
+    <Snowflake className="size-5 flex-none" aria-hidden />
+    <b className="min-w-0 flex-1 text-row font-bold">Frozen for the season</b>
+    <Toggle on name="Frozen for the season" />
+  </div>
+);
+export function Settings({ world, id, open = null, live = false, state = "on" }: { world: World; id: string; open?: string | null; /** It can be tapped through. */ live?: boolean; state?: State }) {
+  const g = [...GAMES, ...FAR].find((x) => x.id === id) ?? GAMES[0];
   const [spec, setSpec] = useState(() => g.spec());
   const [at, setAt] = useState(open);
-  const pg = g.sport ? NFL_PG : SHOW_PG;
-  const se = g.sport ? NFL : SHOW;
-  const cells = useMemo(() => cellsOf(spec, se, g.sport), [spec, se, g.sport]);
+  const pg = g.pg ?? (g.sport ? NFL_PG : SHOW_PG);
+  const se = g.se ?? (g.sport ? NFL : SHOW);
+  const still = state === "over" || state === "theirs" || state === "frozen";
+  const cells = useMemo(() => {
+    const at = state === "over" ? { ...se, next: se.total + 1 } : state === "before" ? { ...se, next: 1 } : se;
+    return cellsOf(spec, at, g.sport, state === "over" ? "rose" : null).map((c) => (state === "before" ? { ...c, fixed: false } : c));
+  }, [spec, se, g.sport, state]);
   const change = (f: (s: typeof spec) => typeof spec) => {
     const next = f(spec);
     setSpec(C.fitToLimits(next, pg).spec);
@@ -72,11 +117,13 @@ export function Settings({ world, id, open = null, live = false }: { world: Worl
   return (
     <Lab world={world} sport={g.sport}>
       <div className={at && !live ? "h-dvh overflow-hidden" : ""}>
-        <Head world={world} name={g.name} sport={g.sport} />
+        <Head world={world} name={g.name} sport={g.sport} crowd={g.crowd ?? COUCH.length} />
         <main className="px-4 pb-14 pt-1">
-          <Board cells={cells} open={at} onOpen={(x) => x !== "points" && setAt(x)} />
-          <People />
-          <More s={spec} pg={pg} onAdd={(ch) => change((s) => C.applyChange(s, ch, pg) as typeof spec)} />
+          {state === "asks" && <Asks />}
+          {state === "frozen" && <Frozen />}
+          {state === "loading" ? <Waiting /> : <Board cells={cells} open={at} still={still} onOpen={(x) => x !== "points" && setAt(x)} />}
+          <People n={g.crowd ?? COUCH.length} runs={state === "theirs" ? "mo" : "sam"} />
+          {!still && state !== "loading" && <More s={spec} pg={pg} onAdd={(ch) => change((s) => C.applyChange(s, ch, pg) as typeof spec)} />}
         </main>
       </div>
       {at && (
@@ -87,7 +134,8 @@ export function Settings({ world, id, open = null, live = false }: { world: Worl
             pg={pg}
             se={se}
             art={cell?.whole ? cell.art : <span className="flex h-[92px] items-center justify-center">{cell?.art}</span>}
-            fixed={(k) => FIXED.test(k)}
+            sub={state === "on" ? `From ${g.sport ? "Week" : "Episode"} ${se.next}` : null}
+            fixed={(k) => state !== "before" && (still || FIXED.test(k))}
             onSet={(ch, c, v) => change((s) => C.setControl(s, ch, c, v, pg) as typeof spec)}
             onSpec={(f) => change(f as (x: typeof spec) => typeof spec)}
             onChange={(ch) => change((s) => C.applyChange(s, ch, pg) as typeof spec)}
@@ -139,6 +187,20 @@ export const Night = ({ sport = false }: { sport?: boolean }) => (
 type F = (p: { world: World }) => ReactNode;
 export const FRAMES: Record<string, F> = {
   ...Object.fromEntries(GAMES.map((g) => [`set-${g.id}`, ({ world }: { world: World }) => <Settings world={world} id={g.id} live />])),
+  ...Object.fromEntries(FAR.map((g) => [g.id, ({ world }: { world: World }) => <Settings world={world} id={g.id} live />])),
+  "open-far-team": ({ world }) => <Settings world={world} id="far-team" open="team" />,
+  "open-far-bank": ({ world }) => <Settings world={world} id="far-bank" open="asks" />,
+  "open-far-lives": ({ world }) => <Settings world={world} id="far-lives" open="lives" />,
+  "open-far-win": ({ world }) => <Settings world={world} id="far-team" open="win" />,
+  "open-mlb": ({ world }) => <Settings world={world} id="far-mlb" open="team" />,
+  "is-before": ({ world }) => <Settings world={world} id="outlast" live state="before" />,
+  "is-over": ({ world }) => <Settings world={world} id="league" live state="over" />,
+  "is-theirs": ({ world }) => <Settings world={world} id="lives" live state="theirs" />,
+  "is-frozen": ({ world }) => <Settings world={world} id="bank" live state="frozen" />,
+  "is-asked": ({ world }) => <Settings world={world} id="league" live state="asks" />,
+  "is-loading": ({ world }) => <Settings world={world} id="league" live state="loading" />,
+  "open-before": ({ world }) => <Settings world={world} id="outlast" open="team" state="before" />,
+  "open-over": ({ world }) => <Settings world={world} id="league" open="team" state="over" />,
   "open-team": ({ world }) => <Settings world={world} id="league" open="team" />,
   "open-win": ({ world }) => <Settings world={world} id="league" open="win" />,
   "open-out": ({ world }) => <Settings world={world} id="league" open="out" />,

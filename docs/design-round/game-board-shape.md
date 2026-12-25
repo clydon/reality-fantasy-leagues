@@ -35,6 +35,19 @@
 | Longest lasting +18: points for what? | A point a place |
 | Bounties "I can't vote"; a bank; crossed arrows for a hat; prices that move | A target on a face · chips · a hat · $34 → $41 |
 
+### Limits, scale and the other times it's opened (the user, 9:10 AM: "Making sure there are appropriate limits on controls where it matters. Things scale well. And the UI is generally polished.")
+
+- **Every value somebody can reach is a game that works.** `reachOf` (start-gallery) puts a control to each value, fits it as a tap would, reads it back and asks the game's own check; what doesn't hold isn't offered. `scripts/dev-test/control-limits.js`: 401 games on couches of 1 to 100, casts of 6 to 24
+  and 1 to 30 episodes, 34,715 values, none refused (it was 25 controls with a value nothing works at, for five of you alone). A kind nobody's made yet is held by the same check.
+- **And makes sense** (`senseFor`): sides of two or more, traitors always outnumbered, a finale not everybody's in, a race somebody could finish, a call made before the finale while there are episodes to make it in.
+- **It says why only once it's stopped,** in a few words under the name: "14 for 5 of you", "5 of you", "3 left".
+- **What one tap moves on another control is lit for a moment.** A way to play tapped where it already is changes nothing (it used to put how many play back to one less than the team).
+- **An amount** has its few usual numbers and a pencil: your own, by steps that suit its size or typed, held between the least and the most.
+- **Sizes drawn and looked at, 412 and 320:** 14 on a team, 10 each with nobody sitting, 8 picks, 12 long questions, 10,000 chips, six stages, five lives, baseball's 23 (each place once, with how many), 30 episodes, 162 games (one bar), 100 people (three faces and +97), a forty-letter name.
+- **Before it starts** everything has its arrow. **While it's on**, a sheet says from when ("From Episode 8"), and what the draft settled is under "Already set". **Over:** no arrows, whoever won by the trophy. **Somebody else's:** no arrows, "Runs it" under them. **Frozen:** one row over the block with its switch.
+  **Somebody wants in:** one row over the block, the page's one yellow. **Being fetched:** the block's own shape.
+- **Saving:** on the screen at once, sent when the tapping stops; one "Saved" with Undo for the whole sheet once it's closed, never one a tap. Didn't save: the value goes back, and the sheet says so.
+
 ## Tonight's picker
 
 Start a game's own groups, held to one night. **A**, the dial as it is. **B**, a wall of covers made of tonight's own players or cast; one opens on how it plays in three steps, how it's set (the same block as Settings) and one yellow button. **C**, one at a time. Mine is **B**: whoever's new chooses by looking. The

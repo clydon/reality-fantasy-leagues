@@ -6,8 +6,8 @@
 //   an amount   the numbers themselves                               on or off   a switch
 //   when        a place on the season's line                         what it's worth  its own page (Scoring)
 // Nothing here is written for one game. No name is longer than three words, and nothing explains itself.
-import { Fragment, type ReactNode } from "react";
-import { ArrowRight, Check, Lock, Minus, Plus, Tv, EyeOff } from "lucide-react";
+import { Fragment, useMemo, useRef, useState, type ReactNode } from "react";
+import { ArrowRight, Check, Lock, Minus, Pencil, Plus, Tv, EyeOff } from "lucide-react";
 import * as C from "@/lib/game/start-gallery/index.js";
 import type { PageFacts } from "@/lib/game/start-gallery/index.js";
 import { Line, Owned, Versus, winOf, type Season, type Spec } from "./board";
@@ -76,102 +76,154 @@ const DRAWN: Record<string, () => ReactNode> = {
   "matchups.odd.bye": () => <Box><You who="sam" size={28} dim /></Box>,
 };
 
-const Frame = ({ children, tall = false }: { children: ReactNode; tall?: boolean }) => <div className={`border-t border-border first:border-t-0 ${tall ? "px-3.5 pb-3.5 pt-3" : "flex min-h-[66px] items-center gap-3 px-3.5"}`}>{children}</div>;
-const Label = ({ children, fixed = false }: { children: ReactNode; fixed?: boolean }) => <b className={`flex min-w-0 flex-1 items-center gap-1.5 text-row font-bold ${fixed ? "text-muted-foreground" : ""}`}>{children}</b>;
-const Step = ({ dir, off, onClick }: { dir: 1 | -1; off: boolean; onClick: () => void }) => (
-  <button type="button" disabled={off} onClick={onClick} aria-label={dir > 0 ? "More" : "Fewer"} className="nd-press grid size-11 flex-none place-items-center rounded-[3px] bg-foreground/[.1] disabled:opacity-30">
-    {dir > 0 ? <Plus className="size-5" strokeWidth={2.75} /> : <Minus className="size-5" strokeWidth={2.75} />}
+const Frame = ({ children, tall = false, moved = false }: { children: ReactNode; tall?: boolean; /** Something else that was tapped moved it. */ moved?: boolean }) => (
+  <div data-moved={moved ? "" : undefined} className={`relative border-t border-border first:border-t-0 ${moved ? "lever-moved" : ""} ${tall ? "px-3.5 pb-3.5 pt-3" : "flex min-h-[66px] items-center gap-3 px-3.5 py-1.5"}`}>{children}</div>
+);
+/** Its name; and, only once it can go no further, why it stops there. */
+const Label = ({ children, fixed = false, say = null }: { children: ReactNode; fixed?: boolean; say?: string | null }) => (
+  <b className={`min-w-0 flex-1 text-row font-bold ${fixed ? "text-muted-foreground" : ""}`}>
+    {children}
+    {say && <small data-say className="board-in mt-0.5 block text-detail font-semibold text-muted-foreground">{say}</small>}
+  </b>
+);
+const Step = ({ dir, off, onClick, what }: { dir: 1 | -1; off: boolean; onClick: () => void; what: string }) => (
+  <button type="button" disabled={off} onClick={onClick} aria-label={`${dir > 0 ? "More" : "Fewer"}: ${what}`} data-step={dir} className="nd-press grid size-11 flex-none place-items-center rounded-[3px] bg-foreground/[.1] transition-opacity disabled:opacity-25">
+    {dir > 0 ? <Plus className="size-5" strokeWidth={2.75} aria-hidden /> : <Minus className="size-5" strokeWidth={2.75} aria-hidden />}
   </button>
 );
 const LIT = "bg-[color-mix(in_oklab,var(--color-foreground)_16%,var(--color-card))] shadow-[inset_0_2px_0_#fff]";
+/** A count nobody would tap up one by one is offered as amounts. */
+const AMOUNTS: Record<string, number[]> = { "host.closes": [2, 12, 24, 48], "toptwist.closes": [0, 2, 12, 24], "standing.cost": [0, 2, 5, 10] };
+const said = (n: number) => n.toLocaleString("en-US");
+/** A sensible step for an amount of this size: ones to twenty, then fives, tens, fifties, hundreds. */
+const stepFor = (n: number, step: number) => (step < 1 ? step : n < 20 ? 1 : n < 50 ? 5 : n < 200 ? 10 : n < 1000 ? 50 : 100);
 
-/** One thing that can be set, drawn by the kind of thing it is. */
-export function Lever({ change, c, onSet, fixed = false }: { change: string; c: C.Control; onSet: (v: unknown) => void; fixed?: boolean }) {
+/** An amount of your own, between the least and the most this game can have. */
+function OwnAmount({ v, other, x, onSet }: { v: number; other: { min: number; max: number; step: number }; x: string; onSet: (n: number) => void }) {
+  const [text, setText] = useState<string | null>(null);
+  const hold = (n: number) => Math.min(other.max, Math.max(other.min, Math.round(n / other.step) * other.step));
+  const by = stepFor(v, other.step);
+  const up = hold(v < other.min ? other.min : Math.floor(v / by) * by + by);
+  const down = hold(Math.ceil(v / by) * by - by);
+  return (
+    <div className="board-in mt-1.5 flex items-center justify-between gap-1.5 rounded-[3px] bg-foreground/[.06] p-1.5">
+      <Step dir={-1} off={v <= other.min} what={x} onClick={() => onSet(down)} />
+      <span className="flex min-w-0 flex-1 flex-col items-center">
+        <input
+          inputMode={other.step < 1 ? "decimal" : "numeric"}
+          aria-label={x}
+          value={text ?? said(v)}
+          onFocus={(e) => (setText(String(v)), e.target.select())}
+          onChange={(e) => setText(e.target.value.replace(/[^\d.]/g, "").slice(0, 6))}
+          onBlur={() => (text && Number.isFinite(Number(text)) && onSet(hold(Number(text))), setText(null))}
+          onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+          className="type-num w-full min-w-0 bg-transparent text-center leading-none outline-none"
+          style={{ fontSize: 30 }}
+        />
+        {text !== null && <small className="text-badge font-semibold text-muted-foreground">{`${said(other.min)} to ${said(other.max)}`}</small>}
+      </span>
+      <Step dir={1} off={v >= other.max} what={x} onClick={() => onSet(up)} />
+    </div>
+  );
+}
+
+/** One thing that can be set, drawn by the kind of thing it is, and offered only at what this game can really have (reachOf). Null where there's nothing to choose. */
+export function Lever({ s, pg, change, c, onSet, fixed = false, moved = false }: { s: Spec; pg: PageFacts; change: string; c: C.Control; onSet: (v: unknown) => void; fixed?: boolean; moved?: boolean }) {
+  const [own, setOwn] = useState(false);
   const key = `${change}.${c.id}`;
   const name = sayOf(change, c);
   const v = c.value ?? c.def;
-  if (c.kind === "stepper") {
-    const [lo, hi] = [Math.max(c.range?.[0] ?? 0, c.limit?.min ?? -Infinity), Math.min(c.range?.[1] ?? 99, c.limit?.max ?? Infinity)];
-    const n = Number(v);
-    const hearts = /lives$/.test(c.id);
+  const reach = useMemo(() => (fixed ? null : C.reachOf(s, change, c.id, pg)), [s, change, c.id, pg, fixed]);
+  if (fixed) {
+    const o = (c.options ?? []).find(([x]) => x === v);
+    const words = o ? optionOf(change, c.id, v, o[1]) : c.kind === "switch" ? (v ? "On" : "Off") : v == null ? "" : String(v);
+    if (!words) return null;
     return (
       <Frame>
-        <Label fixed={fixed}>{name}</Label>
-        {hearts && <span className="flex gap-0.5">{Array.from({ length: hi }, (_, i) => <Heart key={i} size={20} on={i < n} />)}</span>}
-        {fixed ? <Num size={30}>{n}</Num> : (
-          <span className="flex items-center gap-1">
-            <Step dir={-1} off={n <= lo} onClick={() => onSet(n - 1)} />
-            <Num size={34} className="w-[46px] text-center">{n}</Num>
-            <Step dir={1} off={n >= hi} onClick={() => onSet(n + 1)} />
-          </span>
-        )}
+        <Label fixed>{name}</Label>
+        {/^[\d.,×$½]+$/.test(words) ? <Num size={28}>{words}</Num> : <b className="flex-none text-row font-bold">{words}</b>}
       </Frame>
     );
   }
-  if (c.kind === "switch")
+  const presets = AMOUNTS[key];
+  if (c.kind === "stepper" && !presets) {
+    const n = Number(v);
+    const { min = n, max = n, say = null } = reach ?? {};
+    if (min >= max) return null;
+    const hearts = /lives$/.test(c.id);
     return (
-      <Frame>
-        <Label fixed={fixed}>{name}</Label>
-        <Toggle on={!!v} onClick={() => onSet(!v)} />
+      <Frame moved={moved}>
+        <Label say={n >= max ? say : null}>{name}</Label>
+        {hearts && <span className="flex flex-none gap-0.5 max-[359px]:hidden">{Array.from({ length: max }, (_, i) => <Heart key={i} size={20} on={i < n} />)}</span>}
+        <span className="flex flex-none items-center gap-1">
+          <Step dir={-1} off={n <= min} what={name} onClick={() => onSet(n - 1)} />
+          <Num key={n} size={34} className="board-in w-[46px] text-center">{n}</Num>
+          <Step dir={1} off={n >= max} what={name} onClick={() => onSet(n + 1)} />
+        </span>
+      </Frame>
+    );
+  }
+  if (c.kind === "switch" || (c.options?.length === 2 && c.options.every(([o]) => typeof o === "boolean")))
+    return (
+      <Frame moved={moved}>
+        <Label>{name}</Label>
+        <Toggle on={!!v} name={name} onClick={() => onSet(!v)} />
       </Frame>
     );
   if (c.kind === "text")
     return (
-      <Frame>
-        <Label fixed={fixed}>{name}</Label>
-        <span className="text-row font-semibold text-muted-foreground">{String(v ?? "")}</span>
+      <Frame moved={moved}>
+        <Label>{name}</Label>
+        <span className="max-w-[55%] truncate text-row font-semibold text-muted-foreground">{String(v ?? "")}</span>
       </Frame>
     );
-  const options = (c.options ?? []) as [unknown, string][];
-  if (fixed) {
-    const o = options.find(([x]) => x === v);
-    return (
-      <Frame>
-        <Label fixed>{name || titleOf("out")}</Label>
-        <b className="text-row font-bold">{o ? optionOf(change, c.id, v, o[1]) : String(v ?? "")}</b>
-      </Frame>
-    );
+  // An amount: the numbers, and one of your own. A choice: each way drawn, where it can be.
+  let options = (reach?.options ?? []) as [unknown, string][];
+  let other = reach?.other ?? null;
+  if (presets && reach?.min != null && reach.max != null) {
+    options = presets.filter((n) => n >= reach.min! && n <= reach.max!).map((n) => [n, String(n)]);
+    other = { min: reach.min, max: reach.max, step: 1 };
   }
-  if (options.length === 2 && options.every(([o]) => typeof o === "boolean"))
-    return (
-      <Frame>
-        <Label fixed={fixed}>{name}</Label>
-        <Toggle on={!!v} onClick={() => onSet(!v)} />
-      </Frame>
-    );
-  // An amount: the numbers. A choice: each way drawn, where it can be.
-  const amounts = c.kind === "chips" || options.every(([o]) => typeof o === "number");
-  const shown = options.filter(([o]) => key !== "pool.where" || o === "stillIn" || o === "props");
-  if (!shown.length) return null;
+  const amounts = !!presets || c.kind === "chips";
+  const listed = options.some(([o]) => o === v);
+  if (options.length + (other ? 1 : 0) < 2) return null;
+  const mine = other && typeof v === "number" && (own || !listed);
+  const cells = options.length + (other ? 1 : 0);
   return (
-    <Frame tall>
+    <Frame tall moved={moved}>
       {name && <Label>{name}</Label>}
-      <div className={`${name ? "mt-2.5" : "mt-0.5"} grid gap-1.5`} style={{ gridTemplateColumns: `repeat(${shown.length > 4 ? 3 : shown.length}, minmax(0, 1fr))` }}>
-        {shown.map(([o, own]) => {
-          const on = o === v;
+      <div className={`${name ? "mt-2.5" : "mt-0.5"} grid gap-1.5`} style={{ gridTemplateColumns: `repeat(${cells > 5 ? 3 : cells}, minmax(0, 1fr))` }}>
+        {options.map(([o, long]) => {
+          const on = o === v && !mine;
           const art = DRAWN[`${key}.${String(o)}`]?.();
-          const said = optionOf(change, c.id, o, own);
+          const words = optionOf(change, c.id, o, typeof o === "number" && amounts ? long.replace(/^(\d+)$/, (n) => said(Number(n))) : long);
           return (
-            <button key={String(o)} type="button" aria-pressed={on} onClick={() => onSet(o)} className={`nd-press flex min-w-0 flex-col items-center justify-center rounded-[3px] px-1 text-center ${art ? "min-h-[86px] gap-1.5 py-2" : "min-h-[52px] py-1.5"} ${on ? LIT : "bg-foreground/[.06]"}`}>
+            <button key={String(o)} type="button" aria-pressed={on} onClick={() => (setOwn(false), onSet(o))} className={`nd-press flex min-w-0 flex-col items-center justify-center rounded-[3px] px-1 text-center ${art ? "min-h-[86px] gap-1.5 py-2" : "min-h-[52px] py-1.5"} ${on ? LIT : "bg-foreground/[.06]"}`}>
               {art}
-              {amounts && /^[×x$+\d.,½]+$/.test(said) ? <Num size={26}>{said}</Num> : <b className="text-balance text-body-small font-bold leading-tight">{said}</b>}
+              {amounts && /^[×x$+\d.,½]+$/.test(words) ? <Num size={cells > 4 ? 22 : 26}>{words}</Num> : <b className="text-balance text-body-small font-bold leading-tight">{words}</b>}
             </button>
           );
         })}
+        {other && (
+          <button type="button" aria-pressed={!!mine} aria-label={`${name}: your own`} onClick={() => setOwn(true)} className={`nd-press grid min-h-[52px] min-w-0 place-items-center rounded-[3px] ${mine ? LIT : "bg-foreground/[.06]"}`}>
+            <Pencil className="size-5" aria-hidden />
+          </button>
+        )}
       </div>
+      {mine && other && <OwnAmount v={v as number} other={other} x={name} onSet={onSet} />}
     </Frame>
   );
 }
-export const Toggle = ({ on, onClick }: { on: boolean; onClick?: () => void }) => (
-  <button type="button" role="switch" aria-checked={on} onClick={onClick} className={`flex h-[30px] w-[52px] flex-none items-center rounded-full p-[3px] transition-colors ${on ? "justify-end bg-good" : "bg-foreground/25"}`}>
+export const Toggle = ({ on, onClick, name }: { on: boolean; onClick?: () => void; name?: string }) => (
+  <button type="button" role="switch" aria-checked={on} aria-label={name} onClick={onClick} className={`flex h-[30px] w-[52px] flex-none items-center rounded-full p-[3px] transition-colors ${on ? "justify-end bg-good" : "bg-foreground/25"}`}>
     <span className="grid size-6 place-items-center rounded-full bg-white text-good-foreground">{on && <Check className="size-3.5" strokeWidth={3.5} />}</span>
   </button>
 );
 
 /** Which of the catalogue's changes a part of the block opens, in the order they're wanted. */
 const OPENS: Record<string, { title: string; changes: string[]; row?: string }> = {
-  team: { title: "Your team", changes: ["size", "spread", "slots", "keepers", "pool"] },
-  pick: { title: "Your pick", changes: ["pickmeans", "repeat", "second", "pool"] },
+  team: { title: "Your team", changes: ["size", "spread", "slots", "keepers"] },
+  pick: { title: "Your pick", changes: ["pickmeans", "repeat", "second"] },
   asks: { title: "The questions", changes: ["card", "host", "majority", "beatbot", "early", "bank", "stake", "parlay", "pot", "ticket"] },
   win: { title: "How you win", changes: [], row: "compete" },
   out: { title: "Somebody’s out", changes: ["replacements", "waivers"] },
@@ -194,22 +246,37 @@ export const titleOf = (id: string) => OPENS[id]?.title ?? ({ due: "When it’s 
 export function leversOf(id: string, s: Spec, pg: PageFacts): { change: string; c: C.Control }[] {
   const o = OPENS[id];
   if (!o) return [];
-  const states = C.ROWS.flatMap((r) => C.changeStates(s, r.id, pg));
-  const seen = new Set<string>();
+  const mine: Record<string, (ch: string, c: string) => boolean> = {
+    own: (_, c) => c === "own",
+    way: (_, c) => c !== "own",
+    cap: (ch, c) => (ch === "draft" ? s.get.order === "auction" && (c === "budget" || c === "short") : ch !== "cap" || s.get.order !== "auction"),
+    buyback: (_, c) => c === "buyback" || c === "cost",
+    lives: (_, c) => c !== "buyback" && c !== "cost",
+  };
+  // A sport's lineup is its places: how many play is theirs to say, not a number of its own.
+  const placed = !!s.count?.slots;
   return o.changes.flatMap((ch) => {
-    const st = states.find((x) => x.id === ch);
-    if (!st?.on && !(ch === "size" || ch === "draft" || ch === "what")) return [];
-    if (ch === "waivers" && !pg.sport) return [];
-    return (st?.controls ?? []).filter((c) => (id === "own" ? c.id === "own" : id === "way" ? c.id !== "own" : id === "cap" ? c.id !== "own" && c.id !== "order" && (ch !== "draft" || s.get.order === "auction") && (ch !== "cap" || s.get.order !== "auction") : id === "buyback" ? /buyback|cost/.test(c.id) : id === "lives" ? !/buyback|cost/.test(c.id) : true) && c.kind !== ("moments" as string) && !seen.has(`${ch}.${c.id}`) && seen.add(`${ch}.${c.id}`)).map((c) => ({ change: ch, c }));
+    const c = C.changeById(ch);
+    const on = !!(c as unknown as { on?: (s: Spec, pg: PageFacts) => boolean })?.on?.(s, pg);
+    if (!on || (ch === "waivers" && !pg.sport)) return [];
+    return C.controlsFor(s, ch, pg)
+      .filter((k) => (k.kind as string) !== "moments" && (k.kind as string) !== "stats" && (k.kind as string) !== "checklist" && (mine[id]?.(ch, k.id) ?? true) && !(placed && ch === "size" && k.id !== "each"))
+      .map((k) => ({ change: ch, c: k }));
   });
 }
 
-export function Levers({ id, s, pg, se, art, fixed, onSet, onChange, onSpec }: { id: string; s: Spec; pg: PageFacts; se: Season; art: ReactNode; fixed: (key: string) => boolean; onSet: (change: string, control: string, v: unknown) => void; onChange: (change: string) => void; onSpec: (f: (s: Spec) => Spec) => void }) {
+export function Levers({ id, s, pg, se, art, fixed, onSet, onChange, onSpec, sub = null }: { sub?: ReactNode; id: string; s: Spec; pg: PageFacts; se: Season; art: ReactNode; fixed: (key: string) => boolean; onSet: (change: string, control: string, v: unknown) => void; onChange: (change: string) => void; onSpec: (f: (s: Spec) => Spec) => void }) {
   const list = id === "out" && !pg.sport ? [] : leversOf(id, s, pg);
   const open = list.filter((x) => !fixed(`${x.change}.${x.c.id}`));
   const shut = list.filter((x) => fixed(`${x.change}.${x.c.id}`));
+  // What a tap on one moved on another: it's lit for a moment, so nothing changes unseen.
+  const tapped = useRef<string | null>(null);
+  const before = useRef<Record<string, unknown>>({});
+  const now = Object.fromEntries(list.map((x) => [`${x.change}.${x.c.id}`, x.c.value]));
+  const moved = new Set(Object.keys(now).filter((k) => k in before.current && before.current[k] !== now[k] && k !== tapped.current));
+  before.current = now;
   return (
-    <Over title={titleOf(id)} h="auto" done>
+    <Over title={id === "asks" && s.score?.bank ? "The chips" : titleOf(id)} h="auto" done sub={sub}>
       <div className="max-h-[70dvh]">
         {["team", "pick", "asks", "season", "stages"].includes(id) && <div className="mb-2 overflow-hidden rounded-[4px] bg-background/45">{art}</div>}
         {id === "win" && <Ways s={s} pg={pg} onChange={onChange} onSet={onSet} />}
@@ -234,8 +301,8 @@ export function Levers({ id, s, pg, se, art, fixed, onSet, onChange, onSpec }: {
             ))}
           </div>
         )}
-        {open.length > 0 && <div className="overflow-hidden rounded-[4px] bg-card">{open.map((x) => <Lever key={`${x.change}.${x.c.id}`} change={x.change} c={x.c} onSet={(v) => onSet(x.change, x.c.id, v)} />)}</div>}
-        {shut.length > 0 && <div className="mt-2 overflow-hidden rounded-[4px] bg-background/45"><b className="type-label block px-3.5 pt-3 text-muted-foreground">Already set</b>{shut.map((x) => <Lever key={`${x.change}.${x.c.id}`} change={x.change} c={x.c} fixed onSet={() => {}} />)}</div>}
+        {open.length > 0 && <div className="overflow-hidden rounded-[4px] bg-card">{open.map((x) => <Lever key={`${x.change}.${x.c.id}`} s={s} pg={pg} change={x.change} c={x.c} moved={moved.has(`${x.change}.${x.c.id}`)} onSet={(v) => ((tapped.current = `${x.change}.${x.c.id}`), onSet(x.change, x.c.id, v))} />)}</div>}
+        {shut.length > 0 && <div className="mt-2 overflow-hidden rounded-[4px] bg-background/45"><b className="type-label block px-3.5 pt-3 text-muted-foreground">Already set</b>{shut.map((x) => <Lever key={`${x.change}.${x.c.id}`} s={s} pg={pg} change={x.change} c={x.c} fixed onSet={() => {}} />)}</div>}
       </div>
     </Over>
   );
@@ -265,7 +332,7 @@ function Outs({ s, pg, onSpec, onSet }: { s: Spec; pg: PageFacts; onSpec: (f: (s
           </button>
         ))}
       </div>
-      {own && <div className="mt-2 overflow-hidden rounded-[4px] bg-card"><Lever change="replacements" c={own} onSet={(v) => onSet("replacements", "own", v)} /></div>}
+      {own && <div className="mt-2 overflow-hidden rounded-[4px] bg-card"><Lever s={s} pg={pg} change="replacements" c={own} onSet={(v) => onSet("replacements", "own", v)} /></div>}
     </>
   );
 }
@@ -277,17 +344,18 @@ function Ways({ s, pg, onChange, onSet }: { s: Spec; pg: PageFacts; onChange: (c
   return (
     <Fragment>
       <div className="grid grid-cols-2 gap-1.5">
-        {ways.map((c) => {
+        {ways.map((c, i) => {
+          const wide = ways.length % 2 === 1 && i === ways.length - 1;
           const w = winOf(c.on ? s : C.applyChange(s, c.id, pg));
           return (
-            <button key={c.id} type="button" aria-pressed={c.on} onClick={() => onChange(c.id)} className={`nd-press flex min-w-0 flex-col items-center gap-2 rounded-[4px] px-2 pb-2.5 pt-3 ${c.on ? LIT : "bg-foreground/[.06]"}`}>
-              <span className="flex h-[52px] w-full items-center justify-center">{w.art}</span>
-              <b className="text-center text-body-small font-bold leading-tight">{w.name}</b>
+            <button key={c.id} type="button" aria-pressed={c.on} onClick={() => onChange(c.id)} className={`nd-press flex min-w-0 items-center rounded-[4px] ${wide ? "col-span-2 justify-center gap-4 px-6 py-2.5" : "flex-col gap-2 px-2 pb-2.5 pt-3"} ${c.on ? LIT : "bg-foreground/[.06]"}`}>
+              <span className="flex h-[52px] w-full items-center justify-center max-[359px]:[zoom:.8]">{w.art}</span>
+              <b className={`text-center font-bold leading-tight ${wide ? "whitespace-nowrap text-row" : "text-body-small"}`}>{w.name}</b>
             </button>
           );
         })}
       </div>
-      {on && on.controls.length > 0 && <div className="mt-2 overflow-hidden rounded-[4px] bg-card">{on.controls.filter((c) => !c.more).map((c) => <Lever key={c.id} change={on.id} c={c} onSet={(v) => onSet(on.id, c.id, v)} />)}</div>}
+      {on && on.controls.length > 0 && <div className="mt-2 overflow-hidden rounded-[4px] bg-card">{on.controls.map((c) => <Lever key={c.id} s={s} pg={pg} change={on.id} c={c} onSet={(v) => onSet(on.id, c.id, v)} />)}</div>}
     </Fragment>
   );
 }
