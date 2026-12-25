@@ -30,7 +30,7 @@ test("which sources cover a show, and the page ChatGPT reads first", () => {
   const au = Sources.SOURCES.map((x) => Sources.covers(x, { name: "Australian Survivor" }));
   assert.equal(SurvivoR.vsOf(au[0], 14), "AU12");
   assert.equal(SurvivoR.vsOf({ version: "US" }, 9), "US09");
-  assert.deepEqual([au[1].title(14), au[2].title(3), au[2].title(2)], ["Australian Survivor: Redemption", "Australian Survivor (2016)", null]);
+  assert.deepEqual([au[1].title(14), au[2].title(3), au[2].title(2)], ["Australian Survivor: Redemption", "Australian Survivor (2016)", "Celebrity Survivor Australia"]);
   assert.deepEqual(Sources.sourcesFor({ name: "Below Deck" }), []);
   assert.deepEqual(Sources.pagesFor({ name: "Survivor" }, { season: 51, episode: 10 }).map((p) => p.url), ["https://en.wikipedia.org/wiki/Survivor_51", "https://www.truedorktimes.com/s51/boxscores/e10.htm"]);
   // a feed's files can depend on the season, which goes by its name before 41
@@ -190,6 +190,7 @@ test("at Tribal, by each thing the data says of somebody who cast no vote", () =
   for (const [e, o] of [["Exiled", "Removed from tribal"], ["Safety without power", "No vote"], ["Kidnapped", "Removed from tribal"], ["Won immunity challenge", "Removed from tribal"]]) assert.equal(at(e, o), false, e);
   assert.equal(at("Player quit", "No vote"), undefined);
   assert.equal(SurvivoR.atTribal([], 0), false);
+  assert.equal(SurvivoR.atTribal(row("Sick day", "Exempt"), 0), false, "ill that night, and away from it");
   assert.equal(SurvivoR.atTribal(row("Exiled", "Removed from tribal"), 2), true, "a vote received is being there");
 });
 

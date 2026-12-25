@@ -48,10 +48,12 @@ export interface Moment {
   off?: true;
   /** A per-amount moment's unit (customMoment: the amount research answers is divided by it before it scores). */
   per?: number;
+  /** A finishing place, everybody's: its number is where they came, so it's never added up like a count. */
+  place?: true;
 }
 
 export const WAY_POINTS: Record<string, number>;
-export function momentsFor(blocks: RulebookBlocks, opts?: { includeOff?: boolean }): Moment[];
+export function momentsFor(blocks: RulebookBlocks, opts?: { includeOff?: boolean; /** With where everybody came in a full order: a result, never one to score or offer. */ places?: boolean }): Moment[];
 export function questionFor(
   moment: { label: string; question?: string; counted?: "yesNo" | "eachTime" | "perUnit"; where?: string | null },
   blocks: RulebookBlocks

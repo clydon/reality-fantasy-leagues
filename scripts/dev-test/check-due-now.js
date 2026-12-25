@@ -56,23 +56,28 @@ async function twist(pool) {
   await p.waitForTimeout(1500);
   await shot("twist-1-tonight");
   await p.goto(`${BASE}/show/${W.seasonId}/games`, { waitUntil: "load" });
-  const row = p.locator('[data-card-move-row="twist"]').first();
-  await row.waitFor({ timeout: 30000 }).catch(() => {});
-  ok((await row.count()) === 1, `the Games tab's card has it: ${(await row.innerText().catch(() => "")).replace(/\s+/g, " ")}`);
-  await row.scrollIntoViewIfNeeded().catch(() => {});
-  await p.waitForTimeout(600);
-  await shot("twist-2-card");
-  await row.locator("[data-card-move]").click();
-  const sheet = p.locator("[data-twist-sheet]");
-  await sheet.waitFor({ timeout: 20000 }).catch(() => {});
-  ok((await sheet.count()) === 1, "it opens in a sheet over the tab");
-  await p.waitForTimeout(700);
-  await shot("twist-3-sheet");
-  await sheet.locator("[data-twist-option]").first().click();
+  // What's due is over the tab, whatever kind of move it is: where it isn't the first, the plate says what comes after it.
+  const plate = p.locator("[data-strip]").first();
+  await plate.waitFor({ timeout: 30000 }).catch(() => {});
+  ok(/twist/i.test(await plate.innerText().catch(() => "")), `the Games tab's plate has it: ${(await plate.innerText().catch(() => "")).replace(/\s+/g, " ")}`);
+  await shot("twist-2-plate");
+  for (let i = 0; i < 6 && !(await p.locator("[data-twist-option]").count()); i++) {
+    await require("./show-tab").due(p).click({ timeout: 8000 }).catch(() => {});
+    await p.waitForTimeout(1500);
+    if (await p.locator("[data-twist-option]").count()) break;
+    // (Another move first in the run: past it.)
+    await p.keyboard.press("Escape");
+    await p.goto(`${BASE}/show/${W.seasonId}/game/${id}`, { waitUntil: "load" });
+    await p.locator("[data-game-move=twist], [data-twist-option]").first().waitFor({ timeout: 20000 }).catch(() => {});
+  }
+  const chooser = p.locator("[data-twist-option]").first();
+  ok((await chooser.count()) === 1, "and it opens to be chosen");
+  await shot("twist-3-open");
+  await chooser.click();
   await shot("twist-4-picked");
-  await sheet.locator("[data-twist-save]").click();
-  await sheet.waitFor({ state: "detached", timeout: 20000 }).catch(() => {});
-  ok((await sheet.count()) === 0, "chosen, the sheet goes");
+  await p.locator("[data-twist-save]").first().click();
+  await p.locator('[data-twist-state="chosen"], [data-twist-later="mine"]').first().waitFor({ timeout: 20000 }).catch(() => {});
+  await p.waitForTimeout(800);
   await p.waitForTimeout(1500);
   await shot("twist-5-after");
   ok((await row.count()) === 0, "and the card asks no more");

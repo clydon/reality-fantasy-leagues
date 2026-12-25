@@ -40,7 +40,7 @@ The import can give a season it makes its own rules since this branch (`season.r
 
 ### Held: somebody voted out came back into the game
 
-**Six seasons: 7, 22, 23, 27, 38 and 40** (found by program: somebody out of the game in one count of who's left and in it again later. Nobody else, in 51 seasons, but for people sent to Exile who were never out). The engine keeps one exit a person ([PLAN-returns.md](PLAN-returns.md)).
+**Six seasons: 7, 22, 23, 27, 38 and 40** (found by program, council by council, `stintsOf`: out by the vote or waiting somewhere, and in it again. Nobody else, in 51 seasons, but for people sent to Exile who were never out). The engine keeps one exit a person ([PLAN-returns.md](PLAN-returns.md)).
 With Love Island USA 8 and All Stars 11 that's eight finished seasons waiting for returns, which is the reason to build them. Their files are made all the same, and kept.
 
 ### The order
@@ -54,8 +54,12 @@ With Love Island USA 8 and All Stars 11 that's eight finished seasons waiting fo
 
 ## A2. Australian Survivor (the user, December 24: don't forget its seasons)
 
-The same step: `library.js survivor AU14 --called="Redemption"`, by the listings' number. The dataset has 12 seasons, 2016 to 2026, which the listings number 3 to 14 (theirs count 2002 and 2006, which it doesn't have: a reader, last). Seasons 8 and 14 have people coming back, and wait
-for `returns`. The show itself is made a game by australian-survivor-15, so that one goes up first. The dataset has rows for South Africa 1 to 9, the UK 1 to 3 and New Zealand 1 and 2 as well: not made.
+The same step: `library.js survivor AU14 --called="Redemption"`, by the listings' number. The dataset has 12 seasons, 2016 to 2026, which the listings number 3 to 14. The show itself is made a game by australian-survivor-15, so that one goes up first. The dataset has rows for
+South Africa 1 to 9, the UK 1 to 3 and New Zealand 1 and 2 as well: not made.
+
+- **1 (2002) is nobody's data and is made all the same:** `src/lib/game/sources/survivor-wiki-tables.js` reads Wikipedia's page into the dataset's own rows, and the Survivor Wiki is what it's held against. What neither page says (who sat out, who came second) is asked of the reader or left out of its rules.
+- **2 (2006), 6, 8 and 14 have people coming back,** and wait for `returns`. 2 reads the same way as 1, but the two who came back did it in a challenge its page draws as a column of the vote: read that as a way back before making it.
+- **Its pictures are TMDB's 10957, not the entry the listing links to** (299201, the 2002 one, with nothing in it). TMDB counts from 2016, so a file says its season's number there too (`season.tmdb`).
 
 ## B. The Challenge
 
@@ -71,8 +75,14 @@ Looked at on a copy with a dozen Survivor seasons in, at 390: Add a show, the se
 | | |
 | --- | --- |
 | A, the step | done: `scripts/survivor-season.js`, `library.js survivor <n>`; a season's own rules, the readers' question, every face |
-| A, the seasons | 41 to 50 whole. 39, 37, 36 whole. 35 to 1 without the returns: the program part, then a reader each |
-| A2, Australia | the program part of all 12; readers to come |
+| A, the seasons | 44 of 50 whole and passing: all but 7, 22, 23, 27, 38 and 40, which wait for `returns`. Eleven looked at on a phone, one played as a game |
+| A2, Australia | ten pass: 1, 3, 4, 5, 7, 9 to 13. 2, 6, 8 and 14 wait for `returns` |
 | B, the survey | done: [SURVEY-challenge.md](SURVEY-challenge.md) |
-| B, the seasons | the charts of 5 to 42, All Stars, USA and World Championship are read (`scripts/challenge-season.js`, `library.js challenge <n>`). 18 seasons have their own rules and results; readers for their write-ups are running |
-| C | read in the code, not yet looked at on a phone: Add a show's search shows eight seasons and no more, so typing "Survivor" can never reach the ninth |
+| B, the seasons | 21 whole and passing: 2 to 15, 18, 19, 20, 22, 23, 34, All Stars 5. The rest wait for `every-show` (shape) or `returns`. 1 is five people who win or lose every mission together: nothing to pick between, so it isn't made |
+| C | looked at on a phone: Add a show lists a row a season and eight at most. The idea, one row a show, is drawn over the real screen and with the user |
+
+## What bites
+
+- **Never make a season again in `~/.gys/library` while somebody's importing from it.** `LIBRARY_DIR=<a copy>` makes it beside, and `node tools/differ.js <a> <b> <season…>` says what moved.
+- **A no has to have been said.** A chart that marks three of a winning team of sixteen isn't saying the others lost (The Challenge, twelve seasons), and a page whose names can't be read isn't saying they did nothing. `library.js check` holds a file to that.
+- **The Survivor Wiki's and Wikipedia's vote tables put one to five label columns before the first vote,** and draw the jury's vote as one more column.

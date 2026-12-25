@@ -4,7 +4,7 @@
 // Situations (each its own viewer, so they can't disturb each other):
 //   survivor-watcher  zt_nd_casey follows the local copy of the REAL Survivor 51 through Ep 3, playing nothing there: Rob quit and
 //                     Patt was voted out (two Out plates), and Ep 3's real write-up, which ends in a "[Source: …](…)" link. Also Ep 3
-//                     on Episodes (What happened, at its foot, opened: the write-up there, its source line gone). Real castaways: frames stay in .ui-atlas.
+//                     on Episodes (What happened, under its title, read whole). Real castaways: frames stay in .ui-atlas.
 //   survivor-player   zt_nd_jordan on night-fixture's ZT Survivor 51 couch (three games), Ep 6 watched (Cristian out), with a
 //                     made-up write-up that matches the fixture's boot, at the longest a write-up runs (about 600 characters).
 //   story-show        zt_nd_alex on crew-fixture's ZT Yacht (a series standing in for Below Deck), through Ep 2, playing nothing:
@@ -203,7 +203,10 @@ async function episodes(state, { id, who, season, n }) {
   const { page: p, close } = await open({ user: NF.username(who), pass: NF.PASSWORD, width: W, height: H, motion: "off" });
   try {
     await p.goto(`${process.env.BASE || "http://localhost:3000"}/show/${season}/episodes?page=ep${n}`, { waitUntil: "domcontentloaded" });
-    await p.locator(`[data-record="${n}"] [data-foot-story]`).first().click({ timeout: 90000 });
+    await p.locator(`[data-record="${n}"] [data-what-happened]`).first().waitFor({ timeout: 90000 });
+    // (A short one is all there: it has nothing to open.)
+    const more = p.locator(`[data-record="${n}"] [data-foot-story]`).first();
+    if (await more.count()) await more.click();
     await p.locator("[data-episode-story]").first().waitFor({ timeout: 15000 });
     await p.waitForTimeout(1500);
     await shoot(p, `${id}.episodes`);

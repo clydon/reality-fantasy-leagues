@@ -160,7 +160,7 @@ async function browserHalf(pool, fx, bot) {
   const describe = async () => {
     await page.goto(`${BASE}/show/${fx.seasonId}/games`);
     await page.addStyleTag({ content: "nextjs-portal{display:none!important}" }).catch(() => {});
-    await page.locator("[data-start-row], [data-play-start]").first().click({ timeout: 60000 });
+    await require("./show-tab").start(page);
     await page.locator("[data-gallery=gallery]").waitFor({ timeout: 60000 });
     await page.waitForTimeout(500);
     await tap("[data-gallery-describe]");

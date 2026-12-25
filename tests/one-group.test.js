@@ -45,7 +45,7 @@ test("someone behind the merge isn't told of it", () => {
 });
 
 test("not confirmed on the desk: it starts at the first episode the results say came after it", () => {
-  assert.deepEqual(groupsOverIn(facts(8), groupsOverOf(survivor, {})), { name: "Merged", from: 7 });
+  assert.deepEqual(groupsOverIn(facts(8), groupsOverOf(survivor, {})), { name: "Merged", from: 7, phase: "Merged" });
   assert.equal(groupsOverIn(facts(1), groupsOverOf(survivor, {})), null);
 });
 

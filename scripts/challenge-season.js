@@ -67,6 +67,9 @@ async function faces(fanWiki, cast) {
 async function played(f, key, ps, read, make, sources) {
   const nights = Season.nightsOf(ps, f.season.episodes);
   const cast = f.cast.answer.castaways;
+  // The men against the women: the pages say who's which, and never that it's a team.
+  if (Rules.SEASONS[key]?.byGender) for (const c of read.cast) c.side = c.side || ({ Man: "Men", Woman: "Women" }[cast.find((x) => x.name === Season.fullOf(c.name))?.properties.gender] ?? null);
+  for (const c of cast) if (!c.startingGroup) c.startingGroup = read.cast.find((x) => Season.fullOf(x.name) === c.name)?.side || "";
   const full = new Map(read.cast.map((c) => [Season.fullOf(c.name), c.name]));
   // A pair is a group of two by its own name, as a team is by its.
   for (const c of cast) if (!c.startingGroup && read.pairOf.has(full.get(c.name))) c.startingGroup = read.pairOf.get(full.get(c.name));
@@ -79,17 +82,22 @@ async function played(f, key, ps, read, make, sources) {
   else f.rules = { answer: blocks, sources };
   f.episodes = f.episodes.filter((e) => e.recap && !off.has(e.n)).map((e) => ({ ...e, readers: [] }));
   // By the names the file uses: nobody's is in quotes there.
-  const mine = { ...read, facts: read.facts.map((x) => ({ ...x, name: Season.fullOf(x.name) })) };
+  const named = (x) => ({ ...x, name: Season.fullOf(x.name) });
+  const mine = { ...read, cast: read.cast.map(named), facts: read.facts.map(named), days: (read.days ?? Season.daysOf(ps, read.cast)).map((d) => ({ ...d, people: d.people.map(Season.fullOf), ...(d.mvp ? { mvp: Season.fullOf(d.mvp) } : {}) })) };
   const answers = await make.readAnswers(
     f,
     (n, asked) => {
       const e = f.season.episodes.find((x) => x.number === n);
       const got = Rules.answersFor(key, mine, nights, n, asked, blocks);
+      // Somebody who came in partway is in it from the episode they arrive in, and named there as new (server/library/make.ts asks it so).
+      const comes = new Map(mine.cast.filter((c) => c.since).map((c) => [c.name, nights.to.get(c.since) ?? c.since]));
+      for (const [who, from] of comes) if (n < from) for (const x of [got.people, got.unsure]) delete x[who];
+      const fresh = mine.cast.filter((c) => comes.get(c.name) === n);
       const one = {
         episode: n,
         title: e ? e.name : null,
         airDate: e ? e.airdate : null,
-        top: { summary: got.covered ? "Read by program from the sources named here." : "Nothing of the game is on either page for this one." },
+        top: { summary: got.covered ? "Read by program from the sources named here." : "Nothing of the game is on either page for this one.", ...(fresh.length ? { formatState: { playedAs: "teams", phase: null, groups: null, alone: [], newcomers: fresh.map((c) => ({ name: c.name, replaces: c.replaces ? Season.fullOf(c.replaces) : null, group: c.side })), wentHomeAs: "nobody", changes: [] } } : {}) },
         people: Object.fromEntries(Object.entries(got.people).map(([k, v]) => [k, { ...v, sources, confidence: "high" }])),
         unsure: got.unsure,
         sources,
@@ -100,6 +108,25 @@ async function played(f, key, ps, read, make, sources) {
   );
   inOrder(answers.file, Season.outOrder(read));
   return { read: answers, nights };
+}
+
+const andList = (xs) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+/**
+ * An episode nobody recapped, in a line or two from its own results: who won the elimination and who went, and nothing that isn't in them. A special with
+ * nothing of the game in it says so. Null where there's nothing to say.
+ */
+function plainWriteUp(f, n, kind) {
+  if (kind === "recap") return { headline: null, summary: "A special, with nothing of the game in it." };
+  const e = f.episodes.find((x) => x.n === n);
+  const people = e?.readers?.[0]?.answer.castaways ?? [];
+  const called = (c) => f.cast.answer.castaways.find((x) => x.name === c.name)?.goesBy || c.name.split(" ")[0];
+  const went = people.filter((c) => c.leftTheGame === "yes").map(called);
+  const beat = people.filter((c) => c.eliminationWon === "yes").map(called);
+  if (!people.length || went.length > 6) return null;
+  const place = (f.season.rules?.blocks ?? f.rules?.answer)?.segments.find((x) => x.id === "elimination")?.name;
+  const lines = [beat.length && place ? `${andList(beat)} won ${place} and stayed.` : "", went.length ? `${andList(went)} went home.` : "Nobody went home."].filter(Boolean);
+  const headline = went.length ? `${andList(went)} went home` : "Nobody went home";
+  return { headline: headline.length <= 45 ? headline : null, summary: lines.join(" ") };
 }
 
 /** What a season's one reader is asked: a write-up of each episode, by the app's own question for those. */
@@ -125,7 +152,7 @@ function writeUpsQuestion(file, recaps) {
 
 async function build(file, key, { make, photo }) {
   const ps = await pages(key);
-  const read = Season.factsOf(ps);
+  const read = Rules.SEASONS[key]?.missions ? Season.missionsOf(ps) : Season.factsOf(ps);
   if (!read.facts.length) throw new Error(`No chart on either page for ${key}: it wants a reader (docs/SURVEY-challenge.md)`);
   // Everybody's been on the men's list or the women's of some season's page.
   const all = [];
@@ -155,4 +182,4 @@ async function build(file, key, { make, photo }) {
   };
 }
 
-module.exports = { build, writeUpsQuestion, pages, listed, DIR };
+module.exports = { build, plainWriteUp, writeUpsQuestion, pages, listed, DIR };

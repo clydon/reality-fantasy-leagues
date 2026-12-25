@@ -48,6 +48,12 @@ test("somebody who's left stops the night they left", () => {
   assert.equal(c.counts[0].nights[1].moments.at(-1).type, "left");
 });
 
+test("a promotion is in their story on the night it came, and not before", () => {
+  const told = (through, changes) => card({ through, did: { "Bo Lund": [[2, "won", 2, 1]] }, more: { "Bo Lund": { changes } } }, "Bo Lund").story.nights.map((n) => [n.n, n.words]);
+  assert.deepEqual(told(2, [[2, "job", "Lead deckhand", "Deckhand"]]), [[2, "Lead deckhand from here, was Deckhand, Won the challenge"], [1, "Nothing recorded"]]);
+  assert.deepEqual(told(1, undefined), [[1, "Nothing recorded"]]);
+});
+
 test("a secret role is told with how they left", () => {
   const told = card({ through: 3, out: { "Di Petrov": 2 }, more: { "Di Petrov": { role: "Traitor", how: "Banished at the Round Table" } } }, "Di Petrov");
   assert.equal(words(told.standing.word), "A Traitor, banished Episode 2");
@@ -79,6 +85,9 @@ test("what somebody holds for the week, from the rulebook, until somebody leaves
 test("a team of two is one card, both faces, called by both", () => {
   const c = card({ more: { "Ann Moss": { bio: { two: [{ name: "Ann", photo: "a.jpg" }, { name: "Al", photo: "b.jpg" }] } } } }, "Ann Moss");
   assert.deepEqual(c.photos, ["a.jpg", "b.jpg"]);
+  // Most come with the one picture of them both (The Amazing Race): that one, never an empty half.
+  const one = card({ more: { "Ann Moss": { photo: "both.jpg", bio: { two: [{ name: "Ann", photo: null }, { name: "Al", photo: "b.jpg" }] } } } }, "Ann Moss");
+  assert.deepEqual(one.photos, ["both.jpg"]);
   assert.equal(called("Erin & Javi"), "Erin & Javi");
   assert.equal(called("Erin Moss"), "Erin");
 });

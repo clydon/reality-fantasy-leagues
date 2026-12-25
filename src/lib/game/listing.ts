@@ -195,15 +195,24 @@ export interface SeasonChoice {
   called?: string | null;
 }
 
-/** Every season of a listed show, latest first, each with its name, status and when it aired; a number listed twice is kept once. */
-export function seasonChoices(seasons: TvSeason[], now = new Date()): SeasonChoice[] {
+/** A season's own name without its show's in front ("Survivor 51: The Open Era", "Survivor: Borneo"): beside "Season 51" the show is said already, and a
+ *  phone's picker cut it off before the part that tells one from another. Null where that was all of it. */
+function ownName(name: string | null | undefined, show: string | undefined): string | null {
+  const said = name?.trim() ?? "";
+  if (!show || !said.toLowerCase().startsWith(show.toLowerCase())) return said || null;
+  const rest = /^(?:\s*\d+)?\s*(?:[:–-]\s*(.+))?$/.exec(said.slice(show.length));
+  return rest ? (rest[1]?.trim() ?? null) : said;
+}
+
+/** Every season of a listed show (`show`: its name), latest first, each with its name, status and when it aired; a number listed twice is kept once. */
+export function seasonChoices(seasons: TvSeason[], now = new Date(), show?: string): SeasonChoice[] {
   const byNumber = new Map<number, SeasonChoice>();
   for (const s of [...seasons].sort((a, b) => a.number - b.number)) {
     if (!Number.isInteger(s.number) || byNumber.has(s.number)) continue;
     const status = seasonStatus(s, now);
     byNumber.set(s.number, {
       number: s.number,
-      name: s.name?.trim() || null,
+      name: ownName(s.name, show),
       status,
       premiere: s.premiereDate ?? null,
       episodeCount: s.episodeOrder && s.episodeOrder > 0 ? s.episodeOrder : null,

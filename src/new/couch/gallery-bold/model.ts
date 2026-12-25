@@ -115,7 +115,7 @@ export function inputOf(o: WizardOptions, home: Home | undefined, couchId: strin
     sport: !!o.sport,
     league: o.sport?.league ?? null,
     playoffs: o.sport?.playoffs ?? null,
-    nouns: nounsOf({ show: o.show }, (pack as { words?: { person?: string; people?: string; group?: string } }).words),
+    nouns: nounsOf((pack as { words?: { person?: string; people?: string; group?: string } }).words),
     names: (show ?? home?.couchShows?.find((s) => s.seasonId === o.seasonId))?.gameNames ?? null,
   };
 }
@@ -538,11 +538,11 @@ export function fitWords(text: string, fitted: { each: number; to: number | "sha
 
 // ---------- the show's own nouns ----------
 
-/** The season's nouns (the payload's words: a show with tribes is Survivor's kind), so a base written in Survivor's words reads in
- *  this show's: castaways, tribes and the show's own moments are Survivor's, and on another show its cast and groups say so. */
-export function nounsOf(o: { show: string }, words: { person?: string; people?: string; group?: string } | undefined) {
+/** The season's nouns, from the payload's words (its rulebook's), so a base written in Survivor's words reads in this show's: castaways in
+ *  tribes are Survivor's kind, whatever the show's called, and any other show's cast and groups say so. */
+export function nounsOf(words: { person?: string; people?: string; group?: string } | undefined) {
   const group = words?.group;
-  const survivor = /survivor/i.test(o.show) || group === "tribe";
+  const survivor = group === "tribe" || words?.person === "castaway";
   const person = survivor ? "castaway" : words?.person && words.person !== "person" ? words.person : "cast member";
   const people = survivor ? "castaways" : words?.people && words.people !== "people" ? words.people : "cast members";
   return { survivor, person, people, group: group || "group", groups: group ? `${group}s` : "groups" };

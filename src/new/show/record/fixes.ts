@@ -40,6 +40,8 @@ export function storedIn(mo: Moment, units: Unit[] = mo.units): FixChange[] {
   return units.flatMap((u) => u.people.flatMap((name) => mo.facts.filter((f) => f.name === name).map((f) => ({ id: f.id, name, type: mo.type, ...(u.group ? { as: u.name } : {}) }))));
 }
 
+/** Its name as the rulebook has it, whole: what one moment is of another is in the words a plain name may leave out. */
+const wholeOf = (sc: ScoreIt, type: string) => eventOf(sc, type).full;
 export const personFix = (mo: Moment, out: Unit[], to: Unit): Fix => ({ verb: "person", type: mo.type, label: mo.label, takes: storedIn(mo, out), puts: changes([to], mo.type), from: out, to: [to] });
 export const anotherFix = (mo: Moment, to: Unit): Fix => ({ verb: "another", type: mo.type, label: mo.label, takes: [], puts: changes([to], mo.type), from: mo.units, to: [to] });
 export const checkFix = (mo: Moment, units: Unit[] = mo.units): Fix => ({ verb: "check", type: mo.type, label: mo.label, takes: storedIn(mo, units), puts: [], from: units, to: [] });
@@ -72,7 +74,7 @@ export function momentFix(mo: Moment, units: Unit[], type: string, facts: Record
 function linkedTo(fix: Fix, mo: Moment, facts: RecordFact[], sc: ScoreIt): Fix["linked"] {
   if (mo.kind !== "event") return undefined;
   const names = new Set(fix.takes.map((t) => t.name));
-  const more = facts.filter((f) => f.ep === mo.ep && f.kind === "event" && names.has(f.name) && f.type !== mo.type && labelOf(sc, f.type).startsWith(`${mo.label} that `));
+  const more = facts.filter((f) => f.ep === mo.ep && f.kind === "event" && names.has(f.name) && f.type !== mo.type && wholeOf(sc, f.type).startsWith(`${wholeOf(sc, mo.type)} that `));
   if (!more.length) return undefined;
   return {
     names: [...new Set(more.map((f) => f.name))],

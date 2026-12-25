@@ -16,6 +16,7 @@ import { fillPeople, pool, HttpError } from "./db";
 import { EVERYTHING, seenThrough } from "./guard";
 import { lateMark } from "./late-join";
 import { markRevealed, paceRefusal, tellReveal } from "./reveal";
+import { revealNight, type RevealNight } from "./reveal-night";
 import { weekShown } from "./sport-pace";
 import { seasonGifs, type EpisodeGifLine } from "./episode-gifs";
 import { DEFAULT_RUNTIME_MIN, finalAtOf, seasonSchedules } from "./schedule";
@@ -511,6 +512,8 @@ export interface SeasonReveal {
   /** What happened in it, in a few sentences (Fill in what happened: season_episodes.summary, 0143), when it's been written up:
    *  the reveal's "In this episode" beat, so a show with nobody going home still has something to reveal. */
   summary: string | null;
+  /** What it tells of the show itself (reveal-night.ts); absent where that couldn't be read. */
+  night?: RevealNight | null;
 }
 
 /** One episode's write-up (season_episodes.summary), for the reveal: only ever read for someone who's seen it. */
@@ -605,6 +608,8 @@ export async function revealSeason(user: SessionUser, seasonId: string, couchId:
     tellReveal(user.id, tell, n);
   }
 
+  // What the show itself says of the night, read beside the games (at the new mark, as they are).
+  const told = nightTold(revealNight(user, seasonId, couchId, n));
   // The beats, from each game as it stands now (at the new mark): only games that have reached episode n.
   const { here } = await gamesHere(user, seasonId, couchId);
   const parts = (await Promise.all(here.filter((h) => h.mark === null || h.mark >= n).map(async (h: GameHere) => partOf(h, n, (await revealSheet(h, n)) ?? (await outsideSheet(user, seasonId, couchId, h, n)))))).filter((p) => !!p);
@@ -654,7 +659,8 @@ export async function revealSeason(user: SessionUser, seasonId: string, couchId:
     for (const e of evs) await remember(user.id, e.league as string, String(e.event_id)).catch(() => {});
   }
   const nextUp = latestIn(states) > n ? n + 1 : null;
-  const schedule = (await seasonSchedules([seasonId])).get(seasonId);
+  const [schedules, summary, night] = await Promise.all([seasonSchedules([seasonId]), recapOf(seasonId, n), told]);
+  const schedule = schedules.get(seasonId);
   const finalAt = finalAtOf(schedule)(n);
   const aired = schedule?.episodes.find((e) => e.number === n);
   return {
@@ -674,9 +680,17 @@ export async function revealSeason(user: SessionUser, seasonId: string, couchId:
     table,
     next: nextUp && stageAcross(states, nextUp) ? nextUp : null,
     soFar,
-    summary: await recapOf(seasonId, n),
+    summary,
+    night,
   };
 }
+
+/** A reveal plays without what it tells of the show itself, where that can't be read. */
+const nightTold = (night: Promise<RevealNight>) =>
+  night.catch((e) => {
+    console.error("[reveal] the show's own night:", e);
+    return null;
+  });
 
 /**
  * The reveal of a show you only watch (docs/PLAN-up-next.md; the user, 2026-11-02: "Shouldn't I have gotten that full screen
@@ -710,6 +724,7 @@ async function watchedReveal(user: SessionUser, seasonId: string, couchId: strin
     next: null,
     soFar: null,
     summary,
+    night: await nightTold(revealNight(user, seasonId, couchId, n, facts)),
   };
 }
 

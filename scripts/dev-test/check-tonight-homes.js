@@ -60,14 +60,14 @@ const HOMES = [
   ["new: the roster and Gone", "[data-a2-roster]", "tonight", "after:alex after:casey premiere:alex traitors:alex below-deck:alex"],
   ["new: the final order", "[data-final-order]", "tonight", "complete:alex"],
   ["new: Best on the night", "[data-a2-best]", "tonight", "after:alex"],
-  ["your games, a card each", "[data-game-card]", "games", "after:alex pre:alex complete:alex after:sam"],
-  ["your place", "[data-game-card] [data-card-open]", "games", "after:alex"],
-  ["your team, whole names", "[data-card-team]", "games", "after:alex pre:alex"],
-  ["your move on its card", "[data-card-move]", "games", "after:alex pre:alex"],
-  ["the night, one tap open", "[data-card-night]", "games", "after:alex after:casey"],
-  ["the couch's games, for a watcher", "[data-couch-games]", "games", "after:casey"],
-  ["Start a game", "[data-start-row]", "games", "after:alex"],
-  ["bingo, trivia, calls and polls", "[data-night-extras]", "games", "after:alex"],
+  ["how we're doing, a line a person", "[data-doing-row]", "games", "after:alex after:sam after:casey complete:alex"],
+  ["your place in each", "[data-doing-row][data-you] [data-doing-cell]", "games", "after:alex"],
+  ["everybody's people under each game", "[data-our-game] [data-our-line]", "games", "after:alex after:sam"],
+  ["what the last episode gave each", "[data-our-line]", "games", "after:alex"],
+  ["what's due, over it", "[data-strip]", "games", "after:alex pre:alex"],
+  ["a game to join, for a watcher", "[data-join-button], [data-ask-button]", "games", "after:casey"],
+  ["Start a game", "[data-start-a-game]", "games", "after:alex"],
+  ["bingo, trivia, calls and polls", "[data-extras]", "games", "after:alex"],
 ];
 
 (async () => {

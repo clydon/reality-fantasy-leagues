@@ -3,6 +3,7 @@
 import { RuleText } from "./rule-text";
 import { HowToPlayBody, VersusBody } from "./league-sheets";
 import { hasScoring, useScoringPage } from "./scoring-page";
+import { finishedWords } from "@/lib/game/finished";
 import { epName } from "@/lib/game/show-words";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
@@ -858,7 +859,7 @@ function TeamBlock({ g, r, go, show }: BlockProps) {
       {r.team.map((id) => {
         const c = faceIn(g, id);
         const paid = g.prices?.paid[id];
-        return <CastRow key={id} g={g} id={id} go={go} line={c?.knocked ? `Out${c.out ? ` · ${epName(show.words, c.out, "tag")}` : ""}` : c?.left ? `${c.place === 1 ? "Won" : "Finalist"}${c.out ? ` · ${epName(show.words, c.out, "tag")}` : ""}` : "Still in"} dim={!!c?.knocked} end={c?.points != null ? <PriceEnd points={c.points} paid={paid} /> : undefined} />;
+        return <CastRow key={id} g={g} id={id} go={go} line={c?.knocked ? `Out${c.out ? ` · ${epName(show.words, c.out, "tag")}` : ""}` : c?.left ? `${finishedWords(c)}${c.out ? ` · ${epName(show.words, c.out, "tag")}` : ""}` : "Still in"} dim={!!c?.knocked} end={c?.points != null ? <PriceEnd points={c.points} paid={paid} /> : undefined} />;
       })}
     </>
   );
@@ -993,7 +994,7 @@ function SeasonBlock({ g, r, go, words }: { g: GameView; r: TableRow; go: Drill;
         {r.team.map((id) => {
           const c = faceIn(g, id);
           const paid = prices?.paid[id];
-          return <CastRow key={id} g={g} id={id} go={go} line={c?.knocked ? `Out${c.out ? ` · ${epName(words, c.out, "long")}` : ""}${c.place ? ` · finished ${ordinal(c.place)}` : ""}` : c?.left ? `${c.place === 1 ? "Won" : `Finalist${c.place ? ` · finished ${ordinal(c.place)}` : ""}`}${c.out ? ` · ${epName(words, c.out, "long")}` : ""}` : "Still in"} dim={!!c?.knocked} end={<PriceEnd points={c?.points ?? 0} paid={paid} />} />;
+          return <CastRow key={id} g={g} id={id} go={go} line={c?.knocked ? `Out${c.out ? ` · ${epName(words, c.out, "long")}` : ""}${c.place ? ` · finished ${ordinal(c.place)}` : ""}` : c?.left ? `${finishedWords(c)}${c.place && !c.won ? ` · finished ${ordinal(c.place)}` : ""}${c.out ? ` · ${epName(words, c.out, "long")}` : ""}` : "Still in"} dim={!!c?.knocked} end={<PriceEnd points={c?.points ?? 0} paid={paid} />} />;
         })}
       </>
     );

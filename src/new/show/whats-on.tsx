@@ -10,14 +10,15 @@ import { joinable, JoinButton, JoinGameSheet } from "../couch/join-game";
 import { GAME_NAMES } from "@/lib/server/league-season";
 import { Block, moveButton } from "./parts";
 import { finishWords, howWonWords, lastedWords, poolSeat } from "@/lib/game/pool-words";
+import { ArchivePage } from "./finished";
 import { quickName } from "./night";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
 import { gameColour, ordinal } from "../games";
 import { episodesOf, type ShowData } from "./use-show";
 import { Avatar } from "../ui/bars";
-import { PushedPage, usePushedPage } from "../ui/page";
-import { Btn, Chip } from "../ui/parts";
+import { usePushedPage } from "../ui/page";
+import { Btn } from "../ui/parts";
 import { first, openMoves } from "./moves";
 import { openSheet } from "./questions";
 import { oneGame } from "./this-week";
@@ -27,12 +28,11 @@ import { epName, type GameLabel, type ShowWords } from "@/lib/game/show-words";
 import { someNamed } from "@/lib/game/people-named";
 import { catsTally } from "@/lib/sports/game-glance";
 import { glanceCats } from "@/lib/sports/categories-view";
-import { seasonWord } from "@/lib/game/season-name.js";
 
 /** A run of episodes as a tag: "Eps 4 to 8", a team's games by name ("KC @ BUF to NYJ @ BUF"); one alone is its tag. */
 const runTag = (w: ShowWords, a: number, b: number, W = w.ep) => (a === b ? epName({ ...w, ep: W }, a, "tag") : w.names ? `${epName(w, a, "tag")} to ${epName(w, b, "tag")}` : `${W}s ${a} to ${b}`);
 
-// A sport's Games tab, and the rows a show's shares with it (a show's is games-list.tsx since Tonight A 2.0's part 3: one card a game).
+// A sport's Games tab, and the words a show's shares with it (a show's is us/tab.tsx: how we're doing, then what's on).
 // The way into games (docs/design-round/games-launcher-spec.md, -first-view.md, -shape.md, -check.md; 2026-11-21),
 // after Round 3's "what's on" (docs/design-round/round3-short-games-spec.md, 2026-11-18): the next episode's one-episode games first
 // (yours, the couch's to join, Start one), your longer games a row each, longer games to join, Start, your record. No results: Tonight
@@ -147,10 +147,10 @@ export function ResultRow({ a, seasonId }: { a: ArchivedGame; seasonId: string }
 // ---------- Again ----------
 
 /** Whether a finished game's kind is already on again after it (a running game of the same kind starting later): then no Again. */
-const onAgain = (show: ShowData, kind: string, after: number) => (show.play ?? []).some((x) => !x.over && x.from !== null && x.from > after && kindOf(x.name) === kind);
+export const onAgain = (show: ShowData, kind: string, after: number) => (show.play ?? []).some((x) => !x.over && x.from !== null && x.from > after && kindOf(x.name) === kind);
 /** Where Again starts: the episode after a game's end, or the next still to air when that's later (the wizard starts there), when the
  *  season has one. */
-const nextAfter = (show: ShowData, to: number) => {
+export const nextAfter = (show: ShowData, to: number) => {
   const n = Math.max(to + 1, show.latestAired + 1);
   return show.header?.episodeCount && n > show.header.episodeCount ? null : n;
 };
@@ -182,7 +182,7 @@ export function AgainRow({ show, g }: { show: ShowData; g: GameView }) {
 
 /** Again in the Games tab's results (Round 3): each of the newest episode's finished games whose kind isn't on again yet, one tap
  *  each to its screen on the next episode. */
-export function AgainLine({ show, games }: { show: ShowData; games: ArchivedGame[] }) {
+function AgainLine({ show, games }: { show: ShowData; games: ArchivedGame[] }) {
   const seasonId = show.header?.seasonId ?? "";
   const seen = new Set<string>();
   const ready = games.filter((a) => a.to !== null && !seen.has(a.kind) && !!seen.add(a.kind) && nextAfter(show, a.to) !== null && !onAgain(show, a.kind, a.to));
@@ -209,7 +209,7 @@ export function AgainLine({ show, games }: { show: ShowData; games: ArchivedGame
 
 /** Where each game you play here sits (the spec's rule): a night's (one episode, not over: under its episode), the season's (any
  *  other span not over), starting later; finished games are the archive's. `next`: your next episode; `airing`: the next to air. */
-export function sortGames(show: ShowData) {
+function sortGames(show: ShowData) {
   const play = (show.play ?? []).filter((g) => !g.stageOf);
   const next = (show.seenThrough ?? show.latestAired) + 1;
   const airing = show.latestAired + 1;
@@ -259,8 +259,8 @@ export function tally(rec: SeasonRecord) {
     rec.games.length === 0
       ? "Nothing finished yet"
       : firsts === 0
-        ? "No firsts yet"
-        : `${firsts} ${firsts === 1 ? "first" : "firsts"}${people.some((p) => !p.bot) ? ` · ${better.length === 0 ? "most on the couch" : better.length === 1 ? `${first(better[0].name)} has more` : `${ordinal(better.length + 1)} on the couch`}` : ""}`;
+        ? "None won yet"
+        : `You won ${firsts}${people.some((p) => !p.bot) ? ` · ${better.length === 0 ? "most on the couch" : better.length === 1 ? `${first(better[0].name)} has more` : `${ordinal(better.length + 1)} on the couch`}` : ""}`;
   return { played: rec.games.length, firsts, alone, shared: firsts - alone, people, kinds, line };
 }
 
@@ -445,7 +445,7 @@ export function WhatsOn({ show, moves, row, oneNight, start }: { show: ShowData;
 }
 
 /** Your finished games in a row, the door to their page: how many, and how you've done. */
-export function RecordRowDoor({ record, onClick }: { record: ReturnType<typeof tally>; onClick: () => void }) {
+function RecordRowDoor({ record, onClick }: { record: ReturnType<typeof tally>; onClick: () => void }) {
   return (
     <section className="mt-[26px] px-4">
       <button type="button" data-archive-open data-games-record onClick={onClick} className="nd-press flex min-h-16 w-full items-center gap-3 border-y border-border py-2 text-left">
@@ -553,7 +553,7 @@ export function LaunchRow({ data, dot, name, length, href, whole, second, right,
 }
 
 /** One of your one-episode games for an episode: who's in (you ringed, dashed until you've moved), your move's state, its button. */
-export function QuickRow({ show, g, move, length }: { show: ShowData; g: GameView; move: YourMove | null; /** Its episode, where no heading names it (a show's list of cards). */ length?: string }) {
+function QuickRow({ show, g, move, length }: { show: ShowData; g: GameView; move: YourMove | null; /** Its episode, where no heading names it (a show's list of cards). */ length?: string }) {
   const nav = useNav();
   const seasonId = show.header?.seasonId ?? "";
   const ep = g.from as number;
@@ -639,150 +639,6 @@ function StartQuick({ show, n, first: alone }: { show: ShowData; n: number; firs
         <small className="mt-0.5 block truncate text-detail text-muted-foreground">{/^game$/i.test(show.words.episode) ? "Anyone on the couch can join" : `For ${epName(show.words, n, "short")} · anyone on the couch can join`}</small>
       </span>
     </button>
-  );
-}
-
-// ---------- the archive ----------
-
-/** The next page's episodes, from the record (the server pages the same way: 20 games, ending on a whole episode). */
-function nextRange(rec: SeasonRecord | undefined, before: number, size = 20): [number, number] | null {
-  const left = (rec?.games ?? []).map((g) => g.ended).filter((e) => e < before).sort((a, b) => b - a);
-  if (!left.length) return null;
-  let n = Math.min(size, left.length);
-  while (n < left.length && left[n] === left[n - 1]) n++;
-  return [left[0], left[n - 1]];
-}
-
-const dateOf = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : null);
-
-/** One opponent's row: the split bar on one scale for every row (the most games shared is the full width), each count in its part. */
-function RecordRow({ p, most }: { p: ReturnType<typeof tally>["people"][number]; most: number }) {
-  const n = p.above + p.level + p.below;
-  const part = (k: number) => (k ? `max(22px, ${(k / Math.max(1, n)) * 100}%)` : "0px");
-  return (
-    <div data-record-person={p.name} className="grid min-h-11 grid-cols-[26px_68px_minmax(0,1fr)] items-center gap-2.5 border-t border-border py-1.5">
-      <Avatar id={p.id} name={p.name} size={26} bot={p.bot} />
-      <span className="truncate text-row font-semibold">{first(p.name)}</span>
-      <span className="flex h-5" style={{ width: `${(n / most) * 100}%` }} aria-label={`You ahead in ${p.above}, level in ${p.level}, ${first(p.name)} ahead in ${p.below}`}>
-        {p.above > 0 && <i className="type-num grid h-full place-items-start pl-1.5 text-detail not-italic leading-5 text-background bg-foreground" style={{ flex: `1 1 ${part(p.above)}` }}>{p.above}</i>}
-        {p.level > 0 && <i className="type-num grid h-full place-items-center text-detail not-italic leading-5 text-muted-foreground bg-input" style={{ flex: `1 1 ${part(p.level)}` }}>{p.level}</i>}
-        {p.below > 0 && <i className="type-num grid h-full place-items-end pr-1.5 text-detail not-italic leading-5 text-foreground bg-edge" style={{ flex: `1 1 ${part(p.below)}` }}>{p.below}</i>}
-      </span>
-    </div>
-  );
-}
-
-/** The archive: your record, by kind, then each episode's results, newest first, a page at a time. */
-export function ArchivePage({ show, open, onClose }: { show: ShowData; open: boolean; onClose: () => void }) {
-  const seasonId = show.header?.seasonId ?? "";
-  const couchId = show.couch?.id ?? null;
-  const [kind, setKind] = useState<string | null>(null);
-  const all = useSeasonArchive(seasonId, couchId, null, open && !!seasonId);
-  const q = useSeasonArchive(seasonId, couchId, kind, open && !!seasonId);
-  const pages = q.data?.pages ?? [];
-  const rec = pages[0]?.record;
-  const allRec = all.data?.pages[0]?.record;
-  const byKind = allRec ? tally(allRec).kinds : new Map<string, { n: number; firsts: number }>();
-  const kinds = all.data?.pages[0]?.kinds ?? [];
-  const t = rec ? tally(rec) : null;
-  const allT = allRec ? tally(allRec) : null;
-  const games = pages.flatMap((p) => p.games);
-  const byEp = new Map<number, ArchivedGame[]>();
-  for (const g of games) byEp.set(g.ended, [...(byEp.get(g.ended) ?? []), g]);
-  const cursor = pages.at(-1)?.next ?? null;
-  const range = q.hasNextPage && cursor !== null ? nextRange(rec, cursor) : null;
-  const E = show.words.episode;
-  const most = t ? Math.max(1, ...t.people.map((p) => p.above + p.level + p.below)) : 1;
-  const label = show.header ? `${(show.header.show.name ?? "").replace(/^The /, "")}${show.header.seasonNumber ? ` · ${seasonWord(show.header)}` : ""}` : "";
-  const aired = (n: number) => dateOf(show.episodes?.episodes.find((e) => e.number === n)?.airAt);
-  return (
-    <PushedPage open={open} onClose={onClose} title="Finished games" back="Games">
-      <div data-archive className="pb-16">
-        {label && <p className="px-4 pt-1 text-detail text-muted-foreground">{label}, as far as you&apos;ve seen</p>}
-        {q.isError ? (
-          <div className="px-4 pt-6" data-archive-error>
-            <p className="text-row">Your finished games didn&apos;t load.</p>
-            <button type="button" onClick={() => q.refetch()} className="nd-press mt-3 grid h-11 place-items-center rounded-[4px] px-4 text-row font-bold outline-[1.5px] -outline-offset-[1.5px] outline-input">
-              Try again
-            </button>
-          </div>
-        ) : !q.data ? (
-          <div aria-busy className="mx-4 mt-4 h-60 animate-pulse rounded-[4px] bg-card" />
-        ) : (
-          <>
-            {t && t.played > 0 && (
-              <section data-record className="px-4 pt-4">
-                <p className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-                  <b className="type-num text-[44px] leading-none">{t.firsts}</b>
-                  <span className="text-row font-semibold">
-                    {t.firsts === 1 ? "first" : "firsts"} of {t.played}
-                  </span>
-                  <span className="text-row text-muted-foreground">
-                    {t.alone} alone · {t.shared} shared
-                  </span>
-                </p>
-                {t.people.length > 0 && (
-                  <div className="mt-3">
-                    <p className="grid grid-cols-[26px_68px_minmax(0,1fr)] gap-2.5 pb-1 text-badge font-bold uppercase tracking-[0.06em] text-muted-foreground">
-                      <span className="col-start-3 flex justify-between">
-                        <span>You ahead</span>
-                        <span>Level</span>
-                        <span>Them ahead</span>
-                      </span>
-                    </p>
-                    {[...t.people]
-                      .sort((a, b) => Number(a.bot) - Number(b.bot) || b.above + b.level + b.below - (a.above + a.level + a.below) || a.name.localeCompare(b.name))
-                      .map((p) => (
-                        <RecordRow key={p.key} p={p} most={most} />
-                      ))}
-                    <p className="mt-1.5 text-detail text-muted-foreground">A game nobody scored in counts for neither side.</p>
-                  </div>
-                )}
-              </section>
-            )}
-            {kinds.length > 1 && (
-              <div className="flex flex-wrap gap-2 px-4 pt-5" data-archive-kinds>
-                <Chip on={kind === null} onClick={() => setKind(null)} aria-label={allT ? `All: ${allT.firsts} firsts of ${allT.played}` : "All"}>
-                  All <small className="type-num ml-1.5 text-detail font-semibold opacity-75">{allT ? `${allT.firsts} of ${allT.played}` : ""}</small>
-                </Chip>
-                {kinds.map((k) => {
-                  const f = byKind.get(k.kind);
-                  return (
-                    <Chip key={k.kind} on={kind === k.kind} onClick={() => setKind(k.kind)} aria-label={`${k.kind}: ${f?.firsts ?? 0} firsts of ${k.n}`}>
-                      {k.kind} <small className="type-num ml-1.5 text-detail font-semibold opacity-75">{`${f?.firsts ?? 0} of ${k.n}`}</small>
-                    </Chip>
-                  );
-                })}
-              </div>
-            )}
-            {games.length === 0 ? (
-              <p className="px-4 pt-6 text-row text-muted-foreground">Nothing&apos;s finished yet, as far as you&apos;ve seen.</p>
-            ) : (
-              [...byEp].map(([n, list]) => (
-                <section key={n} className="mt-6 px-2" data-archive-ep={n}>
-                  <h2 className="flex items-baseline gap-2 px-2 pb-2">
-                    <b className="type-caption text-row tracking-[0.04em]">{epName({ ...show.words, ep: E }, n, "tag")}</b>
-                    <small className="text-detail text-muted-foreground">{[aired(n), list.length === 1 ? "1 game" : `${list.length} games`].filter(Boolean).join(" · ")}</small>
-                  </h2>
-                  <div className="rounded-[10px] bg-card px-3.5 py-1">
-                    {list.map((a) => (
-                      <ResultRow key={a.leagueId} a={a} seasonId={seasonId} />
-                    ))}
-                  </div>
-                </section>
-              ))
-            )}
-            {q.hasNextPage && (
-              <div className="px-4 pt-5">
-                <button type="button" data-archive-more disabled={q.isFetchingNextPage} onClick={() => q.fetchNextPage()} className="nd-press grid h-12 w-full place-items-center rounded-[4px] text-row font-bold outline-[1.5px] -outline-offset-[1.5px] outline-input disabled:opacity-60">
-                  {q.isFetchingNextPage ? "Loading…" : range ? runTag(show.words, range[0], range[1], E) : "Older episodes"}
-                </button>
-              </div>
-            )}
-          </>
-        )}
-      </div>
-    </PushedPage>
   );
 }
 

@@ -63,15 +63,22 @@ const look = () => {
   }
   lines.forEach((a, i) => lines.slice(i + 1).forEach((b) => {
     if (a.of === b.of || a.of.contains(b.of) || b.of.contains(a.of)) return;
-    const [w, h] = [Math.min(a.right, b.right) - Math.max(a.left, b.left), Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)];
-    const least = Math.min(a.bottom - a.top, b.bottom - b.top);
-    if (w > 4 && h > least * 0.42) wrong.add(`words on words: ${a.words} / ${b.words}`);
+    // (By the letters: what's over a capital and under a line in its box is a sixth of it and an eighth.)
+    const [p, q] = [a, b].map((l) => ({ top: l.top + (l.bottom - l.top) * 0.17, bottom: l.bottom - (l.bottom - l.top) * 0.13 }));
+    const [w, h] = [Math.min(a.right, b.right) - Math.max(a.left, b.left), Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top)];
+    if (w > 4 && h > Math.min(p.bottom - p.top, q.bottom - q.top) * 0.16) wrong.add(`words on words: ${a.words} / ${b.words}`);
   }));
 
   // What's drawn at a place, front to back, whatever lets a finger through too.
   const all = document.head.appendChild(Object.assign(document.createElement("style"), { textContent: "*{pointer-events:auto!important}" }));
   const LET = ".y-rows, .g-lanes, .worlds, .a-fly, .d-tag, .v-tag";
-  const drawn = (e) => part.contains(e) && !e.closest(LET) && (e.tagName === "IMG" || (e instanceof SVGElement && e.tagName !== "svg"));
+  /** (A letter in a drawing answers for its whole cell, which is taller than what's drawn of it: a side's letters are a tenth of their box in, top and foot.) */
+  const drawn = (e, y) => {
+    if (!part.contains(e) || e.closest(LET)) return false;
+    if (!(e instanceof SVGElement)) return e.tagName === "IMG";
+    const m = e.closest(".mark")?.getBoundingClientRect();
+    return e.tagName !== "svg" && (!m || (y > m.top + m.height * 0.1 && y < m.bottom - m.height * 0.12));
+  };
   const solid = (e) => { const c = getComputedStyle(e).backgroundColor.match(/[\d.]+/g) ?? []; return c.length > 2 && Number(c[3] ?? 1) > 0.8; };
   const called = (e) => e.closest(".m-half")?.dataset.team ?? e.closest(".mark")?.getAttribute("aria-label") ?? (e.textContent.trim().slice(0, 20) || e.closest("[class]")?.className?.baseVal || e.closest("[class]:not(svg *)")?.className || e.tagName);
   const inside = (x, y) => x > 1 && x < innerWidth - 1 && y > roof && y < innerHeight - 1 && !(y > bar.top && x > bar.left && x < bar.right);
@@ -83,10 +90,10 @@ const look = () => {
         const at = document.elementsFromPoint(x, y);
         const me = at.findIndex((e) => e === l.of || l.of.contains(e));
         if (me < 0) continue;
-        const over = at.slice(0, me).find((e) => part.contains(e) && !e.contains(l.of) && !e.closest(LET) && (drawn(e) || solid(e)));
+        const over = at.slice(0, me).find((e) => part.contains(e) && !e.contains(l.of) && !e.closest(LET) && (drawn(e, y) || solid(e)));
         if (over) wrong.add(`covered: ${l.words}, by ${called(over)}`);
         for (const e of at.slice(me)) {
-          if (drawn(e) && !l.of.contains(e)) {
+          if (drawn(e, y) && !l.of.contains(e)) {
             wrong.add(`over a picture: ${l.words}, on ${called(e)}`);
             break;
           }
@@ -102,8 +109,8 @@ const look = () => {
         const [x, y] = [b.left + (b.width * i) / 24, b.top + (b.height * j) / 18];
         if (!inside(x, y)) continue;
         const at = document.elementsFromPoint(x, y);
-        const me = at.findIndex((e) => e !== m && m.contains(e));
-        const over = me > 0 && at.slice(0, me).find((e) => part.contains(e) && !m.contains(e) && !e.contains(m) && (solid(e) || drawn(e)));
+        const me = at.findIndex((e) => e !== m && m.contains(e) && drawn(e, y));
+        const over = me > 0 && at.slice(0, me).find((e) => part.contains(e) && !m.contains(e) && !e.contains(m) && (solid(e) || drawn(e, y)));
         if (over) wrong.add(`${called(m)}’s letters are under ${called(over)}`);
       }
   }

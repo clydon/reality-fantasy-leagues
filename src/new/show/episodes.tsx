@@ -39,6 +39,7 @@ import { movesIn, playsWaivers, WaiverEpisodeRow } from "./waivers";
 import { RecapsCard } from "./recaps";
 import { EpisodesComing } from "./getting-ready";
 import { CallsAfter } from "./show-calls";
+import { NoRecap } from "./coming";
 import { ExitTag } from "./exit-tag";
 import { seasonTail } from "@/lib/game/season-name.js";
 
@@ -542,20 +543,6 @@ export function GameLine({ l, href }: { l: GameNight; href: string }) {
   );
 }
 
-/** No write-up yet, on an episode you've seen: the way to get one, in the place it will stand. */
-/** `inCard`: inside a card (Tonight A 2.0's recap card), raised off it rather than another card. */
-export function NoRecap({ n, inCard }: { n: number; inCard?: boolean }) {
-  return (
-    <button type="button" data-no-recap={n} onClick={() => openEpisodeAsk(n)} className={`nd-press flex min-h-[60px] w-full items-center gap-3 rounded-[4px] px-3.5 text-left ${inCard ? "bg-secondary py-2.5" : "mb-3 bg-card"}`}>
-      <span className="min-w-0 flex-1">
-        <b className="block text-body">No recap yet</b>
-        <small className="block text-detail text-muted-foreground">Anyone here can get one. About a minute.</small>
-      </span>
-      <span className="flex-none text-row font-bold underline decoration-input underline-offset-4">Get it</span>
-    </button>
-  );
-}
-
 function EpisodeBody({
   seasonId,
   couchId,
@@ -666,7 +653,7 @@ function EpisodeBody({
           <h2 className="type-caption mb-3 text-[24px]">Your games</h2>
           {e.lines!.map((l, i) => (
             <div key={`${l.leagueId}-${l.gameType}`} className="contents">
-              <GameLine l={l} href={paths.game(seasonId, l.leagueId, e.number)} />
+              <GameLine l={l} href={paths.gamePage(seasonId, l.leagueId)} />
               {/* The episode's best scorers are a game's points: under the first game that scores moments, named as its. */}
               {i === e.lines!.findIndex((x) => x.gameType === "active-roster") && (e.scorers?.length ?? 0) > 0 && (
                 <div data-ep-scorers className="mb-2 ml-[128px] flex flex-col">

@@ -220,7 +220,7 @@ function Total({ ctx, s, eps, open, lit, r, big, gap, top, night }: Omit<ViewPro
       <span className="min-w-0 flex-1 py-2">
         {big ? <PlateLine>{r.first}</PlateLine> : <b className="type-row block">{r.first}</b>}
         <span className={`type-small block ${big ? "mt-1 text-plate-muted" : "text-muted-foreground"}`}>{nightsOf(s, r, eps, ctx.ep)}</span>
-        {(s.unit === "share" || top > 1) && <NightBar s={s} p={r} eps={eps} top={top} night={night} />}
+        {(s.unit === "share" || (top > 1 && s.unit !== "average")) && <NightBar s={s} p={r} eps={eps} top={top} night={night} />}
       </span>
       <b className={`type-num flex-none text-right [word-spacing:.12em] ${big ? "text-headline-card" : "text-num"}`}>{numberOf(s, r)}</b>
     </button>
@@ -256,7 +256,7 @@ function Nobody({ ctx, narrowed, out }: { ctx: Ctx; narrowed: boolean; out: numb
   const { mark } = ctx.book;
   return (
     <div data-nobody className="px-4 pt-8">
-      <b className="type-section block">{narrowed ? "Nobody here" : "None recorded"}</b>
+      <b className="type-section block">{narrowed ? "Nobody here" : "Nobody yet"}</b>
       <p className="type-row mt-2 font-normal text-muted-foreground">{narrowed ? "Nobody has any with this filter." : out.length === mark ? "It isn’t in yet." : `Nobody’s recorded for this one through ${ctx.episode} ${mark}.`}</p>
       {!narrowed && !ctx.show.readOnly && (
         <button type="button" data-add-missing onClick={() => nav.push(paths.episode(ctx.seasonId, mark, { add: true }))} className="nd-press type-button mt-4 flex h-12 items-center gap-2 rounded-[3px] px-4 outline-1 -outline-offset-1 outline-edge">
@@ -373,7 +373,7 @@ function SeasonGrid(v: ViewProps) {
       </div>
       <Key
         items={[
-          ...(s.unit === "share" ? [{ mark: <Square style={{ background: RAMP[3] }} />, words: "Right" }, { mark: <Square style={{ boxShadow: MISS }} />, words: "Wrong" }] : []),
+          ...(s.unit === "share" ? [{ mark: <Square style={{ background: RAMP[3] }} />, words: s.nights?.hit ?? "Right" }, { mark: <Square style={{ boxShadow: MISS }} />, words: s.nights?.miss ?? "Wrong" }] : []),
           ...(s.unit === "once" ? [{ mark: <Square style={{ background: RAMP[3] }} />, words: s.label.length > 22 ? "It happened" : s.label }] : []),
           ...(s.unit === "count" ? [{ mark: <Square style={{ background: `linear-gradient(90deg, ${RAMP[0]} 0 33%, ${RAMP[2]} 33% 66%, ${RAMP[4]} 66%)` }} />, words: "Brighter is more" }] : []),
           ...(s.noun?.[1] === "votes" ? [{ mark: DOT, words: "At the vote, got none" }, { mark: BLANK, words: "No vote known" }] : s.unit === "share" ? [{ mark: DOT, words: "There, vote not known" }] : [{ mark: DOT, words: "Not that night" }]),
@@ -481,7 +481,7 @@ function VoteChart(v: ViewProps & { order: Person[] }) {
           <VoteRow key={p.name} {...v} p={p} voted={voted} W={W} />
         ))}
       </div>
-      <Key items={[{ mark: <i aria-hidden className="block h-1 w-4 bg-good" />, words: "Voted right" }, { mark: DOT, words: "There, vote not known" }, ...(voted.some((e) => order.some((p) => p.last >= e && s.cell(p.name, e).k === "unknown")) ? [NOT_IN] : [])]} />
+      <Key items={[{ mark: <i aria-hidden className="block h-1 w-4 bg-good" />, words: ctx.book.by.get(VOTES.right)?.label ?? "Voted right" }, { mark: DOT, words: "There, vote not known" }, ...(voted.some((e) => order.some((p) => p.last >= e && s.cell(p.name, e).k === "unknown")) ? [NOT_IN] : [])]} />
       {unnamed.length > 0 && (
         <p data-unnamed className="type-small px-4 pt-3 text-muted-foreground">
           Some votes in {ctx.episode} {listed(unnamed.map(String), 9)} were counted but not named, so they aren’t here.

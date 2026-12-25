@@ -73,6 +73,12 @@ test("every season for the picker, latest first: its name, its status, when it a
   assert.equal(L.seasonChoiceLine({ number: 1, name: null, status: "completed", premiere: null, episodeCount: 1, art: null }), "Season 1 · Finished · 1 episode");
 });
 
+test("a season named after its show is said by the part that's its own", () => {
+  const names = ["Moat 3: The Open Era", "Moat: Borneo", "Moat 4", "Moatville", "At Sea", ""].map((name, i) => ({ id: i, number: i + 1, name, premiereDate: null, endDate: null, episodeOrder: null }));
+  assert.deepEqual(L.seasonChoices(names, NOW, "Moat").map((c) => c.name).reverse(), ["The Open Era", "Borneo", null, "Moatville", "At Sea", null]);
+  assert.equal(L.seasonChoices(names, NOW).at(-1).name, "Moat 3: The Open Era");
+});
+
 test("a season's episodes: regular ones in order, each with when it airs; specials left out", () => {
   const eps = L.episodesOf([
     { season: 1, number: 2, type: "regular", name: "Two", airstamp: "2026-10-20T01:00:00+00:00", runtime: 60 },

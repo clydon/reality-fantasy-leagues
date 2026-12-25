@@ -70,6 +70,7 @@ async function bare(db: PoolClient, file: SeasonFile): Promise<{ showId: string;
   const showId = (await showForListing(hit, new Date().toISOString())) ?? (await makeShow(db, null, hit.name, { hit, fetchedAt: new Date().toISOString() }, false));
   const { rows } = await db.query("SELECT id FROM show_seasons WHERE show_id = $1 AND season_number = $2", [showId, file.season.tv.number]);
   const seasonId = rows[0]?.id ?? (await listedSeason(showId, file.show.tv, file.season.tv, "", new Date(), null, file.season.episodes));
+  if (file.season.tmdb != null) await db.query("UPDATE show_seasons SET tmdb_season = $2 WHERE id = $1", [seasonId, file.season.tmdb]);
   const { rows: s } = await db.query("SELECT slug FROM shows WHERE id = $1", [showId]);
   return { showId, seasonId, slug: s[0].slug };
 }

@@ -113,7 +113,7 @@ export async function listingSeason(id: number, base = TVMAZE, now = new Date(),
   const found = await showListing(id, base);
   if (!found) return null;
   const { rows: called } = await pool.query<{ n: number; called: string }>("SELECT ss.season_number AS n, ss.called FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE s.tvmaze_id = $1 AND ss.called IS NOT NULL", [id]);
-  const seasons = seasonChoices(found.seasons, now).map((s) => ({ ...s, called: called.find((c) => c.n === s.number)?.called ?? null }));
+  const seasons = seasonChoices(found.seasons, now, found.show.name).map((s) => ({ ...s, called: called.find((c) => c.n === s.number)?.called ?? null }));
   const season = number != null ? (found.seasons.find((s) => s.number === number) ?? null) : pickSeason(found.seasons, now);
   if (number != null && !season) return null;
   if (!season) return { hit: hitOf(found.show), season: null, seasons, episodes: [], next: null };

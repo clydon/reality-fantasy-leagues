@@ -108,7 +108,7 @@ const ENTRY = `
     [/^\\/games$/, () => <GamesPage />],
     [/^\\/settings$/, () => <YouScreen />],
     [/^\\/desk(?:\\/([a-z-]+))?$/, (m) => <DeskScreen tab={m[1] ?? "inbox"} item={null} />],
-    [/^\\/desk\\/(show|season|person|couch|game)\\/([^/]+)(?:\\/([a-z-]+))?$/, (m) => <DeskScreen tab={null} item={{ kind: m[1], id: m[2], sub: m[1] === "season" ? m[3] : undefined, showPage: m[1] === "show" ? m[3] : undefined, visits: m[3] === "visits" }} />],
+    [/^\\/desk\\/(show|season|person|couch|game|rulebook|report|fact|castaway)\\/([^/]+)(?:\\/([a-z-]+))?$/, (m) => <DeskScreen tab={null} item={{ kind: m[1], id: m[2], sub: m[1] === "season" ? m[3] : undefined, showPage: m[1] === "show" ? m[3] : undefined, visits: m[3] === "visits" }} />],
     [/^\\/show\\/([^/]+)\\/scoring$/, (m) => <ScoringScreen seasonId={m[1]} />],
     [/^\\/show\\/([^/]+)\\/waivers$/, (m) => <WaiversScreen seasonId={m[1]} />],
     [/^\\/show\\/([^/]+)\\/(draft|blind)$/, (m) => <DraftScreen seasonId={m[1]} kind={m[2] === "draft" ? "snake" : "blind"} />],

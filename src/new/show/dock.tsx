@@ -803,7 +803,7 @@ function StartedGate({ episode, resultsIn, onResults, onNotYet, onWatching }: { 
 const RevealFirstAsk = createContext<{ show: ShowData | null; ask: (n: number) => void }>({ show: null, ask: () => {} });
 
 /**
- * Results you haven't revealed stand in the way: who went home decides what you can choose. Its Reveal asks first (BACKLOG 524), then
+ * Results you haven't revealed stand in the way: who left decides what you can choose (on Below Deck nobody goes home). Its Reveal asks first (BACKLOG 524), then
  * goes to Tonight's reveal (BACKLOG 66: on a game's own page, which doesn't mount the show's reveal, opening it in place showed nothing).
  */
 function RevealFirst({ episode, what }: { episode: number; what: string }) {
@@ -812,7 +812,7 @@ function RevealFirst({ episode, what }: { episode: number; what: string }) {
   return (
     <div className="rounded-[4px] bg-background p-4 outline-1 -outline-offset-1 outline-border">
       <b className="type-caption block text-[22px] leading-none">{epName(show.words, episode)} comes first</b>
-      <small className="mt-1.5 block text-sm leading-snug text-muted-foreground">Who went home decides {what}.</small>
+      <small className="mt-1.5 block text-sm leading-snug text-muted-foreground">Who left decides {what}.</small>
       <WatchOrSeen show={show} n={episode} yellow={false} className="mt-3" before={closeMoves} seen={{ "data-reveal-first": episode }} onSeen={() => ask(episode)} />
     </div>
   );

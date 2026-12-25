@@ -20,7 +20,7 @@ import { restoreSeasonSetup } from "./desk-setup";
 import { restoreShowArchive, restoreShowReddit, restoreShowSeason, restoreShowSites, restoreShowWords } from "./desk-shows";
 import { restoreShowArt } from "./desk-show-art";
 import { restoreReview, restoreTemplateRow } from "./desk-library";
-import { restoreLive, undoRulebook, writePhase } from "./desk-rulebooks";
+import { heldLine, restoreLive, undoRulebook, writePhase } from "./desk-rulebooks";
 
 // History's Undo on the desk (docs/PLAN-new-design.md step 6b part 2): each admin_changes row carries how it's taken
 // back; this does it and marks the row undone. A change made since can stand in the way (the rulebook moved on, the
@@ -177,5 +177,5 @@ export async function undoDesk(user: SessionUser, changeId: string): Promise<{ t
       throw new HttpError(409, "That one can't be undone here");
   }
   await pool.query("UPDATE admin_changes SET undone_at = now(), undone_by = $2 WHERE id = $1", [changeId, user.id]);
-  return { text: c.text };
+  return { text: c.entity === "rulebook" ? await heldLine(user.id, c.entity_id, c.text) : c.text };
 }

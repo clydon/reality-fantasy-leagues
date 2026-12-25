@@ -38,6 +38,8 @@ export interface SeasonFile {
     episodes: TvEpisode[];
     art: string | null;
     called?: string | null;
+    /** TMDB's number for it, where that isn't the listing's: Australian Survivor's third is its first there. 0: it has none. */
+    tmdb?: number | null;
     /** The listing's episodes after the last of the game, left out: the reunion. The season's count holds without them, whatever the listing says later. */
     leftOut?: number[];
     /** How this one season was played, where the show's own rules today would say what wasn't so (no idols yet, a final two): its rulebook's blocks, and the
@@ -72,6 +74,7 @@ export function fileProblems(raw: unknown): string[] {
   if (!isObj(f.season) || !isObj(f.season.tv) || !Number.isInteger(f.season.tv.id) || !Number.isInteger(f.season.tv.number) || !Array.isArray(f.season.episodes)) return [...out, "season.tv: the season as TVmaze has it, with its episodes"];
   const art = { ...(f.show.art ?? {}), season: f.season.art };
   for (const [k, v] of Object.entries(art)) if (v != null && !HTTPS.test(String(v))) out.push(`art.${k} isn't an https address`);
+  if (f.season.tmdb != null && !(Number.isInteger(f.season.tmdb) && f.season.tmdb >= 0)) out.push("season.tmdb: TMDB's number for the season");
   if (f.rules && !isObj(f.rules.answer)) out.push("rules.answer: how it's played");
   if (f.scores && !isObj(f.scores.answer)) out.push("scores.answer: what scores");
   // (Rules made by program carry their own prices.)

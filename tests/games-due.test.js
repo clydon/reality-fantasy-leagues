@@ -1,11 +1,11 @@
-// What do I do, what's due, where do I go: the words and the order of a show's Games tab and strip (docs/design-round/games-due-spec.md).
+// What do I do, what's due, where do I go: the words of a show's Games tab and strip (docs/design-round/games-due-spec.md).
 // Run with `npm test`.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 globalThis.React = require("react");
 const jiti = require("jiti")(__filename, { interopDefault: true, jsx: true, alias: { "@": path.join(__dirname, "..", "src"), "@db": path.join(__dirname, "..", "db") } });
-const { nightCell, orderGames } = jiti("../src/new/show/card-words.ts");
+const { nightCell } = jiti("../src/new/show/card-words.ts");
 const { missedWords } = jiti("../src/new/show/strip.tsx");
 const { thenWords } = jiti("../src/new/show/pick-words.ts");
 const { likes, likeWords, likeSays } = jiti("../src/new/show/if-you-like.tsx");
@@ -14,12 +14,6 @@ const { missedHere } = jiti("../src/lib/hub/missed.ts");
 const { putAwayNow } = jiti("../src/lib/server/season-waivers.ts");
 const { showWords } = jiti("../src/lib/game/show-words.ts");
 const { lockTime } = jiti("../src/new/clock.ts");
-
-test("what's due comes first, whatever kind of game it is; the rest keep their order", () => {
-  const g = (id, o = {}) => ({ id, archived: false, over: false, quick: false, waits: false, started: true, from: 1, end: 13, ...o });
-  const ids = (xs) => orderGames(xs, 5).map((x) => x.id).join(" ");
-  assert.equal(ids([g("cup"), g("pool", { due: true }), g("quick", { quick: true, end: 6 }), g("old", { over: true, end: 3 }), g("sheet", { due: true })]), "pool sheet quick cup old");
-});
 
 test("what follows the first move, in one line", () => {
   const r = (verb, game) => ({ verb, game });

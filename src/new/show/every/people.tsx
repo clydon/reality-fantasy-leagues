@@ -124,7 +124,8 @@ export function TwoPage({ ctx, a, b }: { ctx: Ctx; a: Person; b: Person }) {
 function Versus({ s, say, x, y, top, onOpen }: { s: Stat; say: string; x: Standing; y: Standing; top: number; onOpen: () => void }) {
   // More of a setback is nobody's win: neither side is lit.
   const lit = (r: Standing, o: Standing) => !s.bad && n(r) >= n(o);
-  const n = (r: Standing) => (s.unit === "share" ? (r.tries ? r.v / r.tries : 0) : Math.max(0, r.v));
+  // (Where they came: the lower the better, so the longer bar is still the better one's.)
+  const n = (r: Standing) => (s.unit === "share" ? (r.tries ? r.v / r.tries : 0) : s.low ? (r.v ? top + 1 - r.v : 0) : Math.max(0, r.v));
   const side = (r: Standing, o: Standing, right: boolean) => (
     <span className={`flex min-w-0 flex-1 items-center gap-2 ${right ? "" : "flex-row-reverse"}`}>
       <span aria-hidden className={`flex h-2 flex-1 ${right ? "" : "justify-end"}`}>

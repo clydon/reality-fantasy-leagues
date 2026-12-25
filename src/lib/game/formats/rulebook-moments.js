@@ -21,6 +21,7 @@
 //   auto          known without asking about it: from how someone left, a role, or other answers
 //   tags          what it says about someone's place in the game (moment-tags.js), from the structure that builds it
 //                 (derivedTags), or the rulebook's own for it (momentNotes[id].tags; [] for none)
+//   place         a finishing place, everybody's (a full order's `places`): its number is where they came, so it's never added up like a count
 //   off           only with { includeOff: true }: built, but switched off (momentsOff, or a couch's own copy's
 //                 momentNotes[id].off: Make it ours, step 6b part 3)
 //
@@ -28,14 +29,15 @@
 // added by hand, so they never change when something is renamed. Suggested points come from the template
 // unless the rulebook's `points` overrides them. Plain CommonJS, browser-safe, like everything here.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS on purpose, see index.js */
-const { kindOf, partWord, cap, hasGroupWin, winsOf } = require('./rulebook-schema.js');
+const { kindOf, partWord, cap, groupKinds, hasGroupWin, winsOf } = require('./rulebook-schema.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 const list = (v) => (Array.isArray(v) ? v : []);
 // "Won the Immunity challenge" -> "won the Immunity challenge": a label inside a question.
 const lc = (s) => (s && !/^[A-Z]{2}/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s || '');
-// "the Immunity challenge", and "the race" for a segment the show calls "The race".
-const the = (name) => `the ${String(name || '').replace(/^the\s+/i, '')}`;
+// "the Immunity challenge", and "the race" for a segment the show calls "The race"; a numbered one has none ("First in Day One": part-words.ts too).
+const NUMBERED = /^(?:day|night|round|week|part|stage|heat|game|leg|match)\s+(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)$/i;
+const the = (name) => ((bare) => (NUMBERED.test(bare) ? bare : `the ${bare}`))(String(name || '').replace(/^the\s+/i, ''));
 // An item's id inside a moment id: "tribalCouncil" -> "TribalCouncil".
 const up = (id) => (id ? id.charAt(0).toUpperCase() + id.slice(1) : '');
 
@@ -64,11 +66,12 @@ function askWho(blocks, label, who) {
 function wonAskOf(s, blocks) {
   if (!winsOf(s)) return null;
   const label = `Won ${the(s.name)}`;
-  return { key: `${s.id}Won`, type: 'answer', question: askWho(blocks, label), label };
+  // (Teams drawn for it alone: everyone in the one that won it.)
+  return { key: `${s.id}Won`, type: 'answer', question: askWho(blocks, label, s.takesPart === 'drawn' ? `won ${the(s.name)}, or was in the team drawn for it that won` : undefined), label };
 }
 function groupAskOf(s, blocks) {
   if (!hasGroupWin(s, blocks)) return null;
-  const g = blocks.cast.groups.singular;
+  const g = groupKinds(blocks)[0].singular;
   const label = `${cap(g)} won ${the(s.name)}`;
   return { key: `${s.id}GroupWon`, type: 'answer', question: askWho(blocks, label, `was in the ${g} that won ${the(s.name)}`), label };
 }
@@ -110,6 +113,13 @@ function segmentMoments(s, blocks) {
     if (d === 'fullOrder') {
       yes('First', `First in ${the(n)}`, 2, `finished first in ${the(n)}`);
       yes('Last', `Last in ${the(n)}`, -1, `finished last in ${the(n)}`);
+      if (s.places === 'place') {
+        make('Place', `Place in ${the(n)}`, 0, {
+          key: `${s.id}Place`, type: 'integer',
+          question: `This ${part}, where did each person finish in ${the(n)}: 1 for first, 2 for second, and so on to the last of them, only when a source gives the order. Null if they weren't in it or it isn't reported.`,
+        });
+        out[out.length - 1].place = true;
+      }
     }
     if (d === 'score') make('PerPoint', `Each point at ${the(n)}`, 0.1, { key: `${s.id}Score`, type: 'number', question: `This ${part}, what did each person score at ${the(n)}?` });
     if (s.decidedBy === 'headToHead' && s.onTheLine !== 'goingHome') yes('Lost', `Lost ${the(n)}`, -1);
@@ -316,7 +326,7 @@ function derivedTags(m, blocks) {
 // its labels in full words now, and scripts/dev-test/check-moment-shorts.js flags any that don't read). A way out, a moment added by hand: its own name, cut to its first words. The rulebook's own
 // (momentNotes[id].short, the desk's to change) wins.
 const SEGMENT_SHORT = {
-  Won: 'Won', Second: '2nd', Third: '3rd', Best: 'Best', Worst: 'Worst', First: 'First', Last: 'Last', PerPoint: 'Points', Lost: 'Lost',
+  Won: 'Won', Second: '2nd', Third: '3rd', Best: 'Best', Worst: 'Worst', First: 'First', Last: 'Last', Place: 'Place', PerPoint: 'Points', Lost: 'Lost',
   ZeroVotes: 'No votes', SurvivedVotes: 'Survived votes', VotedWithMajority: 'With majority', VotedAgainstMajority: 'Against majority',
   TargetedSurvived: 'Targeted, survived', Bottom: 'Bottom', Saved: 'Saved', Replacement: 'Replaced', Picked: 'Picked', PickedFirst: 'Picked first',
   NotPicked: 'Not picked', EarnedAdvantage: 'Earned advantage', SharedReward: 'Shared reward', AtRisk: 'At risk',
@@ -363,7 +373,7 @@ function shortOf(m, blocks) {
   if (from.segment) {
     const suffix = m.id.slice(String(from.segment).length);
     if (suffix === 'GroupWon') {
-      const g = blocks && blocks.cast && blocks.cast.groups;
+      const g = groupKinds(blocks)[0];
       const word = g && typeof g.singular === 'string' && g.singular.trim() ? g.singular.trim() : 'Group';
       return `${cap(word)} won`;
     }
@@ -384,9 +394,10 @@ function shortOf(m, blocks) {
 /**
  * Every moment the rulebook builds, in the order a points page lists them: each segment's, then the moments
  * added by hand during it; each twist's, then its own added ones; the ways out; the finale's; then the moments
- * added by hand anywhere. `includeOff` keeps the ones switched off (momentsOff), marked `off`.
+ * added by hand anywhere. `includeOff` keeps the ones switched off (momentsOff), marked `off`. `places`: with where everybody came in a full order
+ * (`place`), whose number is a place: a result to record and to draw, never one to score, call, chase or bet on, so nobody's offered it unasked.
  */
-function momentsFor(blocks, { includeOff = false } = {}) {
+function momentsFor(blocks, { includeOff = false, places = includeOff } = {}) {
   if (!blocks || typeof blocks !== 'object') return [];
   const customs = list(blocks.customMoments);
   const during = (key, id) => customs.filter((m) => m.during && m.during[key] === id).map((m) => customMoment(m, blocks));
@@ -411,7 +422,7 @@ function momentsFor(blocks, { includeOff = false } = {}) {
   // Switched off where it's built, or by a note (a couch's own copy chooses what counts whatever builds it).
   const isOff = (m) => !!m.off || !!(notes[m.id] && notes[m.id].off);
   return all
-    .filter((m) => includeOff || !isOff(m))
+    .filter((m) => (includeOff || !isOff(m)) && (places || !m.place))
     .map((m) => (isOff(m) && !m.off ? { ...m, off: true } : m))
     .map((m) => {
       const note = notes[m.id] || {};
@@ -425,7 +436,7 @@ function momentsFor(blocks, { includeOff = false } = {}) {
       return {
         ...m,
         short,
-        defaultPoints: Object.prototype.hasOwnProperty.call(points, m.id) ? points[m.id] : m.defaultPoints,
+        defaultPoints: Object.prototype.hasOwnProperty.call(points, m.id) && !m.place ? points[m.id] : m.defaultPoints,
         ...(answeredBy ? { answeredBy } : {}),
         ...(reliability ? { reliability } : {}),
         ...(tags ? { tags: [...tags] } : {}),

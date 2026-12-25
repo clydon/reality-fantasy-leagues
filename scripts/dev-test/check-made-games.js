@@ -81,7 +81,7 @@ async function screens(outDir) {
       await page.goto(`${BASE}/show/${fx.seasonId}/games`);
       // Start a game (docs/PLAN-start-a-game-redo.md B1): the made-for games are the gallery's ready game and its Community and saved
       // games (Made for the season), each opening its own screen with its hook.
-      await page.locator("[data-start-row]").first().click();
+      await require("./show-tab").start(page);
       await page.locator("[data-gallery=gallery]").waitFor({ timeout: 60000 });
       const toggle = page.locator("[data-gallery-community-toggle]");
       if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();

@@ -29,6 +29,8 @@ const STAKE: Record<string, string> = {
   goingHome: "text-live outline-live",
 };
 
+/** A stage of the season by its name, in full once you've come to it. */
+const stageName = (started: boolean) => `type-caption block text-[19px] ${started ? "" : "text-muted-foreground"}`;
 const DECIDED_ICON = (decided: string | null) => (/vote/i.test(decided ?? "") ? Users : /head/i.test(decided ?? "") ? Zap : /challenge/i.test(decided ?? "") ? Trophy : Gavel);
 
 export function HowItWorksPage({
@@ -114,6 +116,9 @@ export function HowItWorksBody({
   suggest?: { couchId: string | null };
 }) {
   const { how, cast } = page;
+  /** "24 challengers", and the whole of it with what they're in. */
+  const count = /^\d+ [^,.]+/.exec(how.who.line)?.[0] ?? null;
+  const who = [how.who.line, how.who.groups].filter(Boolean).join(" ");
   const top = useRef<HTMLDivElement>(null);
   const [fixing, setFixing] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -232,21 +237,37 @@ export function HowItWorksBody({
             </div>
           </>
         )}
-        <div className="mt-3 flex items-start gap-1.5">
-          {s.phases.map((p, i) => (
-            <div key={p.id} className="flex min-w-0 flex-1 items-start gap-1.5">
-              {i > 0 && <ChevronRight className="mt-1 size-4 flex-none text-muted-foreground" aria-hidden />}
-              <div className="min-w-0">
-                <b className={`type-caption block text-[19px] ${p.started ? "" : "text-muted-foreground"}`}>{p.name}</b>
-                <small className="block text-detail leading-tight text-muted-foreground">{p.when}</small>
+        {/* Three stages fit side by side. A season that changes shape more than that (teams, pairs, each on their own, a final) has them one under
+            another, with what's different in each you've come to; one still ahead is only its name and when. */}
+        {s.phases.length > 3 ? (
+          <ol className="mt-2">
+            {s.phases.map((p) => (
+              <li key={p.id} data-stage-of={p.id} className="border-t border-border py-3 first:border-t-0">
+                <span className="flex items-baseline justify-between gap-3">
+                  <b className={stageName(p.started)}>{p.name}</b>
+                  <small className="flex-none text-detail text-muted-foreground">{p.when}</small>
+                </span>
+                {p.started && p.summary && <small className="mt-1 block text-pretty text-body-small leading-snug text-muted-foreground">{p.summary.replace(/\.$/, "")}</small>}
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <div className="mt-3 flex items-start gap-1.5">
+            {s.phases.map((p, i) => (
+              <div key={p.id} className="flex min-w-0 flex-1 items-start gap-1.5">
+                {i > 0 && <ChevronRight className="mt-1 size-4 flex-none text-muted-foreground" aria-hidden />}
+                <div className="min-w-0">
+                  <b className={stageName(p.started)}>{p.name}</b>
+                  <small className="block text-detail leading-tight text-muted-foreground">{p.when}</small>
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Who's playing */}
-      <Head jump="who" title={how.who.label} aside={/^\d+ \S+/.exec(how.who.line)?.[0].replace(/,$/, "") ?? null} />
+      <Head jump="who" title={how.who.label} aside={count} />
       <div className="px-2">
         {cast.length > 0 && (
           <div className="grid grid-cols-6 gap-1.5">
@@ -257,7 +278,8 @@ export function HowItWorksBody({
             ))}
           </div>
         )}
-        <p className="mt-2.5 type-body text-muted-foreground">{[how.who.line, how.who.groups].filter(Boolean).join(" ")}</p>
+        {/* How many is said over the faces: under them, only what there is to add. */}
+        {`${count}.` !== who && <p className="mt-2.5 type-body text-muted-foreground">{who}</p>}
       </div>
 
       {/* Ways out, twists */}

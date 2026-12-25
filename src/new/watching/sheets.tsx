@@ -27,8 +27,13 @@ import { toast } from "../ui/toast";
 import { useReducedMotion } from "../welcome/hooks";
 import { AddNewBlock, ListingsCredit, ScopeSwitch, SearchNote, ShowGroups, SuggestionCard, whenLine, useShowSearch, type SearchRow } from "./search";
 import { CouchFollows, LeagueTiles, SportsCard, SportsRows, useCouchFollows, useRankedSports, useTeamSearch, type TeamPick } from "../sports/search";
-import { WhereAsk, type SeasonPick, type WhereSeason } from "./where";
-import { epName, episodeWordFromTitles, type GameLabel } from "@/lib/game/show-words";
+import { PickerPlate, WhereAsk, type SeasonPick, type WhereSeason } from "./where";
+import type { At } from "./ladder";
+import { useSaveWhere } from "./where-save";
+import { outWords } from "./where-words";
+import { WhereYouAre } from "./where-you-are";
+import { openCouchSheet } from "../couch/couch-sheets";
+import { episodeWordFromTitles } from "@/lib/game/show-words";
 import { couchsShows, onShelves } from "@/lib/shelf";
 import { seasonTail } from "@/lib/game/season-name.js";
 
@@ -50,10 +55,11 @@ export type WhereTarget = WhereSeason & {
   following: boolean;
   plays: boolean;
   keepUp?: KeepUp;
-  /** A show's page opened it: the reveal there (the ledger's one action on a season you play). */
-  openReveal?: (n: number) => void;
-  /** The show's settings page opened it (settings Round 2): the sheet doesn't point back there. */
-  fromSettings?: boolean;
+  /** A show's page opened it: the reveal there (moving on, on a season you play), through a later one. */
+  openReveal?: (n: number, o?: { through?: number }) => void;
+  /** Everybody else on the couch who's on it, as far as you may see, and their couch. */
+  people?: At[];
+  couchId?: string | null;
 };
 /** The tour's practice: the show to type in (null: none, search anything), the season to ring, and what to do once it closes.
  *  `demo`: after yours, the shows it adds by itself (the user, 2026-11-01: you don't need a game to add a show), each found by its
@@ -116,62 +122,30 @@ export function WatchingSheets() {
   );
 }
 
-/** "Through Ep 4 on Survivor 51", "The Amazing Race 38 added to your shows" (one name for the mark: settings Round 2's PFD R4). */
-function savedLine(label: string, following: boolean, seen: number, ep = "Ep", names?: Record<number, GameLabel> | null) {
-  if (!following) return `${label} added to your shows`;
-  return seen ? `Through ${epName({ episode: ep, ep, names }, seen, "short")} on ${label}` : `Not started on ${label}`;
-}
-
+/** Where you are in a season, among everybody else on the couch: where-you-are.tsx. */
 function WhereSheet({ target, onOpenChange }: { target: WhereTarget | null; onOpenChange: (o: boolean) => void }) {
-  const refresh = useAfterWatching();
-  const [busy, setBusy] = useState(false);
+  const save = useSaveWhere();
+  const nav = useNav();
   // The last one asked about, kept while the sheet slides away.
   const [shown, setShown] = useState(target);
   if (target && target !== shown) setShown(target);
   const t = target ?? shown;
+  const yours = !!t && (t.following || t.plays);
+  // One name for one thing: with anybody else on it, it's the sheet the faces on Tonight open (couch/where-sheet.tsx).
   return (
-    <Sheet open={!!target} onOpenChange={onOpenChange} title={t?.following || t?.plays ? "Episodes you've watched" : "Add to my shows"} subtitle={t ? (t.following || t.plays ? t.label : `Where are you in ${t.show}?`) : undefined}>
+    <Sheet open={!!target} onOpenChange={onOpenChange} title={!yours ? "Add to my shows" : t.people?.length ? "Who’s seen what" : "Where you are"} subtitle={t ? (yours ? [t.label, outWords(t)].filter(Boolean).join(" · ") : `Where are you in ${t.show}?`) : undefined}>
       {t && (
-        <WhereAsk
-          s={t}
-          start={t.seen}
-          plays={t.plays}
-          fromSettings={t.fromSettings}
-          ledger
-          onReveal={(n) => {
+        <WhereYouAre
+          t={t}
+          people={t.people}
+          onPerson={t.couchId ? (userId) => (close(), openCouchSheet({ kind: "person", couchId: t.couchId!, userId, back: { kind: "where", couchId: t.couchId!, seasonId: t.seasonId } })) : undefined}
+          onReveal={(from, to) => {
             close();
-            t.openReveal?.(n);
+            // (Opened from its settings, with no show's page under it: Tonight's own reveal.)
+            if (t.openReveal) t.openReveal(from, { through: to });
+            else nav.push(paths.reveal(t.seasonId, from, true));
           }}
-          keepUp={t.keepUp}
-          busy={busy}
-          cta={t.following ? "Save" : "Add to my shows"}
-          onSave={async (seen) => {
-            setBusy(true);
-            try {
-              // Only where you are: what happens as new episodes air is the show's settings page's (settings Round 2, C14). Undo puts
-              // the mark back where it was (moving it back reveals nothing).
-              const was = t.seen;
-              await watching.follow(t.seasonId, { following: true, seenThrough: seen });
-              await refresh();
-              toast(savedLine(t.label, t.following, seen, t.epWord, t.names), {
-                undo: t.following
-                  ? async () => {
-                      try {
-                        await watching.follow(t.seasonId, { seenThrough: was });
-                        await refresh();
-                      } catch (e) {
-                        toast.quiet((e as Error).message);
-                      }
-                    }
-                  : undefined,
-              });
-              close();
-            } catch (e) {
-              toast.quiet((e as Error).message);
-            } finally {
-              setBusy(false);
-            }
-          }}
+          onSave={async (seen) => (await save(t, seen)) && close()}
         />
       )}
     </Sheet>
@@ -276,7 +250,7 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
   const mine = useMemo(() => new Set((home?.shows ?? []).filter((s) => s.following || s.games.length).map((s) => s.seasonId)), [home]);
   const watchers = useMemo(() => watchersOf(home, couch?.id ?? null, me), [home, couch?.id, me]);
   const named = useMemo(() => (seasonId: string) => watchers(seasonId).map((p) => p.name), [watchers]);
-  const search = useShowSearch(q, catalog, mine, named);
+  const search = useShowSearch(q, catalog, mine, named, !practice);
   // Teams and leagues beside the shows (not in the tour's practice, which types a show).
   const teams = useTeamSearch(practice ? "" : q);
   const ranked = useRankedSports(teams.data, asked);
@@ -402,9 +376,9 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
   };
   // A season on your list still opens Where are you (the user, 2026-11-05): it says so there, and its show's other seasons
   // can be picked from it.
-  const pickSeason = (s: WhereSeason, ready: boolean) => {
-    // Nothing's aired yet: nothing to ask.
-    if (s.aired === 0 && !mine.has(s.seasonId)) return addSeason(s, ready, 0);
+  const pickSeason = (s: WhereSeason, ready: boolean, more = false) => {
+    // Nothing's aired yet: nothing to ask, unless there's a season to pick first.
+    if (s.aired === 0 && !more && !mine.has(s.seasonId)) return addSeason(s, ready, 0);
     setStep({ kind: "season", s, ready });
   };
   /** A season of a listed show that's on your list already, by its listing and number. */
@@ -414,11 +388,11 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
   // the one here when it is (its row, its game), else its listing's by number. The listing's own is "no number".
   const pickOther = (tvmazeId: number, number: number | null, hit: ListingHit) => {
     const here = number != null ? catalog.find((c) => c.tvmazeId === tvmazeId && c.seasonNumber === number) : null;
-    if (here) return pickSeason(here, here.ready);
+    if (here) return setStep({ kind: "season", s: here, ready: here.ready });
     setStep({ kind: "listing", hit, season: number ?? undefined });
   };
   const pick = (r: SearchRow) => {
-    if (r.kind === "season") return pickSeason(r.season, r.season.ready);
+    if (r.kind === "season") return pickSeason(r.season, r.season.ready, r.more && !practice);
     setStep({ kind: "listing", hit: r.hit });
   };
   // The practice's demo (the user, 2026-11-01): after yours, a couple more the tour adds by itself (a show that's no game, a
@@ -509,7 +483,7 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
     : step.kind === "demoed"
       ? "Shows you add"
       : step.kind === "ready"
-        ? "Getting it ready"
+        ? "Looking it up"
         : step.kind === "practiced"
         ? step.demo
           ? "Added"
@@ -518,7 +492,10 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
           ? `Add ${step.name}?`
           : step.kind === "league"
               ? step.leagueName
-              : "How far are you?";
+              : // On your list already, or not begun: which one is all there is to ask.
+                step.kind === "season" && !practice && (mine.has(step.s.seasonId) || step.s.aired === 0)
+                ? "Which season?"
+                : "How far are you?";
   const subtitle = !step
     ? practice
       ? "Everything on TV. Playing is optional."
@@ -691,6 +668,7 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
             lookUp={!practice}
             pickable={!practice}
             onList={mine.has(step.s.seasonId)}
+            isOnList={(number) => step.s.tvmazeId != null && onList(step.s.tvmazeId, number)}
             onPick={(number, hit) => pickOther(hit.tvmazeId, number, hit)}
             couch={!!couch && !practice}
             onSave={(seen, priv, episodes) => addSeason(step.s, step.ready, seen, priv, episodes)}
@@ -789,7 +767,13 @@ function ListingWhere({
 }) {
   const { data, error } = useListingSeason(hit.tvmazeId, season);
   if (error) return <p className="text-body-small text-live">{(error as Error).message}</p>;
-  if (!data) return <div aria-busy className="h-[150px] animate-pulse rounded-[4px] bg-background" />;
+  if (!data)
+    return (
+      <div aria-busy>
+        {pickable && <PickerPlate />}
+        <div className="h-[270px] animate-pulse rounded-[4px] bg-background" />
+      </div>
+    );
   const shown = data.season;
   // A season just picked: the last one's answer stays in view (dimmed) while this one's read.
   const reading = season != null && shown?.number !== season;
@@ -808,7 +792,7 @@ function ListingWhere({
   };
   const pick: SeasonPick | undefined =
     pickable && onPick && shown && data.seasons.length > 1
-      ? { seasons: data.seasons, number: season ?? shown.number, reading, onPick: (n) => onPick(season == null && n === shown.number ? null : n) }
+      ? { seasons: data.seasons, number: season ?? shown.number, reading, mine: isOnList, onPick: (n) => onPick(season == null && n === shown.number ? null : n) }
       : undefined;
   return (
     <WhereAsk
@@ -834,6 +818,7 @@ function CatalogWhere({
   lookUp,
   pickable,
   onList,
+  isOnList,
   onPick,
   onSave,
   couch,
@@ -843,17 +828,20 @@ function CatalogWhere({
   lookUp?: boolean;
   pickable?: boolean;
   onList?: boolean;
+  /** Whether a season of this show, by number, is on your list. */
+  isOnList?: (number: number) => boolean;
   onPick: (number: number, hit: ListingHit) => void;
   couch?: boolean;
   onSave: (seen: number, priv: boolean, episodes: boolean) => void;
 }) {
   const tv = pickable && s.tvmazeId != null && s.seasonNumber != null ? s.tvmazeId : null;
-  const { data } = useListingSeason(tv);
+  const { data, isLoading } = useListingSeason(tv);
   const pick: SeasonPick | undefined =
     tv != null && data && data.seasons.length > 1 && s.seasonNumber != null
-      ? { seasons: data.seasons, number: s.seasonNumber, onPick: (n) => n !== s.seasonNumber && onPick(n, data.hit) }
+      ? { seasons: data.seasons, number: s.seasonNumber, mine: isOnList, onPick: (n) => n !== s.seasonNumber && onPick(n, data.hit) }
       : undefined;
-  return <WhereAsk s={s} start={0} cta="Add to my shows" busy={busy} lookUp={lookUp} pick={pick} onList={onList} couch={couch} onSave={onSave} />;
+  // Each season starts its own answers: how far you are in one is nothing to do with the next.
+  return <WhereAsk key={s.seasonId} s={s} start={0} cta="Add to my shows" busy={busy} lookUp={lookUp} pick={pick} picking={tv != null && isLoading} onList={onList} couch={couch} onSave={onSave} />;
 }
 
 /** Added, and getting ready (show/getting-ready.tsx): the call sheet as its rules, cast and episodes come in; Go to the show, or

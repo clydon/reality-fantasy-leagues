@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, ChevronRight, Hourglass, Lock, Plus } from "lucide-react";
 import { lockTime } from "../clock";
 import type { Move } from "../data";
@@ -8,7 +8,7 @@ import { useNav } from "../nav";
 import { paths } from "../routes";
 import { draftRoomPage, draftSoonWords, draftWhen, startWords } from "./draft-words";
 import type { ShowData } from "../screens/show-space";
-import { epName } from "@/lib/game/show-words";
+import { epName, unbroken } from "@/lib/game/show-words";
 import { dueTitle, missedMove } from "@/lib/game/due-words.js";
 import { pickAsk } from "@/lib/game/move-words.js";
 import { ownName } from "../games";
@@ -30,6 +30,9 @@ import { askGroups, verbed, dotColour, lockedInEpisode, nightGroups, nightLabel,
 import { RunnerLine } from "../manage/jobs";
 import { MomentVoteLine } from "../manage/moments";
 import { runSteps, startRun } from "./moves-run-store";
+import { Moved } from "./night";
+import { standingOf, type Standing } from "./tonight/standing";
+import { PlaceChip } from "../ui/place-chip";
 
 // The strip (the design round's step 3: docs/design-round/step3-tonight-spec.md, "Two parts every show tab shares"; Phase 0's
 // decision 2): the show's one statement of what's yours to set, under the show bar in the same place on every tab but Chat. It
@@ -60,7 +63,7 @@ export interface StripState {
    *  that offers the strip's move (the reveal's end, round e3f). */
   act?: string;
   /** The move alone, and what's due after it, for the Games tab, where the strip is open with its button (ToDo). */
-  todo?: { verb: string; game: string; leagueId: string; rest: { verb: string; game: string }[] };
+  todo?: { verb: string; game: string; leagueId: string; /** What the open plate says over its button, where the strip's own line doesn't say which game. */ line?: string; rest: { verb: string; game: string }[] };
   /** The plate's: by when what's on it is yours ("by 8 PM tonight"). */
   by?: string;
   /** Your own-pace catch-up, all set: a tap opens Your moves at that episode (the moves list is the next episode's). */
@@ -195,9 +198,17 @@ const moreLine = (show: ShowData, line: string | null, k: number) => (k > 0 && !
 function todoOf(show: ShowData, ms: Move[]): StripState["todo"] {
   const all = dueMoves(show, ms);
   const lead = all.find((m) => m.kind === "draftTurn") ?? all[0];
-  const named = (id: string) => show.games.find((g) => g.leagueId === id);
-  const say = (m: DueMove) => ({ verb: dueTitle(m.title), game: ownName(named(m.leagueId) ?? { name: "", gameName: "" }) });
-  return { ...say(lead), leagueId: lead.leagueId, rest: all.filter((m) => m !== lead).map(say) };
+  const [first, ...rest] = restOf(show, [ms[all.indexOf(lead)], ...ms.filter((_, i) => all[i] !== lead)]);
+  return { ...first, leagueId: lead.leagueId, rest };
+}
+/** Due moves, each by its verb and its game. */
+const restOf = (show: ShowData, ms: Move[]) => dueMoves(show, ms).map((m) => ({ verb: dueTitle(m.title), game: ownName(show.games.find((g) => g.leagueId === m.leagueId) ?? { name: "", gameName: "" }) }));
+/** What a game at your own pace asks of you for the episode you're on, in Home's words for it where Home has it. */
+function paceSay(show: ShowData, g: GameView): { verb: string; game: string } {
+  const m = show.moves.find((x) => x.leagueId === g.leagueId && isRequired(x) && x.kind !== "pickup");
+  if (m) return restOf(show, [m])[0];
+  const w = moveWordOf(g);
+  return { verb: w === "bets" ? "Place your bets" : w === "answers" ? "Answer your questions" : g.lineup && !g.pick ? "Set your lineup" : "Pick who stays", game: ownName(g) };
 }
 
 /** A night closed to you with nothing of yours in: what happened, which game, and what's next. No blame, and nothing to tap that can't be done. */
@@ -271,8 +282,10 @@ export function stripState(show: ShowData): StripState | null {
     return { tone: a.has ? "soon" : "due", tag: epName(show.words, a.episode, "tag"), title: `${epName(show.words, a.episode, "short")} ${what} · locks ${a.locksAt ? lockTime(Date.parse(a.locksAt)) : "when it airs"}`, line: isPick ? (a.has ? "Your pick is in" : "No pick yet") : a.has ? "Your lineup carries over" : "Nothing set yet", href: paths.gamePage(show.header?.seasonId ?? "", ahead.leagueId) };
   }
   if (night && !(draftFirst && night.tone === "set")) return night;
-  // Your own-pace games' moves for the episode you're on: before anything due live (it's what you play next), soonest episode first.
-  const mine = behind.filter((g) => !movedIn(g)).sort((a, b) => a.catchUp!.week - b.catchUp!.week);
+  // Your own-pace games' moves for the episode you're on: before anything due live (it's what you play next), soonest episode first; for one episode, in the
+  // order a run of them goes (moves-run-store.ts), which is Home's and the list's under it: the plate opened the pool while the first dot was another game's.
+  const nth = ((order) => (g: GameView) => ((i) => (i < 0 ? Infinity : i))(order.indexOf(g.leagueId)))(runSteps(show).map((s) => s.leagueId));
+  const mine = behind.filter((g) => !movedIn(g)).sort((a, b) => a.catchUp!.week - b.catchUp!.week || (nth(a) === nth(b) ? 0 : nth(a) - nth(b)));
   // A seat behind has its own week's move even while a later episode airs (E3: the Fan at Ep 5 read "Locked for Ep 7").
   if (mine.length) {
     const g = mine[0];
@@ -283,12 +296,14 @@ export function stripState(show: ShowData): StripState | null {
     const more = mine.length + open.length + paceDue.length - 1;
     // A game of questions' move (round e3b, the reveal: its bets or answers, seen since movedIn reads its sheet), in its own words: its
     // sheet over the screen you're on, in a moves run (never the game page beside its Reveal: the user, 2026-12-19).
-    const w = moveWordOf(g);
-    const sheetMove = w === "bets" || w === "answers";
+    const sheetMove = ["bets", "answers"].includes(moveWordOf(g) ?? "");
+    const say = paceSay(show, g);
     return {
       tone: "due",
       tag: epName(show.words, g.catchUp!.week, "tag"),
-      title: `${w === "bets" ? "Place your bets" : w === "answers" ? "Answer your questions" : lineup ? "Set your lineup" : "Pick who stays"}${moreIn(show, more)}`,
+      title: `${say.verb}${moreIn(show, more)}`,
+      // Open, on the Games tab: which game, and what follows it (it said "Pick who stays, until you start watching" with four due, and no name).
+      ...(isSport(show) ? {} : { todo: { ...say, leagueId: g.leagueId, ...(playing.filter((x) => !x.over).length > 1 ? { line: `${say.game} · until you start watching` } : {}), rest: [...mine.slice(1).map((x) => paceSay(show, x)), ...restOf(show, open), ...paceDue.map((x) => ({ verb: dueTitle(x.m.title), game: ownName(x.g) }))] } }),
       // One lock phrase everywhere (round e3r §8): revealing it is starting to watch it.
       line: moreLine(show, "Until you start watching", more),
       ...(sheetMove ? {} : { open: { tab: lineup ? "lineup" : "pool", leagueId: g.leagueId } }),
@@ -424,7 +439,12 @@ export function MovesStrip({ show, tab, night = true, jobs = true }: { show: Sho
   return (
     <>
       <PlayerStrip show={show} tab={tab} night={night} />
-      {jobs && <RunnerJobs show={show} />}
+      {jobs && (
+        // (On the Games tab the plate's on the page's own edges, and so is what's under it.)
+        <div className={tab === "games" ? "px-1" : undefined}>
+          <RunnerJobs show={show} />
+        </div>
+      )}
     </>
   );
 }
@@ -456,6 +476,9 @@ export function useStripGo(show: ShowData): (s: StripState) => void {
     const open = show.moves.filter(isRequired);
     const lead = open[0];
     const href = lead ? (moveCard(lead, seasonId, false).href ?? null) : null;
+    // Your turn in a draft leads what's due, and it's a page of its own with others waiting on it: straight there, never a list with it in.
+    const turn = open.find((m) => m.kind === "draftTurn");
+    if (turn && s.tone === "due" && s.tag !== "Draft" && (s.todo ? s.todo.leagueId === turn.leagueId : isSport(show) && !s.open && !s.href)) return nav.push(moveCard(turn, seasonId, false).href!);
     // A due move opens its own sheet, and every other due move follows it, back where you were at the end (moves-run.tsx; the user,
     // 2026-12-19: saving landed on the game page beside its Reveal). A draft's and an episode night's plates keep their own ways in.
     if (show.header?.show.kind !== "sport" && s.tone === "due" && (!s.night || !!s.todo) && s.tag !== "Draft" && ((s.todo && startRun(show, s.todo.leagueId)) || (s.open && startRun(show, s.open.leagueId)) || (!s.todo && startRun(show)))) return;
@@ -501,7 +524,7 @@ function PlayerStrip({ show, tab, night }: { show: ShowData; tab?: string; night
   // you've got (the user, 2026-11-18: keep the vertical real estate in check).
   const faces = s.night && s.night.groups.length <= 3 && tab !== "games" ? s.night.groups : null;
   return (
-    <section className={`px-3 pt-3 ${settled ? "nd-settle" : ""}`} data-strip={s.tone} data-strip-settled={settled || undefined}>
+    <section className={`${tab === "games" ? "px-4" : "px-3"} pt-3 ${settled ? "nd-settle" : ""}`} data-strip={s.tone} data-strip-settled={settled || undefined}>
       <button
         type="button"
         onClick={go}
@@ -511,9 +534,9 @@ function PlayerStrip({ show, tab, night }: { show: ShowData; tab?: string; night
         <StripTag s={s} />
         <span className="flex min-w-0 flex-1 flex-col justify-center gap-[3px] py-2 pl-5 pr-1">
           <b data-strip-title className="text-row font-bold leading-tight">
-            {s.title}
+            {unbroken(s.title)}
           </b>
-          {s.line && <small className={`text-body-small leading-tight ${due ? "text-plate-muted" : "text-muted-foreground"}`}>{s.line}</small>}
+          {s.line && <small className={`text-body-small leading-tight ${due ? "text-plate-muted" : "text-muted-foreground"}`}>{unbroken(s.line)}</small>}
           {faces && <NightFaces groups={faces} plate={due} locks={s.tone !== "locked"} />}
         </span>
         <span className="grid flex-none place-items-center px-2.5">
@@ -531,23 +554,23 @@ function ToDo({ s, go }: { s: StripState; go: () => void }) {
   const then = thenWords(s.todo?.rest ?? []);
   // A move that waits for you to start watching has its count in the line: the button and what follows say that.
   const cap = / · locks (.*)$/.exec(s.title)?.[1].replace(/ /g, " ");
-  const line = s.night && s.todo ? [s.todo.game, `before you watch ${s.night.name ?? s.tag}${cap ? `, by ${cap}` : ""}`].filter(Boolean).join(" · ") : s.line?.replace(/ · \d+ more moves?$/, "");
+  const line = s.todo?.line ?? (s.night && s.todo ? [s.todo.game, `before you watch ${s.night.name ?? s.tag}${cap ? `, by ${cap}` : ""}`].filter(Boolean).join(" · ") : s.line?.replace(/ · \d+ more moves?$/, ""));
   return (
-    <section className="px-3 pt-3" data-strip="due" data-todo>
+    <section className="px-4 pt-3" data-strip="due" data-todo>
       <div className="overflow-hidden rounded-[3px] bg-plate pb-3 text-plate-foreground shadow-plate">
         <div className="flex min-h-[44px] items-stretch">
           <StripTag s={s} quiet />
           <span className="flex min-w-0 flex-1 items-center py-2 pl-5 pr-3">
             <span data-strip-title className="type-row min-w-0 text-pretty leading-tight">
-              {line || s.title}
+              {unbroken(line || s.title)}
             </span>
           </span>
         </div>
         <div className="px-3 pt-2.5">
           <Btn tone="must" wide data-todo-go onClick={go}>
-            {verb}
+            {unbroken(verb)}
           </Btn>
-          {then && <p data-todo-then className="type-row mt-2.5 text-pretty">{then}</p>}
+          {then && <p data-todo-then className="mt-2.5 text-pretty text-body-small text-plate-muted">{unbroken(then)}</p>}
         </div>
       </div>
     </section>
@@ -555,7 +578,7 @@ function ToDo({ s, go }: { s: StripState; go: () => void }) {
 }
 
 /** The strip's angled tag: the episode, with a tick when it's all set and a padlock when it's locked. */
-function StripTag({ s, quiet = false }: { s: StripState; quiet?: boolean }) {
+function StripTag({ s, quiet = false, plain = false }: { s: StripState; quiet?: boolean; /** Its words alone: nothing's to do, so nothing's shut. */ plain?: boolean }) {
   const due = s.tone === "due" && !quiet;
   return (
     <span
@@ -563,7 +586,7 @@ function StripTag({ s, quiet = false }: { s: StripState; quiet?: boolean }) {
         due ? "bg-chyron text-chyron-foreground" : quiet ? "bg-background text-foreground" : "bg-secondary text-foreground"
       }`}
     >
-      {s.tone === "set" ? (
+      {plain ? null : s.tone === "set" ? (
         <Check className="nd-settle-tick size-4" strokeWidth={3} aria-hidden />
       ) : s.tone === "locked" ? (
         <Lock className="size-4" aria-hidden />
@@ -582,14 +605,16 @@ const TILE = "h-[34px] w-[26px] flex-none rounded-[2px]";
 /** One game's people for the night: its dot (always: the game, by its colour, deepened on the white plate), the faces as cast tiles
  *  (the lineup sheet's shape, small), an empty place dashed, and a padlock after a group that's locked while the rest isn't (`locks`).
  *  Locked faces read frozen (grey, dimmed): never confused with the live ones. `max`: tiles to draw, the empty places first. */
-function NightGroupTiles({ g, plate, max = Infinity, locks = true }: { g: NightGroup; plate: boolean; max?: number; locks?: boolean }) {
+function NightGroupTiles({ g, plate, max = Infinity, locks = true, dot = true }: { g: NightGroup; plate: boolean; max?: number; locks?: boolean; /** Its game's colour, where its name isn't beside it. */ dot?: boolean }) {
   const gaps = Math.min(g.open, max);
   const faces = g.faces.slice(0, Math.max(0, max - gaps));
   return (
     <span data-night-group={g.kind} data-locked={g.locked || undefined} className="flex flex-none items-center gap-[3px]">
-      <span className="grid w-3 flex-none place-items-start" aria-hidden>
-        <i className="size-2 rounded-full" style={{ background: dotColour(g, plate) }} />
-      </span>
+      {dot && (
+        <span className="grid w-3 flex-none place-items-start" aria-hidden>
+          <i className="size-2 rounded-full" style={{ background: dotColour(g, plate) }} />
+        </span>
+      )}
       {faces.map((f) => (
         <Face key={f.id} src={f.photo} name={f.name} className={`${TILE} text-detail ${g.locked && g.frozen ? "opacity-70 grayscale" : ""}`} />
       ))}
@@ -597,7 +622,7 @@ function NightGroupTiles({ g, plate, max = Infinity, locks = true }: { g: NightG
         <span
           key={i}
           data-night-open
-          className={`grid ${TILE} place-items-center outline-dashed outline-[1.5px] -outline-offset-[1.5px] ${plate ? "text-plate-muted outline-plate-muted" : "text-muted-foreground outline-edge"}`}
+          className={`grid ${TILE} place-items-center outline-[1.5px] -outline-offset-[1.5px] ${plate ? "text-plate-muted outline-plate-muted" : "text-muted-foreground outline-edge"}`}
         >
           <Plus className="size-3.5" aria-hidden />
         </span>
@@ -637,7 +662,7 @@ const names = (xs: string[]) => (xs.length < 3 ? xs.join(" and ") : `${xs.slice(
 const verbOf = (g: NightGroup) => (g.kind === "none" ? "" : g.kind === "ask" ? (g.due ? askWord(g.note ?? "") : "Edit") : g.locked ? "Locked" : g.kind === "replace" ? "Choose" : g.due || g.open ? (g.kind === "pick" ? "Pick" : "Set") : "Edit");
 
 /** Something of yours here still to set. */
-const unsetIn = (g: NightGroup) => g.kind !== "none" && !g.locked && (g.due || g.open > 0);
+export const unsetIn = (g: NightGroup) => (g.kind !== "none" && !g.locked && (g.due || g.open > 0)) || !!g.ahead?.must;
 
 /** The night locked with nothing of yours in: said, never "All set" and never "No pick yet" (the walk, 2026-12-23). */
 const missedIn = (g: NightGroup) => (g.kind === "pick" || g.kind === "lineup") && g.locked && !g.faces.length;
@@ -646,59 +671,83 @@ const missedIn = (g: NightGroup) => (g.kind === "pick" || g.kind === "lineup") &
 const unsetWords = (g: NightGroup) =>
   `${g.name} · ${g.kind === "ask" ? (g.note ?? "").replace(/^./, (c) => c.toLowerCase()) : g.kind === "replace" ? `nobody in for ${g.left ?? "who left"}` : g.kind === "pick" ? "no pick" : g.open ? `${g.open} open ${g.open === 1 ? "slot" : "slots"}` : g.captainless ? "no captain" : "not set for this episode"}`;
 
-/** The plate's line under "Before you watch": how many are left, else what's true of them. A game that asks nothing (an Outlast team) isn't
- *  "All set", and a pick that never went in isn't either. */
+/** The plate's line: how many are left, else what's true of them. A game that asks nothing (an Outlast team) isn't "All set", and a pick that
+ *  never went in isn't either; with nothing you could still change, there's nothing to do, and it says that (never "Locked"). */
 export function plateWords(groups: NightGroup[]): string {
   const unset = groups.filter(unsetIn).length;
   const asks = groups.filter((g) => g.kind !== "none");
   if (unset) return `${unset} to set`;
   const missed = asks.filter(missedIn);
-  if (missed.length) return missed.length === 1 ? `Locked · nothing in for ${missed[0].name}` : `Locked · nothing in for ${missed.length} games`;
-  return !asks.length ? "Nothing to set" : asks.every((g) => g.locked) ? "Locked" : "All set";
+  if (missed.length) return missed.length === 1 ? `Nothing went in for ${missed[0].name}` : `Nothing went in for ${missed.length} games`;
+  // (A later episode's is in and could still be changed: set, and "Nothing to do" over "Change it by Mon 8 PM" read as two answers.)
+  return shutTo(groups) && !groups.some((g) => g.ahead) ? NOTHING : "All set";
 }
+/** Nothing here is yours to do before you watch: every move of the night is shut to you, and none was missed. */
+const shutTo = (groups: NightGroup[]) => !groups.some(unsetIn) && groups.filter((g) => g.kind !== "none").every((g) => g.locked && !missedIn(g));
+const NOTHING = "Nothing to do";
 
 /** The plate's rows under its head, at most: past them the rest fold into one row (the user, 2026-11-18: "keep the vertical real
  *  estate in check... who's to know how many games could be going on"). Three games show three rows, as before; seven show two and
  *  the fold. */
 const PLATE_ROWS = 3;
+/** A row's faces, at most: past them a count, so how you stand keeps to a line or two beside them. */
+const FACES = 3;
 
-/** One game's row on the plate: its name, its people, the move in words, its verb; the way into that game's move. */
-function NightRow({ g, plate, onGo }: { g: NightGroup; plate: boolean; onGo: (g: NightGroup) => void }) {
+/**
+ * One game's row on the plate: its name and your place in it, how that moved over the last one you saw; then your people beside how you stand
+ * ("16.5 points · 3 behind Jordan": the Games tab's own line), or the move while there's one to make. The whole row is the way in.
+ */
+function NightRow({ g, stand, plate, all, onGo }: { g: NightGroup; /** Its first row says how you stand in it. */ stand: Standing | null; plate: boolean; /** Every row of the plate is locked: its head says so, once. */ all: boolean; onGo: (g: NightGroup) => void }) {
   const muted = plate ? "text-plate-muted" : "text-muted-foreground";
   const who = g.faces.map((f) => first_(f.name)).filter(Boolean);
-  // A big lineup (a sport's nine) is counted, not named: its faces show four, the rest a "+N".
-  const big = g.faces.length + g.open > 4;
-  const words =
-    g.kind === "none" || g.kind === "ask"
-      ? (g.note ?? "")
-      : unsetIn(g) && g.verb
-      ? [g.verb, g.kind === "lineup" && g.open ? `${g.open} ${g.open === 1 ? "place" : "places"} empty` : null].filter(Boolean).join(" · ")
+  const move = g.ahead?.must
+    ? g.ahead.words
+    : unsetIn(g) && g.verb
+      ? [g.verb, g.kind === "lineup" && g.open ? `${g.open} ${g.open === 1 ? "place" : "places"} empty` : null].filter(Boolean).join(" · ")
       : missedIn(g)
-      ? g.kind === "pick" ? "No pick went in" : "No lineup went in"
-      : g.kind === "replace"
-      ? `${g.left ?? "Someone"} left · pick who comes in`
-      : big
-        ? [`${g.faces.length} starting`, g.open ? `${g.open} open` : null].filter(Boolean).join(" · ")
-        : [who.length ? names(who) : g.kind === "pick" ? "No pick yet" : "Nobody yet", g.kind === "lineup" && g.open ? `${g.open} open` : g.captainless ? "no captain" : null].filter(Boolean).join(" · ");
+        ? g.kind === "pick" ? "No pick went in" : "No lineup went in"
+        : g.kind === "replace"
+          ? `${g.left ?? "Someone"} left · pick who comes in`
+          : g.kind === "ask" || (g.kind === "none" && !who.length)
+            ? (g.note ?? null)
+            : !who.length
+              ? g.kind === "pick" ? "No pick yet" : "Nobody yet"
+              : null;
+  // Your people in words beside their photos: three by name, more (a best ball's five, a sport's nine) as a count.
+  const people = !who.length ? null : who.length > 3 ? `${who.length} ${g.kind === "none" ? "on your team" : "starting"}` : `${names(who)}${g.still ? " still in" : ""}`;
+  const short = g.kind === "lineup" && g.open ? `${g.open} open` : g.captainless ? "no captain" : null;
+  const lead = move ?? stand?.fact ?? people ?? "";
+  // A later one already in is what's yours to know here: it's their names' place.
+  const under = (move ? [stand?.fact] : [g.ahead?.words ?? (lead === people ? null : people), short]).filter(Boolean).join(" · ");
+  const verb = g.ahead?.must ? g.ahead.verb : (unsetIn(g) && g.verb) || g.locked ? "" : verbOf(g);
   return (
-    <button type="button" data-plate-row={g.kind} onClick={() => onGo(g)} className={`nd-press block min-h-[60px] w-full border-t px-3 py-2 text-left ${plate ? "border-plate-foreground/10" : "border-border"}`}>
-      <span className="flex items-baseline gap-2">
-        <span className={`type-caption min-w-0 flex-1 truncate text-detail tracking-[0.05em] ${muted}`}>{g.name}</span>
-        {/* Where you stand going in (the Start card's plate: the user's pick, 2026-11-28, "Before you watch + places"). */}
-        {g.stat && (
-          <span data-plate-stat className="flex flex-none items-baseline gap-1">
-            <b className="type-num text-num-row leading-none">{g.stat.big}</b>
-            <small className={`text-[12px] ${muted}`}>{g.stat.of}</small>
+    <button
+      type="button"
+      data-plate-row={g.kind}
+      aria-label={[g.name, stand?.chip, stand?.moved ? `${stand.moved > 0 ? "up" : "down"} ${Math.abs(stand.moved)}` : null, lead, under, verb || (g.locked ? "Too late to change" : null)].filter(Boolean).join(". ")}
+      onClick={() => onGo(g)}
+      className={`nd-press block min-h-[60px] w-full border-t px-3 py-2.5 text-left ${plate ? "border-plate-foreground/10" : "border-border"}`}
+    >
+      <span className="flex min-h-[22px] items-baseline gap-2">
+        <span className="type-row min-w-0 flex-1 text-pretty">{g.name}</span>
+        {stand?.chip && (
+          <span data-plate-stat={stand.chip} className="flex flex-none items-baseline gap-1.5">
+            <Moved by={stand.moved} small />
+            <PlaceChip form={stand.chip} tone={stand.won ? "good" : "ink"} />
+            {/\d(st|nd|rd|th)$/.test(stand.chip) && stand.of > 1 && <small className={`type-small ${muted}`}>of {stand.of}</small>}
           </span>
         )}
       </span>
-      <span className="mt-1 flex items-center gap-2.5">
-        <NightGroupTiles g={g} plate={plate} max={4} />
-        {big && <span className={`type-num -ml-1 flex-none text-num-row font-bold ${muted}`}>+{g.faces.length + g.open - 4}</span>}
-        {/* Never cut: a long line of names takes a second line (the alert strip's rule: grow, don't truncate). */}
-        <span className="min-w-0 flex-1 text-pretty text-row font-semibold leading-snug">{words}</span>
-        <span className={`flex flex-none items-center gap-0.5 text-body-small font-bold ${g.locked || g.kind === "none" ? muted : ""}`}>
-          {unsetIn(g) && g.verb ? null : verbOf(g)}
+      <span className="mt-2 flex items-center gap-2.5">
+        {g.faces.length + g.open > 0 && <NightGroupTiles g={g} plate={plate} max={FACES} locks={false} dot={false} />}
+        {g.faces.length + g.open > FACES && <span className={`type-num -ml-1 flex-none text-num-row font-bold ${muted}`}>+{g.faces.length + g.open - FACES}</span>}
+        {/* Never cut: a long line takes a second one (the alert strip's rule: grow, don't truncate). */}
+        <span className="min-w-0 flex-1">
+          <span data-plate-lead className={`type-row block text-pretty leading-snug ${move ? "" : "font-normal"}`}>{lead}</span>
+          {under && <small className={`type-small block text-pretty ${muted}`}>{under}</small>}
+        </span>
+        <span className={`flex flex-none items-center gap-0.5 text-body-small font-bold ${verb ? "" : muted}`}>
+          {verb || (g.locked && !all ? <Lock className="size-3.5" aria-hidden /> : null)}
           <ChevronRight className="size-4" aria-hidden />
         </span>
       </span>
@@ -723,17 +772,26 @@ export function NightPlate({ show, s, settled, seasonId, lockable = true }: { sh
   const muted = due ? "text-plate-muted" : "text-muted-foreground";
   const line = due ? "border-plate-foreground/10" : "border-border";
   const n = s.night!.episode;
+  const nothing = shutTo(s.night!.groups);
+  // With nothing to do it's how your games stand, so the tag says as of when.
+  const tag = nothing && show.seenThrough ? { ...s, tag: `After ${epName(show.words, show.seenThrough, "short")}` } : s;
+  // How you stand in each game, said on its first row.
+  const stands = useMemo(() => new Map((show.play ?? []).map((g) => [g.leagueId, standingOf(show, g)])), [show]);
   // The ones that need you first (a stable sort keeps the rest in the games' order).
   const groups = [...s.night!.groups].sort((a, b) => Number(unsetIn(b)) - Number(unsetIn(a)) || Number(missedIn(b)) - Number(missedIn(a)));
   // Closed with nothing in: that's its news, not what to do before you watch.
   const missed = groups.some(unsetIn) ? null : missedWords(show, n, groups);
-  const unset = groups.filter(unsetIn);
+  // (A later episode's isn't this one's to lock in.)
+  const unset = groups.filter((g) => unsetIn(g) && !g.ahead?.must);
   const folds = groups.length > PLATE_ROWS;
   const shown = folds ? groups.slice(0, PLATE_ROWS - 1) : groups;
   const rest = folds ? groups.slice(PLATE_ROWS - 1) : [];
   const restUnset = rest.filter(unsetIn).length;
   // (A game with a row above and one here is counted above.)
   const restGames = new Set(rest.filter((g) => !shown.some((x) => x.leagueId === g.leagueId)).map((g) => g.leagueId)).size || 1;
+  const row = (g: NightGroup) => (
+    <NightRow key={g.key} g={g} stand={groups.find((x) => x.leagueId === g.leagueId) === g ? (stands.get(g.leagueId) ?? null) : null} plate={due} all={s.tone === "locked"} onGo={go} />
+  );
   // Four faces fit beside the words; past them, three and a count.
   const restTiles = rest.length > 4 ? rest.slice(0, 3) : rest;
   // One still to set starts the moves run at itself, as the strip's tap does on every other tab: its sheet, then the next one's, back here.
@@ -751,9 +809,10 @@ export function NightPlate({ show, s, settled, seasonId, lockable = true }: { sh
     <section className={`px-3 pt-3 ${settled ? "nd-settle" : ""}`} data-strip={s.tone} data-night-plate data-night-games={groups.length}>
       <div className={`overflow-hidden rounded-[3px] ${due ? "bg-plate text-plate-foreground shadow-plate" : "bg-card text-foreground outline-1 -outline-offset-1 outline-border"}`}>
         <div className="flex min-h-[60px] items-stretch">
-          <StripTag s={s} />
+          <StripTag s={tag} plain={nothing} />
           <span className="flex min-w-0 flex-1 flex-col justify-center gap-1 py-2 pl-5 pr-2">
-            <b className="type-head">{missed ? missed.title : "Before you watch"}</b>
+            {/* Something to do before the next one, or only how your games stand. */}
+            <b className="type-head">{missed ? missed.title : nothing ? "Your games" : "Before you watch"}</b>
             <small className={`text-detail leading-tight ${muted}`}>{missed ? missed.line : [plateWords(groups), due ? s.by : null].filter(Boolean).join(" · ")}</small>
           </span>
           {/* "I made my picks, I'm about to watch" (the user): the honour system as one deliberate tap, where the moves are. */}
@@ -777,9 +836,7 @@ export function NightPlate({ show, s, settled, seasonId, lockable = true }: { sh
           </span>
           )}
         </div>
-        {shown.map((g) => (
-          <NightRow key={g.key} g={g} plate={due} onGo={go} />
-        ))}
+        {shown.map(row)}
         {folds && !more && (
           // The rest, folded: a face a game (an empty place where one's missing), what they need, and the way to open them here.
           <button type="button" data-night-fold={rest.length} aria-expanded={false} onClick={() => setMore(true)} className={`nd-press block min-h-[60px] w-full border-t px-3 py-2 text-left ${line}`}>
@@ -791,7 +848,7 @@ export function NightPlate({ show, s, settled, seasonId, lockable = true }: { sh
                 ))}
                 {rest.length > restTiles.length && <span className={`type-num text-num-row font-bold ${muted}`}>+{rest.length - restTiles.length}</span>}
               </span>
-              <span className="min-w-0 flex-1 text-row font-semibold leading-snug">{restUnset ? `${restUnset} to set` : "All set"}</span>
+              <span className="min-w-0 flex-1 text-row font-semibold leading-snug">{restUnset ? `${restUnset} to set` : rest.every((g) => g.locked || g.kind === "none") ? "" : "All set"}</span>
               <span className="flex flex-none items-center gap-0.5 text-body-small font-bold">
                 Show
                 <ChevronDown className="size-4" aria-hidden />
@@ -801,9 +858,7 @@ export function NightPlate({ show, s, settled, seasonId, lockable = true }: { sh
         )}
         {folds && more && (
           <>
-            {rest.map((g) => (
-              <NightRow key={g.key} g={g} plate={due} onGo={go} />
-            ))}
+            {rest.map(row)}
             <button type="button" data-night-fold-less onClick={() => setMore(false)} className={`nd-press flex min-h-11 w-full items-center gap-1 border-t px-3 text-body-small font-semibold ${line} ${muted}`}>
               Show less
               <ChevronDown className="size-4 rotate-180" aria-hidden />

@@ -14,6 +14,7 @@
 //   episodesOf(page) its own list of them: { n, title, date }
 //   facesOf(page)    the fan wiki's face of each of them, by the name of their own page and of the picture
 //   sidesOf(page)    who was on which team each week, where the page charts it
+//   teamsOf(page)    who's on each team, where it has them in columns
 //   agree(a, b)      two charts of one season side by side: how much they both say, and where they differ
 //
 // It says nothing yet of the show's own questions: those are its rulebook's (docs/SHOW-GAPS.md, row 2). Pure: `page` is the API's answer.
@@ -276,6 +277,21 @@ function sidesOf(page) {
   return null;
 }
 
+/** Who's on each team, where the page has a column a team and their short names under it: Map(short name → "Red Team"). */
+function teamsOf(page) {
+  for (const g of gridsIn(htmlOf(page))) {
+    const h = g.slice(0, 2).findIndex((r) => uniq(r.map(text)).filter((t) => /^team \S|\S team$/i.test(t)).length > 1);
+    if (h < 0) continue;
+    const at = g[h].map((c, i) => (/^team \S|\S team$/i.test(text(c)) ? i : -1)).filter((i) => i >= 0);
+    // (Pairs listed under their team take two columns each: the other tables say it plainly.)
+    if (uniq(at.map((i) => text(g[h][i]))).length !== at.length) continue;
+    const out = new Map();
+    for (const r of g.slice(h + 1)) for (const i of at) if (text(r[i])) out.set(text(r[i]), text(g[h][i]));
+    if (out.size >= at.length * 3) return out;
+  }
+  return null;
+}
+
 /** A row a daily, by its heads: `head` is every heading over a column, joined. */
 function guideOf(page) {
   const out = [];
@@ -292,7 +308,8 @@ function guideOf(page) {
         to: nums[nums.length - 1],
         challenge: of(r, /\b(challenge|mission)$/, /winner|type/)[0] || null,
         gender: of(r, /gender/)[0] || null,
-        winners: of(r, /winner/, /outcome|pick|selection|vote/),
+        // (A mission's outcome is whose day it was; an elimination's is another thing.)
+        winners: of(r, /mission outcome winner|winner/, /(?<!mission )outcome|pick|selection|vote/),
         sentIn: of(r, /contestants|selections|nominees|voted in|called out|pick/, /outcome/),
         game: of(r, /game$/)[0] || null,
         won: of(r, /outcome.*winner|winner.*outcome/),
@@ -337,6 +354,33 @@ function castOf(page) {
       if (!at || kinds.length < 2) continue;
       const names = at.names.length ? at.names.map((i) => ({ name: cells[i], gender: !at.men ? null : i === at.names[0] ? 'Man' : 'Woman' })) : [{ name: cells.slice(0, at.from > 0 ? at.from : at.finish).filter(Boolean).pop(), gender }];
       for (const n of names) if (n.name && n.name.length < 60 && !out.some((x) => x.name === n.name)) out.push({ name: n.name, side, from: at.from >= 0 ? cells[at.from] : null, finish: cells[at.finish], gender: n.gender });
+    }
+  }
+  return out;
+}
+
+/** The first seasons' teams, before anybody was sent home: a table a team under its own caption, "Player" and where they came from, with no Finish. */
+function rosterOf(page) {
+  const out = [];
+  for (const m of htmlOf(page).matchAll(/<caption\b[^>]*>([\s\S]*?)<\/caption>([\s\S]*?)<\/table>/gi)) {
+    const side = words(m[1]);
+    if (!/ team$/i.test(side)) continue;
+    const [grid] = gridsIn(`<table>${m[2]}</table>`);
+    if (!grid || !/^player$/i.test(text(grid[0][0]))) continue;
+    for (const r of grid.slice(1)) if (text(r[0]) && !out.some((x) => x.name === text(r[0]))) out.push({ name: text(r[0]), side: side.replace(/ team$/i, ''), from: text(r[1]) || null });
+  }
+  return out;
+}
+/** How the fan wiki says each of them finished, men and women apart: [{ name, finish, gender, note }] ("Runners-up / in Handsome Reward"; "Replacement"). */
+function finishesOf(page) {
+  const out = [];
+  for (const m of htmlOf(page).matchAll(/<caption\b[^>]*>\s*((?:Fe)?male) contestants?\s*<\/caption>([\s\S]*?)<\/table>/gi)) {
+    const [grid] = gridsIn(`<table>${m[2]}</table>`);
+    const at = grid ? grid[0].findIndex((c) => /^finish$/i.test(text(c))) : -1;
+    if (at < 0) continue;
+    for (const r of grid.slice(1)) {
+      const [name, ...note] = text(r[at - 1]).split(' / ');
+      if (name) out.push({ name, finish: text(r[at]), gender: /^fe/i.test(m[1]) ? 'Woman' : 'Man', note: note.join(' / ') });
     }
   }
   return out;
@@ -442,4 +486,4 @@ function agree(one, two) {
   return out;
 }
 
-module.exports = { TITLES, urlOf, legendOf, meaning, chartOf, sidesOf, guideOf, castOf, episodesOf, facesOf, personFor, folded, agree };
+module.exports = { TITLES, urlOf, legendOf, meaning, chartOf, sidesOf, teamsOf, rosterOf, finishesOf, guideOf, castOf, episodesOf, facesOf, personFor, folded, agree };
