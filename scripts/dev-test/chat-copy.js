@@ -84,7 +84,8 @@ const real = (errors) => [...new Set(errors.filter((e) => !/blocked by CORS poli
       for (const [what, sel] of [["a row that waits", "[data-held]"], ["a card", "[data-night]:not([data-night-row])"], ["an older night's row", "[data-night-row]"]]) {
         const one = page.locator(sel).last();
         if (!(await one.count())) { console.log(`      person ${n}: none of ${what}`); continue; }
-        await one.scrollIntoViewIfNeeded();
+        // (Where a thumb would have it: one under the posters is slid out first.)
+        await one.tap({ trial: true });
         await still(300);
         const y = await page.evaluate(() => Math.round(scrollY));
         await one.tap();
@@ -92,8 +93,8 @@ const real = (errors) => [...new Set(errors.filter((e) => !/blocked by CORS poli
         await still(2200);
         await shot(what.replace(/\W+/g, "-"));
         const there = at();
-        const b = back();
-        const label = await b.getAttribute("aria-label").catch(() => null);
+        const b = page.locator(".nd-showbar").getByRole("button", { name: "Chat", exact: true });
+        const label = (await b.count()) ? "Back, which says Chat," : null;
         if (await b.count()) await b.tap();
         else await page.goBack();
         await page.waitForURL(/\/chat(\?|$)/, { timeout: 8000 }).catch(() => {});

@@ -3480,7 +3480,7 @@ Three runs at once on the real game: a party of five and four strangers against 
 The user picked C, one Chat for the couch ("Chat Ill take your rec"). **The build's order is [PLAN-talk.md](PLAN-talk.md); its slices are what's open.** The design: [design-round/talk/intent.md](design-round/talk/intent.md) (what's true, the hard questions, the columns, trying to spoil it), pfd.md, shape.md; the lab `/welcome/talk-lab`, or with no
 server `scripts/dev-test/talk-lab-static.js`.
 
-- **850** The build, in six slices. 1 to 3 are live (5.8 and 5.13). 4, the one Chat, is built on `talk-round` and waits for the user's look (RELEASE-TALK-4.md); then 5, answering, and 6, the notes. [L]
+- **850** The build, in six slices. 1 to 3 are live (5.8 and 5.13). 4, the one Chat, has the user's yes and goes up in 5.21 (RELEASE-TALK-4.md); then 5, answering, and 6, the notes. [L]
 - **857** "Show the score" on a held game you're watching as if live does nothing in its league's Chat (league-chat.tsx): the recording holds its talk whether the score's shown or not. Its tap should end the recording, as the watch along's Skip does. [S]
 - **858** The night's ask moves the moment anybody writes (`room_versions`), so a phone's traffic says something was just said, never what. Only worth it if a couch of strangers ever uses it. [S]
 - **859** (tonight.tsx NextEpisode) While an episode is on air, a night planned for an earlier one isn't on Tonight. (The rest of 859, buttons moving on the watch along's start and on Your clock as late reads came in, is fixed on `lost-signal`: the ways in stand at the phone's foot, check-start-still.js.) [S]

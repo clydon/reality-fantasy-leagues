@@ -157,7 +157,8 @@ const check = (ok, what, got) => {
   await p.waitForURL(/\/episodes\?page=ep11/, { timeout: 15_000 });
   await p.locator(`[data-record="${world.EP}"] [data-how-was-it]`).waitFor({ timeout: 30_000 });
   check(true, "Episode 11's page, told with what was said");
-  await p.goBack();
+  await p.locator(".nd-showbar").getByRole("button", { name: "Chat", exact: true }).click({ timeout: 10_000 }).catch((e) => check(false, "its Back says Chat", e.message.split("\n")[0]));
+  await p.waitForURL(/\/chat$/, { timeout: 10_000 }).catch(() => p.goBack());
   await loaded(p);
   check((await stream(p)).length > 5, "and back is Chat");
 
