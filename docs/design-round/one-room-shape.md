@@ -161,7 +161,7 @@ no password. Riley walks in later, and the first thing she reads, where the newe
 |---|---|
 | Who can turn the letters off, or take somebody out | Anybody on the couch |
 | Letters off | Nobody new. Whoever's in stays, and the same letters work when they're on again |
-| Taken out | At once, with what they said tonight, and the letters change, since they had them. Undo puts all of it back, for two minutes, and their phone goes back in by itself |
+| Taken out | At once, with what they said tonight, and the letters change, since they had them. Undo puts all of it back, for two minutes, and their phone goes back in by itself. With two taken out, it never brings back letters the other one has |
 | The couch's switch off | The letters go off with it, unless somebody else from the couch is still there |
 | The last of the couch goes | They all do, five minutes on (twenty where the phone's only gone quiet): "Sam's gone. That's it for tonight" |
 | The game's over | Half an hour after the final |
@@ -178,13 +178,14 @@ no password. Riley walks in later, and the first thing she reads, where the newe
 | Four that a page of ours has (/home, /desk) | That page: the letters come after every one of them (next.config.ts, `fallback`) |
 | Ours, in the party's own box | The door |
 
-**What somebody could do on purpose, and what stops it** (`src/lib/server/letters-gate.ts`, `letters.ts`; each is tried by `node scripts/dev-test/check-letters.js`, and `--propped` takes eighteen of them away in turn: it notices every one):
+**What somebody could do on purpose, and what stops it** (`src/lib/server/letters-gate.ts`, `letters.ts`; each is tried by `node scripts/dev-test/check-letters.js`, and `--propped` takes twenty of them away in turn: it notices every one):
 
 | | |
 |---|---|
 | Try letters till they work | Five wrong ones and that address waits a minute, then two, four, to an hour: about 45 tries in a game, of 23,328. An IPv6 address counts by its home |
 | Read back, or read the couch's anything else | His phone's never told whose couch it is. It says a *pass*, for that one game, and the server finds the couch; what's his to read begins the second he came. Asked every address the app answers, as him, there's not a word of theirs |
 | Stay, once he's out | The pass is asked at every read and every word |
+| Leave accounts lying about | None's made for somebody who isn't let in: the letters off, or it's full |
 | Be Riley | A name that's somebody's there, or looks like it (R i l e y, r1ley), is a no |
 | Bring a crowd | Twenty-five at once; eight new accounts an hour from one address |
 | Put a link of his in front of them | No links in the talk, and no Reddit thread: his page doesn't offer to add one, nor say there's none, and the route refuses it, whatever couch he says it's for, while he's there and once he's been taken out |

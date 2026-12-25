@@ -191,24 +191,30 @@ export async function takeOut(user: SessionUser, body: { couch?: unknown; league
   changed(n);
   return nightOn(n);
 }
-/** Taken out by mistake: back in as they were, what they'd said with them, and the letters they came by if nobody's come by the new ones. */
+/** Taken out by mistake: back in as they were, what they'd said with them, and the letters as they were too, if it's their going that changed them and nobody's
+ *  come by the new ones. (As they were as they went, never the ones they came by: somebody taken out before them has those.) */
 export async function putBack(user: SessionUser, body: { couch?: unknown; league?: unknown; event?: unknown; who?: unknown }): Promise<Night> {
   const n = nightFrom(body.couch, body.league, body.event);
   if ((await requireCouch(user, n.couchId)) === "viewer") throw new HttpError(403, "Only people on the couch let people in");
   const who = typeof body.who === "string" ? body.who : "";
   await tx(async (db) => {
     const now = await lettersNow(db, n);
+    // (takeOut does it all in one go, so the old ones ended, and these were made, the moment they went.)
+    const { rows: before } = await db.query(
+      `SELECT l.letters FROM watch_letters cur JOIN watch_letters l ON l.couch_id = cur.couch_id AND l.event_id = cur.event_id AND l.ended_at = cur.made_at
+         JOIN watch_guests g ON g.couch_id = cur.couch_id AND g.event_id = cur.event_id AND g.user_id = $3 AND g.out_at = cur.made_at
+        WHERE cur.couch_id = $1 AND cur.event_id = $2 AND cur.ended_at IS NULL AND NOT EXISTS (SELECT 1 FROM watch_guests x WHERE x.couch_id = $1 AND x.event_id = $2 AND x.letters = cur.letters)`,
+      [n.couchId, n.event, who]
+    );
     const { rows } = await db.query(
-      "UPDATE watch_guests w SET out_at = NULL, out_why = NULL, lines = NULL FROM watch_guests was WHERE was.id = w.id AND w.couch_id = $1 AND w.event_id = $2 AND w.user_id = $3 AND w.out_why = 'taken' AND w.out_at > now() - interval '2 minutes' RETURNING was.lines, w.letters",
+      "UPDATE watch_guests w SET out_at = NULL, out_why = NULL, lines = NULL FROM watch_guests was WHERE was.id = w.id AND w.couch_id = $1 AND w.event_id = $2 AND w.user_id = $3 AND w.out_why = 'taken' AND w.out_at > now() - interval '2 minutes' RETURNING was.lines",
       [n.couchId, n.event, who]
     );
     if (!rows.length) throw new HttpError(409, "That's too long ago to undo. Send them the letters again.");
     await putLines(db, rows[0].lines ?? []);
-    if (!now || now.letters === rows[0].letters) return;
-    const { rows: by } = await db.query("SELECT 1 FROM watch_guests WHERE couch_id = $1 AND event_id = $2 AND letters = $3", [n.couchId, n.event, now.letters]);
-    if (by.length) return;
+    if (!now || !before.length) return;
     await db.query("DELETE FROM watch_letters WHERE couch_id = $1 AND event_id = $2 AND ended_at IS NULL", [n.couchId, n.event]);
-    await db.query("UPDATE watch_letters SET ended_at = NULL, open = $4 WHERE couch_id = $1 AND event_id = $2 AND letters = $3", [n.couchId, n.event, rows[0].letters, now.open]);
+    await db.query("UPDATE watch_letters SET ended_at = NULL, open = $4 WHERE couch_id = $1 AND event_id = $2 AND letters = $3", [n.couchId, n.event, before[0].letters, now.open]);
   });
   letBack(who, n);
   changed(n);
@@ -289,17 +295,28 @@ export async function atDoor(raw: unknown, me: string | null, from: string): Pro
   };
 }
 
-/** A name to come in by, for somebody with no account yet: one that won't do is a no in words. Never one that looks like anybody's on the couch or in it. */
+/** Nobody new, in words: the letters are off, or it's full. */
+const notNow = (f: Found, open: boolean, guests: number): HttpError | null =>
+  !open ? new HttpError(403, `${f.by.name} isn't letting anybody new in`, { why: "no" }) : guests >= MOST ? new HttpError(403, "It's full", { why: "full" }) : null;
+
+/** A name to come in by, for somebody with no account yet: one that won't do is a no in words, and so is a door that's shut, since the account's made next.
+ *  Never one that looks like anybody's on the couch or in it. */
 export async function nameFor(raw: unknown, letters: unknown, from: string): Promise<string> {
   const r = await find(letters, from);
   if ("no" in r) throw noDoor(r.no);
+  const at = [r.found.couchId, r.found.event];
+  const [{ rows }, { rows: g }] = await Promise.all([
+    pool.query(
+      `SELECT ${PERSON_NAME_SQL("u")} AS name FROM couch_members cm JOIN "user" u ON u.id = cm.user_id WHERE cm.couch_id = $1
+       UNION SELECT ${PERSON_NAME_SQL("u")} FROM watch_guests g JOIN "user" u ON u.id = g.user_id WHERE g.couch_id = $1 AND g.event_id = $2 AND g.out_at IS NULL`,
+      at
+    ),
+    pool.query("SELECT count(*)::int AS n FROM watch_guests WHERE couch_id = $1 AND event_id = $2 AND out_at IS NULL", at),
+  ]);
+  const shut = notNow(r.found, r.found.open, g[0].n);
+  if (shut) throw shut;
   const name = nameOf(raw);
   if (!name) throw new HttpError(400, "Not that one. Try another.", { field: "name" });
-  const { rows } = await pool.query(
-    `SELECT ${PERSON_NAME_SQL("u")} AS name FROM couch_members cm JOIN "user" u ON u.id = cm.user_id WHERE cm.couch_id = $1
-     UNION SELECT ${PERSON_NAME_SQL("u")} FROM watch_guests g JOIN "user" u ON u.id = g.user_id WHERE g.couch_id = $1 AND g.event_id = $2 AND g.out_at IS NULL`,
-    [r.found.couchId, r.found.event]
-  );
   // (All of it as one word too: "R i l e y" goes by R, and reads as Riley.)
   const [as, whole] = [alike(name.split(/\s+/)[0]), alike(name)];
   if (rows.some((x) => alike(x.name) === as || alike(x.name) === whole)) throw new HttpError(409, "Taken here. Add a letter.", { field: "name" });
@@ -321,10 +338,8 @@ export async function comeIn(userId: string, raw: unknown, o: { pick?: unknown }
       "SELECT (SELECT out_at IS NULL FROM watch_guests WHERE couch_id = $1 AND event_id = $2 AND user_id = $3) AS already, (SELECT count(*)::int FROM watch_guests WHERE couch_id = $1 AND event_id = $2 AND out_at IS NULL) AS guests",
       [f.couchId, f.event, userId]
     );
-    if (!rows[0].already) {
-      if (!now?.open || now.letters !== f.letters) throw new HttpError(403, `${f.by.name} isn't letting anybody new in`, { why: "no" });
-      if (rows[0].guests >= MOST) throw new HttpError(403, "It's full", { why: "full" });
-    }
+    const shut = rows[0].already ? null : notNow(f, !!now?.open && now.letters === f.letters, rows[0].guests);
+    if (shut) throw shut;
     const { rows: g } = await db.query(
       `INSERT INTO watch_guests AS g (couch_id, league, event_id, user_id, letters, sent_by, pick) VALUES ($1, $2, $3, $4, $5, $6, $7)
        ON CONFLICT (couch_id, event_id, user_id) DO UPDATE SET letters = EXCLUDED.letters, sent_by = EXCLUDED.sent_by, pick = COALESCE(EXCLUDED.pick, g.pick), lines = NULL,
@@ -384,14 +399,21 @@ export async function guestIn(userId: string, pass: string): Promise<GuestIn> {
   }
   return { ...n, pass, since: g.came_at, by: g.by_name, game: g.game };
 }
-/** They've gone, of their own accord. */
-export async function leaveNight(userId: string, pass: string): Promise<void> {
-  const { rows } = isUuid(pass) ? await pool.query("UPDATE watch_guests SET out_at = now(), out_why = 'left' WHERE id = $1 AND user_id = $2 AND out_at IS NULL RETURNING couch_id, league, event_id", [pass, userId]) : { rows: [] };
+/** They've gone, of their own accord. Whether the letters they came by would let them in again, now. */
+export async function leaveNight(userId: string, pass: string): Promise<boolean> {
+  const { rows } = isUuid(pass)
+    ? await pool.query(
+        `UPDATE watch_guests g SET out_at = now(), out_why = 'left' WHERE g.id = $1 AND g.user_id = $2 AND g.out_at IS NULL
+         RETURNING g.couch_id, g.league, g.event_id, EXISTS (SELECT 1 FROM watch_letters l WHERE l.letters = g.letters AND l.ended_at IS NULL AND l.open AND NOT ${OVER("l")}) AS back`,
+        [pass, userId]
+      )
+    : { rows: [] };
   for (const r of rows) {
     const n: Room = { couchId: r.couch_id, league: r.league, event: r.event_id };
     dropHere(userId, n);
     changed(n);
   }
+  return !!rows[0]?.back;
 }
 /** Whether somebody's on one of a league's games by somebody else's letters now, or was tonight till they were taken out: nothing they find goes in front of
  *  anybody on it (a Reddit thread: api/reddit/pick), whatever couch of their own they say it's for. */

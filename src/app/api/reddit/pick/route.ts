@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { apiRoute } from "@/lib/server/api-route";
 import { isApprovedUser, isUuid, requireAuth } from "@/lib/server/auth-helpers";
-import { HttpError } from "@/lib/server/http-error";
+import { HttpError } from "@/lib/server/db";
 import { guestOn } from "@/lib/server/letters";
 import { isUsable, type Whose } from "@/lib/reddit-added";
 import { redditFor, redditOn, threadById, threadIdOf } from "@/lib/server/reddit";

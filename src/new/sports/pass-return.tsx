@@ -3,11 +3,18 @@
 import { useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { leaveByPass, usePassesIn } from "../data";
-import { dropPass, useLastPass } from "../pass";
+import { dropPass, useLastPass, type Pass } from "../pass";
 import { ReturnBar } from "../ui/return-bar";
 import { toast } from "../ui/toast";
 import { Faces } from "../welcome/invite-faces";
 import { useOpenSportLive } from "./live-open";
+
+/** Out of one for good, by your own hand; and that its letters bring you back, only if they do. */
+export function leavePass(p: Pass) {
+  dropPass(p.event);
+  const left = "You’ve left";
+  void leaveByPass(p.pass).then((back) => toast(back ? `${left}. The same letters bring you back` : left), () => toast(left));
+}
 
 /** Out of a watch along you came to by somebody's letters, and still in it (its × closes it, and nobody's put out by that): a bar with whose it is, on every page,
  *  since nothing else of yours has that game on it. As an episode's own is (show/watch-return.tsx). Mounted once, signed in. */
@@ -41,11 +48,7 @@ export function PassReturn() {
       label={`Back to the watch along with ${p.by.name}: ${p.name}`}
       onOpen={() => open(p.league, p.event, { live: true })}
       drop="Leave it"
-      onDrop={() => {
-        void leaveByPass(p.pass).catch(() => {});
-        dropPass(p.event);
-        toast("You’ve left. The same letters bring you back");
-      }}
+      onDrop={() => leavePass(p)}
     />
   );
 }

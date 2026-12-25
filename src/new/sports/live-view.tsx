@@ -9,7 +9,7 @@ import { BEHIND_EVERY_MS, EVERY_MS, LiveGame } from "@/lib/sports/live";
 import { liveNflClock, nflSeconds } from "@/lib/sports/nfl-clock";
 import { estimateNbaClock, nbaSeconds } from "@/lib/sports/nba-clock";
 import { type GameState, type Play, type Stats } from "@/lib/sports/sport";
-import { useOnGame, useYourTeams, readReddit, useCouchGames, useGameQuestions, useGamesQuestions, redditWindow, useCouchSwitch, useCurrentCouch, useHome, useLeagueRoom, roomUnsent, useMySportsGames, useRedditGame, useRedditAdded, useRoomActions, useGamesAt, useSeasonsGames, useSetRecording, useSportsRecordings, leaveByPass, outOf } from "../data";
+import { useOnGame, useYourTeams, readReddit, useCouchGames, useGameQuestions, useGamesQuestions, redditWindow, useCouchSwitch, useCurrentCouch, useHome, useLeagueRoom, roomUnsent, useMySportsGames, useRedditGame, useRedditAdded, useRoomActions, useGamesAt, useSeasonsGames, useSetRecording, useSportsRecordings, outOf } from "../data";
 import { byPass, dropPass, usePass, type Pass } from "../pass";
 import type { RedditComment } from "@/lib/server/reddit";
 import type { MatchupCouchGame, RedditPlace, RoomChat, ThreadInUse } from "../data";
@@ -26,6 +26,7 @@ import { Here, lastHeard, type CouchDoor, type InIt } from "../ui/here";
 import { couchDoor } from "../ui/couch-door";
 import { sayAlone, unsayAlone, useAloneRoom } from "./alone";
 import { EndedPlate, useGameLetters, useRoomLook } from "./letters";
+import { leavePass } from "./pass-return";
 import { offsetText, PRESENT_MS } from "@/lib/game/watch-along";
 import { heldNames } from "@/lib/game/said";
 import { LookProvider } from "../show/people-look";
@@ -476,9 +477,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once for each reason, however often it's said
   }, [out?.why, event]);
   const leave = () => {
-    void leaveByPass(pass!.pass).catch(() => {});
-    dropPass(event);
-    toast("You’ve left. The same letters bring you back");
+    leavePass(pass!);
     // (Once the list it was tapped in has taken its own entry back off the history: ui/sheet-history.ts.)
     window.setTimeout(onClose, 60);
   };
