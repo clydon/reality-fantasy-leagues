@@ -11,6 +11,7 @@ import { closeMoves, openMove } from "./moves";
 import { RunBar, runBack, runClosed, runOn, setRun, setRunClosers, stillMaking, useRun } from "./moves-run-store";
 import { closeQuestions, openSheet } from "./questions";
 import { askAfterSave } from "./remind";
+import { usePickAsk } from "./replace/open";
 import { TwistSheet } from "./twist-sheet";
 import { ReplaceSheet } from "./waivers";
 
@@ -24,12 +25,16 @@ setRunClosers({ moves: () => closeMoves(), questions: () => closeQuestions(), ca
 export function usePageRun(show: ShowData, g: GameView) {
   const making = show.header?.show.kind !== "sport" && !show.readOnly && stillMaking(show, g);
   const was = useRef(making);
+  // Somebody new is picked in a sheet over the page, which stays up for them to look, or change it: the next game's waits till that's closed (2026-12-25: it
+  // came up over "Kilby's in for Brady" and its Done).
+  const { ask, open } = usePickAsk();
+  const picking = open && ask?.leagueId === g.leagueId;
   useEffect(() => {
-    if (was.current === making) return;
+    if (picking || was.current === making) return;
     was.current = making;
     if (making) return runBack(g.leagueId);
     if (glanceOf(g, { next: show.upNext?.number ?? null }).now.state !== "locked" && g.pick?.open !== false) runOn(show, g.leagueId);
-  }, [making, show, g]);
+  }, [making, picking, show, g]);
 }
 
 /** The run's host on the show's screens: opens each step's sheet, holds the gap, and says how it ended. */
