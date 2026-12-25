@@ -44,12 +44,15 @@ const OUT = path.join(".ui-atlas", "levers", "walk");
     ok("the sentence changes with the tap", await says(/When somebody’s out, you\s+play on without them/));
     ok("and says what's usual", await says(/Usually you pick someone new/));
     await shot("rule-changed");
-    await p.getByRole("button", { name: /Every setting/ }).click();
+    ok("and it's saved, with Undo", await says(/Saved, from Episode 8/));
+    // (By its left end: the toast with Undo stands over its right for a few seconds, as the app's does.)
+    await p.getByRole("button", { name: /Every setting/ }).click({ position: { x: 30, y: 20 } });
     await p.locator("[data-which=odd]").click();
     ok("Every setting has it among what's changed", await says(/When somebody’s out\s+Play on without them/));
     await shot("every-changed");
     await p.getByRole("button", { name: "Fantasy league" }).click();
     ok("Back is where you were, still changed", await says(/you\s+play on without them/));
+    await p.waitForTimeout(4500);
     await where("runs");
     await p.locator("[data-pick-for=Rose]").click();
     await p.locator("[data-pick=Kilby]").click();

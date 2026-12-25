@@ -11,6 +11,7 @@ import { DueMark, LongMark, OutMark, PlayMark, PointsMark, ShareMark, TeamMark_,
 import type { Rule } from "../../manage/rules/sentences";
 import { num } from "../../show/replace/types";
 import { Avatar } from "../../ui/bars";
+import { toast } from "../../ui/toast";
 import { castOf, COUCH, CUP, cupPoints, friend, LEAGUE, type World } from "./couch";
 import { useGo } from "./go";
 
@@ -46,12 +47,15 @@ export function useGame(w: World, game: GameKey, at: At, start: Partial<Set> = {
   const { live } = useGo();
   const id = `${game}:${at}`;
   const [s, setS] = useState<Set>(() => (live ? KEPT.get(id) : undefined) ?? { ...(game === "league" ? LEAGUE_SET : CUP_SET), ...start });
-  const put = <K extends keyof Set>(k: K, v: Set[K]) =>
-    setS((x) => {
-      const to = { ...x, [k]: v };
-      if (live) KEPT.set(id, to);
-      return to;
-    });
+  const keep = (to: Set) => {
+    if (live) KEPT.set(id, to);
+    setS(to);
+  };
+  const put = <K extends keyof Set>(k: K, v: Set[K]) => {
+    const was = s;
+    keep({ ...s, [k]: v });
+    toast(at === "mid" ? `Saved, from Episode ${game === "league" ? 8 : 4}` : "Saved", { undo: () => keep(was), ms: 4000 });
+  };
   const c = castOf(w);
   const early = at === "start";
   const ep = game === "league" ? 7 : 3;

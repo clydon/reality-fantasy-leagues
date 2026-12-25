@@ -3,6 +3,7 @@
 // The lab as a page of its own to tap through (scripts/dev-test/levers-lab-static.js --try): a bar over it that says whose phone this is and where, and every
 // button on the screens under it goes where it would.
 import { useCallback, useMemo, useState } from "react";
+import { toast, ToastHost } from "../../ui/toast";
 import type { World } from "./couch";
 import { Go, type Going, type Q } from "./go";
 import { LeversLab } from "./lab";
@@ -41,6 +42,7 @@ export function TryLevers({ world }: { world: World }) {
           value={at}
           onChange={(e) => {
             const p = PLACES.find((x) => x.id === e.target.value)!;
+            toast.dismiss();
             setAt(p.id);
             setPath([p.q]);
             setN((x) => x + 1);
@@ -54,6 +56,7 @@ export function TryLevers({ world }: { world: World }) {
         </select>
       </div>
       <LeversLab key={n} world={world} q={clean} />
+      <ToastHost />
     </Go.Provider>
   );
 }

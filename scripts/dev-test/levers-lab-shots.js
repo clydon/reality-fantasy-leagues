@@ -18,6 +18,7 @@ const height = Number(arg("height", "760"));
 const out = arg("out", path.join(".ui-atlas", "levers", "shots"));
 const as = arg("as", "");
 
+// A name, the address, and what's tapped first, if anything.
 const FRAMES = [
   // A game's settings: in words (A), its week drawn (B), the list (C).
   ["rules-start", "v=rules&at=start"],
@@ -25,6 +26,7 @@ const FRAMES = [
   ["rules-mid", "v=rules&at=mid"],
   ["rules-mid-out", "v=rules&at=mid&open=out"],
   ["rules-mid-play", "v=rules&at=mid&open=play"],
+  ["rules-mid-saved", "v=rules&at=mid&open=out", "[data-way=out]"],
   ["rules-odd", "v=rules&at=mid&out=short"],
   ["rules-merge", "v=rules&at=start&out=merge"],
   ["rules-over", "v=rules&at=text"],
@@ -98,7 +100,7 @@ const GONE = /\b(waiver|claims?|free agen\w+|add\/drop|fallback|window|commissio
   const errs = [];
   p.on("pageerror", (e) => errs.push(e.message));
   try {
-    for (const [name, q] of FRAMES) {
+    for (const [name, q, tap] of FRAMES) {
       if (only.length && !only.some((o) => name === o || (o.endsWith("*") && name.startsWith(o.slice(0, -1))))) continue;
       errs.length = 0;
       n++;
@@ -106,6 +108,7 @@ const GONE = /\b(waiver|claims?|free agen\w+|add\/drop|fallback|window|commissio
       await p.locator("[data-levers-lab]").waitFor({ state: "attached", timeout: 20000 }).catch(() => bad(name, `never drew: ${errs[0] ?? ""}`));
       await p.evaluate(() => Promise.all([document.fonts.ready, ...[...document.images].map((i) => i.complete || new Promise((r) => ((i.onload = i.onerror = r), setTimeout(r, 5000))))]));
       await p.waitForTimeout(650);
+      if (tap) await p.locator(tap).click().then(() => p.waitForTimeout(700));
       const id = new URLSearchParams(q).get("open");
       // A row far down the page is brought up to be seen, under the page's own bar.
       if (id) await p.evaluate((x) => { const e = document.querySelector(`[data-setting="${x}"]`) ?? null; if (e && e.getBoundingClientRect().bottom > innerHeight) { e.scrollIntoView({ block: "center" }); } }, id).then(() => p.waitForTimeout(200));

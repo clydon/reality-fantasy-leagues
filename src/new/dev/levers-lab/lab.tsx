@@ -12,11 +12,15 @@
 //   nfl       a sport's settings and its waivers: &open=
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useMemo } from "react";
+import { ToastHost } from "../../ui/toast";
 import { FACES, type World } from "./couch";
+import { useGo } from "./go";
 import { VIEWS } from "./views";
 
 export function LeversLab({ world, q }: { world: World; q: Record<string, string | undefined> }) {
   const me = q.me ?? "sam";
+  // (The page to tap through has one of its own, which outlives each screen.)
+  const { live } = useGo();
   const client = useMemo(() => {
     const c = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity, refetchOnMount: false, refetchOnWindowFocus: false } } });
     const person = (id: string) => ({ userId: id, name: FACES[id].name, role: id === "sam" ? "owner" : "member", joinedAt: "2026-09-20T00:00:00Z", colour: FACES[id].colour, picture: null, face: FACES[id].face, watching: [] });
@@ -32,6 +36,7 @@ export function LeversLab({ world, q }: { world: World; q: Record<string, string
     <QueryClientProvider client={client}>
       <div data-levers-lab={q.v ?? "rules"} className="dark min-h-dvh bg-background text-foreground" style={q.big ? { zoom: Number(q.big) } : undefined}>
         <View w={world} q={q} me={me} />
+        {!live && <ToastHost />}
       </div>
     </QueryClientProvider>
   );
