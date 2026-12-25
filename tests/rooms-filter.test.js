@@ -77,6 +77,8 @@ test("a name that's one of them doesn't get in by being cut short", () => {
 test("swearing goes, and so does everything that only looks like the other", () => {
   assert.ok(FINE.length > 90);
   assert.deepEqual(FINE.filter(stops), []);
+  // Nor for being somewhere to go: "Kik" isn't the start of anybody's name.
+  assert.deepEqual(FINE.filter((x) => !("text" in textOf(x))), []);
 });
 test("every team and every player's name in the NFL, NBA, MLB and NHL can be said", () => {
   assert.ok(NAMES.words.length > 4000 && NAMES.teams.length > 300);

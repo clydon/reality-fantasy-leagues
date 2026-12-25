@@ -247,7 +247,7 @@ const longNumber = (x: string) =>
       .replace(/[\s().+\-_/,*#]+/g, "")
   );
 const ENDS = "com|net|org|io|gg|co|me|tv|app|ly|xyz|info|link|site|online|dev|us|uk";
-const LINK = new RegExp(`://|www\\.|[a-z0-9-]+\\.(${ENDS})\\b|\\b[a-z0-9-]+ ?(\\(dot\\)|\\[dot\\]| dot ) ?(${ENDS})\\b|(^|\\s)@\\w|\\w@\\w|\\b(discord|telegram|whatsapp|snapchat|kik|onlyfans)\\b`, "i");
+const LINK = new RegExp(`://|www\\.|[a-z0-9-]+\\.(${ENDS})\\b|\\b[a-z0-9-]+ ?(\\(dot\\)|\\[dot\\]| dot ) ?(${ENDS})\\b|(^|\\s)@\\w|\\w@\\w|(?<!\\p{L})(discord|telegram|whatsapp|snapchat|kik|onlyfans)(?!\\p{L})`, "iu");
 const link = (x: string) => LINK.test(x.normalize("NFKC"));
 
 const tidy = (x: string, max: number) =>
