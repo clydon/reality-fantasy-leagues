@@ -23,10 +23,10 @@
 //   pickem  (round 21, not in the default) a week's Pick'em: pickem-week-world.js (the stand-in football league mid-week, alex's
 //           week Pick'em started); Joanna from a reminder, Andrew from This week's card, Conor looking for records and injuries.
 //   busy    (the couch-quiet round, 2026-12-06, not in the default) busy-couch-world.js: the couch on Survivor with seven football
-//           games piled up (three meant solo), chats in them, a game on now; Joanna (casey, Survivor only), Andrew (riley) on game
-//           night, Conor (alex) with a pile of games: Home and a league's front page.
+//           games piled up (three meant solo), chats in them, a game on now; Joanna (casey, Survivor only), riley on game
+//           night, alex with a pile of games: Home and a league's front page.
 //   spoil   (2026-12-07, not in the default) no scores spoiled walking in: results-world.js --clinch (tonight's two games final hours
-//           ago, alex's picks on them) with Eagles at Jets on now; Conor (alex) before watching his recording, Andrew (riley) 20
+//           ago, alex's picks on them) with Eagles at Jets on now; alex before watching his recording, riley 20
 //           minutes behind the Jets. A `spoiled` check lists what reads as a result in each first view.
 //   matchup (the redesign's matchup screen, round 2, 2026-12-19, not in the default) Casey on redesign-map-world.js's Cowboys at
 //           Giants: double taps on a team and Take back, a mis-tap, Back, a slow network, a quick change, a locked question.
@@ -1910,7 +1910,7 @@ async function pickemWorld(pool) {
 // ---------------------------------------------------------------------------------------------------------------------------
 // The busy world (2026-12-06, a human walkthrough design session: sports quieter on the couch, a league's front page): busy-couch-world.js,
 // the couch on Survivor with seven football games piled up (four shared, three meant solo), chats in them, Bills at Chiefs on now and
-// riley watching it. Joanna (casey) plays only Survivor; Andrew (riley) drives by on game night; Conor (alex) made a pile of games.
+// riley watching it. casey plays only Survivor; riley drives by on game night; alex made a pile of games.
 
 async function busyWorld(pool) {
   const busy = require("./busy-couch-world");

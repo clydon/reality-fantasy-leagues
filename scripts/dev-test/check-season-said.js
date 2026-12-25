@@ -2,7 +2,7 @@
 //   - Season predictions opened on Tonight and on the game's Answers tab: answers read as people and words (never as stored), a long
 //     question stays inside its card, a question still to settle says so (never "Nobody saw it coming"), and someone who answered
 //     nothing is said once.
-//   - The chat said "Andrew and Andrew revealed Ep 12" of one person in two games; it says nothing of who revealed what now.
+//   - The chat said "Riley and Riley revealed Ep 12" of one person in two games; it says nothing of who revealed what now.
 // Needs the lane's dev server (BASE) and a --live glance world of the `season` game (Morgan answered nothing there):
 //   node scripts/dev-test/glance-world.js --games=season --episodes=8 --live --dress=real --out=.ui-atlas/glance/world-season.json
 //   node scripts/dev-test/glance-world.js --games=season --state=over --live --dress=real --out=.ui-atlas/glance/world-season-over.json
