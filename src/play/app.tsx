@@ -374,7 +374,7 @@ function Missing({ early, event, starts, own, onOwn, onRetry, onLeave }: { onRet
   }, [early, event]);
   return (
     <main data-missing={early ? "early" : "away"} className="flex min-h-[100svh] flex-col justify-end px-4 pb-[calc(28px+env(safe-area-inset-bottom,0px))] text-white">
-      <h1 className="type-title gl-54">{early ? (starts ? `It starts at ${hourOf(starts)}` : "It hasn’t started") : "That one isn’t coming through"}</h1>
+      <h1 className="type-title gl-54 text-balance">{early ? (starts ? `It starts at ${hourOf(starts).replace(" ", "\u00a0")}` : "It hasn’t started") : "That one isn’t coming through"}</h1>
       <p className="gl-20 mb-6 mt-3 font-semibold leading-snug">{early ? `Keep this open and it begins by itself, at ${startWord(LEAGUE)}. Or play this one till then.` : own ? "Try again once there’s a signal." : "Its plays come from ESPN, and ESPN isn’t answering. You can play this one instead."}</p>
       {!own && <Bar data="own" title="Play" line={`${c.teams.map((t) => t.name).join(" at ")}, from the start`} onClick={onOwn} end={<ChevronRight className="size-7" strokeWidth={2.75} aria-hidden />} />}
       <div className={`mt-1.5 grid gap-1.5 ${early ? "" : "grid-cols-2"}`}>
