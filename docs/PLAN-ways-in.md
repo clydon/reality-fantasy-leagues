@@ -1,6 +1,6 @@
 # The ways in: a party, a game, a couch
 
-> **Status (2026-12-24): drawn and planned, nothing built.** Branch `ways-in`. The story the user reads: [A party, a game, a couch](https://claude.ai/artifact/V2UXRppd3bKd8GJWzJU38i) (private). Its source: [design-round/ways-in/](design-round/ways-in/) (`draw.js` draws `screens.jsx`;
+> **Status (2026-12-24, evening): the user said yes, and slices 1a, 1b and 2 are being built,** a branch a slice, each on the one before (`ways-1a`, `ways-1b`, `ways-2`), from release 5.18 with the show pages joined (903c1971c). Nothing's live. The story the user reads: [A party, a game, a couch](https://claude.ai/artifact/V2UXRppd3bKd8GJWzJU38i) (private). Its source: [design-round/ways-in/](design-round/ways-in/) (`draw.js` draws `screens.jsx`;
 > [design.md](design-round/ways-in/design.md) says why each screen is as it is). Files and lines are as of aa60ed8ef.
 
 **The user, 2026-12-24,** having sent somebody a week of NFL picks: "did I accidentally invite this user to our couch or just the game?" It was both. "We should default to just this game then have an explicit "invite to couch too?" ... sometime you have a
@@ -79,7 +79,24 @@ Each can go live alone. 0513 to 0516 and 0520 are other branches'.
 | The game's on their pages, and they can leave it | `show-space.ts` `readGames`: with a couch asked for, also "games of mine whose couch I'm not on". `backstage-members.ts:54` takes a game with no couch |
 | Everybody in a game has their right animal and colour, **and never a photo** | `me/home/route.ts` brings them for people in your games who are on none of your couches; `data.ts` `facesOf` reads them |
 | A guest can't bring anybody in | `leagues/[id]/invites` takes any member today: only people on the couch |
-| **"Just this game" on somebody's sheet,** for whoever owns the couch | `person-sheet.tsx`; `justThisGame` beside `leaveCouch` in `couch-joins.ts`: their row out of `couch_members`, their seats kept. It says first what they keep and what they stop seeing. No push, no line in Chat. Undo for ten seconds |
+| **"Just this game" on somebody's sheet,** for whoever owns the couch | `couch/just-this-game.tsx`, `server/just-this-game.ts`, `/api/couches/[id]/people/[userId]`: their row out of `couch_members`, their seats kept. It says first what they keep and what they stop seeing. No push, no line in Chat. Undo for ten seconds |
+
+**Found while building it, and in it too:**
+
+- **The couch's link is still in their messages,** and would have put them straight back. For them it's a way to their games now, and says nothing of the couch. The next one anybody on the couch sends is a new code, and that one brings them back.
+- **Their own code for the couch** stops with them, and comes back with the Undo.
+- **Their bell and their phone.** The couch's notices go from the bell, and the pages a phone kept are forgotten (0493), or Home would have come up with the couch on it once more.
+- **A game they ran alone** goes to whoever started the couch, if they're in it, else to whoever's been in it longest.
+- **The desk** named the couch to anybody with a seat as it deleted a game or a couch, or put somebody back.
+- **Who plays with them** comes with Home (`mates`: a name, an animal, a colour, never a photo), so the table, the picks and "Alex and Riley have picked too" still say who.
+- A read marks a game they're a guest in (`guest`), and gives no couch for it.
+
+**The count (restore_513, read only):** 68 seats in couches' games, and none whose person isn't on that couch. Nobody's put off a couch by 1a.
+
+**If the release before 1a comes back:**
+
+- **What happens to a guest:** they're on the couch again the next time they open Home, and going forward again doesn't take them off: Just this game has to be tapped once more.
+- **How we'd know:** `scripts/dev-test/just-games-back.sql` finds anybody left with just their games who's on that couch with nobody having asked them back. While 1a or later is up it's empty.
 
 **1b, the link. Migration 0517:** `game_invites` (code, league_id, created_by, created_at, expires_at), `league_memberships.invited_by`.
 
@@ -154,11 +171,13 @@ Last, only if it's missed, and after the couch's one Chat is live (PLAN-talk's s
 
 A couch's own link and code. How a couch's people join its games. "Ask me first" and locked games: a link asks the same. Who sees what I watch: a guest sees none of it either way. Early access: a game's code lets somebody in as a couch's does (`lib/signups.ts`).
 
-## Asked of the user
+## Asked of the user, and answered
 
-1. **Is Dad's name enough to start,** with a password only when he wants another phone? *Yes.* (PLAN-guests asked it on December 22 too.)
-2. **Can Dad watch along with you while a game's on?** *Yes, only while he's there, with his face showing.*
-3. **Is a party's own page enough for everybody at first,** the couch too, with your own games over it later? *Yes: getting Gran in with four letters matters more.*
+*Yes to all three, on December 24, with "just this game" as the usual choice and "Invite to the couch too?" asked for on its own.*
+
+1. **Dad's name is enough to start,** with a password only when he wants another phone (slice 3).
+2. **Dad can watch along with you while a game's on,** only while he's there, with his face showing (slice 5).
+3. **A party's own page is enough for everybody at first,** the couch too, with your own games over it later (slice 6, after rooms).
 
 ## Noticed, and left
 

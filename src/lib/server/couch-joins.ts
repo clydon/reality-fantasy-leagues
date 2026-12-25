@@ -13,7 +13,7 @@ import { isUuid, type SessionUser } from "./auth-helpers";
 import { outPreview, takeOut } from "./backstage-members";
 import { plainChange, recordChange } from "./change-log";
 import { makeCode, normalizeCode } from "./codes";
-import { couchMembers, ensureOwner, leftWithGames, newCouch, requireCouch } from "./couches";
+import { askedBack, couchMembers, ensureOwner, leftWithGames, newCouch, requireCouch } from "./couches";
 import { pool, HttpError, withLeagueLock } from "./db";
 import { lateStages, seatIn } from "./stages";
 import { followLeagueProgress } from "./follows";
@@ -280,8 +280,7 @@ export async function joinCouch(user: SessionUser, rawCode: unknown, opts: { let
       [found.couchId, user.id]
     );
     await ensureOwner(c, found.couchId);
-    // Left with just their games once, and asked back since: that's over.
-    await c.query("UPDATE admin_changes SET undone_at = now(), undone_by = $2 WHERE entity = 'couch' AND entity_id = $1::text AND action = 'just-games' AND after->>'userId' = $2 AND undone_at IS NULL", [found.couchId, user.id]);
+    await askedBack(c, found.couchId, user.id);
     return { couchId: found.couchId, name: rows[0].name as string, already: was.length > 0 };
   });
   // Everyone already on it hears (step 15 part 2: Invites and join requests), once it's committed.
