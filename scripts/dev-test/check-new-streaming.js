@@ -60,7 +60,7 @@ function check(ok, what, detail = "") {
   try {
     const fx = await fixture.up(pool);
     const st = await streamingFixture.up(pool, fx);
-    const so = await soloFixture.up(pool);
+    await soloFixture.up(pool);
     const S = st.seasons;
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/survivor.jpg' WHERE slug = 'zt-nd-survivor'`);
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/traitors.jpg' WHERE slug = 'zt-nd-traitors'`);
@@ -120,9 +120,9 @@ function check(ok, what, detail = "") {
     check(of(hc, S.severed) && of(hc, S.soon) && !of(hc, S.fresh) && !of(hc, S.wire) && !extra.members.some((m) => m.watching.includes(S.fresh)), "casey (alex's other couch): what alex streams, not what couch A's others do");
     // Since step 15 part 1 each member's face comes too (their chosen colour and picture version); since part 3, how far each is in
     // what they watch openly (`at`: What your couch sees' Where I am, on by default; check-new-sharing.js turns it off), and only that; and
-    // which of those they're behind the latest episode of and haven't been on the app since it aired (`away`).
+    // which of those they're behind the latest episode of and haven't been on the app since it aired (`away`), and which they took up this week (`began`).
     check(
-      couch.members.every((m) => Object.keys(m).sort().join() === "at,away,colour,face,joinedAt,moved,name,picture,role,userId,watching" && Object.keys(m.at).sort().join() === [...m.watching].sort().join() && m.away.every((id) => m.watching.includes(id))),
+      couch.members.every((m) => Object.keys(m).sort().join() === "at,away,began,colour,face,joinedAt,moved,name,picture,role,userId,watching" && Object.keys(m.at).sort().join() === [...m.watching].sort().join() && [...m.away, ...Object.keys(m.began)].every((id) => m.watching.includes(id))),
       "members carry what they watch openly, how far in each (Where I am), and their face: nothing else",
       JSON.stringify(couch.members[0])
     );
@@ -306,7 +306,7 @@ function check(ok, what, detail = "") {
       // Home: a season watched at your own pace says how many are left, never that one's on.
       await pg.goto(`${BASE}/home`, { waitUntil: "load" });
       await pg.locator(`[data-tile="${S.severed}"]`).waitFor({ timeout: 30_000 });
-      if (!(await pg.locator(`[data-tile="${S.severed}"][data-lit]`).count())) await pg.locator(`[data-tile="${S.severed}"]`).click();
+      if (!(await pg.locator(`[data-tile="${S.severed}"][aria-current]`).count())) await pg.locator(`[data-tile="${S.severed}"]`).click();
       await pg.locator(`[data-door="${S.severed}"]`).waitFor({ timeout: 15_000 });
       await pg.waitForTimeout(900);
       const stage = await A.text("[data-stage]");
@@ -338,7 +338,7 @@ function check(ok, what, detail = "") {
       await ffRow.waitFor({ timeout: 30_000 });
       await pg.waitForTimeout(800);
       const ffText = ((await ffRow.textContent()) ?? "").replace(/\s+/g, " ");
-      check(/First to finish/.test(ffText) && new RegExp(`${fixture.username("alex")} · ZT Done Binge, in 5 days`).test(ffText), "By the numbers: First to finish · alex · ZT Done Binge, in 5 days", ffText);
+      check(/^You ?First to finish: ZT Done Binge, in 5 days$/.test(ffText.trim()), "By the numbers, as alex: You, First to finish: ZT Done Binge, in 5 days", ffText);
       await ffRow.scrollIntoViewIfNeeded();
       await A.shot("numbers-first-finish");
       await A.wide("By the numbers");

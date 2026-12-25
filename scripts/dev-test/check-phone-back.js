@@ -87,19 +87,31 @@ const hinted = (page) =>
     5000
   );
 
-// A tap on something that does nothing (a heading or a line of text), so the page has had a tap.
+// A tap on something that does nothing (a heading or a line of text, or the page's own edge where every line of it is a button), so the page has
+// had a tap. (A page that has only just opened may have nothing on it yet: a build is there sooner than what it says.)
 async function tap(page) {
-  const pt = await page.evaluate(() => {
+  let pt = null;
+  for (let i = 0; i < 50 && !pt; i++) {
+    if (i) await page.waitForTimeout(200);
+    pt = await still(page);
+  }
+  if (!pt) throw new Error("nothing to tap on " + page.url());
+  await page.touchscreen.tap(pt.x, pt.y);
+}
+const still = (page) =>
+  page.evaluate(() => {
     for (const el of document.querySelectorAll("h1, h2, h3, p")) {
       if (el.closest("a, button, [role=button], label, input, summary, [role=dialog]")) continue;
       const r = el.getBoundingClientRect();
       if (r.width > 20 && r.height > 8 && r.top > 0 && r.bottom < innerHeight) return { x: r.left + 4, y: r.top + r.height / 2 };
     }
+    if (document.body.innerText.length > 80)
+      for (let y = innerHeight - 160; y > 120; y -= 20) {
+        const el = document.elementFromPoint(3, y);
+        if (el && !el.closest("a, button, [role=button], label, input, summary, [role=dialog]")) return { x: 3, y };
+      }
     return null;
   });
-  if (!pt) throw new Error("nothing to tap on " + page.url());
-  await page.touchscreen.tap(pt.x, pt.y);
-}
 
 (async () => {
   const pool = new Pool({ connectionString: DB });
