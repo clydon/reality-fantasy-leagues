@@ -102,7 +102,8 @@ function prover({ load, q, couch }) {
     const seasons = [...new Set(leagues.map((l) => l.season))];
     for (const season of seasons) {
       const own = (await get(`/api/seasons/${season}/archive?record=1&couch=${couch}`)).won;
-      const winners = (x, g) => winnersOf(g).map((i) => (x.people[i].gone ? x.people[i].name : x.people[i].id)).sort();
+      // (By account wherever there is one: somebody who's only in the game has theirs in both reads.)
+      const winners = (x, g) => winnersOf(g).map((i) => ((p) => (p.gone && p.gone !== "guest" ? p.name : p.id))(x.people[i])).sort();
       const mineIn = (x) => x.games.filter((g) => g.seasonId === season && g.at[x.people.findIndex((p) => p.id === id)] != null);
       check(same(mineIn(own).map((g) => g.id).sort(), mineIn(w).map((g) => g.id).sort()), `${no(id)}: a season's own finished games (S${seasons.indexOf(season) + 1})`, [mineIn(own).map((g) => game.get(g.id)), mineIn(w).map((g) => game.get(g.id))]);
       for (const g of mineIn(own)) {
