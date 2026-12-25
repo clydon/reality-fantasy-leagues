@@ -66,6 +66,8 @@ export interface LiveOptions extends PollerOptions {
   startsAt?: string | number | null;
   /** After every ask, whether or not anything changed. */
   onChange?: (game: LiveGame) => void;
+  /** Each answer as it came, once it's been read (new/sports/kept-game.ts keeps the last). */
+  onAnswer?: (summary: EspnSummary) => void;
 }
 
 /**
@@ -315,6 +317,7 @@ export class LiveGame extends Poller {
 
   private readonly base: string;
   private readonly onChange?: (game: LiveGame) => void;
+  private readonly onAnswer?: (summary: EspnSummary) => void;
   /** Answers in a row that looked behind what's had (take). */
   private behind = 0;
 
@@ -326,6 +329,18 @@ export class LiveGame extends Poller {
     this.base = (o.base ?? LIVE_SITE).replace(/\/$/, "");
     this.startsAt = msOf(o.startsAt ?? null);
     this.onChange = o.onChange;
+    this.onAnswer = o.onAnswer;
+  }
+
+  /**
+   * The last answer this phone had of the game, `at` when it had it: drawn till the first of this visit's (the app closed in the middle, and opened again).
+   * Nothing's been asked by it, and one that comes after an answer changes nothing.
+   */
+  seed(summary: EspnSummary, at: number): void {
+    if (this.asOf !== null) return;
+    this.take(summary);
+    this.asOf = at;
+    this.notify();
   }
 
   /** ESPN's summary for the game. */
@@ -359,11 +374,14 @@ export class LiveGame extends Poller {
     if (!res.ok) throw new Error(`ESPN answered ${res.status}`);
     const summary = (await res.json()) as EspnSummary;
     if (!summary?.header) throw new Error("ESPN's answer has no game");
+    let changed: boolean;
     try {
-      return this.take(summary);
+      changed = this.take(summary);
     } catch (e) {
       throw new Error(`couldn't read ESPN's answer: ${(e as Error).message}`);
     }
+    this.onAnswer?.(summary);
+    return changed;
   }
 
   protected notify(): void {
