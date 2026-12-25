@@ -387,6 +387,32 @@ test("what somebody types waits for your television, unless they're as far behin
   assert.ok(sam.game.people(n.now).some((w) => w.name === "Rams won"));
 });
 
+test("one table for everybody: a phone that wouldn't have asked one is asked it as soon as enough of the rest have answered", () => {
+  const { facts, averages } = KEPT;
+  // Kit's phone makes something else of the same players, so what it would ask of them is something else too.
+  const odd = averages.map((a) => ({ ...a, PYDS: a.PYDS * 0.45, RYDS: a.RYDS * 2.4, RECYDS: a.RECYDS * 0.4 }));
+  const first = ((q) => ({ at: q.at, text: q.text }))(questionsOf(facts, averages)[0].q);
+  const left = questionsOf(facts, averages).slice(1).filter(({ q }) => !checked(bodyOf(q), false, facts, odd, first));
+  assert.ok(left.length >= 2, `${left.length} it wouldn't have`);
+  const night4 = (others) => {
+    const n = night({ mode: "back", now: 1_800_000_000_000 });
+    const ps = ["Sam", "Mo", "Dev", "Kit"].slice(0, others).map((x) => n.phone(x));
+    const kit = n.phone("Kit2");
+    for (const p of ps) n.play(p, facts, averages);
+    n.play(kit, facts, odd);
+    ps[0].send({ k: "start", ...listOf(facts, averages) });
+    const asks = tapsOf(n, (p, q, since) => since > (p === kit ? 1_000 : 2_000) && { answer: Object.keys(q.odds)[p === ps[0] ? 0 : 1] });
+    n.run(60 * 60_000, () => (asks(), ![...ps, kit].every((p) => p.game.finished)));
+    return { n, sam: ps[0], kit, said: (p) => p.s.calls.filter((c) => c.said.some((x) => x.who === p.s.me)).length };
+  };
+  const { n, sam, kit, said } = night4(3);
+  assert.equal(said(kit), said(sam), "every one of them, in time to answer");
+  assert.deepEqual(table(kit, n), table(sam, n), "and the same table");
+  // One other person's word isn't enough.
+  const two = night4(1);
+  assert.ok(two.said(two.kit) < two.said(two.sam));
+});
+
 test("phone-lies, list-lies: a question that's made up, or mispriced, is shown to nobody", () => {
   const n = night({ mode: "back", now: 1_800_000_000_000 });
   const [sam, mo] = [n.phone("Sam"), n.phone("Mo")];

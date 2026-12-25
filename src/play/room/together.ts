@@ -13,7 +13,7 @@ import type { Play } from "../../lib/sports/sport";
 import { Alone, AWAY_MS, fresh, placed, standings, YOU, type Asked, type Up } from "../alone";
 import { inputOf, type Facts } from "../facts";
 import type { RoomLink } from "./link";
-import { BEAT_MS, bodyOf, checked, costsOf, firstOf, promptOf, questionsOf, reachedAt, RESULT_MS, timeOf } from "./questions";
+import { BEAT_MS, bodyOf, checked, clean, costsOf, firstOf, promptOf, questionsOf, reachedAt, RESULT_MS, timeOf } from "./questions";
 
 /** Everyone's answers are up this long, once it's shut. */
 const CLOSED_MS = 3_200;
@@ -149,15 +149,26 @@ export class Together extends Alone {
     const c = this.link.s.calls.find((x) => x.first);
     return c ? { at: c.body.at, text: c.body.text } : null;
   }
-  /** This phone's own plays could have asked it. */
+  /** This phone's own plays could have asked it, or enough of the rest's did. */
   private real(c: Call): boolean {
     const had = this.fine.get(c.id);
-    if (had != null) return had;
+    if (had != null) return had || this.backed(c);
     const own = this.mode === "back" ? questionsOf(this.facts, this.averages).some((x) => JSON.stringify(bodyOf(x.q)) === JSON.stringify(c.body)) : false;
     const ok = own || checked(c.body, !!c.first, this.facts, this.averages, this.mode === "back" ? this.firstBack() : this.first);
     // What its players make a game can come after it did: asked again then, not left out for good.
     if (ok || (ok === false && this.averages.length)) this.fine.set(c.id, ok);
-    return !!ok;
+    return !!ok || this.backed(c);
+  }
+  /** One this phone wouldn't have asked, and the rest are answering: two of them at least, and a quarter of whoever's playing, which nobody can do
+   *  alone. Everybody has to have the same night: of a hundred people, the phones that had left one question out said somebody else had won
+   *  (2026-12-24). What nobody has, whoever sends it, is words of their own (`clean`). Never before its play has been here, or gone by. */
+  private backed(c: Call): boolean {
+    const others = c.in.filter((x) => x !== this.link.s.me).length;
+    if (others < 2) return false;
+    const playing = new Set(this.link.s.calls.flatMap((x) => x.in)).size;
+    const here = this.link.s.who.filter((w) => !w.out && w.line !== "lost").length;
+    if (others < Math.max(playing, here / 3) / 4 || !clean(c.body, this.facts)) return false;
+    return this.facts.plays.some((p) => p.id === c.id) || timeOf(this.plays[this.plays.length - 1]) > c.body.at + 60_000;
   }
   private firstBack() {
     const b = this.link.s.meta?.run?.list?.[0]?.body;

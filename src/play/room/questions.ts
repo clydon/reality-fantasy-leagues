@@ -37,6 +37,21 @@ function named(q: CallPrompt, facts: Facts): boolean | null {
   return q.kind === "pair" && q.people.length === 2 && m.call === "more" && a?.kind === "more" && a.of.length === 2 && a.of.every((x, i) => x.id === `espn:${q.people[i]}` && said(x.name, i) && x.name in q.odds!);
 }
 
+/** Whether it's one of the app's at all, whoever passed it on and whatever this phone would have asked: its own words, at fair odds, about people by
+ *  the names the game has for them (or people the game hasn't named here yet). */
+export function clean(b: Body, facts: Facts): boolean {
+  const q = promptOf(b);
+  if (!q.odds || Object.keys(q.odds).length !== 2 || Object.values(q.odds).some((n) => n > FAIR * 100 + 1)) return false;
+  try {
+    if (makeWords(LEAGUE, q.make).sentence !== q.text) return false;
+    if (q.people.length) return named(q, facts) !== false;
+    const [away, home] = facts.sides.map((s) => s.short);
+    return q.make.ofName == null || [away, home, `${away} or ${home}`].includes(q.make.ofName);
+  } catch {
+    return false;
+  }
+}
+
 /** Whether this phone's own plays could have asked it: the same words at the same play, about the same people, by a number of its own or near it,
  *  at fair odds. Null while its play hasn't come yet. About somebody whose season this phone doesn't have (their team's page never came: six phones
  *  asked ESPN for it at once from one house, and five were never asked about Stroud, 2026-12-24), there's no number of its own to hold it against:
@@ -45,9 +60,8 @@ export function checked(b: Body, first: boolean, facts: Facts, averages: Project
   const q = promptOf(b);
   const i = facts.plays.findIndex((p) => p.id === q.id);
   if (i < 0) return null;
-  if (!q.odds || Object.keys(q.odds).length !== 2 || Object.values(q.odds).some((n) => n > FAIR * 100 + 1)) return false;
+  if (!clean(b, facts)) return false;
   try {
-    if (makeWords(LEAGUE, q.make).sentence !== q.text) return false;
     const upTo = facts.plays.slice(0, i + 1);
     const o: PromptIn = inputOf(facts, upTo, averages, before ? [before] : []);
     const near = (x: CallPrompt) => x.kind === q.kind && x.team === q.team && x.people.join() === q.people.join() && JSON.stringify(shape(x)) === JSON.stringify(shape(q)) && (x.text !== q.text || Object.entries(x.odds ?? {}).every(([k, n]) => Math.abs(n - (q.odds![k] ?? -99)) <= 8));
