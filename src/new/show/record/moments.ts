@@ -11,6 +11,7 @@ import { stagesOf } from "@/lib/game/score-stages";
 import { isReturn } from "@/lib/game/stints.js";
 import { TOLD_LATER_KEY } from "@/lib/game/told-later";
 import { plainStat } from "@/lib/stats/plain";
+import { listed, sum, voteWords } from "@/lib/stats/say";
 import { shortFlags } from "@/lib/stats/words";
 import type { Entry } from "@/lib/game/formats/rulebook-entry";
 import type { RecordFact, RecordNight, ResultsRecord } from "@/lib/server/episode-record";
@@ -75,16 +76,14 @@ export function sitesOf(urls: string[]): { name: string; url: string }[] {
   const rank = (n: string) => (KNOWN.includes(n) ? KNOWN.indexOf(n) : KNOWN.length);
   return [...out.values()].sort((a, b) => rank(a.name) - rank(b.name));
 }
-/** "Jelly", "Jelly and Devin", "Abbey, Jay and Wyatt", "Devin, Jelly and 3 more" (never "and 1 more": the name fits as well). */
-export const listed = (xs: string[], max = 2) => (xs.length < 2 ? xs.join("") : xs.length <= max + 1 ? `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}` : `${xs.slice(0, max).join(", ")} and ${xs.length - max} more`);
 /** "Carter", "Toka and Dina", "Devin, Jelly and 3 more". */
 export const whoOf = (units: Unit[], call: Call, max = 2) => listed(units.map((u) => (u.group ? u.name : call(u.name))), max);
 export const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n)}`;
-export const sum = (xs: number[]) => Math.round(xs.reduce((a, b) => a + b, 0) * 100) / 100;
 /** An id as words ("tribeImmunity" → "Tribe immunity"), where the rulebook has none for it. */
 const readable = (id: string) => id.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase()).replace(/ (\w)/g, (_, c: string) => ` ${c.toLowerCase()}`);
-/** A part by the show's own name for it: "Reward", "Immunity", "Tribal Council", "Daily Challenge" (lib/game/part-words.ts). */
-export { partName };
+/** A part by the show's own name for it: "Reward", "Immunity", "Tribal Council", "Daily Challenge" (lib/game/part-words.ts); the few words and sums a
+ *  stat uses as well (lib/stats/say.ts). */
+export { listed, partName, sum, voteWords };
 
 // ---------- an event ----------
 
@@ -291,9 +290,6 @@ export function wayOf(mo: Pick<Moment, "label">): string {
 /** The whole of it, on their picture. */
 export const wayWords = (mo: Pick<Moment, "label">) => (/^other$/i.test(mo.label) ? "Went home" : mo.label);
 
-/** The rulebook's long line for a vote count, short enough to scan; anything else as the rulebook says it. `up`: a vote that only puts people up,
- *  so nobody "stayed" at it. */
-export const voteWords = (mo: Pick<Moment, "label">, up = false) => (/^received votes/i.test(mo.label) ? (up ? "Got votes" : "Got votes and stayed") : /^zero votes/i.test(mo.label) ? "Got no votes" : mo.label);
 /**
  * The rulebook's words without their alternatives ("Named a team or side", "Named a team"). An idol is one kind of advantage, so of those two it's the
  * wider word that stays: a Block a Vote was never "Played an idol" (the walk of Survivor 48, 2026-12-24).

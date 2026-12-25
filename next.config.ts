@@ -11,6 +11,8 @@ const PREVIEW_FILES = [
   "./tools/gameplay-bench/**/*.{cjs,js,json}",
   "./tools/ui-atlas/**/*.{cjs,js,json}",
   "./src/lib/**/*",
+  // What the server's own code borrows of the screens' (routes, clocks, an episode's words). The engine borrows nothing: tests/engine-files.test.js.
+  "./src/new/**/*.ts",
   "./tests/fixtures/gameplay-explorer/**/*",
   "./db/rulebooks.js",
   "./db/show-formats.js",
