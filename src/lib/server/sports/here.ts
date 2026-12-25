@@ -34,6 +34,8 @@ const toldLive = (store.gysToldLive ??= new Map());
 /** The last word on the couch's switch on a game, as this process has heard it (switched). */
 const words = (store.gysJustMe ??= new Map());
 const keyOf = (couchId: string, league: string, event: string) => `${couchId}|${league}|${event}`;
+/** Who isn't in by the letters any more (dropHere): a poll of theirs already on its way would put them back on the list. */
+const putOut = ((store as { gysPutOut?: Set<string> }).gysPutOut ??= new Set<string>());
 /** Who of the couch was last there, and when: heard from, or closing it. */
 type Last = { userId: string; name: string; at: number; closed: boolean };
 const lasts = ((store as { gysLastOfCouch?: Map<string, Last> }).gysLastOfCouch ??= new Map<string, Last>());
@@ -69,7 +71,8 @@ export async function hereOn(userId: string, room: Room, { told: hasIt, ...place
     );
     who = { userId, name: (rows[0]?.name as string) ?? "", shares: guest || rows[0]?.shares === true, asked: now, ...place, seen: now, left: false, ...(guest ? { guest: true as const } : {}) };
   }
-  here.set(userId, { ...who!, ...place, seen: now, left: false });
+  // (Put out, or gone, while this was on its way.)
+  if (!guest || !putOut.has(`${key}|${userId}`)) here.set(userId, { ...who!, ...place, seen: now, left: false });
   if (!guest) {
     lasts.delete(key);
     lasts.set(key, { userId, name: who!.name, at: now, closed: false });
@@ -108,10 +111,14 @@ export function couchGone(room: Room, now = Date.now()): { by: string | null } |
   }
   return now - last.at >= (last.closed ? GONE_AFTER_MS : QUIET_AFTER_MS) ? { by: last.name || null } : null;
 }
-/** Put out: not on anybody's list from now. */
+/** Somebody who came by the letters, put out or gone of their own accord: on nobody's list from now, till they're let back in. */
 export function dropHere(userId: string, room: Room): void {
-  rooms.get(keyOf(room.couchId, room.league, room.event))?.delete(userId);
+  const key = keyOf(room.couchId, room.league, room.event);
+  rooms.get(key)?.delete(userId);
+  putOut.add(`${key}|${userId}`);
+  if (putOut.size > TOLD_MOST) putOut.delete(putOut.values().next().value!);
 }
+export const letBack = (userId: string, room: Room): void => void putOut.delete(`${keyOf(room.couchId, room.league, room.event)}|${userId}`);
 
 /** They've turned the couch's switch on a game, on whichever screen (places.ts setPlace has it by now): out of who's here at once, and a screen of theirs still
  *  saying it's on is asked for again, at its next poll, whether it's told of. */

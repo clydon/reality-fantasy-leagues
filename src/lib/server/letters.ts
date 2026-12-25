@@ -9,7 +9,7 @@ import { Door, newLetters } from "./letters-gate";
 import { PERSON_NAME_SQL } from "./person-name";
 import { liftLines, putLines } from "./said-write";
 import { remember } from "./sports/held";
-import { couchGone, couchHere, dropHere, hereNow, type Room } from "./sports/here";
+import { couchGone, couchHere, dropHere, hereNow, letBack, type Room } from "./sports/here";
 import { locksFor } from "./sports/lock-in";
 
 // Letters, on the couch's own watch along of a game (docs/design-round/one-room-shape.md, step 3; migration 0522): four of them, and somebody who isn't on
@@ -210,6 +210,7 @@ export async function putBack(user: SessionUser, body: { couch?: unknown; league
     await db.query("DELETE FROM watch_letters WHERE couch_id = $1 AND event_id = $2 AND ended_at IS NULL", [n.couchId, n.event]);
     await db.query("UPDATE watch_letters SET ended_at = NULL, open = $4 WHERE couch_id = $1 AND event_id = $2 AND letters = $3", [n.couchId, n.event, rows[0].letters, now.open]);
   });
+  letBack(who, n);
   changed(n);
   return nightOn(n);
 }
@@ -293,7 +294,7 @@ export async function nameFor(raw: unknown, letters: unknown, from: string): Pro
   const r = await find(letters, from);
   if ("no" in r) throw noDoor(r.no);
   const name = nameOf(raw);
-  if (!name) throw new HttpError(400, "That name won't do here. Try another.", { field: "name" });
+  if (!name) throw new HttpError(400, "Not that one. Try another.", { field: "name" });
   const { rows } = await pool.query(
     `SELECT ${PERSON_NAME_SQL("u")} AS name FROM couch_members cm JOIN "user" u ON u.id = cm.user_id WHERE cm.couch_id = $1
      UNION SELECT ${PERSON_NAME_SQL("u")} FROM watch_guests g JOIN "user" u ON u.id = g.user_id WHERE g.couch_id = $1 AND g.event_id = $2 AND g.out_at IS NULL`,
@@ -301,7 +302,7 @@ export async function nameFor(raw: unknown, letters: unknown, from: string): Pro
   );
   // (All of it as one word too: "R i l e y" goes by R, and reads as Riley.)
   const [as, whole] = [alike(name.split(/\s+/)[0]), alike(name)];
-  if (rows.some((x) => alike(x.name) === as || alike(x.name) === whole)) throw new HttpError(409, "That name's taken here. Add a letter.", { field: "name" });
+  if (rows.some((x) => alike(x.name) === as || alike(x.name) === whole)) throw new HttpError(409, "Taken here. Add a letter.", { field: "name" });
   return name;
 }
 const noDoor = (x: NoDoor) => (x.why === "wait" ? new HttpError(429, "That's a few wrong ones. Try again in a minute.", { why: "wait", wait: x.wait }) : new HttpError(404, x.why === "over" ? "That one's over. Ask for new letters." : "Nobody has those letters.", { why: x.why }));
@@ -332,8 +333,8 @@ export async function comeIn(userId: string, raw: unknown, o: { pick?: unknown }
     );
     return g[0].id as string;
   });
+  letBack(userId, f);
   changed(f);
-  cameKept.delete(f.couchId);
   const live = !!pass && !(await locksFor(userId, f.event)).games.length;
   if (live) await remember(userId, f.league, f.event);
   return { league: f.league, event: f.event, pass, live };
@@ -400,18 +401,6 @@ export async function passesOf(userId: string): Promise<{ pass: string; league: 
     [userId]
   );
   return rows.filter((r) => !couchGone({ couchId: r.couch_id, league: r.league, event: r.event_id })).map((r) => ({ pass: r.id, league: r.league, event: r.event_id, by: r.by_name }));
-}
-
-// Whoever's ever come by a couch's letters, for whose lines are theirs in its Chat (the room's read): read once in ten minutes, and as somebody comes.
-const cameKept = ((globalThis as { gysCameBy?: Map<string, { at: number; who: Set<string> }> }).gysCameBy ??= new Map());
-export async function cameBy(couchId: string): Promise<Set<string>> {
-  const had = cameKept.get(couchId);
-  if (had && Date.now() - had.at < 600_000) return had.who;
-  const { rows } = await pool.query("SELECT DISTINCT user_id FROM watch_guests WHERE couch_id = $1", [couchId]);
-  const who = new Set(rows.map((r) => r.user_id as string));
-  cameKept.set(couchId, { at: Date.now(), who });
-  if (cameKept.size > 2_000) cameKept.delete(cameKept.keys().next().value!);
-  return who;
 }
 
 // Who somebody is, for whoever isn't on a couch with them: a first name, and the animal they chose; never a photo. Kept a minute.

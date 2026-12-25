@@ -268,7 +268,7 @@ const drawn = (p) =>
           await tap("cast");
           const holds = await p.locator("[data-watch-head] [data-watch-ad], [data-watch-head] [data-watch-pause]").count();
           check(holds === 1 && (await p.locator("[data-watch-ad]").count()) === 1 && (await p.locator("[data-watch-head][data-wake-lock]").count()) === 1, `room, ${at}: live, one button holds the clock, an ad break; the screen stays on`);
-          await p.locator("[data-talk-here]").click();
+          await p.locator("button[data-here-open], button[data-talk-here]").first().click();
           await wait(400);
           const friends = await p.locator("[data-talk-friend]").allInnerTexts();
           await p.screenshot({ path: path.join(OUT, `here-${height}.png`) });

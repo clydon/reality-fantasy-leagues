@@ -236,6 +236,8 @@ const later = (ms) => void (shift += ms);
       const pw = [await dev.as("POST", "/api/me/password", { password: "short" }), await dev.as("POST", "/api/me/password", { password: "owl-owl-owl" }), await dev.as("POST", "/api/me/password", { password: "another-one" })];
       const there2 = await app.signIn(dev.id.username, "owl-owl-owl").then((as) => as("GET", "/api/me/home"), (e) => ({ status: String(e.message).slice(0, 200) }));
       check(pw.map((x) => x.status).join() === "400,200,409" && there2.status === 200 && there2.json.user.name === "Dev", "a password when he likes, once, and then another phone's his too", [pw.map((x) => [x.status, x.text]), there2.status]);
+      const rileys = (await riley("GET", "/api/me/home")).json.mates?.find((x) => x.name === "Dev");
+      check(/owl$/.test(rileys?.face ?? "") && !(me.json.mates ?? []).length, "Riley's phone knows his face, wherever his words are; his knows nobody's", [rileys, me.json.mates]);
       const r = await there(sam);
       const g = r.json.night?.guests ?? [];
       check(g.length === 1 && g[0].name === "Dev" && g[0].by.name === "Sam" && g[0].pick === "9308" && /owl$/.test(g[0].face) && r.json.here.some((x) => x.name === "Dev" && x.guest), "the couch hears who, by whose letters, and who he says wins", r.json.night);
@@ -276,6 +278,14 @@ const later = (ms) => void (shift += ms);
       await say(riley, { couch }, "zqxwhile he was gone");
       const again = await dev.as("POST", `/api/letters/${letters}`, {}, from());
       check(again.json.pass === dev.pass && !/zqx|third and long/.test((await D()).text), "and comes back: from then on, and nothing of between", (await D()).text.slice(0, 400));
+      const ghosts = [];
+      for (let i = 0; i < 5; i++) {
+        await fresh();
+        await Promise.all([D(), D(), dev.as("POST", "/api/letters/leave", { pass: dev.pass }), D()]);
+        ghosts.push((await there(sam)).json.here.some((x) => x.name === "Dev"));
+      }
+      check(!ghosts.includes(true), "gone as he goes, whatever his phone had on its way", ghosts);
+      await fresh();
     }
 
     if (on("doors")) {

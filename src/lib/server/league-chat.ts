@@ -100,9 +100,8 @@ export interface RoomChat {
   here?: import("./sports/here").HereOn[];
   /** The game's letters and who's come by them, for the couch. */
   night?: Night;
-  /** For somebody who came by them: whose they were. */
+  /** For somebody who came by them: whose they were, and who everybody is, since none of them's on a couch with them. */
   guest?: { by: string | null; since: string };
-  /** Who anybody here is that this person's on no couch with: to a guest, everybody; to the couch, whoever's come by its letters. */
   people?: Face[];
 }
 
