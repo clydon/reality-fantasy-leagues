@@ -175,7 +175,7 @@ export function LeaguePage(p: LeagueProps) {
         // Once over, Final is the final standings (the end card says the rest): no Standings tab beside it.
         .filter((t) => !(oneEp && t.key === "standings") && !(endCard && t.key === "standings"))
         // Its people by the show's own word, as the show's tab beside it says them ("Players" on The Traitors, "Cast" on Below Deck).
-        .map((t, i) => (t.key === "castaways" ? { ...t, label: peopleTab } : t.label === "My team" ? { ...t, label: `My ${yourTeam(show.words)}` } : final && i === 0 ? { ...t, label: "Final" } : oneEpBefore && t.key === "scores" ? { ...t, label: "Picks" } : before && t.key === "standings" ? { ...t, label: "Who's in" } : t));
+        .map((t, i) => (t.key === "castaways" ? { ...t, label: peopleTab } : t.label === "My team" ? { ...t, label: `My ${yourTeam(show.words)}` } : final && i === 0 ? { ...t, label: "Final" } : oneEpBefore && t.label === "Scores" ? { ...t, label: "Picks" } : before && t.key === "standings" ? { ...t, label: "Who's in" } : t));
   const [tab, setTabState] = useState<TabKey>(() => {
     if (typeof window === "undefined") return "mine";
     const asked = new URL(window.location.href).searchParams;
