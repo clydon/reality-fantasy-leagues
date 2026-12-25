@@ -14,9 +14,11 @@
           { "tag": "Now", "shot": "given/screenshot", "alt": "Your screenshot: Manage this game asks you to open a waiver window", "says": "It asks you to open a waiver window, in a game you're still watching." },
           { "tag": "With this", "shot": "rules-over", "alt": "The same page as seven plain sentences that say how the game works", "says": "It says how the game works and asks for nothing. **You could read it out loud.**" }
         ] },
-        { "p": "First I counted what your three show games have really done:" },
-        { "numbers": [["36", "people replaced, over 21 weeks"],["0", "times two of you wanted **the same person**"],["9", "swaps offered. **None used**"],["1", "window opened by hand"]] },
-        { "p": "The window, the claims, the order, the wait and free agency are all there for one thing: two people wanting somebody only one can have. Two of your three games let anybody have anybody, and they get all of it anyway. Where nobody can share, I ran five made-up friends through 129 real seasons: when one of you loses somebody, three times in four you're the only one." },
+        { "p": "That league's weeks all ran within forty minutes of it being made, without waiting for you to get there. That's what \"Last run, after Episode 11\" means." },
+        { "p": "So first I counted what really happened, in your two Survivor 51 games:" },
+        { "numbers": [["10", "places filled, over 12 weeks"], ["13", "times somebody's place was **still empty** when the week ended"], ["0", "times two of you wanted the same person"], ["12", "swaps offered. **None used**"]] },
+        { "p": "The window, the claims, the order, the wait and free agency are all there for two people wanting somebody only one can have. That never came up. What did happen is that places stayed empty, because nobody put in a claim." },
+        { "p": "It wouldn't come up often, either. I ran five made-up friends through 129 real seasons, in a game where nobody can share: when one of them loses somebody, three times in four they're the only one." },
         { "p": "So all of that goes. What's left is one sentence:" },
         { "line": "Somebody of yours is out? Pick someone new." }
       ]
@@ -137,7 +139,7 @@
         { "table": [
           ["When they're replaced","Keep","**When somebody's out:** pick someone new, pick once you can't fill your lineup, wait for the merge, or play on without them."],
           ["Who goes first","Keep","**If two of you want the same one:** whoever's behind, whoever's ahead, take turns, or you both get them."],
-          ["Optional add/drops","Keep","**Swap somebody who's still in,** off unless you turn it on. Nine were offered and none used."],
+          ["Optional add/drops","Keep","**Swap somebody who's still in,** off unless you turn it on. Twelve were offered and none used."],
           ["When they start","Fold","It's \"wait for the merge\", in the first one."],
           ["Relaxed, Standard, Strict","Drop","It set the other eight, and only three are left."],
           ["When windows open","Drop","There are no windows."],
@@ -154,11 +156,11 @@
       "title": "Your own games",
       "blocks": [
         { "p": "There'd be one way it works, for every show game. Your two Survivor 51 games are finished, so only their page changes." },
-        { "p": "Your Traitors league is still going. It changes **from the next episode you watch:** a pick is yours at once. Nothing that's been played or scored is touched. **That needs your yes.**" },
+        { "p": "Your Traitors league is still going. **From the next episode you watch,** you're asked as you get there, and a pick is yours at once. Nothing that's been played or scored is touched. **That needs your yes.**" },
         { "name": "What the league is told", "row": [
           { "shot": "games-switch", "cut": [0,150], "alt": "A card: from Episode 8, whoever you pick is yours straight away. What's been played stays as it was", "says": "What it says, once." }
         ] },
-        { "p": "It can go live in pieces. The first is your page: the game in words, every setting a tap down, and nothing asking anybody to open anything." }
+        { "p": "It can go live in pieces. First your page: the game in words, every setting a tap down, and nothing asking anybody to open anything. Then the tap, which fills the empty spot it was asking about." }
       ]
     },
     {

@@ -19,9 +19,14 @@ Three rounds explained it better. It still confuses, because it's four jobs unde
 
 Every part anybody trips on (the window, the claim, the wait, the run, the order, free agency, the hours) exists for the second row, and the first pays for it every week.
 
-**What really happened.** In the three real show games that have had replacements (read from a copy, nobody named): 21 weeks, 36 replacements. **Two people wanted the same person: 0 times.
-Swaps offered: 9. Used: 0.** Windows opened by hand: 1. Filled by the app: 0. (Three small games, so it's a hint and no more: two of them are shared, where two people wanting the same person costs nobody anything, and
-those two still got the windows, the claims and the wait. One of them is one person and computer players. The next paragraph is the better evidence.)
+**What really happened.** Three real show games have had replacements (read from a copy, nobody named).
+
+- **Two on Survivor 51,** three people in each, 12 weeks between them. Places filled: **10**. Times somebody's place was still empty when the week ended, no claim put in: **13**. Two people wanting the same person: **0**.
+  Swaps offered: **12**, used: **0**. Windows opened by hand: 1.
+- **One being watched now,** by one person at their own pace, with five computer players. All nine of its weeks ran in the 37 minutes after it was made, on the season as it stood (BACKLOG 130): the computer players got 26 people, and the
+  person was never asked and got nobody. Nothing opens after a season's last episode, so nothing ever will, but a window opened by hand.
+
+(An earlier count here said 36 replacements over 21 weeks. It had those 26 in it.) So the machine isn't only confusing. It leaves places empty as often as it fills them, and it does that waiting for something that hasn't happened yet.
 
 **What could happen.** Over the 129 seasons we hold where people leave (1,802 episodes before the finales): nobody leaves in 16%, one in 60%, two in 20%, more in 5%. Drafting one-of-a-kind
 teams for five friends 200 times a season: of the weeks when somebody loses somebody, **in three out of four only one team has a place to fill.** There's nobody to be fair to. Today that
@@ -190,12 +195,12 @@ It's the same rows and the same words as Start a game's "Every other setting", s
 | 2. A "feel" (Relaxed, Standard, Strict) | **Drop** | It set the other eight. With three left there's nothing to set. Its words said nothing ("Forgiving") |
 | 3. When they're replaced (always, when short, in windows, never) | **Keep**, as the one that matters, *When somebody's out*: *Pick someone new · Pick someone new once you can't play 3 · Wait for the merge, then fill your team up · Play on without them* | "In windows" goes: with the merge it's the third |
 | 4. When windows open (every episode, every N, you decide) | **Drop** | There are no windows. "Every N" stays inside 5, for swaps |
-| 5. Optional add/drops each | **Keep**, renamed *Swap somebody who's still in*, **off** for a show unless turned on: *No · One each, every episode · One each, every 3 episodes · As many as you like* | Nine offered, none used. Off, Joanna never sees one. On, the data lover has it whole |
+| 5. Optional add/drops each | **Keep**, renamed *Swap somebody who's still in*, **off** for a show unless turned on: *No · One each, every episode · One each, every 3 episodes · As many as you like* | Twelve offered, none used. Off, Joanna never sees one. On, the data lover has it whole |
 | 6. When claims close (6 to 48 hours before) | **The app decides**: a day before the next episode, and only when somebody's waiting on somebody | Lost: tuning a wait that hardly ever happens |
 | 7. Who goes first (fewest points, most, rolling) | **Keep**, as *If two of you want the same one*: *Whoever's behind goes first · Whoever's ahead goes first · You take turns going first · You both get them* | The one people argue about. The last is new, needs no order and no wait, and is how a game at your own pace works unless it's set otherwise |
 | 8. Free agency | **Drop** | It's what picking is |
 | 9. Fallback pick | **The app decides: always** | The user decided a show's team is always full. Lost: forgetting as a penalty (Strict's) |
-| Its one-off window, three presets and its own custom | **Drop** | Opened once in 21 weeks. Turning swaps on for a week is the same thing |
+| Its one-off window, three presets and its own custom | **Drop** | Opened once in 12 weeks. Turning swaps on for a week is the same thing |
 | Open, change, turn off, run now | **Drop** | Nothing to open or run |
 | Undo a run | **Keep**, one person at a time, on the row | |
 | Pick for somebody | **Keep**, on their row | |
@@ -243,7 +248,8 @@ free*.
 2. **Shared teams**: always at once.
 3. **They took them**: whoever they chose for that, else the best one free, comes in there and then, changeable.
 4. **In Brady's place**: the new person takes the lineup spot the old one had, for the next episode only.
-5. **At your own pace**: `own.replace: 'shared'`, logged at the seat's own episode (BACKLOG 130). No `gather`.
+5. **At your own pace**: a place on your team opens the pick when you reach the episode that emptied it, and the move's logged at your own episode (BACKLOG 130). Today the weeks run on the season as it stands: in a
+   game made after the season, all of them within the hour, before anybody's watched, and then none ever again (`WaiverLogic.due`). That's why the user's page asked for a window. One of a kind: `own.replace: 'shared'`, and no `gather`.
 6. **Undo one** (`MidSeasonLogic.revert` on one move), refused once a later episode has results.
 7. **A finished game** has nothing to open, and one at your own pace is finished for you when you are.
 
@@ -275,14 +281,16 @@ free*.
 
 ## 12. In slices
 
-1. **The page says the game** (screens only, live by itself): the sentences, Every setting over the settings that exist today, no job that asks anybody to open anything, no "It's over". Fixes the user's
+1. **The page says the game** (screens only, live by itself): the sentences, Every setting over the settings that exist today, no job that asks anybody to open anything, no "It's over". Fixes the words in the user's
    screenshot.
-2. **A tap and it's done**: settle as you go, the one sheet, the words, on new games; the reveal's slide, Home, the Games tab and the reminder open it.
-3. **Replacements**, the list, with Pick for somebody and Undo one.
-4. **At your own pace**: as you get there. The "wait for everyone" goes.
-5. **The merge**: fill your team.
-6. **Start a game** on the same rows; the old Waivers page comes out for shows.
-7. **A sport's waivers** on the same rows, in its own words.
+2. **A tap and it's done, where teams are shared**, live and at your own pace: the one sheet, from the results, Home, the Games tab, the game's page and the reminder; the best one free for whoever forgets. No order and no
+   waiting, so it's the simplest change to the engine, and it's what fills the empty spot in the user's own league.
+3. **One of a kind, live**: settle as you go, "If Rose wants Kilby too", and being told once.
+4. **Replacements**, the list, with Pick for somebody and Undo one.
+5. **One of a kind at your own pace**: the user's answer to the one question. The "wait for everyone" goes.
+6. **The merge**: fill your team up.
+7. **Start a game** on the same rows; the old Waivers page comes out for shows.
+8. **A sport's waivers** on the same rows, in its own words.
 
 ## 13. What I'm least sure of
 
