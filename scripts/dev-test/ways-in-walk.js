@@ -118,6 +118,8 @@ async function phone(who, size, { user = `zt_nd_${who}` } = {}) {
   LAST = { page, shut: close };
   return p;
 }
+/** A game's own ⋯: not the one in the bar that comes down as you scroll, which is in the page before it and out of reach. */
+const MENU = ":not([inert]) > * > [data-game-menu-open]:visible >> nth=-1";
 /** Nothing on it from this list: the couch's name, its other games. */
 const says = async (p, where, words) => {
   const all = (await p.all()).toLowerCase();
@@ -233,7 +235,7 @@ const STEPS = {
     }
     // Its menu: he can leave, and it isn't his to send on.
     await p.go(`/show/${F.week.season}/game/${F.week.id}`);
-    await p.tap("[data-game-menu-open]");
+    await p.tap(MENU);
     await p.page.waitForSelector("[data-game-menu]");
     await p.shot("his-weeks-menu");
     ok(await p.has("[data-leave-game]"), "he can leave it");
@@ -322,7 +324,7 @@ const STEPS = {
     await leftWith(F, "kit");
     const p = await phone("kit", size, { user: "kit" });
     await p.go(`/show/${F.week.season}/game/${F.week.id}`);
-    await p.tap("[data-game-menu-open]");
+    await p.tap(MENU);
     await p.tap("[data-leave-game]");
     await p.page.waitForSelector("[data-hold]");
     await p.shot("leave-asked");
