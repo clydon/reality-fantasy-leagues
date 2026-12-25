@@ -297,6 +297,8 @@ export interface BingoMove {
   /** Squares you've ticked on it, and the lines they make. */
   ticked: number;
   lines: number;
+  /** It's aired, and nobody's written squares to deal it from: a season's own come minutes after a game at your own pace is started on it. */
+  none?: true;
 }
 
 /** A game's sheet of questions to answer now (step A4 part 2 of docs/PLAN-start-a-game-gpt.md; answers.ts sheetOf): a game of

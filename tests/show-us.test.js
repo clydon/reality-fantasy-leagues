@@ -283,6 +283,17 @@ test("a sheet's move is called what it asks, and the show's calls are a move of 
   assert.deepEqual([P.moveWordOf(calls(0)), P.movedIn(calls(0)), label(calls(0)), label(calls(1)), P.movedIn(calls(2))], ["calls", false, "Make your 2 calls for Ep 1", "Make 1 more call for Ep 1", true]);
 });
 
+test("a bingo card with no squares to deal it from yet isn't said to be there to tick", { timeout: 300000 }, () => {
+  const g = world().games.card.views.conor.game;
+  const { glanceOf } = jiti("../src/lib/game/glance.ts");
+  const { pageModel } = jiti("../src/lib/game/game-page/model.ts");
+  const at = (bingo) => ({ ...g, over: false, ownPace: true, bingo: { episode: 1, airsAt: "2026-09-01T00:00:00Z", open: true, ticked: 0, lines: 0, ...bingo } });
+  const strip = (x) => pageModel(x, x.page, { words: showOf([x]).words, when: () => "", next: null, seen: 0 }).strip;
+  assert.deepEqual([glanceOf(at({})).now.title, strip(at({})).title], ["Tick your card", "Your card for Episode 1"]);
+  assert.deepEqual([glanceOf(at({ none: true })).now.title, glanceOf(at({ none: true })).now.sub], ["Your card", "Its squares aren't written yet"]);
+  assert.deepEqual([strip(at({ none: true })).due, strip(at({ none: true })).kind === "bingo"], [false, false]);
+});
+
 test("at your own pace, somebody of yours to replace is said however many games there are and whatever kind: the bench fills a lineup, so nothing else would", { timeout: 300000 }, () => {
   const w = world();
   const { stripState, locksUnset } = jiti("../src/new/show/strip.tsx");

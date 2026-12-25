@@ -559,7 +559,8 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
           early: week.tone === "early",
           busy: pacedReveal.busy,
           go: () => (paced ? pacedReveal.start() : airAsk.ask(revealEp)),
-          move: moveDue && moveWord && !theirs && (first || !started) ? { label: moveLabel(wg, epShort, show.words), go: toMove, line: first ? null : "Open until you start watching" } : null,
+          // (Calls say when they close, on their own rows right under it.)
+          move: moveDue && moveWord && !theirs && (first || !started) ? { label: moveLabel(wg, epShort, show.words), go: toMove, line: first || moveWord === "calls" ? null : "Open until you start watching" } : null,
           made: moveLine,
         }
       : null;

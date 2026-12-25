@@ -136,6 +136,7 @@ function BingoSheet({ target, onOpenChange }: { target: BingoTarget | null; onOp
   const b = q.data;
   const status = (q.error as { status?: number } | null)?.status;
   const theirs = target?.of ? (b?.of?.name ?? target.of.name ?? "Their") : null;
+  const now = useNow(false);
   const subtitle = !target
     ? undefined
     : b?.truth
@@ -154,7 +155,7 @@ function BingoSheet({ target, onOpenChange }: { target: BingoTarget | null; onOp
       ) : theirs ? (
         <TheirCard key={`${b.episode}:${b.of?.userId}`} target={target} b={b} name={theirs} />
       ) : b.status === "none" ? (
-        <p className="py-4 type-body ">No card for this episode yet: its squares are written before it airs.</p>
+        <p className="py-4 type-body ">No card for this episode yet: its squares {b.airAt && Date.parse(b.airAt) <= now ? "aren't written" : "are written before it airs"}.</p>
       ) : (
         <Card key={`${b.episode}`} target={target} b={b} />
       )}
@@ -459,6 +460,8 @@ const countedOf = (b: Pick<EpisodeBingo, "squares" | "ticked" | "calls" | "calle
 export function MyCard({ target, last }: { target: BingoTarget; last?: React.ReactNode }) {
   const q = useEpisodeBingo(target.seasonId, target.couchId, target.episode);
   const b = q.data;
+  const now = useNow(false);
+  const aired = !!b?.airAt && Date.parse(b.airAt) <= now;
   if (q.isPending)
     return (
       <div aria-busy className="grid gap-2">
@@ -469,7 +472,7 @@ export function MyCard({ target, last }: { target: BingoTarget; last?: React.Rea
   return (
     <div data-my-card={target.episode}>
       <b className="type-head block">Ep {target.episode} · your card</b>
-      <small className="type-small block text-muted-foreground">{b?.status === "open" ? "Tick it on the watch along as it plays" : `Plays on the watch along${b?.airAt ? ` · ${airTime(Date.parse(b.airAt))}` : ""}`}</small>
+      <small className="type-small block text-muted-foreground">{b?.status === "open" ? "Tick it on the watch along as it plays" : `Plays on the watch along${b?.airAt && !aired ? ` · ${airTime(Date.parse(b.airAt))}` : ""}`}</small>
       {b && b.squares.length > 0 ? (
         <div className="mt-2.5 grid grid-cols-3 gap-1" role="group" aria-label={`Your Episode ${b.episode} card`} data-bingo-card>
           {b.squares.map((sq, i) => (
@@ -477,7 +480,7 @@ export function MyCard({ target, last }: { target: BingoTarget; last?: React.Rea
           ))}
         </div>
       ) : (
-        <p className="type-small mt-2 text-muted-foreground">Its squares are written before it airs</p>
+        <p className="type-small mt-2 text-muted-foreground">{aired ? "Its squares aren't written yet" : "Its squares are written before it airs"}</p>
       )}
       {last}
     </div>

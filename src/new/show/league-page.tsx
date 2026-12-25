@@ -934,7 +934,7 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
       )}
         </>
       )}
-      <ReplacementsDoor show={show} leagueId={wg.leagueId} runs={p.runs} />
+      {!teamFirst && <ReplacementsDoor show={show} leagueId={wg.leagueId} runs={p.runs} />}
     </div>
   );
 }

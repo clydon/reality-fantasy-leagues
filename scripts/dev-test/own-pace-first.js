@@ -78,9 +78,9 @@ const RULES = {
     return !v.done && said.length ? said.join(" / ") : null;
   },
   "with no team yet, it's the team first": (p, v) => (v.needs === "team" && !/pick your team/i.test(p.yellow[0]?.says ?? "") ? `the yellow is ${JSON.stringify(p.yellow.map((y) => y.says))}` : null),
-  "with no team yet, not a word of a lineup, a bench or Waivers": (p, v) => (v.needs === "team" ? /\b(lineup|bench|waivers?|starting · \d)/i.exec(`${p.plate} ${p.panel}`)?.[0] ?? null : null),
+  "with no team yet, not a word of a lineup, a bench or who comes in": (p, v) => (v.needs === "team" || v.needs === "draft" ? /\b(your lineup|bench|waivers?|replacements?|starting · \d)/i.exec(`${p.plate} ${p.panel}`)?.[0] ?? null : null),
   "with a draft to make first, watching isn't what's asked": (p, v) => (v.needs === "draft" && /^watch /i.test(p.yellow[0]?.says ?? "") ? `the yellow is ${JSON.stringify(p.yellow.map((y) => y.says))}` : null),
-  "what's asked of you is called what it is": (p) => (/^answer .*question/i.test(p.yellow[0]?.says ?? "") && !/question/i.test(p.panel) ? `the yellow says ${JSON.stringify(p.yellow[0].says)}, and what's under it ${JSON.stringify(p.panel.slice(0, 40))}` : null),
+  "what's asked of you is called what it is": (p) => (/^answer .*question/i.test(p.yellow[0]?.says ?? "") && !/question|\?/i.test(p.panel) ? `the yellow says ${JSON.stringify(p.yellow[0].says)}, and what's under it ${JSON.stringify(p.panel.slice(0, 40))}` : null),
   "no episode before the first": (p) => /\bep(?:isode)? 0\b[^,]{0,20}/i.exec(p.whole)?.[0] ?? null,
   "a team of teams": (p) => /\bteams? of (?:\w+ )?teams\b/i.exec(p.whole)?.[0] ?? null,
   "one yellow in the first view": (p) => (p.yellow.filter((y) => y.y < p.h).length > 1 ? JSON.stringify(p.yellow.map((y) => y.says)) : null),
@@ -213,7 +213,8 @@ async function walkDraft({ page, quiet, shot, season, id, ask, couch, by }) {
   const v = (await ask("GET", `/api/seasons/${season}/games?couch=${couch}`)).json.games.find((g) => g.leagueId === id);
   check((v.you?.team.length ?? 0) > 0 && !v.pace.draft, "they have a team", { team: v.you?.team.length, draft: v.pace.draft });
   const p = await page.evaluate(readPage);
-  check(/^(Watch Episode \d+|Set your lineup for Ep \d+)$/.test(p.yellow[0]?.says ?? "") && !/Draw the teams|The draft|bidding/.test(p.whole), "and the episode is what's next", p.yellow.map((y) => y.says));
+  // (A lineup in place holds its own yellow, under your bench: nobody chose an order here, so nobody starts till you say.)
+  check(/^(Watch Episode \d+|Set your lineup( for Ep \d+)?)$/.test(p.yellow[0]?.says ?? "") && !/Draw the teams|The draft|bidding/.test(p.whole), "and the episode is what's next", p.yellow.map((y) => y.says));
   return out;
 }
 

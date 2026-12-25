@@ -698,8 +698,8 @@ function nowOf(g: GameView, design: GlanceDesign, you: GPerson | null, watcher: 
     now.locks = g.bingo.airsAt;
     // Ticking is for while you watch, never something owed (Home and the strip never said it was: the due check, 2026-12-23).
     now.state = "none";
-    now.title = g.bingo.open ? "Tick your card" : "Your card";
-    now.sub = g.bingo.open ? "Tick a square when it happens" : "";
+    now.title = g.bingo.open && !g.bingo.none ? "Tick your card" : "Your card";
+    now.sub = g.bingo.none ? "Its squares aren't written yet" : g.bingo.open ? "Tick a square when it happens" : "";
     return now;
   }
   if (g.page.facts.best) {
