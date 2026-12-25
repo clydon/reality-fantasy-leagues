@@ -18,7 +18,7 @@ app() { cat > "$1/server.js" <<JS
 const log = require("fs").createWriteStream("/tmp/app.log", { flags: "a" });
 require("http").createServer((q, r) => { log.write(q.url + "\n"); r.statusCode = q.url === "/api/me" ? 401 : q.url === "/welcome" ? 200 : 404; r.end("the app, $2"); }).listen(3000);
 JS
-mkdir -p "$1/db"; echo "console.log(\"[migrate] up to date\")" > "$1/db/migrate.js"; }
+mkdir -p "$1/db" "$1/.next/static"; echo "console.log(\"[migrate] up to date\")" > "$1/db/migrate.js"; echo "$2" > "$1/.next/static/$2.js"; }
 mkdir -p /src/one /src/two; app /src/one one; app /src/two two; cp -r /repo/.play /src/two/play
 tar -czf /tmp/gys-one-x64.tgz -C /src/one .; tar -czf /tmp/gys-two-x64.tgz -C /src/two .
 # Its ssh, sudo and systemd.
