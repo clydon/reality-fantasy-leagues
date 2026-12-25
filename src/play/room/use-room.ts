@@ -16,6 +16,7 @@ import type { Trouble } from "../use-game";
 import { RoomLink } from "./link";
 import { listOf } from "./questions";
 import { Together } from "./together";
+import { menOf, type Man } from "./along";
 import { dealt, poolOf, written, type Pool } from "./trivia";
 
 const EVERY_MS = 10_000;
@@ -39,6 +40,8 @@ export interface InRoom {
   begun: boolean;
   /** This season's numbers for tonight's players, for the lobby's trivia; null till ESPN's said. */
   pool: Pool | null;
+  /** Who there is to pick tonight, off the same pages; none till they're here. */
+  men: Man[];
   start: () => void;
   /** Another name, after one that wouldn't do. */
   rename: (me: Me) => void;
@@ -60,6 +63,7 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
   const [away, setAway] = useState(false);
   const [pool, setPool] = useState<Pool | null>(null);
   const [facts, setFacts] = useState<Facts | null>(null);
+  const [pages, setPages] = useState<Parameters<typeof menOf>[0]>([]);
   /** Its plays have begun, by this phone's own look at them. */
   const [begun, setBegun] = useState(false);
   const ref = useRef<Together | null>(null);
@@ -125,6 +129,7 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
     const trivia = (sides: Side[], year: number | null, tries = 0): void =>
       void teamPages(sides, year).then((p) => {
         if (!live) return;
+        setPages(p);
         if (p.every((x) => x)) {
           const x = poolOf(p);
           read.current.pool = x.length ? x : null;
@@ -146,12 +151,14 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
         if (event === KEPT) {
           const k = await kept();
           read.current = { ...read.current, facts: k.facts, averages: k.averages };
+          setFacts(k.facts);
           trivia(k.facts.sides, seasonOfDay(k.facts.starts));
         } else {
           const s = await summary(event);
           const facts = factsOf(event, s);
           if (!facts) throw new Error("no plays");
           read.current.facts = facts;
+          setFacts(facts);
           trivia(facts.sides, seasonOf(s));
           await patient(learn(facts.sides, seasonOf(s), facts));
         }
@@ -180,7 +187,7 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
           setAway(false);
           const facts = factsNow(x, sides);
           read.current.facts = facts;
-          setFacts((had) => (had?.starts === facts.starts && had?.sides.length === facts.sides.length ? had : facts));
+          setFacts((had) => (had?.starts === facts.starts && had?.sides.length === facts.sides.length && had?.total === facts.total && had?.injuries.length === facts.injuries.length ? had : facts));
           setBegun(x.status !== "pre");
           if (!asked && sides.length === 2) {
             asked = true;
@@ -254,5 +261,7 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
     link.send({ k: "start", ...(mode === "back" && listOf(facts, a)) });
   }, [link, mode]);
   const rename = useCallback((m: Me) => link.rename(joiningOf(m, readRoom(code).key)), [link, code]);
-  return { link, game, now, trouble, ready, away, facts, begun, pool, start, rename };
+  const hurt = facts?.injuries;
+  const men = useMemo(() => menOf(pages, new Set((hurt ?? []).filter((x) => /^(out|injured reserve|ir|doubtful|suspended|pup)/i.test(x.status)).map((x) => x.id))), [pages, hurt]);
+  return { link, game, now, trouble, ready, away, facts, begun, pool, men, start, rename };
 }

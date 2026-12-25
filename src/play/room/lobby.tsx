@@ -32,7 +32,7 @@ export interface Saying {
   why: { text: string; shut?: boolean } | null;
   onType: () => void;
 }
-export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave, onTv, card }: { /** Live, and not asked yet: how they're watching. */ onTv: ((late: boolean) => void) | null; r: InRoom; /** Everyone who's in it, you first. */ who: Who[]; /** Whose words you've hidden. */ hidden: ReadonlySet<string>; saying: Saying; onPeople: () => void; onOne: (w: Who) => void; onTalk: () => void; onLeave: () => void; /** Something said to all. */ card: ReactNode }) {
+export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave, onTv, card, along }: { /** What there is to play along with. */ along?: ReactNode; /** Live, and not asked yet: how they're watching. */ onTv: ((late: boolean) => void) | null; r: InRoom; /** Everyone who's in it, you first. */ who: Who[]; /** Whose words you've hidden. */ hidden: ReadonlySet<string>; saying: Saying; onPeople: () => void; onOne: (w: Who) => void; onTalk: () => void; onLeave: () => void; /** Something said to all. */ card: ReactNode }) {
   const { link, now } = r;
   const m = link.s.meta!;
   const at = link.time(now);
@@ -263,6 +263,7 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
               </div>
             </div>
           )}
+          {along}
           <Say dark {...saying}>
             <button
               type="button"

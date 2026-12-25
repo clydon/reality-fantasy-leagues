@@ -8,7 +8,7 @@
 // the tests share it. What a holding scores here is its moments for the episode (statMoments: momentRaw's shape), so a captain,
 // the episode's multiplier, best ball's best n and the rest of the sequence take it from there.
 /* eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, as the sequence beside it */
-const { placeRange } = require('../game-spec/schema.js');
+const { placeRange } = require('../game-spec/place-range.js');
 
 const cents = (n) => Math.round(n * 100) / 100;
 const has = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);

@@ -16,6 +16,7 @@ import { COMPUTERS, isBot, TABLE, type Computer } from "../computers";
 import { Alone, AWAY_MS, fresh, placed, standings, YOU, type Asked, type Up } from "../alone";
 import { linesOf } from "../espn";
 import { inputOf, type Facts } from "../facts";
+import { comeTo, type Came } from "./along";
 import { calledIn, Half, halfOf, still, type HalfNow, type HalfTime } from "./half";
 import type { RoomLink } from "./link";
 import { BEAT_MS, bodyOf, checked, clean, costsOf, firstOf, promptOf, questionsOf, reachedAt, RESULT_MS, timeOf } from "./questions";
@@ -347,6 +348,21 @@ export class Together extends Alone {
     const sig = `${p.length}:${l?.id}:${l?.text.length}:${this.averages.length}:${this.first?.at}`;
     if (this.asks?.sig !== sig) this.asks = { sig, all: promptsOf(input) };
     return this.asks.all;
+  }
+
+  // ---- playing along ----
+
+  private cameOf: { sig: string; all: Came[] } | null = null;
+  /** What everything anybody's in on has come to, as this television's got to; worked out again as a play comes. */
+  along(): Came[] {
+    const { picks, who, me } = this.link.s;
+    if (!picks?.all) return [];
+    const plays = this.plays;
+    const over = this.ended && !this.off;
+    const out = who.filter((w) => w.out).map((w) => w.id);
+    const sig = `${plays.length}:${plays.at(-1)?.id}:${over}:${out.join()}:${picks.seed}:${this.facts.total}`;
+    if (this.cameOf?.sig !== sig) this.cameOf = { sig, all: comeTo({ picks: picks.all, seed: picks.seed, facts: { ...this.facts, plays }, over, me, back: this.mode === "back", out: new Set(out) }) };
+    return this.cameOf.all;
   }
 
   // ---- trivia at half-time ----

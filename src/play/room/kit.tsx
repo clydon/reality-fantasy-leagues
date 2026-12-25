@@ -119,7 +119,7 @@ export const About = ({ id, t, s, off = false, end }: { id: string; t: string; s
 );
 
 /** What you say: the same box in the same place, before it starts and all night. What wouldn't go stays in it, and says why over it. */
-export function Say({ onSay, why, onType, dark = false, ask = "Say something", children }: { /** What the box says, empty. */ ask?: string; /** True once it's gone. */ onSay: (text: string) => boolean; /** Why the last one didn't go, or why nobody can. */ why: { text: string; shut?: boolean } | null; onType?: () => void; /** On the two teams' ground. */ dark?: boolean; children?: ReactNode }) {
+export function Say({ onSay, why, onType, dark = false, ask = "Say something", quick, children }: { /** Beside the box while there's nothing in it. */ quick?: ReactNode; /** What the box says, empty. */ ask?: string; /** True once it's gone. */ onSay: (text: string) => boolean; /** Why the last one didn't go, or why nobody can. */ why: { text: string; shut?: boolean } | null; onType?: () => void; /** On the two teams' ground. */ dark?: boolean; children?: ReactNode }) {
   const [text, setText] = useState("");
   /** The last thing sent: back in the box if it wouldn't go. */
   const [last, setLast] = useState("");
@@ -167,6 +167,7 @@ export function Say({ onSay, why, onType, dark = false, ask = "Say something", c
           </button>
         )}
       </label>
+      {!text.trim() && !shut && quick}
       {children}
     </form>
   );

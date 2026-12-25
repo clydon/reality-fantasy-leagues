@@ -51,6 +51,17 @@ export interface Picks {
   all?: Partial<Record<Along, Record<string, Picked>>>;
   seed?: string;
 }
+/** What somebody on a team's subreddit said about a play: our server's to pick (src/lib/server/lobby-reddit.ts), the room's to pass on. */
+export interface Reddit {
+  /** Whose subreddit, by ESPN's number for the team, and its name. */
+  team: string;
+  sub: string;
+  text: string;
+  /** When it was said (ms). */
+  at: number;
+}
+/** With this many lines from people since the play, there's no need of anybody else's: only a score still has one. */
+export const TALKING = 8;
 /** Most in a friends' room; past it is the audience. */
 export const FULL = 25;
 export const SAY_EVERY_MS = 5_000;
@@ -298,6 +309,8 @@ export interface Out {
   picks?: Picks;
   /** Who's reacted to which plays, each of those that's changed whole. */
   cheers?: Record<string, [who: string, e: 0 | 1 | 2][]>;
+  /** What Reddit made of a play, one or two of them, by its number. */
+  reddit?: Record<string, Reddit[]>;
   /** Lines that have been taken back. */
   gone?: number[];
   /** The host's: who's at the door, and whether the last removal can be taken back. */

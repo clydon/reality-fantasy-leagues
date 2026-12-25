@@ -4,7 +4,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { LOBBY, type GameOn, type Lobbies as Door } from "./protocol";
 import type { Note } from "./room";
-import { mark, type Env, type Spent } from "./worker";
+import { mark, type Env, type RoomObject, type Spent } from "./worker";
 
 interface Kept {
   id: string;
@@ -196,6 +196,14 @@ export class Lobbies extends DurableObject<Env> {
     return { id };
   }
   private room = (id: string) => this.env.ROOMS.get(this.env.ROOMS.idFromName(`lobby:${id}`));
+
+  /** From our own server, to every lobby of a game with somebody in it: how many that was. */
+  async said(event: string, items: unknown[]): Promise<number> {
+    this.tidy(Date.now());
+    const to = this.open ? this.all.filter((x) => x.event === event && x.n > 0 && !x.closes) : [];
+    await Promise.all(to.map((x) => this.room(x.id).said(items as Parameters<RoomObject["said"]>[0]).catch(() => {})));
+    return to.length;
+  }
 
   /** Trouble in one: kept for the desk, and whoever's silenced is in the next one too. */
   noted(id: string, notes: Note[]) {

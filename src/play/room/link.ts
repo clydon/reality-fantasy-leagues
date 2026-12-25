@@ -1,7 +1,7 @@
 // The phone's line to its room (docs/PLAN-guests.md, "How it runs"; the room itself: rooms/src/room.ts): joined, dropped and joined again, what's
 // been told put together, and the room's clock. It decides nothing, and it's the only thing on this page that speaks to the room: about twenty
 // messages (rooms/src/protocol.ts In), with nowhere to put anything else.
-import { CLOSED, isLobby, SAY_EVERY_MS, type Asker, type Body, type Call, type Found, type GameOn, type In, type Line, type Lobbies, type Meta, type No, type Out, type Picks, type Quiz, type Vote, type Who } from "../../../rooms/src/protocol";
+import { CLOSED, isLobby, SAY_EVERY_MS, type Asker, type Body, type Call, type Found, type GameOn, type In, type Line, type Lobbies, type Meta, type No, type Out, type Picks, type Quiz, type Reddit, type Vote, type Who } from "../../../rooms/src/protocol";
 
 export type { Asker, Body, Call, Found, GameOn, Line, Lobbies, Meta, No, Picks, Quiz, Vote, Who };
 
@@ -20,6 +20,7 @@ export interface Told {
   quiz: Quiz | null;
   picks?: Picks;
   cheers?: Record<string, [who: string, e: 0 | 1 | 2][]>;
+  reddit?: Record<string, Reddit[]>;
   asks: Asker[];
   undo: { who: string[]; until: number } | null;
 }
@@ -54,6 +55,7 @@ export function told(s: Told, o: Out): Told {
   if (o.quiz) n.quiz = { ids: [], ...had, ...o.quiz, shut: o.quiz.shut, said: { ...had?.said, ...o.quiz.said }, at: { ...had?.at, ...o.quiz.at } } as Quiz;
   if (o.picks) n.picks = { ...n.picks, ...o.picks };
   if (o.cheers) n.cheers = { ...n.cheers, ...o.cheers };
+  if (o.reddit) n.reddit = { ...n.reddit, ...o.reddit };
   if (o.gone) n.lines = n.lines.filter((l) => !o.gone!.includes(l.id));
   if (o.asks) n.asks = o.asks;
   if ("undo" in o) n.undo = o.undo ?? null;

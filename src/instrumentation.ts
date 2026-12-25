@@ -14,6 +14,8 @@ export async function register() {
   // Not awaited: its first looks are asked of this server's own door.
   if (AHEAD) return void makeAhead();
   await takeAhead(process.env.CARDS_ENGINE || "unbuilt");
+  // What Reddit makes of a play, for a public lobby with somebody in it (lobby-reddit.ts): nothing at all without the rooms' key.
+  if (process.env.LOBBIES_KEY) (await import("./lib/server/lobby-reddit")).lobbyReddit();
   const { switchVersions } = await import("./lib/server/card-switch");
   void switchVersions()
     .then(async () => (await import("./lib/server/cards-warm-start")).warmWhenQuiet())

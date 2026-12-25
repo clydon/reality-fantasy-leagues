@@ -8,8 +8,8 @@
 import { alike, nameOf, textOf, works } from "./filter";
 import { climb, off, topOf } from "./piles";
 import {
-  ASK_MS, BEHIND_MAX, CLOSED, COUNT_MS, CROWD, enoughOf, FULL, HALF, JUST_MS, LATE_MS, LOBBY, needsOf, QUIZ, reportsOf, TROUBLE, SAME_BREAK_MS, SAY_EVERY_MS, SETTLED_MS, UNDO_MS, runOf,
-  ALONG, type Along, type Asker, type Body, type Call, type Door, type Found, type GameOn, type In, type Line, type Meta, type No, type Out, type Picked, type Picks, type Quiz, type Round, type Vote, type Who,
+  ASK_MS, BEHIND_MAX, CLOSED, COUNT_MS, CROWD, enoughOf, FULL, HALF, JUST_MS, LATE_MS, LOBBY, needsOf, QUIZ, reportsOf, TALKING, TROUBLE, SAME_BREAK_MS, SAY_EVERY_MS, SETTLED_MS, UNDO_MS, runOf,
+  ALONG, type Along, type Asker, type Body, type Call, type Door, type Found, type GameOn, type In, type Line, type Meta, type No, type Out, type Picked, type Picks, type Quiz, type Reddit, type Round, type Vote, type Who,
 } from "./protocol";
 
 /** An answer on its way as a question shuts still counts; phones stop asking for one at `closes` itself. */
@@ -133,6 +133,8 @@ export interface RoomState {
   /** What everybody's in on, and what the squares' numbers come from, drawn as it begins. */
   picks?: Partial<Record<Along, Record<string, Picked>>>;
   seed?: string;
+  /** What Reddit made of the newest plays. */
+  reddit?: Record<string, Reddit[]>;
   /** Reactions, a play each, the newest plays'. */
   cheers?: Record<string, [string, 0 | 1 | 2][]>;
 }
@@ -168,7 +170,7 @@ export class Room {
   dirty = new Set<keyof RoomState>();
   /** Trouble the front desk hasn't been told of yet. */
   notes: Note[] = [];
-  private nothing = () => ({ who: new Set<string>(), calls: new Set<string>(), lines: [] as Line[], unheard: [] as Line[], gone: [] as Line[], cheers: new Set<string>(), picks: null as Set<string> | null, meta: false, on: false, vote: false, asks: false, undo: false, quiz: false, ids: false, any: false, now: false });
+  private nothing = () => ({ who: new Set<string>(), calls: new Set<string>(), lines: [] as Line[], unheard: [] as Line[], gone: [] as Line[], cheers: new Set<string>(), reddit: new Set<string>(), picks: null as Set<string> | null, meta: false, on: false, vote: false, asks: false, undo: false, quiz: false, ids: false, any: false, now: false });
   private news = this.nothing();
   /** Changed, and not worth writing down by itself: a public lobby's counts, and who's put their phone away. It's kept with whatever's next, and one that's
    *  lost with a sleep costs nobody anything (worker.ts says what a write costs). */
@@ -399,6 +401,7 @@ export class Room {
         calls: this.s.calls.map(this.pubCall),
         lines: [...this.s.lines.filter((l) => !this.person(l.who)?.out), ...(this.s.unheard ?? []).filter((l) => l.who === p.id)].sort((a, b) => a.id - b.id),
         ...(this.s.picks && { picks: this.pubPicks(p.id, true) }),
+        ...(this.s.reddit && { reddit: this.s.reddit }),
         ...(this.s.cheers && { cheers: this.pubCheers(Object.keys(this.s.cheers), p.id) }),
         meta: this.pubMeta(true),
         on: this.s.on,
@@ -425,6 +428,7 @@ export class Room {
     if (n.lines.length) o.lines = n.lines;
     if (n.gone.length) o.gone = n.gone.map((l) => l.id);
     if (n.cheers.size) o.cheers = this.pubCheers([...n.cheers], null);
+    if (n.reddit.size) o.reddit = Object.fromEntries([...n.reddit].map((k) => [k, this.s.reddit![k]]));
     if (n.picks) o.picks = this.pubPicks(null, this.news.now);
     if (n.meta) o.meta = this.pubMeta(false);
     if (n.on) o.on = this.s.on;
@@ -1074,11 +1078,28 @@ export class Room {
     p.cheers = (p.cheers ?? 0) + 1;
     const all = (this.s.cheers ??= {});
     all[m.p] = [...(all[m.p] ?? []).filter(([who]) => who !== p.id), [p.id, m.e]];
-    // The newest plays': a play's number is bigger the later it is.
-    const old = Object.keys(all).sort((a, b) => a.length - b.length || a.localeCompare(b)).slice(0, -CHEERED);
-    for (const k of old) delete all[k];
+    newest(all);
     if (all[m.p]) this.news.cheers.add(m.p);
     this.touch("cheers");
+  }
+
+  /** From our own server: what Reddit made of a play, one of them, or one from each side on a score. It's held to what a person's words are, and a room
+   *  that's talking has no need of it. */
+  said(items: { p: string; big?: boolean; all: Reddit[] }[], now: number) {
+    const had = (this.s.reddit ??= {});
+    for (const { p, big, all } of items) {
+      if (!this.public || this.s.meta.started == null || !/^\d{6,24}$/.test(p ?? "") || had[p] || !Array.isArray(all)) continue;
+      const fine = all.slice(0, big ? 2 : 1).flatMap((x): Reddit[] => {
+        const t = textOf(x?.text);
+        return "text" in t && t.text === x.text && /^\d{1,6}$/.test(x.team) && /^\w{2,24}$/.test(x.sub) && Number.isFinite(x.at) && x.at < now + 60_000 ? [{ team: x.team, sub: x.sub, text: t.text, at: x.at }] : [];
+      });
+      if (!fine.length || (!big && this.s.lines.filter((l) => l.t > fine[0].at - 60_000).length >= TALKING)) continue;
+      had[p] = fine;
+      this.news.reddit.add(p);
+      this.touch("reddit");
+    }
+    newest(had);
+    for (const k of this.news.reddit) if (!had[k]) this.news.reddit.delete(k);
   }
 
   // ---- playing along ----
@@ -1312,6 +1333,10 @@ export class Room {
   }
 }
 
+/** What's kept by the play is the newest plays': one's number is bigger the later it is. */
+function newest(all: Record<string, unknown>) {
+  for (const k of Object.keys(all).sort((a, b) => a.length - b.length || a.localeCompare(b)).slice(0, -CHEERED)) delete all[k];
+}
 /** A pick as it's kept: ids and nothing that could be read. Three players; a side; a side, a player, over or under and the number it was; three again. */
 function fits(g: Along, x: unknown[]): string[] | null {
   const id = (v: unknown): v is string => typeof v === "string" && /^\d{1,12}$/.test(v);

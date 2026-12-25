@@ -29,6 +29,10 @@ function write(key: string, v: unknown) {
   }
 }
 
+/** Whether what Reddit says of a play is in the public lobbies you're in: it is till you turn it off. */
+export const readReddit = () => read<boolean>("reddit") !== false;
+export const writeReddit = (on: boolean) => write("reddit", on);
+
 export const readMe = () => read<Me>("me");
 export const writeMe = (me: Me) => write("me", me);
 

@@ -9,7 +9,7 @@ import { gameDay } from "../board";
 import { YOU } from "../alone";
 import { End } from "../end";
 import { Game } from "../game";
-import { readRoom, writeMe, writeRoom, type Me } from "../keep";
+import { readReddit, readRoom, writeMe, writeReddit, writeRoom, type Me } from "../keep";
 import { MeRow } from "../me";
 import { AskingContext, Bar, Fields, Fit, ordinal, Sheet } from "../parts";
 import { CrownContext, FacesContext, MeContext, Pet } from "../pet";
@@ -18,7 +18,8 @@ import { gameLine, Lobby, WHY_TV } from "./lobby";
 import { NoSeat } from "./join-in";
 import { OpenLobby } from "./open-lobby";
 import { HalfRowLine, HalfTile, roomFor } from "./half-card";
-import { BehindSheet, Column, Goodnight, HostBar, NightSheet, type Tab } from "./night";
+import { AlongLine, AlongRow, AlongRows, type Playable } from "./along-parts";
+import { BehindSheet, Column, Goodnight, HostBar, NightSheet, Reactions, type Tab } from "./night";
 import { scoredOf } from "./quiz";
 import { AskerCard, Everyone, isIn, Person, seenOf, VoteCard, type Room } from "./people";
 import { useRoom } from "./use-room";
@@ -55,6 +56,9 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
   const [one, setOne] = useState<{ id: string; line?: number } | null>(null);
   const [behind, setBehind] = useState(false);
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
+  const [reddit, setReddit] = useState(readReddit);
+  /** Somebody's just been reported: said once, for a moment. */
+  const [reported, setReported] = useState(0);
   const [asked, setAsked] = useState(() => !!readRoom(code).asked);
   const [since] = useState(() => Date.now());
   const [covered, setCovered] = useState(false);
@@ -215,6 +219,22 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
       </Note>
     );
 
+  else if (now - reported < 4_000)
+    card = (
+      <Note data="reported">
+        <b className="type-head block">Reported. You won’t hear from them</b>
+      </Note>
+    );
+
+  // Before it starts there's what to be in on, wherever nothing's been played yet; after, how yours are going.
+  const playable: Playable = { facts: r.facts, men: r.men, picks: s.picks, me: s.me, onPick: (k, x) => link.send({ k: "pick", g: k, x }) };
+  const before = m.started == null && !m.ended && (m.game.mode === "back" || !r.begun);
+  const along = g && s.picks?.all ? <AlongRows came={g.along()} facts={g.facts} men={r.men} seed={s.picks.seed} squares={s.picks.squares} me={s.me} names={(id) => names.get(id)?.name ?? ""} /> : null;
+  const standing = (id: string) => {
+    const row = g?.table(now).find((x) => x.who === id);
+    return row?.place != null ? `${ordinal(row.place)}, with ${row.bank} points` : null;
+  };
+
   const picked = one && names.get(one.id);
   const said = picked ? s.lines.filter((l) => l.who === picked.id && (!g || g.lines(now).includes(l))) : [];
   const can = (() => {
@@ -228,7 +248,8 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
           open={open}
           w={picked}
           onClose={() => setOne(null)}
-          line={picked.id === m.host ? "The host" : lineOf(picked, at, room)}
+          line={picked.id === m.host ? "The host" : ((open && standing(picked.id)) || lineOf(picked, at, room))}
+          onReport={() => (link.send({ k: "report", who: picked.id, ...(one.line != null && { line: one.line }) }), setHidden((x) => new Set([...x, picked.id])), setReported(Date.now()), setOne(null))}
           host={host}
           isHost={picked.id === m.host}
           hostName={hostName}
@@ -273,10 +294,10 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
               // One that couldn't wait has the place to itself, on a phone without the height for both.
               tile: half?.card && !(card && roomFor() < 710) ? { key: half.card.key, body: <HalfTile key={half.card.key} z={half.card} g={g} now={now} names={names} /> } : null,
               row: half?.row && <HalfRowLine key={s.quiz?.rounds?.length} row={half.row} names={names} me={s.me} onAnother={() => g.another()} />,
-              column: <Column g={g} now={now} names={names} lines={lines} unsaid={link.unsaid} crowned={half?.line ?? null} onOne={(id, line) => id !== s.me && setOne({ id, line })} />,
+              column: <Column g={g} now={now} names={names} lines={lines} unsaid={link.unsaid} crowned={half?.line ?? null} hidden={hidden} reddit={open && reddit} onOne={(id, line) => id !== s.me && setOne({ id, line })} />,
               foot: (
                 <div data-foot className="relative z-20 flex-none border-t border-border bg-background px-3 pb-[calc(env(safe-area-inset-bottom,0px)+10px)] pt-2">
-                  <Say {...saying} />
+                  <Say {...saying} quick={<Reactions g={g} />} />
                 </div>
               ),
               card: <Over card={card} />,
@@ -285,11 +306,11 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
             }}
           />
         )}
-        {g?.finished && <End game={g} now={now} me={seenAs} next={null} note={((o) => o && `${o.names.length > 2 ? `${o.names.length} phones have` : `${o.names.join(" and ")}’s phone${o.names.length > 1 ? "s have" : " has"}`} no signal. The points could still change till ${new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" }).format(o.until)}`)(g.outstanding(now))} onAgain={done} onDoor={done} talk={<Goodnight still={open ? who.filter((w) => seenOf(w, at).line === "here").length : undefined} shut={closed ? "This lobby’s closed. Thanks for playing" : undefined} names={names} lines={lines} me={s.me} saying={saying} onOne={(id, line) => setOne({ id, line })} />} />}
+        {g?.finished && <End game={g} now={now} me={seenAs} next={null} note={((o) => o && `${o.names.length > 2 ? `${o.names.length} phones have` : `${o.names.join(" and ")}’s phone${o.names.length > 1 ? "s have" : " has"}`} no signal. The points could still change till ${new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" }).format(o.until)}`)(g.outstanding(now))} onAgain={done} onDoor={done} along={along} talk={<Goodnight still={open ? who.filter((w) => seenOf(w, at).line === "here").length : undefined} shut={closed ? "This lobby’s closed. Thanks for playing" : undefined} names={names} lines={lines} me={s.me} saying={saying} onOne={(id, line) => setOne({ id, line })} />} />}
         {!g && m.started != null && !r.ready && <Waiting away={r.away} teams={m.game.teams} onDoor={leave} />}
         {(!g || (m.started != null && at < m.started + 900)) && !g?.finished && (!m.started || at < m.started + 900) && (
           <div className={g ? "pointer-events-none absolute inset-0 z-40" : "absolute inset-0"}>
-            {open ? <OpenLobby r={r} who={[...inIt.filter((w) => w.id === s.me), ...inIt.filter((w) => w.id !== s.me)]} hidden={hidden} saying={saying} card={card} onPeople={() => setLobbyList("people")} onOne={(w) => w.id !== s.me && setOne({ id: w.id })} onTalk={() => setLobbyList("talk")} onLeave={leave} /> : <Lobby r={r} who={[...inIt.filter((w) => w.id === s.me), ...inIt.filter((w) => w.id !== s.me)]} hidden={hidden} saying={saying} card={card} onPeople={() => setLobbyList("people")} onOne={(w) => w.id !== s.me && setOne({ id: w.id })} onTalk={() => setLobbyList("talk")} onLeave={leave} onTv={m.game.mode === "live" && !asked ? (late) => (answered(), late && (writeRoom(code, { mine: { ...readRoom(code).mine, behind: LATE_S } }), link.send({ k: "behind", s: LATE_S }))) : null} />}
+            {open ? <OpenLobby r={r} who={[...inIt.filter((w) => w.id === s.me), ...inIt.filter((w) => w.id !== s.me)]} hidden={hidden} saying={saying} card={card} along={before && <AlongRow p={playable} />} onPeople={() => setLobbyList("people")} onOne={(w) => w.id !== s.me && setOne({ id: w.id })} onTalk={() => setLobbyList("talk")} onLeave={leave} /> : <Lobby along={before && <AlongLine p={playable} className="mb-2.5" />} r={r} who={[...inIt.filter((w) => w.id === s.me), ...inIt.filter((w) => w.id !== s.me)]} hidden={hidden} saying={saying} card={card} onPeople={() => setLobbyList("people")} onOne={(w) => w.id !== s.me && setOne({ id: w.id })} onTalk={() => setLobbyList("talk")} onLeave={leave} onTv={m.game.mode === "live" && !asked ? (late) => (answered(), late && (writeRoom(code, { mine: { ...readRoom(code).mine, behind: LATE_S } }), link.send({ k: "behind", s: LATE_S }))) : null} />}
           </div>
         )}
         {link.way === "lost" && !g && (
@@ -299,7 +320,7 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
         )}
         {g && (
           <>
-            <NightSheet open={tab != null} tab={tab ?? "points"} onTab={setTab} onClose={() => setTab(null)} g={g} now={now} me={seenAs} room={room} host={host} fresh={open ? [] : fresh} onOne={pick} onOutAll={() => (link.send({ k: "out", who: fresh.map((w) => w.id) }), setTab(null))} onEnd={() => (link.send({ k: "end" }), setTab(null))} onWatching={m.game.mode === "live" ? () => (setTab(null), setBehind(true)) : undefined} />
+            <NightSheet along={along} reddit={open ? { on: reddit, set: (on) => (setReddit(on), writeReddit(on)) } : undefined} open={tab != null} tab={tab ?? "points"} onTab={setTab} onClose={() => setTab(null)} g={g} now={now} me={seenAs} room={room} host={host} fresh={open ? [] : fresh} onOne={pick} onOutAll={() => (link.send({ k: "out", who: fresh.map((w) => w.id) }), setTab(null))} onEnd={() => (link.send({ k: "end" }), setTab(null))} onWatching={m.game.mode === "live" ? () => (setTab(null), setBehind(true)) : undefined} />
             <BehindSheet open={behind} onClose={() => setBehind(false)} g={g} />
             {!open && <CodeSheet code={code} teams={gameLine(m.game.teams)} open={letters} onClose={() => setLetters(false)} hid={covered} onHide={setCovered} />}
           </>

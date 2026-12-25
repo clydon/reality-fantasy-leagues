@@ -24,7 +24,7 @@ const STAND = [
   { at: 2, h: 22, face: 66, delay: 0 },
 ];
 
-export function End({ game: g, now, me, next, onAgain, onDoor, note, talk }: { /** A room's: it goes on under who won. */ talk?: ReactNode; /** Said under who won: what could still change it. */ note?: string | null; game: Alone; now: number; me: Me | null; /** What Play another plays. */ next: Card | null; onAgain: (c: Card) => void; onDoor: () => void }) {
+export function End({ game: g, now, me, next, onAgain, onDoor, note, talk, along }: { /** What you played along with, a row each. */ along?: ReactNode; /** A room's: it goes on under who won. */ talk?: ReactNode; /** Said under who won: what could still change it. */ note?: string | null; game: Alone; now: number; me: Me | null; /** What Play another plays. */ next: Card | null; onAgain: (c: Card) => void; onDoor: () => void }) {
   const calls = useMemo(() => g.calls(now), [g, now]);
   const table = g.table(now);
   const you = table.find((r) => r.you)!;
@@ -86,6 +86,7 @@ export function End({ game: g, now, me, next, onAgain, onDoor, note, talk }: { /
           )}
         </p>
       </section>
+      {along && <div className="px-4 text-foreground">{along}</div>}
       {talk}
       {played && <YourGame g={g} calls={calls} now={now} place={you.place} />}
       <div className="px-4 pt-7">

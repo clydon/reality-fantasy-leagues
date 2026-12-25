@@ -44,7 +44,7 @@ function Until({ starts, now, begun }: { starts: number; now: number; begun: boo
   );
 }
 
-export function OpenLobby({ r, who, hidden, saying, card, onPeople, onOne, onTalk, onLeave }: { r: InRoom; /** Everyone who's in it, you first. */ who: Who[]; hidden: ReadonlySet<string>; saying: Saying; /** Something said to all. */ card: ReactNode; onPeople: () => void; onOne: (w: Who) => void; onTalk: () => void; onLeave: () => void }) {
+export function OpenLobby({ r, who, hidden, saying, card, along, onPeople, onOne, onTalk, onLeave }: { /** What there is to play along with. */ along: ReactNode; r: InRoom; /** Everyone who's in it, you first. */ who: Who[]; hidden: ReadonlySet<string>; saying: Saying; /** Something said to all. */ card: ReactNode; onPeople: () => void; onOne: (w: Who) => void; onTalk: () => void; onLeave: () => void }) {
   const { link, now } = r;
   const m = link.s.meta!;
   const at = link.time(now);
@@ -143,6 +143,7 @@ export function OpenLobby({ r, who, hidden, saying, card, onPeople, onOne, onTal
             </div>
           )}
         </div>
+        <div className={`flex-none ${quiet}`}>{along}</div>
         {tick != null && <p className="absolute inset-x-0 bottom-10 text-center text-body font-bold">Everyone starts with 200 points</p>}
         <div className={`relative flex-none px-4 pb-[calc(12px+env(safe-area-inset-bottom,0px))] pt-2.5 ${quiet}`}>
           <Say dark {...saying}>

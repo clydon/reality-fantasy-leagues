@@ -3,9 +3,10 @@
 // Round the game, in a room (docs/design-round/guests-shape.md, "A public room's board", "Who's here, and doing something about somebody"; drawn
 // in the lab: play.tsx, board.tsx, people.tsx): one column of what's happening and what everyone says about it, the host's row, the night's one
 // sheet, and how far behind your television is. The field, the question and the points are game.tsx's, as they are for somebody alone.
-import { Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronRight, FastForward } from "lucide-react";
-import type { Line, Who } from "../../../rooms/src/protocol";
+import { Fragment, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, ChevronRight, FastForward, Frown, Laugh, PartyPopper } from "lucide-react";
+import type { Line, Reddit, Who } from "../../../rooms/src/protocol";
+import { teamField } from "../../new/sports/team-field";
 import { footballLog, type LogPlay } from "../../lib/sports/football-log";
 import { ledgerOf } from "../../lib/sports/call-points";
 import { viewOf } from "../../lib/sports/call-view";
@@ -19,7 +20,7 @@ import type { CrownLine } from "./half";
 import { CrownItem } from "./half-card";
 import { Btn, Say } from "./kit";
 import type { Saying } from "./lobby";
-import { Everyone, isIn, Rules, seenOf, TriviaSwitch, type Room } from "./people";
+import { Everyone, isIn, Rules, seenOf, Switch, TriviaSwitch, type Room } from "./people";
 import type { Together } from "./together";
 
 // ---- what's happening, and what everyone says about it ----
@@ -38,8 +39,69 @@ const signed = (y: number) => (y > 0 ? `+${y}` : y < 0 ? `−${-y}` : "0");
 /** The ball gone over, or a kick that missed: said as that, whoever's it was. */
 const turned = (r: LogPlay) => (!r.noteBad || r.scored ? null : r.note === "intercepted" ? "Intercepted" : r.note === "no good" ? "Missed" : "Fumbled away");
 
+const REACT = [PartyPopper, Laugh, Frown] as const;
+const REACTED = ["Cheer", "Laugh", "Ouch"] as const;
+/** The three, beside what you say: to whatever's just happened on your own television. */
+export function Reactions({ g }: { g: Together }) {
+  const last = g.plays.at(-1);
+  const mine = last && g.link.s.cheers?.[last.id]?.find((x) => x[0] === g.link.s.me)?.[1];
+  const [hop, setHop] = useState(0);
+  return (
+    <span data-reactions className="flex flex-none">
+      {REACT.map((I, e) => (
+        <button
+          key={REACTED[e]}
+          type="button"
+          data-react={REACTED[e]}
+          disabled={!last}
+          aria-label={REACTED[e]}
+          aria-pressed={mine === e}
+          onClick={() => {
+            if (last) g.link.send({ k: "cheer", p: last.id, e: e as 0 | 1 | 2 });
+            setHop(hop + 1);
+          }}
+          className="nd-press grid h-12 w-11 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-foreground"
+        >
+          <I key={mine === e ? `on${hop}` : "off"} className={`size-6 ${mine === e ? "gl-hop text-foreground" : "text-muted-foreground"}`} strokeWidth={2.25} aria-hidden />
+        </button>
+      ))}
+    </span>
+  );
+}
+type Cheered = [who: string, e: 0 | 1 | 2][];
+/** Who reacted to a play, as one: a few of them, how many, and what most of them said. */
+function Cheers({ xs, me }: { xs: Cheered | undefined; me: string | null }) {
+  if (!xs?.length) return null;
+  const n = REACT.map((_, e) => xs.filter((x) => x[1] === e).length);
+  const I = REACT[n.indexOf(Math.max(...n))];
+  return (
+    <span data-cheers={xs.length} className="flex flex-none items-center gap-1.5">
+      <span className="flex -space-x-1">
+        {xs.slice(-3).map(([who]) => (
+          <Pet key={who} id={who === me ? "you" : who} size={20} />
+        ))}
+      </span>
+      <I className="size-4" strokeWidth={2.5} aria-label={REACTED[n.indexOf(Math.max(...n))]} />
+      {xs.length > 1 && <b className="type-num text-num-row leading-none">{xs.length}</b>}
+    </span>
+  );
+}
+
+/** What Reddit made of a play, under it: quieter than anybody who's here, with no face, and nothing to tap. */
+const FromReddit = ({ x, g }: { x: Reddit; g: Together }) => (
+  <li data-reddit={x.sub} className="-mt-0.5 flex flex-none items-start gap-2 pl-3 pr-1 text-body-small leading-snug text-muted-foreground">
+    <svg viewBox="0 0 20 20" aria-hidden className="mt-px size-[17px] flex-none">
+      <circle cx="10" cy="10" r="10" fill={teamField(g.facts.sides.find((s) => s.id === x.team)?.color, "lit")} />
+      <path d="M16.67 10a1.46 1.46 0 0 0-2.47-1 7.12 7.12 0 0 0-3.85-1.23l.65-3.08 2.13.45a1 1 0 1 0 .13-.61l-2.38-.48a.31.31 0 0 0-.37.24l-.73 3.47a7.14 7.14 0 0 0-3.9 1.23 1.46 1.46 0 1 0-1.61 2.39 2.87 2.87 0 0 0 0 .44c0 2.24 2.61 4.06 5.83 4.06s5.83-1.82 5.83-4.06a2.87 2.87 0 0 0 0-.44 1.46 1.46 0 0 0 .74-1.38zM6.67 11a1 1 0 1 1 1 1 1 1 0 0 1-1-1zm5.81 2.75a3.84 3.84 0 0 1-2.47.77 3.84 3.84 0 0 1-2.47-.77.27.27 0 0 1 .38-.38 3.27 3.27 0 0 0 2.08.63 3.28 3.28 0 0 0 2.09-.61.28.28 0 1 1 .39.4zm-.18-1.71a1 1 0 1 1 1-1 1 1 0 0 1-1 1z" fill="#fff" />
+    </svg>
+    <span className="min-w-0 [overflow-wrap:anywhere]">
+      {x.text} <span className="opacity-75">r/{x.sub}</span>
+    </span>
+  </li>
+);
+
 /** A score, or a turnover: the few plays that get a caption of their own. */
-function Moment({ r, g }: { r: LogPlay; g: Together }) {
+function Moment({ r, g, cheers }: { r: LogPlay; g: Together; cheers: Cheered | undefined }) {
   const [a, h] = g.facts.sides;
   const lost = turned(r);
   const by = [a, h].find((s) => s.id === (r.scored ?? r.play.team));
@@ -52,6 +114,11 @@ function Moment({ r, g }: { r: LogPlay; g: Together }) {
       <span className="min-w-0 flex-1">
         <b className="type-caption gl-20 block leading-none">{lost === "Missed" ? `${by.short} miss the kick` : lost ? `${lost}, ${to.short} ball` : `${r.td ? "Touchdown" : r.type}, ${by.short}`}</b>
         <span className="mt-1 block truncate text-body-small text-plate-muted">{plainly(r.who)}</span>
+        {!!cheers?.length && (
+          <span className="mt-1.5 flex">
+            <Cheers xs={cheers} me={g.link.s.me} />
+          </span>
+        )}
       </span>
       {!lost && (
         <span className="grid flex-none grid-cols-[auto_auto] items-baseline gap-x-2" role="img" aria-label={`${a.short} ${r.play.score[a.id] ?? 0}, ${h.short} ${r.play.score[h.id] ?? 0}`}>
@@ -67,7 +134,7 @@ function Moment({ r, g }: { r: LogPlay; g: Together }) {
   );
 }
 /** One play, quietly: the field over it has just shown it. */
-function PlayLine({ r, g }: { r: LogPlay; g: Together }) {
+function PlayLine({ r, g, cheers }: { r: LogPlay; g: Together; cheers: Cheered | undefined }) {
   const side = g.facts.sides.find((s) => s.id === r.play.team);
   return (
     <li data-play-line={r.play.id} className="flex flex-none items-baseline gap-2 text-body-small text-muted-foreground">
@@ -77,6 +144,11 @@ function PlayLine({ r, g }: { r: LogPlay; g: Together }) {
         {r.note === "incomplete" ? "No catch" : r.type}
         {r.who ? `, ${plainly(r.who)}` : ""}
       </span>
+      {!!cheers?.length && (
+        <span className="ml-auto self-center text-foreground">
+          <Cheers xs={cheers} me={g.link.s.me} />
+        </span>
+      )}
     </li>
   );
 }
@@ -151,11 +223,11 @@ const NEWEST = 3;
 type Played = Extract<Item, { k: "play" }>;
 const quiet = (r: LogPlay) => !r.scored && !turned(r);
 /** Friends first: the plays between two things said fold up, a drive to a line, unless it's been opened. */
-function folded(items: Item[], abbrOf: (unit: string | null | undefined) => string | null, open: ReadonlySet<string>): Item[] {
+function folded(items: Item[], cheered: ReadonlySet<string>, abbrOf: (unit: string | null | undefined) => string | null, open: ReadonlySet<string>): Item[] {
   const out: Item[] = [];
   for (let i = 0; i < items.length; ) {
     const run: Played[] = [];
-    for (let x = items[i]; x?.k === "play" && quiet(x.r); x = items[++i]) run.push(x);
+    for (let x = items[i]; x?.k === "play" && quiet(x.r) && !cheered.has(x.r.play.id); x = items[++i]) run.push(x);
     if (!run.length) {
       out.push(items[i++]);
       continue;
@@ -174,7 +246,7 @@ function folded(items: Item[], abbrOf: (unit: string | null | undefined) => stri
   }
   return out;
 }
-export function Column({ g, now, names, lines, unsaid, crowned, onOne }: { /** Who won half-time's trivia, once it's been. */ crowned: CrownLine | null; /** Typed with no signal: yours, waiting. */ unsaid: string[]; g: Together; now: number; names: ReadonlyMap<string, Who>; lines: Line[]; onOne: (id: string, line: number) => void }) {
+export function Column({ g, now, names, lines, unsaid, crowned, hidden, reddit = false, onOne }: { /** With what Reddit made of the plays. */ reddit?: boolean; /** Whose words you've hidden. */ hidden?: ReadonlySet<string>; /** Who won half-time's trivia, once it's been. */ crowned: CrownLine | null; /** Typed with no signal: yours, waiting. */ unsaid: string[]; g: Together; now: number; names: ReadonlyMap<string, Who>; lines: Line[]; onOne: (id: string, line: number) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const stuck = useRef(true);
   /** When a hand was last on it: only that takes it off what's newest. A question coming up over it moves it too. */
@@ -192,6 +264,10 @@ export function Column({ g, now, names, lines, unsaid, crowned, onOne }: { /** W
   const lates = g.lates(now);
   const late = lates.map((x) => `${x.id}/${x.who}/${x.at}`).join();
   const crown = JSON.stringify(crowned);
+  // Nobody's whose words you've hidden, and nobody's who's been taken out.
+  const cheers = g.link.s.cheers;
+  const cheersOf = (id: string): Cheered | undefined => cheers?.[id]?.filter(([who]) => who === g.link.s.me || (names.has(who) && !names.get(who)!.out && !hidden?.has(who)));
+  const cheered = Object.keys(cheers ?? {}).filter((k) => cheers![k].length).join();
   const items = useMemo<Item[]>(() => {
     const log = plays.length ? footballLog(plays, g.facts.sides) : [];
     const out: Item[] = [
@@ -207,8 +283,8 @@ export function Column({ g, now, names, lines, unsaid, crowned, onOne }: { /** W
     out.sort((a, b) => a.t - b.t);
     if (lines[0]?.lobby) out.unshift({ k: "part", words: "Before the game", t: 0, key: "before" });
     const team = new Map(log.map((d) => [d.unit, d.team]));
-    return folded(out, (unit) => g.facts.sides.find((s) => s.id === team.get(unit ?? ""))?.abbr ?? null, open);
-  }, [plays, landing, lines, told, late, crown, g, open]);
+    return folded(out, new Set(cheered.split(",")), (unit) => g.facts.sides.find((s) => s.id === team.get(unit ?? ""))?.abbr ?? null, open);
+  }, [plays, landing, lines, told, late, crown, cheered, g, open]);
   useEffect(() => {
     const el = box.current;
     if (el && stuck.current && !finger.current) el.scrollTop = el.scrollHeight;
@@ -266,7 +342,16 @@ export function Column({ g, now, names, lines, unsaid, crowned, onOne }: { /** W
         <ol className="flex min-h-full flex-col justify-end gap-2 px-4 pb-3 pt-3">
           {!items.length && <li className="pb-1 text-body-small text-muted-foreground">The plays come here, and whatever anybody says.</li>}
           {items.map((x) => {
-            if (x.k === "play") return quiet(x.r) ? <PlayLine key={x.key} r={x.r} g={g} /> : <Moment key={x.key} r={x.r} g={g} />;
+            if (x.k === "play" && reddit && g.link.s.reddit?.[x.r.play.id])
+              return (
+                <Fragment key={x.key}>
+                  {quiet(x.r) ? <PlayLine r={x.r} g={g} cheers={cheersOf(x.r.play.id)} /> : <Moment r={x.r} g={g} cheers={cheersOf(x.r.play.id)} />}
+                  {g.link.s.reddit[x.r.play.id].filter((c) => g.shown(c.at, now)).map((c) => (
+                    <FromReddit key={c.sub} x={c} g={g} />
+                  ))}
+                </Fragment>
+              );
+            if (x.k === "play") return quiet(x.r) ? <PlayLine key={x.key} r={x.r} g={g} cheers={cheersOf(x.r.play.id)} /> : <Moment key={x.key} r={x.r} g={g} cheers={cheersOf(x.r.play.id)} />;
             if (x.k === "drive") return <Drive key={x.key} f={x.f} onOpen={() => setOpen((s) => new Set([...s, x.key]))} />;
             if (x.k === "part")
               return (
@@ -389,7 +474,7 @@ export function HostBar({ here, lost, asks, g, onPeople }: { here: number; lost:
 }
 
 export type Tab = "points" | "here";
-export function NightSheet({ open, tab, onTab, onClose, g, now, me, room, host, fresh, onOne, onOutAll, onEnd, onWatching }: { open: boolean; tab: Tab; onTab: (t: Tab) => void; onClose: () => void; g: Together; now: number; me: Me | null; room: Room; host: boolean; fresh: Who[]; onOne: (w: Who) => void; onOutAll: () => void; onEnd: () => void; /** Live: how far behind your television is. */ onWatching?: () => void }) {
+export function NightSheet({ open, tab, onTab, onClose, g, now, me, room, host, fresh, onOne, onOutAll, onEnd, onWatching, along, reddit }: { /** A public lobby's one switch. */ reddit?: { on: boolean; set: (on: boolean) => void }; /** What you're playing along with, and how it's going. */ along?: ReactNode; open: boolean; tab: Tab; onTab: (t: Tab) => void; onClose: () => void; g: Together; now: number; me: Me | null; room: Room; host: boolean; fresh: Who[]; onOne: (w: Who) => void; onOutAll: () => void; onEnd: () => void; /** Live: how far behind your television is. */ onWatching?: () => void }) {
   const [ending, setEnding] = useState(false);
   const m = g.link.s.meta!;
   const seen = new Map(room.who.map((w) => [w.id, seenOf(w, room.at)]));
@@ -415,6 +500,7 @@ export function NightSheet({ open, tab, onTab, onClose, g, now, me, room, host, 
       {tab === "points" ? (
         <>
           <Table rows={rows} me={me} room notes={notes} moved={movedOf(all, inIt, rows)} who={(id) => <SaidBy g={g} id={id} now={now} />} />
+          {along}
           <Yours g={g} now={now} />
           {onWatching && (
             <button type="button" data-watching-row onClick={onWatching} className="nd-press mt-4 flex min-h-[56px] w-full items-center gap-3 rounded-[4px] bg-background px-3.5 py-2 text-left focus-visible:outline-2 focus-visible:outline-foreground">
@@ -424,6 +510,11 @@ export function NightSheet({ open, tab, onTab, onClose, g, now, me, room, host, 
               </span>
               <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
             </button>
+          )}
+          {reddit && (
+            <div className="mt-4 rounded-[4px] bg-background">
+              <Switch id="reddit" name="Reddit" note="What the two teams’ fans say of a play, under it" on={reddit.on} onChange={reddit.set} />
+            </div>
           )}
         </>
       ) : (

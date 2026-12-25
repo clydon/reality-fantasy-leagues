@@ -160,6 +160,14 @@ export class RoomObject extends DurableObject<Env> {
     this.write(Date.now());
     return true;
   }
+  /** What Reddit made of the last few plays (POST /said). */
+  async said(items: Parameters<Room["said"]>[0]): Promise<void> {
+    if (!this.room?.public) return;
+    const now = Date.now();
+    this.busy(now);
+    this.room.said(items, now);
+    await this.after(true);
+  }
   async shut(): Promise<void> {
     if (this.room?.public) await this.over();
   }
@@ -369,16 +377,20 @@ const TEAMS = "49ers Bears Bengals Bills Broncos Browns Buccaneers Cardinals Cha
 const HOUR = 3_600_000;
 const LOBBY_GAME = (g: GameOn | null, now: number): GameOn | null => (g && g.mode === "live" && g.starts > now - 6 * HOUR && g.starts < now + 16 * HOUR && g.teams.every(([t]) => TEAMS.includes(t)) ? g : null);
 
-/** The site's desk (src/lib/server/lobbies-desk.ts): our own server with the key, and nobody's page. */
-async function desk(req: Request, env: Env): Promise<Response> {
+/** The site's desk (src/lib/server/lobbies-desk.ts), and what Reddit's saying (lobby-reddit.ts): our own server with the key, and nobody's page. */
+async function ourServer(req: Request, env: Env, said: boolean): Promise<Response> {
   const no = (status: number) => Response.json({ why: "no" }, { status, headers: { "cache-control": "no-store" } });
   if (!env.DESK_KEY || env.DESK_KEY.length < 24) return no(404);
   const [a, b] = await Promise.all([req.headers.get("authorization") ?? "", `Bearer ${env.DESK_KEY}`].map((x) => crypto.subtle.digest("SHA-256", new TextEncoder().encode(x))));
   const [x, y] = [new Uint8Array(a), new Uint8Array(b)];
   if (x.reduce((n, v, i) => n | (v ^ y[i]), 0)) return no(403);
-  const m = (await req.text().then((t) => (t.length < 2_000 ? JSON.parse(t) : null)).catch(() => null)) as Record<string, unknown> | null;
-  const said = await env.HALL.get(env.HALL.idFromName("hall")).desk({ do: String(m?.do ?? "look"), ...(typeof m?.on === "boolean" && { on: m.on }), ...(typeof m?.id === "string" && { id: m.id }) });
-  return Response.json(said, { headers: { "cache-control": "no-store" } });
+  const m = (await req.text().then((t) => (t.length < 20_000 ? JSON.parse(t) : null)).catch(() => null)) as Record<string, unknown> | null;
+  if (said) {
+    if (typeof m?.event !== "string" || !Array.isArray(m.items) || m.items.length > 20) return no(400);
+    return Response.json({ lobbies: await env.HALL.get(env.HALL.idFromName("hall")).said(m.event, m.items) }, { headers: { "cache-control": "no-store" } });
+  }
+  const is = await env.HALL.get(env.HALL.idFromName("hall")).desk({ do: String(m?.do ?? "look"), ...(typeof m?.on === "boolean" && { on: m.on }), ...(typeof m?.id === "string" && { id: m.id }) });
+  return Response.json(is, { headers: { "cache-control": "no-store" } });
 }
 
 export { Lobbies } from "./lobbies";
@@ -386,7 +398,7 @@ export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
     const from = req.headers.get("origin") ?? "";
-    if (url.pathname === "/desk" && req.method === "POST") return desk(req, env);
+    if ((url.pathname === "/desk" || url.pathname === "/said") && req.method === "POST") return ourServer(req, env, url.pathname === "/said");
     const ours = env.SITES.split(",").includes(from);
     const cors = { ...(ours && { "access-control-allow-origin": from }), vary: "origin", "cache-control": "no-store" };
     const say = (body: unknown, status = 200) => Response.json(body, { status, headers: cors });

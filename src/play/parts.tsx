@@ -77,7 +77,7 @@ export function Bar({ title, line, tone = "must", onClick, end, disabled, type =
 export const AskingContext = createContext(false);
 /** A sheet from the foot: the browser's own dialog, so the focus, Escape and what's behind it are the browser's to keep. A swipe down on its
  *  top closes it, as the app's do. */
-export function Sheet({ open, onClose, title, line, children }: { open: boolean; onClose: () => void; title: string; line?: string; children: ReactNode }) {
+export function Sheet({ open, onClose, title, line, children, foot, aside }: { /** Its one button, under whatever scrolls. */ foot?: ReactNode; /** Beside the close. */ aside?: ReactNode; open: boolean; onClose: () => void; title: string; line?: string; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   const asking = useContext(AskingContext);
   const [drag, setDrag] = useState<{ y: number; by: number } | null>(null);
@@ -123,6 +123,7 @@ export function Sheet({ open, onClose, title, line, children }: { open: boolean;
                 <h2 tabIndex={-1} className="type-sheet-title outline-none">{title}</h2>
                 {line && <p className="type-sub mt-[5px] font-medium text-muted-foreground">{line}</p>}
               </div>
+              {aside && <span className="ml-auto flex-none">{aside}</span>}
               <button type="button" aria-label="Close" onClick={onClose} className="-mr-2.5 -mt-1.5 grid size-11 flex-none place-items-center rounded-[3px] focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-foreground">
                 <X className="size-5" aria-hidden />
               </button>
@@ -135,6 +136,7 @@ export function Sheet({ open, onClose, title, line, children }: { open: boolean;
             </button>
           )}
           <div className="min-h-0 overflow-y-auto overscroll-contain px-4 pb-[calc(22px+env(safe-area-inset-bottom,0px))]">{children}</div>
+          {foot && <div className="flex-none border-t border-border px-4 pb-[calc(12px+env(safe-area-inset-bottom,0px))] pt-3">{foot}</div>}
         </>
       )}
     </dialog>
