@@ -8,6 +8,8 @@ import { HOME_CHOICES, keptAs } from "@/lib/hub/whose";
 import { sharingFrom, SHARE_SWITCHES, type ShareSwitch, type Sharing } from "@/lib/sharing";
 import type { OwnSwitches } from "@/lib/sports/hide";
 import { USERNAME_RULE } from "@/lib/usernames";
+import { isName, NO_NAME, usernamesFor } from "@/new/way-in";
+import { personName } from "./person-name";
 import { isImpersonating, isSuperAdminUser, type Session, type SessionUser } from "./auth-helpers";
 import { pool, HttpError, withLeagueLock } from "./db";
 import { LEAGUE_SEASON_JOIN } from "./league-season";
@@ -31,7 +33,7 @@ import { ownOf, ownSwitches } from "./sports/score-switch";
 // home read; the picture itself is read only through GET /api/people/[id]/picture, by someone on a couch with you.
 
 export interface Profile {
-  /** The name your couch sees: your username (the account's name for an account with none). */
+  /** The name you gave, whose first word everybody sees (person-name.ts); your username where there's none. */
   name: string;
   /** The colour you chose (a PALETTE hex), else null: your face's colour comes from your id. */
   colour: string | null;
@@ -101,7 +103,7 @@ export async function readProfile(user: SessionUser): Promise<Profile> {
   const taken = [...near.drawn].filter(([id, f]) => id !== user.id && f !== "initial").map(([id, face]) => ({ face, userId: id, name: near.names.get(id) ?? "" }));
   const r = rows[0];
   if (!r) throw new HttpError(404, "No such account");
-  const name = (r.username as string | null) || (r.name as string);
+  const name = (r.name as string | null)?.trim() || (r.username as string);
   return {
     name,
     colour: paletteColour(r.colour),
@@ -117,7 +119,7 @@ export async function readProfile(user: SessionUser): Promise<Profile> {
     redditNamesHidden: !!r.reddit_names_hidden,
     since: first[0] ? `${(first[0].name as string).replace(/^The /, "")}${seasonTail({ seasonNumber: first[0].season_number, seasonCalled: first[0].called })}` : null,
     notify,
-    sharing: { on: (await sharingOf([user.id])).get(user.id)!, lines: await sharingLines(user.id, name) },
+    sharing: { on: (await sharingOf([user.id])).get(user.id)!, lines: await sharingLines(user.id, personName({ name })) },
     account: {
       username: (r.username as string | null) ?? null,
       email: realEmail(r.email as string) ?? null,
@@ -295,36 +297,39 @@ function nameRefused(code: string | undefined, message: string | undefined): str
 }
 
 /**
- * Your new name (PUT /api/me/profile { name }): your username through Better Auth (its username plugin checks it as sign-up
- * does: 3 to 30 letters, numbers, underscores or dots, not taken; kept in lower case), your account's name with it, then
- * your seat in every league you play renamed to it (where no one else in that league has that name already) and your
+ * Your new name (PUT /api/me/profile { name, username }), as short as you like: Mo's Mo, as sign-up has it. `username`: what you'd sign in with, made from it
+ * and said on the button (way-in.ts usernamesFor), through Better Auth (its username plugin checks it as sign-up does: 3 to 30 letters, numbers, underscores
+ * or dots, not taken: 409). Then your seat in every league you play is renamed to it (where no one else in that league has that name already) and your
  * messages signed with it. Answers the name as kept.
  */
-export async function rename(req: Request, session: Session, raw: unknown): Promise<string> {
+export async function rename(req: Request, session: Session, raw: unknown, as?: unknown): Promise<string> {
   mayChange(session, true);
-  const name = typeof raw === "string" ? raw.trim().toLowerCase() : "";
+  const name = typeof raw === "string" ? raw.trim().replace(/\s+/g, " ").slice(0, 30) : "";
   if (!name) throw new HttpError(400, "Your name can't be empty");
+  if (!isName(name)) throw new HttpError(400, NO_NAME);
   // Acting as you, it's the desk's Name and email (checked as sign-up checks it, in your History with its Undo): the desk's rule for a
   // site admin renaming someone, the same from their page or from inside their hour.
   const by = actingBy(session);
   if (by) {
-    if (name === (session.user as { username?: string | null }).username) return name;
+    const theirs = name.toLowerCase();
+    if (theirs === (session.user as { username?: string | null }).username) return theirs;
     const { saveAccount } = await import("./desk-person-actions");
-    return (await saveAccount({ id: by } as SessionUser, session.user.id, { name }, " · while acting as them")).name;
+    return (await saveAccount({ id: by } as SessionUser, session.user.id, { name: theirs }, " · while acting as them")).name;
   }
   const user = session.user as SessionUser & { username?: string | null };
-  if (name !== user.username) {
+  const username = typeof as === "string" ? as.trim().toLowerCase() : usernamesFor(name, "owl")[0];
+  if (username !== user.username || name !== user.name) {
     try {
-      await auth.api.updateUser({ body: { username: name, displayUsername: name, name } as Record<string, string>, headers: req.headers });
+      await auth.api.updateUser({ body: (username === user.username ? { name } : { username, displayUsername: username, name }) as Record<string, string>, headers: req.headers });
     } catch (e) {
       if (isAPIError(e)) {
         const b = e.body as { code?: string; message?: string } | undefined;
-        throw new HttpError(400, nameRefused(b?.code, b?.message ?? e.message));
+        throw new HttpError(b?.code === "USERNAME_IS_ALREADY_TAKEN" ? 409 : 400, nameRefused(b?.code, b?.message ?? e.message));
       }
       throw e;
     }
   }
-  await renameEverywhere(user.id, name);
+  await renameEverywhere(user.id, personName({ name }));
   return name;
 }
 
@@ -348,7 +353,7 @@ export async function renameSeats(userId: string, name: string): Promise<number>
     [userId]
   );
   const states = await leagueStates(rows.map((r) => r.league_id as string));
-  const same = (a: string | undefined) => (a ?? "").trim().toLowerCase() === name;
+  const same = (a: string | undefined) => (a ?? "").trim().toLowerCase() === name.toLowerCase();
   let renamed = 0;
   for (const r of rows) {
     const state = states.get(r.league_id);

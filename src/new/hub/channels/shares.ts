@@ -139,6 +139,12 @@ export function marksIn({ from, to }: Under): { size: number; y: number } | null
   return size < 132 ? null : { size, y: (from + to) / 2 };
 }
 
+/** The most the time between a band's two teams takes ("Since 8:15 PM"), with what's clear either side of it. */
+const BUG = 128;
+/** How large a team's name stands on its half of a band, where that's what says which it is: whole at any length ("Commanders", "Trail Blazers"), on any phone.
+ *  `beside`: what stands on its line with it (its score, on a low band). */
+export const bandName = (name: string, p: Phone, beside = 0) => Math.min(24, Math.floor(((wide(p) - BUG) / 2 - beside) / (name.length * 0.47)));
+
 /** How many of a league's games its picture has, how low a band may be, and what they come to at the least. */
 const bandsOf = (short: boolean) => (([n, h]) => ({ n, h, least: n * h + (n - 1) * 6 }))(short ? [2, 44] : [3, 58]);
 /** A band each, as many as fit whole, and as tall as they can be (one alone, on the smallest phones, is what's left). */

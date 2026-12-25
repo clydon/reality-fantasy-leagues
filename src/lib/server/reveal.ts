@@ -109,8 +109,10 @@ export async function markRevealed(user: SessionUser, leagueId: string, playerId
   if (before !== null && n > before) {
     const name = personName(user);
     const what = n - before === 1 ? `episode ${n}` : `episodes ${before + 1}–${n}`;
+    // In its couch's Chat, by somebody on that couch: a guest in the game (docs/PLAN-ways-in.md) is no part of its conversation, and says nothing in it.
     await pool.query(
-      `INSERT INTO chat_messages (league_id, user_id, author_name, type, text) SELECT $1::uuid, $2::text, $3::text, 'reveal', $4::text WHERE ${switchOn("where", "$2")}`,
+      `INSERT INTO chat_messages (league_id, user_id, author_name, type, text) SELECT $1::uuid, $2::text, $3::text, 'reveal', $4::text WHERE ${switchOn("where", "$2")}
+          AND EXISTS (SELECT 1 FROM leagues l WHERE l.id = $1::uuid AND (l.couch_id IS NULL OR EXISTS (SELECT 1 FROM couch_members cm WHERE cm.couch_id = l.couch_id AND cm.user_id = $2::text)))`,
       [leagueId, user.id, name, `${name} revealed ${what}`]
     );
   }

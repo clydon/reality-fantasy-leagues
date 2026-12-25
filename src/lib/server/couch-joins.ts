@@ -12,7 +12,7 @@ import { asItStands } from "./answer-points";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { outPreview, takeOut } from "./backstage-members";
 import { plainChange, recordChange } from "./change-log";
-import { couchMembers, ensureOwner, joinedLeague, newCouch, requireCouch } from "./couches";
+import { askedBack, couchMembers, ensureOwner, leftWithGames, newCouch, requireCouch } from "./couches";
 import { pool, HttpError, withLeagueLock } from "./db";
 import { lateStages, seatIn } from "./stages";
 import { followLeagueProgress } from "./follows";
@@ -81,10 +81,13 @@ function makeCode(): string {
   return Array.from(crypto.randomBytes(6), (b) => CODE_CHARS[b % CODE_CHARS.length]).join("");
 }
 
-/** This person's invite code for the couch: theirs if they have one, else a new one. */
+/** This person's invite code for the couch: theirs if they have one, else a new one. Since somebody was left with just their games (just-this-game.ts)
+ *  it's a new one: the old goes on working for whoever has it, but doesn't bring that somebody back, and this may be the one sent to ask them. */
 async function codeFor(db: Queryable, couchId: string, userId: string): Promise<string> {
   const { rows } = await db.query(
-    "SELECT code FROM couch_invites WHERE couch_id = $1 AND created_by = $2 AND (expires_at IS NULL OR expires_at > now()) ORDER BY created_at LIMIT 1",
+    `SELECT code FROM couch_invites WHERE couch_id = $1 AND created_by = $2 AND (expires_at IS NULL OR expires_at > now())
+        AND created_at > COALESCE((SELECT max(c.created_at) FROM admin_changes c WHERE c.entity = 'couch' AND c.entity_id = $1::text AND c.action = 'just-games' AND c.undone_at IS NULL), '-infinity')
+      ORDER BY created_at LIMIT 1`,
     [couchId, userId]
   );
   if (rows.length) return rows[0].code as string;
@@ -165,20 +168,26 @@ export async function handOnCouch(user: SessionUser, couchId: string, to: unknow
 
 /** The couch a code leads to: a couch's invite, else (so the couch's old codes still work) a league's join code. A deleted
  *  couch's codes lead nowhere until it's restored (the desk's Delete: docs/PLAN-desk-parity.md part 6d). */
-async function couchOfCode(code: string): Promise<{ couchId: string; from: string | null } | null> {
+async function couchOfCode(code: string): Promise<{ couchId: string; from: string | null; /** When it was made; null for a game's old one. */ at: Date | null } | null> {
   if (!code) return null;
   const { rows } = await pool.query(
-    `SELECT i.couch_id, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS from_name FROM couch_invites i JOIN couches c ON c.id = i.couch_id AND c.deleted_at IS NULL
+    `SELECT i.couch_id, i.created_at, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS from_name FROM couch_invites i JOIN couches c ON c.id = i.couch_id AND c.deleted_at IS NULL
        LEFT JOIN "user" u ON u.id = i.created_by
       WHERE i.code = $1 AND (i.expires_at IS NULL OR i.expires_at > now())`,
     [code]
   );
-  if (rows.length) return { couchId: rows[0].couch_id, from: rows[0].from_name ?? null };
+  if (rows.length) return { couchId: rows[0].couch_id, from: rows[0].from_name ?? null, at: rows[0].created_at };
   const { rows: league } = await pool.query(
     "SELECT l.couch_id FROM leagues l JOIN couches c ON c.id = l.couch_id AND c.deleted_at IS NULL WHERE l.join_code = $1",
     [code]
   );
-  return league.length ? { couchId: league[0].couch_id, from: null } : null;
+  return league.length ? { couchId: league[0].couch_id, from: null, at: null } : null;
+}
+
+/** Whether a code is from before its couch left this person with just their games (couches.ts leftWithGames): it's no way back onto it. */
+async function fromBefore(found: { couchId: string; at: Date | null }, userId: string): Promise<boolean> {
+  const left = await leftWithGames(pool, found.couchId, userId);
+  return !!left && (!found.at || found.at < left);
 }
 
 export interface CouchInvite {
@@ -189,6 +198,8 @@ export interface CouchInvite {
   signedIn: boolean;
   /** You're on it already. */
   onIt: boolean;
+  /** You were left with just these games (docs/PLAN-ways-in.md), and this link's from before: it opens them, and says nothing of the couch. */
+  theirs?: true;
   /** The shows the couch is playing now, each with its games and who may join them. */
   seasons: CouchSeason[];
 }
@@ -217,6 +228,11 @@ export async function couchInvite(rawCode: unknown, viewer: SessionUser | null):
   if (!rows.length) throw new HttpError(404, "No couch with that code. Check it with whoever sent it.");
   const members = (await couchMembers([found.couchId])).get(found.couchId) ?? [];
   const list = await couchGameList(viewer, found.couchId, true);
+  if (viewer && !members.some((m) => m.userId === viewer.id) && (await fromBefore(found, viewer.id))) {
+    const seasons = await bySeason(list.filter((g) => g.you?.playing));
+    if (!seasons.length) throw new HttpError(404, "No couch with that code. Check it with whoever sent it.");
+    return { code, couch: { id: "", name: "", size: 0, faces: [] }, from: found.from, signedIn: true, onIt: false, theirs: true, seasons };
+  }
   const faces = resolveFaces(members.map((m) => ({ id: m.userId, face: m.face })));
   return {
     code,
@@ -238,6 +254,7 @@ export async function couchInvite(rawCode: unknown, viewer: SessionUser | null):
 export async function joinCouch(user: SessionUser, rawCode: unknown, opts: { letIn?: boolean } = {}): Promise<{ couchId: string; name: string; already: boolean }> {
   const found = await couchOfCode(normalizeCode(rawCode));
   if (!found) throw new HttpError(404, "No couch with that code. Check it with whoever sent it.");
+  if (await fromBefore(found, user.id)) throw new HttpError(403, "That link's from before. Ask for a new one.");
   const { rows: count } = await pool.query("SELECT count(*)::int AS n FROM couch_members WHERE user_id = $1", [user.id]);
   const joined = await tx(async (c) => {
     const { rows } = await c.query("SELECT name FROM couches WHERE id = $1 AND deleted_at IS NULL FOR UPDATE", [found.couchId]);
@@ -251,6 +268,7 @@ export async function joinCouch(user: SessionUser, rawCode: unknown, opts: { let
       [found.couchId, user.id]
     );
     await ensureOwner(c, found.couchId);
+    await askedBack(c, found.couchId, user.id);
     return { couchId: found.couchId, name: rows[0].name as string, already: was.length > 0 };
   });
   // Everyone already on it hears (step 15 part 2: Invites and join requests), once it's committed.
@@ -743,7 +761,6 @@ async function joinStaged(user: SessionUser, game: Game, state: LeagueState, joi
     plainChange(user.id, "member", `${name} joined ${joinedName(game)} from ${from}`)
   );
   const waits = await startInStages(user, late, picks, team, playerId);
-  await joinedLeague(leagueId, user.id);
   await followLeagueProgress(user.id, leagueId);
   notifyMemberJoined(leagueId, user.id, name, false, { ms: JOIN_UNDO_HOLD_MS });
   return { leagueId, seasonId: game.seasonId, start: live as number | null, catchingUp: false, ...(waits.length ? { waits } : {}) };
@@ -845,7 +862,6 @@ export async function joinGame(user: SessionUser, couchId: string, leagueId: str
     },
     plainChange(user.id, "member", text)
   );
-  await joinedLeague(leagueId, user.id);
   await followLeagueProgress(user.id, leagueId);
   if (!o.quiet) notifyMemberJoined(leagueId, user.id, name, false, { ms: JOIN_UNDO_HOLD_MS });
   return { leagueId, seasonId: game.seasonId, start, catchingUp };

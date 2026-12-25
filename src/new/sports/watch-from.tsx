@@ -8,7 +8,7 @@ import type { Play } from "@/lib/sports/sport";
 import { recapStanding, recapYours } from "@/lib/sports/game-glance";
 import { kindOf } from "@/lib/game/spans";
 import type { RedditComment } from "@/lib/server/reddit";
-import { useCouchGames, useGameSeasons, useLeagueRoom, useRedditBest, useGameViews, type RoomLine } from "../data";
+import { useCouchGames, useGameSeasons, useHome, useLeagueRoom, useRedditBest, useGameViews, type RoomLine } from "../data";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import { Avatar } from "../ui/bars";
@@ -61,6 +61,8 @@ export function WatchFrom(p: {
 }) {
   const sportId = p.league.split("/")[0];
   const baseball = sportId === "baseball";
+  // (Somebody only in a game of somebody's couch has the plays and Reddit: that couch's chat isn't theirs, docs/PLAN-ways-in.md.)
+  const onCouch = !!useHome().data?.couches.length;
   const plays = p.plays.filter((x) => !x.final);
   const played = new Set(plays.map((x) => x.period));
   const count = Math.max(baseball ? 9 : p.regulation, ...played, 1);
@@ -107,7 +109,7 @@ export function WatchFrom(p: {
           ? "Watch from the 2nd half"
           : `Watch from the start of the ${words.words}`
       : `Watch from ${words.short} ${text}`;
-  const line = per === 1 && !text ? "The plays, the couch's chat and Reddit, as they happened" : "Your own clock, from there";
+  const line = per === 1 && !text ? `The plays${onCouch ? ", the couch's chat" : ""} and Reddit, as they happened` : "Your own clock, from there";
   const go = () => {
     if (baseball) {
       if (per === 1 && p.firstMoment != null) p.onStart(p.firstMoment);

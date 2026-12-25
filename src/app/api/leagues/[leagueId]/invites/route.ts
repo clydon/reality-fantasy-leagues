@@ -5,12 +5,14 @@ import { pool, HttpError } from "@/lib/server/db";
 import { notifyInvite } from "@/lib/server/push-events";
 import { groupLeagueIds } from "@/lib/server/league-groups";
 import { seatRoom, shareCheck } from "@/lib/server/shared-seats";
+import { notAGuest } from "@/lib/server/couches";
 
 // Pending invites plus anything answered in the last 30 days -- older accepted/declined rows are
 // just history nobody needs in League Settings.
 export const GET = apiRoute(async (req, { params }: { params: Promise<{ leagueId: string }> }) => {
   const { leagueId } = await params;
-  await requireLeagueRole(req, leagueId, "member");
+  const { user } = await requireLeagueRole(req, leagueId, "member");
+  await notAGuest(user, leagueId);
   const { rows } = await pool.query(
     `SELECT li.id, li.identifier, li.status, li.invited_by, u.username AS invited_by_username, li.created_at, li.responded_at, li.player_id
      FROM league_invites li LEFT JOIN "user" u ON u.id = li.invited_by
@@ -21,7 +23,7 @@ export const GET = apiRoute(async (req, { params }: { params: Promise<{ leagueId
   return NextResponse.json({ invites: rows });
 });
 
-// Any member can invite, not just the commissioner. The invitee may not have an account yet, so
+// Any member can invite, not just the commissioner, but not a guest in it (docs/PLAN-ways-in.md: couches.ts notAGuest). The invitee may not have an account yet, so
 // the identifier is stored as typed and matched against username/email when they sign in.
 //
 // `playerId` hands over an existing seat instead -- a computer player, or any seat with no account
@@ -35,6 +37,7 @@ export const GET = apiRoute(async (req, { params }: { params: Promise<{ leagueId
 export const POST = apiRoute(async (req, { params }: { params: Promise<{ leagueId: string }> }) => {
   const { leagueId } = await params;
   const { user, membership } = await requireLeagueRole(req, leagueId, "member");
+  await notAGuest(user, leagueId);
   const { identifier, playerId, allLinked } = (await req.json().catch(() => ({}))) as {
     identifier?: string;
     playerId?: string;

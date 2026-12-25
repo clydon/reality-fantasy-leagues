@@ -372,7 +372,9 @@ export function hubOf(home: Home, couch: Couch | null, hub: CouchHub | undefined
     { p: you, at: {}, moved: {} },
     ...members.filter((m) => m.userId !== you.id).map((m) => ({ p: { id: m.userId, name: m.name, you: false }, at: m.at ?? {}, moved: m.moved ?? {}, away: m.away })),
   ];
-  const person = (id: string) => all.find((x) => x.p.id === id)?.p;
+  // (Whoever I play with and share no couch with too: they've picked in the week's picks, which is all that's said here of them.)
+  const mates = new Map((home.mates ?? []).map((m) => [m.userId, { id: m.userId, name: m.name, you: false }]));
+  const person = (id: string): Person | undefined => all.find((x) => x.p.id === id)?.p ?? mates.get(id);
   const own = home.shows.filter((s) => s.show.kind !== "sport");
   const played = new Set(couch?.games.map((g) => g.seasonId));
   const watches = [
@@ -643,7 +645,7 @@ function actOf(w: Watch, x: Ctx): Act | null {
 function watchOne(w: Watch, now: number, then = ""): WatchAct {
   const n = firstOf(w);
   const results = w.home?.results?.reveal?.episode === n;
-  return { kind: "watch", due: false, seen: seated(w) ? paths.reveal(w.id, n) : null, results, title: n === w.total && w.out === w.total ? "Watch the finale" : `Watch ${w.word} ${n}`, line: results ? `Your results open after${then}` : seenBy(w, n, now), href: paths.watch(w.id, n), n, faces: w.who.filter((y) => !y.p.you && y.n >= n).map((y) => y.p) };
+  return { kind: "watch", due: false, seen: seated(w) ? paths.reveal(w.id, n) : null, results, title: n === w.total && w.out === w.total ? "Watch the finale" : `Watch ${w.word} ${n}`, line: results ? `${then ? "Results" : "Your results open"} after${then}` : seenBy(w, n, now), href: paths.watch(w.id, n), n, faces: w.who.filter((y) => !y.p.you && y.n >= n).map((y) => y.p) };
 }
 
 function channelOf(w: Watch, x: Ctx, lit: boolean): Channel {

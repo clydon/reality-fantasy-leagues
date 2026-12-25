@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { signInWithIdentifier, signUp, updateUser } from "@/lib/auth-client";
 import { ANIMALS, bunchFace, faceSrc } from "@/lib/faces";
@@ -11,7 +11,7 @@ import { saveWho } from "../data";
 import { useAction } from "../ui/busy";
 import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
-import { usernameFrom } from "../way-in";
+import { isName, NO_NAME, usernamesFor } from "../way-in";
 import { authError, Field, GoogleButton, OrLine } from "./account";
 
 // You, in first run (docs/design-round/front-door-spec.md, "A new person's first evening"): your name and your animal, as your friends see
@@ -91,13 +91,10 @@ function YouRow({ me, onMe, hint, invalid }: { me: Someone; onMe: (me: Someone) 
   );
 }
 
-/** What you sign in with, from the name you gave: "Theo B" is theob; under three letters it needs more. */
-const signInName = (name: string) => usernameFrom(name.normalize("NFD").replace(/[\u0300-\u036f]/g, ""));
-
 /**
  * Your name and animal, then the account that keeps them (first run's second step; an invite's sheet). The name is the one thing typed that
- * friends see; what you sign in with is made from it (and your animal, where somebody has it already: sam, then sam_owl) and said before you
- * agree to it. Signed in already (back from Google), it's the name and the animal alone. `back`: where Google comes back to; `verified`: where an
+ * friends see, as short as you like; what you sign in with is made from it (way-in.ts usernamesFor: theob from "Theo B", mo1 from "Mo", and your animal's
+ * beside it where somebody has that already) and said before you agree to it. Signed in already (back from Google), it's the name and the animal alone. `back`: where Google comes back to; `verified`: where an
  * emailed link does. `foot`: where its button goes.
  */
 export function WhoForm({ way, back, verified, signIn, problem: first = null, cta = "That’s me", emailHint = "if you’d like, in case you forget it", onIn, onCheck, foot }: { way: WayIn; back: { to: string; error: string }; verified: string; signIn: string; problem?: string | null; cta?: string; /** Why they'd give it, beside the field. */ emailHint?: string; onIn: () => unknown; onCheck: (email: string) => void; foot?: (button: ReactNode) => ReactNode }) {
@@ -113,18 +110,17 @@ export function WhoForm({ way, back, verified, signIn, problem: first = null, ct
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the phone's own: who you were at /play
     setMe({ ...w, name: w.name || (way.me ? way.me.name.split(" ")[0] : "") });
   }, [way.me]);
+  const names = useMemo(() => (me && isName(me.name) ? usernamesFor(me.name, me.animal) : []), [me]);
   if (!me) return <div aria-busy className="h-[84px]" />;
-  const base = signInName(me.name);
-  const login = base && taken?.startsWith(base) ? taken : base;
+  const login = taken && names.includes(taken) ? taken : (names[0] ?? "");
 
   const make = async () => {
     setProblem(null);
     const name = me.name.trim();
-    if (base.length < 3) return setProblem("Your name needs three letters or more.");
+    if (!login) return setProblem(NO_NAME);
     if (!way.me && password.length < 8) return setProblem("Make the password 8 characters or more.");
-    const wild = `${base}_${me.animal.replace("-", "")}`;
     // Theirs, or the first nobody has: sam, sam_owl, sam_owl2...
-    const tries = [login, wild, `${wild}2`, `${wild}3`, `${wild}4`].map((u) => u.slice(0, 30)).filter((u, i, all) => all.indexOf(u) === i);
+    const tries = names.slice(names.indexOf(login));
     const em = email.trim();
     for (const [i, username] of tries.entries()) {
       const r = way.me
