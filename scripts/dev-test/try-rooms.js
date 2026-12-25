@@ -1,0 +1,79 @@
+// Dev-only: the party's rooms for real phones on this house's Wi-Fi, with nothing put up anywhere: the page and the rooms both on this PC, the games
+// and players' numbers ESPN's own, live (docs/RELEASE-ROOMS.md, "Trying it").
+//
+//   node scripts/dev-test/try-rooms.js [--ip=192.168.x.x] [--port=3037] [--holds=100: how many a room takes, not the usual 25]
+//
+// Prints the address to type into each phone. Windows may ask once whether Node.js may be reached from the network: private networks, yes. Ctrl+C
+// stops all of it and leaves nothing running or kept. Everybody on the same Wi-Fi is the host's own connection to a room, so nobody has to be let in.
+// Not the same as live: it's http, so Send it copies nothing and the screen may sleep by itself; type the address and the letters.
+const { execFileSync } = require("child_process");
+const fs = require("fs");
+const http = require("http");
+const net = require("net");
+const os = require("os");
+const path = require("path");
+const { rooms } = require("./room-stage");
+const { serve } = require("../play/serve");
+
+const ROOT = path.join(__dirname, "..", "..");
+const arg = (k, d) => (process.argv.slice(2).find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
+/** This PC on the house's network: not a virtual one of its own (they end in .1). */
+const mine = () => {
+  const all = Object.values(os.networkInterfaces()).flat().filter((x) => x.family === "IPv4" && !x.internal && /^(192\.168|10|172\.(1[6-9]|2\d|3[01]))\./.test(x.address)).map((x) => x.address);
+  return all.find((x) => !x.endsWith(".1")) ?? all[0];
+};
+
+(async () => {
+  const ip = arg("ip", mine());
+  if (!ip) throw new Error("this PC isn't on a network: connect it to the Wi-Fi first, or say --ip=");
+  const port = Number(arg("port", "3037"));
+  const [inner, worker] = [port + 50, port + 51];
+  const at = `http://${ip}:${port}`;
+  const dir = path.join(ROOT, ".play-try");
+  console.log("Building the page");
+  execFileSync(process.execPath, [path.join(ROOT, "scripts/play/build.js"), `--out=${dir}`, `--rooms=${at}`], { cwd: ROOT, stdio: "ignore" });
+  console.log("Starting the rooms");
+  const r = await rooms({ port: worker, sites: [at, `http://localhost:${port}`], vars: arg("holds", "") ? { HOLDS: arg("holds", "") } : {} });
+  const page = await serve({ port: inner, dir, rooms: true });
+  // One address for both, so there's one thing to type and one thing for the firewall to be asked about.
+  const theirs = (url) => /^\/(open|look\/|r\/)/.test(url);
+  // Its own host to the rooms: wrangler takes a page at the same address as itself for one of its own, and says it came from somewhere else. And a browser doesn't say where a page is when it asks its own address.
+  const heads = (q) => (theirs(q.url) ? { origin: at, ...q.headers, host: `127.0.0.1:${worker}` } : q.headers);
+  const front = http.createServer((q, res) => {
+    const to = http.request({ host: "127.0.0.1", port: theirs(q.url) ? worker : inner, path: q.url, method: q.method, headers: heads(q) }, (a) => {
+      res.writeHead(a.statusCode, a.headers);
+      a.pipe(res);
+    });
+    to.on("error", () => res.destroy());
+    q.pipe(to);
+  });
+  front.on("upgrade", (q, socket, head) => {
+    const to = net.connect(worker, "127.0.0.1", () => {
+      to.write(`${q.method} ${q.url} HTTP/1.1\r\n${Object.entries(heads(q)).map(([k, v]) => `${k}: ${v}`).join("\r\n")}\r\n\r\n`);
+      if (head.length) to.write(head);
+      socket.pipe(to).pipe(socket);
+    });
+    to.on("error", () => socket.destroy());
+    socket.on("error", () => to.destroy());
+  });
+  await new Promise((y, n) => front.once("error", n).listen(port, "0.0.0.0", y));
+  console.log(`\n  On each phone, on this Wi-Fi:   ${ip}:${port}/play\n\n  One of you: Start a room. The others type its four letters.\n  Ctrl+C here stops it.\n`);
+  let done = false;
+  const stop = async () => {
+    if (done) return;
+    done = true;
+    console.log("Stopping");
+    front.closeAllConnections();
+    front.close();
+    await page.close();
+    await r.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+    process.exit(0);
+  };
+  for (const s of ["SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"]) process.on(s, () => void stop());
+  // For a check: said so, it stops by itself.
+  if (arg("for", "")) setTimeout(stop, Number(arg("for", "0")) * 1000);
+})().catch((e) => {
+  console.error(e.code === "EADDRINUSE" ? "Something's on that port already: --port=3047, or stop the other one" : (e.message ?? e));
+  process.exit(1);
+});

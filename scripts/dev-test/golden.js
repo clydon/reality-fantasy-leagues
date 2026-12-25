@@ -144,7 +144,7 @@ function whereApart(x, y, at = "", out = []) {
   return out;
 }
 
-module.exports = { tree, untree, read, setWork: (dir) => (work = dir) };
+module.exports = { tree, untree, read, screensOf, whereApart, setWork: (dir) => (work = dir) };
 
 if (MAIN) (async () => {
   const pool = new Pool({ connectionString: DB });

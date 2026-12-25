@@ -3204,7 +3204,7 @@ export type { SportsWeek, WeekGame, WeekSide } from "@/lib/server/sports/week";
 export type { CouchLeague, CouchTeam, FollowedTeam, YourFollows } from "@/lib/server/sports/team-follows";
 export type { SportStarted } from "@/lib/server/sports/start";
 import type { FoundTeams, TeamSchedule } from "@/lib/server/sports/find";
-import type { SportsWeek } from "@/lib/server/sports/week";
+import type { SportsWeek, WeekGame } from "@/lib/server/sports/week";
 import type { CouchLeague, CouchTeam, YourFollows } from "@/lib/server/sports/team-follows";
 import type { GameTimes, MyGame, SportSeason } from "@/lib/server/sports/mine";
 export type { GameTimes } from "@/lib/server/sports/mine";
@@ -3440,7 +3440,9 @@ export function useSportsScores(leagues: string[], from: string | null, to: stri
 export type { GameResult } from "@/lib/sports/week-parts";
 import type { GameResult } from "@/lib/sports/week-parts";
 
-export function useSportsWeek(from: string | null, also: string[] = [], enabled = true, one: { only?: boolean; to?: string | null } = {}) {
+/** `follow`: asked again each minute while a game in it is on, for a page that's left open through one (a week's picks: they said nobody had a point and
+ *  every game was still to come, three minutes after the first was over: 2026-12-24). */
+export function useSportsWeek(from: string | null, also: string[] = [], enabled = true, one: { only?: boolean; to?: string | null; follow?: boolean } = {}) {
   const extra = [...new Set(also)].sort().join(",");
   // `only`: just `also`'s leagues, to `to` (a league's page's week, docs/PLAN-sports-couch.md B1).
   const only = !!one.only && !!extra;
@@ -3451,9 +3453,12 @@ export function useSportsWeek(from: string | null, also: string[] = [], enabled 
       get<SportsWeek>(`/api/sports/week?${from ? `from=${from}&` : ""}${extra ? `also=${encodeURIComponent(extra)}` : ""}${only ? `&only=1${to ? `&to=${to}` : ""}` : ""}`),
     enabled,
     staleTime: 2 * 60_000,
+    refetchInterval: (q) => (one.follow && q.state.data?.days.some((d) => d.games.some((g) => onNow(g))) ? 60_000 : false),
     placeholderData: keepPreviousData,
   });
 }
+/** Begun, by its own word or by the clock, and not over. */
+const onNow = (g: Pick<WeekGame, "state" | "at" | "called">) => !g.called && (g.state === "in" || (g.state === "pre" && !!g.at && Date.parse(g.at) <= Date.now()));
 
 /** The couch's teams (those anyone on it follows, and those in the games it plays) and its leagues (those anyone on it follows). */
 export function useCouchTeams(couchId: string | null) {

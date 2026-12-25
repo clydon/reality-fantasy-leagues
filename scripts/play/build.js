@@ -6,7 +6,13 @@
 //
 //   node scripts/play/build.js [--out=.play] [--base=/play/] [--front]     (--base: where it'll be, a slash at both ends)
 //   --front: the front page too, while it's off (FRONT_PAGE, below): to look at, or for check-front.js
-//   --report: what's in the code, biggest first
+//   --report: what's in the code, biggest first;  --plain: its names left as they are, to find what threw
+//   --rooms=<address>: where the rooms are, for a copy on this PC (http://localhost:8787); ROOMS below for the real ones
+//   --fast=6: with rooms on this PC only, a live game whose breaks go by six times as fast (scripts/dev-test/watch-night.js): what the app counts in
+//   minutes of a real afternoon is counted in as many of that one. What a person has to answer in is as it is
+//
+// rooms.html is the same page with the rooms open: the code first on the door, and one address more it may ask. Both are in every release, and which
+// is handed out is a file on the server (scripts/server/Caddyfile, docs/RELEASE-ROOMS.md), so they're opened and shut without one.
 //
 // The calls' own code and the watch along's parts are the app's files, bundled as they are; three of them read what this page hasn't got (every
 // sport, an account's face, a couch's pictures), and a stand-in takes each one's place (src/play/stand-ins, src/play/sports.ts).
@@ -23,12 +29,19 @@ const arg = (k, d) => (process.argv.slice(2).find((a) => a.startsWith(`--${k}=`)
 const OUT = path.resolve(arg("out", path.join(ROOT, ".play")));
 const BASE = arg("base", "/play/");
 const REPORT = process.argv.includes("--report");
+/** The party's rooms (rooms/). */
+const ROOMS = arg("rooms", "https://room.gameyourshow.com").replace(/\/$/, "");
 /** Whether a release has the front page (src/front2, "Yours": scripts/front/live.js; docs/RELEASE-FRONT-PAGE.md). The one switch: false, and the page from
  *  before it (/welcome/old) is what somebody signed out sees from the next release on. */
 const FRONT_PAGE = true;
 /** The one before this (src/front), off since 2026-12-23: only to look at, and for check-front.js. */
 const WITH_FRONT = process.argv.includes("--front");
 if (!/^\/([\w-]+\/)*$/.test(BASE)) throw new Error(`--base has a slash at both ends: ${BASE}`);
+
+const FAST = Number(arg("fast", "1"));
+if (FAST !== 1 && !ROOMS.startsWith("http://localhost")) throw new Error("--fast is for a night on this PC, with its own rooms");
+/** The app's times that are a real game's, by the file they're in. */
+const PACED = { "call-prompt.ts": ["PROMPT_GAP_MS", "AFTER_CALL_MS", "SAME_BREAK_MS"], "use-room.ts": ["EVERY_MS"] };
 
 const at = (f) => path.join(ROOT, "src", f);
 const INSTEAD = new Map([
@@ -51,6 +64,17 @@ const ours = {
       return { ...to, path: instead && instead !== a.importer ? instead : to.path, sideEffects: path.basename(to.path) === "main.tsx" };
     });
     b.onLoad({ filter: /./, namespace: "nothing" }, () => ({ contents: "module.exports = {};" }));
+    if (FAST !== 1)
+      b.onLoad({ filter: /[\\/](call-prompt|use-room)\.ts$/ }, (a) => ({
+        loader: "ts",
+        contents: PACED[path.basename(a.path)].reduce((s, name) => {
+          const to = s.replace(new RegExp(`(const ${name} = )([^;]+);`), (_, set, n) => `${set}(${n}) / ${name === "EVERY_MS" ? 4 : FAST};`);
+          if (to === s) throw new Error(`${name} isn't in ${a.path}`);
+          return to;
+        }, fs.readFileSync(a.path, "utf8")),
+      }));
+    // Where the app's own live scores are, which a phone here never asks (src/play/espn.ts does): not even its name.
+    b.onLoad({ filter: /[\\/]lib[\\/]sports[\\/]live\.ts$/ }, (a) => ({ contents: fs.readFileSync(a.path, "utf8").replace('"/api/sports/live/site"', '""'), loader: "ts" }));
   },
 };
 const common = {
@@ -113,6 +137,10 @@ const PAGES = [
     ahead: [],
   },
   {
+    file: "rooms.html",
+    rooms: ROOMS,
+  },
+  {
     file: "front.html",
     dir: FRONT,
     id: "front",
@@ -140,6 +168,8 @@ const PAGES = [
     ahead: [/^kept-game-/],
   },
 ].filter((p) => p.id !== "front" || WITH_FRONT);
+// Playing alone's page, whole, and the rooms' address with it.
+Object.assign(PAGES[1], { ...PAGES[0], ...PAGES[1], connect: `${PAGES[0].connect} ${ROOMS} ${ROOMS.replace(/^http/, "ws")}`, line: "Watch the game with your friends: four letters and they're in. Call what happens next, or play on your own." });
 
 /** One page: the code it starts with, its styles, itself as it stands before any of that code has come, and the lot written down. */
 async function write(page, all) {
@@ -153,7 +183,7 @@ async function write(page, all) {
   const whole = [...reach(entry, ["import-statement", "dynamic-import"])];
   const first = [...reach(entry, ["import-statement"]), ...whole.filter((f) => page.ahead.some((a) => a.test(path.basename(f))))];
   const js = whole.map((f) => fs.readFileSync(path.join(ROOT, f), "utf8")).join("\n");
-  const used = [...new Set(whole.flatMap((f) => Object.entries(all[f].inputs).filter(([x, i]) => i.bytesInOutput > 0 && /^src\/.*\.(tsx|js)$|^src\/front\/season\.json$/.test(x)).map(([x]) => path.join(ROOT, x))))];
+  const used = [...new Set(whole.flatMap((f) => Object.entries(all[f].inputs).filter(([x, i]) => i.bytesInOutput > 0 && /^(src|rooms\/src)\/.*\.(tsx|js)$|^src\/front\/season\.json$/.test(x)).map(([x]) => path.join(ROOT, x))))];
   let css = await styles(used, js, page.css);
 
   // The fonts, by their contents' name, so a phone keeps them for good.
@@ -167,10 +197,10 @@ async function write(page, all) {
   });
 
   // The page before anything's arrived, drawn here once.
-  const ssr = path.join(OUT, `${page.id}-server.cjs`);
+  const ssr = path.join(OUT, `${page.file}-server.cjs`);
   await esbuild.build({ ...common, entryPoints: [path.join(page.dir, "server.tsx")], outfile: ssr, format: "cjs", platform: "node" });
   const drawn = require(ssr);
-  const body = drawn.html();
+  const body = drawn.html(page.rooms ?? null);
   fs.rmSync(ssr);
   // A line of its own before the code, where a page has one (a tap that comes first): the page's rule for scripts names it by its hash.
   const line = drawn.TAPS ?? "";
@@ -179,7 +209,7 @@ async function write(page, all) {
   const src = `${BASE}_/${path.basename(entry)}`;
   const csp = ["default-src 'none'", `script-src 'self'${sha}`, "style-src 'unsafe-inline'", "font-src 'self'", `img-src ${page.img}`, `connect-src ${page.connect}`, "base-uri 'none'", "form-action 'none'"].join("; ");
   const html = `<!doctype html>
-<html lang="en" class="dark">
+<html lang="en" class="dark"${page.rooms ? ` data-rooms="${page.rooms}"` : ""}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -224,11 +254,25 @@ async function pictures() {
   for (const [from, to] of [["island-night-v1", "night-island"], ["football-night-v1", "night-football"]]) await sharp(path.join(ROOT, "public", "art", "generated", `${from}.png`)).webp({ quality: 74 }).toFile(path.join(OUT, "a", `${to}.webp`));
 }
 
+/** Nothing of the app's is asked for from here, so nothing here may know how: no route of ours by name, and no file of the server's or an account's. */
+function locked(meta, out) {
+  const wrong = [];
+  const dirs = fs.readdirSync(at("app/api"), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
+  for (const f of fs.readdirSync(path.join(out, "_")).filter((x) => x.endsWith(".js"))) {
+    const js = fs.readFileSync(path.join(out, "_", f), "utf8");
+    for (const m of js.matchAll(/["'`]\/?api\/([\w-]*)/g)) wrong.push(`${f} names ${m[0].slice(1)}`);
+    for (const d of dirs) if (js.includes(`/api/${d}`)) wrong.push(`${f} names /api/${d}`);
+  }
+  for (const f of Object.keys(meta.inputs)) if (/^src\/(app\/|lib\/(server|auth|db)\b|proxy)|^db\/|better-auth/.test(f)) wrong.push(`${f} is in it`);
+  if (wrong.length) throw new Error(`the page can't have the app's own routes in it:\n  ${[...new Set(wrong)].join("\n  ")}`);
+}
+
 (async () => {
   fs.rmSync(OUT, { recursive: true, force: true });
   fs.mkdirSync(path.join(OUT, "_"), { recursive: true });
-  const code = await esbuild.build({ ...common, entryPoints: Object.fromEntries(PAGES.map((p) => [p.id, path.join(p.dir, "main.tsx")])), outdir: path.join(OUT, "_"), format: "esm", splitting: true, minify: true, target: ["es2021", "safari16.4"], entryNames: "[name]-[hash]", chunkNames: "[name]-[hash]", metafile: true, publicPath: `${BASE}_/` });
+  const code = await esbuild.build({ ...common, entryPoints: Object.fromEntries(PAGES.map((p) => [p.id, path.join(p.dir, "main.tsx")])), outdir: path.join(OUT, "_"), format: "esm", splitting: true, minify: !process.argv.includes("--plain"), target: ["es2021", "safari16.4"], entryNames: "[name]-[hash]", chunkNames: "[name]-[hash]", metafile: true, publicPath: `${BASE}_/` });
   const all = code.metafile.outputs;
+  locked(code.metafile, OUT);
 
   const faces = path.join(ROOT, "public", "art", "faces", "animals-v1");
   fs.cpSync(faces, path.join(OUT, "a"), { recursive: true });

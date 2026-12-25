@@ -85,3 +85,6 @@ next-env.d.ts
 /.play/
 /.play2/
 /.play-check/
+/.play-try/
+/.play-slip/
+/.play-night/

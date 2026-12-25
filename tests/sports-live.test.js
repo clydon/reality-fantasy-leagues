@@ -371,6 +371,29 @@ test("an answer behind what's had changes nothing: older plays, or 'in' after 'p
   assert.equal(g.status, "post");
 });
 
+test("the last answer a phone had, drawn as the app's opened again (BACKLOG 955): there at once, as of when it had it, and nothing once an answer's in", async () => {
+  const s = load("nfl-401872958");
+  const sport = sportFor(s);
+  const b = bounds(s, sport);
+  const mid = b.first + 90 * MIN;
+  const vt = virtual(mid + 10 * MIN);
+  const fetch = replayFetch(s, vt, sport);
+  const heard = [];
+  const g = new LiveGame({ sport, league: "football/nfl", event: "401872958", fetch, now: vt.now, setTimer: vt.setTimer, clearTimer: vt.clearTimer, onChange: (x) => heard.push([x.asOf, x.plays.length]) });
+  g.seed(asOf(s, mid, { sport }), mid);
+  const [plays, score] = [g.plays.length, g.stateAt(Infinity).score];
+  assert.ok(plays > 40 && g.status === "in" && g.teams.length === 2);
+  assert.deepEqual([g.asOf, g.askedAt, g.asks, heard], [mid, null, 0, [[mid, plays]]], "as old as it is, and nothing's been asked");
+  // Somebody 20 minutes behind it: their own moment of it, never the score it ends on.
+  const theirs = known(sport, s)(mid - 20 * MIN, false);
+  assert.deepEqual(differences(g.stateAt(mid - 20 * MIN), theirs), []);
+  await g.poll();
+  assert.ok(g.plays.length > plays && g.asOf === vt.now(), "this visit's first answer takes its place");
+  g.seed(asOf(s, mid, { sport }), mid);
+  assert.ok(g.plays.length > plays && g.asOf === vt.now(), "one read off the phone after that changes nothing");
+  assert.ok(Object.keys(score).length === 2);
+});
+
 test("ESPN dropping its newest play (wiped on review): an old cache edge's answer doesn't come twice, so the second is taken", () => {
   const s = load("nba-401909093");
   const sport = sportFor(s);

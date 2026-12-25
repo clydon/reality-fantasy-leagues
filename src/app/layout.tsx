@@ -93,8 +93,9 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
     >
       <head>
-        {/* A fresh launch of the installed app goes back to the page you were on (lib/resume-page.ts), before it paints Home. */}
-        {hasSession && <script dangerouslySetInnerHTML={{ __html: RESUME_BOOT_SCRIPT }} />}
+        {/* A fresh launch of the installed app goes back to the page you were on (lib/resume-page.ts), before it paints Home. RESUME=off in the
+            server's settings: a launch always opens Home. */}
+        {hasSession && (process.env.RESUME ?? "").trim().toLowerCase() !== "off" && <script dangerouslySetInnerHTML={{ __html: RESUME_BOOT_SCRIPT }} />}
       </head>
       <body className="min-h-full flex flex-col bg-background">
         <ServiceWorkerRegistrar />

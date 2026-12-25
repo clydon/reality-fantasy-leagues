@@ -86,6 +86,20 @@ Every season from 5 on reads on Wikipedia and on the fan wiki, All Stars 5 too (
 - **The listings number an old season's episodes otherwise** (a clip show or a launch special first), so a wiki's episode is matched to the listing's by its title and its night.
 - **Photos:** the fan wiki has a portrait of everybody for nearly every season; the listings credit almost nobody.
 
+## The seasons that change shape (2026-12-24, evening)
+
+Seventeen, made on `every-show`'s rulebook: each its own `stages` in `challenge-rules.js`. Teams made up for one day are `takesPart: "drawn"` (17, 25, 31, 35, All Stars 1 and 4, USA 1's weekly pairs), and on those the chart marks everybody in the team that won.
+Pairs come from the page's own table of them (27, 33, World Championship) or a chart of partners by week (All Stars 2); USA 2's teams from its chart of sides by week, somebody changing places included. Somebody new partway: 27, 29, All Stars 3 and 4. All Stars 3 is each on their own all season and needed no stage.
+
+## The seasons with a way back, or a pair that changes (2026-12-24, night)
+
+Ten, on `returns` and `told-from`: 21, 24, 26, 28, 30, 32, 36, 37, 38 and 41. The charts say more than was thought:
+
+- **A way back has a chart of its own** on both wikis ("Redemption progress", "Ex-ile progress"): who won it, who lost there for good, and in which episode (`Wiki.wayBackOf`). Where there's none (28, 36, 37, 38) the chart has somebody out and then there again, and the season's notes say why.
+- **Who's with whom** is a chart too where pairs change all season (36, 37, 41: "Team progress", a partner a cell), and has teams in it once there are teams.
+- **A pair of whom one had to go** is two rows: the one who stayed is in the next. Losing together is the other thing: that's somebody out, who comes back.
+- Every exit, return and elimination was held against a write-up by somebody else (one reader a season). They agree on all but what's in the makers' `exits.json`: which of a week's two episodes it was.
+
 ## The plan for the readers
 
 1. **A reader of the charts** beside `wiki-survivor.js`, for both wikis: what each word on a chart means is the same on all of them but for a few (a legend under each says so). Proved on 42, which the site has, and on 39, 40 and 41, which are on tape, moment by moment, before any other.

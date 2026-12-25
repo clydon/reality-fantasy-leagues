@@ -49,12 +49,15 @@ interface Found {
   asks?: boolean;
   /** The host has no account: said before you join. */
   loose?: boolean;
+  /** A show: its picture comes up behind, and nobody on it. */
+  show?: boolean;
 }
 const ROOMS: Record<string, Found> = {
   KQRM: { host: "Sam’s room", line: "Cowboys at Rams, 11 here", loose: true },
   MWTX: { host: "Sam’s room", line: "Cowboys at Rams. Sam lets people in", asks: true, loose: true },
   BTRX: { host: "Sam’s room", line: "Cowboys at Rams, full with 250", full: true },
   DWNF: { host: "Sam’s room", line: "Sam isn’t letting new people in", shut: true, loose: true },
+  TKHP: { host: "Sam’s room", line: "Survivor, Episode 12, 11 here", loose: true, show: true },
   WRZH: { host: "Sam’s room", line: "Rams at Seahawks, opens Friday at 8:15", early: true },
 };
 /** A code has no vowels and nothing that looks like something else: an O is a Q, an I is an L. A pasted address is its last four letters. */
@@ -81,7 +84,12 @@ export function Door({ night, me, quiet, few, typed, waiting = false, onJoin, on
       {/* The room's own game comes up behind it as it's found. */}
       <span aria-hidden className="absolute inset-x-0 top-0 -z-10 block h-[560px]">
         <span className="absolute inset-0 block transition-opacity duration-300" style={{ opacity: found ? 1 : 0 }}>
-          <Fields sides={night.sides} lit="both" />
+          {found?.show ? (
+            // eslint-disable-next-line @next/next/no-img-element -- the lab's local pictures
+            <img src="/test-art/guests/survivor-back.jpg" alt="" className="size-full object-cover object-[50%_18%] opacity-80" />
+          ) : (
+            <Fields sides={night.sides} lit="both" />
+          )}
         </span>
         <span className="absolute inset-0 block bg-[linear-gradient(180deg,transparent_46%,#06080c)]" />
       </span>

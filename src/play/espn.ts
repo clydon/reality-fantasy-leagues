@@ -18,6 +18,8 @@ const AGAIN_MS = 60_000;
 
 const held = new Map<string, { until: number; ms: number }>();
 
+/** Out of a tunnel: it was the signal that wasn't answering, and neither address has to wait for it. */
+export const forgive = () => held.clear();
 /** One of ESPN's pages as it answers, from whichever address does. */
 export async function ask<T>(path: string, hosts = HOSTS): Promise<T> {
   let why = "ESPN isn't answering";
@@ -115,16 +117,23 @@ export function averagesOf(page: TeamPage, side: string, less: Record<string, St
   return [...by.values()].filter((p) => p.name && all(p) >= 1).sort((a, b) => all(b) - all(a)).slice(0, 12);
 }
 
-/** Both teams', or whichever came: without them the questions are about the teams alone. */
-export async function averages(sides: Side[], year: number | null, less: Record<string, Stats> | null): Promise<ProjectedPlayer[]> {
-  const pages = await Promise.all(
-    sides.map((s) =>
-      ask<TeamPage>(`${PATH}/teams/${s.id}/athletes/statistics${year ? `?season=${year}&seasontype=2` : ""}`, [...HOSTS].reverse())
-        .then((p) => averagesOf(p, s.id, less))
-        .catch(() => [])
-    )
+/** ESPN's page of what each team's players have done, or null for one that didn't come. Asked for once: the averages and a lobby's trivia
+ *  (room/trivia.ts) are both off it. */
+const teams = new Map<string, Promise<TeamPage>>();
+export function teamPages(sides: { id: string }[], year: number | null): Promise<(TeamPage | null)[]> {
+  return Promise.all(
+    sides.map((s) => {
+      const at = `${PATH}/teams/${s.id}/athletes/statistics${year ? `?season=${year}&seasontype=2` : ""}`;
+      const page = teams.get(at) ?? ask<TeamPage>(at, [...HOSTS].reverse());
+      teams.set(at, page);
+      return page.catch(() => (teams.delete(at), null));
+    })
   );
-  return pages.flat();
+}
+/** Both teams', or whichever came (`whole`: both did, and there's nothing to ask for again): without them the questions are about the teams alone. */
+export async function averages(sides: Side[], year: number | null, less: Record<string, Stats> | null): Promise<{ players: ProjectedPlayer[]; whole: boolean }> {
+  const pages = await teamPages(sides, year);
+  return { players: pages.flatMap((p, i) => (p ? averagesOf(p, sides[i].id, less) : [])), whole: pages.every((p) => p) };
 }
 
 /** Everyone's numbers over a game's plays. */

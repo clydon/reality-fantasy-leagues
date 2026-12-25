@@ -117,7 +117,7 @@ const Page = ({ night, data, children }: { night: Night; data: string; children:
 // ---- blind: everyone at once, in secret ----
 
 /** Pick three in secret: both teams whole on one page, who's done along the top, the clock. Then everyone's at once. */
-export function Blind({ night, room, film = false, picked = [], locked = false, late = false, onDone }: { night: Night; room: Guest[]; film?: boolean; /** Already in your three. */ picked?: string[]; locked?: boolean; /** Came after the rest had seen theirs: there's till the game starts. */ late?: boolean; onDone?: (mine: string[]) => void }) {
+export function Blind({ night, room, says, film = false, picked = [], locked = false, late = false, onDone }: { night: Night; room: Guest[]; film?: boolean; /** Already in your three. */ picked?: string[]; locked?: boolean; /** Whoever the host's left out isn't on the page; it says so once. */ says?: string; /** Came after the rest had seen theirs: there's till the game starts. */ late?: boolean; onDone?: (mine: string[]) => void }) {
   const t = useFilm(film, 100);
   const [mine, setMine] = useState<string[]>(picked);
   const [done, setDone] = useState(locked);
@@ -195,7 +195,7 @@ export function Blind({ night, room, film = false, picked = [], locked = false, 
                 </button>
               </div>
             ) : left ? (
-              <Bar disabled title={`Pick ${left} more`} line="Any three you like" tone="glass" data="more" />
+              <Bar disabled title={`Pick ${left} more`} line={says ?? "Any three you like"} tone="glass" data="more" />
             ) : (
               <Bar
                 title="Lock them in"

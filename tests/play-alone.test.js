@@ -5,10 +5,10 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { onNow, nextOn, playedBack, weeksOf, gameDay, startWords } = jiti("../src/play/board.ts");
+const { onNow, nextOn, playedBack, soonOf, weeksOf, gameDay, startWords } = jiti("../src/play/board.ts");
 const { averagesOf, linesOf } = jiti("../src/play/espn.ts");
 const { COMPUTERS, answerOf } = jiti("../src/play/computers.ts");
-const { Alone, fresh, YOU } = jiti("../src/play/alone.ts");
+const { Alone, fresh, placed, wonWords, YOU } = jiti("../src/play/alone.ts");
 const { factsOf, inputOf } = jiti("../src/play/facts.ts");
 const { merge } = jiti("../src/play/keep.ts");
 const { promptsOf } = jiti("../src/lib/sports/call-prompt.ts");
@@ -62,6 +62,16 @@ test("the door: days as people say them", () => {
   assert.equal(gameDay(Date.parse("2026-11-01T18:00:00Z"), NOW), "Nov 1’s game");
   assert.match(startWords(NOW + 48 * HOUR, NOW), /^Thursday, /);
   assert.deepEqual(nextOn({ events: [event("1", { at: NOW + 48 * HOUR, state: "pre", name: "STATUS_SCHEDULED" }), event("2", { at: NOW + HOUR, state: "pre", name: "STATUS_POSTPONED" })] }, NOW).map((c) => c.event), ["1"]);
+});
+
+test("the door: with nothing on, the one about to start is what somebody's come for", () => {
+  const at = (id, min, state = "pre") => event(id, { at: NOW + min * 60_000, state, name: "STATUS_SCHEDULED" });
+  const soon = (...events) => soonOf(nextOn({ events }, NOW), NOW)?.event ?? null;
+  assert.equal(soon(at("1", 10), at("2", 200)), "1");
+  assert.equal(soon(at("1", 29)), "1");
+  assert.equal(soon(at("1", 45)), null, "not an hour of waiting");
+  assert.equal(soon(at("1", -2)), "1", "the scoreboard's a minute or two behind the kickoff"); // start-word: football
+  assert.equal(soon(), null);
 });
 
 test("the door: which weeks the finished games come from, by the clock and by what the scoreboard's showing", () => {
@@ -229,4 +239,13 @@ test("two tabs: whichever is further on has the plays, and an answer given in ei
   assert.equal(mine.upTo, 9);
   assert.deepEqual(mine.asked.map((a) => [a.q.id, a.mine?.answer ?? null]), [["a", "yes"], ["b", null]]);
   assert.equal(merge(mine, theirs), false);
+});
+
+test("who won: by name, both where two have as many, how many where more do, and nobody where it's all level", () => {
+  const rows = (...banks) => placed(banks.map((bank, i) => ({ who: `w${i}`, name: ["Gus", "Max", "Ivy", "Rex"][i], you: false, bank, right: 1, of: 2, place: null })));
+  const said = (...banks) => ((w) => [w.big, w.line].filter(Boolean).join(" "))(wonWords(rows(...banks), (r) => r.name, "the night"));
+  assert.equal(said(199, 254, 180), "Max wins the night");
+  assert.equal(said(254, 254, 199), "Gus and Max tie for the win");
+  assert.equal(said(254, 254, 254, 199), "3 tie for the win");
+  assert.equal(said(200, 200, 200), "All level");
 });

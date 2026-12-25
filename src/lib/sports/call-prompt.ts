@@ -164,6 +164,8 @@ const plainName = (n: string) =>
     .replace(/[^a-z0-9]/g, "");
 /** A player's name in a question: their surname as every other screen says it (matchup-game.ts: "St. Brown", "Van Noy"), without a suffix. */
 const surname = (n: string) => surnameOf(n.replace(/\s+(jr\.?|sr\.?|ii|iii|iv|v)$/i, ""));
+/** The two ways a question can say it: with its first letter where somebody else on the field has the same one. */
+export const calledIn = (n: string) => [surname(n), `${n[0]}. ${surname(n)}`];
 
 /** Where the game is as a question's asked. */
 export interface Now {
@@ -250,7 +252,7 @@ export const saysOdds = (league: string) => /^football\/(nfl|zt-)/.test(league);
 const oddsIn = (o: PromptIn) => saysOdds(o.league);
 const lineOf = (o: PromptIn) => ({ homeBy: o.homeBy ?? null, total: o.total });
 const nearest = (xs: number[], p: (x: number) => number) => xs.reduce((a, b) => (Math.abs(p(b) - 0.5) < Math.abs(p(a) - 0.5) - 0.005 ? b : a));
-const words = (to: PlayWindow["to"], closes = "at the next play"): PartWords => {
+export const words = (to: PlayWindow["to"], closes = "at the next play"): PartWords => {
   const by = byWords({ to });
   return { label: by.replace(/^b/, "B"), in: by, the: by.replace(/^by /, "").replace(/^halftime$/, "the half"), closes };
 };
