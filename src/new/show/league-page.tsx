@@ -1318,7 +1318,7 @@ function TeamEntry({ show, wg, drill }: LeagueProps) {
   // Best ball (the catalog's `best-ball`, l3-shape.md A13): the last episode's best n in words, and each castaway's counted rate.
   const bestN = wg.page.facts.best ?? null;
   const weeks = bestN ? (wg.you?.weeks ?? []) : [];
-  const bw = bestN ? bestWords(bestN, weeks[weeks.length - 1], (id) => wg.cast.find((c) => c.id === id)?.name ?? "") : null;
+  const bw = bestN ? bestWords(bestN, weeks[weeks.length - 1], (id) => wg.cast.find((c) => c.id === id)?.name ?? "", bestN === wg.page.facts.each) : null;
   const countedIn = (id: string) => weeks.filter((w) => w.started.some((x) => x.id === id && x.points !== 0)).length;
   // Of the episodes they were yours (a replacement's from the week they came in).
   const heldFor = (id: string) => weeks.filter((w) => w.started.some((x) => x.id === id) || w.bench.some((x) => x.id === id)).length;

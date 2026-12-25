@@ -257,7 +257,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       await shot("sets");
       await p.locator('[data-set="nominus"]').click();
       await worked();
-      check((await page.locator("[data-scoring-side=costs]").count()) === 0 && /Trying: No negative points[\s\S]*Not saved yet/.test(await page.locator("[data-scoring-whose]").innerText()) && (await page.locator("[data-scoring-why]").count()) === 0, `${width}: No negative points: nothing costs, it's only being tried, and what an episode gave isn't said beside it`);
+      check((await page.locator("[data-scoring-side=costs]").count()) === 0 && /Trying: No negatives[\s\S]*Not saved yet/.test(await page.locator("[data-scoring-whose]").innerText()) && (await page.locator("[data-scoring-why]").count()) === 0, `${width}: No negative points: nothing costs, it's only being tried, and what an episode gave isn't said beside it`);
       await shot("nominus");
       await page.locator("[data-pick-set]").click();
       await p.locator("[data-points-clear]").click();

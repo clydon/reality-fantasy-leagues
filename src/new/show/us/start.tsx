@@ -23,6 +23,7 @@ import { useOpenWatch } from "../watch-open";
 const KINDS: Record<HowLong["id"], { id: string; line: string }[]> = {
   next: [
     { id: "onemoment", line: "Pick three. Only one thing scores, like crying" },
+    { id: "draft", line: "Three people each. What they do scores" },
     { id: "bingo", line: "Tick things off as they happen" },
     { id: "sheet", line: "A few guesses before it starts" },
     { id: "bank", line: "Everybody gets 500 points to bet" },
@@ -36,6 +37,7 @@ const KINDS: Record<HowLong["id"], { id: string; line: string }[]> = {
     { id: "fantasy", line: "Set a lineup each week" },
     { id: "pool", line: "Pick one who stays" },
     { id: "outlast", line: "Pick a team. See who lasts" },
+    { id: "draft", line: "Three people each. What they do scores" },
     { id: "h2h", line: "Face a friend each week" },
     { id: "seasonpred", line: "Guess who wins it all" },
     { id: "coop", line: "All of you against the show" },

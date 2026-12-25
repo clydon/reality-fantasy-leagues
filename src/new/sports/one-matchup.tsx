@@ -20,7 +20,9 @@ import { RuleText } from "../show/rule-text";
 import type { PageModel } from "@/lib/game/game-page/model";
 import { num } from "@/lib/game/glance";
 import { startWord } from "@/lib/sports/make-game";
+import { countsOf } from "@/lib/sports/fantasy";
 import { totalWords } from "@/lib/sports/game-line";
+import { CountsLine } from "./counts";
 import { useOpenSportLive } from "./live-open";
 import { HelpMeChoose } from "./matchup-panel";
 import { MatchupHead, MatchupHero } from "./matchup/hero";
@@ -110,6 +112,8 @@ function Page({ show, seasonId, g, m, strip, week, league, event, title, d, dril
   const drafted = !qs.length && !squares && g.table.some((r) => r.team.length);
   const draft = !qs.length && !squares;
   const start = startWord(league);
+  // What a draft counts ("Fantasy points, Half PPR"), over everyone's teams: before anybody has one, under what there is to do.
+  const counts = draft ? countsOf(league, g.scoring) : null;
 
   const people = [...g.table].sort((a, b) => Number(b.you) - Number(a.you));
   const marks = people.map((r) => ({ userId: r.userId ?? r.playerId, name: r.name, you: r.you }));
@@ -169,6 +173,11 @@ function Page({ show, seasonId, g, m, strip, week, league, event, title, d, dril
           {pays}
         </p>
       )}
+      {counts && !drafted && (
+        <p className="mt-1.5 px-4 text-center">
+          <CountsLine counts={counts} />
+        </p>
+      )}
       {join}
       {(moment === "live" || (moment === "final" && held)) && <WatchPlate watching={held ? [] : mm.watching} onWatch={watch} held={held} behind={mm.behind} />}
       {held && <ShowAsk league={league} event={event} />}
@@ -206,7 +215,10 @@ function Page({ show, seasonId, g, m, strip, week, league, event, title, d, dril
       {/* A draft: everyone's players, their points as they come. */}
       {draft && drafted && (
         <section className="mt-5" data-one-everyone="teams">
-          {!counting && <h2 className="type-section px-4">{begun ? "Who has who" : "Drafted so far"}</h2>}
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-4">
+            {!counting && <h2 className="type-section">{begun ? "Who has who" : "Drafted so far"}</h2>}
+            {counts && <CountsLine counts={counts} />}
+          </div>
           <ul className="mx-4">
             {order.map((r) => (
               <PersonPicks
@@ -237,10 +249,10 @@ function Page({ show, seasonId, g, m, strip, week, league, event, title, d, dril
       {/* Several questions, or a bank: the table once it counts. */}
       {counting && !reveal && moment === "final" && (rest.length + (headQ ? 1 : 0) > 1 || !!bank) && g.players > 1 && <SeasonGrid one g={g} m={m} words={show.words} due={false} drill={drill} />}
       {/* Your drafted players' lines in the box score, each at this game's points. */}
-      {draft && counting && g.you && g.you.team.length > 0 && <YourTeam league={league} g={g} words={show.words} onFace={(id) => drill.open({ kind: "cast", id })} onSheet={person(g.you.playerId)} />}
+      {draft && counting && g.you && g.you.team.length > 0 && <YourTeam noCounts league={league} g={g} words={show.words} onFace={(id) => drill.open({ kind: "cast", id })} onSheet={person(g.you.playerId)} />}
       {draft && counting && g.castWeeks && (
         <div className="mx-4 mt-1" data-door-table>
-          <Row title={`Everyone in this game · ${g.cast.filter((c) => c.id in g.castWeeks!.points).length}`} detail="Their points at this game's scoring, and who has them" onClick={() => drill.open({ kind: "table" })} />
+          <Row title={`Everyone in this game · ${g.cast.filter((c) => c.id in g.castWeeks!.points).length}`} detail="Their points, and who has them" onClick={() => drill.open({ kind: "table" })} />
         </div>
       )}
       {moment === "final" && !held && again}
@@ -261,7 +273,7 @@ function Page({ show, seasonId, g, m, strip, week, league, event, title, d, dril
       <ol className="mx-4 list-decimal pl-[18px] text-row leading-[1.45] text-foreground/90" data-game-rules>
         {oneGameRules(m.rules).slice(0, 3).map((r) => (
           <li key={r} className="mb-1.5 pl-1">
-            <RuleText text={r} league={league} />
+            <RuleText text={r} league={league} points={g.scoring} />
           </li>
         ))}
       </ol>
