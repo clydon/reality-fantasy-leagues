@@ -261,3 +261,88 @@ test("somebody cut on an earlier day of the final goes that night, as a finalist
   const at = (n) => Rules.answersFor("35", read, nights, n, { people: read.cast.map((c) => c.name), checklist: ["leftTheGame", "exitMethod"].map((key) => ({ key })) }, blocks).people;
   assert.deepEqual([at(5)['Ben "Tower" Keep'], at(5)["Ann Moat"].exitMethod, at(6)["Ann Moat"].exitMethod], [{ leftTheGame: "yes", exitMethod: "Finalist" }, undefined, "Winner"]);
 });
+
+test("somebody sent home who wins a way back in: each exit and return on its own night, and who's out of it for good", () => {
+  const Rules = require("../src/lib/game/sources/challenge-rules.js");
+  // Cal is beaten in the second week, wins the house's game in the fourth and is in the final. Eli waits in it till then; Dee's hurt, and doesn't wait.
+  const B = ["", "none"];
+  const rows = [
+    ["Ann", B, W, B, S, B, S, B, S, ["WINNER", "first"]],
+    ["Tower", B, W, B, E, B, S, B, S, ["SECOND", "lost"]],
+    ["Cal", B, W, B, O, B, N, B, S, ["SECOND", "lost"]],
+    ["Dee", B, S, B, ["MED", "quit"], B, N, B, N, N],
+    ["Fay", B, E, B, S, B, S, B, O, N],
+    ["Eli", B, O, B, N, B, N, B, N, N],
+  ];
+  const labels = ["1", "1", "2", "2", "3", "3", "5", "5", "Finale"];
+  const house = (rows) => `<h3 id="Redemption_progress">Redemption progress</h3><table><tr><th rowspan="2">Contestants</th><th colspan="2">Episode</th></tr><tr><th>3</th><th>4</th></tr>${rows.map(([who, a, b]) => `<tr><td>${who}</td><td>${a}</td><td style="background:${b === "WON" ? "teal" : "maroon"}">${b}</td></tr>`).join("")}</table><dl><dd><span style="background-color:teal">&#160;</span> The contestant won the Redemption match, and returned to the game</dd><dd><span style="background-color:maroon">&#160;</span> The contestant lost the Redemption match, and was permanently eliminated from the game</dd></dl><h3 id="Notes">Notes</h3>`;
+  const wikipedia = page(CAST.replace("Episode 3[a]", "Episode 2").replace("Episode 3", "Runner-up") + chart(labels, rows) + legend((c) => `<span style="background-color:${c}">&#160;</span>`) + house([["Cal", "", "WON"], ["Eli", "", "OUT"]]));
+  // The empty column before each week's is the colour of the team they were on that day.
+  assert.deepEqual(Wiki.chartOf(wikipedia).columns.map((c) => c.label), ["1", "2", "3", "5", "Finale"]);
+  assert.deepEqual(Wiki.wayBackOf(wikipedia), [{ who: "Cal", at: [{ n: 4, back: true }] }, { who: "Eli", at: [{ n: 4, gone: true }] }]);
+  const read = Season.factsOf({ wikipedia });
+  const told = Object.fromEntries([...read.stints].map(([who, x]) => [who.split(" ")[0], [x.outs, x.backs, x.won, x.forGood]]));
+  assert.deepEqual(told, { Cal: [[2, Infinity], [4], [4], null], Dee: [[2], [], [], 2], Eli: [[1], [], [], 4], Fay: [[5], [], [], 5] });
+  // Which of a week's two episodes it was, where only somebody who read the write-ups can say: never outside the week.
+  assert.deepEqual(Season.factsOf({ wikipedia }, { exits: { "Cal Gate": { 2: 9 } } }).stints.get("Cal Gate").outs[0], 2);
+  const nights = { to: new Map([1, 2, 3, 4, 5, 6].map((n) => [n, n])), nights: [1, 2, 3, 4, 5, 6].map((n) => ({ n, kind: "played" })) };
+  const blocks = Rules.rulesFor("30", { size: 6 });
+  const keys = ["leftTheGame", "exitMethod", "wayBackCameBack", "wayBackWonWayBack", "wayBackSentHomeAgain", "wayBackOutForGood"];
+  const mine = { ...read, cast: read.cast.map((c) => ({ ...c, name: Season.fullOf(c.name) })) };
+  const at = (n) => Rules.answersFor("30", mine, nights, n, { people: ["Cal Gate", "Eli Spire", "Ann Moat"], checklist: keys.map((key) => ({ key })) }, blocks).people;
+  assert.deepEqual([at(2)["Cal Gate"].leftTheGame, at(3)["Cal Gate"], at(2)["Eli Spire"]], ["yes", undefined, undefined]);
+  // Nothing charts the fourth but the house's game.
+  assert.deepEqual([at(4)["Cal Gate"].wayBackCameBack, at(4)["Cal Gate"].wayBackWonWayBack, at(4)["Cal Gate"].leftTheGame, at(4)["Eli Spire"]], ["yes", "yes", "no", { wayBackOutForGood: "yes" }]);
+  assert.deepEqual([at(6)["Cal Gate"].exitMethod, at(6)["Cal Gate"].wayBackSentHomeAgain], ["Finalist", "no"]);
+  assert.match(blocks.premise, /the Redemption House is a way back in/);
+  assert.equal(blocks.twists[0].place, "Redemption House");
+});
+
+test("a pair whose other half had to go: they're with somebody new, and nobody sent home twice", () => {
+  const { standing } = require("../scripts/challenge-season.js");
+  const Rules = require("../src/lib/game/sources/challenge-rules.js");
+  const quits = "A contestant withdrew from the competition, but one partner later received a replacement teammate";
+  const X = ["QUIT", "one"], no = ["N/A", "none"];
+  const rows = [
+    ["Ann & Gil", no, W, S, S, S, ["WINNER", "first"]],
+    ["Tower & Cal", S, S, S, S, S, ["SECOND", "lost"]],
+    ["Fay & Eli", E, S, S, S, O, N],
+    // (A chart has more rows than this many: two of pairs the cast has nobody of.)
+    ["Hal & Ivy", S, S, S, S, S, N],
+    ["Jo & Kit", S, S, S, S, S, N],
+    ["Ann & Dee", X, N, N, N, N, N],
+  ];
+  const cells = legend((c) => `<span style="background-color:${c}">&#160;</span>`) + `<dl><dd><span style="background-color:plum">&#160;</span> ${quits}</dd></dl>`;
+  const cast = CAST.replace('<td>Eli Spire</td>', '<td>Gil Fosse</td><td>The Real Moat</td><td>Winner</td></tr><tr><td>Eli Spire</td>').replace("Episode 3[a]", "Episode 1").replace("Episode 3", "Runner-up").replace("<td>Episode 1</td></tr><tr><td>Fay", "<td>Episode 5</td></tr><tr><td>Fay");
+  const body = chart(["1", "2", "3", "4", "5", "Finale"], rows).replace(/<td>QUIT<\/td>/, '<td style="background:plum">QUIT</td>');
+  const read = Season.factsOf({ wikipedia: page(cast + body + cells) }, { arrive: true });
+  const left = read.facts.filter((f) => f.key === "left" && !f.finale).map((f) => f.name);
+  assert.deepEqual([left.includes("Dee Hall"), left.includes("Ann Moat")], [true, false]);
+  assert.deepEqual(read.cast.filter((c) => c.since).map((c) => [c.name, c.since]), [["Gil Fosse", 2]]);
+  assert.deepEqual(read.pairWeeks.slice(0, 2).map((w) => w.pairs.map((p) => p.map((n) => n.split(" ")[0]).join("+"))), [["Ben+Cal", "Fay+Eli", "Ann+Dee"], ["Ann+Gil", "Ben+Cal", "Fay+Eli"]]);
+  // Said where they become a pair, and in no other episode.
+  const nights = { to: new Map(), nights: [] };
+  const weeks = [{ n: 0, pair: ["Ann", "Dee"] }, { n: 0, pair: ["Ben", "Cal"] }, { n: 2, pair: ["Ann", "Gil"] }];
+  const at = (n, still) => standing(Rules.SEASONS["21"], n, { nights, cast: [], pairs: () => [], still, fresh: n === 2 ? [{ name: "Gil" }] : [], weeks });
+  assert.deepEqual([at(1, ["Ann", "Ben", "Cal"]), at(3, ["Ann", "Gil", "Ben", "Cal"])], [null, null]);
+  const two = at(2, ["Ann", "Gil", "Ben", "Cal"]);
+  assert.deepEqual([two.groups.map((g) => g.name), two.alone, two.changes.map((c) => [c.kind, c.from])], [["Ben & Cal", "Ann & Gil"], [], [["swap", 2]]]);
+});
+
+test("pairs that change all season are told in the week they're in, and what was sprung from its own episode", () => {
+  const { standing } = require("../scripts/challenge-season.js");
+  const Rules = require("../src/lib/game/sources/challenge-rules.js");
+  const { blocksProblems } = require("../src/lib/game/formats/rulebook-schema.js");
+  const nights = { to: new Map([[5, 6]]), nights: [1, 2, 3, 4].map((n) => ({ n, was: n, kind: "played" })) };
+  const by = { 1: [["Ann", "Cal"], ["Ben", "Dee"]], 2: [["Ann", "Cal"], ["Ben", "Dee"]], 3: [["Ann", "Ben"], ["Cal", "Dee"]], 4: [["Ann", "Ben"]] };
+  const at = (n, still) => standing(Rules.SEASONS["36"], n, { nights, cast: [], pairs: (w) => by[w] ?? [], still, fresh: [] });
+  assert.deepEqual([at(1, ["Ann", "Ben", "Cal", "Dee"]), at(2, ["Ann", "Ben", "Cal", "Dee"]), at(4, ["Ann", "Ben", "Cal"])], [null, null, null]);
+  // Dee goes at the end of the third: Cal's left without anybody.
+  const three = at(3, ["Ann", "Ben", "Cal"]);
+  assert.deepEqual([three.groups.map((g) => g.members), three.alone], [[["Ann", "Ben"]], ["Cal"]]);
+  const [later] = Rules.laterOf("36", nights);
+  const blocks = Rules.rulesFor("36", { size: 30 });
+  assert.deepEqual([later.from, blocks.twists, blocksProblems({ ...blocks, twists: later.blocks.twists })], [6, [], []]);
+  assert.deepEqual(Rules.laterOf("38", { to: new Map() }).map((x) => x.from), [2, 14]);
+  for (const k of Object.keys(Rules.SEASONS)) for (const x of Rules.laterOf(k, { to: new Map() })) assert.ok(x.says.length <= 200, k);
+});

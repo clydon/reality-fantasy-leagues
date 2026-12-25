@@ -54,6 +54,23 @@ const SHOWS = {
     tmdb: { id: 10957, before: 2, art: { poster: "https://image.tmdb.org/t/p/w500/ulldUEaQ3ntInsI7omFYVqd3Zp2.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/yRN4PlQqtgO3rxWukK0PqpLyG4K.jpg", logo: "https://image.tmdb.org/t/p/w500/3Tfn7MRV00p3bnCFabgOrOwljVQ.png" } },
   },
 };
+/** What the show called a way back in that it sprang on everybody, in the seasons where it isn't simply a duel between two of them (rulesLater). */
+const SPRANG = {
+  "survivor-7": {
+    name: "The Outcasts",
+    says: "The six people voted out so far are back for a night as a tribe of their own, the Outcasts, to win two of them a place in the game",
+    summary: "The first six people voted out come back as a third tribe, the Outcasts, and compete against the other two. If they win, two of them rejoin the game.",
+  },
+  "australian-survivor-2": {
+    says: "The first four people on the jury get a chance to win their way back into the game",
+    summary: "The first four people on the jury face a challenge, and the two who win it come back into the game.",
+  },
+  "australian-survivor-6": { name: "Exile Beach" },
+  "australian-survivor-14": {
+    says: "Three people were voted out in one night, and they aren't gone yet: they go to Redemption Beach, with a way back into the game",
+    summary: "Three people voted out in one night go to Redemption Beach, and compete there for a way back into the game.",
+  },
+};
 const sourceShow = (show) => Sources.covers(Sources.SOURCES.find((x) => x.id === "survivoR"), { name: show.name });
 
 async function pages(n, show = SHOWS.survivor) {
@@ -187,7 +204,8 @@ async function build(file, n, { make, photo, gaps = null, show = SHOWS.survivor 
   // The talk after the finale isn't an episode of the game: nobody can play it, and the last episode has to be the one it's won in.
   const reunion = new Set(s.nights.filter((x) => x.kind === "reunion").map((x) => x.n));
   leaveOut(f, reunion);
-  f.season.rules = { blocks: S.rulesFor(shape, TODAY), phaseStarts: S.startsOf(shape) };
+  const later = S.rulesLater(shape, SPRANG[`${show.name.toLowerCase().replace(/ /g, "-")}-${n}`]);
+  f.season.rules = { blocks: S.rulesFor(shape, TODAY), phaseStarts: S.startsOf(shape), ...(later.length ? { later } : {}) };
   const credits = f.cast?.credits?.length ? f.cast.credits : await make.creditsOf(f);
   const cast = S.castOf(s).map((c) => {
     const p = photo(c.name, credits);
@@ -221,7 +239,8 @@ async function build(file, n, { make, photo, gaps = null, show = SHOWS.survivor 
         const ways = Object.fromEntries(Object.entries({ CameBack: night?.back, WonWayBack: night?.won, SentHomeAgain: night?.again, OutForGood: false }).map(([k, v]) => [`wayBack${k}`, v ? "yes" : "no"]).filter(([k]) => types.has(k)));
         for (const k of Object.keys(ways)) unsure.delete(k);
         for (const h of got.how.filter((x) => x.name === name && !(x.key in ways))) {
-          const { hit, no } = ["none", "split"].includes(h.how) ? gapsFor(gaps, h.key, ep, name) : {};
+          // (`over`: looked at by a person, and two tables that agree are both wrong.)
+          const { hit, no } = ["none", "split"].includes(h.how) || gaps?.settle?.some((x) => x.over && Number(x.episode) === ep && x.field === h.key && x.name === name) ? gapsFor(gaps, h.key, ep, name) : {};
           const counted = ["integer", "number"].includes(types.get(h.key));
           const value = no ? (counted ? 0 : "no") : !hit ? undefined : hit.value === undefined ? (counted ? hit.count || 1 : "yes") : counted ? Number(hit.value) : hit.value;
           if (value !== undefined && !(counted && !Number.isInteger(value))) {

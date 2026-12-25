@@ -85,6 +85,8 @@ export interface RulebookEdit {
 }
 /** In-force show-changed edits, by the episode they start. */
 export function inForceEdits(db: Db, id: string): Promise<RulebookEdit[]>;
+/** From which episode a season's rules bring back people who've left: 1 from the start, a change's own where the show sprang it, null where they never do. */
+export function comebackFrom(db: Db, seasonId: string): Promise<number | null>;
 export function compileChain(row: Rulebook, blocks: RulebookBlocks, edits: RulebookEdit[], phaseStarts: Record<string, number>): { data: FormatData | null; problems: string[]; warnings: string[] };
 /** Saves the base blocks (and phase starts), compiling with every in-force edit; the version moves on. */
 export function saveChain(db: Db, id: string, opts?: { blocks?: RulebookBlocks; phaseStarts?: Record<string, number>; userId?: string | null }): Promise<{ rulebook: Rulebook; warnings: string[] } | Refused | null>;

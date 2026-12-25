@@ -138,6 +138,28 @@ test("a season with a way back says so in its rules where it was there from the 
   assert.deepEqual([S.shapeOf(comesBack()).waits, S.shapeOf(comesBack()).comesBack], [null, 2]);
 });
 
+test("a way back sprung halfway is told from the night somebody was sent to wait, and a duel says who came back by it", () => {
+  assert.equal(S.sprungAt(s), null);
+  const shape = S.shapeOf(comesBack());
+  assert.deepEqual(shape.sprung, { from: 2, place: "Redemption Island" });
+  const [later] = S.rulesLater(shape);
+  assert.equal(later.from, 2);
+  assert.match(later.says, /wait at Redemption Island/);
+  assert.deepEqual(S.rulesLater({ sprung: null }), []);
+  // The rules from Episode 1 say nothing of it, and with it they're whole.
+  const own = S.rulesFor(shape, blocks);
+  assert.ok(!own.twists.some((t) => t.type === "comeback"));
+  assert.deepEqual(blocksProblems({ ...own, twists: [...own.twists, ...later.blocks.twists] }), []);
+  assert.equal(S.rulesLater(shape, { name: "The Moat", says: "a", summary: "b" })[0].blocks.twists[0].name, "The Moat");
+  // Eli's duel was the very night of the vote, and Fay lost hers and was let back in all the same.
+  const duel = (episode, i, result) => ({ ...VS, episode, sog_id: 9, challenge_id: 90 + episode, castaway_id: id(i), challenge_type: "Duel", outcome_type: "Individual", result });
+  const with_ = comesBack();
+  with_.tables.challenge_results = [...with_.tables.challenge_results, duel(5, 4, "Won"), duel(6, 5, "Lost")];
+  const stints = S.stintsOf(with_);
+  assert.deepEqual([stints.get("Eli Hall").outs[0], stints.get("Eli Hall").backs], [5, [5]]);
+  assert.deepEqual([S.nightFor(stints.get("Eli Hall"), 5).won, S.nightFor(stints.get("Fay Spire"), 6).back, S.nightFor(stints.get("Fay Spire"), 6).won], [true, true, false]);
+});
+
 test("the guide of a season with a way back is read where its heads are its own", () => {
   const Wikis = require("../src/lib/game/sources/wiki-survivor.js");
   const table = (head, rows) => `<table>${head.map((r) => `<tr>${r.map((c) => `<th>${c}</th>`).join("")}</tr>`).join("")}${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table>`;

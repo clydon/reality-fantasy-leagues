@@ -1,6 +1,5 @@
 // How each back season of The Challenge was played, as its own rulebook, and what happened in it poured into that rulebook's questions
-// (challenge-season.js has the facts; docs/SURVEY-challenge.md, "Its shape"). Only the seasons with nobody back, and not 21 and 24, where one of a pair
-// went and the other got somebody new (docs/SHOW-GAPS.md). 2, 3 and 4 are missions between two teams, with nobody voted out; 1 is five people who win or
+// (challenge-season.js has the facts; docs/SURVEY-challenge.md, "Its shape"). 2, 3 and 4 are missions between two teams, with nobody voted out; 1 is five people who win or
 // lose together, and nobody to pick between.
 //
 // A season that changes shape has its `stages`, each a phase: what everybody's in from there on, and the pages' own episode it begins with, which goes in
@@ -15,9 +14,13 @@
 
 /* eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see index.js */
 const { sideIn } = require('./challenge-season.js');
+/* eslint-disable-next-line @typescript-eslint/no-require-imports -- the same */
+const { nightFor } = require('./survivor-season.js');
 
 const TEAMS = (n, how = 'never') => ({ groups: { type: 'sides', singular: 'team', change: how }, teams: n });
 const PAIRS = { groups: { type: 'couples', singular: 'pair', change: 'never' } };
+// Pairs that are never the same two for long: `weekly`, who's with whom is the page's own chart of it, a week at a time.
+const CHANGING = { groups: { type: 'couples', singular: 'pair', change: 'often' }, weekly: true };
 // Each on their own, and some days in pairs or teams made up for the day: whoever's in the one that wins has won it.
 const DRAWN = { groups: null, daily: 'drawn' };
 /** One stage: what everybody's in from the pages' episode `at` on ('sides', 'pairs' or 'own'). */
@@ -29,6 +32,9 @@ const BY_SEX = 'The final challenge: the first man and the first woman to finish
  * daily: who the daily is between, where that isn't what they stand in (DRAWN; 'groupsThenEach' once the groups end); groupWin: what a group's win counts as.
  * start, dailySays, elimSays, outName, final, premise: said its own way. read: what the pages need telling (challenge-season.js factsOf). within: episodes where
  * each team competed inside itself. nobody: episodes with a challenge and no winner. late: what they're called who come in partway, against `first`.
+ * waits: where whoever's sent home can win their way back in, told from Episode 1: { place, says }. dailyOut: what going in a daily is called.
+ * chartDays: on its days in teams the chart marks everybody in the team that won. unsaid: somebody left and the show never said why.
+ * sprung: a way back in nobody was told of, or a list of them: { at: the pages' episode that springs it, name, says, summary }, told from there on (season-file.ts LaterRules).
  * missions: a mission an episode, and nobody's sent home by the game. byGender: the two teams are the men and the women. alone: the daily is won by a person or a pair, though they're on teams. finale: groupWins (everybody left on the side that wins).
  */
 const SEASONS = {
@@ -49,6 +55,8 @@ const SEASONS = {
   18: { ...TEAMS(2), elimination: 'The Ruins', named: 'Each team puts up three men and three women. The ones up on the winning team pick who goes in from both teams.', finale: 'groupWins' },
   19: { ...PAIRS, elimination: 'Exile', named: 'The pair that wins sends one pair in, and the rest vote for the other.', finale: 'firstToFinish' },
   20: { ...TEAMS(3), elimination: 'The Gulag', named: 'The two losing teams each vote, in secret, for a man and a woman of their own.', finale: 'groupWins' },
+  21: { ...PAIRS, elimination: 'The Jungle', named: 'The men and the women take turns. The pair that comes last on their day goes in, and everybody votes for who faces them.', final: 'The final challenge: the first pair of men and the first pair of women to finish win.', finale: 'firstToFinish', read: { arrive: true } },
+  24: { ...PAIRS, elimination: 'The Jungle', named: 'The men and the women take turns. The pair that comes last on their day goes in, and the others vote for who faces them: the women for the men, and the men for the women.', final: 'The final challenge: the first pair of men and the first pair of women to finish win.', finale: 'firstToFinish', read: { arrive: true } },
   22: { ...PAIRS, elimination: 'The Dome', named: 'The pair that comes last goes in, against a pair the winners pick.', finale: 'firstToFinish' },
   23: { ...TEAMS(8), elimination: 'The Arena', named: 'The team that comes last goes in, against a team the winners pick. Each sends a man and a woman.', finale: 'groupWins' },
   16: {
@@ -73,6 +81,15 @@ const SEASONS = {
     ],
     read: { arrive: true },
   },
+  26: {
+    ...PAIRS, elimination: 'The Dome', named: 'The pair that comes last goes in, against a pair the winners pick.', finale: 'firstToFinish',
+    waits: { place: 'The Ex-ile', says: 'Pairs beaten in The Dome face each other in The Ex-ile, the newest against whoever won the last one. The pair left at the end of it comes back into the game.' },
+  },
+  28: {
+    ...PAIRS, elimination: 'The Jungle', named: 'The pair that comes last goes in. The winners pick two more pairs, and whoever draws the black skull faces them.', finale: 'firstToFinish',
+    sprung: { at: 5, name: 'Back in the game', says: 'A pair who had been sent home are brought back, to take the place of a pair who had to leave', summary: 'When a pair has to leave, the show can bring back a pair who had been sent home.' },
+    read: { arrive: true, returns: true, means: [[/won their heat in the challenge/i, { safe: true }]] },
+  },
   29: {
     groups: null, daily: 'groups', elimination: 'The Fortress', named: 'The rest vote, or the best of the winners pick, a man and a woman to go in.', final: BY_SEX, finale: 'firstToFinish', late: 'Champions', first: 'Underdogs',
     start: 'They start each on their own, and nobody among them has ever won a season. They compete',
@@ -83,7 +100,22 @@ const SEASONS = {
     ],
     read: { arrive: true }, nobody: [11],
   },
+  30: {
+    ...DRAWN, elimination: 'The Presidio', named: 'The winners vote a man and a woman in. The men and women who lost each draw cards, and whoever draws the double cross is safe and picks who goes in too.', final: BY_SEX, finale: 'firstToFinish',
+    dailyOut: 'Out in a daily challenge',
+    waits: { place: 'Redemption House', says: 'Whoever is sent home can wait in the Redemption House. Now and then they compete there, and a man and a woman win a place back in the game.' },
+    read: { arrive: true, means: [[/pulled the XX card/i, { power: true, safe: true }]] },
+  },
   31: { ...DRAWN, elimination: 'The Ring', named: 'The three who did best, the Troika, put three people up and choose one of them. Whoever came last, or whom the losing team votes for, is the other.', finale: 'firstToFinish' },
+  32: {
+    ...PAIRS, elimination: 'Armageddon', named: 'Everybody votes in secret for a pair to go in, and the winners\' vote counts twice. That pair calls out one of the pairs who voted for them.', finale: 'firstToFinish',
+    start: 'They compete in pairs, each with somebody they have fallen out with,',
+    waits: { place: 'Redemption House', says: 'Pairs who are sent home can wait in the Redemption House. Now and then one pair there picks another to face, and the winners come back into the game.' },
+    read: {
+      arrive: true, there: ['Johnny "Bananas" Devenanzio'], joins: [7, 13],
+      means: [[/could not decide their vote/i, { daily: true, named: true, elim: 'lost', left: 'out' }], [/eligible to be picked|one of the Armageddon votes/i, { safe: true }]],
+    },
+  },
   33: {
     groups: null, daily: 'groupsThenEach', groupWin: 'won', elimination: 'The Killing Floor', named: 'The best of the day, the Tribunal, put three pairs up and vote one of them in, who call out who they face.', finale: 'firstToFinish',
     start: 'They start with a race, each on their own, to decide who picks a partner first. Then they compete',
@@ -97,6 +129,58 @@ const SEASONS = {
   },
   34: { ...TEAMS(2, 'often'), elimination: 'The Proving Ground', named: 'The losing team names one of its own, and three from the winning team, the Tribunal, pick who they face.', finale: 'groupWins' },
   35: { ...DRAWN, elimination: 'Purgatory', named: 'Everybody votes one person in. The winners, the Tribunal, choose who they face, or one of them goes in themselves.', final: BY_SEX, finale: 'firstToFinish' },
+  36: {
+    ...CHANGING, elimination: 'The Crater', finale: 'firstToFinish',
+    start: 'They compete in pairs, a man and a woman, and the pairs change all season,',
+    named: 'Everybody votes a pair in, and the winners pick another. It is told on the night whether the men or the women of the two pairs face each other.',
+    elimSays: 'Two people face each other. The loser goes home. The winner has a gold skull, which nobody gets to the final without, and can take a new partner.',
+    sprung: { at: 5, name: 'Back in the game', says: 'Somebody who had been sent home is brought back, because so many of the women have had to leave', summary: 'When too many have had to leave, the show can bring back somebody who had been sent home.' },
+    read: { returns: true, means: [[/teammate was nominated/i, { safe: true }]] },
+  },
+  37: {
+    ...CHANGING, elimination: 'The Lair', groupWin: 'won', chartDays: true, unsaid: true, finale: 'firstToFinish',
+    start: 'They start in pairs, one from America and one from somewhere else, and compete',
+    dailySays: 'The pairs compete, or the teams once there are teams. The winners are safe, and have a say in who goes in next.',
+    named: 'Everybody votes a pair in, and the winners pick who they face. Later on, the winning team votes somebody in, who calls out who they face.',
+    elimSays: 'Two pairs, or two people once there are teams, face each other. The loser goes home. The winner stays, and can take somebody\'s place on another team.',
+    sprung: { at: 14, name: 'Back in the game', says: 'Somebody who had just been beaten in The Lair stays after all, to make the numbers even', summary: 'When the numbers aren\'t even, the show can bring back somebody who had been beaten.' },
+    stages: [
+      stage('season', 'Pairs', 1, 'pairs', 'A man and a woman in each pair. Win an elimination, and you can take a new partner.'),
+      stage('threeTeams', 'Three teams', 10, 'sides', 'The pairs are over, and everybody still in is on one of three teams.'),
+      stage('onTheirOwn', 'On their own', 18, 'own', 'The teams are over. The last places in the final are decided on one night.'),
+    ],
+    read: { arrive: true, returns: true, teamWeeks: true, means: [[/undisclosed reasons/i, { left: 'unsaid' }]] },
+  },
+  38: {
+    ...PAIRS, elimination: 'The Zone', groupWin: 'won', chartDays: true, finale: 'firstToFinish',
+    start: 'They compete in pairs, each with the friend, partner or relative they came with,',
+    dailySays: 'The pairs compete, or the teams while there are teams. The winners are safe, and send somebody in.',
+    named: 'The winners call four pairs in to talk, and send one of them in. The other three draw daggers for who faces them.',
+    elimSays: 'Two pairs, or two people while there are teams, face each other. The winner goes back to the game, and the loser goes home.',
+    sprung: [
+      { at: 2, name: 'Back in the game', says: 'A pair who had to leave are back, to take the place of a pair who left', summary: 'When a pair leaves, the show can bring back one that had to leave before them.' },
+      { at: 14, name: 'Back in the game', says: 'Everybody beaten while there were teams is back, if the one they came with is still in', summary: 'When the teams end, whoever was beaten in that time is back if the one they came with is still in. Those pairs then face each other to stay.' },
+    ],
+    stages: [
+      stage('season', 'Pairs', 1, 'pairs', 'Everybody is in a pair with somebody they came with. A pair wins together, and goes home together.'),
+      stage('twoTeams', 'Two teams', 10, 'sides', 'Each pair is split between two teams. Now one of a pair can go home without the other.'),
+      stage('pairsAgain', 'Pairs again', 15, 'pairs', 'The teams are over, and everybody is back with the one they came with.'),
+    ],
+    read: { arrive: true, returns: true, means: [[/safe dagger at the draw/i, { named: true, safe: true }]] },
+  },
+  41: {
+    ...CHANGING, elimination: 'The Arena', groupWin: 'won', finale: 'firstToFinish',
+    start: 'They start in pairs, one who has been on the show before and one who is new to it, and compete',
+    dailySays: 'The pairs compete. The winners are safe, and have a say in who goes in.',
+    named: 'Whoever comes last goes in, and the rest vote for who they face.',
+    elimSays: 'Two people face each other, or two pairs once the pairs are for good. The winner goes back to the game, and the loser goes home.',
+    stages: [
+      stage('season', 'New pairs every week', 1, 'pairs', 'After each elimination everybody picks somebody new. One of a pair can go home without the other.'),
+      stage('alone', 'On their own', 9, 'own', 'One challenge each on their own, before they pick a partner to keep.'),
+      stage('pairsForGood', 'Pairs to the end', 10, 'pairs', 'Everybody keeps the partner they have. A pair wins together, and goes home together.'),
+    ],
+    read: { arrive: true },
+  },
   39: {
     groups: null, daily: 'drawn', dailyFrom: 'chaos', elimination: 'The Arena', named: 'The others vote somebody in, and how the second is chosen changes with the stage.', finale: 'firstToFinish',
     premise: "have been on the show before, and none of them has ever won. They play for a prize they add to as they go, and some of them are sent to The Arena: whoever loses there goes home. How they compete changes as the season goes. The ones left at the end run the final challenge for the money.",
@@ -212,7 +296,7 @@ function rulesFor(key, { size, teams = [], show = 'The Challenge' }) {
     kind: 'competition',
     show,
     tagline: s.missions ? 'A mission an episode, team against team' : s.daily === false ? 'Eight keys to the final, and a vote' : place ? `Daily challenges, and ${place}` : 'Daily challenges, and a vote',
-    premise: s.premise ? `${size} challengers ${s.premise}` : s.missions ? `${size} challengers. ${start} in missions as they travel, for money and prizes. Nobody is voted out: the team that wins the last mission wins it all.` : `${size} challengers. ${start} in a daily challenge, then ${place ? `some of them face each other in ${place}: whoever loses goes home` : 'some of their own team vote somebody out'}.${changes} The ones left at the end run the final challenge for the money.`,
+    premise: s.premise ? `${size} challengers ${s.premise}` : s.missions ? `${size} challengers. ${start} in missions as they travel, for money and prizes. Nobody is voted out: the team that wins the last mission wins it all.` : `${size} challengers. ${start} in a daily challenge, then ${place ? `some of them face each other in ${place}: whoever loses goes home` : 'some of their own team vote somebody out'}.${changes}${s.waits ? ` Being sent home isn't always the end: ${s.waits.place.replace(/^(?!The )/, 'the ').replace(/^The /, 'the ')} is a way back in.` : ''} The ones left at the end run the final challenge for the money.`,
     cast: { unit: 'people', singular: 'challenger', plural: 'challengers', usualSize: size, groups: s.groups, properties: [] },
     season: {
       phases: s.stages
@@ -223,16 +307,17 @@ function rulesFor(key, { size, teams = [], show = 'The Challenge' }) {
     segments,
     waysOut: [
       { id: 'eliminated', name: s.outName || (place ? `Lost ${place}` : 'Voted out'), means: 'out', cause: { segment: 'elimination' } },
-      { id: 'lastInDaily', name: 'Last in a daily challenge', means: 'out', cause: { segment: 'dailyChallenge' } },
+      { id: 'lastInDaily', name: s.dailyOut || 'Last in a daily challenge', means: 'out', cause: { segment: 'dailyChallenge' } },
       // A pair's row says one of them had to go and the other went too, and not always which.
       { id: 'pairLeft', name: 'Out when one of the pair had to leave', means: 'out' },
       { id: 'quit', name: 'Quit', means: 'out', cause: 'ownChoice' },
+      { id: 'leftUnsaid', name: 'Left, and nobody said why', means: 'out' },
       { id: 'medicallyRemoved', name: 'Medically removed', means: 'out', cause: 'medical' },
       { id: 'disqualified', name: 'Disqualified', means: 'out', cause: 'removed' },
       { id: 'finalist', name: 'Finalist', means: 'finalist', winnerToo: true },
       { id: 'winner', name: 'Winner', means: 'winner' },
-    ].filter((w) => (w.id !== 'pairLeft' || pairs || s.pairsWithin || (s.stages || []).some((x) => x.in === 'pairs')) && !(w.id === 'lastInDaily' && s.daily === false) && !(s.missions && ['eliminated', 'lastInDaily'].includes(w.id))),
-    twists: [],
+    ].filter((w) => (w.id !== 'leftUnsaid' || s.unsaid) && (w.id !== 'pairLeft' || (pairs && !s.weekly) || s.pairsWithin || (s.stages || []).some((x) => x.in === 'pairs')) && !(w.id === 'lastInDaily' && s.daily === false) && !(s.missions && ['eliminated', 'lastInDaily'].includes(w.id))),
+    twists: s.waits ? [{ id: 'wayBack', type: 'comeback', name: s.waits.place, summary: s.waits.says, who: 'peopleWhoLeft', how: 'winHeadToHead', place: s.waits.place }] : [],
     customMoments: moments,
     // As the show's own rulebook prices them (The Challenge 42's), whatever the season calls the place.
     points: { winner: 7, finalist: 4, ...(place ? { eliminationWon: 4.5 } : {}), ...(s.missions ? {} : { eliminated: -2 }), medicallyRemoved: 0, ...(s.mvp ? { missionMvp: 2 } : {}), ...(s.lifeSaver ? { wonLifeSaver: 3 } : {}) },
@@ -240,7 +325,7 @@ function rulesFor(key, { size, teams = [], show = 'The Challenge' }) {
   };
 }
 
-const LEFT = { out: 'eliminated', daily: 'lastInDaily', quit: 'quit', medical: 'medicallyRemoved', removed: 'disqualified' };
+const LEFT = { out: 'eliminated', daily: 'lastInDaily', quit: 'quit', medical: 'medicallyRemoved', removed: 'disqualified', unsaid: 'leftUnsaid' };
 
 /**
  * Episode `n` by the listing's number, in the season's own questions: { people: { full name: { key: value } }, unsure: { full name: [key] } }.
@@ -255,18 +340,32 @@ function answersFor(key, read, nights, n, asked, blocks) {
   // What they stand in that week.
   const now = s.stages ? s.stages.filter((x, i) => !i || to(x.at) <= n).pop().in : !s.groups ? 'own' : s.groups.type === 'sides' ? 'sides' : 'pairs';
   const alone = s.alone || (s.within || []).some((x) => to(x) === n);
-  const covered = read.cells.some((c) => c.finale ? n === last : to(c.from) <= n && n <= to(c.to));
+  const charted = read.cells.some((c) => c.finale ? n === last : to(c.from) <= n && n <= to(c.to));
+  // Where people come back: everybody's own nights by the listing's episodes, and what the season's rules ask of them.
+  const nightOf = (name) => {
+    const x = read.stints && read.stints.get(name);
+    // (A finalist cut on an earlier day of the final was out of it that night.)
+    const at = (m) => (m === Infinity ? (read.cut && read.cut.has(name) ? to(read.cut.get(name)) : last) : to(m));
+    return x ? { ...nightFor({ ...x, outs: x.outs.map(at), backs: x.backs.map(at), forGood: at(x.forGood) }, n), won: x.won.some((m) => at(m) === n) } : null;
+  };
+  // An episode with a way back in it and nothing on the chart is one where that's all that happened.
+  const covered = charted || (!!read.stints && [...read.stints.keys()].some((name) => nightOf(name).back));
   // Whose day it was, on a show of teams, is the guide's to say.
-  const teamDays = now === 'sides' && !alone;
+  const teamDays = now === 'sides' && !alone && !s.chartDays;
   const days = teamDays ? (read.days || []).filter((d) => to(d.from) === n) : [];
   const sure = (days.length > 0 && days.every((d) => d.how !== 'split')) || (teamDays && (s.nobody || []).some((x) => to(x) === n));
   const people = {};
   const unsure = {};
   for (const name of asked.people) {
+    const night = nightOf(name);
+    if (night && !night.was && !night.back) {
+      // Not in the game: the one thing to say of them is that the place they waited has them no more.
+      if (night.over) people[name] = { wayBackOutForGood: 'yes' };
+      continue;
+    }
     const theirs = read.facts.filter((f) => f.name === name && f.value !== null);
-    // Nobody comes back in these seasons, so whoever a chart has out and then there again was voted out and saved (Battle of the Sexes): only the last
-    // time is their going.
-    const went = theirs.filter((f) => f.key === 'left').pop();
+    // Where nobody comes back, whoever a chart has out and then there again was voted out and saved (Battle of the Sexes): only the last time is their going.
+    const went = theirs.filter((f) => f.key === 'left' && (!read.stints || (f.finale ? last : to(f.n)) === n)).pop();
     const mine = theirs.filter((f) => (f.finale ? last : to(f.n)) === n && (f.key !== 'left' || f === went));
     const is = (k) => mine.find((f) => f.key === k);
     const got = {};
@@ -275,7 +374,8 @@ function answersFor(key, read, nights, n, asked, blocks) {
     const left = is('left');
     // Somebody cut on an earlier day of the final got there, and went that night.
     if (read.cut && read.cut.has(name) && to(read.cut.get(name)) === n && n < last) Object.assign(got, { leftTheGame: 'yes', exitMethod: wayOut('finalist') });
-    else if (covered) {
+    else if (covered && !charted) yes('leftTheGame', !!left);
+    else if (charted) {
       // (On the last night, only somebody a week of the chart still has something about: the final has no daily.)
       if (!end || n !== last || theirs.some((f) => !f.finale && f.key !== 'left' && to(f.n) === n)) {
         // A pair's win is each of theirs, and asked both ways.
@@ -303,6 +403,12 @@ function answersFor(key, read, nights, n, asked, blocks) {
       // Out in the final itself, hurt or not, is somebody who got there.
       else if (end || left) got.exitMethod = wayOut('finalist');
     }
+    if (read.stints) {
+      yes('wayBackCameBack', !!night && night.back);
+      yes('wayBackWonWayBack', !!night && night.back && night.won);
+      yes('wayBackSentHomeAgain', !!night && night.again);
+      yes('wayBackOutForGood', !!night && night.over);
+    }
     const keys = asked.checklist.map((c) => c.key).filter((k) => !['name', 'sources', 'confidence'].includes(k));
     people[name] = Object.fromEntries(Object.entries(got).filter(([k]) => keys.includes(k)));
     const not = keys.filter((k) => !(k in got) && k !== 'exitMethod');
@@ -314,4 +420,8 @@ function answersFor(key, read, nights, n, asked, blocks) {
 /** The listing's episode each stage of the season begins in, but for the first: { twoTeams: 3 }. */
 const startsOf = (key, nights) => Object.fromEntries((SEASONS[key]?.stages || []).slice(1).map((x) => [x.id, nights.to.get(x.at) ?? x.at]));
 
-module.exports = { SEASONS, rulesFor, startsOf, answersFor };
+/** What the season sprang partway through, by the listing's episodes, as its file says it. */
+const laterOf = (key, nights) =>
+  [SEASONS[key]?.sprung].flat().filter(Boolean).map((x) => ({ from: nights.to.get(x.at) ?? x.at, says: x.says, blocks: { twists: [{ id: 'wayBack', type: 'comeback', name: x.name, summary: x.summary, who: 'peopleWhoLeft', how: 'theShow' }] } }));
+
+module.exports = { SEASONS, rulesFor, startsOf, laterOf, answersFor };

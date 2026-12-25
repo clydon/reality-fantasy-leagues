@@ -156,8 +156,9 @@ function shapeOf(s, pages = {}) {
     comesBack: [...stintsOf(s).values()].filter((x) => x.backs.length).length,
     given: moves.some((m) => ['Gave', 'Received'].includes(m.event)),
     // Where whoever's voted out waits for a way back, and only where that's how the season is from its first weeks: one that springs it later on is a
-    // surprise, and its rules can't say it to somebody who isn't there yet (docs/SHOW-GAPS.md, row 26).
+    // surprise, and its rules say it from its own episode on (`sprung`, rulesLater).
     waits: waitsAt(boot),
+    sprung: sprungAt(s),
   };
 }
 
@@ -165,6 +166,28 @@ const WAITING = /redemption|edge of extinction/i;
 function waitsAt(boot) {
   const there = boot.filter((b) => WAITING.test(b.game_status || ''));
   return there.length && first(there.map((b) => b.episode)) <= 2 ? there[0].game_status : null;
+}
+/**
+ * A way back in that nobody was told of from the start: { from, place }, `from` being the episode that springs it (whoever's voted out in it is sent to wait and
+ * not home, or everybody who's gone turns up again) and `place` where the data has them waiting. Null on a season with none, or one that says so from Episode 1.
+ */
+function sprungAt(s) {
+  const { boot_mapping: boot } = s.tables;
+  if (waitsAt(boot)) return null;
+  const stints = stintsOf(s);
+  const back = [...stints.values()].filter((x) => x.backs.length);
+  if (!back.length) return null;
+  const outcasts = boot.filter((b) => /outcast/i.test(b.tribe || ''));
+  if (outcasts.length) return { from: first(outcasts.map((b) => b.episode)), place: null };
+  const there = boot.filter((b) => WAITING.test(b.game_status || '') && !/^returned/i.test(b.game_status));
+  // Sent there by a council, the last of theirs before they're seen in it.
+  const sent = uniq(there.map((b) => b.castaway_id)).map((id) => {
+    const c = s.tables.castaways.find((x) => x.castaway_id === id);
+    const seen = first(there.filter((b) => b.castaway_id === id).map((b) => b.episode));
+    return Math.max(...(stints.get(splitName(c)) || { outs: [] }).outs.filter((n) => n <= seen));
+  });
+  if (sent.length) return { from: first(sent.filter(Number.isFinite)), place: there[0].game_status };
+  return { from: first(back.flatMap((x) => x.backs)), place: null };
 }
 /**
  * Who left and came back, council by council: Map(name → { outs: [episode], backs: [episode], forGood: episode | null }), only of those who did more
@@ -178,17 +201,21 @@ function stintsOf(s) {
   // A council is in the episode its votes say: the list of who's in is a night ahead of it here and there.
   const epOf = new Map([...boot, ...votes].map((b) => [b.sog_id, b.episode]));
   const last = Math.max(...epOf.values());
+  const duels = (s.tables.challenge_results || []).filter((r) => /^duel$/i.test(r.challenge_type || ''));
+  const duel = (c, result, from, to) => duels.filter((r) => r.castaway_id === c.castaway_id && r.result === result && r.episode >= from && r.episode <= to).map((r) => r.episode).pop();
   const out = new Map();
   for (const c of castaways) {
     const rows = sogs.map((g) => boot.find((b) => b.castaway_id === c.castaway_id && b.sog_id === g));
     // (Pearl Islands' Outcasts played as a tribe of their own for a night: they weren't in it again till they'd won.)
     const said = rows.map((b) => (!b ? null : /outcast/i.test(b.tribe || '') ? 'Edge of Extinction' : String(b.game_status || '')));
-    const standing = said.map((x) => (x === null ? 'gone' : /^returned/i.test(x) ? 'in' : WAITING.test(x) ? 'waiting' : 'in'));
+    // ("Returned", of the one who lost the duel for it: the other one did.)
+    const beaten = (i) => i > 0 && WAITING.test(said[i - 1] || '') && !!duel(c, 'Lost', rows[i - 1].episode, rows[i].episode);
+    const standing = said.map((x, i) => (x === null ? 'gone' : /^returned/i.test(x) ? (beaten(i) ? 'gone' : 'in') : WAITING.test(x) ? 'waiting' : 'in'));
     // Voted out is the votes' to say; anybody who went another way (a swap with somebody waiting there) went when they weren't in it any more.
     // (One who's in it at the next council, and never said to have come back, didn't go: a vote that counted for nothing.)
     const voted = uniq(votes.filter((v) => v.voted_out_id === c.castaway_id).map((v) => v.sog_id)).filter((g) => {
       const next = sogs.indexOf(g) + 1;
-      return next >= sogs.length || standing[next] !== 'in' || standing[next - 1] !== 'in' || /^returned/i.test(said[next] || '');
+      return next >= sogs.length || standing[next] !== 'in' || standing[next - 1] !== 'in' || /^returned/i.test(said[next] || '') || !!duel(c, 'Won', epOf.get(g), epOf.get(sogs[next]));
     });
     const mine = { outs: voted.map((g) => epOf.get(g)), backs: [], forGood: null };
     standing.forEach((now, i) => {
@@ -196,7 +223,14 @@ function stintsOf(s) {
       if (was === 'in' && now !== 'in' && !voted.some((g) => g === sogs[i] || g === sogs[i - 1] || g === sogs[i - 2])) mine.outs.push(epOf.get(sogs[i - 1]));
       // Back: from the place they waited, from nowhere, or won straight back in before the next council ("Returned").
       const left = i > 0 && (was !== 'in' || voted.includes(sogs[i - 1]));
-      if (now === 'in' && left && standing.slice(0, i).includes('in')) mine.backs.push(epOf.get(sogs[i]));
+      if (now === 'in' && left && standing.slice(0, i).includes('in')) {
+        const from = mine.outs.filter((n) => n <= epOf.get(sogs[i])).pop();
+        const by = duel(c, 'Won', from, epOf.get(sogs[i]));
+        mine.backs.push(by ?? epOf.get(sogs[i]));
+        if (by) (mine.duel = mine.duel || []).push(by);
+        // There was a duel for it, and it wasn't theirs: they were let back in.
+        if (!by && duel(c, 'Lost', from, epOf.get(sogs[i]))) (mine.let = mine.let || []).push(epOf.get(sogs[i]));
+      }
       // (Beaten there between two councils: the list's own night, which is when it was seen.)
       if (was === 'waiting' && now === 'gone') mine.forGood = rows[i - 1].episode;
     });
@@ -228,7 +262,7 @@ function byStints(s) {
 }
 /**
  * One person's episode `n`: whether they're in it as it begins (`was`), come back in it (`won`: from where
- * they waited, and not by changing places the night they went), go in it (`again`: sent home, and not the first time), and whether the place they wait has them no more (`over`).
+ * they waited, and not by being let back in, or by changing places the night they went), go in it (`again`: sent home, and not the first time), and whether the place they wait has them no more (`over`).
  * They go and come back by turns; in one night, whoever went into it out comes back before they can go.
  */
 function nightFor(stint, n) {
@@ -240,7 +274,7 @@ function nightFor(stint, n) {
   const before = turns.filter((t) => t.n < n);
   const now = turns.filter((t) => t.n === n);
   const was = !before.length || !before[before.length - 1].out;
-  return { was, back: now.some((t) => !t.out), out: now.some((t) => t.out), won: !was && now.some((t) => !t.out), again: now.some((t) => t.out) && stint.outs.indexOf(n) > 0 && !(stint.end && stint.outs.indexOf(n) === stint.outs.length - 1), over: stint.forGood === n, is: now.length ? !now[now.length - 1].out : was };
+  return { was, back: now.some((t) => !t.out), out: now.some((t) => t.out), won: now.some((t) => !t.out) && (was ? (stint.duel || []).includes(n) : !(stint.let || []).includes(n)), again: now.some((t) => t.out) && stint.outs.indexOf(n) > 0 && !(stint.end && stint.outs.indexOf(n) === stint.outs.length - 1), over: stint.forGood === n, is: now.length ? !now[now.length - 1].out : was };
 }
 
 const NUMBERS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
@@ -322,6 +356,23 @@ function rulesFor(shape, base) {
   for (const k of Object.keys(b.momentNotes || {})) if (gone(k)) delete b.momentNotes[k];
   for (const part of ['questions', 'checks', 'notes', 'sentences']) for (const k of Object.keys((b.research || {})[part] || {})) if (gone(k)) delete b.research[part][k];
   return JSON.parse(JSON.stringify(b));
+}
+
+/**
+ * What a season sprang partway through, as its file says it (season-file.ts LaterRules): told in its own episode to whoever's seen it, and to nobody else that
+ * there's anything to tell. Where they waited is in its words and not a place of its own (`place`): that's for a season where everybody who goes waits there,
+ * and here it's one or two of them for an episode. `said`: the season's own words for it, where these aren't.
+ */
+function rulesLater(shape, said = {}) {
+  const at = shape.sprung;
+  if (!at) return [];
+  const name = said.name || at.place || 'A way back in';
+  const w = {
+    says: `Whoever was just voted out isn't gone yet: they wait at ${name}, for a duel with the next person voted out`,
+    summary: 'Two people voted out one after the other face each other in a duel. Whoever wins it comes back into the game.',
+    ...said,
+  };
+  return [{ from: at.from, says: w.says, blocks: { twists: [{ id: 'wayBack', type: 'comeback', name, summary: w.summary, who: 'peopleWhoLeft', how: 'winHeadToHead' }] } }];
 }
 
 /** Which episode each phase of `rulesFor` began in. */
@@ -518,4 +569,4 @@ function topOf(s, n) {
   return top;
 }
 
-module.exports = { TABLES, seasonOf, nightsOf, castOf, shapeOf, rulesFor, startsOf, settle, outOrder, datedBy, stintsOf, byStints, nightFor, stillIn, episodeOf, topOf, ADDED };
+module.exports = { TABLES, sprungAt, rulesLater, seasonOf, nightsOf, castOf, shapeOf, rulesFor, startsOf, settle, outOrder, datedBy, stintsOf, byStints, nightFor, stillIn, episodeOf, topOf, ADDED };

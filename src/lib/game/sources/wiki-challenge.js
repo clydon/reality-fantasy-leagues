@@ -13,9 +13,11 @@
 //   castOf(page)     [{ name, side, from, finish, gender }]
 //   episodesOf(page) its own list of them: { n, title, date }
 //   facesOf(page)    the fan wiki's face of each of them, by the name of their own page and of the picture
+//   wayBackOf(page)  where whoever's sent home can win their way back: who did, who's gone for good, and in which episode
 //   sidesOf(page)    who was on which team each week, where the page charts it
 //   teamsOf(page)    who's on each team, where it has them in columns
-//   pairsOf(page)    who began with whom, where it has them in a row; partnersOf(page, n): in one week, where it charts that
+//   pairsOf(page)    who began with whom, where it has them in a row; partnersOf(page, n): in one week, where it charts that; teamWeeksOf(page): the weeks
+//                    that chart has them in teams
 //   agree(a, b)      two charts of one season side by side: how much they both say, and where they differ
 //
 // It says nothing yet of the show's own questions: those are its rulebook's (docs/SHOW-GAPS.md, row 2). Pure: `page` is the API's answer.
@@ -139,7 +141,7 @@ const SAYS = {
   lost: re("(lost|eliminated|disqualified) (in |at )?(the |an )?PLACE|(into|for|in) (the )?PLACE[^.]*(\\blost\\b|was eliminated)"),
   notIn: /not have to compete|did not compete|safe from|not selected|not chosen|not (been )?(picked|voted)|exempt|immune from|protected|did not have to|not eligible|subject to|after winning in/,
   named: /\b(nominated|selected|chosen|voted|put|placed|sent|volunteered|targeted|eligible to be picked)\b[^.]*\b(for|into|to)\b/,
-  notNamed: /not (selected|chosen|picked|eligible|nominated) (during|to be nominated|for)|not part of the troika|selected for the (tribunal|authority|troika)|placed in the top|selected (a team|the|an)|picked teams|nominated a teammate|exempt from|choose the teams|chose the teams|granted/,
+  notNamed: /not (selected|chosen|picked|eligible|nominated) (during|to be nominated|for)|not part of the troika|selected for the (tribunal|authority|troika)|placed in the top|selected (a team|the|an)|picked teams|nominated a teammate|exempt from|choose the teams|chose the teams|granted|saved from being nominated|\bput (another|a) (team|pair) into|a penalty for/,
 };
 
 /** What a legend's sentence says happened to somebody. Nothing it doesn't say: one it can't tell answers null. */
@@ -269,12 +271,53 @@ function chartOf(page, means = []) {
       const before = columns.slice(0, i).filter((c) => !c.finale).pop();
       if (col.finale && i < lastOf && before && rows.some((r) => WORDS.test(r.at[i].word)) && !rows.some((r) => r.at[i].is && r.at[i].is.end)) Object.assign(col, { label: String(before.to + 1), from: before.to + 1, to: before.to + 1, finale: false });
     });
-    return { rows, columns, told, words };
+    // A cell of its own before the word, coloured for the team they were on that day: it says nothing, and most rows leave it empty.
+    const chip = columns.map((col, i) => {
+      const next = columns[i + 1];
+      const with_ = next && next.label === col.label ? rows.filter((r) => r.at[i + 1].word) : [];
+      return with_.length > 0 && with_.filter((r) => !r.at[i].word).length * 2 > with_.length;
+    });
+    const kept = (xs) => xs.filter((_, i) => !chip[i]);
+    return { rows: rows.map((r) => ({ ...r, at: kept(r.at) })), columns: kept(columns), told, words };
   });
   const best = all.filter((x) => x.told).sort((a, b) => b.words - a.words || b.told - a.told)[0];
   if (!best) return null;
   const pairs = best.rows.filter((r) => / (&|and) /.test(r.who)).length > best.rows.length / 2;
   return { unit: pairs ? 'pair' : 'person', columns: best.columns, rows: best.rows };
+}
+
+/**
+ * Where whoever's sent home can win a way back in (the Redemption House, the Ex-ile), that part of the page's own chart: [{ who, at: [{ n, back, gone }] }], a
+ * row a person or a pair and only the episodes that settled something. `back`: in the game again; `gone`: out of that place for good. [] where a page has none.
+ */
+function wayBackOf(page) {
+  const html = htmlOf(page);
+  const heads = [...html.matchAll(/<h[2-4][^>]*>[\s\S]*?<\/h[2-4]>/g)].map((m) => ({ i: m.index, id: (/id="([^"]+)"/.exec(m[0]) || [])[1] || '' }));
+  const out = [];
+  heads.forEach((h, k) => {
+    if (!/^(redemption|ex-?ile)_progress$|^battle_of_the_ex-?iled$/i.test(h.id)) return;
+    const part = html.slice(h.i, (heads[k + 1] || { i: html.length }).i);
+    const legend = legendOf(part);
+    for (const g of gridsIn(part)) {
+      const top = g.findIndex((r) => r.filter((c) => isCount(text(c))).length >= 2);
+      if (top < 0) continue;
+      const start = g[top].findIndex((c) => isCount(text(c)));
+      for (const r of g.slice(top + 1)) {
+        const who = uniq(r.slice(0, start).map(text)).filter(Boolean).pop();
+        if (!who || !r.slice(start).some((c) => /^[A-Z]{2,5}$/.test(text(c)))) continue;
+        const at = [];
+        g[top].forEach((c, i) => {
+          const word = i < start || !isCount(text(c)) || !r[i] ? '' : text(r[i]);
+          const says = word && r[i].bg ? (legend.get(colour(r[i].bg)) || [])[0] || '' : '';
+          const n = Number((text(c).match(/\d+/g) || []).pop());
+          const is = /returned to the/.test(says) ? 'back' : /remained in/.test(says) ? null : /eliminated|withdrew|disqualified|removed/.test(says) ? 'gone' : null;
+          if (is && !at.some((x) => x.n === n && x[is])) at.push({ n, [is]: true });
+        });
+        out.push({ who, at });
+      }
+    }
+  });
+  return out;
 }
 
 /** Who was on which side each week: a chart whose cells are a few names said over and over, and none of them what happened. */
@@ -305,15 +348,33 @@ function teamsOf(page) {
   return null;
 }
 
-/** Who began the season with whom, a pair a row: [[name, name]]. The order they were picked in ("Pick #"), or a family's two columns ("Bloodline"). */
+/** Who began the season with whom, a pair a row: [[name, name]]. A column for each of the two, the order they were picked in ("Pick #"), or a family's two ("Bloodline"). */
 function pairsOf(page) {
   for (const g of gridsIn(htmlOf(page))) {
+    const [him, her] = [/^male partner$/i, /^female partner$/i].map((re) => g[0].findIndex((c) => re.test(text(c))));
+    if (him >= 0 && her >= 0 && g.length > 4) return g.slice(1).map((r) => [text(r[him]), text(r[her])]).filter(([a, b]) => a && b);
     const h = g.slice(0, 3).findIndex((r) => /^pick #$/i.test(text(r[0])) || r.some((c) => /^bloodline$/i.test(text(c))));
     if (h < 0) continue;
     const heads = g[h].map(text);
     const at = /^pick #$/i.test(heads[0]) ? [1, 2] : [0, heads.findIndex((t) => /^bloodline$/i.test(t))];
     const out = g.slice(h + 1).map((r) => at.map((i) => text(r[i]))).filter(([a, b]) => a && b && a !== b);
     if (out.length > 3) return out;
+  }
+  return [];
+}
+/** Which of a chart of partners' columns says a team for everybody still in, and not a person: [{ from, to, sides: Map(short name → team) }] (Spies, Lies & Allies). */
+function teamWeeksOf(page) {
+  for (const x of charts(page)) {
+    const rows = x.grid.slice(x.at.depth + 1).map((r) => ({ who: uniq(r.slice(0, x.at.start).map(text)).filter(Boolean).pop(), r })).filter((y) => y.who);
+    const people = new Set(rows.map((y) => y.who));
+    const cols = x.at.cols.filter((c) => !c.finale);
+    // The chart of partners: its first week is nobody but each other.
+    if (!cols.length || rows.filter((y) => people.has(text(y.r[cols[0].c]))).length < rows.length / 2) continue;
+    return cols.flatMap(({ c, from, to }) => {
+      const said = rows.map((y) => [y.who, text(y.r[c])]).filter(([, t]) => t && !/n\/a/i.test(t));
+      const teams = uniq(said.map(([, t]) => t));
+      return said.length > 5 && teams.length < 6 && !teams.some((t) => people.has(t)) ? [{ from, to, sides: new Map(said) }] : [];
+    });
   }
   return [];
 }
@@ -539,4 +600,4 @@ function agree(one, two) {
   return out;
 }
 
-module.exports = { TITLES, urlOf, legendOf, meaning, chartOf, sidesOf, teamsOf, pairsOf, partnersOf, rosterOf, finishesOf, finishedIn, guideOf, castOf, episodesOf, facesOf, personFor, folded, agree };
+module.exports = { TITLES, urlOf, legendOf, meaning, chartOf, wayBackOf, sidesOf, teamsOf, teamWeeksOf, pairsOf, partnersOf, rosterOf, finishesOf, finishedIn, guideOf, castOf, episodesOf, facesOf, personFor, folded, agree };

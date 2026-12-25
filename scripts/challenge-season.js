@@ -3,7 +3,8 @@
 // sides and photos, the episodes, and what happened to everybody, read and held together by src/lib/game/sources/challenge-season.js.
 //
 //   pages(key)        its two pages, each fetched once into ~/.gys/challenge-sources (CHALLENGE_SOURCES), never into this repo
-//   build(file, key)  { file, facts, unsure }: the file with its cast; and what happened, for <season's folder>/facts.json
+//   build(file, key)  { file, facts, unsure }: the file with its cast; and what happened, for <season's folder>/facts.json. `exits`: which of a week's two
+//                     episodes somebody went in, where only the write-ups say (<season's folder>/answers/exits.json, challenge-season.js factsOf)
 //
 // A season has its own rules and every episode's results (challenge-rules.js), and the stages it goes through where it changes shape. One that isn't there
 // yet (docs/SHOW-GAPS.md) has its cast in its file, and what happened waits beside it in facts.json.
@@ -71,8 +72,10 @@ const isFirst = (key) => Object.values(FIRST).includes(key);
  * Who's with whom from Episode `n` on, where a stage begins there, somebody new comes in or somebody changes sides; null where nothing moved. `still`: who's in it once
  * the episode is over, by full name.
  */
-function standing(s, n, { nights, cast, pairs, still, fresh, short = (x) => x }) {
-  if (!s.stages) return null;
+function standing(s, n, { nights, cast, pairs, still, fresh, short = (x) => x, weeks = [] }) {
+  const their = s.weekly ? changed(s, n, { nights, pairs, still, fresh, short }) : undefined;
+  if (their !== undefined) return their;
+  if (!s.stages) return repaired(n, { nights, still, fresh, short, weeks });
   const to = (x) => nights.to.get(x) ?? x;
   const at = s.stages.filter((x, i) => !i || to(x.at) <= n).pop();
   const begins = at !== s.stages[0] && to(at.at) === n;
@@ -99,6 +102,64 @@ function standing(s, n, { nights, cast, pairs, still, fresh, short = (x) => x })
   };
 }
 
+/**
+ * The same in a week of pairs on a season where they change all the time: who's with whom that week, where it isn't who it was the week before. Undefined for a
+ * week that isn't one of pairs. It's the week's own, and never what was chosen at the end of it for the next: that's told in the next.
+ */
+function changed(s, n, { nights, pairs, still, fresh, short }) {
+  const to = (x) => nights.to.get(x) ?? x;
+  const at = s.stages ? s.stages.filter((x, i) => !i || to(x.at) <= n).pop() : null;
+  if (at && at.in !== "pairs") return undefined;
+  const week = (m) => pairs(nights.nights.find((x) => x.n === m)?.was ?? m);
+  const begins = !!at && at !== s.stages[0] && to(at.at) === n;
+  const now = week(n);
+  const key = (p) => [...p].sort().join("+");
+  const were = new Set((n > 1 && !begins ? week(n - 1) : []).map(key));
+  if (!now.length || (n === 1 && !begins) || (!begins && !fresh.length && now.every((p) => were.has(key(p))))) return null;
+  const groups = now.filter((p) => p.every((x) => still.includes(x))).map((p) => ({ name: p.map(short).join(" & "), members: p }));
+  const placed = new Set(groups.flatMap((g) => g.members));
+  return {
+    playedAs: "pairs",
+    phase: at?.name ?? null,
+    groups,
+    alone: still.filter((x) => !placed.has(x)),
+    changes: [begins ? { kind: "pairs-formed", when: "start", from: n, what: at.name, sure: "high" } : { kind: "swap", when: "start", from: n, what: "New pairs", sure: "high" }],
+  };
+}
+
+/**
+ * The same for a season of pairs that's played one way throughout: null but in an episode where two people are a pair who weren't one before. `weeks`: { n: the
+ * listing's episode it begins in, pair: [name, name] }, whoever began the season together at 0.
+ */
+function repaired(n, { still, fresh, short, weeks }) {
+  const made = weeks.filter((w) => w.n === n);
+  if (!made.length) return null;
+  // (Whoever's in two of them is in the later one.)
+  const now = weeks.filter((w) => w.n <= n && w.pair.every((x) => still.includes(x) && !weeks.some((o) => o !== w && o.n <= n && o.n > w.n && o.pair.includes(x))));
+  const placed = new Set(now.flatMap((w) => w.pair));
+  const came = new Set(fresh.map((c) => c.name));
+  const swapped = made.some((w) => w.pair.some((x) => !came.has(x) && weeks.some((o) => o.n < n && o.pair.includes(x))));
+  return {
+    playedAs: "pairs",
+    phase: null,
+    groups: now.map((w) => ({ name: w.pair.map(short).join(" & "), members: w.pair })),
+    alone: still.filter((x) => !placed.has(x)),
+    changes: swapped ? [{ kind: "swap", when: "start", from: n, what: "Two who had lost their partners became a pair", sure: "high" }] : [],
+  };
+}
+
+/** Every pair of a season and the listing's episode it begins in (0: from the start): the first week the chart has the two of them, or the night one of them came. */
+function pairsBegun(read, nights) {
+  const to = (x) => nights.to.get(x) ?? x;
+  const out = [];
+  for (const w of read.pairWeeks ?? []) for (const p of w.pairs) {
+    if (w.finale || out.some((o) => o.pair.join() === p.map(Season.fullOf).join())) continue;
+    const came = p.flatMap((x) => [read.cast.find((c) => c.name === x)?.since, ...(read.stints?.get(x)?.backs ?? [])]).filter((x) => x >= w.from && x <= w.to);
+    out.push({ n: w === read.pairWeeks[0] ? 0 : to(came.length ? Math.max(...came) : w.from), pair: p.map(Season.fullOf) });
+  }
+  return out;
+}
+
 /** The season's own rules and every episode's answers by them; null for a season whose shape can't be said yet. */
 async function played(f, key, ps, read, make, sources) {
   const nights = Season.nightsOf(ps, f.season.episodes);
@@ -121,21 +182,23 @@ async function played(f, key, ps, read, make, sources) {
   const full = new Map(read.cast.map((c) => [Season.fullOf(c.name), c.name]));
   // A pair is a group of two by its own name, as a team is by its.
   for (const c of cast) if (!c.startingGroup && began !== "own" && read.pairOf.has(full.get(c.name))) c.startingGroup = read.pairOf.get(full.get(c.name));
-  const pairs = (at) => Season.pairsAt(ps, read, at).map((p) => p.map(Season.fullOf));
+  const pairs = (at) => Season.pairsAt(ps, read, at, !!S.weekly).map((p) => p.map(Season.fullOf));
   const short = (who) => cast.find((c) => c.name === who)?.goesBy || who.split(" ")[0];
-  if (began === "pairs" && S.stages) for (const p of pairs(1)) for (const c of cast.filter((x) => p.includes(x.name))) c.startingGroup = p.map(short).join(" & ");
+  if (began === "pairs" && (S.stages || S.weekly)) for (const p of pairs(1)) for (const c of cast.filter((x) => p.includes(x.name))) c.startingGroup = p.map(short).join(" & ");
   const blocks = Rules.rulesFor(key, { size: cast.length, teams: [...new Set(cast.map((c) => c.startingGroup))].sort() });
   if (!blocks) return null;
   const off = new Set(nights.nights.filter((x) => x.kind === "reunion").map((x) => x.n));
   leaveOut(f, off);
   const phaseStarts = Rules.startsOf(key, nights);
   // The show itself is a game on the site already; one of its spin-offs is made one by the rules of the first of its seasons to go in.
-  if (!isFirst(key)) f.season.rules = { blocks, phaseStarts };
+  const later = Rules.laterOf(key, nights);
+  if (!isFirst(key)) f.season.rules = { blocks, phaseStarts, ...(later.length ? { later } : {}) };
   else f.rules = { answer: { ...blocks, ...(Object.keys(phaseStarts).length ? { phaseStarts } : {}) }, sources };
   f.episodes = f.episodes.filter((e) => e.recap && !off.has(e.n)).map((e) => ({ ...e, readers: [] }));
   // By the names the file uses: nobody's is in quotes there.
   const named = (x) => ({ ...x, name: Season.fullOf(x.name) });
-  const mine = { ...read, cast: read.cast.map(named), cut: new Map([...(read.cut ?? [])].map(([who, n]) => [Season.fullOf(who), n])), facts: read.facts.map(named), days: (read.days ?? Season.daysOf(ps, read.cast)).map((d) => ({ ...d, people: d.people.map(Season.fullOf), ...(d.mvp ? { mvp: Season.fullOf(d.mvp) } : {}) })) };
+  const mine = { ...read, cast: read.cast.map(named), cut: new Map([...(read.cut ?? [])].map(([who, n]) => [Season.fullOf(who), n])), facts: read.facts.map(named), ...(read.stints ? { stints: new Map([...read.stints].map(([who, x]) => [Season.fullOf(who), x])) } : {}), days: (read.days ?? Season.daysOf(ps, read.cast)).map((d) => ({ ...d, people: d.people.map(Season.fullOf), ...(d.mvp ? { mvp: Season.fullOf(d.mvp) } : {}) })) };
+  const weeks = pairsBegun(read, nights);
   const answers = await make.readAnswers(
     f,
     (n, asked) => {
@@ -145,8 +208,9 @@ async function played(f, key, ps, read, make, sources) {
       const comes = new Map(mine.cast.filter((c) => c.since).map((c) => [c.name, nights.to.get(c.since) ?? c.since]));
       for (const [who, from] of comes) if (n < from) for (const x of [got.people, got.unsure]) delete x[who];
       const fresh = mine.cast.filter((c) => comes.get(c.name) === n);
-      const still = asked.people.filter((x) => (comes.get(x) ?? 0) <= n && got.people[x]?.leftTheGame !== "yes");
-      const how = standing(S, n, { nights, cast: mine.cast, pairs, still, fresh, short });
+      // (Whoever's out and waiting to come back is asked about too, and answers nothing.)
+      const still = asked.people.filter((x) => (comes.get(x) ?? 0) <= n && got.people[x]?.leftTheGame !== "yes" && (!mine.stints || got.people[x]?.leftTheGame === "no"));
+      const how = standing(S, n, { nights, cast: mine.cast, pairs, still, fresh, short, weeks });
       const news = fresh.map((c) => ({ name: c.name, replaces: c.replaces ? Season.fullOf(c.replaces) : null, group: c.side ?? null }));
       const one = {
         episode: n,
@@ -205,9 +269,9 @@ function writeUpsQuestion(file, recaps) {
   ].join("\n");
 }
 
-async function build(file, key, { make, photo }) {
+async function build(file, key, { make, photo, exits = {} }) {
   const ps = await pages(key);
-  const read = Rules.SEASONS[key]?.missions ? Season.missionsOf(ps) : Season.factsOf(ps, Rules.SEASONS[key]?.read);
+  const read = Rules.SEASONS[key]?.missions ? Season.missionsOf(ps) : Season.factsOf(ps, { ...Rules.SEASONS[key]?.read, exits });
   if (!read.facts.length) throw new Error(`No chart on either page for ${key}: it wants a reader (docs/SURVEY-challenge.md)`);
   // Everybody's been on the men's list or the women's of some season's page.
   const all = [];
