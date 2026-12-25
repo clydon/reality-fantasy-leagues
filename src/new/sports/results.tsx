@@ -138,7 +138,7 @@ export function useResults(league: string, lnow: LeagueNow | null, enabled = tru
     const heldCount = seen.filter((s) => !s.r.bank && s.r.picks.length > 0 && s.games.some((g) => heldOf(g.id) && overOf(g))).length;
     const sides = new Map<string, Side>();
     for (const g of q.data?.games ?? []) for (const x of g.sides) sides.set(x.id, x);
-    return { seen, counted, heldCount, sides, heldOf, ready: !!q.data && known, error: q.isError, refetch: q.refetch, byId };
+    return { seen, record, counted, heldCount, sides, heldOf, ready: !!q.data && known, error: q.isError, refetch: q.refetch, byId };
   }, [q.data, q.isError, q.refetch, scores, known, now, yours, lnow]);
 }
 type Results = ReturnType<typeof useResults>;
@@ -610,8 +610,9 @@ function PicksBody({ league, lnow }: { league: string; lnow: LeagueNow | null })
   const teamsShown = allTeams || byTeam.length <= 6 ? byTeam : byTeam.slice(0, 5);
   // Against the couch: each finished game you played with others, and who won the ones you didn't.
   const people = new Map<string, { id: string; name: string; them: number; level: number }>();
-  // (Counted as Who's won counts them, whos-won.ts: level at the top is a win for each, and a game nobody scored in is one you both played.)
-  const shared = res.seen.filter((s) => !s.held && s.done && s.r.players > 1);
+  // (Counted as Who's won counts them, whos-won.ts: level at the top is a win for each, a game nobody scored in is one you both played, and one that's been
+  // put away still counts.)
+  const shared = res.record.filter((s) => !s.held && s.done && s.r.players > 1);
   for (const s of shared) {
     const youWon = s.r.winners.some((w) => w.you);
     for (const w of s.r.winners.filter((x) => !x.you)) {
