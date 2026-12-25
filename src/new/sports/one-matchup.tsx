@@ -25,7 +25,7 @@ import { useOpenSportLive } from "./live-open";
 import { HelpMeChoose } from "./matchup-panel";
 import { MatchupHead, MatchupHero } from "./matchup/hero";
 import { useMatchupModel, type MatchupModel } from "./matchup/model";
-import { QuietRow, ShowAsk, WatchPlate } from "./matchup/ways";
+import { QuietRow, ShowAsk, usePlaysAnd, WatchPlate } from "./matchup/ways";
 import { EveryonesBets, OneAsks, paysLine, PersonPicks, pickOf, useTapAnswers, winningNow } from "./one-matchup-asks";
 import { useHideSports } from "./scores";
 import { NamedStatsOf, type PickStats } from "./sport-game-page";
@@ -93,6 +93,7 @@ function Page({ show, seasonId, g, m, strip, week, league, event, title, d, dril
   const qc = useQueryClient();
   const openLive = useOpenSportLive();
   const setWatching = useSetWatching(mm.couchId, league);
+  const playsAnd = usePlaysAnd();
   const hide = useHideSports(league);
   const [stats, setStats] = useState<PickStats | null>(null);
   const game = mm.game!;
@@ -252,8 +253,8 @@ function Page({ show, seasonId, g, m, strip, week, league, event, title, d, dril
       )}
       <div className="mt-6 border-t border-border">
         <QuietRow data="to-matchup" icon={ChartColumn} title={`${game.sides[0].name} at ${game.sides[1].name}`} line={begun ? "The game's stats and every other game on it" : "The numbers and every other game on it"} onClick={() => nav.push(paths.matchup(league, event))} />
-        {!begun && <QuietRow data="watch-pre" title="Watch along" line={`The plays and the couch's chat, from ${start}`} onClick={watch} />}
-        {moment === "final" && !held && <QuietRow data="watch-final" title="Every play" line="The plays and the couch's chat" onClick={watch} />}
+        {!begun && <QuietRow data="watch-pre" title="Watch along" line={`${playsAnd}, from ${start}`} onClick={watch} />}
+        {moment === "final" && !held && <QuietRow data="watch-final" title="Every play" line={playsAnd} onClick={watch} />}
       </div>
 
       <Label>How it plays</Label>

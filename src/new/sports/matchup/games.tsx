@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ChevronRight, Gamepad2 } from "lucide-react";
-import type { JoinGame, MatchupCouchGame, MatchupGame } from "../../data";
+import { useHome, type JoinGame, type MatchupCouchGame, type MatchupGame } from "../../data";
 import { JoinGameSheet, joinable } from "../../couch/join-game";
 import { useNav } from "../../nav";
 import { paths } from "../../routes";
@@ -23,6 +23,7 @@ import { usePickWriters, type Moment } from "./model";
 
 /** Start a game on this one: one name for the door before kickoff and while it's on (the check), at the page's end. */
 export function StartRow({ league, leagueName, event, moment }: { league: string; leagueName: string; event: string; moment: Moment }) {
+  const onCouch = !!useHome().data?.couches.length;
   if (moment === "final") return null;
   return (
     <button
@@ -35,7 +36,7 @@ export function StartRow({ league, leagueName, event, moment }: { league: string
       {/* What it starts, said (the cold read: "start what?"): a longer game for the couch on this one. */}
       <span className="min-w-0 flex-1">
         <b className="block text-row font-semibold">Start a game on this one</b>
-        <span className="block truncate text-detail text-muted-foreground">Your own for the couch: pick a few, a draft, squares</span>
+        <span className="block truncate text-detail text-muted-foreground">{onCouch ? "Your own for the couch: pick a few, a draft, squares" : "Your own: pick a few, a draft, squares"}</span>
       </span>
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
     </button>
