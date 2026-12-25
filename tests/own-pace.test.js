@@ -215,8 +215,8 @@ test("3a: someone who started after your week holds nobody in your copy", () => 
 const G2 = require("../src/lib/game/game-spec/index.js");
 const Waivers = require("../src/lib/server/waivers.js");
 
-/** An exclusive Outlast (snake, 2 each) made own-pace from `from` on a played-out season, waivers on when `waivers`. */
-function exclusiveOutlast({ from = 3, waivers = false, n = 12, eps = 8 } = {}) {
+/** An exclusive Outlast (snake, 2 each) made own-pace from `from` on a played-out season, waivers on when `waivers`; `get`: teams that come another way. */
+function exclusiveOutlast({ from = 3, waivers = false, n = 12, eps = 8, get = null } = {}) {
   const s = S.defaultState();
   S.updateSettings(s, "showId", "survivor");
   S.updateSettings(s, "leagueTypeId", "classic-draft");
@@ -226,7 +226,7 @@ function exclusiveOutlast({ from = 3, waivers = false, n = 12, eps = 8 } = {}) {
     { id: "bot", name: "Bot", color: "#00f", active: true, disabled: false, automated: true },
   ];
   S.updateSettings(s, "setupComplete", true);
-  const spec = { preset: "outlast", span: { from, to: null }, get: { by: "draft", each: 2, order: "snake", own: "exclusive" } };
+  const spec = { preset: "outlast", span: { from, to: null }, get: get ?? { by: "draft", each: 2, order: "snake", own: "exclusive" } };
   if (waivers) spec.extras = { waivers: { ...G2.NO_WAIVERS, replace: "always" } };
   assert.deepEqual(S.setGame(s, spec, { ctx: CTX }), []);
   for (let k = 1; k <= eps; k++) {
@@ -256,6 +256,39 @@ test("sync point 1: exclusive teams draft together, the bot drafting from the ca
   assert.equal(GhostLogic.draftDone(s), true, "two each, done");
   assert.equal(ownedBy(s, "ann").length, 2);
   assert.equal(ownedBy(s, "bot").length, 2);
+});
+
+test("sync point 1, out of a hat: dealt from the cast as it stood before the start, on a season with nobody left in it (BACKLOG 482)", () => {
+  const all = { n: 8, eps: 8, get: { by: "draft", each: 2, order: "draw", own: "exclusive" } };
+  const s = exclusiveOutlast({ ...all, from: 3 });
+  assert.equal(s.castaways.filter((c) => c.status === "active").length, 0, "everybody's gone by the end");
+  assert.equal(GhostLogic.draftDone(s), false);
+  S.forceStartDraft(s);
+  assert.equal(GhostLogic.draftDone(s), true, "drawn as it's asked");
+  const dealt = [...ownedBy(s, "ann"), ...ownedBy(s, "bot")];
+  assert.deepEqual([ownedBy(s, "ann").length, ownedBy(s, "bot").length], [2, 2]);
+  assert.ok(!dealt.includes(s.castaways[0].id) && !dealt.includes(s.castaways[1].id), "nobody who'd gone before Episode 3");
+  // One nobody's asked to draw is never drawn by a write or a look.
+  const waits = exclusiveOutlast(all);
+  assert.equal(S.DrawLogic.settle(waits), false);
+  assert.equal(S.DrawLogic.drawn(waits), false);
+});
+
+test("sync point 1, an auction: open till everybody's bids are in, on the cast as it stood before the start, and never a word of who leaves later (BACKLOG 482)", () => {
+  const s = exclusiveOutlast({ n: 8, eps: 8, get: { by: "draft", each: 2, order: "auction", own: "exclusive", budget: { total: 20 } } });
+  const A = S.AuctionLogic;
+  const sheet = (...is) => is.map((i) => ({ castawayId: s.castaways[i].id, bid: 5 }));
+  assert.match(A.validateBids(s, "ann", sheet(4)), /hasn't opened/);
+  S.forceStartDraft(s);
+  assert.equal(A.due(s, Date.now()), false, "its first episode aired long ago, and that closes nothing");
+  assert.equal(A.validateBids(s, "ann", sheet(4, 5)), null, "two who go home in Episodes 5 and 6 are there to be bid on");
+  assert.equal(A.validateBids(s, "ann", sheet(1)), "C1 is already out", "one who'd gone before Episode 3 isn't");
+  const bot = Bots.auctionBids(s);
+  assert.equal(bot.length, 1, "the computer player bids too");
+  assert.ok(bot[0].bids.every((x) => ![s.castaways[0].id, s.castaways[1].id].includes(x.castawayId)));
+  assert.equal(A.settle(s, { ann: sheet(4, 5), bot: bot[0].bids }), true);
+  assert.equal(GhostLogic.draftDone(s), true);
+  assert.deepEqual([ownedBy(s, "ann").length, ownedBy(s, "bot").length], [2, 2], "and everybody has a team");
 });
 
 test("asking whether the draft's done writes nothing: whoever joined before it is put in its order on a copy (a page's reads share the state)", () => {

@@ -277,15 +277,19 @@ function blindSubmissions(state) {
 // backups at the lowest price); a sport's, a whole legal team by position at what each player's worth, moved by the seat's own chance
 // (AuctionLogic.wholeSheetFor), so no computer player ends with fifteen receivers. The server locks them in (src/lib/server/bots.ts), since bids are kept out of `state`.
 function auctionBids(state) {
-  if (!botIds(state).length || !AuctionLogic.on(state) || !piecesOf(state).hasRoster) return [];
+  // (At your own pace every seat is catching up from the start, and the draft comes before any of it: they all bid.)
+  const bidders = StateLogic.GhostLogic.ownPace(state) ? state.players.filter(isBot).map((p) => p.id) : botIds(state);
+  if (!bidders.length || !AuctionLogic.on(state) || !piecesOf(state).hasRoster) return [];
   if (!DraftLogic.isStarted(state) || !AuctionLogic.ready(state)) return [];
+  // The cast as it stood before the game's start, at your own pace: who's to bid on, and what they'd done by then.
+  const on = draftCopy(state);
   // G3 part 3b: only those in the game's pool (PoolLogic).
-  const free = PoolLogic.offered(state).filter((c) => !(c.ownerIds || []).length).map((c) => c.id);
+  const free = PoolLogic.offered(on).filter((c) => !(c.ownerIds || []).length).map((c) => c.id);
   const byPosition = AuctionLogic.byPosition(state);
-  return botIds(state)
+  return bidders
     .filter((pid) => !AuctionLogic.hasLocked(state, pid))
     // Step A10 part 4: a sheet for the places its keepers leave.
-    .map((pid) => ({ playerId: pid, bids: byPosition ? AuctionLogic.wholeSheetFor(state, pid, (key) => hashOf(`${pid}|${key}`)) : AuctionLogic.sheetFor(state, draftOrderFor(state, pid, free, []).slice(0, KeeperLogic.places(state, pid) * 2), pid) }))
+    .map((pid) => ({ playerId: pid, bids: byPosition ? AuctionLogic.wholeSheetFor(on, pid, (key) => hashOf(`${pid}|${key}`)) : AuctionLogic.sheetFor(state, draftOrderFor(on, pid, free, []).slice(0, KeeperLogic.places(state, pid) * 2), pid) }))
     .filter((x) => !AuctionLogic.validateBids(state, x.playerId, x.bids));
 }
 
