@@ -10,8 +10,9 @@
 //   doors    every GET the app answers (every-door.js), as him, with the couch's id and his pass: not a word of the couch's, nor its id, nor the letters
 //   writes   what's the couch's to do is refused him: the letters, taking somebody out, another game's thread, somebody else's pass
 //   flood    too fast, too many, the same again, words, links and numbers; a moment of his own choosing; and nobody's phone buzzes
-//   off      letters off: nobody new, and whoever's in stays. On again: the same ones
-//   out      taken out: at once, with what he'd said, and the letters changed; Undo, and he's back with all of it
+//   reddit   a thread of his finding is refused, whatever couch he says it's for, while he's in it and once he's been taken out; the couch's own still go in
+//   off      letters off: nobody new, nor an account made for them, and whoever's in stays. On again: the same ones
+//   out      taken out: at once, with what he'd said, and the letters changed; Undo, and he's back with all of it. Two out and an Undo lets the other in by nothing
 //   gone     the last of the couch goes: five minutes, and he's out too, in words; a reload isn't going; Just me shuts the letters
 //   over     half an hour after the final
 //
@@ -42,7 +43,8 @@ const PROPS = {
   pass: { what: "anybody's pass is anybody's", file: L, from: "WHERE g.id = $1 AND g.user_id = $2`,", to: "WHERE g.id = $1 AND $2::text IS NOT NULL`,", only: "writes", says: /somebody else's pass/ },
   guess: { what: "wrong letters cost nothing", file: L, from: "    const w = door.wrong(from);", to: "    const w = 0 as number;", only: "guess", says: /waits a minute/ },
   name: { what: "he can be called what somebody there is", file: L, from: "  if (rows.some((x) => alike(x.name) === as || alike(x.name) === whole)) throw", to: "  if (rows.length < 0 && as === whole) throw", only: "in", says: /looks like/ },
-  closed: { what: "letters that are off let somebody in", file: L, from: "      if (!now?.open || now.letters !== f.letters) throw", to: "      if (!now) throw", only: "off", says: /nobody new/ },
+  closed: { what: "letters that are off let somebody in", file: L, from: "notNow(f, !!now?.open && now.letters === f.letters, rows[0].guests)", to: "notNow(f, true, rows[0].guests)", only: "off", says: /nobody new/ },
+  early: { what: "an account's made for somebody who isn't let in", file: L, from: "  const shut = notNow(r.found, r.found.open, g[0].n);", to: "  const shut = notNow(r.found, true, 0);", only: "off", says: /no account/ },
   taken: { what: "somebody taken out goes on reading", file: L, from: "  if (g.is_out) throw", to: "  if (g.is_out && !g.game) throw", only: "out", says: /can't read/ },
   same: {
     what: "the letters stay as they were when somebody's taken out",
@@ -51,6 +53,14 @@ const PROPS = {
     to: '    await db.query("UPDATE watch_letters SET ended_at = NULL WHERE couch_id = $1 AND event_id = $2 AND letters = $3", [n.couchId, n.event, now.letters]);',
     only: "out",
     says: /letters have changed/,
+  },
+  undo: {
+    what: "an Undo brings back the letters somebody taken out before him has",
+    file: L,
+    from: "before[0].letters, now.open]);",
+    to: '(await db.query("SELECT letters FROM watch_guests WHERE couch_id = $1 AND event_id = $2 AND user_id = $3", [n.couchId, n.event, who])).rows[0].letters, now.open]);',
+    only: "out",
+    says: /two out/,
   },
   lines: { what: "what somebody taken out had said stays", file: "src/lib/server/said-write.ts", from: '"DELETE FROM chat_messages WHERE couch_id = $1 AND', to: '"DELETE FROM chat_messages WHERE false AND couch_id = $1 AND', only: "out", says: /gone with him/ },
   gone: { what: "he's there with nobody of the couch's", file: L, from: "  const gone = couchGone(n);", to: "  const gone = null as ReturnType<typeof couchGone>;", only: "gone", says: /Sam's gone/ },
@@ -73,6 +83,7 @@ const PROPS = {
     only: "flood",
     says: /nobody's phone/,
   },
+  reddit: { what: "he puts a Reddit thread of his choosing in", file: "src/app/api/reddit/pick/route.ts", from: '  if ("league" in asked && (await guestOn(user.id, asked.league))) throw', to: '  if ("league" in asked && !(await guestOn(user.id, asked.league)) && !user.id) throw', only: "reddit", says: /a thread of his finding/ },
   justme: { what: "Sam's gone to Just me and his letters go on letting people in", file: "src/app/api/sports/watching/route.ts", from: "await shutBehind(user.id, game);", to: "await Promise.resolve(game);", only: "gone", says: /Just me/ },
 };
 
@@ -108,6 +119,7 @@ const { Pool } = require("pg");
 const W = require("./just-this-game-world");
 const { everyDoor } = require("./every-door");
 const { app: appOf, phone, unphone } = require("./in-process");
+const fakeReddit = require("./fake-reddit");
 const pool = new Pool({ connectionString: process.env.AUTH_DATABASE_URL, max: 4 });
 const app = appOf({ whole: true });
 const ONLY = arg("only") ? new Set(String(arg("only")).split(",")) : null;
@@ -273,8 +285,8 @@ const later = (ms) => void (shift += ms);
       check(got.every((r) => !words(r.text).length), "nothing said before he came, by any way of asking", got.map((r) => [r.status, words(r.text), r.text.slice(0, 80)]));
       await say(riley, { couch }, "third and long, again");
       check(/third and long/.test((await D()).text), "what's said once he's there, he has", (await D()).text.slice(0, 300));
-      await dev.as("POST", "/api/letters/leave", { pass: dev.pass });
-      check((await D()).json.out === "left", "he goes");
+      const went = await dev.as("POST", "/api/letters/leave", { pass: dev.pass });
+      check((await D()).json.out === "left" && went.json.back === true, "he goes, and hears the same letters bring him back", went.text);
       await say(riley, { couch }, "zqxwhile he was gone");
       const again = await dev.as("POST", `/api/letters/${letters}`, {}, from());
       check(again.json.pass === dev.pass && !/zqx|third and long/.test((await D()).text), "and comes back: from then on, and nothing of between", (await D()).text.slice(0, 400));
@@ -366,12 +378,18 @@ const later = (ms) => void (shift += ms);
       check(one.status === 200 && fast.status === 429, "a line every five seconds and no more", [one.status, fast.text]);
       later(6 * SEC);
       check((await say(dev.as, P, "One")).status === 409, "never the same thing twice running, however long his phone waits to send it");
-      for (const t of ["two", "three"]) later(6 * SEC), await say(dev.as, P, t);
+      for (const t of ["two", "three"]) {
+        later(6 * SEC);
+        await say(dev.as, P, t);
+      }
       const waits = [];
       for (const t of ["four", "five", "six"]) {
         let s = 6;
         later(6 * SEC);
-        while ((await say(dev.as, P, t)).status === 429 && s < 400) later(5 * SEC), (s += 5);
+        while ((await say(dev.as, P, t)).status === 429 && s < 400) {
+          later(5 * SEC);
+          s += 5;
+        }
         waits.push(s);
       }
       check(waits[0] >= 10 && waits[1] >= 20 && waits[2] >= 40, "three with nobody answering, and each after that waits twice as long", waits);
@@ -396,15 +414,54 @@ const later = (ms) => void (shift += ms);
       await unphone(pool);
     }
 
+    if (on("reddit")) {
+      console.log("\n-- a Reddit thread --");
+      later(5 * MIN);
+      await fresh();
+      const at = Date.parse(game.at);
+      const reddit = await fakeReddit.start({ threads: ["ztls1", "ztlo2", "ztlc3"].map((id) => ({ id, sub: "ztnfl", title: `ZT thread ${id}`, created: at - 30 * MIN })) });
+      const add = (as, id, couchId) => as("POST", "/api/reddit/pick", { league: w.FB, teams: ["BUF", "KC"], names: ["Bills", "Chiefs"], at: game.at, couch: couchId, link: `https://www.reddit.com/r/ztnfl/comments/${id}/zt/` }, { ...espn, "x-gys-reddit": reddit.url });
+      const kept = () => q("SELECT thread_id, key, u.name AS by FROM reddit_picks r JOIN \"user\" u ON u.id = r.set_by WHERE thread_id LIKE 'ztl%' ORDER BY thread_id");
+      try {
+        // Casey has a couch of their own: what a person on one adds can go to everybody on the game, this couch too (lib/reddit-added.ts whoGets).
+        const casey = await app.signIn("zt_nd_casey", W.PASSWORD);
+        const own = (await casey("POST", "/api/couches", { name: "ZT Casey's" })).json;
+        const theirs = own?.couch?.id ?? own?.id ?? own?.couchId;
+        const by = await casey("POST", `/api/letters/${(await there(sam)).json.night.letters}`, {}, from());
+        const no = [await add(dev.as, "ztls1", null), await add(dev.as, "ztls1", couch), await add(casey, "ztls1", theirs), await add(casey, "ztls1", null)];
+        check(by.status === 200 && !!theirs && no.every((r) => r.status === 403) && !(await kept()).length, "a thread of his finding: refused, whatever couch he says it's for, and so for somebody with a couch of their own", [by.status, theirs, no.map((r) => [r.status, r.text.slice(0, 90)]), await kept()]);
+        const ok = await add(sam, "ztls1", couch);
+        check(ok.status === 200 && (await kept()).length === 1, "Sam's goes in, as ever", [ok.status, ok.text, await kept()]);
+        await casey("POST", "/api/letters/leave", { pass: by.json.pass });
+        check((await add(casey, "ztlc3", theirs)).status === 200, "Casey's gone, and it's their own couch's to have", await kept());
+        await riley("POST", "/api/letters/out", { ...N, who: dev.id.id });
+        const after = await add(dev.as, "ztlo2", null);
+        check(after.status === 403 && !(await kept()).some((x) => x.by === "Dev"), "nor once he's been taken out", [after.status, after.text, await kept()]);
+        if (theirs) await q("DELETE FROM couches WHERE id = $1", [theirs]);
+      } finally {
+        await q("DELETE FROM reddit_picks WHERE thread_id LIKE 'ztl%'");
+        await reddit.close();
+      }
+    }
+
     if (on("off")) {
       console.log("\n-- the letters off --");
       const letters = await fresh();
       const off = (await riley("POST", "/api/letters", { ...N, on: false })).json;
       check(off.open === false && off.letters === letters, "anybody on the couch turns them off", off);
-      const no = await comeBy(letters, { name: "Zed" });
-      check(no.r.status === 403 && (await look(letters)).json.found?.door === "no", "nobody new comes in, and the door says so", no.r.text);
+      const casey = await app.signIn("zt_nd_casey", W.PASSWORD);
+      const zeds = () => count(`SELECT count(*) AS n FROM "user" WHERE name = 'Zed'`);
+      const were = await zeds();
+      const no = [(await comeBy(letters, { name: "Zed" })).r, await casey("POST", `/api/letters/${letters}`, {}, from())];
+      check(no.every((r) => r.status === 403) && (await look(letters)).json.found?.door === "no", "nobody new comes in, by a name or as they are, and the door says so", no.map((r) => [r.status, r.text]));
+      const now = await zeds();
+      check(now === were, "and no account's made for somebody who isn't let in", [were, now]);
+      if (now !== were) await q(`DELETE FROM "user" WHERE name = 'Zed' AND "createdAt" > now() - interval '5 minutes'`);
       later(3 * MIN);
       check((await D()).status === 200 && (await say(dev.as, P, "still here")).status === 200, "and Dev stays, as he was");
+      const went = await dev.as("POST", "/api/letters/leave", { pass: dev.pass });
+      const again = await dev.as("POST", `/api/letters/${letters}`, {}, from());
+      check(went.json.back === false && again.status === 403, "gone while they're off, he isn't told they'd bring him back, and they don't", [went.text, again.text]);
       const back = (await sam("POST", "/api/letters", { ...N, on: true, game })).json;
       check(back.open && back.letters === letters, "on again, they're the same: what he sent still works", back);
     }
@@ -429,6 +486,23 @@ const later = (ms) => void (shift += ms);
       const again = await sam("POST", "/api/letters/out", { ...N, who: dev.id.id });
       const by = await dev.as("POST", `/api/letters/${again.json.letters}`, {}, from());
       check(by.status === 200 && (await D()).status === 200, "sent the new ones, he can come again", by.text);
+      // Casey came by the same ones. Both out, one after the other, and the second a mistake.
+      const casey = await app.signIn("zt_nd_casey", W.PASSWORD);
+      const both = again.json.letters;
+      const out = async (who, more = {}) => (await sam("POST", "/api/letters/out", { ...N, who, ...more })).json;
+      const casein = await casey("POST", `/api/letters/${both}`, {}, from());
+      const one = await out(users.casey);
+      const two = await out(dev.id.id);
+      const oops = await out(dev.id.id, { undo: true });
+      check(
+        casein.status === 200 && new Set([both, one.letters, two.letters]).size === 3 && oops.letters === one.letters && (await look(both)).json.why === "over" && (await casey("POST", `/api/letters/${both}`, {}, from())).status === 404,
+        "two out, and the second put back: the letters are as they were as he went, and the first can't come back by the ones they had",
+        [both, one, two, oops]
+      );
+      const three = await out(dev.id.id);
+      const sorry = await out(users.casey, { undo: true });
+      check(sorry.letters === three.letters && sorry.guests?.some((x) => x.userId === users.casey), "and the first put back, with the second still out: they're in, and the letters stay new", [three, sorry]);
+      await casey("POST", "/api/letters/leave", { pass: casein.json.pass });
     }
 
     if (on("gone")) {

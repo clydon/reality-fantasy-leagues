@@ -918,8 +918,8 @@ export function useLettersActions(couchId: string | null, league: string, event:
 export const usePassesIn = (enabled: boolean) =>
   useQuery({ queryKey: ["new-design", "passes"], queryFn: () => get<{ passes: { pass: string }[] }>("/api/letters"), select: passesIn, enabled, refetchInterval: 60_000 });
 const passesIn = (d: { passes: { pass: string }[] }) => d.passes.map((p) => p.pass);
-/** Gone from somebody else's watch along, for good unless they come by the letters again. */
-export const leaveByPass = (pass: string) => post("/api/letters/leave", { pass });
+/** Gone from somebody else's watch along, for good unless they come by the letters again: whether those would let them in now. */
+export const leaveByPass = (pass: string) => post<{ back: boolean }>("/api/letters/leave", { pass }).then((r) => r.back);
 
 /** The league's Chat tab badge: how many messages you haven't read (every 30 s). */
 export function useRoomBadge(league: string, couchId: string | null) {
