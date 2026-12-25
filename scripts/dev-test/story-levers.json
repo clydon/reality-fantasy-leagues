@@ -16,7 +16,7 @@
         ] },
         { "p": "First I counted what your three show games have really done:" },
         { "numbers": [["36", "people replaced, over 21 weeks"],["0", "times two of you wanted **the same person**"],["9", "swaps offered. **None used**"],["1", "window opened by hand"]] },
-        { "p": "The window, the claims, the order, the wait and free agency are all there for two people wanting the same person. That hasn't happened yet, and it won't often. I ran five friends through 129 seasons: when one of you loses somebody, three times in four you're the only one." },
+        { "p": "The window, the claims, the order, the wait and free agency are all there for one thing: two people wanting somebody only one can have. Two of your three games let anybody have anybody, and they get all of it anyway. Where nobody can share, I ran five made-up friends through 129 real seasons: when one of you loses somebody, three times in four you're the only one." },
         { "p": "So all of that goes. What's left is one sentence:" },
         { "line": "Somebody of yours is out? Pick someone new." }
       ]
@@ -153,25 +153,25 @@
       "id": "going",
       "title": "Your own games",
       "blocks": [
-        { "p": "There'd be one way it works, so every show game goes over to it. Your two Survivor 51 games are finished, so only their page changes." },
-        { "p": "Your Traitors league is still going. It goes over **from the next episode each of you watches:** a pick is yours at once, and nothing that's been played or scored moves. **That needs your yes.**" },
+        { "p": "There'd be one way it works, for every show game. Your two Survivor 51 games are finished, so only their page changes." },
+        { "p": "Your Traitors league is still going. It changes **from the next episode you watch:** a pick is yours at once. Nothing that's been played or scored is touched. **That needs your yes.**" },
         { "name": "What the league is told", "row": [
-          { "shot": "games-switch", "cut": [0,150], "alt": "A card: from Episode 8, whoever you pick is yours straight away. What's been played stays as it was", "says": "What everybody in it sees, once." }
+          { "shot": "games-switch", "cut": [0,150], "alt": "A card: from Episode 8, whoever you pick is yours straight away. What's been played stays as it was", "says": "What it says, once." }
         ] },
-        { "p": "It can go out in pieces. The first is your page: the game in words, every setting a tap down, and nothing asking anybody to open anything." }
+        { "p": "It can go live in pieces. The first is your page: the game in words, every setting a tap down, and nothing asking anybody to open anything." }
       ]
     },
     {
       "id": "question",
       "title": "One question",
       "blocks": [
-        { "p": "It's about a game at your own pace where nobody can share. When somebody's out there, the app says this today:" },
+        { "p": "It's only about a game at your own pace where nobody can share. When somebody's voted out, that game tells you this today:" },
         { "quote": "Wait for everyone else before watching more episodes, so the waivers are fair." },
         { "p": "I'd have nobody wait:" },
         { "name": "Two with the same new person", "row": [
           { "shot": "pick-own", "alt": "Alexis's out, pick someone new. Mo's face is on Kilby's photo", "says": "**Kim's just watched Episode 5.** Mo got there first and picked Kilby, so Mo's face is on the photo. Kim can have Kilby too." },
           { "shot": "pick-own-in", "alt": "Kilby's in for Alexis. Mo picked Kilby too. You each get all Kilby's points", "says": "**They've both got Kilby,** and each gets all of Kilby's points." },
-          { "shot": "games-shared", "cut": [0,146], "alt": "A card: Mo picked Kilby too. You each get all Kilby's points", "says": "**If Mo picked later than Kim's watched,** Kim hears nothing till they get there. Then it's this." }
+          { "shot": "games-shared", "cut": [0,146], "alt": "A card: Mo picked Kilby too. You each get all Kilby's points", "says": "**If Mo picked further on than Kim's watched,** nothing's said until Kim gets there too. Then it's this." }
         ] },
         { "ask": "The people you drafted stay yours alone. **Can two of you end up with the same new person?**" },
         { "p": "I'd say yes. The other ways are waiting for each other, or whoever watches fastest gets them." }

@@ -43,7 +43,7 @@ async function picture(name, cut) {
 async function figure(f) {
   const p = await picture(f.shot, f.cut);
   const tag = f.tag ? `<span class="tag ${f.tag === "Now" ? "was" : "new"}">${esc(f.tag)}</span>` : "";
-  return `<figure>${tag}<button type="button" class="open" aria-label="Full size"><img src="${p.to}" width="412" height="${p.height}" alt="${esc(f.alt)}" loading="lazy"></button><figcaption>${rich(f.says)}</figcaption></figure>`;
+  return `<figure>${tag}<button type="button" class="open"><img src="${p.to}" width="412" height="${p.height}" alt="${esc(f.alt)}" loading="lazy"></button><figcaption>${rich(f.says)}</figcaption></figure>`;
 }
 
 async function block(b) {
@@ -89,8 +89,8 @@ a { color: var(--ink); text-underline-offset: 3px; text-decoration-thickness: 2p
 .lead { font-size: 20px; line-height: 1.4; }
 .quiet, figcaption { color: var(--quiet); }
 .line { font-weight: 700; font-size: clamp(27px, 6.6vw, 40px); line-height: 1.15; text-wrap: balance; max-width: 22ch; }
-.strip { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--side); margin-inline: calc(var(--side) * -1); padding-inline: var(--side); padding-block-end: 6px; align-items: start; scrollbar-width: none; }
-.strip::-webkit-scrollbar { display: none; }
+.strip { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--side); margin-inline: calc(var(--side) * -1); padding-inline: var(--side); padding-block-end: 6px; align-items: start; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
+@media (hover: none) { .strip { scrollbar-width: none; } .strip::-webkit-scrollbar { display: none; } }
 .strip:focus-visible { outline: 2px solid var(--new); outline-offset: 4px; }
 .strip figure { flex: 0 0 min(312px, 77vw); scroll-snap-align: start; }
 .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; max-width: 660px; }

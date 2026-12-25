@@ -1,6 +1,7 @@
 # Somebody's out, and a game's settings: what's noticed first
 
-2026-12-24, on `replacements-shape.md`. Perception-First Design, solve, once. 412 by 760, dark, a phone in one hand.
+2026-12-24, on `replacements-shape.md`. Perception-First Design, solve, once. (As it was derived, before the cold read. "Who came in" has been called Replacements since, "unless Rose picks Kilby first" became "If Rose wants Kilby too, you
+get Linnea", and the dot on Every setting became "usually …": `replacements-spec.md` has the words that stand.) 412 by 760, dark, a phone in one hand.
 
 ## The problem
 
