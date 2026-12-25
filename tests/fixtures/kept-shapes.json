@@ -119,9 +119,9 @@
     "n": 1,
     "shape": "83747425df68"
   },
-  "chat": {
-    "n": 2,
-    "shape": "87455ea5b955"
+  "one-chat": {
+    "n": 1,
+    "shape": "c1cf40078f37"
   },
   "chat-badge": {
     "n": 1,
@@ -149,7 +149,7 @@
   },
   "couch-hub": {
     "n": 4,
-    "shape": "3c0ea4624bf7"
+    "shape": "6bb70d2fe8b4"
   },
   "on-now": {
     "n": 1,
