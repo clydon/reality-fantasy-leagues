@@ -96,12 +96,14 @@ const rate = (gs, a, b) => ((n, of) => (of ? Math.round((n / of) * 100) : null))
     for (const g of finals) for (const t of g.teams) (by.get(t.id) ?? by.set(t.id, []).get(t.id)).push(Object.values(g.men).filter((m) => m.pos === at && m.t !== t.id).reduce((n, m) => n + m.n, 0));
     [...by].map(([id, xs]) => [id, xs.reduce((a, x) => a + x, 0) / xs.length]).sort((a, b) => a[1] - b[1]).forEach(([id], i) => ((ranks[id] ??= {})[at] = i + 1));
   }
+  /** Each team's own next one, and no later: by the one after it these would be a game behind, and there's another release before then. */
+  const next = (id, e) => ![...events].some(([k, x]) => k !== id && !x.over && x.at < e.at && x.teams.some((t) => e.teams.includes(t)));
   // One that's over, by its number, is as it would have been before it: to look at (check-lobbies.js).
   const at = events.get(arg("event", ""));
   if (at) finals.splice(0, finals.length, ...finals.filter((g) => g.at < at.at));
   let made = 0;
   for (const [id, e] of events) {
-    if ((e.over && !arg("event", "")) || (arg("event", "") ? id !== arg("event") : !(e.at > now - 6 * 3_600_000 && e.at < now + Number(arg("days", "8")) * 86_400_000)) || e.teams.some((t) => !ranks[t])) continue;
+    if ((e.over && !arg("event", "")) || (arg("event", "") ? id !== arg("event") : !(e.at > now - 6 * 3_600_000 && e.at < now + Number(arg("days", "8")) * 86_400_000)) || e.teams.some((t) => !ranks[t]) || (!arg("event", "") && !next(id, e))) continue;
     const teams = Object.fromEntries(
       e.teams.map((t) => {
         const gs = finals.flatMap((g) => ((us) => (us ? [{ ...us, them: g.teams.find((x) => x !== us) }] : []))(g.teams.find((x) => x.id === t)));

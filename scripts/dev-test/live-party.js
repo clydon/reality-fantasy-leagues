@@ -36,6 +36,15 @@ const FRIENDS = [
   { id: "Mo", size: [360, 640], think: [2, 7], skips: 0.08, tv: "No TV", drops: [[35, 60], [80, 100], [130, 45]], says: ["im back", "what did i miss"] },
   { id: "Kim", size: [412, 760], think: [3, 8], skips: 0.08, tv: "An app", comes: 38, away: [70, 12], says: ["sorry im late"] },
 ];
+// In a public lobby (--lobby): one who has it easy; one whose signal goes for ten seconds as they've picked an answer; one who loses it for four minutes; one
+// on a small phone, watching a recording a minute behind; and one who comes in at the third quarter.
+const LOBBYERS = [
+  { id: "Sam", size: [412, 760], think: [2, 6], skips: 0.05, tv: "Cable", host: true, says: ["here we go", "called it", "no way", "that spot was awful"] },
+  { id: "Dev", size: [412, 760], think: [1, 3], skips: 0.05, tv: "Cable", hand: [3, 9], says: ["taking the odds", "9 plays, 75 yards"] },
+  { id: "Mo", size: [412, 760], think: [2, 7], skips: 0.08, tv: "No TV", after: [[40, 240]], says: ["im back", "what did i miss"] },
+  { id: "Rose", size: [320, 640], think: [5, 9], skips: 0.1, tv: "An app", behind: 60, says: ["Hello everyone it is Rose", "Oh I got one!"] },
+  { id: "Kim", size: [412, 760], think: [3, 8], skips: 0.08, tv: "Cable", third: true, says: ["sorry im late"] },
+];
 const STRANGERS = [
   { id: "Quinn", size: [412, 760], think: [2, 7], skips: 0.08, drops: [[45, 50]] },
   { id: "Lou", size: [360, 640], think: [3, 9], skips: 0.08, comes: 50 },
@@ -43,7 +52,7 @@ const STRANGERS = [
   { id: "Finn", size: [390, 664], think: [4, 10], skips: 0.2, text: 1.3, comes: 150 },
 ];
 const only = arg("only", "").split(",").filter(Boolean);
-const PEOPLE = (SOLO ? STRANGERS : FRIENDS).filter((p) => !only.length || only.includes(p.id) || p.host);
+const PEOPLE = (LOBBY ? LOBBYERS : SOLO ? STRANGERS : FRIENDS).filter((p) => !only.length || only.includes(p.id) || p.host);
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const between = ([a, b]) => a + Math.random() * (b - a);
@@ -79,6 +88,9 @@ function read() {
     sheet: !!$('[role="dialog"]'),
     score: words($("[data-score]"), 40),
     you: words($("[data-you-bar]"), 60),
+    period: words($("[data-watch-along]"), 120)?.match(/\b(1ST|2ND|3RD|4TH|OT|HALF)/i)?.[0] ?? null,
+    // What's on the screen of the column, for how long each stays: a kind and the start of its words.
+    column: ((box) => (box ? [...box.querySelectorAll("li")].filter((l) => ((r, b) => r.bottom > b.top + 4 && r.top < b.bottom - 4)(l.getBoundingClientRect(), box.getBoundingClientRect())).map((l) => [l.dataset.lineOf ? "said" : l.dataset.reddit ? "reddit" : l.dataset.playLine ? "play" : "other", l.innerText.replace(/\s+/g, " ").slice(0, 60)]) : null))($("[data-column]")),
   };
 }
 
@@ -88,6 +100,8 @@ function read() {
   let over = false;
 
   async function phone(p) {
+    // Not till the third quarter, by ESPN's word.
+    while (p.third && !(await fetch(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=${LOBBY}`).then((r) => r.json()).then((s) => ((x) => (x.period ?? 0) >= 3 && x.type?.state === "in")(s.header.competitions[0].status), () => false))) await wait(30_000);
     while (p.comes && minute() < p.comes) await wait(3_000);
     while (!SOLO && !LOBBY && !p.host && !letters) await wait(1_000);
     const ctx = await browser.newContext({ viewport: { width: p.size[0], height: p.size[1] }, deviceScaleFactor: 1.5, isMobile: true, hasTouch: true, ...(LOBBY && { userAgent: `Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Mobile Safari/537.36 gys-ip/10.200.${PEOPLE.indexOf(p) + 1}.4` }) });
@@ -106,8 +120,30 @@ function read() {
       if (!(await e.count().catch(() => 0))) return false;
       return e.tap({ timeout: 2_500 }).then(() => true, () => (log(p.id, `a tap that didn't land: ${sel}`), false));
     };
+    /** What this phone's network brought it, by who from: as it came over the line, and what the room said and was told. */
+    const cost = {};
+    const weigh = async (pg) => {
+      const cdp = await ctx.newCDPSession(pg);
+      await cdp.send("Network.enable");
+      const of = new Map();
+      const add = (k, n, asks = 0) => ((x) => ((x.bytes += n), (x.n += asks)))((cost[k] ??= { n: 0, bytes: 0 }));
+      cdp.on("Network.responseReceived", (e) => of.set(e.requestId, new URL(e.response.url).host || "page"));
+      cdp.on("Network.loadingFinished", (e) => add(of.get(e.requestId) ?? "?", e.encodedDataLength, 1));
+      cdp.on("Network.webSocketFrameReceived", (e) => add("room, heard", e.response.payloadData.length, 1));
+      cdp.on("Network.webSocketFrameSent", (e) => add("room, said", e.response.payloadData.length, 1));
+    };
+    const costs = LOBBY && setInterval(() => fs.writeFileSync(path.join(OUT, `${p.id}-data.json`), JSON.stringify(cost, null, 1)), 60_000);
+    const once = new Set();
+    /** The moments somebody'll want beside each other, a picture each, from everybody. */
+    const moment = async (k) => {
+      if (!LOBBY || once.has(k)) return;
+      once.add(k);
+      await page.screenshot({ path: path.join(OUT, `moment-${k}-${p.id}.png`) }).catch(() => {});
+      log(p.id, `[moment-${k}-${p.id}.png]`);
+    };
     const open = async () => {
       page = await ctx.newPage();
+      if (LOBBY) await weigh(page);
       page.on("pageerror", (e) => {
         const m = String(e.message).slice(0, 220);
         if (!errors.has(m)) errors.add(m), log(p.id, `ERROR ${m}`);
@@ -140,7 +176,7 @@ function read() {
         await page.keyboard.press("Escape").catch(() => {});
         await wait(500);
       };
-      const [i, few] = [["Sam", "Rose", "Dev", "Mo", "Kim"].indexOf(who), (g, k) => into(g, async () => { for (const j of [k, k + 2, k + 3]) await tap("[data-man]", j); })];
+      const [i, few] = [PEOPLE.findIndex((x) => x.id === who), (g, k) => into(g, async () => { for (const j of [k, k + 2, k + 3]) await tap("[data-man]", j); })];
       await few("few", i);
       await into("winner", () => tap("[data-side]", i % 2));
       if (i !== 1) await into("squares", () => tap("[data-square]", 13 * i + 4));
@@ -185,6 +221,17 @@ function read() {
       else await wait(900), await shot(`watching on: ${p.tv}`);
     }
 
+    if (p.behind) {
+      // The recording's a minute behind: said where anybody'd say it.
+      await page.waitForSelector("[data-tv]", { timeout: 60 * 60_000 }).catch(() => {});
+      await tap("[data-tv]");
+      await wait(900);
+      await tap(`[data-far="${p.behind}"]`);
+      await wait(500);
+      await shot(`set to wait ${p.behind} seconds`);
+      await tap('[data-btn="matched"]');
+    }
+    let [started, scored, quietAt] = [0, 0, 0];
     const drops = has("signal=off") || arg("signal", "") === "off" ? [] : [...(p.drops ?? [])];
     const [asked, quizzed, halves] = [new Set(), new Set(), new Set()];
     let [last, next, gone, line, open_] = [{}, Date.now() + 180_000, false, 0, 0];
@@ -216,6 +263,16 @@ function read() {
       const s = await page.evaluate(read).catch(() => null);
       if (!s) continue;
       if (s.at !== last.at) await shot(`now at ${s.at}`);
+      if (LOBBY && s.at === "the game") {
+        if (!started) (started = minute()), (quietAt = Date.now()), await wait(4_000), await moment("kickoff");
+        if (p.after?.length && minute() - started > p.after[0][0]) drops.push([minute(), p.after.shift()[1]]);
+        if (s.column) fs.appendFileSync(path.join(OUT, `${p.id}-column.jsonl`), `${JSON.stringify({ t: Date.now(), up: s.column, ask: !!s.ask, sheet: s.sheet })}\n`);
+        if (last.score && s.score !== last.score) (scored = Date.now()), (quietAt = Date.now());
+        if (s.ask || s.came) quietAt = Date.now();
+        if (scored && Date.now() - scored > 12_000 && Date.now() - scored < 60_000) await moment("score");
+        if (Date.now() - quietAt > 150_000 && minute() - started > 20) await moment("quiet");
+        if (s.half) await moment("half");
+      }
       if (s.score && s.score !== last.score) log(p.id, `score ${s.score} · ${s.you ?? ""}`);
       if (p.host && s.at === "the lobby" && Date.now() >= START && minute() > 1 && (await tap('[data-bar="start"]'))) await wait(1_500), await shot("tapped Start it");
       // A sheet's read and shut: how to match a television, or the points.
@@ -252,6 +309,20 @@ function read() {
         else {
           await wait(between(p.think) * 1000);
           const k = Math.round(Math.random());
+          // An answer in hand as the signal goes: tapped, ten seconds of nothing, and back.
+          if (p.hand?.includes(asked.size)) {
+            await ctx.setOffline(true);
+            log(p.id, "signal gone as they reach for an answer");
+            await tap("[data-ask] [data-mid-answer]:not([disabled])", k);
+            await wait(3_000);
+            await shot("tapped with no signal");
+            await wait(7_000);
+            await ctx.setOffline(false);
+            await wait(6_000);
+            await shot("six seconds after it came back");
+            last = s;
+            continue;
+          }
           if (s.sheet) await page.keyboard.press("Escape").catch(() => {});
           if (await tap("[data-ask] [data-mid-answer]:not([disabled])", k)) log(p.id, `tapped answer ${k + 1}`);
           else log(p.id, "it had shut before they tapped");
@@ -269,10 +340,13 @@ function read() {
         await shot("the last page");
         fs.writeFileSync(path.join(OUT, `${p.id}-end.txt`), await page.evaluate(() => document.body.innerText).catch(() => ""));
         if (LOBBY) await wait(2_000), await say("good game everybody"), await wait(4_000), await shot("the talk after");
-        if (p.host || SOLO) setTimeout(() => (over = true), 240_000);
+        await moment("end");
+        if (LOBBY) setTimeout(() => void moment("hour-after"), 56 * 60_000);
+        if (p.host || SOLO) setTimeout(() => (over = true), LOBBY ? 63 * 60_000 : 240_000);
       }
       last = s;
     }
+    if (LOBBY) clearInterval(costs), await shot("the last of it"), await moment("closed");
     log(p.id, `done: ${asked.size} questions, ${quizzed.size} of trivia, ${errors.size} page errors`);
   }
 

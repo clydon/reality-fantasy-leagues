@@ -299,7 +299,7 @@ pick stamped after the first of them. The squares' numbers come from a seed the 
 
 - **A slur or hate said without one never leaves the room.** Whoever wrote it isn't told: it's on their own phone as if it was said. The third, and nobody hears them for the night, their reactions either; they play on.
   Another name on the same connection, in this lobby or the next, is the same person. Swearing's fine. Among friends it's still said that it won't go, and nobody's silenced behind their back.
-- **The filter** (`rooms/src/filter.ts`): English, Spanish and French; look-alike letters, figures for letters, stars, spaces and dots undone; hate said without a slur by its shape ("get rid of all the …"). Held against 5,318 players and
+- **The filter** (`rooms/src/filter.ts`): English, Spanish and French; look-alike letters, figures for letters, stars, spaces, dots, marks nobody can see and a line through it undone; hate said without a slur by its shape ("get rid of all the …"). Held against 5,318 players and
   every team in four leagues, 32,329 American towns, the 50,000 commonest words of three languages, and 23,570 lines from real game threads (10 stopped, each of them rightly): `scripts/dev-test/filter-words.js`.
 - **Reports:** three different people, or one in ten of a crowd, one voice a connection, who've been there ten minutes or were there first. The lines it was about go from every phone but theirs.
 - **The desk** has each with the line and the two before it, why, and Undo. Kept two weeks.
@@ -317,6 +317,24 @@ the play takes none but a score's. Each phone shows it under its play at its own
 | Told to the rooms | about 100 | 5 a minute |
 
 `LOBBY_REDDIT=off` in the site's settings stops it. With Reddit away there are none, and nothing says so.
+
+### Numbers, for whoever wants them
+
+> The user, 2026-12-25, of the drawing (`src/new/dev/board-lab/lobby-data.tsx`): "yes, build all three as drawn."
+
+Nothing's shown till it's asked for, and it's yours alone. The small chart on an open question puts what's behind it under it, a column an answer (this season, the last five, today), and stays on for the night
+(`keep.ts` `readChart`); in Pick a few it's each player's last five and how hard tonight's other side is on whoever plays there. A tap on somebody in a play is that player, on the score the two teams side by side (today, this season),
+and on your points your own night.
+
+| | From |
+|---|---|
+| Today, for a player or a team | The plays this phone has shown (`src/play/room/numbers.ts` `todayOf`), so a television that's behind is told nothing early. ESPN's own count where the phone's up to the minute and the two agree |
+| The season, the last five, home and away, how hard a side is on a position | One small file a game, made beforehand from every final of the season by `scripts/play/numbers.js` (7 KB; `play/_/n-<event>.js`) |
+| Your night | The room's own answers. "Everybody" is the people, never the computers |
+
+- **Never a made-up one.** A row that isn't known isn't there; a game with no file has no chart button. A file's made only for the next game each of its teams plays, so none is ever a game behind.
+- **Made with each release** (`scripts/server/build.sh`), for each team's next game in the coming eight days. A release that ESPN doesn't answer goes out without them. *A week's games have none till there's a release after the week before's.*
+- **Counted against ESPN's own totals** on 13 games: yards to the yard, third downs, the red zone and turnovers within one, the clock within a minute. First downs come out up to four away (a flag's), so those are only ever ESPN's.
 
 ### What somebody could still do to a lobby
 
