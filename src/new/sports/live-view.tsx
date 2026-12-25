@@ -1081,15 +1081,26 @@ function BarDoor({ id, label, count, open, onOpen }: { id: string; label: string
  * The header's dot, ringed by the wait for the game's next answer from ESPN (the user, 2026-11-29: "a subtle animation or bar that
  * fills that'll tell us when the next refresh is"): the ring fills until the next ask, about every 15 s, and the dot pops as an
  * answer lands. No ring once there's nothing more to ask; under reduced motion, the dot alone.
+ *
+ * It fills a step a second, as a clock's hand goes, never by an animation: a ring's stroke is drawn again every frame, and that alone kept the page working a
+ * third of the time for as long as a game was on, where everything else in it takes a twentieth (2026-12-24).
  */
 function RefreshDot({ dot, ring, askedAt, nextAt }: { dot: string; ring: string; askedAt: number | null; nextAt: number | null }) {
   const wait = askedAt != null && nextAt != null ? Math.max(0, nextAt - askedAt) : null;
+  const fill = useRef<SVGCircleElement>(null);
+  useEffect(() => {
+    if (askedAt == null || !wait) return;
+    const step = () => fill.current?.setAttribute("stroke-dashoffset", (100 * (1 - Math.min(1, Math.max(0, (Date.now() - askedAt) / wait)))).toFixed(1));
+    step();
+    const t = setInterval(step, 1000);
+    return () => clearInterval(t);
+  }, [askedAt, wait]);
   return (
     <span aria-hidden data-sport-refresh={wait != null ? Math.round(wait / 1000) : undefined} className={`relative grid size-3.5 flex-none place-items-center ${ring}`}>
       {wait != null && (
         <svg key={`ring:${askedAt}`} viewBox="0 0 14 14" className="absolute inset-0 -rotate-90 motion-reduce:hidden">
           <circle cx="7" cy="7" r="6" fill="none" strokeWidth="1.5" className="stroke-current opacity-20" />
-          <circle cx="7" cy="7" r="6" fill="none" strokeWidth="1.5" pathLength={100} strokeDasharray="100" className="refresh-fill stroke-current" style={{ animationDuration: `${wait}ms` }} />
+          <circle ref={fill} cx="7" cy="7" r="6" fill="none" strokeWidth="1.5" pathLength={100} strokeDasharray="100" strokeDashoffset="100" className="stroke-current" />
         </svg>
       )}
       <i key={`dot:${askedAt ?? 0}`} className={`size-2 rounded-full ${dot} motion-safe:animate-[chat-pop_.3s_ease-out]`} />

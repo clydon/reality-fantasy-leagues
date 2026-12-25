@@ -492,15 +492,6 @@ html body {
 @media (prefers-reduced-motion: reduce) {
   .tag-pop { animation: none; }
 }
-/* The sports live view's refresh ring (live-view.tsx RefreshDot): fills over the wait for the game's next answer; its
-   duration is set inline. Under reduced motion the ring isn't drawn. */
-@keyframes refresh-fill {
-  from { stroke-dashoffset: 100; }
-  to { stroke-dashoffset: 0; }
-}
-.refresh-fill {
-  animation: refresh-fill linear both;
-}
 /* A quiet tag slides in from behind its plate's left edge, like a broadcast tag landing. The plate clips it (overflow-hidden), so it's a plain
    translate. */
 @keyframes tag-slide {
