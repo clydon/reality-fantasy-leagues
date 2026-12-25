@@ -927,7 +927,8 @@ function Panel({ children, due = false, data }: { children: ReactNode; due?: boo
 
 function MineHead({ title, lock, due = false, x2 = false, times = 1, dot = false }: { title: string; lock: ReactNode; due?: boolean; x2?: boolean; times?: number; dot?: boolean }) {
   return (
-    // (Short of room, the lock goes under the title: at 200% text the title stood a word a line beside it.)
+    // (Short of room, the lock goes under the title: at 200% text the title stood a word a line beside it. Longer than the row, it goes on to a second line: at
+    // 320 "change it until you start watching" ran off the phone.)
     <div className="flex flex-wrap items-baseline justify-between gap-x-2.5">
       <b className="type-head min-w-0">
         {/* A move due with no yellow button of its own (a pool's faces are the pick): the 8px dot is its present mark (games-shape §2). */}
@@ -940,7 +941,7 @@ function MineHead({ title, lock, due = false, x2 = false, times = 1, dot = false
           </>
         )}
       </b>
-      {lock && <span className={`flex-none whitespace-nowrap text-detail font-bold ${due ? "text-foreground" : "text-muted-foreground"}`}>{lock}</span>}
+      {lock && <span className={`max-w-full flex-none text-pretty text-detail font-bold ${due ? "text-foreground" : "text-muted-foreground"}`}>{lock}</span>}
     </div>
   );
 }

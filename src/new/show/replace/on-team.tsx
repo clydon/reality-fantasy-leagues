@@ -49,8 +49,9 @@ export function TurnCard({ show, leagueId }: { show: ShowData; leagueId: string 
   if (made.length && (turn.open || made.some((p) => p.how === "app")))
     return (
       <Card state="in">
-        <div className="flex items-center gap-3">
-          <ul className="flex min-w-0 flex-1 flex-col gap-2.5">
+        {/* (On a narrow phone Change goes under it: beside it, who's in for whom stood a word a line.) */}
+        <div className="flex flex-wrap items-center gap-3">
+          <ul className="flex min-w-[min(15rem,100%)] flex-1 flex-col gap-2.5">
             {made.map((p) => (
               <li key={p.out.id} className="flex items-center gap-3">
                 <InFor out={p.out} now={p.now} swap={p.swap} size={44} />
