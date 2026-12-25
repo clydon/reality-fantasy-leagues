@@ -88,6 +88,14 @@ const BEGAN = new Date();
       out.on("error", () => (res.headersSent ? res.end() : (res.writeHead(502), res.end())));
       req.pipe(out);
     });
+    // next dev's own line to its pages.
+    front.on("upgrade", (req, socket) => {
+      const up = require("net").connect(Number(new URL(APP).port), "localhost", () => {
+        up.write(`${req.method} ${req.url} HTTP/1.1\r\n${Object.entries(req.headers).map(([k, v]) => `${k}: ${v}`).join("\r\n")}\r\n\r\n`);
+        up.pipe(socket).pipe(up);
+      });
+      for (const x of [up, socket]) x.on("error", () => (up.destroy(), socket.destroy()));
+    });
     await new Promise((y) => front.listen(FRONT, y));
     closers.push(() => new Promise((y) => (front.closeAllConnections(), front.close(y))));
 
@@ -117,6 +125,26 @@ const BEGAN = new Date();
     await q("INSERT INTO user_settings (user_id, face, colour) VALUES ($1, 'animal:fox', '#f2804b') ON CONFLICT (user_id) DO UPDATE SET face = EXCLUDED.face, colour = EXCLUDED.colour", [w.users.sam]);
     const SAM = w.users.sam;
     let ip = 0;
+    /** Every phone still open, for a picture of where it was if a part stops. */
+    const open = new Set();
+    /** A part of it; one that stops says where every phone was, and the rest go on. */
+    const part = async (name, run) => {
+      if (!PARTS.has(name)) return;
+      console.log(`\n-- ${name} --`);
+      try {
+        await run();
+      } catch (e) {
+        ok(false, `${name} stopped: ${String(e.stack).split("\n").filter((l) => !/node_modules/.test(l)).slice(0, 6).join(" ")}`);
+        let n = 0;
+        for (const s of open) for (const p of s.context.pages()) {
+          console.log(`      ${p.url()}: ${(await p.evaluate(() => document.body.innerText.replace(/\s+/g, " ").slice(0, 300)).catch(() => "")) || "nothing"} ${s.errors.slice(-2).join(" / ").slice(0, 300)}`);
+          await p.screenshot({ path: path.join(SHOTS, `stopped-${name}-${n++}.png`) }).catch(() => {});
+        }
+      }
+      for (const s of open) await s.close().catch(() => {});
+      open.clear();
+      await swap(NEW);
+    };
     /** A phone, with what it asks of the app and what it says to a room and hears. */
     const phone = async (more = {}) => {
       const s = await R.phone(T, { width: W, height: H, name: null, ip: `10.7.0.${++ip}`, pics: true, ...more });
@@ -132,6 +160,7 @@ const BEGAN = new Date();
           ws.on("framesent", (f) => s.said.push(String(f.payload)));
           ws.on("framereceived", (f) => s.heard.push(String(f.payload)));
         });
+      open.add(s);
       s.context.pages().forEach(hear);
       s.context.on("page", hear);
       return s;
@@ -143,6 +172,8 @@ const BEGAN = new Date();
     };
     const signIn = async (s, who) => {
       if (!/\/signin/.test(s.p.url())) await s.p.goto(`${SITE}/signin`);
+      // Its own taps, not the browser's: the form's there before the page is awake.
+      await s.p.waitForFunction(() => ((e) => !!e && Object.keys(e).some((k) => k.startsWith("__reactProps")))(document.querySelector("#signin-identifier")), null, { timeout: 90_000 });
       await s.p.locator("#signin-identifier").fill(who);
       await s.p.locator("#signin-password").fill(fixture.PASSWORD);
       await s.p.locator('button[type="submit"]').click();
@@ -198,8 +229,7 @@ const BEGAN = new Date();
     };
     const people = async () => Number((await q(`SELECT count(*)::int AS n FROM "user"`))[0].n);
 
-    if (PARTS.has("night")) {
-      console.log("\n-- night --");
+    await part("night", async () => {
       const s = await phone();
       await signIn(s, "zt_nd_sam");
       await known(s.p, SAM);
@@ -295,10 +325,9 @@ const BEGAN = new Date();
       ok(!thrown.length, "nothing thrown on either", thrown.slice(0, 3));
       await s.close();
       await d.close();
-    }
+    });
 
-    if (PARTS.has("account")) {
-      console.log("\n-- account --");
+    await part("account", async () => {
       const s = await phone({ name: "Ry" });
       const { code } = await quick(51, [s.p]);
       ok(!s.app.length, "nothing asked before", s.app);
@@ -323,10 +352,9 @@ const BEGAN = new Date();
       const odd = await s.p.evaluate(() => Promise.all(["/api/party/..%2fme", "/api/party/me", "/api/party/nights/x"].map((u) => fetch(u, { credentials: "include" }).then(async (r) => [r.status, (await r.text()).includes("zt_nd")], () => [0, false]))));
       ok(odd.every(([n, told]) => (n === 0 || n >= 400) && !told), "nor got round by the folder it may", odd);
       await s.close();
-    }
+    });
 
-    if (PARTS.has("close")) {
-      console.log("\n-- close --");
+    await part("close", async () => {
       const s = await phone({ name: "Cleo" });
       const { code } = await quick(61, [s.p]);
       // Tapped, and the page gone before it's heard.
@@ -355,10 +383,9 @@ const BEGAN = new Date();
       await tap(back, "[data-keep-it]");
       ok(await there(back, '[data-kept="yes"]', 40_000), "tapped again with one, it's kept");
       await t.close();
-    }
+    });
 
-    if (PARTS.has("tabs")) {
-      console.log("\n-- tabs --");
+    await part("tabs", async () => {
       const s = await phone({ name: "Tess" });
       const { code } = await quick(71, [s.p]);
       const b = await s.context.newPage();
@@ -384,10 +411,9 @@ const BEGAN = new Date();
       await there(b, "[data-night]", 60_000);
       await shot(b, "12-two-nights");
       await s.close();
-    }
+    });
 
-    if (PARTS.has("old")) {
-      console.log("\n-- old --");
+    await part("old", async () => {
       await swap(path.join(HERE, ".play-check"));
       const s = await phone({ name: "Olga" });
       const { code, finish } = await quick(81, [s.p], { end: false });
@@ -397,10 +423,9 @@ const BEGAN = new Date();
       ok(!s.errors.filter((e) => /TypeError|ReferenceError/.test(e)).length, "and throws nothing", s.errors.slice(-3));
       ok((await reopen(s.p, code)) && (await there(s.p, "[data-keep-it]", 10_000)), "opened again, the new page has the same night, to keep");
       await s.close();
-    }
+    });
 
-    if (PARTS.has("out")) {
-      console.log("\n-- out --");
+    await part("out", async () => {
       const s = await phone();
       await signIn(s, "zt_nd_jordan");
       await known(s.p, w.users.jordan);
@@ -433,10 +458,9 @@ const BEGAN = new Date();
       }
       ok(got.length === 1, "Jordan back, it's sent as the app opens", got.length);
       await s.close();
-    }
+    });
 
-    if (PARTS.has("line")) {
-      console.log("\n-- line --");
+    await part("line", async () => {
       const { api } = require("./browser");
       line = await require("./check-couch-line").up(pool, { signedIn: api, into: 50 });
       const alex = (await q(`SELECT id FROM "user" WHERE username = 'zt_nd_alex'`))[0].id;
@@ -502,7 +526,7 @@ const BEGAN = new Date();
       await d.close();
       await one.close();
       mo.drop();
-    }
+    });
   } catch (e) {
     ok(false, `it stopped: ${e.stack}`);
   } finally {
