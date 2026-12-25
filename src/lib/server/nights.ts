@@ -42,7 +42,7 @@ export function nightOf(raw: unknown, now = Date.now()): Night | null {
   if (!Array.isArray(n.teams) || n.teams.length !== 2 || !Array.isArray(n.score) || n.score.length !== 2 || !n.score.every((s) => whole(s, 0, SCORE))) return null;
   const teams = n.teams.map((t: unknown) => (Array.isArray(t) && typeof t[0] === "string" && /^[A-Za-z0-9 .'&-]{2,24}$/.test(t[0]) && typeof t[1] === "string" && /^([0-9a-f]{6})?$/i.test(t[1]) ? ([t[0], t[1].toLowerCase()] as [string, string]) : null));
   if (teams.some((t) => !t || "why" in textOf(t[0]))) return null;
-  if (!whole(n.of, 0, 200) || !whole(n.right, 0, n.of)) return null;
+  if (typeof n.played !== "boolean" || !whole(n.of, 0, 200) || !whole(n.right, 0, n.of)) return null;
   if (!Array.isArray(n.people) || !n.people.length || n.people.length > PEOPLE) return null;
   const people: NightPerson[] = [];
   for (const p of n.people as unknown[]) {
@@ -51,7 +51,7 @@ export function nightOf(raw: unknown, now = Date.now()): Night | null {
     people.push({ name: nameOf(p.name) ?? plain(animal), animal, colour: typeof p.colour === "string" && /^#[0-9a-f]{6}$/i.test(p.colour) ? p.colour.toLowerCase() : "#5089c9", points: p.points, place: p.place as number | null, ...(p.you === true && { you: true as const }) });
   }
   if (people.filter((p) => p.you).length !== 1) return null;
-  return { letters: n.letters, started: n.started, at: n.at, event: n.event, mode: n.mode, starts: n.starts, teams: teams as [string, string][], score: n.score as [number, number], end: n.end, right: n.right, of: n.of, best: bestOf(n.best), people };
+  return { letters: n.letters, started: n.started, at: n.at, event: n.event, mode: n.mode, starts: n.starts, teams: teams as [string, string][], score: n.score as [number, number], end: n.end, played: n.played, right: n.right, of: n.of, best: bestOf(n.best), people };
 }
 function bestOf(raw: unknown): Night["best"] {
   if (!obj(raw) || !whole(raw.pc, 0, 100) || !whole(raw.win, 0, POINTS)) return null;

@@ -38,6 +38,8 @@ export interface Night {
   score: [number, number];
   /** The game's end; the host's; the game was called off; or they'd left before any of those. */
   end: "final" | "early" | "off" | "left";
+  /** They answered one at least; `right` of `of`, of those that were settled. */
+  played: boolean;
   right: number;
   of: number;
   /** The longest shot they had right: what came of it, what they'd said, its chance and what it won. */

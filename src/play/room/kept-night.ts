@@ -28,7 +28,7 @@ export function nightNow(g: Together, now: number, me: Me | null, names: Readonl
     letters: m.code, started: Math.round(m.started), at: Math.round(g.link.time(now)), event: m.game.event, mode: m.game.mode, starts: Math.round(m.game.starts), teams: m.game.teams,
     score: [last[away.id] ?? 0, last[home.id] ?? 0],
     end: !g.finished ? "left" : g.off ? "off" : g.stopped ? "early" : "final",
-    right, of, best: best && { what: best.what, said: best.said, pc: best.pc, win: best.win }, people,
+    played, right, of, best: best && { what: best.what, said: best.said, pc: best.pc, win: best.win }, people,
   };
 }
 

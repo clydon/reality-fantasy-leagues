@@ -96,7 +96,7 @@ let k = 0;
 const letters = () => ((n) => `${L[n % 18]}${L[Math.floor(n / 18) % 18]}ZT`.padEnd(4, "T"))(k++);
 const NOW = Date.now();
 const night = (more = {}) => ({
-  letters: letters(), started: NOW - 3_600_000, at: NOW - 60_000, event: "401873137", mode: "live", starts: NOW - 7_200_000, teams: [["Broncos", "0a2343"], ["Raiders", "3c4043"]], score: [24, 17], end: "final", right: 3, of: 7, best: null,
+  letters: letters(), started: NOW - 3_600_000, at: NOW - 60_000, event: "401873137", mode: "live", starts: NOW - 7_200_000, teams: [["Broncos", "0a2343"], ["Raiders", "3c4043"]], score: [24, 17], end: "final", played: true, right: 3, of: 7, best: null,
   people: [{ name: "Mo", animal: "bear", colour: "#8db85e", points: 260, place: 1 }, { name: "Sam", animal: "fox", colour: "#5089c9", points: 212, place: 2, you: true }],
   ...more,
 });

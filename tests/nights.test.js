@@ -29,7 +29,7 @@ const NOW = Date.now();
 const SAM = { id: "u-sam", name: "Sam", animal: "fox", colour: "#5089c9" };
 const RILEY = { id: "u-riley", name: "Riley", animal: "owl", colour: "#a76bb0" };
 const night = (more = {}) => ({
-  letters: "KQRM", started: NOW - 3_600_000, at: NOW - 1_000, event: "401873137", mode: "live", starts: NOW - 7_200_000, teams: [["Broncos", "0a2343"], ["Raiders", "3c4043"]], score: [24, 17], end: "final", right: 3, of: 7,
+  letters: "KQRM", started: NOW - 3_600_000, at: NOW - 1_000, event: "401873137", mode: "live", starts: NOW - 7_200_000, teams: [["Broncos", "0a2343"], ["Raiders", "3c4043"]], score: [24, 17], end: "final", played: true, right: 3, of: 7,
   best: { what: "There was a touchdown", said: "Yes", pc: 22, win: 71 },
   people: [{ name: "Mo", animal: "bear", colour: "#8db85e", points: 260, place: 1 }, { name: "Sam", animal: "fox", colour: "#5089c9", points: 212, place: 2, you: true }],
   ...more,

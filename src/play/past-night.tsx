@@ -39,7 +39,7 @@ export function PastWon({ n }: { n: Night }) {
   return (
     <Cast n={n}>
       {(rows, me) => (
-        <Podium rows={rows} me={me} colour={n.people[0].colour} what={n.mode === "live" ? "the night" : "this one"} left={!isOver(n)} game={{ how: HOW[n.end], teams: [n.teams[0][0], n.teams[1][0]], score: n.score }} played={n.of > 0} room />
+        <Podium rows={rows} me={me} colour={n.people[0].colour} what={n.mode === "live" ? "the night" : "this one"} left={!isOver(n)} game={{ how: HOW[n.end], teams: [n.teams[0][0], n.teams[1][0]], score: n.score }} played={n.played} room />
       )}
     </Cast>
   );

@@ -52,7 +52,7 @@ export async function partyGames(user: SessionUser, league: string, event: strin
       try {
         const only = new Set([r.league_id]);
         const teams = (r.teams ?? []).flatMap((t) => (typeof t?.id === "string" && typeof t.name === "string" ? [{ id: t.id, name: t.name }] : []));
-        const base = { id: r.league_id, couch: r.couch, name: r.name, href: paths.gameOn(r.season_id, r.league_id, event) };
+        const base = { id: r.league_id, couch: r.couch, name: plainName(r.name), href: paths.gameOn(r.season_id, r.league_id, event) };
         const read = async (moment?: { at: number; event: string }) => {
           const [h] = (await gamesHere(user, r.season_id, null, null, only, moment ? { moment } : {})).here;
           return h ? { at: h.at, view: await viewWithCalls(user, r.season_id, h) } : null;
@@ -87,6 +87,9 @@ export async function partyGames(user: SessionUser, league: string, event: strin
   const says = (g: PartyGame) => (g.place ? 2 : 0) + (g.people.length ? 1 : 0);
   return out.filter((g) => g !== null).sort((a, b) => says(b) - says(a));
 }
+
+/** "A draft · Cardinals at 49ers, Week 12" is a draft: which game it's on is the page it's said on. */
+const plainName = (name: string) => name.replace(/ · [^·]+ at [^·]+$/, "");
 
 /** Where you are in it, with how much, and the table; nothing before anybody has anything. */
 function standing(v: GameView | null): Pick<PartyGame, "place" | "points" | "table"> {

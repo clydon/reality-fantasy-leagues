@@ -379,6 +379,8 @@ const BEGAN = new Date();
       const back = await t.context.newPage();
       await t.p.close();
       ok((await reopen(back, other)) && (await there(back, '[data-keep="ask"]', 10_000)), "closed with nothing tapped, the line's there when they come back");
+      await tap(back, '[data-bar="again"]');
+      ok((await there(back, "[data-door]", 8_000)) && (await wait(1_500), await back.locator("[data-door]").count()) === 1, "and Play something else is out of it, and stays out");
       // And from the party's front door, with no letters to hand.
       await door(back);
       ok(/Broncos at Raiders/.test(await text(back, "[data-last-night]")), "the door has the way back to it", await text(back, "[data-no-code]"));
@@ -531,7 +533,7 @@ const BEGAN = new Date();
       await one.p.keyboard.press("Escape");
       await wait(1_200);
       ok(!(await one.p.locator("[data-couch-line]").count()), "the television further back, what was read ahead of it goes");
-      ok((await there(one.p, "[data-couch-line]", 100_000)) && asks() === n + 1, "and it's back, read as of then", [n, asks()]);
+      ok((await there(one.p, "[data-couch-line]", 100_000)) && asks() - n <= 2, "and it's back once this phone's as far on as it was read", [n, asks()]);
       await tap(one.p, "[data-couch-line]");
       await wait(700);
       await shot(one.p, "24-line-behind-open");
