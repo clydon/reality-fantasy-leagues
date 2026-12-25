@@ -142,17 +142,19 @@ if (arg("propped")) {
     if (!p) throw new Error(`no door called ${name}: ${Object.keys(PROPS).join(", ")}`);
     const root = path.join(HERE, ".ui-atlas", "propped", name);
     fs.rmSync(root, { recursive: true, force: true });
-    for (const d of ["src", "db"]) fs.cpSync(path.join(HERE, d), path.join(root, d), { recursive: true });
+    // (Its rulebook samples are the tests' own.)
+    for (const d of ["src", "db", "tests/fixtures"]) fs.cpSync(path.join(HERE, d), path.join(root, d), { recursive: true });
     const file = path.join(root, p.file);
     const src = fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n");
     if (src.split(p.from).length !== 2) throw new Error(`${name}: what holds this door isn't in ${p.file} once any more`);
     fs.writeFileSync(file, src.replace(p.from, () => p.to));
     const t0 = Date.now();
     const r = spawnSync(process.execPath, [__filename, `--only=${p.only}`, `--port=${arg("port", "3172")}`], { cwd: HERE, encoding: "utf8", env: { ...process.env, IN_PROCESS_ROOT: root }, maxBuffer: 1 << 26 });
-    const fails = r.stdout.split("\n").filter((l) => l.startsWith("FAIL"));
+    // (One that stopped half way said nothing of the door.)
+    const fails = r.stdout.split("\n").filter((l) => l.startsWith("FAIL") && !l.startsWith("FAIL  it stopped"));
     const seen = r.status !== 0 && fails.some((l) => p.says.test(l));
     if (!seen) bad++;
-    console.log(`${seen ? "PASS" : "FAIL"}  propped open: ${p.what} (${Math.round((Date.now() - t0) / 1000)} s)\n        ${seen ? fails.find((l) => p.says.test(l)).slice(0, 220) : `the check said nothing of it: ${(fails[0] ?? (r.stderr || r.stdout).trim().split("\n").slice(-3).join(" / ")).slice(0, 400)}`}`);
+    console.log(`${seen ? "PASS" : "FAIL"}  propped open: ${p.what} (${Math.round((Date.now() - t0) / 1000)} s)\n        ${seen ? fails.find((l) => p.says.test(l)).slice(0, 220) : `the check said nothing of it: ${(fails[0] ?? r.stdout.split("\n").find((l) => l.startsWith("FAIL")) ?? (r.stderr || r.stdout).trim().split("\n").slice(-3).join(" / ")).slice(0, 400)}`}`);
     fs.rmSync(root, { recursive: true, force: true });
   }
   console.log(bad ? `\n${bad} of ${want.length} doors could be left open and nothing would say so` : `\nevery one of ${want.length} noticed`);

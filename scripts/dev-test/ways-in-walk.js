@@ -178,6 +178,8 @@ const STEPS = {
     await p.page.waitForSelector("[data-toast=done]");
     await p.shot("just-this-game-done");
     ok(!(await onCouch(F, "kit")), "he's off the couch");
+    // (It takes no tap for the half second after it rises.)
+    await p.page.waitForTimeout(700);
     await p.button("Undo");
     await p.page.waitForFunction(() => /back on the couch/.test(document.querySelector("[data-toast]")?.textContent ?? ""));
     ok(await onCouch(F, "kit"), "Undo: he's back on it");
@@ -227,6 +229,7 @@ const STEPS = {
       ok((await p.page.locator("[data-slate-pick][aria-pressed=true]").count()) >= 2, "a tap is a pick");
     }
     // Its menu: he can leave, and it isn't his to send on.
+    await p.go(`/show/${F.week.season}/game/${F.week.id}`);
     await p.tap("[data-game-menu-open]");
     await p.page.waitForSelector("[data-game-menu]");
     await p.shot("his-weeks-menu");

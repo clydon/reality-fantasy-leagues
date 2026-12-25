@@ -94,6 +94,7 @@ export function BigDaySection({ league, big, couchId, round }: { league: string;
                 chance={fav === "even" ? chanceFromLine(league, "even", 0) : fav ? chanceFromLine(league, fav.side === g.sides[0].id ? "away" : "home", Number(fav.by)) : null}
                 onPick={(side) => void tap(g, side)}
                 onOpen={() => nav.push(paths.matchup(league, g.id))}
+                nobody={!couchId}
               />
             </div>
           );
