@@ -75,7 +75,7 @@ function OneLeague({ league, lnow, couch, alone, lead }: { league: string; lnow:
         said &&
         day && (
           <>
-            <BigDaySection league={league} big={{ name: said, day, games: next.games }} couchId={couch?.id ?? null} round={!t?.cols.length ? null : t.unit === "week" ? (weekAt(lnow.weeks, day)?.from ?? lnow.from) : day} />
+            <BigDaySection league={league} big={{ name: said, day, games: next.games }} couchId={couch?.id ?? null} round={!t ? undefined : !t.cols.length ? null : t.unit === "week" ? (weekAt(lnow.weeks, day)?.from ?? lnow.from ?? undefined) : day} />
             {next.all > next.games.length && (
               <NavLink href={paths.league(league)} data-games-every className="nd-press flex min-h-11 items-center gap-1 text-body-small font-semibold">
                 All {next.all} games

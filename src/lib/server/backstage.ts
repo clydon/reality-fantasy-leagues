@@ -774,10 +774,11 @@ export async function applyChosen(scope: BackstageScope, n: number, items: Chose
 
 /** A waiver window that's due in one game (backstageRead's runner jobs): an open one closing within a day with people still to pick,
  *  or, where windows open by hand, teams short of someone who left. Read through what the runner has seen (no spoilers: a loss in an
- *  episode they haven't watched isn't counted, and a window for one isn't shown). */
-function waiverJob(s: LeagueState, seen: number | null): { id: "waivers"; episode: number; waivers: NonNullable<Need["waivers"]> } | null {
+ *  episode they haven't watched isn't counted, and a window for one isn't shown). None once the game's over, however far behind they are:
+ *  a replacement now would never play, and somebody four episodes behind was asked for one in yellow (the user, 2026-12-24). */
+export function waiverJob(s: LeagueState, seen: number | null): { id: "waivers"; episode: number; waivers: NonNullable<Need["waivers"]> } | null {
   const W = StateLogic.WaiverLogic;
-  if (!W.supported(s)) return null;
+  if (!W.supported(s) || StateLogic.gameOver(s)) return null;
   const view = StateLogic.GhostLogic.viewFor(s, null, seen);
   const cur = W.current(view);
   const people = W.rotation(view).filter((id: string) => !view.players.find((p) => p.id === id)?.automated);
