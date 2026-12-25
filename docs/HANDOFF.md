@@ -20,6 +20,9 @@ puts its build notes in its plan, not here.
 ## Live (production = origin/master: the clock's episode write-ups fixed, pushed 2026-12-06 night)
 
 Newest first. The plan or archive section named holds the detail.
+- **One Home: built, not released** (2026-12-25, branch `old-home-out`, from release-521's ad7aca936; [PLAN-hub.md](PLAN-hub.md), "One Home"). No migration. The older Home, its switch in Settings, the TV guide's page and
+  the hub's lab are out; somebody with nothing on Home yet has a page of its own (`channels/first-page.tsx`). To reuse: `home-ways.js` (Home as a hand uses it, for any check), `check-first-page.js`
+  (eighteen kinds of person, on a built release too). Later: the two columns nobody reads (BACKLOG 985).
 - **Somebody who leaves and comes back: built, not released** (2026-12-24, branch `returns`, over looks-live; [PLAN-returns.md](PLAN-returns.md), "As built"). No migration. The user said yes to its
   five answers (December 24, 5:38 PM); to go live December 25. To reuse: `check-returns.js`, `check-exit-turns.js` (nobody accepted as out twice), `returns-look.js`, and golden's `--after=<ref>` and `--views`.
 - **Told from Episode N: built, not released** (2026-12-24, branch `told-from`, from release-520's 13131c636; BACKLOG 935). No migration. What a show springs partway through (a way back in nobody knew of) is told

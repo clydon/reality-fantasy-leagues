@@ -17,7 +17,7 @@ Anything else is somewhere a person would look for it, and More is gone:
 
 | Was here | Now |
 |---|---|
-| TV guide | **it's this:** the week, and each day's whole list. Its page, four filters, day cells and "At your own pace" are the older Home's alone; its address opens Home at the week |
+| TV guide | **it's this:** the week, and each day's whole list. Its page, four filters, day cells and "At your own pace" went with the older Home (2026-12-25); its address opens Home at the week |
 | Add a show | the row's last card, its plus always in sight at the edge till then (one search), and Add on every card and row that isn't mine |
 | Your shows | behind my picture, and each show's ⋯ |
 | Who joins in (it was Couch points), the trophy shelf | the couch's name |

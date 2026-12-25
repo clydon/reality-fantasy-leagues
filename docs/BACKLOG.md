@@ -305,7 +305,7 @@ And at the second join (2026-12-23: part 21, the live test, release 4.1):
   tells nobody: they never asked. It shows only while one's going. [S · words]
 - **The Inbox has no tag of its own for one it couldn't find:** it wears "Research", the tag a missing run wears (src/new/desk). [S]
 - **Home says nothing while a show gets ready:** the poster's no-signal card and its Getting ready tag (getting-ready.tsx NoSignal) went with
-  the posters; its band (hub/bands.tsx) has neither. The show's own page still says it. [S · with the hub's redesign]
+  the posters, and Channels' poster has neither. The show's own page still says it. [S · with the hub's redesign]
 - **A write-up isn't in the clock's `next` until its episode has ended** (episode-recaps.ts recapPlans plans only what's aired), so when nothing
   else calls it comes with the next check-in, up to six hours on, where it's meant to come two hours after. [S]
 
@@ -812,7 +812,6 @@ grid-8) has the reveal's slide, the watch along and the game page.
 - **Part 7 (1) done (session 56): Home's hero names the week under way** (decisions.md "Lane 7, part 7 (1)"; schedule.ts onNow; a
   sport's week with a game in progress is on now, never the week after; tests/on-now.test.js). Left from it, for the sports lane at
   the merge:
-  - Under the live hero, On TV says "Nothing of yours on this week" while your week is on.
   - Home's plate row for a sport held by the spoiler shield: "Season league · Starts Ep 1" three weeks in (the hub's standing reads a
     held season as before the start, and lifeWords says "Ep" on a sport).
   - The repro's scripts (sports-cats-live.js, sports-cats-world.js `--games=season`) come with the sports merge.
@@ -1203,8 +1202,6 @@ look-before-anything walks (night-tonight, night-games-tab, night-chat) fail as 
 - **693. The old checks that walk first run by its old four steps:** check-new-way-in.js, check-new-shell.js, check-new-watching.js,
   check-new-tour.js, story-early-access.js. What they covered that `first-evening-walk.js` doesn't: an email sign-up verified by its link, first run's
   search for a show that isn't there, the desk's Who gets in. Move those three in, and let the rest go. [S to M]
-- **694. `GetGoing` in hub/sections.tsx has no caller** (three numbered steps on a new couch; next-thing.tsx took its place). Left in while release 5
-  is being joined, which changes that file. [XS]
 
 ### The small print's leftovers (2026-12-23, branch `small-print`; src/lib/small-print.json, src/new/welcome/about.tsx)
 
@@ -1346,9 +1343,6 @@ deleted. [M · checks]
 
 **30. check-sheet-back.js hangs about one run in four.** The guide case's `page.close()` sometimes never returns. Race each
 close against a short timeout (or leave pages to `browser.close()`). Done when ten runs in a row finish. [S · checks]
-
-**98. check-sheet-back.js's TV guide case is stale.** It opens the guide the way it worked before step 7's hub and times out
-on `[data-guide-sheet]`. Open it the current way (src/new/hub/guide.tsx). Done when all 14 cases pass. [S · checks]
 
 **99. check-new-draft.js is stale since step 6.** It waits for the removed `[data-ticker]` and assumes a tile tap picks; a tap
 now opens the castaway's sheet. Point it at the turn line and pick through the sheet's foot. Done when the whole check passes,
@@ -1630,9 +1624,6 @@ drawn while it waits can recolour. Nothing moves or goes, but it's a change betw
 own colour until the games are in, or give the colours from Home's read. [S · UI]
 
 
-**523. The hub's show band draws the next airing as a dashed tick** (hub/bands.tsx 168), the mark Tonight's timeline gave up on
-2026-12-18 for an outlined chip with its day (dashed now means "yours, still to do"). Give the band the same chip. The app's other dashed uses stay exactly as they are (the user, 2026-12-18: "leave the other dashes alone"). [S · UI]
-
 **527. The game page's own-pace Reveal says "this game only", but your linked games on the same episode move with it** (the code review's
 fixes, 2026-12-18): its note ("Results for this game, at your own pace." / leagueReveal's "this game only", show/game-page.tsx) predates
 linking; reveal.ts markRevealed moves every linked game you're in step in (late-join.ts revealAcrossGroup), which the ask now counts ("Its
@@ -1742,8 +1733,7 @@ A visible change everywhere, so show the user a before/after at 390 first, then 
   inside 24 hours with `--plate-line` (waivers.tsx:637, DESIGN.md:373).
 - The stat board's "Nobody" chip under "Who has them in" reads as "nobody has them" (cast-sheet.tsx:1061): rename it (for
   example "Just the show"). Check Outlast's open row for a repeated "On riley's team".
-- Your shows' poster says "Fri" for an episode weeks away (sections.tsx:471): past six days, show the date.
-- No text under 11 px in src/new (21 `text-[10px]`, among them Home's game chips at sections.tsx:786 and :793). Ties read "T1"
+- No text under 11 px in src/new (21 `text-[10px]`). Ties read "T1"
   on Stats as elsewhere. ShowArt's fallback fits the Episodes tile. Toasts sit clear of first run's Back.
 
 ### The Designs-needed words batch
@@ -1786,8 +1776,8 @@ everyone starts with the points of those already out. Done when each DN entry is
 - **760** Ask them ("What do you watch?", once ever, on each friend's own Home) is built and switched off (the desk's Settings). It waits for the user's yes.
 - **761** Talked about last night has only met the stand-in Reddit. The morning after it's released, read app_settings `tv_talk`: are they the shows people
   here would know, and are the counts right? If it's mostly anime, the ask goes to the shows on last night's list instead.
-- **762** The older Home keeps the TV guide's page (hub/guide.tsx, streaming.tsx, the four filters) until that Home goes; then they go with it, and
-  `usePushedPage("guide")`, `check-new-guide.js`, `check-new-listings.js`'s guide parts and `check-new-streaming.js`.
+- **985** What a page left open since the older Home may still ask for goes a release after it did (`old-home-out`, 2026-12-25): the columns `user_settings.hub` and `user_settings.champ_closed` (a migration,
+  after a backup), `CouchHub.feed` (sent empty), `OwnSwitches.seasons` (`lib/sports/hide.ts`), `PUT /api/me/profile`'s quiet yes to `hub`, and what's hidden from the guide's `hidden: true`. [XS]
 - **763** Getting it ready as the show's own page (the audit's 7, its last line): a show added opens at once and each part says so until it's in, where
   today a sheet steps through it. Not begun.
 - **764** Wrestling is listed as a sport on TVmaze, so WWE and AEW are on neither a day's list nor a league's line. Searching finds them.
@@ -3443,7 +3433,7 @@ Three runs at once on the real game: a party of five and four strangers against 
 - **954** A break where nothing's near even still asks nothing: three that night, where only "How does the Eagles' next drive end?" was left, which is offered under Make a game and never asked by itself. It has four answers, and the party's row takes two (`midgame/parts.tsx` Pair). [S · look, then calls]
 - **955** The app closes itself (the user, 2026-12-24: "PWA have a stubborn habit of managing itself and closing on its own, is there anyway to solve this?"). A web app can't ask a phone to keep it, so closing shouldn't matter. **Built 12-25** on `closed-app`, in three parts (`src/lib/resume-page.ts`, `src/new/last-page.tsx`, `src/new/in-hand.ts`, `src/new/sports/kept-game.ts`): (1) from its icon the app opens on the game or the episode you were watching for as long as it's likely on for you, on your own clock too, where any other page has 20 minutes; its x and the phone's back go Home, nobody's taken back to what they closed, and a push that's tapped wins. (2) What was in your hands is there: half a line typed, Score it's words, the look or the sheet that was open, how far back you'd read; and how far down any page the icon goes back to. (3) A game's drawn from the last answer the phone had of it before anything's asked for, at your own moment of it, never past it. Checks: `tests/resume-page.test.js`, `scripts/dev-test/check-watch-reopened.js`. Left: a real phone's try; whatever a phone does of its own accord (956).
 - **956** After 955, if it isn't enough: a small Android app, this same site in a shell that may stay open during a game by its "Watching" notification. Android alone: iPhones only take one from the App Store. Not started. [L · the user's yes first]
-- **957** The first Home after a quiet hour is slow: 10:47 PM on 2026-12-24, a phone, 2.3 s to the first of it and 5.7 s to the last (`/api/screen`). The log: `mine` games=1097 ms, `home` games=1267, `hub` games=1320, all at once, so the couch's games are read three times over for one page, on a processor three times slower than ours; signing in is 414 to 453 ms of it. Read them once a request. The standard is well under 2 s. [S]
+- **957** The first Home after a quiet hour is slow: 10:47 PM on 2026-12-24, a phone, 2.3 s to the first of it and 5.7 s to the last (`/api/screen`). The log: `mine` games=1097 ms, `home` games=1267, `hub` games=1320, all at once, so the couch's games are read three times over for one page, on a processor three times slower than ours; signing in is 414 to 453 ms of it. Read them once a request. The standard is well under 2 s. [S] (2026-12-25, `old-home-out`: the couch's read no longer puts the older Home's list of news together. The couch's games are still read by all three: each is an ask of its own, and one ask already reads them once.)
 - **958** A real redesign of replacing somebody who's out and of a game's settings (the user, 2026-12-24, 10:55 PM: "confusing, possibly overcomplicated... easily understood by Grandma but data lover has the levers they might want"). Branch `levers`; pictures first. [L · design round]
 - **959** A week's pick tapped with no signal isn't kept: it says it didn't go through and it's gone (seen on 5.20, 2026-12-24). It belongs with lost signal (725, picks outside a watch along) and isn't a mend: put through the queue
   (`src/new/outbox.ts`; the route takes the same pick twice without harm), two things are new. The route answers yes with some picks refused (`refused`), which the queue would take for in, with nobody there to say it to; and one tapped before
@@ -3535,7 +3525,7 @@ The engine plays each and nobody could press its next move, so no new game is of
 **547. "You" in white on every show screen, never the action yellow** (the redesign lane, 2026-12-19, session 5: Prime Time's check,
 docs/design-round/prime-time-critique.md finding 1). Prime Time's "yours" is the white rule and ring; yellow is the one action. The
 game page's standings and person tiles are done; about 150 `chyron-line` uses remain on show screens, some meaning you (show/board.tsx,
-league-moments.tsx's ladder, game-page-parts.tsx, hub/sections.tsx, the standings grid's "You"), some meaning due (keep those). Screen
+league-moments.tsx's ladder, game-page-parts.tsx, the standings grid's "You"), some meaning due (keep those). Screen
 by screen with each show piece of the redesign map. [M · redesign]
 
 **548. A show's own colour wherever it shows** (the redesign lane, 2026-12-19, session 5: docs/design-round/prime-time-inventory.md).
@@ -4029,8 +4019,7 @@ takes it:
 2. **A game in stages on the watch along** reads its overall through the stages' walk at your mark, so tonight's live points in its
    current stage don't move its chip until results (live-games.ts). The current stage's live table added to the overall would. [L3
    follow-up or the watch along's owner]
-3. **The detector on Home** (lane 3 part 5's run): the On TV reel with two cards runs its second 6 px past the panel's clip into the
-   fade (reads as more to scroll); Your shows' episode tick "13" white at 55% over art (3.6:1). [L1, the glance views / Home]
+3. (The detector on Home: both parts of it went with the older Home, 2026-12-25.)
 4. **A market still in points in two places:** its Castaways tab and Your season ("+1 Ep 5"); the lineup rows say dollars now. [L3
    follow-up]
 5. **kindOf's "a cut every 2 episodes"** says "episodes" whatever the show calls them (kindOf has no words). [the named-styles step or
@@ -4316,7 +4305,7 @@ matchup row) instead of the season's art; (6) a brand-new couch's "Start a game"
 then); (7) On the couch's same-kind lines joined, never your own; (8) Tonight's due strip naming the game ("Couch Cup: replace Carter",
 moves.ts) and one grammar for a move's words ("Replace Carter" against "Make your episode 6 pick"); (9) the first views over PFD's word
 budgets (Alex 78 of 65, Casey 64 of 55): the repeats left are the couch's name and the strip's abbreviations beside their logos; (10) the
-strip's fields at rest under On TV (R2); (11) the Faces count tile at six players ("+2 · 6 playing"); (12) "Zt Scf's whole schedule"
+strip's fields at rest under On TV (R2: gone with the older Home); (11) the Faces count tile at six players ("+2 · 6 playing"); (12) "Zt Scf's whole schedule"
 re-cases a name; (13) check-new-episode-games.js's two "Commercial break" steps (This week only's cards) need moving to the show's tabs;
 walkthrough.js's All games steps ([data-playing]) to the sheet's [data-your-game]; (14) the strip's tomorrow rule has a unit test but no
 frame (the world's "tomorrow" game drifts with the run's date).
@@ -4384,23 +4373,17 @@ as it opened, so backing out left a follow the couch was told about ("started wa
 `follow: false`; starting the game follows it); follows already made that way stay until unfollowed. Ask before removing any in
 production. [S · data · ask first]
 
-**253. The scores strip's leftovers (A1, PLAN-sports-couch.md; the sports-couch lane, 2026-11-22).** (a) Games you play
-(`/api/sports/mine`) are your sports seasons' linked games from two days back to two weeks on: a slate Pick'em's later games show
-as each becomes the season's next. (b) **Decided** (the user, 2026-11-22, approving A1 as built): records stay in the score
-slot, possession stays the small triangle, and the line stays "LAC by 3" (the check had suggested otherwise). (c) The
-guide's Sports has words over words (an avatar's letter over "Cowboys, 2026 season"), already on master. (d) Up next still names
-a sports game you play while the strip shows it too (by design for now: Up next is your next move). (e) A1b: baseball's inning,
-outs and bases, hockey's power play, soccer's minute and red cards, each as its season starts. [S–M · sports]
+**253. A game that's on, said in its own sport's words (A1, PLAN-sports-couch.md; what's left since the scores strip went with the older Home, 2026-12-25).**
+(a) Games you play (`/api/sports/mine`) are your sports seasons' linked games from two days back to two weeks on: a slate Pick'em's later games show
+as each becomes the season's next. (b) A1b: baseball's inning, outs and bases, hockey's power play, soccer's minute and red cards, each as its season
+starts. [S–M · sports]
 
-**254. The league card's and the league follow's leftovers (A2 and A3, PLAN-sports-couch.md; the sports-couch lane, 2026-11-22).** (a) A sports Pick'em is
-named "Predictions · Game 1" (the engine's spec family and its span: describe.js), on the league card, the Games tab and the
-feed alike; "Pick'em" (and the game it's on) would read better: name it in its own step, every surface at once. (b) A soccer
-league's card shows its season ("2026-27"), not a round: a round needs every fixture (league-now.ts). (c) **Done in A3:** a
-league followed for itself has its card (league_follows). (d) The league sheet
+**254. The league follow's leftovers (A2 and A3; the league card itself went with the older Home, 2026-12-25; PLAN-sports-couch.md; the sports-couch lane, 2026-11-22).** (a) A sports Pick'em is
+named "Predictions · Game 1" (the engine's spec family and its span: describe.js), on the Games tab; "Pick'em" (and the game it's on) would read better: name it in its own step, every surface at once. (b) A soccer
+league's line shows its season ("2026-27"), not a round: a round needs every fixture (league-now.ts). (c) **Done in A3:** a
+league followed for itself is on Home (league_follows). (d) The league sheet
 an off-season card opens says only "No games this week": B1's page. (e) **Decided** (the user, 2026-11-22, approving A2 as
-built): the week stays quiet caps, not the caption tag the critique suggested. (f) Noticed: story-hub-sports.js's "solo" world was never the solo hub (the home read puts a game's
-player back on the couch); A1's story frame was the couch hub. Fixed in the script (solo-fixture.js's zt_so_alex); A1's approved
-design is unchanged. (g) Noticed in A3: in check-sports-couch.js's browser, once the run reaches the guide step, the hub's sports
+built): the week stays quiet caps, not the caption tag the critique suggested. (g) Noticed in A3: in check-sports-couch.js's browser, once the run reaches the guide step, the hub's sports
 reads (`/api/sports/week`, `/api/sports/league/now`, `/api/listings/week`) stay open past 30 s, on A2's code too, though each
 answers in under 200 ms when asked alone against the same stand-in; the check now waits for the guide's button instead of a quiet
 network. Find what holds them (the dev server's ESPN fetches for the check's stand-in, most likely). (h) Your team (A3) changes
@@ -4447,8 +4430,7 @@ is a meeting, not round 2's series: three meetings, three rivalry games; a serie
 no push and no feed line (the spec's rule); watch a real Sunday, then decide whether the couch's feed says "Andrew called Giants". (b) A
 fan who takes their call back before anyone backs it stays in its game with nothing answered, so it shows as a due move until kickoff (a
 rivalry spectator who clears a side, the same); leave the game on a take-back. (c) The team page's follow line and the fan card both
-say whose team it is; fold them in B2's head when it's next touched. (d) The hub's league card and scores strip don't show a call (round
-3's settled card); later. (e) A daily sport's call is a game, as C1's rivalry; a series frame waits for daily sports' own pass. (f) The
+say whose team it is; fold them in B2's head when it's next touched. (d) Home doesn't show a call; later. (e) A daily sport's call is a game, as C1's rivalry; a series frame waits for daily sports' own pass. (f) The
 watching read polls every two minutes while This week, a team's page or a game's sheet is open; if Neon's compute hours tighten, poll
 only while a couch team's game is on. [S–M · sports]
 
@@ -4566,8 +4548,7 @@ meeting, held for anyone hiding scores. Left:
 - ~~The couch's picks~~: decided 2026-12-06 (the user: "we should see the picks of the game once it starts rather than after the
   week's last game. It adds a layer of 'I'll watch this game because me and X's picks are different'"). Each game's picks show at
   its kickoff (answers.ts: people cut to the started games), on the picks ("Started · you vs Riley", a picks line of nameplates), This
-  week's card (each side's pickers beside its score) and the game's sheet. How it plays says so. Not yet reviewed for it: the hub's
-  scores strip, the live view (watch along) and a push at kickoff ("You and Riley split on Eagles at Jets").
+  week's card (each side's pickers beside its score) and the game's sheet. How it plays says so. Not yet reviewed for it: the live view (watch along) and a push at kickoff ("You and Riley split on Eagles at Jets").
 - **On real data:** ESPN's injury statuses beyond Out, Doubtful, Questionable and IR (the NBA's day-to-day shows as ESPN words it),
   long names at 390 (a long short name steps down a size), and a week of 14 to 16 games (the busy test). Production's first read
   (2026-12-06, Dolphins at Broncos): 17 Dolphins listed, most on season-long IR, which ranks with Out, so the three shown are IR
