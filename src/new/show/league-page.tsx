@@ -212,8 +212,9 @@ export function LeaguePage(p: LeagueProps) {
   return (
     <div data-league-page={wg.leagueId} data-league-tab={on}>
       <LeagueHeader {...p} gl={gl} final={final} drafting={drafting} oneEp={oneEp} lifeCard={lifeCard} />
-      {/* (While a draft is on the page is the draft's: nothing plays till everyone has a team, an auction's as a turn-based one's.) */}
-      {behind && !drafting && <BehindAlert {...p} gl={gl} />}
+      {/* (Before a draft at your own pace nothing plays, so the page is the draft's, an auction's as a turn-based one's. At live pace the draft may wait on what
+          you've to watch, a later stage's above all, and this is the way.) */}
+      {behind && !(drafting && wg.pace?.draft) && <BehindAlert {...p} gl={gl} />}
       {/* Before the start (part 6: the card folded into the plate, type-intent.md): when it starts and who's in, a door to Who's in. */}
       {lifeCard === "before" && <BeforeLine show={show} wg={wg} onWho={() => setTab("standings")} />}
       {!p.watcher && !final && <Arrivals leagueId={p.g.leagueId} seats={p.g.table.flatMap((r) => (r.userId && !r.bot ? [{ userId: r.userId, name: r.name }] : []))} me={me?.id ?? null} />}
