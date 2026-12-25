@@ -23,7 +23,7 @@ export function useListedGames(games: { id: string; league: string | null; start
   const days = (games ?? []).map((g) => (g.startsAt ? eastDay(g.startsAt) : null)).filter((d): d is string => !!d).sort();
   const from = days[0] ?? null;
   const to = days.at(-1) ?? null;
-  const week = useSportsWeek(from, league ? [league] : [], !!league && !!from, { only: true, to }).data;
+  const week = useSportsWeek(from, league ? [league] : [], !!league && !!from, { only: true, to, follow: true }).data;
   return useMemo(() => new Map((week?.days ?? []).flatMap((d) => d.games).map((g) => [g.id, g] as const)), [week]);
 }
 
