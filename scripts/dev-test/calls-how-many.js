@@ -1,6 +1,6 @@
 // Dev-only: how many calls the app would have asked by itself (src/lib/sports/call-prompt.ts) in every game of the 2025 season, how long people
-// waited between two, and at how many half-times there was one. For whoever changes when or what it asks: run it before and after. Seconds for
-// the whole season; no server, no database, nothing written.
+// waited between two, at how many half-times there was one, and how many were asked again while the first was still open. For whoever changes when
+// or what it asks: run it before and after. Seconds for the whole season; no server, no database, nothing written.
 //
 //   node scripts/dev-test/calls-how-many.js [--app=<another folder of the app>] [--every=12: only one game in that many]
 //
@@ -16,7 +16,8 @@ const TAPES = arg("tapes", path.join(os.homedir(), "rfl-tapes", "sports"));
 const jiti = require("jiti")(path.join(ROOT, "scripts", "dev-test", "x.js"), { alias: { "@": path.join(ROOT, "src"), "@db": path.join(ROOT, "db") } });
 const app = (f) => jiti(path.join(ROOT, "src", "lib", "sports", f));
 const { sportOf } = app("index.ts");
-const { promptsOf } = app("call-prompt.ts");
+const { promptsOf, askKey } = app("call-prompt.ts");
+const { standingOf } = app("call-view.ts");
 const { playersOf } = app("projections.ts");
 const { readInjuries } = app("live-status.ts");
 const json = (f) => JSON.parse(fs.readFileSync(f, "utf8"));
@@ -24,7 +25,7 @@ const sport = sportOf("football/nfl");
 const lines = json(path.join(TAPES, "lines-2025.json"));
 
 const [counts, firsts, waits, kinds, weeks] = [[], [], [], {}, {}];
-let [halves, asked, n] = [0, 0, 0];
+let [halves, asked, n, again] = [0, 0, 0, 0];
 for (const e of json(path.join(TAPES, "football-nfl-2025.json")).events) {
   const f = path.join(TAPES, "football-nfl-2025", "summaries", `${e.id}.json.gz`);
   if (e.stage !== "regular" || !fs.existsSync(f) || n++ % EVERY) continue;
@@ -53,6 +54,8 @@ for (const e of json(path.join(TAPES, "football-nfl-2025.json")).events) {
   out.forEach((x, i) => {
     kinds[x.kind] = (kinds[x.kind] ?? 0) + 1;
     if (i) waits.push((x.at - out[i - 1].at) / 60_000);
+    const then = plays.slice(0, plays.findIndex((p) => p.id === x.id) + 1);
+    again += Number(out.slice(0, i).some((y) => askKey(y.text) === askKey(x.text) && standingOf(y.make, then, false).answer == null));
   });
   const half = plays.find((p) => p.kind === "end-of-half" && p.period === 2);
   if (half) halves++, (asked += Number(out.some((x) => x.id === half.id)));
@@ -64,3 +67,4 @@ console.log(`${counts.length} games: ${mean(counts)} a game (${spread(counts)})`
 console.log(`  the 1st half: ${mean(firsts)} (${spread(firsts)}), and one at ${asked} of ${halves} half-times`);
 console.log(`  minutes between two: middle ${at(waits, 0.5).toFixed(0)}, one in ten over ${at(waits, 0.9).toFixed(0)}, longest ${at(waits, 1).toFixed(0)}`);
 console.log(`  by kind: ${Object.entries(kinds).sort((a, b) => b[1] - a[1]).map(([k, x]) => `${k} ${x}`).join(", ")}`);
+console.log(`  asked again, at the same number or another, while the first was still open: ${again}`);

@@ -1198,7 +1198,7 @@ body:has([data-taps-through]) [data-toast] {
 
 /* A page opened from what this phone kept, while the server's answer is on its way (kept-reads.tsx Updating): a line of light along the
    very top. White taken against what's under it (difference), so it reads on a show's dark art and on a bright photo alike.
-   Reduced motion: the line stands still. */
+   Reduced motion: the line stands still. It moves only while there's something to say: it's on every page, all evening. */
 @keyframes nd-updating {
   from { transform: translateX(-100%); }
   to { transform: translateX(250%); }
@@ -1212,10 +1212,12 @@ body:has([data-taps-through]) [data-toast] {
   inset: 0;
   width: 40%;
   background: linear-gradient(90deg, transparent, #fff, transparent);
+}
+.nd-updating[data-updating]::after {
   animation: nd-updating 1.3s ease-in-out infinite;
 }
 @media (prefers-reduced-motion: reduce) {
-  .nd-updating::after {
+  .nd-updating[data-updating]::after {
     width: 100%;
     opacity: 0.35;
     animation: none;
