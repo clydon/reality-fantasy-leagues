@@ -93,7 +93,9 @@ function useSpare(line: RefObject<HTMLElement | null>, on: string): number {
 function fitting(here: InIt[], named: InIt | undefined, spare: number): Set<InIt> {
   const fit = new Set<InIt>();
   const take = (h: InIt | undefined, wide: number) => {
-    if (h && wide <= spare) (spare -= wide), fit.add(h);
+    if (!h || wide > spare) return;
+    spare -= wide;
+    fit.add(h);
   };
   take(named, FIRST);
   for (const n of [0, 1])
