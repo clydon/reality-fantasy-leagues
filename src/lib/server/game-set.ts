@@ -4,7 +4,7 @@ import { MAX_BENCH, MAX_STARTERS, MAX_TEAM } from "@/lib/game/game-spec/index.js
 import type { Question } from "@/lib/game/game-spec/index.js";
 import type { LockState, OutWay } from "@/lib/game/game-taps";
 import { questionChoices } from "@/lib/game/question-choices";
-import type { LeagueState, WaiverFeel } from "@/lib/game/types";
+import type { LeagueState } from "@/lib/game/types";
 import { contextOf, leagueBook } from "./answers";
 import { endedThrough } from "./calls";
 import type { EpisodeLockUndo, LockFlags } from "./change-log";
@@ -148,12 +148,10 @@ export function applyOut(s: LeagueState, way: OutWay, stage: string | null, phas
   for (const [k, v] of Object.entries(set)) refused(StateLogic.updateSettings(s, k, v));
   settleIn(s, phases, schedule);
 }
-/** A sport's waivers: how strict they are (Relaxed, Standard, Strict: the four settings each of those is), who's first, and how long before they close. */
+/** A sport's waivers: who's first, and how long before they close. */
 export function applyWaiver(s: LeagueState, control: string, v: unknown): void {
-  const W = StateLogic.WaiverLogic;
-  if (!W.supported(s)) throw new HttpError(409, "This game doesn’t use waivers");
-  if (control === "feel") refused(W.writeRecommendation(s, v as WaiverFeel), 409);
-  else refused(StateLogic.updateSettings(s, control === "order" ? "replenishOrderBy" : "waiverProcessHours", v));
+  if (!StateLogic.WaiverLogic.supported(s)) throw new HttpError(409, "This game doesn’t use waivers");
+  refused(StateLogic.updateSettings(s, control === "order" ? "replenishOrderBy" : "waiverProcessHours", v));
 }
 
 // ---------- its questions ----------

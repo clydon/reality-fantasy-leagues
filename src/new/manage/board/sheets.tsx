@@ -9,11 +9,13 @@ import type { PageFacts } from "@/lib/game/start-gallery/index.js";
 import { askOf, endOf, startOf, winOf, type BoardFacts, type BoardSeason, type Spec } from "@/lib/game/game-board";
 import { ASK_KINDS, inWords, RARER } from "@/lib/game/game-levers";
 import { heldTo, isOpen, outWay, type BoardRun, type BoardState, type Edge, type LockState, type Open, type OutWay, type Tap } from "@/lib/game/game-taps";
+import { whyOf } from "@/lib/game/game-why";
 import { Switch } from "../../settings/controls";
 import { AnswerArt, Line, OutArt, WinArt } from "./block";
 import { Frame, Label, Levers, Picks, Step, Toggle } from "./controls";
 import { Lever } from "./levers";
 import { Blank, Cast, Chips, Num, Person, someOf, Tick, useBoard, type Board } from "./kit";
+import { Said } from "./why";
 
 /** What every sheet reads: the game as it stands with what's been tapped on it, what of it can change, and where a tap goes. */
 export interface Part {
@@ -21,6 +23,8 @@ export interface Part {
   pg: PageFacts;
   open: Open;
   tap: (t: Tap) => void;
+  /** The sheet's question mark's been tapped: what each thing in it does. */
+  help?: boolean;
 }
 const cap = (w: string) => (w ? w[0].toUpperCase() + w.slice(1) : w);
 
@@ -209,9 +213,10 @@ export function Outs({ b, pg, open, tap, facts }: Part & { facts: BoardFacts }) 
 const lockWays = (lock: NonNullable<BoardRun["lock"]>, sport: boolean): [LockState, string][] =>
   !lock.aired ? [["auto", "Open"], ["locked", "Shut now"]] : sport ? [] : lock.late ? [["auto", "Till they watch"], ["open", "Open to all"], ["locked", "Shut"]] : [["auto", "Shut"], ["open", "Open to all"]];
 /** Each as they watch, or everybody as it airs; and the one that's on now, by hand. */
-export function Due({ b, open, tap, airs }: Part & { /** When it airs ("8 PM"). */ airs: string | null }) {
-  const { p, sport } = useBoard();
+export function Due({ b, open, tap, airs, help }: Part & { /** When it airs ("8 PM"). */ airs: string | null }) {
+  const { p, sport, words } = useBoard();
   const { pace, lock } = b.run;
+  const why = help && lock ? whyOf("byhand", lock.state, words) : null;
   const ways = lock ? lockWays(lock, sport) : [];
   return (
     <>
@@ -227,11 +232,12 @@ export function Due({ b, open, tap, airs }: Part & { /** When it airs ("8 PM"). 
           ]}
         />
       )}
-      {lock && isOpen(open, "lock") && ways.length > 1 && (
+      {lock && isOpen(open, "byhand") && ways.length > 1 && (
         <Levers className="mt-2">
           <Frame tall data="lock">
             <Label>{lock.says}</Label>
             <div className="mt-2.5"><Picks name={lock.says} on={lock.state} onPick={(v) => tap({ run: ["lock", v] })} options={ways.map(([v, says]) => ({ v, data: v, says }))} /></div>
+            {why && <Said className="pt-3">{why}</Said>}
           </Frame>
         </Levers>
       )}
@@ -308,7 +314,8 @@ export function Long({ b, pg, open, tap, se, facts }: Part & { se: BoardSeason; 
 // ---------- who's in ----------
 
 /** Who can come in, sides, and a start for whoever's new. */
-export function WhosIn({ b, pg, open, tap }: Part) {
+export function WhosIn({ b, pg, open, tap, help }: Part) {
+  const { words: w } = useBoard();
   const s = b.spec;
   const states = C.changeStates(s, "who", pg);
   const row = (id: string, name: string) => {
@@ -322,9 +329,11 @@ export function WhosIn({ b, pg, open, tap }: Part) {
     );
   };
   const join = isOpen(open, "join.join") ? C.controlsFor(s, "join", pg)[0] : null;
+  const why = help && join ? whyOf("join.join", join.value ?? join.def, w) : null;
   return (
     <Levers>
       {join && <Lever s={s} pg={pg} change="join" c={join} held={heldTo(open, "join.join")} onSet={(v) => tap({ set: ["join", "join", v] })} />}
+      {why && <Said className="-mt-1 px-3.5 pb-3.5">{why}</Said>}
       {row("teams", "Teams")}
       {row("handicap", "Head start")}
     </Levers>

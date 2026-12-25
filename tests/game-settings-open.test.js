@@ -11,6 +11,7 @@ const { openOf, stageSays } = jiti("../src/lib/server/game-board.ts");
 const { spanOf, applyOut, applyPace, applyLock, applySettings, lockOf } = jiti("../src/lib/server/game-set.ts");
 const { settingsSaid } = jiti("../src/lib/game/settings-said.ts");
 const { advancedOf, canChange, OPENS } = jiti("../src/lib/game/game-levers.ts");
+const { WAYS, whyOf, whyPart } = jiti("../src/lib/game/game-why.ts");
 const C = require("../src/lib/game/start-gallery/index.js");
 const { cellsOf } = jiti("../src/lib/game/game-board.ts");
 const { heldTo, isOpen, outWay } = jiti("../src/lib/game/game-taps.ts");
@@ -46,7 +47,7 @@ test("whoever runs a drafted game: how many play, off the team everybody has; wh
   const open = openIt(s);
   assert.deepEqual(heldTo(open, "size.n"), { min: 1, max: 5, say: "Your whole team" });
   for (const k of ["size.each", "size.plays", "draft.own", "draft.order", "span.from", "asked", "win"]) assert.ok(!isOpen(open, k), `${k}: the draft settled it, or it's started`);
-  for (const k of ["pace", "lock", "hidden", "join.join", "out"]) assert.ok(isOpen(open, k), k);
+  for (const k of ["pace", "byhand", "hidden", "join.join", "out"]) assert.ok(isOpen(open, k), k);
   // Only what's still to come: this one, a later one, the merge, the end.
   assert.deepEqual(heldTo(open, "span.to").only, [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, { phase: "merged" }, null]);
   assert.deepEqual(heldTo(open, "out").only, ["always", "whenShort", "refill", "none"]);
@@ -69,7 +70,7 @@ test("a team that's nobody else's: nobody walks in", () => {
 test("nobody's page but whoever runs it changes, and whoever helps has the lock on the one that's next", () => {
   const s = league();
   assert.deepEqual(openIt(s, { you: null }), {});
-  assert.deepEqual(openIt(s, { you: "helps" }), { lock: true });
+  assert.deepEqual(openIt(s, { you: "helps" }), { byhand: true });
 });
 
 test("frozen, or over: nothing changes, the lock with it", () => {
@@ -86,12 +87,12 @@ test("a sport's: its waivers, never its pace; and nobody moves once theirs has b
   const s = league();
   const open = openIt(s, { sport: true });
   assert.ok(!isOpen(open, "pace") && !isOpen(open, "out"));
-  for (const k of ["waivers.feel", "waivers.order", "waivers.hours"]) assert.ok(isOpen(open, k), k);
-  assert.ok(isOpen(open, "lock"));
+  for (const k of ["waivers.order", "waivers.hours"]) assert.ok(isOpen(open, k), k);
+  assert.ok(isOpen(open, "byhand") && !isOpen(open, "lock.closes"), "the one that's on, by hand; when each of a week's shuts was settled as it was made");
   s.episodes[3].airsAt = new Date(Date.now() - 36e5).toISOString();
   assert.equal(lockOf(s).aired, true);
-  assert.ok(!isOpen(openIt(s, { sport: true }), "lock"));
-  assert.ok(isOpen(openIt(s), "lock"), "a show's can be opened again for whoever sat down late");
+  assert.ok(!isOpen(openIt(s, { sport: true }), "byhand"));
+  assert.ok(isOpen(openIt(s), "byhand"), "a show's can be opened again for whoever sat down late");
 });
 
 test("a sport's season is never cut down to its first game: there'd be no way back from it", () => {
@@ -120,6 +121,40 @@ test("a part has its arrow for exactly what's open, and nothing's open that isn'
     for (const k of Object.keys(open)) assert.equal(ids.some((id) => canChange(id, { [k]: open[k] }, spec)), !rows.includes(k), `${k} is open and nowhere on the page, or in two places`);
   }
   for (const id of Object.keys(OPENS)) assert.ok(!canChange(id, {}, {}), id);
+});
+
+// ---------- what each does ----------
+
+test("whatever can be changed says what it does, for every way it can be put: a sentence or two, in plain words", () => {
+  const words = { part: "episode", parts: "episodes", group: "tribe" };
+  const WAYS_OF = { pace: ["live", "strict"], byhand: ["auto", "locked", "open"], points: ["show", "nominus", "saved", "own"] };
+  const seen = new Set();
+  for (const [s, o] of [[league(), {}], [league({ ownershipMode: "exclusive" }), {}], [league(), { sport: true }], [league({ played: 0, drafted: false }), { schedule: schedule(0), gone: 0 }]])
+    for (const [key, held] of Object.entries(openIt(s, o))) {
+      seen.add(key);
+      const [change, control] = key.split(".");
+      const listed = control ? (C.changeById(change)?.controls ?? []).find((c) => c.id === control)?.options?.map(([v]) => v) : null;
+      for (const v of WAYS_OF[key] ?? (key === "out" ? held.only : (listed ?? [null]))) {
+        const said = whyOf(key, v, words);
+        assert.ok(said, `${key} = ${v}: nobody's said what it does`);
+        assert.ok(/^[A-Z].*[.]$/.test(said) && !/[{}]|\bundefined\b/.test(said) && said.split(/(?<=[.?!])\s/).length <= 3 && said.length <= 170, `${key} = ${v}: "${said}"`);
+      }
+    }
+  for (const k of ["size.n", "size.each", "pace", "byhand", "hidden", "join.join", "span.to", "span.from", "out", "points", "waivers.order", "waivers.hours"]) assert.ok(seen.has(k), `${k} isn't tried here`);
+  // And a sheet that's pictures says what the one it's on does.
+  const spec = S.gameOf(league());
+  const run = { pace: "live", lock: null, hidden: false };
+  const part = (id, facts = {}, over = {}) => whyPart(id, { spec: { ...spec, ...over }, run, facts, words });
+  assert.match(part("due"), /till you watch it/);
+  assert.match(part("season"), /^The last episode that counts/);
+  assert.match(part("points", { points: { set: "nominus" } }), /nothing takes points away\. Change them, and every episode so far is counted again\.$/);
+  assert.equal(whyOf("matchups.odd", "bye", { part: "week", parts: "weeks" }), "With an odd number of you, one of you has the week off.");
+});
+
+test("each way there is to win says what it is", () => {
+  const { winOf } = jiti("../src/lib/game/game-board.ts");
+  for (const b of C.BASES) if (b.spec) assert.ok(WAYS[winOf(b.spec).draw.way], `${b.id}: ${winOf(b.spec).draw.way}`);
+  for (const text of Object.values(WAYS)) assert.ok(/^[A-Z].*[.]$/.test(text) && text.length <= 170, text);
 });
 
 // ---------- done, and said ----------

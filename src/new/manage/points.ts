@@ -26,7 +26,7 @@ export function usePoints(g: GameBoard | undefined, { after, onOwn }: { after: (
     if (key === now.set) return setTried(null);
     const saved = read?.saved.find((s) => `saved:${s.id}` === key) ?? null;
     if (!saved && key !== "show" && key !== "nominus") return;
-    setTried({ key: key as SetKey, points: withSet(now, saved ?? (key as "show" | "nominus"), key as SetKey, saved?.name ?? SET_NAMES[key as "show" | "nominus"], read?.sets.find((x) => x.key === key)?.counts), going: false });
+    setTried({ key: key as SetKey, points: withSet(now, saved ?? (key as "show" | "nominus"), key as SetKey, saved?.name ?? SET_NAMES[key as "show" | "nominus"]), going: false });
   };
   const shut = () => {
     if (!tried || tried.going) return;

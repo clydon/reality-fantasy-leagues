@@ -23,7 +23,7 @@ import { keepsAnswers } from "./answer-points";
 import { contextOf, leagueBook } from "./answers";
 import { isSuperAdminUser, isUuid, type SessionUser } from "./auth-helpers";
 import { draftNeed, inviteNeed, neverLeftNeed, requestNeed, waiverNeed, type Need } from "./backstage";
-import { feelsOf, missingOf, momentsOf, runBatches, waiverAdmin, type MissingMoves, type NewMoments, type WaiverAdminGame } from "./backstage-games";
+import { missingOf, momentsOf, runBatches, waiverAdmin, type MissingMoves, type NewMoments, type WaiverAdminGame } from "./backstage-games";
 import { recordChange, settingsDiff, type ChangeUndo, type EpisodeLockUndo } from "./change-log";
 import { gameBots } from "./computer-players";
 import { requestsFor } from "./couch-joins";
@@ -390,7 +390,7 @@ export function openOf(s: LeagueState, o: OpenWith): Open {
   const lock = lockOf(s);
   const open: Record<string, Open[string]> = {};
   // (Once a sport's has begun nobody moves, watched or not: rule 2.)
-  if (lock && !(o.sport && lock.aired)) open.lock = true;
+  if (lock && !(o.sport && lock.aired)) open.byhand = true;
   if (o.you !== "runs") return open;
   const drafted = StateLogic.DraftLogic.isStarted(s);
   const lineup = !!type.hasActiveRoster && hasLineup(s);
@@ -413,11 +413,7 @@ export function openOf(s: LeagueState, o: OpenWith): Open {
   // A show's named scorings: its Scoring page's to save, whatever's been played (every episode's counted again, and everybody's told).
   if (!o.sport && StateLogic.piecesOf(s).scores === "moments" && (StateLogic.gameOf(s) as { score: { hits?: unknown } }).score.hits === undefined) open.points = true;
   if (StateLogic.WaiverLogic.supported(s)) {
-    if (o.sport) {
-      const feels = feelsOf(s);
-      if (feels.length > 1) open["waivers.feel"] = { only: feels };
-      open["waivers.order"] = open["waivers.hours"] = true;
-    }
+    if (o.sport) open["waivers.order"] = open["waivers.hours"] = true;
     // (A market is its trades: it always takes some.)
     else open.out = { only: ["always", ...(lineup ? ["whenShort"] : []), ...(laterStage(o) ? ["refill"] : []), ...((StateLogic.gameOf(s) as unknown as Spec).get?.budget?.trade ? [] : ["none"])] };
   }
@@ -432,7 +428,7 @@ function askedOf(t: Tap): [key: string, to: unknown] | null {
   if ("out" in t) return ["out", t.out];
   if ("asked" in t) return ["asked", t.asked];
   if ("span" in t) return "to" in t.span ? ["span.to", t.span.to] : ["span.from", t.span.from];
-  if ("run" in t) return Array.isArray(t.run) ? [t.run[0], t.run[1]] : null;
+  if ("run" in t) return Array.isArray(t.run) ? [t.run[0] === "lock" ? "byhand" : t.run[0], t.run[1]] : null;
   return null;
 }
 

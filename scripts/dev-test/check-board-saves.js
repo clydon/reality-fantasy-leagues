@@ -6,6 +6,7 @@
 // says is open on it, to each value it can be put to (`--each`: how many of a long list):
 //   what the phone draws the moment it's tapped (game-taps.ts) is what the server answers, part for part; nobody's points or place in what's been played moves; it's one line in Recent
 //   changes in plain words; and Undo puts the stored game back exactly.
+// A show's named scorings the same, by the Scoring page's own save: what's drawn for one as it's tried is what the page says once it's on it, and its Undo puts the game back.
 // Then what isn't allowed: anything not open, by whoever runs it; anything but the lock, by whoever helps; anything at all by a player, by somebody watching, on a frozen game, on somebody
 // else's batch or one that's been undone. Two taps where the second can't be: neither is kept. A sheet sent three times is one line and one Undo; put back where it was, none.
 // It leaves every game as it found it. zt- rows only; refuses a database that isn't local.
@@ -21,7 +22,8 @@ const { settings } = require("./board-api");
 const { gamesOf } = require("./game-board-shots");
 const C = require("../../src/lib/game/start-gallery/index.js");
 const StateLogic = require("../../src/lib/game/state-logic.js");
-const { cellsOf } = jiti("../../src/lib/game/game-board.ts");
+const { cellsOf, fewOf, mostOf } = jiti("../../src/lib/game/game-board.ts");
+const { SET_NAMES, withSet } = jiti("../../src/lib/game/board-points.ts");
 const { tapped } = jiti("../../src/lib/game/game-taps.ts");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
@@ -52,12 +54,13 @@ function tapsFor(g) {
   const out = [];
   const add = (key, to, tap) => out.push({ key, to, tap });
   for (const [key, held] of Object.entries(g.open)) {
-    if (!held) continue;
+    // (A show's named scorings are the Scoring page's to save: `scorings` below.)
+    if (!held || key === "points") continue;
     const only = held.only ?? null;
     // A long list by its ends and its middle.
     const some = (xs) => (xs.length <= EACH ? xs : [xs[0], ...xs.slice(1, -1).filter((_, i) => i % Math.ceil((xs.length - 2) / Math.max(1, EACH - 2)) === 0), xs.at(-1)].filter((x, i, a) => a.indexOf(x) === i));
     if (key === "pace") for (const v of ["live", "strict"]) add(key, v, { run: ["pace", v] });
-    else if (key === "lock") for (const v of ["auto", "locked", ...(g.run.lock?.aired ? ["open"] : [])]) add(key, v, { run: ["lock", v] });
+    else if (key === "byhand") for (const v of ["auto", "locked", ...(g.run.lock?.aired ? ["open"] : [])]) add(key, v, { run: ["lock", v] });
     else if (key === "hidden") for (const v of [true, false]) add(key, v, { run: ["hidden", v] });
     else if (key === "out") for (const v of only) add(key, v, { out: v });
     else if (key === "span.to" || key === "span.from") for (const v of some(only)) add(key, v, { span: { [key.slice(5)]: v } });
@@ -136,9 +139,10 @@ async function main() {
         const after = await stored(g.leagueId);
         check(same(was.settings, after.settings) && same(locks(was), locks(after)), `${what}: Undo doesn't put it back`, [...differ(was.settings, after.settings), ...differ(locks(was), locks(after))].join(" | "));
       }
+      if (first.open.points) await scorings(g, first, callers.get(g.user), runs, stored);
       console.log(`${g.id.padEnd(5)} ${first.name}: ${taps.length} taps on ${Object.keys(first.open).length} open, ${done} changed something and undone`);
       // What isn't open: whichever way it's asked for.
-      const shut = [{ set: ["size", "each", 9] }, { set: ["draft", "own", "shared"] }, { put: "captain" }, { take: ["captain"] }, { drop: 0 }, { another: "winner" }, { ask: [0, "points", 9] }, { set: ["what", "by", "place"] }, { span: { to: 0 } }, { set: ["size", "n", 99] }, { out: "windows" }, { set: ["join", "join", "anybody"] }, { run: ["pace", "own"] }, { run: ["lock", "nailed"] }, { run: ["hidden", "yes"] }, { run: ["frozen", true] }, {}, { set: "size" }];
+      const shut = [{ set: ["size", "each", 9] }, { set: ["draft", "own", "shared"] }, { put: "captain" }, { take: ["captain"] }, { drop: 0 }, { another: "winner" }, { ask: [0, "points", 9] }, { set: ["what", "by", "place"] }, { span: { to: 0 } }, { set: ["size", "n", 99] }, { out: "windows" }, { set: ["join", "join", "anybody"] }, { run: ["pace", "own"] }, { run: ["lock", "nailed"] }, { run: ["hidden", "yes"] }, { run: ["frozen", true] }, {}, { set: "size" }, { set: ["lock", "closes", "weekly"] }, { set: ["waivers", "feel", "casual"] }];
       for (const tap of shut) {
         const r = await runs.tap(g.leagueId, [tap]);
         check(r.status >= 400 && r.status < 500, `${g.id}: ${JSON.stringify(tap)} isn't something it can be changed to`, `${r.status}`);
@@ -151,6 +155,29 @@ async function main() {
   }
   console.log(failed ? `\n${failed} FAILED, ${passed} passed` : `\nALL PASS (${passed})`);
   process.exitCode = failed ? 1 : 0;
+}
+
+/** Each named scoring tried, saved and undone. */
+async function scorings(g, first, call, runs, stored) {
+  const at = `/api/leagues/${g.leagueId}/points`;
+  const was = await stored(g.leagueId);
+  const { body: sets } = await call("GET", `${at}?sets=1`);
+  const now = first.facts.points;
+  check(sets.sets?.some((x) => x.key === now.set), `${g.id}: the Scoring page's sets have the one it's on`, `${now.set}: ${JSON.stringify(sets.sets?.map((x) => x.key))}`);
+  for (const key of ["show", "nominus"].filter((k) => k !== now.set)) {
+    const drawn = withSet(now, key, key, SET_NAMES[key]);
+    const r = await call("POST", at, { set: key, points: {} });
+    check(r.status === 200, `${g.id}: ${key}`, `${r.status} ${JSON.stringify(r.body)}`);
+    if (r.status !== 200) continue;
+    const said = (await runs.read(g.leagueId)).body.facts.points;
+    const few = (p) => fewOf(p).map((x) => [x.id, x.n]);
+    check(same(few(drawn), few(said)) && drawn.name === said.name && drawn.set === said.set && drawn.all === said.all, `${g.id}: ${key} drawn as it's tried, and once it's on it`, `${JSON.stringify([drawn.name, drawn.all, few(drawn)])}\n      ${JSON.stringify([said.name, said.all, few(said)])}`);
+    // Whatever was in its sheet is still there, worth the same.
+    const by = new Map(said.things.map((x) => [x.id, x.n]));
+    check(mostOf(drawn).every((x) => !by.has(x.id) || by.get(x.id) === x.n), `${g.id}: ${key}: what each thing's worth`);
+    if (r.body.batch) check((await call("DELETE", `${at}?batch=${r.body.batch}`)).status < 300, `${g.id}: ${key}, undone`);
+    check(same(was.settings, (await stored(g.leagueId)).settings), `${g.id}: ${key}: Undo puts the game back`, differ(was.settings, (await stored(g.leagueId)).settings).join(" | "));
+  }
 }
 
 /** Whose it is to change, and a sheet that's sent more than once. */

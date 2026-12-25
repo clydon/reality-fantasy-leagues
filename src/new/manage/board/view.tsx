@@ -105,14 +105,14 @@ export const joinsOf = (b: BoardState): string => {
 
 const NONE: readonly CellId[] = [];
 /** The game itself: whatever head it's under and whatever's pinned to its foot are its page's. */
-export function BoardView({ b, se, facts, pictures, open, at, onOpen, seats, joins = joinsOf(b), onPerson, onInvite, extras = [], onAdd, top, advanced, without = NONE, children }: Drawn & { /** The part that's open. */ at?: CellId | "people" | null; /** Parts whoever draws the page has said somewhere else on it (how long, at the top of Start a game). */ without?: readonly CellId[]; onOpen: (id: CellId | "people") => void; seats: BoardSeat[]; joins?: string | null; onPerson?: (s: BoardSeat) => void; onInvite?: () => void; extras?: string[]; onAdd?: (id: string) => unknown; /** Over the block: what's waiting on somebody, how it's played. */ top?: ReactNode; /** Every other thing it can have (advanced.tsx), which comes with the catalogue. */ advanced?: ReactNode; /** After it all, quiet. */ children?: ReactNode }) {
+export function BoardView({ b, se, facts, pictures, open, at, onOpen, seats, joins = joinsOf(b), onPerson, acts, onInvite, extras = [], onAdd, top, advanced, without = NONE, children }: Drawn & { /** The part that's open. */ at?: CellId | "people" | null; /** Parts whoever draws the page has said somewhere else on it (how long, at the top of Start a game). */ without?: readonly CellId[]; onOpen: (id: CellId | "people") => void; seats: BoardSeat[]; joins?: string | null; onPerson?: (s: BoardSeat) => void; acts?: (s: BoardSeat) => boolean; onInvite?: () => void; extras?: string[]; onAdd?: (id: string) => unknown; /** Over the block: what's waiting on somebody, how it's played. */ top?: ReactNode; /** Every other thing it can have (advanced.tsx), which comes with the catalogue. */ advanced?: ReactNode; /** After it all, quiet. */ children?: ReactNode }) {
   const world = useWorld({ se, facts, pictures });
   const cells = useMemo(() => cellsOf(b.spec, se, facts).filter((c) => !without.includes(c.id)), [b.spec, se, facts, without]);
   return (
     <BoardWorld value={world}>
       {top}
       <Block cells={cells} se={se} open={at} fixed={(id) => !canChange(id, open, b.spec)} onOpen={onOpen} />
-      <WhosHere seats={seats} joins={joins} onOpen={canChange("people", open, b.spec) ? () => onOpen("people") : undefined} onPerson={onPerson} onInvite={onInvite} />
+      <WhosHere seats={seats} joins={joins} onOpen={canChange("people", open, b.spec) ? () => onOpen("people") : undefined} onPerson={onPerson} acts={acts} onInvite={onInvite} />
       {onAdd && <Extras ids={extras} onAdd={onAdd} />}
       {advanced}
       {children}

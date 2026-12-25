@@ -10,11 +10,14 @@ import * as C from "@/lib/game/start-gallery/index.js";
 import { cellsOf, mostOf, type BoardFacts, type BoardSeason, type CellId } from "@/lib/game/game-board";
 import { leverKey, leversOf, OPENS, PICTURED, TAKES_OUT, type LeverOf } from "@/lib/game/game-levers";
 import { heldTo, isOpen, tapped, type BoardState, type Open, type Tap } from "@/lib/game/game-taps";
+import { whyOf, whyPart } from "@/lib/game/game-why";
 import { Sheet } from "../../ui/sheet";
 import { Small, Whole } from "./block";
 import { AlreadySet, Frame, Label, Levers } from "./controls";
+import { useBoard } from "./kit";
 import { Lever } from "./levers";
 import { Due, Long, Outs, Questions, TakeOut, Ways, WhosIn } from "./sheets";
+import { Ask, Said } from "./why";
 import { Sets, Worth, type PointSets } from "./worth";
 
 export interface PartProps {
@@ -38,23 +41,30 @@ export interface PartProps {
   /** The scorings a show's game could be on, where that can change; and the way to everything that scores. */
   sets?: PointSets | null;
   onAllPoints?: () => void;
-  /** One of its questions, open already. */
+  /** One of its questions, open already; its question mark tapped already. */
   at?: number | "add" | null;
+  asked?: boolean;
 }
 type Lit = { n: number; on: Record<string, number> };
 
-export function PartSheet({ onClose, at = null, ...p }: PartProps) {
+export function PartSheet({ onClose, at = null, asked = false, ...p }: PartProps) {
+  const { words } = useBoard();
   const [one, setOne] = useState<number | "add" | null>(at);
+  const [help, setHelp] = useState(asked);
+  const { spec, run } = p.b;
+  // Whether anything's been written of what's in it.
+  const some = useMemo(() => !!whyPart(p.id, { spec, run, facts: p.facts, words }) || leversOf(C, p.id, spec, C.pageFacts(p.page, {})).some((x) => whyOf(leverKey(x), x.c.value ?? x.c.def, words)), [p.id, spec, run, p.facts, p.page, words]);
   const score = p.b.spec.score ?? {};
   const title = one === "add" ? "Another question" : one !== null ? "This question" : p.id === "asks" && score.bank ? "The chips" : p.id === "points" && p.facts.points && ["moments", "stats"].includes(score.by) ? "Fantasy points" : OPENS[p.id].title;
   return (
-    <Sheet open done onOpenChange={(o) => !o && onClose()} title={title} subtitle={p.sub} back={one !== null ? { label: "Back", onClick: () => setOne(null) } : undefined}>
-      <PartBody {...p} one={one} onOne={setOne} onClose={onClose} />
+    <Sheet open done onOpenChange={(o) => !o && onClose()} title={title} subtitle={p.sub} back={one !== null ? { label: "Back", onClick: () => setOne(null) } : undefined} ask={some && one === null ? <Ask about={title} on={help} onClick={() => setHelp(!help)} /> : undefined}>
+      <PartBody {...p} one={one} onOne={setOne} onClose={onClose} help={help} />
     </Sheet>
   );
 }
 
-export function PartBody({ id, b, se, facts, page, open, airs = null, onTap, onClose, also, sets = null, onAllPoints, one, onOne }: Omit<PartProps, "sub" | "at"> & { one: number | "add" | null; onOne: (to: number | "add" | null) => void }) {
+export function PartBody({ id, b, se, facts, page, open, airs = null, onTap, onClose, also, sets = null, onAllPoints, one, onOne, help = false }: Omit<PartProps, "sub" | "at" | "asked"> & { one: number | "add" | null; onOne: (to: number | "add" | null) => void; /** Its question mark's been tapped: what each thing in it does, as it's set. */ help?: boolean }) {
+  const { words } = useBoard();
   const s = b.spec;
   const pg = useMemo(() => C.pageFacts(page, {}), [page]);
   const list = useMemo(() => leversOf(C, id, s, pg), [id, s, pg]);
@@ -64,7 +74,7 @@ export function PartBody({ id, b, se, facts, page, open, airs = null, onTap, onC
   // Its own ways, where they can change: each drawn, so its picture isn't needed over them.
   const ways = id === "win" && isOpen(open, "win");
   const outs = id === "out" && !sport && isOpen(open, "out");
-  const dues = id === "due" && ((!sport && isOpen(open, "pace")) || isOpen(open, "lock"));
+  const dues = id === "due" && ((!sport && isOpen(open, "pace")) || isOpen(open, "byhand"));
   const longs = id === "season" && isOpen(open, "span.to");
   const asks = id === "asks";
   // What scores has its numbers over its controls, or under the one that decides them (what a catch is worth).
@@ -91,8 +101,14 @@ export function PartBody({ id, b, se, facts, page, open, airs = null, onTap, onC
     if (moved.length) setLit(({ n }) => ({ n: n + 1, on: Object.fromEntries(moved.map((k) => [k, n + 1])) }));
     onTap(t, (x) => tapped(C, x, t, pg));
   };
-  const part = { b, pg, open, tap };
-  const draw = (x: LeverOf, alone = false) =>
+  const part = { b, pg, open, tap, help };
+  const about = help && one === null ? whyPart(id, { spec: s, run: b.run, facts, words }) : null;
+  const draw = (x: LeverOf, alone = false) => {
+    const why = help ? whyOf(leverKey(x), x.c.value ?? x.c.def, words) : null;
+    const it = control(x, alone);
+    return why ? <div key={leverKey(x)} className="border-t border-border first:border-t-0">{it}<Said className="-mt-1 px-3.5 pb-3.5">{why}</Said></div> : it;
+  };
+  const control = (x: LeverOf, alone: boolean) =>
     canPut(x) ? (
       <Lever key={leverKey(x)} alone={alone} s={s} pg={pg} change={x.change} c={x.c} held={heldTo(open, leverKey(x))} moved={lit.on[leverKey(x)] ?? 0} onSet={(v) => tap({ set: [x.change, x.c.id, v] })} />
     ) : (
@@ -104,6 +120,7 @@ export function PartBody({ id, b, se, facts, page, open, airs = null, onTap, onC
   const levers = page1 && can.length > 0 && <Levers className={worth && sport ? "mb-2" : ownWays ? "mt-2" : ""}>{can.map((x) => draw(x, can.length === 1 && !ownWays))}</Levers>;
   return (
     <div data-board-sheet={id} className="flex flex-col">
+      {about && <Said className="mb-3">{about}</Said>}
       {asks && (!bank || !page1) && <Questions {...part} at={one} onAt={onOne} />}
       {id === "people" && <WhosIn {...part} />}
       {drawn && (

@@ -55,17 +55,22 @@ const undoOf = ({ seasonId, couchId, after }: Pick<People, "seasonId" | "couchId
 const ROLES: [LeagueRole, string][] = [["commissioner", "Runs it"], ["admin", "Helps"], ["member", "Plays"]];
 const roleOf = (s: BoardSeat): LeagueRole => (s.role === "runs" ? "commissioner" : s.role === "helps" ? "admin" : "member");
 
+/** The open week of replacements, once whoever's looking has seen the episode it's about. */
+const weekOf = (g: GameBoard) => (g.waivers?.period?.phase === "open" && !g.waivers.revealFirst ? g.waivers : null);
+const claimOf = (g: GameBoard, s: BoardSeat) => weekOf(g)?.claims.find((c) => c.playerId === s.id && !c.in && !c.you) ?? null;
+const dueOf = (g: GameBoard, s: BoardSeat) => g.due?.people.find((x) => x.playerId === s.id) ?? null;
+/** A game always has somebody who runs it. */
+const isLast = (g: GameBoard, s: BoardSeat) => s.role === "runs" && g.people.filter((x) => x.role === "runs").length < 2;
+/** Whether there's anything to do with somebody, for whoever's looking: a face with nothing on its sheet is only a face. */
+export const actsOn = (g: GameBoard, s: BoardSeat): boolean => !!dueOf(g, s) || !!claimOf(g, s) || (g.you === "runs" && (!!s.bot || (!!s.userId && !(s.you && isLast(g, s)))));
+
 /** Somebody, for whoever runs the game: what they do in it, what they haven't done yet, and the way out. */
 export function PersonSheet({ p, s }: { p: People; s: BoardSeat }) {
   const { seasonId, couchId, g, after, onClose } = p;
   const [doing, setDoing] = useState<"move" | "claim" | null>(null);
   const [hold, setHold] = useState<OutOfGame | false>(false);
   const runs = g.you === "runs";
-  const due = g.due?.people.find((x) => x.playerId === s.id) ?? null;
-  const week = g.waivers?.period?.phase === "open" && !g.waivers.revealFirst ? g.waivers : null;
-  const claim = week?.claims.find((c) => c.playerId === s.id && !c.in && !c.you) ?? null;
-  // A game always has somebody who runs it.
-  const last = s.role === "runs" && g.people.filter((x) => x.role === "runs").length < 2;
+  const [due, week, claim, last] = [dueOf(g, s), weekOf(g), claimOf(g, s), isLast(g, s)];
   if (doing === "move" && due && g.due) return <MoveFor g={g} who={due} after={after} onClose={onClose} />;
   if (doing === "claim" && week && claim) return <ClaimFor seasonId={seasonId} couchId={couchId} game={week} who={{ playerId: claim.playerId, name: claim.name }} onClose={onClose} />;
   const role = async (to: LeagueRole) => {

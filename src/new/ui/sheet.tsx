@@ -41,6 +41,7 @@ export function Sheet({
   cover,
   clear,
   done,
+  ask,
   children,
 }: {
   open: boolean;
@@ -68,6 +69,8 @@ export function Sheet({
   clear?: boolean;
   /** What's tapped here is kept as it's tapped (a game's settings: src/new/manage/board/sheet.tsx): it shuts on Done, never an X, which looked like taking it back. */
   done?: boolean;
+  /** Beside its title: the small mark that says what what's in it does (manage/board/why.tsx). */
+  ask?: ReactNode;
   children: ReactNode;
 }) {
   const popupRef = useRef<HTMLDivElement>(null);
@@ -143,7 +146,7 @@ export function Sheet({
               </div>
             ) : (
               <div ref={head} className={`min-w-0 [overflow-wrap:anywhere] ${clear ? "relative" : ""}`}>
-                <Dialog.Title className="type-sheet-title" style={done ? { fontSize: 30 } : undefined}>{title}</Dialog.Title>
+                {ask ? <span className="flex items-center gap-1.5"><Dialog.Title className="type-sheet-title" style={done ? { fontSize: 30 } : undefined}>{title}</Dialog.Title>{ask}</span> : <Dialog.Title className="type-sheet-title" style={done ? { fontSize: 30 } : undefined}>{title}</Dialog.Title>}
                 {subtitle && <Dialog.Description className="type-sub mt-[5px] font-medium leading-[inherit] text-muted-foreground">{subtitle}</Dialog.Description>}
               </div>
             )}

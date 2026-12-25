@@ -55,9 +55,28 @@ async function main() {
           await page.setViewportSize({ width: Number(arg("w", "412")), height: Number(arg("h", "844")) });
           await page.waitForTimeout(300);
         }
+        // Advanced, open, whole; and each row in it that opens.
+        const line = page.locator("[data-game-settings] [data-advanced-line]");
+        if (parts === "all" && (await line.count())) {
+          await line.click();
+          const tall = await page.evaluate(() => document.querySelector("[data-game-settings]").closest('[role="dialog"]').scrollHeight);
+          await page.setViewportSize({ width: Number(arg("w", "412")), height: Math.min(4000, tall) });
+          for (const row of await page.locator("[data-advanced-row] > button[aria-expanded]").all()) {
+            await row.click();
+            await page.waitForTimeout(260);
+            if (!(await page.locator("[data-advanced-control]").innerText()).trim()) wrong(`${g.id}: a row of Advanced opens on nothing`);
+          }
+          await page.waitForTimeout(300);
+          const seen = (await page.evaluate(faults)).filter((f) => !/^off the side/.test(f));
+          await page.locator("[data-advanced]").screenshot({ path: path.join(out, `${g.id}-advanced.png`) });
+          console.log(`${g.id}-advanced${seen.length ? `: ${seen.slice(0, 5).join(" | ")}` : ""}`);
+          await page.setViewportSize({ width: Number(arg("w", "412")), height: Number(arg("h", "844")) });
+          await line.click();
+          await page.waitForTimeout(300);
+        }
         if (parts === "none") continue;
         const ids = await page.$$eval("[data-game-settings] [data-cell]", (c) => c.map((x) => x.dataset.cell));
-        for (const id of ids.filter((x) => (parts === "all" ? x !== "points" : parts.split(",").includes(x)))) {
+        for (const id of ids.filter((x) => parts === "all" || parts.split(",").includes(x))) {
           await page.locator(`[data-game-settings] [data-cell="${id}"]`).first().click();
           const sheet = page.locator("[data-board-sheet]");
           await sheet.waitFor({ timeout: 30000 }).catch(() => wrong(`${g.id} ${id}: didn't open`));

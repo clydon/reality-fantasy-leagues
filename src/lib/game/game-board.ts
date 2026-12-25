@@ -53,16 +53,19 @@ export interface BoardFacts {
   /** What the show calls one of its groups ("tribe"). */
   group?: string | null;
 }
-/** One thing that scores: its number, as it's written too ("+3½"), and in a word or two. `show`: what the show gives it, so another set of points can be tried where it's drawn. */
+/** One thing that scores: its number, as it's written too ("+3½"), and in a word or two. */
 export interface BoardWorth {
   id: string;
   v: number;
   n: string;
   says: string;
+  /** A show's: what the show gives it, so another set of points can be tried where it's drawn; the part of the show it's from ("out": a way out); and one a season has only once. */
   show?: number;
+  of?: string;
+  last?: true;
 }
 export interface BoardPoints {
-  /** The most telling of what scores: what pays, then what costs (one the show has cost, too, where this game's points don't). */
+  /** What scores, the most telling first: what pays, then what costs (one the show has cost, too, where this game's points don't). All of a show's; the few a sport's fans say. */
   things: BoardWorth[];
   /** How many things score in all. */
   all: number;
@@ -70,17 +73,24 @@ export interface BoardPoints {
   name: string | null;
   /** Which of the show's sets of points it's on, as its Scoring page has them. */
   set?: SetKey | "own";
+  /** The six its sheet has, by their ids, while another scoring's being tried: the same ones, each where it was. */
+  six?: string[];
 }
 const costs = (x: BoardWorth) => x.v < 0 || (x.show ?? 0) < 0;
+/** No two of them said the same. */
+const apart = (xs: BoardWorth[]) => xs.filter((x, i) => xs.findIndex((y) => y.says === x.says) === i);
 /** What of it is on the block: three that pay and the one that costs, or four that pay. */
 export function fewOf(p: BoardPoints): BoardWorth[] {
-  const [pays, takes] = [p.things.filter((x) => x.v > 0), p.things.filter((x) => x.v < 0)];
+  const scores = apart(p.things.filter((x) => x.v));
+  const [pays, takes] = [scores.filter((x) => x.v > 0), scores.filter((x) => x.v < 0)];
   return [...pays.slice(0, takes.length ? 3 : 4), ...takes.slice(0, 1)];
 }
 /** And in its sheet: six, what costs last. Each stays in its place whichever set is tried, worth nothing there and all. */
 export function mostOf(p: BoardPoints): BoardWorth[] {
-  const takes = p.things.filter(costs).slice(0, 2);
-  return [...p.things.filter((x) => !costs(x)).slice(0, 6 - takes.length), ...takes];
+  if (p.six) return p.six.flatMap((id) => p.things.find((x) => x.id === id) ?? []);
+  const all = apart(p.things.filter((x) => x.v || costs(x)));
+  const takes = all.filter(costs).slice(0, 2);
+  return [...all.filter((x) => !costs(x)).slice(0, 6 - takes.length), ...takes];
 }
 
 // ---------- who's in the pictures ----------

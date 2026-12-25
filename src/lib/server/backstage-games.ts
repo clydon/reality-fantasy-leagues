@@ -94,8 +94,6 @@ const RULE_WORDS: Record<ReplaceRule, string> = {
 export const FEEL_NAMES = { casual: "Relaxed", balanced: "Standard", competitive: "Strict" } as const;
 
 /** A feel's four lines (the mock's WV_FEEL_S), for a league's shape: what the feel would set. */
-/** The ones this game's teams and cast leave room for. */
-export const feelsOf = (state: LeagueState): WaiverFeel[] => FEELS.filter((f) => StateLogic.WaiverLogic.recommendFor(state, f)?.feasible);
 function feelLines(state: LeagueState, feel: WaiverFeel): string[] | null {
   const r = StateLogic.WaiverLogic.recommendFor(state, feel);
   if (!r || !r.feasible) return null;

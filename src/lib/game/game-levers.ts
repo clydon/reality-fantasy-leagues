@@ -108,8 +108,9 @@ export const opensIn = (id: CellId | "people", key: string, s: Spec): boolean =>
   const [change, control] = key.split(".");
   return OPENS[id].changes.includes(change) && (!control || (MINE[id]?.(change, control, s) ?? true));
 };
-/** Settings of a game that aren't in the catalogue, and the part each is in: how it's run and how long, never what it is. */
-export const RUN: Record<string, CellId | "people"> = { pace: "due", lock: "due", "span.to": "season", asked: "asks", out: "out", win: "win", points: "points" };
+/** Settings of a game that aren't in the catalogue, and the part each is in: how it's run and how long, never what it is. ("byhand": the one that's on, shut or opened by whoever runs it. None
+ *  is called what one of the catalogue's changes is: they're looked up together.) */
+export const RUN: Record<string, CellId | "people"> = { pace: "due", byhand: "due", "span.to": "season", asked: "asks", out: "out", win: "win", points: "points" };
 /** Whether anything in this part can change now: it has its arrow. */
 export function canChange(id: CellId | "people", open: Open, s: Spec): boolean {
   if (Object.keys(RUN).some((k) => RUN[k] === id && isOpen(open, k))) return true;
@@ -149,10 +150,11 @@ export function leversOf(cat: C, id: CellId | "people", s: Spec, pg: PageFacts, 
     } catch {
       on = false;
     }
+    // (A show's waivers are Somebody's out's ways. How strict they feel is a show's too: a sport's come with the sport's own.)
     if (!on || (change === "waivers" && !pg.sport)) return [];
     return cat
       .controlsFor(s, change, pg)
-      .filter((k) => RARER.has(`${change}.${k.id}`) === rarer && !["moments", "stats"].includes(k.kind as string) && (MINE[id]?.(change, k.id, s) ?? true) && !(placed && change === "size" && k.id !== "each"))
+      .filter((k) => RARER.has(`${change}.${k.id}`) === rarer && !["moments", "stats"].includes(k.kind as string) && (MINE[id]?.(change, k.id, s) ?? true) && !(change === "waivers" && k.id === "feel") && !(placed && change === "size" && k.id !== "each"))
       .map((c) => ({ change, c }));
   });
 }

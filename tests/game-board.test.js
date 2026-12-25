@@ -171,7 +171,7 @@ test("a part has its arrow when something in it can change, and only then", () =
   // What's only in Advanced gives no part an arrow.
   assert.ok(!canChange("team", { hidden: true }, s) && !canChange("season", { "span.from": true }, s) && !canChange("out", { "waivers.order": true, "waivers.hours": true }, s));
   for (const id of Object.keys(OPENS)) assert.ok(!canChange(id, {}, s), id);
-  for (const [k, id] of Object.entries(RUN)) assert.ok(OPENS[id], k);
+  for (const [k, id] of Object.entries(RUN)) assert.ok(OPENS[id] && !C.changeById(k), `${k}: a part has it, and none of the catalogue's changes is called that`);
   // Anything, but for what the draft settled: a game that's on, once everything safe can change.
   const on = { "*": true, draft: false, "size.each": false };
   assert.ok(canChange("win", on, s) && canChange("team", on, s) && !canChange("own", on, s) && !canChange("way", { ...on, room: false }, s));
@@ -288,12 +288,16 @@ test("a show's points: the few on the block, the six in its sheet, and the same 
   const p = { things: [of("win", 4), of("idol", 2), of("reward", 1.5), of("found", 1), of("final", 1), of("out", -3), of("vote", -1)], all: 23, name: "Default", set: "show" };
   assert.deepEqual(fewOf(p).map((x) => x.id), ["win", "idol", "reward", "out"]);
   assert.deepEqual(mostOf(p).map((x) => x.id), ["win", "idol", "reward", "found", "out", "vote"]);
-  const none = withSet(p, "nominus", "nominus", SET_NAMES.nominus, 20);
-  assert.deepEqual([none.name, none.all, none.set], ["No negatives", 20, "nominus"]);
+  const none = withSet(p, "nominus", "nominus", SET_NAMES.nominus);
+  assert.deepEqual([none.name, none.all, none.set], ["No negatives", 5, "nominus"]);
   assert.deepEqual(mostOf(none).map((x) => [x.id, x.n]), [["win", "+4"], ["idol", "+2"], ["reward", "+1½"], ["found", "+1"], ["out", "0"], ["vote", "0"]], "each stays where it was");
   assert.deepEqual(fewOf(none).map((x) => x.id), ["win", "idol", "reward", "found"], "nothing costs, so four that pay");
   const mom = withSet(p, { id: "x", name: "Mom rules", base: "nominus", points: { win: 10 } }, "saved:x", "Mom rules");
   assert.deepEqual(mostOf(mom).map((x) => x.n), ["+10", "+2", "+1½", "+1", "0", "0"], "a saved one's own numbers, and what it started from for the rest");
+  // On the block it's the biggest of whichever scoring's on, whatever was biggest before.
+  const other = withSet(p, { id: "y", name: "Y", base: "show", points: { win: 1, final: 9 } }, "saved:y", "Y");
+  assert.deepEqual(fewOf(other).map((x) => x.id), ["final", "idol", "reward", "out"]);
+  assert.deepEqual(mostOf(withSet(other, "show", "show", "Default")).map((x) => x.id), mostOf(p).map((x) => x.id), "tried one after another, they're where they were");
   assert.deepEqual(SET_NAMES, { show: "Default", nominus: "No negatives", own: "Your own" });
 });
 

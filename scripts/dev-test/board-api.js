@@ -24,7 +24,7 @@ const TAP = {
   /** Somebody's out: always, whenShort, refill, none. */
   out: (v) => ({ out: v }),
   questions: (ids) => ({ asked: ids }),
-  waiverFeel: (v) => ({ set: ["waivers", "feel", v] }),
+  waiverHours: (n) => ({ set: ["waivers", "hours", n] }),
 };
 /** A plain change's taps: { activeSlots: 2, joinMode: "ask" }. */
 const tapsOf = (change) => Object.entries(change).map(([k, v]) => {

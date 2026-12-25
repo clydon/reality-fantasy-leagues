@@ -24,7 +24,7 @@ import { BoardView, FrozenRow, TopRow, Waiting } from "./board/view";
 import { useGameSettingsPage } from "./settings-page";
 import { toReplace } from "./jobs";
 import { useLeave } from "./leave";
-import { BotSheet, PersonSheet } from "./person";
+import { actsOn, BotSheet, PersonSheet } from "./person";
 import { usePoints } from "./points";
 import { NewMomentsSheet } from "./twists";
 import { useBoard, type BoardOf } from "./use-board";
@@ -74,6 +74,7 @@ export function GameSettingsBody({ seasonId, couchId, leagueId, called, line, on
       onOpen={setAt}
       seats={g.people}
       onPerson={g.you && g.is !== "over" ? (s) => setWho(s.id) : undefined}
+      acts={(s) => actsOn(g, s)}
       onInvite={onInvite}
       extras={g.extras}
       onAdd={g.you ? add : undefined}

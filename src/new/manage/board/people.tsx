@@ -14,8 +14,8 @@ import { Num, Person } from "./kit";
 const SHOWN = 10;
 const ROLE: Record<NonNullable<BoardSeat["role"]>, string> = { runs: "Runs it", helps: "Helps" };
 
-/** `joins`: how somebody new comes in, opening what changes it. `onPerson`: whoever runs it, on a face. */
-export function WhosHere({ seats, joins, onOpen, onPerson, onInvite }: { seats: BoardSeat[]; joins: string | null; onOpen?: () => void; onPerson?: (s: BoardSeat) => void; onInvite?: () => void }) {
+/** `joins`: how somebody new comes in, opening what changes it. `onPerson`: a face that does something, for whoever runs it; `acts`: which of them do. */
+export function WhosHere({ seats, joins, onOpen, onPerson, acts = () => true, onInvite }: { seats: BoardSeat[]; joins: string | null; onOpen?: () => void; onPerson?: (s: BoardSeat) => void; acts?: (s: BoardSeat) => boolean; onInvite?: () => void }) {
   const [all, setAll] = useState(false);
   const long = !all && seats.length > SHOWN + 1;
   const shown = long ? seats.slice(0, SHOWN) : seats;
@@ -40,7 +40,7 @@ export function WhosHere({ seats, joins, onOpen, onPerson, onInvite }: { seats: 
               </span>
             </>
           );
-          return onPerson ? (
+          return onPerson && acts(s) ? (
             <button key={s.id} type="button" data-person={s.name} data-person-role={s.role ?? "plays"} data-person-due={s.due ? "" : undefined} aria-haspopup="dialog" onClick={() => onPerson(s)} className={`nd-press rounded-[3px] ${tile}`}>{inside}</button>
           ) : (
             <span key={s.id} data-person={s.name} data-person-role={s.role ?? "plays"} className={tile}>{inside}</span>

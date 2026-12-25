@@ -29,8 +29,8 @@ test("any show's: three that pay and one that costs, no two the same, none too l
     assert.ok(few.length >= 1 && few.length <= 4 && most.length >= few.length && most.length <= 6, `${id}: ${few.length} and ${most.length}`);
     for (const rows of [few, most]) assert.equal(rows.findIndex((r) => r.v < 0) < 0 ? 0 : rows.length - rows.filter((r) => r.v < 0).length - rows.findIndex((r) => r.v < 0), 0, `${id}: what it costs is last`);
     assert.ok(few.filter((r) => r.v < 0).length <= 1 && few.every((r) => most.some((x) => x.id === r.id)), `${id}: the block's few are among its sheet's`);
-    assert.equal(new Set(p.things.map((r) => r.says)).size, p.things.length, `${id}: ${p.things.map((r) => r.says)}`);
-    assert.ok(p.all >= p.things.filter((x) => x.v).length, id);
+    for (const rows of [few, most]) assert.equal(new Set(rows.map((r) => r.says)).size, rows.length, `${id}: ${rows.map((r) => r.says)}`);
+    assert.equal(p.all, p.things.filter((x) => x.v).length, id);
     for (const r of p.things) {
       assert.ok(r.says.length > 1 && r.says.length <= 18, `${id}: "${r.says}"`);
       assert.doesNotMatch(r.says, /\b(as|for|your|of|the|and|or|in|at|to|with)$/i, `${id}: "${r.says}" leads nowhere`);
