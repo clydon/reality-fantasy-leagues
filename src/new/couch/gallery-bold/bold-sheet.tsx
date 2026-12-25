@@ -11,8 +11,7 @@ import type { Base, ChangeState, Spec } from "@/lib/game/start-gallery/index.js"
 import { useAfterReveal, useHome, useSeasonStats, wizardApi, type WizardOptions } from "../../data";
 import { useNav } from "../../nav";
 import { paths } from "../../routes";
-import { keepToPath, PracticeFinish, PracticeStrip, useNudge } from "../../tour/practice";
-import { openStartGame, type StartAlso, type StartPractice } from "../start-game";
+import { openStartGame, type StartAlso } from "../start-game";
 import { openCouchSheet } from "../couch-sheets";
 import { Btn } from "../../ui/parts";
 import { Sheet } from "../../ui/sheet";
@@ -288,7 +287,7 @@ const ownName = (words: string) => {
 };
 const EXCLUSIVE = new Set(["who", "compete", "bets", "season"]);
 /** Where this start came from, and what it can change: the episode on now (Include it), where an own-pace game starts, Play it again's
- *  game, the tour's practice, the view to open on (Describe's See it). */
+ *  game, the view to open on (Describe's See it). */
 export interface StartCtx {
   /** The first step's back: the sheet Start a game was opened from (start-game.tsx StartTarget.back). */
   back?: (() => void) | null;
@@ -296,7 +295,6 @@ export interface StartCtx {
   setLate: (on: boolean) => void;
   catchUp: number | "here" | null;
   setCatchUp: (n: number | "here" | null) => void;
-  practice?: StartPractice;
   again: string | null;
   screen: "describe" | "own" | null;
   /** "next": every game opens on just the next episode or game (a team's Next game); "season": on the season (a team's Their
@@ -337,12 +335,10 @@ export function BoldSheet({ open, onOpenChange, o, loading, error, couchId, seas
           {noCouch ? (
             <>
               <p className="type-body text-muted-foreground">Games are played on a couch. Start one and send the code, or join one with a code.</p>
-              {!start.practice && (
-                <Btn tone="must" wide onClick={() => openCouchSheet({ kind: "new" })}>
-                  <Users className="size-5" aria-hidden />
-                  Start a couch
-                </Btn>
-              )}
+              <Btn tone="must" wide onClick={() => openCouchSheet({ kind: "new" })}>
+                <Users className="size-5" aria-hidden />
+                Start a couch
+              </Btn>
             </>
           ) : error ? (
             <p className="text-row text-muted-foreground">{error.message}</p>
@@ -351,7 +347,7 @@ export function BoldSheet({ open, onOpenChange, o, loading, error, couchId, seas
               <p data-start-blocked className="type-body text-muted-foreground">
                 {o.blocked}.
               </p>
-              {/Make .* a game first/.test(o.blocked) && !start.practice && (
+              {/Make .* a game first/.test(o.blocked) && (
                 <Btn
                   tone="must"
                   wide
@@ -524,8 +520,6 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   const [busy, setBusy] = useState(false);
   // One Start, however fast the second tap (human guards: a ref, not only state).
   const starting = useRef(false);
-  // The tour's practice: Start makes nothing; its finish says so.
-  const [practiced, setPracticed] = useState<string | null>(null);
   // A rewatch: every episode there is has been seen, so a game here starts the season over (the ask is by startGame), with everybody in it again.
   const rewatch = input.ownPace && !!o.pace && o.pace.here === null;
   // Who's still in as far as you've seen, for a first move's faces: with their group's colour and what they've scored by the show's points.
@@ -533,8 +527,8 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     const colour = new Map(((stats?.groups ?? []) as { name: string; colour: string }[]).map((g) => [g.name, g.colour]));
     return ((stats?.cast ?? []) as CastStats["cast"]).filter((c) => rewatch || c.out == null).map((c) => ({ name: c.name, first: c.first, photo: c.photo, colour: c.group ? (colour.get(c.group) ?? null) : null, points: rewatch ? null : (c.points ?? null) }));
   }, [stats, rewatch]);
-  /** The first move of a game one person can make alone (never in the tour's practice, nor a sport's), or null: its Start is its start. */
-  const askOf = (spec: Spec) => (plain || sport || input.sport || start.practice ? null : firstAsk(gm, spec, people.length));
+  /** The first move of a game one person can make alone (never a sport's), or null: its Start is its start. */
+  const askOf = (spec: Spec) => (plain || sport || input.sport ? null : firstAsk(gm, spec, people.length));
   /** Nobody's been announced yet (docs/design-round/coming-season.md): a team waits to be drafted, and the front says so. */
   const nobody = !input.sport && !input.aired && !!stats && !people.length;
   /** The move Start leads to: with nobody to choose from, only a question that isn't about somebody. */
@@ -565,7 +559,6 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   };
   /** Start: the spec to the server (checked again there), the couch told after the 10-second Undo, then the game's own page. */
   const startGame = async (g: { base: Base; spec: Spec; span: Span; name: string; from: Game["from"]; pace: Pace | null; before?: Record<string, Spec>; own?: unknown[]; bots?: Bots | null }, extra: Record<string, unknown> = {}, another = false, moved: Moved | null = null) => {
-    if (start.practice) return setPracticed(say(g.name, input.nouns, true));
     if (busy || starting.current) return;
     if (rewatch && !agreed.current) return setAgain({ go: () => void startGame(g, extra, another, moved) });
     agreed.current = false;
@@ -767,19 +760,6 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     if (b) {
       const sp: Span = o.again.phase ? { from: { phase: o.again.phase }, to: null } : { from: input.from, to: o.again.to ?? null };
       setGame({ base: b, spec: withSpan(spec0, sp), span: sp, pace: null, before: {}, asked: false, from: "again", name: o.again.name, moment: null, fitted: null, own: [], bots: null });
-      setLevels([{ k: front }, { k: "base" }]);
-    }
-  }
-  // The tour's practice (its step: "Make a Prediction Sheet"): opens on the Prediction sheet's screen, where Start is the one thing
-  // to tap; Back still shows the whole gallery.
-  const [practiceOpened, setPracticeOpened] = useState(false);
-  if (!practiceOpened && start.practice) {
-    setPracticeOpened(true);
-    const b = bases.find((x) => x.id === "sheet" && verdicts.get(x.id)?.state === "plays");
-    const sp: Span = { from: input.from, to: input.from };
-    const s0 = b ? gm.baseSpec(b, sp, pg) : null;
-    if (b && s0) {
-      setGame({ base: b, spec: withSpan(s0, sp), span: sp, pace: null, before: {}, asked: false, from: "base", name: b.name, moment: null, fitted: null, own: [], bots: null });
       setLevels([{ k: front }, { k: "base" }]);
     }
   }
@@ -1337,7 +1317,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     backTo = { label: "Back to Start a game", onClick: back };
     ({ body, foot } = gameScreen(game, null, null, null, true));
     // And this kind as it would have gone, on the season they've been watching.
-    if (!sport && input.couch.id && !start.practice)
+    if (!sport && input.couch.id)
       body = (
         <>
           {body}
@@ -1637,25 +1617,6 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     );
   }
 
-  // The tour's practice: its strip on every view, and Start's finish in place of the game.
-  if (start.practice && practiced) {
-    title = "That's how a game starts";
-    subtitle = "Practice run";
-    backTo = undefined;
-    foot = null;
-    body = <PracticeFinish line={`${practiced} for ${input.label} isn't saved: this was just to show you how.`} onDone={() => onOpenChange(false)} />;
-  } else if (start.practice) {
-    // One path on the game's screen (the old practice's, the user's 2026-11-01 asks): another tap there shakes Start instead.
-    body = (
-      <div onClickCapture={level.k === "base" ? keepToPath({ on: "[data-gallery-start]", next: () => document.querySelector("[role=dialog][data-open] [data-gallery-start]"), word: "Practice: just tap Start" }) : undefined}>
-        <PracticeStrip />
-        {body}
-      </div>
-    );
-  }
-
-  // The practice, left a moment: down to Start, then it shakes (the user, 2026-11-01: "scroll down then shake Start it").
-  useNudge(!!start.practice && !practiced && level.k === "base", "[data-gallery-start]", "[data-gallery]");
   // Development only: the game on screen, for wizard-coverage.js (it drives the sheet to each value and reads what landed).
   useEffect(() => {
     if (process.env.NODE_ENV !== "production") (window as unknown as { __START_GAME__?: unknown }).__START_GAME__ = game ? { base: game.base.id, spec: game.spec, level: level.k } : { level: level.k };
@@ -1668,8 +1629,8 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     }
   }, [said]);
 
-  // Opened straight onto one kind (a card's Play it, the tour, the same again), its sheet closed closes it all; opened from the wall, it's the wall again.
-  const straight = !!(start.base || start.ready || start.again || start.practice || start.screen);
+  // Opened straight onto one kind (a card's Play it, the same again), its sheet closed closes it all; opened from the wall, it's the wall again.
+  const straight = !!(start.base || start.ready || start.again || start.screen);
   const shut = (o: boolean) => {
     if (o) return;
     if (front === "gallery" || straight || busy || levels.some((l) => l.k === "made" || l.k === "done")) return onOpenChange(false);
@@ -1693,9 +1654,8 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     at,
     setAt,
     over:
-      start.practice || resumePlate || nobody || also.length ? (
+      resumePlate || nobody || also.length ? (
         <>
-          {start.practice && <PracticeStrip />}
           {resumePlate}
           {also.map((x) => (
             <AlsoRow key={x.id} x={{ ...x, onPick: () => (onOpenChange(false), x.onPick()) }} />

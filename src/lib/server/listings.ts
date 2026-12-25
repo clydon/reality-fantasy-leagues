@@ -103,8 +103,6 @@ export interface ListingSeason {
   seasons: SeasonChoice[];
   /** Its aired episodes for the where stepper (schedule.ts stepEpisodes): nobody's seen any yet, so only a sport's titles. */
   episodes: StepEpisode[];
-  /** Its next episode to air, when the listing has one (the first-time tour shows it in Home's week: docs/PLAN-first-time-tour.md). */
-  next: { number: number; airAt: string; runtimeMin: number | null; title: string | null } | null;
 }
 
 /** What adding a show from its listing would follow, for where you are before it's added (first run, Add a show): the season
@@ -116,14 +114,13 @@ export async function listingSeason(id: number, base = TVMAZE, now = new Date(),
   const seasons = seasonChoices(found.seasons, now, found.show.name).map((s) => ({ ...s, called: called.find((c) => c.n === s.number)?.called ?? null }));
   const season = number != null ? (found.seasons.find((s) => s.number === number) ?? null) : pickSeason(found.seasons, now);
   if (number != null && !season) return null;
-  if (!season) return { hit: hitOf(found.show), season: null, seasons, episodes: [], next: null };
+  if (!season) return { hit: hitOf(found.show), season: null, seasons, episodes: [] };
   const raw = await seasonListing(season.id, base);
   const episodes = episodesOf(raw);
   const span = seasonSpan(season, raw);
   const status = seasonStatus(span, now);
   const hit = hitOf(found.show);
   const aired = airedOf(episodes, now);
-  const next = episodes.find((e) => e.airAt && Date.parse(e.airAt) > now.getTime()) ?? null;
   return {
     hit,
     season: {
@@ -137,6 +134,5 @@ export async function listingSeason(id: number, base = TVMAZE, now = new Date(),
     },
     seasons,
     episodes: stepEpisodes(episodes, aired, 0, hit.kind),
-    next: next?.airAt ? { number: next.number, airAt: next.airAt, runtimeMin: next.runtimeMin, title: next.title } : null,
   };
 }

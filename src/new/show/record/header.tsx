@@ -52,7 +52,8 @@ export function EpisodesHeader({ show, lab, back, menu, chip, line }: { show: Sh
   const from = address?.split("?")[0] ?? null;
   const known = !show.readOnly && !!from && from !== paths.show(h.seasonId, "episodes") && isTabOf(h.seasonId)(from);
   const { ctx: stats } = useEvery(h.seasonId, show, known && from!.startsWith(`${paths.show(h.seasonId, "cast")}/`));
-  const to = known ? { label: from === paths.show(h.seasonId, "cast") ? show.words.peopleTab : nameOf(address, h.seasonId, show, stats?.book ?? null), onClick: () => nav.back(from!) } : back;
+  // From a card or a row on the couch's Chat, back to it (a show's own Chat is a tab, and named as one).
+  const to = !show.readOnly && from === paths.chat() ? { label: "Chat", onClick: () => nav.back(paths.chat()) } : known ? { label: from === paths.show(h.seasonId, "cast") ? show.words.peopleTab : nameOf(address, h.seasonId, show, stats?.book ?? null), onClick: () => nav.back(from!) } : back;
   const title = `${h.show.name.replace(/^ZT\s+/, "")}${seasonTail(h)}`;
   const slides = useSlides();
   const [strip, lit, head, titles] = [useRef<HTMLDivElement>(null), useRef<HTMLElement>(null), useRef<HTMLDivElement>(null), useRef<HTMLDivElement>(null)];
