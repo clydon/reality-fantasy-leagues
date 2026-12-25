@@ -16,7 +16,7 @@ import { Ask } from "../settings/controls";
 import { CouchChatRow } from "../settings/couch-chat";
 import { Rows, Under, ValueRow } from "../settings/rows";
 import { Tile, Tiles } from "../ui/options";
-import { anyWon, wonDoor } from "../won/door";
+import { anyWon, wonDoor, WonRow } from "../won/door";
 import { PersonSheet, TeamsFollowed } from "./person-sheet";
 import { couchLine, followedHere, playedRows } from "./where";
 import { WhereSheet } from "./where-sheet";
@@ -361,7 +361,7 @@ function DetailsSheet({ couchId, onOpenChange }: { couchId: string | null; onOpe
           {here && hub && (hub.rankings || anyWon(hub)) && (
             <Rows flat data="couch-pages" className="mt-3">
               {hub.rankings && <ValueRow data="points" icon={Medal} title="Who joins in" value={top?.total ? `${top.userId === home?.user.id ? "You" : top.name}, the most` : null} onClick={() => openPage("rankings")} />}
-              {anyWon(hub) && <ValueRow data="won" icon={Trophy} title="Who’s won" value={wonDoor(hub, home?.user.id ?? "")} onClick={() => openPage("won")} />}
+              {anyWon(hub) && <WonRow data="won" icon={Trophy} title="Who’s won" said={wonDoor(hub, home?.user.id ?? "")} onClick={() => openPage("won")} />}
               <ValueRow data="numbers" icon={ChartColumn} title="By the numbers" onClick={() => openPage("numbers")} />
             </Rows>
           )}

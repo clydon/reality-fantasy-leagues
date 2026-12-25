@@ -75,7 +75,7 @@ export function Board({ onPerson, onSeason }: { onPerson: (id: string) => void; 
   const wide = slides ? rest.length * col + ((width - fixed) % col) : width - fixed;
   const fade = slides && past !== "end" ? "[mask-image:linear-gradient(to_left,transparent,#000_34px)]" : "";
   // More to the right fades out; people slid away to the left leave an edge behind them.
-  const edge = slides && past !== "start" ? "after:pointer-events-none after:absolute after:inset-y-0 after:left-full after:w-4 after:border-l after:border-edge after:bg-[linear-gradient(90deg,rgba(0,0,0,.55),transparent)]" : "";
+  const edge = slides && past !== "start" && <span aria-hidden className="pointer-events-none absolute inset-y-0 z-[1] w-4 border-l border-edge bg-[linear-gradient(90deg,rgba(0,0,0,.55),transparent)]" style={{ left: fixed }} />;
 
   // Whole seasons: the older ones wait once there are twenty games up.
   const inBand = (id: string) => w.games.filter((g) => g.band === id).length + w.runs.filter((r) => r.band === id).length;
@@ -86,7 +86,8 @@ export function Board({ onPerson, onSeason }: { onPerson: (id: string) => void; 
   const last = w.games[0] ?? null;
   const bandOf = (id: string) => w.bands.find((b) => b.id === id)!;
   const lead = last ? ((c) => (c.length ? colour(c[0]) : null))(winnersOf(last)) : null;
-  const lit = lead ? `linear-gradient(90deg, color-mix(in oklab, ${lead} 36%, transparent) 0%, transparent 96%)` : undefined;
+  // Their colour behind the last one's three rows, as one: from the edge to where the first column ends.
+  const lit = lead ? { backgroundImage: `linear-gradient(90deg, color-mix(in oklab, ${lead} 36%, transparent) 0%, transparent 96%)`, backgroundSize: `${GUTTER + label + col}px 100%`, backgroundRepeat: "no-repeat" } : undefined;
   const items: Item[] = [
     ...(last ? ([{ k: "line", id: "last", says: <><b className="mr-1.5 font-semibold text-foreground">The last one</b> {dayOf(last.ended!)}</>, first: true, lit: true }, { k: "game", g: last, band: bandOf(last.band), lit: true }, { k: "foot", g: last }] as Item[]) : []),
     ...shown.flatMap((id, i): Item[] => {
@@ -106,8 +107,8 @@ export function Board({ onPerson, onSeason }: { onPerson: (id: string) => void; 
       </span>
     ));
   /** What stays at the left of a row: its own ground, so what slides goes under it. */
-  const held = (ground: string | undefined, content: ReactNode, x: Item) => (
-    <span className={`sticky left-0 z-[1] flex flex-none items-stretch bg-background ${edge}`} style={{ width: fixed, paddingLeft: GUTTER, backgroundImage: ground }}>
+  const held = (ground: typeof lit, content: ReactNode, x: Item) => (
+    <span className="sticky left-0 z-[1] flex flex-none items-stretch bg-background" style={{ width: fixed, paddingLeft: GUTTER, ...ground }}>
       {content}
       {you && cells(x, [me])}
     </span>
@@ -130,18 +131,19 @@ export function Board({ onPerson, onSeason }: { onPerson: (id: string) => void; 
   return (
     <div ref={box} data-board={people.length} data-slides={slides || undefined}>
       <div className="sticky top-14 z-[2] flex items-stretch border-b border-border bg-background/95 pb-2.5 pt-2 backdrop-blur-sm" style={{ paddingLeft: GUTTER }}>
-        <span className={`relative z-[1] flex flex-none ${edge}`}>
-          <span className="type-small flex flex-none items-end pb-0.5 text-muted-foreground" style={{ width: label }}>
-            {counted}
-          </span>
-          {you && faces([me])}
+        <span className="type-small flex flex-none items-end pb-0.5 text-muted-foreground" style={{ width: label }}>
+          {counted}
         </span>
+        {you && faces([me])}
+        {edge}
         <div ref={head} className={`min-w-0 flex-1 overflow-hidden ${fade}`}>
           <div className="flex h-full" style={{ width: wide }}>
             {faces(rest)}
           </div>
         </div>
       </div>
+      <div className="relative">
+      {edge}
       <div
         data-slide={slides || undefined}
         className={`${items.length ? "border-b border-border" : ""} ${fade} ${slides ? "snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" : ""}`}
@@ -178,7 +180,8 @@ export function Board({ onPerson, onSeason }: { onPerson: (id: string) => void; 
               );
             const line = x.k === "line";
             return (
-              <div key={line ? x.id : "foot"} className={`sticky left-0 ${line && !x.first ? "border-t border-border" : ""}`} style={{ width, backgroundImage: line && !x.lit ? undefined : lit }}>
+              // (Over the row under it, which its season's poster stands beside.)
+              <div key={line ? `line:${x.id}` : "foot"} className={`sticky left-0 z-[2] ${line ? "pointer-events-none" : ""} ${line && !x.first ? "border-t border-border" : ""}`} style={{ width, ...(line && !x.lit ? {} : lit) }}>
                 {line ? (
                   <div className="relative flex min-h-[30px] items-end pb-1" style={{ paddingLeft: GUTTER, paddingRight: GUTTER }}>
                     {x.band && !bare && (
@@ -201,6 +204,7 @@ export function Board({ onPerson, onSeason }: { onPerson: (id: string) => void; 
           })}
         </div>
       </div>
+      </div>
       {waiting > 0 && (
         <button type="button" data-older={waiting} onClick={() => setAll(true)} className="nd-press flex min-h-12 w-full items-center gap-2 border-b border-border px-4 text-left text-row font-semibold">
           <span className="flex-1">{count(waiting, "older game")}</span>
@@ -221,14 +225,17 @@ function Name({ g, band, width, bare }: { g: WonGame; band?: WonBand; width: num
   return <Label name={g.name} lines={[band?.name, g.on, won, g.nobody ? "Nobody scored" : g.together ? "Together" : null]} width={width} bare={bare} art={band} />;
 }
 function Label({ name, lines, width, bare, art }: { name: string; lines: (string | null | undefined)[]; width: number; bare: boolean; art?: WonBand }) {
+  // A long word goes a little smaller before it breaks ("Championship" beside six faces).
+  const longest = Math.max(...name.split(/[\s-]+/).map((x) => x.length));
+  const px = Math.max(11, Math.min(13, Math.floor((130 * (width - (bare ? 0 : ART) - 4)) / (longest * 7.5)) / 10));
   return (
-    <span className="relative flex flex-none flex-col justify-center py-1.5 pr-1.5" style={{ width, paddingLeft: bare ? 0 : ART }}>
+    <span className="relative flex flex-none flex-col justify-center py-1.5 pr-1" style={{ width, paddingLeft: bare ? 0 : ART }}>
       {art && !bare && (
         <span className="absolute left-0 top-0.5">
           <Poster b={art} w={28} />
         </span>
       )}
-      <b className="hyphens-auto text-body-small font-semibold leading-[1.15] [overflow-wrap:break-word]" lang="en">
+      <b className="hyphens-auto text-body-small font-semibold leading-[1.15] [overflow-wrap:break-word]" lang="en" style={px < 13 ? { fontSize: px } : undefined}>
         {name}
       </b>
       {lines.filter(Boolean).map((l) => (

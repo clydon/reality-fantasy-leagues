@@ -20,14 +20,16 @@ import { ShowArt } from "../ui/show-bar";
 /** What's being read and by whom, for every piece of the page. */
 export interface Read {
   w: Won;
+  /** The whole of it, where `w` is one season's. */
+  all: Won;
   /** Whoever's reading, in the read's numbers; -1: not in any of it. */
   me: number;
   couchId: string | null;
   again: CouchHub["again"];
 }
 const Ctx = createContext<Read | null>(null);
-export function WonRead({ won, me, couchId, again, children }: { won: Won; me: string; couchId: string | null; again: CouchHub["again"]; children: ReactNode }) {
-  return <Ctx.Provider value={{ w: won, me: meIn(won, me), couchId, again }}>{children}</Ctx.Provider>;
+export function WonRead({ won, all = won, me, couchId, again, children }: { won: Won; all?: Won; me: string; couchId: string | null; again: CouchHub["again"]; children: ReactNode }) {
+  return <Ctx.Provider value={{ w: won, all, me: meIn(won, me), couchId, again }}>{children}</Ctx.Provider>;
 }
 export const useWon = () => useContext(Ctx)!;
 

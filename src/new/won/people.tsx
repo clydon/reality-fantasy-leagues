@@ -8,11 +8,12 @@ import { openCouchSheet } from "../couch/couch-sheets";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
 import { useMe } from "../session";
-import { Rows, ValueRow } from "../settings/rows";
+import { Rows } from "../settings/rows";
 import { Avatar } from "../ui/bars";
 import { SectionHead } from "../ui/parts";
 import { ShowArt } from "../ui/show-bar";
 import { Board } from "./board";
+import { WonRow } from "./door";
 import { Between, Came, count, FaceOff, Headline, Mark, mostIn, onBands, OnRow, Poster, Result, useColour, useWon, wash } from "./pieces";
 
 // Who's won's pages (docs/design-round/whos-won.md): everybody, as the scoreboard; you and somebody; your record; a season. A tap on a face is you and them,
@@ -73,9 +74,14 @@ export function Everybody({ onPerson, onSeason }: { onPerson: (id: string) => vo
 /** The seasons that aren't over, for you: one stands; more are a row, with how many. */
 function StillOn({ bands }: { bands: WonBand[] }) {
   const [open, setOpen] = useState(false);
-  if (bands.length === 1) return <OnRow band={bands[0]} />;
+  if (bands.length === 1)
+    return (
+      <div className="border-b border-border">
+        <OnRow band={bands[0]} />
+      </div>
+    );
   return (
-    <div data-still-on={bands.length}>
+    <div data-still-on={bands.length} className="border-b border-border">
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="nd-press flex min-h-14 w-full items-center gap-3 border-t border-border px-4 py-1.5 text-left">
         <span className="flex flex-none" aria-hidden>
           {bands.slice(0, 3).map((b, i) => (
@@ -168,11 +174,11 @@ export function Yours({ onPerson, whole }: { onPerson: (id: string) => void; who
 
 /** From where a door landed you to the page itself. */
 function Whole({ onClick }: { onClick: () => void }) {
-  const { w, me } = useWon();
+  const { all, me } = useWon();
   return (
     <div className="px-4 pt-6">
       <Rows>
-        <ValueRow icon={Trophy} title="Everybody’s wins" value={doorOf(w, me)} data="everybody" onClick={onClick} />
+        <WonRow icon={Trophy} title="Everybody’s wins" said={doorOf(all, me)} data="everybody" onClick={onClick} />
       </Rows>
     </div>
   );
@@ -263,7 +269,7 @@ export function Season({ whole }: { whole?: () => void }) {
 const LINES = 6;
 /** A season's one-week games as one: whose the most were, a face for each in order, then a line each, the last first. */
 function Run({ r }: { r: WonRun }) {
-  const { w, me } = useWon();
+  const { w, all: whole, me } = useWon();
   const colour = useColour();
   const [all, setAll] = useState(false);
   const most = mostIn(r);
@@ -281,6 +287,7 @@ function Run({ r }: { r: WonRun }) {
             {r.name}
             {top.length ? `, ${most[0].n}${top.length > 1 ? " each," : ""} of ${of}` : `, ${of}`}
           </span>
+          {whole.games.length > 0 && <small className="type-small block text-muted-foreground">Not counted in the games won</small>}
         </span>
       </div>
       {r.games.length > 2 && (
@@ -289,8 +296,8 @@ function Run({ r }: { r: WonRun }) {
             {r.games.map((g) => {
               const who = g.who.includes(me) ? me : g.who[0];
               return (
-                <span key={g.id} className={`relative block rounded-[3px] [&>span]:!size-full [&_span]:!outline-0 ${who === me ? "outline-2 outline-foreground" : ""}`} style={{ aspectRatio: 1 }}>
-                  {who === undefined ? <span className="block rounded-[3px] bg-secondary" /> : <Mark i={who} size={32} />}
+                <span key={g.id} className={`relative block rounded-[3px] [&>span]:!size-full ${who === me ? "outline-2 outline-foreground" : ""}`} style={{ aspectRatio: 1 }}>
+                  {who === undefined ? <span className="block rounded-[3px] bg-secondary" /> : <Avatar id={w.people[who].id} name={w.people[who].name} size={32} bot={w.people[who].gone === "bot"} />}
                   {g.who.length > 1 && <b className="type-num absolute -bottom-0.5 -right-0.5 rounded-[2px] bg-background px-0.5 text-badge">+{g.who.length - 1}</b>}
                 </span>
               );

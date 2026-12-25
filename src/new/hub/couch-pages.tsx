@@ -36,7 +36,7 @@ import { PushedPage, usePushedPage } from "../ui/page";
 import { Btn, Row, SectionHead } from "../ui/parts";
 import { ShowArt } from "../ui/show-bar";
 import { openCouchSheet } from "../couch/couch-sheets";
-import { anyWon, winsFor, wonDoor, wonSentence } from "../won/door";
+import { anyWon, winsFor, wonDoor, WonRow, wonSentence } from "../won/door";
 import { WhosWon } from "../won/page";
 import { goneHome } from "../show/finish";
 import { useShow } from "../show/use-show";
@@ -240,7 +240,7 @@ function WonDoor({ hub, me }: { hub: CouchHub; me: string }) {
   return (
     <div className="px-4 pt-3.5">
       <Rows data="won-door">
-        <ValueRow data="won" icon={Crown} title="Who’s won the most" value={wonDoor(hub, me)} onClick={() => page.show()} />
+        <WonRow data="won" icon={Crown} title="Who’s won the most" said={wonDoor(hub, me)} onClick={() => page.show()} />
       </Rows>
     </div>
   );

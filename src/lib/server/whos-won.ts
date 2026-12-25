@@ -60,7 +60,7 @@ function told(t: Told): WonIn {
     band,
     rows: t.rows,
     over: t.over,
-    one: !only ? null : t.what && t.header.sportsLeague && !t.header.sportsSlate ? t.what : epName(w, t.through, "short"),
+    one: !only ? null : t.what && t.header.sportsLeague && !t.header.sportsSlate ? t.what : epName(w, t.through, "long"),
     part: [w.episode.toLowerCase(), w.episodes.toLowerCase()],
     through: epName(w, t.through, "long"),
     at: t.at,

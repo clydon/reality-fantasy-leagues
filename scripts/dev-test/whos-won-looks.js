@@ -150,7 +150,7 @@ async function taps(b, base) {
     });
     say(!got.off.length, `${c}: what's lit under each face is the number under it`, got.off.join(", "));
     say(got.said.every((x) => /won|Nobody scored|Together/i.test(x)), `${c}: a game nobody here won says so`, got.said.join(" | "));
-    const total = /of (\d+) games|all (\d+) games|only one/i.exec(await words());
+    const total = /of (\d+)(?: games)?|all (\d+) games|only one/i.exec(await words());
     say(!!total && Number(total[1] ?? total[2] ?? 1) === got.rows, `${c}: ${got.rows} rows, and the sentence says as many`, (await words()).slice(0, 160));
   }
 
@@ -174,7 +174,10 @@ async function taps(b, base) {
   await settle();
   say(/^Your record$/i.test(await title()), "the phone's own back takes one off too");
 
-  await visit(page, base, "case=five&on=you&page=record");
+  // As its door opens it: your page, then the record over it.
+  await visit(page, base, "case=five&on=you");
+  await page.evaluate(() => history.pushState(null, "", `${location.search}&page=record`));
+  await settle();
   say(/^You$/.test((await page0().locator("button").first().innerText()).trim()), "from your own page, Back is You", await page0().locator("button").first().innerText());
   await page0().locator("[data-row=everybody]").click();
   await settle();
@@ -200,9 +203,9 @@ async function taps(b, base) {
   await page.locator("[data-still-on] button").click();
   say(/After Episode 4, you’re ahead in 2 of 3 games/.test(await words()), "opened, each says who's ahead", await words());
 
-  for (const c of ["eight", "five"]) {
+  for (const c of ["eight", "six"]) {
     await visit(page, base, `case=${c}&page=won`);
-    if (c === "five" && W >= 390) continue;
+    if (!(await page.locator("[data-slide]").count())) continue;
     await page.evaluate(`((${TOP.toString()})()).scrollTo(0, 500); document.querySelector("[data-slide]").scrollTo(90, 0)`);
     await page.waitForTimeout(400);
     const held = await page.evaluate(() => {

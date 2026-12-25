@@ -64,9 +64,9 @@ test("you and somebody: a row lit from the side of whoever beat the other, as ma
 
 test("your record, and a season's own page", () => {
   assert.match(page("five", "you").text, /^You’ve won 2 of 7 You finish about 2nd on average \(2\.1\)\. Where you came 3rd of 5 Couch Cup Survivor 51 Riley won/);
-  assert.match(page("none", "you").text, /^You haven’t finished a game with anybody yet On now/);
+  assert.match(page("none", "you").text, /^No games won yet On now/);
   const s51 = page("five", "s51");
   assert.equal((s51.html.match(/data-result=/g) ?? []).length, 2);
   assert.match(s51.text, /Riley won again Couch Cup by 4 points 2nd 3rd 4th 5th Play it again on Survivor 52 Jordan won Outlast with 1 life left/);
-  assert.match(page("sports", "nfl").text, /Riley won the most Weekly Pick’em, 6 of 17 weeks/);
+  assert.match(page("sports", "nfl").text, /Riley won the most Weekly Pick’em, 6 of 17 weeks Not counted in the games won/);
 });

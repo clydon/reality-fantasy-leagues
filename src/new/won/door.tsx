@@ -6,6 +6,7 @@ import { called, doorLine, doorOf, meIn } from "@/lib/game/whos-won-words";
 import { nobodyScored, winnersOf, winsIn, type Won } from "@/lib/game/whos-won";
 import type { CouchHub, GameView } from "../data";
 import { Rows, ValueRow } from "../settings/rows";
+import type { LucideIcon } from "lucide-react";
 
 // What Who's won says on the screens it opens from (page.tsx is the page): the same numbers, by the same rule, and light, since these are on every page.
 
@@ -17,6 +18,11 @@ export const wonSentence = (hub: CouchHub | undefined, me: string): string | nul
 export const anyWon = (hub: CouchHub | undefined): boolean => !!hub && winsIn(hub.won).total > 0;
 /** Somebody's own, for anywhere that says how many they've won. */
 export const winsFor = (hub: CouchHub | undefined, id: string) => (hub ? winsIn(hub.won).rows.find((r) => r.id === id) : undefined);
+
+/** A row that opens it: what it says at the end of the line, or, longer than there's room for, under its name (never cut). */
+export function WonRow({ said, ...row }: { icon: LucideIcon; title: string; said: string | null; data: string; onClick: () => void }) {
+  return <ValueRow {...row} {...(said && said.length > 16 ? { line: said } : { value: said })} />;
+}
 
 /**
  * A show's Games tab's way in, once a game here is over: who won here. `won`: your own finished games (the tab's read); `others`: the couch's you're not in,
@@ -41,7 +47,7 @@ export function WonHere({ won, others = [], me, onClick }: { won: Won | undefine
   return (
     <section className="mt-[26px] px-4">
       <Rows>
-        <ValueRow icon={Crown} title={over ? "Who won here" : "Finished games"} value={value} data="won-here" onClick={onClick} />
+        <WonRow icon={Crown} title={over ? "Who won here" : "Finished games"} said={value} data="won-here" onClick={onClick} />
       </Rows>
     </section>
   );

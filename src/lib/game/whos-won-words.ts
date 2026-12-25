@@ -144,7 +144,7 @@ export function doorLine(w: Won, me: number): string {
 /** "You've won 2 of 7", and where you usually come. */
 export function yoursOf(s: Wins, me: number): { head: string; line: string | null } {
   const r = s.rows.find((x) => x.i === me);
-  if (!r) return { head: "You haven’t finished a game with anybody yet", line: null };
+  if (!r) return { head: "No games won yet", line: null };
   return { head: `You’ve won ${r.won === r.of && r.of > 1 ? allOf(r.of, GAMES) : `${r.won || "none"} of ${r.of}`}`, line: finishWords(r) };
 }
 /** Where somebody comes, to them: "You usually finish 1st.", "You finish about 2nd on average (2.1).", "You came 3rd." */

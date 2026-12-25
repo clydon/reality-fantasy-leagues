@@ -18,7 +18,7 @@ export function Still({ c, at }: { c: string; at: string }) {
   return (
     <SessionProvider me={{ ...w.me, isSuperAdmin: false, impersonating: false }}>
       <LookProvider look={look}>
-        <WonRead won={won} me={w.me.id} couchId="couch" again={w.hub.again}>
+        <WonRead won={won} all={w.hub.won} me={w.me.id} couchId="couch" again={w.hub.again}>
           {at === "all" ? <Everybody onPerson={none} onSeason={none} /> : at === "you" ? <Yours onPerson={none} whole={none} /> : season ? <Season whole={none} /> : <Together them={won.people.findIndex((p) => p.id === at)} />}
         </WonRead>
       </LookProvider>

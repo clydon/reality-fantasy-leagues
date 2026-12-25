@@ -92,7 +92,7 @@ function Pages({ pages, won, again, couchId, me, door, retry }: Props) {
         const common = { open: !!l, onClose: at === top ? back : () => {}, back: under ? nameOf(under) : !at && l && onItsOwn() ? door : "Back" };
         const wait = retry ? <DidntLoad again={retry} /> : <Waiting />;
         const reading = (w: Won, body: ReactNode) => (
-          <WonRead won={w} me={me} couchId={couchId} again={again}>
+          <WonRead won={w} all={won} me={me} couchId={couchId} again={again}>
             {body}
           </WonRead>
         );

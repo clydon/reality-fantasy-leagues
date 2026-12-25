@@ -38,7 +38,7 @@ test("a win is a finished game that ran longer than an episode; a season's one-e
   assert.deepEqual(won(w), { ann: 1, bo: 1, cy: 0 }, "three weeks are in nobody's wins");
   assert.equal(winsIn(w).total, 2);
   assert.deepEqual(w.games.map((g) => g.id), ["cup", "t"]);
-  assert.deepEqual(w.runs.map((r) => [r.name, r.part[1], r.games.map((g) => g.when), r.played]), [["Weekly Pick'em", "episodes", ["Ep 1", "Ep 2", "Ep 3"], [3, 3, 2]]]);
+  assert.deepEqual(w.runs.map((r) => [r.name, r.part[1], r.games.map((g) => g.when), r.played]), [["Weekly Pick'em", "episodes", ["Episode 1", "Episode 2", "Episode 3"], [3, 3, 2]]]);
   assert.equal(W.runSays(w, w.runs[0], [me(w), me(w, "bo"), me(w, "cy")], me(w)), "Weekly Pick'em, Survivor 51, 3 episodes: you won 2, Bo won 1, Cy won 1", "a shared week is each of theirs");
   // A couch that has finished nothing else counts those.
   const only = wonFrom([week("w1", 1, ["ann", "bo"]), week("w2", 2, ["ann", "bo"]), week("w3", 3, ["bo", "ann"])], people);
@@ -173,7 +173,7 @@ test("you, and you against somebody", () => {
   const s = winsIn(w);
   assert.deepEqual(W.yoursOf(s, me(w)), { head: "You’ve won 2 of 4", line: "You usually finish 1st." });
   assert.deepEqual(W.yoursOf(s, me(w, "cy")), { head: "You’ve won none of 4", line: "You usually finish 3rd." });
-  assert.deepEqual(W.yoursOf(s, -1), { head: "You haven’t finished a game with anybody yet", line: null });
+  assert.deepEqual(W.yoursOf(s, -1), { head: "No games won yet", line: null });
   const b = betweenIn(w, me(w), me(w, "bo"));
   assert.deepEqual([b.you, b.them, b.level, b.games.map((x) => x.g.id)], [1, 2, 1, ["a", "b", "c", "d"]]);
   assert.deepEqual(W.beatWords("Bo", b), { head: "Bo’s beaten you twice", line: "You’ve beaten Bo once, in 4 games together." });

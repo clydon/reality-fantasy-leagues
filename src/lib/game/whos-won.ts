@@ -66,7 +66,7 @@ export interface WonRun {
   part: [string, string];
   /** How many of them each was in, in `people`'s order. */
   played: number[];
-  /** Each, the first first: when it was ("Week 3"), and who won it, in `people`'s numbers (several who shared it; nobody, none). */
+  /** Each, the first first: what kind it was, when ("Week 3"), and who won it, in `people`'s numbers (several who shared it; nobody, none). */
   games: { id: string; seasonId: string; name: string; when: string; who: number[]; ended: string }[];
 }
 
@@ -103,7 +103,7 @@ export interface WonIn {
   band: WonBand;
   rows: WonRowIn[];
   over: boolean;
-  /** The one episode or week it was on, short ("Ep 4", "Week 3"); null: it ran longer. */
+  /** The one episode, week or game it was on, by its name ("Episode 4", "Week 3", "Cowboys at Eagles"); null: it ran longer. */
   one: string | null;
   /** Its episode's word, one and many ("week", "weeks"). */
   part: [string, string];
@@ -184,7 +184,7 @@ export function wonOf(games: WonIn[], people: { userId: string; name: string }[]
       games: all.map((x) => ({
         id: x.g.id,
         seasonId: x.g.seasonId,
-        name: x.g.name,
+        name: x.g.kind,
         when: cap(x.g.one!),
         who: x.g.coop || x.none ? [] : [...x.places].flatMap(([i, p]) => (p === 1 ? [i] : [])),
         ended: iso(x.g.at),
