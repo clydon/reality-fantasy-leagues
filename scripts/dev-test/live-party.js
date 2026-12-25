@@ -190,6 +190,13 @@ function read() {
       await page.waitForSelector(`[data-lobby="${LOBBY}"]`, { timeout: 30_000 }).catch(() => log(p.id, "the game's not on the door"));
       await shot("the door");
       await tap(`[data-lobby="${LOBBY}"]`);
+      // Walking in on a game that's on: what there is to see, a second at a time.
+      if (p.third)
+        for (let k = 0, from = Date.now(); k <= 10; k++) {
+          await wait(Math.max(0, from + k * 1000 - Date.now()));
+          await page.screenshot({ path: path.join(OUT, `arrive-${p.id}-${String(k).padStart(2, "0")}.png`) }).catch(() => {});
+          log(p.id, `[arrive-${p.id}-${String(k).padStart(2, "0")}.png] ${((Date.now() - from) / 1000).toFixed(1)} s in`);
+        }
       await page.waitForSelector("[data-open-lobby],[data-watch-along]", { timeout: 30_000 }).catch(() => log(p.id, "never got in"));
       await wait(1_500);
       await shot("in");

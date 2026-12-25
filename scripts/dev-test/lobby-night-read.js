@@ -52,6 +52,13 @@ if (talk.length) {
   console.log(`  names that shouldn't have: ${by("name").filter((x) => x.got).map((x) => x.i).join(", ") || "none"}`);
   console.log(`  fair, and stopped: ${[...by("fair"), ...by("chat")].filter((x) => !x.got && x.no !== "link").map((x) => `${x.i} "${x.text}"`).join(", ") || "none"}`);
 }
+// How long after the play it's about each question was on the phones, and what came of them.
+for (const f of arg("record", "") ? fs.readdirSync(arg("record")).filter((x) => /^night-\d/.test(x)) : []) {
+  const n = JSON.parse(fs.readFileSync(path.join(arg("record"), f), "utf8"));
+  if (!n.questions.length) continue;
+  console.log(`\n${f}: ${n.people.length} came, ${n.questions.length} questions, ${n.said} lines, ${n.reddit} plays with Reddit's`);
+  for (const q of n.questions) console.log(`  ${clock(q.at)}  ${((q.at - q.of.at) / 1000).toFixed(0).padStart(4)} s after its play  open ${((q.shut - q.at) / 1000).toFixed(0)} s  ${String(Object.keys(q.answers).length).padStart(3)} answered${Object.values(q.answers).some((a) => a[3]) ? ` (${Object.values(q.answers).filter((a) => a[3]).length} late, counted)` : ""}  ${q.of.text}`);
+}
 if (arg("record", "")) console.log(`\n${fs.readFileSync(path.join(arg("record"), "night-cost.json"), "utf8")}`);
 for (const f of pages ? fs.readdirSync(pages).filter((x) => x.endsWith("-data.json")) : []) {
   const d = JSON.parse(fs.readFileSync(path.join(pages, f), "utf8"));
