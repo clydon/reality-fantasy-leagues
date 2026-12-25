@@ -75,14 +75,27 @@ Looked at on a copy with a dozen Survivor seasons in, at 390: Add a show, the se
 | | |
 | --- | --- |
 | A, the step | done: `scripts/survivor-season.js`, `library.js survivor <n>`; a season's own rules, the readers' question, every face |
-| A, the seasons | 44 of 50 whole and passing: all but 7, 22, 23, 27, 38 and 40, which wait for `returns`. Eleven looked at on a phone, one played as a game |
-| A2, Australia | ten pass: 1, 3, 4, 5, 7, 9 to 13. 2, 6, 8 and 14 wait for `returns` |
+| A, the seasons | **All 50 whole and passing.** 22, 23, 27, 38 and 40 say their way back from the start; 7's was sprung, and is told from its own episode (`season.rules.later`). Those six go in once release 5.20 is live. Eleven of the others looked at on a phone, one played as a game |
+| A2, Australia | **All 14 pass.** 2, 6, 8 and 14 had a way back sprung on everybody: told from the episode that sprang it, after 5.20. Where the place they waited is one or two people's for an episode (6, 8, 14) it's in the words and not on their faces |
 | B, the survey | done: [SURVEY-challenge.md](SURVEY-challenge.md) |
-| B, the seasons | 21 whole and passing: 2 to 15, 18, 19, 20, 22, 23, 34, All Stars 5. The rest wait for `every-show` (shape) or `returns`. 1 is five people who win or lose every mission together: nothing to pick between, so it isn't made |
-| C | looked at on a phone: Add a show lists a row a season and eight at most. The idea, one row a show, is drawn over the real screen and with the user |
+| B, the seasons | **48 made: every season but 1 and 42,** All Stars 1 to 5, USA 1 and 2, World Championship. 42 is on the site already. 1 is five people who win or lose every mission together: nothing to pick between, so it isn't made. 26, 30 and 32 say their way back from the start; 28, 36, 37 and 38 had one sprung on them; 21, 24, 26, 32, 36, 37, 38 and 41 have pairs that change. 16, 27 and 40 are looked at on a phone |
+| C | one row a show: the user's yes, December 24, 5:38 PM; branch `one-row-519`, in release 5.19 |
 
 ## What bites
 
+- **Whoever comes back was left out of every question after it** on a season whose way back is a later change (`season.rules.later`): what was asked went by the rules as they stand in Episode 1. `comebackFrom` (db/rulebooks.js) says from which episode, and the research, the desk and the library all ask it now.
+- **Where only a write-up says which of a week's two episodes it was** (a purge, a return): `<season>/answers/exits.json` in the makers' folder, `{ "Full Name": { "10/11": 10, "back": 5 } }`. Never in this repo: it's a result.
+- **A reader can have a duel backwards** (The Challenge 30, one of its write-ups): two pages that agree beat it, and the write-up is put right by hand in `answers/gaps.json`.
+- **Two tables that agree can both be wrong** (Survivor 7: both wikis put a return in the immunity column). `settle` in `answers/gaps.json` with `"over": true` goes over them, for something a person has looked at.
+- **A place to wait is said on the face of everybody who's out** (selectors.ts `waitsAt`), till a result says they're out of it for good. So once the last way back is over, whoever goes is out of it the same night (`stintsOf`, challenge-season.js).
+- **A sentence can sound like somebody was put up when they put up others** ("won the mission and put another team into the Dome"; "saved from being nominated"; "a penalty for the next challenge"). `cells.js` prints what each cell was read as: look at it for every new season.
+- **A council is in the episode its votes say.** The dataset's list of who's in is a night ahead of its votes in a few seasons (22, 27, Australia 8), and an exit dated by it was a night late. The season's own write-ups said so: `check` names an episode whose write-up doesn't name whoever its results say went, and that's worth reading every time.
+- **Somebody who comes back** is `stintsOf` and `nightFor` (survivor-season.js): in and out night by night. `node ~/.gys/library/tools/survivor-over.js <library dir> <folder…>` prints it in counts.
+- **Somebody new partway is shown from the first night,** in a group of their own if they came as a pair (The Challenge 27): the app has no "not here yet" (SHOW-GAPS 17).
+- **Three Challenge spin-offs have an order.** All Stars 5, USA 1 and World Championship make their show a game here, so each goes in before its show's other seasons, which carry rules of their own (`FIRST` in `scripts/challenge-season.js`).
+- **What a chart marks as winning the day isn't the same thing all season.** Where a season has teams for a while, the guide says whose day it was in those weeks and the chart in the others (`stages` in `challenge-rules.js`). `node ~/.gys/challenge-sources/over.js <library dir> <folder…>` prints a season an episode a line, in counts: look at it before anything else.
+- **A week over two episodes:** the elimination is won the night somebody lost it, which the cast's own table dates.
+- **The fan wiki's cast tables date everybody by the episode's title,** a second look at every exit: `node ~/.gys/challenge-sources/dates.js <library dir>`. On 2026-12-24 it put four exits of season 5 right and five finalists on the day they were cut; three it says otherwise in 6 and 15 are Wikipedia's and the write-ups' to say.
 - **Never make a season again in `~/.gys/library` while somebody's importing from it.** `LIBRARY_DIR=<a copy>` makes it beside, and `node tools/differ.js <a> <b> <season…>` says what moved.
 - **A no has to have been said.** A chart that marks three of a winning team of sixteen isn't saying the others lost (The Challenge, twelve seasons), and a page whose names can't be read isn't saying they did nothing. `library.js check` holds a file to that.
 - **The Survivor Wiki's and Wikipedia's vote tables put one to five label columns before the first vote,** and draw the jury's vote as one more column.

@@ -1,7 +1,9 @@
 import { momentsFor } from "@/lib/game/formats/rulebook-moments.js";
+import { blocksAt } from "@/lib/game/formats/rulebook-patch.js";
 import { comebackFromLeft } from "@/lib/game/formats/rulebook-roster.js";
 import type { RulebookAliases, RulebookBlocks } from "@/lib/game/formats/rulebook-schema";
 import { isReturn, outOfTurn } from "@/lib/game/stints.js";
+import { inForceEdits } from "@db/rulebooks.js";
 import { whoIsInOf } from "@db/who-is-in.js";
 import { SEASON_NAME } from "./desk";
 import { pool } from "./db";
@@ -70,16 +72,19 @@ export function doubtsIn(all: Row[], book: { blocks: RulebookBlocks; aliases: Ru
 
 /** The doubts of `seasonId` alone, or of every season with a result in the last three months. `comesBack`: whether its rules bring people back. */
 export async function returnDoubts(seasonId: string | null = null): Promise<{ seasonId: string; season: string; comesBack: boolean; doubts: ReturnDoubt[] }[]> {
-  const { rows: books } = await pool.query<{ id: string; season: string; blocks: RulebookBlocks; aliases: RulebookAliases | null }>(
-    `SELECT ss.id, ${SEASON_NAME} AS season, r.blocks, r.aliases FROM rulebooks r JOIN show_seasons ss ON ss.rulebook_id = r.id JOIN shows s ON s.id = ss.show_id
+  const { rows: books } = await pool.query<{ id: string; book: string; season: string; blocks: RulebookBlocks; aliases: RulebookAliases | null }>(
+    `SELECT ss.id, r.id AS book, ${SEASON_NAME} AS season, r.blocks, r.aliases FROM rulebooks r JOIN show_seasons ss ON ss.rulebook_id = r.id JOIN shows s ON s.id = ss.show_id
       WHERE ($1::uuid IS NULL OR ss.id = $1)
         AND ($1::uuid IS NOT NULL OR EXISTS (SELECT 1 FROM season_decisions d WHERE d.season_id = ss.id AND d.decided_at > now() - interval '90 days'))
         AND (r.blocks->'twists' @> '[{"type": "comeback", "who": "peopleWhoLeft"}]'
+             OR EXISTS (SELECT 1 FROM rulebook_edits e WHERE e.rulebook_id = r.id AND e.status = 'in_force' AND e.kind = 'show_changed' AND e.ops::text LIKE '%peopleWhoLeft%')
              OR EXISTS (SELECT 1 FROM season_decisions d WHERE d.season_id = ss.id AND d.kind = 'elimination' AND d.status <> 'rejected'
                          GROUP BY lower(COALESCE(d.applied->>'castawayName', d.castaway_name)) HAVING count(*) > 1))`,
     [seasonId]
   );
   if (!books.length) return [];
+  // By its rules as they came to be: a way back the show sprang partway through is a change to them.
+  for (const b of books) b.blocks = blocksAt(b.blocks, await inForceEdits(pool, b.book), Infinity);
   const { rows } = await pool.query<Row & { season_id: string }>(
     `SELECT season_id, episode_number AS n, kind, COALESCE(applied->>'castawayName', castaway_name) AS name, COALESCE(applied->>'method', method) AS method,
             COALESCE(applied->>'eventType', event_type) AS type, status = 'pending' AS waits

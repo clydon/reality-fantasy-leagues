@@ -32,6 +32,7 @@ const { BUILT_IN_BLOCKS, rulebookFor } = require("../src/lib/game/formats/blocks
 const { blocksFromFormat } = require("../src/lib/game/formats/rulebook-from-format.js");
 const { compileRulebook } = require("../src/lib/game/formats/rulebook-compile.js");
 const { applyOps, blocksAt, mergeAtEpisode } = require("../src/lib/game/formats/rulebook-patch.js");
+const { comebackFromLeft } = require("../src/lib/game/formats/rulebook-roster.js");
 const { blocksProblems, kindOf } = require("../src/lib/game/formats/rulebook-schema.js");
 const { formatProblems } = require("../src/lib/game/formats/define.js");
 const ShowFormats = require("./show-formats.js");
@@ -279,6 +280,19 @@ async function inForceEdits(db, id) {
     [id]
   );
   return rows.map((r) => ({ id: r.id, kind: r.kind, fromEpisode: r.from_episode, ops: r.ops || [], summary: r.summary, source: r.source, createdBy: r.created_by, at: r.approved_at || r.created_at }));
+}
+
+/**
+ * From which episode a season's rules bring back people who've left: 1 where they always did, an edit's own where the show sprang it (season-file.ts
+ * LaterRules), null where they never do. The base blocks alone don't say: asked by them, a season with a way back sprung on it lost whoever came back.
+ */
+async function comebackFrom(db, seasonId) {
+  const { rows } = await db.query("SELECT r.id, r.blocks FROM show_seasons ss JOIN rulebooks r ON r.id = ss.rulebook_id WHERE ss.id = $1", [seasonId]);
+  if (!rows.length) return null;
+  if (comebackFromLeft(rows[0].blocks)) return 1;
+  const edits = await inForceEdits(db, rows[0].id);
+  const hit = edits.find((e) => comebackFromLeft(blocksAt(rows[0].blocks, edits, e.fromEpisode)));
+  return hit ? hit.fromEpisode : null;
 }
 
 /**
@@ -979,7 +993,7 @@ async function refreshShowRulebooks(db, slug) {
 }
 
 module.exports = {
-  rulebooksOn, seasonLive, setRulebooksOn, sameData, legacyBase, readerOf, inForceEdits, compileChain, saveChain,
+  rulebooksOn, seasonLive, setRulebooksOn, sameData, legacyBase, readerOf, inForceEdits, comebackFrom, compileChain, saveChain,
   getRulebook, listLibrary, seasonRulebook, seasonIdOf, rulebookForLeague, createRulebook, copyRulebook, saveBlocks, setPhaseStart,
   leaguesUsing, lineage, compiledFor, seasonRulebookFormat, seasonResearchRulebook,
   sourceFor, ensureTemplate, ensureLibraryEntry, knownPhaseStarts, phaseCues, ensureSeasonRulebook, ensureLeagueRulebook, madeFormat,
