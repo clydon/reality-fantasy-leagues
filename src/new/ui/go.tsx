@@ -17,10 +17,12 @@ const Face = ({ children, line, off }: { children: ReactNode; line?: ReactNode; 
     <span aria-hidden className={`absolute inset-0 -z-10 ${CUT} ${off ? "bg-secondary" : "bg-chyron"}`} />
     <b className="type-caption flex-none whitespace-nowrap text-num-lead leading-none">{children}</b>
     {line && (
-      <span data-go-line className="ml-auto mr-3 min-w-0 text-right text-body-small font-bold leading-tight">
+      <>
         <span className="sr-only">, </span>
-        {line}
-      </span>
+        <span data-go-line className="ml-auto mr-3 min-w-0 text-right text-body-small font-bold leading-tight">
+          {line}
+        </span>
+      </>
     )}
   </>
 );

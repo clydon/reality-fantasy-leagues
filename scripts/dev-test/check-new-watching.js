@@ -456,7 +456,7 @@ async function newcomer(pool, who, approved = true) {
       check(choices.length === 2 && /^Season 1 · On now · 8 episodes$/.test(choices[0]) && /^Season 0 · Coming up · 2 episodes$/.test(choices[1]) && (await sheet(page).locator("[data-where-season='1']").count()) === 1, "the season picker: both seasons, latest first, the listing's own picked", JSON.stringify(choices));
       await shot("season-picker", page);
       await sheet(page).locator("[data-where-season-pick]").selectOption("0");
-      await sheet(page).locator("[data-where='ZT Late Bloomer 0']").waitFor({ timeout: 15000 });
+      await sheet(page).locator("[data-where='ZT Late Bloomer 0']").waitFor({ state: "attached", timeout: 15000 });
       check((await far("all").count()) === 0 && (await sheet(page).locator("[data-where-season='0']").count()) === 1, "the other season: nothing aired, so nothing to ask");
       await sheet(page).locator("[data-where-season-pick]").selectOption("1");
       await sheet(page).locator("[data-where='ZT Late Bloomer 1']").waitFor({ timeout: 15000 });
