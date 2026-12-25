@@ -257,6 +257,16 @@ test("at your own pace with no team yet, that's the move everywhere, and nothing
   assert.deepEqual(P.teamlessFor(showOf([none]), 1).map((g) => g.leagueId), ["f"], "asked for on the way to its episode");
   assert.equal(P.teamlessFor(showOf([{ ...none, watching: 1 }]), 1).length, 0, "not once it's started");
   assert.equal(P.teamlessFor(showOf([none]), 2).length, 0, "nor on the way to another");
+  // The show's Tonight is at your own pace from the first: it read as a show watched as it airs, "Before you watch · All set" over a team nobody had picked.
+  const { startSituation } = jiti("../src/new/show/start-card.tsx");
+  const tonight = showOf([none], { seenThrough: 0, following: true });
+  const r = P.paceReveal(tonight);
+  assert.deepEqual([r?.n, r?.moved, r?.games.map((g) => g.leagueId), P.teamsFirst(tonight, 1)?.leagueId], [1, false, ["f"], "f"]);
+  assert.equal(startSituation(tonight, Date.now()), null);
+  // With one at live pace here too, that one says what's next.
+  const live = { ...from, leagueId: "l", yourRole: "player", over: false, archived: false, ownPace: false, pace: null, catchUp: null };
+  assert.deepEqual([P.paceReveal(showOf([none, live])), P.teamsFirst(showOf([none, live]), 1)], [null, null]);
+  assert.ok(startSituation(showOf([none, live], { seenThrough: 0, following: true }), Date.now()), "its own Before you watch");
   // Picked, and its first ones start: that is set.
   const team = { ...none, lineup: { ...from.lineup, episode: 1, set: true }, pace: { ...none.pace, team: null } };
   assert.deepEqual([P.movedIn(team), P.moveWordOf(team)], [true, "lineup"]);

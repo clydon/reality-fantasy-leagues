@@ -86,6 +86,13 @@ const RULES = {
   "one yellow in the first view": (p) => (p.yellow.filter((y) => y.y < p.h).length > 1 ? JSON.stringify(p.yellow.map((y) => y.says)) : null),
   "nothing wider than the phone": (p) => (p.wide > 0 ? `${p.wide}px` : null),
 };
+/** The same of Home, the show's Tonight and its Games tab (`--also`), while there's a team to pick or teams to make. */
+const RULES_ALSO = {
+  "nothing's said to be done that hasn't been": (p) => /All set|Nothing to do|Nobody yet|Your lineup [^.·]{0,20} is set/i.exec(p.whole)?.[0] ?? null,
+  "the team's asked for": (p, v, where) => (where !== "home" && !/pick your teams?|draw the teams|open the bidding|start the draft|draft together/i.test(p.whole) ? "not a word of it" : null),
+  "one yellow in the first view": (p) => (p.yellow.filter((y) => y.y < p.h && y.y > 0).length > 1 ? JSON.stringify(p.yellow.map((y) => y.says)) : null),
+  "nothing wider than the phone": RULES["nothing wider than the phone"],
+};
 
 /** The ways through a game with a team still to pick, from its page, each as somebody takes it: [right, what, what it was instead]. */
 async function walk({ page, quiet, shot, season, id, need, lineup, ask, couch }) {
@@ -128,7 +135,15 @@ async function walk({ page, quiet, shot, season, id, need, lineup, ask, couch })
   check(await up("[data-pace-team-pick]"), "I've seen it with no team: the picking, before anything's shown");
   await page.keyboard.press("Escape");
   await gone("[data-pace-team-pick]");
+  // The same by its link (Home's I've seen it): it said there was nothing to reveal.
+  await page.goto(`${process.env.BASE}/show/${season}/tonight?page=reveal&ep=${(await view()).catchUp.week}`, { waitUntil: "load" });
+  check(await up("[data-pace-team-pick]"), "Home's I've seen it asks for the team first too");
+  await settle(500);
+  await shot("home-seen");
+  await page.keyboard.press("Escape");
+  check((await gone("[data-pace-team-pick]")) && (await page.waitForFunction(() => !/page=reveal/.test(location.search), null, { timeout: 8000 }).then(() => true, () => false)), "closed, it's the show, and nothing's been shown", page.url());
   // Picked from the page.
+  await open();
   await page.locator("[data-behind-alert] [data-week-move]").click();
   await up("[data-pace-team-pick]");
   await settle(500);
@@ -171,6 +186,15 @@ async function walkDraft({ page, quiet, shot, season, id, ask, couch, by }) {
     await page.goto(`${process.env.BASE}/show/${season}/game/${id}`, { waitUntil: "load" });
     await settle();
   }
+  // Seen it already, by its link (Home's): there are no teams to show anything of, and that's said, with the way to them.
+  const v0 = (await ask("GET", `/api/seasons/${season}/games?couch=${couch}`)).json.games.find((g) => g.leagueId === id);
+  await page.goto(`${process.env.BASE}/show/${season}/tonight?page=reveal&ep=${v0.catchUp.week}`, { waitUntil: "load" });
+  const told = await page.locator("[data-toast]", { hasText: "has no teams yet" }).waitFor({ timeout: 15_000 }).then(() => true, () => false);
+  check(told && !/page=reveal/.test(page.url()), "Home's I've seen it says there are no teams yet", page.url());
+  await shot("home-seen");
+  await page.goto(`${process.env.BASE}/show/${season}/game/${id}`, { waitUntil: "load" });
+  await page.locator("[data-game-page]").waitFor();
+  await settle();
   const way = page.locator("[data-behind-alert] [data-week-move], [data-draft-start], [data-draft-tab] a, [data-mine] a").first();
   await way.click();
   await page.locator("[data-draft]").waitFor({ timeout: 15_000 });
@@ -270,10 +294,12 @@ async function walkDraft({ page, quiet, shot, season, id, ask, couch, by }) {
       const pg = (G.pageFacts ?? G.default.pageFacts)(rules, { show: wizard.json.label });
       // The setup card's own sentence goes with a game, in the show's words (bold-sheet.tsx startGame).
       const nouns = model.nounsOf(rules.pack.words);
-      if (pg.from !== SEEN + 1) console.log(`      (${season.name} ${n} starts from Episode ${pg.from} here)`);
+      // (Where the sheet opens for them: the answer's own, never the page's facts.)
+      const from = wizard.json.from;
+      if (from !== SEEN + 1) console.log(`      (${season.name} ${n} starts from Episode ${from} here)`);
       const bases = (G.BASES ?? G.default.BASES).filter((x) => !ONLY.length || ONLY.includes(x.id));
       for (const base of bases) {
-        const spec = (G.baseSpec ?? G.default.baseSpec)(base, { from: pg.from, to: base.len === "1 episode" ? pg.from : null }, pg);
+        const spec = (G.baseSpec ?? G.default.baseSpec)(base, { from, to: base.len === "1 episode" ? from : null }, pg);
         const row = { show: `${season.name} ${n}`, base: base.id, name: base.name };
         out.push(row);
         if (!spec) {
@@ -306,6 +332,7 @@ async function walkDraft({ page, quiet, shot, season, id, ask, couch, by }) {
           const p = { ...(await page.evaluate(readPage)), h: H };
           Object.assign(row, { says: p });
           if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${slug}-${n}-${base.id}-${W}.png`) });
+          const also = [];
           for (const where of ALSO) {
             await page.goto(`${process.env.BASE}${where === "home" ? "/home" : `/show/${season.id}/${where}`}`, { waitUntil: "load" });
             await page.locator(where === "home" ? "[data-channels]" : "[data-tab]").first().waitFor();
@@ -313,11 +340,15 @@ async function walkDraft({ page, quiet, shot, season, id, ask, couch, by }) {
             await page.waitForTimeout(500);
             row[where] = await page.evaluate(() => (document.querySelector("[data-channel]") ?? document.querySelector("main") ?? document.body).innerText.replace(/\s+/g, " ").trim().slice(0, 700));
             if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${slug}-${n}-${base.id}-${where}-${W}.png`) });
+            if (row.needs !== "team" && row.needs !== "draft") continue;
+            const at = { ...(await page.evaluate(readPage)), h: H, whole: row[where] };
+            also.push(...Object.entries(RULES_ALSO).flatMap(([what, rule]) => ((got) => (got ? [`${where}, ${what}: ${got}`] : []))(rule(at, { needs: row.needs }, where))));
           }
           row.wrong = Object.entries(RULES).flatMap(([what, rule]) => {
             const got = rule(p, { needs: row.needs, done: false });
             return got ? [`${what}: ${got}`] : [];
           });
+          row.wrong.push(...also);
           bad += row.wrong.length;
           if (args.includes("--walk") && (row.needs === "team" || row.needs === "draft")) {
             const shot = async (name) => SHOTS && (await page.screenshot({ path: path.join(SHOTS, `${slug}-${n}-${base.id}-${name}-${W}.png`) }));

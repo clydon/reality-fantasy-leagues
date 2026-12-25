@@ -1,7 +1,7 @@
 "use client";
 
 import { Peek } from "@/new/face/peek";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { couches, draftAct, gamesApi, useAfterCouch, type CatchUpReveal, type GameView, type PaceNight } from "../data";
 import { aheadWords } from "../couch/pace";
@@ -184,9 +184,18 @@ export interface PaceReveal {
   ahead: string | null;
 }
 
+/** Your games at your own pace whose teams are still to come, where that's every game you play here: nothing of theirs is on yet, and the episode they start
+ *  from is what's next. (Tonight read a show like that as one watched as it airs, "Before you watch · All set" over a team nobody had picked. With a game
+ *  under way, or one at live pace, that one says what's next.) */
+const beforeTeams = (show: ShowData): GameView[] => {
+  const yours = show.header?.show.kind === "sport" ? [] : (show.play ?? []).filter((g) => !!g.yourRole && !g.archived && !g.stageOf && !g.over);
+  return yours.every((g) => g.ownPace && (g.pace?.team || g.pace?.draft) && g.catchUp && g.catchUp.latest >= g.catchUp.week) ? yours : [];
+};
+
 /** The control's own-pace reveal, or null. */
 export function paceReveal(show: ShowData): PaceReveal | null {
-  const all = (show.play ?? []).filter(catchingUpIn);
+  const going = (show.play ?? []).filter(catchingUpIn);
+  const all = going.length ? going : beforeTeams(show);
   if (!all.length) return null;
   const n = Math.min(...all.map((g) => g.catchUp!.week));
   const games = all.filter((g) => g.catchUp!.week === n);
@@ -289,7 +298,7 @@ export function usePaceReveal(show: ShowData, r: PaceReveal | null, onDone?: () 
   const undrafted = r?.games.find((g) => g.pace?.draft) ?? null;
   const start = () => {
     if (!r) return;
-    if (undrafted) return toast(`${undrafted.name} has no teams yet`, { quiet: true, label: undrafted.pace!.by === "hat" ? "Draw them" : "Go to the draft", undo: () => nav.push(draftRoom(seasonId, undrafted)) });
+    if (undrafted) return noTeamsYet(undrafted, () => nav.push(draftRoom(seasonId, undrafted)));
     setAsking(teamless ? "first" : r.moved ? "watched" : "move");
   };
   const missing = r?.games.filter((g) => !movedIn(g)) ?? [];
@@ -319,6 +328,31 @@ export function usePaceReveal(show: ShowData, r: PaceReveal | null, onDone?: () 
     </>
   );
   return { start, busy, node, /** Your team, picked over the page you're on. */ pickTeam: () => setAsking("team") };
+}
+
+/** I've seen it, in a game whose teams are still to be made: there's nothing to show in it till they are. */
+const noTeamsYet = (g: GameView, go: () => void) => toast(`${g.name} has no teams yet`, { quiet: true, label: g.pace?.by === "hat" ? "Draw them" : "Go to the draft", undo: go });
+
+/** The game that has to have its teams before episode `n` can be shown, or null. */
+export const teamsFirst = (show: ShowData, n: number): GameView | null => {
+  const r = paceReveal(show);
+  return (r?.n === n && r.games.find((g) => g.pace?.team || g.pace?.draft)) || null;
+};
+
+/** I've seen it by a link (Home's, a push's: reveal.tsx RevealScreen) with no team of yours yet: the picking first, as every other I've seen it does
+ *  (usePaceReveal `start`), and the ask goes on from there; teams still to be made are said, with the way to them. It played on to "Nothing to reveal". */
+export function SeenTeamsFirst({ show, g, onClose }: { show: ShowData; g: GameView; onClose: () => void }) {
+  const nav = useNav();
+  const seasonId = show.header?.seasonId ?? "";
+  const picked = useRef(false);
+  const making = !g.pace?.team;
+  useEffect(() => {
+    if (!making) return;
+    onClose();
+    noTeamsYet(g, () => nav.push(draftRoom(seasonId, g)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as it's asked for
+  }, [making]);
+  return making ? null : <TeamSheet seasonId={seasonId} g={g} open onOpenChange={(o) => !o && !picked.current && onClose()} words={show.words} onPicked={() => (picked.current = true)} />;
 }
 
 /** Where a game at your own pace drafts, or draws its teams. */

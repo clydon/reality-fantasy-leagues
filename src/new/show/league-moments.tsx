@@ -192,7 +192,7 @@ export function OneEpLine({ show, wg }: { show: ShowData; wg: GameView }) {
   const ep = epName(show.words, wg.from ?? wg.through + 1, "short");
   return (
     <div data-your-line data-oneep-line className="relative mx-4 mt-2 flex min-h-[52px] items-center rounded-none bg-card pr-5 shadow-[inset_0_3px_0_var(--foreground)] [clip-path:polygon(0_0,100%_0,calc(100%-14px)_100%,0_100%)] px-3.5 py-2.5 text-[14.5px] leading-[1.3] text-muted-foreground">
-      <span className="min-w-0">
+      <span className="min-w-0 text-pretty">
         <b className="text-row text-foreground">One episode · {ep}</b> · it&apos;s over when {ep} is
       </span>
     </div>
@@ -1161,7 +1161,7 @@ export function DraftLine({ d }: { d: DraftGame }) {
   const rest = d.phase === "waiting" ? (d.runs ? (d.waits ?? `you ${bids ? "open" : "start"} it`) : d.runBy ? `${firstName(d.runBy)} ${bids ? "opens" : "starts"} it` : d.waits ?? "") : d.kind === "auction" ? `${d.locked.length} of ${d.seats.length} in` : d.kind === "blind" ? "nobody's team shows until everyone's in" : d.clock ? `pick ${d.clock.n} of ${total}` : "";
   return (
     <div data-your-line data-draft-line className="relative mx-4 mt-2 flex min-h-[52px] items-center rounded-none bg-card pr-5 shadow-[inset_0_3px_0_var(--foreground)] [clip-path:polygon(0_0,100%_0,calc(100%-14px)_100%,0_100%)] px-3.5 py-2.5 text-[14.5px] leading-[1.3] text-muted-foreground">
-      <span className="min-w-0">
+      <span className="min-w-0 text-pretty">
         <b className="text-row text-foreground">{bold}</b>
         {rest ? ` · ${rest}` : ""}
       </span>

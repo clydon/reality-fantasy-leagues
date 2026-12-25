@@ -2484,7 +2484,7 @@ function StartPanel({ show, episode: n, saved, runtimeMs, onStart, onCarry, onSe
   // At your own pace a move not made for it (bets, answers, a pick), said here too: this is the last screen before the episode, and the way
   // in on Tonight is right beside it.
   const paceOn = resume ? null : paceReveal(show);
-  const unmade = paceOn?.n === n && (!locking || locks) ? paceOn.games.filter((g) => !movedIn(g) && !shownLocks.some((l) => l.leagueId === g.leagueId)) : [];
+  const unmade = paceOn?.n === n && (!locking || locks) ? paceOn.games.filter((g) => !movedIn(g) && !g.pace?.team && !g.pace?.draft && !shownLocks.some((l) => l.leagueId === g.leagueId)) : [];
   // No team yet in a game of yours: asked for as this opened (TeamFirst), so only a way back to it here, never the yellow over Start.
   const teamless = resume ? [] : teamlessFor(show, n);
   const ahead = onIt.filter((w) => w.at > 5000).sort((a, b) => b.at - a.at)[0] ?? null;
