@@ -103,6 +103,29 @@ test("more play, and some have set that many: an Undo leaves nobody playing more
   assert.deepEqual(next(s).ann, ["a", "b", "c"]);
 });
 
+test("it starts later, and it's put back: the one it was to start at has nobody's lineup from that day waiting in it", async () => {
+  const season = { release: "weekly", dropAt: null, airTz: "America/New_York", episodeCount: 13, episodes: Array.from({ length: 13 }, (_, i) => ({ number: i + 1, title: null, airAt: new Date(Date.now() + (i - 2.5) * 7 * DAY).toISOString(), runtimeMinutes: 60 })) };
+  const from = (s, n) => applySettings(s, { startEpisode: n }, { ...setWith, schedule: season });
+  const later = (s) => s.episodes.filter((e) => e.number > 4).map((e) => e.lineups);
+  for (const back of ["undone", "tapped back in the same sheet", "moved back another day"]) {
+    const s = league({ startEpisode: 4 });
+    const was = copy(next(s));
+    const it = await send(s, table(), null, () => from(s, 6));
+    assert.deepEqual(later(s).map((l) => l.ann), [was.ann, was.ann], "carried into the ones made on the way there");
+    // Bo sets his for the one it's to start at.
+    s.episodes.find((e) => e.number === 6).lineups.bo = ["g", "h", "i"];
+    if (back === "undone") await undo(s, table(), it);
+    else if (back.startsWith("tapped")) await send(s, table(), it, () => from(s, 4));
+    else await send(s, table(), null, () => from(s, 4));
+    assert.equal(S.startEpisode(s), 4);
+    assert.deepEqual(next(s), was, `${back}: Episode 4's are as they were`);
+    assert.deepEqual(later(s), [{ bo: ["g", "h", "i"] }], `${back}: his is his, and nobody else has one`);
+    // So whoever changes theirs now finds it in the next.
+    next(s).ann = ["c", "d", "b"];
+    assert.deepEqual(S.ActiveRosterLogic.lineupFor(s, s.episodes.at(-1).id, "ann"), ["c", "d", "b"], back);
+  }
+});
+
 test("nobody's replaced: the week shuts, and put back it's all there, with what everybody had asked for", async () => {
   const s = league();
   const db = table();
