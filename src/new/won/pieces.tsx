@@ -294,11 +294,12 @@ export function Came({ games }: { games: WonGame[] }) {
                 </>
               )}
             </span>
-            <span className="min-w-0 flex-1 py-1.5">
-              <b className="type-row block [overflow-wrap:anywhere]">{g.name}</b>
+            {/* A word of the game's name stays whole, and who won it goes on two lines first; only a very long one breaks. */}
+            <span className={`flex-1 py-1.5 ${g.name.split(/[\s-]+/).some((x) => x.length > 13) ? "min-w-[108px] [overflow-wrap:anywhere]" : "min-w-min"}`}>
+              <b className="type-row block">{g.name}</b>
               <small className="type-small block text-muted-foreground">{[band, g.on].filter(Boolean).join(", ")}</small>
             </span>
-            <span className="type-small max-w-[34%] flex-none text-right text-muted-foreground">{!ids.length ? (g.together ? (g.together === "won" ? "All of you won" : g.together === "lost" ? "The show won" : "Undecided") : "Nobody scored") : won ? (ids.length > 1 ? "Shared" : "You won") : `${namesOf(w, ids, me)} won`}</span>
+            <span className="type-small min-w-min max-w-[34%] text-right text-muted-foreground">{!ids.length ? (g.together ? (g.together === "won" ? "All of you won" : g.together === "lost" ? "The show won" : "Undecided") : "Nobody scored") : won ? (ids.length > 1 ? "Shared" : "You won") : `${namesOf(w, ids, me)} won`}</span>
             {ids.length > 0 && <Marks ids={ids} size={30} />}
           </NavLink>
         );
