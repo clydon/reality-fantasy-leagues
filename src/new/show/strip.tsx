@@ -8,7 +8,7 @@ import { useNav } from "../nav";
 import { paths } from "../routes";
 import { draftRoomPage, draftSoonWords, draftWhen, startWords } from "./draft-words";
 import type { ShowData } from "../screens/show-space";
-import { epName } from "@/lib/game/show-words";
+import { epName, unbroken } from "@/lib/game/show-words";
 import { dueTitle, missedMove } from "@/lib/game/due-words.js";
 import { pickAsk } from "@/lib/game/move-words.js";
 import { ownName } from "../games";
@@ -534,9 +534,9 @@ function PlayerStrip({ show, tab, night }: { show: ShowData; tab?: string; night
         <StripTag s={s} />
         <span className="flex min-w-0 flex-1 flex-col justify-center gap-[3px] py-2 pl-5 pr-1">
           <b data-strip-title className="text-row font-bold leading-tight">
-            {s.title}
+            {unbroken(s.title)}
           </b>
-          {s.line && <small className={`text-body-small leading-tight ${due ? "text-plate-muted" : "text-muted-foreground"}`}>{s.line}</small>}
+          {s.line && <small className={`text-body-small leading-tight ${due ? "text-plate-muted" : "text-muted-foreground"}`}>{unbroken(s.line)}</small>}
           {faces && <NightFaces groups={faces} plate={due} locks={s.tone !== "locked"} />}
         </span>
         <span className="grid flex-none place-items-center px-2.5">
@@ -562,15 +562,15 @@ function ToDo({ s, go }: { s: StripState; go: () => void }) {
           <StripTag s={s} quiet />
           <span className="flex min-w-0 flex-1 items-center py-2 pl-5 pr-3">
             <span data-strip-title className="type-row min-w-0 text-pretty leading-tight">
-              {line || s.title}
+              {unbroken(line || s.title)}
             </span>
           </span>
         </div>
         <div className="px-3 pt-2.5">
           <Btn tone="must" wide data-todo-go onClick={go}>
-            {verb}
+            {unbroken(verb)}
           </Btn>
-          {then && <p data-todo-then className="mt-2.5 text-pretty text-body-small text-plate-muted">{then}</p>}
+          {then && <p data-todo-then className="mt-2.5 text-pretty text-body-small text-plate-muted">{unbroken(then)}</p>}
         </div>
       </div>
     </section>

@@ -2,6 +2,7 @@
 
 import { Fragment, type ReactNode } from "react";
 import { ChevronRight, Plus } from "lucide-react";
+import { unbroken } from "@/lib/game/show-words";
 import { Pictogram } from "../gallery-bold/icons";
 import { NavLink } from "../../nav";
 
@@ -54,7 +55,7 @@ export function GameLine({ x }: { x: OnLine }) {
         </b>
         {x.says && (
           <span className="mt-0.5 block text-pretty text-detail text-muted-foreground" data-on-says>
-            {x.says}
+            {typeof x.says === "string" ? unbroken(x.says) : x.says}
           </span>
         )}
       </span>

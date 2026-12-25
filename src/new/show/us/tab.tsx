@@ -10,12 +10,13 @@ import { useSearchParams } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { glanceOf } from "@/lib/game/glance";
 import { glanceEnd } from "@/lib/game/modules";
-import { epName } from "@/lib/game/show-words";
+import { epName, unbroken } from "@/lib/game/show-words";
 import { counting, friendsAlone, lengthOf, ours, usIn, type Length } from "@/lib/game/show-us";
 import { GAME_NAMES } from "@/lib/server/league-season";
 import { lockTime } from "../../clock";
 import { joinable, JoinButton, JoinGameSheet } from "../../couch/join-game";
 import { WhatsOn, type OnLine } from "../../couch/us/whats-on";
+import { knownMark } from "../../couch/where";
 import { useCouchGames, useSeasonArchive, type DraftGame, type GameView, type JoinGame } from "../../data";
 import { later, type Wait } from "../../later";
 import { NavLink, useNav } from "../../nav";
@@ -145,7 +146,7 @@ export function UsTab({ show, others, drafts, extras }: { show: ShowData; /** Th
   // (Behind, no game asks for a move till the next results are seen: said once, with why.)
   const why = revealFirst !== null && (
     <p className="mt-2 text-pretty text-body-small text-muted-foreground">
-      {`Your next moves open once you’ve seen ${epName(show.words, revealFirst, "short")}: who went home decides who you can pick.`}
+      {unbroken(`Your next moves open once you’ve seen ${epName(show.words, revealFirst, "short")}: who left decides who you can pick.`)}
       {stakes && (
         <span data-games-stakes className="mt-1 block">
           {stakes.lead}
@@ -227,15 +228,17 @@ export function UsTab({ show, others, drafts, extras }: { show: ShowData; /** Th
   );
 }
 
-/** Before anybody's in a game here: who watches it. */
+/** Nobody's in a game here: who watches it. `done`: it's over and you've seen it, so nobody will be; with some of it still to watch, somebody could. */
 function NobodyYet({ show }: { show: ShowData }) {
   const xs = (show.people ?? []).map((p) => ({ id: p.userId, name: p.name }));
   const n = xs.length;
+  const at = knownMark(show);
+  const done = seasonOver(show) && !show.upNext && (at === null || at >= episodesOf(show));
   return (
     <section className="pt-8" data-nobody-plays>
-      <h2 className="type-section">How we’re doing</h2>
+      <h2 className="type-section">{done ? "How we did" : "How we’re doing"}</h2>
       <div className="mt-4 rounded-[4px] bg-card px-3.5 py-3.5">
-        <b className="block text-body font-semibold">Nobody’s playing yet</b>
+        <b className="block text-body font-semibold">{done ? "Nobody played" : "Nobody’s playing yet"}</b>
         {n > 0 && (
           <span className="mt-1.5 flex items-center gap-2 text-detail text-muted-foreground">
             <span className="flex flex-none gap-[5px]" aria-hidden>
@@ -243,7 +246,7 @@ function NobodyYet({ show }: { show: ShowData }) {
                 <Avatar key={p.id} id={p.id} name={p.name} size={20} />
               ))}
             </span>
-            {n === 1 ? "One of you watches it" : n === 2 ? "Both of you watch it" : `${["Three", "Four", "Five", "Six"][n - 3] ?? n} of you watch it`}
+            {`${n < 7 ? ["One", "Both", "Three", "Four", "Five", "Six"][n - 1] : n} of you ${done ? "watched" : n === 1 ? "watches" : "watch"} it`}
           </span>
         )}
       </div>

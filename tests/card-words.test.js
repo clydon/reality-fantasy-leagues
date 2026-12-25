@@ -152,7 +152,7 @@ test("what's due leads, then an add/drop window beside the week's own move; a wi
 });
 
 test("results to reveal first are said once for the list, never on a card", () => {
-  const first = mv({ title: "Reveal Ep 7 first", line: "Who went home decides who you can start", action: "Open", faces: [] });
+  const first = mv({ title: "Reveal Ep 7 first", line: "Who left decides who you can start", action: "Open", faces: [] });
   assert.deepEqual(moves([first]), []);
   assert.deepEqual(moves([first], now({ state: "locked", title: "Lineup locked", editor: "lineup" })), []);
 });

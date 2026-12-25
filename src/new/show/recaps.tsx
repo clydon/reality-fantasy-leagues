@@ -6,7 +6,8 @@ import { Copy } from "lucide-react";
 import { recaps, useRecaps, type AskedEpisode, type ResearchNow, type SeasonEpisodes } from "../data";
 import { airedAt, dayDiff, justAired } from "../clock";
 import type { ShowData } from "../screens/show-space";
-import { epName } from "@/lib/game/show-words";
+import { notInYet } from "@/lib/game/not-in-yet";
+import { epList, epName } from "@/lib/game/show-words";
 import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
@@ -26,12 +27,6 @@ import { Slate } from "./slate";
 // in the Cast tab's stats and the episodes read again. Whoever asked gets a notification as each one lands, so the page can be
 // left. The Cast tab shows the same card (`eps` null: results only) while it has nothing to count. Since the looks pass (2026-12-24) it's the
 // one look of anything still on its way (coming.tsx), a slate a part.
-
-/** "Episode 4", "Episodes 1–7". */
-function episodesLabel(ns: number[], w: ShowData["words"]): string {
-  const [lo, hi] = [Math.min(...ns), Math.max(...ns)];
-  return ns.length === 1 ? epName(w, lo, "long") : w.names ? `${epName(w, lo, "short")} to ${epName(w, hi, "short")}` : `${w.episodes} ${lo}–${hi}`;
-}
 
 /** `or`: what stands here when there's nothing of the season's to get (an episode's own results on their way). */
 export function RecapsCard({ seasonId, show, eps, or = null }: { seasonId: string; show: ShowData; eps: SeasonEpisodes | null; or?: ReactNode }) {
@@ -95,8 +90,8 @@ export function RecapsCard({ seasonId, show, eps, or = null }: { seasonId: strin
   // One ask covers every episode that's out without one, seen or not (the user, 2026-11-01: with several out, say so, not just
   // the ones you've seen): how many aired isn't a spoiler, and each shows once you've seen it.
   const out = state.data?.missing.length ? state.data.missing : blank;
-  const about = [...new Set([...(blank.length || asking ? out : []), ...missing, ...asked.map((a) => a.episode)])].sort((a, b) => a - b);
-  const label = about.length ? episodesLabel(about, w) : w.episodes;
+  const { about, told } = notInYet({ blank: blank.length || asking ? out : [], missing, asked });
+  const label = epList(w, about);
   const away = state.data?.available === false;
   // Our bot asks two hours after an episode ends, and again within the day (episode-recaps.ts recapsDueAt): when that day's up, while it isn't.
   const airAt = about.length === 1 ? (eps?.episodes.find((e) => e.number === about[0])?.airAt ?? null) : null;
@@ -143,11 +138,11 @@ export function RecapsCard({ seasonId, show, eps, or = null }: { seasonId: strin
         <Slate step="aired" state="done" index={0} title={about.length === 1 ? "It aired" : "They aired"} count={airAt ? (justAired(airAt, now) ? "Just now" : airedAt(Date.parse(airAt), now)) : null} />
         {(blank.length > 0 || asking || words === "done") && show.header?.show.kind !== "sport" && <Slate step="words" state={words} index={1} title="What happened" when="To come" />}
         {(missing.length > 0 || asked.length > 0) && (
-          <Slate step="results" state={who} index={2} title="Who did what" count={asked.length ? `${done.length} of ${asked.length}` : null} when="To come" progress={nowOn?.share ?? null}>
-            {asked.length > 0 && (
+          <Slate step="results" state={who} index={2} title="Who did what" count={told.length ? `${done.length} of ${told.length}` : null} when="To come" progress={nowOn?.share ?? null}>
+            {told.length > 0 && (
               <div data-results-progress>
                 <ol data-results-count={done.length} className="flex flex-wrap gap-1.5">
-                  {asked.map((a) => (
+                  {told.map((a) => (
                     <Tile key={`${a.episode}-${a.status}`} a={a} words={w} next={!nowOn && going[0]?.episode === a.episode} share={nowOn?.episode === a.episode ? nowOn.share : null} />
                   ))}
                 </ol>
@@ -162,7 +157,7 @@ export function RecapsCard({ seasonId, show, eps, or = null }: { seasonId: strin
           </Slate>
         )}
         {!asking && (state.data?.message || (!busyNow && !blank.length && !missing.length && failed.length > 0)) && (
-          <p className="type-small font-semibold text-live">{state.data?.message ?? `${episodesLabel(failed, w)} couldn’t be found.`}</p>
+          <p className="type-small font-semibold text-live">{state.data?.message ?? `${epList(w, failed)} couldn’t be found.`}</p>
         )}
       </ReadyCard>
       <PasteSheet
