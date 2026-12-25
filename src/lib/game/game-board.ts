@@ -6,6 +6,7 @@
 // (tests/game-board.test.js holds every kind there is to it). Nothing here explains anything.
 
 import type { BotLevel } from "./computer-players";
+import type { SetKey } from "./scoring-worth";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- a spec is read loosely here, as the catalogue does */
 export type Spec = any;
@@ -52,10 +53,34 @@ export interface BoardFacts {
   /** What the show calls one of its groups ("tribe"). */
   group?: string | null;
 }
-/** What's worth the most here, and what costs the most, each as it's said; and how many things score in all. */
+/** One thing that scores: its number, as it's written too ("+3½"), and in a word or two. `show`: what the show gives it, so another set of points can be tried where it's drawn. */
+export interface BoardWorth {
+  id: string;
+  v: number;
+  n: string;
+  says: string;
+  show?: number;
+}
 export interface BoardPoints {
-  rows: { n: string; says: string; costs?: boolean }[];
+  /** The most telling of what scores: what pays, then what costs (one the show has cost, too, where this game's points don't). */
+  things: BoardWorth[];
+  /** How many things score in all. */
   all: number;
+  /** What this scoring goes by: "Half PPR", "Default", "Mom rules". Null: it hasn't a name. */
+  name: string | null;
+  /** Which of the show's sets of points it's on, as its Scoring page has them. */
+  set?: SetKey | "own";
+}
+const costs = (x: BoardWorth) => x.v < 0 || (x.show ?? 0) < 0;
+/** What of it is on the block: three that pay and the one that costs, or four that pay. */
+export function fewOf(p: BoardPoints): BoardWorth[] {
+  const [pays, takes] = [p.things.filter((x) => x.v > 0), p.things.filter((x) => x.v < 0)];
+  return [...pays.slice(0, takes.length ? 3 : 4), ...takes.slice(0, 1)];
+}
+/** And in its sheet: six, what costs last. Each stays in its place whichever set is tried, worth nothing there and all. */
+export function mostOf(p: BoardPoints): BoardWorth[] {
+  const takes = p.things.filter(costs).slice(0, 2);
+  return [...p.things.filter((x) => !costs(x)).slice(0, 6 - takes.length), ...takes];
 }
 
 // ---------- who's in the pictures ----------
@@ -103,8 +128,8 @@ export interface BoardPictures {
   /** Somebody who's gone, one of yours before anybody's; and whoever came in for them. */
   gone?: BoardFace | null;
   came?: BoardFace | null;
-  /** On somebody else's team. */
-  theirs?: BoardFace | null;
+  /** On somebody else's team, and gone: whose they were, by their seat. */
+  theirs?: { face: BoardFace; who: string } | null;
   /** The last few you picked, oldest first. */
   picks?: (BoardFace & { right: boolean })[];
   /** Three of them where a place is points: how far each got, of the whole way, and what that's worth so far. */
@@ -155,7 +180,7 @@ export type Draw =
   | { as: "win"; way: WinWay; to?: number; sides?: number }
   | { as: "due" }
   | { as: "season"; from: number; to: number | null; times: { at: number; says: string }[]; turns: number | null; finals: number; meet: number; open: boolean; won: string[] }
-  | { as: "points"; rows: BoardPoints["rows"]; all: number }
+  | { as: "points"; points: BoardPoints }
   | { as: "stats"; stats: string[] }
   | { as: "place" }
   | { as: "hearts"; n: number }
@@ -411,7 +436,7 @@ export function cellsOf(s: Spec, se: BoardSeason, f: BoardFacts = {}): Cell[] {
 
   small.push(seasonCell(s, se, f));
   if (st.by === "stats" && Array.isArray(st.categories)) small.push({ id: "points", w: 12, name: "", whole: true, draw: { as: "stats", stats: f.stats ?? (st.categories as string[]) } });
-  else if ((st.by === "moments" || st.by === "stats") && f.points) small.push({ id: "points", w: 12, name: "", whole: true, draw: { as: "points", ...f.points } });
+  else if ((st.by === "moments" || st.by === "stats") && f.points) small.push({ id: "points", w: 12, name: "", whole: true, draw: { as: "points", points: f.points } });
   else if (st.by === "place") small.push({ id: "points", w: 12, name: st.reverse ? "Early exits pay" : "1 point a place", whole: true, draw: { as: "place" } });
 
   if (kind === "draft") {
@@ -458,7 +483,7 @@ export function saidOf(c: Cell): string[] {
   if (d.as === "games") out.push(d.lead);
   if (d.as === "lines") out.push(`3 ${d.lead}`);
   if (d.as === "squares") out.push(`${d.n} ${d.lead}`);
-  if (d.as === "points") out.push(...d.rows.map((x) => x.says));
+  if (d.as === "points") out.push(...mostOf(d.points).map((x) => x.says));
   return out.filter(Boolean);
 }
 

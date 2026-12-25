@@ -1,0 +1,63 @@
+"use client";
+
+// What scores, in a game's settings (docs/design-round/game-board-shape.md): the named scorings it could be on, and what the most telling things are worth in the one it is. The rest, and
+// changing a number, is the Scoring page's: `onAll` and `sets.own` are whoever draws these to say. No server here: a show's sets are handed in by name.
+import { useState } from "react";
+import { ArrowRight, ChevronDown, Pencil } from "lucide-react";
+import type { BoardWorth } from "@/lib/game/game-board";
+import { Num } from "./kit";
+
+/** The scorings by name, in the order they're wanted: the show's own, none that take any off, each one saved. Your own numbers are always last, and are the Scoring page's to change. */
+export interface PointSets {
+  on: string | null;
+  list: { key: string; name: string }[];
+  pick: (key: string) => void;
+  own: () => void;
+}
+export function Sets({ s }: { s: PointSets }) {
+  const tile = (on: boolean) => `nd-press flex min-h-[52px] min-w-0 items-center justify-center gap-2 rounded-[3px] px-2 py-1.5 text-center text-row font-bold leading-tight ${on ? "chosen" : "bg-foreground/[.06]"}`;
+  return (
+    <div data-point-sets role="group" aria-label="Which points" className="mb-2 grid grid-cols-2 gap-1.5">
+      {s.list.map((x) => <button key={x.key} type="button" data-set={x.key} aria-pressed={s.on === x.key} onClick={() => s.on !== x.key && s.pick(x.key)} className={tile(s.on === x.key)}>{x.name}</button>)}
+      <button type="button" data-set="own" aria-pressed={s.on === "own"} onClick={s.own} className={`${tile(s.on === "own")} ${s.list.length % 2 ? "" : "col-span-2"}`}>
+        <Pencil className="size-4 flex-none" strokeWidth={2.5} aria-hidden />
+        Your own
+      </button>
+    </div>
+  );
+}
+
+/** Six of them, each where it stays whichever scoring is tried, and the way to all of them: their page (`onAll`), or here under them (`rest`). */
+export function Worth({ things, all, onAll, rest = null }: { things: BoardWorth[]; all: number; onAll?: () => void; rest?: { n: string; says: string }[] | null }) {
+  const [open, setOpen] = useState(false);
+  const foot = "nd-press flex min-h-12 w-full items-center gap-2 border-t border-border px-3.5 text-left text-row font-bold";
+  return (
+    <div data-worth className="overflow-hidden rounded-[4px] bg-card">
+      <div className={`grid gap-px bg-border ${things.length === 2 || things.length === 4 ? "grid-cols-2" : things.length === 1 ? "" : "grid-cols-3"}`}>
+        {things.map((x, i) => (
+          <span key={x.id} className={`flex min-w-0 flex-col items-center gap-1 bg-card px-1 pb-2.5 pt-3 text-center ${things.length === 5 && i === 4 ? "col-span-2" : ""}`}>
+            <Num size={28} className={x.v < 0 ? "text-live" : x.v ? "" : "text-muted-foreground"}>{x.n}</Num>
+            <span className="text-balance text-detail font-semibold leading-tight text-muted-foreground">{x.says}</span>
+          </span>
+        ))}
+      </div>
+      {onAll ? (
+        <button type="button" data-all-points onClick={onAll} className={foot}><span className="flex-1">All {all}</span><ArrowRight className="size-5 text-muted-foreground" aria-hidden /></button>
+      ) : rest && rest.length > things.length ? (
+        <>
+          <button type="button" data-all-points aria-expanded={open} onClick={() => setOpen(!open)} className={foot}><span className="flex-1">All {rest.length}</span><ChevronDown className={`size-4 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} strokeWidth={2.75} aria-hidden /></button>
+          {open && (
+            <div data-points-table className="board-in bg-background/45">
+              {rest.map((r) => (
+                <div key={r.says} className="flex min-h-11 items-center justify-between gap-3 border-t border-border px-3.5">
+                  <span className="min-w-0 text-row font-semibold">{r.says}</span>
+                  <Num size={20}>{r.n}</Num>
+                </div>
+              ))}
+            </div>
+          )}
+        </>
+      ) : null}
+    </div>
+  );
+}

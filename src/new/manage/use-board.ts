@@ -2,8 +2,8 @@
 
 // A game's settings on the phone: the read, what's been tapped on it and isn't in yet, and what happens once it is (saving.ts). `b` is the game as whoever's looking should see it: what the
 // server last said with their own taps on it.
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { backstage, boardKey, gameAdmin, useGameBoard, type GameBoard } from "../data";
 import { failWords } from "../ui/busy";
 import { toast } from "../ui/toast";
@@ -11,18 +11,23 @@ import { makeSaver } from "./saving";
 
 const NOTHING = "Didn’t save";
 
+/** Everything on the phone that says something of this game, once something in it is different: what isn't this page's is out of date, and asked for again once somebody's looking at it (not
+ *  while this page is over it). `after`: this page read again too, after a write that isn't a tap on it (a role, a bot, its name). */
+const rereads = (client: QueryClient, key: readonly unknown[]) => {
+  const stale = () => client.invalidateQueries({ queryKey: ["new-design"], refetchType: "none", predicate: (x) => x.queryKey[1] !== key[1] });
+  return { stale, after: async () => { void stale(); await client.refetchQueries({ queryKey: key }); } };
+};
+export function useAfterBoard(seasonId: string, couchId: string | null, leagueId: string | null) {
+  const client = useQueryClient();
+  return useCallback(() => rereads(client, boardKey(seasonId, couchId, leagueId)).after(), [client, seasonId, couchId, leagueId]);
+}
+
 export function useBoard(seasonId: string, couchId: string, leagueId: string) {
   const client = useQueryClient();
   const q = useGameBoard(seasonId, couchId, leagueId);
   const [{ saver, after, undo }] = useState(() => {
     const key = boardKey(seasonId, couchId, leagueId);
-    // Everything else on the phone that says something of this game is out of date, and is asked for again once somebody's looking at it: not while this page is over it.
-    const stale = () => client.invalidateQueries({ queryKey: ["new-design"], refetchType: "none", predicate: (x) => x.queryKey[1] !== key[1] });
-    /** This page read again, after a write that isn't a tap (a role, a bot, a name). */
-    const after = async () => {
-      void stale();
-      await client.refetchQueries({ queryKey: key });
-    };
+    const { stale, after } = rereads(client, key);
     const undo = (batch: string | null | undefined) =>
       batch
         ? {

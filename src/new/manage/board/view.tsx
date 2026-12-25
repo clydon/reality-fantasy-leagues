@@ -3,7 +3,7 @@
 // A game's settings, whole, as they look (docs/design-round/game-board-shape.md): what's waiting on you, the block, who's in it, what else it could have. It's handed a game and asks
 // nobody for one, so one that's running, one nobody's made yet and the lab's are all drawn here. What a tap does is whoever draws it's to say (../settings-page.tsx on a real one).
 import { useMemo, type ReactNode } from "react";
-import { Plus, Snowflake } from "lucide-react";
+import { Pencil, Plus, Snowflake } from "lucide-react";
 import { cellsOf, type BoardFacts, type BoardPictures, type BoardSeason, type BoardSeat, type CellId } from "@/lib/game/game-board";
 import { canChange, optionOf } from "@/lib/game/game-levers";
 import type { BoardState, Open } from "@/lib/game/game-taps";
@@ -26,8 +26,9 @@ export function useWorld({ se, facts, pictures }: Pick<Drawn, "se" | "facts" | "
   return useMemo(() => ({ p: pictures, sport: !!facts.sport, words: { part: se.part, parts: se.parts, group: facts.group, start: facts.starts?.replace(/^the /i, "") } }), [pictures, facts.sport, facts.group, facts.starts, se.part, se.parts]);
 }
 
-/** The page's head, as Scoring's: the show's picture, the page's name, whose settings they are and who's in it. */
-export function Head({ art, kicker, name, seats, onInvite }: { art: ReactNode; kicker: string; name: string; seats: BoardSeat[]; onInvite?: () => void }) {
+/** The page's head, as Scoring's: the show's picture, the page's name, whose settings they are, with a pencil for whoever can call it something else, and who's in it. A game that's being made
+ *  has a head of its own: this one's only its settings'. */
+export function Head({ art, kicker, name, seats, onInvite, onRename }: { art: ReactNode; kicker: string; name: string; seats: BoardSeat[]; onInvite?: () => void; onRename?: () => void }) {
   const shown = seats.length > 5 ? seats.slice(0, 3) : seats;
   return (
     <header className="relative isolate flex min-h-[162px] flex-col justify-end overflow-hidden pt-[66px]">
@@ -37,7 +38,14 @@ export function Head({ art, kicker, name, seats, onInvite }: { art: ReactNode; k
         <span className="type-kicker mb-1 block">{kicker}</span>
         <h1 tabIndex={-1} className="type-title leading-[.86] outline-none" style={{ fontSize: 42 }}>Settings</h1>
         <div className="mt-2 flex min-h-[26px] items-end justify-between gap-3">
-          <p data-board-name className="line-clamp-2 min-w-0 text-balance text-row font-semibold leading-tight">{name}</p>
+          <span className="flex min-w-0 items-end gap-1">
+            <p data-board-name className="line-clamp-2 min-w-0 text-balance text-row font-semibold leading-tight">{name}</p>
+            {onRename && (
+              <button type="button" data-rename-open aria-label="Change its name" onClick={onRename} className="nd-press relative grid size-[22px] flex-none place-items-center text-muted-foreground after:absolute after:-inset-[11px]">
+                <Pencil className="size-4" strokeWidth={2.5} aria-hidden />
+              </button>
+            )}
+          </span>
           <span className="flex flex-none items-center gap-1">
             {shown.map((s) => <Person key={s.id} who={s} size={26} />)}
             {seats.length > shown.length && <b className="type-num grid h-[26px] min-w-[26px] place-items-center rounded-[3px] bg-foreground/20 px-1.5" style={{ fontSize: 15 }}>+{seats.length - shown.length}</b>}
@@ -95,7 +103,8 @@ export const joinsOf = (b: BoardState): string => {
   return optionOf("join", "join", own, String(own), { part: "", parts: "" });
 };
 
-export function BoardView({ b, se, facts, pictures, open, at, onOpen, seats, joins = joinsOf(b), onPerson, onInvite, extras = [], onAdd, top, children }: Drawn & { /** The part that's open. */ at?: CellId | "people" | null; onOpen: (id: CellId | "people") => void; seats: BoardSeat[]; joins?: string | null; onPerson?: (s: BoardSeat) => void; onInvite?: () => void; extras?: string[]; onAdd?: (id: string) => unknown; /** What's waiting on somebody. */ top?: ReactNode; /** After it all, quiet. */ children?: ReactNode }) {
+/** The game itself: whatever head it's under and whatever's pinned to its foot are its page's. */
+export function BoardView({ b, se, facts, pictures, open, at, onOpen, seats, joins = joinsOf(b), onPerson, onInvite, extras = [], onAdd, top, advanced, children }: Drawn & { /** The part that's open. */ at?: CellId | "people" | null; onOpen: (id: CellId | "people") => void; seats: BoardSeat[]; joins?: string | null; onPerson?: (s: BoardSeat) => void; onInvite?: () => void; extras?: string[]; onAdd?: (id: string) => unknown; /** Over the block: what's waiting on somebody, how it's played. */ top?: ReactNode; /** Every other thing it can have (advanced.tsx), which comes with the catalogue. */ advanced?: ReactNode; /** After it all, quiet. */ children?: ReactNode }) {
   const world = useWorld({ se, facts, pictures });
   const cells = useMemo(() => cellsOf(b.spec, se, facts), [b.spec, se, facts]);
   return (
@@ -104,6 +113,7 @@ export function BoardView({ b, se, facts, pictures, open, at, onOpen, seats, joi
       <Block cells={cells} se={se} open={at} fixed={(id) => !canChange(id, open, b.spec)} onOpen={onOpen} />
       <WhosHere seats={seats} joins={joins} onOpen={canChange("people", open, b.spec) ? () => onOpen("people") : undefined} onPerson={onPerson} onInvite={onInvite} />
       {onAdd && <Extras ids={extras} onAdd={onAdd} />}
+      {advanced}
       {children}
     </BoardWorld>
   );

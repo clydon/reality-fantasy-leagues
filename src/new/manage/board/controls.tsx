@@ -3,7 +3,7 @@
 // The plain controls a game's settings are changed with (docs/design-round/game-board-shape.md): a panel of them, a name, minus and plus, on or off, a few ways side by side. Which game,
 // and what each can be put to, is whoever draws them to say: levers.tsx reads it off the catalogue, and a page with a few of its own uses these alone (a role, a bot, a new twist).
 import type { ReactNode } from "react";
-import { ChevronDown, Minus, Plus } from "lucide-react";
+import { Minus, Plus } from "lucide-react";
 import { Switch } from "../../settings/controls";
 import { Num } from "./kit";
 
@@ -20,16 +20,6 @@ export const AlreadySet = ({ children }: { children: ReactNode }) => (
   <div data-already className="mt-2 overflow-hidden rounded-[4px] bg-background/45">
     <b className="type-label block px-3.5 pb-1 pt-3 text-muted-foreground">Already set</b>
     {children}
-  </div>
-);
-/** The rest of a sheet's controls, under one row at its foot. */
-export const Advanced = ({ open, onOpen, children }: { open: boolean; onOpen: (to: boolean) => void; children: ReactNode }) => (
-  <div data-advanced={open ? "open" : "shut"} className="mt-2 overflow-hidden rounded-[4px] bg-card">
-    <button type="button" aria-expanded={open} onClick={() => onOpen(!open)} className="nd-press flex min-h-[54px] w-full items-center gap-3 px-3.5 text-left">
-      <b className="min-w-0 flex-1 text-row font-bold">Advanced</b>
-      <ChevronDown className={`size-4 flex-none text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} strokeWidth={2.75} aria-hidden />
-    </button>
-    {open && <div className="border-t border-border">{children}</div>}
   </div>
 );
 /** Its name; and, only once it can go no further, why it stops there. */
@@ -75,6 +65,18 @@ export function Picks<T>({ name, options, on, onPick, cols = options.length, dat
         >
           {o.art}
           {typeof o.says === "string" ? <b className="text-balance text-body-small font-bold leading-tight">{o.says}</b> : o.says}
+        </button>
+      ))}
+    </div>
+  );
+}
+/** Which episode, each by its number: the ones it can't be are out of reach, and thirty fit. `many`: any of them. */
+export function Parts({ name, total, can, on, onPick }: { name: string; total: number; can: (n: number) => boolean; on: readonly number[]; onPick: (n: number) => void }) {
+  return (
+    <div role="group" aria-label={name} className="grid grid-cols-7 gap-1">
+      {Array.from({ length: total }, (_, i) => i + 1).map((n) => (
+        <button key={n} type="button" data-pick={n} disabled={!can(n) && !on.includes(n)} aria-pressed={on.includes(n)} onClick={() => onPick(n)} className={`nd-press grid h-11 min-w-0 place-items-center rounded-[3px] disabled:opacity-25 ${on.includes(n) ? "chosen" : "bg-foreground/[.07]"}`}>
+          <Num size={19}>{n}</Num>
         </button>
       ))}
     </div>

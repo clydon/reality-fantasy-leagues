@@ -8,8 +8,9 @@ const assert = require("node:assert/strict");
 const fs = require("fs");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { cellsOf, packed, saidOf, kindOf, winOf } = jiti("../src/lib/game/game-board.ts");
-const { SAY, OPENS, EXTRAS, ASK_KINDS, RUN, PICTURED, opensIn, canChange, extrasOf, inSight, leverKey, leversOf, sayOf, optionOf, unusual } = jiti("../src/lib/game/game-levers.ts");
+const { cellsOf, fewOf, mostOf, packed, saidOf, kindOf, winOf } = jiti("../src/lib/game/game-board.ts");
+const { SET_NAMES, withSet } = jiti("../src/lib/game/board-points.ts");
+const { SAY, OPENS, EXTRAS, ASK_KINDS, RUN, PICTURED, RARER, advancedOf, opensIn, canChange, extrasOf, leverKey, leversOf, sayOf, optionOf, usualOf, valueOf } = jiti("../src/lib/game/game-levers.ts");
 const { heldTo, isOpen, outWay, tapped, allTapped } = jiti("../src/lib/game/game-taps.ts");
 const { statPoints } = jiti("../src/lib/sports/points-glance.ts");
 const C = require("../src/lib/game/start-gallery/index.js");
@@ -22,7 +23,7 @@ const { startWord } = jiti("../src/lib/sports/make-game.ts");
 const SHOW = { part: "episode", parts: "episodes", total: 13, next: 8, end: "finale" };
 const WEEKS = { part: "week", parts: "weeks", total: 17, next: 12, end: null };
 const pg = C.pageFacts({ ctx: { ...pageCtx({ show: "Survivor", season: 51, rulebook: "survivor" }), couch: 5, pool: 14 }, pack: { episodes: { total: 13, aired: 7, next: { number: 8 } } } }, { show: "Survivor" });
-const facts = { phases: { merged: "the merge" }, group: "Tribe", points: { rows: [{ n: "+3.5", says: "Immunity" }], all: 28 } };
+const facts = { phases: { merged: "the merge" }, group: "Tribe", points: { things: [{ id: "imm", v: 3.5, n: "+3.5", says: "Immunity" }], all: 28, name: "Default" } };
 const words = { part: "episode", parts: "episodes", group: "tribe", start: "kickoff" };
 /** As the gallery has it, and as a league keeps it (every default filled in): the block is drawn from the second. */
 const kept = (s) => {
@@ -166,7 +167,9 @@ test("a part has its arrow when something in it can change, and only then", () =
   const s = kept(C.baseSpec(C.baseById("h2h"), { from: 1, to: null }, pg));
   assert.ok(canChange("team", { "size.n": true }, s) && canChange("team", { "size.n": { min: 1, max: 5 } }, s));
   assert.ok(!canChange("way", { "draft.own": true }, s) && canChange("own", { "draft.own": true }, s));
-  assert.ok(canChange("due", { pace: true }, s) && canChange("season", { "span.to": { only: [9] } }, s) && canChange("out", { out: true }, s) && canChange("team", { hidden: true }, s));
+  assert.ok(canChange("due", { pace: true }, s) && canChange("season", { "span.to": { only: [9] } }, s) && canChange("out", { out: true }, s) && canChange("points", { points: true }, s));
+  // What's only in Advanced gives no part an arrow.
+  assert.ok(!canChange("team", { hidden: true }, s) && !canChange("season", { "span.from": true }, s) && !canChange("out", { "waivers.order": true, "waivers.hours": true }, s));
   for (const id of Object.keys(OPENS)) assert.ok(!canChange(id, {}, s), id);
   for (const [k, id] of Object.entries(RUN)) assert.ok(OPENS[id], k);
   // Anything, but for what the draft settled: a game that's on, once everything safe can change.
@@ -235,37 +238,76 @@ test("the drawings need no server and no game that's been made: they're handed o
   }
   // And the catalogue comes with a part once it's opened, never with the block.
   const manage = path.join(dir, "..");
-  const heavy = ["levers.tsx", "sheets.tsx", "sheet.tsx"];
+  const heavy = ["levers.tsx", "sheets.tsx", "sheet.tsx", "advanced.tsx"];
   const files = [...fs.readdirSync(dir).filter((f) => f.endsWith(".tsx") && !heavy.includes(f)).map((f) => path.join(dir, f)), ...fs.readdirSync(manage).filter((f) => /\.tsx?$/.test(f)).map((f) => path.join(manage, f))];
   for (const f of files) {
     const src = fs.readFileSync(f, "utf8").replace(/import type [^;]+;/g, "");
-    assert.ok(!/from "(@\/lib\/game\/start-gallery|[^"]*\/(levers|sheets|sheet))"/.test(src.replace(/"\.\.\/(\.\.\/)?ui\/sheet"/g, '""').replace(/"@\/lib\/game\/game-levers"/g, '""')), `${path.basename(f)} brings the whole catalogue with the page`);
+    assert.ok(!/from "(@\/lib\/game\/start-gallery|[^"]*\/(levers|sheets|sheet|advanced))"/.test(src.replace(/"\.\.\/(\.\.\/)?ui\/sheet"/g, '""').replace(/"@\/lib\/game\/game-levers"/g, '""')), `${path.basename(f)} brings the whole catalogue with the page`);
   }
 });
 
-test("a sheet keeps its few in sight: past four, the lesser ones are under Advanced", () => {
-  let folded = 0;
-  for (const [id, s, se, f, page] of games)
-    for (const c of cellsOf(s, se, f)) {
-      const list = leversOf(C, c.id, s, page);
-      const { main, more } = inSight(list);
-      assert.deepEqual([...main, ...more].map(leverKey).sort(), list.map(leverKey).sort(), `${id}, ${c.id}: one of them is nowhere`);
-      if (list.length <= 4) assert.equal(more.length, 0, `${id}, ${c.id}: ${list.length} of them, and one's folded away`);
-      assert.ok(more.every((x) => x.c.more), `${id}, ${c.id}`);
-      folded += more.length ? 1 : 0;
+test("the rarer controls are Advanced's: the catalogue flags the same ones, and each is there or in a sheet, never both, never neither", () => {
+  for (const ch of C.CHANGES) for (const c of ch.controls ?? []) assert.equal(RARER.has(`${ch.id}.${c.id}`), !!c.more, `${ch.id}.${c.id}`);
+  for (const [id, s, se, f, page] of games) {
+    const cells = cellsOf(s, se, f);
+    const parts = [...cells.map((c) => c.id), "people"];
+    const inSheets = new Set(parts.flatMap((p) => leversOf(C, p, s, page)).map(leverKey));
+    const rarer = new Set(parts.flatMap((p) => leversOf(C, p, s, page, true)).map(leverKey));
+    for (const k of rarer) assert.ok(!inSheets.has(k), `${id}: ${k} is in two places`);
+    const rows = advancedOf(C, { spec: s, run, open: { "*": true }, pg: page, cells, words, usual: usualOf(C, s, page) }).flatMap((g) => g.rows);
+    assert.equal(new Set(rows.map((r) => r.key)).size, rows.length, `${id}: a row twice`);
+    for (const r of rows) {
+      assert.ok(r.name && r.value && fits(r.name), `${id}: "${r.name}", "${r.value}"`);
+      // Nobody's touched it, so nothing in it is changed; and it's said in the few words its choices have.
+      assert.equal(r.changed, false, `${id}: ${r.key} is ${r.value}, as it came`);
     }
-  assert.ok(folded > 0, "none of them has a fold");
-  // It's open from the start where one of them isn't as it usually is.
+    // Whatever a rarer control says, it says it there.
+    for (const k of rarer) assert.ok(rows.some((r) => r.key === k) || !valueOf([...parts.flatMap((p) => leversOf(C, p, s, page, true))].find((x) => leverKey(x) === k), words), `${id}: ${k} is nowhere`);
+  }
+});
+
+test("Advanced says what's been changed, and what can't be", () => {
   const cut = base("guillotine");
-  const under = (b) => inSight(leversOf(C, "win", b.spec, pg)).more;
-  assert.deepEqual(under(cut).map(leverKey), ["knockouts.tie", "knockouts.quiet", "knockouts.oneLeft"]);
-  assert.ok(!under(cut).some(unusual), "nobody's touched it");
-  assert.ok(under(tapped(C, cut, { set: ["knockouts", "quiet", "skip"] }, pg)).some(unusual), "somebody has");
+  const of = (b, open, usual) => advancedOf(C, { spec: b.spec, run: b.run, open, pg, cells: cellsOf(b.spec, SHOW, facts), words, usual }).flatMap((g) => g.rows);
+  const quiet = tapped(C, cut, { set: ["knockouts", "quiet", "skip"] }, pg);
+  const row = (rows, k) => rows.find((r) => r.key === k);
+  assert.deepEqual([row(of(quiet, { "*": true }), "knockouts.quiet").changed, row(of(cut, { "*": true }), "knockouts.quiet").changed], [true, false]);
+  // Settled, it's only said: whatever it is, nothing about it is there to put back.
+  assert.deepEqual([row(of(quiet, {}), "knockouts.quiet").can, row(of(quiet, {}), "knockouts.quiet").changed], [false, false]);
+  // Its own two: lineups kept back, and where it starts.
+  assert.deepEqual(of({ ...cut, run: { ...run, hidden: true } }, { hidden: true }).filter((r) => r.can).map((r) => [r.key, r.value, r.changed]), [["hidden", "On", true]]);
+  assert.equal(row(of(cut, { "span.from": { only: [1, 2] } }), "span.from").value, "Episode 1");
+  // A sport's waivers close by its own hours: as they came, they aren't changed.
+  const [, league, , f, page] = games.find(([id]) => id === "football/nfl sp-league, kept");
+  const hours = (usual) => advancedOf(C, { spec: league, run, open: { "waivers.hours": true }, pg: page, cells: cellsOf(league, WEEKS, f), words, usual }).flatMap((g) => g.rows).find((r) => r.key === "waivers.hours");
+  assert.deepEqual([hours({ "waivers.hours": league.extras.waivers.hours }).changed, hours({ "waivers.hours": 48 }).changed], [false, league.extras.waivers.hours !== 48]);
+});
+
+test("a show's points: the few on the block, the six in its sheet, and the same six on another scoring", () => {
+  const of = (id, v, show = v) => ({ id, v, n: String(v), says: id, show });
+  const p = { things: [of("win", 4), of("idol", 2), of("reward", 1.5), of("found", 1), of("final", 1), of("out", -3), of("vote", -1)], all: 23, name: "Default", set: "show" };
+  assert.deepEqual(fewOf(p).map((x) => x.id), ["win", "idol", "reward", "out"]);
+  assert.deepEqual(mostOf(p).map((x) => x.id), ["win", "idol", "reward", "found", "out", "vote"]);
+  const none = withSet(p, "nominus", "nominus", SET_NAMES.nominus, 20);
+  assert.deepEqual([none.name, none.all, none.set], ["No negatives", 20, "nominus"]);
+  assert.deepEqual(mostOf(none).map((x) => [x.id, x.n]), [["win", "+4"], ["idol", "+2"], ["reward", "+1½"], ["found", "+1"], ["out", "0"], ["vote", "0"]], "each stays where it was");
+  assert.deepEqual(fewOf(none).map((x) => x.id), ["win", "idol", "reward", "found"], "nothing costs, so four that pay");
+  const mom = withSet(p, { id: "x", name: "Mom rules", base: "nominus", points: { win: 10 } }, "saved:x", "Mom rules");
+  assert.deepEqual(mostOf(mom).map((x) => x.n), ["+10", "+2", "+1½", "+1", "0", "0"], "a saved one's own numbers, and what it started from for the rest");
+  assert.deepEqual(SET_NAMES, { show: "Default", nominus: "No negatives", own: "Your own" });
+});
+
+test("football's scoring goes by what a catch is worth, and by nothing else once another number's been changed", () => {
+  const usual = SP.sportSpec(SP.sportBase("sp-league", "football/nfl") ?? SP.sportBase("sp-league"), "football/nfl").score.points;
+  const name = (points) => statPoints("football/nfl", { by: "stats", points }).name;
+  assert.deepEqual([0, 0.5, 1].map((REC) => name({ ...usual, REC })), ["Standard", "Half PPR", "PPR"]);
+  assert.deepEqual([name({ ...usual, REC: 0.75 }), name({ ...usual, PTD: 6 })], ["Your own", "Your own"]);
+  assert.equal(name({ RTD: 1, RECTD: 1 }), null, "a game of touchdowns is that");
+  assert.equal(statPoints("basketball/nba", { by: "stats", points: { PTS: 1, REB: 1.2, AST: 1.5, TO: -1 } }).name, null);
 });
 
 test("what a picture says already isn’t said again: each is a control there is, and a best ball team’s count goes by what it is", () => {
   for (const [as, keys] of Object.entries(PICTURED)) for (const k of keys) assert.ok(SAY[k], `${as}: ${k}`);
-  // Its words say as much as the row would: "2 best count" and not "Play 2" under it.
   const best = base("bestball");
   assert.equal(sayOf("size", { id: "n", label: "" }, words, best.spec), "How many count");
   assert.equal(sayOf("size", { id: "n", label: "" }, words, base("h2h").spec), "Play");

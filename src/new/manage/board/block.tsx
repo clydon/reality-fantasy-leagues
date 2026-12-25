@@ -4,8 +4,8 @@
 // lib/game/game-board.ts's; here is only what each looks like. How many as that many of them, when as a place on the season's line, what it's worth as the number. A tap opens what
 // changes it (sheets.tsx). One arrow means it can change; none, that it's set for good.
 import { Fragment, type ReactNode } from "react";
-import { ArrowRight, ChevronDown, ChevronRight, Crosshair, Dices, EyeOff, Lock, Shield, TrendingUp, Trophy, Tv } from "lucide-react";
-import { packed, type BoardAsk, type BoardFace, type BoardPerson, type BoardSeason, type BoardTeam, type Cell, type Draw } from "@/lib/game/game-board";
+import { ArrowRight, ChevronDown, ChevronRight, Dices, EyeOff, Lock, Shield, TrendingUp, Trophy, Tv } from "lucide-react";
+import { fewOf, packed, type BoardAsk, type BoardFace, type BoardPerson, type BoardSeason, type BoardTeam, type Cell, type Draw } from "@/lib/game/game-board";
 import { TeamMark } from "../../sports/parts";
 import { teamField } from "../../sports/team-field";
 import { FitLine, FitName } from "../../ui/fit-line";
@@ -391,24 +391,40 @@ function Season({ c, d, se, fixed }: { c: Cell; d: Of<"season">; se: BoardSeason
 
 // ---------- what's worth points ----------
 
-/** What's worth the most, as big as it is on the Scoring page, and what costs you. */
-function Points({ d }: { d: Of<"points"> }) {
-  const pays = d.rows.filter((r) => !r.costs).length;
-  return (
-    <div className="flex items-stretch">
-      <div className={`grid flex-1 ${d.rows.length > 3 ? "grid-cols-4 max-[359px]:grid-cols-3" : d.rows.length === 3 ? "grid-cols-3" : d.rows.length === 2 ? "grid-cols-2" : ""}`}>
-        {d.rows.map((r, i) => (
-          <span key={r.says} className={`flex min-w-0 flex-col items-center px-1 pb-3 pt-3.5 text-center ${d.rows.length > 3 && i === pays - 1 ? "max-[359px]:hidden" : ""}`}>
-            <Num size={34} className={r.costs ? "text-muted-foreground" : ""}>{r.n}</Num>
-            <span className="mt-1.5 line-clamp-2 w-full text-balance text-detail font-semibold leading-tight text-muted-foreground [overflow-wrap:anywhere]">{r.says}</span>
-          </span>
-        ))}
+/** Fantasy points, said so, by the name their scoring goes by ("Half PPR", "Default"): what's worth the most, as big as it is on the Scoring page, and what costs you. A game of one thing
+ *  (touchdowns) is only that. */
+function Points({ d, fixed }: { d: Of<"points">; fixed: boolean }) {
+  const { all, name } = d.points;
+  const rows = fewOf(d.points);
+  const pays = rows.filter((r) => r.v > 0).length;
+  if (all < 3 && rows.length)
+    return (
+      <div className="flex h-[84px] items-center gap-3 px-3.5">
+        <Num size={34}>{rows[0].n}</Num>
+        <b className="text-row font-bold">{rows[0].says}</b>
       </div>
-      <span className="flex w-[62px] flex-none flex-col items-center justify-center border-l border-border text-center">
-        <span className="text-detail font-semibold text-muted-foreground">All</span>
-        <span className="mt-1 flex items-center"><Num size={24}>{d.all}</Num><ChevronRight className="-mr-1 size-4 text-muted-foreground" aria-hidden /></span>
-      </span>
-    </div>
+    );
+  return (
+    <>
+      <div className="flex items-baseline justify-between gap-3 px-3.5 pt-2.5">
+        <b className="type-label flex-none text-muted-foreground">Fantasy points</b>
+        {name && <b data-scoring={name} className="flex min-w-0 items-center text-row font-bold"><span className="truncate">{name}</span><Mark fixed={fixed} /></b>}
+      </div>
+      <div className="flex items-stretch">
+        <div className={`grid flex-1 ${rows.length > 3 ? "grid-cols-4 max-[359px]:grid-cols-3" : rows.length === 3 ? "grid-cols-3" : rows.length === 2 ? "grid-cols-2" : ""}`}>
+          {rows.map((r, i) => (
+            <span key={r.id} className={`flex min-w-0 flex-col items-center px-1 pb-3 pt-2.5 text-center ${rows.length > 3 && i === pays - 1 ? "max-[359px]:hidden" : ""}`}>
+              <Num size={34} className={r.v < 0 ? "text-muted-foreground" : ""}>{r.n}</Num>
+              <span className="mt-1.5 line-clamp-2 w-full text-balance text-detail font-semibold leading-tight text-muted-foreground [overflow-wrap:anywhere]">{r.says}</span>
+            </span>
+          ))}
+        </div>
+        <span className="flex w-[62px] flex-none flex-col items-center justify-center border-l border-border text-center">
+          <span className="text-detail font-semibold text-muted-foreground">All</span>
+          <span className="mt-1 flex items-center"><Num size={24}>{all}</Num><ChevronRight className="-mr-1 size-4 text-muted-foreground" aria-hidden /></span>
+        </span>
+      </div>
+    </>
   );
 }
 /** A point for everybody who's gone before them: how far three have got. */
@@ -459,6 +475,16 @@ export function OutArt({ to, small = false }: { to: Of<"out">["to"]; small?: boo
   if (to === "later") return <span className="flex items-center gap-1">{gone}<i className="h-8 w-[2px] bg-edge" /><Cast face={came} w={w} h={h} /></span>;
   return <span className="flex items-center gap-1">{gone}{to === "short" && <Cast face={null} w={w} h={h} out />}<Arrow small={small} /><Cast face={came} w={w} h={h} /></span>;
 }
+/** Somebody of somebody else's, gone, with whose they were: a blank of each where there's been nobody yet. */
+export function Theirs({ w = 40, h = 46, who = 20 }: { w?: number; h?: number; who?: number }) {
+  const { theirs, people } = useBoard().p;
+  return (
+    <span className="relative ml-1.5 block flex-none">
+      <Cast face={theirs?.face} w={w} h={h} out />
+      <span className="absolute -bottom-1 -left-1.5 rounded-[3px] bg-card"><Person who={people.find((x) => x.id === theirs?.who) ?? null} size={who} /></span>
+    </span>
+  );
+}
 function Turns() {
   const { p } = useBoard();
   return <span className="flex items-center gap-1">{[0, 1, 2].map((i) => <span key={i} className="flex flex-col items-center gap-0.5"><Num size={14}>{i + 1}</Num><Person who={p.people.find((x) => x.id === p.order?.[i]) ?? null} size={24} /></span>)}</span>;
@@ -499,7 +525,7 @@ export function Small({ d }: { d: Draw }) {
       // Nobody's face: which of you it is, is the game.
       return <span className="flex gap-1">{Array.from({ length: d.n }, (_, i) => <Blank key={i} w={36} h={36}><Num size={22} className="text-foreground">?</Num></Blank>)}</span>;
     case "bounty":
-      return <span className="flex items-center gap-2.5"><span className="relative">{face(p.theirs, 40, 46)}<Crosshair className="absolute inset-0 m-auto size-9 text-live" strokeWidth={2.25} aria-hidden /></span><Num size={36}>+{d.points}</Num></span>;
+      return <span className="flex items-center gap-3"><Theirs /><Num size={36}>+{d.points}</Num></span>;
     case "right":
       return <span className="flex items-center gap-2"><span className="flex gap-1">{Array.from({ length: d.n }, (_, i) => <Tick key={i} size={24} />)}</span>{d.times !== null && <Num size={38}>×{d.times}</Num>}</span>;
     case "start":
@@ -541,7 +567,7 @@ export function Whole({ c, se, fixed }: { c: Cell; se: BoardSeason; fixed: boole
     case "season":
       return <Season c={c} d={d} se={se} fixed={fixed} />;
     case "points":
-      return <Points d={d} />;
+      return <Points d={d} fixed={fixed} />;
     case "stats":
       return (
         <div className="flex items-center gap-2 px-3.5 py-3.5">

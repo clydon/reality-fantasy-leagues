@@ -8,15 +8,15 @@
 // Nothing here is written for one game. No name is longer than three words (game-levers.ts), and nothing explains itself. A new kind of value is one more way in `Lever`, by its `kind`.
 //
 // It brings the catalogue with it, so it comes with the sheets (sheet.tsx) and never with the page.
-import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { ArrowRight, ChevronDown, EyeOff, Lock, Pencil } from "lucide-react";
 import * as C from "@/lib/game/start-gallery/index.js";
 import type { Control, PageFacts } from "@/lib/game/start-gallery/index.js";
 import type { Spec } from "@/lib/game/game-board";
-import { leverKey, optionOf, sayOf, type LeverOf } from "@/lib/game/game-levers";
+import { optionOf, sayOf, valueOf } from "@/lib/game/game-levers";
 import type { Held } from "@/lib/game/game-taps";
 import { Owned } from "./block";
-import { Advanced, Frame, Label, Step, Stepped, Toggle } from "./controls";
+import { Frame, Label, Step, Stepped, Toggle } from "./controls";
 import { Cast, Heart, Icon, Num, Person, someOf, Tick, useBoard, type Board } from "./kit";
 
 // ---------- a choice, drawn ----------
@@ -34,6 +34,10 @@ const DRAWN: Record<string, (b: Board) => ReactNode> = {
   "draft.order.blind": () => <Box><EyeOff className="size-8" aria-hidden /></Box>,
   "draft.order.draw": () => <Box><Icon id="hat" size={32} /></Box>,
   "draft.order.auction": () => <Box><Num size={28}>$</Num></Box>,
+  "stats.preset.standard": () => <Box><Num size={30} className="text-muted-foreground">0</Num></Box>,
+  "stats.preset.half": () => <Box><Num size={30}>+0.5</Num></Box>,
+  "stats.preset.ppr": () => <Box><Num size={30}>+1</Num></Box>,
+  "stats.preset.own": () => <Box><Pencil className="size-6" strokeWidth={2.5} aria-hidden /></Box>,
   "what.by.moments": () => <Box><Num size={26}>+3.5</Num></Box>,
   "what.by.place": (b) => <Box><span className="flex w-16 items-center"><i className="h-[4px] flex-1 rounded-l bg-foreground/35" /><Some b={b} i={0} /></span></Box>,
   "repeat.repeat.cycle": (b) => <Box>{[2, 5, 7].map((i) => <Some key={i} b={b} i={i} />)}<Then /><Some b={b} i={2} /></Box>,
@@ -94,7 +98,7 @@ function OwnAmount({ v, other, x, onSet, line = false }: { v: number; other: { m
 
 /** Drawn by the kind of thing it is, and offered only at what this game can really have: the catalogue's own reach (reachOf), or what the server holds it to (`held`). Null where there's
  *  nothing to choose. `alone`: the only one in its sheet, whose title has said its name. `question`: one of the game's questions' own, by its place. */
-export function Lever({ s, pg, change, c, onSet, held = null, fixed = false, moved = 0, question = null, alone = false }: { s: Spec; pg: PageFacts; change: string; c: Control; onSet: (v: unknown) => void; held?: Held | null; fixed?: boolean; moved?: number; question?: number | null; alone?: boolean }) {
+export function Lever({ s, pg, change, c, onSet, held = null, fixed = false, moved = 0, question = null, alone = false, bare = false }: { s: Spec; pg: PageFacts; change: string; c: Control; onSet: (v: unknown) => void; held?: Held | null; fixed?: boolean; moved?: number; question?: number | null; alone?: boolean; /** Only what changes it, under a row that's said its name and how it's set (advanced.tsx): no picture, no line of its own. */ bare?: boolean }) {
   const board = useBoard();
   const [own, setOwn] = useState(false);
   const key = `${change}.${c.id}`;
@@ -102,9 +106,7 @@ export function Lever({ s, pg, change, c, onSet, held = null, fixed = false, mov
   const v = c.value ?? c.def;
   const reach = useMemo(() => (fixed || held ? null : question !== null ? C.reachOfQuestion(s, question, c.id, pg) : C.reachOf(s, change, c.id, pg)), [s, change, c.id, pg, fixed, held, question]);
   if (fixed) {
-    const o = (c.options ?? []).find(([x]) => x === v);
-    // (A choice this game isn't on any of has nothing to say: how it's scored is somewhere else.)
-    const words = o ? optionOf(change, c.id, v, o[1], board.words) : c.kind === "switch" ? (v ? "On" : "Off") : v == null || (c.options && typeof v !== "number") ? "" : typeof v === "number" ? said(v) : String(v);
+    const words = valueOf({ change, c }, board.words);
     if (!words) return null;
     return (
       <Frame data={key}>
@@ -119,6 +121,7 @@ export function Lever({ s, pg, change, c, onSet, held = null, fixed = false, mov
     const n = Number(v);
     const [low, high] = [min ?? n, max ?? n];
     if (low >= high) return null;
+    if (bare) return <div data-lever={key} className="flex justify-center"><Stepped n={n} min={low} max={high} what={name} onSet={onSet} /></div>;
     if (high - low > 60)
       return (
         <Frame tall moved={moved} data={key}>
@@ -156,6 +159,20 @@ export function Lever({ s, pg, change, c, onSet, held = null, fixed = false, mov
   if (!amounts && options.length > 6) return <Many name={name} v={v} options={options.map(([o, long]) => [o, wordsOf(o, long)])} onSet={onSet} moved={moved} data={key} />;
   const mine = !!other && typeof v === "number" && (own || !listed);
   const cells = options.length + (other ? 1 : 0);
+  if (bare) {
+    const all = options.map(([o, long]) => [o, wordsOf(o, long)] as const);
+    const cols = all.some(([, t]) => t.length > 13) ? (cells === 3 ? 1 : 2) : Math.min(cells, 4);
+    const chip = (on: boolean) => `nd-press flex min-h-11 min-w-0 items-center justify-center rounded-[3px] px-2 text-center text-body-small font-bold leading-tight ${on ? "chosen" : "bg-foreground/[.07]"}`;
+    return (
+      <div data-lever={key}>
+        <div role="group" aria-label={name} className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+          {all.map(([o, words]) => <button key={String(o)} type="button" data-pick={String(o)} aria-pressed={o === v && !mine} onClick={() => (setOwn(false), o !== v && onSet(o))} className={chip(o === v && !mine)}>{words}</button>)}
+          {other && <button type="button" aria-pressed={mine} aria-label={`${name}: your own`} onClick={() => setOwn(true)} className={chip(mine)}><Pencil className="size-4.5" aria-hidden /></button>}
+        </div>
+        {mine && other && <OwnAmount v={v as number} other={other} x={name} onSet={onSet} />}
+      </div>
+    );
+  }
   return (
     <Frame tall moved={moved} data={key}>
       {name && !alone && <Label>{name}</Label>}
@@ -180,16 +197,6 @@ export function Lever({ s, pg, change, c, onSet, held = null, fixed = false, mov
       {mine && other && <OwnAmount v={v as number} other={other} x={name} onSet={onSet} />}
     </Frame>
   );
-}
-/** The sheets whose Advanced somebody has opened, till the app's shut: it's never shut on them. */
-const OPENED = new Set<string>();
-/** The rest of a sheet's controls, and what's set for good among them: open from the start where one isn't as it usually is (`starts`), and once somebody's opened it. */
-export function useAdvanced(sheet: string, starts: boolean): [open: boolean, set: (to: boolean) => void] {
-  const [open, setOpen] = useState(() => starts || OPENED.has(sheet));
-  return [open, (to) => { if (to) OPENED.add(sheet); else OPENED.delete(sheet); setOpen(to); }];
-}
-export function Rest({ list, open, onOpen, draw }: { list: LeverOf[]; open: boolean; onOpen: (to: boolean) => void; draw: (x: LeverOf) => ReactNode }) {
-  return list.length ? <Advanced open={open} onOpen={onOpen}>{list.map((x) => <Fragment key={leverKey(x)}>{draw(x)}</Fragment>)}</Advanced> : null;
 }
 /** One of many (which moment a question counts): how it's set, and every way under it once it's tapped. */
 function Many({ name, v, options, onSet, moved, data }: { name: string; v: unknown; options: [unknown, string][]; onSet: (v: unknown) => void; moved: number; data: string }) {

@@ -62,9 +62,16 @@ test("somebody with no team, or only watching, has none; what's drawn beside it 
   assert.equal(picturesOf(seen(s, "bo", 3), "bo", userOf).gone.id, "d", "nobody of his has: the last to go");
 });
 
-test("somebody on another's team: only where a team's its own, and never one of yours", () => {
-  assert.ok(["f", "g", "h", "i", "j"].includes(picturesOf(seen(league(), "ann", 3), "ann", userOf).theirs.id));
-  assert.equal(picturesOf(seen(league({ ownershipMode: "shared" }), "ann", 3), "ann", userOf).theirs, null, "anybody can have anybody: there's no theirs");
+test("somebody of somebody else's, struck out: only one who's gone, as far as you've seen, with whose they were; never one of yours", () => {
+  const theirs = (me, mark, s = league()) => picturesOf(seen(s, me, mark), me, userOf).theirs;
+  assert.deepEqual([theirs("bo", 3).face.id, theirs("bo", 3).who], ["d", "ann"], "the last of hers to go");
+  assert.equal(theirs("bo", 2).face.id, "b");
+  assert.equal(theirs("bo", 1), null, "nobody has yet");
+  assert.equal(theirs("ann", 3), null, "nobody of anybody else's has");
+  // One you had too was never only theirs.
+  const both = league({ ownershipMode: "shared" });
+  both.castaways.find((c) => c.id === "d").ownerIds = ["ann", "bo"];
+  assert.equal(theirs("bo", 3, both).face.id, "b");
 });
 
 test("nobody's on a side, drafting first, or playing for it at the end till they are", () => {

@@ -71,7 +71,9 @@ export function picturesOf(view: LeagueState, me: string | null, userOf: (player
   const swap = lastSwap(view, me);
   const left = [...mine.filter(gone), ...view.castaways.filter((c) => gone(c) && !ownedBy(c, me))].sort((a, b) => Number(ownedBy(b, me)) - Number(ownedBy(a, me)) || last(b) - last(a))[0];
   const captain = me && ep && pieces.hasActiveRoster && A.captainTimes(view) ? A.captainFor(view, ep.id, me) : null;
-  const rivals = s.get?.own === "shared" ? [] : someIn.filter((c) => (c.ownerIds ?? []).length > 0 && !ownedBy(c, me));
+  // Somebody else's who's gone: the last to go of all who were on another team and never on yours.
+  const seats = new Set(people.map((p) => p.id));
+  const theirs = view.castaways.filter((c) => gone(c) && !ownedBy(c, me) && (c.ownerIds ?? []).some((x) => seats.has(x))).sort((a, b) => last(b) - last(a))[0];
 
   return {
     people,
@@ -80,7 +82,7 @@ export function picturesOf(view: LeagueState, me: string | null, userOf: (player
     others: some.slice(0, SOME).map(face),
     gone: swap ? faceOf(swap.gone) : left ? face(left) : null,
     came: swap ? faceOf(swap.came) : null,
-    theirs: rivals[0] ? face(rivals[0]) : null,
+    theirs: theirs ? { face: face(theirs), who: (theirs.ownerIds ?? []).find((x) => seats.has(x))! } : null,
     ...(s.score?.by === "survive" ? { picks: picksOf(view, me).map((x) => ({ ...faceOf(x.id)!, right: x.right })) } : {}),
     ...(s.score?.by === "place" ? { places: placesOf(view, mine, face) } : {}),
     sides: sidesOf(view, me),

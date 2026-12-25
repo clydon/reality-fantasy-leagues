@@ -1,6 +1,7 @@
 import type { BoardState, Tap } from "@/lib/game/game-taps";
 
 // Saving what's tapped on a game's settings (docs/design-round/game-board-shape.md): on the screen at once, sent once the tapping stops, and one "Saved" for the whole sheet when it's shut.
+// What's tapped with no sheet over it (a row of Advanced) is its own: saved, and said, once the tapping stops.
 // If it can't be saved, everything not yet saved goes back to how it was. No React and no server here: use-board.ts gives it both, tests/board-saving.test.js holds it.
 
 /** A tap, and what it does to a game. */
@@ -14,6 +15,8 @@ interface Sheet {
   /** Not yet answered, in the order they were tapped; `sent`: on its way. */
   edits: (Edit & { sent: boolean })[];
   shut: boolean;
+  /** There's no sheet to shut: it's done once the tapping stops. */
+  alone: boolean;
   /** What its Undo takes back, once something of it is in and still different. */
   kept: string | null;
 }
@@ -40,7 +43,7 @@ export interface SaverOf<Page> {
 export interface Saver {
   now: () => Saving;
   listen: (l: () => void) => () => void;
-  tap: (e: Edit) => void;
+  tap: (e: Edit, o?: { alone?: boolean }) => void;
   /** The sheet's shut: what's left goes now. */
   shut: () => void;
   /** The phone's leaving the page: what's left goes now, and outlives it. */
@@ -98,15 +101,18 @@ export function makeSaver<Page>(o: SaverOf<Page>): Saver {
   return {
     now: () => shown,
     listen: (l) => (listeners.add(l), () => listeners.delete(l)),
-    tap: (e) => {
+    tap: (e, { alone = false } = {}) => {
       failed = null;
       const open = sheets.at(-1);
-      const s = open && !open.shut ? open : { batch: o.newBatch(), edits: [], shut: false, kept: null };
+      const s = open && !open.shut ? open : { batch: o.newBatch(), edits: [], shut: false, alone, kept: null };
       if (s !== open) sheets = [...sheets, s];
       s.edits = [...s.edits, { ...e, sent: false }];
       say();
       clearTimeout(timer);
-      timer = setTimeout(() => void flush(), o.waitMs ?? 700);
+      timer = setTimeout(() => {
+        if (s.alone) s.shut = true;
+        void flush();
+      }, o.waitMs ?? 700);
     },
     shut: () => {
       const s = sheets.at(-1);
@@ -117,6 +123,10 @@ export function makeSaver<Page>(o: SaverOf<Page>): Saver {
       }
       void flush();
     },
-    leave: () => void flush(true),
+    leave: () => {
+      const s = sheets.at(-1);
+      if (s?.alone) s.shut = true;
+      void flush(true);
+    },
   };
 }

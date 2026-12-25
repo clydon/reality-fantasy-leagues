@@ -7,12 +7,12 @@ import { ArrowUpDown, ChevronRight, Clock, Minus, Plus, Quote, Shield, Trophy, T
 import * as C from "@/lib/game/start-gallery/index.js";
 import type { PageFacts } from "@/lib/game/start-gallery/index.js";
 import { askOf, endOf, startOf, winOf, type BoardFacts, type BoardSeason, type Spec } from "@/lib/game/game-board";
-import { ASK_KINDS, inSight, inWords, leverKey, unusual } from "@/lib/game/game-levers";
+import { ASK_KINDS, inWords, RARER } from "@/lib/game/game-levers";
 import { heldTo, isOpen, outWay, type BoardRun, type BoardState, type Edge, type LockState, type Open, type OutWay, type Tap } from "@/lib/game/game-taps";
 import { Switch } from "../../settings/controls";
 import { AnswerArt, Line, OutArt, WinArt } from "./block";
 import { Frame, Label, Levers, Picks, Step, Toggle } from "./controls";
-import { Lever, Rest, useAdvanced } from "./levers";
+import { Lever } from "./levers";
 import { Blank, Cast, Chips, Num, Person, someOf, Tick, useBoard, type Board } from "./kit";
 
 /** What every sheet reads: the game as it stands with what's been tapped on it, what of it can change, and where a tap goes. */
@@ -21,8 +21,6 @@ export interface Part {
   pg: PageFacts;
   open: Open;
   tap: (t: Tap) => void;
-  /** The controls under "Advanced" at the sheet's foot, by their keys: not drawn here as well. */
-  hid: ReadonlySet<string>;
 }
 const cap = (w: string) => (w ? w[0].toUpperCase() + w.slice(1) : w);
 
@@ -130,9 +128,7 @@ export function Questions({ b, pg, open, tap, at, onAt }: Part & { at: number | 
 function OneQuestion({ b, pg, tap, at, onOut }: Pick<Part, "b" | "pg" | "tap"> & { at: number; onOut: () => void }) {
   const raw = b.spec.ask[at];
   const q = askOf(raw);
-  const { main, more } = inSight(C.questionControls(raw, pg).filter((c) => !["each", "from", "fallback"].includes(c.id) && !(c.id === "points" && (raw.wager || raw.odds))).map((c) => ({ change: "question", c })));
-  const [advanced, setAdvanced] = useAdvanced("question", more.some(unusual));
-  const draw = ({ c }: (typeof main)[number]) => <Lever key={c.id} s={b.spec} pg={pg} change="question" c={c} question={at} onSet={(v) => tap({ ask: [at, c.id, v] })} />;
+  const list = C.questionControls(raw, pg).filter((c) => !["each", "from", "fallback"].includes(c.id) && !(c.id === "points" && (raw.wager || raw.odds)));
   return (
     <>
       <div className="mb-2 flex items-center gap-3 rounded-[4px] bg-background/45 px-3.5 py-3">
@@ -140,9 +136,8 @@ function OneQuestion({ b, pg, tap, at, onOut }: Pick<Part, "b" | "pg" | "tap"> &
         <b className="min-w-0 flex-1 text-body font-bold leading-snug">{q.says}</b>
         <Num size={26}>{q.worth}</Num>
       </div>
-      <Levers>{main.map(draw)}</Levers>
+      <Levers>{list.map((c) => <Lever key={c.id} s={b.spec} pg={pg} change="question" c={c} question={at} onSet={(v) => tap({ ask: [at, c.id, v] })} />)}</Levers>
       {b.spec.ask.length > 1 && <TakeOut onClick={() => (tap({ drop: at }), onOut())} />}
-      <Rest list={more} open={advanced} onOpen={setAdvanced} draw={draw} />
     </>
   );
 }
@@ -158,14 +153,14 @@ export const TakeOut = ({ onClick }: { onClick: () => void }) => (
 // ---------- how it's won ----------
 
 /** Every way this game could be won, each drawn; the one it's on, lit, with its own settings under it. */
-export function Ways({ b, pg, tap, hid }: Part) {
+export function Ways({ b, pg, tap }: Part) {
   const s = b.spec;
   const ways = useMemo(
     () => C.changeStates(s, "compete", pg).filter((c) => (c.on || !c.why) && !c.coming).map((c) => ({ ...c, win: winOf(c.on ? s : C.applyChange(s, c.id, pg)) })),
     [s, pg]
   );
   const on = ways.find((c) => c.on);
-  const own = (on?.controls ?? []).filter((c) => !hid.has(leverKey({ change: on!.id, c })));
+  const own = (on?.controls ?? []).filter((c) => !RARER.has(`${on!.id}.${c.id}`));
   return (
     <>
       <div className="grid grid-cols-2 gap-1.5">
@@ -187,7 +182,7 @@ export function Ways({ b, pg, tap, hid }: Part) {
 // ---------- somebody of yours is out ----------
 
 /** What this game can do about it, each drawn. A sport's is its waivers instead. */
-export function Outs({ b, pg, open, tap, hid, facts }: Part & { facts: BoardFacts }) {
+export function Outs({ b, pg, open, tap, facts }: Part & { facts: BoardFacts }) {
   const { words: w } = useBoard();
   const s = b.spec;
   const held = heldTo(open, "out")?.only as OutWay[] | undefined;
@@ -203,12 +198,8 @@ export function Outs({ b, pg, open, tap, hid, facts }: Part & { facts: BoardFact
   const NAMES: Record<OutWay | "windows", string> = { always: "Pick new", whenShort: "When short", windows: "At set times", refill: stage && stage.split(" ").length < 3 ? cap(`at ${stage}`) : "Later on", none: `Out is out` };
   const DRAW = { always: "new", whenShort: "short", windows: "new", refill: "later", none: "none" } as const;
   const ways: (OutWay | "windows")[] = how === "windows" ? [...can, "windows"] : can.includes(how) ? can : [...can, how];
-  const own = how === "none" || how === "refill" ? null : C.controlsFor(s, "replacements", pg).find((c) => c.id === "own");
   return (
-    <>
-      <Picks name={inWords("Somebody’s out", w)} cols={2} data="out" on={how} onPick={(v) => v !== "windows" && tap({ out: v })} options={ways.map((v) => ({ v, data: v, says: <b className="text-center text-row font-bold leading-tight">{NAMES[v]}</b>, art: <span className="flex h-[46px] items-center justify-center"><OutArt to={DRAW[v]} small /></span> }))} />
-      {own && isOpen(open, "replacements.own") && !hid.has("replacements.own") && <Levers className="mt-2"><Lever s={s} pg={pg} change="replacements" c={own} held={heldTo(open, "replacements.own")} onSet={(v) => tap({ set: ["replacements", "own", v] })} /></Levers>}
-    </>
+    <Picks name={inWords("Somebody’s out", w)} cols={2} data="out" on={how} onPick={(v) => v !== "windows" && tap({ out: v })} options={ways.map((v) => ({ v, data: v, says: <b className="text-center text-row font-bold leading-tight">{NAMES[v]}</b>, art: <span className="flex h-[46px] items-center justify-center"><OutArt to={DRAW[v]} small /></span> }))} />
   );
 }
 
@@ -267,12 +258,11 @@ function EpisodeStep({ label, at, nums, end, onSet, data }: { label: string; at:
     </Frame>
   );
 }
-/** The usual ends drawn on the season's own line, or any episode still to come; and where it starts, till it has. */
+/** The usual ends drawn on the season's own line, or any episode still to come. (Where it starts is Advanced's.) */
 export function Long({ b, pg, open, tap, se, facts }: Part & { se: BoardSeason; facts: BoardFacts }) {
   const { words: w } = useBoard();
   const s = b.spec;
   const to: Edge = s.span?.to ?? null;
-  const from: Edge = s.span?.from ?? 1;
   const stageName = (id: string) => facts.phases?.[id] ?? "the next stage";
   const first = Math.max(startOf(s) ?? se.next, Math.min(se.next, se.total));
   // To what: what the server says a running game can take, else whatever the game's own check does.
@@ -283,7 +273,6 @@ export function Long({ b, pg, open, tap, se, facts }: Part & { se: BoardSeason; 
     const all: Edge[] = [...Array.from({ length: Math.max(0, se.total - first) }, (_, i) => first + i), ...(pg.later ?? []).slice(0, 1).map((x) => ({ phase: x.id })), null];
     return all.filter((v) => C.check({ ...s, span: { ...s.span, to: v } }, pg).ok);
   }, [open, s, pg, se.total, first]);
-  const starts = isOpen(open, "span.from") ? ((heldTo(open, "span.from")?.only as Edge[] | undefined) ?? []) : [];
   const nums = (xs: Edge[]) => xs.filter((x): x is number => typeof x === "number").sort((a, z) => a - z);
   const stages = (xs: Edge[]) => xs.filter((x): x is { phase: string } => !!x && typeof x === "object");
   const sure = facts.runs ?? null;
@@ -297,7 +286,6 @@ export function Long({ b, pg, open, tap, se, facts }: Part & { se: BoardSeason; 
   const on = ways.find((x) => same(x.v, to));
   const last = endOf(s) ?? se.total;
   const put = (v: Edge) => tap({ span: { to: v } });
-  const begin = (v: Edge) => tap({ span: { from: v } });
   return (
     <>
       {ways.length > 1 && (
@@ -312,21 +300,6 @@ export function Long({ b, pg, open, tap, se, facts }: Part & { se: BoardSeason; 
       )}
       <Levers className={ways.length > 1 ? "mt-2" : ""}>
         {(typeof to !== "object" || to === null) && ends.length > 1 && <EpisodeStep data="span.to" label={`Last ${w.part}`} at={last} nums={nums(ends)} end={ends.includes(null) ? se.total : null} onSet={put} />}
-        {starts.length > 0 && typeof from === "number" && <EpisodeStep data="span.from" label={`First ${w.part}`} at={from} nums={nums(starts)} end={null} onSet={begin} />}
-        {stages(starts).length > 0 && (
-          <Frame tall data="starts">
-            <Label>Starts</Label>
-            <div className="mt-2.5">
-              <Picks
-                name="Starts"
-                on={typeof from === "object" && from ? from.phase : "part"}
-                onPick={(v) => (v === "part" ? nums(starts).length && begin(nums(starts)[0]) : begin({ phase: v }))}
-                cols={stages(starts).length > 2 ? 2 : stages(starts).length + 1}
-                options={[{ v: "part", says: `${cap(w.part)} ${typeof from === "number" ? from : (nums(starts)[0] ?? 1)}` }, ...stages(starts).map((x) => ({ v: x.phase, says: cap(`at ${stageName(x.phase)}`) }))]}
-              />
-            </div>
-          </Frame>
-        )}
       </Levers>
     </>
   );
@@ -335,7 +308,7 @@ export function Long({ b, pg, open, tap, se, facts }: Part & { se: BoardSeason; 
 // ---------- who's in ----------
 
 /** Who can come in, sides, and a start for whoever's new. */
-export function WhosIn({ b, pg, open, tap, hid }: Part) {
+export function WhosIn({ b, pg, open, tap }: Part) {
   const s = b.spec;
   const states = C.changeStates(s, "who", pg);
   const row = (id: string, name: string) => {
@@ -344,7 +317,7 @@ export function WhosIn({ b, pg, open, tap, hid }: Part) {
     return (
       <div key={id} className="border-t border-border first:border-t-0">
         <Toggle on={st.on} name={name} data={id} onClick={() => tap(st.on ? { take: [id] } : { put: id })} />
-        {st.on && st.controls.filter((c) => !hid.has(leverKey({ change: id, c }))).map((c) => <Lever key={c.id} s={s} pg={pg} change={id} c={c} onSet={(v) => tap({ set: [id, c.id, v] })} />)}
+        {st.on && st.controls.filter((c) => !RARER.has(`${id}.${c.id}`)).map((c) => <Lever key={c.id} s={s} pg={pg} change={id} c={c} onSet={(v) => tap({ set: [id, c.id, v] })} />)}
       </div>
     );
   };

@@ -3,9 +3,10 @@
 // What else this game could have (docs/design-round/game-board-shape.md): only what this game, this couch and this season can take (`ids`: game-levers.ts extrasOf, or what the server says),
 // each drawn; a tap puts it in.
 import type { ReactNode } from "react";
-import { Crosshair, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { EXTRAS, inWords } from "@/lib/game/game-levers";
 import { BusyBits, useAction } from "../../ui/busy";
+import { Theirs } from "./block";
 import { Cast, Chips, Heart, Num, Person, someOf, useBoard, type Board } from "./kit";
 
 const BOT = { id: "bot", userId: null, name: "Bot", bot: true as const };
@@ -14,7 +15,7 @@ const Bars = ({ hs, lit = -1 }: { hs: number[]; lit?: number }) => <span classNa
 const PICS: Record<string, (b: Board) => ReactNode> = {
   captain: () => <Num size={34}>×2</Num>,
   times: () => <Bars hs={[14, 14, 14, 30]} lit={3} />,
-  bounty: () => <span className="flex items-center gap-1.5"><span className="relative"><Cast face={null} w={32} h={38} /><Crosshair className="absolute inset-0 m-auto size-7 text-live" strokeWidth={2.25} aria-hidden /></span><Num size={26}>+2</Num></span>,
+  bounty: () => <span className="flex items-center gap-2"><Theirs w={32} h={38} who={18} /><Num size={26}>+2</Num></span>,
   traitors: () => <span className="grid size-10 place-items-center rounded-[3px] bg-foreground/[.1]"><Num size={26}>?</Num></span>,
   teams: () => <span className="flex items-center gap-1.5">{[0, 1].map((k) => <span key={k} className="contents">{k > 0 && <Num size={16} className="text-muted-foreground">VS</Num>}<span className="flex gap-0.5"><Person who={null} size={22} /><Person who={null} size={22} /></span></span>)}</span>,
   handicap: () => <span className="flex items-center gap-1.5"><Person who={null} size={30} /><Num size={26}>+2</Num></span>,

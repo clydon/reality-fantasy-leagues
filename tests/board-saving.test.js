@@ -48,6 +48,25 @@ test("a tap's on the screen at once, and three quick ones go together", async ()
   assert.deepEqual(w.said, ["saved b1"]);
 });
 
+test("a tap with no sheet over it is saved, and said, once the tapping stops; two close together are one", async () => {
+  const w = world();
+  const alone = (v) => w.saver.tap({ t: { set: ["waivers", "hours", v] }, to: () => v }, { alone: true });
+  alone(4);
+  alone(5);
+  assert.equal(w.see(), 5);
+  await wait(60);
+  assert.deepEqual(w.sent, [{ taps: [4, 5], batch: "b1", last: false }]);
+  assert.deepEqual(w.said, ["saved b1"]);
+  alone(6);
+  await wait(60);
+  assert.deepEqual([w.sent[1].batch, w.said], ["b2", ["saved b1", "saved b2"]], "the next is its own");
+  // It can't be saved: it goes back, and it's said, with no sheet there to say it.
+  w.no = "No signal";
+  alone(9);
+  await wait(60);
+  assert.deepEqual([w.see(), w.said.at(-1)], [6, "wrong: No signal"]);
+});
+
 test("a sheet that's sent twice is one batch, said once; the next sheet's is another", async () => {
   const w = world();
   w.tap(4);

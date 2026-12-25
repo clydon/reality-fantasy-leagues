@@ -15,6 +15,7 @@ import { Avatar } from "../ui/bars";
 import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
+import { savePoints } from "./save-points";
 
 // Changing a game's points, on its Scoring page (docs/design-round/scoring-spec.md, "Release 2"; the user, 2026-12-23: "there should be a
 // reset to default, clear all, then the ability to change scoring and save as a name. (On additional default is no negative points)"). For
@@ -400,29 +401,9 @@ export function SaveBar({ show, g, d, c, answer, said, onName }: { show: ShowDat
     </div>
   );
 }
-/** How long the toast's Undo is up: as long as everybody else waits to be told. */
-const UNDO_MS = 9_000;
 function useSave(g: GameView, d: ScoringRead, c: Change) {
   const after = useAfterResults();
-  return async (keep: { name?: string; into?: string } = {}) => {
-    const r = await gamePoints.save(g.leagueId, c.draft, keep);
-    await after();
-    c.drop(true);
-    const said = r.named ? `Saved as ${r.named}` : "Saved";
-    if (!r.batch) return toast(said);
-    toast(`${said}. ${told(g) ? "Everybody’s told in a moment" : d.through ? "Every episode’s counted again" : "The game’s on them now"}`, {
-      ms: UNDO_MS,
-      undo: async () => {
-        try {
-          await gamePoints.undo(g.leagueId, r.batch!);
-          await after();
-          toast(told(g) ? "Undone. Nobody was told" : "Undone");
-        } catch (e) {
-          toast.quiet((e as Error).message);
-        }
-      },
-    });
-  };
+  return (keep: { name?: string; into?: string } = {}) => savePoints(g.leagueId, c.draft, { keep, told: told(g), counted: !!d.through, after, landed: () => c.drop(true) });
 }
 
 // ---------- which points to use ----------

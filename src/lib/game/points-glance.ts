@@ -24,8 +24,8 @@ export function glanceName(m: Pick<Moment, "label" | "short" | "from">, blocks: 
   return whole(markWords(markOf(m, blocks.twists ?? []), ROOM));
 }
 
-/** `points`: what this game gives a moment. Null where nothing in it scores. */
-export function momentPoints(groups: PointGroup[], blocks: RulebookBlocks, points: (id: string) => number): BoardPoints | null {
+/** `points`: what this game gives a moment; `show`: what the show does. Null where nothing in it scores. */
+export function momentPoints(groups: PointGroup[], blocks: RulebookBlocks, points: (id: string) => number, show: (id: string) => number = points): Pick<BoardPoints, "things" | "all"> | null {
   const byId = new Map(momentsFor(blocks).map((m) => [m.id, m]));
   const often = new Map((blocks.segments ?? []).map((s) => [s.id, s.often]));
   const all = groups
@@ -33,11 +33,15 @@ export function momentPoints(groups: PointGroup[], blocks: RulebookBlocks, point
     .flatMap((i) => {
       const m = byId.get(i.momentId);
       const n = points(i.id);
-      if (!n) return [];
+      const theirs = show(i.id);
+      // (One the show has cost, and this game doesn't, is still what the show's points would take: it's there at nothing.)
+      if (!n && !(theirs < 0)) return [];
       const from = m?.from ?? {};
       return [
         {
+          id: i.id,
           n,
+          show: theirs,
           says: m ? glanceName({ ...m, label: i.label }, blocks) : markWords(i.label, ROOM),
           // One from each part of the show says more than three from one of them.
           of: from.segment ?? from.twist ?? (from.wayOut ? "way out" : i.id),
@@ -47,10 +51,12 @@ export function momentPoints(groups: PointGroup[], blocks: RulebookBlocks, point
         },
       ];
     });
-  if (!all.length) return null;
-  const pays = all.filter((x) => x.n > 0).sort((a, b) => Number(a.last) - Number(b.last) || b.n - a.n);
-  const costs = all.filter((x) => x.n < 0).sort((a, b) => Number(b.out) - Number(a.out) || (a.out ? 0 : a.n - b.n));
+  const scores = all.filter((x) => x.n);
+  if (!scores.length) return null;
+  const pays = scores.filter((x) => x.n > 0).sort((a, b) => Number(a.last) - Number(b.last) || b.n - a.n);
+  const costs = all.filter((x) => x.n < 0 || (!x.n && x.show < 0)).sort((a, b) => Number(b.out) - Number(a.out) || (a.out ? 0 : a.n - b.n));
   const seen = new Set<string>();
   const each = [...pays.filter((x) => !seen.has(x.of) && !!seen.add(x.of)), ...pays].filter((x, i, xs) => xs.findIndex((y) => y.says === x.says) === i);
-  return { rows: [...each.slice(0, costs.length ? 3 : 4).map((x) => ({ n: pts(x.n), says: x.says })), ...costs.slice(0, 1).map((x) => ({ n: pts(x.n), says: x.says, costs: true as const }))], all: all.length };
+  const once = costs.filter((x, i, xs) => xs.findIndex((y) => y.says === x.says) === i && !each.some((y) => y.says === x.says));
+  return { things: [...each.slice(0, 6), ...once.slice(0, 2)].map((x) => ({ id: x.id, v: x.n, n: pts(x.n), says: x.says, show: x.show })), all: scores.length };
 }

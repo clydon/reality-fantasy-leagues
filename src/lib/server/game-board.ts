@@ -13,7 +13,7 @@ import { settingsSaid } from "@/lib/game/settings-said";
 import { epName, showWords } from "@/lib/game/show-words";
 import StateLogic from "@/lib/game/state-logic.js";
 import type { LeagueState } from "@/lib/game/types";
-import { finalName, sportOf } from "@/lib/sports";
+import { defaultsFor, finalName, sportOf } from "@/lib/sports";
 import { startWord } from "@/lib/sports/make-game";
 import { sportPageContext } from "@/lib/sports/page";
 import { statPoints, statTable } from "@/lib/sports/points-glance";
@@ -71,6 +71,8 @@ export interface GameBoard extends BoardState {
   page: { ctx: SpecContext; pack: Pack };
   /** What else it could have, most wanted first (game-levers.ts EXTRAS). */
   extras: string[];
+  /** How a game like it comes, where that isn't the catalogue's own default: what Advanced calls changed goes by it. */
+  usual: Record<string, unknown>;
   people: BoardSeat[];
   /** When the one that's next airs. */
   airsAt: string | null;
@@ -232,6 +234,7 @@ export async function gameBoard(user: SessionUser, seasonId: string, couchId: st
       } as unknown as Pack,
     },
     extras: bots && !bots.add && !over && !StateLogic.GhostLogic.lockedDown(full) ? ["bot"] : [],
+    usual: sport ? usualWaivers(sport) : {},
     people: seatsOf(full, drawn, members, user.id, new Set(missing?.people.map((p) => p.playerId))),
     airsAt: onNow(schedule)?.airAt ?? null,
     stages: stages?.list ?? [],
@@ -272,6 +275,11 @@ function waiverDay(view: LeagueState, tz = "America/New_York"): string | null {
   const at = StateLogic.WaiverLogic.current(view)?.processAt;
   return at ? new Date(at).toLocaleDateString("en-US", { weekday: "short", timeZone: tz }) : null;
 }
+/** Each sport's waivers close by its own hours, as it was made. */
+const usualWaivers = (league: string): Record<string, unknown> => {
+  const hours = defaultsFor(sportOf(league)?.id ?? "", league.split("/").pop())?.waivers?.hours;
+  return hours ? { "waivers.hours": hours } : {};
+};
 const sportContext = (league: string, header: SeasonHeader, words: { episode: string; episodes: string }): SpecContext =>
   (sportPageContext(league, { show: header.show.name, part: { singular: words.episode.toLowerCase(), plural: words.episodes.toLowerCase() }, slate: !!header.sportsSlate }) ?? {}) as unknown as SpecContext;
 
@@ -402,6 +410,8 @@ export function openOf(s: LeagueState, o: OpenWith): Open {
   const starts: Edge[] = one ? [] : [...o.span.starts, ...o.span.phases.map((p) => ({ phase: p.id }))];
   if (starts.length > 1) open["span.from"] = { only: starts };
   if (type.hasQuestions && !o.span.started) open.asked = true;
+  // A show's named scorings: its Scoring page's to save, whatever's been played (every episode's counted again, and everybody's told).
+  if (!o.sport && StateLogic.piecesOf(s).scores === "moments" && (StateLogic.gameOf(s) as { score: { hits?: unknown } }).score.hits === undefined) open.points = true;
   if (StateLogic.WaiverLogic.supported(s)) {
     if (o.sport) {
       const feels = feelsOf(s);

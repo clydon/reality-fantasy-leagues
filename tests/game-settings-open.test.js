@@ -10,7 +10,8 @@ const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, ".
 const { openOf, stageSays } = jiti("../src/lib/server/game-board.ts");
 const { spanOf, applyOut, applyPace, applyLock, applySettings, lockOf } = jiti("../src/lib/server/game-set.ts");
 const { settingsSaid } = jiti("../src/lib/game/settings-said.ts");
-const { canChange, OPENS } = jiti("../src/lib/game/game-levers.ts");
+const { advancedOf, canChange, OPENS } = jiti("../src/lib/game/game-levers.ts");
+const C = require("../src/lib/game/start-gallery/index.js");
 const { cellsOf } = jiti("../src/lib/game/game-board.ts");
 const { heldTo, isOpen, outWay } = jiti("../src/lib/game/game-taps.ts");
 
@@ -105,15 +106,18 @@ test("a stage of a game: when it's due is that game's to say", () => {
   assert.ok(!isOpen(openIt(league(), { stage: true }), "pace"));
 });
 
-test("a part has its arrow for exactly what's open, and nothing's open that no part has", () => {
+test("a part has its arrow for exactly what's open, and nothing's open that isn't in a part's sheet or a row of Advanced", () => {
   for (const s of [league(), league({ ownershipMode: "exclusive" })]) {
     const open = openIt(s);
     const spec = S.gameOf(s);
-    const cells = cellsOf(spec, { part: "episode", parts: "episodes", total: 13, next: 4, end: "finale" }, {}).map((c) => c.id);
-    const arrows = [...cells, "people"].filter((id) => canChange(id, open, spec));
-    assert.deepEqual(arrows, ["team", "due", "season", "out", "people"]);
-    // Each thing that's open is on a part this game has.
-    for (const k of Object.keys(open)) assert.ok([...cells, "people"].some((id) => canChange(id, { [k]: open[k] }, spec)), `${k} is open and nowhere on the page`);
+    const points = { things: [{ id: "imm", v: 4, n: "+4", says: "Immunity" }], all: 23, name: "Default", set: "show" };
+    const cells = cellsOf(spec, { part: "episode", parts: "episodes", total: 13, next: 4, end: "finale" }, { points });
+    const ids = [...cells.map((c) => c.id), "people"];
+    assert.deepEqual(ids.filter((id) => canChange(id, open, spec)), ["team", "due", "season", "points", "out", "people"]);
+    // Each thing that's open is on a part this game has, or in Advanced; and not in both.
+    const rows = advancedOf(C, { spec, run: { pace: "live", lock: null, hidden: false }, open, pg: {}, cells, words: { part: "episode", parts: "episodes" } }).flatMap((g) => g.rows).filter((r) => r.can).map((r) => r.key);
+    assert.deepEqual(rows, ["hidden"]);
+    for (const k of Object.keys(open)) assert.equal(ids.some((id) => canChange(id, { [k]: open[k] }, spec)), !rows.includes(k), `${k} is open and nowhere on the page, or in two places`);
   }
   for (const id of Object.keys(OPENS)) assert.ok(!canChange(id, {}, {}), id);
 });
