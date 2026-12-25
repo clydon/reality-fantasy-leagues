@@ -1027,6 +1027,9 @@ export interface LeagueState {
     priority?: string[];
     /** Waivers: every waiver week, oldest first. */
     waivers?: { periods: WaiverPeriod[] };
+    /** A game that replaces as you go: the rule it's going by, and the episode its first turn is after (null: from the start). A place empty before that is never filled behind anybody
+     *  (StateLogic.AsYouGoLogic.keepSince). */
+    turns?: { by: string; since: number | null };
     /** Step 2.4 (docs/PLAN-sports-ready.md): moves on and off IR, oldest first (StateLogic.IrLogic). */
     ir?: IrMove[];
   };

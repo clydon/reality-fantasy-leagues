@@ -79,6 +79,8 @@ function buildState(season, { own = false, swaps = false }) {
     })),
     episodes: Array.from({ length: own ? EPISODES : season.through + 1 }, (_, i) => ({ id: `ep${i + 1}`, number: i + 1, events: [], scoringEvents: [], bets: [], picks: [], lineups: {} })),
   });
+  // (As the server's clock would have, from its first write: it's gone as you go all season.)
+  S.AsYouGoLogic.keepSince(state);
   S.WaiverLogic.mirrorLegacy(state);
   state.draftPicksMade = SEATS.length * 5;
   // Drafted in secret, as a game with shared teams is: everybody's in, and it's been revealed.

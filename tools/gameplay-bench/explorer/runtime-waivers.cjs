@@ -70,6 +70,7 @@ function syncIn(state, store, now, gameId) {
   if (G.draftsTogether(state)) return syncPaced(state, store, now, gameId);
   const events = [];
   A.takeBackAhead(state);
+  A.keepSince(state, now);
   W.refit(state);
   W.refresh(state);
   for (let i = 0; i < 8; i++) {

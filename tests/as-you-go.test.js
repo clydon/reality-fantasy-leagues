@@ -291,6 +291,19 @@ test("a week that was open as the game went over to this has its claims taken, t
   assert.equal(A.open(s, "bo", 3).count, 1, "Bo's place is still there to fill");
 });
 
+test("one whose claims had already run, a day before the next episode: it closes, and fills nobody who still has time to pick", () => {
+  const s = league({ through: 3, out: { 3: ["c0"] } });
+  s.midSeason.waivers = { periods: [{ id: "wv1", episode: 3, openedAt: new Date(T0).toISOString(), processAt: null, closesAt: null, phase: "open", window: false, swaps: 0, addDrop: false, claimsIn: ["ann"], run: null, autoFills: [] }] };
+  W.process(s, { ann: { pairs: [{ addId: "c11", dropId: "c0" }] } }, { now: T0 + HOUR });
+  // Opened for the first time as you go, hours into its free agency.
+  assert.equal(W.due(s, T0 + 5 * HOUR), "close");
+  W.close(s, T0 + 5 * HOUR);
+  assert.equal(W.due(s, T0 + 5 * HOUR), null);
+  assert.ok(own(s, "ann").includes("c11"));
+  assert.equal(A.open(s, "bo", 3).count, 1, "Bo's still to pick");
+  assert.ok(A.window(s, "bo", 3, T0 + 5 * HOUR));
+});
+
 test("a lineup that's always full stays full in a game played live, somebody new or not", () => {
   const s = league({ through: 0, settings: { replaceRule: "never" } });
   s.episodes = s.episodes.slice(0, 1);

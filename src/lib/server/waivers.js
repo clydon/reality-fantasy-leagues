@@ -17,6 +17,7 @@ const Bots = require("../game/bot-logic.js");
 const W = StateLogic.WaiverLogic;
 const G = StateLogic.GhostLogic;
 const A = StateLogic.AsYouGoLogic;
+const Lineups = StateLogic.ActiveRosterLogic;
 
 // ---- A game at your own pace with exclusive teams (docs/PLAN-own-pace-games.md, sync point 2) ----
 // Everyone plays at their own pace, so the league's state holds results past most people's episode (a whole finished season). Its
@@ -213,8 +214,11 @@ async function syncWaivers(client, leagueId, state, now) {
   const at = now === undefined ? Date.now() : now;
   if (G.draftsTogether(state)) return syncPaced(client, leagueId, state, at);
   const events = [];
-  // A game that replaces as you go (AsYouGoLogic) and ran its weeks ahead of everybody till now: what nobody's reached is theirs to choose again.
+  // A game that went over to replacing as you go (AsYouGoLogic) in the middle of its season: what it had running is handed over, and what its weeks did ahead of everybody at their own
+  // pace, which nobody's reached, is theirs to choose again.
+  if (A.kind(state) && W.current(state)) await lastWeek(client, leagueId, state, at);
   A.takeBackAhead(state);
+  if (A.keepSince(state, at)) Lineups.dropCopies(state, at);
   // A league still on the suggestion for the team count given at creation is fitted to the teams it has
   // once the draft starts (WaiverLogic.refit), before anything is opened on those settings.
   W.refit(state);
@@ -246,6 +250,26 @@ async function syncWaivers(client, leagueId, state, now) {
   }
   W.refresh(state);
   return events;
+}
+
+/** The week a show's game still had running as it went over to replacing as you go, and that's the last of them. What somebody had asked for in it is their pick now, at the episode
+ *  they're on: theirs there and then, and theirs to change till they start the next one. Whoever hadn't asked picks for themselves (nobody's filled in for: WaiverLogic.close). */
+async function lastWeek(client, leagueId, state, at) {
+  const period = W.current(state);
+  const begun = G.ownPace(state) ? null : A.begun(state, at);
+  // (Its next episode on already: its time had come, and it's run as it would have been.)
+  const late = !!begun && begun.number > period.episode;
+  const claims = period.phase === "open" && !late ? await readClaims(client, leagueId, state, period) : {};
+  if (late && period.phase === "open") await processPeriod(client, leagueId, state, at, "schedule");
+  if (period.phase === "open") W.cancel(state);
+  else W.close(state, at);
+  await dropClaims(client, leagueId, period.id);
+  for (const [playerId, claim] of Object.entries(claims)) {
+    const after = G.isCatchingUp(state, playerId) ? G.lateJoinOf(state, playerId).seenThrough : period.episode;
+    const pairs = claim.pairs || [];
+    for (const dropId of new Set(pairs.map((p) => p.dropId)))
+      pairs.filter((p) => p.dropId === dropId).some((p) => !!A.take(state, playerId, after, dropId, p.addId, { via: "pick", at: new Date(at).toISOString() }).tx);
+  }
 }
 
 /** syncWaivers for a game at your own pace with exclusive teams: the same steps, on the copy at everyone's episode. */
