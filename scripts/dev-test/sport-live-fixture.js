@@ -217,6 +217,17 @@ async function up(pool, { signedIn = signIn, into: asked = 70, speed = 1, sport:
   const { rows: mine } = await pool.query("SELECT DISTINCT season_id FROM season_events WHERE league = $1", [LEAGUE]);
   await jiti("../../src/lib/server/sports/matchup.ts").seasonStatuses(new Date(), mine.map((x) => x.season_id));
   const r = espn.replay(s, { speed, from });
+  // The day's list of games has the score the recording's at, as ESPN's does: Home reads that one, the rest the game's own page. (Set by hand, once it's over, it stays.)
+  if (!done) {
+    const plays = sport.timeline(s);
+    const ids = teams.map((t) => t.id);
+    Object.defineProperty(ev, "score", {
+      configurable: true,
+      enumerable: true,
+      get: () => ((x) => ids.map((id) => x.score[id] ?? 0))(sport.reduce(plays, r.at(), ids)),
+      set: (value) => Object.defineProperty(ev, "score", { value, writable: true, configurable: true, enumerable: true }),
+    });
+  }
   // reddit: the home team's subreddit's game thread (the stand-in league reads as the NFL's or MLB's: subreddits.ts), its comments at
   // the recording's own times (a cheer just after each score, a line every 30 s from kickoff, one buried at -8, one deleted, one that
   // swears), each there only once the replay has reached it (a comment isn't there before it's written).
