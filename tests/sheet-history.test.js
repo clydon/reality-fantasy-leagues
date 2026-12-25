@@ -32,20 +32,23 @@ function component(hook) {
   };
 }
 
-/** A browser's history whose steps land `late` ms after they're asked for. */
+/** A browser's history whose steps land `late` ms after they're asked for. Its listeners are called in the order they were added, capturing or not, as
+ *  Chrome calls a window's. */
 function browser(late) {
   const listeners = [];
   class History {
-    entries = [{ state: null }];
+    entries = [{ state: null, url: "https://x.test/home" }];
     at = 0;
     get state() { return this.entries[this.at].state; }
+    get url() { return this.entries[this.at].url; }
     get length() { return this.entries.length; }
-    pushState(state) { this.entries = [...this.entries.slice(0, this.at + 1), { state }]; this.at++; }
-    replaceState(state) { this.entries[this.at] = { state }; }
-    back() {
+    pushState(state, _, url) { this.entries = [...this.entries.slice(0, this.at + 1), { state, url: new URL(url ?? this.url, this.url).href }]; this.at++; }
+    replaceState(state, _, url) { this.entries[this.at] = { state, url: new URL(url ?? this.url, this.url).href }; }
+    back() { this.go(-1); }
+    go(by) {
       setTimeout(() => {
-        if (!this.at) return;
-        this.at--;
+        if (!this.entries[this.at + by]) return;
+        this.at += by;
         let stopped = false;
         const e = { state: this.state, stopImmediatePropagation: () => (stopped = true) };
         for (const f of listeners) if (!stopped) f(e);
@@ -53,18 +56,25 @@ function browser(late) {
     }
   }
   const history = new History();
-  Object.assign(globalThis, { History, window: { history, location: { href: "https://x.test/home", pathname: "/home" }, addEventListener: (k, f) => k === "popstate" && listeners.push(f) } });
+  Object.assign(globalThis, { History, window: { history, location: { get href() { return history.url; }, get pathname() { return new URL(history.url).pathname; } }, addEventListener: (k, f) => k === "popstate" && listeners.push(f) } });
   return history;
 }
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 /** The hook on a history of its own: a module anew each time, since it keeps the open sheets to itself. */
 function sheets(late) {
   const history = browser(late);
-  const jiti = require("jiti")(__filename, { alias: { "@": src }, moduleCache: false, virtualModules: { react: hooks } });
-  const { useSheetHistory } = jiti("../src/new/ui/sheet-history.ts");
+  const held = { on: false };
+  const jiti = require("jiti")(__filename, { alias: { "@": src }, moduleCache: false, virtualModules: { react: hooks, "./busy": { pageLocked: () => held.on } } });
+  const { hearSteps, useSheetHistory } = jiti("../src/new/ui/sheet-history.ts");
   const said = [];
   const sheet = (name, back) => component((open) => useSheetHistory(open, () => said.push(`${name} closed`), back && (() => said.push(`${name} back`))));
-  return { history, said, sheet };
+  return { history, said, sheet, hearSteps, held };
+}
+/** Next's router: what it hears, listening from the page's first draw on. */
+function router(history) {
+  const heard = [];
+  window.addEventListener("popstate", () => heard.push(history.url.replace("https://x.test", "")));
+  return heard;
 }
 
 for (const late of [0, 80, 500])
@@ -129,6 +139,90 @@ test("a link in a sheet over another goes with neither up over the page, and Bac
   compare(false);
   await wait(30);
   assert.deepEqual(history.state, { page: "side by side" }, "and closing them doesn't leave it");
+});
+
+test("Next's router hears none of the sheets' own steps back, and every other", async () => {
+  const { history, said, sheet, hearSteps } = sheets(0);
+  // As the app's own first effects run, then the router's, which is round them (nav.tsx NavMotion; next/dist/client/components/app-router.js).
+  hearSteps();
+  const heard = router(history);
+  const one = sheet("one");
+  one(true);
+  one(false);
+  await wait(30);
+  assert.deepEqual([history.at, heard], [0, []], "closed by its own button");
+  one(true);
+  history.back();
+  await wait(30);
+  assert.deepEqual([history.at, said, heard], [0, ["one closed"], []], "closed by the phone's Back");
+  one(false);
+  window.history.pushState({ page: "tonight" }, "", "/show/s1/tonight");
+  history.back();
+  await wait(30);
+  assert.deepEqual([history.at, heard], [0, ["/home"]], "a Back with no sheet up is the router's");
+});
+
+test("while a write holds the page, Back isn't the sheets': the page puts it back (ui/busy.tsx PageLock), and the sheet stays", async () => {
+  const { history, said, sheet, hearSteps, held } = sheets(0);
+  hearSteps();
+  const save = sheet("save");
+  save(true);
+  held.on = true;
+  // PageLock's own ear, wherever it comes in the order.
+  window.addEventListener("popstate", (e) => held.on && (e.stopImmediatePropagation(), history.go(1)));
+  const heard = router(history);
+  history.back();
+  await wait(60);
+  assert.deepEqual([history.at, said, heard], [1, [], []]);
+  held.on = false;
+});
+
+test("a page that closes by taking itself off the address, with a sheet up over it, stays closed: Not yet to a link's results", async () => {
+  /** The page at its own address, its question asked in a sheet, and Not yet; what the router read on the way. */
+  const notYet = async (first) => {
+    const { history, sheet, hearSteps } = sheets(0);
+    window.history.replaceState({ page: 1 }, "", "/show/s1/tonight?page=reveal&ep=4");
+    if (first) hearSteps();
+    const heard = router(history);
+    const ask = sheet("ask");
+    ask(true);
+    // ui/page.tsx close(), then the question goes with the page.
+    window.history.replaceState(null, "", "/show/s1/tonight");
+    ask(false);
+    await wait(30);
+    return { at: history.at, now: history.url.replace("https://x.test", ""), heard };
+  };
+  assert.deepEqual(await notYet(true), { at: 0, now: "/show/s1/tonight", heard: [] });
+  // Listening only from its first sheet on, as it did: the router is told the address the page has just left, and draws it again.
+  assert.deepEqual((await notYet(false)).heard, ["/show/s1/tonight?page=reveal&ep=4"], "which is why it has to be there first");
+});
+
+test("a page gone back out of with a sheet still up over it is the router's to close, and the sheet goes with it", async () => {
+  const { history, said, sheet, hearSteps } = sheets(0);
+  window.history.replaceState({ page: 1 }, "", "/show/s1/tonight");
+  hearSteps();
+  const heard = router(history);
+  window.history.pushState({ page: 2 }, "", "/show/s1/tonight?page=reveal&ep=4");
+  sheet("ask", true)(true);
+  // Opened by a link from the page itself, it closes by going back to that, past the sheet's entry (ui/page.tsx stepsTo).
+  history.go(-2);
+  await wait(30);
+  assert.deepEqual([said, heard, history.url], [["ask closed"], ["/show/s1/tonight"], "https://x.test/show/s1/tonight"]);
+});
+
+test("an address changed under a sheet (a filter) stays once the sheet is down, by its button and by Back", async () => {
+  for (const by of ["its button", "Back"]) {
+    const { history, sheet, hearSteps } = sheets(0);
+    hearSteps();
+    const heard = router(history);
+    const one = sheet("one");
+    one(true);
+    window.history.replaceState({ page: 1 }, "", "/home?show=mine");
+    if (by === "Back") history.back();
+    else one(false);
+    await wait(30);
+    assert.deepEqual([history.at, history.url, heard], [0, "https://x.test/home?show=mine", []], by);
+  }
 });
 
 test("a sheet closed by its own button takes its entry with it: no dead Back", async () => {

@@ -141,7 +141,7 @@ function check(ok, what, detail = "") {
       // A read still held when the page has moved on (the long hold's) is gone by then.
       await route.continue().catch(() => {});
     });
-    const card = () => page.locator(`[data-tile="${sid}"][data-lit]`).first();
+    const card = () => page.locator(`[data-tile="${sid}"][aria-current]`).first();
     await card().click();
     await bumper(page).waitFor({ timeout: 2000 });
     await page.waitForTimeout(1900);

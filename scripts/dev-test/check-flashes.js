@@ -23,7 +23,7 @@
 // and the journey waits past it before it settles; `--frames=1,4,10` (seconds, the default with --slow) saves the screen at each
 // time after the journey starts, and once it's loaded, to <--shots>/<journey>/at-<s>s.png and loaded.png. The rule is the same:
 // nothing on screen earlier may be gone at the end. A wait's own words are the one thing allowed to go: anything inside a
-// [data-wait] element (show/wait-bar.tsx: Tonight's "Loading what's next…") is left out of the record.
+// [data-wait] element (show/wait-bar.tsx: Tonight's "Loading what's next…") is left out of the record, and so is Home's "Loading your couch…".
 // Tonight appears once, whole (the user's review, 2026-12-18): a frame on Tonight with what sits under its control (the start card, the
 // up-next card, the strip: [data-under-control]) on screen while Tonight's own sections are still held is two waves, and fails the
 // journey too. So does Tonight's mark line, the timeline's track or its foot moving once on the page (BACKLOG 532: by layout, so
@@ -74,8 +74,8 @@ function recorder() {
       const t = n.textContent.replace(/\s+/g, " ").trim();
       if (!t) continue;
       const el = n.parentElement;
-      // A wait's own words ([data-wait]: "Loading what's next…") are allowed to go.
-      if (!el || el.closest("script, style, noscript, [aria-hidden=true], [data-wait], nextjs-portal, [data-nextjs-toast]")) continue;
+      // A wait's own words ([data-wait]: "Loading what's next…"; Home's "Loading your couch…") are allowed to go.
+      if (!el || el.closest("script, style, noscript, [aria-hidden=true], [data-wait], [data-home-loading], nextjs-portal, [data-nextjs-toast]")) continue;
       if (!el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
       // Anywhere on the page: pushed below the fold isn't gone (the layout shift says it moved).
       out.push(t);
@@ -313,7 +313,7 @@ function analyse(log, endPath) {
         await page.waitForURL((u) => u.pathname === `${S}/tonight`, { timeout: 20000 });
       },
     });
-    await journey("hub-show", { from: "/home", go: tap(`[data-tile="${S.split("/").pop()}"][data-lit]`) });
+    await journey("hub-show", { from: "/home", go: tap(`[data-tile="${S.split("/").pop()}"][aria-current]`) });
     for (const [name, p] of [
       ["load-hub", "/home"],
       ["load-tonight", `${S}/tonight`],

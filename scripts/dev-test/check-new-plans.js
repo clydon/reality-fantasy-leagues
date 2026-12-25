@@ -414,12 +414,12 @@ function check(ok, what, detail = "") {
       const rPlate = R.pg.locator(`[data-plan="${p7?.id}"]`);
       await rPlate.waitFor({ timeout: 30_000 });
       await R.pg.waitForTimeout(800);
-      check((await rPlate.getAttribute("data-plan-you")) === "invited" && /You.re invited/.test(await rPlate.innerText()), "riley's Tonight: Episode 7's plate, invited", await rPlate.innerText());
+      check((await rPlate.getAttribute("data-plan-you")) === "invited" && /asked you/.test(await rPlate.innerText()), "riley's Tonight: Episode 7's plate, invited", await rPlate.innerText());
       await rPlate.scrollIntoViewIfNeeded();
       await R.shot("tonight-invited");
       await rPlate.locator("[data-plan-in]").click();
       await R.pg.waitForFunction((id) => document.querySelector(`[data-plan="${id}"]`)?.getAttribute("data-plan-you") === "in", p7?.id, { timeout: 10_000 }).catch(() => {});
-      check((await rPlate.getAttribute("data-plan-you")) === "in" && /You're in/.test(await statuses(R.pg)), "I'm in: the plate says so, and the toast", await statuses(R.pg));
+      check((await rPlate.getAttribute("data-plan-you")) === "in" && /You.re in/.test(await statuses(R.pg)), "I'm in: the plate says so, and the toast", await statuses(R.pg));
       await R.shot("tonight-in");
       check(R.errors().length === 0, "no page errors (riley)", R.errors().join(" | "));
 

@@ -10,7 +10,7 @@
 //   await Home.bar(page)                     { kind, says } of its bar: "move", "watch", "join", "reveal"...; null with none
 //   await Home.league(page, "football/nfl")  a league's page, by its line (or its channel, where no team of mine is in it)
 //   await Home.add(page)                     Add a show, from the poster that ends the row
-//   await Home.couch(page)                   the couch's sheet, from its name
+//   await Home.couch(page)                   the couch's own sheet, from its name
 //   await Home.day(page, offset)             all of a day of the week (0 today), by the hour
 "use strict";
 const { BASE } = require("./browser");
@@ -41,7 +41,8 @@ async function enter(page, which) {
   await page.waitForURL((u) => u.pathname !== "/home", { timeout: 60000 });
 }
 async function bar(page) {
-  const b = page.locator("[data-stage] [data-act]").first();
+  // (Of the one on screen: the show either side of it is drawn as well.)
+  const b = page.locator("[data-channel] [data-act]").first();
   return (await b.count()) ? { kind: await b.getAttribute("data-act"), says: said(await b.innerText()) } : null;
 }
 async function league(page, key) {
@@ -58,6 +59,11 @@ async function add(page) {
 }
 async function couch(page) {
   await page.locator("[data-hub-couch]").first().click();
+  // (Somebody on several gets the switcher first: the one they're on is at its top.)
+  await page.locator("[data-couch-settings], [data-couch-details]").first().waitFor({ timeout: 15000 });
+  await page.waitForTimeout(500);
+  if (await page.locator("[data-couch-details]").count()) return;
+  await page.locator("[data-couch-settings]").click();
   await page.locator("[data-couch-details]").waitFor({ timeout: 15000 });
   await page.waitForTimeout(500);
 }
