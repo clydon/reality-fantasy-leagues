@@ -225,7 +225,7 @@ test("at your own pace the plate names its game and what follows, in the order a
   const { stripState } = jiti("../src/new/show/strip.tsx");
   const { thenWords } = jiti("../src/new/show/pick-words.ts");
   const from = Object.values(w.games).map((x) => x.views.conor.game).find((g) => g.pick);
-  const pool = (id, name) => ({ ...from, leagueId: id, name, yourRole: "commissioner", over: false, archived: false, done: undefined, revealFirst: null, late: null, lateNext: null, ownPace: true, pace: { others: [], last: 13, team: null, draft: null, gather: null }, catchUp: { week: 4, latest: 8 }, catchingUp: true, pick: { ...from.pick, episode: 4, pick: null, open: true } });
+  const pool = (id, name) => ({ ...from, leagueId: id, name, yourRole: "commissioner", over: false, archived: false, done: undefined, revealFirst: null, late: null, lateNext: null, ownPace: true, pace: { others: [], last: 13, team: null, draft: null }, catchUp: { week: 4, latest: 8 }, catchingUp: true, pick: { ...from.pick, episode: 4, pick: null, open: true } });
   const move = (id, name) => ({ kind: "pick", leagueId: id, leagueName: name, text: "Pick who stays", episode: 4, deadline: null, who: "you" });
   const [a, b, c] = [pool("a", "Pool Party"), pool("b", "Pick Two"), pool("c", "Called It")];
   // Home has Pick Two first.

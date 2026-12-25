@@ -3,7 +3,7 @@
 // page.goBack(): sheet-history.ts) must take down that level alone, the surface still there as it was, and where the door opened
 // a sheet over a sheet, a second back the one under it (one level a back, the same everywhere: the user, 2026-11-17).
 // Frames before the tap, after it and after the back (<out>/<door>.before.jpg, .after.jpg, .back.jpg), for the round's
-// screenshot story, and a PASS, FAIL or SKIP line each (BACK lines for the backs). Four sets (--set=couch,draft,waivers,sports,
+// screenshot story, and a PASS, FAIL or SKIP line each (BACK lines for the backs). Three sets (--set=couch,draft,sports,
 // all four by default), each on its own fixture:
 //
 // couch: new-fixture.js's couch as alex (bring it up first: node scripts/dev-test/new-fixture.js up)
@@ -47,15 +47,6 @@
 //   draft-blind-slot   Lineup League's blind draft: someone added to your team, then their slot opens their sheet (Take them out)
 //   draft-done-cell    the draft done ("Couch Cup is set"): a cell on the board opens their sheet ("On …'s team")
 //
-// waivers: waivers-fixture.js as Sam (zt_wplayer, owed a replacement for Jelly), brought up here phase by phase; taken
-// down at the end unless --keep
-//   waiver-spot        phase open: the spot plate's face (Jelly, out) opens her sheet
-//   waiver-picker-face the claim picker: a free agent's photo opens their sheet over it (Pick at its foot), the picker under it
-//   waiver-picker-pick the same sheet's Pick: back on the picker with that row chosen (nothing saved)
-//   waiver-move-face   phase processed: Everyone's moves, the castaway someone got opens their sheet in the game
-//   waiver-move-person the same row's person opens their sheet in the game
-//   waiver-last-face   phase idle: Last time's castaway opens their sheet
-//
 // sports: a stand-in ESPN (fake-espn.js, by the x-gys-sports header: the real one is never asked), as alex (new-fixture.js up): a
 // sport from TV listings that isn't a game yet (seeded as Add a show leaves one: no set_up_at, its three games linked) and the ZT
 // Hawks' season added through Add a show's route (a league season, a game already); everything keyed on the stand-in league
@@ -65,11 +56,11 @@
 //   athlete-log        the Hawks' season's Cast tab, the QB, a game in his log: that game's sheet over his (two backs)
 //   cast-team          the same season with a Pick'em on it, its Cast tab's team heading: the team's sheet
 //
-//   node scripts/dev-test/check-drill-doors.js [--set=couch,draft,waivers,sports] [--only=<regex>] [--keep]
+//   node scripts/dev-test/check-drill-doors.js [--set=couch,draft,sports] [--only=<regex>] [--keep]
 //                                              [--out=.ui-atlas/stories/drill-doors/after] [--width=390 --height=844]
 //
-// Needs the dev server (npm run dev; BASE= for another). The couch set reads only; the draft and waivers sets write only their
-// fixtures' zt-dr- / zt-wv- rows, the sports set only its stand-in league's (never run beside another check on the same fixture,
+// Needs the dev server (npm run dev; BASE= for another). The couch set reads only; the draft set writes only its
+// fixture's zt-dr- rows, the sports set only its stand-in league's (never run beside another check on the same fixture,
 // nor the sports set beside check-sports-couch.js: both clear the stand-in's cache). Refuses a non-local database. A page error
 // prints as a PAGEERROR line.
 require("dotenv").config({ path: ".env.local", quiet: true });
@@ -83,7 +74,7 @@ const opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length 
 const OUT = path.resolve(opt("out", ".ui-atlas/stories/drill-doors/after"));
 const W = Number(opt("width", 390)), H = Number(opt("height", 844));
 const ONLY = opt("only", null);
-const SETS = opt("set", "couch,draft,waivers,sports").split(",");
+const SETS = opt("set", "couch,draft,sports").split(",");
 const KEEP = args.includes("--keep");
 const BASE = process.env.BASE || "http://localhost:3000";
 const DB = process.env.AUTH_DATABASE_URL || "";
@@ -106,7 +97,7 @@ const wanted = (id) => !ONLY || new RegExp(ONLY).test(id);
     b = await open({ user, pass, width: W, height: H, motion: "reduce", headers });
     p = b.page;
     p.on("pageerror", (e) => console.log(`PAGEERROR ${e.message.split("\n")[0]}`));
-    // The dev server's badge sits over a sheet's foot in the frames (story-waivers.js hides it the same way).
+    // The dev server's badge sits over a sheet's foot in the frames.
     await p.addInitScript(() => {
       const hide = () => document.head.appendChild(Object.assign(document.createElement("style"), { textContent: "nextjs-portal{display:none!important}" }));
       if (document.head) hide();
@@ -186,7 +177,7 @@ const wanted = (id) => !ONLY || new RegExp(ONLY).test(id);
       const season = (await one(`SELECT ss.id FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE s.slug = 'zt-nd-survivor' AND ss.season_number = 51`))?.id;
       const lineup = (await one(`SELECT id FROM leagues WHERE slug = 'zt-nd-lineup'`))?.id;
       const poolGame = (await one(`SELECT id FROM leagues WHERE slug = 'zt-nd-pool'`))?.id;
-      if (!season || !lineup) throw new Error("new-fixture.js isn't up (no zt-nd season or Lineup League): node scripts/dev-test/new-fixture.js up, or --set=draft,waivers");
+      if (!season || !lineup) throw new Error("new-fixture.js isn't up (no zt-nd season or Lineup League): node scripts/dev-test/new-fixture.js up, or --set=draft");
       await as("zt_nd_alex");
       await door("chat-face", {
         go: async () => {
@@ -534,82 +525,6 @@ const wanted = (id) => !ONLY || new RegExp(ONLY).test(id);
         }
       } finally {
         if (!KEEP) await dfx.down(pool);
-      }
-    }
-
-    // Waivers (step 2b): the spot plate's faces, the picker's photos (its pick at the sheet's foot), and who moved and whom they got.
-    const WAIVERS = { open: ["waiver-spot", "waiver-picker-face", "waiver-picker-pick"], processed: ["waiver-move-face", "waiver-move-person"], idle: ["waiver-last-face"] };
-    if (SETS.includes("waivers") && Object.values(WAIVERS).flat().some(wanted)) {
-      const wfx = require("./waivers-fixture");
-      const wvSheet = async () => p.locator("[data-face-card]").last().waitFor({ timeout: 20000 });
-      try {
-        for (const [phase, ids] of Object.entries(WAIVERS)) {
-          if (!ids.some(wanted)) continue;
-          await wfx.up(pool, [`--phase=${phase}`]);
-          const season = (await one(`SELECT id FROM show_seasons WHERE name = 'zt-waivers' ORDER BY season_number DESC LIMIT 1`)).id;
-          await as("zt_wplayer");
-          const page = async () => {
-            await p.goto(`${BASE}/show/${season}/waivers`, { waitUntil: "domcontentloaded" });
-            await p.locator("[data-wv-week], [data-wv-plate], [data-wv-head]").first().waitFor({ state: "attached", timeout: 45000 });
-            await wait(p, 1500);
-          };
-          const picker = async () => {
-            await page();
-            await p.locator("[data-wv-all]").first().click();
-            await p.locator("[data-wv-picker]").waitFor({ timeout: 15000 });
-            await wait(p, 900);
-          };
-          if (phase === "open") {
-            await door("waiver-spot", { go: page, door: async () => p.locator("li:has([data-wv-bring]) [data-door-cast]").first(), opened: wvSheet, still: "[data-wv-bring]", skip: "no spot to fill" });
-            await door("waiver-picker-face", {
-              go: picker,
-              door: async () => p.locator("[data-wv-picker] [data-door-cast]").first(),
-              opened: wvSheet,
-              check: async () => {
-                const t = ((await p.locator("[data-wv-sheet-pick]").last().innerText().catch(() => "")) || "").trim();
-                return /^Pick /.test(t) ? null : `the foot says "${t}", not Pick …`;
-              },
-              under: 1,
-              still: "[data-wv-picker]",
-            });
-            await step("waiver-picker-pick", async () => {
-              await picker();
-              // What's up with the picker alone (the waivers page's own layers count too), to come back to after Pick.
-              const base = await dialogs(p).count();
-              const face = p.locator("[data-wv-picker] [data-door-cast]").nth(1);
-              if (!(await face.count())) return "SKIP: fewer than two free";
-              const name = await face.getAttribute("data-door-cast");
-              await face.click();
-              await wvSheet();
-              await wait(p, 700);
-              await p.locator("[data-wv-sheet-pick]").last().click();
-              await wait(p, 1000);
-              await shot("waiver-picker-pick", "after");
-              const sheets = await dialogs(p).count();
-              const pressed = await p.locator("[data-wv-picker] [data-fa]").filter({ has: p.locator(`text=${name}`) }).first().getAttribute("aria-pressed");
-              if (sheets !== base) {
-                const what = await p.$$eval('[role="dialog"]', (ds) => ds.map((d) => `${d.querySelector("h2")?.textContent ?? "?"} (${d.getAttribute("data-state") ?? "-"}, ${d.getBoundingClientRect().height | 0}px)`));
-                return `${sheets} sheets up after Pick (want ${base}, the picker's): ${what.join("; ")}`;
-              }
-              return pressed === "true" ? null : `${name}'s row isn't chosen`;
-            });
-          }
-          if (phase === "processed") {
-            await door("waiver-move-face", { go: page, door: async () => p.locator("[data-wv-move] [data-door-cast]").first(), opened: castSheet, still: "[data-wv-week]", skip: "nobody moved" });
-            await door("waiver-move-person", {
-              go: page,
-              door: async () => p.locator("[data-wv-move] [data-door-person]").first(),
-              opened: async () => p.locator("[data-person-sheet]").last().waitFor({ timeout: 20000 }),
-              still: "[data-wv-week]",
-              skip: "nobody moved",
-            });
-          }
-          if (phase === "idle") {
-            await door("waiver-last-face", { go: page, door: async () => p.locator("[data-wv-last] [data-door-cast]").first(), opened: castSheet, still: "[data-wv-last]", skip: "no Last time on a quiet week" });
-          }
-        }
-      } finally {
-        if (!KEEP) await wfx.down(pool);
       }
     }
 

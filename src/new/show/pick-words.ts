@@ -30,9 +30,8 @@ export type DueMove = Pick<Move, "kind" | "leagueId" | "episode" | "deadline"> &
 /**
  * A show's due moves on the strip (PLAN-tonight-a2 part 4; the check's cold read stopped at "Pool Party: pick who stays" and "waivers"):
  * the first thing to do in plain words, and how many more; then, quiet, which game it's for (when you play more than one) and by when:
- * "Replace Kilby · 1 more move" / "Couch Cup · choose by Tue 8 PM", "Pick who stays" / "Pool Party · by Wed 8 PM". `by`: the lead's
- * deadline as words; `own`: it waits until you start watching; `after`: the episode to reveal first. "Waivers" and "claims" stay the
- * Waivers page's, where the rule is explained.
+ * "Replace Kilby · 1 more move" / "Couch Cup · by Tue 8 PM", "Pick who stays" / "Pool Party · by Wed 8 PM". `by`: the lead's
+ * deadline as words; `own`: it waits until you start watching; `after`: the episode to reveal first.
  */
 export function dueWords(show: Pick<ShowData, "games">, moves: DueMove[], x: { by: string | null; own?: boolean; after?: string | null }): { title: string; line: string | null } {
   const lead = moves.find((m) => m.kind === "draftTurn") ?? moves[0];
@@ -42,7 +41,7 @@ export function dueWords(show: Pick<ShowData, "games">, moves: DueMove[], x: { b
   const own = asked !== null && !asked.includes(": ");
   const g = show.games.find((y) => y.leagueId === lead.leagueId);
   const game = !own && g && show.games.filter((y) => y.yourRole && !y.archived).length > 1 ? ownName(g) : null;
-  const when = x.after ? `after you reveal ${x.after}` : lead.kind === "draftTurn" ? "your pick now" : x.own ? "before you start watching" : x.by ? `${lead.kind === "pickup" ? "choose by" : "by"} ${x.by}` : null;
+  const when = x.after ? `after you reveal ${x.after}` : lead.kind === "draftTurn" ? "your pick now" : x.own ? "before you start watching" : x.by ? `by ${x.by}` : null;
   const line = [game, when].filter(Boolean).join(" · ");
   return { title: `${own ? asked : lead.title}${more > 0 ? ` · ${more} more ${more === 1 ? "move" : "moves"}` : ""}`, line: line ? line.charAt(0).toUpperCase() + line.slice(1) : null };
 }

@@ -8,12 +8,12 @@ import type { ShowData } from "../screens/show-space";
 import { toast } from "../ui/toast";
 import { closeCalls, openCall } from "./calls";
 import { closeMoves, openMove } from "./moves";
-import { RunBar, runBack, runClosed, runOn, setRun, setRunClosers, stillMaking, useRun } from "./moves-run-store";
+import { RunBar, runBack, runClosed, runOn, runSaved, setRun, setRunClosers, stillMaking, useRun } from "./moves-run-store";
 import { closeQuestions, openSheet } from "./questions";
 import { askAfterSave } from "./remind";
+import { OwnPick } from "./replace/host";
 import { usePickAsk } from "./replace/open";
 import { TwistSheet } from "./twist-sheet";
-import { ReplaceSheet } from "./waivers";
 
 // The moves run's host (moves-run-store.tsx says what a run is): on the show's screens, it opens each step's sheet, holds the gap between
 // two, and says how the run ended.
@@ -66,7 +66,8 @@ export function MovesRun({ show }: { show: ShowData }) {
   return (
     <>
       {r?.phase === "gap" && <div data-run-gap aria-hidden className="fixed inset-0 z-[90]" />}
-      {step?.kind === "pickup" && <ReplaceSheet key={step.key} show={show} seasonId={seasonId} leagueId={step.leagueId} bar={<RunBar sheet="pickup" />} onClose={() => runClosed("pickup")} />}
+      {/* Picked, it's a step of the run that's been made; with a place still empty, one to come back to. */}
+      {step?.kind === "pickup" && <OwnPick key={step.key} show={show} seasonId={seasonId} leagueId={step.leagueId} bar={<RunBar sheet="pickup" />} onClose={(left, made) => (made && runSaved(left > 0), runClosed("pickup"))} />}
       {step?.kind === "twist" && <TwistSheet key={step.key} show={show} leagueId={step.leagueId} game={step.game} bar={<RunBar sheet="twist" />} onClose={() => runClosed("twist")} />}
     </>
   );

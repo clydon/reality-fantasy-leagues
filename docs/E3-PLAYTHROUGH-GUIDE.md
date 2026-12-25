@@ -69,10 +69,12 @@ A run is one game played one way. Its name is `<base>-<case>-<pace>` (`fantasy-c
 
 | Choice | Values |
 |---|---|
-| `--base` | `fantasy` (the Fantasy league: blind draft, a weekly lineup, waivers), `lives` (Last one standing: a pick a week, 2 lives, a buyback) or `outlast` (Outlast: a snake draft of 3 in the draft room, no weekly move, a team that only loses people; the finale call "Who wins?" opening once you've seen the episode before the finale; every seat's finale reveal checked: BACKLOG 464) or `bank` (a betting pool: a bank of 500, three even-money bets a week and an optional ticket; the Tinkerer stakes in the browser, the Fan goes all in from Ep 5, the Drive-by never bets; every bank graded by the engine: BACKLOG 466) or `nfl` (the NFL lineup on the sports tape: "Sports" below) |
+| `--base` | `fantasy` (the Fantasy league: blind draft, a weekly lineup, somebody new for whoever's out), `lives` (Last one standing: a pick a week, 2 lives, a buyback) or `outlast` (Outlast: a snake draft of 3 in the draft room, no weekly move, a team that only loses people; the finale call "Who wins?" opening once you've seen the episode before the finale; every seat's finale reveal checked: BACKLOG 464) or `bank` (a betting pool: a bank of 500, three even-money bets a week and an optional ticket; the Tinkerer stakes in the browser, the Fan goes all in from Ep 5, the Drive-by never bets; every bank graded by the engine: BACKLOG 466) or `nfl` (the NFL lineup on the sports tape: "Sports" below) |
 | `--case` | `couch` (the four friends), `solo` (a couch of one), `bots` (the four and a computer player) |
 | `--pace` | `own` (each plays an episode when they watch it) or `strict` (everything locks at airtime) |
-| `--waivers=noclaim` | the couch's real Weekly Start/Bench set by hand, and the friends who never claim read each week (run name ends `-noclaim`) |
+| `--asked` | what the friends who never pick somebody new are told, read each week on the Games tab and the game's page |
+| `--waivers=merge` | nobody replaced till the merge, then everybody fills their team up, with one swap (run name ends `-merge`) |
+| `--waivers=always` | whoever goes home is replaced, with a swap every three episodes, for a base that replaces nobody: Outlast, where teams are one of a kind (run name ends `-always`) |
 
 **Checkpoints and marks.** Every run keeps these in `<run>/checkpoints/`: `made`, `drafted`, `ep<n>-moves` (the moves made, before
 Ep n airs), `ep<n>` (its results in, everyone watched as their habit) and `last`. Names you can use instead:
@@ -131,7 +133,7 @@ The other tools:
 lines and the frames in `look-ep7/`.
 
 **A screen fix or small redesign.** Commit or leave uncommitted, then `plan`: it picks the looks (the marks the changed screens show
-at, `--open` when they reach Rules, Waivers, the hub, the bell or Scores). `plan --go --jobs=2` runs them. Look at the frames.
+at, `--open` when they reach Rules, the hub, the bell or Scores). `plan --go --jobs=2` runs them. Look at the frames.
 
 **A big redesign.** `plan` says "big redesign": every mark and friend, `--open=all`, the watch along at Ep 1, mid, eve and the finale,
 `forgot` and `binging` on the couch runs, then `ui-review.js pack --looks`. Run the three reviewers (below), then the design round
@@ -144,7 +146,7 @@ rule from the engine, never from the app's code) in the same change.
 **A new base or game.** `plan --base=<new>` says run the dry run first: `run --base=<new> --case=couch --pace=own --through=3`, read
 its checks by eye (the driver's expectations for a new game are often wrong the first time), then the first six-way pass.
 
-**The final gate before a story.** `plan --gate` (or each of the six `run … --again` and the noclaim case): every check passes, or
+**The final gate before a story.** `plan --gate` (or each of the six `run … --again`): every check passes, or
 what fails is a listed finding.
 
 **A second run of a base beside someone else's.** `e2e-create.js up --shards=5`, then `run --base=lives --case=couch --pace=own
@@ -159,7 +161,7 @@ Sign in at http://localhost:3103/signin as one of these (test accounts on this m
   Fan            zt_e2e_two                 zt-pass-12345   watched through Ep 10 · behind
   …
 The couch: localStorage gys.couch = <couch id> (set it before the first page, as the driver does)
-Pages: /home · /show/<season>/tonight · /show/<season>/game/<league> · /show/<season>/waivers
+Pages: /home · /show/<season>/tonight · /show/<season>/game/<league> · /show/<season>/games
 ```
 
 Claude walks it with the Playwright browser tools (sign in at `/signin`, set `gys.couch` in localStorage, open the pages), or with a

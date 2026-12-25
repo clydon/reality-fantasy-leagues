@@ -98,7 +98,7 @@ function findUnder(dir, name) {
 }
 /** Screens the map's table doesn't list but a game reaches, with their code (the driver reads them). */
 const MORE_SCREENS = [
-  { screen: "Waivers (claims, add/drop windows)", files: ["src/new/show/waivers.tsx", "src/lib/game/waiver-view.ts", "src/lib/game/waiver-words.js", "src/lib/server/season-waivers.ts"] },
+  { screen: "Waivers (a sport's: claims, add/drop windows)", files: ["src/new/show/waivers.tsx", "src/lib/game/waiver-words.js"] },
   { screen: "Tonight's Seen it? ask", files: ["src/new/show/seen-it.tsx"] },
 ];
 /** How E3's driver reads each screen (matched on the screen's name): the marks it's shot at, or why no look reaches it. */
@@ -116,7 +116,7 @@ const READS = [
   { match: /^Join and catch up/, how: "marks", frames: "the pace plate on Tonight and the game page for the seats behind (joining itself goes through the route)" },
   { match: /^Notifications/, how: "pushes", why: "pushes are written while the season plays: a replay reads every seat's" },
   { match: /^Watch along/, how: "watch", frames: "the watch along on air at Ep 1, mid-season, the finale's eve and the finale" },
-  { match: /^Waivers/, how: "waivers", frames: "the never-claiming seats' weekly look (noclaim runs) and the game page's waiver card at the marks" },
+  { match: /^Waivers/, how: "none", why: "a sport's page: check-sports-waivers.js and check-waivers.js play its week" },
   { match: /^Tonight's Seen it/, how: "reveal", frames: "strict's Seen it? before the playing seat's reveal" },
 ];
 const readsOf = (screen) => READS.find((r) => r.match.test(screen)) || { how: "marks", frames: "every mark (no reading named for this screen)" };
@@ -196,7 +196,7 @@ const ENGINE_FILES = /^src\/lib\/game\/(game-spec\/|formats\/|sequence\/|score-s
 // ---------- the driver's own code: checks re-read, or the playing itself ----------
 
 /** e2e-play.js's functions that only read and judge (a change re-reads the marks: looks), the rest play the season (a replay). */
-const DRIVER_READS = new Set(["atMark", "lookFrom", "look", "engineFor", "pageFor", "standingsOf", "poolChecks", "wordsAgree", "lockClause", "lockAgrees", "rejudge", "midseasonLook", "owedAtMark", "revealIn", "replayIn", "stepBeats", "livesIn", "fullShot", "checkMap", "report", "overlaps", "keep", "checkpointsList", "plan", "seenOf", "clockOf", "sameSet", "castName", "epRow", "teamOf", "(top)"]);
+const DRIVER_READS = new Set(["atMark", "lookFrom", "look", "engineFor", "pageFor", "standingsOf", "poolChecks", "wordsAgree", "lockClause", "lockAgrees", "rejudge", "askedLook", "revealIn", "replayIn", "stepBeats", "livesIn", "fullShot", "checkMap", "report", "overlaps", "keep", "checkpointsList", "plan", "seenOf", "clockOf", "sameSet", "castName", "epRow", "teamOf", "(top)"]);
 
 // ---------- each file's class ----------
 

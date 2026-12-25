@@ -167,19 +167,6 @@ const brief = (x) => JSON.stringify(x)?.slice(0, 220);
       check((await patch("alex", { leagueId: L.lineup, set: { endPhase: "nope" } })).status === 400, "a phase that isn't one: 400");
     }
 
-    // ---------- A15: waiver timing ----------
-    const wv = (await as.alex.call("GET", `/api/seasons/${S}/backstage/waivers${q}`)).body.games?.find((x) => x.settings);
-    if (!wv) check(false, "a game here runs waivers", "");
-    else {
-      const hours = wv.settings.processHours === 12 ? 6 : 12;
-      r = await as.alex.call("POST", `/api/seasons/${S}/backstage/waivers${q}`, { leagueId: wv.leagueId, action: "set", set: { waiverProcessHours: hours, replenishOrderBy: "mostPoints", freeAgencyEnabled: false } });
-      const after = (await as.alex.call("GET", `/api/seasons/${S}/backstage/waivers${q}`)).body.games.find((x) => x.leagueId === wv.leagueId).settings;
-      check(r.status === 200 && after.processHours === hours && after.orderBy === "mostPoints" && after.freeAgency === false, `waiver timing: claims close ${hours} h before, most points first, no free agency`, brief({ r: r.body, after }));
-      r = await undo("alex", r.body.batch);
-      const back = (await as.alex.call("GET", `/api/seasons/${S}/backstage/waivers${q}`)).body.games.find((x) => x.leagueId === wv.leagueId).settings;
-      check(r.status === 200 && back.processHours === wv.settings.processHours && back.orderBy === wv.settings.orderBy && back.freeAgency === wv.settings.freeAgency, "Undo: the timing as it was", brief(back));
-    }
-
     // ---------- 165: an empty slot fills from the bench ----------
     // Release 1 (the user, 2026-12-20): a show's lineup is always full, with no setting: the switch is gone, so Game settings refuses
     // the write (a game made before takes it from its next episode by migration 0487: scripts/dev-test/check-bench-fill.js).

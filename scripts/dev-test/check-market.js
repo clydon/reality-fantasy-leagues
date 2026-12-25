@@ -190,12 +190,13 @@ const week = (st) => S.WaiverLogic.current(st);
     st = await league(X);
     check(!problems.length && picked && G.sameValue(st.draftLog.map((e) => e.price), picks.map(([, id]) => xp.get(id))) && S.MarketLogic.cash(st, pX.casey) === 40 - xp.get(xDear) - xp.get(xCheap2),
       `ZT Extra made an exclusive snake market of two (40 each): the draft's log records each price (${st.draftLog.map((e) => e.price).join(", ")}), casey's cash the rest`, JSON.stringify([problems, st.draftLog]));
-    r = await Ways.runWaivers(as.alex, X);
-    const rc = await as.casey.call("POST", `/api/leagues/${X}/waivers/free-agency`, { addId: xNext, dropId: xCheap2 });
-    check(r.status === 200 && rc.status === 409 && /not a free agent/.test(errorOf(rc)), "  after Process now, casey can't buy one of alex's (409: not a free agent)", `${r.status} ${rc.status} ${errorOf(rc)}`);
-    r = await as.casey.call("POST", `/api/leagues/${X}/waivers/free-agency`, { addId: xCheap3, dropId: xCheap2 });
+    // (Teams are one of a kind here, and it's live: whoever's behind goes first, and somebody nobody has is anybody's.)
+    const swap = (drop, add) => as.casey.call("POST", `/api/leagues/${X}/replace`, { drop, add });
+    r = await swap(xCheap2, xNext);
+    check(r.status === 409 && /has /.test(errorOf(r)), "  casey can't buy one of alex's (409, and whose they are)", `${r.status} ${errorOf(r)}`);
+    r = await swap(xCheap2, xCheap3);
     st = await league(X);
-    check(r.status === 200 && teamOf(st, pX.casey).includes(xCheap3) && st.midSeason.log.at(-1).paid === xp.get(xCheap3), "  and can buy one nobody holds", `${r.status} ${errorOf(r)}`);
+    check(r.status === 200 && teamOf(st, pX.casey).includes(xCheap3) && st.midSeason.log.at(-1).paid === xp.get(xCheap3), "  and can buy one nobody holds, there and then", `${r.status} ${errorOf(r)}`);
 
     // ---------- Pool Party: a Weekly Lineup auction that trades, from Episode 1 (aired) ----------
     const P = fx.leagues.pool;

@@ -6,7 +6,7 @@ const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { interopDefault: true, alias: { "@": path.join(__dirname, "..", "src") } });
 const S = require("../src/lib/game/state-logic.js");
-const { seatDone, askedToReplace } = require("../src/lib/game/seat-done.js");
+const { seatDone, askedToPick } = require("../src/lib/game/seat-done.js");
 const { actionItems } = require("../src/lib/game/action-items.js");
 const WP = require("../src/lib/server/waiver-pushes.js");
 const { gameView } = jiti("../src/lib/game/game-view.ts");
@@ -84,18 +84,20 @@ test("head to head: the final's two still play, and nobody's done once it's over
   assert.deepEqual(PLAYERS.map((p) => seatDone(s, p)), [null, null, null, null]);
 });
 
-test("a claim: nobody done is asked to replace anyone, and no waiver push reaches them", () => {
+test("nobody done is asked for somebody new, and no waiver push reaches them", () => {
   const s = league(RIVALS);
   for (const n of [1, 2, 3]) night(s, n, ["ann", "bo"]);
   const seeds = S.MatchupLogic.run(s).seeds;
   const out = PLAYERS.find((p) => !seeds.includes(p));
-  const W = S.WaiverLogic;
-  const was = W.replacementsOwed;
+  const A = S.AsYouGoLogic, W = S.WaiverLogic;
+  const was = A.open, left = W.swapsLeft;
   try {
-    W.replacementsOwed = () => ({ count: 1, lossIds: ["x"], outIds: ["x"] });
-    assert.equal(askedToReplace(s, seeds[0], null).count, 1);
-    assert.equal(askedToReplace(s, out, null).count, 0);
-    assert.equal(askedToReplace(s, out, null, 2).count, 1, "still asked before their reveal");
+    A.open = () => ({ count: 1, lossIds: ["x"], outIds: ["x"] });
+    assert.equal(askedToPick(s, seeds[0], 3).count, 1);
+    assert.equal(askedToPick(s, out, 3).count, 0);
+    assert.equal(askedToPick(S.GhostLogic.viewFor(s, out, 2), out, 2).count, 1, "still asked before their reveal");
+    // A sport's week, run with a swap unused: only whoever can still score hears it's open.
+    W.swapsLeft = () => 1;
     const period = { id: "w3", episode: 3, phase: "processed", run: { at: "2026-12-01T00:00:00Z", results: [] }, closesAt: null };
     const people = [{ userId: "u1", playerId: seeds[0], seen: 3 }, { userId: "u2", playerId: out, seen: 3, done: true }];
     assert.deepEqual(WP.processedMessages(s, period, "Rivals", people).map((m) => m.userId), ["u1"]);
@@ -103,7 +105,8 @@ test("a claim: nobody done is asked to replace anyone, and no waiver push reache
     period.run.results = [{ playerId: out, outcome: "got", castawayId: s.castaways[13].id, kind: "pickup" }];
     assert.deepEqual(WP.processedMessages(s, period, "Rivals", people).map((m) => m.userId), ["u1", "u2"]);
   } finally {
-    W.replacementsOwed = was;
+    A.open = was;
+    W.swapsLeft = left;
   }
 });
 

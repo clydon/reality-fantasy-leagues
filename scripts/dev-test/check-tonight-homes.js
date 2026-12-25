@@ -29,13 +29,11 @@ const HOMES = [
   // (Sam's two behind: the Seen it? card is for the newest one alone, docs/design-round/partway-spec.md; its stakes are over his games.)
   ["Seen it? on the newest one", "[data-seen-it]", "tonight", ""],
   ["I've seen it, and up to…", "[data-start-seen] + [data-start-upto]", "tonight", "after:sam"],
-  ["the replacements that wait on it", "[data-games-stakes]", "games", "after:sam"],
   ["the Start card's actions, behind", "[data-start-go]", "tonight", "after:sam"],
   ["Make a game on the episode", "[data-start-make]", "tonight", "after:sam"],
   ["Watch along", "[data-watch-row]", "tonight", "after:alex after:casey pre:alex traitors:alex below-deck:alex premiere:alex"],
   ["a reveal left early", "[data-left-reveal]", "tonight", ""],
   ["getting it ready", "[data-ready-chip]", "tonight", ""],
-  ["the add/drop windows, one row", "[data-swap-window], [data-waiver-ahead]", "tonight", "pre:alex"],
   ["a streaming drop", "[data-drop-plate]", "tonight", ""],
   ["Add to my shows", "[data-follow-card]", "tonight", ""],
   ["the reminder ask", "[data-remind-row]", "tonight", ""],

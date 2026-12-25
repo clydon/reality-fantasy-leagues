@@ -8596,12 +8596,12 @@ class WaiverLogic {
   }
   // The draft has started: a league still on the suggestion it got at creation (never touched by hand)
   // gets the suggestion for the teams, ownership and cast it really has. Run by the server's waiver clock (waivers.js
-  // syncWaivers) on every write. True when it changed the settings.
+  // syncWaivers) on every write. True when it changed the settings. (A show's game has no weeks to fit: it keeps the rule it was made with.)
   static refit(state){
     const st = state.settings;
     if(!st || !st.waiverFit || !DraftLogic.isStarted(state)) return false;
     delete st.waiverFit;
-    return WaiverLogic.applyRecommendation(state);
+    return !AsYouGoLogic.kind(state) && WaiverLogic.applyRecommendation(state);
   }
   /** Whether the league's settings are its recommendation, for its feel (else the card says "Customized"). */
   static isRecommended(state, opts){
@@ -8934,8 +8934,8 @@ class WaiverLogic {
   static due(state, now){
     // An archived game (settings.archivedAt, step 10 part 2b) stands still: nothing runs.
     if(state.settings && state.settings.archivedAt) return null;
-    // Shared teams on a show: no weeks at all, only whoever forgot (AsYouGoLogic).
-    if(AsYouGoLogic.on(state)) return AsYouGoLogic.due(state, now);
+    // A show's game has no weeks at all: its turns settle, and whoever forgot is filled in for (AsYouGoLogic).
+    if(AsYouGoLogic.kind(state)) return AsYouGoLogic.due(state, now);
     // Step 2.5: waivers every game day.
     if(WaiverLogic.daily(state)) return WaiverLogic.dueDaily(state, now);
     const cur = WaiverLogic.current(state);
@@ -9023,7 +9023,7 @@ class WaiverLogic {
   // nothing -- no swaps, replacements off -- is refused.
   static openWindow(state, swaps, now, opts){
     if(!WaiverLogic.supported(state)) return { error: 'This league doesn’t use waivers' };
-    if(AsYouGoLogic.on(state)) return { error: 'There’s nothing to open here: everybody picks someone new as they go' };
+    if(AsYouGoLogic.kind(state)) return { error: 'There’s nothing to open here: everybody picks someone new as they go' };
     // BACKLOG 71: nothing's left to play once the game's over (a window still open can be turned off).
     if(swaps !== null && gameOver(state)) return { error: 'This game is over' };
     const R = rosterSize(state);
@@ -10102,6 +10102,7 @@ class AsYouGoLogic {
   static due(state, now){
     const cur = WaiverLogic.current(state);
     if(cur) return cur.phase === 'open' ? 'process' : 'close';
+    if(!AsYouGoLogic.on(state)) return null;
     const after = AsYouGoLogic.inTurn(state) ? AsYouGoLogic.turnNow(state) : null;
     if(after !== null){
       const q = AsYouGoLogic.queueOf(state, after);

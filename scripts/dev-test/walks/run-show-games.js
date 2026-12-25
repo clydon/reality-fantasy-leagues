@@ -33,8 +33,6 @@ const RUNS = [
   ["lifecycle", `${G}/world-finale.json`, "conor", "finale"],
   ["lifecycle", `${G}/world-over.json`, "conor", "final"],
   ["lifecycle", `${G}/world-over.json`, "morgan", "final-behind"],
-  ["lifecycle", `${G}/world-waivers.json`, "conor", "waivers"],
-  ["lifecycle", `${G}/world-waivers-run.json`, "conor", "waivers-run"],
   ["dials", `${G}/world-stages.json`, "conor", "stages"],
   ["dials", `${G}/world-bots.json`, "conor", "bots,beat"],
   ["dials", `${G}/world-oneep.json`, "conor", "one-episode,one-episode-done"],

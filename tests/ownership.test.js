@@ -59,9 +59,9 @@ test("the piece: its shape, words and settings; what's refused; every stored spe
   assert.ok(d.rules.includes("Lose someone? Their replacement can be anyone still in, even a person on another team: they're on both teams then."), d.rules.join("\n"));
   assert.match(d.details.find((x) => x.id === "waivers").value, / · replacements from anyone still in$/);
   const swaps = { ...WAIVERS, windows: { schedule: "every", every: 3, swaps: 1 } };
-  assert.ok(G.describeSpec(outlast({ ...swaps, own: { replace: "shared" } })).rules.includes("Lose someone? Their replacement can be anyone still in, even a person on another team: they're on both teams then. An add/drop brings in only someone on nobody's team."));
-  assert.ok(G.describeSpec(outlast({ ...swaps, own: { swap: "shared" } })).rules.includes("An add/drop can bring in anyone still in, even a person on another team: they're on both teams then. A replacement is someone on nobody's team."));
-  assert.ok(G.describeSpec(outlast({ ...swaps, own: { replace: "shared", swap: "shared" } })).sentence.includes(", pickups from anyone still in,"));
+  assert.ok(G.describeSpec(outlast({ ...swaps, own: { replace: "shared" } })).rules.includes("Lose someone? Their replacement can be anyone still in, even a person on another team: they're on both teams then. A swap brings in only someone on nobody's team."));
+  assert.ok(G.describeSpec(outlast({ ...swaps, own: { swap: "shared" } })).rules.includes("A swap can bring in anyone still in, even a person on another team: they're on both teams then. A replacement is someone on nobody's team."));
+  assert.ok(G.describeSpec(outlast({ ...swaps, own: { replace: "shared", swap: "shared" } })).sentence.includes(", replacements and swaps from anyone still in,"));
   // A shared move the waivers don't make on their own (no swap windows): nothing said of it.
   assert.equal(G.describeSpec(outlast({ ...WAIVERS, own: { replace: "exclusive", swap: "shared" } })).sentence.includes("anyone still in"), false);
   // Said the draft's own: nothing to say.

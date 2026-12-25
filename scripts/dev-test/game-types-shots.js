@@ -6,8 +6,7 @@
 //   board     Tonight's game cards closed, scrolled to (a watcher's: the couch's games)
 //   wa        the watch along's overview                          door-W1.. its door for each witness (the game's card)
 //   where, gifs, chat, wastart   the couch on Tonight, its GIFs, its chat, and the next episode's start (couch-night.js up first)
-//   waivers-W1.. the witness's waivers page (first view and -whole)
-//   claim-W1.. the waivers page's first claim sheet opened (its swap or slot: who's free, holders' faces, the taken greyed at its foot)
+//   pick-W1.. pick someone new over the witness's page, where somebody of the viewer's is out (and -whole)
 //   chip-W1.. the overview with that witness's chip opened (its row: the fact, your people), before its door
 //   score     Score it opened on the night's last stage (who went home): the cast's faces to tap (nothing is saved)
 //   pages     every game's page and all its tabs in one browser, each tab's words in pages.json (--ws=W19,W5 --tabs=standings; the quick way)
@@ -364,37 +363,17 @@ const STEPS = {
       await p.waitForTimeout(900);
     },
   },
-  // A witness's waivers page (lane 2's three questions: open until when, who to replace, who's free or taken), first view and whole.
+  // Pick someone new, over a witness's own page: its sheet up, where somebody of the viewer's is out.
   ...Object.fromEntries(
     WS.map((w) => [
-      `waivers-${w}`,
+      `pick-${w}`,
       {
         go: async (p, dir) => {
           if (!league(w)) return "none";
-          await goto(p, `${show}/waivers?game=${league(w)}`);
-          await p.screenshot({ path: path.join(dir, `waivers-${w}-whole.png`), fullPage: true });
-        },
-      },
-    ])
-  ),
-  // The waivers page's first claim sheet opened (lane 2 part 3: the holders' faces and, in an exclusive game, the taken at its foot).
-  ...Object.fromEntries(
-    WS.map((w) => [
-      `claim-${w}`,
-      {
-        go: async (p, dir) => {
-          if (!league(w)) return "none";
-          await goto(p, `${show}/waivers?game=${league(w)}`);
-          if (!(await tap(p.locator("[data-swap], [data-wv-slot], [data-wv-in]").first()))) return "none";
-          await settle(p, 1500);
-          await p.screenshot({ path: path.join(dir, `claim-${w}-whole.png`), fullPage: true });
-          const foot = p.locator("[data-wv-sheet-taken]").first();
-          if (await foot.count()) {
-            await foot.evaluate((el) => el.scrollIntoView({ block: "center" }));
-            await settle(p, 400);
-            await p.screenshot({ path: path.join(dir, `claim-${w}-taken.png`) });
-          }
-          await p.evaluate(() => scrollTo(0, 0));
+          await goto(p, `${show}/game/${league(w)}?moves=replace&game=${league(w)}`);
+          if (!(await p.locator("[data-pick-someone]").first().waitFor({ timeout: 12000 }).then(() => true, () => false))) return "none";
+          await settle(p, 900);
+          await p.screenshot({ path: path.join(dir, `pick-${w}-whole.png`), fullPage: true });
         },
       },
     ])

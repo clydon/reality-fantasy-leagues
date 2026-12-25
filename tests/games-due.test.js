@@ -8,12 +8,11 @@ const jiti = require("jiti")(__filename, { interopDefault: true, jsx: true, alia
 const { nightCell } = jiti("../src/new/show/card-words.ts");
 const { missedWords } = jiti("../src/new/show/strip.tsx");
 const { thenWords } = jiti("../src/new/show/pick-words.ts");
-const { likes, likeWords, likeSays } = jiti("../src/new/show/if-you-like.tsx");
+const { swapsNow, swapWhy, likeSays } = jiti("../src/new/show/if-you-like.tsx");
 const { putAway } = jiti("../src/lib/server/likes.ts");
 const { missedHere } = jiti("../src/lib/hub/missed.ts");
-const { putAwayNow } = jiti("../src/lib/server/season-waivers.ts");
+const { swapAway } = jiti("../src/lib/server/season-waivers.ts");
 const { showWords } = jiti("../src/lib/game/show-words.ts");
-const { lockTime } = jiti("../src/new/clock.ts");
 
 test("what follows the first move, in one line", () => {
   const r = (verb, game) => ({ verb, game });
@@ -44,29 +43,28 @@ test("the last episode, for a column of games", () => {
   assert.deepEqual([say("+1", { kind: "points", calls: 1 }), say("0", { kind: "points", calls: 0 }), say("+12", { kind: "points", money: true }), say("+1 line", { kind: "lines", lines: 2 })], ["+1", "0", "+$12", "+2"]);
 });
 
-const closes = "2026-12-22T20:00:00-05:00";
-const week = (o = {}) => ({ leagueId: "L", name: "Couch Cup", closes, revealFirst: null, replace: [], window: { swaps: 1, left: 1 }, team: [{ id: "a", name: "Jenna Doore", points: 6, out: null }, { id: "b", name: "Danny Kilby", points: 9, out: null }], free: [{ id: "c", points: 8 }, { id: "d", points: 7 }, { id: "e", points: 2 }], runs: [], season: [], period: { id: "p6", episode: 5 }, ...o });
+const who = (id, name, points) => ({ id, name, points });
+const swap = (o = {}) => ({ left: 1, of: 1, every: 3, first: [], ...o });
+const turn = (o = {}) => ({ open: true, after: 6, places: [], swaps: swap(), team: [who("a", "Jenna", 6), who("b", "Kilby", 9)], free: [who("c", "Ori", 8), who("d", "Mike", 7), who("e", "Linnea", 2)], ...o });
+const place = (o) => ({ out: who("z", "Brady", 5), now: null, swap: false, how: null, asked: null, first: [], beat: null, ...o });
 
 test("if you like: only what costs nothing to leave, and never what's due", () => {
-  assert.equal(likes([week()]).length, 1);
-  assert.equal(likes([week({ replace: ["a"] })]).length, 0, "a place empty is due");
-  assert.equal(likes([week({ window: { swaps: 1, left: 0 } }), week({ window: null }), week({ revealFirst: 5 }), week({ window: { swaps: 1, left: 1, away: true } })]).length, 0);
-  const until = lockTime(Date.parse(closes));
-  assert.deepEqual(likeWords([week()]), { what: "swap a player in Couch Cup", why: null, until });
-  assert.equal(likeWords([week(), week({ name: "Rivals" })]).what, "swap a player in 2 games");
-  // Somebody who uses them hears what makes it worth a look.
-  assert.equal(likeWords([week({ window: { swaps: 1, left: 1, uses: true } })]).why, "2 free have more points than Jenna");
+  assert.equal(swapsNow([{ turn: turn() }]).length, 1);
+  assert.equal(swapsNow([{ turn: turn({ places: [place()] }) }]).length, 0, "a place empty is due");
+  assert.equal(swapsNow([{ turn: turn({ swaps: swap({ left: 0 }) }) }, { turn: turn({ swaps: null }) }, { turn: turn({ open: false }) }, { turn: turn({ swaps: swap({ away: true }) }) }, { turn: null }]).length, 0);
+  // Somebody who uses them hears what makes it worth a look; whoever's just come in for them isn't one of the free.
+  assert.equal(swapWhy(turn()), null);
+  assert.equal(swapWhy(turn({ swaps: swap({ uses: true }) })), "2 free have more points than Jenna");
+  assert.equal(swapWhy(turn({ swaps: swap({ uses: true }), places: [place({ now: who("c", "Ori", 8), how: "you" })] })), "1 free has more points than Jenna");
 });
 
-test("put away: for that window; three in a row with none used and it stops by itself, till one's used", () => {
-  const run = (id, episode, swapped = false) => ({ periodId: id, episode, moves: swapped ? [{ you: true, kind: "swap", outcome: "got" }] : [] });
-  const w = (runs) => ({ period: { id: "p6", episode: 6 }, runs });
-  const away = (...ids) => new Set(ids);
-  assert.equal(putAwayNow(w([]), away()), false);
-  assert.equal(putAwayNow(w([]), away("p6")), true);
-  assert.equal(putAwayNow(w([run("p3", 3)]), away("p3")), false, "the next window brings it back");
-  assert.equal(putAwayNow(w([run("p3", 3), run("p4", 4), run("p5", 5)]), away("p3", "p4", "p5")), true);
-  assert.equal(putAwayNow(w([run("p2", 2), run("p3", 3), run("p4", 4), run("p5", 5, true)]), away("p2", "p3", "p4")), false, "one used since starts it again");
+test("put away: for that turn; three with none used since and it stops by itself, till one's used", () => {
+  const away = (...ns) => new Set(ns.map((n) => `swap:${n}`));
+  assert.equal(swapAway(6, -1, away()), false);
+  assert.equal(swapAway(6, -1, away(6)), true);
+  assert.equal(swapAway(6, -1, away(3)), false, "the next one brings it back");
+  assert.equal(swapAway(6, -1, away(3, 4, 5)), true);
+  assert.equal(swapAway(6, 5, away(2, 3, 4)), false, "one used since starts it again");
 });
 
 test("trivia and calls: what they're called, and three put away since you last did one stops them", () => {

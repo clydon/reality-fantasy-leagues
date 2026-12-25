@@ -8,8 +8,7 @@
 //   node scripts/dev-test/glance-world.js --out=.ui-atlas/glance/world.json --episodes=8 --dress=real   (the world)
 //   node scripts/dev-test/glance-mock-data.js .ui-atlas/glance/world.json .impeccable/mocks/glance/data.js
 // A lifecycle world (glance-world.js --state) goes to its own file, which the mock loads for its state-<moment> frames:
-//   node scripts/dev-test/glance-mock-data.js .ui-atlas/glance/world-waivers.json .impeccable/mocks/glance/data-waivers.js
-// and carries its moment: `draft` (production's draftView at each moment), `waivers` (each moment's views and waiverWeek), and each
+// and carries its moment: `draft` (production's draftView at each moment), and each
 // view's season-long answers once settled (`decided`: what everyone said and the verdict, for Final's best call).
 // Writes only the data file named (the mock folder is gitignored). Made-up first names only; never real people.
 const fs = require('fs');
@@ -62,13 +61,6 @@ const draftOf = (d) => d && ({
   clock: d.clock && { id: d.clock.playerId, n: d.clock.n, round: d.clock.round }, owners: d.owners, teams: d.teams, queue: d.queue, locked: d.locked, mine: d.mine,
   cast: d.cast.map(face),
 });
-// A waiver week (waiver-view.ts WaiverWeek): who you replace, the free agents, your claim's choices, the order, the run.
-const weekOf = (k) => k && ({
-  stage: k.stage, period: k.period && { episode: k.period.episode, swaps: k.period.swaps, due: k.period.due, until: k.period.until }, replace: k.replace, outIds: k.outIds, nobodyFree: k.nobodyFree,
-  swapsAllowed: k.swapsAllowed, swapsLeft: k.swapsLeft, team: k.team.map(face), free: k.free.map(face), spots: k.spots, order: k.order.map((o) => ({ id: o.playerId, name: o.name, you: o.you, points: o.points })),
-  orderBy: k.orderBy, fallback: k.fallback, freeAgency: k.freeAgency, how: { out: k.how.out, swap: k.how.swap, order: k.how.order },
-  run: k.run && { episode: k.run.episode, at: k.run.at, moves: k.run.moves.map((m) => ({ id: m.playerId, name: m.name, you: m.you, kind: m.kind, add: m.add && face(m.add), drop: m.drop && face(m.drop), outcome: m.outcome, choice: m.choice, why: m.why })) },
-});
 const out = {
   episodes: w.episodes, next: w.episodes + 1, airs: 'Wed 8:00 PM',
   people: w.people.map((p) => ({ id: p.id, name: p.name, color: COLORS[p.id] || '#aaa' })),
@@ -82,7 +74,6 @@ const out = {
   // A lifecycle world's moment (glance-world.js --state).
   season: w.season ?? null, state: w.state ?? null, bots: w.bots || [], botCalls: w.botCalls || null,
   ...(w.draft ? { draft: { snake: { early: draftOf(w.draft.snake.early), up: draftOf(w.draft.snake.up) }, blind: { open: draftOf(w.draft.blind.open), locked: draftOf(w.draft.blind.locked), size: w.draft.blind.size } } } : {}),
-  ...(w.waivers ? { waivers: Object.fromEntries(Object.entries(w.waivers).map(([m, x]) => [m, { views: Object.fromEntries(Object.entries(x.views).map(([pid, v]) => [pid, trim(v)])), weeks: Object.fromEntries(Object.entries(x.weeks).map(([pid, k]) => [pid, weekOf(k)])) }])) } : {}),
 };
 fs.writeFileSync(OUT, 'window.WORLD = ' + JSON.stringify(out) + ';\n');
 console.log('wrote', OUT, (fs.statSync(OUT).size / 1024).toFixed(0) + ' KB', out.games.length, 'games');

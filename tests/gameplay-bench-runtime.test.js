@@ -5,6 +5,7 @@ const fs = require('fs'), os = require('os'), path = require('path');
 const R = require('../tools/gameplay-bench/explorer/runtime.cjs');
 const proof = require('./fixtures/gameplay-explorer/runtime-proof.cjs');
 const legacy = require('./fixtures/gameplay-explorer/legacy-lineup-v1.json');
+const { withWeeks } = require('./helpers/keeps-weeks'); // a waiver week is a sport's now
 const base = { schemaVersion: 1, context: { username: 'zt_bench', userId: 'fixture-user', seasonId: 'season', couchId: 'couch', gameId: 'old-game' }, responses: { '/api/me/home': { status: 200, body: { user: { id: 'fixture-user' }, shows: [], couches: [{ id: 'couch', members: [] }] } }, '/api/seasons/season/space?couch=couch': { status: 200, body: { show: { name: 'Survivor' }, schedule: {}, you: {} } }, '/api/seasons/season/games?couch=couch': { status: 200, body: { games: [] } } } };
 
 async function withBench(fn) {
@@ -1205,7 +1206,7 @@ test("somebody new as you go, one-of-a-kind teams, replacements anybody can have
   } finally { a.dispose(); b.dispose(); }
 });
 
-test("the commissioner's waiver actions: a manual window opens only when they open it; Process now runs the claims that are in; Undo puts everyone back and holds the week; a changed window trims claims; a game with no waivers can have a window; only whoever runs the game (exact replay)", () => {
+test("the commissioner's waiver actions: a manual window opens only when they open it; Process now runs the claims that are in; Undo puts everyone back and holds the week; a changed window trims claims; a game with no waivers can have a window; only whoever runs the game (exact replay)", () => withWeeks(() => {
   const D = require('../tools/gameplay-bench/explorer/document.cjs'), Q = require('./fixtures/gameplay-explorer/questions-input.json'), W = require('../src/lib/game/state-logic').WaiverLogic;
   // Replacements wait for a window, and windows are opened by hand: no week ever opens by itself.
   const waivers = { feel: 'balanced', replace: 'windows', short: null, windows: { schedule: 'manual', every: 3, swaps: 1 }, order: 'rolling', hours: 24, freeAgency: true, autoFill: true };
@@ -1284,7 +1285,7 @@ test("the commissioner's waiver actions: a manual window opens only when they op
     assert.deepEqual([week('plain').id, week('plain').phase, week('plain').turnedOff ?? false, week('plain').swaps, W.enabled(st('plain'))], ['wv-plain-1-1', 'open', false, 1, true]);
     const exported = s.export(), replay = R.resume(exported); try { assert.equal(replay.hash(), exported.stateHash); } finally { replay.dispose(); }
   } finally { s.dispose(); }
-});
+}));
 
 test("one of a kind, live: whoever goes first never waits, the other's pick waits for them, kept out of the state, and settles as they pick (exact replay)", () => {
   const D = require('../tools/gameplay-bench/explorer/document.cjs'), Q = require('./fixtures/gameplay-explorer/questions-input.json');

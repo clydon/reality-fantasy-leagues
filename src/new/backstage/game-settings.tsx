@@ -3,12 +3,12 @@
 import { useState, type ReactNode } from "react";
 import { ArrowLeftRight, BookOpen, CalendarRange, ClipboardList, History, Lock, PencilLine, Sparkles, Star, Timer, UserPlus, Users, type LucideIcon } from "lucide-react";
 import { lockTime } from "../clock";
-import { backstage, gameAdmin, gamesApi, useBackstage, useChanges, useHome, useLeaguesNow, useMembers, useWaiversAdmin, type GameSettings, type WaiverAdminGame } from "../data";
-import { JobRow, RUNNER_JOBS, toReplace } from "../manage/jobs";
+import { backstage, gameAdmin, gamesApi, useBackstage, useChanges, useHome, useLeaguesNow, useMembers, useWaiversAdmin, type GameSettings } from "../data";
+import { JobRow, RUNNER_JOBS } from "../manage/jobs";
 import { WhoIsPlaying } from "../manage/people";
 import { manageApi } from "../settings/api";
 import { FactRow, RowBox, Rows, RowsHead, ToggleRow, Under, UnderRows, ValueRow } from "../settings/rows";
-import { Stepper, WaiverJob, WaiverRule, waiverRuleShort, WaiverWeek } from "./waivers";
+import { Stepper, WaiverRule, waiverRuleShort, WaiverWeek } from "./waivers";
 import { Choice, Choices } from "../manage/choice";
 import { NewMoments, newMomentsValue } from "../manage/moments";
 import { dayWord } from "./changes";
@@ -31,19 +31,12 @@ type Write = ReturnType<typeof useSettingsWrite>;
 const joinWords = { open: "Anyone here", ask: "They ask first", locked: "Nobody new" } as const;
 const oneEpisode = (g: GameSettings) => g.span.from !== null && g.span.to !== null && g.span.from === g.span.to;
 
-/** A game's open window for replacements: when they go in, and who still has somebody to replace. */
-interface DueWindow {
-  due: string;
-  owing: NonNullable<WaiverAdminGame["owing"]>;
-}
-
-/** What a game's next waiting on, who still has to, and when: a window for replacements before the episode's own moves, else that it's in, or how far it
- *  runs. */
-function waitsOn(g: GameSettings, word: string, window: DueWindow | null): { value: string; what?: string } {
+/** What a game's next waiting on, who still has to, and when: the episode's own moves, else that it's in, or how far it runs. (Who hasn't picked somebody new
+ *  isn't asked about: the pick's made for them.) */
+function waitsOn(g: GameSettings, word: string): { value: string; what?: string } {
   if (g.span.over) return { value: "Over" };
   if (g.span.from === null) return { value: `Starts with ${g.span.phase?.name ?? "its phase"}` };
   const airs = g.lock && !g.lock.closed && g.lock.airsAt ? g.lock.airsAt : null;
-  if (window && (!airs || Date.parse(window.due) <= Date.parse(airs))) return { value: `by ${lockTime(Date.parse(window.due))}`, what: toReplace(window.owing) };
   if (g.lock?.closed) return { value: `${word} ${g.lock.episode} is in` };
   // Whoever runs it is asked on their own pages, so it's the others: "The other 3 still to pick", "2 of the other 3 still to set a lineup".
   const n = g.missing?.people.length ?? 0;
@@ -54,8 +47,8 @@ function waitsOn(g: GameSettings, word: string, window: DueWindow | null): { val
 
 // ---------- the list ----------
 
-function ListRow({ g, word, window, unread = false, onOpen }: { g: GameSettings; word: string; window: DueWindow | null; /** Its replacements' week isn't in yet: when it's due next isn't known. */ unread?: boolean; onOpen: (id: string) => void }) {
-  const waits: ReturnType<typeof waitsOn> = unread && !g.span.over ? { value: "" } : waitsOn(g, word, window);
+function ListRow({ g, word, onOpen }: { g: GameSettings; word: string; onOpen: (id: string) => void }) {
+  const waits = waitsOn(g, word);
   return (
     <RowBox data-settings-row={g.leagueId}>
       <ValueRow data={`game-${g.leagueId}`} title={g.name} line={waits.what} value={waits.value} onClick={() => onOpen(g.leagueId)} />
@@ -69,12 +62,6 @@ export function SettingsList({ seasonId, couchId, games, show, needs, onOpen }: 
   const E = show.words.episode;
   const [opened, setOpened] = useState<Set<string>>(new Set());
   const after = useAfter();
-  // An open window for replacements comes due before the episode does. Till that's read a game with replacements says nothing of when: "Nothing due"
-  // turned into "by Sat 8 PM" as somebody looked at it.
-  const waivers = useWaiversAdmin(seasonId, games.some((g) => g.waivers) ? couchId : null);
-  const unread = (g: GameSettings) => !!g.waivers && !waivers.data && !waivers.error;
-  const windows = new Map((waivers.data?.games ?? []).flatMap((w) => (w.period?.phase === "open" && w.period.due && w.owing ? [[w.leagueId, { due: w.period.due, owing: w.owing }] as const] : [])));
-  const windowOf = (g: GameSettings) => windows.get(g.leagueId) ?? null;
   const running = games.filter((g) => !g.span.over && !oneEpisode(g));
   const nights = games.filter((g) => !g.span.over && oneEpisode(g));
   // Finished: newest first (by where each ended).
@@ -105,7 +92,7 @@ export function SettingsList({ seasonId, couchId, games, show, needs, onOpen }: 
         {on && (
           <UnderRows>
             {list.map((g) => (
-              <ListRow key={g.leagueId} g={g} word={show.words.ep} window={windowOf(g)} unread={unread(g)} onOpen={onOpen} />
+              <ListRow key={g.leagueId} g={g} word={show.words.ep} onOpen={onOpen} />
             ))}
             {key === "done" && toArchive.length > 1 && (
               <div className="p-3.5">
@@ -124,7 +111,7 @@ export function SettingsList({ seasonId, couchId, games, show, needs, onOpen }: 
       {running.length > 0 && (
         <Rows data="running">
           {running.map((g) => (
-            <ListRow key={g.leagueId} g={g} word={show.words.ep} window={windowOf(g)} unread={unread(g)} onOpen={onOpen} />
+            <ListRow key={g.leagueId} g={g} word={show.words.ep} onOpen={onOpen} />
           ))}
         </Rows>
       )}
@@ -237,8 +224,7 @@ export function GameSettingsBody({ seasonId, couchId, show, g, line, siblings }:
   const changes = useChanges(seasonId, couchId).data?.lines[0];
   // Its jobs: someone asking to join, a draft to set up, nobody to play yet.
   const bs = useBackstage(seasonId, couchId, null);
-  // An open window closing soon is the week's own job below (WaiverJob); a "teams are short" one is a job here (Settings Round 3b).
-  const jobs = (bs.data?.needs ?? []).filter((n) => RUNNER_JOBS.has(n.id) && n.leagueId === g.leagueId && !(n.id === "waivers" && n.waivers?.kind === "closing"));
+  const jobs = (bs.data?.needs ?? []).filter((n) => RUNNER_JOBS.has(n.id) && n.leagueId === g.leagueId);
   const waivers = useWaiversAdmin(seasonId, g.waivers ? couchId : null).data?.games.find((x) => x.leagueId === g.leagueId) ?? null;
   const window_ = waivers?.period?.phase === "open" ? waivers.period : null;
   const on = g.questions?.list.filter((x) => x.on).length ?? 0;
@@ -262,13 +248,12 @@ export function GameSettingsBody({ seasonId, couchId, show, g, line, siblings }:
           You help run it: who&rsquo;s let in, who gets replaced, and shutting an episode early. The rest is {runner}&rsquo;s to change.
         </p>
       )}
-      {(jobs.length > 0 || (window_ && waivers?.owing)) && (
+      {jobs.length > 0 && (
         <Rows data="needs">
           <div data-manage-jobs>
             {jobs.map((n, i) => (
               <JobRow key={`${n.id}-${n.request?.id ?? ""}`} seasonId={seasonId} couchId={couchId} need={n} must={i === 0} here />
             ))}
-            {window_ && waivers?.owing && <WaiverJob seasonId={seasonId} couchId={couchId} g={waivers} must={!jobs.length} said={toReplace(waivers.owing)} />}
           </div>
         </Rows>
       )}
@@ -329,8 +314,8 @@ export function GameSettingsBody({ seasonId, couchId, show, g, line, siblings }:
           {/* One control for replacements (C32), opened in place (Round 3a, the user's pick): the week, then how it works. */}
           {g.waivers && (
             <SettingLine {...row("waivers")} icon={ArrowLeftRight} label="Replacements" value={waivers ? waiverRuleShort(waivers) : "…"}>
-              {/* (A week open with nobody to replace is no job of anybody's: it's in here, with what runs it.) */}
-            {waivers && window_ && !waivers.owing && <WaiverWeek seasonId={seasonId} couchId={couchId} g={waivers} />}
+              {/* (A sport's week, open: who's in, and what runs it.) */}
+            {waivers && window_ && <WaiverWeek seasonId={seasonId} couchId={couchId} g={waivers} />}
             {waivers ? <WaiverRule seasonId={seasonId} couchId={couchId} g={waivers} /> : <div aria-busy className="mb-2 h-24 animate-pulse rounded-[3px] bg-secondary" />}
             </SettingLine>
           )}

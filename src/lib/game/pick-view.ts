@@ -83,7 +83,7 @@ export interface PickTurn {
   /** An Outlast: whoever has somebody has all they've lasted, so nobody starts counting "from" an episode. */
   lasts: boolean;
   /** Swaps, where the game has them. `first`: who has a place to fill before one could settle, as a place's. */
-  swaps: { left: number; of: number; every: number; first: Who[]; /** Put away ("If you like": season-waivers.ts), so only the game's own page has it. */ away?: boolean } | null;
+  swaps: { left: number; of: number; every: number; first: Who[]; /** Put away ("If you like": season-waivers.ts), so only the game's own page has it. */ away?: boolean; /** You've swapped before in this game. */ uses?: boolean } | null;
   /** Who comes in where somebody takes one they've picked first: the best one left till they say who (`chosen`). Null with nothing waiting, or nobody else left. */
   instead: { who: PickFace; chosen: boolean } | null;
   /** When whoever goes first has had their chance, so what's waiting is settled by then (ISO); null where nobody waits for anybody. */

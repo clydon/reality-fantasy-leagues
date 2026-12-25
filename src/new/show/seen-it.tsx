@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Radio } from "lucide-react";
-import { useAfterWatching, useAiredEpisodes, useSeasonWaivers, watching } from "../data";
+import { useAfterWatching, useAiredEpisodes, watching } from "../data";
 import { lockTime } from "../clock";
 import { knownMark } from "../couch/where";
 import { type ShowData } from "./use-show";
@@ -16,10 +16,8 @@ import { useOpenReveal } from "./reveal";
 import { BusyYes } from "./reveal-ask";
 import { prefetchReveal } from "./reveal-prefetch";
 import { airedOn, StepGuard } from "./step-through";
-import { seenStakes } from "./card-words";
 import { stripState } from "./strip";
 import { watchingIt } from "./next-watch";
-import { playsWaivers } from "./waivers";
 
 // Live's question on Tonight (keep-up.ts, db/migrations/0141): on a show you keep up with live, when a new episode has ended past
 // where you are, "Episode 4 just aired. Seen it?". Seen it moves where you are to it and everything about it opens; Not yet keeps
@@ -56,16 +54,6 @@ export function resultsAsk(show: ShowData): { from: number; n: number } | null {
   return { from: seen + 1, n };
 }
 
-/** The replacements due before long that wait on a reveal, in one line (card-words.ts seenStakes): the card's here, and the Games tab's
- *  over your cards, so the two never disagree about someone behind's one real deadline. Null: none. */
-export function useRevealStakes(show: ShowData, on: boolean) {
-  const seasonId = show.header?.seasonId ?? "";
-  const wv = useSeasonWaivers(seasonId, show.couch?.id ?? null, on && !!seasonId && playsWaivers(show));
-  const games = on ? (wv.data?.games ?? []).filter((g) => g.revealFirst !== null && g.closes) : [];
-  const said = seenStakes(games.map((g) => ({ name: g.name, closes: g.closes!, soFar: g.soFar, swaps: g.window?.swaps ?? 0 })));
-  return said && { ...said, games: games.length };
-}
-
 /** `flush`: under Tonight's Watch button, in its column (start-card.tsx). */
 export function SeenItCard({ show, play = false, flush = false }: { show: ShowData; play?: boolean; flush?: boolean }) {
   const ask = play ? resultsAsk(show) : null;
@@ -80,9 +68,6 @@ export function SeenItCard({ show, play = false, flush = false }: { show: ShowDa
   useWakeLock(busy && play);
   // A sport's titles are the matchups ("Game 4: Brewers at Rays"); anything else's stays hidden until it's seen.
   const aired = useAiredEpisodes(n != null && (show.following || play) ? seasonId : null);
-  // Round e3m: a waiver week open behind an episode you haven't said you've seen has a time everyone may know (the schedule's) and,
-  // from what you've seen, maybe a spot of yours to fill: said here, where the reveal is asked, so the stake rides on the gate.
-  const due = useRevealStakes(show, play && n != null);
   // Round e3o (the user's call): playing together on the finale's eve, a seat still to see the episode before the finale can't make the
   // finale call (it opens once you've seen it, and locks as the finale airs): said here, where catching up is asked.
   const E = show.header?.episodeCount ?? show.latestAired;
@@ -163,13 +148,6 @@ export function SeenItCard({ show, play = false, flush = false }: { show: ShowDa
           {many ? (firstAired ? `${epName(w, from, "short")} aired ${firstAired}. Seen it?` : `Seen ${epName(w, from, "short")}?`) : "Seen it?"}{" "}
           {play ? (many ? "Its results play when you say." : "They play when you say, not before.") : <>Its results, stats and the couch&rsquo;s chat open when you say, not before.</>}
         </small>
-        {due && (
-          <small data-seen-it-waivers={due.games} className="text-detail leading-snug text-muted-foreground">
-            {due.lead}
-            <b className="font-bold text-foreground">{lockTime(Date.parse(due.at))}</b>
-            {due.rest}
-          </small>
-        )}
         {play &&
           callStakes.map(({ g, q }) => (
             <small key={`call-${g.leagueId}`} data-seen-it-call={g.leagueId} className="text-detail leading-snug text-muted-foreground">

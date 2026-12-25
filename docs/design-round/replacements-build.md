@@ -102,6 +102,21 @@ them by name), your team with the gaps in it and the faces under it. A tap fills
 - **Swaps** a game had in that window are there in the same turn and not again ("once").
 - **An older game set to "in set windows"** without a phase replaces everybody after an episode that would have opened one. Start a game doesn't offer it any more.
 
+## Slice 6: the old Waivers page comes out, for shows (Dec 25)
+
+**A show's game has no waivers of any kind left**, whatever it was set to or when it was made: nothing opens a week for one, and no page, notice, setting or rule of one says waiver, claim, window, add/drop or free agent. An old link to its Waivers page (`/show/…/waivers`,
+`?game=`, a push from before) goes to that game with the faces up, or to the Games tab.
+
+- **Gone:** the page's half for a show (who to replace, its claim sheet, "still 2 to fill so far", a missed week), "Waivers ran" and its row under an episode, the reveal's claim, the claim and the owed block on a game's page, "Wait for everyone" on the strip and the
+  board, what a page told somebody behind about a week they hadn't got to, the runner's job ("2 of 4 still have somebody to replace") with how many are left on Games you run, and the six-hour reminder (BACKLOG 862).
+- **Whoever runs a game has no job in it.** Whoever forgets gets the best one free. Pick for a friend, and Undo, are in Replacements.
+- **A sport keeps its Waivers page**, its claims, windows and free agents, and its settings. It loses only the half that was never a sport's: nobody's results in a sport send anybody home, so "voted out" went from How waivers work here, and nobody's reminded to put a claim in
+  (it's optional, and an optional thing is never a push).
+- **Found on the way.** The hourly job looked only at games that replace or swap, so a game with nothing but the merge's refill settled and filled only when somebody opened it: it looks at those too. And two quick taps on a face picked them and took them back: a double
+  tap is one pick now, as everywhere else.
+- **The checks** that drove a show's weeks went with it (`check-waiver-start`, `check-waiver-weeks`, `check-waiver-commissioner`, `check-waivers-alerts`, `story-waivers`). `check-waivers.js` is a sport's week through its routes and the hourly job now, on `waivers-fixture.js`.
+  The E3 driver picks people as you go for every base; `--asked` reads each week what the friends who never pick are told, and `--waivers=merge` plays the merge's refill.
+
 ## Settled
 
 1. **Swaps** go in: the same write with somebody who's still in, counted from your own last one.

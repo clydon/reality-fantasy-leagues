@@ -5,7 +5,7 @@
 //   - each game is made before the premiere (the engine lab's labStart, on a zt- couch of its own, four seats with the
 //     friend-group archetypes' habits joining through Join), from what was known then: the season's rules, and of its format
 //     only what research has said so far (nothing, at the premiere);
-//   - before each episode, the games' moves through the app's own writes (playtest.js: the draft, lineups and picks, waivers)
+//   - before each episode, the games' moves through the app's own writes (playtest.js: the draft, lineups and picks, somebody new for whoever's out)
 //     and every open question answered by habit (answers.ts answerQuestions), its choices as the app offers them at that lock
 //     (gameQuestions: a group question's faces from the timeline of the episodes before it, or the league's own groups);
 //   - each episode's results through the bot's own run on Autopilot (playtest.js fileResults), from the tape, with two
@@ -20,8 +20,8 @@
 //   - at the end, the checks: every game ended, every score a finite number, nothing scored on an off or void group pick,
 //     no answer the app refused that it offered, no problem in the moves; a game with group slots (A10 part 1), each seat's
 //     empty or dropped slot picking from the groups on offer before each episode, nothing scored by a slot not held and no
-//     pick it offered refused; a stock market (A10 part 3c), each seat trading by habit in its waiver weeks (playtest.js's
-//     claims, within its cash), and nobody's cash below nothing; a game that keeps from last season's (A10 part 4), that game
+//     pick it offered refused; a stock market (A10 part 3c), each seat trading by habit (playtest.js's
+//     picks, within its cash), and nobody's cash below nothing; a game that keeps from last season's (A10 part 4), that game
 //     made first for the same seats on the show's previous season as this database has it loaded (lastSeasonGame), and what each
 //     seat kept recorded (none where no previous season is loaded: the fallback); a game with a handicap (A11 part 5b), an
 //     earlier game on its couch for the tinkerer and the fan first (earlierGame), so the drive-by and the forgetter are its
@@ -562,7 +562,7 @@ async function earlierGame(r, season) {
   return { leagueId: made[0].id, veterans: veterans.map((x) => x.label), newcomers: r.seats.filter((x) => !veterans.includes(x)).map((x) => x.label) };
 }
 
-/** A game's record, as playtest.js's moves and waivers read one. */
+/** A game's record, as playtest.js's moves and picks read one. */
 const recordOf = (n, name, seats, users, seasonId, game) => ({ n, name, seats, users, seasonId, lateSeat: null, log: [], problems: [], weeks: {}, did: {}, asks: {}, waivers: [], accepted: {}, opts: {}, bots: [], game, episodes: [] });
 
 /**
@@ -593,7 +593,7 @@ async function stageRecords(r, g, known = new Set()) {
 }
 
 /** One game: made before the premiere on a couch of its own (the engine lab's start, the tinkerer its Commissioner), the
- *  other seats joining through Join, its draft if it has one. A record playtest.js's moves and waivers can play. A game in stages
+ *  other seats joining through Join, its draft if it has one. A record playtest.js's moves and picks can play. A game in stages
  *  (A12 part 1) has its stages' records too (r.stages). */
 async function startGame(g, copy, users, seats, show, season, bots = false) {
   const { lab, pool, S, withLeagueLock } = app();
@@ -1232,7 +1232,7 @@ async function run(show, season, opts = {}) {
       try {
         Object.assign(e, await lookAt(r, ep));
         e.played = true;
-        const w = await H.waivers(r, ep);
+        const w = await H.picks(r, ep);
         if (w) e.waivers = w.ran;
         if (w && w.cash) e.cash = w.cash;
       } catch (err) {

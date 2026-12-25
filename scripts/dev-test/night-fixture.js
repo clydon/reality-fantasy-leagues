@@ -38,6 +38,7 @@ const path = require("path");
 const { Pool } = require("pg");
 const NF = require("./new-fixture");
 const { api } = require("./browser");
+const Ways = require("./game-ways");
 const jiti = require("jiti")(__filename, {
   alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db"), "next/server": path.join(__dirname, "next-after-stub.js") },
 });
@@ -108,19 +109,10 @@ async function up(pool, { phase = "onair", moves = "set", pace = "live", owed = 
     const r = await jordan.call("PUT", `/api/leagues/${id}/episodes/${encodeURIComponent(g.pick.epId)}/picks`, { playerId: await pid(id), castawayId: g.pick.available[k % g.pick.available.length] });
     if (r.status !== 200) throw new Error(`jordan's Ep 6 pick in ${g.name} wasn't made: ${r.status} ${JSON.stringify(r.body)}`);
   };
-  // The demo season can owe jordan a replacement in an Outlast (in Couch Cup, Ana went home in Ep 3, its waiver week open): the claim
-  // goes in through the real route, so nothing's owed there.
+  // The demo season can owe jordan a replacement in an Outlast (in Couch Cup, Ana went home in Ep 3): made through the real route, so nothing's owed there.
   const claim = async (id) => {
-    const home = (await jordan.call("GET", "/api/me/home")).body;
-    const due = (home.moves ?? []).find((m) => m.leagueId === id && m.kind === "pickup" && m.drop);
-    if (!due) return;
-    const { drop } = due;
-    const cup = await stateOf(id);
-    const meCup = await pid(id);
-    const still = cup.castaways.filter((c) => c.status === "active");
-    const add = (still.find((c) => !(c.ownerIds || []).length) ?? still.find((c) => !(c.ownerIds || []).includes(meCup)))?.id;
-    const r = await jordan.call("PUT", `/api/leagues/${id}/waivers/claims`, { spot: { dropId: drop, addIds: [add] } });
-    if (r.status !== 200) throw new Error(`jordan's claim in ${gameOf(id)?.name ?? id} wasn't taken: ${r.status} ${JSON.stringify(r.body)}`);
+    const r = await Ways.replaceAll(jordan, id);
+    if (r.refused && !r.in && !r.waits) throw new Error(`jordan's somebody new in ${gameOf(id)?.name ?? id} wasn't taken: ${r.refused.status} ${JSON.stringify(r.refused.body)}`);
   };
   if (moves === "set" || moves === "gap") await setLineup(L.lineup, moves === "gap");
   if (moves === "set" || moves === "kept") await setPick(L.pool);

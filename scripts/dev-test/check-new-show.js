@@ -408,11 +408,11 @@ function check(ok, what, detail = "") {
       const samWay = ((await s.page.locator("[data-start-card]").textContent({ timeout: 10_000 }).catch(() => "")) || "").replace(/\s+/g, " ");
       check(/Watch Episode 4/.test(samWay) && (await s.page.locator("[data-start-seen='4']").count()) === 1 && (await s.page.locator("[data-seen-it]").count()) === 0, "sam's Tonight: Watch Episode 4, and I've seen it", samWay);
       await s.page.screenshot({ path: path.join(out, "moves-reveal-first.png") });
-      // The moves that wait on it are said over his games, with when they're due.
+      // The moves that wait on it are said over his games.
       await s.page.goto(`${BASE}/show/${sid}/games`, { waitUntil: "networkidle" });
-      await s.page.locator("[data-games-stakes]").waitFor({ timeout: 30_000 }).catch(() => {});
+      await s.page.locator("[data-show-us]").getByText(/Your next moves open/).first().waitFor({ timeout: 30_000 }).catch(() => {});
       const samWait = ((await s.page.locator("[data-show-us]").textContent().catch(() => "")) || "").replace(/\s+/g, " ");
-      check(/Your next moves open once you.ve seen Ep 4/.test(samWait) && /Choose any replacements by/.test(samWait), "sam's moves wait on seeing Episode 4, said over his games", samWait.slice(0, 300));
+      check(/Your next moves open once you.ve seen Ep 4/.test(samWait), "sam's moves wait on seeing Episode 4, said over his games", samWait.slice(0, 300));
       await s.page.screenshot({ path: path.join(out, "moves-reveal-first-games.png") });
       await s.close();
       closers.pop();

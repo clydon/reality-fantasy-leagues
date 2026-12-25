@@ -1,6 +1,7 @@
 // The waiver clock, hourly (docs/PLAN-midseason-waivers.md, phase 3): processes every waiver week whose
 // time has come -- and opens and closes them -- in leagues nobody has loaded since, so "Waivers
-// processed" goes out on time; then the reminders six hours before a week processes.
+// processed" goes out on time. A show's game has no weeks: its picks settle and its empty places are
+// filled by the same clock (StateLogic.AsYouGoLogic).
 //
 //   node db/waivers.js          # do whatever is due now
 //   node db/waivers.js --dry    # say what would happen; change, record and send nothing
@@ -9,8 +10,7 @@
 // lazily (withLeagueLock in src/lib/server/db.ts, on any write or a load with a step due), with the same
 // code (src/lib/server/waivers.js syncWaivers) under the same row lock, so a week processes exactly
 // once whichever gets there first, and whoever processed it announces it (waiver-pushes.js
-// sendProcessed). Reminders go out at most once each (reminder_log), so running this more often only
-// makes it more punctual.
+// sendProcessed, sendSettled), so running this more often only makes it more punctual.
 //
 // Only leagues whose waivers could do anything (the clock, WaiverLogic.due, decides the rest). Air
 // times are stamped from the catalog as the app stamps them (src/lib/server/air-times.ts); a league with no season, or catching up, has
@@ -41,13 +41,14 @@ async function runWaivers(pool, opts = {}) {
   const log = opts.log || ((line) => sayOf(`[waivers] ${line}`));
   const seasons = new Map((await loadSeasons(pool, "TRUE")).map((s) => [`${s.slug}|${s.season_number}`, s]));
   // Every league whose waivers could do anything (WaiverLogic.enabled, coarsely; the clock in
-  // stepLeague decides the rest): replacements on, swaps in its windows, or a week still running (a
+  // stepLeague decides the rest): replacements on, swaps in its windows, a phase everybody fills up at, or a week still running (a
   // window the commissioner opened in a league that's otherwise off). The pre-v2 switches too, for any league the
   // backfill (0063) hasn't reached.
   const { rows } = await pool.query(
     `SELECT id FROM leagues WHERE deleted_at IS NULL AND COALESCE(state->'settings'->>'archivedAt', '') = '' AND (
        COALESCE(state->'settings'->>'replaceRule', 'never') <> 'never'
        OR COALESCE((state->'settings'->'waiverWindows'->>'swaps')::int, 0) > 0
+       OR COALESCE(state->'settings'->>'waiverStartPhase', '') <> ''
        OR state->'settings'->>'replenishEnabled' = 'true' OR state->'settings'->>'tradeEnabled' = 'true'
        OR EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(state->'midSeason'->'waivers'->'periods', '[]'::jsonb)) p WHERE p->>'phase' <> 'closed'))`
   );
@@ -55,7 +56,6 @@ async function runWaivers(pool, opts = {}) {
   const only = opts.leagueIds ? new Set(opts.leagueIds) : null;
   let steps = 0;
   let announced = 0;
-  let reminded = 0;
   for (const { id } of rows) {
     if (only && !only.has(id)) continue;
     try {
@@ -63,13 +63,12 @@ async function runWaivers(pool, opts = {}) {
       if (!league) continue;
       steps += league.steps;
       announced += league.announced;
-      reminded += await WP.remindWaivers(pool, league, now, { dry: opts.dry, log });
     } catch (e) {
       // One league's bad state mustn't hold up every other league's waivers.
       console.error(`[waivers] league ${id}:`, e.message);
     }
   }
-  return { steps, announced, reminded };
+  return { steps, announced };
 }
 
 // One league under its row lock: every step due, written back, then announced.
@@ -123,8 +122,8 @@ if (require.main === module) {
   const dry = process.argv.includes("--dry");
   const pool = new Pool({ connectionString: process.env.AUTH_DATABASE_URL });
   runWaivers(pool, { dry })
-    .then(({ steps, announced, reminded }) =>
-      console.log(`[waivers] ${steps} step${steps === 1 ? "" : "s"}, ${announced} processed push${announced === 1 ? "" : "es"}, ${reminded} reminder${reminded === 1 ? "" : "s"} ${dry ? "due" : "sent"}`)
+    .then(({ steps, announced }) =>
+      console.log(`[waivers] ${steps} step${steps === 1 ? "" : "s"}, ${announced} processed push${announced === 1 ? "" : "es"}`)
     )
     .catch((e) => {
       console.error("[waivers] failed:", e);

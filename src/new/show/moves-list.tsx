@@ -96,11 +96,10 @@ export function MovesListSheet({ show }: { show: ShowData }) {
     rows.push({
       key: `${m.kind}:${m.leagueId}:${m.episode ?? ""}`,
       title: c.title,
-      sub: [m.leagueName, m.asYouGo ? c.line : m.deadline ? `${m.kind === "pickup" ? "Choose by" : "Due"} ${lockTime(Date.parse(m.deadline))}` : c.line].filter(Boolean).join(" · "),
+      sub: [m.leagueName, m.kind === "pickup" ? c.line : m.deadline ? `Due ${lockTime(Date.parse(m.deadline))}` : c.line].filter(Boolean).join(" · "),
       due: true,
       at: m.deadline ? Date.parse(m.deadline) : null,
-      // A replacement's episode is the one that caused it, not the one the moves are for (round e3r: "Before Ep 12" over Ep 13's).
-      ep: m.kind === "pickup" && !m.asYouGo ? null : (m.episode ?? null),
+      ep: m.episode ?? null,
       go: () => {
         if (c.href) {
           closeMovesList();

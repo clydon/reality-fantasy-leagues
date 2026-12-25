@@ -63,7 +63,7 @@ import { ScrubStep, ThenRows } from "./scrub";
 import { GroupTag } from "./night-parts";
 import { ChangedPart, CutsPart, EpisodesWonPart, GoalsNight, GoalsSeason, MarketHoldings, MarketNight, RaceTrack, SlotsPart, stageLinesOf, StagesPart, stageStepsOf, TeamCards, TogetherPart, WhoHolds, WorthChart } from "./own-part";
 import { LEVEL_WORDS, playoffRun, runWords } from "@/lib/game/playoff-runs";
-import { AuctionDraftTab, CardStrip, OutlastNight, OutlastStandings, outlastOf, BountyPanel, PairSlotPanel, SlotRows, TwistLater, RoleLine, episodeTimes, OneEpLine, BotSeason, botTally, StagedStandings, StageLine, StageRail, stagesOf, BlindDraftTab, DraftBoardTab, DraftLine, draftOn, DraftRoomLink, SnakeDraftTab, championsOf, ClaimSheet, FinalePanel, FinalLine, FinalTab, finaleAhead, finaleNext, KeptBoard, RunSheet, useFinalePicks, WaiverBlock, X2, YourSeasonPicks } from "./league-moments";
+import { AuctionDraftTab, CardStrip, OutlastNight, OutlastStandings, outlastOf, BountyPanel, PairSlotPanel, SlotRows, TwistLater, RoleLine, episodeTimes, OneEpLine, BotSeason, botTally, StagedStandings, StageLine, StageRail, stagesOf, BlindDraftTab, DraftBoardTab, DraftLine, draftOn, DraftRoomLink, SnakeDraftTab, championsOf, FinalePanel, FinalLine, FinalTab, finaleAhead, finaleNext, KeptBoard, RunSheet, useFinalePicks, WaiverBlock, X2, YourSeasonPicks } from "./league-moments";
 import { someNamed, teamNamed } from "@/lib/game/people-named";
 import { twistWhy } from "@/lib/game/move-words";
 import { aheadWords } from "@/lib/game/level-split";
@@ -674,7 +674,7 @@ export function poolTally(x: PoolSeat, livesOf: number | null): TallyItem[] {
 // ---------- My tab: your entry for the upcoming episode, edited in place ----------
 
 function waiversNote(p: LeagueProps): string | null {
-  return waiverLine(p.waivers, p.wg, when, p.show.words, false);
+  return waiverLine(p.waivers, p.wg, when);
 }
 
 function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabKey) => void }) {
@@ -683,16 +683,16 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
   const n = gl.now;
   // (A secret role is the lineup's own line, a tribe slot its own row.)
   const note = (x: { tag: string }) => x.tag !== "Secret" && !(wg.lineup && /^Group slot/.test(x.tag));
-  // Which of today's strips a state still needs (the draft, waivers, a card, a call, airing): the move this tab doesn't draw itself.
-  // A week of waivers this tab draws (its card says who went home and has the Replace button): the strip over it said the same in a
-  // second yellow (the check's cold read, lane 3 part 4: two yellow asks for one move).
-  const waiversDrawn = p.moveKind === "waivers" && !!p.waivers && (!!wg.asYouGo || p.waivers.stage === "open" || (p.waivers.stage === "processed" && !!p.waivers.run) || p.waivers.revealFirst !== null);
+  // Which of today's strips a state still needs (the draft, a card, a call, airing): the move this tab doesn't draw itself.
+  // Somebody to replace is drawn here (TurnCard, with its Replace button): the strip over it said the same in a second yellow (the check's cold read,
+  // lane 3 part 4: two yellow asks for one move).
+  const replaceDrawn = p.moveKind === "waivers";
   // Lane 5, C18: a game scored by the show's calls (Weekly Calls) draws its calls in place, a row a call.
   const callsOwn = gl.design.value === "calls" && !!gl.you && wg.call && wg.call.call === null ? wg.call : null;
   const callTarget = (episode: number): CallTarget => ({ seasonId, couchId: show.couch?.id ?? null, episode, label: show.header?.show.name ?? "", solo: !show.couch });
-  const drawn = (n.editor === "lineup" && !!wg.lineup) || (n.editor === "pick" && !!wg.pick) || (n.editor === "answers" && m.inPlace === "questions") || !!callsOwn || waiversDrawn;
+  const drawn = (n.editor === "lineup" && !!wg.lineup) || (n.editor === "pick" && !!wg.pick) || (n.editor === "answers" && m.inPlace === "questions") || !!callsOwn || replaceDrawn;
   const stripNode = drawn || n.state === "out" ? null : strip.due || strip.tag === "Draft" ? <Strip strip={strip} g={wg} show={show} className="mb-3" /> : strip.go && !strip.inPlace ? <OptionalLine strip={strip} g={wg} show={show} /> : null;
-  const waiver = waiverLine(p.waivers, wg, when, show.words, p.moveKind === "waivers" && strip.due);
+  const waiver = waiverLine(p.waivers, wg, when);
   // The finale next (its season picks lead or follow), whether or not it counts double (lane 3: an Outlast's "Who wins?").
   const finale = finaleNext(show, wg) || finaleAhead(show, wg);
   // A parlay (slice 6): the game's first, and what its questions are worth on their own (from the answers read).
@@ -707,9 +707,9 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
   const rows = !parlay && n.editor === "answers" && m.inPlace === "questions" && rowsFit(sheetQ.data) ? sheetQ.data! : null;
   const bankRows = !parlay && n.editor === "answers" && m.inPlace === "questions" && sheetQ.data?.bank ? sheetQ.data : null;
   const ranking = !parlay && !bankRows && n.editor === "answers" && m.inPlace === "questions" && rankingOf(sheetQ.data) ? sheetQ.data! : null;
-  // A week you haven't revealed counts too (round e3m): it still has a time and, from what you've seen, maybe a spot to fill.
+  // A sport's week. One you haven't revealed counts too (round e3m): it still has a time.
   const wk = p.waivers && (p.waivers.stage === "open" || (p.waivers.stage === "processed" && !!p.waivers.run) || p.waivers.revealFirst !== null) ? p.waivers : null;
-  const [sheet, setSheet] = useState<"claim" | "run" | null>(null);
+  const [runOpen, setRunOpen] = useState(false);
   const finalePicks = useFinalePicks(seasonId, wg, finale);
   // A bank (round e3b): the answers read's numbers, for an empty bank's card.
   const bankQ = useGameQuestions(seasonId, wg.leagueId, null, wg.page.facts.bank != null && !!wg.you && !wg.over);
@@ -843,10 +843,9 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
       {stripNode}
       {/* Somebody of yours is out: your team with the gap in it, and the one yellow (replace/on-team.tsx). */}
       <TurnCard show={show} leagueId={wg.leagueId} wg={wg} />
-      {/* A waiver window (slice 4): the block above the lineup, owed, claimed or run, with its sheets. */}
-      {wk && <WaiverBlock show={show} wg={wg} wk={wk} onClaim={() => setSheet("claim")} onRun={() => setSheet("run")} />}
-      {wk && <ClaimSheet show={show} wg={wg} wk={wk} open={sheet === "claim"} onClose={() => setSheet(null)} />}
-      {wk && <RunSheet show={show} wk={wk} open={sheet === "run"} onClose={() => setSheet(null)} />}
+      {/* A sport's waiver window (slice 4): the block above the lineup, open or run, with who got whom. */}
+      {wk && <WaiverBlock show={show} wg={wg} wk={wk} onRun={() => setRunOpen(true)} />}
+      {wk && <RunSheet show={show} wk={wk} open={runOpen} onClose={() => setRunOpen(false)} />}
       {/* Anything else of a window's (today's line, opening today's Waivers page). */}
       {waiver && !wk && (
         <NavLink href={paths.showPage(seasonId, "waivers")} data-waiver-line className="nd-press mb-3 flex min-h-12 items-center justify-between gap-2 rounded-[12px] bg-card px-3.5 py-2 text-[14.5px] font-semibold">
@@ -870,7 +869,7 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
       {/* The finale (slice 4): its season picks lead while one is due (a winner who went home), else follow the lineup. */}
       {finale && finalePicks.qs.length > 0 && finalePicks.due.length > 0 && (
         <div className="mb-3">
-          {/* One yellow a screen, on the soonest lock (the plan's batch, rule 2): a sooner move due (waivers) keeps this one quiet. */}
+          {/* One yellow a screen, on the soonest lock (the plan's batch, rule 2): a sooner move due (somebody to replace) keeps this one quiet. */}
           <FinalePanel show={show} wg={wg} gl={gl} picks={finalePicks} quiet={!!strip.due && p.moveKind !== "answers"} onPlayer={(_, name) => drill.open({ kind: "cast", name })} />
         </div>
       )}
@@ -984,8 +983,8 @@ function LineupEntry(p: LeagueProps) {
   const open = Math.max(0, L.slots - starters.length);
   // Spots the bench can fill, and the rest nobody can (round e3r §3: one line, never three identical empty rows).
   const fillable = Math.min(open, bench.length);
-  // Replacements owed while the lineup has nothing to fill: Waivers' button holds the yellow (one yellow a screen).
-  const owesNow = (p.waivers?.stage === "open" && (p.waivers.replace?.length ?? 0) > 0) || toFill.length > 0;
+  // Somebody to replace while the lineup has nothing to fill: that button holds the yellow (one yellow a screen).
+  const owesNow = toFill.length > 0;
   const empty = open - fillable;
   // Nothing has scored yet: no points line, and a line on what starting means (E3: "0 pts · 0 Ep 0", nothing said only starters score).
   const scored = wg.through >= Math.max(1, wg.from ?? 1);
@@ -1253,7 +1252,7 @@ function LineupEntry(p: LeagueProps) {
       {/* Due with a full lineup shown, the one yellow says who starts and saves it; set, Best lately's swap while it's better; the
           sheet stays for what the card can't do in place (a captain, blind backups, group slots) and a lineup that isn't full. */}
       {editable && inPlace && n.state === "due" && starters.length === L.slots ? (
-        // One yellow a screen (piece 6's critique, P1): a replacement owed holds it (Waivers' Replace), so this one is grey then.
+        // One yellow a screen (piece 6's critique, P1): somebody to replace holds it, so this one is grey then.
         <button type="button" data-edit-lineup="save" disabled={busy} onClick={() => void setStarters(L.starters, `${and(L.starters.map(nameOf))} start`, null)} className={`nd-press mt-3.5 flex min-h-[52px] w-full items-center justify-center rounded-[3px] px-4 text-center text-row font-bold leading-tight ${owesNow ? "bg-secondary text-foreground" : "bg-chyron text-chyron-foreground"}`}>
           Start {and(L.starters.map(nameOf))}
         </button>

@@ -1,7 +1,7 @@
 // Dev-only check of the hub's next thing and its On TV door (the design round's step 7: docs/design-round/step7-hub-spec.md), on
 // new-fixture.js's zt_nd couch at a phone's width (390 by default):
 //   - as alex and casey (a move due on Survivor 51): the plate's move opens in one tap, Your moves on the show for a pick (the show
-//     with `?moves=`, then the address drops it) or its own page for a waiver claim or a draft; no status line beside the plate;
+//     with `?moves=`, then the address drops it) or its own page for a draft; no status line beside the plate;
 //     each face carries its mark;
 //   - with --reveal, as sam (two behind, results waiting): the plate is Watch Episode 4, to Tonight, never straight to the reveal
 //     (docs/design-round/partway-spec.md); its I've seen it asks first (BACKLOG 524), nothing revealed until Yes;
@@ -50,8 +50,8 @@ async function as(who, fn) {
     const plate = p.locator('[data-upnext-plate="move"]');
     check((await plate.count()) === 1, `${alex}: the plate holds the due move`);
     const href = (await plate.getAttribute("href")) ?? "";
-    // A pick or a lineup opens Your moves on the show; a waiver claim, a draft turn or a blind draft opens its own page.
-    const own = href.match(/\/show\/[^/]+\/(waivers|draft|blind)\b/)?.[1] ?? null;
+    // A pick or a lineup opens Your moves on the show; a draft turn or a blind draft opens its own page.
+    const own = href.match(/\/show\/[^/]+\/(draft|blind)\b/)?.[1] ?? null;
     check(own || /[?&]moves=/.test(href), `${alex}: the move's address is its sheet or its page`, href);
     await plate.click();
     if (own) {

@@ -13,12 +13,10 @@ export interface ActionItem {
   text: string;
   /** Weekly items (lineup, pick, results): the episode number it's for. */
   episode?: number;
-  /** "pickup": who left, whose place it is to fill (a castaway's id). */
+  /** "pickup" (somebody new to pick: AsYouGoLogic): who left, whose place it is to fill (a castaway's id); `drops`: everybody it asks about; `watch`: it
+   *  closes as you start watching `episode`, whatever `by` says. */
   drop?: string;
-  /** As you go: everybody it asks somebody new for. */
   drops?: string[];
-  /** "pickup" in a game that replaces as you go (AsYouGoLogic): a tap and it's done. `watch`: it closes as you start watching `episode`, whatever `by` says. */
-  asYouGo?: true;
   watch?: boolean;
   /** "pickup": the deadline (ISO), shown in the viewer's own time ("by Tue 8 PM"); null when there's none. */
   by?: string | null;
@@ -27,7 +25,7 @@ export interface ActionItem {
   deadline?: string | null;
   /** Whose job: "you" (your own move, Up next) or "commish" (the league's results, the control room). From actionItems only. */
   who?: "you" | "commish";
-  /** "pickup": a few words after the league's name ("claim up to 3"). "twist": why it's theirs ("You scored most in Ep 8"). */
+  /** "pickup": a few words after the league's name ("pick someone new"). "twist": why it's theirs ("You scored most in Ep 8"). */
   detail?: string;
   /** "invite" only (from /api/me/actions, not actionItems): which invite, and who sent it. */
   inviteId?: string;

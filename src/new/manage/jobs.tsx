@@ -1,8 +1,7 @@
 "use client";
 
-import { ArrowLeftRight, CalendarClock, ChevronRight, UserPlus, UserRoundSearch, type LucideIcon } from "lucide-react";
+import { CalendarClock, ChevronRight, UserPlus, UserRoundSearch, type LucideIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { airTime, lockTime } from "../clock";
 import { couches, useAfterCouch, useBackstage, type Need } from "../data";
 import type { ShowData } from "../screens/show-space";
 import { openCouchSheet } from "../couch/couch-sheets";
@@ -19,38 +18,20 @@ import { toast } from "../ui/toast";
 // the row itself, the first in yellow. Results aren't a runner's job any more: the bot settles every season (C30), and a runner's fix lives on the
 // episode's page.
 
-/** The jobs a runner still does by hand: a game's setup, someone asking to join, (Settings Round 3b) a waiver window that's due,
- *  and (BACKLOG 248) someone the results never sent home once the winner's crowned. */
-export const RUNNER_JOBS = new Set<Need["id"]>(["draft", "invite", "request", "waivers", "neverLeft"]);
+/** The jobs a runner still does by hand: a game's setup, someone asking to join, and (BACKLOG 248) someone the results never sent home once the
+ *  winner's crowned. Whoever hasn't picked somebody new is no job of theirs: the pick's made for them (StateLogic.AsYouGoLogic). */
+export const RUNNER_JOBS = new Set<Need["id"]>(["draft", "invite", "request", "neverLeft"]);
 
 /** Where a job is done: someone never sent home, on the crowning episode's page at Add, begun with them (the fix's own check settles it;
  *  asked only of a runner who's seen it); the rest on the game's Manage this game. */
 function jobHref(seasonId: string, need: Need): string {
-  if (need.id !== "neverLeft") return manageHref(seasonId, need.leagueId!, need.id === "waivers" ? "waivers" : undefined);
+  if (need.id !== "neverLeft") return manageHref(seasonId, need.leagueId!);
   const who = need.neverLeft?.names?.[0];
   return who ? paths.episode(seasonId, need.episode, { who, add: true }) : `${paths.backstage(seasonId, "results")}?ep=${need.episode}`;
 }
 
-/** A game's Manage this game over Games you run, opened at one of its lines (`line`: the job's). */
-export const manageHref = (seasonId: string, leagueId: string, line?: string) =>
-  `${paths.backstage(seasonId)}?page=game-settings&game=${leagueId}&from=games${line ? `&line=${line}` : ""}`;
-
-/** "All 4 still have Carter to replace", "2 of 4 still have somebody to replace", or that everybody has; on your own, that you do. */
-export function toReplace({ out, of, who, you }: { out: number; of: number; who: string | null; you?: boolean }): string {
-  const whom = who ?? "somebody";
-  if (!out) return who ? `Everybody’s replaced ${who}` : "Everybody’s replaced theirs";
-  if (of === 1 && you) return `You’ve ${whom} to replace`;
-  return `${out === of && of > 1 ? `All ${of}` : `${out} of ${of}`} still ${out === 1 ? "has" : "have"} ${whom} to replace`;
-}
-
-/** A waiver job's words: "3 of 5 still have somebody to replace", "Lineup League, due Tue 7 PM"; or "2 teams are short · Open a waiver window". */
-export function waiverJobWords(need: Need): { title: string; detail: string } {
-  const w = need.waivers;
-  if (!w) return { title: need.title, detail: need.detail };
-  const game = need.title.replace(/^Waivers close in /, "");
-  if (w.kind === "closing") return { title: toReplace({ out: w.of - w.picked, of: w.of, who: null }), detail: `${game}, due ${w.due ? airTime(Date.parse(w.due)) : "soon"}` };
-  return { title: need.title, detail: need.detail };
-}
+/** A game's Manage this game over Games you run. */
+export const manageHref = (seasonId: string, leagueId: string) => `${paths.backstage(seasonId)}?page=game-settings&game=${leagueId}&from=games`;
 
 /** `must`: the first of them, the page's one yellow. `here`: on that game's own page, where its name is said already. */
 export function JobRow({ seasonId, couchId, need, must, here }: { seasonId: string; couchId: string | null; need: Need; must?: boolean; here?: boolean }) {
@@ -64,17 +45,6 @@ export function JobRow({ seasonId, couchId, need, must, here }: { seasonId: stri
         </Btn>
       </Job>
     );
-  if (need.id === "waivers") {
-    // A waiver window that's due (Settings Round 3b): it opens the game's own replacements in place, where the week is run.
-    const w = waiverJobWords(need);
-    return (
-      <Job id="waivers" kind={need.waivers?.kind} icon={ArrowLeftRight} title={w.title} line={w.detail}>
-        <BtnLink small tone={tone} className={DO} href={jobHref(seasonId, need)}>
-          {need.waivers?.kind === "closing" ? "See who" : "Open"}
-        </BtnLink>
-      </Job>
-    );
-  }
   if (need.id === "neverLeft")
     // BACKLOG 248: the winner's crowned and the results never sent someone home: add when they went, on that episode.
     return (
@@ -96,9 +66,9 @@ export function JobRow({ seasonId, couchId, need, must, here }: { seasonId: stri
 
 const DO = "flex-none";
 
-function Job({ id, kind, icon: Icon, title, line, children }: { id: string; kind?: string; icon: LucideIcon; title: string; line: string; children: ReactNode }) {
+function Job({ id, icon: Icon, title, line, children }: { id: string; icon: LucideIcon; title: string; line: string; children: ReactNode }) {
   return (
-    <div data-job={id} data-waiver-job={kind} className="border-t border-border px-3.5 first:border-t-0">
+    <div data-job={id} className="border-t border-border px-3.5 first:border-t-0">
       <NoteLook
         mark={
           <span className="grid size-10 place-items-center rounded-[3px] bg-secondary">
@@ -149,33 +119,31 @@ function RequestJob({ couchId, need, tone, here }: { couchId: string | null; nee
 
 /**
  * A runner's job under the strip (Settings Round 3b, BACKLOG 157; PFD R2 and R5): one quiet line, never a second yellow, only while
- * a job is really theirs to do now (someone asking to join, a waiver window that's due; a draft to start is the strip's own move
- * already). It names the game, the job, and "+N more" past one; a tap opens that game's Manage this game at the job.
+ * a job is really theirs to do now (someone asking to join; a draft to start is the strip's own move already). It names the game, the
+ * job, and "+N more" past one; a tap opens that game's Manage this game.
  */
 export function RunnerLine({ show }: { show: ShowData }) {
   const seasonId = show.header?.seasonId ?? "";
   const runs = show.runs.length > 0 && !!show.couch;
   const bs = useBackstage(seasonId, show.couch?.id ?? null, null, { enabled: runs });
   if (!runs) return null;
-  const jobs = (bs.data?.needs ?? []).filter((n) => (n.id === "request" || n.id === "waivers" || n.id === "neverLeft") && n.leagueId);
+  const jobs = (bs.data?.needs ?? []).filter((n) => (n.id === "request" || n.id === "neverLeft") && n.leagueId);
   if (!jobs.length) return null;
   const job = jobs[0];
   const game = show.games.find((g) => g.leagueId === job.leagueId);
   // The game is the caption's: the title is the job alone (the check's fix: one name for the game, never two).
-  // On a show's strip the window is said by how many are still to choose (PLAN-tonight-a2 part 4); Manage this game says when they go in.
-  const w = job.waivers;
   const plain = show.header?.show.kind !== "sport";
-  const words = job.id === "waivers" && plain && w?.kind === "closing" ? { title: w.of > w.picked ? `${w.of - w.picked} ${w.of - w.picked === 1 ? "replacement" : "replacements"} due${w.due ? ` ${lockTime(Date.parse(w.due))}` : ""}` : "Every replacement is chosen" } : job.id === "waivers" ? waiverJobWords(job) : { title: job.request ? `${job.request.name} asked to join` : job.title, detail: job.detail };
+  const title = job.request ? `${job.request.name} asked to join` : job.title;
   const more = jobs.length - 1;
   return (
     <section className="px-3 pt-1.5" data-runner-line={job.id}>
       <NavLink href={jobHref(seasonId, job)} className="nd-press flex min-h-12 items-center gap-2.5 rounded-[3px] bg-card px-3 py-1.5 outline-1 -outline-offset-1 outline-border">
         <span className="min-w-0 flex-1">
           <span className="type-caption block truncate text-[12px] tracking-[0.05em] text-muted-foreground">You run {game?.name ?? "this game"}{more > 0 ? (plain ? ` · ${more} more ${more === 1 ? "job" : "jobs"}` : ` · +${more} more`) : ""}</span>
-          <b className="block text-pretty text-row font-semibold leading-snug">{game ? words.title.replace(` in ${game.name}`, "") : words.title}</b>
+          <b className="block text-pretty text-row font-semibold leading-snug">{game ? title.replace(` in ${game.name}`, "") : title}</b>
         </span>
         <span className="flex flex-none items-center gap-0.5 text-body-small font-bold">
-          {job.id === "request" ? "Let in" : job.id === "neverLeft" ? "Add" : job.waivers?.kind === "closing" ? (plain ? "See who" : "See picks") : "Open"}
+          {job.id === "request" ? "Let in" : "Add"}
           <ChevronRight className="size-4" aria-hidden />
         </span>
       </NavLink>

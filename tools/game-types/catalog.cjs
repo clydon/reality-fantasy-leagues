@@ -256,19 +256,20 @@ const MODULES = [
     s: V('-BBBBB', '------', '------', '------', '-B----', '-B----', '------', '------'),
   },
   {
-    id: 'claims', group: 'yours', name: 'Waivers (claims)',
+    id: 'claims', group: 'yours', name: 'Somebody new (a sport: waivers)',
     on: ['dial:extras.waivers.own=exclusive', 'dial:extras.waivers.own=shared'],
     // The user, 2026-12-19 ~11:55 PM (relayed): "the waiver schedule and process still is confusing for Grandma and frankly me ... Im not
     // confident if or when a waiver period is open and/or if I'm able to pickup players as they are eliminated and if the player pool is
-    // shared or exclusive." Its cold-read test: three questions answered without opening anything (`test`).
-    G: 'Open: "Waivers open · until Tue 8:00 PM"; owed: "Carter went home: pick a replacement"; claimed: "Claim: Ori · runs Thu"; closed: "Next waivers after Ep 6"',
-    C: 'The window drawn on the episode timeline she already knows (open from the episode to its close); when owed, "Carter went home: pick a replacement · 1 owed · 2 claims left", said only when it is true; your claim and your place in the order',
-    E: 'Who you can pick, shown not explained: exclusive, taken players greyed with their owner\'s face on them; shared, several faces on one player ("anyone can pick anyone"); everyone\'s claims after they run: who got whom',
-    F: 'Waivers: the window, the order, the free players by the rule (exclusive or shared), every claim and result',
-    grandma: 'Is it open and until when; can I replace who went home; is a player free or taken. Seen, not read.', lover: 'The order, every claim, what each bid, the window\'s every date.',
+    // shared or exclusive." A show has had no waivers since 2026-12-25: somebody's out, you pick someone new, and it's done
+    // (docs/design-round/replacements-spec.md). What's below in capitals is a sport's, which keeps its week.
+    G: '"Replace Carter", by when; then "Ori\'s in for Carter". A SPORT: "Add/drops open · until Tue 8:00 PM"',
+    C: 'The gap in your team with one yellow button; settled, the two faces and an arrow, and whose pick beat yours where one did. A SPORT: the window, your claim and your place in the order',
+    E: 'Everybody you could have, by points, a friend\'s face on anybody a friend has; a tap picks. Where a friend goes first, your pick and who you\'d have instead, a face each. A SPORT: who\'s free or taken, and everyone\'s claims after they run',
+    F: 'Your team\'s own place on the game\'s page, and Replacements: who came in for whom, by episode. A SPORT: Waivers, the window, the order, every claim and result',
+    grandma: 'Who\'s out, who could come in, tap one.', lover: 'Compare, everybody side by side; who went first and who else wanted them. A sport: every claim.',
     s: V('--BBBB', '--BB--', '------', '------', '--BB--', '--BB--', '--BB--', '--BB--'),
-    test: ['Is a window open, and until when?', 'Can I replace someone who went home (how many owed, how many claims left)?', 'Is the pool shared or exclusive (taken players greyed with their owner\'s face; shared: several faces on one player)?'],
-    notes: ['Today\'s Tonight row ("Add/drop window open · Couch Cup · 1 add/drop you haven\'t used · optional · until Tue 8:00 PM") answers the first question in a sentence and leaves the other two unanswered. The rule comes from the game\'s spec (private claims; a replacement owed to every holder), never one game\'s words. The waiver pages go to L2 and L3.'],
+    test: ['Is somebody of mine out, and by when do I pick?', 'Who can I have, and who already has them?', 'What happens if I don\'t pick?'],
+    notes: ['A sport\'s Waivers page is the older one still (docs/design-round/replacements-build.md: sports are the last slice).'],
   },
   {
     id: 'point-why', group: 'yours', name: 'Why it scored',

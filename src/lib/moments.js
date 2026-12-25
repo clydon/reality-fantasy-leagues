@@ -19,7 +19,7 @@ const MOMENTS = [
   {
     id: "lineup",
     title: "Reminders before your moves lock",
-    line: "Only while a pick, lineup, draft turn or waiver claim is still open",
+    line: "Only while a pick, a lineup, a draft turn or somebody to replace is still open",
     types: ["reminder", "waiverReminder", "draftTurn", "waivers"],
     perShow: true,
   },

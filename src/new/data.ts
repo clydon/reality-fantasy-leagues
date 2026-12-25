@@ -264,11 +264,10 @@ export interface UpNext {
 export interface Move {
   kind: string;
   text: string;
-  /** "pickup": who left, whose place it is to fill (a castaway's id). `drops`: all of them, where it's as you go. */
+  /** "pickup" (somebody of yours is out: a tap and somebody new's in): who left, whose place it is to fill (a castaway's id); `drops`: all of them. `watch`: it
+   *  closes as you start watching `episode`, whatever `deadline` says. */
   drop?: string;
   drops?: string[];
-  /** "pickup" in a game that replaces as you go: a tap and it's done. `watch`: it closes as you start watching `episode`, whatever `deadline` says. */
-  asYouGo?: boolean;
   watch?: boolean;
   /** Its own page, for a move that has one of its own (Weekly Calls, a sheet of questions); any other goes where its card does (show/moves.ts). */
   href?: string;
@@ -1557,10 +1556,10 @@ export const suggestRulebookFix = (seasonId: string, couchId: string | null, bod
 /** "Looks right to us" (step 10 part 3): someone on another couch checks a rulebook someone made with Make it a game. */
 export const checkRulebook = (seasonId: string, couchId: string) => post<{ ok: true }>(seasonUrl(seasonId, "/rulebook/check", { couch: couchId }), {});
 
-// ---- Waivers (step 6a): your week in each game here, saved a spot at a time through the league routes; and Backstage
-// II's pages for whoever runs a game. Read when a page opens and after each write; nothing polls. ----
+// ---- Who's yours to change (GET /api/seasons/[id]/waivers): on a show, who you could pick for somebody who's out (replace, below); in a sport, your
+// waiver week, saved a spot at a time through the league routes (step 6a). Read when a page opens and after each write; nothing polls. ----
 
-/** Your waiver week in each game here (GET /api/seasons/[id]/waivers), as far as you've seen. */
+/** Your turn, or your waiver week, in each game here, as far as you've seen. */
 export function useSeasonWaivers(seasonId: string, couchId: string | null, enabled = true) {
   const query = couchId ? `?couch=${encodeURIComponent(couchId)}` : "";
   return useQuery({
@@ -1574,7 +1573,7 @@ export function useSeasonWaivers(seasonId: string, couchId: string | null, enabl
 export const waivers = {
   /** You've watched a game's run: its plate goes on every phone of yours (step 15 part 2). */
   seen: (seasonId: string, leagueId: string, periodId: string) => post<{ ok: true }>(`/api/seasons/${seasonId}/waivers`, { seen: { leagueId, periodId } }),
-  /** An optional swap window put away in these games ("If you like"), on every phone of yours, or brought back. */
+  /** A game's swap put away ("If you like"), on every phone of yours, or brought back. */
   away: (seasonId: string, games: { leagueId: string; periodId: string }[], on: boolean) => post<{ ok: true }>(`/api/seasons/${seasonId}/waivers`, { away: { games, on } }),
   /** One spot's picks, first choice first (empty clears it): the rest of your claim stays. */
   pick: (leagueId: string, dropId: string, addIds: string[]) => send(`/api/leagues/${leagueId}/waivers/claims`, "PUT", { spot: { dropId, addIds } }),

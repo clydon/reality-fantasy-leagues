@@ -253,8 +253,8 @@ function stillDue(note: Note, home: Home | undefined): boolean {
   if (!note.move || !home) return true;
   const here = new Set((home.shows.find((s) => s.seasonId === note.seasonId)?.games ?? []).map((g) => g.leagueId));
   if (!here.size) return true;
-  const swap = note.type === "waiverReminder";
-  return home.moves.some((m) => here.has(m.leagueId) && (m.kind === "pickup") === swap);
+  // (Somebody to replace is one of a reminder's own moves; an older notice of its own type is about nothing else.)
+  return home.moves.some((m) => here.has(m.leagueId) && (note.type !== "waiverReminder" || m.kind === "pickup"));
 }
 
 type BandId = "waiting" | "new" | "earlier";

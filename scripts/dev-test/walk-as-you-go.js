@@ -5,9 +5,9 @@
 // pick was waiting its turn; nobody's on two one-of-a-kind teams; what's waiting is as the league says; no week opens, and no point already played moves
 // ('as-you-go-honored'); a played lineup is never rewritten, nobody's shown past where they've watched, and the whole walk replays to the same hash.
 //
-//   node scripts/dev-test/walk-as-you-go.js [--cases=60] [--seed=900] [--depth=40] [--own=shared|one|both] [--no-merge] [--say]
+//   node scripts/dev-test/walk-as-you-go.js [--cases=60] [--seed=900] [--depth=40] [--own=shared|one|both] [--no-merge] [--only=1,14] [--say]
 //
-// Needs nothing: no server, browser or database. Several seconds a case. Prints what it covered and what failed (--say: each one's message), and exits 1 on
+// Needs nothing: no server, browser or database. Several seconds a case. Prints what it covered and what failed (--say: each one's message; --only: those cases again), and exits 1 on
 // a failure of its own check. Failures the walk has over the same definitions without any of this are the campaign's (BACKLOG 992), so they're only counted.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other dev checks */
 const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}=${d}`).slice(k.length + 3);
@@ -20,6 +20,7 @@ const [cases, seed, depth] = [Number(arg("cases", 60)), Number(arg("seed", 900))
 const OWN = { shared: ["shared"], one: ["exclusive"], both: ["shared", "exclusive"] }[arg("own", "both")];
 const MERGE = !process.argv.includes("--no-merge");
 const SAY = process.argv.includes("--say");
+const ONLY = arg("only", "").split(",").filter(Boolean).map(Number);
 
 // Each case as the campaign deals it, its drafts replacing as you go where that's a game the engine plays.
 const dealt = Gen.definition;
@@ -53,6 +54,7 @@ const add = (o, k) => (o[k] = (o[k] || 0) + 1);
 let ours = 0;
 const t0 = Date.now();
 for (let i = 0; i < cases; i++) {
+  if (ONLY.length && !ONLY.includes(i)) continue;
   const r = Case.runCase({ id: "as-you-go", seed, cases, limits: { depth }, generator: Gen.VERSION }, i, { keep: true });
   seen.cases++;
   if (r.outcome !== "pass") {

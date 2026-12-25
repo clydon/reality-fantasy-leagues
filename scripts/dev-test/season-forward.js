@@ -537,7 +537,7 @@ async function scheduleNow(seasonId) {
   return new Map((sched?.episodes ?? []).map((e) => [e.number, e]));
 }
 
-/** The games and their seats, as playtest.js's moves() and waivers() take them (r). */
+/** The games and their seats, as playtest.js's moves() and picks() take them (r). */
 async function seatsOf() {
   const games = await shadowGames();
   const mocks = await qa(`SELECT * FROM "user" WHERE username LIKE 'zt_shadow_%' ORDER BY username`);
@@ -552,7 +552,7 @@ async function seatsOf() {
       .map((u, k) => ({ u, role: ROLE_ORDER[k % ROLE_ORDER.length], m: members.find((m) => m.league_id === g.id && m.user_id === u.id) }))
       .filter((x) => x.m)
       .map((x) => ({ role: x.role, label: PT.ROLES[x.role].name, username: x.u.username, playerIds: { [i]: x.m.player_id }, commissioner: x.m.role === "commissioner" }));
-    // The one who runs it first (waivers' Backstage scope is the first seat's).
+    // The one who runs it first (Backstage's scope is the first seat's).
     seats.sort((a, b) => Number(b.commissioner) - Number(a.commissioner));
     return { n: i, leagueId: g.id, source: g.state.settings.shadowOf, kind: g.state.settings.leagueTypeId, name: g.name, seats, users, seasonId, couchId: couch, problems: [], log: [] };
   });
@@ -561,34 +561,15 @@ async function seatsOf() {
 /** The latest episode any shadow game has results for. */
 const playedThrough = (games) => Math.max(0, ...games.map((g) => app().S.SpoilerLogic.latestWithResults(g.state)));
 
-/** Waiver claims for the week that's open, by habit (playtest.js waivers' claims, without its Run now: the clock runs it). */
-async function claims(r) {
-  const { S, Bots, Waivers, withLeagueLock } = app();
-  const s = await P.stateOf(r.leagueId);
-  const period = S.WaiverLogic.current(s);
-  if (!period || period.phase !== "open") return [];
-  const out = [];
-  for (const seat of r.seats) {
-    const pid = P.pidOf(r, seat);
-    const habit = PT.ROLES[seat.role].waivers;
-    if (!pid || habit === "none" || S.KnockoutLogic.isOut(s, pid)) continue;
-    const owed = S.WaiverLogic.replacementsOwed(s, pid, period);
-    const pairs = Bots.waiverClaim(s, pid, period).pairs.filter((p) => habit === "claim" || owed.outIds.includes(p.dropId));
-    if (!pairs.length) continue;
-    try {
-      await withLeagueLock(r.leagueId, async (st, client) => {
-        const res = await Waivers.saveClaim(client, r.leagueId, st, pid, { pairs }, r.users[seat.username].id);
-        if (res.error) throw new Error(res.error);
-      });
-      out.push(`${seat.label}: ${pairs.map((p) => `${P.castName(s, p.addId)} for ${P.castName(s, p.dropId)}`).join("; ")}`);
-    } catch (e) {
-      r.problems.push({ episode: period.episode, seat: seat.label, kind: "claim", offered: true, error: e.message });
-    }
-  }
-  return out;
+/** Somebody new for whoever's out after the last results, by habit (playtest.js picks: a tap on a face, or left to the game). */
+async function somebodyNew(r, n) {
+  const w = await P.picks(r, n);
+  if (!w) return [];
+  for (const [seat, said] of Object.entries(w.claims)) if (/^refused: /.test(said)) r.problems.push({ episode: n, seat, kind: "claim", offered: true, error: said.slice(9) });
+  return Object.keys(w.pairs).map((seat) => `${seat}: ${w.claims[seat]}`);
 }
 
-/** The hourly job's waivers, now (db/waivers.js runWaivers, on the shadow games only). */
+/** The hourly job's clock, now: picks that waited settled, empty places filled (db/waivers.js runWaivers, on the shadow games only). */
 async function waiverClock(games) {
   const { runWaivers } = require("../../db/waivers.js");
   return runWaivers(app().pool, { now: Date.now(), leagueIds: games.map((r) => r.leagueId), log: () => {} });
@@ -783,13 +764,13 @@ async function play(scenarioName, o = {}) {
     const air = Date.parse(airAt);
     const end = air + (sched.get(n)?.runtimeMin || 60) * 60_000;
     ep.airAt = airAt;
-    // 1. The week before: waivers' claims, then everyone's moves by habit, two days out; finale predictions the week before
+    // 1. The week before: somebody new for whoever's out, then everyone's moves by habit, two days out; finale predictions the week before
     // the finale and on its night.
     Clock.set(air - 2 * DAY);
     seedRandom(`${sc.seed}|${n}|moves`);
     await waiverClock(games);
     for (const r of games) {
-      const claimed = await claims(r);
+      const claimed = await somebodyNew(r, playedThrough([r]) || n - 1);
       const week = await P.moves(r, n);
       const said = n >= sc.finale - 1 ? await predictions(r, n) : [];
       ep.moves[r.kind] = { claims: claimed, moves: week, predictions: said };
@@ -991,7 +972,7 @@ async function lookAt(n, r, o) {
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     await page.screenshot({ path: path.join(dir, `${o.prefix || ""}${name}-${width}.png`), fullPage });
     // The words on screen: an open dialog's (the reveal, a sheet), else the page's. Never a closed one: the reveal, a pushed
-    // page and "Waivers ran" stay mounted, hidden (aria-hidden, invisible), and read as nothing.
+    // page and an ask stay mounted, hidden (aria-hidden, invisible), and read as nothing.
     const text = await page.evaluate(() => {
       const open = [...document.querySelectorAll("[role=dialog]")].find((d) => d.getAttribute("aria-hidden") !== "true" && getComputedStyle(d).visibility !== "hidden");
       return (open || document.querySelector("main") || document.body).innerText;
@@ -1038,7 +1019,7 @@ async function lookAt(n, r, o) {
             found.push({ name, missing: "no card or dock" });
             continue;
           }
-          // It opens Your moves (a sheet), or the page its first move is on (a waiver to make: the waivers page).
+          // It opens Your moves (a sheet), or the page its first move is on (a draft's room).
           const from = page.url();
           await dock.first().click();
           const opened = await Promise.race([

@@ -333,8 +333,8 @@ const signed = (n) => (n > 0 ? `+${round(n)}` : n < 0 ? `−${round(-n)}` : "0")
     const outlastGame = play.find((x) => x.gameType === "classic-draft");
     const wvGames = (await (await page.request.get(`${BASE}/api/seasons/${sid}/waivers?couch=${couch.id}`)).json()).games ?? [];
     const claimDue = (leagueId) => {
-      const w = wvGames.find((x) => x.leagueId === leagueId);
-      return !!w && !w.revealFirst && w.stage === "open" && w.replace.length > 0 && !w.nobodyFree && !w.replace.every((id) => w.spots.find((sp) => sp.dropId === id)?.addIds.length);
+      const t = wvGames.find((x) => x.leagueId === leagueId)?.turn;
+      return !!t?.open && t.places.some((p) => !p.now && !p.asked);
     };
     if (wlGame.lineup && !claimDue(wlGame.leagueId)) {
       check((await kindOf(wlGame.leagueId)) === "lineup" && (await dueOf(wlGame.leagueId)) === !wlGame.lineup.set, `Weekly Lineup's card: your lineup, ${wlGame.lineup.set ? "set (Edit)" : "due (Set)"}`, await cardIn(wlGame.leagueId).innerText());
@@ -343,7 +343,7 @@ const signed = (n) => (n > 0 ? `+${round(n)}` : n < 0 ? `−${round(-n)}` : "0")
       check((await kindOf(poolGame.leagueId)) === "pick" && (await dueOf(poolGame.leagueId)) === !poolGame.pick.pick, `Survival Pool's card: your pick, ${poolGame.pick.pick ? "made" : "due"}`, await cardIn(poolGame.leagueId).innerText());
     }
     if (outlastGame && claimDue(outlastGame.leagueId)) {
-      check((await kindOf(outlastGame.leagueId)) === "waivers" && (await dueOf(outlastGame.leagueId)) && /^Replace /.test(await cardIn(outlastGame.leagueId).innerText()), "Outlast's card: someone of yours to replace, due (the mid-season draft)", await cardIn(outlastGame.leagueId).innerText());
+      check((await kindOf(outlastGame.leagueId)) === "waivers" && (await dueOf(outlastGame.leagueId)) && /^Replace /.test(await cardIn(outlastGame.leagueId).innerText()), "Outlast's card: someone of yours to replace, due", await cardIn(outlastGame.leagueId).innerText());
     }
     const dueCards = await page.locator('[data-your-move][data-due="true"]').count();
     check((await page.locator("[data-pill-due]").count()) === dueCards, "a dot on the pill of each game whose card is due", `${await page.locator("[data-pill-due]").count()} dots, ${dueCards} due`);
@@ -361,12 +361,12 @@ const signed = (n) => (n > 0 ? `+${round(n)}` : n < 0 ? `−${round(-n)}` : "0")
     };
     if ((await kindOf(wlGame.leagueId)) === "lineup") check(await opensSheetOn(wlGame.leagueId, "Weekly Lineup"), "Weekly Lineup's card opens Your moves on Weekly Lineup");
     if (poolGame && (await kindOf(poolGame.leagueId)) === "pick") check(await opensSheetOn(poolGame.leagueId, "Survival Pool"), "Survival Pool's card opens Your moves on Survival Pool");
-    const paged = page.locator('[data-your-move="waivers"], [data-your-move="draft"], [data-your-move="swaps"]').first();
+    const paged = page.locator('[data-your-move="draft"]').first();
     if (await paged.count()) {
       const leagueId = await paged.evaluate((el) => el.closest("[data-table]").dataset.table);
       await paged.click();
-      await page.waitForURL((u) => /\/(waivers|draft|blind)$/.test(u.pathname), { timeout: 15_000 }).catch(() => {});
-      check(page.url().includes(`game=${leagueId}`), "a draft or mid-season draft card opens its game's own page", page.url());
+      await page.waitForURL((u) => /\/(draft|blind)$/.test(u.pathname), { timeout: 15_000 }).catch(() => {});
+      check(page.url().includes(`game=${leagueId}`), "a draft's card opens its own page", page.url());
       await page.goBack();
       await page.locator("[data-your-move]").first().waitFor({ timeout: 15_000 });
     }

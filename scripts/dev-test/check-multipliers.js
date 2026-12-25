@@ -3,12 +3,12 @@
 // joinedFactors and ScoringLogic.walk's Outlast lines) against the dev server, through the API (no screens: they're the UI track's),
 // on new-fixture.js's couch (alex, riley, jordan, sam on ZT Survivor 51, 13 episodes: results through Episode 5, Episode 6 three
 // days off; Couch Cup, the couch's Outlast, alex its commissioner; everyone has seen 5 but sam, 3). Expectations are the engine's own
-// reading of each copy (the numbers by hand are tests/multipliers.test.js's), so the check proves a real waiver move feeds the
+// reading of each copy (the numbers by hand are tests/multipliers.test.js's), so the check proves a real replacement feeds the
 // multiplier and the server's reads score it as the engine does. In order:
-//   - Couch Cup's replacements score half, then a quarter (the user's second game), with waivers replacing anyone gone, through
+//   - Couch Cup's replacements score half, then a quarter (the user's second game), with anyone gone replaced, through
 //     RosterLogic.setGame with the show's ctx: settings.joinedTimes, still an Outlast, its words; refused in reverse.
-//   - A real replacement through the waiver routes: someone on a team gone home, a free agent still in claimed for them (PUT
-//     /waivers/claims), the commissioner's Process now (POST /waivers/process): the move in the league's log, from Episode 5.
+//   - A real replacement: someone on a team gone home, somebody free picked for them (POST /replace, a tap on a face): the move in
+//     the league's log, from Episode 5.
 //   - Before Episode 6's results: the replacement has earned nothing yet (the Games tab's table as each copy reads it is the
 //     engine's; the claimer's total is what it was, where today's count would give the newcomer's whole place); the player who lost
 //     someone keeps what they earned.
@@ -16,9 +16,8 @@
 //     the Games tab's table as alex, riley, jordan (seen through 6) and sam (3) read it is the engine's on each one's copy; the
 //     hub's place for the claimer is the Games tab's.
 //   - C4, the user's second game whole: someone else on a team goes home in Episode 6 (a team that's seen it, not the claimer's);
-//     its holder claims someone on another team for them, refused while replacements are only someone on nobody's team ("Claim
-//     free agents only"); Couch Cup's replacements made shared (extras.waivers.own { replace: 'shared' }, settings.waiverOwn, its
-//     words), the same claim goes through the waiver routes and Process now: the newcomer on both teams, the move logged, the
+//     its holder picks someone on another team for them, refused while replacements are only someone on nobody's team; Couch Cup's replacements made shared (extras.waivers.own { replace: 'shared' }, settings.waiverOwn, its
+//     words), the same pick goes through: the newcomer on both teams, the move logged, the
 //     Games tab's table the engine's.
 //   - The game-specs flag's check passes on it.
 //
@@ -107,8 +106,7 @@ const sameBy = (a, b) => same(Object.entries(a).sort(), Object.entries(b).sort()
 
     // ---------- the game ----------
     let st = await league();
-    // No auto-fill: a loss in Episode 6 is still owed in its week (C4's claim below), not filled as the week before closes.
-    const waivers = { ...S.gameOf(st).extras.waivers, replace: "always", freeAgency: true, autoFill: false };
+    const waivers = { ...S.gameOf(st).extras.waivers, replace: "always" };
     const extras = { ...S.gameOf(st).extras, waivers };
     const reverse = await setGame({ score: { by: "place", reverse: true, multiply: MULTIPLY }, extras });
     check(reverse.some((p) => p.at === "score.multiply" && /In reverse/.test(p.problem)) && (await league()).settings.joinedTimes === undefined,
@@ -119,20 +117,21 @@ const sameBy = (a, b) => same(Object.entries(a).sort(), Object.entries(b).sort()
     check(!problems.length && same((st.settings.joinedTimes ?? []).map((m) => [m.joined, m.times]), MULTIPLY.map((m) => [m.joined, m.times])) && S.getLeagueType(st).id === "classic-draft" && /Your first replacement scores half, your second a quarter/.test(words),
       "Couch Cup's replacements score half, then a quarter (settings.joinedTimes; still an Outlast; its words)", JSON.stringify({ problems, joined: st.settings.joinedTimes, words }));
 
-    // ---------- a real replacement through the waiver routes ----------
-    // Someone on a team gone home, and a free agent still in.
-    const ownerOf = (c) => (c.ownerIds ?? [])[0];
-    const gone = st.castaways.find((c) => c.status === "eliminated" && ownerOf(c) && whoOf(ownerOf(c)) !== ownerOf(c));
-    const free = st.castaways.find((c) => c.status === "active" && !(c.ownerIds ?? []).length);
-    check(!!gone && !!free, "A team with someone gone home, and a free agent still in", JSON.stringify({ gone: gone?.name, free: free?.name }));
-    const claimer = whoOf(ownerOf(gone));
+    // ---------- a real replacement, by the route a tap on a face uses ----------
+    // Whoever has somebody to replace now, and somebody free.
+    let r = null;
     const L_ = `/api/leagues/${L}`;
-    let r = await Ways.week(as[claimer], L_);
-    check(r.status === 200, `  ${claimer} reads the waiver week`, `${r.status} ${JSON.stringify(r.body).slice(0, 300)}`);
-    r = await as[claimer].call("PUT", `${L_}/waivers/claims`, { pairs: [{ addId: free.id, dropId: gone.id }] });
-    check(r.status === 200, `  ${claimer} claims ${free.name} for ${gone.name}`, `${r.status} ${JSON.stringify(r.body).slice(0, 300)}`);
-    r = await Ways.runWaivers(as.alex, L_);
-    check(r.status === 200, "  the commissioner's Process now", `${r.status} ${JSON.stringify(r.body).slice(0, 300)}`);
+    const turnOf = async (who) => (await Ways.week(as[who], L_)).body.week?.turn ?? null;
+    const ownerOf = (c) => (c.ownerIds ?? [])[0];
+    let claimer = null, turn = null;
+    for (const who of WHO) {
+      const t = await turnOf(who);
+      if (!claimer && t?.open && t.places.length && !t.places[0].first.length) [claimer, turn] = [who, t];
+    }
+    const gone = st.castaways.find((c) => c.id === turn?.places[0].out.id), free = st.castaways.find((c) => c.id === turn?.free[0].id);
+    check(!!gone && !!free, "Somebody with one of theirs out, and somebody free", JSON.stringify({ claimer, gone: gone?.name, free: free?.name }));
+    r = await as[claimer].call("POST", `${L_}/replace`, { drop: gone.id, add: free.id });
+    check(r.status === 200, `  ${claimer} picks ${free.name} for ${gone.name}`, `${r.status} ${JSON.stringify(r.body).slice(0, 300)}`);
     st = await league();
     const tx = (st.midSeason?.log ?? []).find((x) => x.addedCastawayId === free.id);
     check(!!tx && tx.type === "replenish" && tx.playerId === pids[claimer] && tx.droppedCastawayId === gone.id && tx.episode === 5 && (st.castaways.find((c) => c.id === free.id)?.ownerIds ?? []).includes(pids[claimer]),
@@ -184,22 +183,18 @@ const sameBy = (a, b) => same(Object.entries(a).sort(), Object.entries(b).sort()
     const loser = ownerOf(st.castaways.find((c) => c.id === goner.id)) ? whoOf(ownerOf(goner)) : null;
     const taken = st.castaways.find((c) => c.status === "active" && ownerOf(c) && !(c.ownerIds ?? []).includes(pids[loser]));
     check(!!loser && loser !== claimer && !!taken, `${loser}'s ${goner.name} gone home, and ${taken?.name} on ${taken ? whoOf(ownerOf(taken)) : "?"}'s team`, JSON.stringify({ loser, taken: taken?.name }));
-    // Revealed through Episode 6 in this league, as a reveal marks it (the waiver routes ask for it).
+    // Revealed through Episode 6 in this league, as a reveal marks it (the pick's route asks for it).
     await pool.query("UPDATE league_memberships SET results_seen_through = 6 WHERE league_id = $1 AND user_id = $2", [L, fx.users[loser]]);
-    r = await Ways.week(as[loser], L_);
-    check(r.status === 200, `  ${loser} reads the waiver week`, `${r.status} ${JSON.stringify(r.body).slice(0, 300)}`);
-    r = await as[loser].call("PUT", `${L_}/waivers/claims`, { pairs: [{ addId: taken.id, dropId: goner.id }] });
-    check(r.status >= 400 && /free agents only/.test(JSON.stringify(r.body)), `  replacements from nobody's team: ${loser}'s claim for ${taken.name} refused`, `${r.status} ${JSON.stringify(r.body).slice(0, 300)}`);
+    r = await as[loser].call("POST", `${L_}/replace`, { drop: goner.id, add: taken.id });
+    check(r.status >= 400, `  replacements from nobody's team: ${loser}'s pick of ${taken.name} refused`, `${r.status} ${JSON.stringify(r.body).slice(0, 300)}`);
     const sharedWaivers = { ...S.gameOf(st).extras.waivers, own: { replace: "shared" } };
     const made = await setGame({ extras: { ...S.gameOf(st).extras, waivers: sharedWaivers } });
     st = await league();
     const said = G.describeSpec(S.gameOf(st));
     check(!made.length && same(st.settings.waiverOwn, { replace: "shared" }) && same((S.gameOf(st).score.multiply ?? []).map((m) => [m.joined, m.times]), MULTIPLY.map((m) => [m.joined, m.times])) && /replacements from anyone still in/.test(said.sentence) && said.rules.some((x) => /^Lose someone\? Their replacement can be anyone still in/.test(x)),
       "Couch Cup's replacements from anyone still in (settings.waiverOwn; the multiplier kept; its words)", JSON.stringify({ made, own: st.settings.waiverOwn, multiply: S.gameOf(st).score.multiply, sentence: said.sentence, rules: said.rules.slice(0, 3) }));
-    r = await as[loser].call("PUT", `${L_}/waivers/claims`, { pairs: [{ addId: taken.id, dropId: goner.id }] });
-    check(r.status === 200, `  ${loser} claims ${taken.name} (${whoOf(ownerOf(taken))}'s) for ${goner.name}`, `${r.status} ${JSON.stringify(r.body).slice(0, 300)}`);
-    r = await Ways.runWaivers(as.alex, L_);
-    check(r.status === 200, "  the commissioner's Process now", `${r.status} ${JSON.stringify(r.body).slice(0, 300)}`);
+    r = await as[loser].call("POST", `${L_}/replace`, { drop: goner.id, add: taken.id });
+    check(r.status === 200, `  ${loser} picks ${taken.name} (${whoOf(ownerOf(taken))}'s) for ${goner.name}`, `${r.status} ${JSON.stringify(r.body).slice(0, 300)}`);
     st = await league();
     const both = st.castaways.find((c) => c.id === taken.id)?.ownerIds ?? [];
     const tx2 = (st.midSeason?.log ?? []).find((x) => x.addedCastawayId === taken.id && x.playerId === pids[loser]);

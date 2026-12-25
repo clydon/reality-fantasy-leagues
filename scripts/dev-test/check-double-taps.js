@@ -18,9 +18,6 @@
 //                /api/seasons/<id>/answers. Effect: one more answer row of alex's in Bank Night.
 //     surething  alex: Sure Thing's game page, the ranking's Save ([data-ranking-rows] [data-ranking-save], prefilled). Counts POST
 //                /api/seasons/<id>/answers. Effect: one more answer row of alex's in Sure Thing.
-//     waiver     alex: Couch Cup's replacement for Carter in Tonight's moves run (its card's due chip, else the strip's run), the first
-//                free castaway ([data-fa]), then Claim ([data-wv-save]). Counts PUT /api/leagues/<Couch Cup>/waivers/claims.
-//                Effect: one claim row of alex's.
 //     lineup     alex: Lineup League's Ep 6 lineup made a starter short (check-busy-buttons' clearLineup), its sheet in the moves run, a
 //                starter turned on, Save ([data-moves-save] button). Counts PUT .../episodes/<id>/lineups/.... Effect: one more starter.
 //     settings   alex: Backstage's Games you run, Lineup League's Manage this game, Rename ([data-rename] input), its Save
@@ -86,7 +83,7 @@ const KEEP = process.argv.includes("--keep");
 const PASS = "zt-pass-12345";
 
 const WORLDS = {
-  show: ["reveal", "bet", "surething", "waiver", "lineup", "settings", "profilename", "profileface", "start", "invite", "join"],
+  show: ["reveal", "bet", "surething", "lineup", "settings", "profilename", "profileface", "start", "invite", "join"],
   night: ["lockin", "scoreit"],
   sports: ["callit", "few", "half", "squares", "draft", "showscore"],
 };
@@ -364,19 +361,6 @@ const showFlows = {
     await tapAndCount(p, "surething", save, /^POST \/api\/seasons\/[^/]+\/answers\b/, "Sure Thing's Save");
     const after = await answersBy(pool, w.leagues.W13, uid);
     ok(after === before + 1, `surething: one answer row more in Sure Thing (${before} → ${after})`);
-  },
-
-  async waiver(c) {
-    const { w, pool } = c;
-    const p = await c.page("alex");
-    const id = w.leagues.W3;
-    const d = await openRunAt(p, `/show/${w.seasonId}`, id, "[data-wv-picker]");
-    await d.locator("[data-fa]").first().click();
-    await p.waitForTimeout(400);
-    await tapAndCount(p, "waiver", d.locator("[data-wv-save]").first(), new RegExp(`^PUT /api/leagues/${esc(id)}/waivers/claims\\b`), "Claim");
-    const seat = await seatOf(pool, id, "zt_nd_alex");
-    const rows = (await one(pool, "SELECT count(*)::int AS n FROM waiver_claims WHERE league_id = $1 AND player_id = $2", [id, seat])).n;
-    ok(rows === 1, `waiver: one claim row of alex's in Couch Cup (${rows})`);
   },
 
   async lineup(c) {

@@ -62,7 +62,7 @@
 //   BASE=http://localhost:3027 node scripts/dev-test/game-types-world.js notices
 //   BASE=http://localhost:3027 node scripts/dev-test/game-types-world.js moves [--call=Linnea]
 //
-// `moves` (lane 3 part 2): alex's sooner moves done through the app (a claim in each waiver week alex owes a replacement in), then
+// `moves` (lane 3 part 2): alex's sooner moves done through the app (somebody new for whoever of alex's is out), then
 // alex's "Who wins?" in Couch Cup through the answers route when it's open (the final state: Lewis, Linnea, Maggie, Mike, Ori or
 // Sharonda), so the glance views show the call as the move (no --call) or as a mark (--call). The end and archived states carry the
 // call already: alex said Linnea, riley Sharonda (who won).
@@ -74,14 +74,11 @@
 // goes with its game (W17r). Not for the archived state. game-types-shots.js --groups does it a group at a time.
 //
 // `settle` (lane 7 part 3): every move Home lists for that person made through the app's routes (a pool's pick, a lineup as last
-// episode's, a claim where a replacement is owed, each open question answered with its first choice), so Home shows the set plate
+// episode's, somebody new for whoever's out, each open question answered with its first choice), so Home shows the set plate
 // with nothing due. What a route refuses is said and left due.
 //
-//   BASE=http://localhost:3027 node scripts/dev-test/game-types-world.js waivers      (after settle: alex's claims are in)
 //   BASE=http://localhost:3027 node scripts/dev-test/game-types-world.js draft --picks=3      (the draft state; `all` finishes it)
-// `waivers` (lane 7 part 14): the bell's waiver lines by the app's own writers: the reminder six hours before (waiver-pushes.js, for whoever
-// owes a replacement and has no claim in), then each open week run by alex through the app ("You got Ori"). `draft`: the next picks of Couch
-// Cup's draft through the app, each by whoever is up (the best free by the cast's order), so the next one hears it's their turn; `all` ends
+// `draft` (lane 7 part 14): the next picks of Couch Cup's draft through the app, each by whoever is up (the best free by the cast's order), so the next one hears it's their turn; `all` ends
 // it and locks everyone's blind picks in Lineup League too, so both say they're drafted.
 //
 // `notices` (lane 2, l2-shape.md A6): the bell's real lines, written by the app's own writer. Each zt player who has seen the latest
@@ -112,41 +109,6 @@ async function setState(pool, id, edit) {
   const state = rows[0].state;
   edit(state);
   await pool.query("UPDATE leagues SET state = $2, updated_at = now() WHERE id = $1", [id, JSON.stringify(state)]);
-}
-
-/** Each game's waiver week on the season's clock, as every app write leaves it (db.ts stamps the air times, WaiverLogic.refresh): the
- *  fixture writes its states directly, so a week's stored claim time was its opening plus a day, where the app's says the day before
- *  the next episode (lane 2 part 3: the Games row and the waivers page disagreed). Only the stored week's times change. */
-async function stampWaiverClocks(pool, ids) {
-  const Air = require("../../src/lib/game/air-schedule.js");
-  for (const id of ids) {
-    const { rows } = await pool.query(
-      `SELECT l.state, to_char(ss.premiere_date, 'YYYY-MM-DD') AS premiere_date, to_char(ss.air_time, 'HH24:MI') AS air_time, ss.air_tz, sad.air_dates
-         FROM leagues l JOIN shows s ON s.slug = l.state->'settings'->>'showId'
-         JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.state->'settings'->>'wikiSeason'
-         LEFT JOIN season_air_dates sad ON sad.season_id = ss.id WHERE l.id = $1`,
-      [id]
-    );
-    if (!rows.length) continue;
-    const r = rows[0];
-    const state = S.migrateLeagueState(r.state);
-    if (!S.WaiverLogic.supported(state) || !S.WaiverLogic.current(state)) continue;
-    const season = { premiereDate: r.premiere_date, airTime: r.air_time, airTz: r.air_tz };
-    const stamped = structuredClone(state);
-    for (const ep of stamped.episodes) {
-      const at = Air.episodeAirTime(season, ep.number, r.air_dates || {});
-      if (at) ep.airsAt = at.toISOString();
-    }
-    S.WaiverLogic.refresh(stamped);
-    const was = S.WaiverLogic.current(state);
-    const now = S.WaiverLogic.current(stamped);
-    await setState(pool, id, (s) => {
-      const p = S.WaiverLogic.current(s);
-      if (!p || p.id !== was.id) return;
-      if (p.phase === "open") p.processAt = now.processAt;
-      p.closesAt = now.closesAt;
-    });
-  }
 }
 
 /** An auction settled by the engine before the season (W5 and W18): everyone in, nobody on a team, the spec set, then sealed sheets
@@ -820,7 +782,6 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
       });
   // Archived (step 10 part 2b): settings.archivedAt in the league's state (leagues.settings is generated from it).
   if (state === "archived") for (const id of Object.values(leagues)) await setState(pool, id, (s) => (s.settings.archivedAt = new Date().toISOString()));
-  await stampWaiverClocks(pool, Object.values(leagues));
   await rp.load(pool, made.couchId);
   // The season's rulebook (as the walker's route w makes it): Score it, the watch along's cast card and its game rows need one.
   await require("../../db/rulebooks.js").ensureSeasonRulebook(pool, made.seasonId);
@@ -1073,27 +1034,17 @@ async function notices(pool, world) {
   return rows;
 }
 
-/** alex's moves done through the app (lane 3 part 2, the season call on the glance views once a sooner move is done): a claim in every
- *  waiver week alex owes a replacement in (the free castaway with the most points for each, through PUT .../waivers/claims), then
+/** alex's moves done through the app (lane 3 part 2, the season call on the glance views once a sooner move is done): somebody new for
+ *  each of alex's who's out (the free castaway with the most points for each: game-ways.js replaceAll), then
  *  `call` (a first name) as alex's "Who wins?" in Couch Cup through the answers route, when its question is open. */
 async function moves(pool, world, { call = null } = {}) {
   const { api } = require("./browser");
   const a = await api({ user: "zt_nd_alex", pass: "zt-pass-12345" });
   const out = [];
   for (const [w, id] of Object.entries(world.leagues)) {
-    const { rows } = await pool.query("SELECT state FROM leagues WHERE id = $1", [id]);
-    const s = S.migrateLeagueState(rows[0].state);
-    const me = s.players.find((p) => p.name === "Alex")?.id;
-    const p = me && S.WaiverLogic.current(s);
-    if (!p || p.phase !== "open") continue;
-    const owed = S.WaiverLogic.replacementsOwed(s, me, p);
-    if (!owed.count) continue;
-    const pts = S.PriceLogic.points(s);
-    const free = S.MidSeasonLogic.availableFor(s, me, "replace").map((c) => (typeof c === "string" ? c : c.id)).sort((x, y) => (pts.get(y) ?? 0) - (pts.get(x) ?? 0));
-    const pairs = owed.lossIds.map((dropId, k) => ({ addId: free[k], dropId })).filter((x) => x.addId);
-    const r = await a.call("PUT", `/api/leagues/${id}/waivers/claims`, { pairs });
-    if (r.status !== 200) throw new Error(`alex's claim in ${w}: ${r.status} ${JSON.stringify(r.body).slice(0, 200)}`);
-    out.push(`${w}: claimed ${pairs.length}`);
+    const r = await Ways.replaceAll(a, id);
+    if (r.refused && !r.in && !r.waits) throw new Error(`alex's somebody new in ${w}: ${r.refused.status} ${JSON.stringify(r.refused.body).slice(0, 200)}`);
+    if (r.in || r.waits) out.push(`${w}: ${r.in} new${r.waits ? `, ${r.waits} waiting on somebody who goes first` : ""}`);
   }
   if (call && world.leagues.W3) {
     const q = await a.call("GET", `/api/seasons/${world.seasonId}/answers?league=${world.leagues.W3}`);
@@ -1150,25 +1101,6 @@ function eveBench(s) {
     return false;
   };
   if (last && !found()) throw new Error("W1 --eve: no lineups put alex 2nd by less than the bench had");
-}
-
-/** `waivers`: see the header. */
-async function waivers(pool, world) {
-  const { api } = require("./browser");
-  const WP = require("../../src/lib/server/waiver-pushes.js");
-  const a = await api({ user: "zt_nd_alex", pass: "zt-pass-12345" });
-  const out = [];
-  for (const [w, id] of Object.entries(world.leagues)) {
-    const { rows } = await pool.query("SELECT name, state FROM leagues WHERE id = $1", [id]);
-    const state = S.migrateLeagueState(rows[0].state);
-    const p = S.WaiverLogic.enabled(state) ? S.WaiverLogic.current(state) : null;
-    if (!p || p.phase !== "open" || !p.processAt) continue;
-    const sent = await WP.remindWaivers(pool, { id, name: rows[0].name, state }, Date.parse(p.processAt) - 3 * 3600_000);
-    const r = await Ways.runWaivers(a, id);
-    out.push(`${w} ${rows[0].name}: ${sent} reminded, run ${r.status}${r.status === 200 ? "" : ` ${JSON.stringify(r.body).slice(0, 120)}`}`);
-  }
-  await new Promise((ok) => setTimeout(ok, 3000));
-  return out;
 }
 
 /** `draft`: see the header. */
@@ -1249,18 +1181,8 @@ async function settle(pool, world, { who = "alex" } = {}) {
       const most = r.status === 400 && /At most (\d+)/.exec(JSON.stringify(r.body));
       if (most) r = await me.call("PUT", `${base}/lineups/${encodeURIComponent(pid)}`, { castawayIds: want.slice(0, Number(most[1])) });
     } else if (m.kind === "pickup" && pid) {
-      const p = S.WaiverLogic.current(s);
-      const owed = p && p.phase === "open" ? S.WaiverLogic.replacementsOwed(s, pid, p) : { count: 0 };
-      if (owed.count) {
-        const pts = S.PriceLogic.points(s);
-        const free = S.MidSeasonLogic.availableFor(s, pid, "replace").map((c) => (typeof c === "string" ? c : c.id)).sort((x, y) => (pts.get(y) ?? 0) - (pts.get(x) ?? 0));
-        // A market's price may refuse the best one: down the list until one is taken.
-        for (let k = 0; k + owed.lossIds.length <= free.length; k++) {
-          const pairs = owed.lossIds.map((dropId, j) => ({ addId: free[k + j], dropId })).filter((x) => x.addId);
-          r = await me.call("PUT", `/api/leagues/${m.leagueId}/waivers/claims`, { pairs });
-          if (r.status === 200) break;
-        }
-      }
+      const done = await Ways.replaceAll(me, m.leagueId);
+      r = done.in || done.waits ? { status: 200 } : (done.refused ?? r);
     } else if (m.kind === "calls") {
       const url = `/api/seasons/${world.seasonId}/calls/${m.episode}?couch=${world.couchId}`;
       const q = await me.call("GET", url);
@@ -1323,7 +1245,7 @@ async function twistOpen(pool, w) {
   return s.players.find((p) => p.id === who.playerId)?.name ?? who.why;
 }
 
-module.exports = { up, down, notices, moves, settle, waivers, draftOn, only, twistOpen, STATES, WITNESS };
+module.exports = { up, down, notices, moves, settle, draftOn, only, twistOpen, STATES, WITNESS };
 
 /** `--real` (the main session, 2026-12-21 12:55 PM: real faces get the real season): Survivor 51 as it happened, from the Tonight
  *  round's local snapshot (tonight-round-world.js snapshot; never committed): its cast, who went home when, the finalists and the
@@ -1364,9 +1286,9 @@ if (require.main === module) {
     } else if (cmd === "settle") {
       const world = JSON.parse(fs.readFileSync(arg("out", path.join(".ui-atlas", "game-types", "world.json")), "utf8"));
       for (const line of await settle(pool, world, { who: arg("who", "alex") })) console.log(`[game-types] ${line}`);
-    } else if (cmd === "waivers" || cmd === "draft") {
+    } else if (cmd === "draft") {
       const world = JSON.parse(fs.readFileSync(arg("out", path.join(".ui-atlas", "game-types", "world.json")), "utf8"));
-      for (const line of cmd === "waivers" ? await waivers(pool, world) : await draftOn(pool, world, arg("picks", "3"))) console.log(`[game-types] ${line}`);
+      for (const line of await draftOn(pool, world, arg("picks", "3"))) console.log(`[game-types] ${line}`);
     } else if (cmd === "only") {
       const world = JSON.parse(fs.readFileSync(arg("out", path.join(".ui-atlas", "game-types", "world.json")), "utf8"));
       const list = arg("w", "all");

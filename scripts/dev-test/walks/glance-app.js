@@ -56,7 +56,7 @@ module.exports = (ctx) => {
         { you: "Phone Back", expect: "Standings, as they were", do: back, check: async (p) => (await sheets(p)) === 0 && (await tabOn(p, "standings")) },
         {
           you: "Tap Rules",
-          expect: "How it scores (every moment and its points, grouped), waivers, how it plays",
+          expect: "How it scores (every moment and its points, grouped), how it plays",
           do: (p) => p.locator("[data-game-rules]").click(),
           wait: 3500,
           check: async (p) => /How it scores/.test(await sheetSays(p)) && /Immunity/i.test(await sheetSays(p)) && /How this game plays/.test(await sheetSays(p)),
@@ -72,7 +72,7 @@ module.exports = (ctx) => {
             await p.locator("[data-edit-lineup]").click();
           },
           wait: 900,
-          check: async (p) => /Your lineup for Ep 9/i.test(await sheetSays(p)) && /only 2 of your 5 can start/i.test(await sheetSays(p)) && /Waivers/.test(await sheetSays(p)) && /Best lately/.test(await sheetSays(p)) && (await p.locator('[role="dialog"] [data-spark]').count()) >= 2,
+          check: async (p) => /Your lineup for Ep 9/i.test(await sheetSays(p)) && /only 2 of your 5 can start/i.test(await sheetSays(p)) && /Best lately/.test(await sheetSays(p)) && (await p.locator('[role="dialog"] [data-spark]').count()) >= 2,
         },
         { you: "Phone Back", expect: "My team again, nothing changed", do: back, wait: 900, check: async (p) => (await sheets(p)) === 0 && (await tabOn(p, "mine")) },
       ],
@@ -291,7 +291,7 @@ module.exports = (ctx) => {
           wait: 1200,
           check: async (p) => {
             const t = await sheetSays(p);
-            return /only \d of your 5 can start/i.test(t) && /Waivers/.test(t);
+            return /only \d of your 5 can start/i.test(t);
           },
         },
         { you: "Phone Back", expect: "The Games tab, every card still there (the rest folded, as the list holds its height)", do: back, wait: 900, check: async (p) => (await sheets(p)) === 0 && (await p.locator("[data-game-card]").count()) >= 4 },

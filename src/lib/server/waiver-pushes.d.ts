@@ -52,13 +52,6 @@ export function justSettled(before: { ids: Set<string>; stayed: string }, state:
 export function settledMessage(state: LeagueState, x: Settled): { title: string; beat: string | null };
 /** Tells each person once. Never throws; resolves to how many were sent. `except`: whoever's own tap settled it. */
 export function sendSettled(db: Db, leagueId: string, state: LeagueState, settled: Settled[], opts?: { except?: string | null; dry?: boolean; log?: (line: string) => void }): Promise<number>;
-/** The reminders six hours before a week processes, once each. Resolves to how many were sent. */
-export function remindWaivers(
-  db: Db,
-  league: { id: string; name: string; state: LeagueState },
-  now: number,
-  opts?: { dry?: boolean; log?: (line: string) => void }
-): Promise<number>;
 /** The running week as a window before the commissioner's change, or null when none is open. */
 export interface WindowSnapshot {
   id: string;
@@ -89,4 +82,3 @@ export function sendWindow(
 ): Promise<number>;
 /** " Waivers process Tue 8:00 PM EDT." when episode n's results opened this week, else "": in `tz` (the reader's) when given. */
 export function resultsLine(db: Db, state: LeagueState, n: number, tz?: string | null): Promise<string>;
-export const REMIND_BEFORE: number;

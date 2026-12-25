@@ -4237,7 +4237,7 @@ function waiverProblems(w, s) {
   if (!(isObj(win) && WINDOW_SCHEDULES.includes(win.schedule) && isInt(win.every, 2) && isInt(win.swaps, 0))) out.push(['.windows', 'Windows are { schedule: everyEpisode | every | manual, every: 2 or more, swaps: 0 or more }']);
   else if (roster !== null && win.swaps > roster) out.push(['.windows.swaps', `A window swaps at most the team: ${roster}`]);
   // A10 part 3c: a stock market's trades are its windows' swaps.
-  else if (marketOf(s) && win.swaps === 0) out.push(['.windows.swaps', 'A stock market trades in its waiver windows: each needs at least one trade (a swap)']);
+  else if (marketOf(s) && win.swaps === 0) out.push(['.windows.swaps', 'A stock market needs at least one trade each time (a swap)']);
   if (!WAIVER_ORDERS.includes(w.order)) out.push(['.order', `The order is ${WAIVER_ORDERS.join(', ')}`]);
   if (!WAIVER_HOURS.includes(w.hours)) out.push(['.hours', `They run ${WAIVER_HOURS.join(', ')} hours before`]);
   if (typeof w.freeAgency !== 'boolean') out.push(['.freeAgency', 'freeAgency is true or false']);

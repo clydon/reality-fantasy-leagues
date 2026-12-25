@@ -81,7 +81,7 @@ export const MODULES: Record<ModuleId, ModuleDef> = {
   "pool-pick": { group: "yours", sizes: at("glance.ts nowOf", "board.tsx Faces", null, "league-page.tsx My pick") },
   "draft-board": { group: "yours", sizes: at(null, null, null, "league-moments.tsx DraftBoard (while it's on)") },
   budget: { group: "yours", sizes: at(null, null, null, "league-moments.tsx the board's prices") },
-  claims: { group: "yours", sizes: at(null, null, null, "waivers.tsx") },
+  claims: { group: "yours", sizes: at("your-move.ts movesOf", "dock.tsx ReplaceRow", "replace/pick-someone.tsx", "replace/on-team.tsx, replace/came-in.tsx; a sport's, waivers.tsx") },
   "point-why": { group: "yours", sizes: at(null, null, "game-sheets.tsx the person sheet", "league-page.tsx Castaways") },
   // The user's ask of 2026-12-19 ~11:30 PM: each player's points split into scored-for, neutral and against (lane 2 builds it).
   "player-scoring": { group: "yours", sizes: at("league-page.tsx LineupEntry SplitLine", "people-look.tsx ScoreSpark", "face/card.tsx Nights", "face/card.tsx Nights") },

@@ -90,6 +90,30 @@ async function week(me, game) {
   const mine = (r.body.games ?? []).find((g) => g.leagueId === w.id) ?? null;
   return { status: 200, body: { week: mine, hidden: mine?.revealFirst != null, pairs: (mine?.spots ?? []).flatMap((s) => s.addIds.map((addId) => ({ addId, dropId: s.dropId }))) } };
 }
+/** Somebody new for each of `me`'s who's out (a show's game: StateLogic.AsYouGoLogic), the best one free first, as a tap on a face does it. How many are in, how
+ *  many wait for somebody who goes first, and the last refusal. */
+async function replaceAll(me, game) {
+  const w = await whereIs(game);
+  const r = await me.call("GET", `/api/seasons/${w.season}/waivers${of(w)}`);
+  const turn = (r.body.games ?? []).find((g) => g.leagueId === w.id)?.turn;
+  const done = { in: 0, waits: 0, refused: null };
+  if (!turn?.open) return done;
+  const picked = new Set();
+  for (const p of turn.places.filter((x) => !x.now && !x.asked && !x.swap)) {
+    for (const f of turn.free) {
+      if (picked.has(f.id)) continue;
+      const x = await me.call("POST", `/api/leagues/${w.id}/replace`, { drop: p.out.id, add: f.id });
+      if (x.status !== 200) {
+        done.refused = x;
+        continue;
+      }
+      picked.add(f.id);
+      done[p.first.length ? "waits" : "in"]++;
+      break;
+    }
+  }
+  return done;
+}
 /** A seat's claim for the latest week, as it's kept. */
 const claimOf = async (game, playerId) => (await read("SELECT pairs FROM waiver_claims WHERE league_id = $1 AND player_id = $2 ORDER BY updated_at DESC LIMIT 1", [idOf(game), playerId]))[0]?.pairs ?? [];
 
@@ -127,4 +151,4 @@ async function say(me, game, text) {
   return me.call("POST", `/api/seasons/${w.season}/chat${of(w)}`, { text });
 }
 
-module.exports = { whereIs, stateOf, readyState, look, startDraft, pick, lock, unlock, runWaivers, undoWaivers, openWindow, week, claimOf, join, leave, reveal, say };
+module.exports = { whereIs, stateOf, readyState, look, startDraft, pick, lock, unlock, runWaivers, undoWaivers, openWindow, week, replaceAll, claimOf, join, leave, reveal, say };

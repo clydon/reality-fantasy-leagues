@@ -22,11 +22,6 @@
 //             and 9 in with Conor up; Weekly Start/Bench, a blind draft, three friends locked in and Conor not. Played with the
 //             engine's own draft (DraftLogic) and read with production's draftView (draft-view.ts) for each moment: `draft` in the
 //             world. Not --live (the real app's draft is draft-fixture.js up --live=6).
-//   waivers   Draft Day added: a Weekly Lineup drafted exclusive in a snake by three of the couch, waivers every episode (rolling order,
-//             free agency, a forgotten claim filled), after Ep 5 (--episodes=5: an exclusive draft at a couch's size runs out of free
-//             agents by about Ep 8, WaiverWeek.nobodyFree). The last episode takes one of Conor's starters. Three moments, read with production's
-//             waiverWeek (waiver-view.ts): owed (nothing claimed), claim (Conor's claim in, two choices; Riley's too), run (the week
-//             processed): `waivers` in the world. --live writes the world at --at=owed|claim|run (default claim).
 //   finale    the season's last episode next (--episodes played, one more to come): the lineup game with the wizard's season-long
 //             questions (who wins, the final three) and the finale counting ×2, Conor's winner pick sent home in Ep 6; head to head
 //             and a pool beside it, as over has them.
@@ -60,19 +55,17 @@ const G = require("../../src/lib/game/game-spec");
 // Production's own reads for the lifecycle's moments (TypeScript, through jiti as the dev-test scripts load it).
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src") } });
 const lazy = (file) => new Proxy({}, { get: (_, k) => jiti(file)[k] });
-const WV = lazy("../../src/lib/game/waiver-view.ts");
 const DV = lazy("../../src/lib/game/draft-view.ts");
 
 const args = process.argv.slice(2);
 const opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
 const OUT = opt("out", null);
 const STATE = opt("state", null);
-const STATES = ["draft", "waivers", "finale", "over", "stages", "bots", "oneep", "dials", "more"];
+const STATES = ["draft", "finale", "over", "stages", "bots", "oneep", "dials", "more"];
 if (STATE && !STATES.includes(STATE)) throw Error(`--state is ${STATES.join(", ")} (not ${STATE})`);
-const EPISODES = Number(opt("episodes", { draft: 0, waivers: 5, finale: 11, over: 12 }[STATE] ?? 8));
+const EPISODES = Number(opt("episodes", { draft: 0, finale: 11, over: 12 }[STATE] ?? 8));
 // The season's length: three more than played mid-season (as before); the finale's next, or played.
 const SEASON = STATE === "finale" ? EPISODES + 1 : STATE === "over" ? EPISODES : EPISODES + 3;
-const AT = opt("at", "claim");
 const SEED = Number(opt("seed", 23));
 const PEOPLE = opt("people", STATE === "bots" ? "Conor,Riley,Jordan,Alex,Ada,Max" : "Conor,Riley,Jordan,Sam,Alex,Morgan").split(",").map((n) => ({ id: n.toLowerCase(), name: n }));
 const BEHIND = Object.fromEntries(opt("behind", "sam:2,morgan:1").split(",").filter(Boolean).map((x) => x.split(":")).map(([k, v]) => [k, Number(v)]));
@@ -131,17 +124,14 @@ const KINDS = {
   ] } },
   ballot: { name: "Who Goes Home", spec: { get: { by: "none" }, score: { by: "answers" }, rank: { by: "total" }, ask: [{ id: "out", ask: "Who goes home?", answer: "person", points: 2, asked: "each", settle: { by: "results", take: "out" } }] } },
 };
-// The coverage round's games (--state): a snake (draft-fixture's Couch Cup: each castaway on one team), an exclusive draft with waivers
-// (the campaign generator's pilot, four seats so free agents are left), and the lineup game with the wizard's season-long questions
+// The coverage round's games (--state): a snake (draft-fixture's Couch Cup: each castaway on one team), and the lineup game with the wizard's season-long questions
 // (generator.cjs SEASON_LONG) and the finale counting ×2.
 const SEASON_LONG = [
   { id: "winner", ask: "Who wins?", answer: "person", points: 3, settle: { by: "results", take: "winner" }, asked: "once", closes: "finale", pick: 1, from: "cast" },
   { id: "top3", ask: "Who makes the final three?", answer: "person", points: 1, settle: { by: "results", take: "top", place: 3 }, asked: "once", closes: "finale", pick: 3, from: "cast" },
 ];
-const WAIVERS = { feel: "balanced", replace: "always", short: null, windows: { schedule: "everyEpisode", every: 3, swaps: 1 }, order: "rolling", hours: 24, freeAgency: true, autoFill: true };
 Object.assign(KINDS, {
   snake: { name: "Couch Cup", spec: { preset: "outlast", get: { by: "draft", each: 3, own: "exclusive", order: "snake" }, count: { all: true }, score: { by: "place" }, rank: { by: "total" } } },
-  exclusive: { name: "Draft Day", seats: ["conor", "riley", "jordan"], spec: { get: { by: "draft", each: 3, own: "exclusive", order: "snake" }, count: { start: 2 }, score: { by: "moments" }, rank: { by: "total" }, extras: { waivers: WAIVERS } } },
   finale: { name: "Weekly Start/Bench", spec: { ...lineup, ask: SEASON_LONG, score: { ...lineup.score, times: [{ times: 2, finale: true }] } } },
 });
 // Round 2 (game-page-lifecycle.md's sequel, docs/design-round/game-page-dials.md): a game in stages split at the merge (live only, as the
@@ -173,8 +163,8 @@ Object.assign(KINDS, {
   beat2: { name: "Beat the Bot", spec: { get: { by: "none" }, score: { by: "answers" }, rank: { by: "total" }, ask: [{ id: "out", ask: "Who goes home?", answer: "person", points: 2, asked: "each", settle: { by: "results", take: "out" }, beat: { by: "bot", none: "plays" } }] } },
 });
 const BOTS = STATE === "bots" ? ["ada", "max"] : [];
-const STATE_GAMES = { draft: "snake,lineup", waivers: "exclusive", finale: "finale,matchup,pool", over: "finale,matchup,pool", stages: "stages", bots: "lineup,beat", oneep: "epDone,epNext", dials: "captain,stakes", more: "tricks,parlay,legs,captain2,beat2" };
-const ROUND_KINDS = ["season", "snake", "exclusive", "finale", "stages", "beat", "epDone", "epNext", "captain", "stakes", "tricks", "parlay", "legs", "captain2", "beat2"];
+const STATE_GAMES = { draft: "snake,lineup", finale: "finale,matchup,pool", over: "finale,matchup,pool", stages: "stages", bots: "lineup,beat", oneep: "epDone,epNext", dials: "captain,stakes", more: "tricks,parlay,legs,captain2,beat2" };
+const ROUND_KINDS = ["season", "snake", "finale", "stages", "beat", "epDone", "epNext", "captain", "stakes", "tricks", "parlay", "legs", "captain2", "beat2"];
 const IDS = opt("games", STATE_GAMES[STATE] ?? Object.keys(KINDS).filter((k) => !ROUND_KINDS.includes(k)).join(",")).split(",");
 if (STATE === "draft" && LIVE) throw Error("--state=draft isn't --live: the real app's draft is draft-fixture.js up --live=6");
 
@@ -220,16 +210,10 @@ function movesFor(s, game, p, only = null) {
 let n2 = 0;
 const rand2 = () => parseInt(J.digest([SEED, "state", n2++]).slice(0, 8), 16) / 0xffffffff;
 const ref = (g, pid) => ({ leagueId: g.id, name: g.name, gameName: g.name, gameType: G.typeOf(g.spec), yourRole: pid === (g.seats || PEOPLE.map((p) => p.id))[0] ? "commissioner" : "member", ownPace: true, solo: null });
-let liveSnap = null; // the moment --live writes (waivers: --at)
 
-/** Who goes home, where a state needs it: waivers' last episode takes one of Conor's starters in Draft Day (so he's owed one); the
+/** Who goes home, where a state needs it: the
  *  finale's world sends his winner pick home in Ep 6 (so the finale asks him again). */
 function stateBoot(s, ep, boot, still) {
-  if (STATE === "waivers" && ep === EPISODES) {
-    const L = s.project("exclusive", VIEWER).game.lineup;
-    const owned = s.snapshot().games.exclusive.state.castaways.filter((c) => c.ownerIds.includes(VIEWER) && still.includes(c.id)).map((c) => c.id);
-    return [...(L?.starters || []), ...owned].find((id) => still.includes(id)) ?? boot;
-  }
   if (STATE === "more" && ep === EPISODES) {
     const snap = s.snapshot(), mine = (snap.stores.answers?.beat2 || []).find((r) => r.playerId === VIEWER && r.episode === ep)?.answer;
     const bot = (snap.stores.bot?.beat2 || []).find((r) => r.episode === ep)?.answer;
@@ -240,55 +224,6 @@ function stateBoot(s, ep, boot, still) {
     if (mine && still.includes(mine)) return mine;
   }
   return boot;
-}
-/** Waivers' weeks before the last: whoever's owed a replacement claims one from the free agents (Jordan forgets now and then, and
- *  the run fills it with the most points left). */
-function claimAll(s, apply, ep) {
-  const st = s.snapshot().games.exclusive.state, period = St.WaiverLogic.current(st);
-  if (!period || period.phase !== "open" || period.episode !== ep) return;
-  for (const pid of KINDS.exclusive.seats) {
-    if (pid === "jordan" && rand2() < 0.5) continue;
-    const owed = St.WaiverLogic.replacementsOwed(st, pid, period).lossIds;
-    const free = St.MidSeasonLogic.availableFor(st, pid, "replace").map((c) => c.id);
-    if (!owed.length || !free.length) continue;
-    const order = free.slice().sort(() => rand2() - 0.5);
-    apply({ type: "claim", gameId: "exclusive", personId: pid, pairs: owed.map((d, i) => ({ addId: order[i % order.length], dropId: d })) });
-  }
-}
-/** Production's waiver week for one person (waiver-view.ts waiverWeek), with their own claim from the runtime's store. */
-function weekOf(s, pid) {
-  const snap = s.snapshot(), g = { id: "exclusive", ...KINDS.exclusive }, full = snap.games.exclusive.state, period = St.WaiverLogic.current(full);
-  const seen = snap.contexts.show.marks.find((m) => m.personId === pid)?.through ?? 0;
-  const pairs = period ? snap.stores.waivers?.exclusive?.weeks?.[period.id]?.[pid]?.claim?.pairs ?? null : null;
-  return WV.waiverWeek(ref(g, pid), full, pid, seen, (id) => id, pairs, WV.factsOf(full));
-}
-/** Waivers after the last episode: owed (nothing claimed), claim (Riley's swap in, then Conor's two choices for his one spot), run
- *  (the week processed at its time). Each moment: the four seats' views and Conor's and Riley's weeks. */
-function waiverMoments(s, apply) {
-  const out = {};
-  const at = (name) => {
-    out[name] = { views: Object.fromEntries(KINDS.exclusive.seats.map((pid) => [pid, s.project("exclusive", pid)])), weeks: { conor: weekOf(s, "conor"), riley: weekOf(s, "riley") } };
-    if (name === AT) liveSnap = s.snapshot();
-  };
-  at("owed");
-  const st = () => s.snapshot().games.exclusive.state;
-  const period = St.WaiverLogic.current(st());
-  if (!period) throw Error(`no waiver week open after Ep ${EPISODES}`);
-  const freeFor = (pid) => St.MidSeasonLogic.availableFor(st(), pid, "replace").map((c) => c.id);
-  const pts = (id) => (s.project("exclusive", VIEWER).game.cast.find((c) => c.id === id)?.points ?? 0);
-  const best = (ids) => ids.slice().sort((a, b) => pts(b) - pts(a));
-  const rileys = st().castaways.filter((c) => c.ownerIds.includes("riley") && c.status === "active").map((c) => c.id);
-  const rileyFree = best(freeFor("riley"));
-  if (rileys.length && period.swaps > 0 && rileyFree.length > 1) apply({ type: "claim", gameId: "exclusive", personId: "riley", pairs: [{ addId: rileyFree.at(-1), dropId: best(rileys).at(-1) }] });
-  const lost = St.WaiverLogic.replacementsOwed(st(), VIEWER, period).lossIds[0];
-  if (!lost) throw Error("Conor isn't owed a replacement: the last boot missed his team");
-  const two = best(freeFor(VIEWER)).slice(0, 2);
-  apply({ type: "claim", gameId: "exclusive", personId: VIEWER, pairs: two.map((addId) => ({ addId, dropId: lost })) });
-  at("claim");
-  const due = St.WaiverLogic.current(st())?.processAt;
-  apply({ type: "clock", at: new Date(Date.parse(due) + 60000).toISOString() });
-  at("run");
-  return out;
 }
 /** Drafts before the premiere, played with the engine's own draft (DraftLogic) on each game's state with nobody owned yet, and read
  *  with production's draftView (draft-view.ts) as Conor sees it: the snake 7 picks in (Conor up in 2) and 9 in (Conor up), the blind
@@ -376,7 +311,6 @@ async function main() {
     // (over: whoever's behind stays where the finale's world left them; only those caught up watch the finale.)
     const seenTo = STATE === "over" ? EPISODES - 1 : EPISODES;
     for (const p of PEOPLE) if (ep > seenTo - (BEHIND[p.id] ?? 0) && !(STATE === "over" && ep === EPISODES && !BEHIND[p.id])) continue; else apply({ type: "reveal", contextId: "show", personId: p.id, episode: ep });
-    if (STATE === "waivers" && ep < EPISODES) claimAll(s, apply, ep);
     if ((STATE === "dials" && ep < EPISODES) || STATE === "more") twistChoose(s, apply);
   }
   // The viewer's next night, in a mix: a lineup and answers set, picks left due (the glance's due and set both show).
@@ -388,20 +322,20 @@ async function main() {
   // Everyone's answers to episodes the viewer has seen (the questions' own rows: what each person said, for the comparison views), and
   // who went home each episode. Nothing past the viewer's mark: a mock reads only what that person may see.
   // The lifecycle's moments (--state): each projected as it stands, the world left at the one --live writes.
-  const extra = STATE === "draft" ? { draft: draftMoments(s, games) } : STATE === "waivers" ? { waivers: waiverMoments(s, apply) } : {};
+  const extra = STATE === "draft" ? { draft: draftMoments(s, games) } : {};
   const snap = s.snapshot(), seen = snap.contexts.show.marks.find((m) => m.personId === VIEWER)?.through ?? 0;
   const answers = Object.fromEntries(Object.entries(snap.stores.answers || {}).map(([gid, rows]) => [gid, rows.filter((x) => x.episode >= 1 && x.episode <= seen).map((x) => ({ personId: x.personId ?? x.playerId ?? x.person, question: x.question, episode: x.episode, answer: x.answer }))]));
   const boots = Object.fromEntries(snap.contexts.show.facts.map((f) => [snap.contexts.show.events.find((e) => e.id === f.eventId)?.number, (f.data.events || []).map((e) => e.castawayId)]).filter(([n]) => n && n <= seen));
   const out = { episodes: EPISODES, season: SEASON, state: STATE, seed: SEED, people: PEOPLE, marks: snap.contexts.show.marks, tally, blocked, answers, boots, games: {}, live: null, ...extra };
-  // (A game with seats of its own projects for them; waivers' moment --at is its views.)
+  // (A game with seats of its own projects for them.)
   const projected = STATE === "stages" || STATE === "more" ? [...games, ...doc.games.filter((x) => x.stageOf)] : games;
   if (BOTS.length) out.bots = BOTS;
   // The bot's call on each window the viewer has seen (beat the bot: "The bot said Devin" on Answers).
   if (STATE === "bots" || STATE === "more") out.botCalls = Object.fromEntries(Object.entries(snap.stores.bot || {}).map(([gid, rows]) => [gid, rows.filter((r) => r.episode <= seen).map((r) => ({ q: r.question, ep: r.episode, answer: r.answer }))]));
-  for (const g of projected) out.games[g.id] = { name: g.name, spec: g.spec, views: g.id === "exclusive" && extra.waivers ? extra.waivers[AT].views : Object.fromEntries((STATE ? PEOPLE.map((x) => x.id) : [VIEWER, FRIEND, LATE]).filter((pid) => pid && (!g.seats?.length || g.seats.includes(pid))).map((pid) => [pid, s.project(g.id, pid)])) };
+  for (const g of projected) out.games[g.id] = { name: g.name, spec: g.spec, views: Object.fromEntries((STATE ? PEOPLE.map((x) => x.id) : [VIEWER, FRIEND, LATE]).filter((pid) => pid && (!g.seats?.length || g.seats.includes(pid))).map((pid) => [pid, s.project(g.id, pid)])) };
   if (LIVE) {
     // The explorer's own steps (runtime-session.cjs goLive): the rows, then the state at the server's now, then the couch's chat.
-    const snap = liveSnap || s.snapshot(), shift = Date.now() - Date.parse(snap.clock);
+    const snap = s.snapshot(), shift = Date.now() - Date.parse(snap.clock);
     const ids = await Live.up(snap, doc);
     await Live.sync(ids, snap, doc, shift);
     await Live.seedSocial(ids, snap, doc, shift);

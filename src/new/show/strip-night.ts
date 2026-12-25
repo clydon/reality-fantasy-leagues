@@ -96,7 +96,7 @@ export interface NightGroup {
   /** Its colour, for its dot (a fill: the raw colour). */
   colour: string;
   tab: MovesTab;
-  /** "replace": someone of yours who left, owed a replacement (a waiver claim, due by its own time): their face, then the gap. */
+  /** "replace": someone of yours who left, somebody new to pick: their face, then the gap. */
   /** "ask": something to answer (a sheet of questions, bets, a round of trivia, the week's calls, a twist to choose): `note` says it. */
   kind: "lineup" | "pick" | "replace" | "ask" | "none";
   /** "none" (Tonight's Start card, start-card.tsx: a game with nothing to set for the episode, an Outlast team, a bingo card): its

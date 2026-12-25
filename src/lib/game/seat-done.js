@@ -28,17 +28,11 @@ function seatDone(state, playerId, seen) {
   return StateLogic.MatchupLogic.isOut(at, playerId) ? "playoffs" : null;
 }
 
-/** What a seat is asked to replace in `period` (WaiverLogic.replacementsOwed): nothing once it can't score any more, and nothing when
- *  nobody free fits a market or a cap (lane 7 part 3: The Market's "Fill a spot" stayed due with $8 to spend and every free player at 17
- *  or more), which the claim route refuses by the same rule (BudgetLogic.moveProblem). `nobodyFree` says so to the page. */
-function askedToReplace(state, playerId, period, seen) {
-  if (seatDone(state, playerId, seen)) return NONE;
-  return fitting(state, playerId, StateLogic.WaiverLogic.replacementsOwed(state, playerId, period));
-}
-
-/** The same in a game that replaces as you go (StateLogic.AsYouGoLogic): what's empty on their team after `after`, on their own copy (`view`). In a market, as
- *  many as their money buys at the cheapest: places that emptied weeks ago with nothing to spend were asked for by name, all of them, once they'd a few
- *  dollars. The last to have gone, as `open` has them. */
+/** What a seat is asked to pick somebody new for (StateLogic.AsYouGoLogic): what's empty on their team after `after`, on their own copy (`view`). Nothing once it can't
+ *  score any more, and nothing when nobody free fits a market or a cap (lane 7 part 3: The Market's "Fill a spot" stayed due with $8 to spend and every free
+ *  player at 17 or more), which the pick's route refuses by the same rule (BudgetLogic.moveProblem); `nobodyFree` says so to the page. In a market, as many as
+ *  their money buys at the cheapest: places that emptied weeks ago with nothing to spend were asked for by name, all of them, once they'd a few dollars. The
+ *  last to have gone, as `open` has them. */
 function askedToPick(view, playerId, after) {
   if (seatDone(view, playerId)) return NONE;
   const owed = fitting(view, playerId, StateLogic.AsYouGoLogic.open(view, playerId, after));
@@ -66,4 +60,4 @@ function fitting(state, playerId, owed) {
   return fits ? owed : { ...NONE, nobodyFree: true };
 }
 
-module.exports = { seatDone, askedToReplace, askedToPick };
+module.exports = { seatDone, askedToPick };

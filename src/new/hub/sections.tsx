@@ -69,7 +69,7 @@ const MOVE_TAG: Record<string, string> = {
   pick: "Pick",
   calls: "Call it",
   questions: "Sheet",
-  pickup: "Waivers",
+  pickup: "Your team",
   twist: "Twist",
   draftTurn: "Draft",
   blindDraft: "Draft",
@@ -94,8 +94,7 @@ export function moveLine(m: Move, show?: HomeShow) {
   if (m.kind === "questions") return `your ${name} sheet ${when ? `locks ${when}` : "is due"}`;
   if (m.kind === "squares") return `your ${name} squares ${when ? `lock ${when}` : "are open"}`;
   if (m.kind === "twist") return `your ${name} twist ${when ? `closes ${when}` : "is yours to choose"}`;
-  if (m.asYouGo) return `${m.text.charAt(0).toLowerCase()}${m.text.slice(1)} on ${name}${m.watch ? " before you watch on" : when ? ` by ${when}` : ""}`;
-  if (m.kind === "pickup") return `${name} waivers ${when ? `close ${when}` : "are open"}`;
+  if (m.kind === "pickup") return `${m.text.charAt(0).toLowerCase()}${m.text.slice(1)} on ${name}${m.watch ? " before you watch on" : when ? ` by ${when}` : ""}`;
   return m.text.charAt(0).toLowerCase() + m.text.slice(1);
 }
 
@@ -194,7 +193,7 @@ function SportUpNext(p: UpNextIn) {
 
 /** By when a show's move is yours, on the move itself (the walk, 2026-12-23: Home named it and left the time to the show's name over it), in the
  *  strip's and the push's words: "by 8 PM tonight", "choose by Tue 8 PM", "before you start watching". */
-const byLine = (m: Move, at: number | null) => (m.late || m.watch || (at == null && (m.kind === "lineup" || m.kind === "pick")) ? "before you start watching" : at == null ? null : `${(m.kind === "pickup" && !m.asYouGo) || m.kind === "twist" ? "choose by" : "by"} ${lockTime(at)}`);
+const byLine = (m: Move, at: number | null) => (m.late || m.watch || (at == null && (m.kind === "lineup" || m.kind === "pick")) ? "before you start watching" : at == null ? null : `${m.kind === "twist" ? "choose by" : "by"} ${lockTime(at)}`);
 
 function UpNextOf({ home, show, couch, hub, sportRows }: UpNextIn & { sportRows: SportPlateRow[] }) {
   const up = show.upNext;
@@ -256,7 +255,7 @@ function UpNextOf({ home, show, couch, hub, sportRows }: UpNextIn & { sportRows:
   const moveEp = move?.episode ?? up?.number ?? null;
   const lockAt = move?.deadline ? Date.parse(move.deadline) : null;
   // The lock in words only when it isn't the airtime (the head says the airtime: R1, each fact once).
-  const lock = move && lockAt != null && lockAt !== t ? `${move.asYouGo ? "By" : move.kind === "pickup" ? "Due" : move.nextLock ? "Next game locks" : "Locks"} ${calmWhen(lockAt, now)}` : null;
+  const lock = move && lockAt != null && lockAt !== t ? `${move.kind === "pickup" ? "By" : move.nextLock ? "Next game locks" : "Locks"} ${calmWhen(lockAt, now)}` : null;
   // The couch's count left the plate (Home's round: it read two ways); who's set waits for the ticked faces (BACKLOG 573).
   type Plate = { tag: string; tone: "due" | "good" | "set" | "soon"; title: string; line: string | null; to: string; rows?: PlateRow[]; more?: number; tick?: boolean };
   let plate: Plate | null = null;

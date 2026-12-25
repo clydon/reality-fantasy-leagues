@@ -294,8 +294,11 @@ async function phone(user, pre) {
       await p.click('[data-turn="open"] [data-replace]');
       return p.waitForSelector("[data-pick-someone]", { timeout: 15000 }).then(() => true, () => false);
     },
-    tap: async (name) => {
-      await p.click(`[data-pick-someone] [data-free] [data-pick="${name}"]`);
+    // (The second of two quick taps isn't for a face, so a person's pause before each.)
+    tap: async (name, twice = false) => {
+      await p.waitForTimeout(600);
+      const face = p.locator(`[data-pick-someone] [data-free] [data-pick="${name}"]`).first();
+      await (twice ? face.dblclick() : face.click());
       await b.quiet().catch(() => {});
     },
   };
@@ -335,8 +338,8 @@ async function bothPages(m) {
   await sam.ask();
   check("Mo's face on Kilby", (await sam.p.locator('[data-free] li:has([data-pick="Kilby"]) [data-has-too]').count()) === 1 && (await sam.p.locator("[data-free] [data-has-too]").count()) === 1);
   await sam.shot("pick");
-  await sam.tap("Kilby");
-  check("picked: you both get them, in a line", (await sam.seen('[data-pick-someone="in"]')) && /Mo picked Kilby too\. You each get all Kilby’s points\./.test(await sam.text("[data-both]")), await sam.text(SHEET));
+  await sam.tap("Kilby", true);
+  check("picked, a double tap one pick: you both get them, in a line", (await sam.seen('[data-pick-someone="in"]')) && /Mo picked Kilby too\. You each get all Kilby’s points\./.test(await sam.text("[data-both]")), await sam.text(SHEET));
   await sam.p.waitForTimeout(1500);
   check("and his other game's waits till he's done here", /KILBY’S IN FOR BRADY/i.test(await sam.text(SHEET)) && (await sam.p.locator(SHEET).count()) === 1, await sam.text(SHEET));
   await sam.shot("in");
@@ -386,8 +389,12 @@ async function theMerge(pool, says) {
   t = await rose.turn(m.one);
   check("settled as they pick: Sharonda went first, so it's who she'd have instead", same(names(t.places.map((p) => p.now)), ["Maggie", "Ori"]) && t.places[1].beat?.who === "Sharonda", t.places);
 
-  // Forgotten: every place, not one; and nobody short.
+  // Forgotten: every place, not one; and nobody short. (First with nobody opening it, in a game with nothing but the refill to it: the hourly job looks at it.)
   ({ m, p: [sam, rose, mo] } = await at(["--merge", "--airs-in=-2"]));
+  await pool.query(`UPDATE leagues SET state = jsonb_set(state, '{settings,waiverWindows,swaps}', '0') WHERE id = $1`, [m.live.leagueId]);
+  const job = await require("../../db/waivers.js").runWaivers(pool, { leagueIds: [m.live.leagueId], log: () => {} });
+  const filled = (await pool.query("SELECT state FROM leagues WHERE id = $1", [m.live.leagueId])).rows[0].state.midSeason.log.filter((x) => x.via === "auto" && x.episode === 7);
+  check("nobody opens it: the hourly job fills it, as the next one starts", job.steps > 0 && filled.length >= 3, { steps: job.steps, filled: filled.length });
   t = await sam.turn(m.live);
   check("forgotten: the best ones free are in, every place", t.places.length === 3 && t.places.every((p) => p.now && p.how === "app") && new Set(t.places.map((p) => p.now.id)).size === 3, t.places);
   const on = [await rose.turn(m.one), await mo.turn(m.one), await sam.turn(m.one)].flatMap((x) => x.places.map((p) => p.now?.id));
@@ -429,12 +436,14 @@ async function turnPages(m) {
   await mo.go(G);
   await mo.p.click('[data-turn="open"] [data-replace]');
   check("before he picks, nothing's said of anybody going first", (await mo.seen("[data-pick-someone]")) && !/Rose/.test(await mo.text(SHEET)) && !(await mo.p.locator(`${SHEET} [data-goes-first]`).count()), await mo.text(SHEET));
+  await mo.p.waitForTimeout(600);
   await mo.p.click('[data-pick-someone] [data-pick="Kilby"]');
   check("picked, and not his yet: two faces, a word each, and hers on the corner", (await mo.seen('[data-pick-someone="waits"]')) && /YOU PICKED KILBY FOR ROB/i.test(await mo.text(SHEET)) && /Your pick/.test(await mo.text('[data-half="pick"]')) && /If not/.test(await mo.text('[data-half="if-not"]')) && (await mo.p.locator('[data-half="pick"] [data-goes-first="Rose"]').count()) === 1, await mo.text(SHEET));
   check("and by when he'll know", /You’ll know by \w+/.test(await mo.text("[data-knows]")), await mo.text("[data-knows]"));
   await mo.shot("waits");
   await mo.p.click('[data-half="if-not"]');
   check("a tap on the second makes the faces his choice for that one, and never the one he's picked", /IF NOT KILBY/i.test(await mo.text(SHEET)) && !(await mo.p.locator('[data-free] [data-pick="Kilby"]').count()));
+  await mo.p.waitForTimeout(600);
   await mo.p.click('[data-free] [data-pick="Linnea"]');
   check("one tap, and it's changed", /Linnea/.test(await mo.text('[data-half="if-not"]')) && /Kilby/.test(await mo.text('[data-half="pick"]')), await mo.text(SHEET));
   await mo.shot("if-not");
@@ -449,6 +458,7 @@ async function turnPages(m) {
   await rose.p.click('[data-turn="open"] [data-replace]');
   await rose.seen("[data-pick-someone]");
   check("Rose isn't told he's waiting", !/Mo\b/.test(await rose.text(SHEET)), await rose.text(SHEET));
+  await rose.p.waitForTimeout(600);
   await rose.p.click('[data-pick-someone] [data-pick="Kilby"]');
   check("hers there and then", (await rose.seen('[data-pick-someone="in"]')) && /KILBY’S IN FOR PATT/i.test(await rose.text(SHEET)), await rose.text(SHEET));
   await rose.p.click("[data-pick-done]");
@@ -499,6 +509,7 @@ async function pages(m) {
   await mo.shot("reveal");
   await mo.p.locator("[data-stage]").click({ position: { x: 200, y: 12 } });
   check("a tap beside the faces goes nowhere", await mo.p.evaluate(() => document.querySelector("[data-beat]")?.getAttribute("data-beat")).then((x) => x?.startsWith("pick-")));
+  await mo.p.waitForTimeout(600);
   await mo.p.click('[data-pick-beat] [data-pick="Lewis"]');
   check("one tap and they're in, on the slide", /LEWIS’S IN FOR BRADY/i.test(await mo.text("[data-pick-beat]")), await mo.text("[data-pick-beat]"));
   await mo.shot("reveal-in");
@@ -525,6 +536,7 @@ async function pages(m) {
   await sam.p.click("[data-compare]");
   check("Compare, one tap further", (await sam.seen("[data-compare-row]")) && (await sam.p.locator("[data-compare-row]").count()) > 6);
   await sam.shot("compare");
+  await sam.p.waitForTimeout(600);
   await sam.p.locator('[data-compare-pick="Kilby"]').click();
   await sam.seen('[data-pick-someone="in"]');
   await sam.shot("pick-in");
@@ -537,6 +549,7 @@ async function pages(m) {
   await sam.p.click('[data-pick-for="Rose"]');
   check("a friend's, by name", (await sam.seen("[data-pick-someone]")) && /PATT’S OUT\. PICK FOR ROSE/i.test(await sam.text("[role=dialog]:has([data-pick-someone])")));
   await sam.shot("for-rose");
+  await sam.p.waitForTimeout(600);
   await sam.p.locator("[data-pick-someone] [data-pick]").first().click();
   await sam.p.click("[data-pick-done]");
   await sam.p.locator('[data-came-in="Rose"] [data-came-in-open]').click();
@@ -571,8 +584,10 @@ async function swapPages(m) {
   await p.click("[data-swap-door]");
   check("it asks who goes first", (await seen("[data-who-goes]")) && /SWAP SOMEBODY FOR SOMEBODY FREE/i.test(await text("[role=dialog]:has([data-who-goes])")));
   await shot("swap-goes");
+  await p.waitForTimeout(600);
   await p.click('[data-who-goes] [data-pick="Carter"]');
   check("then who comes in", (await seen('[data-pick-someone="open"]')) && /SWAP CARTER/i.test(await text("[role=dialog]:has([data-pick-someone])")));
+  await p.waitForTimeout(600);
   await p.click('[data-pick-someone] [data-pick="Mike"]');
   check("one tap and it's done", (await seen('[data-pick-someone="in"]')) && /MIKE’S IN FOR CARTER/i.test(await text("[role=dialog]:has([data-pick-someone])")));
   await shot("swap-in");

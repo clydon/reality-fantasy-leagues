@@ -9,8 +9,6 @@
 //     that starts; 409 with none scheduled), your time zone kept from the home read and /api/me;
 //   - the couch chat: each reader's words as the chat would show them (folded: who, never what; Quiet on episode
 //     nights: nothing; Never: nothing), a show the couch only watches reaching who follows it, a show's chat switched off;
-//   - waivers: a run's push opens the Waivers page; Tonight's "Waivers ran" seen per account (and, in the browser, on a second
-//     phone);
 //   - results in stages: Early results are in once per person for three games, worded by the guard (riley, who sees results
 //     straight away, hears who went home; jordan and sam only that they're in), Final scores are in the same way, a show's
 //     moment off and one type of it off (the bell keeps them), the bell's rows read back through the guard;
@@ -268,46 +266,6 @@ async function person(pool, who, role = null) {
     check(!(await prefs("alex")).shows[showId], "on again: nothing left switched off for the show");
     await save("jordan", { notify: { chat: "quiet" } });
 
-    // ---------- waivers: a run, and Tonight's "Waivers ran" seen per account ----------
-    push.clear();
-    r = await as.alex.call("POST", `/api/seasons/${sid}/backstage/waivers${q}`, { leagueId: L.outlast, action: "run" });
-    check(r.status === 200, "alex runs Outlast's waivers from Backstage", JSON.stringify(r.body).slice(0, 200));
-    await expect((rs) => rs.some((x) => x.who === "alex"));
-    const wa = got("alex");
-    check(wa.length === 1 && /replace|Waivers/.test(wa[0].title) && wa[0].url === `/show/${sid}/waivers?page=waivers-run&wv=${L.outlast}`, "alex owes Carter's replacement: told, opening the run itself (step 8), then its page", JSON.stringify(wa));
-    let wv = (await as.alex.call("GET", `/api/seasons/${sid}/waivers${q}`)).body;
-    const cup = wv.games.find((g) => g.leagueId === L.outlast);
-    check(cup?.stage === "processed" && !!cup.run && Array.isArray(wv.seen) && wv.seen.length === 0, "the waivers read: Outlast's run, not watched yet", JSON.stringify({ stage: cup?.stage, seen: wv.seen }));
-    check((await as.alex.call("POST", `/api/seasons/${sid}/waivers`, { seen: { leagueId: L.outlast } })).status === 400, "seen needs the game and the week");
-    check((await as.casey.call("POST", `/api/seasons/${sid}/waivers`, { seen: { leagueId: L.outlast, periodId: cup.run.periodId } })).status === 404, "casey doesn't play it: 404");
-    if (!apiOnly) {
-      // Two phones of alex's: watching the run on one takes the plate off the other.
-      const phoneA = await open({ user: fixture.username("alex"), pass: PASSWORD, width, height: 844, motion: "off" });
-      const phoneB = await open({ user: fixture.username("alex"), pass: PASSWORD, width, height: 844, motion: "off" });
-      closers.push(phoneA.close, phoneB.close);
-      for (const ph of [phoneA, phoneB]) {
-        await ph.page.goto(`${BASE}/show/${sid}/tonight`, { waitUntil: "load" });
-        await ph.page.locator("[data-wv-plate]").waitFor({ timeout: 30000 });
-      }
-      check(true, "both phones: Tonight's Waivers ran plate");
-      await phoneA.page.locator("[data-wv-plate]").click();
-      await phoneA.page.getByRole("button", { name: "Skip" }).click();
-      await phoneA.page.locator("[data-wv-done]").click();
-      await phoneA.page.locator("[data-wv-plate]").waitFor({ state: "detached", timeout: 15000 }).catch(() => {});
-      check((await phoneA.page.locator("[data-wv-plate]").count()) === 0, "phone A watched the run: its plate goes at once");
-      await wait(800);
-      await phoneB.page.reload({ waitUntil: "load" });
-      await phoneB.page.locator("[data-tab=tonight], main").first().waitFor({ timeout: 30000 });
-      await wait(2500);
-      check((await phoneB.page.locator("[data-wv-plate]").count()) === 0, "phone B: gone there too (it was per device)");
-      await phoneA.close();
-      await phoneB.close();
-    } else {
-      await as.alex.call("POST", `/api/seasons/${sid}/waivers`, { seen: { leagueId: L.outlast, periodId: cup.run.periodId } });
-    }
-    wv = (await as.alex.call("GET", `/api/seasons/${sid}/waivers${q}`)).body;
-    check(wv.seen.includes(`${L.outlast}:${cup.run.periodId}`), "kept on his account (waiver_runs_seen)");
-
     // ---------- results, in stages ----------
     // Episode 6 aired two days ago (the season moved back five days), with nothing in. riley sees results straight away.
     await pool.query("UPDATE show_seasons SET premiere_date = premiere_date - 5 WHERE id = $1", [sid]);
@@ -324,8 +282,6 @@ async function person(pool, who, role = null) {
     const je = got("jordan");
     check(je.length === 1 && je[0].title === "Ep 6 results are ready" && /^ZT Survivor 51 · (\d+ games · )?reveal when you've watched\./.test(je[0].body) && !JSON.stringify(je).includes("Cristian"), "jordan (seen 5): only that they're in, no name anywhere", JSON.stringify(je));
     check(je[0]?.url === `/show/${sid}/tonight`, "and opens the show's Tonight");
-    const wl = /Waivers process (.+)\.$/.exec(je[0]?.body || "");
-    check(!wl || /P[DS]T$/.test(wl[1]), "a waiver line, if any, in jordan's own zone (Los Angeles)", je[0]?.body);
     check(got("sam").length === 0 && got("alex").length === 0, "sam turned Results off for the show; alex sent it: no push");
     const bellE = (who) => notes(who, `results:${sid}:6`);
     check((await bellE("sam")).length === 1 && (await bellE("jordan")).length === 1 && (await bellE("riley")).length === 1 && (await bellE("alex")).length === 0, "the bell keeps one for each of them (sam's too), none for alex");

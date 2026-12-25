@@ -55,8 +55,8 @@ export interface DeskSeat {
 }
 
 const ROLES: [SeatRole, string, string][] = [
-  ["commissioner", "Commissioner", "Results, waivers, rules and roles"],
-  ["admin", "Game admin", "Results and waivers; can pick for people"],
+  ["commissioner", "Commissioner", "Results, rules and roles"],
+  ["admin", "Game admin", "Results; can pick for people"],
   ["member", "Player", "Plays; sees nothing backstage"],
 ];
 export const ROLE_TITLE: Record<SeatRole, string> = { commissioner: "Commissioner", admin: "Game admin", member: "Player" };

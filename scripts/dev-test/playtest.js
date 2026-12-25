@@ -12,7 +12,7 @@
 //     through the draft room's own writes (draft.ts startDraft, pickInDraft, lockBlindFor: the forgetter's picks made for
 //     them by whoever runs it, "made for someone else"), computer players seated by Start a game and played by bots.ts;
 //   - each week's moves: the lineup and pick routes' own writes (validateLineup + setActiveRosterLineup, setPickEmPick)
-//     under withLeagueLock, and waiver claims (waivers.js saveClaim, then the commissioner's Process now);
+//     under withLeagueLock, and somebody new for whoever's out (replace.ts replaceSomebody, a tap on a face);
 //   - each episode's results: the bot's own run (db/bot-research.js runJob, quick then full, with bot-results.ts botSend:
 //     Autopilot), its answers from the tape (tapes.js answerer), so what reaches the games is the season sync's own.
 //
@@ -23,11 +23,10 @@
 //                                                 a .md beside it; then down, unless --keep (left for looks at 390:
 //                                                 playtest-looks.js). --through=N stops after episode N's results,
 //                                                 --before=N before them (N's games drafted and its moves made)
-//                                                 [--away=favourites] [--window=merge]: a variant (habits changed from
+//                                                 [--away=favourites]: a variant (habits changed from
 //                                                 the whole set's), playing only the replays it changes, into
 //                                                 replays\variants\<variant>\: someone away from the draft gets the room's
-//                                                 favourites, not the first on the list; whoever runs an Outlast game opens
-//                                                 one waiver window after the merge
+//                                                 favourites, not the first on the list
 //                                                 [--results=accepted]: whoever runs each game accepts what the bot's
 //                                                 results held after each episode, in Backstage (It's right on a quick
 //                                                 check that waited, every waiting result ticked); [--results=autopilot]:
@@ -53,7 +52,7 @@
 // Players are zt_pt_<role> accounts (password zt-pass-12345), one per seat label ("Tinkerer", "Forgetter 2"): the
 // tinkerer runs every game (Commissioner); a solo group is the tinkerer against three computer players (the practice
 // couch's shape). Habits, deterministic (a fixed hash of the role and the episode, so a replay plays the same twice):
-//   tinkerer    sets the best lineup or pick every week (the sharpest read), claims on waivers, drafts by the numbers
+//   tinkerer    sets the best lineup or pick every week (the sharpest read), picks and swaps who comes in, drafts by the numbers
 //   forgetter   misses the draft (whoever runs it picks for them: first on the list, or the room's favourites with
 //               --away=favourites) and most weeks (remembers 1 in 3)
 //   drive-by    first on the list for everything; sets a lineup once, and again only when a starter has gone home
@@ -84,7 +83,7 @@ const NA = "-";
 // Each setting and its values. game: Start a game's three for a competition; own: ownership (exclusive = a turn-based
 // draft, shared = the blind draft); size: the team (Outlast) or the lineup and bench (Weekly Lineup); span: the whole
 // season, from a third of the way in, one episode, from the merge, through half; late: someone joins a third of the way
-// in; waivers: on (Backstage › Waivers › Balanced, since Start a game leaves them off) or off; group: how many people (1 =
+// in; waivers: on (whoever goes home is replaced) or off; group: how many people (1 =
 // you and three computer players). A season plays only the games its rulebook fits (dimsFor).
 const DIMENSIONS = {
   game: ["outlast", "weeklyLineup", "survivalPool"],
@@ -113,7 +112,7 @@ const dimsFor = (rulebook) => ({ ...DIMENSIONS, game: gamesOf(rulebook) });
 function applies(c, dim) {
   const pool = c.game === "survivalPool";
   if (dim === "own" || dim === "size") return !pool;
-  // Shared Outlast has no waivers at all (no free agents: WaiverLogic.supported), so "on" can't be played there.
+  // Nobody's replaced in a shared Outlast (WaiverLogic.supported), so "on" can't be played there.
   if (dim === "waivers") return !pool && c.span !== "one" && !(c.game === "outlast" && c.own === "shared");
   if (dim === "late") return c.group > 1 && c.span !== "one";
   return true;
@@ -185,13 +184,13 @@ function replayName(show, season, c) {
 
 // The archetypes, by role only (docs/ARCHETYPES.md; the repo is public). `every`: the share of weeks they make a move.
 const ROLES = {
-  tinkerer: { name: "Tinkerer", level: "sharp", every: 1, draft: "rank", moves: "best", waivers: "claim" },
-  forgetter: { name: "Forgetter", level: "casual", every: 1 / 3, draft: "absent", moves: "best", waivers: "none" },
-  driveby: { name: "Drive-by", level: "casual", every: 1, draft: "list", moves: "once", waivers: "owed" },
-  fan: { name: "Fan", level: "casual", every: 1 / 2, draft: "taste", moves: "taste", waivers: "owed" },
-  reader: { name: "Reader", level: "solid", every: 0.9, draft: "rank", moves: "best", waivers: "claim" },
-  contrarian: { name: "Contrarian", level: "solid", every: 1, draft: "contrary", moves: "contrary", waivers: "owed" },
-  steady: { name: "Steady", level: "solid", every: 1, draft: "rank", moves: "best", waivers: "claim" },
+  tinkerer: { name: "Tinkerer", level: "sharp", every: 1, draft: "rank", moves: "best", picks: "swaps" },
+  forgetter: { name: "Forgetter", level: "casual", every: 1 / 3, draft: "absent", moves: "best", picks: "none" },
+  driveby: { name: "Drive-by", level: "casual", every: 1, draft: "list", moves: "once", picks: "owed" },
+  fan: { name: "Fan", level: "casual", every: 1 / 2, draft: "taste", moves: "taste", picks: "owed" },
+  reader: { name: "Reader", level: "solid", every: 0.9, draft: "rank", moves: "best", picks: "swaps" },
+  contrarian: { name: "Contrarian", level: "solid", every: 1, draft: "contrary", moves: "contrary", picks: "owed" },
+  steady: { name: "Steady", level: "solid", every: 1, draft: "rank", moves: "best", picks: "swaps" },
 };
 // A group's seats in order: the tinkerer runs it; bigger groups add more forgetters and drive-bys, as real ones do.
 const SEAT_ORDER = ["tinkerer", "forgetter", "driveby", "fan", "reader", "contrarian", "steady", "forgetter", "driveby", "fan", "reader", "contrarian", "steady", "forgetter", "driveby", "fan"];
@@ -275,24 +274,19 @@ function favourites(ids, { ratings, lists = [], listOrder = [] }) {
 
 // What a move costs in taps on a phone, counted from Tonight's card on the new design's screens: the moves sheet
 // (src/new/show/dock.tsx: open it, tap each one to start or bench, Save; Save with nothing changed just closes it), the
-// pool's grid (open, tap a face, Save), the waivers page (waivers.tsx: open it, then per spot Swap, tap who comes in, save),
-// and Open a waiver window (backstage/waivers.tsx, on the game's Manage this game since settings Round 3a: the gear, Replacing
-// people who leave, Open a waiver window, a preset,
-// Open window). Accepting held results (--results=accepted, backstage/results.tsx): Backstage and Show me (review), It's
+// pool's grid (open, tap a face, Save), and pick someone new (replace/pick-someone.tsx: open it, a tap on a face each, Done).
+// Accepting held results (--results=accepted, backstage/results.tsx): Backstage and Show me (review), It's
 // right and the sheet's Apply on a quick check that waits (confirm), a tick per waiting result, then Apply and the sheet's
 // Apply (confirm). Revealing the episode (the spoiler-safe reveal) comes before any of it and isn't counted.
-const TAPS = { open: 1, save: 1, looked: 2, pick: 3, claimSpot: 3, window: 5, review: 2, confirm: 2, tick: 1 };
+const TAPS = { open: 1, save: 1, looked: 2, pick: 3, review: 2, confirm: 2, tick: 1 };
 /** Taps to go from one lineup to another in the moves sheet: open, bench each leaving, start each coming in, Save. Pure. */
 function lineupTaps(current, want) {
   const starts = want.filter((id) => !current.includes(id)).length;
   const benches = current.filter((id) => !want.includes(id)).length;
   return starts + benches ? TAPS.open + starts + benches + TAPS.save : TAPS.looked;
 }
-/** Taps for a waiver claim: open the waivers page, then each spot (a castaway to drop) Swap, tap who comes in, save. Pure. */
-const claimTaps = (pairs) => {
-  const spots = new Set(pairs.map((p) => p.dropId)).size;
-  return spots ? TAPS.open + spots * TAPS.claimSpot : 0;
-};
+/** Taps for `n` new people: open the faces, one tap each, Done. Pure. */
+const pickTaps = (n) => (n ? TAPS.open + n + TAPS.save : 0);
 /** Taps for accepting held results in Backstage: { quick (a waiting quick check confirmed), full (the waiting results ticked) }. Pure. */
 const reviewTaps = ({ quick, full }) =>
   quick || full.length ? TAPS.review + (quick ? TAPS.confirm : 0) + (full.length ? full.length * TAPS.tick + TAPS.confirm : 0) : 0;
@@ -347,6 +341,7 @@ function appCode() {
     schedules: ts("schedule").seasonSchedules,
     backstage: { ...ts("backstage-games"), scope: ts("backstage").backstageScope, read: ts("backstage").backstageRead, apply: ts("backstage").applyChosen },
     draft: ts("draft"),
+    replace: ts("replace").replaceSomebody,
     botSend: ts("bot-results").botSend,
     breakdown: tsApp("lib/game/team-episode-breakdown").teamEpisodeBreakdown,
   };
@@ -483,8 +478,8 @@ const stateOf = async (leagueId) => (await one("SELECT state FROM leagues WHERE 
 
 /**
  * A config's settings as a person would make them: ownership through classic's League Settings (the new design has no
- * choice for it), the team or lineup through Backstage's Game settings (settingsWrite, with its own checks), and waivers
- * off through Backstage's Waivers Fine-tune (waiverWrite). "standard" is whatever Start a game gave. small and big are
+ * choice for it), the team or lineup through Backstage's Game settings (settingsWrite, with its own checks), and who's replaced
+ * through its Replacements (waiverWrite). "standard" is whatever Start a game gave. small and big are
  * what someone sensible picks: big on an exclusive game is cut to what the cast still in can fill, and says so.
  * Returns [{ how, set }] in order.
  */
@@ -508,9 +503,8 @@ function settingsFor(c, s) {
     out.push({ how: "settings", set: { teamSize: cut(want) }, ...(cut(want) < want ? { cut: `big cut to ${cut(want)}: ${stillIn} still in for ${teams} teams` } : {}) });
   }
   if (c.waivers === "off") out.push({ how: "waivers", set: { replaceRule: "never", waiverWindows: { schedule: "manual", every: 3, swaps: 0 } } });
-  // On: Start a game leaves them off (PLAYTEST-REPORT.md finding 7), so whoever runs it picks Balanced in Backstage › Waivers,
-  // last (the recommendation reads the team and lineup sizes) and before the draft, which fits it to the teams (refit).
-  if (c.waivers === "on") out.push({ how: "waivers", feel: "balanced" });
+  // On: a game that doesn't already replace whoever goes home does, with one swap every three episodes.
+  if (c.waivers === "on") out.push({ how: "waivers", set: { replaceRule: "always", waiverWindows: { schedule: "every", every: 3, swaps: 1 } } });
   return out;
 }
 
@@ -578,19 +572,18 @@ async function startOne(r, season) {
           for (const [k, v] of Object.entries(w.set)) S.updateSettings(st, k, v);
         });
       } else if (w.how === "settings") await backstage.settingsWrite(await scopeOf(r), r.leagueId, { set: w.set });
-      else await backstage.waiverWrite(await scopeOf(r), r.leagueId, w.feel ? { action: "feel", feel: w.feel } : { action: "set", set: w.set });
-      r.log.push(`${w.how === "classic" ? "League Settings" : w.how === "settings" ? "Game settings" : w.feel ? "Waivers" : "Waivers › Fine-tune"}: ${words}${w.cut ? ` (${w.cut})` : ""}`);
+      else await backstage.waiverWrite(await scopeOf(r), r.leagueId, { action: "set", set: w.set });
+      r.log.push(`${w.how === "classic" ? "League Settings" : w.how === "settings" ? "Game settings" : "Replacements"}: ${words}${w.cut ? ` (${w.cut})` : ""}`);
     } catch (e) {
-      if (/doesn't use waivers/.test(e.message) && !w.feel) r.log.push(`Waivers › Fine-tune: ${e.message} (nothing to turn off)`);
-      else r.problems.push(`Setting ${w.feel ? "waivers to " : ""}${words} was refused: ${e.message}`);
+      if (/Nobody’s replaced|doesn't use waivers/.test(e.message) && w.set.replaceRule === "never") r.log.push(`Replacements: ${e.message} (nothing to turn off)`);
+      else r.problems.push(`Setting ${words} was refused: ${e.message}`);
     }
   }
   await seatIds(r);
   if (S.getLeagueType(await stateOf(r.leagueId)).hasRoster) await draft(r);
-  // After the draft: waivers are fitted to the teams once it starts (WaiverLogic.refit). A replay asked to play with them on
-  // that ends up without them doesn't cover what it's named for: say so.
+  // A replay asked to replace whoever goes home that ends up not doing it doesn't cover what it's named for: say so.
   const after = await stateOf(r.leagueId);
-  if (r.config.waivers === "on" && !S.WaiverLogic.enabled(after)) r.problems.push("Waivers were asked on, but they're off after the draft (the recommendation for these teams has none)");
+  if (r.config.waivers === "on" && !S.AsYouGoLogic.on(after)) r.problems.push("Asked to replace whoever goes home, and the game doesn't after the draft");
   r.settings = pickSettings(after, S);
 }
 
@@ -880,57 +873,63 @@ async function moves(r, n) {
 const wipedOut = (r, s) => r.seats.filter((x) => pidOf(r, x) && s.castaways.some((c) => (c.ownerIds || []).includes(pidOf(r, x))) && !teamOf(s, pidOf(r, x)).length).map((x) => x.label);
 
 /**
- * A waiver week that's open: each seat's claim by habit (the forgetter none: autofill decides), then Process now. Also what
- * it asked of each seat (`asks`: the "Pick who comes in" card when a replacement's owed, the claim's taps) and the teams
- * with nobody left before and after it ran (`backIn`: who got someone back). The claims and what ran in words (`claims`,
- * `ran`) and as data beside them (`pairs`: each seat's claim, { addId, dropId }; `moved`: { seat, addId, dropId, via }).
+ * Somebody new after episode n, by habit, in the order they'd go: whoever of a seat's is out replaced by the best one free by its read (the forgetter's left to
+ * the game), and a swap where there is one and the seat's one to. Also what it asked of each seat (`asks`: the card when somebody's out, the taps) and the
+ * teams with nobody left before and after it (`backIn`: who got someone back). In words (`claims`, `ran`) and as data beside them (`pairs`: each seat's,
+ * { addId, dropId }; `moved`: { seat, addId, dropId, via }). What waits on somebody who goes first settles by the clock, as the next episode comes.
  */
-async function waivers(r, n) {
-  const { S, Bots, Waivers, withLeagueLock } = appCode();
+async function picks(r, n) {
+  const { S, Bots, replace } = appCode();
+  const A = S.AsYouGoLogic;
   const s = await stateOf(r.leagueId);
-  const W = S.WaiverLogic;
-  const period = W.current(s);
-  if (!period || period.phase !== "open") return null;
-  const out = { episode: period.episode, window: !!period.window, byHand: period.openedBy === "commissioner", claims: {}, pairs: {}, asks: {}, wiped: wipedOut(r, s) };
+  if (!A.on(s) || S.gameOver(s)) return null;
+  const out = { episode: n, claims: {}, pairs: {}, asks: {}, wiped: wipedOut(r, s) };
   for (const seat of r.seats) {
     const pid = pidOf(r, seat);
     if (!pid) continue;
-    // A seat knocked out of the game (A11 part 1) is out of the waivers.
+    // A seat knocked out of the game (A11 part 1) replaces nobody.
     if (S.KnockoutLogic.isOut(s, pid)) {
       out.claims[seat.label] = "out of the game";
       continue;
     }
-    const habit = ROLES[seat.role].waivers;
-    const owed = W.replacementsOwed(s, pid, period);
+    const st = await stateOf(r.leagueId);
+    const turn = A.window(st, pid, null, Date.now());
+    const view = turn && S.GhostLogic.viewFor(st, pid, turn.after);
+    const owed = turn ? A.open(view, pid, turn.after) : { count: 0, lossIds: [] };
     out.asks[seat.label] = { card: owed.count > 0, taps: 0 };
-    if (habit === "none") {
-      out.claims[seat.label] = "no claim";
+    const habit = ROLES[seat.role].picks;
+    if (habit === "none" || !turn) {
+      out.claims[seat.label] = turn ? "left to the game" : "nothing open";
       continue;
     }
-    const claim = Bots.waiverClaim(s, pid, period);
-    const pairs = habit === "claim" ? claim.pairs : claim.pairs.filter((p) => owed.outIds.includes(p.dropId));
-    if (!pairs.length) {
-      out.claims[seat.label] = "nothing to claim";
-      continue;
+    const read = Bots.ratings(view, Bots.LEVELS[ROLES[seat.role].level]);
+    const worth = (id) => (read instanceof Map ? read.get(id) : read && read[id]) ?? 0;
+    const free = S.availableFor(view, pid, "replace").map((c) => (typeof c === "string" ? c : c.id)).sort((a, b) => worth(b) - worth(a));
+    const drops = owed.lossIds.slice(0, owed.count);
+    if (habit === "swaps" && A.swapsAt(st, turn.after)) {
+      const worst = teamOf(view, pid).filter((id) => !drops.includes(id)).sort((a, b) => worth(a) - worth(b))[0];
+      if (worst && worth(free[drops.length]) > worth(worst)) drops.push(worst);
     }
-    out.asks[seat.label].taps = claimTaps(pairs);
-    try {
-      await withLeagueLock(r.leagueId, async (st, client) => {
-        const res = await Waivers.saveClaim(client, r.leagueId, st, pid, { pairs }, r.users[seat.username].id);
-        if (res.error) throw new Error(res.error);
-      });
-      out.claims[seat.label] = pairs.map((p) => `${castName(s, p.addId)} for ${castName(s, p.dropId)}`).join("; ");
-      out.pairs[seat.label] = pairs.map((p) => ({ addId: p.addId, dropId: p.dropId }));
-    } catch (e) {
-      out.claims[seat.label] = `refused: ${e.message}`;
+    const did = [], why = [];
+    for (const drop of drops) {
+      while (free.length) {
+        const add = free.shift();
+        try {
+          await replace(r.users[seat.username], r.leagueId, await memberOf(r.leagueId, r.users[seat.username].id), { drop, add });
+          did.push({ addId: add, dropId: drop });
+          break;
+        } catch (e) {
+          why.push(e.message);
+        }
+      }
     }
+    out.asks[seat.label].taps = pickTaps(did.length);
+    out.claims[seat.label] = did.length ? did.map((p) => `${castName(s, p.addId)} for ${castName(s, p.dropId)}`).join("; ") : why.length ? `refused: ${why.at(-1)}` : "nobody to replace";
+    if (did.length) out.pairs[seat.label] = did;
   }
-  await appCode()
-    .backstage.waiverWrite(await scopeOf(r), r.leagueId, { action: "run" })
-    .catch((e) => r.problems.push(`Episode ${n}: Waivers › Run now refused: ${e.message}`));
   const after = await stateOf(r.leagueId);
-  const log = (after.midSeason?.log || []).filter((x) => x.periodId === period.id || x.episode === n);
-  // A stock market (A10 part 3c): each trade's price, what it sold for, and the seat's cash after the week.
+  const log = (after.midSeason?.log || []).filter((x) => x.episode === n);
+  // A stock market (A10 part 3c): each trade's price, what it sold for, and the seat's cash after it.
   const priced = (x) => (typeof x.paid === "number" ? ` at ${x.paid}${x.droppedCastawayId ? `, sold at ${x.sold}` : ""}${x.fee ? `, fee ${x.fee}` : ""}` : "");
   out.ran = log.map((x) => `${nameIn(after, x.playerId)}: ${x.addedCastawayId ? `+${castName(after, x.addedCastawayId)}` : ""}${x.droppedCastawayId ? ` -${castName(after, x.droppedCastawayId)}` : ""}${x.via ? ` (${x.via})` : ""}${priced(x)}`);
   out.moved = log.map((x) => ({ seat: seatOf(r, x.playerId)?.label ?? nameIn(after, x.playerId), addId: x.addedCastawayId || null, dropId: x.droppedCastawayId || null, via: x.via || null }));
@@ -938,25 +937,6 @@ async function waivers(r, n) {
   const still = wipedOut(r, after);
   out.backIn = out.wiped.filter((label) => !still.includes(label));
   return out;
-}
-
-/**
- * --window=merge: whoever runs an Outlast game opens one waiver window after the merge (a season with none: after its middle
- * episode), Backstage › Waivers › Open a waiver window › "Swap anyone" (replace who's out and swap any of the rest, the
- * preset the sheet suggests after the merge). Report finding 7's direction, tried as a habit: does it get wiped teams back in?
- */
-async function openWindow(r, n) {
-  const { S, backstage } = appCode();
-  const s = await stateOf(r.leagueId);
-  const swaps = S.rosterSize(s);
-  try {
-    await backstage.waiverWrite(await scopeOf(r), r.leagueId, { action: "window", swaps, replace: true });
-    r.log.push(`Waivers: ${r.seats[0].label} opened a window after episode ${n} (Swap anyone: replace who's out, up to ${swaps} swaps each), with ${wipedOut(r, s).length} team(s) wiped out`);
-    return true;
-  } catch (e) {
-    r.problems.push(`Episode ${n}: opening a waiver window was refused: ${e.message}`);
-    return false;
-  }
 }
 
 // ---------- results, from the tape, through the bot's own run ----------
@@ -1636,10 +1616,9 @@ async function run(show, season, opts) {
   const dims = dimsFor(copy.rulebook || copy.tape.season.rulebook);
   const set = pairwise(dims, { merge: copy.merge }).picked;
   const v = variantOf(opts);
-  const windowAt = copy.merge ?? Math.ceil(E / 2);
   // A variant plays only the replays it changes (the matrix's numbers stay the same as the whole set's).
   const only = opts.only ? String(opts.only).split(",").map(Number) : null;
-  const plays = (c, i) => (!only || only.includes(i + 1)) && changedBy(v, c, spanOf(c, E, copy.merge), windowAt);
+  const plays = (c, i) => (!only || only.includes(i + 1)) && changedBy(v, c);
   if (!set.some(plays)) {
     console.log(`No replay to play: ${!dims.game.length ? "Start a game offers none of Outlast, Weekly Lineup or Survival Pool here" : only ? `--only=${opts.only} names none of the ${set.length}${v.name ? ` that ${v.name} changes` : ""}` : `${v.name} changes none of the ${set.length}`}`);
     console.log(`removed ${await down()}`);
@@ -1795,14 +1774,11 @@ async function run(show, season, opts) {
       }
       r.episodes.push(e);
       try {
-        // --window=merge: the window opens after the merge's results, while the game has episodes left to play.
-        const opened = v.window && ep === windowAt && ep < (s.settings.endEpisode ?? E) && (await openWindow(r, ep));
-        if (opened) (e.asks[r.seats[0].label] ||= { kind: "none", card: false, taps: 0 }).taps += TAPS.window;
-        const w = await waivers(r, ep);
+        const w = await picks(r, ep);
         if (w) {
           e.waivers = w;
           r.waivers.push(w);
-          // The week after this episode: a replacement owed is a card, a claim is taps.
+          // After this episode: somebody to replace is a card, each pick a tap.
           for (const [label, a] of Object.entries(w.asks)) {
             const x = (e.asks[label] ||= { kind: "none", card: false, taps: 0 });
             x.card = x.card || a.card;
@@ -1810,7 +1786,7 @@ async function run(show, season, opts) {
           }
         }
       } catch (e2) {
-        r.problems.push(`Episode ${ep}: waivers failed: ${e2.message}`);
+        r.problems.push(`Episode ${ep}: somebody new failed: ${e2.message}`);
       }
     }
   }
@@ -1860,41 +1836,35 @@ function partialOf(opts, through, E) {
 
 /**
  * A run's variant (its habits changed from the whole set's), from its flags: --away=favourites (someone away from the draft
- * gets the room's favourites, not the first on the list) and --window=merge (an Outlast game's runner opens a waiver window
- * after the merge). { name: "" } is the whole set. Pure.
+ * gets the room's favourites, not the first on the list), --results=…. { name: "" } is the whole set. Pure.
  */
 function variantOf(opts = {}) {
   const away = opts.away === undefined || opts.away === "list" ? null : opts.away;
-  const window = opts.window === undefined ? null : opts.window;
   // --results=autopilot is the whole set's own way, played again into a folder of its own: what changes between two runs
   // with nothing changed (computer players, Outlast's random autofill), the floor under any other variant's comparison.
   const results = opts.results === undefined ? null : opts.results;
   if (away && away !== "favourites") throw new Error(`--away is list or favourites, not ${away}`);
-  if (window && window !== "merge") throw new Error(`--window is merge, not ${window}`);
   if (results && !["accepted", "autopilot", "quick-exits", "placed", "both-exits"].includes(results)) throw new Error(`--results is autopilot, accepted, quick-exits, placed or both-exits, not ${results}`);
-  const name = [away && `away-${away}`, window && `window-${window}`, results && `results-${results}`].filter(Boolean).join("-");
+  const name = [away && `away-${away}`, results && `results-${results}`].filter(Boolean).join("-");
   const says = [
     away && "whoever's away from the draft gets the room's favourites (by what the app knows, then the others' own picks), not the first on the list",
-    window && "whoever runs an Outlast game opens one waiver window after the merge (or the middle episode), Swap anyone",
     results === "accepted" && "whoever runs each game accepts what the bot's results held after each episode, in Backstage (It's right on a quick check that waited, every waiting result ticked)",
     results === "autopilot" && "the whole set played again (results on Autopilot, as the whole set's), for what changes between two runs",
     results === "quick-exits" && "each episode's full research filed as the report's directions would: who left from the bot's quick check that episode, everything else from the full research (findings 6 and 1: at the finale the quick check's winner and finalists kept)",
     results === "placed" && "quick-exits, and each episode's exits filed in the order they rank (finding 17): anyone knocked out first, then the format's endgame exits in their order, the winner last",
     results === "both-exits" && "placed, and a full research's exit the quick check doesn't name kept as well (finding 21's fewer of them): who left is both answers' exits, the quick check's how first, ranked as placed ranks them",
   ].filter(Boolean).join("; ");
-  return { name, says, away: away || "list", window: !!window, results: results || "autopilot" };
+  return { name, says, away: away || "list", results: results || "autopilot" };
 }
 
 /** Whether a variant changes a config's replay, by any of its parts: away needs a draft someone's away from (a game with a
- *  draft, not a pool, and a forgetter who isn't the late joiner: a late seat joins after it); the window an exclusive
- *  Outlast with waivers on whose span plays on after `windowAt`; the results every one. The whole set: every one. Pure. */
-function changedBy(v, c, span, windowAt) {
-  if (v.away !== "favourites" && !v.window) return true;
+ *  draft, not a pool, and a forgetter who isn't the late joiner: a late seat joins after it); the results every one. The whole
+ *  set: every one. Pure. */
+function changedBy(v, c) {
+  if (v.away !== "favourites") return true;
   if (v.results !== "autopilot") return true;
   const seats = seatsFor(c.group);
-  const away = v.away === "favourites" && c.game !== "survivalPool" && seats.some((s, i) => s.role === "forgetter" && !(c.late === "yes" && i === seats.length - 1));
-  const window = v.window && c.game === "outlast" && c.own === "exclusive" && c.waivers === "on" && span.from <= windowAt && (span.to ?? Infinity) > windowAt;
-  return !!(away || window);
+  return c.game !== "survivalPool" && seats.some((s, i) => s.role === "forgetter" && !(c.late === "yes" && i === seats.length - 1));
 }
 
 function summarize(r, s, show, season, copy, results) {
@@ -2896,9 +2866,9 @@ async function main() {
 
 // The harness itself, for blind.js (F4's blind replays): the season's copy, the players, a game's draft and weekly moves, and
 // the results through the bot's own run.
-const harness = { appCode, tsApp, down, copySeason, clockTo, clockBack, airAtOf, userFor, couchFor, join, seatIds, stateOf, memberOf, draft, moves, waivers, fileResults, answerJson, castName, pidOf, SLUG, PASSWORD, COUCH };
+const harness = { appCode, tsApp, down, copySeason, clockTo, clockBack, airAtOf, userFor, couchFor, join, seatIds, stateOf, memberOf, draft, moves, picks, fileResults, answerJson, castName, pidOf, SLUG, PASSWORD, COUCH };
 
-module.exports = { harness, quickExits, reshapeLine, exitRank, rankInPlace, placeExits, placedLine, bothExits, bothLine, castMatcher, catchAll, resultsSteps, tapedFull, partialOf, crownedOf, atCrownOf, goingInOf, sameGoingIn, crownBySeason, stillIns, summaryLine, judgeOf, overAt, endOf, gameEnd, gameEpisodes, gameRecord, roughInItOf, stillInIt, defaultLineupOf, poolFallbackOf, stillInBreakOf, inItOf, asksOf, compareOf, compareByGame, ghostsOf, seasonExits, variantOf, changedBy, favourites, lineupTaps, claimTaps, reviewTaps, TAPS, upgradeStored, shiftAnswer, exitsOf, DIMENSIONS, NA, gamesOf, dimsFor, applies, allConfigs, pairsOf, pairwise, replayName, ROLES, seatsFor, hash01, movesThisWeek, prefer, mergeOf, spanOf, settledAt };
+module.exports = { harness, quickExits, reshapeLine, exitRank, rankInPlace, placeExits, placedLine, bothExits, bothLine, castMatcher, catchAll, resultsSteps, tapedFull, partialOf, crownedOf, atCrownOf, goingInOf, sameGoingIn, crownBySeason, stillIns, summaryLine, judgeOf, overAt, endOf, gameEnd, gameEpisodes, gameRecord, roughInItOf, stillInIt, defaultLineupOf, poolFallbackOf, stillInBreakOf, inItOf, asksOf, compareOf, compareByGame, ghostsOf, seasonExits, variantOf, changedBy, favourites, lineupTaps, pickTaps, reviewTaps, TAPS, upgradeStored, shiftAnswer, exitsOf, DIMENSIONS, NA, gamesOf, dimsFor, applies, allConfigs, pairsOf, pairwise, replayName, ROLES, seatsFor, hash01, movesThisWeek, prefer, mergeOf, spanOf, settledAt };
 
 if (require.main === module) {
   main()

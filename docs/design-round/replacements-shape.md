@@ -292,7 +292,7 @@ free*.
 3. **One of a kind, live**: settle as you go, "Your pick" and "If not", being told once, and the same list. (Built Dec 25, on `levers-3`: `replacements-build.md`.)
 4. **One of a kind at your own pace**: the user's answer to the one question. The "wait for everyone" goes. (Built Dec 25, on `levers-3`.)
 5. **The merge**: fill your team up. (Built Dec 25, on `levers-3`.)
-6. **The old Waivers page comes out** for shows.
+6. **The old Waivers page comes out** for shows. (Built Dec 25, on `levers-3`.)
 7. **A sport's waivers**, in its own words.
 
 ## 13. What I'm least sure of

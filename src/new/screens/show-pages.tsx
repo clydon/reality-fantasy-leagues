@@ -26,7 +26,7 @@ import { isTabOf, useShow, type ShowData } from "../show/use-show";
 // - Recent changes is the couch's to read, as before;
 // - Results (a runner's fix, reached from an episode) and the rulebook (This season's rules) are pages a game's Manage this game
 //   opens, titled for what they are, their Back to Games you run;
-// - Waivers is Games you run too: a game's week and how its waivers work live on its Manage this game (the user's pick on 3a's
+// - Waivers is Games you run too: who's replaced, and a sport's week and how its waivers work, live on a game's Manage this game (the user's pick on 3a's
 //   story, 2026-11-21), so an old /backstage/waivers link lands on the list of games.
 
 const TITLES = { results: "Results", rules: "This season's rules" } as const;
@@ -110,8 +110,7 @@ function GamesYouRun({ seasonId, show }: { seasonId: string; show: ShowData }) {
   const bs = useBackstage(seasonId, couchId, null, { enabled: show.runs.length > 0 });
   const data = useGameSettings(seasonId, couchId);
   const one = useGameSettingsPage();
-  // (A week of replacements about to close is on its game's own row, with who still has to: said over the list too, it was said twice.)
-  const jobs = (bs.data?.needs ?? []).filter((n) => RUNNER_JOBS.has(n.id) && n.waivers?.kind !== "closing");
+  const jobs = (bs.data?.needs ?? []).filter((n) => RUNNER_JOBS.has(n.id));
   if (!data.data || !couchId) return <div aria-busy className="mx-4 mt-5 h-64 animate-pulse rounded-[6px] bg-card motion-reduce:animate-none" />;
   return (
     <div data-games-you-run className="flex flex-col gap-3.5 px-4 pb-12 pt-5">

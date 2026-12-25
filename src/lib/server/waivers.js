@@ -1,4 +1,5 @@
-// The server half of mid-season waivers (docs/PLAN-midseason-waivers.md, docs/PLAN-waivers-v2.md).
+// The server half of mid-season waivers (docs/PLAN-midseason-waivers.md, docs/PLAN-waivers-v2.md): a sport's weeks, and a show's picks
+// that wait on somebody who goes first (readAsks, writeAsks: a show has no weeks, StateLogic.AsYouGoLogic).
 // Everything that touches waiver_claims lives here, so there's one file to audit for the privacy the
 // mechanic rests on: a player's claims are never readable by anyone else, the commissioner included.
 // readOwnClaim is the only read that returns a claim's contents, and the routes only ever ask it for the
@@ -18,7 +19,7 @@ const W = StateLogic.WaiverLogic;
 const G = StateLogic.GhostLogic;
 const A = StateLogic.AsYouGoLogic;
 
-// ---- A game at your own pace with exclusive teams (docs/PLAN-own-pace-games.md, sync point 2) ----
+// ---- A sport's game at your own pace with exclusive teams (docs/PLAN-own-pace-games.md, sync point 2; a show's waits for nobody) ----
 // Everyone plays at their own pace, so the league's state holds results past most people's episode (a whole finished season). Its
 // waivers run on a copy of the league as it stood at the episode every person has reached (the lowest mark of its people:
 // computer players keep pace), never the season's later statuses: a week opens there only when someone's team lost a person in

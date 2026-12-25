@@ -1,5 +1,5 @@
 // Today's show games, walked as the couch walks them (docs/design-round/show-games-journey.md, round 17 of docs/WALKTHROUGH.md):
-// how each game reads at a glance and on its own page, how it scores, when waivers run, where the rules are, and how you compare
+// how each game reads at a glance and on its own page, how it scores, where the rules are, and how you compare
 // with everyone else; then as someone who only watches. Every expectation was written before the walk was first played.
 //
 //   node scripts/dev-test/walk-app.js --walk=scripts/dev-test/walks/show-games-today.js --base=<server> [--lend=<username>
@@ -56,17 +56,6 @@ module.exports = (ctx) => {
           { you: "Look at the page for how it scores", expect: "A 'How it scores' or 'Scoring' I can see, or one tap away", do: async () => {}, check: async (p) => /scor|points/i.test(await text(p)) },
           { you: "Tap how it plays or scores", expect: "Each moment with its points: an individual immunity, voted out, finding an idol...", do: (p) => tapText(p, /how (it|this game) (plays|scores|works)|scoring|^rules$/i), wait: 2000, full: true, check: async (p) => /immunity[^.]{0,40}\d|\d[^.]{0,40}immunity/i.test(await text(p)) },
           { you: "Phone Back", expect: "The game's page as I left it", do: back, wait: 1500 },
-        ],
-      },
-      {
-        id: "waivers",
-        title: "When can I swap someone?",
-        why: "His castaway went home; he wants to know when the next waiver window is and how many swaps he has.",
-        path: game(v.lineup), couch: v["couch-lineup"],
-        steps: [
-          { you: "Look for the next swap window", expect: "When the next window opens (after which episode, which day) and swaps left", do: async () => {}, check: async (p) => /waiver|swap/i.test(await text(p)) },
-          { you: "Tap waivers or swaps", expect: "The waivers page: when it runs, my order, who's free, swaps left", do: (p) => tapText(p, /waiver|swap/i), wait: 2500, full: true },
-          { you: "Phone Back", expect: "The game's page", do: back, wait: 1500 },
         ],
       },
       {

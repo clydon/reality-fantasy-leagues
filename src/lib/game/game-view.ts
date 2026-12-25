@@ -408,8 +408,8 @@ export interface GameRefIn {
   archived?: boolean;
   /** A game at your own pace (docs/PLAN-own-pace-games.md): Tonight shows it as one plate (Pick · Watch · Reveal). */
   ownPace?: boolean;
-  /** A refill at a later stage (Outlast's "Refill at the merge": waivers from a phase), as far as you've seen: the episode it opens at
-   *  (null until known) and whether it's still to come (or open now), so no screen calls a team a lost cause before it (round e3o).
+  /** A refill at a later stage (Outlast's "Refill at the merge": nobody's replaced till a phase, then everybody fills their team up), as far as you've seen:
+   *  the episode it opens at (null until known) and whether it's still to come (or open now), so no screen calls a team a lost cause before it (round e3o).
    *  `word`: "the merge"; `waits`: it hasn't started, as far as you've seen. */
   refill?: { phase: string; word: string; episode: number | null; waits: boolean; pending: boolean } | null;
   /** It replaces as you go (StateLogic.AsYouGoLogic): somebody of yours is out, you pick someone new there and then, and there's no Waivers page. */
@@ -556,9 +556,6 @@ export interface GameView extends GameRefIn {
     team: { need: number; pool: string[] } | null;
     /** Exclusive teams, drafted together at the start (sync point 1), while that draft isn't done: waiting, or on. */
     draft: "waiting" | "live" | null;
-    /** A waiver moment you've reached (sync point 2): an episode where someone's team lost a person, in a game with waivers.
-     *  `waiting`: who isn't there yet; `open`: everyone is, and its waiver week is on. Null otherwise. */
-    gather: { episode: number; lost: { name: string; team: string; yours: boolean }[]; waiting: string[]; open: boolean } | null;
   } | null;
   /** Step A11 part 3: a co-op game's lives (the couch's together) and its result, won or lost by all, as far as you've seen (its
    *  walk on your copy); null for any other game. What it shows is U1's. */
@@ -1410,8 +1407,8 @@ export function castOf(view: LeagueState): CastFace[] {
   });
 }
 
-/** A refill at a later stage (waivers from a phase), as this seat has seen it: still to come while the phase hasn't started or its
- *  window is open (WaiverLogic.waiting, current). */
+/** A refill at a later stage (nobody's replaced till a phase starts), as this seat has seen it: still to come while the phase hasn't started or its
+ *  first turn is open (WaiverLogic.waiting, AsYouGoLogic.fills). */
 function refillOf(view: LeagueState): GameView["refill"] {
   const W = StateLogic.WaiverLogic;
   const at = W.startsAt(view);
