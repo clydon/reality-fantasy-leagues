@@ -1,5 +1,6 @@
 import StateLogic from "@/lib/game/state-logic.js";
 import { copyState } from "@/lib/game/copy-state.js";
+import { pickTurn } from "@/lib/game/pick-view";
 import { factsOf, waiverWeek, type FactsOf, type WaiverWeek } from "@/lib/game/waiver-view";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { HttpError, pool } from "./db";
@@ -34,12 +35,20 @@ export function putAwayNow(week: Pick<WaiverWeek, "period" | "runs">, away: Set<
   return [...away].filter((id) => (before.get(id) ?? Infinity) > used).length >= ENOUGH;
 }
 
+/** A swap a game that replaces as you go still has for you (pick-view.ts `swaps`), as something to put away: a turn's, by the episode it's after. The same rule:
+ *  that one, or three in a row with none used since. */
+const swapKey = (after: number) => `swap:${after}`;
+export function swapAway(after: number, used: number, away: Set<string>): boolean {
+  if (away.has(swapKey(after))) return true;
+  return [...away].filter((id) => id.startsWith("swap:") && Number(id.slice(5)) > used).length >= ENOUGH;
+}
+
 export async function seasonWaivers(user: SessionUser, seasonId: string, couchId: string | null): Promise<{ games: WaiverWeek[]; seen: string[] }> {
   const { here } = await gamesHere(user, seasonId, couchId);
   const out: WaiverWeek[] = [];
   // Points and tags as the Cast tab counts them (the season's facts, through your mark), once for every game here.
   let scored: FactsOf | null = null;
-  if (here.some((h) => StateLogic.WaiverLogic.supported(h.state))) {
+  if (here.some((h) => StateLogic.WaiverLogic.supported(h.state) && !StateLogic.AsYouGoLogic.on(h.state))) {
     try {
       scored = factsOf((await seasonFactsFor(user, seasonId, couchId)).facts);
     } catch (e) {
@@ -62,16 +71,23 @@ export async function seasonWaivers(user: SessionUser, seasonId: string, couchId
       const seen = h.mark === null || (current && h.mark >= current.episode);
       const claim = current && current.phase === "open" && seen ? await readOwnClaim(pool, h.game.leagueId, current.id, h.playerId, h.state) : null;
       const week = waiverWeek(h.ref, h.state, h.playerId, h.mark, h.userOf, claim?.pairs ?? null, scored);
+      // As you go: what's yours to choose now, or who's just come in (pick-view.ts).
+      if (week?.asYouGo) week.turn = pickTurn(h.state, h.playerId, h.mark);
       if (week) out.push(week);
     } catch (e) {
       console.error(`[season-waivers] league ${read.game.leagueId}:`, e);
     }
   }
-  const runs = out.filter((w) => w.run || w.window).map((w) => w.leagueId);
+  const runs = out.filter((w) => w.run || w.window || w.turn?.swaps?.left).map((w) => w.leagueId);
   const { rows } = runs.length
     ? await pool.query("SELECT league_id, period_id FROM waiver_runs_seen WHERE user_id = $1 AND league_id = ANY($2::uuid[])", [user.id, runs])
     : { rows: [] as { league_id: string; period_id: string }[] };
   for (const w of out) {
+    if (w.turn?.swaps?.left) {
+      const log = here.find((h) => h.game.leagueId === w.leagueId)?.state.midSeason?.log ?? [];
+      const used = Math.max(-1, ...log.filter((tx) => tx.playerId === w.playerId && tx.type === "trade" && Number.isInteger(tx.episode)).map((tx) => tx.episode as number));
+      w.turn.swaps.away = swapAway(w.turn.after, used, new Set(rows.filter((r) => r.league_id === w.leagueId && r.period_id.startsWith(AWAY)).map((r) => r.period_id.slice(AWAY.length))));
+    }
     if (!w.window) continue;
     w.window.away = putAwayNow(w, new Set(rows.filter((r) => r.league_id === w.leagueId && r.period_id.startsWith(AWAY)).map((r) => r.period_id.slice(AWAY.length))));
     w.window.uses = w.runs.some((r) => r.moves.some((m) => m.you && m.kind === "swap" && m.outcome === "got")) || w.season.some((m) => m.you && m.kind === "swap");

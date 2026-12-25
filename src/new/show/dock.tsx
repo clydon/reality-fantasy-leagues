@@ -17,6 +17,7 @@ import { toast } from "../ui/toast";
 import { ordinal } from "../games";
 import { WatchOrSeen } from "./next-watch";
 import { castName, closeMoves, faceIn, first, openMoves, sheetTabs, useMovesSheet, type MovesTab, type SheetTab } from "./moves";
+import { openPick } from "./replace/open";
 import { catchingUpIn, movedIn } from "./pace-plate";
 import { backIn } from "@/lib/game/away";
 import { called } from "@/lib/game/cast-name.js";
@@ -85,6 +86,8 @@ export function MovesSheet({ show, seasonId }: { show: ShowData; seasonId: strin
     if (show.header?.show.kind !== "sport" && startRun(show, game)) return;
     // Something to answer that isn't a run's (the week's calls): its own sheet.
     if (want === "ask") return void (game && openAsk(show, game, nav.push));
+    // Somebody new to pick (a push, an old link to a game's waivers), or who came in, to change.
+    if (want === "replace") return void (game && openPick({ leagueId: game }));
     openMoves(want as MovesTab, game);
   }, [show, nav]);
   const up = show.upNext;
@@ -952,7 +955,7 @@ function LineupPanel({
     return (
       <>
         <LineupSwitch view={view} onView={setView} />
-        <LineupRows g={g} starters={starters} onStarters={onStarters} toggle={toggle} stuck={stuck} filled={filled} slotOf={slotOf} seasonId={seasonId} />
+        <LineupRows g={g} starters={starters} onStarters={onStarters} toggle={toggle} stuck={stuck} filled={filled} slotOf={slotOf} seasonId={seasonId} pickup={pickup} />
         {backups && onBackups && <BackupRows seasonId={seasonId} g={g} order={backups} onOrder={onBackups} />}
         {pieces && cap && <CaptainRow g={g} starters={starters} times={cap.times} captain={pieces.captain} onCaptain={pieces.onCaptain} />}
         {pieces && (g.twists?.slots ?? []).map((x) => <SlotRow key={x.slot} g={g} slot={x} picked={pieces.slots[x.slot] ?? null} pending={pieces.slots} onPick={(id) => pieces.onSlot(x.slot, id)} />)}
@@ -1007,9 +1010,15 @@ function LineupPanel({
           if (c.left && pickup) {
             return (
               <div key={c.id} className="relative">
-                <NavLink href={paths.showPage(seasonId, "waivers")} className={tile}>
-                  {body}
-                </NavLink>
+                {pickup.asYouGo ? (
+                  <button type="button" onClick={() => pickNew(pickup)} className={tile}>
+                    {body}
+                  </button>
+                ) : (
+                  <NavLink href={paths.showPage(seasonId, "waivers")} className={tile}>
+                    {body}
+                  </NavLink>
+                )}
                 <Peek seasonId={seasonId} who={c} called={castName(c, g)} game={g.leagueId} />
               </div>
             );
@@ -1410,7 +1419,7 @@ function fillFor(g: GameView): string[] {
  * can start, or that a spot was filled for you); presets (Best lately, Same as the last episode, Clear); then your team, each with their
  * season, the last five episodes as a spark, and a tick that starts or benches them (a tap on the row). Who went home, last, dimmed.
  */
-function LineupRows({ g, starters, onStarters, toggle, stuck, filled, slotOf, seasonId }: { g: GameView; starters: string[]; onStarters: (s: string[]) => void; toggle: (id: string) => void; stuck: Set<string>; filled: string[]; slotOf: (id: string) => string | null; seasonId: string }) {
+function LineupRows({ g, starters, onStarters, toggle, stuck, filled, slotOf, seasonId, pickup }: { g: GameView; starters: string[]; onStarters: (s: string[]) => void; toggle: (id: string) => void; stuck: Set<string>; filled: string[]; slotOf: (id: string) => string | null; seasonId: string; pickup?: Move }) {
   const l = g.lineup!;
   const roster = l.roster.map((id) => faceIn(g, id)).filter((c) => !!c);
   const still = roster.filter((c) => !c.left);
@@ -1436,9 +1445,17 @@ function LineupRows({ g, starters, onStarters, toggle, stuck, filled, slotOf, se
           <>
             {goneNames.length > 0 && <b className="text-foreground">{goneNames.join(", ")}</b>}
             {goneNames.length > 0 ? " went home, so only" : "Only"} {still.length} of your {roster.length} can start.
+            {g.asYouGo ? (
+              pickup && (
+                <button type="button" data-replace onClick={() => pickNew(pickup)} className="nd-press mt-2 flex h-10 w-full items-center justify-center rounded-[6px] bg-secondary text-body-small font-bold text-foreground">
+                  {pickup.text}
+                </button>
+              )
+            ) : (
             <NavLink data-lineup-waivers href={`${paths.showPage(seasonId, "waivers")}?game=${g.leagueId}`} onClick={() => closeMoves()} className="nd-press mt-2 flex h-10 w-full items-center justify-center rounded-[6px] bg-secondary text-[14.5px] font-bold text-foreground">
               Replace them in Waivers
             </NavLink>
+            )}
           </>
         ) : filled.length ? (
           <>
@@ -1657,10 +1674,25 @@ export function GroupRows({ g, picked, taken, onPick, busy }: { g: GameView; pic
   );
 }
 
-/** Someone to replace: the waiver row, to the Waivers page. */
+/** The faces to pick from, over where you are, in this sheet's place. */
+const pickNew = (m: Move) => {
+  closeMoves();
+  openPick({ leagueId: m.leagueId });
+};
+
+/** Someone to replace: the waiver row, to the Waivers page; as you go, the pick itself. */
 function ReplaceRow({ pickup, seasonId }: { pickup: Move; seasonId: string }) {
+  const cls = "nd-press mt-2 flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left";
+  if (pickup.asYouGo)
+    return (
+      <button type="button" data-replace onClick={() => pickNew(pickup)} className={cls}>
+        <IconBox icon={ArrowLeftRight} />
+        <b className="min-w-0 flex-1 text-row font-semibold">{pickup.text}</b>
+        <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
+      </button>
+    );
   return (
-    <NavLink href={paths.showPage(seasonId, "waivers")} className="nd-press mt-2 flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left">
+    <NavLink href={paths.showPage(seasonId, "waivers")} className={cls}>
       <IconBox icon={ArrowLeftRight} />
       <span className="min-w-0 flex-1">
         <b className="block text-row font-semibold">{pickup.text}</b>

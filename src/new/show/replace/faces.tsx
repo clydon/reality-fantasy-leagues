@@ -13,20 +13,20 @@ import type { Place, Someone } from "./types";
 const Stroke = () => <i aria-hidden className="absolute inset-x-[-15%] top-1/2 block h-[2.5px] -rotate-[24deg] bg-live" />;
 
 /** Somebody's photo, square, at any size. `out`: gone. */
-export function Head({ who, size, out = false, className = "" }: { who: Someone; size: number; out?: boolean; className?: string }) {
+export function Head({ who, size, out = false, stroke = out, className = "" }: { who: Someone; size: number; out?: boolean; stroke?: boolean; className?: string }) {
   return (
     <span className={`relative block flex-none overflow-hidden rounded-[3px] ${className}`} style={{ width: size, height: size }}>
       <Face src={who.photo} name={who.name} className={`size-full text-row ${out ? "opacity-50 grayscale" : ""}`} />
-      {out && <Stroke />}
+      {stroke && <Stroke />}
     </span>
   );
 }
 
-/** Carter, grey, then who's in for them: what a replacement is, with no words. */
-export function InFor({ out, now, size = 40 }: { out: Someone; now?: Someone | null; size?: number }) {
+/** Carter, grey, then who's in for them: what a replacement is, with no words. (`swap`: they were still in, so only grey.) */
+export function InFor({ out, now, size = 40, swap = false }: { out: Someone; now?: Someone | null; size?: number; swap?: boolean }) {
   return (
     <span className="flex flex-none items-center gap-1.5" aria-hidden>
-      <Head who={out} size={size} out />
+      <Head who={out} size={size} out stroke={!swap} />
       <ArrowRight className="size-3.5 flex-none text-muted-foreground" />
       {now ? <Head who={now} size={size} /> : <span className="grid flex-none place-items-center rounded-[3px] bg-background outline-[1.5px] -outline-offset-[1.5px] outline-edge" style={{ width: size, height: size }} />}
     </span>
@@ -37,7 +37,7 @@ const LEAST = 11;
 
 /** Your team in a line, a place whose person is out among them: the one thing on it that's different. Tiles share the width and never pass `size`; with a
  *  phone's text set large enough that two names would meet, they widen to the longest name and go on to a second line. */
-export function TeamLine({ team, places }: { team: Someone[]; places: Place[] }) {
+export function TeamLine({ team, places }: { team: Someone[]; places: (Place & { swap?: boolean })[] }) {
   const n = team.length + places.length;
   // Three or four stand large; five or six share the width.
   const size = n <= 4 ? 76 : 62;
@@ -85,7 +85,7 @@ export function TeamLine({ team, places }: { team: Someone[]; places: Place[] })
               p.out.id,
               <span className="relative block size-full overflow-hidden rounded-[3px] shadow-[inset_0_0_0_2px_var(--edge)]">
                 <Face src={p.out.photo} name={p.out.name} className="size-full text-row opacity-45 grayscale" />
-                <Stroke />
+                {!p.swap && <Stroke />}
               </span>,
               p.out.name,
               { state: "empty", muted: true }

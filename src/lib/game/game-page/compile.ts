@@ -1,4 +1,4 @@
-import { ROLES, VOCAB } from "../game-spec/index.js";
+import { asYouGo, ROLES, VOCAB, type GameSpec } from "../game-spec/index.js";
 import { GRAMMAR, mainOf, type MainBlock, type PlaceKind } from "./grammar";
 
 // A game's spec, compiled to its page (ported from the U0 mocks' compile.js and dials.js): the one code path every generated page
@@ -70,6 +70,8 @@ export interface PageFacts {
   raceTo: number | null;
   /** Round e3o: replacements that start with a later stage of the season (Outlast's "Refill at the merge"): its phase, else null. */
   refill?: string | null;
+  /** Its leavers are replaced as you go: no waiver week (game-spec asYouGo). */
+  asYouGo?: boolean;
   bank: number | null;
   /** Round e3b: a bank's bonus bets each episode (score.bank.bonus), when it has them. */
   bankBonus?: number | null;
@@ -280,6 +282,7 @@ export function compileGame(spec: Obj): GamePage {
       start: num(count.start),
       each: num(gt.each),
       raceTo: race,
+      ...(asYouGo(spec as Partial<GameSpec>) ? { asYouGo: true } : {}),
       refill: isObj(spec.extras) && isObj((spec.extras as Obj).waivers) && isObj(((spec.extras as Obj).waivers as Obj).from) ? String((((spec.extras as Obj).waivers as Obj).from as Obj).phase ?? "") || null : null,
       bank,
       ...(isObj(sc.bank) && num(sc.bank.bonus) ? { bankBonus: num(sc.bank.bonus) } : {}),

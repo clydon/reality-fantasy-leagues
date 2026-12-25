@@ -165,8 +165,9 @@ export function lineupStrip(show: ShowData, g: GameView): StripState | null {
   const owed = show.moves.filter((m) => m.kind === "pickup" && m.leagueId === g.leagueId);
   // Every replacement owed, by name, as the item says them ("Replace Mike, Kamilla and Dee": action-items.js waiverItems).
   const replace = owed[0]?.text ?? null;
-  // Waivers for this game (the move's own link is the classic page's).
-  const waivers = `${paths.showPage(show.header?.seasonId ?? "", "waivers")}?game=${g.leagueId}`;
+  // Waivers for this game (the move's own link is the classic page's); as you go, the faces come up where you are (a due move's own sheet: useStripGo).
+  const asYouGo = !!owed[0]?.asYouGo;
+  const waivers = asYouGo ? undefined : `${paths.showPage(show.header?.seasonId ?? "", "waivers")}?game=${g.leagueId}`;
   const tag = epName(show.words, L.episode, "tag");
   const lineup = { tab: "lineup" as const, leagueId: g.leagueId };
   const until = g.ownPace || g.late?.episode === L.episode ? "Change it until you start watching" : (L.locksAt ?? L.airsAt) ? `Change it until ${lockTime(Date.parse((L.locksAt ?? L.airsAt)!))}` : "Change it until it airs";
@@ -177,7 +178,7 @@ export function lineupStrip(show: ShowData, g: GameView): StripState | null {
     const empty = can - L.starters.length;
     return { tone: "due", tag, title: `${L.starters.length} of ${L.slots} starting${replace ? ` · ${replace}` : ""}`, act: `Fill your ${epName(show.words, L.episode, "short")} lineup · ${empty} ${empty === 1 ? "spot" : "spots"} empty`, line: until, ...(replace ? {} : { open: lineup }) };
   }
-  if (replace) return { tone: "due", tag, title: replace, line: owed[0]?.deadline ? `${isSport(show) ? "Claims run" : "Choose by"} ${lockTime(Date.parse(owed[0].deadline))}` : isSport(show) ? "Pick who comes in" : "Choose who comes in", href: owed.length ? waivers : undefined };
+  if (replace) return { tone: "due", tag, title: replace, line: asYouGo ? owed[0].watch ? "Until you start watching" : owed[0].deadline ? `By ${lockTime(Date.parse(owed[0].deadline))}` : null : owed[0]?.deadline ? `${isSport(show) ? "Claims run" : "Choose by"} ${lockTime(Date.parse(owed[0].deadline))}` : isSport(show) ? "Pick who comes in" : "Choose who comes in", href: owed.length ? waivers : undefined };
   if (L.captainless) return { tone: "due", tag, title: "Pick a captain", line: until.replace(/^Change it until/, "Until"), open: lineup };
   // Done is said one way everywhere ("All set for Ep 6"); who starts is the quiet line, where this lineup is all there is to set.
   const alone = (show.play ?? []).filter((x) => x.yourRole && !x.over && !x.done && (x.lineup || x.pick || x.sheet || x.call)).length === 1;

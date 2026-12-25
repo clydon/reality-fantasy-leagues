@@ -173,7 +173,8 @@ export function waiverRuleValue(g: WaiverAdminGame, words?: Pick<ShowWords, "epi
   const rule = RULES.find(([k]) => k === g.settings.replaceRule)?.[1] ?? "";
   // No replacements has no windows to time (lane 6 part 6, the cold read: "No replacements · a window every episode" contradicted
   // itself); a sport's in its own words ("a window every week", "is out" for "goes home").
-  const line = [rule, g.settings.replaceRule === "never" ? null : schedule(g.settings.windows), g.start.name ? `starts with ${g.start.name}` : null].filter(Boolean).join(" · ");
+  const w = g.settings.windows;
+  const line = [rule, g.asYouGo ? (w.swaps && w.schedule !== "manual" ? `${w.swaps} ${w.swaps === 1 ? "swap" : "swaps"} each ${w.schedule === "everyEpisode" ? "episode" : `${w.every} episodes`}` : null) : g.settings.replaceRule === "never" ? null : schedule(w), g.start.name ? `starts with ${g.start.name}` : null].filter(Boolean).join(" · ");
   const said = words ? inShowWords(line, words) : line;
   return sport ? said.replace(/\bgoes home\b/g, "is out") : said;
 }
@@ -351,6 +352,19 @@ export function WaiverRule({ seasonId, couchId, g }: { seasonId: string; couchId
       toast.quiet((e as Error).message);
     }
   };
+  // As you go: nothing to open, run or explain (src/new/show/replace).
+  if (g.asYouGo)
+    return (
+      <div data-waiver-rule="as-you-go" className="pb-2">
+        {g.commissioner ? (
+          <WaiverSettings seasonId={seasonId} couchId={couchId} g={g} onUndo={undoBatch} />
+        ) : (
+          <p data-bs-feel-read className="rounded-[4px] bg-secondary px-3 py-2.5 text-body-small leading-snug">
+            {waiverRuleValue(g)}
+          </p>
+        )}
+      </div>
+    );
   return (
     <div data-waiver-rule data-bs-plate={p ? p.phase : "none"} className="pb-2">
       <Caption>This week</Caption>
@@ -561,6 +575,8 @@ function WaiverSettings({ seasonId, couchId, g, onUndo }: { seasonId: string; co
           </Choices>
         </div>
       )}
+      {!g.asYouGo && (
+        <>
       <Choices label="How it feels">
       {g.feels.map((f) => {
         const on = g.recommended && g.feel === f.key;
@@ -591,14 +607,20 @@ function WaiverSettings({ seasonId, couchId, g, onUndo }: { seasonId: string; co
         <small className="text-detail text-muted-foreground">{g.recommended ? "Using the feel above" : "Customized"}</small>
         <ChevronRight className={`size-5 text-muted-foreground transition-transform ${fine ? "rotate-90" : ""}`} aria-hidden />
       </button>
-      {fine && (
+        </>
+      )}
+      {(fine || g.asYouGo) && (
         <div data-fine-body className="flex flex-col gap-2 pb-1">
           <p className="text-body-small font-semibold">When they&apos;re replaced</p>
           <Choices>
-            {RULES.map(([k, t, d]) => (
+            {RULES.filter(([k]) => !(g.asYouGo && k === "windows")).map(([k, t, d]) => (
               <Choice key={k} data={`rule-${k}`} dataset={{ "data-rule": k }} title={t} line={d} chosen={S.replaceRule === k} onPick={() => S.replaceRule !== k && set("replaceRule", k)} />
             ))}
           </Choices>
+          {g.asYouGo ? (
+            <AsYouGoSwaps S={S} set={set} />
+          ) : (
+            <>
           <p className="mt-2 text-body-small font-semibold">Waiver windows</p>
           <Segmented
             label="When windows open"
@@ -650,9 +672,40 @@ function WaiverSettings({ seasonId, couchId, g, onUndo }: { seasonId: string; co
           </Choices>
           <Toggle on={S.freeAgency} onClick={() => set("freeAgencyEnabled", !S.freeAgency)} title="Free agency" line={S.freeAgency ? "After the claims, anyone left is free to take until airtime" : "Off: only claims, in the windows"} />
           <Toggle on={S.autoFill} onClick={() => set("autoFill", !S.autoFill)} title="Fallback pick" line="Forget to pick? They get whoever's free with the most points." />
+            </>
+          )}
         </div>
       )}
     </div>
+  );
+}
+
+/** Swaps, where teams are shared: how many each, and how often. */
+function AsYouGoSwaps({ S, set }: { S: WaiverAdminGame["settings"]; set: (k: string, v: unknown) => unknown }) {
+  const n = S.windows.schedule === "manual" ? 0 : S.windows.swaps;
+  return (
+    <>
+      <Stepper
+        title="Swaps each"
+        line="For anyone still on the team"
+        value={n === 0 ? "None" : n >= S.roster ? "All" : String(n)}
+        onStep={(d) => set("waiverWindows", { swaps: Math.max(0, Math.min(S.roster, n + d)), ...(S.windows.schedule === "manual" ? { schedule: "every" } : {}) })}
+        atMin={n <= 0}
+        atMax={n >= S.roster}
+      />
+      {n > 0 && (
+        <Segmented
+          label="How often"
+          options={[
+            { id: "everyEpisode" as const, title: "Every episode" },
+            { id: "every" as const, title: `Every ${S.windows.every}` },
+          ]}
+          value={S.windows.schedule as "everyEpisode" | "every"}
+          attrs={(id) => ({ "data-window-schedule": id })}
+          onPick={(id) => void set("waiverWindows", { schedule: id })}
+        />
+      )}
+    </>
   );
 }
 /** Claims close this many hours before an episode airs (Settings Round 3b: Fine-tune's timing, real). */

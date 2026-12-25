@@ -29,7 +29,7 @@ function shortEp(term) {
 }
 
 /** The Your moves sheet's tab for a move (src/new/show/moves.ts MovesTab), so a push opens on it. */
-const TAB = { lineup: "lineup", pick: "pool", questions: "ask", calls: "ask" };
+const TAB = { lineup: "lineup", pick: "pool", questions: "ask", calls: "ask", pickup: "replace" };
 
 /**
  * One person's push about their open moves on one show, for the hourly job and a friend's Nudge alike (docs/design-round/games-due-spec.md,

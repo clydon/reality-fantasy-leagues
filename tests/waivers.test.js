@@ -138,8 +138,8 @@ test("recommend(): the plan's worked examples (C = 18, E = 13)", () => {
 
   // Last Survivor Standing: s = 0.5 -> whenShort -> one stricter for Classic: windows; manual, Whole team.
   assert.deepEqual(brief(rec({ scores: "place", T: 4, R: 3 })), ["windows", 2, { schedule: "manual", every: 3, swaps: 3 }, 24]);
-  // Weekly Start/Bench: shared -> whenShort (2); X = 3.
-  assert.deepEqual(brief(rec({ scores: "moments", shared: true, T: 3, R: 5, S: 3 })), ["whenShort", 2, { schedule: "every", every: 3, swaps: 1 }, 24]);
+  // Weekly Start/Bench: shared -> whenShort (2); X = 3, and no swaps till somebody turns them on.
+  assert.deepEqual(brief(rec({ scores: "moments", shared: true, T: 3, R: 5, S: 3 })), ["whenShort", 2, { schedule: "every", every: 3, swaps: 0 }, 24]);
   // s = 0.2 -> windows; X = 3.
   assert.deepEqual(brief(rec({ scores: "moments", T: 3, R: 5, S: 3 })), ["windows", 2, { schedule: "every", every: 3, swaps: 1 }, 24]);
   // 4 × (3+1): s = 0.125 -> windows; X = 4.
@@ -148,7 +148,7 @@ test("recommend(): the plan's worked examples (C = 18, E = 13)", () => {
   // (r = 21/12, 24 / (4 · 1.75) = 3.4): flagged for the user; this asserts the formula.
   assert.deepEqual(brief(rec({ scores: "moments", C: 24, T: 3, R: 4, S: 4 })), ["always", 3, { schedule: "every", every: 3, swaps: 1 }, 24]);
   // 12 × (3+2), shared: whenShort (2); X = 3; 48h with more than 6 teams.
-  assert.deepEqual(brief(rec({ scores: "moments", shared: true, T: 12, R: 5, S: 3 })), ["whenShort", 2, { schedule: "every", every: 3, swaps: 1 }, 48]);
+  assert.deepEqual(brief(rec({ scores: "moments", shared: true, T: 12, R: 5, S: 3 })), ["whenShort", 2, { schedule: "every", every: 3, swaps: 0 }, 48]);
   // 12 × anything, exclusive: not feasible.
   assert.deepEqual(rec({ scores: "moments", T: 12, R: 4, S: 3 }), { feasible: false, need: 48, have: 18 });
   assert.equal(rec({ scores: "moments", T: 4, R: 4, S: 4 }).feasible, false, "4 × 4 fills the cast, but no free agent per team");
@@ -188,7 +188,7 @@ test("recommend(): Casual and Competitive move it a step", () => {
   assert.equal(comp.autoFill, false, "miss the deadline, play short");
   // Every episode is as often as it gets.
   const fast = W.recommend({ C: 18, E: 13, scores: "moments", shared: true, T: 5, R: 5, S: 3, feel: "competitive" }).settings;
-  assert.deepEqual(fast.waiverWindows, { schedule: "every", every: 2, swaps: 1 });
+  assert.deepEqual(fast.waiverWindows, { schedule: "every", every: 2, swaps: 0 });
   assert.deepEqual(W.recommend({ C: 18, E: 13, scores: "moments", shared: true, T: 5, R: 6, S: 3, feel: "competitive" }).settings.waiverWindows.schedule, "everyEpisode");
   assert.equal(W.recommend({ C: 18, E: 13, scores: "moments", shared: true, T: 5, R: 5, S: 3, feel: "competitive" }).settings.waiverProcessHours, 24);
 });

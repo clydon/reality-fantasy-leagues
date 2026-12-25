@@ -1,0 +1,104 @@
+"use client";
+
+import { ChevronRight } from "lucide-react";
+import type { ShowData } from "../use-show";
+import { useSeasonWaivers } from "../../data";
+import { Btn } from "../../ui/parts";
+import { Head, InFor, TeamLine } from "./faces";
+import { useReplacementsPage, useTurn } from "./host";
+import { openPick } from "./open";
+import { placesIn, placesLeft, whenOf } from "./turn";
+import { andList } from "./types";
+
+// Somebody of yours is out, on the game's own page (docs/design-round/replacements-spec.md): your team with the gap in it and one yellow button, over the
+// lineup; then who came in for them, a line, with Change while it's still yours to. Nothing when nobody's gone. And the door to everybody the game's replaced.
+
+/** Your turn in a game, with what's been tapped since it was read. */
+export function useOwnTurn(show: ShowData, leagueId: string) {
+  const wv = useSeasonWaivers(show.header?.seasonId ?? "", show.couch?.id ?? null, !!show.header && !show.readOnly);
+  const week = wv.data?.games.find((g) => g.leagueId === leagueId && g.asYouGo) ?? null;
+  const { turn } = useTurn(week?.turn, wv.dataUpdatedAt, { leagueId });
+  return { week, turn };
+}
+
+const Card = ({ state, children }: { state: string; children: React.ReactNode }) => (
+  <section data-turn={state} className={`mb-3 rounded-[4px] bg-card p-3.5 ${state === "open" ? "shadow-[inset_0_0_0_1.5px_var(--edge)]" : ""}`}>
+    {children}
+  </section>
+);
+
+export function TurnCard({ show, leagueId }: { show: ShowData; leagueId: string }) {
+  const { turn } = useOwnTurn(show, leagueId);
+  if (!turn) return null;
+  const left = placesLeft(turn), made = placesIn(turn);
+  const when = whenOf(turn, show.words);
+  if (turn.open && left.length)
+    return (
+      <Card state="open">
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-2.5">
+          <b className="type-head">Your team</b>
+          <span className="text-detail font-bold">{when.by.replace(/^b/, "B")}</span>
+        </div>
+        <TeamLine team={turn.team} places={turn.places} />
+        <Btn tone="must" wide data-replace className="mt-3.5" onClick={() => openPick({ leagueId })}>
+          Replace {andList(left.map((p) => p.out.name))}
+        </Btn>
+      </Card>
+    );
+  if (made.length && (turn.open || made.some((p) => p.how === "app")))
+    return (
+      <Card state="in">
+        <div className="flex items-center gap-3">
+          <ul className="flex min-w-0 flex-1 flex-col gap-2.5">
+            {made.map((p) => (
+              <li key={p.out.id} className="flex items-center gap-3">
+                <InFor out={p.out} now={p.now} swap={p.swap} size={44} />
+                <span className="min-w-0">
+                  <b className="type-row block text-pretty">
+                    {p.now!.name}’s in for {p.out.name}
+                  </b>
+                  {p.how === "app" && <small className="type-small block text-pretty text-muted-foreground">You hadn’t picked, so you got the best one free</small>}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {turn.open && (
+            <Btn small data-turn-change className="flex-none" onClick={() => openPick({ leagueId })}>
+              Change
+            </Btn>
+          )}
+        </div>
+      </Card>
+    );
+  if (turn.nobodyFree)
+    return (
+      <Card state="none">
+        <b className="type-row block">Nobody’s left to pick</b>
+        <small className="type-small block text-muted-foreground">You play on with {turn.team.length}</small>
+      </Card>
+    );
+  return null;
+}
+
+/** Where a game has swaps: one of yours still in, for somebody free, at the foot of their own card. Null with none left, or nobody of yours. */
+export function useSwap(show: ShowData, leagueId: string | null | undefined, id: string | null | undefined): (() => void) | null {
+  const { turn } = useOwnTurn(show, leagueId ?? "");
+  if (!turn?.open || !turn.swaps?.left || !turn.team.some((f) => f.id === id)) return null;
+  return () => openPick({ leagueId: leagueId!, swap: id! });
+}
+
+/** Everybody this game's replaced, one tap away. Not there till there's somebody, but for whoever runs it, who can help a friend from it. */
+export function ReplacementsDoor({ show, leagueId, runs }: { show: ShowData; leagueId: string; runs: boolean }) {
+  const { week, turn } = useOwnTurn(show, leagueId);
+  const page = useReplacementsPage();
+  const last = turn ? placesIn(turn)[0] : null;
+  if (!week || (!week.replaced && !runs)) return null;
+  return (
+    <button type="button" data-replacements-door={week.replaced} onClick={page.show} className="nd-press mt-3 flex min-h-14 w-full items-center gap-3 rounded-[4px] bg-card px-3.5 py-2.5 text-left">
+      <b className="min-w-0 flex-1 text-row">Replacements</b>
+      {last?.now && <Head who={last.now} size={30} />}
+      {week.replaced > 0 && <span className="type-num text-num-row text-muted-foreground">{week.replaced}</span>}
+      <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
+    </button>
+  );
+}

@@ -584,6 +584,18 @@ test("withSpec writes only the parts that change, and the result always reads as
   }
 });
 
+test("replaced as you go: which games, what the rules say of it, and nothing of a waiver week; the rest keep theirs", () => {
+  const L = G.PRESETS["weekly-lineup"];
+  const wv = (w, more = {}) => ({ ...L, ...more, extras: { ...L.extras, waivers: { ...G.NO_WAIVERS, replace: "always", ...w } } });
+  const swaps = { schedule: "every", every: 3, swaps: 1 };
+  const said = (s) => G.describeSpec(s, { show: "Survivor 51", castaway: "castaway" }).rules.filter((r) => /pick|waiver|swap/i.test(r) && !/^Draft/.test(r));
+  assert.deepEqual([wv({}), wv({ windows: swaps }), wv({ replace: "windows", windows: swaps }), wv({ from: { phase: "merged" } }), wv({}, { get: { by: "draft", own: "exclusive", each: 5, order: "snake" } })].map(G.asYouGo), [true, true, false, false, false]);
+  assert.deepEqual(said(wv({})), ["When somebody’s out, pick someone new. Forget, and the best one free comes in."]);
+  assert.deepEqual(said(wv({ replace: "whenShort", windows: swaps })), ["When your team can’t play three, pick someone new for whoever’s out. Forget, and the best one free comes in.", "You can swap one of yours every 3 episodes."]);
+  assert.match(said(wv({ replace: "windows", windows: swaps }))[0], /on waivers/);
+  assert.deepEqual([G.swapsAsYouGo(wv({ windows: swaps })), G.swapsAsYouGo(wv({ windows: { ...swaps, schedule: "manual" } }))], [{ of: 1, every: 3 }, null]);
+});
+
 test("describeSpec: the sentence for each game, and the details nobody asked about", () => {
   const ctx = { show: "Survivor 51", castaway: "castaway" };
   const say = (spec, c = ctx) => G.describeSpec(spec, c).sentence;
@@ -633,7 +645,7 @@ test("describeSpec: the sentence for each game, and the details nobody asked abo
   assert.deepEqual(details(G.PRESETS["weekly-lineup"]), {
     draft: ["In private, revealed at once · No clock on a pick · no time set", true],
     join: ["Anyone on the couch", true],
-    waivers: ["No replacements · no windows unless you open one", true],
+    waivers: ["No replacements · no swaps", true],
     bets: ["Ended; any made earlier keep their points", true],
     finale: ["Off", true],
     // Settings Round 4: no Starters detail (the app hides others' lineups until the lock whatever it says); the freeze in Manage's words.

@@ -1,47 +1,29 @@
 "use client";
 
 import { ChevronDown } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import type { ReplacedRow } from "@/lib/game/pick-view";
+import { airedAt } from "../../clock";
 import { Avatar } from "../../ui/bars";
 import { Btn } from "../../ui/parts";
-import { InFor } from "./faces";
-import { andList, num, type Friend, type Someone } from "./types";
+import { Head, InFor } from "./faces";
+import { andList, num } from "./types";
 
 // Replacements (docs/design-round/replacements-spec.md): every one a game has had, newest first, a row each. To a player it's the news, to whoever runs
 // the game it's where a friend on the phone is helped and a mistake is put back, and to somebody who loves the numbers it's the record: who picked and
 // when, who has them too, what they've scored since. One list for all three; the row opens for the last two.
 
-export interface CameIn {
-  id: string;
-  episode: number;
-  whose: Friend;
-  out: Someone;
-  /** Nobody yet: they haven't picked. */
-  now?: Someone | null;
-  /** Who picked: them, the app because they didn't, or a friend for them. */
-  by?: "them" | "app" | Friend;
-  /** "Thursday, 9:14 PM". */
-  when?: string;
-  /** What they've scored since they came in, and over how many episodes. */
-  since?: { points: number; episodes: number };
-  /** Who else has them too. */
-  also?: Friend[];
-  /** Nobody yet because they haven't watched it: they aren't told, and nobody's hurried. */
-  unseen?: boolean;
-  /** It can still be put back: nobody's played an episode with them. */
-  undo?: boolean;
-}
+type Who = ReplacedRow["whose"];
+const nameOf = (f: Who) => (f.you ? "You" : f.name);
 
-const nameOf = (f: Friend) => (f.you ? "You" : f.name);
-
-function byWords(x: CameIn): string {
+function howWords(x: ReplacedRow): string {
   const who = nameOf(x.whose);
-  if (x.by === "app") return `${x.whose.you ? "You didn’t" : `${who} didn’t`} pick, so the app did`;
-  if (x.by && typeof x.by === "object") return `${nameOf(x.by)} picked for ${x.whose.you ? "you" : who}`;
+  if (x.how === "app") return `${x.whose.you ? "You didn’t" : `${who} didn’t`} pick, so the app did`;
+  if (x.how === "friend") return x.by ? `${nameOf(x.by)} picked for ${x.whose.you ? "you" : who}` : `Picked for ${x.whose.you ? "you" : who}`;
   return `${who} picked`;
 }
 
-function Fact({ label, children }: { label: string; children: React.ReactNode }) {
+function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex min-h-9 items-center justify-between gap-4 border-t border-border py-1.5 first:border-t-0">
       <span className="flex-none text-detail text-muted-foreground">{label}</span>
@@ -50,34 +32,49 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
   );
 }
 
-function Row({ x, runs, open, onOpen, onPickFor, onUndo, words }: { x: CameIn; runs: boolean; open: boolean; onOpen: () => void; onPickFor: (x: CameIn) => void; onUndo: (x: CameIn) => void; words: string }) {
+interface Acts {
+  /** For whoever runs the game a friend's place, for anybody their own: opens the pick. */
+  onPick: (x: ReplacedRow) => void;
+  onUndo: (x: ReplacedRow) => Promise<unknown>;
+}
+
+function Row({ x, lost, open, onOpen, episode, onPick, onUndo }: { x: ReplacedRow; /** Two of theirs out that night, and nobody in for either: one row. */ lost: ReplacedRow["out"][]; open: boolean; onOpen: () => void; episode: string } & Acts) {
   const [asks, setAsks] = useState(false);
   const face = (
     <span className={`flex-none rounded-[3px] ${x.whose.you ? "outline-2 outline-offset-1 outline-foreground" : ""}`}>
-      <Avatar id={x.whose.id} name={x.whose.name} size={28} />
+      <Avatar id={x.whose.userId ?? x.whose.playerId} name={x.whose.name} size={28} bot={x.whose.bot} />
     </span>
   );
   if (!x.now)
     return (
-      <li data-came-in={x.whose.name} data-open-place className="flex min-h-[68px] flex-wrap items-center gap-3 border-t border-border px-3.5 py-2.5 first:border-t-0">
+      <li data-came-in={x.whose.name} data-open-place={x.unseen ? "unseen" : "open"} className="flex min-h-[68px] flex-wrap items-center gap-3 border-t border-border px-3.5 py-2.5 first:border-t-0">
         {face}
-        <InFor out={x.out} />
+        {lost.length > 1 ? (
+          <span className="flex flex-none gap-1.5" aria-hidden>
+            {lost.map((o) => (
+              <Head key={o.id} who={o} size={40} out />
+            ))}
+          </span>
+        ) : (
+          <InFor out={x.out} />
+        )}
         <span className="min-w-[72px] flex-1">
           <b className="type-row block">{nameOf(x.whose)}</b>
-          <small className="type-small block text-pretty text-muted-foreground">{x.unseen ? `Hasn’t watched ${words} yet` : x.whose.you ? "Still to pick" : "Hasn’t picked yet"}</small>
+          <small className="type-small block text-pretty text-muted-foreground">{x.unseen ? `Hasn’t watched ${episode} yet` : "Hasn’t picked yet"}</small>
         </span>
-        {runs && !x.whose.you && !x.unseen && (
-          <Btn small data-pick-for={x.whose.name} className="flex-none" onClick={() => onPickFor(x)}>
+        {!x.unseen && (
+          <Btn small data-pick-for={x.whose.name} className="flex-none" onClick={() => onPick(x)}>
             Pick for {x.whose.name}
           </Btn>
         )}
       </li>
     );
+  const their = x.whose.you ? "your" : `${x.whose.name}’s`;
   return (
     <li data-came-in={x.whose.name} className="border-t border-border first:border-t-0">
       <button type="button" data-came-in-open aria-expanded={open} onClick={onOpen} className="nd-press flex min-h-[68px] w-full items-center gap-3 px-3.5 py-2.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground">
         {face}
-        <InFor out={x.out} now={x.now} />
+        <InFor out={x.out} now={x.now} swap={x.swap} />
         <span className="min-w-0 flex-1">
           <b className="type-row block text-pretty">
             {x.now.name} <span className="font-normal text-muted-foreground">for {x.out.name}</span>
@@ -90,59 +87,67 @@ function Row({ x, runs, open, onOpen, onPickFor, onUndo, words }: { x: CameIn; r
         <div className="nd-unfold px-3.5 pb-3.5">
           <div className="rounded-[4px] bg-secondary px-3 py-1">
             <Fact label="How">
-              {byWords(x)}
-              {x.when ? <span className="block font-normal text-muted-foreground">{x.when}</span> : null}
+              {howWords(x)}
+              {x.at ? <span className="block font-normal text-muted-foreground">{airedAt(Date.parse(x.at))}</span> : null}
             </Fact>
-            {!!x.also?.length && <Fact label={`Has ${x.now.name} too`}>{andList(x.also.map(nameOf))}</Fact>}
+            {x.also.length > 0 && <Fact label={`Has ${x.now.name} too`}>{andList(x.also.map(nameOf))}</Fact>}
             {x.since && (
               <Fact label="Since then">
                 {num(x.since.points)} {x.since.points === 1 ? "point" : "points"} in {x.since.episodes} {x.since.episodes === 1 ? "episode" : "episodes"}
               </Fact>
             )}
           </div>
-          {runs &&
-            x.undo &&
-            (asks ? (
-              <div data-undo-asks className="mt-3">
-                <p className="text-pretty text-body-small">
-                  {x.now.name} comes off {x.whose.you ? "your" : `${x.whose.name}’s`} team, and {x.whose.you ? "you pick" : `${x.whose.name} picks`} again. Nobody’s points change.
-                </p>
-                <div className="mt-2 grid grid-cols-2 gap-2">
-                  <Btn small onClick={() => setAsks(false)}>
-                    Keep {x.now.name}
-                  </Btn>
-                  <Btn small data-undo-yes onClick={() => (setAsks(false), onUndo(x))}>
-                    Undo it
-                  </Btn>
-                </div>
+          {asks ? (
+            <div data-undo-asks className="mt-3">
+              <p className="text-pretty text-body-small">
+                {x.now.name} comes off {their} team, and {x.whose.you ? "you pick" : `${x.whose.name} picks`} again. Nobody’s points change.
+              </p>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <Btn small onClick={() => setAsks(false)}>
+                  Keep {x.now.name}
+                </Btn>
+                <Btn small data-undo-yes action={() => onUndo(x)}>
+                  Undo it
+                </Btn>
               </div>
-            ) : (
-              <Btn small data-undo className="mt-3" onClick={() => setAsks(true)}>
-                Undo
-              </Btn>
-            ))}
+            </div>
+          ) : (
+            (x.change || x.undo) && (
+              <div className="mt-3 flex gap-2">
+                {x.change && (
+                  <Btn small data-change onClick={() => onPick(x)}>
+                    Change
+                  </Btn>
+                )}
+                {x.undo && (
+                  <Btn small data-undo onClick={() => setAsks(true)}>
+                    Undo
+                  </Btn>
+                )}
+              </div>
+            )
+          )}
         </div>
       )}
     </li>
   );
 }
 
-/** The list, by episode. `runs`: whoever's looking runs the game. */
-export function WhoCameIn({ list, runs = false, start = null, word = "Episode", onPickFor = () => {}, onUndo = () => {} }: { list: CameIn[]; runs?: boolean; /** A row open as it's drawn. */ start?: string | null; word?: string; onPickFor?: (x: CameIn) => void; onUndo?: (x: CameIn) => void }) {
-  const [open, setOpen] = useState<string | null>(start);
+/** The list, by episode. */
+export function WhoCameIn({ list, episode, ...acts }: { list: ReplacedRow[]; /** An episode's own name. */ episode: (n: number) => string } & Acts) {
+  const [open, setOpen] = useState<string | null>(null);
   const eps = [...new Set(list.map((x) => x.episode))].sort((a, b) => b - a);
+  // Everybody of one friend's that night with nobody in for them yet, told by the first.
+  const empty = (x: ReplacedRow) => (x.now ? [] : list.filter((y) => !y.now && y.episode === x.episode && y.whose.playerId === x.whose.playerId));
+  const night = (n: number) => list.filter((x) => x.episode === n && (x.now || empty(x)[0] === x));
   return (
     <div data-who-came-in={list.length} className="flex flex-col gap-4">
       {eps.map((n) => (
         <section key={n}>
-          <h2 className="type-label mb-2 px-3.5 text-muted-foreground">
-            {word} {n}
-          </h2>
+          <h2 className="type-label mb-2 px-3.5 text-muted-foreground">{episode(n)}</h2>
           <ul className="overflow-hidden rounded-[6px] bg-card">
-            {list
-              .filter((x) => x.episode === n)
-              .map((x) => (
-                <Row key={x.id} x={x} runs={runs} open={open === x.id} onOpen={() => setOpen(open === x.id ? null : x.id)} onPickFor={onPickFor} onUndo={onUndo} words={`${word} ${n}`} />
+            {night(n).map((x) => (
+                <Row key={x.id} x={x} lost={empty(x).map((y) => y.out)} open={open === x.id} onOpen={() => setOpen(open === x.id ? null : x.id)} episode={episode(n)} {...acts} />
               ))}
           </ul>
         </section>

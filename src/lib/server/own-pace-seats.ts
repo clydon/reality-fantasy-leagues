@@ -31,10 +31,10 @@ export type MarkMemo = Map<string, Promise<number>>;
  * Each seat at its own pace's mark, by player id (only theirs: the couch's "Waiting on" and the moves' window read it): the lowest of
  * its accounts' marks (watchMark's, read for every seat in one query), EVERYTHING when it has none. In a live game every person's seat
  * plays at its own pace, so a season of short games asked this of every seat of every game (E2: 7 of a busy season's 8.4 seconds);
- * `memo` keeps each account's mark across the games of one read.
+ * `memo` keeps each account's mark across the games of one read. `every`: each person's seat, in a game that closes for everybody at once too.
  */
-export async function paceMarks(leagueId: string, state: LeagueState, db: Queryable = pool, memo?: MarkMemo): Promise<Map<string, number>> {
-  const seats = (state.players ?? []).filter((p) => StateLogic.GhostLogic.playsOwnPace(state, p.id)).map((p) => p.id);
+export async function paceMarks(leagueId: string, state: LeagueState, db: Queryable = pool, memo?: MarkMemo, every = false): Promise<Map<string, number>> {
+  const seats = (state.players ?? []).filter((p) => (every && !p.automated) || StateLogic.GhostLogic.playsOwnPace(state, p.id)).map((p) => p.id);
   const out = new Map<string, number>();
   if (!seats.length) return out;
   const { rows } = await db.query(

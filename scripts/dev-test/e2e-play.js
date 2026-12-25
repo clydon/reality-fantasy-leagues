@@ -1885,8 +1885,8 @@ async function browserLineup(r, n, k, want) {
       await p.locator("[data-strip]").first().click();
       // The strip opens the move it names (round e3r: the lineup straight away), or the to-do list when two are due (Before Ep N: its
       // row for this game's move, Do it), or Waivers when a replacement is the move due (then the lineup from the game page).
-      await p.locator("[data-moves-row], [data-starter], [data-wv-week]").first().waitFor({ timeout: 20000 });
-      if (await p.locator("[data-wv-week]").count()) {
+      await p.locator("[data-moves-row], [data-starter], [data-wv-week], [data-pick-someone]").first().waitFor({ timeout: 20000 });
+      if (await p.locator("[data-wv-week], [data-pick-someone]").count()) {
         r.stripToWaivers = (r.stripToWaivers || 0) + 1;
         await p.goto(`${BASE}/show/${r.season.seasonId}/game/${r.leagueId}`, { waitUntil: "domcontentloaded" });
         await p.locator("[data-edit-lineup]").first().waitFor({ timeout: 60000 });
@@ -3137,6 +3137,7 @@ async function claims(r, n) {
   const me = r.seats[0];
   const st = await stateOf(r.leagueId);
   const W = S().WaiverLogic;
+  if (S().AsYouGoLogic.on(st)) return picksNew(r, n, st);
   const owed = W && W.pickupsOwed ? W.pickupsOwed(st, r.pids[me.username]) : null;
   const e = r.episodes[n];
   e.waivers = { owed: {} };
@@ -3189,6 +3190,50 @@ async function claims(r, n) {
     r.problems.push(`Ep ${n}: the playing seat's replacement didn't go through in the browser: ${String(err.message).split("\n")[0]}`);
     break;
   }
+  }
+}
+/** The same in a game that replaces as you go (AsYouGoLogic: a show's shared teams): whoever of the playing seat's is out is replaced on the game's page, the
+ *  second face first and then the first (a changed mind), and it's theirs there and then. The others leave it to the game. */
+async function picksNew(r, n, st) {
+  const A = S().AsYouGoLogic;
+  const e = r.episodes[n];
+  e.waivers = { owed: {} };
+  const turnOf = (pid) => A.window(st, pid, S().GhostLogic.isCatchingUp(st, pid) ? null : n - 1, Date.now());
+  for (const seat of r.seats) {
+    const pid = r.pids[seat.username];
+    const w = turnOf(pid);
+    const o = w && w.after === n - 1 ? A.open(S().GhostLogic.viewFor(st, pid, w.after), pid, w.after) : null;
+    if (o && o.count) e.waivers.owed[seat.label] = o.count;
+  }
+  const pid = r.pids[r.seats[0].username];
+  if (!e.waivers.owed[r.seats[0].label]) return;
+  const { page: p } = await browser(r);
+  const dir = path.join(OUT, "moves");
+  try {
+    await p.goto(`${BASE}/show/${r.season.seasonId}/game/${r.leagueId}`, { waitUntil: "domcontentloaded" });
+    await p.locator('[data-turn="open"] [data-replace]').waitFor({ timeout: 60000 });
+    await E2E.shot(p, path.join(dir, `ep${n}-replace.jpg`));
+    await p.locator('[data-turn="open"] [data-replace]').click();
+    const picked = [];
+    for (let spot = 0; spot < 6 && (await p.locator('[data-pick-someone="open"]').waitFor({ timeout: spot ? 1500 : 20000 }).then(() => true, () => false)); spot++) {
+      const free = await p.locator('[data-pick-someone] [data-pick]:not([aria-pressed="true"])').evaluateAll((els) => els.map((x) => x.getAttribute("data-pick")));
+      const tap = async (nm) => (await p.locator(`[data-pick-someone] [data-pick="${nm}"]`).first().click(), await p.waitForTimeout(300));
+      // (With one place to fill, a second tap changes the first; with more, it would fill the next.)
+      if (free[1] && e.waivers.owed[r.seats[0].label] === 1) await tap(free[1]);
+      await tap(free[0]);
+      picked.push(free[0]);
+    }
+    await E2E.shot(p, path.join(dir, `ep${n}-replaced.jpg`));
+    await p.locator("[data-pick-done]").click();
+    await p.waitForTimeout(1500);
+    const now = await stateOf(r.leagueId);
+    const made = A.made(now, pid, n - 1).map((tx) => castName(now, tx.addedCastawayId));
+    const said = await textOf(p, '[data-turn="in"]');
+    e.waivers.claim = { who: picked[0], button: said, guard: said };
+    (r.guards ||= []).push({ at: `Ep ${n}`, what: `Replace: ${picked.join(", then ")} tapped, the first after a changed mind`, expect: "in there and then, one move a place", ok: made.length === picked.length && picked.every((x) => made.some((y) => y.startsWith(x) || x.startsWith(y.split(" ")[0]))), saw: `${made.join(", ")} · ${said}` });
+  } catch (err) {
+    await E2E.shot(p, path.join(dir, `ep${n}-replace-stopped.jpg`)).catch(() => {});
+    r.problems.push(`Ep ${n}: the playing seat's replacement didn't go through in the browser: ${String(err.message).split("\n")[0]}`);
   }
 }
 /** The open waiver week's stored times moved back by its processing hours and a minute (its openedAt and processAt; closesAt where it

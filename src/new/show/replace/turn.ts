@@ -1,0 +1,106 @@
+import type { PickFace, PickPlace, PickTurn } from "@/lib/game/pick-view";
+import { epName, type ShowWords } from "@/lib/game/show-words";
+import { lockTime } from "../../clock";
+
+// A turn as it's being chosen (docs/design-round/replacements-spec.md): the server's, with what's been tapped since laid over it, so a face lands where the
+// other one was the moment it's tapped, on every screen that draws your team. Pure but for the taps kept here: nothing reads or writes the server (host.tsx).
+
+/** Somebody tapped for a place (null: taken back). `at`: when the server had it, Infinity while it's on its way; a turn read since then has it already. */
+export interface Tapped {
+  now: string | null;
+  at: number;
+  n: number;
+}
+type Taps = Map<string, Tapped>;
+
+const all = new Map<string, Taps>();
+const listeners = new Set<() => void>();
+let version = 0;
+const said = () => (version++, listeners.forEach((f) => f()));
+export const tapsHeard = (f: () => void) => {
+  listeners.add(f);
+  return () => void listeners.delete(f);
+};
+export const tapsVersion = () => version;
+
+export const turnKey = (leagueId: string, t: Pick<PickTurn, "playerId" | "after">) => `${leagueId}:${t.playerId}:${t.after}`;
+
+let n = 0;
+/** Tapped: drawn at once. Its number, for settling it. */
+export function tap(key: string, out: string, now: string | null): number {
+  const of = all.get(key) ?? new Map<string, Tapped>();
+  all.set(key, of.set(out, { now, at: Infinity, n: ++n }));
+  said();
+  return n;
+}
+/** The server has it (`ok`), or wouldn't: gone, unless something's been tapped for the same place since. */
+export function settle(key: string, out: string, which: number, ok: boolean) {
+  const of = all.get(key);
+  const t = of?.get(out);
+  if (!of || t?.n !== which) return;
+  if (ok) of.set(out, { ...t, at: Date.now() });
+  else of.delete(out);
+  said();
+}
+
+/** The turn with what's been tapped since `read` (when it came from the server) laid over it. */
+export function withTaps(t: PickTurn, leagueId: string, read: number, swap?: string): PickTurn {
+  const taps = [...(all.get(turnKey(leagueId, t)) ?? [])].filter(([, x]) => x.at > read);
+  if (!taps.length && !swap) return t;
+  const faces = new Map<string, PickFace>([...t.free, ...t.team, ...t.places.flatMap((p) => (p.now ? [p.out, p.now] : [p.out]))].map((f) => [f.id, f]));
+  const faceOf = (id: string | null) => (id ? (faces.get(id) ?? null) : null);
+  const on = new Map(taps);
+  const places: PickPlace[] = t.places.map((p) => {
+    const x = on.get(p.out.id);
+    return x ? { ...p, now: faceOf(x.now), how: x.now ? "you" : null } : p;
+  });
+  // Somebody still in, swapped: a place of their own; one taken back is no place at all, but for the one being chosen for now.
+  for (const [out, x] of on) if (x.now && faceOf(out) && !places.some((p) => p.out.id === out)) places.push({ out: faceOf(out)!, now: faceOf(x.now), swap: true, how: "you" });
+  if (swap && faceOf(swap) && !places.some((p) => p.out.id === swap)) places.push({ out: faceOf(swap)!, now: null, swap: true, how: null });
+  const kept = places.filter((p) => p.now || !p.swap || p.out.id === swap);
+  const gone = new Set(kept.flatMap((p) => (p.now ? [p.out.id, p.now.id] : [p.out.id])));
+  const back = t.places.filter((p) => p.swap && !kept.includes(p) && !kept.some((k) => k.out.id === p.out.id)).map((p) => p.out);
+  const swaps = (ps: PickPlace[]) => ps.filter((p) => p.swap && p.now).length;
+  return {
+    ...t,
+    places: kept,
+    team: [...t.team.filter((f) => !gone.has(f.id)), ...back],
+    ...(t.swaps ? { swaps: { ...t.swaps, left: Math.max(0, t.swaps.left - swaps(kept) + swaps(t.places)) } } : {}),
+  };
+}
+
+export const placesLeft = (t: PickTurn) => t.places.filter((p) => !p.now);
+export const placesIn = (t: PickTurn) => t.places.filter((p) => p.now);
+
+/** Whoever comes in for the first place still empty if nobody's picked for it: the server's word, unless they've been picked since. */
+export function ifNotOf(t: PickTurn): PickFace | null {
+  if (!placesLeft(t).some((p) => !p.swap)) return null;
+  const taken = new Set(placesIn(t).map((p) => p.now!.id));
+  return t.free.find((f) => f.id === t.ifNot && !taken.has(f.id)) ?? t.free.find((f) => !taken.has(f.id)) ?? null;
+}
+
+/** What a tap on a face does: whose place, and who's in it now (null: they were tapped again, so they go back). */
+export function tapOn(t: PickTurn, id: string, last?: string | null): { out: string; now: string | null } | null {
+  const has = t.places.find((p) => p.now?.id === id);
+  if (has) return { out: has.out.id, now: null };
+  // The first place still empty; with none, the one filled last changes.
+  const to = placesLeft(t)[0] ?? t.places.find((p) => p.out.id === last) ?? t.places.at(-1);
+  return to ? { out: to.out.id, now: id } : null;
+}
+
+/** When it's by, as this game has it: a clock, or your own next episode. */
+export interface When {
+  /** "by Wed 8 PM" · "before you watch Episode 6". */
+  by: string;
+  /** "Wed 8 PM" · "you watch Episode 6". */
+  until: string;
+  /** The first one whoever comes in plays in: "Episode 8". */
+  from: string;
+}
+export function whenOf(t: Pick<PickTurn, "from" | "until" | "watch">, words: Pick<ShowWords, "episode" | "ep" | "names">, whose?: string): When {
+  const from = epName(words, t.from, "long");
+  if (t.watch) return { by: `before ${whose ? `${whose} watches` : "you watch"} ${from}`, until: `${whose ? `${whose} watches` : "you watch"} ${from}`, from };
+  if (!t.until) return { by: `before ${from}`, until: `${from} airs`, from };
+  const at = lockTime(Date.parse(t.until));
+  return { by: `by ${at}`, until: at, from };
+}

@@ -44,6 +44,13 @@ export interface WaiverRunUndo {
   periodId: string;
 }
 
+/** Somebody picked for a friend, in a game that replaces as you go (replace.ts): whoever came in for them after that episode goes back. */
+export interface ReplaceUndo {
+  type: "replace";
+  playerId: string;
+  episode: number;
+}
+
 /** Someone taken out of a game, or who left it (tier 3): their seat and membership come back. */
 export interface MemberUndo {
   type: "member";
@@ -148,7 +155,7 @@ export interface BotUndo {
   seats?: BotSeatSnapshot[];
 }
 
-export type ChangeUndo = ResultsUndo | SettingsUndo | RoleUndo | SettingsSetUndo | WaiverRunUndo | MemberUndo | SubmissionUndo | RulingUndo | RulingsUndo | RulebookUndo | DraftPickUndo | GameUndo | EpisodeLockUndo | QuestionsUndo | BotUndo;
+export type ChangeUndo = ResultsUndo | SettingsUndo | RoleUndo | SettingsSetUndo | WaiverRunUndo | ReplaceUndo | MemberUndo | SubmissionUndo | RulingUndo | RulingsUndo | RulebookUndo | DraftPickUndo | GameUndo | EpisodeLockUndo | QuestionsUndo | BotUndo;
 
 export interface ChangeSpec {
   /** Who did it; null when it applied on its own. */

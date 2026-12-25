@@ -15,6 +15,7 @@ import { deletedHere, restoreGame } from "./end-game";
 import { refused } from "./game-writes";
 import { undoRulebookChange } from "./ours";
 import { notifyPointsBack } from "./push-events";
+import { undoReplace } from "./replace";
 import { setLeagueRole } from "./roles";
 import { putSeatBack } from "./seat-back";
 import { shareCheck } from "./shared-seats";
@@ -293,6 +294,8 @@ export async function undoBatch(user: SessionUser, seasonId: string, couchId: st
         if (!p || p.id !== undo.periodId || p.phase !== "processed" || !p.run) throw new HttpError(409, "That waiver run can't be taken back any more");
         const refused = undoRun(s);
         if (refused) throw new HttpError(409, refused);
+      } else if (undo.type === "replace") {
+        await undoReplace(client, r.league_id, s, undo);
       } else if (undo.type === "draftPick") {
         // Only the draft's last pick comes back (the one after it was made with it gone from the board).
         const last = s.draftLog?.[s.draftLog.length - 1];

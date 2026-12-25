@@ -494,6 +494,8 @@ declare const StateLogic: {
   AsYouGoLogic: {
     /** Whether this game replaces as you go. */
     on(state: LeagueState): boolean;
+    /** Whether it's a game that would, whether or not it's set to replace anybody now. */
+    kind(state: LeagueState): boolean;
     /** Whether a logged move is one of these (a waiver week's carry their week). */
     isOne(tx: MidSeasonLogEntry | null | undefined): boolean;
     /** The game's swaps: `of` each, every `every` episodes; null with none. */

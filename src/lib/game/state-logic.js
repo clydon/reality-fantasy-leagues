@@ -8507,6 +8507,8 @@ class WaiverLogic {
       if(feel === 'competitive') X -= 1;
       waiverWindows = X <= 1 ? { schedule: 'everyEpisode', every: 2, swaps: 1 } : { schedule: 'every', every: X, swaps: 1 };
     }
+    // Shared teams replace as you go (AsYouGoLogic), and swaps are off till somebody turns them on (the user, 2026-12-25: twelve offered, none used).
+    if(shared) waiverWindows = { ...waiverWindows, swaps: 0 };
     // A10 part 3c: a stock market trades: a window after every episode, the whole team each, and someone gone home sold and
     // replaced whenever, whatever the feel (game-spec marketWaivers).
     if(o.market){
@@ -9525,11 +9527,13 @@ class WaiverLogic {
 // nobody was asked). One-of-a-kind teams, a game that replaces in windows or once a phase starts, and every sport keep their weeks (WaiverLogic).
 class AsYouGoLogic {
   static on(state){
+    return AsYouGoLogic.kind(state) && (WaiverLogic.replaceRule(state) !== 'never' || !!AsYouGoLogic.swaps(state));
+  }
+  /** Whether it's a game that would (its settings page), whether or not it's set to replace anybody now. */
+  static kind(state){
     if(!WaiverLogic.supported(state) || ownershipModeOf(state) !== 'shared') return false;
     if(!MidSeasonLogic.isShared(state, 'replace') || !MidSeasonLogic.isShared(state, 'swap') || GhostLogic.kicksOff(state)) return false;
-    const rule = WaiverLogic.replaceRule(state);
-    if(rule === 'windows' || WaiverLogic.startsAt(state)) return false;
-    return rule !== 'never' || !!AsYouGoLogic.swaps(state);
+    return WaiverLogic.replaceRule(state) !== 'windows' && !WaiverLogic.startsAt(state);
   }
   /** Whether a logged move is one of these (a waiver week's carry the week they belong to). */
   static isOne(tx){ return !!tx && !tx.periodId && (tx.via === 'pick' || tx.via === 'for' || tx.via === 'auto'); }
@@ -9559,7 +9563,8 @@ class AsYouGoLogic {
     const last = lastCompletedEpisode(state);
     if(last === null) return null;
     const late = GhostLogic.lateWindow(state, playerId, Number.isInteger(mark) ? mark : Infinity, t);
-    if(late) return late.episode - 1 >= from ? { after: late.episode - 1, until: late.until, watch: true } : null;
+    // (Further back than one, nothing: the episode it would be after is one they haven't seen.)
+    if(late) return late.episode - 1 >= from && !(Number.isInteger(mark) && mark < late.episode - 1) ? { after: late.episode - 1, until: late.until, watch: true } : null;
     if((Number.isInteger(mark) && mark < last) || last < from || !inPlay(state, last + 1)) return null;
     const next = epOf(last + 1);
     if(next && (closedForPlay(next, t) || EpisodeLogic.hasResults(next))) return null;

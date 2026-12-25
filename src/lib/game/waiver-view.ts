@@ -5,6 +5,7 @@ import { castawayEventStats } from "./active-roster-rows";
 import { telling } from "./episode-view";
 import { castOf, type CastFace, type GameRefIn, type UserOf } from "./game-view";
 import { phaseWord, ruleAnswers, waiversAhead } from "@/lib/game/waiver-sentences";
+import { movesMade, type PickTurn } from "./pick-view";
 
 // Simple waivers as one player reads them (docs/PLAN-new-design.md step 6a; the mock's waivers.js, "simple"): the week
 // that's running in one of your games, who of yours to replace and how many optional swaps you have, your whole team,
@@ -63,6 +64,11 @@ export interface WaiverWeek extends GameRefIn {
   done: SeatDone | null;
   /** Shared ownership: anyone can have the same castaway, so no order and no backups. */
   shared: boolean;
+  /** It replaces as you go (StateLogic.AsYouGoLogic): no weeks, so nothing below about one is ever set. `turn`: what's yours to choose now, or who's just
+   *  come in (pick-view.ts pickTurn); `replaced`: how many it's replaced as far as you've watched, on the Replacements page. */
+  asYouGo: boolean;
+  turn: PickTurn | null;
+  replaced: number;
   /** The week's episode isn't revealed yet: reveal it first (nothing here says who left). */
   revealFirst: number | null;
   /** When the week's claims run (open) or it closes (a held week), said to every seat, revealed or not: the schedule sets it (a day
@@ -290,6 +296,16 @@ function lanesOf(view: LeagueState, now: number) {
   };
 }
 
+/** A game that replaces as you go has no week: its turn (the server's to work out) and how many it's replaced, and nothing else to say here. */
+function noWeek(game: GameRefIn, view: LeagueState, playerId: string): WaiverWeek {
+  return {
+    ...game, playerId, done: seatDone(view, playerId), shared: true, asYouGo: true, turn: null, replaced: movesMade(view),
+    window: null, missedWindow: null, nextWindow: null, over: null, season: [], revealFirst: null, closes: null, soFar: 0, spotsRule: false, missed: null, stage: "none", period: null,
+    replace: [], outIds: [], nobodyFree: false, swapsAllowed: 0, swapsLeft: 0, team: [], weeksThrough: null, free: [], holders: {}, taken: [], needs: null, spots: [], order: [], orderBy: "leastPoints",
+    fallback: true, freeAgency: false, run: null, runs: [], how: { out: "", swap: "", order: "", lanes: { episodes: [], now: 0, replace: [], swap: [] }, starts: null },
+  };
+}
+
 /**
  * Your waiver week in one game, or null when the game has no waivers. `full`: the league's state (its waiver clock run);
  * `seen`: your mark (null: everything); `pairs`: your own claim for the week running, read for you alone; `scored`: points and
@@ -299,6 +315,7 @@ export function waiverWeek(game: GameRefIn, full: LeagueState, playerId: string,
   const W = StateLogic.WaiverLogic;
   if (!W.supported(full)) return null;
   const view = StateLogic.GhostLogic.viewFor(full, playerId, seen);
+  if (StateLogic.AsYouGoLogic.on(full)) return noWeek(game, view, playerId);
   const current = W.current(view);
   // At your own pace a seat's copy stops at its mark, so a week opened by an episode further on isn't in it at all, while a shared game
   // runs it on the clock (round e3m: the Fan, at Ep 1, was told nothing before Ep 4's week ran). Its time and whether it's a window
@@ -421,6 +438,9 @@ export function waiverWeek(game: GameRefIn, full: LeagueState, playerId: string,
     playerId,
     done,
     shared,
+    asYouGo: false,
+    turn: null,
+    replaced: 0,
     window,
     missedWindow,
     nextWindow,

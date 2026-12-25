@@ -65,7 +65,7 @@ export interface HeroM {
 
 /** Where the strip goes: Your moves at a tab, a page (the draft room, Waivers), the questions (on this page or their sheet), the
  *  bingo card, Call it. */
-export type Go = { tab: "lineup" | "pool" | "outlast" } | { href: string } | { sheet: true } | { bingo: number } | { call: number } | { twist: true } | { slots: true } | null;
+export type Go = { tab: "lineup" | "pool" | "outlast" } | { href: string } | { pick: true } | { sheet: true } | { bingo: number } | { call: number } | { twist: true } | { slots: true } | null;
 
 export interface StripM {
   kind: "move" | "answers" | "bingo" | "calls" | "twist" | "slots" | "out" | "set" | "over" | "start";
@@ -132,7 +132,7 @@ export interface MoveIn {
   title: string;
   line: string;
   due: boolean;
-  go: { tab: "lineup" | "pool" | "outlast" } | { href: string };
+  go: { tab: "lineup" | "pool" | "outlast" } | { href: string } | { pick: true };
 }
 
 export interface PageContext {
@@ -571,7 +571,7 @@ export function chipsOf(page: GamePage, line: string, twists?: GameView["twists"
   add(has(page, "move", "vote"), "The couch votes");
   add(has(page, "move", "host"), "A host writes the card");
   add(has(page, "move", "squares"), "Squares");
-  add(has(page, "move", "waivers"), f.refill ? (/merge/i.test(f.refill) ? "Refill at the merge" : "A refill later") : "Waivers");
+  add(has(page, "move", "waivers"), f.refill ? (/merge/i.test(f.refill) ? "Refill at the merge" : "A refill later") : f.asYouGo ? "Replacements" : "Waivers");
   add(has(page, "rider", "beat"), "Beat the bot");
   add(has(page, "rider", "stake") && !!f.bank, `A bank of ${f.bank}`);
   // A tag the short line already says goes ("3 lives" beside "· 3 lives", "The cut" beside "Lowest score is cut", "Buy back in"

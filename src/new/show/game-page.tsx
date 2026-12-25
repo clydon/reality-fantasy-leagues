@@ -50,6 +50,7 @@ import { has } from "@/lib/game/game-page/compile";
 import { pageModel } from "@/lib/game/game-page/model";
 import { MovesSheet } from "./dock";
 import { MovesRun, usePageRun } from "./moves-run";
+import { PickHost, ReplacementsPage } from "./replace/host";
 import { RemindSheet } from "./remind";
 import { faceIn, openMoves } from "./moves";
 import { DrillSheets, totalWords, useDrill } from "./game-sheets";
@@ -872,6 +873,8 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
       {show.header && show.header.show.kind !== "sport" && !show.readOnly && (
         <>
           <MovesRun show={show} />
+          <PickHost show={show} seasonId={seasonId} />
+          <ReplacementsPage show={show} seasonId={seasonId} leagueId={g.leagueId} back={g.name} />
           <RemindSheet show={show} />
         </>
       )}
