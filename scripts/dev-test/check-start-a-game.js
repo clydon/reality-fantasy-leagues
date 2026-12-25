@@ -350,9 +350,10 @@ async function browserHalf(pool, fx, bot) {
   await page.locator('[data-trow="bot"] [data-setup-stepper="n"]').waitFor({ timeout: 5000 }).catch(() => {});
   await tap('[data-trow="bot"] [data-setup-stepper="n"] button[aria-label^="Raise"]');
   await tap('[data-trow="bot"] [data-control="level"] [data-option="sharp"]');
-  check((await page.locator('[data-gallery-choice="bot"][data-chosen]').count()) === 1 && /2/.test(await page.locator('[data-trow="bot"] [data-setup-stepper="n"]').innerText()), `Computer players: on, two of them (${(await page.locator('[data-gallery-choice="bot"]').innerText()).replace(/\n/g, " ")})`);
+  await page.locator('[data-trow="bot"] [data-setup-stepper="n"]', { hasText: "2" }).waitFor({ timeout: 8000 }).catch(() => {});
+  check((await page.locator('[data-gallery-choice="bot"][data-chosen]').count()) === 1 && /2/.test(await page.locator('[data-trow="bot"] [data-setup-stepper="n"]').innerText()), `Computer players: on, two of them (${await page.locator('[data-gallery-choice="bot"][data-chosen]').count()} chosen, ${JSON.stringify(await page.locator('[data-trow="bot"] [data-setup-stepper="n"]').innerText())}; ${(await page.locator('[data-gallery-choice="bot"]').innerText()).replace(/\n/g, " ")})`);
   await shot("04b-bots");
-  await tap("[data-gallery-done]");
+  await tap("[data-gallery-done], [data-sheet-back]");
   await page.locator("[data-gallery=base]").waitFor({ timeout: 10000 });
   check(/2 (computer players|bots)/.test(await page.locator("[data-gallery-startbar]").innerText()), `the Start bar says them: ${(await page.locator("[data-gallery-startbar]").innerText()).replace(/\n/g, " · ")}`);
   const n0 = (await leaguesNow()).length;
@@ -372,23 +373,15 @@ async function browserHalf(pool, fx, bot) {
   if ((await page.locator("[data-gallery-option=lock-own][data-chosen]").count()) === 1) {
     await tap("[data-gallery-row=who]");
     check((await page.locator('[data-gallery-choice="bot"]:not([data-off])').count()) === 1, "on a Prediction sheet at your own pace, Computer players offered: they answer each week as they catch up");
-    await tap("[data-gallery-done]");
+    await tap("[data-gallery-done], [data-sheet-back]");
     await page.locator("[data-gallery=base]").waitFor({ timeout: 10000 });
   }
+  // (When you play is shut again on the way back from Who's playing.)
+  if (!(await page.locator("[data-gallery-option=lock-live]").count())) await tap("[data-gallery-row=pace]");
   await tap("[data-gallery-option=lock-live]");
   await tap("[data-gallery-row=who]");
   check((await page.locator('[data-gallery-choice="bot"]:not([data-off])').count()) === 1, "on a Prediction sheet played Together, Computer players offered: they answer its questions");
-  await openSheet();
-  await tap('[data-gallery-lead="props"], [data-gallery-base="props"]');
-  await page.locator("[data-gallery=base]").waitFor({ timeout: 10000 });
-  await tap("[data-gallery-row=who]");
-  check((await page.locator('[data-gallery-choice="bot"]:not([data-off])').count()) === 1, "on Prop bets, Computer players offered: they answer the card's lines once it's out, and stake (E1b)");
-  // A game in stages (E1e): offered too.
-  await openSheet();
-  await tap('[data-gallery-lead="redraft"], [data-gallery-base="redraft"]');
-  await page.locator("[data-gallery=base]").waitFor({ timeout: 10000 });
-  await tap("[data-gallery-row=who]");
-  check((await page.locator('[data-gallery-choice="bot"]:not([data-off])').count()) === 1, "on Redraft (a game in stages), Computer players offered (E1e)");
+  // (Prop bets and Redraft went from a show's tiles with the gallery pass: start-gallery/menu.js FOLDS. Bots on them are the engine's: botsFit.)
   await shot("05-fantasy-page");
 
   // Saved games on the account: the heart beside Start, the row in Community and saved games, reopened, taken off; and a browser's

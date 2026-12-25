@@ -4433,7 +4433,7 @@ async function atMark(r, mark, n, { looksOnly = false, dirName = `mark-${mark}`,
       wordsAgree(add, eng, [["Tonight's strip", strip], ["the move sheet", sheet], ["the game page", pg.panel], ["the row ahead", pg.ahead && pg.ahead.text]]);
       // At your own pace nothing locks at a clock time: the move sheet the strip opens says so (E3's pool review: "All set · change
       // anything until Wed 10:32 AM").
-      if (PACE === "own" && sheet && !eng.over) add("the move sheet's lock words (own pace)", !/until (Mon|Tue|Wed|Thu|Fri|Sat|Sun|Today|Tomorrow)|locks? (at|when it) air/i.test(sheet), sheet.slice(0, 120), "until you start watching");
+      if (PACE === "own" && sheet && !eng.over) add("the move sheet's lock words (own pace)", !/until (Mon|Tue|Wed|Thu|Fri|Sat|Sun|Today|Tomorrow)\b|locks? (at|when it) air/i.test(sheet), sheet.slice(0, 120), "until you start watching");
       // "Scoring starts with Ep N" only before Ep N's results (as far as this seat has watched).
       const starts = /scoring starts with Ep (\d+)/i.exec(pg.text);
       if (starts) add("\"scoring starts\" only before it has", eng.seen < Number(starts[1]), starts[0], `watched through Ep ${eng.seen}`);

@@ -415,7 +415,8 @@ async function person(pool, who, role = null) {
     push.clear();
     r = await as.kat.call("POST", "/api/couches/join", { code });
     check(r.status === 200 && r.body.already === false, "kat joins the couch with alex's code");
-    await expect((rs) => ["alex", "riley", "jordan", "sam"].every((w) => rs.some((x) => x.who === w)));
+    // Told a while after, with the games they came into (push-events.ts ARRIVAL_MS).
+    await expect((rs) => ["alex", "riley", "jordan", "sam"].every((w) => rs.some((x) => x.who === w)), 100_000);
     const joined = ["alex", "riley", "jordan", "sam"].map((w) => got(w));
     check(joined.every((g) => g.length === 1 && g[0].title === "zt_nd_kat joined ZT Survivor 51"), "everyone on it hears (Invites and join requests)", JSON.stringify(joined.map((g) => g.map((x) => x.title))));
     check(joined.every((g) => g[0].url === "/home"), "it opens Home");
