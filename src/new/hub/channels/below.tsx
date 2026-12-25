@@ -17,6 +17,7 @@ import { openPlan } from "../../couch/watch-plans";
 import { NavLink } from "../../nav";
 import { paths } from "../../routes";
 import { failWords } from "../../ui/busy";
+import { useShown } from "../../ui/loaded";
 import { Btn } from "../../ui/parts";
 import { Sheet } from "../../ui/sheet";
 import { toast } from "../../ui/toast";
@@ -163,20 +164,21 @@ export function Week({ h, home, couch }: { h: Hub; home: Home; couch: Couch | nu
   const asked = params.get("page") === "guide" ? Number(params.get("day") ?? 0) || 0 : null;
   const aim = useRef<number | null>(null);
   const ready = days.length > 0 && !week.isPending;
+  const shown = useShown();
   useEffect(() => {
     if (asked != null) {
       // The address is Home's own first: changing it puts the page back at its top.
       aim.current = asked;
       return router.replace(paths.home, { scroll: false });
     }
-    if (aim.current == null || !ready) return;
     // (Made out of sight till everything under the first screen is in, ui/loaded.tsx: there's nowhere to go to before that. Then it stays put till
     // the page has stood there a moment.)
+    if (aim.current == null || !ready || !shown) return;
     let f = 0;
     let stood = 0;
     const there = () => {
       const el = top.current;
-      if (el?.getClientRects().length) {
+      if (el) {
         if (!stood) go(aim.current!, true);
         if (Math.abs(el.getBoundingClientRect().top) > 40) el.scrollIntoView({ block: "start" });
         if (++stood > 20) return void (aim.current = null);
@@ -186,7 +188,7 @@ export function Week({ h, home, couch }: { h: Hub; home: Home; couch: Couch | nu
     f = requestAnimationFrame(there);
     return () => cancelAnimationFrame(f);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as it's asked for
-  }, [asked, ready]);
+  }, [asked, ready, shown]);
   const d = days[at];
   // (Whole from the first: posters put in before the ones it stands on would carry the row along with them.)
   if (!d || week.isPending) return null;
