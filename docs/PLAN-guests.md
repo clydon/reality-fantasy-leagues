@@ -264,6 +264,9 @@ else comes in (`src/lib/party.ts`, `src/new/party/left-word.tsx`). The party sta
 **A night** is written down on the phone as each question's settled and as it ends (`src/play/room/kept-night.ts`), marked with whoever was signed in as it began. For them it's sent as it ends. Played with nobody signed in, it's nobody's until somebody taps **Keep this night**, and then it's kept by an account made of the name they're playing
 under (`guest-account.ts`, the letters' own way), or by the one they sign in to. Left before the end, it's as far as it got, on the same row if they come back. One place reads them: `/parties`, **Your parties**, drawn with the last page's own parts (`src/play/podium.tsx`, `table.tsx`).
 
+**Come back to.** A party that's over is found by nobody's letters, so whoever closed the page had lost its last one. Its address, or its letters typed again, on a phone that was in it is straight back to that page (`app.tsx`); with nothing to hand, the door has *Your last party* till it's kept; and once the room's gone, the next day, it's drawn from what the phone wrote down
+(`src/play/past-night.tsx`, which Your parties draws with too). The phone keeps eight.
+
 **The couch line** (`src/play/room/couch-line.tsx`, `src/lib/server/party-games.ts`): over the party's page, on a band of its own, the games of yours on that match-up. It's read as of the last play this phone has reached. A game the server can count part-way (a draft, a lineup) says your place and points then; any other says who you picked, and
 where everybody stands once it's over on your own screen. Asked as the game opens and as the score or the quarter changes, a minute apart at least.
 
