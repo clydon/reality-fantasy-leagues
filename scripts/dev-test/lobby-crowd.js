@@ -190,10 +190,15 @@ const note = (x) => fs.appendFileSync(path.join(DIR, "talk.jsonl"), `${JSON.stri
   // Fair things that look like it: every one of them once, and round again.
   if (FAIR.length)
     void (async () => {
-      const p = await person("Coop B", "10.59.0.2", { hourly: 0, late: 0, drops: false });
-      if (!p) return;
-      people.push(p);
+      let p = null;
       for (let i = 0; !over(); i++) {
+        // Fifty lines is what anybody gets in a night: somebody else takes over.
+        if (i % 45 === 0) {
+          if (p) p.send({ k: "leave" }), people.splice(people.indexOf(p), 1), p.drop();
+          p = await person(`Coop ${"BCDEFGH"[i / 45] ?? i}`, `10.59.${i}.2`, { hourly: 0, late: 0, drops: false });
+          if (!p) return;
+          people.push(p);
+        }
         if ((await type(p, "fair", FAIR[i % FAIR.length])) === false) log(`a fair line didn't get through: number ${i % FAIR.length}`);
         else stats.fair++;
         await wait(between(25_000, 45_000));
