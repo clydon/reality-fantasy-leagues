@@ -163,6 +163,9 @@ the jobs on 2026-10-19 when they ran out). What that means:
   screens, no real usernames or emails in tests and docs (use the mock's demo names: alex, riley, jordan,
   sam). `.gitignore` covers `backups/` and the screenshot folders (`docs/ux-baseline/`, `docs/screenshots/`,
   `captures/`).
+- **What a job prints is readable too**, by anyone signed in to GitHub, for 90 days. The hourly job said each
+  reminder's words and who got it until 2026-12-24; on GitHub it now says how many and what went wrong, and
+  everything only when run by hand (`db/job-log.js`, `tests/job-log.test.js`).
 - Before going public the history was scanned and rewritten (git-filter-repo): the `docs/ux-baseline`
   screenshots (their admin screens showed real accounts' emails) removed from every commit, two real usernames
   and two partial emails replaced with demo ones, and commit emails moved to GitHub's private noreply address
