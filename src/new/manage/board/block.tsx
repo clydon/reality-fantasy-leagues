@@ -413,7 +413,7 @@ function Points({ d, fixed }: { d: Of<"points">; fixed: boolean }) {
       <div className="flex items-stretch">
         <div className={`grid flex-1 ${rows.length > 3 ? "grid-cols-4 max-[359px]:grid-cols-3" : rows.length === 3 ? "grid-cols-3" : rows.length === 2 ? "grid-cols-2" : ""}`}>
           {rows.map((r, i) => (
-            <span key={r.id} className={`flex min-w-0 flex-col items-center px-1 pb-3 pt-2.5 text-center ${rows.length > 3 && i === pays - 1 ? "max-[359px]:hidden" : ""}`}>
+            <span key={r.id} className={`flex min-w-0 flex-col items-center px-1 pb-3 pt-2.5 text-center max-[359px]:px-0 ${rows.length > 3 && i === pays - 1 ? "max-[359px]:hidden" : ""}`}>
               <Num size={34} className={r.v < 0 ? "text-muted-foreground" : ""}>{r.n}</Num>
               <span className="mt-1.5 line-clamp-2 w-full text-balance text-detail font-semibold leading-tight text-muted-foreground [overflow-wrap:anywhere]">{r.says}</span>
             </span>

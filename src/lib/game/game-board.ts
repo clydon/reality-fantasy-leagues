@@ -285,7 +285,7 @@ function hold(s: Spec, se: BoardSeason, f: BoardFacts): Cell {
   const one = once(s);
   const each = one ? "" : ` each ${se.part}`;
   const whole = (id: CellId, draw: Draw): Cell => ({ id, w: 12, name: "", whole: true, draw });
-  if (kind === "stages") return whole("stages", { as: "stages", stages: (s.stages as any[]).map((x) => ({ id: String(x.id), name: String(x.name ?? ""), each: x.game?.get?.by === "draft" ? (x.game.get.each ?? 1) : 1 })) });
+  if (Array.isArray(s.stages)) return whole("stages", { as: "stages", stages: (s.stages as any[]).map((x) => ({ id: String(x.id), name: String(x.name ?? ""), each: x.game?.get?.by === "draft" ? (x.game.get.each ?? 1) : 1 })) });
   if (kind === "draft") {
     const size: number = s.get.each ?? 1;
     const best = s.count?.best != null && s.count.best < size;

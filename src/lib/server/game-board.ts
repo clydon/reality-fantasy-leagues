@@ -123,7 +123,7 @@ export async function gameBoard(user: SessionUser, seasonId: string, couchId: st
   const words = { ...showWords(header.show.terms), names: header.gameNames ?? null };
   const you = sideOf(user, game.yourRole);
   const staff = you !== null && !game.archived;
-  const type = StateLogic.getLeagueType(full);
+  const type = StateLogic.piecesOf(full);
 
   // As they may see it: their copy, held to its span; its spec with nothing of a moment they can't know of yet.
   const view = StateLogic.spanView(StateLogic.GhostLogic.viewFor(full, seat, mark));
@@ -387,7 +387,7 @@ interface OpenWith {
 export function openOf(s: LeagueState, o: OpenWith): Open {
   const G = StateLogic.GhostLogic;
   if (!o.you || o.span.over || G.lockedDown(s)) return {};
-  const type = StateLogic.getLeagueType(s);
+  const type = StateLogic.piecesOf(s);
   const lock = lockOf(s);
   const open: Record<string, Open[string]> = {};
   // (Once a sport's has begun nobody moves, watched or not: rule 2.)
@@ -429,7 +429,6 @@ const laterStage = (o: Pick<OpenWith, "phases" | "gone">): string | null => o.ph
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 /** How something that can be set stands. */
 function valueNow(s: LeagueState, key: string): unknown {
-  const waivers = StateLogic.WaiverLogic;
   const edge = (phase: string | null, n: number | null): Edge => (phase ? { phase } : n);
   switch (key) {
     case "size.n":
@@ -453,9 +452,9 @@ function valueNow(s: LeagueState, key: string): unknown {
     case "out":
       return outWay(StateLogic.gameOf(s) as unknown as Spec);
     case "waivers.order":
-      return waivers.waivers(s).order;
+      return (StateLogic.gameOf(s) as unknown as Spec).extras?.waivers?.order;
     case "waivers.hours":
-      return waivers.processHours(s);
+      return (StateLogic.gameOf(s) as unknown as Spec).extras?.waivers?.hours;
   }
 }
 const questionIds = (s: LeagueState) => ((StateLogic.gameOf(s) as unknown as Spec).ask ?? []).map((q: { id: string }) => q.id) as string[];

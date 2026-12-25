@@ -93,7 +93,7 @@ export function GameSettingsBody({ seasonId, couchId, leagueId, called, line, on
           onAllPoints={g.facts.points && !g.facts.sport ? () => (shut(), toScoring()) : undefined}
           open={g.open}
           airs={g.airsAt ? hourOf(Date.parse(g.airsAt)) : null}
-          sub={failed ? <span role="alert" className="text-live">{failed === "Didn’t save" ? failed : `Didn’t save: ${failed}`}</span> : from}
+          sub={failed ? <span role="alert" className="text-live">{failed}</span> : from}
           onTap={(t, to) => saver.tap({ t, to })}
           onClose={shut}
           also={

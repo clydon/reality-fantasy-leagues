@@ -10,7 +10,11 @@ import { failWords } from "../ui/busy";
 import { toast } from "../ui/toast";
 import { makeSaver } from "./saving";
 
-const NOTHING = "Didn’t save";
+/** That it couldn't be saved, and why where there's anything to say of it: the server's own words, or that there's no connection. */
+const unsaved = (e: unknown) => {
+  const why = failWords(e, "");
+  return !why || /^Couldn.t save/.test(why) ? "Didn’t save. Try again" : /^No connection/.test(why) ? "Didn’t save: no connection" : `Didn’t save. ${why}`;
+};
 
 /** Everything on the phone that says something of this game, once something in it is different: what isn't this page's is out of date, and asked for again once somebody's looking at it (not
  *  while this page is over it). `after`: this page read again too, after a write that isn't a tap on it (a role, a bot, its name). */
@@ -48,9 +52,9 @@ export function useBoard(seasonId: string, couchId: string, leagueId: string) {
         await new Promise((ok) => setTimeout(ok, 0));
       },
       saved: (batch) => toast("Saved", undo(batch)),
-      wrong: (why) => toast.quiet(why === NOTHING ? why : `${NOTHING}: ${why}`),
+      wrong: (why) => toast.quiet(why),
       newBatch: () => crypto.randomUUID(),
-      why: (e) => failWords(e, NOTHING),
+      why: unsaved,
     });
     return { saver, after, undo };
   });

@@ -101,7 +101,7 @@ async function page(pool) {
     await S.step(p, "size.n", 1);
     await S.done(p, { saves: false });
     await p.waitForTimeout(1500);
-    check((await p.getByText("Saved", { exact: true }).count()) === 0 && (await setting(L.lineup, "activeSlots")) === 3 && (await lineups()) === set, "put back where it was: nothing to say, and nobody's lineup has moved");
+    check(!(await S.saysSaved(p).isVisible()) && (await setting(L.lineup, "activeSlots")) === 3 && (await lineups()) === set, "put back where it was: nothing to say, and nobody's lineup has moved");
 
     // The question mark: what the choice it's on does, and it changes as another's tapped.
     await S.part(p, "out");

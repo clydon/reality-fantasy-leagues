@@ -23,7 +23,7 @@ export const WHY: Record<string, string | Record<string, string>> = {
     open: "Anybody can still change theirs for this one, even once it’s aired.",
   },
   hidden: "Nobody sees who you’re playing till it’s due, so nobody can copy you.",
-  asked: "Which questions everybody’s asked. They can change till it starts.",
+  asked: "Everybody’s asked the same. Which ones they are is set once it starts.",
   "span.from": "Points count from here on. Whatever happened before doesn’t.",
   "span.to": "The last {part} that counts. Nothing after it scores.",
   "lock.closes": {
@@ -36,7 +36,7 @@ export const WHY: Record<string, string | Record<string, string>> = {
   "size.each": "How many people are on your team.",
   "size.n": "How many of them score for you each {part}. The rest sit out, and you can switch them before the next one.",
   "size.plays": { start: "You say who plays before each {part}, and only they score.", best: "Your best ones count, worked out for you after each {part}. There’s nothing to set.", all: "Everybody on your team scores. There’s nothing to set." },
-  "pool.where": { stillIn: "You can choose anybody who’s still in.", props: "You can only choose people of one kind.", teams: "You can only choose players on one team.", positions: "You can only choose players at one position.", group: "You can only choose people in one {group}." },
+  "pool.where": { stillIn: "You can choose anybody who’s still in.", any: "You can choose any player.", props: "You can only choose people of one kind.", teams: "You can only choose players on one team.", positions: "You can only choose players at one position.", group: "You can only choose people in one {group}." },
   "draft.own": { exclusive: "Once somebody’s on your team, nobody else can have them.", shared: "Any number of you can have the same person." },
   "draft.order": {
     snake: "You take turns, one at a time. Whoever picks last in a round goes first in the next.",
@@ -166,15 +166,15 @@ const say = (text: string, w: LeverWords) => inWords(text.replace(/\ban \{part\}
 /** Head to head, side against side. */
 const SIDES = "Each {part} your side’s up against another. Score more than them and you’ve won it. The most wins comes first.";
 /** What a control does as it's set (`v`) in this game (`s`); null where there's nothing written of it. */
-export function whyOf(key: string, v: unknown, w: LeverWords, s: Spec = {}): string | null {
+export function whyOf(key: string, v: unknown, w: LeverWords & { start?: string | null }, s: Spec = {}): string | null {
   const said = WHY[key];
-  // (The first out scores most: lasting's the other way about.)
-  const at = key === "what.by" && v === "place" && s.score?.reverse ? "reverse" : String(v);
+  // (The first out scores most: lasting's the other way about. Nobody's ever gone home from a sport.)
+  const at = key === "what.by" && v === "place" && s.score?.reverse ? "reverse" : key === "pool.where" && v === "stillIn" && w.start ? "any" : String(v);
   const text = typeof said === "string" ? said : (said?.[at] ?? said?.["*"] ?? null);
   return text && say(text, w);
 }
 /** What a part that's more than its controls is, as it stands: its choices that are pictures, or its page's. Its controls each say theirs under them; null: they say it all. */
-export function whyPart(id: CellId | "people", o: { spec: Spec; run: BoardRun; facts: BoardFacts; words: LeverWords }): string | null {
+export function whyPart(id: CellId | "people", o: { spec: Spec; run: BoardRun; facts: BoardFacts; words: LeverWords & { start?: string | null } }): string | null {
   const { spec: s, run, facts, words } = o;
   const of = (key: string, v?: unknown) => whyOf(key, v, words, s);
   switch (id) {
@@ -193,7 +193,7 @@ export function whyPart(id: CellId | "people", o: { spec: Spec; run: BoardRun; f
     case "squares":
       return "Take your squares before it starts. Then the rows and the columns each get a number, and the square with the last digit of both scores wins.";
     case "stages":
-      return of("redraft.overall", s.overall?.by ?? "points");
+      return "It’s more than one game. Each is played on its own, and has its own settings.";
     case "points": {
       if (facts.sport) return s.score?.by !== "stats" ? null : Array.isArray(s.score.categories) ? "You’re up against each other in every one of these." : "What everything your players do is worth.";
       const set = facts.points?.set;

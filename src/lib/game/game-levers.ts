@@ -57,9 +57,9 @@ export const SAY: Record<string, [string, Record<string, string>?]> = {
 const SAY_AS: Record<string, (s: Spec) => string | null> = { "size.n": (s) => (s.count?.best ? "How many count" : null) };
 /** A control's short name. */
 export const sayOf = (change: string, control: { id: string; label: string }, w: LeverWords, s: Spec = {}): string => inWords(SAY_AS[`${change}.${control.id}`]?.(s) ?? SAY[`${change}.${control.id}`]?.[0] ?? control.label, w);
-/** One of its choices', else the catalogue's own words for it. */
+/** One of its choices', else the catalogue's own words for it. (Everybody a sport has is in it.) */
 export const optionOf = (change: string, id: string, v: unknown, own: string, w: LeverWords & { start?: string | null }): string =>
-  inWords((SAY[`${change}.${id}`]?.[1]?.[String(v)] ?? own).replace("{start}", w.start ?? "start"), w);
+  w.start && change === "pool" && v === "stillIn" ? "Anybody" : inWords((SAY[`${change}.${id}`]?.[1]?.[String(v)] ?? own).replace("{start}", w.start ?? "start"), w);
 
 /** What a part opens: its sheet's title, and the changes in it, in the order they're wanted. */
 export const OPENS: Record<CellId | "people", { title: string; changes: string[] }> = {

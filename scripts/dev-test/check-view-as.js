@@ -101,7 +101,7 @@ function check(ok, what, detail = "") {
     check((await get("/api/desk/inbox")).status === 403, "player: the desk's reads refused");
     const pr = await roles();
     check(pr.length === 3 && pr.every((r) => r === "member"), "player: a member in each of his games", JSON.stringify(pr));
-    check((await get(`/api/seasons/${fx.seasonId}/backstage/members?couch=${fx.couchId}`)).status === 403, "player: a read of whoever runs the games refused (Backstage's members)");
+    check((await get(`/api/seasons/${fx.seasonId}/backstage/waivers?couch=${fx.couchId}`)).status === 403, "player: a read of whoever runs the games refused (its waivers)");
     await profile();
     await page.locator('[data-view-as-back="player"]').waitFor({ timeout: 15000 });
     check((await page.locator("[data-admin-row]").count()) === 0, "player: the profile menu has no Admin row");

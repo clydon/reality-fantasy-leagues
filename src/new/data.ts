@@ -37,7 +37,7 @@ import type { GameBoard } from "@/lib/server/game-board";
 import type { Tap } from "@/lib/game/game-taps";
 import type { CouchMoments } from "@/lib/server/couch-answers";
 import type { ShowChange } from "@/lib/server/show-changes";
-import type { Members, OutPreview } from "@/lib/server/backstage-members";
+import type { OutPreview } from "@/lib/server/backstage-members";
 import type { AskRun, Ways } from "@/lib/server/results-ways";
 import type { SeasonDraft } from "@/lib/server/season-draft";
 import type { CouchHub } from "@/lib/server/couch-hub";
@@ -113,7 +113,7 @@ export type { GameBoard } from "@/lib/server/game-board";
 export type { OurRules } from "@/lib/server/ours";
 export type { CouchMoments } from "@/lib/server/couch-answers";
 export type { ShowChange } from "@/lib/server/show-changes";
-export type { Member, MemberGame, Members, OutPreview } from "@/lib/server/backstage-members";
+export type { OutPreview } from "@/lib/server/backstage-members";
 export type { BotSeat, GameBots } from "@/lib/server/computer-players";
 export type { AskRun, Ways } from "@/lib/server/results-ways";
 export type { DraftClock, DraftFace, DraftGame, DraftPick, DraftSeat } from "@/lib/game/draft-view";
@@ -1635,7 +1635,6 @@ export const useGameSettings = (seasonId: string, couchId: string | null, enable
 /** Read again while a moment added here is being checked (own-looks.ts), so what the check says lands on it. */
 export const useScoringRules = (seasonId: string, couchId: string | null) =>
   useBs<ScoringRules>("rules", seasonId, couchId, true, (d) => (d.ours.own.some((m) => m.ai?.check === "checking") ? 8000 : false));
-export const useMembers = (seasonId: string, couchId: string | null, enabled = true) => useBs<Members>("members", seasonId, couchId, enabled);
 
 /** One game's settings, whole (game-board.ts). Its key's own: a save sets it from its answer (manage/use-board.ts). */
 export const boardKey = (seasonId: string, couchId: string | null, leagueId: string | null) => ["new-design", "board", seasonId, couchId, leagueId];

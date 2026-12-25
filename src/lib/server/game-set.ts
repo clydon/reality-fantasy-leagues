@@ -44,7 +44,7 @@ export interface GameSpan {
   endPhases: { id: string; name: string; at: number | null }[];
 }
 export function spanOf(s: LeagueState, schedule: SeasonSchedule | undefined, phases: SeasonPhase[]): GameSpan {
-  const type = StateLogic.getLeagueType(s);
+  const type = StateLogic.piecesOf(s);
   // One scored outside its state (Weekly Calls, Bingo) has played what's aired.
   const outside = !!type.hasCalls || !!type.hasBingo;
   const played = outside ? latestAired(schedule) : StateLogic.SpoilerLogic.latestWithResults(s);
@@ -97,7 +97,7 @@ export function fitLineups(s: LeagueState): void {
 /** The lock on its current episode's lineups or picks: shut at its start unless whoever runs it said otherwise (closedForPlay). Null where it has neither, or that one's results are in: it
  *  stays shut then. */
 export function lockOf(s: LeagueState): { episode: number; what: "lineups" | "picks"; state: LockState; closed: boolean; airsAt: string | null; aired: boolean; late: boolean } | null {
-  const type = StateLogic.getLeagueType(s);
+  const type = StateLogic.piecesOf(s);
   if (!type.hasWeeklyPicks && !(type.hasActiveRoster && hasLineup(s))) return null;
   const ep = StateLogic.currentEpisode(s);
   if (!ep || StateLogic.episodeHasResults(ep) || (type.hasWeeklyPicks && StateLogic.pickEmDecided(ep, s))) return null;
@@ -200,7 +200,7 @@ export async function sheetQuestions(s: LeagueState, leagueId: string, seasonId:
 /** The questions a game asks, of its own and what the season can ask, in this order; and by an Undo, exactly as they were. Till it starts: after that, answers are in. */
 export async function setQuestions(s: LeagueState, leagueId: string, seasonId: string, ids: string[]): Promise<string[]> {
   const schedule = (await seasonSchedules([seasonId])).get(seasonId);
-  if (!StateLogic.getLeagueType(s).hasQuestions) throw new HttpError(409, "Only a game of questions has questions to change");
+  if (!StateLogic.piecesOf(s).hasQuestions) throw new HttpError(409, "Only a game of questions has questions to change");
   if (StateLogic.GhostLogic.lockedDown(s)) throw new HttpError(409, FROZEN);
   if (spanOf(s, schedule, []).started) throw new HttpError(409, "Its questions are set: the game has started, and answers are in");
   const { own, offered, ctx } = await sheetQuestions(s, leagueId, seasonId);

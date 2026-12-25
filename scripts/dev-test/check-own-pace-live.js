@@ -156,12 +156,10 @@ function check(ok, label, detail) {
     r = await pace("alex", "live");
     check(r.status === 200 && r.body.mode === "live", "alex makes it live again", r.body);
     check((await paceOf("alex")) === "live", "  its settings say so");
-    r = await as.alex.call("GET", `/api/seasons/${sid}/backstage/members?couch=${couch}`);
-    check(r.status === 200 && !JSON.stringify(r.body).includes('"pace"'), "  Members no longer carries a switch per person", r.status);
     r = await as.alex.call("GET", `/api/seasons/${sid}/changes?couch=${couch}`);
-    check(JSON.stringify(r.body).includes("Moves stay open until you've watched") && JSON.stringify(r.body).includes("Moves lock at airtime"), "  both changes are lines in Recent changes", r.status);
+    check(JSON.stringify(r.body).includes("Due when you watch") && JSON.stringify(r.body).includes("Due when it airs"), "  both changes are lines in Recent changes", r.status);
     r = await pace("alex", "own");
-    check(r.status === 400, "  own pace isn't set here (chosen when a game starts)", r.body);
+    check(r.status === 409, "  own pace isn't set here (chosen when a game starts)", r.body);
 
     // ---------- locked by hand: the one exception ----------
     g = await gameIn("jordan");

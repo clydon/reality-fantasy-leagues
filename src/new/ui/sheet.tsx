@@ -148,7 +148,7 @@ export function Sheet({
               <div ref={head} className={`min-w-0 [overflow-wrap:anywhere] ${clear ? "relative" : ""}`}>
                 {/* (`ask` stays by the title's last word, on whichever line that is.) */}
                 <Dialog.Title className={`type-sheet-title ${ask ? "inline" : ""}`} style={done ? { fontSize: 30 } : undefined}>{title}</Dialog.Title>
-                {ask && <span className="whitespace-nowrap">{"\u2060"}{ask}</span>}
+                {ask && <span className="relative -top-[3px] whitespace-nowrap">{"\u2060"}{ask}</span>}
                 {subtitle && <Dialog.Description className="type-sub mt-[5px] font-medium leading-[inherit] text-muted-foreground">{subtitle}</Dialog.Description>}
               </div>
             )}

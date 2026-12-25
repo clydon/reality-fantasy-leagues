@@ -55,8 +55,10 @@ const pick = (page, key, to) => lever(page, key).locator(`[data-pick="${to}"]`).
 const step = (page, key, by) => lever(page, key).locator(`[data-step="${by}"]`).click();
 const flip = (page, key) => lever(page, key).click();
 
-/** What's been tapped is in: "Saved" is said. */
-const saved = (page) => page.getByText("Saved", { exact: true }).last().waitFor({ timeout: 20000 });
+/** "Saved", said: with a named scoring there's more of it ("Saved. Everybody's told in a moment"). Its Undo is in the same words, so it's never looked for by the word alone. */
+const saysSaved = (page) => page.locator("[data-toast]").filter({ hasText: /^Saved/ });
+/** What's been tapped is in. */
+const saved = (page) => saysSaved(page).waitFor({ timeout: 20000 });
 const toast = (page) => page.locator("[role=status]").last();
 /** The sheet shut, and what was tapped on it in: the toast's words, or null where nothing was changed. */
 async function done(page, { saves = true } = {}) {
@@ -83,4 +85,4 @@ async function person(page, name) {
   return own;
 }
 
-module.exports = { settingsUrl, settled, open, sheet, cell, part, row, saved, lever, pick, step, flip, done, undo, toast, face, person };
+module.exports = { settingsUrl, settled, open, sheet, cell, part, row, saved, saysSaved, lever, pick, step, flip, done, undo, toast, face, person };
