@@ -82,9 +82,19 @@ const outTo = (page) => page.waitForURL(/\/play#join-/, { timeout: 15000 }).then
   const env = { ...process.env, SPORTS_TAPE_URL: tape };
   const kids = [spawn(process.execPath, ["scripts/dev-test/espn-at.js", `--port=${ESPN}`, `--clock=${CLOCK}`], { stdio: "ignore", env }), spawn(process.execPath, ["scripts/dev-test/page-here.js", `--port=${PORT}`, `--db=${new URL(url).pathname.slice(1)}`, `--clock=${CLOCK}`, "--kept"], { stdio: ["ignore", "inherit", "inherit"], env })];
   const phones = [];
-  const on = (name) => !ONLY.length || ONLY.includes(name);
+  // One that stops is said and pictured, and the rest are still looked at.
+  const part = async (name, look) => {
+    if (ONLY.length && !ONLY.includes(name)) return;
+    try {
+      await look();
+    } catch (e) {
+      check(false, `${name}: it got to the end`, String(e.stack ?? e).slice(0, 700));
+      await shot(phones[phones.length - 1].page, `failed-${name}`).catch(() => {});
+      if (phones[0] !== phones[phones.length - 1]) await shot(phones[0].page, `failed-${name}-alex`).catch(() => {});
+    }
+  };
   try {
-    for (let i = 0; i < 90 && !(await fetch(BASE, { redirect: "manual" }).then(() => true, () => false)); i++) await new Promise((f) => setTimeout(f, 1000));
+    for (let i = 0; i < 240 && !(await fetch(BASE, { redirect: "manual" }).then(() => true, () => false)); i++) await new Promise((f) => setTimeout(f, 1000));
     const alex = await phone("alex", { open: true, games: [] });
     phones.push(alex);
     const p = alex.page;
@@ -96,7 +106,7 @@ const outTo = (page) => page.waitForURL(/\/play#join-/, { timeout: 15000 }).then
     const game = (event, here) => ({ league: NFL, event, here, href: `/play#join-${event}` });
     const busy = { open: true, games: [game(ids[2], 118), game(pats, 64), game(ids[1], 9)] };
 
-    if (on("home")) {
+    await part("home", async () => {
       alex.lobbies = busy;
       await home(p);
       await home(p);
@@ -120,8 +130,8 @@ const outTo = (page) => page.waitForURL(/\/play#join-/, { timeout: 15000 }).then
       check(/Riley is in/i.test(t) && /64 are in/.test(t), "it asks who with, and who's in each", t);
       check((await wide(p)) <= 0, "nothing wider than the phone");
       await shot(p, "who");
-    }
-    if (on("first")) {
+    });
+    await part("first", async () => {
       alex.lobbies = { open: true, games: [] };
       await home(p);
       const band = p.locator("[data-lobby-band]");
@@ -133,8 +143,8 @@ const outTo = (page) => page.waitForURL(/\/play#join-/, { timeout: 15000 }).then
       await p.waitForTimeout(600);
       check(/Just bots so far/.test(await ask.innerText()), "nobody in it yet: just bots so far", said(await ask.innerText()));
       await shot(p, "who-first");
-    }
-    if (on("league")) {
+    });
+    await part("league", async () => {
       alex.lobbies = busy;
       await at(p, "/league/football/nfl/schedule", "[data-scores-on]");
       const first = await p.locator("[data-scores-list] section").first().getAttribute("data-scores-on");
@@ -147,8 +157,8 @@ const outTo = (page) => page.waitForURL(/\/play#join-/, { timeout: 15000 }).then
       await shot(p, "league");
       await p.locator(`[data-lobby-row="${ids[2]}"]`).scrollIntoViewIfNeeded();
       await shot(p, "league-more");
-    }
-    if (on("games")) {
+    });
+    await part("games", async () => {
       alex.lobbies = busy;
       await at(p, "/games", "[data-games-on]");
       check((await p.locator("[data-games-on] [data-lobby-band]").getAttribute("data-lobby-band")) === pats, "first on Games, the couch's own first");
@@ -161,8 +171,8 @@ const outTo = (page) => page.waitForURL(/\/play#join-/, { timeout: 15000 }).then
       check(/more on now/.test(await casey.page.locator("[data-games-on]").innerText().catch(() => "")), "with a line to the rest");
       check((await wide(casey.page)) <= 0, "nothing wider than the phone");
       await shot(casey.page, "games-casey");
-    }
-    if (on("couch")) {
+    });
+    await part("couch", async () => {
       alex.lobbies = busy;
       await p.evaluate(() => localStorage.removeItem("gys.with"));
       await home(p);
@@ -177,6 +187,8 @@ const outTo = (page) => page.waitForURL(/\/play#join-/, { timeout: 15000 }).then
       await p.locator("[data-talk-here]").or(jump).first().waitFor({ timeout: 30000 });
       if (await jump.count()) await jump.click();
       await p.locator("[data-talk-here]").or(show).first().waitFor({ timeout: 30000 });
+      // (A button that's only just come up takes no tap for half a second.)
+      await p.waitForTimeout(900);
       if (await show.count()) await show.click();
       await p.locator("button[data-here-open]").first().click({ timeout: 30000 });
       const every = p.locator("[data-watch-everybody]");
@@ -189,8 +201,8 @@ const outTo = (page) => page.waitForURL(/\/play#join-/, { timeout: 15000 }).then
       await p.locator("[data-lobby-band]").click();
       await p.waitForURL(/page=live/, { timeout: 15000 }).catch(() => {});
       check(/page=live/.test(p.url()) && !(await p.locator("[data-who-with]").count()), "chosen once: the next time it goes straight in", p.url());
-    }
-    if (on("all")) {
+    });
+    await part("all", async () => {
       alex.lobbies = busy;
       await p.evaluate(() => localStorage.removeItem("gys.with"));
       await home(p);
@@ -214,8 +226,8 @@ const outTo = (page) => page.waitForURL(/\/play#join-/, { timeout: 15000 }).then
       await solo.page.locator("[data-lobby-band]").scrollIntoViewIfNeeded();
       await solo.page.locator("[data-lobby-band]").click();
       check(/#join-/.test(await outTo(solo.page)), "with nobody on a couch with you, nothing's asked");
-    }
-    if (on("closed")) {
+    });
+    await part("closed", async () => {
       for (const [what, is] of [["closed", { open: false, games: [] }], ["no such address", null]]) {
         const b = await phone("alex", is);
         phones.push(b);
@@ -236,7 +248,7 @@ const outTo = (page) => page.waitForURL(/\/play#join-/, { timeout: 15000 }).then
       await new Promise((f) => setTimeout(f, 1500));
       await home(sat.page);
       check(sat.asked === 0 && (await sat.page.locator("[data-lobby-band]").count()) === 0, "with no football on they're never asked", sat.asked);
-    }
+    });
   } catch (e) {
     check(false, "it got to the end", String(e.stack ?? e).slice(0, 700));
     await Promise.all(phones.map((b, i) => shot(b.page, `failed-${i}`).catch(() => {})));
