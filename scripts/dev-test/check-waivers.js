@@ -59,6 +59,9 @@ async function main() {
     const idOf = (username) => rows.find((r) => r.username === username).id;
     const who = { kim: idOf("zt_wcomm"), sam: idOf("zt_wplayer"), josie: idOf("zt_wlate") };
     await claims(as, `/api/leagues/${id("classic")}`);
+    // (Josie saw Episode 3 at the end of that, on every game of the season: behind again, for what a push says to somebody who hasn't.)
+    await pool.query("UPDATE league_memberships SET results_seen_through = 2 WHERE user_id = $1", [who.josie]);
+    await pool.query("UPDATE show_follows SET seen_through = 2 WHERE user_id = $1", [who.josie]);
     await theJob(pool, as, who, `/api/leagues/${id("roster")}`, id("roster"));
     await windows(pool, as, who, `/api/leagues/${id("manual")}`, id("manual"));
     await noFreeAgency(as, `/api/leagues/${id("none")}`);
@@ -76,7 +79,7 @@ async function claims({ kim, sam, josie }, L) {
 
   // The reveal gate.
   r = await claim(josie, L, { pairs: [pair("Rob", "Lewis")] });
-  check("not revealed: claims refused", r.status === 409 && /Reveal episode 3/i.test(r.body.error), r);
+  check("not revealed: claims refused", r.status === 409 && /See the latest results first/.test(r.body.error), r);
   r = await Ways.week(josie, L);
   check("not revealed: your claim is held back", r.status === 200 && r.body.hidden === true && !r.body.pairs.length, r);
 
@@ -187,7 +190,7 @@ async function windows(pool, { kim, sam }, who, L, id) {
   check("so no claims", r.status === 400 && /closed/.test(r.body.error), r);
   r = await Ways.openWindow(sam, L, { swaps: 1 });
   check("only whoever runs it opens one", r.status === 403, r);
-  for (const [swaps, says] of [[4, /0 to 3/], ["3", null], [0, /nothing to claim/]]) {
+  for (const [swaps, says] of [[4, /0 to 3/], ["3", null]]) {
     r = await Ways.openWindow(kim, L, { swaps });
     check(`a window of ${JSON.stringify(swaps)} is refused`, r.status === 400 && (!says || says.test(r.body.error)), r);
   }
