@@ -99,6 +99,8 @@ export interface Reaction {
   kind: ReactionKind;
   text: string | null;
   gif: Gif | null;
+  /** Yours, said to nobody (watching by yourself), among what the couch says: nobody else has it. */
+  alone?: true;
 }
 
 export type WatchStatus = "aired" | "live" | "soon";
@@ -347,6 +349,7 @@ const asReaction = (r: NightRow, me: string): Reaction => ({
   kind: r.kind,
   text: r.text,
   gif: r.gif,
+  ...(r.alone ? { alone: true as const } : {}),
 });
 
 /** What's been said on an episode between two moments, as this viewer may be sent it (above). */
@@ -355,7 +358,8 @@ export async function watchRead(
   seasonId: string,
   couchId: string | null,
   nIn: unknown,
-  q: { at?: unknown; since?: unknown; heard?: unknown; open?: boolean; beat?: boolean; together?: string | null; sv?: unknown; rv?: string | null },
+  /** `games`: on no couch, the one whose games of yours come with it (just me: src/new/just-me.ts), which tells it nothing. */
+  q: { at?: unknown; since?: unknown; heard?: unknown; open?: boolean; beat?: boolean; together?: string | null; sv?: unknown; rv?: string | null; games?: string | null },
   gifs: boolean,
   now = new Date()
 ): Promise<WatchRead> {
@@ -409,7 +413,7 @@ export async function watchRead(
     nightLines({ me: user.id, seasonId, episode: n, couch: ctx.couch, others: ctx.others, mark: ctx.mark, ms: mineThrough, session: mate?.id ?? null, since, heard }),
     // Community scoring, when the poll asks: what's been scored through your clock (the couch's 30 s behind it; your together
     // session's at once), or nothing new while the version it has holds.
-    scoring ? scoredFor(user.id, seasonId, n, ctx.couch, { at: mineThrough, session: mate?.id ?? null, end: runtimeOf(ctx.schedule, n) * 60_000 }, q.rv as string) : Promise.resolve(null),
+    scoring ? scoredFor(user.id, seasonId, n, ctx.couch, { at: mineThrough, session: mate?.id ?? null, end: runtimeOf(ctx.schedule, n) * 60_000 }, q.rv as string, ctx.couch ?? (q.games && isUuid(q.games) ? q.games : null)) : Promise.resolve(null),
     // The night's next moments (night.ts): only for a phone that asks the night, so only with a ticket.
     night && scoring ? scoredNext(seasonId, n) : Promise.resolve([]),
   ]);
@@ -438,12 +442,13 @@ async function scoredNext(seasonId: string, n: number): Promise<number[]> {
   return rows.flatMap((r) => [Number(r.m), Number(r.m) + LATE_MS]);
 }
 
-/** Community scoring's part of the read: their version now, and the results only when it isn't the one the poll has. */
-async function scoredFor(userId: string, seasonId: string, n: number, couch: string | null, view: LiveView, had: string): Promise<{ results: LiveSeen[] | null; rv: string; games: LiveGames | null }> {
+/** Community scoring's part of the read: their version now, and the results only when it isn't the one the poll has; with your games on `on`, as they'd
+ *  stand by them (live-games.ts: only those you play). */
+async function scoredFor(userId: string, seasonId: string, n: number, couch: string | null, view: LiveView, had: string, on: string | null): Promise<{ results: LiveSeen[] | null; rv: string; games: LiveGames | null }> {
   const rv = await liveResultsVersion(userId, seasonId, n, couch, view);
   if (rv === had) return { rv, results: null, games: null };
   const results = await liveResultsRead(userId, seasonId, n, couch, view);
-  return { rv, results, games: await liveGames(userId, seasonId, n, couch, results) };
+  return { rv, results, games: await liveGames(userId, seasonId, n, on, results) };
 }
 
 /** Say something at a moment of an episode you're watching along: a comment, a note or a GIF. */

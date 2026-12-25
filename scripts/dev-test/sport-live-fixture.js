@@ -24,6 +24,7 @@
 //                                                    // with more to the start ({ game: "short", pace: "own" }); world.also has each one's ids
 //                                                    // before: async (w) => ..., what else happens before kickoff (someone joins, picks):
 //                                                    // w has the couch, the headers, the league, the event, the sides and the games so far
+//                                                    // named: { name, short }, what the stand-in league goes by in a picture ("NFL")
 //   Once it's on, each season's status is what production's hourly job makes it (matchup.ts seasonStatuses: airing once begun), so
 //   a one-game season reads as production reads it an hour after kickoff (it was left upcoming before 2026-12-03, which hid
 //   "The season's over" from Make a game on the game on now).
@@ -135,9 +136,9 @@ function recording(LEAGUE, file, summary = null) {
 }
 
 /** `signedIn`: signs somebody in some other way than at the dev server (in-process.js: no server at all), as browser.js's api answers. */
-async function up(pool, { signedIn = signIn, into: asked = 70, speed = 1, sport: which = "nfl", game = null, reddit = false, over = null, seasons = [], also = [], from: fromAt = null, threads = null, summary = null, before = null } = {}) {
+async function up(pool, { signedIn = signIn, into: asked = 70, speed = 1, sport: which = "nfl", game = null, reddit = false, over = null, seasons = [], also = [], from: fromAt = null, threads = null, summary = null, before = null, named = null } = {}) {
   let into = asked;
-  const SP = SPORTS[which];
+  const SP = SPORTS[which] && { ...SPORTS[which], ...(named ?? {}) };
   if (!SP) throw new Error(`no recording for ${which}: ${Object.keys(SPORTS).join(", ")}`);
   const LEAGUE = SP.league;
   if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(process.env.AUTH_DATABASE_URL || "")) throw new Error("sport-live-fixture runs against a local database only");

@@ -19,6 +19,7 @@ import { cutAt, when } from "@/lib/hub/words";
 import type { Couch, CouchHub, Home, WatchPlan } from "../../data";
 import { plansApi, useEpisodeNotes, useSetPlans, useSetWatching, useStepMark } from "../../data";
 import { openCouchSheet } from "../../couch/couch-sheets";
+import { useJustMe } from "../../just-me";
 import { NavLink, useNav } from "../../nav";
 import { paths } from "../../routes";
 import { loadingHome, useMe } from "../../session";
@@ -27,6 +28,7 @@ import { useOpenSportLive } from "../../sports/live-open";
 import { startTuneIn } from "../../tune-in";
 import { useNow, Wordmark } from "../../ui/bars";
 import { BusyBits, failWords, useAction } from "../../ui/busy";
+import { NOBODY } from "../../ui/just-me";
 import { toast } from "../../ui/toast";
 import { hourOf } from "../../clock";
 import { NotesBell } from "../notes";
@@ -654,15 +656,17 @@ function WatchGame({ m, live, a, couchId, className }: { m: Match; live: boolean
     if (couchId && live) void setWatching(m.id, true).catch(() => {});
     open(m.league, m.id);
   };
+  // Chosen for it already (just-me.ts), it's how you'd go in: never who's there, as if they'd see you.
+  const way: Act = useJustMe(m.id) && a.kind === "join" ? { ...a, faces: [], line: NOBODY } : a;
   return (
     <button
       type="button"
       data-act="join"
-      aria-label={`${a.title}. ${a.line}`}
+      aria-label={`${way.title}. ${way.line}`}
       onClick={watch}
       className={className}
     >
-      <Bar a={a} seen={false} />
+      <Bar a={way} seen={false} />
     </button>
   );
 }

@@ -293,7 +293,7 @@ function Coded({ base, left, me, onMe, offer, onPlay, onJoin, onStart }: { base:
   );
 }
 
-const WHY = { lots: "That’s three rooms today from here, which is as many as anyone gets. Somebody else can start this one.", "full-day": "Rooms are full for today. You can still play on your own.", signal: "No signal. Try again once it’s back." };
+const WHY = { lots: "That’s three today from here, which is as many as anyone gets. Somebody else can start this one.", "full-day": "We’re full for today. You can still play on your own.", signal: "No signal. Try again once it’s back." };
 function Starting({ base, me, list, onBack, onRoom }: { base: string; me: Me | null; list: List | null; onBack: () => void; onRoom: (code: string) => void }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [why, setWhy] = useState<string | null>(null);

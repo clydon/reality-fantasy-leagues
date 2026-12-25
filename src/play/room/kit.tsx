@@ -28,7 +28,7 @@ export function Letters({ code, less = false, onHide }: { /** There's a question
 /** The four letters, always in sight; a tap has them large, to hold up or send to whoever's late (`CodeSheet`). */
 export function Code({ code, hid, onOpen }: { code: string; hid: boolean; onOpen: () => void }) {
   return (
-    <button type="button" data-code={hid ? "hidden" : code} onClick={onOpen} aria-label={hid ? "The room’s letters, covered" : `The room’s letters are ${code.split("").join(" ")}. Show them large, or send them`} className="relative flex items-center text-foreground after:absolute after:-bottom-3.5 after:-left-1 after:-right-3 after:-top-3.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-foreground">
+    <button type="button" data-code={hid ? "hidden" : code} onClick={onOpen} aria-label={hid ? "The letters, covered" : `The letters are ${code.split("").join(" ")}. Show them large, or send them`} className="relative flex items-center text-foreground after:absolute after:-bottom-3.5 after:-left-1 after:-right-3 after:-top-3.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-foreground">
       <b className="type-num text-num-row tracking-[.06em] underline decoration-1 underline-offset-[3px]">{hid ? "••••" : code}</b>
     </button>
   );

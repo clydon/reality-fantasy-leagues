@@ -251,7 +251,7 @@ class Real {
     await this.press('[data-bar="start-one"]');
     await this.there("[data-watching]");
     await wait(1_200);
-    await this.frame("tapped Start a room for your friends");
+    await this.frame("tapped Watch along with your friends");
     await wait(1_800);
     await this.press("[data-watching]");
     await this.there("[data-lobby]");

@@ -27,7 +27,8 @@ globalThis.fetch = async (url, o) => {
   return { ok: true, json: async () => answer };
 };
 
-const { writeLeft, readLeft, placeFirst, onBehind, setPlaceMoved } = jiti("../src/new/sports/place.ts");
+const { writeLeft, readLeft, placeFirst, sayPlace, onBehind, setPlaceMoved } = jiti("../src/new/sports/place.ts");
+const { isJustMe, lastWord, setJustMe } = jiti("../src/new/just-me.ts");
 let held = [];
 let moves = [];
 onBehind((event) => held.push(event));
@@ -133,4 +134,35 @@ test("one that didn't get through goes again with the next write, and ahead of a
   assert.deepEqual(placeFirst(g), [], "it's in: nothing to say first");
   writeLeft(g, at({ mode: "synced", moment: PLAY + 30_000 }), { league: L });
   assert.equal(sent.length, 2);
+});
+
+test("just me: the word on it goes with every place, and turning it says so at once, newer than one still on its way", async () => {
+  const g = game();
+  writeLeft(g, at({}), { league: L });
+  assert.equal(sent[0].place.just, undefined, "never turned, there's nothing to say of it");
+  setJustMe(g, true);
+  const word = lastWord(g);
+  sayPlace(g, L);
+  assert.equal(sent.length, 2, "now, not when your place next moves");
+  assert.deepEqual([sent[1].place.just, sent[1].place.wall > sent[0].place.wall, sent[1].place.words], [word, true, sent[0].place.words]);
+  writeLeft(g, at({}), { league: L, flush: true });
+  assert.equal(sent[2].place.just, word, "as the page goes, too");
+  await settle();
+  signal = false;
+  writeLeft(g, at({ mode: "synced", moment: PLAY }), { league: L });
+  await settle();
+  assert.equal(placeFirst(g)[0].body.place.just, word, "and ahead of an answer");
+  signal = true;
+  assert.equal(readLeft(g).just, undefined, "it's the game's, kept once (just-me.ts), never the place's");
+  setJustMe(g, false);
+  sayPlace(g, L);
+  assert.ok(sent.at(-1).place.just < -word, "the couch back on, and it's the later word");
+  // Another screen of yours turned it since: your account says so as it's next told where you are.
+  answer = { just: Date.now() + 60_000 };
+  writeLeft(g, at({}), { league: L, flush: true });
+  await settle();
+  assert.equal(isJustMe(g), true, "just you there is just you here");
+  const none = game();
+  sayPlace(none, L);
+  assert.equal(sent.length, 0, "with no place on a game yet there's nothing to say");
 });

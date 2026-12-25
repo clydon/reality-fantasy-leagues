@@ -55,6 +55,45 @@ test("in for a game is only that till they open it once it's on, and everybody o
       assert.deepEqual(await seen(), ["riley", "sam"], at);
       await say("riley", false);
     }
+
+    // Just me (src/new/just-me.ts): their place is kept as theirs, and nobody's told of it, themselves neither; nor of a mark that landed after it.
+    const { setPlace } = jiti("../src/lib/server/sports/places.ts");
+    const place = (who, more = {}) => setPlace(`zt_w_${who}`, { game: "zt-1", league: LEAGUE, place: { wall: Date.now(), moment: null, words: "Q1 9:40", mode: "live", running: true, ...more }, clock: { mode: "live" } });
+    await place("riley");
+    assert.deepEqual([await seen(), await hub()], [["riley", "sam"], "riley"], "a game's watch along open: watching it");
+    const word = Date.now();
+    await place("riley", { just: word });
+    assert.deepEqual([await seen(), await hub(), await seen("riley")], [["", "sam"], "", ["", "sam"]], "with the couch's switch off, not a word of it");
+    // Another screen of theirs, left open on it with the couch: what it says of its place doesn't undo it, and it hears.
+    assert.equal((await place("riley")).just, word);
+    assert.deepEqual([await seen(), await hub()], [["", "sam"], ""], "nor by another screen of theirs that's still on it");
+    assert.equal((await place("riley", { just: -(word - 60_000) })).just, word, "nor by an older word");
+    const { hereOn, switched } = jiti("../src/lib/server/sports/here.ts");
+    const on = (who) => hereOn(`zt_w_${who}`, { couchId: couch, league: LEAGUE, event: "zt-1" }, { live: true, at: null, running: true });
+    await on("riley");
+    assert.deepEqual((await on("me")).map((x) => x.name), [], "whose phone goes on asking as if the couch were on");
+    await say("riley", true, { now: after });
+    assert.deepEqual([await seen(), await hub()], [["", "sam"], ""], "nor of a mark on it that got there late");
+    const back = (await place("riley", { just: -(word + 1) })).just;
+    switched("zt_w_riley", "zt-1", back);
+    await on("riley");
+    assert.deepEqual([await seen(), await hub(), (await on("me")).map((x) => x.name)], [["riley", "sam"], "riley", ["riley"]], "on again: there they are, at once");
+    switched("zt_w_riley", "zt-1", back);
+    assert.equal((await on("me")).length, 1, "the same word again moves nobody");
+    switched("zt_w_riley", "zt-1", (await place("riley", { just: Date.now() + 60_000 })).just);
+    assert.equal((await on("me")).length, 0, "off again: out of who's here at once");
+    assert.ok((await place("riley")).just <= Date.now(), "a phone whose clock runs ahead hasn't the last word for good");
+    await place("riley", { just: -Date.now() - 1 });
+    // Before a game starts there's no place, only the mark: turned off, it's taken back on every couch of theirs.
+    const second = (await c.query("INSERT INTO couches (name) VALUES ('ZT watch 2') RETURNING id")).rows[0].id;
+    for (const who of ["me", "riley"]) await c.query("INSERT INTO couch_members (couch_id, user_id) VALUES ($1, $2)", [second, `zt_w_${who}`]);
+    const on2 = async () => ((r) => r.in.map((x) => x.name).join())(await couchWatching(user("me"), second, LEAGUE));
+    for (const id of [couch, second]) await setWatching(user("riley"), id, { league: LEAGUE, game: "zt-2", on: true, at: start }, now);
+    assert.equal(await on2(), "riley");
+    await setWatching(user("riley"), couch, { league: LEAGUE, game: "zt-2", on: false });
+    assert.equal(await on2(), "riley", "not after all, said to one couch, is that couch's");
+    await setWatching(user("riley"), couch, { league: LEAGUE, game: "zt-2", on: false, everywhere: true });
+    assert.equal(await on2(), "", "just me is every couch's");
   } finally {
     pool.query = real;
     await c.query("ROLLBACK").catch(() => {});

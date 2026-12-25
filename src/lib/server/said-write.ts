@@ -6,7 +6,7 @@ import { personName } from "./person-name";
 // The one way in for anything anybody typed (docs/PLAN-talk.md slice 2; tests/said-one-reader.test.js says so), as said.ts is the one way
 // out: a line says where it was typed, the episode it's on, and the minute when there was a clock (migration 0510).
 //
-// It only inserts (and, for a line's own writer, lets go of who one to the couch waits for), on the Pool or on a transaction somebody else holds (a line sent again after the signal dropped is written once: docs/
+// It only inserts (and, for a line's own writer, lets go of who one to the couch waits for; and for somebody's lines taken out with them, and put back), on the Pool or on a transaction somebody else holds (a line sent again after the signal dropped is written once: docs/
 // PLAN-lost-signal.md). The push, and anything read after, are its caller's, once that's committed.
 
 type Queryable = { query: typeof pool.query };
@@ -82,4 +82,12 @@ export async function writeLine(db: Queryable, l: NewLine): Promise<WrittenLine>
 /** A line to the couch that waited for a show waits for nobody now: as if it had been said so. */
 export async function openLine(id: string): Promise<void> {
   await pool.query("UPDATE chat_messages SET episode = 0, season_id = NULL WHERE id = $1 AND said_in = 'couch'", [id]);
+}
+
+/** What somebody said on one game of a couch's, taken out with them (letters.ts takeOut), whole, for `putLines` if it was a mistake. */
+export async function liftLines(db: Queryable, l: { couchId: string; league: string; event: string; userId: string }): Promise<unknown[]> {
+  return (await db.query("DELETE FROM chat_messages WHERE couch_id = $1 AND sports_league = $2 AND sports_event = $3 AND user_id = $4 RETURNING *", [l.couchId, l.league, l.event, l.userId])).rows;
+}
+export async function putLines(db: Queryable, lines: unknown[]): Promise<void> {
+  if (lines.length) await db.query("INSERT INTO chat_messages SELECT * FROM jsonb_populate_recordset(NULL::chat_messages, $1::jsonb) ON CONFLICT DO NOTHING", [JSON.stringify(lines)]);
 }
