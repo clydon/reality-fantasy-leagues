@@ -62,6 +62,7 @@ export function PartiesPage() {
         <div data-no-parties className="px-4 pt-6">
           <h2 className="type-section">No parties yet</h2>
           <p className="type-body mt-2 text-muted-foreground">Watch a game with friends, a phone each, and the night’s kept here.</p>
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- the party is files of its own at that address (scripts/server/Caddyfile), never a page of the app's */}
           <a href="/play" className="nd-press mt-4 flex h-12 items-center justify-between rounded-[3px] bg-secondary px-3.5 text-row font-bold">
             Start one
             <ChevronRight className="size-5" aria-hidden />
@@ -84,7 +85,7 @@ function Row({ n, onOpen }: { n: KeptNight; onOpen: () => void }) {
       <Halves teams={n.teams.map(([name, color]) => ({ name, color }))} />
       <Face animal={won.animal} colour={won.colour} size={48} />
       <span className="min-w-0 flex-1 [text-shadow:0_1px_6px_rgba(0,0,0,.5)]">
-        <b className="type-caption line-clamp-2 text-[20px] leading-none">{teamsOf(n)}</b>
+        <b className="type-caption gl-20 line-clamp-2 leading-none">{teamsOf(n)}</b>
         <span className="mt-1.5 block text-body-small font-semibold">
           {dayOf(n.started)}, {n.people.length} of you
         </span>
