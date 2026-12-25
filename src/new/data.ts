@@ -1898,6 +1898,15 @@ export function useJustGames(couchId: string | null, userId: string | null) {
     enabled: !!couchId && !!userId,
   });
 }
+/** After it's done, or undone: everything the couch is read by again, and not this of somebody who mayn't be on it. */
+export function useAfterJustGames(couchId: string, userId: string) {
+  const qc = useQueryClient();
+  const after = useAfterCouch();
+  return useCallback(() => {
+    qc.removeQueries({ queryKey: couchKey(couchId, "just-games", userId) });
+    return after();
+  }, [qc, after, couchId, userId]);
+}
 
 /** How you've come to a game: from the couch it's on (its id), or by the game's own link (docs/PLAN-ways-in.md), whose code is all it asks. */
 export type Door = string | { code: string };

@@ -69,7 +69,12 @@ const cut = (page) =>
   });
 
 let [SIZE, SHOTS] = ["", 0];
+<<<<<<< HEAD
 /** `user` null: somebody with no account, the app as it meets them (its tour not turned off). */
+=======
+/** The last phone opened: a step that stops half way leaves it up. */
+let LAST = null;
+>>>>>>> ways-1a
 async function phone(who, size, { user = `zt_nd_${who}` } = {}) {
   const { page, close } = await open({ ...(user ? { user, pass: PASS } : { tour: true, front: true }), width: size[0], height: size[1] });
   await page.context().addInitScript(clockScript(CLOCK));
@@ -114,8 +119,11 @@ async function phone(who, size, { user = `zt_nd_${who}` } = {}) {
     at: () => new URL(page.url()).pathname + new URL(page.url()).search,
     close: async () => (none([...new Set(wrong)], `${who}: nothing went wrong on the pages`), await close()),
   };
+  LAST = { page, shut: close };
   return p;
 }
+/** A game's own ⋯: not the one in the bar that comes down as you scroll, which is in the page before it and out of reach. */
+const MENU = ":not([inert]) > * > [data-game-menu-open]:visible >> nth=-1";
 /** Nothing on it from this list: the couch's name, its other games. */
 const says = async (p, where, words) => {
   const all = (await p.all()).toLowerCase();
@@ -231,7 +239,7 @@ const STEPS = {
     }
     // Its menu: he can leave, and it isn't his to send on.
     await p.go(`/show/${F.week.season}/game/${F.week.id}`);
-    await p.tap("[data-game-menu-open]");
+    await p.tap(MENU);
     await p.page.waitForSelector("[data-game-menu]");
     await p.shot("his-weeks-menu");
     ok(await p.has("[data-leave-game]"), "he can leave it");
@@ -288,7 +296,8 @@ const STEPS = {
     const p = await phone("kit", size, { user: "kit" });
     await p.go("/settings");
     await p.tap("[data-row=couch]");
-    await p.page.waitForSelector("[data-couch-switcher]");
+    await p.page.waitForSelector("[data-new-couch]");
+    await p.page.waitForTimeout(500);
     await p.shot("a-couch-of-his-own-asked");
     await p.tap("[data-new-couch]");
     await p.page.fill("[data-couch-name]", "Kit’s Couch");
@@ -318,7 +327,7 @@ const STEPS = {
   async send(F, size) {
     const p = await phone("riley", size);
     await p.go(`/show/${F.week.season}/game/${F.week.id}`);
-    await p.tap("[data-game-menu-open]");
+    await p.tap(MENU);
     await p.page.waitForSelector("[data-send-it] [data-send-code]");
     await p.shot("send-just-the-picks");
     const code = await p.text("[data-send-code]");
@@ -433,7 +442,7 @@ const STEPS = {
     await leftWith(F, "kit");
     const p = await phone("kit", size, { user: "kit" });
     await p.go(`/show/${F.week.season}/game/${F.week.id}`);
-    await p.tap("[data-game-menu-open]");
+    await p.tap(MENU);
     await p.tap("[data-leave-game]");
     await p.page.waitForSelector("[data-hold]");
     await p.shot("leave-asked");
@@ -521,7 +530,12 @@ const up = () =>
         kid = await up();
         const from = Date.now();
         console.log(`\n--- ${step}, ${SIZE}`);
-        await STEPS[step](F, size).catch((e) => ok(false, `${step} got to its end`, String(e.stack ?? e).split("\n").slice(0, 5).join("\n       ")));
+        await STEPS[step](F, size).catch(async (e) => {
+          ok(false, `${step} got to its end`, String(e.stack ?? e).split("\n").slice(0, 16).join("\n       "));
+          // Where it stopped, to look at.
+          await LAST?.page.screenshot({ path: path.join(OUT, `${SIZE}-${step}-stopped.png`) }).catch(() => {});
+          await LAST?.shut().catch(() => {});
+        });
         console.log(`    ${Math.round((Date.now() - from) / 1000)} s`);
       }
     }
