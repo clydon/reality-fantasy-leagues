@@ -1,12 +1,13 @@
 // Dev-only test bank: somebody's out, pick someone new, in games that replace as you go (docs/design-round/replacements-build.md), through the app's own routes
 // and pages as a made-up couch: what each of them is told and when, that a tap is saved and changes nothing that's been played, and what's refused. And where
-// teams are one of a kind, that a friend who goes first is waited for, what's picked meanwhile is nobody else's to know, and it's told once when it's settled.
+// teams are one of a kind, that a friend who goes first is waited for, what's picked meanwhile is nobody else's to know, and it's told once when it's settled; at your
+// own pace, that two of them can have the same new person, and nobody's told of a pick past where they are; and at the merge, that everybody fills their team up.
 //
-//   BASE=http://127.0.0.1:3158 AUTH_DATABASE_URL=<that server's database> node scripts/dev-test/check-replace.js [--api] [--only=one] [--keep] [--shots=<folder>] [--width=412]
+//   BASE=http://127.0.0.1:3158 AUTH_DATABASE_URL=<that server's database> node scripts/dev-test/check-replace.js [--api] [--only=one|both|merge] [--keep] [--shots=<folder>] [--width=412]
 //
 // Needs a server on that database: `node scripts/dev-test/page-here.js --db=<database> --port=3158` is enough. Brings replace-fixture.js up itself (several times: before
-// the next episode airs, after it, with swaps, with two places) and takes it down after unless --keep. --api: the routes alone, no browser. --only=one: only the
-// one-of-a-kind game's. Prints each check; exits 1 if any fail.
+// the next episode airs, after it, with swaps, with two places, at the merge) and takes it down after unless --keep. --api: the routes alone, no browser. --only=one: the
+// one-of-a-kind game played live; both: the one at everybody's own pace; merge: the games that wait for it. Prints each check; exits 1 if any fail.
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
@@ -49,11 +50,20 @@ async function main() {
     };
   };
   try {
-    await oneOfAKind(pool, says);
-    if (args.includes("--only=one")) {
-      if (!args.includes("--api")) await turnPages(await F.up(pool, []));
-      return;
+    const only = arg("only", ""), browse = !args.includes("--api");
+    if (!only || only === "one") {
+      await oneOfAKind(pool, says);
+      if (browse) await turnPages(await F.up(pool, []));
     }
+    if (!only || only === "both") {
+      await bothHave(await F.up(pool, []), says);
+      if (browse) await bothPages(await F.up(pool, []));
+    }
+    if (!only || only === "merge") {
+      await theMerge(pool, says);
+      if (browse) await mergePages(await F.up(pool, ["--merge"]));
+    }
+    if (only) return;
     // ---- live, the day before Episode 8 ----
     let m = await F.up(pool, []);
     const { live, own, couch } = m;
@@ -162,8 +172,7 @@ async function main() {
     r = await sam3.pick(m.live, { drop: c("Maggie"), add: c("Lewis") });
     check("no more till it comes round", r.status === 409 && /used your swaps/.test(r.body.error), r);
 
-    if (!args.includes("--api")) {
-      await turnPages(await F.up(pool, []));
+    if (browse) {
       await pages(await F.up(pool, []));
       await swapPages(await F.up(pool, ["--swaps"]));
     }
@@ -265,25 +274,155 @@ async function oneOfAKind(pool, says) {
   check("told once", same((await sam.bell()).map((x) => x[0]), ["Carter stays on your team"]), await sam.bell());
 }
 
+const SHEET = "[role=dialog]:has([data-pick-someone])";
+/** One of them on their phone; `pre`: what their pictures' names start with. */
+async function phone(user, pre) {
+  if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
+  const b = await open({ user, pass: F.PASSWORD, width: W, height: 760, motion: "reduce" });
+  const p = b.page;
+  return {
+    b, p,
+    go: async (h) => {
+      await p.goto(new URL(h, process.env.BASE || "http://localhost:3000").href, { waitUntil: "load", timeout: 60000 });
+      await b.quiet().catch(() => {});
+    },
+    shot: async (n) => SHOTS && (await p.waitForTimeout(500), p.screenshot({ path: path.join(SHOTS, `${W}-${pre}-${n}.png`) })),
+    text: async (sel) => (await p.locator(sel).first().innerText().catch(() => "(none)")).replace(/\s+/g, " "),
+    seen: (sel, ms = 15000) => p.waitForSelector(sel, { timeout: ms }).then(() => true, () => false),
+    /** The game's own button, and the faces up. */
+    ask: async () => {
+      await p.click('[data-turn="open"] [data-replace]');
+      return p.waitForSelector("[data-pick-someone]", { timeout: 15000 }).then(() => true, () => false);
+    },
+    tap: async (name) => {
+      await p.click(`[data-pick-someone] [data-free] [data-pick="${name}"]`);
+      await b.quiet().catch(() => {});
+    },
+  };
+}
+
+/** One of a kind at everybody's own pace: Sam, on 5, has somebody out; Mo, on 4, has picked Kilby already, and Rose, on 9, Mike. */
+async function bothHave(m, says) {
+  const { both: g } = m;
+  const [sam, rose, mo] = (await people(["sam", "rose", "mo"])).map((x) => says(x, m, m.couch));
+  const names = (xs) => (xs ?? []).map((x) => x.name);
+  const was = [await sam.table(g), await rose.table(g)];
+  let t = await sam.turn(g);
+  check("own pace, one of a kind: the place is his to fill before he watches the next, and he waits for nobody", t?.open && t.watch && t.after === 5 && same(t.places.map((p) => [p.out.name, p.now, names(p.first)]), [["Brady", null, []]]) && t.knows === null, t?.places);
+  check("anybody nobody drafted, a friend's new one too, and nobody a friend drafted", same(names(t.free).sort(), ["Kilby", "Mike", "Ori"]), names(t.free));
+  check("Mo's face on the one he's picked, and nothing of what Rose did after Episode 5", same(Object.values(t.both).map(names), [["Mo"]]) && same(names(t.both[c("Kilby")]), ["Mo"]), t.both);
+  let l = (await sam.list(g)).body.list;
+  check("nor in the list", same(l.filter((x) => x.now).map((x) => [x.whose.name, x.now.name]), [["Mo", "Kilby"]]), l.map((x) => [x.whose.name, x.now?.name]));
+  let r = await sam.pick(g, { drop: c("Brady"), add: c("Jelly") });
+  check("somebody a friend drafted is that friend's", r.status === 409 && /Mo has Jelly/.test(r.body.error), r);
+  r = await sam.pick(g, { drop: c("Brady"), add: c("Kilby") });
+  t = await sam.turn(g);
+  check("somebody a friend picked is his too, at the tap", r.status === 200 && t.places[0].now?.name === "Kilby" && same(names(t.both[c("Kilby")]), ["Mo"]), [r, t.places]);
+  check("nobody's points move", same([await sam.table(g), await rose.table(g)], was));
+  check("Mo, on 4, isn't told", !(await mo.list(g)).body.list.some((x) => x.whose.name === "Sam"));
+  l = (await rose.list(g)).body.list;
+  check("Rose, on 9, reads who else has whom", same(l.filter((x) => x.now?.name === "Kilby").map((x) => [x.whose.name, names(x.also)]).sort(), [["Mo", ["Sam"]], ["Sam", ["Mo"]]]) || same(l.filter((x) => x.now?.name === "Kilby").map((x) => x.whose.name).sort(), ["Mo", "Sam"]), l.map((x) => [x.whose.name, x.now?.name, names(x.also)]));
+}
+
+/** The same through the screens: a friend's face on whoever they have, and that you both get them. */
+async function bothPages(m) {
+  const S = `/show/${m.both.seasonId}`, G = `${S}/game/${m.both.leagueId}`;
+  const sam = await phone("zt_rpsam", "both");
+  await sam.go(G);
+  check("own pace: the gap in his team, till he watches the next one", /Before you watch Episode 6 .*Replace Brady/.test(await sam.text('[data-turn="open"]')), await sam.text("[data-turn]"));
+  await sam.ask();
+  check("Mo's face on Kilby", (await sam.p.locator('[data-free] li:has([data-pick="Kilby"]) [data-has-too]').count()) === 1 && (await sam.p.locator("[data-free] [data-has-too]").count()) === 1);
+  await sam.shot("pick");
+  await sam.tap("Kilby");
+  check("picked: you both get them, in a line", (await sam.seen('[data-pick-someone="in"]')) && /Mo picked Kilby too\. You each get all Kilby’s points\./.test(await sam.text("[data-both]")), await sam.text(SHEET));
+  await sam.p.waitForTimeout(1500);
+  check("and his other game's waits till he's done here", /KILBY’S IN FOR BRADY/i.test(await sam.text(SHEET)) && (await sam.p.locator(SHEET).count()) === 1, await sam.text(SHEET));
+  await sam.shot("in");
+  await sam.p.click("[data-pick-done]");
+  await sam.p.waitForTimeout(1500);
+  check("then that one comes, as after any move", /BRADY’S OUT/i.test(await sam.text(SHEET)) && /Winter rewatch/.test(await sam.text(SHEET)), await sam.text(SHEET));
+  await sam.p.keyboard.press("Escape");
+  await sam.p.waitForTimeout(700);
+  check("the game's page says it too", /Kilby’s in for Brady Mo picked Kilby too/.test(await sam.text('[data-turn="in"]')), await sam.text("[data-turn]"));
+  await sam.shot("game-in");
+  check("own pace: Sam's pages broke nothing", !sam.b.errors.length, sam.b.errors.slice(0, 3));
+  await sam.b.close();
+}
+
+/** Games that wait for the merge: nothing till it's been, then everybody's whole team. */
+async function theMerge(pool, says) {
+  const at = async (up) => {
+    const m = await F.up(pool, up);
+    return { m, p: (await people(["sam", "rose", "mo", "kim"])).map((x) => says(x, m, m.couch)) };
+  };
+  const names = (xs) => (xs ?? []).map((x) => x?.name ?? null);
+  let { m, p: [sam, rose, mo] } = await at(["--merge=later"]);
+  check("before the merge: nobody's asked for anybody", (await sam.turn(m.live)) === null && (await rose.turn(m.one)) === null && !(await sam.moves()).some((x) => x.leagueId === m.live.leagueId || x.leagueId === m.one.leagueId), await sam.moves());
+  let r = await sam.pick(m.live, { drop: c("Ana"), add: c("Kristin") });
+  check("nor can they pick", r.status === 409, r);
+
+  ({ m, p: [sam, rose, mo] } = await at(["--merge"]));
+  const was = await sam.table(m.live);
+  let t = await sam.turn(m.live);
+  check("the merge: every place that's emptied since the start is his to fill, in the order they went", t?.open && t.fills === "the merge" && same(t.places.map((p) => [p.out.name, p.now]), [["Ana", null], ["Jenna", null], ["Brady", null]]), t && [t.fills, t.places]);
+  check("one thing to do, not three", same((await sam.moves()).filter((x) => x.leagueId === m.live.leagueId).map((x) => x.text), ["Fill your team up"]), await sam.moves());
+  check("its one swap is there this once", same(t.swaps && [t.swaps.left, t.swaps.of], [1, 1]), t.swaps);
+  check("somebody who hasn't watched it is told nothing", (await mo.turn(m.live)) === null && !(await mo.moves()).some((x) => x.leagueId === m.live.leagueId));
+  for (const [out, add] of [["Ana", "Maggie"], ["Jenna", "Kristin"], ["Brady", "Mike"]]) await sam.pick(m.live, { drop: c(out), add: c(add) });
+  t = await sam.turn(m.live);
+  check("a tap each, and it's full", same(t.places.map((p) => [p.out.name, p.now?.name]), [["Ana", "Maggie"], ["Jenna", "Kristin"], ["Brady", "Mike"]]) && t.team.length === 2 && !(await sam.moves()).some((x) => x.leagueId === m.live.leagueId), t.places);
+  check("nobody's points move", same(await sam.table(m.live), was));
+  // One of a kind: whoever's behind first, a place each before anybody's second.
+  t = await rose.turn(m.one);
+  check("one of a kind: her first is hers at once, her second after everybody's first", same(t?.places.map((p) => [p.out.name, names(p.first).sort()]), [["Jenna", []], ["Patt", ["Mo", "Sam"]]]), t?.places);
+  await rose.pick(m.one, { drop: c("Jenna"), add: c("Maggie") });
+  await rose.pick(m.one, { drop: c("Patt"), add: c("Sharonda"), ifNot: c("Ori") });
+  t = await rose.turn(m.one);
+  check("so one's in and the other waits", same(t.places.map((p) => [p.now?.name ?? null, p.asked?.name ?? null]), [["Maggie", null], [null, "Sharonda"]]), t.places);
+  await mo.pick(m.one, { drop: c("Rob"), add: c("Sharonda") });
+  await sam.pick(m.one, { drop: c("Ana"), add: c("Kilby") });
+  t = await rose.turn(m.one);
+  check("settled as they pick: Sharonda went first, so it's who she'd have instead", same(names(t.places.map((p) => p.now)), ["Maggie", "Ori"]) && t.places[1].beat?.who === "Sharonda", t.places);
+
+  // Forgotten: every place, not one; and nobody short.
+  ({ m, p: [sam, rose, mo] } = await at(["--merge", "--airs-in=-2"]));
+  t = await sam.turn(m.live);
+  check("forgotten: the best ones free are in, every place", t.places.length === 3 && t.places.every((p) => p.now && p.how === "app") && new Set(t.places.map((p) => p.now.id)).size === 3, t.places);
+  const on = [await rose.turn(m.one), await mo.turn(m.one), await sam.turn(m.one)].flatMap((x) => x.places.map((p) => p.now?.id));
+  check("one of a kind too, and nobody's on two teams", on.length === 4 && on.every(Boolean) && new Set(on).size === 4, on);
+}
+
+/** The merge through the screens: one button, one sheet, every empty place in it. */
+async function mergePages(m) {
+  const S = `/show/${m.live.seasonId}`, G = `${S}/game/${m.live.leagueId}`;
+  const sam = await phone("zt_rpsam", "merge");
+  await sam.go(`${S}/games`);
+  check("the merge: the Games tab's one yellow, with who's out beside it", /Fill your team up/.test(await sam.text("[data-strip]")) && (await sam.p.locator("[data-todo-out] > *").count()) === 3, await sam.text("[data-strip]"));
+  await sam.shot("games");
+  await sam.go(G);
+  check("the game's page: three gaps, one button", /Fill your team up/.test(await sam.text('[data-turn="open"]')), await sam.text("[data-turn]"));
+  await sam.shot("game");
+  await sam.ask();
+  check("the sheet: how many, and that it's the merge", /3 OF YOURS ARE OUT\. PICK 3 NEW PEOPLE Fantasy league, the merge/i.test(await sam.text(SHEET)), await sam.text(SHEET));
+  const best = await sam.p.locator("[data-free] [data-pick]").evaluateAll((xs) => xs.slice(0, 3).map((x) => x.dataset.pick));
+  await sam.tap(best[0]);
+  check("a tap fills the first gap, and the headline counts down", /JENNA AND BRADY ARE OUT\. PICK 2 NEW PEOPLE/i.test(await sam.text(SHEET)), await sam.text(SHEET));
+  await sam.shot("one");
+  await sam.tap(best[1]);
+  await sam.tap(best[2]);
+  check("then it's full", (await sam.seen('[data-pick-someone="in"]')) && /3 NEW PEOPLE ARE IN/i.test(await sam.text(SHEET)), await sam.text(SHEET));
+  await sam.shot("all");
+  await sam.p.click("[data-pick-done]");
+  check("and the game's page has all three", (await sam.seen('[data-turn="in"]')) && (await sam.p.locator('[data-turn="in"] li').count()) === 3, await sam.text("[data-turn]"));
+  await sam.shot("game-in");
+  check("the merge: Sam's pages broke nothing", !sam.b.errors.length, sam.b.errors.slice(0, 3));
+  await sam.b.close();
+}
+
 /** The same through the screens: two faces with a word each where the place was, the second one changed, and what he's told. */
 async function turnPages(m) {
   const S = `/show/${m.one.seasonId}`, G = `${S}/game/${m.one.leagueId}`;
-  if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
-  const as = async (user) => {
-    const b = await open({ user, pass: F.PASSWORD, width: W, height: 760, motion: "reduce" });
-    const p = b.page;
-    return {
-      b, p,
-      go: async (h) => {
-        await p.goto(new URL(h, process.env.BASE || "http://localhost:3000").href, { waitUntil: "load", timeout: 60000 });
-        await b.quiet().catch(() => {});
-      },
-      shot: async (n) => SHOTS && (await p.waitForTimeout(500), p.screenshot({ path: path.join(SHOTS, `${W}-one-${n}.png`) })),
-      text: async (sel) => (await p.locator(sel).first().innerText().catch(() => "(none)")).replace(/\s+/g, " "),
-      seen: (sel, ms = 15000) => p.waitForSelector(sel, { timeout: ms }).then(() => true, () => false),
-    };
-  };
-  const SHEET = "[role=dialog]:has([data-pick-someone])";
+  const as = (user) => phone(user, "one");
   const mo = await as("zt_rpmo"), rose = await as("zt_rprose");
   await mo.go(G);
   await mo.p.click('[data-turn="open"] [data-replace]');

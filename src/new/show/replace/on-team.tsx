@@ -9,6 +9,7 @@ import { Btn } from "../../ui/parts";
 import { Head, InFor, TeamLine } from "./faces";
 import { useReplacementsPage, useTurn } from "./host";
 import { openPick } from "./open";
+import { pickTitle } from "./pick-someone";
 import { beatWords, placesIn, placesLeft, placesWaiting, whenOf } from "./turn";
 import { andList } from "./types";
 
@@ -48,7 +49,8 @@ export function TurnCard({ show, leagueId, wg }: { show: ShowData; leagueId: str
     return (
       <Card state="open">
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-2.5">
-          <b className="type-head">Your team</b>
+          {/* (An Outlast's page has your team, by name, right under this: so this one says the news.) */}
+          <b className="type-head">{turn.lasts ? pickTitle(turn.places)[0].replace(/\.$/, "") : "Your team"}</b>
           <span className="text-detail font-bold">{when.by.replace(/^b/, "B")}</span>
         </div>
         <TeamLine team={turn.team} places={turn.places} instead={turn.instead?.who} />
