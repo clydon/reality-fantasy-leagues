@@ -3383,7 +3383,8 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
   quiet toast, and "Nothing on" on the old landing at 1.4 to 1. `check-busy-buttons.js`: a side bet isn't in a sheet any more, seven steps. `check-new-couches.js`: joining a game from an invite, from its first choices
   on (`[data-join-starts]`). `check-gone-behind.js`: the couch's calls, two steps of the holder's part. `check-sports-couch.js`: the Eagles' season by the calendar, four steps, and a league's page from This week on.
   `check-bingo-bank.js`: Episode 5's row on Tonight (`[data-bingo-row]`). `check-spans.js`: `[data-gallery-title]`, which only describing a game has now. `check-new-start-game.js`: a season made a game wants its cast
-  first. `check-getting-ready.js`: "legs" where the app says episodes. `check-flashes.js --only=load-settings`: "…" and "Your couch" as Settings lands. [M · checks]
+  first. `check-new-watching.js`: from the page of a show with no game on (`[data-couch-line]`, which only a page somebody's just looking at has now), and first run's old steps (693); all of Home and Add a show
+  before it passes. `check-getting-ready.js`: "legs" where the app says episodes. `check-flashes.js --only=load-settings`: "…" and "Your couch" as Settings lands. [M · checks]
 - **907** `check-arrivals.js` hasn't been run since the arrivals alert (5.1) and taking the old design out (5.6) were joined, and both changed the same files. It needs a development server for about five minutes, with 3 GB free: `visits.ts` ignores its settings in anything built. [XS · checks]
 
 ### Seen while the row of posters was made to browse (2026-12-24; 894 to 896)
@@ -5194,6 +5195,22 @@ till then. To think about first:
 - **What it replaces:** the animals (faces.ts, public/art/faces), the pick in your settings, the party's and a guest's face (dealt, changed before you join), the crown and the bot. A picture of your own stays a choice. Somebody who picked an animal keeps it till they change it.
 - **Never:** anything that mocks a kind of person; no guessing what somebody looks like from their name.
 [L · design round first: shape, looks, the user's pick]
+
+**1024. Bots that play like people** *(the user, 2026-12-25: "we record some watch along party game user decisions (public and private) to make our bots mimic real people. (But probably not make the perfect team because then we'd always lose)")*
+- **What's kept, and it's never who:** for each question, what was asked, its odds, the score and the clock, what was picked, how long it took, what was bet, and whether it was right; for Pick a few, which players and how many others had them. No name, no account, no room, nothing anybody said. A room's night becomes a few counts and
+  a handful of nameless "ways of playing", written once at the end by the room itself.
+- **How a bot uses it:** it's dealt one way of playing for the night and keeps to it: the one who always backs the home team, the one who taps in two seconds, the one who only takes long shots, the one who forgets a question now and then. Its picks are drawn from what people really picked at those odds, mistakes included, so a bot lands
+  in the middle of a room and somebody real wins most nights. Measure it: over a season's games, bots finish first no more often than a person would.
+- **Say it plainly** in the small print (how you answer, never who you are or what you say, teaches the bots), for private parties too, before any of it is kept.
+- The cheap first step is the keeping: the sooner a night leaves its nameless record, the sooner there's something to learn from. Till there's enough, today's bots stay.
+- Where: `rooms/src/room.ts` (a night's answers are in its memory till it closes), `src/play/computers.ts` (today's bots).
+
+**1025. A simulated game for somebody watching alone, at their own pace** *(the user, 2026-12-25: "it could be good if you're watching solo on your own pace you can join a simulated game, probably minus their chat")*
+- A recording of the game, your own TV's clock, and a room to play against: the same questions at the same moments as that night, with the others' picks arriving as they did. They're bots by 1024's ways of playing, or, where a lobby was really played on that game, the picks people really made, nameless. **No chat:** it was theirs, and it
+  would tell you what's coming.
+- Never a score or a play ahead of your clock, the room's standing included; pause when you pause. Marked as bots, as everywhere.
+- It's the one party game that isn't live, so it's its own way in: an own-pace watch along of a game that's over, when you're on your own. Shows could have it as well once 1024 has a few nights of a show's calls.
+- Needs 1024's record of a night (each question with its moment). Own-pace questions at a game's own clock are there already (docs/PLAN-guests.md, the watch along's clock).
 
 Kept so they aren't lost. Each waits for a reason to pick it up.
 - **323.** Buying advantages, paused by the user (2026-12-01) right after saying yes. Points would buy an advantage for an episode,

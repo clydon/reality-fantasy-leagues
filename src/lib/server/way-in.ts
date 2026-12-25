@@ -7,7 +7,7 @@ import { isFaceChoice } from "@/lib/faces";
 import { isPaletteColour } from "@/lib/people";
 import { frameFor, framedUrl, UNFRAMED } from "@/lib/art-frame";
 import { isApprovedUser, isSuperAdminUser, isUuid, type SessionUser } from "./auth-helpers";
-import { cardArtSql } from "./art-sql";
+import { cardArtSql, framedHeader } from "./art-sql";
 import { pool, HttpError } from "./db";
 import { setFollow } from "./follows";
 import { addShow } from "./add-show";
@@ -97,6 +97,12 @@ export interface CatalogSeason {
   premiere: string | null;
   /** The latest episode that has aired (0 before the premiere); null for a finished season whose length isn't known. */
   aired: number | null;
+  /** How many it has, when that's known; the next to come, and when the latest came out (Add to my shows says them). */
+  total: number | null;
+  next: { number: number; airAt: string | null } | null;
+  lastAt: string | null;
+  /** Its show's wide picture, as Home has it, carrying its framing. */
+  wideUrl: string | null;
   /** The weekday it airs on next, in its own time zone ("Wed"). */
   airsOn: string | null;
   /** Which shelf it's offered on before anybody types (lib/shelf.ts): on now, starting soon, just finished. Null: found by searching. */
@@ -130,7 +136,7 @@ const endedAt = (schedule: SeasonSchedule | undefined): string | null => {
 export async function catalog(now = new Date()): Promise<CatalogSeason[]> {
   const { rows } = await pool.query(
     `SELECT ss.id, ss.season_number, ss.called, ss.name, ss.status, to_char(ss.premiere_date, 'YYYY-MM-DD') AS premiere, to_char(ss.finale_date, 'YYYY-MM-DD') AS finale, s.kind,
-            s.name AS show_name, ${cardArtSql()} AS art_url, s.art_url AS own_art, s.art_style, s.created_by IS NULL AS curated, s.set_up_at IS NOT NULL AS ready, s.tvmaze_id,
+            s.name AS show_name, ${cardArtSql()} AS art_url, s.art_url AS own_art, s.art_style, CASE WHEN s.art_off THEN NULL ELSE s.backdrop_url END AS backdrop_url, s.backdrop_style, s.created_by IS NULL AS curated, s.set_up_at IS NOT NULL AS ready, s.tvmaze_id,
             s.listing->>'network' AS network, s.listing->>'country' AS country
        FROM show_seasons ss JOIN shows s ON s.id = ss.show_id
       WHERE s.archived = false`
@@ -142,6 +148,7 @@ export async function catalog(now = new Date()): Promise<CatalogSeason[]> {
     const done = r.status === "completed";
     const aired = latestAired(schedule, now);
     const next = done ? null : upNext(schedule, now);
+    const coming = done ? undefined : schedule?.episodes.find((e) => e.airAt && Date.parse(e.airAt) > now.getTime());
     const framed = frameFor(r.art_style, r.art_url, r.own_art);
     const frame = framed ?? UNFRAMED.cards;
     return {
@@ -156,6 +163,10 @@ export async function catalog(now = new Date()): Promise<CatalogSeason[]> {
       status: r.status,
       premiere: r.premiere,
       aired: done ? (aired || schedule?.episodeCount || schedule?.episodes.length || null) : aired,
+      total: schedule?.episodeCount ?? null,
+      next: coming ? { number: coming.number, airAt: coming.airAt } : null,
+      lastAt: schedule?.episodes.find((e) => e.number === aired)?.airAt ?? null,
+      wideUrl: framedHeader(r.backdrop_url, r.backdrop_style),
       airsOn: next?.airAt && schedule ? new Date(next.airAt).toLocaleDateString("en-US", { weekday: "short", timeZone: schedule.airTz }) : null,
       shelf: (r.curated || r.tvmaze_id != null) && r.ready && r.kind !== "sport" ? shelfOf({ status: r.status, premiere: r.premiere, ended: endedAt(schedule) ?? r.finale }, now.getTime()) : null,
       ready: r.ready,

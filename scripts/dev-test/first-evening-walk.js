@@ -6,6 +6,7 @@
 //
 //   node --env-file=.env.local scripts/dev-test/first-evening-walk.js [--only=alone,invited,play,game,waiting,watcher] [--out=.ui-atlas/front-door/evening]
 //        [--w=390] [--h=844] [--film] [--as=Theo,Mia] [--couch="The Sunday Couch"] [--partway="The Traitors"]
+//        [--invite-far=2]   the friend's link answered partway, in place of all caught up
 //     alone     nobody to play with: two shows, a name, Just me, then Home and its one next thing: a game, asked of them alone
 //     invited   a friend's link: their name, how far they are, the couch, and nothing asked twice
 //     play      came from gameyourshow.com/play: the same name and animal, a link sent, the code to say, no game just now
@@ -27,6 +28,7 @@ const ONLY = arg("only", null)?.split(",");
 const FILM = process.argv.includes("--film");
 const COUCH = arg("couch", "The Sunday Couch");
 const PARTWAY = arg("partway", "The Traitors");
+const INVITE_FAR = Number(arg("invite-far", "0"));
 const PASS = "zt-pass-12345";
 const TAG = "zt_fd_";
 let off = 0;
@@ -92,9 +94,8 @@ async function shows(x, picks) {
     await x.see("[data-how-far]");
     if (show === picks[0][0]) await x.shot("how-far");
     if (typeof far === "number") {
-      await x.p.locator('[data-far="some"]').click();
-      const step = async () => Number(await x.p.locator('[data-far="part"] [data-stepper] b').innerText());
-      for (let i = 0; i < 30 && (await step()) !== far; i++) await x.p.locator(`[data-far="part"] [data-stepper] button`).nth((await step()) < far ? 1 : 0).click();
+      await x.p.locator(`[data-how-far] [data-episode="${far}"]`).click();
+      ok((await x.p.locator("[data-far-line]").innerText()) === `Through Episode ${far}`, "a number tapped says so, and waits for its Done");
       await x.shot("partway");
       await x.p.locator("[data-far-done]").click();
     } else await x.p.locator(`[data-far="${far}"]`).click();
@@ -163,7 +164,13 @@ const WALKS = {
     await x.p.locator("[data-who-go]").click();
     await x.see("[data-invite-where]");
     await x.shot("where", { wait: 1200 });
-    await x.p.locator('[data-invite-where] [data-far="all"]').first().click();
+    if (INVITE_FAR) {
+      // Partway: a number waits for its Done, as a slip could show them what they haven't seen; the Done's the way in.
+      await x.p.locator(`[data-invite-where] [data-episode="${INVITE_FAR}"]`).first().click();
+      await x.shot("where-partway");
+      ok((await x.p.locator("[data-far-line]").first().innerText()) === `Through Episode ${INVITE_FAR}` && (await x.p.locator("[data-on-couch]").count()) === 0, "a number tapped says so, and lets nobody in by itself");
+      await x.p.locator("[data-invite-where] [data-far-done]").first().click();
+    } else await x.p.locator('[data-invite-where] [data-far="all"]').first().click();
     await x.see("[data-on-couch]");
     await x.shot("in", { wait: 1500 });
     await x.p.goto(`${BASE}/home`, { waitUntil: "load" });
@@ -324,7 +331,7 @@ async function down() {
     for (const [name, walk] of Object.entries(WALKS)) {
       if (ONLY && !ONLY.includes(name)) continue;
       console.log(name);
-      await walk().catch((e) => ok(false, "it got to its end", e.message.split("\n").slice(0, 2).join(" ")));
+      await walk().catch((e) => ok(false, "it got to its end", e.message.split("\n").slice(0, 6).join(" ")));
     }
   } finally {
     if (was) await pool.query("UPDATE app_settings SET value = $1 WHERE key = 'signups'", [JSON.stringify(was.value)]);
