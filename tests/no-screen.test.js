@@ -41,7 +41,7 @@ test("each held choice is a game the engine plays, refused for a new one with wh
   }
 });
 
-test("no new game is offered one: the kinds, their groups, every change and control, Make it", () => {
+test("no new game is offered one: the kinds, their groups, every change and control", () => {
   const states = new Map(C.galleryFor(people).map((v) => [v.id, v]));
   for (const id of ["host", "keeper"]) assert.equal(states.get(id).state, "off", id);
   const groups = Menu.kindGroups({ bases: C.BASES, state: (id) => states.get(id)?.state ?? "off" });
@@ -57,8 +57,6 @@ test("no new game is offered one: the kinds, their groups, every change and cont
         const on = C.changeStates(C.applyChange(spec, c.id, people), row.id, people).find((x) => x.id === c.id);
         for (const k of on?.controls ?? []) for (const [v] of k.kind === "checklist" ? [] : k.options ?? []) assert.equal(noScreen(C.setControl(C.applyChange(spec, c.id, people), c.id, k.id, v, people)), null, `${id}: ${c.id}.${k.id}=${v}`);
       }
-    const made = C.makeItFor(spec, people);
-    assert.ok(![...made.first, ...made.more].some((x) => x.id === "host"), id);
   }
 });
 

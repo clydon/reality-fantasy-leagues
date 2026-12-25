@@ -212,12 +212,6 @@ export interface Limit {
 }
 /** Computer players' most seats (computer-players.ts MAX_BOTS). */
 export const MAX_BOTS: number;
-/** Make it…'s shortcuts by kind of game, most wanted first (change ids). */
-export const MAKE_IT: Record<string, string[]>;
-/** Make it… for this game: the shortcuts that fit it and aren't on, the first four and the rest (More ways). */
-export function makeItFor(spec: Spec, pg: PageFacts): { first: { id: string; name: string; row: string }[]; more: { id: string; name: string; row: string }[] };
-/** A shortcut made: the spec, the row it opens, the toast's words; computer players as what Start sends. Null when it doesn't fit. */
-export function makeIt(spec: Spec, id: string, pg: PageFacts): { spec: Spec; row: string; said: string; start: { bots: { n: number; level: string } } | null } | null;
 /** Round e3b: a bank's numbers worked through with the settings as they stand, for Start a game's example (pure numbers: the card
  *  and its words are the screen's): its start, bonus bets (0: none) and limit an episode (null: none); the payout of the bet a great
  *  night is on (times; null with no fixed one), the most that bet can take on the first night, what it wins right (a great night

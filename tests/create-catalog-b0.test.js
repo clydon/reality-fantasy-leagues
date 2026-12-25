@@ -29,35 +29,6 @@ test("computer players: seats and how sharp are the bot change's controls, read 
   assert.equal(level.read(start), "sharp");
 });
 
-test("Make it…: four first, then More ways, each fitting the game, not on yet, and playing once made", () => {
-  const draft = C.makeItFor(gameOf("fantasy"), pg);
-  // Side bets ended (BACKLOG 607): a draft's fourth shortcut is teams, not "With bets".
-  assert.deepEqual(draft.first.map((x) => x.name), ["Head to head", "A race to 50", "A secret traitor", "In teams"]);
-  assert.deepEqual(draft.more.map((x) => x.name), ["Redraft at the merge", "Bots"]);
-  const sheet = C.makeItFor(gameOf("sheet"), pg);
-  // A rotating host has no screen to set its questions on yet (no-screen.js), so it isn't offered.
-  assert.deepEqual(sheet.first.map((x) => x.id), ["beatbot", "majority", "bank", "matchups"]);
-  assert.deepEqual(C.makeItFor(gameOf("pool"), pg).first.map((x) => x.id).slice(0, 2), ["standing", "second"]);
-  for (const id of ["fantasy", "outlast", "pool", "sheet", "overunder", "bank", "lives"]) {
-    const s = gameOf(id);
-    const m = C.makeItFor(s, pg);
-    assert.ok(m.first.length <= 4, id);
-    for (const x of [...m.first, ...m.more]) {
-      const made = C.makeIt(s, x.id, pg);
-      assert.ok(made, `${id}: ${x.name} makes`);
-      assert.equal(made.said, `Made it: ${x.name}`);
-      if (x.id === "bot") assert.deepEqual(made.start, { bots: { n: 1, level: "normal" } });
-      else {
-        assert.ok(C.check(made.spec, pg).ok, `${id}: ${x.name} plays`);
-        assert.ok(!C.makeItFor(made.spec, pg).first.concat(C.makeItFor(made.spec, pg).more).some((y) => y.id === x.id), `${id}: ${x.name} isn't offered once on`);
-      }
-    }
-  }
-  const race = C.makeIt(gameOf("fantasy"), "race", pg);
-  assert.equal(race.spec.rank.race.to, 50);
-  assert.equal(C.makeIt(gameOf("fantasy"), "nope", pg), null);
-});
-
 test("limits: a team, Traitors, teams, sharing and keepers held to this couch and this cast, said on the control", () => {
   // 13 still in for 4 of you (create-a-game-pictures.md's example).
   const small = { ...pg, pool: 13, couch: 4 };
