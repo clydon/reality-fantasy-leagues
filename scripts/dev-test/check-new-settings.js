@@ -488,13 +488,15 @@ function check(ok, what, detail = "") {
       await pg.waitForFunction(() => [...document.querySelectorAll("[data-face=picture] img")].some((i) => i.complete && i.naturalWidth === 256), null, { timeout: 15000 }).catch(() => {});
       check((await pg.locator("[data-me-card] [data-face=picture] img").evaluate((i) => i.naturalWidth)) === 256, "the me card shows it (256 by 256)");
       await a.shot("profile-picture");
-      await pg.locator("#profile-name").fill("zt nd");
-      check(/Letters, numbers, _ and \. only/.test(await pg.locator("[data-profile-error]").innerText().catch(() => "")), "a space is refused as it's typed, said under the field");
+      await pg.locator("#profile-name").fill("Zt Nd");
+      check(/Save · you'll sign in as ztnd/.test(await pg.locator("[data-profile-save]").innerText()), "a space and capitals are the name's: what he'd sign in as is made from it");
+      await pg.locator("#profile-name").fill("Mo");
+      check(/Save · you'll sign in as mo1/.test(await pg.locator("[data-profile-save]").innerText()), "two letters are enough");
       await pg.locator("#profile-name").fill("zt_nd_riley");
       check(/Save · you'll sign in as zt_nd_riley/.test(await pg.locator("[data-profile-save]").innerText()), "Save says the outcome: the name he'll sign in as");
       await pg.locator("[data-profile-save]").click();
       await pg.locator("[data-profile-error]").waitFor();
-      check(/taken/.test(await pg.locator("[data-profile-error]").innerText()), "riley's name: taken, said under the field");
+      check(/There’s a zt_nd_riley here already, so you’d sign in as zt_nd_riley_/.test(await pg.locator("[data-profile-error]").innerText()), "riley's: said under the field, with the next one");
       await pg.locator("#profile-name").fill("zt_nd_alexz");
       await pg.locator("[data-profile-save]").click();
       check(await a.toasted(/your couch sees you as zt_nd_alexz/), "a new name: saved");
