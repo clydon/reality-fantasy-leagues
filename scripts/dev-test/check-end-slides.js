@@ -5,7 +5,7 @@
 //           for each person (whoever won, everyone who lost), and for sam, two behind, when he gets there (Episode 18's reveal first,
 //           which says nothing of who won), and after two or more, all of them in one, which says which it counts and how many you won, as
 //           Who's won counts a win (src/lib/game/whos-won.ts)
-//   season  the season's finale: the season-long games' end slides, as before
+//   season  the season's finale: the season-long games' end slides, as before; then Tonight's line says as many won, of as many, as Who's won does
 // What each slide should say (who's first, your place) is the game's own page read (/api/seasons/<id>/games?only=).
 //
 //   BASE=http://localhost:3035 node scripts/dev-test/check-end-slides.js [--only=short|season] [--height=844] [--out=<dir>] [--keep]
@@ -123,6 +123,17 @@ const viewOf = (page, seasonId, id) => page.evaluate(async ([s, l]) => (await (a
       );
       ok(rows.length >= 3, `${rows.length} season-long games`);
       await ends(page, fx, "alex", beats, rows.map((r) => ({ leagueId: r.id, name: r.name })), 20);
+      await page.goto(`${BASE}/show/${fx.seasonId}/tonight`);
+      await page.locator('[data-finals]:not([data-finals=""])').first().waitFor({ timeout: 45_000 }).catch(() => {});
+      const line = ((await page.locator("[data-finals]").first().innerText().catch(() => "")) || "").replace(/\s+/g, " ");
+      // The page's own numbers, from the couch's read: yours on this season, first in each, never one played together or that nobody scored in.
+      const [won, of] = await page.evaluate(async ([couch, season, me]) => {
+        const w = (await (await fetch(`/api/couches/${couch}/hub`)).json()).won;
+        const i = w.people.findIndex((p) => p.id === me);
+        const mine = w.games.filter((g) => g.seasonId === season && g.at[i] !== null);
+        return [mine.filter((g) => g.at[i] === 1 && !g.together && !g.nobody).length, mine.length];
+      }, [fx.couchId, fx.seasonId, fx.users.alex]);
+      ok(of > 0 && line.startsWith(won ? `You won ${won} of your ${of} games` : `Your ${of} games are final`), `alex: Tonight says ${won} of ${of}, as Who's won does`, line.slice(0, 160));
       await close();
     }
   } finally {

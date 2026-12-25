@@ -142,7 +142,7 @@ export function FinalsLine({ lab, seasonId }: { lab: Lab; seasonId: string }) {
   const said = [...lab.finals].sort((a, b) => Number(b.won) - Number(a.won)).slice(0, 6).map((f) => f.words);
   const more = n - said.length;
   return (
-    <NavLink href={paths.show(seasonId, "games")} className="nd-press flex min-h-[56px] items-center gap-3 rounded-[3px] bg-card px-3.5 py-2.5 outline-1 -outline-offset-1 outline-border">
+    <NavLink href={paths.show(seasonId, "games")} data-finals={of ?? ""} className="nd-press flex min-h-[56px] items-center gap-3 rounded-[3px] bg-card px-3.5 py-2.5 outline-1 -outline-offset-1 outline-border">
       <span className="min-w-0 flex-1">
         <b className="block type-row">{n === 1 ? (won ? "You won your game" : "Your game is final") : won ? `You won ${won} of your ${n} games` : `Your ${of ? `${of} ` : ""}games are final`}</b>
         {/* Every game whole, never cut (the main session, 2026-12-21): the line wraps. */}
