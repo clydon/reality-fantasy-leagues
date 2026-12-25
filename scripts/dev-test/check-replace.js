@@ -199,6 +199,8 @@ async function pages(m) {
   await mo.shot("reveal");
   await mo.p.locator("[data-stage]").click({ position: { x: 200, y: 12 } });
   check("a tap beside the faces goes nowhere", await mo.p.evaluate(() => document.querySelector("[data-beat]")?.getAttribute("data-beat")).then((x) => x?.startsWith("pick-")));
+  // (The second of two quick taps isn't for a face: a person's pause, before each.)
+  await mo.p.waitForTimeout(600);
   await mo.p.click('[data-pick-beat] [data-pick="Lewis"]');
   check("one tap and they're in, on the slide", /LEWIS’S IN FOR BRADY/i.test(await mo.text("[data-pick-beat]")), await mo.text("[data-pick-beat]"));
   await mo.shot("reveal-in");
@@ -225,6 +227,7 @@ async function pages(m) {
   await sam.p.click("[data-compare]");
   check("Compare, one tap further", (await sam.seen("[data-compare-row]")) && (await sam.p.locator("[data-compare-row]").count()) > 6);
   await sam.shot("compare");
+  await sam.p.waitForTimeout(600);
   await sam.p.locator('[data-compare-pick="Kilby"]').click();
   await sam.seen('[data-pick-someone="in"]');
   await sam.shot("pick-in");
@@ -238,6 +241,7 @@ async function pages(m) {
   check("a friend's, by name", (await sam.seen("[data-pick-someone]")) && /PATT’S OUT\. PICK FOR ROSE/i.test(await sam.text("[role=dialog]:has([data-pick-someone])")));
   await sam.shot("for-rose");
   // (Tapped twice, as people do: one pick, not a pick and a take-back.)
+  await sam.p.waitForTimeout(600);
   await sam.p.locator("[data-pick-someone] [data-pick]").first().dblclick();
   await sam.p.click("[data-pick-done]");
   await sam.p.locator('[data-came-in="Rose"] [data-came-in-open]').click();
@@ -272,8 +276,10 @@ async function swapPages(m) {
   await p.click("[data-swap-door]");
   check("it asks who goes first", (await seen("[data-who-goes]")) && /SWAP SOMEBODY FOR SOMEBODY FREE/i.test(await text("[role=dialog]:has([data-who-goes])")));
   await shot("swap-goes");
+  await p.waitForTimeout(600);
   await p.click('[data-who-goes] [data-pick="Carter"]');
   check("then who comes in", (await seen('[data-pick-someone="open"]')) && /SWAP CARTER/i.test(await text("[role=dialog]:has([data-pick-someone])")));
+  await p.waitForTimeout(600);
   await p.click('[data-pick-someone] [data-pick="Mike"]');
   check("one tap and it's done", (await seen('[data-pick-someone="in"]')) && /MIKE’S IN FOR CARTER/i.test(await text("[role=dialog]:has([data-pick-someone])")));
   await shot("swap-in");

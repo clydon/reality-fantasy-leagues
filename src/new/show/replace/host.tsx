@@ -80,7 +80,7 @@ function PickSheet({ show, seasonId, base, read, leagueId, game, ask, bar, open,
         bar={bar}
         foot={<SwapsFoot n={turn.swaps?.left ?? 0} until={when.until} />}
       >
-        <WhoGoes turn={turn} seasonId={seasonId} leagueId={leagueId} onTap={setGoes} />
+        <WhoGoes turn={turn} seasonId={seasonId} leagueId={leagueId} onTap={(id) => !secondTap() && setGoes(id)} />
       </Sheet>
     );
   const picks = (id: string) => (setMade(true), onTap(id));
