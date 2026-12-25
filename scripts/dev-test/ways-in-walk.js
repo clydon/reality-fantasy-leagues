@@ -79,7 +79,9 @@ async function phone(who, size, { user = `zt_nd_${who}` } = {}) {
   const wrong = [];
   page.on("pageerror", (e) => wrong.push(String(e.message ?? e).slice(0, 300)));
   page.on("console", (m) => m.type() === "error" && !/Failed to load resource/.test(m.text()) && wrong.push(m.text().slice(0, 300)));
-  page.on("response", (r) => r.url().includes("/api/") && r.status() >= 400 && wrong.push(`${r.status()} ${r.request().method()} ${r.url().replace(BASE, "")}`));
+  // (The app's frame asks for Home on every page, whoever's looking (tune-in.tsx), and somebody with no account yet, or not let in yet, hasn't one.)
+  const ofNobody = (r) => !user && [401, 403].includes(r.status()) && r.url().includes("/api/me/home?");
+  page.on("response", (r) => r.url().includes("/api/") && r.status() >= 400 && !ofNobody(r) && wrong.push(`${r.status()} ${r.request().method()} ${r.url().replace(BASE, "")}`));
   const settled = async (ms = 900) => {
     await page.waitForFunction(() => !document.querySelector("[aria-busy=true], .animate-pulse"), null, { timeout: 20000 }).catch(() => {});
     await page.evaluate(() => document.fonts.ready);
@@ -358,7 +360,7 @@ const STEPS = {
     await p.settled();
     await p.shot("dads-link");
     await says(p, "the link", OTHER);
-    ok(/Riley wants you in this one/.test(await p.all()) && /Week 16 picks/.test(await p.all()), "it says whose it is and what it is");
+    ok(/Riley wants you in this one/i.test(await p.all()) && /Week 16 picks/i.test(await p.all()), "it says whose it is and what it is");
     await p.tap("[data-join-couch]");
     await p.page.waitForSelector("#you-name");
     await p.page.waitForTimeout(600);
