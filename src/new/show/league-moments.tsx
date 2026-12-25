@@ -864,7 +864,7 @@ function WaiverBlockIn({ show, wg, wk, onClaim, onRun, reveal }: { show: ShowDat
           {plural(wk.soFar, "spot")} to fill so far
         </b>
         <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">
-          Waivers run <b className="font-bold text-foreground">{when(wk.closes)}</b> · {wk.revealFirst > next ? `catch up to ${ep(wk.revealFirst)}` : `watch ${ep(wk.revealFirst)}`} first: who went home decides who&apos;s free
+          Waivers run <b className="font-bold text-foreground">{when(wk.closes)}</b> · {wk.revealFirst > next ? `catch up to ${ep(wk.revealFirst)}` : `watch ${ep(wk.revealFirst)}`} first: who left decides who&apos;s free
           {wk.window ? ` · an add/drop window too: ${upTo(wk.window.swaps)}` : ""}
         </small>
         <button type="button" data-waiver-reveal={next} onClick={() => reveal(next)} className="nd-press mt-3 flex h-[46px] w-full items-center justify-center rounded-[10px] bg-secondary text-body font-extrabold">

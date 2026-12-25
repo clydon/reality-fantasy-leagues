@@ -5,7 +5,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { showWords, pluralWord, episodeWordFromTitles, epName, epCount, epList, allOutWords } = jiti("../src/lib/game/show-words.ts");
+const { showWords, pluralWord, episodeWordFromTitles, epName, epCount, epList, allOutWords, unbroken } = jiti("../src/lib/game/show-words.ts");
 
 test("a show made of episodes keeps Episode, Ep and its people's word", () => {
   const w = showWords({ castaway: "Castaway", episode: "Episode" });
@@ -80,4 +80,12 @@ test("a team's game is named by its two teams, never its number (the user, 2026-
   // A game with no name (not linked yet), and a show's episode, keep the word and number.
   assert.equal(epName(w, 11), "Game 11");
   assert.equal(epName(showWords({ episode: "Episode" }), 4, "short"), "Ep 4");
+});
+
+test("an episode's number stays beside its word, and an hour beside its AM or PM, where a sentence is drawn", () => {
+  const say = (t) => unbroken(t).replace(/\u00a0/g, "_");
+  assert.equal(say("Avoid Elimination Streak · before you watch Ep 13"), "Avoid Elimination Streak · before you watch Ep_13");
+  assert.equal(say("By 8 PM tonight, then Week 16 and Eps 4 to 7"), "By 8_PM tonight, then Week_16 and Eps_4 to 7");
+  assert.equal(say("After you reveal Leg 3 · until Sun 11:30 AM"), "After you reveal Leg_3 · until Sun 11:30_AM");
+  assert.equal(say("3 PMs ago: 2 games to join"), "3 PMs ago: 2 games to join", "nothing else is touched");
 });

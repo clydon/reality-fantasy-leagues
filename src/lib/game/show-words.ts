@@ -84,6 +84,10 @@ export function epList(words: { episode: string; episodes: string; ep?: string; 
   return words.names ? list : `${words.episodes} ${list}`;
 }
 
+/** A sentence with an episode's number kept beside its word, and an hour beside its AM or PM, so neither starts a line alone ("after you reveal Ep" / "13"):
+ *  for where it's drawn, never for what's compared. */
+export const unbroken = (words: string): string => words.replace(/\b(Eps?|Episodes?|Weeks?|Games?|Legs?|Nights?|Days?|Rounds?) (?=\d)/g, "$1\u00a0").replace(/(\d) (?=[AP]M\b)/g, "$1\u00a0");
+
 const TAB_ROOM = 11;
 // A sport's episodes, as a tab, are its schedule (a slate's weeks, days or rounds: BACKLOG 382; a team's games, the Games tab's twin).
 const CALENDAR = new Set(["Games", "Weeks", "Days", "Rounds"]);

@@ -14,7 +14,7 @@ export function Hands({ g, held, size }: { g: GameView; held: Held[]; size: numb
   return (
     <span data-hands={shown.length} className="flex min-w-0 items-center gap-[3px]" role="img" aria-label={shown.map((x) => `${castName(x.c, g)}${x.gone ? ", gone" : x.sat ? ", on the bench" : ""}`).join("; ")}>
       {shown.map((x, i) => (
-        <span key={i} className={x.sat && !shown[i - 1]?.sat ? "ml-1.5" : ""}>
+        <span key={i} className={i && x.sat && !shown[i - 1].sat ? "ml-1.5" : ""}>
           <span className="relative block flex-none overflow-hidden rounded-[2px]" style={{ width: size, height: size }}>
             <Face src={x.c?.photo ?? null} name={x.c?.name} className={`size-full text-detail ${x.gone ? "opacity-55 grayscale" : x.sat ? "opacity-45" : ""}`} />
             {x.gone && !g.over && <i aria-hidden className="absolute inset-x-[-15%] top-1/2 block h-[2px] -rotate-[24deg] bg-live" />}
