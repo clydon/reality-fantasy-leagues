@@ -372,7 +372,9 @@ export function hubOf(home: Home, couch: Couch | null, hub: CouchHub | undefined
     { p: you, at: {}, moved: {} },
     ...members.filter((m) => m.userId !== you.id).map((m) => ({ p: { id: m.userId, name: m.name, you: false }, at: m.at ?? {}, moved: m.moved ?? {}, away: m.away })),
   ];
-  const person = (id: string) => all.find((x) => x.p.id === id)?.p;
+  // (Whoever I play with and share no couch with too: they've picked in the week's picks, which is all that's said here of them.)
+  const mates = new Map((home.mates ?? []).map((m) => [m.userId, { id: m.userId, name: m.name, you: false }]));
+  const person = (id: string): Person | undefined => all.find((x) => x.p.id === id)?.p ?? mates.get(id);
   const own = home.shows.filter((s) => s.show.kind !== "sport");
   const played = new Set(couch?.games.map((g) => g.seasonId));
   const watches = [
