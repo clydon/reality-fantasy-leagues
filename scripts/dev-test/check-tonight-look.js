@@ -128,7 +128,7 @@ const movingUnder = (r) => r.some((x, i) => i && x.over && r[i - 1].y != null &&
   // By Go to show, under its name, once Home is on it.
   const tile = a.page.locator(`[data-tile="${WORLD.seasonId}"]`);
   await tile.waitFor({ timeout: 60000 });
-  if (!(await a.page.locator(`[data-tile="${WORLD.seasonId}"][data-lit]`).count())) await tile.click();
+  if (!(await a.page.locator(`[data-tile="${WORLD.seasonId}"][aria-current]`).count())) await tile.click();
   const card = a.page.locator(`[data-door="${WORLD.seasonId}"] a`).first();
   await card.waitFor({ timeout: 60000 });
   await a.page.waitForTimeout(1500);

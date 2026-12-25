@@ -410,7 +410,8 @@ async function drafted(pool, w, d, jordan) {
             document.dispatchEvent(new Event("visibilitychange"));
           }
         });
-      check(says(await onHome(other), now), "holder: his other phone, left open, still had it");
+      // (Home asks for its games again by itself while it's open, so by now it may be holding it already: either is right, till it's brought back up.)
+      console.log(`note  holder: his other phone, left open, ${says(await onHome(other), now) ? "still has it" : "holds it by itself already"}`);
       await other.page.waitForTimeout(61_000);
       await bring();
       check(await until(async () => !says(await onHome(other), now), 15_000), "holder: brought back up, it holds it too", await onHome(other));
@@ -478,7 +479,10 @@ async function drafted(pool, w, d, jordan) {
       check(await until(() => shownBy(samId)), "holder: live again, shown to his account again");
       const back = await screens(b, "8-holder-live-again");
       const now2 = scoreAt(world.replay.at());
-      check(says(back.channel, now2) && says(back.card, now2), `holder: and back on the cards (${now2.join(" to ")})`, [back.channel, back.card.slice(0, 120)]);
+      // (Home asks for the day's scores once a minute, so the last it heard can be the one before.)
+      await goHome(b);
+      const heard = await until(async () => says(await onHome(b), scoreAt(world.replay.at())), 100_000);
+      check(heard && says(back.card, now2), `holder: and back on the cards (${now2.join(" to ")})`, [await onHome(b), back.card.slice(0, 120)]);
       check(b.errors.filter((e) => !/409|400/.test(e)).length === 0, "holder: no page errors", b.errors.slice(0, 3));
       await other.close();
       await b.close();
@@ -769,10 +773,17 @@ async function drafted(pool, w, d, jordan) {
       const over = await read("over");
       // Behind, nothing live had counted since is on any of them: no points so far, no place, no line of a player's.
       const COUNTED = /points so far|(ahead of|behind) (Max|Ada|zt_nd)|\d+ rec yds|\d+ rec TD|\d(st|nd|rd|th) of \d/;
-      // Home's own talk moves on by itself: when each line was said, and Riley's watching going as the game he's watching live does.
+      // Home moves on by itself in what it says of us (who's watching, what was said since), so it's held to what it says of the game: on now still, and
+      // nothing of how it ended.
+      const ended = (w) => /\bfinal\b|\bit.s over\b|\bended\b|\bwon\b|\bbeat\b/i.test(w) || says(w, end);
+      const onNow = (w) => /\d+ games? on now/.test(w);
       const still = (w) => w.replace(/WATCHING NOW · /, "").replace(/\S+ is watching [^·]+ · · (Live|Own pace) · |\S+ is watching [^·]+ · (Live|Own pace) · /g, "").replace(/\b\d+[mh]\b|· now ·/g, "·").replace(/(· )+/g, "· ");
       for (const k of Object.keys(on)) check(!COUNTED.test(on[k].words) && !COUNTED.test(over[k].words), `held: ${k}: nothing counted since`, COUNTED.exec(on[k].words) ?? COUNTED.exec(over[k].words));
       for (const k of Object.keys(on)) {
+        if (/, home$/.test(k)) {
+          check(onNow(on[k].words) && onNow(over[k].words) && !ended(over[k].words), `held: ${k}: over, it still says the game's on now, and nothing of how it ended`, over[k].words.slice(0, 400));
+          continue;
+        }
         check(still(on[k].words) === still(over[k].words), `held: ${k}: the same words before the final and after`, apart(still(on[k].words), still(over[k].words)));
         if (!on[k].frame) continue;
         const n = await differs(on[k].frame, over[k].frame);

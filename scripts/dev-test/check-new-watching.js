@@ -228,7 +228,7 @@ async function newcomer(pool, who, approved = true) {
     // ---- the catalog, follows, the space ----
     const cat = (await anon("/api/catalog")).body.seasons;
     const shackRow = cat.find((s) => s.seasonId === ss.id);
-    check(shackRow?.ready === false && shackRow.curated === false && shackRow.wall === false && shackRow.tvmazeId === 990001 && shackRow.network === "ZT Network", "the catalog has every show now (ZT Love Shack: not a game yet, not on first run's wall)", JSON.stringify(shackRow));
+    check(shackRow?.ready === false && shackRow.curated === false && !shackRow.shelf && shackRow.tvmazeId === 990001 && shackRow.network === "ZT Network", "the catalog has every show now (ZT Love Shack: not a game yet, not on first run's wall)", JSON.stringify(shackRow));
     check(cat.filter((s) => s.wall).every((s) => s.curated && s.ready), "first run's wall: only curated shows set up as games");
     check((await as.alex.call("PUT", `/api/me/follows/${tsid}`, { nudgeOff: true })).status === 404, "Don't suggest it on a show you don't follow: nothing (404), never a follow");
     check(!(await follow(fx.users.alex, tsid)), "alex still doesn't follow the Traitors");
@@ -341,10 +341,10 @@ async function newcomer(pool, who, approved = true) {
       await page.locator(`[data-tile="${tsid}"]`).click();
       await page.locator(`[data-door="${tsid}"]`).waitFor({ timeout: 15_000 });
       await page.waitForTimeout(900);
-      check((await page.locator('[data-act="start"]:visible').count()) === 1, "Home on the Traitors (not on his list): Start it", await page.locator("[data-stage]").innerText());
+      check((await page.locator('[data-channel] [data-act="start"]').count()) === 1, "Home on the Traitors (not on his list): Start it", await page.locator("[data-stage]").innerText());
       await fits("Home", page);
       await shot("home-couch-show", page);
-      await page.locator("[data-where]:visible").first().click();
+      await page.locator("[data-channel] [data-where]").first().click();
       await page.locator("[role=dialog] [data-who-row]").first().waitFor({ timeout: 15_000 });
       const whos = await page.locator("[role=dialog] [data-who-row]").allInnerTexts();
       check(whos.some((t) => /zt_nd_riley/.test(t)) && !whos.some((t) => /zt_nd_jordan/.test(t)), "who's on it: riley and sam, never jordan's private follow", whos.join(" | "));
@@ -366,11 +366,11 @@ async function newcomer(pool, who, approved = true) {
       check(new URL(page.url()).pathname === "/home", "and it stays on Home");
       check((await follow(fx.users.alex, tsid))?.seen_through === 2, "followed through Episode 2");
       await page.locator(`[data-tile="${tsid}"]`).click();
-      check(await page.locator('[data-act="watch"]:visible').waitFor({ timeout: 15_000 }).then(() => true, () => false), "it's his now: Home says what to watch next on it", await page.locator("[data-stage]").innerText());
+      check(await page.locator('[data-channel] [data-act="watch"]').waitFor({ timeout: 15_000 }).then(() => true, () => false), "it's his now: Home says what to watch next on it", await page.locator("[data-stage]").innerText());
 
       // Seen all there is of one riley watches too, that nobody's made a game of: that's what there is to do on it.
       await page.locator(`[data-tile="${ss.id}"]`).click();
-      const make = page.locator('[data-act="game"]:visible');
+      const make = page.locator('[data-channel] [data-act="game"]');
       await make.waitFor({ timeout: 15_000 }).catch(() => {});
       const makeText = (await make.count()) ? (await make.innerText()).replace(/\s+/g, " ") : (await page.locator("[data-stage]").innerText()).replace(/\s+/g, " ");
       check(/Make it a game/i.test(makeText) && /You and zt_nd_riley watch it/i.test(makeText), "ZT Love Shack, all seen: Make it a game, you and riley watch it", makeText.slice(0, 300));

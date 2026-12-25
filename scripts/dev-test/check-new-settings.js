@@ -510,9 +510,9 @@ function check(ok, what, detail = "") {
 
       // Home: his face is his picture, and it's the one door (no gear beside it).
       await pg.goto(`${BASE}/home`, { waitUntil: "load" });
-      await pg.locator("header [data-face]").first().waitFor({ timeout: 30000 });
-      await pg.waitForFunction(() => document.querySelector("header [data-face]")?.getAttribute("data-face") === "picture", null, { timeout: 15000 }).catch(() => {});
-      check((await pg.locator("header [data-face]").first().getAttribute("data-face")) === "picture", "Home's top: his picture");
+      // (A picture of somebody's own, not an animal drawn for them: show/people-look.tsx.)
+      const own = pg.locator("[data-you-door] [data-me-face] img:not([data-face-art])").first();
+      check(await own.waitFor({ timeout: 30000 }).then(() => true, () => false), "Home's top: his picture");
       check((await pg.locator('header [aria-label*="ettings"]').count()) === 1 && (await pg.locator("[data-gear]").count()) === 0, "one door up there, no gear");
       await pg.waitForTimeout(800);
       await a.shot("hub");
