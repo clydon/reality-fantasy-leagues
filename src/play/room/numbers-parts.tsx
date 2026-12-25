@@ -41,9 +41,12 @@ export function BehindRows({ a, n, g }: { a: Asked; n: Numbers; g: Alone }) {
   );
   return (
     <div data-numbers={b.rows.length} className="gl-in grid grid-cols-[1fr_auto_1fr] items-baseline gap-x-3 gap-y-1 pb-2.5">
-      {head(b.a, false)}
-      <span className="self-center text-center text-detail font-bold">{b.of}</span>
-      {head(b.b, true)}
+      {/* On a line of its own, so neither side's is cut to the width of the numbers under it. */}
+      <span className="col-span-3 flex items-center justify-between gap-2">
+        {head(b.a, false)}
+        {b.of && <span className="flex-none text-detail font-bold">{b.of}</span>}
+        {head(b.b, true)}
+      </span>
       {b.rows.map(([what, x, y, best]) => (
         <span key={what} className="contents">
           <b className={`type-num gl-20 leading-none ${best === 1 ? "text-muted-foreground" : ""}`}>{x}</b>
