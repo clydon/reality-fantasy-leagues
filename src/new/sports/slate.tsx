@@ -27,6 +27,7 @@ import { paths } from "../routes";
 import { Avatar, useNow } from "../ui/bars";
 import { FitName } from "../ui/fit-line";
 import { toast } from "../ui/toast";
+import { useRecordsHeld } from "./records-held";
 import { clockOf, dayOf, isOver, useGameScores } from "./scores";
 import { gameName, showGames } from "./held";
 import { HalfLogo, blendOf } from "./team-half";
@@ -66,6 +67,8 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
   // The week's games read (their state, scores and lines): until it's in, the standings and rows wait (the slow filmstrip: drawn
   // before, they changed as finals and lines arrived).
   const ready = listed.size > 0;
+  // Whose record waits for you: theirs counts a game that's held (records-held.ts).
+  const recordsHeld = useRecordsHeld(games.find((g) => g.league)?.league ?? null);
   const now = useNow(false);
   const scoreOf = useGameScores();
   const after = useAfterAnswers();
@@ -456,6 +459,7 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
                     g={g}
                     w={w}
                     pick={sideOf(value[g.id])}
+                    recordsHeld={recordsHeld}
                     pickers={pickersOf(g)}
                     canPick={open(g)}
                     started={started(g)}
@@ -629,7 +633,7 @@ function OutlookLine({ look, listed, games, people }: { look: Outlook; listed: M
  * the colours blending under the bug), then the couch band: who picked which side, you first and ringed. Before its lock (and only
  * then) a field is your pick; the bug and the band open the game. From its lock, or for someone not playing, the whole row opens it.
  */
-export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, chance, onPick, onOpen, bare = false, todo = false, nobody = false }: { g: QGame; w: WeekGame | null; pick: string | null; pickers: Map<string, Picker[]>; canPick: boolean; started: boolean; held: boolean; result: SlateGame["result"]; chance: [number, number] | null; onPick: (side: string) => void; onOpen: () => void; bare?: boolean; /** Yours is still to make (and nobody else's shows till it is). */ todo?: boolean; /** There's no couch here for anybody's picks to be of: nothing's said of them. */ nobody?: boolean }) {
+export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, chance, onPick, onOpen, recordsHeld, bare = false, todo = false, nobody = false }: { /** Teams whose record waits for you, or null while that isn't known; none given: nobody's does. */ recordsHeld?: ReadonlySet<string> | null; g: QGame; w: WeekGame | null; pick: string | null; pickers: Map<string, Picker[]>; canPick: boolean; started: boolean; held: boolean; result: SlateGame["result"]; chance: [number, number] | null; onPick: (side: string) => void; onOpen: () => void; bare?: boolean; /** Yours is still to make (and nobody else's shows till it is). */ todo?: boolean; /** There's no couch here for anybody's picks to be of: nothing's said of them. */ nobody?: boolean }) {
   const [awayQ, homeQ] = g.sides;
   const sideOfW = (id: string) => w?.sides.find((s) => s.id === id) ?? null;
   const league = g.league ?? w?.league ?? "";
@@ -648,6 +652,7 @@ export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, 
     const lost = stateOf(q.id) === "lost";
     const won = final && result === q.id;
     const pct = !started && chance ? chance[away ? 0 : 1] : null;
+    const record = recordsHeld === null || recordsHeld?.has(q.id) ? null : (s?.record ?? null);
     const body = (
       <>
         <span aria-hidden className="absolute inset-0 overflow-hidden">
@@ -666,10 +671,10 @@ export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, 
             {won && away && <Check className="size-4 flex-none stroke-[3.5]" aria-label="Won" />}
           </span>
           {/* Its insight before kickoff: the record and each team's chance to win, from the line (the user, 2026-12-19). */}
-          {(s?.record || pct != null) && !held && !bare && (
+          {(record || pct != null) && !held && !bare && (
             <span className="type-num mt-0.5 whitespace-nowrap text-[12.5px] text-white [text-shadow:0_1px_2px_rgba(0,0,0,.55)]">
-              {s?.record ? recordWords(s.record, league) : ""}
-              {s?.record && pct != null ? " · " : ""}
+              {record ? recordWords(record, league) : ""}
+              {record && pct != null ? " · " : ""}
               {pct != null && <b className="font-extrabold text-white">{pct}%</b>}
             </span>
           )}
