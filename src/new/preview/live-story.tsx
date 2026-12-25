@@ -19,7 +19,7 @@ import { PreviewStory, type LivePass, type Preview } from "./story";
 // "Preview" tag and a button (nothing broke: a rule or a queue); gone is no tag at all and a button. Never the error colour; one way
 // on that can work now. Its words are one live region that stays mounted, so a screen reader hears the wait become a refusal.
 
-const NAMES: Record<string, string> = { fantasy: "Fantasy league", sheet: "Prediction sheet", pool: "Survival pool" };
+const NAMES: Record<string, string> = { fantasy: "Fantasy league", sheet: "Three guesses", pool: "Survival pool" };
 /** How long before the wait says a long season takes longer (most are made in 2 to 7 seconds). */
 const SLOW_MS = 8000;
 /** The story's reads that may fail in a row (a second apart, then slower) before what's still coming is called never made: about

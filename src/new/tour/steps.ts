@@ -88,7 +88,7 @@ export function tourSteps({ solo, reminders, show, replay, sealed = null, moves,
       : {
           id: "start",
           title: "Start a game",
-          line: show ? `Make a Prediction Sheet for ${show}. Practice again: nothing's saved.` : "Make a Prediction Sheet. Practice again: nothing's saved.",
+          line: show ? `Start Three guesses on ${show}. Practice again: nothing's saved.` : "Start Three guesses. Practice again: nothing's saved.",
           targets: ["[data-top-start]"],
           act: { kind: "start", label: "Tap it", skip: "Skip starting a game" },
         },

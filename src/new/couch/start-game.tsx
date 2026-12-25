@@ -14,6 +14,7 @@ import { toast } from "../ui/toast";
 import { resumeJobs, setReopen } from "./gallery-bold/ai-jobs";
 import { plainStart } from "./gallery-bold/flags";
 import { lockWords } from "./gallery-bold/model";
+import { WallStop, WallWaiting } from "../start/stop";
 import { TeamMark } from "../sports/parts";
 import { openSports, startOn } from "../sports/sheets";
 import { useStripGames } from "../sports/strip-games";
@@ -72,7 +73,15 @@ export type StartTarget = {
   door?: string | null;
   /** Where its first step's back goes (the sheet it was opened from: a game's, docs/PLAN-sports-polish.md step 3); none: it closes. */
   back?: (() => void) | null;
+  /** What else the door it was opened from has to start, a row each over the wall ("Make one on Ep 8", from your point in it). */
+  also?: StartAlso[];
 };
+export interface StartAlso {
+  id: string;
+  title: string;
+  sub: string;
+  onPick: () => void;
+}
 
 type Store = { target: StartTarget | null; n: number };
 let store: Store = { target: null, n: 0 };
@@ -87,13 +96,14 @@ const BoldSheet = later(
   StartWaiting
 );
 /** Till it's here: its own loading look (bold-sheet.tsx). */
-function StartWaiting({ open, onOpenChange, o, wait }: { open: boolean; onOpenChange: (o: boolean) => void; o?: { label: string; couch: { name: string } }; wait: Wait }) {
+function StartWaiting({ open, onOpenChange, o, seasonId, start, wait }: { open: boolean; onOpenChange: (o: boolean) => void; o?: { label: string }; seasonId: string; start: { back?: (() => void) | null }; wait: Wait }) {
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title="Start a game" subtitle={o ? `${o.label} · ${o.couch.name}` : undefined}>
-      <div data-gallery={wait.failed ? "failed" : "loading"} className="flex flex-col gap-3 pb-2">
-        <LaterWait wait={wait} block="h-72 rounded-[4px] bg-secondary" />
+    <WallStop open={open} seasonId={seasonId} label={o?.label ?? null} onBack={() => (onOpenChange(false), start.back?.())}>
+      <div data-gallery={wait.failed ? "failed" : "loading"} className="flex flex-col gap-3">
+        {!wait.failed && <WallWaiting />}
+        <LaterWait wait={wait} block="hidden" />
       </div>
-    </Sheet>
+    </WallStop>
   );
 }
 
@@ -176,7 +186,8 @@ function StartRouter({ target: asked, onOpenChange }: { target: StartTarget | nu
       loading={wiz.isLoading || (wiz.isPlaceholderData && wiz.isFetching)}
       error={(wiz.error as Error | null) ?? null}
       couchId={couchId}
-      start={{ late, setLate, catchUp, setCatchUp, practice: target.practice, again: target.again ?? null, screen: target.screen ?? null, length: target.length ?? null, base: target.base ?? null, bots: target.bots ?? null, back: target.back ?? null, event: target.event ?? null, pickFrom: target.pickFrom ?? null, door: target.door ?? null, ready: target.ready ?? null }}
+      seasonId={target.seasonId}
+      start={{ late, setLate, catchUp, setCatchUp, practice: target.practice, again: target.again ?? null, screen: target.screen ?? null, length: target.length ?? null, base: target.base ?? null, bots: target.bots ?? null, back: target.back ?? null, event: target.event ?? null, pickFrom: target.pickFrom ?? null, door: target.door ?? null, ready: target.ready ?? null, also: target.also ?? [] }}
     />
   );
 }

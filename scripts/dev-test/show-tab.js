@@ -17,11 +17,12 @@ async function start(page, { kind = "every", long = null, timeout = 60000 } = {}
   await canStart(page, { timeout });
   const anew = (await page.locator(START).first().getAttribute("data-start-a-game")) !== null;
   await page.locator(START).first().click({ timeout });
-  if (!anew) return;
-  if (kind === "every") return page.locator("[data-start-every]").first().click({ timeout });
-  await page.locator("[data-start-by-length]").waitFor({ timeout });
+  if (!anew || kind === "every") return;
+  // The wall (src/new/start), or the older gallery for a check that asks for it (browser.js `front`).
+  await page.locator('[data-wall], [data-gallery-menu]').first().waitFor({ timeout });
+  if (!(await page.locator("[data-wall]").count())) return page.locator(`[data-gallery-base="${kind}"]`).first().click({ timeout });
   if (long && (await page.locator(`[data-length="${long}"]`).count())) await page.locator(`[data-length="${long}"]`).click();
-  await page.locator(`[data-start-kind="${kind}"]`).click({ timeout });
+  await page.locator(`[data-kind="${kind}"]`).first().click({ timeout });
 }
 
 /** What an episode comes with, whoever plays: a page of its own. (A read-only show's tab, and a sport's, have it in a fold.) */

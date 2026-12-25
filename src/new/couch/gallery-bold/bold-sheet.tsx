@@ -12,7 +12,7 @@ import { useAfterReveal, useHome, useSeasonStats, wizardApi, type WizardOptions 
 import { useNav } from "../../nav";
 import { paths } from "../../routes";
 import { keepToPath, PracticeFinish, PracticeStrip, useNudge } from "../../tour/practice";
-import type { StartPractice } from "../start-game";
+import { openStartGame, type StartAlso, type StartPractice } from "../start-game";
 import { openCouchSheet } from "../couch-sheets";
 import { Btn } from "../../ui/parts";
 import { Sheet } from "../../ui/sheet";
@@ -61,11 +61,12 @@ import { askWords, byEpisode, firstAsk, madeSaid, readyGames, sharedDraft } from
 import { ReadyCard, type Moved, type Person } from "../ready/ready-card";
 import { Made, type MadeGame } from "../ready/made";
 import { Replay } from "../../play/replay";
-import { factArt, RangeFront } from "../start-range/front";
-import { EXTRA_ROWS, factsOf, turned, turnLine, turnsOf } from "../start-range/glance";
-import { SportRange } from "../start-range/sport-range";
-import { AllKinds, Choices, KindTile, type KindGroup } from "../start-range/parts";
-import { notHere, untilAnnounced } from "../start-range/fits";
+import { notHere } from "../start-range/fits";
+import { seatsOf } from "../../covers/use-world";
+import { showLengths, ShowWall, type StartWallProps, type WallAt } from "../../start/show-wall";
+import { SportWall } from "../../start/sport-wall";
+import { WallStop, WallWaiting } from "../../start/stop";
+import { AlsoRow } from "../../start/wall";
 
 // Start a game (docs/PLAN-start-a-game-redo.md B1: the bold pass, Rounds 2b and 2c, approved 2026-11-18, built for every start). Every
 // game and change comes from the catalog (src/lib/game/start-gallery; a sport's from sports.js) on the season's own page, checked
@@ -142,10 +143,9 @@ function useKept(): Kept {
 }
 
 type Level =
-  | { k: "front" }
+  /** The wall every kind stands on (new/start), under all of these. */
+  | { k: "wall" }
   | { k: "first" }
-  /** Every kind there is, by group: a tap puts it up on the front. */
-  | { k: "all" }
   | { k: "made" }
   | { k: "gallery" }
   | { k: "every" }
@@ -312,9 +312,11 @@ export interface StartCtx {
   event?: string | null;
   /** Round e3y: the base's game opens drafted from this team alone (the draft card's Patriots), its Draft from already set. */
   pickFrom?: string | null;
+  /** What else its door has to start (StartTarget.also). */
+  also?: StartAlso[];
 }
 
-export function BoldSheet({ open, onOpenChange, o, loading, error, couchId, start }: { open: boolean; onOpenChange: (o: boolean) => void; o: WizardOptions | undefined; loading: boolean; error: Error | null; couchId: string | null; start: StartCtx }) {
+export function BoldSheet({ open, onOpenChange, o, loading, error, couchId, seasonId, start }: { open: boolean; onOpenChange: (o: boolean) => void; o: WizardOptions | undefined; loading: boolean; error: Error | null; couchId: string | null; /** Whose Start a game it is, before its read is in. */ seasonId: string; start: StartCtx }) {
   const gm = useGalleryModule();
   const { data: home } = useHome();
   const nav = useNav();
@@ -328,8 +330,8 @@ export function BoldSheet({ open, onOpenChange, o, loading, error, couchId, star
   // The first read only: a read again (Include it, where it starts) keeps the sheet where it is, Start held until it's in.
   if (stop || !o || !gm || !input || (o.sport && !sport)) {
     return (
-      <Sheet open={open} onOpenChange={onOpenChange} title="Start a game" subtitle={o ? `${o.label} · ${o.couch.name}` : undefined}>
-        <div data-gallery={noCouch ? "no-couch" : error ? "error" : o?.blocked ? "blocked" : "loading"} className="flex flex-col gap-3 pb-2">
+      <WallStop open={open} seasonId={seasonId} label={o?.label ?? null} onBack={() => (onOpenChange(false), start.back?.())}>
+        <div data-gallery={noCouch ? "no-couch" : error ? "error" : o?.blocked ? "blocked" : "loading"} className="flex flex-col gap-3">
           {noCouch ? (
             <>
               <p className="type-body text-muted-foreground">Games are played on a couch. Start one and send the code, or join one with a code.</p>
@@ -361,10 +363,10 @@ export function BoldSheet({ open, onOpenChange, o, loading, error, couchId, star
               )}
             </>
           ) : (
-            <div aria-busy className="h-72 animate-pulse rounded-[4px] bg-secondary" />
+            <WallWaiting />
           )}
         </div>
-      </Sheet>
+      </WallStop>
     );
   }
   return <Gallery key={o.seasonId} open={open} onOpenChange={onOpenChange} gm={gm} o={o} input={input} sport={sport} start={start} refreshing={loading} />;
@@ -391,10 +393,13 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   }, [marks0, soon.games]);
   const flavorKind = sport ? "sport" : showInfo?.kind ?? "competition";
   const [plain] = useState(plainStart);
-  // A show opens on a game already made; a sport's sheet, a run back and the tour's practice on their own first view, as ever.
-  const front: "front" | "gallery" = plain || sport || input.sport || start.again || start.practice || start.screen === "own" ? "gallery" : "front";
+  // The wall, for everything there is to start a game on (a check that walks the older gallery asks for it: flags.ts plainStart).
+  const front: "wall" | "gallery" = plain ? "gallery" : "wall";
   const [levels, setLevels] = useState<Level[]>(() => (start.screen === "describe" ? [{ k: front }, { k: "describe" }] : [{ k: front }]));
-  const level = levels[levels.length - 1];
+  // The sheet stands over the wall from its second level on, and keeps what it held while it goes.
+  const [over, setOver] = useState(levels);
+  if (over !== levels && (front === "gallery" || levels.length > 1)) setOver(levels);
+  const level = over[over.length - 1];
   // Each level opens at its top, and Back returns to where you were on the one before (the gallery's scroll and chip, a game's
   // screen at the row you opened): the scroll each level was left at, by depth.
   const scrolls = useRef<number[]>([]);
@@ -403,7 +408,11 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     scrolls.current[levels.length - 1] = scrollRoot()?.scrollTop ?? 0;
     setLevels((ls) => [...ls, l]);
   };
-  const back = () => setLevels((ls) => (ls.length > 1 ? ls.slice(0, -1) : ls));
+  const back = () => {
+    // Off a kind somebody had set their way and back on the wall: there to pick up again.
+    if (front === "wall" && levels.length === 2 && level.k === "base" && game && Object.keys(game.before).length) setKept({ seasonId: input.seasonId, couchId: input.couch.id, game, levels });
+    setLevels((ls) => (ls.length > 1 ? ls.slice(0, -1) : ls));
+  };
   // Try it (docs/PLAN-preview-release.md, step 15): the game exactly as set up, played on a made-up season on the preview service; the
   // wait page asks for it, and its Back comes here.
   const previewsOpen = !!usePreviewAllowance()?.open;
@@ -666,17 +675,17 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   const verdicts = useMemo(() => (sport ? (sport.verdicts as unknown as Map<string, ReturnType<GM["galleryFor"]>[number]>) : new Map(gm.galleryFor(pg, { from: input.from, to: null }).map((v) => [v.id, v]))), [gm, pg, input.from, sport]);
   const community = useMemo(() => communityOf(input, gm.BASES, gm), [gm, input]);
   /** A base's game on its default length (the season for a season game, the next episode for a one-night one), or null. */
-  const gameFor = (b: Base, spec?: Spec, span?: Span, from: Game["from"] = "base", name?: string, bots: Bots | null = null): Game | null => {
+  const gameFor = (b: Base, spec?: Spec, span?: Span, from: Game["from"] = "base", name?: string, bots: Bots | null = null, /** Its length was picked on the wall: that one, whatever door this was opened by. */ picked = false): Game | null => {
     const one: Span = { from: input.from, to: input.from };
     // A team's Next game: every game it can be opens on just that one (one that can't run a single game keeps its own length). A
     // show's: the first view's How long, once it's tapped or its door set it.
-    const asked = from === "base" ? askedRun({ door: start.length === "few" ? null : start.length, howLong, span }, input) : null;
+    const asked = from === "base" && !picked ? askedRun({ door: start.length === "few" ? null : start.length, howLong, span }, input) : null;
     const askedSpec = asked && (spec ? withSpan(spec, asked) : gm.baseSpec(b, asked, pg));
     const next = askedSpec && gm.check(askedSpec, sport ? pg : { ...pg, bots: bots?.n ?? 0 }).ok ? asked : null;
     // A team's Their season (step 2.8's design round): every game that can run the season opens on it, though its own length (a
     // sport's ready span too) is one game (the regular season below, where there's one).
     const whole: Span = { from: input.from, to: null };
-    const wholeSpec = start.length === "season" && from === "base" ? (spec ? withSpan(spec, whole) : gm.baseSpec(b, whole, pg)) : null;
+    const wholeSpec = start.length === "season" && from === "base" && !picked ? (spec ? withSpan(spec, whole) : gm.baseSpec(b, whole, pg)) : null;
     const season = wholeSpec && gm.check(scoped(wholeSpec, whoseOf(o, whole)), pg).ok ? whole : null;
     let sp: Span = next ?? season ?? span ?? (b.len === "1 episode" ? one : { from: input.from, to: null });
     const s = spec ?? gm.baseSpec(b, sp, pg);
@@ -717,8 +726,8 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     };
   };
   /** A base opened: its game on its own screen. */
-  const openBase = (b: Base, spec?: Spec, span?: Span, from: Game["from"] = "base", name?: string, bots: Bots | null = null) => {
-    const g = gameFor(b, spec, span, from, name, bots);
+  const openBase = (b: Base, spec?: Spec, span?: Span, from: Game["from"] = "base", name?: string, bots: Bots | null = null, picked = false) => {
+    const g = gameFor(b, spec, span, from, name, bots, picked);
     if (!g) return;
     setGame(g);
     push({ k: "base" });
@@ -752,7 +761,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     if (b) {
       const sp: Span = o.again.phase ? { from: { phase: o.again.phase }, to: null } : { from: input.from, to: o.again.to ?? null };
       setGame({ base: b, spec: withSpan(spec0, sp), span: sp, pace: null, before: {}, asked: false, from: "again", name: o.again.name, moment: null, fitted: null, own: [], bots: null });
-      setLevels([{ k: "gallery" }, { k: "base" }]);
+      setLevels([{ k: front }, { k: "base" }]);
     }
   }
   // The tour's practice (its step: "Make a Prediction Sheet"): opens on the Prediction sheet's screen, where Start is the one thing
@@ -765,25 +774,27 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     const s0 = b ? gm.baseSpec(b, sp, pg) : null;
     if (b && s0) {
       setGame({ base: b, spec: withSpan(s0, sp), span: sp, pace: null, before: {}, asked: false, from: "base", name: b.name, moment: null, fitted: null, own: [], bots: null });
-      setLevels([{ k: "gallery" }, { k: "base" }]);
+      setLevels([{ k: front }, { k: "base" }]);
     }
   }
   // C4: a game asked for by its base (a solo fan's "A draft of Lions players"), opened once its verdict is in, with its computer players.
   // (An effect: opening a base reaches the levels' ref.)
   const baseOpened = useRef(false);
   useEffect(() => {
-    if (baseOpened.current || !start.base || game) return;
-    const b = bases.find((x) => x.id === start.base && verdicts.get(x.id)?.state === "plays");
+    // `ready`: the same door for a kind played back on the games page (Play it for real).
+    const asked = start.base ?? start.ready;
+    if (baseOpened.current || !asked || game) return;
+    const b = bases.find((x) => x.id === asked && verdicts.get(x.id)?.state === "plays");
     // Round e3x: a base too big for this couch (a couch of one's Game-night draft from the Games tab) opens as the gallery's tile does,
     // with the computer players that make up the count, never dropped for the menu with nothing said.
-    const small = b ? null : bases.find((x) => x.id === start.base && verdicts.get(x.id)?.state === "small" && verdicts.get(x.id)?.bots);
+    const small = b ? null : bases.find((x) => x.id === asked && verdicts.get(x.id)?.state === "small" && verdicts.get(x.id)?.bots);
     if (b || verdicts.size) baseOpened.current = true;
     const bots = start.bots ?? (small ? verdicts.get(small.id)?.bots : null) ?? null;
     const open = b ?? small;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- once, when the verdicts are in (opening reaches the levels' ref)
     if (open) openBase(open, undefined, undefined, "base", undefined, bots ? { n: bots, level: "normal" } : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [start.base, verdicts, game]);
+  }, [start.base, start.ready, verdicts, game]);
   // Round e3y: the draft card's team (Patriots): the game it opened drafts from that team alone, its Draft from set (and changeable).
   const [pickedFrom, setPickedFrom] = useState(false);
   if (!pickedFrom && start.pickFrom && game && game.base.id === start.base) {
@@ -817,12 +828,12 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     return null;
   };
   /** Your own (the last square, every door): its own screen, a-own, with who settles it said before Start. */
-  const openOwn = () => {
+  const openOwn = (picked?: Span) => {
     if (!canOwn(input)) return;
     const h = ownHost();
     if (!h) return toast.quiet(`Your own question needs a game of questions on ${input.label}`);
     // A show's follows How long once it's set (askedRun), as a tile does.
-    const g = gameFor(h.b, h.spec, !sport && howLong ? undefined : ((h.spec.span as Span | undefined) ?? undefined));
+    const g = gameFor(h.b, h.spec, picked ?? (!sport && howLong ? undefined : ((h.spec.span as Span | undefined) ?? undefined)), "base", undefined, null, !!picked);
     if (!g) return;
     setOwnDraft(ownDraftOf("", input));
     setGame({ ...g, name: "Your own question" });
@@ -882,233 +893,43 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     openBase(r.base, r.spec, r.span, "saved", r.s.name);
   };
 
-  // ---------- the front: one game, already made ----------
-  const ready = useMemo(() => {
-    if (front !== "front") return [];
-    const here = home?.shows.find((s) => s.seasonId === input.seasonId)?.games ?? [];
-    const names = here.map((g) => String((g as { name?: string }).name ?? "").toLowerCase());
-    return readyGames(bases, verdicts as unknown as Map<string, { state: string; bots?: number }>, new Set(bases.filter((b) => names.some((n) => n.startsWith(b.name.toLowerCase()))).map((b) => b.id)), pg, o.leaves, input.total != null ? input.total - input.from + 1 : null);
-  }, [front, home, input, bases, verdicts, pg, o.leaves]);
-  // A kind put up after the first slides in: another game, not a change to the last.
-  const [dealt, setDealt] = useState(false);
-  // The wall's own kind first, whatever the order: a kind the front doesn't deal by itself (a market) too.
-  const asked = start.ready ? bases.find((b) => b.id === start.ready && ["plays", "small"].includes(verdicts.get(b.id)?.state ?? "")) : null;
-  const readyOf = (b: Base, bots: Bots | null): Game | null => {
-    const g = gameFor(b, undefined, undefined, "base", undefined, bots);
-    if (!g || askOf(g.spec)) return g;
-    // Shared, where that lets one person start it with their own team, and it plays.
-    const spec = sharedDraft(gm, g.spec, g.base);
-    return spec !== g.spec && askOf(spec) && gm.check(spec, { ...pg, bots: g.bots?.n ?? 0 }).ok ? { ...g, spec, fitted: null } : g;
-  };
-  const readyNow = ((r) => (r ? readyOf(r.base, r.bots ? { n: r.bots, level: "normal" } : null) : null))(asked ? { base: asked, bots: (verdicts.get(asked.id) as { bots?: number } | undefined)?.bots ?? 0 } : (ready[0] ?? null));
-
-  // ---------- the range: every kind, and the game that's up with everything it's set to (start-range/) ----------
-  // What's been changed on the front, each as the game was before it: Undo takes back the last.
-  const [undos, setUndos] = useState<{ g: Game; what: string }[]>([]);
-  // A sport's page of every kind, over its front.
-  const [allOpen, setAllOpen] = useState(false);
-  const here = { bases, state: (id: string) => verdicts.get(id)?.state as GameState | undefined };
-  const kinds: KindGroup[] = Menu.kindGroups(here).map((g) => ({
-    id: g.id,
-    name: g.name,
-    kinds: g.bases.map((b) => {
-      const line = Menu.KIND_LINES[b.id] ?? b.plain;
-      return { id: b.id, name: say(Menu.wayName(b.id) ?? b.name, input.nouns, true), line: say(input.ownPace ? byEpisode(line, input.ep.toLowerCase()) : line, input.nouns, true) };
-    }),
-  }));
+  // ---------- the wall ----------
+  // Where it stands: how long, which group, what's typed; a tap away and back finds it as it was.
+  const [at, setAt] = useState<WallAt>(() => ({ len: start.length === "next" ? (input.sport ? "game" : "next") : start.length === "few" && !input.sport ? "few" : start.event ? "game" : "rest", group: "all", q: "" }));
+  const seats = useMemo(() => seatsOf(home, input.couch.id), [home, input.couch.id]);
+  /** The kinds the couch has going here: never the first thing it's shown again. */
+  const playing = useMemo(() => {
+    const names = (home?.shows.find((s) => s.seasonId === input.seasonId)?.games ?? []).map((g) => String((g as { name?: string }).name ?? "").toLowerCase());
+    return new Set(bases.filter((b) => names.some((n) => n.startsWith(b.name.toLowerCase()))).map((b) => b.id));
+  }, [home, input.seasonId, bases]);
+  /** Games of theirs to start from, on covers like the rest: the ones they saved, the ones made for this season. */
+  const shelves = useMemo<NonNullable<StartWallProps["shelves"]>>(() => {
+    const often = (b: string) => b.replace(/^1 (episode|game|week)$/, "Once");
+    const kind = (id: string, b: Base, name: string, line: string, len: string) => ({ id, group: "", name, line, often: often(len), need: null, bots: 0, n: null, cover: b.id });
+    const mine = savedList.filter((r) => !r.why && r.base).map((r) => kind(r.s.key, r.base!, r.s.name, say(r.base!.name, input.nouns, true), r.badge));
+    const made = community.filter((c) => c.base).map((c) => kind(String(c.i), c.base!, c.name, say(c.base!.name, input.nouns, true), c.badge));
+    return [
+      ...(mine.length ? [{ id: "saved", name: "Saved", kinds: mine, onPick: (key: string) => ((r) => r && openSaved(r))(savedList.find((r) => r.s.key === key)) }] : []),
+      ...(made.length ? [{ id: "made", name: "Made for it", kinds: made, onPick: (i: string) => push({ k: "cgame", i: Number(i) }) }] : []),
+    ];
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- what a tap does is made anew each time, and always does the same
+  }, [savedList, community, input]);
   /** The kinds this show can't have, and why. */
-  const cant = () =>
-    notHere(
-      Menu.KIND_GROUPS.flatMap((g) => g.kinds).flatMap((id) => {
-        const [b, v] = [bases.find((x) => x.id === id), verdicts.get(id)];
-        return b && v?.state === "off" ? [{ name: say(Menu.wayName(id) ?? b.name, input.nouns, true), why: v.why }] : [];
-      })
-    );
-  /** A kind put up on the front, as it's dealt. */
-  const putUp = (id: string) => {
+  const cant = useMemo(
+    () =>
+      notHere(
+        Menu.KIND_GROUPS.flatMap((g) => g.kinds).flatMap((id) => {
+          const [b, v] = [bases.find((x) => x.id === id), verdicts.get(id)];
+          return b && v?.state === "off" ? [{ name: say(b.name, input.nouns, true), why: v.why }] : [];
+        })
+      ),
+    [bases, verdicts, input]
+  );
+  const runOf = (len: string) => showLengths(input, true).find((l) => l.id === len)?.span;
+  /** A kind tapped on a show's wall, for as long as the wall was on (or, found by typing, for as long as it plays). */
+  const openKind = (id: string, len: HowLong["id"]) => {
     const b = bases.find((x) => x.id === id);
-    const g = b ? readyOf(b, seatsFor(b)) : null;
-    if (!g) return;
-    // One you'd set up your way is an Undo away, never lost to a look at another.
-    setUndos((u) => (u.length && game ? [...u, { g: game, what: `to ${say(game.name, input.nouns, true)}` }] : []));
-    setDealt(true);
-    setGame(g);
-  };
-  /** The front with a game up. */
-  const rangeOf = (g: Game) => {
-    const pgG = { ...pg, bots: g.bots?.n ?? 0 };
-    const paceOf = (x: Game) => input.ownPace || lockOf(x.spec, x.span, input, x.pace).value === "own";
-    const own = paceOf(g);
-    const kind = gm.kindOf(g.spec);
-    const turns = turnsOf(gm, g, input, pgG);
-    const facts = factsOf(gm, g, input, pgG, own, turns);
-    // As it was dealt, for a turn that has nothing else to go back to.
-    const first = readyOf(g.base, seatsFor(g.base));
-    const put = (next: Game, what: string) => {
-      setUndos((u) => [...u.slice(-19), { g, what }]);
-      setGame(next);
-    };
-    const what = (id: string) => (facts.find((f) => f.id === id)?.label ?? "that").replace(/^./, (c) => c.toLowerCase());
-    const set = (spec: Spec, row: string, name = what(row)) => put({ ...g, spec, before: row in g.before ? g.before : { ...g.before, [row]: g.spec } }, name);
-    const turn = (id: string) => {
-      const row = gm.changeById(id)?.row ?? "compete";
-      const t = turns.find((x) => x.id === id);
-      if (!t) return;
-      const name = t.name.replace(/^./, (c) => c.toLowerCase());
-      if (id === "bot") put({ ...g, bots: g.bots ? null : { n: 1, level: "normal" } }, name);
-      else if (t.on) {
-        const off = gm.dropChange(g.spec, id, pgG);
-        const same = JSON.stringify(off) === JSON.stringify(g.spec);
-        set(!same && gm.check(off, pgG).ok ? off : (g.before[row] ?? first?.spec ?? g.spec), row, name);
-      } else {
-        const next = turned(gm, g.spec, id, pgG);
-        if (!next) return toast.quiet("That doesn’t fit this game as it’s set");
-        set(next, row, name);
-      }
-    };
-    return (
-      <RangeFront
-        groups={kinds}
-        kind={g.base.id}
-        onKind={(id) => id !== g.base.id && putUp(id)}
-        onAll={() => (setGame(g), push({ k: "all" }))}
-        card={
-          <div key={g.base.id} className={dealt ? "nd-dealt" : ""}>
-          <ReadyCard
-            id={g.base.id}
-            name={say(g.name, input.nouns, true)}
-            line={lineOf(g.base)}
-            tells={tellsWho}
-            ask={firstOf(g.spec)}
-            note={nobody && firstOf(g.spec) && ((gm.expand(g.spec) as { ask?: { answer?: string }[] }).ask ?? []).some((q) => q.answer === "person") ? untilAnnounced(kind, input.nouns.people, { first: firstOf(g.spec) }) : null}
-            question={questionOf(g.spec, g.span) || say(g.name, input.nouns, true)}
-            people={people}
-            busy={busy}
-            off={cantStart(g.spec, g.bots?.n ?? 0)}
-            wait={nobody ? untilAnnounced(kind, input.nouns.people, { dealt: (g.spec.get as { order?: string } | undefined)?.order === "draw" }) : !people.length ? `The ${input.nouns.people} aren’t out yet. Start it now, and pick as soon as they are.` : kind === "draft" ? ((g.spec.get as { order?: string } | undefined)?.order === "draw" ? "Everyone’s dealt theirs once it’s started." : "You pick your people right after.") : kind === "questions" ? "You answer right after." : null}
-            onMove={(m) => (setGame(g), void startGame(g, {}, false, m))}
-            compact
-          />
-          </div>
-        }
-        facts={facts}
-        art={factArt(gm, g, input, pgG, own)}
-        turns={turns}
-        onTurn={turn}
-        onUndo={
-          undos.length
-            ? () => {
-                setGame(undos[undos.length - 1].g);
-                setUndos(undos.slice(0, -1));
-              }
-            : null
-        }
-        undoes={undos.at(-1)?.what}
-        after={
-          <>
-            <button type="button" data-range-more onClick={() => (setGame(g), push({ k: "base" }))} className={`nd-press mt-4 flex min-h-[52px] w-full items-center gap-3 rounded-[4px] bg-secondary px-3.5 text-left ${FOCUS}`}>
-              <span className="min-w-0 flex-1 text-row font-bold">Every other setting</span>
-              <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
-            </button>
-            {input.couch.id && <Replay key={`r-${g.base.id}`} seasonId={input.seasonId} couchId={input.couch.id} kind={g.base.id} className="mt-6" />}
-          </>
-        }
-        drawer={(id) => {
-          if (id === "length") {
-            const runs = howLongOf(input).options;
-            const at = runs.find((x) => x.span.from === g.span.from && x.span.to === g.span.to);
-            return (
-              <>
-                <Seg
-                  data="range-length"
-                  label="How long"
-                  options={runs.map((x) => [x.id, x.label] as [HowLong["id"], string])}
-                  value={at?.id ?? null}
-                  onPick={(x) => {
-                    const r = runs.find((y) => y.id === x)!;
-                    put({ ...g, span: r.span, spec: gm.fitToLimits(withSpan(g.spec, r.span), pgG).spec }, what(id));
-                  }}
-                />
-                {at && <p className="mt-2 text-detail text-muted-foreground">{at.line}</p>}
-                <StartsFrom o={o} start={start} input={input} rest={false} />
-              </>
-            );
-          }
-          if (id === "pace")
-            return input.ownPace ? (
-              <p className="text-body-small leading-snug">
-                It starts from an {input.ep} that’s already out, so each of you plays one {input.ep} at a time, whenever you watch it. Nobody sees past where they are.
-              </p>
-            ) : (
-              <>
-                <Seg
-                  data="range-pace"
-                  label="Pace"
-                  options={[
-                    ["live", "Together"],
-                    ["own", "Your own pace"],
-                  ]}
-                  value={own ? "own" : "live"}
-                  onPick={(x) => put({ ...g, pace: x as Pace }, what(id))}
-                />
-                <p className="mt-2 text-detail leading-snug text-muted-foreground">{PLAIN_LOCK[own ? "own" : "live"].line(input, ownTeamsOf(g.spec))}</p>
-              </>
-            );
-          if (id === "team") return <TeamPart gm={gm} spec={g.spec} pg={pgG} onSpec={(s) => set(s, "play", "your team")} />;
-          if (id === "play" && gm.kindOf(g.spec) === "questions")
-            return <QuestionList asks={(g.spec.ask ?? []) as never} input={input} onOpen={(i) => (setGame(g), push({ k: "question", i }))} staked={!!(g.spec.score as { bank?: unknown } | undefined)?.bank} skip={(q) => q.answer === "ticket"} />;
-          // How you win, bets, twists, who: what this game can have, by name; the one that's on says what it does and shows its own values.
-          if (["compete", "bets", "extras", "who"].includes(id)) {
-            // Extras: whatever can be added, from every row of the catalog it's kept in.
-            const extras = turns.filter((t) => EXTRA_ROWS.has(t.row));
-            const rowOf = (x: string) => gm.changeById(x)?.row ?? id;
-            const states = id === "extras" ? [...new Set(["twists", ...extras.map((t) => t.row)])].flatMap((r) => gm.changeStates(g.spec, r, pgG)).filter((c) => rowOf(c.id) === "twists" || extras.some((t) => t.id === c.id)) : gm.changeStates(g.spec, id, pgG);
-            const all = states.filter((c) => !c.sheet && !c.coming && (c.on || !c.why));
-            const nameOf = (c: ChangeState) => turns.find((t) => t.id === c.id)?.name ?? c.name;
-            const isOn = (c: ChangeState) => (c.start === "bot" ? !!g.bots : c.on);
-            const on = [...all].reverse().find(isOn);
-            const onOff = !EXCLUSIVE.has(id);
-            return (
-              <Choices
-                list={all.map((c) => ({ id: c.id, name: nameOf(c), icon: c.icon, on: isOn(c) }))}
-                line={on ? turnLine(on.id, say(on.line, input.nouns), input.ep) : all.length ? "Tap one to add it." : `Nothing here goes with ${say(g.name, input.nouns, true)}.`}
-                onPick={(x) => {
-                  const c = all.find((y) => y.id === x)!;
-                  if (c.start === "bot") return put({ ...g, bots: g.bots ? null : { n: 1, level: "normal" } }, "a bot");
-                  if (c.on) return onOff ? set(gm.dropChange(g.spec, x, pgG), rowOf(x), nameOf(c).toLowerCase()) : undefined;
-                  const next = turned(gm, g.spec, x, pgG);
-                  if (next) set(next, rowOf(x), nameOf(c).toLowerCase());
-                  else toast.quiet("That doesn’t fit this game as it’s set");
-                }}
-              >
-                {on && on.controls.length > 0 && !on.start && (
-                  <div className="-mx-3 mt-1">
-                    <PicAndCtls c={on} spec={g.spec} onSet={(k, v) => set(gm.setControl(g.spec, on.id, k, v, pgG), rowOf(on.id), nameOf(on).toLowerCase())} />
-                  </div>
-                )}
-              </Choices>
-            );
-          }
-          return (
-            <ChangeBody
-              row={id}
-              states={gm.changeStates(g.spec, id, pgG)}
-              exclusive={EXCLUSIVE.has(id)}
-              gm={gm}
-              game={g}
-              pg={pg}
-              nouns={input.nouns}
-              stage={{ at: picCtx.stageAt, name: picCtx.stageName }}
-              onSpec={(s) => set(s, id)}
-              onFocus={() => {}}
-              onSheet={(sheet) => sheet === "question" && (setGame(g), push({ k: "addq" }))}
-              onSay={setSaid}
-              onBots={(b) => put({ ...g, bots: b, spec: gm.fitToLimits(g.spec, { ...pg, bots: b?.n ?? 0 }).spec }, what(id))}
-            />
-          );
-        }}
-      />
-    );
+    if (b) openBase(b, undefined, runOf(len), "base", undefined, seatsFor(b), true);
   };
 
   // ---------- the levels ----------
@@ -1284,7 +1105,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     };
   };
 
-  if (levels.length === 1 && (level.k === "gallery" || level.k === "front") && start.back) {
+  if (levels.length === 1 && level.k === "gallery" && start.back) {
     const from = start.back;
     backTo = {
       label: "Back",
@@ -1314,85 +1135,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
         <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
       </button>
   ) : null;
-  // The game on the front: the one that's been put up or changed, else the one dealt, else the first kind that plays here.
-  const upNow = game ?? readyNow ?? ((b) => (b ? readyOf(b, seatsFor(b)) : null))(bases.find((x) => x.id === kinds[0]?.kinds[0]?.id));
-  // Say your own: always in reach under the front.
-  const sayField = <SayIt value={typed} onChange={setTyped} onGo={sayIt} tries={[]} fieldRef={sayRef} placeholder="Or type the game you want" label="Say the game you want, and our AI sets it up" />;
-  if (level.k === "front") {
-    subtitle = `${input.label} · ${input.ownPace ? (rewatch ? `a rewatch, from ${epOf(input, input.from, "long")}` : `from ${epOf(input, input.from, "long")}, where you are`) : `from ${epOf(input, input.from, "long")}`}`;
-    body = (
-      <div data-gallery-front>
-        {home?.user && (
-          <span hidden>
-            <Avatar id={home.user.id} name={home.user.name} size={96} />
-          </span>
-        )}
-        {resumePlate && <div className="-mt-3 mb-3.5">{resumePlate}</div>}
-        {!stats || !home ? (
-          <div aria-busy className="h-[440px] animate-pulse rounded-[4px] bg-secondary" />
-        ) : upNow ? (
-          rangeOf(upNow)
-        ) : (
-          <p data-range-none className="text-body leading-snug text-muted-foreground">No game plays on {input.label} yet. Say one below and our AI will see what it can make.</p>
-        )}
-      </div>
-    );
-    foot = sayField;
-  } else if (level.k === "all") {
-    title = "Every kind of game";
-    subtitle = `${input.label} · ${kinds.reduce((n, x) => n + x.kinds.length, 0)} kinds, from ${epOf(input, input.from, "long")}`;
-    backTo = { label: "Back to Start a game", onClick: back };
-    const more = savedList.filter((r) => !r.why && r.base);
-    const pic = (b: Base | null) => <Pictogram id={b?.id ?? "sheet"} className="size-11" />;
-    body = (
-      <AllKinds
-        groups={kinds}
-        chosen={game?.base.id ?? null}
-        onPick={(id) => (putUp(id), back())}
-        lead={nobody ? `The ${input.nouns.people} haven’t been announced yet. Start any of these now, and choose your people once they are.` : null}
-        not={cant()}
-        show={input.label}
-        after={
-          <>
-            {canOwn(input) && (
-              <button type="button" data-gallery-own onClick={openOwn} className={`nd-press flex min-h-[60px] w-full items-center gap-3 rounded-[4px] bg-secondary px-3.5 text-left ${FOCUS}`}>
-                <span className="min-w-0 flex-1">
-                  <b className="block text-row font-bold">Your own question</b>
-                  <small className="block text-detail text-muted-foreground">Ask it in your words, and everybody answers</small>
-                </span>
-                <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
-              </button>
-            )}
-            {more.length > 0 && (
-              <section aria-labelledby="range-saved">
-                <h3 id="range-saved" className="mb-2 text-body font-bold">
-                  Saved
-                </h3>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {more.map((r) => (
-                    <KindTile key={r.s.key} k={{ id: `saved-${r.s.key}`, name: r.s.name, line: say(r.base!.name, input.nouns, true), pic: pic(r.base) }} onPick={() => openSaved(r)} />
-                  ))}
-                </div>
-              </section>
-            )}
-            {community.length > 0 && (
-              <section aria-labelledby="range-made">
-                <h3 id="range-made" className="mb-2 flex items-baseline gap-2 text-body font-bold">
-                  Made for {input.label}
-                  <span className="type-num text-body font-semibold text-muted-foreground">{community.length}</span>
-                </h3>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {community.map((c) => (
-                    <KindTile key={c.i} k={{ id: `made-${c.i}`, name: c.name, line: c.badge, pic: pic(c.base) }} onPick={() => push({ k: "cgame", i: c.i })} />
-                  ))}
-                </div>
-              </section>
-            )}
-          </>
-        }
-      />
-    );
-  } else if (level.k === "first" && game) {
+  if (level.k === "first" && game) {
     title = say(game.name, input.nouns, true);
     subtitle = `${input.label} · ${sportSay(input, stretchLine(game.span, input))}`;
     backTo = busy ? undefined : { label: "Back", onClick: back };
@@ -1432,37 +1175,6 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
         }}
       />
     );
-  } else if (level.k === "gallery" && sport && matchup?.id && levels.length === 1 && !plain) {
-    const h = matchup.sides.find((x) => x.home) ?? matchup.sides[1];
-    subtitle = matchWords(matchup, marks);
-    body = (
-      <SportRange
-        key={matchup.id}
-        gm={gm}
-        input={input}
-        sport={sport}
-        bases={bases}
-        marks={marks}
-        game={matchup}
-        tells={tellsWho}
-        onOpen={(b, spec) => openBase(b, spec, (spec.span as Span | undefined) ?? undefined)}
-        onTeamGame={(id) => teamGame?.(id)}
-        onTeamSeason={() => {
-          onOpenChange(false);
-          openSports({ kind: "start", target: { kind: "team", league: sport.league, team: h.id, teamName: marks.get(h.id)?.short ?? h.name, when: { kind: "season" }, base: "sp-pickem-team" } });
-        }}
-        all={allOpen}
-        onAll={setAllOpen}
-        onMade={(r) => {
-          onOpenChange(false);
-          nav.push(paths.gamePage(r.seasonId, r.leagueId));
-        }}
-      />
-    );
-    if (allOpen) {
-      title = "Every kind of game";
-      backTo = { label: "Back to Start a game", onClick: () => setAllOpen(false) };
-    } else foot = sayField;
   } else if (level.k === "gallery") {
     if (levels.length > 1) {
       title = "Every game";
@@ -1484,7 +1196,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
         setTyped={setTyped}
         onSay={sayIt}
         ownMode={false}
-        onOwn={openOwn}
+        onOwn={() => openOwn()}
         fieldRef={sayRef}
         saved={savedList}
         community={community}
@@ -1942,9 +1654,59 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     }
   }, [said]);
 
-  return (
+  // Opened straight onto one kind (a card's Play it, the tour, the same again), its sheet closed closes it all; opened from the wall, it's the wall again.
+  const straight = !!(start.base || start.ready || start.again || start.practice || start.screen);
+  const shut = (o: boolean) => {
+    if (o) return;
+    if (front === "gallery" || straight || busy || levels.some((l) => l.k === "made" || l.k === "done")) return onOpenChange(false);
+    if (levels.length === 2) return back();
+    setLevels((ls) => ls.slice(0, 1));
+  };
+  const leave = () => {
+    onOpenChange(false);
+    start.back?.();
+  };
+  // What else there is to start from here: its door's own, and the same game again on the show's next season.
+  const here = home?.shows.find((s) => s.seasonId === input.seasonId);
+  const last = here?.status === "completed" ? here.games[0] : undefined;
+  const also: StartAlso[] = [
+    ...(start.also ?? []),
+    ...(o.nextSeason && last && !sport ? [{ id: "again", title: `Play it again on ${o.nextSeason.label}`, sub: `${last.name}, from its first ${input.ep}`, onPick: () => openStartGame({ seasonId: o.nextSeason!.seasonId, couchId: input.couch.id, again: last.leagueId }) }] : []),
+  ];
+  const onWall: StartWallProps = {
+    open,
+    onBack: leave,
+    at,
+    setAt,
+    over:
+      start.practice || resumePlate || nobody || also.length ? (
+        <>
+          {start.practice && <PracticeStrip />}
+          {resumePlate}
+          {also.map((x) => (
+            <AlsoRow key={x.id} x={{ ...x, onPick: () => (onOpenChange(false), x.onPick()) }} />
+          ))}
+          {nobody && <p data-wall-later className="text-row font-semibold leading-snug text-muted-foreground">The {input.nouns.people} aren’t out yet. Start now, pick once they are.</p>}
+        </>
+      ) : null,
+    onMake: (words) => {
+      setTyped(words);
+      runJob({ seasonId: input.seasonId, couchId: input.couch.id, words }, (ask) => wizardApi.words(input.seasonId, input.couch.id, words, ask));
+      push({ k: "describe" });
+    },
+    onOwn: () => {
+      const h = sport && matchup?.id && at.len === "game" ? (matchup.sides.find((x) => x.home) ?? matchup.sides[1]) : null;
+      if (!h) return openOwn(sport ? undefined : runOf(at.len));
+      onOpenChange(false);
+      openSports({ kind: "start", target: { kind: "team", league: sport!.league, team: h.id, teamName: marks.get(h.id)?.short ?? h.name, when: { kind: "games", games: [matchup!.id!] }, screen: "own" } });
+    },
+    seats,
+    shelves,
+    playing,
+  };
+  const sheets = (
     <>
-      <Sheet open={open} onOpenChange={onOpenChange} title={title} subtitle={subtitle} back={backTo} foot={foot}>
+      <Sheet open={open && (front === "gallery" || levels.length > 1)} onOpenChange={shut} title={title} subtitle={subtitle} back={backTo} foot={foot}>
         <div ref={scroller} data-gallery={level.k} data-gallery-base-open={game?.base.id} className="min-h-[58dvh] pb-2">
           <PicProvider value={picCtx}>{body}</PicProvider>
           {/* Dev only: the game as the sheet holds it, for e2e-create.js to check each tap against the move it replays (PLAN-e2e-games E2). */}
@@ -1979,6 +1741,31 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
       </Sheet>
       {how && open && <HowItPlays items={how.items} index={how.at} onIndex={(at) => setHow({ ...how, at })} onClose={() => setHow(null)} people={how.people} group={how.group} />}
     </>
+  );
+  if (front === "gallery") return sheets;
+  return sport ? (
+    <SportWall
+      {...onWall}
+      sheets={sheets}
+      gm={gm}
+      input={input}
+      sport={sport}
+      bases={bases}
+      marks={marks}
+      games={upcoming}
+      game={matchup}
+      onGame={setMatchId}
+      own={canOwn(input)}
+      onKind={(b, spec, bots) => openBase(b, spec ?? undefined, (spec?.span as Span | undefined) ?? undefined, "base", undefined, bots ? { n: bots, level: "normal" } : null, true)}
+      onTeamGame={(id) => teamGame?.(id)}
+      onDraft={(d, title) => push({ k: "make", d, title })}
+      onTeamSeason={(t) => {
+        onOpenChange(false);
+        openSports({ kind: "start", target: { kind: "team", league: sport.league, team: t.id, teamName: t.short, when: { kind: "season" }, base: "sp-pickem-team" } });
+      }}
+    />
+  ) : (
+    <ShowWall {...onWall} sheets={sheets} gm={gm} input={input} pg={pg} bases={bases} o={o} show={home?.shows.find((s) => s.seasonId === input.seasonId) ?? null} stats={stats} again={rewatch} few={start.length === "few"} own={canOwn(input)} not={cant} onKind={openKind} />
   );
 }
 

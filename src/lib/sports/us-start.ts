@@ -29,10 +29,10 @@ const KINDS: { id: string; icon: string; name: Said; line: Said; long: HowLong; 
   { id: "sp-confidence", icon: "confidence", name: "Confidence pool", line: "Who wins, and how sure you are", long: "week", sports: ["football"] },
   { id: "sp-week-draft", icon: "fantasy", name: "One-week draft", line: "Three players each, this week only", long: "week" },
   { id: "sp-league", icon: "fantasy", name: (l) => (l.startsWith("football") ? "Fantasy football" : "Season league"), line: "Draft a team, face a friend each week", long: "season" },
-  { id: "sp-guillotine", icon: "guillotine", name: "Guillotine league", line: "Lowest score each week is out", long: "season" },
+  { id: "sp-guillotine", icon: "guillotine", name: "Guillotine", line: "Lowest score each week is out", long: "season" },
   { id: "sp-bestball", icon: "bestball", name: "Best ball", line: "Draft once, no lineups to set", long: "season" },
-  { id: "sp-cats", icon: "s-cats", name: "Head-to-head categories", line: "Win more of the stats than a friend each week", long: "season", sports: ["basketball", "baseball", "hockey"] },
-  { id: "sp-h2h-pickem", icon: "h2hpicks", name: "Head-to-head picks", line: "Your picks against a friend’s each week", long: "season", sports: ["football", "soccer"] },
+  { id: "sp-cats", icon: "s-cats", name: "Categories", line: "Win more of the stats than a friend each week", long: "season", sports: ["basketball", "baseball", "hockey"] },
+  { id: "sp-h2h-pickem", icon: "h2hpicks", name: "Pick’em duel", line: "Your picks against a friend’s each week", long: "season", sports: ["football", "soccer"] },
 ];
 const said = (x: Said, league: string) => (typeof x === "string" ? x : x(league));
 /** What this league can start, in the order it's offered; nothing for a sport with no teams (golf, a race): it has the whole list alone. */

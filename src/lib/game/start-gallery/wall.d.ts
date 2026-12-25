@@ -1,0 +1,33 @@
+import type { Base } from "./index.js";
+
+export interface WallKind {
+  id: string;
+  group: string;
+  /** The catalogue's own: the one name it has everywhere. */
+  name: string;
+  /** What you do, in a few words. */
+  line: string;
+  /** How much of you it takes: Once, Weekly, "5 min". */
+  often: string;
+  /** How many it needs, where the couch is too small for it; null: it plays. */
+  need: number | null;
+  /** How many bots make up the count; 0 with `need`: they can't. */
+  bots: number;
+  /** The number on its cover, where it has one. */
+  n: number | null;
+}
+export interface Wall {
+  groups: { id: string; name: string; n: number }[];
+  kinds: WallKind[];
+}
+type Verdict = { state: string; need?: number; bots?: number } | undefined;
+export type SportLen = "season" | "week" | "game";
+export function showWall(o: { bases: Base[]; state: (id: string) => Verdict; one?: boolean; each?: string; own?: boolean; playing?: Set<string> }): Wall;
+export function sportWall(o: { bases: Base[]; state: (id: string) => Verdict; away?: (id: string) => boolean; week?: (id: string) => boolean; len: SportLen; daily?: boolean; theirs?: boolean; made?: (Pick<WallKind, "id" | "group" | "name" | "line"> & Partial<WallKind>)[]; own?: boolean; playing?: Set<string> }): Wall;
+export function findKinds(q: string, kinds: WallKind[], bases: Base[]): WallKind[];
+export function oftenOf(effort: string | undefined, each: string): string;
+export const KIND_ORDER: string[];
+export const SEASON_ORDER: string[];
+export const NIGHT: Record<string, Record<string, [string, string]>>;
+export const SPORT_LINES: Record<string, string>;
+export const SPORT_ORDER: Record<SportLen, string[]>;

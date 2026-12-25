@@ -245,9 +245,9 @@ const until = async (fn, ms = 9000) => {
     // ---------- start a game's settings ----------
     await go(a, `/show/${S}/games`, require("./show-tab").START);
     await require("./show-tab").start(a);
-    await a.locator("[data-range-more]").first().waitFor({ timeout: 30000 });
+    await a.locator("[data-kind=fantasy]").first().waitFor({ timeout: 30000 });
     await a.waitForTimeout(800);
-    await a.locator("[data-range-more]").first().click();
+    await a.locator("[data-kind=fantasy]").first().click();
     await a.locator("[data-gallery-rows] [data-setup-row]").first().waitFor();
     await a.waitForTimeout(900);
     const rows = await a.evaluate(() => {

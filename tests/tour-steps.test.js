@@ -30,7 +30,7 @@ test("a couch member: up top, down Home a section a beat, then hands on, each re
   assert.match(s.shows.line, /^Tap a poster/);
   assert.ok(steps.filter((x) => x.act).every((x) => x.act.label === "Tap it"), "the plate says Tap it: it points at the real thing, never does it");
   assert.equal(s.add.line, "Let's add The Amazing Race. Practice: nothing's saved.");
-  assert.equal(s.start.line, "Make a Prediction Sheet for The Amazing Race. Practice again: nothing's saved.");
+  assert.equal(s.start.line, "Start Three guesses on The Amazing Race. Practice again: nothing's saved.");
   assert.match(s.reveal.line, /replays your last one/);
   assert.equal(s.done.title, "That's a wrap");
   assert.equal(s.done.line, "Want a nudge before your picks lock?");
@@ -67,7 +67,7 @@ test("nothing to put up yet: the one card is what's up top, and there's always s
 test("nothing to practise with: the add and the start in general words; nothing to replay: a made-up reveal", () => {
   const s = byId(tourSteps(at({ show: null, replay: false })));
   assert.equal(s.add.line, "Add any show you watch. Practice: nothing's saved.");
-  assert.equal(s.start.line, "Make a Prediction Sheet. Practice again: nothing's saved.");
+  assert.equal(s.start.line, "Start Three guesses. Practice again: nothing's saved.");
   assert.match(s.reveal.line, /made-up one/);
 });
 

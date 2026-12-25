@@ -78,7 +78,7 @@ test("B5 (e-week): a sport's This week holds its week's pick'em and confidence p
 test("the gallery pass: every base is a tile, an option or moved out, once; 14 tiles, 35 options and Call the finale early", () => {
   const placed = [...M.TILES, ...Object.keys(M.FOLDS), ...Object.keys(M.MOVED)];
   assert.equal(M.TILES.length, 14);
-  assert.equal(Object.keys(M.FOLDS).length, 36, "the 35, and Call the finale early (short games)");
+  assert.equal(Object.keys(M.FOLDS).length, 37, "the 35, Call it early (short games) and Who's going home (the wall)");
   assert.equal(new Set(placed).size, placed.length, "never placed twice");
   assert.deepEqual(new Set(placed), new Set(C.BASES.map((b) => b.id)), "every base placed");
   for (const f of Object.values(M.FOLDS)) assert.ok(M.TILES.includes(f.into), `${f.as} folds into a tile`);

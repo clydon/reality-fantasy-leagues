@@ -548,7 +548,7 @@ async function stepsFor(page, { solo = false, reminders = "off" } = {}) {
         await page.click("[data-pick-practice]");
         // Start a game (B1): the practice opens on the Prediction sheet's screen in the gallery, Start in the sheet's foot.
         await page.waitForSelector("[role=dialog][data-open] [data-gallery=base] [data-practice]", { timeout: 60000 });
-        check(/Prediction sheet/i.test(await page.textContent("[role=dialog][data-open] [data-gallery-title]")), "A: the Prediction sheet's screen, with the Practice strip");
+        check(/Three guesses/i.test(await page.textContent("[role=dialog][data-open] [data-gallery-title]")), "A: the Prediction sheet's screen, with the Practice strip");
         const go = await page.$eval("[role=dialog][data-open] [data-gallery-start]", (el) => {
           const r = el.getBoundingClientRect();
           return { foot: !!el.closest("[data-sheet-foot]"), seen: r.top >= 0 && r.bottom <= window.innerHeight };
@@ -584,7 +584,7 @@ async function stepsFor(page, { solo = false, reminders = "off" } = {}) {
         await page.click("[data-gallery-start]");
         await page.waitForSelector("[data-practice-done]", { timeout: 10000 });
         const started = await page.textContent("[data-practice-done]");
-        check(/Prediction sheet .* isn't saved/i.test(started), "A: its finish: it isn't saved, and nothing was made", started);
+        check(/Three guesses .* isn't saved/i.test(started), "A: its finish: it isn't saved, and nothing was made", started);
         await page.click("[data-practice-close]");
         await ticked(page);
 

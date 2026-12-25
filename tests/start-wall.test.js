@@ -1,0 +1,107 @@
+// Start a game's wall (src/lib/game/start-gallery/wall.js; docs/design-round/game-board-shape.md): which kinds stand on it for how long, in what order, and finding one. Run with `npm test`.
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the engine */
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const C = require("../src/lib/game/start-gallery/index.js");
+const M = require("../src/lib/game/start-gallery/menu.js");
+const SP = require("../src/lib/game/start-gallery/sports.js");
+const W = require("../src/lib/game/start-gallery/wall.js");
+const F = require("./fixtures/game-words/small-ask.json");
+
+const page = (couch) => { const pg = C.pageFacts(F.pages.s51); return { ...pg, couch, ctx: { ...pg.ctx, couch } }; };
+const wall = (o = {}) => {
+  const pg = page(o.couch ?? 5);
+  const by = new Map(C.galleryFor(pg, { from: pg.from, to: o.one ? pg.from : null }).map((v) => [v.id, v]));
+  return W.showWall({ bases: C.BASES, state: o.state ?? ((id) => by.get(id)), one: o.one, own: true, playing: new Set(o.playing) });
+};
+const ids = (w) => w.kinds.map((k) => k.id);
+
+test("every kind that plays here is on the season's wall, once, and nothing that doesn't", () => {
+  const pg = page(5);
+  const plays = C.galleryFor(pg, { from: pg.from, to: null }).filter((v) => ["plays", "small"].includes(v.state)).map((v) => v.id);
+  const on = ids(wall());
+  assert.equal(new Set(on).size, on.length);
+  const all = new Set(M.KIND_GROUPS.flatMap((g) => g.kinds));
+  assert.deepEqual([...on].sort(), [...plays.filter((id) => all.has(id)), "own"].sort());
+});
+test("the groups' numbers add up to All's, and each group's is what it shows", () => {
+  for (const w of [wall(), wall({ one: true })]) {
+    assert.equal(w.groups.reduce((n, g) => n + g.n, 0), w.kinds.length);
+    for (const g of w.groups) assert.equal(w.kinds.filter((k) => k.group === g.id).length, g.n);
+  }
+});
+test("one episode's: only what the engine plays in one, none of what's only itself over a few, the quickest first", () => {
+  const on = ids(wall({ one: true }));
+  assert.equal(on[0], "out");
+  for (const id of ["halves", "redraft", "race", "lives", "norepeat", "guillotine", "market", "seasonpred", "h2h"]) assert.ok(!on.includes(id), id);
+  assert.ok(on.length >= 25, String(on.length));
+  assert.ok(wall({ one: true }).kinds.every((k) => /^\d+ (sec|min)$/.test(k.often)), "each says how long it takes you");
+});
+test("every kind says what you do in words that fit two to a row, and how much of you it takes", () => {
+  for (const w of [wall(), wall({ one: true })]) for (const k of w.kinds) {
+    assert.ok(k.line.length <= 21, `${k.id}: ${k.line}`);
+    assert.ok(["Once", "Weekly", "Just watch"].includes(k.often) || /^\d+ (sec|min)$/.test(k.often), `${k.id}: ${k.often}`);
+    assert.ok(!/'/.test(k.name + k.line), k.name);
+  }
+});
+test("a couch too small for one is still shown it: how many it needs, and the bots that make it up", () => {
+  const h = wall({ couch: 1 }).kinds.find((k) => k.id === "h2h");
+  assert.deepEqual([h.need, h.bots], [2, 1]);
+  assert.ok(wall({ couch: 5 }).kinds.every((k) => k.need === null));
+});
+test("the first and widest is never one the couch has going already", () => {
+  const [a, b] = ids(wall());
+  assert.equal(ids(wall({ playing: [a] }))[0], b);
+  assert.deepEqual([...ids(wall({ playing: [a] }))].sort(), [...ids(wall())].sort(), "and it's still there");
+});
+test("a show nobody leaves has no kind about who goes home; nothing plays: an empty wall, not a broken one", () => {
+  assert.deepEqual(W.showWall({ bases: C.BASES, state: () => ({ state: "off" }) }), { groups: [], kinds: [] });
+});
+
+test("finding one: by its name, by what it's called elsewhere, by what you do; a word being typed counts; nothing found is nothing", () => {
+  const { kinds } = wall();
+  const find = (q) => W.findKinds(q, kinds, C.BASES).map((k) => k.id);
+  assert.equal(find("best ball")[0], "bestball");
+  assert.equal(find("knock")[0], "guillotine");
+  assert.equal(find("guillotine")[0], "guillotine");
+  assert.equal(find("salary cap")[0], "cap");
+  assert.equal(find("who’s going")[0], "out");
+  assert.equal(find("budget")[0], "cap");
+  assert.ok(find("bet").includes("bank"));
+  assert.ok(find("bid").includes("auction"));
+  assert.deepEqual(find("pick two people, lose one a week"), []);
+  assert.equal(find("the").length, kinds.length, "a word that says nothing finds everything");
+});
+
+const LEAGUES = ["football/nfl", "basketball/nba", "baseball/mlb", "hockey/nhl"];
+const MADE = [{ id: "mk-winner", group: "pools", name: "Who wins", line: "Pick a side" }, { id: "mk-total", group: "predict", name: "Over or under", line: "Total points" }, { id: "mk-pool", group: "pools", name: "Touchdowns", line: "Who’ll score?" }];
+const sport = (league, len, more = {}) => {
+  const bases = SP.SPORT_BASES.filter((b) => b.sports.includes(league.split("/")[0]) && !b.on.includes("event")).map((b) => SP.sportBase(b, league));
+  const slate = (b) => b.on.includes("slate") && !b.coming && !b.noScreen;
+  const by = new Map(bases.map((b) => [b.id, b]));
+  return W.sportWall({ bases, state: (id) => ({ state: slate(by.get(id)) ? "plays" : by.get(id).coming ? "coming" : "needs" }), away: (id) => by.get(id).on.includes("game") && !by.get(id).coming, len, ...more });
+};
+test("a sport's three lengths: each league has something on every one, and nothing still to come", () => {
+  for (const league of LEAGUES) for (const len of ["season", "week", "game"]) {
+    const w = sport(league, len);
+    assert.ok(w.kinds.length >= 2, `${league} ${len}`);
+    assert.ok(!w.kinds.some((k) => ["sp-dynasty", "sp-cap", "sp-live", "sp-keeper"].includes(k.id)), league);
+    for (const k of w.kinds) assert.ok(k.line.length <= 21 && k.often, `${k.id}: ${k.line}`);
+  }
+});
+test("a matchup's own kinds stand in for the catalogue's that ask the same: never two of one name", () => {
+  const w = sport("football/nfl", "game", { made: MADE, own: true });
+  assert.ok(!w.kinds.some((k) => ["sp-pickem-team", "sp-ou", "sp-scorer-pool"].includes(k.id)));
+  const names = w.kinds.map((k) => k.name);
+  assert.equal(new Set(names).size, names.length, names.join(", "));
+  assert.equal(w.kinds[0].id, "sp-game-draft");
+});
+test("this week has the season's games that are as good over one, where the engine plays them there", () => {
+  assert.ok(ids(sport("football/nfl", "week")).includes("sp-pickem"));
+  assert.ok(!ids(sport("football/nfl", "week", { week: () => false })).includes("sp-pickem"));
+});
+test("a sport played most days says Daily, a weekly one Weekly", () => {
+  assert.equal(sport("basketball/nba", "season", { daily: true }).kinds.find((k) => k.id === "sp-league").often, "Daily");
+  assert.equal(sport("football/nfl", "season").kinds.find((k) => k.id === "sp-league").often, "Weekly");
+  assert.equal(sport("football/nfl", "season").kinds.find((k) => k.id === "sp-bestball").often, "Once");
+});
