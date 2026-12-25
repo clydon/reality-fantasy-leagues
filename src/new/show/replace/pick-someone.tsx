@@ -72,7 +72,7 @@ export const PickTitle = ({ places, whose }: { places: Place[]; whose?: string }
 };
 
 /** Two of you with the same new person: news, and good news. */
-export function BothHave({ who, one }: { who: Friend[]; one: Someone }) {
+export function BothHave({ who, one, whose }: { who: Friend[]; one: Someone; whose?: string }) {
   const others = who.filter((f) => !f.you);
   return (
     <p data-both-have={others.length} className="flex items-center gap-2.5 rounded-[4px] bg-secondary px-3 py-2.5">
@@ -84,14 +84,14 @@ export function BothHave({ who, one }: { who: Friend[]; one: Someone }) {
         ))}
       </span>
       <span className="min-w-0 text-pretty text-row font-semibold leading-snug">
-        {andList(others.map((f) => f.name))} picked {one.name} too. <span className="font-normal text-muted-foreground">You each get all {one.name}’s points.</span>
+        {andList(others.map((f) => f.name))} picked {one.name} too. <span className="font-normal text-muted-foreground">{whose ? "They" : "You"} each get all {one.name}’s points.</span>
       </span>
     </p>
   );
 }
 
 /** A friend who goes first and hasn't picked: that you can pick all the same, then who you'd get if they want yours. */
-export function GoesFirst({ who, picked, instead, know, onInstead, choosing }: { who: Friend[]; picked?: Someone | null; instead?: Someone | null; know: string; onInstead?: () => void; choosing?: boolean }) {
+export function GoesFirst({ who, picked, instead, know, onInstead, choosing, whose }: { who: Friend[]; picked?: Someone | null; instead?: Someone | null; know: string; onInstead?: () => void; choosing?: boolean; whose?: string }) {
   if (!who.length) return null;
   const names = andList(who.map((f) => f.name));
   const many = who.length > 1;
@@ -108,7 +108,7 @@ export function GoesFirst({ who, picked, instead, know, onInstead, choosing }: {
       <button type="button" data-goes-first="picked" aria-expanded={choosing} onClick={onInstead} className={`nd-press ${box}`}>
         {faces}
         <span className="min-w-0 flex-1 text-pretty text-row leading-[1.7]">
-          If {names} {many ? "want" : "wants"} {picked.name} too, you get <Answer open={choosing}>{instead.name}</Answer> <span className="text-muted-foreground">You’ll know by {know}.</span>
+          If {names} {many ? "want" : "wants"} {picked.name} too, {whose ? `${whose} gets` : "you get"} <Answer open={choosing}>{instead.name}</Answer> <span className="text-muted-foreground">You’ll know by {know}.</span>
         </span>
       </button>
     );
@@ -120,7 +120,7 @@ export function GoesFirst({ who, picked, instead, know, onInstead, choosing }: {
           {names} {many ? "need" : "needs"} somebody too.
         </b>{" "}
         <span className="text-muted-foreground">
-          Pick anyway: if you both want the same person, {names} {many ? "go" : "goes"} first, on fewer points.
+          Pick anyway: if {whose ? "they" : "you"} both want the same person, {names} {many ? "go" : "goes"} first, on fewer points.
         </span>
       </span>
     </p>
@@ -166,22 +166,22 @@ export function FreeFaces({ free, also = {}, chosen, onPick, ground }: { free: S
 }
 
 /** By when, and who you get if you don't: one line, with their face. */
-export function OrYouGet({ who, by }: { who: Someone; by: string }) {
+export function OrYouGet({ who, by, whose }: { who: Someone; by: string; whose?: string }) {
   return (
     <span data-or-you-get={who.name} className="flex min-w-0 items-center gap-2">
       <Face src={who.photo} name={who.name} className="size-8 flex-none rounded-[2px] text-detail" />
       <span className="min-w-0 text-pretty text-detail leading-tight text-muted-foreground">
-        Pick {by}, or you get {who.name}
+        Pick {by}, or {whose ? `${whose} gets` : "you get"} {who.name}
       </span>
     </span>
   );
 }
 
 /** What your pick comes to: from when they score for you, and until when it can change. */
-export function ScoresFrom({ names, waits, when }: { names: string[]; waits: boolean; when: When }) {
+export function ScoresFrom({ names, waits, when, whose }: { names: string[]; waits: boolean; when: When; whose?: string }) {
   return (
     <span data-scores-from className="min-w-0 text-pretty text-detail leading-tight text-muted-foreground">
-      {waits ? "Whoever you get scores" : `${andList(names)} ${names.length > 1 ? "score" : "scores"}`} for you from {when.from}.{waits ? "" : ` Change it until ${when.until}.`}
+      {waits ? `Whoever ${whose ? `${whose} gets` : "you get"} scores` : `${andList(names)} ${names.length > 1 ? "score" : "scores"}`} for {whose ?? "you"} from {when.from}.{waits ? "" : ` Change it until ${when.until}.`}
     </span>
   );
 }
@@ -196,7 +196,7 @@ export function PickBody({ team, places, free, also, first = [], ifNot, instead,
     <div data-pick-someone={left ? "open" : waits ? "unless" : "in"} className="flex flex-col gap-4 pb-2">
       <Over>{whose ? `${whose}’s team` : "Your team"}</Over>
       <TeamLine team={team} places={places} />
-      {both ? <BothHave who={both.with!} one={both.now!} /> : <GoesFirst who={waits ? [waits.unless!] : left ? first : []} picked={waits?.now} instead={instead} choosing={choosing} onInstead={onInstead} know={when.know} />}
+      {both ? <BothHave who={both.with!} one={both.now!} whose={whose} /> : <GoesFirst who={waits ? [waits.unless!] : left ? first : []} picked={waits?.now} instead={instead} choosing={choosing} onInstead={onInstead} know={when.know} whose={whose} />}
       {free.length ? (
         <>
           <Over>{choosing && waits ? `And if ${waits.unless!.name} wants ${waits.now!.name}?` : left ? (left > 1 ? `Pick ${left}` : "Pick one") : "Or somebody else"}</Over>
@@ -206,7 +206,7 @@ export function PickBody({ team, places, free, also, first = [], ifNot, instead,
         <p data-nobody-left className="type-body text-muted-foreground">Nobody’s left to pick. Your team plays on as it is.</p>
       )}
       <div className="flex min-h-11 items-center justify-between gap-3 border-t border-border pt-3">
-        {left ? ifNot ? <OrYouGet who={ifNot} by={when.by} /> : <span /> : <ScoresFrom names={picked.map((x) => x.name)} waits={!!waits} when={when} />}
+        {left ? ifNot ? <OrYouGet who={ifNot} by={when.by} whose={whose} /> : <span /> : <ScoresFrom names={picked.map((x) => x.name)} waits={!!waits} when={when} whose={whose} />}
         {left
           ? free.length > 1 &&
             onCompare && (

@@ -79,6 +79,7 @@ const FRAMES = [
   ["came-later", "v=came&stage=later"],
   ["came-open", "v=came&stage=later&open=e3-rose"],
   ["came-undo", "v=came&stage=later&open=e5-dev"],
+  ["came-undo-asks", "v=came&stage=later&open=e5-dev", "[data-undo]"],
   ["came-player", "v=came&stage=later&me=mo"],
   // A sport.
   ["nfl", "v=nfl"],
