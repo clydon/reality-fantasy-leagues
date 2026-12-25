@@ -1624,7 +1624,7 @@ function rulesOf(s, w) {
     if (count === 'all' && isObj(s.score.captain) && isNum(s.score.captain.times)) {
       rules.push(`One of your team is your captain: their points count ${timesWord(s.score.captain.times)}. It's your first pick unless you name another before the ${w.part}.`);
     }
-    if (s.score.by === 'moments') rules.push(w.groups.length ? `Points come from what happens: ${listOf(w.groups)}.` : `Points come from what happens in each ${w.part}.`);
+    if (s.score.by === 'moments') rules.push(w.groups.length ? `${s.score.only === undefined && s.score.hits === undefined ? 'Fantasy points' : 'Points'} come from what happens: ${listOf(w.groups)}.` : `${s.score.only === undefined && s.score.hits === undefined ? 'Fantasy points' : 'Points'} come from what happens in each ${w.part}.`);
     rules.push(...newMomentsRule(s, w));
     if (s.score.by === 'stats' && longTable(s.score, w)) rules.push(`Points come from ${statTableOf(s.score, w).length} of their stats, each worth its own.`);
     else if (s.score.by === 'stats' && statScoreWords(s.score, w)) rules.push(`Points come from their stats: ${statScoreWords(s.score, w)}.`);

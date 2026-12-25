@@ -49,7 +49,7 @@ test("How it plays: when a new moment counts, the game's choice or the show's de
   // Said where the points are.
   const rules = gameRules(lineupGame({ newMoments: "next" }));
   const at = rules.findIndex((r) => MOMENTS.test(r));
-  assert.match(rules[at - 1], /^Points come from what happens/);
+  assert.match(rules[at - 1], /^Fantasy points come from what happens/);
 });
 
 test("Start a game: the waiver feels in Manage this game's words; Lineups hidden is gone", () => {
