@@ -826,6 +826,8 @@ export type SpecFields = Partial<Record<keyof LeagueSettings | "joinMode" | "rep
 
 export const SPEC_VERSION: 1;
 export const VOCAB: Record<string, Record<string, Builder>>;
+/** Every key a game can have, by the part of it they're in (tests/game-reach.test.js holds a game's settings to them: whatever the engine takes, somebody can set). */
+export const KEYS: Record<string, readonly string[] | Record<string, readonly string[]>>;
 export const PRESETS: Record<PresetId, GameSpec>;
 export const PRESET_TYPES: Record<PresetId, LeagueTypeId>;
 export const TYPE_PRESETS: Partial<Record<LeagueTypeId, PresetId>>;

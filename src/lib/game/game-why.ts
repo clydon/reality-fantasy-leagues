@@ -110,6 +110,7 @@ export const WHY: Record<string, string | Record<string, string>> = {
     own: "Numbers of this game’s own.",
   },
   "what.by": { moments: "Your people score for what they do in each {part}.", place: "Whoever you have scores a point, and one more each time somebody goes home before them.", reverse: "The sooner whoever you have goes home, the more they score." },
+  "columns.of": "Each of these is a contest of its own. Lead more of them than whoever you’re up against.",
   "stats.preset": {
     standard: "A catch by itself is worth nothing. Yards and touchdowns are what count.",
     half: "Half a point for every catch, on top of the yards.",

@@ -647,6 +647,13 @@ const doubledOf = (s, pg) => {
   }
   return [...out.values()];
 };
+/** When a square can pay: at the end of each part of its game and at the final (those this game has said, where they're others). */
+const paysAt = (s, pg) => {
+  const n = (pg && pg.ctx && pg.ctx.periods && pg.ctx.periods.regulation) || 0;
+  const mine = (isObj(s.score) && Array.isArray(s.score.pays) ? s.score.pays : []).map((x) => x.at);
+  const all = n > 1 && n <= 5 ? [...Array.from({ length: n - 1 }, (_, i) => i + 1), 'final'] : mine;
+  return mine.every((at) => all.includes(at)) ? all : mine;
+};
 /** When a square pays, as its board says it: "Quarter 1", "Half time", "Final". */
 const payAt = (at, pg) => {
   const { word = 'part', regulation = 0 } = (pg && pg.ctx && pg.ctx.periods) || {};
@@ -1334,7 +1341,8 @@ const CHANGES = [
     fits: (s, pg) => fitsOr(isDraft(s) && S.waiversFit(s) && pg.results, 'Replacements need castaways who come free'),
     on: (s) => isObj(s.extras) && isObj(s.extras.waivers) && s.extras.waivers.replace !== 'never',
     apply: (s) => ({ ...s, extras: { ...(s.extras || {}), waivers: { ...S.NO_WAIVERS, replace: 'always' } } }),
-    off: (s) => ({ ...s, extras: { ...(s.extras || {}), waivers: s.get && s.get.own === 'exclusive' ? { ...S.NO_WAIVERS } : null } }),
+    // (Any draft whose people can come free says it has none, not only one where nobody shares.)
+    off: (s) => ({ ...s, extras: { ...(s.extras || {}), waivers: S.waiversFit(s) ? { ...S.NO_WAIVERS } : null } }),
     controls: [
       segment('replace', 'When', null, [['always', 'Whenever one goes home'], ['whenShort', 'When your team is short'], ['windows', 'In set windows']], 'always', field('extras.waivers.replace', 'always')),
       segment('own', 'From', 'extras.waivers.own', [['exclusive', "Only who's free"], ['shared', 'Anyone still in']], 'exclusive', {
@@ -1354,7 +1362,7 @@ const CHANGES = [
       ...s,
       extras: { ...(s.extras || {}), waivers: { ...S.NO_WAIVERS, from: { phase: (pg && pg.later && pg.later[0] && pg.later[0].id) || 'merged' }, windows: { ...S.NO_WAIVERS.windows, swaps: 1 }, freeAgency: false, autoFill: false } },
     }),
-    off: (s) => ({ ...s, extras: { ...(s.extras || {}), waivers: s.get && s.get.own === 'exclusive' ? { ...S.NO_WAIVERS } : null } }),
+    off: (s) => ({ ...s, extras: { ...(s.extras || {}), waivers: S.waiversFit(s) ? { ...S.NO_WAIVERS } : null } }),
   },
   {
     id: 'pool', row: 'play', kinds: ['draft', 'pick'], name: "Who's in the pool", line: 'Everyone still in, or only some', icon: 'filter',
@@ -1407,9 +1415,10 @@ const CHANGES = [
     controls: [
       segment('grid', 'How many', 'get.grid', [[10, '100'], [5, '25']], S.SQUARES.grid, field('get.grid', S.SQUARES.grid)),
       segment('take', 'You get them', 'get.take', [['pick', 'By picking'], ['deal', 'Dealt out']], S.SQUARES.take, field('get.take', S.SQUARES.take)),
-      amounts('pays', 'What each pays', (pg, s) => (isObj(s.score) && Array.isArray(s.score.pays) ? s.score.pays : []).map((x) => [String(x.at), payAt(x.at, pg)]), 1, {
-        read: (s) => s.score.pays.map((x) => x.points),
-        write: (s, v) => ({ ...s, score: { ...s.score, pays: s.score.pays.map((x, i) => ({ ...x, points: v[i] })) } }),
+      // (Worth nothing, one of them doesn't pay.)
+      amounts('pays', 'What each pays', (pg, s) => paysAt(s, pg).map((at) => [String(at), payAt(at, pg)]), 1, {
+        read: (s, pg) => paysAt(s, pg).map((at) => (s.score.pays.find((x) => x.at === at) || { points: 0 }).points),
+        write: (s, v, pg) => ({ ...s, score: { ...s.score, pays: paysAt(s, pg).map((at, i) => ({ at, points: v[i] })).filter((x) => x.points > 0) } }),
       }),
       segment('empty', 'A square nobody has', 'score.empty', [['void', 'Pays nobody'], ['next', 'Adds to the next']], S.SQUARES.empty, field('score.empty', S.SQUARES.empty), true),
       segment('unread', 'A part cut short', 'score.unread', [['final', 'Pays on the final score'], ['void', 'Pays nobody']], S.SQUARES.unread, field('score.unread', S.SQUARES.unread), true),
@@ -1642,6 +1651,20 @@ const CHANGES = [
           return table && isObj(table[a]) && (b in table[a] || v.by === 'byPosition') ? { ...s, score: { ...s.score, [v.by]: { ...table, [a]: { ...table[a], [b]: Number(v.points) } } } } : s;
         } },
     ],
+  },
+  {
+    // A game won stat by stat: which of them.
+    id: 'columns', row: 'scoring', kinds: ['draft'], sport: true, name: 'The stats it’s won by', line: 'Each is a contest of its own', icon: 'grid',
+    on: (s) => isObj(s.score) && s.score.by === 'stats' && Array.isArray(s.score.categories),
+    controls: [ticks('of', 'Which stats', (pg, s) => {
+      const known = ((pg && pg.ctx && Array.isArray(pg.ctx.categories) && pg.ctx.categories) || []).map((x) => [x.key, String(x.label || x.key)]);
+      const mine = isObj(s.score) && Array.isArray(s.score.categories) ? s.score.categories : [];
+      return [...known, ...mine.filter((k) => !known.some(([x]) => x === k)).map((k) => [k, k])];
+    }, {
+      alike: true,
+      read: (s) => s.score.categories,
+      write: (s, v) => ({ ...s, score: { ...s.score, categories: v } }),
+    })],
   },
   { id: 'streakx', row: 'scoring', kinds: ['pick'], name: 'Worth more on a streak', line: 'Each right pick in a row counts more', icon: 'streak', coming: 'later', homes: { 'multiply.on': ['streak'] }, on: () => false },
   { id: 'pickedx', row: 'scoring', kinds: ['draft'], name: 'Worth more drafted late', line: 'A late pick that scores counts more', icon: 'clock', coming: 'later', homes: { 'multiply.on': ['picked'] }, on: () => false },
@@ -1958,6 +1981,8 @@ const QUESTION_KINDS = [
   { id: 'total', name: "The game's total", answer: 'overUnder', settle: { by: 'final', take: 'total' }, asked: 'each', points: 1, sport: true },
   { id: 'bracket', name: 'The bracket', answer: 'bracket', settle: { by: 'final', take: 'bracket' }, asked: 'once', points: 1, sport: true },
 ];
+/** Asked once, and right or wrong at the finale. (One that never says how it's asked is asked once.) */
+const atFinale = (q) => (q.asked || 'once') === 'once' && q.closes === 'finale';
 /** A question's own controls (its sheet under The questions): how it's asked, until when, from whom, about each, its points. */
 const QUESTION_CONTROLS = [
   // One in their own words: what it says, and whether it's answered yes or no or with somebody. (Which of the show's moments settles it is `moment`, below.)
@@ -1973,11 +1998,12 @@ const QUESTION_CONTROLS = [
   // One is its own episode, as a question that never says is (it read as three where nothing was set).
   stepper('over', 'Over the next (episodes)', [1, S.MAX_WINDOW], 1, { read: (q) => q.over || 1, write: (q, v) => { const { over, ...x } = q; void over; return v > 1 ? { ...x, over: v } : x; } }, true),
   // One that's right for the finale can open late: only for its last few episodes (0: with the season).
-  stepper('opens', 'Opens for the last', [0, S.MAX_WINDOW], 0, { when: (q) => q.asked === 'once' && q.closes === 'finale', read: (q) => (isObj(q.opens) ? q.opens.last : 0), write: (q, v) => { const { opens, ...x } = q; void opens; return v ? { ...x, opens: { last: v } } : x; } }, true),
-  toggle('rollover', 'Nobody right, it rolls over', false, { when: (q) => q.asked !== 'once' && q.wager === undefined, read: (q) => q.rollover === true, write: (q, v) => { const { rollover, ...x } = q; void rollover; return v ? { ...x, rollover: true } : x; } }, true),
+  stepper('opens', 'Opens for the last', [0, S.MAX_WINDOW], 0, { when: (q) => atFinale(q), read: (q) => (isObj(q.opens) ? q.opens.last : 0), write: (q, v) => { const { opens, ...x } = q; void opens; return v ? { ...x, opens: { last: v } } : x; } }, true),
+  // (Only where there's a next one of it.)
+  toggle('rollover', 'Nobody right, it rolls over', false, { when: (q) => ['each', 'every', 'phase'].includes(q.asked) && q.wager === undefined && q.each !== 'game' && q.answer !== 'bracket', read: (q) => q.rollover === true, write: (q, v) => { const { rollover, ...x } = q; void rollover; return v ? { ...x, rollover: true } : x; } }, true),
   segment('share', 'Right together', 'ask.share', [['none', 'Each of you gets them'], ['split', 'You share them'], ['only', 'Only somebody alone']], 'none', { when: (q) => q.wager === undefined, read: (q) => q.share || 'none', write: (q, v) => { const { share, ...x } = q; void share; return v === 'none' ? x : { ...x, share: v }; } }, true),
-  segment('shrink', 'Worth less', 'ask.shrink.per', [['none', 'Never'], ['episode', 'For each episode that’s aired'], ['change', 'For each change you make']], 'none', { when: (q) => q.asked === 'once' && q.closes === 'finale', read: (q) => (isObj(q.shrink) ? q.shrink.per || 'episode' : 'none'), write: (q, v) => { const { shrink, ...x } = q; return v === 'none' ? x : { ...x, shrink: { points: (isObj(shrink) && shrink.points) || 1, per: v } }; } }, true),
-  stepper('less', 'Less each time', [1, 20], 1, { when: (q) => isObj(q.shrink) && q.asked === 'once' && q.closes === 'finale', read: (q) => q.shrink.points || 1, write: (q, v) => ({ ...q, shrink: { ...q.shrink, points: v } }) }, true),
+  segment('shrink', 'Worth less', 'ask.shrink.per', [['none', 'Never'], ['episode', 'For each episode that’s aired'], ['change', 'For each change you make']], 'none', { when: (q) => atFinale(q), read: (q) => (isObj(q.shrink) ? q.shrink.per || 'episode' : 'none'), write: (q, v) => { const { shrink, ...x } = q; return v === 'none' ? x : { ...x, shrink: { points: (isObj(shrink) && shrink.points) || 1, per: v } }; } }, true),
+  stepper('less', 'Less each time', [1, 20], 1, { when: (q) => isObj(q.shrink) && atFinale(q), read: (q) => q.shrink.points || 1, write: (q, v) => ({ ...q, shrink: { ...q.shrink, points: v } }) }, true),
   { id: 'odds', label: 'A right bet pays', kind: 'chips', vocab: null, options: [['even', '×2'], [2.5, '×2½'], [3, '×3'], [4, '×4'], ['pool', 'The pool']], other: { min: 1.5, max: S.MAX_TIMES, step: 0.5 }, def: 'even', more: true, when: (q) => q.wager !== undefined && q.answer !== 'ticket', read: (q) => q.odds ?? 'even', write: (q, v) => { const { odds, ...x } = q; void odds; return v === 'even' || v === 2 ? x : { ...x, odds: v }; } },
   stepper('within', 'Close enough', [0, S.MAX_WITHIN], 0, { when: (q) => q.answer === 'number' || q.answer === 'order', read: (q) => q.within || 0, write: (q, v) => ({ ...q, within: v }) }, true),
   segment('rounds', 'Later rounds are worth', 'ask.rounds', [['double', 'Double each time'], ['same', 'The same']], 'double', { when: (q) => q.answer === 'bracket', read: (q) => q.rounds || 'double', write: (q, v) => ({ ...q, rounds: v }) }, true),
@@ -1985,9 +2011,10 @@ const QUESTION_CONTROLS = [
   // are the season's (optionsFor), so a screen reads them through questionControls; writing one rewords the question (askWords)
   // unless it's in someone's own words.
   { id: 'moment', label: "What's counted", kind: 'segment', vocab: null, options: [], def: null, more: false,
-    when: (q) => counted(q) || (q.own === true && isObj(q.settle) && q.settle.by === 'moment'), optionsFor: (pg) => [...(pg && pg.votes ? [['votes', 'Votes against']] : []), ...((pg && pg.moments) || []).map((m) => [m.id, String(m.label || m.id)])],
+    when: (q) => counted(q) || namesBy(q) || (q.own === true && isObj(q.settle) && q.settle.by === 'moment'), optionsFor: (pg, q) => [...(pg && pg.votes && counted(q) ? [['votes', 'Votes against']] : []), ...((pg && pg.moments) || []).map((m) => [m.id, String(m.label || m.id)])],
     read: (q) => (isVotes(q) ? 'votes' : q.settle && q.settle.moment) || null,
-    write: (q, v) => {
+    write: (q, v, pg) => {
+      if (namesBy(q)) { const x = { ...q, settle: { ...q.settle, moment: v } }; return { ...x, ask: askNaming(x, pg) }; }
       const st = { ...q.settle };
       const whom = { ...(st.who !== undefined ? { who: st.who } : {}), ...(st.about !== undefined ? { about: st.about } : {}) };
       if (v === 'votes') return { ...q, settle: { by: 'results', take: 'votes', ...whom } };
@@ -1995,6 +2022,11 @@ const QUESTION_CONTROLS = [
       const take = isVotes(q) ? 'count' : st.take;
       return { ...q, settle: { by: 'moment', moment: v, take, ...whom } };
     } },
+  { id: 'stat', label: 'Which stat', kind: 'segment', vocab: null, options: [], def: null, more: false,
+    when: (q) => isObj(q.settle) && q.settle.by === 'stat',
+    optionsFor: (pg) => statsIn(pg),
+    read: (q) => q.settle.stat || null,
+    write: (q, v, pg) => { const x = { ...q, settle: { ...q.settle, stat: v } }; return { ...x, ask: askStat(x, pg) }; } },
   { id: 'about', label: 'About', kind: 'segment', vocab: null, options: [], def: 'all', more: false,
     when: (q) => counted(q) && q.each !== 'game',
     optionsFor: (pg, q) => [
@@ -2073,6 +2105,15 @@ function askWords(q, pg) {
   else words = `${isVotes(q) ? 'How many votes' : MOMENT_ASKS.count}: ${what}${by}?`;
   return words.slice(0, 200);
 }
+/** A question that names somebody by one of the show's moments (who does it, most, first; which tribe), or by a stat, asked again about another: only once which one it is has been changed. */
+const NAMING = ['who', 'most', 'first'];
+const namesBy = (q) => isObj(q) && isObj(q.settle) && !q.own && q.card === undefined && q.settle.by === 'moment' && NAMING.includes(q.settle.take);
+const askNaming = (q, pg) => {
+  const m = ((pg && pg.moments) || []).find((x) => x.id === q.settle.moment);
+  return `${q.answer === 'group' ? 'Which of them does it' : MOMENT_ASKS[q.settle.take]}: ${String((m && m.label) || q.settle.moment).replace(/[.?!]\s*$/, '').trim()}?`.slice(0, 200);
+};
+const statsIn = (pg) => ((pg && pg.ctx && Array.isArray(pg.ctx.stats) && pg.ctx.stats) || []).filter((x) => !x.place).map((x) => [x.key, String(x.many || x.label || x.key)]);
+const askStat = (q, pg) => `Who leads: ${(statsIn(pg).find(([k]) => k === q.settle.stat) || [null, q.settle.stat])[1]}?`.slice(0, 200);
 /** A question's controls on this page, each with its value and (for the slots) the season's options, the ones that apply to it. */
 function questionControls(q, pg) {
   return QUESTION_CONTROLS.filter((k) => !k.when || k.when(q, pg)).map((k) => ({ ...k, ...(k.optionsFor ? { options: k.optionsFor(pg, q) } : {}), value: k.read(q, pg) }));
@@ -2120,6 +2161,9 @@ function questionOf(k, pg, id) {
   if (k.closes) q.closes = k.closes;
   for (const f of ['pick', 'within', 'chips', 'pairs', 'line', 'unit']) if (k[f] !== undefined) q[f] = clone(k[f]);
   if (k.options) q.options = clone(k.options);
+  // Who leads a stat: the first of the sport's, till another's chosen.
+  if (k.id === 'stat' && statsIn(pg).length) { q.settle.stat = statsIn(pg)[0][0]; q.ask = askStat(q, pg); }
+  else if (namesBy(q) && q.settle.moment) q.ask = askNaming(q, pg);
   return q;
 }
 /** A key no question in the spec has: q<n>-<kind>, the first n free (a question taken off leaves its number to the next). */
@@ -2491,7 +2535,9 @@ function reachOf(spec, id, controlId, pg) {
     try {
       const next = fitToLimits(setControl(spec, id, controlId, v, pg), pg).spec;
       const back = controlsFor(next, id, pg).find((x) => x.id === controlId);
-      return !!back && sameValue(back.value, v) && check(next, pg).ok;
+      // (Which are ticked, whatever order they're kept in.)
+      const asSet = (x) => (k.kind === 'checklist' && Array.isArray(x) ? [...x].sort() : x);
+      return !!back && sameValue(asSet(back.value), asSet(v)) && check(next, pg).ok;
     } catch {
       return false;
     }
@@ -2512,7 +2558,9 @@ function reachOfQuestion(spec, index, controlId, pg) {
       return false;
     }
   };
-  return reachWith(k, takes, controlId === 'pick' && pg && isInt(pg.pool, 1) ? { max: Math.max(1, Math.floor(pg.pool / 2)), say: `${pg.pool} still in` } : {});
+  const eps = episodesLeft(isObj(spec) ? spec : {}, pg);
+  const sense = controlId === 'pick' && pg && isInt(pg.pool, 1) ? { max: Math.max(1, Math.floor(pg.pool / 2)), say: `${pg.pool} still in` } : ['opens', 'over'].includes(controlId) && eps ? { max: Math.max(1, eps - 1), say: `${eps} left` } : {};
+  return reachWith(k, takes, sense);
 }
 
 // ---------- reading a screen ----------
