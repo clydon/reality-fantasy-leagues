@@ -4,7 +4,7 @@ import { requireAuth, isUuid } from "@/lib/server/auth-helpers";
 import { pool, HttpError } from "@/lib/server/db";
 import { couchMembers, healCouches, requireCouch } from "@/lib/server/couches";
 import { seenThrough } from "@/lib/server/guard";
-import { followsOf, games, playersOf, seasonHeaders } from "@/lib/server/show-space";
+import { couchShown, followsOf, games, playersOf, seasonHeaders } from "@/lib/server/show-space";
 import { latestAired, latestEnded, seasonSchedules, onNow, titledFor } from "@/lib/server/schedule";
 import { seenItAsk } from "@/lib/server/keep-up";
 import { LEAGUE_SEASON_JOIN } from "@/lib/server/league-season";
@@ -101,7 +101,8 @@ export const GET = apiRoute(async (req, { params }: { params: Promise<{ seasonId
           episodes: schedule.episodes.map((e) => titledFor(e, seen)),
         }
       : null,
-    games: gamesHere,
+    // (Whose couch a game's on isn't a guest's to be told: show-space.ts couchShown.)
+    games: gamesHere.map(({ guest, ...g }) => ({ ...g, ...couchShown({ couchId: g.couchId, guest }) })),
     people,
   });
 });

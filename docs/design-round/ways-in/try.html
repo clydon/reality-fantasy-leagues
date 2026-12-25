@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+<meta charset="utf-8">
+<title>A party, a game, a couch, to tap through</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&display=swap">
+<link rel="stylesheet" href="frames.css">
+<style>
+/* One screen at a time, whole, as big as there's room for; the bar says whose it is and when. The story's Close sits at the right end of its second line. */
+html, body { height: 100%; margin: 0; background: #06080c; color: #f3f6fb; overflow: hidden; }
+#bar { box-sizing: border-box; height: 94px; padding: 6px 10px 0; font: 700 14px/1.2 Archivo, system-ui, sans-serif; }
+#ways { display: flex; gap: 6px; }
+#ways button { flex: 1; height: 40px; border: 0; border-radius: 3px; background: #131824; color: #c3cad8; font: inherit; }
+#ways button[aria-pressed="true"] { background: #2f3440; color: #f3f6fb; box-shadow: inset 0 2px 0 #f3f6fb; }
+#where { display: flex; align-items: center; gap: 4px; height: 44px; padding-right: 72px; color: #aab3c6; }
+#where b { color: #f3f6fb; }
+#back { flex: none; width: 40px; height: 44px; margin-left: -8px; border: 0; background: none; color: inherit; display: grid; place-items: center; }
+#back[disabled] { visibility: hidden; }
+#stage { height: calc(100% - 94px); overflow: hidden auto; scrollbar-width: none; }
+#phone { width: 390px; margin: 0 auto; }
+#phone [data-shot] { display: none; border-radius: 14px; margin: 1px 0; box-shadow: 0 0 0 1px #2c3448; }
+#phone [data-shot].on { display: block; }
+[data-go] { cursor: pointer; }
+:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+</style>
+</head>
+<body>
+<div id="bar">
+  <div id="ways"><button type="button" data-way="picks" aria-pressed="true">Dad and the picks</button><button type="button" data-way="party" aria-pressed="false">Throw a party</button></div>
+  <div id="where"><button type="button" id="back" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><span id="says" role="status"></span></div>
+</div>
+<div id="stage"><div id="phone"><!--SCREENS--></div></div>
+<script>
+const SAYS = {
+  "send-after": ["Riley’s phone", "Thursday"], "send-on": ["Riley’s phone", "Thursday"],
+  "link-today": ["Dad’s phone", "with the switch on, as it is today"], "link-after": ["Dad’s phone", "from a text"], "name-after": ["Dad’s phone", ""], "in-after": ["Dad’s phone", ""],
+  "home-day1": ["Dad’s phone", "Home, that evening"], "ask-riley": ["Riley’s phone", "Monday night"], "dad-seat": ["Dad’s phone", "Tuesday"], "home-next": ["Dad’s phone", "Tuesday, and that’s all of it"], "home-today": ["Dad’s phone", "on the couch now"],
+  "wa-party": ["Riley’s phone", "Sunday, before the game"], "party-lobby": ["Riley’s phone", "in the lobby"], "ask-couch": ["Nell’s phone", "tap for Mo’s"], "ask-guest": ["Mo’s phone", "tap for Nell’s"],
+};
+const START = { picks: "send-after", party: "wa-party" };
+const $ = (id) => document.getElementById(id);
+let trail = [];
+function fit() {
+  // The whole screen at once, as the pictures are; on a very short phone it's as small as can be read, and scrolls.
+  $("phone").style.zoom = Math.min(innerWidth / 390, 1.12, Math.max(0.74, ($("stage").clientHeight - 6) / 780));
+}
+function show(id, back) {
+  if (!back) trail.push(id);
+  for (const s of document.querySelectorAll("[data-shot]")) s.classList.toggle("on", s.id === id);
+  $("stage").scrollTop = $(id).querySelector(".shadow-sheet") ? 9999 : 0;
+  const [who, when] = SAYS[id.replace(/-hou$/, "")] ?? ["", ""];
+  $("says").innerHTML = `<b>${who}</b>${when ? `, ${when}` : ""}`;
+  $("back").disabled = trail.length < 2;
+}
+function start(way) {
+  for (const b of document.querySelectorAll("[data-way]")) b.setAttribute("aria-pressed", String(b.dataset.way === way));
+  trail = [];
+  show(START[way]);
+}
+// The party's first question: the same moment on the other phone.
+$("ask-couch").dataset.go = "ask-guest";
+$("ask-guest").dataset.go = "ask-couch";
+for (const d of document.querySelectorAll("[data-go]")) {
+  d.tabIndex = 0;
+  d.setAttribute("role", "button");
+  const go = () => show(d.dataset.go);
+  d.addEventListener("click", go);
+  d.addEventListener("keydown", (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), go()));
+}
+for (const b of document.querySelectorAll("[data-way]")) b.addEventListener("click", () => start(b.dataset.way));
+$("back").addEventListener("click", () => { trail.pop(); show(trail[trail.length - 1], true); });
+addEventListener("resize", fit);
+fit();
+start("picks");
+</script>
+</body>
+</html>

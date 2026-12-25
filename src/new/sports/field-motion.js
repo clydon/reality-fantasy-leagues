@@ -480,10 +480,10 @@ export function compile(p, game) {
   if (kind === "break") {
     const m = /Timeout #(\d) by ([A-Z]{2,4})/.exec(text);
     const team = m ? teamOfCode(game, m[2]) : null;
-    c.e("dim", { t: 120, text: m ? "Timeout" : p.type });
+    c.e("dim", { t: 120, text: m ? "Timeout" : (p.say ?? p.type) });
     land(200, null);
     ctx.after = ctx.before;
-    R(m ? "Timeout" : p.type, m ? `${3 - +m[1]} left` : "", team?.id ?? null);
+    R(m ? "Timeout" : (p.say ?? p.type), m ? `${3 - +m[1]} left` : "", team?.id ?? null);
   }
 
   for (const l of c.legs) if (l.trail?.kind === "solid") { const a = l.path(0), b = l.path(1); l.path = line(a, { yl: b.yl, f: a.f }); }
@@ -750,7 +750,9 @@ export function createFieldPlayer(root, opts = {}) {
         const q = e.at ?? { yl: ctx.landYl ?? S.ball.yl, f: S.ball.f };
         const bx0 = X(q.yl), dx = bx0 - X(ctx.los);
         let dir = dx ? Math.sign(dx) : bx0 < W / 2 ? 1 : -1;
-        if (bx0 + dir * 60 < 0 || bx0 + dir * 60 > W) dir = -dir;
+        // As long as its words are ("19-yd return" is 108 px from the ball), or the end of the field cuts them.
+        const room = Math.max(60, 27 + 6.8 * e.text.length);
+        if (bx0 + dir * room < 0 || bx0 + dir * room > W) dir = -dir;
         ovItems.push({ cls: "fp-yds", text: e.text, x: bx0 + dir * 15, anchor: dir > 0 ? "left" : "right", y: Math.min(Yf(q.f) - 11, 44), o: clamp(dt / 140, 0, 1), slide: (1 - clamp(dt / 180, 0, 1)) * -dir * 6 });
       }
       if (e.type === "plate" && dt >= 0 && dt < e.hold + 300) {
@@ -855,7 +857,9 @@ export function createFieldPlayer(root, opts = {}) {
         }
         if (o.poss) {
           const arrow = `<svg width="11" height="12" viewBox="0 0 9 10" aria-hidden="true"><path d="${o.left ? "M9 0L0 5l9 5z" : "M0 0l9 5-9 5z"}" fill="currentColor"/></svg>`;
-          return `<div class="fp-o" style="transform:translate(${clamp(o.x, 4, W - 4)}px,3px) translate(${o.left ? "-1px" : "calc(-100% + 1px)"},0) scale(${1 + o.pop * 0.35});transform-origin:${o.left ? "left" : "right"} top"><span class="fp-poss ${o.pop > 0 ? "popping" : ""}" data-fp-poss="${esc(o.side.abbr)}" style="background:${look[o.side.id].fill};color:${look[o.side.id].ink}">${o.left ? arrow : ""}${esc(o.side.abbr)}${o.left ? "" : arrow}</span></div>`;
+          // Behind the ball, but at a side's own goal line, where the end of the field (and Replay, in its corner) has that place.
+          const after = o.left ? o.x + 52 <= W - 34 : o.x < 52;
+          return `<div class="fp-o" style="transform:translate(${clamp(o.x, 4, W - 4)}px,3px) translate(${after ? "-1px" : "calc(-100% + 1px)"},0) scale(${1 + o.pop * 0.35});transform-origin:${after ? "left" : "right"} top"><span class="fp-poss ${o.pop > 0 ? "popping" : ""}" data-fp-poss="${esc(o.side.abbr)}" style="background:${look[o.side.id].fill};color:${look[o.side.id].ink}">${o.left ? arrow : ""}${esc(o.side.abbr)}${o.left ? "" : arrow}</span></div>`;
         }
         if (o.walkTag) return `<div class="fp-o" style="transform:translate(${clamp(o.x, 30, W - 30)}px,${o.y}px) translate(-50%,-50%);opacity:${o.o}"><span class="fp-wyds" data-fp-walk>${esc(o.text)}</span></div>`;
         if (o.anchor) return `<div class="fp-o" style="transform:translate(${o.x + (o.slide ?? 0)}px,${o.y}px) translate(${o.anchor === "left" ? "0" : "-100%"},0);opacity:${o.o}"><span class="${o.cls}">${esc(o.text)}</span></div>`;

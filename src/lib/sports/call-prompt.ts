@@ -82,8 +82,9 @@ export interface CallPrompt {
 }
 
 /** Between two of the app's calls: game clock (seconds), and real time. About 12 a game (the user, 2026-12-21: "I think 12 per game is
- *  good"): scripts/dev-test/call-prompts-replay.js counts them on real games. */
-export const PROMPT_GAP_S = 135;
+ *  good"): 12.4 over 2025's 272 games, 11 to 14 in eight of ten, by scripts/dev-test/calls-how-many.js. At 135 s, and with nothing to fall
+ *  back on (ORDER), it was 11.3, and 5 in the whole first half of Texans at Eagles (2026-12-24). */
+export const PROMPT_GAP_S = 120;
 export const PROMPT_GAP_MS = 5 * 60_000;
 /** Real time after a call a person made. */
 export const AFTER_CALL_MS = 10 * 60_000;
@@ -99,14 +100,15 @@ type Break = "score" | "turnover" | "timeout" | "two-minute" | "quarter" | "half
 /** How long after its break one is still worth bringing up. It's gone at the next play whatever this says (promptNow); this is for a
  *  break whose next play is slow to reach the phone. */
 const LIFE_MS: Record<Break, number> = { score: 75_000, turnover: 60_000, timeout: 80_000, "two-minute": 90_000, quarter: 110_000, half: 9 * 60_000 };
-/** What leads at each break; whichever hasn't been asked for longest goes first, this order settling a tie. */
+/** What leads at each break; whichever hasn't been asked for longest goes first, this order settling a tie. The last of each are for when nothing
+ *  before them is near even: who wins the 2nd half wasn't, one half-time in three, and the longest break of the game had no question at all. */
 const ORDER: Record<Break, PromptKind[]> = {
   score: ["drive", "player", "again", "pair", "points", "next"],
-  turnover: ["again", "drive", "player", "pair"],
-  timeout: ["player", "pair", "again", "points"],
+  turnover: ["again", "drive", "player", "pair", "points"],
+  timeout: ["player", "pair", "again", "points", "drive"],
   "two-minute": ["touchdown", "again"],
   quarter: ["player", "pair", "points"],
-  half: ["half"],
+  half: ["half", "player", "pair", "points"],
 };
 
 const clockS = (c: string | null) => {

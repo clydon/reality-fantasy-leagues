@@ -132,12 +132,18 @@ export function whereLabel(s: { aired: number | null; status: string; premiere: 
 /** The stepper's top: what's aired (a finished season of unknown length goes to 99). */
 export const whereCap = (aired: number | null) => (aired == null ? 99 : aired);
 
-/** A username as Better Auth's username plugin takes it (3 to 30 letters, digits, underscores and dots), from anything. */
-export function usernameFrom(text: string): string {
-  const clean = text
-    .toLowerCase()
-    .replace(/@.*$/, "")
-    .replace(/[^a-z0-9_.]+/g, "")
-    .slice(0, 30);
-  return clean.length >= 3 ? clean : "";
+/** Whether there's anything in a name to call somebody by: a letter of any alphabet, a number or an emoji. One's enough (Mo, J, 李): what they sign in with
+ *  is made up for them (usernamesFor). */
+export const isName = (name: string): boolean => /[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(name);
+export const NO_NAME = "Your name needs at least one letter.";
+
+/** The usernames to try for somebody by the name they gave and the animal they are, the best first; the sign-in takes 3 to 30 plain letters, digits,
+ *  underscores and dots. Sam is sam, then sam_owl and sam_owl2 where somebody has it. One too short is made up to three (mo1, j11), and one with nothing in it
+ *  the sign-in takes (李, an emoji) is the animal's (owl, owl2). The last is anybody's guess, so nobody runs out. */
+export function usernamesFor(name: string, animal: string, any: () => number = Math.random): string[] {
+  const own = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9_.]+/g, "").replace(/^[_.]+$/, "");
+  const beast = animal.replace(/[^a-z]/g, "") || "owl";
+  const fit = (a: string, b: string) => a.slice(0, 30 - b.length) + b;
+  const beside = (n: string) => (own ? fit(own, `_${beast}${n}`) : fit(beast, n));
+  return [...new Set([(own || beast).slice(0, 30).padEnd(3, "1"), beside(""), beside("2"), beside("3"), beside("4"), beside(String(100 + Math.floor(any() * 900)))])];
 }

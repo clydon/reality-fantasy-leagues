@@ -6,12 +6,12 @@ import type { SessionUser } from "./auth-helpers";
 import { pool, HttpError, syncStages } from "./db";
 import { asItStands } from "./answer-points";
 import { leagueSeason, notifyMemberJoined } from "./push-events";
-import { joinedLeague } from "./couches";
 import { followLeagueProgress } from "./follows";
 import { EVERYTHING, seenThrough } from "./guard";
 import { shareCheck } from "./shared-seats";
 import { pickedKindOfGame } from "@/lib/sports/fan-call";
 import { askIdOf } from "@/lib/sports/game-asks";
+import { settleFaces } from "./settle-faces";
 
 export interface JoinLeagueResult {
   league: { id: string; name: string };
@@ -81,7 +81,6 @@ export async function joinLeague(
       await client.query("COMMIT");
       // Step A12 part 1: a game in stages, the same seat in every stage.
       await syncStages(league.id, state);
-      await joinedLeague(league.id, user.id);
       await followLeagueProgress(user.id, league.id);
       notifyMemberJoined(league.id, user.id, personName(user), false);
       return { league: { id: league.id, name: league.name }, reclaimed: false, shared: true };
@@ -127,10 +126,10 @@ export async function joinLeague(
     await client.query("COMMIT");
     // Step A12 part 1: a game in stages, the seat in every stage too.
     await syncStages(league.id, state);
-    // On the league's couch, and following its season (couches.ts, follows.ts): after the commit, so neither
-    // can cost the join.
-    await joinedLeague(league.id, user.id);
+    // Following its season (follows.ts): after the commit, so it can't cost the join. Never onto its couch: a game's its people's, whoever's
+    // couch it's on (couches.ts).
     await followLeagueProgress(user.id, league.id);
+    await settleFaces(user.id);
     // After the commit, per notifyAfter's rule. Named as the league shows them (their player).
     const joinedAs = state.players.find((p) => p.id === playerId)?.name || personName(user);
     // A late joiner (StateLogic.GhostLogic) is out of the league's sight: nobody hears they joined. Their

@@ -181,6 +181,9 @@ export interface Game {
   groupId: string | null;
   /** The viewer's role in it, or null when they don't play it. */
   yourRole: LeagueRole | null;
+  /** The viewer plays it and isn't on its couch (docs/PLAN-ways-in.md): they have the game, and nothing says whose it is. `couchId` is still its
+   *  couch's, for what works out a game by it; what goes to a phone says none (couchShown). */
+  guest: boolean;
   /** A game on no couch (step 9 part 3, db/migrations/0120): a season's public pool, or someone's practice couch. */
   solo: "public" | "practice" | null;
   /** Archived (step 10 part 2b, settings.archivedAt): on the couch and in Who's won as it stood; nothing scores it. */
@@ -212,8 +215,8 @@ export interface Game {
 
 /**
  * Games, filtered by any of: the viewer plays them (`mine`), on these couches, on this season, this one (`leagueId`). In each group's
- * order (league-groups.ts), then by name. `withSolo`: with `couchIds`, the viewer's own solo games too (a public pool,
- * a practice couch: on no couch, but theirs wherever they look at the season), after the couch's.
+ * order (league-groups.ts), then by name. `withSolo`: with `couchIds`, the viewer's own games that are on none of their couches too, after
+ * the couch's: a solo one (a public pool, a practice couch), and one they're a guest in. Theirs wherever they look at the season from.
  */
 export function games(viewerId: string, filter: { mine?: boolean; couchIds?: string[]; seasonId?: string; withSolo?: boolean; leagueId?: string }): Promise<Game[]> {
   // Once a request (request-once.ts); each caller gets its own array (the games in it are shared: read only).
@@ -227,12 +230,13 @@ async function readGames(viewerId: string, filter: { mine?: boolean; couchIds?: 
   if (filter.mine) where.push("me.user_id IS NOT NULL");
   if (filter.couchIds) {
     const onCouch = `l.couch_id = ANY($${params.push(filter.couchIds)}::uuid[])`;
-    where.push(filter.withSolo ? `(${onCouch} OR (l.solo IS NOT NULL AND me.user_id IS NOT NULL))` : onCouch);
+    where.push(filter.withSolo ? `(${onCouch} OR (me.user_id IS NOT NULL AND (l.solo IS NOT NULL OR (l.couch_id IS NOT NULL AND on_it.user_id IS NULL))))` : onCouch);
   }
   if (filter.seasonId) where.push(`ss.id = $${params.push(filter.seasonId)}`);
   if (filter.leagueId) where.push(`l.id = $${params.push(filter.leagueId)}`);
   const { rows } = await pool.query(
     `SELECT l.id, l.name, l.created_by, l.created_at, l.couch_id, l.group_id, l.solo, l.settings->>'leagueTypeId' AS type_id, ss.id AS season_id, me.role AS your_role,
+            (me.user_id IS NOT NULL AND l.couch_id IS NOT NULL AND on_it.user_id IS NULL) AS guest,
             COALESCE(l.settings->>'archivedAt', '') <> '' AS archived,
             l.settings->'startEpisode' AS start_episode, l.settings->'endEpisode' AS end_episode,
             l.settings->>'startPhase' AS start_phase, l.stage_of,
@@ -248,8 +252,9 @@ async function readGames(viewerId: string, filter: { mine?: boolean; couchIds?: 
        LEFT JOIN shows s ON s.slug = l.settings->>'showId'
        LEFT JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
        LEFT JOIN league_memberships me ON me.league_id = l.id AND me.user_id = $1
+       LEFT JOIN couch_members on_it ON on_it.couch_id = l.couch_id AND on_it.user_id = $1
       WHERE ${where.join(" AND ")}
-      ORDER BY l.solo NULLS FIRST, l.group_id NULLS LAST, l.group_position NULLS LAST, l.name, l.id`,
+      ORDER BY guest, l.solo NULLS FIRST, l.group_id NULLS LAST, l.group_position NULLS LAST, l.name, l.id`,
     params
   );
   // A phase start with no episode yet waits for its phase (state-logic.js startEpisode); else no start is Episode 1.
@@ -269,6 +274,7 @@ async function readGames(viewerId: string, filter: { mine?: boolean; couchIds?: 
     seasonId: r.season_id,
     groupId: r.group_id,
     yourRole: asPlayer && r.your_role ? "member" : r.your_role,
+    guest: !!r.guest,
     solo: r.solo ?? null,
     archived: !!r.archived,
     madeBy: (r.created_by as string | null) ?? null,
@@ -282,6 +288,9 @@ async function readGames(viewerId: string, filter: { mine?: boolean; couchIds?: 
     on: r.show_kind === "sport" && r.season_id ? sportOn(sportHeads.get(r.season_id as string), r) : null,
   }));
 }
+
+/** Whose couch a game's on, as a phone is told it: none, for a guest in it. */
+export const couchShown = (g: Pick<Game, "couchId" | "guest">): { couchId: string | null; guest?: true } => (g.guest ? { couchId: null, guest: true } : { couchId: g.couchId });
 
 /** A sport's game's `on`: its span over its season's game names. */
 function sportOn(h: SeasonHeader | undefined, r: { start_episode: unknown; end_episode: unknown; start_phase: string | null }): SportsOn | null {

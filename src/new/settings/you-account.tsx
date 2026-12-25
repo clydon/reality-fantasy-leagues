@@ -68,7 +68,7 @@ export function AccountPage({ page, p, onEdit }: { page: Page; p: Profile | unde
                   <Ask
                     data="sign-out-others"
                     title={`Sign out of ${others === 1 ? "the other one" : `the other ${others}`}?`}
-                    line="They'll need your name and password again."
+                    line="They'll need your username and password again."
                     keep="Keep them"
                     go="Sign them out"
                     danger

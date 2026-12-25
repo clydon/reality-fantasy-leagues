@@ -45,6 +45,7 @@ import type { HubNumber } from "@/lib/hub/number";
 import type { ShowCut } from "@/lib/server/show-cuts";
 import type { ResultsDue } from "@/lib/game/results-due";
 import type { CouchInvite, CouchSeason, JoinGame, JoinOptions, LeaveCouch } from "@/lib/server/couch-joins";
+import type { JustGames } from "@/lib/server/just-this-game";
 import type { SportsOn } from "@/lib/sports/game-title";
 import type { CatchUpMany, CatchUpReveal } from "@/lib/server/season-episodes";
 import type { FirstMove } from "@/lib/server/first-move";
@@ -175,6 +176,8 @@ export interface GameRef {
   /** A sport's game: what it's on ("Cowboys at Eagles", "Week 12"; BACKLOG 305). */
   on?: SportsOn | null;
   couchId: string | null;
+  /** You play it, and you're on no couch of its (docs/PLAN-ways-in.md): it's yours wherever you look at its season from, and nothing says whose it is. */
+  guest?: true;
   seasonId: string | null;
   groupId: string | null;
   yourRole: LeagueRole | null;
@@ -357,6 +360,8 @@ export interface Home {
   user: { id: string; name: string; colour: string | null; picture: number | null; face?: string | null; tourSeen?: boolean; shareWhere?: boolean; hubCouch?: string | null; hub?: string | null; champClosed?: string[]; hidden?: number; /** Who asked what they watch, not answered yet (hub/watch-ask.tsx). */ watchAsk?: string };
   /** The couches where asking "What do you watch?" would reach somebody. */
   askable?: string[];
+  /** Who you play with and share no couch with (server/own-face.ts gameMates): their name and the face they chose, never a photo. */
+  mates?: { userId: string; name: string; colour: string | null; face: string | null }[];
   couches: Couch[];
   shows: HomeShow[];
   /** The couches' shows you don't follow (step 10: The couch is watching); who watches each is in the couches' members. */
@@ -1684,8 +1689,9 @@ export const gameAdmin = {
   /** The game's pace, live or strict (docs/PLAN-own-pace-games.md, "Pace is the game's setting"): backstage-games.ts paceWrite. */
   pace: (seasonId: string, couchId: string, leagueId: string, mode: "live" | "strict") =>
     sendJson<{ mode: "live" | "strict"; batch: string }>(seasonUrl(seasonId, "/backstage/settings", { couch: couchId }), "PATCH", { leagueId, pace: mode }),
-  leave: (seasonId: string, couchId: string, preview = false, league?: string) =>
-    sendJson<OutPreview & { batch: string | null }>(seasonUrl(seasonId, "/leave", { couch: couchId, ...(league ? { league } : {}) }), "POST", { preview }),
+  /** `couchId`: null, out of a game you're a guest in (`league`, which one). */
+  leave: (seasonId: string, couchId: string | null, preview = false, league?: string) =>
+    sendJson<OutPreview & { batch: string | null }>(seasonUrl(seasonId, "/leave", { ...(couchId ? { couch: couchId } : {}), ...(league ? { league } : {}) }), "POST", { preview }),
   /** A game's computer players (computer-players.ts): add one, set one's level, take one or all of them out. */
   bots: (seasonId: string, couchId: string, leagueId: string, body: { action: "add"; level: BotLevel } | { action: "level"; playerId: string; level: BotLevel } | { action: "remove"; playerId?: string; all?: true }) =>
     sendJson<{ names: string[]; batch: string }>(seasonUrl(seasonId, "/backstage/computer", { couch: couchId }), "POST", { leagueId, ...body }),
@@ -1895,6 +1901,24 @@ export function useCouchGames(couchId: string | null, enabled = true, o: { calls
   });
 }
 
+/** What leaving somebody with just their games would leave them, for whoever started the couch: read as their sheet opens. */
+export function useJustGames(couchId: string | null, userId: string | null) {
+  return useQuery({
+    queryKey: couchKey(couchId, "just-games", userId),
+    queryFn: () => get<JustGames>(`/api/couches/${couchId}/people/${encodeURIComponent(userId ?? "")}`),
+    enabled: !!couchId && !!userId,
+  });
+}
+/** After it's done, or undone: everything the couch is read by again, and not this of somebody who mayn't be on it. */
+export function useAfterJustGames(couchId: string, userId: string) {
+  const qc = useQueryClient();
+  const after = useAfterCouch();
+  return useCallback(() => {
+    qc.removeQueries({ queryKey: couchKey(couchId, "just-games", userId) });
+    return after();
+  }, [qc, after, couchId, userId]);
+}
+
 /** Before joining an underway game: where you can start, and (once a start's chosen) the castaways for your team. */
 export function useJoinOptions(couchId: string | null, leagueId: string | null, start: number | null) {
   return useQuery({
@@ -1909,6 +1933,9 @@ export const couches = {
   start: (name: string) => post<{ id: string; name: string; code: string }>("/api/couches", { name }),
   join: (code: string) => post<{ couchId: string; name: string; already: boolean }>("/api/couches/join", { code }),
   leave: (couchId: string, preview = false) => post<LeaveCouch>(`/api/couches/${couchId}/leave`, { preview }),
+  /** Whoever started it leaves somebody with just the games they play on it (couch/just-this-game.tsx), and its Undo. */
+  justGames: (couchId: string, userId: string) => post<{ id: string; name: string }>(`/api/couches/${couchId}/people/${encodeURIComponent(userId)}`, { action: "justGames" }),
+  backOn: (couchId: string, userId: string, id: string) => post<{ ok: true }>(`/api/couches/${couchId}/people/${encodeURIComponent(userId)}`, { action: "undo", id }),
   joinGame: (couchId: string, leagueId: string, body: { start?: number | null; team?: string[] }) =>
     post<{ leagueId: string; seasonId: string | null; start: number | null; catchingUp: boolean }>(`/api/couches/${couchId}/games/${leagueId}`, { action: "join", ...body }),
   ask: (couchId: string, leagueId: string) => post<{ asked: true }>(`/api/couches/${couchId}/games/${leagueId}`, { action: "ask" }),
@@ -1994,7 +2021,7 @@ export function useLeagueArtActions(couchId: string | null) {
   }, [qc, couchId]);
 }
 
-/** A face as the home read has it: you, or someone on one of your couches. Only watches the home that's been read. Before it's in,
+/** A face as the home read has it: you, someone on one of your couches, or someone in a game with you. Only watches the home that's been read. Before it's in,
  *  yours as the signed-in layout read it (release 1.3: never the face your id makes while your own choice is on its way). */
 export function usePerson(userId: string): PersonFace | null {
   const me = useMeMaybe();
@@ -2010,7 +2037,7 @@ export function useFacesRead(): boolean {
   return data === true;
 }
 
-/** Everyone's face the home read has (you, and everyone on your couches), by user id, without reading it: one colour each on the
+/** Everyone's face the home read has (you, everyone on your couches, and whoever's in a game with you), by user id, without reading it: one colour each on the
  *  league page (show/people-look.tsx). Before it's in, yours alone, as the signed-in layout read it. */
 export function useFaces(): Map<string, HomeFace> {
   const me = useMeMaybe();
@@ -2022,7 +2049,7 @@ export function useFaces(): Map<string, HomeFace> {
 /** `face`: as drawn (an animal or "initial", resolved across your couches: facesOf). */
 type HomeFace = { colour: string | null; picture: number | null; face: string | null };
 const NO_FACES = new Map<string, HomeFace>();
-// Each one's face as drawn (release 1.3: one animal each across everyone on your couches, lib/faces.ts resolveFaces; the server's
+// Each one's face as drawn (release 1.3: one animal each across everyone near you, lib/faces.ts resolveFaces; the server's
 // own-face and profile reads resolve the same people the same way), kept per home read.
 const DRAWN = new WeakMap<Home, Map<string, HomeFace>>();
 function facesOf(h: Home): Map<string, HomeFace> {
@@ -2031,6 +2058,7 @@ function facesOf(h: Home): Map<string, HomeFace> {
   const m = new Map<string, HomeFace>();
   m.set(h.user.id, { colour: h.user.colour ?? null, picture: h.user.picture ?? null, face: h.user.face ?? null });
   for (const c of h.couches) for (const x of c.members) if (!m.has(x.userId)) m.set(x.userId, { colour: x.colour ?? null, picture: x.picture ?? null, face: x.face ?? null });
+  for (const x of h.mates ?? []) if (!m.has(x.userId)) m.set(x.userId, { colour: x.colour, picture: null, face: x.face });
   const drawn = resolveFaces([...m].map(([id, f]) => ({ id, face: f.face })));
   for (const [id, f] of m) f.face = drawn.get(id) ?? f.face;
   DRAWN.set(h, m);
@@ -2044,7 +2072,8 @@ function faceIn(h: Home, userId: string): PersonFace | null {
     const m = c.members.find((x) => x.userId === userId);
     if (m) return { userId, name: m.name, colour: m.colour ?? null, picture: m.picture ?? null, face };
   }
-  return null;
+  const mate = h.mates?.find((x) => x.userId === userId);
+  return mate ? { userId, name: mate.name, colour: mate.colour, picture: null, face } : null;
 }
 
 /** After choosing which Home you see: the home's copy, so Home is that one the next time it's drawn. `saved`: what the new one opens on is asked for
@@ -2065,6 +2094,8 @@ export const profileApi = {
    *  as it now is. */
   save: (body: {
     name?: string;
+    /** With a name: what you'd sign in as (way-in.ts usernamesFor); somebody else's already is a 409. */
+    username?: string;
     colour?: string | null;
     face?: string | null;
     hideScores?: boolean;

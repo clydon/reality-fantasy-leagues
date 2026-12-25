@@ -21,7 +21,7 @@ import { LookProvider, usePeopleLook } from "../show/people-look";
 import { ShowBands } from "../hub/bands";
 import { ScoresStrip } from "../hub/scores-strip";
 import { NotesBell } from "../hub/notes";
-import { useMe } from "../session";
+import { loadingHome, useMe } from "../session";
 import { usePracticeReveal, withPracticeReveal } from "../tour/practice-shows";
 import { Tour } from "../tour/tour";
 import { TopBar } from "../ui/bars";
@@ -207,12 +207,13 @@ function GrowHub({ home, couch, hub, newCouch }: { home: Home; couch: Couch | nu
 }
 
 function HomeSkeleton() {
+  const me = useMe();
   return (
     <div aria-busy className="px-4 pt-2">
       {/* Said, not only drawn: a slow first read (a cold start) reads as loading, never as an empty hub. */}
       <p role="status" data-home-loading className="flex h-11 items-center gap-2.5 text-body-small font-semibold text-muted-foreground">
         <span className="size-4 flex-none animate-spin rounded-full border-2 border-border border-t-foreground motion-reduce:animate-none" aria-hidden />
-        Loading your couch…
+        {loadingHome(me)}
       </p>
       <div className="animate-pulse">
       <div className="mt-1 h-[290px] rounded-[4px] bg-card" />

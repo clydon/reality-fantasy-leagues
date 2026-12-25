@@ -310,7 +310,7 @@ export async function couchFill(user: SessionUser, couchId: string, anyone: unkn
  * Deletes a couch in one transaction: its games (each the new design's soft delete, its line in Recent changes and the
  * desk's), its people off it (kept in the couch's line for Restore), then the couch. -> who to tell, and the line.
  */
-async function remove(user: SessionUser, id: string): Promise<{ name: string; games: number; told: string[]; changeId: string }> {
+async function remove(user: SessionUser, id: string): Promise<{ name: string; games: number; told: string[]; guests: { userId: string; games: string[] }[]; changeId: string }> {
   await purgeDeleted();
   const who = nameOf(user);
   return tx(async (client) => {
@@ -324,6 +324,8 @@ async function remove(user: SessionUser, id: string): Promise<{ name: string; ga
     // Who's on it, as they are, before its games go (a game's delete moves its people onto the couch in their own right).
     const { rows: members } = await client.query("SELECT row_to_json(m) AS row, m.user_id FROM couch_members m WHERE m.couch_id = $1", [id]);
     const told = new Set(members.map((m) => m.user_id as string));
+    // Whoever's a guest in a game of its (docs/PLAN-ways-in.md) hears of that game, and nothing of the couch.
+    const guests = new Map<string, string[]>();
     const { rows: leagues } = await client.query("SELECT id, name FROM leagues WHERE couch_id = $1 AND deleted_at IS NULL ORDER BY created_at, id", [id]);
     const games: { id: string; batch: string }[] = [];
     for (const l of leagues) {
@@ -337,7 +339,7 @@ async function remove(user: SessionUser, id: string): Promise<{ name: string; ga
       });
       await logDesk(client, { entity: "game", entityId: l.id, action: "delete", text: `Deleted with ${name}: restorable for ${RESTORE_DAYS} days`, after: { batch: out.batch, couch: id }, userId: user.id });
       games.push({ id: l.id, batch: out.batch });
-      for (const u of out.userIds) told.add(u);
+      for (const u of out.userIds) if (!told.has(u)) guests.set(u, [...(guests.get(u) ?? []), l.name]);
     }
     await client.query("DELETE FROM couch_members WHERE couch_id = $1", [id]);
     await client.query("UPDATE couches SET deleted_at = now(), deleted_by = $2 WHERE id = $1", [id, user.id]);
@@ -349,7 +351,7 @@ async function remove(user: SessionUser, id: string): Promise<{ name: string; ga
       after: { members: members.map((m) => m.row), games },
       userId: user.id,
     });
-    return { name, games: games.length, told: [...told], changeId };
+    return { name, games: games.length, told: [...told], guests: [...guests].map(([userId, theirs]) => ({ userId, games: theirs })), changeId };
   });
 }
 
@@ -368,7 +370,7 @@ async function deleteIt(user: SessionUser, c: { id: string; deleted: boolean; of
   if (c.deleted) throw new HttpError(409, "It's deleted already");
   if (c.off) throw new HttpError(409, c.off);
   const out = await remove(user, c.id);
-  notifyCouchDeleted({ userIds: out.told.filter((x) => x !== user.id), couchId: c.id, name: out.name, games: out.games, key: out.changeId });
+  notifyCouchDeleted({ userIds: out.told.filter((x) => x !== user.id), couchId: c.id, name: out.name, games: out.games, key: out.changeId, guests: out.guests.filter((g) => g.userId !== user.id) });
   return { text: `Deleted ${out.name}${out.games ? ` and its ${plural(out.games, "game")}` : ""} · restore from here for ${RESTORE_DAYS} days` };
 }
 

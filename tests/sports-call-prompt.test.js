@@ -38,10 +38,11 @@ const all = games.map((g) => P.promptsOf(g));
 const each = (f) => games.forEach((g, i) => all[i].forEach((x, n) => f(x, g, all[i], n)));
 const from = (g, x) => g.plays.find((p) => p.id === x.id);
 
-test("only at a break, 2¼ minutes of game clock and 5 real ones apart, about a dozen a game", () => {
+test("only at a break, 2 minutes of game clock and 5 real ones apart, about a dozen a game, and always one at half-time", () => {
   games.forEach((g, k) => {
     const out = all[k];
-    assert.ok(out.length >= 8 && out.length <= 16, `${out.length}`);
+    assert.ok(out.length >= 8 && out.length <= 18, `${out.length}`);
+    assert.ok(out.some((x) => from(g, x).kind === "end-of-half"), "one at half-time, whatever the odds of the 2nd half");
     for (let i = 1; i < out.length; i++) {
       if (out[i].kind !== "half") assert.ok(clock(from(g, out[i])) - clock(from(g, out[i - 1])) >= P.PROMPT_GAP_S);
       assert.ok(out[i].at - out[i - 1].at >= P.PROMPT_GAP_MS, "never two within 5 real minutes, the half's too");

@@ -18,7 +18,7 @@ export interface PicksIn {
   of: number;
   /** One winner tapped somewhere, or only a day's that everybody knows: not a week taken up (big-days.ts), so Home says nothing of it. */
   few?: true;
-  /** Who else on its couch has any, the first to pick first. */
+  /** Who else in it has any, the first to pick first. */
   who: string[];
   /** When the last of its games starts. */
   last: string;
@@ -31,7 +31,7 @@ const OVER_MS = 4 * 3_600_000;
 
 /** Those with a game still to come, or on, the one that's over first first. `games`: the week's picks to say it of; `follows`: the leagues that are yours,
  *  for one you aren't in (null: not known, so none of those). */
-export async function picksIn(userId: string, games: { leagueId: string; seasonId: string | null; couchId: string | null; span: { from: number } | null; on: { what: string } | null }[], mine: Set<string>, follows: Set<string> | null, { now = Date.now(), db = pool }: { now?: number; db?: Pick<typeof pool, "query"> } = {}): Promise<PicksIn[]> {
+export async function picksIn(userId: string, games: { leagueId: string; seasonId: string | null; couchId: string | null; guest?: boolean; span: { from: number } | null; on: { what: string } | null }[], mine: Set<string>, follows: Set<string> | null, { now = Date.now(), db = pool }: { now?: number; db?: Pick<typeof pool, "query"> } = {}): Promise<PicksIn[]> {
   const on = new Map(games.filter((g) => g.seasonId && g.span && g.on && (mine.has(g.leagueId) || follows?.size)).map((g) => [g.leagueId, g]));
   if (!on.size) return [];
   const { rows } = await db.query(
@@ -41,7 +41,7 @@ export async function picksIn(userId: string, games: { leagueId: string; seasonI
               WHERE e.season_id = g.season AND e.episode = g.episode AND COALESCE(f.called, '') NOT IN ('postponed', 'canceled')) AS games,
             (SELECT json_agg(json_build_array(m.user_id, a.answer) ORDER BY a.created_at)
                FROM leagues l JOIN game_answers a ON a.league_id = l.id AND a.episode = g.episode AND jsonb_typeof(a.answer) = 'object'
-               JOIN league_memberships m ON m.league_id = l.id AND m.player_id = a.player_id JOIN couch_members c ON c.couch_id = l.couch_id AND c.user_id = m.user_id
+               JOIN league_memberships m ON m.league_id = l.id AND m.player_id = a.player_id
               WHERE l.id = g.league AND (m.user_id = $4 OR NOT EXISTS (SELECT 1 FROM show_follows w WHERE w.user_id = m.user_id AND w.season_id = g.season AND w.private))) AS picks,
             EXISTS (SELECT 1 FROM leagues l CROSS JOIN LATERAL jsonb_array_elements(l.state->'players') p JOIN league_memberships m ON m.league_id = l.id AND m.player_id = p->>'id'
               WHERE l.id = g.league AND m.user_id = $4 AND p ? 'came') AS came
@@ -59,7 +59,7 @@ export async function picksIn(userId: string, games: { leagueId: string; seasonI
       const picked = its.filter((x) => has(own[x.id]));
       const few = !r.came && fewPicked(r.league as string, its.length, picked.map((x) => new Date(x.at!).toISOString()));
       return [{
-        leagueId: g.leagueId, seasonId: g.seasonId!, couchId: g.couchId, league: r.league as string, label: g.on!.what, mine: mine.has(g.leagueId),
+        leagueId: g.leagueId, seasonId: g.seasonId!, couchId: g.guest ? null : g.couchId, league: r.league as string, label: g.on!.what, mine: mine.has(g.leagueId),
         in: picked.length, of: its.length, ...(few ? { few: true as const } : {}), who: [...new Set(said.filter(([id, a]) => id !== userId && Object.values(a).some(has)).map(([id]) => id))], last,
       }];
     })

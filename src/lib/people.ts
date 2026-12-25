@@ -44,6 +44,9 @@ export function colourOf(id: string, chosen?: string | null): string {
   return FROM_ID[h % FROM_ID.length];
 }
 
+/** A name's first letter, for a face with nothing drawn on it; an emoji whole (its first half alone is a broken character). */
+export const initialOf = (name: string): string => ([...name.trim()][0] ?? "").toUpperCase();
+
 /** Where a picture is read from: its version (when it was saved, in ms) keeps a browser's copy right for good. */
 export const pictureUrl = (userId: string, version: number) => `/api/people/${encodeURIComponent(userId)}/picture?v=${version}`;
 
