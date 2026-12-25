@@ -759,6 +759,9 @@ export async function joinGame(user: SessionUser, couchId: string, leagueId: str
   const { game, state, join } = await gameOnCouch(user, couchId, leagueId);
   const came = !o.tapped && !!join.sport;
   if (join.you?.playing) throw new HttpError(409, "You're already in it");
+  // Somebody's call, or a question on one game: being in it is having answered, so nobody's told of a new league member (December 24: five answers to one
+  // call were five of them).
+  const quiet = o.quiet || join.call !== undefined || !!join.ask;
   if (join.ended) throw new HttpError(409, "That game's over");
   if (join.mode === "locked") throw new HttpError(403, join.lockedDown ? "This game is locked down for the season: nobody new joins" : "Nobody new can join this game");
   const { rows: letIn } = await pool.query(
@@ -789,7 +792,7 @@ export async function joinGame(user: SessionUser, couchId: string, leagueId: str
     await joinLeague(leagueId, user, async (c) => {
       await used(c);
       await recordChange(c, leagueId, null, plainChange(user.id, "member", ownSeat ? `${name} came back to ${joinedName(game)}` : `${name} joined ${joinedName(game)}`));
-    }, null, { tell: !o.quiet, came });
+    }, null, { tell: !quiet, came });
     const waits = back && own ? await startInStages(user, back.late, wants, team, own.id) : [];
     return { leagueId, seasonId: game.seasonId, start: null as number | null, catchingUp: false, ...(waits.length ? { waits } : {}) };
   }
@@ -847,7 +850,7 @@ export async function joinGame(user: SessionUser, couchId: string, leagueId: str
   );
   await joinedLeague(leagueId, user.id);
   await followLeagueProgress(user.id, leagueId);
-  if (!o.quiet) notifyMemberJoined(leagueId, user.id, name, false, { ms: JOIN_UNDO_HOLD_MS });
+  if (!quiet) notifyMemberJoined(leagueId, user.id, name, false, { ms: JOIN_UNDO_HOLD_MS });
   return { leagueId, seasonId: game.seasonId, start, catchingUp };
 }
 
