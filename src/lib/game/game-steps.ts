@@ -17,7 +17,7 @@ function first(s: Spec, part: string): string {
     case "stages":
       return "Play each part";
     case "squares":
-      return s.get.take === "dealt" ? "Get your squares" : "Take squares";
+      return s.get.take === "deal" ? "Get your squares" : "Take squares";
     case "card":
       return "Get a card";
     case "pick":

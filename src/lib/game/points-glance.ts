@@ -2,7 +2,7 @@ import { inOrder } from "./board-points";
 import type { BoardPoints, BoardWorth } from "./game-board";
 import { pointGroups, type PointGroup, type PointItem } from "./formats/rulebook-describe.js";
 import { momentsFor, type Moment } from "./formats/rulebook-moments.js";
-import type { RulebookBlocks } from "./formats/rulebook-schema";
+import type { RulebookAliases, RulebookBlocks } from "./formats/rulebook-schema";
 import { markOf, markWords } from "./moment-mark";
 import { pts } from "./scoring-words";
 import type { StartWorth } from "./start-board";
@@ -52,11 +52,11 @@ export function momentPoints(groups: PointGroup[], blocks: RulebookBlocks, point
 }
 /** What scores on a show before there's a game on it (start-board.ts): each thing its rules give points for, by the id a game's own points have (a built-in's alias), and what they give it,
  *  one number or one for each way a team can be had. `known`: the ones whoever's starting it can know of. */
-export function seasonWorth(book: { blocks: RulebookBlocks; aliases?: { events?: Record<string, string> } | null }, known: ReadonlySet<string>): StartWorth[] {
+export function seasonWorth(book: { blocks: RulebookBlocks; aliases?: Partial<RulebookAliases> | null }, known: ReadonlySet<string>): StartWorth[] {
   const say = sayer(book.blocks);
   const each = new Map(momentsFor(book.blocks).map((m) => [m.id, m.defaultPoints]));
   const isOne = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
-  return pointGroups(book.blocks, { ...(book.aliases ? { aliases: book.aliases } : {}), names: true })
+  return pointGroups(book.blocks, { ...(book.aliases ? { aliases: { events: {}, exits: {}, ...book.aliases } } : {}), names: true })
     .flatMap((g) => g.items)
     .flatMap((i): StartWorth[] => {
       const id = book.aliases?.events?.[i.momentId] ?? i.momentId;

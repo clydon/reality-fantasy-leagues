@@ -10,7 +10,8 @@ export const pts = (n: number, sign = true): string => {
   return `${n < 0 && a ? "−" : sign && n > 0 && a ? "+" : ""}${a % 1 === 0.5 ? `${Math.floor(a) || ""}½` : a}`;
 };
 /** "×2", "×½". */
-const by = (n: number) => `×${pts(n, false)}`;
+export const timesSay = (n: number) => `×${pts(n, false)}`;
+const by = timesSay;
 const TIMES: Record<number, string> = { 2: "Double points", 3: "Triple points", 0.5: "Half points", 0: "No points" };
 
 /** Why a line of its own is there: "Captain, ×2", "Double points this episode". */

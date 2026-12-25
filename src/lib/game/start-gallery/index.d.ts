@@ -72,6 +72,10 @@ export interface PageFacts {
   lastSeason?: string;
   /** Who's still in as the starter has seen them (the page's pack): a question about one of them (B0). */
   cast: { id: string; name: string }[];
+  /** What whoever draws the page knows of the season that the page doesn't say: the next part of it, the last there is, and how many before that a league's own final is (game-board.ts lineOf).
+   *  And the positions a sport's draft can ask for (lib/sports your-way.ts needPositions). */
+  line?: { next: number; total: number | null; rest: number };
+  needs?: { value: string; label: string; takes?: string[] }[];
 }
 
 export interface Verdict {
@@ -90,7 +94,9 @@ export interface Verdict {
 
 export type RulePart = "start" | "each" | "win" | "odd";
 
-export type ControlKind = "segment" | "chips" | "stepper" | "switch" | "text" | "checklist";
+/** What a value is. One of a few (`segment`, `chips`), a number, on or off, words; some of a few ticked ([key]); some of many, each with how many ({ key: n }); a part of the season still to
+ *  come (12 | { phase } | null) or some of them ([12, "finale", { phase }]); a day and a time (an ISO time, or null); a number for each place ([n]), or words for each (["Reds"]). All but the first five are written whole. */
+export type ControlKind = "segment" | "chips" | "stepper" | "switch" | "text" | "checklist" | "counts" | "part" | "parts" | "when" | "amounts" | "texts";
 export interface Control {
   id: string;
   label: string;
@@ -109,6 +115,11 @@ export interface Control {
   step?: number;
   /** B0: what this couch or cast holds it to (limitsFor): its most (or least) and why, said under its label. */
   limit?: Limit;
+  /** It's there while its change is off, and setting it puts the change in (what counts double: nothing, till an episode's tapped). */
+  asleep?: boolean;
+  /** A part of the season that can be none of them; and whether the last of its episodes is the show's finale. */
+  none?: boolean;
+  finale?: boolean;
   /** B0: a control on what Start sends (computer players), read and written on { bots: { n, level } }, not the spec. */
   on?: "start";
   more: boolean;
@@ -223,6 +234,12 @@ export interface Reach {
   max?: number;
   options?: [unknown, string, string?][];
   other?: { min: number; max: number; step: number } | null;
+  /** Each of a list with a number: its key, its words, and whether that number can go down and up from where it is. */
+  rows?: [key: string, words: string, down: boolean, up: boolean][];
+  /** The parts of the season it can be, or can have in it. */
+  only?: unknown[];
+  /** Of what's ticked, what can't be unticked. */
+  stuck?: unknown[];
   say?: string | null;
 }
 export function reachOf(spec: Spec, id: string, control: string, pg: PageFacts & { bots?: number }): Reach | null;

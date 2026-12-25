@@ -545,7 +545,8 @@ async function setOne(s: LeagueState, t: Tap, o: SetWith, leagueId: string, late
   if ("run" in t) {
     const [what, to] = t.run;
     if (what === "lock") return applyLock(s, to);
-    if (what === "pace") applyPace(s, to);
+    // (A game that's started waiting for each of them goes on doing it: `open` never offers it here.)
+    if (what === "pace") { if (to === "own") throw new HttpError(409, "That can’t change once it’s started"); applyPace(s, to); }
     else await applySettings(s, { hideStartersUntilLock: to }, o);
   } else if ("asked" in t) {
     if (!Array.isArray(t.asked) || !t.asked.every((x) => typeof x === "string")) throw new HttpError(400, "asked: its questions, by id");

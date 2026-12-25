@@ -5,7 +5,7 @@
 //   a count     that many of the thing, and minus and plus           a choice    each way as a picture, side by side
 //   an amount   the numbers themselves, and one of your own          on or off   a switch
 //   when        a place on the season's line (sheets.tsx)            what it's worth  its own page (Scoring)
-// Nothing here is written for one game. No name is longer than three words (game-levers.ts), and nothing explains itself. A new kind of value is one more way in `Lever`, by its `kind`.
+// What's more than one thing at once (a lineup's places, which episodes, who's ticked) is lists.tsx's. Nothing here is written for one game. No name is longer than three words (game-levers.ts), and nothing explains itself. A new kind of value is one more way in `Lever`, by its `kind`.
 //
 // It brings the catalogue with it, so it comes with the sheets (sheet.tsx) and never with the page.
 import { useMemo, useState, type ReactNode } from "react";
@@ -18,6 +18,7 @@ import type { Held } from "@/lib/game/game-taps";
 import { Owned } from "./block";
 import { Frame, Label, Step, Stepped, Toggle } from "./controls";
 import { Cast, Heart, Icon, Num, Person, someOf, Tick, useBoard, type Board } from "./kit";
+import { Amounts, Counts, SeasonPick, Ticks, When, Word, Words } from "./lists";
 
 // ---------- a choice, drawn ----------
 
@@ -96,6 +97,9 @@ function OwnAmount({ v, other, x, onSet, line = false }: { v: number; other: { m
 
 // ---------- one thing that can be set ----------
 
+/** The kinds that are drawn as a list, not as one value. */
+const LISTS: ReadonlySet<Control["kind"]> = new Set(["counts", "amounts", "checklist", "part", "parts", "when", "texts", "text"]);
+
 /** Drawn by the kind of thing it is, and offered only at what this game can really have: the catalogue's own reach (reachOf), or what the server holds it to (`held`). Null where there's
  *  nothing to choose. `alone`: the only one in its sheet, whose title has said its name. `question`: one of the game's questions' own, by its place. */
 export function Lever({ s, pg, change, c, onSet, held = null, fixed = false, moved = 0, question = null, alone = false, bare = false }: { s: Spec; pg: PageFacts; change: string; c: Control; onSet: (v: unknown) => void; held?: Held | null; fixed?: boolean; moved?: number; question?: number | null; alone?: boolean; /** Only what changes it, under a row that's said its name and how it's set (advanced.tsx): no picture, no line of its own. */ bare?: boolean }) {
@@ -138,13 +142,29 @@ export function Lever({ s, pg, change, c, onSet, held = null, fixed = false, mov
     );
   }
   if (c.kind === "switch" || (c.options?.length === 2 && c.options.every(([o]) => typeof o === "boolean"))) return <Toggle on={!!v} name={name} moved={moved} data={key} onClick={() => onSet(!v)} />;
-  if (c.kind === "text")
-    return (
-      <Frame moved={moved} data={key}>
-        <Label>{name}</Label>
-        <span className="max-w-[55%] truncate text-row font-semibold text-muted-foreground">{String(v ?? "")}</span>
+  // More than one thing at once, or its own words: under its name, as wide as the sheet; under a row that's said its name, by itself.
+  const list = () => {
+    const it = { change, c, name, onSet, reach: { ...(reach ?? {}), ...(held?.only ? { only: [...held.only] } : {}) } };
+    switch (c.kind) {
+      case "counts": return it.reach.rows?.length ? <Counts {...it} /> : null;
+      case "amounts": return it.reach.rows?.length ? <Amounts {...it} /> : null;
+      case "checklist": return (it.reach.options?.length ?? 0) > 1 ? <Ticks {...it} /> : null;
+      case "part": return (it.reach.only?.length ?? 0) > 1 ? <SeasonPick {...it} total={pg.line?.total ?? null} /> : null;
+      case "parts": return it.reach.only?.length ? <SeasonPick {...it} many total={pg.line?.total ?? null} /> : null;
+      case "when": return <When {...it} says={valueOf({ change, c }, board.words)} />;
+      case "texts": return <Words {...it} />;
+      case "text": return <Word name={name} value={String(v ?? "")} most={c.max} placeholder={String(c.def ?? "")} onSet={(t) => onSet(t || c.def)} />;
+    }
+  };
+  if (LISTS.has(c.kind)) {
+    const it = list();
+    return !it ? null : bare ? <div data-lever={key}>{it}</div> : (
+      <Frame tall moved={moved} data={key}>
+        {!alone && <Label>{name}</Label>}
+        <div className={alone ? "mt-0.5" : "mt-2.5"}>{it}</div>
       </Frame>
     );
+  }
   // An amount: the numbers, and one of your own. A choice: each way drawn, where it can be.
   let options = (held ? (c.options ?? []).filter(([o]) => !held.only || held.only.includes(o)).map(([o, w]) => [o, w]) : (reach?.options ?? [])) as [unknown, string][];
   let other = reach?.other ?? null;

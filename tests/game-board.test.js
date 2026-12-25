@@ -359,13 +359,16 @@ test("every part of every kind of game says what it is, once it's asked", () => 
     }
 });
 test("and so does everything in it, whatever it's put to", () => {
-  // (Which way out counts is the sheet's own pictures; each thing's points are the Scoring page's; the rarer ones say theirs in Advanced, where they can be changed.)
-  const elsewhere = ["replacements.replace", "shows.points", "stats.points", "shakeup.kinds", "waivers.feel"];
+  // (Which way out counts is the sheet's own pictures; each thing's points are the Scoring page's; what a question asks says itself.)
+  const elsewhere = ["replacements.replace", "shows.points", "stats.points", "waivers.feel", ...["asked", "closes", "points", "pick", "moment", "about", "ways", "line"].map((k) => `question.${k}`)];
   for (const [key, [, options]] of Object.entries(SAY)) {
-    if (RARER.has(key) || key.startsWith("question.") || elsewhere.includes(key)) continue;
-    // One with a number can be any number.
-    const isNumber = !options || Object.keys(options).every((k) => /^\d+$|^none$|^total$|^half$/.test(k));
-    for (const v of [...Object.keys(options ?? {}), ...(isNumber ? ["7"] : [])]) assert.ok(whyOf(key, v, words), `${key} at ${v}: nothing says what it does`);
+    if (elsewhere.includes(key)) continue;
+    // One that's on or off is either; one with a number can be any number.
+    const [change, id] = key.split(".");
+    const control = (change === "question" ? C.QUESTION_CONTROLS : C.changeById(change).controls).find((c) => c.id === id);
+    if (!control) continue;
+    const isNumber = control.kind === "stepper" || (control.kind === "chips" && !!control.other) || !options;
+    for (const v of [...Object.keys(options ?? {}), ...(control.kind === "switch" ? ["true", "false"] : isNumber ? ["7"] : [])]) assert.ok(whyOf(key, v, words), `${key} at ${v}: nothing says what it does`);
   }
 });
 test("lasting longest, and the first out scores most, aren't said the same", () => {

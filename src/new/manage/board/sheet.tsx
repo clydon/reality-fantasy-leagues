@@ -7,7 +7,7 @@
 // one that isn't made yet and the lab's all open the same sheets.
 import { useMemo, useState, type ReactNode } from "react";
 import * as C from "@/lib/game/start-gallery/index.js";
-import { cellsOf, mostOf, type BoardFacts, type BoardSeason, type CellId } from "@/lib/game/game-board";
+import { cellsOf, lineOf, mostOf, type BoardFacts, type BoardSeason, type CellId } from "@/lib/game/game-board";
 import { inWords, leverKey, leversOf, OPENS, pictured, TAKES_OUT, valueOf, type LeverOf } from "@/lib/game/game-levers";
 import { heldTo, isOpen, tapped, type BoardState, type Open, type Tap } from "@/lib/game/game-taps";
 import { whyOf, whyPart } from "@/lib/game/game-why";
@@ -53,7 +53,7 @@ export function PartSheet({ onClose, at = null, asked = false, ...p }: PartProps
   const [help, setHelp] = useState(asked);
   const { spec, run } = p.b;
   // Whether anything's been written of what's in it.
-  const some = useMemo(() => !!whyPart(p.id, { spec, run, facts: p.facts, words }) || leversOf(C, p.id, spec, C.pageFacts(p.page, {})).some((x) => whyOf(leverKey(x), x.c.value ?? x.c.def, words, spec)), [p.id, spec, run, p.facts, p.page, words]);
+  const some = useMemo(() => !!whyPart(p.id, { spec, run, facts: p.facts, words }) || leversOf(C, p.id, spec, C.pageFacts(p.page, { line: lineOf(p.se) })).some((x) => whyOf(leverKey(x), x.c.value ?? x.c.def, words, spec)), [p.id, spec, run, p.facts, p.page, p.se, words]);
   const score = p.b.spec.score ?? {};
   const title = one === "add" ? "Another question" : one !== null ? "This question" : p.id === "asks" && score.bank ? "The chips" : p.id === "points" && Array.isArray(score.categories) ? "The stats" : p.id === "points" && p.facts.points && ["moments", "stats"].includes(score.by) ? "Fantasy points" : inWords(OPENS[p.id].title, words);
   return (
@@ -66,7 +66,7 @@ export function PartSheet({ onClose, at = null, asked = false, ...p }: PartProps
 export function PartBody({ id, b, se, facts, page, open, airs = null, onTap, onClose, also, sets = null, onAllPoints, one, onOne, help = false }: Omit<PartProps, "sub" | "at" | "asked"> & { one: number | "add" | null; onOne: (to: number | "add" | null) => void; /** Its question mark's been tapped: what each thing in it does, as it's set. */ help?: boolean }) {
   const { words } = useBoard();
   const s = b.spec;
-  const pg = useMemo(() => C.pageFacts(page, {}), [page]);
+  const pg = useMemo(() => C.pageFacts(page, { line: lineOf(se) }), [page, se]);
   const list = useMemo(() => leversOf(C, id, s, pg), [id, s, pg]);
   const sport = !!facts.sport;
   const cell = id === "people" ? null : cellsOf(s, se, facts).find((c) => c.id === id);

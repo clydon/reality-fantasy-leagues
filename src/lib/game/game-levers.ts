@@ -2,6 +2,7 @@ import type * as Catalogue from "./start-gallery/index.js";
 import type { Control, PageFacts } from "./start-gallery/index.js";
 import { winOf, type Cell, type CellId, type Draw, type Spec } from "./game-board";
 import { isOpen, type BoardRun, type Open } from "./game-taps";
+import { timesSay } from "./scoring-words";
 import { startOf } from "./spans";
 
 // What changes a part of a game's block (game-board.ts), in words: which of the catalogue's changes each part opens, and the short name of every control and every choice in it
@@ -21,6 +22,11 @@ export interface LeverWords {
   group?: string | null;
   /** What a group's place on a team holds: "pair" (game-board.ts slotSays). */
   slot?: string | null;
+  /** A sport's start ("kickoff"). */
+  start?: string | null;
+  /** What the season ends on ("finale"), and its stages as they're said ("the merge"), by id. */
+  end?: string | null;
+  phases?: Record<string, string>;
 }
 const cap = (w: string) => (w ? w[0].toUpperCase() + w.slice(1) : w);
 /** `{part}`, `{Parts}`, `{group}`, `{slot}` in a name, as this show says them. */
@@ -34,47 +40,57 @@ export const inWords = (t: string, w: LeverWords): string =>
 export const SAY: Record<string, [string, Record<string, string>?]> = {
   "teams.of": ["Teams"], "teams.made": ["Made by", { draw: "Drawn", choose: "You choose" }], "teams.score": ["Their points", { mean: "Average", sum: "Added up" }], "teams.unplaced": ["Nobody’s team", { smallest: "Smallest team", none: "Plays alone" }], "teams.names": ["Names"],
   "share.people": ["On one team"], "bot.n": ["Bots"], "bot.level": ["How good", { easy: "Easy", normal: "Normal", sharp: "Sharp" }], "handicap.points": ["Each {part}"], "handicap.newTo": ["New to", { couch: "This couch", show: "This show" }],
-  "matchups.playoffs": ["Finale", { 0: "None", 2: "Top 2", 4: "Top 4" }], "matchups.odd": ["Odd one out", { median: "Middle score", bye: "{Part} off" }], "matchups.quiet": ["Nobody scores", { skip: "Doesn’t count", tie: "All tie" }], "weeks.ties": ["A tie", { all: "All win it", split: "Shared", none: "Nobody" }],
+  "matchups.playoffs": ["Finale", { 0: "None", 2: "Top 2", 4: "Top 4", 6: "Top 6", 8: "Top 8" }], "matchups.from": ["Playoffs start", { null: "At the end" }], "matchups.odd": ["Odd one out", { median: "Middle score", bye: "{Part} off" }], "matchups.quiet": ["Nobody scores", { skip: "Doesn’t count", tie: "All tie" }], "weeks.ties": ["A tie", { all: "All win it", split: "Shared", none: "Nobody" }],
   "knockouts.at": ["When", { every: "Every few", episode: "One {part}", phase: "New stage" }], "knockouts.every": ["Every"], "knockouts.out": ["How many go", { half: "Half" }], "knockouts.tie": ["A tie", { keep: "Both stay", all: "Both go" }], "knockouts.quiet": ["Quiet night", { cut: "Cut anyway", skip: "Skip it" }], "knockouts.oneLeft": ["One left", { ends: "It ends", plays: "Plays on" }],
   "question.asked": ["Asked", { each: "Each {part}", once: "Once", every: "Every few", phase: "Each stage" }], "question.closes": ["Open till", { start: "It starts", finale: "The finale" }], "question.points": ["Worth"], "question.pick": ["Name how many"], "question.from": ["From", { cast: "Everyone in", team: "Your team" }], "question.each": ["About", { person: "Each one in", game: "Each game" }], "question.fallback": ["Not sure who", { void: "Doesn’t count", "carry-on": "Follow them", "next-stage": "Next stage" }],
   "question.over": ["{Parts} it covers"], "question.moment": ["Counting"], "question.about": ["Whose", { all: "Everyone’s", votedOut: "Next one out", each: "Each one’s" }], "question.ways": ["Which way out"], "question.line": ["The line"],
-  "race.to": ["First to"], "standing.lives": ["Lives"], "standing.mulligans": ["Free misses"], "standing.buyback": ["Ways back in"], "standing.cost": ["It costs"], "standing.allOut": ["All out together", { points: "By points", share: "Share it", back: "All back in" }],
+  "question.opens": ["Opens", { 0: "From the start" }], "question.rollover": ["Carries over"], "question.share": ["Both right", { none: "Both get it", split: "Share it", only: "Neither does" }], "question.shrink": ["Worth less", { none: "Never", episode: "Each {part}", change: "Each change" }], "question.less": ["By how much"],
+  "question.odds": ["It pays", { pool: "The wrong ones’" }], "question.within": ["Close enough", { 0: "Exactly right" }], "question.rounds": ["Later rounds", { double: "Worth double", same: "The same" }],
+  "race.to": ["First to"], "standing.lives": ["Lives"], "standing.mulligans": ["Free misses"], "standing.buyback": ["Ways back in"], "standing.before": ["Back in till", { null: "The end" }], "standing.on": ["Lives ride on"], "standing.cost": ["It costs"], "standing.allOut": ["All out together", { points: "By points", share: "Share it", back: "All back in" }],
   "coop.lives": ["Lives, shared"], "coop.saves": ["Safe when", { one: "One’s right", most: "Most are right", all: "All are right" }], "stake.most": ["Most on one"], "stake.odds": ["It pays", { even: "Double", pool: "The wrong ones’" }],
   "bank.start": ["To start"], "bank.bonus": ["Each {part}", { 0: "None" }], "bank.most": ["Most a night", { none: "Any" }], "bank.one": ["Most free ones", { none: "Any" }], "bank.take": ["Most on one", { total: "Any" }], "bank.split": ["Split a bet", { true: "On", false: "Off" }], "bank.out": ["At zero", { false: "Keep playing", true: "You’re out" }],
   "pot.pot": ["The pot"], "parlay.times": ["It pays"], "ticket.min": ["At least"], "ticket.max": ["At most"],
-  "size.each": ["On your team"], "size.plays": ["Who scores", { start: "You choose", best: "Your best", all: "Everyone" }], "size.n": ["Play"], "draft.own": ["Whose they are", { shared: "Anyone’s", exclusive: "Yours alone" }], "draft.order": ["The draft", { snake: "Take turns", blind: "In secret", draw: "From a hat", auction: "Bids" }], "draft.budget": ["To bid"], "draft.short": ["Not enough bids", { fill: "Fill it", short: "Left short" }],
-  "cap.total": ["To spend"], "cap.gone": ["Somebody out", { zero: "Costs nothing", last: "Still costs" }], "market.left": ["Left over", { cash: "Keep it", lost: "It’s gone", bids: "For bids" }], "market.fee": ["A trade costs"], "spread.of": ["One from each", { group: "{Group}", gender: "Men, women" }],
-  "slots.slots": ["{Slot}s"], "slots.own": ["Whose they are", { shared: "Anyone’s", exclusive: "Yours alone" }], "slots.fallback": ["Not sure who", { void: "Doesn’t count", "carry-on": "Follow them", "next-stage": "Next stage" }], "slots.points": ["Their points", { mean: "Average", sum: "Added up" }],
-  "keepers.each": ["Keep"], "keepers.cost": ["It costs", { place: "A place", round: "Early pick", price: "Their price" }], "keepers.fallback": ["Nobody named", { best: "Your best", none: "Nobody" }], "replacements.replace": ["What happens", { always: "Pick new", whenShort: "When short", windows: "At set times", never: "Out is out" }], "replacements.own": ["Choose from", { exclusive: "Who’s free", shared: "Anyone in" }], "replacements.first": ["Who chooses first", { leastPoints: "Whoever’s behind", mostPoints: "Whoever’s ahead", rolling: "Take turns" }], "pool.where": ["Choose from", { stillIn: "Everyone in", props: "One kind", teams: "One team", positions: "One position", group: "One {group}" }],
-  "pickmeans.means": ["Right when", { staysIn: "They stay", scores: "They score", points: "Their points" }], "pickmeans.each": ["Picks"], "pickmeans.ways": ["Which way out"], "repeat.repeat": ["Same one again", { cycle: "Not till all", never: "Never", any: "Any time" }], "repeat.fallback": ["Nobody left", { miss: "A miss", skip: "Sit out" }], "second.fallback": ["Only one goes", { void: "Doesn’t count", counts: "Counts too" }],
-  "card.from": ["Who asks", { moments: "In turn", bot: "Our bot" }], "card.each": ["Questions"], "card.fallback": ["Not ready", { spec: "Next ones", void: "None" }], "what.by": ["Points for", { moments: "What they do", place: "Lasting longest" }], "only.hits": ["Each counts", { every: "Every time", pick: "Once each", objective: "Once for you" }], "captain.times": ["Captain"], "times.when": ["Points double", { finale: "Finale", episode: "One {part}", from: "From then on", phase: "New stage" }], "times.x": ["Worth"],
-  "joined.joined": ["Who", { replacement: "New ones", pickup: "Any pickup", swap: "Swaps", draft: "Drafted" }], "joined.per": ["Counted by", { team: "Your team", slot: "Each place" }], "joined.then": ["After that", { repeat: "The same", ratio: "Halves" }], "bounty.points": ["Vote theirs out"], "shows.points": ["Points"], "stats.points": ["Points"], "stats.preset": ["Each catch", { standard: "Standard", half: "Half PPR", ppr: "PPR", own: "Your own" }],
-  "traitors.count": ["Traitors"], "traitors.on": ["They score when", { out: "One goes home", votedOut: "One’s voted out" }], "traitors.points": ["Each time"], "traitors.mates": ["Know each other"], "traitors.name": ["Called"], "host.each": ["Questions"], "host.closes": ["Hours before"], "host.hostAnswers": ["Host plays too"],
-  "toptwist.who": ["Who picks", { top: "Top scorer", bottom: "Bottom scorer" }], "toptwist.by": ["Of", { episode: "That {part}", total: "The season" }], "toptwist.tie": ["A tie", { total: "Season decides", none: "Nobody" }], "toptwist.closes": ["Hours before"], "majority.tie": ["A tie", { none: "Nobody’s right", all: "All right" }], "beatbot.none": ["Bot’s quiet", { plays: "Still counts", void: "Doesn’t count" }], "early.per": ["Shrinks with", { episode: "Each {part}", change: "Each change" }], "callearly.early": ["{Parts} before"],
-  "redraft.overall": ["The winner", { points: "Most points", wins: "Most stages", places: "Best places" }],
+  "size.each": ["On your team"], "size.plays": ["Who scores", { start: "You choose", best: "Your best", all: "Everyone" }], "size.n": ["Play"], "size.places": ["Lineup"], "ir.n": ["Injured list", { 0: "None" }], "ir.takes": ["Who it takes"], "ir.healthy": ["Healthy again", { blocks: "Bring back first", stays: "Can stay" }],
+  "draft.own": ["Whose they are", { shared: "Anyone’s", exclusive: "Yours alone" }], "draft.order": ["The draft", { snake: "Take turns", blind: "In secret", draw: "From a hat", auction: "Bids" }], "draft.budget": ["To bid"], "draft.floor": ["Lowest bid"], "draft.short": ["Not enough bids", { fill: "Fill it", short: "Left short" }],
+  "cap.total": ["To spend"], "cap.floor": ["Cheapest"], "cap.ceiling": ["Most expensive"], "market.floor": ["Cheapest"], "market.ceiling": ["Most expensive"], "cap.gone": ["Somebody out", { zero: "Costs nothing", last: "Still costs" }], "market.left": ["Left over", { cash: "Keep it", lost: "It’s gone", bids: "For bids" }], "market.fee": ["A trade costs"], "spread.of": ["One from each", { group: "{Group}", gender: "Men, women" }],
+  "slots.slots": ["{Slot}s"], "slots.swap": ["Change your {slot}"], "slots.own": ["Whose they are", { shared: "Anyone’s", exclusive: "Yours alone" }], "slots.fallback": ["Not sure who", { void: "Doesn’t count", "carry-on": "Follow them", "next-stage": "Next stage" }], "slots.points": ["Their points", { mean: "Average", sum: "Added up" }],
+  "keepers.each": ["Keep"], "keepers.cost": ["It costs", { place: "A place", round: "Early pick", price: "Their price" }], "keepers.fallback": ["Nobody named", { best: "Your best", none: "Nobody" }], "replacements.replace": ["What happens", { always: "Pick new", whenShort: "When short", windows: "At set times", never: "Out is out" }], "replacements.own": ["Choose from", { exclusive: "Who’s free", shared: "Anyone in" }], "replacements.first": ["Who chooses first", { leastPoints: "Whoever’s behind", mostPoints: "Whoever’s ahead", rolling: "Take turns" }], "pool.where": ["Choose from", { stillIn: "Everyone in", props: "One kind", teams: "One team", positions: "One position", group: "One {group}" }], "pool.who": ["You can pick"], "pool.positions": ["You can pick"], "pool.needs": ["Has to have"],
+  "squares.grid": ["How many"], "squares.take": ["You get them", { pick: "By picking", deal: "Dealt out" }], "squares.pays": ["Each pays"], "squares.empty": ["Nobody’s square", { void: "Pays nobody", next: "Adds up" }], "squares.unread": ["Score not known", { final: "Final score pays", void: "Pays nobody" }], "lines.worth": ["A line’s worth"],
+  "pickmeans.worth": ["Right is worth"], "pickmeans.means": ["Right when", { staysIn: "They stay", scores: "They score", points: "Their points" }], "pickmeans.each": ["Picks"], "pickmeans.ways": ["Which way out"], "repeat.repeat": ["Same one again", { cycle: "Not till all", never: "Never", any: "Any time" }], "repeat.fallback": ["Nobody left", { miss: "A miss", skip: "Sit out" }], "second.fallback": ["Only one goes", { void: "Doesn’t count", counts: "Counts too" }],
+  "card.from": ["Who asks", { moments: "In turn", bot: "Our bot" }], "card.each": ["Questions"], "card.fallback": ["Not ready", { spec: "Next ones", void: "None" }], "what.by": ["Points for", { moments: "What they do", place: "Lasting longest" }], "only.hits": ["Each counts", { every: "Every time", pick: "Once each", objective: "Once for you" }], "captain.times": ["Captain"], "times.when": ["Points double", { finale: "Finale", episode: "One {part}", from: "From then on", phase: "New stage" }], "times.on": ["Counts double"], "times.x": ["How much"],
+  "joined.joined": ["Who", { replacement: "New ones", pickup: "Any pickup", swap: "Swaps", draft: "Drafted" }], "joined.times": ["They count"], "joined.per": ["Counted by", { team: "Your team", slot: "Each place" }], "joined.then": ["After that", { repeat: "The same", ratio: "Halves" }], "bounty.points": ["Vote theirs out"], "shows.points": ["Points"], "stats.points": ["Points"], "stats.preset": ["Each catch", { standard: "Standard", half: "Half PPR", ppr: "PPR", own: "Your own" }],
+  "traitors.count": ["Traitors"], "traitors.on": ["They score when", { out: "One goes home", votedOut: "One’s voted out" }], "traitors.points": ["Each time"], "traitors.reveal": ["The secret’s out", { null: "At the end" }], "traitors.mates": ["Know each other"], "traitors.name": ["Called"], "host.each": ["Questions"], "host.closes": ["Hours before"], "host.hostAnswers": ["Host plays too"],
+  "toptwist.who": ["Who picks", { top: "Top scorer", bottom: "Bottom scorer" }], "toptwist.by": ["Of", { episode: "That {part}", total: "The season" }], "toptwist.of": ["Which twists"], "toptwist.fallback": ["Nobody chose", { none: "No twist", double: "Double points", half: "Half points", triple: "Triple points" }], "toptwist.tie": ["A tie", { total: "Season decides", none: "Nobody" }], "toptwist.closes": ["Hours before"], "majority.tie": ["A tie", { none: "Nobody’s right", all: "All right" }], "beatbot.none": ["Bot’s quiet", { plays: "Still counts", void: "Doesn’t count" }], "early.per": ["Shrinks with", { episode: "Each {part}", change: "Each change" }], "callearly.early": ["{Parts} before"],
+  "redraft.overall": ["The winner", { points: "Most points", wins: "Most stages", places: "Best places" }], "overall.by": ["The winner", { points: "Most points", wins: "Most stages", places: "Best places" }], "overall.places": ["Points a place"],
   "shakeup.kinds": ["A new draft", { "teams-formed": "New teams", "pairs-formed": "New pairs", "split-into-individuals": "Everyone alone", merge: "The merge", swap: "A swap", "swap-all": "Every {group} changes", newcomer: "Somebody new", "new-phase": "New stage" }], "shakeup.ok": ["Who says", { auto: "By itself", maker: "You", vote: "All vote" }], "shakeup.unanswered": ["No answer", { start: "Starts anyway", "carry-on": "Carries on" }],
   "waivers.order": ["Who’s first", { rolling: "Take turns", leastPoints: "Last place", mostPoints: "First place" }], "waivers.hours": ["Closes", { 6: "6 hours", 12: "12 hours", 24: "24 hours", 48: "48 hours" }], "waivers.feel": ["Strictness", { casual: "Relaxed", balanced: "Standard", competitive: "Strict" }],
-  "room.opens": ["Opens", { any: "Any time", start: "Once it’s set" }], "room.timer": ["Clock", { 0: "None", 60: "1 min", 120: "2 min" }], "room.away": ["Somebody’s away", { wait: "Wait", queue: "Their list" }], "lock.closes": ["Due", { game: "Their {start}", daily: "Each day", weekly: "Each week", start: "At the start" }], "join.join": ["New people", { open: "Walk in", ask: "Ask first", locked: "Nobody new" }],
+  "room.at": ["Draft day", { null: "When you’re ready" }], "room.opens": ["Opens", { any: "Any time", start: "Once it’s set" }], "room.timer": ["Clock", { 0: "None", 60: "1 min", 120: "2 min" }], "room.away": ["Somebody’s away", { wait: "Wait", queue: "Their list" }], "lock.closes": ["Due", { game: "Their {start}", daily: "Each day", weekly: "Each week", start: "At the start" }], "join.join": ["New people", { open: "Walk in", ask: "Ask first", locked: "Nobody new" }],
 };
 /** A name that turns on what else the game is: a lineup's how many play, a best ball team's how many count. */
-const SAY_AS: Record<string, (s: Spec) => string | null> = { "size.n": (s) => (s.count?.best ? "How many count" : null) };
+const SAY_AS: Record<string, (s: Spec) => string | null> = {
+  "size.n": (s) => (s.count?.best ? "How many count" : null),
+  "times.on": (s) => { const by = s.score?.times?.[0]?.times ?? 2; return by === 2 ? null : by === 3 ? "Counts triple" : by < 1 ? "Counts less" : "Counts more"; },
+};
 /** A control's short name. */
 export const sayOf = (change: string, control: { id: string; label: string }, w: LeverWords, s: Spec = {}): string => inWords(SAY_AS[`${change}.${control.id}`]?.(s) ?? SAY[`${change}.${control.id}`]?.[0] ?? control.label, w);
 /** One of its choices', else the catalogue's own words for it. (Everybody a sport has is in it.) */
-export const optionOf = (change: string, id: string, v: unknown, own: string, w: LeverWords & { start?: string | null }): string =>
+export const optionOf = (change: string, id: string, v: unknown, own: string, w: LeverWords): string =>
   w.start && change === "pool" && v === "stillIn" ? "Anybody" : inWords((SAY[`${change}.${id}`]?.[1]?.[String(v)] ?? own).replace("{start}", w.start ?? "start"), w);
+
+/** What today's Start a game sets that something here says better: a list of ways where the season's own episodes can be tapped, one kind of person at a time. It goes with it. */
+const OLD: ReadonlySet<string> = new Set(["times.when", "pool.where", "redraft.overall"]);
 
 /** What a part opens: its sheet's title, and the changes in it, in the order they're wanted. */
 export const OPENS: Record<CellId | "people", { title: string; changes: string[] }> = {
-  team: { title: "Your team", changes: ["size", "pool"] },
+  team: { title: "Your team", changes: ["size", "pool", "ir"] },
   pick: { title: "Your pick", changes: ["pickmeans", "pool", "repeat", "second"] },
   asks: { title: "The questions", changes: ["card", "host", "majority", "beatbot", "early", "callearly", "bank", "stake", "pot", "bootcall", "finalepicks", "double", "lone", "jackpot"] },
-  card: { title: "Your card", changes: [] },
-  squares: { title: "Your squares", changes: [] },
-  stages: { title: "The stages", changes: ["redraft", "shakeup", "halves", "minis", "alongside", "sidegame", "nextshow"] },
+  card: { title: "Your card", changes: ["lines"] },
+  squares: { title: "Your squares", changes: ["squares"] },
+  stages: { title: "The stages", changes: ["overall", "redraft", "shakeup", "halves", "minis", "alongside", "sidegame", "nextshow"] },
   win: { title: "How you win", changes: ["what", "reverse", "matchups", "weeks", "knockouts", "race", "standing", "coop"] },
   due: { title: "When it’s due", changes: ["lock"] },
-  season: { title: "How long", changes: ["times"] },
+  season: { title: "How long", changes: [] },
   points: { title: "Points", changes: ["stats", "what", "captain", "times", "only", "shows"] },
   lives: { title: "Lives", changes: ["standing", "coop"] },
   buyback: { title: "Way back in", changes: ["standing"] },
@@ -97,14 +113,16 @@ export const OPENS: Record<CellId | "people", { title: string; changes: string[]
 /** The parts whose changes count from the next episode, never in one that's been played: their sheets say from when. The rest are so at once (who can come in, when a move's due, how long),
  *  or count for every episode there's been (a show's named scorings, as its Scoring page has them). */
 export const FROM_NEXT: readonly (CellId | "people")[] = ["team", "pick", "asks", "win", "lives", "buyback", "out", "cap", "repeat", "captain", "roles", "bounty", "odds", "handicap", "twist", "slots"];
+/** Coming back in, of what there is on lives. */
+const BACK: readonly string[] = ["buyback", "before", "cost"];
 /** Where two parts open the same change, which of its controls are this one's. */
 const MINE: Partial<Record<CellId | "people", (change: string, control: string, s: Spec) => boolean>> = {
   own: (_, c) => c === "own",
   way: (ch, c) => ch !== "draft" || c === "order",
   // An auction's budget is what there is to bid; any other draft's is the cap's own.
-  cap: (ch, c, s) => (s.get?.order === "auction" ? ch !== "cap" && (ch !== "draft" || c === "budget" || c === "short") : ch !== "draft"),
-  buyback: (_, c) => c === "buyback" || c === "cost",
-  lives: (_, c) => c !== "buyback" && c !== "cost",
+  cap: (ch, c, s) => (s.get?.order === "auction" ? ch !== "cap" && (ch !== "draft" || c === "budget" || c === "floor" || c === "short") : ch !== "draft"),
+  buyback: (_, c) => BACK.includes(c),
+  lives: (_, c) => !BACK.includes(c),
 };
 /** Whether a control is one this part opens. */
 export const opensIn = (id: CellId | "people", key: string, s: Spec): boolean => {
@@ -127,11 +145,84 @@ export interface LeverOf {
   c: Control;
 }
 export const leverKey = (x: LeverOf): string => `${x.change}.${x.c.id}`;
+const same = (a: unknown, b: unknown) => sorted(a) === sorted(b);
+/** The same two things the same, whatever order what's in them is in. */
+const sorted = (v: unknown): string => JSON.stringify(v, (_, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
+const low = (t: string) => (/^[A-Z][a-z]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t);
+/** An episode of the season, its last one, or one of its stages: "Episode 12", "The finale", "The merge". */
+export function partSays(v: unknown, c: Pick<Control, "options">, w: LeverWords): string {
+  if (typeof v === "number") return `${cap(w.part)} ${v}`;
+  if (v === "finale") return cap(`the ${w.end ?? `last ${w.part}`}`);
+  const id = (v as { phase?: string } | null)?.phase ?? "";
+  return cap(w.phases?.[id] ?? (c.options ?? []).find(([x]) => same(x, v))?.[1] ?? "a later stage");
+}
+/** "Sat 8 PM" in the week to come, "Jan 14, 8 PM" after it: on whoever's looking's own clock. */
+function dayTime(iso: string, now = Date.now()): string {
+  const d = new Date(iso);
+  if (Number.isNaN(+d)) return "";
+  const hour = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(":00", "");
+  const near = +d > now && +d - now < 6 * 24 * 3_600_000;
+  return near ? `${d.toLocaleDateString("en-US", { weekday: "short" })} ${hour}` : `${d.toLocaleDateString("en-US", { month: "short", day: "numeric" })}, ${hour}`;
+}
+/** A sport's position as a fan writes it. */
+const codeOf = (key: string) => ({ PK: "K", "W/R/T": "FLEX", "W/R": "WR/RB" })[key] ?? key;
+/** All of a list, or none of it. */
+const ALL: Record<string, string> = { "pool.who": "Everybody", "pool.positions": "Every position", "standing.on": "Every question" };
+const NONE: Record<string, string> = { "pool.needs": "Anybody", "times.on": "Nothing" };
+/** A number that isn't said as itself. */
+const AS: Record<string, (n: number, w: LeverWords) => string | null> = {
+  "question.within": (n) => (n ? `Within ${n}` : null),
+  "question.opens": (n, w) => (n ? `Last ${n === 1 ? w.part : `${n} ${w.parts}`}` : null),
+  ...Object.fromEntries(["times.x", "captain.times", "joined.times", "parlay.times", "question.odds"].map((k) => [k, timesSay])),
+};
 /** How a control's set, in its few words: "Take turns", "3", "On". "" where this game isn't on any of its choices (how it's scored is somewhere else). */
-export function valueOf({ change, c }: LeverOf, w: LeverWords & { start?: string | null }): string {
+export function valueOf({ change, c }: LeverOf, w: LeverWords): string {
   const v = c.value ?? c.def;
-  const o = (c.options ?? []).find(([x]) => x === v);
-  if (o) return optionOf(change, c.id, v, o[1], w);
+  const key = `${change}.${c.id}`;
+  const all = c.options ?? [];
+  if (typeof v === "number" && AS[key]?.(v, w)) return AS[key](v, w)!;
+  switch (c.kind) {
+    // Some of many, each with how many: "9 places", "2 WR, 1 RB", "1 woman".
+    case "counts": {
+      const on = all.map(([k, words]) => ({ k: String(k), words, n: (v as Record<string, number>)[String(k)] ?? 0 })).filter((x) => x.n > 0);
+      const n = on.reduce((t, x) => t + x.n, 0);
+      if (!n) return NONE[key] ?? "None";
+      if (key === "size.places" || on.length > 3) return `${n} places`;
+      return on.map((x) => { const [of, one] = x.k.split(":"); return `${x.n} ${of === "position" ? codeOf(one) : low(x.n === 1 ? one : x.words)}`; }).join(", ");
+    }
+    // Some of them, ticked: which, where that's one or two, of whichever of its kinds isn't all in ("Women").
+    case "checklist": {
+      const on = v as unknown[];
+      if (on.length >= all.length) return ALL[key] ?? "All";
+      const kind = (k: unknown) => (String(k).includes(":") ? String(k).split(":")[0] : "");
+      const partly = [...new Set(all.map(([k]) => kind(k)))].filter((x) => all.some(([k]) => kind(k) === x && !on.includes(k)));
+      const names = all.filter(([k]) => on.includes(k) && partly.includes(kind(k))).map(([, words]) => words);
+      const said = names.map((t, i) => (i ? low(t) : t)).join(", ");
+      return names.length && names.length < 3 && said.length <= 26 ? said : `${on.length} of ${all.length}`;
+    }
+    case "part":
+      return v === null || v === undefined ? optionOf(change, c.id, null, "", w) : partSays(v, c, w);
+    // (Two of them side by side; more are only counted.)
+    case "parts": {
+      const on = v as unknown[];
+      const nums = on.filter((x) => typeof x === "number") as number[];
+      if (on.length < 2) return on.length ? partSays(on[0], c, w) : (NONE[key] ?? "None");
+      if (on.length === 2) return nums.length === 2 ? `${cap(w.parts)} ${nums.sort((a, b) => a - b).join(" and ")}` : on.map((x, i) => (i ? low(partSays(x, c, w)) : partSays(x, c, w))).join(", ");
+      return on.some((x) => x && typeof x === "object") ? `${on.length} parts` : `${on.length} ${w.parts}`;
+    }
+    case "when":
+      return v ? dayTime(String(v)) : optionOf(change, c.id, null, "", w);
+    case "texts": {
+      const xs = (v as string[]).filter(Boolean).join(", ");
+      return !xs ? "Numbers" : xs.length <= 26 ? xs : `${(v as string[]).length} names`;
+    }
+    case "amounts": {
+      const xs = v as number[];
+      return `${xs.slice(0, 4).join(", ")}${xs.length > 4 ? "…" : ""}`;
+    }
+  }
+  const o = all.find(([x]) => x === v) ?? (typeof v === "number" && SAY[key]?.[1]?.[String(v)] ? [v, String(v)] : undefined);
+  if (o) return optionOf(change, c.id, v, String(o[1]), w);
   if (c.kind === "switch") return v ? "On" : "Off";
   return typeof v === "number" ? v.toLocaleString("en-US") : v == null || c.options ? "" : String(v);
 }
@@ -141,9 +232,20 @@ export const pictured = (d: Draw): readonly string[] =>
   d.as === "team" && d.best ? ["size.n", "size.plays", "size.each"] : d.as === "team" && !d.beside ? ["size.n", "size.each"] : (PICTURED[d.as] ?? []);
 export const PICTURED: Partial<Record<Draw["as"], readonly string[]>> = {
   team: ["size.n"], picks: ["pickmeans.each"], win: ["race.to"], due: ["lock.closes"], hearts: ["standing.lives", "coop.lives"], own: ["draft.own"], out: ["replacements.replace"], way: ["draft.order"], money: ["cap.total", "draft.budget"], again: ["repeat.repeat"],
-  captain: ["captain.times"], masks: ["traitors.count"], bounty: ["bounty.points"], right: ["parlay.times", "ticket.max"], start: ["handicap.points"], spread: ["spread.of"], pair: ["slots.slots"], keep: ["keepers.each"],
+  squares: ["squares.grid"], captain: ["captain.times"], masks: ["traitors.count"], bounty: ["bounty.points"], right: ["parlay.times", "ticket.max"], start: ["handicap.points"], spread: ["spread.of"], pair: ["slots.slots"], keep: ["keepers.each"],
 };
 
+/** A change this game hasn't got, with something in Advanced that puts it in (what counts double: "Nothing", till an episode's tapped), where the game could take it. */
+function sleeps(cat: C, change: string, s: Spec, pg: PageFacts): boolean {
+  const def = cat.changeById(change);
+  if (!def?.controls?.some((k) => k.asleep)) return false;
+  try {
+    const st = cat.changeStates(s, def.row, pg).find((x) => x.id === change);
+    return !!st && !st.on && !st.why;
+  } catch {
+    return false;
+  }
+}
 /** The controls a part opens, for this game as it stands: only what this game has, and the main few of it; `rarer`: the rest, which are Advanced's. What's worth points is the Scoring page's. */
 export function leversOf(cat: C, id: CellId | "people", s: Spec, pg: PageFacts, rarer = false): LeverOf[] {
   // A sport's lineup is its places: how many play is theirs to say, not a number of its own.
@@ -159,10 +261,10 @@ export function leversOf(cat: C, id: CellId | "people", s: Spec, pg: PageFacts, 
       on = false;
     }
     // (A show's waivers are Somebody's out's ways. How strict they feel is a show's too: a sport's come with the sport's own.)
-    if (!on || (change === "waivers" && !pg.sport)) return [];
+    if ((!on && !(rarer && sleeps(cat, change, s, pg))) || (change === "waivers" && !pg.sport)) return [];
     return cat
       .controlsFor(s, change, pg)
-      .filter((k) => RARER.has(`${change}.${k.id}`) === rarer && !["moments", "stats"].includes(k.kind as string) && (MINE[id]?.(change, k.id, s) ?? true) && !(change === "waivers" && k.id === "feel") && !(placed && change === "size" && k.id !== "each") && !(change === "room" && k.id !== "opens" && !turns))
+      .filter((k) => (on || k.asleep) && RARER.has(`${change}.${k.id}`) === rarer && !OLD.has(`${change}.${k.id}`) && !["moments", "stats"].includes(k.kind as string) && (MINE[id]?.(change, k.id, s) ?? true) && !(change === "waivers" && k.id === "feel") && !(placed && change === "size" && !["each", "places"].includes(k.id)) && !(change === "room" && !["opens", "at"].includes(k.id) && !turns))
       .map((c) => ({ change, c }));
   });
 }
@@ -172,7 +274,8 @@ export function leversOf(cat: C, id: CellId | "people", s: Spec, pg: PageFacts, 
 /** The rarer ones: each is a row in Advanced at the foot of the page, and nowhere else (the user, 2026-12-25: nothing in two places). The catalogue flags the same ones, for Start a game's
  *  "More" (tests/game-board.test.js holds the two together); they're named here because whether a part has an arrow is asked before the catalogue's here. */
 export const RARER: ReadonlySet<string> = new Set([
-  "teams.unplaced", "teams.names", "matchups.odd", "matchups.quiet", "knockouts.tie", "knockouts.quiet", "knockouts.oneLeft", "standing.cost", "standing.allOut", "bank.out", "ticket.max", "draft.short", "cap.gone", "market.fee", "slots.own", "slots.fallback", "slots.points", "keepers.fallback",
+  "teams.unplaced", "teams.names", "matchups.from", "matchups.odd", "matchups.quiet", "knockouts.tie", "knockouts.quiet", "knockouts.oneLeft", "standing.before", "standing.on", "standing.cost", "standing.allOut", "bank.out", "ticket.max", "pool.who", "pool.positions", "pool.needs", "ir.n", "ir.takes", "ir.healthy",
+  "draft.floor", "draft.short", "cap.floor", "cap.ceiling", "cap.gone", "market.floor", "market.ceiling", "market.fee", "slots.swap", "slots.own", "slots.fallback", "slots.points", "keepers.fallback", "pickmeans.worth", "squares.empty", "squares.unread", "times.on", "times.x", "traitors.reveal", "toptwist.of", "toptwist.fallback", "room.at",
   "replacements.own", "replacements.first", "repeat.fallback", "card.fallback", "only.hits", "joined.per", "joined.then", "traitors.mates", "traitors.name", "host.closes", "host.hostAnswers", "toptwist.by", "toptwist.tie", "toptwist.closes", "shakeup.unanswered", "waivers.order", "waivers.hours", "room.opens", "room.away",
 ]);
 /** What's there too, that isn't in the catalogue: where it starts, and whether lineups are kept from the others till they're due. */
@@ -196,9 +299,7 @@ export interface AdvancedOf {
   open: Open;
   pg: PageFacts;
   cells: Cell[];
-  words: LeverWords & { start?: string | null };
-  /** The season's stages by name, for one that starts with one. */
-  phases?: Record<string, string>;
+  words: LeverWords;
   /** How this game came, where that isn't the catalogue's own default for it. */
   usual?: Readonly<Record<string, unknown>>;
 }
@@ -206,7 +307,7 @@ export interface AdvancedOf {
 export const usualOf = (cat: C, s: Spec, pg: PageFacts): Record<string, unknown> =>
   Object.fromEntries((Object.keys(OPENS) as (CellId | "people")[]).flatMap((id) => leversOf(cat, id, s, pg, true)).map((x) => [leverKey(x), x.c.value ?? x.c.def]));
 /** Everything this game has set that isn't one of a part's main few, by the part it's in. A part's whole sheet and this between them are all there is, and neither says what the other does. */
-export function advancedOf(cat: C, { spec: s, run, open, pg, cells, words, phases = {}, usual = {} }: AdvancedOf): { name: string; rows: AdvancedRow[] }[] {
+export function advancedOf(cat: C, { spec: s, run, open, pg, cells, words, usual = {} }: AdvancedOf): { name: string; rows: AdvancedRow[] }[] {
   const groups = new Map<string, AdvancedRow[]>();
   const seen = new Set<string>();
   const put = (name: string, row: AdvancedRow) => (seen.add(row.key), groups.set(name, [...(groups.get(name) ?? []), row]));
@@ -218,12 +319,14 @@ export function advancedOf(cat: C, { spec: s, run, open, pg, cells, words, phase
       const value = valueOf(x, words);
       if (seen.has(key) || !value) continue;
       const can = isOpen(open, key);
-      put(part === "win" ? winOf(s).name : inWords(OPENS[part].title, words), { key, name: sayOf(x.change, x.c, words, s), value, can, changed: can && JSON.stringify(x.c.value ?? x.c.def ?? null) !== JSON.stringify(usual[key] ?? x.c.def ?? null), lever: x });
+      // (Nothing counts double, and nothing can any more: there's nothing to say.)
+      if (!can && x.c.asleep && same(x.c.value, x.c.def)) continue;
+      put(part === "win" ? winOf(s).name : inWords(OPENS[part].title, words), { key, name: sayOf(x.change, x.c, words, s), value, can, changed: can && !same(x.c.value ?? x.c.def ?? null, usual[key] ?? x.c.def ?? null), lever: x });
     }
   // When: where it starts, till it has, and whether lineups are kept back.
   if (cells.some((c) => c.id === "season") && !Array.isArray(s.stages) && !s.part) {
     const from = s.span?.from;
-    const stage = from && typeof from === "object" ? phases[from.phase] : null;
+    const stage = from && typeof from === "object" ? words.phases?.[from.phase] : null;
     const at = startOf(s);
     put("When", { key: "span.from", name: "Starts", value: stage ? cap(stage) : at === null ? "Later on" : `${cap(words.part)} ${at}`, can: isOpen(open, "span.from"), changed: false, lever: null });
   }
@@ -237,7 +340,7 @@ export const TAKES_OUT: Partial<Record<CellId, string[]>> = { captain: ["captain
 /** What a game could still have, most wanted first, and what each is called on its tile. */
 export const EXTRAS: [string, string][] = [
   ["captain", "Captain"], ["times", "Double finale"], ["bounty", "Get theirs out"], ["traitors", "Secret traitors"], ["second", "Second pick"], ["standing", "Lives"], ["bank", "Chips to bet"], ["teams", "Teams"], ["bot", "A bot"], ["handicap", "Head start"],
-  ["majority", "Read each other"], ["beatbot", "Beat the bot"], ["double", "Double or nothing"], ["jackpot", "Jackpot"], ["early", "Early pays more"], ["only", "Only some count"], ["reverse", "Backwards"], ["stake", "Stakes"], ["pot", "Split the pot"], ["cap", "On a budget"], ["spread", "One a {group}"],
+  ["majority", "Read each other"], ["beatbot", "Beat the bot"], ["double", "Double or nothing"], ["jackpot", "Jackpot"], ["early", "Early pays more"], ["only", "Only some count"], ["reverse", "Backwards"], ["stake", "Stakes"], ["pot", "Split the pot"], ["cap", "On a budget"], ["spread", "One a {group}"], ["toptwist", "Weekly twist"], ["slots", "Plus a {slot}"], ["joined", "New ones half"],
 ];
 /** Those this game, this couch and this season can take, by the catalogue's own check. A game in stages has none: each stage has its own. */
 export function extrasOf(cat: C, s: Spec, pg: PageFacts): string[] {
@@ -245,7 +348,7 @@ export function extrasOf(cat: C, s: Spec, pg: PageFacts): string[] {
   const states = cat.ROWS.flatMap((r) => cat.changeStates(s, r.id, pg));
   return EXTRAS.map(([id]) => id).filter((id) => {
     const st = states.find((x) => x.id === id);
-    if (!st || st.on || st.why || st.coming) return false;
+    if (!st || st.on || st.why || st.coming || (id === "times" && pg.sport)) return false;
     try {
       return id === "bot" ? !cat.botsFit(s) : cat.check(cat.fitToLimits(cat.applyChange(s, id, pg), pg).spec, pg).ok;
     } catch {

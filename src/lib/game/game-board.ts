@@ -24,7 +24,11 @@ export interface BoardSeason {
   next: number;
   /** What it ends on ("finale"); null: a sport's, which runs all season. */
   end: string | null;
+  /** How many before its last a league's own final is (the NFL's: a week, so nobody's final is played by teams resting their starters). */
+  rest?: number;
 }
+/** The season's line as the catalogue reads it (start-gallery PageFacts `line`). */
+export const lineOf = (se: BoardSeason): { next: number; total: number | null; rest: number } => ({ next: Math.min(se.next, se.total), total: se.open ? null : se.total, rest: se.rest ?? 0 });
 /** What the spec can't say by itself: the sport's words, the season's stages by name, this game's own points, how it ended. */
 export interface BoardFacts {
   /** A sport's league ("football/nfl"); null for a show. */
