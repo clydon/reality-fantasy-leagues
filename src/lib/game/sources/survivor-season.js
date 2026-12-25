@@ -175,7 +175,8 @@ function waitsAt(boot) {
 function stintsOf(s) {
   const { castaways, boot_mapping: boot, vote_history: votes } = s.tables;
   const sogs = uniq(boot.map((b) => b.sog_id)).sort((a, b) => a - b);
-  const epOf = new Map(boot.map((b) => [b.sog_id, b.episode]));
+  // A council is in the episode its votes say: the list of who's in is a night ahead of it here and there.
+  const epOf = new Map([...boot, ...votes].map((b) => [b.sog_id, b.episode]));
   const last = Math.max(...epOf.values());
   const out = new Map();
   for (const c of castaways) {
@@ -196,7 +197,8 @@ function stintsOf(s) {
       // Back: from the place they waited, from nowhere, or won straight back in before the next council ("Returned").
       const left = i > 0 && (was !== 'in' || voted.includes(sogs[i - 1]));
       if (now === 'in' && left && standing.slice(0, i).includes('in')) mine.backs.push(epOf.get(sogs[i]));
-      if (was === 'waiting' && now === 'gone') mine.forGood = epOf.get(sogs[i - 1]);
+      // (Beaten there between two councils: the list's own night, which is when it was seen.)
+      if (was === 'waiting' && now === 'gone') mine.forGood = rows[i - 1].episode;
     });
     mine.outs = uniq(mine.outs).sort((a, b) => a - b);
     const waited = standing.includes('waiting');

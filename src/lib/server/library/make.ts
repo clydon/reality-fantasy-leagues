@@ -323,7 +323,10 @@ export async function readAnswers(file: SeasonFile, answers: Map<number, Given> 
       if (comesBack)
         for (const x of full.a!.castaways) {
           const k = x.name.toLowerCase();
-          if (Object.entries(x).some(([f, v]) => /CameBack$/.test(f) && v === "yes")) left.delete(k);
+          const back = Object.entries(x).some(([f, v]) => /CameBack$/.test(f) && v === "yes");
+          // Out and back the one night (somebody took their place): in one night whoever went into it in goes first.
+          if (back && !left.has(k) && x.leftTheGame === "yes") continue;
+          if (back) left.delete(k);
           if (x.leftTheGame !== "yes") continue;
           if (left.has(k)) out.problems.push(`Episode ${n}: ${x.name} leaves again after leaving in Episode ${left.get(k)}, and neither reader says they came back: whether they left has to be settled`);
           left.set(k, n);

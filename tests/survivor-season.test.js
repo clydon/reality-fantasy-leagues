@@ -90,6 +90,10 @@ test("who left and came back, council by council: from a place they wait, straig
   assert.deepEqual(stints.get("Gus Weir"), { outs: [2], backs: [], forGood: 3 });
   assert.deepEqual(stints.get("Fay Spire"), { outs: [3, 6], backs: [6], forGood: null });
   assert.deepEqual([stints.get("Eli Hall").outs[0], stints.get("Eli Hall").backs], [5, [6]]);
+  // The list of who's in has a council a night late: its votes say when it was.
+  const late = comesBack();
+  late.tables.boot_mapping = late.tables.boot_mapping.map((b) => (b.sog_id === 3 ? { ...b, episode: b.episode + 1 } : b));
+  assert.deepEqual(S.stintsOf(late).get("Fay Spire").outs, [3, 6]);
   // Two of them came back, so a season like it waits for rules that say so; the ordinary one has none.
   assert.equal(S.shapeOf(back).comesBack, 2);
   assert.equal(S.stintsOf(s).size, 0);

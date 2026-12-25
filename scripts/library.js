@@ -219,7 +219,7 @@ const commands = {
     for (const h of out.how) tally[h.how] = (tally[h.how] ?? 0) + 1;
     console.log(`${show.name} ${n}: ${f.cast.answer.castaways.length} people, ${f.cast.answer.castaways.filter((c) => c.photoUrl).length} with a photo; ${f.episodes.length} episodes; ${out.read.results.reduce((m, x) => m + x.agreed, 0)} results`);
     console.log(`  answers: ${Object.entries(tally).map(([k, v]) => `${v} ${k}`).join(", ")}`);
-    if (out.shape.comesBack) console.log(`  ${out.shape.comesBack} came back into the game: held until the app can say that (docs/SHOW-GAPS.md, row 1)`);
+    if (out.shape.comesBack && !f.season.rules.blocks.twists.some((t) => t.type === "comeback")) console.log(`  ${out.shape.comesBack} came back into the game: held until the app can say that (docs/SHOW-GAPS.md, row 1)`);
     // What nobody could say, counted by question: a line each, and never a no.
     const blank = {};
     for (const h of out.how) if (["none", "split"].includes(h.how)) (blank[h.key] ??= new Set()).add(h.n);
