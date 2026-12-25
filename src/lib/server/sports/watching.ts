@@ -16,6 +16,7 @@ import { switchOn } from "../guard";
 // themselves, so their own pages say what everybody's do. Turned off, their marks on it are taken back, on every couch of theirs (`everywhere`).
 //
 //   GET  /api/sports/watching?couch=&league=   { watching: [{ game, userId, name }], in: [the same: who said so before it started] }
+// And with nobody else from the couch on it, its letters let nobody else in (letters.ts shutBehind).
 //   POST /api/sports/watching?couch=           { league, game, on, at?: when it starts, everywhere? }
 
 export interface Watching {

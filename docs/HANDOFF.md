@@ -20,6 +20,9 @@ puts its build notes in its plan, not here.
 ## Live (production = origin/master: the clock's episode write-ups fixed, pushed 2026-12-06 night)
 
 Newest first. The plan or archive section named holds the detail.
+- **A friend's four letters, on the couch's own watch along of a game: built, not released** (2026-12-25, branch `one-room-2`, over `one-room-1`; [one-room-shape.md](design-round/one-room-shape.md), "3, the first piece, as built"). **Migration 0522.** gameyourshow.com/AKRM opens on whose it is and who wins, then a name, and they're in the
+  talk with no password; Caddy's file is as it was. Anything new in the live view that asks by the couch's id has nobody to ask for a guest: `roomId` is the talk's, `couchId` is null (`live-view.tsx`). Left: BACKLOG 1000 (the questions, then an episode), 1005 to 1007. To reuse: `check-letters.js` (somebody trying each way of spoiling it; `--propped` takes
+  twenty stops away in turn), `check-letters-pages.js` (two phones on real pages), and `every-door.js`.
 - **One Home: built, not released** (2026-12-25, branch `old-home-out`, with release-521 to b750a20d4 joined in; [PLAN-hub.md](PLAN-hub.md), "One Home"). No migration. The older Home, its switch in Settings, the TV guide's page and
   the hub's lab are out; somebody with nothing on Home yet has a page of its own (`channels/first-page.tsx`). To reuse: `home-ways.js` (Home as a hand uses it, for any check), `check-first-page.js`
   (nineteen kinds of person, on a built release too). Later: the two columns nobody reads (BACKLOG 985). In the same branch, found by its checks: "Not yet" to "Watched all of Episode 4?", asked from Home or a

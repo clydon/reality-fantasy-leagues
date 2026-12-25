@@ -6,7 +6,7 @@
 //
 //   lock     play-cannot-ask, play-cannot-act: from the page's own console, signed in to the app beside it, every one of our routes by every way a
 //            page has of reaching one; a window of the app's opened from it; and the build with a route of ours pasted in, which has to fail
-//   door     the letters: found, wrong, a pasted address, the address with them in it; no score of a game that's on; day-gone and no signal, said
+//   door     the letters: found, wrong, a pasted address, the address with them in it, a friend's own; no score of a game that's on; day-gone and no signal, said
 //   name     one that won't do, and the next one that does     host   both switches, who's here, Remove and Undo, asked in, asked back
 //   room     the questions, the talk, what won't go, hidden words, a vote on somebody    taken  taken out: the page, asking, let back
 //   trivia   the lobby's: written from this phone's own numbers, grey till tapped, the run, who was last, the crown, and gone as it starts
@@ -278,6 +278,12 @@ RUN.door = async (T) => {
     await p.context().unroute(ROOMS);
   }
   ok(s.errors.filter((e) => !/Failed to load|429|500|ERR_|1027/.test(e)).length === 0, "nothing thrown", s.errors.filter((e) => !/Failed to load|429|500|ERR_/.test(e)).join(" / "));
+  // A friend's own watch along has four letters too, which no party ever has (src/lib/letters.ts): typed here they're the app's page, and the rooms never hear.
+  const heard = [];
+  p.on("request", (r) => ROOMS.test(r.url()) && heard.push(r.url()));
+  await p.locator("[data-code-box]").fill("akrm");
+  ok(await p.waitForURL(/\/AKRM$/, { timeout: 8_000 }).then(() => true, () => false), "a friend's own letters go to the friend's page", p.url());
+  ok(!heard.length, "and the rooms aren't asked", heard.join(" "));
   await s.close();
 };
 

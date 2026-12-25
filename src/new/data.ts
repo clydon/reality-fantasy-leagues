@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "r
 import { phoneTimeZone } from "@/lib/api";
 import { MAX_SCREEN_PARTS, screenPartOf } from "@/lib/screen-parts";
 import { useMeMaybe } from "./session";
-import { resolveFaces } from "@/lib/faces";
+import { resolveNear } from "@/lib/faces";
 import { leagueName } from "@/lib/sports/matchup";
 import type { DraftSoon } from "@/lib/game/draft-soon";
 import type { LineupNeed } from "@/lib/sports/lineup-due";
@@ -23,6 +23,7 @@ import type { SeasonStats } from "@/lib/server/season-stats";
 import type { LeagueTable, PlayerGame } from "@/lib/server/sports/leaders";
 import type { ChatLine } from "@/lib/server/couch-chat";
 import { isJustMe, setJustMe, useJustMe } from "./just-me";
+import { passOf } from "./pass";
 import { afterSaying } from "@/lib/after-saying";
 import type { RoomChat, RoomLine } from "@/lib/server/league-chat";
 import type { Backstage, Chosen, PasteResult } from "@/lib/server/backstage";
@@ -406,7 +407,7 @@ async function getOne<T>(path: string): Promise<T> {
   const res = await ask(path);
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw Object.assign(new Error(body.error || `Request failed (${res.status})`), { status: res.status });
+    throw Object.assign(new Error(body.error || `Request failed (${res.status})`), { status: res.status, said: body });
   }
   return res.json();
 }
@@ -828,8 +829,9 @@ export async function postToCouch(seasonId: string, couchId: string, text: strin
 
 // ---- a league's room (GET/POST /api/sports/league/chat?league=&couch=, league-chat.ts; docs/PLAN-sports-couch.md B1 session 5) ----
 
-const roomUrl = (league: string, couchId: string, rest = "", query: Record<string, string> = {}) =>
-  `/api/sports/league/chat${rest}?${new URLSearchParams({ league, couch: couchId, ...query })}`;
+/** `room`: a couch's id, or somebody's way into the one game they came by its letters (pass.ts byPass). */
+const roomUrl = (league: string, room: string, rest = "", query: Record<string, string> = {}) =>
+  `/api/sports/league/chat${rest}?${new URLSearchParams({ league, ...((p): Record<string, string> => (p ? { pass: p } : { couch: room }))(passOf(room)), ...query })}`;
 
 /** The game's watch along open here, by its room: the room's poll says so as it asks (docs/PLAN-watch-along-talk.md, slice 5: who's on it
  *  rides the poll that's there). `clock`: a clock of your own, where it is; null live. */
@@ -872,14 +874,61 @@ export function useLeagueRoom(league: string, couchId: string | null, since: Pic
       if (have?.v) query.v = have.v;
       const on = onGame.get(`${league}|${couchId}`)?.();
       if (on) Object.assign(query, { on: on.event }, on.clock != null ? { clock: String(Math.round(on.clock)) } : {}, on.running ? {} : { still: "1" }, on.told ? { told: "1" } : {});
-      const body = await get<RoomChat | { unchanged: true; v: string; here?: RoomChat["here"] }>(roomUrl(league, couchId as string, "", query));
-      return "unchanged" in body && have ? { ...have, here: body.here } : (body as RoomChat);
+      const body = await get<RoomChat | ({ unchanged: true; v: string } & Pick<RoomChat, "here" | "night" | "guest" | "people">)>(roomUrl(league, couchId as string, "", query));
+      // (Who's on it, and by what letters, is said each time; the lines only when they've changed.)
+      return "unchanged" in body && have ? { ...have, here: body.here, night: body.night, guest: body.guest, people: withPeople(have.people, body.people) } : (body as RoomChat);
     },
     enabled: !!couchId,
     refetchInterval: 5_000,
     refetchIntervalInBackground: false,
+    // Not let in any more (a guest who's out: `outOf`): asking again wouldn't change it.
+    retry: (n, e) => n < 3 && !outOf(e),
   });
 }
+type RoomPerson = NonNullable<RoomChat["people"]>[number];
+const withPeople = (had: RoomPerson[] | undefined, more: RoomPerson[] | undefined) => (had && more ? [...new Map([...had, ...more].map((x) => [x.userId, x])).values()] : (more ?? had));
+/** Why somebody who came by the letters isn't in it any more, in the server's words (server/letters.ts OUT), or null for anything else that went wrong. */
+export const outOf = (e: unknown): { why: string; words: string } | null => {
+  const x = e as (Error & { said?: { out?: string } }) | null;
+  return x?.said?.out ? { why: x.said.out, words: x.message } : null;
+};
+
+/** Who's in a game's watch along and on no couch with you, with the faces they go by, as its room last said (it's never asked here): whoever came by its
+ *  letters; to one of them, everybody. */
+export function useRoomPeople(league: string, room: string | null): RoomPerson[] {
+  // (No way of asking of its own: a refetch would take it for the room's, and ask without saying you're on it.)
+  const { data } = useQuery<RoomChat, Error, RoomPerson[]>({ queryKey: ["new-design", "room", league, room, null], enabled: false, select: peopleIn });
+  return data ?? NOBODY_NEW;
+}
+const NOBODY_NEW: RoomPerson[] = [];
+const peopleIn = (r: RoomChat): RoomPerson[] => r.people ?? r.night?.guests.map(({ userId, name, face, colour }) => ({ userId, name, face, colour })) ?? NOBODY_NEW;
+
+export type LettersGame = { name: string; at: string | null; sides: { id: string; short: string; abbr: string | null; color: string | null }[] };
+/** The letters on your couch's watch along of a game (server/letters.ts): on or off, and somebody who came by them out, or back. The room's read has what each
+ *  says at once, on this phone, and in its next answer on everybody's. */
+export function useLettersActions(couchId: string | null, league: string, event: string) {
+  const client = useQueryClient();
+  return useMemo(() => {
+    const at = { couch: couchId, league, event };
+    const put = (night: NonNullable<RoomChat["night"]>) => {
+      client.setQueryData<RoomChat>(["new-design", "room", league, couchId, null], (r) => (r ? { ...r, night, here: r.here?.filter((h) => !h.guest || night.guests.some((g) => g.userId === h.userId && g.in)) } : r));
+      return night;
+    };
+    const ask = (rest: string, body: Record<string, unknown>) => post<NonNullable<RoomChat["night"]>>(`/api/letters${rest}`, { ...at, ...body }).then(put);
+    const lines = () => client.invalidateQueries({ queryKey: ["new-design", "room", league, couchId] });
+    return {
+      turn: (on: boolean, game: LettersGame) => ask("", { on, game }),
+      out: (who: string) => ask("/out", { who }).then(lines),
+      back: (who: string) => ask("/out", { who, undo: true }).then(lines),
+    };
+  }, [client, couchId, league, event]);
+}
+/** The watch alongs you're in by somebody's letters, as the server has it: for a phone that holds a pass to one (pass.ts). */
+export const usePassesIn = (enabled: boolean) =>
+  useQuery({ queryKey: ["new-design", "passes"], queryFn: () => get<{ passes: { pass: string }[] }>("/api/letters"), select: passesIn, enabled, refetchInterval: 60_000 });
+const passesIn = (d: { passes: { pass: string }[] }) => d.passes.map((p) => p.pass);
+/** Gone from somebody else's watch along, for good unless they come by the letters again: whether those would let them in now. */
+export const leaveByPass = (pass: string) => post<{ back: boolean }>("/api/letters/leave", { pass }).then((r) => r.back);
 
 /** The league's Chat tab badge: how many messages you haven't read (every 30 s). */
 export function useRoomBadge(league: string, couchId: string | null) {
@@ -2091,8 +2140,9 @@ function facesOf(h: Home): Map<string, HomeFace> {
   const m = new Map<string, HomeFace>();
   m.set(h.user.id, { colour: h.user.colour ?? null, picture: h.user.picture ?? null, face: h.user.face ?? null });
   for (const c of h.couches) for (const x of c.members) if (!m.has(x.userId)) m.set(x.userId, { colour: x.colour ?? null, picture: x.picture ?? null, face: x.face ?? null });
+  const own = [...m].map(([id, f]) => ({ id, face: f.face }));
   for (const x of h.mates ?? []) if (!m.has(x.userId)) m.set(x.userId, { colour: x.colour, picture: null, face: x.face });
-  const drawn = resolveFaces([...m].map(([id, f]) => ({ id, face: f.face })));
+  const drawn = resolveNear(own, (h.mates ?? []).map((x) => ({ id: x.userId, face: x.face })));
   for (const [id, f] of m) f.face = drawn.get(id) ?? f.face;
   DRAWN.set(h, m);
   return m;

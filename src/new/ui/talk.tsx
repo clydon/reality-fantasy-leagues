@@ -313,7 +313,8 @@ function AmountWord({ amount, none, open, onOpen }: { amount: (typeof AMOUNTS)[n
       onClick={onOpen}
       className="nd-press relative z-[6] ml-auto flex h-10 flex-none items-center gap-1.5 pl-2 text-detail font-bold text-muted-foreground before:absolute before:-inset-y-0.5 before:inset-x-0 before:content-['']"
     >
-      <i aria-hidden className={`size-1.5 rounded-full ${amount === "off" || none ? "bg-edge" : "bg-[#ff4500]"}`} />
+      {/* (Its room is who's here's, on the narrowest phones: the word after it says the same.) */}
+      <i aria-hidden className={`size-1.5 rounded-full max-[359px]:hidden ${amount === "off" || none ? "bg-edge" : "bg-[#ff4500]"}`} />
       Reddit <span className="text-foreground">{none ? "none yet" : AMOUNTS.find((x) => x.k === amount)!.word.toLowerCase()}</span>
       <ChevronDown className="size-4" aria-hidden />
     </button>
@@ -364,8 +365,9 @@ export function Talk({
   attrs?: Record<`data-${string}`, boolean>;
   /** Paused: what Reddit's saying now stands still too. */
   still?: boolean;
-  /** Finding another thread, in Reddit's panel. */
-  finder: Finder;
+  /** Finding another thread, in Reddit's panel. Null for somebody who adds none here (a guest, by a friend's letters): then with no thread there's nothing said
+   *  of Reddit at all. */
+  finder: Finder | null;
   onPanel?: (open: boolean) => void;
 } & Words) {
   const [amount, setAmount] = useAmount();
@@ -578,7 +580,7 @@ export function Talk({
         <Loader className="size-3.5" aria-hidden />
         Reddit isn&rsquo;t answering. Trying again.
       </li>
-    ) : amount !== "off" && none ? (
+    ) : amount !== "off" && none && finder ? (
       <li data-talk-none="none" className="flex-none">
         <button type="button" onClick={() => openPanel("find")} className="flex h-11 w-full items-center gap-2 px-1 text-left text-body-small text-muted-foreground">
           <i aria-hidden className="size-1.5 flex-none rounded-full bg-edge" />
@@ -601,7 +603,7 @@ export function Talk({
       <div ref={pane} style={{ flex: "1 1 0" }} className="relative flex min-h-0 flex-col">
         <div data-talk-head className="flex h-10 flex-none items-center gap-2 px-3">
           {left}
-          <AmountWord amount={allOff ? "off" : amount} none={none && amount !== "off"} open={panel != null} onOpen={() => openPanel("main")} />
+          {(finder || !none) && <AmountWord amount={allOff ? "off" : amount} none={none && amount !== "off"} open={panel != null} onOpen={() => openPanel("main")} />}
         </div>
         {/* What friends say, said once to a screen reader; Reddit's lines never interrupt it. */}
         <p aria-live="polite" data-talk-said className="sr-only">

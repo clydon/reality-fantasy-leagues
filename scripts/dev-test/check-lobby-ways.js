@@ -178,7 +178,7 @@ const outTo = (page) => page.waitForURL(/\/play#join-/, { timeout: 15000 }).then
       if (await jump.count()) await jump.click();
       await p.locator("[data-talk-here]").or(show).first().waitFor({ timeout: 30000 });
       if (await show.count()) await show.click();
-      await p.locator("button[data-talk-here]").click({ timeout: 30000 });
+      await p.locator("button[data-here-open]").first().click({ timeout: 30000 });
       const every = p.locator("[data-watch-everybody]");
       await every.waitFor({ timeout: 20000 });
       check(/64 are in/.test(await every.innerText()), "and Watch with everybody is under who's here", said(await every.innerText()));

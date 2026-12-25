@@ -100,6 +100,16 @@ export function resolveFaces(people: { id: string; face: unknown }[]): Map<strin
   return out;
 }
 
+/** The same, where some are yours (`own`: you and your couches') and others only passing: in a game of yours, or come by a watch along's letters. Theirs give way,
+ *  so a stranger who picked the dog too never makes somebody of yours another animal. */
+export function resolveNear(own: { id: string; face: unknown }[], passing: { id: string; face: unknown }[]): Map<string, string> {
+  const drawn = resolveFaces(own);
+  const rest = passing.filter((p) => !drawn.has(p.id));
+  if (!rest.length) return drawn;
+  const worn = new Set([...drawn.values()].filter((f) => f !== "initial"));
+  return resolveFaces([...[...drawn].map(([id, face]) => ({ id, face })), ...rest.map((p) => ({ id: p.id, face: worn.has(choiceOf(p.face) ?? "") ? null : p.face }))]);
+}
+
 /** One face each on a page, over faces already resolved where they're known (a stranger's null takes a free one). */
 export function distinctFaces(people: { id: string; face: FaceChoice | undefined }[]): Map<string, string> {
   return resolveFaces(people);

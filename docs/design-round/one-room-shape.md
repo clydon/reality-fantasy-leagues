@@ -95,12 +95,12 @@ A sister of sixty, told nothing, got the idea at the three phones, and would say
 |---|---|---|
 | **1, built** | The line over the talk says "Just you. The couch can walk in", and a tap has the couch's switch | Nothing new kept: the phone stops saying it's there |
 | **2, built** | /play says watch along, and a party's page says "With Sam" | Words |
-| **3** | The letters, on the couch's own watch along of a game: Dev's in, and Rose is told who he is | Slice 5 of [PLAN-ways-in.md](../PLAN-ways-in.md) (`nightAccess`), with four letters for its door. An account first; somebody without one waits for the two systems to meet |
+| **3, its first piece built** | The letters, on the couch's own watch along of a game: Dev's in, and Rose is told who he is | Slice 5 of [PLAN-ways-in.md](../PLAN-ways-in.md) (`nightAccess`), with four letters for its door, and slice 3's account by a name alone. The way in and the talk are built; then the questions; then an episode |
 | **4** | What we're playing: one sheet, in place of Make a game on this and the two switches in Your calls. Three picks at the half first | The couch's games of one night, which exist, behind one button; and whose turn it is to press it |
 | **5** | Before it starts, everybody on the two teams' ground, with trivia | The party's own, on the couch's screen |
 | **6** | With anybody | [PLAN-guests.md](../PLAN-guests.md), "Public rooms" |
 
-The hard part is under 3: a couch's watch along is on our server and a party's at Cloudflare, and nobody without an account reaches ours. Until they meet, the party stays where it is and looks the same.
+The hard part was under 3: a couch's watch along is on our server and a party's at Cloudflare. They haven't met, and needn't yet: a name alone is an account now, so a friend with none reaches ours, and the party stays where it is and looks the same.
 
 ### 1, as built
 
@@ -149,19 +149,53 @@ nine on in turn, and it notices every one.
 
 *Code* stays: it's what people call it. The front page doesn't say party anywhere in 5.21, so there was nothing there to keep; when it sells one, that's the word.
 
-### 3, before it's started: the letters, on the couch's own watch along
+### 3, the first piece, as built: the way in and the talk, for a game
 
-*To be read before any of it is built.* **What people see:** Invite, beside your face. It turns on the second switch, "Anyone with the letters", and shows four letters to send. Dev types them, signs in, and he's in. Everybody there is told once who he is: "Dev isn't on the couch. Sam sent the letters." He sees nothing
-from before he came, and nothing after he goes.
+**What people see.** Sam's phone has **+ Invite** beside his face, on the line over the talk. One tap, and there are four letters as large as the phone, gameyourshow.com/AKRM, and **Send it**, which is his phone's own share sheet. From then on the letters are beside his face, with whoever came by them after: the
+couch on one side, everybody else on the other. **Who can come in** has both switches, the couch and anyone with the letters. Dev taps the link: "Watch with Sam", "On now, 2 here", and **Who wins?**, the two teams as two buttons. The tap lights his team and puts a name and an animal in the place kept for them; **Go in**, and he's in, live, with
+no password. Riley walks in later, and the first thing she reads, where the newest is, is "Dev isn't on the couch. Sam sent the letters. What you say here, Dev sees too." Once. His row under who's here has whose letters, who he says wins, and **Take out**, with an Undo.
 
-**What's hard, hardest first:**
+The line over the talk is on every phone on a couch: your face, the letters or + Invite, how many are here or who's dropped off, and Reddit's word. The words are always whole, from 320 wide up; it's the faces that give way, whoever the words name last (`ui/here.tsx` `fitting`).
 
-1. **Everything in the live view is asked by the couch's id, and Dev may never have it** (that's what keeps a guest out of the rest: PLAN-ways-in, 1b). Five routes: the talk, with who's here in it; the questions; the Reddit threads; who's watching; and the couch's games on it, which he doesn't get. The others have to take the letters in place of a couch, and the server finds the couch.
-   Step 1 already gave the view a second kind of room besides the couch's (your own), so this is a third.
-2. **One address, two systems.** gameyourshow.com/KQRM is the party's page, which isn't allowed to talk to our server at all (its own rule, in the Caddyfile). So ours have to be told apart before anything's asked: letters that begin with one the party's skips (it has no vowels), which Caddy sends to the app. Whoever types ours into /play is sent on.
-3. **The couch off and the letters on** (the office) has nowhere to live: a watch along's talk and questions belong to a couch. That's a new thing to keep, and a migration of its own. **Leave it out at first:** the letters come with the couch, and turning the couch off turns them off.
-4. **An account, at kickoff.** A name and a password on a small phone while the game starts. The first pick, then a name (PLAN-ways-in, slice 3) is the real answer, and should come before this or with it.
-5. **Faces.** Dev knows nobody's and they don't know his: who's here has to bring each face with it, the animal, never a photo.
+**Settled** (the main session, December 25):
 
-**To decide:** who can turn the letters off, and take somebody out (I'd say anybody on the couch who's in it); whether what Dev said stays in the couch's Chat (I'd say yes, with his name). **Order:** the way in and the talk, for a game (a migration: the letters, and who came by them); then the questions with him in them; then an
-episode, which has clocks of its own. A check like step 1's, the other way round: Dev asks every address, and nothing of the couch's but this game while he's in it.
+| | |
+|---|---|
+| Who can turn the letters off, or take somebody out | Anybody on the couch |
+| Letters off | Nobody new. Whoever's in stays, and the same letters work when they're on again |
+| Taken out | At once, with what they said tonight, and the letters change, since they had them. Undo puts all of it back, for two minutes, and their phone goes back in by itself. With two taken out, it never brings back letters the other one has |
+| The couch's switch off | The letters go off with it, unless somebody else from the couch is still there |
+| The last of the couch goes | They all do, five minutes on (twenty where the phone's only gone quiet): "Sam's gone. That's it for tonight" |
+| The game's over | Half an hour after the final |
+| What Dev said | Stays in the couch's Chat, with his name and his face |
+| An account | His name is one, on that phone. Settings, Account has "Choose a password", for another; and signing out without one says there's no way back |
+
+**Which page the letters are.** Ours begin with A, E, U or Y, then three of the party's eighteen, so no address can be both. The server's own file isn't changed: its rule for a party's has never matched one of ours. `tests/letters.test.js` reads that rule and holds the two apart.
+
+| Typed | Opens |
+|---|---|
+| A party's, KQRM, today's or an old one | The party's page, as now. The app never hears of it |
+| Ours, AKRM | The door |
+| Four that are neither (KARM, SKRM), or ours that nobody has | "Nobody has those letters", with a box to try again; either kind typed there goes where it should |
+| Four that a page of ours has (/home, /desk) | That page: the letters come after every one of them (next.config.ts, `fallback`) |
+| Ours, in the party's own box | The door |
+
+**What somebody could do on purpose, and what stops it** (`src/lib/server/letters-gate.ts`, `letters.ts`; each is tried by `node scripts/dev-test/check-letters.js`, and `--propped` takes twenty of them away in turn: it notices every one):
+
+| | |
+|---|---|
+| Try letters till they work | Five wrong ones and that address waits a minute, then two, four, to an hour: about 45 tries in a game, of 23,328. An IPv6 address counts by its home |
+| Read back, or read the couch's anything else | His phone's never told whose couch it is. It says a *pass*, for that one game, and the server finds the couch; what's his to read begins the second he came. Asked every address the app answers, as him, there's not a word of theirs |
+| Stay, once he's out | The pass is asked at every read and every word |
+| Leave accounts lying about | None's made for somebody who isn't let in: the letters off, or it's full |
+| Be Riley | A name that's somebody's there, or looks like it (R i l e y, r1ley), is a no |
+| Bring a crowd | Twenty-five at once; eight new accounts an hour from one address |
+| Put a link of his in front of them | No links in the talk, and no Reddit thread: his page doesn't offer to add one, nor say there's none, and the route refuses it, whatever couch he says it's for, while he's there and once he's been taken out |
+| Fill the talk | A line every five seconds, and slower with nobody answering; the party's own filter; never the same line twice; nobody's phone buzzes for him; and a line of his is said when he typed it, whatever moment his phone claims |
+
+**How it's kept.** `watch_letters` and `watch_guests` (migration 0522), swept after 90 and 30 days. Who's there is in the server's memory, as it was. On the phone, `src/new/pass.ts` has the pass in place of a couch's id, and everything of the couch's that isn't the talk simply has no couch to ask by. Closed by its ×, he's still in it, and a bar on every page
+goes back (`sports/pass-return.tsx`). His face is one the couch's phones know from then on (`own-face.ts` gameMates), and gives way to theirs: a stranger who's a dog too never makes Sam another animal (`faces.ts` resolveNear). `check-letters-pages.js` walks it on real pages, two phones at once.
+
+**What it hasn't, on purpose.** Dev isn't asked anything during the game, and Sam's games aren't there for him: that's the next piece. What he said wins is beside his name and counts for nothing yet. Somebody on no couch has no Invite: a watch along's talk belongs to a couch.
+
+**Next:** the questions with him in them; then an episode, which has clocks of its own. The couch off and the letters on (the office) still has nowhere to live.

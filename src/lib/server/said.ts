@@ -273,8 +273,9 @@ export interface OnGameNow {
 const gameReader = (me: string, reach: ReadonlyMap<string, number>): SaidReader => ({ me, here: true, mark: Infinity, fold: null, shares: () => true, game: (l) => gameReached(l, reach) });
 
 /** A couch's room about a league, as somebody may have it: `where` its lines, $1 the couch and $2 the league (league-chat.ts WHERE). */
-export async function leagueRoom(me: string, s: { couchId: string; league: string; where: string }, on: OnGameNow | null = null): Promise<Room> {
-  const params = [s.couchId, s.league];
+/** `more`: what else `where` names, from $3 on (somebody who came by the letters has the one game, from when they came: letters.ts). */
+export async function leagueRoom(me: string, s: { couchId: string; league: string; where: string; more?: unknown[] }, on: OnGameNow | null = null): Promise<Room> {
+  const params = [s.couchId, s.league, ...(s.more ?? [])];
   const reach = (
     await reachOf(
       [me],
