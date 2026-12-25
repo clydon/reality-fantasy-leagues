@@ -173,6 +173,9 @@ const outTo = (page) => page.waitForURL(/\/play#join-/, { timeout: 15000 }).then
       check(p.url().includes(`event=${pats}`), "Your couch: its watch along", p.url());
       // (Held, it asks from where: live, with the score.)
       const show = p.getByRole("button", { name: "Show it" });
+      const jump = p.getByRole("button", { name: /Jump to live/i });
+      await p.locator("[data-talk-here]").or(jump).first().waitFor({ timeout: 30000 });
+      if (await jump.count()) await jump.click();
       await p.locator("[data-talk-here]").or(show).first().waitFor({ timeout: 30000 });
       if (await show.count()) await show.click();
       await p.locator("button[data-talk-here]").click({ timeout: 30000 });

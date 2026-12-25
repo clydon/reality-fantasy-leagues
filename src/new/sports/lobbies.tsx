@@ -143,7 +143,7 @@ function WhoWith({ x, couch, open, onOpenChange, onChoose }: { x: On; couch: Who
     <Sheet open={open} onOpenChange={onOpenChange} title="Watch along" subtitle={gameLine(`${x.game.away.name} at ${x.game.home.name}`, x.game.clock)}>
       <div data-who-with={x.game.id} className="grid grid-cols-2 gap-1.5 pb-2">
         <button type="button" data-with="couch" onClick={() => onChoose("couch")} className={door}>
-          <span aria-hidden className="flex h-[128px] w-full items-end justify-center gap-1.5 bg-secondary pb-3">
+          <span aria-hidden className="flex h-[128px] w-full items-end justify-center gap-1.5 bg-secondary pb-3 max-[359px]:[&>*]:[zoom:.78]">
             {beside[0] && <Avatar id={beside[0].userId} name={beside[0].name} size={42} />}
             <span className="mx-0.5 rounded-[3px] outline-2 outline-offset-1 outline-foreground">
               <Avatar id={me.id} name={me.name} size={56} />
@@ -154,7 +154,7 @@ function WhoWith({ x, couch, open, onOpenChange, onChoose }: { x: On; couch: Who
           <span className={line}>{couchLine(x.couch.map((w) => w.name))}</span>
         </button>
         <button type="button" data-with="all" onClick={() => onChoose("all")} className={door}>
-          <span aria-hidden className="relative flex h-[128px] w-full flex-wrap content-end justify-center gap-[3px] overflow-hidden px-2 pb-3">
+          <span aria-hidden className="relative flex h-[128px] w-full flex-wrap content-end justify-center gap-[3px] overflow-hidden px-2 pb-3 max-[359px]:[&>*:nth-child(n+19)]:hidden">
             <Halves g={x.game} />
             <span className="absolute inset-0 bg-black/20" />
             {x.here ? <Crowd n={Math.min(x.here, 24)} size={24} /> : Array.from({ length: 4 }, (_, i) => <Pet key={i} size={32} bot />)}
