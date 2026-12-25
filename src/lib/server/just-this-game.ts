@@ -37,7 +37,10 @@ export interface KeptGame {
 
 export interface JustGames {
   name: string;
+  /** What they'd keep that's still going; somebody with nothing going, all they've played. */
   keeps: KeptGame[];
+  /** And how many they've finished, which stay theirs too. */
+  past: number;
   /** The couch's other games, which they'd stop seeing: how many are still going. */
   others: number;
 }
@@ -49,19 +52,19 @@ async function theirGames(couchId: string, userId: string): Promise<{ mine: Game
   return { mine, others: all.filter((g) => !g.yourRole && !g.archived && !g.liveCall) };
 }
 
-/** How many of these are still being played. A couch keeps every game it's had, and last month's coin toss is nothing to lose sight of: a show's is till its
+/** Which of these are still being played. A couch keeps every game it's had, and last month's coin toss is nothing to keep or to lose: a show's is till its
  *  season's over, a sport's while there's a game of its to come or one that started in the last half day. */
-async function going(list: Game[]): Promise<number> {
-  if (!list.length) return 0;
+async function going(list: Game[]): Promise<Set<string>> {
+  if (!list.length) return new Set();
   const { rows } = await pool.query(
-    `SELECT count(*)::int AS n FROM leagues l ${LEAGUE_SEASON_JOIN}
+    `SELECT l.id FROM leagues l ${LEAGUE_SEASON_JOIN}
       WHERE l.id = ANY($1::uuid[]) AND CASE WHEN s.kind <> 'sport' THEN ss.status IS DISTINCT FROM 'completed'
         ELSE NOT EXISTS (SELECT 1 FROM season_events e WHERE e.season_id = ss.id)
           OR EXISTS (SELECT 1 FROM season_events e WHERE e.season_id = ss.id AND e.starts_at > now() - interval '12 hours' AND e.episode >= COALESCE((l.settings->>'startEpisode')::int, 1)
                        AND e.episode <= COALESCE((l.settings->>'endEpisode')::int, e.episode)) END`,
     [list.map((g) => g.leagueId)]
   );
-  return rows[0].n as number;
+  return new Set(rows.map((r) => r.id as string));
 }
 
 /** Whoever started the couch, asking about somebody else on it who plays something there. */
@@ -80,14 +83,16 @@ async function about(user: SessionUser, couchId: string, userId: string, db: Que
 export async function justGames(user: SessionUser, couchId: string, userId: string): Promise<JustGames> {
   const name = await about(user, couchId, userId);
   const { mine, others } = await theirGames(couchId, userId);
-  const kept = mine.filter((g) => !g.liveCall);
+  const all = mine.filter((g) => !g.liveCall);
+  const on = await going([...all, ...others]);
+  const now = all.filter((g) => !g.archived && on.has(g.leagueId));
+  const kept = now.length ? now : all;
   const headers = await seasonHeaders([...new Set(kept.map((g) => g.seasonId).filter((id): id is string => !!id))]);
-  // The ones still going first: those are what they're there for.
-  const keeps = [...kept].sort((a, b) => Number(a.archived) - Number(b.archived)).map((g): KeptGame => {
+  const keeps = kept.map((g): KeptGame => {
     const h = g.seasonId ? headers.get(g.seasonId) : undefined;
     return { leagueId: g.leagueId, seasonId: g.seasonId, name: g.on ? sportsGameName(g) : g.name.trim() || g.gameName, show: h?.show.name ?? g.gameName, artUrl: h?.show.artUrl ?? null, league: h?.sportsLeague ?? null };
   });
-  return { name, keeps, others: await going(others) };
+  return { name, keeps, past: all.length - kept.length, others: others.filter((g) => on.has(g.leagueId)).length };
 }
 
 interface Was {
