@@ -116,7 +116,15 @@ const at = (xs, f) => [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math
       await wait(1_500);
       const on = people.filter((p) => p.ws?.readyState === 1);
       const night = on.map((p) => JSON.stringify([p.s.calls.filter((c) => c.shut).map((c) => [c.id, (c.said ?? []).length]), p.s.lines.length]));
-      const most = night.sort((a, b) => night.filter((x) => x === b).length - night.filter((x) => x === a).length)[0];
+      const most = [...night].sort((a, b) => night.filter((x) => x === b).length - night.filter((x) => x === a).length)[0];
+      // Whose isn't, and by what: somebody told to stop typing still sees their own lines, and nobody else does.
+      const [mostCalls, mostLines] = JSON.parse(most);
+      const odd = on.flatMap((p, i) => {
+        if (night[i] === most) return [];
+        const [calls, lines] = JSON.parse(night[i]);
+        return [`${p.name}${p.troll ? " (a troll)" : ""} ${lines - mostLines >= 0 ? "+" : ""}${lines - mostLines} lines${JSON.stringify(calls) === JSON.stringify(mostCalls) ? "" : ", other answers"}`];
+      });
+      if (odd.length) log(`   not the same: ${odd.slice(0, 12).join("; ")}`);
       const lag = [...seen.lines.values()].flatMap((m) => [...m.by.values()].map((t) => t - m.first)).filter((x) => x < 20_000);
       log(`${on.length} connected (${stats.dropped} signals lost so far, ${stats.lost} never got back); ${night.filter((x) => x === most).length} of ${on.length} have the same night; ${seen.lines.size} lines said, on the rest in ${lag.length ? `${at(lag, 0.5)} ms, nine in ten by ${at(lag, 0.9)}` : "-"}; ${Math.round(people.reduce((n, p) => n + p.got.reduce((k, x) => k + x.length, 0), 0) / 1024 / people.length)} KB to each`);
     }
