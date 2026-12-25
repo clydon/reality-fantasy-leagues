@@ -882,9 +882,9 @@ const MIN = 60_000;
       await setTime(S, "1:40");
       // Who's on it, on the talk's edge: its words for a screen reader have everyone and where they are.
       const on = (page) => ({
-        waitFor: (o) => page.locator("button[data-talk-here]").waitFor(o),
-        count: () => page.locator("button[data-talk-here]").count(),
-        innerText: async () => (await page.locator("button[data-talk-here]").count()) ? ((await page.locator("button[data-talk-here]").getAttribute("aria-label")) ?? "") : "",
+        waitFor: (o) => page.locator("button[data-talk-here]:not([data-talk-here='0'])").waitFor(o),
+        count: () => page.locator("button[data-talk-here]:not([data-talk-here='0'])").count(),
+        innerText: async () => (await page.locator("button[data-talk-here]:not([data-talk-here='0'])").count()) ? ((await page.locator("button[data-talk-here]:not([data-talk-here='0'])").getAttribute("aria-label")) ?? "") : "",
       });
       const near = on(pg);
       await near.waitFor({ timeout: 10_000 });
@@ -894,7 +894,7 @@ const MIN = 60_000;
       check(ahead >= 35 && ahead <= 90, "sam at 1:40: riley, 40-odd seconds ahead", nearText);
       await S.shot("riley-on-the-bar");
       await S.wide("the watch along with riley on");
-      await pg.locator("button[data-talk-here]").click();
+      await pg.locator("button[data-talk-here]:not([data-talk-here='0'])").click();
       await pg.locator('[data-talk-catch-up="zt_nd_riley"]').click();
       await pg.waitForTimeout(400);
       const caught = Math.abs((await clockOf(pg)) - (await serverClock("riley", 4)));
@@ -986,8 +986,8 @@ const MIN = 60_000;
       await rp.waitForTimeout(600);
       const apart = Math.abs((await clockOf(rp)) - (await serverClock("alex", 6)));
       check(apart <= 4 && (await rp.locator("[data-watch-ad]").count()) === 1, "joined: live TV, her clock where alex's is", `${apart}s apart`);
-      await rp.locator("button[data-talk-here]").waitFor({ timeout: 10_000 });
-      check(/zt_nd_alex, with you/.test((await rp.locator("button[data-talk-here]").getAttribute("aria-label")) ?? ""), "riley: alex, with you");
+      await rp.locator("button[data-talk-here]:not([data-talk-here='0'])").waitFor({ timeout: 10_000 });
+      check(/zt_nd_alex, with you/.test((await rp.locator("button[data-talk-here]:not([data-talk-here='0'])").getAttribute("aria-label")) ?? ""), "riley: alex, with you");
       await R.shot("joined-live");
       // Home, while it's on: who's on it now, and the way in beside them.
       await xp.goto(`${BASE}/home`, { waitUntil: "load" });

@@ -5,7 +5,7 @@ import { easternDay } from "@/lib/game/tv-listings";
 import { keptPrefix, sportsProviders } from "./sports";
 import { keptDay } from "./sports/cache";
 import { SportsUnavailable, type SportsProvider } from "./sports/types";
-import { ONLY_IN } from "./sports/watching";
+import { JUST_ME, ONLY_IN } from "./sports/watching";
 import { couchOnNow } from "./watch-along";
 import { seasonTail } from "@/lib/game/season-name.js";
 
@@ -15,7 +15,7 @@ import { seasonTail } from "@/lib/game/season-name.js";
 //   a show: an open watch along (watch-along.ts couchOnNow: someone sharing When I'm watching, its clock seen in the last 45 s);
 //   a game: an I'm watching mark (sports/watching.ts) in the last 5 hours on a game not over, or the live view open on it (sports_places,
 //           its place saved in the last 20 minutes; mode "synced" is behind live: their own pace).
-// Only couch members who share When I'm watching; never you.
+// Only couch members who share When I'm watching, and haven't the couch's switch off on it (Just me: sports/watching.ts); never you.
 
 export interface WatchingNow {
   userId: string;
@@ -55,6 +55,7 @@ export async function watchingNow(user: SessionUser, couchId: string, providers:
          LEFT JOIN sports_events f ON f.league = x.league AND f.event_id = x.game_id
         WHERE x.user_id <> $2 AND x.user_id IN (SELECT user_id FROM couch_members WHERE couch_id = $1)
           AND ${switchOn("now", "x.user_id")}
+          AND NOT ${JUST_ME("x.user_id", "x.game_id")}
           -- A game that's over isn't watched live any more (someone behind it still is).
           AND NOT (x.live AND COALESCE(f.state, '') = 'post')
         ORDER BY x.user_id, x.at DESC`,
