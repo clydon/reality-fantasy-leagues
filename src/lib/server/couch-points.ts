@@ -53,8 +53,9 @@ export async function couchPointCounts(couchId: string, people: string[], me: st
                           LEFT JOIN seats s ON s.league_id = a.league_id AND s.player_id = a.player_id
                          GROUP BY a.league_id, a.player_id, a.episode, COALESCE(a.answered_by, s.user_id)) x JOIN members USING (user_id)
             UNION ALL SELECT s.user_id, 'move', b.locked_at FROM blind_draft_picks b JOIN seats s ON s.league_id = b.league_id AND s.player_id = b.player_id
+            -- (A pick that's only waiting its turn, waivers.js turnId, is gone once it's settled: it's no point that would go with it.)
             UNION ALL SELECT s.user_id, 'move', w.updated_at FROM waiver_claims w JOIN seats s ON s.league_id = w.league_id AND s.player_id = w.player_id
-                       WHERE w.pairs <> '[]'::jsonb OR w.pickup_ids <> '[]'::jsonb OR w.add_ids <> '[]'::jsonb
+                       WHERE w.period_id NOT LIKE 'go:%' AND (w.pairs <> '[]'::jsonb OR w.pickup_ids <> '[]'::jsonb OR w.add_ids <> '[]'::jsonb)
             UNION ALL SELECT c.user_id, 'call', c.created_at FROM episode_calls c JOIN members m USING (user_id) WHERE c.created_at >= m.joined_at
             UNION ALL SELECT v.user_id, 'poll', v.voted_at FROM couch_poll_votes v JOIN couch_polls p ON p.id = v.poll_id JOIN members USING (user_id) WHERE p.couch_id = $1
             UNION ALL SELECT x.user_id, 'rating', min(x.created_at) FROM (
