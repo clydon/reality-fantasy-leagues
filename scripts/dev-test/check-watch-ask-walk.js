@@ -1,8 +1,8 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other scripts */
 // Dev-only: "What do you watch?" from both phones (src/new/hub/channels/below.tsx AskThem, src/new/hub/watch-ask.tsx; the server's half:
 // check-watch-ask.js). On hub-i-world.js's Q5 (nobody but alex has a show the others haven't): alex asks; riley's Home puts it to
-// them, they pick a show off the posters and are back on Home with it; it isn't put to them again. Casey's Home puts it to them though they've
-// never had the tour, not to an admin looking as them, and once: put away with the app and no answer, it isn't asked on any phone of theirs; one
+// them, they pick a show off the posters and are back on Home with it; it isn't put to them again. Casey's Home puts it to them, not to an
+// admin looking as them, and once: put away with the app and no answer, it isn't asked on any phone of theirs; one
 // answered with no signal is told to the server the next time; a Home kept from before an answer doesn't ask; and Not now is an answer.
 //   BASE=http://127.0.0.1:3142 node scripts/dev-test/check-watch-ask-walk.js [--shots=<dir>]
 // Needs the world up at Q5, the app at BASE on its clock, and a local database: it turns the switch on (app_settings 'watch_ask') and puts it back.
@@ -101,16 +101,14 @@ const phone = async (who, o = {}) => {
     await pool.query("DELETE FROM session WHERE token = $1", [token]);
     check(looking.user?.id === me && !("watchAsk" in looking.user), "somebody looking as casey isn't told they were asked", looking.user ?? looking);
 
-    // Never had the tour, which only comes to whoever asks for it.
-    await pool.query("UPDATE user_settings SET tour_seen_at = NULL WHERE user_id = $1", [me]);
-    const casey = await as("casey", { tour: true });
+    const casey = await as("casey");
     await casey.home();
-    check(await theirs(casey).waitFor({ timeout: 10000 }).then(() => true, () => false), "casey's new Home asks, though they've never had the tour");
+    check(await theirs(casey).waitFor({ timeout: 10000 }).then(() => true, () => false), "casey's new Home asks");
     await casey.shot("casey-home");
     await casey.page.waitForTimeout(2200);
     check(!(await waits()), "a moment in front of them, and it's been asked");
     await casey.close();
-    const other = await as("casey", { tour: true });
+    const other = await as("casey");
     // Whether it was ever on the page, however briefly.
     await other.page.addInitScript(() => new MutationObserver(() => document.querySelector("[data-watch-ask]") && (window.__asked = true)).observe(document, { childList: true, subtree: true }));
     const asked = () => other.page.evaluate(() => !!window.__asked);
@@ -135,7 +133,6 @@ const phone = async (who, o = {}) => {
     check(!(await asked()) && !(await waits()), "one the server never heard isn't asked again, and is told to it");
   } finally {
     for (const b of open_) await b.close();
-    await pool.query("UPDATE user_settings SET tour_seen_at = COALESCE(tour_seen_at, now()) WHERE user_id = ANY($1::text[])", [ids]);
     if (was) await pool.query("UPDATE app_settings SET value = $1::jsonb WHERE key = 'watch_ask'", [JSON.stringify(was.value)]);
     else await pool.query("DELETE FROM app_settings WHERE key = 'watch_ask'");
     await pool.end();

@@ -38,7 +38,5 @@ export const GET = apiRoute(async (req) => {
   const { headers } = await (auth.api as unknown as Minter).previewSession({ body: { userId: viewerUserId }, returnHeaders: true });
   const res = NextResponse.redirect(new URL(to, base), 302);
   for (const c of headers.getSetCookie()) res.headers.append("Set-Cookie", c);
-  // No first-time tour over a preview's screens (the checks' own switch: scripts/dev-test/browser.js).
-  res.headers.append("Set-Cookie", `gys_tour=off; Path=/; SameSite=Lax${base.startsWith("https:") ? "; Secure" : ""}`);
   return res;
 });

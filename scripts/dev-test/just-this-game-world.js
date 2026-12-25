@@ -78,7 +78,6 @@ async function up(pool, app, { off = "route", own = false, say = () => {} } = {}
     users[who] = uid();
     await q(`INSERT INTO "user" (id, name, email, "emailVerified", username, "displayUsername", "createdAt", "updatedAt") VALUES ($1, $2, $3, true, $2, $2, now(), now())`, [users[who], `zt_nd_${who}`, `zt_nd_${who}@example.invalid`]);
     await q(`INSERT INTO account (id, "accountId", "providerId", "userId", password, "createdAt", "updatedAt") VALUES ($1, $2, 'credential', $2, $3, now(), now())`, [uid(), users[who], hash]);
-    await q("INSERT INTO user_settings (user_id, tour_seen_at) VALUES ($1, now()) ON CONFLICT (user_id) DO UPDATE SET tour_seen_at = now()", [users[who]]);
     return person(who);
   };
   await account("zqxpal");

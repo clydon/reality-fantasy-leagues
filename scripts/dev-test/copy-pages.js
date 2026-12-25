@@ -51,7 +51,7 @@ const TOP = `([...document.querySelectorAll('[role="dialog"]')].filter((d) => d.
       const errors = [];
       p.on("pageerror", (e) => errors.push(e.message.slice(0, 200)));
       try {
-        await p.context().addCookies([{ name: "better-auth.session_token", value, url: BASE }, { name: "gys_tour", value: "off", url: BASE }]);
+        await p.context().addCookies([{ name: "better-auth.session_token", value, url: BASE }]);
         for (const { name, steps } of pages) {
           const [at, ...taps] = steps;
           let to = at;

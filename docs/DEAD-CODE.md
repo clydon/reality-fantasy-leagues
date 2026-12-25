@@ -165,7 +165,6 @@ Looked dead, isn't, or isn't yet.
 | `public/art/generated` | docs/VISUAL-ASSETS.md: old versions are kept |
 | Episode research on a paid AI: Claude, Gemini and Grok (58 pieces of `db/episode-research.js`, 762 lines, and `@anthropic-ai/sdk`) | Decided 2026-12-23: PLAN-monetization.md's paid automation may well run on those keys. Reached only by typing its command today, and no route may call it |
 | The landing from before the front page (`src/new/welcome/landing.tsx`, `showcase.json`, `welcome.css`) | It's what gameyourshow.com shows a stranger while the front page is off. BACKLOG 691: out once the user has chosen. Keep `public/landing/` then: the fixtures' faces come from it. `dead-code.js` calls it a lab (`/welcome/old`): it isn't |
-| The first-time tour (`src/new/tour`) | BACKLOG 692 on release 5: the user's, after a month in which nobody asks for it |
 | `public/photos` | Used today, some of it by rows in the database |
 
 **Checks that are out of date but walk something real.** They fail for a reason, so they're work, not litter:
@@ -196,10 +195,24 @@ Looked dead, isn't, or isn't yet.
 Channels had been everybody's Home for a day and a half with the older one a switch away. Branch `old-home-out`; what became of each thing on it, and the first page that took over from it for somebody with nothing yet:
 [PLAN-hub.md](PLAN-hub.md), "One Home".
 
+- **How much:** 12,710 lines out and 3,623 in, against 5.21 as it stood at b750a20d4: 8,898 out and 988 in under `src`, 28 of its files gone; tests and scripts 3,736 out and 2,524 in.
 - **What went:** Home's hero and its two other shapes, On TV and the TV guide's page, the scores strip and its sheet, the bands, the champion's plate, the league cards, the solo hub, More on the couch; the row in Settings;
   the lab (`dev/hub-stage`, `dev/hub-lab`); `POST /api/me/champ`; the couch's list of news in `couch-hub.ts` (`feedFor`) and the four reads behind it.
 - **Kept for a page left open since,** each to go with the columns (BACKLOG 985): `CouchHub.feed` (always empty), `OwnSwitches.seasons`, and `PUT /api/me/profile` answering `hub` without keeping it.
 - **Nothing new is left with nobody by it** (`dead-code.js`, `--exports`, `--members`, `--routes` and `--css`, against the commit before).
+
+## The first-time tour: out since 2026-12-25
+
+The user, asked whether to keep it behind your picture: "yes it's way old and outdated". It hadn't started by itself since release 4.3, and no road led to it but a row in Help. Same branch, a commit of its own.
+
+- **How much:** some 3,600 lines out and 250 in: 2,260 out and 131 in under `src`, nine of its files gone.
+- **What went:** `src/new/tour` (the card, the steps, the way back from a page it went to, the practices' strip and finish), its pictures (`public/tour`, seven, three of them network key art: BACKLOG 38), "Take the
+  tour" in Help, `POST /api/me/tour` and the home read's `tourSeen`, the reveal played for it, `/home?tour=1` (Home, now), and the practices in the real sheets: Add a show typed a name in for you and then
+  added another by itself, Start a game ended in a finish that made nothing. `check-new-tour.js` went with it, and the parts of four other checks.
+- **What only it switched off is simply on:** Add a show's seasons, its look-up and Hide it from my couch.
+- **The cookie `gys_tour=off`,** by which a check's browser said it had seen it, is out of the thirty scripts that set it. It also kept Home's next poster from leaning in under a check: `browser.js` keeps the app's own note of that now, and
+  `lean: true` is a phone that hasn't seen it.
+- **Kept:** the first evening's questions (PLAN-front-door.md part 2), "How it works" on a game, and Replay the reveal, which plays the same reveal again and always wrote nothing.
 
 ## The database, names only
 
@@ -216,7 +229,8 @@ Nobody drops a column in this work; each would be a migration of its own, after 
   reveal writes it beside `show_follows`). `league_memberships.explainer_seen_at` is still written by the desk and joining, and read by no screen.
 - **Columns nothing reads:** `show_seasons.wiki_page_title`, `auto_research`, `auto_research_since`, `research_weekday`,
   `research_time`, `research_model`, `research_delay_hours`, `wiki_url`; `shows.cast_section_heading`;
-  `user_settings.theme`, `user_settings.share_ratings`; and since the older Home went, `user_settings.hub` and `user_settings.champ_closed` (BACKLOG 985).
+  `user_settings.theme`, `user_settings.share_ratings`; since the older Home went, `user_settings.hub` and `user_settings.champ_closed` (BACKLOG 985); and since the tour did, `user_settings.tour_seen_at` and
+  `user_settings.tour_reached` (BACKLOG 987).
 
 ## Docs that describe something gone
 

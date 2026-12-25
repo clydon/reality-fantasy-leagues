@@ -18,7 +18,7 @@
 //   A new follow of a season still airing starts at Ask (keep_up 'ask', settings Round 2); Don't suggest it's Undo (nudgeOff false)
 //   brings the nudge back.
 //   In a real browser at --width (390 by default), as alex: Home on a show only the couch watches (who watches it; Add a show suggests it,
-//   asks where you are on the episode ledger and stays on Home), then one two of them watch and he's seen all of (Make it a game), Add a show (suggestions, the listings as you type, a listing's where you are with
+//   asks how far you are and stays on Home), then one two of them watch and he's seen all of (Make it a game), Add a show (suggestions, the listings as you type, a listing's where you are with
 //   I'm up to date under the row, no Keep me live, Hide it from my couch while he's on one, and its season picker, Add as a new
 //   show, already on your list), a show with no game (Not a game yet, Who's watching without anyone private, Make it a game's
 //   plate (check-new-make-it.js takes it from there); its ⋯ holds no settings rows; behind the gear, its settings page: Episodes
@@ -354,14 +354,21 @@ async function newcomer(pool, who, approved = true) {
       await page.locator("[data-add-show-poster]").click();
       await sheet(page).locator('[data-suggest="ZT Traitors 5"]').click();
       await sheet(page).locator("[data-where-ask]").waitFor();
-      // Where you are is the episode ledger (the design round's step 4), from not started.
-      await sheet(page).locator('[data-ledger-row="2"]').waitFor({ timeout: 15000 });
-      check((await sheet(page).locator('[data-ledger-here="0"]').count()) === 1, "adding it asks where you are, from not started");
+      // How far you are, in words (welcome/how-far.tsx), from not started.
+      const far = (k) => sheet(page).locator(`[data-far="${k}"]`);
+      await far("some").waitFor({ timeout: 15000 });
+      check((await far("none").getAttribute("aria-pressed")) === "true", "adding it asks how far you are, from not started");
       check((await sheet(page).locator('[data-setting="where-live"]').count()) === 0, "no Keep me live switch (When a new episode airs is the show page's, Ask to start)");
-      await sheet(page).locator('[data-ledger-row="2"]').click();
+      await far("some").click();
+      const through = async () => Number(/Episode (\d+)/.exec(await far("part").innerText())?.[1]);
+      for (let i = 0; i < 20 && (await through()) !== 2; i++) await far("part").locator("[data-stepper] button").nth((await through()) < 2 ? 1 : 0).click();
       await shot("where-sheet", page);
       await sheet(page).locator("[data-where-save]").click();
-      check(/ZT Traitors 5 added to your shows/.test(await toasted(/added to your shows/, page)), "added, with a toast", await toasted(/added/, page));
+      // (With something still to look up for it, the sheet goes on to Getting it ready, which says it's yours; else a toast does.)
+      const getting = await sheet(page).locator("[data-added-ready]").waitFor({ timeout: 8000 }).then(() => true, () => false);
+      const saidSo = getting ? await sheet(page).innerText() : await toasted(/added to your shows/, page);
+      check(/ZT Traitors 5 (is on|added to) your shows/.test(saidSo), "added, and it says so", saidSo.slice(0, 200));
+      if (getting) await sheet(page).locator("[data-added-done]").click();
       await sheetGone(page);
       check(new URL(page.url()).pathname === "/home", "and it stays on Home");
       check((await follow(fx.users.alex, tsid))?.seen_through === 2, "followed through Episode 2");
@@ -433,7 +440,6 @@ async function newcomer(pool, who, approved = true) {
       await shot("listing-row", page);
       await sheet(page).locator("[data-hit='ZT Late Bloomer']").click();
       await sheet(page).locator("[data-where-ask]").waitFor();
-      const far = (k) => sheet(page).locator(`[data-far="${k}"]`);
       check((await far("none").getAttribute("aria-pressed")) === "true" && (await far("all").count()) === 1 && (await far("some").count()) === 1, "how far you are, from the listing (three aired): not started, unless you say");
       // Its listing has two seasons (the undated 0 and 1): the picker, latest first; picking the other reads that season's
       // row (the listing's own again after), the save still the season shown.

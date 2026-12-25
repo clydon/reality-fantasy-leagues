@@ -1,6 +1,7 @@
 # Plan: the first-time tour (the new design)
 
-> **Status (2026-11-19): Done.** Version 3 live since 2026-11-01 (268076aa), kept up through the design round's step 7 and B1. Left: BACKLOG 38 (the tour's key art).
+> **Status (2026-12-25): taken out,** on branch `old-home-out` (the user: "yes it's way old and outdated"). Everything below is history. Version 3 was live from 2026-11-01 (268076aa); it stopped starting by itself with
+> release 4.3 (2026-12-23), when what somebody new needs moved to where they need it: the first evening ([PLAN-front-door.md](PLAN-front-door.md) part 2). Left: two columns (BACKLOG 987).
 
 ## Version 3: down Home, then hands on (built 2026-11-01 on branch `tour3`, lane `rfl-tour3`)
 

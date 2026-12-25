@@ -84,7 +84,6 @@ export function WhereAsk({
   plays,
   cta,
   busy,
-  lookUp,
   pick,
   picking,
   onList,
@@ -96,8 +95,6 @@ export function WhereAsk({
   plays?: boolean;
   cta: string;
   busy?: boolean;
-  /** Add a show's: ask whether to look up the episodes that are out (Getting it ready, docs/PLAN-getting-it-ready.md). */
-  lookUp?: boolean;
   /** Add a show's: which of the listing's seasons, when it has more than one. */
   pick?: SeasonPick;
   /** Its seasons are still being asked for: their place is kept, so nothing moves under a finger when they come. */
@@ -183,8 +180,9 @@ export function WhereAsk({
           />
         </div>
       )}
-      {/* The user (2026-11-01): with several out, you should be asked to get them all, not one at a time as you watch. */}
-      {lookUp && !!s.aired && (
+      {/* The user (2026-11-01): with several out, you should be asked to get them all (Getting it ready, docs/PLAN-getting-it-ready.md), not one
+          at a time as you watch. */}
+      {!!s.aired && (
         <div className="mt-2">
           <SwitchRow
             data="where-look-up"
@@ -195,7 +193,7 @@ export function WhereAsk({
           />
         </div>
       )}
-      <Btn tone="must" wide className="mt-4" data-where-save disabled={busy || reading} onClick={() => onSave(seen, !!couch && priv, !!lookUp && lookAll)}>
+      <Btn tone="must" wide className="mt-4" data-where-save disabled={busy || reading} onClick={() => onSave(seen, !!couch && priv, lookAll)}>
         {busy ? "Saving…" : cta}
       </Btn>
     </div>

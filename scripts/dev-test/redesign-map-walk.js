@@ -999,11 +999,6 @@ const ROUTES = {
       const st = document.createElement("style");
       st.textContent = "nextjs-portal{display:none!important}";
       document.head.appendChild(st);
-      try {
-        localStorage.setItem("gys_tour", "off");
-      } catch {
-        /* the tour shows: the shot says so */
-      }
     })
   );
   if (SCORES) {

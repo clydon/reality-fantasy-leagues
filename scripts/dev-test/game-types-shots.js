@@ -635,16 +635,12 @@ async function only(w) {
     const b = await open({ user, pass: "zt-pass-12345", width: W, height: H, motion: arg("motion", undefined) });
     const p = b.page;
     await p.context().addInitScript(() => {
-      try {
-        localStorage.setItem("gys_tour", "off");
-      } catch {}
       document.addEventListener("DOMContentLoaded", () => {
         const st = document.createElement("style");
         st.textContent = "nextjs-portal{display:none!important}";
         document.head.appendChild(st);
       });
     });
-    await p.context().addCookies([{ name: "gys_tour", value: "off", url: BASE }]).catch(() => {});
     let cut = [];
     let down = [];
     let off = new Map();

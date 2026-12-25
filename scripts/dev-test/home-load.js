@@ -54,7 +54,7 @@ async function load(side, user, at, shot) {
   const { open } = require("./browser");
   const { page, close } = await open({ width: 390, height: 844 });
   try {
-    await page.context().addCookies([{ name: "better-auth.session_token", value: side.cookies.get(user), url: process.env.BASE }, { name: "gys_tour", value: "off", url: process.env.BASE }]);
+    await page.context().addCookies([{ name: "better-auth.session_token", value: side.cookies.get(user), url: process.env.BASE }]);
     const calls = [];
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message.slice(0, 160)));

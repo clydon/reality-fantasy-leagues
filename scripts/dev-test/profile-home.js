@@ -118,7 +118,7 @@ async function main() {
     patchClient(routePool.Client.prototype);
     patchPool(routePool);
     const signed = await auth.api.signInUsername({ body: { username: fixture.username("alex"), password: fixture.PASSWORD }, asResponse: true });
-    const cookie = [...(signed.headers.getSetCookie?.() ?? [signed.headers.get("set-cookie") ?? ""]).map((c) => c.split(";")[0]), "gys_tour=off"].join("; ");
+    const cookie = (signed.headers.getSetCookie?.() ?? [signed.headers.get("set-cookie") ?? ""]).map((c) => c.split(";")[0]).join("; ");
     const call = () => GET(new Request("http://localhost/api/me/home?tz=America%2FNew_York", { headers: { cookie } }));
     await call(); // warm: modules compiled, connections open
     let body = null;

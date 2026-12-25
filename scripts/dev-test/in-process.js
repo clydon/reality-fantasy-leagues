@@ -90,7 +90,7 @@ function app({ standIns = {}, whole = false } = {}) {
     const { auth } = load(path.join(ROOT, "src", "lib", "auth.ts"));
     const res = await auth.api.signInUsername({ body: { username, password }, asResponse: true });
     if (res.status !== 200) throw new Error(`sign in ${username}: ${res.status} ${await res.text()}`);
-    const cookie = [...res.headers.getSetCookie().map((c) => c.split(";")[0]), "gys_tour=off"].join("; ");
+    const cookie = res.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
     return (method, url, body, headers = {}) => ask(method, url, body, { cookie, ...headers });
   }
 

@@ -133,7 +133,7 @@ Thien An Nguyen on the desk. [M · redesign]
   wrong. Live today. [S · which is right is a rule]
 - **"This page could not be found" has no way on** (release 4.2, 2026-12-23): Next's own words, dark now, with no Home to tap. Signed in, on an address nothing answers. [S · words and a button]
 - **`preview-trace-check.js`** says fantasy with the redraft change isn't previewable (4.2); what previews load is in the package and loads. Previews are off since the move to Oracle. [S · with previews]
-- **Three checks to mend:** `check-reveal-asks.js` (a refused write), `check-watch-return.js` (Back to Episode 3), `check-new-tour.js` (a copy with a real Saturday Night Live). [S]
+- **A check to mend:** `check-watch-return.js` (Back to Episode 3). (`check-reveal-asks.js` passes whole, 2026-12-25.) [S]
 
 **682. One door: what each kind of notification still can't say** (2026-12-23; docs/design-round/settings-one-door.md). The kinds are four lumps:
 "New games and watch alongs" is two or three things, and a sport has no switch of its own for a start, a lead change or a final. The data lover
@@ -156,7 +156,7 @@ left without them.
 - Holding a finger on a show's poster doesn't open its options. Both walkers half expected it. [S]
 - The bell isn't on a show's own page, only on Home. [S]
 - A phone keeps its read of your account up to 5 minutes, so a change made on another phone shows late on your page. [S]
-- Nothing on Home says "settings": someone who doesn't know a picture is a button has no word to find. The tour points at it. [watch for it]
+- Nothing on Home says "settings": someone who doesn't know a picture is a button has no word to find. [watch for it]
 - The redesigned watch along (branch watch-along) moves its sliders; Reddit comments stays on your page and must keep saying the same as it.
   [when it merges]
 
@@ -1200,10 +1200,10 @@ look-before-anything walks (night-tonight, night-games-tab, night-chat) fail as 
   `src/components/landing` (its `showcase.json` is read by tests/front-door.test.js and names who went when: keep that much), the classic tour's
   demo season behind it, and `startWith` in way-in.ts. The fallback when the front page's file is taken away (docs/RELEASE-FRONT-DOOR.md) needs
   something else to show first: `/signin` would do. [S]
-- **692. The first-time tour: keep it behind your picture, or take it out?** It doesn't start by itself any more. Recommended: out, with its practice
-  sheets and stand-in reveal (src/new/tour, some 1,900 lines), after a month in which nobody asks for it. **For the user.** [S to take out]
+- ~~**692. The first-time tour: keep it behind your picture, or take it out?**~~ **Out** (the user, 2026-12-25: "yes it's way old and outdated"; branch `old-home-out`; what went:
+  [DEAD-CODE.md](DEAD-CODE.md)). What it kept in the database goes later: 987.
 - **693. The old checks that walk first run by its old four steps:** check-new-way-in.js, check-new-shell.js, check-new-watching.js,
-  check-new-tour.js, story-early-access.js. What they covered that `first-evening-walk.js` doesn't: an email sign-up verified by its link, first run's
+  story-early-access.js. What they covered that `first-evening-walk.js` doesn't: an email sign-up verified by its link, first run's
   search for a show that isn't there, the desk's Who gets in. Move those three in, and let the rest go. [S to M]
 
 ### The small print's leftovers (2026-12-23, branch `small-print`; src/lib/small-print.json, src/new/welcome/about.tsx)
@@ -1330,8 +1330,6 @@ commit each:
 - check-new-sharing.js (found by settings Round 1, which skips these rather than fails them): Severed's Who's watching (the
   show's page lost `[data-whos-watching]` in the design round's step 3, d91c6807) and the hub rail's who-line
   (`[data-rail-who]` is now a kind, not "riley Ep 6 · +1", since step 7). Decide what each should check now, or drop it.
-- check-new-tour (phase J), and run it once as a solo account: if the reveal step lights Up next with nothing to tap, light the
-  made-up reveal's button or skip the step.
 - check-new-episode-games: talk-fixture.js dates its show by the database's UTC day, so part 2 fails in the evening, Eastern.
   Date it by the Eastern day, and run it before and after 8 PM Eastern.
 - check-episode-lock.js's "a new pick doesn't go in": look at it as a possible lock bug before changing the check.
@@ -1781,6 +1779,8 @@ everyone starts with the points of those already out. Done when each DN entry is
   here would know, and are the counts right? If it's mostly anime, the ask goes to the shows on last night's list instead.
 - **985** What a page left open since the older Home may still ask for goes a release after it did (`old-home-out`, 2026-12-25): the columns `user_settings.hub` and `user_settings.champ_closed` (a migration,
   after a backup), `CouchHub.feed` (sent empty), `OwnSwitches.seasons` (`lib/sports/hide.ts`), `PUT /api/me/profile`'s quiet yes to `hub`, and what's hidden from the guide's `hidden: true`. [XS]
+- **987** What the first-time tour kept, with nobody to read it since it went (`old-home-out`, 2026-12-25): the columns `user_settings.tour_seen_at` and `user_settings.tour_reached` (0158). To drop with 985's, a
+  release after this one, in a migration of its own after a backup. [XS]
 - **763** Getting it ready as the show's own page (the audit's 7, its last line): a show added opens at once and each part says so until it's in, where
   today a sheet steps through it. Not begun.
 - **764** Wrestling is listed as a sport on TVmaze, so WWE and AEW are on neither a day's list nor a league's line. Searching finds them.
@@ -5003,8 +5003,7 @@ and builds.
   regenerate only if the image server works again (107).*
 - **106. DESIGN.md's type ramp.** It leaves out 14 px (483 uses), 12 (114), 17 (106) and 20 (65), so Impeccable flags them.
   *Recommended: name them in the ramp with a role each. Moving 768 uses would change the look everywhere for nothing.*
-- **38. The tour's network key art.** The welcome's three posters are network key art in a public repo with no confirmed rights
-  (PRODUCT.md:72). *Recommended: swap them for the player's own shows' art, falling back to the art-less placeholder.*
+- ~~**38. The tour's network key art.**~~ Gone with the tour (2026-12-25). The three posters (`public/tour/`) are still in the public repo's history.
 - **172. A shuffled bank of questions (C9), its rules.** Decided 2026-11-19 on the `writer` branch only. *Recommended: a deck
   (no line again until the bank is used up), out `CARD_OUT_HOURS` before the episode like the bot's, no peeking or rerolling,
   and one bank may mix answer kinds.*
