@@ -74,12 +74,13 @@ export const inHand = { read: <T>(name: string, is: (x: unknown) => boolean): T 
 /** As far down as it was: once what's there is drawn that long, held a moment while the rest of it comes in; after four seconds as far as it goes. Never against
  *  a thumb. `room`: the space a look keeps under its last card, so a short one still reaches its top (live-view.tsx): it may have been standing on it, so it's
  *  given what it takes, once what's drawn has settled. Answers with its stop. */
-export function downAgain(of: () => Element | null, y: number, room?: () => HTMLElement | null): () => void {
+export function downAgain(of: () => Element | null, to: (el: Element) => number, room?: () => HTMLElement | null): () => void {
   const from = Date.now();
   let [goes, since] = [-1, 0];
   const t = window.setInterval(() => {
     const [el, space, now] = [of(), room?.() ?? null, Date.now()];
     if (!el) return now - from > 4000 ? stop() : undefined;
+    const y = to(el);
     // How far down it goes by what's drawn alone, and since when that's been so.
     const far = el.scrollHeight - el.clientHeight - (space?.offsetHeight ?? 0);
     if (far !== goes) [goes, since] = [far, now];
@@ -96,9 +97,12 @@ export function downAgain(of: () => Element | null, y: number, room?: () => HTML
   return stop;
 }
 
-/** The top of a watch along opened for one look, by a door: which part, what in it, and how far down. */
-type Look = { part: string; focus: string | null; y: number };
-const isLook = (x: unknown) => ((l) => typeof l?.part === "string" && (l.focus === null || typeof l.focus === "string") && Number.isFinite(l.y))(x as Look | null);
+/** The top of a watch along opened for one look, by a door: which part, what in it, and how far down it, or null at its top. Counted from what's under the pinned
+ *  overview, not from the pane's own top: the overview is in there too, and as the app opens it grows and shrinks while your games come in. */
+type Look = { part: string; focus: string | null; y: number | null };
+const isLook = (x: unknown) => ((l) => typeof l?.part === "string" && (l.focus === null || typeof l.focus === "string") && (l.y === null || Number.isFinite(l.y)))(x as Look | null);
+/** How far down the pane what's under the overview begins. */
+const under = (el: Element) => ((p) => (p ? Math.round(p.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop) : 0))(el.querySelector("[data-wa-part]"));
 
 /** The look into the top that was open, open again once the view's `ready` for it, as far down as it was; and kept while there is one. */
 export function useLookInHand(o: { ready: boolean; look: { part: string; focus: string | null } | null; top: RefObject<HTMLElement | null>; open: (part: string, focus: string | null) => void }) {
@@ -113,13 +117,14 @@ export function useLookInHand(o: { ready: boolean; look: { part: string; focus: 
     if (!ready || !l) return;
     was.current = null;
     open.current(l.part, l.focus);
-    if (l.y > 0) return downAgain(() => top.current, l.y, () => top.current?.querySelector<HTMLElement>("[data-wa-tail]") ?? null);
+    const y = l.y;
+    if (y !== null) return downAgain(() => top.current, (el) => under(el) + y, () => top.current?.querySelector<HTMLElement>("[data-wa-tail]") ?? null);
   }, [ready, top]);
   const [part, focus] = [look?.part ?? null, look?.focus ?? null];
   useEffect(() => {
     if (was.current) return;
     const el = top.current;
-    const keep = () => put("look", part === null ? null : { part, focus, y: Math.round(el?.scrollTop ?? 0) });
+    const keep = () => put("look", part === null ? null : { part, focus, y: el && el.scrollTop > 0 ? Math.round(el.scrollTop) - under(el) : null });
     keep();
     if (part === null || !el) return;
     let t: number | undefined;

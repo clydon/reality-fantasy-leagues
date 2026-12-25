@@ -58,7 +58,7 @@ function backDown(): () => void {
   } catch {
     // Storage off: its top, as any page opens.
   }
-  return y > 0 ? downAgain(() => document.scrollingElement, y) : () => {};
+  return y > 0 ? downAgain(() => document.scrollingElement, () => y) : () => {};
 }
 
 export function RememberPage() {

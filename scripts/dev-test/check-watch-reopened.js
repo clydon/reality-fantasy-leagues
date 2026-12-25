@@ -244,12 +244,13 @@ async function recorded(pool) {
       await riley.page.waitForTimeout(1500);
       await riley.page.evaluate(() => document.querySelector("[data-live-top]")?.scrollTo({ top: 260 }));
       await riley.page.waitForTimeout(700);
-      const down = () => riley.page.evaluate(() => Math.round(document.querySelector("[data-live-top]")?.scrollTop ?? -1));
+      // (Where the look's first part stands on the phone, whatever the pinned overview's height over it.)
+      const down = () => riley.page.evaluate(() => Math.round(document.querySelector("[data-live-top] [data-wa-part]")?.getBoundingClientRect().top ?? NaN));
       const deep = await down();
       await riley.shot("7-look-before");
       await riley.crash();
       await riley.launch("/home", HOUR);
-      ok((await door().getAttribute("aria-expanded")) === "true" && Math.abs((await down()) - deep) < 12, "the look that was open, as far down as it was", `${deep}, now ${await down()}`);
+      ok((await door().getAttribute("aria-expanded")) === "true" && Math.abs((await down()) - deep) < 4, "the look that was open, as far down as it was", `${deep}, now ${await down()}`);
       await riley.shot("7-look-after");
       await riley.page.evaluate(() => history.back());
       await riley.page.waitForTimeout(1200);
