@@ -90,10 +90,11 @@ export function GameInvite({ code, inv, g, season, way, welcome }: { code: strin
   const one = g.sport ? oneAsked({ ...g, on: g.on ?? null }) : null;
   const name = one?.name ?? (g.sport ? sportsGameName({ name: g.name, gameName: g.gameName, on: g.on ?? null, event: g.event ?? null }) : ownName(g));
   const picks = g.sport ? picksAsked({ ...g, on: g.on ?? null }) : null;
-  // (Who wins one game is over with as it starts: a link opened after that says so before anybody's made an account for it.)
+  // A game on one real game is closed as that starts: a link opened after it says so, before anybody's made an account to play it.
   const [now] = useState(() => Date.now());
-  const late = !!one && one.at <= now;
-  const show = one ? [leagueName(season.sportsLeague ?? ""), late ? (g.ended || g.played ? null : "on now") : when(one.at, now)].filter(Boolean).join(", ") : (picks?.of ?? `${season.name.replace(/^The /, "")}${seasonTail(season)}`);
+  const at = g.sport && g.kickoff ? Date.parse(g.kickoff) : null;
+  const late = at !== null && at <= now;
+  const show = at !== null ? [leagueName(season.sportsLeague ?? ""), late ? (g.ended || g.played ? null : "on now") : when(at, now)].filter(Boolean).join(", ") : (picks?.of ?? `${season.name.replace(/^The /, "")}${seasonTail(season)}`);
   const runner = g.runners[0] ?? "whoever runs it";
   const playing = !!g.you?.playing;
   // (A couch's invite leaves out a game that's over; the game's own link is still in somebody's messages.)
@@ -141,7 +142,7 @@ export function GameInvite({ code, inv, g, season, way, welcome }: { code: strin
   // At your own pace it's played from the episode it was made on: said before anyone says where they are.
   const from = g.ownPace && !g.sport && typeof g.start === "number" && g.start > 1 ? g.start : null;
   // What you'd do in it, in a line. A sport's has no episodes: a week's picks are who wins each game, and any other says it as its rules do.
-  const doing = !g.sport ? verbLine(g.gameType) : late ? `Picks closed at ${startWord(season.sportsLeague)}` : ((one ?? picks)?.line ?? (g.many && g.gameType === "questions" ? "Pick who wins each game" : (g.does ?? null)));
+  const doing = !g.sport ? verbLine(g.gameType) : late ? `${one ? "Picks" : "It"} closed at ${startWord(season.sportsLeague)}` : ((one ?? picks)?.line ?? (g.many && g.gameType === "questions" ? "Pick who wins each game" : (g.does ?? null)));
   const faces = g.faces.slice(0, 5);
   const names = g.faces.map((f) => f.name);
   const who = !names.length ? null : names.length === 1 ? `${names[0]} is playing` : names.length === 2 ? `${names[0]} and ${names[1]} are playing` : names.length === 3 ? `${names[0]}, ${names[1]} and ${names[2]} are playing` : `${names[0]}, ${names[1]} and ${names.length - 2} more are playing`;
