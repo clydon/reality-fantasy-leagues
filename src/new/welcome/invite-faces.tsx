@@ -21,7 +21,7 @@ export const Faces = ({ people, size = 34, apart }: { people: InviteFace[]; size
         <span
           key={m.userId}
           data-face-of={m.userId}
-          className={`type-num grid place-items-center overflow-hidden rounded-[3px] text-[16px] text-[#121018] ${apart ? "" : `shadow-[0_0_0_2px_var(--card)] ${i ? "-ml-1.5" : ""}`}`}
+          className={`type-num grid place-items-center overflow-hidden rounded-[3px] text-body text-[#121018] ${apart ? "" : `shadow-[0_0_0_2px_var(--card)] ${i ? "-ml-1.5" : ""}`}`}
           style={{ width: size, height: size, background: colourOf(m.userId, m.colour) }}
         >
           {/* eslint-disable-next-line @next/next/no-img-element -- a face drawn here from its seed (a data URL), nothing fetched */}
