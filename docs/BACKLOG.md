@@ -222,13 +222,7 @@ sheet's fold (couch/where.ts foldSports), so a standing has to carry its league.
   (docs/design-round/spoiler-shield-journey.md), so theirs to say: one line for both ("Skip ahead · shows the score") would hide it. [XS · a question]
 - **A team's row in search goes from "Started 8:15 PM vs Bills" to its next game as a held one ends:** the server picks the next game (sports/find.ts `nextGame`), not knowing who holds what. [XS]
 
-**742. The first Home of a visit still makes some cards** (2026-12-23). In the week to December 23, 33 people came back to Home after half an hour or more away and nearly every one waited 6 to 21 seconds, release or no
-release, while about 19 cards were made. Two causes:
-- **Mended: a sport's game never knew it was over** (server/cards.ts `atRest`), so a week's game long final was made again every six hours for good; it's kept a week now. cards-at-rest.js and cards-moved.js prove it.
-- **Not found: something the hourly job does on the live database makes a sports season's cards stale every hour.** Every gap with a job in it made 19 again, the one without made none; the same job on a copy moves nothing. Ruled out on copies:
-  the clock, the job's older code, UTC, a visit and the job in turn with ESPN's real answers, a betting line (its games are two or three seasons each, not all of them), the finals read again (once). The log says why from the
-  release after 5.2: `[cards] home: 19 of 35 to make: 19 its season moved` on the server, and `[sports-refresh] seasons and games moved: rosters 17` in the job's (`gh run view <id> --log | grep sports-refresh`). **Read
-  both an hour after the release and mend the step they name.** [S, once it's named]
+~~**742. The first Home of a visit still makes some cards**~~ **done** (2026-12-24, releases 5.15 and 5.16; docs/PLAN-speed.md, step 11). The job's lines on games to come and a library import put a season's cards out; the server now makes them again itself once it's quiet. The user's first look on 5.15 (3:39 PM): 0 of 37 cards to make, the page in 2.2 s.
 
   **Found (2026-12-24, `after-5.5`): ESPN calls the one book "DraftKings" one hour and "Draft Kings" the next,** on every game at once. The job at 9:17 and 11:17 PM said `slates 17`, the ones between `none`; on a copy of production the kept lines go back and forth between the two all season, three times in four hours on December 6.
   Each change was a change to every game still to play, so to every season with one that week and every card on it. It never showed on a copy because ESPN hadn't happened to change while anyone watched. **Mended:** a line whose numbers haven't moved stays as it was kept (sports/matchup.ts `storeEvents`; check-finals.js proves it by the
@@ -257,7 +251,7 @@ anything, so somebody holding the score hears nothing. The job runs GitHub's cop
 **747. A few checks still ask for what's gone** (2026-12-23; most mended 2026-12-24 on branch `lean`). **Mended:** check-new-shell.js (its last edits not run yet), check-make-game.js (it goes in by the matchup's own door; passes), check-auction-sport.js (it
 tapped twice in half a second, which counts as one tap; passes), check-sports-finals.js's Inbox line (not run yet), and check-small-print.js on master. **Left, failing alike on 5.9:** check-flashes.js's `hub-show` (a poster on a couch's Home) and the loading words it counts as a flash on Home and
 Settings; check-every-screen.js's `welcome`, `welcome-guide-end`, `games-your-moves`, `reveal-sam` and `toast-quiet`. **Not known yet whether it's the check or the app** (first run in a while, on a loaded PC, server and code the same as 5.9's): check-seen-already.js (the start screen's X, and Undo after
-"I've already seen it", which stayed on `?page=reveal`), check-call-prompts.js (three first answers at once: one got a 409), check-midgame-people.js (10 calls of 11), check-sport-live.js's `way in`. Run each on a quiet PC before mending. [S]
+"I've already seen it", which stayed on `?page=reveal`), check-call-prompts.js (three first answers at once: one got a 409), check-midgame-people.js (10 calls of 11), check-sport-live.js's `way in`. Run each on a quiet PC before mending. [S] Since: check-double-taps.js mended and passes (2026-12-24, on 5.16's package).
 **The hourly job goes red once a day, at 4:14 AM:** its sweep of the old live-preview server (reminders-waivers.yml) gets a 402, Vercel being paused. Everything before it has run. Take the step out, or let it fail quietly. [XS]
 
 **743. Twenty screens at random, read as a grandma would** (2026-12-23, after release 5.1; the pictures are on the PC that took them, .session-loop/r5/look-bots/g). Sixteen of the twenty said plainly what they were. Put right:
