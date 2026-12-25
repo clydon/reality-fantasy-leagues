@@ -276,10 +276,12 @@ const AUDIT = async (shot) => {
       ["waivers", "alex", `/show/${sid}/waivers`],
       ["backstage", "alex", `/show/${sid}/backstage`],
       ["backstage-results", "alex", `/show/${sid}/backstage/results`],
-      // Waivers live on each game's Manage this game since settings Round 3a's pick (no page of their own).
       ["backstage-rules", "alex", `/show/${sid}/backstage/rules`],
-      // Members & roles and Game settings land on Games you run since settings Round 3a: a game's Manage this game instead.
-      ["manage-this-game", "alex", `/show/${sid}/backstage?page=game-settings&game=${fx.leagues.lineup}`],
+      // A game's settings, two parts of it opened, everything in Advanced, and somebody in it.
+      ["game-settings", "alex", `/show/${sid}/backstage?page=game-settings&game=${fx.leagues.lineup}`],
+      ["game-settings-team", "alex", `/show/${sid}/backstage?page=game-settings&game=${fx.leagues.lineup}`, (pg) => tap(pg, pg.locator('[data-game-settings] [data-cell="team"]'))],
+      ["game-settings-points", "alex", `/show/${sid}/backstage?page=game-settings&game=${fx.leagues.lineup}`, (pg) => tap(pg, pg.locator('[data-game-settings] [data-cell="points"]'))],
+      ["game-settings-advanced", "alex", `/show/${sid}/backstage?page=game-settings&game=${fx.leagues.lineup}`, (pg) => tap(pg, pg.locator("[data-game-settings] [data-advanced-line]"))],
       ["who-plays-sheet", "alex", `/show/${sid}/backstage?page=game-settings&game=${fx.leagues.lineup}`, (pg) => tap(pg, pg.locator('[data-who-plays] [data-person="riley"]'))],
       ["backstage-history", "alex", `/show/${sid}/backstage/history`],
       ["traitors-tonight", "riley", `/show/${tsid}/tonight`],

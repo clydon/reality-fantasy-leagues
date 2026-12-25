@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Bell, BookOpen, Check, Eye, ListChecks, Plus, Search, ShieldCheck, Trophy, Users, X } from "lucide-react";
 import { backstage, ourRules, ourScores, useAfterResults, useOurScores, useScoringRules, type GameRules, type OurRules, type OurScores, type PreviewLine } from "../data";
 import { AskAiPasteSheet } from "./ask-ai";
+import { FreezeRow } from "./freeze";
 import { COUNTED } from "../couch/gallery-bold/own-moments";
 import { gameColour } from "../games";
 import type { ShowData } from "../screens/show-space";
@@ -36,8 +37,8 @@ export function RulesPage({ seasonId, show }: { seasonId: string; show: ShowData
   const scores = useOurScores(seasonId, couchId, !!data.data?.ours.copy && data.data.ours.canChange && !frozenOf(data.data));
   if (data.error) return <EmptyState icon={Trophy} title="This season's rules aren't yours to see here" line={(data.error as Error).message} />;
   if (!data.data || !couchId) return <div aria-busy className="mx-4 mt-6 h-64 animate-pulse rounded-[4px] bg-card" />;
-  const { rulebook, games, frozen } = data.data;
-  // Frozen (Manage this game's Freeze rules and joining): the rules stay as they are for the season, so nothing here changes.
+  const { rulebook, games, frozen, freezes } = data.data;
+  // Frozen (its switch is here: freeze.tsx): the rules stay as they are for the season, so nothing else here changes.
   const ours = frozen ? { ...data.data.ours, canChange: false } : data.data.ours;
   const copy = ours.copy;
   const may = (open: () => void) => () =>
@@ -62,9 +63,10 @@ export function RulesPage({ seasonId, show }: { seasonId: string; show: ShowData
 
   return (
     <div className="pb-12">
-      {frozen && (
+      {/* (Whoever can unfreeze it has its switch, below, which says the same.) */}
+      {frozen && !freezes && (
         <div className="mx-4 mt-6" data-rules-frozen>
-          <CaptionPlate tag="Locked" tone="quiet" wrap title="Frozen for the season" subtitle="Freeze rules and joining is on, on Manage this game: nothing here changes until it's off." />
+          <CaptionPlate tag="Locked" tone="quiet" wrap title="Frozen for the season" subtitle="Nothing here changes till it’s unfrozen." />
         </div>
       )}
       <section className="mt-6 px-4">
@@ -102,6 +104,11 @@ export function RulesPage({ seasonId, show }: { seasonId: string; show: ShowData
           </p>
         )}
         {copy && ours.updates.length > 0 && <Updates seasonId={seasonId} couchId={couchId} ours={ours} done={done} />}
+        {freezes > 0 && (
+          <div className="mt-3.5" data-rules-frozen={frozen ? "" : undefined}>
+            <FreezeRow seasonId={seasonId} couchId={couchId} n={freezes} frozen={frozen} after={after} />
+          </div>
+        )}
       </section>
 
       {copy && (

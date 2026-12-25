@@ -15,6 +15,7 @@ import { Avatar } from "../ui/bars";
 import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
+import { savePoints } from "./save-points";
 
 // Changing a game's points, on its Scoring page (docs/design-round/scoring-spec.md, "Release 2"; the user, 2026-12-23: "there should be a
 // reset to default, clear all, then the ability to change scoring and save as a name. (On additional default is no negative points)"). For
@@ -356,7 +357,7 @@ export function CountList({ c, bar }: { c: Change; bar: (m: Placed) => ReactNode
 /** Save and Cancel, along the bottom once something's different: the page's one yellow. What it would do is said here too, unless it's up on
  *  the page already, and a tap has everybody's. */
 export function SaveBar({ show, g, d, c, answer, said, onName }: { show: ShowData; g: GameView; d: ScoringRead; c: Change; answer: Answer; said: boolean; onName: () => void }) {
-  const save = useSave(g, d, c);
+  const save = useSave(show, g, d, c);
   const [all, setAll] = useState(false);
   if (!c.dirty) return null;
   const { effect, waiting, failed } = answer;
@@ -400,29 +401,9 @@ export function SaveBar({ show, g, d, c, answer, said, onName }: { show: ShowDat
     </div>
   );
 }
-/** How long the toast's Undo is up: as long as everybody else waits to be told. */
-const UNDO_MS = 9_000;
-function useSave(g: GameView, d: ScoringRead, c: Change) {
+function useSave(show: ShowData, g: GameView, d: ScoringRead, c: Change) {
   const after = useAfterResults();
-  return async (keep: { name?: string; into?: string } = {}) => {
-    const r = await gamePoints.save(g.leagueId, c.draft, keep);
-    await after();
-    c.drop(true);
-    const said = r.named ? `Saved as ${r.named}` : "Saved";
-    if (!r.batch) return toast(said);
-    toast(`${said}. ${told(g) ? "Everybody’s told in a moment" : d.through ? "Every episode’s counted again" : "The game’s on them now"}`, {
-      ms: UNDO_MS,
-      undo: async () => {
-        try {
-          await gamePoints.undo(g.leagueId, r.batch!);
-          await after();
-          toast(told(g) ? "Undone. Nobody was told" : "Undone");
-        } catch (e) {
-          toast.quiet((e as Error).message);
-        }
-      },
-    });
-  };
+  return (keep: { name?: string; into?: string } = {}) => savePoints(g.leagueId, c.draft, { keep, told: told(g), counted: !!d.through, part: show.words.episode, after, landed: () => c.drop(true) });
 }
 
 // ---------- which points to use ----------
@@ -562,7 +543,7 @@ export function NameSheet({ show, g, d, c, open, onClose }: { show: ShowData; g:
   const mine = c.from ? (sets.data?.saved.find((s) => s.id === c.from!.id && s.mine) ?? null) : null;
   const [name, setName] = useState("");
   const [as, setAs] = useState<"same" | "new">("same");
-  const save = useSave(g, d, c);
+  const save = useSave(show, g, d, c);
   const into = mine && as === "same" ? mine : null;
   const showName = (show.header?.show.name ?? "").replace(/^The /, "");
   return (

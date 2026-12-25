@@ -42,6 +42,8 @@ const crypto = require("crypto");
 const { Pool } = require("pg");
 const { open, api, BASE } = require("./browser");
 const fixture = require("./new-fixture");
+const { settings } = require("./board-api");
+const P = require("./board-page");
 const G = require("../../src/lib/game/game-spec/index.js");
 const GameSpecs = require("../../db/game-specs.js");
 const { checkLeague } = require("../game-specs-flag.js");
@@ -103,8 +105,13 @@ function check(ok, what, detail = "") {
     const start = (body) => as.jordan.call("POST", `/api/seasons/${sid}/start${q}`, body);
     const gamesOf = async () => (await as.jordan.call("GET", `/api/seasons/${sid}/games${q}`)).body.games;
     const changes = async () => ((await as.jordan.call("GET", `/api/seasons/${sid}/changes${q}`)).body.lines ?? []).map((l) => l.text);
-    const settingsOf = async (id) => (await as.jordan.call("GET", `/api/seasons/${sid}/backstage/settings${q}`)).body.games.find((x) => x.leagueId === id);
-    const setSettings = (who, id, set) => as[who].call("PATCH", `/api/seasons/${sid}/backstage/settings${q}`, { leagueId: id, set, text: `Changed where it starts: ${JSON.stringify(set)}` });
+    const board = (who) => settings(as[who].call, { seasonId: sid, couchId: couch });
+    /** Where a game starts and ends, as its settings have it, and what each can be put to (null: it can't be). */
+    const settingsOf = async (id) => {
+      const g = (await board("jordan").read(id)).body;
+      return { from: g.spec?.span?.from, to: g.spec?.span?.to ?? null, starts: g.open?.["span.from"]?.only ?? null, ends: g.open?.["span.to"]?.only ?? null };
+    };
+    const setSettings = (who, id, set) => board(who).save(id, set);
     // The season's rulebook (the desk's season page makes it), and the desk's phase write.
     const season = (await as.desk.call("GET", `/api/desk/seasons/${sid}`)).body;
     const rb = season.rulebook?.id;
@@ -190,19 +197,18 @@ function check(ok, what, detail = "") {
     // ---------- Game settings ----------
     let gs = await settingsOf(LINEUP);
     check(
-      gs?.span.from === null && gs.span.phase?.name === "Merged" && gs.span.started === false && gs.span.ends.length === 0 && gs.span.phases.map((p) => p.id).join() === "merged" && gs.span.starts.map((e) => e.number).join() === "6,7,8,9,10,11,12,13",
-      "Game settings: waits for Merged, no end to choose yet; its start can be Merged or any episode still to come",
-      JSON.stringify(gs?.span)
+      gs.from?.phase === "merged" && gs.ends === null && JSON.stringify(gs.starts) === JSON.stringify([6, 7, 8, 9, 10, 11, 12, 13, { phase: "merged" }]),
+      "its settings: waits for Merged, no end to choose yet; its start can be Merged or any episode still to come, by its number",
+      JSON.stringify(gs)
     );
-    check(gs.span.starts.every((e) => !("title" in e)) && gs.span.ends.every((e) => !("title" in e)), "  numbers only: no episode titles in its lists");
     r = await setSettings("jordan", OUTLAST, { startPhase: "merged" });
     check(r.status === 200 && G.sameValue(await span(OUTLAST), { phase: "merged", at: null, to: null, game: { from: { phase: "merged" }, to: null } }), "  the Outlast from Episode 9 switched to when Merged starts: it waits", JSON.stringify(await span(OUTLAST)));
     r = await setSettings("jordan", OUTLAST, { startPhase: "tribes" });
-    check(r.status === 400 && (await span(OUTLAST)).phase === "merged", "  never the first phase", `${r.status} ${JSON.stringify(r.body)}`);
+    check(r.status === 409 && (await span(OUTLAST)).phase === "merged", "  never the first phase", `${r.status} ${JSON.stringify(r.body)}`);
     r = await setSettings("alex", LINEUP, { startEpisode: 9 });
     check(r.status >= 400 && (await span(LINEUP)).phase === "merged", "  alex plays it but doesn't run it: refused", `${r.status}`);
     r = await setSettings("jordan", LINEUP, { endEpisode: 10 });
-    check(r.status === 400 && (await span(LINEUP)).to === null, "  no end while it waits", `${r.status} ${JSON.stringify(r.body)}`);
+    check(r.status === 409 && (await span(LINEUP)).to === null, "  no end while it waits", `${r.status} ${JSON.stringify(r.body)}`);
     if (b) {
       const { page } = b;
       await page.goto(`${BASE}/show/${sid}/games`, { waitUntil: "load" });
@@ -213,21 +219,17 @@ function check(ok, what, detail = "") {
       await shot(page, "games-when-merged");
       await wide(page, "the Games tab");
 
-      await page.goto(`${BASE}/show/${sid}/backstage/settings`, { waitUntil: "load" });
-      const how = page.locator(`[data-settings-league="${LINEUP}"] [data-settings="span"]`);
-      await how.waitFor({ timeout: 30000 });
-      const text = await how.innerText();
-      check(/When Merged starts, to the season's end/.test(text) && /It waits for Merged to start/.test(text) && (await how.locator("[data-span-end]").count()) === 0, "Backstage › Game settings: When Merged starts, to the season's end; it waits; no end to choose", text);
-      check((await how.locator("[data-span-start]").inputValue()) === "phase:merged", "  Starts shows When Merged starts");
-      await how.scrollIntoViewIfNeeded();
+      await P.open(page, { BASE, seasonId: sid, leagueId: LINEUP });
+      const text = await P.cell(page, "season").innerText();
+      check(/^Starts/m.test(text) && (await P.cell(page, "season").getAttribute("data-fixed")) !== null, "its settings: how long says when it starts, and there's no end to choose", text);
+      const from = await P.row(page, "span.from");
+      check(/merge/i.test(await from.innerText()) && (await from.locator('[data-pick="merged"]').getAttribute("aria-pressed")) === "true", "  Advanced: it starts with the merge", await from.innerText());
       await shot(page, "settings-waiting");
-      await wide(page, "Game settings, waiting");
-      await how.locator("[data-span-start]").selectOption("9");
-      await page.locator("text=Weekly Lineup starts with Episode 9").first().waitFor({ timeout: 15000 });
-      check(G.sameValue(await span(LINEUP), { phase: null, at: 9, to: null, game: { from: 9, to: null } }), "  With Episode 9: an episode start now (the phase goes), the toast says so", JSON.stringify(await span(LINEUP)));
-      await page.getByRole("button", { name: "Undo" }).first().click();
-      await page.locator("text=Undone").first().waitFor({ timeout: 15000 }).catch(() => {});
-      await page.waitForTimeout(500);
+      await wide(page, "its settings, waiting");
+      await from.locator('[data-pick="9"]').click();
+      await P.saved(page);
+      check(G.sameValue(await span(LINEUP), { phase: null, at: 9, to: null, game: { from: 9, to: null } }), "  Episode 9 tapped: an episode start now (the phase goes), saved there and then", JSON.stringify(await span(LINEUP)));
+      await P.undo(page);
       check(G.sameValue(await span(LINEUP), { phase: "merged", at: null, to: null, game: { from: { phase: "merged" }, to: null } }), "  Undo: waiting for Merged again", JSON.stringify(await span(LINEUP)));
     } else {
       r = await setSettings("jordan", LINEUP, { startEpisode: 9 });
@@ -259,16 +261,14 @@ function check(ok, what, detail = "") {
     games = await gamesOf();
     check(games.find((g) => g.leagueId === LINEUP)?.lineup?.episode === 6 && games.find((g) => g.leagueId === POOL)?.pick?.episode === 6, "  the lineup game asks for Episode 6's lineup, the pool for its pick", JSON.stringify(games.filter((g) => ALL.includes(g.leagueId)).map((g) => [g.gameName, g.from, g.lineup?.episode, g.pick?.episode])));
     gs = await settingsOf(LINEUP);
-    check(gs?.span.from === 6 && gs.span.phase?.id === "merged" && gs.span.started === false && gs.span.ends.length > 0, "  Game settings: from Episode 6, with Merged; its end can be chosen now", JSON.stringify(gs?.span));
+    check(gs.from?.phase === "merged" && gs.from.at === 6 && gs.starts?.length > 1 && gs.ends?.length > 1, "  its settings: from Episode 6, with Merged; its end can be chosen now", JSON.stringify(gs));
     if (b) {
       const { page } = b;
-      await page.goto(`${BASE}/show/${sid}/backstage/settings`, { waitUntil: "load" });
-      const how = page.locator(`[data-settings-league="${LINEUP}"] [data-settings="span"]`);
-      await how.waitFor({ timeout: 30000 });
-      check(/Episode 6 to the season's end/.test((await how.locator("[data-span-now]").textContent()) ?? "") && /Starts with Merged, at Episode 6/.test((await how.locator("[data-span-phase]").textContent().catch(() => "")) ?? "") && (await how.locator("[data-span-end]").count()) === 1, "Backstage › Game settings: Episode 6 to the season's end, Starts with Merged, at Episode 6", await how.innerText());
-      await how.scrollIntoViewIfNeeded();
+      await P.open(page, { BASE, seasonId: sid, leagueId: LINEUP });
+      const long = await P.cell(page, "season").innerText();
+      check(/To the finale/.test(long) && (await P.cell(page, "season").getAttribute("data-fixed")) === null && /merge/i.test(await (await P.row(page, "span.from", { open: false })).innerText()), "its settings: to the finale, which can change now, and it starts with the merge", long);
       await shot(page, "settings-settled");
-      await wide(page, "Game settings, settled");
+      await wide(page, "its settings, settled");
     }
     r = await confirm(8);
     check(r.status === 200 && (await settled(8)), "a correction to Episode 8 (before it airs): every game moves to 8", JSON.stringify(await ats()));
@@ -300,7 +300,7 @@ function check(ok, what, detail = "") {
     r = await confirm(9);
     check(r.status === 200 && (await settled(7)), "Episodes 6 and 7 aired: a desk correction to 9 moves none of them", JSON.stringify(await ats()));
     gs = await settingsOf(LINEUP);
-    check(gs?.span.started === true && gs.span.phases.length === 0, "  Game settings: started, its start frozen", JSON.stringify(gs?.span));
+    check(gs.starts === null, "  its settings: started, its start's settled", JSON.stringify(gs));
     r = await setSettings("jordan", LINEUP, { startEpisode: 9 });
     check(r.status === 409 && (await span(LINEUP)).at === 7, "  a start moved after it's aired: refused", `${r.status} ${JSON.stringify(r.body)}`);
     const o2 = await opts();

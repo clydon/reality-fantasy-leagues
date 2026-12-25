@@ -1,15 +1,14 @@
-// Dev-only check for an episode's lock (state-logic.js closedForPlay; Manage this game's Auto / Override, Start a game's
+// Dev-only check for an episode's lock (state-logic.js closedForPlay; a game's settings, When it's due; Start a game's
 // Include it; 2026-10-27), against the dev server, on new-fixture.js's couch (alex, riley, jordan, sam on ZT Survivor 51),
 // with Episode 6 moved to have started an hour ago.
 //   API:
 //   - Start a game knows Episode 6 is on (onAir) and starts at 7; asked with late, from 6;
 //   - jordan starts Survival Pool including Episode 6: it starts there, open past its start, and jordan's pick for 6 goes in;
-//   - the backstage settings route: Episode 6's picks open on Override; jordan locks them (Auto again: closed at its start) and a pick is
-//     refused; unlocks them again (Override); riley, who doesn't run it, is refused;
-//   - a game without Include it starts at 7: Auto, open until its start; Override locks it early, Auto again opens it.
+//   - the settings' own route: Episode 6's picks open to everybody; jordan shuts them and a pick is
+//     refused; opens them again; riley, who doesn't run it, is refused;
+//   - a game without Include it starts at 7: the game's rule, open until its start; shut early by hand, and the rule again opens it.
 //   In a real browser at --width (390 by default), as jordan: Start a game's Include it switch (the sheet from Episode 6), and
-//   the lock row on the game's Manage this game (Backstage › Settings until settings Round 3a), opened by the gear on the game's
-//   bar (icon, label, the Auto / Override switch, tapped). Nothing wider than the screen; no page errors. Screenshots in <outDir>.
+//   the lock on the game's settings, opened from its ⋯, under When it's due (its three ways, one tapped). Nothing wider than the screen; no page errors. Screenshots in <outDir>.
 //
 //   npm run dev                                                  (in another terminal)
 //   node scripts/dev-test/check-episode-lock.js <outDir> [--width=390] [--keep] [--api]
@@ -22,6 +21,8 @@ const fs = require("fs");
 const path = require("path");
 const { Pool } = require("pg");
 const { open, api, BASE } = require("./browser");
+const { settings } = require("./board-api");
+const P = require("./board-page");
 const fixture = require("./new-fixture");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
@@ -58,8 +59,13 @@ function check(ok, what, detail = "") {
     const as = {};
     for (const who of ["riley", "jordan"]) as[who] = await api({ user: `zt_nd_${who}`, pass: fixture.PASSWORD });
     const state = async (id) => (await pool.query("SELECT state FROM leagues WHERE id = $1", [id])).rows[0].state;
-    const settingsOf = async (who, id) => (await as[who].call("GET", `/api/seasons/${sid}/backstage/settings${q}`)).body.games?.find((g) => g.leagueId === id);
-    const lock = (who, id, closed) => as[who].call("PATCH", `/api/seasons/${sid}/backstage/settings${q}`, { leagueId: id, lock: closed });
+    const board = (who) => settings(as[who].call, { seasonId: sid, couchId: fx.couchId });
+    // Whether it's shut, from the list of games; which way it's been put, from the game's own settings.
+    const settingsOf = async (who, id) => {
+      const g = (await as[who].call("GET", `/api/seasons/${sid}/backstage/games${q}`)).body.games?.find((x) => x.leagueId === id);
+      return g?.lock ? { ...g, lock: { ...g.lock, state: (await board(who).read(id)).body.run?.lock?.state } } : g;
+    };
+    const lock = (who, id, state) => board(who).save(id, { lock: state });
 
     // ---------- Start a game ----------
     let o = (await as.jordan.call("GET", `/api/seasons/${sid}/start${q}`)).body;
@@ -81,11 +87,11 @@ function check(ok, what, detail = "") {
 
     // ---------- Backstage › Settings ----------
     let g = await settingsOf("jordan", game);
-    check(g?.lock?.episode === 6 && g.lock.what === "picks" && g.lock.closed === false && g.lock.overridden === true, "Settings: Episode 6's picks open, on Override", JSON.stringify(g?.lock));
+    check(g?.lock?.episode === 6 && g.lock.what === "picks" && g.lock.closed === false && g.lock.state === "open", "Settings: Episode 6's picks open to everybody, by hand", JSON.stringify(g?.lock));
     // Settings Round 3b (BACKLOG 157): after its start, locked means locked for everyone, watched or not.
     r = await lock("jordan", game, "locked");
     g = await settingsOf("jordan", game);
-    check(r.status === 200 && g.lock.closed && g.lock.state === "locked" && g.lock.why === "hand", "locked for everyone, after its start", JSON.stringify(g.lock));
+    check(r.status === 200 && g.lock.closed && g.lock.state === "locked", "locked for everyone, after its start", JSON.stringify(g.lock));
     await pick(still[1]);
     check((await picked()) === still[0], "and a new pick doesn't go in");
     r = await lock("jordan", game, "open");
@@ -95,17 +101,17 @@ function check(ok, what, detail = "") {
     check((await picked()) === still[1], "and the pick changes");
     r = await lock("riley", game, "locked");
     check(r.status === 404 || r.status === 403, "riley, who doesn't run it, can't touch it", `${r.status}`);
-    const line = (await as.jordan.call("GET", `/api/seasons/${sid}/changes${q}`)).body.lines.find((l) => /Opened Episode 6's picks to everyone past its start/.test(l.text));
+    const line = (await as.jordan.call("GET", `/api/seasons/${sid}/changes${q}`)).body.lines.find((l) => /^Episode 6\b.* open to everybody/.test(l.text));
     check(!!line, "Recent changes says so");
 
     // ---------- a game without Include it ----------
     r = await as.jordan.call("POST", `/api/seasons/${sid}/start${q}`, { game: "survivalPool", tell: false });
     const plain = r.body.leagueId;
     g = await settingsOf("jordan", plain);
-    check(r.body.from === 7 && g?.lock?.episode === 7 && !g.lock.closed && !g.lock.overridden, "without it: from 7, Auto, open until its start", JSON.stringify(g?.lock));
+    check(r.body.from === 7 && g?.lock?.episode === 7 && !g.lock.closed && g.lock.state === "auto", "without it: from 7, Auto, open until its start", JSON.stringify(g?.lock));
     await lock("jordan", plain, "locked");
     g = await settingsOf("jordan", plain);
-    check(g.lock.closed && g.lock.state === "locked" && g.lock.why === "hand", "Locked early", JSON.stringify(g.lock));
+    check(g.lock.closed && g.lock.state === "locked", "Locked early", JSON.stringify(g.lock));
     await lock("jordan", plain, "auto");
     g = await settingsOf("jordan", plain);
     check(!g.lock.closed && g.lock.state === "auto", "the game's rule again opens it", JSON.stringify(g.lock));
@@ -140,29 +146,19 @@ function check(ok, what, detail = "") {
       await wide("Start a game");
       await page.keyboard.press("Escape");
 
-      // Round 4 (B4): each game's settings are its own page, Manage this game since settings Round 3a: the gear on the game's
-      // bar opens the Override game's (its lock row first).
+      // The game's own ⋯ opens its settings, and the lock on the one that's on is under When it's due.
       await page.goto(`${BASE}/show/${sid}/game/${game}`, { waitUntil: "load" });
       await page.locator("[data-game-title] [data-game-menu-open]").click({ timeout: 30000 });
       await page.locator('[data-game-menu] [data-row="manage"]').click({ timeout: 10000 });
-      await page.locator(`[data-game-settings="${game}"]`).waitFor({ timeout: 20000 });
-      check(true, "the gear on the game's bar opens its Manage this game");
-      await page.locator("[data-settings-lock]").first().waitFor({ timeout: 15000 }).catch(() => {});
-      const row = page.locator(`[data-settings-game] [data-settings-lock]`).first();
-      // Settings Round 3b (BACKLOG 157): the lock row's value is its state by effect; it opens in place to the states it can take.
-      check((await page.locator('[data-lock-state="open"]').count()) >= 1 && /Open to all/.test(await row.innerText()), "Manage: Episode 6's picks, open to everyone");
-      await row.scrollIntoViewIfNeeded();
-      await shot("settings-lock");
+      await P.settled(page);
+      check((await page.locator(`[data-game-settings="${game}"]`).count()) === 1, "the game's ⋯ opens its settings");
       await wide("Settings");
-      await row.locator("button[aria-expanded]").first().click();
-      await page.locator("[data-lock-choices]").waitFor({ timeout: 8000 });
-      const states = await page.locator("[data-lock-choices] [data-settings-choice]").evaluateAll((els) => els.map((e) => e.getAttribute("data-settings-choice")));
-      check(states.join() === "lock-auto,lock-open,lock-locked", "opened: the game's rule, open to everyone, locked for everyone", states.join());
-      await shot("settings-lock-open");
-      await page.locator('[data-settings-choice="lock-locked"]').click();
-      await page.locator('[data-lock-state="locked"]').first().waitFor({ timeout: 8000 }).catch(() => {});
-      check((await page.locator('[data-lock-state="locked"]').count()) >= 1, "tapped: locked for everyone");
-      await page.waitForTimeout(400); // not b.settle(): its evaluate crashed the tab here (2026-10-27), the page itself fine
+      await P.part(page, "due");
+      const ways = await P.lever(page, "lock").locator("[data-pick]").evaluateAll((els) => els.map((e) => [e.dataset.pick, e.getAttribute("aria-pressed") === "true"]));
+      check(JSON.stringify(ways) === JSON.stringify([["auto", false], ["open", true], ["locked", false]]), "When it's due: Episode 6 open to everybody, till they watch, or shut", JSON.stringify(ways));
+      await shot("settings-lock");
+      await P.pick(page, "lock", "locked");
+      check((await P.done(page)) === "Saved" && (await settingsOf("jordan", game)).lock.state === "locked", "tapped: shut for everybody");
       await shot("settings-locked");
       check(errors.length === 0, "no page errors", errors.join(" | "));
     }

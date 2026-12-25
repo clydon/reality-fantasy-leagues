@@ -6,6 +6,7 @@ import { telling } from "./episode-view";
 import type { PointGroup } from "./formats/rulebook-describe.js";
 import { momentNamer } from "./moment-names";
 import { teamEpisodeBreakdown } from "./team-episode-breakdown";
+import type { SetKey } from "./scoring-worth";
 import { TOLD_LATER } from "./told-later";
 import type { Episode, LeagueState } from "./types";
 
@@ -178,6 +179,7 @@ export function scoringPage(view: LeagueState, playerId: string | null, groups: 
   const known = new Set(moments.map((m) => m.id));
   const receipts = playerId ? receiptsOf(view, playerId, book).map((r) => ({ ...r, people: r.people.map((p) => ({ ...p, lines: p.lines.map((l) => (l.id && known.has(l.id) ? { ...l, label: undefined } : l)) })) })) : [];
   const set = view.settings.pointsSet;
+  const on = setOn(set, moments);
   const outAfter = playerId ? StateLogic.KnockoutLogic.outOf(view, playerId) : null;
   return {
     moments,
@@ -188,12 +190,15 @@ export function scoringPage(view: LeagueState, playerId: string | null, groups: 
     ...(StateLogic.GhostLogic.lockedDown(view) ? { frozen: true as const } : {}),
     ...(plain ? {} : { some: true as const }),
     ...(score.hits !== undefined ? { fixed: true as const } : {}),
-    ...(set?.id && set.name ? { set: { key: `saved:${set.id}` as const, name: set.name } } : noMinus(moments) ? { set: { key: "nominus" as const } } : {}),
+    ...(on === "nominus" ? { set: { key: on } } : on !== "own" && on !== "show" ? { set: { key: on as `saved:${string}`, name: set!.name! } } : {}),
   };
 }
 
+type Numbered = Pick<ScoringMoment, "points" | "was" | "out">;
 /** The show's points with nothing taking any off, whoever chose them and however. */
-const noMinus = (moments: ScoringMoment[]) => moments.some((m) => m.was !== undefined) && moments.every((m) => m.out || m.points === Math.max(0, m.was ?? m.points));
+const noMinus = (moments: Numbered[]) => moments.some((m) => m.was !== undefined) && moments.every((m) => m.out || m.points === Math.max(0, m.was ?? m.points));
+/** Which points a game is on: a saved name's exactly, the show's with none that take any off, its own numbers, or the show's. Its settings say so too (server/game-points.ts pointsGlance). */
+export const setOn = (set: LeagueState["settings"]["pointsSet"], moments: Numbered[]): SetKey | "own" => (set?.id && set.name ? `saved:${set.id}` : noMinus(moments) ? "nominus" : moments.some((m) => m.was !== undefined) ? "own" : "show");
 
 /** Every episode of a seat's that counts, added up, oldest first. */
 export function receiptsOf(view: LeagueState, playerId: string, book: StatsBook | null): Receipt[] {

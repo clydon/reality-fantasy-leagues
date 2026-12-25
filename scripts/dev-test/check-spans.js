@@ -44,6 +44,7 @@ const path = require("path");
 const { Pool } = require("pg");
 const { open, api, BASE } = require("./browser");
 const fixture = require("./new-fixture");
+const P = require("./board-page");
 const G = require("../../src/lib/game/game-spec/index.js");
 const GameSpecs = require("../../db/game-specs.js");
 const jiti = require("jiti")(__filename, {
@@ -205,11 +206,10 @@ function check(ok, what, detail = "") {
       await page.locator(`[data-again="${POOL}"]`).waitFor({ timeout: 30000 }).catch(() => {});
       check(/Again for Episode 8\b/.test((await page.locator(`[data-again="${POOL}"]`).innerText().catch(() => "")) ?? ""), "  the pool's page: Again for Episode 8", await page.locator("[data-game-page]").innerText().catch(() => ""));
 
-      // Game settings once it's over: Final, nothing to change.
-      await page.goto(`${BASE}/show/${sid}/backstage/settings`, { waitUntil: "load" });
-      const lineupHow = page.locator(`[data-settings-game="Weekly Lineup"] [data-settings="span"]`).filter({ hasText: "Final" });
-      await lineupHow.first().waitFor({ timeout: 30000 }).catch(() => {});
-      check(/Final · Episodes 6–7/.test((await lineupHow.first().innerText().catch(() => "")) ?? "") && (await lineupHow.first().locator("[data-span-end]").count()) === 0, "Game settings, over: Final · Episodes 6–7, nothing to change");
+      // Its settings once it's over: who won, and nothing to change.
+      await P.open(page, { BASE, seasonId: sid, leagueId: LINEUP });
+      const over = page.locator('[data-game-settings] [data-game-is="over"], [data-game-settings][data-game-is="over"]');
+      check((await over.count()) > 0 && (await page.locator("[data-game-settings] [data-board] [data-mark]").count()) === 0 && /won|tie/i.test(await P.cell(page, "season").innerText()), "its settings, over: who won, and nothing to change", await P.cell(page, "season").innerText());
 
       // Who's won: the lineup game with the episodes it was on, the pool's one episode in the season's own row.
       await page.goto(`${BASE}/home?page=won`, { waitUntil: "load" });

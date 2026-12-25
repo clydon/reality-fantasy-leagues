@@ -1,0 +1,89 @@
+"use client";
+
+// The block for a game nobody's made yet (docs/design-round/game-board-shape.md, "Start a game"): the very one its settings page is afterwards (manage/board/view.tsx), on a game that's only on this
+// phone (lib/game/start-board.ts `Making`). Whoever draws the page holds the game and hands it in; every tap hands back what it is then. Nothing is sent from here. Its cover, its name, how
+// long, and Start it are the page's own (`top`, `without`, what's around it).
+//
+//   const on = o.wizard.board;                                        what the season and the couch are (Start a game's own read)
+//   const [g, setG] = useState(() => making(spec, on));               the game, from the kind that was picked
+//   <Steps of={stepsOf(g.spec, { part: on.season.part, sport: on.facts.sport })} />
+//   <MakeBoard on={on} page={o.wizard.page} g={g} came={spec} onChange={setG} />
+//   wizardApi.start(seasonId, couchId, { ...startWith(g), name })     and it's made (server/start-spec.ts checks it all again)
+import { useMemo, useState, type ReactNode } from "react";
+import * as C from "@/lib/game/start-gallery/index.js";
+import type { BoardSeat, CellId, Spec } from "@/lib/game/game-board";
+import { extrasOf, usualOf } from "@/lib/game/game-levers";
+import { tapped, type BoardState, type Tap } from "@/lib/game/game-taps";
+import { POINTS_NAMES } from "@/lib/game/scoring-worth";
+import { changed, factsOf, onSet, openOf, picturesOf, seatsOf, type Making, type StartBoard } from "@/lib/game/start-board";
+import { hourOf } from "../clock";
+import { Advanced } from "../manage/board/advanced";
+import { PartSheet } from "../manage/board/sheet";
+import { BoardView } from "../manage/board/view";
+import { BotSettings } from "./bots";
+
+type Page = Parameters<typeof C.pageFacts>[0];
+const beside = (page: Page, bots: number): Page => ("ctx" in page && "pack" in page ? { ...page, ctx: more(page.ctx, bots) } : more(page, bots)) as Page;
+const more = <T extends object>(ctx: T, bots: number): T => { const n = (ctx as { couch?: unknown }).couch; return typeof n === "number" && bots ? { ...ctx, couch: n + bots } : ctx; };
+
+export interface MakeBoardProps {
+  on: StartBoard;
+  /** What the catalogue reads of the season and the couch (Start a game's `wizard.page`). */
+  page: Page;
+  g: Making;
+  /** The game as it was picked: what Advanced says has been changed, and what Reset to default goes back to. */
+  came: Spec;
+  onChange: (g: Making) => void;
+  /** Parts the page says somewhere else on it ("season": how long, picked on the wall). */
+  without?: readonly CellId[];
+  onInvite?: () => void;
+  top?: ReactNode;
+  /** After it all. */
+  children?: ReactNode;
+}
+export function MakeBoard({ on, page, g, came, onChange, without, onInvite, top, children }: MakeBoardProps) {
+  const [at, setAt] = useState<CellId | "people" | "bot" | null>(null);
+  const bots = g.bots?.n ?? 0;
+  // The bots beside you count as players: a game that needs four has you and three of them.
+  const pages = useMemo(() => beside(page, bots), [page, bots]);
+  const pg = useMemo(() => C.pageFacts(pages, {}), [pages]);
+  const facts = useMemo(() => factsOf(on, g), [on, g]);
+  const pictures = useMemo(() => picturesOf(on, g), [on, g]);
+  const open = useMemo(() => openOf(on, g.spec), [on, g.spec]);
+  const extras = useMemo(() => extrasOf(C, g.spec, pg).filter((id) => id !== "bot" || bots < C.MAX_BOTS), [g.spec, pg, bots]);
+  const usual = useMemo(() => ({ ...usualOf(C, came, pg), ...on.usual }), [came, pg, on.usual]);
+  const put = (to: (was: BoardState) => BoardState) => onChange(changed(on, g, to(g)));
+  const tap = (t: Tap) => put((x) => tapped(C, x, t, pg));
+  const drawn = { b: g, se: on.season, facts, pictures, open };
+  const show = !facts.sport && !!facts.points?.set;
+  const sets = !show
+    ? null
+    : {
+        on: facts.points!.set!,
+        list: [{ key: "show", name: POINTS_NAMES.show }, { key: "nominus", name: POINTS_NAMES.nominus }, ...on.saved.map((x) => ({ key: `saved:${x.id}`, name: x.name }))],
+        pick: (key: string) => onChange(onSet(g, on.worth, on.saved, key)),
+        // One number of your own, and it's yours: whichever set it was on.
+        each: (id: string, points: number) => onChange({ ...changed(on, g, tapped(C, g, { set: ["shows", "points", { id, points }] }, pg)), saved: null }),
+      };
+  const part = at && at !== "bot" ? at : null;
+  return (
+    <BoardView
+      {...drawn}
+      at={part}
+      onOpen={setAt}
+      without={without}
+      seats={seatsOf(on, g)}
+      onPerson={(s: BoardSeat) => s.bot && setAt("bot")}
+      acts={(s) => !!s.bot}
+      onInvite={onInvite}
+      extras={extras}
+      onAdd={(id) => (id === "bot" ? onChange({ ...g, bots: { n: bots + 1, level: g.bots?.level ?? "normal" } }) : tap({ put: id }))}
+      advanced={<Advanced b={g} se={on.season} facts={facts} page={pages} open={open} usual={usual} onTap={(taps) => put((x) => taps.reduce((y, t) => t.to(y), x))} />}
+      top={top}
+    >
+      {children}
+      {part && <PartSheet {...drawn} id={part} page={pages} sets={sets} airs={on.airsAt ? hourOf(Date.parse(on.airsAt)) : null} onTap={(_, to) => put(to)} onClose={() => setAt(null)} />}
+      {at === "bot" && g.bots && <BotSettings bots={g.bots} onChange={(b) => (onChange({ ...g, bots: b }), b === null && setAt(null))} onClose={() => setAt(null)} />}
+    </BoardView>
+  );
+}

@@ -6,9 +6,8 @@ import type { ReactNode } from "react";
 import { ArrowDown, ArrowUp, Mic, Tv } from "lucide-react";
 import { teamField } from "../../sports/team-field";
 import { KindPic } from "../../couch/start-range/kind-pic";
-import { Chips, Versus } from "./board";
 import { MORE } from "./covers-more";
-import { headshot, Heart, Logo, Num, Pick, STARS, TEAMS, Tick, useWorld, You, type Who } from "./kit";
+import { Chips, headshot, Heart, Logo, Num, Pick, STARS, TEAMS, Tick, useWorld, You, type Who } from "./kit";
 
 export interface Game {
   id: string;
@@ -272,4 +271,3 @@ export function Cover({ id: kind, k = 1, n, from = 0 }: { id: string; k?: number
       return wrap(<span className="flex" style={{ transform: `scale(${k * 1.5})` }}><KindPic id={id} /></span>);
   }
 }
-export { STARS, Versus };

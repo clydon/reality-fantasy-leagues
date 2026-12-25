@@ -23,7 +23,7 @@
 //                Effect: one claim row of alex's.
 //     lineup     alex: Lineup League's Ep 6 lineup made a starter short (check-busy-buttons' clearLineup), its sheet in the moves run, a
 //                starter turned on, Save ([data-moves-save] button). Counts PUT .../episodes/<id>/lineups/.... Effect: one more starter.
-//     settings   alex: Backstage's Games you run, Lineup League's Manage this game, Rename ([data-rename] input), its Save
+//     settings   alex: Backstage's Games you run, Lineup League's settings, the pencil by its name ([data-rename] input), its Save
 //                ([data-rename] button[type=submit]). Counts PATCH /api/leagues/<Lineup League>. Effect: the name saved (put back after).
 //     profilename  riley: Your settings' profile sheet ([data-edit-profile]), the name changed, its Save ([data-profile-save]). Counts
 //                PUT /api/me/profile. Effect: riley's username the new one (put back after, outside the window).
@@ -404,12 +404,11 @@ const showFlows = {
     const to = "ZT Double Tap";
     await p.goto(`${BASE}/show/${w.seasonId}/backstage/settings`, { waitUntil: "load" });
     await p.locator(`[data-settings-row="${id}"]`).first().click({ timeout: 45000 });
-    const page = p.locator(`[data-game-settings="${id}"]`);
-    await page.waitFor({ timeout: 20000 });
-    await page.locator('[data-setting-line="rename"] button').first().click();
-    await page.locator("[data-rename] input").fill(to);
+    await p.locator(`[data-game-settings="${id}"]`).waitFor({ timeout: 20000 });
+    await p.locator("[data-rename-open]").click();
+    await p.locator("[data-rename] input").fill(to);
     await p.waitForTimeout(300);
-    await tapAndCount(p, "settings", page.locator("[data-rename] button[type=submit]").first(), new RegExp(`^PATCH /api/leagues/${esc(id)}(\\?|$)`), "Rename's Save");
+    await tapAndCount(p, "settings", p.locator("[data-rename] button[type=submit]").first(), new RegExp(`^PATCH /api/leagues/${esc(id)}(\\?|$)`), "Rename's Save");
     const now = (await one(pool, "SELECT name FROM leagues WHERE id = $1", [id])).name;
     ok(now === to, `settings: the name saved ("${now}")`);
     // Put back as the world had it (the same route, outside the counted window).

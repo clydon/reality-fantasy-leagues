@@ -20,14 +20,15 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
   await new Promise((ok) => server.listen(3193, "127.0.0.1", ok));
   process.env.BASE = "http://127.0.0.1:3193";
   const { open } = require("./browser");
-  const { page, close } = await open({ width: Number(arg("w", "412")), height: Number(arg("h", "760")) });
+  const { page, close } = await open({ width: Number(arg("w", "412")), height: Number(arg("h", "760")), motion: "reduce" });
   let bad = 0;
   const say = (ok, what) => (ok || bad++, console.log(`${ok ? "ok  " : "FAIL"} ${what}`));
   page.on("pageerror", (e) => (bad++, console.log("  threw:", String(e.message ?? e).slice(0, 200))));
   page.on("requestfailed", (r) => /127\.0\.0\.1/.test(r.url()) && console.log("  not there:", r.url().slice(0, 120)));
   page.on("response", (r) => r.status() === 404 && console.log("  404:", r.url().slice(0, 120)));
   const cell = (id) => page.locator(`[data-cell="${id}"]`).first();
-  const shut = async () => { await page.locator('[role="dialog"] [aria-label="Close"]').first().click(); await page.waitForTimeout(80); };
+  const sheet = () => page.locator("[data-board-sheet]");
+  const shut = async () => { await page.locator("[data-sheet-done]").last().click(); await sheet().waitFor({ state: "detached", timeout: 5000 }); };
   try {
     await page.goto(`${process.env.BASE}/#game-league`, { waitUntil: "load" });
     await page.waitForSelector("[data-board]");
@@ -35,11 +36,11 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
     await page.screenshot({ path: path.join(out, "1-first.png") });
     // Four of five play: said on the sheet and on the block behind it.
     await cell("team").click();
-    await page.locator('[role="dialog"] [data-step="1"]').first().click();
+    await page.locator('[data-board-sheet] [data-step="1"]').first().click();
     await shut();
     say(/4\s*play each episode/.test(await cell("team").innerText()), `one more plays: "${(await cell("team").innerText()).replace(/\s+/g, " ")}"`);
     await cell("win").click();
-    await page.locator('[role="dialog"] button', { hasText: "Most weeks won" }).first().click();
+    await page.locator("[data-board-sheet] button", { hasText: "Most weeks won" }).first().click();
     await shut();
     say(/Most weeks won/.test((await cell("win").innerText()).replace(/[\s\u00a0\u2060]+/g, " ")), "won by weeks");
     await page.locator("button", { hasText: "Double finale" }).first().click();
@@ -53,7 +54,6 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
       await page.selectOption("select", g);
       await page.waitForSelector("[data-board]");
       for (const id of await page.$$eval("[data-cell]", (c) => c.map((x) => x.dataset.cell))) {
-        if (id === "points") continue;
         // (Something stepped down to none takes its own part off the block: the game's dealt again.)
         if (!(await cell(id).count())) {
           await page.selectOption("select", g === games[0] ? games[1] : games[0]);
@@ -61,8 +61,8 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
           await page.waitForSelector("[data-board]");
         }
         await cell(id).click();
-        const d = page.locator('[role="dialog"]');
-        const there = await d.count();
+        const d = page.locator('[role="dialog"]').last();
+        const there = await sheet().waitFor({ timeout: 4000 }).then(() => 1, () => 0);
         const words = there ? (await d.innerText()).trim() : "";
         // Every step it offers, taken to its end and back, and every choice: the block has to go on standing.
         for (const dir of [1, -1]) for (const b of there ? await d.locator(`[data-step="${dir}"]`).all() : []) for (let i = 0; i < 15 && (await b.count()) && !(await b.isDisabled()); i++) (await b.click(), taps++);
@@ -72,6 +72,55 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
       }
     }
     say(true, `${games.length} games, ${parts} parts opened, ${taps} steps taken`);
+    // Advanced: every row of every kind of game opened in place, one at a time, a few changed, what each does asked, and put back.
+    let rows = 0;
+    let asked = 0;
+    for (const g of games.filter((x) => /^(set-|is-before)/.test(x))) {
+      await page.selectOption("select", g);
+      await page.waitForSelector("[data-board]");
+      if (!(await page.locator("[data-advanced-line]").count())) continue;
+      await page.locator("[data-advanced-line]").click();
+      const ids = await page.$$eval("[data-advanced-row]:not([data-settled])", (x) => x.map((e) => e.dataset.advancedRow));
+      for (const id of ids) {
+        const row = page.locator(`[data-advanced-row="${id}"]`);
+        const says = () => row.innerText().then((t) => t.replace(/\s+/g, " "));
+        const sw = row.locator('[role="switch"]');
+        rows++;
+        if (await sw.count()) {
+          const was = await sw.getAttribute("aria-checked");
+          await sw.click();
+          if ((await sw.getAttribute("aria-checked")) === was) say(false, `${g} ${id}: its switch does nothing`);
+          continue;
+        }
+        const name = row.locator("button[aria-expanded]").first();
+        await name.click();
+        if ((await page.locator("[data-advanced-control]").count()) !== 1) say(false, `${g} ${id}: ${await page.locator("[data-advanced-control]").count()} open`);
+        const mark = row.locator("[data-why]");
+        if (await mark.count()) {
+          await mark.click();
+          if (!(await row.locator("[data-said]").count())) say(false, `${g} ${id}: its question mark says nothing`);
+          asked++;
+          await mark.click();
+        }
+        const other = row.locator("[data-advanced-control] button:not([disabled]):not([aria-pressed=true])");
+        const was = await says();
+        if (!(await other.count())) say(false, `${g} ${id}: nothing to set`);
+        else {
+          await other.first().click();
+          if ((await says()) === was) say(false, `${g} ${id}: tapped, and the row says the same`);
+        }
+      }
+      // What says so is what isn't as it came; put back, nothing is.
+      if (await page.locator("[data-changed]").count()) {
+        const n = Number(await page.locator("[data-changed]").getAttribute("data-changed"));
+        if (n > ids.length) say(false, `${g}: ${n} changed of ${ids.length}`);
+        await page.locator("[data-advanced-reset]").click();
+        if (await page.locator("[data-changed]").count()) say(false, `${g}: Reset left something`);
+      } else if (ids.some((x) => x !== "span.from")) say(false, `${g}: nothing says what's been changed`);
+      const wide = await page.evaluate(() => { const p = document.querySelector("[data-try]"); return p.scrollWidth - p.clientWidth; });
+      if (wide > 1) say(false, `${g}: ${wide}px wider than the phone`);
+    }
+    say(rows > 40, `${rows} rows of Advanced opened and set, ${asked} asked what they do`);
     // Start a game: every kind there is, for as long as each can run, opened from the wall with its parts; Back is where you were; and once it's started, the same block says what was set.
     let kinds = 0;
     for (const on of ["show", "sport"]) {
@@ -90,8 +139,7 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
           if (!said) say(false, `${on} ${len} ${k}: no name`);
           for (const id of (await page.$$eval("[data-cell]", (c) => c.map((x) => x.dataset.cell))).slice(0, 3)) {
             await cell(id).click();
-            const d = page.locator('[role="dialog"]');
-            if (!(await d.count())) { if (id !== "points") say(false, `${on} ${len} ${k} ${id}: didn't open`); continue; }
+            if (!(await sheet().waitFor({ timeout: 4000 }).then(() => 1, () => 0))) { say(false, `${on} ${len} ${k} ${id}: didn't open`); continue; }
             await shut();
           }
           const wide = await page.evaluate(() => { const p = document.querySelector("[data-try]"); return p.scrollWidth - p.clientWidth; });
@@ -106,7 +154,7 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
     await page.goto(`${process.env.BASE}/#start`, { waitUntil: "load" });
     await page.locator('[data-kind="fantasy"]').click();
     await cell("team").click();
-    await page.locator('[role="dialog"] [data-step="1"]').first().click();
+    await page.locator('[data-board-sheet] [data-step="1"]').first().click();
     await shut();
     const before = (await cell("team").innerText()).replace(/\s+/g, " ");
     await page.screenshot({ path: path.join(out, "4-one.png") });

@@ -3,6 +3,7 @@ import crypto from "crypto";
 import type { Pool, PoolClient } from "pg";
 import { type ResultsUndo } from "@/lib/game/results-changes";
 import type { LeagueState } from "@/lib/game/types";
+import type { KeptUndo } from "./game-kept";
 import type { SeatAsItWas } from "./seat-back";
 import type { SeatMoveKind } from "./shared-seats";
 
@@ -36,6 +37,8 @@ export interface SettingsSetUndo {
   type: "settingsSet";
   before: Record<string, unknown>;
   after: Record<string, unknown>;
+  /** What the change took from people with it: lineups cut to fewer, a week of replacements shut (game-kept.ts). */
+  kept?: KeptUndo;
 }
 
 /** A waiver run taken back (tier 2), while its free agency is still open (WaiverLogic.undo). */
@@ -118,7 +121,7 @@ export interface GameUndo {
   commissioners: string[];
 }
 
-/** Settings Round 3b (typed undos, rule 6): an episode's lock as it was (backstage-games.ts lockWrite). */
+/** Settings Round 3b (typed undos, rule 6): an episode's lock as it was (game-set.ts applyLock). */
 export interface EpisodeLockUndo {
   type: "episodeLock";
   episodeId: string;
@@ -130,11 +133,12 @@ export interface LockFlags {
   openPastAir: boolean;
 }
 
-/** A Prediction Sheet's questions as they were (backstage-games.ts questionsWrite; written back with the show's ctx). */
+/** A game of questions' own as they were (game-board.ts), by id; `whole`: the questions themselves, so one of its own that was taken off comes back as it was. */
 export interface QuestionsUndo {
   type: "questionList";
   before: string[];
   after: string[];
+  whole?: unknown[];
 }
 
 /** Computer players (computer-players.ts changeBots): one added (it goes), a level (back), or seats taken out (they come back, with
@@ -229,15 +233,17 @@ export async function recordChange(client: PoolClient, leagueId: string, state: 
 // the game-specs flag) follows its fields: an Undo puts the fields back and the spec with them (StateLogic.syncGame).
 const NOT_A_SETTING = new Set(["showFormat", "showFormatData", "leagueRulesetData", "seasonRuleChanges", "adoptedRuleChanges", "declinedRuleChanges", "rulebook", "eventPoints", "game"]);
 
+type Settings = Record<string, unknown>;
+/** The settings that are different, as they were and as they are (one that isn't there: null); null when none is. */
+export function settingsDiff(before: Settings, after: Settings): { before: Settings; after: Settings } | null {
+  const fields = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((k) => !NOT_A_SETTING.has(k) && JSON.stringify(before[k] ?? null) !== JSON.stringify(after[k] ?? null));
+  return fields.length ? { before: Object.fromEntries(fields.map((k) => [k, before[k] ?? null])), after: Object.fromEntries(fields.map((k) => [k, after[k] ?? null])) } : null;
+}
 /** Several settings changed at once (tier 1): the line, and an Undo that puts every changed field back as it was. */
 export function settingsSetChange(userId: string, text: string, opts: { kind?: string; batch?: string } = {}): ChangeOf {
   return (before, after) => {
-    const was = before.settings as unknown as Record<string, unknown>;
-    const now = after.settings as unknown as Record<string, unknown>;
-    const fields = [...new Set([...Object.keys(was), ...Object.keys(now)])].filter((k) => !NOT_A_SETTING.has(k) && JSON.stringify(was[k]) !== JSON.stringify(now[k]));
-    if (!fields.length) return null;
-    const pick = (o: Record<string, unknown>) => Object.fromEntries(fields.map((k) => [k, o[k] === undefined ? null : o[k]]));
-    return { userId, kind: opts.kind ?? "settings", tier: 1, text, batch: opts.batch, detail: { fields }, undo: { type: "settingsSet", before: pick(was), after: pick(now) } };
+    const d = settingsDiff(before.settings as unknown as Settings, after.settings as unknown as Settings);
+    return d && { userId, kind: opts.kind ?? "settings", tier: 1, text, batch: opts.batch, detail: { fields: Object.keys(d.after) }, undo: { type: "settingsSet", ...d } };
   };
 }
 

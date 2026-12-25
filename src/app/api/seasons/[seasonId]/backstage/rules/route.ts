@@ -3,7 +3,8 @@ import { apiRoute } from "@/lib/server/api-route";
 import { botFor } from "@/lib/server/ask-bot";
 import { requireAuth } from "@/lib/server/auth-helpers";
 import { backstageScope } from "@/lib/server/backstage";
-import { anyLockedDown, FROZEN, scoringRules } from "@/lib/server/backstage-games";
+import { anyLockedDown, scoringRules } from "@/lib/server/backstage-games";
+import { FROZEN } from "@/lib/server/game-set";
 import { HttpError } from "@/lib/server/db";
 import { answerUpdate, changeOurs, followAgain, makeOurs } from "@/lib/server/ours";
 

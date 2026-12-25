@@ -31,14 +31,13 @@ import { raceStep } from "@/lib/sports/race";
 import { useRegisterWeekShow } from "../sports/week-show";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { BookOpen, ChartColumn, ChevronRight, KeyRound, ListOrdered, LogOut } from "lucide-react";
+import { BookOpen, ChartColumn, ChevronRight, ListOrdered, LogOut, SlidersHorizontal } from "lucide-react";
 import { lockTime } from "../clock";
 import { JoinStart } from "../couch/join-game";
-import { setCouch, useHome, couches, gameAdmin, useAfterCouch, useAfterReveal, type OutPreview, useEpisodeGames, useGameQuestions, useLeagueRoles, useLeagueTwist, useSeasonDraft, useSeasonGame, useSeasonWaivers, useCouchGames, useLeaguesNow, type GameView } from "../data";
+import { setCouch, useHome, couches, useAfterCouch, useAfterReveal, useEpisodeGames, useGameQuestions, useLeagueRoles, useLeagueTwist, useSeasonDraft, useSeasonGame, useSeasonWaivers, useCouchGames, useLeaguesNow, type GameView } from "../data";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import { isTabOf, useShow, type ShowData } from "./use-show";
-import { HoldSheet } from "../ui/guards";
 import { colourOf } from "../tune-in";
 import { ActionRow, Rows, ValueRow } from "../settings/rows";
 import { OptionsSheet } from "../ui/options";
@@ -65,7 +64,8 @@ import { kindOf } from "@/lib/game/spans";
 import { OneMatchup, oneMatchupAsks } from "../sports/one-matchup";
 import { oneGame, thisWeek, weekShowOf } from "./this-week";
 import { AgainRow, finalLine } from "./whats-on";
-import { GameSettingsPage, useGameSettingsPage } from "../backstage/game-settings-page";
+import { useLeave } from "../manage/leave";
+import { GameSettingsPage, useGameSettingsPage } from "../manage/settings-page";
 import { LeaguePage } from "./league-page";
 import { HowItWorksPage } from "./how-it-works";
 import { ScoringPage, hasScoring, useScoringPage } from "./scoring-page";
@@ -163,7 +163,6 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
   const couchId = show.couch?.id ?? null;
   // Theirs, and on none of their couches (docs/PLAN-ways-in.md): it isn't theirs to send on, and leaving it asks no couch.
   const guest = !!show.games.find((x) => x.leagueId === g.leagueId)?.guest;
-  const nav = useNav();
   const settingsPage = useGameSettingsPage();
   const scoring = useScoringPage();
   // Your move in this game, as the Games tab's card says it (the draft and the mid-season draft included).
@@ -248,7 +247,6 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
   // Every name, square, episode and face is a door (game-sheets.tsx): each a sheet over the last, the path back on top.
   const drill = useDrill();
   const [menu, setMenu] = useState(false);
-  const [leaving, setLeaving] = useState<OutPreview | null | false>(false);
   const afterReveal = useAfterReveal();
   // The card's name scrolled under the top: the bar that stays names the game.
   const [away, setAway] = useState(false);
@@ -528,9 +526,9 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
         {!(sportLeague && paced) && <p className="mt-1.5 text-detail text-muted-foreground">{paced ? "Results for this game, at your own pace." : sportLeague ? `It shows for every game you play on ${show.header?.show.name ?? "this league"}.` : `One reveal for every game you play on ${show.header?.show.name ?? "this show"}.`}</p>}
       </div>
     ) : null;
-  // Manage this game (settings Round 3a): the first row of its ⋯, for whoever runs it.
-  // An archived game's page is a look-in (lane 1 part 5): its menu down to the rules and your sheet, no gear.
-  const manage = show.couch && !g.archived && (g.yourRole === "commissioner" || g.yourRole === "admin") ? () => settingsPage.showWith({ game: g.leagueId, from: "game" }) : undefined;
+  // Its settings (docs/design-round/game-board-shape.md): the first row of its ⋯, for everybody on its couch; whoever runs it changes them, everybody else sees how it's set.
+  // An archived game's page is a look-in (lane 1 part 5): its menu down to the rules and your sheet.
+  const manage = show.couch && !guest && !g.solo && !g.archived ? () => settingsPage.showWith({ game: g.leagueId, from: "game" }) : undefined;
   // The league page (docs/design-round/show-games-build.md, slice 1): a show's game, once the header says so. A sport's game, and a
   // one-episode show game (Lane B designs it), keep today's page whole.
   // A show's game, one-episode games included (slice 5: no Standings, Final with Play again); a sport's keeps today's page.
@@ -553,6 +551,7 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
   const titleName = slateQ || slatePending ? (turn ? `${turn} picks` : "The week's picks") : sportTitle ? sportTitle.title : g.name;
   // A week's picks has the one name, on its card, on its ⋯ and as somebody leaves it: it was "Pick'em · Week 16" to whoever left "Week 16 picks".
   const called = turn && (slateQ || slatePending) ? titleName : g.name;
+  const leave = useLeave({ seasonId, couchId: guest ? null : (show.couch?.id ?? null), leagueId: g.leagueId, name: called, picks: g.gameType === "questions", after: afterReveal });
   // Who's in it with you, by first name up to three ("You, Riley and Sam"), else how many ("You and 5 others").
   const others = wg.table.filter((r) => !r.you).map((r) => r.name.split(" ")[0]);
   const withWhom = !others.length ? "Just you" : others.length <= 3 ? `You${others.length > 1 ? `, ${others.slice(0, -1).join(", ")}` : ""} and ${others.at(-1)}` : `You and ${plural(others.length, "other")}`;
@@ -881,7 +880,7 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
       <OptionsSheet open={menu} onOpenChange={setMenu} name={oneMatchup ? oneTitle : called} line={oneMatchup ? titleKicker : [called !== m.title.name ? m.title.name : null, show.header?.show.name].filter(Boolean).join(" · ")} cover={art ? <ShowArt seasonId={`game-options-${g.leagueId}`} artUrl={art} name={g.name} bare className="size-full" /> : undefined}>
         <div data-game-menu>
           <Rows flat data="game">
-            {manage && <ValueRow data="manage" icon={KeyRound} title="Manage this game" onClick={() => (setMenu(false), manage())} />}
+            {manage && <ValueRow data="manage" icon={SlidersHorizontal} title="Settings" onClick={() => (setMenu(false), manage())} />}
             {/* A show's game: the one How to play its page's button opens, and Scoring beside it. A sport's keeps its rules. */}
             <ValueRow data="rules" icon={BookOpen} title={league ? "How to play" : "How it plays"} value={`${m.rules.length} rules`} onClick={() => (setMenu(false), drill.open(league ? { kind: "league-rules", waiverNote: waiverLine(waivers?.find((w) => w.leagueId === wg.leagueId), wg, when, show.words, false) } : { kind: "rules" }))} />
             {league && hasScoring(wg) && <ValueRow data="scoring" icon={ListOrdered} title="Scoring" onClick={() => (setMenu(false), scoring.openOn(wg))} />}
@@ -900,35 +899,15 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
                 icon={LogOut}
                 title={<span data-leave-game>Leave this game</span>}
                 action={async () => {
-                  const out = await gameAdmin.leave(seasonId, guest ? null : show.couch!.id, true, g.leagueId);
+                  await leave.ask();
                   setMenu(false);
-                  setLeaving(out);
                 }}
               />
             </Rows>
           )}
         </div>
       </OptionsSheet>
-      {/* Tier 3: hard to undo, so a hold; never as its last Commissioner. */}
-      <HoldSheet
-        open={leaving !== false}
-        onOpenChange={(o) => !o && setLeaving(false)}
-        title={`Leave ${called}?`}
-        consequence={
-          leaving
-            ? `You leave ${called}. ${leaving.drafted ? "Your team and points stay in the standings, but nobody plays it." : g.gameType === "questions" ? "Your picks go with you." : "Nothing's been drafted yet, so your seat just goes."} ${guest ? "" : "Your other games here and the couch stay. "}Whoever runs it can bring you back.`
-            : null
-        }
-        problem={leaving ? leaving.problem : null}
-        cta="leave"
-        onConfirm={async () => {
-          await gameAdmin.leave(seasonId, guest ? null : show.couch!.id, false, g.leagueId);
-          await afterReveal();
-          toast(`You've left ${called}`);
-          // (A guest has nothing else on the show to go back to: it was the game they came for.)
-          nav.push(guest ? paths.home : paths.show(seasonId, "games"));
-        }}
-      />
+      {leave.sheet}
       {show.couch && <GameSettingsPage seasonId={seasonId} show={show} />}
     </div>
   );

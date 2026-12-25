@@ -6,14 +6,13 @@
 //   2. As alex in a browser at --width: Episodes' waiver row, the Waivers page (Replace Carter, yellow Swap, the
 //      fallback line, picking order, the bottom bar), the picker with the Cast tab's controls (a pick, backups, Change,
 //      Clear), the claim in waiver_claims and never in what anyone else reads; How waivers work here.
-//   3. Waivers, on each game's Manage this game (a Backstage page until settings Round 3a's pick): the open week as a job that
-//      opens in place (who's picked with no contents, Pick for them, Run now), Open a waiver window's presets, Replacing people
-//      who leave opened in place (the feel on tap with the toast's Undo, Fine-tune, the last run with Undo), Run now's tier-2
-//      preview (nothing private in it).
+//   3. Replacements, on each game's settings (Somebody's out, This episode): the open week (who's picked with no contents, Pick
+//      for them, Run now), Open a waiver window's presets, how they work (the feel on tap with the toast's Undo, Fine-tune, the
+//      last run with Undo), Run now's tier-2 preview (nothing private in it).
 //   4. The run plays like an episode: Tonight's "Waivers ran" plate and its reveal, Episodes' row into its page, the
 //      Waivers page after the run, a shared game's swap through the picker, free agency.
-//   5. Game settings (starters with the bench following after the draft, Reset to recommended, who can join with Undo,
-//      the end-a-game Preview, a Game admin refused, and refused Undo of a Commissioner's settings or role line: BACKLOG 233), Freeze rules and joining (was Lock it down; on each game's Manage this game since settings Round 3a: all three games in
+//   5. A game's settings (how many play, the bench following after the draft, its Undo; who can join; a Game admin refused, and
+//      refused Undo of a Commissioner's settings or role line: BACKLOG 233), Freeze for the season (all three games in
 //      one batch with Undo, nobody new, the settings and the rules frozen and refused while it's on, Recent changes' Undo of a
 //      settings or points line from before refused too and said in the quiet toast, a Game admin refused),
 //      Scoring rules' read side (the rulebook, How it works, the points, Make it ours opens its sheet: check-new-ours.js
@@ -21,10 +20,9 @@
 //      team once it's drafted, and a change past the one set of limits is refused here and through classic's settings
 //      route, by the game spec's validator. With the game-specs flag on (scripts/game-specs-flag.js), the fixture's games
 //      carry their spec, and after every write the check makes, none has drifted from what its fields play.
-//   6. Who's playing, on a game's Manage this game (Members & roles until settings Round 3a; roles are per game now): named
-//      as the game names them, its Commissioner first, a person's sheet (make riley a Helper in Couch Cup, the toast's Undo),
-//      a role is one game's (jordan a Helper in Lineup League alone, one line in Recent changes, undone there), the last
-//      Commissioner refused (stepping down on your own sheet, with no Remove there; leaving here and in classic by the API),
+//   6. Who's in, on a game's settings: named as the game names them, you first, a person's sheet (riley helps in Couch Cup, the
+//      toast's Undo), a role is one game's (jordan helps in Lineup League alone, one line in Recent changes, undone there), the
+//      last to run a game can't step down (nothing on your own face; refused by the API, leaving too),
 //      tier 3's Remove from this game (a tap does nothing, a hold takes sam out of Couch Cup alone, the seat kept, Recent
 //      changes restores for 30 days), and leaving from the show's settings page (behind its gear since settings Round 2:
 //      Leave all my games here).
@@ -41,6 +39,8 @@ const path = require("path");
 const { Pool } = require("pg");
 const Ways = require("./game-ways");
 const { open, api } = require("./browser");
+const { settings } = require("./board-api");
+const P = require("./board-page");
 const fixture = require("./new-fixture");
 const G = require("../../src/lib/game/game-spec/index.js");
 const GameSpecs = require("../../db/game-specs.js");
@@ -226,27 +226,25 @@ const first = (name) => name.split(" ")[0];
     await page.goto(`${BASE}/show/${sid}/backstage`);
     await page.locator("[data-games-you-run] [data-settings-row]").first().waitFor({ timeout: 20000 });
     check((await page.locator("[data-preview^=backstage]").count()) === 0, "Games you run (Backstage's address): nothing Preview any more");
-    // A game's Manage this game, and its open week's job opened in place.
+    // A game's settings, and its week of replacements: Somebody's out, This episode. How it works is under it, on the same sheet.
     const manage = async (league) => {
       await page.goto(`${BASE}/show/${sid}/backstage/settings?page=game-settings&game=${league}`);
-      await page.locator(`[data-game-settings="${league}"]`).waitFor({ timeout: 20000 });
+      await P.settled(page);
     };
-    const openWeek = async () => {
-      await page.locator("[data-job=waivers] [data-job-toggle]").click();
-      await page.locator("[data-waiver-week]").waitFor();
+    const openWeek = async (what = "[data-waiver-week]") => {
+      await P.part(page, "out");
+      await page.locator('[data-board-sheet="out"] [data-row="week"]').click();
+      await page.locator(what).waitFor({ timeout: 20000 });
     };
     const openRule = async () => {
-      await page.locator("[data-setting-line=waivers] > button").click();
-      await page.locator("[data-waiver-rule]").waitFor();
+      if (!(await page.locator("[data-waiver-rule]").count())) await openWeek("[data-waiver-rule]");
     };
     await manage(L.outlast);
-    await page.locator("[data-job=waivers]").waitFor({ timeout: 20000 });
-    check(/1 of 4 have picks in/.test(await page.locator("[data-job=waivers]").innerText()), "Manage this game: the open week is a job, with how many picks are in");
     await openWeek();
     check((await page.locator("[data-claim]").count()) === 4, "Waivers: the week, and who's picked, in place");
     check(/Picks in/.test(await page.locator('[data-claim="alex"]').innerText()) && /No picks yet/.test(await page.locator('[data-claim="jordan"]').innerText()), "who has picks in, and who hasn't");
     check(!(await text()).includes(firstName), "never what they picked");
-    await fits("Manage this game › the week");
+    await fits("A game's settings › the week");
     await shot("bs-waivers");
     await manage(L.lineup);
     await openWeek();
@@ -301,8 +299,6 @@ const first = (name) => name.split(" ")[0];
     check(ori.ownerIds.includes(alexOut) && !s.castaways.find((c) => c.id === carter.id).ownerIds.includes(alexOut), `alex got ${firstName} for Carter`);
     const runLine = (await as.alex.call("GET", `/api/seasons/${sid}/changes${q}`)).body.lines[0];
     check(/^Ran waivers: \d+ moves?$/.test(runLine.text) && runLine.tier === 2 && runLine.undoable, "Recent changes: the run, tier 2, with Undo", runLine.text);
-    await page.locator("[data-job=waivers]").waitFor({ state: "detached" });
-    check(true, "the week's job goes once it's run");
     await openRule();
     await page.locator("[data-bs-undo-run]").waitFor();
     check((await page.locator("[data-last-run]").innerText()).includes(`alex got ${firstName}`), "Last run: who got whom, in Replacing people who leave");
@@ -362,79 +358,72 @@ const first = (name) => name.split(" ")[0];
     check(faWeek.run?.freeAgency.some((m) => m.name === "jordan"), "the week's page lists free agency's move");
 
     // ---- 5. Game settings and Scoring rules ----
-    // Round 4 (B4): each game's settings are its own page; a link opens it with a rule open (?page=game-settings&game=&line=).
-    const gameSettings = (id, line) => page.goto(`${BASE}/show/${sid}/backstage/settings?page=game-settings&game=${id}${line ? `&line=${line}` : ""}`);
+    // Each game's settings are its own page; a link opens it with a part open (?page=game-settings&game=&line=).
+    const gameSettings = async (id, line) => {
+      await page.goto(`${BASE}/show/${sid}/backstage/settings?page=game-settings&game=${id}${line ? `&line=${line}` : ""}`);
+      await P.settled(page);
+    };
+    const board = (who) => settings(as[who].call, { seasonId: sid, couchId: fx.couchId });
     await gameSettings(L.lineup, "lineup");
-    await page.locator("[data-settings=lineup]").waitFor({ timeout: 20000 });
-    await page.locator("[data-settings=lineup]").getByRole("button", { name: "More" }).first().click();
-    check(/4 score each week from Episode 6/.test(await toasted(/score each week/)), "Who scores each week: more starters, from the next episode");
-    s = await state("lineup");
-    check(s.settings.activeSlots === 4 && s.settings.benchSlots === 1, "after the draft the bench gives one up (the team stays 5)", `${s.settings.activeSlots}/${s.settings.benchSlots}`);
-    // Games as data (A2): the most is the drafted team, and the spec's validator holds the one set of limits everywhere.
-    const lineupMax = (await bs("alex", "settings")).body.games.find((g) => g.leagueId === L.lineup)?.lineup?.max;
-    check(lineupMax?.starters === 5 && lineupMax?.bench === 1, "drafted, the starters go up to the team (5)", JSON.stringify(lineupMax));
-    check((await bs("alex", "settings", "PATCH", { leagueId: L.lineup, set: { activeSlots: 6 } })).status === 400, "more starters than the team: refused (400)");
-    check((await state("lineup")).settings.activeSlots === 4, "nothing written");
-    const more = page.locator("[data-settings=lineup]").getByRole("button", { name: "More" }).first();
-    await more.click();
-    await toasted(/5 score each week/);
-    await page.waitForFunction(() => document.querySelector("[data-settings=lineup] button[aria-label=More]")?.disabled === true, null, { timeout: 15000 }).catch(() => {});
-    check((await state("lineup")).settings.activeSlots === 5 && (await more.isDisabled()), "all five start: More stops at the team");
+    await page.locator('[data-board-sheet="team"]').waitFor({ timeout: 20000 });
+    await P.step(page, "size.n", 1);
+    await P.step(page, "size.n", 1);
+    check(await P.lever(page, "size.n").locator('[data-step="1"]').isDisabled(), "Your team: all five play, and no more than the team");
     await shot("settings-most");
-    await page.locator("[data-reset=lineup]").waitFor();
-    check((await page.locator("[data-reset=lineup]").count()) === 1, "changed from recommended: Reset to recommended");
-    await shot("settings-changed");
-    await page.locator("[data-reset=lineup]").click();
-    await toasted(/Back to recommended/);
+    check((await P.done(page)) === "Saved", "saved, once its sheet's shut");
     s = await state("lineup");
-    check(s.settings.activeSlots === 3 && s.settings.benchSlots === 2, "Reset to recommended: 3 score, 2 on the bench");
-    check(/Set at the draft/.test(await page.locator("[data-settings=lineup]").innerText()), "the bench is set at the draft");
+    check(s.settings.activeSlots === 5 && s.settings.benchSlots === 0, "after the draft the bench gives them up (the team stays 5)", `${s.settings.activeSlots}/${s.settings.benchSlots}`);
+    // Games as data (A2): the most is the drafted team, and the spec's validator holds the one set of limits everywhere.
+    check((await board("alex").save(L.lineup, { activeSlots: 6 })).status === 409, "more than the team: refused");
+    check((await state("lineup")).settings.activeSlots === 5, "nothing written");
+    await shot("settings-changed");
+    await P.undo(page);
+    s = await state("lineup");
+    check(s.settings.activeSlots === 3 && s.settings.benchSlots === 2, "its Undo: 3 play, 2 sit");
+    // One in Recent changes for the lock below: a Commissioner's own.
+    const settingsBatch = (await board("alex").save(L.lineup, { activeSlots: 4 })).body.batch;
+    check(!!settingsBatch && (await state("lineup")).settings.activeSlots === 4, "and 4 play, by the route the page uses");
     await gameSettings(L.outlast, "joining");
-    await page.locator('[data-settings-game="Outlast"] [data-join=locked]').waitFor({ timeout: 20000 });
-    await page.locator('[data-settings-game="Outlast"] [data-join=locked]').click();
-    check(/Nobody new/.test(await toasted(/Nobody new/)), "who can join: nobody new");
-    check((await state("outlast")).settings.allowLateJoiners === false, "saved at once");
-    await toastUndo();
-    await page.waitForTimeout(1500);
+    await page.locator('[data-board-sheet="people"]').waitFor({ timeout: 20000 });
+    await P.pick(page, "join.join", "locked");
+    check((await P.done(page)) === "Saved" && /Nobody new/.test(await P.cell(page, "people").innerText()), "who can join: nobody new");
+    check((await state("outlast")).settings.allowLateJoiners === false, "and it's kept");
+    await P.undo(page);
     check((await state("outlast")).settings.allowLateJoiners !== false, "and the toast's Undo opens it again");
-    check((await page.locator("[data-game-settings] [data-end-games]").count()) === 1, "archive or delete this game, folded at the end (step 10 part 2b; Round 4: the game's own)");
-    check((await bs("alex", "settings", "PATCH", { leagueId: L.lineup, set: { benchSlots: 3 } })).status === 409, "the bench can't change after the draft (409)");
-    check((await bs("riley", "settings", "PATCH", { leagueId: L.lineup, set: { activeSlots: 4 } })).status === 403, "a Game admin can't change settings");
+    check((await page.locator("[data-game-settings] [data-end-games]").count()) === 1, "put away or delete this game, at its foot");
+    check((await board("alex").save(L.lineup, { teamSize: 6 })).status === 409, "the team can't change after the draft (409)");
+    check((await board("riley").save(L.lineup, { activeSlots: 3 })).status === 409, "a Game admin can't change settings");
     await fits("Game settings");
     await shot("settings");
 
-    // Freeze rules and joining (Lock it down until settings Round 3a, C37; step 15 part 4): every game alex runs here at once,
-    // now a switch on each game's Manage this game (under This season's rules on this couch) rather than the Game settings list.
-    await gameSettings(L.lineup);
-    await page.locator("[data-freeze]").waitFor({ timeout: 20000 });
-    check((await bs("riley", "settings", "PATCH", { lockDown: true })).status === 403, "Freeze rules and joining: a Helper can't");
-    check((await bs("alex", "settings", "PATCH", { lockDown: "yes" })).status === 400, "lockDown must be true or false");
-    const lockRow = page.locator("[data-freeze]");
-    await lockRow.scrollIntoViewIfNeeded();
-    check((await lockRow.getAttribute("data-freeze")) === "off" && /No late joins, no catching up, and no rule changes for the season/.test(await lockRow.innerText()), "Manage this game: Freeze rules and joining, off, saying what it does");
-    // A points change just before it (Reset to recommended above is the settings one), for Recent changes' Undo below.
+    // Freeze for the season (every game alex runs here at once): one switch, on This season's rules.
+    check((await bs("riley", "games", "PATCH", { lockDown: true })).status === 403, "Freeze for the season: a Helper can't");
+    check((await bs("alex", "games", "PATCH", { lockDown: "yes" })).status === 400, "lockDown must be true or false");
+    const freeze = page.locator('[data-rows="freeze"] [data-row="freeze"]');
+    await page.goto(`${BASE}/show/${sid}/backstage/rules`);
+    await freeze.waitFor({ timeout: 45000 });
+    check((await freeze.getAttribute("data-on")) === "off" && /All 3 of your games here/.test(await freeze.innerText()), "off, and it's all three of them", await freeze.innerText());
+    // A points change just before it (4 play above is the settings one), for Recent changes' Undo below.
     const pointsOf = async () => (await bs("alex", "rules")).body.games.find((g) => g.leagueId === L.lineup).points.flatMap((g) => g.items).filter((i) => typeof i.points === "number");
     const { id: moment, points: pts0 } = (await pointsOf())[0];
     const pointsNow = async () => (await pointsOf()).find((i) => i.id === moment)?.points;
     const ptsBatch = (await as.alex.call("POST", `/api/leagues/${L.lineup}/points`, { points: { [moment]: pts0 + 1 } })).body?.batch;
     check(!!moment && !!ptsBatch, "a points change before the lock, with Undo", `${moment}: ${pts0} → ${pts0 + 1}`);
-    await lockRow.locator("[data-setting=freeze]").click();
-    const frozeToast = await toasted(/[Ff]rozen for the season/);
-    check(/[Ff]rozen for the season/.test(frozeToast) && /Undo/.test(frozeToast), "on: Frozen for the season (every game you run here), with Undo", frozeToast);
+    await freeze.click();
+    const frozeToast = await toasted(/Frozen: all 3/);
+    check(/Frozen: all 3 of your games here/.test(frozeToast) && /Undo/.test(frozeToast), "on: every game you run here, with Undo", frozeToast);
     const locked = await Promise.all(["outlast", "lineup", "pool"].map(state));
     check(locked.every((x) => x.settings.lockedDown === true), "all three games locked down", locked.map((x) => x.settings.lockedDown).join());
     const { rows: lockLines } = await pool.query("SELECT DISTINCT batch, text FROM league_changes WHERE league_id = ANY($1::uuid[]) AND text LIKE 'Locked the game down%'", [[L.outlast, L.lineup, L.pool]]);
     check(lockLines.length === 1, "one batch, a line in Recent changes for the couch to see", JSON.stringify(lockLines));
     const joinable = (await as.riley.call("GET", `/api/couches/${fx.couchId}/games`)).body.games;
     check(joinable.filter((g) => [L.outlast, L.lineup, L.pool].includes(g.leagueId)).every((g) => g.mode === "locked" && g.lockedDown), "nobody new: every game says locked, locked down");
-    // Round 4: a frozen rule is a line that says why, with nothing to open.
-    await gameSettings(L.outlast);
-    await page.locator('[data-setting-line="joining"]').waitFor({ timeout: 20000 });
-    check(/Frozen for the season/.test(await page.locator('[data-setting-line="joining"]').innerText()) && (await page.locator('[data-setting-line="joining"] button').count()) === 0, "Who can join says so, and can't be changed");
-    await gameSettings(L.lineup);
-    await page.locator('[data-setting-line="lineup"]').waitFor({ timeout: 20000 });
-    check(/Frozen for the season/.test(await page.locator('[data-setting-line="lineup"]').innerText()) && (await page.locator('[data-setting-line="lineup"] button').count()) === 0, "the lineup's size is frozen");
-    check((await bs("alex", "settings", "PATCH", { leagueId: L.lineup, set: { activeSlots: 4 } })).status === 409, "a settings change is refused (409)");
+    // Frozen: said over the block, and no part of it has an arrow.
+    for (const id of [L.outlast, L.lineup]) {
+      await gameSettings(id);
+      check((await page.locator("[data-frozen]").count()) === 1 && (await page.locator("[data-game-settings] [data-cell]:not([data-fixed]):not([data-cell=points])").count()) === 0, `frozen: ${id === L.outlast ? "Couch Cup" : "Lineup League"} says so, and nothing in it opens to change`);
+    }
+    check((await board("alex").save(L.lineup, { activeSlots: 3 })).status === 409, "a settings change is refused (409)");
     check((await bs("alex", "rules", "POST", { action: "ours" })).status === 409, "and Make it ours (409)");
     check((await as.alex.call("POST", `/api/leagues/${L.lineup}/points`, { points: { [moment]: pts0 + 2 } })).status === 409, "and the points (409)");
     await shot("settings-locked");
@@ -448,31 +437,31 @@ const first = (name) => name.split(" ")[0];
     // Recent changes' Undo is a change too: a settings or points line from before the lock is refused while it's on (Lock it down's own
     // line isn't: the toast's Undo below takes it off).
     const undoLine = (batch) => as.alex.call("POST", `/api/seasons/${sid}/changes/${batch}/undo${q}`);
-    const resetBatch = (await pool.query("SELECT batch FROM league_changes WHERE league_id = $1 AND text = 'Set the game back to recommended' AND undone_at IS NULL ORDER BY created_at DESC LIMIT 1", [L.lineup])).rows[0]?.batch;
-    const refusedReset = await undoLine(resetBatch);
-    check(refusedReset.status === 409 && /Frozen for the season/.test(refusedReset.body?.error ?? ""), "Undo of Reset to recommended is refused while locked down (409)", `${refusedReset.status} ${refusedReset.body?.error}`);
-    check((await state("lineup")).settings.activeSlots === 3, "and 3 still score each week");
+    const refusedReset = await undoLine(settingsBatch);
+    check(refusedReset.status === 409 && /Frozen for the season/.test(refusedReset.body?.error ?? ""), "Undo of a settings change is refused while it's frozen (409)", `${refusedReset.status} ${refusedReset.body?.error}`);
+    check((await state("lineup")).settings.activeSlots === 4, "and 4 still play");
     // BACKLOG 233: a Game admin never takes back a Commissioner's settings (riley runs Lineup League): no Undo, and refused first.
-    const rileysReset = (await as.riley.call("GET", `/api/seasons/${sid}/changes${q}`)).body.lines?.find((l) => l.batch === resetBatch);
-    const rileyUndoes = await as.riley.call("POST", `/api/seasons/${sid}/changes/${resetBatch}/undo${q}`);
-    check(!!rileysReset && !rileysReset.undoable && rileyUndoes.status === 403, "riley (a Game admin) sees Reset to recommended with no Undo, and is refused (403)", `${JSON.stringify(rileysReset)} ${rileyUndoes.status}`);
+    const rileysReset = (await as.riley.call("GET", `/api/seasons/${sid}/changes${q}`)).body.lines?.find((l) => l.batch === settingsBatch);
+    const rileyUndoes = await as.riley.call("POST", `/api/seasons/${sid}/changes/${settingsBatch}/undo${q}`);
+    check(!!rileysReset && !rileysReset.undoable && rileyUndoes.status === 403, "riley (a Game admin) sees it with no Undo, and is refused (403)", `${JSON.stringify(rileysReset)} ${rileyUndoes.status}`);
     const refusedPts = await undoLine(ptsBatch);
     check(refusedPts.status === 409 && (await pointsNow()) === pts0 + 1, "so is Undo of the points change, and the points stay", `${refusedPts.status}`);
     await page.goto(`${BASE}/show/${sid}/backstage/history`);
     await page.locator(`[data-undo="${ptsBatch}"]`).click();
     check(/Frozen for the season/.test(await toasted(/Frozen/)) && (await page.locator("[role=status] [data-toast]").getAttribute("data-toast")) === "quiet", "on the page: its Undo says why, in the quiet toast");
     await shot("history-locked-undo");
-    // Off from another game's Manage this game: the switch is every game's at once.
+    // Off again: another game's page says it's frozen, and goes to the switch.
     await gameSettings(L.pool);
-    await page.locator("[data-freeze=on]").waitFor({ timeout: 20000 });
-    await page.locator("[data-freeze] [data-setting=freeze]").click();
-    const openToast = await toasted(/open again/);
-    check(/Rules and joining open again/.test(openToast), "off again, from Pool Party's page: Rules and joining open again", openToast);
+    await page.locator("button[data-frozen]").click();
+    await freeze.waitFor({ timeout: 45000 });
+    await freeze.click();
+    const openToast = await toasted(/Open again/);
+    check(/Open again: all 3 of your games here/.test(openToast), "off again, from the switch Pool Party's page goes to", openToast);
     check((await Promise.all(["outlast", "lineup", "pool"].map(state))).every((x) => !x.settings.lockedDown), "every game off lock down");
     await toastUndo();
     await page.waitForTimeout(1500);
     check((await Promise.all(["outlast", "lineup", "pool"].map(state))).every((x) => x.settings.lockedDown === true), "the toast's Undo locks them down again");
-    check((await bs("alex", "settings", "PATCH", { lockDown: false })).status === 200 && (await Promise.all(["outlast", "lineup", "pool"].map(state))).every((x) => !x.settings.lockedDown), "and off once more (the rest of the check is casual)");
+    check((await bs("alex", "games", "PATCH", { lockDown: false })).status === 200 && (await Promise.all(["outlast", "lineup", "pool"].map(state))).every((x) => !x.settings.lockedDown), "and off once more (the rest of the check is casual)");
     check((await undoLine(ptsBatch)).status === 200 && (await pointsNow()) === pts0, "off: the points change undoes, as before the lock");
 
     await page.goto(`${BASE}/show/${sid}/backstage/rules`);
@@ -497,28 +486,24 @@ const first = (name) => name.split(" ")[0];
     // Gone with Members & roles: the couch-wide member list ("Commissioner · all 3 games"), a role for all three games at once and
     // its sheet's Leave these games (leaving is the game's ⋯ and the show's gear since Round 2). What each proved now runs per game.
     await gameSettings(L.outlast);
-    const who = page.locator(`[data-who-plays="${L.outlast}"]`);
-    await who.locator("[data-person]").first().waitFor({ timeout: 20000 });
+    const who = page.locator("[data-game-settings] [data-who-plays]");
     const names = await who.locator("[data-person]").evaluateAll((els) => els.map((e) => e.getAttribute("data-person")));
-    check(names.join() === "alex,jordan,riley,sam", "Who's playing in Couch Cup: named as the game names them, its Commissioner first", names.join());
-    check((await who.locator('[data-person="alex"]').getAttribute("data-person-role")) === "commissioner" && /Runs it/.test(await who.locator('[data-person="alex"]').innerText()), "alex: Commissioner");
+    check(names[0] === "alex" && names.slice().sort().join() === "alex,jordan,riley,sam", "Who's in Couch Cup: you first, then everybody by their seat", names.join());
+    check((await P.face(page, "alex").getAttribute("data-person-role")) === "runs" && /Runs it/.test(await P.face(page, "alex").innerText()), "alex runs it");
     await who.scrollIntoViewIfNeeded();
-    await fits("Who's playing");
+    await fits("Who's in");
     await shot("who-plays");
-    // Share the game: riley a Helper in Couch Cup (only), with the toast's Undo.
-    await who.locator('[data-person="riley"]').click();
-    await page.locator('[data-person-sheet="riley"] [data-role=admin]').click();
-    check(/riley is a Helper in Couch Cup/.test(await toasted(/Helper in/)), "riley's sheet: a Helper in Couch Cup");
+    // Share the game: riley helps in Couch Cup (only), with the toast's Undo.
+    await (await P.person(page, "riley")).locator('[data-pick="role-admin"]').click();
+    check(/riley: helps/.test(await toasted(/riley: helps/)), "riley's sheet: she helps in Couch Cup");
     check((await memberships("riley")).find((m) => m.league_id === L.outlast)?.role === "admin", "riley is a Helper (admin) of Outlast");
-    await toastUndo();
-    await page.waitForTimeout(1500);
+    await P.undo(page);
     check((await memberships("riley")).find((m) => m.league_id === L.outlast)?.role === "member", "and the toast's Undo takes it back");
     await sheetGone();
     // A role is one game's: jordan a Helper in Lineup League alone, one line in Recent changes, undone from there.
     await gameSettings(L.lineup);
-    await page.locator(`[data-who-plays="${L.lineup}"] [data-person="jordan"]`).click();
-    await page.locator('[data-person-sheet="jordan"] [data-role=admin]').click();
-    check(/jordan is a Helper in Lineup League/.test(await toasted(/Helper in/)), "jordan's sheet in Lineup League: a Helper");
+    await (await P.person(page, "jordan")).locator('[data-pick="role-admin"]').click();
+    check(/jordan: helps/.test(await toasted(/jordan: helps/)), "jordan's sheet in Lineup League: he helps");
     const jm = await memberships("jordan");
     check(jm.find((m) => m.league_id === L.lineup)?.role === "admin" && jm.filter((m) => m.league_id !== L.lineup).every((m) => m.role === "member"), "in Lineup League only: his other games keep him a player", JSON.stringify(jm.map((m) => m.role)));
     const roleLine = (await as.alex.call("GET", `/api/seasons/${sid}/changes${q}`)).body.lines[0];
@@ -531,28 +516,19 @@ const first = (name) => name.split(" ")[0];
     await as.alex.call("POST", `/api/seasons/${sid}/changes/${roleLine.batch}/undo${q}`);
     check((await memberships("jordan")).every((m) => m.role === "member"), "undone from Recent changes");
     await sheetGone();
-    // Your own sheet: the last Commissioner can't step down, and there's no Remove from this game on it.
+    // Your own face: the last to run a game goes on running it, so there's nothing on it to do.
     await gameSettings(L.outlast);
-    await who.locator('[data-person="alex"]').click();
-    await page.locator('[data-person-sheet="alex"]').waitFor();
-    check(/Make someone else Commissioner first/.test(await page.locator('[data-person-sheet="alex"] [data-role=member]').innerText()), "your own sheet: the last Commissioner can't step down");
-    // aria-disabled (it can't happen), but a tap still says why.
-    await page.locator('[data-person-sheet="alex"] [data-role=member]').click({ force: true });
-    check(/Every game needs a Commissioner/.test(await toasted(/Commissioner/)), "and tapping says so");
-    check((await page.locator('[data-person-sheet="alex"] [data-remove-from-game]').count()) === 0, "nobody takes themselves out from here");
-    await shot("own-sheet");
-    await page.keyboard.press("Escape");
-    await sheetGone();
+    check((await page.locator('[data-game-settings] button[data-person="alex"]').count()) === 0 && (await page.locator('[data-game-settings] [data-person="alex"]').count()) === 1, "your own face: the last to run it, it does nothing");
     check((await as.alex.call("PUT", `/api/seasons/${sid}/backstage/members/${fx.users.alex}${q}`, { role: "member" })).status === 409, "the API refuses the last Commissioner stepping down (409)");
     check((await as.alex.call("POST", `/api/seasons/${sid}/leave${q}`, {})).status === 409, "and leaving (409)");
     check((await Ways.leave(as.alex, L.outlast)).status === 409, "and classic's leave (409)");
     // Tier 3: Remove from this game: a tap does nothing; a hold takes sam out of Couch Cup alone; Recent changes restores.
     await page.reload();
-    await who.locator('[data-person="sam"]').click();
-    await page.locator('[data-person-sheet="sam"] [data-remove-from-game]').click();
+    await P.settled(page);
+    await (await P.person(page, "sam")).locator('[data-row="take-out"]').click();
     await page.locator("[data-hold]:not([disabled])").waitFor();
     const consequence = await page.locator("[data-guard='3']").innerText();
-    check(/sam leaves Couch Cup\./.test(consequence) && /Their team and points stay in the standings/.test(consequence) && /Their other games and the couch stay/.test(consequence) && /Restorable for 30 days/.test(consequence), "tier 3 says what happens to this game alone, and that it's restorable", consequence.replace(/\n/g, " | "));
+    check(/Take sam out of Couch Cup/.test(consequence) && /Their team and points stay in the standings/.test(consequence), "tier 3 asks first, and says what stays", consequence.replace(/\n/g, " | "));
     await shot("hold");
     const hold = await page.locator("[data-hold]").boundingBox();
     await page.mouse.move(hold.x + hold.width / 2, hold.y + hold.height / 2);
@@ -566,7 +542,7 @@ const first = (name) => name.split(" ")[0];
     await shot("holding");
     await page.waitForTimeout(1100);
     await page.mouse.up();
-    check(/sam is out of Couch Cup · restorable for 30 days/.test(await toasted(/is out of/)), "a hold takes sam out of Couch Cup");
+    check(/sam is out/.test(await toasted(/sam is out/)), "a hold takes sam out of Couch Cup");
     const samLeft = await memberships("sam");
     check(samLeft.length === 2 && !samLeft.some((m) => m.league_id === L.outlast) && (await state("outlast")).players.find((p) => p.id === "demo_p_sam")?.disabled === true, "sam's Couch Cup membership gone, the seat kept (disabled), his other two games kept", JSON.stringify(samLeft.map((m) => m.league_id === L.outlast)));
     const outLine = (await as.alex.call("GET", `/api/seasons/${sid}/changes${q}`)).body.lines[0];

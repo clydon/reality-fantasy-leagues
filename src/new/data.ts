@@ -32,10 +32,12 @@ import type { BotLevel, PoolInfo, SoloSeason } from "@/lib/server/solo";
 import type { ChangeLine } from "@/lib/server/league-changes";
 import type { PreviewLine } from "@/lib/game/results-changes";
 import type { WaiverWeek } from "@/lib/game/waiver-view";
-import type { GameSettings, LockState, ScoringRules, WaiverAdminGame, WaiverAction } from "@/lib/server/backstage-games";
+import type { GameSettings, ScoringRules, WaiverAdminGame, WaiverAction } from "@/lib/server/backstage-games";
+import type { GameBoard } from "@/lib/server/game-board";
+import type { Tap } from "@/lib/game/game-taps";
 import type { CouchMoments } from "@/lib/server/couch-answers";
 import type { ShowChange } from "@/lib/server/show-changes";
-import type { Members, OutPreview } from "@/lib/server/backstage-members";
+import type { OutPreview } from "@/lib/server/backstage-members";
 import type { AskRun, Ways } from "@/lib/server/results-ways";
 import type { SeasonDraft } from "@/lib/server/season-draft";
 import type { CouchHub } from "@/lib/server/couch-hub";
@@ -107,11 +109,12 @@ export type { Correction } from "@/lib/server/rulings";
 export type { ChangeLine } from "@/lib/server/league-changes";
 export type { PreviewLine } from "@/lib/game/results-changes";
 export type { WaiverFace, WaiverMove, WaiverRunView, WaiverWeek } from "@/lib/game/waiver-view";
-export type { GameRules, GameSettings, LockState, ScoringRules, WaiverAdminGame } from "@/lib/server/backstage-games";
+export type { GameRules, GameSettings, NewMoments, ScoringRules, WaiverAdminGame } from "@/lib/server/backstage-games";
+export type { GameBoard } from "@/lib/server/game-board";
 export type { OurRules } from "@/lib/server/ours";
 export type { CouchMoments } from "@/lib/server/couch-answers";
 export type { ShowChange } from "@/lib/server/show-changes";
-export type { Member, MemberGame, Members, OutPreview } from "@/lib/server/backstage-members";
+export type { OutPreview } from "@/lib/server/backstage-members";
 export type { BotSeat, GameBots } from "@/lib/server/computer-players";
 export type { AskRun, Ways } from "@/lib/server/results-ways";
 export type { DraftClock, DraftFace, DraftGame, DraftPick, DraftSeat } from "@/lib/game/draft-view";
@@ -1631,11 +1634,22 @@ function useBs<T>(page: string, seasonId: string, couchId: string | null, enable
 }
 
 export const useWaiversAdmin = (seasonId: string, couchId: string | null) => useBs<{ games: WaiverAdminGame[] }>("waivers", seasonId, couchId);
-export const useGameSettings = (seasonId: string, couchId: string | null, enabled = true) => useBs<{ games: GameSettings[] }>("settings", seasonId, couchId, enabled);
+export const useGameSettings = (seasonId: string, couchId: string | null, enabled = true) => useBs<{ games: GameSettings[] }>("games", seasonId, couchId, enabled);
 /** Read again while a moment added here is being checked (own-looks.ts), so what the check says lands on it. */
 export const useScoringRules = (seasonId: string, couchId: string | null) =>
   useBs<ScoringRules>("rules", seasonId, couchId, true, (d) => (d.ours.own.some((m) => m.ai?.check === "checking") ? 8000 : false));
-export const useMembers = (seasonId: string, couchId: string | null, enabled = true) => useBs<Members>("members", seasonId, couchId, enabled);
+
+/** One game's settings, whole (game-board.ts). Its key's own: a save sets it from its answer (manage/use-board.ts). */
+export const boardKey = (seasonId: string, couchId: string | null, leagueId: string | null) => ["new-design", "board", seasonId, couchId, leagueId];
+export function useGameBoard(seasonId: string, couchId: string | null, leagueId: string | null, enabled = true) {
+  return useQuery({
+    queryKey: boardKey(seasonId, couchId, leagueId),
+    queryFn: () => get<GameBoard>(seasonUrl(seasonId, "/backstage/game", { couch: couchId!, game: leagueId! })),
+    enabled: enabled && !!couchId && !!leagueId,
+    staleTime: 15_000,
+    retry: (n, e) => n < 2 && (e as { status?: number }).status !== 404,
+  });
+}
 
 /** `keepalive`: the write outlives the page (a reload, the app swiped away), for an answer the screen shows before it's saved
  *  (BACKLOG 111: Not yet said, then the app closed at once). Only for small bodies: the browser caps keepalive at 64 KB. */
@@ -1650,23 +1664,17 @@ async function sendJson<T>(url: string, method: "PUT" | "PATCH" | "POST", body: 
 export const gameAdmin = {
   waivers: <T = { batch: string | null }>(seasonId: string, couchId: string, leagueId: string, body: WaiverAction) =>
     sendJson<T>(seasonUrl(seasonId, "/backstage/waivers", { couch: couchId }), "POST", { leagueId, ...body }),
-  settings: (seasonId: string, couchId: string, leagueId: string, body: { set?: Record<string, unknown>; reset?: "lineup" | "team" | "joining"; text?: string }) =>
-    sendJson<{ batch: string | null }>(seasonUrl(seasonId, "/backstage/settings", { couch: couchId }), "PATCH", { leagueId, ...body }),
-  /** A Prediction Sheet's questions (step A4 part 2 of docs/PLAN-start-a-game-gpt.md), until it starts: backstage-games.ts questionsWrite. */
-  questions: (seasonId: string, couchId: string, leagueId: string, ids: string[]) =>
-    sendJson<{ questions: string[]; batch: string }>(seasonUrl(seasonId, "/backstage/settings", { couch: couchId }), "PATCH", { leagueId, questions: ids }),
-  /** Its current episode's lineups or picks by hand, a state by its effect (Settings Round 3b, BACKLOG 157): backstage-games.ts
-   *  lockWrite. The batch is its typed Undo. */
-  lock: (seasonId: string, couchId: string, leagueId: string, state: LockState) =>
-    sendJson<{ state: LockState; closed: boolean; batch: string }>(seasonUrl(seasonId, "/backstage/settings", { couch: couchId }), "PATCH", { leagueId, lock: state }),
+  /** What was tapped in one sheet of a game's settings (game-board.ts saveBoard): the page as it is now, and what its Undo takes back. `batch`: the sheet's own, the same each time it sends. */
+  board: (seasonId: string, couchId: string, leagueId: string, taps: Tap[], batch: string, keepalive = false) =>
+    sendJson<{ board: GameBoard; batch: string | null }>(seasonUrl(seasonId, "/backstage/game", { couch: couchId, game: leagueId }), "PATCH", { taps, batch }, { keepalive }),
+  /** What a game does when the show springs a new moment mid-season (settings Round 3b, A17). */
+  newMoments: (seasonId: string, couchId: string, leagueId: string, rule: "start" | "next" | "vote") =>
+    sendJson<{ batch: string | null }>(seasonUrl(seasonId, "/backstage/games", { couch: couchId }), "PATCH", { leagueId, newMoments: rule }),
   /** Lock it down (step 15 part 4): competitive mode for every game you run here, one batch. */
   lockDown: (seasonId: string, couchId: string, on: boolean) =>
-    sendJson<{ batch: string | null; games: number }>(seasonUrl(seasonId, "/backstage/settings", { couch: couchId }), "PATCH", { lockDown: on }),
+    sendJson<{ batch: string | null; games: number }>(seasonUrl(seasonId, "/backstage/games", { couch: couchId }), "PATCH", { lockDown: on }),
   role: (seasonId: string, couchId: string, userId: string, role: LeagueRole, leagueIds?: string[]) =>
     sendJson<{ batch: string; games: number }>(seasonUrl(seasonId, `/backstage/members/${encodeURIComponent(userId)}`, { couch: couchId }), "PUT", { role, leagueIds }),
-  /** The game's pace, live or strict (docs/PLAN-own-pace-games.md, "Pace is the game's setting"): backstage-games.ts paceWrite. */
-  pace: (seasonId: string, couchId: string, leagueId: string, mode: "live" | "strict") =>
-    sendJson<{ mode: "live" | "strict"; batch: string }>(seasonUrl(seasonId, "/backstage/settings", { couch: couchId }), "PATCH", { leagueId, pace: mode }),
   /** `couchId`: null, out of a game you're a guest in (`league`, which one). */
   leave: (seasonId: string, couchId: string | null, preview = false, league?: string) =>
     sendJson<OutPreview & { batch: string | null }>(seasonUrl(seasonId, "/leave", { ...(couchId ? { couch: couchId } : {}), ...(league ? { league } : {}) }), "POST", { preview }),
@@ -3713,7 +3721,7 @@ export const momentVotes = {
     sendJson<{ votes: Vote[] }>(seasonUrl(seasonId, "/moment-votes", { couch: couchId }), "POST", { leagueId, id, vote }),
   /** Whoever runs the game (its Commissioner): count one from the start, or from the episode it was recorded from. */
   decide: (seasonId: string, couchId: string, leagueId: string, id: string, to: "start" | "next") =>
-    sendJson<{ batch: string }>(seasonUrl(seasonId, "/backstage/settings", { couch: couchId }), "PATCH", { leagueId, moment: { id, to } }),
+    sendJson<{ batch: string }>(seasonUrl(seasonId, "/backstage/games", { couch: couchId }), "PATCH", { leagueId, moment: { id, to } }),
 };
 
 // ---- a fan's call, and I'm watching (docs/PLAN-sports-couch.md C2: src/lib/server/sports/calls.ts, watching.ts) ----

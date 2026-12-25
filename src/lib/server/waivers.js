@@ -339,4 +339,43 @@ function currentWeek(state) {
   return none ? null : W.current(on);
 }
 
-module.exports = { readOwnClaim, saveClaim, syncWaivers, processNow, openWindow, undoRun, currentWeek, pacedCopy };
+// ---- a week that a change of the rules shuts (game-kept.ts) ----
+// Whether anybody's replaced is one tap on a game's settings, and so is taking it back. Turned off, the week that's on shuts (syncWaivers) and what everybody had asked for in it goes; so it's
+// kept as it's shut, in this same table under a name nothing reads by, as private as it was, and it's all there if the rule's put back. Only the last one kept is.
+const KEPT = "~kept";
+
+/** The week as it stands before a change: whether this game replaces anybody, the last week there's been, and the one that's on, whole. */
+function weekOf(state) {
+  const ps = W.periods(state);
+  const last = ps[ps.length - 1] || null;
+  return { enabled: W.enabled(state), last: last ? last.id : null, on: last && last.phase !== "closed" ? structuredClone(last) : null };
+}
+
+/** The week after a change of the rules, by how it stood before (`was`, weekOf): about to shut, what's been asked for in it is kept; the rule put back, it's as it was; and one that only opened
+ *  with the change, on a rule that's gone again, never was. */
+async function settleWeek(client, leagueId, state, was) {
+  const on = W.enabled(state);
+  const opened = W.current(state);
+  if (!on && opened && opened.phase === "open" && opened.id !== was.last) {
+    W.cancel(state);
+    await dropClaims(client, leagueId, opened.id);
+  }
+  const ps = W.periods(state);
+  const at = ps.length - 1;
+  if (!was.on || at < 0 || ps[at].id !== was.on.id) return;
+  const kept = was.on.id + KEPT;
+  if (on && ps[at].phase === "closed") {
+    ps[at] = structuredClone(was.on);
+    await dropClaims(client, leagueId, was.on.id);
+    await client.query("UPDATE waiver_claims SET period_id=$3 WHERE league_id=$1 AND period_id=$2", [leagueId, kept, was.on.id]);
+  } else if (!on && ps[at].phase !== "closed") {
+    await client.query("DELETE FROM waiver_claims WHERE league_id=$1 AND period_id LIKE '%' || $2", [leagueId, KEPT]);
+    await client.query(
+      `INSERT INTO waiver_claims (league_id, period_id, player_id, pairs, pickup_ids, drop_id, add_ids, updated_by, updated_at)
+       SELECT league_id, $3, player_id, pairs, pickup_ids, drop_id, add_ids, updated_by, updated_at FROM waiver_claims WHERE league_id=$1 AND period_id=$2`,
+      [leagueId, was.on.id, kept]
+    );
+  }
+}
+
+module.exports = { readOwnClaim, saveClaim, syncWaivers, processNow, openWindow, undoRun, currentWeek, pacedCopy, weekOf, settleWeek };

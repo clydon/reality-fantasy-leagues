@@ -934,7 +934,7 @@ test("round e3b, Start a game: the betting pool's base comes with the new rules;
   const typed = C.setControl(C.setControl(C.expand(base.spec), "bank", "start", 0, pg), "bank", "out", true, pg);
   assert.deepEqual(typed.score.bank, { start: 100, out: true });
   ok(typed);
-  assert.deepEqual(C.setControl(C.expand(base.spec), "bank", "out", false, pg).score.bank, { start: 500, bonus: 100, out: false }, "Keep playing changes nothing else");
+  assert.deepEqual(C.setControl(C.expand(base.spec), "bank", "out", false, pg).score.bank, { start: 500, bonus: 100 }, "Keep playing, where it is already, changes nothing");
   // The change made on another game starts as it always did: a bank of 100, no bonus bets, no limit.
   const sheet = C.applyChange(C.expand(C.baseById("sheet").spec), "bank", pg);
   assert.deepEqual(sheet.score.bank, { start: 100 });

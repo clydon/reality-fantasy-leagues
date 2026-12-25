@@ -27,7 +27,7 @@ const RUNNER = "the runner's own tools: a team set right by hand, names and noth
 const NOT_OURS = {
   "src/new/backstage/results.tsx#ByHandSheet": SAYING,
   "src/new/backstage/waivers.tsx#ClaimFor": RUNNER,
-  "src/new/manage/people.tsx#MoveFor": RUNNER,
+  "src/new/manage/person.tsx#MoveFor": RUNNER,
   "src/new/show/couch-moments.tsx#AnswerSheet": SAYING,
   "src/new/show/live-view.tsx#ScoreItSheet": SAYING,
   "src/new/show/live-view.tsx#ExactlySheet": SAYING,

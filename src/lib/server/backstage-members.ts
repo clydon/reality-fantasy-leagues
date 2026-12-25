@@ -7,7 +7,6 @@ import { dropBlindPicksForPlayer } from "./blind-draft";
 import { roleChange, type ChangeSpec, type MemberUndo } from "./change-log";
 import { stayedOnCouch } from "./couches";
 import { pool, withLeagueLock, HttpError } from "./db";
-import { gameBots, type GameBots } from "./computer-players";
 import { couchGames } from "./league-changes";
 import { leagueStates } from "./league-states";
 import { LEAGUE_ROLES, lastCommissionerProblem, setLeagueRole, type LeagueRole } from "./roles";
@@ -16,8 +15,7 @@ import { games as gamesOf, type Game } from "./show-space";
 import { othersOnSeat } from "./shared-seats";
 import { stagesBegun } from "./stages";
 
-// Backstage › Members & roles (docs/PLAN-new-design.md step 6a; the mock's backstage.js bsMembers and guards.js): who plays
-// the couch's games on a season and who runs each. Commissioner (results, waivers, rules and roles) and Game admin (results
+// What somebody does in the couch's games on a season (docs/PLAN-new-design.md step 6a), and out of them: who's in one is its settings page's to say (game-board.ts). Commissioner (results, waivers, rules and roles) and Game admin (results
 // and waivers, picking for people in a draft) can be handed off or shared; a game always keeps a Commissioner, so the last
 // one can't step down or leave (roles.ts lastCommissionerProblem). A role changes across every game here in one batch
 // (tier 1, Undo on the toast and in Recent changes). Taking someone out of the games, or leaving them yourself, is tier 3:
@@ -25,80 +23,11 @@ import { stagesBegun } from "./stages";
 
 const RESTORE_DAYS = 30;
 
-export interface MemberGame {
-  leagueId: string;
-  name: string;
-  gameName: string;
-  gameType: string;
-  /** You're a Commissioner of it (or a site admin): you may change its roles. */
-  yours: boolean;
-  /** Its computer players, when you run it (Commissioner or Game admin) and they play it; else null. */
-  computer: GameBots | null;
-}
-
-export interface Member {
-  userId: string;
-  name: string;
-  you: boolean;
-  /** Their role in each game here by league id; absent: not in that game. */
-  roles: Record<string, LeagueRole>;
-}
-
-export interface Members {
-  games: MemberGame[];
-  members: Member[];
-  /** You run a game here (you can read this page). */
-  runs: boolean;
-}
-
 async function scope(user: SessionUser, seasonId: string, couchId: string | null) {
   if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
   if (!couchId) throw new HttpError(400, "couch required");
-  const { here, runs } = await couchGames(user, seasonId, couchId);
-  return { here, runs, admin: isSuperAdminUser(user) };
-}
-
-export async function membersFor(user: SessionUser, seasonId: string, couchId: string | null): Promise<Members> {
-  const { here, runs, admin } = await scope(user, seasonId, couchId);
-  if (!runs.size) throw new HttpError(403, "Only whoever runs a game here can open this");
-  const ids = here.map((g) => g.leagueId);
-  const [{ rows }, states] = await Promise.all([
-    pool.query(
-      `SELECT m.league_id, m.user_id, m.player_id, m.role, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name, min(m.created_at) OVER (PARTITION BY m.user_id) AS first
-         FROM league_memberships m JOIN "user" u ON u.id = m.user_id WHERE m.league_id = ANY($1::uuid[])`,
-      [ids]
-    ),
-    leagueStates(ids),
-  ]);
-  // Named as the games name them (their seat: "alex"), as the tables do; the account's name when there's no seat.
-  const seatName = (leagueId: string, playerId: string | null) => states.get(leagueId)?.players.find((p) => p.id === playerId)?.name ?? null;
-  const people = new Map<string, Member & { first: number }>();
-  for (const r of rows) {
-    const name = seatName(r.league_id, r.player_id) ?? r.name;
-    const m: Member & { first: number } = people.get(r.user_id) ?? { userId: r.user_id, name, you: r.user_id === user.id, roles: {}, first: r.first ? Date.parse(r.first) : 0 };
-    m.roles[r.league_id] = r.role;
-    people.set(r.user_id, m);
-  }
-  // You first, then whoever runs the most, then by when they joined.
-  const rank = (m: Member) => Object.values(m.roles).reduce((n, r) => n + (r === "commissioner" ? 2 : r === "admin" ? 1 : 0), 0);
-  const members = [...people.values()]
-    .sort((a, b) => Number(b.you) - Number(a.you) || rank(b) - rank(a) || a.first - b.first || a.name.localeCompare(b.name))
-    .map((m): Member => ({ userId: m.userId, name: m.name, you: m.you, roles: m.roles }));
-  return {
-    games: here.map((g) => {
-      const s = runs.has(g.leagueId) ? states.get(g.leagueId) : undefined;
-      return {
-        leagueId: g.leagueId,
-        name: g.name,
-        gameName: g.gameName,
-        gameType: g.gameType,
-        yours: admin || g.yourRole === "commissioner",
-        computer: s ? gameBots(s) : null,
-      };
-    }),
-    members,
-    runs: true,
-  };
+  const { here } = await couchGames(user, seasonId, couchId);
+  return { here, admin: isSuperAdminUser(user) };
 }
 
 /** The games here a Commissioner may change for this person: every one they're in that you're a Commissioner of. */
@@ -266,7 +195,7 @@ export async function outPreview(here: Game[], userId: string): Promise<OutPrevi
 }
 
 /**
- * Takes someone else out of every game here you're a Commissioner of, or of one (`leagueId`: Manage this game's Remove from this
+ * Takes someone else out of every game here you're a Commissioner of, or of one (`leagueId`: its settings' Take them out, was Remove from this
  * game, settings Round 3a's A14) (tier 3). `preview`: only what it would do.
  */
 export async function removeMember(user: SessionUser, seasonId: string, couchId: string | null, userId: string, preview: boolean, leagueId: string | null = null) {

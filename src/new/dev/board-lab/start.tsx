@@ -1,19 +1,18 @@
 "use client";
 
 // Start a game (docs/design-round/game-board-shape.md): every kind there is as a picture, how long it runs over them, and one place to find one or say your own. The one you tap opens
-// on the very block its settings are (board.tsx, levers.tsx), so making a game and changing it later are the same page. The kinds, their groups and lines are the catalogue's.
+// on the very block its settings are (src/new/manage/board), so making a game and changing it later are the same page. The kinds, their groups and lines are the catalogue's.
 import { useMemo, useState, type ReactNode } from "react";
 import { ChevronLeft, Pencil, Play, Search, Shuffle, X } from "lucide-react";
 import * as C from "@/lib/game/start-gallery/index.js";
 import * as Menu from "@/lib/game/start-gallery/menu.js";
 import * as SP from "@/lib/game/start-gallery/sports.js";
-import { kindOf, winOf, type Season, type Spec } from "./board";
+import { kindOf, winOf, type BoardSeason, type CellId, type Spec } from "@/lib/game/game-board";
 import { Cover, GAMES as NIGHT } from "./covers";
-import { NFL, NFL_PG, SHOW, SHOW_PG, type LabGame } from "./games";
+import { NFL, PAGES, SHOW, SHOW_PG, type LabGame } from "./games";
 import { FitLine } from "../../ui/fit-line";
 import { Go, Lab, Num, type World } from "./kit";
 import { Settings } from "./lab";
-import { LIT } from "./levers";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- the lab reads the catalogue loosely */
 export interface Kind {
@@ -69,7 +68,7 @@ export function kindsFor(sport: boolean, len: string): Range {
 /** What one-night kinds are made of, in the catalogue. */
 const NIGHTS: Record<string, string> = { out: "calls", draft: "bestball", few: "bestball", three: "sheet", own: "sheet", host: "sheet", bets: "bank", ou: "overunder" };
 export function gameOf(k: Kind, sport: boolean, len: string): LabGame {
-  const se: Season = sport ? NFL : SHOW;
+  const se: BoardSeason = sport ? NFL : SHOW;
   const one = len === "one" || len === "game" || (len === "week" && k.id !== "sp-pickem");
   const span = { from: se.next, to: one ? se.next : null };
   const spec = () => {
@@ -78,7 +77,7 @@ export function gameOf(k: Kind, sport: boolean, len: string): LabGame {
     const s: Spec = sport ? { ...(SP as any).sportSpec((SP as any).sportBase(few ? "sp-game-draft" : k.id), "football/nfl"), ...(few ? { get: { by: "draft", each: 3, order: "blind", own: "shared" } } : {}) } : C.baseSpec(C.baseById(NIGHTS[k.id] ?? k.id)!, span, SHOW_PG);
     return { ...s, span, ...(k.id === "draft" || k.id === "few" ? { get: { ...s.get, each: 3, ...(k.id === "few" ? { order: "blind", own: "shared" } : { order: "snake", own: "exclusive" }) }, count: { all: true } } : {}) };
   };
-  return { id: k.id, name: k.name, sport, se, pg: sport ? NFL_PG : SHOW_PG, spec };
+  return { id: k.id, name: k.name, sport, se, page: sport ? PAGES.sport : PAGES.show, spec };
 }
 
 /** Where a base's own name is long for a cover, or it goes by another at a watch along: one name a kind, wherever it is. */
@@ -122,7 +121,7 @@ function Length({ of, at, onPick }: { of: { id: string; name: string; from: numb
   return (
     <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${of.length}, minmax(0, 1fr))` }}>
       {of.map((o) => (
-        <button key={o.id} type="button" data-length={o.id} aria-pressed={o.id === at} onClick={() => onPick(o.id)} className={`nd-press flex h-[60px] min-w-0 flex-col justify-center gap-2 rounded-[4px] px-3 text-left max-[359px]:px-2 ${o.id === at ? LIT : "bg-card"}`}>
+        <button key={o.id} type="button" data-length={o.id} aria-pressed={o.id === at} onClick={() => onPick(o.id)} className={`nd-press flex h-[60px] min-w-0 flex-col justify-center gap-2 rounded-[4px] px-3 text-left max-[359px]:px-2 ${o.id === at ? "chosen" : "bg-card"}`}>
           <span aria-hidden className="flex h-3 items-end gap-[2px]">
             {Array.from({ length: o.total }, (_, i) => <i key={i} className={`max-w-[9px] flex-1 rounded-[1px] ${i + 1 >= o.from && i + 1 <= o.to ? "h-3 bg-foreground" : "h-1.5 bg-foreground/25"}`} />)}
           </span>
@@ -133,7 +132,7 @@ function Length({ of, at, onPick }: { of: { id: string; name: string; from: numb
   );
 }
 const Chip = ({ on, children, n, onClick, id }: { on: boolean; children: ReactNode; n: number; onClick: () => void; id: string }) => (
-  <button type="button" data-group={id} aria-pressed={on} onClick={onClick} className={`nd-press flex h-10 flex-none items-center gap-1.5 whitespace-nowrap rounded-[4px] px-3 text-row font-bold ${on ? LIT : "bg-card"}`}>
+  <button type="button" data-group={id} aria-pressed={on} onClick={onClick} className={`nd-press flex h-10 flex-none items-center gap-1.5 whitespace-nowrap rounded-[4px] px-3 text-row font-bold ${on ? "chosen" : "bg-card"}`}>
     {children}
     <span className="type-num text-row font-semibold text-muted-foreground">{n}</span>
   </button>
@@ -222,9 +221,9 @@ const OwnTile = ({ q, first }: { q: string; first: boolean }) => (
 
 // ---------- the one you tapped ----------
 
-export function StartOne({ world, sport = false, k, len, open = null, live = false, all = false, onBack, onStart }: { world: World; sport?: boolean; k: Kind; len: string; open?: string | null; live?: boolean; all?: boolean; onBack?: () => void; onStart?: (g: LabGame) => void }) {
+export function StartOne({ world, sport = false, k, len, open = null, live = false, all = false, onBack, onStart }: { world: World; sport?: boolean; k: Kind; len: string; open?: CellId | "people" | null; live?: boolean; all?: boolean | string; onBack?: () => void; onStart?: (g: LabGame) => void }) {
   const game = useMemo(() => gameOf(k, sport, len), [k, sport, len]);
-  const [set, setSet] = useState<unknown>(null);
+  const [set, setSet] = useState<Spec | null>(null);
   const part = sport ? "Week" : "Episode";
   const n = (sport ? NFL : SHOW).next;
   const one = len === "one" || len === "game" || len === "week";
@@ -252,8 +251,8 @@ export function StartOne({ world, sport = false, k, len, open = null, live = fal
           </div>
         </header>
       }
-      mid={(s) => <Steps of={stepsOf(s as Spec, sport)} />}
-      foot={<Go line={one ? `${len === "week" ? "This week" : len === "game" ? "Tonight" : `Episode ${n}`}` : `From ${part} ${n}`} onClick={() => onStart?.({ ...game, spec: () => (set as Spec) ?? game.spec() })}>Start it</Go>}
+      mid={(s) => <Steps of={stepsOf(s, sport)} />}
+      foot={<Go line={one ? `${len === "week" ? "This week" : len === "game" ? "Tonight" : `Episode ${n}`}` : `From ${part} ${n}`} onClick={() => onStart?.({ ...game, spec: () => set ?? game.spec() })}>Start it</Go>}
     />
   );
 }

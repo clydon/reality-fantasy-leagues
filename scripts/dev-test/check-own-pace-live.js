@@ -36,6 +36,8 @@ const path = require("path");
 const { Pool } = require("pg");
 const { api, open } = require("./browser");
 const fixture = require("./new-fixture");
+const { settings } = require("./board-api");
+const P = require("./board-page");
 const S = require("../../src/lib/game/state-logic.js");
 const GameSpecs = require("../../db/game-specs.js");
 const { remindLate } = require("../../db/reminders.js");
@@ -106,8 +108,9 @@ function check(ok, label, detail) {
     }
 
     // Before it airs, alex locks Episode 6's lineups by hand: the one exception to the game's pace (BACKLOG 64).
-    r0 = await as.alex.call("PATCH", `/api/seasons/${sid}/backstage/settings?couch=${couch}`, { leagueId: L, lock: true });
-    check(r0.status === 200 && r0.body.closed === true, "alex locks Episode 6's lineups by hand, before it airs", r0.body);
+    const board = (who) => settings(as[who].call, { seasonId: sid, couchId: couch });
+    r0 = await board("alex").save(L, { lock: "locked" });
+    check(r0.status === 200 && r0.body.board.run.lock.state === "locked", "alex locks Episode 6's lineups by hand, before it airs", r0.body.board?.run ?? r0.body);
     // Episode 6 aired a day ago, its results in; 7 six days off.
     await pool.query("UPDATE show_seasons SET premiere_date = premiere_date - 4 WHERE id = $1", [sid]);
     st = await league();
@@ -131,13 +134,17 @@ function check(ok, label, detail) {
     const roster = (who) => st.castaways.filter((c) => (c.ownerIds || []).includes(pids[who]) && (c.status === "active" || c.exitEpisodeId === ep6.id)).map((c) => c.id);
     const jordanLineup = roster("jordan").slice(0, slots);
     const putLineup = (who, ids) => as[who].call("PUT", `/api/leagues/${L}/episodes/${ep6.id}/lineups/${pids[who]}`, { castawayIds: ids });
-    const pace = (who, mode, leagueId = L) => as[who].call("PATCH", `/api/seasons/${sid}/backstage/settings?couch=${couch}`, { leagueId, pace: mode });
-    const settingsOf = async (who, leagueId = L) => ((await as[who].call("GET", `/api/seasons/${sid}/backstage/settings?couch=${couch}`)).body.games ?? []).find((x) => x.leagueId === leagueId) ?? null;
+    /** What it's on once it's in, and what it was refused for. */
+    const pace = async (who, mode, leagueId = L) => {
+      const r = await board(who).save(leagueId, { pace: mode });
+      return { status: r.status, body: r.status === 200 ? { mode: r.body.board.run.pace } : r.body };
+    };
+    const paceOf = async (who, leagueId = L) => (await board(who).read(leagueId)).body.run?.pace;
 
     // ---------- strict: everything locks at airtime ----------
     let r = await pace("riley", "strict");
-    check(r.status === 403, "riley, a Game admin there, can't change when moves lock", r.body);
-    check((await settingsOf("alex"))?.pace?.mode === "live", "Lineup League is live with nothing set: every live game made before the setting is", await settingsOf("alex").then((x) => x?.pace));
+    check(r.status === 409, "riley, a Game admin there, can't change when moves lock", r.body);
+    check((await paceOf("alex")) === "live", "Lineup League is live with nothing set: every live game made before the setting is", await paceOf("alex"));
     r = await pace("alex", "strict");
     check(r.status === 200 && r.body.mode === "strict", "alex, the Commissioner, makes Lineup League strict", r.body);
     r = await putLineup("jordan", jordanLineup);
@@ -148,13 +155,11 @@ function check(ok, label, detail) {
     // ---------- live again: open until you've watched ----------
     r = await pace("alex", "live");
     check(r.status === 200 && r.body.mode === "live", "alex makes it live again", r.body);
-    check((await settingsOf("alex"))?.pace?.mode === "live", "  Game settings says so", await settingsOf("alex").then((x) => x?.pace));
-    r = await as.alex.call("GET", `/api/seasons/${sid}/backstage/members?couch=${couch}`);
-    check(r.status === 200 && !JSON.stringify(r.body).includes('"pace"'), "  Members no longer carries a switch per person", r.status);
+    check((await paceOf("alex")) === "live", "  its settings say so");
     r = await as.alex.call("GET", `/api/seasons/${sid}/changes?couch=${couch}`);
-    check(JSON.stringify(r.body).includes("Moves stay open until you've watched") && JSON.stringify(r.body).includes("Moves lock at airtime"), "  both changes are lines in Recent changes", r.status);
+    check(JSON.stringify(r.body).includes("Due when you watch") && JSON.stringify(r.body).includes("Due when it airs"), "  both changes are lines in Recent changes", r.status);
     r = await pace("alex", "own");
-    check(r.status === 400, "  own pace isn't set here (chosen when a game starts)", r.body);
+    check(r.status === 409, "  own pace isn't set here (chosen when a game starts)", r.body);
 
     // ---------- locked by hand: the one exception ----------
     g = await gameIn("jordan");
@@ -197,7 +202,7 @@ function check(ok, label, detail) {
     }
 
     // The Prediction Sheet: live from its start with nothing set, so jordan answers Episode 6 after airtime; riley (watched) can't.
-    check((await settingsOf("jordan", QG))?.pace?.mode === "live", "jordan's Prediction Sheet is live from the start, nothing set", await settingsOf("jordan", QG).then((x) => x?.pace));
+    check((await paceOf("jordan", QG)) === "live", "jordan's Prediction Sheet is live from the start, nothing set");
     const still = st.castaways.filter((c) => c.status === "active").map((c) => c.name);
     const sheet = (await as.jordan.call("GET", `/api/seasons/${sid}/answers?league=${QG}`)).body;
     const boot = (sheet?.questions ?? []).find((x) => x.id === "boot");
@@ -229,28 +234,21 @@ function check(ok, label, detail) {
     const a = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width, height: 844 });
     a.page.setDefaultTimeout(15000);
     try {
-      // Round 4 (B4): the game's own settings, How moves lock opened (a link: ?page=game-settings&game=&line=pace). Together, its late
-      // moves none (strict) or on the honour system (live).
-      await a.page.goto(`${a.BASE}/show/${sid}/backstage/settings?page=game-settings&game=${L}&line=pace`);
-      const block = a.page.locator(`[data-settings-league='${L}'] [data-settings='pace']`);
-      await block.waitFor();
-      check((await block.getAttribute("data-pace")) === "strict" && (await block.locator("[data-settings-choice='late-none']").getAttribute("aria-pressed")) === "true", "alex's Manage this game: How moves lock, Together, no late moves");
-      await block.scrollIntoViewIfNeeded();
+      // The game's own settings, When it's due open (a link: ?page=game-settings&game=&line=pace): when it airs (strict), or when you watch.
+      await P.open(a.page, { BASE: a.BASE, seasonId: sid, leagueId: L, line: "pace" });
+      await a.page.locator('[data-board-sheet="due"]').waitFor();
+      const on = () => P.lever(a.page, "pace").locator('[aria-pressed="true"]').getAttribute("data-pick");
+      check((await on()) === "strict" && /Before it airs/.test(await P.cell(a.page, "due").innerText()), "alex's settings: when it airs, on the block as well");
       await shot(a.page, "settings-pace-strict");
-      await block.locator("[data-settings-choice='late-honour']").click();
-      await a.page.locator(`[data-settings-league='${L}'] [data-settings='pace'][data-pace='live']`).waitFor();
-      // (Waited for by its words: the status region is there before the toast is.)
-      const toast = await a.page.getByText(/Weekly Lineup · late moves on the honour system/).first().textContent({ timeout: 8000 }).catch(() => "");
-      check(/Weekly Lineup · late moves on the honour system/.test(toast || ""), "  late moves on the honour system tapped: live, the toast says so", toast);
+      await P.pick(a.page, "pace", "live");
+      check((await on()) === "live" && (await P.done(a.page)) === "Saved" && (await paceOf("alex")) === "live", "  when you watch, tapped: live, and saved once it's shut");
       await shot(a.page, "settings-pace-live");
-      const box = await block.boundingBox();
-      check(!!box && box.x >= 0 && box.x + box.width <= width, "  it fits the width", box);
       const scrolls = await a.page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
       check(!scrolls, "  nothing scrolls sideways");
-      // jordan's sheet in the game's Who's playing (Members & roles until settings Round 3a): no switch of his own.
-      await a.page.locator(`[data-who-plays='${L}'] [data-person$='jordan']`).click();
+      // jordan's sheet, from his face in Who's in: no switch of his own.
+      await a.page.locator("[data-game-settings] [data-person$='jordan']").click();
       await a.page.locator("[data-person-sheet$='jordan']").waitFor();
-      check((await a.page.locator("[data-own-pace]").count()) === 0, "jordan's sheet in Who's playing has no switch of its own any more");
+      check((await a.page.locator("[data-own-pace]").count()) === 0, "jordan's sheet has no switch of its own any more");
       await shot(a.page, "members-sheet");
     } finally {
       await a.close();

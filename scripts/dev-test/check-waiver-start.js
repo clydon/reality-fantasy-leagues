@@ -27,6 +27,7 @@ const crypto = require("crypto");
 const { Pool } = require("pg");
 const { open, api } = require("./browser");
 const fixture = require("./new-fixture");
+const P = require("./board-page");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-waiver-start runs against a local database only");
@@ -99,8 +100,7 @@ function check(ok, what, detail = "") {
       check(wide <= 0, `${where}: nothing wider than the screen`, `${wide}px over`);
     };
     const manage = async () => {
-      await page.goto(`${BASE}/show/${sid}/backstage/settings?page=game-settings&game=${L.outlast}`, { waitUntil: "networkidle" });
-      await page.locator("[data-setting-line=waivers] > button").click({ timeout: 30_000 });
+      await P.open(page, { BASE, seasonId: sid, leagueId: L.outlast, line: "waivers" });
       await page.locator("[data-waiver-rule]").waitFor({ timeout: 10_000 });
     };
     await manage();
@@ -124,8 +124,9 @@ function check(ok, what, detail = "") {
     await page.waitForTimeout(500);
     const plate = await page.locator("[data-waiver-rule]").innerText();
     check(/Waivers start when Merged starts, then a window to replace everyone who's out/.test(plate), "This week: waivers start when Merged starts", plate.replace(/\n/g, " | "));
-    check(/starts with Merged/.test(await page.locator("[data-setting-line=waivers] > button").innerText()), "Replacing people who leave's value: starts with Merged");
     await shot("backstage-waiting");
+    await page.locator("[data-sheet-done]").last().click();
+    check(/Refill at merge/i.test(await P.cell(page, "out").innerText()), "its settings: what happens when somebody's out says Refill at merge", await P.cell(page, "out").innerText());
 
     // ---- the players' Waivers page ----
     await page.goto(`${BASE}/show/${sid}/waivers?game=${L.outlast}`, { waitUntil: "networkidle" });

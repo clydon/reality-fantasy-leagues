@@ -15,7 +15,7 @@ import { toast } from "../ui/toast";
 
 // A runner's jobs (Backstage's Needs you until settings Round 3a; docs/design-round/settings-r3-spec.md, "Needs you"): someone
 // asking to join (Let in, or decline quietly), a game with nobody to play against yet (your code for the couch), a draft to set
-// up. Shown on each game's Manage this game and on Games you run, as the bell shows them: whose it is or what kind, what it is, and what to do on
+// up. Shown on Games you run, and over a game's own settings (settings.tsx), as the bell shows them: whose it is or what kind, what it is, and what to do on
 // the row itself, the first in yellow. Results aren't a runner's job any more: the bot settles every season (C30), and a runner's fix lives on the
 // episode's page.
 
@@ -24,22 +24,23 @@ import { toast } from "../ui/toast";
 export const RUNNER_JOBS = new Set<Need["id"]>(["draft", "invite", "request", "waivers", "neverLeft"]);
 
 /** Where a job is done: someone never sent home, on the crowning episode's page at Add, begun with them (the fix's own check settles it;
- *  asked only of a runner who's seen it); the rest on the game's Manage this game. */
+ *  asked only of a runner who's seen it); the rest in the game's settings. */
 function jobHref(seasonId: string, need: Need): string {
   if (need.id !== "neverLeft") return manageHref(seasonId, need.leagueId!, need.id === "waivers" ? "waivers" : undefined);
   const who = need.neverLeft?.names?.[0];
   return who ? paths.episode(seasonId, need.episode, { who, add: true }) : `${paths.backstage(seasonId, "results")}?ep=${need.episode}`;
 }
 
-/** A game's Manage this game over Games you run, opened at one of its lines (`line`: the job's). */
+/** A game's settings over Games you run, opened at one of its lines (`line`: the job's). */
 export const manageHref = (seasonId: string, leagueId: string, line?: string) =>
   `${paths.backstage(seasonId)}?page=game-settings&game=${leagueId}&from=games${line ? `&line=${line}` : ""}`;
 
-/** "All 4 still have Carter to replace", "2 of 4 still have somebody to replace", or that everybody has; on your own, that you do. */
-export function toReplace({ out, of, who, you }: { out: number; of: number; who: string | null; you?: boolean }): string {
+/** "All 4 still have Carter to replace", "2 of 4 still have somebody to replace", or that everybody has; where it's only one of them, who. */
+export function toReplace({ out, of, who, you, by }: { out: number; of: number; who: string | null; you?: boolean; by?: string | null }): string {
   const whom = who ?? "somebody";
   if (!out) return who ? `Everybody’s replaced ${who}` : "Everybody’s replaced theirs";
-  if (of === 1 && you) return `You’ve ${whom} to replace`;
+  if (out === 1 && you) return `You’ve ${whom} to replace`;
+  if (out === 1 && by) return `${by} has ${whom} to replace`;
   return `${out === of && of > 1 ? `All ${of}` : `${out} of ${of}`} still ${out === 1 ? "has" : "have"} ${whom} to replace`;
 }
 
@@ -150,7 +151,7 @@ function RequestJob({ couchId, need, tone, here }: { couchId: string | null; nee
 /**
  * A runner's job under the strip (Settings Round 3b, BACKLOG 157; PFD R2 and R5): one quiet line, never a second yellow, only while
  * a job is really theirs to do now (someone asking to join, a waiver window that's due; a draft to start is the strip's own move
- * already). It names the game, the job, and "+N more" past one; a tap opens that game's Manage this game at the job.
+ * already). It names the game, the job, and "+N more" past one; a tap opens that game's settings.
  */
 export function RunnerLine({ show }: { show: ShowData }) {
   const seasonId = show.header?.seasonId ?? "";
@@ -162,7 +163,7 @@ export function RunnerLine({ show }: { show: ShowData }) {
   const job = jobs[0];
   const game = show.games.find((g) => g.leagueId === job.leagueId);
   // The game is the caption's: the title is the job alone (the check's fix: one name for the game, never two).
-  // On a show's strip the window is said by how many are still to choose (PLAN-tonight-a2 part 4); Manage this game says when they go in.
+  // On a show's strip the window is said by how many are still to choose (PLAN-tonight-a2 part 4); the game's settings say when they go in.
   const w = job.waivers;
   const plain = show.header?.show.kind !== "sport";
   const words = job.id === "waivers" && plain && w?.kind === "closing" ? { title: w.of > w.picked ? `${w.of - w.picked} ${w.of - w.picked === 1 ? "replacement" : "replacements"} due${w.due ? ` ${lockTime(Date.parse(w.due))}` : ""}` : "Every replacement is chosen" } : job.id === "waivers" ? waiverJobWords(job) : { title: job.request ? `${job.request.name} asked to join` : job.title, detail: job.detail };

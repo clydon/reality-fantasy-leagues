@@ -33,6 +33,15 @@ export function processNow(client: PoolClient, leagueId: string, state: LeagueSt
 export function undoRun(state: LeagueState): string | null;
 /** The week whoever runs the game sees as the current one, or null. */
 export function currentWeek(state: LeagueState): WaiverPeriod | null;
+/** A game's replacements as they stand before a change of its rules: whether it replaces anybody, its last week's id, and the week that's on (null: none), whole. */
+export interface WeekWas {
+  enabled: boolean;
+  last: string | null;
+  on: WaiverPeriod | null;
+}
+export function weekOf(state: LeagueState): WeekWas;
+/** The week after a change of the rules (`was`: as it stood before): shut, what's been asked for in it is kept; the rule put back, it's all as it was. */
+export function settleWeek(client: PoolClient, leagueId: string, state: LeagueState, was: WeekWas): Promise<void>;
 /** The commissioner's Open a waiver window (`swaps` each; null turns it off), trimming claims that no longer fit. */
 export function openWindow(
   client: PoolClient,

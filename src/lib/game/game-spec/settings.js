@@ -64,7 +64,7 @@ const OUTSIDE = [
   // never written by setGame, which drops whatever OWNED field a spec doesn't write.
   'benchFill',
   'about', 'aboutOf', // the game card's sentence from Start a game, and the spec it was written for (start-spec.ts, game-rules.ts)
-  'recommended', // the team and lineup sizes of the gallery base it was started from (recommended.ts): Game settings' Recommended
+  'recommended', // the sizes of the gallery base it was started from, kept on games made before December 25, 2026: nothing reads it now
   'askPeople', // the couch's "most of a stat" question: the leaders its plates kept from the first answer (sports/asks.ts)
   'make', // what Make a game chose, for the couch's Again (start-spec.ts; sports/make.ts againOf): the page's own, not the game
 ];
