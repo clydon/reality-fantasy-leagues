@@ -5,7 +5,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { playName, sportsGameName, isTurnPicks, turnIn, picksAsked, oneAsked } = jiti("../src/lib/sports/play-name.ts");
+const { playName, sportsGameName, isTurnPicks, turnIn, picksAsked, oneAsked, closesAt } = jiti("../src/lib/sports/play-name.ts");
 
 const g = (o) => ({ picked: null, sport: true, event: null, on: null, gameName: "", name: "", ...o });
 
@@ -40,9 +40,12 @@ test("a week's picks as a stranger's asked to them: what to do, never a show's w
 });
 
 test("who wins one game, put to a stranger: the game by its name and what to do, for that alone", () => {
-  const one = (what, o = {}) => oneAsked({ name: `Pick'em · ${what}`, gameName: "Pick'em", on: { what }, kickoff: "2026-12-25T01:15:00.000Z", ...o });
-  assert.deepEqual(one("Texans at Eagles"), { name: "Texans at Eagles", at: Date.parse("2026-12-25T01:15:00.000Z"), line: "Tap who you think wins", message: "Who wins, Texans at Eagles? Pick it with me." });
+  const one = (what, o = {}) => oneAsked({ name: `Pick'em · ${what}`, gameName: "Pick'em", on: { what }, sport: true, event: "401873140", kickoff: "2026-12-25T01:15:00.000Z", ...o });
+  assert.deepEqual(one("Texans at Eagles"), { name: "Texans at Eagles", line: "Tap who you think wins", message: "Who wins, Texans at Eagles? Pick it with me." });
   assert.deepEqual([one("Week 16"), one("Christmas"), one("Texans at Eagles", { kickoff: null }), one("Texans at Eagles", { gameName: "A draft", name: "A draft · Texans at Eagles" })], [null, null, null, null]);
+  // When it's closed: as its one game starts, and never as a week's first does (the link to a week's picks said it had closed, with fifteen games to pick).
+  const at = (o) => closesAt({ sport: true, event: "401873140", kickoff: "2026-12-25T01:15:00.000Z", ...o });
+  assert.deepEqual([at({}), at({ event: null }), at({ kickoff: null }), at({ sport: false })], [Date.parse("2026-12-25T01:15:00.000Z"), null, null, null]);
 });
 
 test("the turn a game's own name says it's on, as a push says it", () => {

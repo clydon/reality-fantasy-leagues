@@ -19,7 +19,7 @@ import { seasonTail } from "@/lib/game/season-name.js";
 import { when } from "@/lib/hub/words";
 import { startWord } from "@/lib/sports/make-game";
 import { leagueName } from "@/lib/sports/matchup";
-import { oneAsked, picksAsked, sportsGameName } from "@/lib/sports/play-name";
+import { closesAt, oneAsked, picksAsked, sportsGameName } from "@/lib/sports/play-name";
 
 // A game's link (docs/design-round/first-card-shape.md, "Send it"): the game first, whoever sent it, one button. The button takes someone new through an
 // account and where they are in this one show (welcome/invite.tsx, the couch's own way in), then into the game. Two links open it (docs/PLAN-ways-in.md):
@@ -92,7 +92,7 @@ export function GameInvite({ code, inv, g, season, way, welcome }: { code: strin
   const picks = g.sport ? picksAsked({ ...g, on: g.on ?? null }) : null;
   // A game on one real game is closed as that starts: a link opened after it says so, before anybody's made an account to play it.
   const [now] = useState(() => Date.now());
-  const at = g.sport && g.kickoff ? Date.parse(g.kickoff) : null;
+  const at = closesAt(g);
   const late = at !== null && at <= now;
   const show = at !== null ? [leagueName(season.sportsLeague ?? ""), late ? (g.ended || g.played ? null : "on now") : when(at, now)].filter(Boolean).join(", ") : (picks?.of ?? `${season.name.replace(/^The /, "")}${seasonTail(season)}`);
   const runner = g.runners[0] ?? "whoever runs it";
