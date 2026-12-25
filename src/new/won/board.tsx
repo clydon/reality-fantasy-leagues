@@ -51,6 +51,7 @@ export function Board({ onPerson, onSeason }: { onPerson: (id: string) => void; 
   const [box, width] = useWidth();
   const [all, setAll] = useState(false);
   const head = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
   const [past, setPast] = useState<"start" | "between" | "end">("start");
   const s = winsIn(w);
   // Before anything's over, how many each is ahead in, where their wins will be.
@@ -116,6 +117,13 @@ export function Board({ onPerson, onSeason }: { onPerson: (id: string) => void; 
       {you && cells(x, [me])}
     </span>
   );
+  /** A key moved to a face that was slid away: the faces have slid to show it, and their columns go with them. */
+  const follow = () =>
+    requestAnimationFrame(() => {
+      if (!head.current || !body.current) return;
+      body.current.scrollLeft = head.current.scrollLeft;
+      head.current.scrollLeft = body.current.scrollLeft;
+    });
   const faces = (who: number[]) =>
     who.map((i) => {
       const n = under.get(i) ?? 0;
@@ -142,7 +150,7 @@ export function Board({ onPerson, onSeason }: { onPerson: (id: string) => void; 
         </span>
         {you && faces([me])}
         {edge}
-        <div ref={head} className={`min-w-0 flex-1 overflow-hidden ${more ? "[mask-image:linear-gradient(to_left,transparent,#000_34px)]" : ""}`}>
+        <div ref={head} onFocus={slides ? follow : undefined} className={`min-w-0 flex-1 overflow-hidden ${more ? "[mask-image:linear-gradient(to_left,transparent,#000_34px)]" : ""}`}>
           <div className="flex h-full" style={{ width: wide }}>
             {faces(rest)}
           </div>
@@ -153,6 +161,7 @@ export function Board({ onPerson, onSeason }: { onPerson: (id: string) => void; 
         {edge}
         {more && <span aria-hidden className="pointer-events-none absolute inset-y-0 right-0 z-[1] w-[34px] bg-[linear-gradient(to_left,var(--background),transparent)]" />}
         <div
+          ref={body}
           data-slide={slides || undefined}
           className={`${items.length ? "border-b border-border" : ""} ${slides ? "snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" : ""}`}
           style={slides ? { scrollPaddingLeft: fixed } : undefined}

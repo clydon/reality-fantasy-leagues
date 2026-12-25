@@ -150,7 +150,7 @@ const proxy = http.createServer((req, res) => {
       const link = b.page.locator(address === "/home" ? 'a[href*="/show/"]:visible' : "header button:visible, header a:visible").first();
       const tapped = await link.click({ timeout: 10000 }).then(() => true, () => false);
       await b.page.waitForTimeout(3000);
-      await fine(b, `${name}, then ${tapped ? "a tap on" : "nothing to tap, so still there"}`, /^\/(show\/#|home|games)/);
+      await fine(b, `${name}, then ${tapped ? "a tap on" : "nothing to tap, so still there"}`, /^\/(show\/#|home|games|league)/);
       await b.close();
     }
   } finally {

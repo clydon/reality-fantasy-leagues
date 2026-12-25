@@ -221,6 +221,19 @@ async function taps(b, base) {
       return { you: at("Alex").left - box.left > 80 && at("Alex").left - box.left < 190, top: Math.round(at("Alex").top), under: ["Alex", "Riley"].every(cell), snapped: document.querySelector("[data-slide]").scrollLeft % 44 };
     });
     say(held.you && (held.top < 80 || ends) && held.under, `${c}: scrolled down and slid across, you're still in sight and every face is over its own column`, JSON.stringify(held));
+    // By keyboard: to the first face, then the last, and each has its column under it.
+    for (const which of ["first", "last"]) {
+      await page.locator("[data-across]:not([aria-label*='Your record'])")[which]().focus();
+      await page.waitForTimeout(500);
+      const lined = await page.evaluate(() => {
+        const mid = (e) => ((r) => (r.left + r.right) / 2)(e.getBoundingClientRect());
+        const box = document.querySelector("[data-board]").getBoundingClientRect();
+        const cells = [...document.querySelectorAll("[data-place]")].map(mid);
+        const el = document.activeElement;
+        return { who: el.dataset.across, seen: mid(el) < box.right && mid(el) > box.left, off: [...document.querySelectorAll("[data-across]")].filter((h) => !cells.some((x) => Math.abs(x - mid(h)) < 3)).map((h) => h.dataset.across) };
+      });
+      say(lined.seen && !lined.off.length, `${c}: the ${which} face by keyboard is in sight, every face over its own column`, JSON.stringify(lined));
+    }
   }
 
   await visit(page, base, "case=behind&page=won");
