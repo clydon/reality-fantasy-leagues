@@ -15,7 +15,7 @@ const Sports = require("../src/lib/game/start-gallery/sports.js");
 const W = require("../src/lib/game/game-words/manual.js");
 const T = require("../scripts/engine-capabilities.js");
 const F = require("./fixtures/game-words/small-ask.json");
-const { bidsOn, waysNow } = jiti("../src/new/couch/gallery-bold/draft-words.ts");
+const { canBid } = jiti("../src/lib/sports/game-ways.ts");
 
 const LEAGUES = [["football", "football/nfl"], ["basketball", "basketball/nba"], ["baseball", "baseball/mlb"], ["hockey", "hockey/nhl"]];
 const auction = { preset: "outlast", get: { by: "draft", each: 2, order: "auction", own: "exclusive", budget: { total: 100 } } };
@@ -25,11 +25,10 @@ const sportAuction = (league) => Sports.sportSpec(sportBase, league, { from: 1, 
 const staged = (game) => ({ stages: [{ id: "a", name: "A", game: { ...game, span: { from: 1, to: 3 } } }, { id: "b", name: "B", game: { ...game, span: { from: 4, to: null } } }] });
 const orderWaits = (spec) => G.specWaitsFor(spec).map((w) => w.at).filter((at) => /get\.order$/.test(at));
 
-test("a show offers it: its tile's option plays on Survivor 51, and bids are one of the ways to draft", () => {
+test("a show offers it: its kind plays on Survivor 51", () => {
   const pg = Gallery.pageFacts(F.pages.s51);
   const row = Gallery.galleryFor(pg, { from: pg.from, to: null }).find((v) => v.id === "auction");
   assert.equal(row.state, "plays", row.why);
-  assert.deepEqual(waysNow("snake"), ["draw", "blind", "auction", "snake"]);
 });
 
 const tileOf = (sport, espn) => Sports.sportGallery(Gallery.pageFacts(T.ctxOf({ sport, espn, show: `${espn} season` }), { show: `${espn} season` })).find((r) => r.id === "sp-auction");
@@ -40,14 +39,12 @@ test("the four big leagues' seasons offer it, by its tile and as a way to draft 
     assert.ok(["plays", "small"].includes(row.state), `${espn}: ${row.state} ${row.why}`);
     assert.equal(row.spec.get.order, "auction");
     assert.deepEqual(row.spec.get.budget, { total: 200 }, espn);
-    assert.equal(bidsOn(sportAuction(espn), sport), true, espn);
+    assert.equal(canBid(sportAuction(espn), espn), true, espn);
   }
   const soccer = tileOf("soccer", "soccer/eng.1");
   assert.deepEqual([soccer.state, soccer.why], ["coming", "Coming: Bidding on a whole league of players"]);
-  assert.equal(bidsOn(sportAuction("soccer/eng.1"), "soccer"), false);
-  assert.equal(bidsOn({ get: { by: "draft", each: 3 }, count: { all: true } }, "football"), false, "three players and no positions: turns, as before");
-  assert.deepEqual(waysNow("snake", false), ["draw", "blind", "snake"]);
-  assert.ok(waysNow("auction", false).includes("auction"), "a game that has bids still says so");
+  assert.equal(canBid(sportAuction("soccer/eng.1"), "soccer/eng.1"), false);
+  assert.equal(canBid({ get: { by: "draft", each: 3 }, count: { all: true } }, "football/nfl"), false, "three players and no positions: turns, as before");
 });
 
 test("a typed or sent one plays on a show and on a sport, on its own or as a stage; the words we give the AI say the same", () => {

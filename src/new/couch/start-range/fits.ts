@@ -1,4 +1,3 @@
-import type { FirstAsk } from "../ready/ready";
 
 // What the dial says when something isn't there (docs/design-round/coming-season.md): a season with nobody announced, where a team is drafted later;
 // and the kinds this show can't have, with why, in a person's words. Pure. tests/start-range-fits.test.js.
@@ -21,12 +20,4 @@ export function notHere(kinds: { name: string; why: string | null | undefined }[
     if (why) by.set(why, [...(by.get(why) ?? []), k.name]);
   }
   return [...by].map(([why, names]) => ({ why, names })).sort((a, b) => a.names.length - b.names.length);
-}
-
-/** Nobody's been announced: what a tap on Start does now, and what waits for them. `first`: a question about nobody in particular, to answer here. */
-export function untilAnnounced(kind: string, people: string, o: { dealt?: boolean; first?: FirstAsk | null } = {}): string {
-  const lead = `The ${people} haven’t been announced yet.`;
-  if (kind === "draft") return `${lead} Start it now, and ${o.dealt ? "you’re each dealt yours" : "draft your team"} once they are.`;
-  if (kind === "pick") return `${lead} Start it now, and make your first pick once they are.`;
-  return o.first ? `${lead} Questions about them wait until they are.` : `${lead} Start it now. Questions about them wait until they are.`;
 }

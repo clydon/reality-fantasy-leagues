@@ -9,7 +9,6 @@ import { sportWall, type SportLen, type Wall, type WallKind } from "@/lib/game/s
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import { paceWins } from "@/lib/sports/own-calls";
 import { useOwnCalls } from "../data";
-import { matchName, type MatchGame } from "../couch/gallery-bold/matchup";
 import { epOf, lockWords, withSpan, type Input } from "../couch/gallery-bold/model";
 import type { Mark, SportView } from "../couch/gallery-bold/sport";
 import type { CoverTeam } from "../covers/cast";
@@ -22,6 +21,7 @@ import { useHideSports, useNow } from "../sports/scores";
 import { SeasonCallSheet } from "../sports/season-call";
 import { teamField } from "../sports/team-field";
 import { StartFrame, StartHead } from "./frame";
+import { markOf, matchName, ordered, type MatchGame } from "./match-game";
 import type { StartWallProps } from "./show-wall";
 import { KindWall, Lengths, LIT, WallFoot, type WallLength } from "./wall";
 
@@ -31,9 +31,6 @@ import { KindWall, Lengths, LIT, WallFoot, type WallLength } from "./wall";
 type GM = typeof GalleryModule;
 const NONE: Wall = { groups: [], kinds: [] };
 type Made = Pick<WallKind, "id" | "group" | "name" | "line"> & Partial<WallKind>;
-const lastWord = (name: string) => name.trim().split(/\s+/).pop() ?? name;
-const markOf = (marks: Map<string, Mark>, s: { id: string; name: string }): Mark => marks.get(s.id) ?? { abbr: lastWord(s.name).slice(0, 3).toUpperCase(), color: null, short: lastWord(s.name) };
-const ordered = <T extends { home?: unknown }>(sides: T[]) => [...sides].sort((a, b) => Number(!!a.home) - Number(!!b.home));
 const curly = (t: string) => t.replace(/'/g, "’");
 const cap = (t: string) => t.replace(/^./, (c) => c.toUpperCase());
 

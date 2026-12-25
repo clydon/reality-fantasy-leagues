@@ -5,7 +5,7 @@ const assert = require("node:assert");
 const path = require("node:path");
 const fs = require("node:fs");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "../src") } });
-const { whyNot, notHere, untilAnnounced } = jiti("../src/new/couch/start-range/fits.ts");
+const { whyNot, notHere } = jiti("../src/new/couch/start-range/fits.ts");
 
 const ENGINE = {
   "They aren’t in teams": "Nobody on the show is in a group (a tribe, a team): there's nothing to spread across",
@@ -32,12 +32,4 @@ test("kinds with one reason stand together", () => {
     { why: "No jury decides the winner", names: ["The final vote"] },
     { why: "Nobody goes home or wins", names: ["Rank them", "Seal it"] },
   ]);
-});
-
-test("nobody announced: each kind says what waits", () => {
-  assert.equal(untilAnnounced("draft", "queens"), "The queens haven’t been announced yet. Start it now, and draft your team once they are.");
-  assert.match(untilAnnounced("draft", "queens", { dealt: true }), /and you’re each dealt yours once they are\.$/);
-  assert.match(untilAnnounced("pick", "queens"), /first pick once they are\.$/);
-  assert.match(untilAnnounced("questions", "queens"), /Start it now\. Questions about them wait/);
-  assert.doesNotMatch(untilAnnounced("questions", "queens", { first: { kind: "question" } }), /Start it now/);
 });

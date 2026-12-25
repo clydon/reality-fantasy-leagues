@@ -7,17 +7,17 @@ import { showWall, type WallKind } from "@/lib/game/start-gallery/wall.js";
 import type { CastStats } from "@/lib/game/cast-stats";
 import { seasonWord } from "@/lib/game/season-name.js";
 import type { HomeShow, WizardOptions } from "../data";
-import { epOf, howLongOf, say, type HowLong, type Input } from "../couch/gallery-bold/model";
+import { say, type HowLong, type Input } from "../couch/gallery-bold/model";
 import { CoverProvider } from "../covers/parts";
 import type { CoverSeat } from "../covers/cast";
 import { useShowWorld } from "../covers/use-world";
 import { ShowArt } from "../ui/show-bar";
 import { StartFrame, StartHead } from "./frame";
+import { showLengths, type LenId } from "./lengths";
 import { WallWaiting } from "./stop";
-import { KindWall, Lengths, WallFoot, type KindWallProps, type WallLength } from "./wall";
+import { KindWall, Lengths, WallFoot, type KindWallProps } from "./wall";
 
 type GM = typeof GalleryModule;
-export type LenId = HowLong["id"];
 export type Verdict = { state: string; need?: number; bots?: number };
 export interface WallAt {
   len: string;
@@ -40,19 +40,6 @@ export interface StartWallProps {
   playing: Set<string>;
   /** How a kind stands for whoever's looking, where that isn't the catalogue's own word (a draft anybody can have anybody in, on your own). */
   forYou?: (id: string, v: Verdict | undefined, span: HowLong["span"]) => Verdict | undefined;
-}
-
-/** How long a show's games can run from here: the rest of it, or just the one (one alone in finale week). `few`: the next three, where it was opened for them. */
-export function showLengths(input: Pick<Input, "from" | "total" | "ep" | "eps" | "names" | "listed">, few = false): (WallLength & { id: LenId; span: HowLong["span"] })[] {
-  const total = input.total ?? Math.max(input.from + 2, ...input.listed.map((e) => e.number));
-  const of = howLongOf(input).options;
-  const name = (x: HowLong) => (x.id === "rest" ? "All season" : x.id === "few" ? "Next 3" : of.length === 1 ? "The finale" : `Just ${epOf(input, input.from, "long")}`);
-  return (["rest", "few", "next"] as const).flatMap((id) => {
-    const x = of.find((y) => y.id === id);
-    if (!x || (id === "few" && !few)) return [];
-    // (A finale's settled by the end of it: what's played on it alone runs to the end, the same thing said the way the engine takes it.)
-    return [{ id, name: name(x), from: input.from, to: id === "rest" ? total : id === "few" ? Math.min(total, input.from + 2) : input.from, total, span: of.length === 1 ? { from: input.from, to: null } : x.span }];
-  });
 }
 
 /** Start a game on a show. */

@@ -51,11 +51,6 @@ export function whoseOf(o: WizardOptions, span: Span | null): Whose | null {
   return { teams: ids.map(team), limit, count };
 }
 
-/** "Bills players only", "Dolphins and Bills players". */
-export function whoseWords(w: Whose): string {
-  return w.teams.length === 1 ? `${w.teams[0].short} players only` : `${w.teams.map((t) => t.short).join(" and ")} players`;
-}
-
 /** "the Bills'", "the two teams'": whose players, as the size warning says it. */
 export function whosePossessive(w: Whose): string {
   return w.teams.length === 1 ? `the ${w.teams[0].short}'` : "the two teams'";

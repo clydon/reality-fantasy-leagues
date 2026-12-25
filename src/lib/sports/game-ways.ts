@@ -76,3 +76,8 @@ function fitPlaces(s: Spec, league: string): Spec {
   const slots = kept.map((n) => ({ label: n.label ?? n.value, of: "position", values: n.values ?? [n.value], n: n.n }));
   return { ...s, get: { ...get, needs: kept, each: start + bench }, count: bench ? { start, slots } : s.count } as Spec;
 }
+
+// ---------- bids ----------
+
+/** Whether a sport's team can be bid for: one by position (its lineup has places), in the leagues the bidding was made for (new/show/auction-sport.tsx). A show's always can. */
+export const canBid = (s: Spec, league: string): boolean => ["football", "basketball", "baseball", "hockey"].includes(league.split("/")[0]) && Array.isArray((s.count as { slots?: unknown[] } | null)?.slots);

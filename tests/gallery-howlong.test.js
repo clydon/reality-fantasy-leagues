@@ -6,7 +6,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { howLongOf, lengthId, lengthsOf, earlyFits, askedRun, tileRun, savedLength, stretchLine, lockWords } = jiti("../src/new/couch/gallery-bold/model.ts");
+const { howLongOf, lengthId, earlyFits, askedRun, savedLength, lockWords } = jiti("../src/new/couch/gallery-bold/model.ts");
+const { showLengths } = jiti("../src/new/start/lengths.ts");
 const { clockFor } = jiti("../src/new/clock.ts");
 
 const at = (from, total) => ({ from, total, ep: "episode", eps: "episodes", names: null, listed: [{ number: from, airAt: "2026-12-24T01:00:00Z" }] });
@@ -71,26 +72,19 @@ test("How long wins over the door that opened Start a game on a show; a sport's 
   assert.equal(askedRun({ door: "season", howLong: null }, sport), null);
 });
 
-test("finale week: every tile that can play the finale is offered on it, Season predictions among them, still said as the finale", () => {
+test("finale week: every kind that can play the finale is on the wall for it, Season guesses among them", () => {
   const C = require("../src/lib/game/start-gallery/index.js");
   const M = require("../src/lib/game/start-gallery/menu.js");
   const page = JSON.parse(JSON.stringify(require("./fixtures/game-words/small-ask.json").pages.s51));
   page.pack.episodes = { aired: 12, next: { number: 13 }, total: 13 };
   const pg = C.pageFacts(page);
-  const input = { ...at(13, 13), sport: false, stages: [], playoffs: null, pg };
-  const run = howLongOf(input).options[0].span;
+  const lengths = showLengths(at(13, 13));
+  assert.deepEqual(lengths.map((l) => [l.id, l.name, l.span]), [["next", "The finale", { from: 13, to: null }]], "its own end is the season's: a game the finale settles has none of its own");
   // (Rotating host waits for its host's screen: start-gallery/no-screen.js.)
-  const off = M.TILES.filter((id) => !C.baseById(id).noScreen).filter((id) => {
-    const b = C.baseById(id);
-    const s = C.baseSpec(b, tileRun(b.spec, run, input), pg);
-    return !(s && C.check(s, pg).ok);
-  });
-  assert.deepEqual(off, ["h2h"], "only Head-to-head needs more episodes");
-  assert.deepEqual(tileRun(C.baseById("pool").spec, run, input), run, "a game the finale doesn't settle keeps the one episode");
-  assert.deepEqual(tileRun(C.baseById("seasonpred").spec, { from: 6, to: 6 }, at(6, 13)), { from: 6, to: 6 }, "one episode mid-season still can't hold it");
-  assert.equal(stretchLine({ from: 13, to: null }, input), "Just the finale");
-  assert.equal(stretchLine({ from: 6, to: null }, { ...input, from: 6 }), "Episode 6 to the finale");
-  assert.equal(lengthsOf(null, input, C).find((l) => l.id === "rest").label, "The finale");
+  const off = M.TILES.filter((id) => !C.baseById(id).noScreen).filter((id) => ((s) => !(s && C.check(s, pg).ok))(C.baseSpec(C.baseById(id), lengths[0].span, pg)));
+  assert.deepEqual(off, []);
+  assert.deepEqual(showLengths(at(6, 13)).map((l) => [l.name, l.span]), [["All season", { from: 6, to: null }], ["Just Episode 6", { from: 6, to: 6 }]]);
+  assert.deepEqual(showLengths(at(6, 13), true).map((l) => l.id), ["rest", "few", "next"]);
 });
 
 test("a Next 3 game is saved as a few episodes, never the season", () => {

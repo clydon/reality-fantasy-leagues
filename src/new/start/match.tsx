@@ -8,7 +8,6 @@ import * as MG from "@/lib/sports/make-game";
 import type { BoardSeat, Spec } from "@/lib/game/game-board";
 import { stepsOf } from "@/lib/game/game-steps";
 import { teamKeyOf } from "@/lib/sports/team-badge";
-import type { MatchGame } from "../couch/gallery-bold/matchup";
 import { lockWords } from "../couch/gallery-bold/model";
 import type { CoverSeat } from "../covers/cast";
 import { Frame, Label, Levers, Picks, Stepped } from "../manage/board/controls";
@@ -26,6 +25,7 @@ import { Sheet } from "../ui/sheet";
 import { FirstTap, type TapAnswer } from "./first-tap";
 import { StartIt } from "./foot";
 import { StartFrame } from "./frame";
+import type { MatchGame } from "./match-game";
 import { OneHead } from "./one";
 
 const curly = (t: string) => t.replace(/'/g, "’");

@@ -321,7 +321,7 @@ const WITH_SCORES = /\buse(SportsWeek|SportsScores|LeagueWeek|WeekWithScores|Lea
 const ASKS = /\buse(GameScores?|HeldFrom|HideSports|SumsWait|ScoreWaits|HeldGames|HeldRows|OpenLap|Results|MatchupModel)\(/;
 /** Those that needn't, each with why. */
 const NEEDNT = {
-  "src/new/couch/gallery-bold/bold-sheet.tsx": "the teams' letters and colours",
+  "src/new/start/start.tsx": "the teams' letters and colours",
   "src/new/couch/gallery-bold/sport.ts": "how many games a team has left",
   "src/new/hub/channels/team.tsx": "draws what hub/channels/sports.ts says may be told",
   "src/new/sports/best-call.tsx": "in the watch along, at your own moment",
@@ -343,7 +343,7 @@ test("who goes by the switches alone, and which", () => {
   const by = Object.fromEntries(["HideSports", "SumsWait", "ScoreWaits", "AccountHides"].map((h) => [h, phone.filter((f) => f.name !== "src/new/sports/scores.tsx" && new RegExp(`\\buse${h}\\(`).test(f.text)).map((f) => f.name.slice("src/new/".length)).sort()]));
   assert.deepEqual(by, {
     // A record, a table, a season series: of one league.
-    HideSports: ["couch/gallery-bold/matchup.tsx", "screens/league-scores.tsx", "sports/matchup-panel.tsx", "sports/matchup/screen.tsx", "sports/one-matchup.tsx", "sports/results.tsx", "sports/scorebug.tsx", "sports/sheets.tsx", "sports/us/start-here.tsx", "sports/watch-stats.tsx", "start/sport-wall.tsx"],
+    HideSports: ["screens/league-scores.tsx", "sports/matchup-panel.tsx", "sports/matchup/screen.tsx", "sports/one-matchup.tsx", "sports/results.tsx", "sports/scorebug.tsx", "sports/sheets.tsx", "sports/us/start-here.tsx", "sports/watch-stats.tsx", "start/sport-wall.tsx"],
     // Of several.
     SumsWait: ["show/answer-controls.tsx", "sports/week-scores.ts"],
     // A game known only by its id (its thread, its watch along), a bug's final, and what a season does with nothing chosen on it.
