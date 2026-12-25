@@ -9,7 +9,7 @@ import { Switch } from "../../settings/controls";
 import { Btn } from "../../ui/parts";
 import { toast } from "../../ui/toast";
 import { seasonTail } from "@/lib/game/season-name.js";
-import { picksAsked, sportsGameName } from "@/lib/sports/play-name";
+import { oneAsked, picksAsked, sportsGameName } from "@/lib/sports/play-name";
 
 // Send it to someone (docs/design-round/first-card-shape.md): a game's link, in the phone's own share sheet, else copied, with the code
 // under it for somebody on the other end of a call. It's the game they're asked to, and nothing else (docs/PLAN-ways-in.md): the link is the game's own
@@ -41,8 +41,9 @@ export function SendGame({ couchId, leagueId, show, tone }: { couchId: string | 
   const g = games?.games.find((x) => x.leagueId === leagueId);
   if (!couchId || !g || g.mode === "locked" || g.ended) return null;
   const season = games?.seasons.find((s) => s.seasonId === g.seasonId);
-  const game = g.sport ? sportsGameName({ name: g.name, gameName: g.gameName, on: g.on ?? null, event: g.event ?? null }) : ownName(g);
-  return <SendIt tone={tone} what={{ couchId, leagueId, game, message: g.sport ? picksAsked({ ...g, on: g.on ?? null })?.message : null, show: show ?? (season ? `${season.name.replace(/^The /, "")}${seasonTail(season)}` : "it") }} />;
+  const one = g.sport ? oneAsked({ ...g, on: g.on ?? null }) : null;
+  const game = one?.name ?? (g.sport ? sportsGameName({ name: g.name, gameName: g.gameName, on: g.on ?? null, event: g.event ?? null }) : ownName(g));
+  return <SendIt tone={tone} what={{ couchId, leagueId, game, message: g.sport ? (one ?? picksAsked({ ...g, on: g.on ?? null }))?.message : null, show: show ?? (season ? `${season.name.replace(/^The /, "")}${seasonTail(season)}` : "it") }} />;
 }
 
 export function SendIt({ what, tone = "must", label = "Send it to someone", onSent }: { what: SendWhat; tone?: "must" | "optional"; label?: string; onSent?: () => void }) {

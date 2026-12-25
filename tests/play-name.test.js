@@ -5,7 +5,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { playName, sportsGameName, isTurnPicks, turnIn, picksAsked } = jiti("../src/lib/sports/play-name.ts");
+const { playName, sportsGameName, isTurnPicks, turnIn, picksAsked, oneAsked } = jiti("../src/lib/sports/play-name.ts");
 
 const g = (o) => ({ picked: null, sport: true, event: null, on: null, gameName: "", name: "", ...o });
 
@@ -37,6 +37,12 @@ test("a week's picks as a stranger's asked to them: what to do, never a show's w
   assert.deepEqual(picksAsked(picks("Week 16", "football/nfl", 16)), { of: "NFL, 16 games", line: "Tap who you think wins", message: "Pick the winners with me: NFL, Week 16." });
   assert.equal(picksAsked(picks("Christmas", "basketball/nba", 5)).message, "Pick the winners with me: NBA, Christmas.");
   assert.deepEqual([picksAsked(picks("Week 16", "football/nfl", 16, { gameName: "A draft", name: "A draft · Week 16" })), picksAsked(picks("Week 16", "football/nfl", 16, { many: undefined }))], [null, null]);
+});
+
+test("who wins one game, put to a stranger: the game by its name and what to do, for that alone", () => {
+  const one = (what, o = {}) => oneAsked({ name: `Pick'em · ${what}`, gameName: "Pick'em", on: { what }, kickoff: "2026-12-25T01:15:00.000Z", ...o });
+  assert.deepEqual(one("Texans at Eagles"), { name: "Texans at Eagles", at: Date.parse("2026-12-25T01:15:00.000Z"), line: "Tap who you think wins", message: "Who wins, Texans at Eagles? Pick it with me." });
+  assert.deepEqual([one("Week 16"), one("Christmas"), one("Texans at Eagles", { kickoff: null }), one("Texans at Eagles", { gameName: "A draft", name: "A draft · Texans at Eagles" })], [null, null, null, null]);
 });
 
 test("the turn a game's own name says it's on, as a push says it", () => {

@@ -16,7 +16,10 @@ import { toast } from "../ui/toast";
 import { InviteWayIn } from "./invite";
 import { Faces } from "./invite-faces";
 import { seasonTail } from "@/lib/game/season-name.js";
-import { picksAsked, sportsGameName } from "@/lib/sports/play-name";
+import { when } from "@/lib/hub/words";
+import { startWord } from "@/lib/sports/make-game";
+import { leagueName } from "@/lib/sports/matchup";
+import { oneAsked, picksAsked, sportsGameName } from "@/lib/sports/play-name";
 
 // A game's link (docs/design-round/first-card-shape.md, "Send it"): the game first, whoever sent it, one button. The button takes someone new through an
 // account and where they are in this one show (welcome/invite.tsx, the couch's own way in), then into the game. Two links open it (docs/PLAN-ways-in.md):
@@ -84,9 +87,13 @@ export function GameInvite({ code, inv, g, season, way, welcome }: { code: strin
   const nav = useNav();
   const after = useAfterCouch();
   // A sport's game by the one name it has everywhere ("Week 16 picks"), and a week's picks by what they're on and what there is to do.
-  const name = g.sport ? sportsGameName({ name: g.name, gameName: g.gameName, on: g.on ?? null, event: g.event ?? null }) : ownName(g);
+  const one = g.sport ? oneAsked({ ...g, on: g.on ?? null }) : null;
+  const name = one?.name ?? (g.sport ? sportsGameName({ name: g.name, gameName: g.gameName, on: g.on ?? null, event: g.event ?? null }) : ownName(g));
   const picks = g.sport ? picksAsked({ ...g, on: g.on ?? null }) : null;
-  const show = picks?.of ?? `${season.name.replace(/^The /, "")}${seasonTail(season)}`;
+  // (Who wins one game is over with as it starts: a link opened after that says so before anybody's made an account for it.)
+  const [now] = useState(() => Date.now());
+  const late = !!one && one.at <= now;
+  const show = one ? [leagueName(season.sportsLeague ?? ""), late ? (g.ended || g.played ? null : "on now") : when(one.at, now)].filter(Boolean).join(", ") : (picks?.of ?? `${season.name.replace(/^The /, "")}${seasonTail(season)}`);
   const runner = g.runners[0] ?? "whoever runs it";
   const playing = !!g.you?.playing;
   // (A couch's invite leaves out a game that's over; the game's own link is still in somebody's messages.)
@@ -108,7 +115,7 @@ export function GameInvite({ code, inv, g, season, way, welcome }: { code: strin
     }
     await after();
     if (r.asked) return setAsked(true);
-    if (r.joined) toast(`You're in ${name}`);
+    if (r.joined) toast(one ? "You’re in" : `You're in ${name}`);
     open();
   };
   const enter = async (couchId: string) => {
@@ -124,7 +131,7 @@ export function GameInvite({ code, inv, g, season, way, welcome }: { code: strin
     if (!inv.onIt) setCouch((await couchApi.join(code)).couchId);
     await enter(inv.couch.id);
   };
-  const label = playing ? "Open it" : g.mode === "ask" && !g.you?.letIn ? `Ask ${runner} to let you in` : "Play it";
+  const label = playing ? "Open it" : late ? "See how it’s going" : g.mode === "ask" && !g.you?.letIn ? `Ask ${runner} to let you in` : "Play it";
   const wayInto = <InviteWayIn code={code} inv={{ ...inv, seasons: [season] }} way={way} welcome={welcome} game={{ leagueId: g.leagueId, name, label, from: g.ownPace && !g.sport ? g.start : null, open: enter }} />;
   const playNow = (
     <Btn tone="must" wide data-invite-play action={play} busyLabel="Getting you in…">
@@ -134,7 +141,7 @@ export function GameInvite({ code, inv, g, season, way, welcome }: { code: strin
   // At your own pace it's played from the episode it was made on: said before anyone says where they are.
   const from = g.ownPace && !g.sport && typeof g.start === "number" && g.start > 1 ? g.start : null;
   // What you'd do in it, in a line. A sport's has no episodes: a week's picks are who wins each game, and any other says it as its rules do.
-  const doing = !g.sport ? verbLine(g.gameType) : (picks?.line ?? (g.many && g.gameType === "questions" ? "Pick who wins each game" : (g.does ?? null)));
+  const doing = !g.sport ? verbLine(g.gameType) : late ? `Picks closed at ${startWord(season.sportsLeague)}` : ((one ?? picks)?.line ?? (g.many && g.gameType === "questions" ? "Pick who wins each game" : (g.does ?? null)));
   const faces = g.faces.slice(0, 5);
   const names = g.faces.map((f) => f.name);
   const who = !names.length ? null : names.length === 1 ? `${names[0]} is playing` : names.length === 2 ? `${names[0]} and ${names[1]} are playing` : names.length === 3 ? `${names[0]}, ${names[1]} and ${names[2]} are playing` : `${names[0]}, ${names[1]} and ${names.length - 2} more are playing`;
