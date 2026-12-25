@@ -60,7 +60,7 @@ import { noteSeen, showScore, useHideSportsKnown, useNow, useScoreWaits, useShow
 import { LiveTabs, WatchStats } from "./watch-stats";
 import { EndStrip, Stage } from "./end-strip";
 import { useMe } from "../session";
-import { outbox, useOutbox } from "../outbox";
+import { outbox, takenOut, useOutbox } from "../outbox";
 import { GameChips, YoursPanel, type ShelfDoor } from "../show/watch-overview";
 import { useMatchupModel } from "./matchup/model";
 import { sideAhead, tableAtMoment } from "@/lib/sports/moment-table";
@@ -288,6 +288,15 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
   // Until ESPN's first answer a game reads as one to come, whatever it is: with its score held, nothing of it's drawn till then. Taken as to come,
   // its whole chat stood there, to the last word, until the answer came and Watch from took its place (2026-12-23).
   const unsure = !!game && !kept && hidden && game.asOf == null;
+  // In the room before it begins, with nothing held from you, you're there live: as it begins you just go on. The room gave way to "Watch from" at the very
+  // kickoff somebody was waiting for (December 24, 2026). Held, it still asks: going live shows the score.
+  const [waiting, setWaiting] = useState(false);
+  if (game?.status === "pre" && game.asOf != null && !waiting) setWaiting(true);
+  if (waiting && !kept && !hidden && game?.status === "in") setKept(live());
+  const wentOn = waiting && kept?.mode === "live";
+  useEffect(() => {
+    if (wentOn) writeClock(key, live());
+  }, [wentOn, key]);
   const clock: GameClock | null = kept ?? (game?.status === "pre" && !unsure ? live() : null);
   // The same games for the door's cards (the chips' list: every game of yours this game counts in, the calls aside).
   const matchupGames = model.games.filter((g) => g.you.playing && g.kind !== "call" && g.kind !== "rivalry").map((g) => ({ leagueId: g.leagueId, seasonId: g.seasonId, episode: g.episode, pick: g.you.pick, named: g.named, counted: g.counted ?? null, matchup: g }));
@@ -1972,6 +1981,16 @@ function LiveChat(p: {
     return Math.abs(apart) < SAME_MS ? { id: h.userId, name: h.name, state: "with", where: "with you" } : { id: h.userId, name: h.name, state: "apart", where: offsetText(apart) };
   });
   const act = useRoomActions(p.league, p.couchId);
+  // Yours, taken back: gone from here at once, and from everybody's when that's in; a no puts it back.
+  const [takenBack, setTakenBack] = useState<ReadonlySet<string>>(new Set());
+  const takeBack = (id: string) => {
+    setTakenBack((x) => new Set([...x, id]));
+    act.unsay(id).catch((e: Error) => {
+      if (takenOut(e)) return;
+      setTakenBack((x) => new Set([...x].filter((y) => y !== id)));
+      toast.quiet(e.message || "That didn't go through");
+    });
+  };
   const text = useRedditText();
   const cover = useNameCover(p.names);
   const [silenced] = useSilenced();
@@ -1991,7 +2010,7 @@ function LiveChat(p: {
   const me = room?.you.userId ?? null;
   const lines: TalkLine[] = [];
   for (const m of room?.messages ?? []) {
-    if (m.event !== p.event) continue;
+    if (m.event !== p.event || takenBack.has(m.id)) continue;
     const mine = !!me && m.userId === me;
     // Where it was said in the game: its author's moment when they were behind live (kept with it), else when it was sent.
     const at = saidAtMoment.get(m.id) ?? m.moment ?? Date.parse(m.at);
@@ -2010,7 +2029,7 @@ function LiveChat(p: {
               </li>
             ),
           }
-        : { ...line, person: { id: m.userId ?? m.id, name: m.name, mine, body: m.text } }
+        : { ...line, person: { id: m.userId ?? m.id, name: m.name, mine, body: m.text, onTakeBack: mine ? () => takeBack(m.id) : undefined } }
     );
   }
   // Yours still on their way: there as you send them, and "Waiting to send" with no signal.
@@ -2018,7 +2037,7 @@ function LiveChat(p: {
     const said = e.body as { text: string; moment?: number };
     const at = said.moment ?? e.tapped;
     if (lines.some((l) => l.person?.mine && l.person.body === said.text && l.place >= at - 2000)) continue;
-    lines.push({ key: `say:${e.key}`, place: at, when: waiting.some((w) => w.key === e.key) ? "Waiting to send" : (p.stamp(at) ?? "Pre"), fresh: true, person: { id: you.id, name: you.name, mine: true, body: said.text } });
+    lines.push({ key: `say:${e.key}`, place: at, when: waiting.some((w) => w.key === e.key) ? "Waiting to send" : (p.stamp(at) ?? "Pre"), fresh: true, person: { id: you.id, name: you.name, mine: true, body: said.text, onTakeBack: () => void outbox.takeOut(e.key) } });
   }
   lines.sort((a, b) => a.place - b.place);
   // Whose thread a comment's from: its team's colour, and your own team's a little ahead.
@@ -2039,6 +2058,7 @@ function LiveChat(p: {
     act.say(t, { event: p.event, eventAt: p.eventAt, eventName: p.name, moment }).then(
       (line) => void (line && moment != null && saidAtMoment.set(line.id, moment)),
       (e: Error) => {
+        if (takenOut(e)) return;
         // Back in the box to send again, and said (it failed without a word: round 19).
         setDraft((d) => d || t);
         toast.quiet(e.message || "Didn't send. Try again.");
