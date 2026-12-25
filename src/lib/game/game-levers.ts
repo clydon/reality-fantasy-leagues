@@ -357,20 +357,9 @@ export const EXTRAS: [string, string][] = [
   ["majority", "Read each other"], ["beatbot", "Beat the bot"], ["double", "Double or nothing"], ["jackpot", "Jackpot"], ["early", "Early pays more"], ["only", "Only some count"], ["reverse", "Backwards"], ["stake", "Stakes"], ["pot", "Split the pot"], ["cap", "On a budget"], ["spread", "One a {group}"], ["toptwist", "Weekly twist"], ["slots", "Plus a {slot}"], ["joined", "New ones half"],
   ["parlay", "All right pays"], ["ticket", "Combine bets"], ["bootcall", "Guess who goes"], ["finalepicks", "Call the finale"],
 ];
-/** Those this game, this couch and this season can take, by the catalogue's own check. A game in stages has none: each stage has its own. */
-export function extrasOf(cat: C, s: Spec, pg: PageFacts): string[] {
-  if (Array.isArray(s.stages)) return [];
-  const states = cat.ROWS.flatMap((r) => cat.changeStates(s, r.id, pg));
-  return EXTRAS.map(([id]) => id).filter((id) => {
-    const st = states.find((x) => x.id === id);
-    if (!st || st.on || st.why || st.coming || (id === "times" && pg.sport)) return false;
-    try {
-      return id === "bot" ? !cat.botsFit(s) : cat.check(cat.fitToLimits(cat.applyChange(s, id, pg), pg).spec, pg).ok;
-    } catch {
-      return false;
-    }
-  });
-}
+/** Those this game, this couch and this season can take, by the catalogue's own check. A game in stages has none: each stage has its own. (A sport's season has no finale to count double: which
+ *  of its weeks do is Advanced's.) */
+export const extrasOf = (cat: C, s: Spec, pg: PageFacts): string[] => (Array.isArray(s.stages) ? [] : EXTRAS.map(([id]) => id).filter((id) => (id === "bot" ? !cat.botsFit(s) : !(id === "times" && pg.sport) && cat.canPut(s, id, pg))));
 /** The kinds one more question can be, by the catalogue's. */
 export const ASK_KINDS: Record<string, string> = {
   out: "Who goes home", winner: "Who wins", who: "Who does it", happens: "Yes or no", count: "How many", ou: "Over or under", most: "Who does most", first: "Who’s first", group: "Which {group}", choice: "Pick a number", order: "In what order", confidence: "Rank them", votes: "How many votes",

@@ -181,6 +181,8 @@ export function baseSpec(base: Base, span: { from: number | { phase: string }; t
 export function galleryFor(page: PageFacts, span?: { from: number; to: null }): { id: string; state: "plays" | "off" | "coming" | "needs" | "small"; why: string | null; short?: Verdict["short"]; need?: number; bots?: number; fitted?: { each: number; to: number | "shared"; pool: number; people: number } | null }[];
 export function playRow(spec: Spec): { name: string; headline: boolean };
 export function changeStates(spec: Spec, row: string, pg: PageFacts): ChangeState[];
+/** Whether a change could be put in: this game hasn't got it, and with it, it's a game that works. */
+export function canPut(spec: Spec, id: string, pg: PageFacts): boolean;
 export function changeById(id: string): (typeof CHANGES)[number] | null;
 export function applyChange(spec: Spec, id: string, pg: PageFacts): Spec;
 export function dropChange(spec: Spec, id: string, pg: PageFacts): Spec;

@@ -98,9 +98,24 @@ function pageFacts(page, extra = {}) {
 /** The engine's verdict on a spec: our check (specProblems with the page's ctx), what it waits for, its type in the scoring sequence,
  *  and its words (describeSpec: the short form for a line, the sentence for the rules). */
 function check(spec, pg) {
-  // Computer players are players (round e2r): the engine's couch counts them beside the people (pg.bots: the sheet's seats).
-  const ctx0 = (pg && pg.ctx) || {};
-  const ctx = pg && isInt(pg.bots, 1) && isInt(ctx0.couch, 1) ? { ...ctx0, couch: ctx0.couch + pg.bots } : ctx0;
+  const { problems, waits, type } = verdictOf(spec, pg);
+  let words = null;
+  try {
+    words = describeSpec(spec, { ...ctxOf(pg), show: ctxOf(pg).show || (pg && pg.show) || 'this show' });
+  } catch {
+    words = null;
+  }
+  return { ok: !!type, problems, waits, type, short: words ? words.short : null, sentence: words ? words.sentence : null, rules: words ? words.rules || null : null, ruleAt: words ? words.ruleAt || null : null, table: words ? words.table || null : null };
+}
+/** Whether it's a game that works, and nothing said of it: for what's asked many times over (how far a control goes, what else a game could have). */
+const plays = (spec, pg) => !!verdictOf(spec, pg).type;
+/** What a spec's checked against. Computer players are players (round e2r): the engine's couch counts them beside the people (pg.bots: the sheet's seats). */
+function ctxOf(pg) {
+  const ctx = (pg && pg.ctx) || {};
+  return pg && isInt(pg.bots, 1) && isInt(ctx.couch, 1) ? { ...ctx, couch: ctx.couch + pg.bots } : ctx;
+}
+function verdictOf(spec, pg) {
+  const ctx = ctxOf(pg);
   let problems = [];
   try {
     problems = S.specProblems(spec, ctx).map((p) => p.problem || String(p));
@@ -120,14 +135,7 @@ function check(spec, pg) {
     if (none) problems = [none.why];
   }
   const waits = problems.length ? [] : S.specWaitsFor(spec).map((w) => w.problem || w.step || String(w));
-  const type = !problems.length && !waits.length ? S.typeOf(spec) : null;
-  let words = null;
-  try {
-    words = describeSpec(spec, { ...ctx, show: ctx.show || (pg && pg.show) || 'this show' });
-  } catch {
-    words = null;
-  }
-  return { ok: !!type, problems, waits, type, short: words ? words.short : null, sentence: words ? words.sentence : null, rules: words ? words.rules || null : null, ruleAt: words ? words.ruleAt || null : null, table: words ? words.table || null : null };
+  return { problems, waits, type: !problems.length && !waits.length ? S.typeOf(spec) : null };
 }
 
 /**
@@ -2402,7 +2410,7 @@ function fitToLimits(spec, pg) {
   if (isObj(s.rank) && isObj(s.rank.teams)) fit('teams.of', (x) => x.rank.teams.of, (x, v) => setControl(x, 'teams', 'of', v, pg), (was, now) => `${now} teams (was ${was})`);
   if (isObj(s.extras) && isObj(s.extras.seats)) fit('share.people', (x) => x.extras.seats.people, (x, v) => setControl(x, 'share', 'people', v, pg), (was, now) => `${now} on a team (was ${was})`);
   // Decision 34: a game made shorter brings its lives and its knockouts' cut down with it.
-  const winOf = (id) => (changeStates(s, 'compete', pg).find((c) => c.id === id && c.on) || null);
+  const winOf = (id) => (changeById(id).on(s, pg) ? { controls: controlsFor(s, id, pg) } : null);
   for (const [id, ctl, words] of [['standing', 'lives', (was, now, l) => `${now} ${now === 1 ? 'life' : 'lives'} each (was ${was}): ${l.why}`], ['coop', 'lives', (was, now, l) => `${now} shared ${now === 1 ? 'life' : 'lives'} (was ${was}): ${l.why}`], ['knockouts', 'every', (was, now, l) => `A cut every ${now} (was ${was}): ${l.why}`]]) {
     const st = lim[`${id}.${ctl}`] ? winOf(id) : null;
     const k = st && st.controls.find((x) => x.id === ctl);
@@ -2546,7 +2554,7 @@ function reachOf(spec, id, controlId, pg) {
       const back = controlsFor(next, id, pg).find((x) => x.id === controlId);
       // (Which are ticked, whatever order they're kept in.)
       const asSet = (x) => (k.kind === 'checklist' && Array.isArray(x) ? [...x].sort() : x);
-      return !!back && sameValue(asSet(back.value), asSet(v)) && check(next, pg).ok;
+      return !!back && sameValue(asSet(back.value), asSet(v)) && plays(next, pg);
     } catch {
       return false;
     }
@@ -2562,7 +2570,7 @@ function reachOfQuestion(spec, index, controlId, pg) {
     try {
       const next = setQuestion(spec, index, controlId, v, pg);
       const back = questionControls(asks(next)[index], pg).find((x) => x.id === controlId);
-      return !!back && back.value === v && check(next, pg).ok;
+      return !!back && back.value === v && plays(next, pg);
     } catch {
       return false;
     }
@@ -2637,6 +2645,16 @@ function applyChange(spec, id, pg) {
   const c = changeById(id);
   if (!c || !c.apply) return spec;
   return fitCouchWord(c.apply(clone(spec), pg), pg);
+}
+/** Whether a change could be put in: this game hasn't got it, and with it, it's a game that works. */
+function canPut(spec, id, pg) {
+  const c = changeById(id);
+  if (!c || !c.apply || c.coming || c.kept || (c.kinds && !c.kinds.includes(kindOf(spec))) || (c.sport && !(pg && pg.sport))) return false;
+  try {
+    return !(c.on && c.on(spec, pg)) && !(c.fits && c.fits(spec, pg)) && plays(fitToLimits(applyChange(spec, id, pg), pg).spec, pg);
+  } catch {
+    return false;
+  }
 }
 /** A change taken off, back to how the base had it (its off; else every change in its row back to the row's first). */
 function dropChange(spec, id, pg) {
@@ -2755,5 +2773,5 @@ module.exports = {
   KIND, CATS, BASES, SPORT, ROWS, CHANGES, QUESTION_KINDS, QUESTION_CONTROLS,
   kindOf, expand, pageFacts, check, baseById, baseSpec, leftOut, galleryFor, playRow, changeStates, changeById, applyChange, dropChange, setControl, rowLine, homesOf, betOn, offBets, noSideBets,
   searchKnown, botsFit, couchOf, questionKindsFor, addQuestion, questionControls, setQuestion, askWords,
-  MAKE_IT, makeItFor, makeIt, limitsFor, fitToLimits, controlsFor, reachOf, reachOfQuestion, MAX_BOTS, MOMENT_POINTS, ownQuestion, momentFor, addOwnQuestion, OWN_ANSWERS, bankExample,
+  MAKE_IT, makeItFor, makeIt, limitsFor, fitToLimits, controlsFor, reachOf, reachOfQuestion, MAX_BOTS, MOMENT_POINTS, canPut, ownQuestion, momentFor, addOwnQuestion, OWN_ANSWERS, bankExample,
 };
