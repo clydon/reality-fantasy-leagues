@@ -195,7 +195,7 @@ async function sendPush(pool, userIds, type, message, opts) {
       try {
         words = typeof message === "function" ? await message(reader) : message;
       } catch (e) {
-        console.error(`[push] ${type} words for ${reader.userId} failed:`, e && e.message);
+        console.error(`[push] ${type} words for ${process.env.GITHUB_ACTIONS ? "somebody" : reader.userId} failed:`, e && e.message);
         continue;
       }
       if (!words) continue;
