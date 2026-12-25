@@ -14,7 +14,8 @@ Branch `rooms` (folder `C:\Users\conor\rfl-calls`), built 2026-12-23. **No migra
 7. **The host's two settings:** who can come in, and whether new people can type.
 8. **A television that's behind:** say you're on an app and nothing on that phone gets ahead of it, whoever typed it. It asks once whether it's waiting long enough.
 9. **No signal:** what you tapped in time counts for five minutes after, and says so.
-10. **Full at 25.** Whoever comes after plays the same game on their own.
+10. **Full at 100** (`HOLDS` in `rooms/wrangler.jsonc`; 25 where it isn't said). Whoever comes after plays the same game on their own. Past 25 people the talk is held to two
+   lines each in four minutes, the same thing said again is one line, and "Typing the most" is on top of Who's here.
 11. **The numbers, for whoever wants them,** a tap under your points: what's riding, every chance and prize, how your answers have gone by stake and by kind, and what anybody's said.
 
 ## What goes where
@@ -86,13 +87,25 @@ https://claude.ai/artifact/Ep5LbCfUrTdXpkkQaSCjF3. The Wi-Fi command was tried f
 
 `golden.js`, `blind.js` and the rehearsal weren't run: nothing here touches the app's engine, a rulebook or a result.
 
+**December 24, 2026, on a real game** (Texans at Eagles; the user: "Run a whole bunch of tests, including for the party mode"). Five friends in one room from half an hour before kickoff to the
+last page, each a browser of its own, one with a television 50 seconds behind, one at large text, one on a small phone; and from the third quarter a hundred in one room, six of them
+spammers (`scripts/dev-test/live-party.js`, `full-room.js`).
+- Asked within a second or two of each other, and 50 seconds on where the television is; every bank and place the same on all five; no page errors; every signal lost came back to its seat.
+- The hundred: a question on every phone in 70 ms, about 725 KB to each phone in an hour, 52 signals lost and none for good. The host stopped one typing, removed one and took it back, and
+  the room voted one out (25 needed).
+- **It found, and this has:** two phones naming two winners at the end, because five of them had left one question out (`together.ts` `backed`: one that enough of the rest have answered is
+  asked, or counted, here too); a question whose words were whoever passed it on's to write (`questions.ts` `named`); a late television never asked again after two let go by; a crowd's
+  talk that nobody could read; a tie told as one winner.
+
+**On Cloudflare itself,** the same evening, on a copy put up for it and taken down: 100 in within 4.2 s, a question on every phone in 80 ms in the middle and 200 at most, every answer kept, and
+1,067 messages in for the night (the free plan has 100,000 a day). The room's own work a message at 25, 50 and 100 people: 0.16, 0.25 and 0.41 ms, 24 at the most. The rate limit is on the
+free plan. **It's up for real at room.gameyourshow.com since 10:38 PM**, deployed from `c4841698f`; put it up again with this release's `rooms/`.
+
 ## Not checked
 
-- **Cloudflare itself.** Everything ran on this PC's copy of it. Three things its pages don't say, each built for the worst reading: whether a room has 10 ms a message or
-  30 s (ours takes well under one), whether twenty messages count as one on the free plan, and what a request looks like once the day's gone (anything but a yes is "full for today").
 - **A real iPhone or Android,** and a real television. Only Chromium.
-- **A game that's really on.** The live part was a recorded game, given out as ESPN would have.
-- **Fifty or more in one place.** The limit is 25 people a room, and it holds.
+- **What a request looks like once the day's allowance is gone** (anything but a yes is "full for today").
+- **More than one room of a hundred at a time.**
 
 ## Known, and left
 
