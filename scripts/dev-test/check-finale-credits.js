@@ -25,6 +25,7 @@ if (!/^(localhost|127\.0\.0\.1)$/.test(u.hostname)) throw new Error("only on a d
 u.pathname = `/${arg("db")}`;
 for (const k of ["ANTHROPIC_API_KEY", "NEXT_PUBLIC_VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY", "RESEND_API_KEY", "LLM_BROWSER_API_URL", "LLM_BROWSER_API_KEY"]) process.env[k] = "";
 process.env.AUTH_DATABASE_URL = u.toString();
+process.env.LIBRARY_KEY = require("crypto").randomBytes(32).toString("hex");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(ROOT, "src"), "@db": path.join(ROOT, "db"), "next/server": path.join(__dirname, "next-after-stub.js") } });
 const DIR = arg("dir", path.join(os.homedir(), ".gys", "library"));
 const files = fs.readdirSync(DIR).filter((d) => fs.existsSync(path.join(DIR, d, "finale.json"))).map((d) => JSON.parse(fs.readFileSync(path.join(DIR, d, "finale.json"), "utf8")));
@@ -36,7 +37,10 @@ const check = (ok, what, more) => {
 
 (async () => {
   const { pool } = jiti("../../src/lib/server/db.ts");
-  const { addFinale } = jiti("../../src/lib/server/library/finale.ts");
+  // Through the route itself, as scripts/server/library-post.js asks it on the server.
+  const { POST } = jiti("../../src/app/api/library/import/route.ts");
+  const addFinale = async (finale, { go }) =>
+    (await POST(new Request("http://127.0.0.1/api/library/import", { method: "POST", headers: { "x-forwarded-for": "127.0.0.1", authorization: `Bearer ${process.env.LIBRARY_KEY}` }, body: JSON.stringify({ finale, go }) }), {})).json();
   const { undoDesk } = jiti("../../src/lib/server/desk-undo.ts");
   const q = async (sql, p) => (await pool.query(sql, p)).rows;
   const picture = async () => ({
