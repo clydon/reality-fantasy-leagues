@@ -400,7 +400,7 @@ const PARTS = {
       b = await phone("alex");
       await home(b.page);
       await tune();
-      check((await b.page.locator("[data-act]").getAttribute("data-act")) === "move" && /Who wins\?\s+(Pick'em|Patriots at \w+|\w+ at Patriots), (by|locks) /i.test(await b.page.locator("[data-act]").innerText()), "a pick due on it is its bar", await b.page.locator("[data-act]").innerText());
+      check((await b.page.locator("[data-act]").getAttribute("data-act")) === "move" && /(?:Who wins\?|Pick who wins)\s+(Pick'em|Patriots at \w+|\w+ at Patriots), (by|locks) /i.test(await b.page.locator("[data-act]").innerText()), "a pick due on it is its bar", await b.page.locator("[data-act]").innerText());
       await shot(b.page, "due");
       await b.page.locator("[data-act]").tap();
       await b.page.waitForURL(/\/game\//, { timeout: 60000 });

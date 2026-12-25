@@ -191,7 +191,7 @@ async function flow(pool, moment, way) {
         continue;
       }
       const inline = page.locator("[data-pick]:not([disabled]):visible, [data-starter][aria-pressed=\"false\"]:not([disabled]):visible");
-      const due = page.locator('[data-stage] [data-act="move"], [data-strip="due"][data-night-plate] [data-plate-row]:has-text("No pick yet"), [data-strip="due"][data-night-plate] [data-plate-row]:has-text("open"), [data-strip="due"][data-night-plate] [data-plate-row]:has-text("Pick who stays"), [data-strip="due"][data-night-plate] [data-plate-row]:has-text("Set your lineup"), [data-strip="due"]:not([data-night-plate]) button, [data-due-first] button, [data-do]').first();
+      const due = page.locator('[data-channel] [data-act="move"], [data-strip="due"][data-night-plate] [data-plate-row]:has-text("No pick yet"), [data-strip="due"][data-night-plate] [data-plate-row]:has-text("open"), [data-strip="due"][data-night-plate] [data-plate-row]:has-text("Pick who stays"), [data-strip="due"][data-night-plate] [data-plate-row]:has-text("Set your lineup"), [data-strip="due"]:not([data-night-plate]) button, [data-due-first] button, [data-do]').first();
       if (way === "game" && !saves && (await inline.count())) {
         await tap(inline.first(), "a face");
         const save = page.getByRole("button", { name: /^(Save|Lock|Make)/ }).first();

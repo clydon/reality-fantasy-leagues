@@ -45,7 +45,7 @@ const W = Number(opt("width", 390)), H = Number(opt("height", 844));
           const id = `${who}${tag}-${k}`;
           await b.page.screenshot({ path: path.join(OUT, id + ".png") });
           fs.writeFileSync(path.join(OUT, id + ".txt"), await b.page.evaluate(() => document.body.innerText.slice(0, 1500)));
-          const strip = await b.page.locator("[data-strip], [data-stage] [data-act]").first().innerText().catch(() => "");
+          const strip = await b.page.locator("[data-strip], [data-channel] [data-act]").first().innerText().catch(() => "");
           console.log(id, "·", strip.replace(/\s+/g, " ").slice(0, 90));
         }
       } finally {
