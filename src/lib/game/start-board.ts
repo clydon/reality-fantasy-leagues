@@ -136,7 +136,8 @@ export function pointsOf(worth: StartWorth[], s: Spec, saved: SavedPoints[] = []
       const v = one ? 1 : (own[x.id] ?? show);
       return v || show ? [{ id: x.id, v, n: pts(v), says: x.says, show, ...(x.of ? { of: x.of } : {}), ...(x.last ? { last: true as const } : {}) }] : [];
     });
-  if (!things.some((x) => x.v)) return null;
+  // (One where only some count goes on having its points when none of those is worth anything: they're where another's ticked.)
+  if (!things.some((x) => x.v)) return some && !one ? { things: [], all: 0, set: "own", name: POINTS_NAMES.own } : null;
   const all = things.filter((x) => x.v).length;
   if (one) return { things: inOrder(things), all, name: null };
   const kept = saved.find((x) => `saved:${x.id}` === on);

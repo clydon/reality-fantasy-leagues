@@ -128,7 +128,7 @@ export function usualFor(s: Spec, pg: PageFacts, usual: Record<string, unknown>)
     const off = [...new Set([...mine.keys(), ...theirs.keys()])].filter((k) => mine.get(k) !== theirs.get(k)).length;
     if (!best || off < best.off) best = { spec: full, off };
   }
-  return { ...(best ? usualOf(C, best.spec, pg) : {}), ...usual };
+  return { ...(best ? { ...usualOf(C, best.spec, pg), asks: best.spec.ask ?? [] } : {}), ...usual };
 }
 /** What else it could have (a bot is somebody in it, not something of it: gameBots says). */
 export const extrasFor = (s: Spec, pg: PageFacts): string[] => extrasOf(C, s, pg).filter((id) => id !== "bot");

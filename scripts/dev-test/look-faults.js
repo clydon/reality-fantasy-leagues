@@ -28,6 +28,15 @@ const faults = () => {
     const w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
     if (w > 3 && h > 4) out.push(`on each other "${boxes[i].s}" / "${boxes[j].s}"`);
   }
+  // A picture past the edge of the button it's in.
+  for (const b of (sheet ?? document.body).querySelectorAll("button")) {
+    const r = b.getBoundingClientRect();
+    if (!r.width || !b.checkVisibility({ visibilityProperty: true })) continue;
+    for (const x of b.querySelectorAll("img, svg, i")) {
+      const p = x.getBoundingClientRect();
+      if (p.width > 2 && (p.left < r.left - 1 || p.right > r.right + 1) && !x.closest(".sr-only")) { out.push(`past its edge "${(b.innerText || b.getAttribute("aria-label") || "").trim().replace(/\s+/g, " ").slice(0, 30)}"`); break; }
+    }
+  }
   for (const i of document.images) if (i.complete && !i.naturalWidth) out.push(`no picture ${i.getAttribute("src").slice(0, 80)}`);
   return [...new Set(out)];
 };
