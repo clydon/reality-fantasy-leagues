@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowLeftRight, ChevronRight } from "lucide-react";
+import type { GameView } from "@/lib/game/game-view";
 import type { ShowData } from "../use-show";
 import { useSeasonWaivers } from "../../data";
 import { Btn } from "../../ui/parts";
@@ -81,6 +82,7 @@ export function TurnCard({ show, leagueId }: { show: ShowData; leagueId: string 
                     {p.now!.name}’s in for {p.out.name}
                   </b>
                   {(p.beat || p.how === "app") && <small className="type-small block text-muted-foreground">{p.beat ? beatWords(p.beat) : "The app’s pick"}</small>}
+                  {turn.both[p.now!.id] && <small className="type-small block text-muted-foreground">{andList(turn.both[p.now!.id].map((x) => x.name))} picked {p.now!.name} too</small>}
                 </span>
               </li>
             ))}
@@ -101,6 +103,12 @@ export function TurnCard({ show, leagueId }: { show: ShowData; leagueId: string 
       </Card>
     );
   return null;
+}
+
+/** One of a kind at your own pace: who else has one of yours, by a pick at an episode you've seen: "Mo has them too". Null in every other game, or with nobody. */
+export function hasTooWords(wg: Pick<GameView, "bothGet" | "table">, id: string): string | null {
+  const who = wg.bothGet ? wg.table.filter((r) => !r.you && r.team.includes(id)).map((r) => r.name) : [];
+  return who.length ? `${andList(who)} ${who.length > 1 ? "have" : "has"} them too` : null;
 }
 
 /** Where a game has swaps: one of yours still in, for somebody free, at the foot of their own card. Null with none left, or nobody of yours. */

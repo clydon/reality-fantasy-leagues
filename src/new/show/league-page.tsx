@@ -68,7 +68,7 @@ import { someNamed, teamNamed } from "@/lib/game/people-named";
 import { twistWhy } from "@/lib/game/move-words";
 import { aheadWords } from "@/lib/game/level-split";
 import { AloneSeason, isAlone, YoursOnTheShow } from "./alone-season";
-import { ReplacementsDoor, SwapDoor, TurnCard, useOwnTurn } from "./replace/on-team";
+import { hasTooWords, ReplacementsDoor, SwapDoor, TurnCard, useOwnTurn } from "./replace/on-team";
 import { placesIn } from "./replace/turn";
 import { hasScoring, useScoringPage } from "./scoring-page";
 import { WatchOrSeen } from "./next-watch";
@@ -1092,6 +1092,7 @@ function LineupEntry(p: LeagueProps) {
           <small className="line-clamp-2 block text-detail text-muted-foreground">
             {wg.twists?.captain?.castawayId === c.id && !c.left && <span className="font-semibold text-foreground">Captain · </span>}
             {c.left ? `Went home ${epName(show.words, c.out ?? wg.through, "short")}` : wg.market?.price[c.id] ? marketWords(wg.market.price[c.id], epName(show.words, wg.market.through, "short")) : !scored ? `Plays ${epName(show.words, L.episode, "short")}` : <SplitLine total={c.points ?? 0} weeks={scoringWeeks(cw, c.id)} words={show.words} />}
+            {!c.left && hasTooWords(wg, c.id) ? ` · ${hasTooWords(wg, c.id)}` : ""}
           </small>
         </span>
         {c.left || wg.market ? <span /> : <ScoreSpark weeks={(scoringWeeks(cw, c.id) ?? []).slice(-5)} label={sparkLabel(scoringWeeks(cw, c.id) ?? [], show.words)} />}
@@ -1359,6 +1360,7 @@ function TeamEntry({ show, wg, drill }: LeagueProps) {
             </>
           )}
           {c.won ? `Won it all${outlast ? ` · ${plural(c.points ?? 0, "point")}` : ""}` : c.finish === "end" ? "Finished the season" : c.left ? `Went home ${epName(show.words, c.out ?? wg.through, "short")}${outlast && c.place ? ` · ${ord(c.place)} · ${plural(c.points ?? 0, "point")}` : ""}` : outlast ? `${plural(c.points ?? 0, "point")} · still in` : bw && weeks.length ? `${plural(c.points ?? 0, "point")} · counted ${countedIn(c.id)} of ${heldFor(c.id)}` : `${plural(c.points ?? 0, "point")} this season`}
+          {!c.left && hasTooWords(wg, c.id) ? ` · ${hasTooWords(wg, c.id)}` : ""}
         </small>
       </span>
       {/* (An Outlast's weeks are a point a boot while they're in: a flat line, so no sparkline.) */}

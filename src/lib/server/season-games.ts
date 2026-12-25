@@ -84,7 +84,8 @@ async function seatsIn(userId: string, leagueIds: string[]) {
 function gatherOf(state: LeagueState, mark: number | null, me: string): NonNullable<GameView["pace"]>["gather"] {
   const G = StateLogic.GhostLogic;
   const W = StateLogic.WaiverLogic;
-  if (!G.draftsTogether(state) || !G.draftDone(state) || !W.enabled(state) || mark === null) return null;
+  // (Replacing as you go, nobody waits for anybody: AsYouGoLogic.)
+  if (!G.draftsTogether(state) || !G.draftDone(state) || !W.enabled(state) || mark === null || StateLogic.AsYouGoLogic.kind(state)) return null;
   const start = StateLogic.startEpisode(state) ?? 1;
   const periods = W.periods(state);
   for (let n = start; n <= mark; n++) {

@@ -34,7 +34,7 @@ export function PickBeat({ p, read, seasonId, words, done, tail }: PickSlide & {
       </Big>
       <div className="mt-5">
         {done ? (
-          <TeamLine team={turn.team} places={turn.places} instead={turn.instead?.who} />
+          <TeamLine team={turn.team} places={turn.places} instead={turn.instead?.who} both={turn.both} seat={turn.seat} />
         ) : (
           <PickBody turn={turn} seasonId={seasonId} leagueId={p.leagueId} when={whenOf(turn, words)} slot={slot} onTap={onTap} onInstead={onInstead} />
         )}

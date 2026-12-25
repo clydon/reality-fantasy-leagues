@@ -15,7 +15,8 @@ const W = S.WaiverLogic, G = S.GhostLogic, A = S.AsYouGoLogic;
 
 // ---- A game at your own pace with exclusive teams (waivers.js, ported as is) ----
 function pacedMark(state) {
-  if (!G.draftsTogether(state)) return null;
+  // (A show's that replaces as you go waits for nobody: MidSeasonLogic.bothGet.)
+  if (!G.draftsTogether(state) || A.kind(state)) return null;
   const people = state.players.filter(p => !p.automated && !p.disabled && p.lateJoin);
   if (!people.length) return null;
   return Math.min(...people.map(p => (Number.isInteger(p.lateJoin.seenThrough) ? p.lateJoin.seenThrough : (p.lateJoin.startEpisode || 1) - 1)));
@@ -87,7 +88,7 @@ function pick(state, store, playerId, after, { dropId, addId, ifNotId }, o) {
 /** syncWaivers: every step due at `now`, in order. The events, oldest first. */
 function sync(state, store, now, gameId) { return seeded(state, gameId, () => syncIn(state, store, now, gameId)); }
 function syncIn(state, store, now, gameId) {
-  if (G.draftsTogether(state)) return syncPaced(state, store, now, gameId);
+  if (G.draftsTogether(state) && !A.kind(state)) return syncPaced(state, store, now, gameId);
   const events = [];
   A.takeBackAhead(state);
   W.refit(state);
@@ -163,7 +164,7 @@ function saveClaim(state, store, playerId, input, now, gameId) {
 // exclusive teams, on the copy at everyone's episode, folded back (`none`: such a game with nobody on an episode yet). The waiver
 // clock then syncs after the action, as the lock syncs it after every write.
 function handOn(state) {
-  if (!G.draftsTogether(state)) return { on: state, copy: null, none: false };
+  if (!G.draftsTogether(state) || A.kind(state)) return { on: state, copy: null, none: false };
   const copy = pacedCopy(state);
   return { on: copy || state, copy, none: !copy };
 }

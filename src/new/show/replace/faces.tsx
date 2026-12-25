@@ -32,6 +32,18 @@ const GoesFirst = ({ who, size = 24 }: { who: Who | undefined; size?: number }) 
     </span>
   ) : null;
 
+/** Friends who have somebody too (one of a kind at your own pace, where two of you can), on the photo's corner; `mine`, your own face under the first. */
+export const HasThem = ({ who, mine, size = 24 }: { who: Who[] | undefined; mine?: Who; size?: number }) =>
+  who?.length ? (
+    <span data-has-too={who.map((x) => x.name).join(",")} className="absolute -bottom-1 -right-1 flex rounded-[4px] bg-background p-[2px]">
+      {[...(mine ? [mine] : []), ...who.slice(0, 2)].map((x, i) => (
+        <span key={x.playerId} className={`rounded-[3px] ${i ? "-ml-1.5" : ""} ${x.you ? "outline-2 -outline-offset-1 outline-foreground" : ""}`}>
+          <Avatar id={x.userId ?? x.playerId} name={x.name} size={size} bot={x.bot} />
+        </span>
+      ))}
+    </span>
+  ) : null;
+
 /** Carter, grey, then who's in for them: what a replacement is, with no words. (`swap`: they were still in, so only grey. `first`: not theirs yet, since that
  *  friend goes first.) */
 export function InFor({ out, now, size = 40, swap = false, first }: { out: Someone; now?: Someone | null; size?: number; swap?: boolean; first?: Who }) {
@@ -66,7 +78,7 @@ type Spot = Place & { swap?: boolean; asked?: Someone | null; first?: Who[] };
  * the place was, the two faces it could be, joined, a word under each. The one with the lift is who the faces under the team are for; a tap on "If not"
  * changes that one instead (`onSecond`; left out, they're only faces).
  */
-export function TeamLine({ team, places, instead, second = false, onSecond, whose }: { team: Someone[]; places: Spot[]; instead?: Someone | null; second?: boolean; onSecond?: (on: boolean) => void; whose?: string }) {
+export function TeamLine({ team, places, instead, second = false, onSecond, whose, both, seat }: { team: Someone[]; places: Spot[]; instead?: Someone | null; second?: boolean; onSecond?: (on: boolean) => void; whose?: string; /** Who else has whoever's in (one of a kind at your own pace), and whose team it is. */ both?: Record<string, Who[]>; seat?: Who }) {
   // Everybody picked for a place and waiting, drawn as one: they share who comes in if one of them goes.
   const waits = places.filter((p) => !p.now && p.asked && !p.swap), at = waits[0];
   const spots = places.filter((p) => p === at || !waits.includes(p));
@@ -147,6 +159,7 @@ export function TeamLine({ team, places, instead, second = false, onSecond, whos
               <span key={p.now.id} className="chip-land relative block size-full">
                 <Face src={p.now.photo} name={p.now.name} className="size-full rounded-[3px] text-row" />
                 <i aria-hidden className="absolute inset-x-0 top-0 h-[3px] rounded-t-[3px] bg-foreground" />
+                <HasThem who={both?.[p.now.id]} mine={seat} size={20} />
               </span>,
               p.now.name,
               { state: "in" }

@@ -8077,17 +8077,36 @@ class MidSeasonLogic {
   // C4: ownership per holding. A move's `kind` ('replace': for someone gone home; 'swap': for someone still in) holds whom it
   // brings in as the waivers say (the spec's extras.waivers.own: { replace, swap }), each left out the draft's (get.own); no kind,
   // the draft's. Exclusive: only someone on nobody's team (a free agent); shared: anyone still in who isn't yours already.
-  static ownOf(state, kind){ return kind ? Spec.waiverOwnOf(gameOf(state), kind) : ownershipModeOf(state); }
+  static ownOf(state, kind){
+    if(!kind) return ownershipModeOf(state);
+    return Spec.waiverOwnOf(gameOf(state), kind) === 'shared' || MidSeasonLogic.bothGet(state, kind) ? 'shared' : 'exclusive';
+  }
   static isShared(state, kind){ return MidSeasonLogic.ownOf(state, kind) === 'shared'; }
+  // One-of-a-kind teams at your own pace, on a show (the user, 2026-12-25): the people you drafted are yours alone, and somebody new can end up on two teams.
+  // Everybody gets there in their own time, so nobody's made to wait for anybody, and nobody's told that somebody ahead of them already has whoever it is: that
+  // would say they lasted, and that a friend lost somebody. (Left out, either kind of move.)
+  static bothGet(state, kind){
+    if(!GhostLogic.ownPace(state) || !AsYouGoLogic.kind(state)) return false;
+    return (kind ? [kind] : ['replace', 'swap']).some(k => Spec.waiverOwnOf(gameOf(state), k) === 'exclusive');
+  }
+  /** Whether somebody's on a team by a move (a replacement or a swap), not the draft: the last thing that team did about them brought them in. */
+  static cameIn(state, playerId, castawayId){
+    const last = [...((state.midSeason && state.midSeason.log) || [])].reverse().find(tx => tx.playerId === playerId && (tx.addedCastawayId === castawayId || tx.droppedCastawayId === castawayId));
+    return !!last && last.addedCastawayId === castawayId;
+  }
+  /** Whether another team drafted somebody and has them still: the one thing that's one team's alone where both can get somebody new (bothGet). */
+  static draftedElsewhere(state, playerId, c, aside){ return leagueOwnersOf(state, c, aside).some(id => id !== playerId && !MidSeasonLogic.cameIn(state, id, c.id)); }
   // Who `playerId` can bring in by a move of `kind`; with no kind, by either move (a shared one's people include an exclusive
   // one's), so a list for both says everyone either could take.
   static availableFor(state, playerId, kind){
     const shared = kind ? MidSeasonLogic.isShared(state, kind) : MidSeasonLogic.isShared(state, 'replace') || MidSeasonLogic.isShared(state, 'swap');
-    const aside = shared ? null : ownersAside(state);
+    // (Shared because both can get them, not because the game says anybody's there to take: nobody another team drafted.)
+    const both = shared && MidSeasonLogic.bothGet(state, kind) && !(kind ? [kind] : ['replace', 'swap']).some(k => Spec.waiverOwnOf(gameOf(state), k) === 'shared');
+    const aside = shared && !both ? null : ownersAside(state);
     // G3 part 3b: only those in the game's pool (PoolLogic).
     const inPool = PoolLogic.test(state);
     return state.castaways.filter(c => c.status === 'active' && inPool(c) && (shared
-      ? !ownerListOf(c).includes(playerId)
+      ? !ownerListOf(c).includes(playerId) && !(both && MidSeasonLogic.draftedElsewhere(state, playerId, c, aside))
       : leagueOwnersOf(state, c, aside).length === 0));
   }
   static isAvailableFor(state, castawayId, playerId, kind){
@@ -9531,8 +9550,8 @@ class WaiverLogic {
 //
 // Everything is read at the seat's own episode and logged there ("after" below: the episode it was made after, so it counts from the next), never at the
 // season's latest: at your own pace a season can have finished before anybody's watched the first (BACKLOG 130: its weeks all ran within the hour, and
-// nobody was asked). One-of-a-kind teams at your own pace, a game that replaces in windows or once a phase starts, and every sport keep their weeks
-// (WaiverLogic).
+// nobody was asked). There, one-of-a-kind teams or not, a pick is theirs there and then: somebody new can be on two of them (MidSeasonLogic.bothGet). A game
+// that replaces in windows or once a phase starts, and every sport, keep their weeks (WaiverLogic).
 class AsYouGoLogic {
   static on(state){
     return AsYouGoLogic.kind(state) && (WaiverLogic.replaceRule(state) !== 'never' || !!AsYouGoLogic.swaps(state));
@@ -9540,7 +9559,6 @@ class AsYouGoLogic {
   /** Whether it's a game that would (its settings page), whether or not it's set to replace anybody now. */
   static kind(state){
     if(!WaiverLogic.supported(state) || GhostLogic.kicksOff(state)) return false;
-    if(GhostLogic.ownPace(state) && !(MidSeasonLogic.isShared(state, 'replace') && MidSeasonLogic.isShared(state, 'swap'))) return false;
     return WaiverLogic.replaceRule(state) !== 'windows' && !WaiverLogic.startsAt(state);
   }
   /** Whether a logged move is one of these (a waiver week's carry the week they belong to). */
@@ -9608,8 +9626,9 @@ class AsYouGoLogic {
     }
     if(!count) return none;
     const inPool = PoolLogic.test(state);
-    const shared = MidSeasonLogic.isShared(state, 'replace'), aside = shared ? null : ownersAside(state);
-    if(!state.castaways.some(c => inPool(c) && !at.gone(c, after) && (shared ? !held.has(c.id) : !leagueOwnersOf(state, c, aside).length))) return { ...none, nobodyFree: true };
+    const shared = MidSeasonLogic.isShared(state, 'replace'), both = MidSeasonLogic.bothGet(state, 'replace'), aside = shared && !both ? null : ownersAside(state);
+    const theirs = c => (both ? !held.has(c.id) && !MidSeasonLogic.draftedElsewhere(state, playerId, c, aside) : shared ? !held.has(c.id) : !leagueOwnersOf(state, c, aside).length);
+    if(!state.castaways.some(c => inPool(c) && !at.gone(c, after) && theirs(c))) return { ...none, nobodyFree: true };
     return { count, lossIds: losses.slice(-count), outIds: losses };
   }
   /** The moves a seat has made in the turn after `after`, oldest first: its picks, a friend's for it, the app's, its swaps. */
@@ -9658,7 +9677,8 @@ class AsYouGoLogic {
   }
   /** Whose one-of-a-kind team somebody's on, and whether they've come in this turn ({ playerId, just }), or null. */
   static holderOf(state, castawayId, after){
-    const id = leagueOwnersOf(state, Core.getCastaway(state, castawayId) || { ownerIds: [] })[0];
+    const ids = leagueOwnersOf(state, Core.getCastaway(state, castawayId) || { ownerIds: [] });
+    const id = ids.find(x => !MidSeasonLogic.cameIn(state, x, castawayId)) || ids[0];
     return id ? { playerId: id, just: AsYouGoLogic.made(state, id, after).some(tx => tx.addedCastawayId === castawayId) } : null;
   }
   // `addId` in for `dropId`, there and then: somebody who's out, or (a swap) somebody still in. Whoever already came in this turn, for them or as them, is

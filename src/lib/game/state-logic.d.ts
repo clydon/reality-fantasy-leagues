@@ -1182,6 +1182,10 @@ declare const StateLogic: {
     /** C4: how a move of `kind` holds whom it brings in (the waivers' own for it, else the draft's); no kind, the draft's. */
     ownOf(state: LeagueState, kind?: "replace" | "swap"): "exclusive" | "shared";
     isShared(state: LeagueState, kind?: "replace" | "swap"): boolean;
+    /** One-of-a-kind teams at your own pace, on a show: somebody new can end up on two of them. */
+    bothGet(state: LeagueState, kind?: "replace" | "swap"): boolean;
+    /** Whether somebody's on a team by a move, not the draft. */
+    cameIn(state: LeagueState, playerId: string, castawayId: string): boolean;
     isAvailableFor(state: LeagueState, castawayId: string, playerId: string, kind?: "replace" | "swap"): boolean;
   };
   setFinalePick(state: LeagueState, playerId: string, idx: number, value: string | null): void;

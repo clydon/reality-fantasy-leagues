@@ -13,6 +13,8 @@
 //   zt-rp-one    "Couch Cup"        Survivor 985, airing weekly, three episodes in: an Outlast, three each and nobody on two teams, whoever's behind going first.
 //                                   Patt (Rose's) and Rob (Mo's) out in Episode 3, Rose with fewer points; both have watched it and not picked, and so has Sam;
 //                                   Kim's on Episode 2. Four people free. --two: Devin's out too, so Mo has two places. --swaps: one swap each every three.
+//   zt-rp-both   "Winter Cup"       Survivor 986 again, at everybody's own pace: three each and nobody drafted on two teams. Sam on 5 (Brady out in it) and not
+//                                   picked; Mo, on 4, picked Kilby at 2; Rose, on 9, picked Mike at 6. So Sam sees that Mo has Kilby, and nothing of Rose's.
 //
 // Every row is keyed on the "zt-rp-" slugs, the "zt-replace" season names and the zt_rp usernames, so `down` can't touch real data. Local databases only.
 require("dotenv").config({ path: ".env.local", quiet: true });
@@ -53,6 +55,14 @@ const TEAMS = {
   Kim: ["Patt", "Brady", "Kilby", "Thien An", "Devin"],
   Dev: ["Ori", "Mike", "Cristian", "Maggie", "Eric"],
 };
+// The same at their own pace: Kilby, Mike and Ori are nobody's, and Linnea till she goes.
+const BOTHS = {
+  Sam: ["Brady", "Maggie", "Thien An"],
+  Rose: ["Patt", "Sharonda", "Lewis"],
+  Mo: ["Rob", "Jelly", "Devin"],
+  Kim: ["Carter", "Eric", "Cristian"],
+  Dev: ["Kristin", "Alexis", "Aaliyah"],
+};
 const CAST = ["Brady", "Maggie", "Carter", "Sharonda", "Devin", "Patt", "Lewis", "Eric", "Kristin", "Mike", "Jelly", "Kilby", "Thien An", "Ori", "Cristian", "Alexis", "Aaliyah", "Linnea", "Ana", "Rob", "Jenna"];
 const TRIBES = [["Blue", "#5089c9"], ["Orange", "#f2804b"], ["Teal", "#35b5a5"]];
 // Who's out, by episode. The live one's, and a season that went on to its end.
@@ -77,14 +87,14 @@ function local(instant) {
   return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
 }
 
-function buildState(season, { own = false, swaps = false, two = false }) {
-  // One of a kind: an Outlast, in turn, whoever's behind first.
-  const one = season === ONE, teams = one ? ONES : TEAMS, each = one ? 3 : 5;
+function buildState(season, { own = false, swaps = false, two = false, both = false }) {
+  // One of a kind: an Outlast, in turn, whoever's behind first; at their own pace, three who all play.
+  const one = season === ONE, teams = one ? ONES : both ? BOTHS : TEAMS, each = one || both ? 3 : 5;
   const tribes = TRIBES.map(([name, color]) => ({ id: "t-" + name.toLowerCase(), name, color }));
   const state = S.migrateLeagueState({
     settings: {
-      ...(one ? { leagueTypeId: "classic-draft", teamSize: 3, replenishOrderBy: "leastPoints" } : { leagueTypeId: "active-roster", activeSlots: 3, benchSlots: 2, benchFill: 1 }),
-      showId: "survivor", showFormat: "survivor", wikiSeason: season.season, ownershipMode: one ? "exclusive" : "shared", startEpisode: 1,
+      ...(one ? { leagueTypeId: "classic-draft", teamSize: 3, replenishOrderBy: "leastPoints" } : { leagueTypeId: "active-roster", activeSlots: 3, benchSlots: both ? 0 : 2, benchFill: 1 }),
+      showId: "survivor", showFormat: "survivor", wikiSeason: season.season, ownershipMode: one || both ? "exclusive" : "shared", startEpisode: 1,
       setupComplete: true, replaceRule: "always", waiverWindows: { schedule: "every", every: 3, swaps: swaps ? 1 : 0 }, autoFill: true, waiverFeel: "balanced",
     },
     players: SEATS.map(([name, username]) => ({ id: pid(name), name, color: "#888", active: true, disabled: false, ...(username ? {} : { automated: true, botLevel: "solid" }) })),
@@ -99,7 +109,8 @@ function buildState(season, { own = false, swaps = false, two = false }) {
   S.WaiverLogic.mirrorLegacy(state);
   state.draftPicksMade = SEATS.length * each;
   // Drafted in secret, as a game with shared teams is: everybody's in, and it's been revealed. (One of a kind, by turns, and it's done.)
-  if (!one) {
+  if (both) for (const who of Object.keys(BOTHS)) state.episodes[0].lineups[pid(who)] = BOTHS[who].map(slugId);
+  else if (!one) {
     state.blindDraft = { ...state.blindDraft, lockedPlayerIds: SEATS.map(([name]) => pid(name)), revealedAt: new Date(Date.now() - 60 * 24 * 3600e3).toISOString() };
     for (const who of Object.keys(TEAMS)) state.episodes[0].lineups[pid(who)] = TEAMS[who].slice(0, 3).map(slugId);
   }
@@ -112,7 +123,17 @@ function buildState(season, { own = false, swaps = false, two = false }) {
   if (own) {
     for (const [name, method] of [["Mike", "Runner-up"], ["Kristin", "Sole Survivor"]]) S.addElimination(state, `ep${EPISODES}`, slugId(name), method);
     S.GhostLogic.paceAll(state, 1);
-    for (const [name, , , mark] of SEATS) state.players.find((p) => p.id === pid(name)).lateJoin = { startEpisode: 1, catchingUp: true, seenThrough: mark ?? 4 };
+    const marks = Object.fromEntries(SEATS.map(([name, , , mark]) => [name, mark ?? 4])), seat = (name) => state.players.find((p) => p.id === pid(name));
+    for (const name of Object.keys(marks)) seat(name).lateJoin = { startEpisode: 1, catchingUp: true, seenThrough: both ? 0 : marks[name] };
+    // Each as they'd have got there: who they picked, and the app for whatever they left.
+    if (both)
+      for (const [name, mark] of Object.entries(marks))
+        for (let n = 1; n <= mark; n++) {
+          seat(name).lateJoin.seenThrough = n;
+          const mine = { Mo: [2, "Rob", "Kilby"], Rose: [6, "Patt", "Mike"] }[name];
+          if (mine && mine[0] === n) S.AsYouGoLogic.take(state, pid(name), n, slugId(mine[1]), slugId(mine[2]));
+          if (n < mark) S.AsYouGoLogic.moveOn(state, pid(name), n, n + 1);
+        }
   } else S.ensureNextEpisode(state);
   return state;
 }
@@ -164,9 +185,9 @@ async function up(pool, args = []) {
   for (const [seat, userId] of Object.entries(users)) await pool.query(`INSERT INTO couch_members (couch_id, user_id, role) VALUES ($1, $2, $3)`, [couch, userId, seat === "Sam" ? "owner" : "member"]);
 
   const made = {};
-  for (const [slug, name, season, seasonId, code] of [["zt-rp-live", "Fantasy league", LIVE, live, "RPLIVE"], ["zt-rp-own", "Winter rewatch", OWN, own, "RPOWNZ"], ["zt-rp-one", "Couch Cup", ONE, one, "RPONEZ"]]) {
+  for (const [slug, name, season, seasonId, code] of [["zt-rp-live", "Fantasy league", LIVE, live, "RPLIVE"], ["zt-rp-own", "Winter rewatch", OWN, own, "RPOWNZ"], ["zt-rp-one", "Couch Cup", ONE, one, "RPONEZ"], ["zt-rp-both", "Winter Cup", OWN, own, "RPBOTH"]]) {
     const isOwn = season === OWN;
-    const state = buildState(season, { own: isOwn, swaps: args.includes("--swaps"), two: args.includes("--two") });
+    const state = buildState(season, { own: isOwn, swaps: args.includes("--swaps"), two: args.includes("--two"), both: slug === "zt-rp-both" });
     // The computer player as it would be: picked as it got there.
     await stampAirTimes(pool, state);
     if (isOwn) Bots.catchUpTo(state, 5);
@@ -182,7 +203,7 @@ async function up(pool, args = []) {
       await pool.query(`INSERT INTO show_follows (user_id, season_id, seen_through, following) VALUES ($1, $2, $3, true) ON CONFLICT (user_id, season_id) DO UPDATE SET seen_through = EXCLUDED.seen_through`, [users[seat], seasonId, mark]);
     }
   }
-  return { couch, users, live: made["zt-rp-live"], own: made["zt-rp-own"], one: made["zt-rp-one"] };
+  return { couch, users, live: made["zt-rp-live"], own: made["zt-rp-own"], one: made["zt-rp-one"], both: made["zt-rp-both"] };
 }
 
 if (require.main === module) {

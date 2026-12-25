@@ -56,9 +56,9 @@ const WON = (() => {
   return W.castawayPoints(s, "c0");
 })();
 
-/** The same season with all its results in, everybody at their own pace from Episode 1, each seat at `marks`. */
-function paced({ out, points, marks, settings, bot = null }) {
-  const s = league({ through: 10, out, points, settings, bot, airing: false });
+/** The same season with all its results in, everybody at their own pace from Episode 1, each seat at `marks`. `one`: teams one of a kind (single). */
+function paced({ out, points, marks, settings, bot = null, one = false }) {
+  const s = (one ? single : league)({ through: 10, out, points, settings, bot, airing: false });
   G.paceAll(s, 1);
   for (const [who, n] of Object.entries(marks)) s.players.find((p) => p.id === who).lateJoin = { startEpisode: 1, catchingUp: n < 10, seenThrough: n };
   return s;

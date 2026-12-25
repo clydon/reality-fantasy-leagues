@@ -2,13 +2,14 @@
 
 import { ChevronRight } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import type { PickTurn } from "@/lib/game/pick-view";
+import type { PickTurn, Who } from "@/lib/game/pick-view";
 import { Peek } from "../../face/peek";
 import { FitName } from "../../ui/fit-line";
 import { Btn } from "../../ui/parts";
 import { Face } from "../parts";
-import { TeamLine } from "./faces";
-import { freeFor, ifNotOf, insteadOf, placesIn, placesLeft, placesWaiting, spendFor, type When } from "./turn";
+import { Avatar } from "../../ui/bars";
+import { HasThem, TeamLine } from "./faces";
+import { freeFor, ifNotOf, insteadOf, placesIn, placesLeft, placesWaiting, sharedNow, spendFor, type When } from "./turn";
 import { andList, num, type Place, type Someone } from "./types";
 
 // Somebody of yours is out: pick someone new (docs/design-round/replacements-spec.md; the user, 2026-12-24: "easily understood by Grandma"). One screen, the
@@ -57,7 +58,7 @@ const Over = ({ children, spend }: { children: ReactNode; spend?: number | null 
 );
 
 /** Faces to tap: a tap is the pick; the i on one, their card. `does`: what a tap on one does, for their card's button. */
-function FreeFaces({ free, chosen, seasonId, leagueId, onTap, does = (f, on) => (on ? "Take back" : `Pick ${f.name}`) }: { free: Someone[]; chosen: string[]; seasonId: string; leagueId: string; onTap: (id: string) => void; does?: (f: Someone, on: boolean) => string }) {
+function FreeFaces({ free, both, chosen, seasonId, leagueId, onTap, does = (f, on) => (on ? "Take back" : `Pick ${f.name}`) }: { free: Someone[]; /** Friends who have them too, as far as you've watched. */ both?: Record<string, Who[]>; chosen: string[]; seasonId: string; leagueId: string; onTap: (id: string) => void; does?: (f: Someone, on: boolean) => string }) {
   return (
     <ul data-free={free.length} className="grid grid-cols-[repeat(auto-fill,minmax(78px,1fr))] gap-x-1.5 gap-y-2.5">
       {free.map((f) => {
@@ -72,7 +73,10 @@ function FreeFaces({ free, chosen, seasonId, leagueId, onTap, does = (f, on) => 
               onClick={() => onTap(f.id)}
               className={`nd-press flex w-full flex-col items-center rounded-[4px] p-1.5 text-center focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${on ? "chosen" : ""}`}
             >
-              <Face src={f.photo} name={f.name} className="aspect-square w-full rounded-[3px] text-num" />
+              <span className="relative block w-full">
+                <Face src={f.photo} name={f.name} className="aspect-square w-full rounded-[3px] text-num" />
+                <HasThem who={both?.[f.id]} />
+              </span>
               <span className="mt-1.5 w-full text-body-small font-semibold leading-tight">
                 <FitName px={14}>{f.name}</FitName>
               </span>
@@ -105,6 +109,29 @@ export interface PickProps {
   onInstead?: (id: string | null) => void;
 }
 
+/** One of a kind at your own pace: you've both picked the same one, and it's good news for both. */
+function BothGet({ turn, whose }: { turn: PickTurn; whose?: string }) {
+  const s = sharedNow(turn);
+  if (!s) return null;
+  return (
+    <p data-both={s.now.name} className="flex items-center gap-3 rounded-[4px] bg-secondary p-3">
+      <span className="flex flex-none gap-1" aria-hidden>
+        {[turn.seat, ...s.who.slice(0, 2)].map((x) => (
+          <span key={x.playerId} className={`rounded-[3px] ${x.you ? "outline-2 -outline-offset-1 outline-foreground" : ""}`}>
+            <Avatar id={x.userId ?? x.playerId} name={x.name} size={28} bot={x.bot} />
+          </span>
+        ))}
+      </span>
+      <span className="min-w-0 text-pretty text-body-small leading-snug text-muted-foreground">
+        <b className="font-semibold text-foreground">
+          {andList(s.who.map((x) => x.name))} picked {s.now.name} too.
+        </b>{" "}
+        {whose ? "They" : "You"} each get all {s.now.name}’s points.
+      </span>
+    </p>
+  );
+}
+
 /** Your team with the gap in it, and everybody who could fill it. */
 export function PickBody({ turn, left = placesLeft(turn).length, seasonId, leagueId, whose, slot, onTap, onInstead }: PickProps) {
   // The faces are for the second one, who they'd have instead: till they tap the first again, or pick somebody else.
@@ -116,7 +143,8 @@ export function PickBody({ turn, left = placesLeft(turn).length, seasonId, leagu
   return (
     <div data-pick-someone={left ? "open" : waits.length ? "waits" : "in"} className="flex flex-col gap-4">
       <Over>{whose ? `${whose}’s team` : "Your team"}</Over>
-      <TeamLine team={turn.team} places={turn.places} instead={turn.instead?.who} second={backup} onSecond={onInstead ? setSecond : undefined} whose={whose} />
+      <TeamLine team={turn.team} places={turn.places} instead={turn.instead?.who} second={backup} onSecond={onInstead ? setSecond : undefined} whose={whose} both={turn.both} seat={turn.seat} />
+      <BothGet turn={turn} whose={whose} />
       {backup ? (
         <>
           <Over>If not {andList(waits.map((p) => p.asked!.name))}</Over>
@@ -132,7 +160,7 @@ export function PickBody({ turn, left = placesLeft(turn).length, seasonId, leagu
       ) : free.length ? (
         <>
           <Over spend={spendFor(turn, slot)}>{left ? (left > 1 ? `Pick ${left}` : "Pick one") : "Or somebody else"}</Over>
-          <FreeFaces free={free} chosen={chosen} seasonId={seasonId} leagueId={leagueId} onTap={onTap} />
+          <FreeFaces free={free} both={turn.both} chosen={chosen} seasonId={seasonId} leagueId={leagueId} onTap={onTap} />
         </>
       ) : turn.free.length ? (
         <p data-nobody-left="afford" className="type-body text-muted-foreground">Nobody you can afford{spendFor(turn, slot) != null ? ` with $${num(spendFor(turn, slot)!)}` : ""}</p>

@@ -54,6 +54,8 @@ export interface Beat {
 /** A seat's turn: what it can still choose, and by when; or, once that's closed, who came in. */
 export interface PickTurn {
   playerId: string;
+  /** Whose it is, for their face beside a friend's. */
+  seat: Who;
   /** Its places can still be filled or changed. */
   open: boolean;
   /** The moves are made after this episode, and whoever comes in plays from `from`. */
@@ -87,6 +89,8 @@ export interface PickTurn {
   knows: string | null;
   /** Swaps they asked for that didn't happen: who stays, and why. */
   stayed: { out: PickFace; beat: Beat | null }[];
+  /** One of a kind at your own pace, where two of them can have the same new person: who else has each of these, as far as this seat has watched. */
+  both: Record<string, Who[]>;
 }
 
 export type Who = { playerId: string; userId: string | null; name: string; you: boolean; bot: boolean };
@@ -257,6 +261,7 @@ export function pickTurn(full: LeagueState, playerId: string, mark: number | nul
   const till = inTurn ? A.waitsTill(full, after) : Infinity;
   return {
     playerId,
+    seat: { ...who(playerId), you: true },
     open: !!w,
     after,
     from: after + 1,
@@ -276,6 +281,13 @@ export function pickTurn(full: LeagueState, playerId: string, mark: number | nul
     lasts: lasts(view),
     swaps: s ? { left: Math.max(0, swapsLeft - swapping.length), of: s.of, every: s.every, first: swapFirst } : null,
     instead,
+    both: !StateLogic.MidSeasonLogic.bothGet(view)
+      ? {}
+      : Object.fromEntries(
+          [...free, ...came]
+            .map((id) => [id, (StateLogic.getCastaway(view, id)?.ownerIds ?? []).filter((x) => x !== playerId && view.players.some((p) => p.id === x)).map(who)] as const)
+            .filter(([, xs]) => xs.length)
+        ),
     knows: Number.isFinite(till) && till > now ? new Date(till).toISOString() : null,
     stayed: stayed.map((x) => ({ out: face(x.castawayId)!, beat: beatOf(x.wanted ? { castawayId: x.wanted, byPlayerId: x.byPlayerId } : undefined) })).filter((x) => x.out),
   };

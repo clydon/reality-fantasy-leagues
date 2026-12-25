@@ -123,7 +123,7 @@ function check(spec, pg) {
   const type = !problems.length && !waits.length ? S.typeOf(spec) : null;
   let words = null;
   try {
-    words = describeSpec(spec, { ...ctx, show: ctx.show || (pg && pg.show) || 'this show' });
+    words = describeSpec(spec, { ...ctx, show: ctx.show || (pg && pg.show) || 'this show', ownPace: !!(pg && pg.ownPace) });
   } catch {
     words = null;
   }
@@ -584,12 +584,12 @@ const toggle = (id, label, def, rw, more) => ({ id, label, kind: 'switch', def, 
 const text = (id, label, max, def, rw, more) => ({ id, label, kind: 'text', max, def, more: !!more, ...rw });
 
 // A show's game replaces as you go (state-logic.js AsYouGoLogic): nobody claims or waits for a week. Where teams are one of a kind, two of them can want the
-// same person, so somebody goes first (inTurn); where anybody can have anybody, nobody does.
+// same person, so somebody goes first (inTurn); where anybody can have anybody, or at your own pace, nobody does.
 const REPLACE_WHEN = [['always', 'Whenever one goes home'], ['whenShort', 'When your team is short'], ['windows', 'In set windows']];
 const waiversOf = (s) => (isObj(s) && isObj(s.extras) && isObj(s.extras.waivers) ? s.extras.waivers : null);
 const asYouGo = (s, pg) => !(pg && pg.sport) && S.asYouGo(s);
 const weekly = (s, pg) => !asYouGo(s, pg);
-const inTurn = (s, pg) => asYouGo(s, pg) && S.picksInTurn(s);
+const inTurn = (s, pg) => asYouGo(s, pg) && !(pg && pg.ownPace) && S.picksInTurn(s);
 /** Whoever's behind goes first where that's a question, unless they say otherwise (the user, 2026-12-25). */
 const BEHIND = { order: 'leastPoints' };
 /** Its swaps: how many each, none where only whoever runs it opened windows (there are none now). */

@@ -37,12 +37,12 @@ function tap(s, asks, who, after, dropId, adds, now = T0) {
 }
 const line = (s, after) => A.line(s, after).map((x) => [x.playerId, x.dropId, x.asked]);
 
-test("which games: one of a kind and live too now; at your own pace, and whatever waits, keep their weeks", () => {
+test("which games: one of a kind too now, in turn when it's live and with nobody to wait for at your own pace; whatever waits keeps its weeks", () => {
   assert.equal(A.on(single({})), true);
   assert.equal(A.inTurn(single({})), true);
   const own = single({ through: 3 });
   G.paceAll(own, 1);
-  assert.equal(A.on(own), false);
+  assert.deepEqual([A.on(own), A.inTurn(own), S.MidSeasonLogic.bothGet(own)], [true, false, true]);
   assert.equal(A.on(single({ settings: { waiverStartPhase: "merged" } })), false);
   assert.equal(A.on(single({ settings: { replaceRule: "windows", waiverWindows: { schedule: "every", every: 3, swaps: 1 } } })), false);
   // An Outlast's teams are one of a kind too.

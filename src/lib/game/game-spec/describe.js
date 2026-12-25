@@ -41,6 +41,8 @@ function wordsOf(ctx) {
   const part = isObj(c.part) && c.part.singular ? c.part : { singular: 'episode', plural: 'episodes' };
   return {
     show: c.show || null,
+    // Everybody at their own pace (a rule or two is said otherwise: nobody waits for anybody).
+    ownPace: c.ownPace === true,
     castaway,
     castaways: c.castaways || (c.castaway ? `${castaway}s` : 'people'),
     part: part.singular,
@@ -1677,8 +1679,8 @@ function rulesOf(s, w) {
       if (asYouGo(s)) {
         if (pickups) rules.push(waivers.replace === 'whenShort' ? `When your team can’t play ${say(s.count.start || s.count.best)}, pick someone new for whoever’s out. Forget, and the best one free comes in.` : 'When somebody’s out, pick someone new. Forget, and the best one free comes in.');
         if (swap) rules.push(`You can swap ${say(swap.of)} of yours ${swap.every === 1 ? `every ${w.part}` : `every ${swap.every} ${w.parts}`}.`);
-        // (Said only where it can happen: teams one of a kind.)
-        if (picksInTurn(s) && pickups) rules.push(`If two of you want the same person, ${own(FIRST_WORDS, waivers.order) || FIRST_WORDS.rolling}.`);
+        // (Said only where it can happen: teams one of a kind. At your own pace nobody waits, so nobody goes first: state-logic.js MidSeasonLogic.bothGet.)
+        if (picksInTurn(s) && pickups) rules.push(w.ownPace ? 'Two of you can end up with the same new person: you both get them.' : `If two of you want the same person, ${own(FIRST_WORDS, waivers.order) || FIRST_WORDS.rolling}.`);
       } else if (pickups) rules.push(`Lose someone? Pick who comes in on waivers.${swaps ? ' Waiver windows let you add/drop someone too.' : ''}`);
       else if (swaps) rules.push(`Waiver windows let you drop one of your ${w.castaways} for someone new.`);
     }

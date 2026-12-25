@@ -29,23 +29,26 @@ const A = StateLogic.AsYouGoLogic;
 // season's last episode, and the clock cancelled it in the same write). A week held by an Undo stays held: it runs by hand, or
 // once everyone has moved past it.
 
-/** The episode every person in the game has reached, or null for any other game. */
-function pacedMark(state) {
-  if (!G.draftsTogether(state)) return null;
+// (A show's game that replaces as you go waits for nobody: two of them can have the same new person, each at their own episode. What's left here is a
+// sport's, and a show's that waits for the merge or a set window. StateLogic.MidSeasonLogic.bothGet; the user, 2026-12-25.)
+
+/** The episode every person in the game has reached, or null for any other game. `last`: its last week's, as it goes over to replacing as you go. */
+function pacedMark(state, last = false) {
+  if (!G.draftsTogether(state) || (A.kind(state) && !last)) return null;
   const people = state.players.filter((p) => !p.automated && !p.disabled && p.lateJoin);
   if (!people.length) return null;
   return Math.min(...people.map((p) => (Number.isInteger(p.lateJoin.seenThrough) ? p.lateJoin.seenThrough : (p.lateJoin.startEpisode || 1) - 1)));
 }
 /** The league as it stood at that episode, for its waivers; null for any other game. */
-function pacedCopy(state) {
-  const n = pacedMark(state);
+function pacedCopy(state, last = false) {
+  const n = pacedMark(state, last);
   return n === null ? null : W.pacedView(state, n);
 }
 const OWNED_KEYS = ["ownerIds", "acquiredVia", "replenishClaimed", "formerOwnerId", "departedVia"];
 /** What whoever runs the game acts on: the copy at everyone's episode in a game at its own pace with exclusive teams (`none`: such
  *  a game with nobody on an episode yet, so there's nothing to act on), else the league itself. */
 function handOn(state) {
-  if (!G.draftsTogether(state)) return { on: state, copy: null, none: false };
+  if (!G.draftsTogether(state) || A.kind(state)) return { on: state, copy: null, none: false };
   const copy = pacedCopy(state);
   return { on: copy || state, copy, none: !copy };
 }
@@ -252,8 +255,9 @@ async function processPeriod(client, leagueId, state, now, by) {
  */
 async function syncWaivers(client, leagueId, state, now) {
   const at = now === undefined ? Date.now() : now;
-  if (G.draftsTogether(state)) return syncPaced(client, leagueId, state, at);
+  if (G.draftsTogether(state) && !A.kind(state)) return syncPaced(client, leagueId, state, at);
   const events = [];
+  if (G.draftsTogether(state) && W.current(state)) await lastPacedWeek(client, leagueId, state, at);
   // A game that replaces as you go (AsYouGoLogic) and ran its weeks ahead of everybody till now: what nobody's reached is theirs to choose again.
   A.takeBackAhead(state);
   // A league still on the suggestion for the team count given at creation is fitted to the teams it has
@@ -298,6 +302,20 @@ async function syncWaivers(client, leagueId, state, now) {
   }
   W.refresh(state);
   return events;
+}
+
+/** A one-of-a-kind game at your own pace that had a week open as it went over to replacing as you go: its claims are taken on the league as everybody had
+ *  reached it, as its weeks ran, and that's the last of them. Whoever hadn't claimed picks for themselves. */
+async function lastPacedWeek(client, leagueId, state, at) {
+  const copy = pacedCopy(state, true);
+  const on = copy || state;
+  const period = W.current(on);
+  if (period && copy && period.phase === "open") await processPeriod(client, leagueId, on, at, "schedule");
+  if (period) period.phase = "closed";
+  await dropClaims(client, leagueId, (period || W.current(state)).id);
+  if (copy) foldBack(state, copy);
+  // (Nobody's on an episode yet: nothing to run it on.)
+  else state.midSeason.waivers.periods = W.periods(state).filter((p) => p.phase === "closed");
 }
 
 /** syncWaivers for a game at your own pace with exclusive teams: the same steps, on the copy at everyone's episode. */

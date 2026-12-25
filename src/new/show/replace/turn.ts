@@ -1,4 +1,4 @@
-import type { Beat, PickFace, PickPlace, PickTurn } from "@/lib/game/pick-view";
+import type { Beat, PickFace, PickPlace, PickTurn, Who } from "@/lib/game/pick-view";
 import { epName, type ShowWords } from "@/lib/game/show-words";
 import { lockTime } from "../../clock";
 
@@ -154,5 +154,10 @@ export function whenOf(t: Pick<PickTurn, "from" | "until" | "watch"> & Partial<P
   return { by: `by ${at}`, until: at, from, knows };
 }
 
+/** One of a kind at your own pace: whoever's in now that a friend picked too, and which friends, as far as you've watched; null with nobody. */
+export function sharedNow(t: PickTurn): { now: PickFace; who: Who[] } | null {
+  const p = placesIn(t).find((x) => (t.both?.[x.now!.id] ?? []).length);
+  return p ? { now: p.now!, who: t.both[p.now!.id] } : null;
+}
 /** "Rose picked Kilby first": why whoever's in isn't who they'd picked. */
 export const beatWords = (b: Beat): string => (b.by ? `${b.by} picked ${b.who} first` : `${b.who} had gone`);
