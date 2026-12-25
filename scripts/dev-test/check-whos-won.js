@@ -14,7 +14,6 @@ const { Pool } = require("pg");
 const { app } = require("./in-process");
 const { prover } = require("./whos-won-proof");
 const world = require("./look-couch-world");
-const S = require("../../src/lib/game/state-logic.js");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-whos-won runs against a local database only");

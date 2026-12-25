@@ -5,23 +5,23 @@
   },
   "games": {
     "n": 3,
-    "shape": "7dfc6e2cf29e"
+    "shape": "b12e5b88cf0a"
   },
   "game": {
     "n": 3,
-    "shape": "7eff17e8a98d"
+    "shape": "84c955e416ac"
   },
   "games-others": {
     "n": 3,
-    "shape": "6075319dc492"
+    "shape": "f030e32c6a34"
   },
   "episodes": {
     "n": 1,
     "shape": "fabc8b5e2807"
   },
   "archive": {
-    "n": 1,
-    "shape": "14e64a5acc5e"
+    "n": 2,
+    "shape": "4acb1851c29b"
   },
   "answers": {
     "n": 2,
@@ -148,8 +148,8 @@
     "shape": "6ad71619a96d"
   },
   "couch-hub": {
-    "n": 3,
-    "shape": "8a656bae8167"
+    "n": 4,
+    "shape": "d0aa23bae456"
   },
   "on-now": {
     "n": 1,

@@ -26,7 +26,7 @@ test("each has a way in on the Home everybody has", () => {
 
 test("and by its own name on the couch's sheet", () => {
   const sheet = read("couch/couch-sheets.tsx");
-  const rows = [...sheet.matchAll(/<ValueRow [^\n]*title="([^"]+)"[^\n]*openPage\("(\w+)"\)/g)].map((m) => [m[2], m[1]]);
+  const rows = [...sheet.matchAll(/<(?:Value|Won)Row [^\n]*title="([^"]+)"[^\n]*openPage\("(\w+)"\)/g)].map((m) => [m[2], m[1]]);
   assert.ok(rows.length >= 3, "the rows");
   for (const [k, title] of rows) assert.equal(title, pages[k], k);
 });

@@ -7,7 +7,7 @@ const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, ".
 const { winsIn, winnersOf, sharedIn, tiedIn, betweenIn, seasonIn, leadingIn } = jiti("../src/lib/game/whos-won.ts");
 const W = jiti("../src/lib/game/whos-won-words.ts");
 const { seasonYear } = jiti("../src/lib/sports/season-year.ts");
-const { wonFrom, headerOf } = require("./helpers/won.js");
+const { wonFrom } = require("./helpers/won.js");
 
 const people = ["ann", "bo", "cy", "di"].map((n) => ({ userId: n, name: n[0].toUpperCase() + n.slice(1) }));
 /** A game's table from names best first ("bo=ann" ties them; "*Ada" is a computer player, "-Dana" has left). */

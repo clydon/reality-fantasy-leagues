@@ -175,8 +175,7 @@ export function world(key: string | undefined) {
   );
   const standings = w.games.map((x): GameStanding => {
     const s = seasonOf(x.season);
-    const { rows: _, ...over } = x.over ?? {};
-    return { leagueId: x.id, name: x.name, gameName: x.name, gameType: x.name, seasonId: s.id, showId: s.name.replace(/ \d+$/, ""), showName: s.name, label: s.name.replace(/^The /, ""), artUrl: s.art, year: s.year, through: 13, from: 1, ended: true, ownPace: false, rows: tableOf(x), before: null, ...(s.league ? { part: ["week", "weeks"] as [string, string] } : {}), ...over };
+    return { leagueId: x.id, name: x.name, gameName: x.name, gameType: x.name, seasonId: s.id, showId: s.name.replace(/ \d+$/, ""), showName: s.name, label: s.name.replace(/^The /, ""), artUrl: s.art, year: s.year, through: 13, from: 1, ended: true, ownPace: false, before: null, ...(s.league ? { part: ["week", "weeks"] as [string, string] } : {}), ...x.over, rows: tableOf(x) };
   });
   const twice = wonAgain(standings.filter((x) => x.ended));
   const people = w.pals.map((id) => ({ userId: id, name: PALS.find((p) => p.id === id)!.name }));
