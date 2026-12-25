@@ -21,6 +21,7 @@ import { seasonTail } from "@/lib/game/season-name.js";
 //
 //   GET  /api/seasons/[id]/plans?couch=   what can be planned: the episodes, who's on the couch, the plans already made
 //   POST /api/seasons/[id]/plans?couch=   plan one: { episode, how, startsAt?, invite, now? } (now: Tonight's Start now, below)
+//        ...or { episode, in: true | false }: I'm in on the live airing, a quiet mark (markIn): nobody's asked and nobody's told
 //   POST /api/plans/[id]                  { answer: "in" | "out" } or { cancel: true | false }
 //
 // Spoiler-safe (guard.ts): a plan carries when, which episode and who's in, never a title or a result. Seen by the couch it's
@@ -396,6 +397,62 @@ export async function answerPlan(user: SessionUser, planId: string, answer: unkn
   return answered(user, planId, now);
 }
 
+/**
+ * I'm in, on the night's own card (a show's Games tab: docs/design-round/show-games-tab-spec.md, 8): a quiet mark on the live airing, seen by the couch and
+ * told to nobody. The first of you to say so plans the night; the rest are in that one, whoever got there first. Taken back it's as if you'd never said:
+ * a night you'd begun is the next one's in it, and with nobody left it's off. One you asked people to is yours to call off, on its own sheet.
+ */
+export async function markIn(user: SessionUser, seasonId: string, couchIdIn: string | null, body: { episode?: unknown; in?: unknown }, now = new Date()): Promise<{ plan: WatchPlan | null; plans: WatchPlan[] }> {
+  if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
+  const couchId = await onCouch(user, couchIdIn);
+  const episode = body.episode;
+  if (!Number.isInteger(episode) || (episode as number) < 1) throw new HttpError(400, "Which episode?");
+  if (typeof body.in !== "boolean") throw new HttpError(400, "in must be true or false");
+  if (body.in) {
+    const schedule = (await seasonSchedules([seasonId], now)).get(seasonId);
+    const at = outAt(schedule, episode as number);
+    if (at == null) throw new HttpError(409, `Episode ${episode} has no time yet`);
+    if (schedule?.release === "binge") throw new HttpError(409, "A streaming season has no live airing: start it together");
+    if (at <= now.getTime()) throw new HttpError(409, `Episode ${episode} has aired`);
+    // Two of you at the same moment are in the one night.
+    await pool.query(
+      `INSERT INTO watch_plans (couch_id, season_id, episode, how, starts_at, created_by) VALUES ($1, $2, $3, 'live', $4, $5)
+       ON CONFLICT (couch_id, season_id, episode) WHERE cancelled_at IS NULL DO NOTHING`,
+      [couchId, seasonId, episode, new Date(at), user.id]
+    );
+    await pool.query(
+      `INSERT INTO watch_plan_people (plan_id, user_id, answer, invited, answered_at)
+       SELECT id, $4, 'in', false, now() FROM watch_plans WHERE couch_id = $1 AND season_id = $2 AND episode = $3 AND cancelled_at IS NULL
+       ON CONFLICT (plan_id, user_id) DO UPDATE SET answer = 'in', answered_at = now()`,
+      [couchId, seasonId, episode, user.id]
+    );
+  } else {
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const { rows } = await client.query("SELECT id, created_by FROM watch_plans WHERE couch_id = $1 AND season_id = $2 AND episode = $3 AND cancelled_at IS NULL FOR UPDATE", [couchId, seasonId, episode]);
+      const p = rows[0] as { id: string; created_by: string | null } | undefined;
+      if (p) {
+        const { rows: people } = await client.query("SELECT user_id, answer, invited FROM watch_plan_people WHERE plan_id = $1 AND user_id <> $2 ORDER BY answered_at NULLS LAST, user_id", [p.id, user.id]);
+        if (p.created_by === user.id && people.some((x) => x.invited)) throw new HttpError(409, "You asked people to it: call it off instead");
+        // (Somebody who was asked is asked again; anybody else was never in it.)
+        const { rowCount } = await client.query("UPDATE watch_plan_people SET answer = 'invited', answered_at = NULL WHERE plan_id = $1 AND user_id = $2 AND invited", [p.id, user.id]);
+        if (!rowCount) await client.query("DELETE FROM watch_plan_people WHERE plan_id = $1 AND user_id = $2", [p.id, user.id]);
+        const next = people.find((x) => x.answer === "in");
+        if (p.created_by === user.id) await client.query(next ? "UPDATE watch_plans SET created_by = $2 WHERE id = $1" : "UPDATE watch_plans SET cancelled_at = now() WHERE id = $1", next ? [p.id, next.user_id] : [p.id]);
+      }
+      await client.query("COMMIT");
+    } catch (e) {
+      await client.query("ROLLBACK");
+      throw e;
+    } finally {
+      client.release();
+    }
+  }
+  const plans = await yourPlans(user.id, now);
+  return { plan: plans.find((p) => p.couchId === couchId && p.seasonId === seasonId && p.episode === episode) ?? null, plans };
+}
+
 /** Opening a night's watch along together (step 13 part 3) says you're in, if you hadn't (whoever planned it is already). */
 export async function inPlan(planId: string, userId: string): Promise<void> {
   await pool.query(
@@ -436,7 +493,8 @@ export async function plansLately(couchId: string, now = new Date()): Promise<{ 
   const rows = await planRows("p.couch_id = $1 AND p.cancelled_at IS NULL AND p.created_at > now() - interval '60 days'", [couchId]);
   if (!rows.length) return [];
   const schedules = await seasonSchedules([...new Set(rows.map((r) => r.season_id))], now);
-  return rows.map((r) => ({
+  // (Nobody asked to it: a mark or two of I'm in, which is told to nobody.)
+  return rows.filter((r) => r.people.some((p) => p.invited)).map((r) => ({
     id: r.id,
     userId: r.created_by,
     at: new Date(r.created_at).toISOString(),

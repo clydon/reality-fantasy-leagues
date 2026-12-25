@@ -70,6 +70,13 @@ test("whose people are whose: the lineup that played then who sat, a pool's pick
   assert.deepEqual(U.heldBy(g, row()), []);
 });
 
+test("the episodes our games counted, as far as you've seen: what the arrows step through", () => {
+  const g = (...episodes) => ({ plays: { episodes } });
+  assert.deepEqual(U.nightsOfUs([g(3, 4, 5), g(1, 2, 3), g(8)], 5), [1, 2, 3, 4, 5]);
+  assert.deepEqual(U.nightsOfUs([g(1, 2, 6), g(6)], 6), [1, 2, 6], "one nobody played is stepped over");
+  assert.deepEqual(U.nightsOfUs([], 6), []);
+});
+
 test("who somebody ended with: whoever was still there at the end first and in colour, then the rest, the last to go first; the last six of a run of picks", () => {
   const cast = [["w", { won: true, out: 13, knocked: false }], ["f", { out: 13, knocked: false }], ["a", { out: 12, knocked: true }], ["b", { out: 4, knocked: true }], ["c", { out: null, knocked: false }]].map(([id, x]) => ({ id, ...x }));
   const g = { cast, through: 13 };
