@@ -55,7 +55,7 @@ export function GameLine({ x }: { x: OnLine }) {
         </b>
         {x.says && (
           <span className="mt-0.5 block text-pretty text-detail text-muted-foreground" data-on-says>
-            {unbroken(x.says)}
+            {typeof x.says === "string" ? unbroken(x.says) : x.says}
           </span>
         )}
       </span>
