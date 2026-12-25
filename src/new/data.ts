@@ -114,7 +114,7 @@ export type { BotSeat, GameBots } from "@/lib/server/computer-players";
 export type { AskRun, Ways } from "@/lib/server/results-ways";
 export type { DraftClock, DraftFace, DraftGame, DraftPick, DraftSeat } from "@/lib/game/draft-view";
 export type { SeasonDraft } from "@/lib/server/season-draft";
-export type { CouchHub, FeedItem, PlayingGame } from "@/lib/server/couch-hub";
+export type { CouchHub, PlayingGame } from "@/lib/server/couch-hub";
 export type { WatchingNow } from "@/lib/server/watching-now";
 export type { Accolade, CouchRecord, HeadToHead, Plaque, RankRow, Rankings, TrophyShelf, YourNumbers } from "@/lib/game/couch-standings";
 export type { EarlyNight } from "@/lib/server/season-episodes";
