@@ -23,10 +23,10 @@ Every part anybody trips on (the window, the claim, the wait, the run, the order
 
 - **Two on Survivor 51,** three people in each, 12 weeks between them. Places filled: **10**. Times somebody's place was still empty when the week ended, no claim put in: **13**. Two people wanting the same person: **0**.
   Swaps offered: **12**, used: **0**. Windows opened by hand: 1.
-- **One being watched now,** by one person at their own pace, with five computer players. All nine of its weeks ran in the 37 minutes after it was made, on the season as it stood (BACKLOG 130): the computer players got 26 people, and the
-  person was never asked and got nobody. Nothing opens after a season's last episode, so nothing ever will, but a window opened by hand.
+- **One being watched now,** by one person at their own pace, with five computer players. All nine of its weeks ran in the 37 minutes after it was made, on the season as it stood (BACKLOG 130): the computer players chose, and the
+  person was never asked. Nothing opens after a season's last episode, so nothing ever will ask them, but a window opened by hand.
 
-(An earlier count here said 36 replacements over 21 weeks. It had those 26 in it.) So the machine isn't only confusing. It leaves places empty as often as it fills them, and it does that waiting for something that hasn't happened yet.
+(An earlier count here said 36 replacements over 21 weeks. It had the computer players' in it.) So the machine isn't only confusing. It leaves places empty as often as it fills them, and it does that waiting for something that hasn't happened yet.
 
 **What could happen.** Over the 129 seasons we hold where people leave (1,802 episodes before the finales): nobody leaves in 16%, one in 60%, two in 20%, more in 5%. Drafting one-of-a-kind
 teams for five friends 200 times a season: of the weeks when somebody loses somebody, **in three out of four only one team has a place to fill.** There's nobody to be fair to. Today that

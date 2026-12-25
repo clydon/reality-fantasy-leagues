@@ -39,7 +39,15 @@ has read it since.
   is in the app now).
 - **Tapped through** (`levers-try-walk.js`): 14 checks, all pass. A pick from the results to the team and back, a rule changed in its sentence and found changed under Every setting, a friend helped, one undone.
 - **Settling as you go** (`settle-as-you-go.js`, on the real engine): 2,000 made-up weeks; everybody has the same people as when the claims run together, 2,000 of 2,000. Of 4,539 picks, 64% were theirs the moment they made them.
-- **Types**: clean on everything here (the one error in the folder is another lab's page, `league-games-lab`, already on `release-520`). **Impeccable's detector**, once: nothing.
+- **Types**: clean on everything here (the one error in the folder is another lab's page, `league-games-lab`, already on `release-520`). **Lint**: clean. **Impeccable's detector**, once: nothing.
+- **The story** (`story-levers.js`, `story-levers-look.js`): at 412 and 1280 wide, nothing too wide, no picture missing.
+- Not run: the unit tests (nothing they cover was touched), the golden, blind and rehearsal checks.
+
+## Found on the way
+
+The weeks of a game with **shared** teams at your own pace run on the season as it stands (`syncWaivers` steps every week that's due; only one-of-a-kind teams wait, `draftsTogether`). In a game made on a season that's already aired
+that's all of them, as the page is first read: in the user's own running league, nine weeks in the 37 minutes after it was made. The computer players chose, and the person was never asked. It'll be so for every such game
+started from the library until slice 2 (`replacements-shape.md` §12). Read in the code and seen in the copy, not tried on a library season.
 
 ## Not done
 
