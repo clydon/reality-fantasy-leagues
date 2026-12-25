@@ -581,7 +581,9 @@ const check = (ok, what, got) => {
   // ---------- what the couch does ----------
   if (on("told")) {
     console.log("\n-- what the couch does, and his phone --");
-    const nobody = (got, what) => check(!got.to("theo").length, `${what}: nothing on his phone`, got.to("theo"));
+    // (Somebody into a game he's in is his to hear, and those of the parts before come late, all in one: said with none of the couch's words in it.)
+    const his = (p) => /^New league member/.test(p.title) && !words(JSON.stringify(p)).length;
+    const nobody = (got, what) => check(!got.to("theo").some((p) => !his(p)), `${what}: nothing on his phone`, got.to("theo"));
     for (const [what, say] of [
       ["a line in Chat", () => riley("POST", `${S}/chat?${C}`, { text: "zqxpush the vote" })],
       ["a line on an episode's page", () => riley("POST", `${S}/talk/5?${C}`, { text: "zqxpush on Five" })],
