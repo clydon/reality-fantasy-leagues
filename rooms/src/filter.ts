@@ -229,7 +229,7 @@ const foul = (typed: string, name = false): boolean => {
     SAYING.test(said) ||
     bits(spoken(x).split(" ").filter(Boolean)) ||
     starred([...x.toLowerCase()].map((c) => (/[!1|*#_]/.test(c) ? c : (LIKE[c] ?? c))).join(""), name) ||
-    spelled(x).some((w) => bad(w, name) || TIGHT.test(once(w)) || SPELLED.test(w)) ||
+    spelled(x).some((w) => bad(w, name) || TIGHT.test(once(w)) || SPELLED.test(w) || hate.some((h) => h.length > 3 && !EITHER.has(h) && (w.endsWith(h) || w.startsWith(h)))) ||
     // Bits joined by marks ("H.i.t.l.e.r", "Hit-ler") are one word; a name is one, all of it.
     x.split(/\s+/).some((w) => /[a-z][._*#~-]+[a-z]/i.test(w) && bad(plain(w).replace(/ /g, ""), name)) ||
     (name && bad(plain(x).replace(/ /g, ""), true))
@@ -256,6 +256,8 @@ const tidy = (x: string, max: number) =>
 /** A name as it'll be shown, or null for one that can't be. */
 export function nameOf(raw: unknown): string | null {
   const x = tidy(typeof raw === "string" ? raw : "", NAME_MAX);
+  // All that was typed, not only what fits: cut short, the end of it is what would have given it away.
+  if (foul(tidy(typeof raw === "string" ? raw : "", 200), true)) return null;
   if (!/[\p{L}\p{N}]/u.test(x) || foul(x, true) || link(x) || longNumber(x) || /[@<>/\\]/.test(x)) return null;
   return x;
 }

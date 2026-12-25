@@ -42,8 +42,36 @@ const mine = () => {
   if (lobbies) execFileSync(process.execPath, [path.join(ROOT, "scripts/play/numbers.js"), `--out=${path.join(dir, "_")}`], { cwd: ROOT, stdio: "inherit" });
   const record = arg("record", "") && path.resolve(arg("record"));
   const r = await rooms({ port: worker, sites: [at, `http://localhost:${port}`], vars: { ...(arg("holds", "") && { HOLDS: arg("holds", "") }), ...(lobbies && { LOBBIES: "yes", DESK_KEY: key }) } });
-  if (process.argv.includes("--reddit")) {
-    process.loadEnvFile(path.join(ROOT, ".env.local"));
+  const reddit = process.argv.includes("--reddit");
+  if (reddit) process.loadEnvFile(path.join(ROOT, ".env.local"));
+  if (reddit && !process.env.REDDIT_CLIENT_ID) {
+    // No key to Reddit here: what a crowd would type (crowd-talk.js), said about two plays in five as the real ones came, so there's something to look at.
+    console.log("REDDIT_CLIENT_ID isn't in .env.local: made-up comments instead");
+    const { say } = require("./crowd-talk");
+    const seen = new Map();
+    setInterval(async () => {
+      try {
+        const { games } = await (await fetch(`http://127.0.0.1:${worker}/lobbies`, { headers: { origin: at } })).json();
+        for (const event of Object.keys(games ?? {})) {
+          const s = await (await fetch(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=${event}`)).json();
+          if (s.header.competitions[0].status.type.state !== "in") continue;
+          const plays = [...(s.drives?.previous ?? []), ...(s.drives?.current ? [s.drives.current] : [])].flatMap((d) => d.plays ?? []);
+          const done = seen.get(event) ?? seen.set(event, new Set(plays.slice(0, -3).map((p) => p.id))).get(event);
+          const sides = s.header.competitions[0].competitors.map((c) => ({ id: String(c.team.id), short: c.team.name, sub: `${c.team.name}Fans`.replace(/\W/g, "") }));
+          const items = plays.flatMap((p) => {
+            if (done.has(p.id)) return [];
+            done.add(p.id);
+            if (!p.scoringPlay && Math.random() > 0.4) return [];
+            const all = (p.scoringPlay ? sides : [sides[Math.round(Math.random())]]).map((x) => ({ team: x.id, sub: x.sub, text: say({ sides, play: { text: p.text, yards: p.statYardage, scoring: p.scoringPlay }, man: null, mine: sides.indexOf(x) }), at: Date.now() }));
+            return [{ p: String(p.id), big: !!p.scoringPlay, all }];
+          });
+          if (items.length) await fetch(`http://127.0.0.1:${worker}/said`, { method: "POST", headers: { authorization: `Bearer ${key}` }, body: JSON.stringify({ event, items }) });
+        }
+      } catch (e) {
+        console.error("the made-up comments:", e.message);
+      }
+    }, 30_000);
+  } else if (reddit) {
     const on = path.join(dir, "rooms-on");
     fs.writeFileSync(on, "");
     Object.assign(process.env, { ROOMS_URL: `http://127.0.0.1:${worker}`, ROOMS_ORIGIN: at, ROOMS_ON_FILE: on, LOBBIES_KEY: key });
