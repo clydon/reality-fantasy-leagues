@@ -9,15 +9,16 @@ import { useMeMaybe } from "../session";
 import { Rows, ValueRow } from "../settings/rows";
 
 // What Who's won says on the screens it opens from (page.tsx is the page): the same numbers, by the same rule, and light, since these are on every page.
+// (`won` is missing only from a server a release back: one taken back while somebody has the app open. Then these say nothing, and Home stands.)
 
 /** Who's won the most, and of how many, for a row that opens it: "Riley, 4 of 7". */
-export const wonDoor = (hub: CouchHub | undefined, me: string): string | null => (hub ? doorOf(hub.won, meIn(hub.won, me)) : null);
+export const wonDoor = (hub: CouchHub | undefined, me: string): string | null => (hub?.won ? doorOf(hub.won, meIn(hub.won, me)) : null);
 /** And as a sentence: "Riley has won the most, 4 of 7". */
-export const wonSentence = (hub: CouchHub | undefined, me: string): string | null => (hub ? doorLine(hub.won, meIn(hub.won, me)) : null);
+export const wonSentence = (hub: CouchHub | undefined, me: string): string | null => (hub?.won ? doorLine(hub.won, meIn(hub.won, me)) : null);
 /** Whether a couch has finished a game together: its rows say nothing till then. */
-export const anyWon = (hub: CouchHub | undefined): boolean => !!hub && winsIn(hub.won).total > 0;
+export const anyWon = (hub: CouchHub | undefined): boolean => !!hub?.won && winsIn(hub.won).total > 0;
 /** Somebody's own, for anywhere that says how many they've won. */
-export const winsFor = (hub: CouchHub | undefined, id: string) => (hub ? winsIn(hub.won).rows.find((r) => r.id === id) : undefined);
+export const winsFor = (hub: CouchHub | undefined, id: string) => (hub?.won ? winsIn(hub.won).rows.find((r) => r.id === id) : undefined);
 
 /**
  * How many of a season's games you've won, and of how many, for a line at that season's end (Tonight's, under the final order): this page's own count, from
