@@ -509,7 +509,7 @@ function check(ok, what, detail = "") {
       await a.sheet.waitFor({ state: "hidden" }).catch(() => {});
 
       // Home: his face is his picture, and it's the one door (no gear beside it).
-      await pg.goto(`${BASE}/home?hub=focus`, { waitUntil: "load" });
+      await pg.goto(`${BASE}/home`, { waitUntil: "load" });
       await pg.locator("header [data-face]").first().waitFor({ timeout: 30000 });
       await pg.waitForFunction(() => document.querySelector("header [data-face]")?.getAttribute("data-face") === "picture", null, { timeout: 15000 }).catch(() => {});
       check((await pg.locator("header [data-face]").first().getAttribute("data-face")) === "picture", "Home's top: his picture");

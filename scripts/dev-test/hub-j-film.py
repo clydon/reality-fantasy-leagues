@@ -1,4 +1,4 @@
-# Dev-only: the hub stage's films (hub-j-shots.js film): a folder of screencast frames, each with its time, as a 60 frames a second H.264
+# Dev-only: a page's film (hub-films.js, slow-film.js): a folder of screencast frames, each with its time, as a 60 frames a second H.264
 # mp4 at the frames' own size, and stills pulled from it at the times asked, for review. Needs OpenCV (its Windows encoder).
 #   python scripts/dev-test/hub-j-film.py <folder> <out.mp4> [0.1,0.5,...]
 import os

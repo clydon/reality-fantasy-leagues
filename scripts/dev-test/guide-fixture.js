@@ -1,12 +1,12 @@
-// Dev-only fixture for the TV guide (docs/PLAN-new-design.md step 11 part 1), layered on new-fixture.js's couch: shows that
-// put something on most of the guide's kinds of card this week, timed from the moment it's brought up.
-//   ZT Late Show     a talk show, nightly at 11:35 PM Eastern: alex and riley watch it openly (dashed for alex: no game).
+// Dev-only fixture for Home's week (docs/PLAN-new-design.md step 11 part 1; it was the TV guide), layered on new-fixture.js's couch: shows
+// that put something of each kind in it, timed from the moment it's brought up.
+//   ZT Late Show     a talk show, nightly at 11:35 PM Eastern: alex and riley watch it openly.
 //   ZT Live Now      on the air right now (its Episode 3 started ten minutes ago, an hour long): alex watches it PRIVATELY,
-//                    so nobody else on the couch may see it anywhere (the guide's privacy case).
+//                    so nobody else on the couch may see it anywhere (the privacy case).
 //   ZT Drop Show     a streaming season, all 8 episodes at once two days from now: riley and jordan watch it openly, alex
-//                    doesn't (a faded couch show for alex: its sheet, Add to my shows, Hide from guide).
+//                    doesn't.
 //   ZT Same Night    alex's own show, whose next episode starts at the very moment new-fixture's ZT Traitors next airs (a
-//                    couch show for alex: riley watches it openly): "Same time".
+//                    couch show for alex: riley watches it openly).
 // Plus new-fixture's own: ZT Survivor 51 (the couch's games, a move due for alex) and the Traitors.
 //
 //   const fx = await require("./new-fixture").up(pool);

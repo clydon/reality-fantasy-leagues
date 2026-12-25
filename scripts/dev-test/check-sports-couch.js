@@ -7,7 +7,7 @@
 //                    last week, are on now at the Jets (14–10), then host the Cowboys in 2 days, and play weekly after that
 //   basketball/zt-scb ZT Sixers (9401) host the ZT Knicks (9402) three days running from tomorrow (a series), then play them away
 //   API (as alex): the search (a team, two teams as a matchup), a team's schedule (opponents' colours), Follow and the couch's
-//   teams, the guide's week, the rail (Pick'em first, every game fitting), Play the next game (Pick'em on one game, its spec, its
+//   teams, the week's games, the rail (Pick'em first, every game fitting), Play the next game (Pick'em on one game, its spec, its
 //   span) and its Undo, Squares on the same game, a draft on the series (both rosters reach it: BACKLOG 220), Pick'em on the rest
 //   of the season (and again from the
 //   gallery's route with a computer player, its pick of a side in at once: E1b), a sport's season on the
@@ -16,13 +16,13 @@
 //   In a real browser at --width (390): Add a show finds the Eagles (Teams above Shows), their sheet (the plate, Follow, the game
 //   on now with only "Started" while scores are hidden, Show the score letting it out, Play the next game the one yellow, Coming
 //   up), Start a game… (the team's games added, the gallery on them, Squares on just the next game, Every game left), Squares
-//   started and its page; the guide's Sports (the
-//   couch's team first, other games by league); Settings' Sports scores too. Nothing wider than the screen, no page errors.
+//   started and its page; Home (hub-channels.md): your team's channel on now and held, then its score, clock and picture; its league's line, a league
+//   in its off-season, and its games on their day of Home's week; Settings' Sports scores too. Nothing wider than the screen, no page errors.
 //   Following a league (docs/PLAN-sports-couch.md A3): the API's league follows and your team per league (leagueFollowChecks), and
-//   on screen the league sheet's follow row, search's league row with Follow, a league followed alone getting its card, Unfollow
+//   on screen the league sheet's follow row, search's league row with Follow, a league followed alone getting its channel on Home, Unfollow
 //   on its sheet, and Make them your team on a second team's sheet (leagueFollowBrowser).
 //   A league's page (docs/PLAN-sports-couch.md B1): league-now's week dates and the couch's table read (leaguePageChecks); on screen
-//   the league card opening the page, This week's table with your team's row and your games after it, the Scores tab, the bar's
+//   the league's line on Home opening the page, This week's table with your team's row and your games after it, the Scores tab, the bar's
 //   Follow, and a league followed alone getting its page (leagueFollowBrowser).
 //   Its Scores tab (B1 session 2): league-now's weeks and game days, the week read of one league alone and a longer week
 //   (leaguePageChecks); on screen the switcher on this week, the game on now as a full-width scorebug with its score, the week
@@ -38,8 +38,7 @@
 //   node scripts/dev-test/check-sports-couch.js <outDir> [--width=390] [--keep] [--api | --browser] [--pictures]
 //
 // --pictures: the couch has its own pictures for the ZT football teams (made up here: a coloured disc with ZT on it, never a real
-// logo; docs/PLAN-team-logos.md), so the hub's scores strip, the league card and the league's page draw them in place of the
-// marks, and the browser half checks that they do.
+// logo; docs/PLAN-team-logos.md), so Home and the league's page draw them in place of the marks, and the browser half checks that they do.
 //
 // Brings new-fixture.js up and takes it down (--keep leaves it); its own rows are keyed on the zt-scf / zt-scb leagues (their
 // league shows, seasons, matchups, events, links, follows and games) and the stand-in's "zt-standin:" cache rows, removed at the
@@ -99,7 +98,7 @@ const LEAGUE_NAMES = [
   { league: BB, name: "ZT Couch Basketball", short: "ZTCB" },
 ];
 
-// The league card's own (docs/PLAN-sports-couch.md A2): a stand-in baseball league in its off-season, apart from LEAGUES so the
+// A league in its off-season (docs/PLAN-sports-couch.md A2): a stand-in baseball league, apart from LEAGUES so the
 // scripts that read them see the two they always have; cleanup takes its rows too.
 const MB = "baseball/zt-scm";
 const MB_TEAMS = [{ id: "9501", name: "ZT Yankees", short: "Yankees", location: "ZT Bronx", abbreviation: "ZNYY", league: MB, color: "0c2340", roster: roster("95010", ["P", "C", "SS", "CF"]) }];
@@ -108,7 +107,7 @@ const MB_NAME = { league: MB, name: "ZT Couch Baseball", short: "ZTCM" };
 const STANDINGS = { [FB]: { season: "2026", groups: [{ id: "zt-e", name: "ZTC East", abbreviation: "EAST", parent: { id: "zt-c", name: "ZTC Conference", abbreviation: "ZTC" }, teams: ["9304", "9303", "9302", "9301"] }] } };
 
 /**
- * The stand-in's calendars around `now`, for the league card's week (A2): football's weeks with Week 12 holding today (ESPN's own
+ * The stand-in's calendars around `now`, for a league's week on Home and its page (A2): football's weeks with Week 12 holding today (ESPN's own
  * labels, the playoffs' named), basketball's game days from five weeks back (its Monday-to-Sunday weeks), and baseball in its
  * off-season with next season listed (as ESPN's bare scoreboard rolls over), back in about four months.
  */
@@ -332,8 +331,8 @@ async function apiChecks(pool, me, couch, started) {
 
   const wk = await me.call("GET", `/api/sports/week?also=${FB},${BB}`);
   const games = (wk.body.days ?? []).flatMap((d) => d.games);
-  check(games.some((g) => g.id === "93103" && g.state === "in") && games.some((g) => g.id === "94101"), "the guide's week has the game on now and tomorrow's", games.map((g) => g.id));
-  // The scores strip's data (docs/PLAN-sports-couch.md A1): each side's record, the network and the line in words (never the book's
+  check(games.some((g) => g.id === "93103" && g.state === "in") && games.some((g) => g.id === "94101"), "the week has the game on now and tomorrow's", games.map((g) => g.id));
+  // A game's data (docs/PLAN-sports-couch.md A1): each side's record, the network and the line in words (never the book's
   // name), the clock of a game on; and the small live read of a game on, football's ball and down.
   const g4 = games.find((g) => g.id === "93104");
   const g3 = games.find((g) => g.id === "93103");
@@ -342,7 +341,7 @@ async function apiChecks(pool, me, couch, started) {
   const nowRead = await me.call("GET", `/api/sports/now?league=${FB}&event=93103`);
   check(nowRead.status === 200 && nowRead.body.possession === "9301" && nowRead.body.down === "2nd & 7" && nowRead.body.scores?.["9301"] === 14 && JSON.stringify(nowRead.body).length < 600, "the small live read: score, ball and down, small", nowRead.body);
 
-  // Where a league's season is today, for its card in Your shows (A2: league-now.ts): football's own week, a daily sport's
+  // Where a league's season is today, for its line on Home (A2: league-now.ts): football's own week, a daily sport's
   // Monday-to-Sunday one, the off-season with when it's back; edge-kept, the same for everyone.
   const [fbNow, bbNow, mbNow] = await Promise.all([FB, BB, MB].map((l) => me.call("GET", `/api/sports/league/now?league=${l}`)));
   check(fbNow.status === 200 && fbNow.body.on && fbNow.body.stage === "regular" && fbNow.body.week === "Week 12" && fbNow.body.leagueName === "ZTCF", "a league's now: football's own week", fbNow.body);
@@ -359,10 +358,10 @@ async function apiChecks(pool, me, couch, started) {
   // an archive and a record), that game only.
   const p = await me.call("POST", `/api/sports/start?couch=${couch}`, { league: FB, team: "9301", games: ["93104"], game: "pickem", tell: false });
   const nextEp = p.body.seasonId ? (await pool.query("SELECT episode FROM season_events WHERE season_id = $1 AND event_id = '93104'", [p.body.seasonId])).rows[0]?.episode : null;
-  // The strip's games you play (/api/sports/mine): that one game, by its id, no pick yet.
+  // The games you play (/api/sports/mine): that one game, by its id, no pick yet.
   const mine = await me.call("GET", "/api/sports/mine");
   check(mine.status === 200 && mine.body.games?.some((x) => x.event === "93104" && x.seasonId === p.body.seasonId && x.pick === null) && !mine.body.games.some((x) => x.event === "93105"), "your games: the Pick'em's one game, no pick yet, not its season's others", mine.body);
-  // The league card's (A2): which league each sports season of a game of yours or your couch's is in.
+  // For Home (A2): which league each sports season of a game of yours or your couch's is in.
   check(!!p.body.seasonId && mine.body.seasons?.some((x) => x.seasonId === p.body.seasonId && x.league === FB), "your games: their seasons, each with its league", mine.body.seasons);
   check(p.status === 200 && p.body.leagueId && Number.isInteger(nextEp) && p.body.from === nextEp && p.body.to === nextEp && /season/i.test(p.body.season ?? ""), `Play the next game starts Pick'em on that one game, on the Eagles' season (its Game ${nextEp})`, p.body);
   // Its game as the engine reads it (gameOf: the spec, from the league's settings).
@@ -472,10 +471,29 @@ async function apiChecks(pool, me, couch, started) {
   }
 }
 
+/** Add a show's search with everything in it, from the poster that ends Home's row. (Its poster, not the network going quiet: Home's sports
+ *  reads stay open past 30 s in this browser: BACKLOG 254 g.) */
+async function addSearch(page, words) {
+  await page.goto(BASE + "/home", { waitUntil: "load" });
+  await page.locator("[data-add-show-poster]").first().waitFor({ timeout: 30000 });
+  await page.locator("[data-add-show-poster]").first().evaluate((e) => e.click());
+  await page.click('[data-search-scope="all"]');
+  await page.fill("[data-add-input]", words);
+}
+
+/** Home, on that channel. */
+async function tune(page, id) {
+  const tile = page.locator(`[data-tile="${id}"]`);
+  await tile.waitFor({ timeout: 30_000 });
+  if ((await page.getAttribute("[data-channel]", "data-channel")) !== id) await tile.evaluate((e) => e.click());
+  await page.waitForFunction((x) => document.querySelector("[data-channel]")?.getAttribute("data-channel") === x, id, { timeout: 10_000 });
+  await page.waitForTimeout(900);
+}
+
 /**
- * Following a league on screen (A3), from the NFL-like league's sheet the card just opened: its follow row first (Following, the
+ * Following a league on screen (A3), from the NFL-like league's page just opened: its follow row first (Following, the
  * line naming the Eagles as why, never the yellow); then Add a show's search for the basketball league: Follow on its row puts it
- * on your shows (its card in Your shows), and the league's sheet says so; Unfollow there takes it off. Then your team: alex follows
+ * on your Home (a channel of its own), and the league's page says so; Unfollow there takes it off. Then your team: alex follows
  * the Cowboys too, whose sheet offers Make them your team, and once made says "Your ZTCF team". Leaves alex as it found them (the
  * Eagles, their league, no Cowboys, no basketball league).
  */
@@ -490,13 +508,7 @@ async function leagueFollowBrowser(page, shot, wide, headers) {
   await shot("7-league-follow-row");
 
   // Search: the basketball league's row, Follow in the chevron's slot.
-  // Its button, not the network going quiet (the hub's sports reads stay open: see the guide's step in browserChecks).
-  await page.goto(BASE + "/home?page=guide", { waitUntil: "load" });
-  await page.locator("[data-guide-add]").first().waitFor({ timeout: 30000 });
-  await page.evaluate(() => document.querySelector("[data-guide-add]")?.scrollIntoView());
-  await page.click("[data-guide-add]");
-  await page.click('[data-search-scope="all"]');
-  await page.fill("[data-add-input]", "zt couch basketball");
+  await addSearch(page, "zt couch basketball");
   // A league named exactly is search's card (B3), Follow beside its name.
   const lrow = page.locator(`[data-search-card="league"]`);
   const found = await lrow.waitFor({ timeout: 15000 }).then(() => true, () => false);
@@ -510,12 +522,13 @@ async function leagueFollowBrowser(page, shot, wide, headers) {
     await page.waitForTimeout(600);
     check((await me.call("GET", "/api/sports/follow")).body.leagues?.includes(BB), "Follow on the row follows the league");
     await shot("8-search-league-following");
-    // Its card in Your shows, no team needed.
+    // Its channel on Home, no team needed.
     await page.goto(BASE + "/home", { waitUntil: "load" });
-    const card = await page.locator(`[data-your-shows] [data-league-card="${BB}"]`).waitFor({ timeout: 20000 }).then(() => true, () => false);
-    check(card, "a league followed alone has its card in Your shows");
-    if (card) {
-      await page.locator(`[data-league-card="${BB}"]`).click();
+    const there = await page.locator(`[data-your-shows] [data-tile="league:${BB}"]`).waitFor({ timeout: 20000 }).then(() => true, () => false);
+    check(there, "a league followed alone is a channel on Home");
+    if (there) {
+      await tune(page, `league:${BB}`);
+      await page.locator("[data-door] [data-go]").click();
       const bar = `[data-league-bar="${BB}"] [data-follow-toggle]`;
       await page.locator(`${bar}[aria-pressed="true"]`).waitFor({ timeout: 15000 }).catch(() => {});
       check((await page.getAttribute(bar, "aria-pressed").catch(() => null)) === "true", "its page opens, Following in its bar");
@@ -532,13 +545,7 @@ async function leagueFollowBrowser(page, shot, wide, headers) {
 
   // Your team: a second team in the league offers Make them your team; made, it says so.
   await me.call("POST", "/api/sports/follow", { league: FB, team: "9302", follow: true });
-  // Its button, not the network going quiet (the hub's sports reads stay open: see the guide's step in browserChecks).
-  await page.goto(BASE + "/home?page=guide", { waitUntil: "load" });
-  await page.locator("[data-guide-add]").first().waitFor({ timeout: 30000 });
-  await page.evaluate(() => document.querySelector("[data-guide-add]")?.scrollIntoView());
-  await page.click("[data-guide-add]");
-  await page.click('[data-search-scope="all"]');
-  await page.fill("[data-add-input]", "zt cowboys");
+  await addSearch(page, "zt cowboys");
   // The team the words name is search's card (B3): its name opens the page.
   await page.waitForSelector('[data-search-open="team"]', { timeout: 15000 });
   await page.click('[data-search-open="team"]');
@@ -576,7 +583,7 @@ async function browserChecks(pool, headers, couch) {
   await pool.query("UPDATE user_settings SET hide_sports_scores = true WHERE user_id = (SELECT id FROM \"user\" WHERE username = $1)", [fixture.username("alex")]);
   // Alex follows the Eagles (the API half does too; --browser alone starts here).
   await (await signIn({ user: fixture.username("alex"), pass: fixture.PASSWORD, headers })).call("POST", "/api/sports/follow", { league: FB, team: "9301", follow: true });
-  // And the Yankees, in their off-season (the league card's one line, A2).
+  // And the Yankees, in their off-season (their league's line on Home, A2).
   await (await signIn({ user: fixture.username("alex"), pass: fixture.PASSWORD, headers })).call("POST", "/api/sports/follow", { league: MB, team: "9501", follow: true });
   const { page, errors, close } = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width, headers });
   const shot = (name) => page.screenshot({ path: path.join(outDir, `${name}-${width}.png`), fullPage: false });
@@ -585,36 +592,41 @@ async function browserChecks(pool, headers, couch) {
     check(w[0] <= w[1], `${what}: nothing wider than the screen`, w);
   };
   try {
-    // The hub's scores strip (docs/PLAN-sports-couch.md A1): right after On TV, its height; the Scoreboard gone from Your shows and
-    // the sports cards from On TV, so a game is on the hub once; scores hidden, the game on says only Started, no numbers.
+    // Home (docs/design-round/hub-channels.md; check-hub-sport.js walks a real week of it): your team is a channel, its game on now. Scores hidden: it says it's
+    // on and nothing of how it stands, on the page or in a label, and has the way to ask.
+    const EAGLES = `team:${FB}:9301`;
+    const homeSays = () =>
+      page.evaluate(
+        ([id, fb, mb]) => {
+          const all = (e) => (e ? [e.textContent, e.getAttribute("aria-label"), ...[...e.querySelectorAll("[aria-label], [alt]")].map((x) => `${x.getAttribute("aria-label") ?? ""} ${x.getAttribute("alt") ?? ""}`)].join(" ").replace(/\s+/g, " ") : null);
+          const c = document.querySelector("[data-channel]");
+          return {
+            on: c?.getAttribute("data-channel") ?? null,
+            head: c?.querySelector("[data-says]")?.textContent ?? "",
+            words: all(c) ?? "",
+            tile: all(document.querySelector(`[data-tile="${id}"]`)) ?? "",
+            big: c?.querySelectorAll('[data-big="score"]').length ?? 0,
+            ask: c?.querySelectorAll("[data-show-score]").length ?? 0,
+            act: c?.querySelector("[data-act]")?.getAttribute("data-act") ?? null,
+            league: all(document.querySelector(`[data-league="${fb}"]`)),
+            off: all(document.querySelector(`[data-league="${mb}"]`)),
+          };
+        },
+        [EAGLES, FB, MB]
+      );
+    /** How the game stands: 14 to 10, its clock, its quarter. (A kickoff's minutes, "2:10 PM", are never the score.) */
+    const TOLD = /(?<!:)\b14\b(?!:\d)|(?<!:)\b10\b(?!:\d)|6:41|Q3|3rd/;
     await page.goto(BASE + "/home", { waitUntil: "load" });
-    await page.locator("[data-scores-strip]").waitFor({ timeout: 30_000 });
-    await page.waitForTimeout(1500);
-    const hub = await page.evaluate(() => {
-      const s = document.querySelector("[data-scores-strip]");
-      const tv = document.querySelector("[data-on-tv]");
-      const bug = s?.querySelector('[data-bug="93103"]');
-      return {
-        strip: s?.getBoundingClientRect().height,
-        tv: tv?.getBoundingClientRect().height,
-        after: !!tv && tv.nextElementSibling === s,
-        scoreboard: document.querySelectorAll("[data-scoreboard], [data-score-card]").length,
-        tvSports: document.querySelectorAll('[data-on-tv] [data-guide-card^="sport:"]').length,
-        bucket: bug?.getAttribute("data-bucket"),
-        words: bug?.textContent ?? "",
-      };
-    });
-    check(hub.strip === 88 && hub.tv === 88 && hub.after, "the scores strip: right after On TV, at its height (88 px)", hub);
-    check(hub.scoreboard === 0 && hub.tvSports === 0, "no Scoreboard in Your shows, no sports cards in On TV", hub);
-    // A kickoff's minutes ("Started 2:10 PM") are never the score: neither number counts next to a colon.
-    check(hub.bucket === "started" && /Started/.test(hub.words) && !/(?<!:)\b14\b(?!:\d)|(?<!:)\b10\b(?!:\d)|6:41|Q3/.test(hub.words), "scores hidden: the game on says Started, no score, clock or quarter", hub.words);
-    await wide("the hub with the strip");
-    await shot("0-hub-strip-hidden");
-    await page.click('[data-bug="93103"]');
-    check(await page.locator('[data-game-sheet="93103"] [data-more="show-score"]').isVisible({ timeout: 5000 }).catch(() => false), "a hidden game's bug opens its sheet, held: Watch along or Show the score (BACKLOG 306)");
-    await page.keyboard.press("Escape");
+    await tune(page, EAGLES);
+    const hidden = await homeSays();
+    check(/On now/.test(hidden.head) && /hidden till you ask/.test(hidden.words) && hidden.ask === 1 && !hidden.big && !TOLD.test(`${hidden.words} ${hidden.tile}`), "scores hidden: your team's channel says its game is on, never the score, clock or quarter, and has the way to ask", hidden);
+    check(hidden.act === "join", "and Watch along is its bar", hidden.act);
+    check(/ZTCF Week 12/.test(hidden.league ?? "") && !TOLD.test((hidden.league ?? "").replace(/Week \d+/, "")), "its league has a line: its week and what's left of it, no score", hidden.league);
+    check(/ZTCM/.test(hidden.off ?? "") && /Back [A-Z][a-z]+ \d/.test(hidden.off ?? "") && (await page.locator(`[data-tile^="team:${MB}"]`).count()) === 0, "a league in its off-season says when it's back; its team has no channel till then", hidden.off);
+    await wide("Home on your team");
+    await shot("0-home-hidden");
     // BACKLOG 254 (k): until the profile read answers, Hide sports scores isn't known, and every sports screen holds results. The
-    // profile held back (up to 8 s): the strip's game on still says Started, and a league's page shows no record.
+    // profile held back (up to 8 s): Home still says only that the game's on, and a league's page shows no record.
     let release = () => {};
     const held = new Promise((r) => (release = r));
     const hold = async (route) => {
@@ -624,12 +636,9 @@ async function browserChecks(pool, headers, couch) {
     await page.route("**/api/me/profile", hold);
     try {
       await page.goto(BASE + "/home", { waitUntil: "load" });
-      await page.locator('[data-bug="93103"]').waitFor({ timeout: 8000 });
-      const early = await page.evaluate(() => {
-        const bug = document.querySelector('[data-bug="93103"]');
-        return { bucket: bug?.getAttribute("data-bucket"), label: bug?.getAttribute("aria-label") ?? "", words: bug?.textContent ?? "" };
-      });
-      check(early.bucket === "started" && !/14 to 10|third quarter/.test(early.label), "before the profile answers: the strip's game on says Started, no score", early);
+      await tune(page, EAGLES);
+      const early = await homeSays();
+      check(/On now/.test(early.head) && !early.big && !TOLD.test(`${early.words} ${early.tile}`), "before the profile answers: Home says the game's on, no score", early);
       await page.goto(BASE + `/league/${FB}/week`, { waitUntil: "load" });
       // A league as a show (docs/PLAN-sport-show.md): This week's game cards, no record on any of them yet.
       await page.locator("[data-this-week] [data-game-card]").first().waitFor({ timeout: 8000 });
@@ -639,57 +648,23 @@ async function browserChecks(pool, headers, couch) {
       release();
       await page.unroute("**/api/me/profile", hold);
     }
-    // Scores shown: the strip's game on is live, its score, quarter, clock, the ball and the down from the small live read.
+    // Scores shown: the score is the channel's number, with its clock from the small live read.
     await pool.query("UPDATE user_settings SET hide_sports_scores = false WHERE user_id = (SELECT id FROM \"user\" WHERE username = $1)", [fixture.username("alex")]);
     await page.goto(BASE + "/home", { waitUntil: "load" });
-    await page.locator('[data-bug="93103"][data-bucket="live"]').waitFor({ timeout: 30_000 });
-    await page.locator('[data-bug="93103"] [data-bug-ball]').waitFor({ timeout: 20_000 }).catch(() => {});
-    const liveBug = await page.getAttribute('[data-bug="93103"]', "aria-label");
-    check(/14 to 10/.test(liveBug) && /third quarter, 6:41/.test(liveBug) && /Eagles' ball, 2nd and 7/.test(liveBug) && (await page.locator('[data-scores-strip] [data-bug-live]').count()) === 1 && /1 live/.test(await page.textContent("[data-scores-open]")), "scores shown: the game on is live, with its score, clock, ball and down", liveBug);
-    await shot("10-hub-strip-live");
+    await tune(page, EAGLES);
+    await page.locator('[data-channel] [data-big="score"]').waitFor({ timeout: 30_000 }).catch(() => {});
+    const live = await homeSays();
+    check(live.big === 1 && /Eagles 14, Jets 10/.test(live.words) && /6:41/.test(live.head) && !live.ask, "scores shown: your team's channel has the score and the clock", live);
+    await shot("10-home-live");
     if (pictures) {
-      // The couch's own pictures (PLAN-team-logos.md): the strip's bugs and the league card draw them in place of the marks.
-      await page.locator("[data-scores-strip] [data-bug-picture]").first().waitFor({ timeout: 20_000 }).catch(() => {});
-      const drawn = await page.evaluate(() => ({
-        strip: document.querySelectorAll("[data-scores-strip] [data-bug-picture]").length,
-        card: document.querySelectorAll("[data-your-shows] [data-league-card] img[src*='/pictures?key=']").length,
-      }));
-      check(drawn.strip >= 2 && drawn.card >= 1, `(--pictures) the couch's pictures in the strip's bugs (${drawn.strip}) and the league card (${drawn.card})`, drawn);
+      // The couch's own pictures (PLAN-team-logos.md): Home draws them in place of the marks.
+      await page.locator('[data-team-mark="picture"]').first().waitFor({ timeout: 20_000 }).catch(() => {});
+      const drawn = await page.locator(`[data-tile="${EAGLES}"] img[src*='/pictures?key='], [data-channels] [data-team-mark="picture"]`).count();
+      check(drawn >= 2, `(--pictures) the couch's pictures on your team's channel and its poster (${drawn})`);
     }
-    // The league's band in Your shows (A2, then docs/design-round/league-art-spec.md): among the show bands and their height, 126 px,
-    // in its art (football's own photo by default: league-art.ts), the league, its week, the couch's teams as marks on its season's
-    // ruler (the Eagles yours, ringed), one line; never a live score or red. The Yankees' league in its off-season: the same 126 px,
-    // Arena (baseball has no photo of its own yet), when it's back, the Yankees' mark at the foot, no ruler.
-    await page.locator(`[data-your-shows] [data-league-card="${FB}"]`).waitFor({ timeout: 20_000 });
-    const cards = await page.evaluate(([fb, mb]) => {
-      const c = document.querySelector(`[data-your-shows] [data-league-card="${fb}"]`);
-      const off = document.querySelector(`[data-your-shows] [data-league-card="${mb}"]`);
-      const band = c?.closest("[data-your-shows]")?.querySelector("[data-band]");
-      return {
-        h: c?.getBoundingClientRect().height,
-        bandH: band?.getBoundingClientRect().height ?? null,
-        words: c?.textContent ?? "",
-        art: c?.getAttribute("data-art"),
-        img: c?.querySelector("img")?.getAttribute("src") ?? null,
-        ruler: c?.querySelector("[data-league-ruler]")?.getAttribute("data-league-ruler") ?? null,
-        you: !!c?.querySelector('[data-league-ruler] [data-league-mark="you"]'),
-        red: !!c?.querySelector('[class*="bg-live"], [class*="text-live"]'),
-        offH: off?.getBoundingClientRect().height,
-        offOn: off?.hasAttribute("data-league-off"),
-        offArt: off?.getAttribute("data-art"),
-        offWords: off?.textContent ?? "",
-        offMark: !!off?.querySelector("[data-league-mark]"),
-        offRuler: !!off?.querySelector("[data-league-ruler]"),
-        among: !!band,
-      };
-    }, [FB, MB]);
-    check(cards.h === 126 && cards.bandH === 126 && /ZTCF/.test(cards.words) && /Week 12/.test(cards.words) && cards.you && !cards.red && !/14|6:41/.test(cards.words), "the league's band: 126 px as a show's, its league and week, your team's mark on its ruler, no score, no red", cards);
-    check(cards.art === "football-night-v1" && /football-night-v1-wide\.webp$/.test(cards.img ?? "") && cards.ruler === "12", "the band wears football's own photo, and its ruler stands at week 12", cards);
-    check(cards.among, "the league's band sits among the show bands");
-    check(cards.offH === 126 && cards.offOn && cards.offArt === "event-night-v1" && /Off-season/.test(cards.offWords) && /back /.test(cards.offWords) && cards.offMark && !cards.offRuler, "off-season: the same 126 px in Arena, when it's back, the Yankees' mark, no ruler", cards);
     // B1: the tap opens the league's page on This week: the couch's table with your team's row, your games in the league after the
     // table (the API half started Squares on the Eagles' season), then starting another.
-    await page.locator(`[data-league-card="${FB}"]`).click();
+    await page.locator(`[data-league="${FB}"] a`).first().click();
     const paged = await page.locator(`[data-league-bar="${FB}"]`).waitFor({ timeout: 15000 }).then(() => true, () => false);
     check(paged && page.url().endsWith(`/league/${FB}/week`), "a tap opens the league's page on This week", page.url());
     // The front page, by matchup (docs/design-round/couch-quiet-journey.md, round 22c): the Eagles' live game is On now's card, with
@@ -699,8 +674,8 @@ async function browserChecks(pool, headers, couch) {
     check(lead.mine && lead.onNow, "This week: your team's live game leads, On now, as its card", lead);
     await wide("the league's page");
     await shot("6b-league-page");
-    // League art (docs/design-round/league-art-spec.md): the bar wears the band's art; its ⋯ › Its picture opens
-    // your band as Your shows has it over the art's choices (football: Under the lights, then Arena); a tap repaints the band and
+    // League art (docs/design-round/league-art-spec.md): the bar wears it; its ⋯ › Its picture opens
+    // it over the art's choices (football: Under the lights, then Arena); a tap repaints the band and
     // the bar and saves it (GET /api/me/league-art's `mine`), and the choice is put back after. The couch's pick and uploads have
     // their own check (check-league-art.js).
     const barArt = await page.getAttribute(`[data-league-bar="${FB}"]`, "data-art");
@@ -783,7 +758,7 @@ async function browserChecks(pool, headers, couch) {
     await wide("the Chat tab");
     await shot("chat");
     await leagueFollowBrowser(page, shot, wide, headers);
-    // Seen live on the strip counts as shown for the visit (scores.tsx noteSeen): forget it, so the sheet below starts hidden.
+    // Seen live counts as shown for the visit (scores.tsx noteSeen): forget it, so the sheet below starts hidden.
     await page.evaluate(() => sessionStorage.removeItem("gys-shown-scores"));
     await pool.query("UPDATE user_settings SET hide_sports_scores = true WHERE user_id = (SELECT id FROM \"user\" WHERE username = $1)", [fixture.username("alex")]);
     // Standings hidden: one Show over the whole table, no row and no record drawn.
@@ -799,14 +774,7 @@ async function browserChecks(pool, headers, couch) {
       check(await page.getByText("what a catch").waitFor({ timeout: 5000 }).then(() => true, () => false), "Show the score unfolds the thread's talk");
       await page.evaluate(() => sessionStorage.removeItem("gys-shown-scores"));
     }
-    // The guide is its own page over the hub now (?page=guide), its Add a show in its header. Waits for its button, not for the
-    // network to go quiet: here the hub's sports reads stay open past 30 s in this browser (on A2's code too; BACKLOG 254 g).
-    await page.goto(BASE + "/home?page=guide", { waitUntil: "load" });
-    await page.locator("[data-guide-add]").first().waitFor({ timeout: 30000 });
-    await page.evaluate(() => document.querySelector("[data-guide-add]")?.scrollIntoView());
-    await page.click("[data-guide-add]");
-    await page.click('[data-search-scope="all"]');
-    await page.fill("[data-add-input]", "zt eagles");
+    await addSearch(page, "zt eagles");
     await page.waitForSelector('[data-hit-kind="team"]', { timeout: 15000 });
     const order = await page.evaluate(() => {
       const t = document.querySelector("[data-search-card], [data-sports-results]");
@@ -882,18 +850,16 @@ async function browserChecks(pool, headers, couch) {
       await shot("6-draft-page");
     } else check(false, "the draft on the series starts", dr.body);
 
-    // The guide is its own page over the hub now (?page=guide), its Add a show in its header.
-    await page.goto(BASE + "/home?page=guide", { waitUntil: "networkidle" });
-    await page.evaluate(() => document.querySelector("[data-guide]")?.scrollIntoView());
-    const sports = await page.$('[data-guide-tv-choice="sports"]');
-    if (sports) {
-      await sports.click();
-      await page.waitForSelector("[data-sports-card], [data-sports-league]", { timeout: 15000 });
-      check(!!(await page.$('[data-sports-card="93104"]')), "the guide's Sports leads with the couch's team's game");
-      await wide("the guide's Sports");
-      await shot("5-guide-sports");
-      await page.click('[data-guide-tv-choice="couch"]');
-    } else check(false, "the guide's Sports switch (no TV listings here: the switch needs them)");
+    // Home's week (?page=guide, the TV guide's old address, is there): your team's next game is in the whole of its day.
+    await page.goto(BASE + "/home?page=guide&day=2", { waitUntil: "load" });
+    await page.locator('[data-week-rest="2"]').waitFor({ timeout: 30_000 }).catch(() => {});
+    await page.locator('[data-week-rest="2"]').evaluate((e) => e.click());
+    const theirs = page.locator(`[data-day-list="2"] [data-day-league="${FB}"]`);
+    check(await theirs.waitFor({ timeout: 15_000 }).then(() => true, () => false), "Home's week: your team's league is in the whole of its day");
+    check(/Cowboys at (the )?Eagles/.test((await theirs.textContent().catch(() => "")) ?? ""), "with their game", await theirs.textContent().catch(() => null));
+    await wide("a day of Home's week");
+    await shot("5-week-day");
+    await page.keyboard.press("Escape");
 
     await page.goto(BASE + "/settings", { waitUntil: "networkidle" });
     check(!!(await page.$('[data-setting="hide-sports-scores"][data-on="on"]')), "Settings: Sports scores too, on");
@@ -903,7 +869,7 @@ async function browserChecks(pool, headers, couch) {
   }
 }
 
-// Its stand-in world is shared with scripts/dev-test/story-hub-sports.js (the design round's step 7: a live game day on the hub).
+// Its stand-in world is shared with the worlds and stories that need a sport's game day (league-story-world.js, pickem-week-world.js and others).
 module.exports = { STANDINGS, TEAMS, EVENTS, LEAGUE_NAMES, LEAGUES, FB, BB, MB, MB_TEAMS, MB_NAME, calendarsAround, cleanup, couchPictures };
 
 if (require.main === module)

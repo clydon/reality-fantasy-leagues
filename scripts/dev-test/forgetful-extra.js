@@ -12,6 +12,7 @@ const path = require("path");
 const { Pool } = require("pg");
 const World = require("./forgetful-world");
 const Walk = require("./forgetful-walk");
+const Home = require("./home-ways");
 const OUT = path.join(World.DIR, "extra");
 const only = (process.argv.find((a) => a.startsWith("--only=")) ?? "").slice(7).split(",").filter(Boolean);
 const want = (k) => !only.length || only.includes(k);
@@ -22,7 +23,7 @@ const faults = (page) =>
     const out = [];
     if (document.documentElement.scrollWidth > innerWidth + 1) out.push(`scrolls sideways: ${document.documentElement.scrollWidth}`);
     const seen = (e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && e.getBoundingClientRect().top < innerHeight && e.getBoundingClientRect().bottom > 0;
-    for (const e of document.querySelectorAll("[data-todo] *, [data-game-lines] *, [data-if-you-like] *, [data-night-plate] *, [data-upnext] *, [data-strip] *"))
+    for (const e of document.querySelectorAll("[data-todo] *, [data-game-lines] *, [data-if-you-like] *, [data-night-plate] *, [data-stage] *, [data-strip] *"))
       if (e.childElementCount === 0 && e.textContent.trim() && seen(e) && e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).overflow !== "visible" && !e.closest(".sr-only")) out.push(`cut: "${e.textContent.trim().slice(0, 50)}"`);
     const yellow = [...document.querySelectorAll("a, button, span, div")].filter((e) => {
       if (!seen(e) || e.closest("nav")) return false;
@@ -129,7 +130,9 @@ const faults = (page) =>
     say(`missed: ${(await q.page.locator('[data-mine-panel="pick"]').innerText()).replace(/\n/g, " | ")}`, await faults(q.page));
     await q.go("/home");
     await shot(q, "own-6-missed-home");
-    say(`missed, Home: ${await q.page.locator("[data-upnext-missed]").innerText().catch(() => "nothing said")}`, await faults(q.page));
+    await Home.tune(q.page, x.seasonId);
+    const says = (await q.page.locator("[data-channel]").innerText()).split("\n").filter((t) => /went in|no pick|no lineup|missed/i.test(t)).join(" | ");
+    say(`missed, Home: ${says || "nothing said"}`, await faults(q.page));
     await q.close();
   }
   // The story's frames of what came after the yes, on either build: --only=since --tag=before|after.

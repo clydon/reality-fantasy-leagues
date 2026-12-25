@@ -134,7 +134,7 @@ const where = (a, b, at = "") => {
 
   // ---- as they were, to be put back ----
   const was = {
-    settings: await rows("SELECT hide_sports_scores, hub FROM user_settings WHERE user_id = $1", [u.id]),
+    settings: await rows("SELECT hide_sports_scores FROM user_settings WHERE user_id = $1", [u.id]),
     follows: await rows("SELECT * FROM show_follows WHERE user_id = $1", [u.id]),
     seats: await rows("SELECT league_id, results_seen_through FROM league_memberships WHERE user_id = $1", [u.id]),
     shown: await rows("SELECT * FROM sports_shown WHERE user_id = $1", [u.id]),
@@ -150,17 +150,17 @@ const where = (a, b, at = "") => {
     }
   };
   /** Everything as it was but the switches: `hides` the account's, `own` each league season's. */
-  const set = async (hides, own, hub = was.settings[0]?.hub ?? null) => {
+  const set = async (hides, own) => {
     await put("show_follows", was.follows.map((f) => ({ ...f, results: own && slates.some((x) => x.season_id === f.season_id) ? own : null })));
     for (const s of was.seats) await pool.query("UPDATE league_memberships SET results_seen_through = $3 WHERE user_id = $1 AND league_id = $2", [u.id, s.league_id, s.results_seen_through]);
     await put("sports_shown", []);
     await put("sports_places", []);
-    await pool.query("UPDATE user_settings SET hide_sports_scores = $2, hub = $3 WHERE user_id = $1", [u.id, hides, hub]);
+    await pool.query("UPDATE user_settings SET hide_sports_scores = $2 WHERE user_id = $1", [u.id, hides]);
   };
   const back = async () => {
     for (const [t, k] of [["show_follows", "follows"], ["sports_shown", "shown"], ["sports_places", "places"], ["team_follows", "teams"], ["league_follows", "leagues"]]) await put(t, was[k]);
     for (const s of was.seats) await pool.query("UPDATE league_memberships SET results_seen_through = $3 WHERE user_id = $1 AND league_id = $2", [u.id, s.league_id, s.results_seen_through]);
-    for (const s of was.settings) await pool.query("UPDATE user_settings SET hide_sports_scores = $2, hub = $3 WHERE user_id = $1", [u.id, s.hide_sports_scores, s.hub]);
+    for (const s of was.settings) await pool.query("UPDATE user_settings SET hide_sports_scores = $2 WHERE user_id = $1", [u.id, s.hide_sports_scores]);
   };
 
   try {
@@ -191,9 +191,8 @@ const where = (a, b, at = "") => {
     );
     const L = `/league/${LEAGUE}`;
     const pages = [
-      ["home", "/home", { hub: "today" }],
-      ["channels", "/home", { hub: "channels" }],
-      ["on tv", "/home?page=guide", { hub: "today" }],
+      ["home", "/home"],
+      ["home's week", "/home?page=guide"],
       ["schedule", `${L}/schedule`],
       ["standings", `${L}/schedule?view=standings`],
       ["playoffs", `${L}/schedule?view=playoffs`],
@@ -214,8 +213,8 @@ const where = (a, b, at = "") => {
     /** Every page in one setting, each on a phone that's never been here. */
     const walk = async (name, hides, own, slow) => {
       const out = {};
-      for (const [page, url, o = {}] of pages) {
-        await set(hides, own, "hub" in o ? o.hub : null);
+      for (const [page, url] of pages) {
+        await set(hides, own);
         const b = await open({ user: WHO, pass: PASS, width, keep: true });
         const answers = {};
         try {

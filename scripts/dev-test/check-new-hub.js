@@ -1,4 +1,4 @@
-// Dev-only check for the hub (docs/PLAN-new-design.md step 0d's port, step 8's real data), against the dev server, on
+// Dev-only check for the couch's own read and its pages (docs/PLAN-new-design.md step 0d's port, step 8's real data), against the dev server, on
 // new-fixture.js's couch plus hub-fixture.js's two finished seasons (ZT Survivor 49 and 50):
 //   API, GET /api/couches/[id]/hub:
 //   - power rankings are Couch points (2026-10-31, couch-points.ts): everyone on the couch, 10 for joining it, its games
@@ -13,23 +13,23 @@
 //     app; head to head still from each season's own /games tables;
 //   - the trophy shelf: titles, a plaque per finished game, who won it again (riley won both Outlasts), the records;
 //   - your games (with your place), your numbers, the couch's accolades;
-//   - the guard: sam (on Episode 3 of 51) gets the standings as his /games has them at his mark, and the feed leaves out
-//     what others said since an episode he hasn't seen aired (the Traitors' chat is folded for alex, who hasn't started
-//     it); founders don't show as "joined"; someone off the couch gets a 404;
+//   - the guard: sam (on Episode 3 of 51) gets the standings as his /games has them at his mark, and what's said on the couch (`talk`)
+//     leaves out what others said since an episode he hasn't seen aired, saying only that something waits (the Traitors' chat is folded
+//     for alex, who hasn't started it); a page left open since the older Home gets its list of news empty; someone off the couch gets a 404;
 //   - /api/me/home: a show's results ask you to reveal (sam) or nothing (alex).
 //   In a real browser as alex, at --width (390 by default):
-//   - the hub in each shape (?hub=focus, grow, new); the status line and Up next lead with results to reveal once alex
-//     is a week behind (and Up next's plate, Watch Episode 5, opens the show's Tonight, which asks); posters carry your best place and flip to
-//     your games; the feed; More on the couch's rows say who joins in most and who's won most, and each page opens over the hub (?page=)
+//   - Home (Channels: check-hub-channels.js has the rest of it): a move due is the bar on Survivor 51, what jordan said is on it and nothing from a show
+//     alex hasn't started; a week behind, the bar is Watch Episode 5, and it opens the show's Tonight, which asks, never the reveal;
+//   - the couch's name says who joins in most and who's won most, and each of its pages opens from there over Home (?page=)
 //     with real data (rankings: who joins in most on top, everybody's points with their wins under their name, what's behind a number
 //     under its row and adding up to it, How you earn them, and Head to head with the games behind each score; By the numbers: who's
-//     won most and the couch's own, then each show's best few as faces, one leader each, and a line that opens every stat; Previously
-//     on for two shows; the trophy shelf: who's won most, everybody's wins, the finished games by season), and back closes it; your
-//     record; the grow note's lines open their pages; then four newcomers level on Couch points share a place (5th), two of
+//     won most and the couch's own, then each show's best few as faces, one leader each, and a line that opens every stat; the trophy
+//     shelf: who's won most, everybody's wins, the finished games by season), Previously on from who's on a show (two shows of it),
+//     and back closes each; your record; then four newcomers level on Couch points share a place (5th), two of
 //     them level on messages make a named pair on a couch of eight (both faces in one square), and
 //     last year's activity brings This year back; screenshots of both pages;
-//   - Up next plays the Tune in bumper into the show; nothing wider than the screen; no page errors.
-// Screenshots of each shape (a screen at a time), the sheet and every page go to <outDir>.
+//   - nothing wider than the screen; no page errors.
+// Screenshots of Home (a screen at a time) and every page go to <outDir>.
 //
 //   npm run dev                                                  (in another terminal)
 //   node scripts/dev-test/check-new-hub.js <outDir> [--width=390] [--keep]
@@ -55,9 +55,9 @@ const args = process.argv.slice(2);
 const out = args.find((a) => !a.startsWith("--"));
 if (!out) throw new Error("usage: check-new-hub.js <outDir> [--width=390] [--keep]");
 const width = Number((args.find((a) => a.startsWith("--width=")) || "--width=390").slice(8));
-// Couch verdicts went with Rate it (shelved 2026-11-01 for React with a GIF: check-gif-reactions.js).
-// (All games, once Commercial break, left the rows for the header's Games button: its page is still ?page=break.)
 const PAGES = ["rankings", "numbers", "previously", "trophies"];
+/** The couch's own pages' rows in its sheet (its name on Home opens it); Previously on is a show's, from who's on it. */
+const ROWS = { rankings: "points", numbers: "numbers", trophies: "trophies" };
 
 let failures = 0;
 function check(ok, what, detail = "") {
@@ -338,11 +338,10 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
     const acc = Object.fromEntries(alexHub.accolades.map((a) => [a.key, a]));
     check(acc.shows?.userId === riley && /2 shows/.test(acc.shows.line), "accolades: riley follows the most shows (jordan's private Traitors follow doesn't count)", JSON.stringify(acc.shows));
     check(acc.watched?.line === "4 of 4 watch it", "the most-watched show");
-    const feed = alexHub.feed;
-    check(feed.length > 0 && feed.length <= 8 && feed.every((e, i) => i === 0 || Date.parse(feed[i - 1].at) >= Date.parse(e.at)), "the feed: eight at most, newest first");
-    check(feed.some((e) => e.kind === "said" && e.text === "anyone rewatching before Tuesday?"), "the feed has what jordan said this morning");
-    check(!feed.some((e) => fixture.TRAITORS_CHAT.some(([, text]) => e.text === text)), "the Traitors' chat stays folded for alex, who hasn't started it");
-    check(!feed.some((e) => e.kind === "joined"), "founders of the couch don't show as having joined it");
+    const said = (hub) => hub.talk.bits.filter((b) => b.text).map((b) => b.text);
+    check(said(alexHub).includes("anyone rewatching before Tuesday?"), "what's said on the couch has what jordan said this morning", said(alexHub).join(" | "));
+    check(!said(alexHub).some((x) => fixture.TRAITORS_CHAT.some(([, text]) => x === text)), "the Traitors' chat stays folded for alex, who hasn't started it");
+    check(Array.isArray(alexHub.feed) && alexHub.feed.length === 0, "a page left open since the older Home gets its list of news empty, not missing");
 
     const samHub = await hubOf("sam");
     const samAll = await expected("sam");
@@ -356,7 +355,8 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
     const tableOf = async (who) => JSON.stringify((await hubOf(who)).rankings.all.map((r) => [r.userId, r.total]));
     check((await tableOf("sam")) === (await tableOf("alex")), "and Couch points are the same table for everyone");
     const after4 = fixture.CHAT.filter(([, who, type, , n, offset]) => type === "message" && who !== "sam" && (n > 4 || (n === 4 && !offset.startsWith("-")) || n === null)).map(([, , , text]) => text);
-    check(!samHub.feed.some((e) => after4.includes(e.text)), "sam's feed leaves out what others said since Episode 4 aired", JSON.stringify(samHub.feed.map((e) => e.text)));
+    check(after4.length > 0 && !said(samHub).some((x) => after4.includes(x)), "sam's leaves out what others said since Episode 4 aired", said(samHub).join(" | "));
+    check(samHub.talk.waiting.some((w) => w.seasonId === sid && w.episode > 3) && samHub.talk.waiting.every((w) => Object.keys(w).sort().join() === "episode,seasonId,userId"), "and says only whose words wait, and at which episode", JSON.stringify(samHub.talk.waiting));
     const samHome = await as.sam.call("GET", "/api/me/home");
     const alexHome = await as.alex.call("GET", "/api/me/home");
     const res = (home) => home.body.shows.find((s) => s.seasonId === sid)?.results;
@@ -371,16 +371,6 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
     close = b.close;
     const { page, BASE, errors } = b;
     await page.context().addInitScript(() => {
-      window.__vt = [];
-      const start = Document.prototype.startViewTransition;
-      if (start)
-        Document.prototype.startViewTransition = function (arg) {
-          const entry = { nav: document.documentElement.dataset.nav || null, anims: [] };
-          window.__vt.push(entry);
-          const t = start.call(this, arg);
-          t.ready.then(() => (entry.anims = document.documentElement.getAnimations({ subtree: true }).map((a) => a.effect?.pseudoElement || ""))).catch(() => {});
-          return t;
-        };
       // Next's dev badge sits over the screen's bottom-left.
       document.addEventListener("DOMContentLoaded", () => {
         const s = document.createElement("style");
@@ -403,67 +393,74 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
       }
       await page.evaluate((s) => (s ? (document.querySelector(s).scrollTop = 0) : window.scrollTo(0, 0)), scroller);
     }
-    const hubReady = async (q = "focus") => {
-      // 'load', not network idle: the guide's week (/api/listings/week, step 11 part 2) is stale-while-revalidate, so the
-      // browser answers from its cache and refreshes it in the background, a request Playwright never sees finish.
-      await page.goto(`${BASE}/home?hub=${q}`, { waitUntil: "load" });
-      await page.locator("[data-hub]").waitFor({ timeout: 30_000 });
-      await page.locator("[data-feed-list] [data-feed], [data-feed-list] p").first().waitFor({ timeout: 30_000 });
+    const homeReady = async () => {
+      // 'load', not network idle: the week's listings are stale-while-revalidate, so the browser answers from its cache and
+      // refreshes them in the background, a request Playwright never sees finish.
+      await page.goto(`${BASE}/home`, { waitUntil: "load" });
+      await page.locator("[data-channels] [data-says]").first().waitFor({ timeout: 30_000 });
+      await page.waitForTimeout(900);
+    };
+    const on = () => page.locator("[data-channel]").getAttribute("data-channel");
+    /** That show, filling the page. */
+    const tune = async (id) => {
+      if ((await on()) !== id) await page.locator(`[data-tile="${id}"]`).evaluate((e) => e.click());
+      await page.waitForFunction((x) => document.querySelector("[data-channel]")?.getAttribute("data-channel") === x, id, { timeout: 10_000 });
       await page.waitForTimeout(600);
     };
+    /** The couch's sheet, from its name. */
+    const couchSheet = async () => {
+      await page.locator("[data-hub-couch]").first().click();
+      await page.locator('[data-couch-details] [data-row="points"]').waitFor({ timeout: 15_000 });
+      await page.waitForTimeout(500);
+    };
+    const rowText = async (key) => text(`[data-couch-details] [data-row="${ROWS[key]}"]`);
+    /** One of the pages over Home, by its own way in. */
+    const openPage = async (key) => {
+      await homeReady();
+      if (ROWS[key]) {
+        await couchSheet();
+        await page.locator(`[data-couch-details] [data-row="${ROWS[key]}"]`).click();
+      } else {
+        await tune(sid);
+        await page.locator("[data-where]").first().click();
+        await page.locator("[data-who-story]").click({ timeout: 15_000 });
+      }
+      await page.waitForURL(new RegExp(`page=${key}`));
+      await page.locator(`[data-couch-page="${key}"]`).waitFor();
+      await page.waitForTimeout(700);
+    };
 
-    // ---- the hub, in each shape ----
-    let going = false;
-    for (const shape of ["focus", "grow", "new"]) {
-      await hubReady(shape);
-      if (shape === "new") going = (await page.locator("[data-get-going]").count()) === 1;
-      await fits(`hub (${shape})`);
-      await shoot(`hub-${shape}`);
-    }
-    // Get the couch going is real since step 9 (check-new-couches.js covers it).
-    // The guide is real since step 11 part 1 (check-new-guide.js), its Also on since part 2 (check-new-listings.js).
-    check((await page.locator("[data-guide]").count()) === 1 && going, "the guide is on the hub, and a new couch gets Get the couch going");
-    // Sports moved out of Your shows into the scores strip under On TV (docs/PLAN-sports-couch.md A1; check-sports-couch.js covers a
-    // couch with teams): this couch follows none, so no strip, no Scoreboard and no sports cards.
-    check(
-      (await page.locator("[data-scores-strip], [data-scoreboard], [data-score-card], [data-on-tv] [data-guide-card^='sport:']").count()) === 0,
-      "no teams, no games: no scores strip, and no Scoreboard in Your shows"
-    );
+    // ---- Home ----
+    await homeReady();
+    await tune(sid);
+    check((await page.locator("[data-act]").getAttribute("data-act")) === "move", "with moves due on Survivor 51, one is its bar", await text("[data-act]"));
+    check(/anyone rewatching before Tuesday\?/.test(await text("[data-channels]")), "what jordan said is on Home");
+    check(!/castle looks unreal|round table was brutal|shield goes to Eli/.test(await text("[data-channels]")), "and nothing from a show alex hasn't started");
+    await fits("Home");
+    await shoot("home");
 
-    // ---- the status line, Up next, Your shows and the feed ----
-    await hubReady();
-    check((await page.locator("[data-hub] [data-status]").getAttribute("data-status")) === "moves", "with moves due, the status line says so", await text("[data-hub] [data-status]"));
-    // Your shows on a couch are bands, each with everyone on its line (bands.tsx, the hub's round; the posters are the solo hub's), and On
-    // now left the hub for the watch along: the steps for both went (release 2's check; they'd failed since those rounds).
-    check((await page.locator(`[data-band="${sid}"]`).count()) === 1, "Your shows: Survivor 51's band");
-    check(/anyone rewatching before Tuesday\?/.test(await text("[data-feed-list]")), "On the couch: what jordan said");
-    check(!/castle looks unreal|round table was brutal|shield goes to Eli/.test(await text("[data-feed-list]")), "and nothing from a show alex hasn't started");
-
-    // ---- More on the couch: the rows ----
-    const keys = await page.$$eval("[data-more]", (els) => els.map((e) => e.dataset.more));
-    check(PAGES.every((k) => keys.includes(k)), "More on the couch has all four rows (rankings: something scored; trophies: a season ended)", keys.join(","));
-    check(!keys.includes("verdicts"), "and no Couch verdicts (Rate it is shelved)", keys.join(","));
+    // ---- the couch's pages, from its name ----
+    await couchSheet();
     const nowHub = await hubOf("alex");
-    const said = standing(nowHub.rankings.all, fx.users.alex);
-    check((await text('[data-more="rankings"]')).includes(said) && !/this year/i.test(await text('[data-more="rankings"]')), `the rankings row says who joins in most ("${said}"), not "this year"`, await text('[data-more="rankings"]'));
-    check(/riley has won the most, 2 of 3/.test(await text('[data-more="trophies"]')), "the trophy shelf row says who's won the most, and of how many", await text('[data-more="trophies"]'));
+    const joins = standing(nowHub.rankings.all, fx.users.alex);
+    /** What the couch's sheet says of who joins in most: whoever's first. */
+    const mostOf = (rows) => `${rows[0].userId === fx.users.alex ? "You" : rows[0].name}, the most`;
+    check((await rowText("rankings")).includes(mostOf(nowHub.rankings.all)), `the couch's name says who joins in most ("${mostOf(nowHub.rankings.all)}")`, await rowText("rankings"));
+    check(/riley has won 2/.test(await rowText("trophies")), "and who's won the most", await rowText("trophies"));
+    check(/By the numbers/.test(await rowText("numbers")), "and By the numbers");
+    await page.screenshot({ path: path.join(out, "couch-sheet.png") });
 
     // ---- each page ----
     const pageOpen = "[role=dialog][aria-hidden=false]";
     for (const key of PAGES) {
-      const row = page.locator(`[data-more="${key}"] button`);
-      await row.scrollIntoViewIfNeeded();
-      await row.click();
-      await page.waitForURL(new RegExp(`page=${key}`));
-      await page.locator(`[data-couch-page="${key}"]`).waitFor();
-      await page.waitForTimeout(700);
+      await openPage(key);
       const body = `[data-couch-page="${key}"]`;
       if (key === "rankings") {
         const mine = nowHub.rankings.all.find((r) => r.userId === fx.users.alex);
         const tabs = await page.$$eval(`${body} [data-rank-tab]`, (els) => els.map((e) => `${e.dataset.rankTab}${e.getAttribute("aria-checked") === "true" ? "*" : ""}`));
         check(tabs.join(",") === "all*,h2h", "Power rankings: joining in (open) and Head to head; no This year", tabs.join(","));
         const top = await text(`${body} [data-said]`);
-        check(top.startsWith(said), `on top, who joins in most ("${said}")`, top);
+        check(top.startsWith(joins), `on top, who joins in most ("${joins}")`, top);
         const rows = await page.$$eval(`${body} [data-people-table="points"] [data-person-row]`, (els) => els.map((e) => [e.dataset.personRow, Number(e.dataset.place), e.querySelector("[data-person-n]").textContent.trim(), e.innerText]));
         check(JSON.stringify(rows.map((r) => r.slice(0, 3))) === JSON.stringify(nowHub.rankings.all.map((r) => [r.name, r.place, String(r.total)])), "a row each, with its place and its points, as the hub says", JSON.stringify(rows));
         check(/Won 2 of 3 games/.test(rows.find((r) => r[0] === fixture.username("riley"))?.[3] ?? ""), "and each one's wins under their name: riley's 2 of 3", JSON.stringify(rows.map((r) => r[3])));
@@ -485,9 +482,6 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
         await theirs.locator("button").first().click();
         check((await page.locator(`${body} [data-person-behind] [data-behind-game]`).count()) === vs.length, `and opened, all ${vs.length} games between them, the ones still going said so`);
         await page.locator(`${body} [data-rank-tab="all"]`).click();
-      } else if (key === "break") {
-        check((await page.locator(`${body} [data-playing]`).count()) === 3, "Commercial break: the three games you're playing (not the finished ones)");
-        check((await page.locator(`${body} [data-preview]`).count()) === 0 && (await page.locator(`${body} [data-break-week]`).count()) === 1 && (await page.locator(`${body} [data-break-start]`).count()) === 1, "This week only is real (step 12), and Start a game (10 part 2b): nothing on Preview");
       } else if (key === "numbers") {
         await page.locator(`${body} [data-accolades]`).waitFor({ timeout: 20_000 });
         const accRows = await page.$$eval(`${body} [data-accolade-row]`, (els) => els.map((e) => ({ key: e.dataset.accoladeRow, faces: e.querySelector("[data-faces]")?.dataset.faces ?? null, text: e.textContent })));
@@ -544,13 +538,11 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
       } else if (key === "previously") {
         await page.locator(`${body} [data-po-last]`).first().waitFor({ timeout: 20_000 });
         const where = await page.locator(`${body} [data-previously]`).getAttribute("data-previously");
-        check(where === sid || seasons.includes(where), "Previously on opens on one of your shows");
-        await page.locator(`${body} [data-po="${sid}"]`).click();
-        await page.locator(`${body} [data-previously="${sid}"] [data-po-last]`).first().waitFor({ timeout: 20_000 });
+        check(where === sid, "Previously on opens on the show it was asked from", where);
         check(/Up to Episode 5/.test(await text(`${body} [data-po-safe]`)), "Survivor 51: up to Episode 5, nothing past it");
         check((await page.locator(`${body} [data-po-ep]`).count()) === 5 && (await page.locator(`${body} [data-po-gone] > *`).count()) === 5, "five episodes, five gone (one a week)");
         check((await page.locator(`${body} [data-po-still]`).count()) === 1, "still in, by tribe");
-        await shoot("more-previously-51", pageOpen);
+        await shoot("couch-previously-51", pageOpen);
         await page.locator(`${body} [data-po="${hx.seasons.s50}"]`).click();
         await page.locator(`${body} [data-previously="${hx.seasons.s50}"] [data-po-last]`).first().waitFor({ timeout: 20_000 });
         check((await page.locator(`${body} [data-po-ep]`).count()) === 13, "Survivor 50: all thirteen, to the finale");
@@ -561,14 +553,15 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
         check((await page.locator(`${body} [data-plaque]`).count()) === 3 && /won again/.test(await text(body)), "then the three finished games, by season, and the one won again");
         check((await page.locator(`${body} [data-record]`).count()) > 0 && (await page.locator(`${body} [data-record]`).count()) <= t.records.length, "and the couch's records");
       }
-      await fits(`More › ${key}`);
-      await shoot(`more-${key}`, pageOpen);
+      await fits(`the couch's ${key}`);
+      await shoot(`couch-${key}`, pageOpen);
       await page.goBack();
       await page.waitForTimeout(600);
       check(!page.url().includes("page=") && new URL(page.url()).pathname === "/home", `back closes ${key}`);
     }
 
     // ---- your page's numbers, and your record behind them (settings/you-record.tsx) ----
+    await homeReady();
     await page.locator("[data-you-door]").click();
     await page.locator("[data-your-record]").waitFor({ timeout: 30_000 });
     const me = nowHub.rankings.all.find((r) => r.userId === fx.users.alex);
@@ -584,52 +577,19 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
     await page.keyboard.press("Escape");
     await page.waitForTimeout(500);
 
-    // ---- the grow note's lines open their pages ----
-    await hubReady("grow");
-    check((await page.locator("[data-grow]").count()) === 3, "grows with you: rankings, By the numbers and the trophy shelf are all in, so each is a way in");
-    await page.locator('[data-grow="trophies"]').click();
-    await page.waitForURL(/page=trophies/);
-    // (It slides in: wait for it rather than asking the instant the address changes.)
-    const opened = await page.locator('[data-couch-page="trophies"]').waitFor({ state: "visible", timeout: 5000 }).then(() => true, (e) => e.message.split("\n")[0]);
-    check(opened === true, "and opens its page", opened);
-    if (opened !== true) await page.screenshot({ path: path.join(out, "grow-trophies-failed.png") });
-    await page.goBack();
-    await page.waitForTimeout(500);
-
-    // ---- a week behind: results lead ----
+    // ---- a week behind: the one to watch leads ----
     await markTo("alex", 4);
-    await hubReady();
-    check((await page.locator("[data-hub] [data-status]").getAttribute("data-status")) === "reveal" && /Watch Ep(isode)? 5/.test(await text("[data-hub] [data-status]")), "a week behind: what's first is the one to watch", await text("[data-hub] [data-status]"));
-    check((await page.locator("[data-upnext]").getAttribute("data-upnext")) === "reveal" && /Results wait until you've seen it/.test(await text("[data-upnext-plate]")), "on Up next's plate, its results waiting", await text("[data-upnext]"));
-    await page.screenshot({ path: path.join(out, "hub-results-in.png") });
-    await page.locator('[data-upnext-plate="reveal"]').click();
+    await homeReady();
+    await tune(sid);
+    check((await page.locator("[data-act]").getAttribute("data-act")) === "watch" && /Watch Ep(isode)? 5/.test(await text("[data-act]")), "a week behind: the bar is the one to watch", await text("[data-act]"));
+    await page.screenshot({ path: path.join(out, "home-a-week-behind.png") });
+    await page.locator("[data-act]").click();
     await page.waitForURL(`**/show/${sid}/tonight`);
     await page.locator("[data-seen-it='5']").waitFor({ timeout: 20_000 });
-    check(!/page=reveal/.test(page.url()), "its plate opens the show's Tonight, never the reveal: Seen it? is asked there", page.url());
+    check(!/page=reveal/.test(page.url()), "it opens the show's Tonight, never the reveal: Seen it? is asked there", page.url());
     await markTo("alex", 5);
 
-    // ---- Up next grows its art into the show bar ----
-    await hubReady();
-    await page.evaluate(() => (window.__vt.length = 0));
-    await page.locator("[data-art-scope] h2 a").click();
-    // Since 2026-10-30: the Tune in bumper (src/new/tune-in.tsx; check-tune-in.js checks it beat by beat).
-    await page.locator("[data-tune-in]").waitFor({ timeout: 3000 });
-    await page.waitForURL(`**/show/**/tonight`);
-    await page.locator("[data-tune-in]").waitFor({ state: "detached", timeout: 8000 });
-    // With no view transition under it (its snapshot froze the bumper mid-move: nav.tsx, NavMotion).
-    const vts = await page.evaluate(() => window.__vt.map((v) => v.nav));
-    check(vts.length === 0, "Up next: the Tune in bumper plays into the show, no view transition under it", JSON.stringify(vts));
-
     // ---- two newcomers level on Couch points share a place; last year's activity brings This year back ----
-    const openPage = async (key) => {
-      await hubReady();
-      const row = page.locator(`[data-more="${key}"] button`);
-      await row.scrollIntoViewIfNeeded();
-      await row.click();
-      await page.waitForURL(new RegExp(`page=${key}`));
-      await page.locator(`[data-couch-page="${key}"]`).waitFor();
-      await page.waitForTimeout(700);
-    };
     const newcomers = { kat: crypto.randomUUID(), lee: crypto.randomUUID(), mo: crypto.randomUUID(), nia: crypto.randomUUID() };
     try {
       for (const [who, id] of Object.entries(newcomers)) {
@@ -669,10 +629,10 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
         const tabs = await page.$$eval('[data-couch-page="rankings"] [data-rank-tab]', (els) => els.map((e) => `${e.dataset.rankTab}${e.getAttribute("aria-checked") === "true" ? "*" : ""}`));
         check(tabs.join(",") === "year*,all,h2h" && /Points this year/.test(await text('[data-couch-page="rankings"] [data-people-table="points"]')), "with last year's activity: This year is back and opens first", tabs.join(","));
         await shoot("rankings-this-year", pageOpen);
-        await page.goBack();
-        await page.waitForTimeout(600);
-        const want = standing(withYear.rankings.year, fx.users.alex);
-        check((await text('[data-more="rankings"]')).includes(want), `and the hub's row reads this year's table ("${want}")`, await text('[data-more="rankings"]'));
+        await homeReady();
+        await couchSheet();
+        const want = mostOf(withYear.rankings.year);
+        check((await rowText("rankings")).includes(want), `and the couch's name reads this year's table ("${want}")`, await rowText("rankings"));
       } finally {
         await dropLastYear();
       }

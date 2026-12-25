@@ -32,7 +32,7 @@ const W = Number(opt("width", 390)), H = Number(opt("height", 844));
     await c.sync(M.draftOpenAtStart(snap, first));
     const people = c.doc.world.people.map((x) => x.id);
     const where = { hub: "/home", tonight: `/show/${c.season}/tonight`, games: `/show/${c.season}/games`, page: `/show/${c.season}/game/${c.league("fantasy")}`, room: `/show/${c.season}/blind?game=${c.league(first)}` };
-    const ready = { hub: "[data-upnext-plate], main", tonight: "[data-strip]", games: '[id^="game-"]', page: "[data-game-page]", room: "[data-draft]" };
+    const ready = { hub: "[data-channels] [data-says]", tonight: "[data-strip]", games: '[id^="game-"]', page: "[data-game-page]", room: "[data-draft]" };
     const shoot = async (who, pid, tag) => {
       const b = await open({ user: c.ids.users[pid].username, pass: c.Live.PASSWORD, width: W, height: H, motion: "reduce" });
       try {
@@ -45,7 +45,7 @@ const W = Number(opt("width", 390)), H = Number(opt("height", 844));
           const id = `${who}${tag}-${k}`;
           await b.page.screenshot({ path: path.join(OUT, id + ".png") });
           fs.writeFileSync(path.join(OUT, id + ".txt"), await b.page.evaluate(() => document.body.innerText.slice(0, 1500)));
-          const strip = await b.page.locator("[data-strip], [data-upnext-plate]").first().innerText().catch(() => "");
+          const strip = await b.page.locator("[data-strip], [data-stage] [data-act]").first().innerText().catch(() => "");
           console.log(id, "·", strip.replace(/\s+/g, " ").slice(0, 90));
         }
       } finally {

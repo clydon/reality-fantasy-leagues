@@ -11,7 +11,7 @@
 //   node scripts/lane.js dev                         (in another terminal; BASE from .env.local)
 //   node scripts/dev-test/check-flashes.js [--width=390] [--only=<journey>] [--shots=<dir>] [--keep] [--warm]
 //
-// Journeys: hub-upnext (the hub's Up next, its show link, the user's example), hub-show (Your shows' card), tab-<tab> (the
+// Journeys: hub-upnext (Home's Go to show, under the show's name; the user's example), hub-show (the lit poster, tapped again), tab-<tab> (the
 // show's tab bar from Tonight: Episodes, Games, Cast, Chat, which opens at its newest message), and fresh loads
 // of the hub, the show's Tonight, Episodes, Games, Cast, Chat, Settings. --warm visits each page once first (the dev
 // server compiles a page the first time it's asked for, which is a dev-only wait). Brings new-fixture.js up and takes it
@@ -291,7 +291,7 @@ function analyse(log, endPath) {
       await page.locator(sel).first().click();
       await page.waitForURL((u) => u.pathname.startsWith(S), { timeout: 20000 });
     };
-    await journey("hub-upnext", { from: "/home", go: tap(`[data-upnext] a[href^="${S}"]`) });
+    await journey("hub-upnext", { from: "/home", go: tap(`[data-door] a[href^="${S}"]`) });
     // A tab of the show by its tab bar, from Tonight.
     const tabTo = (name) => async (page) => {
       // Next's dev badge sits over the first tab (Tonight); production has none.
@@ -302,18 +302,18 @@ function analyse(log, endPath) {
     for (const t of ["Episodes", "Games", "Cast", "Chat"]) await journey(`tab-${t.toLowerCase()}`, { from: `${S}/tonight`, go: tabTo(t) });
     // Tonight after another tab of the show has said the page is whole (the third review, finding 2): its own sections, once.
     await journey("games-tonight", { from: `${S}/games`, go: tabTo("Tonight") });
-    // The show again with no bumper (motion off, or a link): back to Home from Games, then Up next's link into the show.
+    // The show again with no bumper (motion off, or a link): back to Home from Games, then Go to show.
     await journey("again-tonight", {
       from: `${S}/games`,
       go: async (page) => {
         await page.locator("button", { hasText: /^\s*Home\s*$/ }).first().click();
         await page.waitForURL((u) => u.pathname === "/home", { timeout: 20000 });
         await page.evaluate(() => (window.__ndMotion = "off"));
-        await page.locator(`[data-upnext] a[href^="${S}"]`).first().click({ timeout: 30000 });
+        await page.locator(`[data-door] a[href^="${S}"]`).first().click({ timeout: 30000 });
         await page.waitForURL((u) => u.pathname === `${S}/tonight`, { timeout: 20000 });
       },
     });
-    await journey("hub-show", { from: "/home", go: tap(`[data-flip] a[href^="${S}"], a[data-poster][href^="${S}"], [data-poster] a[href^="${S}"]`) });
+    await journey("hub-show", { from: "/home", go: tap(`[data-tile="${S.split("/").pop()}"][data-lit]`) });
     for (const [name, p] of [
       ["load-hub", "/home"],
       ["load-tonight", `${S}/tonight`],

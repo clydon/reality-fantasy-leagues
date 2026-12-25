@@ -2,7 +2,7 @@
 // three games, riley, jordan and sam on it; a ZT Traitors season it only watches), draft-fixture.js's couch about to draft, and a desk
 // admin of its own (zt_nd_desk, removed with new-fixture's down). It was the check of the light theme (check-new-studio.js), whose half
 // went with light mode (the user, 2026-12-23).
-//   Every screen (signed out, the hub's two shapes, a show's five tabs and its pages, Games you run and the pages under it, a game's
+//   Every screen (signed out, Home and what opens over it, a show's five tabs and its pages, Games you run and the pages under it, a game's
 //   Manage this game and a Who's playing sheet, the draft room, Settings, the desk, a few sheets, the landing's guide reel scrolled to
 //   its end, a quiet toast), screenshotted, and audited from the pixels behind each piece of text: yellow as text, an icon, a border or
 //   an outline on a light ground fails (the yellow rule: chyron-line), and so does text under 3:1 against what's behind it (4.5:1 is
@@ -260,10 +260,9 @@ const AUDIT = async (shot) => {
       ["signin", null, "/signin"],
       ["start-1", null, "/start/1"],
       ...(code ? [["join-invite", null, `/join/${code}`]] : []),
-      ["hub-focus", "alex", "/home?hub=focus"],
-      ["hub-grow", "alex", "/home"],
-      ["hub-profile-sheet", "alex", "/home?hub=focus", (pg) => tap(pg, pg.locator("header button[aria-label*='rofile'], [data-profile-face], header button").first())],
-      ["hub-bell", "alex", "/home?hub=focus", (pg) => tap(pg, pg.locator("[data-bell]"))],
+      ["home", "alex", "/home"],
+      ["home-couch-sheet", "alex", "/home", (pg) => tap(pg, pg.locator("[data-hub-couch]").first())],
+      ["home-bell", "alex", "/home", (pg) => tap(pg, pg.locator("[data-bell]"))],
       ["tonight", "alex", `/show/${sid}/tonight`],
       ["games-your-moves", "alex", `/show/${sid}/games`, (pg) => tap(pg, pg.locator('[data-your-move="lineup"]'))],
       ["episodes", "alex", `/show/${sid}/episodes`],

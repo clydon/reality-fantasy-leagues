@@ -24,7 +24,7 @@
 //                 is the chat after
 //   on the couch  the GIFs, the words, what waits, and each one's way in
 //   below         the week: slid, its title is the day; a day's whole list, the day after it, and a night planned from its row; each of us, a tap
-//                 opening their shelf; Who joins in, the trophy shelf and By the numbers from the couch's name, the story so far from who's on a show; and no More
+//                 opening their shelf; Who joins in, the trophy shelf and By the numbers from the couch's name, the story so far from who's on a show
 //   seen          I've seen it on a show only watched: at once, once for a double tap, saved, Undo; one that doesn't save goes back; on a show
 //                 played, its reveal, which asks first
 //   notes         one left for me: its envelope, that it waits and where; I've seen it opens it, and it's been read; one of mine: left from Where
@@ -33,8 +33,9 @@
 //   tour          ?tour=1 plays through, each step lighting something of Channels'
 //   no couch      someone on none: their shows, how to start one, and nothing of a couch's; the night their last one aired on Reddit (made up here),
 //                 asked for after the page is up, there from the first paint the next time, its sheet, and nothing where nobody talked about it
-//   the switch    whoever has never touched it, or has no settings at all, has the new Home from the first paint, and from what the phone kept; Settings puts
-//                 the older one back and takes it off again, with Undo, and Home is the one it says from the first paint
+//   everybody     whoever turned it off while there was an older Home, never touched that switch, or has no settings at all, has Channels from the first
+//                 paint, and from what the phone kept; Settings has no switch for it, and an app left open since then can say it wants the older one:
+//                 nothing's refused, nothing's kept
 // Needs the app at BASE on the world's clock (hub-i-world.js's header) and a local database; writes to zt_hi_ people only, and puts back what
 // it changes. Exit 1 on a failure.
 require("dotenv").config({ path: ".env.local", quiet: true });
@@ -82,10 +83,11 @@ const shut = async (page) => {
 };
 const ids = Object.fromEntries(Object.entries(WORLD.seasons).map(([k, s]) => [k, s.seasonId]));
 
-/** A thumb on a poster, slid into sight first and the row at rest: Add stands over one that's at its edge, and a tap on a moving row only stops it. */
+/** A thumb on a poster, slid into sight first and the row at rest: Add stands over one that's at its edge, and a tap on a moving row only stops it. (Into sight is
+ *  clear of the row's own scroll padding, 92 on the right: the browser driver slides one under that along by itself, in the moment before its tap.) */
 const tapTile = async (page, id) => {
   const tile = page.locator(`[data-tile="${id}"]`);
-  await tile.evaluate((e) => ((r, w) => (r.left < w.left || r.right > w.right - 62) && e.scrollIntoView({ inline: "center", block: "nearest", behavior: "instant" }))(e.getBoundingClientRect(), e.parentElement.getBoundingClientRect()));
+  await tile.evaluate((e) => ((r, w) => (r.left < w.left + 44 || r.right > w.right - 92) && e.scrollIntoView({ inline: "center", block: "nearest", behavior: "instant" }))(e.getBoundingClientRect(), e.parentElement.getBoundingClientRect()));
   await page.waitForTimeout(300);
   await tile.tap();
 };
@@ -809,7 +811,6 @@ const PARTS = {
         check(await page.locator("[data-where-ask]").waitFor({ timeout: 10000 }).then(() => true, () => false), "Add asks where I am in it");
         await shut(page);
       }
-      check((await page.locator("[data-more-couch]").count()) === 0, "there's no More");
       await page.evaluate(() => scrollTo(0, 0));
       await page.locator("[data-hub-couch]").tap();
       const points = page.locator('[data-row="points"], [data-points]').or(sheet(page).getByText("Who joins in")).first();
@@ -1070,83 +1071,61 @@ const PARTS = {
     }
   },
 
-  "the switch": async () => {
+  everybody: async () => {
     const me = WORLD.users.alex;
     const kept = async () => (await q("SELECT hub FROM user_settings WHERE user_id = $1", [me]))[0]?.hub;
     const [{ was }] = await q("SELECT to_jsonb(s) AS was FROM user_settings s WHERE user_id = $1", [me]);
-    /** Their settings as they were, but for this. */
-    const back = async (hub) => (await q("DELETE FROM user_settings WHERE user_id = $1", [me]), await q("INSERT INTO user_settings SELECT * FROM jsonb_populate_record(NULL::user_settings, $1::jsonb)", [JSON.stringify({ ...was, hub })]));
-    // On its own clock: Undo lets a tap go in its first moment (ui/toast.tsx), which on a stopped one never passes.
+    // On its own clock, as a phone's is: a stopped one keeps what's on its way from landing.
     const { page, close } = await phone("alex", { clock: false });
     try {
-      // Which of the two was ever on the page, from its first paint.
+      // What was ever on the page, from its first paint: Channels' own shape while it loads, then Channels.
       const seen = new Set();
       await page.exposeFunction("__saw", (x) => seen.add(x));
-      // (Each has its loading look, the older one's with the next thing already under it, out of sight: the bar over it says whose it is.)
       await page.addInitScript(() => {
         const is = (s) => !!document.querySelector(s);
-        const which = () => (is("[data-channels]") ? (is("[data-upnext]") ? "both" : "new") : is("[data-upnext]") ? "older" : !is("[data-home-loading]") ? "-" : is("[data-top-start]:not([data-foot-start])") ? "older" : "new");
+        const which = () => (is("[data-channels]") ? "channels" : is("[data-home-loading]") ? "loading" : is("[data-hub]") ? "something else" : "-");
         new MutationObserver(() => window.__saw(which())).observe(document, { childList: true, subtree: true });
       });
       // The next page opens with nothing of Home kept on the phone. (The app keeps it once more as a page goes.)
       await page.addInitScript(() => sessionStorage.getItem("zt-fresh") && (sessionStorage.removeItem("zt-fresh"), localStorage.removeItem("gys.kept-reads")));
       const forget = () => page.evaluate(() => sessionStorage.setItem("zt-fresh", "1")).catch(() => {});
-      const first = async (which) => {
+      const first = async () => {
         seen.clear();
         await page.goto(`${BASE}/home`, { waitUntil: "load", timeout: 180000 });
-        await page.locator(which === "new" ? "[data-channels]" : "[data-upnext]").waitFor({ timeout: 60000 });
+        await page.locator("[data-channels] [data-says]").first().waitFor({ timeout: 60000 }).catch(() => {});
         await page.waitForTimeout(1500);
-        return [...seen].filter((x) => x !== "-").join() === which;
+        return seen.has("channels") && !seen.has("something else");
       };
-      for (const [who, sql] of [["somebody who has never touched the switch", "UPDATE user_settings SET hub = NULL WHERE user_id = $1"], ["somebody with no settings at all", "DELETE FROM user_settings WHERE user_id = $1"]]) {
+      for (const [who, sql] of [
+        ["somebody who'd turned it off while there was an older one", "UPDATE user_settings SET hub = 'today' WHERE user_id = $1"],
+        ["somebody who never touched the switch", "UPDATE user_settings SET hub = NULL WHERE user_id = $1"],
+        ["somebody with no settings at all", "DELETE FROM user_settings WHERE user_id = $1"],
+      ]) {
         await q(sql, [me]);
         await forget();
-        check(await first("new"), `${who}: the new Home from the first paint, and never the older one`, [...seen]);
-        check(await first("new"), "and again, from what the phone kept", [...seen]);
+        check(await first(), `${who}: Channels from the first paint, and nothing else`, [...seen]);
+        check(await first(), "and again, from what the phone kept", [...seen]);
       }
-      await back(null);
-
+      await q("DELETE FROM user_settings WHERE user_id = $1", [me]);
+      await q("INSERT INTO user_settings SELECT * FROM jsonb_populate_record(NULL::user_settings, $1::jsonb)", [JSON.stringify({ ...was, hub: "today" })]);
       await page.goto(`${BASE}/settings`, { waitUntil: "load", timeout: 180000 });
-      const row = page.locator('[data-setting="hub"]');
-      const ready = async () => (await row.waitFor({ timeout: 60000 }), await row.scrollIntoViewIfNeeded(), await page.waitForTimeout(500));
-      const on = () => row.getAttribute("aria-checked");
-      await ready();
-      check((await on()) === "true" && /Turn it off to get the old one back/.test(await row.innerText()), "The new Home, on their page: on, and how to get the old one", await row.innerText());
+      await page.locator("[data-setting]").first().waitFor({ timeout: 60000 });
+      await page.waitForTimeout(800);
+      check((await page.locator('[data-setting="hub"]').count()) === 0 && !/new home|old one back/i.test(await page.locator("body").innerText()), "Settings has no switch for it");
       await shot(page, "settings");
-      await row.tap();
-      await page.waitForTimeout(900);
-      check((await on()) === "false" && (await kept()) === "today" && /You have the old one/.test(await row.innerText()), "off, and kept on the account", [await kept(), await row.innerText()]);
-      await shot(page, "settings-off");
-      check(await first("older"), "Home is the older one, from the first paint", [...seen]);
-      await q("UPDATE user_settings SET hub = NULL WHERE user_id = $1", [me]);
-      check(await first("new"), "turned on from another phone: the new one here from the first paint, whatever this one kept", [...seen]);
-      await q("UPDATE user_settings SET hub = 'today' WHERE user_id = $1", [me]);
-      await page.goto(`${BASE}/settings`, { waitUntil: "load" });
-      await ready();
-      await row.tap();
-      await page.waitForTimeout(900);
-      check((await on()) === "true" && (await kept()) === "channels", "on again", await kept());
-      check(await first("new"), "and Home is the new one from the first paint", [...seen]);
-      await page.goto(`${BASE}/settings`, { waitUntil: "load" });
-      await ready();
-      await row.tap();
-      await page.getByRole("button", { name: "Undo" }).waitFor();
-      await page.waitForTimeout(500);
-      await page.getByRole("button", { name: "Undo" }).tap();
-      await page.waitForTimeout(1800);
-      check((await on()) === "true" && (await kept()) === "channels", "off, and Undo puts it back", await kept());
-      // An app that's been open since before everybody had it says off as null.
+      // An app that's been open since there were two of them can still say which it wants.
       const put = async (hub) => (await page.request.put(`${BASE}/api/me/profile`, { data: { hub }, headers: { origin: BASE } })).status();
-      check((await put(null)) === 200 && (await kept()) === "today" && (await put("other")) === 400, "off from an app opened before the release is off; a word it doesn't know isn't kept", await kept());
+      await q("UPDATE user_settings SET hub = NULL WHERE user_id = $1", [me]);
+      check((await put("today")) === 200 && (await put(null)) === 200 && (await kept()) === null, "an app left open since then isn't refused, and nothing's kept of it", await kept());
     } finally {
       await close();
-      await back("channels");
+      await q("DELETE FROM user_settings WHERE user_id = $1", [me]);
+      await q("INSERT INTO user_settings SELECT * FROM jsonb_populate_record(NULL::user_settings, $1::jsonb)", [JSON.stringify(was)]);
     }
   },
 };
 
 (async () => {
-  await q("UPDATE user_settings SET hub = 'channels' WHERE user_id = ANY($1::text[])", [Object.values(WORLD.users)]);
   for (const [name, run] of Object.entries(PARTS)) {
     if (!name.includes(arg("only", ""))) continue;
     console.log(`-- ${name}`);

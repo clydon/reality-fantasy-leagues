@@ -20,8 +20,8 @@
 //   In a real browser at --width (390 by default): the hub's header naming its couch (opening Your couches), alex's profile
 //   couch line and the switcher (the hub's couch first as a card with Couch settings, no "details" row; switching couches,
 //   saved to his account too, and back), Couch settings (members, code, seasons, Make someone else the owner, leaving it
-//   guarded), starting a couch (Get the couch going with its
-//   code), joining one with the code boxes (to its invite page); kat's invite page (Join the couch, then each game's
+//   guarded), starting a couch (its code on its own
+//   sheet), joining one with the code boxes (to its invite page); kat's invite page (Join the couch, then each game's
 //   button), joining Weekly Lineup live with a team, Tonight's catch-up strip and a catch-up reveal, Commercial break's
 //   Join a game; alex's request in Games you run's Needs you (Let in), Manage this game's Who can join, the show's ⋯ Invite a friend
 //   (Members' Invite went with Members & roles in settings Round 3a: inviting is the couch's, so the ⋯'s is the one now),
@@ -358,18 +358,19 @@ async function newcomer(pool, who) {
       check(/^[A-HJ-NP-Z2-9]{6}$/.test(bookCode ?? ""), "ZT Book Club is ready, with a code to send", bookCode);
       await shot("couch-made", page);
       await sheet(page).getByRole("button", { name: "Go to ZT Book Club" }).click();
-      await page.locator("[data-get-going]").waitFor({ timeout: 15_000 });
-      const going = await page.locator("[data-get-going]").innerText();
-      check(new RegExp(`Send ${bookCode}\\. 1 on the couch so far`).test(going.replace(/\n/g, " ")), "the hub: Get the couch going, with the code and who's on it", going.replace(/\n/g, " | "));
-      await fits("a new couch's hub", page);
-      await shot("get-going", page);
-      await page.locator('[data-go-step="3"]').click();
+      // Home on a couch with nobody else on it: the couch's own sheet has the code (Home itself asks who they watch with once nothing's due:
+      // tests/next-thing.test.js).
+      await page.locator('[data-hub-couch="ZT Book Club"]').waitFor({ timeout: 15_000 });
+      await fits("a new couch's Home", page);
+      await shot("new-couch-home", page);
+      await page.locator('[data-hub-couch="ZT Book Club"]').click();
+      await page.locator("[data-couch-switcher] [data-couch-settings]").click();
       await sheet(page).locator(`[data-invite-code="${bookCode}"]`).waitFor({ timeout: 10_000 });
-      check(true, "Invite more people opens the code");
+      check(true, "the new couch's own sheet has the code to send");
       await page.keyboard.press("Escape");
       await sheetGone(page);
-      await page.locator("[data-foot-join]").scrollIntoViewIfNeeded();
-      await page.locator("[data-foot-join]").click();
+      await page.locator('[data-hub-couch="ZT Book Club"]').click();
+      await sheet(page).getByText("Join a couch", { exact: true }).click();
       await page.locator("[data-code-boxes] input").first().waitFor();
       await page.locator("[data-code-boxes] input").first().click();
       await page.keyboard.type(made.body.code.toLowerCase());

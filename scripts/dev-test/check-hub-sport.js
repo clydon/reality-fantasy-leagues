@@ -5,7 +5,7 @@
 //
 //   first      a phone that's never been to Home, two teams in two leagues: up on the home read alone, on the game that's on, and nothing in the first
 //              view moves or changes for another after; no score in that read, holding them or not; with nothing of the leagues' days kept, the teams are
-//              there without their games, whose lines come into room held for them; nobody else's read, nor today's Home's, says any of it
+//              there without their games, whose lines come into room held for them; nobody else's read says any of it
 //   no sport   someone who follows none asks none of sport's reads, and sees only who's watching
 //   held       on now: no score asked for, none on the phone, in the page, its labels, the poster's word or the league's line; the way in is there
 //   kept       opened again with the server 3 s away: it opens on the game, and nothing in the first view moves when the answers land
@@ -17,7 +17,6 @@
 //   over       held, "It's over" with the next one; told, who won
 //   ahead      tomorrow: the time is the number, and nothing's held
 //   due        a pick due on the team's next game (this week's own, on the real clock) is its bar, and opens the pick
-//   the switch off, today's Home has its scores strip
 // Needs a fresh dev server on the world's clock with the stand-in ESPN (.ui-atlas/hub-dev.sh: SPORTS_TAPE_URL to espn-at.js) and a local database;
 // writes to zt_hi_ people only. Exit 1 on a failure.
 require("dotenv").config({ path: ".env.local", quiet: true });
@@ -52,7 +51,6 @@ async function stage(name) {
   execFileSync(process.execPath, ["scripts/dev-test/hub-i-world.js", "up", `--stage=${name}`, ...(name === "D3" ? ["--now", "--teams=alex:football/nfl:17"] : [])], { stdio: "ignore" });
   world = JSON.parse(fs.readFileSync(path.join(".ui-atlas", "hub-i", "world.json"), "utf8"));
   clock = JSON.parse(fs.readFileSync(path.join(".ui-atlas", "hub-i", "clock.json"), "utf8"));
-  await q("UPDATE user_settings SET hub = 'channels' WHERE user_id = ANY($1::text[])", [Object.values(world.users)]);
   await new Promise((f) => setTimeout(f, 1500)); // the server reads its clock each second
 }
 
@@ -131,13 +129,6 @@ const PARTS = {
     check(became(cold, "row").length === 1 && became(cold, "channel").length === 1 && /On now/.test(end.tags), "they come, and nothing changes place", [became(cold, "row"), became(cold, "channel"), end.tags]);
     const casey = await visit("casey");
     check(!casey.first && casey.seen[0].row && !/"holds"|"first"/.test(casey.home), "someone with no sport: nothing more in their home read", casey.home.slice(-200));
-    await q("UPDATE user_settings SET hub = 'today' WHERE user_id = $1", [me]);
-    const off = await visit("alex", null, "[data-scores-strip]");
-    check(!/first=/.test(off.url) && !off.first && off.home.length > 1000, "the switch off: the older Home asks for none of it and is sent none", off.url);
-    await q("UPDATE user_settings SET hub = NULL WHERE user_id = $1", [me]);
-    const never = await visit("alex");
-    check(never.first && never.seen[0].channel === NE, "somebody who has never touched the switch: up on the home read, on the game that's on", never.seen[0]);
-    await q("UPDATE user_settings SET hub = 'channels' WHERE user_id = $1", [me]);
     await q("DELETE FROM team_follows WHERE user_id = $1 AND league = 'hockey/nhl'", [me]);
     await q("DELETE FROM league_follows WHERE user_id = $1 AND league = 'hockey/nhl'", [me]);
   }],
@@ -358,19 +349,6 @@ const PARTS = {
       check(!/\/game\//.test(b.page.url()), "the league's line opens the league");
     } finally {
       await b.close();
-    }
-  }],
-
-  "the switch": ["G3", async () => {
-    await q("UPDATE user_settings SET hub = 'today' WHERE user_id = $1", [world.users.alex]);
-    const b = await phone("alex");
-    try {
-      await b.page.goto(`${BASE}/home`, { waitUntil: "load", timeout: 180000 });
-      await b.page.locator("[data-scores-strip]").waitFor({ timeout: 60000 });
-      check((await b.page.locator("[data-channels]").count()) === 0 && (await b.page.locator("[data-league-card]").count()) === 1, "off: the older Home, its scores strip and its league's card");
-    } finally {
-      await b.close();
-      await q("UPDATE user_settings SET hub = 'channels' WHERE user_id = $1", [world.users.alex]);
     }
   }],
 

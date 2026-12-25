@@ -94,12 +94,7 @@ async function main() {
     if (run("day-conor"))
       await shoot("day-conor", "alex", {
         path: `/league/${FB}`,
-        go: async (pg) => {
-          // Production's This week folds its finished games: opened first.
-          await pg.locator("[data-finished-fold]").click({ timeout: 3000 }).catch(() => {});
-          await pg.waitForTimeout(600);
-          await toDay(pg);
-        },
+        go: toDay,
       });
     if (run("standings-conor"))
       await shoot("standings-conor", "alex", {

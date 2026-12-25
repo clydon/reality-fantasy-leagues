@@ -5,7 +5,7 @@
 //   - the four switches (migration 0137; share_gifs since 0162, in place of share_ratings); the profile's sharing (Everything by
 //     default) and its lines ("zt_nd_alex is up to Episode 5 of ..."), refusals, a level, one switch over a level;
 //   - Where I am: what someone watches and how far they are on everyone's home read (members' `at`) and the space's people
-//     (`seen`), the couch's shows, the feed's "started watching", reveal lines (read, and none written while it's off), First to
+//     (`seen`), the couch's shows, the episode her words come with on Home, reveal lines (read, and none written while it's off), First to
 //     finish and the chat's fold by progress (and its push's words, through fake-push.js) all answer to it; a show watched
 //     privately never shows;
 //   - When I'm watching: who's on now (the hub's On now and the Watch along card);
@@ -16,8 +16,8 @@
 //   In a real browser at --width (390 by default): as alex, his page's Who sees what I watch (docs/design-round/settings-one-door.md:
 //     its row's value, the people themselves, one switch, each show its own; off with the shows gone and Undo, the row's value after);
 //     as jordan, the Traitors, hidden, its switch off among her shows; Severed's
-//   Who's watching ("Ep 6 of 10", "3 ahead", progress bars); the hub's rail ("· Ep") and The couch is watching (riley · Ep 2 on
-//   the Traitors); as casey, trivia's Seen an earlier season? (Seen it all, Yes, all 13). Nothing wider than the screen; no page
+//   Who's watching ("Ep 6 of 10", "3 ahead", progress bars); Home on a show only the couch watches (the Traitors: riley watches it, and
+//   Who's on it says Episode 2); as casey, trivia's Seen an earlier season? (Seen it all, Yes, all 13). Nothing wider than the screen; no page
 //   errors. Screenshots go to <outDir>.
 //
 //   npm run dev                                                  (in another terminal)
@@ -73,8 +73,6 @@ function check(ok, what, detail = "") {
     const C = fx.couchId;
     const q = `?couch=${C}`;
     const u = fixture.username;
-    for (const who of ["alex", "riley", "jordan", "sam", "casey"]) {
-    }
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/survivor.jpg' WHERE slug = 'zt-nd-survivor'`);
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/traitors.jpg' WHERE slug = 'zt-nd-traitors'`);
     // alex's phone is the stand-in's (nothing reaches a real push service), and he hears every chat message.
@@ -136,8 +134,9 @@ function check(ok, what, detail = "") {
     check(personOf(sp, "riley").watching === true && personOf(sp, "riley").seen === 2 && personOf(sp, "jordan").watching === false && personOf(sp, "jordan").seen === null, "the Traitors' space: riley watching on 2, jordan nothing", JSON.stringify(sp.people));
     sp = await space("sam", sid);
     check(personOf(sp, "alex").seen === 5 && personOf(sp, "riley").seen === 5 && personOf(sp, "sam").seen === null, "Survivor's space for sam: alex and riley on 5; his own isn't in people (it's `you`)", JSON.stringify(sp.people.map((x) => x.seen)));
-    let feed = (await hubOf("alex")).feed ?? [];
-    check(feed.some((i) => i.kind === "watching" && i.userId === U.riley), "the hub's feed: riley started watching the Traitors");
+    // What's said on the couch, for Home (couch-talk.ts): riley's words on Survivor, with the episode they're from.
+    const saidBy = async (who) => ((await hubOf("alex")).talk?.bits ?? []).filter((b) => b.userId === U[who] && b.seasonId === sid);
+    check((await saidBy("riley")).some((b) => b.text && b.episode != null), "what riley said on Survivor, for Home: with its episode", JSON.stringify(await saidBy("riley")));
     let chat = await chatOf("alex", sid);
     const rileyReveals = (c) => c.messages.filter((m) => m.type === "reveal" && m.userId === U.riley).length;
     check(rileyReveals(chat) > 0, "Survivor's chat: riley's reveal lines", String(rileyReveals(chat)));
@@ -151,8 +150,8 @@ function check(ok, what, detail = "") {
     sp = await space("alex", sid);
     check(personOf(sp, "riley").playing.length === 3 && personOf(sp, "riley").seen === null, "Survivor's: her games still show (the games need them), not how far she is", JSON.stringify(personOf(sp, "riley")));
     check((await home("riley")).shows.some((s) => s.seasonId === tid && s.following), "her own home still has the Traitors");
-    feed = (await hubOf("alex")).feed ?? [];
-    check(!feed.some((i) => (i.kind === "watching" || i.kind === "revealed") && i.userId === U.riley), "the feed: neither what she started watching nor what she revealed");
+    const now = await saidBy("riley");
+    check(now.some((b) => b.text) && now.every((b) => b.episode === null) && !((await hubOf("alex")).talk?.waiting ?? []).some((w) => w.userId === U.riley), "what she said is still there for Home, with no episode on it, and nothing of hers says it's waiting at one", JSON.stringify(now));
     chat = await chatOf("alex", sid);
     check(rileyReveals(chat) === 0 && rileyReveals(await chatOf("riley", sid)) > 0, "Survivor's chat: none of her reveal lines for alex; she still sees her own");
     // A reveal while Where I am is off says nothing in chat.
@@ -359,35 +358,23 @@ function check(ok, what, detail = "") {
         await a.shot("whos-watching");
       }
 
-      // The hub: the rail and The couch is watching.
-      // The hub was redone in the design round's step 7 (2026-11-16): a part whose selector is gone is skipped, not failed, until
-      // BACKLOG 70 brings it up to date.
-      await pg.goto(`${BASE}/home?hub=focus`, { waitUntil: "load" });
-      await pg.locator("[data-hub]").waitFor({ timeout: 30000 }).catch(() => {});
-      await pg.waitForTimeout(2500);
-      if (!(await pg.locator(`[data-rail-chip="${S.severed}"] [data-rail-who]`).count())) {
-        console.log("SKIP  the rail's Severed chip: its who-line is gone from the hub's rail since step 7 (BACKLOG 70)");
-      } else {
-        const chip = pg.locator(`[data-rail-chip="${S.severed}"] [data-rail-who]`);
-        await chip.waitFor({ timeout: 30000 });
-        await pg.waitForTimeout(800);
-        const chipText = (await chip.textContent()).trim();
-        check(/^zt_nd_(riley|jordan) Ep (6|9) · \+1$/.test(chipText), "the rail's Severed: the first of them and how far, '· +1'", chipText);
-        await pg.locator("[data-rail-chip]").first().scrollIntoViewIfNeeded();
-        await a.shot("rail");
-      }
-      if (!(await pg.locator('[data-watched="ZT Traitors 5"]').count())) {
-        console.log("SKIP  The couch is watching: gone from the hub since step 7 (BACKLOG 70)");
-      } else {
-        const watched = pg.locator('[data-watched="ZT Traitors 5"]');
-        await watched.waitFor({ timeout: 15000 });
-        // The face's initial is in the row too; the words are what follow it.
-        const rileyLine = (await watched.locator(`[data-watched-who="${u("riley")}"]`).innerText()).trim();
-        check(rileyLine.endsWith(`${u("riley")} · Ep 2`), "The couch is watching: the Traitors, riley · Ep 2", rileyLine);
-        await watched.scrollIntoViewIfNeeded();
-        await a.wide("the hub");
-        await a.shot("couch-watching");
-      }
+      // Home: a show only the couch watches, on its own poster, with who's on it and how far.
+      await pg.goto(`${BASE}/home`, { waitUntil: "load" });
+      const poster = pg.locator(`[data-tile="${tid}"]`);
+      await poster.waitFor({ timeout: 30000 });
+      await poster.scrollIntoViewIfNeeded();
+      await poster.click();
+      await pg.locator("[data-where]:visible").first().waitFor({ timeout: 15000 });
+      await pg.waitForTimeout(900);
+      const words = (await pg.locator("[data-hub]").innerText()).replace(/\s+/g, " ");
+      check(new RegExp(u("riley"), "i").test(words), "Home: the Traitors, and that riley watches it", words.slice(0, 300));
+      await pg.locator("[data-where]:visible").first().click();
+      const row = pg.locator("[role=dialog] [data-who-row]").filter({ hasText: u("riley") }).first();
+      await row.waitFor({ timeout: 15000 });
+      check(/Ep(isode)? 2\b/.test(await row.innerText()), "and Who's on it: riley, Episode 2", await row.innerText());
+      await a.wide("Home, on it");
+      await a.shot("home-couch-show");
+      await pg.keyboard.press("Escape");
       check(a.errors().length === 0, "alex: no page errors", a.errors().join(" | "));
 
       // ---------- jordan: Hidden from your couch ----------

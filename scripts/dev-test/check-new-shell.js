@@ -119,10 +119,10 @@ function recordTransitions() {
     check(new URL(page.url()).pathname === "/home", `"/" goes to /home`, page.url());
 
     // ---- the hub ----
-    // Up next's card, the way in from a couch's Home (the posters are for somebody on their own).
-    const card = page.locator(`[data-upnext] a[data-upnext-open][href^="/show/${sid}"]`);
+    // Go to show, under the name of the one that's up: the way in.
+    const card = page.locator(`[data-door="${sid}"] a[href^="/show/${sid}"]`);
     await card.first().waitFor({ timeout: 30_000 });
-    check((await card.count()) === 1, "the couch's show is Up next, once");
+    check((await card.count()) === 1, "the couch's show is up, with one way into it");
     check((await page.locator("[data-you-door]").count()) === 1 && (await page.locator("[data-gear]").count()) === 0, "one door to everything about you: your picture, no gear");
     await page.evaluate(() => (window.__vt.length = 0));
     await snap("home");

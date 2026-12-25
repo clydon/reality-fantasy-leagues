@@ -597,7 +597,7 @@ function standIn(now = Date.now()) {
     check(/Pick the day the first episode aired, or airs/.test(await pg.locator("[data-when-summary]").innerText()) && (await pg.locator("[data-when-save]").isDisabled()), "Set it by hand: pick a day first");
     await pg.locator("[data-when-premiere]").fill(new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10));
     await pg.locator("[data-when-move]").first().waitFor({ timeout: 15000 });
-    check(/What it sets/i.test(await pg.locator("[data-when-what]").innerText()) && /Reminders, the TV guide and the Inbox's Coming up start/.test(await pg.locator("[data-points='when']").innerText()) && /Save the schedule/.test(await pg.locator("[data-when-save]").innerText()), "What it sets: the next episode, and what starts");
+    check(/What it sets/i.test(await pg.locator("[data-when-what]").innerText()) && /Reminders, Home's week and the Inbox's Coming up start/.test(await pg.locator("[data-points='when']").innerText()) && /Save the schedule/.test(await pg.locator("[data-when-save]").innerText()), "What it sets: the next episode, and what starts");
     await shot("setup-by-hand");
     await shut();
 

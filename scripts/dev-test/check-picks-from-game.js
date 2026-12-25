@@ -1,13 +1,10 @@
-// Dev-only check of three things the user hit on 2026-12-21 (10:33 and 10:36 PM), in a real browser at a phone's size:
-//   strip     Home's Scores strip: the game on now is the first one you see, over yesterday's finals, also when their results land late
-//             (the results read held back --late ms: the strip had reordered under the browser's snap and stayed on a day-old final)
-//   champion  a season's end card with three long game names: a row a game, nothing over anything, "You won ... and 2 more"
-//   picks     a week's Pick'em opened from the matchup's On this game: that game's row on top, every other game open under it (no "See
-//             them"), the standings after; opened any other way, the finals fold as before
+// Dev-only check of something the user hit on 2026-12-21 (10:33 PM), in a real browser at a phone's size: a week's Pick'em opened from the
+// matchup's On this game has that game's row on top, every other game open under it (no "See them"), the standings after; opened any other
+// way, the finals fold as before. (It was check-home-cards.js, whose other two were the Home before this one's.)
 // On pickem-week-world.js (a stand-in ESPN; the real one is never asked) over new-fixture.js's zt_nd couch. alex runs the Pick'em, riley
-// and jordan play, sam only watches. The champion card's three games are written into Home's own read as it reaches the page.
+// and jordan play, sam only watches.
 //
-//   BASE=http://localhost:3035 node scripts/dev-test/check-home-cards.js [--out=.ui-atlas/home-cards] [--width=390 --height=844] [--late=2500] [--keep]
+//   BASE=http://localhost:3035 node scripts/dev-test/check-picks-from-game.js [--out=.ui-atlas/picks-from-game] [--width=390 --height=844] [--keep]
 //
 // Needs the app (BASE) and the local database (AUTH_DATABASE_URL, the app's own). One check at a time on the zt_nd couch.
 require("dotenv").config({ path: ".env.local", quiet: true });
@@ -21,10 +18,9 @@ const pickemWorld = require("./pickem-week-world");
 
 const args = process.argv.slice(2);
 const opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
-const OUT = path.resolve(opt("out", ".ui-atlas/home-cards"));
+const OUT = path.resolve(opt("out", ".ui-atlas/picks-from-game"));
 const W = Number(opt("width", 390));
 const H = Number(opt("height", 844));
-const LATE = Number(opt("late", "2500"));
 const BASE = process.env.BASE || "http://localhost:3035";
 const FB = pickemWorld.FB;
 let failures = 0;
@@ -75,8 +71,6 @@ async function finish(pool, w, id, hoursAgo, score) {
       await page.screenshot({ path: path.join(OUT, `${name}.png`), fullPage });
     };
 
-    const ALEX = (await pool.query("SELECT id FROM \"user\" WHERE username = $1", [fixture.username("alex")])).rows[0]?.id;
-    const CROWN = "00000000-0000-4000-8000-00000000c0c0";
     module.exports.run = { pool, w, as, shot, week, live, finals };
     if (args.includes("--hold")) {
       console.log("      held: the world is up");
@@ -123,85 +117,6 @@ async function finish(pool, w, id, hoursAgo, score) {
       await shot(page, "picks-any-other-way");
       const plain = await page.evaluate(() => ({ fold: document.querySelector("[data-slate-finals]")?.innerText ?? null, first: document.querySelector("[data-slate-day]")?.getAttribute("data-slate-day") }));
       check(!!plain.fold && plain.first !== "This game", "opened any other way, the finals fold as before", plain);
-    }
-
-    // strip: Home, its results landing late; the season's end card written into Home's own read.
-    {
-      const page = await as("alex");
-      const asked = [];
-      await page.route(/\/api\/sports\/(week|scores|results)[^/]*/, async (route) => {
-        const url = route.request().url();
-        asked.push(url.replace(BASE, "").slice(0, 120));
-        // The schedule comes at once; the results --late ms after, as on a slow server.
-        if (/score|result|only=|games=/.test(url)) await sleep(LATE);
-        await route.continue();
-      });
-      let crowned = 0;
-      const names = ["Avoid Elimination Streak", "Weekly Start/Bench", "Last Survivor Standing"];
-      const crown = (hub) => {
-        if (!hub || !Array.isArray(hub.games)) return;
-        const me = hub.games.flatMap((g) => g.winners ?? []).find(() => true) ?? null;
-        const from = hub.games.find((g) => g.showId) ?? hub.games[0];
-        if (!from) return;
-        const mine = { userId: ALEX, name: "zt_nd_alex" };
-        hub.games = [
-          ...names.map((name, i) => ({ ...from, leagueId: `${from.leagueId.slice(0, -1)}${i}`, seasonId: CROWN, name, life: "end", archived: false, ended: true, won: true, chip: "1st", line: "You won", winners: [mine], showId: "zt-crown" })),
-          ...hub.games.filter((g) => g.seasonId !== CROWN),
-        ];
-        crowned++;
-        return me;
-      };
-      await page.route(/\/api\/(screen|couches\/[^/]+\/hub)/, async (route) => {
-        const r = await route.fetch();
-        const text = await r.text();
-        let body = null;
-        try {
-          body = JSON.parse(text);
-        } catch {
-          return route.fulfill({ response: r, body: text });
-        }
-        const walk = (x, depth = 0) => {
-          if (!x || typeof x !== "object" || depth > 6) return;
-          if (Array.isArray(x.games) && Array.isArray(x.feed ?? x.items ?? x.games) && x.games.some((g) => g && typeof g === "object" && "leagueId" in g && "through" in g && "life" in g)) crown(x);
-          else for (const v of Object.values(x)) walk(v, depth + 1);
-        };
-        walk(body);
-        return route.fulfill({ response: r, body: JSON.stringify(body) });
-      });
-      await page.goto(`${BASE}/`, { waitUntil: "domcontentloaded" });
-      await page.locator("[data-scores-strip]").waitFor({ timeout: 60_000 }).catch(() => {});
-      const read = () =>
-        page.evaluate(() => {
-          const reel = document.querySelector("[data-scores-reel]");
-          if (!reel) return null;
-          const box = reel.getBoundingClientRect();
-          const bugs = [...reel.querySelectorAll("[data-bug]")];
-          const first = bugs.find((b) => b.getBoundingClientRect().right > box.left + 40);
-          return { left: Math.round(reel.scrollLeft), order: bugs.map((b) => `${b.getAttribute("data-bug")}${b.querySelector("[data-bug-live]") || b.hasAttribute("data-bug-live") ? ":live" : ""}`), first: first?.getAttribute("data-bug") ?? null };
-        });
-      const early = await read();
-      await sleep(LATE + 3500);
-      const late = await read();
-      await shot(page, "home");
-      await shot(page, "home-whole", true);
-      console.log("      ", JSON.stringify({ early, late, asked: asked.length }));
-      check(late?.first === live && late.left <= 2, "the game on now is the first one you see, after its results land late", late);
-      // Touched, it stays where you put it.
-      await page.locator("[data-scores-reel]").evaluate((r) => (r.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })), (r.scrollLeft = 220)));
-      await sleep(700);
-      check(((await read())?.left ?? 0) > 100, "once you've swiped it, it stays there", await read());
-
-      const plate = page.locator("[data-champion]");
-      check((await plate.count()) === 1, `the season's end card is up (its games written in ${crowned} time${crowned === 1 ? "" : "s"})`);
-      if (await plate.count()) {
-        const said = await plate.evaluate((p) => ({ title: p.querySelector("[data-champion-title]")?.textContent, rows: [...p.querySelectorAll("[data-champion-line]")].map((x) => x.innerText.replace(/\s+/g, " ")), box: p.getBoundingClientRect().toJSON() }));
-        console.log("      ", JSON.stringify(said));
-        check(/and 2 more/i.test(said.title ?? ""), "its title counts every win", said.title);
-        // A row says its game's name and how it was won ("2 points ahead of jordan"); the title says you won (lane 7 part 13).
-        check(said.rows.length === 3 && names.every((n, i) => said.rows[i].startsWith(`${n} `) && said.rows[i].length > n.length + 1), "a row a game, each with how it was won", said.rows);
-        await plate.screenshot({ path: path.join(OUT, "champion.png") });
-      }
-      for (const [a, b] of await overlapsIn(page, H)) check(false, `nothing over anything on Home: "${a}" on "${b}"`);
     }
   } finally {
     for (const c of shut) await c().catch(() => {});

@@ -3,7 +3,7 @@
 //
 // Two sources, both real renders of today's code:
 //   - the app itself on the zt_nd couch (new-fixture.js), its two finished seasons (hub-fixture.js) and the guide's shows
-//     (guide-fixture.js: a talk show, a series on air now, a streaming drop), signed in as each person: the hub and the guide,
+//     (guide-fixture.js: a talk show, a series on air now, a streaming drop), signed in as each person: Home and its week,
 //     the show's five tabs, the game pages and their sheets, the reveal, watch along, waivers, Backstage, settings, the
 //     signed-out pages, and the watching-only situations (a show with no game, behind, friends at different paces, caught up
 //     mid-season, an old season);
@@ -96,7 +96,6 @@ async function teardown() {
 // (Chat opens at its newest message, as the app scrolls it: capture() resets to the top first, so a chat case scrolls back down.)
 const tap = async (p, sel, i = 0) => { const l = p.locator(sel).nth(i); await l.waitFor({ timeout: 15000 }); await l.click(); await p.waitForTimeout(900); };
 const sheetOpen = async (p) => { await p.locator('[role="dialog"], [data-sheet]').last().waitFor({ timeout: 10000 }); await p.waitForTimeout(700); };
-const scrollTo = async (p, sel) => { await p.locator(sel).first().evaluate((e) => e.scrollIntoView({ block: "start" })); await p.waitForTimeout(600); };
 
 // ---- the situations ----
 // flavor: competition | sports | story; lens: the frame's lenses or the brief's situations it stands for.
@@ -104,17 +103,15 @@ function situations() {
   const S51 = ids.s51, TR = ids.traitors, S50 = ids.s50, S49 = ids.s49, LATE = ids["late-show"], LIVE = ids["live-now"], DROP = ids["drop-show"];
   const show = (sid, tab) => `/show/${sid}/${tab}`;
   return [
-    // The hub and the guide
+    // Home and its week (somebody with nothing on it yet: check-first-page.js)
     { id: "hub-alex", surface: "hub", who: "alex", go: "/home", ready: "[data-hub]", flavor: "competition", lens: "playing live, several shows, a couch", full: true },
     { id: "hub-sam", surface: "hub", who: "sam", go: "/home", ready: "[data-hub]", flavor: "competition", lens: "two episodes behind", full: true },
     { id: "hub-casey", surface: "hub", who: "casey", go: "/home", ready: "[data-hub]", flavor: "competition", lens: "a small couch, one game", full: true },
-    // The guide: inline on the hub before the design round's step 7, its own page (opened from On TV) since. Each act works on both.
-    { id: "hub-guide", surface: "guide", who: "alex", go: "/home", ready: "[data-guide-card]", act: async (p) => { if (await p.locator("[data-on-tv-open]").count()) { await tap(p, "[data-on-tv-open]"); await p.locator("[data-guide-page]").waitFor({ timeout: 15000 }); await p.waitForTimeout(900); } else await scrollTo(p, "[data-guide-card]"); }, flavor: "mixed", lens: "the TV guide: today", full: false },
-    { id: "hub-guide-tomorrow", surface: "guide", who: "alex", go: "/home", ready: "[data-guide-card]", act: async (p) => { if (await p.locator("[data-on-tv-open]").count()) { await tap(p, '[data-on-tv] [data-guide-day="1"] [data-guide-card]'); await p.locator('[data-guide-page] [data-guide-day="1"]').waitFor({ timeout: 15000 }); await p.waitForTimeout(900); } else { await scrollTo(p, "[data-guide-card]"); await p.locator("[data-guide-reel]").evaluate((e) => (e.scrollLeft = 165)); await p.waitForTimeout(500); } }, flavor: "mixed", lens: "the TV guide: a card in On TV's crawl opens its day (tomorrow)", full: false },
-    { id: "hub-guide-alltv", surface: "guide", who: "alex", go: "/home", ready: "[data-guide-card]", act: async (p) => { if (await p.locator("[data-on-tv-open]").count()) { await tap(p, "[data-on-tv-open]"); await p.locator("[data-guide-page]").waitFor({ timeout: 15000 }); } else await scrollTo(p, "[data-guide-card]"); await tap(p, '[data-guide-tv-choice="all"]'); await p.waitForTimeout(1500); if (await p.locator("[data-guide-page]").count()) await p.locator("[data-guide-page] [data-guide-day]").first().evaluate((e) => e.scrollIntoView({ block: "start" })); await p.waitForTimeout(600); }, flavor: "mixed", lens: "the TV guide: All TV (Also on under your shows)", full: true },
-    { id: "hub-guide-foot", surface: "guide", who: "alex", go: "/home", ready: "[data-guide-card]", act: async (p) => { if (await p.locator("[data-on-tv-open]").count()) { await tap(p, "[data-on-tv-open]"); await p.locator("[data-guide-page]").waitFor({ timeout: 15000 }); await p.waitForTimeout(600); } const rail = p.locator("[data-rail]").last(); if (await rail.count()) await rail.evaluate((e) => e.scrollIntoView({ block: "center" })); await p.waitForTimeout(600); }, flavor: "mixed", lens: "streaming: on the hub before step 7, At your own pace in the guide since", full: false },
+    // Home's week (?page=guide, the TV guide's old address, is there): today's row, tomorrow's, and the whole of a day.
+    { id: "home-week", surface: "guide", who: "alex", go: "/home?page=guide", ready: "[data-below-week] [data-guide-card]", act: async (p) => { await p.waitForTimeout(900); }, flavor: "mixed", lens: "Home's week: today", full: false },
+    { id: "home-week-tomorrow", surface: "guide", who: "alex", go: "/home?page=guide&day=1", ready: "[data-below-week] [data-guide-card]", act: async (p) => { await p.waitForTimeout(900); }, flavor: "mixed", lens: "Home's week: tomorrow's row", full: false },
+    { id: "home-week-day", surface: "guide", who: "alex", go: "/home?page=guide", ready: "[data-week-rest]", act: async (p) => { await p.locator("[data-week-rest]").first().evaluate((e) => e.click()); await p.locator("[data-day-list]").waitFor({ timeout: 15000 }); await p.waitForTimeout(900); }, flavor: "mixed", lens: "Home's week: the whole of a day, by the hour", full: false },
     { id: "hub-solo", surface: "hub", who: "zt_so_alex", go: "/home", ready: "[data-hub]", flavor: "competition", lens: "solo: on no couch", full: true },
-    { id: "hub-new-couch", surface: "hub", who: "casey", go: "/home?hub=new", ready: "[data-hub]", flavor: "competition", lens: "a brand-new couch (the hub's grow shape)", full: false },
     { id: "hub-riley", surface: "hub", who: "riley", go: "/home", ready: "[data-hub]", flavor: "competition", lens: "caught up, all set or a move due, a Game admin", full: false },
     { id: "hub-add-show", surface: "hub", who: "alex", go: "/home", ready: "[data-hub]", act: async (p) => { await tap(p, "[data-add-show-poster]"); await sheetOpen(p); }, flavor: "mixed", lens: "following: Add a show", full: false },
     { id: "hub-tour", surface: "onboarding", who: "sam", tour: true, go: "/home?tour=1", ready: "[data-hub]", flavor: "competition", lens: "first-time tour, its welcome card", full: false },

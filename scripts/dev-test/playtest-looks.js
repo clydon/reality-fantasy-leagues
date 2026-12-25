@@ -17,8 +17,7 @@
 //                  zt-pt- season, nothing else). The app itself never moves a player's mark back (follows.ts setFollow).
 //   --moves        also opens Tonight's Set lineup (the moves sheet) and screenshots it (<label>-moves.png)
 //   --pages        the show space's pages (tonight, games, episodes, cast, chat) and its own (waivers, draft, scoring), or
-//                  home (the hub, with the replay's couch picked, in the shape a settled player has: ?hub=focus, since the seats
-//                  joined the couch minutes ago and would get the new member's), and home-<page> for one of its couch pages
+//                  home (Home, with the replay's couch picked), and home-<page> for one of its couch pages
 //                  (home-trophies: the trophy shelf, home-rankings..., the keys of src/new/hub/couch-pages.tsx PAGES)
 //
 // Writes rfl-tapes\replays\shots\<show>-<season>-<n>-<label>-<page>.png and prints each page's console errors.
@@ -40,7 +39,7 @@ const moves = process.argv.includes("--moves");
 // The hub's couch pages, as the app names them (couch-pages.tsx's PAGES), so a page that isn't one is refused, not shot as the hub.
 const COUCH_PAGES = (() => {
   const src = fs.readFileSync(path.join(__dirname, "..", "..", "src", "new", "hub", "couch-pages.tsx"), "utf8");
-  const block = /const PAGES = \{([\s\S]*?)\n\} as const/.exec(src);
+  const block = /const PAGES = \{([\s\S]*?)\n\};/.exec(src);
   return block ? [...block[1].matchAll(/^\s+(\w+):/gm)].map((m) => m[1]) : [];
 })();
 const hubOf = (p) => {
@@ -101,7 +100,7 @@ async function main() {
       errors.length = 0;
       for (const p of pages) {
         const hub = hubOf(p);
-        await page.goto(hub ? `${BASE}/home?hub=focus${hub.page ? `&page=${hub.page}` : ""}` : `${BASE}/show/${r.season}/${p}`, { waitUntil: "networkidle" });
+        await page.goto(hub ? `${BASE}/home${hub.page ? `?page=${hub.page}` : ""}` : `${BASE}/show/${r.season}/${p}`, { waitUntil: "networkidle" });
         await settle();
         await shot(base, p);
       }
