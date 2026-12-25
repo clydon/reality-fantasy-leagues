@@ -16,6 +16,7 @@ import { Cast } from "../show/cast";
 import { Chat } from "../show/chat";
 import { MovesSheet } from "../show/dock";
 import { ProgressControl } from "../show/progress";
+import { showLabel } from "../show/react";
 import { MovesStrip, RunnerJobs } from "../show/strip";
 import { StartCard, UpNextCard, useStartSituation } from "../show/start-card";
 import { SeenItCard } from "../show/seen-it";
@@ -35,6 +36,7 @@ import { toast } from "../ui/toast";
 import { EmptyState, GuardChip } from "../ui/parts";
 import { ShowBar, TabBar } from "../ui/show-bar";
 import { openCouchSheet } from "../couch/couch-sheets";
+import { ChatAlone } from "../couch/chat-alone";
 import { atEnd, caughtUpLine, knownMark, marksOf, type Mark, type Pace, type Where } from "../couch/where";
 import { PoolPage } from "../show/solo";
 import { MakeGamePage } from "../show/make-game";
@@ -446,7 +448,10 @@ export function TabScreen({ seasonId, tab }: { seasonId: string; tab: ShowTab })
         {tab === "games" && <Games show={show} />}
         {/* A sport nobody's made a game of has a roster, not a cast with stats (show/roster.tsx). */}
         {tab === "cast" && (show.header?.show.kind === "sport" && !show.ready ? <Roster seasonId={seasonId} show={show} /> : <Cast seasonId={seasonId} show={show} />)}
-        {tab === "chat" && (show.readOnly ? <ReadOnlyPanel game={show.readOnly} kind="chat" /> : <Chat seasonId={seasonId} show={show} />)}
+        {tab === "chat" &&
+          (show.readOnly ? <ReadOnlyPanel game={show.readOnly} kind="chat" />
+          : show.home && !show.couch ? <div className="px-4"><ChatAlone about={showLabel(show)} /></div>
+          : <Chat seasonId={seasonId} show={show} />)}
       </div>
     </Loaded>
   );

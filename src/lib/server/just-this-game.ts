@@ -4,6 +4,7 @@ import { isUuid, type SessionUser } from "./auth-helpers";
 import { requireCouch } from "./couches";
 import { pool, HttpError, syncStagesFor } from "./db";
 import { logDesk } from "./desk";
+import { LEAGUE_SEASON_JOIN } from "./league-season";
 import { games, seasonHeaders, type Game } from "./show-space";
 
 // "Just this game" (docs/PLAN-ways-in.md, slice 1a): whoever started a couch leaves somebody on it with only the games of its they play. Their row
@@ -37,7 +38,7 @@ export interface KeptGame {
 export interface JustGames {
   name: string;
   keeps: KeptGame[];
-  /** The couch's other games, which they'd stop seeing: how many. */
+  /** The couch's other games, which they'd stop seeing: how many are still going. */
   others: number;
 }
 
@@ -46,6 +47,21 @@ async function theirGames(couchId: string, userId: string): Promise<{ mine: Game
   const all = (await games(userId, { couchIds: [couchId] })).filter((g) => !g.stageOf);
   const mine = all.filter((g) => g.yourRole);
   return { mine, others: all.filter((g) => !g.yourRole && !g.archived && !g.liveCall) };
+}
+
+/** How many of these are still being played. A couch keeps every game it's had, and last month's coin toss is nothing to lose sight of: a show's is till its
+ *  season's over, a sport's while there's a game of its to come or one that started in the last half day. */
+async function going(list: Game[]): Promise<number> {
+  if (!list.length) return 0;
+  const { rows } = await pool.query(
+    `SELECT count(*)::int AS n FROM leagues l ${LEAGUE_SEASON_JOIN}
+      WHERE l.id = ANY($1::uuid[]) AND CASE WHEN s.kind <> 'sport' THEN ss.status IS DISTINCT FROM 'completed'
+        ELSE NOT EXISTS (SELECT 1 FROM season_events e WHERE e.season_id = ss.id)
+          OR EXISTS (SELECT 1 FROM season_events e WHERE e.season_id = ss.id AND e.starts_at > now() - interval '12 hours' AND e.episode >= COALESCE((l.settings->>'startEpisode')::int, 1)
+                       AND e.episode <= COALESCE((l.settings->>'endEpisode')::int, e.episode)) END`,
+    [list.map((g) => g.leagueId)]
+  );
+  return rows[0].n as number;
 }
 
 /** Whoever started the couch, asking about somebody else on it who plays something there. */
@@ -71,7 +87,7 @@ export async function justGames(user: SessionUser, couchId: string, userId: stri
     const h = g.seasonId ? headers.get(g.seasonId) : undefined;
     return { leagueId: g.leagueId, seasonId: g.seasonId, name: g.on ? sportsGameName(g) : g.name.trim() || g.gameName, show: h?.show.name ?? g.gameName, artUrl: h?.show.artUrl ?? null, league: h?.sportsLeague ?? null };
   });
-  return { name, keeps, others: others.length };
+  return { name, keeps, others: await going(others) };
 }
 
 interface Was {
