@@ -7,6 +7,7 @@
 //   door     Dev's phone: whose, the game, never the score. Who wins by a tap, then a name, one that won't do said in its place, and he's in, live
 //   talk     what was said before he came isn't there; each hears the other; Sam's told once who he is, and by whose letters
 //   riley    walks in: Dev isn't on the couch, once, and not again when she comes back. She takes him out; Undo, and his phone's back in by itself
+//   line     who's here, who's dropped off and the letters, on one line: one of them to nine, and never a word cut, on phones from 320 to 430 wide
 //   again    out by his own hand; the same letters, and no name asked
 //   gone     the last of the couch goes, and his phone says so, once
 //   shut     letters nobody has, ones that are over, a door that's shut, and too many tries
@@ -348,6 +349,78 @@ const flat = (t) => t.replace(/\s+/g, " ").trim();
       await sam.watch();
     }
 
+    // ---------- who's here, on one line, on every phone ----------
+    if (on("line")) {
+      console.log("\n-- who's here and the letters, on one line --");
+      const him = await s.app.signIn(fixture.username("sam"), fixture.PASSWORD);
+      const ids = Object.fromEntries((await q(`SELECT id, replace(username, 'zt_nd_', '') AS who FROM "user" WHERE username LIKE 'zt\\_nd\\_%'`)).map((r) => [r.who, r.id]));
+      const came = [];
+      for (const [i, name] of ["Ann", "Ben", "Christopher"].entries()) {
+        const r = await s.app.ask("POST", `/api/letters/${letters}`, { name, animal: ["fox", "cat", "bear"][i] }, { "x-forwarded-for": `10.3.0.${i + 1}` });
+        const [u] = await q(`SELECT id FROM "user" WHERE name = $1 ORDER BY "createdAt" DESC LIMIT 1`, [name]);
+        made.add(u.id);
+        came.push({ id: u.id, name, pass: r.json.pass, cookie: r.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ") });
+      }
+      // (Who's there is in this process: theirs is put there as their phones would have it, and a minute without a word is a minute back.)
+      const there = [...globalThis.gysSportsHere].find(([k]) => k.startsWith(`${w.couchId}|`) && k.endsWith(`|${w.event}`))[1];
+      const [samId, devId] = [ids.sam, [...made][0]];
+      const put = (names) => {
+        for (const id of [...there.keys()]) if (id !== samId && id !== devId) there.delete(id);
+        for (const x of names) {
+          const [name, lost] = x.endsWith("?") ? [x.slice(0, -1), true] : [x, false];
+          const guest = came.find((c) => c.name === name);
+          const id = guest?.id ?? ids[name.toLowerCase()];
+          there.set(id, { userId: id, name, live: true, at: null, running: true, shares: true, asked: Date.now(), left: false, seen: Date.now() + (lost ? -60_000 : 600_000), ...(guest ? { guest: true } : {}) });
+        }
+      };
+      const look = () =>
+        sam.p.evaluate(() => {
+          const line = document.querySelector("[data-talk-here]");
+          const shown = (e) => e.getClientRects().length > 0;
+          const words = [...line.querySelectorAll("[data-whole]")].at(-1);
+          return {
+            cut: [...words.querySelectorAll("span")].filter((e) => shown(e) && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1)).map((e) => e.innerText),
+            // Of blank, before Reddit's word (whose button has 8 of its own).
+            clear: Math.round(document.querySelector("[data-talk-reddit]").getBoundingClientRect().left + 8 - words.getBoundingClientRect().right),
+            faces: [...line.querySelectorAll("[data-face-of]")].filter(shown).length,
+            chip: Math.round(line.querySelector("[data-invite]").offsetWidth),
+          };
+        });
+      const [{ game }] = await q("SELECT game FROM watch_letters WHERE letters = $1", [letters]);
+      const turn = (to) => him("POST", "/api/letters", { couch: w.couchId, league: w.league, event: w.event, on: to, game });
+      const WIDTHS = [430, 412, 390, 375, 360, 320];
+      const bad = [];
+      for (const [k, names, said, open_ = true] of [
+        ["1-one-each", ["Riley"], "3 here"],
+        ["2-two-each", ["Riley", "Jordan", "Ann"], "5 here"],
+        ["3-riley", ["Riley?", "Jordan"], "Riley dropped off"],
+        ["4-by-the-letters", ["Riley", "Christopher?"], "Christopher dropped off"],
+        ["5-crowd", ["Riley", "Jordan?", "Alex?", "Ann", "Ben"], "2 people dropped off"],
+        ["6-asking", ["Riley", "Jordan"], "4 here", false],
+        ["7-asking-riley", ["Riley?"], "Riley dropped off", false],
+      ]) {
+        if (open_ === false) await turn(false);
+        put(names);
+        if (!(await until(async () => (await sam.text("[data-talk-here]")).includes(said) && ((await sam.text("[data-invite]")) === "Invite") === !open_))) bad.push([k, await sam.text("[data-talk-here]")]);
+        const row = [];
+        for (const w_ of WIDTHS) {
+          await sam.p.setViewportSize({ width: w_, height: w_ < 360 ? 640 : H });
+          await wait(350);
+          const x = await look();
+          row.push(`${w_}: ${x.faces} faces, ${x.clear} clear`);
+          if (x.cut.length || x.clear < 8) bad.push([k, w_, x]);
+          if (SHOTS) await sam.p.locator("[data-talk-head]").screenshot({ path: path.join(String(SHOTS), `line-${k}-${w_}.png`) });
+        }
+        await sam.p.setViewportSize({ width: W, height: H });
+        console.log(`      ${k}: ${row.join("; ")}`);
+      }
+      check(!bad.length, "who's here or who's dropped off, every word of it, beside the letters or the way to ask for them, on every width of phone from 320", bad);
+      await turn(true);
+      put([]);
+      for (const c of came) await s.app.ask("POST", "/api/letters/leave", { pass: c.pass }, { cookie: c.cookie });
+      check(await until(async () => /2 here/.test(await sam.text("[data-talk-here]")) && (await sam.text("[data-invite]")) === letters), "and Sam and Dev again, by the same letters", await sam.text("[data-talk-here]"));
+    }
+
     // ---------- out by his own hand, and back ----------
     if (on("again")) {
       console.log("\n-- out by his own hand, and back --");
@@ -361,7 +434,7 @@ const flat = (t) => t.replace(/\s+/g, " ").trim();
       check(await until(async () => /2 here/.test(await dev.text("[data-talk-here]"))), "a tap, and he's back in", await dev.text("[data-talk-here]"));
       await dev.list();
       await dev.p.locator("[data-leave]").click();
-      check(await until(async () => !(await dev.p.locator("[data-talk-here]").count())), "Leave: it closes");
+      check(await until(async () => !(await dev.p.locator("[data-talk-here]").count())) && (await until(async () => /You’ve left\. The same letters bring you back/.test(await dev.text("body")))), "Leave: it closes, and he hears how he'd come back");
       await wait(2500);
       check(!(await dev.p.locator("[data-pass-return]").count()), "and there's no bar: he's out");
       await dev.p.goto(`${BASE}/${letters}`, { waitUntil: "domcontentloaded" });

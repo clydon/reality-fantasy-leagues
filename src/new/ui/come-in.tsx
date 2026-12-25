@@ -22,6 +22,7 @@ export function ComeInChip({ on, onOpen }: { on: LettersOn; onOpen: () => void }
     <button
       type="button"
       data-invite={out ? "letters" : "ask"}
+      data-whole=""
       aria-haspopup="dialog"
       aria-label={out ? `The letters are ${on.letters!.split("").join(" ")}. Who can come in` : "Invite somebody"}
       onClick={() => {
