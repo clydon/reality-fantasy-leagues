@@ -64,7 +64,7 @@ export function TurnCard({ show, leagueId, wg }: { show: ShowData; leagueId: str
       <Card state={waits.length ? "waits" : "in"}>
         {/* (On a narrow phone Change goes under it: beside it, who's in for whom stood a word a line.) */}
         <div className="flex flex-wrap items-center gap-3">
-          <ul className="flex min-w-[min(15rem,100%)] flex-1 flex-col gap-2.5">
+          <ul className="flex min-w-[min(14.5rem,100%)] flex-1 flex-col gap-2.5">
             {waits.map((p) => (
               <li key={p.out.id} data-waits={p.asked!.name} className="flex items-center gap-3">
                 <InFor out={p.out} now={p.asked} swap={p.swap} size={44} first={p.first[0]} />

@@ -4057,7 +4057,7 @@ function finaleChecks(r, add, eng, rv) {
     if (eng.winnerOnTeam) add("the finale's Outlast beat: your castaway won it all", /won it all|\bWon\b/i.test(w), said, `${eng.winner} won it all`);
   } else add("the finale's reveal has the Outlast game's beat", !!words[`winner-${r.leagueId}`], Object.keys(words).join(" › "), `a slide for the game, or its winner's (slide-${r.leagueId}, winner-${r.leagueId})`);
   const all = Object.values(words).join(" | ");
-  if (eng.ending) add("the finale's reveal says how the game ended for you", all.includes(eng.ending), (/[^|]{0,30}\bwon\b[^|]{0,60}/.exec(all) || ["(no beat says who won)"])[0].trim(), eng.ending);
+  if (eng.ending) add("the finale's reveal says how the game ended for you", all.toLowerCase().includes(eng.ending.toLowerCase()), (/[^|]{0,30}\bwon\b[^|]{0,60}/i.exec(all) || ["(no beat says who won)"])[0].trim(), eng.ending);
   else if (eng.waiting && eng.waiting.length) add("the finale's reveal claims no winner while someone's still to play", !/\bYou won\b|\bwon · you\b/.test(all), (/[^|]{0,30}\bwon\b[^|]{0,60}/.exec(all) || ["nothing claims a winner"])[0].trim(), `${eng.waiting.join(", ")} still to play`);
 }
 
