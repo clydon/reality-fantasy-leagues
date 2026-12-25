@@ -42,7 +42,7 @@ export function BehindRows({ a, n, g }: { a: Asked; n: Numbers; g: Alone }) {
   return (
     <div data-numbers={b.rows.length} className="gl-in grid grid-cols-[1fr_auto_1fr] items-baseline gap-x-3 gap-y-1 pb-2.5">
       {head(b.a, false)}
-      <span />
+      <span className="self-center text-center text-detail font-bold">{b.of}</span>
       {head(b.b, true)}
       {b.rows.map(([what, x, y, best]) => (
         <span key={what} className="contents">

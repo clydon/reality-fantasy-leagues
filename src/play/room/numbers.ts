@@ -129,6 +129,8 @@ export interface Behind {
   a: { label: string; side?: Side };
   b: { label: string; side?: Side };
   /** What, for each of the two, and which is the better one. */
+  /** What both columns count, where it's one thing: over the middle. */
+  of?: string;
   rows: [what: string, a: string, b: string, best: 0 | 1 | null][];
 }
 const YARDS: Record<string, string> = { PYDS: "passing yards", RYDS: "rushing yards", RECYDS: "receiving yards", REC: "catches", CMP: "completions", RATT: "carries" };
@@ -189,7 +191,7 @@ export function behindOf(a: Asked, n: Numbers, facts: Facts, plays: Play[]): Beh
     const rate = !points && w?.kind !== "outscores";
     const get = (s: Side, k: 0 | 1) => (rate ? N(s).score[k] : N(s).pts[k]);
     const say = rate ? pc : one;
-    return done({ a: { label: rate ? "Drives that score" : "Points a game", side: away }, b: { label: "", side: home } }, [
+    return done({ of: rate ? "Drives that score" : "Points a game", a: { label: "", side: away }, b: { label: "", side: home } }, [
       ["This season", say(get(away, 0)), say(get(home, 0)), better(get(away, 0), get(home, 0))],
       ["Last five", say(get(away, 1)), say(get(home, 1)), better(get(away, 1), get(home, 1))],
       rate ? ["Today", T(away).drives ? `${T(away).scored} of ${T(away).drives}` : null, T(home).drives ? `${T(home).scored} of ${T(home).drives}` : null, null] : ["Today", String(T(away).pts), String(T(home).pts), better(T(away).pts, T(home).pts)],
