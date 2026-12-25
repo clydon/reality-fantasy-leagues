@@ -116,7 +116,7 @@ import { openBingo } from "./bingo";
 import { DoorCount, GameChips, MomentCard, TonightPanel, useChipChanges, YoursPanel, YoursRow, type ShelfDoor, type YourCall } from "./watch-overview";
 import { castCount, CastPanel, momentsOf } from "./live-cast-card";
 import { callLine, FoldMark, gameMark } from "../ui/fold";
-import { carriedOn, carryingOn, endWatching, writeWatching } from "./watch-return";
+import { carriedOn, carryingOn, endWatching, reopened, writeWatching } from "./watch-return";
 import { useGameDrill } from "./game-sheets";
 import { catchingUpOn, useLockIn, windowEpisode } from "./strip-night";
 import { epName } from "@/lib/game/show-words";
@@ -275,7 +275,8 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   // paused"): no Start, its clock as you left it, running on through the time away. Opened any other way, the Start asks (Carry on
   // first). Together, the night's session has the clock.
   const back = saved?.clock && !(couchId && planAsked) && carryingOn(seasonId, n) ? saved : null;
-  const [reopenedTogether] = useState(() => !!(couchId && planAsked) && carryingOn(seasonId, n));
+  // The app opened again on a night together the phone had closed it in the middle of: back in with everybody (below).
+  const [rejoining, setRejoining] = useState<"asks" | "joins" | null>(() => (couchId && planAsked && reopened(seasonId, n) ? "asks" : null));
   const [phase, setPhase] = useState<"start" | "on" | "end">(back ? "on" : "start");
   const [mode, setMode] = useState<Mode>(saved?.mode ?? "stream");
   const [clock, setClock] = useState<Clock>(back?.clock ?? { at: 0, since: null });
@@ -387,7 +388,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const held = useWakeLock(phase !== "start", WATCHING);
   // What's left of it on your clock: till then, the app opened again comes back to it (last-page.tsx).
   useWatching(phase === "on" ? now + Math.max(0, runtimeMs - pos) : null, `${header.show.name} · ${epName(show.words, n, "tag")}`);
-  useUncover(true);
+  useUncover(!rejoining);
   const seen = useRef(new Set<string>());
   const since = useRef(-1);
   /** The server's time as of the last read (its `asOf`). */
@@ -1002,18 +1003,19 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     setPhase("on");
     void load(clockAt(c, t), true);
   };
-  // The app closed by the phone in the middle of a night together, and opened again on it: back in with everybody, nothing to tap.
-  const rejoins = useRef(startTogether);
+  // The app closed by the phone in the middle of a night together, and opened again on it: back in with everybody, nothing to tap (one who'd joined it; after a
+  // minute gone the couch has them as not here, which a phone closing the app is). Not started yet, or never joined, its start is what was there.
+  const joins = useRef(startTogether);
   useEffect(() => {
-    rejoins.current = startTogether;
+    joins.current = startTogether;
   });
-  const [wasIn, setWasIn] = useState(reopenedTogether);
-  const inAgain = wasIn && phase === "start" && !!tg?.you && tg.started;
+  const wasIn = !!tg?.started && tg.people.some((p) => p.userId === me);
+  const asked = rejoining === "asks" && night !== null;
   useEffect(() => {
-    if (!inAgain) return;
-    setWasIn(false);
-    void rejoins.current("join");
-  }, [inAgain]);
+    if (!asked) return;
+    setRejoining(wasIn ? "joins" : null);
+    if (wasIn) void joins.current("join").finally(() => setRejoining(null));
+  }, [asked, wasIn]);
 
   const close = () => onClose();
 

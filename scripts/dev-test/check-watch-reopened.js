@@ -10,6 +10,7 @@
 //   6  once you've had its end it's a page like any other: Home after 20 minutes
 //   7  what was in your hands: half a line typed, a door's look and how far down it, how far back you'd read the talk; and gone once it's left on purpose
 //   8  drawn from the phone's own copy, with ESPN's answer still to come, at your own moment of it
+//   9  a night together: in again with everybody, where they are, nothing to tap; and Back out of it isn't gone back to
 //
 //   BASE=http://127.0.0.1:3158 node scripts/dev-test/check-watch-reopened.js [--out=<dir>] [--keep]
 //        [--only=1,7]   those parts alone (4 and 5 go with 1; `shows`, the episode's)
@@ -85,7 +86,7 @@ async function recorded(pool) {
   const pool = new Pool({ connectionString: process.env.AUTH_DATABASE_URL });
   const ONLY = arg("only").split(",").filter(Boolean);
   const part = (n) => !ONLY.length || ONLY.includes(String(n));
-  const only = (k) => k === "shows" || (!args.includes("--shows") && (!ONLY.length || ONLY.some((n) => n !== "3")));
+  const only = (k) => k === "shows" || (!args.includes("--shows") && (!ONLY.length || ONLY.some((n) => n !== "3" && n !== "9")));
   let w = null;
   const phones = [];
   try {
@@ -154,7 +155,8 @@ async function recorded(pool) {
       seen = await alex.launch("/home", 2 * HOUR);
       ok(alex.at() === GAME, "crashed, and opened from its icon two hours later: on the game", alex.at());
       ok(!homeSeen(seen).length, "with never a frame of Home on the way", JSON.stringify(homeSeen(seen)[0] ?? ""));
-      ok(seen[0]?.[1] === kept.on.name, "and its name from the first", `${JSON.stringify(seen[0])}; the game itself after ${first(seen)} ms`);
+      const drew = seen.find((s) => s[1] !== null || s[2] || s[3]);
+      ok(drew?.[1] === kept.on.name, "and its name from the first", `${JSON.stringify(drew)}; the game itself after ${first(seen)} ms`);
       ok(/Live/.test(seen.at(-1)[2] ?? "") && !(await alex.page.locator('[data-watch-other="live"]').count()), "live still, nothing asked", (seen.at(-1)[2] ?? "").slice(0, 90));
       await alex.shot("1-live-after");
       // (What's there till it's drawn, to look at: here it's too quick to catch.)
@@ -225,15 +227,16 @@ async function recorded(pool) {
       await riley.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
       await riley.page.mouse.wheel(0, -700);
       await riley.page.waitForTimeout(700);
-      const top = () => riley.page.evaluate(() => { const el = document.querySelector("[data-sport-chat]"); const b = el.getBoundingClientRect(); const r = [...el.querySelectorAll("[data-talk-person]")].find((x) => x.getBoundingClientRect().top >= b.top - 2); return r ? [r.innerText.replace(/\s+/g, " "), Math.round(r.getBoundingClientRect().top - b.top)] : null; });
+      // (Where a line stands on the phone: the first one wholly in view, or the one asked about.)
+      const top = (line = "") => riley.page.evaluate((line) => { const el = document.querySelector("[data-sport-chat]"); const b = el.getBoundingClientRect(); const said = (x) => x.innerText.replace(/\s+/g, " "); const r = [...el.querySelectorAll("[data-talk-person]")].find((x) => (line ? said(x) === line : x.getBoundingClientRect().top >= b.top - 2)); return r ? [said(r), Math.round(r.getBoundingClientRect().top)] : null; }, line);
       const wasAt = await top();
       await riley.page.locator("[data-sport-chat-input]").fill("Here we g");
       await riley.page.waitForTimeout(600);
       await riley.shot("7-hands-before");
       await riley.crash();
       await riley.launch("/home", HOUR);
-      const nowAt = await top();
-      ok(wasAt && nowAt && wasAt[0] === nowAt[0] && Math.abs(wasAt[1] - nowAt[1]) < 24 && !/Line 24/.test(nowAt[0]), "how far back you'd read", `${JSON.stringify(wasAt)}, now ${JSON.stringify(nowAt)}`);
+      const nowAt = await top(wasAt[0]);
+      ok(nowAt && Math.abs(wasAt[1] - nowAt[1]) < 6 && !/Line 24/.test(nowAt[0]), "how far back you'd read", `${JSON.stringify(wasAt)}, now ${JSON.stringify(nowAt)}`);
       ok((await riley.page.locator("[data-sport-chat-input]").inputValue()) === "Here we g", "the line half typed", await riley.page.locator("[data-sport-chat-input]").inputValue());
       await riley.shot("7-hands-after");
       const door = () => riley.page.locator('[data-sport-door="stats"]');
@@ -315,6 +318,53 @@ async function recorded(pool) {
     await casey.page.evaluate(() => history.back());
     await casey.page.waitForTimeout(2000);
     ok(casey.at() === "/home", "the phone's Back from it: Home", casey.at());
+    }
+
+    // 9. A night together.
+    if (part(9)) {
+      const { rows: [night] } = await pool.query(
+        `SELECT m.couch_id, f.season_id, max(CASE WHEN u.username = $2 THEN u.id END) AS riley
+           FROM couch_members m JOIN "user" u ON u.id = m.user_id JOIN show_follows f ON f.user_id = u.id JOIN show_seasons ss ON ss.id = f.season_id JOIN shows s ON s.id = ss.show_id
+          WHERE s.slug = 'zt-nd-survivor' AND u.username = ANY($1::text[]) GROUP BY 1, 2 HAVING count(DISTINCT u.id) = 2
+          ORDER BY (SELECT count(*) FROM couch_members x WHERE x.couch_id = m.couch_id) DESC LIMIT 1`,
+        [[fixture.username("alex"), fixture.username("riley")], fixture.username("riley")]
+      );
+      const [a, r] = [await phone("alex"), await phone("riley")];
+      await a.launch("/home");
+      const plan = await a.page.evaluate(async ([season, couch, riley]) => {
+        const x = await fetch(`/api/seasons/${season}/plans?couch=${couch}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ episode: 4, how: "start", startsAt: new Date(Date.now() + 5 * 60_000).toISOString(), invite: [riley] }) });
+        return x.json();
+      }, [night.season_id, night.couch_id, night.riley]);
+      const id = plan.plan?.id;
+      if (!id) throw new Error(`no night together: ${JSON.stringify(plan).slice(0, 200)}`);
+      const NIGHT = `/show/${night.season_id}/tonight?page=watch&ep=4&plan=${id}`;
+      try {
+        await a.launch(NIGHT);
+        await r.launch(NIGHT);
+        for (const p of [a, r]) await p.page.locator("[data-together-start='ready']").waitFor();
+        await a.page.locator('[data-start="together-start"]').click();
+        for (const p of [a, r]) await p.page.waitForFunction(() => !document.querySelector("[data-together-start]") && !document.querySelector("[data-watch-countdown]"));
+        await r.page.waitForTimeout(3000);
+        const clock = (p) => p.page.evaluate(() => ((/\b(\d+:\d\d(?::\d\d)?)\b/.exec(document.querySelector("[data-watch-along]")?.innerText ?? "") ?? [])[1] ?? "").split(":").reduce((x, y) => x * 60 + Number(y), 0));
+        await r.shot("9-together-before");
+        await r.crash();
+        // (Ten minutes gone, as the couch has it: no beat from them since.)
+        await pool.query(`UPDATE watch_session_people p SET seen_at = now() - interval '10 minutes' FROM watch_sessions s WHERE s.id = p.session_id AND s.plan_id = $1 AND p.user_id = $2`, [id, night.riley]);
+        const seen9 = await r.launch("/home", HOUR);
+        const starts = seen9.filter((s) => s[2] && /Join them|From the start, on your own/.test(s[2]));
+        ok(r.at() === NIGHT && !homeSeen(seen9).length && !starts.length && !(await r.page.locator("[data-together-start]").count()), "a night together: in again, never its start on the way", `${r.at()}; after ${first(seen9)} ms; ${JSON.stringify(starts[0] ?? "").slice(0, 160)}`);
+        const [mine, theirs] = [await clock(r), await clock(a)];
+        ok(theirs > 5 && Math.abs(mine - theirs) <= 2, "where everybody is", `${mine} s in, and ${theirs}`);
+        const { rows: [here] } = await pool.query(`SELECT p.left_at IS NULL AND p.seen_at > now() - interval '1 minute' AS yes FROM watch_session_people p JOIN watch_sessions s ON s.id = p.session_id WHERE s.plan_id = $1 AND p.user_id = $2`, [id, night.riley]);
+        ok(here?.yes, "and the couch has them as here");
+        await r.shot("9-together-after");
+        await r.page.evaluate(() => history.back());
+        await r.page.waitForTimeout(1500);
+        await r.launch("/home");
+        ok(r.at() === "/home", "left by Back, the icon opens Home", r.at());
+      } finally {
+        await pool.query("DELETE FROM watch_plans WHERE id = $1", [id]);
+      }
     }
     for (const b of phones) if (b.errors.length) ok(false, "no page errors", [...new Set(b.errors)].join(" | "));
   } finally {

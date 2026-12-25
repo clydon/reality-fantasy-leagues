@@ -71,6 +71,27 @@ export function useInHand<T>(name: string, first: T, is: (x: unknown) => boolean
 /** What was left under a name, without holding it as a state (how far back you'd read), and keeping it. */
 export const inHand = { read: <T>(name: string, is: (x: unknown) => boolean): T | null => ((was) => (was !== undefined && is(was) ? (was as T) : null))(mine().v[name]), put };
 
+/** As far down as it was: once what's there is drawn that long, held a moment while the rest of it comes in; after four seconds as far as it goes. Never against
+ *  a thumb. Answers with its stop. */
+export function downAgain(of: () => Element | null, y: number): () => void {
+  const from = Date.now();
+  let since = 0;
+  const t = window.setInterval(() => {
+    const el = of();
+    const late = Date.now() - from > 4000;
+    const long = !!el && el.scrollHeight - el.clientHeight >= y;
+    if (el && (long || late) && Math.abs(el.scrollTop - y) > 1) el.scrollTo({ top: y, behavior: "instant" });
+    since = long ? since || Date.now() : 0;
+    if (late || (long && Date.now() - since > 600)) stop();
+  }, 50);
+  const stop = () => {
+    window.clearInterval(t);
+    for (const e of ["touchstart", "wheel", "keydown"]) window.removeEventListener(e, stop);
+  };
+  for (const e of ["touchstart", "wheel", "keydown"]) window.addEventListener(e, stop, { passive: true });
+  return stop;
+}
+
 /** The top of a watch along opened for one look, by a door: which part, what in it, and how far down. */
 type Look = { part: string; focus: string | null; y: number };
 const isLook = (x: unknown) => ((l) => typeof l?.part === "string" && (l.focus === null || typeof l.focus === "string") && Number.isFinite(l.y))(x as Look | null);
@@ -88,13 +109,7 @@ export function useLookInHand(o: { ready: boolean; look: { part: string; focus: 
     if (!ready || !l) return;
     was.current = null;
     open.current(l.part, l.focus);
-    // Once the split has opened and what's in it is drawn; and again, in case that moved it.
-    const put = () => top.current?.scrollTo({ top: l.y, behavior: "instant" });
-    const [a, b] = [window.setTimeout(put, 320), window.setTimeout(put, 900)];
-    return () => {
-      window.clearTimeout(a);
-      window.clearTimeout(b);
-    };
+    if (l.y > 0) return downAgain(() => top.current, l.y);
   }, [ready, top]);
   const [part, focus] = [look?.part ?? null, look?.focus ?? null];
   useEffect(() => {

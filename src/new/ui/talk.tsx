@@ -323,9 +323,9 @@ function AmountWord({ amount, none, open, onOpen }: { amount: (typeof AMOUNTS)[n
 /** The most of what's being said now that's drawn: a tall row's worth, at A few and at All. */
 const [FEW_MOST, ALL_MOST] = [14, 40];
 
-/** A line of the talk and how far down its list it stood. */
-type ReadTo = { k: string; y: number };
-const isReadTo = (x: unknown) => typeof (x as ReadTo | null)?.k === "string" && Number.isFinite((x as ReadTo).y);
+/** A line of the talk and how far over the list's foot it stood: the words keep their place on the phone from there, whatever the top's height. */
+type ReadTo = { k: string; up: number };
+const isReadTo = (x: unknown) => typeof (x as ReadTo | null)?.k === "string" && Number.isFinite((x as ReadTo).up);
 
 export function Talk({
   lines,
@@ -458,7 +458,7 @@ export function Talk({
       // Somebody's own words, where one's in view: Reddit's rows are folded together anew each time.
       const seen = pinned.current ? [] : [...tops.current].filter(([, y]) => y >= 0 && y < el.clientHeight);
       const [k, y] = seen.find(([key]) => key.startsWith("c:")) ?? seen[0] ?? [];
-      inHand.put("read", k === undefined ? null : { k, y });
+      inHand.put("read", k === undefined ? null : { k, up: el.clientHeight - y });
     }, 300);
   }, [list, mark]);
   const settle = useCallback(() => {
@@ -491,7 +491,7 @@ export function Talk({
     const line = wasOn.current && el.querySelector<HTMLElement>(`[data-k="${CSS.escape(wasOn.current.k)}"]`);
     if (line) {
       pinned.current = false;
-      el.scrollTo({ top: line.offsetTop - wasOn.current!.y, behavior: "instant" });
+      el.scrollTo({ top: line.offsetTop - (el.clientHeight - wasOn.current!.up), behavior: "instant" });
       topWas.current = el.scrollTop;
       wasOn.current = null;
       return look();

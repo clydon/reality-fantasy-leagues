@@ -87,12 +87,13 @@ let carry: string | null = null;
 const carryKey = (seasonId: string, episode: number) => `${seasonId}:${episode}`;
 /** Whether the app has just been opened again on this episode's (lib/resume-page.ts): the phone closed it, nobody left it. */
 let launched = false;
-function reopened(seasonId: string, episode: number): boolean {
+export function reopened(seasonId: string, episode: number): boolean {
   if (launched) return false;
   try {
-    const at = sessionStorage.getItem(RESUME_REOPENED_KEY);
+    const [page, query] = (sessionStorage.getItem(RESUME_REOPENED_KEY) ?? "").split("?");
+    const q = new URLSearchParams(query);
     const v = read();
-    return !!at && at.startsWith(`${paths.watch(seasonId)}`) && Number(new URLSearchParams(at.split("?")[1]).get("ep")) === episode && v?.seasonId === seasonId && v.episode === episode && !stale(v, Date.now());
+    return page === paths.show(seasonId, "tonight") && q.get("page") === "watch" && Number(q.get("ep")) === episode && v?.seasonId === seasonId && v.episode === episode && !stale(v, Date.now());
   } catch {
     return false;
   }

@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useMe } from "@/new/session";
 import { RESUME_DOWN_KEY, RESUME_KEY, isWatchPage, pathToRemember, type ResumePage } from "@/lib/resume-page";
+import { downAgain } from "./in-hand";
 
 // Remembers each signed-in page as you arrive on it, and stamps it as just left when the app is hidden, so a relaunch
 // within the window reopens it (lib/resume-page.ts has the why and the launch half). Mounted once, in the signed-in
@@ -48,7 +49,7 @@ export function useUncover(drawn: boolean) {
   }, [drawn]);
 }
 
-/** As far down the page a launch went back to as you were, once it's drawn that long: for a few seconds, and never against a thumb. */
+/** As far down the page a launch went back to as you were. */
 function backDown(): () => void {
   let y = 0;
   try {
@@ -57,19 +58,7 @@ function backDown(): () => void {
   } catch {
     // Storage off: its top, as any page opens.
   }
-  if (!y) return () => {};
-  const from = Date.now();
-  const t = setInterval(() => {
-    const there = document.documentElement.scrollHeight - window.innerHeight >= y;
-    if (there) window.scrollTo({ top: y, behavior: "instant" });
-    if (there || Date.now() - from > 4000) stop();
-  }, 50);
-  const stop = () => {
-    clearInterval(t);
-    for (const e of ["touchstart", "wheel", "keydown"]) window.removeEventListener(e, stop);
-  };
-  for (const e of ["touchstart", "wheel", "keydown"]) window.addEventListener(e, stop, { passive: true });
-  return stop;
+  return y > 0 ? downAgain(() => document.scrollingElement, y) : () => {};
 }
 
 export function RememberPage() {
