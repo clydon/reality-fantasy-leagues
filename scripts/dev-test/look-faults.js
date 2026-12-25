@@ -33,8 +33,10 @@ const faults = () => {
     const r = b.getBoundingClientRect();
     if (!r.width || !b.checkVisibility({ visibilityProperty: true })) continue;
     for (const x of b.querySelectorAll("img, svg, i")) {
-      const p = x.getBoundingClientRect();
-      if (p.width > 2 && (p.left < r.left - 1 || p.right > r.right + 1) && !x.closest(".sr-only")) { out.push(`past its edge "${(b.innerText || b.getAttribute("aria-label") || "").trim().replace(/\s+/g, " ").slice(0, 30)}"`); break; }
+      // (As much of it as shows: a photo's often bigger than the frame it's cut to.)
+      let { left, right } = x.getBoundingClientRect();
+      for (let up = x.parentElement; up && up !== b; up = up.parentElement) if (getComputedStyle(up).overflowX !== "visible") { const c = up.getBoundingClientRect(); left = Math.max(left, c.left); right = Math.min(right, c.right); }
+      if (right - left > 2 && (left < r.left - 1 || right > r.right + 1) && !x.closest(".sr-only")) { out.push(`past its edge "${(b.innerText || b.getAttribute("aria-label") || "").trim().replace(/\s+/g, " ").slice(0, 30)}"`); break; }
     }
   }
   for (const i of document.images) if (i.complete && !i.naturalWidth) out.push(`no picture ${i.getAttribute("src").slice(0, 80)}`);

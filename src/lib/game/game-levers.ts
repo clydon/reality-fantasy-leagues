@@ -114,6 +114,8 @@ export const OPENS: Record<CellId | "people", { title: string; changes: string[]
   keepers: { title: "Keepers", changes: ["keepers"] },
   people: { title: "Who’s in", changes: ["join", "teams", "share", "handicap", "bot", "solo"] },
 };
+/** What a part's called over what it opens. Nobody's ever out of a sport: who comes in for whom there is its waivers. */
+export const partTitle = (id: CellId | "people", sport: boolean, w: LeverWords): string => (id === "out" && sport ? "Waivers" : inWords(OPENS[id].title, w));
 /** The parts whose changes count from the next episode, never in one that's been played: their sheets say from when. The rest are so at once (who can come in, when a move's due, how long),
  *  or count for every episode there's been (a show's named scorings, as its Scoring page has them). */
 export const FROM_NEXT: readonly (CellId | "people")[] = ["team", "pick", "asks", "win", "lives", "buyback", "out", "cap", "repeat", "captain", "roles", "bounty", "odds", "handicap", "twist", "slots"];
@@ -351,7 +353,7 @@ export function advancedOf(cat: C, { spec: s, run, open, pg, cells, words, usual
       // (Settled, and it only says that nothing's been asked for: anybody can be picked, nothing counts double, no day for the draft.)
       if (!can && limitsNobody(x)) continue;
       const came = usual[key] ?? (can && !(key in usual) ? putIn(x.change).find((c) => c.id === x.c.id)?.value : null) ?? x.c.def ?? null;
-      put(part === "win" ? winOf(s).name : inWords(OPENS[part].title, words), { key, name: sayOf(x.change, x.c, words, s), value, can, changed: can && !same(x.c.value ?? x.c.def ?? null, came), came, lever: x });
+      put(part === "win" ? winOf(s).name : partTitle(part, !!pg.sport, words), { key, name: sayOf(x.change, x.c, words, s), value, can, changed: can && !same(x.c.value ?? x.c.def ?? null, came), came, lever: x });
     }
   // When: where it starts, till it has, and whether lineups are kept back.
   if (cells.some((c) => c.id === "season") && !Array.isArray(s.stages) && !s.part) {
