@@ -212,7 +212,7 @@ async function played(f, key, ps, read, make, sources) {
       for (const [who, from] of comes) if (n < from) for (const x of [got.people, got.unsure]) delete x[who];
       const fresh = mine.cast.filter((c) => comes.get(c.name) === n);
       // (Whoever's out and waiting to come back is asked about too, and answers nothing.)
-      const still = asked.people.filter((x) => (comes.get(x) ?? 0) <= n && got.people[x]?.leftTheGame !== "yes" && (!mine.stints || got.people[x]?.leftTheGame === "no"));
+      const still = asked.people.filter((x) => (comes.get(x) ?? 0) <= n && (got.stay.has(x) || (got.people[x]?.leftTheGame !== "yes" && (!mine.stints || got.people[x]?.leftTheGame === "no"))));
       const how = standing(S, n, { nights, cast: mine.cast, pairs, still, fresh, short, weeks });
       const news = fresh.map((c) => ({ name: c.name, replaces: c.replaces ? Season.fullOf(c.replaces) : null, group: how?.playedAs === "teams" || (S.groups?.type === "sides" && !S.stages) ? (c.side ?? null) : null }));
       const one = {

@@ -206,7 +206,8 @@ export function partsOf(facts: RecordFact[], ep: number, sc: ScoreIt, night?: Re
   // Whoever changed tribes: a moment a new tribe, its people in it.
   const joined = new Map<string, RecordFact[]>();
   for (const f of here) if (f.kind === "group" && f.method) joined.set(f.method, [...(joined.get(f.method) ?? []), f]);
-  for (const [g, fs] of joined) add(moved, { key: `${ep}:group:${g}`, ep, type: `group:${g}`, kind: "group", label: `Joined ${g}`, units: fs.map((f) => ({ name: f.name, group: false, people: [f.name] })), minor: false, facts: fs });
+  // (A pair is named for the two of them: "Ann and Bo joined Ann & Bo" says nothing.)
+  for (const [g, fs] of joined) add(moved, { key: `${ep}:group:${g}`, ep, type: `group:${g}`, kind: "group", label: fs.length === 2 && / & /.test(g) ? "Paired up" : `Joined ${g}`, units: fs.map((f) => ({ name: f.name, group: false, people: [f.name] })), minor: false, facts: fs });
 
   // How many episodes each kind had happened in by this one: what's worth nothing and happens most weeks isn't news (a mutiny is). By this one,
   // never by how far you've watched: everyone who has seen an episode sees the same night.

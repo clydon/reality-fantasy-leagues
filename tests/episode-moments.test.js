@@ -143,6 +143,9 @@ test("a pair's card says who with, a place goes without its 'Challenge', and a w
   // On a night of teams it's the team they joined.
   s.cast = s.cast.map((c, i) => ({ ...c, group: i < 3 ? "Red" : "Blue" }));
   assert.equal(M.chipOf({ ...joined, type: "group:Red", label: "Joined Red" }, s, "Bo"), "Joined Red");
+  // The night's own line for the two of them doesn't give their names twice; a team's says which.
+  const moves = (g, names) => M.partsOf(names.map((n, i) => ({ id: `m${g}${i}`, ep: 1, kind: "group", name: n, type: "", method: g, pages: [] })), 1, s).flatMap((p) => p.moments).map((m) => m.label);
+  assert.deepEqual([moves("Ann & Bo", ["Ann", "Bo"]), moves("Red", ["Ann", "Bo"])], [["Paired up"], ["Joined Red"]]);
   const place = { kind: "event", type: "techPlace", label: "Place in the Technical Challenge", board: { kind: "order", of: { Ann: 4 } }, units: [], part: "tech", facts: [], minor: true };
   assert.equal(M.chipOf(place, s, "Ann"), "4th in the Technical");
   assert.deepEqual(["Eliminated", "Eliminated at the Pit Stop", "Cut on day one of the final", "Quit the competition", "Lost the elimination"].map((label) => M.wayOf({ label })), ["Eliminated", "Eliminated", "Cut", "Quit", "Out"]);

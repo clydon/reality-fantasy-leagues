@@ -360,8 +360,11 @@ function answersFor(key, read, nights, n, asked, blocks) {
   const sure = (days.length > 0 && days.every((d) => d.how !== 'split')) || (teamDays && (s.nobody || []).some((x) => to(x) === n));
   const people = {};
   const unsure = {};
+  // Gone and back the one night, and in it when it's over: they stand with somebody as anybody does.
+  const stay = new Set();
   for (const name of asked.people) {
     const night = nightOf(name);
+    if (night && night.back && night.is) stay.add(name);
     // (Where people come back everybody's asked about to the end: whoever was cut in the final has nothing more to be said of them.)
     if (read.stints && !night && read.cut && read.cut.has(name) && to(read.cut.get(name)) < n) continue;
     if (night && !night.was && !night.back) {
@@ -420,7 +423,7 @@ function answersFor(key, read, nights, n, asked, blocks) {
     const not = keys.filter((k) => !(k in got) && k !== 'exitMethod');
     if (not.length) unsure[name] = not;
   }
-  return { people, unsure, covered };
+  return { people, unsure, covered, stay };
 }
 
 /** The listing's episode each stage of the season begins in, but for the first: { twoTeams: 3 }. */
