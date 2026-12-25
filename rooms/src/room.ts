@@ -664,8 +664,10 @@ export class Room {
     this.tellCall(c);
   }
 
-  /** How long somebody has: a television that's behind has its own few seconds more, as far behind as they'd said before it was asked. */
-  private until = (c: Kept, p: Person) => c.closes + (c.early ? 0 : this.more(c, p));
+  /** How long somebody has: a television that's behind has its own few seconds more, as far behind as they'd said before it was asked. Shut early, by
+   *  the rest being in, it's the whole of it still for whoever hasn't answered: their break hadn't come yet, and somebody who'd let two go by was
+   *  never asked again (2026-12-24, Texans at Eagles, fifty seconds behind). */
+  private until = (c: Kept, p: Person) => ((more) => (more && !(c.early && c.ans[p.id]) ? c.latest + more : c.closes))(this.more(c, p));
   private more(c: Kept, p: Person): number {
     if (this.s.meta.game.mode === "back") return 0;
     const b = (p.behindAt ?? 0) >= c.t ? (p.behindWas ?? 0) : (p.behind ?? 0);

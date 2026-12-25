@@ -200,9 +200,12 @@ export class Together extends Alone {
   }
   /** When an answer came, on the game's own time: played back that's the question's. */
   private stamp = (a: Asked, t: number) => (this.mode === "back" ? a.q.at : t);
-  /** Till when it can be answered here: a television behind has its own seconds more. */
+  /** Till when it can be answered here: a television behind has its own seconds more, and the whole of them however quick the rest are (room.ts
+   *  `until`); once yours is in, it's over when theirs are. */
   private till(c: Call): number {
-    return c.closes + (this.mode === "live" && c.closes >= c.t + ASK_MS.live ? Math.min(BEHIND_MAX, this.behind) * 1_000 : 0);
+    const late = this.mode === "live" ? Math.min(BEHIND_MAX, this.behind) * 1_000 : 0;
+    const whole = c.t + ASK_MS.live;
+    return !late || (c.closes < whole && c.in.includes(this.link.s.me ?? "")) ? c.closes : whole + late;
   }
   /** Tapped, and on its way still: nothing's lost while the room would take it. */
   waits(a: Asked, now: number): boolean {

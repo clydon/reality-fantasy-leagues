@@ -225,6 +225,32 @@ test("live: the room's questions are the app's, opened as a second phone sees th
   assert.deepEqual(table(bea, n), table(sam, n));
 });
 
+test("live: a television that's behind is asked again after two let go by, however quick the rest are", () => {
+  const f = feedOf(LIVE);
+  const kick = Date.parse(f.plays[0].at);
+  const n = night({ mode: "live", starts: kick, now: kick - 60_000 });
+  const [sam, mo, dev] = [n.phone("Sam"), n.phone("Mo"), n.phone("Dev")];
+  for (const p of [sam, mo, dev]) n.play(p, { ...f.at(kick - 1000), plays: [] }, f.averages, 0);
+  dev.game.setBehind(50, n.now);
+  sam.send({ k: "start" });
+  // The two with it live are in within three seconds, and he's in the kitchen for the first two.
+  const shown = new Set();
+  const asks = tapsOf(n, (p, q, since) => (p === dev ? (shown.add(q.id), shown.size <= 2 ? "pass" : since > 4_000 && { answer: Object.keys(q.odds)[0] }) : since > 2_500 && { answer: Object.keys(q.odds)[p === mo ? 1 : 0] }));
+  const his = () => sam.s.calls.filter((c) => c.said?.some((x) => x.who === dev.s.me)).length;
+  let last = null;
+  let t = 0;
+  n.run(3 * 3_600_000, () => {
+    if (n.now - t >= 10_000) (t = n.now), (last = f.at(n.now)), [sam, mo, dev].forEach((p) => p.game.take(last, { over: last.over, off: false, now: n.now }));
+    asks();
+    return his() < 2;
+  }, 500);
+  assert.equal(his(), 2, `asked again, and in: he was shown ${shown.size} of ${sam.s.calls.length}`);
+  assert.ok(shown.size <= 5, `not after half a night: ${shown.size}`);
+  const had = sam.s.calls.find((c) => c.said?.some((x) => x.who === dev.s.me));
+  assert.ok(had.closes < had.t + 15_000, "the rest had shut it by then");
+  assert.deepEqual(table(dev, n), table(sam, n));
+});
+
 test("dead-zone, on the phones: in the dark it shuts on time, counts when it's back, and every table takes it", () => {
   const n = night({ mode: "back", now: 1_800_000_000_000 });
   const { facts, averages } = KEPT;
