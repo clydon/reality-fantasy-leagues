@@ -52,6 +52,8 @@ lineup or a pick, never a replacement; `waiver-pushes.js`, `backstage.ts`, `card
 - **The write** is `POST /api/leagues/[id]/replace`; **the list** `GET /api/seasons/[id]/replacements` (`src/lib/server/replace.ts`).
 - **The screens** are `src/new/show/replace/`: one turn, one place it's worked out (`turn.ts`), one host for the sheet and the list (`host.tsx`). `?moves=replace&game=…` opens the faces, `?page=replacements` on a game's page the list. An old link to its Waivers page goes there.
 - **Not as drawn:** "The app’s pick" where it said "You hadn’t picked, so you got the best one free". No toast on a pick. The headline, the team and the lifted face say it, and a tap on that face takes it back; the toast covered the foot. On a phone narrower than 360 Compare leaves out what earned the points.
+- **Swaps have a row on the game's page** ("Swap somebody · 5 left"), and "If you like" opens the same thing: who goes, then who comes in. Drawn as a button on a person's card only, a stock market would have had no way to trade that anybody would find; there the row stands over the lineup.
+- **Where people cost money** (a cap, a market) only who that place can afford is offered, with what there is to spend over the faces, by the engine's own refusals (`room`). Nobody affordable says so; it isn't "nobody's left". A market asks about as many places as the money buys.
 - **An own-pace game made before this** had its weeks run on the season as it finished. The moves logged past where each person is are taken back the first time it's opened, so they choose as they get there. Nothing at or before their own episode moves.
 - **Who's told:** nobody further back than the episode that emptied a place, whoever's reading; that goes for whoever runs the game too.
 

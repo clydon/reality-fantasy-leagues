@@ -183,7 +183,9 @@ export function pickTurn(full: LeagueState, playerId: string, mark: number | nul
     const x = stints.exit(c, after);
     return x ? x.episode * 1000 + (stints.place(c, after) ?? 0) : Infinity;
   };
-  const free = w ? StateLogic.availableFor(view, playerId, "replace").map((c) => c.id).filter((id) => !came.has(id)) : [];
+  // (Somebody they swapped this turn isn't one of them: tapping whoever's in for them again brings them back.)
+  const let_ = A.letGo(view, playerId, after);
+  const free = w ? StateLogic.availableFor(view, playerId, "replace").map((c) => c.id).filter((id) => !came.has(id) && !let_.has(id)) : [];
   const swapsLeft = s ? A.swapsLeft(view, playerId, after) : 0;
   // Who could come in for each, by the engine's own refusals; for a place already filled, as if that pick were taken back first.
   let room: PickTurn["room"] = null;

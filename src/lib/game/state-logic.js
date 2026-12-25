@@ -9430,8 +9430,9 @@ class WaiverLogic {
     p.phase = 'closed';
     return p;
   }
-  static autoPick(state, period, playerId, n, dropId){
-    let pool = MidSeasonLogic.availableFor(state, playerId, 'replace').map(c => c.id).sort();
+  /** `ok`: who it may be at all (AsYouGoLogic.nextBest: whoever a tap wouldn't be refused). */
+  static autoPick(state, period, playerId, n, dropId, ok){
+    let pool = MidSeasonLogic.availableFor(state, playerId, 'replace').map(c => c.id).filter(id => !ok || ok(id)).sort();
     if(!pool.length) return null;
     // A10 part 3b: a salary cap fills with someone who keeps the team within it (or no further over); with nobody who does, the
     // cheapest, so nobody plays short (the cap's fallback: it never leaves a place empty). Part 3c: a stock market fills only
@@ -9605,6 +9606,8 @@ class AsYouGoLogic {
   static made(state, playerId, after){
     return ((state.midSeason && state.midSeason.log) || []).filter(tx => tx.playerId === playerId && tx.episode === after && AsYouGoLogic.isOne(tx));
   }
+  /** Whoever a seat has let go in the turn after `after` (a Set of ids). */
+  static letGo(state, playerId, after){ return new Set(AsYouGoLogic.made(state, playerId, after).map(tx => tx.droppedCastawayId)); }
   /** How many swaps a seat has left in the turn after `after`: the game's number, less those it made in its last `every` episodes. */
   static swapsLeft(state, playerId, after){
     const s = AsYouGoLogic.swaps(state);
@@ -9633,6 +9636,9 @@ class AsYouGoLogic {
     } else if(!AsYouGoLogic.swaps(view)) return 'This game has no swaps';
     else if(!AsYouGoLogic.swapsLeft(view, playerId, after)) return 'You’ve used your swaps for now';
     if(add.status !== 'active') return `${add.name} is out`;
+    // Somebody they've let go this turn comes back by taking that move back, never in somebody else's place: two moves about one person would each be
+    // undone as if the other weren't there (a random walk's find, 2026-12-25: a team came out one short).
+    if(AsYouGoLogic.letGo(view, playerId, after).has(addId)) return `You swapped ${add.name}: take that back to have them`;
     if(!MidSeasonLogic.isAvailableFor(view, addId, playerId, gone ? 'replace' : 'swap')) return ownerListOf(add).includes(playerId) ? `${add.name} is on this team already` : `${add.name} can’t come in`;
     return CompositionLogic.moveProblem(view, playerId, dropId, addId) || BudgetLogic.moveProblem(view, playerId, dropId, addId);
   }
@@ -9685,7 +9691,10 @@ class AsYouGoLogic {
 
   // ---- Whoever forgets ----
   /** Whoever comes in for `dropId` if the seat doesn't pick: the free one with the most points then, as every page says. `view`: the seat's copy. */
-  static nextBest(view, playerId, after, dropId, n){ return WaiverLogic.autoPick(view, { id: 'ep' + after }, playerId, n || 0, dropId); }
+  static nextBest(view, playerId, after, dropId, n){
+    const gone = AsYouGoLogic.letGo(view, playerId, after);
+    return WaiverLogic.autoPick(view, { id: 'ep' + after }, playerId, n || 0, dropId, id => !gone.has(id) && !CompositionLogic.moveProblem(view, playerId, dropId, id));
+  }
   // A seat's places still empty as its next episode starts: the best one free in each. `late`: that episode has been played without them, so they count
   // from the one after. The moves made.
   static fillSeat(state, playerId, after, opts){

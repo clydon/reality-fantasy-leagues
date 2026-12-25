@@ -349,7 +349,9 @@ function invariants(session, document, before, record, step, inject, known = new
       // step from the step's own before and after. It has no waiver week, whoever asks. An accepted pick changes one seat's team and nobody else's: one in
       // for one out, whoever came in still in as far as that seat has watched and not on its team already (or whoever came in is taken back). A seat
       // moving on at its own pace leaves no place empty behind it while there's somebody free it could have. And whatever the step, but for new results,
-      // no seat's points for an episode it had played move: each one's own, an episode at a time, to its own mark (live, to the latest results).
+      // no seat's points for an episode it had played move: each one's own, an episode at a time, to its own mark (live, to the latest results). (At your own pace
+      // not where points come from somebody else's team too, a bounty's votes, a matchup or a team of two: a friend who hasn't got there is still to play it.)
+      // And the app never leaves a place it could fill waiting on the next look.
       if (person === snap.people[0] && before.games[game.id] && world.context.kind !== 'sport') {
         const S0 = require('../../../src/lib/game/state-logic'), A = S0.AsYouGoLogic, st = snap.games[game.id].state, prior = before.games[game.id].state, a = record.action;
         if (A.on(st) && A.on(prior) && record.status === 'accepted') {
@@ -367,8 +369,10 @@ function invariants(session, document, before, record, step, inject, known = new
               if (a.addId && view.castaways.find(c => c.id === a.addId)?.status !== 'active') fail(who + ' was given ' + a.addId + ', out as far as they have watched');
             }
           }
+          if (S0.WaiverLogic.due(st, Date.parse(snap.clock)) === 'fill') fail('a place the app fills was left waiting');
+          const others = paced && (S0.BountyLogic.of(st) || S0.MatchupLogic.on(st) || S0.TeamLogic.on(st));
           if ((st.midSeason?.log || []).length !== (prior.midSeason?.log || []).length || a.type === 'replace') {
-            if (a.type !== 'results') for (const p of st.players) for (let n = S0.startEpisode(st) ?? 1; n <= Math.min(latest, paced ? markOf(p.id) : latest); n++) {
+            if (a.type !== 'results' && !others) for (const p of st.players) for (let n = S0.startEpisode(st) ?? 1; n <= Math.min(latest, paced ? markOf(p.id) : latest); n++) {
               const mine = s => S0.computeScores(S0.GhostLogic.viewFor(s, p.id, n)).find(x => x.playerId === p.id)?.total ?? 0, was = mine(prior), now = mine(st);
               if (Math.abs(was - now) > 1e-9) fail(p.id + "'s points through episode " + n + ', already played, went from ' + was + ' to ' + now);
             }

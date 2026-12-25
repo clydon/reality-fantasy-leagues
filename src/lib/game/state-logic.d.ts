@@ -524,6 +524,8 @@ declare const StateLogic: {
     unmake(state: LeagueState, txId: string): MidSeasonLogEntry | null;
     /** Whoever comes in for `dropId` if the seat doesn't pick. `view`: the seat's own copy. */
     nextBest(view: LeagueState, playerId: string, after: number, dropId: string | null, n?: number): string | null;
+    /** Whoever a seat has let go in the turn after `after`: they come back by taking that move back. */
+    letGo(state: LeagueState, playerId: string, after: number): Set<string>;
     fillSeat(state: LeagueState, playerId: string, after: number, opts?: { late?: boolean; at?: string }): MidSeasonLogEntry[];
     unfilled(state: LeagueState, now?: number): { playerId: string; after: number }[];
     /** Live: whoever hasn't picked by the time the next one starts gets the best one free. */

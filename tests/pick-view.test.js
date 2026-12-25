@@ -96,6 +96,21 @@ test("in a market: who each of yours could go for, with what there is to spend; 
   for (const drop of ["c2", "c3"]) for (const id of ids(now.free)) if (id !== "c13") assert.equal(now.room[drop].fits.includes(id), !A.problem(A.copyAt(s, "ann", 3), "ann", 3, drop, id), `${drop} for ${id}, as the route would say`);
 });
 
+test("in a market with places empty for weeks: asked for as many as the money buys, never all of them by name", () => {
+  const s = priced({ total: 100, trade: {} }, 90);
+  play(s, 4, ["c2", "c3"]);
+  const cost = Object.fromEntries(S.PriceLogic.prices(s));
+  assert.equal(pickTurn(s, "ann", 4, T0 + 6 * 24 * HOUR).nobodyFree, "afford");
+  // One sold for somebody cheap: enough for one place, or for two, but never for three.
+  picked(A.take(s, "ann", 4, "c1", "c13"));
+  const t = pickTurn(s, "ann", 4, T0 + 6 * 24 * HOUR);
+  const has = 10 + cost.c1 - cost.c13;
+  const cheapest = Math.min(...t.free.filter((f) => f.id !== "c13").map((f) => cost[f.id]));
+  const empty = t.places.filter((p) => !p.now).map((p) => p.out.id);
+  assert.equal(empty.length, Math.floor(has / cheapest), `$${has} at $${cheapest} each`);
+  assert.ok(empty.length < 3 && empty.includes("c3"), "the last to have gone");
+});
+
 test("under a cap: what's left without them, and whoever comes in if you don't is somebody who fits", () => {
   const s = priced({ total: 100 }, 90);
   const cost = Object.fromEntries(S.PriceLogic.prices(s));

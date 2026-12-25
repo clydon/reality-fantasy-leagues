@@ -874,8 +874,10 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
           <FinalePanel show={show} wg={wg} gl={gl} picks={finalePicks} quiet={!!strip.due && p.moveKind !== "answers"} onPlayer={(_, name) => drill.open({ kind: "cast", name })} />
         </div>
       )}
+      {/* (In a market the trade is the game, so it comes first.) */}
+      {wg.market && <SwapDoor show={show} leagueId={wg.leagueId} className="mb-3" />}
       {entry}
-      <SwapDoor show={show} leagueId={wg.leagueId} />
+      {!wg.market && <SwapDoor show={show} leagueId={wg.leagueId} className="mt-3" />}
       {finale && finalePicks.qs.length > 0 && finalePicks.due.length === 0 && (
         <div className="mt-3">
           <FinalePanel show={show} wg={wg} gl={gl} picks={finalePicks} onPlayer={(_, name) => drill.open({ kind: "cast", name })} />

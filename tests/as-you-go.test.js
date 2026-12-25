@@ -162,6 +162,26 @@ test("swaps, where a game has them: the same move for somebody still in, so many
   assert.equal(A.swaps(league({ settings: { waiverWindows: { schedule: "manual", every: 3, swaps: 2 } } })), null);
 });
 
+test("somebody swapped this turn comes back by taking the swap back, never in somebody else's place, by a tap or by the app", () => {
+  // Ann's c0 is out, and c1 has more points than anybody free: swapped for c13, c1 would be the best one there is.
+  const s = league({ through: 3, out: { 3: ["c0"] }, points: { 2: [["c1", WIN], ["c1", WIN]], 3: [["c12", WIN]] }, settings: { waiverWindows: { schedule: "every", every: 3, swaps: 2 } } });
+  picked(A.take(s, "ann", 3, "c1", "c13"));
+  const was = own(s, "ann");
+  assert.match(A.take(s, "ann", 3, "c0", "c1").error, /take that back/);
+  assert.equal(A.nextBest(A.copyAt(s, "ann", 3), "ann", 3, "c0"), "c12");
+  assert.deepEqual(own(s, "ann"), was, "nothing's moved");
+  // Taken back, they're there, and c13 is free for the other place.
+  A.giveBack(s, "ann", 3, "c1");
+  assert.ok(own(s, "ann").includes("c1") && !own(s, "ann").includes("c13"));
+  picked(A.take(s, "ann", 3, "c0", "c13"));
+  assert.deepEqual(own(s, "ann"), ["c1", "c13", "c2", "c3", "c4"]);
+  // And the app, for whoever forgets, brings in the next best there is.
+  const f = league({ through: 3, out: { 3: ["c0"] }, points: { 2: [["c1", WIN], ["c1", WIN]], 3: [["c12", WIN]] }, settings: { waiverWindows: { schedule: "every", every: 3, swaps: 2 } } });
+  picked(A.take(f, "ann", 3, "c1", "c13"));
+  assert.deepEqual(A.fill(f, airs(4) + HOUR).filter((x) => x.playerId === "ann").map((x) => x.addedCastawayId), ["c12"]);
+  assert.equal(W.due(f, airs(4) + HOUR), null, "and it's done: nothing left waiting on every look");
+});
+
 test("nobody left to pick: said, and never asked", () => {
   const s = league({ through: 3, out: { 2: ["c5", "c6", "c7", "c8", "c9", "c10", "c11", "c12"], 3: ["c0", "c13"] } });
   assert.deepEqual(A.open(s, "ann", 3), { count: 0, lossIds: [], outIds: [], nobodyFree: true });

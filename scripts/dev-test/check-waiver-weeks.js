@@ -53,6 +53,9 @@ const firstName = (n) => n.split(" ")[0];
     // ---- Weekly Lineup's past weeks: after Episode 3 alex and riley each replaced someone (jordan had no pick in); after Episode 4
     // nobody moved. Written into the league's own week list, before the week that's open. ----
     const lineup = (await pool.query("SELECT state FROM leagues WHERE id = $1", [L.lineup])).rows[0].state;
+    // (One of a kind here: a show's game with shared teams has no weeks, and who came in for whom is its Replacements page: check-replace.js.)
+    lineup.settings.ownershipMode = "exclusive";
+    if (lineup.settings.game?.get) lineup.settings.game.get.own = "exclusive";
     const pid = (who) => lineup.players.find((p) => p.name === who).id;
     const outBy = (n) => lineup.castaways.filter((c) => c.status === "eliminated" && lineup.episodes.findIndex((e) => e.id === c.exitEpisodeId) + 1 <= n);
     const stillIn = lineup.castaways.filter((c) => c.status !== "eliminated");

@@ -89,11 +89,11 @@ export function useSwap(show: ShowData, leagueId: string | null | undefined, id:
 }
 
 /** Where a game has swaps, one of yours still in for somebody free: who goes, then who comes in. Nothing with none left, or once you've started watching. */
-export function SwapDoor({ show, leagueId }: { show: ShowData; leagueId: string }) {
+export function SwapDoor({ show, leagueId, className }: { show: ShowData; leagueId: string; className: string }) {
   const { turn } = useOwnTurn(show, leagueId);
   if (!turn?.open || !turn.swaps?.left || !turn.team.length) return null;
   return (
-    <button type="button" data-swap-door={turn.swaps.left} onClick={() => openPick({ leagueId, swap: true })} className="nd-press mt-3 flex min-h-14 w-full items-center gap-3 rounded-[4px] bg-card px-3.5 py-2.5 text-left">
+    <button type="button" data-swap-door={turn.swaps.left} onClick={() => openPick({ leagueId, swap: true })} className={`nd-press flex min-h-14 w-full items-center gap-3 rounded-[4px] bg-card px-3.5 py-2.5 text-left ${className}`}>
       <ArrowLeftRight className="size-5 flex-none text-muted-foreground" aria-hidden />
       <b className="min-w-0 flex-1 text-row">Swap somebody</b>
       <span className="flex-none text-detail text-muted-foreground">{turn.swaps.left} left</span>

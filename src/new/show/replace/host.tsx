@@ -21,6 +21,7 @@ import { freeFor, placeFor, placesIn, placesLeft, settle, tap, tapOn, tapsHeard,
 
 // One at a time, in the order they were tapped: two taps never cross on the way.
 let line: Promise<unknown> = Promise.resolve();
+const inOrder = (job: () => Promise<unknown>) => void (line = line.then(job));
 
 /** A turn with what's been tapped laid over it, whose place the next tap is for, and the tap. `read`: when the turn came from the server. */
 export function useTurn(base: PickTurn | null | undefined, read: number, o: { leagueId: string; player?: string; swap?: string }) {
@@ -33,16 +34,18 @@ export function useTurn(base: PickTurn | null | undefined, read: number, o: { le
     const key = turnKey(o.leagueId, t);
     const n = tap(key, out, now);
     setLast(out);
-    line = line
-      .then(() => write.pick(o.leagueId, out, now, o.player ?? null))
-      .then(
-        () => settle(key, out, n, true),
-        (e) => {
-          settle(key, out, n, false);
-          toast.quiet(failWords(e));
-        }
-      )
-      .then(() => void after());
+    inOrder(() =>
+      write
+        .pick(o.leagueId, out, now, o.player ?? null)
+        .then(
+          () => settle(key, out, n, true),
+          (e) => {
+            settle(key, out, n, false);
+            toast.quiet(failWords(e));
+          }
+        )
+        .then(() => void after())
+    );
   };
   const onTap = (id: string) => {
     const to = turn && tapOn(turn, id, last);

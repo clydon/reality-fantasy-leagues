@@ -668,7 +668,7 @@ function nextAction(r, snap, document, project) {
     return { type: 'pick', gameId: game.id, personId: who, eventId: pk.epId, ids: invalid ? [avail[0], avail[0]].filter(Boolean) : avail.slice(0, Math.max(1, Math.min(each, r.int(1, 3)))) };
   }
   const open = view.questions.filter(q => !q.closed);
-  if (open.length) { const q = r.pick(open); return { type: 'answer', gameId: game.id, personId: who, question: q.id, episode: invalid ? q.episode + 1 : q.episode, answer: wagered(r, q, invalid ? 'maybe' : q.pick > 1 ? options(r, q) : r.pick(q.options.map(o => o.id ?? o)), invalid) }; }
+  if (open.length) { const q = r.pick(open); return { type: 'answer', gameId: game.id, personId: who, question: q.id, episode: invalid ? q.episode + 1 : q.episode, answer: wagered(r, q, invalid ? 'maybe' : q.pick > 1 ? options(r, q) : q.options ? r.pick(q.options.map(o => o.id ?? o)) : r.int(1, 12), invalid) }; } // (An episode's number, typed: "When does the merge start?")
   return { type: 'reveal', contextId: 'show', personId: who };
 }
 // With a wager, { answer, stake }: 0 to what the sheet allows (stakeMost, else the wager); invalid sometimes stakes one more.
