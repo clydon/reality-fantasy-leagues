@@ -28,7 +28,7 @@ const { setClock, clockScript } = require("./league-looks-world");
 
 const URL_OF = (db) => (process.env.AUTH_DATABASE_URL || "").replace(/\/[^/?]+(\?|$)/, `/${db}$1`);
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(URL_OF("x"))) throw new Error("ways-in-walk runs against a database on this machine only");
-const [FROM, DB] = [arg("from", "rfl_ways_week"), "rfl_ways_walk"];
+const [FROM, DB] = [arg("from", "rfl_ways_week"), `rfl_ways_walk_${PORT}`];
 const BEFORE = !!arg("root");
 const OUT = path.resolve(arg("out", BEFORE ? ".ui-atlas/ways-in/before" : ".ui-atlas/ways-in/walk"));
 const CLOCK = path.join(OUT, "clock.json");
