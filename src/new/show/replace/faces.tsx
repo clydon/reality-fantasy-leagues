@@ -7,8 +7,8 @@ import { Face } from "../parts";
 import type { Friend, Place, Someone } from "./types";
 
 // The faces a replacement is drawn with, one way each everywhere (docs/design-round/replacements-spec.md): somebody who's out is grey with the red stroke the
-// Games tab's hands already wear (show/us/hands.tsx); whoever's in for them is in colour, with who they're in for small at their corner; a friend who could
-// still pick them first is that friend's face on the photo.
+// Games tab's hands already wear (show/us/hands.tsx); whoever's in for them is in colour, with your white rule along the top; a friend who could still pick
+// them first is that friend's face on the photo, and so is a friend who has them too.
 
 /** The stroke through somebody who's out. */
 const Stroke = () => <i aria-hidden className="absolute inset-x-[-15%] top-1/2 block h-[2.5px] -rotate-[24deg] bg-live" />;
@@ -63,13 +63,7 @@ export function TeamLine({ team, places }: { team: Someone[]; places: Place[] })
               <span key={p.now.id} className="chip-land relative block size-full">
                 <Face src={p.now.photo} name={p.now.name} className="size-full rounded-[3px] text-row" />
                 <i aria-hidden className="absolute inset-x-0 top-0 h-[3px] rounded-t-[3px] bg-foreground" />
-                {p.unless ? (
-                  <On who={[p.unless]} />
-                ) : (
-                  <span aria-hidden className="absolute -bottom-1 -right-1 rounded-[3px]" style={{ boxShadow: "0 0 0 2px var(--card)" }}>
-                    <Head who={p.out} size={24} out />
-                  </span>
-                )}
+                {p.unless ? <On who={[p.unless]} /> : p.with?.length ? <On who={p.with} /> : null}
               </span>
             ) : (
               <span className="relative block size-full overflow-hidden rounded-[3px] shadow-[inset_0_0_0_2px_var(--edge)]">

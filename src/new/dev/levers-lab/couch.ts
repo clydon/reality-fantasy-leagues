@@ -82,20 +82,19 @@ export function cupPoints(w: World, ep: number): Record<string, number> {
 /** What Couch Cup's list says after Episode 5, once Rose and Mo have both picked. */
 export function cupList(w: World, me: string, stage: "waiting" | "picked" | "later"): CameIn[] {
   const c = castOf(w);
-  const of = (p: string, to: number) => round(CUP[p].reduce((t, x) => t + c.points(x, to), 0));
   const f = (id: string) => friend(id, me);
   if (stage !== "later") {
     const three: CameIn[] = [
       { id: "e3-rose", episode: 3, whose: f("rose"), out: c.at("Patt", 3), now: stage === "picked" ? c.at("Kilby", 3) : null, by: "them", when: "Friday, 10:40 AM", order: [f("rose"), f("mo")], wanted: [f("mo")], undo: true, since: undefined },
-      { id: "e3-mo", episode: 3, whose: f("mo"), out: c.at("Rob", 3), now: stage === "picked" ? c.at("Linnea", 3) : null, by: "them", when: "Thursday, 9:14 PM", order: [f("rose"), f("mo")], undo: true },
+      { id: "e3-mo", episode: 3, whose: f("mo"), out: c.at("Rob", 3), now: stage === "picked" ? c.at("Linnea", 3) : null, by: "them", when: "Thursday, 9:14 PM", order: [f("rose"), f("mo")], undo: true, waitsFor: stage === "waiting" ? f("rose") : undefined },
     ];
     return three;
   }
-  const since = (call: string, from: number, p: string) => ({ now: c.points(call, 5, from + 1), of: round(of(p, 5) + c.points(call, 5, from + 1)) });
+  const since = (call: string, from: number) => ({ points: c.points(call, 5, from + 1), episodes: 5 - from });
   return [
-    { id: "e5-dev", episode: 5, whose: f("dev"), out: c.at("Alexis", 5), now: c.at("Ori", 5), by: "them", when: "Thursday, 8:02 AM", undo: true, since: { now: 0, of: of("dev", 5) } },
-    { id: "e4-kim", episode: 4, whose: f("kim"), out: c.at("Jenna", 4), now: c.at("Mike", 4), by: "app", when: "Wednesday, 8:00 PM", since: since("Mike", 4, "kim") },
-    { id: "e3-rose", episode: 3, whose: f("rose"), out: c.at("Patt", 3), now: c.at("Kilby", 3), by: f("sam"), when: "Friday, 10:40 AM", order: [f("rose"), f("mo")], wanted: [f("mo")], since: since("Kilby", 3, "rose") },
-    { id: "e3-mo", episode: 3, whose: f("mo"), out: c.at("Rob", 3), now: c.at("Linnea", 3), by: "them", when: "Thursday, 9:14 PM", order: [f("rose"), f("mo")], since: since("Linnea", 3, "mo") },
+    { id: "e5-dev", episode: 5, whose: f("dev"), out: c.at("Alexis", 5), now: c.at("Ori", 5), by: "them", when: "Thursday, 8:02 AM", undo: true },
+    { id: "e4-kim", episode: 4, whose: f("kim"), out: c.at("Jenna", 4), now: c.at("Mike", 4), by: "app", when: "Wednesday, 8:00 PM", since: since("Mike", 4) },
+    { id: "e3-rose", episode: 3, whose: f("rose"), out: c.at("Patt", 3), now: c.at("Kilby", 3), by: f("sam"), when: "Friday, 10:40 AM", order: [f("rose"), f("mo")], wanted: [f("mo")], since: since("Kilby", 3) },
+    { id: "e3-mo", episode: 3, whose: f("mo"), out: c.at("Rob", 3), now: c.at("Linnea", 3), by: "them", when: "Thursday, 9:14 PM", order: [f("rose"), f("mo")], since: since("Linnea", 3) },
   ];
 }

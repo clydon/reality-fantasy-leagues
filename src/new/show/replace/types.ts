@@ -25,6 +25,8 @@ export interface Place {
   out: Someone;
   now?: Someone | null;
   unless?: Friend | null;
+  /** Who else has them, where two can: you among them. */
+  with?: Friend[];
 }
 
 export const andList = (xs: string[]) => (xs.length < 2 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);

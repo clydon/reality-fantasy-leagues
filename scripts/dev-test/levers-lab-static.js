@@ -44,7 +44,7 @@ async function build({ css = true } = {}) {
     const postcss = require("postcss");
     const tailwind = require("@tailwindcss/postcss");
     const globals = path.join(root, "src", "app", "globals.css");
-    const done = await postcss([tailwind()]).process(`${fs.readFileSync(globals, "utf8")}\n${read("src/app/(new)/new.css")}\n${read("src/new/show/scoring-page.css")}`, { from: globals, to: path.join(out, "lab.css") });
+    const done = await postcss([tailwind()]).process(`${fs.readFileSync(globals, "utf8")}\n${read("src/app/(new)/new.css").replace(/@import\s+"([^"]+)";?/g, (_, f) => read(path.join("src/app/(new)", f)))}`, { from: globals, to: path.join(out, "lab.css") });
     fs.writeFileSync(path.join(out, "lab.css"), done.css);
   }
   fs.copyFileSync(path.join(base, "world.json"), path.join(out, "world.json"));

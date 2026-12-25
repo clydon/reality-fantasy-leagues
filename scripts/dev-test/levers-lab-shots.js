@@ -48,6 +48,7 @@ const FRAMES = [
   ["reveal-first", "v=reveal&case=first&me=mo"],
   ["pick-shared", "v=pick&case=shared&me=rose"],
   ["pick-shared-in", "v=pick&case=shared&me=rose&got=Kilby"],
+  ["pick-compare", "v=pick&case=shared&me=rose&compare=1"],
   ["pick-rose", "v=pick&case=rose&me=rose"],
   ["pick-first", "v=pick&case=first&me=mo"],
   ["pick-unless", "v=pick&case=first&me=mo&got=Kilby"],
@@ -57,11 +58,12 @@ const FRAMES = [
   ["pick-merge", "v=pick&case=merge&me=kim"],
   ["pick-merge-one", "v=pick&case=merge&me=kim&got=Mike"],
   ["pick-merge-in", "v=pick&case=merge&me=kim&got=Mike,Kilby"],
-  ["pick-none", "v=pick&case=none&me=dev"],
   ["pick-for", "v=pick&case=for&me=sam"],
   ["team-due", "v=team&case=shared&me=rose"],
   ["team-in", "v=team&case=shared&me=rose&got=Kilby"],
   ["team-unless", "v=team&case=first&me=mo&got=Kilby"],
+  ["team-none", "v=team&case=none&me=dev"],
+  ["reveal-own-in", "v=reveal&case=own&me=kim&got=Kilby"],
   ["games-due", "v=games&case=due&me=rose"],
   ["games-bumped", "v=games&case=bumped&me=mo"],
   ["games-app", "v=games&case=app&me=kim"],
@@ -122,7 +124,7 @@ const GONE = /\b(waiver|claims?|free agen\w+|add\/drop|fallback|window|commissio
         for (let i = 0; i < boxes.length; i++)
           for (let j = i + 1; j < boxes.length; j++) {
             const [a, c] = [boxes[i], boxes[j]];
-            if (a.e === c.e || a.e.closest("[data-page-bar]") || c.e.closest("[data-page-bar]")) continue;
+            if (a.e === c.e || a.e.closest("[data-page-bar], [data-stuck]") || c.e.closest("[data-page-bar], [data-stuck]")) continue;
             const w = Math.min(a.k.right, c.k.right) - Math.max(a.k.left, c.k.left), h = Math.min(a.k.bottom, c.k.bottom) - Math.max(a.k.top, c.k.top);
             if (w > 2 && h > 5) over.push(`"${a.t}" / "${c.t}"`);
           }

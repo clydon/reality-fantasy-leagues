@@ -32,15 +32,42 @@ export interface PickProps {
   onCompare?: () => void;
 }
 
-/** The headline over it, by where it's got to. */
-export function pickTitle(places: Place[], whose?: string): string {
+/** The headline over it, by where it's got to: the news, then what to do about it. Two lines in every state, so nothing under it moves as you pick. */
+export function pickTitle(places: Place[], whose?: string): [string, string] {
   const left = places.filter((p) => !p.now);
   if (!left.length) {
-    const p = places[0];
-    return places.length === 1 ? `${p.now!.name}’s in for ${p.out.name}` : `${andList(places.map((x) => x.now!.name))} are in`;
+    const [p, ...more] = places;
+    return more.length ? [`${andList(places.map((x) => x.now!.name))} are in`, `for ${andList(places.map((x) => x.out.name))}`] : [`${p.now!.name}’s in`, `for ${p.out.name}`];
   }
-  const outs = andList(left.map((p) => p.out.name));
-  return `${outs}${left.length > 1 ? " are" : "’s"} out. ${whose ? `Pick for ${whose}` : left.length > 1 ? `Pick ${left.length} new people` : "Pick someone new"}`;
+  return [`${andList(left.map((p) => p.out.name))}${left.length > 1 ? " are" : "’s"} out.`, whose ? `Pick for ${whose}` : left.length > 1 ? `Pick ${left.length} new people` : "Pick someone new"];
+}
+export const PickTitle = ({ places, whose }: { places: Place[]; whose?: string }) => {
+  const [news, ask] = pickTitle(places, whose);
+  return (
+    <>
+      <span className="block">{news} </span>
+      <span className="block">{ask}</span>
+    </>
+  );
+};
+
+/** Two of you with the same new person: news, and good news. */
+export function BothHave({ who, one }: { who: Friend[]; one: Someone }) {
+  const others = who.filter((f) => !f.you);
+  return (
+    <p data-both-have={others.length} className="flex items-center gap-2.5 rounded-[4px] bg-secondary px-3 py-2.5">
+      <span className="flex flex-none gap-1.5">
+        {who.slice(0, 3).map((f) => (
+          <span key={f.id} className={`rounded-[3px] ${f.you ? "outline-2 outline-foreground" : ""}`}>
+            <Avatar id={f.id} name={f.name} size={28} />
+          </span>
+        ))}
+      </span>
+      <span className="min-w-0 text-pretty text-row font-semibold leading-snug">
+        {andList(others.map((f) => f.name))} picked {one.name} too. <span className="font-normal text-muted-foreground">Now you’ve {others.length > 1 ? "all" : "both"} got {one.name}.</span>
+      </span>
+    </p>
+  );
 }
 
 /** Who goes before you, said only while they could still take yours. */
@@ -118,10 +145,11 @@ export function PickBody({ team, places, free, also, first = [], ifNot, onPick, 
   const picked = places.filter((p) => p.now).map((p) => p.now!);
   const left = places.filter((p) => !p.now).length;
   const waits = places.find((p) => p.unless);
+  const both = left ? undefined : places.find((p) => p.with && p.with.length > 1);
   return (
     <div data-pick-someone={left ? "open" : waits ? "unless" : "in"} className="flex flex-col gap-4 pb-2">
       <TeamLine team={team} places={places} />
-      <GoesFirst who={waits ? [waits.unless!] : left ? first : []} picked={waits?.now} by={by} />
+      {both ? <BothHave who={both.with!} one={both.now!} /> : <GoesFirst who={waits ? [waits.unless!] : left ? first : []} picked={waits?.now} by={by} />}
       {free.length ? (
         <FreeFaces free={free} also={also} chosen={picked.map((x) => x.id)} onPick={onPick} />
       ) : (
@@ -147,12 +175,12 @@ export function PickBody({ team, places, free, also, first = [], ifNot, onPick, 
 export function PickSheet({ open, onClose, game, whose, ...p }: Parameters<typeof PickBody>[0] & { open: boolean; onClose: () => void; /** The game's own name. */ game: string; /** Picking for a friend: their name. */ whose?: string }) {
   const done = p.places.every((x) => x.now);
   return (
-    <Sheet open={open} onOpenChange={(o) => !o && onClose()} title={pickTitle(p.places, whose)} subtitle={game}>
+    <Sheet open={open} onOpenChange={(o) => !o && onClose()} title={<PickTitle places={p.places} whose={whose} />} subtitle={game}>
       <PickBody
         {...p}
         foot={
           done && (
-            <Btn small tone="ink" data-pick-done className="flex-none" onClick={onClose}>
+            <Btn small data-pick-done className="flex-none" onClick={onClose}>
               Done
             </Btn>
           )

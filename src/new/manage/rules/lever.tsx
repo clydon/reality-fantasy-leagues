@@ -20,6 +20,7 @@ export interface Way {
   draw?: ReactNode;
 }
 
+/** `label` is said over them only where two sets stand together. */
 export function Ways({ label, ways, value, usual, onPick }: { label: string; ways: Way[]; value: string; usual?: string; onPick: (id: string) => void }) {
   return (
     <div role="radiogroup" aria-label={label} data-ways={label} className="overflow-hidden rounded-[4px] bg-secondary">
@@ -105,15 +106,15 @@ export const AllAtOnce = ({ out, now }: { out: Someone[]; now: Someone[] }) => (
 );
 /** The couch in the order a choice gives, first at the left, each with what puts them there. */
 export const InOrder = ({ who, of }: { who: Friend[]; of?: Record<string, number> }) => (
-  <span className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
+  <span className="mt-2 flex flex-wrap gap-y-2">
     {who.map((f, i) => (
-      <span key={f.id} className="flex items-center gap-1.5">
-        <span className="type-num text-num-row text-muted-foreground">{i + 1}</span>
-        <Avatar id={f.id} name={f.name} size={22} />
-        <span className="leading-none">
-          <b className="block text-detail font-semibold text-foreground">{f.you ? "You" : f.name}</b>
-          {of && <span className="text-badge text-muted-foreground">{num(of[f.id] ?? 0)}</span>}
+      <span key={f.id} className="flex w-[52px] flex-col items-center gap-1 text-center">
+        <span className="relative">
+          <Avatar id={f.id} name={f.name} size={30} />
+          <span className="type-num absolute -left-2 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-[2px] bg-background px-1 text-badge text-foreground">{i + 1}</span>
         </span>
+        <b className="text-detail font-semibold leading-none text-foreground">{f.you ? "You" : f.name}</b>
+        {of && <span className="text-badge leading-none">{num(of[f.id] ?? 0)}</span>}
       </span>
     ))}
   </span>

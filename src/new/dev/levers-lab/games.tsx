@@ -179,7 +179,7 @@ export function useGame(w: World, game: GameKey, at: At, start: Partial<Set> = {
     {
       name: "Your team",
       settings: [
-        { id: "people", name: "People each", value: String(s.people), usually: s.people !== 5 ? "5" : null, change: open(change.people, ["start"]) },
+        { id: "people", name: "People each", value: String(s.people), usually: game === "league" && s.people !== 5 ? "5" : null, change: open(change.people, ["start"]) },
         ...(game === "league" ? [{ id: "play", name: "How many play", value: `${s.play} of ${s.people}`, usually: s.play !== 3 ? "3" : null, change: open(change.play, ["start", "mid"]) }] : []),
         { id: "draft", name: "How you draft", value: shared ? "In private" : "Taking turns", page: at === "start" },
         { id: "same", name: "Two of you with the same person", value: shared ? "Yes" : "No", usually: shared ? null : "yes", change: open(change.same, ["start"]) },
@@ -275,5 +275,16 @@ export function useGame(w: World, game: GameKey, at: At, start: Partial<Set> = {
       change: can(change.long, ["start", "mid"]),
     },
   ];
-  return { s, put, rules, groups, change, drawn, ep, cast: c };
+  // And as a list, by the names a list would give them (direction C).
+  const by = new Map(groups.flatMap((x) => x.settings).map((x) => [x.id, x]));
+  const list = [
+    { id: "people", title: "People each", value: String(s.people) },
+    { id: "same", title: "Same person on two teams", value: shared ? "Yes" : "No" },
+    { id: "play", title: "Play each episode", value: `${s.play} of ${s.people}` },
+    { id: "due", title: "Choose by", value: DUE[s.due] },
+    { id: "out", title: "When somebody’s out", value: outAnswer },
+    { id: "win", title: "How it’s won", value: "One of the others, weekly" },
+    { id: "long", title: "How long", value: s.long === "finale" ? "To the finale" : "To the merge" },
+  ].map((x) => ({ ...x, change: by.get(x.id)?.change }));
+  return { s, put, rules, groups, change, drawn, list, ep, cast: c, from: at === "mid" ? `Episode ${ep + 1}` : null };
 }

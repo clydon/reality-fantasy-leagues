@@ -1,0 +1,40 @@
+{
+  "title": "Somebody's out? Pick someone new",
+  "search": "A picture story of a redesign for a TV fantasy game app: what happens when somebody on your team is voted out, and a game's settings page. Phone screenshots in pairs, before and after, with short captions, a table of which settings stay, and one question at the end.",
+  "lead": [
+    "You asked for a real redesign of waivers and of a game's settings. This is both, drawn on Survivor 51 with a made-up couch: Sam runs the games, and Mo, Rose, Kim and Dev play.",
+    "Nothing here is live. Tap any picture to see it full size."
+  ],
+  "sections": [
+    {
+      "id": "yours",
+      "title": "Your page tonight",
+      "blocks": [
+        { "row": [
+          { "tag": "Now", "shot": "given/screenshot", "alt": "Your screenshot: Manage this game asks you to open a waiver window", "says": "It asks you to open a waiver window, in a game you're still watching." },
+          { "tag": "With this", "shot": "rules-over", "alt": "The same page as a few plain sentences that say how the game works", "says": "The same page. It says how the game works and asks for nothing. **You could read it out loud.**" }
+        ] },
+        { "p": "Before drawing anything I counted what your three show games really did, on a copy." },
+        { "numbers": [["36", "people replaced, over 21 weeks"], ["0", "times two of you wanted the same person"], ["9", "swaps offered. **None used**"], ["1", "window opened by hand"]] },
+        { "p": "The windows, the claims, the order, the wait and free agency are all there for one case: two people wanting the same person. It has never happened to you. Across 129 seasons, with five friends and no sharing, only one team needs somebody in three weeks out of four." },
+        { "p": "So all of that goes, and this is what's left:" },
+        { "line": "Somebody of yours is out? Pick someone new." }
+      ]
+    },
+    {
+      "id": "night",
+      "title": "A tap, and that's it",
+      "blocks": [
+        { "p": "Rose has just watched Episode 7, and Brady was one of hers." },
+        { "row": [
+          { "tag": "With this", "shot": "reveal-shared", "alt": "The last slide of the reveal: Brady's out, pick someone new, over eight faces", "says": "The last thing the results show Rose is the choice itself: the gap in the team, then everybody Rose can have, best first." },
+          { "tag": "With this", "shot": "reveal-shared-in", "alt": "Kilby's face now in the gap: Kilby's in for Brady", "says": "One tap. Kilby is in Brady's place, and Rose can change it until Episode 8." }
+        ] },
+        { "row": [
+          { "tag": "Now", "shot": "before/open-waivers-league", "alt": "Today's Waivers page", "says": "Today the same moment is this page." },
+          { "tag": "Now", "shot": "before/open-how", "alt": "Today's How waivers work sheet", "says": "And this is the page that explains it." }
+        ] }
+      ]
+    }
+  ]
+}

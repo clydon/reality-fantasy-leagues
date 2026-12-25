@@ -10,12 +10,14 @@ import { FactRow, RowBox, Rows, RowsHead, Under, ValueRow } from "../../settings
 import { GameTitleCard } from "../../show/game-title";
 import { Face } from "../../show/parts";
 import { WhoCameIn } from "../../show/replace/came-in";
+import { Compare } from "../../show/replace/compare";
 import { On, TeamLine } from "../../show/replace/faces";
-import { FreeFaces, GoesFirst, PickBody, PickSheet, pickTitle } from "../../show/replace/pick-someone";
-import { andList, num, type Friend, type Place, type Someone } from "../../show/replace/types";
+import { BothHave, FreeFaces, GoesFirst, PickSheet, PickTitle } from "../../show/replace/pick-someone";
+import { num, type Friend, type Place, type Someone } from "../../show/replace/types";
 import { Avatar } from "../../ui/bars";
 import { Btn } from "../../ui/parts";
 import { PushedPage } from "../../ui/page";
+import { Sheet } from "../../ui/sheet";
 import { ShowArt } from "../../ui/show-bar";
 import { castOf, COUCH, cupList, friend, type World } from "./couch";
 import { useGame, type At, type GameKey } from "./games";
@@ -85,21 +87,19 @@ function RulesView({ w, q, me }: ViewProps) {
           <DrawnRules list={g.drawn} open={open} onOpen={setOpen} foot={door} />
         ) : way === "list" ? (
           <Rows data="list">
-            {g.rules
-              .filter((r) => r.id !== "points")
-              .map((r) => (
-                <RowBox key={r.id}>
-                  {r.change ? <ValueRow title={(r.before || r.answer).replace(/[?.]$/, "")} value={r.answer.replace(/^./, (c) => c.toUpperCase())} unfolds={open === r.id} onClick={() => setOpen(open === r.id ? null : r.id)} /> : <FactRow title={(r.before || r.answer).replace(/[?.]$/, "")} value={r.before ? r.answer.replace(/^./, (c) => c.toUpperCase()) : null} />}
-                  {open === r.id && r.change && <Under>{r.change}</Under>}
-                </RowBox>
-              ))}
+            {g.list.map((r) => (
+              <RowBox key={r.id}>
+                {r.change ? <ValueRow title={r.title} value={r.value} unfolds={open === r.id} onClick={() => setOpen(open === r.id ? null : r.id)} /> : <FactRow title={r.title} value={r.value} />}
+                {open === r.id && r.change && <Under>{r.change}</Under>}
+              </RowBox>
+            ))}
             <RowBox>
               <ValueRow title="What’s worth points" onClick={() => {}} />
             </RowBox>
             <RowBox>{door}</RowBox>
           </Rows>
         ) : (
-          <Sentences rules={g.rules} open={open} onOpen={setOpen} foot={door} />
+          <Sentences rules={g.rules} open={open} onOpen={setOpen} foot={door} from={g.from} />
         )}
         <Playing me={me} can={me === "sam"} />
         {me === "sam" && (
@@ -143,7 +143,7 @@ function MakeView({ w, q }: ViewProps) {
         </div>
         {q.every != null ? <EverySetting groups={g.groups} start={q.open ?? null} /> : <Sentences rules={g.rules} open={open} onOpen={setOpen} foot={<ValueRow title="Every setting" value={String(every.length)} onClick={() => {}} />} />}
       </div>
-      <div className="nd-fixed-x fixed bottom-0 z-[4] border-t border-border bg-background/95 px-4 pb-4 pt-3">
+      <div data-stuck className="nd-fixed-x fixed bottom-0 z-[4] border-t border-border bg-background/95 px-4 pb-4 pt-3">
         <Btn tone="must" wide>
           Start it
         </Btn>
@@ -201,7 +201,8 @@ function usePicked(w: World, q: ViewProps["q"]) {
   const byName = (n: string) => x.free.find((f) => f.name.toLowerCase() === n.toLowerCase()) ?? null;
   const [got, setGot] = useState<Someone[]>(() => (q.got ?? "").split(",").filter(Boolean).map((n) => byName(n)!).filter(Boolean));
   const settled = q.settled != null;
-  const places: Place[] = x.outs.map((out, i) => ({ out, now: got[i] ?? null, unless: got[i] && x.first?.length && !settled ? x.first[0] : null }));
+  const withOf = (f?: Someone) => (f && x.also?.[f.id] ? [friend(x.me, x.me), ...x.also[f.id]] : undefined);
+  const places: Place[] = x.outs.map((out, i) => ({ out, now: got[i] ?? null, unless: got[i] && x.first?.length && !settled ? x.first[0] : null, with: withOf(got[i]) }));
   const onPick = (f: Someone) => setGot((g) => (g.some((y) => y.id === f.id) ? g.filter((y) => y.id !== f.id) : g.length < x.outs.length ? [...g, f] : [...g.slice(0, -1), f]));
   return { x, places, onPick, props: { team: x.team, places, free: x.free, also: x.also, first: settled ? [] : x.first, ifNot: x.outs.length === 1 ? (x.free[0] ?? null) : null, onPick, onCompare: () => {}, by: "Tuesday", till: x.till } };
 }
@@ -231,8 +232,29 @@ function Behind({ w, name, children }: { w: World; name: string; children?: Reac
   );
 }
 
+/** Who has whom in Fantasy league, by the season's own ids. */
+const HOLD: Record<string, Friend[]> = {
+  "kristin-flickinger": [friend("sam"), friend("dev")],
+  "mike-pinsky": [friend("mo"), friend("dev")],
+  "danny-kilby": [friend("sam"), friend("kim")],
+  "thien-an-nguyen": [friend("mo"), friend("dev")],
+  "lewis-kelly": [friend("mo"), friend("dev")],
+  "eric-macksoud": [friend("sam"), friend("kim")],
+  "cristian-chavez": [friend("kim")],
+  "jelly-loblack": [friend("sam"), friend("dev")],
+};
+
 function PickView({ w, q }: ViewProps) {
-  const { x, props } = usePicked(w, q);
+  const { x, places, props } = usePicked(w, q);
+  if (q.compare != null)
+    return (
+      <>
+        <Behind w={w} name={x.game} />
+        <Sheet open onOpenChange={() => {}} title={`In for ${x.outs[0].name}?`} back={{ label: "Back to the faces", onClick: () => {} }}>
+          <Compare free={x.free} also={HOLD} chosen={places.filter((p) => p.now).map((p) => p.now!.id)} episode={x.ep} onPick={props.onPick} />
+        </Sheet>
+      </>
+    );
   return (
     <>
       <Behind w={w} name={x.game} />
@@ -260,18 +282,23 @@ function RevealView({ w, q }: ViewProps) {
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-5 [scrollbar-width:none]">
         <span className="type-kicker mb-2 block text-muted-foreground">{x.game}</span>
-        <h2 className="type-caption mb-4 text-balance text-headline italic leading-[.95]">{pickTitle(places, x.whose)}</h2>
+        <h2 className="type-caption mb-4 text-balance text-headline italic leading-[.95]">
+          <PickTitle places={places} whose={x.whose} />
+        </h2>
         <div className="flex flex-col gap-4 [--card:#0b0a10]">
           <TeamLine team={x.team} places={places} />
-          <GoesFirst who={places[0].unless ? [places[0].unless] : done ? [] : (props.first ?? [])} picked={places[0].unless ? places[0].now : null} by="Tuesday" />
+          {places[0].with ? <BothHave who={places[0].with} one={places[0].now!} /> : <GoesFirst who={places[0].unless ? [places[0].unless] : done ? [] : (props.first ?? [])} picked={places[0].unless ? places[0].now : null} by="Tuesday" />}
           <FreeFaces free={x.free} also={x.also} chosen={places.filter((p) => p.now).map((p) => p.now!.id)} onPick={props.onPick} ground="#0b0a10" />
         </div>
       </div>
       <div className="flex items-center justify-between gap-3 px-4 pb-4 pt-3">
         {done ? (
-          <Btn tone="ink" wide>
-            Done
-          </Btn>
+          <>
+            <span className="min-w-0 text-pretty text-detail text-muted-foreground">You can change it until {x.till}</span>
+            <Btn small className="flex-none">
+              Done
+            </Btn>
+          </>
         ) : (
           <>
             <span className="flex min-w-0 items-center gap-2 text-detail leading-tight text-muted-foreground">
@@ -303,7 +330,9 @@ function TeamView({ w, q, me }: ViewProps) {
           <span className="text-detail text-muted-foreground">after Episode {x.ep}</span>
         </div>
         <TeamLine team={x.team} places={places} />
-        {q.case === "out" ? null : places[0].now ? (
+        {q.case === "none" ? (
+          <p className="mt-3 border-t border-border pt-2.5 text-body-small text-muted-foreground">Nobody’s left to pick. You play on with {x.team.length}.</p>
+        ) : q.case === "out" ? null : places[0].now ? (
           <div className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-2.5">
             <span className="min-w-0 text-pretty text-body-small font-semibold">
               {places[0].now.name}’s in for {places[0].out.name}
@@ -375,7 +404,7 @@ function GamesView({ w, q }: ViewProps) {
   return (
     <div className="px-4 pb-10 pt-5">
       <h1 className="type-section">Games</h1>
-      {k === "due" && <DuePlate tag={tag} head="Replace Brady" line="Fantasy league, by Wednesday 8 PM" go={{ label: "Pick someone new", onGo: () => {} }} then="Then choose your three." />}
+      {k === "due" && <DuePlate tag={tag} head="Fantasy league, before you watch, by Wednesday 8 PM" go={{ label: "Replace Brady", onGo: () => {} }} then="Then choose your three." />}
       {k === "in" && news(duo(c.at("Kilby", 7)), <><b className="font-semibold">Kilby’s in for Brady</b><small className="type-small block text-muted-foreground">Fantasy league</small></>, change)}
       {k === "bumped" && news(duo(c.at("Linnea", 3)), <><b className="font-semibold">Linnea’s in for Rob</b><small className="type-small block text-muted-foreground">Rose picked Kilby first</small></>, change)}
       {k === "app" && news(duo(c.at("Mike", 4)), <><b className="font-semibold">Mike’s in for Jenna</b><small className="type-small block text-muted-foreground">You hadn’t picked, so we did</small></>, change)}
@@ -395,5 +424,3 @@ export const VIEWS: Record<string, (p: ViewProps) => ReactNode> = {
   games: GamesView,
   nfl: NflWaivers,
 };
-void andList;
-void PickBody;

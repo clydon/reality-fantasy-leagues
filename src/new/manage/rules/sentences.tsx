@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { Fragment, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { NavLink } from "../../nav";
 
 // A game in sentences (docs/design-round/replacements-spec.md; the user, 2026-12-24: "easily understood by Grandma but data lover has the levers"). Read down
@@ -41,7 +41,8 @@ function Said({ r, open }: { r: Rule; open?: boolean }) {
     <>
       {r.before && (r.answer ? `${r.before} ` : r.before)}
       {r.change ? <Answer open={open}>{r.answer}</Answer> : r.answer}
-      {r.after && (/^[.,?]/.test(r.after) ? r.after : ` ${r.after}`)}
+      {/* (A full stop left standing after the raised piece says nothing.) */}
+      {r.after && !(r.change && r.after === ".") && (/^[.,?]/.test(r.after) ? r.after : ` ${r.after}`)}
     </>
   );
 }
@@ -60,7 +61,7 @@ function rowsOf(rules: Rule[]): (Rule | Rule[])[] {
 
 const Usually = ({ r }: { r: Rule }) => (r.usually ? <small className="type-small mt-0.5 block text-muted-foreground">Usually {r.usually}</small> : null);
 
-export function Sentences({ rules, open, onOpen, foot }: { rules: Rule[]; open: string | null; onOpen: (id: string | null) => void; /** The last row: the way to every setting. */ foot?: ReactNode }) {
+export function Sentences({ rules, open, onOpen, foot, from }: { rules: Rule[]; open: string | null; onOpen: (id: string | null) => void; /** The last row: the way to every setting. */ foot?: ReactNode; /** A game that's going: when a change counts from ("Episode 8"). */ from?: string | null }) {
   const row = "w-full border-border px-3.5 text-left";
   return (
     <div data-sentences={rules.length} className="overflow-hidden rounded-[6px] bg-card">
@@ -68,19 +69,16 @@ export function Sentences({ rules, open, onOpen, foot }: { rules: Rule[]; open: 
         if (Array.isArray(r))
           return (
             <div key={r[0].id} data-rule={r.map((x) => x.id).join(" ")} className="border-t border-border first:border-t-0">
-              <p className={`py-3 ${row}`}>
-                <span className={`${TEXT} leading-[1.45]`}>
-                  {r.map((x, i) => (
-                    <Fragment key={x.id}>
-                      {i > 0 && " "}
-                      <Said r={x} />
-                    </Fragment>
-                  ))}
-                </span>
+              <div className={`flex flex-col gap-1.5 py-3 ${row}`}>
                 {r.map((x) => (
-                  <Usually key={x.id} r={x} />
+                  <p key={x.id}>
+                    <span className={`${TEXT} leading-[1.35]`}>
+                      <Said r={x} />
+                    </span>
+                    <Usually r={x} />
+                  </p>
                 ))}
-              </p>
+              </div>
             </div>
           );
         const on = open === r.id;
@@ -104,6 +102,7 @@ export function Sentences({ rules, open, onOpen, foot }: { rules: Rule[]; open: 
             {on && r.change && (
               <div data-rule-open={r.id} className="nd-unfold px-3.5 pb-3.5 pt-0.5">
                 {r.change}
+                {from && <p className="type-small pt-2 text-muted-foreground">Counts from {from}. Nothing already played changes.</p>}
               </div>
             )}
           </div>

@@ -79,10 +79,10 @@ function Week({ w }: { w: World }) {
                 <li key={x.id} className="flex min-h-[60px] items-center gap-3 border-t border-border px-3.5 py-2 first:border-t-0">
                   <Head x={x} size={40} />
                   <span className="min-w-0 flex-1">
-                    <b className="type-row block">
-                      {x.last} <span className="font-normal text-muted-foreground">{x.role}</span>
-                    </b>
-                    <small className="type-small block text-muted-foreground">{x.team}</small>
+                    <b className="type-row block">{x.last}</b>
+                    <small className="type-small block text-muted-foreground">
+                      {x.role} · {x.team}
+                    </small>
                   </span>
                   <Weeks x={x} max={max} />
                   <b className="type-num w-9 flex-none text-right text-num-row">{num(total(x))}</b>
@@ -103,7 +103,8 @@ export function NflWaivers({ w, q }: ViewProps) {
   const [many, setMany] = useState(0);
   if (q.page === "week") return <Week w={w} />;
   const waivers = (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-2">
+      <p className="text-body-small font-semibold">They clear</p>
       <Ways
         label="Claims clear"
         value={day}
@@ -115,6 +116,7 @@ export function NflWaivers({ w, q }: ViewProps) {
           { id: "none", title: "No waivers", does: "First to add somebody gets them" },
         ]}
       />
+      <p className="mt-2 text-body-small font-semibold">Who goes first</p>
       <Ways
         label="Goes first"
         value={first}
@@ -125,7 +127,7 @@ export function NflWaivers({ w, q }: ViewProps) {
           { id: "last", title: "Last place first", does: "By the standings, every week" },
         ]}
       />
-      <div>
+      <div className="mt-2">
         <p className="mb-2 text-body-small font-semibold">Claims a week{many ? "" : ": as many as you like"}</p>
         <HowMany label="Claims a week" from={1} to={6} value={many} onPick={setMany} />
       </div>
