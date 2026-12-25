@@ -44,7 +44,7 @@ async function answers() {
   const as = async (id) => {
     const token = crypto.randomBytes(24).toString("base64url");
     await q(`INSERT INTO session (id, token, "userId", "expiresAt", "createdAt", "updatedAt") VALUES ($1, $2, $3, now() + interval '3 hours', now() - interval '60 days', now())`, [crypto.randomUUID(), token, id]);
-    const cookie = `better-auth.session_token=${encodeURIComponent(`${token}.${crypto.createHmac("sha256", process.env.BETTER_AUTH_SECRET).update(token).digest("base64")}`)}; gys_tour=off`;
+    const cookie = `better-auth.session_token=${encodeURIComponent(`${token}.${crypto.createHmac("sha256", process.env.BETTER_AUTH_SECRET).update(token).digest("base64")}`)}`;
     return async (key, path) => {
       if (ONLY && !ONLY.test(key)) return;
       const r = await a.ask("GET", path, undefined, { cookie });

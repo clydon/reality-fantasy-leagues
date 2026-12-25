@@ -10,7 +10,6 @@ import { openCouchSheet } from "../couch/couch-sheets";
 import { useDesk, type Inbox } from "../desk/data";
 import { BackToAdminRow } from "../desk/view-as";
 import { ordinal } from "../games";
-import { useNav } from "../nav";
 import { paths } from "../routes";
 import { useMe } from "../session";
 import { Avatar, PageHeader, useNow } from "../ui/bars";
@@ -41,7 +40,6 @@ import { WhosWon } from "../won/page";
 
 export function YouScreen() {
   const me = useMe();
-  const nav = useNav();
   // `?page=phones`, a page of its own before this one: Account, where they are now.
   const phones = useSearchParams().get("page") === "phones";
   const { data: home } = useHome();
@@ -213,7 +211,7 @@ export function YouScreen() {
       <ShowsPage page={page.shows} home={home} p={p} />
       <AccountPage page={phones ? { ...page.account, open: true } : page.account} p={p} onEdit={() => setEdit(true)} />
       <RedditPage page={page.watch} p={p} save={save} />
-      <HelpPage page={page.help} onTour={() => nav.back(paths.home)} />
+      <HelpPage page={page.help} />
       {home && <WhosWon hub={hub} couchId={couch?.id ?? null} me={me.id} on="you" />}
 
       <ProfileSheet open={edit} onOpenChange={setEdit} />

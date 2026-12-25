@@ -56,7 +56,7 @@ test("one person still talking, about the same show, within ten minutes", () => 
 test("who was in it", () => {
   assert.equal(whoWasIn(["Riley"], true, 3), "Riley and you");
   assert.equal(whoWasIn(["Riley", "Casey"], true, 3), "Riley, Casey and you", "three of three is a few people, by name");
-  assert.equal(whoWasIn([], true, 3), "you");
+  assert.equal(whoWasIn([], true, 3), "just you");
   assert.equal(whoWasIn(["Riley", "Casey", "Sam"], false, 5), "Riley, Casey and Sam");
   assert.equal(whoWasIn(["Riley", "Casey", "Sam", "Jo", "Al", "Mo"], true, 12), "Riley, Casey, 4 others and you");
   assert.equal(whoWasIn(["Riley", "Casey", "Sam"], true, 4), "The whole couch");

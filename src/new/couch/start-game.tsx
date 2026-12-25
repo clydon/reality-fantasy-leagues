@@ -1,11 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { useCouchGames, useCouchHub, useCurrentCouch, useHome, useJoinIn, useLeagueTeamList, useTeamSchedule, useWizardOptions, useYourTeams, type Couch, type FollowedTeam, type Home, type HomeShow, type JoinGame, type Move, type TeamSchedule } from "../data";
 import { useNav } from "../nav";
 import { paths } from "../routes";
-import { PracticeStrip, shake } from "../tour/practice";
 import { later, type Wait } from "../later";
 import { LaterWait } from "../ui/later-failed";
 import { Sheet } from "../ui/sheet";
@@ -41,19 +40,13 @@ import { seasonTail, seasonWord } from "@/lib/game/season-name.js";
 //     own pace), a sport's, the episode on now;
 //   - without one (the hub's foot, Commercial break, Get the couch going with nothing to suggest): Pick the show first, from your
 //     shows still airing; one that isn't a game yet goes to Make it a game;
-//   - `again` (Play it again): the same game, its rules and name, reopened on its screen for the show's next season;
-//   - `practice` (the first-time tour's): the same sheet with a Practice strip, the show the tour practice-added first in Pick the
-//     show, and Start ending in the practice finish: nothing is started.
+//   - `again` (Play it again): the same game, its rules and name, reopened on its screen for the show's next season.
 // Starting it opens the game's own page.
-
-/** The tour's practice: the show to offer first (the one it practice-added; not on your list), and what to do once it closes. */
-export type StartPractice = { seasonId: string | null; label: string | null; artUrl: string | null; onClose: () => void };
 
 export type StartTarget = {
   seasonId?: string | null;
   couchId?: string | null;
   again?: string | null;
-  practice?: StartPractice;
   /** The sheet's view to open on (Describe's See it: "describe"). */
   screen?: "describe" | "own";
   /** How long a game starts out: "next" for just the next episode or game (a team's Next game), "few" for a show's next three, "season" for the season
@@ -128,10 +121,7 @@ function useStartTarget(): Store {
 export function StartGameSheets() {
   const { target, n } = useStartTarget();
   const onOpenChange = (o: boolean) => {
-    if (o) return;
-    const practice = target?.practice;
-    close();
-    practice?.onClose();
+    if (!o) close();
   };
   // Describe's See it reopens the sheet on Describe (ai-jobs.ts), and a wait this tab had going before the phone reloaded it
   // carries on.
@@ -142,7 +132,7 @@ export function StartGameSheets() {
   }, []);
   return (
     <>
-      <PickShowSheet key={`pick-${n}`} open={!!target && !target.seasonId} couchId={target?.couchId ?? null} practice={target?.practice} beside={target?.door === "games"} onOpenChange={onOpenChange} />
+      <PickShowSheet key={`pick-${n}`} open={!!target && !target.seasonId} couchId={target?.couchId ?? null} beside={target?.door === "games"} onOpenChange={onOpenChange} />
       <StartRouter key={`start-${n}`} target={target?.seasonId ? target : null} onOpenChange={onOpenChange} />
     </>
   );
@@ -151,8 +141,8 @@ export function StartGameSheets() {
 /**
  * Which Start a game a season gets: the gallery (docs/PLAN-start-a-game-redo.md B1; gallery-bold/) for every start: a season with
  * episodes still to air, one that's aired (at your own pace: where you are, or from the top), Play it again (the old game reopened on
- * its base's screen), a sport's season, the episode on now (Include it), and the first-time tour's practice. A show that isn't a
- * game yet says so, with Make it a game.
+ * its base's screen), a sport's season, the episode on now (Include it). A show that isn't a game yet says so, with Make it a
+ * game.
  */
 function StartRouter({ target: asked, onOpenChange }: { target: StartTarget | null; onOpenChange: (o: boolean) => void }) {
   const { data: home } = useHome();
@@ -164,8 +154,8 @@ function StartRouter({ target: asked, onOpenChange }: { target: StartTarget | nu
   // Include it: from the episode on now (its results not in yet).
   const [late, setLate] = useState(false);
   // At your own pace: where it starts (an episode that's aired; null: where the options say).
-  // A show's opens where you are (your own next episode, when you're behind); Play it again and the practice, where the options say.
-  const [catchUp, setCatchUp] = useState<number | "here" | null>(() => (asked?.again || asked?.practice || plainStart() ? null : "here"));
+  // A show's opens where you are (your own next episode, when you're behind); Play it again, where the options say.
+  const [catchUp, setCatchUp] = useState<number | "here" | null>(() => (asked?.again || plainStart() ? null : "here"));
   const wiz = useWizardOptions(target?.seasonId ?? null, couchId, !!target?.seasonId, late, catchUp, target?.again ?? null);
   if (!target?.seasonId) return null;
   return (
@@ -176,7 +166,7 @@ function StartRouter({ target: asked, onOpenChange }: { target: StartTarget | nu
       loading={wiz.isLoading || (wiz.isPlaceholderData && wiz.isFetching)}
       error={(wiz.error as Error | null) ?? null}
       couchId={couchId}
-      start={{ late, setLate, catchUp, setCatchUp, practice: target.practice, again: target.again ?? null, screen: target.screen ?? null, length: target.length ?? null, base: target.base ?? null, bots: target.bots ?? null, back: target.back ?? null, event: target.event ?? null, pickFrom: target.pickFrom ?? null, door: target.door ?? null, ready: target.ready ?? null }}
+      start={{ late, setLate, catchUp, setCatchUp, again: target.again ?? null, screen: target.screen ?? null, length: target.length ?? null, base: target.base ?? null, bots: target.bots ?? null, back: target.back ?? null, event: target.event ?? null, pickFrom: target.pickFrom ?? null, door: target.door ?? null, ready: target.ready ?? null }}
     />
   );
 }
@@ -828,26 +818,26 @@ const PartHead = ({ children }: { children: string }) => <h3 className="type-cap
 
 const SectionHead = ({ children }: { children: string }) => <h3 className="mb-0.5 mt-4 type-label text-muted-foreground first:mt-1">{children}</h3>;
 
-/** Pick the show (the mock's startGamePicker): your shows still to finish, soonest first; how many games the couch has on each. In
- *  the tour's practice, the show it practice-added comes first. Round e3y: "What's it on?", the teams you follow first (their next
- *  games), then your shows, then the sports leagues; a team's own seasons (one game, their games) fold into its rows. */
-function PickShowSheet({ open, couchId: asked, practice, beside = false, onOpenChange }: { open: boolean; couchId: string | null; practice?: StartPractice; /** Opened from Games, which has your games on it already: what's left to play, not them again. */ beside?: boolean; onOpenChange: (o: boolean) => void }) {
+/** Pick the show (the mock's startGamePicker): your shows still to finish, soonest first; how many games the couch has on each.
+ *  Round e3y: "What's it on?", the teams you follow first (their next games), then your shows, then the sports leagues; a team's own
+ *  seasons (one game, their games) fold into its rows. */
+function PickShowSheet({ open, couchId: asked, beside = false, onOpenChange }: { open: boolean; couchId: string | null; /** Opened from Games, which has your games on it already: what's left to play, not them again. */ beside?: boolean; onOpenChange: (o: boolean) => void }) {
   const { data: home } = useHome();
   // (Tapped before the page knew which couch, it's the one you're on, once that's in: it opened on nobody's, with nothing of the couch's to join.)
   const current = useCurrentCouch(home);
   const couchId = asked ?? current?.id ?? null;
   const couch = home?.couches.find((c) => c.id === couchId) ?? null;
   const nav = useNav();
-  const followed = useYourTeams(open && !practice).data?.teams ?? [];
+  const followed = useYourTeams(open).data?.teams ?? [];
   const teams = [...followed].sort((a, b) => Number(b.myTeam) - Number(a.myTeam));
   const teamLeagues = new Set(teams.map((t) => t.league));
   const all = (home?.shows ?? [])
     .filter((s) => (s.following || s.games.length) && s.status !== "completed" && s.release !== "binge")
     // A followed team's one-game seasons and its season are its rows' (its next game, its games left), not shows of their own.
-    .filter((s) => practice || !(s.sportsLeague && !s.sportsSlate && teamLeagues.has(s.sportsLeague)))
+    .filter((s) => !(s.sportsLeague && !s.sportsSlate && teamLeagues.has(s.sportsLeague)))
     .sort((a, b) => (a.upNext?.airAt ? Date.parse(a.upNext.airAt) : Infinity) - (b.upNext?.airAt ? Date.parse(b.upNext.airAt) : Infinity));
-  const shows = all.filter((s) => practice || !s.sportsSlate);
-  const leagues = practice ? [] : all.filter((s) => s.sportsSlate);
+  const shows = all.filter((s) => !s.sportsSlate);
+  const leagues = all.filter((s) => s.sportsSlate);
   // Every team (round e3y): the leagues of your teams and your sports seasons, by their names where a season says one.
   const [view, setView] = useState<"pick" | "teams">("pick");
   const [listed, setListed] = useState<Set<string>>(() => new Set());
@@ -855,14 +845,6 @@ function PickShowSheet({ open, couchId: asked, practice, beside = false, onOpenC
   const joinDone = useCallback(() => setJoinReady(true), []);
   const named = new Map((home?.shows ?? []).filter((s) => s.sportsLeague && s.sportsSlate).map((s) => [s.sportsLeague!, s.show.name.replace(/\s+\d{4}$/, "")]));
   const gridLeagues = [...new Set([...teams.map((t) => t.league), ...(home?.shows ?? []).filter((s) => s.sportsSlate && s.sportsLeague).map((s) => s.sportsLeague!)])].map((l) => ({ league: l, name: named.get(l) ?? l.split("/").pop()!.toUpperCase() }));
-  const practiceShow = practice?.seasonId && !shows.some((s) => s.seasonId === practice.seasonId) ? practice : null;
-  // The tour's practice is on its own show: another one tapped shakes that row instead (the tour shows what to tap: the user,
-  // 2026-11-01, picked their own show and got a sheet the tour's words didn't match).
-  const practiceRow = useRef<HTMLButtonElement>(null);
-  const toPractice = () => {
-    shake(practiceRow.current);
-    toast.quiet(`For practice, pick ${practiceShow?.label ?? "the one you just added"}`);
-  };
   const showRow = (s: HomeShow) => {
     const ready = s.ready !== false;
     return (
@@ -871,10 +853,7 @@ function PickShowSheet({ open, couchId: asked, practice, beside = false, onOpenC
         type="button"
         data-pick-show={s.seasonId}
         onClick={() => {
-          if (practiceShow) toPractice();
-          else if (ready) openStartGame({ seasonId: s.seasonId, couchId, practice });
-          // The tour's practice stays in its sheets: Make it a game would really ask the bot.
-          else if (practice) toast.quiet("For practice, pick a show that's a game already");
+          if (ready) openStartGame({ seasonId: s.seasonId, couchId });
           else {
             close();
             nav.push(`${paths.show(s.seasonId, "games")}?page=make&then=start${couchId ? `&couch=${couchId}` : ""}`);
@@ -902,38 +881,20 @@ function PickShowSheet({ open, couchId: asked, practice, beside = false, onOpenC
     <Sheet
       open={open}
       onOpenChange={(o) => (o ? null : setView("pick"), onOpenChange(o))}
-      title={view === "teams" ? "Every team" : practice ? "Start a game" : beside ? "What else is on" : "Games"}
-      subtitle={view === "teams" ? "Tap one for its next game" : practice ? "Pick the show" : undefined}
+      title={view === "teams" ? "Every team" : beside ? "What else is on" : "Games"}
+      subtitle={view === "teams" ? "Tap one for its next game" : undefined}
       back={view === "teams" ? { label: "Back", onClick: () => setView("pick") } : undefined}
     >
       {view === "teams" ? (
         <EveryTeam leagues={gridLeagues} />
       ) : (
       <div data-start-pick className="flex flex-col pb-2">
-        {!practice && couchId && <JoinIn couchId={couchId} beside={beside} onListed={setListed} onReady={joinDone} />}
+        {couchId && <JoinIn couchId={couchId} beside={beside} onListed={setListed} onReady={joinDone} />}
         {/* Start a new game waits for Join in (the slow filmstrip: drawn first, its rows were pushed out of view as Join in arrived). */}
-        {!practice && !joinReady && couchId ? null : (
+        {!joinReady && couchId ? null : (
         <>
-        {!practice && <PartHead>Start a new game</PartHead>}
-        {practice && <PracticeStrip />}
-        {practiceShow && (
-          <button
-            ref={practiceRow}
-            type="button"
-            data-pick-show={practiceShow.seasonId}
-            data-pick-practice
-            onClick={() => openStartGame({ seasonId: practiceShow.seasonId, couchId, practice })}
-            className="nd-press relative z-[1] flex min-h-[72px] w-full items-center gap-3 rounded-[3px] px-2 py-2 text-left outline-2 outline-offset-2 outline-foreground"
-          >
-            <ShowArt seasonId={`pick-${practiceShow.seasonId}`} artUrl={practiceShow.artUrl} name={practiceShow.label ?? ""} className="size-14 flex-none rounded-[3px] text-[14px]" />
-            <span className="min-w-0 flex-1">
-              <b className="block truncate text-row font-semibold">{practiceShow.label}</b>
-              <small className="block text-detail text-muted-foreground">The one you just added · practice</small>
-            </span>
-            <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
-          </button>
-        )}
-        {shows.length || practiceShow ? (
+        <PartHead>Start a new game</PartHead>
+        {shows.length ? (
           <section data-start-shows>
             {(teams.length > 0 || leagues.length > 0) && <SectionHead>Your shows</SectionHead>}
             <div>{shows.map(showRow)}</div>
@@ -942,7 +903,7 @@ function PickShowSheet({ open, couchId: asked, practice, beside = false, onOpenC
           <p className="py-3 text-sm leading-normal text-muted-foreground">Add the shows you watch first: games start on a show.</p>
         ) : null}
         {/* Your shows first, then sports (Home's round: the critique found sports leading the sheet). */}
-        {!practice && home && <OnNowSoon home={home} couch={couch} listed={listed} onTeams={gridLeagues.length ? () => setView("teams") : null} />}
+        {home && <OnNowSoon home={home} couch={couch} listed={listed} onTeams={gridLeagues.length ? () => setView("teams") : null} />}
         {teams.length > 0 && (
           <section data-start-teams>
             <SectionHead>Your teams</SectionHead>

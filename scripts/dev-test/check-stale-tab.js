@@ -77,7 +77,7 @@ const proxy = http.createServer((req, res) => {
     async function left(address) {
       live = before;
       const b = await open({ width: 390, height: 844, motion: "reduce" });
-      await b.page.context().addCookies([{ name: "better-auth.session_token", value: cookie, url: AT }, { name: "gys_tour", value: "off", url: AT }, { name: "gys_beside", value: "off", url: AT }]);
+      await b.page.context().addCookies([{ name: "better-auth.session_token", value: cookie, url: AT }, { name: "gys_beside", value: "off", url: AT }]);
       await b.page.goto(AT + address, { waitUntil: "load" });
       await b.page.evaluate(() => navigator.serviceWorker.ready.then(() => 1));
       await b.quiet(600, 20000);

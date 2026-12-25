@@ -16,7 +16,6 @@ import { ShowOptionsHost } from "@/new/settings/show-options";
 import { WatchingSheets } from "@/new/watching/sheets";
 import { SportsSheets } from "@/new/sports/sheets";
 import { SportLivePage } from "@/new/sports/live-open";
-import { TourBack } from "@/new/tour/back";
 import { RememberPage } from "@/new/last-page";
 import { KeptReads } from "@/new/kept-reads";
 import { OutboxHost } from "@/new/outbox";
@@ -61,8 +60,7 @@ export default async function SignedInLayout({ children }: { children: React.Rea
   // The couch sheets (switch, details, invite, start, join, leave: step 9), the watching ones (Add a show, where you are:
   // step 10), Start a game (step 10 part 2b), planned nights (step 11 part 3), React with a GIF (docs/PLAN-gif-reactions.md), Call it and the couch's
   // polls (part 2), bingo and trivia (part 3), and a game's questions (step A4 part 2 of docs/PLAN-start-a-game-gpt.md: a
-  // Prediction Sheet, finale predictions) open from anywhere signed in, and the first-time tour's way back from a page one of its
-  // steps went to (tour/back.tsx).
+  // Prediction Sheet, finale predictions) open from anywhere signed in.
   // The Read-only plate over a game a site admin opened from the desk (part 6c of docs/PLAN-desk-parity.md), first.
   return (
     <SessionProvider me={me}>
@@ -89,7 +87,6 @@ export default async function SignedInLayout({ children }: { children: React.Rea
       <PollSheets />
       <BingoSheets />
       <TriviaSheets />
-      <TourBack />
       {/* Where a relaunch of the installed app picks up (lib/resume-page.ts). */}
       <Suspense fallback={null}>
         <RememberPage />

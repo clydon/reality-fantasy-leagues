@@ -57,9 +57,8 @@ function findChrome() {
 }
 
 // `headers` go with every request the page makes (a check's stand-ins: { "x-gys-listings": tv.url }, fake-listings.js).
-// The first-time tour (docs/PLAN-first-time-tour.md) plays over Home for an account that hasn't seen it; a check gets Home as
-// it is (the gys_tour=off cookie: the home read counts it as seen) unless it asks for the tour with `tour: true`
-// (check-new-tour.js).
+// `lean: true`: a phone Home has never been on. Once a phone, Home's next poster leans in and goes back (channels.tsx useLean); a check's phone has
+// seen it, so nothing moves under it.
 // `video: <dir>` records the page as a .webm there at the viewport's size (a design's motion, filmed); the file is
 // written when the browser closes (`page.video().path()`).
 // TEXT=2 (the phone's text size at 200%, as Android's and Safari's setting scales every size, px ones too), for any script that opens a
@@ -71,7 +70,7 @@ function findChrome() {
 // after the answers land does nothing, by design (src/new/kept-reads.tsx onTap): no person is that quick, and a check is.
 // `beside: true`: a show's Episodes tab draws the episodes either side of the one it's on, for a swipe to bring in, as it does for people. A check
 // that isn't about the swipe has the one page to itself (the gys_beside=off cookie), so each thing on it is there once.
-async function open({ user, pass, width = 390, height = 844, motion = process.env.MOTION || "on", watch = !!process.env.MOTION_WATCH, headers, tour = false, video = null, keep = false, phone = null, patient = false, beside = false, front = process.env.START_FRONT === "1", worker = true } = {}) {
+async function open({ user, pass, width = 390, height = 844, motion = process.env.MOTION || "on", watch = !!process.env.MOTION_WATCH, headers, lean = false, video = null, keep = false, phone = null, patient = false, beside = false, front = process.env.START_FRONT === "1", worker = true } = {}) {
   const exe = findChrome();
   const browser = await findPlaywright().chromium.launch(exe ? { executablePath: exe } : {});
   const context = await browser.newContext({
@@ -117,7 +116,7 @@ async function open({ user, pass, width = 390, height = 844, motion = process.en
   // A replayed game is in a made-up league (football/zt-live) with real players: their real pictures.
   await context.route(/headshots\/zt-live\//, (r) => r.continue({ url: r.request().url().replace("headshots/zt-live/", `headshots/${process.env.ZT_SPORT || "nfl"}/`) }));
   if (headers) await context.setExtraHTTPHeaders(headers);
-  if (!tour) await context.addCookies([{ name: "gys_tour", value: "off", url: BASE }]);
+  if (!lean) await context.addInitScript(() => { try { localStorage.setItem("gys.hub-lean", "1"); } catch {} });
   if (!beside) await context.addCookies([{ name: "gys_beside", value: "off", url: BASE }]);
   if (user && keep) {
     const cookie = await sessionOf(user, pass);

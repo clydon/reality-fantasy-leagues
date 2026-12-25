@@ -78,7 +78,6 @@ async function up(pool, app, { off = "route", own = false, say = () => {} } = {}
     users[who] = uid();
     await q(`INSERT INTO "user" (id, name, email, "emailVerified", username, "displayUsername", "createdAt", "updatedAt") VALUES ($1, $2, $3, true, $2, $2, now(), now())`, [users[who], `zt_nd_${who}`, `zt_nd_${who}@example.invalid`]);
     await q(`INSERT INTO account (id, "accountId", "providerId", "userId", password, "createdAt", "updatedAt") VALUES ($1, $2, 'credential', $2, $3, now(), now())`, [uid(), users[who], hash]);
-    await q("INSERT INTO user_settings (user_id, tour_seen_at) VALUES ($1, now()) ON CONFLICT (user_id) DO UPDATE SET tour_seen_at = now()", [users[who]]);
     return person(who);
   };
   await account("zqxpal");
@@ -118,6 +117,7 @@ async function up(pool, app, { off = "route", own = false, say = () => {} } = {}
   const min = (m) => m * 60_000;
   const said = {
     chat: await did("a line in Chat", as.riley("POST", `${S}/chat?${C}`, { text: "zqxchat what a vote" })),
+    couch: await did("a line to the couch", as.riley("POST", `/api/couches/${couch}/chat`, { text: "zqxtocouch dinner at seven", hold: null })),
     page: await did("a line on an episode's page", as.riley("POST", `${S}/talk/5?${C}`, { text: "zqxpage on Five" })),
     old: await did("one on an episode before", as.riley("POST", `${S}/talk/4?${C}`, { text: "zqxold on Four" })),
     poll: await did("a poll", as.riley("POST", `${S}/polls?${C}`, { question: "zqxpoll who goes", options: ["zqxone", "zqxtwo"] })),

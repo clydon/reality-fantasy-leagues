@@ -157,7 +157,7 @@ show opens on Tonight, which is part of why Tonight leads.
 | How it works · a game's Rules · This season's rules · the maker's Scoring | the Scoring round | |
 | Chat, both · the three GIF sheets · polls · the talk on an episode | the Talk round | A poll can only be started and seen inside a closed fold at the foot of Games, and the bell sends you to Tonight, where there isn't one |
 | Your couch's moments | Fold | Into the episode's own moments, marked as the couch's (Scoring decides how) |
-| The tour | Drop, when today's Home goes | It teaches rows that Home no longer has, and never starts by itself. The front door asks the user about it already |
+| The tour | Dropped (2026-12-25, the user's yes) | It taught rows that Home no longer has, and never started by itself |
 | The older stats page | Drop | Two doors on the new Home still open it; every stat replaced it |
 | A sport's season as a show (its Tonight, Episodes) | Drop | Every link to it already lands on the league |
 

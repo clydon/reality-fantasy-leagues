@@ -129,7 +129,7 @@
   },
   "src/new/couch/start-game.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 6
+      "count": 5
     }
   },
   "src/new/couch/watch-plans.tsx": {
@@ -1141,19 +1141,6 @@
   "src/new/stats/track-record.tsx": {
     "design-system/no-hand-typed-size": {
       "count": 1
-    }
-  },
-  "src/new/tour/tour.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 1
-    },
-    "design-system/waited-write": {
-      "count": 2
-    }
-  },
-  "src/new/tour/welcome.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 3
     }
   },
   "src/new/ui/bars.tsx": {

@@ -654,11 +654,15 @@ export interface FixNews {
 /** How long Tonight may still say it: a week, one episode to the next. */
 const NEWS_DAYS = 7;
 /** The newest episode you've seen where a fix moved your points in these games, however many fixes it took; null for none. Never one you
- *  settled yourself. Most seasons have no fix at all, and stop at the first read. */
+ *  settled yourself, nor one put right by hand on a season that's been over a week: that's the record set straight, not news, and each game's
+ *  Recent changes has it. Most seasons have no fix at all, and stop at the first read. */
 export async function fixNews(userId: string, seasonId: string, couchId: string | null): Promise<FixNews | null> {
   const { rows } = await pool.query<{ id: string; ep: number; moved: FixMoved }>(
     `SELECT id, episode_number AS ep, moved FROM result_fixes WHERE season_id = $1 AND state = 'fixed' AND settled_at > now() - interval '${NEWS_DAYS} days' AND settled_by IS DISTINCT FROM $2
-        AND moved IS NOT NULL AND moved <> '{}'::jsonb ORDER BY settled_at DESC`,
+        AND moved IS NOT NULL AND moved <> '{}'::jsonb
+        AND NOT (settled_how IS NOT DISTINCT FROM 'hand' AND EXISTS (SELECT 1 FROM show_seasons ss WHERE ss.id = season_id AND ss.status = 'completed'
+          AND COALESCE((SELECT max(se.air_at) FROM season_episodes se WHERE se.season_id = ss.id), '-infinity'::timestamptz) < now() - interval '${NEWS_DAYS} days'))
+      ORDER BY settled_at DESC`,
     [seasonId, userId]
   );
   if (!rows.length) return null;

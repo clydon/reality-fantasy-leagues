@@ -232,7 +232,7 @@ function Top({ couch, data, seasonId, show }: { /** Null while it isn't known. *
   const people = couch?.members ?? [];
   const faces = people.length === 5 ? 5 : 4;
   return (
-    <header className="nd-showbar sticky top-[var(--nd-top,0px)] z-20 border-b border-border bg-panel-menu pt-[env(safe-area-inset-top,0px)]">
+    <header data-chat-bar className="nd-showbar sticky top-[var(--nd-top,0px)] z-20 border-b border-border bg-panel-menu pt-[env(safe-area-inset-top,0px)]">
       <div className="flex h-14 items-center gap-2 pl-2 pr-4">
         <button type="button" aria-label="Back" onClick={back} className="nd-press grid size-11 flex-none place-items-center">
           <ChevronLeft className="size-5" aria-hidden />

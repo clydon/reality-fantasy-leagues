@@ -44,13 +44,6 @@ const words = (p) =>
   fs.mkdirSync(OUT, { recursive: true });
   const b = await open({ user: `zt_nd_${WHO}`, pass: WORLD.password, width: 390, height: 844, headers: WORLD.headers });
   const p = b.page;
-  await p.context().addInitScript(() => {
-    try {
-      localStorage.setItem("gys_tour", "off");
-    } catch {
-      /* the tour shows: the shot says so */
-    }
-  });
   let holding = true;
   await p.route(HELD, async (r) => {
     if (holding) await new Promise((res) => setTimeout(res, HOLD));

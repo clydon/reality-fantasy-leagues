@@ -562,8 +562,8 @@ const BACK_ZONE = 0.28;
 
 /**
  * A reveal's beats, a tap at a time, under its bar (the show and the episode it's for, on every one; Skip, then Close) and over its
- * progress, and what the last beat offers (`end`): the show's own reveal (Broadcast) and the first-time tour's (TourReveal). `gifs`: the
- * couch's GIFs slide and its action (the show's own reveal, on a couch), after who went home. `run`: which of how many episodes in turn
+ * progress, and what the last beat offers (`end`): the show's own reveal (Broadcast) and a game's at your own pace (PaceRevealScreen).
+ * `gifs`: the couch's GIFs slide and its action (the show's own, on a couch), after who went home. `run`: which of how many episodes in turn
  * this is; then a tap past its last slide goes on to the next (`onNext`), and one back from its first to the one before (`onPrev`).
  */
 function Beats({
@@ -1015,56 +1015,6 @@ export function PaceRevealScreen({ show, reveals, night = null, end, onClose }: 
           onClose={onClose}
         />
       )}
-    </div>,
-    document.body
-  );
-}
-
-/** The first-time tour's reveal: the last episode you revealed on a show you play, again, or a made-up one. */
-export type TourRevealPlay = { name: string; season: string | null } & ({ seasonId: string; couchId: string | null; n: number } | { made: SeasonReveal });
-
-/**
- * The first-time tour's reveal (docs/PLAN-first-time-tour.md version 2), over Home: a replay (POST .../reveal with `replay`, which
- * writes nothing) or a made-up episode (no server at all). Nothing that would be real at the end: no Share your night, no next
- * episode; Back to the tour.
- */
-export function TourReveal({ play, onFail, onClose }: { play: TourRevealPlay; onFail?: () => void; onClose: () => void }) {
-  const [fetched, setFetched] = useState<SeasonReveal | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const asked = useRef(false);
-  useEffect(() => {
-    if ("made" in play || asked.current) return;
-    asked.current = true;
-    revealEpisode(play.seasonId, play.couchId, play.n, { replay: true })
-      .then(setFetched)
-      // A replay that can't be had: the made-up one instead (onFail), else say why.
-      .catch((e: Error) => (onFail ? onFail() : setError(e.message)));
-  }, [play, onFail]);
-  const r = "made" in play ? play.made : fetched;
-  const mounted = useSyncExternalStore(noop, () => true, () => false);
-  if (!mounted) return null;
-  return createPortal(
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="The reveal"
-      data-tour-reveal={"made" in play ? "made" : "replay"}
-      className="dark nd-fixed-x fixed inset-y-0 z-[86] flex flex-col bg-[#0b0a10] text-foreground"
-    >
-      <Beats
-        name={play.name.replace(/^The /, "")}
-        season={play.season}
-        n={"made" in play ? play.made.episode : play.n}
-        r={r}
-        error={error}
-        replay
-        onClose={onClose}
-        end={
-          <Btn tone="ink" wide data-tour-reveal-done onClick={onClose}>
-            Back to the tour
-          </Btn>
-        }
-      />
     </div>,
     document.body
   );
