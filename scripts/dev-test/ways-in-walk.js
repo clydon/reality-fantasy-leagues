@@ -3,7 +3,7 @@
 // couch's, when something's cut short, or when the page has gone wrong. What every route answers is check-just-this-game.js's; this is what's on the screen.
 //
 //   bash .session-loop/turn.sh "Ways in: the walk" --need=1000 -- node scripts/dev-test/ways-in-walk.js --espn=<kept answers>
-//        [--from=rfl_ways_week] [--sizes=412x760,390x844] [--only=owner,guest,show,own,leave,member,send,link,coworker,kept] [--out=.ui-atlas/ways-in/walk] [--port=3174]
+//        [--from=rfl_ways_week] [--sizes=412x760,390x844] [--only=owner,guest,show,own,leave,member,send,link,coworker,asks,kept] [--out=.ui-atlas/ways-in/walk] [--port=3174]
 //        [--root=<a folder with another commit's src and db>]   what it was before: the same screens, holding it to nothing
 //
 // The world is friend-week-world.js's couch with league-us-scenes-stranger.js's Kit on it, who came by the link to Week 16's picks and landed on the couch
@@ -441,6 +441,56 @@ const STEPS = {
     await p.go("/home");
     await p.shot("theos-home");
     await says(p, "his next visit", words);
+    await p.close();
+  },
+
+  /** Everybody keeps their own team in Couch Cup, so whoever runs it says yes first. Mia asks by its link, and the same link is her way in after. */
+  async asks(F, size) {
+    const code = "CPASKS";
+    const [cup] = await rows("SELECT id FROM leagues WHERE couch_id = $1 AND name = 'Couch Cup'", [F.couch]);
+    await rows("INSERT INTO game_invites (code, league_id, created_by) SELECT $1, $2, id FROM \"user\" WHERE username = 'zt_nd_riley' ON CONFLICT DO NOTHING", [code, cup.id]);
+    const p = await phone("mia", size, { user: null });
+    const words = [COUCH, "Lineup League", "Pool Party", "Week 16"];
+    await p.go(`/join/${code}`);
+    await p.page.waitForSelector("[data-game-invite]:not([data-game-invite=loading])");
+    await p.settled();
+    await p.shot("mias-link");
+    await says(p, "the link", words);
+    await p.tap("[data-join-couch]");
+    await p.page.fill("#you-name", "Mia");
+    await p.page.fill("#you-password", PASS);
+    await p.page.waitForTimeout(400);
+    await p.tap("[data-who-go]");
+    await p.page.waitForSelector("[data-invite-where]", { timeout: 60000 });
+    await p.page.waitForTimeout(700);
+    await p.page.locator("[data-invite-where] button").first().click();
+    await p.page.waitForSelector("[data-invite-asked]", { timeout: 60000 });
+    await p.settled();
+    await p.shot("mia-asked");
+    await says(p, "asked", words);
+    const [ask] = await rows("SELECT id FROM game_join_requests WHERE league_id = $1 AND decided_at IS NULL", [cup.id]);
+    ok(!!ask, "Alex has something to answer");
+    const { api } = require("./browser");
+    const alex = await api({ user: "zt_nd_alex", pass: PASS });
+    const yes = await alex.call("POST", `/api/couches/${F.couch}/requests/${ask.id}`, { letIn: true });
+    ok(yes.status === 200, "he lets her in", JSON.stringify(yes.body));
+    await p.go("/home");
+    await p.tap("[data-bell]");
+    await p.page.waitForSelector("[data-notes-sheet]");
+    await p.page.waitForTimeout(900);
+    await p.shot("mias-bell");
+    await says(p, "her bell", words);
+    await p.tap("[data-note-open]");
+    await p.page.waitForFunction((c) => location.pathname === `/join/${c}`, code, { timeout: 15000 }).catch(() => {});
+    ok(p.at() === `/join/${code}`, "her notice goes back to the link", p.at());
+    await p.settled();
+    await p.shot("mias-link-let-in");
+    await says(p, "let in", words);
+    await p.tap("[data-invite-play]");
+    await p.page.waitForTimeout(2500);
+    await p.shot("mias-way-in");
+    console.log(`     ${p.at()}: ${(await p.text("[role=dialog]")).slice(0, 300)}`);
+    ok(!(await rows("SELECT 1 FROM couch_members c JOIN \"user\" u ON u.id = c.user_id WHERE u.name = 'Mia'")).length, "and she's on nobody's couch");
     await p.close();
   },
 
