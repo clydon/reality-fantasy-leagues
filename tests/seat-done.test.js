@@ -108,7 +108,10 @@ test("a claim: nobody done is asked to replace anyone, and no waiver push reache
 });
 
 // Lane 7 part 13 (the main session, 2026-12-21: as Yahoo locks eliminated teams): the engine takes no move of theirs either.
-test("out of the playoffs: no claim, no free agency, no automatic fill; whoever they hold stays, and a seed's moves go through", () => {
+test("out of the playoffs: no claim, no free agency, no automatic fill; whoever they hold stays, and a seed's moves go through (by a week, as a sport's and a one-of-a-kind game's go)", (t) => {
+  const kind = S.AsYouGoLogic.kind;
+  S.AsYouGoLogic.kind = () => false;
+  t.after(() => (S.AsYouGoLogic.kind = kind));
   const W = S.WaiverLogic;
   const NOW = Date.parse("2026-12-01T00:00:00Z");
   const s = league({ ...RIVALS, extras: { waivers: { feel: "balanced", replace: "always", short: null, order: "rolling", hours: 24, windows: { schedule: "everyEpisode", every: 2, swaps: 1 }, autoFill: true, freeAgency: true } } });
