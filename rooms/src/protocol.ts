@@ -21,7 +21,10 @@ export const FULL = 25;
 export const SAY_EVERY_MS = 5_000;
 /** Past a friends' room's size, somebody who goes on typing waits twice as long each time past their second line in four minutes, up to two minutes:
  *  with a hundred in, six people typing as fast as they were let was all anybody could read (2026-12-24). Friends are never slowed. */
-export const CROWD = { from: 26, lines: 2, within: 4 * 60_000, most: 2 * 60_000 };
+export const CROWD = { from: 26, lines: 2, within: 4 * 60_000, most: 2 * 60_000, votes: 2 * 60_000 };
+/** How many have to say somebody goes, of everyone who could answer: more than half of a friends' room, never fewer than three. In a crowd most never
+ *  answer, so it's a quarter of it, and more of them than said keep. */
+export const needsOf = (of: number) => (of < CROWD.from ? Math.max(3, Math.floor(of / 2) + 1) : Math.max(13, Math.ceil(of / 4)));
 export const UNDO_MS = 10_000;
 export const TALL = 5;
 

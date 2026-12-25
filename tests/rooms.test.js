@@ -732,6 +732,27 @@ test("a room holds twenty-five, or as many as it was told to", () => {
   }
 });
 
+test("a vote in a crowd: a quarter of it and more than said keep; most of a crowd never answers", () => {
+  const r = room({ holds: 100 });
+  const all = Array.from({ length: 80 }, (_, i) => r.phone(`Guest ${i}`));
+  const troll = all[0];
+  r.host.send({ k: "start" });
+  r.on(6 * 60_000);
+  all[1].send({ k: "vote", who: troll.me });
+  assert.equal(r.host.s.vote.needs, 20, "of the eighty who could");
+  for (const p of all.slice(2, 12)) p.send({ k: "ballot", out: false });
+  for (const p of all.slice(12, 31)) p.send({ k: "ballot", out: true });
+  assert.equal(r.host.s.vote.came, "out");
+  // And a second one of them needn't wait ten minutes.
+  r.on(2 * 60_000 + 1_000);
+  all[1].send({ k: "vote", who: all[40].me });
+  for (const p of all.slice(2, 27)) p.send({ k: "ballot", out: false });
+  for (const p of all.slice(50, 72)) p.send({ k: "ballot", out: true });
+  assert.equal(r.host.s.vote.came, undefined, "more said keep, so far");
+  r.on(61_000);
+  assert.equal(r.host.s.vote.came, "kept");
+});
+
 test("talk, in a crowd: whoever goes on typing waits twice as long each time, whoever's said one thing doesn't; a few friends never do", () => {
   const all = (n) => {
     const r = room({ holds: 100 });

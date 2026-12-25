@@ -8,7 +8,7 @@
 import { alike, nameOf, textOf, works } from "./filter";
 import { climb, off, topOf } from "./piles";
 import {
-  ASK_MS, BEHIND_MAX, CLOSED, COUNT_MS, CROWD, FULL, LATE_MS, QUIZ, SAY_EVERY_MS, SETTLED_MS, UNDO_MS, runOf,
+  ASK_MS, BEHIND_MAX, CLOSED, COUNT_MS, CROWD, FULL, LATE_MS, needsOf, QUIZ, SAY_EVERY_MS, SETTLED_MS, UNDO_MS, runOf,
   type Asker, type Body, type Call, type Door, type Found, type GameOn, type In, type Line, type Meta, type No, type Out, type Quiz, type Vote, type Who,
 } from "./protocol";
 
@@ -562,7 +562,7 @@ export class Room {
     const x = this.person(m.who);
     const v = this.s.vote;
     // Somebody asking while there's one on them hears what anyone would.
-    if ((v && !v.came) || now - this.s.votedAt < VOTE_EVERY_MS) return this.no(c, "vote", "vote-soon", now);
+    if ((v && !v.came) || now - this.s.votedAt < (this.inIt().length < CROWD.from ? VOTE_EVERY_MS : CROWD.votes)) return this.no(c, "vote", "vote-soon", now);
     if (!x || x.out || x.id === p.id || x.id === this.s.meta.host) return;
     if (this.s.voted.includes(x.id)) return this.no(c, "vote", "vote-kept", now);
     const lobby = this.s.meta.started == null;
@@ -575,7 +575,7 @@ export class Room {
     // Never over an open question: it comes up as that one shuts.
     const open = this.s.calls.filter((k) => !k.shut).map((k) => k.closes + READ_MS);
     const t = Math.max(now, ...open);
-    this.s.vote = { who: x.id, by: p.id, ...(m.line != null && { about: this.s.lines.find((l) => l.id === m.line && l.who === x.id)?.text }), t, ends: t + VOTE_MS, needs: Math.max(3, Math.floor(electors.length / 2) + 1), of: electors.length, electors: electors.map((e) => e.id), ballots: {} };
+    this.s.vote = { who: x.id, by: p.id, ...(m.line != null && { about: this.s.lines.find((l) => l.id === m.line && l.who === x.id)?.text }), t, ends: t + VOTE_MS, needs: needsOf(electors.length), of: electors.length, electors: electors.map((e) => e.id), ballots: {} };
     this.s.votedAt = now;
     this.news.vote = true;
     this.touch("vote", "votedAt");
@@ -590,8 +590,14 @@ export class Room {
     this.touch("vote");
     const left = v.electors.length - Object.keys(v.ballots).length;
     const yes = this.yeses();
-    if (yes >= v.needs && this.apart()) this.voted(true, now);
+    if (this.enough()) this.voted(true, now);
     else if (yes + left < v.needs) this.voted(false, now);
+  }
+  /** Enough to take them out: what it needs, from more than one connection, and in a crowd more than said keep. */
+  private enough(): boolean {
+    const v = this.s.vote!;
+    const yes = this.yeses();
+    return yes >= v.needs && (v.electors.length < CROWD.from || yes > Object.keys(v.ballots).length - yes) && this.apart();
   }
   private yeses = () => Object.values(this.s.vote?.ballots ?? {}).filter(Boolean).length;
   /** One connection never does it alone, unless it's the host's own: that's a party at a house. */
@@ -844,7 +850,7 @@ export class Room {
       // Two of you, and somebody playing: a room with nobody looking at it stays asleep.
       else if (q.next && !q.rest && meta.quiz && q.k + 1 < q.ids.length && this.present().length > 1) out.push({ at: q.next, run: (now) => this.quizNext(now) });
     }
-    if (vote && !vote.came) out.push({ at: vote.ends, run: (now) => this.voted(this.yeses() >= vote.needs && this.apart(), now) });
+    if (vote && !vote.came) out.push({ at: vote.ends, run: (now) => this.voted(this.enough(), now) });
     const h = this.host;
     if (meta.started == null && !meta.keys && h && (h.line === "lost" || h.line === "left")) {
       const next = this.present().sort((a, b) => a.came - b.came)[0];

@@ -5,7 +5,7 @@
 // allow (rooms/src/room.ts); this only shows what it would.
 import { useState, type ReactNode } from "react";
 import { Check, ChevronRight, EyeOff, MessageSquare, MessageSquareOff, UserMinus, Users, WifiOff, type LucideIcon } from "lucide-react";
-import type { Asker, Vote, Who } from "../../../rooms/src/protocol";
+import { needsOf, type Asker, type Vote, type Who } from "../../../rooms/src/protocol";
 import { TimeLeft } from "../../new/sports/midgame/parts";
 import { Sheet } from "../parts";
 import { FacesContext, Pet } from "../pet";
@@ -132,13 +132,10 @@ const Act = ({ icon: I, t, s, red = false, data, onClick, off = false }: { icon:
   </button>
 );
 
-/** More than half of everyone who could answer, and never fewer than three: what the room will hold it to (rooms/src/room.ts askRoom). */
-export const needs = (of: number) => Math.max(3, Math.floor(of / 2) + 1);
-
 /** One person, tapped anywhere they are. The host takes them out; anyone else hides what they say, or asks the room. */
 export function Person({ w, onClose, line, host, isHost, hostName, said, hidden, can, onHide, onHush, onOut, onVote }: { w: Who; onClose: () => void; /** When they came, or how they're doing. */ line: string; /** You're the host. */ host: boolean; /** They are. */ isHost: boolean; hostName: string; /** What they've said tonight. */ said: { text: string; when: string }[]; hidden: boolean; /** How many could answer a vote on them, and why there can't be one. */ can: { of: number; not: string | null }; onHide: () => void; onHush: () => void; onOut: () => void; onVote: () => void }) {
   const [ask, setAsk] = useState(false);
-  const n = needs(can.of);
+  const n = needsOf(can.of);
   return (
     <Sheet open onClose={onClose} title={ask ? `Ask the room about ${w.name}?` : w.name} line={ask ? undefined : line}>
       {ask ? (
