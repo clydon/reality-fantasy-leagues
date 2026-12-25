@@ -62,7 +62,7 @@ export interface StartCtx {
   catchUp: number | "here" | null;
   setCatchUp: (n: number | "here" | null) => void;
   again: string | null;
-  screen: "describe" | "own" | null;
+  screen: "describe" | null;
   length: Door;
   /** A kind it opens straight on. */
   base?: string | null;
@@ -195,7 +195,7 @@ function Started({ open, onOpenChange, on, start, waiting }: { open: boolean; on
     toast.quiet(`Nothing on ${input.label} can ask it yet`);
   };
 
-  // A door that's already said what: the same game again; a kind, whatever the couch is short of made up; your own question.
+  // A door that's already said what: the same game again; a kind, whatever the couch is short of made up.
   const [opened, setOpened] = useState(false);
   const asked = start.base ?? null;
   if (!opened && !waiting) {
@@ -213,7 +213,7 @@ function Started({ open, onOpenChange, on, start, waiting }: { open: boolean; on
         const only = it && start.pickFrom ? fromTeams(it.came, [start.pickFrom]) : null;
         show(it && only && gm.check(only, pg).ok ? { ...it, came: only, g: { ...it.g, spec: only } } : it);
       }
-    } else if (start.screen === "own") openOwn();
+    }
   }
   // Another start of it (the one on now counted in, where you are, the next to air): what's asked of the season comes again from there, and the game moves with it.
   const [from, setFrom] = useState(input.from);
@@ -273,7 +273,8 @@ function Started({ open, onOpenChange, on, start, waiting }: { open: boolean; on
     [bases, verdicts, input]
   );
   const half = useKept();
-  const resume = half && half.seasonId === input.seasonId && half.couchId === input.couch.id && spanOf(half.x.g.spec).from === spanOf(half.x.came).from ? half.x : null;
+  // (Left before one aired, it starts with the next.)
+  const resume = half && half.seasonId === input.seasonId && half.couchId === input.couch.id ? ((n) => (typeof n === "number" && n < input.from ? movedTo(half.x, input, n) : half.x))(spanOf(half.x.g.spec).from) : null;
 
   // ---------- the people, and a sport's real games ----------
   const stats = useSeasonStats(input.seasonId, input.couch.id, null, !sport).data as CastStats | undefined;

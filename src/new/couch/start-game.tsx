@@ -48,7 +48,7 @@ export type StartTarget = {
   couchId?: string | null;
   again?: string | null;
   /** The sheet's view to open on (Describe's See it: "describe"). */
-  screen?: "describe" | "own";
+  screen?: "describe";
   /** How long a game starts out: "next" for just the next episode or game (a team's Next game), "few" for a show's next three, "season" for the season
    *  where a game can run it (a team's Their season), else each game's own default. */
   length?: "next" | "few" | "season" | null;
