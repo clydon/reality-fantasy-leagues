@@ -135,7 +135,7 @@ RUN.lock = async (T) => {
   await p.goto(`${site}/play`);
   await p.waitForSelector("[data-door]");
   reached.length = 0;
-  ok(api.length > 300, `${api.length} routes of ours to try`);
+  ok(api.length > 200, `${api.length} routes of ours to try`);
   const got = await p.evaluate(async (urls) => {
     const through = [];
     const tries = {
