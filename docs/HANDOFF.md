@@ -20,6 +20,10 @@ puts its build notes in its plan, not here.
 ## Live (production = origin/master: the clock's episode write-ups fixed, pushed 2026-12-06 night)
 
 Newest first. The plan or archive section named holds the detail.
+- **Who's won, the Scoreboard: built, not released** (2026-12-25, branch `whos-won-build`, over 5.20 as it's live; [whos-won.md](design-round/whos-won.md)). No migration. One page in place of the
+  Trophy shelf, Head to head, Your record and a season's Finished games. What a win is has one rule, `src/lib/game/whos-won.ts`, and whatever says how many somebody's won asks it. Left: BACKLOG 960 to 962. To reuse:
+  `whos-won-copy.js` (the couch's games on a copy, as each person), `check-whos-won.js` (thirteen made-up couches; `--cards`), `whos-won-looks.js` (nineteen more, drawn, with no server), `copy-pages.js`, `read-speed.sh`, and
+  `check-stale-tab.js --app --pages=…` (the app left open while a release goes up, or is taken back).
 - **Somebody who leaves and comes back: built, not released** (2026-12-24, branch `returns`, over looks-live; [PLAN-returns.md](PLAN-returns.md), "As built"). No migration. The user said yes to its
   five answers (December 24, 5:38 PM); to go live December 25. To reuse: `check-returns.js`, `check-exit-turns.js` (nobody accepted as out twice), `returns-look.js`, and golden's `--after=<ref>` and `--views`.
 - **Told from Episode N: built, not released** (2026-12-24, branch `told-from`, from release-520's 13131c636; BACKLOG 935). No migration. What a show springs partway through (a way back in nobody knew of) is told

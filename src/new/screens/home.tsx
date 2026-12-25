@@ -35,7 +35,7 @@ import { Btn, EmptyState } from "../ui/parts";
 //   focus first: the status line, the couch's faces (2026-11-01: each opens what they watch and how far they are), Up next,
 //     who's on now (step 13 part 2), your shows, the "you both watch" nudge, the guide, the streaming rail, what the couch is
 //     watching, the feed, and More on the couch (six pages, one tap each).
-// The couch's own numbers (rankings, trophies, the feed, your numbers: couch-hub.ts) come in one read beside the home's.
+// The couch's own numbers (who joins in, who's won, the feed, your numbers: couch-hub.ts) come in one read beside the home's.
 // `?hub=focus`, `?hub=grow` (a new member) or `?hub=new` (a brand-new couch) shows that shape, for a look; with no couch
 // it's always the solo hub.
 

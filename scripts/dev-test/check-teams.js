@@ -31,6 +31,7 @@ const { api } = require("./browser");
 const fixture = require("./new-fixture");
 const S = require("../../src/lib/game/state-logic.js");
 const GameSpecs = require("../../db/game-specs.js");
+const { wonGame } = require("./won-game");
 const jiti = require("jiti")(__filename, {
   alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db"), "next/server": path.join(__dirname, "next-after-stub.js") },
 });
@@ -213,11 +214,11 @@ const BOOT = { id: "boot", ask: "Who goes home?", answer: "person", points: 1, a
       `Episode 7 (${star7.name}'s immunity, riley's): riley's points go to the Blues, Episode 6's stay with the Reds: the Reds ${reds7}, the Blues ${blues7}; over`, JSON.stringify({ teams: g?.teams?.teams, own7, rileys6 }));
     const winners = reds7 > blues7 ? ["alex"] : reds7 < blues7 ? ["jordan", "riley", "sam"] : WHO;
     const hub = (await as.jordan.call("GET", `/api/couches/${couch}/hub`)).body;
-    const plaque = (hub.trophies?.plaques ?? []).find((x) => x.leagueId === L);
-    check(!!plaque && same(plaque.winners.map((x) => whoIs(x.userId)).sort(), [...winners].sort()) && plaque.by === null,
-      `the hub as jordan reads it: the plaque is the winning team's (${winners.join(", ")}), with no margin in anyone's points`, JSON.stringify(plaque));
-    // Power rankings are couch points since 2026-10-31 (couch-points.ts: `all`, `year`), head to head the games' results.
-    check(!!hub.rankings && (hub.rankings.all?.length ?? 0) > 0 && Array.isArray(hub.rankings.h2h), "  the hub's power rankings and head to head read with the teams game in them", JSON.stringify({ all: hub.rankings?.all?.length, h2h: hub.rankings?.h2h?.length }));
+    const won = wonGame(hub, L);
+    check(!!won?.over && same(won.winners.map(whoIs).sort(), [...winners].sort()),
+      `the hub as jordan reads it: on Who's won it's the winning team's, each of them (${winners.join(", ")})`, JSON.stringify(won));
+    // Who joins in is couch points since 2026-10-31 (couch-points.ts: `all`, `year`).
+    check((hub.rankings?.all?.length ?? 0) > 0, "  who joins in reads with the teams game in it", JSON.stringify({ all: hub.rankings?.all?.length }));
 
     // ---------- a corrected result ----------
     const alexs7 = S.getCastaway(st, starters(st, ep7.id, "alex").find((id) => !starters(st, ep7.id, "riley").includes(id) && !starters(st, ep7.id, "jordan").includes(id) && !starters(st, ep7.id, "sam").includes(id)) ?? starters(st, ep7.id, "alex")[0]);

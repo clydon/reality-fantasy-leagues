@@ -32,7 +32,7 @@
 //   cards, a count, nothing else), the refusals; on the talk show, two ticks agreeing settle a square, and a bingo tick isn't a
 //   say on a call (its squares are the bank's); Weekly Bingo (startable, recommended first, from Episode 5, riley joins, nothing due, out of classic's list, its card
 //   ready then open, lines counting once both have seen the episode, the hub), both talk games ending with the season's last show
-//   (on the trophy shelf, nobody new joins) and running on in a longer one; trivia (three questions about Survivor 50 for alex,
+//   (on Who's won, nobody new joins) and running on in a longer one; trivia (three questions about Survivor 50 for alex,
 //   Survivor 49 for sam who hasn't finished 50, Survivor 51 so far for casey with nothing past her mark, riley's 1 of 3 kept as the
 //   week's first play, the refusals). In the browser: alex's Tonight (your bingo card, ready;
 //   Episode 6's line), the seen sheet and the ready one, the Games tab's This week (the card, trivia), playing trivia to 3/3,
@@ -53,6 +53,7 @@ const fixture = require("./new-fixture");
 const soloFixture = require("./solo-fixture");
 const talkFixture = require("./talk-fixture");
 const hubFixture = require("./hub-fixture");
+const { wonGame } = require("./won-game");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-new-episode-games runs against a local database only");
@@ -710,8 +711,8 @@ async function part(name, fn) {
     await pool.query("UPDATE show_seasons SET episode_count = 5 WHERE id = $1", [tk.seasonId]);
     let hb = await hub("alex");
     check(
-      hb.games.find((g) => g.leagueId === WB)?.ended === true && hb.games.find((g) => g.leagueId === WC)?.ended === true && (hb.trophies?.plaques ?? []).some((p) => p.leagueId === WB),
-      "the season's last show seen: Weekly Bingo and Weekly Calls are over, and on the trophy shelf",
+      hb.games.find((g) => g.leagueId === WB)?.ended === true && hb.games.find((g) => g.leagueId === WC)?.ended === true && !!wonGame(hb, WB)?.over,
+      "the season's last show seen: Weekly Bingo and Weekly Calls are over, and on Who's won",
       JSON.stringify(hb.games.filter((g) => g.leagueId === WB || g.leagueId === WC))
     );
     r = await as.alex.call("GET", `/api/couches/${A}/games`);

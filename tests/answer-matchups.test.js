@@ -357,15 +357,16 @@ test("the playoffs on the answers' points; the game ending with its final; nothi
   assert.deepEqual(order(done.v).slice(0, 2), ["bo", "ann"]);
   assert.equal(S.lastEpisode(done.v), 4);
   assert.equal(S.gameOver(done.v), true);
-  // The couch's plaque: the champion's, no margin in points.
+  // On Who's won: the champion's, no margin in points.
   const { tableOf } = jiti("../src/lib/game/game-view.ts");
-  const { trophiesOf } = jiti("../src/lib/game/couch-standings.ts");
+  const { winnersOf } = jiti("../src/lib/game/whos-won.ts");
+  const { wonFrom } = require("./helpers/won.js");
   const standing = tableOf(done.v, "bo", (p) => `u-${p}`, (p) => done.w.totals[p] ?? 0).map((r) => ({ userId: r.userId, name: r.name, place: r.place, rank: r.rank, total: r.total, seat: r.playerId }));
   assert.equal(standing[0].userId, "u-bo");
   const game = { leagueId: "l1", name: "L", gameName: "Prediction Sheet", gameType: "questions", seasonId: "s1", showId: "sh", showName: "Survivor", label: "Survivor 51", artUrl: null, year: 2026, through: 4, ended: true, rows: standing, before: null, matchups: true };
-  const shelf = trophiesOf([game], PLAYERS.map((p) => ({ userId: `u-${p}`, name: p })), "u-bo");
-  assert.deepEqual(shelf.plaques[0].winners.map((x) => x.userId), ["u-bo"]);
-  assert.equal(shelf.plaques[0].by, null);
+  const w = wonFrom([game], PLAYERS.map((p) => ({ userId: `u-${p}`, name: p })));
+  assert.deepEqual(winnersOf(w.games[0]).map((i) => w.people[i].id), ["u-bo"]);
+  assert.equal(w.games[0].how, undefined, "no margin in points");
 
   // Playoffs from an episode of their own, the season going on after: the game ends with its final, and nothing after it counts. A
   // question about the whole game (who wins the most immunities) settles at the final, in its points as in the table's.

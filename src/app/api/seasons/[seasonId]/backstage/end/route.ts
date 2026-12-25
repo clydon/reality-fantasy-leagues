@@ -8,7 +8,7 @@ import { archiveGame, archiveGames, deleteGame, deletePreview, endGamesOf, unarc
 // Backstage › Game settings' "Archive or delete a game" (docs/PLAN-new-design.md step 10 part 2b; end-game.ts), a
 // Commissioner's, on a couch (`?couch=`).
 //   GET                                      the games here, archived ones too, and which are yours to archive or delete
-//   POST { action: "archive", leagueId }     tier 1: stays on the trophy shelf, stops scoring -> { batch } (Undo)
+//   POST { action: "archive", leagueId }     tier 1: stays in Who's won, stops scoring -> { batch } (Undo)
 //   POST { action: "unarchive", leagueId }   Bring it back: it scores again -> { batch }
 //   POST { action: "archiveAll", leagueIds } B4: several at once, one batch (one Undo) -> { batch, archived }
 //   POST { action: "delete", leagueId, preview }  tier 3: preview -> the hold sheet's sentence; else -> { batch }

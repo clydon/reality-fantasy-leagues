@@ -1,10 +1,10 @@
-// Dev-only fixture for the hub's couch pages (docs/PLAN-new-design.md step 8: power rankings, the trophy shelf, your
+// Dev-only fixture for the hub's couch pages (docs/PLAN-new-design.md step 8: power rankings, who's won, your
 // numbers), layered on new-fixture.js's couch: two finished seasons of its zt show, played by the same four people.
 //   ZT Survivor 49 (premiered in March last year): "Cup 49", an Outlast riley won.
 //   ZT Survivor 50 (premiered about 230 days ago): "Cup 50", an Outlast riley won again, and "Pool 50",
 //   a Survival Pool alex won.
-// Everyone has seen both to the end (show_follows and league marks at 13), so the seasons have ended for them: the
-// trophy shelf shows, and both seasons count in the rankings (Survivor 49 only all-time). Built from the demo builder at
+// Everyone has seen both to the end (show_follows and league marks at 13), so the seasons have ended for them:
+// Who's won has them, and both seasons count in the rankings (Survivor 49 only all-time). Built from the demo builder at
 // episode 13, with the seats' names swapped so the winners are who the checks expect.
 //
 //   const fx = await require("./new-fixture").up(pool);

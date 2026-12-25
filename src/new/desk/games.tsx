@@ -108,12 +108,12 @@ function OpenRow({ g, open }: { g: DeskGame; open: GameOpen }) {
   );
 }
 
-/** "Archived Oct 18 by quinn · on the trophy shelf", "deleted by omar Oct 26 · until Nov 25", else null. */
+/** "Archived Oct 18 by quinn · in Who's won", "deleted by omar Oct 26 · until Nov 25", else null. */
 function noteOf(g: GameRow): string | null {
   // One its couch's Delete took (part 6d): it comes back with the couch.
   if (g.deleted?.couch === "with" && g.couch) return `deleted with ${g.couch.name} ${dateOf(g.deleted.at)} · until ${dateOf(g.deleted.until)}`;
   if (g.deleted) return `deleted${g.deleted.by ? ` by ${g.deleted.by}` : ""} ${dateOf(g.deleted.at)} · until ${dateOf(g.deleted.until)}`;
-  if (g.archived) return `Archived ${dateOf(g.archived.at)}${g.archived.by ? ` by ${g.archived.by}` : ""} · on the trophy shelf`;
+  if (g.archived) return `Archived ${dateOf(g.archived.at)}${g.archived.by ? ` by ${g.archived.by}` : ""} · in Who’s won`;
   return null;
 }
 
@@ -517,7 +517,7 @@ export function GamePage({ id }: { id: string }) {
             {g.couch && g.others > 0 && <li className={CON}>{g.couch.name}&apos;s other {g.others === 1 ? "game is" : "games are"} untouched.</li>}
           </ul>
         }
-        alt={g.archived ? undefined : { label: "Archive it instead", line: "It stays on the trophy shelf as it stood; nothing scores it.", onClick: () => void archive() }}
+        alt={g.archived ? undefined : { label: "Archive it instead", line: "It stays in Who’s won as it stood; nothing scores it.", onClick: () => void archive() }}
         cta={`delete ${g.name}`}
         restore="Restorable for 30 days from Games › Deleted"
         onConfirm={async () => {

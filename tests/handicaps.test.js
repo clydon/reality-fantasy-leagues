@@ -330,12 +330,14 @@ test("the couch: a newcomer's handicap is in the points the couch's standings re
   const s = league(best(FIVE));
   points(s, 1, { bo: 3 });
   const { tableOf } = jiti("../src/lib/game/game-view.ts");
-  const { headToHead } = jiti("../src/lib/game/couch-standings.ts");
+  const { betweenIn } = jiti("../src/lib/game/whos-won.ts");
+  const { wonFrom } = require("./helpers/won.js");
   const standingRows = tableOf(s, "ann", (p) => `u-${p}`).map((r) => ({ userId: r.userId, name: r.name, place: r.place, rank: r.rank, total: r.total, seat: r.playerId }));
   assert.deepEqual(standingRows.map((r) => [r.userId, r.place, r.total]), [["u-ann", 1, 5], ["u-di", 1, 5], ["u-bo", 3, 3], ["u-cy", 4, 0]]);
-  const game = { leagueId: "l1", name: "L", gameName: "Weekly Lineup", gameType: "active-roster", seasonId: "s1", showId: "sh", showName: "Survivor", label: "Survivor 51", artUrl: null, year: 2026, through: 1, ended: false, rows: standingRows, before: null };
+  const game = { leagueId: "l1", name: "L", gameName: "Weekly Lineup", gameType: "active-roster", seasonId: "s1", showId: "sh", showName: "Survivor", label: "Survivor 51", artUrl: null, year: 2026, through: 13, ended: true, rows: standingRows, before: null };
   const people = PLAYERS.map((p) => ({ userId: `u-${p}`, name: p }));
-  // Power rankings are Couch points since 2026-10-31; head to head reads the places, handicap and all: ann and di both beat bo.
-  const h2h = headToHead([game], people, "u-bo");
-  assert.deepEqual(h2h.map((h) => [h.userId, h.won, h.lost]).sort(), [["u-ann", 0, 1], ["u-cy", 1, 0], ["u-di", 0, 1]]);
+  // Who's beaten whom reads the places, handicap and all: ann and di both beat bo.
+  const w = wonFrom([game], people);
+  const at = (id) => w.people.findIndex((p) => p.id === id);
+  assert.deepEqual(["u-ann", "u-cy", "u-di"].map((id) => ((b) => [id, b.you, b.them])(betweenIn(w, at("u-bo"), at(id)))), [["u-ann", 0, 1], ["u-cy", 1, 0], ["u-di", 0, 1]]);
 });

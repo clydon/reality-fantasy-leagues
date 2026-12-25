@@ -684,7 +684,7 @@ function Beats({
     : // Its first card stands while its answer is on the way: which episode, and when it aired, are known already.
       [{ key: "open", node: opener }];
   // "Your night" before the games' own slides, with two of them or more (a sport's week has its own order). At a season's end each game's
-  // winner slide says how it ended and Your season adds them up, so it's there only while some game goes on.
+  // winner slide says how it ended and the last one adds them up, so it's there only while some game goes on.
   const over = new Set(podiums.map((p) => p.leagueId));
   const slides = !r || !hasSlides(r) ? [] : r.slides!.filter((s) => !nightIds.has(s.leagueId) && (s.table || s.lineup || s.game));
   const lines = league ? [] : nightLines(slides);
@@ -721,10 +721,10 @@ function Beats({
                 return { key: `slide-${s.leagueId}`, node: <GameSlide s={s} n={r.episode} same={same} league={league} episode={episodeName} ends={podiums.some((p) => p.leagueId === s.leagueId)} card={cards?.leagues.has(s.leagueId) ? { seasonId: cards.seasonId, couchId: cards.couchId } : null} /> };
               }),
               ...onceEach(r.predictions).map((g) => ({ key: `game-${g.leagueId}-${g.gameType}`, node: <GameBeat g={g} /> })),
-              // A season's end: a winner's slide a game (every kind), then your season when there's more than one.
+              // Games that end here: a winner's slide a game (every kind), then all of them in one when there's more than one.
               ...podiums.map((p) => ({ key: `winner-${p.leagueId}`, node: <WinnerSlide p={p} /> })),
               ...(inAll.length ? [{ key: "together", node: <YourNight run lines={inAll} title={`Episodes ${together!.from} to ${n}`} onOpen={null} /> }] : []),
-              ...(podiums.length > 1 ? [{ key: "season", node: <YourSeasonSlide podiums={podiums} season={season ?? name} all={allGames} /> }] : []),
+              ...(podiums.length > 1 ? [{ key: "season", node: <YourSeasonSlide podiums={podiums} ended={podiums[0].ep(n)} all={allGames} /> }] : []),
             ]
           : [
               ...(r.lineup ? [{ key: "lineup", node: <LineupBeat r={r} /> }] : []),

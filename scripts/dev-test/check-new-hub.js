@@ -11,7 +11,7 @@
 //     has something before it, then a message cap counted by Eastern day over last year's DST night (12 messages between
 //     00:30 EDT and 23:30 EST one Sunday count 10: a UTC or fixed-offset day would count 12); a day stamped when alex uses the
 //     app; head to head still from each season's own /games tables;
-//   - the trophy shelf: titles, a plaque per finished game, who won it again (riley won both Outlasts), the records;
+//   - who's won: everybody's wins, a finished game each with where everybody came, who won it again (riley won both Outlasts);
 //   - your games (with your place), your numbers, the couch's accolades;
 //   - the guard: sam (on Episode 3 of 51) gets the standings as his /games has them at his mark, and the feed leaves out
 //     what others said since an episode he hasn't seen aired (the Traitors' chat is folded for alex, who hasn't started
@@ -23,9 +23,9 @@
 //     your games; the feed; More on the couch's rows say who joins in most and who's won most, and each page opens over the hub (?page=)
 //     with real data (rankings: who joins in most on top, everybody's points with their wins under their name, what's behind a number
 //     under its row and adding up to it, How you earn them, and Head to head with the games behind each score; By the numbers: who's
-//     won most and the couch's own, then each show's best few as faces, one leader each, and a line that opens every stat; Previously
-//     on for two shows; the trophy shelf: who's won most, everybody's wins, the finished games by season), and back closes it; your
-//     record; the grow note's lines open their pages; then four newcomers level on Couch points share a place (5th), two of
+//     the couch's own, then each show's best few as faces, one leader each, and a line that opens every stat; Previously
+//     on for two shows; Who's won: who's won most, everybody's wins, every finished game with where everybody came), and back closes it; your
+//     record; then four newcomers level on Couch points share a place (5th), two of
 //     them level on messages make a named pair on a couch of eight (both faces in one square), and
 //     last year's activity brings This year back; screenshots of both pages;
 //   - Up next plays the Tune in bumper into the show; nothing wider than the screen; no page errors.
@@ -42,6 +42,7 @@ const fs = require("fs");
 const path = require("path");
 const { Pool } = require("pg");
 const { open, api } = require("./browser");
+const { wonGame } = require("./won-game");
 const fixture = require("./new-fixture");
 const hubFixture = require("./hub-fixture");
 const { sayOnNight } = require("./said-lines");
@@ -57,7 +58,7 @@ if (!out) throw new Error("usage: check-new-hub.js <outDir> [--width=390] [--kee
 const width = Number((args.find((a) => a.startsWith("--width=")) || "--width=390").slice(8));
 // Couch verdicts went with Rate it (shelved 2026-11-01 for React with a GIF: check-gif-reactions.js).
 // (All games, once Commercial break, left the rows for the header's Games button: its page is still ?page=break.)
-const PAGES = ["rankings", "numbers", "previously", "trophies"];
+const PAGES = ["rankings", "numbers", "previously", "won"];
 
 let failures = 0;
 function check(ok, what, detail = "") {
@@ -103,7 +104,7 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
       if (status !== 200) throw new Error(`${who}'s hub: ${status} ${JSON.stringify(body)}`);
       return body;
     };
-    /** Each season's games as the viewer has them on /games (head to head and the trophy shelf are the games' results). */
+    /** Each season's games as the viewer has them on /games (who's won, and who's beaten whom, are the games' results). */
     async function expected(who) {
       const tables = [];
       for (const s of seasons) {
@@ -118,13 +119,19 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
       for (const { g } of tables) {
         const a = g.table.find((r) => r.userId === me);
         const b = g.table.find((r) => r.userId === them);
-        if (!a || !b || g.through < 1) continue;
+        if (!a || !b || g.through < 1 || !g.over) continue;
         out.games++;
         if (a.place < b.place) out.won++;
         else if (a.place > b.place) out.lost++;
         else out.tied++;
       }
       return out;
+    };
+    /** The same from Who's won: the finished games two people were both in (whos-won.ts betweenIn). */
+    const between = (hub, me, them) => {
+      const at = (id) => hub.won.people.findIndex((p) => p.id === id);
+      const both = hub.won.games.filter((g) => !g.nobody && !g.together && g.at[at(me)] != null && g.at[at(them)] != null);
+      return { won: both.filter((g) => g.at[at(me)] < g.at[at(them)]).length, lost: both.filter((g) => g.at[at(me)] > g.at[at(them)]).length, tied: both.filter((g) => g.at[at(me)] === g.at[at(them)]).length, games: both.length };
     };
     const sameH2h = (h, x) => !!h && ["won", "lost", "tied", "games"].every((k) => h[k] === x[k]);
 
@@ -215,22 +222,23 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
       await pool.query("DELETE FROM user_days WHERE user_id = $1", [riley]);
       const before = await hubOf("alex");
       const k0 = kindsOf(before, "riley");
-      // Twelve messages on one Eastern day this year (January 2nd, from noon): ten count.
+      // Twelve messages on one Eastern day this year (January 2nd, from noon): ten count. (Said on an episode everybody's seen: one that knows no
+      // episode is counted for whoever wrote it and nobody else, said.ts LINES_COUNTED.)
       await pool.query(
-        `INSERT INTO chat_messages (league_id, user_id, author_name, type, text, created_at)
-         SELECT $1, $2, 'zt_nd_riley', 'message', 'zt-points ' || i,
+        `INSERT INTO chat_messages (league_id, season_id, episode, user_id, author_name, type, text, created_at)
+         SELECT $1, $3, 1, $2, 'zt_nd_riley', 'message', 'zt-points ' || i,
                 ((date_trunc('year', now() AT TIME ZONE 'America/New_York') + interval '1 day 12 hours') AT TIME ZONE 'America/New_York') + i * interval '1 minute'
            FROM generate_series(1, 12) i`,
-        [fx.leagues.outlast, riley]
+        [fx.leagues.outlast, riley, sid]
       );
       undo.push(["DELETE FROM chat_messages WHERE user_id = $1 AND text LIKE 'zt-points %'", [riley]]);
       // Seven said in one episode's watch along, four of them the quick reactions from before the split: five count, and none of them as chat.
       await pool.query(
-        `INSERT INTO watch_reactions (season_id, episode, runtime_ms, user_id, couch_id, kind) SELECT $1, 12, 7000000 + i, $2, $3, 'fire' FROM generate_series(1, 4) i`,
+        `INSERT INTO watch_reactions (season_id, episode, runtime_ms, user_id, couch_id, kind) SELECT $1, 5, 7000000 + i, $2, $3, 'fire' FROM generate_series(1, 4) i`,
         [sid, riley, fx.couchId]
       );
       undo.push(["DELETE FROM watch_reactions WHERE user_id = $1 AND runtime_ms BETWEEN 7000001 AND 7000007", [riley]]);
-      for (let i = 5; i <= 7; i++) undo.push(["DELETE FROM chat_messages WHERE id = $1", [await sayOnNight(pool, { seasonId: sid, episode: 12, ms: 7000000 + i, userId: riley, couchId: fx.couchId, text: "zt-points along" })]]);
+      for (let i = 5; i <= 7; i++) undo.push(["DELETE FROM chat_messages WHERE id = $1", [await sayOnNight(pool, { seasonId: sid, episode: 5, ms: 7000000 + i, userId: riley, couchId: fx.couchId, text: "zt-points along" })]]);
       const poll = (
         await pool.query(
           `INSERT INTO couch_polls (couch_id, season_id, episode, question, options, created_by, closes_at) VALUES ($1, $2, 1, 'zt points poll?', '["Yes","No"]', $3, now() - interval '1 day') RETURNING id`,
@@ -295,9 +303,9 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
     const dstNight = [Date.UTC(lastYear, 10, sunday, 4, 30), Date.UTC(lastYear, 10, sunday + 1, 4, 30)];
     const addLastYear = () =>
       pool.query(
-        `INSERT INTO chat_messages (league_id, user_id, author_name, type, text, created_at)
-         SELECT $1, $2, 'zt_nd_alex', 'message', 'zt-dst ' || i, to_timestamp((CASE WHEN i <= 6 THEN $3::bigint ELSE $4::bigint END + i * 60000) / 1000.0) FROM generate_series(1, 12) i`,
-        [fx.leagues.outlast, fx.users.alex, dstNight[0], dstNight[1]]
+        `INSERT INTO chat_messages (league_id, season_id, episode, user_id, author_name, type, text, created_at)
+         SELECT $1, $5, 1, $2, 'zt_nd_alex', 'message', 'zt-dst ' || i, to_timestamp((CASE WHEN i <= 6 THEN $3::bigint ELSE $4::bigint END + i * 60000) / 1000.0) FROM generate_series(1, 12) i`,
+        [fx.leagues.outlast, fx.users.alex, dstNight[0], dstNight[1], sid]
       );
     const dropLastYear = () => pool.query("DELETE FROM chat_messages WHERE user_id = $1 AND text LIKE 'zt-dst %'", [fx.users.alex]);
     const plain = await hubOf("alex");
@@ -311,28 +319,27 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
       await dropLastYear();
     }
 
-    const vsRiley = alexHub.rankings.h2h.find((h) => h.userId === riley);
+    const vsRiley = between(alexHub, fx.users.alex, riley);
     const h2h = versus(all.tables, fx.users.alex, riley);
-    check(sameH2h(vsRiley, h2h), "head to head against riley stays the games, game by game", JSON.stringify([vsRiley, h2h]));
+    check(sameH2h(vsRiley, h2h) && h2h.games > 0, "alex against riley is the finished games, game by game", JSON.stringify([vsRiley, h2h]));
 
-    const t = alexHub.trophies;
+    const w = alexHub.won;
+    const winsOf = (id) => w.games.filter((g) => g.at[w.people.findIndex((p) => p.id === id)] === 1).length;
     const ended = all.tables.filter(({ season }) => season !== sid);
     const alexTitles = ended.filter(({ g }) => g.table.find((r) => r.userId === fx.users.alex)?.place === 1).length;
-    check(!!t && t.titles === alexTitles && alexTitles === 1, "trophy shelf: alex's titles are the finished games alex won (Pool 50)", JSON.stringify(t && t.titles));
-    check(t?.plaques.length === 3 && t.plaques.every((p) => p.label !== "ZT Survivor 51"), "a plaque per finished game, none for the season still going");
-    const cup50 = t?.plaques.find((p) => p.leagueId === hx.leagues.cup50);
-    check(!!cup50 && cup50.ranItBack && cup50.winners[0].userId === riley, "riley won it again: Cup 49 and Cup 50");
-    const rec = Object.fromEntries((t?.records ?? []).map((r) => [r.key, r]));
-    check(rec.titles?.who.userId === riley && rec.titles.line === "2 titles" && rec.ranItBack?.who.userId === riley, "couch records: most titles and winning it again are riley's", JSON.stringify(t?.records));
-    check(t?.leader?.who.userId === riley && t.leader.titles === 2, "riley holds the most titles");
+    check(winsOf(fx.users.alex) === alexTitles && alexTitles === 1, "who's won: alex's wins are the finished games alex won (Pool 50)", winsOf(fx.users.alex));
+    check(w.games.length === 3 && w.games.every((g) => g.ended && g.band !== sid) && w.on.every((g) => g.band === sid && !g.ended), "a row per finished game, and the season still going is what's still on", JSON.stringify([w.games.length, w.on.length]));
+    const cup50 = wonGame(alexHub, hx.leagues.cup50);
+    check(!!cup50 && cup50.twice && cup50.winners[0] === riley, "riley won it again: Cup 49 and Cup 50", JSON.stringify(cup50));
+    check(winsOf(riley) === 2 && w.people.every((p) => p.id === riley || winsOf(p.id) < 2), "riley has won the most, 2");
     const g51 = alexHub.games.filter((g) => g.seasonId === sid);
     const games51 = all.tables.filter(({ season }) => season === sid).map(({ g }) => g);
     check(g51.length === 3 && g51.every((g) => !g.ended && g.rank === games51.find((x) => x.leagueId === g.leagueId)?.you?.rank), "your three games on 51, still going, with your place from /games", JSON.stringify(g51.map((g) => g.rank)));
     check(alexHub.games.filter((g) => g.ended).length === 3, "and your three finished ones");
     const meRow = alexHub.rankings.all.find((r) => r.userId === fx.users.alex);
     check(
-      alexHub.you.titles === 1 && alexHub.you.points === meRow.total && alexHub.you.place === meRow.rank && alexHub.you.thisYear === false && alexHub.you.seasons === 3,
-      "your numbers: a title, your Couch points and place (all time: no This year), three seasons",
+      alexHub.you.points === meRow.total && alexHub.you.place === meRow.rank && alexHub.you.thisYear === false && alexHub.you.seasons === 3,
+      "your numbers: your Couch points and place (all time: no This year), three seasons",
       JSON.stringify(alexHub.you)
     );
     const acc = Object.fromEntries(alexHub.accolades.map((a) => [a.key, a]));
@@ -348,13 +355,18 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
     const samAll = await expected("sam");
     const samVsAlex = versus(samAll.tables, fx.users.sam, fx.users.alex);
     check(
-      sameH2h(samHub.rankings.h2h.find((h) => h.userId === fx.users.alex), samVsAlex),
-      "sam's head to head is as his /games has it at Episode 3 (nothing past it)",
-      JSON.stringify([samHub.rankings.h2h, samVsAlex])
+      sameH2h(between(samHub, fx.users.sam, fx.users.alex), samVsAlex) && samHub.won.on.every((g) => /^Episode 3$/.test(g.through)),
+      "sam's games are as his /games has them at Episode 3 (nothing past it)",
+      JSON.stringify([between(samHub, fx.users.sam, fx.users.alex), samVsAlex, samHub.won.on.map((g) => g.through)])
     );
     // (Read again: sam's first read stamped his day as it went.)
-    const tableOf = async (who) => JSON.stringify((await hubOf(who)).rankings.all.map((r) => [r.userId, r.total]));
-    check((await tableOf("sam")) === (await tableOf("alex")), "and Couch points are the same table for everyone");
+    // What's said counts as far as whoever's reading has watched (said.ts LINES_COUNTED), so it's left out of what everybody sees alike.
+    const tableOf = async (who) => {
+      const h = await hubOf(who);
+      return JSON.stringify(onCouch.map((w) => [w, rowOf(h, w).total - (kindsOf(h, w).chat ?? 0) - (kindsOf(h, w).reaction ?? 0)]));
+    };
+    const [sams, alexs] = [await tableOf("sam"), await tableOf("alex")];
+    check(sams === alexs, "and Couch points are the same table for everyone, but for what's said", `${sams} ${alexs}`);
     const after4 = fixture.CHAT.filter(([, who, type, , n, offset]) => type === "message" && who !== "sam" && (n > 4 || (n === 4 && !offset.startsWith("-")) || n === null)).map(([, , , text]) => text);
     check(!samHub.feed.some((e) => after4.includes(e.text)), "sam's feed leaves out what others said since Episode 4 aired", JSON.stringify(samHub.feed.map((e) => e.text)));
     const samHome = await as.sam.call("GET", "/api/me/home");
@@ -413,16 +425,13 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
     };
 
     // ---- the hub, in each shape ----
-    let going = false;
     for (const shape of ["focus", "grow", "new"]) {
       await hubReady(shape);
-      if (shape === "new") going = (await page.locator("[data-get-going]").count()) === 1;
       await fits(`hub (${shape})`);
       await shoot(`hub-${shape}`);
     }
-    // Get the couch going is real since step 9 (check-new-couches.js covers it).
     // The guide is real since step 11 part 1 (check-new-guide.js), its Also on since part 2 (check-new-listings.js).
-    check((await page.locator("[data-guide]").count()) === 1 && going, "the guide is on the hub, and a new couch gets Get the couch going");
+    check((await page.locator("[data-guide]").count()) === 1, "the guide is on the hub");
     // Sports moved out of Your shows into the scores strip under On TV (docs/PLAN-sports-couch.md A1; check-sports-couch.js covers a
     // couch with teams): this couch follows none, so no strip, no Scoreboard and no sports cards.
     check(
@@ -441,12 +450,12 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
 
     // ---- More on the couch: the rows ----
     const keys = await page.$$eval("[data-more]", (els) => els.map((e) => e.dataset.more));
-    check(PAGES.every((k) => keys.includes(k)), "More on the couch has all four rows (rankings: something scored; trophies: a season ended)", keys.join(","));
+    check(PAGES.every((k) => keys.includes(k)), "More on the couch has all four rows (rankings: something scored; won: a game finished)", keys.join(","));
     check(!keys.includes("verdicts"), "and no Couch verdicts (Rate it is shelved)", keys.join(","));
     const nowHub = await hubOf("alex");
     const said = standing(nowHub.rankings.all, fx.users.alex);
     check((await text('[data-more="rankings"]')).includes(said) && !/this year/i.test(await text('[data-more="rankings"]')), `the rankings row says who joins in most ("${said}"), not "this year"`, await text('[data-more="rankings"]'));
-    check(/riley has won the most, 2 of 3/.test(await text('[data-more="trophies"]')), "the trophy shelf row says who's won the most, and of how many", await text('[data-more="trophies"]'));
+    check(/riley has won the most, 2 of 3/.test(await text('[data-more="won"]')), "Who's won's row says who has won the most, and of how many", await text('[data-more="won"]'));
 
     // ---- each page ----
     const pageOpen = "[role=dialog][aria-hidden=false]";
@@ -455,19 +464,18 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
       await row.scrollIntoViewIfNeeded();
       await row.click();
       await page.waitForURL(new RegExp(`page=${key}`));
-      await page.locator(`[data-couch-page="${key}"]`).waitFor();
+      await page.locator(key === "won" ? '[data-whos-won="all"]' : `[data-couch-page="${key}"]`).waitFor();
       await page.waitForTimeout(700);
-      const body = `[data-couch-page="${key}"]`;
+      const body = key === "won" ? '[data-whos-won="all"]' : `[data-couch-page="${key}"]`;
       if (key === "rankings") {
         const mine = nowHub.rankings.all.find((r) => r.userId === fx.users.alex);
-        const tabs = await page.$$eval(`${body} [data-rank-tab]`, (els) => els.map((e) => `${e.dataset.rankTab}${e.getAttribute("aria-checked") === "true" ? "*" : ""}`));
-        check(tabs.join(",") === "all*,h2h", "Power rankings: joining in (open) and Head to head; no This year", tabs.join(","));
+        check((await page.locator(`${body} [data-rank-tab]`).count()) === 0, "Who joins in: one table; no This year yet, so no choice of one");
         const top = await text(`${body} [data-said]`);
         check(top.startsWith(said), `on top, who joins in most ("${said}")`, top);
         const rows = await page.$$eval(`${body} [data-people-table="points"] [data-person-row]`, (els) => els.map((e) => [e.dataset.personRow, Number(e.dataset.place), e.querySelector("[data-person-n]").textContent.trim(), e.innerText]));
         check(JSON.stringify(rows.map((r) => r.slice(0, 3))) === JSON.stringify(nowHub.rankings.all.map((r) => [r.name, r.place, String(r.total)])), "a row each, with its place and its points, as the hub says", JSON.stringify(rows));
         check(/Won 2 of 3 games/.test(rows.find((r) => r[0] === fixture.username("riley"))?.[3] ?? ""), "and each one's wins under their name: riley's 2 of 3", JSON.stringify(rows.map((r) => r[3])));
-        check(/Most games won\s*\S*riley/i.test(await text(`${body} [data-row="won"]`)), "who's won the most is on the page too, a tap from the shelf");
+        check(/won the most\s*\S*riley, 2 of 3/i.test(await text(`${body} [data-row="won"]`)), "who's won the most is on the page too, a tap from its own", await text(`${body} [data-row="won"]`));
         await page.locator(`${body} [data-person-row="${mine.name}"] button`).first().click();
         const behind = await page.$$eval(`${body} [data-person-behind] [data-points-kind]`, (els) => els.map((e) => Number(e.dataset.points)));
         check(behind.length > 0 && behind.reduce((a, b) => a + b, 0) === mine.total, `what's behind your number opens under it, and adds up to ${mine.total}`, JSON.stringify(behind));
@@ -475,16 +483,7 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
         const tiers = await page.$$eval(`${body} [data-earn]`, (els) => els.map((e) => [e.dataset.earn, e.querySelectorAll("li").length]));
         check(JSON.stringify(tiers) === JSON.stringify([["10", 2], ["5", 4], ["3", 1], ["2", 4], ["1", 3]]), "How you earn them: 10, 5, 3, 2 and 1, fourteen ways", JSON.stringify(tiers));
         check(/A chat message(?: ·|,) up to 10 a day/.test(await text(`${body} [data-how-earn]`)) && /A watch along reaction(?: ·|,) up to 5 an episode/.test(await text(`${body} [data-how-earn]`)), "with the caps on chat and reactions");
-        await page.locator(`${body} [data-rank-tab="h2h"]`).click();
-        check((await page.locator(`${body} [data-people-table="h2h"] [data-person-row]`).count()) === 3 && (await page.locator(`${body} [data-how-earn]`).count()) === 0, "Head to head: a row for each of the other three (the games), no points list");
-        const vs = nowHub.played.filter((g) => g.at[fx.users.alex] && g.at[riley]);
-        const over = vs.filter((g) => g.ended);
-        const score = `${over.filter((g) => g.at[fx.users.alex] < g.at[riley]).length}–${over.filter((g) => g.at[fx.users.alex] > g.at[riley]).length}`;
-        const theirs = page.locator(`${body} [data-person-row="${fixture.username("riley")}"]`);
-        check(over.length > 0 && over.length < vs.length && (await theirs.locator("[data-person-n]").innerText()).trim() === score, `riley's score is finished games alone (${score}), never one still going`, await theirs.innerText());
-        await theirs.locator("button").first().click();
-        check((await page.locator(`${body} [data-person-behind] [data-behind-game]`).count()) === vs.length, `and opened, all ${vs.length} games between them, the ones still going said so`);
-        await page.locator(`${body} [data-rank-tab="all"]`).click();
+        check(new RegExp(`Who’s won the most[\\s\\S]*riley, 2 of 3`).test(await text(`${body} [data-rows="won-door"]`)), "and one row for who's won the most, a page of its own", await text(`${body} [data-rows="won-door"]`));
       } else if (key === "break") {
         check((await page.locator(`${body} [data-playing]`).count()) === 3, "Commercial break: the three games you're playing (not the finished ones)");
         check((await page.locator(`${body} [data-preview]`).count()) === 0 && (await page.locator(`${body} [data-break-week]`).count()) === 1 && (await page.locator(`${body} [data-break-start]`).count()) === 1, "This week only is real (step 12), and Start a game (10 part 2b): nothing on Preview");
@@ -492,7 +491,7 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
         await page.locator(`${body} [data-accolades]`).waitFor({ timeout: 20_000 });
         const accRows = await page.$$eval(`${body} [data-accolade-row]`, (els) => els.map((e) => ({ key: e.dataset.accoladeRow, faces: e.querySelector("[data-faces]")?.dataset.faces ?? null, text: e.textContent })));
         // (And whoever leads something they do here and isn't up there yet: did-….)
-        check(accRows.filter((r) => !r.key.startsWith("did-")).length === nowHub.accolades.length + 1 && accRows[0].key === "wins" && /riley/.test(accRows[0].text), "By the numbers: who's won the most, then the couch's own", JSON.stringify(accRows.map((r) => r.key)));
+        check(accRows.filter((r) => !r.key.startsWith("did-")).length === nowHub.accolades.length && !accRows.some((r) => r.key === "wins"), "By the numbers: the couch's own, and who's won the most isn't one of them (it has its page)", JSON.stringify(accRows.map((r) => r.key)));
         check(
           nowHub.accolades.every((a) => {
             const row = accRows.find((x) => x.key === a.key);
@@ -554,12 +553,11 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
         await page.locator(`${body} [data-po="${hx.seasons.s50}"]`).click();
         await page.locator(`${body} [data-previously="${hx.seasons.s50}"] [data-po-last]`).first().waitFor({ timeout: 20_000 });
         check((await page.locator(`${body} [data-po-ep]`).count()) === 13, "Survivor 50: all thirteen, to the finale");
-      } else if (key === "trophies") {
-        check(/riley has won the most/i.test(await text(`${body} [data-said]`)) && /2 of the 3 games that are over/.test(await text(`${body} [data-said]`)), "Trophy shelf: who's won the most, and of how many", await text(`${body} [data-said]`));
-        const won = await page.$$eval(`${body} [data-people-table="wins"] [data-person-row]`, (els) => els.map((e) => `${e.dataset.personRow} ${e.querySelector("[data-person-n]").textContent.trim()}`));
-        check(won[0] === `${fixture.username("riley")} 2` && won.length === 4, "everybody's wins, a row each", won.join(", "));
-        check((await page.locator(`${body} [data-plaque]`).count()) === 3 && /won again/.test(await text(body)), "then the three finished games, by season, and the one won again");
-        check((await page.locator(`${body} [data-record]`).count()) > 0 && (await page.locator(`${body} [data-record]`).count()) <= t.records.length, "and the couch's records");
+      } else if (key === "won") {
+        check(/riley has won the most/i.test(await text(body)) && /2 of 3 games/.test(await text(body)), "Who's won: who has won the most, and of how many", await text(body));
+        const won = await page.$$eval(`${body} [data-across]`, (els) => els.map((e) => `${e.dataset.across} ${e.querySelector("[data-across-n]").textContent.trim()}`));
+        check(won.length === 4 && won[0] === `${fixture.username("alex")} 1` && won[1] === `${fixture.username("riley")} 2`, "a column each, you first, with how many each has won", won.join(", "));
+        check((await page.locator(`${body} [data-game-row]`).count()) === 3 && (await page.locator(`${body} [data-won]`).count()) >= 3, "and the three finished games, a square on whoever won each");
       }
       await fits(`More › ${key}`);
       await shoot(`more-${key}`, pageOpen);
@@ -568,32 +566,19 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
       check(!page.url().includes("page=") && new URL(page.url()).pathname === "/home", `back closes ${key}`);
     }
 
-    // ---- your page's numbers, and your record behind them (settings/you-record.tsx) ----
+    // ---- your page's numbers, and your record behind them (won/page.tsx) ----
     await page.locator("[data-you-door]").click();
     await page.locator("[data-your-record]").waitFor({ timeout: 30_000 });
     const me = nowHub.rankings.all.find((r) => r.userId === fx.users.alex);
     const strip = (await text("[data-your-record]")).replace(/\s+/g, " ");
     check(new RegExp(`^1 ?Win ?1st ?Best finish ?${me.total} ?Couch points`).test(strip), "your page: 1 win, your best finish, your Couch points", strip);
     await page.locator("[data-your-record]").click();
-    await page.locator('[data-said="record"]').waitFor();
-    check(/^You.ve won 1 of 3/i.test(await text('[data-said="record"]')) && /riley has won the most, 2/.test(await text('[data-said="record"]')), "your record: how many you've won, of how many, and who's won more", await text('[data-said="record"]'));
-    check((await page.locator("[data-record-season]").count()) >= 1, "then every game you've finished, by season");
-    check((await page.locator("[data-record-points]").getAttribute("data-record-points")) === String(me.total), "and where your Couch points came from");
+    await page.locator("[data-yours]").waitFor();
+    check(/^You.ve won 1 of 3/i.test(await text("[data-yours] h2")) && /riley, 2 of 3/.test(await text('[data-row="everybody"]')), "your record: how many you've won, of how many, and everybody's a row away", await text("[data-yours]"));
+    check((await page.locator("[data-came-game]").count()) === 3 && (await page.locator("[data-against]").count()) >= 1, "every game you've finished, and you against each of them");
     await page.waitForTimeout(400);
     await page.screenshot({ path: path.join(out, "profile.png") });
     await page.keyboard.press("Escape");
-    await page.waitForTimeout(500);
-
-    // ---- the grow note's lines open their pages ----
-    await hubReady("grow");
-    check((await page.locator("[data-grow]").count()) === 3, "grows with you: rankings, By the numbers and the trophy shelf are all in, so each is a way in");
-    await page.locator('[data-grow="trophies"]').click();
-    await page.waitForURL(/page=trophies/);
-    // (It slides in: wait for it rather than asking the instant the address changes.)
-    const opened = await page.locator('[data-couch-page="trophies"]').waitFor({ state: "visible", timeout: 5000 }).then(() => true, (e) => e.message.split("\n")[0]);
-    check(opened === true, "and opens its page", opened);
-    if (opened !== true) await page.screenshot({ path: path.join(out, "grow-trophies-failed.png") });
-    await page.goBack();
     await page.waitForTimeout(500);
 
     // ---- a week behind: results lead ----
@@ -621,13 +606,15 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
     check(vts.length === 0, "Up next: the Tune in bumper plays into the show, no view transition under it", JSON.stringify(vts));
 
     // ---- two newcomers level on Couch points share a place; last year's activity brings This year back ----
+    // (What this phone was told a moment ago isn't asked for again for a minute: from here each load starts with nothing kept.)
+    await page.addInitScript(() => localStorage.removeItem("gys.kept-reads"));
     const openPage = async (key) => {
       await hubReady();
       const row = page.locator(`[data-more="${key}"] button`);
       await row.scrollIntoViewIfNeeded();
       await row.click();
       await page.waitForURL(new RegExp(`page=${key}`));
-      await page.locator(`[data-couch-page="${key}"]`).waitFor();
+      await page.locator(key === "won" ? '[data-whos-won="all"]' : `[data-couch-page="${key}"]`).waitFor();
       await page.waitForTimeout(700);
     };
     const newcomers = { kat: crypto.randomUUID(), lee: crypto.randomUUID(), mo: crypto.randomUUID(), nia: crypto.randomUUID() };
@@ -648,8 +635,8 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
 
       // A couch of eight: kat and lee level on the month's messages are a pair worth naming (two of eight, on more than one).
       for (const who of ["kat", "lee"])
-        await pool.query("INSERT INTO chat_messages (league_id, user_id, author_name, type, text) SELECT $1, $2, $3, 'message', 'zt-pair ' || i FROM generate_series(1, 9) i", [
-          fx.leagues.outlast, newcomers[who], `zt_nd_${who}`,
+        await pool.query("INSERT INTO chat_messages (league_id, season_id, episode, user_id, author_name, type, text) SELECT $1, $4, 1, $2, $3, 'message', 'zt-pair ' || i FROM generate_series(1, 9) i", [
+          fx.leagues.outlast, newcomers[who], `zt_nd_${who}`, sid,
         ]);
       const pairHub = await hubOf("alex");
       const says = pairHub.accolades.find((a) => a.key === "chat");
@@ -657,7 +644,7 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
       await openPage("numbers");
       await page.locator('[data-couch-page="numbers"] [data-accolades]').waitFor({ timeout: 20_000 });
       const pairRow = page.locator('[data-couch-page="numbers"] [data-accolade-row="chat"]');
-      check((await pairRow.locator('[data-faces="2"]').count()) === 1 && /zt_nd_kat and zt_nd_lee/.test(await pairRow.textContent()) && /Messages this month/.test(await pairRow.textContent()) && /9$/.test((await pairRow.textContent()).trim()), "and its row shows both faces in one square", await pairRow.textContent());
+      check((await pairRow.locator('[data-faces="2"]').count()) === 1 && /zt_nd_kat and zt_nd_lee/.test(await pairRow.textContent()) && /Says the most, this month$/.test((await pairRow.textContent()).trim()), "and its row shows both faces in one square, with no number (a number that grew would say more has come)", await pairRow.textContent());
       await pairRow.scrollIntoViewIfNeeded();
       await page.waitForTimeout(400);
       await page.screenshot({ path: path.join(out, "numbers-pair.png") });
@@ -667,7 +654,7 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
         const withYear = await hubOf("alex");
         await openPage("rankings");
         const tabs = await page.$$eval('[data-couch-page="rankings"] [data-rank-tab]', (els) => els.map((e) => `${e.dataset.rankTab}${e.getAttribute("aria-checked") === "true" ? "*" : ""}`));
-        check(tabs.join(",") === "year*,all,h2h" && /Points this year/.test(await text('[data-couch-page="rankings"] [data-people-table="points"]')), "with last year's activity: This year is back and opens first", tabs.join(","));
+        check(tabs.join(",") === "year*,all" && /Points this year/.test(await text('[data-couch-page="rankings"] [data-people-table="points"]')), "with last year's activity: This year is back and opens first", tabs.join(","));
         await shoot("rankings-this-year", pageOpen);
         await page.goBack();
         await page.waitForTimeout(600);
