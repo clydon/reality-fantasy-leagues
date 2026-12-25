@@ -15,6 +15,8 @@ import type { Facts } from "../facts";
 import { Bar, ordinal, Sheet } from "../parts";
 import { Pet } from "../pet";
 import { LEAGUE } from "../sports";
+import { ChartButton, LastFive, nth } from "./numbers-parts";
+import type { Numbers } from "./numbers";
 import { numbersOf, WHAT, type Came, type Man } from "./along";
 
 const lastOf = (name: string) => surname(name.replace(/\s+(jr\.?|sr\.?|ii|iii|iv|v)$/i, ""));
@@ -84,6 +86,9 @@ export interface Playable {
   picks: Picks | undefined;
   me: string | null;
   onPick: (g: Along, x: string[]) => void;
+  /** What there's to know of each, for whoever wants it: whether it's up is theirs, and lasts the night. */
+  numbers?: Numbers | null;
+  chart?: { on: boolean; set: (on: boolean) => void };
 }
 /** One tile: its picture, its name, and how many are in. */
 function Tile({ g, p, onOpen, wide = false }: { g: Along; p: Playable; onOpen: () => void; wide?: boolean }) {
@@ -165,7 +170,7 @@ function AlongSheet({ g, p, onClose }: { g: Along | null; p: Playable; onClose: 
   return g === "few" || g === "td" ? <Three key={key} g={g} p={p} onClose={onClose} /> : g === "winner" ? <Winner p={p} onClose={onClose} /> : g === "three" ? <ThreePicks key={key} p={p} onClose={onClose} /> : <Squares p={p} onClose={onClose} />;
 }
 /** One person you can pick, under their face: who they are, where they play, and what they make. */
-function ManCard({ m, side, on, n, onTap }: { m: Man; side: Side; on: boolean; n: ReactNode; onTap: () => void }) {
+function ManCard({ m, side, on, n, more, onTap }: { /** His last five, and how hard tonight's other side is on whoever plays there. */ more?: { five: [number, string][]; vs: number | null }; m: Man; side: Side; on: boolean; n: ReactNode; onTap: () => void }) {
   return (
     <button type="button" data-man={m.name} aria-pressed={on} onClick={onTap} className={`nd-press relative overflow-hidden rounded-[4px] text-left focus-visible:outline-2 focus-visible:outline-foreground ${on ? "chosen" : "bg-background"}`}>
       <Head id={m.id} name={m.name} side={side} className="h-[88px] w-full" />
@@ -180,6 +185,19 @@ function ManCard({ m, side, on, n, onTap }: { m: Man; side: Side; on: boolean; n
           {m.pos}
           <b className="type-num text-num-row ml-auto text-foreground">{n}</b>
         </span>
+        {more && (
+          <>
+            <span className="mt-1.5 block">
+              <LastFive five={more.five} />
+            </span>
+            {more.vs != null && (
+              <span className="mt-1.5 flex items-baseline justify-between text-detail font-semibold text-muted-foreground">
+                vs {m.pos}
+                <b className="text-foreground">{nth(more.vs)}</b>
+              </span>
+            )}
+          </>
+        )}
       </span>
     </button>
   );
@@ -192,6 +210,12 @@ const Leave = ({ onClick }: { onClick: () => void }) => (
 function Three({ g, p, onClose }: { g: "few" | "td"; p: Playable; onClose: () => void }) {
   const mine = p.picks?.mine?.[g];
   const [on, setOn] = useState<string[]>(mine ?? []);
+  const chart = g === "few" && !!p.numbers && !!p.chart;
+  const more = (m: Man) => {
+    const x = p.numbers?.men[m.id];
+    const other = p.facts!.sides[1 - m.side];
+    return chart && p.chart!.on && x ? { five: x.five, vs: p.numbers!.teams[other.id]?.vs[m.pos] ?? null } : undefined;
+  };
   const men = g === "td" ? [...p.men].sort((a, b) => b.tds - a.tds || (b.avg ?? 0) - (a.avg ?? 0)) : p.men;
   return (
     <Sheet
@@ -199,12 +223,13 @@ function Three({ g, p, onClose }: { g: "few" | "td"; p: Playable; onClose: () =>
       onClose={onClose}
       title={WHAT[g].name}
       line={WHAT[g].how}
+      aside={chart && <ChartButton dark on={p.chart!.on} onClick={() => p.chart!.set(!p.chart!.on)} />}
       foot={<Bar data="along-in" title={mine ? "Change it" : "I’m in"} line={on.length < 3 ? `${3 - on.length} more to pick` : others(p, g)} disabled={on.length < 3 || on.join() === mine?.join()} onClick={() => (p.onPick(g, on), onClose())} />}
     >
-      <p className="mb-2 text-right text-detail font-semibold text-muted-foreground">{g === "few" ? "Points a game" : "Touchdowns this season"}</p>
+      <p className="mb-2 text-right text-detail font-semibold text-muted-foreground">{chart && p.chart!.on ? "Points a game, the last five, and how hard the other side is: 1st is hardest" : g === "few" ? "Points a game" : "Touchdowns this season"}</p>
       <div data-men={men.length} className="grid grid-cols-3 gap-1.5">
         {men.map((m) => (
-          <ManCard key={m.id} m={m} side={p.facts!.sides[m.side]} on={on.includes(m.id)} n={g === "few" ? (m.avg?.toFixed(1) ?? "") : m.tds} onTap={() => setOn(on.includes(m.id) ? on.filter((x) => x !== m.id) : on.length < 3 ? [...on, m.id] : [...on.slice(1), m.id])} />
+          <ManCard key={m.id} m={m} side={p.facts!.sides[m.side]} on={on.includes(m.id)} more={more(m)} n={g === "few" ? (m.avg?.toFixed(1) ?? "") : m.tds} onTap={() => setOn(on.includes(m.id) ? on.filter((x) => x !== m.id) : on.length < 3 ? [...on, m.id] : [...on.slice(1), m.id])} />
         ))}
       </div>
       {mine && <Leave onClick={() => (p.onPick(g, []), onClose())} />}

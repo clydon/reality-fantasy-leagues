@@ -26,6 +26,7 @@ const AVERAGES_MS = 6_000;
 /** The curtain parts on the game this long after it starts. */
 const PART_MS = 700;
 
+export type BoxTeam = { team?: { id?: string | number }; statistics?: { name?: string; displayValue?: string }[] };
 export interface InRoom {
   link: RoomLink;
   game: Together | null;
@@ -38,6 +39,8 @@ export interface InRoom {
   /** What ESPN says of tonight's game, once it's been asked: when it starts and who's in it; and whether it's begun. */
   facts: Facts | null;
   begun: boolean;
+  /** ESPN's own count of each side's game as of its newest answer: exact, and not for a phone whose television's behind. */
+  box: () => BoxTeam[] | null;
   /** This season's numbers for tonight's players, for the lobby's trivia; null till ESPN's said. */
   pool: Pool | null;
   /** Who there is to pick tonight, off the same pages; none till they're here. */
@@ -63,6 +66,8 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
   const [away, setAway] = useState(false);
   const [pool, setPool] = useState<Pool | null>(null);
   const [facts, setFacts] = useState<Facts | null>(null);
+  const boxed = useRef<BoxTeam[] | null>(null);
+  const box = useCallback(() => boxed.current, []);
   const [pages, setPages] = useState<Parameters<typeof menOf>[0]>([]);
   /** Its plays have begun, by this phone's own look at them. */
   const [begun, setBegun] = useState(false);
@@ -177,6 +182,7 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
         fetch: liveFetch(event, (s) => {
           if (sides.length !== 2) sides = sidesOf(s);
           year ??= seasonOf(s);
+          boxed.current = (s.boxscore as { teams?: BoxTeam[] } | undefined)?.teams ?? null;
         }),
         onChange: (x) => {
           if (!live) return;
@@ -263,5 +269,5 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
   const rename = useCallback((m: Me) => link.rename(joiningOf(m, readRoom(code).key)), [link, code]);
   const hurt = facts?.injuries;
   const men = useMemo(() => menOf(pages, new Set((hurt ?? []).filter((x) => /^(out|injured reserve|ir|doubtful|suspended|pup)/i.test(x.status)).map((x) => x.id))), [pages, hurt]);
-  return { link, game, now, trouble, ready, away, facts, begun, pool, men, start, rename };
+  return { link, game, now, trouble, ready, away, facts, begun, box, pool, men, start, rename };
 }

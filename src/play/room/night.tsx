@@ -101,7 +101,9 @@ const FromReddit = ({ x, g }: { x: Reddit; g: Together }) => (
 );
 
 /** A score, or a turnover: the few plays that get a caption of their own. */
-function Moment({ r, g, cheers }: { r: LogPlay; g: Together; cheers: Cheered | undefined }) {
+/** Whoever a play's about: the one who did it with the ball. */
+const manOf = (r: LogPlay): string | null => ((d) => Object.keys(d).find((id) => /^\d+$/.test(id) && ["RATT", "REC", "PATT", "KR", "PR", "DINT", "FGA"].some((k) => d[id]?.[k])) ?? null)(((d) => Object.fromEntries(Object.entries(d).sort((a, b) => Number(!!b[1].REC || !!b[1].RATT) - Number(!!a[1].REC || !!a[1].RATT))))(r.play.deltas ?? {}));
+function Moment({ r, g, cheers, onMan }: { onMan?: (id: string) => void; r: LogPlay; g: Together; cheers: Cheered | undefined }) {
   const [a, h] = g.facts.sides;
   const lost = turned(r);
   const by = [a, h].find((s) => s.id === (r.scored ?? r.play.team));
@@ -109,11 +111,12 @@ function Moment({ r, g, cheers }: { r: LogPlay; g: Together; cheers: Cheered | u
   const to = by === a ? h : a;
   const mark = lost && lost !== "Missed" ? to : by;
   return (
-    <li data-play-line={r.play.id} data-scored={r.scored ? "" : undefined} data-turned={lost ?? undefined} className="gl-in flex flex-none items-center gap-2.5 rounded-[3px] bg-plate px-3 py-2.5 text-plate-foreground">
+    <li data-play-line={r.play.id} data-scored={r.scored ? "" : undefined} data-turned={lost ?? undefined} className="gl-in relative flex flex-none items-center gap-2.5 rounded-[3px] bg-plate px-3 py-2.5 text-plate-foreground">
       <TeamMark abbr={mark.abbr} color={mark.color} size="sm" />
       <span className="min-w-0 flex-1">
         <b className="type-caption gl-20 block leading-none">{lost === "Missed" ? `${by.short} miss the kick` : lost ? `${lost}, ${to.short} ball` : `${r.td ? "Touchdown" : r.type}, ${by.short}`}</b>
         <span className="mt-1 block truncate text-body-small text-plate-muted">{plainly(r.who)}</span>
+        {onMan && manOf(r) && <button type="button" data-man-of={manOf(r)!} aria-label={`${plainly(r.who)}. His numbers`} onClick={() => onMan(manOf(r)!)} className="absolute inset-0 rounded-[3px] focus-visible:outline-2 focus-visible:outline-foreground" />}
         {!!cheers?.length && (
           <span className="mt-1.5 flex">
             <Cheers xs={cheers} me={g.link.s.me} />
@@ -134,16 +137,17 @@ function Moment({ r, g, cheers }: { r: LogPlay; g: Together; cheers: Cheered | u
   );
 }
 /** One play, quietly: the field over it has just shown it. */
-function PlayLine({ r, g, cheers }: { r: LogPlay; g: Together; cheers: Cheered | undefined }) {
+function PlayLine({ r, g, cheers, onMan }: { onMan?: (id: string) => void; r: LogPlay; g: Together; cheers: Cheered | undefined }) {
   const side = g.facts.sides.find((s) => s.id === r.play.team);
   return (
-    <li data-play-line={r.play.id} className="flex flex-none items-baseline gap-2 text-body-small text-muted-foreground">
+    <li data-play-line={r.play.id} className="relative flex flex-none items-baseline gap-2 text-body-small text-muted-foreground">
       <span className={`type-num min-w-[34px] flex-none text-right text-num-row ${(r.yards ?? 0) > 0 ? "text-good" : (r.yards ?? 0) < 0 ? "text-live" : ""}`}>{r.icon || r.yards == null ? "" : signed(r.yards)}</span>
       {side && <span className="min-w-8 flex-none font-bold">{side.abbr}</span>}
       <span className="line-clamp-2 min-w-0 leading-snug">
         {r.note === "incomplete" ? "No catch" : r.type}
         {r.who ? `, ${plainly(r.who)}` : ""}
       </span>
+      {onMan && manOf(r) && <button type="button" data-man-of={manOf(r)!} aria-label={`${plainly(r.who)}. His numbers`} onClick={() => onMan(manOf(r)!)} className="absolute -inset-y-1 inset-x-0 focus-visible:outline-2 focus-visible:outline-foreground" />}
       {!!cheers?.length && (
         <span className="ml-auto self-center text-foreground">
           <Cheers xs={cheers} me={g.link.s.me} />
@@ -246,7 +250,7 @@ function folded(items: Item[], cheered: ReadonlySet<string>, abbrOf: (unit: stri
   }
   return out;
 }
-export function Column({ g, now, names, lines, unsaid, crowned, hidden, reddit = false, onOne }: { /** With what Reddit made of the plays. */ reddit?: boolean; /** Whose words you've hidden. */ hidden?: ReadonlySet<string>; /** Who won half-time's trivia, once it's been. */ crowned: CrownLine | null; /** Typed with no signal: yours, waiting. */ unsaid: string[]; g: Together; now: number; names: ReadonlyMap<string, Who>; lines: Line[]; onOne: (id: string, line: number) => void }) {
+export function Column({ g, now, names, lines, unsaid, crowned, hidden, reddit = false, onMan, onOne }: { /** Somebody in a play, tapped. */ onMan?: (id: string) => void; /** With what Reddit made of the plays. */ reddit?: boolean; /** Whose words you've hidden. */ hidden?: ReadonlySet<string>; /** Who won half-time's trivia, once it's been. */ crowned: CrownLine | null; /** Typed with no signal: yours, waiting. */ unsaid: string[]; g: Together; now: number; names: ReadonlyMap<string, Who>; lines: Line[]; onOne: (id: string, line: number) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const stuck = useRef(true);
   /** When a hand was last on it: only that takes it off what's newest. A question coming up over it moves it too. */
@@ -347,13 +351,13 @@ export function Column({ g, now, names, lines, unsaid, crowned, hidden, reddit =
             if (x.k === "play" && reddit && g.link.s.reddit?.[x.r.play.id])
               return (
                 <Fragment key={x.key}>
-                  {quiet(x.r) ? <PlayLine r={x.r} g={g} cheers={cheersOf(x.r.play.id)} /> : <Moment r={x.r} g={g} cheers={cheersOf(x.r.play.id)} />}
+                  {quiet(x.r) ? <PlayLine r={x.r} g={g} cheers={cheersOf(x.r.play.id)} onMan={onMan} /> : <Moment r={x.r} g={g} cheers={cheersOf(x.r.play.id)} onMan={onMan} />}
                   {g.link.s.reddit[x.r.play.id].filter((c) => g.shown(c.at, now)).map((c) => (
                     <FromReddit key={c.sub} x={c} g={g} />
                   ))}
                 </Fragment>
               );
-            if (x.k === "play") return quiet(x.r) ? <PlayLine key={x.key} r={x.r} g={g} cheers={cheersOf(x.r.play.id)} /> : <Moment key={x.key} r={x.r} g={g} cheers={cheersOf(x.r.play.id)} />;
+            if (x.k === "play") return quiet(x.r) ? <PlayLine key={x.key} r={x.r} g={g} cheers={cheersOf(x.r.play.id)} onMan={onMan} /> : <Moment key={x.key} r={x.r} g={g} cheers={cheersOf(x.r.play.id)} onMan={onMan} />;
             if (x.k === "drive") return <Drive key={x.key} f={x.f} onOpen={() => setOpen((s) => new Set([...s, x.key]))} />;
             if (x.k === "part")
               return (

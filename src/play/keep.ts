@@ -33,6 +33,10 @@ function write(key: string, v: unknown) {
 export const readReddit = () => read<boolean>("reddit") !== false;
 export const writeReddit = (on: boolean) => write("reddit", on);
 
+/** Whether you've asked for the numbers (room/numbers-parts.tsx): once tapped they're there for the night. */
+export const readChart = (now: number) => now - (read<number>("chart") ?? 0) < 12 * 3_600_000;
+export const writeChart = (on: boolean, now: number) => write("chart", on ? now : 0);
+
 export const readMe = () => read<Me>("me");
 export const writeMe = (me: Me) => write("me", me);
 

@@ -3,9 +3,9 @@
 // each team's drives go and how often it stops one, and how hard each is to score on from each position. By the app's own scoring and its own reading of
 // ESPN's plays; a number there aren't enough games for isn't there.
 //
-//   node scripts/play/numbers.js [--days=8] [--out=.play/n] [--kept=~/.gys/nfl-finals] [--season=2026] [--event=<one>]
+//   node scripts/play/numbers.js [--days=8] [--out=.play/_] [--kept=~/.gys/nfl-finals] [--season=2026] [--event=<one, over or not>]
 //
-// Writes <out>/<event>.json for each game in the next --days. Reads ESPN: each final once (kept, a few KB each, in --kept), so the first run is some 260
+// Writes <out>/n-<event>.js (a script, beside the page's own: it may ask our site for nothing else) for each game in the next --days. Reads ESPN: each final once (kept, a few KB each, in --kept), so the first run is some 260
 // pages and a week's after that 16.
 const fs = require("fs");
 const os = require("os");
@@ -15,11 +15,14 @@ const jiti = require("jiti")(__filename, { alias: { "@": path.join(ROOT, "src") 
 const arg = (k, d) => (process.argv.slice(2).find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
 const { football } = jiti("../../src/play/sports.ts");
 const { fantasyOf } = jiti("../../src/play/room/along.ts");
+const { linesOf } = jiti("../../src/play/espn.ts");
+/** What a question asks a player's number of (src/play/room/numbers.ts `behindOf`). */
+const EACH = ["PYDS", "RYDS", "RECYDS", "REC", "CMP", "RATT"];
 const SITE = "https://site.api.espn.com/apis/site/v2/sports/football/nfl";
 const now = Date.now();
 const SEASON = Number(arg("season", String(new Date(now).getUTCFullYear() - (new Date(now).getUTCMonth() < 7 ? 1 : 0))));
-const KEPT = path.join(arg("kept", path.join(os.homedir(), ".gys", "nfl-finals")), String(SEASON));
-const OUT = path.resolve(arg("out", path.join(ROOT, ".play", "n")));
+const KEPT = path.join(arg("kept", path.join(os.homedir(), ".gys", "nfl-finals")), `${SEASON}-2`);
+const OUT = path.resolve(arg("out", path.join(ROOT, ".play", "_")));
 const POS = { QB: "QB", RB: "RB", FB: "RB", HB: "RB", WR: "WR", TE: "TE" };
 /** A split of fewer than this many games isn't one. */
 const FEW = 2;
@@ -40,17 +43,17 @@ function read(s) {
   const plays = football.timeline(s).filter((p) => !p.final);
   const people = football.readBox(s).people;
   const of = (ps) => fantasyOf({ plays: ps });
+  const lines = linesOf({ plays });
   const [all, first] = [of(plays), of(plays.filter((p) => p.period <= 2))];
   const drives = (s.drives?.previous ?? []).filter((d) => d.team?.id && !/end of (half|game)|kneel/i.test(d.displayResult ?? d.result ?? ""));
   return {
     at: Date.parse(c.date),
-    indoor: s.gameInfo?.venue?.indoor === true,
     teams: c.competitors.map((t) => {
       const box = Object.fromEntries((s.boxscore?.teams?.find((x) => String(x.team.id) === String(t.team.id))?.statistics ?? []).map((x) => [x.name, x.displayValue]));
       const mine = drives.filter((d) => String(d.team.id) === String(t.team.id));
-      return { id: String(t.team.id), abbr: t.team.abbreviation, home: t.homeAway === "home", drives: mine.length, scored: mine.filter((d) => d.isScore).length, yards: Number(box.totalYards) || 0, downs: Number(box.firstDowns) || 0, third: pair(box.thirdDownEff), red: pair(box.redZoneAttempts), lost: Number(box.turnovers) || 0, had: secs(box.possessionTime) };
+      return { id: String(t.team.id), abbr: t.team.abbreviation, home: t.homeAway === "home", pts: Number(t.score) || 0, drives: mine.length, scored: mine.filter((d) => d.isScore).length, yards: Number(box.totalYards) || 0, downs: Number(box.firstDowns) || 0, third: pair(box.thirdDownEff), red: pair(box.redZoneAttempts), lost: Number(box.turnovers) || 0, had: secs(box.possessionTime) };
     }),
-    men: Object.fromEntries(Object.entries(all).flatMap(([id, n]) => ((p) => (p ? [[id, { t: String(p.team), n, h: first[id] ?? 0 }]] : []))(people[id]))),
+    men: Object.fromEntries(Object.entries(all).flatMap(([id, n]) => ((p) => (p ? [[id, { t: String(p.team), n, h: first[id] ?? 0, e: EACH.map((k) => lines[id]?.[k] ?? 0) }]] : []))(people[id]))),
   };
 }
 const round = (n) => Math.round(n * 10) / 10;
@@ -65,7 +68,7 @@ const rate = (gs, a, b) => ((n, of) => (of ? Math.round((n / of) * 100) : null))
   for (const [type, weeks] of [[2, 18], [3, 5]])
     for (let w = 1; w <= weeks; w++) {
       const b = await ask(`${SITE}/scoreboard?dates=${SEASON}&seasontype=${type}&week=${w}`);
-      for (const e of b.events ?? []) events.set(e.id, { at: Date.parse(e.date), over: e.status?.type?.completed === true, live: e.status?.type?.state, teams: e.competitions[0].competitors.map((t) => String(t.team.id)) });
+      for (const e of b.events ?? []) events.set(e.id, { at: Date.parse(e.date), over: e.status?.type?.completed === true, live: e.status?.type?.state, indoor: e.competitions[0].venue?.indoor === true, teams: e.competitions[0].competitors.map((t) => String(t.team.id)) });
       if ((b.events ?? []).length && (b.events ?? []).every((e) => Date.parse(e.date) > now + 9 * 86_400_000)) break;
     }
   const finals = [];
@@ -77,7 +80,8 @@ const rate = (gs, a, b) => ((n, of) => (of ? Math.round((n / of) * 100) : null))
       if (!got.teams.every((t) => t.drives)) continue;
       fs.writeFileSync(f, JSON.stringify(got));
     }
-    finals.push(JSON.parse(fs.readFileSync(f, "utf8")));
+    // (A game's own page doesn't say it was under a roof; the week's does.)
+    finals.push({ ...JSON.parse(fs.readFileSync(f, "utf8")), indoor: e.indoor });
   }
   finals.sort((a, b) => a.at - b.at);
   // Where each of them plays, from the teams' own pages: a final doesn't say. Somebody no team has now isn't in any of tonight's games, and counts
@@ -92,15 +96,18 @@ const rate = (gs, a, b) => ((n, of) => (of ? Math.round((n / of) * 100) : null))
     for (const g of finals) for (const t of g.teams) (by.get(t.id) ?? by.set(t.id, []).get(t.id)).push(Object.values(g.men).filter((m) => m.pos === at && m.t !== t.id).reduce((n, m) => n + m.n, 0));
     [...by].map(([id, xs]) => [id, xs.reduce((a, x) => a + x, 0) / xs.length]).sort((a, b) => a[1] - b[1]).forEach(([id], i) => ((ranks[id] ??= {})[at] = i + 1));
   }
+  // One that's over, by its number, is as it would have been before it: to look at (check-lobbies.js).
+  const at = events.get(arg("event", ""));
+  if (at) finals.splice(0, finals.length, ...finals.filter((g) => g.at < at.at));
   let made = 0;
   for (const [id, e] of events) {
-    if (e.over || (arg("event", "") ? id !== arg("event") : !(e.at > now - 6 * 3_600_000 && e.at < now + Number(arg("days", "8")) * 86_400_000)) || e.teams.some((t) => !ranks[t])) continue;
+    if ((e.over && !arg("event", "")) || (arg("event", "") ? id !== arg("event") : !(e.at > now - 6 * 3_600_000 && e.at < now + Number(arg("days", "8")) * 86_400_000)) || e.teams.some((t) => !ranks[t])) continue;
     const teams = Object.fromEntries(
       e.teams.map((t) => {
         const gs = finals.flatMap((g) => ((us) => (us ? [{ ...us, them: g.teams.find((x) => x !== us) }] : []))(g.teams.find((x) => x.id === t)));
         const five = gs.slice(-5);
         const a = (k) => mean(gs.map((g) => g[k]).filter((x) => x != null));
-        return [t, { games: gs.length, score: [rate(gs, (g) => g.scored, (g) => g.drives), rate(five, (g) => g.scored, (g) => g.drives)], stop: [rate(gs, (g) => g.them.drives - g.them.scored, (g) => g.them.drives), rate(five, (g) => g.them.drives - g.them.scored, (g) => g.them.drives)], vs: ranks[t], season: { yards: a("yards"), downs: a("downs"), third: rate(gs.filter((g) => g.third), (g) => g.third[0], (g) => g.third[1]), red: rate(gs.filter((g) => g.red), (g) => g.red[0], (g) => g.red[1]), lost: a("lost"), had: ((n) => n && Math.round(n))(a("had")) } }];
+        return [t, { games: gs.length, score: [rate(gs, (g) => g.scored, (g) => g.drives), rate(five, (g) => g.scored, (g) => g.drives)], stop: [rate(gs, (g) => g.them.drives - g.them.scored, (g) => g.them.drives), rate(five, (g) => g.them.drives - g.them.scored, (g) => g.them.drives)], pts: [mean(gs.map((g) => g.pts)), mean(five.map((g) => g.pts))], vs: ranks[t], season: { yards: a("yards"), downs: a("downs"), third: rate(gs.filter((g) => g.third), (g) => g.third[0], (g) => g.third[1]), red: rate(gs.filter((g) => g.red), (g) => g.red[0], (g) => g.red[1]), lost: a("lost"), had: ((n) => n && Math.round(n))(a("had")) } }];
       })
     );
     const men = {};
@@ -110,12 +117,12 @@ const rate = (gs, a, b) => ((n, of) => (of ? Math.round((n / of) * 100) : null))
       const gs = finals.flatMap((g) => ((m) => (m ? [{ ...m, home: g.teams.find((x) => x.id === m.t)?.home, indoor: g.indoor, opp: g.teams.find((x) => x.id !== m.t) }] : []))(g.men[who]));
       const other = e.teams.find((x) => x !== t);
       const on = (f) => mean(gs.filter(f).map((g) => g.n));
-      men[who] = { t, pos: gs.at(-1).pos, games: gs.length, avg: mean(gs.map((g) => g.n)), five: gs.slice(-5).map((g) => [g.n, g.opp.abbr]), home: on((g) => g.home), away: on((g) => !g.home), in: on((g) => g.indoor), vs: ((x) => (x.length ? round(x.reduce((n, g) => n + g.n, 0) / x.length) : null))(gs.filter((g) => g.opp.id === other)), first: mean(gs.map((g) => g.h)), second: mean(gs.map((g) => g.n - g.h)) };
+      men[who] = { t, pos: gs.at(-1).pos, games: gs.length, avg: mean(gs.map((g) => g.n)), five: gs.slice(-5).map((g) => [g.n, g.opp.abbr]), each: Object.fromEntries(EACH.flatMap((k, i) => ((s, l) => (s != null && s >= 1 ? [[k, [s, l]]] : []))(mean(gs.map((g) => g.e[i])), mean(gs.slice(-5).map((g) => g.e[i]))))), home: on((g) => g.home), away: on((g) => !g.home), in: on((g) => g.indoor), vs: ((x) => (x.length ? round(x.reduce((n, g) => n + g.n, 0) / x.length) : null))(gs.filter((g) => g.opp.id === other)), first: mean(gs.map((g) => g.h)), second: mean(gs.map((g) => g.n - g.h)) };
     }
-    fs.writeFileSync(path.join(OUT, `${id}.json`), JSON.stringify({ v: 1, made: new Date(now).toISOString(), through: finals.at(-1).at, event: id, teams, men }));
+    fs.writeFileSync(path.join(OUT, `n-${id}.js`), `export default ${JSON.stringify({ v: 2, made: new Date(now).toISOString(), through: finals.at(-1).at, event: id, teams, men })};\n`);
     made++;
   }
-  console.log(`${finals.length} finals read; ${made} games' numbers in ${OUT}, ${made ? Math.round(fs.readdirSync(OUT).reduce((n, f) => n + fs.statSync(path.join(OUT, f)).size, 0) / made / 1024) : 0} KB each`);
+  console.log(`${finals.length} finals read; ${made} games' numbers in ${OUT}, ${made ? Math.round(fs.readdirSync(OUT).filter((f) => f.startsWith("n-")).reduce((n, f) => n + fs.statSync(path.join(OUT, f)).size, 0) / made / 1024) : 0} KB each`);
 })().catch((e) => {
   console.error(e);
   process.exit(1);

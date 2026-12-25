@@ -7,18 +7,21 @@
 //   off      with the switch off the door's as it is without, to the letter
 //   door     every game on tonight, the nearest large, who's in it, and no score; the letters still first and still work
 //   alone    the first in: four bots, trivia, and the second takes a bot's place; close it and open it, the same seat
+//   along    the five to play along with: each opened, picked, seen in the row; nobody else's till it begins
 //   crowd    sixty-four of them before it starts, on a phone of each size
 //   live     it starts by itself on two phones, the same question on both, a pretend stranger's made-up one on neither
 //   seats    eight from one Wi-Fi, the day's share gone, a lobby that's over: what each says, and what there is to do
+//   numbers  the chart on a question and in Pick a few, a player, the score, your night; and what was picked, how it's going
 // Trivia's numbers and the players' pictures are ESPN's own, today's. Reads and writes nothing of the app's.
 const fs = require("fs");
 const path = require("path");
+const { execFileSync } = require("child_process");
 const { stage, phone, liveGame, tap, there, text, wait } = require("./check-rooms-page");
 const { Phone } = require("./room-stage");
 
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
-const PARTS = (args.find((a) => !a.startsWith("--")) ?? "off,door,alone,crowd,live,seats").split(",");
+const PARTS = (args.find((a) => !a.startsWith("--")) ?? "off,door,alone,along,crowd,live,numbers,seats").split(",");
 const SHOTS = arg("shots", null) && path.resolve(arg("shots"));
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 const [W, H] = arg("size", "412x760").split("x").map(Number);
@@ -206,6 +209,68 @@ RUN.live = async (T) => {
   ok(rows === 5, "five at the table: two of them, somebody new, and the bots that are left", String(rows));
   await a.p.keyboard.press("Escape");
 };
+const sheetShot = async (s, sel, name) => (await there(s.p, sel), await looked(s, name), await shot(s, name));
+RUN.along = async (T) => {
+  const t = tonight(-14);
+  const s = await page(T, t);
+  await s.p.waitForSelector(`[data-lobby="${t.event}"]`);
+  await tap(s.p, `[data-lobby="${t.event}"]`);
+  const mo = await guest(T, 1).lobby(t.game);
+  ok(await there(s.p, '[data-along="5"]', 20_000), "five things to play along with", await s.p.locator("[data-along]").getAttribute("data-along").catch(() => "none"));
+  await tap(s.p, '[data-play-along="few"]');
+  await there(s.p, "[data-men]");
+  for (const i of [0, 2, 5]) await tap(s.p, "[data-man]", i);
+  await sheetShot(s, "[data-men]", "along-few");
+  await tap(s.p, '[data-bar="along-in"]');
+  ok(await there(s.p, '[data-play-along="few"][data-in]'), "in on Pick a few");
+  ok(await mo.until((x) => x.picks?.in.few === 1), "which the rest know the number of");
+  ok(!mo.got.some((x) => /"few":\["/.test(x)), "and not who");
+  await tap(s.p, '[data-play-along="winner"]');
+  await sheetShot(s, "[data-side]", "along-winner");
+  await tap(s.p, "[data-side]", 1);
+  ok(await there(s.p, '[data-play-along="winner"][data-in]'), "Who wins is one tap");
+  await wait(700);
+  await tap(s.p, '[data-play-along="three"]');
+  await there(s.p, "[data-total]");
+  await tap(s.p, "[data-side]", 0);
+  await tap(s.p, "[data-man]", 1);
+  await tap(s.p, "[data-total]", 1);
+  await sheetShot(s, "[data-total]", "along-three");
+  await tap(s.p, '[data-bar="along-in"]');
+  mo.send({ k: "pick", g: "squares", x: ["44"] });
+  await mo.until((x) => x.picks?.squares?.[44]);
+  await tap(s.p, '[data-play-along="squares"]');
+  await tap(s.p, '[data-square="37"]');
+  ok(await mo.until((x) => x.picks?.squares?.[37]), "a square's yours");
+  await sheetShot(s, "[data-squares]", "along-squares");
+  await s.p.keyboard.press("Escape");
+  await wait(300);
+  ok((await s.p.locator("[data-play-along][data-in]").count()) === 4, "four of the five are ticked");
+  await shot(s, "along-row");
+};
+RUN.numbers = async (T) => {
+  const t = tonight(34);
+  const s = await page(T, t);
+  await s.p.waitForSelector(`[data-lobby="${t.event}"]`);
+  await tap(s.p, `[data-lobby="${t.event}"]`);
+  ok(await there(s.p, "[data-watch-along]", 25_000), "it's on");
+  ok(await there(s.p, "[data-ask]", 45_000), "a question");
+  ok((await s.p.locator("[data-behind]").count()) === 0, "with no numbers on it till they're asked for");
+  await tap(s.p, "[data-chart]");
+  ok(await there(s.p, "[data-behind]"), "and then with them");
+  await looked(s, "the numbers behind a question");
+  await shot(s, "num-question");
+  await tap(s.p, "[data-score]");
+  await sheetShot(s, "[data-side-by-side]", "num-teams");
+  await tap(s.p, "[role=tab]", 1);
+  await sheetShot(s, '[data-side-by-side="season"]', "num-season");
+  await s.p.keyboard.press("Escape");
+  await s.p.locator("[data-man-of]").last().evaluate((e) => e.click());
+  await sheetShot(s, "[data-player]", "num-player");
+  await s.p.keyboard.press("Escape");
+  await tap(s.p, "[data-your-night]");
+  await sheetShot(s, "[data-night]", "num-night");
+};
 RUN.seats = async (T) => {
   const t = tonight(-14);
   for (let i = 0; i < 8; i++) {
@@ -224,6 +289,10 @@ RUN.seats = async (T) => {
 };
 
 (async () => {
+  // The numbers for the recorded game, as they were before it.
+  const { event } = tonight(0);
+  const own = path.resolve(arg("dir", ".play"), "_");
+  if (PARTS.some((x) => ["along", "numbers"].includes(x)) && !fs.existsSync(path.join(own, `n-${event}.js`))) execFileSync(process.execPath, [path.join(__dirname, "../play/numbers.js"), `--event=${event}`, `--out=${own}`], { stdio: "inherit" });
   const on = PARTS.filter((x) => x !== "off");
   for (const [parts, vars] of [[PARTS.filter((x) => x === "off"), {}], [on, { LOBBIES: "yes" }]]) {
     if (!parts.length) continue;

@@ -38,7 +38,8 @@ const door = (r) => r.ask("/lobbies").then((a) => a.json());
     const other = await guest(r, 300).lobby({ ...game, event: "401873138" });
     ok(other.s.me && other.id !== all[0].id, "another game's is its own");
     ok((await desk(r, { do: "look" }, "wrong")).status === 403, "the desk's not anybody's");
-    await wait(4_000);
+    // It's told in a few seconds, not as each one comes.
+    await wait(8_000);
     const is = await desk(r, { do: "look" });
     ok(is.lobbies.reduce((n, x) => n + x.n, 0) >= N * 0.9, "the desk has who's in them", JSON.stringify(is.lobbies.map((x) => x.n)));
 

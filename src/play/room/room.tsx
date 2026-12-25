@@ -9,7 +9,7 @@ import { gameDay } from "../board";
 import { YOU } from "../alone";
 import { End } from "../end";
 import { Game } from "../game";
-import { readReddit, readRoom, writeMe, writeReddit, writeRoom, type Me } from "../keep";
+import { readChart, readReddit, readRoom, writeChart, writeMe, writeReddit, writeRoom, type Me } from "../keep";
 import { MeRow } from "../me";
 import { AskingContext, Bar, Fields, Fit, ordinal, Sheet } from "../parts";
 import { CrownContext, FacesContext, MeContext, Pet } from "../pet";
@@ -19,6 +19,8 @@ import { NoSeat } from "./join-in";
 import { OpenLobby } from "./open-lobby";
 import { HalfRowLine, HalfTile, roomFor } from "./half-card";
 import { AlongLine, AlongRow, AlongRows, type Playable } from "./along-parts";
+import { numbersFor, type Numbers } from "./numbers";
+import { BehindRows, ChartButton, PlayerSheet, TeamsSheet, YourNight } from "./numbers-parts";
 import { BehindSheet, Column, Goodnight, HostBar, NightSheet, Reactions, type Tab } from "./night";
 import { scoredOf } from "./quiz";
 import { AskerCard, Everyone, isIn, Person, seenOf, VoteCard, type Room } from "./people";
@@ -57,6 +59,20 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
   const [behind, setBehind] = useState(false);
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const [reddit, setReddit] = useState(readReddit);
+  // Numbers, for whoever wants them: the game's own file, and what's been tapped.
+  const [chart, setChart] = useState(() => readChart(Date.now()));
+  const [sheet2, setSheet2] = useState<"teams" | "night" | { man: string } | null>(null);
+  const [numbers, setNumbers] = useState<Numbers | null>(null);
+  const [event, live] = [m?.game.event ?? null, m?.game.mode === "live"];
+  useEffect(() => {
+    if (!event || !live) return;
+    let on = true;
+    void numbersFor(event).then((n) => on && setNumbers(n));
+    return () => {
+      on = false;
+    };
+  }, [event, live]);
+  const setCharted = (on: boolean) => (setChart(on), writeChart(on, Date.now()));
   /** Somebody's just been reported: said once, for a moment. */
   const [reported, setReported] = useState(0);
   const [asked, setAsked] = useState(() => !!readRoom(code).asked);
@@ -234,7 +250,7 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
     );
 
   // Before it starts there's what to be in on, wherever nothing's been played yet; after, how yours are going.
-  const playable: Playable = { facts: r.facts, men: r.men, picks: s.picks, me: s.me, onPick: (k, x) => link.send({ k: "pick", g: k, x }) };
+  const playable: Playable = { facts: r.facts, men: r.men, picks: s.picks, me: s.me, onPick: (k, x) => link.send({ k: "pick", g: k, x }), numbers, chart: { on: chart, set: setCharted } };
   const before = m.started == null && !m.ended && (m.game.mode === "back" || !r.begun);
   const along = g && s.picks?.all ? <AlongRows came={g.along()} facts={g.facts} men={r.men} seed={s.picks.seed} squares={s.picks.squares} me={s.me} names={(id) => names.get(id)?.name ?? ""} /> : null;
   const standing = (id: string) => {
@@ -301,7 +317,7 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
               // One that couldn't wait has the place to itself, on a phone without the height for both.
               tile: half?.card && !(card && roomFor() < 710) ? { key: half.card.key, body: <HalfTile key={half.card.key} z={half.card} g={g} now={now} names={names} /> } : null,
               row: half?.row && <HalfRowLine key={s.quiz?.rounds?.length} row={half.row} names={names} me={s.me} onAnother={() => g.another()} />,
-              column: <Column g={g} now={now} names={names} lines={lines} unsaid={link.unsaid} crowned={half?.line ?? null} hidden={hidden} reddit={open && reddit} onOne={(id, line) => id !== s.me && setOne({ id, line })} />,
+              column: <Column g={g} now={now} names={names} lines={lines} unsaid={link.unsaid} crowned={half?.line ?? null} hidden={hidden} reddit={open && reddit} onMan={(man) => setSheet2({ man })} onOne={(id, line) => id !== s.me && setOne({ id, line })} />,
               foot: (
                 <div data-foot className="relative z-20 flex-none border-t border-border bg-background px-3 pb-[calc(env(safe-area-inset-bottom,0px)+10px)] pt-2">
                   <Say {...saying} quick={<Reactions g={g} />} />
@@ -309,6 +325,9 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
               ),
               card: <Over card={card} />,
               onTable: () => setTab("points"),
+              onScore: () => setSheet2("teams"),
+              onNight: () => setSheet2("night"),
+              asks: numbers ? (a) => ({ button: <ChartButton on={chart} onClick={() => setCharted(!chart)} />, body: chart && <BehindRows a={a} n={numbers} g={g} /> }) : undefined,
               of: g.playing(now),
             }}
           />
@@ -328,6 +347,9 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
         {g && (
           <>
             <NightSheet along={along} reddit={open ? { on: reddit, set: (on) => (setReddit(on), writeReddit(on)) } : undefined} open={tab != null} tab={tab ?? "points"} onTab={setTab} onClose={() => setTab(null)} g={g} now={now} me={seenAs} room={room} host={host} fresh={open ? [] : fresh} onOne={pick} onOutAll={() => (link.send({ k: "out", who: fresh.map((w) => w.id) }), setTab(null))} onEnd={() => (link.send({ k: "end" }), setTab(null))} onWatching={m.game.mode === "live" ? () => (setTab(null), setBehind(true)) : undefined} />
+            <PlayerSheet id={sheet2 && typeof sheet2 === "object" ? sheet2.man : null} n={numbers} g={g} onClose={() => setSheet2(null)} />
+            <TeamsSheet open={sheet2 === "teams"} n={numbers} g={g} box={r.box} behind={g.behind > 0} onClose={() => setSheet2(null)} />
+            <YourNight open={sheet2 === "night"} g={g} now={now} colour={mine?.colour ?? "#f2804b"} onClose={() => setSheet2(null)} />
             <BehindSheet open={behind} onClose={() => setBehind(false)} g={g} />
             {!open && <CodeSheet code={code} teams={gameLine(m.game.teams)} open={letters} onClose={() => setLetters(false)} hid={covered} onHide={setCovered} />}
           </>
