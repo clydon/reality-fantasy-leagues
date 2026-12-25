@@ -4570,7 +4570,8 @@ async function atMark(r, mark, n, { looksOnly = false, dirName = `mark-${mark}`,
       // The table: the same people, in the engine's order, with the engine's numbers, as far as this seat has watched.
       const want = eng.table.map((x) => `${x.name} ${x.total}`);
       const saw = rows.map((x) => `${x.name.replace(/^You$/, "You")} ${x.total}`);
-      const same = want.length === saw.length && want.every((w) => saw.includes(w));
+      // (Alone there's nobody to stand against, and before the first results nothing to: the page has no table then.)
+      const same = (want.length === saw.length && want.every((w) => saw.includes(w))) || (!saw.length && (CASE === "solo" || eng.table.every((x) => !x.total)));
       const ordered = rows.every((x, i) => i === 0 || rows[i - 1].total >= x.total);
       add("the standings: everyone, the engine's totals at this seat's mark", same, saw.join(" · "), want.join(" · "));
       add("the standings: in order of total", ordered, rows.map((x) => `${x.place}. ${x.name}`).join(" "), "highest first");
@@ -4592,7 +4593,7 @@ async function atMark(r, mark, n, { looksOnly = false, dirName = `mark-${mark}`,
         const won = eng.champion.map((x) => (x === "You" ? seat.label : x));
         // Alone there's nobody to beat (round e3r §5): the final line gives the season's points against your best lineup instead.
         const alone = CASE === "solo";
-        const says = alone ? /Final · [\d.]+ pts/.test(pg.text) : /(won|champion|wins)/i.test(pg.text) && won.some((x) => pg.text.includes(x === seat.label ? "You" : x) || pg.text.includes(x));
+        const says = alone ? /Final · [\d.]+ (pts|points)/.test(pg.text) : /(won|champion|wins)/i.test(pg.text) && won.some((x) => pg.text.includes(x === seat.label ? "You" : x) || pg.text.includes(x));
         add(alone ? "the end is said (alone: the season's points, no podium of one)" : "the champion is named", says, (/[^.]*\b(won|champion|wins)\b[^.]*/i.exec(pg.text) || ["(no line says who won)"])[0].slice(0, 160), won.join(" and "));
       } else if (eng.latest >= r.season.episodeCount) add("no champion before they've watched the end", !/\b(won the game|champion)\b/i.test(pg.text), (/[^.]*\b(won the game|champion)\b[^.]*/i.exec(pg.text) || ["nothing says who won"])[0].slice(0, 160), "nothing says who won");
       lap("strip and checks");
