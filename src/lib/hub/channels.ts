@@ -13,7 +13,7 @@ import { plainName } from "@/new/couch/where";
 import type { Couch, CouchHub, GameRef, Home, HomeShow, Move, PlayingGame, WatchPlan } from "@/new/data";
 import { ordinal, ownName } from "@/new/games";
 import { moveHref } from "@/new/hub/move-href";
-import { movesByDue, showOfMove } from "@/new/hub/next-show";
+import { movesByDue, showOfMove } from "@/new/hub/due";
 import { paths } from "@/new/routes";
 import { draftRoomPage } from "@/new/show/draft-words";
 import { moveCard } from "@/new/show/moves";

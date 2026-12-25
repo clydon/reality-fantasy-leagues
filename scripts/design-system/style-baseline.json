@@ -333,50 +333,9 @@
       "count": 1
     }
   },
-  "src/new/hub/bands.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 6
-    }
-  },
-  "src/new/hub/champion.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 2
-    }
-  },
   "src/new/hub/couch-pages.tsx": {
     "design-system/no-hand-typed-size": {
       "count": 10
-    }
-  },
-  "src/new/hub/guide.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 15
-    },
-    "design-system/waited-write": {
-      "count": 5
-    }
-  },
-  "src/new/hub/league-cards.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 4
-    }
-  },
-  "src/new/hub/scores-strip.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 3
-    }
-  },
-  "src/new/hub/sections.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 10
-    },
-    "design-system/waited-write": {
-      "count": 2
-    }
-  },
-  "src/new/hub/streaming.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 4
     }
   },
   "src/new/lab/lab.tsx": {
@@ -906,7 +865,7 @@
       "count": 15
     },
     "design-system/waited-write": {
-      "count": 4
+      "count": 3
     }
   },
   "src/new/show/watch-overview.tsx": {
@@ -963,11 +922,6 @@
       "count": 2
     }
   },
-  "src/new/sports/guide.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 3
-    }
-  },
   "src/new/sports/lap.tsx": {
     "design-system/no-hand-typed-size": {
       "count": 1
@@ -989,9 +943,6 @@
   "src/new/sports/live-view.tsx": {
     "design-system/no-hand-typed-size": {
       "count": 5
-    },
-    "design-system/waited-write": {
-      "count": 1
     }
   },
   "src/new/sports/make-game.tsx": {

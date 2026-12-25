@@ -3,7 +3,7 @@
 // Channels, the hub (docs/PLAN-hub.md; its rules: docs/design-round/hub-channels.md): one thing I watch fills the phone, and the row of
 // posters under it changes the channel, by a tap; a swipe across the page goes to the one beside it. The page is always the same five lines, and what's true of
 // the show fills them: its name, what it says, where everyone is on it, one thing to do, the newest thing anyone did; then the row. What
-// they say is lib/hub/channels.ts's; this draws it. Everybody's Home, but whoever has put the older one back in Settings (lib/hub/whose.ts).
+// they say is lib/hub/channels.ts's; this draws it. With nothing at all to put up, it's the first page (first-page.tsx).
 //
 // A swipe across the page and a tap on a poster make one journey (turn.ts), with nothing drawn on the way: the channel either
 // side is drawn already, words and all. What's drawn is kept as it was unless what it says did (memo), and the page under the row isn't touched at all.
@@ -13,7 +13,7 @@
 import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Check, ChevronDown, ChevronRight, Mail } from "lucide-react";
 import { START_EARLY_MS } from "@/lib/game/watch-along";
-import { fullOf, hubOf, isShow, lineOf, nameOf, nightOf, steady, stopsOf, type Act, type Asked, type Chan, type Channel, type Hub, type Note, type Person, type Watch } from "@/lib/hub/channels";
+import { eps, fullOf, hubOf, isShow, lineOf, nameOf, nightOf, steady, stopsOf, type Act, type Chan, type Channel, type Hub, type Note, type Person, type Watch } from "@/lib/hub/channels";
 import type { Match } from "@/lib/hub/sports";
 import { cutAt, when } from "@/lib/hub/words";
 import type { Couch, CouchHub, Home, WatchPlan } from "../../data";
@@ -26,11 +26,10 @@ import { useOpenTogether } from "../../show/watch-open";
 import { useOpenSportLive } from "../../sports/live-open";
 import { usePracticeShows } from "../../tour/practice-shows";
 import { startTuneIn } from "../../tune-in";
-import { Wordmark } from "../../ui/bars";
+import { useNow, Wordmark } from "../../ui/bars";
 import { BusyBits, failWords, useAction } from "../../ui/busy";
 import { toast } from "../../ui/toast";
 import { hourOf } from "../../clock";
-import { useMinute } from "../guide";
 import { NotesBell } from "../notes";
 import "./channels.css";
 import { EASE, Face, Faces, Fit, OnScreen, sized, SinceProvider, Steps, useOnScreen, useSince } from "./parts";
@@ -38,12 +37,13 @@ import { NightSheet, useNight, type Night } from "./night";
 import { Envelope, LeaveSheet, ReadSheet, type Leaving } from "./notes";
 import { Row } from "./row";
 import { Enter, hrefOf } from "./enter";
+import { FirstPage } from "./first-page";
 import { LeagueLines } from "./league-line";
 import { ShelfSheet, WhoSheet } from "./sheets";
 import { useSports } from "./sports";
 import { inTwo } from "./shares";
 import { Door, isShort, Lights, Pictures, useNamesAhead } from "./stage";
-import { AskPill, AskSheet, askKey, LockedFace, placeOf, SmallGif, type Asking } from "./talk";
+import { AskPill, LockedFace, placeOf, SmallGif, useAsking, type Asking } from "./talk";
 import { SportSays } from "./team";
 import { BandLinks, SportPoster } from "./team-picture";
 import { useTurn } from "./turn";
@@ -53,24 +53,16 @@ import { Under } from "./under";
  *  twenty minutes away: opened afresh, it opens on what can't wait. */
 let left: { id: string | null; order: string[] | null } = { id: null, order: null };
 const AFRESH_MS = 20 * 60_000;
-/** Who's been asked about what, while the app's open. */
-let askedNow: ReadonlySet<string> = new Set();
-
-/** Whether there's anything to put on: with no show anyone watches and no sport of mine, the older Home says how to start (screens/home.tsx). */
-export const hasChannels = (home: Home, couch: Couch | null) => {
-  const on = new Set((couch?.members ?? []).flatMap((m) => Object.keys(m.at ?? {})));
-  return home.sports === true || home.shows.some((s) => s.show.kind !== "sport") || home.couchShows.some((s) => s.show.kind !== "sport" && on.has(s.seasonId));
-};
 
 /** How long the page waits for my sport where neither the phone nor the home read had it, before it goes up without: it can hold what it opens on. */
 const SPORT_MS = 1500;
 
 /** What it's all of, worked out apart from the page that shows it: another channel draws that page again, and none of this. */
-export function Channels({ home: read, couch, hub, onNone }: { home: Home; couch: Couch | null; hub: CouchHub | undefined; /** There's nothing to put on after all (a sport out of season, no show). */ onNone: () => void }) {
+export function Channels({ home: read, couch, hub }: { home: Home; couch: Couch | null; hub: CouchHub | undefined }) {
   // With what the first-time tour's practice added, for the tour alone (tour/practice-shows.ts).
   const practice = usePracticeShows();
   const home = useMemo(() => (practice.length ? { ...read, shows: [...read.shows, ...practice] } : read), [read, practice]);
-  const now = useMinute();
+  const now = useNow(false);
   const { sports, ready, sure } = useSports(home, couch, now);
   const h = useMemo(() => hubOf(home, couch, hub, now, sports), [home, couch, hub, now, sports]);
   const [up, setUp] = useState(ready);
@@ -80,13 +72,11 @@ export function Channels({ home: read, couch, hub, onNone }: { home: Home; couch
     const t = setTimeout(() => setUp(true), SPORT_MS);
     return () => clearTimeout(t);
   }, [up]);
-  // (Known once their sport's reads are in, and not before: a slow line isn't nothing on, and somebody in one game had the older Home for it.)
-  const empty = ready && !h.row.length;
-  useEffect(() => {
-    if (empty) onNone();
-  }, [empty, onNone]);
+  // Nothing to put on: nobody here has said what they watch, or it's all out of season or over. (Known once their sport's reads are in, and not before: a slow
+  // line isn't nothing on.)
+  if (ready && !h.row.length) return <FirstPage h={h} home={home} couch={couch} hub={hub} />;
   // (Made only once it goes up, so the first channel it draws is the one it opens on.)
-  return up && !empty ? <Page h={h} home={home} couch={couch} hub={hub} sure={sure} waiting={!ready} /> : <ChannelsLoading />;
+  return up ? <Page h={h} home={home} couch={couch} hub={hub} sure={sure} waiting={!ready} /> : <ChannelsLoading />;
 }
 
 const Page = memo(function Page({ h, home, couch, hub, sure, waiting }: { h: Hub; home: Home; couch: Couch | null; hub: CouchHub | undefined; /** Nothing's still to come that could move a channel. */ sure: boolean; /** My leagues are still on their way. */ waiting: boolean; }) {
@@ -152,19 +142,15 @@ const Page = memo(function Page({ h, home, couch, hub, sure, waiting }: { h: Hub
   const [shelf, setShelf] = useState(false);
   const onWhoClose = useCallback(() => setWho(null), []);
   const onShelf = useCallback(() => setShelf(true), []);
-  const [ask, setAsk] = useState<Asked | null>(null);
-  const [asked, setAsked] = useState(askedNow);
-  const onAsked = useCallback((a: Asked) => setAsked((askedNow = new Set([...askedNow, askKey(a)]))), []);
-  const onAskClose = useCallback(() => setAsk(null), []);
+  const couchId = couch?.id ?? null;
+  const { asking, sheet: askSheet } = useAsking(couchId);
   const [night, setNight] = useState<Night | null>(null);
   const onNightClose = useCallback(() => setNight(null), []);
   const [leaving, setLeaving] = useState<Leaving | null>(null);
   const onLeft = useCallback(() => setLeaving(null), []);
   const [reading, setReading] = useState<Note | null>(null);
   const onRead = useCallback(() => setReading(null), []);
-  const asking = useMemo<Asking>(() => ({ ask: setAsk, asked }), [asked]);
   const { seen, stepped, still, says } = useSeenIt();
-  const couchId = couch?.id ?? null;
   // Games is a page of its own (docs/PLAN-play.md): what the couch is playing, and something new to play.
   // One function for good: the top is drawn once and this page is always Home, so where it moves from never changes.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -212,7 +198,7 @@ const Page = memo(function Page({ h, home, couch, hub, sure, waiting }: { h: Hub
       <WhoSheet h={h} hub={hub} couch={couch} id={who} onClose={onWhoClose} asking={asking} seen={seen} leave={setLeaving} read={setReading} />
       <LeaveSheet x={leaving} couchId={couchId} onClose={onLeft} />
       <ReadSheet x={reading} now={h.now} onClose={onRead} />
-      <AskSheet a={ask} couchId={couchId} onClose={onAskClose} onAsked={onAsked} />
+      {askSheet}
       <NightSheet x={night} onClose={onNightClose} />
       <ShelfSheet watches={h.finished} now={h.now} open={shelf} onOpenChange={setShelf} />
     </SinceProvider>
@@ -386,7 +372,7 @@ const Top = memo(function Top({ you, couch, many, due, yellow, onStart }: { you:
           </span>
         </button>
         <NotesBell />
-        {/* The one door to everything about you, the same as today's Home's (ui/bars.tsx YouDoor; docs/design-round/settings-one-door.md). */}
+        {/* The one door to everything about you, as the first page has it (ui/bars.tsx YouDoor; docs/design-round/settings-one-door.md). */}
         <NavLink href={paths.settings} aria-label="You: your settings and your record" data-you-door data-tour="you" className="nd-press grid size-11 place-items-center">
           <span data-me-face className="block">
             <Face p={you} size={34} ring="none" />
@@ -480,7 +466,8 @@ function useFirst(id: string) {
   return first && met;
 }
 
-/** Where everyone is on it, with no tap: each stop on the line, or, alone on it, the season itself. A tap has everyone. */
+/** Where everyone is on it, with no tap: each stop on the line, or, alone on it, the season itself. A tap has everyone, and what's behind it: my games there, the
+ *  season in numbers, the story so far. */
 const Where = memo(function Where({ h, c, open, stepped }: { h: Hub; c: Channel; open: (id: string) => void; stepped: Stepped | null }) {
   const w = c.w;
   const { from } = useSince();
@@ -488,15 +475,24 @@ const Where = memo(function Where({ h, c, open, stepped }: { h: Hub; c: Channel;
   const stops = stopsOf(w, h.here, h.now);
   if (!stops.length)
     return w.yours && w.out > 0 ? (
-      <span data-where="solo" className="mt-3 block">
-        <Meter w={w} />
-        <span className="mt-1.5 flex justify-between text-detail">
-          <span className="font-semibold">
-            {w.mine} of {w.total}
+      <button
+        type="button"
+        data-where="solo"
+        onClick={() => open(c.id)}
+        aria-label={`How far you are in ${w.name}: ${w.mine} of ${eps(w, w.total)}. The story so far, and more`}
+        className="nd-press relative mt-3 flex w-full items-center gap-3 text-left before:absolute before:inset-x-0 before:-inset-y-1.5 before:content-['']"
+      >
+        <span className="min-w-0 flex-1">
+          <Meter w={w} />
+          <span className="mt-1.5 flex justify-between text-detail">
+            <span className="font-semibold">
+              {w.mine} of {w.total}
+            </span>
+            {c.pace && <span className="text-white/85">{c.pace}</span>}
           </span>
-          {c.pace && <span className="text-white/85">{c.pace}</span>}
         </span>
-      </span>
+        <ChevronRight className="size-5 flex-none text-white/80" aria-hidden />
+      </button>
     ) : null;
   const live = (p: Person) => h.here.some((x) => x.p.id === p.id && x.w?.id === w.id);
   // A note of theirs waits for me further on.
@@ -559,7 +555,7 @@ const Where = memo(function Where({ h, c, open, stepped }: { h: Hub; c: Channel;
 /** A season as its episodes: seen, out, and still to come. */
 function Meter({ w }: { w: Watch }) {
   return (
-    <span className="flex gap-[3px]" role="img" aria-label={`${w.mine} of ${w.total} seen`}>
+    <span className="flex gap-[3px]">
       {Array.from({ length: w.total }, (_, k) => (
         <span key={k} className={`h-[7px] flex-1 rounded-full ${k < w.mine! ? "bg-white" : k < w.out ? "bg-white/35" : "bg-white/15"}`} />
       ))}

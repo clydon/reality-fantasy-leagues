@@ -1,7 +1,6 @@
 "use client";
 
-// "What do you watch?", asked by somebody on your couch (docs/design-round/home-below.md; lib/server/watch-ask.ts): once, on your own Home, whichever
-// Home that is. Yes opens the first evening's own page of posters (welcome/first-run.tsx, ?asked), which asks how far you are in each; Not now, or
+// "What do you watch?", asked by somebody on your couch (docs/design-round/home-below.md; lib/server/watch-ask.ts): once, on your own Home. Yes opens the first evening's own page of posters (welcome/first-run.tsx, ?asked), which asks how far you are in each; Not now, or
 // putting it away, is an answer too, and so is putting the app away with it there.
 import { useEffect, useState } from "react";
 import { answeredHere, useHome, useWatchAsk, type Home } from "../data";

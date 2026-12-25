@@ -10,7 +10,7 @@ import { Avatar } from "../../../ui/bars";
 import { NavLink } from "../../../nav";
 import { paths } from "../../../routes";
 import { airTime, dayDiff, dayOf, hourOf } from "../../../clock";
-import { moveHref } from "../../../hub/sections";
+import { moveHref } from "../../../hub/move-href";
 import { moveCard } from "../../../show/moves";
 import type { HubModel, HubShow, Mark } from "../data";
 

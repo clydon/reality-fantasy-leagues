@@ -52,7 +52,7 @@ const frameKey = (v: unknown): ArtFrameKey => {
  * `{ art: { … } }` on a show: `{ frame, tmdb: true }` (TMDB, on its own), `{ frame, link }` (an image's address),
  * `{ frame, x, y, zoom, url }` (its framing, on the image `url` it was set on), `{ choose: { poster | backdrop |
  * seasonId + seasonPoster } }` (Choose art), `{ find: true }` (Find art and photos again), `{ cut: boolean }` (the person in front of the
- * name on the new Home) and `{ off: boolean }`.
+ * name on Home) and `{ off: boolean }`.
  */
 export async function deskArtAction(user: SessionUser, id: string, a: Record<string, unknown>): Promise<{ changeId?: string; text: string }> {
   if (!isUuid(id)) throw new HttpError(404, "Show not found");

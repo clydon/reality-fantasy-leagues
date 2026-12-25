@@ -118,7 +118,7 @@ const local = (d, h, m = 0) => new Date(2026, 9, d, h, m);
 const NOW = local(26, 18).getTime();
 const L = (tvmazeId, at, over = {}) => ({ tvmazeId, name: `Show ${tvmazeId}`, network: "ABC", country: "US", type: "Reality", art: null, weight: 50, airAt: at.toISOString(), runtimeMin: 60, season: 2, numbers: [1], binge: false, ...over });
 
-test("Also on: each guide day's evening, less what's excluded; today without what's over; the most watched few in time order", () => {
+test("the rest of TV: each day's evening, less what's excluded; today without what's over", () => {
   const week = G.guideWeek([], NOW);
   const listings = [
     L(1, local(26, 17, 0), { weight: 90 }), // today, over by 6 PM
@@ -136,7 +136,6 @@ test("Also on: each guide day's evening, less what's excluded; today without wha
   assert.equal(days.length, 7);
   const today = days[0];
   assert.deepEqual(today.all.map((l) => l.tvmazeId), [8, 2, 3, 4, 5, 6], "drops first, then by time; not what's over, daytime or yours");
-  assert.deepEqual(today.few.map((l) => l.tvmazeId), [3, 4, 6], "the three most watched, in time order");
   assert.deepEqual(days[1].all.map((l) => l.tvmazeId), [9]);
   assert.equal(days[2].all.length, 0);
   // Later in the evening the finished ones go.
@@ -148,7 +147,7 @@ test("Also on: each guide day's evening, less what's excluded; today without wha
   assert.deepEqual(named.all.map((l) => l.tvmazeId), [12], "by name: the American one left out, the British one stays");
 });
 
-test("Also on leaves out daily streaming shows; a whole season's drop and a weekly streaming show stay", () => {
+test("the rest of TV leaves out daily streaming shows; a whole season's drop and a weekly streaming show stay", () => {
   const week = G.guideWeek([], NOW);
   const stream = { binge: true, network: "Peacock", type: "Scripted" };
   const listings = [
@@ -168,18 +167,13 @@ test("Also on leaves out daily streaming shows; a whole season's drop and a week
   assert.deepEqual(ids(days[0]), [21, 24], "today: the twice-weekly show and the evening's, not the soap");
   assert.deepEqual(ids(days[1]), [22], "tomorrow: the weekly streaming show");
   assert.deepEqual(ids(days[2]), [23], "the drop stays as its drop day");
-  assert.ok(days.every((d) => !d.few.some((l) => l.tvmazeId === 20)), "the soap is never among the few");
+  assert.ok(days.every((d) => !d.all.some((l) => l.tvmazeId === 20)), "the soap is on no day of it");
   // A daily show that drops a batch at once: that day's batch stays.
   const batch = [...listings, L(20, local(31, 3), { ...stream, numbers: [105, 106, 107], weight: 99 })];
   assert.deepEqual(T.alsoOn(batch, week, { ids: new Set(), names: [] }, NOW)[5].all.map((l) => l.tvmazeId), [20]);
 });
 
-test("a listing's line: never a title; a daily show's year-numbered season left out", () => {
-  assert.equal(T.listingLine({ season: 35, numbers: [8], binge: false, network: "ABC" }), "S35 · ABC");
-  assert.equal(T.listingLine({ season: 2026, numbers: [96], binge: false, network: "NBC" }), "NBC");
-  assert.equal(T.listingLine({ season: 1, numbers: [], binge: false, network: "CBS" }), "Special · CBS");
-  assert.equal(T.listingLine({ season: 1, numbers: [1, 2, 3], binge: true, network: "Netflix" }), "S1 · Netflix · 3 episodes");
-  assert.equal(T.listingLine({ season: null, numbers: [1], binge: false, network: null }), "On TV");
+test("a listing as Add a show takes it", () => {
   const hit = T.hitOfListing({ tvmazeId: 7, name: "Talky", type: "Talk Show", network: "NBC", country: "US", art: "a.jpg" });
   assert.equal(hit.kind, "talk");
   assert.equal(hit.thumb, "a.jpg");

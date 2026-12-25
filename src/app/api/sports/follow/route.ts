@@ -8,7 +8,7 @@ import { setLeagueFollow, setTeamFollow, yourFollows } from "@/lib/server/sports
 // Following a team or a league (docs/PLAN-sports-couch.md A3; team-follows.ts): GET your teams and leagues; POST { league, team,
 // follow } follows or stops following a team (its name and mark from its league's list; following one follows its league),
 // { league, follow } a league alone, and { league, team, myTeam: true } makes a team you follow your team in its league. Each
-// answers what you follow. Adds no game: the couch's teams lead the guide's Sports, and a league you follow has its card in Your shows.
+// answers what you follow. Adds no game: the couch's teams are on Home, and a league you follow is a line of its own there.
 export const GET = apiRoute(async (req) => {
   const user = await requireAuth(req);
   return NextResponse.json(await yourFollows(user.id));

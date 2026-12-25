@@ -197,7 +197,7 @@ export function WhenSheet({ open, onClose, s }: { open: boolean; onClose: () => 
                   data="when"
                   items={[
                     ...(p.games ? ([[Lock, `Lineups and picks in its ${plural(p.games, "game")} lock at the ${p.fresh ? "" : "new "}times.`]] as [Icon, string][]) : []),
-                    [Bell, `Reminders, the TV guide and the Inbox's Coming up ${p.fresh ? "start" : "move with it"}.`],
+                    [Bell, `Reminders, Home's week and the Inbox's Coming up ${p.fresh ? "start" : "move with it"}.`],
                     ...(p.bot ? ([[Zap, "Our bot's schedule check runs after each new end."]] as [Icon, string][]) : []),
                     ...(p.listingWins ? ([[Tv, "From now on your times win over its TV listing's."]] as [Icon, string][]) : []),
                   ]}

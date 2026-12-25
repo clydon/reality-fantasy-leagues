@@ -14,13 +14,13 @@ import { isTvmaze, ListingsUnavailable, scheduleDay, showListing, updatedShows, 
 
 // All of TV and the daily listings job (docs/PLAN-new-design.md step 11 part 2; docs/HOSTING.md). Once a day:
 //   1. the week on TV: eight days of TVmaze's US schedule and streaming into tv_listings (the evening and drops, in English,
-//      never the news: src/lib/game/tv-listings.ts), which the guide's Also on reads through /api/listings/week;
+//      never the news: src/lib/game/tv-listings.ts), which Home's week reads through /api/listings/week;
 //   2. listing seasons kept current: a season made from its listing reads its episodes again when TVmaze says its show
 //      changed (/updates/shows), and its status moves on by date; a listed show's next season is made when the listings
 //      announce it (dated), playing by last season's rulebook when the show is a game (ensureSeasonRulebook);
 //   3. a show here with no listing is linked to one in the week's schedule with the same name (sameShow, one listing only):
 //      a show someone added by name, whose empty first season then takes the listing's, or one an admin set up before the
-//      listings came in, which only gains the link (as Add a show links it: add-show.ts showForListing), so the guide knows it.
+//      listings came in, which only gains the link (as Add a show links it: add-show.ts showForListing), so Home's week knows it.
 // Research's and an admin's rows are never written over (add-show.ts listedSeason). It runs at most once a day (an Eastern
 // day), after the response of a bot clock call that ran no bot job (/api/cron/bot-research: the VM calls it at least every
 // six hours, and that call has woken the database anyway), or by hand (/api/cron/listings). Its last run is app_settings
@@ -409,7 +409,7 @@ export async function lastNightsTalk(now: Date, base: string, reddit?: string): 
   await pool.query("INSERT INTO app_settings (key, value, updated_at) VALUES ($1, $2::jsonb, now()) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()", [TALK, JSON.stringify({ night, rows: said })]);
 }
 
-/** The week on TV as the guide reads it (/api/listings/week): the same for everyone, from yesterday on; and last night's talk, on the day after it. */
+/** The week on TV as Home reads it (/api/listings/week): the same for everyone, from yesterday on; and last night's talk, on the day after it. */
 export async function listingsWeek(now = new Date()): Promise<{ listings: WeekListing[]; talk?: { tvmazeId: number; comments: number }[] }> {
   const [{ rows }, talk] = await Promise.all([pool.query(
     // A show set up here is a competition by its own kind (Below Deck is a series however its listing reads); the rest by

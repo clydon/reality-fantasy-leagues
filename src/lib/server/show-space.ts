@@ -68,7 +68,7 @@ export interface SeasonHeader {
   /** A sport's season: its league as the provider names it ("football/nfl"), for its art and its teams' pictures; absent for a show. */
   sportsLeague?: string;
   /** A sport's league's season of whole days or weeks (a slate: "NFL 2026", each episode many games); absent otherwise. An episode
-   *  of it is never one game, so nothing shows it as one matchup (the hub's Up next: hub/sports-day.ts gameOf). */
+   *  of it is never one game, so nothing shows it as one matchup. */
   sportsSlate?: true;
 }
 

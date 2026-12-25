@@ -26,10 +26,10 @@ import { Welcome } from "./welcome";
 // Skip tour pill and the caption plate: the count on a quiet tag, the title, the line, Next). First down Home, a section a beat
 // (steps.ts `part`), then hands on. A step with an `act` is done by the person on the real thing that's lit (the user: the plate
 // mustn't do it for them): the plate says Tap it where Next is on the others, and it (or a tap off what's lit) only shakes the
-// thing to tap; the skip pill up by Skip tour moves on without it. The top line goes to your moves for real, the tour waiting on
-// that page with a Back to the tour pill (back.tsx, store.ts); a show's corner flips it over to your games and back; Add a show and
-// Start a game open their real sheets as practice that saves nothing (watching/sheets.tsx, couch/start-game.tsx), and the reveal
-// plays your last one again or a made-up one (show/reveal.tsx TourReveal). The guide's filters take taps through the tour (`play`).
+// thing to tap; the skip pill up by Skip tour moves on without it. The bar goes to your moves for real, the tour waiting on
+// that page with a Back to the tour pill (back.tsx, store.ts); Add a show and Start a game open their real sheets as practice that
+// saves nothing (watching/sheets.tsx, couch/start-game.tsx), and the reveal plays your last one again or a made-up one
+// (show/reveal.tsx TourReveal).
 // While a practice is up the tour steps aside; when it's done the step ticks (its count turns green) and the next comes on. The
 // plate is bone ink, never yellow: the tour teaches that yellow is your move.
 //
@@ -46,8 +46,6 @@ const LIGHT_OFF = 260;
 const LIGHT_ON = 120;
 const GLIDE = 420;
 const TICK = 1000;
-/** A show turned over to your games, long enough to see them, before it's turned back. */
-const FLIPPED = 2600;
 const PAD = 6;
 /** Skip tour's and the skip-this-step pill. */
 const PILL = "grid h-[30px] place-items-center rounded-full bg-background px-3.5 text-detail font-bold shadow-plate outline-1 -outline-offset-1 outline-edge";
@@ -99,8 +97,7 @@ function findTargets(step: TourStep): HTMLElement[] {
   return step.union ? found : found.slice(0, 1);
 }
 
-/** The steps as this Home has them: a section it hasn't got left out, a part's beats in the order they're on the page (solo:
- *  the guide's above your shows). */
+/** The steps as this Home has them: a section it hasn't got left out, a part's beats in the order they're on the page. */
 function onHome(steps: TourStep[]): TourStep[] {
   const hub = document.querySelector("[data-hub]");
   const kept = steps.filter((s) => !s.optional || (!!hub && s.targets.some((sel) => boxed(hub, sel))));
@@ -123,21 +120,16 @@ function unionOf(els: HTMLElement[]) {
 }
 
 /** Where the page scrolls to for a box: the top when it's in the clear above the lower third there, else it centred in that space
- *  (its top a little under the phone's when it's too tall for it). `keep`, what's to tap in it (the guide's filters, at its foot),
- *  is kept clear of the lower third however tall it is (a night with many shows, all of TV). */
-function scrollPlan(r: { top: number; height: number }, freeY: number, keep?: { bottom: number } | null) {
+ *  (its top a little under the phone's when it's too tall for it). */
+function scrollPlan(r: { top: number; height: number }, freeY: number) {
   const top = r.top + window.scrollY;
   const max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
   if (top + r.height + PAD <= freeY - 8) return 0;
-  let y = r.height + 2 * PAD + 32 > freeY ? top - 16 : top - (freeY - r.height) / 2;
-  if (keep) y = Math.max(y, keep.bottom + window.scrollY - (freeY - 8));
+  const y = r.height + 2 * PAD + 32 > freeY ? top - 16 : top - (freeY - r.height) / 2;
   return Math.round(Math.min(max, Math.max(0, y)));
 }
 
-/** What a step has to tap in what it lights (`play`: the guide's filters), on Home. */
-const playOf = (step: TourStep) => (step.play ? (document.querySelector("[data-hub]")?.querySelector<HTMLElement>(step.play) ?? null) : null);
-
-/** A row that scrolls sideways around `el` (Your shows' shelf), if there's one with somewhere to go. */
+/** A row that scrolls sideways around `el` (the posters'), if there's one with somewhere to go. */
 function shelfOf(el: HTMLElement): HTMLElement | null {
   for (let p = el.parentElement; p && !p.hasAttribute("data-hub"); p = p.parentElement) {
     const x = getComputedStyle(p).overflowX;
@@ -200,13 +192,8 @@ function anyOpenDialog() {
   );
 }
 
-/** On TV's row held at its start (today) while the tour lights it, or let go. */
-function holdGuide(on: boolean, reduce: boolean) {
-  const reel = document.querySelector<HTMLElement>("[data-guide-reel]");
-  if (!reel) return;
-  reel.dispatchEvent(new CustomEvent("nd-guide-hold", { detail: on ? 10 * 60_000 : 0 }));
-  if (on) reel.scrollTo({ left: 0, behavior: reduce ? "auto" : "smooth" });
-}
+/** The week at its start (today), as the tour comes to it. */
+const weekToToday = (reduce: boolean) => document.querySelector("[data-guide-reel]")?.scrollTo({ left: 0, behavior: reduce ? "auto" : "smooth" });
 
 /** The arrow on Next; on Tap it, up at what's lit. */
 function NextArrow({ up = false }: { up?: boolean }) {
@@ -264,15 +251,14 @@ export function Tour({ home, hub, solo }: { home: Home | undefined; hub: CouchHu
         const reminders: TourReminders = phone === "off" || phone === "install" ? phone : null;
         const practice = catalog ? practiceShowOf(catalog, home) : null;
         const replay = replayOf(home);
-        // What this Home has: a top line that goes somewhere, a show that turns over to your games.
+        // What this Home has: a bar that goes to a move (a reveal's opens real results, never from the tour: its step replays one instead), or its first page.
         const hub = document.querySelector("[data-hub]");
-        // Only a move's plate: a reveal's opens real results (the reveal step replays one instead), never from the tour.
         const moves = !!hub?.querySelector(`a[data-status="moves"]${SEEN}`);
-        const flip = !!hub?.querySelector("[data-flip]");
+        const first = !!hub?.querySelector("[data-first-page]");
         // Real results waiting on the replay's show, past the episode it replays: the reveal step says they stay sealed.
         const waiting = replay ? home.shows.find((s) => s.seasonId === replay.seasonId)?.results?.reveal?.episode : null;
         const sealed = replay && waiting && waiting !== replay.n ? { now: waiting, replays: replay.n } : null;
-        const steps = onHome(tourSteps({ solo, reminders, show: practice?.name ?? null, replay: !!replay, sealed, moves, flip, channels: hub?.getAttribute("data-hub") === "channels" }));
+        const steps = onHome(tourSteps({ solo, reminders, show: practice?.name ?? null, replay: !!replay, sealed, moves, first }));
         setRun({ steps, reminders, practice, replay, demo: demoOf(home) });
         // Asked for (your picture's menu, Settings): heard, so the next Home doesn't play it again.
         clearTourAsk();
@@ -381,8 +367,7 @@ function Running({
       moving.current = true;
       const box = root.current?.getBoundingClientRect();
       if (!box) return;
-      // The guide holds still on today while it's the step (it rolls through the week on its own), and goes on rolling after.
-      holdGuide(steps[k].id === "guide" || steps[k].id === "week", reduce);
+      if (steps[k].id === "guide") weekToToday(reduce);
       const els = findTargets(steps[k]);
       if (!els.length) {
         // Nothing of it on this Home: the page stays put and the screen dims around the lower third.
@@ -397,7 +382,7 @@ function Running({
         return;
       }
       const freeY = (lower.current?.getBoundingClientRect().top ?? window.innerHeight) - 10;
-      const y = scrollPlan(unionOf(els), freeY, playOf(steps[k])?.getBoundingClientRect());
+      const y = scrollPlan(unionOf(els), freeY);
       const shelf = els.length === 1 ? shelfOf(els[0]) : null;
       const left = shelf ? shelfPlan(els[0], shelf) : null;
       const dy = Math.abs(y - window.scrollY);
@@ -447,8 +432,7 @@ function Running({
     const k = at.current + 1;
     at.current = k;
     setI(k);
-    // The reveal: Home as it is with results waiting on the show the replay plays (the user, 2026-11-01), Up next's Reveal drawn
-    // before the light looks for it.
+    // The reveal: Home as it is with results waiting on the show the replay plays (the user, 2026-11-01), drawn before the light looks for it.
     if (steps[k].id === "reveal" && replay) {
       setPracticeReveal({ seasonId: replay.seasonId, episode: replay.n });
       requestAnimationFrame(() => requestAnimationFrame(() => void move(k, false)));
@@ -477,7 +461,6 @@ function Running({
     token.current++;
     setPracticeShows([]);
     setPracticeReveal(null);
-    holdGuide(false, reduce);
     setLit(false);
     setShown(false);
     setCard(false);
@@ -543,15 +526,13 @@ function Running({
    *  blinks too; under reduced motion that's all (a blink, not a movement). */
   const nudge = () => {
     if (stepped.current || ticking.current || moving.current) return;
-    const tap = step.tap;
-    const lit = findTargets(step);
     if (!reduce)
-      for (const el of tap ? lit.map((t) => t.querySelector<HTMLElement>(tap) ?? t) : lit)
+      for (const el of findTargets(step))
         el.animate([{ transform: "none" }, { transform: "translateX(-7px)" }, { transform: "translateX(7px)" }, { transform: "translateX(-4px)" }, { transform: "none" }], { duration: 450, easing: "ease-in-out" });
     ringRect.current?.animate([{ opacity: 0.9 }, { opacity: 0.15 }, { opacity: 0.9 }, { opacity: 0.15 }, { opacity: 0.9 }], { duration: 600 });
   };
 
-  /** Your moves, for real: the top line's own link, the tour waiting for Home with a Back to the tour pill on that page (back.tsx). */
+  /** Your moves, for real: the bar's own link, the tour waiting for Home with a Back to the tour pill on that page (back.tsx). */
   const visit = () => {
     const link = document.querySelector<HTMLAnchorElement>(`[data-hub] a[data-status]${SEEN}`);
     if (!link) return next();
@@ -560,27 +541,12 @@ function Running({
     press(link);
   };
 
-  /** Flip a show, for real: its corner turns it over to your games; a moment to see them, back over, ticked, and on. */
-  const flip = () => {
-    const card = findTargets(steps[at.current])[0];
-    const corner = card?.querySelector<HTMLElement>("[data-flip]");
-    if (!card || !corner) return next();
-    ticking.current = true;
-    press(corner);
-    setTimeout(() => {
-      if (leaving.current) return;
-      press(card.querySelector<HTMLElement>("[data-unflip]"));
-      tick();
-    }, FLIPPED);
-  };
-
-  // A step's real thing: your moves' page, a show flipped, or a practice run (the tour steps aside, Home in reach again, and the
-  // real sheet opens; its close brings the tour back).
+  // A step's real thing: your moves' page, or a practice run (the tour steps aside, Home in reach again, and the real sheet opens; its
+  // close brings the tour back).
   const act = () => {
     const a = steps[at.current].act;
     if (!a || leaving.current || moving.current || stepped.current || ticking.current) return;
     if (a.kind === "moves") return visit();
-    if (a.kind === "flip") return flip();
     stepped.current = true;
     setAway(true);
     document.querySelector(".nd")?.removeAttribute("inert");
@@ -663,7 +629,6 @@ function Running({
       col?.removeAttribute("inert");
       setPracticeShows([]);
       setPracticeReveal(null);
-      holdGuide(false, true);
       // Leaving gives it back once it's scrolled to the top (finish); otherwise now.
       if (!leaving.current) giveRoomBack();
       el?.removeEventListener("wheel", still);
@@ -684,9 +649,9 @@ function Running({
     [onLeft, nums]
   );
 
-  // If Home's layout changes under a lit step (a read coming back, shows added to a shelf, all of TV in the guide), the spotlight
-  // follows its target. One pushed along its shelf out of sight, or what's to tap in it pushed under the lower third, is brought
-  // back (a few times a step at most; not during its tick, the next step's on its way): the step must never light nothing.
+  // If Home's layout changes under a lit step (a read coming back, shows added to the row), the spotlight follows its target. One
+  // pushed along its shelf out of sight is brought back (a few times a step at most; not during its tick, the next step's on its
+  // way): the step must never light nothing.
   const brought = useRef({ k: -1, n: 0 });
   useEffect(() => {
     let raf = 0;
@@ -696,9 +661,7 @@ function Running({
       const els = findTargets(steps[k]);
       if (!els.length) return;
       const shelf = els.length === 1 ? shelfOf(els[0]) : null;
-      const play = playOf(steps[k])?.getBoundingClientRect();
-      const freeY = (lower.current?.getBoundingClientRect().top ?? window.innerHeight) - 10;
-      const lost = (shelf && across(els[0], shelf) < 0.6) || (play && (play.bottom > freeY || play.top < 0));
+      const lost = !!shelf && across(els[0], shelf) < 0.6;
       if (brought.current.k !== k) brought.current = { k, n: 0 };
       if (lost && !ticking.current && brought.current.n < 3) {
         brought.current.n++;
@@ -732,7 +695,7 @@ function Running({
   // A step lighting the guide: a swipe across its week scrolls it, as on Home itself (the user, 2026-11-01: "allow me to scroll in
   // the tv guide"). Home stays inert under the tour, so the tour moves the reel with the finger; a swipe isn't a tap.
   useEffect(() => {
-    if (steps[i].id !== "guide" && steps[i].id !== "week") return;
+    if (steps[i].id !== "guide") return;
     const el = root.current;
     const reel = document.querySelector<HTMLElement>("[data-guide-reel]");
     if (!el || !reel) return;
@@ -799,9 +762,8 @@ function Running({
     root.current?.focus({ preventScroll: true });
   }, []);
 
-  /** A tap on what's lit taps its real thing: on a step with one, that (`act`); on one with things of its own to tap (`play`, the
-   *  guide's filters), the one under the finger, through the tour. Off what's lit: on a step with something to do, a shake of what
-   *  to tap (a stray tap mustn't skip it); else on to the next. */
+  /** A tap on what's lit does its real thing, on a step with one (`act`). Off what's lit: on a step with something to do, a shake of
+   *  what to tap (a stray tap mustn't skip it); else on to the next. */
   const onTap = (e: MouseEvent) => {
     if (at.current === 0 || stepped.current || (e.target as HTMLElement).closest("button, a")) return;
     // The end of a swipe across the guide's week, not a tap.
@@ -810,23 +772,8 @@ function Running({
     const box = root.current?.getBoundingClientRect();
     const onLit = !!h && !!box && hasHole && e.clientX - box.left >= h.x && e.clientX - box.left <= h.x + h.w && e.clientY - box.top >= h.y && e.clientY - box.top <= h.y + h.h;
     if (onLit && step.act) return act();
-    if (onLit && step.play) return playThrough(e);
     if (step.act) return nudge();
     if (!last && !ticking.current) next();
-  };
-
-  /** A tap through the tour onto the real thing under the finger, when it's one the step lets you play with. */
-  const playThrough = (e: MouseEvent) => {
-    const tour = root.current;
-    const col = document.querySelector(".nd");
-    if (!tour || !step.play) return;
-    // Under the tour, Home's inert and the tour takes every tap: both let go for a moment to find what's there.
-    col?.removeAttribute("inert");
-    tour.style.pointerEvents = "none";
-    const under = document.elementFromPoint(e.clientX, e.clientY);
-    tour.style.pointerEvents = "";
-    col?.setAttribute("inert", "");
-    if (under?.closest(step.play)) press(under.closest<HTMLElement>("button, a"));
   };
 
   const asks = last && reminders === "off";

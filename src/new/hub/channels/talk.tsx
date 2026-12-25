@@ -2,7 +2,7 @@
 
 // Channels' talk (docs/design-round/hub-channels.md; docs/PLAN-hub.md, slice 2): asking someone about what they just watched, a GIF beside
 // the words that go with it, and On the couch under the first view. What each says is lib/hub/channels.ts's (questionsFor, lifeOf).
-import { memo, useState, type ReactNode } from "react";
+import { memo, useCallback, useMemo, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, Lock, Send } from "lucide-react";
 import { canWrite, leftYou, lifeOf, questionsFor, SAID_SOMETHING, type Asked, type Hub, type Person, type Said } from "@/lib/hub/channels";
@@ -15,12 +15,24 @@ import { Sheet } from "../../ui/sheet";
 import { toast } from "../../ui/toast";
 import { Face } from "./parts";
 
-export const askKey = (a: Asked) => `${a.p.id}|${a.w.id}|${a.n}`;
+const askKey = (a: Asked) => `${a.p.id}|${a.w.id}|${a.n}`;
 /** What's asked here, whoever of it shows it: the fifth line, On the couch, Who's seen what. */
 export interface Asking {
   ask: (a: Asked) => void;
   /** Asked already, while the app's open: the way in is the answer's now. */
   asked: ReadonlySet<string>;
+}
+
+/** Who's been asked about what, while the app's open. */
+let askedNow: ReadonlySet<string> = new Set();
+/** Asking, for a page: what its parts are handed, and the sheet they open. */
+export function useAsking(couchId: string | null) {
+  const [a, ask] = useState<Asked | null>(null);
+  const [asked, setAsked] = useState(askedNow);
+  const onAsked = useCallback((x: Asked) => setAsked((askedNow = new Set([...askedNow, askKey(x)]))), []);
+  const onClose = useCallback(() => ask(null), []);
+  const asking = useMemo<Asking>(() => ({ ask, asked }), [asked]);
+  return { asking, sheet: <AskSheet a={a} couchId={couchId} onClose={onClose} onAsked={onAsked} /> };
 }
 
 /** The one way from someone's news into talking about it; asked already, where they'll answer. */
@@ -39,7 +51,7 @@ export function AskPill({ a, asking, className, short }: { a: Asked; asking: Ask
   );
 }
 
-export const AskSheet = memo(function AskSheet({ a, couchId, onClose, onAsked }: { a: Asked | null; couchId: string | null; onClose: () => void; onAsked: (a: Asked) => void }) {
+const AskSheet = memo(function AskSheet({ a, couchId, onClose, onAsked }: { a: Asked | null; couchId: string | null; onClose: () => void; onAsked: (a: Asked) => void }) {
   // Who it was opened on stays in it as it goes.
   const [last, setLast] = useState(a);
   if (a && a !== last) setLast(a);

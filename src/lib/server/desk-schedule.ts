@@ -304,7 +304,7 @@ async function planCount(db: Db, r: Row, n: number | null, now: Date): Promise<C
   const cleared: string[] = [];
   let clears = false;
   if (n != null && n < top) {
-    cleared.push(`${span(n + 1, top)} come${n + 1 === top ? "s" : ""} off the list, the TV guide and every game's schedule.`);
+    cleared.push(`${span(n + 1, top)} come${n + 1 === top ? "s" : ""} off the list, Home's week and every game's schedule.`);
     const goAired = Math.min(top, aired);
     if (goAired > n) {
       clears = true;

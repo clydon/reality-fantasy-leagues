@@ -1285,7 +1285,7 @@ export async function seasonArchiveViaCards(user: SessionUser, seasonId: string,
 
 /**
  * Who's set for the next episode in each of these games with a weekly move (a lineup or a pick), by league, for the
- * hub's Up next (/api/me/home). Nothing about results; the states are the ones the home's moves just read, so each
+ * moves on Home (/api/me/home). Nothing about results; the states are the ones the home's moves just read, so each
  * costs a hash.
  */
 export async function progressOf(user: SessionUser, these: Game[]): Promise<Map<string, WeekProgress>> {

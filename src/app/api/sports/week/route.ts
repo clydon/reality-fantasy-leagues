@@ -4,7 +4,7 @@ import { sportsFor, sportsProviders } from "@/lib/server/sports";
 import { sportsWeek } from "@/lib/server/sports/week";
 import { resultsOf, scheduleOnly } from "@/lib/sports/week-parts";
 
-// The guide's Sports (docs/PLAN-start-a-game-gpt.md U1's sports slice; week.ts): `?from=2026-11-09` (a day in the East) and
+// A week of games, for Home's week, the league pages and Start a game (docs/PLAN-start-a-game-gpt.md U1's sports slice; week.ts): `?from=2026-11-09` (a day in the East) and
 // `&also=basketball/mens-college-basketball` (a couch team's league beyond the pro ones), a week of games a day at a time (`&only=1&to=` a league page's, of that league alone). Open
 // signed out and the same for everyone: the edge keeps it five minutes (a game's state moves; the day scoreboards are cached on
 // their own). Scores are in it: the phone hides them for whoever has Sports scores too on.

@@ -22,7 +22,7 @@ import { RevealAsk } from "./reveal-ask";
 import { seasonTail } from "@/lib/game/season-name.js";
 
 // Playing solo (docs/PLAN-new-design.md step 9 part 3; the mock's solo.js): a season's public pool ("Survivor 51 ·
-// Everyone": Survival Pool and a weekly Who goes home? against everyone on the app, usernames only, no chat), on the solo hub's
+// Everyone": Survival Pool and a weekly Who goes home? against everyone on the app, usernames only, no chat), on Home's
 // Play on your own and a show's Games tab when you're solo (solo.ts on the server; nothing polls). The practice couch that sat
 // beside it was retired (the user, 2026-11-18): computer players join any game now (docs/PLAN-start-a-game-redo.md E1).
 

@@ -67,7 +67,7 @@ function asksOf(state) {
 }
 
 // Whether a game can still move for a seat, as far as it has watched (`seen`; left out, as it stands): not over, and not one they're out
-// of (seat-done.js). Home's hero leads with a show you play on (new/hub/next-show.ts; the main session, 2026-12-21).
+// of (seat-done.js). Home puts a show you play on first (lib/hub/channels.ts; the main session, 2026-12-21).
 function playsOn(state, playerId, seen) {
   if (!playerId || seatDone(state, playerId, seen)) return false;
   return !StateLogic.gameOver(Number.isInteger(seen) ? StateLogic.GhostLogic.viewFor(state, playerId, seen) : state);

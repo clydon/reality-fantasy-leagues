@@ -111,7 +111,7 @@ export interface SeasonDelete {
   /** What goes with it: its public pool (how many play it; null: none) and its practice games. */
   pool: number | null;
   practice: number;
-  /** People following it, who lose it from their shows and the guide. */
+  /** People following it, who lose it from their shows and Home's week. */
   followers: number;
   /** The Delete row's line. */
   line: string;

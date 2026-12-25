@@ -269,14 +269,14 @@ export async function callPool(user: SessionUser, seasonId: string, castawayId: 
   return { call: c.id };
 }
 
-// ---------- the solo hub ----------
+// ---------- Home's Play on your own ----------
 
 export interface SoloSeason {
   seasonId: string;
   pool: PoolInfo;
 }
 
-/** Each of your shows' solo games (the solo hub's Play on your own): the season's pool. */
+/** Each of your shows' solo games (Home's Play on your own, for somebody on no couch): the season's pool. */
 export async function soloFor(user: SessionUser, now = new Date()): Promise<{ seasons: SoloSeason[] }> {
   const { rows } = await pool.query(
     `SELECT season_id FROM show_follows WHERE user_id = $1 AND following

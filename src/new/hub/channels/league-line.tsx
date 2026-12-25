@@ -4,7 +4,8 @@
 // it stands two rows taller, small scores and all, for the ones I've asked for; the rest it only counts, with one way to ask for them.
 import { memo } from "react";
 import { ChevronRight } from "lucide-react";
-import { shortState, type LeagueLine } from "@/lib/hub/sports";
+import { shortState, type LeagueLine, type Team } from "@/lib/hub/sports";
+import { names } from "@/lib/hub/words";
 import { NavLink } from "../../nav";
 import { paths } from "../../routes";
 import { TeamMarkAt } from "./team-picture";
@@ -13,8 +14,9 @@ import { ShowThem } from "./team";
 /** Two rows of three. */
 const MOST = 6;
 
-/** `waiting`: my leagues are still on their way: a line's room is held. */
-export const LeagueLines = memo(function LeagueLines({ lines, waiting }: { lines: LeagueLine[]; waiting: boolean }) {
+/** `waiting`: my leagues are still on their way: a line's room is held. `teams`: mine, where none of them has a channel to be on (first-page.tsx): a league's line is
+ *  theirs then, "Red Sox", and what it says is the league's, "MLB, back March 24". */
+export const LeagueLines = memo(function LeagueLines({ lines, waiting = false, teams = [] }: { lines: LeagueLine[]; waiting?: boolean; teams?: Team[] }) {
   if (!lines.length) return waiting ? <div aria-hidden data-leagues="held" className="h-[53px] border-y border-border" /> : null;
   return (
     <section data-leagues={lines.length} aria-label="Your leagues" className="border-y border-border">
@@ -22,8 +24,7 @@ export const LeagueLines = memo(function LeagueLines({ lines, waiting }: { lines
         <div key={l.league} data-league={l.league} className="border-t border-border px-4 first:border-t-0">
           <div className="flex items-center gap-3">
             <NavLink href={paths.league(l.league)} className="nd-press flex min-h-[52px] min-w-0 flex-1 items-center gap-3">
-              <b className="type-caption flex-none text-body">{l.title}</b>
-              <span className="min-w-0 flex-1 truncate text-right text-body-small text-foreground/80">{l.line}</span>
+              <Whose l={l} teams={teams.filter((t) => t.league === l.league)} />
               {!l.held.length && <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />}
             </NavLink>
             {l.held.length > 0 && <ShowThem league={l.league} name={l.title} ids={l.held} />}
@@ -58,3 +59,27 @@ export const LeagueLines = memo(function LeagueLines({ lines, waiting }: { lines
     </section>
   );
 });
+
+/** Whose line it is, and what it says: the league's, or my team's in it. */
+function Whose({ l, teams }: { l: LeagueLine; teams: Team[] }) {
+  if (!teams.length)
+    return (
+      <>
+        <b className="type-caption flex-none text-body">{l.title}</b>
+        <span className="min-w-0 flex-1 truncate text-right text-body-small text-foreground/80">{l.line}</span>
+      </>
+    );
+  return (
+    <>
+      <span aria-hidden className="flex flex-none gap-1">
+        {teams.slice(0, 3).map((t) => (
+          <TeamMarkAt key={t.id} t={t} size={28} plain />
+        ))}
+      </span>
+      <b className="type-caption min-w-0 truncate text-body">{names(teams)}</b>
+      <span className="flex-1 whitespace-nowrap text-right text-body-small text-foreground/80">
+        {l.title}, {l.line.charAt(0).toLowerCase() + l.line.slice(1)}
+      </span>
+    </>
+  );
+}

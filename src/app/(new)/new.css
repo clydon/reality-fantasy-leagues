@@ -905,9 +905,8 @@ html[data-nav-me] [data-edit-profile] {
 /* Getting it ready (show/getting-ready.tsx, docs/PLAN-getting-it-ready.md; the user's pick A, the Call sheet): each step's slate
    slams in from the left as its turn comes, a red tally light pulses on the one working, a check is stamped as it lands; empty
    headshot frames and episode tiles are swept by a scanline while they're looked up, faces pop in as the cast lands, and each
-   episode's tile lights as it comes in. On Home a show getting ready is a no-signal card (B's poster): static over colour bars,
-   clearing as each step lands, a bright line rolling down it. Transforms and opacity only (tune-in.tsx's lesson: nothing on the
-   main thread while a page renders). Reduced motion: everything still, the tally lit. */
+   episode's tile lights as it comes in. Transforms and opacity only (tune-in.tsx's lesson: nothing on the main thread while a
+   page renders). Reduced motion: everything still, the tally lit. */
 @keyframes nd-slate-in {
   from { transform: translateX(-28px); opacity: 0; }
   60% { transform: translateX(4px); opacity: 1; }
@@ -1034,31 +1033,6 @@ body:has([data-taps-through]) [data-toast] {
 .nd-tile-on {
   animation: nd-tile-on 0.34s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
 }
-.nd-bars {
-  background: linear-gradient(90deg, #bfbfbf 0 14.28%, #bfbf00 0 28.57%, #00bfbf 0 42.85%, #00bf00 0 57.14%, #bf00bf 0 71.42%, #bf0000 0 85.71%, #0000bf 0);
-}
-.nd-noise {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.95' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  background-size: 140px;
-}
-@keyframes nd-static {
-  0% { transform: translate(0, 0); }
-  20% { transform: translate(-12%, 8%); }
-  40% { transform: translate(6%, -10%); }
-  60% { transform: translate(-8%, -4%); }
-  80% { transform: translate(10%, 6%); }
-  100% { transform: translate(0, 0); }
-}
-.nd-static {
-  animation: nd-static 0.5s steps(5) infinite;
-}
-@keyframes nd-roll {
-  from { transform: translateY(-100%); }
-  to { transform: translateY(420%); }
-}
-.nd-roll {
-  animation: nd-roll 2.6s linear infinite;
-}
 @keyframes nd-bar-run {
   from { transform: translateX(-100%); }
   to { transform: translateX(260%); }
@@ -1072,14 +1046,12 @@ body:has([data-taps-through]) [data-toast] {
   .nd-slate-stamp,
   .nd-face-in,
   .nd-tile-on,
-  .nd-tally,
-  .nd-static {
+  .nd-tally {
     animation: none;
   }
   .nd-sweep::after,
   .nd-busy-band::after,
   .nd-busy-ring,
-  .nd-roll,
   .nd-bar-run {
     animation: none;
     opacity: 0;

@@ -10,7 +10,7 @@ import { useStatsFor } from "../../data";
 import type { CouchChat } from "@/lib/server/couch-chat";
 import type { EpisodeRow } from "@/lib/server/season-episodes";
 import { plainName } from "../../couch/where";
-import { movesByDue } from "../../hub/next-show";
+import { movesByDue } from "../../hub/due";
 
 export interface Mark {
   id: string;

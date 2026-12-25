@@ -109,7 +109,7 @@ export function weekOn(h: Hub, home: Home, couch: Couch | null, listings: WeekLi
   const games = h.sports ? toCome(h.sports) : [];
   const leaguesOfMine = new Set(h.sports ? [...h.sports.leagues.filter((l) => l.follows).map((l) => l.league), ...[...h.sports.plays.values()].map((p) => p.league)] : []);
   const daily = dailyStreaming(listings);
-  const rest = alsoOn(listings.filter((l) => !OUT.test(l.type ?? "") && !daily.has(l.tvmazeId)), starts, exclude, now, 0);
+  const rest = alsoOn(listings.filter((l) => !OUT.test(l.type ?? "") && !daily.has(l.tvmazeId)), starts, exclude, now);
   const person = (x: { userId: string; name: string }): Person => ({ id: x.userId, name: x.name, you: x.userId === h.you.id });
   const ofOurs = (c: GuideCard): OnCard => {
     const w = of.get(c.seasonId) ?? null;
@@ -128,7 +128,7 @@ export function weekOn(h: Hub, home: Home, couch: Couch | null, listings: WeekLi
   });
   return starts.flatMap(({ offset, start }) => {
     const end = addLocalDays(today, offset + 1);
-    const mine = (own[offset]?.slots ?? []).flat().filter((c) => offset > 0 || c.drop != null || c.endsAt > now).map(ofOurs);
+    const mine = (own[offset]?.cards ?? []).filter((c) => offset > 0 || c.drop != null || c.endsAt > now).map(ofOurs);
     // A show twice in one evening is once.
     const all = (rest[offset]?.all ?? []).filter((l, i, xs) => xs.findIndex((x) => x.tvmazeId === l.tvmazeId) === i);
     const few = all

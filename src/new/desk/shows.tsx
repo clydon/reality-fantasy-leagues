@@ -758,7 +758,7 @@ export function ShowDeleteRow({ s }: { s: DeskShow }) {
             )}
             {d.followers > 0 && (
               <li className={CON}>
-                {plural(d.followers, "person", "people")} following it {d.followers === 1 ? "loses" : "lose"} it from their shows and the guide, with any watch along planned for it.
+                {plural(d.followers, "person", "people")} following it {d.followers === 1 ? "loses" : "lose"} it from their shows and Home&rsquo;s week, with any watch along planned for it.
               </li>
             )}
             <li className={CON}>Couches&apos; chat about it goes too.</li>

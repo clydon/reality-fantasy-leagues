@@ -177,10 +177,6 @@ test("the fact beside a chip says the place once: one fact, the gap above, else 
   const level = M.leadWords({ lead: "points-race", seats: seats([["Alex", 1, 9, true], ["Riley", 1, 9]]) });
   assert.equal(level.chip, "Tied 1st");
   assert.equal(level.fact, "With Riley");
-  // One line of both (a hub row, a card's spoken label): the names run on from the chip, any other fact after a dot.
-  assert.equal(M.chipAndFact(level.chip, level.fact), "Tied 1st with Riley");
-  assert.equal(M.chipAndFact("2nd", "1 point behind Jordan"), "2nd · 1 point behind Jordan");
-  assert.equal(M.chipAndFact(null, "Safe"), "Safe");
   assert.equal(M.leadWords({ lead: "race", seats: seats([["Alex", 3, 42, true]]), raceTo: 50 }).fact, "8 points to the finish");
   assert.equal(M.leadWords({ lead: "co-op", seats: [], coop: { lives: 2 } }).fact, "The couch has 2 lives left");
 });

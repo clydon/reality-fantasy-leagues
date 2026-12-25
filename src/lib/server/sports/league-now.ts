@@ -4,7 +4,7 @@ import { nowOf, type LeagueNow } from "@/lib/sports/league-now";
 import { slateChoices } from "./slate";
 import type { SportsProvider } from "./types";
 
-// Where a league's season is today (docs/PLAN-sports-couch.md A2, the league card in Your shows), from the league's calendar,
+// Where a league's season is today (docs/PLAN-sports-couch.md A2: its line on Home, its page), from the league's calendar,
 // which slate.ts already reads for a slate (the bare scoreboard and its season's types, cached a day): no new kind of call to
 // ESPN. What it says of the calendar is src/lib/sports/league-now.ts's (pure, tested).
 

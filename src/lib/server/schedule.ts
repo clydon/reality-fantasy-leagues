@@ -4,7 +4,7 @@ import { finalResultsAt } from "@/lib/game/final-results.js";
 import { pool } from "./db";
 import { ask } from "./ask";
 
-// A season's episodes as the new design lists them (the show header, Up next, later the guide), on the same
+// A season's episodes as the new design lists them (the show header, Home, its week), on the same
 // clock lineups lock by: air-schedule.js episodeAirTime over the season_air_dates view (research's exact
 // starts, then the wiki's dates, then weekly from the premiere). With each episode's length (research), and
 // its title and note (season_episodes, else the wiki's title). Nothing here is a spoiler: when it airs, how

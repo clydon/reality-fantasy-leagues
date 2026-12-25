@@ -270,7 +270,7 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
       {show.header?.show.kind === "sport" && <ShowStatsPage seasonId={seasonId} couchId={show.couch?.id ?? null} name={show.header.show.name} show={show} />}
       {!ro && (
         <>
-          {/* The season's public pool (step 9 part 3), pushed from the Games tab or the solo hub (?page=pool). */}
+          {/* The season's public pool (step 9 part 3), pushed from the Games tab or Home's Play on your own (?page=pool). */}
           <PoolPage show={show} />
           {/* Make it a game (step 10 part 2a), pushed from the Games tab, Tonight's plate or the ⋯ menu (?page=make). */}
           {show.header && <MakeGamePage show={show} />}

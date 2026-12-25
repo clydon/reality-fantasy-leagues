@@ -8,19 +8,19 @@ import { memo, startTransition, useEffect, useMemo, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { gamesOf, type Hub } from "@/lib/hub/channels";
 import { hasNew, peopleOn } from "@/lib/hub/below";
-import { useHubNumber, type Couch, type CouchHub, type Home } from "../../data";
+import { useHubNumber, useSolo, type Couch, type CouchHub, type Home } from "../../data";
 import { NavLink, useNav } from "../../nav";
 import { paths } from "../../routes";
+import { PoolCard, poolShown } from "../../show/solo";
 import { Loaded } from "../../ui/loaded";
-import { PlaceChip } from "../../ui/place-chip";
+import { SectionHead } from "../../ui/parts";
+import { isDanger, PlaceChip } from "../../ui/place-chip";
 import { NextUp } from "../next-thing";
-import { isDanger } from "../plate-rows";
-import { PlayOnYourOwn } from "../solo-hub";
 import { sized } from "./parts";
 import { People, Talked, Week } from "./below";
 import { Life, type Asking } from "./talk";
 
-export const Under = memo(function Under({ home, couch, hub, h, asking }: { home: Home; couch: Couch | null; hub: CouchHub | undefined; h: Hub; asking: Asking }) {
+export const Under = memo(function Under({ home, couch, hub, h, asking, asked = false }: { home: Home; couch: Couch | null; hub: CouchHub | undefined; h: Hub; asking: Asking; /** The page has the one next thing at its top (first-page.tsx), and no row over this. */ asked?: boolean }) {
   // Half of all there is to draw, out of sight, and on a first visit the couch's read is still to come: made once the first view's on screen.
   const [made, setMade] = useState(!!hub || !couch);
   const people = useMemo(() => peopleOn(h, couch), [h, couch]);
@@ -34,19 +34,38 @@ export const Under = memo(function Under({ home, couch, hub, h, asking }: { home
   return (
     <Loaded fallback={<UnderLoading />}>
       {/* The first thing under the row shows its head at the screen's foot, where no league's line does: there's more below. */}
-      <div className={h.leagues.length ? "" : "[&>:first-child]:!mt-0 [&>:first-child]:!pt-2"}>
+      <div className={h.leagues.length || asked ? "" : "[&>:first-child]:!mt-0 [&>:first-child]:!pt-2"}>
       <Week h={h} home={home} couch={couch} />
       {couch && <Life h={h} people={people.length ? <People people={people} h={h} home={home} couch={couch} asking={asking} /> : null} />}
       {!hasNew(people) && <Talked h={h} home={home} />}
       <Games h={h} hub={hub} />
       <BigNumber h={h} />
-      <NextUp home={home} couch={couch} className="mx-4 mt-12" quiet />
+      {!asked && <NextUp home={home} couch={couch} className="mx-4 mt-12" quiet />}
       {!couch && <PlayOnYourOwn home={home} />}
       </div>
       <Foot />
     </Loaded>
   );
 });
+
+/** On no couch: each of your shows' public pool (two at most here, soonest first). */
+function PlayOnYourOwn({ home }: { home: Home }) {
+  const nav = useNav();
+  const { data } = useSolo();
+  if (!data) return <div aria-busy className="mx-4 mt-8 h-44 animate-pulse rounded-[4px] bg-card" />;
+  const pools = data.seasons.filter((s) => poolShown(s.pool)).slice(0, 2);
+  if (!pools.length) return null;
+  return (
+    <section className="mt-8" data-play-solo>
+      <SectionHead title="Play on your own" aside="No couch needed" />
+      <div className="px-4">
+        {pools.map((s) => (
+          <PoolCard key={s.seasonId} info={s.pool} art={home.shows.find((h) => h.seasonId === s.seasonId)?.show.artUrl ?? null} onOpen={() => nav.push(`${paths.show(s.seasonId, "games")}?page=pool`)} />
+        ))}
+      </div>
+    </section>
+  );
+}
 
 /** The page's foot, said quietly (the user, 2026-12-24: "a subtle small text footer ... so I can show people"): the front page, which answers anybody at
  *  its own address, signed in or not; what this is; the terms. */

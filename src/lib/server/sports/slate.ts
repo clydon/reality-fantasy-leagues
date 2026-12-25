@@ -412,7 +412,7 @@ export async function syncSlate(seasonId: string, opts: { providers?: SportsProv
       out.appended = windows.length - first;
     }
     await insertLinks(c, seasonId, p.id, slate.league, place);
-    // Each touched episode's air time: its first game's start (a week's lock, the guide's time).
+    // Each touched episode's air time: its first game's start (a week's lock, the time Home's week says).
     const touched = [...new Set([...place.map((x) => x.episode), ...events.map((e) => linkedTo.get(e.id)).filter((x): x is number => x !== undefined)])];
     if (touched.length) {
       await c.query(

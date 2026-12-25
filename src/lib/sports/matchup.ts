@@ -61,10 +61,10 @@ export function readOdds(o: EspnOdds | undefined): Odds | null {
 export const MONEYLINE = 100;
 
 /**
- * A line in words, as the scores strip says it under a game still to come (docs/PLAN-sports-couch.md A1): the favourite and the
+ * A line in words, as a game still to come says it (docs/PLAN-sports-couch.md A1): the favourite and the
  * points they give, "LAC by 3" (the book's "LAC -3"), or "Even" for a pick'em line. Never the book's name, never American odds
  * (the user, 2026-11-22: points, never money). A moneyline (hockey's and baseball's "WSH -155": 100 or more is American odds, never a
- * spread) says the favourite alone, "WSH favored" (the NHL live test: the strip said "WSH by 155"). Null when the line names no
+ * spread) says the favourite alone, "WSH favored" (the NHL live test: it said "WSH by 155"). Null when the line names no
  * favourite (an over/under alone).
  */
 export function lineWords(details: string | null | undefined): string | null {

@@ -72,7 +72,7 @@ export function usePushedPage(key: string, owns: string[] = []) {
 const noop = () => () => {};
 
 /** `back`: where back returns you, as its label ("Home"). */
-/** `end`: one control at the bar's right (the guide's Add, the design round's step 7). */
+/** `end`: one control at the bar's right (the design round's step 7). */
 /** `head`: the page's own top, a picture with its title on it (Scoring): Back sits on it, and the bar comes in once it has scrolled off. */
 export function PushedPage({ open, onClose, title, back = "Back", end, head, children }: { open: boolean; onClose: () => void; title: ReactNode; back?: string; end?: ReactNode; head?: ReactNode; children: ReactNode }) {
   const [away, setAway] = useState(false);

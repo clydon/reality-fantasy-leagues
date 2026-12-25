@@ -16,7 +16,7 @@ import { plainStart } from "./gallery-bold/flags";
 import { lockWords } from "./gallery-bold/model";
 import { TeamMark } from "../sports/parts";
 import { openSports, startOn } from "../sports/sheets";
-import { useStripGames } from "../hub/scores-strip";
+import { useStripGames } from "../sports/strip-games";
 import type { Bug } from "../sports/scorebug";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import { begun as hasBegun, isOver, useGameScores, useNow } from "../sports/scores";
@@ -31,8 +31,7 @@ import { leagueName } from "@/lib/sports/matchup";
 import { playName } from "@/lib/sports/play-name";
 import { moveWords } from "@/lib/sports/game-glance";
 import { verbLine } from "../games";
-import { isDanger } from "../hub/plate-rows";
-import { PlaceChip } from "../ui/place-chip";
+import { isDanger, PlaceChip } from "../ui/place-chip";
 import { draftSoonWords, draftWhen } from "../show/draft-words";
 import { seasonTail, seasonWord } from "@/lib/game/season-name.js";
 
@@ -268,7 +267,7 @@ function kickWords(at: string | null, now: number): string {
 
 /**
  * On now & soon (round e3y; BACKLOG 474, the user, 2026-12-13: "you just randomly look up at the tv and want an easy way into a casual
- * game"): the games of your leagues on now or later today (the Scores strip's own list, held as it holds them), a card each to swipe,
+ * game"): the games of your leagues on now or later today (sports/strip-games.ts's list, held as every score is), a card each to swipe,
  * yours first; a tap opens a game on it. "Every team" behind it, a grid of the league's teams.
  */
 function OnNowSoon({ home, couch, onTeams, listed }: { home: Home; couch: Couch | null; onTeams: (() => void) | null; listed: Set<string> }) {

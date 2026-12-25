@@ -2,7 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, ChartColumn, ChevronDown, ChevronRight, Crown, Gamepad2, Repeat, RotateCcw, Shield, Trophy, Tv, UserPlus, Users, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Repeat, RotateCcw, Shield, Trophy, Tv, UserPlus, Users, type LucideIcon } from "lucide-react";
 import { calledOf } from "@/lib/game/cast-name.js";
 import { againstEach, againstSaid, COUCH_POINTS, leadWorthNaming, winsOf, type PlayedGame, type PointKind, type WinRow } from "@/lib/game/couch-standings";
 import {
@@ -36,7 +36,7 @@ import { Face } from "../show/parts";
 import { Avatar } from "../ui/bars";
 import { FitLine, FitName } from "../ui/fit-line";
 import { PushedPage, usePushedPage } from "../ui/page";
-import { Btn, Row, SectionHead } from "../ui/parts";
+import { Btn, SectionHead } from "../ui/parts";
 import { ShowArt } from "../ui/show-bar";
 import { openCouchSheet } from "../couch/couch-sheets";
 import { goneHome } from "../show/finish";
@@ -44,23 +44,19 @@ import { useShow } from "../show/use-show";
 import { useGameDrill } from "../show/game-sheets";
 import { seasonTail } from "@/lib/game/season-name.js";
 
-// More on the couch (the mock's refine.js and couchpages.js): rows on the hub, each opening a page pushed over it
-// (?page=), so the back gesture closes it. Real since step 8 (Hub I), from the couch's own games as you may see them
-// (couch-hub.ts): power rankings, Commercial break's games, By the numbers (cast stats since step 3, the couch's
+// The couch's pages (the mock's refine.js and couchpages.js), each pushed over Home (?page=), so the back gesture closes it. They have no list there: each is
+// opened where somebody would look for it, from the couch's name (couch-sheets.tsx) or from who's on a show (channels/sheets.tsx). Real since step 8 (Hub I),
+// from the couch's own games as you may see them (couch-hub.ts): power rankings, By the numbers (cast stats since step 3, the couch's
 // accolades now), Previously on (each show's story up to where you are) and the trophy shelf (once a season has ended).
-// Couch verdicts (step 12 part 1) went with Rate it's stars on 2026-11-01 (docs/PLAN-gif-reactions.md); Commercial break's This week only has each
-// show's Call it and the couch's polls since part 2 (calls.ts, polls.ts couchThisWeek), and each show's bingo card and this week's
-// trivia since part 3 (bingo.ts, trivia.ts). Commercial break is called All games since 2026-10-31 (the user), with a gamepad
-// for its icon; its key and ?page= stay "break".
+// A page of every game was one of them (?page=break): that address opens the Games sheet now (screens/home.tsx).
 
 const PAGES = {
   // It was "Power rankings", over points for joining in: whoever opened it for who's winning read the wrong person as ahead (look-couch-spec.md).
-  rankings: { title: "Who joins in", line: "Points for playing, watching and talking", icon: Trophy },
-  break: { title: "All games", line: "Every game on the couch · join any", icon: Gamepad2 },
-  numbers: { title: "By the numbers", line: "What stands out, on the couch and on your shows", icon: ChartColumn },
-  previously: { title: "Previously on", line: "The story so far, up to where you are", icon: Tv },
-  trophies: { title: "Trophy shelf", line: "Who has won what", icon: Crown },
-} as const satisfies Record<string, { title: string; line: string; icon: LucideIcon }>;
+  rankings: "Who joins in",
+  numbers: "By the numbers",
+  previously: "Previously on",
+  trophies: "Trophy shelf",
+};
 type PageKey = keyof typeof PAGES;
 
 /** The shows By the numbers and Previously on cover: the ones you follow and have started (or see everything of). */
@@ -106,59 +102,10 @@ function wonMost(wins: WinRow[], me: string): { head: string; who: string; won: 
 }
 const finishedGames = (hub: CouchHub | undefined) => (hub?.played ?? []).filter((g) => g.ended).length;
 
-/** What each row says now, true of what its page counts. */
-function rowLines(home: Home, hub: CouchHub | undefined): Partial<Record<PageKey, string>> {
-  const r = hub?.rankings;
-  const said = r ? joinsIn(r.year ?? r.all, home.user.id) : null;
-  const n = hub?.games.filter((g) => !g.ended).length ?? 0;
-  const won = wonMost(wonBy(hub), home.user.id);
-  return {
-    rankings: said && r && r.all.length > 1 ? said.head : undefined,
-    break: hub ? (n ? `${n} ${n === 1 ? "game" : "games"} you're in · join any` : undefined) : undefined,
-    trophies: won ? `${won.head}, ${won.won} of ${finishedGames(hub)}` : undefined,
-  };
-}
-
-function MoreRow({ k, line }: { k: PageKey; line?: string }) {
-  const page = usePushedPage(k);
-  const p = PAGES[k];
-  return (
-    <span data-more={k} className="contents">
-      <Row icon={p.icon} title={p.title} detail={line ?? p.line} onClick={page.show} />
-    </span>
-  );
-}
-
-/**
- * The rows, each only once it has something: power rankings once there's a couch (joining it is Couch points), Previously on once you've
- * started a show, the trophy shelf once a season the couch played has ended.
- */
-export function MoreOnTheCouch({ home, hub }: { home: Home; hub: CouchHub | undefined }) {
-  const lines = rowLines(home, hub);
-  const started = storyShows(home).length > 0;
-  const keys: PageKey[] = [
-    ...(hub?.rankings ? (["rankings"] as const) : []),
-    // All games folded into Home's Games sheet (the census's second answer, Home's round); ?page=break opens that sheet.
-    "numbers",
-    ...(started ? (["previously"] as const) : []),
-    ...(hub?.trophies ? (["trophies"] as const) : []),
-  ];
-  return (
-    <section className="mt-8" data-more-couch>
-      <SectionHead title="More on the couch" />
-      <div className="flex flex-col border-b border-border px-4">
-        {keys.map((k) => (
-          <MoreRow key={k} k={k} line={lines[k]} />
-        ))}
-      </div>
-    </section>
-  );
-}
-
 function CouchPage({ k, title, children }: { k: PageKey; title?: string; children: ReactNode }) {
   const page = usePushedPage(k, k === "previously" ? ["show"] : []);
   return (
-    <PushedPage open={page.open} onClose={page.close} title={title ?? PAGES[k].title} back="Home">
+    <PushedPage open={page.open} onClose={page.close} title={title ?? PAGES[k]} back="Home">
       <div data-couch-page={k} className="mb-10 pb-4">
         {children}
       </div>
