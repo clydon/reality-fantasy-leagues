@@ -80,10 +80,11 @@ async function build() {
 
 const TYPES = { ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg", ".json": "application/json", ".woff2": "font/woff2" };
 const FONTS = `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&display=block">`;
-async function serve(port) {
+/** `port`: that one, or (0) whichever's free: two people's labs are often up at once. */
+async function serve(asked) {
   const made = await build();
   const server = http.createServer((q, r) => {
-    const at = new URL(q.url, `http://127.0.0.1:${port}`);
+    const at = new URL(q.url, "http://127.0.0.1");
     if (at.pathname === "/page.js") return r.writeHead(200, { "content-type": "text/javascript" }).end(made.js);
     if (at.pathname === "/page.css") return r.writeHead(200, { "content-type": "text/css" }).end(made.css);
     if (path.extname(at.pathname)) {
@@ -94,7 +95,8 @@ async function serve(port) {
     if (at.pathname.startsWith("/api/")) return r.writeHead(404).end("{}");
     r.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(`<!doctype html><html lang="en" class="dark h-full antialiased"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${FONTS}<link rel="stylesheet" href="/page.css"></head><body class="min-h-full"><div id="root" class="nd"></div><script src="/page.js"></script></body></html>`);
   });
-  await new Promise((ok, no) => server.once("error", no).listen(port, "127.0.0.1", ok));
+  const port = asked || (await require("./listen")(server));
+  if (asked) await new Promise((ok, no) => server.once("error", no).listen(port, "127.0.0.1", ok));
   return { url: `http://127.0.0.1:${port}`, close: () => new Promise((ok) => (server.closeAllConnections(), server.close(ok))) };
 }
 
@@ -105,7 +107,7 @@ async function shots() {
   const whole = args.includes("--whole");
   const out = path.resolve(arg("out", path.join(OWN, "shots")));
   fs.mkdirSync(out, { recursive: true });
-  const s = await serve(Number(arg("port", "3192")));
+  const s = await serve(Number(arg("port", "0")));
   process.env.BASE = s.url;
   const { open } = require("./browser");
   const { page, close } = await open({ width: w, height: h });
