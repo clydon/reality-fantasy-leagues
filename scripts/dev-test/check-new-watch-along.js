@@ -1188,7 +1188,7 @@ const MIN = 60_000;
       const soloSeason = so.seasonId;
       await sp.goto(`${BASE}/show/${soloSeason}/tonight?page=watch&ep=4`, { waitUntil: "load" });
       await sp.locator(`${layer} [data-watch-start]`).waitFor({ timeout: 20_000 });
-      check(sp.url().includes(`/show/${soloSeason}/tonight`) && /your way/i.test(await sp.locator("[data-watch-start]").innerText()), "it opens the show's watch along, your way (no couch)");
+      check(sp.url().includes(`/show/${soloSeason}/tonight`) && (await sp.locator('[data-start="stream"]').count()) === 1 && !/couch/i.test(await sp.locator("[data-watch-start]").innerText()), "it opens the show's watch along, and says nothing of a couch (there's none)", await sp.locator("[data-watch-start]").innerText());
       await started(sp, sp.locator('[data-start="stream"]'));
       await sp.locator("[data-talk-here='0']").waitFor({ timeout: 10_000 }).catch(() => {});
       check(/Just you/.test(await sp.locator(layer).innerText()), "alone: what you say stays yours");

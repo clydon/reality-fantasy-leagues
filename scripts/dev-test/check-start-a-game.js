@@ -391,6 +391,7 @@ async function browserHalf(pool, fx, bot) {
   await openSheet();
   await tap('[data-gallery-lead="fantasy"], [data-gallery-base="fantasy"]');
   await page.locator("[data-gallery=base]").waitFor({ timeout: 10000 });
+  await tap('[data-setup-row="length"]');
   await tap("[data-gallery-option=length-next]");
   await tap("[data-gallery-save]");
   await page.waitForFunction(() => /Saved/.test(document.querySelector("[data-toast]")?.textContent || ""), null, { timeout: 10000 }).catch(() => {});
@@ -403,6 +404,7 @@ async function browserHalf(pool, fx, bot) {
   check((await page.locator(savedTile).count()) === 1, "...under Saved, at the end of Start a game");
   await tap(savedTile);
   await page.locator("[data-gallery=base]").waitFor({ timeout: 10000 }).catch(() => {});
+  await tap('[data-setup-row="length"]');
   check((await page.locator("[data-gallery-option=length-next][data-chosen]").count()) === 1, "...reopened on its screen, for the length it was saved with");
   await tap("[data-gallery-save]");
   await page.waitForFunction(() => /Taken off/.test(document.querySelector("[data-toast]")?.textContent || ""), null, { timeout: 10000 }).catch(() => {});
@@ -427,6 +429,7 @@ async function browserHalf(pool, fx, bot) {
     await openSheet();
     await tap('[data-gallery-lead="fantasy"], [data-gallery-base="fantasy"]');
     await page.locator("[data-gallery=base]").waitFor({ timeout: 10000 });
+    await tap('[data-setup-row="length"]');
     const inc = page.locator("[data-gallery-option=late]");
     check((await inc.count()) === 1, "Include it: offered while Episode 6 is on");
     if (await inc.count()) {
@@ -442,9 +445,8 @@ async function browserHalf(pool, fx, bot) {
   // Describe: the wait, the result, Start it to Ready to start.
   await openSheet();
   bot.delayMs = 2500;
-  await tap("[data-gallery-describe]");
-  await page.locator("[data-gallery-describe-words]").fill(g01().words);
-  await tap("[data-gallery-describe-build]");
+  await page.locator("[data-gallery-say]").fill(g01().words);
+  await tap("[data-gallery-say-go]");
   await page.locator("[data-gallery-describe=wait]").waitFor({ timeout: 10000 });
   await shot("07-wait");
   await page.locator("[data-gallery-describe=result]").waitFor({ timeout: 30000 });
@@ -462,20 +464,20 @@ async function browserHalf(pool, fx, bot) {
   // E1d: words asking for computer players: our AI's answer has them beside the game, and the game's own screen under the answer
   // says them on Who's playing (Describe's round 3).
   await openSheet();
-  await tap("[data-gallery-describe]");
-  await page.locator("[data-gallery-describe-words]").fill(g01().words + BOTS_WORDS);
-  await tap("[data-gallery-describe-build]");
+  await page.locator("[data-gallery-say]").fill(g01().words + BOTS_WORDS);
+  await tap("[data-gallery-say-go]");
   await page.locator("[data-gallery-describe=result]").waitFor({ timeout: 30000 });
   const who = (await page.locator('[data-describe-game] [data-gallery-row="who"]').first().locator("xpath=..").innerText().catch(() => "")).replace(/\s+/g, " ");
   check(/2 (computer players|bots)/.test(who), `...words asking for two computer players: the game's screen has them (${who.slice(0, 160)})`);
 
   // Leaving it: a See it toast.
   await openSheet();
-  await tap("[data-gallery-describe]");
-  await page.locator("[data-gallery-describe-words]").fill(g01().words);
-  await tap("[data-gallery-describe-build]");
+  await page.locator("[data-gallery-say]").fill(g01().words);
+  await tap("[data-gallery-say-go]");
   await page.locator("[data-gallery-describe=wait]").waitFor({ timeout: 10000 });
-  await page.locator("[data-sheet-back]").click();
+  // (A bare tap: browser.js's click waits for the page's reads, and the ask is one: it left after the answer was in.)
+  const bk = await page.locator("[data-sheet-back]").boundingBox();
+  await page.mouse.click(bk.x + bk.width / 2, bk.y + bk.height / 2);
   await page.waitForFunction(() => /ready/.test(document.querySelector("[data-toast]")?.textContent || ""), null, { timeout: 30000 }).catch(() => {});
   const seeIt = page.locator('[data-toast] button:has-text("See it")');
   check((await seeIt.count()) === 1, "leaving Describe: a See it toast when it's ready");
