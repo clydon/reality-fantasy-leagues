@@ -74,9 +74,10 @@ export function Channels({ home: read, couch, hub }: { home: Home; couch: Couch 
     return () => clearTimeout(t);
   }, [up]);
   // Nothing to put on: nobody here has said what they watch, or it's all out of season or over. (Known once their sport's reads are in, and not before: a slow
-  // line isn't nothing on.) Somebody here for one game has that, whatever its league is doing.
+  // line isn't nothing on.) Somebody here for one game has that, whatever its league is doing (with a move due on it the league's in the row, with no games of its own).
   const one = useMemo(() => oneSportGame(home), [home]);
-  if (ready && !h.row.length) return one ? <OneGame one={one} h={h} home={home} hub={hub} /> : <FirstPage h={h} home={home} couch={couch} hub={hub} />;
+  if (ready && one && h.row.every((c) => c.kind === "league" && c.league === one.league && !c.games.length)) return <OneGame one={one} h={h} home={home} hub={hub} />;
+  if (ready && !h.row.length) return <FirstPage h={h} home={home} couch={couch} hub={hub} />;
   // (Made only once it goes up, so the first channel it draws is the one it opens on.)
   return up ? <Page h={h} home={home} couch={couch} hub={hub} sure={sure} waiting={!ready} /> : <ChannelsLoading />;
 }
@@ -85,7 +86,8 @@ export function Channels({ home: read, couch, hub }: { home: Home; couch: Couch 
 function OneGame({ one, h, home, hub }: { one: One; h: Hub; home: Home; hub: CouchHub | undefined }) {
   const { c, none } = useOneGame(one, home, h);
   const its = useMemo(() => (c ? { ...h, row: [c] } : h), [h, c]);
-  if (none) return <FirstPage h={h} home={home} couch={null} hub={hub} />;
+  // (No game to be found behind it: what there'd be for anybody else.)
+  if (none) return h.row.length ? <Page h={h} home={home} couch={null} hub={hub} sure waiting={false} /> : <FirstPage h={h} home={home} couch={null} hub={hub} />;
   return c ? <Page h={its} home={home} couch={null} hub={hub} sure waiting={false} /> : <ChannelsLoading />;
 }
 

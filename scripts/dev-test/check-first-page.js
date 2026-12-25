@@ -15,6 +15,7 @@
 //   overtwo     two of them, on a couch; overmany: five, three across and the rest a tap away
 //   guest       here for one game of a sport that isn't playing now, their pick in: that game is Home itself, large, their side lit, what they said and the way
 //               in; who's in it with them; and nobody asks what they watch, or who with
+//   guestdue    the same, with nothing said yet: Who wins? is the one yellow thing, and opens it
 //   guestover   the same, once it's over: only that it is, till they ask for the score; then who won, against what they said
 //   guests      here for two of them: a line each on a first page
 //   watchers    a friend shares what they watch: Home itself, on the friend's show
@@ -104,9 +105,9 @@ const ON = TEAMS[month >= 9 || month === 1 ? "nfl" : month <= 3 ? "nba" : "mlb"]
   const [over, on] = [await seasons("completed"), await seasons("airing")];
   if (over.length < 5 || !on.length) throw new Error("this database wants five finished seasons with pictures, and one on the air");
   const follow = (p, s, n, days = 0) => q("INSERT INTO show_follows (user_id, season_id, following, seen_through, created_at, seen_at) VALUES ($1, $2, true, $3, now() - $4 * interval '1 day', now() - $4 * interval '1 day')", [p.id, s.id, n, days]);
-  /** A game somebody else runs, on a season made for it, with `p` a guest in it: "Call it" on one game of a league (`sport`; `final`: how it ended, theirs first), or a
-   *  Survival Pool on a show. */
-  const gameOf = async (p, key, { sport = null, days, name, final = null }) => {
+  /** A game somebody else runs, on a season made for it, with `p` a guest in it: "Call it" on one game of a league (`sport`; `final`: how it ended, theirs first; `picked`:
+   *  whether they've said), or a Survival Pool on a show. */
+  const gameOf = async (p, key, { sport = null, days, name, final = null, picked = true }) => {
     const host = await person(`${key}_host`);
     const id = await couch(`${host.name}’s couch`, host);
     const at = new Date(Date.now() + days * 86_400_000);
@@ -146,8 +147,7 @@ const ON = TEAMS[month >= 9 || month === 1 ? "nfl" : month <= 3 ? "nba" : "mlb"]
     }
     const [league] = await q("INSERT INTO leagues (name, slug, join_code, state, created_by, couch_id) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id", [sport ? "Call it" : "Survival Pool", `zt-fp-${key}`, `ZFP${key.slice(-4).toUpperCase()}`, JSON.stringify(state), host.id, id]);
     for (const [i, x] of [host, p].entries()) await q("INSERT INTO league_memberships (league_id, user_id, player_id, role) VALUES ($1, $2, $3, $4)", [league.id, x.id, state.players[i].id, i ? "member" : "commissioner"]);
-    // Both picks are in: with one still to make, the league it's in is up for that.
-    if (sport) for (const [i, x] of [host, p].entries()) await q("INSERT INTO game_answers (league_id, player_id, question, episode, answer, answered_by) VALUES ($1, $2, 'winner', 1, $3, $4)", [league.id, state.players[i].id, JSON.stringify(i ? us[1] : them[0]), x.id]);
+    if (sport) for (const [i, x] of [host, p].entries()) if (!i || picked) await q("INSERT INTO game_answers (league_id, player_id, question, episode, answer, answered_by) VALUES ($1, $2, 'winner', 1, $3, $4)", [league.id, state.players[i].id, JSON.stringify(i ? us[1] : them[0]), x.id]);
     return { league: league.id, season: season.id, host: host.name };
   };
 
@@ -332,6 +332,21 @@ const ON = TEAMS[month >= 9 || month === 1 ? "nfl" : month <= 3 ? "nba" : "mlb"]
         check((await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0, `${k}: nothing wider than the phone`);
         await page.locator('[data-act="matchup"]').first().tap();
         check(await goes(page, new RegExp(p.league)), `${k}: and it opens`, page.url());
+      },
+    },
+    guestdue: {
+      home: true,
+      make: async () => {
+        const p = await person("guestdue");
+        return Object.assign(p, await gameOf(p, "guestdue", { sport: OFF, days: 1, picked: false }));
+      },
+      ok: async (page, k, p) => {
+        await has(page, k, [['[data-band="zt-fp-guestdue"]', "the game, its two halves"], ['[data-act="move"]', "what's theirs to do"]], [["[data-yours]:visible", "neither side lit"], ["[data-next-thing]", "nobody asks what they watch, or who with"]]);
+        await read(page, k, new RegExp(`${RIVAL[OFF[0]][2]} at ${OFF[3]}`, "i"), /Tomorrow at/, /Who wins|Pick who wins/i);
+        const yellow = await page.evaluate(() => [...document.querySelectorAll("[data-stage] a, [data-stage] button")].filter((e) => !e.closest("[data-beside]") && [e, ...e.querySelectorAll("*")].some((x) => x.classList.contains("bg-chyron") && x.getBoundingClientRect().width > 100)).length);
+        check(yellow === 1, `${k}: and it's the one yellow thing`, yellow);
+        await page.locator('[data-act="move"]').first().tap();
+        check(await goes(page, new RegExp(p.season)), `${k}: and it opens`, page.url());
       },
     },
     guestover: {
