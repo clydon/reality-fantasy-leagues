@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronDown, ChevronRight } from "lucide-react";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { NavLink } from "../../nav";
 
 // A game in sentences (docs/design-round/replacements-spec.md; the user, 2026-12-24: "easily understood by Grandma but data lover has the levers"). Read down
@@ -39,20 +39,51 @@ export function Answer({ children, open }: { children: string; open?: boolean })
 function Said({ r, open }: { r: Rule; open?: boolean }) {
   return (
     <>
-      {r.before && <>{r.before} </>}
+      {r.before && (r.answer ? `${r.before} ` : r.before)}
       {r.change ? <Answer open={open}>{r.answer}</Answer> : r.answer}
-      {r.after && (/^[.,?]/.test(r.after) ? r.after : <> {r.after}</>)}
+      {r.after && (/^[.,?]/.test(r.after) ? r.after : ` ${r.after}`)}
     </>
   );
 }
 
+/** The rows: each sentence that can change on its own, and those that can't, run together where they stand side by side. */
+function rowsOf(rules: Rule[]): (Rule | Rule[])[] {
+  const rows: (Rule | Rule[])[] = [];
+  for (const r of rules) {
+    const last = rows.at(-1);
+    if (r.change || r.href) rows.push(r);
+    else if (Array.isArray(last)) last.push(r);
+    else rows.push([r]);
+  }
+  return rows;
+}
+
+const Usually = ({ r }: { r: Rule }) => (r.usually ? <small className="type-small mt-0.5 block text-muted-foreground">Usually {r.usually}</small> : null);
+
 export function Sentences({ rules, open, onOpen, foot }: { rules: Rule[]; open: string | null; onOpen: (id: string | null) => void; /** The last row: the way to every setting. */ foot?: ReactNode }) {
+  const row = "w-full border-border px-3.5 text-left";
   return (
     <div data-sentences={rules.length} className="overflow-hidden rounded-[6px] bg-card">
-      {rules.map((r) => {
+      {rowsOf(rules).map((r) => {
+        if (Array.isArray(r))
+          return (
+            <div key={r[0].id} data-rule={r.map((x) => x.id).join(" ")} className="border-t border-border first:border-t-0">
+              <p className={`py-3 ${row}`}>
+                <span className={`${TEXT} leading-[1.45]`}>
+                  {r.map((x, i) => (
+                    <Fragment key={x.id}>
+                      {i > 0 && " "}
+                      <Said r={x} />
+                    </Fragment>
+                  ))}
+                </span>
+                {r.map((x) => (
+                  <Usually key={x.id} r={x} />
+                ))}
+              </p>
+            </div>
+          );
         const on = open === r.id;
-        const usually = r.usually ? <small className="type-small mt-0.5 block text-muted-foreground">Usually {r.usually}</small> : null;
-        const row = "w-full border-border px-3.5 text-left";
         return (
           <div key={r.id} data-rule={r.id} data-can={r.change ? "yes" : undefined} className="border-t border-border first:border-t-0">
             {r.change ? (
@@ -60,22 +91,15 @@ export function Sentences({ rules, open, onOpen, foot }: { rules: Rule[]; open: 
                 <span className={`${TEXT} leading-[1.7]`}>
                   <Said r={r} open={on} />
                 </span>
-                {usually}
+                <Usually r={r} />
               </button>
-            ) : r.href ? (
-              <NavLink href={r.href} className={`nd-press flex min-h-[52px] items-center gap-3 py-3 ${row} ${FOCUS}`}>
+            ) : (
+              <NavLink href={r.href!} className={`nd-press flex min-h-[52px] items-center gap-3 py-3 ${row} ${FOCUS}`}>
                 <span className={`${TEXT} min-w-0 flex-1 leading-[1.4]`}>
                   <Said r={r} />
                 </span>
                 <ChevronRight className="-mr-1 size-[18px] flex-none text-muted-foreground" aria-hidden />
               </NavLink>
-            ) : (
-              <p className={`py-3 ${row}`}>
-                <span className={`${TEXT} leading-[1.4]`}>
-                  <Said r={r} />
-                </span>
-                {usually}
-              </p>
             )}
             {on && r.change && (
               <div data-rule-open={r.id} className="nd-unfold px-3.5 pb-3.5 pt-0.5">

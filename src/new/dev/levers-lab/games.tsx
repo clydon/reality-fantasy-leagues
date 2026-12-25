@@ -2,12 +2,14 @@
 
 // The two games the lab reads out, as their rules, and as every setting they have (docs/design-round/replacements-shape.md, 6 and 7). Each choice says what it
 // would do with this couch's own people: the server would work that out from the game as it stands; here it's worked out from the made-up one.
+import { Lock, Tv } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type { Drawing } from "../../manage/rules/drawn";
 import type { SettingGroup } from "../../manage/rules/every";
 import { AllAtOnce, Both, HowMany, InOrder, JustOut, NewOne, SoMany, Trade, Ways, type Way } from "../../manage/rules/lever";
 import type { Rule } from "../../manage/rules/sentences";
 import { num } from "../../show/replace/types";
+import { Avatar } from "../../ui/bars";
 import { castOf, COUCH, CUP, cupPoints, friend, LEAGUE, type World } from "./couch";
 
 export type GameKey = "league" | "cup" | "outlast";
@@ -28,7 +30,8 @@ export interface Set {
 export const LEAGUE_SET: Set = { people: 5, play: 3, same: "can", due: "watch", out: "new", two: "both", swap: "no", win: "week", long: "finale" };
 export const CUP_SET: Set = { people: 3, play: 3, same: "cant", due: "watch", out: "new", two: "behind", swap: "no", win: "total", long: "finale" };
 
-const OUT: Record<Set["out"], string> = { new: "Pick someone new", short: "Only if you’re short", merge: "Not till the merge", out: "Out is out" };
+const OUT: Record<Set["out"], string> = { new: "Pick someone new", short: "Pick someone new if you’re short", merge: "Nobody new till the merge", out: "Out is out" };
+const MERGE = "Nobody new till the merge, then everybody fills up";
 const TWO: Record<Set["two"], string> = { behind: "Whoever’s behind goes first", ahead: "Whoever’s ahead goes first", turns: "You take turns going first", both: "You both get them" };
 const SWAP: Record<Set["swap"], string> = { no: "No", one: "1 an episode", third: "1 every 3 episodes", any: "As many as you like" };
 const DUE: Record<Set["due"], string> = { watch: "Before you watch", airs: "When it airs" };
@@ -51,12 +54,12 @@ export function useGame(w: World, game: GameKey, at: At, start: Partial<Set> = {
       ? [
           { id: "new", title: OUT.new, does: early ? "Your team’s always whole" : "This week Rose and Kim each pick somebody for Brady", draw: <NewOne out={a("Brady")} now={a("Mike")} /> },
           { id: "short", title: OUT.short, does: early ? "Once you can’t play 3" : "Rose and Kim can still play 3, so nobody picks yet", draw: <JustOut out={[a("Brady")]} /> },
-          ...(early ? [{ id: "merge", title: "Not till the merge, then everybody fills up", does: "Out is out until then", draw: <AllAtOnce out={[a("Patt"), a("Jenna")]} now={[a("Mike"), a("Lewis")]} /> }] : []),
+          ...(early ? [{ id: "merge", title: MERGE, does: "Out is out until then", draw: <AllAtOnce out={[a("Patt"), a("Jenna")]} now={[a("Mike"), a("Lewis")]} /> }] : []),
           { id: "out", title: OUT.out, does: early ? "What you draft is what you’ve got" : "Rose and Kim play on with 4", draw: <JustOut out={[a("Brady")]} /> },
         ]
       : [
           { id: "new", title: OUT.new, does: "This week: Rose for Patt, Mo for Rob", draw: <NewOne out={a("Patt")} now={a("Kilby")} /> },
-          { id: "merge", title: "Not till the merge, then everybody fills up", does: "Rose and Mo play on with 2 till Episode 7", draw: <AllAtOnce out={[a("Patt"), a("Rob")]} now={[a("Kilby"), a("Mike")]} /> },
+          { id: "merge", title: MERGE, does: "Rose and Mo play on with 2 till Episode 7", draw: <AllAtOnce out={[a("Patt"), a("Rob")]} now={[a("Kilby"), a("Mike")]} /> },
           { id: "out", title: OUT.out, does: "Rose and Mo play on with 2", draw: <JustOut out={[a("Patt"), a("Rob")]} /> },
         ];
   const twoWays: Way[] = [
@@ -141,13 +144,14 @@ export function useGame(w: World, game: GameKey, at: At, start: Partial<Set> = {
   const top = new Map(w.top.map((x) => [x.id, x.points]));
   const points_ = `Winning immunity is worth ${num(top.get("immunityChallengeWon") ?? 0)}, an idol ${num(top.get("advantagesGot") ?? 0)}, being voted out ${num(top.get("votedOut") ?? 0)}.`;
   const can = (node: ReactNode, when: At[]) => (when.includes(at) ? node : undefined);
-  const outAnswer = s.out === "merge" ? "Not till the merge" : OUT[s.out];
+  const outAnswer = OUT[s.out];
+  const outAfter = s.out === "merge" ? ", then everybody fills up." : ".";
   const rules: Rule[] =
     game === "outlast"
       ? [
           { id: "people", before: "You each have", answer: "4 people", after: "." },
           { id: "score", answer: "The longer they last, the more you score." },
-          { id: "out", before: "Somebody’s out?", answer: s.out === "out" ? "Out is out" : outAnswer, after: ".", change: can(change.out, ["start", "mid"]) },
+          { id: "out", before: "Somebody’s out?", answer: outAnswer, after: outAfter, change: can(change.out, ["start", "mid"]) },
           { id: "win", answer: "Most points at the end wins." },
         ]
       : game === "league"
@@ -156,14 +160,14 @@ export function useGame(w: World, game: GameKey, at: At, start: Partial<Set> = {
             { id: "same", before: "Two of you", answer: s.same === "can" ? "can have the same person" : "can’t have the same person", after: ".", change: can(change.same, ["start"]) },
             { id: "play", before: "Play", answer: `${s.play} of your ${s.people}`, after: "each episode.", change: can(change.play, ["start", "mid"]) },
             { id: "due", before: "Choose them", answer: DUE[s.due].toLowerCase(), after: ".", change: can(change.due, ["start", "mid"]) },
-            { id: "out", before: "Somebody’s out?", answer: outAnswer, after: ".", usually: s.out !== "new" ? "you pick someone new" : null, change: can(change.out, ["start", "mid"]) },
+            { id: "out", before: "Somebody’s out?", answer: outAnswer, after: outAfter, usually: s.out !== "new" ? "you pick someone new" : null, change: can(change.out, ["start", "mid"]) },
             { id: "win", before: s.win === "week" ? "Each week you play" : "", answer: s.win === "week" ? "one of the others" : "Most points at the end wins", after: ".", change: can(change.win, ["start"]) },
             { id: "long", before: "It runs", answer: s.long === "finale" ? "to the finale" : s.long === "merge" ? "to the merge" : "to Episode 10", after: ".", change: can(change.long, ["start", "mid"]) },
             { id: "points", answer: points_, href: "#scoring" },
           ]
         : [
             { id: "people", before: "You each have", answer: "3 people", after: ", and nobody else can have yours." },
-            { id: "out", before: "Somebody’s out?", answer: outAnswer, after: ".", change: can(change.out, ["start", "mid"]) },
+            { id: "out", before: "Somebody’s out?", answer: outAnswer, after: outAfter, usually: s.out !== "new" ? "you pick someone new" : null, change: can(change.out, ["start", "mid"]) },
             { id: "win", answer: "Most points at the end wins." },
             { id: "long", before: "It runs", answer: s.long === "finale" ? "to the finale" : "to the merge", after: ".", change: can(change.long, ["start", "mid"]) },
             { id: "points", answer: points_, href: "#scoring" },
@@ -177,6 +181,7 @@ export function useGame(w: World, game: GameKey, at: At, start: Partial<Set> = {
       settings: [
         { id: "people", name: "People each", value: String(s.people), usually: s.people !== 5 ? "5" : null, change: open(change.people, ["start"]) },
         ...(game === "league" ? [{ id: "play", name: "How many play", value: `${s.play} of ${s.people}`, usually: s.play !== 3 ? "3" : null, change: open(change.play, ["start", "mid"]) }] : []),
+        { id: "draft", name: "How you draft", value: shared ? "In private" : "Taking turns", page: at === "start" },
         { id: "same", name: "Two of you with the same person", value: shared ? "Yes" : "No", usually: shared ? null : "yes", change: open(change.same, ["start"]) },
         ...(game === "league"
           ? [
@@ -199,7 +204,7 @@ export function useGame(w: World, game: GameKey, at: At, start: Partial<Set> = {
     {
       name: "Points",
       settings: [
-        { id: "scoring", name: "What’s worth points", value: "24 things", page: true },
+        { id: "scoring", name: "What’s worth points", value: `${w.things} things`, page: true },
         { id: "extra", name: "Episodes that count extra", value: "The finale, double", usually: "none", page: at !== "text" },
         { id: "win", name: "How it’s won", value: s.win === "week" ? "Most weeks won" : "Most points", change: open(change.win, ["start"]) },
         ...(game === "league" ? [{ id: "playoffs", name: "Playoffs", value: "Top 2, last episode", page: at === "start" }] : []),
@@ -219,9 +224,56 @@ export function useGame(w: World, game: GameKey, at: At, start: Partial<Set> = {
     },
   ];
 
+  // The same facts as pictures (direction B).
   const drawn: Drawing[] = [
-    { id: "play", picture: <SoMany of={five} play={s.play} size={48} />, words: `${s.play} of your ${s.people} play each episode`, change: can(change.play, ["start", "mid"]) },
-    { id: "out", picture: <NewOne out={a("Brady")} now={a("Mike")} />, words: `Somebody’s out: ${outAnswer.toLowerCase()}`, change: can(change.out, ["start", "mid"]) },
+    { id: "play", picture: <SoMany of={five} play={s.play} size={50} />, words: `${s.play} of your ${s.people} play each episode`, change: can(change.play, ["start", "mid"]) },
+    {
+      id: "due",
+      picture: (
+        <span className="flex w-full items-center" aria-hidden>
+          <span className="h-1 flex-1 rounded-full bg-foreground/70" />
+          <span className="mx-1.5 grid size-8 place-items-center rounded-[3px] bg-secondary">
+            <Lock className="size-4" />
+          </span>
+          <span className="h-0.5 w-5 bg-border" />
+          <span className="ml-1.5 grid size-11 place-items-center rounded-[3px] bg-secondary">
+            <Tv className="size-6" />
+          </span>
+          <span className="h-0.5 w-16 bg-border" />
+        </span>
+      ),
+      words: s.due === "watch" ? "Chosen before you watch" : "Chosen before it airs",
+      change: can(change.due, ["start", "mid"]),
+    },
+    { id: "out", picture: <span className="origin-left scale-[1.45]"><NewOne out={a("Brady")} now={a("Mike")} /></span>, words: `Somebody’s out: ${outAnswer.toLowerCase()}`, change: can(change.out, ["start", "mid"]) },
+    {
+      id: "win",
+      picture: (
+        <span className="flex w-full items-center gap-2.5" aria-hidden>
+          <Avatar id="sam" name="Sam" size={36} />
+          <b className="type-num text-num">14.5</b>
+          <span className="flex h-2 flex-1 gap-[3px]">
+            <i className="flex-[14.5] bg-foreground" />
+            <i className="flex-[11] bg-muted-foreground/50" />
+          </span>
+          <b className="type-num text-num text-muted-foreground">11</b>
+          <Avatar id="mo" name="Mo" size={36} />
+        </span>
+      ),
+      words: "You play one of the others each week",
+    },
+    {
+      id: "long",
+      picture: (
+        <span className="flex w-full items-end gap-[5px]" aria-hidden>
+          {Array.from({ length: 13 }, (_, i) => (
+            <i key={i} className={`flex-1 rounded-[2px] ${i < ep ? "h-3 bg-foreground/70" : i === 12 ? "h-7 bg-foreground/25" : "h-3 bg-foreground/15"}`} />
+          ))}
+        </span>
+      ),
+      words: s.long === "finale" ? "To the finale, 13 episodes" : "To the merge, 7 episodes",
+      change: can(change.long, ["start", "mid"]),
+    },
   ];
   return { s, put, rules, groups, change, drawn, ep, cast: c };
 }

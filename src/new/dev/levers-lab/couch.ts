@@ -9,6 +9,10 @@ export interface World {
   art: string;
   cast: { id: string; name: string; call: string; photo: string; out: number | null; weeks: Record<string, number> }[];
   top: { id: string; label: string; points: number }[];
+  /** How many things are worth points. */
+  things: number;
+  /** NFL players nobody has, and a few of yours: what they really scored, week by week. */
+  nfl: { id: string; name: string; last: string; jersey: string; role: string; team: string; photo: string; weeks: Record<string, number>; mine: boolean }[];
 }
 
 export const FACES: Record<string, { name: string; face: string; colour: string }> = {
