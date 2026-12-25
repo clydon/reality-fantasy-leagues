@@ -3438,6 +3438,8 @@ Three runs at once on the real game: a party of five and four strangers against 
 - **950** Two chances for one game: the week's list had the Eagles at 67%, the matchup at 70%. Both come from the line (`game-line.ts`), but the list keeps the one it last read (6 points) and the matchup asks afresh (7). One reading for both. [S · sports]
 - **953** A question about a player slides out before his picture has come (a dark round for half a second). Ask for it as the break begins. [XS · watch along, the party]
 - **954** A break where nothing's near even still asks nothing: three that night, where only "How does the Eagles' next drive end?" was left, which is offered under Make a game and never asked by itself. It has four answers, and the party's row takes two (`midgame/parts.tsx` Pair). [S · look, then calls]
+- **955** The app closes itself (the user, 2026-12-24: "PWA have a stubborn habit of managing itself and closing on its own, is there anyway to solve this?"). A web app can't ask a phone to keep it, so make closing not matter: opened again, it's back at the exact spot (the page, how far down, the sheet that was open, what was half typed), from what's already on the phone, before anything's asked for. While a game or an episode's being watched, for as long as it's on, not `resume-page.ts`'s 20 minutes. iPhones too. [M · speed, look]
+- **956** After 955, if it isn't enough: a small Android app, this same site in a shell that may stay open during a game by its "Watching" notification. Android alone: iPhones only take one from the App Store. Not started. [L · the user's yes first]
 
 ### What the readers' test found (2026-12-24; 891 to 893)
 
