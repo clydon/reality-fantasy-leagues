@@ -96,7 +96,7 @@ export function revealedThrough(text: string): number | null {
 
 /**
  * The reveal lines that say nothing new, by id: the conversation is all the couch's games on the show, and each game someone
- * reveals in writes its own line, so a person in two games read "Andrew and Andrew revealed Ep 12" (the user, 2026-12-15). Only
+ * reveals in writes its own line, so a person in two games read "Riley and Riley revealed Ep 12" (the user, 2026-12-15). Only
  * the first line to take someone to an episode (or past it) is news. `lines`: oldest first, of one show.
  */
 export function repeatedReveals(lines: { id: string; userId: string | null; type: string; text?: string | null }[]): Set<string> {
