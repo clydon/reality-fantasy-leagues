@@ -313,7 +313,8 @@ function AmountWord({ amount, none, open, onOpen }: { amount: (typeof AMOUNTS)[n
       onClick={onOpen}
       className="nd-press relative z-[6] ml-auto flex h-10 flex-none items-center gap-1.5 pl-2 text-detail font-bold text-muted-foreground before:absolute before:-inset-y-0.5 before:inset-x-0 before:content-['']"
     >
-      <i aria-hidden className={`size-1.5 rounded-full ${amount === "off" || none ? "bg-edge" : "bg-[#ff4500]"}`} />
+      {/* (Its room is who's here's, on the narrowest phones: the word after it says the same.) */}
+      <i aria-hidden className={`size-1.5 rounded-full max-[359px]:hidden ${amount === "off" || none ? "bg-edge" : "bg-[#ff4500]"}`} />
       Reddit <span className="text-foreground">{none ? "none yet" : AMOUNTS.find((x) => x.k === amount)!.word.toLowerCase()}</span>
       <ChevronDown className="size-4" aria-hidden />
     </button>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { DoorClosed, LogOut } from "lucide-react";
 import { useMe } from "../session";
 import { Avatar } from "./bars";
@@ -34,9 +34,11 @@ export type CouchDoor = { name: string; who: { id: string; name: string }[]; on:
 const STOPPED: InIt["state"][] = ["paused", "ad", "lost"];
 const byGoing = (a: InIt, b: InIt) => STOPPED.indexOf(a.state) - STOPPED.indexOf(b.state);
 const SAID = { paused: "paused", ad: "in an ad break", lost: "dropped off" } as Record<InIt["state"], string>;
-/** The faces that fit beside Reddit's word, and yours; and on each side of the letters. */
+/** The faces that fit beside Reddit's word, and yours. */
 const FACES = 4;
-const SIDE = 2;
+/** What one takes of the line beside the letters: the first on its side of them with the gap by it, then the next, tucked behind that one's edge. The last may
+ *  have this much of the blank before Reddit's word. */
+const [FIRST, NEXT, GAP, BLANK] = [32, 18, 8, 6];
 
 type Props = {
   here: InIt[];
@@ -72,6 +74,36 @@ const Small = ({ h, i, className = "" }: { h: InIt; i: number; className?: strin
   </span>
 );
 
+/** What the line has left for faces beside the letters, once what's always there whole (`data-whole`: yours, the letters, the words) has its own. Read before
+ *  it's painted. `on`: what those say. */
+function useSpare(line: RefObject<HTMLElement | null>, on: string): number {
+  const [spare, setSpare] = useState(0);
+  useLayoutEffect(() => {
+    const el = line.current;
+    if (!el) return;
+    const look = () => setSpare([...el.querySelectorAll<HTMLElement>("[data-whole]")].reduce((left, x) => left - x.offsetWidth - GAP, el.clientWidth + GAP + BLANK));
+    look();
+    const sized = new ResizeObserver(look);
+    sized.observe(el);
+    return () => sized.disconnect();
+  }, [line, on]);
+  return spare;
+}
+/** Whose faces there's room for: whoever's named in the words, then one on each side of the letters, then another on each. */
+function fitting(here: InIt[], named: InIt | undefined, spare: number): Set<InIt> {
+  const fit = new Set<InIt>();
+  const take = (h: InIt | undefined, wide: number) => {
+    if (h && wide <= spare) (spare -= wide), fit.add(h);
+  };
+  take(named, FIRST);
+  for (const n of [0, 1])
+    for (const guests of [false, true]) {
+      const side = here.filter((h) => !!h.guest === guests);
+      if (side.filter((h) => fit.has(h)).length === n) take(side.find((h) => !fit.has(h)), n ? NEXT : FIRST);
+    }
+  return fit;
+}
+
 function WhosHere({ here: all, door, coming = null, known, onCatchUp, letters = null, onLeave = null }: Props) {
   const me = useMe();
   const [open, setOpen] = useState(false);
@@ -87,20 +119,26 @@ function WhosHere({ here: all, door, coming = null, known, onCatchUp, letters = 
   // Beside the letters, or the way to ask for them: with the couch's switch off there are none to have.
   const chip = letters?.can ? letters : null;
   const one = n > 1 ? `${n} here` : "Just you";
-  const two = odd ? `${odd.name} ${SAID[odd.state]}` : !few && lost ? `${lost} dropped off` : !alone ? null : shut ? "Nobody can see you" : (coming ?? (door ? "The couch can walk\u00a0in" : null));
+  // Who's stopped, and how: one over the other on a phone, beside the letters.
+  const stopped = odd ? [odd.name, SAID[odd.state]] : !few && lost ? [chip ? `${lost} ${lost > 1 ? "people" : "person"}` : `${lost}`, "dropped off"] : null;
+  const two = stopped ? stopped.join(" ") : !alone ? null : shut ? "Nobody can see you" : (coming ?? (door ? "The couch can walk\u00a0in" : null));
+  const line = useRef<HTMLDivElement>(null);
+  const spare = useSpare(line, [chip?.open, chip?.letters, known, one, two].join("|"));
   const going = [...here].sort(byGoing);
-  const theirs = chip ? going.filter((h) => !h.guest).slice(0, SIDE) : going.slice(0, FACES);
-  const guests = chip ? going.filter((h) => h.guest).slice(0, SIDE) : [];
-  // On the narrowest phones: yours, whoever's stopped or else the first of them, and with the letters out only how many.
-  const narrow = (h: InIt, i: number) => (chip?.open || (odd && theirs.includes(odd) ? h !== odd : i > 0) ? "max-[359px]:hidden" : "");
+  const fit = chip && fitting(going, odd, spare);
+  const theirs = fit ? going.filter((h) => !h.guest && fit.has(h)) : going.slice(0, FACES);
+  const guests = fit ? going.filter((h) => h.guest && fit.has(h)) : [];
   const said = `Who is here: ${["you", ...here.map((h) => `${h.name}, ${h.where}`)].join("; ")}${alone && two ? `. ${two}` : ""}`;
   const faces = (
     <span className="flex flex-none items-center">
-      <span className="ml-[3px] rounded-[3px] outline-2 outline-offset-1 outline-foreground">
-        <Avatar id={me.id} name={me.name} size={24} />
+      <span data-whole="" className="pl-[3px]">
+        <span className="block rounded-[3px] outline-2 outline-offset-1 outline-foreground">
+          <Avatar id={me.id} name={me.name} size={24} />
+        </span>
       </span>
+      {/* (With no letters by them, on the narrowest phones: whoever's stopped, or else the first.) */}
       {theirs.map((h, i) => (
-        <Small key={h.id} h={h} i={i} className={`${i ? "-ml-1.5 max-[359px]:ml-2" : "ml-2"} ${narrow(h, i)}`} />
+        <Small key={h.id} h={h} i={i} className={`${i ? "-ml-1.5" : "ml-2"} ${chip ? "" : `${i ? "max-[359px]:ml-2" : ""} ${(odd ? h !== odd : i > 0) ? "max-[359px]:hidden" : ""}`}`} />
       ))}
       {shut && alone && (
         <span className="ml-2 grid size-6 place-items-center rounded-[3px] bg-foreground/[.14] text-foreground">
@@ -109,27 +147,39 @@ function WhosHere({ here: all, door, coming = null, known, onCatchUp, letters = 
       )}
     </span>
   );
-  // On the narrowest phones the second line has it to itself, and both the height there is; on any but the widest, beside the letters.
+  // On the narrowest phones the second line has it to itself, and both the height there is; on any but the widest, beside the letters. There it's the faces that
+  // give way to it, and never a word of it that's cut.
   const words = known && (
-    <span className="min-w-0 leading-[1.2]">
+    <span data-whole={chip && !alone ? "" : undefined} className={`leading-[1.2] ${chip && !alone ? "flex-none" : "min-w-0"}`}>
       <span className={`block truncate ${two ? (chip ? "max-[479px]:hidden" : "max-[359px]:hidden") : ""}`}>{one}</span>
-      {two && <span className={`block truncate text-foreground ${chip ? "max-[479px]:line-clamp-2 max-[479px]:whitespace-normal" : "max-[359px]:line-clamp-2 max-[359px]:whitespace-normal"}`}>{two}</span>}
+      {two && (
+        <span className={`block truncate text-foreground ${!chip ? "max-[359px]:line-clamp-2 max-[359px]:whitespace-normal" : stopped ? "max-[479px]:max-w-20" : "max-[479px]:line-clamp-2 max-[479px]:whitespace-normal"}`}>
+          {chip && stopped ? (
+            <>
+              {stopped[0]}
+              <br className="min-[480px]:hidden" /> {stopped[1]}
+            </>
+          ) : (
+            two
+          )}
+        </span>
+      )}
     </span>
   );
   const list = open && <HereList here={all} door={door} letters={letters} onCatchUp={onCatchUp} onLeave={onLeave} onAsk={() => setAsking(true)} onClose={() => setOpen(false)} />;
-  const line = "relative z-[6] flex h-10 min-w-0 items-center gap-2 text-left text-detail font-semibold text-muted-foreground";
+  const edge = "relative z-[6] flex h-10 min-w-0 items-center gap-2 text-left text-detail font-semibold text-muted-foreground";
   if (chip)
     // The letters are a tap of their own, between the couch and whoever came by them: either side of them says who's here.
     return (
       <>
-        <div data-talk-here={here.length} data-couch={door ? "on" : undefined} role="group" aria-label={said} className={line}>
+        <div ref={line} data-talk-here={here.length} data-couch={door ? "on" : undefined} role="group" aria-label={said} className={`flex-1 ${edge}`}>
           <button type="button" data-here-open aria-expanded={open} aria-haspopup="dialog" aria-label={said} onClick={() => setOpen(true)} className="nd-press relative flex h-10 flex-none items-center before:absolute before:-inset-y-0.5 before:inset-x-0 before:content-['']">
             {faces}
           </button>
           <ComeInChip on={chip} onOpen={() => setAsking(true)} />
           <button type="button" tabIndex={-1} aria-hidden onClick={() => setOpen(true)} className="nd-press flex h-10 min-w-0 items-center gap-2 text-left">
             {guests.length > 0 && (
-              <span className="flex flex-none items-center max-[359px]:hidden">
+              <span className="flex flex-none items-center">
                 {guests.map((h, i) => (
                   <Small key={h.id} h={h} i={i} className={i ? "-ml-1.5" : ""} />
                 ))}
@@ -152,7 +202,7 @@ function WhosHere({ here: all, door, coming = null, known, onCatchUp, letters = 
     );
   return (
     <>
-      <button type="button" data-talk-here={here.length} data-here-open data-couch={door ? (door.on ? "on" : "off") : undefined} aria-expanded={open} aria-haspopup="dialog" aria-label={said} onClick={() => setOpen(true)} className={`nd-press pr-2 before:absolute before:-inset-y-0.5 before:inset-x-0 before:content-[''] ${line}`}>
+      <button type="button" data-talk-here={here.length} data-here-open data-couch={door ? (door.on ? "on" : "off") : undefined} aria-expanded={open} aria-haspopup="dialog" aria-label={said} onClick={() => setOpen(true)} className={`nd-press pr-2 before:absolute before:-inset-y-0.5 before:inset-x-0 before:content-[''] ${edge}`}>
         {faces}
         {words}
       </button>
