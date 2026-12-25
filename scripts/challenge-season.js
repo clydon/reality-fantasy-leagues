@@ -71,7 +71,7 @@ const isFirst = (key) => Object.values(FIRST).includes(key);
  * Who's with whom from Episode `n` on, where a stage begins there, somebody new comes in or somebody changes sides; null where nothing moved. `still`: who's in it once
  * the episode is over, by full name.
  */
-function standing(s, n, { nights, cast, pairs, still, fresh }) {
+function standing(s, n, { nights, cast, pairs, still, fresh, short = (x) => x }) {
   if (!s.stages) return null;
   const to = (x) => nights.to.get(x) ?? x;
   const at = s.stages.filter((x, i) => !i || to(x.at) <= n).pop();
@@ -86,7 +86,7 @@ function standing(s, n, { nights, cast, pairs, still, fresh }) {
     at.in === "own"
       ? []
       : at.in === "pairs"
-        ? pairs(wiki + 1).filter((p) => p.every((x) => still.includes(x))).map((p) => ({ name: null, members: p }))
+        ? pairs(wiki + 1).filter((p) => p.every((x) => still.includes(x))).map((p) => ({ name: p.map(short).join(" & "), members: p }))
         : [...new Set(cast.map((c) => sideAt(c, swapped ? wiki + 1 : wiki)).filter(Boolean))].sort().map((side) => ({ name: side, members: cast.filter((c) => theirs(c) && sideAt(c, swapped ? wiki + 1 : wiki) === side).map((c) => c.name) })).filter((g) => g.members.length);
   const placed = new Set(groups.flatMap((g) => g.members));
   const kind = { sides: "teams-formed", pairs: "pairs-formed", own: "split-into-individuals" }[at.in];
@@ -146,7 +146,7 @@ async function played(f, key, ps, read, make, sources) {
       for (const [who, from] of comes) if (n < from) for (const x of [got.people, got.unsure]) delete x[who];
       const fresh = mine.cast.filter((c) => comes.get(c.name) === n);
       const still = asked.people.filter((x) => (comes.get(x) ?? 0) <= n && got.people[x]?.leftTheGame !== "yes");
-      const how = standing(S, n, { nights, cast: mine.cast, pairs, still, fresh });
+      const how = standing(S, n, { nights, cast: mine.cast, pairs, still, fresh, short });
       const news = fresh.map((c) => ({ name: c.name, replaces: c.replaces ? Season.fullOf(c.replaces) : null, group: c.side ?? null }));
       const one = {
         episode: n,
