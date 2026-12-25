@@ -38,3 +38,19 @@ page till this is up again. `/api/seasons/[id]/chat` and its three stay for a re
 ## What it costs
 
 In [HOSTING.md](HOSTING.md): a poll is 57 characters when nothing's new, one trip in a row fewer than the page before it.
+
+## Checks (2026-12-24, on 32fdf60ea's package, but where it says from source)
+
+| What | How it went |
+| --- | --- |
+| Who hears a line (`check-said-doors.js`, every door shut, and each letting its word out with the guard taken away) | whole, with the one Chat's read, its edits, Show it now, and nobody hidden or private named |
+| `check-said-counts.js`, `check-own-questions.js`; types; the unit set (4,778) | whole |
+| Chat walked (`check-new-chat.js`) | whole from source, but for an old address only a package forwards, which passes there. On the package at 8:46 PM two failed by the made-up couch's own dates (its last episode was that evening's); that's mended and **not run again** |
+| Opened a second time, seven pages | no page error. The first package had one on `/chat` (a Suspense round it), found here and mended |
+| Home's bar at 320, 360, 375, 384, 390 and 412, both Homes (`check-home-bar.js`) | whole, from source |
+| An episode's talk (`talk-night.js check`), late lines, who's here, GIFs, a show's Back, the night's ask | whole |
+| The watch along (`check-new-watch-along.js`, `check-talk.js`) | 187 pass and 2 fail; 3 fail. **5.18's own code fails the same check's two, and four of the talk's:** not this branch's |
+| A league's room (`check-sports-couch.js --api`) | the room passes; the 5 that fail are the ones PLAN-talk.md lists |
+| **Home, every way in and out (`check-hub-channels.js`)** | **143 pass, 13 fail, and not yet compared with live's own:** most are about a tap on a poster in the row, which this branch doesn't touch. To do before it's released |
+
+No golden, blind or rehearsal: nothing here scores.
