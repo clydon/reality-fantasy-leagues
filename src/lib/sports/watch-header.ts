@@ -58,6 +58,12 @@ export function endedSaid(sides: { short: string; score: number }[], g: { period
   return `${w.short} won by ${w.score - l.score}${more}`;
 }
 
+/** Where you are on your own clock: what your screen's clock says, and Halftime once the half's last play is in. That clock runs on toward the next play, so
+ *  it's at 0:00 a moment before the kick that ends a half is seen: "Halftime, 7 7" stood over the field goal that made it 10 (December 24, 2026). `halfAt`:
+ *  the period the half ends with, or null; `elapsed`: a clock that counts up. */
+export const hereOnClock = (screen: string, last: { period: number; clock?: string | null }, halfAt: number | null, elapsed: boolean): string =>
+  !elapsed && last.period === halfAt && /^0?0:00(\.0+)?$/.test(String(last.clock ?? "").trim()) ? "Halftime" : screen;
+
 /** The header's two words: `where` (big) and `state` (small, beside its dot). */
 export function headerWords(h: HeaderIn): { where: string; state: string } {
   // Before the start, both words are about the start: when it is, in the sport's word, and that it hasn't begun. Never "Live".
