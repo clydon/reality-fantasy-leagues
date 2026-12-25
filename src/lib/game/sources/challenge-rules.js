@@ -101,7 +101,7 @@ const SEASONS = {
     read: { arrive: true }, nobody: [11],
   },
   30: {
-    ...DRAWN, elimination: 'The Presidio', named: 'The winners vote a man and a woman in. The men and women who lost each draw cards, and whoever draws the double cross is safe and picks who goes in too.', final: BY_SEX, finale: 'firstToFinish',
+    ...DRAWN, elimination: 'The Presidio', named: 'The winners send a man and a woman in. Everybody who lost draws a card: whoever gets the double cross is safe, and picks who they face.', final: BY_SEX, finale: 'firstToFinish',
     dailyOut: 'Out in a daily challenge',
     waits: { place: 'Redemption House', says: 'Whoever is sent home can wait in the Redemption House. Now and then they compete there, and a man and a woman win a place back in the game.' },
     read: { arrive: true, means: [[/pulled the XX card/i, { power: true, safe: true }]] },
@@ -133,7 +133,7 @@ const SEASONS = {
     ...CHANGING, elimination: 'The Crater', finale: 'firstToFinish',
     start: 'They compete in pairs, a man and a woman, and the pairs change all season,',
     named: 'Everybody votes a pair in, and the winners pick another. It is told on the night whether the men or the women of the two pairs face each other.',
-    elimSays: 'Two people face each other. The loser goes home. The winner has a gold skull, which nobody gets to the final without, and can take a new partner.',
+    elimSays: 'Two people face each other. The loser goes home. The winner earns a gold skull, which everybody needs to reach the final, and can take a new partner.',
     sprung: { at: 5, name: 'Back in the game', says: 'Somebody who had been sent home is brought back, because so many of the women have had to leave', summary: 'When too many have had to leave, the show can bring back somebody who had been sent home.' },
     read: { returns: true, means: [[/teammate was nominated/i, { safe: true }]] },
   },
@@ -358,6 +358,8 @@ function answersFor(key, read, nights, n, asked, blocks) {
   const unsure = {};
   for (const name of asked.people) {
     const night = nightOf(name);
+    // (Where people come back everybody's asked about to the end: whoever was cut in the final has nothing more to be said of them.)
+    if (read.stints && !night && read.cut && read.cut.has(name) && to(read.cut.get(name)) < n) continue;
     if (night && !night.was && !night.back) {
       // Not in the game: the one thing to say of them is that the place they waited has them no more.
       if (night.over) people[name] = { wayBackOutForGood: 'yes' };
@@ -372,9 +374,7 @@ function answersFor(key, read, nights, n, asked, blocks) {
     const yes = (k, on) => (got[k] = on ? 'yes' : 'no');
     const end = is('end');
     const left = is('left');
-    // Somebody cut on an earlier day of the final got there, and went that night.
-    if (read.cut && read.cut.has(name) && to(read.cut.get(name)) === n && n < last) Object.assign(got, { leftTheGame: 'yes', exitMethod: wayOut('finalist') });
-    else if (covered && !charted) yes('leftTheGame', !!left);
+    if (covered && !charted) yes('leftTheGame', !!left);
     else if (charted) {
       // (On the last night, only somebody a week of the chart still has something about: the final has no daily.)
       if (!end || n !== last || theirs.some((f) => !f.finale && f.key !== 'left' && to(f.n) === n)) {
@@ -403,6 +403,8 @@ function answersFor(key, read, nights, n, asked, blocks) {
       // Out in the final itself, hurt or not, is somebody who got there.
       else if (end || left) got.exitMethod = wayOut('finalist');
     }
+    // Somebody cut on an earlier day of the final got there, and went that night, whatever else they'd done in it.
+    if (read.cut && read.cut.has(name) && to(read.cut.get(name)) === n && n < last) Object.assign(got, { leftTheGame: 'yes', exitMethod: wayOut('finalist') });
     if (read.stints) {
       yes('wayBackCameBack', !!night && night.back);
       yes('wayBackWonWayBack', !!night && night.back && night.won);

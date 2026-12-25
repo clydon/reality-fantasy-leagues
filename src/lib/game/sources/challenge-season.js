@@ -91,7 +91,7 @@ const KEYS = ['daily', 'power', 'named', 'elim', 'left', 'end', 'away'];
  * own), `teamWeeks` (its chart of who's with whom has teams in it for some of the season), `arrive` (whoever's row begins with nothing came in partway, and wasn't sitting there), `there` (they were, whatever the row says), `joins` (the
  * episodes somebody new came in to face an elimination, which are weeks over two of them), `fanDates` (which of a week's two episodes somebody went in is the
  * fan wiki's to say: the season's write-ups bear it out, and not Wikipedia's), `returns` (somebody comes back though no page charts a way back in), `exits` ({ full name: { week's label: episode, back: episode } }, where neither page says which
- * of a week's two it was and the season's write-ups do: they're kept beside the season's file, never here).
+ * of a week's two somebody went in, or won an elimination in, and the season's write-ups do: they're kept beside the season's file, never here).
  */
 function factsOf(pages, o = {}) {
   const cast = castOfSeason(pages);
@@ -188,7 +188,8 @@ function factsOf(pages, o = {}) {
     const sex = (name) => (cast.find((c) => c.name === name) || {}).gender;
     const own = beaten.filter((x) => x.name === f.name);
     const nights = [own, beaten, beaten.filter((x) => sex(x.name) && sex(x.name) === sex(f.name))].map((xs) => uniq(xs.map((x) => x.n)));
-    const night = nights.find((xs) => xs.length === 1);
+    const told = ((o.exits || {})[f.name] || {})[f.label];
+    const night = told >= f.from && told <= f.to ? [told] : nights.find((xs) => xs.length === 1);
     if (night) f.n = night[0];
   }
   const stints = stintsOf(charts, cast, facts, fan, cells, o);

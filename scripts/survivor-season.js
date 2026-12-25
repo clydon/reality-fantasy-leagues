@@ -58,7 +58,7 @@ const SHOWS = {
 const SPRANG = {
   "survivor-7": {
     name: "The Outcasts",
-    says: "The six people voted out so far are back for a night as a tribe of their own, the Outcasts, to win two of them a place in the game",
+    says: "The six people voted out so far are back as a tribe of their own, the Outcasts. If they win, two of them rejoin the game",
     summary: "The first six people voted out come back as a third tribe, the Outcasts, and compete against the other two. If they win, two of them rejoin the game.",
   },
   "australian-survivor-2": {
