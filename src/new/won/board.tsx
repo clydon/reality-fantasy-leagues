@@ -73,8 +73,9 @@ export function Board({ onPerson, onSeason }: { onPerson: (id: string) => void; 
   const rest = you ? people.slice(1) : people;
   // Slid to its end, it still stops on whole columns.
   const wide = slides ? rest.length * col + ((width - fixed) % col) : width - fixed;
-  const fade = slides && past !== "end" ? "[mask-image:linear-gradient(to_left,transparent,#000_34px)]" : "";
-  // More to the right fades out; people slid away to the left leave an edge behind them.
+  // More to the right fades out; people slid away to the left leave an edge behind them. Both go under a season's line and the last one's own row, which
+  // stay the table's whole width.
+  const more = slides && past !== "end";
   const edge = slides && past !== "start" && <span aria-hidden className="pointer-events-none absolute inset-y-0 z-[1] w-4 border-l border-edge bg-[linear-gradient(90deg,rgba(0,0,0,.55),transparent)]" style={{ left: fixed }} />;
 
   // Whole seasons: the older ones wait once there are twenty games up.
@@ -86,8 +87,8 @@ export function Board({ onPerson, onSeason }: { onPerson: (id: string) => void; 
   const last = w.games[0] ?? null;
   const bandOf = (id: string) => w.bands.find((b) => b.id === id)!;
   const lead = last ? ((c) => (c.length ? colour(c[0]) : null))(winnersOf(last)) : null;
-  // Their colour behind the last one's three rows, as one: from the edge to where the first column ends.
-  const lit = lead ? { backgroundImage: `linear-gradient(90deg, color-mix(in oklab, ${lead} 36%, transparent) 0%, transparent 96%)`, backgroundSize: `${GUTTER + label + col}px 100%`, backgroundRepeat: "no-repeat" } : undefined;
+  // Their colour behind the last one's three rows, as one: as wide as what stays put.
+  const lit = lead ? { backgroundImage: `linear-gradient(90deg, color-mix(in oklab, ${lead} 36%, transparent) 0%, transparent 96%)`, backgroundSize: `${fixed}px 100%`, backgroundRepeat: "no-repeat" } : undefined;
   const items: Item[] = [
     ...(last ? ([{ k: "line", id: "last", says: <><b className="mr-1.5 font-semibold text-foreground">The last one</b> {dayOf(last.ended!)}</>, first: true, lit: true }, { k: "game", g: last, band: bandOf(last.band), lit: true }, { k: "foot", g: last }] as Item[]) : []),
     ...shown.flatMap((id, i): Item[] => {
@@ -136,74 +137,76 @@ export function Board({ onPerson, onSeason }: { onPerson: (id: string) => void; 
         </span>
         {you && faces([me])}
         {edge}
-        <div ref={head} className={`min-w-0 flex-1 overflow-hidden ${fade}`}>
+        <div ref={head} className={`min-w-0 flex-1 overflow-hidden ${more ? "[mask-image:linear-gradient(to_left,transparent,#000_34px)]" : ""}`}>
           <div className="flex h-full" style={{ width: wide }}>
             {faces(rest)}
           </div>
         </div>
       </div>
-      <div className="relative">
-      {edge}
-      <div
-        data-slide={slides || undefined}
-        className={`${items.length ? "border-b border-border" : ""} ${fade} ${slides ? "snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" : ""}`}
-        style={slides ? { scrollPaddingLeft: fixed } : undefined}
-        onScroll={(e) => {
-          const { scrollLeft: at, scrollWidth, clientWidth } = e.currentTarget;
-          if (head.current) head.current.scrollLeft = at;
-          setPast(at < 4 ? "start" : at > scrollWidth - clientWidth - 4 ? "end" : "between");
-        }}
-      >
-        <div style={{ width: fixed + wide }}>
-          {items.map((x) => {
-            if (x.k === "game") {
+      {/* (Its own ground, so nothing in it passes over the faces held above it.) */}
+      <div className="relative isolate">
+        {edge}
+        {more && <span aria-hidden className="pointer-events-none absolute inset-y-0 right-0 z-[1] w-[34px] bg-[linear-gradient(to_left,var(--background),transparent)]" />}
+        <div
+          data-slide={slides || undefined}
+          className={`${items.length ? "border-b border-border" : ""} ${slides ? "snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" : ""}`}
+          style={slides ? { scrollPaddingLeft: fixed } : undefined}
+          onScroll={(e) => {
+            const { scrollLeft: at, scrollWidth, clientWidth } = e.currentTarget;
+            if (head.current) head.current.scrollLeft = at;
+            setPast(at < 4 ? "start" : at > scrollWidth - clientWidth - 4 ? "end" : "between");
+          }}
+        >
+          <div style={{ width: fixed + wide }}>
+            {items.map((x) => {
+              if (x.k === "game") {
+                return (
+                  <NavLink key={x.g.id} href={paths.gamePage(x.g.seasonId, x.g.id)} data-game-row={x.g.name} aria-label={rowSays(w, x.g, me)} className="nd-press flex min-h-11 items-stretch text-left">
+                    {held(x.lit ? lit : undefined, <Name g={x.g} band={x.band} width={label} bare={bare} />, x)}
+                    {cells(x, rest)}
+                  </NavLink>
+                );
+              }
+              if (x.k === "run")
+                return (
+                  <button key={x.r.id} type="button" data-run-row={x.r.name} onClick={() => onSeason(x.r.band)} aria-label={runSays(w, x.r, people, me)} className="nd-press flex min-h-[58px] w-full items-stretch text-left">
+                    {held(undefined, <Label name={x.r.name} lines={[`of ${count(x.r.games.length, x.r.part[0], x.r.part[1])}`]} width={label} bare={bare} />, x)}
+                    {cells(x, rest)}
+                  </button>
+                );
+              if (x.k === "average")
+                return (
+                  <div key="average" data-average className="flex min-h-11 items-stretch border-t border-border">
+                    {held(undefined, <span className="type-small flex flex-none items-center text-muted-foreground" style={{ width: label }}>Average place</span>, x)}
+                    {cells(x, rest)}
+                  </div>
+                );
+              const line = x.k === "line";
               return (
-                <NavLink key={x.g.id} href={paths.gamePage(x.g.seasonId, x.g.id)} data-game-row={x.g.name} aria-label={rowSays(w, x.g, me)} className="nd-press flex min-h-11 items-stretch text-left">
-                  {held(x.lit ? lit : undefined, <Name g={x.g} band={x.band} width={label} bare={bare} />, x)}
-                  {cells(x, rest)}
-                </NavLink>
-              );
-            }
-            if (x.k === "run")
-              return (
-                <button key={x.r.id} type="button" data-run-row={x.r.name} onClick={() => onSeason(x.r.band)} aria-label={runSays(w, x.r, people, me)} className="nd-press flex min-h-[58px] w-full items-stretch text-left">
-                  {held(undefined, <Label name={x.r.name} lines={[`of ${count(x.r.games.length, x.r.part[0], x.r.part[1])}`]} width={label} bare={bare} />, x)}
-                  {cells(x, rest)}
-                </button>
-              );
-            if (x.k === "average")
-              return (
-                <div key="average" data-average className="flex min-h-11 items-stretch border-t border-border">
-                  {held(undefined, <span className="type-small flex flex-none items-center text-muted-foreground" style={{ width: label }}>Average place</span>, x)}
-                  {cells(x, rest)}
+                // (Over the row under it, which its season's poster stands beside.)
+                <div key={line ? `line:${x.id}` : "foot"} className={`sticky left-0 z-[2] ${line ? "pointer-events-none" : ""} ${line && !x.first ? "border-t border-border" : ""}`} style={{ width, ...(line && !x.lit ? {} : lit) }}>
+                  {line ? (
+                    <div className="relative flex min-h-[30px] items-end pb-1" style={{ paddingLeft: GUTTER, paddingRight: GUTTER }}>
+                      {x.band && !bare && (
+                        <span className="absolute top-2.5" style={{ left: GUTTER }}>
+                          <Poster b={x.band} w={28} />
+                        </span>
+                      )}
+                      <span className="type-small pt-2 text-muted-foreground" style={{ paddingLeft: x.band && !bare ? ART : 0 }}>
+                        {x.says}
+                      </span>
+                    </div>
+                  ) : (
+                    <div data-last className="flex min-h-[52px] items-center justify-between gap-3 py-1 pr-2" style={{ paddingLeft: GUTTER }}>
+                      <span className="text-pretty text-body-small leading-snug">{wonLine(w, x.g, me)}</span>
+                      <Again g={x.g} />
+                    </div>
+                  )}
                 </div>
               );
-            const line = x.k === "line";
-            return (
-              // (Over the row under it, which its season's poster stands beside.)
-              <div key={line ? `line:${x.id}` : "foot"} className={`sticky left-0 z-[2] ${line ? "pointer-events-none" : ""} ${line && !x.first ? "border-t border-border" : ""}`} style={{ width, ...(line && !x.lit ? {} : lit) }}>
-                {line ? (
-                  <div className="relative flex min-h-[30px] items-end pb-1" style={{ paddingLeft: GUTTER, paddingRight: GUTTER }}>
-                    {x.band && !bare && (
-                      <span className="absolute top-2.5" style={{ left: GUTTER }}>
-                        <Poster b={x.band} w={28} />
-                      </span>
-                    )}
-                    <span className="type-small pt-2 text-muted-foreground" style={{ paddingLeft: x.band && !bare ? ART : 0 }}>
-                      {x.says}
-                    </span>
-                  </div>
-                ) : (
-                  <div data-last className="flex min-h-[52px] items-center justify-between gap-3 py-1 pr-2" style={{ paddingLeft: GUTTER }}>
-                    <span className="text-pretty text-body-small leading-snug">{wonLine(w, x.g, me)}</span>
-                    <Again g={x.g} />
-                  </div>
-                )}
-              </div>
-            );
-          })}
+            })}
+          </div>
         </div>
-      </div>
       </div>
       {waiting > 0 && (
         <button type="button" data-older={waiting} onClick={() => setAll(true)} className="nd-press flex min-h-12 w-full items-center gap-2 border-b border-border px-4 text-left text-row font-semibold">

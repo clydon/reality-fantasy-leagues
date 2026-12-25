@@ -286,7 +286,7 @@ export function leadingIn(w: Won): { i: number; id: string; name: string; won: n
 /** Everybody in it level: nobody's ahead. */
 export const sameForAll = (g: WonGame): boolean => g.at.every((p) => p === null || p === 1);
 
-/** One season's part of it, for that season's own page: a sport's team has a season inside its league's year. */
+/** One season's part of it, for that season's own page: a sport's team has a season inside its league's year (`played` is still the whole year's). */
 export function seasonIn(w: Won, seasonId: string): Won {
   const games = w.games.filter((g) => g.seasonId === seasonId);
   const on = w.on.filter((g) => g.seasonId === seasonId);
