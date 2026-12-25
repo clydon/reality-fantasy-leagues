@@ -257,7 +257,7 @@ free*.
 - *A finished game* has nothing to do and nothing to change: its page is the game in words, and who got whom.
 - *A running show game* goes over to the new way **from its next episode on**: `settleFrom`, written once by a migration, the first episode nobody in it has played (`perHolderFrom` did the same in November).
   A week that's open when it lands runs as it was opened, and is the last. **At your own pace it's each person's own next episode** (`lateJoin.seenThrough` + 1): somebody in it may have finished, so "the first episode nobody's
-  played" could never come. Safe there, since with shared teams nobody's pick touches anybody else's. What each stored setting becomes: the four rules stay as they are; "in set windows" with a phase is *Wait for the merge*; windows with
+  played" could never come. With shared teams there's nothing to write at all: what's owed is whatever's empty now, and a pick only counts forward. What each stored setting becomes: the four rules stay as they are; "in set windows" with a phase is *Wait for the merge*; windows with
   swaps every N become *Swap somebody who's still in*, as many and as often; the hours, free agency, the fallback and the feel aren't read any more.
 - **No score moves.** Every move made so far is a logged fact, and settling is only about moves still to come. Proof before a release: `compare-totals.js` on a fresh backup, no league moves.
 - **Of the three real games, two are finished:** a classic draft that waited for the merge, and a lineup league that replaced once you were short, with a swap every three episodes. Nothing in them changes but the page, and how they
@@ -281,16 +281,17 @@ free*.
 
 ## 12. In slices
 
+(1 and 2 in full: `replacements-build.md`.)
+
 1. **The page says the game** (screens only, live by itself): the sentences, Every setting over the settings that exist today, no job that asks anybody to open anything, no "It's over". Fixes the words in the user's
    screenshot.
-2. **A tap and it's done, where teams are shared**, live and at your own pace: the one sheet, from the results, Home, the Games tab, the game's page and the reminder; the best one free for whoever forgets. No order and no
-   waiting, so it's the simplest change to the engine, and it's what fills the empty spot in the user's own league.
-3. **One of a kind, live**: settle as you go, "If Rose wants Kilby too", and being told once.
-4. **Replacements**, the list, with Pick for somebody and Undo one.
-5. **One of a kind at your own pace**: the user's answer to the one question. The "wait for everyone" goes.
-6. **The merge**: fill your team up.
-7. **Start a game** on the same rows; the old Waivers page comes out for shows.
-8. **A sport's waivers** on the same rows, in its own words.
+2. **A tap and it's done, where teams are shared**, live and at your own pace: the one sheet, from the results, Home, the Games tab, the game's page and the reminder; the best one free for whoever forgets; Replacements, the
+   list, with Pick for somebody and Undo one. No order and no waiting, so it's the simplest change to the engine, and it's what fills the empty spot in the user's own league.
+3. **One of a kind, live**: settle as you go, "If Rose wants Kilby too", being told once, and the same list.
+4. **One of a kind at your own pace**: the user's answer to the one question. The "wait for everyone" goes.
+5. **The merge**: fill your team up.
+6. **Start a game** on the same rows; the old Waivers page comes out for shows.
+7. **A sport's waivers** on the same rows, in its own words.
 
 ## 13. What I'm least sure of
 

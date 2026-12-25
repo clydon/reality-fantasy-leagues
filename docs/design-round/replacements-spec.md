@@ -32,7 +32,7 @@ A sheet over wherever it was opened, and the reveal's last slide of yours, the s
 - **Who goes first** is a line between them, only when somebody does: Rose's face, "**Rose needs somebody too.** Pick anyway: if you both want the same person, Rose goes first, on fewer points." After a pick it says what you'd get
   instead: "If Rose wants Kilby too, you get [Linnea]. You'll know by Tuesday." Linnea is the best one left; the raised piece turns the faces below into the choice for that ("And if Rose wants Kilby?").
 - **Two of you with the same one** (at your own pace): "**Mo picked Kilby too.** You each get all Kilby's points.", both your faces on the photo.
-- **The foot** is one line: by when, and who you get if you don't, with their face ("Pick by Wednesday 8 PM, or you get Kristin"), and Compare. Once you've picked: "Kilby scores for you from Episode 8. Change it until Wednesday 8 PM."
+- **The foot** is one line: by when, and who you get if you don't, with their face ("Pick by Wednesday 8 PM, or you get Kristin"), and Compare. Once you've picked: "Kilby can play for you from Episode 8. Change it until Wednesday 8 PM." where you choose who plays, "Kilby scores for you …" only where your whole team does (the lab says "scores" in both)
   and Done, outlined. In the results it's Later instead of Compare. For a friend it says their name wherever it would say you.
 - **Compare**: All season, the last 3, the best episode; whoever's out is the first row, to measure by; then a row each with a bar an episode, what earned the points, the points, and Pick.
 - **Nobody left:** "Nobody's left to pick. Your team plays on as it is." On the game's page: "You play on with 2."
