@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { farOf, hasNew, isLeague, saysOf, weekOn, whoSays, type Lately, type OnCard, type OnDay, type OnLeague, type PersonOn } from "@/lib/hub/below";
+import { farOf, hasNew, isLeague, saysOf, toAdd, weekOn, whoSays, type Lately, type OnCard, type OnDay, type OnLeague, type PersonOn } from "@/lib/hub/below";
 import { canAsk, type Hub, type Person, type Watch } from "@/lib/hub/channels";
 import { hitOfListing, type WeekListing } from "@/lib/game/tv-listings";
 import { hourOf } from "../../clock";
@@ -42,8 +42,8 @@ function addSeason(home: Home, w: Watch) {
     },
   });
 }
-/** How to add what's on a card; null for one that's mine. */
-const adding = (c: OnCard, home: Home): (() => void) | null => (c.yours ? null : c.listing ? () => openWatching({ kind: "listing", hit: hitOfListing(c.listing!) }) : c.w ? () => addSeason(home, c.w!) : null);
+/** How to add what's on a card; null where that isn't what there is to do with it. */
+const adding = (c: OnCard, home: Home): (() => void) | null => (!toAdd(c) ? null : c.listing ? () => openWatching({ kind: "listing", hit: hitOfListing(c.listing!) }) : c.w ? () => addSeason(home, c.w!) : null);
 
 function Art({ src, name, id }: { src: string | null; name: string; id: string }) {
   const [broken, setBroken] = useState(false);
