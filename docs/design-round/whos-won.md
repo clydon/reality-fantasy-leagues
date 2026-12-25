@@ -32,6 +32,7 @@ A tap on a face is you and them; on yours, your record; on a game, that game; on
 - **A row is as tall as its game's name.** "Avoid Elimination Streak" beside six faces is three lines.
 - **From three games on in one season, what's still on is a count:** "After Episode 7, you're ahead in 5 of 10 games".
 - **One-week picks that are still on aren't listed.** Somebody can have twenty.
+- **"You usually finish 2nd"** is one place more than any other, in at least half of three games or more. Two games are both said ("You came 1st and 2nd"); the rest are an average.
 - **Newest first is by the day a game ended**, not by its show's name or number. An old season played now ended when it was played.
 - **A sport's seasons are its league's year**, one band ("NFL 2026"), whichever team's season or matchup a game was made on.
 
@@ -56,7 +57,7 @@ joins in, the row on the couch's own sheet, and a season's page.
 |---|---|---|
 | The couch's own sheet (its name on Home), Who joins in, the older Home's More on the couch | everybody | `/home?page=won` (`?page=trophies`, the Trophy shelf's, too) |
 | Your page, the three numbers | your record | `/settings?page=record` |
-| A show's Games tab, "Who won here" | that season | `/show/<season>/games?page=archive` |
+| A show's Games tab, "3 finished games" (the tab as it is from 5.19 on; a sport's says "Who won here") | that season | `/show/<season>/games?page=archive` |
 
 What's tapped from there stands over it, a level each (`won=` in the address), so Back takes one off, and the last one goes to where you came from. A page a door landed on has one row to
 everybody's.
