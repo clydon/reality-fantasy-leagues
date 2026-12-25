@@ -120,7 +120,8 @@ export function Board({ onPerson, onSeason }: { onPerson: (id: string) => void; 
       return (
         <button key={i} type="button" data-across={w.people[i].name} onClick={() => onPerson(w.people[i].id)} aria-label={`${called(w, i, me)}, ${s.total ? "won" : "ahead in"} ${n}. ${i === me ? "Your record" : `You and ${w.people[i].name}`}`} className="nd-press flex min-h-11 flex-none snap-start flex-col items-center pt-1" style={{ width: col }}>
           <Mark i={i} size={Math.min(38, col - 8)} />
-          <span className="mt-1.5 block w-full text-center text-detail leading-none text-muted-foreground">
+          {/* (Two long names side by side never touch.) */}
+          <span className="mt-1.5 block text-center text-detail leading-none text-muted-foreground" style={{ width: col - 4 }}>
             <FitName px={col < 46 ? 11 : 12}>{called(w, i, me)}</FitName>
           </span>
           <b data-across-n className={`type-num mt-auto pt-2 text-num-lead ${n ? "" : "text-muted-foreground"}`}>
