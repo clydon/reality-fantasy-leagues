@@ -3,7 +3,7 @@
 // couch's, when something's cut short, or when the page has gone wrong. What every route answers is check-just-this-game.js's; this is what's on the screen.
 //
 //   bash .session-loop/turn.sh "Ways in: the walk" --need=1000 -- node scripts/dev-test/ways-in-walk.js --espn=<kept answers>
-//        [--from=rfl_ways_week] [--sizes=412x760,390x844] [--only=owner,guest,show,own,leave,member] [--out=.ui-atlas/ways-in/walk] [--port=3174]
+//        [--from=rfl_ways_week] [--sizes=412x760,390x844] [--only=owner,guest,show,own,leave,member,kept] [--out=.ui-atlas/ways-in/walk] [--port=3174]
 //        [--root=<a folder with another commit's src and db>]   what it was before: the same screens, holding it to nothing
 //
 // The world is friend-week-world.js's couch with league-us-scenes-stranger.js's Kit on it, who came by the link to Week 16's picks and landed on the couch
@@ -343,6 +343,43 @@ const STEPS = {
     await p.close();
   },
 
+  /** Kit's phone kept Home with the couch on it, from before. Opened again after Alex's tap, on a slow line, it never shows it. */
+  async kept(F, size) {
+    const p = await phone("kit", size, { user: "kit" });
+    // Every frame's words, from the first; and the server slow to answer, so what's on the screen first is what the phone kept.
+    await p.page.context().addInitScript((couch) => {
+      window.__saw = [];
+      const look = () => {
+        if (document.body?.innerText.includes(couch)) window.__saw.push(Math.round(performance.now()));
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    }, COUCH);
+    const saw = () => p.page.evaluate(() => window.__saw);
+    await p.go("/home");
+    await p.go(`/show/${F.week.season}/game/${F.week.id}`);
+    await p.go("/home");
+    await p.settled(2500);
+    await p.page.route("**/api/**", async (r) => (await new Promise((d) => setTimeout(d, 2500)), r.continue()));
+    await p.page.reload({ waitUntil: "domcontentloaded" });
+    await p.page.waitForTimeout(1500);
+    ok((await saw()).length > 0, "(as it was, his phone shows the couch from what it kept, before the server's said anything)");
+    // Alex's own tap, by its own route.
+    const { api } = require("./browser");
+    const alex = await api({ user: "zt_nd_alex", pass: PASS });
+    const [kit] = await rows(`SELECT id FROM "user" WHERE username = 'kit'`);
+    const done = await alex.call("POST", `/api/couches/${F.couch}/people/${kit.id}`, { action: "justGames" });
+    ok(done.status === 200, "Alex leaves him with just the picks", JSON.stringify(done.body));
+    for (const at of ["/home", `/show/${F.week.season}/game/${F.week.id}`, `/league/${NFL}/games`]) {
+      await p.page.goto(BASE + at, { waitUntil: "domcontentloaded" });
+      await p.page.waitForTimeout(1500);
+      if (at === "/home") await p.shot("his-phone-opened-again");
+      await p.page.waitForTimeout(4500);
+      none((await saw()).map((t) => `${t} ms in`), `opened again at ${at.split("/").slice(0, 2).join("/")}, the couch is in no frame of it`);
+    }
+    await p.close();
+  },
+
   /** Jordan's on the couch and not in the week's picks: one tap on a team, as it always was, and still one of the couch. */
   async member(F, size) {
     const p = await phone("jordan", size);
@@ -362,10 +399,10 @@ const STEPS = {
 
 // ---------- all of it ----------
 
-const up = () =>
+const up = (more = []) =>
   new Promise((done, no) => {
     const early = ["fake-clock.cjs", "espn-kept.cjs"].flatMap((f) => ["--require", path.join(__dirname, f)]);
-    const kid = spawn(process.execPath, [...early, path.join(__dirname, "page-here.js"), `--port=${PORT}`, `--db=${DB}`, ...(BEFORE ? [`--root=${path.resolve(arg("root"))}`] : [])], {
+    const kid = spawn(process.execPath, [...early, path.join(__dirname, "page-here.js"), `--port=${PORT}`, `--db=${DB}`, ...more, ...(BEFORE ? [`--root=${path.resolve(arg("root"))}`] : [])], {
       stdio: ["ignore", "pipe", "pipe"],
       env: { ...process.env, PAGE_HERE: "1", GYS_CLOCK_FILE: CLOCK, GYS_ESPN_KEPT: path.resolve(arg("espn")), GYS_ESPN_ONLY: "1" },
     });
@@ -409,7 +446,7 @@ const up = () =>
         pool.on("error", () => {});
         setClock(NOW, CLOCK);
         const F = await facts();
-        kid = await up();
+        kid = await up(step === "kept" ? ["--kept"] : []);
         const from = Date.now();
         console.log(`\n--- ${step}, ${SIZE}`);
         await STEPS[step](F, size).catch(async (e) => {
