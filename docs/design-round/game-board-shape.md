@@ -44,7 +44,7 @@
 - **What one tap moves on another control is lit for a moment.** A way to play tapped where it already is changes nothing (it used to put how many play back to one less than the team).
 - **An amount** has its few usual numbers and a pencil: your own, by steps that suit its size or typed, held between the least and the most.
 - **Sizes drawn and looked at, 412 and 320:** 14 on a team, 10 each with nobody sitting, 8 picks, 12 long questions, 10,000 chips, six stages, five lives, baseball's 23 (each place once, with how many), 30 episodes, 162 games (one bar), 100 people (three faces and +97), a forty-letter name.
-- **Before it starts** everything has its arrow. **While it's on**, a sheet says from when ("From Episode 8"), and what the draft settled is under "Already set". **Over:** no arrows, whoever won by the trophy. **Somebody else's:** no arrows, "Runs it" under them. **Frozen:** one row over the block with its switch.
+- **Before it starts** everything has its arrow. **While it's on**, a sheet says from when ("From Episode 8"), and what the draft settled is under "Already set". **Over:** no arrows, whoever won by the trophy. **Somebody else's:** no arrows, "Runs it" under them. **Frozen:** one row over the block, which goes to its switch: it freezes every game of the season at once, so that's with the season's rules (`backstage/freeze.tsx`; a sport's at the foot of Games you run).
   **Somebody wants in:** one row over the block, the page's one yellow. **Being fetched:** the block's own shape.
 - **Saving:** on the screen at once, sent when the tapping stops; one "Saved" with Undo for the whole sheet once it's closed, never one a tap. Didn't save: the value goes back, and the sheet says so.
 
@@ -99,7 +99,9 @@ One closed line at the foot (`advanced.tsx`): every other thing the engine can c
 - **Nobody loses anything by the way there, or by an Undo.** Fewer play, and everybody's lineup loses its last ones; "Out is out" shuts the week that's on, on whatever's been asked for in it. Both are kept with the change and come back with it (`game-kept.ts`), and a sheet that's sent again starts from the game as it was when it was
   opened. What people have asked for never leaves its own private table.
 - **A sport's waivers can't be put to a time that's gone by** while a week of them is open: it would run them there and then, for good. It isn't offered.
-- **Fantasy points** are the Scoring page's: a named scoring is tried in the sheet and saved once, at Done, by that page's own save, so every episode is counted again and everybody's told. It doesn't say "From Episode 8", because it isn't.
+- **Fantasy points** are the Scoring page's: a named scoring is tried in the sheet and saved once, at Done, by that page's own save, so every episode is counted again and everybody's told. Where the others say "From Episode 8" it says "Counts every episode again", and with its Undo.
+- **Over the block, only what's about the game itself:** that it's frozen, and whoever's asking to come in. What's due in it is said by Tonight, its own page and Games you run (looked at, 2026-12-25).
+- **A pair's rows** are in Advanced only on a season that's had pairs, whatever its rulebook has room for; a place for a group is a tribe's anywhere else.
 - **The question mark** has something behind it on every part of every kind of game (2,493 sheets), written from the engine's own rule sentences (`game-spec/describe.js`), not from what a control is called. A control anybody can reach with nothing written of it fails a test.
 - **Checks:** `check-board-saves.js` (every change on every game, over HTTP: what's drawn is what's answered, nobody's points move, Undo and tapping back put everything back), `check-game-settings.js` (the page, in a browser), `game-board-shots.js` and `game-board-states.js` (pictures), `control-limits.js`.
 
@@ -136,7 +138,8 @@ Read off the schema's own list of keys (`KEYS`, 253 of them) against what every 
 | A question | Opens | with the season, or its last few | `ask[].opens` |
 | | Nobody right · Shared · Earlier's worth more · It pays | on this one, where the changes on the wall put it on the first | `rollover`, `share`, `shrink`, `odds` |
 
-Two rows in the lab's Advanced have nothing under them in the engine: **If you're late** (a late lock was retired: the game's pace says who a move stays open for) and **Who plays whom** (a round robin, always).
+Read whole and agreed (2026-12-25). Two of them go in their own part, where they're looked for, not in Advanced: a sport's **Lineup**, and **Points a place** for the stages. Two rows the lab had are dropped, with nothing under them in the engine: "If you're late" (a late
+lock was retired: the game's pace says who a move stays open for) and "Who plays whom" (a round robin, always).
 
 ## Building it, once it's picked
 
