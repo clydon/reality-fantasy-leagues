@@ -1,8 +1,10 @@
 // Dev-only: how somebody who leaves and comes back reads (docs/PLAN-returns.md), as pictures at a phone's size, from source with no package (page-here.js).
 // Two made-up shows on a database of their own, made for it and dropped after: one where viewers vote people back in, and one that keeps whoever's
-// voted out somewhere until they win their way back ("the Edge"). Everybody in them is made up, drawn faces and all.
+// voted out somewhere until they win their way back ("the Edge"). And on asking (--shows=): `sprung`, the first with its way back kept till the
+// episode it's sprung in (season-file.ts LaterRules), and `over`, a season to its finale that somebody who came back wins. Everybody in them is
+// made up, drawn faces and all.
 //
-//   node scripts/dev-test/returns-look.js [--shows=back,edge] [--pages=tonight,cast,...] [--out=.ui-atlas/returns] [--width=390] [--height=844] [--port=3171] [--keep] [--serve]
+//   node scripts/dev-test/returns-look.js [--shows=back,edge,sprung,over] [--pages=tonight,cast,...] [--out=.ui-atlas/returns] [--width=390] [--height=844] [--port=3171] [--keep] [--serve]
 //        [--root=<another checkout, for what it was before>]
 //
 // Alex has seen the night somebody comes back (Episode 6), Riley hasn't (5): every page drawn for both says what each may know. Heavy (the app and a browser):
@@ -52,8 +54,17 @@ const SHOWS = {
     name: "Castaway Key", ids: 9900051, twist: { id: "edge", name: "The Edge", summary: "Whoever's voted out waits there for a way back.", type: "comeback", who: "peopleWhoLeft", how: "winHeadToHead", place: "the Edge" },
     nights: { 1: [["out", 9]], 2: [["out", 8], ["gone", 9]], 3: [["out", 2]], 4: [["out", 7]], 5: [["out", 6]], 6: [["back", 2], ["out", 5], ["gone", 8]] },
   },
+  sprung: {
+    name: "The Quiet House", ids: 9900061, twist: { id: "wayBack", name: "The Side Door", summary: "One of whoever's been evicted wins a way back in.", type: "comeback", who: "peopleWhoLeft", how: "winHeadToHead", place: "the Attic" }, from: 6,
+    says: "Nobody evicted had gone home: they were in the Attic, and one of them is back",
+    nights: { 1: [["out", 9]], 2: [["out", 8]], 3: [["out", 2]], 4: [["out", 7]], 5: [["out", 6]], 6: [["back", 2], ["out", 5]] },
+  },
+  over: {
+    name: "The Last House", ids: 9900071, twist: { id: "wayBack", name: "The way back", summary: "Viewers vote somebody who left back in.", type: "comeback", who: "peopleWhoLeft", how: "viewersVote" }, last: 7,
+    nights: { 1: [["out", 9]], 2: [["out", 8]], 3: [["out", 2]], 4: [["out", 7]], 5: [["out", 6]], 6: [["back", 2], ["out", 5], ["out", 3]], 7: [["out", 4], ["Finalist", 0], ["Finalist", 1], ["Season Winner", 2]] },
+  },
 };
-const TOLD = { 1: "A quick alliance and a quicker exit.", 2: "The house turns on its loudest voice.", 3: "Cal trusts the wrong people.", 4: "A plan everybody knew about but Hal.", 5: "Gus runs out of road.", 6: "The door opens, and it's Cal." };
+const TOLD = { 1: "A quick alliance and a quicker exit.", 2: "The house turns on its loudest voice.", 3: "Cal trusts the wrong people.", 4: "A plan everybody knew about but Hal.", 5: "Gus runs out of road.", 7: "One of them was never meant to be there.", 6: "The door opens, and it's Cal." };
 
 const PAGES = {
   tonight: { at: (s) => `/show/${s}/tonight`, ready: "[data-a2-roster], [data-night-plate], [data-a2-couch]" },
@@ -64,7 +75,12 @@ const PAGES = {
   facegone: { at: (s) => `/show/${s}/cast?who=${encodeURIComponent(CAST[7])}`, ready: "[role=dialog]:visible", of: "[role=dialog]" },
   episodes: { at: (s) => `/show/${s}/episodes`, ready: "main" },
   episode: { at: (s, m) => `/show/${s}/episodes?page=ep${m}`, ready: "[data-record]" },
-  games: { at: (s) => `/show/${s}/games`, ready: "main" },
+  games: { at: (s) => `/show/${s}/games`, ready: "[data-show-us]" },
+  start: { at: (s) => `/show/${s}/games`, ready: "[data-show-us]", tap: /^Start a game$/, then: "[data-start-show]" },
+  every: { at: (s) => `/show/${s}/games`, ready: "[data-show-us]", tap: /^Start a game$/, then: "[data-start-every]", tap2: "[data-start-every]" },
+  how: { at: (s) => `/show/${s}/games?page=how-it-works`, ready: "[data-jump-to]" },
+  updates: { at: (s) => `/show/${s}/games?page=how-it-works`, ready: "[data-jump-to]", to: "text=Updates" },
+  pool: { at: (s, m, g) => `/show/${s}/game/${g.survivalPool}`, ready: "[data-game-page], [data-league-page]" },
   outlast: { at: (s, m, g) => `/show/${s}/game/${g.outlast}`, ready: "[data-league-page]" },
   lineup: { at: (s, m, g) => `/show/${s}/game/${g.weeklyLineup}`, ready: "[data-league-page]" },
   reveal: { at: (s, m) => `/show/${s}/tonight?page=reveal&ep=${m}&watched=1`, ready: "[data-stage]", reveal: true },
@@ -106,9 +122,10 @@ async function main() {
     file.show.tv = { ...file.show.tv, id: w.ids, name: w.name, url: `https://www.tvmaze.com/shows/${w.ids}` };
     file.show.tmdb = null;
     file.show.art = { poster: null, backdrop: null, logo: null };
-    file.season.tv = { id: w.ids + 1, number: 1, episodeOrder: 9, premiereDate: day(3), endDate: day(59) };
-    file.season.episodes = Array.from({ length: 9 }, (_, i) => ({ id: w.ids * 10 + i, season: 1, number: i + 1, type: "regular", name: ["First Night", "Loud", "Trust Me", "Everybody Knew", "Out of Road", "The Door Opens", "Seven", "Eight", "Nine"][i], airdate: day(3 + i * 7), airstamp: `${day(3 + i * 7)}T01:00:00Z`, runtime: 60 }));
-    file.rules.answer = { ...file.rules.answer, show: w.name, twists: [...(file.rules.answer.twists ?? []), arg("root") ? JSON.parse(JSON.stringify({ ...w.twist, place: undefined })) : w.twist] };
+    file.season.tv = { id: w.ids + 1, number: 1, episodeOrder: w.last ?? 9, premiereDate: day(3), endDate: day(59) };
+    file.season.episodes = Array.from({ length: w.last ?? 9 }, (_, i) => ({ id: w.ids * 10 + i, season: 1, number: i + 1, type: "regular", name: ["First Night", "Loud", "Trust Me", "Everybody Knew", "Out of Road", "The Door Opens", "Seven", "Eight", "Nine"][i], airdate: day(3 + i * 7), airstamp: `${day(3 + i * 7)}T01:00:00Z`, runtime: 60 }));
+    file.rules.answer = { ...file.rules.answer, show: w.name, twists: [...(file.rules.answer.twists ?? []), ...(w.from ? [] : [arg("root") ? JSON.parse(JSON.stringify({ ...w.twist, place: undefined })) : w.twist])] };
+    if (w.from) file.season.rules = { later: [{ from: w.from, says: w.says, blocks: { twists: [w.twist] } }] };
     file.cast.answer.castaways = file.cast.answer.castaways.map((c) => ({ ...c, photoUrl: "" }));
     const put = await importSeason(file, { go: true });
     if (!put.kept) throw new Error(put.problems.join("; "));
@@ -130,13 +147,14 @@ async function main() {
       });
     }
     await q("INSERT INTO show_follows (user_id, season_id, following) VALUES ($1, $2, true) ON CONFLICT DO NOTHING", [people.riley.id, sid]);
-    await q("UPDATE season_episodes SET air_at = now() + make_interval(days => (number - 7) * 7 + 3) WHERE season_id = $1", [sid]);
-    await q("UPDATE show_seasons SET results_by = 'admin', status = 'airing' WHERE id = $1", [sid]);
+    await q("UPDATE season_episodes SET air_at = now() + make_interval(days => (number - $2::int) * 7 + $3::int) WHERE season_id = $1", [sid, w.last ?? 7, w.last ? -2 : 3]);
+    await q("UPDATE show_seasons SET results_by = 'admin', status = $2 WHERE id = $1", [sid, w.last ? "completed" : "airing"]);
     const put1 = (n, kind, name, method, type) =>
       q(`INSERT INTO season_decisions (season_id, episode_number, post_merge, kind, castaway_name, method, event_type, confidence, from_research, status, decided_at, created_at, sources) VALUES ($1, $2, false, $3, $4, $5, $6, 'high', false, 'accepted', clock_timestamp(), clock_timestamp(), ARRAY['https://example.com/a', 'https://example.com/b'])`, [sid, n, kind, name, method, type]);
-    for (let n = 1; n <= 6; n++) {
+    for (let n = 1; n <= (w.last ?? 6); n++) {
       for (const [what, i] of w.nights[n]) {
         if (what === "out") await put1(n, "elimination", CAST[i], V, "");
+        else if (what !== "back" && what !== "gone") await put1(n, "elimination", CAST[i], what, "");
         else await put1(n, "event", CAST[i], "", `${w.twist.id}${what === "back" ? "CameBack" : "OutForGood"}`);
       }
       await put1(n, "event", CAST[n % 2 ? 0 : 4], "", "headOfHouseholdCompetitionWon");
@@ -144,7 +162,20 @@ async function main() {
       await q("UPDATE season_episodes SET headline = $3, summary = $4 WHERE season_id = $1 AND number = $2", [sid, n, TOLD[n], `${TOLD[n]} Everything else that night was made up for these pictures.`]);
       await syncSeasonLeagues(sid, null);
     }
-    for (const [who, n] of [["alex", 6], ["riley", 5]]) {
+    // What each played: a pick an episode, and a lineup of three of theirs still in it.
+    const PICKS = { Alex: [0, 1, 2, 3, 4, 5], Riley: [1, 0, 3, 4, 6, 3] };
+    for (const id of [leagues.survivalPool, leagues.weeklyLineup])
+      await withLeagueLock(id, async (s) => {
+        const idOf = (i) => s.castaways.find((c) => c.name === CAST[i]).id;
+        for (const p of s.players)
+          for (const ep of s.episodes.filter((e) => e.number <= (w.last ?? 6))) {
+            const mine = p.name === "Riley" ? "Riley" : "Alex";
+            if (id === leagues.survivalPool) {
+              if (PICKS[mine][ep.number - 1] !== undefined) ep.picks = [...(ep.picks ?? []).filter((x) => x.playerId !== p.id), { playerId: p.id, castawayId: idOf(PICKS[mine][ep.number - 1]) }];
+            } else ep.lineups = { ...(ep.lineups ?? {}), [p.id]: (mine === "Riley" ? [1, 3, 5] : ep.number > 3 && ep.number < 7 ? [0, 4, 6] : [0, 2, 4]).map(idOf) };
+          }
+      });
+    for (const [who, n] of [["alex", w.last ?? 6], ["riley", (w.last ?? 6) - 1]]) {
       await q("UPDATE show_follows SET seen_through = $3 WHERE user_id = $1 AND season_id = $2", [people[who].id, sid, n]);
       await q("UPDATE league_memberships SET results_seen_through = $3 WHERE user_id = $1 AND league_id = ANY($2::uuid[])", [people[who].id, Object.values(leagues), n]);
     }
@@ -163,7 +194,7 @@ async function main() {
     for (const [key, w] of Object.entries(world))
       for (const name of arg("pages", "tonight,cast,face,facegone,episodes,episode,games,outlast,lineup,reveal").split(",")) {
         const p = PAGES[name];
-        const mark = who === "alex" ? 6 : 5;
+        const mark = (SHOWS[key].last ?? 6) - (who === "alex" ? 0 : 1);
         const file = path.join(OUT, `${key}-${who}-${name}`);
         errors.length = 0;
         try {
@@ -172,6 +203,12 @@ async function main() {
           await page.locator(p.ready).first().waitFor({ timeout: 45000 });
           await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
           await page.waitForTimeout(900);
+          if (p.tap) {
+            await page.getByRole("button", { name: p.tap }).first().click();
+            await page.locator(p.then).first().waitFor({ timeout: 45000 });
+            if (p.tap2) await page.locator(p.tap2).first().click();
+            await page.waitForTimeout(2500);
+          }
           if (p.reveal) {
             const said = [];
             for (let i = 0; i < 12; i++) {

@@ -642,10 +642,10 @@ export interface GameSettings {
 }
 
 /** A Prediction Sheet's questions for Game settings: its own, then what else the show's moments can ask. */
-async function questionsOf(l: Loaded, seasonId: string, started: boolean, part: string): Promise<GameSettings["questions"]> {
+async function questionsOf(l: Loaded, seasonId: string, started: boolean, part: string, told: number): Promise<GameSettings["questions"]> {
   const s = l.state;
   if (!StateLogic.getLeagueType(s).hasQuestions) return null;
-  const { own, offered } = await sheetQuestions(s, l.game.leagueId, seasonId);
+  const { own, offered } = await sheetQuestions(s, l.game.leagueId, seasonId, told);
   const ids = new Set(own.map((q) => q.id));
   const toEnd = StateLogic.endEpisode(s) === null;
   const list = [
@@ -656,9 +656,10 @@ async function questionsOf(l: Loaded, seasonId: string, started: boolean, part: 
   return { list, editable: !why, why };
 }
 
-/** A game of questions' own questions, and what the show's moments can ask (by the rules it plays by), with the show's ctx. */
-async function sheetQuestions(s: LeagueState, leagueId: string, seasonId: string) {
-  const book = await leagueBook(leagueId, seasonId);
+/** A game of questions' own questions, and what the show's moments can ask (by the rules it plays by), with the show's ctx. `told`: as far as whoever's
+ *  offered them has got (known-rules.ts); all of them where it only checks what was sent. */
+async function sheetQuestions(s: LeagueState, leagueId: string, seasonId: string, told = Infinity) {
+  const book = await leagueBook(leagueId, seasonId, told);
   const ctx = contextOf(book);
   // The spec's own (step C7: a question on the card is one, not its lines: AnswerLogic.questions makes those).
   const own = StateLogic.gameOf(s).ask as Question[];
@@ -884,7 +885,7 @@ export async function gameSettings(scope: BackstageScope): Promise<{ games: Game
   const sheets = loaded.some((l) => StateLogic.getLeagueType(l.state).hasQuestions)
     ? await (async () => {
         const part = word.toLowerCase();
-        return Promise.all(loaded.map((l, i) => questionsOf(l, scope.seasonId, spanState(l.state, schedule, phases[i]).started, part)));
+        return Promise.all(loaded.map((l, i) => questionsOf(l, scope.seasonId, spanState(l.state, schedule, phases[i]).started, part, told)));
       })()
     : loaded.map(() => null);
   // Settings Round 3b (A17): the show's default for a moment added mid-season, and each vote's tally.

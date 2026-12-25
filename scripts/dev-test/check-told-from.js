@@ -141,6 +141,12 @@ async function main() {
         games.push({ id: g.leagueId, name: `${by.name}'s ${pace} ${game}`, by });
         await seat(g.leagueId, other, 0);
       }
+  // And one still to start, whose questions, points and stages can be changed: Bob's.
+  const sheet = await startGame(bob, sid, couch.id, { game: "questions", tell: false, from: 9 }).catch((e) => (log(`      (no later questions: ${e.message})`), null));
+  if (sheet) {
+    games.push({ id: sheet.leagueId, name: "Bob's later questions", by: bob });
+    await seat(sheet.leagueId, ann, 0);
+  }
   check(games.length >= 8, `${games.length} games on it: ${games.map((g) => g.name).join(", ")}`);
   for (const p of people) await q("INSERT INTO show_follows (user_id, season_id, following) VALUES ($1, $2, true) ON CONFLICT DO NOTHING", [p.id, sid]);
 
