@@ -846,6 +846,6 @@ export const SAME: Record<string, string> = {
   "sp-playoff-draft": "fantasy", "sp-pickem": "winner", "sp-pickem-team": "winner", "sp-ats": "margin", "sp-survivor": "norepeat", "sp-confidence": "confidence", "sp-h2h-pickem": "h2hpicks", "sp-pick-a-few": "few", "sp-scorer-pool": "scores", "sp-hr-pool": "most", "sp-streak": "lives",
   "sp-props": "three", "sp-ou": "ou", "sp-totals": "ou", "sp-margin": "margin", "sp-score": "margin", "sp-first-scorer": "scores", "sp-squares": "squares", "sp-bank": "bets", "sp-parlay": "parlay", "sp-bracket": "bracket", "sp-cup-bracket": "bracket", "sp-weeks": "weeks", "sp-live": "live",
   "ev-season": "fantasy", "ev-draft": "draft", "ev-bestball": "bestball", "ev-winner": "seasonpred", "ev-pick-a-few": "few", "ev-top": "confidence", "ev-one-and-done": "norepeat", "ev-tiers": "spread", "ev-budget": "cap", "ev-card-pickem": "h2hpicks", "ev-method": "own", "ev-bracket": "bracket",
-  "mk-winner": "winner", "mk-total": "ou", "mk-player": "line", "mk-pool": "scores", "mk-most": "yards", "mk-season": "every", "mk-wins": "wins",
+  "mk-winner": "winner", "mk-total": "ou", "mk-player": "line", "mk-pool": "scores", "mk-most": "yards", "mk-season": "every", "mk-meet": "every", "mk-wins": "wins",
 };
 export const drawingOf = (kind: string): string => SAME[kind] ?? kind;

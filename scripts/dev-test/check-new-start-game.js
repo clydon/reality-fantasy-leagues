@@ -342,20 +342,17 @@ function lateNight(shows) {
         check(over <= 1, `${what}: nothing wider than the screen`, `${over}px`);
       };
 
-      // The Games tab's Start a game (docs/PLAN-start-a-game-redo.md B1: the gallery for every start; check-start-a-game.js checks
-      // it whole): an Outlast started from its square, the toast, its page, its table on the Games tab.
+      // The Games tab's Start a game (check-start-wall.js looks at it whole): an Outlast started from its cover, the toast, its page, its table on the Games tab.
+      const Start = require("./start-page");
       await page.goto(`${BASE}/show/${sid}/games`, { waitUntil: "load" });
       await require("./show-tab").start(page);
-      await page.locator("[data-gallery=gallery]").waitFor({ timeout: 60000 });
-      check((await page.locator("[data-gallery-chip]").count()) >= 3 && /Choose a game/.test(await page.locator("[role=dialog]").last().innerText()), "the Games tab's Start a game: the gallery (Choose a game, its categories)");
+      await Start.up(page);
+      check((await page.locator("[data-group]").count()) >= 3 && (await page.locator("[data-kinds] [data-kind]").count()) > 10, "the Games tab's Start a game: the wall, and its groups");
       await shot("start-competition");
       await wide("Start a game");
-      const outlast = page.locator('[data-gallery-lead="outlast"], [data-gallery-base="outlast"]').first();
-      await outlast.scrollIntoViewIfNeeded();
-      await outlast.click();
-      await page.locator("[data-gallery=base]").waitFor();
-      check(/Tells 3 who watch it|tells 3 people/.test(await page.locator("[data-gallery-startbar]").innerText()), "Start tells the three who watch it");
-      await page.locator("[data-gallery-start]").click();
+      await Start.pick(page, "outlast");
+      check(/hear/.test(await page.locator("[data-start-it]").last().innerText()), "Start it says who hears");
+      await Start.begin(page);
       await page.waitForURL(/\/game\//, { timeout: 20000 });
       await page.locator("text=Outlast started").first().waitFor();
       const { rows: started } = await pool.query("SELECT id FROM leagues WHERE created_by = $1 AND name = 'Outlast' AND deleted_at IS NULL", [fx.users.alex]);
@@ -370,16 +367,16 @@ function lateNight(shows) {
       check((await page.locator(`[data-pick-show="${prix}"]`).count()) === 1 && (await page.locator(`[data-pick-show="${oldShow}"]`).count()) === 0, "Pick the show: yours still airing (not one that's ended)");
       await shot("pick-show");
       await page.locator(`[data-pick-show="${prix}"]`).click();
-      await page.locator("[data-gallery=gallery]").waitFor({ timeout: 60000 });
-      check(/ZT Grand Prix/.test(await page.locator("[role=dialog]").last().innerText()), "a sport's TV listing: the gallery on it");
+      await Start.up(page);
+      check(/ZT Grand Prix/i.test(await page.locator("[data-start-frame]").last().innerText()), "a sport's TV listing: the wall on it");
       await shot("start-sport");
       await page.keyboard.press("Escape");
 
       // a talk show from the Games tab (the ⋯ menu leaves Start a game to the tab and Tonight)
       await page.goto(`${BASE}/show/${late}/games`, { waitUntil: "load" });
       await require("./show-tab").start(page);
-      await page.locator("[data-gallery=gallery]").waitFor({ timeout: 60000 });
-      check((await page.locator("[data-gallery-lead]").count()) >= 1, `a talk show: the gallery, its categories led by games that play (${await page.locator("[data-gallery-lead]").count()} leads)`);
+      await Start.up(page);
+      check((await page.locator("[data-kinds] [data-kind]").count()) >= 1, "a talk show: the wall, of what plays there");
       await shot("start-talk");
       await page.keyboard.press("Escape");
 
@@ -387,8 +384,8 @@ function lateNight(shows) {
       await page.goto(`${BASE}/show/${yacht}/games?page=make`, { waitUntil: "load" });
       await page.locator("[data-make-start]").waitFor();
       await page.locator("[data-make-start]").click();
-      await page.locator("[data-gallery=gallery]").waitFor({ timeout: 60000 });
-      check((await page.locator("[data-gallery-lead]").count()) >= 1 && /ZT Yacht/.test(await page.locator("[role=dialog]").last().innerText()), "Make it a game's Done: Start a game opens on the series, its categories led by games that play");
+      await Start.up(page);
+      check((await page.locator("[data-kinds] [data-kind]").count()) >= 1 && /ZT Yacht/i.test(await page.locator("[data-start-frame]").last().innerText()), "Make it a game's Done: Start a game opens on the series");
       await shot("start-series");
       await page.keyboard.press("Escape");
 

@@ -66,7 +66,7 @@ function coming(o = {}) {
     const id = r.seasonId;
     await pool.query("INSERT INTO show_follows (user_id, season_id, following) VALUES ($1, $2, true)", [fx.users.riley, id]);
 
-    const C = await open({ user: "zt_nd_alex", pass: fixture.PASSWORD, width, height: 844, motion: "off", front: true });
+    const C = await open({ user: "zt_nd_alex", pass: fixture.PASSWORD, width, height: 844, motion: "off" });
     close = C.close;
     const { page } = C;
     const go = async () => {
@@ -99,22 +99,17 @@ function coming(o = {}) {
     const later = await page.locator("[data-wall-later]").innerText();
     check(/aren’t out yet\. Start now, pick once they are/.test(later), "Start a game: it says who isn't out yet, and that it can start now", later);
     await shot("3-start-a-game");
-    const kind = async (id) => {
-      await page.locator(`[data-kind=${id}]`).first().click();
-      await page.locator("[data-gallery-start]").waitFor();
-    };
-    await kind("fantasy");
-    check(await page.locator("[data-gallery-start]").isEnabled(), "a team can be started, to draft once they're announced");
+    const Start = require("./start-page");
+    await Start.pick(page, "fantasy");
+    check(!(await Start.off(page)), "a team can be started, to draft once they're announced");
     await page.goBack();
-    await page.locator("[data-gallery-start]").waitFor({ state: "detached" });
-    await kind("overunder");
-    await page.locator("[data-gallery-start]").click();
-    await page.locator("[data-ready-answer]").first().waitFor();
-    check((await page.locator("[data-ready-answer]").count()) === 2 && !(await page.locator("[data-ready-face]").count()), "a question that isn't about somebody is answered now");
+    await page.locator(Start.ONE).waitFor({ state: "detached" });
+    await Start.pick(page, "overunder", { long: "next" });
+    check((await page.locator("[data-tap]").count()) === 2, "a question that isn't about somebody is answered now, one tap from started");
     await shot("3b-a-guess-now");
-    await page.locator("[data-ready-answer=over]").click();
+    await Start.tap(page, "over");
     const first = async () => (await pool.query("SELECT id FROM leagues WHERE state->'settings'->>'showId' = (SELECT slug FROM shows WHERE tvmaze_id = $1) AND deleted_at IS NULL", [TV])).rows;
-    const said = page.getByText(/You said Over/);
+    const said = page.getByText(/Over [\d.]+’s your pick/);
     await said.waitFor({ timeout: 60000 }).catch(() => {});
     const [game] = await first();
     check(!!game && (await said.count()) === 1, "and the tap starts it, with that guess in it", { games: (await first()).length });

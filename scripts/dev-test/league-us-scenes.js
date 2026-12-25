@@ -6,6 +6,7 @@ const SUNDAY = "2026-12-20T20:10:00-05:00";
 const NIGHT = "2026-12-24T00:40:00-05:00";
 const [WEEK14, WEEK15] = ["2026-12-09", "2026-12-16"];
 
+const Tab = require("./league-tab");
 module.exports = (t) => {
   const { W, NFL, PASS, arg, api, pool, rows, ok, same, none, as, tab, ready, back, words, table, lines, cut, shot, whole } = t;
   const id = async (who) => (await rows(`SELECT id FROM "user" WHERE username = $1`, [`zt_nd_${who}`]))[0].id;
@@ -108,10 +109,9 @@ module.exports = (t) => {
     await back(page);
   }
 
-  /** Start a game, each length of it, another game chosen, and into the app's own Start with its way back. */
+  /** Start a game: the wall, each length of it, and a kind's own page with its way back. */
   async function start(page, name) {
-    await page.click("[data-start-a-game]");
-    await page.waitForSelector("[data-start-by-length]");
+    await Tab.sheet(page);
     await settle(page);
     const lengths = await page.evaluate(() => [...document.querySelectorAll("[data-length]")].map((b) => [b.dataset.length, b.textContent]));
     console.log(`     Start a game: ${lengths.map((l) => l[1]).join(", ")}`);
@@ -121,29 +121,18 @@ module.exports = (t) => {
       none(await cut(page), `Start a game, ${l}: nothing cut`);
       await shot(page, `${name}-start-${l}`);
     }
-    if (!lengths.some(([l]) => l === "night")) return void (await page.keyboard.press("Escape"), await settle(page));
-    await page.click('[data-length="night"]');
-    if (await page.locator("[data-start-another]").count()) {
-      await page.click("[data-start-another]");
-      await page.waitForSelector("[data-choose-game]");
-      await shot(page, `${name}-which`);
-      // One still to come (the ones on now are offered what's left of them, which isn't the catalog's).
-      const other = await page.evaluate(() => [...document.querySelectorAll("[data-choose-game] section")].filter((s) => s.querySelector("h3").textContent !== "On now").flatMap((s) => [...s.querySelectorAll("[data-choose]")]).filter((b) => b.getAttribute("aria-pressed") !== "true")[1].dataset.choose);
-      await page.click(`[data-choose="${other}"]`);
-      await page.waitForSelector("[data-start-by-length]");
-    }
-    const kind = page.locator("[data-start-kind]").first();
-    const what = await kind.getAttribute("data-start-kind");
+    if (!lengths.some(([l]) => l === "game")) return void (await page.keyboard.press("Escape"), await settle(page));
+    await page.click('[data-length="game"]');
+    const kind = page.locator('[data-kinds] [data-kind^="sp-"]').first();
+    const what = await kind.getAttribute("data-kind");
     await kind.click();
-    await page.waitForSelector("[data-gallery]", { timeout: 90000 });
-    await page.waitForTimeout(2500);
-    ok((await page.locator("[data-gallery]").getAttribute("data-gallery-base-open")) === what, `${what} opens ready to start`, await words(page, "[data-gallery]"));
+    await page.waitForSelector(`[data-one-page="${what}"]`, { timeout: 90000 });
+    ok(true, `${what} opens on its own page`);
+    await page.waitForTimeout(1500);
     await shot(page, `${name}-into`);
-    for (let i = 0; i < 3 && !(await page.locator("[data-start-by-length]").count()); i++) {
-      await page.locator("[data-sheet-back]").last().click();
-      await page.waitForTimeout(900);
-    }
-    ok((await page.locator("[data-start-by-length]").count()) === 1, "its way back is Start a game again");
+    await page.locator("[data-start-back]").last().click();
+    await page.waitForTimeout(900);
+    ok((await page.locator("[data-one-page]").count()) === 0 && (await page.locator("[data-wall]").count()) === 1, "its way back is the wall again");
     await page.keyboard.press("Escape");
     await settle(page);
   }
@@ -163,8 +152,7 @@ module.exports = (t) => {
       none(await cut(page), `${width} wide, the week's games: nothing cut`);
       await whole(page, `w${width}-week`);
       await back(page);
-      await page.click("[data-start-a-game]");
-      await page.waitForSelector("[data-start-by-length]");
+      await Tab.sheet(page);
       await settle(page);
       none(await cut(page), `${width} wide, Start a game: nothing cut`);
       await shot(page, `w${width}-start`);

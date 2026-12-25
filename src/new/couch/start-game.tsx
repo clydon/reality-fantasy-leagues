@@ -67,6 +67,8 @@ export type StartTarget = {
   back?: (() => void) | null;
   /** What else the door it was opened from has to start, a row each over the wall ("Make one on Ep 8", from your point in it). */
   also?: StartAlso[];
+  /** Kinds that are always on where it was opened from (a league's week of picks): theirs, in place of starting one. */
+  instead?: Record<string, () => void>;
 };
 export interface StartAlso {
   id: string;
@@ -87,7 +89,7 @@ const StartGame = later(
   () => Promise.all([import("../start/start"), import("@/lib/game/start-gallery/index.js")]).then(([m]) => m.StartGame),
   StartWaiting
 );
-/** Till it's here: its own loading look (bold-sheet.tsx). */
+/** Till it's here: its own loading look (start/stop.tsx). */
 function StartWaiting({ open, onOpenChange, o, seasonId, start, wait }: { open: boolean; onOpenChange: (o: boolean) => void; o?: { label: string }; seasonId: string; start: { back?: (() => void) | null }; wait: Wait }) {
   return (
     <WallStop open={open} seasonId={seasonId} label={o?.label ?? null} onBack={() => (onOpenChange(false), start.back?.())}>
@@ -176,7 +178,7 @@ function StartRouter({ target: asked, onOpenChange }: { target: StartTarget | nu
       error={(wiz.error as Error | null) ?? null}
       couchId={couchId}
       seasonId={target.seasonId}
-      start={{ late, setLate, catchUp, setCatchUp, again: target.again ?? null, screen: target.screen ?? null, length: target.length ?? null, base: target.ready ?? target.base ?? null, bots: target.bots ?? null, back: target.back ?? null, event: target.event ?? null, pickFrom: target.pickFrom ?? null, door: target.door ?? null, also: target.also ?? [] }}
+      start={{ late, setLate, catchUp, setCatchUp, again: target.again ?? null, screen: target.screen ?? null, length: target.length ?? null, base: target.ready ?? target.base ?? null, bots: target.bots ?? null, back: target.back ?? null, event: target.event ?? null, pickFrom: target.pickFrom ?? null, door: target.door ?? null, also: target.also ?? [], instead: target.instead }}
     />
   );
 }

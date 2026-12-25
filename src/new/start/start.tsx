@@ -33,7 +33,8 @@ import type { MatchGame } from "./match-game";
 import { One, type OneProps } from "./one";
 import { AskIt, canAsk, Moments, NO_ASK, withAsk, type OwnAsk } from "./own";
 import { SeasonOne, type SeasonAsk } from "./season-one";
-import { alone, movedTo, openToAll, settingOf, spanOf, type Door, type On, type Setting } from "./setting";
+import { changed } from "@/lib/game/start-board";
+import { alone, boardOf, movedTo, openToAll, settingOf, spanOf, type Door, type On, type Setting } from "./setting";
 import { showLengths } from "./lengths";
 import { ShowWall, type StartWallProps, type Verdict, type WallAt } from "./show-wall";
 import { SportWall } from "./sport-wall";
@@ -71,6 +72,8 @@ export interface StartCtx {
   pickFrom?: string | null;
   door?: string | null;
   also?: StartAlso[];
+  /** Kinds that are always on where it was opened from: theirs, in place of starting one. */
+  instead?: Record<string, () => void>;
 }
 interface StartProps {
   open: boolean;
@@ -365,10 +368,15 @@ function Started({ open, onOpenChange, on, start, waiting }: { open: boolean; on
       </>
     ),
   };
-  // Development only: the game on the page, for a check that drives it to each value and reads what landed.
+  // Development only: the game on the page, for a check that reads it, or puts it as a tap on the block would have (scripts/dev-test/start-page.js).
   useEffect(() => {
-    if (process.env.NODE_ENV !== "production") (window as unknown as { __START_GAME__?: unknown }).__START_GAME__ = x && stack.length ? { base: x.base.id, spec: x.g.spec, run: x.g.run, bots: x.g.bots, page: stack.at(-1)!.k } : { page: "wall" };
-  }, [x, stack]);
+    if (process.env.NODE_ENV === "production") return;
+    const put = (g: Partial<Setting["g"]>) => x && setX({ ...x, g: { ...changed(boardOf(o), x.g, { spec: g.spec ?? x.g.spec, run: g.run ?? x.g.run, offered: x.g.offered }), ...(g.bots !== undefined ? { bots: g.bots } : {}) } });
+    (window as unknown as { __START_GAME__?: unknown }).__START_GAME__ =
+      x && stack.length
+        ? { base: x.base.id, spec: x.g.spec, run: x.g.run, bots: x.g.bots, page: stack.at(-1)!.k, put: (spec: Spec) => put({ spec }), pace: (pace: Setting["g"]["run"]["pace"]) => put({ run: { ...x.g.run, pace } }), beside: (n: number) => put({ bots: n ? { n, level: "normal" } : null }) }
+        : { page: "wall" };
+  }, [x, stack, o]);
 
   const season = (k: WallKind, y: Omit<SeasonAsk, "kind" | "name" | "line" | "often" | "bots">) => push({ k: "season", ask: { kind: k.id, name: k.name, line: k.line, often: k.often, bots: k.bots, ...y } });
   return sport ? (
@@ -383,7 +391,8 @@ function Started({ open, onOpenChange, on, start, waiting }: { open: boolean; on
       game={game}
       onGame={setMatchId}
       own={canAsk(input)}
-      onKind={(b, spec) => openBase(b, { spec, span: spec?.span ? spanOf(spec) : undefined })}
+      onKind={(b, spec) => ((own) => (own ? (onOpenChange(false), own()) : openBase(b, { spec, span: spec?.span ? spanOf(spec) : undefined })))(start.instead?.[b.id])}
+      onMeetings={(k, m) => season(k, { base: "sp-pickem-team", add: { league: sport.league, team: m.team, whole: "meetings", against: m.against }, door: "season" })}
       onTeamGame={(k) => homeSide && season(k, { base: k.id, add: { league: sport.league, team: homeSide.id, games: [game!.id!] }, door: null })}
       onDraft={(k: WallKind, d: Draft) => push({ k: "match", game: game as MatchGame & { id: string }, of: { kind: k.id, name: k.name, line: k.line, often: k.often, d } })}
       onTeamSeason={(k, t) => season(k, { base: "sp-pickem-team", add: { league: sport.league, team: t.id, whole: "season" }, door: "season" })}

@@ -17,6 +17,7 @@ import { epOf, say } from "../couch/gallery-bold/model";
 import type { Mark } from "../couch/gallery-bold/sport";
 import { whoseOf } from "../couch/gallery-bold/whose";
 import { Cover, COVER_H } from "../covers/cover";
+import { useCovers } from "../covers/parts";
 import { MakeBoard } from "./board";
 import { Steps } from "../manage/board/steps";
 import { TopRow } from "../manage/board/view";
@@ -166,7 +167,9 @@ export function One(p: OneProps) {
   const { gm, o, input, sport } = on;
   const [sheet, setSheet] = useState<"name" | "preview" | "own" | "rules" | null>(null);
   const close = () => setSheet(null);
-  const board = useMemo(() => ({ ...boardOf(o), ...(sport ? { cast: p.people.map((c) => ({ id: c.name, name: c.first, photo: c.photo, colour: c.colour ?? null })) } : {}) }), [o, sport, p.people]);
+  // A sport's players are the covers' own, tonight's or the league's best known: the server sends none with it.
+  const { people: players } = useCovers();
+  const board = useMemo(() => ({ ...boardOf(o), ...(sport ? { cast: players.map((c) => ({ id: c.name, name: c.name, photo: c.photo, colour: c.colour ?? null })) } : {}) }), [o, sport, players]);
   const { spec, bots } = x.g;
   const put = (s: typeof spec) => p.onChange({ ...x, g: { ...x.g, spec: s } });
   const one = isOne(spec);

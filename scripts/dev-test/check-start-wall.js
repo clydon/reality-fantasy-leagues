@@ -12,6 +12,7 @@ const path = require("path");
 const { Pool } = require("pg");
 const { open, BASE } = require("./browser");
 const Show = require("./show-tab");
+const Start = require("./start-page");
 const arg = (k, d = "") => (process.argv.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}=${d}`).slice(k.length + 3);
 const only = arg("only", "show,start,more,sport").split(",");
 const out = path.resolve(arg("out", ".ui-atlas/wall/real"));
@@ -20,7 +21,7 @@ if (!/@(localhost|127\.0\.0\.1)[:/]/.test(process.env.AUTH_DATABASE_URL) || !/^z
 (async () => {
   fs.mkdirSync(out, { recursive: true });
   const pool = new Pool({ connectionString: process.env.AUTH_DATABASE_URL, max: 1 });
-  const { page, close, errors, quiet } = await open({ user: arg("who"), pass: arg("pass", "zt-pass-12345"), width: Number(arg("width", "412")), height: Number(arg("height", "844")), front: true });
+  const { page, close, errors, quiet } = await open({ user: arg("who"), pass: arg("pass", "zt-pass-12345"), width: Number(arg("width", "412")), height: Number(arg("height", "844")) });
   page.setDefaultTimeout(45000);
   let bad = 0;
   const ok = (is, what, saw) => (is || bad++, console.log(`${is ? "ok  " : "FAIL"} ${what}${is || saw === undefined ? "" : `: ${JSON.stringify(saw)}`}`));
@@ -48,11 +49,11 @@ if (!/@(localhost|127\.0\.0\.1)[:/]/.test(process.env.AUTH_DATABASE_URL) || !/^z
       await page.waitForTimeout(500);
       const at = await top();
       await page.locator(`[data-kind="${last}"]`).click();
-      await page.locator("[data-gallery=base]").waitFor();
+      await page.locator(Start.ONE).waitFor();
       await page.waitForTimeout(500);
       await shot("show-kind");
       await page.goBack();
-      await page.locator("[data-gallery=base]").waitFor({ state: "detached" });
+      await page.locator(Start.ONE).waitFor({ state: "detached" });
       await page.waitForTimeout(500);
       ok(Math.abs((await top()) - at) < 3, "the phone's Back from a kind is where you were on the wall", [at, await top()]);
       ok(await wall.isVisible(), "and the wall's still up");
@@ -64,10 +65,10 @@ if (!/@(localhost|127\.0\.0\.1)[:/]/.test(process.env.AUTH_DATABASE_URL) || !/^z
       await page.locator("[data-group=bets]").click();
       const bets = await ids();
       await page.locator("[data-kind=bank]").click();
-      await page.locator("[data-gallery=base]").waitFor();
-      ok(/Just|finale/i.test(await page.locator("[role=dialog]").last().innerText()), "a kind tapped there runs just the one");
+      await page.locator(Start.ONE).waitFor();
+      ok(((g) => g.span.from === g.span.to)(await Start.game(page)), "a kind tapped there runs just the one");
       await page.keyboard.press("Escape");
-      await page.locator("[data-gallery=base]").waitFor({ state: "detached" });
+      await page.locator(Start.ONE).waitFor({ state: "detached" });
       ok(JSON.stringify(await ids()) === JSON.stringify(bets) && (await page.locator("[data-wall=next]").count()) === 1, "Escape closes the kind alone: the same length and group", await ids());
       await page.locator("[data-find]").fill("draft");
       await page.waitForTimeout(400);
@@ -75,7 +76,7 @@ if (!/@(localhost|127\.0\.0\.1)[:/]/.test(process.env.AUTH_DATABASE_URL) || !/^z
       await shot("show-find");
       await page.locator("[data-find-clear]").click();
       await page.locator("[data-surprise]").click();
-      await page.locator("[data-gallery=base], [data-gallery=ownq]").first().waitFor();
+      await page.locator(Start.ONE).first().waitFor();
       ok(true, "surprise us puts one up");
       await page.goBack();
       await page.waitForTimeout(600);
@@ -92,15 +93,17 @@ if (!/@(localhost|127\.0\.0\.1)[:/]/.test(process.env.AUTH_DATABASE_URL) || !/^z
       await tap(Show.START);
       await wall.waitFor();
       await settle();
-      await tap("[data-kind=coop]");
-      await page.locator("[data-gallery-start]").waitFor();
-      await tap("[data-gallery-start]");
-      await page.waitForTimeout(800);
-      if (await page.locator("[data-ready-face], [data-ready-answer]").count()) await tap("[data-ready-face]:enabled, [data-ready-answer]:enabled");
-      await page.locator("[data-made]").waitFor({ timeout: 60000 });
-      const id = await page.locator("[data-made]").getAttribute("data-made");
+      // (Three, where its whole first move is one: Start a game, the cover, the face.)
+      if (await page.locator("[data-length=next]").count()) await page.locator("[data-length=next]").click();
+      await tap("[data-kind=out], [data-kind=pool]");
+      await page.locator("[data-tap]").first().waitFor();
+      await shot("one-tap");
+      await tap("[data-tap]");
+      await page.waitForURL(/\/game\//, { timeout: 60000 });
+      const id = page.url().split("/game/")[1].split(/[?#]/)[0];
       const { rows } = await pool.query("SELECT name FROM leagues WHERE id = $1", [id]);
-      ok(rows.length === 1, `started in ${taps} taps from the Games tab, called ${rows[0]?.name}`);
+      ok(rows.length === 1 && taps === 3, `started in ${taps} taps from the Games tab, called ${rows[0]?.name}`);
+      await page.waitForTimeout(1500);
       await shot("started");
       await pool.query("DELETE FROM leagues WHERE id = $1", [id]);
     }
@@ -117,7 +120,6 @@ if (!/@(localhost|127\.0\.0\.1)[:/]/.test(process.env.AUTH_DATABASE_URL) || !/^z
         const name = league.split("/")[1];
         await page.goto(`${BASE}/league/${league}/games`, { waitUntil: "domcontentloaded" });
         await page.locator("[data-start-a-game], [data-play-start]").first().click();
-        await page.locator("[data-start-every]").first().click();
         await wall.waitFor({ timeout: 120000 });
         await settle();
         await page.waitForTimeout(2500);
@@ -129,15 +131,16 @@ if (!/@(localhost|127\.0\.0\.1)[:/]/.test(process.env.AUTH_DATABASE_URL) || !/^z
           ok(n >= 2 && n === (await all()), `${name}, ${len}: ${n} kinds`, await ids());
           await shot(`${name}-${len}`);
         }
+        await page.locator("[data-length=game]").click().catch(() => {});
+        await settle();
         if (await page.locator("[data-kind=mk-winner]").count()) {
-          await page.locator("[data-kind=mk-winner]").click();
-          await page.locator("[data-make-setup]").waitFor();
-          ok(true, `${name}: who wins opens on the matchup`);
+          await Start.pick(page, "mk-winner");
+          ok((await page.locator("[data-tap]").count()) === 2, `${name}: who wins, its two sides a tap each`);
+          await shot(`${name}-winner`);
           await page.goBack();
           await page.waitForTimeout(600);
-          await page.locator("[data-kind=sp-game-draft]").click();
-          await page.locator('[data-gallery-base-open="sp-game-draft"]').waitFor({ timeout: 120000 });
-          ok(true, `${name}: a draft on the matchup opens on its own page`);
+          await Start.pick(page, "sp-game-draft", { timeout: 120000 });
+          ok(!!(await page.locator("[data-one-page] [data-cell=team]").count()), `${name}: a draft on the matchup, its block with it`);
           await shot(`${name}-draft`);
         }
       }

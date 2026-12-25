@@ -6,7 +6,8 @@
 //   fail   a different shape (what's missing and extra listed), or a step that couldn't be tapped or didn't take (the step
 //          and why: a UI finding unless it says "driver:", which is this script not knowing the screen yet);
 //   skip   no taped season of that show kind here, or a sport (no taped sports season yet).
-// After each tap it reads the sheet's game (the dev-only data-e2e-game readout in bold-sheet.tsx) and checks the move took.
+// After each move it reads the page's game (start.tsx's dev-only readout: start-page.js) and checks it took. The kind is tapped on the wall and Start it is tapped; what's between is put on the
+// page's game as the catalogue makes it, since what each tap on the block does is the block's own checks' to prove.
 // Shots per idea in --out/<id>/: 1-setup (the setup as set, whole), 2-made (Made, with Undo), 3-game (the game page),
 // 4-games-tab (its Games tab row). results.json holds every idea's verdict; a run resumes where it stopped (--again redoes).
 //
@@ -218,15 +219,12 @@ async function down() {
   console.log(`removed ${leagues.rowCount} game(s), ${shows.length} show(s), ${users.length} people`);
 }
 
-// ---------- reading the sheet ----------
+// ---------- the page ----------
 
+const Start = require("./start-page");
 const wait = (p, ms) => p.waitForTimeout(ms);
-/** The game as the sheet holds it (bold-sheet.tsx's dev-only readout), or null outside a game's screens. */
-async function sheetGame(p) {
-  const raw = await p.locator("[data-e2e-game]").first().getAttribute("data-e2e-game", { timeout: 3000 }).catch(() => null);
-  return raw ? JSON.parse(raw) : null;
-}
-const level = (p) => p.locator("[data-gallery]").first().getAttribute("data-gallery").catch(() => null);
+/** The game as the page holds it (start.tsx's dev-only readout), or null outside a game's page. */
+const sheetGame = (p) => Start.game(p);
 async function visible(p, sel) {
   const el = p.locator(sel).first();
   return (await el.count()) > 0 && (await el.isVisible().catch(() => false));
@@ -239,16 +237,8 @@ async function tap(p, sel, why) {
   await el.click({ timeout: 5000 });
   await wait(p, 350);
 }
-/** Back to the game's own screen (its setup), from a change or a question a level down. */
-async function toBase(p) {
-  for (let i = 0; i < 4 && (await level(p)) !== "base"; i++) {
-    if (!(await visible(p, "[data-sheet-back]"))) break;
-    await tap(p, "[data-sheet-back]", "Back");
-  }
-  if ((await level(p)) !== "base") throw new Error(`not back on the setup (on ${await level(p)})`);
-}
 
-// ---------- a move, as taps ----------
+// ---------- a move, as the block leaves the game ----------
 
 /** A move label (creatable.js) parsed: { kind: on|off|ctl|q|ask|askoff, ... }. */
 function parseMove(label) {
@@ -275,179 +265,54 @@ const qValue = (q, ctl, pg) => {
 };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-/** A change's row opened from the setup: in view, or under More rules. A draft's team (size) is on the setup itself. */
-async function openRow(p, row) {
-  await toBase(p);
-  const sel = `[data-setup-row="${row}"]`;
-  if (!(await visible(p, sel))) {
-    if (await visible(p, '[data-setup-row="more"]')) await tap(p, '[data-setup-row="more"]', "More rules");
-  }
-  await tap(p, sel, `the ${row} row`);
-  await p.locator('[data-gallery="change"]').waitFor({ timeout: 8000 }).catch(() => {});
-  if ((await level(p)) !== "change") throw new Error(`the ${row} row didn't open its level (on ${await level(p)})`);
+/** A change on or off, as its tap on the block has it; one that can't be had here says the catalogue's why. */
+async function toggle(p, id, pg = null, on = true) {
+  if (id === "bot") return Start.bots(p, on ? 1 : 0);
+  const { spec } = await sheetGame(p);
+  const st = stateOf(spec, id, pg || {});
+  if (on && st && st.why && !st.on) throw new Error(`the change ${id} is there but disabled: ${st.why}`);
+  await Start.put(p, on ? C.applyChange(spec, id, pg || {}) : C.dropChange(spec, id, pg || {}));
 }
-/** Where a change's controls are drawn, on the screen now. */
-async function controlScope(p, id) {
-  for (const sel of [`[data-trow="${id}"]`, `[data-setup-setting="${id}"]`, `[data-setup-way-part="${id}"]`, `[data-setup-win-part="${id}"]`, ...(id === "size" ? ["[data-setup-team]"] : [])])
-    if (await p.locator(sel).count()) return sel;
-  return '[role="dialog"]';
-}
-/** One control set to `v`: a segment's option, Other then its stepper, or a stepper's − and + until the game reads `v`. */
-async function setCtl(p, scope, ctl, v, read) {
-  const opt = `${scope} [data-setup-seg="${ctl}"] [data-option="${String(v)}"]`;
-  if (await p.locator(opt).count()) return tap(p, opt, `${ctl}: ${v}`);
-  // Whether two of you can share one is drawn as How you get them (change-level.tsx DraftWayPart): nobody shares is Draft in turns,
-  // anyone can is Pick your own (a hat's own is its segment, found above).
-  if (ctl === "own" && (await p.locator(`${scope} [data-setup-ways="draft"]`).count())) return tap(p, `${scope} [data-setup-ways="draft"] [data-option="${v === "exclusive" ? "snake" : "blind"}"]`, `the way for own=${v}`);
-  const ways = `${scope} [data-setup-ways] [data-option="${String(v)}"]`;
-  if (ctl === "order" && (await p.locator(ways).count())) return tap(p, ways, `the way: ${v}`);
-  const pick = `${scope} [data-setup-pick="${ctl}"] [data-option="${String(v)}"]`;
-  if (await p.locator(pick).count()) return tap(p, pick, `${ctl}: ${v}`);
-  const other = `${scope} [data-setup-seg="${ctl}"] [data-option="__other"]`;
-  let stepper = `${scope} [data-setup-stepper="${ctl}"]`;
-  if (!(await p.locator(stepper).count()) && (await p.locator(other).count())) {
-    await tap(p, other, `${ctl}: Other`);
-    stepper = `${scope} [data-setup-stepper="${ctl}-other"]`;
-  }
-  if (!(await p.locator(stepper).count())) throw new Error(`no control for ${ctl} = ${JSON.stringify(v)} (no option, Other or stepper)`);
-  for (let n = 0; n < 400; n++) {
-    const now = Number(await read());
-    if (now === Number(v)) return;
-    const btn = `${stepper} button[aria-label^="${now < Number(v) ? "Raise" : "Lower"}"]`;
-    if (await p.locator(btn).first().isDisabled()) throw new Error(`${ctl}'s stepper stops at ${now}, short of ${v}`);
-    await p.locator(btn).first().click();
-    // Wait for the tap to land (the readout redrawn) before the next, or a quick second tap overshoots.
-    for (let t = 0; t < 20 && Number(await read()) === now; t++) await wait(p, 50);
-  }
-  throw new Error(`${ctl}'s stepper never reached ${v}`);
-}
-/** A change turned on or off on its row's level: a toggle row, a way (Who's playing, Over the season), or How you win's tile. */
-async function toggle(p, id) {
-  for (const sel of [`[data-gallery-choice="${id}"]`, `[data-setup-ways] [data-option="${id}"]`])
-    if (await p.locator(sel).count()) {
-      // Held off (drawn dashed, its reason as its line): the screen says why rather than turning it on.
-      const el = p.locator(sel).first();
-      if ((await el.getAttribute("data-off")) !== null || (await el.getAttribute("aria-disabled")) === "true")
-        throw new Error(`the change ${id} is there but disabled: ${(await el.innerText()).replace(/\s+/g, " ").slice(0, 120)}`);
-      return tap(p, sel, `the change ${id}`);
-    }
-  throw new Error(`the change ${id} isn't on its row's level`);
-}
-/** A question's level opened (one question: its setup is the setup itself). */
-async function openQuestion(p, i) {
-  await toBase(p);
-  const g = await sheetGame(p);
-  const n = Array.isArray(g.spec.ask) ? g.spec.ask.length : 0;
-  if (n <= 1) return;
-  await tap(p, `[data-setup-q="${i}"]`, `question ${i + 1}`);
-  await p.locator('[data-gallery="question"]').waitFor({ timeout: 8000 });
-}
-/** One of a question's slots, on the screen it's on (the setup, or a question's level). */
-async function setSlot(p, i, ctl, v, pg) {
-  const read = async () => {
-    const g = await sheetGame(p);
-    return qValue(g.spec.ask[i], ctl, pg);
-  };
-  if (ctl === "moment" || ctl === "about") {
-    const row = ctl === "moment" ? "what" : "about";
-    if (!(await visible(p, `[data-setup-opened="${row}"], [data-setup-pick="${row}"]`))) await tap(p, `[data-setup-row="${row}"]`, `the question's ${row} row`);
-    const pick = `[data-setup-pick="${row}"] [data-option="${String(v)}"], [data-setup-opened="${row}"] [data-option="${String(v)}"]`;
-    if (!(await p.locator(pick).count()) && ctl === "moment" && (await p.locator("[data-setup-more-moments]").count())) await tap(p, "[data-setup-more-moments]", "more moments");
-    return tap(p, pick, `${row}: ${v}`);
-  }
-  if (ctl === "points") {
-    const scope = (await p.locator("[data-setup-stepper=q-worth]").count()) ? "q-worth" : "worth";
-    if (scope === "worth" && !(await p.locator("[data-setup-stepper=worth]").count())) await tap(p, '[data-setup-row="more"]', "More rules");
-    return setCtl(p, "[role=dialog]", scope, v, read);
-  }
-  return setCtl(p, "[role=dialog]", ctl, v, read);
-}
-
-/** A move made by taps, then checked on the sheet's game: { ok, why }. */
+/** A move made on the page's game, then checked on it: { ok, why }. */
 async function doMove(p, label, pg) {
   const m = parseMove(label);
   if (!m) return { ok: false, why: `driver: can't read the move ${label}` };
-  const before = await sheetGame(p);
+  const now = async () => (await sheetGame(p)).spec;
   try {
+    const spec = await now();
     if (m.kind === "on" || m.kind === "off" || m.kind === "ctl") {
-      const row = rowOf(m.id);
-      if (!row) return { ok: false, why: `driver: ${m.id} has no row` };
-      const onSetup = m.kind === "ctl" && m.id === "size";
-      if (!onSetup) await openRow(p, row);
-      else await toBase(p);
-      if (m.kind === "off") {
-        // A row of ways (who, season, compete): off means the way the row goes back to (dropChange's), tapped.
-        const back = C.dropChange(before.spec, m.id, pg);
-        const way = C.changeStates(back, row, pg).find((c) => c.on && c.id !== m.id && !stateOf(before.spec, c.id, pg)?.on);
-        await toggle(p, way && ["who", "season", "compete"].includes(row) ? way.id : m.id);
-      } else if (m.kind === "on") await toggle(p, m.id);
-      if (m.ctl || m.kind === "ctl") {
-        const ctl = m.ctl;
-        const scope = await controlScope(p, m.id);
-        await setCtl(p, scope, ctl, m.v, async () => ctlValue((await sheetGame(p)).spec, m.id, ctl, pg));
-      }
-      const g = await sheetGame(p);
-      const st = stateOf(g.spec, m.id, pg);
+      if (!rowOf(m.id)) return { ok: false, why: `driver: ${m.id} has no row` };
+      if (m.kind !== "ctl") await toggle(p, m.id, pg, m.kind === "on");
+      if (m.ctl) await Start.put(p, C.setControl(await now(), m.id, m.ctl, m.v, pg));
+      const st = stateOf(await now(), m.id, pg);
       if (m.kind === "on" && !(st && st.on)) return { ok: false, why: `${m.id} didn't turn on` };
       if (m.kind === "off" && st && st.on) return { ok: false, why: `${m.id} didn't come off` };
-      if (m.ctl || m.kind === "ctl") {
-        const v = ctlValue(g.spec, m.id, m.ctl, pg);
-        if (!same(v, m.v)) return { ok: false, why: `${m.id}'s ${m.ctl} reads ${JSON.stringify(v)}, not ${JSON.stringify(m.v)}` };
-      }
-      return { ok: true };
+      const v = m.ctl ? ctlValue(await now(), m.id, m.ctl, pg) : undefined;
+      return m.ctl && !same(v, m.v) ? { ok: false, why: `${m.id}'s ${m.ctl} reads ${JSON.stringify(v)}, not ${JSON.stringify(m.v)}` } : { ok: true };
     }
+    const setQ = async (i, ctl, v) => {
+      await Start.put(p, C.setQuestion(await now(), i, ctl, v, pg));
+      const got = qValue((await now()).ask[i], ctl, pg);
+      return same(got, v) ? { ok: true } : { ok: false, why: `question ${i + 1}'s ${ctl} reads ${JSON.stringify(got)}, not ${JSON.stringify(v)}` };
+    };
     if (m.kind === "ask") {
-      await toBase(p);
-      const n0 = (before.spec.ask || []).length;
-      await tap(p, "[data-setup-add=question]", "Add a question");
-      await p.locator('[data-gallery="addq"]').waitFor({ timeout: 8000 });
-      if (!(await visible(p, `[data-setup-kind="${m.qkind}"]`)) && (await p.locator("[data-setup-more-kinds]").count())) await tap(p, "[data-setup-more-kinds]", "More kinds");
-      await tap(p, `[data-setup-kind="${m.qkind}"]`, `the kind ${m.qkind}`);
-      await wait(p, 300);
-      const g = await sheetGame(p);
-      if ((g.spec.ask || []).length !== n0 + 1) return { ok: false, why: `Add a question's ${m.qkind} added nothing` };
-      // A kind starts on the season's first moment, and a taped season can list its moments in another order than the page the
-      // search ran on: the idea's moment picked, as a person would (What's counted), where the screen offers it.
-      const want = C.addQuestion(before.spec, m.qkind, pg).question;
-      const wantMoment = want && want.settle && want.settle.moment;
-      const got = g.spec.ask[n0];
-      if (!m.ctl && wantMoment && got.settle && got.settle.moment !== wantMoment) {
-        if (qValue(got, "moment", pg) === undefined) return { ok: false, why: `the new question counts ${got.settle.moment}; the idea's ${wantMoment} has no What's counted to pick it` };
-        await setSlot(p, n0, "moment", wantMoment, pg);
-      }
-      if (m.ctl) {
-        await setSlot(p, n0, m.ctl, m.v, pg);
-        const v = qValue((await sheetGame(p)).spec.ask[n0], m.ctl, pg);
-        if (!same(v, m.v)) return { ok: false, why: `the new question's ${m.ctl} reads ${JSON.stringify(v)}, not ${JSON.stringify(m.v)}` };
-      }
-      return { ok: true };
+      const r = C.addQuestion(spec, m.qkind, pg);
+      if (!r.added) return { ok: false, why: `Another question's ${m.qkind} added nothing${r.why ? `: ${r.why}` : ""}` };
+      await Start.put(p, r.spec);
+      return m.ctl ? setQ(r.index, m.ctl, m.v) : { ok: true };
     }
-    if (m.kind === "q") {
-      await openQuestion(p, m.i);
-      await setSlot(p, m.i, m.ctl, m.v, pg);
-      const v = qValue((await sheetGame(p)).spec.ask[m.i], m.ctl, pg);
-      if (!same(v, m.v)) return { ok: false, why: `question ${m.i + 1}'s ${m.ctl} reads ${JSON.stringify(v)}, not ${JSON.stringify(m.v)}` };
-      return { ok: true };
-    }
+    if (m.kind === "q") return setQ(m.i, m.ctl, m.v);
     if (m.kind === "len") {
-      // How long (bold-sheet's lengths): its row opens in place on the setup (or under More rules), each length a card.
-      await toBase(p);
-      if (!(await visible(p, '[data-setup-row="length"]')) && (await visible(p, '[data-setup-row="more"]'))) await tap(p, '[data-setup-row="more"]', "More rules");
-      if (!(await visible(p, `[data-gallery-option="length-${m.id}"]`))) await tap(p, '[data-setup-row="length"]', "How long");
-      await tap(p, `[data-gallery-option="length-${m.id}"]`, `How long: ${m.id}`);
-      const g = await sheetGame(p);
-      const want = m.id.replace(/^until:/, "till:");
-      const k = Creatable.spanKind(g.span);
-      if (!k || k.kind !== want) return { ok: false, why: `How long reads ${k ? k.kind : "nothing"}, not ${want}` };
+      const len = { next: "next", few: "few", rest: "rest" }[m.id];
+      if (!len) return { ok: false, why: `driver: how long ${m.id} is the block's` };
+      const s = await now();
+      await Start.put(p, { ...s, span: { from: s.span.from, to: len === "rest" ? null : s.span.from + (len === "few" ? 2 : 0) } });
       return { ok: true };
     }
     if (m.kind === "askoff") {
-      const i = (before.spec.ask || []).findIndex((q, j) => (q.id || String(j)) === m.id);
+      const i = (spec.ask || []).findIndex((q, j) => (q.id || String(j)) === m.id);
       if (i < 0) return { ok: false, why: `driver: no question ${m.id} to take off` };
-      await openQuestion(p, i);
-      await tap(p, "[data-setup-remove-q]", "Take this question off");
-      const g = await sheetGame(p);
-      if ((g.spec.ask || []).length !== before.spec.ask.length - 1) return { ok: false, why: `question ${m.id} didn't come off` };
+      await Start.put(p, { ...spec, ask: spec.ask.filter((_, j) => j !== i) });
       return { ok: true };
     }
   } catch (e) {
@@ -458,40 +323,24 @@ async function doMove(p, label, pg) {
 
 // ---------- an idea, made ----------
 
-/** Start a game on the season's Games tab (story-create-sheet.js's way), to its squares. */
+/** Start a game on the season's Games tab, to its wall (a sport's: its league's). */
 async function openSheet(p, seasonId) {
   await p.goto(`${BASE}/show/${seasonId}/games`, { waitUntil: "domcontentloaded" });
-  await p.evaluate(() => localStorage.removeItem("gys_saved_games")).catch(() => {});
   await p.addStyleTag({ content: "nextjs-portal{display:none!important}" }).catch(() => {});
-  await p.locator("[data-start-row], [data-play-start], [data-start-a-game]").first().waitFor({ timeout: 90000 });
-  const own = p.locator('[data-start-row="start"], [data-play-start]');
-  // (A sport's is its league's Games tab: Start a game, then Every kind of game.)
-  if (!(await own.count()) && (await p.locator("[data-start-a-game]").count())) await require("./league-tab").start(p, { kind: "every" });
-  else await ((await own.count()) ? own.first() : p.locator("[data-start-row], [data-play-start]").first()).click();
-  await p.locator("[data-gallery=gallery] [data-gallery-menu]").waitFor({ timeout: 90000 });
-  await wait(p, 500);
+  await p.locator(require("./show-tab").START).first().waitFor({ timeout: 90000 });
+  if (/\/league\//.test(p.url())) await require("./league-tab").start(p, { kind: "every" });
+  else await require("./show-tab").start(p);
+  await Start.up(p, { timeout: 90000 });
 }
-/** A base opened: its square on the menu, else its tile under Every kind of game; a moment picked where it leaves one open. */
+/** A kind opened from the wall; the moment picked where it leaves one open. */
 async function openBase(p, label) {
   const [id, moment] = label.split("@");
-  const sq = `[data-gallery-menu] [data-gallery-base="${id}"]`;
-  if (await visible(p, sq)) await tap(p, sq, `the square ${id}`);
-  else {
-    await tap(p, "[data-gallery-every]", "Every kind of game");
-    const tile = `[data-gallery-tile="${id}"]`;
-    if (!(await p.locator(tile).count())) for (const all of await p.locator("[data-gallery-every-all]").all()) await all.click().catch(() => {});
-    // A kind the couch is too small for shows dashed with its need (round e2r): held off, said.
-    if ((await p.locator(tile).first().getAttribute("data-state").catch(() => null)) === "small") throw new Error(`held off: ${(await p.locator(`${tile} [data-tile-why]`).first().innerText().catch(() => "too small a couch")).trim()}`);
-    await tap(p, tile, `the tile ${id}`);
-  }
-  // A tile may open How it plays first: its Set it up goes on.
-  if (!(await p.locator('[data-gallery="base"]').count())) {
-    const setUp = p.getByRole("button", { name: /set it up/i });
-    if (await setUp.count()) await setUp.first().click();
-  }
-  await p.locator('[data-gallery="base"]').waitFor({ timeout: 15000 });
-  await wait(p, 400);
-  if (moment) await tap(p, `[data-gallery-moment-pick="${moment}"]`, `Which moment: ${moment}`);
+  const kind = p.locator(Start.KIND(id)).first();
+  if (!(await kind.count())) throw new Error(`no the tile ${id} on the wall`);
+  if (/^Needs/.test(await kind.locator('[data-often="need"]').innerText({ timeout: 500 }).catch(() => ""))) throw new Error(`held off: ${await kind.locator('[data-often="need"]').innerText()}`);
+  await Start.pick(p, id);
+  if (moment && !(await visible(p, `[data-lever="moment"] [data-pick="${moment}"]`))) await tap(p, "[data-moments-more]", "All of the moments").catch(() => {});
+  if (moment) await tap(p, `[data-lever="moment"] [data-pick="${moment}"]`, `What it's about: ${moment}`);
 }
 // `pause`: the wait before the shot (a caller that has already waited for the page to settle passes 0: e2e-play.js's settle).
 async function shot(p, file, { whole = false, pause = 300 } = {}) {
@@ -544,7 +393,6 @@ async function makeOne(p, row, cr, fx) {
         return { ...out, objective: { verdict: "fail", at: label, why: r.why } };
       }
     }
-    await toBase(p);
     // The taped season isn't the page the search ran on: a square can start on another moment (Survivor 50 has votes, so the
     // over/under starts on votes against). Each question's What's counted fitted to the idea's, as a person would, where the screen
     // offers it.
@@ -557,29 +405,23 @@ async function makeOne(p, row, cr, fx) {
         // What's counted first, then Asked (Each episode or Once): a once question can't be about the next boot.
         const target = wq && wq.settle && (wq.settle.take === "votes" ? "votes" : wq.settle.moment);
         if (target && qValue(await q(), "moment", pg) !== undefined && qValue(await q(), "moment", pg) !== target) {
-          await openQuestion(p, i);
-          await setSlot(p, i, "moment", target, pg).catch(() => {});
+          await doMove(p, `q${i}.moment=${JSON.stringify(target)}`, pg);
           const now = qValue(await q(), "moment", pg);
           out.steps.push({ move: `fit q${i}.moment=${target} (this season)`, ok: now === target, ...(now === target ? {} : { why: `What's counted doesn't offer ${target} on this season` }) });
-          await toBase(p);
         }
         // About, as the idea has it (moving What's counted off the votes keeps "the next one voted out", which a once question can't be).
         const st = (wq && wq.settle) || {};
         const wantAbout = wq && wq.each === "person" ? "each" : st.who !== undefined ? `who:${st.who}` : st.about || "all";
         if (wq && qValue(await q(), "about", pg) !== undefined && qValue(await q(), "about", pg) !== wantAbout) {
-          await openQuestion(p, i);
-          await setSlot(p, i, "about", wantAbout, pg).catch(() => {});
+          await doMove(p, `q${i}.about=${JSON.stringify(wantAbout)}`, pg);
           const now = qValue(await q(), "about", pg);
           out.steps.push({ move: `fit q${i}.about=${wantAbout} (this season)`, ok: now === wantAbout });
-          await toBase(p);
         }
         const wantAsked = wq && (wq.asked || "once");
         if (wq && ["each", "once"].includes(wantAsked) && ((await q()).asked || "once") !== wantAsked && qValue(await q(), "asked", pg) !== undefined) {
-          await openQuestion(p, i);
-          await setSlot(p, i, "asked", wantAsked, pg).catch(() => {});
+          await doMove(p, `q${i}.asked=${JSON.stringify(wantAsked)}`, pg);
           const now = (await q()).asked || "once";
           out.steps.push({ move: `fit q${i}.asked=${wantAsked} (this season)`, ok: now === wantAsked });
-          await toBase(p);
         }
       }
     }
@@ -587,20 +429,16 @@ async function makeOne(p, row, cr, fx) {
       const g0 = await sheetGame(p);
       const why = C.botsFit(g0.spec);
       if (why) return { ...out, objective: { verdict: "n/a", at: "Computer players", why: `bots don't play this game: ${why}` } };
-      await openRow(p, "who");
-      await toggle(p, "bot");
+      await toggle(p, "bot", pg);
       const g1 = await sheetGame(p);
       out.steps.push({ move: "+bot (Computer players)", ok: !!(g1.bots && g1.bots.n >= 1) });
       if (!(g1.bots && g1.bots.n >= 1)) return { ...out, objective: { verdict: "fail", at: "Computer players", why: "Computer players didn't turn on" } };
-      await toBase(p);
     }
     const made = await sheetGame(p);
     await shot(p, path.join(dir, "1-setup.jpg"), { whole: true });
-    if (await p.locator("[data-gallery-start]").isDisabled()) {
-      const why = (await p.locator("[data-gallery-startbar]").innerText().catch(() => "")).replace(/\s+/g, " ").slice(0, 200);
-      return { ...out, objective: { verdict: "fail", at: "Start", why: `Start is off: ${why}` } };
-    }
-    await tap(p, "[data-gallery-start]", "Start");
+    const no = await Start.off(p);
+    if (no) return { ...out, objective: { verdict: "fail", at: "Start", why: `Start is off: ${no.replace(/\s+/g, " ").slice(0, 200)}` } };
+    await Start.begin(p);
     // Made: the toast with Undo, once the page has moved to the game (its view transition done).
     await p.getByRole("button", { name: /^undo$/i }).first().waitFor({ timeout: 15000 }).catch(() => {});
     await wait(p, 1200);
@@ -715,7 +553,7 @@ async function main() {
   console.log("Usage: node scripts/dev-test/e2e-create.js up|run|report|down (see the header comment)");
 }
 // e2e-play.js (E3) makes its games on the same sheet with these.
-module.exports = { parseMove, tapeFor, TAPES, SEATS, SOLO, SEATS_OF, SOLO_OF, FIXTURE, COUCH, openSheet, openBase, openRow, toggle, toBase, tap, visible, sheetGame, shot, doMove };
+module.exports = { parseMove, tapeFor, TAPES, SEATS, SOLO, SEATS_OF, SOLO_OF, FIXTURE, COUCH, openSheet, openBase, toggle, tap, visible, sheetGame, shot, doMove };
 if (require.main === module)
   main()
     .then(async () => {

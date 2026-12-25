@@ -1,6 +1,7 @@
 // Dev-only: league-us-scenes.js's one sheet (docs/design-round/league-games-spec.md, 6, "Picks aren't started"): a week's picks with nobody having started
 // them, from a tap on one game's own page to the whole sheet, and back to nothing. What it makes it takes away.
 "use strict";
+const Tab = require("./league-tab");
 module.exports = (t) => {
   const { W, NFL, BASE, pool, rows, ok, as, tab, ready, back, words, lines, shot, whole, id, NIGHT, WEEK, settle } = t;
   const GAME = "401873140"; // Texans at Eagles, that night
@@ -48,11 +49,9 @@ module.exports = (t) => {
       await back(page);
       await ready(page);
       // The week's games: mine as made, and the line opens the game.
-      await page.click('[data-start-a-game]');
-      await page.waitForSelector("[data-start-by-length]");
-      await page.click('[data-length="week"]');
+      await Tab.sheet(page, "week");
       await settle(page);
-      await page.click('[data-start-kind="sp-pickem"]');
+      await page.click('[data-kinds] [data-kind="sp-pickem"]');
       await page.waitForFunction(() => /\/show\/.+\/game\//.test(location.pathname), null, { timeout: 60000 });
       ok((await mine()).length === 1, "Pick'em in Start a game is that sheet, never a second");
       await back(page);

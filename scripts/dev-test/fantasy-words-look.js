@@ -53,15 +53,13 @@ const OUT = path.join(arg("out", ".ui-atlas/stories/fantasy-words"), `${arg("lab
   const LEAGUE = arg("league", "football/zt-scf");
   await step("sport", async () => {
     await Tab.open(page, BASE, LEAGUE);
-    await page.locator("[data-start-a-game]").first().click();
-    await page.locator("[data-start-by-length]").waitFor({ timeout: 30000 });
+    await Tab.sheet(page);
     await lengths("sport");
   });
   for (const [view, kind] of [["sport-draft", "sp-game-draft"], ["sport-few", "sp-pick-a-few"]])
     await step(view, async () => {
       await Tab.open(page, BASE, LEAGUE);
       await Tab.start(page, { kind });
-      await page.locator("[data-setup-row], [data-gallery-base], [data-start-it]").first().waitFor({ timeout: 40000 }).catch(() => {});
       await page.waitForTimeout(1500);
       await shot(view);
     });
@@ -69,12 +67,8 @@ const OUT = path.join(arg("out", ".ui-atlas/stories/fantasy-words"), `${arg("lab
   const toStart = async () => {
     await go(`/show/${seasonId}/games`);
     await page.waitForFunction(() => document.querySelector("[data-start-a-game]") && !document.querySelector("main .animate-pulse, [aria-busy=true]"), null, { timeout: 60000 }).catch(() => {});
-    // (A tap while the page is still coming in opens nothing: once more.)
-    for (let i = 0; i < 3 && !(await page.locator("[data-start-by-length]").count()); i++) {
-      await page.locator("[data-start-a-game]").first().click({ timeout: 60000 }).catch(() => {});
-      await page.locator("[data-start-by-length]").waitFor({ timeout: 25000 }).catch(() => {});
-    }
-    await page.locator("[data-start-by-length]").waitFor({ timeout: 5000 });
+    await require("./show-tab").start(page);
+    await require("./start-page").up(page);
   };
   await step("show", async () => {
     await toStart();
@@ -82,9 +76,7 @@ const OUT = path.join(arg("out", ".ui-atlas/stories/fantasy-words"), `${arg("lab
   });
   await step("show-draft", async () => {
     await toStart();
-    await page.locator('[data-length="rest"]').click();
-    await page.locator('[data-start-kind="draft"]').first().click({ timeout: 20000 });
-    await page.waitForTimeout(4000);
+    await require("./start-page").pick(page, "draft", { long: "rest" });
     await shot("show-draft");
   });
   await step("show-rules", async () => {

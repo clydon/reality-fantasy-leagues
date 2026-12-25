@@ -7,8 +7,8 @@
 //   await Tab.start(page, { kind: "sp-game-draft", event: "401873140" })   one real game: that one chosen, then the kind (start-gallery/sports.json's id)
 //   await Tab.start(page, { kind: "sp-confidence", long: "week" })         the league's week; long: "season" for all of it
 //   await Tab.start(page, { kind: "on-now", event })                       what's left of one that's on
-//   await Tab.start(page, { kind: "every", event? })                       Every kind of game: the whole gallery
-//   await Tab.kinds(page)      { night: [...], week: [...], season: [...] }  what Start a game offers, by the kinds' ids; the sheet closed after
+//   await Tab.start(page, { kind: "every", event? })                       the wall, and no kind tapped
+//   await Tab.kinds(page)      { night: [...], week: [...], season: [...] }  what Start a game offers, by the kinds' ids; the wall closed after
 //   await Tab.on(page)         [{ group, id, name, says, due, join }]      What's on, as it's drawn
 //   await Tab.due(page)        what the plate says, or what's said with nothing due ("" for neither)
 //   await Tab.myPicks(page)    Your picks, by kind and by team
@@ -25,29 +25,33 @@ async function ready(page, { timeout = 90000 } = {}) {
   await page.waitForFunction(() => !document.querySelector("[data-league-games-tab] .animate-pulse"), null, { timeout }).catch(() => {});
 }
 
-/** Start a game, up; at that length where one's named. */
+/** Its three lengths, as the wall has them. */
+const LONG = { night: "game", game: "game", week: "week", season: "season" };
+/** Start a game, up: the wall, at that length where one's named. */
 async function sheet(page, long) {
-  if (!(await page.locator("[data-start-by-length]").count())) await page.locator("[data-start-a-game]").first().click();
-  await page.locator("[data-start-by-length]").waitFor({ timeout: 30000 });
-  if (long && (await page.locator(`[data-length="${long}"]`).count())) await page.locator(`[data-length="${long}"]`).click();
+  if (!(await page.locator("[data-wall]").count())) await page.locator("[data-start-a-game]").first().click();
+  await require("./start-page").up(page);
+  const at = long && page.locator(`[data-length="${LONG[long]}"]`);
+  if (at && (await at.count())) await at.click();
   await page.waitForTimeout(400);
 }
 async function start(page, { kind, long = "night", event = null }) {
   await sheet(page, long);
-  if (event && (await page.locator("[data-start-another]").count())) {
-    await page.locator("[data-start-another]").click();
-    await page.locator(`[data-choose="${event}"]`).click({ timeout: 15000 });
-    await page.locator("[data-start-by-length]").waitFor({ timeout: 15000 });
+  if (kind === "on-now") return page.locator(event ? `[data-also="on-now-${event}"]` : '[data-also^="on-now"]').first().click();
+  const now = await page.locator("[data-which-game]").getAttribute("data-which-game", { timeout: 1000 }).catch(() => null);
+  if (event && now && now !== event) {
+    await page.locator("[data-which-game] > button").click();
+    await page.locator(`[data-game-option="${event}"]`).click({ timeout: 15000 });
+    await page.waitForTimeout(600);
   }
-  await page.locator(kind === "every" ? "[data-start-every]" : `[data-start-kind="${kind}"]`).first().click({ timeout: 20000 });
+  if (kind !== "every") await require("./start-page").pick(page, kind, { timeout: 60000 });
 }
 async function kinds(page) {
   await sheet(page);
-  const lengths = await page.locator("[data-length]").evaluateAll((xs) => xs.map((x) => x.dataset.length));
   const out = {};
-  for (const long of lengths.length ? lengths : [await page.locator("[data-start-by-length]").getAttribute("data-start-by-length")]) {
+  for (const long of await page.locator("[data-length]").evaluateAll((xs) => xs.map((x) => x.dataset.length))) {
     await sheet(page, long);
-    out[long] = await page.locator("[data-start-kind]").evaluateAll((xs) => xs.map((x) => x.dataset.startKind));
+    out[long === "game" ? "night" : long] = await page.locator("[data-kinds] [data-kind]").evaluateAll((xs) => xs.map((x) => x.dataset.kind));
   }
   await page.keyboard.press("Escape");
   await page.waitForTimeout(600);

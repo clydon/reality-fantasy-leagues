@@ -18,7 +18,7 @@ const NIGHT = {
   twist: { traitors: ['5 min', 'Two have a secret'], majority: ['1 min', 'Say what they’ll say'], coop: ['1 min', 'You vs the show'], host: ['3 min', 'You ask'], teams: ['5 min', 'Split into sides'], h2hpicks: ['10 sec', 'Pick vs pick'], bounty: ['5 min', 'Vote theirs out'] },
 };
 const NIGHT_GROUPS = [['quick', 'Quick'], ['team', 'Pick people'], ['bets', 'Bets'], ['twist', 'Twists']];
-const NIGHT_ORDER = ['out', 'draft', 'few', 'sheet', 'traitors', 'bank', 'majority', 'own', 'coop', 'overunder', 'cap', 'host', 'parlay'];
+const NIGHT_ORDER = ['out', 'draft', 'few', 'sheet', 'bank', 'traitors', 'majority', 'own', 'coop', 'overunder', 'cap', 'host', 'parlay'];
 /** Room for a word or two more than under a small picture (menu.js KIND_LINES). */
 const LINES = { traitors: 'Two have a secret', calls: 'Who goes, who’s safe', split: 'How the jury votes', majority: 'Say what they’ll say', bank: 'Bet on anything', few: 'Fantasy points', own: 'Ask anything' };
 
@@ -81,7 +81,7 @@ const SPORT_MINS = { 'sp-pickem-team': '10 sec', 'sp-game-draft': '5 min', 'sp-w
 const SPORT_ORDER = {
   game: ['sp-game-draft', 'mk-winner', 'sp-pickem-team', 'sp-pick-a-few', 'mk-pool', 'sp-scorer-pool', 'sp-props', 'sp-squares', 'mk-total', 'sp-ou', 'sp-bank', 'sp-margin', 'sp-parlay', 'mk-most', 'mk-player', 'own'],
   week: ['sp-week-draft', 'sp-pickem', 'sp-confidence', 'sp-h2h-pickem', 'sp-totals'],
-  season: ['sp-league', 'sp-points', 'sp-bestball', 'sp-guillotine', 'sp-cats', 'sp-roto', 'sp-auction', 'sp-pickem', 'mk-season', 'sp-confidence', 'sp-h2h-pickem', 'sp-totals', 'sp-weeks', 'sp-hr-pool', 'mk-wins'],
+  season: ['sp-league', 'sp-points', 'sp-bestball', 'sp-guillotine', 'sp-cats', 'sp-roto', 'sp-auction', 'sp-pickem', 'mk-season', 'mk-meet', 'sp-confidence', 'sp-h2h-pickem', 'sp-totals', 'sp-weeks', 'sp-hr-pool', 'mk-wins'],
 };
 /** The lengths a kind of the catalogue's is (its `len`), by the wall's three. */
 const SPORT_LENS = { game: ['1 game', 'Their games', '1 event', '1 tournament', '1 race', '1 card'], week: ['This week', 'This round'], season: ['Season', 'Playoffs'] };

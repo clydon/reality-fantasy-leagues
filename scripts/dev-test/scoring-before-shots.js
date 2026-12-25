@@ -80,18 +80,10 @@ if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(process.env.AUTH_DATABASE_URL 
       await shot("5-maker", "[data-scoring], [data-scoring-line]", "center");
     });
     await step("start", async () => {
-      await p.goto(`${page.BASE}/show/${sid}/games?start=1`);
-      const tile = p.locator('[data-gallery-base="fantasy"], [data-gallery-lead="fantasy"]').first();
-      if (!(await tile.waitFor({ timeout: 25000 }).then(() => true, () => false))) {
-        await p.locator("text=Start a game").first().click();
-        await tile.waitFor({ timeout: 60000 });
-      }
-      await tile.evaluate((e) => e.scrollIntoView({ block: "center" }));
-      await p.waitForTimeout(600);
-      await tile.click();
-      await p.locator("[data-setup-row=scoring]").first().click();
+      await p.goto(`${page.BASE}/show/${sid}/games`);
+      await require("./show-tab").start(p, { kind: "fantasy" });
+      await p.locator('[data-one-page] [data-cell="points"]').click();
       await shot("6-start-top");
-      await shot("6-start", "[data-moment-points]", "start", -60);
     });
   } finally {
     if (page) await page.close();

@@ -146,25 +146,21 @@ function check(ok, what, detail = "") {
       closers.push(b.close);
       const { page } = b;
       await page.goto(`${BASE}/show/${sid}/games`, { waitUntil: "load" });
-      await require("./show-tab").start(page);
-      // Start a game (docs/PLAN-start-a-game-redo.md B1): a game's screen offers the season's stages as lengths; "From the merge"
-      // starts when Merged does and runs to the season's end.
-      await page.locator("[data-gallery=gallery]").waitFor({ timeout: 60000 });
-      const lineup = page.locator('[data-gallery-lead="fantasy"], [data-gallery-base="fantasy"]').first();
-      await lineup.scrollIntoViewIfNeeded();
-      await lineup.click();
-      await page.locator("[data-gallery=base]").waitFor();
-      const merged = page.locator('[data-gallery-option="length-from:merged"]');
-      check((await merged.count()) === 1 && /From the merge/i.test(await merged.innerText()), "a game's screen: How long? offers From the merge", await merged.innerText().catch(() => ""));
+      // Where it starts is Advanced's, an episode or a stage of the season.
+      const Start = require("./start-page");
+      await require("./show-tab").start(page, { kind: "fantasy" });
+      await page.locator("[data-one-page] [data-advanced] button, [data-one-page] [data-advanced-line]").first().click();
+      await page.locator('[data-advanced-row="span.from"] button').first().click();
+      const merged = page.locator('[data-lever="span.from"] [data-pick="merged"]');
+      check((await merged.count()) === 1, "a game's page: it can start at the merge");
       await merged.click();
-      await page.waitForTimeout(300);
-      const length = await page.locator("[data-gallery-length]").innerText();
-      check((await merged.getAttribute("data-chosen")) !== null && /From the merge to the finale/i.test(length), "  chosen: it runs from the merge to the finale", length.split("\n").slice(0, 3).join(" · "));
-      check(/Together/.test(await page.locator("[data-gallery-stretch]").innerText()), "  a stage start plays Together (it can't wait for people yet)", await page.locator("[data-gallery-stretch]").innerText());
+      const g = await Start.game(page);
+      check(g?.span?.from?.phase === "merged" && g.span.to === null, "  chosen: it runs from the merge to the finale", JSON.stringify(g?.span));
+      check(g?.pace !== "own", "  a stage start is played together (it can't wait for people yet)", g?.pace);
       await merged.scrollIntoViewIfNeeded();
       await shot(page, "start-when-merged");
       await wide(page, "Start a game, from the merge");
-      await page.locator("[data-gallery-start]").click();
+      await Start.begin(page);
       await page.locator("text=Fantasy league started").first().waitFor({ timeout: 20000 });
       const { rows } = await pool.query("SELECT id FROM leagues WHERE created_by = $1 AND state->'settings'->>'startPhase' = 'merged' AND deleted_at IS NULL", [fx.users.jordan]);
       LINEUP = rows[0]?.id ?? null;

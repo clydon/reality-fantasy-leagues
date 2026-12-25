@@ -797,7 +797,7 @@ async function browserChecks(pool, headers, couch) {
     check((await page.locator("[data-season-strip], [data-season-ahead]").count()) > 0, "scores hidden: the season round them shows");
     await wide("a team's schedule");
     await shot("2-team-hidden");
-    // Start a game on (docs/PLAN-start-a-game-redo.md B1): the team's games added, then the same gallery as a show's on that season,
+    // Start a game on (docs/PLAN-start-a-game-redo.md B1): the team's games added, then the wall on that season,
     // every game opening on just the next one (what The next game picked).
     // The next game's sheet (from its schedule row): Start a game on, This game (docs/PLAN-sport-show.md slice 4).
     // A card's top line always opens the sheet (a schedule row of a game you play opens its game's page).
@@ -813,16 +813,14 @@ async function browserChecks(pool, headers, couch) {
     }
     await page.locator('[data-game-card="93105"] [data-card-open]').click({ timeout: 15000 });
     await page.click('[data-start-on] [data-open-row="start-game"]', { timeout: 15000 });
-    await page.waitForSelector("[data-gallery=gallery]", { timeout: 30000 });
-    const sq = page.locator('[data-gallery-base="sp-squares"], [data-gallery-lead="sp-squares"]').first();
-    await sq.scrollIntoViewIfNeeded();
-    await sq.click();
-    await page.waitForSelector("[data-gallery=base]", { timeout: 15000 });
-    const card = await page.textContent("[data-gallery-title]");
-    check(/Squares/i.test(card), "the game's screen names the game picked", card.slice(0, 80));
+    const Start = require("./start-page");
+    await Start.up(page);
+    await Start.pick(page, "sp-squares");
+    const card = await page.locator("[data-one]").last().innerText();
+    check(/Squares/i.test(card), "the page names the game picked", card.slice(0, 80));
     await wide("Start a game on a game");
     await shot("3-start");
-    await page.click("[data-gallery-start]");
+    await Start.begin(page);
     await page.waitForURL(/\/game\//, { timeout: 20000 });
     await page.waitForSelector("[data-game-title]", { timeout: 20000 });
     await shot("4-squares-page");

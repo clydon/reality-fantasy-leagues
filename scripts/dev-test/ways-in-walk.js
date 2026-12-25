@@ -73,7 +73,7 @@ let [SIZE, SHOTS] = ["", 0];
 let LAST = null;
 /** `user` null: somebody with no account, the app as it meets them. */
 async function phone(who, size, { user = `zt_nd_${who}` } = {}) {
-  const { page, close } = await open({ ...(user ? { user, pass: PASS } : { lean: true, front: true }), width: size[0], height: size[1] });
+  const { page, close } = await open({ ...(user ? { user, pass: PASS } : { lean: true }), width: size[0], height: size[1] });
   await page.context().addInitScript(clockScript(CLOCK));
   page.setDefaultTimeout(30000);
   const [wrong, fine] = [[], []];

@@ -1,7 +1,7 @@
 // Games, Start a game's first card and Send it, shot and filmed as one person walks them (docs/design-round/first-card-shape.md; PLAN-play.md),
 // for a screenshot story and for looking again after a change.
 //
-//   START_FRONT=1 BASE=http://localhost:<port> node scripts/dev-test/games-page-story.js --db=restore_<name> --who=<username> --show=<season id>
+//   BASE=http://localhost:<port> node scripts/dev-test/games-page-story.js --db=restore_<name> --who=<username> --show=<season id>
 //        [--out=.ui-atlas/stories/games-page] [--only=start,link,games,friend] [--w=390 --h=844] [--motion=reduce]
 //
 // The app on BASE reads the same restore_ copy (it holds real people's data: the shots stay in an ignored folder, never committed). The person is behind
@@ -22,7 +22,7 @@ const { thumb, film } = require("./film");
 const arg = (k, d = "") => (process.argv.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}=${d}`).slice(k.length + 3);
 const OUT = path.resolve(arg("out", ".ui-atlas/stories/games-page"));
 const only = arg("only", "start,link,friend,games,numbers").split(",");
-const size = { width: Number(arg("w", "390")), height: Number(arg("h", "844")), motion: arg("motion", "on"), front: true };
+const size = { width: Number(arg("w", "390")), height: Number(arg("h", "844")), motion: arg("motion", "on") };
 const SHOW = arg("show");
 
 (async () => {

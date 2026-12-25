@@ -41,10 +41,10 @@ test("each held choice is a game the engine plays, refused for a new one with wh
   }
 });
 
-test("no new game is offered one: the gallery, its tiles, every change and control, Make it", () => {
+test("no new game is offered one: the kinds, their groups, every change and control, Make it", () => {
   const states = new Map(C.galleryFor(people).map((v) => [v.id, v]));
   for (const id of ["host", "keeper"]) assert.equal(states.get(id).state, "off", id);
-  const groups = Menu.tileGroups({ bases: C.BASES, state: (id) => states.get(id)?.state ?? "off" });
+  const groups = Menu.kindGroups({ bases: C.BASES, state: (id) => states.get(id)?.state ?? "off" });
   assert.ok(!groups.flatMap((g) => g.bases.map((b) => b.id)).includes("host"));
   for (const v of states.values()) if (v.state === "plays") assert.equal(noScreen(gameOf(v.id)), null, v.id);
   for (const id of ["fantasy", "outlast", "sheet", "pool"]) {

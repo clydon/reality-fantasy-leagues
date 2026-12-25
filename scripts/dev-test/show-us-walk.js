@@ -71,7 +71,7 @@ async function as(couch, who, width = 390) {
   const pool = new Pool({ connectionString: urlOf(couch), max: 1 });
   const { rows } = await pool.query("SELECT ss.id FROM show_seasons ss JOIN shows s ON s.id = ss.show_id JOIN show_follows f ON f.season_id = ss.id JOIN \"user\" u ON u.id = f.user_id WHERE u.username = $1 AND f.following ORDER BY f.created_at DESC NULLS LAST LIMIT 1", [`zt_nd_${who}`]);
   await pool.end();
-  const { page, close } = await open({ user: `zt_nd_${who}`, pass: "zt-pass-12345", width, height: 844, front: true });
+  const { page, close } = await open({ user: `zt_nd_${who}`, pass: "zt-pass-12345", width, height: 844 });
   await page.context().addInitScript(clockScript(clockOf(couch)));
   page.setDefaultTimeout(30000);
   const wrong = [];
@@ -536,38 +536,29 @@ async function wide(couch) {
 async function start() {
   const p = await as("alone1", "jordan");
   await p.tab();
-  await p.page.click("[data-start-a-game]");
-  await p.page.waitForSelector("[data-start-by-length]", { timeout: 60000 });
-  await p.page.waitForTimeout(500);
-  const tabs = await p.page.locator("[data-length]").allInnerTexts();
-  ok(tabs.length >= 2 && tabs.some((t) => /All season|To the finale/.test(t)), "how long first", tabs);
+  const Start = require("./start-page");
+  await require("./show-tab").start(p.page);
+  await Start.up(p.page);
+  const tabs = await p.page.locator("[data-length]").evaluateAll((x) => x.map((e) => [e.dataset.length, e.textContent]));
+  ok(tabs.length >= 1, "how long first", tabs);
   const tops = [];
-  for (const t of tabs) {
-    await p.page.locator("[data-length]", { hasText: t }).click();
-    await p.page.waitForTimeout(250);
+  for (const [id, t] of tabs) {
+    await p.page.locator(`[data-length="${id}"]`).click();
+    await p.page.waitForTimeout(400);
     tops.push(Math.round((await p.page.locator("[data-length]").first().boundingBox()).y));
-    const kinds = await p.page.locator("[data-start-kind]").count();
-    ok(kinds > 0, `${t}: ${kinds} to start`, await p.words("[data-start-by-length]"));
-    await shot(p, `start-${tabs.indexOf(t) + 1}-${t.toLowerCase().replace(/\W+/g, "-")}`);
+    const kinds = await p.page.locator("[data-kinds] [data-kind]").count();
+    ok(kinds > 0, `${t}: ${kinds} to start`);
+    await shot(p, `start-${id}`);
+    const kind = await p.page.locator("[data-kinds] [data-kind]").first().getAttribute("data-kind");
+    await Start.pick(p.page, kind);
+    await shot(p, `start-${id}-one`);
+    ok((await p.page.locator(`[data-one-page="${kind}"]`).count()) === 1, `${t}: ${kind}, on its own page`);
+    await Start.back(p.page);
+    await p.page.waitForTimeout(900);
+    ok((await p.page.locator("[data-one-page]").count()) === 0, "and its way back is the wall");
   }
   ok(new Set(tops).size === 1, "and How long stays where it is", tops);
   ok(!(await cut(p)).length, "nothing cut in it", (await cut(p)).join("; "));
-  // One of each length, on its own card, and Back from it.
-  for (const [i, t] of tabs.entries()) {
-    await p.page.locator("[data-length]").nth(i).click();
-    await p.page.waitForTimeout(250);
-    const kind = (await p.page.locator("[data-start-kind] b").first().innerText()).trim();
-    await p.page.locator("[data-start-kind]").first().click();
-    await p.page.waitForTimeout(2500);
-    await p.settled();
-    await shot(p, `start-${tabs.length + 1 + i}-card`);
-    const card = await sheet(p);
-    ok(card.toLowerCase().includes(kind.toLowerCase()), `${t}: ${kind}, on its card`, card.slice(0, 260));
-    console.log(`       ${card.slice(0, 200)}`);
-    await p.page.locator("[data-sheet-back]:visible").last().click();
-    await p.page.waitForTimeout(900);
-    ok((await p.page.locator("[data-start-by-length]").count()) === 1, "and its way back is How long");
-  }
   await p.close();
 }
 async function narrow() {

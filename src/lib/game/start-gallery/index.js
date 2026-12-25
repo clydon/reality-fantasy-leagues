@@ -893,9 +893,9 @@ const CHANGES = [
     controls: [segment('ties', 'A tied week', 'rank.ties', [['all', 'Each of them wins it'], ['split', 'They share it'], ['none', 'Nobody wins it']], S.WEEKS.ties, field('rank.ties', S.WEEKS.ties))],
   },
   {
-    id: 'knockouts', row: 'compete', name: 'Knockouts', line: 'The lowest score is out', icon: 'cut',
+    id: 'knockouts', row: 'compete', name: 'Guillotine', line: 'The lowest score is out', icon: 'cut',
     homes: { 'rank.by': ['standing'] },
-    fits: (s, pg) => needCouch(3, pg, 'Knockouts') || fitsOr(isDraft(s) || isQuestions(s), 'Knockouts need a score that can be lowest'),
+    fits: (s, pg) => needCouch(3, pg, 'A guillotine') || fitsOr(isDraft(s) || isQuestions(s), 'A guillotine needs a score that can be lowest'),
     on: (s) => isObj(s.rank) && Array.isArray(s.rank.cut),
     apply: (s, pg) => {
       const len = lengthOf(s, pg) || 8;
@@ -1870,7 +1870,7 @@ const CHANGES = [
   },
   {
     // Just me (docs/design-round/couch-quiet-journey.md, the user took the recommendation 2026-12-06): at Start, nobody new is a game
-    // for one, so the couch isn't told it started (bold-sheet.tsx startGame) and it's never on their lists to join. Its words stay
+    // for one, so the couch isn't told it started (start/use-start.ts) and it's never on their lists to join. Its words stay
     // Manage this game's ("Nobody new": Settings Round 4, one set of words); its help line says what it means at Start.
     id: 'join', row: 'details', name: 'Who can join', line: 'Anyone on the couch, they ask first, or nobody new', icon: 'door',
     on: () => true,
@@ -2195,7 +2195,7 @@ const MAKE_IT = {
 const MAKE_IT_SAYS = {
   matchups: ['Head to head'], race: ['A race to 50', 'to', 50], traitors: ['A secret traitor', 'count', 1], bank: ['With bets'],
   teams: ['In teams'], redraft: ['Redraft at {later}'], standing: ['Last one standing'], bot: ['Bots'], second: ['A second pick'],
-  knockouts: ['Knockouts'], host: ['A rotating host'], beatbot: ['Beat the bot'], majority: ['Match the majority'], coop: ['Together, against the show'],
+  knockouts: ['Guillotine'], host: ['A rotating host'], beatbot: ['Beat the bot'], majority: ['Match the majority'], coop: ['Together, against the show'],
 };
 /** Make it… for this game: each shortcut that fits it and isn't on yet, { id, name, row }, the first four and the rest (More ways). */
 function makeItFor(spec, pg) {

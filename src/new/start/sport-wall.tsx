@@ -8,7 +8,8 @@ import type { Base, Spec } from "@/lib/game/start-gallery/index.js";
 import { sportWall, type SportLen, type Wall, type WallKind } from "@/lib/game/start-gallery/wall.js";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import { paceWins } from "@/lib/sports/own-calls";
-import { useOwnCalls } from "../data";
+import { rivalriesOf } from "@/lib/sports/couch-table";
+import { useLeagueTeams, useOwnCalls } from "../data";
 import { epOf, lockWords, withSpan, type Input } from "../couch/gallery-bold/model";
 import type { Mark, SportView } from "../couch/gallery-bold/sport";
 import type { CoverTeam } from "../covers/cast";
@@ -88,6 +89,8 @@ export interface SportWallProps extends StartWallProps {
   onTeamGame: (k: WallKind) => void;
   /** One of the matchup's own. */
   onDraft: (k: WallKind, d: Draft) => void;
+  /** Every time two of the couch's teams meet. */
+  onMeetings: (k: WallKind, m: { team: string; against: string }) => void;
   /** Every game a team plays. */
   onTeamSeason: (k: WallKind, team: { id: string; short: string }) => void;
 }
@@ -158,9 +161,20 @@ function Standing(p: SportWallProps & { made?: Made[]; onMade?: (k: WallKind) =>
   const record = { w: count("W"), l: count("L"), t: count("T") };
   const wins = called ? called.wins : left ? record.w + paceWins(hide ? { w: 0, l: 0, t: 0 } : record, left) : null;
   const slate = lengths.some((l) => l.id === "season" && l.name !== "Every game");
+  // And two of you whose teams meet again, more than the once.
+  const couched = teamsOf.teams.length > 1 && len?.id === "season";
+  const forms = useLeagueTeams(league, teamsOf.teams.map((t) => t.id), couched).data?.teams;
+  const meet = useMemo(() => {
+    const all = couched && forms ? rivalriesOf(teamsOf.teams, new Map(forms.map((f) => [f.id, f])), teamsOf.meId).filter((r) => !r.final && r.fans.some((f) => f.id === teamsOf.meId) && (!r.at || Date.parse(r.at) > now)) : [];
+    const twice = all.find((r, i) => all.some((s, j) => j > i && [s.away, s.home].sort().join() === [r.away, r.home].sort().join()));
+    const me = twice && (twice.fans[0].id === teamsOf.meId ? 0 : 1);
+    const short = (id: string) => teamsOf.teams.find((t) => t.id === id)?.short ?? "";
+    return twice ? { team: me ? twice.home : twice.away, against: me ? twice.away : twice.home, who: twice.fans[me ? 0 : 1].name, name: `Every ${short(me ? twice.home : twice.away)}–${short(me ? twice.away : twice.home)} game` } : null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the clock alone moves nothing on it
+  }, [couched, forms, teamsOf.teams, teamsOf.meId]);
   const theirs = useMemo<Made[]>(
-    () => (!mark || !slate ? [] : [{ id: "mk-season", group: "pools", name: `Every ${mark.short} game`, line: "Pick each one" }, ...(own && (left > 1 || called) ? [{ id: "mk-wins", group: "predict", name: "Call their season", line: called ? `You said ${wins} wins` : `How many ${mark.short} wins?` }] : [])]),
-    [mark, slate, own, left, called, wins]
+    () => (!mark || !slate ? [] : [{ id: "mk-season", group: "pools", name: `Every ${mark.short} game`, line: "Pick each one" }, ...(meet ? [{ id: "mk-meet", group: "versus", name: meet.name, line: `You and ${meet.who}` }] : []), ...(own && (left > 1 || called) ? [{ id: "mk-wins", group: "predict", name: "Call their season", line: called ? `You said ${wins} wins` : `How many ${mark.short} wins?` }] : [])]),
+    [mark, slate, own, left, called, wins, meet]
   );
 
   const spec = (b: Base, l: SportLen): Spec | null => {
@@ -192,6 +206,7 @@ function Standing(p: SportWallProps & { made?: Made[]; onMade?: (k: WallKind) =>
     const l = (k as { len?: SportLen }).len ?? (len.id as SportLen);
     if (k.id === "own") return p.onOwn();
     if (k.id === "mk-season") return mine && mark && p.onTeamSeason(k, { id: mine.id, short: mark.short });
+    if (k.id === "mk-meet") return meet && p.onMeetings(k, meet);
     if (k.id === "mk-wins") return setCalling(true);
     if (k.id.startsWith("mk-")) return p.onMade?.(k);
     const b = bases.find((x) => x.id === k.id);

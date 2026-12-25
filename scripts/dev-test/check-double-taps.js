@@ -29,7 +29,7 @@
 //                PUT /api/me/profile. Effect: riley's username the new one (put back after, outside the window).
 //     profileface  riley: the same sheet, a face from the bunch tried on, Wear it ([data-face-wear]). Counts PUT /api/me/profile.
 //                Effect: riley's face the one tried on.
-//     start      alex: the Games tab's Start a game (show-tab.js), Outlast's tile, Start ([data-gallery-start]). Counts POST
+//     start      alex: the Games tab's Start a game (show-tab.js), a kind's cover, Start it (start-page.js). Counts POST
 //                /api/seasons/<id>/start. Effect: one game made.
 //     invite     casey (a watcher) taken off the couch, then Pool Party's invite link (/join/<code>): the couch's Join, Continue
 //                ([data-where-go], counts POST /api/couches/join; effect: on the couch once), then Pool Party's Join
@@ -453,14 +453,10 @@ const showFlows = {
     const t0 = new Date();
     await p.goto(`${BASE}/show/${w.seasonId}/games`, { waitUntil: "load" });
     await require("./show-tab").start(p, { timeout: 25000 });
-    await p.locator("[data-gallery=gallery]").waitFor({ timeout: 60000 });
-    await p.waitForTimeout(1500);
-    // The first view's Survival pool (its "For now" tiles: fantasy, pool, overunder, sheet, bingo), else an Outlast where one's offered.
-    const tile = p.locator('[data-gallery-base="pool"], [data-gallery-lead="pool"], [data-gallery-base="outlast"], [data-gallery-lead="outlast"]').first();
-    await tile.scrollIntoViewIfNeeded().catch(() => {});
-    await tile.click({ timeout: 10000 });
-    await p.locator("[data-gallery=base]").waitFor({ timeout: 15000 });
-    const go = p.locator("[data-gallery-start]").first();
+    const Start = require("./start-page");
+    await Start.up(p);
+    await Start.pick(p, (await p.locator(Start.KIND("pool")).count()) ? "pool" : "outlast");
+    const go = p.locator("[data-start-it]").last();
     await go.waitFor({ timeout: 10000 });
     await p.waitForTimeout(800);
     await tapAndCount(p, "start", go, /^POST \/api\/seasons\/[^/]+\/start\b/, "Start");

@@ -343,7 +343,7 @@ test("who goes by the switches alone, and which", () => {
   const by = Object.fromEntries(["HideSports", "SumsWait", "ScoreWaits", "AccountHides"].map((h) => [h, phone.filter((f) => f.name !== "src/new/sports/scores.tsx" && new RegExp(`\\buse${h}\\(`).test(f.text)).map((f) => f.name.slice("src/new/".length)).sort()]));
   assert.deepEqual(by, {
     // A record, a table, a season series: of one league.
-    HideSports: ["screens/league-scores.tsx", "sports/matchup-panel.tsx", "sports/matchup/screen.tsx", "sports/one-matchup.tsx", "sports/results.tsx", "sports/scorebug.tsx", "sports/sheets.tsx", "sports/us/start-here.tsx", "sports/watch-stats.tsx", "start/sport-wall.tsx"],
+    HideSports: ["screens/league-scores.tsx", "sports/matchup-panel.tsx", "sports/matchup/screen.tsx", "sports/one-matchup.tsx", "sports/results.tsx", "sports/scorebug.tsx", "sports/sheets.tsx", "sports/watch-stats.tsx", "start/sport-wall.tsx"],
     // Of several.
     SumsWait: ["show/answer-controls.tsx", "sports/week-scores.ts"],
     // A game known only by its id (its thread, its watch along), a bug's final, and what a season does with nothing chosen on it.

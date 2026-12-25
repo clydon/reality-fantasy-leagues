@@ -4,6 +4,7 @@
 const SUNDAY = "2026-12-20T14:40:00-05:00";
 const TUESDAY = "2026-12-22T11:00:00-05:00";
 
+const Tab = require("./league-tab");
 module.exports = (t) => {
   const { W, PASS, api, pool, ok, none, as, tab, back, words, table, lines, cut, shot, whole, id, settle, openFriend, openWeek, start } = t;
   const say = async (page) => console.log(`     ${(await words(page, "[data-due-plate]")) || (await words(page, "[data-nothing-due]")) || "nothing said"}\n       ${(await table(page)).map((p) => `${p.name}: ${Object.values(p.cells).join(", ")}`).join("\n       ")}\n       ${(await lines(page)).join("\n       ") || "nothing on"}`);
@@ -26,23 +27,18 @@ module.exports = (t) => {
     await whole(page, "regulars-4-pair");
     await back(page);
     // Alex's own team plays on Monday, and against riley's the Sunday after: this week's first.
-    await page.click("[data-start-a-game]");
-    await page.waitForSelector("[data-start-by-length]");
-    ok(/^Tomorrow$/.test(await words(page, '[data-length="night"]')) && /Patriots at Chiefs/.test(await words(page, '[data-covers="night"]')), "Start a game opens on this week's own, before next week's rivalry", `${await words(page, '[data-length="night"]')}: ${await words(page, '[data-covers="night"]')}`);
+    await Tab.sheet(page, "game");
+    const which = await words(page, "[data-which-game]");
+    ok(/Patriots at Chiefs/.test(which), "Start a game opens on this week's own, before next week's rivalry", which);
     await page.keyboard.press("Escape");
     await settle(page);
     await start(page, "regulars-5");
     // One that's on: what's left of it can be played.
-    await page.click("[data-start-a-game]");
-    await page.waitForSelector("[data-start-by-length]");
-    await page.click('[data-length="night"]');
-    await page.click("[data-start-another]");
-    await page.waitForSelector("[data-choose-game]");
-    await page.locator("[data-choose]").first().click();
-    await page.waitForSelector('[data-start-kind="on-now"]');
+    await Tab.sheet(page);
+    await page.waitForSelector('[data-also^="on-now"]');
     await settle(page);
     await shot(page, "regulars-6-on-now");
-    await page.click('[data-start-kind="on-now"]');
+    await page.locator('[data-also^="on-now"]').first().click();
     await page.waitForSelector("[data-make-game]", { timeout: 60000 });
     await page.waitForTimeout(1500);
     ok(true, "on one that's on now, the rest of it");

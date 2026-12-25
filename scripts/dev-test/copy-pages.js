@@ -46,7 +46,7 @@ const TOP = `([...document.querySelectorAll('[role="dialog"]')].filter((d) => d.
       const token = crypto.randomBytes(24).toString("base64url");
       await q(`INSERT INTO session (id, token, "userId", "expiresAt", "createdAt", "updatedAt") VALUES ($1, $2, $3, now() + interval '1 hour', now(), now())`, [crypto.randomUUID(), token, people[n - 1].id]);
       const value = encodeURIComponent(`${token}.${crypto.createHmac("sha256", process.env.BETTER_AUTH_SECRET).update(token).digest("base64")}`);
-      const phone = await open({ width: W, height: H, motion: "reduce", front: true });
+      const phone = await open({ width: W, height: H, motion: "reduce" });
       const p = phone.page;
       const errors = [];
       p.on("pageerror", (e) => errors.push(e.message.slice(0, 200)));

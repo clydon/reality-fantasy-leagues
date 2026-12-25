@@ -59,44 +59,32 @@ const pool_ = (from, ways) => ({ spec: 1, preset: "survival-pool", span: { from,
       await el.click();
       await wait(600);
     };
-    const gallery = async (season, base) => {
+    const Start = require("./start-page");
+    /** Everything there is to set of a kind, opened: its page, and the part or the question that has which way out. */
+    const kind = async (season, id) => {
       await p.goto(`${b.BASE}/show/${season}/games`, { waitUntil: "domcontentloaded" });
-      await require("./show-tab").canStart(p, { timeout: 90000 });
-      await wait(1200);
-      await require("./show-tab").start(p);
-      await p.locator("[data-gallery=gallery]").waitFor({ timeout: 90000 });
-      await wait(1300);
-      await tap(`[data-gallery-base="${base}"], [data-gallery-lead="${base}"]`);
-      await p.locator("[data-gallery=base]").waitFor({ timeout: 20000 });
+      await require("./show-tab").start(p, { kind: id, timeout: 90000 });
       await wait(700);
     };
+    const ways = p.locator('[data-lever="pickmeans.ways"], [data-lever="question.ways"]');
     const dialog = () => p.locator('[role="dialog"]:visible').last().innerText();
 
-    if (args.includes("--before")) {
-      await gallery(sid, "sheet");
-      await shot("before-sheet");
-      await gallery(sid, "pool");
-      await shot("before-pool");
-      return;
-    }
-    await gallery(sid, "sheet");
+    await kind(sid, "sheet");
+    await tap('[data-one-page] [data-cell="asks"]');
     let words = await dialog();
-    check(/who's murdered\?/i.test(words) && /who's banished\?/i.test(words) && !/who goes home\?/i.test(words), "the prediction sheet asks them apart", words);
+    check(/who's murdered\?/i.test(words.replace(/’/g, "'")) && /who's banished\?/i.test(words.replace(/’/g, "'")) && !/who goes home\?/i.test(words), "the guesses ask them apart", words);
     await shot("1-sheet");
-    await tap('[data-setup-q="1"]');
-    words = await dialog();
-    check(/which way out counts/i.test(words), "one of its questions has the choice", words);
-    await shot("2-question");
 
-    await gallery(sid, "pool");
+    await kind(sid, "pool");
+    await tap('[data-one-page] [data-cell="pick"]');
     words = await dialog();
-    check(/which way out counts/i.test(words) && /murdered/i.test(words) && /banished/i.test(words), "the Survival pool's setup has the choice", words);
-    await p.locator('[data-control="ways"]').first().scrollIntoViewIfNeeded().catch(() => {});
+    check((await ways.count()) === 1 && /murdered/i.test(words) && /banished/i.test(words), "the Survival pool's own part has the choice", words);
     await shot("3-pool-any");
-    await tap('[data-control="ways"] [data-option="roundTable"], [data-setup-seg="ways"] [data-option="roundTable"]');
+    await tap('[data-lever="pickmeans.ways"] [data-pick="roundTable"]');
     await shot("4-pool-banished");
-    await gallery(fx.seasonId, "pool");
-    check(!/which way out counts/i.test(await dialog()), "Survivor's pool has no choice to make");
+    await kind(fx.seasonId, "pool");
+    await tap('[data-one-page] [data-cell="pick"]');
+    check((await ways.count()) === 0, "Survivor's pool has no choice to make");
 
     const start = async (name, ways) => {
       const r = await alex.call("POST", `/api/seasons/${sid}/start?couch=${fx.couchId}`, { spec: pool_(4, ways), name, tell: false, pace: "live", another: true });

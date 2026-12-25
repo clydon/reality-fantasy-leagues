@@ -165,16 +165,13 @@ function check(ok, what, detail = "") {
       check((await page.locator("[data-couch-practice], [data-practice]").count()) === 0, "the Games tab: no practice couch (retired)");
       await wide("the Games tab");
 
-      // Start a game (docs/PLAN-start-a-game-redo.md E1a) offers computer players in Who's playing on every base they play (a draft,
-      // a pick): how many and how sharp, under the square. check-start-a-game.js starts a game with them.
-      await require("./show-tab").start(page);
-      await page.locator("[data-gallery=gallery]").waitFor({ timeout: 60000 });
-      await page.locator("[data-gallery-lead]").first().click();
-      await page.locator("[data-gallery-row=who]").click();
-      await page.locator('[data-gallery-choice="bot"]').waitFor({ timeout: 10000 }).catch(() => {});
-      await page.locator('[data-gallery-choice="bot"]').click().catch(() => {});
-      await page.locator('[data-trow="bot"] [data-control="level"]').waitFor({ timeout: 5000 }).catch(() => {});
-      check((await page.locator('[data-gallery-choice="bot"][data-chosen]').count()) === 1 && (await page.locator('[data-trow="bot"] [data-control="level"] [data-option]').count()) === 3, "Start a game: Computer players in Who's playing, with how many and how sharp");
+      // Start a game: a bot is one of a game's Extras; once it's in, it's a face in Who's in, and its sheet says how many and how good.
+      const Start = require("./start-page");
+      await require("./show-tab").start(page, { kind: "pool" });
+      await page.locator('[data-one-page] [data-extra="bot"]').click({ timeout: 10000 });
+      check((await Start.game(page))?.bots?.n === 1, "Start a game: a bot, from Extras");
+      await page.locator('[data-one-page] button[data-person="Bot"]').click({ timeout: 10000 });
+      check((await page.locator('[data-bots-beside] [data-lever="bots.level"] [data-pick]').count()) === 3, "its face opens how many, and how good");
       await shot("start-bots");
       await wide("Start a game");
       await page.keyboard.press("Escape");

@@ -55,7 +55,7 @@ const faults = () => {
   const s = await lab.serve();
   process.env.BASE = s.url.replace(/\/$/, "");
   const { open } = require("./browser");
-  const { page, close } = await open({ width: Number(arg("w", "412")), height: Number(arg("h", "844")), motion: "reduce", front: true });
+  const { page, close } = await open({ width: Number(arg("w", "412")), height: Number(arg("h", "844")), motion: "reduce" });
   page.on("pageerror", (e) => console.log("  page:", String(e.stack ?? e).slice(0, 400)));
   const out = path.resolve(arg("out", path.join(root, ".ui-atlas", "wall", "shots")));
   fs.mkdirSync(out, { recursive: true });
