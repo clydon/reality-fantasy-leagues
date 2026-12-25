@@ -80,6 +80,17 @@ everybody's.
 **Proof:** `scripts/dev-test/whos-won-copy.js` (a copy of production, as each person: every place, winner and win against the game's own page), `check-whos-won.js` (made-up couches,
 through the engine and the app's routes), `whos-won-looks.js` (its pictures and taps on nineteen made-up couches: `src/new/dev/whos-won/`).
 
+## How it was checked (2026-12-25, over 5.20 as it's live)
+
+- **The couch's own games,** on a copy: where everybody came in each finished one, whether it's over and who won, against the game's own page, as each of the twelve people. 890 comparisons, all the same,
+  with cards and without. And the 43 games read by the live release's code and by this: 2,517 reads, all the same, so nothing else moved.
+- **Thirteen made-up couches,** through the engine and the app's routes, with cards and without: a tie, somebody who's left, a computer player that won, one-episode games, a game put away halfway, one waiting on
+  somebody, somebody behind, three people, thirteen, nothing finished, somebody who's only in one game, and a final somebody's holding, then asked for, then put right.
+- **Nineteen drawn ones** at 320, 390, 412 by 760 and on a computer: nothing cut, nothing over anything else, nothing under 40 to tap, and every tap and Back, by keyboard too.
+- **On the built package:** the couch's screens (52), a show's Games tab (24), the reveal's last slides (35), 58 of the app's screens at 393, 412 and 440 as at 390, teams, head to head, handicaps, the desk's games, the doors.
+- **The app left open while it goes up, or is taken back:** nothing breaks. Until it's opened again, one from before says "Nothing's been won yet" on its Trophy shelf, and one from after only waits.
+- **The read,** at the server's size, warm: 463 ms for whoever has the most games, 394 and 293 for the other two, where 5.18 took 512, 396 and 425. The page draws its frame at once, and asks once.
+
 ## Where everything went
 
 | It was | Now |
