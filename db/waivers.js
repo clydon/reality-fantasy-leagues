@@ -52,7 +52,7 @@ async function runWaivers(pool, opts = {}) {
        OR state->'settings'->>'replenishEnabled' = 'true' OR state->'settings'->>'tradeEnabled' = 'true'
        OR EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(state->'midSeason'->'waivers'->'periods', '[]'::jsonb)) p WHERE p->>'phase' <> 'closed'))`
   );
-  // opts.leagueIds: only these (the dev test bank's, scripts/dev-test/check-waivers-alerts.js).
+  // opts.leagueIds: only these (the dev test bank's, scripts/dev-test/check-waivers.js).
   const only = opts.leagueIds ? new Set(opts.leagueIds) : null;
   let steps = 0;
   let announced = 0;
