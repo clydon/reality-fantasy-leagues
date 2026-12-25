@@ -156,21 +156,28 @@ async function browserHalf(pool, fx, bot) {
   const wake = () => page.evaluate(() => window.__wake);
   const sheet = () => page.locator("[role=dialog][data-open]").innerText().catch(() => "");
   const words = g01().words;
-  /** Start a game's sheet on the fixture's season, on Describe, the words typed. */
+  /** Start a game's sheet on the fixture's season, the words typed. */
   const describe = async () => {
     await page.goto(`${BASE}/show/${fx.seasonId}/games`);
     await page.addStyleTag({ content: "nextjs-portal{display:none!important}" }).catch(() => {});
+    // (A tap in the moment a kept page is brought up to date is held back when what's under it has moved: kept-reads.tsx onTap.)
+    await page.waitForTimeout(2500);
     await require("./show-tab").start(page);
-    await page.locator("[data-gallery=gallery]").waitFor({ timeout: 60000 });
+    // (It opens where it was left: on an answer, that's a step back.)
+    await page.locator("[data-gallery]").first().waitFor({ timeout: 60000 }).catch(async (e) => {
+      await shot("00-no-gallery");
+      throw e;
+    });
     await page.waitForTimeout(500);
-    await tap("[data-gallery-describe]");
-    await page.locator("[data-gallery-describe-words]").fill(words);
+    if (!(await page.locator("[data-gallery=gallery]").count())) await page.locator("[data-sheet-back]").click();
+    await page.locator("[data-gallery=gallery]").waitFor({ timeout: 10000 });
+    await page.locator("[data-gallery-say]").fill(words);
   };
 
   // The wait: what it expects, the screen kept on, still on as the game lands.
   bot.delayMs = 5000;
   await describe();
-  await tap("[data-gallery-describe-build]");
+  await tap("[data-gallery-say-go]");
   await page.locator("[data-gallery-describe=wait]").waitFor({ timeout: 10000 });
   const eta = await page.locator("[data-gallery-describe-eta]").innerText();
   check(/^About 40 seconds\. /.test(eta), `the wait says what it expects: "${eta}"`);
@@ -191,7 +198,7 @@ async function browserHalf(pool, fx, bot) {
     await sleep(800);
     await route.abort("connectionreset");
   });
-  await tap("[data-gallery-describe-build]");
+  await tap("[data-gallery-say-go]");
   await page.locator("[data-gallery-describe=result]").waitFor({ timeout: 40000 }).catch(() => {});
   let said = await sheet();
   check(dropped === 1 && (await page.locator("[data-gallery-describe=result]").count()) === 1 && !/failed to fetch/i.test(said), `the connection dropped mid-wait: the game shows anyway (${dropped} dropped; ${/failed to fetch/i.test(said) ? 'said "Failed to fetch"' : "nothing about it said"})`);
@@ -201,7 +208,7 @@ async function browserHalf(pool, fx, bot) {
   // The tab reloaded mid-wait: it carries on, and a See it toast opens the game.
   bot.delayMs = 8000;
   await describe();
-  await tap("[data-gallery-describe-build]");
+  await tap("[data-gallery-say-go]");
   await page.locator("[data-gallery-describe=wait]").waitFor({ timeout: 10000 });
   await page.waitForTimeout(1500);
   await page.reload();
@@ -217,7 +224,7 @@ async function browserHalf(pool, fx, bot) {
   // An ask that never reached us: said plainly once it can't be on its way, the words kept, the screen let go.
   await describe();
   await page.route(WORDS_URL, (route) => (route.request().method() === "POST" ? route.abort("internetdisconnected") : route.continue()));
-  await tap("[data-gallery-describe-build]");
+  await tap("[data-gallery-say-go]");
   await page.locator("[data-gallery-describe=other]").waitFor({ timeout: 45000 }).catch(() => {});
   said = await sheet();
   w = await wake();
@@ -234,7 +241,7 @@ async function browserHalf(pool, fx, bot) {
     throw new Error("chatgpt: no prompt box (signed out, or a bot check?)");
   };
   await describe();
-  await tap("[data-gallery-describe-build]");
+  await tap("[data-gallery-say-go]");
   await page.locator("[data-gallery-describe=away]").waitFor({ timeout: 20000 }).catch(() => {});
   said = await sheet();
   check((await page.locator("[data-gallery-describe=away]").count()) === 1 && !/prompt box/.test(said), "our bot failing (502): Our AI is away right now, never the bot's own message", said.slice(0, 400));

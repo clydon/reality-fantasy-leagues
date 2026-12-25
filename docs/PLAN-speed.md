@@ -362,6 +362,9 @@ On the package held to the server's size, a copy of the couch:
 | Home after it | 3.6 to 4.6 s | 1.1 to 1.3 s |
 | Memory, at its most | 290, 297 MB | 258 MB |
 
+**The rest of it, on `matchup-519`** (2026-12-25; to go with sheet-trips): against a package of the commit it was cut from (2ba556048), on the same copy, two runs each, turn about. The matchup page's read asked again, 795 to 730 ms at the median; opened, 0.91 and 0.95 s to 1.03 and 0.98; results
+1,173 to 1,161, a sheet's answers 434 to 450, memory the same. So a little off what every phone on a matchup asks each half minute, and nothing else moved. (Compared with 5.18 its results looked 0.15 s slower: 5.18 is well behind that commit.)
+
 **With a game on:** a sheet or a call counts no lines of a game being played, so it adds nothing. A game scored by players' stats adds up the week in progress once for each new answer from the live feed,
 not once a read; somebody behind live on their own clock has it worked out for their moment.
 

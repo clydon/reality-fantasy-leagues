@@ -24,7 +24,7 @@
 //                 is the chat after
 //   on the couch  the GIFs, the words, what waits, and each one's way in
 //   below         the week: slid, its title is the day; a day's whole list, the day after it, and a night planned from its row; each of us, a tap
-//                 opening their shelf; Who joins in, the trophy shelf and By the numbers from the couch's name, the story so far from who's on a show
+//                 opening their shelf; Who joins in, Who's won and By the numbers from the couch's name, the story so far from who's on a show
 //   seen          I've seen it on a show only watched: at once, once for a double tap, saved, Undo; one that doesn't save goes back; on a show
 //                 played, its reveal, which asks first
 //   notes         one left for me: its envelope, that it waits and where; I've seen it opens it, and it's been read; one of mine: left from Where

@@ -4,7 +4,7 @@ import * as Spec from "@/lib/game/game-spec/index.js";
 import { asItStands, finaleEpisode, keepsAnswers, leagueAnswers, storedAnswers, type AnswerRow } from "./answer-points";
 import { sheetOf } from "./answers";
 import { gameView, weekProgress, type GameRefIn, type GameView, type UserOf, type WeekProgress } from "@/lib/game/game-view";
-import { glanceOf, num, recordWords, type GlanceM } from "@/lib/game/glance";
+import { glanceOf } from "@/lib/game/glance";
 import { amountOf, glanceEnd } from "@/lib/game/modules";
 import type { LeagueState } from "@/lib/game/types";
 import type { SessionUser } from "./auth-helpers";
@@ -24,8 +24,11 @@ import { heldWeek } from "./sport-pace";
 import { momentsIn } from "./sports/places";
 import { gamesAhead } from "./sports/score";
 import { scoreOpen } from "./sports/score-switch";
-import { games, type Game } from "./show-space";
-import { kindOf } from "@/lib/game/spans";
+import { games, seasonHeaders, type Game } from "./show-space";
+import { kindOf, spanName } from "@/lib/game/spans";
+import { showWords } from "@/lib/game/show-words";
+import { nobodyScored, wonOf, type Won } from "@/lib/game/whos-won";
+import { wonInOfView, type WonView } from "./whos-won";
 import { defaultNewMoments } from "@db/rulebooks.js";
 import { moveLead } from "./pick-lead";
 import { ALL, archiveCards, gamesCards, pageCards, type CardColumn, type HomeList, type Want } from "./cards";
@@ -578,37 +581,26 @@ export interface ArchivedGame {
    *  "won · last one standing"), and a game won or lost together said whole ("The couch won with 1 life left"). Null: nothing does. */
   wonBy: string | null;
   wonTogether: string | null;
-  /** What you ended on in the game's own measure ("41 points", "6 in a row"), where it has one. */
-  yourEnd: string | null;
   /** Your place and total, or null when you didn't play it (read-only). */
   you: { rank: string; place: number; total: number } | null;
 }
 
-/** What somebody ended on, in the measure the game is won by. */
-function endOf(gl: GlanceM, bank: boolean): string | null {
-  const me = gl.you;
-  const v = gl.design.value;
-  if (!me) return null;
-  if (v === "streak") return `${num(me.value)} in a row`;
-  if (v === "weeks") return `${num(me.value)} ${me.value === 1 ? "episode" : "episodes"} won`;
-  if (v === "record") return me.record ? recordWords(me.record) : null;
-  return amountOf(me.value, bank ? "bank" : v === "lines" || v === "calls" || v === "worth" ? v : "points");
-}
-
-/** How a finished game was won and, one won together, the whole line: from its view, or as its card kept them. A game whose words can't
- *  be made is still a finished game, only without them. */
-function howWon(g: GameView): Pick<ArchivedGame, "wonBy" | "wonTogether" | "yourEnd"> {
-  const kept = g as GameView & Partial<Pick<ArchivedGame, "wonBy" | "wonTogether" | "yourEnd">>;
-  if (kept.wonBy !== undefined) return { wonBy: kept.wonBy, wonTogether: kept.wonTogether ?? null, yourEnd: kept.yourEnd ?? null };
-  if (!g.over || !g.page) return { wonBy: null, wonTogether: null, yourEnd: null };
+type How = Pick<ArchivedGame, "wonBy" | "wonTogether"> & { /** What whoever shared it was level on ("level on 52 points"). */ levelOn: string | null };
+/** How a finished game was won, one won together said whole, and what a shared one was level on: from its view, or as its card kept them. `away`: put away
+ *  before its end, and over where it stood. A game whose words can't be made is still a finished game, only without them. */
+function howWon(g: GameView, away = false): How {
+  const kept = g as GameView & Partial<How>;
+  if (kept.wonBy !== undefined) return { wonBy: kept.wonBy, wonTogether: kept.wonTogether ?? null, levelOn: kept.levelOn ?? null };
+  if ((!g.over && !away) || !g.page) return { wonBy: null, wonTogether: null, levelOn: null };
   try {
     const gl = glanceOf(g);
     const { how, together: wonTogether } = glanceEnd(gl, g);
-    // In the order its card's come back in, so the archive reads the same byte for byte either way (cards-misses.js).
-    return { wonBy: how, wonTogether, yourEnd: endOf(gl, g.page.facts.bank != null) };
+    const top = gl.byPlace.filter((p) => p.place === 1);
+    const level = top.length > 1 && gl.design.value === "total" && !g.teams?.set && !g.coop && top[0].value;
+    return { wonBy: how, wonTogether, levelOn: level ? `level on ${amountOf(top[0].value, g.page.facts.bank != null ? "bank" : "points")}` : null };
   } catch (e) {
     console.error(`[season-games] how league ${g.leagueId} was won:`, e);
-    return { wonBy: null, wonTogether: null, yourEnd: null };
+    return { wonBy: null, wonTogether: null, levelOn: null };
   }
 }
 
@@ -616,6 +608,8 @@ function howWon(g: GameView): Pick<ArchivedGame, "wonBy" | "wonTogether" | "your
 export function archivedOf(g: GameView, ended: number): ArchivedGame {
   const top = g.table.filter((r) => r.place === 1);
   const mine = g.table.find((r) => r.you);
+  // In the order its card's come back in, so the archive reads the same byte for byte either way (cards-misses.js).
+  const { wonBy, wonTogether } = howWon(g);
   return {
     leagueId: g.leagueId,
     name: g.name,
@@ -627,20 +621,11 @@ export function archivedOf(g: GameView, ended: number): ArchivedGame {
     players: g.players,
     winners: top.map((r) => ({ name: r.name, you: r.you, id: r.userId ?? r.playerId, bot: !!r.bot })),
     level: g.table.length > 1 && top.length === g.table.length,
-    nobody: g.table.every((r) => r.total === 0 && !r.record?.wins),
-    ...howWon(g),
+    nobody: nobodyScored(g.table.map((r) => ({ place: r.place, scored: !!r.total || !!r.record?.wins }))),
+    wonBy,
+    wonTogether,
     you: mine ? { rank: mine.rank, place: mine.place, total: mine.total } : null,
   };
-}
-
-/**
- * Your record across a season's finished games (Round 3's archive: docs/design-round/round3-short-games-spec.md, "Your record"), as
- * far as you've seen: each game's places by person (a user's id; a computer player by its name, so Ada is one opponent across games),
- * kept small so the page can count it whole or by kind. Read in full: a finished game costs about 10 ms.
- */
-export interface SeasonRecord {
-  people: { key: string; id: string; name: string; bot: boolean }[];
-  games: { leagueId: string; kind: string; ended: number; mine: number | null; level: boolean; nobody: boolean; places: Record<string, number> }[];
 }
 
 /**
@@ -650,8 +635,8 @@ export interface SeasonRecord {
  * isn't in it yet (it's on the Games tab, running for you). Each read in full and kept small here: a finished game costs about 10 ms
  * (no sheet, no marks), so nothing is stored for it (the plan's E2 notes why).
  */
-export type Archive = { seenThrough: number | null; games: ArchivedGame[]; more: boolean; next: number | null; kinds?: { kind: string; n: number }[]; record?: SeasonRecord };
-export type ArchiveAsk = { before?: number | null; limit?: number; kind?: string | null; record?: boolean };
+export type Archive = { seenThrough: number | null; games: ArchivedGame[]; more: boolean; next: number | null; /** Who's won each of them, whole (whos-won.ts). */ won?: Won };
+export type ArchiveAsk = { before?: number | null; limit?: number; record?: boolean };
 
 export async function seasonArchive(user: SessionUser, seasonId: string, couchId: string | null, o: ArchiveAsk = {}): Promise<Archive> {
   return archiveFrom(todaySource(user, seasonId, await listHere(user, seasonId, couchId)), o);
@@ -660,6 +645,7 @@ export async function seasonArchive(user: SessionUser, seasonId: string, couchId
 /** What the archive reads of your games on a season: the listing, your season mark, each game's word on whether it's over as far as
  *  you've seen (from its state as stored: overByMark, endedOf) and, for those it asks, each one read in full (in the listing's order). */
 interface ArchiveSource {
+  seasonId: string;
   seen: number;
   list: Game[];
   /** Whether a game is over at your mark from its stored state, and where it ended; undefined for one you've no seat in or no state of. */
@@ -689,6 +675,7 @@ function joined(a: Listed, b: Listed, order: Game[]): Listed {
 function todaySource(user: SessionUser, seasonId: string, listed: Listed): ArchiveSource {
   const memo: MarkMemo = new Map();
   return {
+    seasonId,
     seen: listed.seen,
     list: listed.list,
     said: (id) => {
@@ -703,18 +690,19 @@ function todaySource(user: SessionUser, seasonId: string, listed: Listed): Archi
 
 async function archiveFrom(src: ArchiveSource, o: ArchiveAsk): Promise<Archive> {
   const limit = Math.max(1, Math.min(50, Number.isInteger(o.limit) ? (o.limit as number) : 20));
-  const { seen } = src;
-  // Round 3: one kind of game (its name: "Prediction Sheet"), for the archive's chips.
-  const list = o.kind ? src.list.filter((g) => kindOf(g.name) === o.kind) : src.list;
+  const { seen, list } = src;
   const nameOf = new Map(src.list.map((g) => [g.leagueId, g.name]));
   // Which games are over for you, and where each ended, from their states (overByMark); those the state can't settle read in full.
   const over: { id: string; name: string; ended: number; view?: GameView }[] = [];
   const unsure = new Set<string>();
+  // Put away before its end: over where it stood, for whoever has seen that far (couch-hub.ts counts it so; it has no page of results here).
+  const away = new Map<string, number>();
   for (const g of list) {
     const said = src.said(g.leagueId);
     if (!said) continue;
     if (said.over === true) over.push({ id: g.leagueId, name: g.name, ended: said.ended });
     else if (said.over === null) unsure.add(g.leagueId);
+    else if (g.archived && said.ended > 0) away.set(g.leagueId, said.ended);
   }
   if (unsure.size) {
     for (const { id, view, ended } of await src.views(unsure)) {
@@ -742,36 +730,26 @@ async function archiveFrom(src: ArchiveSource, o: ArchiveAsk): Promise<Archive> 
     // The next page's `before`: the page's oldest episode, whether or not each of its games could be read (the review, B3).
     next: page0.length > n && n > 0 ? page0[n - 1].ended : null,
   };
-  // Round 3's record (the archive's first page asks): every game over for you (of this kind), read in full, each game's places by
-  // person; and every kind over for you, for the chips.
+  // Who's won each of them (the archive's first page asks): every game over for you, read in full, as Who's won counts a couch's (whos-won.ts).
   if (o.record) {
-    const rest = new Set(over.filter((x) => !viewOf.has(x.id) && !x.view).map((x) => x.id));
-    const more = rest.size ? await src.views(rest) : [];
+    const rest = new Set([...over.filter((x) => !viewOf.has(x.id) && !x.view).map((x) => x.id), ...away.keys()]);
+    const [more, headers, schedules] = await Promise.all([rest.size ? src.views(rest) : [], seasonHeaders([src.seasonId]), seasonSchedules([src.seasonId])]);
     const all = new Map<string, GameView>([...viewOf, ...over.filter((x) => x.view).map((x) => [x.id, x.view as GameView] as const), ...more.map(({ id, view }) => [id, view] as const)]);
-    const people = new Map<string, SeasonRecord["people"][number]>();
-    const rows: SeasonRecord["games"] = [];
-    for (const x of over) {
-      const g = all.get(x.id);
-      if (!g || !g.over || !g.you) continue;
-      const a = archivedOf(g, x.ended);
-      const places: Record<string, number> = {};
-      for (const r of g.table) {
-        if (r.you) continue;
-        const key = r.bot ? `bot:${r.name}` : (r.userId ?? r.playerId);
-        if (!people.has(key)) people.set(key, { key, id: r.userId ?? r.playerId, name: r.name, bot: !!r.bot });
-        places[key] = r.place;
-      }
-      rows.push({ leagueId: g.leagueId, kind: a.kind, ended: x.ended, mine: g.you.place, level: a.level, nobody: a.nobody, places });
-    }
-    out.record = { people: [...people.values()], games: rows };
-    const kinds = new Map<string, number>();
-    for (const g of src.list) {
-      const stored = src.said(g.leagueId);
-      if (!stored) continue;
-      const said = all.get(g.leagueId)?.over ?? stored.over;
-      if (said === true) kinds.set(kindOf(g.name), (kinds.get(kindOf(g.name)) ?? 0) + 1);
-    }
-    out.kinds = [...kinds].map(([kind, n]) => ({ kind, n })).sort((a, b) => b.n - a.n || a.kind.localeCompare(b.kind));
+    const header = headers.get(src.seasonId);
+    const listed = new Map(list.map((g) => [g.leagueId, g]));
+    const airs = new Map((schedules.get(src.seasonId)?.episodes ?? []).map((e) => [e.number, e.airAt]));
+    const w = showWords(header?.show.terms);
+    const part = { singular: w.episode.toLowerCase(), plural: w.episodes.toLowerCase() };
+    const people = new Map<string, string>();
+    const said = [...over, ...[...away].map(([id, ended]) => ({ id, ended }))].flatMap(({ id, ended }) => {
+      const g = all.get(id);
+      const here = listed.get(id);
+      if (!g || !here || !header || !g.you || g.table.length < 2 || (away.has(id) ? g.through < ended : !g.over)) return [];
+      for (const r of g.table) if (r.userId && !r.left) people.set(r.userId, r.name);
+      const how = howWon(g, away.has(id));
+      return [wonInOfView({ ...g, wonBy: how.wonBy ?? how.levelOn } as WonView, header, { ended, airAt: airs.get(ended) ?? null, madeAt: here.madeAt, what: here.on?.what, span: here.span ? spanName(here.span.from, here.span.to, part) : null })];
+    });
+    out.won = wonOf(said, [...people].map(([userId, name]) => ({ userId, name })));
   }
   return out;
 }
@@ -959,14 +937,16 @@ export interface SeenView {
   over: boolean;
   from: number | null;
   to: number | null;
+  through: number;
   players: number;
   ended: number;
-  table: { place: number; rank: string; total: number; you: boolean; name: string; userId: string | null; playerId: string; bot: boolean; wins: number }[];
+  table: { place: number; rank: string; total: number; you: boolean; name: string; userId: string | null; playerId: string; bot: boolean; wins: number; left?: true; side?: { id: string; place: number; points: number } }[];
   you: { rank: string; place: number; total: number } | null;
-  /** How it was won (archivedOf's), once it's over. */
+  coop?: { result: "won" | "lost" | null };
+  /** How it was won (howWon's), once it's over or put away. */
   wonBy: string | null;
   wonTogether: string | null;
-  yourEnd: string | null;
+  levelOn: string | null;
 }
 
 /** Why a game is read today's way on the Games tab and the archive, from its state (GamesPart `today`); null: it's carded. */
@@ -1046,11 +1026,13 @@ export async function gamesCard(
     over: view.over,
     from: view.from,
     to: view.to,
+    through: view.through,
     players: view.players,
     ended: endedOf(walked.state),
-    table: view.table.map((r) => ({ place: r.place, rank: r.rank, total: r.total, you: r.you, name: r.name, userId: r.userId ?? null, playerId: r.playerId, bot: !!r.bot, wins: r.record?.wins ?? 0 })),
+    table: view.table.map((r) => ({ place: r.place, rank: r.rank, total: r.total, you: r.you, name: r.name, userId: r.userId ?? null, playerId: r.playerId, bot: !!r.bot, wins: r.record?.wins ?? 0, ...(r.left ? { left: true as const } : {}), ...(r.side ? { side: { id: r.side.id, place: r.side.place, points: r.side.points } } : {}) })),
     you: view.you ? { rank: view.you.rank, place: view.you.place, total: view.you.total } : null,
-    ...howWon(view),
+    ...(view.coop ? { coop: { result: view.coop.result ?? null } } : {}),
+    ...howWon(view, !!walked.state.settings.archivedAt),
   };
   const rest = Object.fromEntries(Object.entries(view).filter(([k]) => !REF_KEYS.has(k)));
   return { part: { today: null, made, ...stored, seen, waits }, view: JSON.stringify(rest), caught };
@@ -1250,16 +1232,19 @@ export async function seasonArchiveViaCards(user: SessionUser, seasonId: string,
       gameName: g.gameName,
       from: c.part.seen.from,
       to: c.part.seen.to,
+      through: c.part.seen.through,
       players: c.part.seen.players,
       over: c.part.seen.over,
       table: c.part.seen.table.map(({ wins, ...r }) => ({ ...r, record: { wins } })),
       you: c.part.seen.you,
+      ...(c.part.seen.coop ? { coop: c.part.seen.coop } : {}),
       wonBy: c.part.seen.wonBy ?? null,
       wonTogether: c.part.seen.wonTogether ?? null,
-      yourEnd: c.part.seen.yourEnd ?? null,
+      levelOn: c.part.seen.levelOn ?? null,
     }) as unknown as GameView;
   return archiveFrom(
     {
+      seasonId,
       seen,
       list,
       said: (id) => {

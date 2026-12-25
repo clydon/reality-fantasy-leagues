@@ -2,7 +2,11 @@
 // before, the address is then answered by the new one, and the tab carries on. Made for the older design's end (December 2026, docs/
 // RELEASE-OLD-DESIGN-OUT.md); the second half works for any release.
 //
-//   node scripts/dev-test/check-stale-tab.js --db=restore_<name> --before=3136 --after=3036 [--at=3140] [--shots=<dir>]
+//   node scripts/dev-test/check-stale-tab.js --db=restore_<name> --before=3136 --after=3036 [--at=3140] [--shots=<dir>] [--app] [--pages=</a>,</b>]
+//
+// --app: only the app's own pages, for a release with nothing of the older design's in it. --pages: more of them to leave open, by address ({season} and
+// {game} fill in). Each of those is left past a minute, so it reads itself again from the new build, whose answers may not be shaped as it knew them. A
+// release taken back is the same check with --before and --after the other way round.
 //
 // For somebody on several games there: the older design's scoreboard, an episode and a chat, and the app's Home and a game's page. For each: left
 // alone after the release (the older design's asks for its game every 15 seconds, which the new service worker answers by loading the page
@@ -30,12 +34,16 @@ const PORT = Number(arg("at", "3140"));
 const AT = `http://localhost:${PORT}`;
 const SHOTS = arg("shots", "");
 const [before, after] = [Number(arg("before", "3136")), Number(arg("after", "3036"))];
+const APP = args.includes("--app");
 let live = before;
+/** What the open page has asked the new build for. */
+let asked = [];
 let bad = 0;
 const say = (ok, what) => { if (!ok) bad++; console.log(`${ok ? "PASS" : "FAIL"}  ${what}`); };
 const short = (s) => s.replace(AT, "").replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, "#");
 
 const proxy = http.createServer((req, res) => {
+  if (live === after && req.url.startsWith("/api/")) asked.push(short(req.url));
   const up = http.request({ port: live, path: req.url, method: req.method, headers: req.headers }, (r) => {
     const h = { ...r.headers };
     if (h.location) h.location = h.location.replace(/^http:\/\/localhost:\d+/, AT);
@@ -76,6 +84,7 @@ const proxy = http.createServer((req, res) => {
       await b.page.waitForTimeout(1500);
       const was = b.page.url();
       live = after;
+      asked = [];
       b.errors.length = 0;
       return { ...b, was };
     }
@@ -93,7 +102,7 @@ const proxy = http.createServer((req, res) => {
     const told = (page) => page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r.update()).then(() => 1));
 
     // The older design's pages, left alone.
-    for (const [name, address, want] of [
+    for (const [name, address, want] of APP ? [] : [
       ["its scoreboard, left open", `/scoreboard?league=${game.id}`, /^\/show\/#\/game\/#/],
       ["its Episode 2, left open", `/episodes/2?league=${game.id}`, /^\/show\/#\/episodes/],
       ["its chat, left open", `/chat?league=${game.id}`, /^\/show\/#\/chat/],
@@ -107,7 +116,7 @@ const proxy = http.createServer((req, res) => {
     }
 
     // The older design's, a link tapped before anything told it (its service worker is the old one still).
-    {
+    if (!APP) {
       const b = await left(`/scoreboard?league=${game.id}`);
       await b.page.getByText("Episodes", { exact: true }).locator("visible=true").last().click({ timeout: 10000 });
       await b.page.waitForURL((u) => /^\/(show|home)/.test(u.pathname), { timeout: 20000 }).catch(() => {});
@@ -116,22 +125,32 @@ const proxy = http.createServer((req, res) => {
     }
 
     // What a gone route says to whoever asks it.
-    {
+    if (!APP) {
       const r = await fetch(`${AT}/api/leagues/${game.id}/draft/pick`, { method: "POST", headers: { cookie: `better-auth.session_token=${cookie}`, "content-type": "application/json" }, body: "{}" });
       const body = await r.json().catch(() => null);
       say(r.status === 404 && /Reload the page/.test(body?.error ?? ""), `a gone route: ${r.status}, ${JSON.stringify(body?.error ?? null)}`);
     }
 
     // The app's own pages from before: they stay where they are, and the next page is the new build's.
-    for (const [name, address] of [["Home from before", "/home"], ["a game's page from before", `/show/${game.season}/game/${game.id}`]]) {
+    const more = arg("pages", "").split(",").filter(Boolean).map((a) => a.replaceAll("{season}", game.season).replaceAll("{game}", game.id));
+    for (const [name, address] of [["Home from before", "/home"], ["a game's page from before", `/show/${game.season}/game/${game.id}`], ...more.map((a) => [`${short(a)} from before`, a])]) {
       const b = await left(address);
       await told(b.page);
       await b.page.waitForTimeout(20000);
       say(b.page.url() === b.was, `${name}: stays where it is (${short(b.page.url())})`);
+      if (more.includes(address) || address === "/home") {
+        // Come back to after a minute: every answer on it is old enough to be asked for again.
+        await b.page.waitForTimeout(45000);
+        await b.page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+        await b.page.waitForTimeout(2500);
+        await fine(b, `${name}, read again`, /./);
+        const broke = b.errors.filter((e) => /TypeError|ReferenceError|Cannot read|is not (a function|iterable)|Minified React/.test(e));
+        say(asked.length > 0 && !broke.length, `${name}: ${asked.length} of its reads answered by the new build, nothing broken${broke.length ? ` (${broke[0].slice(0, 200)})` : ""}`);
+      }
       const link = b.page.locator(address === "/home" ? 'a[href*="/show/"]:visible' : "header button:visible, header a:visible").first();
       const tapped = await link.click({ timeout: 10000 }).then(() => true, () => false);
       await b.page.waitForTimeout(3000);
-      await fine(b, `${name}, then ${tapped ? "a tap on" : "nothing to tap, so still there"}`, /^\/(show\/#|home|games)/);
+      await fine(b, `${name}, then ${tapped ? "a tap on" : "nothing to tap, so still there"}`, /^\/(show\/#|home|games|league|settings)/);
       await b.close();
     }
   } finally {

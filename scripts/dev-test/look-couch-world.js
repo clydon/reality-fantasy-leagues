@@ -1,13 +1,14 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other scripts */
 // Dev-only: the couch as its own pages show it (the looks pass of 2026-12-23, docs/design-round/look-couch-spec.md): the bell, power rankings, by the
-// numbers, the trophy shelf, your record, head to head, a watch along to plan, running a game, and somebody with no couch. It stands on
+// numbers, who's won, a watch along to plan, running a game, and somebody with no couch. It stands on
 // game-types-world.js's zt_nd couch in the middle of a season (Survivor 51 to Ep 5: Lineup League, Pool Party, Couch Cup and Rivals, alex running them),
 // with two finished seasons behind it: five games over, riley the winner of four and alex of one, while alex has joined in the most.
 //
-//   node scripts/dev-test/look-couch-world.js up [--people=5|1|3|12] [--new]     writes .ui-atlas/look-couch/world.json
+//   node scripts/dev-test/look-couch-world.js up [--people=5|1|3|12] [--new] [--shelf]     writes .ui-atlas/look-couch/world.json
 //       5   alex, riley, jordan, sam (two episodes behind) and casey, who's on the couch and plays nothing
 //       1   alex alone on a couch    3   alex, riley and jordan    12   the four, eight more in every game, and casey (thirteen on the couch)
 //       --new   the same people the day the couch was made: a show each, no games, nothing over
+//       --shelf two more shows behind them (Big Brother 28 and The Traitors 4, a game each) and casey in every finished game: seven over among five
 //   BASE=http://127.0.0.1:<port> node scripts/dev-test/look-couch-world.js bell     what's in alex's bell, by the app's own routes: a reveal, somebody
 //       asking to join, a game to join, a watch along, a poll; and two finals held (written as push-core.js keeps them)
 //   BASE=... node scripts/dev-test/look-couch-world.js changes     a few days of its games being changed, for Recent changes
@@ -39,6 +40,11 @@ const OVER = [
   ["zt-nd-s50-pool", "Pool Party", 50, "pickem", "alex"],
   ["zt-nd-s50-lineup", "Lineup League", 50, "active-roster", "riley"],
 ];
+/** With `shelf`: [slug, name, its show's slug, its name and picture, season, kind, who won, days since it began]. */
+const SHELF = [
+  ["zt-nd-bb28-rules", "House Rules", "zt-nd-bigbrother", "Big Brother", "big-brother", 28, "active-roster", "jordan", 170],
+  ["zt-nd-tr4-table", "Round Table", "zt-nd-traitors", "The Traitors", "traitors", 4, "classic-draft", "alex", 320],
+];
 
 /** The people left at the couch of three: the others' seats taken out of every game, then their accounts. */
 async function fewer(pool, w, keep) {
@@ -54,7 +60,7 @@ async function fewer(pool, w, keep) {
   await pool.query(`DELETE FROM "user" WHERE id = ANY($1::text[])`, [gone.map((r) => r.id)]);
 }
 
-async function up(pool, { people = 5, fresh = false } = {}) {
+async function up(pool, { people = 5, fresh = false, shelf = false } = {}) {
   await down(pool);
   fs.mkdirSync(DIR, { recursive: true });
   const w = await world.up(pool, { state: "mid", bestBall: false });
@@ -95,10 +101,25 @@ async function up(pool, { people = 5, fresh = false } = {}) {
           [show, n, `Survivor ${n}`, days, hub.EPISODES]
         )
       ).rows[0].id;
-    const seats = FOUR.filter((x) => uid[x]);
+    const seats = [...FOUR, ...(shelf ? ["casey"] : [])].filter((x) => uid[x]);
     const added = people > 5 ? more.NAMES.slice(0, people - 4) : [];
-    for (const [slug, name, n, type, winner] of OVER) {
+    if (shelf)
+      for (const [, , at, called, art, n, , , days] of SHELF) {
+        const { rows: [s] } = await pool.query(
+          `INSERT INTO shows (slug, name, created_by, art_url, backdrop_url) VALUES ($1, $2, $3, $4, $4) ON CONFLICT (slug) DO UPDATE SET art_url = EXCLUDED.art_url RETURNING id`,
+          [at, called, uid.alex, `/mock/showcase/art/${art}.jpg`]
+        );
+        seasons[`${at}/${n}`] = (
+          await pool.query(
+            `INSERT INTO show_seasons (show_id, season_number, name, status, premiere_date, air_time, air_tz, episode_minutes, episode_count)
+             VALUES ($1, $2, $3, 'completed', current_date - $4::int, '20:00', 'America/New_York', 60, $5) RETURNING id`,
+            [s.id, n, `${called} ${n}`, days, hub.EPISODES]
+          )
+        ).rows[0].id;
+      }
+    for (const [slug, name, n, type, winner, at] of [...OVER, ...(shelf ? SHELF.map((x) => [x[0], x[1], x[5], x[6], x[7], x[2]]) : [])]) {
       let state = hub.finished(type, n, seats.includes(winner) ? winner : seats[0], seats);
+      if (at) state.settings.showId = at;
       let ids = Object.fromEntries(seats.map((x) => [x, state.players.find((p) => p.name === x).id]));
       if (added.length) {
         const wide = more.seated(state, added);
@@ -110,6 +131,8 @@ async function up(pool, { people = 5, fresh = false } = {}) {
         name, slug, slug.replace(/[^a-z0-9]/g, "").slice(4, 11).toUpperCase().padEnd(7, "O"), JSON.stringify(state), uid.alex, w.couchId,
       ]);
       over[slug] = id;
+      // Made as its season began, so what finished last is what aired last.
+      await pool.query("UPDATE leagues l SET created_at = ss.premiere_date FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE l.id = $1 AND s.slug = $2 AND ss.season_number = $3", [id, state.settings.showId, n]);
       for (const [who, pid] of Object.entries(ids))
         await pool.query("INSERT INTO league_memberships (league_id, user_id, player_id, role, results_seen_through) VALUES ($1, $2, $3, $4, $5)", [id, uid[who], pid, who === "alex" ? "commissioner" : "member", hub.EPISODES]);
     }
@@ -286,7 +309,7 @@ if (require.main === module) {
   const pool = new Pool({ connectionString: process.env.AUTH_DATABASE_URL });
   const cmd = process.argv[2];
   (cmd === "up"
-    ? up(pool, { people: Number(arg("people", "5")), fresh: process.argv.includes("--new") }).then((w) => console.log(`[look-couch] up: ${Object.keys(w.users).length} people, ${Object.keys(w.leagues).length} games on, ${Object.keys(w.over).length} over; sign in as zt_nd_alex`))
+    ? up(pool, { people: Number(arg("people", "5")), fresh: process.argv.includes("--new"), shelf: process.argv.includes("--shelf") }).then((w) => console.log(`[look-couch] up: ${Object.keys(w.users).length} people, ${Object.keys(w.leagues).length} games on, ${Object.keys(w.over).length} over; sign in as zt_nd_alex`))
     : cmd === "bell"
       ? bell(pool).then((rows) => console.log(rows.map((r) => `${r.type.padEnd(16)} ${r.title} | ${r.body}`).join("\n")))
       : cmd === "changes"

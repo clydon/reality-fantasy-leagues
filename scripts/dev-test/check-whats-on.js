@@ -3,10 +3,10 @@
 // docs/PLAN-start-a-game-redo.md B3), its finished games' page, Tonight's night and Again, on short-games-fixture.js's busy season at a
 // phone's width:
 //   alex (caught up, Episode 20 next): the Games tab opens on Episode 20's three one-episode games (each with its answer), then the
-//     season's games a card each, Episode 19's results, Start a game and the record row; the finished games' page (record,
-//     kinds, an episode a section, the next page by its button); a result row opens the finished game's page (read by itself: the
+//     season's games a card each, Episode 19's results, Start a game and the row for who's won here; the season's own page (57 one-episode
+//     games as one, whose the most were, then each); one of them opens the finished game's page (read by itself: the
 //     running read doesn't carry it); Tonight has no game cards; nothing wider than the screen.
-//   sam (two behind): the one-episode games waiting on a reveal are one row, nothing past their mark (the archive starts at 17).
+//   sam (two behind): the one-episode games waiting on a reveal are one row, nothing past their mark (the season's page ends at 17).
 //   --no-next run (the next episode with no games yet): Again on the tab's results (one button a kind) and on the newest game's page.
 //
 //   node scripts/lane.js dev   (or npm run dev; BASE from .env.local)
@@ -39,7 +39,9 @@ const text = (page, sel) => page.locator(sel).first().innerText().catch(() => ""
 const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
 
 async function as(who, go, fn) {
-  const b = await open({ user: fixture.username(who), pass: fixture.PASSWORD, width: W, height: 844, motion: "reduce" });
+  // (A built server lets three sign in every ten seconds.)
+  const phone = () => open({ user: fixture.username(who), pass: fixture.PASSWORD, width: W, height: 844, motion: "reduce" });
+  const b = await phone().catch((e) => (/429/.test(e.message) ? new Promise((r) => setTimeout(r, 11_000)).then(phone) : Promise.reject(e)));
   try {
     await b.page.goto(b.BASE + go, { waitUntil: "networkidle", timeout: 90000 });
     await fn(b.page);
@@ -75,26 +77,35 @@ async function main() {
       const door = await text(p, "[data-finished]");
       check(Number(/(\d+) finished games/.exec(door)?.[1]) + ended === 57, "alex · the row counts the rest of the 57 finished games", `${door}, and ${ended} over it`);
       check(!(await wide(p)), "alex · the tab fits the screen");
+      // The season opens on its name and picture, which the tab has; its numbers are the couch's read, asked for once, however slow that is.
+      let asked = 0;
+      await p.route("**/api/couches/*/hub*", async (r) => {
+        asked++;
+        await new Promise((f) => setTimeout(f, 1500));
+        await r.continue().catch(() => {});
+      });
       await p.locator("[data-finished]").click();
-      await p.locator("[data-archive] [data-record]").waitFor({ timeout: 30000 });
-      check(/of 57|57 finished/i.test(await text(p, "[data-archive-lead]")), "alex · how many of the 57 are won leads the page", await text(p, "[data-archive-lead]"));
-      check((await count(p, "[data-archive-winners] [data-winner]")) === 4, "alex · then who on the couch has won how many, all four");
-      await p.locator("[data-record-fold]").click();
-      check((await count(p, "[data-record-person]")) === 3, "alex · a split bar for each of the three others");
-      await p.locator("[data-archive-filter]").click();
-      check((await count(p, "[data-archive-kinds] button")) === 4, "alex · one word opens All and the three kinds");
-      const said = await p.locator("[data-archive] [data-result-row] b.type-row").allInnerTexts();
-      check(said.length > 0 && said.every((x) => !/\[object|undefined|null/.test(x)) && said.some((x) => / won by \d/.test(x)), "alex · each says who won it, and by how much", said.slice(0, 4).join(" | "));
-      const first = await p.locator("[data-archive-ep]").first().getAttribute("data-archive-ep");
-      const eps = await count(p, "[data-archive-ep]");
-      check(first === "19", "alex · the archive's newest episode is 19", first);
-      await p.locator("[data-archive-more]").click();
-      await p.waitForFunction((n) => document.querySelectorAll("[data-archive-ep]").length > n, eps, { timeout: 30000 }).catch(() => {});
-      check((await count(p, "[data-archive-ep]")) > eps, "alex · the next page comes under it");
-      check(!(await wide(p)), "alex · the archive fits the screen");
-      await p.locator("[data-archive] [data-result-row]").first().click();
+      await p.waitForTimeout(450);
+      const at = await p.evaluate(() => {
+        // (The ones that are shut are in the document too.)
+        const page = [...document.querySelectorAll('[role="dialog"]')].filter((d) => d.getAttribute("aria-hidden") !== "true" && d.getBoundingClientRect().width).pop();
+        return { name: page?.querySelector("h1")?.innerText ?? "", waits: !!page?.querySelector('[aria-busy="true"]'), done: !!page?.querySelector("[data-season-page]") };
+      });
+      check(/\S/.test(at.name) && at.waits !== at.done, "alex · the season's name is up at once, over its games or what stands in for them", JSON.stringify(at));
+      await p.locator("[data-season-page] [data-run]").waitFor({ timeout: 30000 });
+      await p.waitForTimeout(600);
+      check(asked <= 1, "alex · and the couch's read is asked for once at most", `${asked} times`);
+      await p.unroute("**/api/couches/*/hub*");
+      check(/won the most[\s\S]*of 57 games/i.test(await text(p, "[data-run]")), "alex · one-episode games are one thing: whose the most were, of 57", (await text(p, "[data-run]")).slice(0, 200));
+      const each = await p.locator("[data-run-game]").allInnerTexts();
+      check(each.length === 6 && each.every((x) => !/\[object|undefined|null/.test(x) && /won/i.test(x)), "alex · then the last six, each saying who won it", each.slice(0, 4).join(" | "));
+      check((await p.locator("[data-run-game]").first().getAttribute("data-run-game")) === "Episode 19", "alex · the newest is Episode 19's", await p.locator("[data-run-game]").first().getAttribute("data-run-game"));
+      await p.locator("[data-run-all]").click();
+      check((await count(p, "[data-run-game]")) === 57, "alex · and all 57 a tap away");
+      check(!(await wide(p)), "alex · the season's page fits the screen");
+      await p.locator("[data-run-game]").first().click();
       await p.locator("[data-game-page]").waitFor({ timeout: 30000 });
-      check((await count(p, "[data-game-page]")) === 1, "alex · a finished game's page opens from the archive (read by itself)");
+      check((await count(p, "[data-game-page]")) === 1, "alex · a finished game's page opens from it (read by itself)");
       check(!(await count(p, "[data-strip-ep]")), "alex · a one-episode game's page has no week by week");
     });
     await as("alex", `/show/${S}`, async (p) => {
@@ -107,8 +118,8 @@ async function main() {
       check(/17/.test(await text(p, '[data-on-group="ended"]')), "sam · the results on the tab are Episode 17's", await text(p, '[data-on-group="ended"]'));
       check(!/won/i.test(await text(p, '[data-on-group="night"]')), "sam · the games on Episodes 18 and 19 say nothing of how they went", await text(p, '[data-on-group="night"]'));
       await p.locator("[data-finished]").click();
-      await p.locator("[data-archive-ep]").first().waitFor({ timeout: 30000 });
-      check((await p.locator("[data-archive-ep]").first().getAttribute("data-archive-ep")) === "17", "sam · the archive starts at Episode 17");
+      await p.locator("[data-run-game]").first().waitFor({ timeout: 30000 });
+      check((await p.locator("[data-run-game]").first().getAttribute("data-run-game")) === "Episode 17", "sam · the season's page ends at Episode 17", await p.locator("[data-run-game]").first().getAttribute("data-run-game"));
     });
     await shortGames.down(pool);
 

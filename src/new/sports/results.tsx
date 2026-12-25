@@ -17,7 +17,7 @@ import { someNamed } from "@/lib/game/people-named";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { Check, ChevronRight, Clock, EyeOff, Minus, X } from "lucide-react";
-import { useMatchupGames, useSportsResults, type MatchupGame, type ResultGame, type SportPick, type SportResult } from "../data";
+import { useHome, useMatchupGames, useSportsResults, type MatchupGame, type ResultGame, type SportPick, type SportResult } from "../data";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
 import { PushedPage } from "../ui/page";
@@ -138,7 +138,7 @@ export function useResults(league: string, lnow: LeagueNow | null, enabled = tru
     const heldCount = seen.filter((s) => !s.r.bank && s.r.picks.length > 0 && s.games.some((g) => heldOf(g.id) && overOf(g))).length;
     const sides = new Map<string, Side>();
     for (const g of q.data?.games ?? []) for (const x of g.sides) sides.set(x.id, x);
-    return { seen, counted, heldCount, sides, heldOf, ready: !!q.data && known, error: q.isError, refetch: q.refetch, byId };
+    return { seen, record, counted, heldCount, sides, heldOf, ready: !!q.data && known, error: q.isError, refetch: q.refetch, byId };
   }, [q.data, q.isError, q.refetch, scores, known, now, yours, lnow]);
 }
 type Results = ReturnType<typeof useResults>;
@@ -580,6 +580,9 @@ function PicksBody({ league, lnow }: { league: string; lnow: LeagueNow | null })
       el?.scrollIntoView({ block: row ? "center" : "start" });
     });
   }, [res.ready, params]);
+  // (Somebody who's only in a game with them is on no couch, and it never says there is one.)
+  const { data: home } = useHome();
+  const them = home && !home.couches.length ? "others" : "the couch";
   if (res.error)
     return (
       <div className="px-4 pt-6" data-picks-error>
@@ -610,7 +613,9 @@ function PicksBody({ league, lnow }: { league: string; lnow: LeagueNow | null })
   const teamsShown = allTeams || byTeam.length <= 6 ? byTeam : byTeam.slice(0, 5);
   // Against the couch: each finished game you played with others, and who won the ones you didn't.
   const people = new Map<string, { id: string; name: string; them: number; level: number }>();
-  const shared = res.seen.filter((s) => !s.held && s.done && s.r.players > 1 && s.r.winners.length > 0);
+  // (Counted as Who's won counts them, whos-won.ts: level at the top is a win for each, a game nobody scored in is one you both played, and one that's been
+  // put away still counts.)
+  const shared = res.record.filter((s) => !s.held && s.done && s.r.players > 1);
   for (const s of shared) {
     const youWon = s.r.winners.some((w) => w.you);
     for (const w of s.r.winners.filter((x) => !x.you)) {
@@ -620,7 +625,7 @@ function PicksBody({ league, lnow }: { league: string; lnow: LeagueNow | null })
       people.set(w.id, p);
     }
   }
-  const sharedWon = shared.filter((s) => s.r.winners.some((w) => w.you) && !s.r.level).length;
+  const sharedWon = shared.filter((s) => s.r.winners.some((w) => w.you)).length;
   // Everything held by Hide sports scores: said once, with no list of held rows.
   const allHeld = t.decided === 0 && res.heldCount > 0;
 
@@ -732,11 +737,11 @@ function PicksBody({ league, lnow }: { league: string; lnow: LeagueNow | null })
 
       {shared.length > 0 && (
         <section data-picks-couch className="px-4">
-          <SportsLabel>Against the couch</SportsLabel>
+          <SportsLabel>{them === "others" ? "Against the others" : "Against the couch"}</SportsLabel>
           <p className="text-row">
             {shared.length === 1
-              ? `You ${sharedWon ? "won" : "didn’t win"} the one game you played with the couch${people.size ? ":" : "."}`
-              : `You won ${sharedWon} of the ${shared.length} games you played with the couch${people.size ? ":" : "."}`}
+              ? `You ${sharedWon ? "won" : "didn’t win"} the one game you played with ${them}${people.size ? ":" : "."}`
+              : `You won ${sharedWon} of the ${shared.length} games you played with ${them}${people.size ? ":" : "."}`}
           </p>
           {people.size > 0 && (
             <div className="mt-1 flex flex-col">

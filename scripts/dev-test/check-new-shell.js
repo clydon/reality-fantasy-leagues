@@ -114,6 +114,9 @@ function recordTransitions() {
       if (!reduce) for (const a of also) check(ran(a), `${what}: ${a} ran`, vt ? vt.anims.join(", ") : "none");
       await page.evaluate(() => (window.__vt.length = 0));
     }
+    // Each Home the page itself was answered, for the badge below.
+    const homes = [];
+    page.on("response", async (r) => new URL(r.url()).pathname === "/api/me/home" && homes.push(await r.json().catch(() => null)));
     // ---- signed in, "/" is Home, on a device that has never been here too ----
     await page.goto(BASE + "/", { waitUntil: "networkidle" });
     check(new URL(page.url()).pathname === "/home", `"/" goes to /home`, page.url());
@@ -158,7 +161,9 @@ function recordTransitions() {
     const home = await (await page.request.get(BASE + "/api/me/home")).json();
     const space = await (await page.request.get(`${BASE}/api/seasons/${sid}/space?couch=${fx.couchId}`)).json();
     const here = new Set(space.games.filter((g) => g.yourRole).map((g) => g.leagueId));
-    const due = home.moves.filter((m) => here.has(m.leagueId)).length;
+    const dueIn = (h) => (h?.moves ?? []).filter((m) => here.has(m.leagueId));
+    // As the page's own last Home had them: a waiver week opened by a look since is on it at its next read (use-show.ts, `settled`).
+    const due = dueIn(homes.filter(Boolean).at(-1) ?? home).length;
     await snap("tonight");
 
     // ---- tabs slide sideways ----
@@ -167,7 +172,7 @@ function recordTransitions() {
     await moved("Tonight → Episodes", "left", "nd-tabind");
     // (Not said on Tonight itself, where they are.)
     const badge = Number((await page.locator("nav[aria-label=Show] a", { hasText: "Tonight" }).textContent()).replace(/\D+/g, ""));
-    check(due > 0 && badge === due, `Tonight's badge counts alex's ${due} moves due in this couch's games`, badge);
+    check(due > 0 && badge === due, `Tonight's badge counts alex's ${due} moves due in this couch's games`, `${badge}; asked now ${dueIn(home).map((m) => m.kind).join()}; the page's own reads ${homes.map((h) => dueIn(h).map((m) => m.kind).join() || "none").join(" | ")}`);
     // The tab's content can still be coming in once the move has played: wait for it, don't just look once.
     const last = await page.getByRole("heading", { name: "Episode 5" }).first().waitFor({ timeout: 8000 }).then(() => true, () => false);
     check(last, "Episodes opens on the last one alex has seen (5)");
@@ -189,7 +194,7 @@ function recordTransitions() {
     await page.getByRole("dialog").getByText("Games you run").click();
     await page.waitForURL(at(`/show/${sid}/backstage`));
     await moved("show → Games you run", "push");
-    check(await page.getByText("You run these").isVisible(), "Games you run knows alex runs these games");
+    check((await page.locator("[data-settings-row]").count()) === 3, "Games you run has the three alex runs");
     await snap("backstage");
     await page.locator(`[data-settings-row="${fx.leagues.lineup}"]`).click();
     await page.locator(`[data-game-settings="${fx.leagues.lineup}"] [data-setting-line="rulebook"] a`).waitFor({ timeout: 20_000 });
@@ -254,13 +259,14 @@ function recordTransitions() {
     const far = page.locator("[data-how-far]");
     if (await far.waitFor({ timeout: 4000 }).then(() => true, () => false)) await far.locator("button[data-far], [data-far-ok]").first().click();
     await page.locator("[data-next]").click();
-    await page.waitForURL("**/start/2");
-    await moved("first run 1 → 2", "push");
-    await snap("start-2");
+    // Who you are and who with aren't asked of somebody with an account and a couch: on to Home (start/[step]/page.tsx).
+    await page.waitForURL("**/home");
+    await snap("start-home");
     await page.goto(BASE + "/settings", { waitUntil: "networkidle" });
 
 
-    const real = errors.filter((e) => !/Download the React DevTools|\[HMR\]|\[Fast Refresh\]/.test(e));
+    // (A fixture's own picture isn't in a package, nor in a checkout that never drew one.)
+    const real = errors.filter((e) => !/test-art|Download the React DevTools|\[HMR\]|\[Fast Refresh\]/.test(e));
     check(real.length === 0, "no page errors", real.slice(0, 3).join(" | "));
   } catch (e) {
     failures++;

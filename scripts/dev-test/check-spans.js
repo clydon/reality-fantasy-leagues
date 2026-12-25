@@ -10,19 +10,19 @@
 //   - Episode 6 comes in: that game is over at jordan's Episode 6 (and stays through 6), nobody new joins it ("That game's
 //     over"), the couch hub's shelf has it ended; Weekly Lineup over Episodes 6-7 (started in the browser) still runs and asks
 //     for Episode 7's lineup. Episode 7 comes in: the lineup game is over through 7, and asks for nothing more; the pool's
-//     table doesn't move. (alex joins both, so they count on the trophy shelf.)
+//     table doesn't move. (alex joins both, so they count on Who's won.)
 //   - Game settings' How long (the follow-up): the lineup game's end moves to Episode 8 and back (Undo), never to an episode
 //     before it starts or that isn't a number, never while it's locked down, by nobody but its Commissioner, and not at all
 //     once it's over.
-//   - Once both are over: their plaques on the trophy shelf name their spans (Episode 6, Episodes 6–7); Play it again offers each
+//   - Once both are over: Who's won says the lineup's span (Episodes 6–7), the pool's one episode a row apart; Play it again offers each
 //     on its season's next span from Episode 8 (the pool's one episode, the lineup's two: Episodes 8–9), the start sheet's
 //     again preselects it, and running the lineup game back on Episodes 8–9 takes it off the list (the pool's stays).
 //   In a real browser at --width (390 by default), as jordan: the Games tab's Start a game shows How long (the rest of the season
 //   on, Just Episode 6, Through a later one), picking Through Episode 7 says "Episodes 6–7" in the sheet's title, Start it, and
 //   the Games tab's game reads "Episodes 6–7 ·"; after the results, "Final · Episode 6" and "Final · Episodes 6–7"; Backstage ›
 //   Game settings' How long moves the end to Episode 8 (the toast's Undo puts it back) and reads Final once it's over; the Games
-//   tab's Again for Episode 8 (Round 3: finished spans are in its results) opens the sheet set to Episodes 8–9 and starts it; the trophy shelf's plaques say Episode 6
-//   and Episodes 6–7. Nothing wider than the screen; no page errors. Screenshots go to <outDir>.
+//   tab's Again for Episode 8 (Round 3: finished spans are in its results) opens the sheet set to Episodes 8–9 and starts it; Who's won
+//   says Episodes 6–7. Nothing wider than the screen; no page errors. Screenshots go to <outDir>.
 //   Starts (step A3 of docs/PLAN-start-a-game-gpt.md), API: the options list the next episode and every later listed one;
 //   ?start=9 reads them from Episode 9 (How long counts from there); a start that's aired, isn't listed, comes with Include it
 //   or after its end is refused. An Outlast from Episode 9 (in the browser: the sheet's Starts, Later › Episode 9, its note and
@@ -145,7 +145,7 @@ function check(ok, what, detail = "") {
     check(g?.rules.some((x) => /It's one episode: Episode 6, then it's over/.test(x)), "  its rules say so", JSON.stringify(g?.rules));
     const j = await joinable(POOL);
     check(j?.span?.from === 6 && j.span.to === 6 && j.ended === false, "  the couch's join list carries its span (its line: \"Episode 6 only.\")", JSON.stringify(j && { span: j.span, ended: j.ended }));
-    // Two on it, so it counts on the trophy shelf.
+    // Two on it, so it counts on Who's won.
     const joinIt = async (id) => (await as.alex.call("POST", `/api/couches/${couch}/games/${id}`, { action: "join" })).status;
     check((await joinIt(POOL)) === 200, "  alex joins it");
 
@@ -211,17 +211,15 @@ function check(ok, what, detail = "") {
       await lineupHow.first().waitFor({ timeout: 30000 }).catch(() => {});
       check(/Final · Episodes 6–7/.test((await lineupHow.first().innerText().catch(() => "")) ?? "") && (await lineupHow.first().locator("[data-span-end]").count()) === 0, "Game settings, over: Final · Episodes 6–7, nothing to change");
 
-      // The trophy shelf.
-      await page.goto(`${BASE}/home?page=trophies`, { waitUntil: "load" });
-      const shelf = page.locator('[data-couch-page="trophies"]');
-      await shelf.locator("[data-plaque]").first().waitFor({ timeout: 30000 });
-      const spans = await shelf.locator("[data-plaque-span]").allTextContents();
-      check(spans.includes("Episode 6") && spans.includes("Episodes 6–7"), "the trophy shelf: plaques say Episode 6 and Episodes 6–7", JSON.stringify(spans));
-      const backs = await shelf.locator("[data-run-it-back]").innerText().catch(() => "");
-      check(/ZT Survivor 51 · Episode 8/.test(backs) && !/Episodes 8–9/.test(backs), "  Play it again lists the pool's next (Episode 8), not the lineup's (played again already)", backs);
-      await shelf.locator("[data-plaque-span]").first().scrollIntoViewIfNeeded();
-      await shot("trophy-shelf");
-      await wide("the trophy shelf");
+      // Who's won: the lineup game with the episodes it was on, the pool's one episode in the season's own row.
+      await page.goto(`${BASE}/home?page=won`, { waitUntil: "load" });
+      const board = page.locator("[data-board]");
+      await board.locator("[data-game-row]").first().waitFor({ timeout: 30000 });
+      const names = await board.locator("[data-game-row]").allInnerTexts();
+      check(names.some((t) => /Episodes 6–7/.test(t)) && !names.some((t) => /Episode 6(?!–)/.test(t)), "Who's won: the lineup game says Episodes 6–7", JSON.stringify(names));
+      check((await board.locator("[data-run-row]").count()) >= 1, "  and the pool's one episode is in a row of its own, in nobody's wins");
+      await shot("whos-won");
+      await wide("Who's won");
       check(errors.length === 0, "no page errors", errors.join(" | "));
     } else {
       r = await start({ game: "weeklyLineup", tell: false, again: LINEUP, to: 9 });

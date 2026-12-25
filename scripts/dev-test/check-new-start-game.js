@@ -42,6 +42,7 @@ const hubFixture = require("./hub-fixture");
 const fakeListings = require("./fake-listings");
 const fakeBot = require("./fake-bot");
 const { LIBRARY } = require("../../src/lib/game/formats/library/index.js");
+const { wonGame } = require("./won-game");
 const jiti = require("jiti")(__filename, {
   alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db"), "next/server": path.join(__dirname, "next-after-stub.js") },
 });
@@ -249,14 +250,15 @@ function lateNight(shows) {
       [show]
     )).rows[0].id;
     let hub = (await as.alex.call("GET", `/api/couches/${couch}/hub`)).body;
-    check(Array.isArray(hub.again) && hub.again.length === 0, "the trophy shelf offers nothing to run back while the couch plays Survivor 51's games", JSON.stringify(hub.again));
+    check(Array.isArray(hub.again) && hub.again.length === 0, "nothing to play again while the couch plays Survivor 51's games", JSON.stringify(hub.again));
     await pool.query("UPDATE show_seasons SET status = 'completed' WHERE id = $1", [sid]);
     const over = (await opts("alex", sid)).body;
     // Own-pace games (docs/PLAN-own-pace-games.md): a season that's over starts at your own pace, not blocked.
     check(over.blocked === null && over.ownPace === true && over.nextSeason?.seasonId === s52 && over.nextSeason.label === "ZT Survivor 52", "a season that's over: its games start at your own pace, and its next season is offered", JSON.stringify({ b: over.blocked, p: over.ownPace, n: over.nextSeason }));
     hub = (await as.alex.call("GET", `/api/couches/${couch}/hub`)).body;
-    const cup50 = hub.trophies?.plaques.find((p) => p.label === "ZT Survivor 50" && p.gameName === "Outlast");
-    check(cup50 && hub.again.some((a) => a.leagueId === cup50.leagueId && a.seasonId === s52 && a.label === "ZT Survivor 52"), "the trophy shelf: run ZT Survivor 50's Outlast back on Survivor 52", JSON.stringify(hub.again));
+    const was = hub.games.find((g) => g.ended && g.label === "ZT Survivor 50" && g.gameName === "Outlast");
+    const cup50 = was && wonGame(hub, was.leagueId)?.over ? was : null;
+    check(cup50 && hub.again.some((a) => a.leagueId === cup50.leagueId && a.seasonId === s52 && a.label === "ZT Survivor 52"), "Who's won: play ZT Survivor 50's Outlast again on Survivor 52", JSON.stringify(hub.again));
     const ao = (await opts("alex", s52, `&again=${cup50.leagueId}`)).body;
     check(ao.again?.key === "outlast" && ao.again.label === "ZT Survivor 50" && ao.blocked === null && ao.from === 1, "Play it again: the same Outlast, from Survivor 52's first episode", JSON.stringify(ao.again));
     const oldCup = await league(cup50.leagueId);

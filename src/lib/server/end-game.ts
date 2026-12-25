@@ -16,7 +16,7 @@ import { deleteStages, restoreStages } from "./stages";
 // Archive or delete a game (docs/PLAN-new-design.md step 10 part 2b; the mock's settings.js "Archive or delete a game" and
 // guards.js' tiers), from Backstage › Game settings, for its Commissioner.
 //
-//   Archive  tier 1: the game stays on the couch and the trophy shelf with its table as it stood, and nothing scores it
+//   Archive  tier 1: the game stays on the couch and in Who's won with its table as it stood, and nothing scores it
 //            any more (settings.archivedAt: the season sync, moves due, waivers and reminders leave it be). Undo on the
 //            toast and in Recent changes until the next episode airs, or Bring it back any time: what came in meanwhile
 //            reaches it then.
@@ -75,7 +75,7 @@ export async function archiveGames(scope: BackstageScope, leagueIds: unknown): P
   if (!games.length) throw new HttpError(409, "They're archived already");
   const batch = crypto.randomUUID();
   // One line in Recent changes for the batch (it shows a batch by its first line): how many, not one game's name.
-  const text = `Archived ${games.length} finished ${games.length === 1 ? "game" : "games"}: they stay on the trophy shelf and stop scoring`;
+  const text = `Archived ${games.length} finished ${games.length === 1 ? "game" : "games"}: they stay in Who’s won and stop scoring`;
   let archived = 0;
   for (const g of games) {
     try {
@@ -104,7 +104,7 @@ export async function archiveLeague(user: SessionUser, leagueId: string, gameNam
       s.settings.archivedBy = user.id;
       if (also) await also(client, batch);
     },
-    settingsSetChange(user.id, text ?? `Archived ${gameName}: it stays on the trophy shelf and stops scoring`, { kind: "game.archive", batch })
+    settingsSetChange(user.id, text ?? `Archived ${gameName}: it stays in Who’s won and stops scoring`, { kind: "game.archive", batch })
   );
   return { batch };
 }

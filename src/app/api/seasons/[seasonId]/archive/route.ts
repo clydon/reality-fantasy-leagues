@@ -8,8 +8,8 @@ import { seasonArchive, seasonArchiveViaCards } from "@/lib/server/season-games"
 // Your finished games on a show, a page at a time (docs/PLAN-start-a-game-redo.md E2; Round 3's archive, built in B3): with `?couch=`
 // that couch's games here that you play, else all of yours; only those over as far as you've seen, newest first, each kept small (its
 // episodes, who won it, your place). `&before=<episode>` (the last page's oldest `ended`) and `&limit=` (20 by default, 50 at most; a page ends on a
-// whole episode) page through them; `more` says whether there are older ones. Round 3: `&kind=<a game's name>` keeps one kind;
-// `&record=1` adds your record across them (each game's places by person) and the kinds there are, for the archive's head.
+// whole episode) page through them; `more` says whether there are older ones. `&record=1` adds who's won every one of them, whichever page they'd be on
+// (`won`: lib/game/whos-won.ts).
 //
 // Cards (docs/PLAN-settle-once.md step 3, the Games tab and the archive): with CARDS_GAMES=on each game's word on whether it's over and
 // its view kept small are read from its card (season-games.ts seasonArchiveViaCards); =shadow serves today's read and, one read in twenty,
@@ -23,7 +23,7 @@ export const GET = apiRoute(async (req, { params }: { params: Promise<{ seasonId
   const couchId = q.get("couch");
   await requireSeason(user, seasonId, couchId);
   const num = (k: string) => (q.get(k) !== null && /^\d+$/.test(q.get(k) ?? "") ? Number(q.get(k)) : null);
-  const ask = { before: num("before"), limit: num("limit") ?? undefined, kind: q.get("kind") || null, record: q.get("record") === "1" };
+  const ask = { before: num("before"), limit: num("limit") ?? undefined, record: q.get("record") === "1" };
   const acting = isImpersonating(session);
   const flag = await cardsMode("CARDS_GAMES");
   if (flag === "on") {

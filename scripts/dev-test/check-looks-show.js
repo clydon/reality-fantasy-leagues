@@ -276,19 +276,18 @@ const go = async (page, url, ready) => {
     if (only.includes("finished")) {
       const f = JSON.parse(fs.readFileSync(arg("world", path.join(TI, "world.json")), "utf8"));
       await as("zt_nd_alex", async (page) => {
-        await go(page, `/show/${f.seasonId}/games`, "[data-archive-open]");
-        await page.locator("[data-archive-open]").click();
-        await page.locator("[data-archive] [data-result-row]").first().waitFor({ timeout: 30000 });
+        // By its address: a season that's over keeps its games up on the Games tab, so there's no row there to the finished ones.
+        await go(page, `/show/${f.seasonId}/games?page=archive`, "[data-season-page] [data-result]");
         await page.waitForTimeout(900);
         // "Who won each of our games, and by how much."
-        check(/^You won \d of \d$/i.test((await page.locator("[data-archive-lead]").innerText()).trim()), "finished games: how many you won, first", await page.locator("[data-archive-lead]").innerText());
-        const cards = await first(page, "[data-archive] [data-result-row]");
+        check(/ won /.test(`${await page.locator("[data-season-line]").innerText()} `), "a finished season: who won here, first", await page.locator("[data-season-line]").innerText());
+        const cards = await first(page, "[data-season-page] [data-result]");
         check(cards.whole >= 1, "first screen: a game, who won it and by how much", cards);
-        const by = await page.locator("[data-won-by]").evaluateAll((els) => els.map((e) => e.dataset.wonBy));
-        check(by.length > 0 && by.every((x) => /^(by|with|in|reached|last)/.test(x)), "by how much, on the cards", by);
-        check((await page.locator("[data-archive-again]").count()) >= 1, "and Play it again");
-        await whole(page, "finished games", "[role=dialog]:has([data-archive])");
-        await page.locator("[data-archive-again]").first().click();
+        const by = await page.locator("[data-season-page] [data-result] .type-row.mt-1\\.5").allInnerTexts();
+        check(by.length > 0 && by.some((x) => /( by | with | in |, reached|, last|, level)/.test(x)), "by how much, on the cards", by);
+        check((await page.locator("[data-season-page] [data-again]").count()) >= 1, "and Play it again");
+        await whole(page, "a finished season", "[role=dialog]:has([data-season-page])");
+        await page.locator("[data-season-page] [data-again]").first().click();
         await page.waitForTimeout(2500);
         check(/52/.test(await page.locator("body").innerText()), "Play it again opens the next season");
       });

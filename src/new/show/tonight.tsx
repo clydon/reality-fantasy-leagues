@@ -707,10 +707,17 @@ function NextEpisode({ seasonId, show, sit, games = true }: { seasonId: string; 
   // Read only when its rows are drawn (`more`: off): a read for nothing on every Tonight (PLAN-settle-once step 2b).
   const polls = useSeasonPolls(show.header?.seasonId ?? null, couchId, more && !show.solo && !!couchId);
   const bingo = show.games.some((g) => g.yourRole && g.gameType === "weekly-bingo" && asksFor(g, up?.number ?? show.latestAired)) ? null : toBingo(show);
-  if (!show.header || show.readOnly || !up || up.live || (show.dropAt != null && show.dropAt > now)) return null;
-  // Behind on a show you only watch: what's out comes first (the control's I watched it); planning the next airing waits.
-  if (!show.plays && show.seenThrough != null && show.seenThrough < show.latestAired) return null;
+  if (!show.header || show.readOnly) return null;
   const plans = (show.home?.plans ?? []).filter((p) => p.couchId === couchId && p.seasonId === seasonId);
+  // Planning the next airing waits while one's on, once there are no more, and behind on a show you only watch (what's out comes first: the
+  // control's I watched it). A night already planned keeps its row: it can be any episode, and that row is its way in.
+  const behind = !show.plays && show.seenThrough != null && show.seenThrough < show.latestAired;
+  if (!up || up.live || behind || (show.dropAt != null && show.dropAt > now))
+    return couchId && plans.length ? (
+      <section data-planned-nights className="mt-3.5 px-4">
+        <PlanPlates plans={plans} me={me.id} />
+      </section>
+    ) : null;
   const together = !show.solo && couchId && !plans.some((p) => p.episode === up.number);
   // In the part about the episode up next (docs/PLAN-tonight-e.md), so no heading: its card above (the Start card an hour before
   // airtime, else the caught-up card) names it and holds Watch along. Catching up, the card is an earlier episode's: a small label

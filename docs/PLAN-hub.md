@@ -480,6 +480,7 @@ The older Home is out, with the row in Settings that went back to it, the TV gui
 
 - **Whoever had put the older one back has this one,** from the first paint. `user_settings.hub` is read and written by nobody from this release, and dropped in a later one, with `champ_closed`
   (BACKLOG 985: a release's migration may only add, since the one before it runs on the same database for a while). An app left open since there were two can still say which it wants: it isn't refused, and nothing's kept.
+  Taken back a release, whoever had the older one has it again: the column is as they left it.
 - **Old addresses.** `?hub=` anything is Home. The TV guide's, `?page=guide&day=2`, is Home at that day of the week, and really is now: whoever had been to Home before was left at its top (it looked for the
   week before the page had measured itself). `?page=break` is the Games sheet, `?start=1` Start a game.
 - **What only the older one had, and where it is now.** Previously on for a show you watch alone: the season's own bar opens the sheet everybody's faces do ("The story so far", "The season in numbers"), with a

@@ -126,8 +126,9 @@ export function markWords(mark: number, aired: number, total: number): string {
  * Rivals", "Tied 1st in Pool Party"; else your place, "3rd in Pool Party"; a game the couch lost together, "Together lost"; alone, its
  * name.
  */
-export function finalWords(f: { name: string; won: boolean; tied?: boolean; lost?: boolean; place: number | null; how?: string | null }): string {
+export function finalWords(f: { name: string; won: boolean; tied?: boolean; /** Everybody against the show: nobody's win over the rest. */ together?: boolean; lost?: boolean; place: number | null; how?: string | null }): string {
   if (f.lost) return `${f.name} lost`;
+  if (f.together && f.won) return `Won ${f.name} together`;
   if (!f.won) return f.place ? `${f.tied ? "Tied " : ""}${nth(f.place)} in ${f.name}` : f.name;
   if (f.tied) return `Tied 1st in ${f.name}`;
   const how = f.how ?? "won";

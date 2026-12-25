@@ -18,7 +18,7 @@
 //   --moves        also opens Tonight's Set lineup (the moves sheet) and screenshots it (<label>-moves.png)
 //   --pages        the show space's pages (tonight, games, episodes, cast, chat) and its own (waivers, draft, scoring), or
 //                  home (Home, with the replay's couch picked), and home-<page> for one of its couch pages
-//                  (home-trophies: the trophy shelf, home-rankings..., the keys of src/new/hub/couch-pages.tsx PAGES)
+//                  (home-won: Who's won, home-rankings..., the keys of src/new/hub/couch-pages.tsx PAGES)
 //
 // Writes rfl-tapes\replays\shots\<show>-<season>-<n>-<label>-<page>.png and prints each page's console errors.
 // Needs: the lane's dev server (BASE in .env.local; `node scripts/lane.js dev`), and games kept by `run --keep`.

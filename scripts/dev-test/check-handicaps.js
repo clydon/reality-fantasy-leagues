@@ -34,6 +34,7 @@ const fixture = require("./new-fixture");
 const K = require("./check-kit");
 const S = require("../../src/lib/game/state-logic.js");
 const GameSpecs = require("../../db/game-specs.js");
+const { wonGame } = require("./won-game");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-handicaps runs against a local database only");
@@ -222,9 +223,9 @@ const BOOT = { id: "boot", ask: "Who goes home?", answer: "person", points: 1, a
     check(same(rows7.sam, [round(plain7.sam + 10), 10]) && rows7.alex[1] === 0 && g?.over === true,
       `  the lineup game: sam's 10 from it (two episodes), in the total; over (its span's end)`, JSON.stringify({ rows7, plain7 }));
     const hub = (await as.jordan.call("GET", `/api/couches/${couch}/hub`)).body;
-    const plaque = (hub.trophies?.plaques ?? []).find((x) => x.leagueId === L);
+    const won = wonGame(hub, L);
     const first = (g?.table ?? []).filter((t) => t.place === 1).map((t) => name(t.playerId)).sort();
-    check(!!plaque && same(plaque.winners.map((x) => whoIs(x.userId)).sort(), first), `the hub as jordan reads it: the lineup game's plaque its winners with the handicap in (${first.join(", ")})`, JSON.stringify(plaque));
+    check(!!won?.over && same(won.winners.map(whoIs).sort(), first), `the hub as jordan reads it: on Who's won the lineup game is its winners' with the handicap in (${first.join(", ")})`, JSON.stringify(won));
     const mine = (hub.games ?? []).find((x) => x.leagueId === Q);
     check(!!mine && mine.rank !== null, "  and the pool among jordan's games, placed", JSON.stringify(mine));
   } catch (e) {

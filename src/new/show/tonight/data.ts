@@ -45,6 +45,8 @@ export interface Lab {
   games: GameView[];
   /** Your place in each game, for the one slim line at the season's end. */
   finals: { leagueId: string; name: string; won: boolean; words: string }[];
+  /** How many of your games here you've won, of how many: Who's won's own count (won/door.tsx useSeasonWins). Null till it's here. */
+  wins?: { won: number; of: number } | null;
   /** You only watch here: no game of yours on the season (every direction must read whole without one). */
   watcher: boolean;
   /** The episode you've seen through (0 before the premiere). */
@@ -103,7 +105,7 @@ export function stageOf(show: ShowData, now = Date.now()): Stage {
 /** A listing's "Episode 7" is no title: the number is said once ("Ep 7 · “Episode 7”"). */
 const NO_TITLE = /^\s*(episode|ep\.?)\s*#?\d+\s*$/i;
 
-export function labOf(show: ShowData, now = Date.now(), forced?: Stage | null, extra: { stats?: CastStat[] | null; book?: SeasonStats | null; titles?: Record<number, string> } = {}): Lab {
+export function labOf(show: ShowData, now = Date.now(), forced?: Stage | null, extra: { stats?: CastStat[] | null; book?: SeasonStats | null; titles?: Record<number, string>; wins?: Lab["wins"] } = {}): Lab {
   const h = show.header;
   // A season whose length isn't listed (Below Deck 13) runs at least to the next episode.
   const total = h?.episodeCount ?? Math.max(show.latestAired, show.upNext?.number ?? 0);
@@ -128,7 +130,7 @@ export function labOf(show: ShowData, now = Date.now(), forced?: Stage | null, e
   const finals = games.filter((g) => !g.stageOf && (g.over || !g.archived)).map((g) => {
     const won = g.coop ? g.coop.result === "won" : g.table.length > 1 && g.you?.place === 1;
     const tied = !g.coop && !g.teams?.set && g.table.filter((r) => r.place === g.you?.place).length > 1;
-    return { leagueId: g.leagueId, name: g.name, won, words: finalWords({ name: g.name, won, tied, lost: g.coop?.result === "lost", place: g.table.length > 1 ? (g.you?.place ?? null) : null, how: won ? glanceHow(glanceOf(g), g) : null }) };
+    return { leagueId: g.leagueId, name: g.name, won, words: finalWords({ name: g.name, won, tied, together: !!g.coop, lost: g.coop?.result === "lost", place: g.table.length > 1 ? (g.you?.place ?? null) : null, how: won ? glanceHow(glanceOf(g), g) : null }) };
   });
   const up = show.upNext;
   return {
@@ -146,6 +148,7 @@ export function labOf(show: ShowData, now = Date.now(), forced?: Stage | null, e
     winners,
     games,
     finals,
+    wins: extra.wins ?? null,
     watcher: games.length === 0,
     mark: n ?? 0,
     // The episodes read carries a seen episode's title (season-episodes.ts: only up to your mark); the lab's page passes the listings'.

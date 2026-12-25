@@ -2,16 +2,14 @@
 
 import { useState, type ReactNode } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { gamesBetween, type Against, type PlayedGame, type WinRow } from "@/lib/game/couch-standings";
+import type { WinRow } from "@/lib/game/whos-won";
 import { ordinal } from "../games";
-import { NavLink } from "../nav";
-import { paths } from "../routes";
 import { Avatar } from "../ui/bars";
 import { Btn } from "../ui/parts";
 import { openCouchSheet } from "./couch-sheets";
 
-// The one table for people (docs/design-round/look-couch-spec.md, "One row for a person"): Power rankings, Head to head, the Trophy shelf, Your
-// record and the public pool. Place, face, name with the rest small under it, and the page's own number large at the right edge under what it
+// The one table for people (docs/design-round/look-couch-spec.md, "One row for a person"): Who joins in and the public pool. (Who's won is a
+// scoreboard of its own: won/board.tsx.) Place, face, name with the rest small under it, and the page's own number large at the right edge under what it
 // counts. Yours has the white ring and nothing else. What's behind a number opens under its row, one at a time.
 
 export interface PeopleRow {
@@ -116,25 +114,8 @@ export function whoLeads(rows: { userId: string; name: string }[], me: string): 
   return { who, many: names.length > 1 || you, you };
 }
 
-/** Where somebody comes in their finished games: "usually 2nd" when it's that at least half the time, else "about 3rd on average"; one game is just
- *  where it was. */
-export const usualWords = (w: WinRow | undefined) => (!w?.of || w.average == null ? null : w.of === 1 ? `came ${ordinal(w.best!)}` : w.usual != null ? `usually ${ordinal(w.usual)}` : `about ${ordinal(Math.round(w.average))} on average`);
-
 /** Somebody's finished games, small ("Won 4 of 5 games", "Won none of 5 games"). */
 export const winsWords = (w: WinRow | undefined) => (!w || !w.of ? null : `Won ${w.won || "none"} of ${w.of} ${w.of === 1 ? "game" : "games"}`);
-
-/** A line a game, under somebody's number: the game, its season, and who finished where. A tap is that game's page. */
-export function GameLine({ game, end, sub }: { game: PlayedGame; end: ReactNode; sub?: string }) {
-  return (
-    <NavLink href={paths.gamePage(game.seasonId, game.leagueId)} data-behind-game={game.name} className="nd-press flex min-h-[46px] items-center gap-3 border-t border-border px-3 py-1.5 first:border-t-0">
-      <span className="min-w-0 flex-1">
-        <b className="block truncate text-body-small font-semibold">{game.name}</b>
-        <small className="type-small block truncate text-muted-foreground">{[game.label, game.span, sub ?? (game.ended ? null : "still going")].filter(Boolean).join(" · ")}</small>
-      </span>
-      <span className="flex-none">{end}</span>
-    </NavLink>
-  );
-}
 
 /** The last line under somebody's number: who they are, on their own card. */
 export function SeePerson({ couchId, userId, name }: { couchId: string; userId: string; name: string }) {
@@ -155,51 +136,5 @@ export function DidntLoad({ again }: { again: () => unknown }) {
         Try again
       </Btn>
     </div>
-  );
-}
-
-/** You against each of them (couch-standings.ts againstEach) as the table's rows: how many of your finished games you came out higher in, and the score.
- *  `rest`: whoever you've no game with yet, after them. */
-export function againstRows(a: { rows: Against[]; soFar: boolean }, open: (r: Against) => ReactNode, rest: { userId: string; name: string }[] = []): PeopleRow[] {
-  const games = (n: number) => `${n} ${n === 1 ? "game" : "games"}`;
-  return [
-    ...a.rows.map((r) => ({
-      id: r.userId,
-      name: r.name,
-      n: r.games ? `${r.won}–${r.lost}` : "–",
-      sub: r.games ? `${a.soFar ? "You’re ahead" : "You finished higher"} in ${r.won} of ${r.games}${r.tied ? `, level in ${r.tied}` : ""}` : `${games(r.going)} still going`,
-      open: () => open(r),
-    })),
-    ...rest.map((r) => ({ id: r.userId, name: r.name, n: "–", sub: "No game together yet" })),
-  ];
-}
-/** Whose is which, over the scores. */
-export const AGAINST_HEAD = "You–them";
-
-/** Every game two people have played against each other: yours first, whoever finished higher in the ink. */
-export function Between({ played, me, them, name, couchId }: { played: PlayedGame[]; me: string; them: string; name: string; couchId?: string | null }) {
-  const games = gamesBetween(played, me, them);
-  if (!games.length) return <p className="type-small px-3 py-3 text-muted-foreground">No game together yet.</p>;
-  const place = (n: number, up: boolean) => <b className={`type-num text-num-row ${up ? "text-foreground" : "font-semibold text-muted-foreground"}`}>{ordinal(n)}</b>;
-  return (
-    <>
-      <div className="flex justify-end gap-0 px-3 pb-1 pt-2 text-badge text-muted-foreground" aria-hidden>
-        <span className="w-11 text-right">You</span>
-        <span className="w-14 truncate text-right">{name}</span>
-      </div>
-      {games.map(({ game, mine, theirs }) => (
-        <GameLine
-          key={game.leagueId}
-          game={game}
-          end={
-            <span className="flex" aria-label={`You ${ordinal(mine)}, ${name} ${ordinal(theirs)}`}>
-              <span className="w-11 text-right">{place(mine, mine <= theirs)}</span>
-              <span className="w-14 text-right">{place(theirs, theirs <= mine)}</span>
-            </span>
-          }
-        />
-      ))}
-      {couchId && <SeePerson couchId={couchId} userId={them} name={name} />}
-    </>
   );
 }

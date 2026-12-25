@@ -833,7 +833,7 @@ function Archived({ g, scope: show }: { g: GameView; scope: Scope }) {
         <Archive className="size-3" aria-hidden />
         Archived
       </span>
-      Scores stopped. It stays on the trophy shelf.
+      Scores stopped. It stays in Who&rsquo;s won.
       {g.yourRole === "commissioner" && show && (
         <button
           type="button"

@@ -1030,7 +1030,8 @@ const MIN = 60_000;
       check(r.status === 200 && !!bn?.id, "sam plans Episode 4 together, five minutes from now");
       const sessionNow = async () => (await pool.query("SELECT * FROM watch_sessions WHERE plan_id = $1", [bn.id])).rows[0];
 
-      // sam: his plate's Open.
+      // sam: his plate's Open. (His phone's Home is asked again once it's a minute old: a night planned since isn't on it till then.)
+      await pg.waitForTimeout(61_000);
       await pg.goto(`${BASE}/show/${sid}/tonight`, { waitUntil: "load" });
       const sPlate = pg.locator(`[data-plan="${bn.id}"]`);
       await sPlate.waitFor({ timeout: 30_000 });
@@ -1096,7 +1097,7 @@ const MIN = 60_000;
         return Math.max(...cs) - Math.min(...cs);
       };
       check((await spread()) <= 2, "all three together, within a couple of seconds", String(await spread()));
-      check(/Watch along · zt_nd_riley and zt_nd_jordan/.test(await pg.locator("[data-watch-top]").innerText()) || /Watch along · zt_nd_jordan and zt_nd_riley/.test(await pg.locator("[data-watch-top]").innerText()), "sam's top line: Watch along · riley and jordan", await pg.locator("[data-watch-top]").innerText());
+      check(/Together\s*· zt_nd_(riley and zt_nd_jordan|jordan and zt_nd_riley)/.test(await pg.locator("[data-watch-top]").innerText()), "sam's top line: Together · riley and jordan", await pg.locator("[data-watch-top]").innerText());
       check(/Pause\s+for everyone/.test((await pg.locator("[data-watch-pause]").getAttribute("aria-label")) ?? ""), "Pause for everyone");
       await pg.waitForFunction(() => document.querySelector("[data-talk-here='2']"), null, { timeout: 10_000 }).catch(() => {});
       check((await pg.locator("[data-talk-here='2']").count()) === 1, "the talk's edge: riley and jordan, with you");
@@ -1154,8 +1155,8 @@ const MIN = 60_000;
       const going = xp.locator("[data-together-start='going']");
       await going.waitFor({ timeout: 20_000 });
       const lateText = await xp.locator('[data-start="together-join"]').innerText();
-      check(/Join them · \d+:\d\d in/.test(lateText) && (await xp.locator('[data-start="together-own"]').count()) === 1, "alex, late: Join them where it is, or from the start on his own", lateText);
-      check(/zt_nd_sam and zt_nd_jordan are watching/.test(await going.innerText()), "the start says who's watching", await going.innerText());
+      check(/Join them · (just started|\d+ min in)/.test(lateText) && (await xp.locator('[data-start="together-own"]').count()) === 1, "alex, late: Join them where it is, or from the start on his own", lateText);
+      check(/zt_nd_sam and zt_nd_jordan are here/.test(await going.innerText()), "the start says who's here", await going.innerText());
       await X1.shot("together-late");
       await started(xp, xp.locator('[data-start="together-join"]'));
       check(await until(async () => Math.abs((await clockOf(xp)) - (await clockOf(pg))) <= 2, 8000), "joined: his clock with sam's", `${await clockOf(xp)} ${await clockOf(pg)}`);
@@ -1174,14 +1175,13 @@ const MIN = 60_000;
       const soloSeason = await sp.locator("[data-door]").first().getAttribute("data-door");
       await watchIt.click();
       await sp.locator(`${layer} [data-watch-start]`).waitFor({ timeout: 20_000 });
-      check(sp.url().includes(`/show/${soloSeason}/tonight`) && /your way/i.test(await sp.locator("[data-watch-start]").innerText()), "it opens the show's watch along, your way (no couch)");
+      check(sp.url().includes(`/show/${soloSeason}/tonight`) && (await sp.locator('[data-start="stream"]').count()) === 1 && !/couch/i.test(await sp.locator("[data-watch-start]").innerText()), "it opens the show's watch along, and says nothing of a couch (there's none)", await sp.locator("[data-watch-start]").innerText());
       await started(sp, sp.locator('[data-start="stream"]'));
       await sp.locator("[data-talk-here='0']").waitFor({ timeout: 10_000 }).catch(() => {});
       check(/Just you/.test(await sp.locator(layer).innerText()), "alone: what you say stays yours");
       await SO.shot("solo-watch");
       check(SO.errors().length === 0, "zt_so_sam: no page errors", SO.errors().join(" | "));
     }
-    void so;
   } catch (e) {
     failures++;
     console.log("FAIL  threw:", e.stack || e.message);

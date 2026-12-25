@@ -23,11 +23,12 @@ import { ProfileSheet } from "./sheets";
 import { AccountPage } from "./you-account";
 import { HelpPage } from "./you-help";
 import { NotifyPage, notifyValue } from "./you-notify";
-import { RecordPage } from "./you-record";
 import { SeesPage } from "./you-sees";
 import { useMine } from "./you-page";
 import { ShowsPage } from "./you-shows";
 import { RedditPage } from "./you-reddit";
+import { winsFor } from "../won/door";
+import { WhosWon } from "../won/page";
 
 // Your page (/settings), behind your picture (docs/design-round/settings-one-door.md; before it, the picture opened your numbers in a
 // sheet and a gear beside it opened Your settings, a page of the controls themselves). What anyone finds behind their picture in any
@@ -102,7 +103,7 @@ export function YouScreen() {
       </button>
 
       <div className="flex flex-col gap-3.5 px-4">
-        {!solo && <Did hub={hub} onOpen={() => page.record.show()} />}
+        {!solo && <Did hub={hub} me={me.id} onOpen={() => page.record.show()} />}
 
         <Rows data="you">
           <ValueRow data="notifications" mark={<BellMark off={quiet} />} title="Notifications" value={!p || phone === "loading" ? "…" : notifyValue(p, phone, now)} onClick={() => page.notify.show()} />
@@ -213,7 +214,7 @@ export function YouScreen() {
       <AccountPage page={phones ? { ...page.account, open: true } : page.account} p={p} onEdit={() => setEdit(true)} />
       <RedditPage page={page.watch} p={p} save={save} />
       <HelpPage page={page.help} onTour={() => nav.back(paths.home)} />
-      {home && <RecordPage page={page.record} hub={hub} me={me.id} />}
+      {home && <WhosWon hub={hub} couchId={couch?.id ?? null} me={me.id} on="you" />}
 
       <ProfileSheet open={edit} onOpenChange={setEdit} />
     </div>
@@ -221,16 +222,19 @@ export function YouScreen() {
 }
 
 /** What you've done: three numbers in the score's italics on one plate, which opens the whole record. */
-function Did({ hub, onOpen }: { hub: CouchHub | undefined; onOpen: () => void }) {
+function Did({ hub, me, onOpen }: { hub: CouchHub | undefined; me: string; onOpen: () => void }) {
   if (!hub) return <div aria-busy className="h-[74px] animate-pulse rounded-[6px] bg-card motion-reduce:animate-none" />;
   const y = hub.you;
   // Wins and finishes are the games'; points are for joining in, so they come last and never read as a rank (the cold walk).
   // Nothing finished yet: the best place you hold in a game with somebody else in it (never "1st" of one).
   const now = hub.games.filter((g) => !g.ended && g.rank && g.of > 1).sort((a, b) => Number(a.rank!.replace("T", "")) - Number(b.rank!.replace("T", "")))[0]?.rank ?? null;
+  // How many you've won, and your best, are Who's won's own numbers (won/page.tsx).
+  const mine = winsFor(hub, me);
+  const won = mine?.won ?? 0;
   const cells: [string, string][] = [
-    [String(y.titles), y.titles === 1 ? "Win" : "Wins"],
-    y.bestFinish
-      ? [ordinal(Number(y.bestFinish.rank)), "Best finish"]
+    [String(won), won === 1 ? "Win" : "Wins"],
+    mine?.best
+      ? [ordinal(mine.best), "Best finish"]
       : now
         ? [now.startsWith("T") ? now : ordinal(Number(now)), "Best so far"]
         : [String(y.seasons), y.seasons === 1 ? "Season" : "Seasons"],

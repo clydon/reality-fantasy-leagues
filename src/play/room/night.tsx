@@ -3,14 +3,14 @@
 // Round the game, in a room (docs/design-round/guests-shape.md, "A public room's board", "Who's here, and doing something about somebody"; drawn
 // in the lab: play.tsx, board.tsx, people.tsx): one column of what's happening and what everyone says about it, the host's row, the night's one
 // sheet, and how far behind your television is. The field, the question and the points are game.tsx's, as they are for somebody alone.
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, FastForward } from "lucide-react";
 import type { Line, Who } from "../../../rooms/src/protocol";
 import { footballLog, type LogPlay } from "../../lib/sports/football-log";
 import { ledgerOf } from "../../lib/sports/call-points";
 import { viewOf } from "../../lib/sports/call-view";
 import { TeamMark } from "../../new/sports/parts";
-import { label, SaidBy, shortOf, Table, Yours } from "../game";
+import { label, LandingContext, SaidBy, shortOf, Table, Yours } from "../game";
 import { movedOf } from "../record";
 import type { Me } from "../keep";
 import { Sheet } from "../parts";
@@ -185,6 +185,8 @@ export function Column({ g, now, names, lines, unsaid, crowned, onOne }: { /** W
   const [up, setUp] = useState(false);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const plays = g.plays;
+  // "Touchdown, 7 to 0" was up while the field was still throwing it (2026-12-25).
+  const landing = useContext(LandingContext);
   // Not while the graphic's still saying it, over this.
   const told = g.saved.asked.filter((a) => a.told && g.callOf(a)?.said?.length && !(g.up?.phase === "result" && (g.up.key === a.q.id || g.up.also?.includes(a.q.id)))).map((a) => a.q.id).join();
   const lates = g.lates(now);
@@ -196,7 +198,7 @@ export function Column({ g, now, names, lines, unsaid, crowned, onOne }: { /** W
       ...log
         .flatMap((d) => d.rows)
         .slice(-PLAYS)
-        .flatMap((r): Item[] => (r.kind === "play" ? [{ k: "play", r, t: g.upAt(r.play.id), key: r.play.id }] : /^(End of|Halftime)/.test(r.words) ? [{ k: "part", words: r.words, t: g.upAt(r.play.id), key: `p${r.play.id}` }] : [])),
+        .flatMap((r): Item[] => (r.kind === "play" ? (r.play.id === landing ? [] : [{ k: "play", r, t: g.upAt(r.play.id), key: r.play.id }]) : /^(End of|Halftime)/.test(r.words) ? [{ k: "part", words: r.words, t: g.upAt(r.play.id), key: `p${r.play.id}` }] : [])),
       ...lines.map((l): Item => ({ k: "line", l, t: g.lineAt(l), key: `l${l.id}` })),
       ...(told ? told.split(",") : []).map((id): Item => ({ k: "came", id, t: g.toldAt(id), key: `c${id}` })).filter((x) => x.t > 0),
       ...(late ? late.split(",") : []).map((x): Item => (([id, who, t]) => ({ k: "late", id, who, t: Number(t), key: `w${id}${who}` }))(x.split("/"))),
@@ -206,7 +208,7 @@ export function Column({ g, now, names, lines, unsaid, crowned, onOne }: { /** W
     if (lines[0]?.lobby) out.unshift({ k: "part", words: "Before the game", t: 0, key: "before" });
     const team = new Map(log.map((d) => [d.unit, d.team]));
     return folded(out, (unit) => g.facts.sides.find((s) => s.id === team.get(unit ?? ""))?.abbr ?? null, open);
-  }, [plays, lines, told, late, crown, g, open]);
+  }, [plays, landing, lines, told, late, crown, g, open]);
   useEffect(() => {
     const el = box.current;
     if (el && stuck.current && !finger.current) el.scrollTop = el.scrollHeight;

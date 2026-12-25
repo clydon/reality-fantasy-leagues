@@ -7,12 +7,14 @@
 // the cached show; the answer and the strip hold their places until the page is known, never a guess.
 import { useMemo, type ReactNode } from "react";
 import { couchPeople, type ShowData } from "../use-show";
+import { latestSeen } from "../night";
+import { useSeasonWins } from "../../won/door";
 import { useSeasonStats } from "../../data";
 import { useMe } from "../../session";
 import { Avatar, useNow } from "../../ui/bars";
 import { openCouchSheet } from "../../couch/couch-sheets";
 import { knownMark, marksOf } from "../../couch/where";
-import { labOf, type Lab } from "./data";
+import { labOf, stageOf, type Lab } from "./data";
 import { ArtField, GlassBar, MarkDoor, RollWords } from "./parts";
 import { useOpenReveal } from "../reveal";
 import { WaitBar } from "../wait-bar";
@@ -33,10 +35,13 @@ export function useTonightLab(show: ShowData, on = true, titles: Record<number, 
   const stats = useSeasonStats(show.header?.seasonId ?? "", show.couch?.id ?? null, null, on && !!show.header);
   // (`isFetched`, not `isError`: asking again clears the error, and the page would go back to loading.)
   const asked = !!stats.data || stats.isFetched;
+  // The season over: how many of your games here you've won, as Who's won counts them.
+  const wins = useSeasonWins(show.header?.seasonId ?? "", show.couch?.id ?? null, latestSeen(show) ?? 0, on && !!show.header && show.known && stageOf(show, now) === "complete");
+  const [won, of] = [wins?.won ?? 0, wins?.of ?? 0];
   return useMemo(
-    () => (on && show.header && show.known && (!watching || asked) ? labOf(show, now, null, { stats: watching ? (stats.data?.cast ?? null) : null, book: stats.data ?? null, titles }) : null),
+    () => (on && show.header && show.known && (!watching || asked) ? labOf(show, now, null, { stats: watching ? (stats.data?.cast ?? null) : null, book: stats.data ?? null, titles, wins: of ? { won, of } : null }) : null),
     // `now` moves once a minute at most (useNow(false)); the lab is the show's, read again as its reads land.
-    [on, show, now, watching, stats.data, asked, titles]
+    [on, show, now, watching, stats.data, asked, titles, won, of]
   );
 }
 

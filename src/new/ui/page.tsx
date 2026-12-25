@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 
-// A page pushed over the current screen (the mock's .page): How it works, More on the couch's pages. It slides in
+// A page pushed over the current screen (the mock's .page): How it works, the couch's pages. It slides in
 // from the right over the route you're on, which stays put underneath, and it's in the history (`?page=<key>`),
 // so the phone's back gesture closes it. Not a route of its own: the screen under it keeps its state and scroll.
 // It renders into <body>, above everything on the screen (a show bar's menu opens one, and the bar is a stacking

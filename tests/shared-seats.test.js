@@ -12,7 +12,9 @@ const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, ".
 const G = require("../src/lib/game/game-spec/index.js");
 const S = require("../src/lib/game/state-logic.js");
 const { freeSlot, seatRoom } = jiti("../src/lib/server/shared-seats.ts");
-const { fieldOf, placePoints, rankingsOf, trophiesOf, yourNumbers } = jiti("../src/lib/game/couch-standings.ts");
+const { fieldOf, placePoints, wonAgain } = jiti("../src/lib/game/couch-standings.ts");
+const { betweenIn, fieldIn, sharedIn, winnersOf, winsIn } = jiti("../src/lib/game/whos-won.ts");
+const { wonFrom } = require("./helpers/won.js");
 
 const ats = (problems) => problems.map((p) => p.at);
 const CTX = { moments: [], results: true, winner: true, roles: [], grouped: true, jury: true };
@@ -128,28 +130,21 @@ test("a shared team on the couch: each person credited with its place, one team 
   assert.equal(fieldOf(shared), 3);
   assert.equal(fieldOf(shared.map(({ seat, ...r }) => r)), 4, "rows without a seat each count, as before");
   const game = { leagueId: "g", name: "G", gameName: "Outlast", gameType: "classic-draft", seasonId: "s", showId: "surv", showName: "Survivor", label: "Survivor 51", span: null, artUrl: null, year: 2026, through: 5, ended: true, rows: shared, before: null };
-  // Power rankings are Couch points since 2026-10-31; a place's points (your best show) are of three teams, not four rows.
-  const r = rankingsOf([game], people, "cy", [], true);
+  // A place's points (your best show) are of three teams, not four rows.
   assert.deepEqual(shared.map((x) => placePoints(x.place, fieldOf(shared))), [10, 10, 6, 1], "both of them credited first; second of three teams, not of four rows");
-  // The trophy goes to both; each has the game in their numbers.
-  const t = trophiesOf([game], people, "bo");
-  assert.deepEqual(t.plaques[0].winners.map((w) => w.userId).sort(), ["ann", "bo"]);
-  assert.deepEqual(t.plaques[0].you, { place: 1, rank: "1" });
-  for (const me of ["ann", "bo"]) {
-    const you = yourNumbers([game], rankingsOf([game], people, me, [], true), trophiesOf([game], people, me), me);
-    assert.equal(you.bestFinish?.rank, "1", `${me}'s best finish`);
-  }
-  assert.equal(r.h2h.find((h) => h.userId === "ann").won, 0, "cy lost to the pair's team");
-  assert.equal(r.h2h.find((h) => h.userId === "ann").lost, 1);
-  // Partners didn't play each other: no head to head between ann and bo.
-  assert.equal(rankingsOf([game], people, "ann", [], true).h2h.find((h) => h.userId === "bo"), undefined);
-  // One winning team: its plaque has the margin (90 to 80), and winning it again counts for whichever of them won before.
-  assert.equal(t.plaques[0].by, 10);
+  // The win is each of theirs, and isn't one two of them shared.
+  const w = wonFrom([game], people, { how: { g: "won by 10 points" } });
+  const at = (id) => w.people.findIndex((p) => p.id === id);
+  const [g] = w.games;
+  assert.deepEqual([winnersOf(g).map((k) => w.people[k].id).sort(), sharedIn(g), fieldIn(g), g.how], [["ann", "bo"], false, 3, "by 10 points"]);
+  for (const id of ["ann", "bo"]) assert.deepEqual(winsIn(w).rows.filter((r) => r.id === id).map((r) => [r.won, r.best]), [[1, 1]], `${id}'s best finish`);
+  assert.deepEqual(((b) => [b.you, b.them])(betweenIn(w, at("cy"), at("ann"))), [0, 1], "cy lost to the pair's team");
+  // Partners didn't play each other: nothing between ann and bo.
+  assert.equal(betweenIn(w, at("ann"), at("bo")).games.length, 0);
+  // Winning it again counts for whichever of them won before.
   const last = { ...game, leagueId: "g0", seasonId: "s0", label: "Survivor 50", year: 2025, rows: [
     { userId: "bo", name: "bo", place: 1, rank: "1", total: 50, seat: "q1" },
     { userId: "cy", name: "cy", place: 2, rank: "2", total: 40, seat: "q2" },
   ] };
-  const both = trophiesOf([game, last], people, "ann");
-  assert.equal(both.plaques.find((p) => p.leagueId === "g").ranItBack, true, "bo won Survivor 50, and shares the team that won 51");
-  assert.equal(both.records.find((x) => x.key === "ranItBack")?.who.userId, "bo");
+  assert.deepEqual([...wonAgain([game, last])], ["g"], "bo won Survivor 50, and shares the team that won 51");
 });

@@ -324,7 +324,7 @@ async function nothingSince(db: Pick<PoolClient, "query">, id: string, changeId:
   if (rows.length) throw new HttpError(409, "It's changed since: undo the later change first");
 }
 
-/** Archive it (tier 1): on its couch and the trophy shelf as it stood, nothing scores it. Undo from the toast or History. */
+/** Archive it (tier 1): on its couch and in Who's won as it stood, nothing scores it. Undo from the toast or History. */
 async function archive(user: SessionUser, g: DeskGame): Promise<{ changeId: string; text: string }> {
   if (g.deleted) throw new HttpError(409, "It's deleted: restore it first");
   if (g.archived) throw new HttpError(409, `${g.name} is archived already`);
@@ -334,7 +334,7 @@ async function archive(user: SessionUser, g: DeskGame): Promise<{ changeId: stri
       entity: "game",
       entityId: g.id,
       action: "archive",
-      text: "Archived: on the trophy shelf as it stood, nothing scores it",
+      text: "Archived: in Who’s won as it stood, nothing scores it",
       after: { batch },
       undo: { type: "gameArchive", id: g.id, batch },
       userId: user.id,
