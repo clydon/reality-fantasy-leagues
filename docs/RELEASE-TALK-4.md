@@ -63,9 +63,10 @@ In [HOSTING.md](HOSTING.md): a poll is 57 characters when nothing's new, one tri
 | Home (`check-hub-channels.js`), on the release and on what was live (5.20), the same way | nothing fails here that didn't there. Three fail on both: a team's bar at 360 wide with the text at twice its size, the made-up world having no cut-outs, and where one tap in On the couch opens. 5.20, with its own copy of the check, fails eight more, most of them taps on the row |
 | Home's bar at 320, 360, 375, 384, 390 and 412, on a couch and on none | whole |
 | A phone with 5.20's page still open: its Chat (say, change, an emoji, take out, Show them), Home, Tonight, an episode, Games | nothing refused, no page error. "Show them" shows nothing more |
-| Walked on a copy of the real couch at 412 x 760, as three of its people (`chat-copy.js`, new) | three things found and mended, below |
+| Walked on a copy of the real couch at 412 x 760, as three of its people (`chat-copy.js`, new) | five things found and mended, below; then whole |
 
 Mended: a photo beside a line came out broken on a show's own Chat; a line from before somebody had a name of their own said their username; Back to Home from a show's Chat didn't move, and said an error in the
-browser's own log; "you" under a night only you talked in is "just you".
+browser's own log; "you" under a night only you talked in is "just you"; an episode opened
+from the couch's Chat had Home for its Back, and has Chat.
 
 No golden, blind or rehearsal: nothing here scores.
