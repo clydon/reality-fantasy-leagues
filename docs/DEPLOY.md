@@ -90,6 +90,8 @@ episode; if any of that fails it says so and changes nothing. No result is read 
 | `bash scripts/server/watch-night.sh [minutes]` | A watch along's night: how often each of its reads goes, how slow and how big, from how many people, Reddit's reads, errors, memory. It writes nothing there |
 | `bash scripts/server/rollback.sh` | Back to the release before. It doesn't undo a migration |
 | `bash scripts/server/talk-back.sh` | The same, from Talk's first part to a release before it ([RELEASE-TALK-1.md](RELEASE-TALK-1.md)): rollback.sh says when it's this one |
+| `FINALS_NOW=off` (copy `off`, then `set-setting.ps1 FINALS_NOW`) | A final is kept and told by the hourly job alone again, not two minutes after somebody's phone sees it (BACKLOG 963; `src/lib/server/sports/finals-now.ts`) |
+| `journalctl -u gys-app \| grep "\[finals\]"` | Each game that was seen over: `kept` (and told), `left` (to the hourly job), `somebody else's` (the job had it already) |
 | `CARDS_VERSIONS=off` (copy `off`, then `set-setting.ps1 CARDS_VERSIONS`) | Migration 0480's triggers off and no card served, with no release (docs/HOSTING.md, "Cards' way back") |
 | `WHAT_IFS=quiet` or `off` (copy the word, then `set-setting.ps1 WHAT_IFS`) | Games' replays: `quiet`, what somebody asks for is made once nobody's been here for five minutes, so nobody's page is slowed; `off`, none is made. What's kept still shows, else a way to start a game. `WHAT_IFS_AHEAD=on` makes them before anybody asks, while nobody's here (off by itself) |
 | `ARRIVALS=off` (copy `off`, then `set-setting.ps1 ARRIVALS`) | No alert when somebody's here, and no list of the pages they open ([RELEASE-ARRIVALS.md](RELEASE-ARRIVALS.md)) |

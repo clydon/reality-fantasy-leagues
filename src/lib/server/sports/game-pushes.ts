@@ -86,7 +86,8 @@ const callPick = (r: SportResult) => r.picks.find((p) => p.answer === "side" && 
  * Tell each game of picks whose games all went final in the last LOOK_MS (`only`: these leagues, a check's; `now`: a check's clock).
  * A game not graded yet (a pick still waiting) is left for the next run. Returns how many were told and how many games.
  */
-export async function pushSportsFinals(opts: { now?: Date; only?: string[]; providers?: SportsProvider[]; db?: Queryable; send?: typeof sendPush } = {}): Promise<{ games: number; told: number }> {
+/** `rest`: awaited before each game's read, for a run beside people looking (finals-now.ts). */
+export async function pushSportsFinals(opts: { now?: Date; only?: string[]; providers?: SportsProvider[]; db?: Queryable; send?: typeof sendPush; rest?: () => Promise<void> } = {}): Promise<{ games: number; told: number }> {
   const db = opts.db ?? pool;
   const now = (opts.now ?? new Date()).getTime();
   const send = opts.send ?? sendPush;
@@ -118,6 +119,7 @@ export async function pushSportsFinals(opts: { now?: Date; only?: string[]; prov
     return teams.get(league)!;
   };
   for (const r of rows) {
+    await opts.rest?.();
     const state = await readied(r);
     const from = StateLogic.startEpisode(state) ?? 1;
     const to = StateLogic.endEpisode(state);
