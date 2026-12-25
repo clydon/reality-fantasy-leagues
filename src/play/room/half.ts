@@ -74,6 +74,8 @@ interface Sums {
 }
 export class Half {
   private sums: Sums | null = null;
+  /** The last one that came up here while it counted, as far as anybody knew: it's told, whatever's been heard of since. */
+  private up = -1;
   private of: [Quiz | null, Pool | null] = [null, null];
   /** Everything that only changes with the room's word or a play, worked out once for each. */
   private read(quiz: Quiz, pool: Pool, h: HalfTime | null, out: string[]): Sums {
@@ -125,7 +127,8 @@ export class Half {
     const asked = (phase: "ask" | "closed" | "told", q: Question): HalfCard => ({ phase, key: `q${quiz.k}`, k: quiz.k, n: quiz.k - first + 1, of: r.k + r.of - first, q, mine: o.tap?.k === quiz.k ? o.tap.a : null, in: quiz.in, said: quiz.shut == null ? [] : (quiz.said[quiz.k] ?? []), shut: quiz.shut != null || at >= quiz.closes, left: Math.max(0, quiz.closes - at), table });
     out.on = r.over == null || at < r.over + HALF.crown;
     // One that opened once the second half had kicked off counts for nobody, so it's not asked where the television hasn't got there yet either.
-    const q = quiz.k >= r.k && (quiz.at?.[quiz.k] ?? 0) < h.to ? written(quiz.ids[quiz.k] ?? "", pool, true) : null;
+    if ((quiz.at?.[quiz.k] ?? 0) < h.to) this.up = quiz.k;
+    const q = quiz.k >= r.k && quiz.k === this.up ? written(quiz.ids[quiz.k] ?? "", pool, true) : null;
     if (quiz.k < r.k) {
       if (at < r.t + HALF.title + 1_500) out.card = { phase: "title", key: `t${r.k}`, of: r.of, again: rounds > 0, had: out.crowns, table };
     } else if (quiz.shut == null) {

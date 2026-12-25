@@ -143,6 +143,11 @@ test("a question goes as its room says: out, everyone's answers, which it was, a
   assert.deepEqual([kicked(q.at[k] + 1), kicked(q.at[k] - 1)], ["told", null]);
   const none = now(open, q.at[k] + 4_000, { h: { ...H, to: q.at[k] - 1 } });
   assert.deepEqual([none.card, none.on, none.row], [null, true, null]);
+  // (But for one that was up before anybody's phone had heard: it isn't gone from in front of whoever's just tapped it.)
+  const one = new Half();
+  const at = (z, t, to) => one.now({ quiz: z, pool, h: { ...H, to }, out: [], at: t, on: true, more: 10, kickedAt: 0, tap: null }).card?.phase ?? null;
+  assert.deepEqual([at(open, q.at[k] + 4_000, Infinity), at(q, shut + HALF.closed + 10, q.at[k] - 1)], ["ask", "told"]);
+  assert.equal(at({ ...open, k: k + 1, at: { ...q.at, [k + 1]: shut + 20_000 } }, shut + 21_000, q.at[k] - 1), null, "and then no more");
   // Off, or no line to the room: nothing up, and the crown where it was.
   const off = now(q, shut + 10, { on: false });
   assert.deepEqual([off.card, off.on], [null, false]);
