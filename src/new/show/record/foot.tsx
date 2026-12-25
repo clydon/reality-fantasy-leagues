@@ -147,7 +147,7 @@ function FootRows({ ctx, e, changes, setChanges, last }: FootProps) {
         )}
       </section>
       {/* Once all that's over it is in, so it never moves under a thumb either. */}
-      {!moves.isLoading && <Neighbours n={n} last={last} />}
+      <Neighbours n={n} last={last} />
       {changes && (
         <Sheet open onOpenChange={(o) => !o && setChanges(false)} title="Changes" subtitle={`Episode ${n}`}>
           <div data-changes className="flex flex-col gap-2.5 pb-2">
