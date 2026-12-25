@@ -8,7 +8,7 @@ const path = require("path");
 const S = require("../src/lib/game/state-logic.js");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src"), "@db": path.join(__dirname, "..", "db") } });
 const { openOf, stageSays } = jiti("../src/lib/server/game-board.ts");
-const { spanOf, applyOut, applyPace, applyLock, applySettings, lockOf } = jiti("../src/lib/server/game-set.ts");
+const { spanOf, applyOut, applyPace, applyLock, applySettings, applyWaiver, lockOf } = jiti("../src/lib/server/game-set.ts");
 const { settingsSaid } = jiti("../src/lib/game/settings-said.ts");
 const { advancedOf, canChange, OPENS } = jiti("../src/lib/game/game-levers.ts");
 const { WAYS, whyOf, whyPart } = jiti("../src/lib/game/game-why.ts");
@@ -191,6 +191,28 @@ test("what's been changed, in the few words its page has for it", async () => {
   assert.equal(await said(always, (s) => applyOut(s, "none", null, PHASES, schedule())), "Somebody’s out: out is out");
   assert.equal(await said(league(), (s) => applyOut(s, "refill", "merged", PHASES, schedule())), "Somebody’s out: everybody fills up at the merge");
   assert.equal(await said(league(), async (s) => (await applySettings(s, { activeSlots: 4 }, o), applyPace(s, "strict"))), "4 play each episode, due when it airs");
+});
+
+test("a show's somebody's out: how many swaps and how often, and who chooses first where a person is one team's", async () => {
+  const s = league();
+  applyOut(s, "always", null, PHASES, schedule());
+  const has = (g) => { const x = openIt(g); return [x["waivers.swaps"], x["waivers.often"], x["replacements.first"], x["refill.first"]]; };
+  assert.deepEqual(has(s), [{ min: 0, max: 3 }, undefined, undefined, undefined], "no swaps yet, and anybody can have anybody");
+  assert.equal(await said(s, (g) => applyWaiver(g, "swaps", 1)), "1 swap every 3 episodes");
+  assert.deepEqual(has(s).slice(0, 2), [{ min: 0, max: 3 }, true]);
+  assert.equal(await said(s, (g) => applyWaiver(g, "swaps", 2)), "2 swaps every 3 episodes");
+  assert.equal(await said(s, (g) => applyWaiver(g, "often", "everyEpisode")), "2 swaps each episode");
+  assert.equal(await said(s, (g) => applyOut(g, "none", null, PHASES, schedule())), "Somebody’s out: out is out, no swaps");
+  assert.equal(await said(s, (g) => applyWaiver(g, "swaps", 1)), "1 swap each episode", "a swap's still theirs to have, with nobody replaced");
+  assert.equal(outWay(S.gameOf(s)), "none");
+  assert.equal(await said(s, (g) => applyWaiver(g, "swaps", 0)), "No swaps");
+  const own = league({ ownershipMode: "exclusive" });
+  applyOut(own, "always", null, PHASES, schedule());
+  assert.deepEqual(has(own).slice(2), [true, undefined]);
+  assert.equal(await said(own, (g) => applyWaiver(g, "first", "rolling")), "You take turns choosing first");
+  assert.equal(await said(own, (g) => applyWaiver(g, "first", "leastPoints")), "Whoever’s behind chooses first");
+  applyOut(own, "refill", "merged", PHASES, schedule());
+  assert.deepEqual(has(own).slice(2), [undefined, true], "everybody fills up at once: who goes first then");
 });
 
 test("the lock by hand: shut early, open to everybody only once it's aired, and what puts it back", () => {

@@ -49,6 +49,7 @@ import { has } from "@/lib/game/game-page/compile";
 import { pageModel } from "@/lib/game/game-page/model";
 import { MovesSheet } from "./dock";
 import { MovesRun, usePageRun } from "./moves-run";
+import { PickHost, ReplacementsPage } from "./replace/host";
 import { RemindSheet } from "./remind";
 import { faceIn, openMoves } from "./moves";
 import { DrillSheets, totalWords, useDrill } from "./game-sheets";
@@ -738,7 +739,7 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
                         : week
               }
               colour={week.tone === "out" ? null : colour}
-              note={waiverLine(waivers?.find((w) => w.leagueId === wg.leagueId), wg, when, show.words, wmove?.kind === "waivers" && strip.due)}
+              note={waiverLine(waivers?.find((w) => w.leagueId === wg.leagueId), wg, when)}
               news={news}
               move={moveDue && movePart ? <>{movePart}{reveal}</> : movePart}
               reveal={moveDue && movePart ? null : reveal}
@@ -871,6 +872,8 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
       {show.header && show.header.show.kind !== "sport" && !show.readOnly && (
         <>
           <MovesRun show={show} />
+          <PickHost show={show} seasonId={seasonId} />
+          <ReplacementsPage show={show} seasonId={seasonId} leagueId={g.leagueId} back={g.name} />
           <RemindSheet show={show} />
         </>
       )}
@@ -882,7 +885,7 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
           <Rows flat data="game">
             {manage && <ValueRow data="manage" icon={SlidersHorizontal} title="Settings" onClick={() => (setMenu(false), manage())} />}
             {/* A show's game: the one How to play its page's button opens, and Scoring beside it. A sport's keeps its rules. */}
-            <ValueRow data="rules" icon={BookOpen} title={league ? "How to play" : "How it plays"} value={`${m.rules.length} rules`} onClick={() => (setMenu(false), drill.open(league ? { kind: "league-rules", waiverNote: waiverLine(waivers?.find((w) => w.leagueId === wg.leagueId), wg, when, show.words, false) } : { kind: "rules" }))} />
+            <ValueRow data="rules" icon={BookOpen} title={league ? "How to play" : "How it plays"} value={`${m.rules.length} rules`} onClick={() => (setMenu(false), drill.open(league ? { kind: "league-rules", waiverNote: waiverLine(waivers?.find((w) => w.leagueId === wg.leagueId), wg, when) } : { kind: "rules" }))} />
             {league && hasScoring(wg) && <ValueRow data="scoring" icon={ListOrdered} title="Scoring" onClick={() => (setMenu(false), scoring.openOn(wg))} />}
             {wg.you && <ValueRow data="sheet" icon={ChartColumn} title={oneMatchup ? "Your picks" : "Your weeks"} onClick={() => (setMenu(false), drill.open({ kind: "person", playerId: wg.you!.playerId, episode: null }))} />}
           </Rows>

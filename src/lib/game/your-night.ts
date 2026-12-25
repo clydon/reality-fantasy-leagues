@@ -86,7 +86,6 @@ export function nightLine(s: RevealSlide): NightLine | null {
     !g?.streak &&
     !g?.coop &&
     !me.lives &&
-    !nt?.claim &&
     !s.note &&
     !s.moved?.length &&
     !s.stages &&

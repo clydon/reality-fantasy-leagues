@@ -211,18 +211,6 @@ const auctionFile = path.join(out, 'auction-definition.json');
 fs.writeFileSync(auctionFile, JSON.stringify(D.create({ seed: 5, world: { contexts: [{ id: 'show', kind: 'show', format: { id: 'survivor' }, engine: { ...Q.context, couch: 3, pool: 12 } }], people: [{ id: 'ann', name: 'Ann' }, { id: 'bo', name: 'Bo' }, { id: 'cy', name: 'Cy' }] },
   games: [{ id: 'auction', name: 'Sealed bids', contextId: 'show', timing: 'live-only', spec: { get: { by: 'draft', each: 3, own: 'exclusive', order: 'auction', budget: { total: 100, floor: 1, fallback: 'fill' } }, count: { all: true }, score: { by: 'place' }, rank: { by: 'total' } } }],
   situation: { clock: '2099-01-10T12:00:00.000Z', marks: [] }, content: { completedEvents: 1, eventCount: 4 } })));
-// Mid-season waivers (Outlast, exclusive; every loss replaced, a replacement scoring half): one episode played. Ann (seed 1) lost one
-// in it, made no claim, and the week has processed: free agency is open until the next episode airs.
-const waiversFile = path.join(out, 'waivers-definition.json');
-fs.writeFileSync(waiversFile, JSON.stringify(D.create({ seed: 1, world: { contexts: [{ id: 'show', kind: 'show', format: { id: 'survivor' }, engine: { ...Q.context, couch: 2, pool: 10 } }], people: [{ id: 'ann', name: 'Ann' }, { id: 'bo', name: 'Bo' }] },
-  games: [{ id: 'waivers', name: 'Second wind', contextId: 'show', timing: 'live-only', spec: { get: { by: 'draft', each: 2, own: 'exclusive', order: 'snake' }, count: { all: true }, score: { by: 'place', multiply: [{ joined: 'replacement', times: [0.5] }] }, rank: { by: 'total' }, extras: { waivers: { feel: 'balanced', replace: 'always', short: null, windows: { schedule: 'manual', every: 3, swaps: 0 }, order: 'rolling', hours: 24, freeAgency: true, autoFill: true, own: { replace: 'shared' } } } } }],
-  situation: { clock: '2099-01-10T12:00:00.000Z', marks: [] }, content: { completedEvents: 1, eventCount: 4 } })));
-// A draft with no waivers of its own (most drafts: Outlast, exclusive, nobody replaced): one episode played, Ann (seed 1, who runs
-// the game: its first seat) lost one in it. The only waivers it ever sees are a window she opens by hand.
-const handWindowFile = path.join(out, 'hand-window-definition.json');
-fs.writeFileSync(handWindowFile, JSON.stringify(D.create({ seed: 1, world: { contexts: [{ id: 'show', kind: 'show', format: { id: 'survivor' }, engine: { ...Q.context, couch: 2, pool: 10 } }], people: [{ id: 'ann', name: 'Ann' }, { id: 'bo', name: 'Bo' }] },
-  games: [{ id: 'byhand', name: 'No second chances', contextId: 'show', timing: 'live-only', spec: { get: { by: 'draft', each: 2, own: 'exclusive', order: 'snake' }, count: { all: true }, score: { by: 'place' }, rank: { by: 'total' } } }],
-  situation: { clock: '2099-01-10T12:00:00.000Z', marks: [] }, content: { completedEvents: 1, eventCount: 4 } })));
 // A streak pool with a second pick (void on a night only one goes home); one episode played.
 const secondFile = path.join(out, 'second-pick-definition.json');
 fs.writeFileSync(secondFile, JSON.stringify(D.create({ seed: 5, world: { contexts: [{ id: 'show', kind: 'show', format: { id: 'survivor' }, engine: { ...Q.context, couch: 2, pool: 10 } }], people: [{ id: 'ann', name: 'Ann' }, { id: 'bo', name: 'Bo' }] },
@@ -884,89 +872,6 @@ const sportsFile = path.join(out, 'sports-definition.json');
       const won = log.find(x => !x.filled);
       // (Not the price as a bare number: the page's points share it.)
       if (!/\$\s?\d|paid|spent|price|filled/i.test(seen.split(/HOW IT PLAYS/i)[0])) console.log("NOTE the auction's page never shows what Ann paid (" + won.price + ') or that two were filled at the lowest price (Designs needed item 30); see auction-page.json');
-      await p.locator('#route-check').click(); await p.locator('#panel-checks .card', { hasText: 'No spoilers, standings match' }).waitFor({ timeout: 90000 });
-    });
-    await step("mid-season waivers: Ann replaces her loss in free agency on the real waivers screen; the runtime replays it; the routes agree", async () => {
-      await p.locator('#open').click(); await p.locator('#open-file').click(); await p.locator('#file').setInputFiles(waiversFile);
-      await p.locator('#device-a iframe').waitFor({ timeout: 40000 }); await checked();
-      await p.locator('[data-viewer="ann"]').click(); await p.waitForFunction(() => window.__GAMEPLAY_EXPLORER_PAGE__.ui.viewerId === 'ann'); await checked();
-      await p.locator('#game').selectOption('waivers');
-      const app = p.frameLocator('#device-a iframe'); await app.locator('[data-game-page]').waitFor({ timeout: 30000 });
-      // The waivers screen: the show's own page, /show/<season>/waivers.
-      const frame = await (await p.locator('#device-a iframe').elementHandle()).contentFrame(); await frame.evaluate(() => { location.assign(location.pathname.replace(/(\/show\/[^/]+)\/.*$/, '$1/waivers') + location.search); });
-      await app.locator('[data-wv-week]').first().waitFor({ timeout: 30000 }); await p.waitForTimeout(800);
-      const seen = await app.locator('body').evaluate(el => el.innerText.replace(/\s+/g, ' ').slice(0, 3000)).catch(() => ''); await shot('05zz2-waivers');
-      // (Does the screen say a replacement scores half here, the game's own rule?)
-      if (!/half|50%|½/i.test(seen)) console.log("NOTE the waivers screen never says a replacement scores half in this game (Designs needed item 31); see waivers-page.json");
-      await app.locator('[data-wv-fa]').first().click();
-      await app.locator('[data-fa-add]').first().waitFor({ timeout: 20000 }); await shot('05zz3-waivers-free-agency');
-      const before = (await page()).a.state.trace.length;
-      await app.locator('[data-fa-add]').first().click(); await app.locator('[data-fa-drop]').first().waitFor({ timeout: 20000 }); await app.locator('[data-fa-drop]').first().click();
-      const serverState = () => p.evaluate(() => fetch('/__atlas/bench/runtime/state?id=' + window.__GAMEPLAY_EXPLORER_PAGE__.sides.a.id).then(r => r.json()));
-      let st; for (let i = 0; i < 25; i++) { st = await serverState(); if (st.trace.length > before) break; await p.waitForTimeout(1000); }
-      assert.equal(st.trace.at(-1)?.type, 'freeAgency', 'the move reached the runtime'); assert.equal(st.trace.at(-1)?.status, 'accepted', JSON.stringify(st.trace.at(-1)));
-      assert.equal(st.live.mismatches, 0, JSON.stringify(st.live.comparisons.at(-1)));
-      fs.writeFileSync(path.join(out, 'waivers-page.json'), JSON.stringify({ seen }, null, 2));
-      await p.locator('#route-check').click(); await p.locator('#panel-checks .card', { hasText: 'No spoilers, standings match' }).waitFor({ timeout: 90000 });
-    });
-    await step("the commissioner's waiver window: Ann opens one on a game with no waivers, picks for Bo, runs it now, takes the run back and turns the window off, on the real Backstage screen; the runtime replays each write; the routes agree", async () => {
-      await p.locator('#open').click(); await p.locator('#open-file').click(); await p.locator('#file').setInputFiles(handWindowFile);
-      await p.locator('#device-a iframe').waitFor({ timeout: 40000 }); await checked();
-      await p.locator('[data-viewer="ann"]').click(); await p.waitForFunction(() => window.__GAMEPLAY_EXPLORER_PAGE__.ui.viewerId === 'ann'); await checked();
-      await p.locator('#game').selectOption('byhand');
-      const app = p.frameLocator('#device-a iframe'); await app.locator('[data-game-page]').waitFor({ timeout: 30000 });
-      // (An hour on first: a generated case's clock sits exactly a day before the next episode, the moment a week's claims run, so a
-      // window opened there runs in the same write in the runtime while the server, a moment later by its own clock, leaves it open.
-      // That cliff was BACKLOG 58, fixed 2026-11-14: a window opened by hand leaves time to claim. The hour stays harmless.)
-      const moved = await p.evaluate(async () => { const s = window.__GAMEPLAY_EXPLORER_PAGE__.sides.a, r = await fetch('/__atlas/bench/runtime/apply', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: s.id, action: { type: 'clock', at: new Date(Date.parse(s.state.clock) + 3600000).toISOString() } }) }); return (await r.json()).result?.status; });
-      assert.equal(moved, 'accepted', 'the clock moved an hour on');
-      const text = () => app.locator('body').evaluate(el => el.innerText.replace(/\s+/g, ' ').slice(0, 3000)).catch(() => '');
-      const serverState = () => p.evaluate(() => fetch('/__atlas/bench/runtime/state?id=' + window.__GAMEPLAY_EXPLORER_PAGE__.sides.a.id).then(r => r.json()));
-      // The game's week of replacements, on its settings: Somebody's out, This episode (who's picked, Pick for them, Run now, Turn it off;
-      // or, with none open, Open a waiver window and the last run's Undo). The explorer page looks at the run every 2.5 s and loads the game's page
-      // again whenever it has moved on, so each write is followed by going back there, once it has.
-      const backstage = async plate => {
-        const rev = (await serverState()).revision;
-        await p.waitForFunction(r => window.__GAMEPLAY_EXPLORER_PAGE__.sides.a.state.revision === r, rev, { timeout: 30000 }); await p.waitForTimeout(400);
-        await app.locator('[data-game-page]').waitFor({ timeout: 30000 });
-        const league = await app.locator('[data-game-page]').getAttribute('data-game-page');
-        const frame = await (await p.locator('#device-a iframe').elementHandle()).contentFrame(); await frame.evaluate((league) => { const q = new URLSearchParams(location.search); q.set('page', 'game-settings'); q.set('game', league); location.assign(location.pathname.replace(/(\/show\/[^/]+)\/.*$/, '$1/backstage/settings') + '?' + q); }, league);
-        await app.locator('[data-game-settings] [data-cell=out]').click({ timeout: 30000 }); await app.locator('[data-board-sheet=out] [data-row=week]').click({ timeout: 30000 });
-        await app.locator(plate === 'open' ? '[data-waiver-week]' : '[data-waiver-rule][data-bs-plate="' + plate + '"]').waitFor({ timeout: 30000 });
-        await p.waitForTimeout(600);
-      };
-      // Each write on the screen reaches the runtime as its action, taken, with the server and the runtime agreeing after it.
-      const did = async (type, tap) => {
-        const before = (await serverState()).trace.length; await tap();
-        let st; for (let i = 0; i < 30; i++) { st = await serverState(); if (st.trace.length > before) break; await p.waitForTimeout(1000); }
-        assert.equal(st.trace.at(-1)?.type, type, 'the ' + type + ' reached the runtime: ' + JSON.stringify(st.live.comparisons.at(-1))); assert.equal(st.trace.at(-1)?.status, 'accepted', JSON.stringify(st.trace.at(-1)));
-        assert.equal(st.live.mismatches, 0, JSON.stringify(st.live.comparisons.at(-1)));
-      };
-      const seen = {};
-      await backstage('none'); seen.closed = await text(); await shot('05zz4-backstage-waivers-closed');
-      // Open a window: replace who's out and one swap each.
-      await app.locator('[data-bs-open]').click(); await app.locator('[data-bs-window] [data-preset="one"]').click(); await shot('05zz5-backstage-open-window');
-      await did('waiverWindow', () => app.locator('[data-bs-open-go]').click());
-      await backstage('open'); seen.open = await text(); await shot('05zz6-backstage-window-open');
-      // Pick for Bo: one spot of his, sent for him (his week read first: a POST that writes nothing).
-      await app.locator('[data-claim-for-open="Bo"]').click(); await app.locator('[data-claim-for] [data-claim-spot]').first().waitFor({ timeout: 20000 });
-      await app.locator('[data-claim-for] [data-claim-spot]').first().click(); await app.locator('[data-claim-for] [data-claim-add]').first().click(); seen.pickFor = await text(); await shot('05zz7-backstage-pick-for');
-      await did('claim', () => app.locator('[data-claim-send]').click());
-      await backstage('open'); await app.locator('[data-claim="Bo"]', { hasText: 'Picks in' }).waitFor({ timeout: 20000 });
-      // Run now: the preview first (another read by POST), then the run.
-      await app.locator('[data-bs-run]').click(); await app.locator('[data-guard-confirm]:not([disabled])').waitFor({ timeout: 20000 }); seen.guard = await text(); await shot('05zz8-backstage-run-guard');
-      await did('waiverRun', () => app.locator('[data-guard-confirm]').click());
-      await backstage('processed'); seen.ran = await text(); await shot('05zz9-backstage-ran');
-      // Undo, from Last run (the run's line in Recent changes): everyone back, the week open again and held.
-      await did('waiverUndo', () => app.locator('[data-bs-undo-run]').click());
-      await backstage('open'); seen.undone = await text(); await shot('05zza-backstage-undone');
-      // Turn off: with no waivers of its own, the week is over on the spot.
-      await did('waiverWindow', () => app.locator('[data-bs-off]').click());
-      await backstage('none'); seen.off = await text(); await shot('05zzb-backstage-off');
-      fs.writeFileSync(path.join(out, 'backstage-waivers-page.json'), JSON.stringify(seen, null, 2));
-      // (What the screen says once a window is turned off: can another be opened for this episode? The engine says no.)
-      if (/Open a waiver window/i.test(seen.off)) console.log('NOTE after a window is turned off the screen offers "Open a waiver window" again, which the server refuses for this episode (Designs needed item 32); see backstage-waivers-page.json');
-      if (!/held|hold|won.t run|until you run/i.test(seen.undone)) console.log("NOTE after an undo nothing says the week is held until it's run by hand or the next episode airs (Designs needed item 32); see backstage-waivers-page.json");
       await p.locator('#route-check').click(); await p.locator('#panel-checks .card', { hasText: 'No spoilers, standings match' }).waitFor({ timeout: 90000 });
     });
     await step("stages: the game's real page is the overall with each stage under it; the Merged stage waits, then is drafted as Episode 3's results come in; Ann sets its first lineup on the real sheet; what Bo, behind, is shown is recorded; the routes agree", async () => {

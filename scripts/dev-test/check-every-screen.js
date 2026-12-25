@@ -273,7 +273,6 @@ const AUDIT = async (shot) => {
       ["chat", "alex", `/show/${sid}/chat`],
       ["chat-message-sheet", "alex", `/show/${sid}/chat`, (pg) => tap(pg, pg.locator("[data-msg] button").last())],
       ["watch-along", "alex", `/show/${sid}/tonight?page=watch&ep=6`],
-      ["waivers", "alex", `/show/${sid}/waivers`],
       ["backstage", "alex", `/show/${sid}/backstage`],
       ["backstage-results", "alex", `/show/${sid}/backstage/results`],
       ["backstage-rules", "alex", `/show/${sid}/backstage/rules`],

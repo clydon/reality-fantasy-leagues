@@ -1,9 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { backstage, gamesApi, useWaiversAdmin, type GameSettings, type WaiverAdminGame } from "../data";
+import { backstage, gamesApi, type GameSettings } from "../data";
 import { lockTime } from "../clock";
-import { toReplace } from "../manage/jobs";
 import type { ShowData } from "../screens/show-space";
 import { RowBox, Rows, UnderRows, ValueRow } from "../settings/rows";
 import { Btn } from "../ui/parts";
@@ -14,19 +13,12 @@ import { useAfter } from "./settings";
 
 const oneEpisode = (g: GameSettings) => g.span.from !== null && g.span.to !== null && g.span.from === g.span.to;
 
-/** A game's open window for replacements: when they go in, and who still has somebody to replace. */
-interface DueWindow {
-  due: string;
-  owing: NonNullable<WaiverAdminGame["owing"]>;
-}
-
-/** What a game's next waiting on, who still has to, and when: a window for replacements before the episode's own moves, else that it's in, or how far it
- *  runs. */
-function waitsOn(g: GameSettings, word: string, window: DueWindow | null): { value: string; what?: string } {
+/** What a game's next waiting on, who still has to, and when: the episode's own moves, else that it's in, or how far it runs. (Who hasn't picked somebody new
+ *  isn't asked about: the pick's made for them.) */
+function waitsOn(g: GameSettings, word: string): { value: string; what?: string } {
   if (g.span.over) return { value: "Over" };
   if (g.span.from === null) return { value: `Starts with ${g.span.phase ?? "a later stage"}` };
   const airs = g.lock && !g.lock.closed && g.lock.airsAt ? g.lock.airsAt : null;
-  if (window && (!airs || Date.parse(window.due) <= Date.parse(airs))) return { value: `by ${lockTime(Date.parse(window.due))}`, what: toReplace(window.owing) };
   if (g.lock?.closed) return { value: `${word} ${g.lock.episode} is in` };
   // Whoever runs it is asked on their own pages, so it's the others: "The other 3 still to pick", "2 of the other 3 still to set a lineup".
   const n = g.missing?.n ?? 0;
@@ -37,8 +29,8 @@ function waitsOn(g: GameSettings, word: string, window: DueWindow | null): { val
 
 // ---------- the list ----------
 
-function ListRow({ g, word, window, unread = false, onOpen }: { g: GameSettings; word: string; window: DueWindow | null; /** Its replacements' week isn't in yet: when it's due next isn't known. */ unread?: boolean; onOpen: (id: string) => void }) {
-  const waits: ReturnType<typeof waitsOn> = unread && !g.span.over ? { value: "" } : waitsOn(g, word, window);
+function ListRow({ g, word, onOpen }: { g: GameSettings; word: string; onOpen: (id: string) => void }) {
+  const waits = waitsOn(g, word);
   return (
     <RowBox data-settings-row={g.leagueId}>
       <ValueRow data={`game-${g.leagueId}`} title={g.name} line={waits.what} value={waits.value} onClick={() => onOpen(g.leagueId)} />
@@ -52,12 +44,6 @@ export function SettingsList({ seasonId, couchId, games, show, needs, onOpen }: 
   const E = show.words.episode;
   const [opened, setOpened] = useState<Set<string>>(new Set());
   const after = useAfter();
-  // An open window for replacements comes due before the episode does. Till that's read a game with replacements says nothing of when: "Nothing due"
-  // turned into "by Sat 8 PM" as somebody looked at it.
-  const waivers = useWaiversAdmin(seasonId, games.some((g) => g.waivers) ? couchId : null);
-  const unread = (g: GameSettings) => !!g.waivers && !waivers.data && !waivers.error;
-  const windows = new Map((waivers.data?.games ?? []).flatMap((w) => (w.period?.phase === "open" && w.period.due && w.owing ? [[w.leagueId, { due: w.period.due, owing: w.owing }] as const] : [])));
-  const windowOf = (g: GameSettings) => windows.get(g.leagueId) ?? null;
   const running = games.filter((g) => !g.span.over && !oneEpisode(g));
   const nights = games.filter((g) => !g.span.over && oneEpisode(g));
   // Finished: newest first (by where each ended).
@@ -88,7 +74,7 @@ export function SettingsList({ seasonId, couchId, games, show, needs, onOpen }: 
         {on && (
           <UnderRows>
             {list.map((g) => (
-              <ListRow key={g.leagueId} g={g} word={show.words.ep} window={windowOf(g)} unread={unread(g)} onOpen={onOpen} />
+              <ListRow key={g.leagueId} g={g} word={show.words.ep} onOpen={onOpen} />
             ))}
             {key === "done" && toArchive.length > 1 && (
               <div className="p-3.5">
@@ -107,7 +93,7 @@ export function SettingsList({ seasonId, couchId, games, show, needs, onOpen }: 
       {running.length > 0 && (
         <Rows data="running">
           {running.map((g) => (
-            <ListRow key={g.leagueId} g={g} word={show.words.ep} window={windowOf(g)} unread={unread(g)} onOpen={onOpen} />
+            <ListRow key={g.leagueId} g={g} word={show.words.ep} onOpen={onOpen} />
           ))}
         </Rows>
       )}

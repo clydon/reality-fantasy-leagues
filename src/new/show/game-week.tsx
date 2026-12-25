@@ -564,9 +564,9 @@ export function ResultSquare({ r }: { r: "win" | "loss" | "tie" | "quiet" | "fin
   return <b className={`type-num grid size-6 flex-none place-items-center rounded-[2px] text-num-row ${r === "win" ? "bg-good text-good-foreground" : r === "quiet" ? "border border-dashed border-edge text-muted-foreground" : "bg-input text-foreground"}`}>{t}</b>;
 }
 
-/** The waiver week in a line (an exclusive draft's): who you lost and that you're owed one, your claim once it's in, what the
- *  week gave you once it ran (and why, when it wasn't your first choice). Null when there's no week, or shared teams. */
-export function waiverLine(ww: WaiverWeek | undefined, g: GameView, when: (iso: string) => string, words: ShowData["words"], short?: boolean): string | null {
+/** A sport's waiver week in a line (one-of-a-kind teams): your claim once it's in, what the week gave you once it ran (and why, when it wasn't your first
+ *  choice). Null when there's no week, or shared teams. */
+export function waiverLine(ww: WaiverWeek | undefined, g: GameView, when: (iso: string) => string): string | null {
   if (!ww || ww.shared || !ww.period || ww.revealFirst !== null) return null;
   const name = (id: string | undefined) => castName(faceIn(g, id ?? "") ?? ww.free.find((f) => f.id === id), g) || "someone";
   if (ww.stage === "open") {
@@ -575,15 +575,13 @@ export function waiverLine(ww: WaiverWeek | undefined, g: GameView, when: (iso: 
       const order = spot.addIds.slice(0, 2).map((id) => name(id));
       return `Your claim is in: ${order[0]} first${order[1] ? `, then ${order[1]}` : ""}${ww.period.due ? ` · claims run ${when(ww.period.due)}` : ""}`;
     }
-    if (ww.replace.length) return `${name(ww.replace[0])} went home in ${epName(words, ww.period.episode, "short")}.${short ? "" : " You're owed a replacement."}`;
     return null;
   }
   if (ww.stage === "processed" && ww.run && ww.run.episode === ww.period.episode) {
     const mine = ww.run.moves.find((m) => m.you && m.add);
     if (mine?.add) {
       const why = mine.choice && mine.choice > 1 && mine.why ? `, your ${mine.why.replace(/\.?$/, ".").replace(/^(\d+\w+) choice: /, "$1 choice: ")}` : ".";
-      const early = ww.period.due && Date.parse(ww.run.at) < Date.parse(ww.period.due) ? " It ran early: everyone owed one had claimed." : "";
-      return `You got ${castName(faceIn(g, mine.add.id) ?? mine.add, g)}${why}${early}`;
+      return `You got ${castName(faceIn(g, mine.add.id) ?? mine.add, g)}${why}`;
     }
   }
   return null;

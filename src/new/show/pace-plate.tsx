@@ -16,6 +16,7 @@ import { FitName } from "../ui/fit-line";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { faceIn, first, openMoves } from "./moves";
+import { openPick } from "./replace/open";
 import { stripState, useStripGo } from "./strip";
 import { endingWords, waitingWords } from "./waiting-words";
 import { PaceRevealScreen } from "./reveal";
@@ -35,7 +36,7 @@ import { finishWords, howWonWords, lastedWords, poolSeatsOf, whoWords } from "@/
 // through usePaceReveal below: "Reveal Ep 4" there, the gap small on it past one ahead ("2 ahead of riley": the words are the
 // guardrail, nothing locks), and revealing without your move asks once. The reveal opens what happened, with "Pick for Episode N"
 // as the way on and "Done for now" as the quiet way out. Plates stay only for what isn't the weekly loop: drafting together,
-// picking your team, a waiver moment, and how you finished. "Catching up" is the engine's word and never shows here.
+// picking your team, and how you finished. "Catching up" is the engine's word and never shows here.
 
 /** "1st", "Tied 2nd": a table rank ("1", "T2") as people say it. */
 function placeWords(rank: string): string {
@@ -44,13 +45,12 @@ function placeWords(rank: string): string {
   return rank.startsWith("T") ? `Tied ${ordinal(n)}` : ordinal(n);
 }
 
-/** Whether a game shows a plate of its own on Tonight: own pace with a sync point or an end to say (drafting together, picking
- *  your team, a waiver moment, how you finished). Its weekly loop is the strip's and the control's (catchingUpIn). A caught-up
+/** Whether a game shows a plate of its own on Tonight: own pace with something to do first or an end to say (drafting together, picking
+ *  your team, how you finished). Its weekly loop is the strip's and the control's (catchingUpIn). A caught-up
  *  seat on a season still airing has nothing of its own: its move is the strip's, as any game's (PRODUCT.md principle 11). */
-export const hasPacePlate = (g: GameView) => !!(g.ownPace && g.pace && (g.pace.draft || g.pace.team || g.pace.gather || (!g.catchUp && g.over)));
+export const hasPacePlate = (g: GameView) => !!(g.ownPace && g.pace && (g.pace.draft || g.pace.team || (!g.catchUp && g.over)));
 
-/** A game at your own pace with an aired episode to play next: its move is the strip's, its reveal the control's. A waiver moment
- *  asks you to wait on its plate, but nothing locks: the control still reveals it. */
+/** A game at your own pace with an aired episode to play next: its move is the strip's, its reveal the control's. */
 export const catchingUpIn = (g: GameView) => !!(g.ownPace && g.pace && !g.pace.draft && !g.pace.team && !g.archived && g.catchUp && g.catchUp.latest >= g.catchUp.week);
 
 /** A game of questions' move for the episode you're on (its sheet: a betting pool's bets, a prediction sheet's answers), or null. */
@@ -155,8 +155,6 @@ export interface PaceReveal {
   games: GameView[];
   /** Every move for it is in. */
   moved: boolean;
-  /** A waiver moment asks you to wait first (its plate). */
-  waits: boolean;
   /** "2 ahead of riley": the gap past one ahead, without the "you'll be" the button has no room for. */
   ahead: string | null;
 }
@@ -175,7 +173,7 @@ export function paceReveal(show: ShowData): PaceReveal | null {
       others.set(o.name, o.week == null ? had : had == null ? o.week : Math.min(o.week, had));
     }
   const ahead = aheadWords(n, [...others].map(([name, week]) => ({ name, week })));
-  return { n, games, moved: games.every(movedIn), waits: games.some((g) => !!g.pace!.gather && !g.pace!.gather.open), ahead: ahead?.replace(/^you'll be /, "") ?? null };
+  return { n, games, moved: games.every(movedIn), ahead: ahead?.replace(/^you'll be /, "") ?? null };
 }
 
 /** One game's page's own-pace reveal: the whole night's (paceReveal) where what this game's reveal carries is every game it covers (the
@@ -185,7 +183,7 @@ export function paceRevealOf(show: ShowData, g: GameView): PaceReveal | null {
   const all = paceReveal(show);
   const along = new Set([g.leagueId, ...(g.catchUp.along ?? [])]);
   if (all && all.n === g.catchUp.week && all.games.some((x) => x.leagueId === g.leagueId) && all.games.every((x) => along.has(x.leagueId))) return all;
-  return { n: g.catchUp.week, games: [g], moved: movedIn(g), waits: false, ahead: null };
+  return { n: g.catchUp.week, games: [g], moved: movedIn(g), ahead: null };
 }
 
 /** The control's reveal for games at your own pace. `start()` always asks first (the user, 2026-12-18): with a move for it missing,
@@ -305,8 +303,6 @@ export function OwnPacePlates({ show }: { show: ShowData }) {
           <DraftPlate key={g.leagueId} show={show} g={g} />
         ) : g.pace?.team ? (
           <TeamPlate key={g.leagueId} seasonId={show.header?.seasonId ?? null} g={g} names={show.words.names} />
-        ) : g.pace?.gather ? (
-          <GatherPlate key={g.leagueId} show={show} g={g} />
         ) : (
           <FinishPlate key={g.leagueId} show={show} g={g} />
         )
@@ -368,56 +364,6 @@ function DraftPlate({ show, g }: { show: ShowData; g: GameView }) {
         </Btn>
       )}
       {!live && !runs && <small className="text-detail text-plate-muted">Whoever started the game starts the draft, once you&rsquo;re all here.</small>}
-    </div>
-  );
-}
-
-/**
- * A waiver moment (sync point 2): someone's team lost a person in an episode you've reached. Until everyone's there, it asks you
- * to wait, in words only (the user's pick): "OK, I'll wait"; the next episode's reveal stays in the progress control. Once
- * everyone's there, its waiver week is on: the usual waivers page.
- */
-function GatherPlate({ show, g }: { show: ShowData; g: GameView }) {
-  const nav = useNav();
-  const [waits, setWaits] = useState(false);
-  const gather = g.pace!.gather!;
-  const lost = gather.lost.map((l) => `${first(l.name)} went home from ${l.yours ? "your" : `${l.team}'s`} team`).join(" · ");
-  if (gather.open) {
-    return (
-      <div data-pace-waivers={g.leagueId} className="flex flex-col gap-2.5 rounded-[4px] bg-plate p-3.5 text-plate-foreground shadow-plate">
-        <span className={TAG}>
-          After {epOf(show.words.names, gather.episode, "tag")} · {g.name}
-        </span>
-        <b className="type-caption text-[28px] leading-none">Everyone&rsquo;s here: waivers</b>
-        <p className="text-detail leading-snug text-plate-muted">{lost}. Claims settle once everyone owed a replacement has put theirs in.</p>
-        {show.header && (
-          <Btn tone="must" wide data-pace-waivers-go onClick={() => nav.push(paths.showPage(show.header!.seasonId, "waivers"))}>
-            Go to waivers
-          </Btn>
-        )}
-      </div>
-    );
-  }
-  return (
-    <div data-pace-gather={g.leagueId} data-pace-gather-episode={gather.episode} className="flex flex-col gap-2.5 rounded-[4px] bg-plate p-3.5 text-plate-foreground shadow-plate">
-      <span className={TAG}>
-        After {epOf(show.words.names, gather.episode, "tag")} · {g.name}
-      </span>
-      <b className="type-caption text-[28px] leading-none">Waivers after {epOf(show.words.names, gather.episode)}</b>
-      <p className="text-detail leading-snug text-plate-muted">
-        {lost}. Wait for everyone else before watching more episodes, so the waivers are fair.
-      </p>
-      <p className="text-detail leading-snug text-plate-muted">
-        Waiting on {namesLine(gather.waiting)}.
-      </p>
-      {waits ? (
-        <small className="text-detail text-plate-muted">Thanks: the waivers open once everyone&rsquo;s on {epOf(show.words.names, gather.episode)}.</small>
-      ) : (
-        <Btn tone="ink" wide data-pace-gather-wait onClick={() => setWaits(true)}>
-          OK, I&rsquo;ll wait
-        </Btn>
-      )}
-      {g.catchUp && <small className="text-detail text-plate-muted">Going on anyway? Reveal {epName(show.words, g.catchUp.week, "short")} at the top.</small>}
     </div>
   );
 }
@@ -513,7 +459,6 @@ function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games:
   const k = done ? Math.max(0, done.reveals.findIndex((x) => x.next != null)) : 0;
   const g = games[k] ?? null;
   const next = done?.reveals[k]?.next ?? null;
-  const nav = useNav();
   // The next episode's move in the game's own words, opening where the game makes it (round e3b, the reveal: "Pick for Ep 7" opened a
   // pick's sheet for a betting pool).
   const nextWord: MoveWord = (g && moveWordOf(g)) ?? (g?.lineup && !g?.pick ? "lineup" : "pick");
@@ -598,7 +543,7 @@ function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games:
                 data-pace-replace
                 onClick={() => {
                   onClose();
-                  nav.push(`${paths.showPage(show.header?.seasonId ?? "", "waivers")}?game=${owed.leagueId}`);
+                  openPick({ leagueId: owed.leagueId });
                 }}
               >
                 {owed.text}

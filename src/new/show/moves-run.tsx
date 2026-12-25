@@ -8,11 +8,12 @@ import type { ShowData } from "../screens/show-space";
 import { toast } from "../ui/toast";
 import { closeCalls, openCall } from "./calls";
 import { closeMoves, openMove } from "./moves";
-import { RunBar, runBack, runClosed, runOn, setRun, setRunClosers, stillMaking, useRun } from "./moves-run-store";
+import { RunBar, runBack, runClosed, runOn, runSaved, setRun, setRunClosers, stillMaking, useRun } from "./moves-run-store";
 import { closeQuestions, openSheet } from "./questions";
 import { askAfterSave } from "./remind";
+import { OwnPick } from "./replace/host";
+import { usePickAsk } from "./replace/open";
 import { TwistSheet } from "./twist-sheet";
-import { ReplaceSheet } from "./waivers";
 
 // The moves run's host (moves-run-store.tsx says what a run is): on the show's screens, it opens each step's sheet, holds the gap between
 // two, and says how the run ended.
@@ -24,12 +25,16 @@ setRunClosers({ moves: () => closeMoves(), questions: () => closeQuestions(), ca
 export function usePageRun(show: ShowData, g: GameView) {
   const making = show.header?.show.kind !== "sport" && !show.readOnly && stillMaking(show, g);
   const was = useRef(making);
+  // Somebody new is picked in a sheet over the page, which stays up for them to look, or change it: the next game's waits till that's closed (2026-12-25: it
+  // came up over "Kilby's in for Brady" and its Done).
+  const { ask, open } = usePickAsk();
+  const picking = open && ask?.leagueId === g.leagueId;
   useEffect(() => {
-    if (was.current === making) return;
+    if (picking || was.current === making) return;
     was.current = making;
     if (making) return runBack(g.leagueId);
     if (glanceOf(g, { next: show.upNext?.number ?? null }).now.state !== "locked" && g.pick?.open !== false) runOn(show, g.leagueId);
-  }, [making, show, g]);
+  }, [making, picking, show, g]);
 }
 
 /** The run's host on the show's screens: opens each step's sheet, holds the gap, and says how it ended. */
@@ -61,7 +66,8 @@ export function MovesRun({ show }: { show: ShowData }) {
   return (
     <>
       {r?.phase === "gap" && <div data-run-gap aria-hidden className="fixed inset-0 z-[90]" />}
-      {step?.kind === "pickup" && <ReplaceSheet key={step.key} show={show} seasonId={seasonId} leagueId={step.leagueId} bar={<RunBar sheet="pickup" />} onClose={() => runClosed("pickup")} />}
+      {/* Picked, it's a step of the run that's been made; with a place still empty, one to come back to. */}
+      {step?.kind === "pickup" && <OwnPick key={step.key} show={show} seasonId={seasonId} leagueId={step.leagueId} bar={<RunBar sheet="pickup" />} onClose={(left, made) => (made && runSaved(left > 0), runClosed("pickup"))} />}
       {step?.kind === "twist" && <TwistSheet key={step.key} show={show} leagueId={step.leagueId} game={step.game} bar={<RunBar sheet="twist" />} onClose={() => runClosed("twist")} />}
     </>
   );

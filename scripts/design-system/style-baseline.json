@@ -589,10 +589,10 @@
   },
   "src/new/show/league-moments.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 46
+      "count": 45
     },
     "design-system/waited-write": {
-      "count": 5
+      "count": 4
     }
   },
   "src/new/show/league-page.tsx": {
@@ -649,7 +649,7 @@
   },
   "src/new/show/pace-plate.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 11
+      "count": 9
     },
     "design-system/waited-write": {
       "count": 3
@@ -834,7 +834,7 @@
   },
   "src/new/show/waivers.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 17
+      "count": 15
     },
     "design-system/waited-write": {
       "count": 2

@@ -10,6 +10,7 @@ import { isOpen, lastOfEach, outWay, tapOn, type BoardRun, type BoardState, type
 import type { Pack } from "@/lib/game/game-words/index.js";
 import type { GameView } from "@/lib/game/game-view";
 import { arePairs } from "@/lib/game/pairs";
+import { pickTurn } from "@/lib/game/pick-view";
 import { settingsSaid } from "@/lib/game/settings-said";
 import { epName, showWords } from "@/lib/game/show-words";
 import { startOf } from "@/lib/game/spans";
@@ -37,6 +38,7 @@ import { applyLock, applyOut, applyPace, applySettings, applyWaiver, FROZEN, has
 import { EVERYTHING } from "./guard";
 import { leagueStates } from "./league-states";
 import { voteTallies } from "./moment-votes";
+import { paceMarks } from "./own-pace-seats";
 import { PERSON_NAME_SQL } from "./person-name";
 import { leaguePhases, seasonBlocks, type SeasonPhase } from "./phase-starts";
 import { inRequest } from "./request-once";
@@ -92,6 +94,8 @@ export interface GameBoard extends BoardState {
   due: (MissingMoves & { says: string }) | null;
   /** Its waivers' week: the ones open now, who's in, the last run. */
   waivers: WaiverAdminGame | null;
+  /** A show's: whoever has a place to fill now, and how many, for whoever runs it to pick for them. */
+  toFill: Record<string, number>;
   moments: NewMoments | null;
   /** Its bots: whether they stay (its draft's open), and whether each has a team to take with it. */
   bots: { stay: boolean; team: boolean } | null;
@@ -135,7 +139,7 @@ export async function gameBoard(user: SessionUser, seasonId: string, couchId: st
   // One scored outside its state (answers, bingo's lines, a show's calls) is worked out whole to say who's out of it and whether it's over; any other only once it is, for who won.
   const table = !!pieces.hasCalls || !!pieces.hasBingo || keepsAnswers(full) || StateLogic.gameOver(view) ? viewWithCalls(user, seasonId, h) : null;
   const waits = StateLogic.WaiverLogic.supported(full);
-  const [phases, reg, book, points, whole, members, requests, changed, batches, tallies, newMoments, stages, week, asked] = await Promise.all([
+  const [phases, reg, book, points, whole, members, requests, changed, batches, tallies, newMoments, stages, week, asked, toFill] = await Promise.all([
     rulesOfSeason.then((season) => leaguePhases(pool, leagueId, seasonId, season, seen)),
     sport ? regularEnd(pool, seasonId) : null,
     sport ? null : leagueBook(leagueId, seasonId, seen),
@@ -150,6 +154,7 @@ export async function gameBoard(user: SessionUser, seasonId: string, couchId: st
     StateLogic.StageLogic.on(full) ? stagesOf(full, seat, mark, h.userOf, !!sport) : null,
     sport && spec.ask?.[0]?.each === "game" ? weekOf(seasonId, sport, providers) : null,
     you === "runs" && type.hasQuestions ? sheetQuestions(full, leagueId, seasonId, seen) : null,
+    staff && StateLogic.AsYouGoLogic.on(full) ? placesToFill(leagueId, full, seat, seen) : {},
   ]);
 
   // ---- where it is on its season ----
@@ -246,9 +251,24 @@ export async function gameBoard(user: SessionUser, seasonId: string, couchId: st
     asking: requests.map(requestNeed),
     due: missing && { ...missing, says: epName(words, missing.episode) },
     waivers: staff ? waiverAdmin(l, user.id, mark, users, batches, phases) : null,
+    toFill,
     moments: staff ? momentsOf(full, newMoments, tallies, seen) : null,
     bots: bots && { stay: !!bots.remove, team: bots.drafted },
   };
+}
+
+/** Who has somebody to replace and hasn't, each as far as they've watched, and never past where whoever's looking has: it'd say who went. */
+async function placesToFill(leagueId: string, full: LeagueState, seat: string | null, seen: number): Promise<Record<string, number>> {
+  const marks = await paceMarks(leagueId, full, pool, undefined, true);
+  const out: Record<string, number> = {};
+  for (const p of full.players) {
+    const mark = marks.get(p.id);
+    if (p.id === seat || p.disabled || mark === undefined) continue;
+    const turn = pickTurn(full, p.id, mark === EVERYTHING ? null : mark);
+    const n = turn?.open && turn.after <= seen ? turn.places.filter((x) => !x.now && !x.asked).length : 0;
+    if (n) out[p.id] = n;
+  }
+  return out;
 }
 
 /** A game's spec with nothing in it of a moment the show sprang in an episode they haven't seen (told.js): what it's worth would tell them of it. A copy: the state it's from is everybody's
@@ -424,8 +444,16 @@ export function openOf(s: LeagueState, o: OpenWith): Open {
       const hours = hoursNow(s);
       if (!hours || hours.length > 1) open["waivers.hours"] = hours ? { only: hours } : true;
     }
-    // (A market is its trades: it always takes some.)
-    else open.out = { only: ["always", ...(lineup ? ["whenShort"] : []), ...(laterStage(o) ? ["refill"] : []), ...((StateLogic.gameOf(s) as unknown as Spec).get?.budget?.trade ? [] : ["none"])] };
+    else {
+      // (A market is its trades: it always takes some, and they're its swaps.)
+      const market = !!(StateLogic.gameOf(s) as unknown as Spec).get?.budget?.trade;
+      open.out = { only: ["always", ...(lineup ? ["whenShort"] : []), ...(laterStage(o) ? ["refill"] : []), ...(market ? [] : ["none"])] };
+      if (!market) {
+        open["waivers.swaps"] = { min: 0, max: 3 };
+        if (StateLogic.AsYouGoLogic.swaps(s)) open["waivers.often"] = true;
+      }
+      if (StateLogic.AsYouGoLogic.inTurn(s)) open[StateLogic.AsYouGoLogic.fills(s) !== null ? "refill.first" : "replacements.first"] = true;
+    }
   }
   return open;
 }
@@ -457,7 +485,13 @@ function valueNow(s: LeagueState, key: string): unknown {
     case "out":
       return outWay(StateLogic.gameOf(s) as unknown as Spec);
     case "waivers.order":
+    case "replacements.first":
+    case "refill.first":
       return (StateLogic.gameOf(s) as unknown as Spec).extras?.waivers?.order;
+    case "waivers.swaps":
+      return StateLogic.AsYouGoLogic.swaps(s)?.of ?? 0;
+    case "waivers.often":
+      return StateLogic.WaiverLogic.windows(s).schedule;
     case "waivers.hours":
       return (StateLogic.gameOf(s) as unknown as Spec).extras?.waivers?.hours;
   }
@@ -517,7 +551,7 @@ export async function saveBoard(user: SessionUser, seasonId: string, couchId: st
       if (same(valueNow(s, key), to)) continue;
       lock = (await setOne(s, t, { seasonId, schedule, phases }, leagueId, laterStage(o))) ?? lock;
     }
-    const kept = await settle(client, leagueId, s, stood);
+    const kept = settle(s, stood);
     const now = questionIds(s);
     const phase = (id: string) => stageSays(phases.find((p) => p.id === id)?.name ?? "a later stage");
     logs = await logged(client, leagueId, s, {
@@ -557,7 +591,7 @@ async function setOne(s: LeagueState, t: Tap, o: SetWith, leagueId: string, late
   } else if ("set" in t) {
     const [change, control, v] = t.set;
     if (change === "join") await applySettings(s, { joinMode: v }, o);
-    else if (change === "waivers") applyWaiver(s, control, v);
+    else if (change === "waivers" || control === "first") applyWaiver(s, control, v);
     else if (change === "size") await applySettings(s, sizeOf(s, control, Number(v)), o);
   }
   return null;
@@ -582,7 +616,7 @@ async function earlier(client: PoolClient, leagueId: string, userId: string, bat
 async function takeBack(client: PoolClient, leagueId: string, seasonId: string, s: LeagueState, u: ChangeUndo): Promise<void> {
   if (u.type === "settingsSet") {
     const now = s.settings as unknown as Record<string, unknown>;
-    await settingsBack(client, leagueId, s, { ...u, before: Object.fromEntries(Object.entries(u.before).filter(([k]) => same(now[k] ?? null, u.after[k]))) });
+    settingsBack(s, { ...u, before: Object.fromEntries(Object.entries(u.before).filter(([k]) => same(now[k] ?? null, u.after[k]))) });
   } else if (u.type === "episodeLock") {
     const ep = s.episodes.find((e) => e.id === u.episodeId);
     if (ep) setLockFlags(ep, u.before);

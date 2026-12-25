@@ -24,13 +24,26 @@ export function settingsSaid(fields: Record<string, unknown>, was: Record<string
   const edge = (v: unknown, at: string) => (v && typeof v === "object" && "phase" in v ? `${at} ${o.phase(String(v.phase))}` : null);
   if (has("startPhase") || has("startEpisode")) out.push(edge(spec.span?.from, "starts at") ?? `starts with ${o.part} ${fields.startEpisode ?? spec.span?.from ?? 1}`);
   if (has("endPhase") || has("endEpisode")) out.push(edge(spec.span?.to, "runs to") ?? (typeof spec.span?.to === "number" ? `runs to ${o.part} ${spec.span.to}` : "runs to the end"));
-  if (WAIVERS.some(has)) out.push(o.sport ? waiversSaid(fields) : `somebody’s out: ${outSaid(spec, o.phase)}`);
+  if (WAIVERS.some(has)) out.push(o.sport ? waiversSaid(fields) : replacedSaid(fields, was, spec, o));
   return cap(out.join(", ")) || "Settings";
 }
 const outSaid = (spec: Spec, phase: (id: string) => string): string => {
   const way = outWay(spec);
   return way === "refill" ? `everybody fills up at ${phase(String(spec.extras.waivers.from.phase))}` : { always: "pick new", whenShort: "pick new when short", windows: "pick new at set times", none: "out is out" }[way];
 };
+/** A show's: when somebody's replaced, its swaps, and who goes first where two of them want the same person; whichever of them it is that's different. */
+function replacedSaid(f: Record<string, unknown>, was: Record<string, unknown>, spec: Spec, o: { part: string; phase: (id: string) => string }): string {
+  const w = spec.extras?.waivers;
+  const n = (v: unknown) => { const x = v as { swaps?: number; schedule?: string } | null | undefined; return x && x.schedule !== "manual" ? (x.swaps ?? 0) : 0; };
+  const swaps = "waiverWindows" in f && (n(f.waiverWindows) !== n(was.waiverWindows) || n(f.waiverWindows) > 0);
+  const first = SAY["replacements.first"][1]?.[String(f.replenishOrderBy)];
+  const parts = [
+    "replaceRule" in f || "waiverStartPhase" in f ? `somebody’s out: ${outSaid(spec, o.phase)}` : null,
+    swaps && w ? (n(w.windows) ? `${n(w.windows)} ${n(w.windows) === 1 ? "swap" : "swaps"} ${w.windows.schedule === "everyEpisode" ? `each ${o.part}` : `every ${w.windows.every ?? 3} ${o.part}s`}` : "no swaps") : null,
+    first ? (f.replenishOrderBy === "rolling" ? "you take turns choosing first" : `${first.toLowerCase()} chooses first`) : null,
+  ].filter(Boolean);
+  return parts.join(", ") || `somebody’s out: ${outSaid(spec, o.phase)}`;
+}
 function waiversSaid(f: Record<string, unknown>): string {
   const say = (k: string, v: unknown) => SAY[`waivers.${k}`]?.[1]?.[String(v)]?.toLowerCase();
   if ("waiverFeel" in f) return `waivers ${say("feel", f.waiverFeel) ?? "changed"}`;

@@ -163,7 +163,6 @@ function check(ok, what, detail = "") {
     // The answer is about you (the user, 2026-12-22: "I know that episode 8 is out"): how many to watch, and when the one there is aired.
     check(/One to watch/i.test(await text("[data-a2-answer]")) && /Aired /.test(await text("[data-a2-answer]")) && /Watched Ep 4/.test(await text("[data-a2-answer]")) && !/is out/i.test(await text("[data-a2-answer]")), "the answer: one to watch, and when it aired", await text("[data-a2-answer]"));
     check((await page.locator("[data-tab=tonight] button.bg-chyron").count()) <= 1, "never two yellows", `${await page.locator("[data-tab=tonight] button.bg-chyron").count()}`);
-    check(/Choose any replacements by .+ 2 games/.test(await text("[data-seen-it-waivers]")), "the moves that wait on the results say so", await text("[data-seen-it-waivers]"));
     await fits("Tonight, results in");
     await shot("1-tonight-results-in");
 

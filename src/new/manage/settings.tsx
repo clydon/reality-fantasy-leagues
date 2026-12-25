@@ -37,6 +37,8 @@ type Open = CellId | "people" | "week" | "twists" | null;
 const ROWS: Record<string, string> = { starts: "span.from" };
 /** Where a link's `line` lands: the part it was about on the page before this one. */
 const LINES: Record<string, Open> = { pace: "due", lock: "due", lineup: "team", team: "team", questions: "asks", joining: "people", length: "season", waivers: "week", moments: "twists" };
+/** (A show's game has no week: its link lands on who's replaced.) */
+const landOn = (line: Open, g: GameBoard | undefined): Open => (line === "week" && g?.waivers?.asYouGo ? "out" : line);
 
 /** What the head opens: somebody asked in, or another name. */
 export type HeadSheet = "invite" | "name" | null;
@@ -45,7 +47,8 @@ export function GameSettingsBody({ seasonId, couchId, leagueId, called, line, sh
   const board = useBoard(seasonId, couchId, leagueId);
   const { q, b: g, saver, failed, after, undo } = board;
   const nav = useNav();
-  const [at, setAt] = useState<Open>((line && LINES[line]) || null);
+  const [to, setAt] = useState<Open>((line && LINES[line]) || null);
+  const at = landOn(to, g);
   const [who, setWho] = useState<string | null>(null);
   // What changes a part comes now, so it's there by the time anybody taps one.
   useEffect(() => void PartSheet.bring(), []);
@@ -104,7 +107,7 @@ export function GameSettingsBody({ seasonId, couchId, leagueId, called, line, sh
           onTap={(t, to) => saver.tap({ t, to })}
           onClose={shut}
           also={
-            part === "stages" ? <StageRows g={g} /> : part === "out" && g.waivers ? (
+            part === "stages" ? <StageRows g={g} /> : part === "out" && g.waivers && !g.waivers.asYouGo ? (
               <div className="mt-2 overflow-hidden rounded-[4px] bg-card">
                 <ValueRow data="week" icon={ArrowLeftRight} title={`This ${g.season.part}`} value={g.waivers.period?.phase === "open" ? (g.waivers.period.due ? `by ${lockTime(Date.parse(g.waivers.period.due))}` : "Open") : "None open"} onClick={() => (saver.shut(), setAt("week"))} />
               </div>
@@ -113,7 +116,7 @@ export function GameSettingsBody({ seasonId, couchId, leagueId, called, line, sh
         />
       )}
       {at === "week" && g.waivers && (
-        <Sheet open done onOpenChange={(o) => !o && setAt(null)} title={g.facts.sport ? "Waivers" : "Replacements"} subtitle={called}>
+        <Sheet open done onOpenChange={(o) => !o && setAt(null)} title="Waivers" subtitle={called}>
           {g.waivers.period?.phase === "open" && <WaiverWeek seasonId={seasonId} couchId={couchId} g={g.waivers} />}
           <WaiverRule seasonId={seasonId} couchId={couchId} g={g.waivers} />
         </Sheet>

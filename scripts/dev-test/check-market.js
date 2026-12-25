@@ -6,13 +6,13 @@
 // Survivor 51: results through Episode 5, one going home each; Episode 6 three days off; sam revealed through 3), and its ZT
 // Extra (alex and casey). Each game has its draft and waivers taken back and is made a market through RosterLogic.setGame:
 //   - Lineup League, a shared market of two each (30 each, prices 1 to 20 from five episodes' results, a trade costing 1), ranked
-//     by worth: its waivers a window after every episode, both tradeable; everyone's blind team locked in (riley's costing nearly
-//     all of hers), the reveal recording what each paid, cash the rest; a waiver week open after Episode 5; riley's claim to buy
-//     the dearest refused (400, saying what she'd have), a cheap one claimed; alex's Process now runs it (its log entry recording
-//     what it sold for, paid and the fee; her cash follows); free agency: riley refused the dearest (400, saying so), jordan
-//     buying it; the couch hub ranking the game by worth (the two who traded paid a fee each: alex first, riley behind); sam's
-//     copy (seen through 3) without the week's trades, riley's cash as after the draft; alex's Undo last waiver run taking the
-//     week's trades back, and the cash with them.
+//     by worth: two trades each every episode; everyone's blind team locked in (riley's costing nearly all of hers), the reveal
+//     recording what each paid, cash the rest; no waiver week, since teams are shared: a trade is made there and then
+//     (POST /api/leagues/[id]/replace; StateLogic.AsYouGoLogic). Riley's for the dearest refused (saying what she'd have), a cheap
+//     one hers at once (its log entry recording what it sold for, paid and the fee; her cash follows), a change of it for the
+//     dearest refused with the first one standing, jordan buying it; what her page says there is to spend; the couch hub ranking
+//     the game by worth (the two who traded paid a fee each: alex first, riley behind); sam's copy (seen through 3) without the
+//     trades, riley's cash as after the draft; each taken back, and the cash with it.
 //   - ZT Extra, an exclusive snake market of two (40 each, its results given immunity wins so the prices differ): the draft's
 //     log recording each pick's price, cash the rest; after Process now, casey can't buy one of alex's (409: not a free agent),
 //     and can buy one nobody holds.
@@ -98,7 +98,7 @@ const week = (st) => S.WaiverLogic.current(st);
     let problems = await remake(L, spec);
     let st = await league(L);
     check(!problems.length && st.settings.draftRank === "worth" && S.MarketLogic.on(st) && G.sameValue(S.WaiverLogic.windows(st), { schedule: "everyEpisode", every: 3, swaps: 2 }) && S.WaiverLogic.replaceRule(st) === "always",
-      "Lineup League made a shared market of two (30 each, a trade 1), ranked by worth: a window after every episode, both tradeable", JSON.stringify([problems, st.settings.draftRank, S.WaiverLogic.windows(st)]));
+      "Lineup League made a shared market of two (30 each, a trade 1), ranked by worth: two trades each, every episode", JSON.stringify([problems, st.settings.draftRank, S.WaiverLogic.windows(st)]));
     let r = await Ways.startDraft(as.alex, L);
     st = await league(L);
     const p = S.PriceLogic.prices(st);
@@ -118,31 +118,31 @@ const week = (st) => S.WaiverLogic.current(st);
     const cash = (state, who) => S.MarketLogic.cash(state, pL[who]);
     check(S.BlindDraftLogic.isRevealed(st) && Object.keys(teams).every((w) => st.blindDraft.paid[pL[w]] === paid[w] && cash(st, w) === 30 - paid[w]),
       `  everyone's team revealed: what each paid recorded (riley ${paid.riley}), cash the rest (riley ${30 - paid.riley})`, JSON.stringify([st.blindDraft, Object.keys(teams).map((w) => cash(st, w))]));
-    const wk = week(st);
-    check(!!wk && wk.phase === "open" && wk.episode === 5 && S.WaiverLogic.swapsAllowed(wk) === 2, "  a waiver week is open after Episode 5, two trades each", JSON.stringify(wk));
-    // Riley can't buy the dearest for her cheaper one; she can buy a cheap one nobody's tied to.
+    check(!week(st) && S.AsYouGoLogic.on(st), "  no waiver week: their teams are shared, so each trades as they go", JSON.stringify(week(st)));
+    // Riley can't buy the dearest for her cheaper one; she can buy a cheap one nobody's tied to, there and then.
+    const trade = (who, drop, add) => as[who].call("POST", `/api/leagues/${L}/replace`, { drop, add });
     const rileyCash = 30 - paid.riley;
-    r = await as.riley.call("PUT", `/api/leagues/${L}/waivers/claims`, { pairs: [{ addId: dearest, dropId: rileyMate }] });
+    r = await trade("riley", rileyMate, dearest);
     const refusedWords = new RegExp(`costs 20, and a trade 1: you'd have ${rileyCash + p.get(rileyMate)} to spend`);
-    check(r.status === 400 && refusedWords.test(errorOf(r)), "  riley's claim on the dearest is refused (400), saying what she'd have to spend", `${r.status} ${errorOf(r)}`);
+    check(r.status === 409 && refusedWords.test(errorOf(r)), "  riley's trade for the dearest is refused, saying what she'd have to spend", `${r.status} ${errorOf(r)}`);
     const rileyBuy = still.find((id) => !teams.riley.includes(id) && p.get(id) + 1 <= rileyCash + p.get(rileyMate) && id !== dearest);
-    r = await as.riley.call("PUT", `/api/leagues/${L}/waivers/claims`, { pairs: [{ addId: rileyBuy, dropId: rileyMate }] });
-    check(r.status === 200, "  a cheaper one is claimed", `${r.status} ${errorOf(r)}`);
-    r = await Ways.runWaivers(as.jordan, L);
-    check(r.status === 403, "  jordan can't run waivers (they don't run the game)", `${r.status}`);
-    r = await Ways.runWaivers(as.alex, L);
+    r = await trade("riley", rileyMate, rileyBuy);
     st = await league(L);
     const tx = (st.midSeason.log || []).find((x) => x.playerId === pL.riley);
     check(r.status === 200 && !!tx && tx.sold === p.get(rileyMate) && tx.paid === p.get(rileyBuy) && tx.fee === 1 && cash(st, "riley") === rileyCash + p.get(rileyMate) - p.get(rileyBuy) - 1 && teamOf(st, pL.riley).includes(rileyBuy),
-      `  alex's Process now runs it: the log records ${tx && tx.sold} sold, ${tx && tx.paid} paid, the fee 1; riley's cash follows (${cash(st, "riley")})`, JSON.stringify([r.status, tx]));
-    // Free agency: riley still can't afford the dearest for the cheap one she bought; jordan can.
-    r = await as.riley.call("POST", `/api/leagues/${L}/waivers/free-agency`, { addId: dearest, dropId: rileyBuy });
-    check(r.status === 400 && new RegExp(`costs 20, and a trade 1: you'd have ${cash(st, "riley") + p.get(rileyBuy)} to spend`).test(errorOf(r)), "  in free agency riley is refused the dearest for her cheap one (400), saying why", `${r.status} ${errorOf(r).slice(0, 300)}`);
+      `  a cheaper one is hers at once: the log records ${tx && tx.sold} sold, ${tx && tx.paid} paid, the fee 1; her cash follows (${cash(st, "riley")})`, JSON.stringify([r.status, tx]));
+    // A change of mind is that trade again, at what it had to spend; refused, the first one stands.
+    r = await trade("riley", rileyBuy, dearest);
+    st = await league(L);
+    check(r.status === 409 && refusedWords.test(errorOf(r)) && teamOf(st, pL.riley).includes(rileyBuy), "  changed for the dearest: refused the same way, and the one she made stands", `${r.status} ${errorOf(r)}`);
     const jordanCash = 30 - paid.jordan;
-    r = await as.jordan.call("POST", `/api/leagues/${L}/waivers/free-agency`, { addId: dearest, dropId: cheap[0] });
+    r = await trade("jordan", cheap[0], dearest);
     st = await league(L);
     check(r.status === 200 && teamOf(st, pL.jordan).includes(dearest) && teamOf(st, pL.alex).includes(dearest) && cash(st, "jordan") === jordanCash + p.get(cheap[0]) - 20 - 1,
-      `  jordan buys the dearest in free agency (shared: alex keeps his), his cash ${cash(st, "jordan")}`, `${r.status} ${errorOf(r)}`);
+      `  jordan buys the dearest (shared: alex keeps his), his cash ${cash(st, "jordan")}`, `${r.status} ${errorOf(r)}`);
+    // What the page says of it: who each of theirs could go for, and what there'd be to spend, by the same refusals.
+    const mine = (await as.riley.call("GET", `/api/seasons/${fx.seasonId}/waivers?couch=${fx.couchId}`)).body.games.find((g) => g.leagueId === L);
+    check(mine?.turn?.room?.[rileyMate]?.spend === rileyCash + p.get(rileyMate) - 1 && !mine.turn.room[rileyMate].fits.includes(dearest) && mine.turn.room[rileyMate].fits.includes(rileyBuy), "  her page says what she had to spend on it, and offers only who that buys", JSON.stringify(mine?.turn?.room));
     // Worth: cash plus the team at today's prices. A trade at today's prices doesn't change it; each fee does.
     const worth = Object.fromEntries(Object.keys(teams).map((w) => [w, S.MarketLogic.worth(st, pL[w])]));
     check(worth.alex === 30 && worth.sam === 30 && worth.riley === 29 && worth.jordan === 29, "  worth: 30 for the two who didn't trade, 29 for the two who paid a fee", JSON.stringify(worth));
@@ -154,11 +154,12 @@ const week = (st) => S.WaiverLogic.current(st);
     // Sam, seen through 3: his copy has none of the week's trades (they're after Episode 5), riley's cash as after the draft.
     const samView = S.GhostLogic.viewFor(st, pL.sam, 3);
     check(!(samView.midSeason.log || []).length && cash(samView, "riley") === rileyCash && teamOf(samView, pL.riley).includes(rileyMate), "  sam's copy (seen through 3) has none of the week's trades: riley's cash as after the draft", JSON.stringify(samView.midSeason.log));
-    // Undo last waiver run takes the week's trades back, and the cash with them.
-    r = await Ways.undoWaivers(as.alex, L);
+    // Taken back, each its own, and the cash with it.
+    r = await trade("riley", rileyMate, null);
+    const rj = await trade("jordan", cheap[0], null);
     st = await league(L);
-    check(r.status === 200 && !(st.midSeason.log || []).length && cash(st, "riley") === rileyCash && cash(st, "jordan") === jordanCash && teamOf(st, pL.riley).includes(rileyMate) && !teamOf(st, pL.jordan).includes(dearest),
-      "  alex's Undo last waiver run takes the trades back, and the cash with them", `${r.status} ${errorOf(r)}`);
+    check(r.status === 200 && rj.status === 200 && !(st.midSeason.log || []).length && cash(st, "riley") === rileyCash && cash(st, "jordan") === jordanCash && teamOf(st, pL.riley).includes(rileyMate) && !teamOf(st, pL.jordan).includes(dearest),
+      "  each taken back, and the cash with it", `${r.status} ${errorOf(r)}`);
 
     // ---------- ZT Extra: an exclusive snake market of two ----------
     const X = fx.leagues.extra;
@@ -189,12 +190,13 @@ const week = (st) => S.WaiverLogic.current(st);
     st = await league(X);
     check(!problems.length && picked && G.sameValue(st.draftLog.map((e) => e.price), picks.map(([, id]) => xp.get(id))) && S.MarketLogic.cash(st, pX.casey) === 40 - xp.get(xDear) - xp.get(xCheap2),
       `ZT Extra made an exclusive snake market of two (40 each): the draft's log records each price (${st.draftLog.map((e) => e.price).join(", ")}), casey's cash the rest`, JSON.stringify([problems, st.draftLog]));
-    r = await Ways.runWaivers(as.alex, X);
-    const rc = await as.casey.call("POST", `/api/leagues/${X}/waivers/free-agency`, { addId: xNext, dropId: xCheap2 });
-    check(r.status === 200 && rc.status === 409 && /not a free agent/.test(errorOf(rc)), "  after Process now, casey can't buy one of alex's (409: not a free agent)", `${r.status} ${rc.status} ${errorOf(rc)}`);
-    r = await as.casey.call("POST", `/api/leagues/${X}/waivers/free-agency`, { addId: xCheap3, dropId: xCheap2 });
+    // (Teams are one of a kind here, and it's live: whoever's behind goes first, and somebody nobody has is anybody's.)
+    const swap = (drop, add) => as.casey.call("POST", `/api/leagues/${X}/replace`, { drop, add });
+    r = await swap(xCheap2, xNext);
+    check(r.status === 409 && /has /.test(errorOf(r)), "  casey can't buy one of alex's (409, and whose they are)", `${r.status} ${errorOf(r)}`);
+    r = await swap(xCheap2, xCheap3);
     st = await league(X);
-    check(r.status === 200 && teamOf(st, pX.casey).includes(xCheap3) && st.midSeason.log.at(-1).paid === xp.get(xCheap3), "  and can buy one nobody holds", `${r.status} ${errorOf(r)}`);
+    check(r.status === 200 && teamOf(st, pX.casey).includes(xCheap3) && st.midSeason.log.at(-1).paid === xp.get(xCheap3), "  and can buy one nobody holds, there and then", `${r.status} ${errorOf(r)}`);
 
     // ---------- Pool Party: a Weekly Lineup auction that trades, from Episode 1 (aired) ----------
     const P = fx.leagues.pool;

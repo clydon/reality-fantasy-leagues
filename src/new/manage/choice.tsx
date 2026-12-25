@@ -29,7 +29,8 @@ export function Choice({
 }: {
   data: string;
   title: string;
-  line: string;
+  /** What it does, where its name doesn't say it. */
+  line?: string;
   why?: string | null;
   tag?: string | null;
   /** The one Recommended tag (ui/recommended.tsx). */
@@ -48,7 +49,7 @@ export function Choice({
       aria-pressed={chosen}
       aria-disabled={off || !onPick}
       onClick={() => !off && onPick?.()}
-      className={`nd-press flex w-full flex-col px-3 py-2.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${chosen ? "chosen" : ""}`}
+      className={`nd-press flex min-h-11 w-full flex-col justify-center px-3 py-2.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${chosen ? "chosen" : ""}`}
     >
       <span className="flex items-start justify-between gap-2">
         <b className={`text-row font-semibold leading-tight ${off ? "text-muted-foreground" : ""}`}>{title}</b>
@@ -57,7 +58,7 @@ export function Choice({
           {tag && <span className="text-[12px] text-muted-foreground">{tag}</span>}
         </span>
       </span>
-      <span className="mt-1 text-detail leading-snug text-muted-foreground">{line}</span>
+      {line && <span className="mt-1 text-detail leading-snug text-muted-foreground">{line}</span>}
       {off && <span className="mt-1 text-detail font-semibold leading-snug">{why}</span>}
       {children}
     </button>

@@ -92,36 +92,26 @@ test("taps a week: a lineup is open, a tap per start or bench, Save; looking 2; 
   // Someone went home (the app took them out): one start fills the slot.
   assert.equal(P.lineupTaps(["a", "b"], ["a", "b", "d"]), 3);
   assert.equal(P.lineupTaps(["a", "b"], ["b", "a"]), P.TAPS.looked);
-  assert.equal(P.claimTaps([]), 0);
-  // Backups for the same spot are one spot.
-  assert.equal(P.claimTaps([{ addId: "x", dropId: "a" }, { addId: "y", dropId: "a" }, { addId: "x", dropId: "b" }]), 7);
+  assert.equal(P.pickTaps(0), 0);
+  // The faces opened, one tap for each of the two, Done.
+  assert.equal(P.pickTaps(2), 4);
 });
 
 test("variants: their names, what they change, and only the replays they change", () => {
   assert.equal(P.variantOf({}).name, "");
   assert.equal(P.variantOf({ away: "list" }).name, "");
-  assert.equal(P.variantOf({ away: "favourites", window: "merge" }).name, "away-favourites-window-merge");
+  assert.equal(P.variantOf({ away: "favourites", results: "placed" }).name, "away-favourites-results-placed");
   assert.throws(() => P.variantOf({ away: "random" }));
   const away = P.variantOf({ away: "favourites" });
-  assert.equal(P.changedBy(away, { group: 1 }, { from: 1, to: null }, 6), false);
-  assert.equal(P.changedBy(away, { group: 2, game: "outlast" }, { from: 1, to: null }, 6), true);
-  assert.equal(P.changedBy(away, { group: 4, game: "survivalPool" }, { from: 1, to: null }, 6), false, "nobody drafts a pool");
-  const win = P.variantOf({ window: "merge" });
-  const outlast = { game: "outlast", own: "exclusive", waivers: "on", group: 4 };
-  assert.equal(P.changedBy(win, outlast, { from: 1, to: null }, 6), true);
-  // Over by the window, or waivers off, or shared, or another game: unchanged.
-  assert.equal(P.changedBy(win, outlast, { from: 1, to: 6 }, 6), false);
-  assert.equal(P.changedBy(win, { ...outlast, waivers: "off" }, { from: 1, to: null }, 6), false);
-  assert.equal(P.changedBy(win, { ...outlast, game: "weeklyLineup" }, { from: 1, to: null }, 6), false);
-  assert.equal(P.changedBy(P.variantOf({}), outlast, { from: 1, to: 6 }, 6), true);
+  assert.equal(P.changedBy(away, { group: 1 }), false);
+  assert.equal(P.changedBy(away, { group: 2, game: "outlast" }), true);
+  assert.equal(P.changedBy(away, { group: 4, game: "survivalPool" }), false, "nobody drafts a pool");
+  assert.equal(P.changedBy(P.variantOf({}), { group: 1, game: "outlast" }), true, "the whole set: every one");
   // Two of them, the forgetter the late joiner (the group's last seat): nobody away from the draft.
-  assert.equal(P.changedBy(away, { game: "weeklyLineup", group: 2, late: "yes" }, { from: 1, to: null }, 6), false);
-  assert.equal(P.changedBy(away, { game: "weeklyLineup", group: 8, late: "yes" }, { from: 1, to: null }, 6), true, "Forgetter 2 is late; the first drafts");
-  // Both flags: a replay either one changes.
-  const both = P.variantOf({ away: "favourites", window: "merge" });
-  assert.equal(P.changedBy(both, { game: "weeklyLineup", group: 4 }, { from: 1, to: null }, 6), true);
-  assert.equal(P.changedBy(both, { ...outlast, group: 1 }, { from: 1, to: null }, 6), true);
-  assert.equal(P.changedBy(both, { game: "survivalPool", group: 4 }, { from: 1, to: null }, 6), false);
+  assert.equal(P.changedBy(away, { game: "weeklyLineup", group: 2, late: "yes" }), false);
+  assert.equal(P.changedBy(away, { game: "weeklyLineup", group: 8, late: "yes" }), true, "Forgetter 2 is late; the first drafts");
+  // With results of its own too, every one is changed.
+  assert.equal(P.changedBy(P.variantOf({ away: "favourites", results: "placed" }), { game: "survivalPool", group: 4 }), true);
 });
 
 test("how much each week asks: taps and cards by role, a season's taps, and praise for a lineup never set", () => {

@@ -1,7 +1,7 @@
 // Dev-only check of the one thing to do on Home (its yellow bar: src/lib/hub/channels.ts actOf), on new-fixture.js's zt_nd couch at a phone's
 // width (390 by default):
 //   - as alex and casey (a move due on Survivor 51): the bar opens the move in one tap, on the show for a pick or a lineup (the show with
-//     `?moves=`, then the address drops it), or its own page for a waiver claim or a draft; and it's the only yellow on the page;
+//     `?moves=`, then the address drops it), or its own page for a draft; and it's the only yellow on the page;
 //   - with --reveal, as sam (two behind, results waiting): the bar is Watch Episode 4, to its watch along, never straight to the reveal
 //     (docs/design-round/partway-spec.md); I've seen it beside it asks first (BACKLOG 524), nothing revealed until Yes.
 // Needs: the app on :3000 (npm run dev; BASE= for another) and the zt_nd couch up (census-app.js --up, or new-fixture.js up). Reads
@@ -48,8 +48,8 @@ async function as(who, fn) {
     const plate = p.locator('[data-act="move"]');
     check((await plate.count()) === 1, `${alex}: the bar holds the due move`);
     const href = (await plate.getAttribute("href")) ?? "";
-    // A pick or a lineup opens Your moves on the show; a waiver claim, a draft turn or a blind draft opens its own page.
-    const own = href.match(/\/show\/[^/]+\/(waivers|draft|blind)\b/)?.[1] ?? null;
+    // A pick or a lineup opens Your moves on the show; a draft turn or a blind draft opens its own page.
+    const own = href.match(/\/show\/[^/]+\/(draft|blind)\b/)?.[1] ?? null;
     check(own || /[?&]moves=/.test(href), `${alex}: the move's address is its sheet or its page`, href);
     await plate.click();
     if (own) {

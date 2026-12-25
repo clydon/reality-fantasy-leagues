@@ -1,7 +1,9 @@
 // Your move in a game, as the Games tab's card says it (src/new/show/your-move.ts; the user, 2026-10-31): the week's lineup and
-// pick, set or due; the draft until it's done (coming up, your turn, someone else's, blind); the mid-season draft (someone of yours
-// to replace, your claim, optional swaps, a swap window set for later); due before set. Made-up games, no database.
+// pick, set or due; the draft until it's done (coming up, your turn, someone else's, blind); somebody of yours out (pick someone
+// new, who you've picked, who came in); a sport's optional add/drops, open or set for later; due before set. Made-up games, no
+// database.
 // Run with `npm test`.
+process.env.TZ = "America/New_York"; // the times a pick's due by, as a show's Eastern airings read
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
@@ -15,12 +17,21 @@ const lineup = (over) => ({ epId: "e7", episode: 7, airsAt: "Wed", locked: false
 const pick = (over) => ({ epId: "e7", episode: 7, airsAt: "Wed", open: true, pick: "c5", available: ["c5", "c6"], blocked: [], streak: 5, ...over });
 const draft = (over) => ({ leagueId: "L1", kind: "snake", you: "me", phase: "waiting", scheduledAt: "Sat", size: 5, seats: [{ playerId: "riley", name: "riley" }, { playerId: "me", name: "conor" }], turns: ["riley", "me", "me", "riley"], teams: [{ playerId: "me", castawayIds: [] }, { playerId: "riley", castawayIds: [] }], picks: [], clock: null, locked: [], revealFirst: null, ...over });
 const face = (id, out = null) => ({ id, name: cast.find((c) => c.id === id).name, photo: null, group: null, points: 0, out, tag: null });
+/** A sport's week, its window open (waiver-view.ts). */
 const waivers = (over) => ({
-  leagueId: "L1", revealFirst: null, stage: "open", period: { id: "p", episode: 6, window: false, swaps: 0, due: "Mon", until: null },
-  replace: ["c0"], outIds: ["c0"], nobodyFree: false, swapsAllowed: 0, swapsLeft: 0,
-  team: [face("c2"), face("c3"), face("c0", 6)], free: [face("c6")], spots: [],
-  how: { out: "", swap: "", order: "", lanes: { episodes: [7, 8, 9], now: 6, replace: [true, true, true], swap: [false, false, true] } },
+  leagueId: "L1", asYouGo: false, turn: null, revealFirst: null, stage: "open", period: { id: "p", episode: 6, window: true, swaps: 2, due: "Mon", until: null },
+  swapsAllowed: 2, swapsLeft: 2, team: [face("c2"), face("c3")], free: [face("c6")], spots: [],
+  how: { swap: "", order: "", lanes: { episodes: [7, 8, 9], now: 6, swap: [false, false, true] } },
   ...over,
+});
+/** A show's turn (pick-view.ts): Carter's out, and Eric or Thien could come in. */
+const called = { c0: "Carter", c1: "Jelly", c4: "Thien", c6: "Eric" };
+const pf = (id) => ({ id, name: called[id], long: called[id], photo: null, points: 0 });
+const place = (over) => ({ out: pf("c0"), now: null, swap: false, how: null, asked: null, first: [], beat: null, ...over });
+const turn = (over) => ({
+  asYouGo: true,
+  turn: { playerId: "me", open: true, after: 6, from: 7, until: "2026-12-10T01:00:00Z", watch: false, team: [], places: [place()], free: [pf("c6"), pf("c4")], room: null, swaps: null, instead: null, knows: null, both: {}, stayed: [], fills: null, ...over },
+  how: { swap: "", order: "", lanes: { episodes: [], now: 0, swap: [] } },
 });
 
 test("Weekly Lineup: set says what you've set and when it locks; not set is due, with dashed places", () => {
@@ -135,49 +146,49 @@ test("Outlast's draft: coming up, your turn, someone else's, blind; the draft ro
   assert.equal(yourMove(game(), ctx({ draft: draft({ phase: "done" }) })), null, "a done draft says nothing");
 });
 
-test("The mid-season draft: someone of yours to replace is due; your claim isn't; swaps are optional", () => {
-  const due = yourMove(game(), ctx({ waivers: waivers() }));
-  assert.equal(due.kind, "waivers");
-  assert.equal(due.title, "Replace Carter");
-  // A show says what to do and by when; waivers and claims are the Waivers page's words (PLAN-tonight-a2 part 4), and a sport's.
-  assert.equal(due.line, "Choose by at Mon");
-  assert.equal(due.due, true);
-  assert.equal(due.action, "Choose");
-  const sport = yourMove(game(), ctx({ sport: "football/nfl", waivers: waivers() }));
-  assert.deepEqual([sport.line, sport.action], ["Claims close at Mon", "Claim"]);
-  assert.deepEqual(due.out, ["c0"]);
-  assert.deepEqual(due.go, { href: "/show/S/waivers?game=L1" });
-  const claimed = yourMove(game(), ctx({ waivers: waivers({ spots: [{ dropId: "c0", addIds: ["c6"] }] }) }));
-  assert.equal(claimed.title, "Eric for Carter");
-  assert.equal(claimed.line, "You find out at Mon · change it until then");
-  assert.equal(claimed.due, false);
-  const swaps = yourMove(game(), ctx({ waivers: waivers({ replace: [], period: { id: "p", episode: 6, window: true, swaps: 2, due: "Mon", until: null }, swapsLeft: 2 }) }));
-  assert.equal(swaps.kind, "swaps");
-  assert.equal(swaps.due, false);
-  assert.equal(swaps.line, "Until at Mon · swap up to 2");
-  assert.equal(yourMove(game(), ctx({ waivers: waivers({ nobodyFree: true }) })), null, "nobody free to come in: nothing to claim");
-  assert.equal(yourMove(game(), ctx({ waivers: waivers({ revealFirst: 6 }) })), null, "a week waiting on a reveal says nothing (it would hint at who left)");
+test("Somebody of yours is out: pick someone new, due; then who you've picked, or who came in, and why it isn't who you wanted", () => {
+  const say = (over) => {
+    const m = yourMove(game(), ctx({ waivers: turn(over) }));
+    return m && [m.title, m.line, m.action, m.due];
+  };
+  const due = yourMove(game(), ctx({ waivers: turn() }));
+  assert.deepEqual([due.kind, due.title, due.action, due.due, due.out, due.go], ["waivers", "Replace Carter", "Pick", true, ["c0"], { pick: true }]);
+  assert.match(due.line, /^By Wed 8/);
+  assert.deepEqual(say({ watch: true, until: null }), ["Replace Carter", "Before you watch Episode 7", "Pick", true], "at your own pace");
+  assert.deepEqual(say({ places: ["c0", "c1", "c4"].map((id) => place({ out: pf(id) })) }).slice(0, 1), ["Fill your team up"], "the merge: one job, not a list");
+  // Somebody who goes first hasn't picked: who you've picked, and by when you'll know. Nothing's due.
+  assert.deepEqual(say({ knows: "2026-12-09T01:00:00Z", places: [place({ asked: pf("c6"), first: [{ name: "Rose" }] })] }), ["You picked Eric for Carter", "You’ll know by Tue 8 PM", "Change", false]);
+  // Settled: who came in, while it can be changed; or that somebody had them first.
+  assert.deepEqual(say({ places: [place({ now: pf("c6"), how: "you" })] }).slice(0, 1), ["Eric’s in for Carter"]);
+  assert.deepEqual(say({ places: [place({ now: pf("c4"), how: "you", beat: { who: "Eric", by: "Rose" } })] }).slice(0, 2), ["Thien’s in for Carter", "Rose picked Eric first"]);
+  assert.deepEqual(say({ open: false, places: [place({ now: pf("c6"), how: "app" })] }), ["Eric’s in for Carter", "The app’s pick", "See", false], "you'd forgotten");
+  assert.equal(say({ open: false, places: [place({ now: pf("c6"), how: "you" })] }), null, "chosen, and the next one's started: no news");
 });
 
-test("A swap window set for a later episode shows quietly; a replace window after every episode doesn't", () => {
+test("A sport's week: optional add/drops, never due; nothing where they're used, and nothing while the week waits on a reveal", () => {
+  const swaps = yourMove(game(), ctx({ sport: "football/nfl", waivers: waivers() }));
+  assert.deepEqual([swaps.kind, swaps.title, swaps.line, swaps.due], ["swaps", "Optional add/drops open", "Until at Mon · swap up to 2", false]);
+  assert.deepEqual(swaps.go, { href: "/show/S/waivers?game=L1" });
+  assert.equal(yourMove(game(), ctx({ waivers: waivers({ swapsLeft: 0, how: { swap: "", order: "", lanes: { episodes: [], now: 6, swap: [] } } }) })), null);
+  assert.equal(yourMove(game(), ctx({ waivers: waivers({ revealFirst: 6 }) })), null);
+});
+
+test("A sport's window set for later shows quietly; with none ahead, nothing", () => {
   const later = yourMove(game(), ctx({ waivers: waivers({ stage: "none", period: null }) }));
   assert.equal(later.kind, "swaps");
   assert.equal(later.title, "Add/drops open after Episode 9");
   assert.equal(later.due, false);
-  const none = waivers({ stage: "none", period: null, how: { out: "", swap: "", order: "", lanes: { episodes: [7, 8], now: 6, replace: [true, true], swap: [false, false] } } });
+  const none = waivers({ stage: "none", period: null, how: { swap: "", order: "", lanes: { episodes: [7, 8], now: 6, swap: [false, false] } } });
   assert.equal(yourMove(game(), ctx({ waivers: none })), null);
 });
 
-test("Due comes first: a claim to make beats a lineup already set; a lineup due beats a claim already in", () => {
+test("Due comes first: somebody to replace beats a lineup already set; a lineup due beats who you've picked", () => {
   const wl = game({ gameType: "active-roster", lineup: lineup() });
-  assert.equal(yourMove(wl, ctx({ waivers: waivers() })).kind, "waivers");
+  assert.equal(yourMove(wl, ctx({ waivers: turn() })).kind, "waivers");
   const due = game({ gameType: "active-roster", lineup: lineup({ set: false }) });
-  assert.equal(yourMove(due, ctx({ waivers: waivers({ spots: [{ dropId: "c0", addIds: ["c6"] }] }) })).kind, "lineup");
-  assert.deepEqual(
-    movesOf(wl, ctx({ waivers: waivers({ spots: [{ dropId: "c0", addIds: ["c6"] }] }) })).map((m) => m.kind),
-    ["waivers", "lineup"],
-    "nothing due: the draft and the mid-season draft, then the week's move"
-  );
+  const picked = turn({ places: [place({ now: pf("c6"), how: "you" })] });
+  assert.equal(yourMove(due, ctx({ waivers: picked })).kind, "lineup");
+  assert.deepEqual(movesOf(wl, ctx({ waivers: picked })).map((m) => m.kind), ["waivers", "lineup"], "nothing due: who came in, then the week's move");
   assert.equal(yourMove(game({ over: true, gameType: "active-roster", lineup: lineup() }), ctx()), null, "a game that's over says nothing");
 });
 
@@ -197,14 +208,6 @@ test("a seat that can't score any more is asked for nothing (seat-done.js)", () 
   const due = game({ gameType: "active-roster", lineup: lineup({ set: false, starters: [] }) });
   assert.equal(movesOf(due, ctx()).length, 1);
   for (const done of ["cut", "lives", "playoffs"]) assert.deepEqual(movesOf({ ...due, done }, ctx()), []);
-});
-
-test("the claims have run and somebody's still to replace: first come, first served, and due", () => {
-  const after = { stage: "processed", freeAgency: true, period: { id: "p", episode: 6, window: false, swaps: 0, due: null, until: "Wed" } };
-  const m = yourMove(game(), ctx({ waivers: waivers(after) }));
-  assert.deepEqual([m.kind, m.title, m.line, m.due], ["waivers", "Replace Carter", "First to choose gets them · until at Wed", true]);
-  assert.equal(yourMove(game(), ctx({ waivers: waivers({ ...after, free: [] }) })).due, false, "nobody free");
-  assert.equal(yourMove(game(), ctx({ waivers: waivers({ ...after, freeAgency: false }) })).due, false, "no free agency in this game");
 });
 
 test("behind, with your week locked: the next one still open says so when nothing's in it", () => {

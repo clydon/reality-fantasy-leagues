@@ -27,11 +27,10 @@ function rowsFor(who, s, words = "after") {
     // db/reminders.js, two hours before an episode airs, while a move is open.
     // Its key says it's about Episode 5, which has aired, so the bell no longer lists it (notify-prefs.ts reminderHolds).
     [who, "reminder", ep5 + 2 * H, W("Lineup League: episode 5 airs in about 2 hours", "Ep 5 locks in about 2 hours"), W("Set your episode 5 lineup (1 empty slot) · Make your Couch Cup pick", "ZT Survivor 51 · Lineup League: set your lineup (1 empty slot) · Couch Cup: make your pick"), `/show/${s}/tonight`, null, null, `remind:${s}:5:before:2h`],
-    // notifyEpisodeResults: early results, minutes after the episode, with waivers' line.
+    // notifyEpisodeResults: early results, minutes after the episode.
     seen >= 5
-      ? [who, "episodeResults", ep5 - 70, "Ep 5: Carter Krull went home", `ZT Survivor 51 · Final results by noon tomorrow. Waivers ${W("process", "close")} Wed 8:00 PM.`, `/show/${s}/tonight`, 5, { title: "Ep 5 results are in", body: `ZT Survivor 51 · Reveal when you've watched. Waivers ${W("process", "close")} Wed 8:00 PM.` }]
-      : [who, "episodeResults", ep5 - 70, "Ep 5 results are in", `ZT Survivor 51 · Reveal when you've watched. Waivers ${W("process", "close")} Wed 8:00 PM.`, `/show/${s}/tonight`],
-    // (A window that opens by itself is said in the results' line above; windowMessages is only for one a commissioner opens.)
+      ? [who, "episodeResults", ep5 - 70, "Ep 5: Carter Krull went home", `ZT Survivor 51 · Final results by noon tomorrow.`, `/show/${s}/tonight`, 5, { title: "Ep 5 results are in", body: `ZT Survivor 51 · Reveal when you've watched.` }]
+      : [who, "episodeResults", ep5 - 70, "Ep 5 results are in", `ZT Survivor 51 · Reveal when you've watched.`, `/show/${s}/tonight`],
     // notifyEpisodeResults: final results at noon the day after.
     [who, "finalScores", ep5 - 16 * H, "Ep 5 final results are in", seen >= 5 ? "ZT Survivor 51 · See where you stand." : "ZT Survivor 51 · Reveal when you've watched.", `/show/${s}/tonight`],
     // notifyPoll (only to whoever's seen the episode).
@@ -40,10 +39,6 @@ function rowsFor(who, s, words = "after") {
     [who, "newBet", 2 * D + 5 * H, W("New prediction", "jordan asks: Who finds the next idol?"), W("\"Who finds the next idol?\" · Lineup League", "ZT Survivor 51 · Lineup League · Make your call"), W(`/show/${s}/games`, `/show/${s}/game/LINEUP`)],
     // notifyPlanned, in the reader's zone.
     [who, "planned", 26 * H, "riley planned a watch along", "ZT Survivor 51 · Episode 6, as it airs, Thu 8:00 PM. Are you in?", `/show/${s}/tonight`],
-    // waiver-pushes.js remindWaivers, six hours before claims are due.
-    seen >= 5
-      ? [who, "waiverReminder", 3 * H, W("Claims due at 8:00 PM", "Replace Carter by 8:00 PM"), W("Couch Cup: you have someone to replace.", "ZT Survivor 51 · Couch Cup · Forget, and the best one free comes in"), `/show/${s}/waivers`, null, null, `wremind:zt-notes:${who}:${Date.now() + 2 * D * 60_000}`]
-      : [who, "waiverReminder", 3 * H, W("Claims due at 8:00 PM", "Ep 5 waivers close at 8:00 PM"), W("Couch Cup: reveal Episode 5 before then to make any claims.", "ZT Survivor 51 · Couch Cup · Reveal Ep 5 first to claim"), `/show/${s}/waivers`, null, null, `wremind:zt-notes:${who}:${Date.now() + 2 * D * 60_000}`],
     // remind-moves.js, as the commissioner's Remind everyone sent it (gone 2026-12-23; a bell still holds old ones).
     ...(who === "alex" ? [] : [[who, "reminder", 50, W("ZT Survivor 51: you still have a move to make", "Ep 6 locks in about 3 days"), W("alex sent a reminder · Make your Couch Cup pick · Set your episode 6 lineup", "ZT Survivor 51 · alex sent a reminder · Couch Cup: make your pick · Lineup League: set your lineup"), W(`/show/${s}/tonight`, `/show/${s}/tonight?moves=pool&game=OUTLAST`), null, null, `remind:${s}:6:before:manual-zt`]]),
   ];

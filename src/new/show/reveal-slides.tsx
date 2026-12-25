@@ -12,7 +12,6 @@ import { amountOf, leadOf, lastWeekWords, leadWords, ordinal, placeWords, togeth
 import type { SeasonReveal } from "../data";
 import { CardReveal } from "./bingo";
 import { gameMark } from "../ui/fold";
-import { lockTime } from "../clock";
 import { Avatar } from "../ui/bars";
 import { usePeopleLook } from "./people-look";
 import { Face } from "./parts";
@@ -52,7 +51,7 @@ const recordSaid = (r: string) => {
 const unitOf = (u: NonNullable<RevealSlide["table"]>["unit"]) => (u === "episodes" ? undefined : u);
 
 /** The kicker: the game's square and "LINEUP LEAGUE · EPISODE 6". */
-function Kicker({ id, name, tail }: { id: string; name: string; tail: string }) {
+export function Kicker({ id, name, tail }: { id: string; name: string; tail: string }) {
   const { color } = gameMark(id, name);
   return (
     <span className="type-kicker mb-3 flex items-center gap-2 text-muted-foreground">
@@ -183,7 +182,6 @@ export function GameSlide({
       <Kicker id={s.leagueId} name={name} tail={tail} />
       <Big lost={red} won={/^(You|Your team) won( the season)?$/.test(big)}>{big}</Big>
       {fact && <p className="type-body mt-2 leading-snug text-muted-foreground">{cap(fact)}</p>}
-      {nt?.claim && <Claim c={nt.claim} />}
       {s.note && <Note>{s.note}</Note>}
       {s.stages && <StageTrack steps={s.stages} />}
       {s.goals && <Goals list={s.goals} />}
@@ -275,21 +273,8 @@ export function GameSlide({
 
 const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 
-/** A replacement owed (lane 7 part 2, the waivers' question 2): whom and by when, in the viewer's own time; ink, never yellow (the
- *  slide's tap goes on). */
-function Claim({ c }: { c: NonNullable<NonNullable<RevealSlide["night"]>["claim"]> }) {
-  const names = c.names.length > 1 ? `${c.names.slice(0, -1).join(", ")} and ${c.names.at(-1)}` : c.names[0];
-  const by = c.by ? new Date(c.by) : null;
-  const when = by && !Number.isNaN(by.getTime()) ? ` by ${lockTime(by.getTime())}` : "";
-  return (
-    <p data-reveal-claim className="type-body mt-1.5 font-semibold leading-snug">
-      {c.nobodyFree ? `Nobody's free to replace ${names}` : `Replace ${names}${when}`}
-    </p>
-  );
-}
-
 /** The one line a rule earned or still holds for you ("Double points tonight, chosen by Jordan", "1 mulligan and a buyback left"): the
- *  claim's place and look (lane 8 part 1, the shape's A8). */
+ *  line under the news (lane 8 part 1, the shape's A8). */
 function Note({ children }: { children: React.ReactNode }) {
   return (
     <p data-reveal-note className="type-body mt-1.5 font-semibold leading-snug">
@@ -498,7 +483,7 @@ function CoopPeople({ list, ask }: { list: NonNullable<NonNullable<NonNullable<R
 export const Tight = createContext(0);
 
 /** The slide's change, big: "UP TO 2ND", "Danny stayed", Outlast's "You lost Ori" (Live Red when it cost you). */
-function Big({ lost, won = false, children }: { lost: boolean; /** Your win, in the good green the winner's slide says it in. */ won?: boolean; children: React.ReactNode }) {
+export function Big({ lost = false, won = false, children }: { lost?: boolean; /** Your win, in the good green the winner's slide says it in. */ won?: boolean; children: React.ReactNode }) {
   return (
     <b data-reveal-change className={`type-caption block text-headline italic leading-[0.95] [text-wrap:balance] ${won ? "text-good" : lost ? "text-live" : ""}`}>
       {children}

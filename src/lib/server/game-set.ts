@@ -180,10 +180,14 @@ export function hoursNow(s: LeagueState, now = Date.now()): number[] | null {
   const by = (hours: number) => Date.parse(W.schedule({ ...s, settings: { ...s.settings, waiverProcessHours: hours, ...("game" in s.settings ? { game: { ...g, extras: { ...g.extras, waivers: { ...waivers, hours } } } } : {}) } } as LeagueState, week).processAt);
   return WAIVER_HOURS.filter((h) => h === waivers.hours || by(h) > now);
 }
-/** A sport's waivers: who's first, and how long before they close. */
+/** A sport's waivers: who's first, and how long before they close. A show's game, which replaces people as you go: who goes first, how many swaps each and how often. */
 export function applyWaiver(s: LeagueState, control: string, v: unknown): void {
-  if (!StateLogic.WaiverLogic.supported(s)) throw new HttpError(409, "This game doesn’t use waivers");
-  refused(StateLogic.updateSettings(s, control === "order" ? "replenishOrderBy" : "waiverProcessHours", v));
+  const W = StateLogic.WaiverLogic;
+  if (!W.supported(s)) throw new HttpError(409, StateLogic.GhostLogic.kicksOff(s) ? "This game doesn’t use waivers" : "Nobody comes in for anybody in this game");
+  // (One that never swapped opens every third: that's how often it comes round till somebody says otherwise. One that fills up at a stage swaps then.)
+  const windows = control === "swaps" ? { swaps: Number(v), ...(W.windows(s).schedule === "manual" && !W.startsAt(s) ? { schedule: "every" } : {}) } : control === "often" ? { schedule: v } : null;
+  if (windows) refused(StateLogic.updateSettings(s, "waiverWindows", windows));
+  else refused(StateLogic.updateSettings(s, control === "hours" ? "waiverProcessHours" : "replenishOrderBy", v));
 }
 
 // ---------- its questions ----------

@@ -879,7 +879,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     if (!g || askOf(g.spec)) return g;
     // Shared, where that lets one person start it with their own team, and it plays.
     const spec = sharedDraft(gm, g.spec, g.base);
-    return spec !== g.spec && askOf(spec) && gm.check(spec, { ...pg, bots: g.bots?.n ?? 0 }).ok ? { ...g, spec, fitted: null } : g;
+    return spec !== g.spec && askOf(spec) && gm.check(spec, { ...pg, bots: g.bots?.n ?? 0, ownPace: input.ownPace || g.pace === "own" }).ok ? { ...g, spec, fitted: null } : g;
   };
   const readyNow = ((r) => (r ? readyOf(r.base, r.bots ? { n: r.bots, level: "normal" } : null) : null))(asked ? { base: asked, bots: (verdicts.get(asked.id) as { bots?: number } | undefined)?.bots ?? 0 } : (ready[0] ?? null));
 
@@ -917,7 +917,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   };
   /** The front with a game up. */
   const rangeOf = (g: Game) => {
-    const pgG = { ...pg, bots: g.bots?.n ?? 0 };
+    const pgG = { ...pg, bots: g.bots?.n ?? 0, ownPace: input.ownPace || g.pace === "own" };
     const paceOf = (x: Game) => input.ownPace || lockOf(x.spec, x.span, input, x.pace).value === "own";
     const own = paceOf(g);
     const kind = gm.kindOf(g.spec);
@@ -1149,7 +1149,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
       if (c && typeof start === "number") return `Everyone drafts ${get.each ?? 3}${only ? ` ${only}` : ""} and starts ${positionWords(c, order)}.${capWords} ${stat ? stat.most : "Most fantasy points wins"}.`;
       return `Everyone drafts ${get.each ?? 3}${only ? ` ${only}` : ""}${c ? `: ${positionWords(c, order)}` : only ? "" : " from both teams"}.${capWords} ${stat ? stat.most : "Most fantasy points wins"}.`;
     }
-    const v = gm.check(g.spec, { ...pg, bots: g.bots?.n ?? 0 });
+    const v = gm.check(g.spec, { ...pg, bots: g.bots?.n ?? 0, ownPace: input.ownPace || g.pace === "own" });
     const own = g.own.length ? ` Plus ${g.own.length === 1 ? "a moment" : `${g.own.length} moments`} of your own.` : "";
     // The engine's sentence, without its "A game for Survivor 51:" (the header says where).
     const sentences = (v.sentence ?? "").trim().replace(/^An? [^:]{2,60}? for [^:]+:\s*/i, "").split(/(?<=\.)\s+/);
@@ -1166,7 +1166,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   const levelSummaryOf = (g: Game, row: string): string => {
     // A sport's draft on one game: the same sentence as its own screen (summaryOf's round e3x one), never the engine's season words.
     if (sport && input.total === 1 && gm.kindOf(g.spec) === "draft" && (g.spec.score as { by?: string } | undefined)?.by === "stats") return summaryOf(g);
-    const v = gm.check(g.spec, { ...pg, bots: g.bots?.n ?? 0 });
+    const v = gm.check(g.spec, { ...pg, bots: g.bots?.n ?? 0, ownPace: input.ownPace || g.pace === "own" });
     const all = (v.sentence ?? "").trim().replace(/^An? [^:]{2,60}? for [^:]+:\s*/i, "").split(/(?<=\.)\s+/).filter(Boolean);
     const first = (all[0] ?? "").replace(/^./, (c) => c.toUpperCase());
     // Which moments count is the list on the level itself: never said again as a sentence of them.
@@ -1209,7 +1209,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
           lock={lock}
           onRow={(row, focus) => push({ k: "change", row, focus })}
           onPopular={(id, row) => {
-            const pgB = { ...pg, bots: game.bots?.n ?? 0 };
+            const pgB = { ...pg, bots: game.bots?.n ?? 0, ownPace: input.ownPace || game.pace === "own" };
             const st = gm.changeStates(game.spec, row, pgB).find((c) => c.id === id);
             if (!st || (st.why && !st.on)) return;
             change(row, st.on ? gm.dropChange(game.spec, id, pgB) : gm.applyChange(game.spec, id, pgB));
@@ -1602,7 +1602,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   } else if (game && level.k === "change") {
     const row = level.row;
     // A computer player is a player: the changes that need 2 or more of you count it (pg.bots).
-    const states = gm.changeStates(game.spec, row, { ...pg, bots: game.bots?.n ?? 0 });
+    const states = gm.changeStates(game.spec, row, { ...pg, bots: game.bots?.n ?? 0, ownPace: input.ownPace || game.pace === "own" });
     const playName = gm.playRow(game.spec).name;
     const qGame = gm.kindOf(game.spec) === "questions";
     title = ROW_TITLE[row] ?? (row === "play" ? (gm.kindOf(game.spec) === "draft" ? "How you get them" : qGame ? "Ways to ask" : playName) : gm.ROWS.find((r) => r.id === row)?.name ?? row);
@@ -1847,7 +1847,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     title = "Every rule";
     subtitle = `${say(game.name, input.nouns, true)} · ${input.label}`;
     backTo = { label: `Back to ${game.name}`, onClick: back };
-    const v = gm.check(game.spec, { ...pg, bots: game.bots?.n ?? 0 });
+    const v = gm.check(game.spec, { ...pg, bots: game.bots?.n ?? 0, ownPace: input.ownPace || game.pace === "own" });
     body = (
       <div data-gallery-rules className="flex flex-col gap-3 pb-2 text-row leading-snug">
         <p className="text-body font-semibold">{game.name}, in the engine&rsquo;s own words.</p>
@@ -2139,7 +2139,7 @@ function BaseBody(p: {
   const later = input.stages.find((s, i) => i > 0 && !(s.at != null && s.at <= input.from));
   // Every change of every row as the game stands: how each is set, and what else it could be. Read once a game, not on every render.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const states = useMemo(() => Object.fromEntries(ALL_ROWS.map((r) => [r, gm.changeStates(game.spec, r, { ...pg, bots: game.bots?.n ?? 0 }).flatMap((x) => asOffered(x, pg) ?? [])])) as Record<string, ChangeState[]>, [game.spec, pg, game.bots?.n]);
+  const states = useMemo(() => Object.fromEntries(ALL_ROWS.map((r) => [r, gm.changeStates(game.spec, r, { ...pg, bots: game.bots?.n ?? 0, ownPace: input.ownPace || game.pace === "own" }).flatMap((x) => asOffered(x, pg) ?? [])])) as Record<string, ChangeState[]>, [game.spec, pg, game.bots?.n, input.ownPace, game.pace]);
   const rowLine = (row: string) => (states[row] ?? []).filter((x) => x.on).map((x) => x.name).join(" · ").replace(/ · Default\b|\bDefault · /, "").replace(/(?<!One game)^One game · /, "").replace("A new draft at a stage", later ? `A new draft at ${later.start}` : "A new draft at a stage");
   // A length's card says what its title doesn't: one episode's day, else where it runs from and to.
   const lengthLine = (l: (typeof lengths)[number]) => {
@@ -2166,7 +2166,7 @@ function BaseBody(p: {
   };
   // A rule's value in the engine's own words: Your team reads what it is ("Draft 5, start 3"), not the names of its changes;
   // Scoring reads the show's points until something changes them.
-  const shortParts = (gm.check(game.spec, { ...pg, bots: game.bots?.n ?? 0 }).short?.line ?? "").split(" · ").filter((x) => x && !/^(from |episode|episodes|just |the rest|till |through |rest of|all season|the season|game \d|games \d|week|this week|tonight|every game|the series)/i.test(x));
+  const shortParts = (gm.check(game.spec, { ...pg, bots: game.bots?.n ?? 0, ownPace: input.ownPace || game.pace === "own" }).short?.line ?? "").split(" · ").filter((x) => x && !/^(from |episode|episodes|just |the rest|till |through |rest of|all season|the season|game \d|games \d|week|this week|tonight|every game|the series)/i.test(x));
   const withBots = game.bots && !gm.botsFit(game.spec) ? game.bots : null;
   const valueOf = (r: string) => {
     if (r === "who") return `${(rowLine(r) || defaultLine(r)).replace(/^The couch\b/, "Everybody here")}${withBots ? ` · ${botsWords(withBots)}` : ""}`;
@@ -2192,7 +2192,7 @@ function BaseBody(p: {
   const asks = (Array.isArray(game.spec.ask) ? game.spec.ask : []) as Record<string, unknown>[];
   const bank = !!(game.spec.score as { bank?: unknown } | undefined)?.bank;
   // B3: the couch's limits count its computer players; a game's own parts read and write through them.
-  const pgB = { ...pg, bots: game.bots?.n ?? 0 };
+  const pgB = { ...pg, bots: game.bots?.n ?? 0, ownPace: input.ownPace || game.pace === "own" };
   const setPlay = (s: Spec) => p.setGame({ ...game, spec: s, before: "play" in game.before ? game.before : { ...game.before, play: game.spec } });
   const playStates = kind === "draft" || kind === "pick" ? states.play : [];
   const capPart = playStates.find((c) => c.id === "cap" && c.on) ?? null;
@@ -2527,7 +2527,7 @@ function BaseBody(p: {
         <Row data="find" mark={<Search className="size-[18px]" />} label="Find a setting" open={opened === "find"} onClick={() => toggle("find")} />
         {opened === "find" && (
           <Opened data="find">
-            <FindChange gm={gm} game={game} pg={pg} onToggle={(id, row) => p.onPopular(id, row)} />
+            <FindChange gm={gm} game={game} pg={pg} ownPace={input.ownPace || game.pace === "own"} onToggle={(id, row) => p.onPopular(id, row)} />
           </Opened>
         )}
         {!p.summary && <Row data="every-rule" mark={<ScrollText className="size-[18px]" />} label="Every rule, written out" go onClick={p.onRules} />}
@@ -2619,12 +2619,12 @@ function LeftOpen({ gm, game, pg, said, nouns, onSpec }: { gm: GM; game: Game; p
 }
 
 /** Find a change: one field, any change by its words (its name, its line, what people call it), shown as its squares. */
-function FindChange({ gm, game, pg, onToggle }: { gm: GM; game: Game; pg: Input["pg"]; onToggle: (id: string, row: string) => void }) {
+function FindChange({ gm, game, pg, ownPace, onToggle }: { gm: GM; game: Game; pg: Input["pg"]; ownPace: boolean; onToggle: (id: string, row: string) => void }) {
   const [q, setQ] = useState("");
   const ws = q.trim().toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1);
   const found = ws.length
     ? ["who", "compete", "bets", "play", "scoring", "twists", "season", "details"]
-        .flatMap((row) => gm.changeStates(game.spec, row, { ...pg, bots: game.bots?.n ?? 0 }).map((st) => ({ row, st })))
+        .flatMap((row) => gm.changeStates(game.spec, row, { ...pg, bots: game.bots?.n ?? 0, ownPace }).map((st) => ({ row, st })))
         .filter(({ st }) => {
           const hay = `${st.name} ${st.line} ${gm.changeById(st.id)?.aka ?? ""}`.toLowerCase();
           return ws.every((w) => hay.includes(w));

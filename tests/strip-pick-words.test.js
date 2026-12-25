@@ -53,9 +53,9 @@ test("a show's due strip: the thing to do in plain words, then its game and by w
   const due = (kind, leagueId, title) => ({ kind, leagueId, title, episode: 7, deadline: null });
   const show = { games: [cup, party] };
   const replace = due("pickup", "cup", "Replace Kilby"), pickOne = due("pick", "party", "Pick who stays");
-  assert.deepEqual(dueWords(show, [replace, pickOne], { by: "Tue 8 PM" }), { title: "Replace Kilby · 1 more move", line: "Couch Cup · choose by Tue 8 PM" });
+  assert.deepEqual(dueWords(show, [replace, pickOne], { by: "Tue 8 PM" }), { title: "Replace Kilby · 1 more move", line: "Couch Cup · by Tue 8 PM" });
   assert.deepEqual(dueWords(show, [pickOne], { by: "Wed 8 PM" }), { title: "Pick who stays", line: "Pool Party · by Wed 8 PM" });
-  assert.deepEqual(dueWords({ games: [cup] }, [replace], { by: "Tue 8 PM" }), { title: "Replace Kilby", line: "Choose by Tue 8 PM" }, "one game: never named");
+  assert.deepEqual(dueWords({ games: [cup] }, [replace], { by: "Tue 8 PM" }), { title: "Replace Kilby", line: "By Tue 8 PM" }, "one game: never named");
   assert.deepEqual(dueWords(show, [pickOne], { by: null, own: true }), { title: "Pick who stays", line: "Pool Party · before you start watching" });
   assert.deepEqual(dueWords(show, [pickOne], { by: "Wed 8 PM", after: "Ep 7" }), { title: "Pick who stays", line: "Pool Party · after you reveal Ep 7" });
   assert.deepEqual(dueWords(show, [replace, pickOne, due("draftTurn", "cup", "Your turn in the draft")], { by: null }), { title: "Your turn in the draft · 2 more moves", line: "Couch Cup · your pick now" }, "a turn leads");

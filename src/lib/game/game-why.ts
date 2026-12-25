@@ -63,10 +63,22 @@ export const WHY: Record<string, string | Record<string, string>> = {
     always: "Somebody on your team goes home, and you pick somebody new.",
     whenShort: "You pick somebody new only once you’ve fewer left than play.",
     windows: "You pick somebody new at set times, not as soon as somebody goes home.",
-    refill: "Nobody’s replaced till then. After that, every empty place on your team is filled.",
+    refill: "Nobody’s replaced till then. Once it’s here you fill every empty place on your team, and can swap one more.",
     none: "Whoever goes home isn’t replaced. Your team gets smaller.",
   },
   "joined.joined": { replacement: "Whoever comes in for somebody who’s gone counts for more or less than usual.", pickup: "Whoever you add after the draft counts for more or less than usual.", swap: "Whoever you swap in counts for more or less than usual.", draft: "Whoever you drafted counts for more or less than usual." },
+  "replacements.first": {
+    leastPoints: "If two of you want the same person, whoever’s behind gets them.",
+    mostPoints: "If two of you want the same person, whoever’s ahead gets them.",
+    rolling: "If two of you want the same person, you take turns going first.",
+  },
+  "refill.first": {
+    leastPoints: "If two of you want the same person, whoever’s behind gets them.",
+    mostPoints: "If two of you want the same person, whoever’s ahead gets them.",
+    rolling: "If two of you want the same person, you take turns going first.",
+  },
+  "waivers.swaps": { 0: "Nobody still in can be swapped for somebody else.", "*": "How many of yours who are still in you can swap for somebody else, each time." },
+  "waivers.often": { everyEpisode: "You can swap after every {part}.", every: "You can swap after every third {part}." },
   "waivers.order": {
     rolling: "You take turns. Whoever gets somebody goes to the back of the line.",
     leastPoints: "If two of you want the same player, whoever’s lower in the table gets them.",
