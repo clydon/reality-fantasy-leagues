@@ -1,12 +1,11 @@
 "use client";
 
-import { Crown } from "lucide-react";
+import { Crown, type LucideIcon } from "lucide-react";
 import { someNamed } from "@/lib/game/people-named";
 import { called, doorLine, doorOf, meIn } from "@/lib/game/whos-won-words";
 import { nobodyScored, winnersOf, winsIn, type Won } from "@/lib/game/whos-won";
 import type { CouchHub, GameView } from "../data";
 import { Rows, ValueRow } from "../settings/rows";
-import type { LucideIcon } from "lucide-react";
 
 // What Who's won says on the screens it opens from (page.tsx is the page): the same numbers, by the same rule, and light, since these are on every page.
 
@@ -19,9 +18,9 @@ export const anyWon = (hub: CouchHub | undefined): boolean => !!hub && winsIn(hu
 /** Somebody's own, for anywhere that says how many they've won. */
 export const winsFor = (hub: CouchHub | undefined, id: string) => (hub ? winsIn(hub.won).rows.find((r) => r.id === id) : undefined);
 
-/** A row that opens it: what it says at the end of the line, or, longer than there's room for, under its name (never cut). */
+/** A row that opens it: what it says at the end of the line, or, where the narrowest phone has no room for both, under its name. Never cut. */
 export function WonRow({ said, ...row }: { icon: LucideIcon; title: string; said: string | null; data: string; onClick: () => void }) {
-  return <ValueRow {...row} {...(said && said.length > 16 ? { line: said } : { value: said })} />;
+  return <ValueRow {...row} {...(said && row.title.length + said.length > 26 ? { line: said } : { value: said })} />;
 }
 
 /**

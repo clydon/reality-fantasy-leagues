@@ -208,6 +208,8 @@ async function taps(b, base) {
     if (!(await page.locator("[data-slide]").count())) continue;
     await page.evaluate(`((${TOP.toString()})()).scrollTo(0, 500); document.querySelector("[data-slide]").scrollTo(90, 0)`);
     await page.waitForTimeout(400);
+    // (A short page ends before the faces reach the top.)
+    const ends = await page.evaluate(`(() => { const t = (${TOP.toString()})(); return t.scrollTop + t.clientHeight >= t.scrollHeight - 2; })()`);
     const held = await page.evaluate(() => {
       const at = (n) => document.querySelector(`[data-across=${n}]`).getBoundingClientRect();
       const mid = (r) => (r.left + r.right) / 2;
@@ -215,7 +217,7 @@ async function taps(b, base) {
       const box = document.querySelector("[data-board]").getBoundingClientRect();
       return { you: at("Alex").left - box.left > 80 && at("Alex").left - box.left < 190, top: Math.round(at("Alex").top), under: ["Alex", "Riley"].every(cell), snapped: document.querySelector("[data-slide]").scrollLeft % 44 };
     });
-    say(held.you && held.top < 80 && held.under, `${c}: scrolled down and slid across, you're still in sight and every face is over its own column`, JSON.stringify(held));
+    say(held.you && (held.top < 80 || ends) && held.under, `${c}: scrolled down and slid across, you're still in sight and every face is over its own column`, JSON.stringify(held));
   }
 
   await visit(page, base, "case=behind&page=won");
