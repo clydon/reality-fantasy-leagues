@@ -632,7 +632,7 @@ async function person(pool, who, role = null) {
 
       // The hub's bell.
       const unread = (await home("alex")).notes.unread;
-      await pg.goto(`${BASE}/home?hub=focus`, { waitUntil: "load" });
+      await pg.goto(`${BASE}/home`, { waitUntil: "load" });
       await pg.locator("[data-bell]").waitFor({ timeout: 30000 });
       await pg.waitForFunction((n0) => document.querySelector("[data-bell]")?.getAttribute("data-unread") === String(n0), unread, { timeout: 15000 }).catch(() => {});
       check(unread > 0 && (await pg.locator("[data-bell]").getAttribute("aria-label")) === `Notifications: ${unread} new`, `the bell: ${unread} new, from the home read`);
@@ -648,7 +648,7 @@ async function person(pool, who, role = null) {
       const inBand = (id) => pg.locator(`[data-notes-band="${id}"] [data-note]`).count();
       check((await inBand("waiting")) + (await inBand("new")) === unread && (await inBand("earlier")) === 0, "each is waiting on you or new, none of them seen already", `${await inBand("waiting")} waiting, ${await inBand("new")} new`);
       check((await pg.locator('[data-notes-band="waiting"] [data-note]:not(:has([data-note-act]))').count()) === 0, "what's waiting on you has what to do on its own row");
-      check((await pg.locator("[data-notes-due]").count()) === 0, "no due row: the hub's plate says what's due");
+      check((await pg.locator("[data-notes-due]").count()) === 0, "no due row: Home's bar says what's due");
       check((await pg.locator('[data-row="notes-settings"]').count()) === 1, "its foot: what you're told about");
       await wide("the bell");
       await shot("bell");
@@ -659,7 +659,7 @@ async function person(pool, who, role = null) {
       check(new URL(pg.url()).pathname === "/settings" && new URL(pg.url()).searchParams.get("page") === "notifications", "what you're told about opens his page's Notifications", pg.url());
       for (let i = 0; i < 20 && (await home("alex")).notes.unread; i++) await pg.waitForTimeout(300);
       check((await home("alex")).notes.unread === 0, "and the bell, closed after a look, has been read");
-      await pg.goto(`${BASE}/home?hub=focus`, { waitUntil: "load" });
+      await pg.goto(`${BASE}/home`, { waitUntil: "load" });
       await pg.locator("[data-bell]").click();
       await pg.locator("[data-notes-sheet] [data-note]").first().waitFor({ timeout: 15000 });
       const first = pg.locator("[data-note]").filter({ hasText: "started a poll" }).first();

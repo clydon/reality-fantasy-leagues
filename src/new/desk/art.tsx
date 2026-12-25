@@ -13,7 +13,7 @@ import { ChoiceCard, DeskHeader, DeskRow, Field, IconLead, LatestHistory, Sectio
 import { SeasonNumber, ShowDeleteRow, ShowThird, useShowChange } from "./shows";
 
 // A show's Art and photos (docs/PLAN-desk-parity.md part 7b; the mock's desk-shows.js svArtPage, svSrcSheet, svFrameSheet and
-// svCrops): the Header (its page and Up next) and the Cards (Your shows and the guide), each drawn in the crops it's used in,
+// svCrops): the Header (its page and the Games page) and the Cards (posters, and small in a row), each drawn in the crops it's used in,
 // each with Where it's from (TMDB on its own, Recommended; Choose one from TMDB, the desk's Choose art; or A link, loaded and
 // previewed before it's used) and its Framing (the whole image with the main crop's window over it, dragged or moved with the
 // arrow keys, zoomed 1× to 2×, every crop redrawn as it moves). Then Cast photos by season, each to its Cast page, Find art and
@@ -24,11 +24,11 @@ import { SeasonNumber, ShowDeleteRow, ShowThird, useShowChange } from "./shows";
 const USE: Record<ArtFrameKey, [string, number][]> = {
   header: [
     ["Its page", 2.1],
-    ["Up next", 1.08],
+    ["Games", 1.3],
   ],
   cards: [
-    ["Your shows", 0.707],
-    ["The guide", 1.75],
+    ["Posters", 0.707],
+    ["Small, in a row", 1.4],
   ],
 };
 const WORD: Record<ArtFrameKey, string> = { header: "Header", cards: "Cards" };
@@ -88,7 +88,7 @@ function sourceLine(s: DeskShow, k: ArtFrameKey): ReactNode {
   return "Nothing on TMDB yet · its name on a plain card";
 }
 
-/** The person cut out of the header, in front of the show's name on the new Home (docs/PLAN-hub.md slice 6), as it looks there; and its one
+/** The person cut out of the header, in front of the show's name on Home (docs/PLAN-hub.md slice 6), as it looks there; and its one
  *  switch, for a cut-out that came out badly. Our own machine makes them (scripts/show-cuts.js), so a picture new today may have none yet. */
 function InFront({ s, busy, onChange }: { s: DeskShow; busy: boolean; onChange: (on: boolean) => void }) {
   const { cut, header } = s.art;
@@ -105,8 +105,8 @@ function InFront({ s, busy, onChange }: { s: DeskShow; busy: boolean; onChange: 
     lines: "Its name takes two lines, so it’s in front",
     edge: "Their head’s at the picture’s edge, so the name is in front",
     cover: `They’d hide ${Math.round((cut?.to.cover ?? 0) * 100)}% of the name, so it’s in front`,
-    on: "They do, on the new Home. Turn it off if they came out badly",
-    off: "Off: on the new Home the name is in front, whole",
+    on: "They do, on Home. Turn it off if they came out badly",
+    off: "Off: on Home the name is in front, whole",
   }[why ?? (on ? "on" : "off")];
   return (
     <div data-art-front={on ? "on" : "off"} className="flex items-center gap-3.5 border-t border-border py-3">
@@ -166,9 +166,9 @@ export function ArtPage({ id }: { id: string }) {
   const frame = (k: ArtFrameKey) => {
     const d = drawnOf(s, k);
     return (
-      <Section title={WORD[k]} aside={k === "header" ? "On its own page" : "Posters and the guide"}>
+      <Section title={WORD[k]} aside={k === "header" ? "On its own page and Home" : "Posters"}>
         <Crops k={k} url={d.url} frame={d.frame} name={s.name} />
-        {k === "header" && !a.header.url && a.cards.url && <p className="mb-1 text-detail leading-snug text-muted-foreground">No header of its own yet: its page and Up next show its cards&apos; art.</p>}
+        {k === "header" && !a.header.url && a.cards.url && <p className="mb-1 text-detail leading-snug text-muted-foreground">No header of its own yet: its page and Home show its cards&apos; art.</p>}
         <div className="border-b border-border">
           <DeskRow data={`art-${k}-source`} onClick={() => setSheet({ k, what: "source" })} lead={<IconLead icon={ImageIcon} />} title="Where it's from" line={sourceLine(s, k)} />
           {k === "header" && a.header.url && !sport && <InFront s={s} busy={busy} onChange={(cut) => void go({ cut })} />}

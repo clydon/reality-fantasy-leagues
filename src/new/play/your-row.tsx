@@ -9,13 +9,12 @@ import { leagueName } from "@/lib/sports/matchup";
 import { sportsGameName } from "@/lib/sports/play-name";
 import { openStartGame } from "../couch/start-game";
 import { useMySportsGames, type Couch, type Home, type useCouchHub } from "../data";
-import { isDanger } from "../hub/plate-rows";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
 import { SportGlanceChip, SportGlanceLine, SportRowMarks } from "../sports/glance-words";
 import { useGlances, useResults } from "../sports/results";
 import { useGameScores, useNow } from "../sports/scores";
-import { PlaceChip } from "../ui/place-chip";
+import { isDanger, PlaceChip } from "../ui/place-chip";
 
 // Your games in one row at the top of Games (docs/PLAN-play.md, "Games, as built"): what each is on, where you are. One that needs you says
 // what it needs, with the app's yellow dot; the move itself is Home's. A sport's games on one matchup are one card (lib/game/your-row.ts has

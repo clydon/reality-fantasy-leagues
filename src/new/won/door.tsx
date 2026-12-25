@@ -2,7 +2,7 @@
 
 import { Crown, type LucideIcon } from "lucide-react";
 import { someNamed } from "@/lib/game/people-named";
-import { called, doorLine, doorOf, meIn } from "@/lib/game/whos-won-words";
+import { called, doorOf, meIn } from "@/lib/game/whos-won-words";
 import { nobodyScored, winnersOf, winsIn, type Won } from "@/lib/game/whos-won";
 import { useSeasonArchive, type CouchHub, type GameView } from "../data";
 import { useMeMaybe } from "../session";
@@ -13,8 +13,6 @@ import { Rows, ValueRow } from "../settings/rows";
 
 /** Who's won the most, and of how many, for a row that opens it: "Riley, 4 of 7". */
 export const wonDoor = (hub: CouchHub | undefined, me: string): string | null => (hub?.won ? doorOf(hub.won, meIn(hub.won, me)) : null);
-/** And as a sentence: "Riley has won the most, 4 of 7". */
-export const wonSentence = (hub: CouchHub | undefined, me: string): string | null => (hub?.won ? doorLine(hub.won, meIn(hub.won, me)) : null);
 /** Whether a couch has finished a game together: its rows say nothing till then. */
 export const anyWon = (hub: CouchHub | undefined): boolean => !!hub?.won && winsIn(hub.won).total > 0;
 /** Somebody's own, for anywhere that says how many they've won. */

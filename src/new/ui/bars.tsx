@@ -100,16 +100,6 @@ export function Faces({ marks, ground = "var(--background)", size = 22, max = 4 
   );
 }
 
-/** A face too small for a picture (the guide's and the rail's): their initial on their colour. `className` sizes it. */
-export function TinyFace({ id, name, className }: { id: string; name: string; className: string }) {
-  const face = usePerson(id);
-  return (
-    <span className={className} style={{ background: colourOf(id, face?.colour) }}>
-      {initialOf(face?.name ?? name)}
-    </span>
-  );
-}
-
 /** GAME [YOUR] SHOW: outlined words either side of a bone plate, like a channel ident. */
 export function Wordmark() {
   return (
@@ -146,7 +136,7 @@ export function TopBar({ me, bell, couch, onStart }: { me: { id: string; name: s
           <div className="origin-left max-[419px]:scale-[0.84] max-[339px]:scale-[0.7]">
             <Wordmark />
           </div>
-          {/* A place, not a headline: muted, small, its tap target the full 44 px (the hub's Up next stays the first thing seen). */}
+          {/* A place, not a headline: muted, small, its tap target the full 44 px (what the page is for stays the first thing seen). */}
           <button
             type="button"
             data-hub-couch={couch.name}

@@ -1,20 +1,19 @@
 // Dev-only check of the first-time tour, version 3 (docs/PLAN-first-time-tour.md, src/new/tour/): a welcome card, up top, down Home a
 // section a beat, then hands on, each real thing tapped by the person (the plate's Tap it only shakes it): your moves for real (the
-// top line's page, Back to the tour), Add a show as a practice that saves nothing (and its demo), a show flipped over to your games,
-// the TV guide's filters, the reveal replayed, Start a game as a practice; kept once an account:
+// bar's page, Back to the tour), Add a show as a practice that saves nothing (and its demo), the week on TV, the reveal replayed,
+// Start a game as a practice; kept once an account:
 //   (Since 2026-12-23 it plays only when it's asked for, docs/PLAN-front-door.md part 2: each person here asks by /home?tour=1.)
 //   A. sam (results waiting; notifications allowed): the card; every step's count, words and light, down Home's beats with a dot
-//      each; your moves: hands on only on a move's plate (Tap it shakes the plate and goes nowhere, the plate itself goes to the
-//      move, Back to the tour brings Home and the step ticks, and that's no skip); sam's plate is the reveal, never opened from the
-//      tour, so the step only points at it; Add a show: Tap it shakes the tile, the tile itself opens the practice: the practice
+//      each; your moves: hands on only where the bar is a move (Tap it shakes the bar and goes nowhere, the bar itself goes to the
+//      move, Back to the tour brings Home and the step ticks, and that's no skip); one that opens real results is never opened from
+//      the tour, so the step only points at it; Add a show: Tap it shakes the tile, the tile itself opens the practice: the practice
 //      show the catalog says (the first of Survivor, The Amazing Race, The Challenge sam doesn't have) typed in, slowly enough to
 //      follow, and ringed, Where are you (left a moment, its Add to my shows shakes by itself), its finish (isn't saved; you don't
 //      need a game), Show me: the demo adds one show, Saturday Night Live, by itself, slowly enough to follow (its Add to my shows
-//      ringed and pressed before the tap); the practice shows on Your shows (bands on a couch's hub, posters solo) saying Practice;
-//      Flip a show only where a show turns over (a solo hub's posters: none on sam's bands); On TV: the still row lit, its Guide door
-//      in it, any practice card saying Practice (step 7: the guide's own page is check-hub-next.js's); the
-//      reveal: the line saying sam's real waiting episode stays sealed, Up next with
-//      results waiting on the episode the replay plays (Home drawn so for the step, then as it was), the replay of sam's last
+//      ringed and pressed before the tap); the practice shows on the row of posters, and in the week on their nights; the week lit,
+//      starting on today; the
+//      reveal: the line saying sam's real waiting episode stays sealed, Home with
+//      results waiting on the episode the replay plays (drawn so for the step, then as it was), the replay of sam's last
 //      episode with nothing that would be real (no Share, no next episode), the demo's shows gone by then; Start a game: the
 //      practice show first, its rules' moment, the Prediction Sheet chosen, Create a game with AI (coming soon), Start it in sight
 //      in the sheet's foot without scrolling (left a moment, the options scroll to their end and it shakes; the one thing yellow,
@@ -26,8 +25,9 @@
 //   B/C. alex: Skip on the welcome card keeps it (step 1); Settings › Take the tour plays it again; Escape skips it.
 //   D. sam: /home?tour=1 plays it and takes ?tour off the address.
 //   K. sam: the menu behind your picture › Take the tour plays it there and then; once played, a reload doesn't play it again.
-//   E. zt_nd_solo (no couch, one show, no game): no Start a game practice (the couch pitched), no flip, a made-up reveal (no server
+//   E. zt_nd_solo (no couch, one show, no game): no Start a game practice (the couch pitched), a made-up reveal (no server
 //      call); Turn on ends it.
+//   M. zt_nd_fresh (no couch, nothing followed): Home's first page, its one card what every hands-on step lights.
 //   F. riley with reduced motion: each step lit at once; Tap it blinks the ring and moves nothing; Start a game's rules moment
 //      still shows (a pause, not a movement).
 //   G. zt_nd_admin acting as jordan (the desk's Act as them): Home doesn't play it, and a write isn't kept.
@@ -44,7 +44,7 @@
 //   node scripts/lane.js dev                                  (the server, in another terminal; BASE from .env.local)
 //   node scripts/dev-test/check-new-tour.js [--width=390] [--shots=<dir>] [--keep]
 //
-// Brings new-fixture.js's couch up (its zt_nd_ people) and adds zt_nd_solo (on no couch, following its season), zt_nd_admin
+// Brings new-fixture.js's couch up (its zt_nd_ people) and adds zt_nd_solo (on no couch, following its season), zt_nd_fresh, zt_nd_admin
 // (a site admin) and four zt-nd-shelf shows sam follows (alex's); takes them all down at the end unless --keep (new-fixture's
 // down removes every zt_nd_ account and the zt- shows they made). The TV listings
 // are fake-listings.js with HBO's Harry Potter and Saturday Night Live under their real TVmaze ids (the demo finds them by id:
@@ -61,7 +61,6 @@ const { numbered, tourSteps } = jiti("../../src/new/tour/steps.ts");
 const { demoOf, practiceShowOf, replayOf } = jiti("../../src/new/tour/plan.ts");
 const { open, tapStage } = require("./browser");
 const fixture = require("./new-fixture");
-const { olderHome } = require("./older-home");
 const listings = require("./fake-listings");
 
 const args = process.argv.slice(2);
@@ -98,7 +97,6 @@ async function makeUser(pool, who, role = "user") {
     userId,
     await hashPassword(fixture.PASSWORD),
   ]);
-  await olderHome(pool, [userId]);
   return userId;
 }
 
@@ -170,10 +168,7 @@ function state(page, steps) {
     }
     const ring = root.querySelector("svg rect[stroke-width]");
     const n = (a) => Number(ring?.getAttribute(a) ?? 0);
-    // What the step has to tap in what's lit (the guide's filters).
-    const pr = step?.play ? hub?.querySelector(step.play)?.getBoundingClientRect() : null;
-    return {
-      play: pr ? { y: pr.top - box.top, h: pr.height } : null,
+        return {
       id: root.dataset.tour,
       lit: root.dataset.tourLit,
       count: root.querySelector("[data-tour-count]")?.textContent ?? "",
@@ -223,11 +218,9 @@ function stepChecks(who, s, plan, k) {
   check(s.count === `${nums[k]}/${of}` && s.title === want.title && s.line === want.line && s.beats === (beats > 1 ? beats : 0), `${label}: ${want.id}, its count and words`, `${s.count} ·${s.beats} "${s.title}" "${s.line}"`);
   check(ringFits(s), `${label}: ${s.target ? `lights ${s.target.sel}` : "lights nothing, the screen dims"}`, JSON.stringify({ lit: s.lit, ring: s.ring, target: s.target }));
   check(!s.wide, `${label}: nothing wider than the screen`);
-  // Taller than the room above the lower third (the guide, a night with many shows): its top in sight, or on a step with things to
-  // tap in it, those (the guide's filters) clear of the lower third.
+  // Taller than the room above the lower third (the week): its top in sight.
   const tall = !!s.target && s.target.h + 12 + 32 > s.lowerTop - 10;
   if (!tall) check(!s.target || s.target.y + s.target.h + 6 <= s.lowerTop + 1, `${label}: what's lit is clear of the lower third`, s.target && `${Math.round(s.target.y + s.target.h)} vs ${Math.round(s.lowerTop)}`);
-  else if (want.play) check(!!s.play && s.play.y >= 0 && s.play.y + s.play.h <= s.lowerTop - 1, `${label}: what's lit is taller than the room above the lower third: what's to tap in it is clear of it`, JSON.stringify({ play: s.play, lowerTop: s.lowerTop }));
   else check(s.target.y >= -1, `${label}: what's lit is taller than the room above the lower third: its top in sight`, JSON.stringify(s.target));
   check((s.act ?? null) === (want.act?.kind ?? null) && (s.skip ?? null) === (want.act?.skip ?? null), `${label}: ${want.act ? `its real thing to tap (${want.act.kind}; "${want.act.skip}")` : "nothing to tap"}`, `${s.act} "${s.skip}"`);
 }
@@ -290,8 +283,7 @@ const shook = (page, step, ring = false) =>
         if (el && !el.getClientRects().length && el.firstElementChild) el = el.firstElementChild;
         return el && el.getBoundingClientRect().width > 0 ? el : null;
       };
-      let el = step.targets.map(boxed).find(Boolean);
-      if (el && step.tap) el = el.querySelector(step.tap) ?? el;
+      const el = step.targets.map(boxed).find(Boolean);
       return !!el && el.getAnimations().length > 0;
     },
     [step, ring]
@@ -305,7 +297,7 @@ async function session(who, opts = {}) {
   return s;
 }
 /** The tour's steps for whoever's signed in, as the tour works them out (tour.tsx): from their Home, the catalog, and what's on
- *  their Home (a top line that goes somewhere, a show that flips, which sections there are and in what order). */
+ *  their Home (a bar that goes to a move, its first page, which sections there are and in what order). */
 async function stepsFor(page, { solo = false, reminders = "off" } = {}) {
   const [home, catalog] = await page.evaluate(() => Promise.all([fetch("/api/me/home").then((r) => r.json()), fetch("/api/catalog").then((r) => r.json())]));
   const practice = practiceShowOf(catalog.seasons, home);
@@ -318,13 +310,13 @@ async function stepsFor(page, { solo = false, reminders = "off" } = {}) {
       return el && el.getBoundingClientRect().width > 0 ? el : null;
     };
     const top = {};
-    for (const sel of ["[data-your-shows]", "[data-guide]", "[data-feed-list]", "[data-more-couch]"]) top[sel] = boxed(sel)?.getBoundingClientRect().top ?? null;
-    return { moves: !!hub?.querySelector("a[data-status=\"moves\"]"), flip: !!hub?.querySelector("[data-flip]"), top };
+    for (const sel of ["[data-your-shows]", "[data-guide]", "[data-feed-list]"]) top[sel] = boxed(sel)?.getBoundingClientRect().top ?? null;
+    return { moves: !!hub?.querySelector('a[data-status="moves"]:not([data-beside] *)'), first: !!hub?.querySelector("[data-first-page]"), top };
   });
   // Real results waiting on the replay's show, past the episode it replays (tour.tsx): the reveal step says they stay sealed.
   const waiting = replay ? home.shows.find((s) => s.seasonId === replay.seasonId)?.results?.reveal?.episode : null;
   const sealed = replay && waiting && waiting !== replay.n ? { now: waiting, replays: replay.n } : null;
-  let steps = tourSteps({ solo, reminders, show: practice?.name ?? null, replay: !!replay, sealed, moves: here.moves, flip: here.flip });
+  let steps = tourSteps({ solo, reminders, show: practice?.name ?? null, replay: !!replay, sealed, moves: here.moves, first: here.first });
   steps = steps.filter((s) => !s.optional || s.targets.some((sel) => here.top[sel] != null));
   const first = steps.findIndex((s) => s.part);
   if (first >= 0) {
@@ -343,6 +335,7 @@ async function stepsFor(page, { solo = false, reminders = "off" } = {}) {
   const fx = await fixture.up(pool);
   const U = fx.users;
   U.solo = await makeUser(pool, "solo");
+  U.fresh = await makeUser(pool, "fresh");
   U.admin = await makeUser(pool, "admin", "admin");
   // Solo: one show, as first run's "Just me for now" leaves someone (no couch, no game).
   await pool.query("INSERT INTO show_follows (user_id, season_id, seen_through, following) VALUES ($1, $2, 3, true) ON CONFLICT DO NOTHING", [U.solo, fx.seasonId]);
@@ -397,16 +390,16 @@ async function stepsFor(page, { solo = false, reminders = "off" } = {}) {
         k = at("moves");
         s = await onStep(page, steps, k);
         stepChecks("sam", s, plan, k);
-        // Sam's plate is the reveal (results in): never opened from the tour (real results; the reveal step replays one), so the
-        // moves step only points at it. A move's plate is tapped for real (a couch member with a move due).
-        const revealPlate = (await page.locator('[data-upnext-plate="reveal"]').count()) > 0;
-        check(revealPlate ? !steps[k].act : !!steps[k].act, "A: the moves step goes for real only to a move, never into real results", revealPlate ? "reveal plate" : "move plate");
+        // A bar that opens real results is never opened from the tour (the reveal step replays one), so the moves step only points at it;
+        // a move's is tapped for real.
+        const bar = await page.locator("[data-act]:visible").first().getAttribute("data-act").catch(() => null);
+        check(bar === "move" ? !!steps[k].act : !steps[k].act, "A: the moves step goes for real only to a move, never into real results", bar);
         if (steps[k].act) {
           await shot(page, "sam-4-moves");
           await page.click('[data-tour-act="moves"]');
           const shake = await shook(page, steps[k]);
           await page.waitForTimeout(700);
-          check(shake && /\/home$/.test(page.url()) && (await tourId(page)) === "moves", "A: Your moves: Tap it shakes the top line, and goes nowhere", page.url());
+          check(shake && /\/home$/.test(page.url()) && (await tourId(page)) === "moves", "A: Your moves: Tap it shakes the bar, and goes nowhere", page.url());
           const kept = [];
           const keep = (r) => r.url().includes("/api/me/tour") && r.method() === "POST" && kept.push(r.url());
           page.on("request", keep);
@@ -414,7 +407,7 @@ async function stepsFor(page, { solo = false, reminders = "off" } = {}) {
           await page.waitForURL(/\/show\//, { timeout: 12000 });
           const pill = await page.waitForSelector("[data-tour-back]", { timeout: 10000 });
           const said = (await pill.textContent()).replace(/\s+/g, " ").trim();
-          check(said.includes(`${nums[k]}/${of}`) && /Back to the tour/.test(said), "A: the top line goes to its show for real, with Back to the tour on that page", said);
+          check(said.includes(`${nums[k]}/${of}`) && /Back to the tour/.test(said), "A: the bar goes to its show for real, with Back to the tour on that page", said);
           await page.waitForTimeout(600);
           await shot(page, "sam-4a-moves-page");
           await page.click("[data-tour-back]");
@@ -493,45 +486,18 @@ async function stepsFor(page, { solo = false, reminders = "off" } = {}) {
         await page.click("[data-practice-close]");
         await ticked(page);
 
-        // Your shows has the show you practice-added and the demo's, for now, each saying Practice (the critique: "won't show
-        // up", then they did); on a couch's hub as bands (hub/bands.tsx), solo as posters.
-        const shelfOf = () => page.$$eval("[data-hub] [data-band], [data-hub] [data-poster]", (p) => p.map((x) => x.getAttribute("data-band") ?? x.getAttribute("data-poster")));
+        // The row of posters has the show you practice-added and the demo's, for now.
+        const shelfOf = () => page.$$eval("[data-hub] [data-tile]", (p) => p.map((x) => x.getAttribute("data-tile")));
         const shelf = await shelfOf();
-        check(demo.every((d) => shelf.includes(`tour-${d.tvmazeId}`)) && (!practice.tvmazeId || shelf.includes(`tour-${practice.tvmazeId}`)), "A: Your shows has the show you practice-added and the demo's, for now", shelf.join(", "));
-        const tagged = await page.$$eval('[data-band^="tour-"], [data-poster^="tour-"]', (p) => p.length > 0 && p.every((x) => x.querySelector("[data-practice-tag]")?.textContent?.trim() === "Practice"));
-        check(tagged && !(await page.$('[data-band]:not([data-band^="tour-"]) [data-practice-tag], [data-poster]:not([data-poster^="tour-"]) [data-practice-tag]')), "A: each practice show says Practice, and no real one does");
+        check(demo.every((d) => shelf.includes(`tour-${d.tvmazeId}`)) && (!practice.tvmazeId || shelf.includes(`tour-${practice.tvmazeId}`)), "A: the row has the show you practice-added and the demo's, for now", shelf.join(", "));
 
-        // 6: Flip a show: the corner, for real, only where a show turns over (a solo hub's posters; a couch's bands don't).
-        k = at("flip");
-        const corner = !!(await page.$("[data-hub] [data-flip]"));
-        check(corner ? k > 0 : k < 0, "A: a flip step exactly when a show on Home turns over", corner ? "a corner" : "no corner (bands)");
-        if (k > 0) {
-          s = await onStep(page, steps, k);
-          stepChecks("sam", s, plan, k);
-          await shot(page, "sam-6-flip");
-          await page.click('[data-tour-act="flip"]');
-          const flipShook = await shook(page, steps[k]);
-          await page.waitForTimeout(600);
-          check(flipShook && !(await page.$("[data-hub] [data-flipped]")), "A: Flip a show: Tap it shakes the corner, and turns nothing");
-          await tapLit(page);
-          const turned = await page.waitForSelector("[data-hub] [data-flipped]", { timeout: 4000 }).then(() => true, () => false);
-          await page.waitForTimeout(900);
-          await shot(page, "sam-6a-flipped");
-          const back = await page.waitForFunction(() => !document.querySelector("[data-hub] [data-flipped]"), null, { timeout: 8000 }).then(() => true, () => false);
-          check(turned && back, "A: the tap turns the show over to sam's games, then back");
-          await ticked(page);
-        }
-
-        // 7: On TV, the still row that opens the guide (step 7): lit, its Guide door in it, any practice show's card tagged.
+        // 6: the week on TV: lit, starting on today, the practice shows in it on their nights.
         k = at("guide");
         s = await onStep(page, steps, k);
         stepChecks("sam", s, plan, k);
         await page.waitForTimeout(800);
-        check(!!(await page.$("[data-guide] [data-on-tv-open]")), "A: the lit On TV row holds the door to the whole week's guide");
-        const practiceCards = await page.$$eval('[data-guide] [data-guide-card^="tour-"]', (c) => c.every((x) => x.querySelector("[data-practice-tag]")));
-        check(practiceCards && !(await page.$('[data-guide] [data-guide-card]:not([data-guide-card^="tour-"]) [data-practice-tag]')), "A: On TV's practice cards say Practice, and no real one does");
-        const still = await page.$eval("[data-guide]", (g) => getComputedStyle(g).animationName === "none" && ![...g.querySelectorAll("*")].some((x) => getComputedStyle(x).animationName !== "none" && !x.closest("[data-live], .animate-pulse")));
-        check(still, "A: On TV is still on the hub (the user, 2026-11-15: the guide animates, not the hub's row)");
+        const nights = await page.$$eval('[data-guide] [data-guide-card^="tour-"]', (c) => c.map((x) => x.getAttribute("data-guide-card")));
+        check(demo.every((d) => nights.some((x) => x.startsWith(`tour-${d.tvmazeId}`))), "A: the week has the demo's show, on its night", nights.join(", "));
         await shot(page, "sam-7-guide");
         await page.click("[data-tour-next]");
 
@@ -542,10 +508,9 @@ async function stepsFor(page, { solo = false, reminders = "off" } = {}) {
         const shelfAfter = await shelfOf();
         check(!shelfAfter.some((x) => x.startsWith("tour-")), "A: past the guide, the demo's shows are off Home", shelfAfter.join(", "));
         // Home as it is with results waiting, on the episode the replay plays (the user: "simulate that top card as results waiting").
-        const waiting = (await page.textContent('[data-upnext-plate="reveal"]').catch(() => "")) ?? "";
-        // The plate (step 7): its tag the episode, "Watch Episode N", its results waiting.
-        const waitingOn = (t) => new RegExp(`^(Ep|Episode)${replay.n}WatchEp(isode)?${replay.n}(Earlyr|R)esultswait`).test(t.replace(/\s+/g, ""));
-        check(waitingOn(waiting.replace(/\s+/g, "")), `A: the reveal step: Up next shows results waiting, Episode ${replay.n} (the one the replay plays)`, waiting);
+        const top = () => page.locator("[data-stage]").innerText().then((t) => t.replace(/\s+/g, " "), () => "");
+        const waiting = await top();
+        check((await page.locator('[data-stage] [data-status="reveal"]:visible').count()) > 0 && new RegExp(`Episode ${replay.n}\\b`).test(waiting), `A: the reveal step: Home shows results waiting, Episode ${replay.n} (the one the replay plays)`, waiting.slice(0, 300));
         await shot(page, "sam-8-reveal");
         await page.click('[data-tour-act="reveal"]');
         const revealShook = await shook(page, steps[k]);
@@ -567,8 +532,8 @@ async function stepsFor(page, { solo = false, reminders = "off" } = {}) {
         k = at("start");
         s = await onStep(page, steps, k);
         stepChecks("sam", s, plan, k);
-        const upAfter = (await page.textContent('[data-upnext-plate="reveal"]').catch(() => "")) ?? "";
-        check(upAfter.replace(/\s+/g, "") !== waiting.replace(/\s+/g, ""), "A: past the reveal, Up next is as it was (the tour's results waiting gone)", upAfter);
+        const upAfter = await top();
+        check(upAfter !== waiting, "A: past the reveal, Home is as it was (the tour's results waiting gone)", upAfter.slice(0, 300));
         await shot(page, "sam-9-start");
         await tapLit(page);
         await page.waitForSelector(`[data-pick-practice][data-pick-show="${practice.seasonId}"]`, { timeout: 15000 });
@@ -728,18 +693,18 @@ async function stepsFor(page, { solo = false, reminders = "off" } = {}) {
       }
     }
 
-    // ---- E. solo: no Start a game practice, no flip, a made-up reveal, Turn on ends it ----
+    // ---- E. on no couch: no Start a game practice, a made-up reveal, Turn on ends it ----
     {
       const { page, errors: e, BASE, close } = await session("solo", { notifications: true });
       const reveals = [];
       page.on("request", (r) => /\/reveal$/.test(new URL(r.url()).pathname) && reveals.push(r.url()));
       try {
         await page.goto(BASE + "/home?tour=1", { waitUntil: "domcontentloaded" });
-        await page.waitForSelector('[data-hub="solo"]', { timeout: 15000 });
+        await page.waitForSelector("[data-hub] [data-channels]", { timeout: 15000 });
         await welcome(page);
         const plan = await stepsFor(page, { solo: true });
         const { steps, of } = plan;
-        check(!steps.find((x) => x.id === "start").act && !steps.find((x) => x.id === "flip"), "E: no Start a game practice and no flip for a solo player");
+        check(!steps.find((x) => x.id === "start").act, "E: no Start a game practice for somebody on no couch");
         await page.click("[data-tour-go]");
         for (let k = 1; k < steps.length; k++) {
           const s = await onStep(page, steps, k);
@@ -766,6 +731,31 @@ async function stepsFor(page, { solo = false, reminders = "off" } = {}) {
       } finally {
         // Turn on asks the browser for a push subscription, which a headless one may refuse: that's the reminder's own toast.
         errors.push(...e.filter((x) => !/push|subscri|service ?worker/i.test(x)).map((x) => `E: ${x}`));
+        await close();
+      }
+    }
+
+    // ---- M. somebody brand new, on no couch and following nothing: Home's first page, and the tour still has something to light ----
+    {
+      const { page, errors: e, BASE, close } = await session("fresh");
+      try {
+        await page.goto(BASE + "/home?tour=1", { waitUntil: "domcontentloaded" });
+        await page.waitForSelector("[data-hub] [data-first-page]", { timeout: 15000 });
+        await welcome(page);
+        const plan = await stepsFor(page, { solo: true });
+        const { steps } = plan;
+        check(steps.filter((x) => x.act).every((x) => x.targets.includes("[data-next-thing]")), "M: every step with something to tap has the card to light", steps.map((x) => x.id).join(", "));
+        await page.click("[data-tour-go]");
+        for (let k = 1; k < steps.length; k++) {
+          const s = await onStep(page, steps, k);
+          if (steps[k].act) stepChecks("fresh", s, plan, k);
+          if (k < steps.length - 1) await page.click("[data-tour-next]");
+        }
+        await shot(page, "fresh-done");
+        await endWith(page, () => page.click("[data-tour-explore]"));
+        check(true, "M: it plays through on Home's first page");
+      } finally {
+        errors.push(...e.map((x) => `M: ${x}`));
         await close();
       }
     }
@@ -885,8 +875,8 @@ async function stepsFor(page, { solo = false, reminders = "off" } = {}) {
       const { page, errors: e, BASE, close } = await open({ user: "zt_nd_alex", pass: fixture.PASSWORD, width: WIDTH, height: 844, headers: HEADERS });
       try {
         await page.goto(BASE + "/home", { waitUntil: "domcontentloaded" });
-        await page.click("[data-foot-start]", { timeout: 20000 });
-        await page.click("[data-pick-show]", { timeout: 10000 });
+        await page.goto(BASE + "/home?start=1", { waitUntil: "domcontentloaded" });
+        await page.click("[data-pick-show]", { timeout: 20000 });
         // Start a game (B1): the gallery, Describe your game at its foot; a game's screen with Start in the foot.
         await page.waitForSelector("[role=dialog][data-open] [data-gallery=gallery]", { timeout: 60000 });
         check(!!(await page.$("[role=dialog][data-open] [data-gallery-describe]")) && !(await page.$("[data-practice]")), "J: the real Start a game: Describe your game, our AI (and no Practice strip)");

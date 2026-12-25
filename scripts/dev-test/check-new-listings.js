@@ -1,4 +1,4 @@
-// Dev-only check for all of TV in the guide and the daily listings job (docs/PLAN-new-design.md step 11 part 2), against the
+// Dev-only check for all of TV in Home's week and the daily listings job (docs/PLAN-new-design.md step 11 part 2), against the
 // dev server, on new-fixture.js's couch plus guide-fixture.js's shows, with the stand-in TVmaze (fake-listings.js: its own
 // shows plus a week of ZT listings this check adds, ids 990100 and up) and the stand-in bot (fake-bot.js).
 //   API:
@@ -12,13 +12,10 @@
 //     a show TVmaze didn't say changed not asked about, a listed show's next season made when announced (a set-up show's
 //     with a rulebook); shows linked by name: one added by name takes the listing's season (its number, its episodes), one
 //     with a schedule only gains the link.
-//   In a real browser at --width (390 by default), as alex: tomorrow's Also on (the most watched three in time order, his
-//   own Late Show and the couch's Traitors left out, and since step 14 part 2 a daily streaming soap, the most watched, kept in
-//   tv_listings but on no day of Also on), the guide's switch (Couch to begin with: no listings, no credit in the foot;
-//   Competitions: only the listings whose blurbs say so, or set up here as one, kept on the phone; All TV again), "2 more on TV" and the evening sheet (after midnight is the night
-//   before's), a listing's sheet, Hide from guide with Undo, hiding from the evening sheet and Show again, Add to my shows
-//   from the evening sheet (where you are, then it's his: on his guide, out of Also on), the show added by name on his guide
-//   at its listing's time, a drop's day ("Streaming"), the TVmaze credit, no titles anywhere; nothing wider than the screen,
+//   In a real browser at --width (390 by default), as alex: tomorrow in Home's week (his own and the couch's first, then the evening's
+//   most worth watching: never the news, daytime, abroad, or a daily streaming soap), a drop's day, the day's whole list by the hour
+//   (after midnight is the night before's), one added from it (where you are, then it's his, once), what he'd hidden from the TV guide
+//   left out and brought back, the show added by name at its listing's time, no titles anywhere; nothing wider than the screen,
 //   no page errors. Screenshots go to <outDir>.
 //
 //   npm run dev                                                  (in another terminal; .env.local needs CRON_SECRET)
@@ -304,134 +301,84 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         check(over <= 1, `${what}: nothing wider than the screen`, `${over}px`);
       };
       const errorsOf = () => b.errors.filter((e) => !/Failed to load resource/.test(e)).concat(b.errors.filter((e) => /Failed to load resource/.test(e)).slice(favicon));
-      const toast = () => pg.locator("[role=status]").last();
       const sheet = () => pg.locator("[role=dialog][data-open]");
       const closed = () => sheet().waitFor({ state: "detached" }).catch(() => {});
-      const reel = (x) => pg.evaluate((left) => (document.querySelector("[data-guide] .overflow-x-auto").scrollLeft = left), x);
-      const toGuide = async () => {
-        await pg.locator("[data-guide]").scrollIntoViewIfNeeded();
-        await pg.evaluate(() => window.scrollBy(0, -70));
+      const week = async () => {
+        await pg.goto(`${BASE}/home`, { waitUntil: "load" });
+        await pg.locator("[data-below-week]").waitFor({ timeout: 30_000 });
+        await pg.waitForTimeout(800);
       };
-      const alsoNames = (offset) => pg.locator(`[data-also-on='${offset}'] [data-listing]`).evaluateAll((xs) => xs.map((x) => x.getAttribute("aria-label").split(",")[0]));
-      const listing = (id, offset = 1) => pg.locator(`[data-also-on='${offset}'] [data-tvmaze='${id}']`);
+      /** A day's row: whose each poster is (a season, or its listing's id), and its name. */
+      const row = (offset) => pg.locator(`[data-guide-day='${offset}'] [data-guide-card]`).evaluateAll((xs) => xs.map((x) => [x.getAttribute("data-guide-card").split(/[@:]/)[0], x.querySelector("[data-below-card]").getAttribute("data-below-card")]));
+      const card = (id, offset = 1) => pg.locator(`[data-guide-day='${offset}'] [data-guide-card^="${id}"]`);
+      /** The day whole, as its list has it. */
+      const list = async (offset) => {
+        await pg.locator(`[data-week-rest='${offset}']`).evaluate((e) => e.click());
+        await pg.locator(`[data-day-list='${offset}']`).waitFor({ timeout: 10_000 });
+        await pg.waitForTimeout(400);
+        return pg.locator(`[data-day-list='${offset}'] [data-day-row]`).evaluateAll((xs) => xs.map((x) => x.querySelector("b").textContent));
+      };
 
-      // The guide's switch (2026-10-27): Couch to begin with (no TV listings, no credit in the foot), then All TV.
-      const tvSwitch = pg.locator("[data-guide-tv]");
-      const switched = (to) => pg.waitForFunction((v) => document.querySelector("[data-guide-tv]")?.getAttribute("data-guide-tv") === v, to, { timeout: 10_000 }).catch(() => {});
-      await pg.goto(`${BASE}/home`, { waitUntil: "load" });
-      await tvSwitch.waitFor({ timeout: 30_000 });
-      await pg.waitForTimeout(800);
-      const namedCard = pg.locator(`[data-guide-card="${namedSeason.id}:1"]`);
-      check((await tvSwitch.getAttribute("data-guide-tv")) === "couch" && (await tvSwitch.locator("[aria-checked=true]").textContent()) === "Couch", "the guide's switch: Couch to begin with");
-      check((await pg.locator("[data-also-on]").count()) === 0 && (await namedCard.count()) === 1, "Couch: the couch's shows and his, no TV listings");
-      check(!/TVmaze/.test(await pg.locator("[data-guide-foot]").textContent()), "no TVmaze credit in the foot (it's on the sheets)");
-      await toGuide();
-      await shot("guide-couch-default");
-      await wide("the guide with its switch");
-      await tvSwitch.locator("[data-guide-tv-choice='all']").click();
-      await switched("all");
-      await pg.locator("[data-also-on='1']").waitFor({ timeout: 10_000 });
-      await pg.waitForTimeout(300);
-      check((await alsoNames(1)).join() === "ZT Prime A,ZT Prime B,ZT Prime C", "All TV: tomorrow's Also on, the three most watched, in time order", (await alsoNames(1)).join());
-      check(/2 more on TV/.test(await pg.locator("[data-also-more='1']").textContent()), "and 2 more on TV");
-      check(/^Also on$/i.test((await pg.locator("[data-also-on='1'] .type-caption").first().textContent()).trim()), "under alex's own shows: Also on");
-      const allAlso = await pg.locator("[data-also-on] [data-listing]").evaluateAll((xs) => xs.map((x) => x.getAttribute("data-tvmaze")));
-      check(!allAlso.includes("990101") && !allAlso.includes("990002"), "his Late Show and the couch's Traitors aren't in Also on", allAlso.join());
-      check(!allAlso.some((x) => ["990105", "990106", "990108", "990109"].includes(x)), "nor daytime, news, abroad or another language");
-      check(!allAlso.includes("990114"), "nor the daily streaming soap, on any day (step 14 part 2), though it's the most watched", allAlso.join());
-      check(/7:00 PM/.test(await namedCard.textContent()), "ZT Named Show (added by name) is on his guide tomorrow at 7 PM", await namedCard.textContent().catch(() => ""));
-      await toGuide();
-      await reel(150);
-      await shot("also-on-tomorrow");
-      await wide("the hub with Also on");
-      const dropDay = pg.locator("[data-also-on='2']");
-      check(/Streaming/.test(await dropDay.locator("[data-tvmaze='990107']").textContent()) && /3 episodes/.test(await dropDay.locator("[data-tvmaze='990107']").textContent()), "the day after: the drop, Streaming, 3 episodes");
-      check(!TITLES.test(await pg.locator("[data-guide]").innerText()), "no episode titles on the guide");
+      // ---- Home's week: tomorrow, mine and the couch's before the rest of TV ----
+      await week();
+      const tomorrow = await row(1);
+      const [ids, says] = [tomorrow.map((x) => x[0]), tomorrow.map((x) => x[1])];
+      const firstOfTv = ids.findIndex((x) => /^9901\d\d$/.test(x));
+      check(firstOfTv > 0 && says.slice(0, firstOfTv).some((x) => /Late Show/.test(x)) && !says.slice(firstOfTv).some((x) => /Late Show|Traitors/.test(x)), "tomorrow: his own and the couch's first, and never again among the rest", says.join(", "));
+      check(["ZT Prime A", "ZT Prime B", "ZT Prime C", "ZT Prime D"].every((x) => says.slice(firstOfTv).includes(x)), "then the evening's most worth watching", says.join(", "));
+      check(!ids.some((x) => ["990105", "990106", "990108", "990109"].includes(x)), "never daytime, the news, a service abroad or another language", ids.join(", "));
+      check(!(await pg.locator('[data-guide-card^="990114@"]').count()), "nor the daily streaming soap, on any day, though it's the most watched");
+      const named = card(`${namedSeason.id}:1`);
+      check((await named.count()) === 1 && /7 PM/.test(await named.innerText()), "ZT Named Show (added by name) is his, tomorrow at 7 PM", await named.innerText().catch(() => ""));
+      const drop = card(990107, 2);
+      check((await drop.count()) === 1 && /Any time/.test(await drop.innerText()), "the day after: the drop, any time", await drop.innerText().catch(() => ""));
+      check(!TITLES.test(await pg.locator("[data-hub]").innerText()), "no episode titles on Home");
+      await pg.locator('[data-below="week"]').scrollIntoViewIfNeeded();
+      await pg.locator('[data-below-day="1"]').click();
+      await pg.waitForTimeout(700);
+      await shot("home-week-tomorrow");
+      await wide("Home's week");
 
-      // Competitions, kept on the phone; Couch again; All TV for the rest.
-      await tvSwitch.locator("[data-guide-tv-choice='comps']").click();
-      await switched("comps");
-      check((await alsoNames(1)).join() === "ZT Prime D,ZT Prime B", "Competitions: tomorrow's Also on is the two competitions, in time order", (await alsoNames(1)).join());
-      check((await pg.locator("[data-also-more='1']").count()) === 0 && (await pg.locator("[data-also-on='2'] [data-tvmaze='990107']").count()) === 0, "with nothing more, and the scripted drop's day without it");
-      check((await namedCard.count()) === 1, "his own shows stay on the guide");
-      await toGuide();
-      await reel(150);
-      await shot("guide-competitions");
-      await pg.reload({ waitUntil: "load" });
-      await tvSwitch.waitFor({ timeout: 30_000 });
-      await pg.locator("[data-also-on='1']").waitFor({ timeout: 10_000 }).catch(() => {});
-      check((await tvSwitch.getAttribute("data-guide-tv")) === "comps" && (await alsoNames(1)).join() === "ZT Prime D,ZT Prime B", "kept on the phone: still Competitions after a reload", (await alsoNames(1)).join());
-      await tvSwitch.locator("[data-guide-tv-choice='couch']").click();
-      await switched("couch");
-      check((await pg.locator("[data-also-on]").count()) === 0, "Couch again: no TV listings");
-      await tvSwitch.locator("[data-guide-tv-choice='all']").click();
-      await pg.locator("[data-also-on='1']").waitFor({ timeout: 10_000 });
-      check((await alsoNames(1)).join() === "ZT Prime A,ZT Prime B,ZT Prime C", "All TV: as it was", (await alsoNames(1)).join());
-
-      // A listing's sheet; Hide from guide with Undo.
-      await listing(990100).click();
-      const ls = pg.locator("[data-listing-sheet='990100']");
-      await ls.waitFor();
-      const lsText = await sheet().textContent();
-      check(/ZT Prime A/.test(lsText) && /On TV/.test(lsText) && /8:00 PM/.test(lsText) && /Nobody on the couch watches it yet/.test(lsText) && /TVmaze/.test(lsText), "a listing's sheet: when it's on, nobody on the couch watches it, the TVmaze credit", lsText.slice(0, 200));
-      await pg.waitForTimeout(400);
-      await shot("listing-sheet");
-      await ls.locator("[data-listing-hide]").click();
-      await pg.locator("[data-guide-hidden]").waitFor();
-      check(/ZT Prime A is hidden from your guide/.test(await toast().textContent()), "Hide from guide: the toast says so");
-      check((await listing(990100).count()) === 0 && /1 hidden/.test(await pg.locator("[data-guide-hidden]").textContent()), "it's off the guide: 1 hidden");
-      check((await alsoNames(1)).join() === "ZT Prime D,ZT Prime B,ZT Prime C", "the next most watched moves up (in time order)", (await alsoNames(1)).join());
-      check((await pool.query("SELECT show_id, tvmaze_id, name FROM guide_hidden WHERE user_id = $1", [fx.users.alex])).rows.some((x) => x.tvmaze_id === 990100 && x.show_id === null), "saved as a listing");
-      await toast().getByRole("button", { name: "Undo" }).click();
-      await listing(990100).waitFor();
-      check((await pg.locator("[data-guide-hidden]").count()) === 0, "Undo brings it back");
-      await closed();
-
-      // N more on TV: the whole evening; hide one there; add one from there.
-      await pg.locator("[data-also-more='1']").click();
-      const ev = pg.locator("[data-evening-sheet='1']");
-      await ev.waitFor();
-      const evRows = await ev.locator("[data-evening-row]").evaluateAll((xs) => xs.map((x) => x.querySelector("b").textContent));
-      check(evRows.join() === "ZT Prime A,ZT Prime D,ZT Prime B,ZT Prime C,ZT After Midnight", "the evening sheet: the whole evening by time, 12:35 AM last (the night before's)", evRows.join());
-      check(/Tomorrow on TV/.test(await sheet().textContent()), "titled Tomorrow on TV");
-      await pg.waitForTimeout(400);
-      await shot("evening-sheet");
-      await ev.locator("[data-evening-row][data-tvmaze='990104'] [data-evening-hide]").click();
-      await pg.waitForFunction(() => !document.querySelector("[data-evening-row][data-tvmaze='990104']"), null, { timeout: 10_000 }).catch(() => {});
-      check((await ev.locator("[data-evening-row]").count()) === 4 && /ZT Prime D is hidden/.test(await toast().textContent()), "hidden from the evening sheet: its row goes");
-      await ev.locator("[data-evening-row][data-tvmaze='990102'] [data-evening-add]").click();
+      // The whole evening, by the hour; one added from it.
+      const all = await list(1);
+      check(all.at(-1) === "ZT After Midnight" && ["ZT Prime A", "ZT Prime D", "ZT Prime B", "ZT Prime C"].every((x, k, xs) => all.includes(x) && (!k || all.indexOf(xs[k - 1]) < all.indexOf(x))), "the day whole, by the hour, 12:35 AM last (the night before's)", all.join(", "));
+      check(/TVmaze/.test(await sheet().innerText()), "with where it's from");
+      await shot("day-list");
+      await pg.locator('[data-day-add="ZT Prime B"]').click();
       const where = pg.locator("[data-add-listing='990102']");
       await where.waitFor();
       await where.locator("[data-where-save]").waitFor();
-      check(/Where are you in ZT Prime B/.test(await sheet().textContent()), "Add to my shows asks where you are (from its listing)");
+      check(/Where are you in ZT Prime B/.test(await sheet().last().innerText()), "Add asks where you are (from its listing)");
       await pg.waitForTimeout(400);
       await shot("add-from-listing");
       await where.locator("[data-where-save]").click();
-      await pg.waitForFunction(() => /ZT Prime B 1 added to your shows/.test(document.querySelector("[role=status]:last-of-type")?.textContent ?? "") || [...document.querySelectorAll("[role=status]")].some((x) => /ZT Prime B 1 added/.test(x.textContent)), null, { timeout: 15_000 }).catch(() => {});
+      await pg.waitForFunction(() => [...document.querySelectorAll("[role=status]")].some((x) => /ZT Prime B 1 added/.test(x.textContent)), null, { timeout: 15_000 }).catch(() => {});
       // It gets ready by itself now (Getting it ready), so it isn't "not a game yet" for long.
       check([...(await pg.locator("[role=status]").allTextContents())].some((x) => /ZT Prime B 1 added to your shows/.test(x)), "added: ZT Prime B 1", (await pg.locator("[role=status]").allTextContents()).join(" | "));
       const primeB = await showOf(990102);
       const primeBSeason = primeB ? (await seasonsOf(primeB.id))[0] : null;
       check(!!primeBSeason && (await pool.query("SELECT following FROM show_follows WHERE user_id = $1 AND season_id = $2", [fx.users.alex, primeBSeason.id])).rows[0]?.following === true, "a show made from its listing, followed by alex");
+      await week();
+      const since = (await row(1)).map((x) => x[0]);
+      check(since.includes(primeBSeason?.id) && !since.includes("990102"), "it's his in the week now, once", since.join(", "));
+
+      // What somebody hid while this was a TV guide: still left out, and one tap has it back.
+      const hid = await as.alex.call("POST", "/api/me/guide/hidden", { tvmazeId: 990100, name: "ZT Prime A", hidden: true });
+      check(hid.status === 200 && hid.body.hidden.some((x) => x.tvmazeId === 990100), "hidden, as the TV guide's Hide did", JSON.stringify(hid.body));
+      await week();
+      check(!(await row(1)).some((x) => x[0] === "990100") && !(await list(1)).includes("ZT Prime A"), "it's in neither the row nor the day's list");
+      const back = pg.locator("[data-day-hidden]");
+      check(/You hid ZT Prime A/.test(await back.innerText()), "which says so");
+      await back.scrollIntoViewIfNeeded();
+      await shot("day-hidden");
+      await back.getByRole("button").click();
+      await back.waitFor({ state: "detached", timeout: 10_000 }).catch(() => {});
+      check((await pg.locator("[data-day-list='1'] [data-day-row]").evaluateAll((xs) => xs.map((x) => x.querySelector("b").textContent))).includes("ZT Prime A"), "and Show it has it back");
+      await pg.keyboard.press("Escape");
       await closed();
-      await pg.locator(`[data-guide-card="${primeBSeason.id}:1"]`).waitFor({ timeout: 15_000 }).catch(() => {});
-      check((await pg.locator(`[data-guide-card="${primeBSeason.id}:1"]`).getAttribute("data-tie")) === "watches", "it's on his guide now (dashed: watched, not played)");
-      check((await listing(990102).count()) === 0 && !(await alsoNames(1)).includes("ZT Prime B"), "and out of Also on", (await alsoNames(1)).join());
-      await toGuide();
-      await reel(150);
-      await shot("added-on-guide");
-      // Show again from "1 hidden" (Prime D).
-      await pg.locator("[data-guide-hidden]").click();
-      const hl = pg.locator("[data-guide-hidden-list]");
-      await hl.waitFor();
-      check((await hl.locator("[data-hidden-row]").count()) === 1 && /ZT Prime D/.test(await hl.textContent()), "the hidden sheet lists the listing");
-      await hl.getByRole("button", { name: "Show again" }).click();
-      await closed();
-      await pg.waitForFunction(() => !document.querySelector("[data-guide-hidden]"), null, { timeout: 10_000 }).catch(() => {});
-      check((await pg.locator("[data-guide-hidden]").count()) === 0 && (await alsoNames(1)).includes("ZT Prime D"), "Show again: back in Also on", (await alsoNames(1)).join());
       const bodyText = await pg.locator("body").innerText();
       check(!TITLES.test(bodyText), "no episode titles anywhere", (new RegExp(`.{0,60}(${TITLES.source}).{0,60}`).exec(bodyText) || [""])[0]);
-      await wide("the hub after adding");
+      await wide("Home after adding");
       check(errorsOf().length === 0, "no page errors", errorsOf().join(" | "));
     }
   } catch (e) {

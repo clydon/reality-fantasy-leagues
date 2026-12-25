@@ -6,13 +6,13 @@ import { listedLeague, listedTeam } from "./find";
 import type { SportsProvider } from "./types";
 
 // Following a team (docs/PLAN-start-a-game-gpt.md U1, "U1 sports on the couch's calls", 2026-11-09; migration 0307): a team's sheet's
-// Follow. A follow adds no game by itself: it says whose games lead the guide's Sports. The couch's teams are those anyone on the
+// Follow. A follow adds no game by itself: it says whose games Home shows. The couch's teams are those anyone on the
 // couch follows, plus those in the games its leagues play (their seasons' linked events). A follow keeps the team's name and mark
-// as its league's list has them when followed, so the guide draws them without reading a list.
+// as its league's list has them when followed, so they're drawn without reading a list.
 //
 // Following a league (docs/PLAN-sports-couch.md A3; migration 0313; docs/design-round/league-follow-spec.md): a league you follow
-// has its card in Your shows, no team needed. Following a team follows its league too, so league_follows alone answers "is the
-// NFL on my shows?"; unfollowing a league takes its card off and leaves its teams followed. Your team in a league (`myTeam`) is the
+// has its line on Home, no team needed. Following a team follows its league too, so league_follows alone answers "is the
+// NFL one of mine?"; unfollowing a league takes its line off and leaves its teams followed. Your team in a league (`myTeam`) is the
 // first you followed there, changeable on the team's sheet; unfollowing it passes it to the next you followed there.
 
 export interface FollowedTeam {

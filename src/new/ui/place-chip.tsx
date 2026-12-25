@@ -1,5 +1,8 @@
 "use client";
 
+/** A place that can still be lost: below the next cut, or down to the last life. Its chip is in Live Red (`tone` "danger"). */
+export const isDanger = (chip: string | null | undefined) => chip === "At risk" || chip === "1 life";
+
 /**
  * A game's place at a glance (docs/design-round/l1-views-shape.md, "The place chip"): the composer's chip form (modules.ts) drawn one way
  * on every view that names a game. A place ("2nd") in `type-num` 24 in the ink; a number with its unit ("2 lives") with the unit small and

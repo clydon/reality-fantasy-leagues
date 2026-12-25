@@ -4,7 +4,7 @@
 import { memo, useState, type ReactNode } from "react";
 import { ArrowUpRight, BarChart3, ChevronRight, History } from "lucide-react";
 import { canAsk, canLeave, eps, factOf, outWords, stepAside, type Hub, type Note, type Person, type Watch } from "@/lib/hub/channels";
-import { finishedWords } from "@/lib/hub/words";
+import { cap, finishedWords } from "@/lib/hub/words";
 import type { Couch, CouchHub } from "../../data";
 import { openCouchSheet } from "../../couch/couch-sheets";
 import { ordinal } from "../../games";
@@ -25,7 +25,7 @@ export const WhoSheet = memo(function WhoSheet({ h, hub, couch, id, onClose, ask
   const w = h.watches.find((x) => x.id === (id ?? last));
   const n = w?.who.length ?? 0;
   return (
-    <Sheet open={!!id} onOpenChange={(o) => !o && onClose()} title={w?.name ?? ""} subtitle={w ? `${n === 1 ? "One of you watches" : `${n} of you watch`} it · ${outWords(w)}` : ""}>
+    <Sheet open={!!id} onOpenChange={(o) => !o && onClose()} title={w?.name ?? ""} subtitle={w ? `${n > 1 ? `${n} of you watch` : w.who[0]?.p.you ? "You watch" : "One of you watches"} it · ${outWords(w)}` : ""}>
       {w && <Who h={h} hub={hub} couch={couch} w={w} close={onClose} asking={asking} seen={seen} leave={leave} read={read} />}
     </Sheet>
   );
@@ -59,9 +59,11 @@ function Who({ h, hub, couch, w, close, asking, seen, leave, read }: { leave: (x
           <div key={p.id} data-who-row={p.id} className="flex items-center gap-3 border-t border-border first:border-t-0">
             <button
               type="button"
+              // (On no couch there's only me, and nobody to be a sheet for.)
+              disabled={!couch}
               onClick={() => {
                 close();
-                openCouchSheet({ kind: "person", couchId: couch?.id ?? "", userId: p.id });
+                openCouchSheet({ kind: "person", couchId: couch!.id, userId: p.id });
               }}
               className="nd-press flex min-h-[64px] min-w-0 flex-1 items-center gap-3.5 text-left"
             >
@@ -70,7 +72,7 @@ function Who({ h, hub, couch, w, close, asking, seen, leave, read }: { leave: (x
                 <b className="block text-row font-bold">{p.you ? "You" : p.name}</b>
                 <span className="block text-detail text-muted-foreground">{said(p, n, away)}</span>
               </span>
-              {!canAsk(p, w, n) && !mine(p) && !behind(p, n) && <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />}
+              {couch && !canAsk(p, w, n) && !mine(p) && !behind(p, n) && <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />}
             </button>
             {mine(p) && (
               <button type="button" data-who-seen={next} onClick={() => seen(w, next!)} className={PILL}>
@@ -143,20 +145,24 @@ const More = ({ icon, title, line }: { icon: ReactNode; title: string; line: str
 export function ShelfSheet({ watches, now, open, onOpenChange }: { watches: Watch[]; now: number; open: boolean; onOpenChange: (o: boolean) => void }) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title="Finished" subtitle="One comes back to your row when somebody starts it">
-      <div className="grid grid-cols-3 gap-x-3 gap-y-5">
-        {watches.map((w) => (
-          <NavLink key={w.id} href={paths.show(w.id)} data-shelf={w.id} className="nd-press block">
-            <span className="relative block aspect-[2/3] overflow-hidden rounded-[4px] bg-card">
-              <Poster w={w} />
-            </span>
-            <span className="mt-2 block text-row font-semibold leading-tight">{w.full}</span>
-            <span className="mt-0.5 block text-detail text-muted-foreground">{w.finishedAt ? finishedWords(w.finishedAt, now).replace(/^./, (x) => x.toUpperCase()) : `All ${eps(w, w.total)}`}</span>
-          </NavLink>
-        ))}
-      </div>
+      <Shelf watches={watches} now={now} />
     </Sheet>
   );
 }
+/** Finished seasons, three across: each its poster, its name, and when. */
+export const Shelf = ({ watches, now }: { watches: Watch[]; now: number }) => (
+  <div className="grid grid-cols-3 gap-x-3 gap-y-5">
+    {watches.map((w) => (
+      <NavLink key={w.id} href={paths.show(w.id)} data-shelf={w.id} className="nd-press block">
+        <span className="relative block aspect-[2/3] overflow-hidden rounded-[4px] bg-card">
+          <Poster w={w} />
+        </span>
+        <span className="mt-2 block text-row font-semibold leading-tight">{w.full}</span>
+        <span className="mt-0.5 block text-detail text-muted-foreground">{w.finishedAt ? cap(finishedWords(w.finishedAt, now)) : `All ${eps(w, w.total)}`}</span>
+      </NavLink>
+    ))}
+  </div>
+);
 
 /** The season as one line, everyone's face at the last one they've seen, by share of its width (any phone's). */
 export function Season({ w, size = 30 }: { w: Watch; size?: number }) {

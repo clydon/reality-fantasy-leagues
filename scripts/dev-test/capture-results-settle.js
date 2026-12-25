@@ -180,7 +180,7 @@ function fullAnswer(prompt, { eric = true, devin = true } = {}) {
     console.log(`tie-break: ${tb.job?.kind ?? "none"} ${tb.ok === true ? "ok" : JSON.stringify(tb).slice(0, 160)}`);
     await new Promise((r) => setTimeout(r, 2500));
     const jordan = await browser(fixture.username("jordan"));
-    await jordan.goto(`${BASE}/home?hub=focus`, { waitUntil: "load" });
+    await jordan.goto(`${BASE}/home`, { waitUntil: "load" });
     await jordan.locator("[data-bell]").waitFor({ timeout: 30000 });
     await jordan.locator("[data-bell]").click();
     await jordan.locator("[data-notes-sheet]").waitFor({ timeout: 15000 });

@@ -4,9 +4,9 @@ import { requireAuth } from "@/lib/server/auth-helpers";
 import { myGames, myGameTimes, mySportSeasons } from "@/lib/server/sports/mine";
 import { stopwatch } from "@/lib/server/timing";
 
-// The games you play, by their provider's ids, with your pick on each (src/lib/server/sports/mine.ts): the hub's scores strip puts
+// The games you play, by their provider's ids, with your pick on each (src/lib/server/sports/mine.ts): Home and the Games sheet put
 // them among your teams' games (docs/PLAN-sports-couch.md A1); and each sports season your games and your couches' games are on,
-// with its league, for each league's card in Your shows (A2); and when each of your games is played (on now, next, over), for a
+// with its league, for each league's games (A2); and when each of your games is played (on now, next, over), for a
 // league's Your games (docs/design-round/couch-quiet-journey.md). Yours alone: never kept at the edge.
 export const GET = apiRoute(async (req) => {
   const sw = stopwatch("mine");

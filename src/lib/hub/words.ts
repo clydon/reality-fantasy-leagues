@@ -65,7 +65,7 @@ export function cutAt(text: string, n: number): string {
   return `${s.slice(0, at > n * 0.5 ? at : n - 1).replace(/[\s,.;:!?'"“”‘’(-]+$/, "")}…`;
 }
 
-/** Someone's waiting on these now (next-show.ts movesByDue puts them first too). */
+/** Someone's waiting on these now (hub/due.ts movesByDue puts them first too). */
 export const NOW_KINDS = new Set(["draftStart", "draftTurn", "blindDraft"]);
 
 /** By when a move is due: "locks in 40 minutes", "by 8 PM tonight", "by Wednesday, 8 PM"; at your own pace, before you watch. */

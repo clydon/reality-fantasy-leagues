@@ -6,7 +6,7 @@ import { ChevronRight } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { NavLink } from "../../nav";
 import { paths } from "../../routes";
-import { moveHref } from "../../hub/sections";
+import { moveHref } from "../../hub/move-href";
 import { moveCard } from "../../show/moves";
 import { PlaceChip } from "../../ui/place-chip";
 import { showWords } from "@/lib/game/show-words";

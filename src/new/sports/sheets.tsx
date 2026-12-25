@@ -18,7 +18,7 @@ import { MakeGameSheet } from "./make-sheet";
 export { gameDoor, toTheMove };
 
 // The sports sheets (docs/PLAN-start-a-game-gpt.md U1's sports slice): one game's, and Start a game on a team's games, opened from
-// anywhere (the guide's Sports, a search's row, a sport's season) with openSports. A team opened this way goes to its page
+// anywhere (a search's row, a sport's season) with openSports. A team opened this way goes to its page
 // (docs/PLAN-sports-couch.md B2: src/new/screens/team-page.tsx; it was a sheet until then), as a league goes to its own (B1:
 // src/new/screens/league-page.tsx, built from the league's parts below).
 
@@ -167,7 +167,7 @@ export function useLeagueWeek(league: string, from: string | null = null, to: st
   return { days, games: days.flatMap((d) => d.games), loading: week.isLoading, error: week.isError, refetch: week.refetch };
 }
 
-/** A league's week, day by day, each game the guide's row (a tap: the home side's sheet). */
+/** A league's week, day by day, each game a row (a tap: the home side's sheet). */
 export function LeagueDays({ league, leagueName, from, to }: { league: string; leagueName: string; from?: string | null; to?: string | null }) {
   const { days, loading } = useLeagueWeek(league, from ?? null, to ?? null);
   return (

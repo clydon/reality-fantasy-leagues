@@ -44,7 +44,7 @@ import { seasonTail } from "@/lib/game/season-name.js";
 //          open for the next one.
 //   where  Where you are in a season (the show space's Change, Add to my shows, The couch is watching's Add): the stepper,
 //          then saved, following it if you weren't.
-//   listing  Add to my shows from a TV listing (the guide's Also on, step 11 part 2): where you are, read from the listing's
+//   listing  Add to my shows from a TV listing (Home's week, step 11 part 2): where you are, read from the listing's
 //          season as Add a show does, then added; `then` goes on from there (part 3: Plan a watch along on the show it made).
 // Add a show also runs as the first-time tour's practice (docs/PLAN-first-time-tour.md version 2): the same sheet with a Practice
 // strip, the show's name typed in for you and its row ringed, and every save (follow, add from a listing, add by name) ending in
@@ -551,7 +551,7 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
             line={step.labels.length ? `${listOf(step.labels.map(said))} ${step.labels.length > 1 ? "aren't" : "isn't"} saved either: just for the tour.` : "Nothing was saved: it was all practice."}
             onDone={() => onOpenChange(false)}
           >
-            <PracticeNote>Shows you add land on your Home, and in your couch&rsquo;s TV guide when you share what you watch.</PracticeNote>
+            <PracticeNote>Shows you add land on your Home, and in your couch&rsquo;s week on TV when you share what you watch.</PracticeNote>
           </PracticeFinish>
         )}
         {step?.kind === "ready" && <AddedReady seasonId={step.seasonId} onDone={() => onOpenChange(false)} />}

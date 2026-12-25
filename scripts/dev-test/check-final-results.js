@@ -106,9 +106,12 @@ function fullAnswer(prompt) {
     const { page, BASE, errors } = b;
     const shot = (name) => shots && page.screenshot({ path: path_.join(shots, `${name}.png`) });
     await page.goto(`${BASE}/home`, { waitUntil: "load" });
-    await page.locator("[data-upnext=reveal]").waitFor({ timeout: 30000 });
-    const status = await page.locator("[data-upnext=reveal]").innerText();
-    check(/Watch Ep(isode)? 6/i.test(status) && /Early results wait until you've seen it/i.test(status), "jordan's hub: Watch Episode 6, its early results waiting", status.slice(0, 300));
+    const door = page.locator("[data-act=watch]");
+    await door.waitFor({ timeout: 30000 });
+    const status = await door.innerText();
+    check(/Watch Ep(isode)? 6/i.test(status) && /Your results open after/i.test(status), "jordan's Home: Watch Episode 6, and that the results open after it", status.slice(0, 300));
+    const all = () => page.locator("[data-hub]").innerText();
+    check((await page.locator('[data-status="reveal"]').count()) === 1 && !(await all()).includes(OUT6), "with I've seen it beside it, and no names");
     await shot("hub-early");
     await page.goto(`${BASE}/show/${sid}/tonight`, { waitUntil: "load" });
     await page.locator("[data-seen-it='6']").waitFor({ timeout: 30000 });
@@ -133,13 +136,12 @@ function fullAnswer(prompt) {
     await wait(4000);
     const early = await pool.query("SELECT count(*)::int AS n FROM notifications WHERE key = $1", [F]);
     check(early.rows[0].n === 0, "nobody is told the final results are in yet", `${early.rows[0].n} final notices`);
-    // Home keeps its last answer for a minute (data.ts useHome): opened again until that's passed.
-    for (let i = 0; i < 9; i++) {
-      await page.goto(`${BASE}/home`, { waitUntil: "load" });
-      if (await page.waitForFunction(() => /^(?!.*early).*Results wait until you've seen it/i.test(document.querySelector("[data-upnext=reveal]")?.textContent || ""), null, { timeout: 10000 }).then(() => true, () => false)) break;
-    }
-    const now6 = await page.locator("[data-upnext]").first().innerText();
-    check(/Results wait until you've seen it/i.test(now6) && !/early|final results by/i.test(now6), "jordan's hub now: its results, early no more", now6);
+    await page.goto(`${BASE}/home`, { waitUntil: "load" });
+    await door.waitFor({ timeout: 30000 });
+    // (Home keeps its last answer for a minute, data.ts useHome: read again before it's asked what it says now.)
+    await page.waitForTimeout(3000);
+    const now6 = await door.innerText();
+    check(/Watch Ep(isode)? 6/i.test(now6) && /Your results open after/i.test(now6) && !(await all()).includes(OUT6), "jordan's Home now: the same, and still no names", now6);
 
     // ---------- at their time: the hourly job ----------
     const [season] = await loadSeasons(pool, "ss.id = $1", [sid]);

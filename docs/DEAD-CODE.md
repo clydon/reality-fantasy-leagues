@@ -93,7 +93,7 @@ Not on the list that was decided, so not taken. All small; the same kind as 6a.
   `watch-along.ts` `nowLine` 4 (its test); `game-threads.ts` `liveThreads` 8 and `reddit.ts` `likelyThreads` 5 (checks); the first front page, `src/front`, with its check
   and test (`front2` is live; `scripts/play/build.js` still makes it with `--front`), and the two directions not picked, `src/front2/cast`, `couch` and `compare`. Small, and
   the Talk round is in the same files: for the next clean-up.
-- **What the new front page and the new hub left:** `hub/sections.tsx` `GetGoing` 29, `startShow` 17, `GoStep` 13, `startLineOf` 8; `data.ts` `useMyTrivia` 9;
+- **What the new front page and the new hub left:** `data.ts` `useMyTrivia` 9;
   `keep-up.tsx` `autoShows` 3; `what-ifs.ts` `wallBases` 2; `tools/gameplay-bench/preview/what-if-run.cjs` `one` 10; the `wa-rise` motion in globals.css.
 - **Three reads whose only hook was already dead:** `GET /api/me/trivia` (`useMyTrivia`), `GET /api/sports/league` and `GET /api/sports/start` (its POST is in use).
 - **`YourGames`** (`src/new/couch/start-game.tsx`) and what it needs: being given a new way in on December 23. Not dead.
@@ -150,7 +150,7 @@ Looked dead, isn't, or isn't yet.
 
 | What | Why it stays |
 |---|---|
-| Labs still waiting: `guests-lab`, `hub-stage` and `hub-lab`, `play-lab` (with two files of `home-lab`), the watch lab (`?wa=`, on its branch) | PLAN-guests.md; PLAN-hub.md:58 "stays as the reference until the last slice"; PLAN-play.md; December 22 |
+| Labs still waiting: `guests-lab`, `play-lab` (with two files of `home-lab`), the watch lab (`?wa=`, on its branch) | PLAN-guests.md; PLAN-play.md; December 22 |
 | The DIY results card: `/welcome/diy-results`, `results-story/`, `get-results.tsx`, `lib/game/results-card.ts` | PLAN-diy.md step 9 |
 | Preview stories (`/start/preview-story`), `atlas-kit` | PLAN-game-preview.md, PLAN-preview-release.md; the Atlas's own frames |
 | `/desk/lab`, the engine lab | Live for the admin, linked from nowhere; the audit's O32 is "Unsure" |
@@ -168,9 +168,9 @@ Looked dead, isn't, or isn't yet.
 | The first-time tour (`src/new/tour`) | BACKLOG 692 on release 5: the user's, after a month in which nobody asks for it |
 | `public/photos` | Used today, some of it by rows in the database |
 
-**Checks that are out of date but walk something real.** They fail for a reason, so they're work, not litter: `check-new-hub.js`,
+**Checks that are out of date but walk something real.** They fail for a reason, so they're work, not litter:
 `check-new-watch-along.js`, `check-sport-week.js` (its This week half is gone, a team's schedule and a series aren't),
-`check-start-a-game.js`, `check-made-games.js`, `wizard-coverage.js`, `check-new-sharing.js`, `check-keep-up.js`, `check-new-guide.js`,
+`check-start-a-game.js`, `check-made-games.js`, `wizard-coverage.js`, `check-new-sharing.js`, `check-keep-up.js`,
 `check-sports-live-points.js`, `check-own-pace-live.js`, `story-sports-scope.js`.
 
 ## Alive and broken
@@ -191,6 +191,16 @@ Looked dead, isn't, or isn't yet.
 5. ~~`GET /api/leagues/[leagueId]/state` gives any member every result, spoilers included.~~ Gone with the old design, and with it the fourteen moves that answered with the whole game (2026-12-23).
 6. ~~BACKLOG 120 would delete a living file.~~ Put right (4d).
 
+## The older Home: out since 2026-12-25
+
+Channels had been everybody's Home for a day and a half with the older one a switch away. Branch `old-home-out`; what became of each thing on it, and the first page that took over from it for somebody with nothing yet:
+[PLAN-hub.md](PLAN-hub.md), "One Home".
+
+- **What went:** Home's hero and its two other shapes, On TV and the TV guide's page, the scores strip and its sheet, the bands, the champion's plate, the league cards, the solo hub, More on the couch; the row in Settings;
+  the lab (`dev/hub-stage`, `dev/hub-lab`); `POST /api/me/champ`; the couch's list of news in `couch-hub.ts` (`feedFor`) and the four reads behind it.
+- **Kept for a page left open since,** each to go with the columns (BACKLOG 985): `CouchHub.feed` (always empty), `OwnSwitches.seasons`, and `PUT /api/me/profile` answering `hub` without keeping it.
+- **Nothing new is left with nobody by it** (`dead-code.js`, `--exports`, `--members`, `--routes` and `--css`, against the commit before).
+
 ## The database, names only
 
 Nobody drops a column in this work; each would be a migration of its own, after a backup, once the code that names it is gone.
@@ -206,7 +216,7 @@ Nobody drops a column in this work; each would be a migration of its own, after 
   reveal writes it beside `show_follows`). `league_memberships.explainer_seen_at` is still written by the desk and joining, and read by no screen.
 - **Columns nothing reads:** `show_seasons.wiki_page_title`, `auto_research`, `auto_research_since`, `research_weekday`,
   `research_time`, `research_model`, `research_delay_hours`, `wiki_url`; `shows.cast_section_heading`;
-  `user_settings.theme`, `user_settings.share_ratings`.
+  `user_settings.theme`, `user_settings.share_ratings`; and since the older Home went, `user_settings.hub` and `user_settings.champ_closed` (BACKLOG 985).
 
 ## Docs that describe something gone
 

@@ -20,7 +20,6 @@
 require("dotenv").config({ path: ".env.local", quiet: true });
 const crypto = require("crypto");
 const { Pool } = require("pg");
-const { olderHome } = require("./older-home");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
 const PASSWORD = "zt-pass-12345";
@@ -79,7 +78,8 @@ async function up(pool) {
       id(), users[who], hash,
     ]);
   }
-  await olderHome(pool, Object.values(users));
+  // A row of settings each, as somebody has who's changed any: a check can simply UPDATE it.
+  await pool.query("INSERT INTO user_settings (user_id) SELECT unnest($1::text[]) ON CONFLICT DO NOTHING", [Object.values(users)]);
 
   const show = (await one(`INSERT INTO shows (slug, name, created_by) VALUES ($1, 'ZT Solo', NULL) RETURNING id`, [SHOW])).id;
   const season = (await one(

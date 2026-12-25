@@ -60,7 +60,7 @@ else, the games that ended with that episode, and says so over the number: "Your
 
 | From | Opens | At |
 |---|---|---|
-| The couch's own sheet (its name on Home), Who joins in, the older Home's More on the couch | everybody | `/home?page=won` (`?page=trophies`, the Trophy shelf's, too) |
+| The couch's own sheet (its name on Home), Who joins in | everybody | `/home?page=won` (`?page=trophies`, the Trophy shelf's, too) |
 | Your page, the three numbers | your record | `/settings?page=record` |
 | A show's Games tab, "3 finished games" (the tab as it is from 5.19 on; a sport's says "Who won here") | that season | `/show/<season>/games?page=archive` |
 

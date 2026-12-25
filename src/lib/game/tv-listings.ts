@@ -1,11 +1,11 @@
 // All of TV, the pure half (docs/PLAN-new-design.md step 11 part 2): what TVmaze's schedule answers become in tv_listings
-// (the daily job, src/lib/server/tv-listings.ts), and what the guide's "Also on" makes of the week's listings (in the
-// browser, in the viewer's own time zone, by the guide's own days: src/lib/game/guide.ts). Checked by
+// (the daily job, src/lib/server/tv-listings.ts), and what Home's week makes of the listings beside your own shows (in the
+// browser, in the viewer's own time zone, by the week's own days: src/lib/game/guide.ts; lib/hub/below.ts asks). Checked by
 // tests/tv-listings.test.js; nothing here reads the network or the database.
 //
 // Measured 2026-10-26: a US day is ~130 episodes, more than half of them news; streaming (/schedule/web) is every country's
 // and language's. So the job keeps the evening (5 PM to 3 AM where it airs) and streaming drops, in English on a US or
-// worldwide service, and never the news. Never an episode's title: the guide shows when things air, not what happens.
+// worldwide service, and never the news. Never an episode's title: Home's week says when things air, not what happens.
 
 import { eveningAt } from "./guide";
 import { kindOf, sameShow, type ListingHit, type TvEpisode, type TvShow } from "./listing";
@@ -83,7 +83,7 @@ const CONTEST =
 const QUIZ = /\b(?:quiz\w*|trivia|puzzles?|questions?|answers?|guess\w*)\b/i;
 
 /**
- * Whether a listed show is a competition (the guide's Competitions, 2026-10-27), from its own listing: TVmaze calls Survivor
+ * Whether a listed show is a competition (Home's week puts those first: below.ts worth), from its own listing: TVmaze calls Survivor
  * and Below Deck both "Reality" and The Traitors a "Game Show", so it's a reality or game show whose blurb says what a
  * competition does (CONTEST), and a game show that's a quiz (questions, trivia, puzzles) isn't one. Measured on 158 reality
  * and game shows in ten days of TVmaze's schedules: 46 in, three of them wrongly (a makeover show "crowning" the ugliest
@@ -140,7 +140,7 @@ export function scheduleRows(day: string, us: TvScheduleEntry[], web: TvSchedule
   return { rows: [...rows.values()], shows: [...shows.values()] };
 }
 
-// ---------- the week, as the guide reads it (/api/listings/week) ----------
+// ---------- the week, as Home reads it (/api/listings/week) ----------
 
 /** An airing in the week's listings: a show's episodes starting together (a drop's, or a double episode) are one. */
 export interface WeekListing {
@@ -157,7 +157,7 @@ export interface WeekListing {
   season: number | null;
   numbers: number[];
   binge: boolean;
-  /** A competition (competitionOf, or a show set up here as one): the guide's Competitions. */
+  /** A competition (competitionOf, or a show set up here as one). */
   competition: boolean;
 }
 
@@ -193,7 +193,7 @@ export function weekListings(
   return [...out.values()].map((l) => ({ ...l, numbers: l.numbers.sort((a, b) => a - b) })).sort((a, b) => a.airAt.localeCompare(b.airAt) || b.weight - a.weight || a.name.localeCompare(b.name));
 }
 
-// ---------- Also on (the browser) ----------
+// ---------- the rest of TV, beside your own (the browser) ----------
 
 export interface AlsoOnItem extends WeekListing {
   key: string;
@@ -203,17 +203,13 @@ export interface AlsoOnItem extends WeekListing {
 
 export interface AlsoOnDay {
   offset: number;
-  /** The evening's most watched few, in time order. */
-  few: AlsoOnItem[];
-  /** The whole evening, in time order (drops first): "N more on TV". */
+  /** The whole evening, in time order (drops first). */
   all: AlsoOnItem[];
 }
 
-/** How many of an evening's listings show under your shows; the rest are "N more on TV". */
-export const ALSO_ON_FEW = 3;
 const RUNTIME_MIN = 60;
 
-/** What Also on leaves out: your shows, the couch's and what you've hidden, by their listing, and (a show here that hasn't
+/** What's left out of it: your shows, the couch's and what you've hidden, by their listing, and (a show here that hasn't
  *  one yet) by name. */
 export interface AlsoOnExclude {
   ids: Set<number>;
@@ -225,8 +221,8 @@ export const DAILY_STREAMING_DAYS = 4;
 
 /**
  * Daily streaming shows (step 14 part 2): a show whose streaming episodes come one at a time on DAILY_STREAMING_DAYS or more
- * different days of the week (a streaming soap's weekdays). With no air time each is a "Streaming" card in every day's Also
- * on, often among the most watched, though nobody's waiting for a day's episode of it; a twice-weekly show is at most three
+ * different days of the week (a streaming soap's weekdays). With no air time each would be on every day of the week, often
+ * among the most watched, though nobody's waiting for a day's episode of it; a twice-weekly show is at most three
  * days of the nine the week's read holds. A season dropped whole (several episodes at once) is one day's and stays.
  */
 export function dailyStreaming(listings: Pick<WeekListing, "tvmazeId" | "airAt" | "binge" | "numbers">[]): Set<number> {
@@ -241,11 +237,11 @@ export function dailyStreaming(listings: Pick<WeekListing, "tvmazeId" | "airAt" 
 }
 
 /**
- * Each guide day's evening on TV, less what's excluded. A day is the guide's (from 3 AM: guide.ts), its evening from 5 PM to
- * its end, and a drop counts all day. Today leaves out what's already over. The few are the most watched (TVmaze's weight),
- * shown in time order. A daily streaming show's episodes aren't in it (dailyStreaming); a whole season's drop is.
+ * Each day's evening on TV, less what's excluded. A day is the week's (from 3 AM: guide.ts), its evening from 5 PM to its end,
+ * and a drop counts all day. Today leaves out what's already over. A daily streaming show's episodes aren't in it
+ * (dailyStreaming); a whole season's drop is.
  */
-export function alsoOn(listings: WeekListing[], days: { offset: number; start: number }[], exclude: AlsoOnExclude, now: number, few = ALSO_ON_FEW): AlsoOnDay[] {
+export function alsoOn(listings: WeekListing[], days: { offset: number; start: number }[], exclude: AlsoOnExclude, now: number): AlsoOnDay[] {
   const daily = dailyStreaming(listings);
   const items: AlsoOnItem[] = listings
     .filter((l) => !(daily.has(l.tvmazeId) && l.binge && l.numbers.length <= 1))
@@ -261,19 +257,8 @@ export function alsoOn(listings: WeekListing[], days: { offset: number; start: n
       .filter((l) => l.at >= d.start && l.at < end && (l.binge || eveningAt(l.at)))
       .filter((l) => d.offset !== 0 || l.binge || l.endsAt > now)
       .sort((a, b) => Number(b.binge) - Number(a.binge) || a.at - b.at || b.weight - a.weight);
-    const top = new Set([...all].sort((a, b) => b.weight - a.weight || a.at - b.at).slice(0, few).map((l) => l.key));
-    return { offset: d.offset, few: all.filter((l) => top.has(l.key)), all };
+    return { offset: d.offset, all };
   });
-}
-
-/** "S35 · ABC", "Netflix · 3 episodes", "Special · NBC": never a title. TVmaze numbers a daily show's seasons by year. */
-export function listingLine(l: Pick<WeekListing, "season" | "numbers" | "binge" | "network">): string {
-  const parts: string[] = [];
-  if (!l.numbers.length) parts.push("Special");
-  else if (l.season != null && l.season < 1900) parts.push(`S${l.season}`);
-  if (l.network) parts.push(l.network);
-  if (l.binge && l.numbers.length > 1) parts.push(`${l.numbers.length} episodes`);
-  return parts.join(" · ") || "On TV";
 }
 
 /** A week listing as Add a show's listing path takes it (where you are is read from the listing's season). */

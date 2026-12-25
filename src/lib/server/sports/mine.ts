@@ -5,10 +5,10 @@ import { pool } from "../db";
 import { leagueStates } from "../league-states";
 import { pickOn } from "@/lib/sports/week-pick";
 
-// The games you play, by their provider's ids (docs/PLAN-sports-couch.md A1, the hub's scores strip): each linked game of a sports
+// The games you play, by their provider's ids (docs/PLAN-sports-couch.md A1; Home, the Games sheet): each linked game of a sports
 // season one of your games is on, from two days back to two weeks on, inside that game's span (a Pick'em on one game is that game,
 // never its season's others), with your pick on it when you've made one: the side your answer names (a team's id, as a sports
-// Pick'em asks it: answers.ts factFaces). Three small reads, no state written; the strip reads it once a hub load.
+// Pick'em asks it: answers.ts factFaces). Three small reads, no state written; Home reads it once a load.
 
 export interface MyGame {
   league: string;
@@ -170,9 +170,8 @@ export interface SportSeason {
 }
 
 /**
- * The sports seasons your games and your couches' games are on, each with its league (docs/PLAN-sports-couch.md A2: a league's card
- * in Your shows says what the couch has going in that league, so it needs to know which of the couch's games are in it). One small
- * read: your memberships and your couches' games, joined to their seasons' shows.
+ * The sports seasons your games and your couches' games are on, each with its league (docs/PLAN-sports-couch.md A2: a league's
+ * games are the ones on its seasons, so what the couch has going in it needs to know which those are). One small read: your memberships and your couches' games, joined to their seasons' shows.
  */
 export async function mySportSeasons(userId: string): Promise<SportSeason[]> {
   const { rows } = await pool.query(

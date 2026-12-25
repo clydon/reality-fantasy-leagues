@@ -22,7 +22,7 @@
 //        answering Did it?; sam told to catch up first.
 //   Flags (step 4): refusals, your flag taking a square off your own card (not ticked) at once and back, one flag leaving it in
 //        everyone else's, two taking it out of new cards, a ticked card keeping it, a square whose bank was written again, the
-//        desk's Hide it and Show it again (and a player refused); the couch feed's BINGO line (alex's, not sam's). In the browser:
+//        desk's Hide it and Show it again (and a player refused). In the browser:
 //        alex's Tonight row asking Did it happen?, riley flagging a square and undoing it from the toast, the desk's admin hiding one
 //        on the Bingo bank and showing it again.
 //   The bot (step 2, db/bot-research.js's bingo run), with stand-ins and never ChatGPT: the planner on a test clock (nothing an hour
@@ -394,12 +394,6 @@ function bingoBot({ extra = [], fail = {}, short = false } = {}) {
     check(r.body.calls === false && r.body.lines.ticked === 1 && r.body.lines.called === 1 && r.body.by === "results", "a card from before the banks: its ticked line is its own, no call", JSON.stringify(r.body.lines));
     r = await callIt("jordan", 4, 1);
     check(r.status === 400 && /count by themselves/.test(r.body.error), "and nothing to call: 400", JSON.stringify(r.body));
-
-    // The couch feed (step 3's leftover): riley's call is a line on alex's hub, not on sam's (on 3, no card on Episode 5).
-    const feedOf = async (who) => (await as[who].call("GET", `/api/couches/${A}/hub`)).body.feed ?? [];
-    const rileyCall = (await feedOf("alex")).find((e) => e.kind === "bingo" && e.userId === U.riley);
-    check(rileyCall?.episode === 5 && rileyCall.seasonId === sid && /ZT Survivor/.test(rileyCall.label), "alex's couch feed: riley called BINGO on Episode 5", JSON.stringify(rileyCall ?? null));
-    check(!(await feedOf("sam")).some((e) => e.kind === "bingo"), "sam's (on 3, no card on it): no BINGO line");
 
     // ================= "This square's unfair" (step 4) =================
     const flagIt = (who, n, key, on = true) => as[who].call("POST", `/api/seasons/${sid}/bingo/${n}${q}`, { flag: key, on });

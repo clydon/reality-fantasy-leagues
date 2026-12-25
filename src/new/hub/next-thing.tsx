@@ -1,6 +1,6 @@
 "use client";
 
-// The one next thing on a hub that's still filling up (src/lib/hub/next-thing.ts says which), on both Homes: what to watch, who with, a first
+// The one next thing on a hub that's still filling up (src/lib/hub/next-thing.ts says which): what to watch, who with, a first
 // game, the next show. Gone as soon as it's done; somebody who watches alone can say so and isn't asked again on that phone.
 import { useSyncExternalStore } from "react";
 import { Plus } from "lucide-react";

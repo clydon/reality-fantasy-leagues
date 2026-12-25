@@ -5,7 +5,7 @@ import { teamLeagues } from "./find";
 import { sportsProviders } from "./index";
 import { SportsUnavailable, type SportsEvent, type SportsProvider } from "./types";
 
-// The guide's Sports (docs/PLAN-start-a-game-gpt.md U1's sports slice; U0's board "The guide's Sports"): a week of games, a day
+// The week's games (docs/PLAN-start-a-game-gpt.md U1's sports slice), for Home's week, the league pages and Start a game: a day
 // at a time in the East, for each pro team league the app reads (college leagues only when asked: a couch's team plays in one),
 // from each league's day scoreboard (cached by cache.ts keepDay: three minutes while a game's on, an hour before, 30 days once
 // over), so the same week for everyone costs ESPN a call a league a day at most. The phone hides what Sports scores too hides.

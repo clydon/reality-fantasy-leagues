@@ -4,7 +4,6 @@ import { auth } from "@/lib/auth";
 import { realEmail } from "@/lib/no-email";
 import { isPaletteColour, paletteColour } from "@/lib/people";
 import { choiceOf, isFaceChoice, resolveFaces } from "@/lib/faces";
-import { HOME_CHOICES, keptAs } from "@/lib/hub/whose";
 import { sharingFrom, SHARE_SWITCHES, type ShareSwitch, type Sharing } from "@/lib/sharing";
 import type { OwnSwitches } from "@/lib/sports/hide";
 import { USERNAME_RULE } from "@/lib/usernames";
@@ -258,12 +257,8 @@ export async function saveSettings(
     args.push(id);
     sets.push(`hub_couch = $${args.length}`);
   }
-  if ("hub" in body) {
-    // Which Home they've asked for (lib/hub/whose.ts). An app opened before everybody had the new one says off as null.
-    if (body.hub !== null && !HOME_CHOICES.includes(body.hub as never)) throw new HttpError(400, "hub must be channels or today");
-    args.push(body.hub ?? keptAs(false));
-    sets.push(`hub = $${args.length}`);
-  }
+  // (An app left open since there were two Homes can still say which it wants. There's one: nothing's kept, and nothing's refused.)
+  if ("hub" in body && Object.keys(body).length === 1) return;
   if ("sharing" in body) {
     const next = sharingFrom(body.sharing, (await sharingOf([session.user.id])).get(session.user.id)!);
     if (!next) throw new HttpError(400, "sharing: { preset: all, games or min } or any of where, now, gifs, reactions as true or false");

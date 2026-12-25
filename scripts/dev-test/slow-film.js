@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 // Dev-only: a page's motion as a sharp film, two pixels a point (Playwright's own video gives one). The page's clock runs K times slower (its
 // timers, animations and frames) while whole pictures are taken one after another, and they're put back on their own time after, as an H.264
-// mp4 (hub-j-film.py: Python with OpenCV, Windows' encoder). The hub stage's films have their own, with a finger in them (hub-j-shots.js).
+// mp4 (hub-j-film.py: Python with OpenCV, Windows' encoder). Home's films have their own, with a finger in them (hub-films.js).
 //
 //   const { film } = require("./slow-film");
 //   const { page } = await open({...}); await page.addInitScript(film.slow, film.K);   // before the page is opened

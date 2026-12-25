@@ -11,7 +11,7 @@ import { useTeamPictures } from "../ui/team-pictures";
 // couch uploaded for its teams (couch-pictures.ts), seen only by that couch.
 //   - a one-game game: both teams' pictures, away then home, when the couch has both;
 //   - a game over a team's season: that team's picture, when the couch has it;
-//   - else the league's art as you see it in Your shows (league-art.ts artInUse: yours, the couch's, else the league's photo).
+//   - else the league's art as you see it everywhere (league-art.ts artInUse: yours, the couch's, else the league's photo).
 // A show's game keeps its show's art (null here: the caller's own).
 
 /** `logos`: the couch's pictures, drawn as their own row over the league's photo (`photo`, when its read is in). */

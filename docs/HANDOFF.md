@@ -20,6 +20,9 @@ puts its build notes in its plan, not here.
 ## Live (production = origin/master: the clock's episode write-ups fixed, pushed 2026-12-06 night)
 
 Newest first. The plan or archive section named holds the detail.
+- **One Home: built, not released** (2026-12-25, branch `old-home-out`, with release-521 to b750a20d4 joined in; [PLAN-hub.md](PLAN-hub.md), "One Home"). No migration. The older Home, its switch in Settings, the TV guide's page and
+  the hub's lab are out; somebody with nothing on Home yet has a page of its own (`channels/first-page.tsx`). To reuse: `home-ways.js` (Home as a hand uses it, for any check), `check-first-page.js`
+  (eighteen kinds of person, on a built release too). Later: the two columns nobody reads (BACKLOG 985).
 - **Who's won, the Scoreboard: built, not released** (2026-12-25, branch `whos-won-build`, over 5.20 as it's live; [whos-won.md](design-round/whos-won.md)). No migration. One page in place of the
   Trophy shelf, Head to head, Your record and a season's Finished games. What a win is has one rule, `src/lib/game/whos-won.ts`, and whatever says how many somebody's won asks it. Left: BACKLOG 960 to 962. To reuse:
   `whos-won-copy.js` (the couch's games on a copy, as each person), `check-whos-won.js` (thirteen made-up couches; `--cards`), `whos-won-looks.js` (nineteen more, drawn, with no server), `copy-pages.js`, `read-speed.sh`, and

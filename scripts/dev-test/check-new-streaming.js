@@ -1,4 +1,4 @@
-// Dev-only check for streaming shows and the rail (docs/PLAN-new-design.md step 14 parts 1 and 2), against the dev server, on
+// Dev-only check for streaming shows (docs/PLAN-new-design.md step 14 parts 1 and 2), against the dev server, on
 // new-fixture.js's couch ("ZT Survivor 51": alex, riley, jordan and sam; casey on alex's other couch, "ZT Extra") plus
 // streaming-fixture.js (seasons watched at your own pace: ZT Severed alex is on 3 of, ZT Fresh Drop sam's, ZT Old Wire a finished
 // weekly season jordan watches with a planned night, ZT Done Binge alex finished and riley streams, ZT Coming Soon dropping in
@@ -13,18 +13,11 @@
 //   - part 2, the fold by progress: a message keeps its author's mark only on a season watched at its own pace (Severed, Old
 //     Wire; not Survivor's weekly season, nor classic's route there), a watch along's episode when that's further; others' folded
 //     while their author had seen past you (no words, the copy's byMark), the airtime fold for a message without one, Show them,
-//     the hub's feed folding the same, and the mark never sent; first to finish: finished_at kept by where you are (set, cleared
+//     Home's talk folding the same, and the mark never sent; first to finish: finished_at kept by where you are (set, cleared
 //     going back) and by a game's reveal, By the numbers' First to finish only for who has finished, counting open follows only.
-//   In a real browser at --width (390 by default), as alex: the rail under the guide in the mock's order (Severed's Continue ·
-//   Ep 4 with his progress, Fresh Drop's new drop, Old Wire's planned night, Done Binge's "You finished it", Coming Soon's drop
-//   day), See all 5 and its sheet, "1 waiting", riley is on now, a ＋ only on what isn't his, no Preview, a couch show hidden from
-//   the guide off the rail too; Up next and The couch is
-//   watching leave streaming to the rail, posters say the service or the drop day; each show space (the bar, the Streaming tag,
-//   the drop plate and its countdown, Plan a watch along for the premiere with no live airing to pick, the phase head at your own
-//   pace, You finished it with nothing to plan, the follow card's words, Episodes' ten boxes from Episode 1 with his three seen and
-//   the fourth's page not seen yet, and the drop on its first episode's page); the ＋ on a new drop (where you are, then it's his, staying on the hub); a drop minutes old (no
-//   On air anywhere, a new drop on the rail); as sam (his private one on his rail only); as casey; as zt_so_alex on the solo hub
-//   ("Streaming", just him); part 2: Severed's Chat tab folded "from further along" and Show them, By the numbers' First to
+//   In a real browser at --width (390 by default), as alex: Severed's Episodes (ten boxes from Episode 1 with his three seen, the
+//   fourth's page not seen yet) and Coming Soon's (the drop on its first episode's page); Home on Severed (how many are left, Watch
+//   Episode 4, never On now); part 2: Severed's Chat tab folded "from further along" and Show them, By the numbers' First to
 //   finish. Nothing wider than the screen; no page errors. Screenshots go to <outDir>.
 //
 //   npm run dev                                                  (in another terminal)
@@ -69,8 +62,6 @@ function check(ok, what, detail = "") {
     const st = await streamingFixture.up(pool, fx);
     const so = await soloFixture.up(pool);
     const S = st.seasons;
-    for (const u of [...Object.values(fx.users), ...Object.values(so.users)]) {
-    }
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/survivor.jpg' WHERE slug = 'zt-nd-survivor'`);
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/traitors.jpg' WHERE slug = 'zt-nd-traitors'`);
     const as = {};
@@ -216,10 +207,12 @@ function check(ok, what, detail = "") {
     // A weekly season with games: no mark (the airtime fold).
     const weekly = (await say("alex", fx.seasonId, "N-ALEX weekly")).id;
     check(!!weekly && (await markOf(weekly)) === null, "Survivor's weekly season: no mark (the airtime fold)");
-    // The hub's feed folds the same.
+    // What's said on the couch, for Home, folds the same (couch-talk.ts): what's past me comes without its words.
     r = await as.alex.call("GET", `/api/couches/${fx.couchId}/hub`);
-    const feedTexts = (r.body.feed ?? []).filter((i) => i.kind === "said").map((i) => i.text ?? "");
-    check(feedTexts.includes("S-SAM starting") && !feedTexts.some((t) => /S-RILEY|S-JORDAN|W-JORDAN/.test(t)), "the hub's feed: sam's line, never riley's, jordan's or Old Wire's", feedTexts.join(" | "));
+    const talk = r.body.talk ?? { bits: [], waiting: [] };
+    const texts = talk.bits.map((b) => b.text ?? "");
+    check(texts.includes("S-SAM starting") && !texts.some((t) => /S-RILEY|S-JORDAN|W-JORDAN/.test(t)), "Home's talk: sam's line, never riley's, jordan's or Old Wire's", texts.join(" | "));
+    check(talk.waiting.some((w) => w.seasonId === S.severed && w.userId !== fx.users.sam), "and who has something waiting further on, never what", JSON.stringify(talk.waiting));
 
     // ---------- part 2: first to finish ----------
     const finishedOf = async (who, season) => (await pool.query("SELECT finished_at FROM show_follows WHERE user_id = $1 AND season_id = $2", [fx.users[who], season])).rows[0]?.finished_at ?? null;
@@ -286,26 +279,13 @@ function check(ok, what, detail = "") {
         };
         const errors = () => b.errors.filter((e) => !/Failed to load resource/.test(e)).concat(b.errors.filter((e) => /Failed to load resource/.test(e)).slice(favicon));
         const text = async (sel) => ((await pg.locator(sel).first().textContent()) ?? "").replace(/\s+/g, " ").trim();
-        const hub = async () => {
-          await pg.goto(`${BASE}/home?hub=focus`, { waitUntil: "load" });
-          await pg.locator("[data-guide]").waitFor({ timeout: 30_000 });
-          await pg.waitForTimeout(800);
-        };
-        const tonight = async (seasonId, sel = "[data-tab='tonight']") => {
-          await pg.goto(`${BASE}/show/${seasonId}/tonight`, { waitUntil: "load" });
-          await pg.locator(sel).first().waitFor({ timeout: 30_000 });
-          await pg.locator("[data-couch-line]").waitFor({ timeout: 30_000 });
-          await pg.waitForTimeout(800);
-        };
-        const status = () => pg.locator("header").first().locator("span.ml-auto").first().textContent().then((t) => (t ?? "").trim());
-        return { pg, shot, wide, errors, text, hub, tonight, status };
+        return { pg, shot, wide, errors, text };
       };
 
-      // ---------- alex: the rail ----------
+      // ---------- alex ----------
       const A = await browse(fixture.username("alex"), PASSWORD, "alex");
       const { pg } = A;
 
-      // Episodes (first: it needs nothing of the hub's or Tonight's below).
       await pg.goto(`${BASE}/show/${S.severed}/episodes`, { waitUntil: "load" });
       // One at a time, a box an episode (docs/PLAN-episodes-tab.md): all ten are out, so all ten have a page.
       await pg.locator('[data-record="3"]').waitFor({ timeout: 30_000 });
@@ -323,7 +303,16 @@ function check(ok, what, detail = "") {
       await A.shot("soon-episodes");
       await A.wide("Coming Soon's Episodes");
 
-      console.log("SKIP  Home's streaming rail and Tonight's own-pace plates: gone with the redesign");
+      // Home: a season watched at your own pace says how many are left, never that one's on.
+      await pg.goto(`${BASE}/home`, { waitUntil: "load" });
+      await pg.locator(`[data-tile="${S.severed}"]`).waitFor({ timeout: 30_000 });
+      if (!(await pg.locator(`[data-tile="${S.severed}"][data-lit]`).count())) await pg.locator(`[data-tile="${S.severed}"]`).click();
+      await pg.locator(`[data-door="${S.severed}"]`).waitFor({ timeout: 15_000 });
+      await pg.waitForTimeout(900);
+      const stage = await A.text("[data-stage]");
+      check(/7 episodes to watch/i.test(stage) && /Watch Episode 4/i.test(await A.text('[data-act="watch"]')) && !/On now/i.test(stage), "Home on Severed: 7 to watch, Watch Episode 4, never On now", stage.slice(0, 300));
+      await A.shot("home-severed");
+      await A.wide("Home on Severed");
 
       // ---------- part 2 in the browser: the fold by progress, first to finish ----------
       await pg.goto(`${BASE}/show/${S.severed}/chat`, { waitUntil: "load" });
@@ -344,7 +333,7 @@ function check(ok, what, detail = "") {
       await pg.getByText("S-JORDAN nine").waitFor({ timeout: 15_000 });
       check((await pg.locator("[data-fold]").count()) === 0 && /S-RILEY six/.test(await pg.locator("main").textContent()), "Show them: both show");
       await A.shot("severed-chat-shown");
-      await pg.goto(`${BASE}/home?hub=focus&page=numbers`, { waitUntil: "load" });
+      await pg.goto(`${BASE}/home?page=numbers`, { waitUntil: "load" });
       const ffRow = pg.locator("[data-couch-page='numbers'] [data-accolade-row='first-finish']");
       await ffRow.waitFor({ timeout: 30_000 });
       await pg.waitForTimeout(800);

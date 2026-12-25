@@ -13,8 +13,7 @@
 //     his call right; riley's wrong), sam still sees nothing past Episode 3;
 //   - jordan leaves the pool; a full pool refuses a join; a finished season has no pool; the practice couch's route is gone;
 //     every real league's state unchanged.
-//   In a real browser at --width (390 by default): alex's solo hub (Welcome, Watching solo opening Start a couch, Play on
-//   your own, Better with friends' sheet), the pool card to its page (a pick and a call saved), the Games tab (On your own,
+//   In a real browser at --width (390 by default): alex's Home on no couch (his show up, and Play on your own under it), the pool card to its page (a pick and a call saved), the Games tab (On your own,
 //   the pool as "Everyone"), jordan joining the pool again from its page, sam's reveal-first (its ask's line: all his games on the season).
 //   Nothing wider than the screen; no page errors. Screenshots go to <outDir>.
 //
@@ -229,13 +228,14 @@ const until = async (fn, ms = 12000) => {
     setClose(a.close);
     const page = a.page;
     await page.goto(`${BASE}/home`, { waitUntil: "networkidle" });
-    check(await page.locator('[data-hub="solo"]').waitFor({ timeout: 60000 }).then(() => true, () => false), "alex's hub is the solo hub");
+    check(await page.locator(`[data-door="${sid}"]`).waitFor({ timeout: 60000 }).then(() => true, () => false), "alex's Home has his show up");
+    check((await page.locator("[data-hub-couch]").count()) === 0, "and no couch's name");
     await page.locator("[data-play-solo] [data-pool]").waitFor({ timeout: 15000 });
     const cardText = (await page.locator("[data-play-solo] [data-pool]").innerText()).toLowerCase();
     check(/the zt solo 51 pool/.test(cardText) && /1 in a row/.test(cardText) && /1st of 3/.test(cardText) && /open/.test(cardText), "Play on your own: the pool's card (1 in a row, 1st of 3, Open)", cardText);
     check((await page.locator("[data-practice]").count()) === 0, "no practice couch card (retired)");
-    await shot(page, "01-solo-hub", true);
-    await fits(page, "the solo hub");
+    await shot(page, "01-home-alone", true);
+    await fits(page, "Home on no couch");
     // The pool's page from the hub.
     await page.locator("[data-play-solo] [data-pool]").click();
     await page.waitForURL(/\/games\?page=pool/, { timeout: 15000 });

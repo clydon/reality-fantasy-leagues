@@ -166,7 +166,7 @@ export type WeekRowGame = GameMoment & {
   sides: { id: string; short: string; abbreviation: string | null; color: string | null; score: string | null; winner: boolean | null }[];
 };
 
-/** A game of a day's (the guide, a league's week): away at home, each mark, its time; its score only when it may be told. */
+/** A game of a day's (a league's week): away at home, each mark, its time; its score only when it may be told. */
 export function WeekRow({ g, onClick, showLeague }: { g: WeekRowGame; onClick: () => void; showLeague?: boolean }) {
   const s = useGameScore(g);
   const [a, b] = g.sides;

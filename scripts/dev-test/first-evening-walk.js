@@ -3,7 +3,7 @@
 // be true of. Against a dev server on a local database with the hub round's world up (hub-round-world.js, scene a) and its moment on the server's clock:
 //
 //   node --env-file=.env.local scripts/dev-test/first-evening-walk.js [--only=alone,invited,play,game,waiting,watcher] [--out=.ui-atlas/front-door/evening]
-//        [--w=390] [--h=844] [--hub=today] [--film] [--as=Theo,Mia]
+//        [--w=390] [--h=844] [--film] [--as=Theo,Mia]
 //     alone     nobody to play with: two shows, a name, Just me, then Home and its one next thing: a game, asked of them alone
 //     invited   a friend's link: their name, how far they are, the couch, and nothing asked twice
 //     play      came from gameyourshow.com/play: the same name and animal, a link sent, the code to say, no game just now
@@ -23,7 +23,6 @@ const OUT = path.resolve(arg("out", ".ui-atlas/front-door/evening"));
 const [W, H] = [Number(arg("w", "390")), Number(arg("h", "844"))];
 const ONLY = arg("only", null)?.split(",");
 const FILM = process.argv.includes("--film");
-const HUB = arg("hub", null);
 const PASS = "zt-pass-12345";
 const TAG = "zt_fd_";
 let off = 0;
@@ -124,12 +123,6 @@ const WALKS = {
     await x.p.locator('[data-choice="solo"]').click();
     await x.at(/\/home/);
     await x.see("[data-next-thing]");
-    if (HUB) {
-      // The older Home, which a setting puts back.
-      await pool.query('UPDATE user_settings SET hub = $2 WHERE user_id = (SELECT id FROM "user" WHERE username = $1)', [name, HUB]);
-      await x.p.reload({ waitUntil: "load" });
-      await x.see("[data-next-thing]");
-    }
     await x.p.waitForTimeout(2500);
     ok(!(await x.p.locator("[data-tour-welcome]").count()), "no tour comes up by itself");
     await x.shot("home");

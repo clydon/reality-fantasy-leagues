@@ -1331,7 +1331,7 @@ function PlayLine({ league, p, side, scored, line }: { league: string; p: Play; 
 function YourGames({ stoodOf, onIt, calls: yourCalls, night, byPoints, focus, league, event, sides, on, held, couchId, moment, at: atMoment, reached, beat, stamp, players, switches }: { /** How a call came out by the plays you've seen (use-midgame.ts). */ stoodOf: (leagueId: string) => string | null; switches: React.ReactNode; onIt: { leagueId: string; seasonId: string; episode: number; pick: string | null; named?: MatchupCouchGame["named"]; counted?: Record<string, number> | null; matchup?: MatchupCouchGame }[]; calls: Answer[]; night: NightRow[]; byPoints: boolean; focus: string | null; league: string; event: string; sides: Side[]; on: boolean; held: boolean; couchId: string | null; moment: number; at: AtMoment; reached: number | null; beat: number; stamp: (at: number) => string | null; players: { game: LiveGame; plays: Play[]; lines: Record<string, Stats>; here: string | null } }) {
   const myGames = useMySportsGames().data;
   const seenOf = useSeenFinals();
-  // The hub's read keeps one game of yours a matchup (its scores strip); the matchup's own (the chips') has every one: a game-night
+  // Home's read keeps one game of yours a matchup; the matchup's own (the chips') has every one: a game-night
   // draft beside a Call it on the same game had no card here (lane 6 part 21).
   const hub = (myGames?.games ?? []).filter((g) => g.league === league && g.event === event);
   const mine = [...hub, ...onIt.filter((x) => !hub.some((g) => g.leagueId === x.leagueId))];

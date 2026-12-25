@@ -13,7 +13,7 @@ import { NavLink } from "../nav";
 import { paths } from "../routes";
 import { episodesOf, openWhere, type ShowData } from "./use-show";
 import { useMe } from "../session";
-import { namesOf } from "../hub/sections";
+import { someNamed } from "@/lib/game/people-named";
 import { PlayIt } from "./games";
 import { Avatar, useNow } from "../ui/bars";
 import { epName } from "@/lib/game/show-words";
@@ -282,7 +282,7 @@ function DropPlate({ show }: { show: ShowData }) {
   if (at == null || at <= now || !show.header) return null;
   const n = episodesOf(show);
   const who = (show.people ?? []).filter((p) => p.userId !== me.id && p.watching).map((p) => p.name);
-  const line = [show.header.show.network, show.solo ? null : who.length ? `${namesOf(who)} ${who.length === 1 ? "is" : "are"} waiting for it` : "Be the first on the couch"];
+  const line = [show.header.show.network, show.solo ? null : who.length ? `${someNamed(who)} ${who.length === 1 ? "is" : "are"} waiting for it` : "Be the first on the couch"];
   // A show's Tonight has said when, how long until and that it's all at once (the header's answer): what's left is who's waiting, a line.
   if (show.header.show.kind !== "sport")
     return (
@@ -330,7 +330,7 @@ function Following({ show }: { show: ShowData }) {
             </span>
           )}
           <b className="text-[17px] leading-tight">
-            {who.length ? `${namesOf(who)} ${show.streaming ? (who.length === 1 ? "is streaming" : "are streaming") : who.length === 1 ? "watches" : "watch"} this` : "Not on your shows"}
+            {who.length ? `${someNamed(who)} ${show.streaming ? (who.length === 1 ? "is streaming" : "are streaming") : who.length === 1 ? "watches" : "watch"} this` : "Not on your shows"}
           </b>
           <small className="text-detail leading-snug text-muted-foreground">
             {/* A streaming season has an Up next only before its drop (schedule.ts upNext). */}

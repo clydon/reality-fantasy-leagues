@@ -6,7 +6,7 @@
 // up, Bills at Chiefs on now, riley watching it). Frames, each a .jpg at --width × --height with the page's words in a .txt, and a
 // full-page .full.jpg where marked:
 //   hub-joanna        casey's hub (Survivor only, no team)                         full
-//   feed-joanna       casey's On the couch, Show more opened
+//   feed-joanna       casey's On the couch, on Home
 //   hub-andrew        riley's hub on game night (watching Bills at Chiefs)          full
 //   week-andrew       riley's league front page                                     full
 //   games-andrew      riley's league Games tab                                      full
@@ -79,7 +79,6 @@ async function main() {
     if (run("feed-joanna"))
       await shoot("feed-joanna", "casey", {
         go: async (pg) => {
-          await pg.locator("[data-feed-more]").click({ timeout: 4000 }).catch(() => {});
           await pg.locator("[data-feed-list]").evaluate((el) => el.scrollIntoView({ block: "start" }));
           await pg.waitForTimeout(600);
         },

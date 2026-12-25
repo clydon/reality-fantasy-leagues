@@ -12,7 +12,7 @@ const fs = require("fs");
 const path = require("path");
 const ROOT = path.join(__dirname, "..");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(ROOT, "src"), "@db": path.join(ROOT, "db") } });
-const { scoreWaits, seasonWaits, sumsWait, gameScoreFor, NO_OWN } = jiti("../src/lib/sports/hide.ts");
+const { scoreWaits, sumsWait, gameScoreFor, NO_OWN } = jiti("../src/lib/sports/hide.ts");
 
 const NFL = "football/nfl";
 const DAY = 86_400_000;
@@ -74,11 +74,6 @@ test("a team's own page: each of its games by its own switch, whatever the rest 
   assert.equal(open("a", -1), false, "a switch on the team holds the one it's just played");
   assert.equal(open("a", -9), true, "and not the season before it, seen by its age");
   assert.equal(open("c", -1), true, "whom they play one week isn't a switch on them");
-});
-
-test("a season alone (the guide's cards): its own, else its league's, else the account's", () => {
-  const s = { hides: true, own: own({ [NFL]: { waits: false, games: {} } }, { x: true }) };
-  assert.deepEqual([seasonWaits(s, { seasonId: "x", league: NFL }), seasonWaits(s, { seasonId: "y", league: NFL }), seasonWaits(s, { seasonId: "y", league: null })], [true, false, true]);
 });
 
 // ---------- the database's, and every door on the server ----------
@@ -168,8 +163,7 @@ test("the database says what the phone does, and every door goes by it (a made-u
                 asked += 2;
               }
               const alone = (await one(`SELECT NOT ${resultsNow("$1", "$2::uuid")} AS waits`, [ME, s.chiefs])).waits;
-              assert.deepEqual([alone, seasonWaits(sw, { seasonId: s.chiefs, league: LEAGUE })], [want(league), want(league)], "a season with none of its own");
-              for (const k of ["league", "bills", "one"]) assert.equal(seasonWaits(sw, { seasonId: s[k], league: LEAGUE }), want({ league, bills, one: one_ }[k], league), `the season itself: ${k}`);
+              assert.equal(alone, want(league), "a season with none of its own");
             }
       assert.equal(asked, 540);
     });
@@ -346,17 +340,16 @@ test("every screen that's sent scores asks whether they may be told", () => {
 
 test("who goes by the switches alone, and which", () => {
   // What a score is told by is useGameScore, which any screen may ask. These ask a switch, for something that isn't one game's score.
-  const by = Object.fromEntries(["HideSports", "SumsWait", "ScoreWaits", "SeasonWaits", "AccountHides"].map((h) => [h, phone.filter((f) => f.name !== "src/new/sports/scores.tsx" && new RegExp(`\\buse${h}\\(`).test(f.text)).map((f) => f.name.slice("src/new/".length)).sort()]));
+  const by = Object.fromEntries(["HideSports", "SumsWait", "ScoreWaits", "AccountHides"].map((h) => [h, phone.filter((f) => f.name !== "src/new/sports/scores.tsx" && new RegExp(`\\buse${h}\\(`).test(f.text)).map((f) => f.name.slice("src/new/".length)).sort()]));
   assert.deepEqual(by, {
     // A record, a table, a season series: of one league.
     HideSports: ["couch/gallery-bold/matchup.tsx", "screens/league-scores.tsx", "sports/matchup-panel.tsx", "sports/matchup/screen.tsx", "sports/one-matchup.tsx", "sports/results.tsx", "sports/scorebug.tsx", "sports/sheets.tsx", "sports/us/start-here.tsx", "sports/watch-stats.tsx"],
     // Of several.
-    SumsWait: ["hub/league-cards.tsx", "show/answer-controls.tsx", "sports/week-scores.ts"],
-    // A game known only by its id (its thread, its watch along), a bug's final, the guide's note, and what a season does with nothing chosen on it.
-    ScoreWaits: ["screens/league-chat.tsx", "settings/show-options.tsx", "sports/guide.tsx", "sports/live-view.tsx", "sports/scorebug.tsx"],
-    SeasonWaits: ["hub/guide.tsx"],
+    SumsWait: ["show/answer-controls.tsx", "sports/week-scores.ts"],
+    // A game known only by its id (its thread, its watch along), a bug's final, and what a season does with nothing chosen on it.
+    ScoreWaits: ["screens/league-chat.tsx", "settings/show-options.tsx", "sports/live-view.tsx", "sports/scorebug.tsx"],
     // The row that says the account's, and the sentence that names it.
-    AccountHides: ["hub/scores-strip.tsx", "sports/results.tsx"],
+    AccountHides: ["sports/results.tsx"],
   });
   for (const f of phone) assert.doesNotMatch(f.text, /\buseHideSports\(\s*\)/, `${f.name}: of which league?`);
 });

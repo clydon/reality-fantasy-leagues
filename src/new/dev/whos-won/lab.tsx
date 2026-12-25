@@ -11,11 +11,10 @@
 //   ?doors                          every row that opens it, as each says it
 import { useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Crown, Trophy } from "lucide-react";
+import { Trophy } from "lucide-react";
 import { SessionProvider } from "../../session";
 import { Rows } from "../../settings/rows";
-import { Row } from "../../ui/parts";
-import { WonHere, wonDoor, WonRow, wonSentence, winsFor } from "../../won/door";
+import { WonHere, wonDoor, WonRow, winsFor } from "../../won/door";
 import { SeasonWon, WhosWon } from "../../won/page";
 import { seasonIn } from "@/lib/game/whos-won";
 import { CASES, world } from "./world";
@@ -57,7 +56,6 @@ function Doors() {
         return (
           <section key={c}>
             <h2 className="type-label mb-2 text-muted-foreground">{c}</h2>
-            <Row icon={Crown} title="Who’s won" detail={wonSentence(w.hub, w.me.id)} onClick={() => {}} />
             <Rows>
               <WonRow data="won" icon={Trophy} title="Who’s won" said={wonDoor(w.hub, w.me.id)} onClick={() => {}} />
             </Rows>

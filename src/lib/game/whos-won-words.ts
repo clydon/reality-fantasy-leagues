@@ -138,13 +138,6 @@ export function doorOf(w: Won, me: number): string {
   const top = s.rows.filter((r) => r.won === most).map((r) => r.i);
   return `${namesOf(w, top, me)}${s.total === 1 ? "" : `, ${most}${top.length > 1 ? " each" : ""} of ${s.total}`}`;
 }
-/** The same as a sentence: "Riley has won the most, 4 of 7". */
-export function doorLine(w: Won, me: number): string {
-  const s = winsIn(w);
-  const h = headOf(w, me);
-  const most = s.rows[0]?.won ?? 0;
-  return /the most$/.test(h.head) ? `${h.head}, ${most}${h.top.length > 1 ? " each" : ""} of ${s.total}` : h.head;
-}
 
 // ---------- you ----------
 

@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other scripts */
 // Dev-only: "What do you watch?" from both phones (src/new/hub/channels/below.tsx AskThem, src/new/hub/watch-ask.tsx; the server's half:
-// check-watch-ask.js). On hub-i-world.js's Q5 (nobody but alex has a show the others haven't): alex asks; riley's Home, the older one, puts it to
-// them, they pick a show off the posters and are back on Home with it; it isn't put to them again. Casey's new Home puts it to them though they've
+// check-watch-ask.js). On hub-i-world.js's Q5 (nobody but alex has a show the others haven't): alex asks; riley's Home puts it to
+// them, they pick a show off the posters and are back on Home with it; it isn't put to them again. Casey's Home puts it to them though they've
 // never had the tour, not to an admin looking as them, and once: put away with the app and no answer, it isn't asked on any phone of theirs; one
 // answered with no signal is told to the server the next time; a Home kept from before an answer doesn't ask; and Not now is an answer.
 //   BASE=http://127.0.0.1:3142 node scripts/dev-test/check-watch-ask-walk.js [--shots=<dir>]
@@ -50,7 +50,7 @@ const phone = async (who, o = {}) => {
   const as = async (who, o) => (open_.push(await phone(who, o)), open_.at(-1));
   try {
     await pool.query("INSERT INTO app_settings (key, value, updated_at) VALUES ('watch_ask', 'true', now()) ON CONFLICT (key) DO UPDATE SET value = 'true'");
-    await pool.query("UPDATE user_settings SET watch_ask_at = NULL, watch_ask_by = NULL, watch_ask_done_at = NULL, hub = CASE WHEN user_id = $2 THEN 'today' END WHERE user_id = ANY($1::text[])", [ids, WORLD.users.riley]);
+    await pool.query("UPDATE user_settings SET watch_ask_at = NULL, watch_ask_by = NULL, watch_ask_done_at = NULL WHERE user_id = ANY($1::text[])", [ids]);
     const alex = await as("alex");
     await alex.home();
     const ask = alex.page.locator("[data-below-ask]");
@@ -135,7 +135,7 @@ const phone = async (who, o = {}) => {
     check(!(await asked()) && !(await waits()), "one the server never heard isn't asked again, and is told to it");
   } finally {
     for (const b of open_) await b.close();
-    await pool.query("UPDATE user_settings SET tour_seen_at = COALESCE(tour_seen_at, now()), hub = NULL WHERE user_id = ANY($1::text[])", [ids]);
+    await pool.query("UPDATE user_settings SET tour_seen_at = COALESCE(tour_seen_at, now()) WHERE user_id = ANY($1::text[])", [ids]);
     if (was) await pool.query("UPDATE app_settings SET value = $1::jsonb WHERE key = 'watch_ask'", [JSON.stringify(was.value)]);
     else await pool.query("DELETE FROM app_settings WHERE key = 'watch_ask'");
     await pool.end();

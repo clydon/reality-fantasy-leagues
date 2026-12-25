@@ -108,7 +108,6 @@ const SHEET = "[role=dialog][data-open]";
     };
 
     // ---------- a sheet opened from another, on a phone slow with its history ----------
-    await pool.query("INSERT INTO user_settings (user_id, ui, hub) VALUES ($1, 'new', 'channels') ON CONFLICT (user_id) DO UPDATE SET hub = 'channels'", [f.users.alex]);
     for (const late of [0, 80, 400]) {
       const page = await tab({ late });
       await page.goto(BASE + "/home", { waitUntil: "load" });

@@ -103,7 +103,7 @@ export interface ListingSeason {
   seasons: SeasonChoice[];
   /** Its aired episodes for the where stepper (schedule.ts stepEpisodes): nobody's seen any yet, so only a sport's titles. */
   episodes: StepEpisode[];
-  /** Its next episode to air, when the listing has one (the first-time tour shows it in the guide: docs/PLAN-first-time-tour.md). */
+  /** Its next episode to air, when the listing has one (the first-time tour shows it in Home's week: docs/PLAN-first-time-tour.md). */
   next: { number: number; airAt: string; runtimeMin: number | null; title: string | null } | null;
 }
 

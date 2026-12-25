@@ -23,7 +23,7 @@ import { epName } from "@/lib/game/show-words";
 // a strip of headshot frames, swept until the faces pop in; the episodes' a filmstrip of numbered tiles, each lit as it comes in
 // (half lit with what happened, full with its results too). It plays in Add a show once a show's added, in a sheet from the
 // show's header chip, and its pieces are the loading looks elsewhere: the Contestants tab's frames (CastComing), the Episodes
-// tab's (EpisodesComing), both the call sheet itself since the looks pass (coming.tsx), Home's poster as a no-signal card (NoSignal, B's poster). Asking ChatGPT yourself is on every
+// tab's (EpisodesComing), both the call sheet itself since the looks pass (coming.tsx). Asking ChatGPT yourself is on every
 // step, the free way for everyone (the user, 2026-11-01): Ask an AI's sheet with the step's question (its short /b/ link opens
 // ChatGPT with it asked, then paste the answer back; Copy for any other AI), and it's the main button while our bot is away.
 // Reads poll while it's going (useFill); a run that stopped partway is carried on by the page that's open (useFillSync), and what
@@ -408,31 +408,6 @@ function Coming({ f, title, data, paste: attr }: { f: FillState; title: string; 
         {f.status === "stuck" && !f.needsLook && <RetryButton seasonId={f.seasonId} />}
       </ReadyCard>
       {paste.sheet}
-    </>
-  );
-}
-
-/** Home's poster while its show gets ready (B's no-signal card): static over colour bars, clearing as each step lands, a bright
- *  line rolling down it, and a Getting ready tag. When it's done, Home reads again and the poster is itself. */
-export function NoSignal({ seasonId }: { seasonId: string }) {
-  const f = useFill(seasonId).data;
-  const qc = useQueryClient();
-  const status = f?.status;
-  useEffect(() => {
-    if (status && status !== "going") qc.invalidateQueries({ queryKey: ["new-design", "home"] });
-  }, [status, qc]);
-  const clear = useFillProgress(f).share;
-  return (
-    <>
-      <span aria-hidden data-no-signal={status ?? "going"} className="absolute inset-0 -z-[1] overflow-hidden">
-        <span className="nd-bars absolute inset-0 transition-opacity duration-700" style={{ opacity: 0.5 * (1 - clear) }} />
-        <span className="nd-noise nd-static absolute -inset-1/4 mix-blend-overlay transition-opacity duration-700" style={{ opacity: 0.85 - 0.6 * clear }} />
-        <span className="nd-roll absolute inset-x-0 top-0 h-1/4 bg-[linear-gradient(180deg,transparent,rgba(255,255,255,.14),transparent)]" />
-      </span>
-      <span data-ready-tag className="type-caption absolute left-[9px] top-[9px] flex items-center gap-1.5 bg-plate py-1 pl-[7px] pr-3 text-xs text-plate-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_7px)_100%,0_100%)]">
-        <i className="nd-tally size-2 rounded-full bg-live" aria-hidden />
-        Looking it up
-      </span>
     </>
   );
 }

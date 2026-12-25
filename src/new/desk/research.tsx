@@ -564,7 +564,7 @@ function whatItDoes(r: DeskResearch, kind: Kind, e: number | "season", ep: NowEp
     const n = (r.now.scheduleEpisode ?? 0) + 1;
     return [
       [Clock, `Asks when Episode ${n} airs and how long it runs. Nothing else.`],
-      r.now.timeByHand ? [Lock, `Your ${r.now.timeByHand}, set by hand, stays: an answer only fills what nobody set.`] : [Tv, `What it finds goes with Episode ${n}: reminders, lineup locks and the guide follow it.`],
+      r.now.timeByHand ? [Lock, `Your ${r.now.timeByHand}, set by hand, stays: an answer only fills what nobody set.`] : [Tv, `What it finds goes with Episode ${n}: reminders, lineup locks and Home's week follow it.`],
       [Check, "Nothing to review: no results come from it."],
     ];
   }
@@ -705,7 +705,7 @@ function RunSheet({ run, onClose, r, onAgain }: { run: ResearchRun | null; onClo
                     ? live.kind === "full" || live.kind === "tiebreak"
                       ? [[Users, "Where it agreed with another source, those results were confirmed and reached every game; where it disagreed, they're disputed."]]
                       : live.kind === "schedule"
-                        ? [[Tv, `Filed with Episode ${live.episode + 1}: reminders, lineup locks and the guide follow it.`]]
+                        ? [[Tv, `Filed with Episode ${live.episode + 1}: reminders, lineup locks and Home's week follow it.`]]
                         : live.kind === "bingo"
                           ? [[Grid3x3, "It wrote 30, and a second ask checked each one."]]
                           : live.kind === "trivia"

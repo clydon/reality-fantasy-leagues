@@ -10,7 +10,7 @@
 //     watches it; where it starts;
 //     a show that isn't a game yet, and a season that's over (with the show's next season to play it again on);
 //   - starting one: jordan's Weekly Lineup on ZT Survivor 51 (from Episode 6, linked into the couch's group, the couch told:
-//     three pushes, a line in Recent changes and the couch's feed, the season's results there as history so alex joins
+//     three pushes, a line in Recent changes, the season's results there as history so alex joins
 //     into its draft), names kept apart ("Weekly Lineup 2"), refusals (off the couch, a game that doesn't fit, one that's
 //     coming), a made series and sport playing by their season's rulebook and stored format (made-<slug>), the sport's
 //     shared draft and its pool surviving by scoring, the couch's own rules (Make it ours) reaching a new game;
@@ -21,10 +21,10 @@
 //     delete (the hold's sentence; out of the couch's games and its group, its people's seats kept; restored from Recent
 //     changes by whoever ran it, not by anyone else; gone for good after 30 days).
 //   In a real browser at --width (390 by default): the Games tab's Start a game (B1's gallery: Outlast's square, who Start tells,
-//   Start, its page, its table), the hub's foot (Pick the show, then a sport's TV listing in the gallery), the nudge's Start a game,
+//   Start, its page, its table), Home's ?start=1 (Pick the show, then a sport's TV listing in the gallery),
 //   a talk show's gallery from the Games tab, Make it a game's Done view, the game's Manage this game's Stop this game: Archive (Undo) and
 //   Delete (hold) (Backstage › Game settings' Archive or delete a game until settings Round 3a; each game stops from its own page now), Recent
-//   changes' restore, Commercial break's Start a game, the feed's line. Nothing wider than the screen; no page errors.
+//   changes' restore, ?page=break's Start a game. Nothing wider than the screen; no page errors.
 //
 //   npm run dev                                                  (in another terminal)
 //   node scripts/dev-test/check-new-start-game.js <outDir> [--width=390] [--keep] [--api]
@@ -186,8 +186,6 @@ function lateNight(shows) {
     st = (await league(W)).state;
     const alexSeat = st.players.find((p) => p.name === "zt_nd_alex");
     check(r.status === 200 && alexSeat && !alexSeat.lateJoin && st.draftOrder.includes(alexSeat.id), "alex joins into its draft, not as a late joiner", JSON.stringify(r.body));
-    const feed = (await as.riley.call("GET", `/api/couches/${couch}/hub`)).body.feed;
-    check(feed.some((e) => e.kind === "started" && e.name === "zt_nd_jordan" && e.text === "Weekly Lineup" && e.label === "ZT Survivor 51" && e.seasonId === sid), "the couch's feed: jordan started a Weekly Lineup", JSON.stringify(feed.filter((e) => e.kind === "started")));
     r = await start("sam", sid, { game: "weeklyLineup", tell: false });
     const W2 = r.body.leagueId;
     check(r.status === 200 && r.body.name === "Weekly Lineup 2" && r.body.told === 0, "a second one is Weekly Lineup 2; Tell the couch off tells nobody", JSON.stringify(r.body));
@@ -366,10 +364,8 @@ function lateNight(shows) {
       await page.locator(`[data-table="${started[0].id}"]`).waitFor();
       await shot("started-outlast");
 
-      // The hub's foot: Pick the show, then a sport's TV listing
-      await page.goto(`${BASE}/home`, { waitUntil: "load" });
-      await page.locator("[data-foot-start]").waitFor();
-      await page.locator("[data-foot-start]").click();
+      // Pick the show, by the address the app icon's shortcut has (Home's Games button is the Games page now), then a sport's TV listing
+      await page.goto(`${BASE}/home?start=1`, { waitUntil: "load" });
       await page.locator("[data-start-pick]").waitFor();
       check((await page.locator(`[data-pick-show="${prix}"]`).count()) === 1 && (await page.locator(`[data-pick-show="${oldShow}"]`).count()) === 0, "Pick the show: yours still airing (not one that's ended)");
       await shot("pick-show");
@@ -378,17 +374,6 @@ function lateNight(shows) {
       check(/ZT Grand Prix/.test(await page.locator("[role=dialog]").last().innerText()), "a sport's TV listing: the gallery on it");
       await shot("start-sport");
       await page.keyboard.press("Escape");
-
-      // the nudge's Start a game
-      await page.locator(`[data-nudge="${fx.traitorsSeasonId}"] [data-nudge-go]`).waitFor();
-      await page.locator(`[data-nudge="${fx.traitorsSeasonId}"] [data-nudge-go]`).click();
-      await page.locator("[data-gallery=gallery]").waitFor({ timeout: 60000 });
-      check(/ZT Traitors/.test(await page.locator("[role=dialog]").last().innerText()), "the nudge's Start a game opens Start a game for that show");
-      await shot("nudge-start");
-      await page.keyboard.press("Escape");
-      // the feed's line
-      const feedLine = page.locator('[data-feed="started"]').first();
-      check((await feedLine.count()) === 1 && /started an? /.test(await feedLine.innerText()), "On the couch: someone started a game");
 
       // a talk show from the Games tab (the ⋯ menu leaves Start a game to the tab and Tonight)
       await page.goto(`${BASE}/show/${late}/games`, { waitUntil: "load" });

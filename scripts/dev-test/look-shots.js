@@ -139,7 +139,7 @@ async function names(on) {
       // The show game's page, found as a person finds it (route d's taps: the show, its Games, the Lineup League), once a run.
       if (!SHOW && FRAMES.some((f) => f === "show" || f === "standings")) {
         await p.goto(`${BASE}/home`, { waitUntil: "load" });
-        await p.locator("[data-band]").filter({ hasText: /Survivor/ }).first().click({ timeout: 45000 });
+        await require("./home-ways").enter(p, /Survivor/);
         await settle(p, 2500);
         await p.locator("nav a, nav button, [role=tab]").filter({ hasText: /^Games$/ }).first().click({ timeout: 20000 });
         await settle(p, 2500);

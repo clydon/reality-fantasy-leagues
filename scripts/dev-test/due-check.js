@@ -62,7 +62,7 @@ const { cardMoves, paceMove } = jiti("../../src/new/show/card-words.ts");
 const { runSteps } = jiti("../../src/new/show/moves-run-store.tsx");
 const { glanceOf } = jiti("../../src/lib/game/glance.ts");
 const { showWords, epName } = jiti("../../src/lib/game/show-words.ts");
-const { movesByDue } = jiti("../../src/new/hub/next-show.ts");
+const { movesByDue } = jiti("../../src/new/hub/due.ts");
 const { lockTime } = jiti("../../src/new/clock.ts");
 const { runReminders } = require("../../db/reminders.js");
 

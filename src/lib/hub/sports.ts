@@ -50,6 +50,8 @@ export interface Match {
   /** Behind on my own clock in it: "Q2 0:00". */
   behind: string | null;
 }
+/** A matchup on a week's picks, with the side I've said. */
+export type Said = Match & { yours?: string | null };
 
 /** What the phone has of a game (the week's read), before it's judged. */
 export interface RawGame {
@@ -168,10 +170,12 @@ export interface TeamChannel extends Base {
 export interface LeagueChannel extends Base {
   kind: "league";
   art: League["art"];
+  /** What the page is called where that isn't the league: a couch's picks of it, to a guest in them who's on no couch ("Week 16 picks"). */
+  title: string | null;
   /** The first three of its games that are on, else that are next: its picture. */
-  games: Match[];
-  /** Who else on the couch has picked in the week's picks; null where nobody has. */
-  pickers: { who: Person[]; mine: boolean; label: string; href: string } | null;
+  games: Said[];
+  /** Who else on the couch has picked in the week's picks; null where nobody has. `all`: on a page that is those picks, how many are in it. */
+  pickers: { who: Person[]; mine: boolean; label: string; href: string; all?: number } | null;
   /** Its games that are on, and held. */
   held: string[];
 }
@@ -396,7 +400,7 @@ function leagueChannel(l: League, s: Sports, moves: Move[], x: SportCtx): League
   const soon = pre[0] && dayDiff(pre[0].at, now) === 0;
   const calls = moves.length > 0 || on.length > 0 || !!soon;
   return {
-    ...base, moves, owes: owesOf(moves, x, null), calls, kind: "league", id: `league:${l.league}`, name: l.name, full: week ? `${l.name}, ${week}` : l.name, league: l.league, leagueName: l.name, since: null, art: l.art, games: (on.length || told.length ? [...on, ...told.filter((m) => m.moment === "over")] : pre).slice(0, 3), held: on.filter((m) => !m.told && !m.waiting && !m.behind).map((m) => m.id),
+    ...base, moves, owes: owesOf(moves, x, null), calls, kind: "league", id: `league:${l.league}`, name: l.name, title: null, full: week ? `${l.name}, ${week}` : l.name, league: l.league, leagueName: l.name, since: null, art: l.art, games: (on.length || told.length ? [...on, ...told.filter((m) => m.moment === "over")] : pre).slice(0, 3), held: on.filter((m) => !m.told && !m.waiting && !m.behind).map((m) => m.id),
     // (A week isn't counted till all of its days are here.)
     head: on.length ? `${count(on.length, false)} on now` : pre.length && !(coming && weekly) ? cap(toCome(pre, weekly, false, now)) : since.length ? `${count(since.length, false)} started earlier` : told.length ? "All over for now" : (week ?? "In season"),
     under: coming && weekly ? null : on.length && pre.length ? toCome(pre, weekly, true, now) : (week ?? (pre.length > 1 && !pre[0].tbd ? `The first at ${hourOf(pre[0].at)}` : null)),
@@ -406,6 +410,42 @@ function leagueChannel(l: League, s: Sports, moves: Move[], x: SportCtx): League
     live: false, lit: calls || watchers.length > 0,
     tag: on.length ? `${on.length} on now` : pre.length ? soonTag({ ...pre[0], tbd: true }, now) : week ?? "In season",
     standing: x.standing(l.league), fans: l.fans, watchers,
+  };
+}
+
+/**
+ * The one game somebody's here for, where its league has nothing on (docs/PLAN-hub.md, "The first page"): the page it is in season, called by the game, my side of it
+ * lit, what I've said of it and the way in. `mine`: the side I've said; `said`: what I've said that isn't a side, in its own words; `move`: one of mine that's due on it.
+ */
+export function oneGameChannel(o: { league: string; name: string; match: Match; mine: string | null; said: string | null; move: Act | null; game: string; href: string; who: Person[]; now: number }): LeagueChannel {
+  const { match: m, now } = o;
+  const side = [m.away, m.home].find((t) => t.id === o.mine);
+  const title = versus(m);
+  const [pre, over] = [m.moment === "pre", m.moment === "over"];
+  const day = ((d) => (dayDiff(m.at, now) < 2 ? d.toLowerCase() : d))(longDay(m.at, now));
+  const scored = over && m.told && m.away.score !== null && m.home.score !== null;
+  const won = !scored || m.away.score === m.home.score ? null : m.away.score! > m.home.score! ? m.away : m.home;
+  const yours = side ? `You said ${side.name}` : null;
+  const head =
+    won ? (!side ? `${won.name} won` : won === side ? `${won.name} won, as you said` : `${won.name} won. ${yours}`)
+    : scored ? "It ended level"
+    : over ? "It’s over"
+    : pre ? (yours ? `${yours} ${day}` : m.tbd ? cap(day) : `${cap(day)} at ${hourOf(m.at)}`)
+    : (yours ?? "On now");
+  return {
+    ...base, moves: [], owes: null, calls: true, kind: "league", id: `league:${o.league}`, name: o.name, title, full: title, league: o.league, leagueName: o.name, since: null, art: null, live: false, lit: true, standing: null, fans: [], watchers: [],
+    games: [{ ...m, yours: side?.id ?? null }],
+    held: !pre && !m.told && !m.waiting && !m.behind ? [m.id] : [],
+    tag: pre ? soonTag({ ...m, tbd: true }, now) : over ? "Final" : m.moment === "on" ? "On now" : `Since ${hourOf(m.at)}`,
+    head,
+    under: o.said ?? (over && !scored ? yours : null),
+    act: o.move ?? {
+      kind: "matchup", due: false, href: o.href,
+      ...(!side ? { title: "See your game", line: o.game }
+        : scored ? { title: "See how it ended", line: "Who called it, and who didn’t" }
+        : { title: "See your pick", line: pre ? (m.tbd ? "Who took who" : `Change it until ${hourOf(m.at)}`) : over ? "Who took who" : "How it’s going, and who took who" }),
+    },
+    pickers: o.who.length ? { who: o.who, mine: !!side, label: title, href: o.href, all: o.who.length + 1 } : null,
   };
 }
 

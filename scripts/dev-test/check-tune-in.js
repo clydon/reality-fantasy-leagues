@@ -1,10 +1,10 @@
-// Dev-only check for the Tune in bumper (src/new/tune-in.tsx: the hub into a show as a TV bumper, the user's 2026-10-30 pick), in a
+// Dev-only check for the Tune in bumper (src/new/tune-in.tsx: Home into a show as a TV bumper, the user's 2026-10-30 pick), in a
 // real browser against the dev server, as new-fixture.js's alex. The zt show gets a poster (its card art) and a different backdrop
 // (its banner), as Survivor has live, so the scanline's swap has something to swap:
-//   - Up next: the bumper appears at once (the bloom, then the scanline, then the lower third naming the show), the page changes
-//     under it while it holds, it holds at least 1.5 s, then folds into the show's header and leaves the real page;
-//   - a card under Your shows: the same, starting from the poster;
-//   - Home: the reverse, the header dropping into the show's card on the hub;
+//   - Home's Go to show: the bumper appears at once (the bloom, then the scanline, then the lower third naming the show), the page
+//     changes under it while it holds, it holds at least 1.5 s, then folds into the show's header and leaves the real page;
+//   - the lit poster, tapped again: the same;
+//   - Home: the reverse, the header dropping back to Home;
 //   - a slow show (its reads held back): the bumper waits for it, and a light sweeps along the plate past 1.5 s; held longer than the
 //     page takes, a tap from 1.5 s folds it at once (the user's review, 2026-12-18: it holds up to 8 s, a tap ends it);
 //   - your games' read failing (the final review, 2026-12-18, finding 5): it folds once the read has given up, onto Try again, not
@@ -76,15 +76,15 @@ function check(ok, what, detail = "") {
     };
     const hub = async (page, BASE) => {
       await page.goto(`${BASE}/home`, { waitUntil: "networkidle" });
-      await page.locator("[data-upnext]").waitFor({ timeout: 30_000 });
+      await page.locator("[data-says]").first().waitFor({ timeout: 30_000 });
       await page.waitForTimeout(600);
     };
     const bumper = (page) => page.locator("[data-tune-in]");
 
-    // ---- Up next, once to warm the dev server (its first visit compiles the show's route; it may hold to the 4 s cap) ----
+    // ---- Go to show, once to warm the dev server (its first visit compiles the show's route; it may hold to the 4 s cap) ----
     const { page, BASE, errors } = await session("on");
     await hub(page, BASE);
-    await page.locator("[data-upnext] [data-upnext-open]").click();
+    await page.locator("[data-door] a").click();
     await bumper(page).waitFor({ timeout: 2000 });
     await page.waitForURL(`**/show/${sid}/tonight`, { timeout: 8000 });
     await bumper(page).waitFor({ state: "detached", timeout: 8000 });
@@ -93,12 +93,12 @@ function check(ok, what, detail = "") {
     await page.waitForURL("**/home", { timeout: 4000 });
     await bumper(page).waitFor({ state: "detached", timeout: 3000 });
 
-    // ---- Up next, as it plays ----
+    // ---- Go to show, as it plays ----
     await hub(page, BASE);
     const t0 = Date.now();
-    await page.locator("[data-upnext] [data-upnext-open]").click();
+    await page.locator("[data-door] a").click();
     await bumper(page).waitFor({ timeout: 2000 });
-    check(Date.now() - t0 < 600, "Up next: the bumper appears at once", `${Date.now() - t0} ms`);
+    check(Date.now() - t0 < 600, "Go to show: the bumper appears at once", `${Date.now() - t0} ms`);
     // Read before the screenshots, which are slow enough (~0.4 s each) to outlast the bumper.
     const third = (await bumper(page).innerText()).toLowerCase();
     check(third.includes("survivor") && third.includes("season 51"), "the lower third names the show and its season", third.replace(/\s+/g, " "));
@@ -121,14 +121,14 @@ function check(ok, what, detail = "") {
     const t1 = Date.now();
     await page.getByRole("button", { name: "Home" }).click();
     await page.locator('[data-tune-in="back"]').waitFor({ timeout: 2000 });
-    check(true, "Home: the header drops back toward the hub");
+    check(true, "Home: the header drops back toward it");
     await page.waitForURL("**/home", { timeout: 4000 });
     await bumper(page).waitFor({ state: "detached", timeout: 3000 });
     check(Date.now() - t1 < 2000, "back is quick, no hold", `${Date.now() - t1} ms`);
-    await page.locator("[data-upnext]").waitFor();
+    await page.locator("[data-says]").first().waitFor();
     await page.screenshot({ path: path.join(out, "5-back-home.png") });
 
-    // ---- a card under Your shows (else Up next: Home's posters are gone, BACKLOG 526), with a slow show ----
+    // ---- the lit poster, tapped again, with a slow show ----
     // A show that's been open opens from what the phone kept, slow or not (src/new/kept-store.ts): each part below is a first visit.
     const forget = () => page.evaluate(() => new Promise((f) => Object.assign(indexedDB.deleteDatabase("gys-kept"), { onsuccess: f, onerror: f, onblocked: f })));
     await forget();
@@ -141,7 +141,7 @@ function check(ok, what, detail = "") {
       // A read still held when the page has moved on (the long hold's) is gone by then.
       await route.continue().catch(() => {});
     });
-    const card = () => page.locator(`[data-poster="${sid}"] a[href="/show/${sid}/tonight"]:has([data-art]), [data-upnext] a[href^="/show/${sid}"]`).first();
+    const card = () => page.locator(`[data-tile="${sid}"][data-lit]`).first();
     await card().click();
     await bumper(page).waitFor({ timeout: 2000 });
     await page.waitForTimeout(1900);
@@ -155,7 +155,7 @@ function check(ok, what, detail = "") {
     // Slower than the hold: a tap from 1.5 s folds it at once, onto the page with its placeholder.
     await forget();
     await page.goto(BASE + "/home", { waitUntil: "load" });
-    await page.locator("[data-upnext]").waitFor();
+    await page.locator("[data-says]").first().waitFor();
     slow = 12000;
     await card().click();
     await bumper(page).waitFor({ timeout: 2000 });
@@ -188,12 +188,12 @@ function check(ok, what, detail = "") {
     };
     await forget();
     await page.goto(BASE + "/home", { waitUntil: "load" });
-    await page.locator("[data-upnext]").waitFor();
+    await page.locator("[data-says]").first().waitFor();
     await page.waitForTimeout(600);
     await page.route(gamesRead, failIt);
     await page.route(screenRead, failPart);
     const tapped = Date.now();
-    await page.locator("[data-upnext] [data-upnext-open]").click();
+    await page.locator("[data-door] a").click();
     await bumper(page).waitFor({ timeout: 2000 });
     await bumper(page).waitFor({ state: "detached", timeout: 12000 }).catch(() => {});
     const failFold = (await page.evaluate(() => window.__folds)).at(-1);
@@ -211,7 +211,7 @@ function check(ok, what, detail = "") {
     // ---- reduced motion ----
     const still = await session("reduce");
     await hub(still.page, still.BASE);
-    await still.page.locator("[data-upnext] [data-upnext-open]").click();
+    await still.page.locator("[data-door] a").click();
     await bumper(still.page).waitFor({ timeout: 2000 });
     await still.page.waitForURL(`**/show/${sid}/tonight`, { timeout: 3000 });
     await bumper(still.page).waitFor({ state: "detached", timeout: 6000 });
@@ -223,7 +223,7 @@ function check(ok, what, detail = "") {
     // ---- motion off: no bumper ----
     const off = await session("off");
     await hub(off.page, off.BASE);
-    await off.page.locator("[data-upnext] [data-upnext-open]").click();
+    await off.page.locator("[data-door] a").click();
     await off.page.waitForURL(`**/show/${sid}/tonight`, { timeout: 4000 });
     check((await bumper(off.page).count()) === 0, "motion off (checks): straight into the show, no bumper");
 

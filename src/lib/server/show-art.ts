@@ -636,8 +636,8 @@ export async function artChoices(showId: string, seasonId: string | null, listin
 
 // ---------- the desk: what a show has, per frame; Choose art, TMDB on its own, a link, framing, the off switch ----------
 
-/** The header (shows.backdrop_url: its page and Up next) and the cards (a season's poster, else the show's: Your shows and the
- *  guide), each with where it's from and its framing (docs/PLAN-desk-parity.md part 7b, Noticed x). */
+/** The header (shows.backdrop_url: its page and Home) and the cards (a season's poster, else the show's: wherever a poster
+ *  stands), each with where it's from and its framing (docs/PLAN-desk-parity.md part 7b, Noticed x). */
 export type ArtFrameKey = "header" | "cards";
 
 /** TMDB's or TVmaze's, found on their own; chosen from TMDB by hand; a link by hand; or nothing. */

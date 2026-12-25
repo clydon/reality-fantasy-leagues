@@ -24,7 +24,7 @@
 //           week Pick'em started); Joanna from a reminder, Andrew from This week's card, Conor looking for records and injuries.
 //   busy    (the couch-quiet round, 2026-12-06, not in the default) busy-couch-world.js: the couch on Survivor with seven football
 //           games piled up (three meant solo), chats in them, a game on now; Joanna (casey, Survivor only), Andrew (riley) on game
-//           night, Conor (alex) with a pile of games: the hub's feed and a league's front page.
+//           night, Conor (alex) with a pile of games: Home and a league's front page.
 //   spoil   (2026-12-07, not in the default) no scores spoiled walking in: results-world.js --clinch (tonight's two games final hours
 //           ago, alex's picks on them) with Eagles at Jets on now; Conor (alex) before watching his recording, Andrew (riley) 20
 //           minutes behind the Jets. A `spoiled` check lists what reads as a result in each first view.
@@ -50,6 +50,7 @@ const path = require("path");
 const { Pool } = require("pg");
 const { open, BASE } = require("./browser");
 const Tab = require("./league-tab");
+const Home = require("./home-ways");
 const fixture = require("./new-fixture");
 const world = require("./sport-week-world");
 const { ensureSeasonRulebook } = require("../../db/rulebooks.js");
@@ -738,9 +739,6 @@ async function sportsWorld(pool, fx) {
       { you: "Scroll to Join a game", expect: "Riley's Squares and Jordan's Pick'em, each by kind and game", do: (p) => p.locator("[data-break-join]").scrollIntoViewIfNeeded(), wait: 1200, check: rowsSay("[data-break-join] [data-join-row], [data-break-join] > div") },
       { you: "Open the league's Games tab", expect: "Your games here: the same names", do: (p) => p.goto(`${BASE}/league/${FB}/games`, { waitUntil: "load" }).then(() => p.locator("[data-your-game]").first().waitFor({ timeout: 20000 })), wait: 2000, check: rowsSay("[data-your-game]") },
       { you: "Scroll to With the couch", expect: "The games to join, the same way", do: (p) => p.locator("[data-games-couch]").scrollIntoViewIfNeeded(), wait: 1200, check: rowsSay("[data-join-row]") },
-      // Since the couch-quiet round (2026-12-06) the hub's feed leaves sports to the league: no "started Squares" line there.
-      { you: "Open the hub", expect: "The couch's news without football (the Squares are the league's news)", do: (p) => p.goto(`${BASE}/home`, { waitUntil: "load" }), wait: 4000 },
-      { you: "Scroll the hub", expect: "On the couch: no sports game started", do: (p) => p.mouse.wheel(0, 900), wait: 1500, check: async (a, bf, p) => !/Squares|Pick'em/i.test(await p.locator("[data-feed-list]").innerText().catch(() => "")) },
       { you: "Open the bell", expect: "Riley's Squares: what and on which game, no team season", do: (p) => p.locator("[data-bell]").first().click({ timeout: 8000 }), wait: 5000, check: async (a, bf, p) => !/2026 season/i.test(await sheetText(p)) },
     ]);
 
@@ -935,6 +933,9 @@ async function lateWorld(pool) {
   const cardState = (p, w) => card(p, w).getAttribute("data-card-state").catch(() => null);
   const openSheet = (w) => (p) => card(p, w).locator("[data-card-open]").click({ timeout: 8000 });
   const sheetText = (p) => p.locator("[role=dialog]").last().textContent().then((t) => (t ?? "").replace(/\s+/g, " "), () => "");
+  /** Home, on their team (each follows the home side), and whether its game is held there: the way to ask, and no score. */
+  const homeOn = (w) => async (p) => (await Home.open(p), await Home.tune(p, `team:${w.league}:${w.home.id}`));
+  const homeHeld = async (x, bf, p) => (await p.locator("[data-channel] [data-show-score]").count()) > 0 && (await p.locator('[data-channel] [data-big="score"]').count()) === 0;
 
   // On now, 70 minutes in: Joanna (riley) started her stream 40 minutes late.
   let w = await live.up(pool, { into: 70, reddit: true });
@@ -955,7 +956,7 @@ async function lateWorld(pool) {
     };
     r = await as("riley", w);
     await scenario("late-behind", "The game's on; my stream started 40 minutes late", "Joanna wants to watch along from where her stream is, and not see the score first.", r, [
-      { you: "Open the app (the hub)", expect: "Nothing gives the score away; the game's there to watch along", do: (p) => p.goto(`${BASE}/`, { waitUntil: "load" }), wait: 4000 },
+      { you: "Open the app (Home), on her team", expect: "Nothing gives the score away; the game's there to watch along", do: homeOn(w), wait: 2500, check: async (x, bf, p) => (await homeHeld(x, bf, p)) && (await Home.bar(p))?.kind === "join" },
       { you: "Open the league's This week", expect: "The game's card, its score held until I say how I'm watching", do: openWeek(w), wait: 2500, check: async (x, bf, p) => (await cardState(p, w)) !== "live" },
       { you: "Tap the card's top line", expect: "Its sheet: Watch along, asking where I am before anything shows", do: openSheet(w), wait: 2000, check: async (x, bf, p) => /watch along/i.test(await sheetText(p)) },
       { you: "Tap Watch along", expect: "Watch from: the game clock up front, nothing of the game yet", do: tapAlong, wait: 3500, check: async (x, bf, p) => (await p.locator("[data-watch-from]").count()) > 0 && (await held(p)) },
@@ -987,8 +988,8 @@ async function lateWorld(pool) {
       // Round 13 (built): every way in lands on the game; its page is titled by its question, kicked by the game and the league's week.
       const onGame = async (x, bf, p) => (await seasonTitle(x, bf, p)) && /who wins/i.test((await p.locator("[data-game-card-name]").textContent().catch(() => "")) ?? "") && (await p.locator("[data-sport-picks]").count()) > 0;
       await scenario("season-doors", "A game I play, as a fan of neither team: every way in", "Alex made the Pick'em on Cardinals at 49ers; he roots for nobody here.", a, [
-        { you: "Open the app (the hub)", expect: "The game's score, with my game on it", do: (p) => p.goto(`${BASE}/home`, { waitUntil: "load" }), wait: 4000 },
-        { you: "Tap the game's score (it has my controller)", expect: "The game's sheet: its score, Watch along, my Pick'em; not a team's season", do: (p) => p.locator(`[data-bug="${w.event}"]`).first().click({ timeout: 8000 }), wait: 4000, check: async (x, bf, p) => dialogOpen(x) && (await seasonTitle(x, bf, p)) && (await p.locator(`[data-game-sheet="${w.event}"]`).count()) > 0 },
+        { you: "Open the app (Home), the league's poster", expect: "The league, with my pick on it; not a team's season", do: async (p) => (await Home.open(p), await Home.tune(p, `league:${w.league}`)), wait: 2500, check: async (x, bf, p) => (await seasonTitle(x, bf, p)) && !/2026 season/i.test((await Home.bar(p))?.says ?? "") },
+        { you: "Go in, then the game's top line", expect: "The game's sheet: its score, Watch along, my Pick'em; not a team's season", do: async (p) => (await Home.enter(p), await openSheet(w)(p)), wait: 4000, check: async (x, bf, p) => dialogOpen(x) && (await seasonTitle(x, bf, p)) && (await p.locator(`[data-game-sheet="${w.event}"]`).count()) > 0 },
         { you: "Escape; open the couch's All games, tap my Pick'em", expect: "My Pick'em: \"Who wins?\", kicked by the game and the week", do: async (p) => (await p.keyboard.press("Escape"), await p.goto(`${BASE}/home?page=break`, { waitUntil: "load" }), await p.locator("[data-playing]").filter({ hasText: /Pick/ }).first().click({ timeout: 8000 })), wait: 5000, check: onGame },
         { you: "Open the league's Games tab, tap my Pick'em", expect: "The same page", do: async (p) => (await p.goto(`${BASE}/league/${w.league}/games`, { waitUntil: "load" }), await p.locator("[data-your-game]").first().click({ timeout: 8000 })), wait: 5000, check: onGame },
         { you: "Phone Back", expect: "The league's Games tab", do: phoneBack, wait: 2500, check: (x) => /\/league\/.+\/games/.test(x.path) },
@@ -1092,7 +1093,7 @@ async function lateWorld(pool) {
     await talk(w, w.first + 3 * 60_000);
     s = await as("sam", w);
     await scenario("after-from-start", "It ended an hour ago; I want to watch it from the start", "Riley stayed off her phone all game: she wants it from kickoff, without the score.", s, [
-      { you: "Open the app (the hub)", expect: "Nothing gives the final away", do: (p) => p.goto(`${BASE}/`, { waitUntil: "load" }), wait: 4000, check: async (x, bf, p) => (await p.locator(`[data-bug="${w.event}"] [data-bug-ask]`).count()) > 0 },
+      { you: "Open the app (Home), on her team", expect: "Nothing gives the final away", do: homeOn(w), wait: 2500, check: homeHeld },
       // The couch's latest line on a held game is held too (hide.ts lineHeld, tests/sports-couch.test.js): not walked here, since the
       // replay stamps the couch's lines on the recording's clock and the game's kickoff on today's.
       { you: "Open the league's This week", expect: "The game, its final held until I say I've watched it or want it", do: openWeek(w), wait: 2500, check: async (x, bf, p) => (await cardState(p, w)) === "hidden" },
@@ -1104,10 +1105,10 @@ async function lateWorld(pool) {
     await s.close().catch(() => {});
     s = null;
     s = await as("jordan", w);
-    await scenario("after-hub-ask", "From the hub: the held game, tapped", "The same sheet as the card's, from the hub's scores.", s, [
-      { you: "Open the app (the hub)", expect: "The game held: Final, no score", do: (p) => p.goto(`${BASE}/`, { waitUntil: "load" }), wait: 4000, check: async (x, bf, p) => (await p.locator(`[data-bug="${w.event}"] [data-bug-ask]`).count()) > 0 },
-      { you: "Tap the held game", expect: "The game's sheet: Watch along, or Show the score", do: (p) => p.locator(`[data-bug="${w.event}"]`).first().click({ timeout: 8000 }), wait: 2000, check: async (x, bf, p) => (await p.locator("[data-game-live]").count()) > 0 && (await p.locator('[data-more="show-score"]').count()) > 0 },
-      { you: "Escape", expect: "Closes; still held", do: (p) => p.keyboard.press("Escape"), wait: 1200, check: async (x, bf, p) => !dialogOpen(x) && (await p.locator(`[data-bug="${w.event}"] [data-bug-ask]`).count()) > 0 },
+    await scenario("after-hub-ask", "From Home: the held game, opened", "Home says it's over and holds the score, and so does the game's own page.", s, [
+      { you: "Open the app (Home), on his team", expect: "The game held: it's over, no score", do: homeOn(w), wait: 2500, check: async (x, bf, p) => (await homeHeld(x, bf, p)) && /over/i.test(await p.locator("[data-channel] [data-says]").innerText()) },
+      { you: "Tap the picture", expect: "The game's page: Watch along, or Show the score", do: (p) => p.locator("[data-enter]").first().click({ position: { x: 190, y: 150 }, timeout: 8000 }), wait: 4000, check: async (x, bf, p) => x.path.includes(`/game/${w.event}`) && (await p.locator("[data-matchup-show-open], [data-matchup-show]").count()) > 0 },
+      { you: "Phone Back", expect: "Home, on the same game; still held", do: phoneBack, wait: 2500, check: async (x, bf, p) => x.path === "/home" && (await homeHeld(x, bf, p)) },
     ]);
     await s.close().catch(() => {});
     s = null;
@@ -1934,7 +1935,8 @@ async function busyWorld(pool) {
       }
       return out.join(" · ");
     });
-  const feedRows = (p) => p.locator("[data-feed-list] [data-feed]").evaluateAll((els) => els.map((e) => `${e.getAttribute("data-feed")}: ${e.textContent.replace(/\s+/g, " ").trim().slice(0, 90)}`));
+  /** What Home says of a sport to somebody who follows none: the couch's line of who's watching what, at most. */
+  const SPORT_ON_HOME = "[data-tile^='team:'], [data-tile^='league:'], [data-league], [data-my-games]";
   const headings = (p) =>
     p.evaluate(() =>
       [...document.querySelectorAll("h2, h3, [data-sports-label], section > header")]
@@ -1969,28 +1971,11 @@ async function busyWorld(pool) {
         const v = await firstView(p);
         return { ok: !SPORTY.test(v), note: v.slice(0, 400) };
       } },
-      { you: "Scroll to On the couch", expect: "The couch's Survivor talk and what friends are watching; football a line at most", do: (p) => p.locator("[data-feed-list]").scrollIntoViewIfNeeded(), wait: 1200, check: async (a, bf, p) => {
-        const rows = await feedRows(p);
-        return { ok: rows.filter((r) => SPORTY.test(r)).length <= 1, note: rows.join(" ‖ ") };
-      } },
-      { you: "Tap Show more", expect: "More of the couch, still mostly the show", optional: true, do: async (p) => {
-        // A short feed has no Show more (the shield leaves fewer rows): nothing to open is as expected.
-        if (await p.locator("[data-feed-more]").count()) await p.locator("[data-feed-more]").click({ timeout: 6000 });
-        else return { note: "no Show more: the feed is short" };
-      }, wait: 1200, check: async (a, bf, p) => {
-        const rows = await feedRows(p);
-        const sporty = rows.filter((r) => SPORTY.test(r)).length;
-        return { ok: sporty <= rows.length / 3, note: `${sporty} of ${rows.length} rows about football: ${rows.join(" ‖ ")}` };
+      { you: "Look down Home", expect: "The couch's Survivor talk and the week; no football to choose, no football game of mine", do: (p) => p.locator("[data-below]").last().scrollIntoViewIfNeeded(), wait: 1200, check: async (a, bf, p) => {
+        const n = await p.locator(SPORT_ON_HOME).count();
+        return { ok: n === 0, note: `${n} of football's own parts on it` };
       } },
       { you: "Look for who's watching something right now", expect: "Riley is watching Bills at Chiefs, said once, somewhere on the hub", do: (p) => p.evaluate(() => scrollTo(0, 0)), wait: 800, check: async (a, bf, p) => bodyHas(p, /riley[^.\n]{0,40}watching/i) },
-      { you: "Look at the scores strip", expect: "No football scores: I follow no team and play no sports game", do: async () => {}, wait: 300, check: async (a, bf, p) => (await p.locator("[data-scores-strip]").count()) === 0 },
-      { you: "Tap a football row in the feed by mistake", expect: "The game's own sheet over the hub (since 22d), nothing joined", optional: true, check: async (a) => ({ ok: a.dialogs.length > 0 && a.path === "/home", note: `${a.dialogs.length} sheet(s) on ${a.path}` }), do: async (p) => {
-        if ((await p.locator("[data-feed-more]").getAttribute("aria-expanded").catch(() => "true")) !== "true") await p.locator("[data-feed-more]").click({ timeout: 4000 }).catch(() => {});
-        const row = p.locator("[data-feed-list] [data-feed]").filter({ hasText: SPORTY }).first();
-        await row.scrollIntoViewIfNeeded();
-        await row.click({ timeout: 6000 });
-      }, wait: 3000 },
-      { you: "Phone Back", expect: "The sheet closes; the hub, where I was", do: phoneBack, wait: 3000, check: async (a) => a.path === "/home" && a.dialogs.length === 0 },
     ]);
     await b.close().catch(() => {});
 
@@ -2001,8 +1986,8 @@ async function busyWorld(pool) {
         const v = await firstView(p);
         return { ok: /Bills|Chiefs/.test(v), note: v.slice(0, 400) };
       } },
-      { you: "Scroll the hub once", expect: "The league as one place to go (its card), not a row per game", do: (p) => p.mouse.wheel(0, 700), wait: 1200, check: async (a, bf, p) => (await p.locator("[data-league-card]").count()) >= 1 },
-      { you: "Tap the league's card", expect: "The league's front page", do: (p) => p.locator("[data-league-card]").first().click({ timeout: 8000 }), wait: 4000, check: async (a) => /\/league\//.test(a.path) },
+      { you: "Look under the row", expect: "The league as one place to go (its line, or its poster), not a row per game", do: (p) => p.mouse.wheel(0, 700), wait: 1200, check: async (a, bf, p) => (await p.locator(`[data-league="${FB}"], [data-tile="league:${FB}"]`).count()) === 1 },
+      { you: "Tap it", expect: "The league's front page", do: (p) => Home.league(p, FB), wait: 4000, check: async (a) => /\/league\//.test(a.path) },
       { you: "Look at the first view", expect: "What's on now (Bills at Chiefs, my Pick'em on it), then my games this week", do: (p) => p.evaluate(() => scrollTo(0, 0)), wait: 2500, check: async (a, bf, p) => {
         const v = await firstView(p);
         return { ok: /Bills|Chiefs/.test(v), note: v.slice(0, 500) };
@@ -2034,12 +2019,7 @@ async function busyWorld(pool) {
         const v = await firstView(p);
         return { note: v.slice(0, 500), ok: /pick/i.test(v) };
       } },
-      { you: "Read Up next", expect: "My moves named by their games, never a team's season (\"Cowboys, 2026 season\")", do: (p) => p.evaluate(() => scrollTo(0, 0)), wait: 600, check: async (a, bf, p) => ({ ok: !/2026 season/i.test(await p.locator("[data-upnext]").first().innerText().catch(() => "")), note: (await p.locator("[data-upnext]").first().innerText().catch(() => "")).replace(/\s+/g, " ").slice(0, 160) }) },
-      { you: "Read On the couch", expect: "My friends' doings, not a line for each game I or they started", do: (p) => p.locator("[data-feed-list]").scrollIntoViewIfNeeded(), wait: 1200, check: async (a, bf, p) => {
-        const rows = await feedRows(p);
-        const started = rows.filter((r) => r.startsWith("started")).length;
-        return { ok: started <= 1, note: `${started} started rows of ${rows.length}: ${rows.join(" ‖ ")}` };
-      } },
+      { you: "Read the bar", expect: "My move named by its game, never a team's season (\"Cowboys, 2026 season\")", do: (p) => p.evaluate(() => scrollTo(0, 0)), wait: 600, check: async (a, bf, p) => ((b) => ({ ok: !!b && !/2026 season/i.test(b.says), note: b ? `${b.kind}: ${b.says}` : "no bar" }))(await Home.bar(p)) },
       { you: "Open the league's This week", expect: "My games in one clear list, the live one first; the ones only I play not crowding the couch's", do: (p) => p.goto(week, { waitUntil: "load" }).then(() => p.locator("[data-this-week]").waitFor({ timeout: 30000 })), wait: 3500, check: async (a, bf, p) => {
         const v = await firstView(p);
         return { note: `${v.slice(0, 500)} ‖ sections: ${(await headings(p)).join(" / ")} ‖ ${await pageScreens(p)} screens`, ok: /draft/i.test(v) };
@@ -2247,13 +2227,14 @@ async function spoilWorld(pool) {
         const cs = getComputedStyle(el);
         return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight && cs.visibility !== "hidden" && cs.opacity !== "0";
       };
-      const sel = { score: "[data-card-score]", record: "[data-card-record]", standing: "[data-standing-row]", picture: "[data-picture-row]", result: "[data-result-row]:not([data-result-held])" };
+      const sel = { score: "[data-card-score]", record: "[data-card-record]", standing: "[data-standing-row]", picture: "[data-picture-row]", result: "[data-result-row]:not([data-result-held])", "score on Home": '[data-big="score"]' };
       const hits = Object.entries(sel)
         .map(([k, q]) => [k, [...document.querySelectorAll(q)].filter(vis).length])
         .filter(([, n]) => n);
-      const strip = document.querySelector("[data-scores-strip]");
-      const clock = strip && vis(strip) ? /\bQ[1-4]\b|\b\d{1,2}:\d{2}\b(?!\s?[AP]M)/.exec(strip.textContent || "") : null;
-      if (clock) hits.push(["strip clock", clock[0]]);
+      // (Home's line for a game says when it's on, or its clock where the score may be told.)
+      const head = document.querySelector('[data-channel^="team:"] [data-says]');
+      const clock = head && vis(head) ? /\bQ[1-4]\b|\b\d{1,2}:\d{2}\b(?!\s?[AP]M)/.exec(head.textContent || "") : null;
+      if (clock) hits.push(["Home's clock", clock[0]]);
       return { ok: hits.length === 0, note: hits.length ? `would read: ${hits.map(([k, n]) => `${k} ${n}`).join(", ")}` : "nothing that reads as a result" };
     });
   const cardScores = (p, id) => p.locator(`[data-game-card="${id}"] [data-card-score]`).count();

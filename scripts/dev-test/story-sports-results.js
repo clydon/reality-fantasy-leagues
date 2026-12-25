@@ -181,10 +181,8 @@ async function main() {
         path: `/league/${FB}/week`,
         wait: "[data-this-week], [data-league-front]",
         full: true,
-        // The week's finished matchups opened, the first one's foot in view.
+        // The first finished matchup's foot in view.
         go: async (pg) => {
-          await pg.locator("[data-finished-fold]").click({ timeout: 6000 }).catch(() => {});
-          await pg.waitForTimeout(800);
           await pg.locator(`[data-stake="${SEEN[0]}"]`).first().evaluate((el) => el.scrollIntoView({ block: "center" })).catch(() => {});
           await pg.waitForTimeout(500);
         },

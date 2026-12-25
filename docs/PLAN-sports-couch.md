@@ -4,6 +4,7 @@
 > B2-B4 and C1-C4: 03b87f38, pushed 2026-11-23, migrations 0451-0453 rehearsed on a copy of production, the snapshot
 > `pre-sports-couch-c-2026-11-23` keeps 7 days). **Next: C5, the couch's games.** The user's calls are in. Lines are Phase D, detailed in
 > [PLAN-sports-lines.md](PLAN-sports-lines.md). March Madness (E1) is dated: working by Fri 2027-02-26.
+> (A1's scores strip and A2's league card went with the older Home on 2026-12-25: my team, and a league, are channels now, and each league has a line: [PLAN-hub.md](PLAN-hub.md).)
 
 ## Read first
 

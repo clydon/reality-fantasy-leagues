@@ -4,8 +4,8 @@ import { useSyncExternalStore } from "react";
 import type { Home, HomeShow, ListingSeason } from "../data";
 
 // The shows the first-time tour's Add a show demo added (docs/PLAN-first-time-tour.md version 2: the user, 2026-11-01), on Home for
-// a moment while the tour says where shows you add go: Your shows and the TV guide merge them in (hub/sections.tsx YourShows,
-// hub/guide.tsx Guide); nothing else reads them, nothing saves them, and the tour clears them as it moves on.
+// a moment while the tour says where shows you add go: Channels puts them on with yours (hub/channels/channels.tsx); nothing else
+// reads them, nothing saves them, and the tour clears them as it moves on.
 
 const NONE: HomeShow[] = [];
 let shows: HomeShow[] = NONE;
@@ -29,7 +29,7 @@ export function usePracticeShows(): HomeShow[] {
 
 // The reveal step's Home, as it is when results are waiting (the user, 2026-11-01: "this should simulate that top card as results
 // waiting"): the show the tour's replay plays, its episode's final results in. screens/home.tsx draws Home with it while the step's
-// on (Up next's Reveal plate, the top line), the tour clears it as it moves on, and nothing's read or written for it.
+// on, the tour clears it as it moves on, and nothing's read or written for it.
 export type PracticeReveal = { seasonId: string; episode: number } | null;
 let reveal: PracticeReveal = null;
 const revealListeners = new Set<() => void>();

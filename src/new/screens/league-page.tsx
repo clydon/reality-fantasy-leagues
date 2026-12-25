@@ -1,7 +1,7 @@
 "use client";
 
 // A league's page (docs/PLAN-sports-couch.md B1; the design: docs/design-round/league-page-spec.md, -first-view.md, -shape.md): its
-// own page, reached from the league's card in Your shows and search's league row, with its tabs under a bar of its own: Schedule
+// own page, reached from the league's line on Home and search's league row, with its tabs under a bar of its own: Schedule
 // (where it opens), Games, Players, Chat. This week, the front page until 2026-12-06, was retired into Schedule (the user: "it feels
 // redundant. start with schedule (and scores), then games tab, players, chat"; docs/design-round/schedule-merge-shape.md): its move
 // strip (MoveStrip, here), its stake foot under a game of yours and its lap moved there; its Up next and the room's line went (the
@@ -184,7 +184,7 @@ export function LeagueFrame({ league, children }: { league: string; children: Re
           <ValueRow data="picture" icon={ImageIcon} title="Change the picture" onClick={() => (setOptions(false), settings.show())} />
         </Rows>
       </OptionsSheet>
-      <LeagueSettingsPage league={league} name={name} now={now} />
+      <LeagueSettingsPage league={league} name={name} line={sub} />
     </>
   );
 }

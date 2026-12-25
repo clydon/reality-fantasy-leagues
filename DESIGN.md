@@ -357,7 +357,7 @@ Bottom sheets on the panel with 14px top corners, a 26px caps title with one mut
 A result someone hasn't chosen to see never draws: a game says "Started" and its time; a covered score is a still hatch of Raised and Panel (`held-hatch`), never a shimmer. Never blur a real face or name.
 
 ### Open items (not yet in Prime Time)
-- **You in yellow:** some show screens still mark you in `chyron-line` (the board's dot and your goal line, `show/board.tsx`; your place in two tables, `league-moments.tsx`; your row chip on the hub, `hub/sections.tsx`). Convert each to the white mark as its piece comes up.
+- **You in yellow:** some show screens still mark you in `chyron-line` (the board's dot and your goal line, `show/board.tsx`; your place in two tables, `league-moments.tsx`). Convert each to the white mark as its piece comes up.
 - **Older corners:** panels and sheets elsewhere in the new design still carry 12 to 14px corners; square them as their piece comes up.
 - **Colour transitions:** the hero's field and an answer's lift transition their background colour; the game card's way (a lit layer fading in by opacity) is the rule's form.
 

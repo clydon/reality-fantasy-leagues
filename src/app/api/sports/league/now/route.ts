@@ -6,7 +6,7 @@ import { leaguePath } from "@/lib/server/sports/find";
 import { leagueNow } from "@/lib/server/sports/league-now";
 import { SportsUnavailable } from "@/lib/server/sports/types";
 
-// Where a league's season is today (docs/PLAN-sports-couch.md A2: the league card in Your shows): `?league=football/nfl` answers
+// Where a league's season is today (docs/PLAN-sports-couch.md A2: its line on Home, its page): `?league=football/nfl` answers
 // its week ("Week 12"), its stage, or the off-season and when it's back (league-now.ts). Only the league's calendar, cached a day
 // (slate.ts), and nothing about a result, so it's open signed out and the same for everyone: the edge keeps it ten minutes.
 export const GET = apiRoute(async (req) => {

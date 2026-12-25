@@ -1,4 +1,4 @@
-// The hub's scores strip: which games it shows and in what order (docs/PLAN-sports-couch.md A1; docs/design-round/
+// Your games on now and coming up: which, and in what order (docs/PLAN-sports-couch.md A1; docs/design-round/
 // hub-scorebug-shape.md, "Which games"). Yours only: your teams' games and the games you play (a Pick'em, a lineup, a draft on
 // them). A rivalry needs no rule of its own: it's your team's game against a team someone else on the couch follows, so it's
 // already here, marked by the faces on both sides. Order: on now, then just finished, then today's by kickoff, then every game you play
@@ -10,7 +10,7 @@
 // over, after that among the finals, and it leaves on the same 36 hours, so where it sits says only when it began. (Yesterday's games led
 // tonight's live one, held or while their results were still loading: the user, 2026-12-21, "not sure why live games aren't first".)
 //
-// Pure: the strip (src/new/hub/scores-strip.tsx) and the tests (tests/sports-strip.test.js) share it.
+// Pure: src/new/sports/strip-games.ts and the tests (tests/sports-strip.test.js) share it.
 import { begun } from "./hide";
 
 export interface StripGameIn {
