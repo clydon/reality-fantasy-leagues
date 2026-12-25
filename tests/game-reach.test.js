@@ -12,6 +12,7 @@ const SP = require("../src/lib/game/start-gallery/sports.js");
 const S = require("../src/lib/game/game-spec/index.js");
 const { tapsOf } = require("../scripts/dev-test/board-taps");
 const { tapped } = jiti("../src/lib/game/game-taps.ts");
+const { factsFor } = jiti("../src/lib/game/block-facts.ts");
 const { pageCtx } = jiti("../src/lib/game/capability-rows.ts");
 const { sportPageContext } = jiti("../src/lib/sports/page.ts");
 const { sportOf } = jiti("../src/lib/sports/index.ts");
@@ -51,14 +52,15 @@ function* pages() {
   const pg = show("Survivor", 51, "survivor", { ways: [{ id: "voted", name: "Voted out", word: "voted out", exits: ["Voted out"] }, { id: "left", name: "Left", word: "leaves", exits: ["Quit", "Medevac"] }], properties: [{ key: "gender", name: "Gender", values: ["Man", "Woman"], plurals: { Man: "Men", Woman: "Women" } }, { key: "been", name: "Been on before", values: ["New", "Returning"], plurals: { New: "New players", Returning: "Returning" } }] });
   yield { id: "a show", pg, se: EPISODES, facts: { sport: null, phases: { merged: "the merge" }, group: "tribe", pairs: true, points: SOME }, kinds: C.BASES.filter((b) => b.spec).flatMap((b) => { const s = C.baseSpec(b, { from: 8, to: null }, pg); return s && C.check(s, pg).ok ? [[b.id, s]] : []; }) };
   for (const league of ["football/nfl", "basketball/nba", "soccer/eng.1", "golf/pga", "tennis/atp"]) {
-    const page = C.pageFacts({ ...sportPageContext(league, { part: { singular: "week", plural: "weeks" } }), couch: 9, pool: 344 }, { line: { next: 3, total: 18, rest: 0 } });
+    const page = factsFor(C, { ...sportPageContext(league, { part: { singular: "week", plural: "weeks" } }), couch: 9, pool: 344 }, WEEKS, league);
     const kinds = SP.SPORT_BASES.filter((b) => !b.coming && b.sports.includes(league.split("/")[0])).flatMap((b) => { let s = null; try { s = SP.sportSpec(SP.sportBase(b.id, league) ?? SP.sportBase(b.id), league); } catch { /* not this sport's */ } return s && C.check(s, page).ok ? [[b.id, { ...s, span: { from: 3, to: null } }]] : []; });
     yield { id: league, league, pg: page, se: WEEKS, facts: { sport: league, points: SOME }, kinds };
   }
 }
 
 const leaves = (v, at = "", out = new Map()) => {
-  if (Array.isArray(v)) v.length ? v.forEach((x) => leaves(x, `${at}[]`, out)) : out.set(at, "[]");
+  if (Array.isArray(v) && !v.length) out.set(at, "[]");
+  else if (Array.isArray(v)) v.forEach((x) => leaves(x, `${at}[]`, out));
   else if (v && typeof v === "object") for (const k of Object.keys(v)) leaves(v[k], at ? `${at}.${k}` : k, out);
   else out.set(at, `${out.get(at) ?? ""}|${JSON.stringify(v)}`);
   return out;

@@ -76,6 +76,8 @@ export interface PageFacts {
    *  And the positions a sport's draft can ask for (lib/sports your-way.ts needPositions). */
   line?: { next: number; total: number | null; regular?: number | null; rest: number };
   needs?: { value: string; label: string; takes?: string[] }[];
+  /** Why this one's sport can't have a game that works anywhere else (a screen it hasn't got: block-facts.ts), or null. */
+  holds?: (spec: Spec) => string | null;
 }
 
 export interface Verdict {

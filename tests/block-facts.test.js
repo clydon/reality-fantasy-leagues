@@ -1,0 +1,97 @@
+// What a game's block never offers and never takes (src/lib/game/block-facts.ts; start-gallery/index.js setControl): a draft by bids where a sport has nowhere to bid, on a new game and on one
+// that's there, on the phone and by the server; and a value of another shape than its control's, which changes nothing. Run with `npm test`.
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, as node --test runs it */
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const path = require("path");
+const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
+const C = require("../src/lib/game/start-gallery/index.js");
+const SP = require("../src/lib/game/start-gallery/sports.js");
+const S = require("../src/lib/game/state-logic.js");
+const Spec = require("../src/lib/game/game-spec/index.js");
+const { bidsAnyway, factsFor } = jiti("../src/lib/game/block-facts.ts");
+const { putFresh } = jiti("../src/lib/server/game-fresh.ts");
+const { sportPageContext } = jiti("../src/lib/sports/page.ts");
+const { pageCtx } = jiti("../src/lib/game/capability-rows.ts");
+
+const WEEKS = { part: "week", parts: "weeks", total: 38, next: 3, end: null };
+const pageOf = (league) => ({ ...sportPageContext(league, { part: { singular: "week", plural: "weeks" } }), couch: 6, pool: 344 });
+const kind = (id, league) => SP.sportSpec(SP.sportBase(id, league) ?? SP.sportBase(id), league, { from: 3, to: null });
+const facts = (spec, league) => factsFor(C, pageOf(league), WEEKS, league, bidsAnyway(spec, league));
+const ways = (spec, league) => C.reachOf(spec, "draft", "order", facts(spec, league)).options.map(([o]) => o);
+
+test("a sport's draft offers bids only where they can be placed: a team with a lineup, in football, basketball, baseball and hockey", () => {
+  for (const league of ["football/nfl", "basketball/nba", "baseball/mlb", "hockey/nhl"]) assert.ok(ways(kind("sp-league", league), league).includes("auction"), league);
+  assert.deepEqual(ways(kind("sp-league", "soccer/eng.1"), "soccer/eng.1"), ["snake", "blind", "draw"], "soccer has a lineup, and nowhere to bid");
+  assert.deepEqual(ways(kind("sp-game-draft", "football/nfl"), "football/nfl"), ["snake", "blind", "draw"], "three players for one game");
+  assert.deepEqual(ways(kind("ev-season", "golf/pga"), "golf/pga"), ["snake", "blind", "draw"], "a field of golfers");
+});
+
+test("a show's always does", () => {
+  const page = { ctx: { ...pageCtx({ show: "Survivor", season: 51, rulebook: "survivor" }), couch: 5, pool: 14 }, pack: { episodes: { total: 13, aired: 7, next: { number: 8 } } } };
+  const pg = factsFor(C, page, { part: "episode", parts: "episodes", total: 13, next: 8, end: "finale" }, null);
+  const spec = C.baseSpec(C.baseById("fantasy"), { from: 8, to: null }, pg);
+  assert.ok(C.reachOf(C.setControl(spec, "draft", "own", "exclusive", pg), "draft", "order", pg).options.some(([o]) => o === "auction"));
+});
+
+test("one that was made by bids where nobody can now goes on as it is, and nothing else of it is stuck", () => {
+  const league = "soccer/eng.1";
+  const made = kind("sp-auction", league);
+  assert.equal(bidsAnyway(made, league), true);
+  const pg = facts(made, league);
+  assert.ok(ways(made, league).includes("auction"));
+  assert.ok(C.reachOf(made, "draft", "budget", pg).options.length > 1, "what there is to bid with");
+  // Once it's another way, there's no going back to bids.
+  assert.deepEqual(ways(C.setControl(made, "draft", "order", "snake", pg), league), ["snake", "blind", "draw"]);
+});
+
+test("the server says no to it too, on a game nobody has moved in", () => {
+  const at = (spec) => S.migrateLeagueState({ settings: { ...Spec.withSpec({}, spec), showFormat: "sports" }, players: [], castaways: [], episodes: [] });
+  const tap = { set: ["draft", "order", "auction"] };
+  for (const [id, league, ok] of [["sp-league", "football/nfl", true], ["sp-league", "soccer/eng.1", false], ["sp-game-draft", "football/nfl", false]]) {
+    const spec = kind(id, league);
+    const s = at(spec);
+    const put = () => putFresh(s, tap, facts(spec, league), facts(spec, league).ctx);
+    if (ok) assert.ok(put() && S.gameOf(s).get.order === "auction", `${id}, ${league}`);
+    else assert.throws(put, (e) => e.status === 409 && /nowhere to bid/.test(e.message) && S.gameOf(s).get.order === "snake", `${id}, ${league}`);
+  }
+});
+
+// ---------- a value of another shape ----------
+
+/** What's no value of a control of each kind; any kind that isn't here takes one plain thing. */
+const NOT = {
+  counts: ["x", 3, true, null, [], ["x"], { x: "y" }, { x: -1 }],
+  checklist: ["x", 3, null, {}, [{}]],
+  part: ["x", -1, 2.5, true, [], {}, { phase: 3 }],
+  parts: ["x", 3, null, {}, ["x"], [{}]],
+  when: ["x", 3, [], {}],
+  amounts: ["x", 3, null, {}, ["x"], [NaN]],
+  texts: ["x", 3, null, {}, [{}]],
+  moments: ["x", 3, null, [], {}, { x: 1 }],
+  stats: ["x", 3, null, [], {}, { x: 1 }],
+};
+const NOT_ONE = [[], ["x"], {}, { x: 1 }];
+
+test("a control handed a value of another shape changes nothing, and one nobody offered is only refused: each control there is, on a show and in a sport", () => {
+  const show = C.pageFacts({ ctx: { ...pageCtx({ show: "Survivor", season: 51, rulebook: "survivor" }), couch: 9, pool: 14 }, pack: { episodes: { total: 13, aired: 7, next: { number: 8 } }, cast: ["Ann", "Bo"].map((x) => ({ id: x, name: x, in: true })) } }, { line: { next: 8, total: 13, rest: 0 } });
+  const games = C.BASES.filter((b) => b.spec).map((b) => [b.id, C.baseSpec(b, { from: 8, to: null }, show), show]);
+  for (const league of ["football/nfl", "golf/pga"]) for (const b of SP.SPORT_BASES) if (!b.coming && b.sports.includes(league.split("/")[0])) games.push([`${league} ${b.id}`, kind(b.id, league), C.pageFacts(pageOf(league), { line: { next: 3, total: 18, rest: 0 } })]);
+  const kinds = new Set(), met = new Set();
+  // Each control once, in the first game that has it.
+  const first = (key) => !met.has(key) && met.add(key);
+  const holds = (at, k, was, put, pg) => {
+    kinds.add(k.kind);
+    for (const v of NOT[k.kind] ?? NOT_ONE) assert.deepEqual(put(v), was, `${at} = ${JSON.stringify(v)}`);
+    if (!NOT[k.kind]) for (const v of ["x", -1, NaN, true]) assert.doesNotThrow(() => C.check(put(v), pg), `${at} = ${String(v)}`);
+  };
+  for (const [name, spec, pg] of games) {
+    for (const c of C.ROWS.flatMap((row) => C.CHANGES.filter((x) => x.row === row.id))) {
+      const on = c.on?.(spec, pg) ? spec : C.canPut(spec, c.id, pg) ? C.applyChange(spec, c.id, pg) : null;
+      if (on) for (const k of C.controlsFor(on, c.id, pg)) if (first(`${c.id}.${k.id}`)) holds(`${name}: ${c.id}.${k.id}`, k, on, (v) => C.setControl(on, c.id, k.id, v, pg), pg);
+    }
+    for (const [i, q] of (spec.ask ?? []).entries()) for (const k of C.questionControls(q, pg)) if (first(`${q.answer} ${k.id}`)) holds(`${name}: ${q.id}.${k.id}`, k, spec, (v) => C.setQuestion(spec, i, k.id, v, pg), pg);
+  }
+  for (const k of Object.keys(NOT)) assert.ok(kinds.has(k), `no control of the kind "${k}" was met`);
+  assert.ok(met.size > 130, `${met.size} controls`);
+});

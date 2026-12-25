@@ -4,7 +4,8 @@ import { picturesOf } from "@/lib/game/board-pictures";
 import { LEVEL_OF } from "@/lib/game/computer-players";
 import { copyJson } from "@/lib/game/copy-state.js";
 import { untoldMoments } from "@/lib/game/formats/told.js";
-import { lineOf, type BoardFace, type BoardFacts, type BoardPictures, type BoardSeason, type BoardSeat, type Spec } from "@/lib/game/game-board";
+import { bidsAnyway, factsFor } from "@/lib/game/block-facts";
+import type { BoardFace, BoardFacts, BoardPictures, BoardSeason, BoardSeat, Spec } from "@/lib/game/game-board";
 import { MAX_STARTERS, type SpecContext } from "@/lib/game/game-spec/index.js";
 import { isOpen, lastOfEach, outWay, tapOn, type BoardRun, type BoardState, type Edge, type Open, type Tap } from "@/lib/game/game-taps";
 import type { Pack } from "@/lib/game/game-words/index.js";
@@ -13,7 +14,8 @@ import { arePairs } from "@/lib/game/pairs";
 import { settingsSaid } from "@/lib/game/settings-said";
 import { epName, showWords } from "@/lib/game/show-words";
 import { startOf } from "@/lib/game/spans";
-import { pageFacts, type PageFacts } from "@/lib/game/start-gallery/index.js";
+import * as C from "@/lib/game/start-gallery/index.js";
+import type { PageFacts } from "@/lib/game/start-gallery/index.js";
 import StateLogic from "@/lib/game/state-logic.js";
 import type { LeagueState } from "@/lib/game/types";
 import { defaultsFor, finalName, sportOf } from "@/lib/sports";
@@ -203,7 +205,7 @@ export async function gameBoard(user: SessionUser, seasonId: string, couchId: st
   const starts = phases.flatMap((p) => (p.from !== null && p.from <= seen + 1 ? [[p.id, p.from] as const] : []));
 
   const page = pageIn({ sport, header, words, book, s: full, view, span, aired, phases, seen, first: startOf(spec), cast: fresh });
-  const pg = fresh ? pageFacts(page, { line: lineOf(season) }) : null;
+  const pg = fresh ? factsFor(C, page, season, sport, bidsAnyway(spec, sport)) : null;
   const usual = sport ? usualWaivers(sport) : {};
 
   return {
@@ -540,7 +542,7 @@ export async function saveBoard(user: SessionUser, seasonId: string, couchId: st
         if (!pg) {
           const book = sport ? null : await leagueBook(leagueId, seasonId, seen);
           const page = pageIn({ sport: header.sportsLeague ?? null, header, words, book, s, view: s, span, aired: latestAired(schedule), phases, seen, first: line.next, cast: true });
-          [pg, ctx] = [pageFacts(page, { line: lineOf(line) }), page.ctx];
+          [pg, ctx] = [factsFor(C, page, line, header.sportsLeague ?? null, bidsAnyway(StateLogic.gameOf(s) as unknown as Spec, header.sportsLeague ?? null)), page.ctx];
         }
         if (putFresh(s, t, pg, ctx!)) made.push(t);
         continue;

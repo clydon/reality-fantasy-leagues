@@ -71,6 +71,8 @@ export function putFresh(s: LeagueState, tap: Tap, pg: PageFacts, ctx: SpecConte
     throw new HttpError(400, "taps: what was tapped");
   }
   if (JSON.stringify(next) === JSON.stringify(spec)) return false;
+  const nowhere = pg.holds?.(next as C.Spec);
+  if (nowhere) throw new HttpError(409, nowhere);
   if (botsIn(s).length && C.botsFit(next)) throw new HttpError(409, "A bot can’t play that. Take it out first");
   const problems = StateLogic.setGame(s, next as never, { ctx } as never);
   if (problems.length) throw new HttpError(409, problems[0].problem ?? "That doesn’t make a game");

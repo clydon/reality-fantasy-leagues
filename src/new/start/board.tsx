@@ -11,7 +11,8 @@
 //   wizardApi.start(seasonId, couchId, { ...startWith(g), name })     and it's made (server/start-spec.ts checks it all again)
 import { useMemo, useState, type ReactNode } from "react";
 import * as C from "@/lib/game/start-gallery/index.js";
-import { lineOf, type BoardSeat, type CellId, type Spec } from "@/lib/game/game-board";
+import { bidsAnyway, factsFor } from "@/lib/game/block-facts";
+import type { BoardSeat, CellId, Spec } from "@/lib/game/game-board";
 import { extrasOf, usualOf } from "@/lib/game/game-levers";
 import { tapped, type BoardState, type Tap } from "@/lib/game/game-taps";
 import { POINTS_NAMES } from "@/lib/game/scoring-worth";
@@ -61,7 +62,8 @@ export function MakeBoard({ on, page, g, came, onChange, without, onInvite, also
   const league = on.facts.sport ?? null;
   const worth = g.spec.score?.points;
   const pages = useMemo(() => besides(page, { bots, needs: league ? needPositions(sportOf(league), worth ?? null) : null }), [page, bots, league, worth]);
-  const pg = useMemo(() => C.pageFacts(pages, { line: lineOf(on.season) }), [pages, on.season]);
+  const anyway = bidsAnyway(g.spec, league);
+  const pg = useMemo(() => factsFor(C, pages, on.season, league, anyway), [pages, on.season, league, anyway]);
   const facts = useMemo(() => factsOf(on, g), [on, g]);
   const pictures = useMemo(() => picturesOf(on, g), [on, g]);
   const open = useMemo(() => openOf(on, g.spec), [on, g.spec]);

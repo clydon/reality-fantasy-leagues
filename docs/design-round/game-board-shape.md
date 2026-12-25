@@ -120,6 +120,9 @@ One closed line at the foot (`advanced.tsx`): every other thing the engine can c
 - **A sport's season says where it really ends:** the regular season's last week, or the week before for a game won by players' stats, which is what the server always did with it. Its playoffs are its last weeks, so where they start is where it ends: moving one moves the other.
 - **A sport's lineup and bench** can each be three bigger than its standard one: football's sat at its most from the start, so nobody could add a second quarterback without losing somebody.
 - **What Advanced says has been changed** goes by the kind it came as: what was picked on the wall, or for one that's started the nearest kind there is (`usualFor`).
+- **What a sport has no screen for is never offered, and never taken** (`lib/game/block-facts.ts`: everything that asks the catalogue goes through `factsFor`): bids only where `canBid` says they can be placed, football, basketball, baseball and hockey, with a lineup. One made by
+  bids already goes on so.
+- **A value of another shape than its control's changes nothing** (`setControl`, `SHAPES`): a list where a word is wanted, a word where a list is. It comes from a phone, a bot's answer, or a check that puts every option on every control. `tests/block-facts.test.js` hands every control there is a few.
 - **Whose is whose in a sport's one game:** which team's players, and what counts (touchdowns, yards, a captain), are `start-wall`'s panels at the foot of a part (`also`).
 - **Checks:** `check-fresh-game.js` (nine kinds started for real, everything tapped, made, said and undone, over HTTP; `--look` in a browser), `board-taps.js` (what can be tapped, for it and the tests), `board-lab.js shots --only=row-...` (each new kind of row).
 

@@ -7,6 +7,7 @@
 // one that isn't made yet and the lab's all open the same sheets.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import * as C from "@/lib/game/start-gallery/index.js";
+import { bidsAnyway, factsFor } from "@/lib/game/block-facts";
 import { cellsOf, lineOf, mostOf, type BoardFacts, type BoardSeason, type CellId } from "@/lib/game/game-board";
 import { inWords, leverKey, leversOf, OPENS, pictured, TAKES_OUT, valueOf, type LeverOf } from "@/lib/game/game-levers";
 import { heldTo, isOpen, tapped, type BoardState, type Open, type Tap } from "@/lib/game/game-taps";
@@ -74,7 +75,9 @@ export function PartSheet({ onClose, at = null, asked = false, ...p }: PartProps
 export function PartBody({ id, b, se, facts, page, open, airs = null, onTap, onClose, also, sets = null, onAllPoints, lines = null, one, onOne, help = false }: Omit<PartProps, "sub" | "at" | "asked"> & { one: number | "add" | null; onOne: (to: number | "add" | null) => void; /** Its question mark's been tapped: what each thing in it does, as it's set. */ help?: boolean }) {
   const { words } = useBoard();
   const s = b.spec;
-  const pg = useMemo(() => C.pageFacts(page, { line: lineOf(se) }), [page, se]);
+  const league = facts.sport ?? null;
+  const anyway = bidsAnyway(s, league);
+  const pg = useMemo(() => factsFor(C, page, se, league, anyway), [page, se, league, anyway]);
   // (Which of them count is ticked on the list of them all, where that's here.)
   const list = useMemo(() => leversOf(C, id, s, pg).filter((x) => !(lines && leverKey(x) === "only.of")), [id, s, pg, lines]);
   const sport = !!facts.sport;

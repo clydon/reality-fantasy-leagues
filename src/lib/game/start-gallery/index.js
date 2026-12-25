@@ -134,6 +134,11 @@ function verdictOf(spec, pg) {
     const none = noScreen(spec);
     if (none) problems = [none.why];
   }
+  // And what this one's sport has no screen for, as whoever asks says it (pageFacts `holds`).
+  if (!problems.length && pg && pg.holds) {
+    const why = pg.holds(spec);
+    if (why) problems = [why];
+  }
   const waits = problems.length ? [] : S.specWaitsFor(spec).map((w) => w.problem || w.step || String(w));
   return { problems, waits, type: !problems.length && !waits.length ? S.typeOf(spec) : null };
 }
@@ -604,6 +609,23 @@ const parts = (id, label, rw, more) => ({ id, label, kind: 'parts', vocab: null,
 const stagesOf = (pg) => ((pg && pg.later) || []).map((p) => [{ phase: p.id }, p.name || p.id]);
 const day = (id, label, rw, more) => ({ id, label, kind: 'when', vocab: null, def: null, more: !!more, ...rw });
 const amounts = (id, label, optionsFor, step, rw, more) => ({ id, label, kind: 'amounts', vocab: null, options: [], def: [], step, more: !!more, optionsFor, ...rw });
+// What a control's value is, by its kind (any other's is one plain thing). One of another shape was never on a screen, and it changes nothing (setControl, setQuestion): it comes from a phone, a bot's
+// answer, or whoever puts each option of every control on it to see.
+const isOne = (v) => v === null || v === undefined || ['string', 'number', 'boolean'].includes(typeof v);
+const isPartOf = (v) => v === 'finale' || isInt(v, 1) || (isObj(v) && typeof v.phase === 'string');
+const listOf = (is) => (v) => Array.isArray(v) && v.every(is);
+const SHAPES = {
+  counts: (v) => isObj(v) && Object.values(v).every((n) => isInt(n, 0)),
+  checklist: listOf(isOne),
+  part: (v) => v === null || isPartOf(v),
+  parts: listOf(isPartOf),
+  when: (v) => v === null || (typeof v === 'string' && !Number.isNaN(Date.parse(v))),
+  amounts: listOf((n) => Number.isFinite(n)),
+  texts: listOf((x) => x === null || x === undefined || typeof x === 'string'),
+  moments: (v) => isObj(v) && typeof v.id === 'string',
+  stats: (v) => isObj(v) && typeof v.key === 'string',
+};
+const takesShape = (k, v) => (SHAPES[k.kind] || isOne)(v);
 /** A team made this big. A window never swaps more than the team, so one made smaller takes its swaps down with it (a sport's league swaps its whole team); one that swapped all of it still does. */
 const teamOf = (s, each) => {
   const next = pathSet(clone(s), 'get.each', each);
@@ -2139,7 +2161,7 @@ function questionControls(q, pg) {
 function setQuestion(spec, index, controlId, value, pg) {
   const list = asks(spec);
   const k = QUESTION_CONTROLS.find((x) => x.id === controlId);
-  if (!k || !list[index]) return spec;
+  if (!k || !list[index] || !takesShape(k, value)) return spec;
   const q = k.write(clone(list[index]), value, pg);
   return { ...clone(spec), ask: list.map((x, i) => (i === index ? { ...q, ask: askWords(q, pg) } : clone(x))) };
 }
@@ -2668,7 +2690,7 @@ function dropChange(spec, id, pg) {
 function setControl(spec, id, controlId, value, pg) {
   const c = changeById(id);
   const k = c && (c.controls || []).find((x) => x.id === controlId);
-  if (!k) return spec;
+  if (!k || !takesShape(k, value)) return spec;
   // Put where it is already, nothing changes (a way to play written again would have taken what was set beside it back to its start).
   if (c.on && c.on(spec, pg) && k.read && value !== null && typeof value !== 'object' && k.read(spec, pg) === value) return spec;
   return fitCouchWord(k.write(clone(spec), value, pg), pg);
