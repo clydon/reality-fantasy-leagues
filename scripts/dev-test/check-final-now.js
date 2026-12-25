@@ -10,7 +10,6 @@
 //   node scripts/dev-test/check-final-now.js [--keep]
 // Needs this checkout's own local database (.env.local); new-fixture.js's couch is made on it and taken away after. No push leaves the machine (in-process.js).
 require("dotenv").config({ path: ".env.local", quiet: true });
-const path = require("path");
 const { Pool } = require("pg");
 const { app: here, phone, unphone } = require("./in-process");
 const live = require("./sport-live-fixture");
