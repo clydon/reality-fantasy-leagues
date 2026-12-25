@@ -1,6 +1,6 @@
 import { gzipSync } from "node:zlib";
 import { NextResponse } from "next/server";
-import showcase from "@/components/landing/showcase.json";
+import showcase from "@/new/dev/guests-lab/showcase.json";
 import { BUILT_IN_BLOCKS } from "@/lib/game/formats/blocks/index.js";
 import { formatFor } from "@/lib/game/formats/index.js";
 import type { RulebookBlocks } from "@/lib/game/formats/rulebook-schema";
@@ -10,7 +10,7 @@ import type { Beat, SeasonFile } from "@/new/dev/guests-lab/show";
 
 // The guests lab's season file (docs/PLAN-guests.md, "The shows file"): what a room on a show's episode reads, and all it reads. Tonight's
 // questions are the app's own (show-calls.ts callOffers, from the season's rulebook), so nothing here is a show's by hand but Survivor 49's
-// three first tribes, which the landing's showcase doesn't keep. Local development only; it reads, and writes nothing.
+// three first tribes, which showcase.json (the old landing page’s own) doesn’t keep. Local development only; it reads, and writes nothing.
 
 /** Survivor 49 as it began (its tribes were remade in Episode 4). */
 const TRIBES: Record<string, string> = Object.fromEntries(
