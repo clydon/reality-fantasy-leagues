@@ -278,7 +278,7 @@ function read() {
       // A sheet's read and shut: how to match a television, or the points.
       open_ = s.sheet ? open_ + 1 : 0;
       if (open_ === 6) await shot("a sheet"), await page.keyboard.press("Escape").catch(() => {});
-      if (s.card && s.card !== last.card) await shot(`a card: ${s.card}`), s.card === "tv" && (await tap('[data-btn="tv-level"]'));
+      if (s.card && s.card !== last.card) await shot(`a card: ${s.card}`), s.card === "tv" && (await tap('[data-btn="tv-level"]')), s.card === "tv-check" && (await wait(6_000), await tap('button:has-text("No, it")'));
       if (s.quiz && !quizzed.has(s.quiz)) {
         quizzed.add(s.quiz);
         await wait(between(p.think) * 700);
