@@ -92,7 +92,8 @@ async function phone(T, { width = 390, height = 844, at = "/play", site = T.site
   }, [ip, PORT]);
   await p.goto(site + at);
   await p.waitForSelector("[data-door],[data-lobby],[data-play],[data-page]");
-  if (name && (await p.locator("[data-name]").count())) await p.locator("[data-name]").first().fill(name);
+  // Once the page is listening: typed before that, a name's gone as it wakes.
+  if (name && (await p.locator("[data-name]").count())) await p.waitForSelector("[data-me]:not([disabled])", { timeout: 8_000 }).catch(() => {}), await p.locator("[data-name]").first().fill(name);
   return (T.last = { p, espn: e, errors: o.errors, close: o.close, context: p.context() });
 }
 /** Into a room by its letters. */
