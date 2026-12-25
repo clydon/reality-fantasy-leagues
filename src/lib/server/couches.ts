@@ -86,10 +86,17 @@ export function joinedLeague(leagueId: string, userId: string): Promise<void> {
          ON CONFLICT (couch_id, user_id) DO NOTHING RETURNING couch_id`,
         [leagueId, userId]
       );
-      if (rows.length) await ensureOwner(c, rows[0].couch_id);
+      if (!rows.length) return;
+      await ensureOwner(c, rows[0].couch_id);
+      await askedBack(c, rows[0].couch_id, userId);
     })
   );
 }
+
+/** Somebody left with just their games is on the couch again because somebody meant it (a new link of the couch's, or the desk): that's over. One who's on it
+ *  with this not said got there some other way, and there isn't one (scripts/dev-test/just-games-back.sql finds them). */
+export const askedBack = (db: Pick<PoolClient, "query">, couchId: string, userId: string) =>
+  db.query("UPDATE admin_changes SET undone_at = now(), undone_by = $2 WHERE entity = 'couch' AND entity_id = $1::text AND action = 'just-games' AND after->>'userId' = $2 AND undone_at IS NULL", [couchId, userId]);
 
 /**
  * The new design took someone out of a game, or they left it there (backstage-members.ts): they stay on the couch, as
