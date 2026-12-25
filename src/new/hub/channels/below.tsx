@@ -25,7 +25,7 @@ import { openWatching } from "../../watching/sheets";
 import { ListingsCredit } from "../../watching/search";
 import { hides } from "../guide-shows";
 import { Face, Faces, sized } from "./parts";
-import { plainField } from "./stage";
+import { plainField } from "../../ui/plain-field";
 import { AskPill, type Asking } from "./talk";
 
 const PILL = "nd-press flex h-11 flex-none items-center rounded-full bg-foreground/10 px-4 text-body-small font-bold";
@@ -37,7 +37,7 @@ function addSeason(home: Home, w: Watch) {
   openWatching({
     kind: "where",
     target: {
-      seasonId: w.id, label: seasonLabel(s), show: w.name, artUrl: s.show.artUrl, artPosition: "center", aired: w.out, episodeWord: w.word,
+      seasonId: w.id, label: seasonLabel(s), show: w.name, artUrl: s.show.artUrl, artPosition: "center", wideUrl: s.show.backdropUrl, aired: w.out, total: s.episodeCount, next: s.upNext && !s.upNext.live ? { number: s.upNext.number, airAt: s.upNext.airAt } : null, lastAt: s.latestAt, episodeWord: w.word,
       status: s.status === "upcoming" || s.status === "completed" ? s.status : "airing", premiere: s.premiereDate, seen: 0, following: false, plays: false,
     },
   });

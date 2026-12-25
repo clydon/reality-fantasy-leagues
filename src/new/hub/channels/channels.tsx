@@ -606,7 +606,7 @@ const Do = memo(function Do({ c, seen: onSeen, couchId, leave }: { c: Chan; seen
       <span className={`block ${coming ? "mt-3 h-[70px]" : held ? "mt-2.5 h-11" : "h-1.5"}`} />
     );
   const seen = a.kind === "watch";
-  const bar = `nd-press absolute inset-y-0 left-0 isolate flex items-center gap-3 px-4 ${seen ? "right-[104px]" : "right-0"} ${a.due ? "text-chyron-foreground" : GOOD.has(a.kind) ? "text-good-foreground" : "text-white"} ${made ? (step ? "ch-rise" : "opacity-0") : ""}`;
+  const bar = `nd-press absolute inset-y-0 left-0 isolate flex items-center gap-3 px-4 ${seen ? "right-[116px]" : "right-0"} ${a.due ? "text-chyron-foreground" : GOOD.has(a.kind) ? "text-good-foreground" : "text-white"} ${made ? (step ? "ch-rise" : "opacity-0") : ""}`;
   return (
     <span className="relative mt-3 block h-[70px]">
       {gone && (
@@ -667,10 +667,11 @@ function WatchGame({ m, live, a, couchId, className }: { m: Match; live: boolean
   );
 }
 
-const SEEN = "nd-press absolute inset-y-0 right-0 isolate flex w-[112px] items-center justify-center pl-3 text-row font-bold leading-tight";
+// Cut only where it meets the bar beside it: its other edge is the line's end, straight, with room round the words.
+const SEEN = "nd-press absolute inset-y-0 right-0 isolate flex w-[124px] items-center justify-center pl-2 text-row font-bold leading-tight";
 const Seen = () => (
   <>
-    <span aria-hidden className="absolute inset-0 -z-10 bg-white/[.13] [clip-path:polygon(15px_0,100%_0,calc(100%_-_15px)_100%,0_100%)]" />
+    <span aria-hidden className="absolute inset-0 -z-10 bg-white/[.13] [clip-path:polygon(15px_0,100%_0,100%_100%,0_100%)]" />
     I&rsquo;ve seen it
   </>
 );
@@ -683,7 +684,7 @@ function Bar({ a, seen }: { a: Act; /** It shares the line with I've seen it. */
   // As large as it fits, whole, on any phone, and never smaller than the line under it: it's the one thing to do. Worked out from its
   // letters (the condensed caps are under .45 of their height across) and the phone's own width, never measured: that lays the page out, as
   // the show changes. Under 360 the words have the face's room too: the line on where everyone is says who's seen it.
-  const beside = 64 + (a.kind === "note" ? 36 : 0) + (seen ? 104 : 52);
+  const beside = 64 + (a.kind === "note" ? 36 : 0) + (seen ? 116 : 52);
   const face = !faces ? "" : `${a.kind === "join" && a.faces.length > 1 ? "[--face:72px]" : "[--face:46px]"} max-[359px]:[--face:0px]`;
   const size = `clamp(14px, calc((min(100vw, var(--nd-col)) - ${beside}px - var(--face, 0px)) / ${(a.title.length * 0.45).toFixed(2)}), 26px)`;
   return (

@@ -13,7 +13,7 @@ import { paths } from "../../routes";
 import { secondTap } from "../../ui/busy";
 import { openWatching } from "../../watching/sheets";
 import { EASE, Face, sized, useSince } from "./parts";
-import { plainField } from "./stage";
+import { plainField } from "../../ui/plain-field";
 import { SportPoster } from "./team-picture";
 
 /** Where the row stood when Home was last up: back from a show, its posters are where they were. */
