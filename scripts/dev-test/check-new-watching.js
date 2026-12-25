@@ -337,8 +337,13 @@ async function newcomer(pool, who, approved = true) {
 
       // Home on a show only the couch watches: who watches it, and never whoever keeps it to themselves.
       await page.goto(`${BASE}/home`);
-      await page.locator(`[data-tile="${tsid}"]`).waitFor({ timeout: 30_000 });
-      await page.locator(`[data-tile="${tsid}"]`).click();
+      // (A tap on the poster that's lit goes into its show.)
+      const tune = async (id) => {
+        await page.locator(`[data-tile="${id}"]`).waitFor({ timeout: 30_000 });
+        if (!(await page.locator(`[data-tile="${id}"][aria-current]`).count())) await page.locator(`[data-tile="${id}"]`).click();
+        await page.locator(`[data-channel="${id}"]`).waitFor({ timeout: 15_000 });
+      };
+      await tune(tsid);
       await page.locator(`[data-door="${tsid}"]`).waitFor({ timeout: 15_000 });
       await page.waitForTimeout(900);
       check((await page.locator('[data-channel] [data-act="start"]').count()) === 1, "Home on the Traitors (not on his list): Start it", await page.locator("[data-stage]").innerText());
@@ -365,18 +370,21 @@ async function newcomer(pool, who, approved = true) {
       await shot("where-sheet", page);
       await sheet(page).locator("[data-where-save]").click();
       // (With something still to look up for it, the sheet goes on to Getting it ready, which says it's yours; else a toast does.)
-      const getting = await sheet(page).locator("[data-added-ready]").waitFor({ timeout: 8000 }).then(() => true, () => false);
-      const saidSo = getting ? await sheet(page).innerText() : await toasted(/added to your shows/, page);
-      check(/ZT Traitors 5 (is on|added to) your shows/.test(saidSo), "added, and it says so", saidSo.slice(0, 200));
-      if (getting) await sheet(page).locator("[data-added-done]").click();
+      const which = () => (document.querySelector("[role=dialog][data-open] [data-added-ready]") ? "sheet" : [...document.querySelectorAll("[role=status]")].some((e) => /added to your shows/.test(e.textContent)) ? "toast" : null);
+      const says = await page.waitForFunction(which, null, { timeout: 60_000 }).then((h) => h.jsonValue(), () => null);
+      const saidSo = says === "sheet" ? await sheet(page).innerText() : await toasted(/added to your shows/, page);
+      check(/ZT Traitors 5 (is on|added to) your shows/.test(saidSo), `added, and it says so (${says})`, saidSo.slice(0, 200));
+      // (A tap in the moment something's just come up under it isn't taken.)
+      await page.waitForTimeout(900);
+      if (says === "sheet") await sheet(page).locator("[data-added-done]").click();
       await sheetGone(page);
       check(new URL(page.url()).pathname === "/home", "and it stays on Home");
       check((await follow(fx.users.alex, tsid))?.seen_through === 2, "followed through Episode 2");
-      await page.locator(`[data-tile="${tsid}"]`).click();
+      await tune(tsid);
       check(await page.locator('[data-channel] [data-act="watch"]').waitFor({ timeout: 15_000 }).then(() => true, () => false), "it's his now: Home says what to watch next on it", await page.locator("[data-stage]").innerText());
 
       // Seen all there is of one riley watches too, that nobody's made a game of: that's what there is to do on it.
-      await page.locator(`[data-tile="${ss.id}"]`).click();
+      await tune(ss.id);
       const make = page.locator('[data-channel] [data-act="game"]');
       await make.waitFor({ timeout: 15_000 }).catch(() => {});
       const makeText = (await make.count()) ? (await make.innerText()).replace(/\s+/g, " ") : (await page.locator("[data-stage]").innerText()).replace(/\s+/g, " ");
@@ -406,6 +414,8 @@ async function newcomer(pool, who, approved = true) {
       check((await sheet(page).locator("[data-add-new]").count()) === 0, "an exact name: no Add as a new show");
       await sheet(page).locator("[data-hit*='Love Shack']").filter({ hasText: /On your list/i }).click();
       await sheet(page).locator("[data-where-on-list]").waitFor();
+      // (Its seasons are read first; their place is kept.)
+      await sheet(page).locator("[data-where-season-pick]").waitFor({ timeout: 15000 }).catch(() => {});
       check(
         /already on your list/.test(await sheet(page).locator("[data-where-on-list]").innerText()) && (await sheet(page).locator("[data-where-save]").isDisabled()) && (await sheet(page).locator("[data-where-season-pick]").count()) === 1,
         "his own still opens Where are you: already on your list, no save, the picker for its other season"
