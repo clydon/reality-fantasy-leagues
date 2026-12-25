@@ -178,7 +178,7 @@ no password. Riley walks in later, and the first thing she reads, where the newe
 | Four that a page of ours has (/home, /desk) | That page: the letters come after every one of them (next.config.ts, `fallback`) |
 | Ours, in the party's own box | The door |
 
-**What somebody could do on purpose, and what stops it** (`src/lib/server/letters-gate.ts`, `letters.ts`; each is tried by `node scripts/dev-test/check-letters.js`, and `--propped` takes seventeen of them away in turn: it notices every one):
+**What somebody could do on purpose, and what stops it** (`src/lib/server/letters-gate.ts`, `letters.ts`; each is tried by `node scripts/dev-test/check-letters.js`, and `--propped` takes eighteen of them away in turn: it notices every one):
 
 | | |
 |---|---|
@@ -187,6 +187,7 @@ no password. Riley walks in later, and the first thing she reads, where the newe
 | Stay, once he's out | The pass is asked at every read and every word |
 | Be Riley | A name that's somebody's there, or looks like it (R i l e y, r1ley), is a no |
 | Bring a crowd | Twenty-five at once; eight new accounts an hour from one address |
+| Put a link of his in front of them | No links in the talk, and no Reddit thread: his page doesn't offer to add one, nor say there's none, and the route refuses it, whatever couch he says it's for, while he's there and once he's been taken out |
 | Fill the talk | A line every five seconds, and slower with nobody answering; the party's own filter; never the same line twice; nobody's phone buzzes for him; and a line of his is said when he typed it, whatever moment his phone claims |
 
 **How it's kept.** `watch_letters` and `watch_guests` (migration 0522), swept after 90 and 30 days. Who's there is in the server's memory, as it was. On the phone, `src/new/pass.ts` has the pass in place of a couch's id, and everything of the couch's that isn't the talk simply has no couch to ask by. Closed by its ×, he's still in it, and a bar on every page

@@ -2220,14 +2220,19 @@ function LiveChat(p: {
         }}
         onPanel={p.mid.setPanel}
         left={<Here on="game" missed={p.mid.missed} here={[...inHere, ...letters.away(inHere.map((h) => h.id))]} door={p.door} known={p.just || !p.room || !!room || !!p.ended} letters={letters.on} onLeave={p.onLeave} />}
-        finder={{
-          subs: p.reddit?.subs ?? [],
-          at: p.eventAt ? Date.parse(p.eventAt) : null,
-          couch: !!p.couchId,
-          behind: !p.live,
-          look: (ask) => p.added.look(ask, p.live ? null : p.moment),
-          add: (t) => p.added.add(t.url),
-        }}
+        // (A guest puts nothing in front of the couch, and there's nothing left to add to once they're out.)
+        finder={
+          p.onLeave || p.ended
+            ? null
+            : {
+                subs: p.reddit?.subs ?? [],
+                at: p.eventAt ? Date.parse(p.eventAt) : null,
+                couch: !!p.couchId,
+                behind: !p.live,
+                look: (ask) => p.added.look(ask, p.live ? null : p.moment),
+                add: (t) => p.added.add(t.url),
+              }
+        }
         over={p.mid.here ? <MidPlate mid={p.mid} sides={p.sides} league={p.league} onCalls={p.onCalls} /> : null}
         empty={
           <li data-sport-chat-empty className="px-1 pb-1 text-detail leading-snug text-muted-foreground">

@@ -393,6 +393,16 @@ export async function leaveNight(userId: string, pass: string): Promise<void> {
     changed(n);
   }
 }
+/** Whether somebody's on one of a league's games by somebody else's letters now, or was tonight till they were taken out: nothing they find goes in front of
+ *  anybody on it (a Reddit thread: api/reddit/pick), whatever couch of their own they say it's for. */
+export async function guestOn(userId: string, league: string): Promise<boolean> {
+  const { rows } = await pool.query(
+    `SELECT 1 FROM watch_guests g LEFT JOIN watch_letters l ON l.couch_id = g.couch_id AND l.event_id = g.event_id AND l.ended_at IS NULL
+      WHERE g.user_id = $1 AND g.league = $2 AND ((g.out_at IS NULL AND l.letters IS NOT NULL AND NOT ${OVER("l")}) OR (g.out_why = 'taken' AND g.out_at > now() - interval '${OLDEST}')) LIMIT 1`,
+    [userId, league]
+  );
+  return rows.length > 0;
+}
 /** The ones they're in, and could go back into now. */
 export async function passesOf(userId: string): Promise<{ pass: string; league: string; event: string; by: string | null }[]> {
   const { rows } = await pool.query(

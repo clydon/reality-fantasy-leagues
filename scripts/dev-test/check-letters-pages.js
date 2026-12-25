@@ -263,6 +263,9 @@ const flat = (t) => t.replace(/\s+/g, " ").trim();
     // (The watch along is a dialog itself, over Home.)
     check((await dev.p.locator("[role=dialog]:visible").count()) === 1, "nothing's come up over it", await dev.p.locator("[role=dialog]:visible").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label") ?? e.innerText.slice(0, 80))));
     await wait(1500);
+    // Nothing of Reddit's to add, nor a word that there's none: that's the couch's own (and theirs is there still).
+    const reddit = (x) => x.p.locator("[data-talk-none], [data-talk-reddit], [data-reddit-find]").count();
+    check((await reddit(dev)) === 0 && /Add one/.test(await sam.text("[data-talk-none]")), "no Reddit thread to add, on his; on Sam's, as ever", [await reddit(dev), await sam.text("[data-talk-none]")]);
     await dev.shot("5-in");
     if (on("talk")) {
       check(!(await dev.text("[data-sport-chat]")).includes(saidBefore), "what was said before he came isn't there", await dev.text("[data-sport-chat]"));
@@ -310,7 +313,7 @@ const flat = (t) => t.replace(/\s+/g, " ").trim();
         await r.p.locator('[data-guest-out="Dev"]').click();
         check(await until(async () => !(await r.p.locator('[data-talk-person="Dev"]').count()) && !(await r.p.locator("[data-guest-note]").count())), "out: he's gone from hers, with what he said");
         check(await until(async () => /^You’re out of Sam’s watch along$|^You're out of Sam's watch along$/.test(await dev.text("[data-ended]"))), "his phone says so", await dev.text("[data-ended]"));
-        check((await dev.p.locator("[data-sport-chat-input]").isHidden()) && !(await dev.p.locator("[data-talk-person]").count()), "with nothing to type in, and nothing said left there");
+        check((await dev.p.locator("[data-sport-chat-input]").isHidden()) && !(await dev.p.locator("[data-talk-person]").count()) && (await reddit(dev)) === 0, "with nothing to type in, nothing said left there, and nothing else");
         await dev.shot("10-out");
         await r.shot("10b-riley-undo");
         const undo = r.p.getByRole("button", { name: "Undo" });
@@ -378,7 +381,7 @@ const flat = (t) => t.replace(/\s+/g, " ").trim();
       Date.now = () => real() + 6 * MIN;
       const said = await until(async () => (await dev.p.locator("[data-ended]").count()) === 1, 15_000);
       Date.now = real;
-      check(said && /^Sam's gone\. That's it for tonight$/.test(await dev.text("[data-ended]")), "five minutes on: Sam's gone, that's it for tonight", await dev.text("[data-ended]"));
+      check(said && /^Sam's gone\. That's it for tonight$/.test(await dev.text("[data-ended]")) && (await reddit(dev)) === 0, "five minutes on: Sam's gone, that's it for tonight, and nothing else", await dev.text("[data-ended]"));
       await wait(800);
       await dev.shot("13-gone");
       await dev.p.reload({ waitUntil: "domcontentloaded" });

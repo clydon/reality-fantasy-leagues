@@ -10,6 +10,7 @@
 //   doors    every GET the app answers (every-door.js), as him, with the couch's id and his pass: not a word of the couch's, nor its id, nor the letters
 //   writes   what's the couch's to do is refused him: the letters, taking somebody out, another game's thread, somebody else's pass
 //   flood    too fast, too many, the same again, words, links and numbers; a moment of his own choosing; and nobody's phone buzzes
+//   reddit   a thread of his finding is refused, whatever couch he says it's for, while he's in it and once he's been taken out; the couch's own still go in
 //   off      letters off: nobody new, and whoever's in stays. On again: the same ones
 //   out      taken out: at once, with what he'd said, and the letters changed; Undo, and he's back with all of it
 //   gone     the last of the couch goes: five minutes, and he's out too, in words; a reload isn't going; Just me shuts the letters
@@ -73,6 +74,7 @@ const PROPS = {
     only: "flood",
     says: /nobody's phone/,
   },
+  reddit: { what: "he puts a Reddit thread of his choosing in", file: "src/app/api/reddit/pick/route.ts", from: '  if ("league" in asked && (await guestOn(user.id, asked.league))) throw', to: '  if ("league" in asked && !(await guestOn(user.id, asked.league)) && !user.id) throw', only: "reddit", says: /a thread of his finding/ },
   justme: { what: "Sam's gone to Just me and his letters go on letting people in", file: "src/app/api/sports/watching/route.ts", from: "await shutBehind(user.id, game);", to: "await Promise.resolve(game);", only: "gone", says: /Just me/ },
 };
 
@@ -108,6 +110,7 @@ const { Pool } = require("pg");
 const W = require("./just-this-game-world");
 const { everyDoor } = require("./every-door");
 const { app: appOf, phone, unphone } = require("./in-process");
+const fakeReddit = require("./fake-reddit");
 const pool = new Pool({ connectionString: process.env.AUTH_DATABASE_URL, max: 4 });
 const app = appOf({ whole: true });
 const ONLY = arg("only") ? new Set(String(arg("only")).split(",")) : null;
@@ -394,6 +397,36 @@ const later = (ms) => void (shift += ms);
       check(sams > 0 && !his.length, "and nobody's phone buzzes for him, as Riley's did for Sam", { sams, his });
       check(/"name":"Dev"/.test((await alex("GET", chat({ couch }), undefined, espn)).text), "it's in the couch's own Chat, with his name");
       await unphone(pool);
+    }
+
+    if (on("reddit")) {
+      console.log("\n-- a Reddit thread --");
+      later(5 * MIN);
+      await fresh();
+      const at = Date.parse(game.at);
+      const reddit = await fakeReddit.start({ threads: ["ztls1", "ztlo2", "ztlc3"].map((id) => ({ id, sub: "ztnfl", title: `ZT thread ${id}`, created: at - 30 * MIN })) });
+      const add = (as, id, couchId) => as("POST", "/api/reddit/pick", { league: w.FB, teams: ["BUF", "KC"], names: ["Bills", "Chiefs"], at: game.at, couch: couchId, link: `https://www.reddit.com/r/ztnfl/comments/${id}/zt/` }, { ...espn, "x-gys-reddit": reddit.url });
+      const kept = () => q("SELECT thread_id, key, u.name AS by FROM reddit_picks r JOIN \"user\" u ON u.id = r.set_by WHERE thread_id LIKE 'ztl%' ORDER BY thread_id");
+      try {
+        // Casey has a couch of their own: what a person on one adds can go to everybody on the game, this couch too (lib/reddit-added.ts whoGets).
+        const casey = await app.signIn("zt_nd_casey", W.PASSWORD);
+        const own = (await casey("POST", "/api/couches", { name: "ZT Casey's" })).json;
+        const theirs = own?.couch?.id ?? own?.id ?? own?.couchId;
+        const by = await casey("POST", `/api/letters/${(await there(sam)).json.night.letters}`, {}, from());
+        const no = [await add(dev.as, "ztls1", null), await add(dev.as, "ztls1", couch), await add(casey, "ztls1", theirs), await add(casey, "ztls1", null)];
+        check(by.status === 200 && !!theirs && no.every((r) => r.status === 403) && !(await kept()).length, "a thread of his finding: refused, whatever couch he says it's for, and so for somebody with a couch of their own", [by.status, theirs, no.map((r) => [r.status, r.text.slice(0, 90)]), await kept()]);
+        const ok = await add(sam, "ztls1", couch);
+        check(ok.status === 200 && (await kept()).length === 1, "Sam's goes in, as ever", [ok.status, ok.text, await kept()]);
+        await casey("POST", "/api/letters/leave", { pass: by.json.pass });
+        check((await add(casey, "ztlc3", theirs)).status === 200, "Casey's gone, and it's their own couch's to have", await kept());
+        await riley("POST", "/api/letters/out", { ...N, who: dev.id.id });
+        const after = await add(dev.as, "ztlo2", null);
+        check(after.status === 403 && !(await kept()).some((x) => x.by === "Dev"), "nor once he's been taken out", [after.status, after.text, await kept()]);
+        if (theirs) await q("DELETE FROM couches WHERE id = $1", [theirs]);
+      } finally {
+        await q("DELETE FROM reddit_picks WHERE thread_id LIKE 'ztl%'");
+        await reddit.close();
+      }
     }
 
     if (on("off")) {
