@@ -314,7 +314,7 @@ test("spoiler-safe: a phase shows its episode only once you've seen it start", (
   assert.deepEqual(D.howItWorks(b, { seen: 0 }).season.cells, [], "no length: no strip");
 });
 
-test("spoiler-safe: later updates are counted, not told", () => {
+test("spoiler-safe: a later update isn't told, nor that there is one", () => {
   const updates = [
     { episode: 1, kind: "start", detail: "Started from Survivor 50's rulebook." },
     { episode: 4, kind: "fix", detail: "Sat out counts only in individual challenges." },
@@ -323,9 +323,9 @@ test("spoiler-safe: later updates are counted, not told", () => {
   ];
   const at = (seen) => D.updatesFor(BUILT_IN_BLOCKS.survivor.blocks, updates, seen);
   assert.deepEqual(at(5).shown.map((u) => [u.episode, u.title, u.tag]), [[1, "In force from the premiere", null], [4, "Fixed a mistake", "Fix"]]);
-  assert.deepEqual(at(5).hidden, { count: 2, from: 8, title: "2 updates from Episode 8", detail: "It shows once you've seen it" });
-  assert.equal(at(8).hidden.title, "1 update from Episode 9");
-  assert.equal(at(Infinity).hidden, null);
+  assert.deepEqual(at(5), D.updatesFor(BUILT_IN_BLOCKS.survivor.blocks, updates.slice(0, 2), 5), "the same as if nothing was ever to come");
+  assert.deepEqual(at(8).shown.map((u) => u.episode), [1, 4, 8]);
+  assert.equal(at(Infinity).shown.length, 4);
   assert.equal(at(0).shown.length, 1, "where it started always shows");
   assert.equal(D.updatesFor(SAMPLES.formula1, [{ episode: 19, kind: "start" }], 3).shown[0].title, "In force from Race 19");
 });

@@ -6,6 +6,7 @@ import { seatDone, type SeatDone } from "@/lib/game/seat-done.js";
 import { ownKindOf } from "@/lib/sports/own-calls";
 import * as Spec from "@/lib/game/game-spec/index.js";
 import * as Wallet from "@/lib/game/wallet/index.js";
+import { asKnown } from "./known-rules";
 import { moveMoment } from "./air-times";
 import { surname } from "@/lib/sports/matchup-game";
 import { satNames, satWords } from "@/lib/sports/play-name";
@@ -927,7 +928,7 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
     };
     if (!closed && !behind && !q.each && (q.answer === "yesNo" || q.answer === "number" || q.answer === "overUnder" || q.answer === "choice") && q.settle?.by === "moment") {
       // A question about a moment: its track record (docs/PLAN-player-stats.md, "Which moves get Pick · Stats").
-      if (!leadCtx.has(h.state)) leadCtx.set(h.state, leadContext(h.game.leagueId, h.state, h.game.name).catch(() => null));
+      if (!leadCtx.has(h.state)) leadCtx.set(h.state, leadContext(h.game.leagueId, h.state, h.game.name, mark ?? Infinity).catch(() => null));
       const l = questionLead(q, await leadCtx.get(h.state)!);
       if (l?.kind === "track") Object.assign(view1, { track: l.col, seasonId: r.seasonId });
     }
@@ -935,7 +936,7 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
     if (!closed && !behind && view1.faces?.length && q.answer !== "side") view1.seasonId = r.seasonId;
     if (!closed && !behind && view1.faces?.length && q.answer !== "side" && !q.each) {
       // A show's question naming its people: the number that leads it (docs/PLAN-player-stats.md 1.3), the faces' order and Stats.
-      if (!leadCtx.has(h.state)) leadCtx.set(h.state, leadContext(h.game.leagueId, h.state, h.game.name).catch(() => null));
+      if (!leadCtx.has(h.state)) leadCtx.set(h.state, leadContext(h.game.leagueId, h.state, h.game.name, mark ?? Infinity).catch(() => null));
       const l = questionLead(q, await leadCtx.get(h.state)!);
       if (l?.kind === "table") Object.assign(view1, { lead: l.col, seasonId: r.seasonId });
       // A group answer: each group's record on that moment, as far as you've seen, through swaps and merges.
@@ -1370,24 +1371,26 @@ async function answerAt(user: SessionUser, seasonId: string, leagueId: unknown, 
  * built-in's aliases), and who answers each; whether the results say who goes home (a series' and a talk show's don't),
  * whether anyone wins, who settles the show's calls, and its phases.
  */
-export async function questionContext(leagueId: string, seasonId: string): Promise<SpecContext> {
+export async function questionContext(leagueId: string, seasonId: string, told = Infinity): Promise<SpecContext> {
   // A13: and whether the season's research writes the trivia a trivia question is settled by; part 2, what research has returned
   // of each episode fact on the show; A14 part 7, whether the season is linked to TVmaze (an episode's rating).
-  const [book, trivia, facts, tvmaze] = await Promise.all([leagueBook(leagueId, seasonId), triviaWritten(seasonId), factContextForSeason(seasonId), tvmazeLinked(seasonId)]);
+  const [book, trivia, facts, tvmaze] = await Promise.all([leagueBook(leagueId, seasonId, told), triviaWritten(seasonId), factContextForSeason(seasonId), tvmazeLinked(seasonId)]);
   return { ...contextOf(book), trivia, facts, tvmaze };
 }
 
 /** The rules a game plays by: the couch's own copy (Make it ours), else the season's rulebook, else its show's format read back
- *  as blocks (with a built-in's aliases): calls.ts seasonBook. */
-export async function leagueBook(leagueId: string, seasonId: string): Promise<CallBook> {
-  const { rows } = await pool.query("SELECT r.blocks, r.aliases FROM rulebooks r JOIN leagues l ON l.rulebook_id = r.id WHERE l.id = $1 AND r.status <> 'archived'", [leagueId]);
-  return rows[0]?.blocks ? { blocks: rows[0].blocks as RulebookBlocks, aliases: rows[0].aliases } : seasonBook(seasonId);
+ *  as blocks (with a built-in's aliases): calls.ts seasonBook. `told`: how far whoever it's for has got (known-rules.ts). */
+export async function leagueBook(leagueId: string, seasonId: string, told: number): Promise<CallBook> {
+  const { rows } = await pool.query("SELECT r.id, r.blocks, r.aliases, COALESCE(r.compiled ? 'told', false) AS sprung FROM rulebooks r JOIN leagues l ON l.rulebook_id = r.id WHERE l.id = $1 AND r.status <> 'archived'", [leagueId]);
+  if (!rows[0]?.blocks) return seasonBook(seasonId, told);
+  const own = await asKnown({ id: rows[0].id as string, blocks: rows[0].blocks as unknown, compiled: rows[0].sprung ? { told: [] } : null }, told);
+  return { blocks: own.blocks as RulebookBlocks, aliases: rows[0].aliases };
 }
 
 /** The rules a game will play by for its questions: a couch's own copy (Make it ours, ours.ts copyOf, already read), else the
  *  season's (as leagueBook says for a game that exists). */
-export async function questionBook(seasonId: string, copy: { blocks?: unknown; aliases?: unknown } | null): Promise<CallBook> {
-  return copy?.blocks ? { blocks: copy.blocks as RulebookBlocks, aliases: copy.aliases as CallBook["aliases"] } : seasonBook(seasonId);
+export async function questionBook(seasonId: string, copy: { id: string; blocks: unknown; compiled?: unknown; aliases?: unknown } | null, told: number): Promise<CallBook> {
+  return copy?.blocks ? { blocks: (await asKnown(copy, told)).blocks as RulebookBlocks, aliases: copy.aliases as CallBook["aliases"] } : seasonBook(seasonId, told);
 }
 
 /** questionContext's ctx from the rules themselves (question-choices.ts, pure). */

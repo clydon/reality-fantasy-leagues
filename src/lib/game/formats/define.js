@@ -21,7 +21,7 @@ const { tagsProblem } = require('./moment-tags.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 // What each half may hold, in the order the assembled object lists them.
-const DATA_KEYS = ['id', 'name', 'exitMethods', 'terms', 'winnerExitMethod', 'endgameExitMethods', 'events', 'eventCategories', 'recap', 'hasMerge', 'hasGroups', 'roles', 'wayBack', 'wiki', 'research', 'rules'];
+const DATA_KEYS = ['id', 'name', 'exitMethods', 'terms', 'winnerExitMethod', 'endgameExitMethods', 'events', 'eventCategories', 'recap', 'hasMerge', 'hasGroups', 'roles', 'wayBack', 'wiki', 'research', 'rules', 'told'];
 // impliedEvents and research.items are built from data.rules, so code can't supply them.
 const CODE_KEYS = ['roles', 'research'];
 const ORDER = ['id', 'name', 'exitMethods', 'terms', 'winnerExitMethod', 'endgameExitMethods', 'events', 'eventCategories', 'recap', 'impliedEvents', 'hasMerge', 'hasGroups', 'roles', 'wayBack', 'wiki', 'research'];
@@ -68,6 +68,8 @@ function formatProblems(data) {
   }
   if (containsNonJson(data)) p.push('not plain JSON (a function, undefined or a non-finite number)');
   p.push(...unknownKeys(data, DATA_KEYS, 'format'));
+  // What the rules were before each change the show sprang (told.js toldAt), the earliest first; each was a format of its own.
+  if ('told' in data && !(Array.isArray(data.told) && data.told.length && data.told.every((t, i) => t && Number.isInteger(t.from) && t.from > 1 && (!i || t.from > data.told[i - 1].from) && t.data && typeof t.data === 'object' && !('told' in t.data)))) p.push('told: the rules before each change, by the episode it was from');
   if (!isText(data.id) || !/^[a-z][a-z0-9-]*$/.test(data.id)) p.push('id: lowercase letters, digits and dashes');
   if (!isText(data.name)) p.push('name: missing');
 

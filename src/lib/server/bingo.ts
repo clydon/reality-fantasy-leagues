@@ -149,7 +149,7 @@ async function context(user: SessionUser, seasonId: string, couchId: string | nu
   const [schedule, seen, book, couch] = await Promise.all([
     seasonSchedules([seasonId], now).then((m) => m.get(seasonId)),
     seenThrough(user.id, seasonId),
-    seasonBook(seasonId),
+    seasonBook(seasonId, n - 1),
     scopeOf(user, couchId),
   ]);
   const airAt = schedule?.episodes.find((e) => e.number === n)?.airAt ?? null;
@@ -664,7 +664,7 @@ export async function bingoLinesOn(seasonId: string, n: number, only?: string[],
   );
   const owners = rows.filter((r) => !only || only.includes(r.user_id));
   if (!owners.length) return [];
-  const book = bookIn ?? (await seasonBook(seasonId));
+  const book = bookIn ?? (await seasonBook(seasonId, n));
   const { rows: mates } = await pool.query<{ owner: string; mate: string; couch_id: string }>(
     "SELECT a.user_id AS owner, b.user_id AS mate, a.couch_id FROM couch_members a JOIN couch_members b ON b.couch_id = a.couch_id AND b.user_id <> a.user_id WHERE a.user_id = ANY($1::text[])",
     [owners.map((r) => r.user_id)]
@@ -731,7 +731,7 @@ export async function bingoLines(
   }
   const rows = [...people, ...botRows] as { user_id: string; episode: number; squares: BingoSquare[]; called_lines: unknown; ticked: number[] | null; bot?: boolean }[];
   if (!rows.length) return out;
-  const book = opts.book ?? (await seasonBook(seasonId));
+  const book = opts.book ?? (await seasonBook(seasonId, 1));
   const talk = kindOf(book.blocks) === "talk";
   const episodes = [...new Set(rows.map((r) => r.episode as number))];
   const keys = rows.flatMap((r) => (r.squares as BingoSquare[]).map((s) => s.key));

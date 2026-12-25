@@ -125,15 +125,16 @@ async function seasonOf(seasonId: unknown): Promise<LabSeasonRow> {
   return { id: r.id, number: r.season_number, slug: r.slug, label: `${r.name}${r.season_number ? ` ${r.season_number}` : ""}` };
 }
 
-/** The rules a game on this couch and season plays by (the couch's own copy, Make it ours, else the season's), as its ctx. */
-async function rulesOn(season: LabSeasonRow, couchId: string | null): Promise<{ ctx: SpecContext; copyId: string | null }> {
+/** The rules a game on this couch and season plays by (the couch's own copy, Make it ours, else the season's), as its ctx. `told`: as far as whoever's
+ *  asking has got (known-rules.ts). */
+async function rulesOn(season: LabSeasonRow, couchId: string | null, told = Infinity): Promise<{ ctx: SpecContext; copyId: string | null }> {
   const here = couchId
     ? (await pool.query("SELECT id FROM leagues WHERE couch_id = $1 AND deleted_at IS NULL AND state->'settings'->>'showId' = $2 AND state->'settings'->>'wikiSeason' = $3", [couchId, season.slug, String(season.number)])).rows.map((r) => r.id as string)
     : [];
   const copy = await copyOf(here);
   // A13: and whether the season's research writes trivia (a trivia question's key); part 2, what research has returned of each
   // episode fact on the show; A14 part 7, whether the season is linked to TVmaze (an episode's rating).
-  const [book, trivia, facts, tvmaze] = await Promise.all([questionBook(season.id, copy), triviaWritten(season.id), factContext(season.slug), tvmazeLinked(season.id)]);
+  const [book, trivia, facts, tvmaze] = await Promise.all([questionBook(season.id, copy, told), triviaWritten(season.id), factContext(season.slug), tvmazeLinked(season.id)]);
   return { ctx: { ...contextOf(book), trivia, facts, tvmaze, show: season.label }, copyId: copy?.id ?? null };
 }
 
@@ -171,8 +172,8 @@ async function withSeasons(spec: unknown, home: LabSeasonRow, couchId: string | 
 }
 
 /** The rules a copy of a stage a format change starts plays by on its couch, as its ctx (change-stages.ts makeCopy, A12 part 2). */
-export async function stageContext(seasonId: string, couchId: string | null): Promise<SpecContext> {
-  return (await rulesOn(await seasonOf(seasonId), couchId)).ctx;
+export async function stageContext(seasonId: string, couchId: string | null, told: number): Promise<SpecContext> {
+  return (await rulesOn(await seasonOf(seasonId), couchId, told)).ctx;
 }
 
 /**

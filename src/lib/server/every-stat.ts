@@ -80,7 +80,7 @@ export async function everyStat(user: SessionUser, seasonId: string, couchId: st
     }
   }
   const has = new Set(did.map((d) => d[2]));
-  const later = partsToCome(f.book.blocks, (await blocksOf(seasonId)).phaseStarts, mark);
+  const later = partsToCome(f.book.blocks, (await blocksOf(seasonId, mark)).phaseStarts, mark);
   const parts = partsOfSeason(f, has, later)
     .map((p) => ({ ...p, stats: p.stats.filter((s) => !secret.has(s.key) || has.has(s.key)).map((s) => (secret.has(s.key) && p.id !== "waysOut" ? { ...s, secret: true as const } : s)) }))
     .filter((p) => p.stats.length);

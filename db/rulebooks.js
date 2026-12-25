@@ -292,13 +292,17 @@ function compileChain(row, blocks, edits, phaseStarts) {
   const warnings = [...first.warnings];
   let data = first.data;
   let b = blocks;
+  // What they were before each change, for whoever hasn't got there (told.js toldAt).
+  const told = [];
   for (const e of edits) {
+    if (e.fromEpisode > 1 && (told.length ? told[told.length - 1].from : 1) < e.fromEpisode) told.push({ from: e.fromEpisode, data });
     b = applyOps(b, e.ops);
     const next = compileRow(row, b, phaseStarts);
     if (next.problems.length) return { data: null, problems: next.problems.map((p) => `From episode ${e.fromEpisode}: ${p}`), warnings };
     warnings.push(...next.warnings.map((w) => `From episode ${e.fromEpisode}: ${w}`));
     data = mergeAtEpisode(data, next.data, e.fromEpisode);
   }
+  if (told.length) data = { ...data, told };
   const p = formatProblems(data);
   return p.length ? { data: null, problems: p, warnings } : { data, problems: [], warnings };
 }

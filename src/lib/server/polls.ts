@@ -83,7 +83,7 @@ async function castOptions(seasonId: string, n: number): Promise<PollOption[]> {
   const { rows } = await pool.query("SELECT id, name, photo_url FROM season_cast WHERE season_id = $1 ORDER BY sort_order, name", [seasonId]);
   if (!rows.length) return [];
   const cast = rows.map((r) => ({ id: r.id as string, name: r.name as string, photo: publicMediaSrc(r.photo_url) }));
-  const facts = await episodeFacts(seasonId, await seasonBook(seasonId), n - 1, cast);
+  const facts = await episodeFacts(seasonId, await seasonBook(seasonId, n - 1), n - 1, cast);
   const gone = goneBefore(facts, n);
   return cast.filter((c) => !gone.has(c.id)).map((c) => ({ key: c.id, label: c.name, photo: c.photo }));
 }

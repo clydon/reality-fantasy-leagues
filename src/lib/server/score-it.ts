@@ -4,6 +4,7 @@ import { momentsFor } from "@/lib/game/formats/rulebook-moments.js";
 import type { RulebookBlocks } from "@/lib/game/formats/rulebook-schema";
 import { partRules, wayRules, type PartRule, type WayRule } from "@/lib/game/part-rules";
 import { publicMediaSrc } from "@/lib/game/selectors";
+import { seenThrough } from "./guard";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { HttpError, pool } from "./db";
 import { groupColors } from "./desk-cast";
@@ -74,17 +75,18 @@ async function twiceOn(seasonId: string, n: number, shapes: EntryShapes, events:
 export async function scoreItFor(user: SessionUser, seasonId: string, couchId: string | null, nIn: unknown, now = new Date()): Promise<ScoreIt> {
   if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
   const { n } = await watchAccess(user, seasonId, couchId, nIn, now);
-  const book = await scoreBook(seasonId);
+  // What the show springs in this very episode isn't offered to somebody still watching it.
+  const book = await scoreBook(seasonId, Math.min(n, Math.max(n - 1, await seenThrough(user.id, seasonId))));
   if (!book || !book.blocks) throw new HttpError(409, "This show has no rulebook to score it by yet");
   return shapesOf(seasonId, n, book);
 }
 
 /** The rulebook an episode that's over is read by, and a fix to it held to (episode-record.ts, result-fixes.ts): the season's, else its format's
- *  read back as one (Score it, live, waits for a rulebook). */
-export async function overBook(seasonId: string): Promise<NonNullable<ScoreBook>> {
-  const book = await scoreBook(seasonId);
+ *  read back as one (Score it, live, waits for a rulebook). `n`: the episode, whose rules it's read by. */
+export async function overBook(seasonId: string, n: number): Promise<NonNullable<ScoreBook>> {
+  const book = await scoreBook(seasonId, n);
   if (book?.blocks) return book;
-  const plain = await seasonBlocks(seasonId);
+  const plain = await seasonBlocks(seasonId, n);
   return { blocks: plain.blocks, aliases: null, phaseStarts: plain.phaseStarts };
 }
 

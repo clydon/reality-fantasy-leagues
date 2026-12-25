@@ -178,7 +178,9 @@ export async function packFor(user: SessionUser, seasonId: string, couchId: stri
     seasonHeaders([seasonId]),
     seasonSchedules([seasonId], now),
     seenThrough(user.id, seasonId),
-    stageContext(seasonId, couchId).catch((e: unknown) => e),
+    seenThrough(user.id, seasonId)
+      .then((far) => stageContext(seasonId, couchId, far))
+      .catch((e: unknown) => e),
   ]);
   // Everything (results straight away; a sport's season, live) as the largest episode SQL's integer holds.
   const h = headers.get(seasonId);
