@@ -11,7 +11,7 @@ import { paths } from "../../routes";
 import { useTeamPicture } from "../../ui/team-pictures";
 import { colourField } from "../../sports/team-field";
 import { phoneSize } from "./parts";
-import { bandsIn, marksIn, underDoor } from "./shares";
+import { bandName, bandsIn, marksIn, underDoor } from "./shares";
 
 interface Mark {
   abbr: string;
@@ -78,21 +78,32 @@ function bandsOf(c: LeagueChannel) {
   const { n, h, top } = bandsIn(underDoor(c, phoneSize()));
   return { most: n, h, at: (k: number): CSSProperties => ({ top: `calc(${Math.round(top(k))}px + env(safe-area-inset-top, 0px))`, height: h }) };
 }
-/** A league's picture: its next games, or the ones on now, a band each, the two teams' colours meeting on it. */
-export function Bands({ c }: { c: LeagueChannel }) {
-  if (!c.games.length) return <LeaguePhoto c={c} />;
-  const { most, h, at } = bandsOf(c);
+/** One team on a band: the couch's picture of it, and its letters. With none (nobody's put one up, or whoever's looking is on no couch) the mark would be those
+ *  same letters, so it's the team's name instead, once. Its score under that, where there's the height. */
+function BandSide({ t, h, home }: { t: Match["home"]; h: number; home?: boolean }) {
   const low = h < 72;
-  const side = (t: Match["home"], end: string) => (
+  const picture = useTeamPicture(t.key);
+  const end = home ? "flex-row-reverse" : "";
+  return (
     <span className={`relative flex min-w-0 flex-1 items-center gap-1.5 ${end}`} style={{ color: teamInk(t.color) }}>
-      <TeamMarkAt t={t} size={h - (low ? 6 : 14)} />
-      {/* Its score under its letters, where there's the height. */}
-      <span className={`flex items-center leading-none ${low ? `gap-1.5 ${end}` : "flex-col gap-1"}`}>
-        <b className={`type-caption ${low ? "text-row" : "text-num"}`}>{t.abbr}</b>
+      {picture && <TeamMarkAt t={t} size={h - (low ? 6 : 14)} />}
+      <span className={`flex leading-none ${low ? `items-center gap-1.5 ${end}` : `flex-col gap-1 ${picture ? "items-center" : home ? "items-end" : "items-start"}`}`}>
+        {picture ? (
+          <b className={`type-caption ${low ? "text-row" : "text-num"}`}>{t.abbr}</b>
+        ) : (
+          <b data-team-name className="type-caption whitespace-nowrap" style={{ fontSize: bandName(t.name, phoneSize(), low && t.score != null ? 28 : 0) }}>
+            {t.name}
+          </b>
+        )}
         {t.score != null && <span className={`type-score ${low ? "text-row" : "text-num"}`}>{t.score}</span>}
       </span>
     </span>
   );
+}
+/** A league's picture: its next games, or the ones on now, a band each, the two teams' colours meeting on it. */
+export function Bands({ c }: { c: LeagueChannel }) {
+  if (!c.games.length) return <LeaguePhoto c={c} />;
+  const { most, h, at } = bandsOf(c);
   return (
     <span aria-hidden className="absolute inset-0 block overflow-hidden bg-[#0a0d13]">
       {/* The first one's colours stand behind the name. */}
@@ -101,9 +112,9 @@ export function Bands({ c }: { c: LeagueChannel }) {
       {c.games.slice(0, most).map((m, k) => (
         <span key={m.id} className="absolute inset-x-0 flex items-center gap-2 overflow-hidden px-4" style={at(k)}>
           <Half m={m} />
-          {side(m.away, "")}
+          <BandSide t={m.away} h={h} />
           <b className="relative flex-none rounded-[3px] bg-[rgba(6,8,12,.62)] px-2 py-1 text-body-small font-bold text-white">{shortState(m)}</b>
-          {side(m.home, "flex-row-reverse")}
+          <BandSide t={m.home} h={h} home />
         </span>
       ))}
     </span>
