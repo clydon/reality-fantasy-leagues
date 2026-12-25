@@ -336,13 +336,19 @@ function wayWords(ask, was, now) {
   return [...from, ...to].reduce((t, [a, b]) => t.replace(new RegExp(a, 'i'), (m) => (m.charAt(0) === m.charAt(0).toUpperCase() ? b.charAt(0).toUpperCase() + b.slice(1) : b)), ask);
 }
 /** The moment a base that leaves it open starts on (the starter picks it first): the one asked for, else the season's first. */
-function openMoment(s, moment) {
+function openMoment(s, moment, pg) {
   if (!moment) return s;
   if (isObj(s.score) && Array.isArray(s.score.only) && s.score.only.length === 1) {
     s.score.only = [moment];
     if (isObj(s.score.points) && Object.keys(s.score.points).length <= 1) s.score.points = { [moment]: 1 };
   }
-  for (const q of asks(s)) if (q.settle && q.settle.by === 'moment' && q.settle.take === 'most') q.settle.moment = moment;
+  // It asks about the moment it's settled by, in the season's own words for it: "Who cries the most?" was asked of who won the most rewards.
+  const label = moment !== 'cried' && ((pg && pg.moments) || []).find((m) => m.id === moment)?.label;
+  for (const q of asks(s)) {
+    if (!q.settle || q.settle.by !== 'moment' || q.settle.take !== 'most') continue;
+    q.settle.moment = moment;
+    if (label) q.ask = `Who does it most: ${label.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())}?`;
+  }
   return s;
 }
 
@@ -461,7 +467,7 @@ function baseSpec(base, span, pg, moment) {
   if (!base || !base.spec) return null;
   let s = expand(base.spec);
   const open = base.moment ? moment || (pg && pg.moments[0] && pg.moments[0].id) || null : null;
-  if (base.moment) s = openMoment(s, open);
+  if (base.moment) s = openMoment(s, open, pg);
   if (pg) fitResults(s, pg);
   if (pg) fitMoments(s, pg, open);
   if (pg) fitWays(s, pg);

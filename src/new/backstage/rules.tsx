@@ -5,7 +5,7 @@ import { Bell, BookOpen, Check, Eye, ListChecks, Plus, Search, ShieldCheck, Trop
 import { backstage, ourRules, ourScores, useAfterResults, useOurScores, useScoringRules, type GameRules, type OurRules, type OurScores, type PreviewLine } from "../data";
 import { AskAiPasteSheet } from "./ask-ai";
 import { FreezeRow } from "./freeze";
-import { COUNTED } from "../couch/gallery-bold/own-moments";
+import { COUNTED } from "../start/own-moments";
 import { gameColour } from "../games";
 import type { ShowData } from "../screens/show-space";
 import { HowItWorksPage } from "../show/how-it-works";

@@ -16,6 +16,13 @@ const SHOTS = [
   ["wall", "w=survivor", "", 1], ["wall-top", "w=survivor"], ["night", "w=survivor&length=next", "", 1], ["bets", "w=survivor", "[data-group=bets]"], ["find", "w=survivor", "type:draft"], ["find-own", "w=survivor", "type:pick two people, lose one a week"], ["find-none", "w=crew", "type:final vote"],
   ["kind", "w=survivor", "[data-kind=outlast]"], ["traitors", "w=traitors", "", 1], ["crew", "w=crew", "", 1], ["challenge", "w=challenge"], ["race", "w=race"], ["bake", "w=bake"], ["ahead", "w=ahead", "", 1], ["alone", "w=survivor&couch=1", "", 1], ["twelve", "w=survivor&couch=12"],
   ["nfl", "w=nfl2", "", 1], ["nfl-week", "w=nfl2", "[data-length=week]"], ["nfl-game", "w=nfl2", "[data-length=game]", 1], ["team", "w=nfl", "", 1], ["covers-show", "w=survivor&view=covers", "", 1], ["covers-crew", "w=crew&view=covers", "", 1], ["covers-ahead", "w=ahead&view=covers", "", 1], ["covers-sport", "w=survivor&view=covers&sport=1", "", 1], ["covers-sport-wide", "w=survivor&view=covers&sport=1&size=wide", "", 1],
+  // The page of the one you tap.
+  ["one-out", "w=survivor&length=next", "[data-kind=out]"], ["one-out-all", "w=survivor&length=next", "[data-kind=out]", 1], ["one-pool", "w=survivor", "[data-kind=pool]"], ["one-ou", "w=survivor&length=next", "[data-kind=overunder]"],
+  ["one-fantasy", "w=survivor", "[data-kind=fantasy]"], ["one-fantasy-all", "w=survivor", "[data-kind=fantasy]", 1], ["one-h2h", "w=survivor", "[data-kind=h2h]", 1], ["one-bank", "w=survivor", "[data-kind=bank]", 1], ["one-moment", "w=survivor&length=next", "[data-kind=onemoment]", 1],
+  ["one-own", "w=survivor", "[data-kind=own]"], ["one-own-all", "w=survivor", "[data-kind=own]|type:[data-own-words]=Does somebody win a reward", 1], ["one-solo", "w=survivor&couch=1&length=next", "[data-kind=draft]", 1], ["one-many", "w=survivor&couch=12", "[data-kind=fantasy]", 1],
+  ["one-crew", "w=crew", "[data-kind=outlast]", 1], ["one-ahead", "w=ahead", "[data-kind=outlast]", 1], ["one-whole", "w=whole", "[data-kind=pool]"],
+  ["one-nfl", "w=nfl2", "[data-kind=sp-league]", 1], ["one-win", "w=nfl2", "[data-length=game]|[data-kind=mk-winner]", 1], ["one-total", "w=nfl2", "[data-length=game]|[data-kind=mk-total]", 1], ["one-td", "w=nfl2", "[data-length=game]|[data-kind=mk-pool]", 1],
+  ["one-player", "w=nfl2", "[data-length=game]|[data-kind=mk-player]", 1], ["one-most", "w=nfl2", "[data-length=game]|[data-kind=mk-most]", 1], ["one-gamedraft", "w=nfl2", "[data-length=game]|[data-kind=sp-game-draft]|wait:1500", 1], ["one-gamedraft-team", "w=nfl2", "[data-length=game]|[data-kind=sp-game-draft]|wait:1500|[data-cell=team]"],
 ];
 
 const faults = () => {
@@ -61,7 +68,10 @@ const faults = () => {
       await page.waitForSelector("[data-cover]", { timeout: 15000 }).catch(() => console.log(`${name}: no cover came up`));
       await page.evaluate(() => document.fonts.ready);
       for (const t of taps.split("|").filter(Boolean)) {
-        if (t.startsWith("type:")) await page.locator("[data-find]").fill(t.slice(5));
+        const typed = /^type:(\[[^\]]+\])=(.*)$/.exec(t);
+        if (typed) await page.locator(typed[1]).fill(typed[2]);
+        else if (t.startsWith("type:")) await page.locator("[data-find]").fill(t.slice(5));
+        else if (t.startsWith("wait:")) await page.waitForTimeout(Number(t.slice(5)));
         else await page.locator(/^[[.#]/.test(t) ? t : `text=${t}`).first().click();
         await page.waitForTimeout(500);
       }
@@ -70,7 +80,7 @@ const faults = () => {
         await page.waitForTimeout(700);
         // As tall as what scrolls in it, so all of it's in one picture.
         const h = await page.evaluate(() => {
-          const x = document.querySelector("[data-start-scroll]");
+          const x = [...document.querySelectorAll("[data-start-scroll]")].at(-1);
           return x ? x.scrollHeight + (innerHeight - x.clientHeight) : document.documentElement.scrollHeight;
         });
         await page.setViewportSize({ width: Number(arg("w", "412")), height: Math.min(h, 12000) });

@@ -53,6 +53,8 @@ test("Survivor 51: every base's game is exactly the base's own, nothing taken fr
       // With no page at all the catalog takes nothing from a season: the base as written, on the span (and the moment a base leaves
       // open, the season's first, as baseSpec gives it).
       const own = C.baseSpec(b, span, null, b.moment ? S51.moments[0].id : undefined);
+      // (Who does it most asks about that one, in the season's words for it.)
+      if (b.id === "most") own.ask[0].ask = `Who does it most: ${S51.moments[0].label.replace(/^W/, "w")}?`;
       assert.deepEqual(JSON.parse(JSON.stringify(s)), JSON.parse(JSON.stringify(own)), `${b.id} ${JSON.stringify(span)}`);
       assert.equal(s.__unfit, undefined, b.id);
     }
@@ -195,6 +197,7 @@ test("A moment someone chose is never swapped: one the season doesn't track stay
   assert.deepEqual(C.check(cried, DWTS).problems[0], '"cried" isn\'t one of the show\'s moments');
   const chosen = C.baseSpec(C.baseById("most"), { from: 1, to: null }, DWTS, "highestScore");
   assert.equal(chosen.ask[0].settle.moment, "highestScore");
+  assert.match(chosen.ask[0].ask, /^Who does it most: .+\?$/, "asked about what settles it, never about crying");
   assert.ok(C.check(chosen, DWTS).ok);
 });
 

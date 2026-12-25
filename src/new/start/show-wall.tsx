@@ -18,7 +18,7 @@ import { KindWall, Lengths, WallFoot, type KindWallProps, type WallLength } from
 
 type GM = typeof GalleryModule;
 export type LenId = HowLong["id"];
-type Verdict = { state: string; need?: number; bots?: number };
+export type Verdict = { state: string; need?: number; bots?: number };
 export interface WallAt {
   len: string;
   group: string;
@@ -38,6 +38,8 @@ export interface StartWallProps {
   /** What a tap on it opens. */
   sheets?: ReactNode;
   playing: Set<string>;
+  /** How a kind stands for whoever's looking, where that isn't the catalogue's own word (a draft anybody can have anybody in, on your own). */
+  forYou?: (id: string, v: Verdict | undefined, span: HowLong["span"]) => Verdict | undefined;
 }
 
 /** How long a show's games can run from here: the rest of it, or just the one (one alone in finale week). `few`: the next three, where it was opened for them. */
@@ -67,12 +69,12 @@ export function ShowWall(p: StartWallProps & { gm: GM; input: Input; pg: PageFac
       lengths.flatMap((l) => {
         if (l.id !== len.id && !every) return [];
         const by = l.span.to === null ? verdicts : new Map(gm.galleryFor(pg, l.span as never).map((v) => [v.id, v as Verdict]));
-        const w = showWall({ bases, state: (id) => by.get(id), one: l.id === "next", each, own: p.own, playing: p.playing });
+        const w = showWall({ bases, state: (id) => (p.forYou ? p.forYou(id, by.get(id), l.span) : by.get(id)), one: l.id === "next", each, own: p.own, playing: p.playing });
         const words = (t: string) => say(t, input.nouns, true);
         return [[l.id, { ...w, kinds: w.kinds.map((k) => ({ ...k, name: words(k.name), line: words(k.line) })) }] as const];
       })
     );
-  }, [lengths, len.id, every, gm, pg, bases, input, verdicts, p.own, p.playing]);
+  }, [lengths, len.id, every, gm, pg, bases, input, verdicts, p.own, p.playing, p.forYou]);
   const wall = walls.get(len.id)!;
   const beyond = useMemo(() => {
     const seen = new Set(wall.kinds.map((k) => k.id));
@@ -81,6 +83,7 @@ export function ShowWall(p: StartWallProps & { gm: GM; input: Input; pg: PageFac
   const pick = (k: WallKind) => (k.id === "own" ? p.onOwn() : p.onKind(k.id, (k as { len?: LenId }).len ?? len.id));
   const art = p.show?.show.backdropUrl || p.show?.show.artUrl || p.o.artUrl;
   return (
+    <CoverProvider value={world}>
     <StartFrame
       open={p.open}
       onClose={p.onBack}
@@ -99,7 +102,6 @@ export function ShowWall(p: StartWallProps & { gm: GM; input: Input; pg: PageFac
           <WallWaiting />
         </div>
       ) : (
-        <CoverProvider value={world}>
           <div data-wall={len.id} className="flex flex-col gap-3 px-4 pb-6 pt-0.5">
             <Lengths of={lengths} at={len.id} onPick={(id) => p.setAt({ ...at, len: id, group: "all" })} />
             {p.over}
@@ -107,8 +109,8 @@ export function ShowWall(p: StartWallProps & { gm: GM; input: Input; pg: PageFac
               <KindWall wall={wall} beyond={beyond} bases={bases} group={at.group} onGroup={(group) => p.setAt({ ...at, group })} q={at.q} onPick={pick} onMake={p.onMake} shelves={p.shelves} not={p.not} />
             </div>
           </div>
-        </CoverProvider>
       )}
     </StartFrame>
+    </CoverProvider>
   );
 }

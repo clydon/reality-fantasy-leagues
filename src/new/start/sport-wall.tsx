@@ -88,11 +88,11 @@ export interface SportWallProps extends StartWallProps {
   /** One of the catalogue's, set up on this page. */
   onKind: (b: Base, spec: Spec | null, bots: number) => void;
   /** One made for a team's games: on this matchup's. */
-  onTeamGame: (id: string) => void;
+  onTeamGame: (k: WallKind) => void;
   /** One of the matchup's own. */
-  onDraft: (d: Draft, title: string) => void;
+  onDraft: (k: WallKind, d: Draft) => void;
   /** Every game a team plays. */
-  onTeamSeason: (team: { id: string; short: string }) => void;
+  onTeamSeason: (k: WallKind, team: { id: string; short: string }) => void;
 }
 
 /** The length a sport's wall opens on: the matchup it was opened for, a door that asked for the next one, else the season where there's one. */
@@ -131,11 +131,11 @@ function WithMatch(p: SportWallProps & { game: MatchGame & { id: string } }) {
   add(lead ? find((s) => s.id === `most-${lead.key}`) : null, { id: "mk-most", group: "pools", name: `Most ${MG.pluralOf(league, lead?.key ?? "")}`, line: "Name one player" });
   add(star ? player : null, { id: "mk-player", group: "predict", name: curly(`${star?.short}'s ${lead?.plural}`), line: "Over or under" });
   const drafts = new Map(of.map((x) => [x.id, x]));
-  return <Standing {...p} made={of} onMade={(id) => ((x) => x && p.onDraft(x.d, x.name))(drafts.get(id))} line={M.game ? M.autoLine({ kind: "ou", stat: "score", count: 1, how: "pick", partId: "whole", line: null, of: null }) : (p.game.line ?? null)} />;
+  return <Standing {...p} made={of} onMade={(k) => ((x) => x && p.onDraft(k, x.d))(drafts.get(k.id))} line={M.game ? M.autoLine({ kind: "ou", stat: "score", count: 1, how: "pick", partId: "whole", line: null, of: null }) : (p.game.line ?? null)} />;
 }
 
-function Standing(p: SportWallProps & { made?: Made[]; onMade?: (id: string) => void; line?: number | null }) {
-  const { gm, input, sport, bases, game, marks, at } = p;
+function Standing(p: SportWallProps & { made?: Made[]; onMade?: (k: WallKind) => void; line?: number | null }) {
+  const { gm, input, sport, bases, game, marks, at, forYou } = p;
   const { league } = sport;
   const lengths = useMemo(() => sportLengths({ input, sport, bases, game }), [input, sport, bases, game]);
   const len = lengths.find((l) => l.id === at.len) ?? lengths[0];
@@ -181,10 +181,10 @@ function Standing(p: SportWallProps & { made?: Made[]; onMade?: (id: string) => 
         lengths.flatMap((l) => {
           if (l.id !== len?.id && !every) return [];
           const one = (id: string) => ((s) => !!s && gm.check(withSpan(s, { from: input.from, to: input.from }), input.pg).ok)(sport.specs.get(id));
-          return [[l.id as SportLen, sportWall({ bases, state: (id) => sport.verdicts.get(id), away: (id) => sport.away.has(id) && !!game?.id, week: one, len: l.id as SportLen, daily, theirs: l.name === "Every game", made: l.id === "game" ? made : l.id === "season" ? theirs : [], own: p.own && l.id !== "season", playing: p.playing })] as const];
+          return [[l.id as SportLen, sportWall({ bases, state: (id) => (forYou ? forYou(id, sport.verdicts.get(id), { from: input.from, to: null }) : sport.verdicts.get(id)), away: (id) => sport.away.has(id) && !!game?.id, week: one, len: l.id as SportLen, daily, theirs: l.name === "Every game", made: l.id === "game" ? made : l.id === "season" ? theirs : [], own: p.own && l.id !== "season", playing: p.playing })] as const];
         })
       ),
-    [lengths, len?.id, every, bases, sport, game?.id, gm, input, daily, made, theirs, p.own, p.playing]
+    [lengths, len?.id, every, bases, sport, game?.id, gm, input, daily, made, theirs, p.own, p.playing, forYou]
   );
   const wall = (len && walls.get(len.id as SportLen)) || NONE;
   const beyond = useMemo(() => {
@@ -194,15 +194,16 @@ function Standing(p: SportWallProps & { made?: Made[]; onMade?: (id: string) => 
   const pick = (k: WallKind) => {
     const l = (k as { len?: SportLen }).len ?? (len.id as SportLen);
     if (k.id === "own") return p.onOwn();
-    if (k.id === "mk-season") return mine && mark && p.onTeamSeason({ id: mine.id, short: mark.short });
+    if (k.id === "mk-season") return mine && mark && p.onTeamSeason(k, { id: mine.id, short: mark.short });
     if (k.id === "mk-wins") return setCalling(true);
-    if (k.id.startsWith("mk-")) return p.onMade?.(k.id);
+    if (k.id.startsWith("mk-")) return p.onMade?.(k);
     const b = bases.find((x) => x.id === k.id);
     if (!b) return;
-    if (l === "game" && sport.away.has(b.id) && game?.id) return p.onTeamGame(b.id);
+    if (l === "game" && sport.away.has(b.id) && game?.id) return p.onTeamGame(k);
     p.onKind(b, spec(b, l), k.bots);
   };
   return (
+    <CoverProvider value={world}>
     <StartFrame
       open={p.open}
       onClose={p.onBack}
@@ -221,7 +222,6 @@ function Standing(p: SportWallProps & { made?: Made[]; onMade?: (id: string) => 
         title="Start a game"
         onBack={p.onBack}
       />
-      <CoverProvider value={world}>
         <div data-wall={len?.id ?? "none"} className="flex flex-col gap-3 px-4 pb-6 pt-0.5">
           {lengths.length > 1 && <Lengths of={lengths} at={len.id} onPick={(id) => p.setAt({ ...at, len: id, group: "all" })} />}
           {len?.id === "game" && game?.id && <WhichGame league={league} games={p.games} chosen={game} marks={marks} onPick={p.onGame} />}
@@ -234,8 +234,8 @@ function Standing(p: SportWallProps & { made?: Made[]; onMade?: (id: string) => 
             <p data-wall-none className="rounded-[4px] bg-card px-3.5 py-4 text-row leading-snug">Nothing left to play on {input.label}.</p>
           )}
         </div>
-      </CoverProvider>
     </StartFrame>
+    </CoverProvider>
   );
 }
 

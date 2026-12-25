@@ -23,6 +23,18 @@ export function WallStop({ open, seasonId, label, onBack, children }: { open: bo
   );
 }
 
+/** The page of one of them, while the season it's played on is found. */
+export const OneWaiting = () => (
+  <div aria-busy className="animate-pulse motion-reduce:animate-none">
+    <span className="block h-[62px] rounded-[4px] bg-card" />
+    <div className="mt-2 grid grid-cols-2 gap-1.5">
+      {[0, 1, 2, 3].map((i) => (
+        <span key={i} className="h-[132px] rounded-[4px] bg-card" />
+      ))}
+    </div>
+  </div>
+);
+
 /** The wall's own shape while what's on it is read: nothing moves as it comes. */
 export function WallWaiting() {
   return (

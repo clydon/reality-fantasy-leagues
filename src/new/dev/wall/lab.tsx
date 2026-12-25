@@ -5,6 +5,7 @@
 //   &view=covers          every cover there is instead, at the wall's size; &size=wide|head for the other two, &sport=1 for a sport's, &from=24 for the ones after the first 24 (a picture has room for no more)
 //   &couch=1|12           a couch of that many in place of theirs
 //   &length=next|few      as a door that asked for it opens it; &ready=<kind>: straight onto one
+//   &words=sure|choice|none|away|wait   what our describer said to words that were typed
 import { useEffect, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BASES } from "@/lib/game/start-gallery/index.js";
@@ -26,6 +27,27 @@ interface World {
   home: Home;
   wizard: WizardOptions;
   stats: CastStats;
+  whatifs?: unknown;
+}
+/** A real game's own season, its players, and what adding it answered. */
+interface Match {
+  add: { seasonId: string };
+  wizard: WizardOptions;
+  make: unknown;
+}
+/** What the page asks of the server as it's used: the match's answers, a start that starts nothing. */
+function stand(w: World, match: Match | null) {
+  const real = window.fetch.bind(window);
+  const say = (x: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(x), { status, headers: { "content-type": "application/json" } }));
+  window.fetch = (u, o) => {
+    const url = String(u instanceof Request ? u.url : u);
+    if (!/^\/api\/|\/\/(localhost|127\.0\.0\.1)[^/]*\/api\//.test(url)) return real(u, o);
+    if (/\/api\/sports\/add/.test(url) && match) return say(match.add);
+    if (/\/api\/sports\/make/.test(url) && match) return say(match.make);
+    if (match && url.includes(match.add.seasonId) && url.includes("/start")) return say(match.wizard);
+    if (o?.method === "POST" && /\/start/.test(url)) return say({ leagueId: "lab", seasonId: w.seasonId, name: "Your game", from: 7, to: null, linked: false, told: 4, holdMs: 10_000 });
+    return say({ error: "Nothing here answers that" }, 404);
+  };
 }
 const FACES = ["fox", "bear", "rabbit", "panda", "owl", "tiger-face", "frog", "koala", "lion", "monkey-face", "penguin", "mouse-face"];
 /** The same season with another couch on it: as many people as asked for, the check's own page told so. */
@@ -74,10 +96,13 @@ export function Lab({ q }: { q: Record<string, string> }) {
   const [w, setW] = useState<World | null>(null);
   const [qc] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity, refetchOnMount: false } } }));
   useEffect(() => {
-    void fetch(`worlds/${q.w}.json`)
-      .then((r) => r.json())
-      .then((x: World) => {
-        const at = q.couch ? resized(x, Number(q.couch)) : x;
+    const read = <T,>(name: string) => fetch(`worlds/${name}.json`).then((r) => (r.ok ? (r.json() as Promise<T>) : null));
+    void Promise.all([read<World>(q.w), q.w.startsWith("nfl") ? read<Match>("match") : null])
+      .then(([x, match]) => {
+        const at = q.couch ? resized(x!, Number(q.couch)) : x!;
+        stand(at, match);
+        qc.setQueryData(["new-design", "what-ifs", at.seasonId, at.couchId], at.whatifs ?? { kinds: [], making: false });
+        qc.setQueryData(["new-design", "preview-allowance"], q.previews ? { open: true, left: 3, perWeek: 5 } : null);
         qc.setQueryData(["new-design", "home"], at.home);
         qc.setQueryData(["new-design", "start-wizard", at.seasonId, at.couchId, false, q.ready || !q.again ? "here" : null, null], at.wizard);
         qc.setQueryData(["new-design", "stats", at.seasonId, at.couchId, null, null], at.stats);

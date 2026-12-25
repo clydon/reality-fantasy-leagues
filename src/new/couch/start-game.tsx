@@ -11,7 +11,6 @@ import { Sheet } from "../ui/sheet";
 import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
 import { resumeJobs, setReopen } from "./gallery-bold/ai-jobs";
-import { plainStart } from "./gallery-bold/flags";
 import { lockWords } from "./gallery-bold/model";
 import { WallStop, WallWaiting } from "../start/stop";
 import { TeamMark } from "../sports/parts";
@@ -83,9 +82,9 @@ const emit = () => listeners.forEach((l) => l());
 const SERVER: Store = { target: null, n: 0 };
 
 /** The gallery and everything past it: not sent with every page (later.tsx). The kinds of game come with it, for its first look. */
-const BoldSheet = later(
+const StartGame = later(
   "start",
-  () => Promise.all([import("./gallery-bold/bold-sheet"), import("@/lib/game/start-gallery/index.js")]).then(([m]) => m.BoldSheet),
+  () => Promise.all([import("../start/start"), import("@/lib/game/start-gallery/index.js")]).then(([m]) => m.StartGame),
   StartWaiting
 );
 /** Till it's here: its own loading look (bold-sheet.tsx). */
@@ -102,7 +101,7 @@ function StartWaiting({ open, onOpenChange, o, seasonId, start, wait }: { open: 
 
 /** Open Start a game: for a season, or Pick the show first. */
 export function openStartGame(target: StartTarget = {}) {
-  void BoldSheet.bring();
+  void StartGame.bring();
   store = { ...store, target: null };
   emit();
   setTimeout(() => {
@@ -165,11 +164,11 @@ function StartRouter({ target: asked, onOpenChange }: { target: StartTarget | nu
   const [late, setLate] = useState(false);
   // At your own pace: where it starts (an episode that's aired; null: where the options say).
   // A show's opens where you are (your own next episode, when you're behind); Play it again, where the options say.
-  const [catchUp, setCatchUp] = useState<number | "here" | null>(() => (asked?.again || plainStart() ? null : "here"));
+  const [catchUp, setCatchUp] = useState<number | "here" | null>(() => (asked?.again ? null : "here"));
   const wiz = useWizardOptions(target?.seasonId ?? null, couchId, !!target?.seasonId, late, catchUp, target?.again ?? null);
   if (!target?.seasonId) return null;
   return (
-    <BoldSheet
+    <StartGame
       open={!!asked}
       onOpenChange={onOpenChange}
       o={wiz.data}
@@ -177,7 +176,7 @@ function StartRouter({ target: asked, onOpenChange }: { target: StartTarget | nu
       error={(wiz.error as Error | null) ?? null}
       couchId={couchId}
       seasonId={target.seasonId}
-      start={{ late, setLate, catchUp, setCatchUp, again: target.again ?? null, screen: target.screen ?? null, length: target.length ?? null, base: target.base ?? null, bots: target.bots ?? null, back: target.back ?? null, event: target.event ?? null, pickFrom: target.pickFrom ?? null, door: target.door ?? null, ready: target.ready ?? null, also: target.also ?? [] }}
+      start={{ late, setLate, catchUp, setCatchUp, again: target.again ?? null, screen: target.screen ?? null, length: target.length ?? null, base: target.ready ?? target.base ?? null, bots: target.bots ?? null, back: target.back ?? null, event: target.event ?? null, pickFrom: target.pickFrom ?? null, door: target.door ?? null, also: target.also ?? [] }}
     />
   );
 }
