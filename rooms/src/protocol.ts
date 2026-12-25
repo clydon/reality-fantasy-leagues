@@ -339,5 +339,45 @@ export interface Lobbies {
   games: Record<string, { n: number; faces: [animal: string, colour: string][] }>;
 }
 
+// ---- what our own server's told, with its key ----
+
+/** What a public lobby's taken of the day: requests, rows written, and milliseconds awake. */
+export interface Spent {
+  req: number;
+  rows: number;
+  ms: number;
+}
+/** What the front desk's told of trouble: kept for whoever runs the site, with the line and the two before it. */
+export interface Note {
+  k: "report" | "quiet";
+  t: number;
+  who: string;
+  name: string;
+  mark?: string;
+  why?: "words" | "reports";
+  /** How many different people have said so. */
+  by?: number;
+  line?: string;
+  before?: string[];
+}
+/** Trouble, as whoever runs the site sees it. */
+export interface Trouble extends Note {
+  id: string;
+  lobby: string;
+  event: string;
+  /** Taken back at the desk. */
+  undone?: number;
+}
+export interface Desk {
+  on: boolean;
+  /** Whether the switch has been touched, or it's only what the settings say. */
+  set: boolean;
+  lobbies: { id: string; event: string; teams: string[]; starts: number; n: number; full: boolean; opened: number; closes?: number }[];
+  /** Newest first. */
+  trouble: Trouble[];
+  /** What the day's come to, and what it may. */
+  day: { spent: Spent; share: Spent };
+}
+
 /** Why a socket was closed for good (the rest are tried again). */
 export const CLOSED = { elsewhere: 4001, over: 4002, lots: 4003, none: 4004 } as const;

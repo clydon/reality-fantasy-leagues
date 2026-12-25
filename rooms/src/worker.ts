@@ -14,8 +14,8 @@
 import { DurableObject } from "cloudflare:workers";
 import { codeFrom, codeOk } from "./filter";
 import type { Lobbies as Hall } from "./lobbies";
-import { CLOSED, FULL, isLobby, type GameOn, type Lobbies as Door } from "./protocol";
-import { Room, type Conn, type Note, type RoomState } from "./room";
+import { CLOSED, FULL, isLobby, type GameOn, type Lobbies as Door, type Spent } from "./protocol";
+import { Room, type Conn, type RoomState } from "./room";
 
 export interface Env {
   ROOMS: DurableObjectNamespace<RoomObject>;
@@ -59,13 +59,6 @@ function wholeOf(ip: string): string[] {
   const [a, b] = ip.toLowerCase().split("::").map((x) => x.split(":").filter(Boolean));
   const parts = b ? [...a, ...Array<string>(Math.max(0, 8 - a.length - b.length)).fill("0"), ...b] : a;
   return parts.map((x) => x.replace(/^0+(?=.)/, ""));
-}
-
-/** What a public lobby's taken of the day: requests, rows written, and milliseconds awake. */
-export interface Spent {
-  req: number;
-  rows: number;
-  ms: number;
 }
 
 export class RoomObject extends DurableObject<Env> {

@@ -1,4 +1,4 @@
-import type { Desk } from "../../../rooms/src/lobbies";
+import type { Desk } from "../../../rooms/src/protocol";
 import { HttpError } from "./http-error";
 import { roomsAddress } from "./lobbies";
 

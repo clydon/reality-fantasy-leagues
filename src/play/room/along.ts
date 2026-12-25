@@ -130,7 +130,7 @@ export function comeTo(o: AlongIn): Came[] {
     const parts = [{ id: x[0], n: null, right: side }, { id: x[1], n: made[x[1]] ?? 0, right: star }, { id: x[2], n: line, right: past }];
     return { n: parts.filter((p) => p.right).length, parts };
   };
-  return (Object.entries(o.picks) as [Along, Record<string, Picked>][]).flatMap(([g, by]) => {
+  return (Object.entries(o.picks) as [Along, Record<string, Picked>][]).flatMap(([g, by]): Came[] => {
     const fair = Object.entries(by).filter(([who, p]) => p.t < kick && !o.out?.has(who) && (g !== "three" || facts.total == null || Math.abs(Number(p.x[3]) - facts.total) <= LINE_OFF));
     if (!fair.length) return [];
     if (g === "squares") {

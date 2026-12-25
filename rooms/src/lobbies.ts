@@ -2,9 +2,8 @@
 // says how many are in each. A lobby itself is a room like any other (room.ts, `public`), made as the first person joins its game: nothing's here for a
 // game nobody's joined. It also holds the day: strangers may have a share of what Cloudflare gives for nothing, and friends' parties always have the rest.
 import { DurableObject } from "cloudflare:workers";
-import { LOBBY, type GameOn, type Lobbies as Door } from "./protocol";
-import type { Note } from "./room";
-import { mark, type Env, type RoomObject, type Spent } from "./worker";
+import { LOBBY, type Desk, type GameOn, type Lobbies as Door, type Note, type Spent, type Trouble } from "./protocol";
+import { mark, type Env, type RoomObject } from "./worker";
 
 interface Kept {
   id: string;
@@ -33,28 +32,10 @@ interface Day {
   /** Lobbies made as each connection came in. */
   by: Record<string, number>;
 }
-/** Trouble, as whoever runs the site sees it. */
-export interface Trouble extends Note {
-  id: string;
-  lobby: string;
-  event: string;
-  /** Taken back at the desk. */
-  undone?: number;
-}
 /** Kept this long, and this many of them at most. Whoever's silenced is for the night. */
 const REPORTS_KEPT = 14 * 86_400_000;
 const REPORTS_MOST = 200;
 const NIGHT = 12 * 3_600_000;
-export interface Desk {
-  on: boolean;
-  /** Whether the switch has been touched, or it's only what the settings say. */
-  set: boolean;
-  lobbies: { id: string; event: string; teams: string[]; starts: number; n: number; full: boolean; opened: number; closes?: number }[];
-  /** Newest first. */
-  trouble: Trouble[];
-  /** What the day's come to, and what it may. */
-  day: { spent: Spent; share: Spent };
-}
 /** The share of a free day public lobbies may have: 100,000 requests, 100,000 rows written, and 13,000 GB-seconds, which is 104,000,000 ms of one room
  *  awake. Friends' parties have what's left, whatever strangers do. */
 export const SHARE: Spent = { req: 60_000, rows: 45_000, ms: 55_000_000 };

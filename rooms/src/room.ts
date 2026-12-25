@@ -9,7 +9,7 @@ import { alike, nameOf, textOf, works } from "./filter";
 import { climb, off, topOf } from "./piles";
 import {
   ASK_MS, BEHIND_MAX, CLOSED, COUNT_MS, CROWD, enoughOf, FULL, HALF, JUST_MS, LATE_MS, LOBBY, needsOf, QUIZ, reportsOf, TALKING, TROUBLE, SAME_BREAK_MS, SAY_EVERY_MS, SETTLED_MS, UNDO_MS, runOf,
-  ALONG, type Along, type Asker, type Body, type Call, type Door, type Found, type GameOn, type In, type Line, type Meta, type No, type Out, type Picked, type Picks, type Quiz, type Reddit, type Round, type Vote, type Who,
+  ALONG, type Along, type Asker, type Body, type Call, type Door, type Found, type GameOn, type In, type Line, type Meta, type No, type Note, type Out, type Picked, type Picks, type Quiz, type Reddit, type Round, type Vote, type Who,
 } from "./protocol";
 
 /** An answer on its way as a question shuts still counts; phones stop asking for one at `closes` itself. */
@@ -70,19 +70,6 @@ interface Person extends Who {
   quiet?: { t: number; why: "words" | "reports" | "before" };
   cheers?: number;
   cheeredAt?: number;
-}
-/** What the front desk's told of trouble: kept for whoever runs the site, with the line and the two before it. */
-export interface Note {
-  k: "report" | "quiet";
-  t: number;
-  who: string;
-  name: string;
-  mark?: string;
-  why?: "words" | "reports";
-  /** How many different people have said so. */
-  by?: number;
-  line?: string;
-  before?: string[];
 }
 interface Asking extends Asker {
   key: string;
