@@ -232,10 +232,10 @@ export function missedWords(show: ShowData, n: number, groups: NightGroup[], by:
   return missed.length > 1 ? { title: `Nothing went in for ${missed.length} games`, line: said.line } : said;
 }
 
-/** Whether revealing episode `n` would lock a move of yours still to make: one for it open until you've watched it (a late one, or a seat's at
- *  its own pace), or a game at your own pace waiting on its draft, its teams or its replacements. */
+/** Whether revealing episode `n` would lock a move of yours still to make: one for it open until you've watched it (a late one, somebody to replace, or a
+ *  seat's at its own pace), or a game at your own pace waiting on its draft, its teams or its replacements. */
 export const locksUnset = (show: ShowData, n: number): boolean =>
-  show.moves.some((m) => isRequired(m) && !!m.late && (m.episode ?? n) <= n) ||
+  show.moves.some((m) => isRequired(m) && (!!m.late || !!m.watch) && (m.episode ?? n) <= n) ||
   (show.play ?? []).some((g) => !!g.yourRole && ((catchingUpIn(g) && !movedIn(g) && g.catchUp!.week <= n) || !!paceMove(g, String, { draftHref: "", waiversHref: "" })?.due));
 
 /** What the strip says, or null for no strip. Pure: the show as Tonight reads it. */
@@ -295,6 +295,27 @@ export function stripState(show: ShowData): StripState | null {
   // Your own-pace games' moves for the episode you're on: before anything due live (it's what you play next), soonest episode first; for one episode, in the
   // order a run of them goes (moves-run-store.ts), which is Home's and the list's under it: the plate opened the pool while the first dot was another game's.
   const nth = ((order) => (g: GameView) => ((i) => (i < 0 ? Infinity : i))(order.indexOf(g.leagueId)))(runSteps(show).map((s) => s.leagueId));
+  // Somebody of yours is out in one of them: first, as Home's list has it. (Two games at your own pace said "All set": the bench had filled the lineup, so
+  // only this says there's a place to fill; and an Outlast, which asks nothing an episode, said nothing. One lineup by itself says it below: lineupStrip.)
+  const picks = show.moves.filter((m) => m.kind === "pickup" && behind.some((g) => g.leagueId === m.leagueId));
+  if (picks.length && !(behind.length === 1 && behind[0].lineup && !behind[0].pick && !open.length && !paceDue.length)) {
+    const g = behind.find((x) => x.leagueId === picks[0].leagueId)!;
+    const unset = behind.filter((x) => !movedIn(x));
+    const [say, ...others] = restOf(show, picks);
+    return {
+      tone: "due",
+      tag: epName(show.words, g.catchUp!.week, "tag"),
+      title: say.verb,
+      line: moreLine(show, "Until you start watching", others.length + unset.length + open.length + paceDue.length),
+      todo: {
+        ...say,
+        leagueId: g.leagueId,
+        out: outsOf(g, picks[0]),
+        ...(playing.filter((x) => !x.over).length > 1 ? { line: `${say.game} · until you start watching` } : {}),
+        rest: [...others, ...unset.map((x) => paceSay(show, x)), ...restOf(show, open), ...paceDue.map((x) => ({ verb: dueTitle(x.m.title), game: ownName(x.g) }))],
+      },
+    };
+  }
   const mine = behind.filter((g) => !movedIn(g)).sort((a, b) => a.catchUp!.week - b.catchUp!.week || (nth(a) === nth(b) ? 0 : nth(a) - nth(b)));
   // A seat behind has its own week's move even while a later episode airs (E3: the Fan at Ep 5 read "Locked for Ep 7").
   if (mine.length) {
