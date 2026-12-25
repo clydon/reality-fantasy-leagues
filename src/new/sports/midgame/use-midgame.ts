@@ -502,6 +502,8 @@ export function useMidgame(o: {
     paid: shown?.bet ?? null,
     land,
     list: stands,
+    /** How a person's call came out by the plays you've seen: the server doesn't say to somebody holding the score, or on a clock of their own. */
+    stoodOf: (leagueId: string) => stands.find((x) => x.item.game?.leagueId === leagueId)?.s.answer ?? null,
     watched,
     /** The break's one you haven't answered, once it's gone from the plate. */
     letGo: waiting && q && asked.some((t) => Math.abs(t - q.at) < 4 * 60_000) && !up ? q : null,

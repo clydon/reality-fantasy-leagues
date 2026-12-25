@@ -6,6 +6,8 @@
 //   3  opened from its line in the talk, it's asked in one place: the card at the top, nothing sliding out under it
 //   4  before you're in it, the count is who's in it, the same on the card and on the one that slides out
 //   5  one of four answers can be changed for "another", never "the other one"
+//   6  a call that's come out reads so in the talk of somebody on their own clock too, as it does live (the third phone's, where it's on one; looked at
+//      whenever the couch has a call that's settled)
 //
 //   BASE=http://127.0.0.1:3152 node scripts/dev-test/check-call-over-talk.js --event=401873140 [--league=football/nfl] [--people=zt_nd_alex,zt_nd_riley,kit] [--out=<dir>]
 // Needs a server (page-here.js, a package, `next dev`) where those three share a couch and that game's on, live or replayed (sport-live-fixture.js). The
@@ -139,6 +141,12 @@ const words = (l) => l.innerText({ timeout: 2000 }).then((t) => t.replace(/\s+/g
     ok(/ in · change it until it closes/.test(await words(card)), "answered there, it counts them and you", await words(card));
     ok((await c.locator(PLATE).count()) === 0, "3. nothing asks again under it");
     await shot(c, "3-answered");
+    // Calls that came out earlier tonight, live and on the third's phone.
+    const states = (p) => p.evaluate(() => Object.fromEntries([...document.querySelectorAll("[data-call-chat-line]")].map((e) => [e.dataset.callChatLine, [e.dataset.callState ?? e.querySelector("[data-call-state]")?.dataset.callState, e.innerText.replace(/\s+/g, " ")]])));
+    const [live, theirs] = [await states(b), await states(c)];
+    const past = Object.entries(live).filter(([k, [state]]) => state === "settled" && theirs[k]);
+    if (!past.length) console.log("SKIP  6: no call has come out yet tonight");
+    for (const [k, [, words]] of past) ok(theirs[k][0] === "settled", "6. a call that's come out reads so on the third's phone", `live: ${words} | theirs: ${theirs[k][1]}`);
     for (const [i, x] of phones.entries()) ok(!x.errors?.length, `${PEOPLE[i]}: no page error`, x.errors?.join(" | "));
   } finally {
     if (made?.id) await b.evaluate(({ id, couch }) => fetch(`/api/sports/calls?couch=${couch}&call=${id}`, { method: "DELETE" }), made).catch(() => {});
