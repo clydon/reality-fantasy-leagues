@@ -116,6 +116,18 @@ them by name), your team with the gaps in it and the faces under it. A tap fills
 - **The checks** that drove a show's weeks went with it (`check-waiver-start`, `check-waiver-weeks`, `check-waiver-commissioner`, `check-waivers-alerts`, `story-waivers`). `check-waivers.js` is a sport's week through its routes and the hourly job now, on `waivers-fixture.js`.
   The E3 driver picks people as you go for every base; `--asked` reads each week what the friends who never pick are told, and `--waivers=merge` plays the merge's refill.
 
+## A game in the middle of its season, opened for the first time (Dec 25)
+
+The main session's question, before this meets a real league: half of them behind, a claim still waiting on the old Waivers page, a place left empty from weeks ago. Made with the release before's own engine and clock (`scripts/dev-test/before-world.js`),
+then opened. It went wrong in three ways, and doesn't now:
+
+- **A claim that was waiting is that person's pick,** at the episode they're on, and theirs to change: "Kilby's in for Brady", Change. One of a kind and live it waits its turn, with who they'd put second as "If not". It's said to them once. (It used to be taken
+  without a word, and couldn't be changed.) `waivers.js lastWeek`.
+- **A place left empty from before is asked about, never filled behind anybody.** The app fills in only from the turn that was open as the game went over: `midSeason.turns`, `AsYouGoLogic.keepSince`. The same when whoever runs a game turns replacing on, or changes who's
+  replaced, half way through. (It used to put the best one free in every one of them there and then, and they weren't theirs to change.) A week whose claims had already run closes, and fills nobody who still has time.
+- **The next episode's lineup,** which the old code kept with a gap in it, is full again (`ActiveRosterLogic.dropCopies`); and a lineup that had been short, with too few still in, is full once somebody's come in.
+- **At your own pace** the weeks that ran ahead of everybody are taken back, as in slice 2: each of them is asked about whoever they've seen go.
+
 ## Settled
 
 1. **Swaps** go in: the same write with somebody who's still in, counted from your own last one.

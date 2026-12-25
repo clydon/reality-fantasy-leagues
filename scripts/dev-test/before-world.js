@@ -175,7 +175,13 @@ async function up(pool, args = []) {
       const claim = async (n) => {
         for (const [who, pairs] of Object.entries(g.claims?.[n] ?? {})) {
           // (Whoever the app put on somebody's team by then, --auto, isn't there to ask for.)
-          const free = pairs.filter(([, a]) => old.S.MidSeasonLogic.isAvailableFor(state, slugId(a), pid(who), "replace"));
+          const free = pairs.filter(([, a]) => g.on === OWN || old.S.MidSeasonLogic.isAvailableFor(state, slugId(a), pid(who), "replace"));
+          // (A folder new enough to replace this one as you go has no week to claim in: it's a pick.)
+          const A = old.S.AsYouGoLogic;
+          if (A?.kind(state)) {
+            if (free.length) A.take(state, pid(who), n, slugId(free[0][0]), slugId(free[0][1]), { via: "pick" });
+            continue;
+          }
           const r = await old.Waivers.saveClaim(client, leagueId, state, pid(who), { pairs: free.map(([o, a]) => ({ dropId: slugId(o), addId: slugId(a) })) }, users[who]);
           if (r.error) throw new Error(`${g.slug} Episode ${n}, ${who}: ${r.error}`);
         }
