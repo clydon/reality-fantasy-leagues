@@ -71,7 +71,7 @@ after it is better for there being people at the door.
 | **2c. While you wait** | Trivia in the lobby, who you're rooting for, the crown. Football's first, then each sport as its players file exists | slice 2; the players file with each one's season counts |
 | **5. A show's room** | Start a room's search, the shows file, an episode's file, **tonight's glasses**, whose TV is where, the check afterwards. With it, trivia for shows | slice 2; `tilesOf` (glass.ts) written out an episode at a time; the bot's two asks below |
 | **5b. Your own games** | The same room from inside the app, with your leagues in their own place, only yours; Reddit there | slice 2, and slice 3's ticket |
-| **6. Public rooms** | One a game, 50 people, a board of plays, reactions and settled calls, and typing for whoever's signed in | slice 3, the desk's page for them, and **advice on children first** (below) |
+| **6. Public rooms** | One a game, 50 people, a board of plays, reactions and settled calls, and typing for whoever's signed in | slice 3, the desk's page for them, and who it's for: adults, by the user's word (December 24, 2026), with no gate at the door (below) |
 | **7. The offer** | The night's last screen, starting a show from it, and the night coming with them. **Make it a season,** from the lobby. gameyourshow.com signed out becomes the same door | slice 3, and the hub's slice 1 (PLAN-hub.md) |
 | **8. Drafts** | Seats, asking without being on the couch, the waiting room, the organizer's one line; your own team beside theirs; whose team wins | `game_join_requests` opened to people off the couch; a shared-pick game made beside the draft from its rules |
 
@@ -742,6 +742,8 @@ Messages, WhatsApp, Slack and mail scanners open links before the person does. S
 The names are the checks' (to be written with their slice; each one tries the attack and fails if it works).
 
 ### First of all: strangers talking to children
+
+**Decided, December 24, 2026 (the user, 10:07 and 10:10 PM):** "I say we assume it's adults only we don't need any protection other than our profanity filter we already have", and of a gate at the door saying 18 and over, "not needed". So a public room isn't held up by what follows, which stays as what was known when it was asked; the filter, no links or numbers, and taking somebody out are what there is. Worth asking again if one ever gets big, or is put in front of families.
 
 **Public rooms don't open until somebody who knows this has said how. Everything else can.** A page open to anyone, with chips and odds, where strangers
 type to each other, will have children in it. A friends' room is another matter, but it now lets anyone with the code type under any name, so the same person is asked
