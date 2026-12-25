@@ -12,7 +12,7 @@ import { End } from "./end";
 import { scoreboard } from "./espn";
 import { Game, Landing } from "./game";
 import { KEPT, kept, keptCard } from "./kept";
-import { lastGame, newKey, played, readGame, readMe, writeMe, writeRoom, type Me } from "./keep";
+import { lastGame, lastRoom, newKey, played, readGame, readMe, writeMe, writeRoom, type Me } from "./keep";
 import { anyone } from "./me";
 import { BASE } from "./base";
 import { Bar } from "./parts";
@@ -265,9 +265,14 @@ export function App({ rooms }: { /** Where the rooms are, once they're open: scr
 
 /** The door with the code first. */
 function Coded({ base, left, me, onMe, offer, onPlay, onJoin, onStart }: { base: string; /** The room they've just come out of. */ left?: string; me: Me | null; onMe: (m: Me) => void; offer: Offer | null; onPlay: (c: Card) => void; onJoin: (code: string) => void; onStart: () => void }) {
-  const { code, setCode, look } = useCode(base);
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- the address's own letters, once: after that they're whoever's typing
-  useEffect(() => setCode(left ?? lettersIn()), []);
+  const { code, setCode, back, look } = useCode(base);
+  useEffect(() => {
+    const at = left ?? lettersIn();
+    const was = at ? "" : lastRoom(Date.now());
+    if (was) back(was);
+    else setCode(at);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the address's own letters, once: after that they're whoever's typing
+  }, []);
   return (
     <CodeDoor
       me={me}

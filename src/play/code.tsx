@@ -11,7 +11,7 @@ import { look, tidy, type Look } from "./room/link";
 
 export type Finding = { code: string; look: Look | null };
 /** What the letters so far have found. Asked once they're four, never while they're being typed. */
-export function useCode(base: string): { code: string; setCode: (x: string) => void; look: Look | null; again: () => void } {
+export function useCode(base: string): { code: string; setCode: (x: string) => void; /** The room they were in, put there if it's still going and nobody's typing; not a word if it isn't. */ back: (was: string) => void; look: Look | null; again: () => void } {
   const [code, setCode] = useState("");
   const [found, setFound] = useState<Finding | null>(null);
   const [tries, setTries] = useState(0);
@@ -23,7 +23,8 @@ export function useCode(base: string): { code: string; setCode: (x: string) => v
       on = false;
     };
   }, [base, code, tries]);
-  return { code, setCode: (x) => setCode(tidy(x)), look: found?.code === code ? found.look : null, again: () => (setFound(null), setTries((n) => n + 1)) };
+  const back = (was: string) => void look(base, was).then((l) => "found" in l && setCode((c) => c || was));
+  return { code, setCode: (x) => setCode(tidy(x)), back, look: found?.code === code ? found.look : null, again: () => (setFound(null), setTries((n) => n + 1)) };
 }
 
 const WHY = {
