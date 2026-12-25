@@ -42,7 +42,7 @@ function settings(call, { seasonId, couchId }) {
     save: (leagueId, change, batch) => tap(leagueId, tapsOf(change), batch),
     undo: (batch) => call("POST", `/api/seasons/${seasonId}/changes/${batch}/undo?couch=${couchId}`),
     /** Every game they run on the show, frozen for the season or not. */
-    freeze: (on) => call("PATCH", `/api/seasons/${seasonId}/backstage/settings?couch=${couchId}`, { lockDown: on }),
+    freeze: (on) => call("PATCH", `/api/seasons/${seasonId}/backstage/games?couch=${couchId}`, { lockDown: on }),
   };
 }
 

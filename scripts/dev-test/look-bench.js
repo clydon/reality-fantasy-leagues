@@ -29,7 +29,7 @@ const HERE = [
   ["hub", /^\/api\/couches\/([^/]+)\/hub$/, "couches/[couchId]/hub/route.ts", ["couchId"]],
   ["plans", /^\/api\/seasons\/([^/]+)\/plans$/, "seasons/[seasonId]/plans/route.ts", ["seasonId"]],
   ["backstage", /^\/api\/seasons\/([^/]+)\/backstage$/, "seasons/[seasonId]/backstage/route.ts", ["seasonId"]],
-  ["settings", /^\/api\/seasons\/([^/]+)\/backstage\/settings$/, "seasons/[seasonId]/backstage/settings/route.ts", ["seasonId"]],
+  ["games", /^\/api\/seasons\/([^/]+)\/backstage\/games$/, "seasons/[seasonId]/backstage/games/route.ts", ["seasonId"]],
   ["board", /^\/api\/seasons\/([^/]+)\/backstage\/game$/, "seasons/[seasonId]/backstage/game/route.ts", ["seasonId"]],
   ["waivers", /^\/api\/seasons\/([^/]+)\/backstage\/waivers$/, "seasons/[seasonId]/backstage/waivers/route.ts", ["seasonId"]],
   ["changes", /^\/api\/seasons\/([^/]+)\/changes$/, "seasons/[seasonId]/changes/route.ts", ["seasonId"]],

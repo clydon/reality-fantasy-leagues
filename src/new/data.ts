@@ -1634,7 +1634,7 @@ function useBs<T>(page: string, seasonId: string, couchId: string | null, enable
 }
 
 export const useWaiversAdmin = (seasonId: string, couchId: string | null) => useBs<{ games: WaiverAdminGame[] }>("waivers", seasonId, couchId);
-export const useGameSettings = (seasonId: string, couchId: string | null, enabled = true) => useBs<{ games: GameSettings[] }>("settings", seasonId, couchId, enabled);
+export const useGameSettings = (seasonId: string, couchId: string | null, enabled = true) => useBs<{ games: GameSettings[] }>("games", seasonId, couchId, enabled);
 /** Read again while a moment added here is being checked (own-looks.ts), so what the check says lands on it. */
 export const useScoringRules = (seasonId: string, couchId: string | null) =>
   useBs<ScoringRules>("rules", seasonId, couchId, true, (d) => (d.ours.own.some((m) => m.ai?.check === "checking") ? 8000 : false));
@@ -1669,10 +1669,10 @@ export const gameAdmin = {
     sendJson<{ board: GameBoard; batch: string | null }>(seasonUrl(seasonId, "/backstage/game", { couch: couchId, game: leagueId }), "PATCH", { taps, batch }, { keepalive }),
   /** What a game does when the show springs a new moment mid-season (settings Round 3b, A17). */
   newMoments: (seasonId: string, couchId: string, leagueId: string, rule: "start" | "next" | "vote") =>
-    sendJson<{ batch: string | null }>(seasonUrl(seasonId, "/backstage/settings", { couch: couchId }), "PATCH", { leagueId, newMoments: rule }),
+    sendJson<{ batch: string | null }>(seasonUrl(seasonId, "/backstage/games", { couch: couchId }), "PATCH", { leagueId, newMoments: rule }),
   /** Lock it down (step 15 part 4): competitive mode for every game you run here, one batch. */
   lockDown: (seasonId: string, couchId: string, on: boolean) =>
-    sendJson<{ batch: string | null; games: number }>(seasonUrl(seasonId, "/backstage/settings", { couch: couchId }), "PATCH", { lockDown: on }),
+    sendJson<{ batch: string | null; games: number }>(seasonUrl(seasonId, "/backstage/games", { couch: couchId }), "PATCH", { lockDown: on }),
   role: (seasonId: string, couchId: string, userId: string, role: LeagueRole, leagueIds?: string[]) =>
     sendJson<{ batch: string; games: number }>(seasonUrl(seasonId, `/backstage/members/${encodeURIComponent(userId)}`, { couch: couchId }), "PUT", { role, leagueIds }),
   /** `couchId`: null, out of a game you're a guest in (`league`, which one). */
@@ -3721,7 +3721,7 @@ export const momentVotes = {
     sendJson<{ votes: Vote[] }>(seasonUrl(seasonId, "/moment-votes", { couch: couchId }), "POST", { leagueId, id, vote }),
   /** Whoever runs the game (its Commissioner): count one from the start, or from the episode it was recorded from. */
   decide: (seasonId: string, couchId: string, leagueId: string, id: string, to: "start" | "next") =>
-    sendJson<{ batch: string }>(seasonUrl(seasonId, "/backstage/settings", { couch: couchId }), "PATCH", { leagueId, moment: { id, to } }),
+    sendJson<{ batch: string }>(seasonUrl(seasonId, "/backstage/games", { couch: couchId }), "PATCH", { leagueId, moment: { id, to } }),
 };
 
 // ---- a fan's call, and I'm watching (docs/PLAN-sports-couch.md C2: src/lib/server/sports/calls.ts, watching.ts) ----
