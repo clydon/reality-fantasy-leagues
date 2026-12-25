@@ -13,7 +13,7 @@ import { Sheet } from "../parts";
 const EVERY_MS = 60_000;
 
 /** `at`: the last play reached (ms), or a moment before the first; `sig`: what moves it, the score; `over`: the end's been reached. */
-export function usePartyGames(o: { league: string; event: string; at: number; sig: string; over: boolean } | null): PartyGame[] {
+export function usePartyGames(o: { league: string; event: string; at: number; sig: string; over: boolean } | null): { games: PartyGame[]; /** The play they were read at, never past the one this phone's at (`now`). */ asOf: number; now: number } {
   const here = useHere();
   const [got, setGot] = useState<{ me: string; at: number; games: PartyGame[] } | null>(null);
   const now = useRef(o);
@@ -50,7 +50,7 @@ export function usePartyGames(o: { league: string; event: string; at: number; si
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- by who it is and not the note's every word
   }, [me, sig, ahead]);
-  return got && got.me === me && !ahead ? got.games : NONE;
+  return { games: got && got.me === me && !ahead ? got.games : NONE, asOf: got?.at ?? 0, now: Math.floor(o?.at ?? 0) };
 }
 const NONE: PartyGame[] = [];
 
@@ -58,7 +58,7 @@ const mine = (g: PartyGame) => [g.couch, g.name].filter(Boolean).join(" · ");
 const stand = (g: PartyGame) => [g.place, g.points].filter(Boolean).join(", ") || (g.pick ? `You said ${g.pick}` : g.people.length ? `${g.people.length} of yours playing` : "");
 
 /** `still`: a question's up, so it doesn't come in under anybody's thumb: it waits for a quiet moment, and then it's there for good. */
-export function CouchLine({ games, late, still = false, foot = false }: { games: PartyGame[]; /** This phone's behind the app's own pages. */ late: boolean; still?: boolean; /** On the last page, in its flow. */ foot?: boolean }) {
+export function CouchLine({ of: { games, asOf, now }, late, still = false, foot = false }: { of: ReturnType<typeof usePartyGames>; /** This phone's behind the app's own pages. */ late: boolean; still?: boolean; /** On the last page, in its flow. */ foot?: boolean }) {
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState(foot);
   if (games.length && !shown && !still) setShown(true);
@@ -67,7 +67,7 @@ export function CouchLine({ games, late, still = false, foot = false }: { games:
   const about = one ? mine(one) : `${games.length} games of yours`;
   return (
     <>
-      <button type="button" data-couch-line={games.length} onClick={() => setOpen(true)} aria-label={`${about}${one ? `, ${stand(one)}` : ""}. Only you see this`} className={`nd-press relative z-20 flex w-full flex-none items-center gap-2.5 bg-black px-4 text-left text-foreground focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-foreground ${foot ? "min-h-[58px] border-b border-white/15" : "min-h-11 border-b border-border pt-[env(safe-area-inset-top,0px)]"}`}>
+      <button type="button" data-couch-line={games.length} data-as-of={`${asOf} ${now}`} onClick={() => setOpen(true)} aria-label={`${about}${one ? `, ${stand(one)}` : ""}. Only you see this`} className={`nd-press relative z-20 flex w-full flex-none items-center gap-2.5 bg-black px-4 text-left text-foreground focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-foreground ${foot ? "min-h-[58px] border-b border-white/15" : "min-h-11 border-b border-border pt-[env(safe-area-inset-top,0px)]"}`}>
         <Sofa className="size-[18px] flex-none text-muted-foreground" aria-hidden />
         <span className="min-w-0 flex-1 leading-tight">
           <span className="block truncate text-body-small font-semibold">{about}</span>

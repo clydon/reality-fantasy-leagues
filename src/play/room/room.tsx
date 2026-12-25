@@ -88,7 +88,7 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone }: { base: stri
   // Yours alone, and nothing of it goes down the link.
   const reached = g?.plays[g.plays.length - 1];
   const yours = usePartyGames(g && m ? { league: m.game.league, event: m.game.event, at: reachedAt(g.plays, Infinity, null) ?? m.game.starts - 1_000, sig: `${reached?.period}:${Object.values(reached?.score ?? {}).join("-")}`, over: g.finished && !g.stopped } : null);
-  const couchLine = (foot = false) => <CouchLine games={yours} foot={foot} still={!!g?.up} late={!!g && (g.mode === "back" || g.behind > 0) && !(g.finished && !g.stopped)} />;
+  const couchLine = (foot = false) => <CouchLine of={yours} foot={foot} still={!!g?.up} late={!!g && (g.mode === "back" || g.behind > 0) && !(g.finished && !g.stopped)} />;
   const leave = () => {
     if (!g?.finished) leaving(g, seenAs, names);
     link.stop(true);

@@ -531,9 +531,16 @@ const BEGAN = new Date();
       await tap(one.p, "[data-tv]");
       await tap(one.p, '[data-far="60"]');
       await one.p.keyboard.press("Escape");
-      await wait(1_200);
-      ok(!(await one.p.locator("[data-couch-line]").count()), "the television further back, what was read ahead of it goes");
-      ok((await there(one.p, "[data-couch-line]", 100_000)) && asks() - n <= 2, "and it's back once this phone's as far on as it was read", [n, asks()]);
+      // Ten looks a second, for as long as it takes to be asked again: what's on it is never from past the play this phone's at.
+      let ahead = 0;
+      let seen = 0;
+      for (const until = Date.now() + 70_000; Date.now() < until; await wait(100)) {
+        const [asOf, at] = await one.p.evaluate(() => (document.querySelector("[data-couch-line]")?.getAttribute("data-as-of") ?? "0 0").split(" ").map(Number));
+        if (at) seen++;
+        if (asOf > at) ahead++;
+      }
+      ok(seen > 0 && !ahead, "the television further back, and what's on the line is never from past the play this phone's at", { seen, ahead });
+      ok((await there(one.p, "[data-couch-line]", 60_000)) && asks() - n <= 2, "asked again a time or two in a minute and more", [n, asks()]);
       await tap(one.p, "[data-couch-line]");
       await wait(700);
       await shot(one.p, "24-line-behind-open");
