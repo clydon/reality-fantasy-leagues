@@ -25,6 +25,12 @@ const PALS: Pal[] = [
   { id: "taylor", name: "Taylor", face: "penguin", colour: "#5089c9" },
   { id: "jamie", name: "Jamie", face: "bear", colour: "#f2804b" },
 ];
+/** Two with long names, for the couch called `long`. */
+const LONG: Pal[] = [
+  { id: "max", name: "Maximilian", face: "lion", colour: "#5089c9" },
+  { id: "chris", name: "Christopher", face: "cow", colour: "#a76bb0" },
+];
+const EVERY = [...PALS, ...LONG];
 
 interface Season {
   id: string;
@@ -146,7 +152,16 @@ const WORLDS: Record<CaseKey, { me: string; pals: string[]; games: G[] }> = {
   },
   one: { me: "alex", pals: ["alex", "riley", "jordan"], games: [g("a", "s51", "Couch Cup", "riley alex jordan", "won by 4 points")] },
   all: { me: "alex", pals: ["alex", "riley", "jordan"], games: FIVE.map((x) => ({ ...x, order: ["alex", ...x.order.filter((p) => p === "riley" || p === "jordan")] })) },
-  long: { me: "alex", pals: five, games: FIVE.map((x, i) => (i > 2 ? x : { ...x, name: ["Who Wins the Whole Championship", "Avoid Elimination Streak", "Maximilian’s Extraordinarily Long Survivor Game"][i] })) },
+  // Long games, and two people with long names side by side.
+  long: {
+    me: "alex",
+    pals: ["alex", "max", "chris", "sam", "casey"],
+    games: FIVE.map((x, i) => ({
+      ...x,
+      name: ["Who Wins the Whole Championship", "Avoid Elimination Streak", "Maximilian’s Extraordinarily Long Survivor Game"][i] ?? x.name,
+      order: x.order.map((p) => ({ riley: "max", jordan: "chris" })[p] ?? p),
+    })),
+  },
   empty: { me: "alex", pals: five, games: [] },
 };
 
@@ -159,7 +174,7 @@ function tableOf(x: G): StandingRow[] {
     return names.map((raw): StandingRow => {
       const who = raw.replace(/^[*+-]/, "");
       const zero = x.id === "d" && x.name === "Long Game";
-      return { userId: raw === who ? who : raw[0] === "+" ? `guest-${who}` : null, name: raw === who ? PALS.find((p) => p.id === who)!.name : who, place, rank: String(place), total: zero ? 0 : 52 - k * 4, seat: `seat-${who}`, ...(raw[0] === "*" ? { bot: true as const } : raw[0] === "-" ? { left: true as const } : {}) };
+      return { userId: raw === who ? who : raw[0] === "+" ? `guest-${who}` : null, name: raw === who ? EVERY.find((p) => p.id === who)!.name : who, place, rank: String(place), total: zero ? 0 : 52 - k * 4, seat: `seat-${who}`, ...(raw[0] === "*" ? { bot: true as const } : raw[0] === "-" ? { left: true as const } : {}) };
     });
   });
   // Two teams of two, the first two the winners.
@@ -180,7 +195,7 @@ export function world(key: string | undefined) {
     return { leagueId: x.id, name: x.name, gameName: x.name, gameType: x.name, seasonId: s.id, showId: s.name.replace(/ \d+$/, ""), showName: s.name, label: s.name.replace(/^The /, ""), artUrl: s.art, year: s.year, through: 13, from: 1, ended: true, ownPace: false, before: null, ...(s.league ? { part: ["week", "weeks"] as [string, string] } : {}), ...x.over, rows: tableOf(x) };
   });
   const twice = wonAgain(standings.filter((x) => x.ended));
-  const people = w.pals.map((id) => ({ userId: id, name: PALS.find((p) => p.id === id)!.name }));
+  const people = w.pals.map((id) => ({ userId: id, name: EVERY.find((p) => p.id === id)!.name }));
   const day = (x: GameStanding) => (x.span ? new Date(Date.UTC(2026, 8, 13 + 7 * x.through)).toISOString() : `${seasonOf(x.seasonId).ended}T21:00:00.000Z`);
   const won = wonOf(
     standings.flatMap((x, i) => wonInOf(x, headers.get(x.seasonId)!, { airAt: day(x), how: w.games[i].how ?? null, twice: twice.has(x.leagueId) }) ?? []),
@@ -194,6 +209,6 @@ export function world(key: string | undefined) {
     me: { id: w.me, name: mine.name },
     seasons: [...new Set(w.games.map((x) => x.season))],
     hub: { couchId: "couch", won, again, rankings: null, games: [], accolades: [], feed: [], watching: [], you: {} } as unknown as CouchHub,
-    home: { user: { ...mine, ...face(mine) }, couches: [{ id: "couch", name: "The couch", members: PALS.map((p) => ({ userId: p.id, name: p.name, ...face(p) })), games: [], seasons: [] }], mates: [{ userId: "guest-Theo", name: "Theo", colour: "#8a7fd6", face: "animal:frog" }], shows: [], moves: [] } as unknown as Home,
+    home: { user: { ...mine, ...face(mine) }, couches: [{ id: "couch", name: "The couch", members: EVERY.map((p) => ({ userId: p.id, name: p.name, ...face(p) })), games: [], seasons: [] }], mates: [{ userId: "guest-Theo", name: "Theo", colour: "#8a7fd6", face: "animal:frog" }], shows: [], moves: [] } as unknown as Home,
   };
 }

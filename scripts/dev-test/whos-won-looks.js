@@ -43,6 +43,9 @@ const FRAMES = {
   "team-season": "case=team&on=show&season=s50&page=archive",
   "sports-season": "case=sports&on=show&season=nfl&page=archive",
   "solo-season": "case=five&on=show&season=s51&page=archive&couch=no",
+  "long-max": "case=long&page=won&won=max",
+  "long-you": "case=long&on=you&page=record",
+  "long-season": "case=long&on=show&season=s51&page=archive",
   doors: "case=five&doors",
 };
 

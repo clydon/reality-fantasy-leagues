@@ -7,7 +7,7 @@ import { leadingIn, tiedIn, winnersOf, winsIn, type WonBand, type WonGame, type 
 import { ordinal } from "../games";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
-import { FitName } from "../ui/fit-line";
+import { FitName, roomFor } from "../ui/fit-line";
 import { Again, count, Mark, mostIn, Poster, useColour, useWon } from "./pieces";
 
 // Who's won, as the scoreboard (docs/design-round/whos-won.md, "Where everybody came"): the couch's faces across the top with how many each has won under
@@ -65,7 +65,9 @@ export function Board({ onPerson, onSeason }: { onPerson: (id: string) => void; 
   const least = bare ? 88 : 118;
   const even = Math.floor((width - 2 * GUTTER - least) / Math.max(1, people.length));
   const slides = even < 40;
-  const col = slides ? 44 : Math.min(people.length < 4 ? 54 : 46, even);
+  // As wide as the longest of their names, where the games' names can spare it.
+  const named = roomFor(people.map((i) => called(w, i, me)), 0) + 4;
+  const col = slides ? Math.max(44, Math.min(named, 60)) : Math.min(Math.max(people.length < 4 ? 54 : 46, named), even);
   // Whatever the faces don't take is the games' names'.
   const label = slides ? least + 8 : width - 2 * GUTTER - col * people.length;
   // What stays put: the names, and your column when you have one.
@@ -120,9 +122,11 @@ export function Board({ onPerson, onSeason }: { onPerson: (id: string) => void; 
       return (
         <button key={i} type="button" data-across={w.people[i].name} onClick={() => onPerson(w.people[i].id)} aria-label={`${called(w, i, me)}, ${s.total ? "won" : "ahead in"} ${n}. ${i === me ? "Your record" : `You and ${w.people[i].name}`}`} className="nd-press flex min-h-11 flex-none snap-start flex-col items-center pt-1" style={{ width: col }}>
           <Mark i={i} size={Math.min(38, col - 8)} />
-          {/* (Two long names side by side never touch.) */}
+          {/* (Two long names side by side never touch: one too long for its column steps down till it isn't.) */}
           <span className="mt-1.5 block text-center text-detail leading-none text-muted-foreground" style={{ width: col - 4 }}>
-            <FitName px={col < 46 ? 11 : 12}>{called(w, i, me)}</FitName>
+            <FitName px={col < 46 ? 11 : 12} least={8}>
+              {called(w, i, me)}
+            </FitName>
           </span>
           <b data-across-n className={`type-num mt-auto pt-2 text-num-lead ${n ? "" : "text-muted-foreground"}`}>
             {n}
