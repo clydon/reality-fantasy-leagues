@@ -300,7 +300,7 @@ test("one-of-a-kind teams: nobody waits for anybody; a place is theirs to fill a
   assert.ok(mine.every((id) => !goneBy4.includes(id)), "somebody who was still in, as far as she'd seen");
 });
 
-test("a week that was open as it went over to that: its claims are taken on the cast as everybody had reached it, and it's the last", async () => {
+test("a week that was open as it went over to that: what somebody had claimed in it is their pick now, theirs to change, and it's the last", async () => {
   const A = S.AsYouGoLogic, kind = A.kind, s = lostOneIn4();
   on4(s);
   // As its weeks used to run: one opens at the episode they've both reached, and Ann claims somebody.
@@ -316,10 +316,11 @@ test("a week that was open as it went over to that: its claims are taken on the 
   claims = [{ player_id: "ann", pairs: [{ addId: free, dropId: s.castaways[3].id }] }];
   await Waivers.syncWaivers(client, "L", s, Date.now());
   assert.ok(ownedBy(s, "ann").includes(free), "who she'd claimed");
+  assert.deepEqual(A.made(s, "ann", 4).map((tx) => [tx.addedCastawayId, tx.via, tx.waited]), [[free, "pick", true]]);
   assert.equal(S.WaiverLogic.current(s), null);
   claims = [];
   assert.deepEqual(await Waivers.syncWaivers(client, "L", s, Date.now()), [], "and no more of them");
-  assert.equal(S.WaiverLogic.periods(s).length, 1, "it stays in what's happened");
+  assert.equal(S.WaiverLogic.periods(s).length, 0, "nothing of it is left but her pick");
 });
 
 // ---- One person at their own pace on a live game (the user, 2026-11-09): Backstage's "Plays at their own pace" ----

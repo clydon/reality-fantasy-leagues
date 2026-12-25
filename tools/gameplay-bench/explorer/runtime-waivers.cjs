@@ -91,6 +91,7 @@ function syncIn(state, store, now, gameId) {
   if (G.draftsTogether(state) && !A.kind(state)) return syncPaced(state, store, now, gameId);
   const events = [];
   A.takeBackAhead(state);
+  A.keepSince(state, now);
   W.refit(state);
   W.refresh(state);
   if (A.inTurn(state) && A.queueOf(state, A.turnNow(state))) A.lineUp(state, now);

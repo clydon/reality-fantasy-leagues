@@ -92,11 +92,15 @@ async function stepLeague(pool, id, seasons, now, opts) {
     const before = WP.snapshot(state);
     const waited = WP.settledSoFar(state);
     let events = [];
+    let moved = false;
     if (StateLogic.WaiverLogic.due(state, now)) {
+      const was = JSON.stringify(state.midSeason);
       events = await syncWaivers(client, id, state, now);
+      // (A game going over to replacing as you go has moves and no step of its own: waivers.js lastWeek, takeBackAhead.)
+      moved = events.length > 0 || JSON.stringify(state.midSeason) !== was;
       StateLogic.ensureNextEpisode(state);
     }
-    if (events.length && !opts.dry) {
+    if (moved && !opts.dry) {
       await client.query("UPDATE leagues SET state=$1, updated_at=now() WHERE id=$2", [JSON.stringify(state), id]);
       await client.query("COMMIT");
     } else {

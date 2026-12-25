@@ -5196,9 +5196,29 @@ class ActiveRosterLogic {
     if(!earlier) return [];
     const held = ActiveRosterLogic.heldFor(state, playerId, ep.number);
     const slots = ActiveRosterLogic.activeSlots(state) || undefined;
-    const was = earlier.lineups[playerId] || [];
-    const kept = ActiveRosterLogic.inPlace(state, ep, playerId, was, earlier.number, held).filter(cid => ActiveRosterLogic.carriesInto(state, cid, playerId, ep.number, held)).slice(0, slots);
-    return kept.concat(ActiveRosterLogic.benchFill(state, ep, playerId, held, kept, Math.min(was.length, slots === undefined ? Infinity : slots) - kept.length));
+    const was = earlier.lineups[playerId] || [], now = ActiveRosterLogic.inPlace(state, ep, playerId, was, earlier.number, held);
+    const kept = now.filter(cid => ActiveRosterLogic.carriesInto(state, cid, playerId, ep.number, held)).slice(0, slots);
+    // (One that had been short, with too few of them left in, is full again once somebody's come in as you go: inPlace hands back its own list where nobody has.)
+    return kept.concat(ActiveRosterLogic.benchFill(state, ep, playerId, held, kept, Math.min(now === was ? was.length : Infinity, slots === undefined ? Infinity : slots) - kept.length));
+  }
+  // Till 2026-12-26 the next episode of a game was made with a copy of everybody's last lineup in it, gap and all: "set", for nobody who'd set it (carryForwardLineups). Those of
+  // the one still to be played that are no more than that copy are let go, so they carry in as they're read, always full. Once, as a game goes over to replacing as you go.
+  static dropCopies(state, now){
+    const full = state.settings && state.settings.benchFill, slots = ActiveRosterLogic.activeSlots(state);
+    const ep = (state.episodes || []).filter(e => !EpisodeLogic.hasResults(e) && !closedForPlay(e, now)).sort((a, b) => a.number - b.number)[0];
+    const prev = ep && state.episodes.find(e => e.number === ep.number - 1);
+    if(!Number.isInteger(full) || !(slots > 0) || !prev || !prev.lineups || !ep.lineups || ep.number < full) return;
+    for(const playerId of Object.keys(ep.lineups)){
+      const set = ep.lineups[playerId] || [], had = prev.lineups[playerId];
+      if(!had || set.length >= slots || GhostLogic.isCatchingUp(state, playerId)) continue;
+      const copy = had.filter(cid => ActiveRosterLogic.carriesInto(state, cid, playerId, ep.number));
+      if(copy.length !== set.length || copy.some((cid, i) => cid !== set[i])) continue;
+      delete ep.lineups[playerId];
+      // (A gap from longer ago is in the lineup before it too, so carrying that in would only have it again.)
+      const now = ActiveRosterLogic.carriedLineup(state, ep, playerId);
+      const more = ActiveRosterLogic.benchFill(state, ep, playerId, ActiveRosterLogic.heldFor(state, playerId, ep.number), now, slots - now.length);
+      if(more.length) ep.lineups[playerId] = now.concat(more);
+    }
   }
   // Whoever came in for a starter as you go (AsYouGoLogic) stands where they stood: "Kilby's in for Brady" is Brady's place in the lineup too, till the
   // seat sets another. `ids`: a lineup from episode `from` (one set for this episode: from before anything). Only those moves: one a waiver week made
@@ -9429,13 +9449,14 @@ class WaiverLogic {
   // agency, though: a week that processes and closes at the same moment (the next episode's results were
   // already in -- e.g. the first week a league ever had, opened late) gave nobody a chance to choose, so
   // what's owed carries over to the next week's claims instead. Under 'windows', replacements are only
-  // owed in a window, so only a window's close fills them.
+  // owed in a window, so only a window's close fills them. A show's week, the last it had as it went over to
+  // replacing as you go, fills nobody: whoever hadn't picked has till the next one starts (AsYouGoLogic).
   static close(state, now){
     const p = WaiverLogic.current(state);
     if(!p) return null;
     const at = now || Date.now();
     const hadFreeAgency = !!p.run && Date.parse(p.run.at) < at;
-    if(p.phase === 'processed' && hadFreeAgency && WaiverLogic.enabled(state) && WaiverLogic.autoFillOn(state)){
+    if(p.phase === 'processed' && hadFreeAgency && WaiverLogic.enabled(state) && WaiverLogic.autoFillOn(state) && !AsYouGoLogic.kind(state)){
       const meta = { via: 'auto', periodId: p.id, episode: p.episode, at: new Date(at).toISOString() };
       MidSeasonLogic.order(state, WaiverLogic.movers(state)).forEach(pid => {
         for(let n = 0; n < 50; n++){
@@ -9582,6 +9603,30 @@ class AsYouGoLogic {
   static swapsAt(state, after){
     const s = AsYouGoLogic.swaps(state), fills = AsYouGoLogic.fills(state);
     return s && Number.isInteger(after) && (fills === null || (s.once ? after === fills : after >= fills)) ? s : null;
+  }
+
+  // ---- Since when ----
+  // The first turn the app fills in for whoever forgets it: the one that was open as the game went over to this, or as whoever runs it changed who's replaced. A place that had been
+  // empty before that is one nobody had been asked about, so it's theirs to fill now, never filled behind them (a league opened for the first time on the new rules, 2026-12-25: a place
+  // left empty since Episode 4 had somebody in it they'd never picked). midSeason.turns: { by: the rule it's been kept for, since: the episode that turn is after, or null, from the start }.
+  static ruleNow(state){
+    const w = WaiverLogic.windows(state), rule = WaiverLogic.replaceRule(state);
+    return [rule, rule === 'whenShort' ? WaiverLogic.shortAt(state) : '', rule === 'windows' ? w.schedule + w.every : '', (state.settings || {}).waiverStartPhase || ''].join(':');
+  }
+  /** Kept by the server's clock on every write (waivers.js syncWaivers). Whether this is the first it's seen of the game, or of its rule. */
+  static keepSince(state, now){
+    const had = state.midSeason && state.midSeason.turns;
+    if(!AsYouGoLogic.on(state)){
+      // (Turned off, it starts again when it's turned on.)
+      if(had) delete state.midSeason.turns;
+      return false;
+    }
+    const by = AsYouGoLogic.ruleNow(state);
+    if(had && had.by === by) return false;
+    const ep = AsYouGoLogic.begun(state, now);
+    state.midSeason = state.midSeason || {};
+    state.midSeason.turns = { by, since: ep ? ep.number : null };
+    return true;
   }
 
   // ---- A seat's turn ----
@@ -10059,7 +10104,8 @@ class AsYouGoLogic {
     if(GhostLogic.ownPace(state) || gameOver(state)) return [];
     const ep = AsYouGoLogic.begun(state, now);
     if(!ep) return [];
-    const after = ep.number - 1;
+    const after = ep.number - 1, turns = state.midSeason && state.midSeason.turns;
+    if(turns && turns.since !== null && after < turns.since) return [];
     // Nobody's gone from a team by then: nothing to work out, on every read of the game.
     const at = StintLogic.at(state);
     if(!state.castaways.some(c => ownerListOf(c).length && at.gone(c, after))) return [];

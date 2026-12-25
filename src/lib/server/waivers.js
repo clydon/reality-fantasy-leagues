@@ -18,6 +18,7 @@ const Bots = require("../game/bot-logic.js");
 const W = StateLogic.WaiverLogic;
 const G = StateLogic.GhostLogic;
 const A = StateLogic.AsYouGoLogic;
+const Lineups = StateLogic.ActiveRosterLogic;
 
 // ---- A sport's game at your own pace with exclusive teams (docs/PLAN-own-pace-games.md, sync point 2; a show's waits for nobody) ----
 // Everyone plays at their own pace, so the league's state holds results past most people's episode (a whole finished season). Its
@@ -30,19 +31,18 @@ const A = StateLogic.AsYouGoLogic;
 // season's last episode, and the clock cancelled it in the same write). A week held by an Undo stays held: it runs by hand, or
 // once everyone has moved past it.
 
-// (A show's game that replaces as you go waits for nobody: two of them can have the same new person, each at their own episode. What's left here is a
-// sport's, and a show's that waits for the merge or a set window. StateLogic.MidSeasonLogic.bothGet; the user, 2026-12-25.)
+// (A show's game waits for nobody: two of them can have the same new person, each at their own episode: StateLogic.MidSeasonLogic.bothGet; the user, 2026-12-25.)
 
-/** The episode every person in the game has reached, or null for any other game. `last`: its last week's, as it goes over to replacing as you go. */
-function pacedMark(state, last = false) {
-  if (!G.draftsTogether(state) || (A.kind(state) && !last)) return null;
+/** The episode every person in the game has reached, or null for any other game. */
+function pacedMark(state) {
+  if (!G.draftsTogether(state) || A.kind(state)) return null;
   const people = state.players.filter((p) => !p.automated && !p.disabled && p.lateJoin);
   if (!people.length) return null;
   return Math.min(...people.map((p) => (Number.isInteger(p.lateJoin.seenThrough) ? p.lateJoin.seenThrough : (p.lateJoin.startEpisode || 1) - 1)));
 }
 /** The league as it stood at that episode, for its waivers; null for any other game. */
-function pacedCopy(state, last = false) {
-  const n = pacedMark(state, last);
+function pacedCopy(state) {
+  const n = pacedMark(state);
   return n === null ? null : W.pacedView(state, n);
 }
 const OWNED_KEYS = ["ownerIds", "acquiredVia", "replenishClaimed", "formerOwnerId", "departedVia"];
@@ -258,9 +258,11 @@ async function syncWaivers(client, leagueId, state, now) {
   const at = now === undefined ? Date.now() : now;
   if (G.draftsTogether(state) && !A.kind(state)) return syncPaced(client, leagueId, state, at);
   const events = [];
-  if (G.draftsTogether(state) && W.current(state)) await lastPacedWeek(client, leagueId, state, at);
-  // A game that replaces as you go (AsYouGoLogic) and ran its weeks ahead of everybody till now: what nobody's reached is theirs to choose again.
+  // A game that went over to replacing as you go (AsYouGoLogic) in the middle of its season: what it had running is handed over, and what its weeks did ahead of everybody at their own
+  // pace, which nobody's reached, is theirs to choose again.
+  if (A.kind(state) && W.current(state)) await lastWeek(client, leagueId, state, at);
   A.takeBackAhead(state);
+  if (A.keepSince(state, at)) Lineups.dropCopies(state, at);
   // A league still on the suggestion for the team count given at creation is fitted to the teams it has
   // once the draft starts (WaiverLogic.refit), before anything is opened on those settings.
   W.refit(state);
@@ -305,18 +307,33 @@ async function syncWaivers(client, leagueId, state, now) {
   return events;
 }
 
-/** A one-of-a-kind game at your own pace that had a week open as it went over to replacing as you go: its claims are taken on the league as everybody had
- *  reached it, as its weeks ran, and that's the last of them. Whoever hadn't claimed picks for themselves. */
-async function lastPacedWeek(client, leagueId, state, at) {
-  const copy = pacedCopy(state, true);
-  const on = copy || state;
-  const period = W.current(on);
-  if (period && copy && period.phase === "open") await processPeriod(client, leagueId, on, at, "schedule");
-  if (period) period.phase = "closed";
-  await dropClaims(client, leagueId, (period || W.current(state)).id);
-  if (copy) foldBack(state, copy);
-  // (Nobody's on an episode yet: nothing to run it on.)
-  else state.midSeason.waivers.periods = W.periods(state).filter((p) => p.phase === "closed");
+/** The week a show's game still had running as it went over to replacing as you go, and that's the last of them. What somebody had asked for in it is their pick now, at the episode
+ *  they're on: theirs there and then; or, one of a kind and live, kept till it's their turn, with who they'd have instead. Either way it's theirs to change till they start the next one, and
+ *  said once, as any pick that's waited is. Whoever hadn't asked picks for themselves (nobody's filled in for: WaiverLogic.close). */
+async function lastWeek(client, leagueId, state, at) {
+  const period = W.current(state);
+  const begun = G.ownPace(state) ? null : A.begun(state, at);
+  // (Its next episode on already: its time had come, and it's run as it would have been.)
+  const late = !!begun && begun.number > period.episode;
+  const claims = period.phase === "open" && !late ? await readClaims(client, leagueId, state, period) : {};
+  if (late && period.phase === "open") await processPeriod(client, leagueId, state, at, "schedule");
+  if (period.phase === "open") W.cancel(state);
+  else W.close(state, at);
+  await dropClaims(client, leagueId, period.id);
+  const asks = {};
+  for (const [playerId, claim] of Object.entries(claims)) {
+    const seat = G.isCatchingUp(state, playerId) ? G.lateJoinOf(state, playerId) : null;
+    const after = seat ? seat.seenThrough : period.episode;
+    const swaps = (id) => (StateLogic.getCastaway(state, id) || {}).status === "active";
+    for (const a of A.asksOf((claim.pairs || []).map((p) => ({ ...p, swap: swaps(p.dropId) })))) {
+      if (A.inTurn(state, a.swap ? "swap" : "replace")) {
+        const mine = asks[playerId] || (asks[playerId] = []);
+        const adds = a.adds.filter((add) => !mine.some((x) => x.adds[0] === add) && !A.askProblem(state, playerId, after, a.dropId, [add]));
+        if (adds.length) mine.push({ ...a, adds });
+      } else a.adds.some((add) => !!A.take(state, playerId, after, a.dropId, add, { via: "pick", at: new Date(at).toISOString(), waited: true }).tx);
+    }
+  }
+  for (const playerId of Object.keys(asks)) if (asks[playerId].length) await writeAsks(client, leagueId, state, period.episode, asks, playerId, null);
 }
 
 /** syncWaivers for a game at your own pace with exclusive teams: the same steps, on the copy at everyone's episode. */
