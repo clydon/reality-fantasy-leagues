@@ -1,0 +1,97 @@
+// The levers round's made-up couch (docs/design-round/replacements-shape.md): Sam, who runs its games, Mo, Rose, Kim and Dev, on Survivor 51. Who's out when and
+// what everybody scored are the season's own, by the show's points (scripts/dev-test/levers-lab-world.js, a file git ignores); every person, team and pick is
+// made up.
+import type { CameIn } from "../../show/replace/came-in";
+import type { Friend, Someone } from "../../show/replace/types";
+
+export interface World {
+  show: string;
+  art: string;
+  cast: { id: string; name: string; call: string; photo: string; out: number | null; weeks: Record<string, number> }[];
+  top: { id: string; label: string; points: number }[];
+}
+
+export const FACES: Record<string, { name: string; face: string; colour: string }> = {
+  sam: { name: "Sam", face: "animal:fox", colour: "#5089c9" },
+  mo: { name: "Mo", face: "animal:bear", colour: "#f2804b" },
+  rose: { name: "Rose", face: "animal:rabbit", colour: "#e86f9a" },
+  kim: { name: "Kim", face: "animal:panda", colour: "#8db85e" },
+  dev: { name: "Dev", face: "animal:owl", colour: "#a76bb0" },
+};
+export const friend = (id: string, me?: string): Friend => ({ id, name: FACES[id].name, you: id === me });
+export const COUCH = ["sam", "mo", "rose", "kim", "dev"];
+
+const round = (n: number) => Math.round(n * 10) / 10;
+
+export function castOf(w: World) {
+  const by = new Map(w.cast.map((c) => [c.call.toLowerCase(), c]));
+  const get = (call: string) => {
+    const c = by.get(call.toLowerCase());
+    if (!c) throw new Error(`nobody goes by ${call}`);
+    return c;
+  };
+  /** Their points from one episode to another. */
+  const points = (call: string, to: number, from = 1) =>
+    round(
+      Object.entries(get(call).weeks)
+        .filter(([e]) => Number(e) >= from && Number(e) <= to)
+        .reduce((t, [, x]) => t + x, 0)
+    );
+  /** Somebody as they stand after an episode. */
+  const at = (call: string, ep: number): Someone => {
+    const c = get(call);
+    return { id: c.id, name: c.call, photo: c.photo, points: points(call, ep), weeks: Array.from({ length: ep }, (_, i) => (c.out && c.out <= i ? null : (c.weeks[i + 1] ?? 0))) };
+  };
+  const inAt = (ep: number) => w.cast.filter((c) => !c.out || c.out > ep).map((c) => c.call);
+  /** Everybody still in after an episode who isn't one of these, best first. */
+  const free = (ep: number, taken: string[]) =>
+    inAt(ep)
+      .filter((x) => !taken.some((t) => t.toLowerCase() === x.toLowerCase()))
+      .map((x) => at(x, ep))
+      .sort((a, b) => (b.points ?? 0) - (a.points ?? 0) || a.name.localeCompare(b.name));
+  return { at, points, free, inAt };
+}
+
+/** Couch Cup, one of a kind: three each, and everybody counts. After Episode 3 Patt was voted out and Rob quit. */
+export const CUP: Record<string, string[]> = {
+  rose: ["Patt", "Sharonda", "Lewis"],
+  mo: ["Rob", "Jelly", "Devin"],
+  sam: ["Carter", "Eric", "Cristian"],
+  kim: ["Jenna", "Maggie", "Thien An"],
+  dev: ["Brady", "Alexis", "Kristin"],
+};
+/** Fantasy league, where two can have the same person: five each, three play. */
+export const LEAGUE: Record<string, string[]> = {
+  rose: ["Brady", "Maggie", "Carter", "Sharonda", "Devin"],
+  sam: ["Kristin", "Maggie", "Eric", "Jelly", "Kilby"],
+  mo: ["Mike", "Thien An", "Devin", "Lewis", "Carter"],
+  kim: ["Maggie", "Kilby", "Cristian", "Brady", "Eric"],
+  dev: ["Kristin", "Mike", "Lewis", "Jelly", "Thien An"],
+};
+
+/** Everybody's points in Couch Cup through an episode, as their three stood when it began. */
+export function cupPoints(w: World, ep: number): Record<string, number> {
+  const c = castOf(w);
+  return Object.fromEntries(COUCH.map((p) => [p, round(CUP[p].reduce((t, x) => t + c.points(x, ep), 0))]));
+}
+
+/** What Couch Cup's list says after Episode 5, once Rose and Mo have both picked. */
+export function cupList(w: World, me: string, stage: "waiting" | "picked" | "later"): CameIn[] {
+  const c = castOf(w);
+  const of = (p: string, to: number) => round(CUP[p].reduce((t, x) => t + c.points(x, to), 0));
+  const f = (id: string) => friend(id, me);
+  if (stage !== "later") {
+    const three: CameIn[] = [
+      { id: "e3-rose", episode: 3, whose: f("rose"), out: c.at("Patt", 3), now: stage === "picked" ? c.at("Kilby", 3) : null, by: "them", when: "Friday, 10:40 AM", order: [f("rose"), f("mo")], wanted: [f("mo")], undo: true, since: undefined },
+      { id: "e3-mo", episode: 3, whose: f("mo"), out: c.at("Rob", 3), now: stage === "picked" ? c.at("Linnea", 3) : null, by: "them", when: "Thursday, 9:14 PM", order: [f("rose"), f("mo")], undo: true },
+    ];
+    return three;
+  }
+  const since = (call: string, from: number, p: string) => ({ now: c.points(call, 5, from + 1), of: round(of(p, 5) + c.points(call, 5, from + 1)) });
+  return [
+    { id: "e5-dev", episode: 5, whose: f("dev"), out: c.at("Alexis", 5), now: c.at("Ori", 5), by: "them", when: "Thursday, 8:02 AM", undo: true, since: { now: 0, of: of("dev", 5) } },
+    { id: "e4-kim", episode: 4, whose: f("kim"), out: c.at("Jenna", 4), now: c.at("Mike", 4), by: "app", when: "Wednesday, 8:00 PM", since: since("Mike", 4, "kim") },
+    { id: "e3-rose", episode: 3, whose: f("rose"), out: c.at("Patt", 3), now: c.at("Kilby", 3), by: f("sam"), when: "Friday, 10:40 AM", order: [f("rose"), f("mo")], wanted: [f("mo")], since: since("Kilby", 3, "rose") },
+    { id: "e3-mo", episode: 3, whose: f("mo"), out: c.at("Rob", 3), now: c.at("Linnea", 3), by: "them", when: "Thursday, 9:14 PM", order: [f("rose"), f("mo")], since: since("Linnea", 3, "mo") },
+  ];
+}

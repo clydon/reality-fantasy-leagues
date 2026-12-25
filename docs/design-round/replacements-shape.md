@@ -79,9 +79,13 @@ watching.
   is shown**: saying "taken" would tell you Kilby lasted, and that Mo lost somebody.
 - Each of you scores with your own. Nothing anybody has scored moves.
 
+**The moment you find out you share one** is news, and nice: "Mo picked Kilby too. Now you've both got Kilby", your two faces on the one photo. It's said when you pick somebody Mo has, or when you reach the
+episode Mo picked them at.
+
 Why not the others:
 - *First to get there keeps them.* It pays whoever watches fastest, in the one kind of game that promises not to.
-- *Wait for each other* (today). Kept as a lever for whoever wants one of a kind more than they want to watch: "Two of you can have the same new person: No, wait for each other".
+- *Wait for each other* (today). Kept as a choice, for whoever wants one of a kind more than they want to watch: it's the third lever's "Whoever's behind goes first" in a game at your own pace, and the
+  page says what it costs ("Nobody gets anybody new till you've all watched that episode").
 
 The engine has this already (a draft one of a kind, its replacements shared: C4). What it lacks is logging the move at your own episode (BACKLOG 130), which the shared games need too.
 
@@ -98,6 +102,13 @@ here", free agency and the pool of faces: ten parts, each folded or gone below.)
 | **The show's Games tab** | nothing | its yellow button: "Replace Carter · by Wed 8 PM" | the game's card: "Kilby's in for Carter" | nothing |
 | **The game's page** | nothing | your team, a gap where Carter was; the gap opens the sheet | the new face in the place | nothing |
 | **Whoever runs it** | nothing | nothing. A friend rings: that friend's row says "Hasn't picked", and Pick for Rose | the list of who came in; Undo on a row | nothing |
+
+**What it never says to the wrong person.** "Rose goes first" is only on the pick, and the pick is only there once you've seen the episode, when everybody who's watching knows Rose lost somebody. Rose isn't
+told Mo's waiting: to somebody who hasn't watched, that's the news. Whoever runs it sees "Hasn't watched Episode 3 yet" or "Hasn't picked yet" on Rose's row, and can pick for Rose in the second; nothing
+hurries anybody. Picked for before they've watched, Rose finds out with the results, not before.
+
+**Forgetting.** Kim never opens the app. When the next episode airs, the best one free comes in, and it's said once, kindly, where the button would have been: "Mike's in for Jenna. You hadn't picked, so we
+did", with Change till Kim starts watching that episode (as a late lineup is).
 
 **What's due and what isn't.** Replacing somebody who's out is due (yellow, in the one reminder). A swap never is: it's off unless a game turns it on, and then it's on a person's own card
 on your team ("Swap for somebody free"), and in "If you like", which has its ×.
@@ -175,7 +186,7 @@ It's the same rows and the same words as Start a game's "Every other setting", s
 | 4. When windows open (every episode, every N, you decide) | **Drop** | There are no windows. "Every N" stays inside 5, for swaps |
 | 5. Optional add/drops each | **Keep**, renamed *Swap somebody who's still in*, **off** for a show unless turned on: No · 1 an episode · 1 every 3 · as many as you like | Nine offered, none used. Off, Joanna never sees one. On, the data lover has it whole |
 | 6. When claims close (6 to 48 hours before) | **The app decides**: a day before the next episode, and only when somebody's waiting on somebody | Lost: tuning a wait that hardly ever happens |
-| 7. Who goes first (fewest points, most, rolling) | **Keep**, one-of-a-kind teams only: *Whoever's behind · Whoever's ahead · Take turns* | The one people argue about |
+| 7. Who goes first (fewest points, most, rolling) | **Keep**, as *Two of you want the same new person*: *Whoever's behind goes first · Whoever's ahead · You take turns going first · You both get them* | The one people argue about. The last is new, needs no order and no wait, and is how a game at your own pace works unless it's set otherwise |
 | 8. Free agency | **Drop** | It's what picking is |
 | 9. Fallback pick | **The app decides: always** | The user decided a show's team is always full. Lost: forgetting as a penalty (Strict's) |
 | Its one-off window, three presets and its own custom | **Fold** into 5 as *Let everybody swap one this week* | Opened once in 21 weeks |
@@ -183,7 +194,7 @@ It's the same rows and the same words as Start a game's "Every other setting", s
 | Undo a run | **Keep**, one person at a time, on the row | |
 | Pick for somebody | **Keep**, on their row | |
 
-**Nine levers, a window with its own four, and six things to do by hand become three levers** (a fourth only at your own pace: *Two of you can have the same new person*) **and two things to do.**
+**Nine levers, a window with its own four, and six things to do by hand become three levers and two things to do.**
 
 **A sport keeps its own.** People who play fantasy football know waivers, and want them: claims in secret, a day they clear, free agents after. Its page says Waivers, its rows are the ones Sleeper and
 Yahoo have (the day, who goes first, how many a week), and it loses only what's ours: feel, windows, "you decide", the fallback.
@@ -220,7 +231,7 @@ free*.
 
 ## 10. What the engine changes
 
-1. **Settle as you go** (`extras.waivers.settle: 'asYouGo'`, a new game's default on a show; `'together'` is today's, a sport's and every running game's). After any pick, and when results come in: each
+1. **Settle as you go** (`extras.waivers.settle: 'asYouGo'` on every show's game; `'together'` is a sport's, and what an episode already played was played by). After any pick, and when results come in: each
    person in order whose pick nobody ahead of them could still take has it now (`WaiverLogic.settle`, from `runsEarly` and one round of `process`). What's left settles where `process` does now, a day before
    the next episode. A computer player picks as the results come in, so nobody waits on one.
 2. **Shared teams**: always at once.
@@ -230,9 +241,13 @@ free*.
 6. **Undo one** (`MidSeasonLogic.revert` on one move), refused once a later episode has results.
 7. **A finished game** has nothing to open, and one at your own pace is finished for you when you are.
 
-**The three real games' scores never move.** Every move they've made is a logged fact, and settling is only about moves still to come. They keep `'together'` and every setting they have; the page says those
-settings in the new words, and no job asks anybody for anything. Whoever runs one can turn "settle as you go" on from the next episode. Proof before a release: `compare-totals.js` on a fresh backup, no league
-moves.
+**One design for every game, the running ones and the finished ones too** (the main session, 11:10 PM): the user's own screenshot is a running game, and it can't go on showing windows and runs.
+- *A finished game* has nothing to do and nothing to change: its page is the game in words, and who came in.
+- *A running show game* goes over to the new way **from its next episode on**: `settleFrom`, written once by a migration, the first episode nobody in it has played (`perHolderFrom` did the same in November).
+  A week that's open when it lands runs as it was opened, and is the last. What each stored setting becomes: the four rules stay as they are; "in set windows" with a phase is *Not till the merge*; windows with
+  swaps every N become *Swap somebody who's still in*, as many and as often; the hours, free agency, the fallback and the feel aren't read any more.
+- **No score moves.** Every move made so far is a logged fact, and settling is only about moves still to come. Proof before a release: `compare-totals.js` on a fresh backup, no league moves.
+- Two things do change in a running game from that episode, so they're a yes to ask for: somebody who forgets gets somebody (two of the three real games have the fallback off), and a pick is theirs at once.
 
 ## 11. The cases, and what's drawn for each
 
@@ -262,7 +277,7 @@ moves.
 
 ## 13. What I'm least sure of
 
-- **"You can have them too" at your own pace** breaks "one of a kind" for new people. I think it's the only honest way not to spoil or stall. It's the one I'd ask the user.
+- **"You both get them" at your own pace** breaks "one of a kind" for new people. I think it's the only honest way not to spoil or stall. It's the one I'd ask the user.
 - **Yours at once, or a night of suspense.** Some like the claims coming in together. Nobody has had that night yet in a real game.
 - **Sentences or a list.** The user asked for "familiar so a user isn't lost". The cold read decides between A and C.
 - **Dropping the feel.** Somebody starting a game may want one tap for "make it harder". That's a different idea (the whole game, not replacements), and belongs in Start a game.
