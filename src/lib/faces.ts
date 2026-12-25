@@ -63,6 +63,16 @@ export function faceSeed(userId: string, face: FaceChoice | undefined): string |
   return defaultAnimal(userId);
 }
 
+/** The first animal from this one on that nobody in `worn` has, as a choice; the initial where they all are. */
+export function freeFace(from: string, worn: ReadonlySet<string>): string {
+  const start = Math.max(0, (ANIMALS as readonly string[]).indexOf(from));
+  for (let i = 0; i < ANIMALS.length; i++) {
+    const f = bunchFace(ANIMALS[(start + i) % ANIMALS.length]);
+    if (!worn.has(f)) return f;
+  }
+  return "initial";
+}
+
 /**
  * One face each among these people (everyone on your couches: the home read's, and the server's own-face and profile reads, so a
  * person is the same animal on every page): an animal someone picked is theirs (the first in `people`'s order where two picked one:
@@ -83,16 +93,8 @@ export function resolveFaces(people: { id: string; face: unknown }[]): Map<strin
   }
   for (const p of sorted) {
     if (out.has(p.id)) continue;
-    const start = ANIMALS.indexOf(defaultAnimal(p.id) as (typeof ANIMALS)[number]);
-    let pick: string = "initial";
-    for (let i = 0; i < ANIMALS.length; i++) {
-      const f = bunchFace(ANIMALS[(start + i) % ANIMALS.length]);
-      if (!worn.has(f)) {
-        pick = f;
-        worn.add(f);
-        break;
-      }
-    }
+    const pick = freeFace(defaultAnimal(p.id), worn);
+    if (pick !== "initial") worn.add(pick);
     out.set(p.id, pick);
   }
   return out;
