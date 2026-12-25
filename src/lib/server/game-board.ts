@@ -532,7 +532,8 @@ export async function saveBoard(user: SessionUser, seasonId: string, couchId: st
   const board = await inRequest(() => gameBoard(user, seasonId, couchId, leagueId, providers));
   // One of its own questions that's been taken off is still there to put on again, for as long as the sheet's open.
   const has = new Set([...((board.spec.ask ?? []) as { id: string }[]), ...board.offered].map((q) => q.id));
-  return { board: { ...board, offered: [...whole.filter((q) => !has.has(q.id) && q.answer !== "ticket"), ...board.offered] }, batch: logs ? batch : null };
+  const off = whole.filter((q) => !has.has(q.id) && q.answer !== "ticket");
+  return { board: { ...board, offered: [...off, ...board.offered.filter((c) => !off.some((q) => q.ask === c.ask))] }, batch: logs ? batch : null };
 }
 
 /** One tap, done; and what puts the episode's lock back, where it was that. */
@@ -600,7 +601,8 @@ interface Logged {
  *  it back. False when it's all as it was: no line. */
 async function logged(client: PoolClient, leagueId: string, s: LeagueState, { userId, batch, taps, settings: all, kept, lock, asked, say, lockSays }: Logged): Promise<boolean> {
   // (Its questions are a setting too where a game keeps them as one: said, and put back, once.)
-  const less = (v: Record<string, unknown>) => Object.fromEntries(Object.entries(v).filter(([k]) => !(asked && k === "questions")));
+  const twice = asked ? ["questions"] : [];
+  const less = (v: Record<string, unknown>) => Object.fromEntries(Object.entries(v).filter(([k]) => !twice.includes(k)));
   const settings = all && Object.keys(less(all.after)).length ? { before: less(all.before), after: less(all.after) } : null;
   const undos: ChangeUndo[] = [...(settings ? [{ type: "settingsSet" as const, ...settings, ...(kept ? { kept } : {}) }] : []), ...(lock ? [lock] : []), ...(asked ? [{ type: "questionList" as const, ...asked }] : [])];
   const text = [settings && say(settings.after, settings.before), lock && lockSays(lock), asked && `Asks ${asked.after.length} ${asked.after.length === 1 ? "question" : "questions"}`].filter(Boolean).join(", ");
