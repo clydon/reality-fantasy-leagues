@@ -222,22 +222,23 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
       await pool.query("DELETE FROM user_days WHERE user_id = $1", [riley]);
       const before = await hubOf("alex");
       const k0 = kindsOf(before, "riley");
-      // Twelve messages on one Eastern day this year (January 2nd, from noon): ten count.
+      // Twelve messages on one Eastern day this year (January 2nd, from noon): ten count. (Said on an episode everybody's seen: one that knows no
+      // episode is counted for whoever wrote it and nobody else, said.ts LINES_COUNTED.)
       await pool.query(
-        `INSERT INTO chat_messages (league_id, user_id, author_name, type, text, created_at)
-         SELECT $1, $2, 'zt_nd_riley', 'message', 'zt-points ' || i,
+        `INSERT INTO chat_messages (league_id, season_id, episode, user_id, author_name, type, text, created_at)
+         SELECT $1, $3, 1, $2, 'zt_nd_riley', 'message', 'zt-points ' || i,
                 ((date_trunc('year', now() AT TIME ZONE 'America/New_York') + interval '1 day 12 hours') AT TIME ZONE 'America/New_York') + i * interval '1 minute'
            FROM generate_series(1, 12) i`,
-        [fx.leagues.outlast, riley]
+        [fx.leagues.outlast, riley, sid]
       );
       undo.push(["DELETE FROM chat_messages WHERE user_id = $1 AND text LIKE 'zt-points %'", [riley]]);
       // Seven said in one episode's watch along, four of them the quick reactions from before the split: five count, and none of them as chat.
       await pool.query(
-        `INSERT INTO watch_reactions (season_id, episode, runtime_ms, user_id, couch_id, kind) SELECT $1, 12, 7000000 + i, $2, $3, 'fire' FROM generate_series(1, 4) i`,
+        `INSERT INTO watch_reactions (season_id, episode, runtime_ms, user_id, couch_id, kind) SELECT $1, 5, 7000000 + i, $2, $3, 'fire' FROM generate_series(1, 4) i`,
         [sid, riley, fx.couchId]
       );
       undo.push(["DELETE FROM watch_reactions WHERE user_id = $1 AND runtime_ms BETWEEN 7000001 AND 7000007", [riley]]);
-      for (let i = 5; i <= 7; i++) undo.push(["DELETE FROM chat_messages WHERE id = $1", [await sayOnNight(pool, { seasonId: sid, episode: 12, ms: 7000000 + i, userId: riley, couchId: fx.couchId, text: "zt-points along" })]]);
+      for (let i = 5; i <= 7; i++) undo.push(["DELETE FROM chat_messages WHERE id = $1", [await sayOnNight(pool, { seasonId: sid, episode: 5, ms: 7000000 + i, userId: riley, couchId: fx.couchId, text: "zt-points along" })]]);
       const poll = (
         await pool.query(
           `INSERT INTO couch_polls (couch_id, season_id, episode, question, options, created_by, closes_at) VALUES ($1, $2, 1, 'zt points poll?', '["Yes","No"]', $3, now() - interval '1 day') RETURNING id`,
@@ -302,9 +303,9 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
     const dstNight = [Date.UTC(lastYear, 10, sunday, 4, 30), Date.UTC(lastYear, 10, sunday + 1, 4, 30)];
     const addLastYear = () =>
       pool.query(
-        `INSERT INTO chat_messages (league_id, user_id, author_name, type, text, created_at)
-         SELECT $1, $2, 'zt_nd_alex', 'message', 'zt-dst ' || i, to_timestamp((CASE WHEN i <= 6 THEN $3::bigint ELSE $4::bigint END + i * 60000) / 1000.0) FROM generate_series(1, 12) i`,
-        [fx.leagues.outlast, fx.users.alex, dstNight[0], dstNight[1]]
+        `INSERT INTO chat_messages (league_id, season_id, episode, user_id, author_name, type, text, created_at)
+         SELECT $1, $5, 1, $2, 'zt_nd_alex', 'message', 'zt-dst ' || i, to_timestamp((CASE WHEN i <= 6 THEN $3::bigint ELSE $4::bigint END + i * 60000) / 1000.0) FROM generate_series(1, 12) i`,
+        [fx.leagues.outlast, fx.users.alex, dstNight[0], dstNight[1], sid]
       );
     const dropLastYear = () => pool.query("DELETE FROM chat_messages WHERE user_id = $1 AND text LIKE 'zt-dst %'", [fx.users.alex]);
     const plain = await hubOf("alex");
@@ -642,8 +643,8 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
 
       // A couch of eight: kat and lee level on the month's messages are a pair worth naming (two of eight, on more than one).
       for (const who of ["kat", "lee"])
-        await pool.query("INSERT INTO chat_messages (league_id, user_id, author_name, type, text) SELECT $1, $2, $3, 'message', 'zt-pair ' || i FROM generate_series(1, 9) i", [
-          fx.leagues.outlast, newcomers[who], `zt_nd_${who}`,
+        await pool.query("INSERT INTO chat_messages (league_id, season_id, episode, user_id, author_name, type, text) SELECT $1, $4, 1, $2, $3, 'message', 'zt-pair ' || i FROM generate_series(1, 9) i", [
+          fx.leagues.outlast, newcomers[who], `zt_nd_${who}`, sid,
         ]);
       const pairHub = await hubOf("alex");
       const says = pairHub.accolades.find((a) => a.key === "chat");
