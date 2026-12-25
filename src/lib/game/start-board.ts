@@ -1,7 +1,7 @@
 import { statPoints, statTable } from "@/lib/sports/points-glance";
 import { sportOf } from "@/lib/sports";
 import { inOrder } from "./board-points";
-import type { BoardFace, BoardFacts, BoardPictures, BoardPoints, BoardSeason, BoardSeat, BoardWorth, Spec } from "./game-board";
+import { endUsual, type BoardFace, type BoardFacts, type BoardPictures, type BoardPoints, type BoardSeason, type BoardSeat, type BoardWorth, type Spec } from "./game-board";
 import type { BoardRun, BoardState, Edge, Open } from "./game-taps";
 import type { BotLevel } from "./computer-players";
 import { pts } from "./scoring-words";
@@ -64,6 +64,8 @@ export interface Making extends BoardState {
   saved: string | null;
   /** What they've added to what scores. */
   own: OwnMoment[];
+  /** Its season goes on into its playoffs, so one with no end of its own runs through them. */
+  playoffs: boolean;
   /** When its moves are due has been picked: till then it's however a game like it runs, and goes with what's changed in it. */
   paced: boolean;
 }
@@ -77,8 +79,11 @@ export function paceOf(on: Pick<StartBoard, "runs" | "people">, s: Spec): Pace {
   return pace === "own" && !waits(s) ? "live" : pace;
 }
 /** A game as it's opened, from the spec of the kind that was picked, on the length it's to run. */
-export function making(spec: Spec, on: Pick<StartBoard, "runs" | "people">, bots: Making["bots"] = null): Making {
-  return { spec, run: { pace: paceOf(on, spec), lock: null, hidden: spec.count?.start ? !!spec.extras?.hideStarters : null }, offered: [], bots, saved: null, own: [], paced: false };
+export function making(given: Spec, on: Pick<StartBoard, "runs" | "people" | "season" | "facts">, bots: Making["bots"] = null): Making {
+  // (A sport's that's to run all season ends where one like it does, and says so: to the end of the playoffs only once somebody asks for that.)
+  const to = given.span?.to === null && typeof given.span.from === "number" ? endUsual(on.season, given) : null;
+  const spec = to !== null && to >= given.span.from ? { ...given, span: { ...given.span, to } } : given;
+  return { playoffs: !!on.facts.runs, spec, run: { pace: paceOf(on, spec), lock: null, hidden: spec.count?.start ? !!spec.extras?.hideStarters : null }, offered: [], bots, saved: null, own: [], paced: false };
 }
 /** It with a change made on it: how it runs goes with it till that's been picked, and there's only something to hide while there are lineups. */
 export function changed(on: Pick<StartBoard, "runs" | "people">, was: Making, next: BoardState): Making {
@@ -88,9 +93,9 @@ export function changed(on: Pick<StartBoard, "runs" | "people">, was: Making, ne
   return { ...was, ...next, run: { ...next.run, pace, hidden }, paced };
 }
 /** What Start it sends of it (server/start-spec.ts): the spec with how its lineups are kept in it, when moves are due, and the name its points go by. */
-export function startWith(g: Making): { spec: Spec; pace: BoardRun["pace"]; points?: { set: string }; own?: OwnMoment[]; bots?: number; level?: BotLevel } {
+export function startWith(g: Making): { spec: Spec; pace: BoardRun["pace"]; points?: { set: string }; own?: OwnMoment[]; bots?: number; level?: BotLevel; timing?: "final" } {
   const spec = g.run.hidden === null ? g.spec : { ...g.spec, extras: { ...g.spec.extras, hideStarters: g.run.hidden } };
-  return { spec, pace: g.run.pace, ...(g.saved ? { points: { set: g.saved } } : {}), ...(g.own.length && ownFits(spec) ? { own: g.own } : {}), ...(g.bots ? { bots: g.bots.n, level: g.bots.level } : {}) };
+  return { spec, pace: g.run.pace, ...(g.saved ? { points: { set: g.saved } } : {}), ...(g.own.length && ownFits(spec) ? { own: g.own } : {}), ...(g.bots ? { bots: g.bots.n, level: g.bots.level } : {}), ...(g.playoffs && spec.span?.to === null ? { timing: "final" as const } : {}) };
 }
 
 /** What of it can change: everything the catalogue has, where it starts and ends held to what this season has left. */
@@ -182,12 +187,14 @@ export function nextOf(line: Pick<PointLine, "v">, dir: 1 | -1): number | null {
 }
 
 /** What the block's told of this game: the season's own facts, and what its spec says of it. */
-export function factsOf(on: Pick<StartBoard, "facts" | "worth" | "saved">, g: Making): BoardFacts {
+export function factsOf(on: Pick<StartBoard, "season" | "facts" | "worth" | "saved">, g: Making): BoardFacts {
   const s = g.spec;
   const sport = on.facts.sport ?? null;
   if (!sport) return { ...on.facts, strict: g.run.pace === "strict", points: pointsOf(on.worth, s, on.saved, g.saved) };
   const short = (k: string) => sportOf(sport)?.stats.find((x) => x.key === k)?.short ?? k;
-  return { ...on.facts, points: statPoints(sport, s.score), table: statTable(sport, s.score), stats: Array.isArray(s.score?.categories) ? (s.score.categories as string[]).map(short) : null };
+  // (One won by its players' stats ends a week sooner, where its league's own final does: that's its regular season.)
+  const runs = on.facts.runs ? { ...on.facts.runs, regular: endUsual(on.season, s) ?? on.facts.runs.regular } : on.facts.runs;
+  return { ...on.facts, runs, points: statPoints(sport, s.score), table: statTable(sport, s.score), stats: Array.isArray(s.score?.categories) ? (s.score.categories as string[]).map(short) : null };
 }
 
 // ---------- who's in the pictures ----------

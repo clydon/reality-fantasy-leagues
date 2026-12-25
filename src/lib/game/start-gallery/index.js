@@ -719,7 +719,8 @@ function playoffsOf(s, pg) {
   const { nums, all } = partsOf(s, pg);
   if (!p || !nums.length) return null;
   const rounds = Math.ceil(Math.log2(p.teams));
-  const end = all[all.length - 1] - (pg && isObj(pg.line) && isInt(pg.line.rest, 1) ? pg.line.rest : 0);
+  const line = pg && isObj(pg.line) ? pg.line : {};
+  const end = (isInt(line.regular, 1) ? line.regular : all[all.length - 1]) - (isObj(s.score) && s.score.by === 'stats' && isInt(line.rest, 1) ? line.rest : 0);
   return { rounds, at: isInt(p.from, 1) ? p.from : (isInt(s.span && s.span.to, 1) ? s.span.to : end) - rounds + 1, usual: end - rounds + 1, last: all[all.length - 1] - rounds + 1, end };
 }
 /** How big a team and who plays can be: a show's own most, or what this sport's can be. */
@@ -881,7 +882,7 @@ const CHANGES = [
         read: (s, pg) => playoffsOf(s, pg).at,
         defFor: (s, pg) => (playoffsOf(s, pg) || { usual: null }).usual,
         fit: (v, s, pg) => v <= playoffsOf(s, pg).last,
-        write: (s, v, pg) => { const { rounds, end } = playoffsOf(s, pg); const to = v + rounds - 1; return { ...s, span: { ...s.span, to: to === end ? null : to }, rank: { ...s.rank, playoffs: { teams: s.rank.playoffs.teams } } }; },
+        write: (s, v, pg) => { const { rounds, end } = playoffsOf(s, pg); const to = v + rounds - 1; return { ...s, span: { ...s.span, to: to === end && !(pg && pg.sport) ? null : to }, rank: { ...s.rank, playoffs: { teams: s.rank.playoffs.teams } } }; },
       }, true),
       segment('odd', 'An odd number of you', 'rank.odd', [['median', 'Play the middle score', "Whoever's left over plays everyone's middle score"], ['bye', 'A bye', 'They sit the week out']], S.MATCHUPS.odd, { ...field('rank.odd', S.MATCHUPS.odd), when: (s, pg) => !seatsOf(pg) || (isObj(s.rank) && isObj(s.rank.teams) ? s.rank.teams.of : seatsOf(pg)) % 2 === 1 }, true),
       segment('quiet', 'A night nobody scores', 'rank.quiet', [['skip', 'Counts for nobody'], ['tie', 'Everyone ties']], S.MATCHUPS.quiet, field('rank.quiet', S.MATCHUPS.quiet), true),

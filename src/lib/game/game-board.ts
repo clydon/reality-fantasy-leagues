@@ -24,11 +24,16 @@ export interface BoardSeason {
   next: number;
   /** What it ends on ("finale"); null: a sport's, which runs all season. */
   end: string | null;
-  /** How many before its last a league's own final is (the NFL's: a week, so nobody's final is played by teams resting their starters). */
+  /** A sport's that goes on into its playoffs: the last of its regular season, which is where a game of it ends unless somebody says. And how many before that one won by its players' stats is
+   *  over (the NFL's: a week, so nobody's final is played by teams resting their starters). */
+  regular?: number;
   rest?: number;
 }
 /** The season's line as the catalogue reads it (start-gallery PageFacts `line`). */
-export const lineOf = (se: BoardSeason): { next: number; total: number | null; rest: number } => ({ next: Math.min(se.next, se.total), total: se.open ? null : se.total, rest: se.rest ?? 0 });
+export const lineOf = (se: BoardSeason): { next: number; total: number | null; regular: number | null; rest: number } => ({ next: Math.min(se.next, se.total), total: se.open ? null : se.total, regular: se.regular ?? null, rest: se.rest ?? 0 });
+/** Where a sport's game that's to run all season ends, as it starts: with its regular season, and a week before that where it's won by its players' stats and its league's own final is. Null: at the
+ *  season's own end. */
+export const endUsual = (se: BoardSeason, s: Spec): number | null => { const last = se.regular ?? (se.rest ? se.total : null); return last === null ? null : s.score?.by === "stats" ? last - (se.rest ?? 0) : (se.regular ?? null); };
 /** What the spec can't say by itself: the sport's words, the season's stages by name, this game's own points, how it ended. */
 export interface BoardFacts {
   /** A sport's league ("football/nfl"); null for a show. */

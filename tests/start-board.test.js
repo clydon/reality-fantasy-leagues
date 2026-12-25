@@ -133,3 +133,28 @@ test("what Start it sends: the game, how it runs, and who plays beside you", () 
   // It never ends before it starts.
   assert.deepEqual(openOf(on, { ...g.spec, span: { from: 10, to: null } })["span.to"].only, [10, 11, 12, { phase: "merged" }, null]);
 });
+
+test("a sport's that's to run all season says where it really ends, and it's only asked to go on through the playoffs once somebody has", () => {
+  const league = SP.sportSpec(SP.sportBase("sp-league", "football/nfl") ?? SP.sportBase("sp-league"), "football/nfl");
+  const week = { part: "week", parts: "weeks", total: 22, next: 3, end: null, regular: 18, rest: 1 };
+  const nfl = { ...on, season: week, facts: { sport: "football/nfl", runs: { regular: 18, final: "the Super Bowl" } }, runs: { choices: ["live"], recommended: "live", exclusive: "live", alone: null }, worth: [], saved: [], hints: null };
+  const all = { ...league, span: { from: 3, to: null } };
+  // Won by its players' stats, it's over a week before the regular season is; by who wins, with it.
+  const g = making(all, nfl);
+  assert.equal(g.spec.span.to, 17);
+  assert.equal(factsOf(nfl, g).runs.regular, 17);
+  assert.equal(startWith(g).timing, undefined);
+  const page = C.pageFacts({ ...sportPageContext("football/nfl", { part: { singular: "week", plural: "weeks" } }), couch: 8, pool: 344 }, { line: { next: 3, total: 22, regular: 18, rest: 1 } });
+  // Its playoffs are its last weeks, and moving them moves its end.
+  const four = tapped(C, g, { set: ["matchups", "playoffs", 4] }, page);
+  const from = (s) => C.controlsFor(s, "matchups", page).find((c) => c.id === "from");
+  assert.deepEqual([from(four.spec).value, from(four.spec).def], [16, 16]);
+  const sooner = tapped(C, four, { set: ["matchups", "from", 14] }, page);
+  assert.deepEqual([sooner.spec.span.to, from(sooner.spec).value, sooner.spec.rank.playoffs], [15, 14, { teams: 4 }]);
+  assert.equal(C.setControl(sooner.spec, "matchups", "from", 16, page).span.to, 17);
+  assert.equal(making({ ...all, score: { by: "answers" }, ask: [] }, nfl).spec.span.to, 18);
+  // On through the playoffs, once somebody says so.
+  assert.equal(startWith({ ...g, spec: { ...g.spec, span: { from: 3, to: null } } }).timing, "final");
+  // A show's has nothing to say of it.
+  assert.deepEqual([making(specOf("fantasy"), on).spec.span.to, startWith(making(specOf("fantasy"), on)).timing], [null, undefined]);
+});

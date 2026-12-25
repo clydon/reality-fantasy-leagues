@@ -164,7 +164,7 @@ export async function gameBoard(user: SessionUser, seasonId: string, couchId: st
   // A sport's season is the part of it the game runs over: its regular weeks where it ends with them, everything there is where it goes on.
   const known = reg && to !== null && (to === reg.through || to === reg.fantasy) ? to : (header.episodeCount ?? listed);
   const total = Math.max(1, known, to ?? 0, known ? 0 : next);
-  const season: BoardSeason = { part: words.episode.toLowerCase(), parts: words.episodes.toLowerCase(), total, next, end: sport ? null : "finale", ...(sport || header.episodeCount ? {} : { open: true as const }) };
+  const season: BoardSeason = { part: words.episode.toLowerCase(), parts: words.episodes.toLowerCase(), total, next, end: sport ? null : "finale", ...(sport || header.episodeCount ? {} : { open: true as const }), ...(reg ? { regular: reg.through, rest: reg.through - reg.fantasy } : {}) };
   const over = whole ? whole.over : StateLogic.gameOver(view);
   const drafted = !!type.hasRoster && StateLogic.DraftLogic.isStarted(full);
   const started = span.started || drafted;

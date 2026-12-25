@@ -72,9 +72,9 @@ export interface PageFacts {
   lastSeason?: string;
   /** Who's still in as the starter has seen them (the page's pack): a question about one of them (B0). */
   cast: { id: string; name: string }[];
-  /** What whoever draws the page knows of the season that the page doesn't say: the next part of it, the last there is, and how many before that a league's own final is (game-board.ts lineOf).
+  /** What whoever draws the page knows of the season that the page doesn't say: the next part of it, the last there is, a sport's regular season's last and how many before that a league's own final is (game-board.ts lineOf).
    *  And the positions a sport's draft can ask for (lib/sports your-way.ts needPositions). */
-  line?: { next: number; total: number | null; rest: number };
+  line?: { next: number; total: number | null; regular?: number | null; rest: number };
   needs?: { value: string; label: string; takes?: string[] }[];
 }
 

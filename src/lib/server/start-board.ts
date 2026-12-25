@@ -8,6 +8,7 @@ import type { StartBoard } from "@/lib/game/start-board";
 import { suggestionsFor } from "@/lib/game/suggested-moments.js";
 import { finalName } from "@/lib/sports";
 import { startWord } from "@/lib/sports/make-game";
+import { fantasySeasonEnd, regularEnd } from "./air-times";
 import { questionBook } from "./answers";
 import type { SessionUser } from "./auth-helpers";
 import { pool } from "./db";
@@ -44,10 +45,13 @@ export async function startBoard(user: SessionUser, seasonId: string, o: { opts:
   // The show's own groups as they stand: whether it has its people in pairs, for a place on a team that holds one.
   const groups = new Map<string, string[]>();
   for (const c of pack.cast) if (c.in && c.group) groups.set(c.group, [...(groups.get(c.group) ?? []), c.name]);
+  // How long before its league's regular season is over one won by players' stats is (the NFL's: a week). Only on a league's own weeks: a team's season has none.
+  const [reg, fantasy] = league ? await Promise.all([regularEnd(pool, seasonId), fantasySeasonEnd(pool, seasonId)]) : [null, null];
+  const rest = reg ? reg.through - reg.fantasy : fantasy ? last - fantasy : 0;
   const you: BoardSeat = { id: user.id, userId: user.id, name: personName(user), you: true, role: "runs" };
   const stages: Edge[] = opts.phases.map((p) => ({ phase: p.id }));
   return {
-    season: { part: opts.part.singular.toLowerCase(), parts: opts.part.plural.toLowerCase(), total: last, next: opts.from, end: league ? null : "finale", ...(league || total ? {} : { open: true as const }) },
+    season: { part: opts.part.singular.toLowerCase(), parts: opts.part.plural.toLowerCase(), total: last, next: opts.from, end: league ? null : "finale", ...(league || total ? {} : { open: true as const }), ...(league && opts.sport?.playoffs ? { regular: opts.sport.playoffs.through } : {}), ...(rest ? { rest } : {}) },
     facts: {
       sport: league,
       starts: league ? startWord(league) : null,
