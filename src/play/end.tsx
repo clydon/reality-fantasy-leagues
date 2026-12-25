@@ -7,7 +7,7 @@ import { ChevronRight } from "lucide-react";
 import { START, type PointCall } from "../lib/sports/call-points";
 import { viewOf } from "../lib/sports/call-view";
 import { colourField } from "../new/sports/team-field";
-import { YOU, type Alone } from "./alone";
+import { wonWords, YOU, type Alone } from "./alone";
 import { SITE } from "./base";
 import type { Card } from "./board";
 import { COMPUTERS } from "./computers";
@@ -37,14 +37,15 @@ export function End({ game: g, now, me, next, onAgain, onDoor, note, talk }: { /
   const name = (r: typeof won) => (r.you ? calledOf(me) : r.name);
   const [away, home] = g.facts.sides;
   const final = [away, home].map((s) => g.plays[g.plays.length - 1]?.score[s.id] ?? 0);
-  const what = g.mode === "live" ? "the night" : "this one";
+  const said = wonWords(table, name, g.mode === "live" ? "the night" : "this one");
+  const tied = you.place != null && table.some((r) => !r.you && r.place === you.place);
   return (
     <main data-end className="absolute inset-0 overflow-y-auto overscroll-contain bg-[#06080c] text-white outline-none" tabIndex={-1}>
       <section data-podium className="relative isolate flex min-h-[min(calc(100svh-84px),660px)] flex-col overflow-hidden px-4 pb-4 pt-[calc(28px+env(safe-area-inset-top,0px))]">
         <span aria-hidden className="absolute inset-0 -z-10" style={{ background: `linear-gradient(170deg, ${colourField(colour, "lit")}, ${colourField(colour, "rest")} 62%, #06080c)` }} />
         <h1 className="type-title">
-          <Fit max={104}>{level ? "All level" : name(won)}</Fit>
-          {!level && <span className="gl-44 mt-1.5 block">wins {what}</span>}
+          <Fit max={104}>{said.big}</Fit>
+          {said.line && <span className="gl-44 mt-1.5 block">{said.line}</span>}
         </h1>
         <p className="mt-3 text-body font-semibold text-white/85" data-final={final.join("-")}>
           {g.off ? "Called off" : g.stopped ? "Ended early" : "Final"}: {away.short} {final[0]}, {home.short} {final[1]}
@@ -77,8 +78,8 @@ export function End({ game: g, now, me, next, onAgain, onDoor, note, talk }: { /
         </div>
         <p className="mt-3 flex min-h-[58px] items-center gap-3 border-t-[3px] border-white bg-[rgba(6,8,12,.55)] px-3" data-came-in={you.place ?? ""}>
           <Pet id={YOU} size={34} />
-          <b className="gl-20 min-w-0 flex-1 font-bold leading-tight">{!played ? (g.room ? "You watched this one" : "You let them all go by") : you.place === 1 ? "That’s you" : you.place ? `${table.some((r) => !r.you && r.place === you.place) ? "You tied for" : "You came"} ${ordinal(you.place)} of ${ranked}` : "Everyone finished level"}</b>
-          {you.place !== 1 && (
+          <b className="gl-20 min-w-0 flex-1 font-bold leading-tight">{!played ? (g.room ? "You watched this one" : "You let them all go by") : you.place === 1 && !tied ? "That’s you" : you.place ? `${tied ? "You tied for" : "You came"} ${ordinal(you.place)} of ${ranked}` : "Everyone finished level"}</b>
+          {(you.place !== 1 || tied) && (
             <b className="type-num gl-30" data-final-bank>
               {you.bank}
             </b>

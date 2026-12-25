@@ -564,6 +564,14 @@ export function standings(calls: PointCall[], others: { id: string; name: string
     if (!rows.some((r) => r.who === p.id)) rows.push({ who: p.id, name: p.name, you: p.id === YOU, bank: START, right: 0, of: 0, place: null });
   return placed(rows);
 }
+/** Who won, as the last page says it: by name, by both where two have as many (it said "Gus wins the night" over Max's same 254, 2026-12-24), and more
+ *  than two by how many. */
+export function wonWords(rows: NightRow[], name: (r: NightRow) => string, what: string): { big: string; line: string | null } {
+  const top = rows.filter((r) => r.place === 1);
+  if (!top.length) return { big: "All level", line: null };
+  if (top.length === 1) return { big: name(top[0]), line: `wins ${what}` };
+  return top.length === 2 ? { big: top.map(name).join(" and "), line: "tie for the win" } : { big: `${top.length} tie`, line: "for the win" };
+}
 /** The most points first, each with their place: shared by whoever has as many, and nobody's while everybody has the same. */
 export function placed(rows: NightRow[]): NightRow[] {
   rows.sort((a, b) => b.bank! - a.bank! || b.right - a.right || Number(b.you) - Number(a.you) || a.name.localeCompare(b.name));

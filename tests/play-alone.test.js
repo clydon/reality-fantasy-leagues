@@ -8,7 +8,7 @@ const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, ".
 const { onNow, nextOn, playedBack, soonOf, weeksOf, gameDay, startWords } = jiti("../src/play/board.ts");
 const { averagesOf, linesOf } = jiti("../src/play/espn.ts");
 const { COMPUTERS, answerOf } = jiti("../src/play/computers.ts");
-const { Alone, fresh, YOU } = jiti("../src/play/alone.ts");
+const { Alone, fresh, placed, wonWords, YOU } = jiti("../src/play/alone.ts");
 const { factsOf, inputOf } = jiti("../src/play/facts.ts");
 const { merge } = jiti("../src/play/keep.ts");
 const { promptsOf } = jiti("../src/lib/sports/call-prompt.ts");
@@ -239,4 +239,13 @@ test("two tabs: whichever is further on has the plays, and an answer given in ei
   assert.equal(mine.upTo, 9);
   assert.deepEqual(mine.asked.map((a) => [a.q.id, a.mine?.answer ?? null]), [["a", "yes"], ["b", null]]);
   assert.equal(merge(mine, theirs), false);
+});
+
+test("who won: by name, both where two have as many, how many where more do, and nobody where it's all level", () => {
+  const rows = (...banks) => placed(banks.map((bank, i) => ({ who: `w${i}`, name: ["Gus", "Max", "Ivy", "Rex"][i], you: false, bank, right: 1, of: 2, place: null })));
+  const said = (...banks) => ((w) => [w.big, w.line].filter(Boolean).join(" "))(wonWords(rows(...banks), (r) => r.name, "the night"));
+  assert.equal(said(199, 254, 180), "Max wins the night");
+  assert.equal(said(254, 254, 199), "Gus and Max tie for the win");
+  assert.equal(said(254, 254, 254, 199), "3 tie for the win");
+  assert.equal(said(200, 200, 200), "All level");
 });
