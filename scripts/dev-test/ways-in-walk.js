@@ -147,6 +147,14 @@ const facts = async () => {
   return { couch: couch.id, week, lineup, code };
 };
 const onCouch = async (F, username) => (await rows(`SELECT 1 FROM couch_members cm JOIN "user" u ON u.id = cm.user_id WHERE cm.couch_id = $1 AND u.username = $2`, [F.couch, username])).length > 0;
+/** Alex's tap on Kit's sheet, by its own route: he's left with just the picks, and a couch's link sent before it is no way back. */
+const byAlex = async (F) => {
+  const { api } = require("./browser");
+  const alex = await api({ user: "zt_nd_alex", pass: PASS });
+  const [kit] = await rows(`SELECT id FROM "user" WHERE username = 'kit'`);
+  return alex.call("POST", `/api/couches/${F.couch}/people/${kit.id}`, { action: "justGames" });
+};
+/** The same as rows, for a step that never opens a link. */
 const leftWith = (F, username) => rows(`DELETE FROM couch_members WHERE couch_id = $1 AND user_id = (SELECT id FROM "user" WHERE username = $2)`, [F.couch, username]);
 
 /** To somebody's sheet, the way there is from Home: the couch's name, the couch, them. */
@@ -210,7 +218,7 @@ const STEPS = {
 
   /** Kit, on none of anybody's couches, with one week of picks. */
   async guest(F, size) {
-    if (!BEFORE) await leftWith(F, "kit");
+    if (!BEFORE) ok((await byAlex(F)).status === 200, "Alex leaves him with just the picks");
     // One pick in, the rest to make: the night he was sent it.
     await rows(`UPDATE game_answers a SET answer = (SELECT jsonb_object_agg(k, v) FROM (SELECT k, v FROM jsonb_each(a.answer) AS x(k, v) JOIN sports_events e ON e.event_id = x.k AND e.league = $2 ORDER BY e.starts_at, k LIMIT 1) y)
                  WHERE a.league_id = $1 AND a.player_id = (SELECT m.player_id FROM league_memberships m JOIN "user" u ON u.id = m.user_id WHERE m.league_id = $1 AND u.username = 'kit')`, [F.week.id, NFL]);
@@ -364,11 +372,7 @@ const STEPS = {
     await p.page.reload({ waitUntil: "domcontentloaded" });
     await p.page.waitForTimeout(1500);
     ok((await saw()).length > 0, "(as it was, his phone shows the couch from what it kept, before the server's said anything)");
-    // Alex's own tap, by its own route.
-    const { api } = require("./browser");
-    const alex = await api({ user: "zt_nd_alex", pass: PASS });
-    const [kit] = await rows(`SELECT id FROM "user" WHERE username = 'kit'`);
-    const done = await alex.call("POST", `/api/couches/${F.couch}/people/${kit.id}`, { action: "justGames" });
+    const done = await byAlex(F);
     ok(done.status === 200, "Alex leaves him with just the picks", JSON.stringify(done.body));
     for (const at of ["/home", `/show/${F.week.season}/game/${F.week.id}`, `/league/${NFL}/games`]) {
       await p.page.goto(BASE + at, { waitUntil: "domcontentloaded" });
