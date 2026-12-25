@@ -102,7 +102,7 @@ spammers (`scripts/dev-test/live-party.js`, `full-room.js`).
 
 **On Cloudflare itself,** the same evening, on a copy put up for it and taken down: 100 in within 4.2 s, a question on every phone in 80 ms in the middle and 200 at most, every answer kept, and
 1,067 messages in for the night (the free plan has 100,000 a day). The room's own work a message at 25, 50 and 100 people: 0.16, 0.25 and 0.41 ms, 24 at the most. The rate limit is on the
-free plan. **It's up for real at room.gameyourshow.com since 10:38 PM**, deployed from `c4841698f`; put it up again with this release's `rooms/`.
+free plan. **It's up for real at room.gameyourshow.com since 10:38 PM**, and again on December 25 at 3:15 AM from `e90416137` with release 5.20; Caddy's file and the switch on at 3:16 AM.
 
 ## Not checked
 
