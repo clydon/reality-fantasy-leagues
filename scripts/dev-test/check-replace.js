@@ -306,7 +306,9 @@ async function bothHave(m, says) {
   const { both: g } = m;
   const [sam, rose, mo] = (await people(["sam", "rose", "mo"])).map((x) => says(x, m, m.couch));
   const names = (xs) => (xs ?? []).map((x) => x.name);
-  const was = [await sam.table(g), await rose.table(g)];
+  // (What he's played, on his own table; and hers. What she reads of the episodes he hasn't got to is how his team stands, which is his to change.)
+  const scores = async () => [await sam.table(g), (await rose.table(g)).Rose];
+  const was = await scores();
   let t = await sam.turn(g);
   check("own pace, one of a kind: the place is his to fill before he watches the next, and he waits for nobody", t?.open && t.watch && t.after === 5 && same(t.places.map((p) => [p.out.name, p.now, names(p.first)]), [["Brady", null, []]]) && t.knows === null, t?.places);
   check("anybody nobody drafted, a friend's new one too, and nobody a friend drafted", same(names(t.free).sort(), ["Kilby", "Mike", "Ori"]), names(t.free));
@@ -318,10 +320,10 @@ async function bothHave(m, says) {
   r = await sam.pick(g, { drop: c("Brady"), add: c("Kilby") });
   t = await sam.turn(g);
   check("somebody a friend picked is his too, at the tap", r.status === 200 && t.places[0].now?.name === "Kilby" && same(names(t.both[c("Kilby")]), ["Mo"]), [r, t.places]);
-  check("nobody's points move", same([await sam.table(g), await rose.table(g)], was));
+  check("nobody's points move", same(await scores(), was), [was, await scores()]);
   check("Mo, on 4, isn't told", !(await mo.list(g)).body.list.some((x) => x.whose.name === "Sam"));
   l = (await rose.list(g)).body.list;
-  check("Rose, on 9, reads who else has whom", same(l.filter((x) => x.now?.name === "Kilby").map((x) => [x.whose.name, names(x.also)]).sort(), [["Mo", ["Sam"]], ["Sam", ["Mo"]]]) || same(l.filter((x) => x.now?.name === "Kilby").map((x) => x.whose.name).sort(), ["Mo", "Sam"]), l.map((x) => [x.whose.name, x.now?.name, names(x.also)]));
+  check("Rose, on 9, reads all three of them who've had Kilby, each at their own episode", same(l.filter((x) => x.now?.name === "Kilby").map((x) => [x.whose.name, x.episode]).sort(), [["Mo", 2], ["Rose", 7], ["Sam", 5]]), l.map((x) => [x.whose.name, x.now?.name, x.episode]));
 }
 
 /** The same through the screens: a friend's face on whoever they have, and that you both get them. */
