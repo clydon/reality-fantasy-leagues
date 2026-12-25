@@ -87,9 +87,9 @@ through the engine and the app's routes), `whos-won-looks.js` (its pictures and 
 - **Thirteen made-up couches,** through the engine and the app's routes, with cards and without: a tie, somebody who's left, a computer player that won, one-episode games, a game put away halfway, one waiting on
   somebody, somebody behind, three people, thirteen, nothing finished, somebody who's only in one game, and a final somebody's holding, then asked for, then put right.
 - **Nineteen drawn ones** at 320, 390, 412 by 760 and on a computer: nothing cut, nothing over anything else, nothing under 40 to tap, and every tap and Back, by keyboard too.
-- **On the built package:** the couch's screens (52), a show's Games tab (24), the reveal's last slides (35), 58 of the app's screens at 393, 412 and 440 as at 390, teams, head to head, handicaps, the desk's games, the doors.
+- **On the built package:** the couch's screens (52), Home and what's behind it (91), a show's Games tab (24), the reveal's last slides (35), 58 of the app's screens at 393, 412 and 440 as at 390, teams, head to head, handicaps, the desk's games, the doors.
 - **The app left open while it goes up, or is taken back:** nothing breaks. Until it's opened again, one from before says "Nothing's been won yet" on its Trophy shelf, and one from after only waits.
-- **The read,** at the server's size, warm: 463 ms for whoever has the most games, 394 and 293 for the other two, where 5.18 took 512, 396 and 425. The page draws its frame at once, and asks once.
+- **The read,** at the server's size, warm: 463 ms for whoever has the most games, 394 and 293 for the other two, where 5.20 takes 524, 367 and 349. The page draws its frame at once, and asks once.
 
 ## Where everything went
 
