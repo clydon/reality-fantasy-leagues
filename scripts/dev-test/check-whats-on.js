@@ -76,7 +76,7 @@ async function main() {
       check(/won the most[\s\S]*of 57 games/i.test(await text(p, "[data-run]")), "alex · one-episode games are one thing: whose the most were, of 57", (await text(p, "[data-run]")).slice(0, 200));
       const lines = await p.locator("[data-run-game]").allInnerTexts();
       check(lines.length === 6 && lines.every((x) => !/\[object|undefined|null/.test(x) && /won/i.test(x)), "alex · then the last six, each saying who won it", lines.slice(0, 4).join(" | "));
-      check((await p.locator("[data-run-game]").first().getAttribute("data-run-game")) === "Ep 19", "alex · the newest is Episode 19's", await p.locator("[data-run-game]").first().getAttribute("data-run-game"));
+      check((await p.locator("[data-run-game]").first().getAttribute("data-run-game")) === "Episode 19", "alex · the newest is Episode 19's", await p.locator("[data-run-game]").first().getAttribute("data-run-game"));
       await p.locator("[data-run-all]").click();
       check((await count(p, "[data-run-game]")) === 57, "alex · and all 57 a tap away");
       check(!(await wide(p)), "alex · the season's page fits the screen");
@@ -96,7 +96,7 @@ async function main() {
       check((await p.locator("[data-night-results]").getAttribute("data-night-results").catch(() => null)) === "17", "sam · the results on the tab are Episode 17's");
       await p.locator('[data-row="won-here"]').click();
       await p.locator("[data-run-game]").first().waitFor({ timeout: 30000 });
-      check((await p.locator("[data-run-game]").first().getAttribute("data-run-game")) === "Ep 17", "sam · the season's page ends at Episode 17", await p.locator("[data-run-game]").first().getAttribute("data-run-game"));
+      check((await p.locator("[data-run-game]").first().getAttribute("data-run-game")) === "Episode 17", "sam · the season's page ends at Episode 17", await p.locator("[data-run-game]").first().getAttribute("data-run-game"));
     });
     await shortGames.down(pool);
 

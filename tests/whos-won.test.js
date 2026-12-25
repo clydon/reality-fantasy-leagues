@@ -160,6 +160,19 @@ test("won again, and how: each as the engine says it, after who won", () => {
   assert.equal(W.howLine(w.games.find((g) => g.id === "c51")), "Couch Cup by 6 points");
 });
 
+test("how it was won, from the engine's own words, never saying won twice", () => {
+  const { endHowOf } = jiti("../src/lib/game/modules.ts");
+  const by = (x) => W.byWords(endHowOf(x));
+  const seats = (...v) => v.map((value, i) => ({ place: i + 1, value }));
+  assert.equal(by({ lead: "points-race", seats: seats(41, 35), unit: "points" }), "by 6 points");
+  assert.equal(by({ lead: "race", raceTo: 50, seats: seats(51, 44) }), "reached 50 first");
+  assert.equal(by({ lead: "streak", seats: seats(13, 9) }), "with 13 right in a row");
+  assert.equal(by({ lead: "still-in", cut: true, seats: seats(1, 0) }), "last one standing");
+  assert.equal(by({ lead: "head-to-head", final: "the final", seats: seats(9, 7) }), "in the final");
+  assert.equal(by({ lead: "points-race", seats: [{ place: 1, value: 9 }, { place: 1, value: 9 }] }), null);
+  assert.deepEqual([W.sayHow("Riley won", "by 6 points"), W.sayHow("You won", "last one standing"), W.sayHow("All 4 tied", null)], ["Riley won by 6 points", "You won, last one standing", "All 4 tied"]);
+});
+
 test("newest first by the day each ended, not by its show's name or number", () => {
   const w = wonFrom([game("a", "s51", ["ann", "bo"]), game("b", "s50", ["ann", "bo"]), game("t", "t4", ["bo", "ann"])], people, { day: { a: "2026-12-17T01:00:00.000Z", b: "2026-05-21T01:00:00.000Z", t: "2026-12-20T01:00:00.000Z" } });
   assert.deepEqual([w.games.map((g) => g.id), w.bands.map((b) => b.name)], [["t", "a", "b"], ["Traitors 4", "Survivor 51", "Survivor 50"]]);

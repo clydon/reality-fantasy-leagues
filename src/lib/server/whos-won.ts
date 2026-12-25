@@ -5,6 +5,7 @@ import { seasonTail } from "@/lib/game/season-name.js";
 import { epName, showWords } from "@/lib/game/show-words";
 import { kindOf } from "@/lib/game/spans";
 import type { WonBand, WonIn, WonRowIn } from "@/lib/game/whos-won";
+import { byWords } from "@/lib/game/whos-won-words";
 import { leagueName } from "@/lib/sports/matchup";
 import { seasonYear } from "@/lib/sports/season-year";
 import type { SeasonHeader } from "./show-space";
@@ -21,8 +22,6 @@ function bandOf(h: SeasonHeader): WonBand {
 }
 
 const wordsOf = (h: SeasonHeader) => showWords(h.show.terms, h.gameNames);
-/** How it was won, after who won it has been said: "won by 6 points" is "by 6 points", "won · last one standing" its end, "won the final" "in the final". */
-const howOf = (how: string | null | undefined): string | null => how?.replace(/^won\s*·\s*/, "").replace(/^won\s+/, "").replace(/^the /, "in the ") || null;
 /** Level at the top: on what, where the game is won on an amount. */
 const levelOn = (top: { total: number; side?: unknown }[], unit: string | null): string | null =>
   top.length > 1 && unit && top.every((r) => r.total === top[0].total) && top[0].total ? `level on ${amountOf(top[0].total, unit as Parameters<typeof amountOf>[1])}` : null;
@@ -92,7 +91,7 @@ export function wonInOf(g: GameStanding, header: SeasonHeader, o: { airAt: strin
     span: g.span?.name ?? null,
     // The day its last episode aired, or, for a season that was over already, the day it was made.
     at: Math.max(o.airAt ? Date.parse(o.airAt) : 0, o.madeAt ?? 0),
-    how: howOf(o.how) ?? (g.coop || g.matchups || g.teams || g.pool ? null : levelOn(top, unit)),
+    how: byWords(o.how) ?? (g.coop || g.matchups || g.teams || g.pool ? null : levelOn(top, unit)),
     coop: g.coop ? (g.coop.result ?? "open") : null,
     twice: o.twice,
   });
@@ -123,7 +122,7 @@ export function wonInOfView(g: WonView, header: SeasonHeader, o: { ended: number
     what: header.sportsLeague ? (o.what ?? null) : null,
     span: o.span ?? null,
     at: Math.max(o.airAt ? Date.parse(o.airAt) : 0, o.madeAt ?? 0),
-    how: howOf(g.wonBy),
+    how: byWords(g.wonBy),
     coop: g.coop ? (g.coop.result ?? "open") : null,
   });
 }

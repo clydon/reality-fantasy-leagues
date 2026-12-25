@@ -27,8 +27,11 @@ const are = (ids: number[], me: number) => (ids.length > 1 || ids[0] === me ? "�
 
 // ---------- one game ----------
 
-/** Whether how it was won runs on from who won it ("by 6 points"), or wants a pause ("last one standing"). */
-const joins = (by: string) => /^(by|with|in) /.test(by);
+/** How a finished game was won, after who won it has been said: modules.ts endHowOf's words without the "won" ("won by 6 points" is "by 6 points", "won ·
+ *  last one standing" its end, "won the final" "in the final"). Null where nothing but the winner's name says it. */
+export const byWords = (how: string | null | undefined): string | null => how?.replace(/^won\s*·\s*/, "").replace(/^won\s+/, "").replace(/^the /, "in the ") || null;
+/** The two as one line: "Riley won by 6 points", or, where it wants a pause, "Riley won, last one standing". */
+export const sayHow = (said: string, by: string | null | undefined): string => (by ? `${said}${/^(by|with|in) /.test(by) ? " " : ", "}${by}` : said);
 /** Who won a game: "Riley won", "Riley won again", "You and Riley shared it", "Nobody scored", "You all won it, together". */
 export function wonWords(w: Won, g: WonGame, me: number): string {
   if (g.together) return g.together === "won" ? "You all won it, together" : g.together === "lost" ? "The show beat all of you" : "It ended undecided";
@@ -38,9 +41,9 @@ export function wonWords(w: Won, g: WonGame, me: number): string {
   return `${namesOf(w, ids, me)} won${g.twice ? " again" : ""}`;
 }
 /** The same with how: "Riley won by 4 points", "Riley won, last one standing". */
-export const wonLine = (w: Won, g: WonGame, me: number): string => `${wonWords(w, g, me)}${g.how && !g.nobody ? `${joins(g.how) ? " " : ", "}${g.how}` : ""}`;
+export const wonLine = (w: Won, g: WonGame, me: number): string => sayHow(wonWords(w, g, me), g.nobody ? null : g.how);
 /** The game, and how it was won: "Couch Cup by 4 points", "Couch Cup, last one standing". */
-export const howLine = (g: WonGame): string => `${g.name}${g.how && !g.nobody ? `${joins(g.how) ? " " : ", "}${g.how}` : ""}`;
+export const howLine = (g: WonGame): string => sayHow(g.name, g.nobody ? null : g.how);
 
 /** A row read aloud: "Couch Cup, Survivor 51: Riley 1st, Sam 2nd, you 3rd". */
 export function rowSays(w: Won, g: WonGame, me: number): string {
