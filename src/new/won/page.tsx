@@ -68,11 +68,13 @@ interface Props {
   me: string;
   /** The screen under it, as Back says it. */
   door: string;
+  /** A season's name and picture, where the screen under it has them already: they stand while the read's on its way. */
+  early?: WonBand;
   /** It never came: ask again. */
   retry?: (() => unknown) | null;
 }
 
-function Pages({ pages, won, again, couchId, me, door, retry }: Props) {
+function Pages({ pages, won, again, couchId, me, door, early, retry }: Props) {
   const { stack, open, back } = useLevels(pages);
   const { data: home } = useHome();
   const couch = home?.couches.find((c) => c.id === couchId);
@@ -90,7 +92,8 @@ function Pages({ pages, won, again, couchId, me, door, retry }: Props) {
         const l = stack[at];
         const under = stack[at - 1];
         const common = { open: !!l, onClose: at === top ? back : () => {}, back: under ? nameOf(under) : !at && l && onItsOwn() ? door : "Back" };
-        const wait = retry ? <DidntLoad again={retry} /> : <Waiting />;
+        const season = l?.k === "band" || l?.k === "season";
+        const wait = retry ? <DidntLoad again={retry} /> : <Waiting season={season} />;
         const reading = (w: Won, body: ReactNode) => (
           <WonRead won={w} all={won} me={me} couchId={couchId} again={again}>
             {body}
@@ -104,9 +107,9 @@ function Pages({ pages, won, again, couchId, me, door, retry }: Props) {
           );
         if (l.k === "band" || l.k === "season") {
           const w = !won ? null : l.k === "season" ? seasonIn(won, l.id) : { ...won, bands: won.bands.filter((b) => b.id === l.id), games: won.games.filter((g) => g.band === l.id), runs: won.runs.filter((r) => r.band === l.id), on: won.on.filter((g) => g.band === l.id) };
-          const band: WonBand | undefined = w?.bands[0];
+          const band: WonBand | undefined = w?.bands[0] ?? (l.k === "season" ? early : undefined);
           return (
-            <PushedPage key={at} {...common} title={band?.name ?? "Games won"} head={band ? <SeasonHead band={band} line={seasonWords(w!, w!.people.findIndex((p) => p.id === me))} /> : undefined}>
+            <PushedPage key={at} {...common} title={band?.name ?? "Games won"} head={band ? <SeasonHead band={band} line={w && seasonWords(w, w.people.findIndex((p) => p.id === me))} /> : undefined}>
               {w ? reading(w, <Season whole={whole(at)} />) : wait}
             </PushedPage>
           );
@@ -124,13 +127,23 @@ function Pages({ pages, won, again, couchId, me, door, retry }: Props) {
   );
 }
 
-const Waiting = () => (
-  <div aria-busy role="status" aria-label="Loading" className="animate-pulse px-4 pt-6 motion-reduce:animate-none">
-    <div className="flex items-center gap-4">
-      <span className="size-24 flex-none rounded-[3px] bg-card" />
-      <span className="h-20 flex-1 rounded-[3px] bg-card" />
-    </div>
-    <div className="mt-8 h-[320px] rounded-[4px] bg-card" />
+/** Till the read's here: a face and its sentence over the table, or a season's games, a card each. */
+const Waiting = ({ season }: { season: boolean }) => (
+  <div aria-busy role="status" aria-label="Loading" className={`animate-pulse px-4 motion-reduce:animate-none ${season ? "pt-2" : "pt-6"}`}>
+    {season ? (
+      <>
+        <div className="h-[172px] rounded-[6px] bg-card" />
+        <div className="mt-2.5 h-[172px] rounded-[6px] bg-card" />
+      </>
+    ) : (
+      <>
+        <div className="flex items-center gap-4">
+          <span className="size-24 flex-none rounded-[3px] bg-card" />
+          <span className="h-20 flex-1 rounded-[3px] bg-card" />
+        </div>
+        <div className="mt-8 h-[320px] rounded-[4px] bg-card" />
+      </>
+    )}
   </div>
 );
 const NoGame = ({ name }: { name: string }) => <p className="type-body px-4 pt-7 text-muted-foreground">{name ? `No finished game with ${name} yet.` : "They aren’t in any of these games."}</p>;
@@ -143,11 +156,12 @@ export function WhosWon({ hub, couchId, me, on }: { hub: CouchHub | undefined; c
 }
 const HOME: Record<string, Level> = { won: { k: "all" }, trophies: { k: "all" } };
 
-/** Over a show's Games tab: that season. The couch's own read, so its numbers are Who's won's, asked for once it's opened; on no couch, the tab's own. */
+/** Over a show's Games tab: that season. The couch's own read, so its numbers are Who's won's, asked for once it's opened (its name and picture are the
+ *  tab's, there already); on no couch, the tab's own. */
 export function SeasonWon({ seasonId, couchId, own }: { seasonId: string; couchId: string | null; own: Won | undefined }) {
   const me = useMe();
   const open = useSearchParams().get("page") === "archive";
   const q = useCouchHub(open ? couchId : null);
   const won = couchId && !q.isError ? q.data?.won : own;
-  return <Pages pages={{ archive: { k: "season", id: seasonId } }} won={won} again={q.data?.again ?? []} couchId={couchId && !q.isError ? couchId : null} me={me.id} door="Games" />;
+  return <Pages pages={{ archive: { k: "season", id: seasonId } }} won={won} again={q.data?.again ?? []} couchId={couchId && !q.isError ? couchId : null} me={me.id} door="Games" early={own && seasonIn(own, seasonId).bands[0]} />;
 }

@@ -75,8 +75,24 @@ async function main() {
       const door = await text(p, "[data-finished]");
       check(Number(/(\d+) finished games/.exec(door)?.[1]) + ended === 57, "alex · the row counts the rest of the 57 finished games", `${door}, and ${ended} over it`);
       check(!(await wide(p)), "alex · the tab fits the screen");
+      // The season opens on its name and picture, which the tab has; its numbers are the couch's read, asked for once, however slow that is.
+      let asked = 0;
+      await p.route("**/api/couches/*/hub*", async (r) => {
+        asked++;
+        await new Promise((f) => setTimeout(f, 1500));
+        await r.continue().catch(() => {});
+      });
       await p.locator("[data-finished]").click();
+      await p.waitForTimeout(450);
+      const at = await p.evaluate(() => {
+        const page = [...document.querySelectorAll('[role="dialog"]')].filter((d) => d.getBoundingClientRect().width).pop();
+        return { name: page?.querySelector("h1")?.innerText ?? "", waits: !!page?.querySelector('[aria-busy="true"]'), done: !!page?.querySelector("[data-season-page]") };
+      });
+      check(/\S/.test(at.name) && at.waits !== at.done, "alex · the season's name is up at once, over its games or what stands in for them", JSON.stringify(at));
       await p.locator("[data-season-page] [data-run]").waitFor({ timeout: 30000 });
+      await p.waitForTimeout(600);
+      check(asked <= 1, "alex · and the couch's read is asked for once at most", `${asked} times`);
+      await p.unroute("**/api/couches/*/hub*");
       check(/won the most[\s\S]*of 57 games/i.test(await text(p, "[data-run]")), "alex · one-episode games are one thing: whose the most were, of 57", (await text(p, "[data-run]")).slice(0, 200));
       const each = await p.locator("[data-run-game]").allInnerTexts();
       check(each.length === 6 && each.every((x) => !/\[object|undefined|null/.test(x) && /won/i.test(x)), "alex · then the last six, each saying who won it", each.slice(0, 4).join(" | "));

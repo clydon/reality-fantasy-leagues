@@ -221,8 +221,8 @@ function AgainstEach({ onPerson }: { onPerson: (id: string) => void }) {
 
 // ---------- a season ----------
 
-/** A season's own top: its picture, its name, what it came to. */
-export function SeasonHead({ band, line }: { band: WonBand; line: string }) {
+/** A season's own top: its picture, its name, what it came to (null while that's on its way: its line's room is kept). */
+export function SeasonHead({ band, line }: { band: WonBand; line: string | null }) {
   return (
     <div className="relative isolate flex min-h-[214px] flex-col justify-end overflow-hidden px-4 pb-5">
       <ShowArt seasonId={`won-page-${band.id}`} artUrl={band.wide ?? band.art} name={band.name} bare position="50% 30%" className="absolute inset-0 -z-[2] size-full" />
@@ -230,7 +230,7 @@ export function SeasonHead({ band, line }: { band: WonBand; line: string }) {
       <h1 tabIndex={-1} className="type-title text-balance outline-none [text-shadow:0_2px_20px_rgba(0,0,0,.45)]">
         {band.name}
       </h1>
-      <p data-season-line className="type-row mt-2.5 text-pretty text-white/85">{line}</p>
+      <p data-season-line className="type-row mt-2.5 text-pretty text-white/85">{line ?? "\u00a0"}</p>
     </div>
   );
 }
