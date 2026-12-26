@@ -23,7 +23,8 @@
 //                 (derivedTags), or the rulebook's own for it (momentNotes[id].tags; [] for none)
 //   place         a finishing place, everybody's (a full order's `places`): its number is where they came, so it's never added up like a count
 //   off           only with { includeOff: true }: built, but switched off (momentsOff, or a couch's own copy's
-//                 momentNotes[id].off: Make it ours, step 6b part 3)
+//                 momentNotes[id].off: Make it ours, step 6b part 3; or, on a story, what recaps can't be
+//                 trusted with, whatever its rulebook says: story-moments.js)
 //
 // Ids are `${itemId}${Template}` ("immunityChallengeWon"), or the item's own id for a way out and a moment
 // added by hand, so they never change when something is renamed. Suggested points come from the template
@@ -31,6 +32,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS on purpose, see index.js */
 const { kindOf, partWord, cap, groupKinds, hasGroupWin, winsOf } = require('./rulebook-schema.js');
 const { isReturn } = require('../stints.js');
+const { pares, holdsOnStory } = require('./story-moments.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 const list = (v) => (Array.isArray(v) ? v : []);
@@ -445,8 +447,9 @@ function momentsFor(blocks, { includeOff = false, places = includeOff } = {}) {
   const points = (blocks.points && typeof blocks.points === 'object' && blocks.points) || {};
   const notes = (blocks.momentNotes && typeof blocks.momentNotes === 'object' && blocks.momentNotes) || {};
   const kind = kindOf(blocks);
-  // Switched off where it's built, or by a note (a couch's own copy chooses what counts whatever builds it).
-  const isOff = (m) => !!m.off || !!(notes[m.id] && notes[m.id].off);
+  // Switched off where it's built, or by a note (a couch's own copy chooses what counts whatever builds it); on a story, whatever doesn't hold is (story-moments.js).
+  const story = pares(blocks);
+  const isOff = (m) => !!m.off || !!(notes[m.id] && notes[m.id].off) || (story && !holdsOnStory(m, blocks));
   return all
     .filter((m) => (includeOff || !isOff(m)) && (places || !m.place))
     .map((m) => (isOff(m) && !m.off ? { ...m, off: true } : m))

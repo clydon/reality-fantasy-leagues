@@ -14,6 +14,7 @@ import type { LeagueSettings, LeagueState } from "@/lib/game/types";
 import { inForceEdits, rulebookForLeague, seasonRulebook } from "@db/rulebooks.js";
 import { resolveFormat } from "@db/show-formats.js";
 import { toldAt } from "@/lib/game/formats/told.js";
+import { goneIds, heldData, isStory } from "@/lib/game/formats/story-moments.js";
 import { asKnown } from "./known-rules";
 import type { SessionUser } from "./auth-helpers";
 import { unsettledFacts } from "./community-results";
@@ -65,6 +66,8 @@ export interface SeasonStats extends CastStats {
   /** Where the season is at your mark, on one whose rulebook has it in more than one stage: the last to begin, its first episode, and what
    *  everyone's in ("pair"; null: each on their own). */
   stage: SeasonStage | null;
+  /** A story: its people are told in words (every-stat.ts `story`), never counted. */
+  story?: true;
 }
 
 /** An episode the season turned at: a stage of it began (`stage`, with a line on what's different from it on: stage-line.ts), or the groups changed. */
@@ -132,7 +135,21 @@ export interface SeasonFactsFor {
   decided: DecisionFact[];
   /** The latest episode with accepted results, whether you've seen it or not (only compared with your mark, never shown). */
   latest: number;
+  /** On a story, the results its people aren't counted by any more (formats/story-moments.js): none of them is in `facts` or `decided`. Empty on any other show. */
+  gone: Set<string>;
 }
+
+/** A story's results with none it isn't counted by. A night that had only those is one nobody left on, so it reads as in, never as still to come. */
+function holding(decisions: DecisionFact[], gone: Set<string>): DecisionFact[] {
+  if (!gone.size) return decisions;
+  const kept = decisions.filter((d) => !(d.kind === "event" && gone.has(d.applied?.eventType || d.event_type || "")));
+  const said = new Set(kept.map((d) => d.episode_number));
+  const quiet = [...new Set(decisions.map((d) => d.episode_number))].filter((n) => !said.has(n));
+  return [...kept, ...quiet.map((n) => ({ ...decisions.find((d) => d.episode_number === n)!, kind: "noexit" as const, castaway_name: "", method: "", event_type: "", jury_votes: null, units: null, applied: null }))];
+}
+/** The same of a game's own results, for a season with none of its own. */
+const holdingIn = (state: LeagueState, gone: Set<string>): LeagueState =>
+  gone.size ? { ...state, episodes: state.episodes.map((e) => ((e.scoringEvents ?? []).some((x) => gone.has(x.type)) ? { ...e, noExit: e.noExit || !(e.events ?? []).length, scoringEvents: e.scoringEvents.filter((x) => !gone.has(x.type)) } : e)) } : state;
 
 /** A rulebook's blocks as they are at where you are: its in-force edits applied (a moment an edit added gets its stat
  *  column, docs/PLAN-maker-scoring.md step 1), as Backstage's scoring reads them. */
@@ -180,7 +197,7 @@ export async function seasonFactsFor(user: SessionUser | null, seasonId: string,
     game && state && user ? pool.query("SELECT player_id FROM league_memberships WHERE league_id = $1 AND user_id = $2", [game.leagueId, user.id]).then((r) => (r.rows[0]?.player_id as string | undefined) ?? null) : null,
     game && state ? rulebookForLeague(shared, { leagueId: game.leagueId, settings: state.settings, season: seasonId }) : null,
   ]);
-  const decisions = all.filter((d) => d.episode_number <= mark);
+  const past = all.filter((d) => d.episode_number <= mark);
   const season = seasonRows[0] ?? { format: null, tribesFrom: null, approved: false };
 
   // What scores, and the rulebook that names it: the game's, else the season's own (as How it works reads them).
@@ -207,6 +224,15 @@ export async function seasonFactsFor(user: SessionUser | null, seasonId: string,
       : ({ showFormat: format.id, showFormatData: isBuiltInFormat(format.id) ? null : format.data } as Partial<LeagueSettings>);
     book = row?.blocks ? await bookOf(row, mark) : rulebookFor(format.id, format.data);
   }
+  // What a story keeps of its people, in a game made before it kept only that too: the game's own pages have its rules whole, the show's never do (formats/story-moments.js).
+  const gone = goneIds(book.blocks, book.aliases);
+  if (gone.size) {
+    const blocks = { ...book.blocks, everything: undefined };
+    book = { ...book, blocks };
+    if (settings.rulebook) settings.rulebook = { ...settings.rulebook, data: heldData(settings.rulebook.data, blocks, book.aliases) };
+    if (view) view = holdingIn(view, gone);
+  }
+  const decisions = holding(past, gone);
 
   // The season's results, or (none accepted yet) the game's own as you've seen them. Once the phase that ends the groups has begun (the
   // merge), everyone still in is on one, recorded or not (one-group.ts), so a watcher's cast reads as a player's does.
@@ -235,6 +261,7 @@ export async function seasonFactsFor(user: SessionUser | null, seasonId: string,
     holdingFacts: decisions.filter((d) => d.kind === "holding").map((d) => holdingFact(d as never)),
     holdings: ledger(decisions.filter((d) => d.kind === "holding").map((d) => holdingFact(d as never))),
     latest: all.reduce((n, d) => Math.max(n, d.episode_number), 0),
+    gone,
   };
 }
 
@@ -289,6 +316,7 @@ export async function seasonStats(user: SessionUser, seasonId: string, couchId: 
     table: showTable({ ...stats, cast, seenThrough: seenThrough !== null && f.latest > seenThrough ? seenThrough : null, properties: views }, f.book.blocks, { aliases: f.book.aliases?.events ?? null }),
     turns: await seasonTurns(seasonId, f),
     stage: await stageAt(seasonId, f.mark).catch(() => null),
+    ...(isStory(f.book.blocks) ? { story: true as const } : {}),
   };
 }
 

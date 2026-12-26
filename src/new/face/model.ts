@@ -109,6 +109,8 @@ export interface FaceCard {
   counts: Count[];
   /** The parts' names in the row that jumps to them. */
   jumps: { nights: string; stats: string; story: string };
+  /** Somebody in a story: what's known of them in words, the newest episode first (`big`: killed off, got together), in place of nights, stats and a list of moments: nothing's counted there. */
+  told?: { n: number; title: string; /** The episode's own name, and a picture from it. */ name?: string | null; still?: string | null; big: string[]; words: string[] }[];
   votes: { said: string; rows: VoteRow[] } | null;
   stats: { title: string; said: string; groups: { label: string; rows: StatRow[] }[] };
   story: { title: string; said: string; about: string[]; nights: { n: number; title: string; words: string }[] };
@@ -196,6 +198,13 @@ function countedFor(g: GameView | null, id: string | undefined, n: number): stri
 /** The rulebook's way out as a person says it: "Banished at the Round Table" is "Banished", "Lost The Gulag" is "Lost the Gulag". */
 const HOW_SHORT = (how: string | null) => cap((how ?? "Out").replace(/ (?:at|by) the .*$/i, "").replace(/ (Out|The|Of|In)\b/g, (w) => w.toLowerCase()));
 
+/** The big things that have happened to somebody in a story, as far as you've seen, in order: got together, broke up, written out, killed off. */
+export function bigOf(c: CastStat, d: SeasonStats): { ep: number; words: string }[] {
+  const name = new Map(d.stats.filter((s) => s.key !== "points" && !s.amount).map((s) => [s.key, s.name]));
+  const did = c.events.flatMap(([ep, key, , n]) => (name.has(key) ? [{ ep, words: `${shortly(name.get(key)!)}${n > 1 ? ` ×${n}` : ""}` }] : []));
+  return [...did, ...(c.out !== null && !c.finish ? [{ ep: c.out, words: HOW_SHORT(c.how) }] : [])].sort((a, b) => a.ep - b.ep);
+}
+
 /** Where they came each episode, on a show that puts everybody in order (a race), and how many there were; or what they were scored (`score`: the best
  *  anybody's had, what the bars are drawn against). */
 export type Places = { say: string; of: (number | null)[]; field: number[]; score?: number };
@@ -209,9 +218,11 @@ export interface About {
   /** A show nobody's voted off (a boat): what they do says more than "still in". */
   noExits?: boolean;
   places?: Places | null;
+  /** Each seen episode's name, and a picture from it, for a story's. */
+  nights?: Map<number, { name: string | null; still: string | null }>;
 }
 
-export function castCard({ stats: d, every, games, name, from = {}, words = { episode: "Episode", ep: "Ep" }, noExits = false, places = null }: About): FaceCard | null {
+export function castCard({ stats: d, every, games, name, from = {}, words = { episode: "Episode", ep: "Ep" }, noExits = false, places = null, nights: seen }: About): FaceCard | null {
   const c: CastStat | undefined = d.cast.find((x) => same(x.name, name));
   if (!c) return null;
   // A team of two race (or dance) as one: both of them, by their whole names.
@@ -240,8 +251,11 @@ export function castCard({ stats: d, every, games, name, from = {}, words = { ep
   const now = holds && c.out === null ? holding(holds, c, Math.max(0, ...d.cast.map((x) => x.out ?? 0))) : null;
   const back = lastAway(c);
 
+  const inStory = !!every.story && !countingGames(games, from).length;
   const standing: FaceCard["standing"] =
-    c.finish === "won"
+    inStory && c.out !== null && !c.finish
+      ? { word: `${bigOf(c, d).at(-1)!.words}, ${words.episode} ${c.out}`, tone: "out" }
+    : c.finish === "won"
       ? { word: told("Won the season"), tone: "won" }
       : c.finish === "final"
         ? { word: c.role ? `${a} ${c.role}, final ${finals}` : `Final ${finals}`, tone: "final" }
@@ -338,6 +352,8 @@ export function castCard({ stats: d, every, games, name, from = {}, words = { ep
     else counts.unshift(raced);
   }
   const nights = counts[0].nights;
+  // (A game made while a story was still counted has its nights and its points to its end.)
+  const inWords = every.story && !scoring.length ? storyOf(c, d, every, words).map((x) => ({ ...x, ...seen?.get(x.n) })) : undefined;
 
   const chart = book.by.get(VOTES.chart);
   const right = book.by.get(VOTES.right);
@@ -385,6 +401,7 @@ export function castCard({ stats: d, every, games, name, from = {}, words = { ep
     nightsTitle: `${words.episode} by ${words.episode.toLowerCase()}`,
     counts,
     jumps: { nights: `${words.episode}s`, stats: "Stats", story: "Story" },
+    ...(inWords ? { told: inWords, best: null } : {}),
     votes: chart && voteRows.length ? { said: ofRight ? `${right!.label} ${numberOf(right!, ofRight)}` : `${voteRows.length} ${voteRows.length === 1 ? "night" : "nights"}`, rows: voteRows } : null,
     stats: { title: "Every stat", said: count ? `${count} ${count === 1 ? "stat" : "stats"}` : "None yet", groups },
     story: {
@@ -397,6 +414,15 @@ export function castCard({ stats: d, every, games, name, from = {}, words = { ep
         .reverse(),
     },
   };
+}
+/** What a story has told of somebody, an episode at a time, the newest first: what happened to them, and the write-up's own sentences that name them. */
+function storyOf(c: CastStat, d: SeasonStats, every: EveryStat, words: { episode: string }): NonNullable<FaceCard["told"]> {
+  const i = every.people.findIndex((p) => p.name === c.name);
+  const said = every.story!.told.filter((t) => t.who.includes(i));
+  const big = bigOf(c, d);
+  return [...new Set([...said.map((t) => t.ep), ...big.map((b) => b.ep)])]
+    .sort((a, b) => b - a)
+    .map((n) => ({ n, title: `${words.episode} ${n}`, big: [...new Set(big.filter((b) => b.ep === n).map((b) => b.words))], words: said.filter((t) => t.ep === n).map((t) => t.words) }));
 }
 /** The last thing that's true of them since somebody left: a title won, or being up to go, until something takes it off them. */
 function holding(h: Holds, c: CastStat, since: number): string | null {

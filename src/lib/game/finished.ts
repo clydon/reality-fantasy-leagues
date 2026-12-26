@@ -42,6 +42,9 @@ export function wasA(role: string | null | undefined, how?: string | null): stri
   return `${/^[aeiou]/i.test(role) ? "an" : "a"} ${role}`;
 }
 
+/** A story's way out as it's said of somebody: "Character Killed Off", as its rulebook has it, is "Killed off" beside their name. Any other as it is. */
+export const plainWay = (how: string): string => (/^characters?\s+\S/i.test(how) ? how.replace(/^characters?\s+/i, "").toLowerCase().replace(/^./, (c) => c.toUpperCase()) : how);
+
 /** Having been there when a season nobody wins ended, as a person's own (a crew's one ending is "Season Ends", which is the season's, not theirs). */
 export const FINISHED_IT = "Finished the season";
 /** Whoever was there when a season nobody wins ended, by how it ended for them (most shows have the one way), with how many as a sentence:

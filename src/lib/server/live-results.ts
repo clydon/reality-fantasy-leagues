@@ -1,3 +1,4 @@
+import { goneResults } from "@db/rulebooks.js";
 import { createHash } from "crypto";
 import { entryShapes } from "@/lib/game/formats/rulebook-entry.js";
 import { groupsEndAt } from "@/lib/game/formats/rulebook-compile.js";
@@ -254,8 +255,9 @@ export async function researchFacts(seasonId: string, n: number): Promise<Resear
   );
   // In research's order (who went home first, first: Score it by stage shows one a vote).
   if (!rows.length) return null;
+  const gone = rows.some((r) => r.kind === "event") ? new Set(await goneResults(pool, seasonId)) : new Set<string>();
   return rows
-    .filter((r) => r.kind !== "noexit")
+    .filter((r) => r.kind !== "noexit" && !(r.kind === "event" && gone.has(`${seasonId}|${r.event_type}`)))
     .map((r) => ({ kind: r.kind as ResearchFact["kind"], castawayName: r.castaway_name, eventType: r.event_type, method: r.method }));
 }
 

@@ -20,7 +20,8 @@ const fits = (blocks, compiled) => gamesFor(blocks, compiled).filter((g) => g.fi
 test("what fits each kind: a competition all three, a series Weekly Lineup, a sport the draft and the pool, talk its weekly games", () => {
   for (const id of ["survivor", "traitors", "challenge"]) assert.deepEqual(fits(BUILT_IN_BLOCKS[id].blocks), ["survivalPool", "weeklyLineup", "outlast"], id);
   assert.deepEqual(fits(LIBRARY["the-amazing-race"].blocks, LIBRARY["the-amazing-race"].compiled), ["survivalPool", "weeklyLineup", "outlast"], "a leg's pit stop sends a team home");
-  for (const id of ["below-deck", "scrubs", "the-real-housewives-of-beverly-hills"]) assert.deepEqual(fits(LIBRARY[id].blocks, LIBRARY[id].compiled), ["weeklyLineup"], id);
+  assert.deepEqual(fits(LIBRARY.scrubs.blocks, LIBRARY.scrubs.compiled), [], "nobody in a story is scored by what they do");
+  for (const id of ["below-deck", "the-real-housewives-of-beverly-hills"]) assert.deepEqual(fits(LIBRARY[id].blocks, LIBRARY[id].compiled), ["weeklyLineup"], id);
   assert.deepEqual(fits(LIBRARY["world-series"].blocks, LIBRARY["world-series"].compiled), ["weeklyLineup", "survivalPool"]);
   const talk = gamesFor(LIBRARY["saturday-night-live"].blocks);
   assert.deepEqual(talk.filter((g) => g.fits).map((g) => [g.key, g.soon, g.type]), [["weeklyBingo", null, "weekly-bingo"], ["weeklyCalls", null, "weekly-calls"]], "both start (step 12)");

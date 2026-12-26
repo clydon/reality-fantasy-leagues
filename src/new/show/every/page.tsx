@@ -5,7 +5,7 @@
 import { useEffect, useMemo, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { called } from "@/lib/game/cast-name.js";
-import { bookOf } from "@/lib/stats/every";
+import { bookOf, type EveryStat } from "@/lib/stats/every";
 import { useEveryStat } from "../../data";
 import { NavLink, useNav } from "../../nav";
 import { paths } from "../../routes";
@@ -17,7 +17,7 @@ import { StatPage } from "./stat";
 import { TablePage } from "./table";
 
 /** What the pages read, once it's in. `on`: not before it's wanted (Tonight's boards, once they're near). */
-export function useEvery(seasonId: string, show: ShowData, on = true): { ctx: Ctx | null; error: Error | null; retry: () => void } {
+export function useEvery(seasonId: string, show: ShowData, on = true): { ctx: Ctx | null; /** The read itself, for what isn't counted (a story's). */ read: EveryStat | null; error: Error | null; retry: () => void } {
   const couchId = show.couch?.id ?? null;
   // Which couch's games is known with the home: a first read without it would be a watcher's.
   const read = useEveryStat(seasonId, couchId, on && !!show.header && (!!show.home || !!show.readOnly));
@@ -25,7 +25,7 @@ export function useEvery(seasonId: string, show: ShowData, on = true): { ctx: Ct
   const book = useMemo(() => (read.data ? bookOf(read.data, complete) : null), [read.data, complete]);
   const { words, header } = show;
   const ctx = useMemo((): Ctx | null => (book && header ? { seasonId, couchId, show, book, complete, call: (name) => book.who.get(name)?.first ?? called(name), ep: words.ep, episode: words.episode } : null), [book, header, seasonId, couchId, show, complete, words]);
-  return { ctx, error: read.error as Error | null, retry: () => void read.refetch() };
+  return { ctx, read: read.data ?? null, error: read.error as Error | null, retry: () => void read.refetch() };
 }
 
 /** The page the address names: its frame shows it (screens/show-space.tsx), whether a tap or a link opened it. */

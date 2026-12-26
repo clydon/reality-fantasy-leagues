@@ -157,7 +157,7 @@ export async function resultsRecord(user: SessionUser, seasonId: string, couchId
     return pages.push(url) - 1;
   };
   let facts: RecordFact[] = rows
-    .filter((r) => r.kind !== "noexit")
+    .filter((r) => r.kind !== "noexit" && !(r.kind === "event" && view.gone.has(r.type)))
     .map((r) => ({
       id: r.id,
       ep: r.ep,
@@ -174,7 +174,7 @@ export async function resultsRecord(user: SessionUser, seasonId: string, couchId
   if (h && !h.readOnly) {
     const mark = Math.min(through, h.mark ?? through);
     const { nights, own } = nightsOf(h.state, h.playerId, mark);
-    facts = withOwn(facts, own, rulings, { id: h.game.leagueId, name: h.game.name });
+    facts = withOwn(facts, own.filter((o) => !(o.kind === "event" && view.gone.has(o.type))), rulings, { id: h.game.leagueId, name: h.game.name });
     game = { id: h.game.leagueId, name: h.game.name, nights };
   }
 

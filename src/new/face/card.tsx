@@ -65,7 +65,7 @@ export function FaceCardSheet({ card, who, from = {}, choose, foot, acts = {}, m
     <Sheet
       open={open}
       onOpenChange={onOpenChange}
-      tall
+      tall={!(card?.told && !card.told.length && !card.games?.length && !card.photos[0])}
       clear
       plain={plain}
       cover={<Cover card={head} />}
@@ -118,12 +118,14 @@ function Cover({ card }: { card: Pick<FaceCard, "called" | "photos" | "standing"
 }
 
 type PartId = "games" | "nights" | "votes" | "stats" | "story";
-const partsOf = (card: FaceCard): PartId[] => [...(card.games ? (["games"] as const) : []), "nights", ...(card.votes ? (["votes"] as const) : []), "stats", "story"];
+/** Somebody in a story has your games and what's been told of them; a part with nothing in it isn't there. */
+const partsOf = (card: FaceCard): PartId[] => (card.told ? [...(card.games?.length ? (["games"] as const) : []), ...(card.told.length ? (["story"] as const) : [])] : [...(card.games ? (["games"] as const) : []), "nights", ...(card.votes ? (["votes"] as const) : []), "stats", "story"]);
 
 /** The parts, always under the head in their order, the one you're at lit: opened partway down, the card still says what's above. */
 function Jumps({ card, at, onJump }: { card: FaceCard; at: PartId | null; onJump: (id: PartId) => void }) {
   const word: Record<PartId, string> = { games: "Games", votes: "Votes", ...card.jumps };
   const ids = partsOf(card);
+  if (ids.length < 2) return null;
   return (
     <nav aria-label="On this card" data-jumps className="flex flex-none gap-1 border-b border-border px-2">
       {ids.map((id) => {
@@ -177,19 +179,21 @@ function Body({ card, from, lead, acts, more, box, jump, onAt }: { card: FaceCar
   }, []);
 
   const parts: Record<PartId, ReactNode> = {
-    games: card.games && <Games key="games" rows={card.games} from={from.game ?? null} called={card.called} acts={acts} />,
-    nights: <Nights key="nights" card={card} at={night} onAt={setNight} acts={acts} />,
-    votes: card.votes && (
+    games: card.games && (!card.told || card.games.length > 0) && <Games key="games" rows={card.games} from={from.game ?? null} called={card.called} acts={acts} />,
+    nights: !card.told && <Nights key="nights" card={card} at={night} onAt={setNight} acts={acts} />,
+    votes: card.votes && !card.told && (
       <Fold key="votes" id="votes" title="Votes" said={card.votes.said} shut={!!shut.votes} onFlip={() => flip("votes")}>
         <Votes rows={card.votes.rows} called={card.called} from={from.votes ? (from.night ?? null) : null} ep="Ep" />
       </Fold>
     ),
-    stats: (
+    stats: !card.told && (
       <Fold key="stats" id="stats" title={card.stats.title} said={card.stats.said} shut={!!shut.stats} onFlip={() => flip("stats")}>
         {card.stats.groups.length ? <Stats groups={card.stats.groups} from={from.stat ?? null} night={from.night ?? null} onEverybody={acts.onStat} /> : <Quiet>{card.none ?? "They fill in as you watch."}</Quiet>}
       </Fold>
     ),
-    story: (
+    story: card.told ? (
+      <ToldOf key="story" told={card.told} photo={card.games?.length ? null : card.photos[0]} more={more} />
+    ) : (
       <Fold key="story" id="story" title={card.story.title} said={card.story.said} shut={!!shut.story} onFlip={() => flip("story")}>
         <Story story={card.story} />
         {more}
@@ -212,13 +216,43 @@ function Body({ card, from, lead, acts, more, box, jump, onAt }: { card: FaceCar
       )}
       {card.about.length > 0 && <p className="pb-2 pt-3.5 text-body-small leading-snug text-muted-foreground" data-about>{card.about.join(" ")}</p>}
       {order.map((id) => parts[id])}
-      {acts.onCompare && (
+      {acts.onCompare && !card.told && (
         <button type="button" data-compare onClick={acts.onCompare} className={`${press} flex min-h-[52px] w-full items-center gap-3 border-t border-border`}>
           <span className="type-row min-w-0 flex-1 font-bold">Compare {card.called} with somebody</span>
           <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
         </button>
       )}
     </div>
+  );
+}
+
+/** Somebody nothing's been told of yet: who they are, large. */
+const Portrait = ({ photo }: { photo: string | null }) => photo && <Face src={photo} className="mt-3 aspect-[4/5] w-full rounded-[3px]" />;
+
+/** What a story has told of somebody, by episode, the newest first: what happened to them, plainly, then the sentences that name them. */
+function ToldOf({ told, photo, more }: { told: NonNullable<FaceCard["told"]>; photo: string | null; more?: ReactNode }) {
+  if (!told.length) return more ?? <Portrait photo={photo} />;
+  return (
+    <section data-part="story" className="scroll-mt-1 pt-1.5">
+      {told.map((x, i) => (
+        <div key={x.n} data-told-night={x.n} className={i ? "mt-6" : "pt-3"}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- its listing's own picture */}
+          {x.still && <img src={x.still} alt="" className="mb-2.5 aspect-[16/9] w-full rounded-[3px] object-cover object-[50%_30%]" />}
+          <h3 className="type-small text-muted-foreground">{[x.title, x.name].filter(Boolean).join(" · ")}</h3>
+          {x.big.map((b) => (
+            <b key={b} data-big className="type-head mt-1 block leading-tight">
+              {b}
+            </b>
+          ))}
+          {x.words.map((w) => (
+            <p key={w} className="type-body mt-1 text-pretty leading-snug">
+              {w}
+            </p>
+          ))}
+        </div>
+      ))}
+      {more}
+    </section>
   );
 }
 

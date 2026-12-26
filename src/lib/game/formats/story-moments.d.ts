@@ -1,0 +1,20 @@
+import type { RulebookBlocks, RulebookCustomMoment } from "./rulebook-schema";
+import type { Moment } from "./rulebook-moments";
+
+/** Whether a rulebook is a story's: a scripted series. */
+export function isStory(blocks: unknown): boolean;
+/** Got together, Broke up: what a story's rulebook asks of two people. */
+export const TOGETHER: RulebookCustomMoment[];
+export const WATCH_MOST: number;
+export const WATCH_LETTERS: number;
+/** A story's rulebook as our AI is to have it, in place; what was left out, by name. */
+export function tidyStory(blocks: RulebookBlocks, opts?: { keep?: string[] }): string[];
+/** Whether a moment added to a rulebook is a person's, not our AI's. */
+export function byHand(m: Moment): boolean;
+/** Whether a moment a story's rulebook builds is one our AI is believed on, or a person's own. */
+export function holdsOnStory(m: Moment, blocks: RulebookBlocks): boolean;
+export function pares(blocks: unknown): boolean;
+/** The ids results are recorded under of what a story's rulebook has that doesn't hold; empty for any other show. */
+export function goneIds(blocks: unknown, aliases?: unknown): Set<string>;
+/** Rules compiled before, with only what holds. */
+export function heldData<T>(data: T, blocks: unknown, aliases?: unknown): T;

@@ -1,6 +1,6 @@
 import type { Bet, Castaway, LeagueState } from "./types";
 import StateLogic from "./state-logic.js";
-import { FINISHED_IT, type Finish } from "./finished";
+import { FINISHED_IT, plainWay, type Finish } from "./finished";
 
 // Small pure helpers ported from public/app.js. These are view-layer derivations, not part of
 // state-logic.js itself (they don't mutate state and aren't shared with the server), so they stay
@@ -115,6 +115,6 @@ export function toldRole(state: LeagueState, c: Castaway): string | null {
 /** How someone left, as the show says it. Having been there when a season nobody wins ended is a person's own: the show's name for it where it has
  *  several ("Stayed married"), plainly where it has only the one (a crew's is "Season Ends", which is the season's, not theirs). */
 export function exitWord(state: LeagueState, c: Castaway): string | null {
-  if (finishOf(state, c) !== "end") return c.exitMethod ?? null;
+  if (finishOf(state, c) !== "end") return c.exitMethod ? plainWay(c.exitMethod) : null;
   return ((StateLogic.formatOf(state).endgameExitMethods ?? []).length > 1 && c.exitMethod) || FINISHED_IT;
 }

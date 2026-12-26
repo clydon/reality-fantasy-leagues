@@ -8,7 +8,7 @@ import type { Entry } from "@/lib/game/formats/rulebook-entry.js";
 import { runtimeText } from "@/lib/game/watch-along";
 import type { CoveredRead, LiveSeen, ScoreAdd, ScoreIt } from "../data";
 import { Avatar } from "../ui/bars";
-import { FitName } from "../ui/fit-line";
+import { FitFirst, FitName } from "../ui/fit-line";
 import { Sheet } from "../ui/sheet";
 import { CoveredLine } from "./covered";
 
@@ -275,8 +275,8 @@ export function ResultFeed({ results, sc, fresh, yours, onTap, cover, onSide, on
 // ---- the bar ----
 
 /** Score it in the chat bar (docs/PLAN-watch-along-split.md W1; the mock's first phone): the screen's one yellow, at the thumb,
- *  naming the next stage under it as the stages row does ("next: Vote out", W4's `next`), with a count of the calls waiting to be
- *  scored. Before it airs, when it opens. `expanded`: it opens the stages above it (W4), and says whether they're open. */
+ *  naming the next stage under it as the stages row does ("next: Vote out", W4's `next`) where all of its name fits (never "next: Head o…"),
+ *  with a count of the calls waiting to be scored. Before it airs, when it opens. `expanded`: it opens the stages above it (W4), and says whether they're open. */
 export function ScorePill({ sc, results, opensAt, onScore, waiting = 0, next: named, expanded }: { sc: ScoreIt | null; results: LiveSeen[]; opensAt: string | null; onScore: () => void; waiting?: number; next?: string | null; expanded?: boolean }) {
   const seg = sc && named === undefined ? nextSegment(sc, results) : null;
   const nextName = named !== undefined ? named : seg ? thumbSeg(seg.name) : null;
@@ -292,7 +292,11 @@ export function ScorePill({ sc, results, opensAt, onScore, waiting = 0, next: na
     >
       {waiting > 0 && <i data-score-waiting aria-hidden className="absolute -right-1.5 -top-1.5 grid h-[20px] min-w-[20px] place-items-center rounded-full bg-secondary px-1 text-[11.5px] font-extrabold not-italic text-foreground outline-1 -outline-offset-1 outline-edge shadow-[0_0_0_2px_var(--color-background)]">{waiting}</i>}
       <span className="type-caption block text-[19px] leading-[.95]">Score it</span>
-      <small data-score-next className="block truncate text-badge font-bold leading-[1.15]">{opensAt ? `opens ${opensAt}` : nextName ? `next: ${nextName}` : "what happened?"}</small>
+      {(opensAt || nextName) && (
+        <small data-score-next className="block text-badge font-bold leading-[1.15] has-[span:empty]:hidden">
+          <FitFirst>{opensAt ? [`opens ${opensAt}`, opensAt] : [`next: ${nextName}`, nextName!, ""]}</FitFirst>
+        </small>
+      )}
     </button>
   );
 }

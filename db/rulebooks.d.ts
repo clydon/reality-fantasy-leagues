@@ -169,3 +169,6 @@ export function syncLeagueRow(pool: Pool, leagueId: string, opts?: { on?: boolea
 export function refreshShowRulebooks(db: Db, slug: string): Promise<number>;
 /** The couch's own copy (Make it ours) this league plays by, or null. */
 export function oursOf(db: Db, leagueId: string): Promise<Rulebook | null>;
+/** On a story, the results its people aren't counted by any more, "<season>|<moment>" each; and the condition that leaves them where they stand in a query of season_decisions. */
+export function goneResults(db: Db, seasonId?: string | null): Promise<string[]>;
+export function stillCounted(alias: string, param: number): string;

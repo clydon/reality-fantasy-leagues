@@ -793,6 +793,8 @@ export interface SpecContext {
   /** docs/PLAN-story-games.md: false when the show isn't a story (a competition, a sport, a talk show): no yes or no's about an episode.
    *  Left out: it's one. */
   story?: boolean;
+  /** A story whose people somebody's added something of their own to count by. */
+  counts?: true;
   /** docs/PLAN-story-games.md: whether the show's from a book, as its listing says (shows.from_book), for yes or no's out of it. Left out: not checked. */
   book?: boolean;
   /** A14 part 7: whether the season is linked to its TVmaze listing (an outside number, an episode's rating, needs it). Left out:

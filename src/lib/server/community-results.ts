@@ -5,6 +5,7 @@ import type { PoolClient } from "pg";
 import StateLogic from "@/lib/game/state-logic.js";
 import { researchItems, researchSilence } from "@db/episode-research.js";
 import { canonicalName, OF_A_FIX, seasonCastState } from "@db/season-decisions.js";
+import { goneResults, stillCounted } from "@db/rulebooks.js";
 import { seasonFormat } from "@db/season-rule-changes.js";
 import { firstDecided, hadResultsBy, isExitKind, settleEpisode, sourcesLine, type Covers, type Decided, type DecisionChange, type FactInput, type FactOutcome, type FactStatus, type Flag, type Submission } from "@/lib/game/fact-status";
 import type { LeagueState } from "@/lib/game/types";
@@ -395,10 +396,12 @@ async function firstSaid(db: Db, key: { showId: string; season: number }, episod
 async function inputsFor(db: Db, seasonId: string, key: { showId: string; season: number }, episode: number, opts: { locked?: boolean } = {}) {
   const { rows: facts } = await db.query<FactRow>(
     `SELECT id, kind, castaway_name, method, event_type, status, fact_status, locked_at IS NOT NULL AS locked
-       FROM season_decisions
+       FROM season_decisions d
       WHERE season_id = $1 AND episode_number = $2 AND fact_status IS NOT NULL ${opts.locked ? "" : "AND locked_at IS NULL"}
+        -- (What a story's people aren't counted by any more stands as it was: a game made by it keeps it, whatever's answered since.)
+        AND ${stillCounted("d", 3)}
       ORDER BY (kind = 'elimination') DESC, created_at`,
-    [seasonId, episode]
+    [seasonId, episode, await goneResults(db, seasonId)]
   );
   const { rows: subs } = await db.query<{ id: string; key: string; at: Date; covers: Covers | null; source: string; submitted_by: string | null; couch_id: string | null; fix: boolean }>(
     `SELECT id, COALESCE(submitted_by, 'bot:' || source) AS key, researched_at AS at, covers, source, submitted_by, couch_id, ${OF_A_FIX} AS fix
@@ -860,8 +863,8 @@ export async function unsettledFacts(seasonId: string, through: number): Promise
     `SELECT d.episode_number, d.castaway_name, d.fact_status,
             (SELECT count(*)::int FROM fact_disputes x WHERE x.decision_id = d.id AND x.status = 'open') AS flags
        FROM season_decisions d
-      WHERE d.season_id = $1 AND d.status = 'accepted' AND d.episode_number <= $2 AND d.kind NOT IN ('role', 'noexit') AND d.fact_status IN ('reported', 'disputed', 'confirmed')`,
-    [seasonId, Number.isFinite(through) ? through : 100000]
+      WHERE d.season_id = $1 AND d.status = 'accepted' AND d.episode_number <= $2 AND d.kind NOT IN ('role', 'noexit') AND d.fact_status IN ('reported', 'disputed', 'confirmed') AND ${stillCounted("d", 3)}`,
+    [seasonId, Number.isFinite(through) ? through : 100000, await goneResults(pool, seasonId)]
   );
   const out = new Map<number, Map<string, "reported" | "disputed">>();
   for (const r of rows) {

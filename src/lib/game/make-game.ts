@@ -9,6 +9,7 @@ import { libraryRulebook } from "./formats/library/index.js";
 import { momentsFor } from "./formats/rulebook-moments.js";
 import { KINDS, blocksProblems, dropMisfitRefinements, kindOf, partWord, pluralOf, type BlocksProblem, type RulebookBlocks, type RulebookKind } from "./formats/rulebook-schema.js";
 import { sameFamily } from "./formats/rulebook-shapes.js";
+import { isStory, tidyStory } from "./formats/story-moments.js";
 
 export type SeriesStart = "reality" | "scripted";
 
@@ -115,6 +116,8 @@ export function withKind(blocks: RulebookBlocks, kind: RulebookKind, start?: Ser
     const id = (b.waysOut ?? []).some((w) => w.id === "wonTheSeason") ? "wonTheSeason2" : "wonTheSeason";
     b.waysOut = [...(b.waysOut ?? []), { id, name: "Won", means: "winner" } as RulebookBlocks["waysOut"][number]];
   }
+  // A story keeps only what every recap says of its people; anything else hasn't things to count by eye.
+  tidyStory(b);
   return b;
 }
 
@@ -269,7 +272,8 @@ export function foundLines(blocks: RulebookBlocks | null, cast: MadeCastRow[] | 
     const segs = (blocks.segments ?? []).length;
     lines.push(`How ${article(part)} ${part} runs: ${segs} ${segs === 1 ? "part" : "parts"}`);
     const n = momentsFor(blocks).length;
-    lines.push(kind === "talk" ? `${n} moments for bingo and calls` : `${n} ${n === 1 ? "thing" : "things"} that score`);
+    // (A story's few big moments aren't what it's played by.)
+    if (!isStory(blocks)) lines.push(kind === "talk" ? `${n} moments for bingo and calls` : `${n} ${n === 1 ? "thing" : "things"} that score`);
     lines.push(kindName(kind, blocks.start));
   }
   return lines;

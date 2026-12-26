@@ -5589,8 +5589,9 @@ One line each: the number, done or dropped, and the commit or the reason.
   (`rulebook-schema.js`), and nothing fits. One night a year; what there is to follow is categories and their nominees (a film, a person, a song), known weeks ahead, never a cast; winners arrive one at a time and are certain within the minute.
   So: setup reads the nominees, a ballot everybody fills in before it starts (locked a category at a time as each is read out), points as winners land, upsets worth more, a watch along with what's next, and the season's other shows on one table.
   Shape it before building. [L · the user's ask]
-- **1087** What a story keeps of its people ([PLAN-story-games.md](PLAN-story-games.md), "What a story keeps"; the user, December 26): our AI only what every recap says, a couple of things counted by whoever watches (blank till then, the middle of
-  what people counted), anybody's own moment as now. Its rulebook, its bot's weekly ask, Characters, an episode's page and Start a game all follow. [M · the user's word, next after Will we see it?]
+- **1087** What a story keeps of its people ([PLAN-story-games.md](PLAN-story-games.md), "What a story keeps"; the user, December 26). **Part A is built (December 26):** our AI keeps only what every recap says (who's gone, who got together, who
+  broke up), for every scripted show by itself; Characters, a character's card, an episode's page, Tonight and the watch along have words where they had numbers. **Left, part B:** a couple of things counted by whoever watches (`watchFor` in the
+  rulebook: blank till somebody taps, the middle of what people counted), drawn for the user first; it's one thing with Every time (1085). [M · the user's word]
 - **1090** A trivia round's night is counted as one question ("1 of 1 right" of three) on the Episodes tab (`answer-points.ts` sheetNights), where the reveal and the bell have it a question at a time. An episode's yes or no's are counted
   one by one there since 5.26; the same few lines would do for trivia. [XS · words]
 - **1085** Games for a scripted show: six small parts on one table. **"Will we see it?" is live since 5.26 (December 26)**: its answers got all at once, then one at a time or by the couch, and the book with its label ([PLAN-story-games.md](PLAN-story-games.md)).

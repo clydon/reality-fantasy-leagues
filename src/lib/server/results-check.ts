@@ -1,3 +1,4 @@
+import { goneResults, stillCounted } from "@db/rulebooks.js";
 import * as EpisodeResearch from "@db/episode-research.js";
 import { publicMediaSrc } from "@/lib/game/selectors";
 import { askedAs } from "@/lib/game/show-asked.js";
@@ -219,8 +220,8 @@ export async function checkResults(user: SessionUser, seasonId: string, nIn: unk
   const season = seasons[0];
   const { rows: live } = await pool.query<{ id: string; kind: string; event_type: string | null; castaway_name: string; method: string | null; units: string | number | null; jury_votes: number | null; post_merge: boolean | null; locked: boolean }>(
     `SELECT id, kind, event_type, castaway_name, COALESCE(applied->>'method', method) AS method, units, jury_votes, post_merge, locked_at IS NOT NULL AS locked
-       FROM season_decisions WHERE season_id = $1 AND episode_number = $2 AND status = 'accepted' ORDER BY created_at`,
-    [seasonId, n]
+       FROM season_decisions d WHERE season_id = $1 AND episode_number = $2 AND status = 'accepted' AND ${stillCounted("d", 3)} ORDER BY created_at`,
+    [seasonId, n, await goneResults(pool, seasonId)]
   );
   const inGames = live.map((f) => ({
     id: f.id,
@@ -497,8 +498,8 @@ export async function fixResults(
   if (!page.aired) throw new HttpError(400, `Episode ${n} hasn't aired yet`);
   const tell = body.tell !== false;
   const { rows: live } = await pool.query<{ id: string; kind: string; event_type: string | null; castaway_name: string; post_merge: boolean | null }>(
-    "SELECT id, kind, event_type, castaway_name, post_merge FROM season_decisions WHERE season_id = $1 AND episode_number = $2 AND status = 'accepted'",
-    [seasonId, n]
+    `SELECT id, kind, event_type, castaway_name, post_merge FROM season_decisions d WHERE season_id = $1 AND episode_number = $2 AND status = 'accepted' AND ${stillCounted("d", 3)}`,
+    [seasonId, n, await goneResults(pool, seasonId)]
   );
   if (typeof body.version === "string" && body.version !== versionOf(live.map((f) => f.id))) throw new HttpError(409, "The results changed while this was open. This is how they stand now.");
   // An episode looked up again: what was chosen is named by key, and read again here from the answer itself.

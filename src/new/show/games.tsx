@@ -682,7 +682,7 @@ function RulesSheet({ game, onGame }: { game: GameView | null; onGame: (g: GameV
 /** What the plate says a show of each kind could be (the mock's rbPlate), before it's a game. */
 const MAKE_LINE: Record<string, string> = {
   competition: "One question to ChatGPT finds the cast and what scores. Then Survival Pool or a draft.",
-  series: "Guess what happens, or pick a few of them and score what they get up to. One question to ChatGPT sets it up.",
+  series: "Guess what’ll happen each episode. One question to ChatGPT sets it up.",
   talk: "A bingo card and two calls every show, all season. One question to ChatGPT sets it up.",
   sport: "Draft who's competing and start some each event, or pick one to finish well. One question to ChatGPT sets it up.",
 };
@@ -692,7 +692,7 @@ const PLAY_LINE: Record<string, string> = {
   // (Never a kind by name: which games fit is the show's rules to say, and a Survival Pool fits one where somebody goes home most episodes.)
   competition: "One episode or the whole season. Start a game offers the ones that fit this show.",
   // (Watched for what happens in it, not for who wins: the lightest first.)
-  series: "Guess what happens each time, or pick a few of them and score what they get up to.",
+  series: "Guess what’ll happen each episode, and see who knows the show best.",
   talk: "Weekly Bingo and Weekly Calls: a card and two calls every show, all season. Coming with episode games.",
   sport: "Weekly Lineup: draft from the whole field, start some each event. Or Survival Pool: one pick to score each event.",
 };

@@ -4,10 +4,13 @@ import { castStats, secretEvents } from "@/lib/game/cast-stats";
 import { entryShapes } from "@/lib/game/formats/rulebook-entry.js";
 import { momentsFor } from "@/lib/game/formats/rulebook-moments.js";
 import { blockLabel } from "@/lib/game/formats/rulebook-schema.js";
+import { isStory } from "@/lib/game/formats/story-moments.js";
 import type { LeagueState } from "@/lib/game/types";
 import { sayPart, sayStat, type EveryStat, type PartRead, type VoteNight } from "@/lib/stats/every";
 import { holdsOf } from "@/lib/stats/holds";
 import { partRules, partsToCome } from "@/lib/game/part-rules";
+import { asShown, plainRecap } from "@/lib/game/recap-text";
+import { toldOf } from "@/lib/game/story-told";
 import { eventOf, voteWords } from "@/new/show/record/moments";
 import type { SessionUser } from "./auth-helpers";
 import { pool } from "./db";
@@ -79,12 +82,15 @@ export async function everyStat(user: SessionUser, seasonId: string, couchId: st
       did.push([n, Number(k.slice(0, cut)), k.slice(cut + 1), units]);
     }
   }
+  // Nobody goes home in a story, so no night of one waits on results: what's in is what there is.
+  const story = isStory(f.book.blocks);
+  if (story) missing.length = early.length = 0;
   const has = new Set(did.map((d) => d[2]));
   const later = partsToCome(f.book.blocks, (await blocksOf(seasonId, mark)).phaseStarts, mark);
   const parts = partsOfSeason(f, has, later)
     .map((p) => ({ ...p, stats: p.stats.filter((s) => !secret.has(s.key) || has.has(s.key)).map((s) => (secret.has(s.key) && p.id !== "waysOut" ? { ...s, secret: true as const } : s)) }))
     .filter((p) => p.stats.length);
-  const [votes, turns] = await Promise.all([votesIn(seasonId, mark, f.facts, did, missing, parts, at), seasonTurns(seasonId, f)]);
+  const [votes, turns, words] = await Promise.all([votesIn(seasonId, mark, f.facts, did, missing, parts, at), seasonTurns(seasonId, f), story ? toldIn(seasonId, f.mark, cast.cast) : null]);
   return {
     mark,
     people: cast.cast.map((c) => ({ name: c.name, first: c.first, photo: c.photo, out: c.out, ...(c.away ? { away: c.away.map((a): [number, number] => [a.out, a.back]) } : {}), finish: c.finish ?? null })),
@@ -97,7 +103,17 @@ export async function everyStat(user: SessionUser, seasonId: string, couchId: st
     games: yourGames(yours, mark, at),
     turns,
     holds: holdsOf(f.book.blocks, (id) => f.book.aliases?.events?.[id] ?? id),
+    ...(words ? { story: { told: words } } : {}),
   };
+}
+
+/** What the write-ups say of a story's people, from the episodes you've seen and no other. */
+async function toldIn(seasonId: string, mark: number, cast: { name: string; goesBy?: string }[]) {
+  const { rows } = await pool.query<{ ep: number; words: string }>(
+    "SELECT number AS ep, summary AS words FROM season_episodes WHERE season_id = $1 AND number >= 1 AND number <= $2 AND summary IS NOT NULL ORDER BY number",
+    [seasonId, Number.isFinite(mark) ? mark : 100_000]
+  );
+  return toldOf(rows.map((r) => ({ ep: r.ep, words: asShown(plainRecap(r.words), "series") })), cast);
 }
 
 /** Someone who left in a way the rulebook has no name for. */

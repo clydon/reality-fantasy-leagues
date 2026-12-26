@@ -35,6 +35,7 @@ const { applyOps, blocksAt, mergeAtEpisode } = require("../src/lib/game/formats/
 const { comebackFromLeft } = require("../src/lib/game/formats/rulebook-roster.js");
 const { blocksProblems, kindOf } = require("../src/lib/game/formats/rulebook-schema.js");
 const { formatProblems } = require("../src/lib/game/formats/define.js");
+const { goneIds, heldData } = require("../src/lib/game/formats/story-moments.js");
 const ShowFormats = require("./show-formats.js");
 
 // ---------- the flag ----------
@@ -98,11 +99,12 @@ function legacyBase(settings) {
 
 // ---------- rows ----------
 
+// (A story's rules compiled before it kept only what recaps can be trusted with are read without the rest: story-moments.js. What's stored stays as it was.)
 const rowOut = (r) =>
   r && {
     id: r.id, name: r.name, kind: r.kind, ownerKind: r.owner_kind, seasonId: r.season_id, leagueId: r.league_id,
     isTemplate: r.is_template, status: r.status, parentKind: r.parent_kind, parentId: r.parent_id, parentVersion: r.parent_version,
-    reader: r.reader, blocks: r.blocks, compiled: r.compiled, compiledSource: r.compiled_source, base: r.base,
+    reader: r.reader, blocks: r.blocks, compiled: heldData(r.compiled, r.blocks, r.aliases), compiledSource: r.compiled_source, base: r.base,
     aliases: r.aliases, phaseStarts: r.phase_starts, provenance: r.provenance, version: r.version,
     visibility: r.visibility, reviewStatus: r.review_status, createdBy: r.created_by, approvedBy: r.approved_by,
     approvedAt: r.approved_at, createdAt: r.created_at, updatedAt: r.updated_at,
@@ -186,15 +188,25 @@ const OWN_RULEBOOK = "SELECT r.* FROM rulebooks r JOIN leagues l ON l.rulebook_i
 async function rulebookForLeague(db, { leagueId, settings, season = null }) {
   if (leagueId && season) {
     const [own, theirs] = await Promise.all([one(db, OWN_RULEBOOK, [leagueId]), seasonRulebook(db, season)]);
-    return own ? rowOut(own) : theirs;
+    return asPlayed(own ? rowOut(own) : theirs, settings);
   }
   if (leagueId) {
     const own = await one(db, OWN_RULEBOOK, [leagueId]);
-    if (own) return rowOut(own);
+    if (own) return asPlayed(rowOut(own), settings);
   }
   const seasonId = await seasonIdOf(db, settings);
-  return seasonId ? seasonRulebook(db, seasonId) : null;
+  return seasonId ? asPlayed(await seasonRulebook(db, seasonId), settings) : null;
 }
+
+/** Whether a game on a story was made with a moment its show's rules don't keep any more (story-moments.js). */
+const playsGone = (row, settings) => {
+  const events = settings && settings.rulebook && settings.rulebook.data && settings.rulebook.data.events;
+  if (!row || !Array.isArray(events)) return false;
+  const gone = goneIds(row.blocks, row.aliases);
+  return gone.size > 0 && events.some((e) => gone.has(e.id));
+};
+/** Its rulebook as such a game plays it, whole: it keeps the rules it was made with to its end. Any other game's, as it is. */
+const asPlayed = (row, settings) => (playsGone(row, settings) ? { ...row, blocks: { ...row.blocks, everything: true }, compiled: settings.rulebook.data } : row);
 
 // ---------- making and editing ----------
 
@@ -430,8 +442,8 @@ async function compiledFor(db, id) {
   if (!head) return null;
   const key = `${id}@${head.version}`;
   if (!compiledCache.has(key)) {
-    const r = await one(db, "SELECT version, reader, compiled FROM rulebooks WHERE id=$1", [id]);
-    compiledCache.set(key, { id, version: r.version, data: r.compiled, reader: r.reader });
+    const r = await one(db, "SELECT version, reader, compiled, blocks, aliases FROM rulebooks WHERE id=$1", [id]);
+    compiledCache.set(key, { id, version: r.version, data: heldData(r.compiled, r.blocks, r.aliases), reader: r.reader });
     if (compiledCache.size > MAX_COMPILED) compiledCache.delete(compiledCache.keys().next().value);
   }
   return compiledCache.get(key);
@@ -958,6 +970,14 @@ async function syncLeagueRulebook(db, leagueId, settings, { on } = {}) {
       return off({ mismatch: `${row.name} (${row.reader}, ${row.compiled.id}) isn't what the league plays by (${today.reader}, ${today.data.id})` });
     }
   }
+  // A game on a story made with a moment the show's rules don't keep any more plays by it to its end: a newer version of them comes to it whole.
+  if (playsGone(row, settings)) {
+    if (settings.rulebook.id !== row.id || settings.rulebook.version !== row.version) {
+      const { data } = compileChain(row, { ...row.blocks, everything: true }, await inForceEdits(db, row.id), row.phaseStarts || {});
+      if (data) settings.rulebook = { id: row.id, version: row.version, data, reader: row.reader };
+    }
+    return { written: true, id: row.id, version: row.version, source: own.row ? "own" : "season" };
+  }
   const before = had && settings.rulebook && settings.rulebook.data ? momentIdsOf(settings.rulebook) : null;
   settings.rulebook = { id: row.id, version: row.version, data: row.compiled, reader: row.reader };
   // Settings Round 3b (A17): moments the league's rules didn't have, from the episode its rule says.
@@ -1061,6 +1081,20 @@ async function syncLeagueRow(pool, leagueId, { on } = {}) {
   }
 }
 
+/**
+ * On a story, the results its people aren't counted by any more (story-moments.js), for a query of season_decisions to leave where they stand: "<season>|<moment>" each, of one season or of
+ * every story. They're kept as they were: nobody's asked about one again, and none is settled, looked for or shown. `stillCounted(d, n)`: the condition, on alias `d`, with these as `$n`.
+ */
+async function goneResults(db, seasonId = null) {
+  const { rows } = await db.query(
+    `SELECT ss.id AS season, r.blocks, r.aliases FROM show_seasons ss JOIN rulebooks r ON r.id = ss.rulebook_id
+      WHERE ($1::uuid IS NULL OR ss.id = $1) AND r.blocks->>'start' = 'scripted'`,
+    [seasonId]
+  );
+  return rows.flatMap((r) => [...goneIds(r.blocks, r.aliases)].map((id) => `${r.season}|${id}`));
+}
+const stillCounted = (d, n) => `NOT (${d}.kind = 'event' AND (${d}.season_id::text || '|' || COALESCE(${d}.event_type, '')) = ANY($${n}::text[]))`;
+
 /** Every season rulebook of show `slug` brought up to its format (after the show's format changed). */
 async function refreshShowRulebooks(db, slug) {
   const { rows } = await db.query("SELECT ss.id FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE s.slug=$1", [slug]);
@@ -1074,5 +1108,5 @@ module.exports = {
   leaguesUsing, lineage, compiledFor, seasonRulebookFormat, seasonResearchRulebook,
   sourceFor, ensureTemplate, ensureLibraryEntry, knownPhaseStarts, phaseCues, ensureSeasonRulebook, ensureLeagueRulebook, madeFormat,
   syncLeagueRulebook, syncLeagueRow, refreshShowRulebooks, seasonStarted, freshRules, freshenUnstarted, oursOf, legacyFields, isFormatsRules, builtInBlocksCompile,
-  recordAddedMoments, momentIdsOf, defaultNewMoments,
+  recordAddedMoments, momentIdsOf, defaultNewMoments, goneResults, stillCounted,
 };

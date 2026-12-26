@@ -14,6 +14,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS on purpose, see ./index.js */
 const { KINDS, GAME_LABELS, kindOf, partWord } = require('./rulebook-schema.js');
 const { momentsFor } = require('./rulebook-moments.js');
+const { isStory } = require('./story-moments.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 const list = (v) => (Array.isArray(v) ? v : []);
@@ -100,6 +101,8 @@ function noFitLine(games, blocks, show) {
   const out = games.filter((g) => !g.fits).map((g) => g.key);
   if (!out.length) return null;
   const name = show || 'this show';
+  // (A story has games of its own: "Will we see it?" and the rest. What doesn't fit it isn't news.)
+  if (isStory(blocks)) return null;
   if (kind === 'talk') return `Drafts need a cast that scores week to week. ${name}'s games are one show at a time, all season.`;
   const knock = out.filter((k) => k === 'survivalPool' || k === 'outlast');
   if (kind === 'series' && knock.length === out.length) {
