@@ -56,7 +56,8 @@ const nameOf = (x: string) => { let h = 5381; for (const ch of x) h = ((h * 33) 
 
 export function faceSvg(f: FaceSpec): string {
   const c = inks(f.colour, f.base === "older"), ground = `<rect x="-60" y="-60" width="220" height="220" fill="${c.ground}"/>`;
-  const shoulders = `<path d="M12 130 L12 104 C12 92 26 87 50 87 C74 87 88 92 88 104 L88 130 Z" fill="${c.body}"/><rect x="42" y="74" width="16" height="17" fill="${c.inner}"/>`;
+  // A neck, and a collar round it.
+  const shoulders = `<rect x="41.500" y="72" width="17" height="30" fill="${c.inner}"/><path d="M10 134 L10 106 C10 95 23 90 39.500 87.500 C41 93.500 59 93.500 60.500 87.500 C77 90 90 95 90 106 L90 134 Z" fill="${c.body}"/>`;
   const s = shapeOf(f.base), top = TOPS[f.hair] ?? {}, id = nameOf([f.base, f.hair, f.mouth, f.colour].join());
   const [hy, hk, hh = Math.min(hk, 1)] = s.hat, [cy, ck] = s.crown, [w, wy] = s.side, [g, ey, ek = 1, ew = w] = s.eyes, [my, mk] = s.mouth, frog = !!s.sockets;
   // On top: round the head at the hat's line, or standing on its crown; hair on a head that isn't a person's follows its outline.
@@ -76,13 +77,13 @@ export function faceSvg(f: FaceSpec): string {
   const lit = f.base === BOT ? { ...c, ink: c.hat, red: c.hat } : c;
   const eyes = part("eyes", plain ? put(plain, ey, 50) : put((EYE[f.eyes] ?? EYE.open)(lit, g / ek, ew / ek), ey + (f.eyes === "cyclops" ? s.single ?? 0 : 0), 50, ek));
   const nosed = s.single === -7;
-  const mouth = part("mouth", f.mouth === "beard" && s.jaw && s.dome
-    ? `<clipPath id="${id}b"><path d="${BEARD}" transform="translate(50 ${my}) scale(${mk}) translate(-50 -68)"/></clipPath><path d="${s.dome}" fill="${c.hair}" stroke="${c.hair}" stroke-width="3" clip-path="url(#${id}b)"/>${put(`<path d="M44 69 L56 69" stroke="${c.face}" stroke-width="3.200" stroke-linecap="round"/>`, my, 68, mk)}`
+  const mouth = part("mouth", f.mouth === "beard" && (s.chin ?? (s.jaw && s.dome))
+    ? `<clipPath id="${id}b"><path d="${BEARD}" transform="translate(50 ${my}) scale(${mk}) translate(-50 -68)"/></clipPath><path d="${s.chin ?? s.dome}" fill="${c.hair}" stroke="${c.hair}" stroke-width="3" clip-path="url(#${id}b)"/>${put(`<path d="M44 69 L56 69" stroke="${c.face}" stroke-width="3.200" stroke-linecap="round"/>`, my, 68, mk)}`
     : f.mouth === "bill" && nosed ? put(MOUTHS.bill(c), 63, 68, 0.95) : put((MOUTHS[f.mouth] ?? MOUTHS.smile)(c), my, 68, mk));
   const sockets = !frog ? "" : f.eyes === "cyclops" ? `<circle cx="50" cy="35" r="18" fill="${c.face}"/>` : s.sockets!(c);
   const cut = !!top.slim && !!s.round, skull = s.draw(c, f.hair !== "none");
   const under = f.mouth === "beard" || f.mouth === "longbeard", head = `${behind}${s.body ? shoulders : ""}${cut ? `<clipPath id="${id}c"><rect x="-60" y="${hy - 1.5}" width="220" height="220"/></clipPath><g clip-path="url(#${id}c)">${skull}</g>` : skull}`;
-  const all = frog ? `${head}${mouth}${top.crown ? over : ""}${sockets}${eyes}${top.crown ? "" : over}` : `${head}${under ? mouth + eyes : eyes + mouth}${over}`;
+  const all = frog ? `${head}${mouth}${top.crown ? over : ""}${sockets}${eyes}${top.crown ? "" : over}` : f.eyes === "springs" ? `${head}${mouth}${over}${eyes}` : `${head}${under ? mouth + eyes : eyes + mouth}${over}`;
   const low = standing(f);
   return `${ground}<g class="fp fp-base">${low < 1 ? `<g transform="translate(50 104) scale(${low.toFixed(3)}) translate(-50 -104)">${all}</g>` : all}</g>`;
 }

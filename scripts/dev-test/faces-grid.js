@@ -3,6 +3,7 @@
 // is drawn as the app draws it and set by sharp, which takes seconds. Look at what comes out: a part that floats, is cut, or reads as another at 22 px is what it's for.
 //
 //   node scripts/dev-test/faces-grid.js tops|eyes|mouths [--from=0 --to=99] [--bases=cat,tv]    each of them (across) on every base (down), the rest plain
+//   node scripts/dev-test/faces-grid.js all                                                        every part there is, once, by kind
 //   node scripts/dev-test/faces-grid.js dealt [--n=60] [--size=64]                                what sixty people who never made one are dealt
 //   node scripts/dev-test/faces-grid.js robots                                                     the party's computers and the app's, at every size they're shown at
 //   node scripts/dev-test/faces-grid.js colors                                                     one face in every one
@@ -61,6 +62,12 @@ async function sheet(rows, gap = 6) {
     const bases = arg("bases", D.BASES.join()).split(",");
     const cell = (b, x, i) => ({ seed: [b, what === "tops" ? x : "none", what === "eyes" ? x : "open", what === "mouths" ? x : "smile"].join("."), colour: hue(i * 5 + 2), size: 112, i });
     return sheet([xs, ...bases.map((b, i) => xs.map((x) => (what === "tops" && !D.topsOf(b).includes(x) ? null : cell(b, x, i))))]);
+  }
+  if (what === "all") {
+    const people = D.BASES.filter(D.isHuman), hair = ["part", "crop", "long", "buzz", "bun", "wavy", "slick", "bob"], at = (xs, i) => xs[i % xs.length], calm = P.shuffledColours(true);
+    const each = [D.BASES.map((b) => [b, "none", "open", "smile"]), D.TOP.map((t, i) => [at(people, i), t, "open", "smile"]), D.EYES.map((e, i) => [at(people, i), at(hair, i), e, "smile"]), D.MOUTH.map((m, i) => [at(people, i + 2), at(hair, i + 3), "open", m])];
+    let n = 0;
+    return sheet(each.flatMap((xs, k) => [[`${["Base", "Top", "Eyes", "Mouth"][k]}: ${xs.length}`], ...Array.from({ length: Math.ceil(xs.length / 14) }, (_, r) => xs.slice(r * 14, r * 14 + 14).map((x) => ({ seed: x.join("."), colour: at(calm, n++ * 7 + 3), size: 96 })))]));
   }
   if (what === "dealt") {
     const n = Number(arg("n", "60")), size = Number(arg("size", "64"));

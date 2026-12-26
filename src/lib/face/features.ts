@@ -7,7 +7,7 @@ const line = (d: string, c: string, w = 3.6) => `<path d="${d}" stroke="${c}" st
 const fill = (d: string, c: string, edge = 0) => `<path d="${d}" fill="${c}"${edge ? ` stroke="${c}" stroke-width="${edge}" stroke-linejoin="round"` : ""}/>`;
 const star = (x: number, y: number, r: number, c: string, edge = 2) => fill(Array.from({ length: 10 }, (_, i) => { const t = (i / 10) * Math.PI * 2 - Math.PI / 2, q = i % 2 ? r * 0.46 : r; return `${i ? "L" : "M"}${(x + Math.cos(t) * q).toFixed(1)} ${(y + Math.sin(t) * q).toFixed(1)}`; }).join(" ") + " Z", c, edge);
 const heart = (x: number, y: number, s: number, c: string) => fill(`M${x} ${y + s * 0.9} C${x - s * 1.5} ${y - s * 0.1} ${x - s * 0.8} ${y - s * 1.1} ${x} ${y - s * 0.35} C${x + s * 0.8} ${y - s * 1.1} ${x + s * 1.5} ${y - s * 0.1} ${x} ${y + s * 0.9} Z`, c, 1.2);
-const swirl = (x: number, y: number, c: string) => line(Array.from({ length: 26 }, (_, i) => { const t = i * 0.52, r = 0.6 + i * 0.27; return `${i ? "L" : "M"}${(x + Math.cos(t) * r).toFixed(1)} ${(y + Math.sin(t) * r).toFixed(1)}`; }).join(" "), c, 2);
+const swirl = (x: number, y: number, c: string, k: 1 | -1 = 1) => line(Array.from({ length: 26 }, (_, i) => { const t = i * 0.52, r = 0.6 + i * 0.27; return `${i ? "L" : "M"}${(x + k * Math.cos(t) * r).toFixed(1)} ${(y + Math.sin(t) * r).toFixed(1)}`; }).join(" "), c, 2);
 const both = (g: number, f: (x: number, side: -1 | 1) => string) => f(50 - g, -1) + f(50 + g, 1);
 
 /** The arms of a pair of glasses, out to the sides of a head wider than they are. */
@@ -27,7 +27,7 @@ export const EYE: Record<string, (c: C, g: number, w: number) => string> = {
   tear: (c, g) => both(g, (x, s) => dot(x, 50, c.ink) + line(`M${x - s * 4} 42 L${x + s * 5} 44.600`, c.ink, 2.4)) + fill(`M${50 + g + 1} 56 C${50 + g + 5} 61 ${50 + g + 4.6} 65.500 ${50 + g + 1} 65.500 C${50 + g - 2.6} 65.500 ${50 + g - 3} 61 ${50 + g + 1} 56 Z`, c.white),
   hearts: (c, g) => both(g, (x) => heart(x, 50, 6.4, c.red)),
   stars: (c, g) => both(g, (x) => star(x, 50, 7.4, c.white)),
-  dizzy: (c, g) => both(g, (x) => swirl(x, 50, c.ink)),
+  dizzy: (c, g) => both(g, (x, s) => swirl(x, 50, c.ink, s)),
   crosses: (c, g) => both(g, (x) => line(`M${x - 4} 46 L${x + 4} 54 M${x + 4} 46 L${x - 4} 54`, c.ink)),
   glasses: (c, g, w) => arms(g, w, g + 11, 48.5, c.ink) + both(g + 1, (x) => dot(x, 50, c.ink, 3.2) + `<circle cx="${x}" cy="50" r="9" fill="none" stroke="${c.ink}" stroke-width="3"/>`) + line(`M${50 - g + 8.5} 50 L${50 + g - 8.5} 50`, c.ink, 3),
   shades: (c, g, w) => arms(g, w, g + 10, 45, c.lens) + both(g, (x, s) => fill(`M${x + s * 11.5} 43 L${x - s * 9.5} 43 L${x - s * 8.8} 49 Q${x - s * 7} 58 ${x} 58.500 Q${x + s * 7.5} 58.500 ${x + s * 10} 52 Z`, c.lens)) + line(`M${50 - g - 11} 44.400 L${50 + g + 11} 44.400`, c.lens, 3),
@@ -63,7 +63,7 @@ export const EYE: Record<string, (c: C, g: number, w: number) => string> = {
   bandit: (c, g, w) => fill(`M${50 - Math.max(w - 1, g + 12)} 44 Q${50 - g} 38.500 50 45 Q${50 + g} 38.500 ${50 + Math.max(w - 1, g + 12)} 44 L${50 + Math.max(w - 2, g + 11)} 53 Q${50 + g} 63.500 50 54 Q${50 - g} 63.500 ${50 - Math.max(w - 2, g + 11)} 53 Z`, c.lens) + both(g, (x) => dot(x, 50.5, c.white, 5.2) + dot(x, 50.5, c.ink, 2.6)),
   sleepmask: (c, g, w) => line(`M${50 - w + 1.5} 46 L${50 + w - 1.5} 46`, c.inner, 4) + fill(`M${50 - g - 12} 43 Q50 39 ${50 + g + 12} 43 Q${50 + g + 13} 58 ${50 + g} 58.500 Q52 58 50 53.500 Q48 58 ${50 - g} 58.500 Q${50 - g - 13} 58 ${50 - g - 12} 43 Z`, c.hat, 1.5) + both(g, (x, s) => line(`M${x - 5} 49 Q${x} 54 ${x + 5} 49 M${x - s * 1} 52.500 L${x} 55 M${x + s * 4} 51 L${x + s * 6} 53`, c.ink, 2)),
   eyeblack: (c, g) => both(g, (x, s) => dot(x, 48.5, c.ink) + line(`M${x - s * 5} 56.500 L${x + s * 6} 55`, c.ink, 4.4)),
-  pixels: (c, g, w) => { const a = Math.max(w, g + 12), r = (x: number, y: number, W: number, h: number, q: string) => `<rect x="${x}" y="${y}" width="${W}" height="${h}" fill="${q}"/>`; return r(50 - a, 43, a * 2, 4, c.lens) + both(g + 0.5, (x) => r(x - 10, 47, 20, 4, c.lens) + r(x - 8, 51, 16, 4, c.lens) + r(x - 4, 55, 8, 4, c.lens) + r(x - 6, 47, 4, 4, c.white) + r(x - 2, 51, 4, 4, c.white)); },
+  pixels: (c, g, w) => { const a = Math.max(w, g + 12), r = (x: number, y: number, W: number, h: number, q: string) => `<rect x="${x}" y="${y}" width="${W}" height="${h}" fill="${q}"/>`; return r(50 - a, 43, a * 2, 4, c.lens) + both(g + 0.5, (x) => r(x - 10, 46.6, 20, 4.6, c.lens) + r(x - 8, 50.8, 16, 4.4, c.lens) + r(x - 4, 54.8, 8, 4.2, c.lens) + r(x - 6, 47, 4, 4, c.white) + r(x - 2, 51, 4, 4, c.white)); },
 };
 
 export const MOUTHS: Record<string, (c: C) => string> = {
@@ -81,7 +81,7 @@ export const MOUTHS: Record<string, (c: C) => string> = {
   lips: (c) => fill("M41 68 Q45.500 62.500 50 65.500 Q54.500 62.500 59 68 Q50 76.500 41 68 Z", c.red) + line("M43.500 68 Q50 69.800 56.500 68", c.face, 1.3),
   gum: (c) => dot(50, 71, c.inner, 11.3) + dot(50, 71, c.hat, 9.8) + line("M44 68.500 Q45 65 48 64.500", c.band, 2.2),
   whistle: (c) => dot(47, 69, c.ink, 3.4) + line("M66 71 L66 58 L74 56 L74 68", c.white, 2.4) + `<ellipse cx="63.600" cy="71.600" rx="3.400" ry="2.700" fill="${c.white}"/><ellipse cx="71.600" cy="68.600" rx="3.400" ry="2.700" fill="${c.white}"/>`,
-  pipe: (c) => line("M46 68.500 L58 69.500 Q64 71 67 75", c.ink, 3.4) + fill("M62.500 68 L76 68 L74.500 78.500 Q69.500 82 65 78.500 Z", c.ink, 1.5) + `<g fill="none" stroke="${c.white}" stroke-width="1.700"><circle cx="69" cy="61" r="4"/><circle cx="76" cy="54.500" r="3"/><circle cx="70.500" cy="48.500" r="2.200"/></g>`,
+  pipe: (c) => line("M43 67.500 Q48 69.500 53 68.500", c.ink, 3.4) + line("M54 68.500 Q62 70 66.500 75", c.band, 3.4) + fill("M62.500 68 L76 68 L74.500 78.500 Q69.500 82 65 78.500 Z", c.band, 1.5) + `<g fill="none" stroke="${c.white}" stroke-width="1.900"><circle cx="69" cy="61" r="4"/><circle cx="76" cy="54.500" r="3"/><circle cx="70.500" cy="48.500" r="2.200"/></g>`,
   rose: (c) => line("M36 70 L64 66.500", c.ink, 2.6) + line("M56 67.400 L60.500 62.500", c.ink, 2.2) + dot(34.5, 69.5, c.white, 6) + line("M31.500 69 Q34.500 65.500 37 69 Q36 73 33 71", c.inner, 1.6),
   bill: (c) => fill("M33 66.500 Q41 65 45.500 60.500 Q50 57.500 54.500 60.500 Q59 65 67 66.500 Q71 72 60 75.500 Q50 78.500 40 75.500 Q29 72 33 66.500 Z", c.hat, 1.5) + line("M34 69.500 Q50 74 66 69.500", c.inner, 2) + dot(47, 63.6, c.inner, 0.9) + dot(53, 63.6, c.inner, 0.9),
   mustache: (c) => fill("M36 68 Q43 60 50 64 Q57 60 64 68 Q57 70 50 68 Q43 70 36 68 Z", c.hair) + line("M46 74 L54 74", c.ink, 3),
@@ -113,7 +113,7 @@ export const MOUTHS: Record<string, (c: C) => string> = {
   harmonica: (c) => `<rect x="33" y="63" width="34" height="11" rx="3" fill="${c.hat}"/>` + line("M36 66 L64 66", c.inner, 1.6) + [38, 43, 48, 53, 58, 63].map((x) => `<rect x="${x - 1.7}" y="68.500" width="3.400" height="3" fill="${c.ink}"/>`).join(""),
   beak: (c) => fill("M38 62.500 Q50 56 62 62.500 L51.500 74 Q50 75.200 48.500 74 Z", c.hat, 2) + line("M39 64 Q50 68 61 64", c.inner, 2) + dot(47, 61.6, c.inner, 0.9) + dot(53, 61.6, c.inner, 0.9),
   tusks: (c) => line("M39.500 66 Q44.500 71 50 66.500 Q55.500 71 60.500 66", c.ink, 3.4) + fill("M42 68.500 L47.500 69 L45 86 Q42.500 84 42 78 Z M58 68.500 L52.500 69 L55 86 Q57.500 84 58 78 Z", c.white, 1.2),
-  forked: (c) => line("M40.500 66 Q50 72.500 59.500 66", c.ink) + `<path d="M50 69.500 L50 79 L45.500 84 M50 79 L54.500 84" fill="none" stroke="${c.inner}" stroke-width="3.200" stroke-linecap="round" stroke-linejoin="round"/>`,
+  forked: (c) => line("M40.500 66 Q50 72.500 59.500 66", c.ink) + `<path d="M50 70 L50 75 L46 79.500 M50 75 L54 79.500" fill="none" stroke="${c.inner}" stroke-width="3.200" stroke-linecap="round" stroke-linejoin="round"/>`,
   kiss: (c) => fill("M44.500 67.500 Q47 62.500 50 65 Q53 62.500 55.500 67.500 Q53.500 74 50 74 Q46.500 74 44.500 67.500 Z", c.red, 0.5) + dot(50, 69, c.face, 1.4) + heart(66, 60, 4.6, c.white) + heart(74, 51, 3.2, c.white),
 };
 export const EYES = Object.keys(EYE);
