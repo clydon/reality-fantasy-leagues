@@ -121,6 +121,8 @@ export const stakesNow = (d: GameQuestions, picked: Record<string, unknown>) => 
 const stakedNow = (d: GameQuestions, picked: Record<string, unknown>) => stakesNow(d, picked).reduce((n, x) => n + x, 0);
 /** The bonus bets some stakes can use, each held to the most on one bet (`one`; null: any): the wallet's share. */
 export const shareOf = (stakes: number[], one: number | null | undefined) => stakes.reduce((n, x) => n + (one == null ? x : Math.min(x, one)), 0);
+/** Fantasy points to a tenth: "24.2". */
+const tenth = (x: number) => (Math.round(x * 10) / 10).toLocaleString("en-US");
 export const n0 = (x: number) => Math.round(x).toLocaleString("en-US");
 /** A payout times as it reads: 2, 1½, 0.4. */
 const timesWord = (x: number) =>
@@ -217,6 +219,11 @@ export function verdictWords(q: QuestionView, d: GameQuestions, cast: Map<string
     return ep !== null ? `Waiting for ${epOf(d, ep)}'s results` : "Waiting for the results";
   }
   if (v.state === "off") return `${offReason(v.why)} · no points`;
+  // What they did adds up (Pick a few): whoever did the most of everybody named.
+  if (how(q) === "stat:sum") {
+    const top = q.people.flatMap((p) => (Array.isArray(p.answer) ? (p.answer as string[]) : [])).sort((a, b) => (v.worth?.[b] ?? 0) - (v.worth?.[a] ?? 0))[0];
+    return top && v.worth?.[top] ? `${personWords(q, top, cast, "Someone")} did the most, ${tenth(v.worth[top])}` : "Nobody picked did anything";
+  }
   // A8's: the split as said, an order's names in order, pairs one by one.
   if (q.answer === "split") return v.right[0] ?? "";
   if (q.answer === "pairs") return "Settled pair by pair";
@@ -267,6 +274,7 @@ export function verdictLine(q: QuestionView, d: GameQuestions, cast: Map<string,
   const v = q.verdict;
   if (!v || v.state !== "known") return verdictWords(q, d, cast);
   const fact = verdictWords(q, d, cast);
+  if (how(q) === "stat:sum") return `${[...q.people].sort((a, b) => b.earned - a.earned).map((p) => `${p.you ? "You" : first(p.name)} ${tenth(p.earned)}`).join(" · ")}`;
   const right = q.people.filter((p) => p.right);
   const who = (p: { you: boolean; name: string }) => (p.you ? "You" : first(p.name));
   const tieAll = (q.settle as { tie?: string } | null)?.tie === "all" && v.right.length > 1;
@@ -295,6 +303,7 @@ function nameCount(q: QuestionView): string {
 
 /** The line under a question: what a right answer earns. */
 function worth(q: QuestionView): string {
+  if (how(q) === "stat:sum") return "What they do adds up";
   // Beat the bot (Round 5, Designs needed 21): the rule's own words, once, for every kind (game-spec describe.js beatWords).
   if (q.bot) {
     if (q.answer === "number") return `Closest gets ${pts(q.points)}, if closer than the bot`;

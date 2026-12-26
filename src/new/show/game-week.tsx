@@ -4,6 +4,8 @@ import { glanceCats, nowFor } from "@/lib/sports/categories-view";
 import { CategoryStrip } from "../sports/categories";
 import { stakeWords } from "@/lib/sports/game-glance";
 import { startWord } from "@/lib/sports/make-game";
+import { countsOf } from "@/lib/sports/fantasy";
+import { CountsLine } from "../sports/counts";
 import { bySlots, slotsFor, slotWord } from "./slot-words";
 import { leadLine, statWords } from "@/lib/sports/box-words";
 import { useWeekShow } from "../sports/week-show";
@@ -591,13 +593,15 @@ export function waiverLine(ww: WaiverWeek | undefined, g: GameView, when: (iso: 
 /** A multiplier as a person reads it: 2, 1½. */
 const timesSay = (x: number) => (Number.isInteger(x) ? String(x) : Number.isInteger(x * 2) ? `${Math.floor(x) || ""}½` : String(x));
 
-export function YourTeam({ g, words, onFace, onSheet, held = false, league = null }: { g: GameView; words: ShowData["words"]; onFace: (id: string) => void; onSheet: () => void; held?: boolean; league?: string | null }) {
+export function YourTeam({ g, words, onFace, onSheet, held = false, league = null, noCounts = false }: { g: GameView; words: ShowData["words"]; onFace: (id: string) => void; onSheet: () => void; held?: boolean; league?: string | null; noCounts?: boolean }) {
   const r = g.you;
   // BACKLOG 471 (13): a whole team's captain (a sport's draft where everyone counts: no lineup), named here until the game starts,
   // one tap on whoever you want, with Undo; their points shown as they count.
   const cap = !g.lineup && g.twists?.captain?.epId ? g.twists.captain : null;
   // A sport's categories game scores no points (lane 6 S4): each player's stat line, never a column of zeros or a total.
   const cats = !!g.categories;
+  // What its points are ("Fantasy points, Half PPR"); a game on one matchup says it over everyone's teams (one-matchup.tsx).
+  const counts = noCounts ? null : countsOf(league, g.scoring);
   const client = useQueryClient();
   const [naming, setNaming] = useState<string | null>(null);
   const nameCaptain = async (id: string, undoing = false) => {
@@ -652,6 +656,11 @@ export function YourTeam({ g, words, onFace, onSheet, held = false, league = nul
           <ChevronRight className="size-4" aria-hidden />
         </button>}
       </div>
+      {counts && !held && !cats && (
+        <p className="-mt-1 mb-1">
+          <CountsLine counts={counts} />
+        </p>
+      )}
       {spent !== undefined && <p data-team-spent className="-mt-1 mb-0.5 text-detail font-semibold">Spent {spent} of {prices!.budget}</p>}
       {cap && (
         <p className="-mt-1 mb-1 text-detail text-muted-foreground" data-team-key>

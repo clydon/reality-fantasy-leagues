@@ -1,5 +1,6 @@
 "use client";
 
+import { dayOnly } from "@/lib/game/day-only";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChevronRight, EyeOff, MessageCircle, Plus, Tv, Users } from "lucide-react";
@@ -751,7 +752,7 @@ function NextEpisode({ seasonId, show, sit, games = true }: { seasonId: string; 
             {games ? <Users className="size-5 flex-none text-muted-foreground" aria-hidden /> : <IconBox icon={Users} />}
             <span className="min-w-0 flex-1">
               <b className="block text-row font-semibold">{games ? "Watch it together" : "Plan it with the couch"}</b>
-              <small className="block text-detail text-muted-foreground">{show.ownPace || show.streaming ? "Pick a time, start at the same moment, anyone can pause" : games ? "Ask the couch for the live airing, or pick a time" : `Ask who's in for ${epName(show.words, up.number, "short")} live, or pick a time`}</small>
+              <small className="block text-detail text-muted-foreground">{show.ownPace || show.streaming || (t != null && dayOnly(t)) ? "Pick a time, start at the same moment, anyone can pause" : games ? "Ask the couch for the live airing, or pick a time" : `Ask who's in for ${epName(show.words, up.number, "short")} live, or pick a time`}</small>
             </span>
             <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
           </button>

@@ -307,7 +307,7 @@ test("the Rules sheet (game-rules.ts, describeSpec since A2) says what it always
   assert.deepEqual(sheet("active-roster", (s) => { S.updateSettings(s, "startEpisode", 3); S.updateSettings(s, "endEpisode", 9); }), [
     "Draft a team of five in private; everyone's picks are revealed at once, and the same castaway can be on more than one team.",
     "Before each episode, start three. Only starters score.",
-    "Points come from what happens: Idols & Advantages, Challenges, Tribal Council, Journeys & Exile, Endgame and Leaving the game.",
+    "Fantasy points come from what happens: Idols & Advantages, Challenges, Tribal Council, Journeys & Exile, Endgame and Leaving the game.",
     "Lineups lock when the episode starts. Change yours as often as you like until then.",
     "Most points wins.",
     BETS,

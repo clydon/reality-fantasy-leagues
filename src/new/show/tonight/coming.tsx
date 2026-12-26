@@ -4,6 +4,7 @@
 // art, then Ready for night one (the couch, a game, what can be done already, one button for what's next), the people, and the night. It takes the
 // answer, the season strip, Due and the one action's place until the first episode's hour, when Tonight is as it always is. What's on the list and
 // what's next is worked out in lib/game/coming.ts.
+import { dayOnly } from "@/lib/game/day-only";
 import { useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronRight, Users } from "lucide-react";
@@ -141,7 +142,7 @@ function TheNight({ show }: { show: ShowData }) {
             <IconBox icon={Users} />
             <span className="min-w-0 flex-1">
               <b className="block text-row font-semibold">Watch it together</b>
-              <small className="block text-detail text-muted-foreground">{show.streaming ? "Pick a time, start at the same moment" : `Ask who's in for ${epName(show.words, n, "short")} live, or pick a time`}</small>
+              <small className="block text-detail text-muted-foreground">{show.streaming || dayOnly(Date.parse(show.upNext.airAt)) ? "Pick a time, start at the same moment" : `Ask who's in for ${epName(show.words, n, "short")} live, or pick a time`}</small>
             </span>
             <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
           </button>

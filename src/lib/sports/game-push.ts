@@ -35,6 +35,8 @@ export interface FinalPushIn {
   /** A week's: your right picks, of how many games. */
   right?: number;
   of?: number;
+  /** What yours came to, where they add up (Pick a few): "24.2 points", in the place of how many were right. */
+  tally?: string;
   /** Everyone's place, best first (you among them). */
   seats: { name: string; place: number; you: boolean }[];
   /** Which of the couch's games on this matchup a call is, by its name there ("Over/under", "More than 44 points?"): two over/unders on one game were
@@ -110,9 +112,9 @@ function weekPush(x: FinalPushIn): { result: PushLine; held: PushLine } | null {
   const week = x.week ?? "Your picks";
   const held = { title: `Results ready: ${week}`, body: "Your result is hidden" };
   const me = x.seats.find((s) => s.you);
-  const tally = x.of ? `${x.right ?? 0} of ${x.of} right` : null;
+  const tally = x.tally ?? (x.of ? `${x.right ?? 0} of ${x.of} right` : null);
   // Nobody's scored, so nobody has a place (Pick a few with nobody right): how yours did, as a matchup's folded picks say it.
-  if (!x.seats.length && x.of && !x.right) return { result: { title: `${week}: ${tally}`, body: "None of your picks came in" }, held };
+  if (!x.seats.length && x.of && !x.right && !x.tally) return { result: { title: `${week}: ${tally}`, body: "None of your picks came in" }, held };
   if (!me || x.seats.length < 2) return { result: { title: `${week} are done`, body: tally ?? "See how you did" }, held };
   const top = x.seats.filter((s) => s.place === 1);
   if (me.place === 1 && top.length === 1) {

@@ -9629,6 +9629,30 @@ class AsYouGoLogic {
     return true;
   }
 
+  // ---- Since when ----
+  // The first turn the app fills in for whoever forgets it: the one that was open as the game went over to this, or as whoever runs it changed who's replaced. A place that had been
+  // empty before that is one nobody had been asked about, so it's theirs to fill now, never filled behind them (a league opened for the first time on the new rules, 2026-12-25: a place
+  // left empty since Episode 4 had somebody in it they'd never picked). midSeason.turns: { by: the rule it's been kept for, since: the episode that turn is after, or null, from the start }.
+  static ruleNow(state){
+    const w = WaiverLogic.windows(state), rule = WaiverLogic.replaceRule(state);
+    return [rule, rule === 'whenShort' ? WaiverLogic.shortAt(state) : '', rule === 'windows' ? w.schedule + w.every : '', (state.settings || {}).waiverStartPhase || ''].join(':');
+  }
+  /** Kept by the server's clock on every write (waivers.js syncWaivers). Whether this is the first it's seen of the game, or of its rule. */
+  static keepSince(state, now){
+    const had = state.midSeason && state.midSeason.turns;
+    if(!AsYouGoLogic.on(state)){
+      // (Turned off, it starts again when it's turned on.)
+      if(had) delete state.midSeason.turns;
+      return false;
+    }
+    const by = AsYouGoLogic.ruleNow(state);
+    if(had && had.by === by) return false;
+    const ep = AsYouGoLogic.begun(state, now);
+    state.midSeason = state.midSeason || {};
+    state.midSeason.turns = { by, since: ep ? ep.number : null };
+    return true;
+  }
+
   // ---- A seat's turn ----
   // { after, until, watch }: the episode its moves are made after, and what closes them: the next one's airtime (`until`, ISO, where it's known), or the
   // seat watching it (`watch`: at its own pace, or late in a live one: GhostLogic.lateWindow). Null when nothing of its is open: it has started

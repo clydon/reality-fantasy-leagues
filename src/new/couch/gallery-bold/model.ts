@@ -1,3 +1,4 @@
+import { dayOnly } from "@/lib/game/day-only";
 import type * as GalleryModule from "@/lib/game/start-gallery/index.js";
 import type { Base, PageFacts, Spec } from "@/lib/game/start-gallery/index.js";
 import type { MadeGame } from "@/lib/server/made-games";
@@ -140,7 +141,7 @@ export function shortDate(airAt: string | null): string | null {
 export function lockWords(airAt: string | null): string | null {
   const t = airAt ? Date.parse(airAt) : NaN;
   if (!Number.isFinite(t)) return null;
-  return (dayDiff(t) === 0 ? `${hourOf(t)} ${new Date(t).getHours() >= 17 ? "tonight" : "today"}` : lockTime(t)).replace(":00", "");
+  return (dayDiff(t) === 0 && !dayOnly(t) ? `${hourOf(t)} ${new Date(t).getHours() >= 17 ? "tonight" : "today"}` : lockTime(t)).replace(":00", "");
 }
 
 /** A stage's start name in a chip: "the merge", else its name. */
@@ -480,7 +481,7 @@ export function baseFor(spec: Spec, bases: Base[], gm: G): Base | null {
     if (rank.race) return by("race");
     if (Array.isArray(rank.cut)) return by("guillotine");
     if (score.by === "place") return by(get.order === "draw" ? "hat" : "outlast");
-    if (count.best) return by("bestball");
+    if (count.best) return by(count.best === get.each && get.order === "snake" ? "draft" : "bestball");
     return by("fantasy");
   }
   if (k === "pick") {

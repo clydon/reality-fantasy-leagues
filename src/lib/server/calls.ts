@@ -181,7 +181,8 @@ function stillInAt(cast: SeasonCastRow[], facts: Map<number, EpisodeFacts>, n: n
 
 /** The next episode to air (calls are open for it), from the schedule: the first with an air time still to come. */
 export function openEpisode(schedule: SeasonSchedule | undefined, now: Date): { number: number; airAt: string } | null {
-  for (const ep of schedule?.episodes ?? []) if (ep.airAt && Date.parse(ep.airAt) > now.getTime()) return { number: ep.number, airAt: ep.airAt };
+  // (They close as it airs, or at midnight as the day begins for one with no hour: schedule.ts locksAt.)
+  for (const ep of schedule?.episodes ?? []) if (ep.airAt && Date.parse(ep.locksAt ?? ep.airAt) > now.getTime()) return { number: ep.number, airAt: ep.locksAt ?? ep.airAt };
   return null;
 }
 
@@ -307,7 +308,8 @@ async function context(user: SessionUser, seasonId: string, couchId: string | nu
     scopeOf(user, couchId),
     castOf(seasonId),
   ]);
-  const airAt = schedule?.episodes.find((e) => e.number === n)?.airAt ?? null;
+  const it = schedule?.episodes.find((e) => e.number === n);
+  const airAt = it?.locksAt ?? it?.airAt ?? null;
   const aired = !!airAt && Date.parse(airAt) <= now.getTime();
   const open = openEpisode(schedule, now);
   if (!aired && (!open || open.number !== n)) throw new HttpError(409, open ? `Calls are open for Episode ${open.number}` : `Episode ${n} has no air time yet`);

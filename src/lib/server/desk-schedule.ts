@@ -1,3 +1,4 @@
+import { markedStart, saysNoHour } from "@/lib/game/day-only";
 import type { PoolClient } from "pg";
 import * as Air from "@/lib/game/air-schedule.js";
 import { episodesOf, hitOf, releaseOf, type ListedEpisode, type TvShow } from "@/lib/game/listing";
@@ -96,7 +97,7 @@ async function datesByHand(db: Db, id: string): Promise<Record<string, string>> 
 const clock =
   (f: Fields, dates: Record<string, string>) =>
   (n: number): Date | null =>
-    Air.episodeAirTime({ premiereDate: f.premiere, airTime: f.airTime, airTz: f.airTz, release: f.release, dropAt: f.dropAt }, n, dates);
+    markedStart(Air.episodeAirTime({ premiereDate: f.premiere, airTime: f.airTime, airTz: f.airTz, release: f.release, dropAt: f.dropAt }, n, dates), f, dates);
 
 /** The latest episode in a row from the first that has started. */
 function airedN(at: (n: number) => Date | null, max: number | null, now: Date): number {
@@ -117,7 +118,7 @@ function whenHead(f: Fields): string {
   if (!f.premiere) return "Not set";
   const first = f.release === "binge" && f.dropAt ? new Date(f.dropAt) : Air.zonedToUtc(f.premiere, f.airTime || Air.DEFAULT_AIR_TIME, f.airTz);
   const t = `${timeIn(first, f.airTz)} ${zoneOf(f.airTz)}`;
-  if (f.release === "binge") return `All at once, ${fmt(first, f.airTz, { weekday: "short", month: "short", day: "numeric" })}, ${t}`;
+  if (f.release === "binge") return `All at once, ${fmt(first, f.airTz, { weekday: "short", month: "short", day: "numeric" })}${saysNoHour(f.airTime, [f.dropAt]) ? "" : `, ${t}`}`;
   return f.release === "nightly" ? `Nightly, ${t}` : `${fmt(first, f.airTz, { weekday: "long" })}s ${t}`;
 }
 

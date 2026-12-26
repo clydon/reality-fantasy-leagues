@@ -302,7 +302,7 @@ export function OneAsks({ d, skip, g, view, league, moment, held, me, mineOf, on
             <b data-one-result={won ? "right" : "wrong"} className={`flex-none ${known && won ? "type-score text-num text-good" : `text-body-small font-semibold ${won ? "text-good" : "text-muted-foreground"}`}`}>{known ? (won ? `+${earned || q.points}` : "0 points") : won ? "Right" : "Wrong"}</b>
           ) : now !== null && !right ? (
             <span data-one-now className="flex-none text-body-small font-semibold tabular-nums">{(q.settle as { take?: string }).take === "margin" ? `by ${now} now` : `${now} so far`}</span>
-          ) : points && open ? (
+          ) : points && open && !(q.settle?.by === "stat" && q.settle.take === "sum") ? (
             <span className="type-num flex-none text-num-row text-muted-foreground">+{q.points}</span>
           ) : null;
         const sub = open ? projected(q) : held || q.status !== "closed" || right ? null : leaderSaid(q, g);
@@ -311,7 +311,7 @@ export function OneAsks({ d, skip, g, view, league, moment, held, me, mineOf, on
             <div className="flex min-h-8 items-center gap-3">
               <span className="min-w-0 flex-1">
                 {/* Closed, a question and not an order (the cold read: "Pick three" on a game under way). */}
-                <b className="type-head block leading-tight">{open ? q.ask : q.ask.replace(/^(?:pick|name) \w+:\s*(.)/i, (_, c: string) => c.toUpperCase())}</b>
+                <b className="type-head block leading-tight">{open ? q.ask : q.ask.replace(/^(?:pick|name) (?:any )?\w+:\s*(.)/i, (_, c: string) => c.toUpperCase())}</b>
                 {sub && <span className="mt-0.5 block text-detail text-muted-foreground">{sub}</span>}
               </span>
               {end}
@@ -492,6 +492,7 @@ export function pickOf(q: QuestionView | null, g: GameView, id: string, right: s
 export function paysLine(qs: QuestionView[]): string | null {
   if (!qs.length) return null;
   const same = new Set(qs.map((q) => q.points)).size === 1;
+  if (qs.length === 1 && qs[0].settle?.by === "stat" && qs[0].settle.take === "sum") return "The most points wins";
   if (qs.length === 1) return `+${qs[0].points} ${(qs[0].pick ?? 1) > 1 ? (qs[0].settle?.by === "stat" && (qs[0].settle as { take?: string }).take === "most" ? "if one of yours has the most" : "for each one right") : qs[0].answer === "number" ? "for the closest" : "if you're right"}`;
   return same && !qs.some((q) => q.answer === "number") ? `+${qs[0].points} for each one right` : `${qs.length} questions, up to ${pts(qs.reduce((n, q) => n + q.points * (q.pick ?? 1), 0))}`;
 }

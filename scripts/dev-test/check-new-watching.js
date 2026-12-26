@@ -371,10 +371,10 @@ async function newcomer(pool, who, approved = true) {
       const which = () => (document.querySelector("[role=dialog][data-open] [data-added-ready]") ? "sheet" : [...document.querySelectorAll("[role=status]")].some((e) => /added to your shows/.test(e.textContent)) ? "toast" : null);
       const says = await page.waitForFunction(which, null, { timeout: 60_000 }).then((h) => h.jsonValue(), () => null);
       const saidSo = says === "sheet" ? await sheet(page).innerText() : await toasted(/added to your shows/, page);
-      check(/ZT Traitors 5 (is on|added to) your shows/.test(saidSo), `added, and it says so (${says})`, saidSo.slice(0, 200));
+      check(/On your list\s+ZT Traitors|ZT Traitors 5 added to your shows/i.test(saidSo), `added, and it says so (${says})`, saidSo.slice(0, 200));
       // (A tap in the moment something's just come up under it isn't taken.)
       await page.waitForTimeout(900);
-      if (says === "sheet") await sheet(page).locator("[data-added-done]").click();
+      if (says === "sheet") await sheet(page).locator("[aria-label=Close]").click();
       await sheetGone(page);
       check(new URL(page.url()).pathname === "/home", "and it stays on Home");
       check((await follow(fx.users.alex, tsid))?.seen_through === 2, "followed through Episode 2");
@@ -435,8 +435,8 @@ async function newcomer(pool, who, approved = true) {
       // Getting it ready (check-getting-ready.js has the rest): a brand-new show plays the call sheet as it's added (our bot is
       // away here: the check's stand-in listings never reach a real one).
       await sheet(page).locator("[data-added-ready]").waitFor({ timeout: 15000 });
-      check(/ZT Brand Spanking 1 is on your shows/.test(await sheet(page).innerText()) && (await sheet(page).locator('[data-slate="rules"]').count()) === 1, "added by name: getting it ready");
-      await sheet(page).locator("[data-added-done]").click();
+      check(/On your list\s+ZT Brand Spanking/i.test(await sheet(page).innerText()) && (await sheet(page).locator('[data-slate="rules"]').count()) === 1, "added by name: getting it ready");
+      await sheet(page).locator("[aria-label=Close]").click();
       await sheetGone(page);
       check((await pool.query("SELECT 1 FROM shows WHERE name = 'ZT Brand Spanking' AND created_by = $1", [fx.users.alex])).rows.length === 1, "made, alex's");
       // A listing from the search: Add a show asks where you are from the listing.
@@ -474,8 +474,8 @@ async function newcomer(pool, who, approved = true) {
       check((await sheet(page).locator('[data-episode="3"]').getAttribute("aria-pressed")) === "true" && /^Next: (?!Episode)/.test(await yellow()), "caught up: the last one out is lit, and the yellow says the day of the next", await yellow());
       await sheet(page).locator("[data-where-save]").click();
       await sheet(page).locator("[data-added-ready]").waitFor({ timeout: 15000 });
-      check(/ZT Late Bloomer 1 is on your shows/.test(await sheet(page).innerText()), "added from the listing: getting it ready");
-      await sheet(page).locator("[data-added-done]").click();
+      check(/On your list\s+ZT Late Bloomer/i.test(await sheet(page).innerText()), "added from the listing: getting it ready");
+      await sheet(page).locator("[aria-label=Close]").click();
       await sheetGone(page);
       const bloom = await showOf(990006);
       const bloomSeason = bloom ? (await pool.query("SELECT id FROM show_seasons WHERE show_id = $1", [bloom.id])).rows[0] : null;

@@ -50,8 +50,11 @@ import { openSports, useLeagueWeek } from "../../sports/sheets";
 import { eastDay } from "@/lib/sports/hold";
 import { usualLen } from "./parts";
 import { picksPlayers, sayWhose, scoped, tooSmall, whoseOf, whosePossessive, whoseWords } from "./whose";
-import { PickFrom, Positions, WhatScores, withTeams } from "./your-way";
+import { FewCounts, PickFrom, Positions, WhatScores, withTeams } from "./your-way";
 import { needCounts, needPositions, positionWords, statGameOf } from "@/lib/sports/your-way";
+import { countsOf, countsSaid } from "@/lib/sports/fantasy";
+import { addsUp } from "@/lib/sports/few-counts";
+import { POINTS_NAMES } from "@/lib/game/scoring-worth";
 import { sportOf } from "@/lib/sports";
 import { failWords, secondTap } from "../../ui/busy";
 import { startWord } from "@/lib/sports/make-game";
@@ -1127,6 +1130,8 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
       const ask = say(String(q.ask ?? ""), input.nouns, true);
       if (q.answer === "overUnder" && typeof q.line === "number") return `${when}, everyone calls it: ${ask.replace(/:\s*over or under.*$/i, "").replace(/\?$/, "").replace(/^./, (c) => c.toLowerCase())}, over or under ${q.line}${q.unit ? ` ${q.unit}` : ""}. ${stretch}`;
       const kind = kindOfQuestion(q).word;
+      // People whose stats add up (Pick a few): what they do is the score, no points for a right one.
+      if (addsUp(q)) return `${when === "Once" ? "Before it starts" : when}, ${ask.replace(/^./, (c) => c.toLowerCase())}. ${stretch}`;
       return `${when}, everyone answers: ${ask} ${kind === "Who" ? `A ${input.nouns.person}` : kind}, worth ${Number(q.points ?? 0)}. ${stretch}`;
     }
     // Round e3x: a sport's draft on one game says the game its three choices made (e3x-first-view.md R4): "Everyone drafts 2 Patriots:
@@ -1144,8 +1149,8 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
       const capWords = cap ? ` Your first pick is captain: ${cap === 1.5 ? "1½" : cap}× points.` : "";
       // A bench (BACKLOG 471): the positions are who starts.
       const start = (g.spec.count as { start?: number } | undefined)?.start;
-      if (c && typeof start === "number") return `Everyone drafts ${get.each ?? 3}${only ? ` ${only}` : ""} and starts ${positionWords(c, order)}.${capWords} ${stat ? stat.most : "Most points wins"}.`;
-      return `Everyone drafts ${get.each ?? 3}${only ? ` ${only}` : ""}${c ? `: ${positionWords(c, order)}` : only ? "" : " from both teams"}.${capWords} ${stat ? stat.most : "Most points wins"}.`;
+      if (c && typeof start === "number") return `Everyone drafts ${get.each ?? 3}${only ? ` ${only}` : ""} and starts ${positionWords(c, order)}.${capWords} ${stat ? stat.most : "Most fantasy points wins"}.`;
+      return `Everyone drafts ${get.each ?? 3}${only ? ` ${only}` : ""}${c ? `: ${positionWords(c, order)}` : only ? "" : " from both teams"}.${capWords} ${stat ? stat.most : "Most fantasy points wins"}.`;
     }
     const v = gm.check(g.spec, { ...pg, bots: g.bots?.n ?? 0, ownPace: input.ownPace || g.pace === "own" });
     const own = g.own.length ? ` Plus ${g.own.length === 1 ? "a moment" : `${g.own.length} moments`} of your own.` : "";
@@ -1664,9 +1669,9 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
           onOwnWhat={(w) => setGame(ownWhatGame(gm, game, i, w, pg))}
           onAsk={(m) => setGame(askedAgain(gm, game, i, pg, m))}
         />
-        <Group data="question-more" className="mt-[22px]">
+        {!addsUp(q) && <Group data="question-more" className="mt-[22px]">
           <Row control data="worth" label="Worth" sub="Points for a right answer" value={<Stepper data="q-worth" label="Worth" value={Number(q.points ?? 0)} min={0} max={10} unit={Number(q.points) === 1 ? "point" : "points"} onSet={(v) => change("play", gm.setQuestion(game.spec, i, "points", Math.round(v), pg))} />} />
-        </Group>
+        </Group>}
         {list.length > 1 && (
           <button
             type="button"
@@ -2137,8 +2142,8 @@ function BaseBody(p: {
   const later = input.stages.find((s, i) => i > 0 && !(s.at != null && s.at <= input.from));
   // Every change of every row as the game stands: how each is set, and what else it could be. Read once a game, not on every render.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const states = useMemo(() => Object.fromEntries(ALL_ROWS.map((r) => [r, gm.changeStates(game.spec, r, { ...pg, bots: game.bots?.n ?? 0, ownPace: input.ownPace || game.pace === "own" }).flatMap((x) => asOffered(x, pg) ?? [])])) as Record<string, ChangeState[]>, [game.spec, pg, game.bots?.n]);
-  const rowLine = (row: string) => (states[row] ?? []).filter((x) => x.on).map((x) => x.name).join(" · ").replace(/ · The show's points|The show's points · /, "").replace(/(?<!One game)^One game · /, "").replace("A new draft at a stage", later ? `A new draft at ${later.start}` : "A new draft at a stage");
+  const states = useMemo(() => Object.fromEntries(ALL_ROWS.map((r) => [r, gm.changeStates(game.spec, r, { ...pg, bots: game.bots?.n ?? 0, ownPace: input.ownPace || game.pace === "own" }).flatMap((x) => asOffered(x, pg) ?? [])])) as Record<string, ChangeState[]>, [game.spec, pg, game.bots?.n, input.ownPace, game.pace]);
+  const rowLine = (row: string) => (states[row] ?? []).filter((x) => x.on).map((x) => x.name).join(" · ").replace(/ · Default\b|\bDefault · /, "").replace(/(?<!One game)^One game · /, "").replace("A new draft at a stage", later ? `A new draft at ${later.start}` : "A new draft at a stage");
   // A length's card says what its title doesn't: one episode's day, else where it runs from and to.
   const lengthLine = (l: (typeof lengths)[number]) => {
     if (l.id === "regular" && typeof l.span.to === "number") return `Through ${epOf(input, l.span.to, "long")}`;
@@ -2171,10 +2176,12 @@ function BaseBody(p: {
     if (r === "play") return game.spec.get?.by === "draft" ? draftLine(game.spec, input.nouns.person).split(" · ")[0] : (shortParts[0] ?? (rowLine(r) || defaultLine(r))).replace(/^Pick (\d+) to stay in$/, (_, n: string) => `${n} who ${n === "1" ? "stays" : "stay"}`);
     if (r === "scoring") {
       const out = gm.leftOut(game.spec, pg).length;
-      const said = rowLine(r).split(" · ").filter((x) => x && !/^(What scores|The show's points|Only some moments.*)$/.test(x)).join(" · ");
+      const said = rowLine(r).split(" · ").filter((x) => x && !/^(What scores|Default|Only some moments.*)$/.test(x)).join(" · ");
       const moments = input.sport || (gm.expand(game.spec).score as { by?: string } | undefined)?.by !== "moments" ? null : momentsLine(gm, game.spec, pg);
-      if (moments) return said ? `${moments} · ${said}` : moments;
-      return said || (input.sport ? "Standard points" : out ? `The show's points, ${out} left out` : "The show's points");
+      const some = ((x) => x?.only !== undefined || x?.hits !== undefined)(gm.expand(game.spec).score as { only?: unknown; hits?: unknown } | undefined);
+      if (moments) return `${some ? "" : "Fantasy points · "}${said ? `${moments} · ${said}` : moments}`;
+      const counts = countsOf(input.league, (game.spec.score as { points?: Record<string, number> } | undefined)?.points);
+      return said || (counts ? countsSaid(counts) : input.sport ? "Standard points" : out ? `${POINTS_NAMES.show}, ${out} left out` : POINTS_NAMES.show);
     }
     // Round e3x: a sport's one-stat game wins by that stat ("Most touchdowns"), as its sentence says, never "Most points" beside it.
     const stat = r === "compete" && p.sport ? statGameOf(sportOf(p.sport.league), (game.spec.score as { points?: Record<string, number> } | undefined)?.points) : null;
@@ -2239,7 +2246,7 @@ function BaseBody(p: {
   // A lineup (starters and a bench, not best ball or every one counting) has starters to hide (schema.js: extras.hideStarters).
   const hideable = kind === "draft" && !!game.spec.count && typeof game.spec.count === "object" && "start" in (game.spec.count as object);
   const hidden = !!(game.spec.extras as { hideStarters?: boolean } | undefined)?.hideStarters;
-  const worth = one ? Number(one.points ?? 0) : null;
+  const worth = one && !addsUp(one) ? Number(one.points ?? 0) : null;
   // The episodes a question can be asked in (its span), drawn under Asked.
   const spanEps = spanEpisodes(game.span, input);
   // Alone (Just me): your own word stands (decision 27).
@@ -2359,7 +2366,7 @@ function BaseBody(p: {
       rows: [
         setting("compete"),
         shown("scoring") && setting("scoring"),
-        one && !bank && !p.top && (
+        worth !== null && !bank && !p.top && (
           <Row
             key="worth"
             control
@@ -2473,6 +2480,7 @@ function BaseBody(p: {
           {/* Round e3x (e3x-first-view.md R1): a sport's draft says its three choices first, in the order people say them (whose,
               then what scores, then positions, which follow from it), the team after them. */}
           {kind === "draft" && statsPart && league && <WhatScores gm={gm} spec={game.spec} pg={pgB} league={league} onSpec={setScoring} own={ownPoints} setOwn={setOwnPoints} first={!!whose} />}
+          {kind === "questions" && league && <FewCounts gm={gm} spec={game.spec} pg={pgB} onSpec={setYourWay} />}
           {kind === "draft" && statsPart && league && <Positions gm={gm} spec={game.spec} pg={pgB} league={league} onSpec={setYourWay} poolOf={poolOf} />}
           {kind === "draft" && <TeamPart gm={gm} spec={game.spec} pg={pgB} onSpec={(s) => setPlay(s)} oneGame={!!input.sport && input.total === 1} />}
           {statsPart && <StatColumns gm={gm} spec={game.spec} pg={pgB} onSpec={setScoring} />}
@@ -2688,7 +2696,7 @@ function MomentRow({ input, game, setGame, gm }: { input: Input; game: Game; set
 }
 
 const ALL_ROWS = ["who", "compete", "bets", "play", "scoring", "twists", "season", "details"];
-const DEFAULT_LINE: Record<string, string> = { who: "The couch, each for themselves", compete: "Most points", bets: "No bets", play: "", scoring: "The show's points", twists: "None", season: "One game all the way", details: "As recommended" };
+const DEFAULT_LINE: Record<string, string> = { who: "The couch, each for themselves", compete: "Most points", bets: "No bets", play: "", scoring: POINTS_NAMES.show, twists: "None", season: "One game all the way", details: "As recommended" };
 const defaultLine = (r: string) => DEFAULT_LINE[r] ?? "";
 // ---------- a change ----------
 

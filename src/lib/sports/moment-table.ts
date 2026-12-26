@@ -5,6 +5,7 @@
 // places. Before it's settled live nothing of it is counted anywhere, so the server's table is already your moment's. Pure: the watch
 // along (src/new/sports/watch-yours.tsx, live-view.tsx) and tests/sports-moment-table.test.js share it.
 
+import { cents, statLine } from "../game/sequence/stats";
 import { tally } from "./slate-standings";
 
 export interface MomentSeat {
@@ -184,10 +185,26 @@ export function sheetShareAt(
   return out;
 }
 
+/** A question's table where the people named add up (matchup-couch.ts `named.table`): its points, and each one's position group where a stat's
+ *  worth more by position. */
+export interface SumTable {
+  points: Record<string, number>;
+  byPosition?: Record<string, Record<string, number>>;
+  groups?: Record<string, string>;
+}
+/** What somebody's worth so far at that table, by the lines read (theirs by the provider's id: `line`). */
+export const sumWorth = (t: SumTable, id: string, line: string | undefined, lines: Record<string, Record<string, number>>): number =>
+  statLine({ points: t.points, byPosition: t.byPosition }, lines[(line ?? id).replace(/^[a-z]+:/, "")] ?? {}, { group: t.groups?.[id] ?? null }).points;
+
 export function namedShareAt(
-  n: { take: string; stat: string; points: number; picks?: { playerId: string; ids: string[] }[]; lines?: Record<string, string> },
+  n: { take: string; stat: string; points: number; table?: SumTable | null; picks?: { playerId: string; ids: string[] }[]; lines?: Record<string, string> },
   lines: Record<string, Record<string, number>>
 ): Record<string, number> | null {
+  // What each one's people have done so far, added up (Pick a few since 2026-12-25).
+  if (n.table) {
+    if (!Object.keys(lines).length) return null;
+    return Object.fromEntries((n.picks ?? []).map((p) => [p.playerId, cents(p.ids.reduce((t, id) => t + sumWorth(n.table!, id, n.lines?.[id], lines), 0) * n.points)]));
+  }
   if (n.take !== "most" || !Object.keys(lines).length) return null;
   const v = (id: string) => lines[(n.lines?.[id] ?? id).replace(/^[a-z]+:/, "")]?.[n.stat] ?? 0;
   const best = Math.max(0, ...Object.values(lines).map((l) => l[n.stat] ?? 0));

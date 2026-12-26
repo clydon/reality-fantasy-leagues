@@ -96,6 +96,7 @@ const Seq = require('../sequence/index.js');
 const Bracket = require('../sequence/bracket.js');
 // Round e3b: a bank's arithmetic (bonus bets each episode, the most from the bank each episode) is the wallet's.
 const Wallet = require('../wallet/index.js');
+const { statLine } = require('../sequence/stats.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 const WAITING = Object.freeze({ state: 'waiting' });
@@ -461,6 +462,27 @@ function outsideVerdict(q, episode, facts) {
   return off(`${o.why || 'There was no rating for it'}: it doesn't count either way`);
 }
 
+/** Several people whose stats add up (Pick a few; the user, 2026-12-25): nobody's right or wrong, what each did at the question's own table
+ *  ({ by: 'stat', take: 'sum', points }) is what naming them earns. */
+const isSum = (st) => isObj(st) && st.by === 'stat' && st.take === 'sum';
+/** What everyone in a game is worth to such a question, by the league's id (and the provider's, for an answer given before the league had
+ *  them): { worth, right: those worth anything }. Nobody's numbers in at all: off, as the most's is. */
+function worthIn(st, g) {
+  const lines = isObj(g.lines) ? g.lines : {};
+  const ids = Object.keys(lines);
+  if (!ids.length) return { off: NOBODY };
+  const worth = {};
+  for (const id of ids) {
+    const n = statLine({ points: st.points, byPosition: st.byPosition }, lines[id], { group: isObj(g.positions) ? g.positions[id] : null }).points;
+    if (!n) continue;
+    worth[id] = n;
+    if (isObj(g.aliases) && g.aliases[id]) worth[g.aliases[id]] = n;
+  }
+  return { right: ids.filter((id) => worth[id] > 0), worth };
+}
+/** What one answer to such a question adds up to, its picks once each. */
+const sumOf = (q, v, answer) => Seq.round([...new Set(picks(q, answer))].reduce((n, id) => n + ((v.worth && v.worth[id]) || 0), 0));
+
 /**
  * L1 part 4b: where a sports question stands in a game (facts.games' one): { right?, value? }, or { off: why } (a tie, a bout with
  * no winner, nobody with the stat). A final: who wins (a team game's side, a field's first, a card's bout's winner), both sides'
@@ -475,6 +497,7 @@ function outsideVerdict(q, episode, facts) {
  */
 function standingIn(st, g, q) {
   const lines = isObj(g.lines) ? g.lines : {};
+  if (isSum(st)) return worthIn(st, g);
   // Step 5 (live calls): what the call's part of the game said happened (sports/window.ts windowCall), known once it's decided.
   if (st.by === 'final' && st.take === 'call') {
     if (g.call === undefined) return { off: 'Not decided yet' };
@@ -655,7 +678,7 @@ function gameVerdict(q, g, line = isNum(q.line) ? q.line : null) {
     return g.status === 'final' ? { ...known([]), bracket: field } : { state: 'waiting', live: { bracket: field } };
   }
   const now = standingIn(st, g, q);
-  if (g.status === 'final') return now.off ? off(now.off, now.sat) : { ...known(now.right || [], now.value), ...ln };
+  if (g.status === 'final') return now.off ? off(now.off, now.sat) : { ...known(now.right || [], now.value), ...ln, ...(now.worth ? { worth: now.worth } : {}) };
   if (st.by === 'final' && st.take === 'total' && q.answer === 'overUnder' && line !== null && isNum(now.value) && now.value > line) return { ...known([], now.value), early: true, ...ln };
   return now.off ? WAITING : { state: 'waiting', live: now };
 }
@@ -1228,6 +1251,13 @@ function pointsFor(q, v, answers, facts) {
     }
     const best = Math.min(...given.map(gap));
     for (const a of given) if (gap(a) === best) out.set(a.playerId, (out.get(a.playerId) || 0) + pts);
+    return out;
+  }
+  if (isSum(q.settle)) {
+    for (const a of answers) {
+      const n = Seq.round(sumOf(q, v, a.answer) * pts);
+      if (n) out.set(a.playerId, (out.get(a.playerId) || 0) + n);
+    }
     return out;
   }
   const right = rightAnswers(q, v, facts);

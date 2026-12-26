@@ -32,7 +32,7 @@ import { useRegisterWeekShow } from "../sports/week-show";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { BookOpen, ChartColumn, ChevronRight, KeyRound, ListOrdered, LogOut } from "lucide-react";
-import { lockTime } from "../clock";
+import { lockOf, lockTime } from "../clock";
 import { JoinStart } from "../couch/join-game";
 import { setCouch, useHome, couches, gameAdmin, useAfterCouch, useAfterReveal, type OutPreview, useEpisodeGames, useGameQuestions, useLeagueRoles, useLeagueTwist, useSeasonDraft, useSeasonGame, useSeasonWaivers, useCouchGames, useLeaguesNow, type GameView } from "../data";
 import { useNav } from "../nav";
@@ -187,7 +187,7 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
     show: show.header?.show.name ?? "",
     words: show.words,
     sport: show.header?.sportsLeague ?? null,
-    next: show.upNext ? { number: show.upNext.number, airsAt: show.upNext.airAt } : null,
+    next: show.upNext ? { number: show.upNext.number, airsAt: show.upNext.airAt && new Date(lockOf(show.upNext)!).toISOString() } : null,
     when,
     move: mv ? { kind: mv.kind, title: mv.title, line: mv.line, due: mv.due, go: mv.go } : null,
     line: inShowWords(x.short, show.words),
@@ -322,17 +322,22 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
     const q = asks?.length === 1 && (asks[0].pick ?? 1) > 1 ? asks[0] : null;
     const ids = q && Array.isArray(q.mine) ? (q.mine as unknown[]).filter((x): x is string => typeof x === "string") : [];
     if (!q || !ids.length) return null;
-    const known = q.verdict?.state === "known" ? q.verdict.right : null;
+    const v = q.verdict?.state === "known" ? q.verdict : null;
+    // What they do adds up (Pick a few): each one's own number, nobody right or wrong.
+    const sum = q.settle?.by === "stat" && q.settle.take === "sum";
+    const known = v && !sum ? v.right : null;
     return ids.map((id) => {
       const f = q.faces?.find((x) => x.id === id);
-      return { id, name: f?.name ?? "someone", photo: f?.photo ?? null, right: known ? known.includes(id) : null, points: q.points, stat: pickStats?.[id] ?? null };
+      return { id, name: f?.name ?? "someone", photo: f?.photo ?? null, right: known ? known.includes(id) : null, points: q.points, ...(sum ? { scored: v ? (v.worth?.[id] ?? 0) : null } : {}), stat: pickStats?.[id] ?? null };
     });
   })();
   const severalPicks =
     asks?.length === 1 && asks[0].answer === "bracket"
       ? `${asks[0].points} ${asks[0].points === 1 ? "point" : "points"} for each one right in the first round${asks[0].rounds === "same" ? " and every round after" : ", double each round after"}.`
       : asks?.length === 1 && (asks[0].pick ?? 1) > 1
-        ? `${asks[0].points} ${asks[0].points === 1 ? "point" : "points"} for each one right.`
+        ? asks[0].settle?.by === "stat" && asks[0].settle.take === "sum"
+          ? "What they do adds up."
+          : `${asks[0].points} ${asks[0].points === 1 ? "point" : "points"} for each one right.`
         : null;
   // A one-game sports game of one question (a side, over/under, yes/no, a choice): its page is the game (sports/sport-game-page.tsx).
   const sportQ = sportTitle && sportLeague && singleGame ? sportOneQuestion(asks) : null;
@@ -465,7 +470,7 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
   const calledOff = asks?.length === 1 && asks[0].verdict?.state === "off" && asks[0].verdict.sat ? `Called off · ${asks[0].verdict.why.split(":")[0]}` : null;
   const sportFinal =
     sportLeague && singleGame && !wg.squares && wg.over && wg.you
-      ? calledOff ?? oneGameFinal(wg, picksRow?.every((p) => p.right !== null) ? `${picksRow.filter((p) => p.right).length} of ${picksRow.length} right` : teamRow ? `${num(wg.you.total)} points` : null, !!teamRow)
+      ? calledOff ?? oneGameFinal(wg, picksRow?.every((p) => p.right !== null) ? `${picksRow.filter((p) => p.right).length} of ${picksRow.length} right` : teamRow || picksRow?.some((p) => "scored" in p) ? `${num(wg.you.total)} points` : null, !!teamRow)
       : null;
   // Round e3b, the reveal (docs/design-round/e3b-reveal-spec.md): at your own pace your move for the episode comes before its reveal.
   // While it's undone the move is the card's primary and the reveal asks first (PaceAsk: have you started it?); once it's in, the
@@ -841,13 +846,13 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
           the list, never a numbered item broken mid-sentence (the redesign map's plainly wrong 9). */}
       {ruleLead(m.rules) && (
         <p className="mx-4 mb-1.5 text-row leading-[1.45] text-foreground/90" data-game-rules-lead>
-          <RuleText text={ruleLead(m.rules)!} league={show.header?.sportsLeague ?? null} />
+          <RuleText text={ruleLead(m.rules)!} league={show.header?.sportsLeague ?? null} points={wg.scoring} />
         </p>
       )}
       <ol className="mx-4 list-decimal pl-[18px] text-row leading-[1.45] text-foreground/90" data-game-rules>
         {m.rules.slice(ruleLead(m.rules) ? 1 : 0, ruleLead(m.rules) ? 4 : 3).map((r) => (
           <li key={r} className="mb-1.5 pl-1">
-            <RuleText text={r} league={show.header?.sportsLeague ?? null} />
+            <RuleText text={r} league={show.header?.sportsLeague ?? null} points={wg.scoring} />
           </li>
         ))}
       </ol>

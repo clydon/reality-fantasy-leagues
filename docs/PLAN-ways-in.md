@@ -144,6 +144,8 @@ only ever fixed forward.
 
 *Slice 4 of [PLAN-guests.md](PLAN-guests.md), cut to what Dad needs.* No migration. The link opens on the question, the tap's kept on the phone till there's an account, then one field: a name. A password's asked for another day, from Home: "Get in on another phone".
 
+- **An account by a name alone is built** (2026-12-25, branch `one-room-2`), for a watch along's four letters: `src/lib/server/guest-account.ts` (made, signed in, no password; so many an hour from an address), the name's own rules (`letters.ts` nameFor), the row somebody types it in (`welcome/you.tsx` YouRow), and Settings, Account, Choose a password. A
+  game's own link has only to use them.
 - As decided there: the first move comes first; a link anybody could have keeps a show's faces down till "I've seen Episode 5"; no list of names to claim.
 - *Wrong if* the phone's lost before there's a password. Whoever invited him can send him his seat again from his line in the game. That link is as good as he is, so it works once, and never for somebody with a password or a couch.
 
@@ -161,6 +163,7 @@ only ever fixed forward.
 *The talk a game hasn't got.* No migration. A guest in a game that's on can go into the couch's watch along of it while it's on, and **hears what's said there while they're there:** nothing from before they came or after they left. "Dad's here" is said as he comes in, and he stays
 in the row of faces. Whoever you can see can hear you.
 
+- **The talk of a game's watch along is built that way** (branch `one-room-2`, migration 0522), for whoever has its four letters: one-room-shape.md, "3, the first piece, as built". What this asks for as well is the same way in for somebody with a seat in a game of the couch's, with no letters: a row in `watch_guests` as they come, by the same pass.
 - One door, `nightAccess(user, couch, event or episode)`: on the couch, or a seat in a game of its that covers this one. Asked by `midgame.ts:163`, `:230`, `league-chat.ts:39` (that game's thread and no other), `watch-along.ts:279`. `lib/game/said.ts` has the rule already, for two
   people watching together (`Together`: who, since when).
 - For a show it's one clock, so a guest comes in as a together session does. Behind it, they watch along alone, as today.

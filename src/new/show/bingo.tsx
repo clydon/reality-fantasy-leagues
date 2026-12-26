@@ -1,5 +1,6 @@
 "use client";
 
+import { dayOnly } from "@/lib/game/day-only";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Check, ChevronRight, Grid3x3, RefreshCw, Send, Users, X } from "lucide-react";
 import { countedSquares, fullLines, lineState, LINES } from "@/lib/game/bingo";
@@ -965,7 +966,7 @@ export function BingoRow({ target, icon, need = "any", title }: { target: BingoT
     state = "Open";
   } else {
     if (title) head = title;
-    line = `${title ? `Ready for ${t == null ? "the next episode" : dayDiff(t, now) === 0 ? "tonight" : dayOf(t, true)} · ticks open at airtime` : `Opens ${t != null ? airTime(t) : "at airtime"} · tap squares as it happens`}`;
+    line = `${title ? `Ready for ${t == null ? "the next episode" : dayDiff(t, now) === 0 ? (dayOnly(t) ? "today" : "tonight") : dayOf(t, true)} · ticks open ${t != null && dayOnly(t) ? "when it’s out" : "at airtime"}` : `Opens ${t != null ? airTime(t) : "at airtime"} · tap squares as it happens`}`;
     state = "Ready";
   }
   return (

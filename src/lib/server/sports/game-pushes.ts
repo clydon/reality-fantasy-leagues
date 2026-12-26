@@ -19,6 +19,7 @@ import { scoreWord } from "@/lib/sports/make-game";
 import { kindOf } from "@/lib/game/spans";
 import { sportOf } from "@/lib/sports";
 import { athleteWords, sportGlance } from "@/lib/sports/game-glance";
+import { num } from "@/lib/game/glance";
 import { shortOf } from "@/lib/sports/teams";
 import { sportsProviders } from "./index";
 import { liveLines, keyOf, type LiveRow } from "./live-lines";
@@ -205,7 +206,7 @@ export async function pushSportsFinals(opts: { now?: Date; only?: string[]; prov
         const g = gameAt(result.events[0], events);
         const matchup = g && g.sides.length === 2 ? `${g.sides[0].short} at ${g.sides[1].short}` : "your game";
         const kind = /^[^·,]+/.exec(String(r.league_name ?? ""))?.[0].trim() || "Your picks";
-        const said = finalPush({ shape: "week", week: `${kind} on ${matchup}`, right: several.filter((p) => p.outcome === "right").length, of: several.length, seats: (result.seats ?? []).map((s) => ({ name: s.name, place: s.place, you: s.you })) });
+        const said = finalPush({ shape: "week", week: `${kind} on ${matchup}`, right: several.filter((p) => p.outcome === "right").length, of: several.length, ...(several.some((p) => p.sum) ? { tally: `${num(several.reduce((t, p) => t + (p.points ?? 0), 0))} points` } : {}), seats: (result.seats ?? []).map((s) => ({ name: s.name, place: s.place, you: s.you })) });
         if (!said) continue;
         const sees = await seesScores(m.user_id, r.league as string, ids, db);
         words.set(m.user_id, { ...said.result, next: `/show/${r.season_id}/game/${r.league_id}`, tag: `sportsdone-${r.league_id}-${from}`, key, seasonId: r.season_id, ...(await heldOn(m.user_id, ids, sees, said.held, db)) });
@@ -230,7 +231,7 @@ export async function pushSportsFinals(opts: { now?: Date; only?: string[]; prov
         // Game 12 picks" in the bell), and a daily league's a day's number.
         week: `${turnIn(String(r.league_name ?? "")) ?? `${(r.episode_term as string) && r.episode_term !== "Game" ? r.episode_term : "Week"} ${from}`} picks`,
         game: g,
-        pick: pick ? { mine: pick.mine, words: starSaid(pick, String(r.league_name ?? "")) ?? pickWords(pick, g ?? undefined) ?? "your pick", outcome: pick.outcome, ...(pick.sat ? { sat: pick.sat } : {}), part: /^part\./.test(pick.q), total: pick.q === "total", side: pick.answer === "side" && wholeGame(pick.q) && !!g?.sides.some((s) => s.id === pick.mine) } : null,
+        pick: pick && pick.outcome !== "counted" ? { mine: pick.mine, words: starSaid(pick, String(r.league_name ?? "")) ?? pickWords(pick, g ?? undefined) ?? "your pick", outcome: pick.outcome, ...(pick.sat ? { sat: pick.sat } : {}), part: /^part\./.test(pick.q), total: pick.q === "total", side: pick.answer === "side" && wholeGame(pick.q) && !!g?.sides.some((s) => s.id === pick.mine) } : null,
         right: result.picks.filter((p) => p.outcome === "right").length,
         of: ids.length,
         seats: (result.seats ?? []).map((s) => ({ name: s.name, place: s.place, you: s.you })),

@@ -38,7 +38,7 @@ const GAMES = {
   // S6 (lane 6 part 20): NFL best ball (a 15-man snake draft, each week's best nine count, no lineup to set) on a slate of four games
   // a week; and the game-night draft (the league's "short" game: three each, a snake, every one scores) on one game.
   bb: { league: "football/nfl", game: "bestBall", slate: 4, name: "Best Ball" },
-  night: { league: "football/nfl", game: "short", events: 1, name: "A draft" },
+  night: { league: "football/nfl", game: "short", events: 1, name: "Fantasy draft" },
   // S3 (lane 6 part 47): the NFL's Season league (a 15-man draft, lineups of nine by position, head to head by points each week, two
   // to the playoffs) on a slate of four games a week.
   season: { league: "football/nfl", game: "season", slate: 4, name: "Season league" },

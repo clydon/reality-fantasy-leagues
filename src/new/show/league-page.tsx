@@ -14,7 +14,7 @@ import { has } from "@/lib/game/game-page/compile";
 import { timesWords } from "@/lib/game/game-plays";
 import type { GameView } from "@/lib/game/game-view";
 import { awardsOf, bestWords, firstName, glanceOf, goneBefore, num, ord, pickedOf, playsOf, plural, rec, recordWords, seasonWinnerOf, signed, tabsOf, type GlanceM, type GPerson, type TabKey } from "@/lib/game/glance";
-import { lockTime } from "../clock";
+import { comingTime, lockTime } from "../clock";
 import { whoAt } from "@/lib/game/next-up";
 import { headerWords, howWonWords, lastedWords, livesWords, placeWords, poolSeat, standingWords, type PoolSeat } from "@/lib/game/pool-words";
 import { Tally, type TallyItem } from "../ui/tally";
@@ -133,7 +133,7 @@ function firstOf(wg: GameView, show: ShowData): { title: string; line: string } 
   if (wg.ownPace && typeof wg.from === "number" && wg.from > wg.through) return { title: `You start with ${ep(wg.from)}`, line: wg.catchUp ? `Your first move opens once you've watched ${ep(wg.from - 1)}` : `It opens as soon as the results before it are in` };
   // Round e3b: past the first results (a seat behind, playing together, once every move has locked), never "your first move opens".
   // No explaining (the main session, 2026-12-20): when the next episode is, or nothing more.
-  if (wg.through >= 1) return { title: "Nothing open right now", line: show.upNext?.airAt ? `${ep(show.upNext.number)} airs ${when(show.upNext.airAt)}` : "" };
+  if (wg.through >= 1) return { title: "Nothing open right now", line: show.upNext?.airAt ? `${ep(show.upNext.number)} airs ${comingTime(Date.parse(show.upNext.airAt))}` : "" };
   const trivia = wg.page.questions.some((q) => q.control === "trivia");
   if (trivia) return { title: `First round: questions about ${ep(from)}`, line: `They open once you've watched it, the same for everyone` };
   return { title: `Nothing to set yet`, line: `Your first move opens before ${ep(from)}` };
@@ -405,7 +405,7 @@ function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
     const alone = gl.field.length === 1;
     tally = poolTally(poolMe, pool.livesOf);
     if (!wg.over && wg.through < first) {
-      const air = show.upNext?.number === first && show.upNext.airAt && !wg.ownPace ? ` · ${lockTime(Date.parse(show.upNext.airAt))}` : "";
+      const air = show.upNext?.number === first && show.upNext.airAt && !wg.ownPace ? ` · ${comingTime(Date.parse(show.upNext.airAt))}` : "";
       bold = `Scoring starts with ${epName(show.words, first, "short")}${air}`;
       rest = alone ? "Just you" : `${gl.field.length} playing`;
     } else if (wg.over && !alone) {
@@ -426,7 +426,7 @@ function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
   } else if (you && wg.gameType === "active-roster" && !wg.over && wg.through < Math.max(1, wg.from ?? 1)) {
     // Before anything has scored (round e3r §3): no place yet; when scoring starts, and who's playing.
     const first = Math.max(1, wg.from ?? 1);
-    const air = show.upNext?.number === first && show.upNext.airAt && !wg.ownPace ? ` · ${lockTime(Date.parse(show.upNext.airAt))}` : "";
+    const air = show.upNext?.number === first && show.upNext.airAt && !wg.ownPace ? ` · ${comingTime(Date.parse(show.upNext.airAt))}` : "";
     bold = `Scoring starts with ${epName(show.words, first, "short")}${air}`;
     rest = gl.field.length > 1 ? `${gl.field.length} playing` : "";
   } else if (isAlone(wg) && wg.page.facts.bank == null && !seasonCallsGame(wg)) {
@@ -1334,7 +1334,7 @@ function TeamEntry({ show, wg, drill }: LeagueProps) {
   // Best ball (the catalog's `best-ball`, l3-shape.md A13): the last episode's best n in words, and each castaway's counted rate.
   const bestN = wg.page.facts.best ?? null;
   const weeks = bestN ? (wg.you?.weeks ?? []) : [];
-  const bw = bestN ? bestWords(bestN, weeks[weeks.length - 1], (id) => wg.cast.find((c) => c.id === id)?.name ?? "") : null;
+  const bw = bestN ? bestWords(bestN, weeks[weeks.length - 1], (id) => wg.cast.find((c) => c.id === id)?.name ?? "", bestN === wg.page.facts.each) : null;
   const countedIn = (id: string) => weeks.filter((w) => w.started.some((x) => x.id === id && x.points !== 0)).length;
   // Of the episodes they were yours (a replacement's from the week they came in).
   const heldFor = (id: string) => weeks.filter((w) => w.started.some((x) => x.id === id) || w.bench.some((x) => x.id === id)).length;
@@ -2735,7 +2735,7 @@ function StandingsTab(p: LeagueProps & { gl: GlanceM; /** Inside Final under the
       ) : pool && !scored ? (
         <p className="text-row" data-standing-goal="before">
           <b className="font-semibold">Scoring starts with {epName(show.words, Math.max(1, wg.from ?? 1), "short")}</b>
-          {show.upNext?.number === Math.max(1, wg.from ?? 1) && show.upNext.airAt && !wg.ownPace ? ` · ${lockTime(Date.parse(show.upNext.airAt))}` : ""} · no places until then
+          {show.upNext?.number === Math.max(1, wg.from ?? 1) && show.upNext.airAt && !wg.ownPace ? ` · ${comingTime(Date.parse(show.upNext.airAt))}` : ""} · no places until then
         </p>
       ) : pool ? (
         // Who won, once it's over; till then the plate says where you stand and the ladder's order needs no sentence (games-intent.md §5).
@@ -2747,7 +2747,7 @@ function StandingsTab(p: LeagueProps & { gl: GlanceM; /** Inside Final under the
       ) : lineupGame && !scored ? (
         <p className="text-row" data-standing-goal="before">
           <b className="font-semibold">Scoring starts with {epName(show.words, Math.max(1, wg.from ?? 1), "short")}</b>
-          {show.upNext?.number === Math.max(1, wg.from ?? 1) && show.upNext.airAt && !wg.ownPace ? ` · ${lockTime(Date.parse(show.upNext.airAt))}` : ""} · no places until then
+          {show.upNext?.number === Math.max(1, wg.from ?? 1) && show.upNext.airAt && !wg.ownPace ? ` · ${comingTime(Date.parse(show.upNext.airAt))}` : ""} · no places until then
         </p>
       ) : lineupGame && wg.over && wg.you && !p.atEnd ? (
         <p className="text-row" data-standing-goal="final">
