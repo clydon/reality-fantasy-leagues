@@ -11,7 +11,7 @@ import { footballLog, type LogPlay } from "../../lib/sports/football-log";
 import { ledgerOf } from "../../lib/sports/call-points";
 import { viewOf } from "../../lib/sports/call-view";
 import { TeamMark } from "../../new/sports/parts";
-import { label, LandingContext, SaidBy, shortOf, Yours } from "../game";
+import { label, LandingContext, shortOf, Yours } from "../game";
 import { movedOf } from "../record";
 import type { Me } from "../keep";
 import { Sheet } from "../parts";
@@ -419,9 +419,9 @@ export function Column({ g, now, names, lines, unsaid, crowned, hidden, reddit =
     </div>
   );
 }
-/** What a friend's said: the brightest thing in the column. A tap is who they are. */
+/** What a friend's said: the brightest thing in the column. A tap is who they are, and so's holding it, which is what some do first. */
 const Friend = ({ w, l, onOne }: { w: Who | undefined; l: Line; onOne: (id: string, line: number) => void }) => (
-  <button type="button" onClick={() => onOne(l.who, l.id)} className="grid w-full grid-cols-[34px_1fr] items-start gap-2.5 text-left focus-visible:outline-2 focus-visible:outline-foreground">
+  <button type="button" onClick={() => onOne(l.who, l.id)} onContextMenu={(e) => (e.preventDefault(), onOne(l.who, l.id))} className="grid w-full select-none grid-cols-[34px_1fr] items-start gap-2.5 text-left [-webkit-touch-callout:none] focus-visible:outline-2 focus-visible:outline-foreground">
     <Pet id={l.who} size={34} />
     <span className="min-w-0">
       <b className="block text-body-small font-bold leading-none" style={{ color: `color-mix(in oklab, ${w?.colour ?? "#fff"} 78%, var(--foreground))` }}>
@@ -490,7 +490,7 @@ export function HostBar({ here, lost, asks, g, onPeople }: { here: number; lost:
 }
 
 export type Tab = "points" | "here";
-export function NightSheet({ open, tab, onTab, onClose, g, now, me, room, host, fresh, onOne, onOutAll, onEnd, onWatching, along, reddit }: { /** A public lobby's one switch. */ reddit?: { on: boolean; set: (on: boolean) => void }; /** What you're playing along with, and how it's going. */ along?: ReactNode; open: boolean; tab: Tab; onTab: (t: Tab) => void; onClose: () => void; g: Together; now: number; me: Me | null; room: Room; host: boolean; fresh: Who[]; onOne: (w: Who) => void; onOutAll: () => void; onEnd: () => void; /** Live: how far behind your television is. */ onWatching?: () => void }) {
+export function NightSheet({ open, tab, onTab, onClose, g, now, me, room, host, fresh, onOne, onId, onOutAll, onEnd, onWatching, along, reddit }: { /** Somebody on the table, you and the computers too. */ onId: (id: string) => void; /** A public lobby's one switch. */ reddit?: { on: boolean; set: (on: boolean) => void }; /** What you're playing along with, and how it's going. */ along?: ReactNode; open: boolean; tab: Tab; onTab: (t: Tab) => void; onClose: () => void; g: Together; now: number; me: Me | null; room: Room; host: boolean; fresh: Who[]; onOne: (w: Who) => void; onOutAll: () => void; onEnd: () => void; /** Live: how far behind your television is. */ onWatching?: () => void }) {
   const [ending, setEnding] = useState(false);
   const m = g.link.s.meta!;
   const seen = new Map(room.who.map((w) => [w.id, seenOf(w, room.at)]));
@@ -515,7 +515,7 @@ export function NightSheet({ open, tab, onTab, onClose, g, now, me, room, host, 
       </div>
       {tab === "points" ? (
         <>
-          <Table rows={rows} me={me} room notes={notes} moved={movedOf(all, inIt, rows)} who={(id) => <SaidBy g={g} id={id} now={now} />} />
+          <Table rows={rows} me={me} room notes={notes} moved={movedOf(all, inIt, rows)} onOne={onId} />
           {along}
           <Yours g={g} now={now} />
           {onWatching && (

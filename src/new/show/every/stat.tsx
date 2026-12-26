@@ -2,7 +2,7 @@
 
 // One stat of the season (docs/PLAN-every-stat.md): Totals (who has the most, and on which nights), By episode (each person's nights), or who
 // voted for whom; and someone on that stat, a night at a time, in a sheet.
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import { useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChevronDown, Plus, SlidersHorizontal } from "lucide-react";
 import { VOTES, allOf, isPoints, missingOf, nightNumber, nightsOf, numberOf, rankOf, topOf, valueOf, type Cell, type Person, type Standing, type Stat } from "@/lib/stats/every";
@@ -14,11 +14,12 @@ import { CalmChoices, SpanPanel, presetsOf, rangeWords } from "../../stats/stat-
 import { FitName, roomFor } from "../../ui/fit-line";
 import { Sheet } from "../../ui/sheet";
 import { PlateLine, StatList, useRanks } from "./home";
-import { FaceRow, INK, MISS, Pic, RAMP, SubBar, UNKNOWN, keepBy, keepLately, press, readBy, readLately, useBring, useSeat, useSeatKey, useWidth, type Ctx, type Seat } from "./pieces";
+import { FaceRow, INK, MISS, OverContext, Pic, RAMP, SubBar, UNKNOWN, keepBy, keepLately, press, readBy, readLately, useBring, useSeat, useSeatKey, useWidth, type Ctx, type Seat } from "./pieces";
 
 export function StatPage({ ctx, s }: { ctx: Ctx; s: Stat }) {
   const { book, show, seasonId } = ctx;
   const nav = useNav();
+  const over = useContext(OverContext);
   const params = useSearchParams();
   const who = book.who.has(params.get("who") ?? "") ? params.get("who") : null;
   const night = Number(params.get("ep")) || null;
@@ -57,7 +58,7 @@ export function StatPage({ ctx, s }: { ctx: Ctx; s: Stat }) {
     <section data-every-stat="stat" data-stat-page={s.key} className="pb-6">
       <SubBar ctx={ctx} />
       <div className="px-4 pt-2">
-        <button type="button" data-stat-picker aria-haspopup="dialog" onClick={() => setPicking(true)} className={`${press} flex min-h-11 max-w-full items-center gap-2`}>
+        <button type="button" data-stat-picker hidden={!!over} aria-haspopup="dialog" onClick={() => setPicking(true)} className={`${press} ${over ? "hidden" : "flex"} min-h-11 max-w-full items-center gap-2`}>
           <h1 className="type-title text-headline-card [overflow-wrap:anywhere] [text-wrap:balance]">{s.label}</h1>
           <span className="grid size-7 flex-none place-items-center rounded-[3px] bg-secondary">
             <ChevronDown className="size-5" aria-hidden />
@@ -114,7 +115,7 @@ export function StatPage({ ctx, s }: { ctx: Ctx; s: Stat }) {
         <SeasonGrid {...view} />
       )}
       {!faces && rank.length > 0 && none.length > 0 && <NoneRow s={s} none={none} yet={out.length > 0} gone={without.length - none.length} />}
-      {picking && <Picker ctx={ctx} on={s.key} onClose={() => setPicking(false)} onStat={(key) => setTimeout(() => nav.replace(paths.stat(seasonId, key)), AFTER)} onPerson={(name) => setTimeout(() => openFace(seasonId, name), AFTER)} />}
+      {picking && <Picker ctx={ctx} on={s.key} onClose={() => setPicking(false)} onStat={(key) => (over ? over.swapStat(key) : setTimeout(() => nav.replace(paths.stat(seasonId, key)), AFTER))} onPerson={(name) => setTimeout(() => openFace(seasonId, name), AFTER)} />}
       <Sheet open={filter} onOpenChange={setFilter} title="Who and when">
         <div className="flex flex-col gap-4 pb-5 pt-1">
           {book.people.some((p) => p.home) && <CalmChoices label="Who" data="stat-of" value={of} options={[{ id: "all", label: "Everyone" }, { id: "in", label: ctx.complete ? "Reached the end" : "Still in" }]} onPick={(v) => setSeat({ who: v })} />}

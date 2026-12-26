@@ -4,7 +4,7 @@
 // people.tsx): the list in words, one person's sheet, the room's vote, and the cards that go over the talk. What each can do is the room's to
 // allow (rooms/src/room.ts); this only shows what it would.
 import { useState, type ReactNode } from "react";
-import { Check, ChevronRight, EyeOff, Flag, MessageSquare, MessageSquareOff, UserMinus, Users, WifiOff, type LucideIcon } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Flag, MessageSquare, MessageSquareOff, UserMinus, Users, Volume2, VolumeX, WifiOff, type LucideIcon } from "lucide-react";
 import { needsOf, type Asker, type Vote, type Who } from "../../../rooms/src/protocol";
 import { TimeLeft } from "../../new/sports/midgame/parts";
 import { Sheet } from "../parts";
@@ -59,6 +59,8 @@ export interface Room {
   missed: (id: string) => number;
   /** How many lines they've typed in the last four minutes. */
   typed: (id: string) => number;
+  /** You've muted them. */
+  muted?: (id: string) => boolean;
   lobby: boolean;
 }
 /** Everybody: whoever's lost their connection first, since that's what anyone opens this to see; then the host, you and the rest as they came; then
@@ -99,7 +101,7 @@ export function Everyone({ room: r, fresh, onOne, onOutAll }: { room: Room; /** 
                 const s = of(w);
                 const you = w.id === r.me;
                 // Under a heading that's said it already, only when.
-                const words = name === "Typing the most" ? `${r.typed(w.id)} lines in 4 minutes` : name === "Lost connection" ? s.words.replace("Lost connection, ", "").replace(/^./, (c) => c.toUpperCase()) : s.words;
+                const words = r.muted?.(w.id) ? "Muted" : name === "Typing the most" ? `${r.typed(w.id)} lines in 4 minutes` : name === "Lost connection" ? s.words.replace("Lost connection, ", "").replace(/^./, (c) => c.toUpperCase()) : s.words;
                 return (
                   <li key={w.id} className="min-w-0 border-t border-border first:border-t-0">
                     <button type="button" data-person={w.name} data-line={s.line} disabled={you} onClick={() => onOne(w)} className={`nd-press flex w-full items-center gap-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${crowd ? "h-[50px]" : "min-h-[52px] py-1.5"}`}>
@@ -132,12 +134,60 @@ const Act = ({ icon: I, t, s, red = false, data, onClick, off = false }: { icon:
   </button>
 );
 
-/** One person, tapped anywhere they are. The host takes them out; anyone else hides what they say, or asks the room. */
-export function Person({ open: isOpen = false, w, onClose, line, host, isHost, hostName, said, hidden, can, onHide, onHush, onOut, onVote, onReport }: { /** In a public lobby, instead of asking the room. */ onReport?: () => void; /** A public lobby: nobody's asked to take anybody out. */ open?: boolean; w: Who; onClose: () => void; /** When they came, or how they're doing. */ line: string; /** You're the host. */ host: boolean; /** They are. */ isHost: boolean; hostName: string; /** What they've said tonight. */ said: { text: string; when: string }[]; hidden: boolean; /** How many could answer a vote on them, and why there can't be one. */ can: { of: number; not: string | null }; onHide: () => void; onHush: () => void; onOut: () => void; onVote: () => void }) {
+/** How somebody's night is going. */
+export interface NightOf {
+  points: number;
+  right: number;
+  of: number;
+  /** The most any one of them won. */
+  best: number | null;
+  /** What each of the last few did to their points, the newest last. */
+  last: number[];
+  /** Every one of them: what it asked, and what they said. */
+  all: ReactNode;
+}
+const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0");
+/** The three that say it, and under them the last few: a tap has every answer they've given. */
+export function TheirNight({ x }: { x: NightOf }) {
+  const [open, setOpen] = useState(false);
+  const cells: [string, string][] = [["points", String(x.points)], ...(x.of ? ([["right", `${x.right} of ${x.of}`]] as [string, string][]) : []), ...(x.best ? ([["best call", signed(x.best)]] as [string, string][]) : [])];
+  return (
+    <div data-their-night={x.of} className="mb-2 rounded-[4px] bg-background">
+      <dl className="flex divide-x divide-border py-3">
+        {cells.map(([what, n]) => (
+          <div key={what} className="flex min-w-0 flex-1 flex-col-reverse gap-1.5 px-3.5">
+            <dt className="text-body-small leading-none text-muted-foreground">{what}</dt>
+            <dd className="type-num gl-26 whitespace-nowrap leading-none">{n}</dd>
+          </div>
+        ))}
+      </dl>
+      {x.last.length > 0 && (
+        <>
+          <button type="button" data-all-answers aria-expanded={open} onClick={() => setOpen(!open)} className="nd-press flex min-h-12 w-full items-center gap-3 border-t border-border px-3.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground">
+            <span className="flex-none text-row font-semibold">{x.last.length > 1 ? `Last ${x.last.length}` : "The last one"}</span>
+            <span className="flex min-w-0 flex-1 items-baseline justify-end gap-3">
+              {x.last.map((n, i) => (
+                <b key={i} className={`type-num text-num-row leading-none ${n > 0 ? "text-good" : "text-muted-foreground"}`}>
+                  {signed(n)}
+                </b>
+              ))}
+            </span>
+            <ChevronDown className={`size-4 flex-none text-muted-foreground transition-transform duration-200 ${open ? "rotate-180" : ""}`} aria-hidden />
+          </button>
+          {open && <div className="gl-in max-h-[30dvh] overflow-y-auto overscroll-contain border-t border-border px-3.5 py-1.5">{x.all}</div>}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** One person, tapped anywhere they are: how they're doing, what they've said, and what there is to do about them. The host takes them out; anyone else mutes
+ *  them, or asks the room. A computer's is how it's doing, and no more. */
+export function Person({ open: isOpen = false, w, bot = false, night, onClose, line, host, isHost, hostName, said, hidden, can, onHide, onHush, onOut, onVote, onReport }: { bot?: boolean; /** Once there's a game to have one in. */ night?: NightOf | null; /** In a public lobby, instead of asking the room. */ onReport?: () => void; /** A public lobby: nobody's asked to take anybody out. */ open?: boolean; w: Who; onClose: () => void; /** When they came, or how they're doing. */ line: string; /** You're the host. */ host: boolean; /** They are. */ isHost: boolean; hostName: string; /** What they've said tonight. */ said: { text: string; when: string }[]; hidden: boolean; /** How many could answer a vote on them, and why there can't be one. */ can: { of: number; not: string | null }; onHide: () => void; onHush: () => void; onOut: () => void; onVote: () => void }) {
   const [ask, setAsk] = useState(false);
   const n = needsOf(can.of);
   return (
-    <Sheet open onClose={onClose} title={ask ? `Ask everyone about ${w.name}?` : w.name} line={ask ? undefined : line}>
+    <Sheet open onClose={onClose} lead={ask ? undefined : <Pet id={w.id} size={56} />} title={ask ? `Remove ${w.name}?` : w.name} line={ask ? undefined : line}>
       {ask ? (
         <div data-vote-ask>
           <ul className="rounded-[4px] bg-background px-3.5">
@@ -155,13 +205,14 @@ export function Person({ open: isOpen = false, w, onClose, line, host, isHost, h
           <div className="mt-4 flex gap-2.5">
             <Btn onClick={() => setAsk(false)}>Never mind</Btn>
             <Btn data="ask-room" onClick={onVote}>
-              Ask everyone
+              Start the vote
             </Btn>
           </div>
         </div>
       ) : (
         <div data-person-sheet={w.name}>
-          <div data-has-said={said.length} className={`${isOpen && !said.length ? "hidden" : ""} mb-2 rounded-[4px] bg-background px-3.5 py-2.5`}>
+          {night && <TheirNight x={night} />}
+          <div data-has-said={said.length} className={`${(isOpen || night || bot) && !said.length ? "hidden" : ""} mb-2 rounded-[4px] bg-background px-3.5 py-2.5`}>
             {said.length ? (
               <ul className="flex flex-col gap-1.5">
                 {said.slice(-3).map((x, i) => (
@@ -175,16 +226,16 @@ export function Person({ open: isOpen = false, w, onClose, line, host, isHost, h
               <p className="text-body text-muted-foreground">Hasn&rsquo;t said anything yet</p>
             )}
           </div>
-          {host ? (
+          {bot ? null : host ? (
             <>
               <Act icon={w.hush ? MessageSquare : MessageSquareOff} data="hush" t={w.hush ? "Let them type" : "Stop them typing"} s={w.hush ? "They’re told" : "They’re told, and they can still play"} onClick={onHush} />
               {!w.out && <Act icon={UserMinus} data="remove" red t={`Remove ${w.name}`} s="For the night, unless you say so" onClick={onOut} />}
             </>
           ) : (
             <>
-              <Act icon={hidden ? MessageSquare : EyeOff} data="hide" t={hidden ? "Show what they say" : "Hide what they say"} s="Only for you" onClick={onHide} />
-              {!isHost && !w.out && !isOpen && <Act icon={Users} data="vote" t="Ask everyone to remove them" s={can.not ?? `It takes ${n} of you, or ${hostName}`} off={!!can.not} onClick={() => setAsk(true)} />}
-              {isOpen && <Act icon={Flag} data="report" t="Report them" s="You won’t hear from them again" onClick={onReport} />}
+              <Act icon={hidden ? Volume2 : VolumeX} data="hide" t={hidden ? "Unmute" : "Mute"} s={hidden ? "See what they say again" : "You won’t see what they say. They aren’t told"} onClick={onHide} />
+              {!isHost && !w.out && !isOpen && <Act icon={Users} data="vote" t="Vote to remove them" s={can.not ?? `It takes ${n} of you, or ${hostName}`} off={!!can.not} onClick={() => setAsk(true)} />}
+              {isOpen && <Act icon={Flag} data="report" t="Report" s="Mutes them for you. Enough reports mute them for everyone" onClick={onReport} />}
             </>
           )}
         </div>

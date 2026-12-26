@@ -114,7 +114,7 @@ function Posters({ ons, at, onPick }: { ons: On[]; at: string; onPick: (id: stri
 let last: { couchId: string | null; on: string } | null = null;
 const NONE: ReadonlyMap<string, Would> = new Map();
 
-export function NewGame({ couch, ons }: { couch: Couch | null; ons: On[] | null }) {
+export function NewGame({ couch, ons, shuffle }: { couch: Couch | null; ons: On[] | null; /** Surprise me, further up the page: what the foot's Shuffle does. */ shuffle?: () => void }) {
   const couchId = couch?.id ?? null;
   const [picked, setPicked] = useState<string | null>(() => (last?.couchId === couchId ? last.on : null));
   const on = ons?.find((o) => o.id === picked) ?? ons?.[0] ?? null;
@@ -127,7 +127,7 @@ export function NewGame({ couch, ons }: { couch: Couch | null; ons: On[] | null 
       {on && ons ? (
         <>
           <Posters ons={ons} at={on.id} onPick={pick} />
-          <div ref={wall} className="mt-2 scroll-mt-3 px-4">{on.league ? <LeagueWall key={on.id} on={on} couch={couch} /> : <Wall key={on.id} seasonId={on.seasonId!} couchId={couchId} />}</div>
+          <div ref={wall} className="mt-2 scroll-mt-3 px-4">{on.league ? <LeagueWall key={on.id} on={on} couch={couch} /> : <Wall key={on.id} seasonId={on.seasonId!} couchId={couchId} shuffle={shuffle} />}</div>
         </>
       ) : (
         <Holding>
@@ -142,12 +142,12 @@ const WAITING: OnPage = { would: NONE };
 const Holding = ({ children }: { children: ReactNode }) => <OnPageProvider value={WAITING}>{children}</OnPageProvider>;
 
 /** Start a game's wall for one season, on this page. */
-function Wall({ seasonId, couchId, sport }: { seasonId: string; couchId: string | null; sport?: Pick<StartCtx, "event" | "also" | "instead"> }) {
+function Wall({ seasonId, couchId, sport, shuffle }: { shuffle?: () => void; seasonId: string; couchId: string | null; sport?: Pick<StartCtx, "event" | "also" | "instead"> }) {
   const [late, setLate] = useState(false);
   const [catchUp, setCatchUp] = useState<number | "here" | null>("here");
   const wiz = useWizardOptions(seasonId, couchId, true, late, catchUp, null);
   const going = useWhatIfs(sport ? null : seasonId, couchId).data?.kinds;
-  const page = useMemo<OnPage>(() => ({ would: new Map((going ?? []).flatMap((k) => (k.would ? [[k.id, k.would] as const] : []))) }), [going]);
+  const page = useMemo<OnPage>(() => ({ would: new Map((going ?? []).flatMap((k) => (k.would ? [[k.id, k.would] as const] : []))), ...(shuffle ? { shuffle } : {}) }), [going, shuffle]);
   // Started, or shut: the wall again as it first was.
   const [n, setN] = useState(0);
   return (

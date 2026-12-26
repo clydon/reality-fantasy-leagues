@@ -2,7 +2,7 @@
 
 // What Castaways' Stats is drawn with (docs/PLAN-every-stat.md; the design: docs/design-round/every-stat.md): a face, a few faces, a page's
 // own top with Back named for where you were, a row that goes somewhere; and what a page remembers while the app is open.
-import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, type LucideIcon } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { called } from "@/lib/game/cast-name.js";
@@ -104,12 +104,18 @@ export const BackName = ({ children }: { children: string }) => (
 );
 
 /** The bar of a page inside the tab: Back, by the name of where you were, and the show. There while the page's read is still out. */
+/** Set where one of these stands over a game or a card, as a sheet's own level (game-sheets.tsx, "two" and "stat"), and isn't a page somebody's gone to: its doors
+ *  open more levels, and the sheet has the way back (the user, 2026-12-26: Back from two side by side went past where they'd asked for it). */
+export const OverContext = createContext<{ stat: (key: string) => void; swapStat: (key: string) => void; two: (a: string, b: string) => void } | null>(null);
+
 export function SubBar({ ctx: { seasonId, show, book = null } }: { ctx: Pick<Ctx, "seasonId" | "show"> & { book?: Book | null } }) {
+  const over = useContext(OverContext);
   const nav = useNav();
   const address = useCameFromAddress();
   const from = address?.split("?")[0] ?? null;
   // Anywhere of this show, or the hub: that's where Back goes. From a link, or nowhere this visit knows: Stats.
   const known = !!from && (from === paths.home || from.startsWith(`/show/${seasonId}/`));
+  if (over) return null;
   return (
     <div className="sticky top-0 z-30 flex h-[calc(52px+env(safe-area-inset-top,0px))] items-center gap-1 border-b border-border bg-background px-1.5 pt-[env(safe-area-inset-top,0px)]">
       <button type="button" data-back onClick={() => nav.back(paths.castStats(seasonId), (p) => known && p === from)} className="nd-press flex h-11 min-w-0 max-w-[66%] flex-none items-center gap-0.5 rounded-[3px] pl-1 pr-2.5 text-row font-semibold">

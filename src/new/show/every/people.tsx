@@ -1,7 +1,7 @@
 "use client";
 
 // Castaways' Stats, two people side by side (docs/PLAN-every-stat.md). One of them alone is their card (src/new/face).
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { numberOf, type Person, type Standing, type Stat } from "@/lib/stats/every";
 import { listed } from "../record/moments";
@@ -10,7 +10,7 @@ import { paths } from "../../routes";
 import { FitLine, FitName } from "../../ui/fit-line";
 import { Sheet } from "../../ui/sheet";
 import { upTo, useRanks } from "./home";
-import { Pic, SubBar, type Ctx } from "./pieces";
+import { OverContext, Pic, SubBar, type Ctx } from "./pieces";
 import { AFTER } from "./stat";
 
 function PickPerson({ open, onOpenChange, title, ctx, except, onPick }: { open: boolean; onOpenChange: (o: boolean) => void; title: string; ctx: Ctx; except: string[]; onPick: (name: string) => void }) {
@@ -47,6 +47,7 @@ function PickPerson({ open, onOpenChange, title, ctx, except, onPick }: { open: 
 export function TwoPage({ ctx, a, b }: { ctx: Ctx; a: Person; b: Person }) {
   const { book, seasonId } = ctx;
   const nav = useNav();
+  const over = useContext(OverContext);
   const ranks = useRanks(ctx);
   const [swap, setSwap] = useState<"a" | "b" | null>(null);
   const at = (s: Stat, p: Person): Standing => ranks.get(s.key)?.find((r) => r.name === p.name) ?? { ...p, v: 0, tries: 0 };
@@ -110,20 +111,24 @@ export function TwoPage({ ctx, a, b }: { ctx: Ctx; a: Person; b: Person }) {
           <section key={part.id} className="px-4 pt-5">
             <h2 className="type-label pb-1 text-center text-muted-foreground">{part.label}</h2>
             {rows.map((s) => (
-              <Versus key={s.key} s={s} say={`${s.label}${upTo(s, ctx)}`} x={at(s, a)} y={at(s, b)} top={s.unit === "share" ? 1 : Math.max(1, ...ranks.get(s.key)!.map((r) => r.v))} onOpen={() => nav.open(paths.stat(seasonId, s.key))} />
+              <Versus key={s.key} s={s} say={`${s.label}${upTo(s, ctx)}`} x={at(s, a)} y={at(s, b)} top={s.unit === "share" ? 1 : Math.max(1, ...ranks.get(s.key)!.map((r) => r.v))} onOpen={() => (over ? over.stat(s.key) : nav.open(paths.stat(seasonId, s.key)))} />
             ))}
           </section>
         );
       })}
-      <PickPerson open={!!swap} onOpenChange={(o) => !o && setSwap(null)} title="Pick someone" ctx={ctx} except={[a.name, b.name]} onPick={(name) => setTimeout(() => nav.replace(swap === "a" ? paths.two(seasonId, name, b.name) : paths.two(seasonId, a.name, name)), AFTER)} />
+      <PickPerson open={!!swap} onOpenChange={(o) => !o && setSwap(null)} title="Pick someone" ctx={ctx} except={[a.name, b.name]} onPick={(name) => {
+        const [x, y] = swap === "a" ? [name, b.name] : [a.name, name];
+        if (over) over.two(x, y);
+        else setTimeout(() => nav.replace(paths.two(seasonId, x, y)), AFTER);
+      }} />
     </section>
   );
 }
 
-/** One stat, both numbers on one scale from a shared middle: whoever's ahead is lit. */
+/** One stat, both numbers on one scale from a shared middle: whoever has more of it is lit, every time, and both where they're level (the user, 2026-12-26). It says
+ *  who has more and never who's better: with some lit and some not, votes against looked like a mistake. */
 function Versus({ s, say, x, y, top, onOpen }: { s: Stat; say: string; x: Standing; y: Standing; top: number; onOpen: () => void }) {
-  // More of a setback is nobody's win: neither side is lit.
-  const lit = (r: Standing, o: Standing) => !s.bad && n(r) >= n(o);
+  const lit = (r: Standing, o: Standing) => n(r) >= n(o);
   // (Where they came: the lower the better, so the longer bar is still the better one's.)
   const n = (r: Standing) => (s.unit === "share" ? (r.tries ? r.v / r.tries : 0) : s.low ? (r.v ? top + 1 - r.v : 0) : Math.max(0, r.v));
   const side = (r: Standing, o: Standing, right: boolean) => (
@@ -131,7 +136,7 @@ function Versus({ s, say, x, y, top, onOpen }: { s: Stat; say: string; x: Standi
       <span aria-hidden className={`flex h-2 flex-1 ${right ? "" : "justify-end"}`}>
         <i className={`block h-full ${right ? "rounded-r-[1px]" : "rounded-l-[1px]"}`} style={{ width: `${(n(r) / top) * 100}%`, background: lit(r, o) ? "var(--foreground)" : "var(--edge)" }} />
       </span>
-      <b className={`type-num min-w-[34px] flex-none whitespace-nowrap text-num [word-spacing:.12em] ${right ? "text-right" : ""} ${lit(r, o) ? "" : `font-normal ${s.bad ? "" : "text-muted-foreground"}`}`}>{s.unit === "share" && !r.tries ? "–" : numberOf(s, r)}</b>
+      <b className={`type-num min-w-[34px] flex-none whitespace-nowrap text-num [word-spacing:.12em] ${right ? "text-right" : ""} ${lit(r, o) ? "" : "font-normal text-muted-foreground"}`}>{s.unit === "share" && !r.tries ? "–" : numberOf(s, r)}</b>
     </span>
   );
   return (

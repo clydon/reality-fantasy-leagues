@@ -88,7 +88,7 @@ export function Bar({ title, line, tone = "must", onClick, end, disabled, type =
 export const AskingContext = createContext(false);
 /** A sheet from the foot: the browser's own dialog, so the focus, Escape and what's behind it are the browser's to keep. A swipe down on its
  *  top closes it, as the app's do. */
-export function Sheet({ open, onClose, title, line, children, foot, aside }: { /** Its one button, under whatever scrolls. */ foot?: ReactNode; /** Beside the close. */ aside?: ReactNode; open: boolean; onClose: () => void; title: string; line?: string; children: ReactNode }) {
+export function Sheet({ open, onClose, title, line, children, foot, aside, lead }: { /** Whose it is, before their name. */ lead?: ReactNode; /** Its one button, under whatever scrolls. */ foot?: ReactNode; /** Beside the close. */ aside?: ReactNode; open: boolean; onClose: () => void; title: string; line?: string; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   const asking = useContext(AskingContext);
   const [drag, setDrag] = useState<{ y: number; by: number } | null>(null);
@@ -129,13 +129,14 @@ export function Sheet({ open, onClose, title, line, children, foot, aside }: { /
         <>
           <div {...top} className="flex-none cursor-grab touch-none">
             <i aria-hidden className="mx-auto mb-1.5 mt-2.5 block h-1 w-10 rounded-full bg-input" />
-            <div className="flex items-start justify-between gap-3 px-4 pb-2.5 pt-1">
-              <div className="min-w-0">
+            <div className={`flex justify-between gap-3 px-4 pb-2.5 pt-1 ${lead ? "items-center" : "items-start"}`}>
+              {lead}
+              <div className={lead ? "min-w-0 flex-1" : "min-w-0"}>
                 <h2 tabIndex={-1} className="type-sheet-title outline-none">{title}</h2>
                 {line && <p className="type-sub mt-[5px] font-medium text-muted-foreground">{line}</p>}
               </div>
               {aside && <span className="ml-auto flex-none">{aside}</span>}
-              <button type="button" aria-label="Close" onClick={onClose} className="-mr-2.5 -mt-1.5 grid size-11 flex-none place-items-center rounded-[3px] focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-foreground">
+              <button type="button" aria-label="Close" onClick={onClose} className={`-mr-2.5 -mt-1.5 grid size-11 flex-none place-items-center rounded-[3px] focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-foreground ${lead ? "self-start" : ""}`}>
                 <X className="size-5" aria-hidden />
               </button>
             </div>

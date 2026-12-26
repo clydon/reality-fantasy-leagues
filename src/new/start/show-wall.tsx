@@ -14,7 +14,7 @@ import { useShowWorld } from "../covers/use-world";
 import { ShowArt } from "../ui/show-bar";
 import { StartFrame, StartHead } from "./frame";
 import { showLengths, type LenId } from "./lengths";
-import { useOnPage } from "./on-page";
+import { dealt, useOnPage } from "./on-page";
 import { WallWaiting } from "./stop";
 import { KindWall, Lengths, WallFoot, type KindWallProps } from "./wall";
 
@@ -46,7 +46,8 @@ export interface StartWallProps {
 /** Start a game on a show. */
 export function ShowWall(p: StartWallProps & { gm: GM; input: Input; pg: PageFacts; bases: Base[]; o: WizardOptions; show: HomeShow | null; stats: CastStats | undefined; again: boolean; few: boolean; own: boolean; /** What plays to the end of the season, asked already. */ verdicts: Map<string, Verdict>; not: KindWallProps["not"]; onKind: (id: string, len: LenId) => void }) {
   const { gm, input, pg, bases, at, verdicts, forYou, own, playing } = p;
-  const page = !!useOnPage();
+  const onPage = useOnPage();
+  const page = !!onPage;
   const lengths = useMemo(() => showLengths(input, p.few), [input, p.few]);
   const len = lengths.find((l) => l.id === at.len) ?? lengths[0];
   const world = useShowWorld({ seasonId: input.seasonId, art: p.show?.show.backdropUrl || p.show?.show.artUrl || p.o.artUrl, stats: p.stats, seats: p.seats, again: p.again });
@@ -78,7 +79,7 @@ export function ShowWall(p: StartWallProps & { gm: GM; input: Input; pg: PageFac
       onClose={p.onBack}
       data="wall"
       over={p.sheets}
-      foot={<WallFoot q={at.q} onQ={(q) => p.setAt({ ...at, q })} onEnter={() => {}} onSurprise={() => pick(wall.kinds[Math.floor(Math.random() * wall.kinds.length)])} />}
+      foot={<WallFoot q={at.q} onQ={(q) => p.setAt({ ...at, q })} onEnter={() => {}} onSurprise={() => (onPage?.shuffle ? onPage.shuffle() : ((k) => k && pick(k))(dealt(`${input.seasonId}:${len.id}`, wall.kinds)))} />}
     >
       <StartHead
         ground={<ShowArt seasonId={`start-${input.seasonId}`} artUrl={art} name={input.show} bare className="absolute inset-0 size-full opacity-80" position="50% 24%" />}

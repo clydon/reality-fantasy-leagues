@@ -1,7 +1,7 @@
 // Dev-only: a room in the browser, on the built page (scripts/play/build.js --rooms=http://localhost:8787), this PC's own rooms (room-stage.js) and a
 // real clock; the other people are pretend phones. docs/PLAN-guests.md, "At the door, and in a room", for the checks' names.
 //
-//   node scripts/dev-test/check-rooms-page.js [parts: lock,door,name,host,room,taken,seat,trivia,tunnel,behind,away,sizes] [--shots=<dir>] [--port=8787]
+//   node scripts/dev-test/check-rooms-page.js [parts: lock,door,name,host,room,who,taken,seat,trivia,tunnel,behind,away,sizes] [--shots=<dir>] [--port=8787]
 //     --port=3371 --dir=.play-mine   beside somebody else's: with the page built for it (--rooms=http://localhost:3371 --out=.play-mine)
 //
 //   lock     play-cannot-ask, play-cannot-act: from the page's own console, signed in to the app beside it, every one of our routes by every way a
@@ -9,6 +9,7 @@
 //   door     the letters: found, wrong, a pasted address, the address with them in it, a friend's own; no score of a game that's on; day-gone and no signal, said
 //   name     one that won't do, and the next one that does     host   both switches, who's here, Remove and Undo, asked in, asked back
 //   room     the questions, the talk, what won't go, hidden words, a vote on somebody    taken  taken out: the page, asking, let back
+//   who      somebody's card, from the talk, the points and who's here: their night, every answer, Mute with its Undo and kept over a reload, the vote
 //   trivia   the lobby's: written from this phone's own numbers, grey till tapped, the run, who was last, the crown, and gone as it starts
 //   tunnel   dead-zone: no signal before a tap, what's said, back; what's typed; a question that was missed; the last page with a phone out
 //   seat     a reload, a second tab, no signal and back, a phone put away: the same seat     behind  a live game with the television forty seconds late:
@@ -28,7 +29,7 @@ const jiti = require("jiti")(__filename, { alias: { "@": path.join(ROOT, "src") 
 const { football } = jiti("../../src/play/sports.ts");
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
-const PARTS = (args.find((a) => !a.startsWith("--")) ?? "lock,door,name,host,room,taken,seat,trivia,tunnel,behind,away,sizes").split(",");
+const PARTS = (args.find((a) => !a.startsWith("--")) ?? "lock,door,name,host,room,who,taken,seat,trivia,tunnel,behind,away,sizes").split(",");
 const PORT = Number(arg("port", "8787"));
 /** Anything asked of the rooms. */
 const ROOMS = new RegExp(`:${PORT}`);
@@ -430,11 +431,92 @@ RUN.room = async (T) => {
   await tap(p, '[data-line-of="Sam"] button');
   await tap(p, '[data-act="hide"]');
   await wait(400);
-  ok((await p.locator('[data-line-of="Sam"]').count()) === 0, "Hide what they say is only for you");
+  ok((await p.locator('[data-line-of="Sam"]').count()) === 0, "Mute is only for you");
   await shot(p, "column");
   ok(thrown(s) === "", "nothing thrown", thrown(s));
   T.playing = { s, sam, code };
   await s.close();
+};
+
+/** Somebody's own card: how their night's going, what they've said, and what there is to do about it; found from the talk, the points and who's here, and closed,
+ *  it's back to where they were found. A mute's kept, with an Undo. */
+RUN.who = async (T) => {
+  const sam = guest(T, "Sam", 61);
+  const { listOf } = jiti("../../src/play/room/questions.ts");
+  const kept = JSON.parse(fs.readFileSync(path.join(ROOT, "src/play/kept-game.json"), "utf8"));
+  const { code } = await (await T.r.ask("/open", { ip: sam.ip, method: "POST", body: JSON.stringify({ game: T.back, key: sam.key }) })).json();
+  await sam.join(code);
+  const others = [];
+  for (const [i, n] of ["Nell", "BigTuna", "Marcus", "Ines"].entries()) others.push(await guest(T, n, 62 + i, { colour: ["#e86f9a", "#5089c9", "#8db85e", "#a76bb0"][i] }).join(code));
+  const [nell] = others;
+  const s = await phone(T, { name: "Theo", ip: "10.6.1.1" });
+  const { p } = s;
+  await join(s, code);
+  await there(p, '[data-lobby="6"]');
+  nell.send({ k: "say", x: "who's got snacks" });
+  await tap(p, '[data-bubble="who\'s got snacks"] button');
+  ok((await there(p, '[data-person-sheet="Nell"]')) && (await p.locator("[data-their-night]").count()) === 0, "before the game it's who they are, and no points yet");
+  await shot(p, "who-lobby");
+  await p.keyboard.press("Escape");
+  sam.send({ k: "start", ...listOf(kept.facts, kept.averages) });
+  // Six questions, everybody in on each: the page as often as it's quick enough.
+  for (let i = 0; i < 6; i++) {
+    if (!(await sam.until((x) => x.calls.length > i && !x.calls[i].shut, 45_000))) break;
+    const q = sam.s.calls[i];
+    const say = Object.keys(q.body.odds);
+    [sam, ...others].forEach((x, k) => x.send({ k: "a", q: q.id, a: say[(i * (k + 1) + k) % say.length], b: [10, 20, 40][(i + k) % 3] }));
+    await p.locator("[data-mid-answer]").first().click({ timeout: 3_000 }).catch(() => {});
+    await sam.until((x) => x.calls[i].shut, 15_000);
+    await there(p, `[data-came-line="${q.id}"]`, 25_000);
+    sam.send({ k: "skip" });
+  }
+  nell.send({ k: "say", x: "I had him all along, thank you very much" });
+  ok(await there(p, '[data-line-of="Nell"]:has-text("all along")', 8_000), "Nell says something");
+  await p.locator('[data-line-of="Nell"] button').last().click();
+  ok(await there(p, '[data-person-sheet="Nell"] [data-their-night]'), "a tap on it is how her night's going");
+  const has = await text(p, "[data-person-sheet]");
+  ok(/points/i.test(has) && /\d of \d/.test(has) && /all along/.test(has), "points, how many right, and what she's said", has.replace(/\s+/g, " ").slice(0, 200));
+  ok(/of 6/.test(await text(p, "dialog[open] h2 + p")), "and where she is", await text(p, "dialog[open] h2 + p"));
+  await wait(300);
+  await shot(p, "who-card");
+  await tap(p, "[data-all-answers]");
+  ok((await p.locator("[data-said-by] li").count()) >= 2, "each of her answers, a tap away");
+  await wait(300);
+  await shot(p, "who-answers");
+  await p.keyboard.press("Escape");
+  await wait(300);
+  ok((await p.locator("dialog[open]").count()) === 0, "closed, it's the game again");
+  // From the points, and back to them.
+  await tap(p, "[data-you-bar]");
+  await tap(p, '[data-row="BigTuna"] button');
+  ok(await there(p, '[data-person-sheet="BigTuna"]'), "a tap on somebody's points is the same card");
+  ok(/Vote to remove/.test(await text(p, "[data-act=vote]")), "with the vote, among friends");
+  await p.locator('dialog[open] [aria-label="Close"]').last().click();
+  ok(await there(p, "[data-table]"), "and closed, it's the points again");
+  await p.keyboard.press("Escape");
+  // Muted, and not.
+  await p.locator('[data-line-of="Nell"] button').last().click();
+  await tap(p, '[data-act="hide"]');
+  ok((await there(p, '[data-card="muted"]')) && (await p.locator('[data-line-of="Nell"]').count()) === 0, "muted: said, and nothing of hers is there");
+  await shot(p, "who-muted");
+  await tap(p, "[data-unmute]");
+  ok(await there(p, '[data-line-of="Nell"]'), "Undo has it all back");
+  await p.locator('[data-line-of="Nell"] button').last().dispatchEvent("contextmenu");
+  ok(await there(p, '[data-person-sheet="Nell"]'), "held down, it's the same as a tap");
+  await tap(p, '[data-act="hide"]');
+  await p.reload();
+  await there(p, "[data-watch-along]", 15_000);
+  await wait(1_500);
+  ok((await p.locator('[data-line-of="Nell"]').count()) === 0, "a page opened again hasn't forgotten");
+  await tap(p, "[data-you-bar]");
+  await tap(p, '[data-tab-of="here"]');
+  ok(/Muted/.test(await text(p, '[data-person="Nell"]')), "Who's here says so");
+  await shot(p, "who-here");
+  await tap(p, '[data-person="Nell"]');
+  ok(/Unmute/.test(await text(p, "[data-act=hide]")), "and that's where it's undone");
+  ok(thrown(s) === "", "nothing thrown", thrown(s));
+  await s.close();
+  for (const x of [sam, ...others]) x.drop();
 };
 
 RUN.taken = async (T) => {

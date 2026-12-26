@@ -59,6 +59,9 @@ export type Door =
   | ({ kind: "compare"; a: string; b: string; episode?: number } & In)
   | ({ kind: "table" } & In)
   | ({ kind: "pick"; name: string } & In)
+  // Two people side by side, and one stat of the season: Castaways' own pages (every/), over whatever they were asked for from.
+  | ({ kind: "two"; a: string; b: string } & In)
+  | ({ kind: "stat"; stat: string } & In)
   // The league page (docs/design-round/show-games-build.md): you and someone on the couch side by side, and How to play.
   | ({ kind: "you-them"; playerId: string } & In)
   | ({ kind: "league-rules"; waiverNote?: string | null } & In);
@@ -152,6 +155,8 @@ function titleOf(d: Door, ctx: Ctx): string {
   if (d.kind === "compare") return g ? `${castName(faceIn(g, d.a), g)} vs ${castName(faceIn(g, d.b), g)}` : "Side by side";
   if (d.kind === "table") return "Everyone";
   if (d.kind === "pick") return "Compare";
+  if (d.kind === "two") return `${first(d.a)} and ${first(d.b)}`;
+  if (d.kind === "stat") return "Stat";
   if (d.kind === "you-them") return `You and ${first(g?.table.find((r) => r.playerId === d.playerId)?.name ?? "them")}`;
   if (d.kind === "league-rules") return "How to play";
   return "How it plays";
@@ -180,7 +185,8 @@ function Level({ level, drill, crumb, plain, ...ctx }: Ctx & { level: Level; dri
   const sheet: SheetBits = { open: level.open, onOpenChange, crumb, plain };
   const { show, seasonId } = ctx;
   if (d.kind === "cast") return <CastLevel show={show} seasonId={seasonId} g={g} d={d} sheet={sheet} go={go} />;
-  if (d.kind === "pick") return <PickLevel show={show} seasonId={seasonId} d={d} sheet={sheet} />;
+  if (d.kind === "pick") return <PickLevel show={show} seasonId={seasonId} d={d} sheet={sheet} go={go} />;
+  if (d.kind === "two" || d.kind === "stat") return <EveryLevel show={show} seasonId={seasonId} d={d} sheet={sheet} go={go} onSwap={(x) => drill.swap(level.key, x)} />;
   // The night itself (no game of its own): its doors read the show, not the game the path started in.
   if (d.kind === "night") return <NightLevel show={show} seasonId={seasonId} d={d} sheet={sheet} open={drill.open} onStep={(n) => drill.swap(level.key, { ...d, episode: n })} />;
   if (!g) return null;
@@ -345,15 +351,32 @@ function CastLevel({ show, seasonId, g, d, sheet, go }: { show: ShowData; season
   return <ShowFace {...at} key={name} show={show} seasonId={seasonId} name={name} photo={face?.photo ?? null} foot={swapFoot ? swapFoot : canPick ? <PickFoot show={show} g={g!} id={pickId!} /> : pool ? <PickedFoot show={show} g={g!} id={pickId!} /> : undefined} />;
 }
 
-/** Compare with…: the face wall; a face goes to the two of them side by side, their own page (every/people.tsx). */
-function PickLevel({ show, seasonId, d, sheet }: { show: ShowData; seasonId: string; d: Extract<Door, { kind: "pick" }>; sheet: SheetBits }) {
-  const nav = useNav();
+/** Compare with…: the face wall; a face goes to the two of them side by side, a level over it, so Back is here again. */
+function PickLevel({ show, seasonId, d, sheet, go }: { show: ShowData; seasonId: string; d: Extract<Door, { kind: "pick" }>; sheet: SheetBits; go: Drill }) {
   const stats = useSeasonStats(seasonId, show.couch?.id ?? null);
   return (
     <Sheet {...sheet} title={`Compare ${first(d.name)} with…`} subtitle="Tap a face">
       {stats.data ? <div className="pb-3 pt-1" data-compare-pick>
-          <FaceWall d={stats.data} people={stats.data.cast} onTap={(c) => c.name !== d.name && nav.push(paths.two(seasonId, d.name, c.name))} picking={d.name} />
+          <FaceWall d={stats.data} people={stats.data.cast} onTap={(c) => c.name !== d.name && go.open({ kind: "two", a: d.name, b: c.name })} picking={d.name} />
         </div> : <Waiting />}
+    </Sheet>
+  );
+}
+
+// Castaways' pages read the whole season (every/page.tsx): fetched when one's first asked for.
+const Every = dynamic(() => import("./every/over").then((m) => m.EveryOver), { loading: () => <Waiting /> });
+/** Two people side by side, or one stat of the season, as a level: its doors are more levels over it. */
+function EveryLevel({ show, seasonId, d, sheet, go, onSwap }: { show: ShowData; seasonId: string; d: Extract<Door, { kind: "two" | "stat" }>; sheet: SheetBits; go: Drill; onSwap: (d: Door) => void }) {
+  const [named, setNamed] = useState<string | null>(null);
+  return (
+    <Sheet {...sheet} tall title={d.kind === "two" ? `${first(d.a)} and ${first(d.b)}` : (named ?? "One stat")}>
+      <Every
+        show={show}
+        seasonId={seasonId}
+        at={d.kind === "two" ? { two: [d.a, d.b] } : { stat: d.stat }}
+        onNamed={setNamed}
+        doors={{ stat: (stat) => go.open({ kind: "stat", stat }), swapStat: (stat) => onSwap({ ...d, kind: "stat", stat } as Door), two: (a, b) => onSwap({ ...d, kind: "two", a, b } as Door) }}
+      />
     </Sheet>
   );
 }

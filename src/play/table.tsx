@@ -14,7 +14,7 @@ const FRONT = 5;
 export const frontOf = (n: number, you: number): number[] => [...new Set([...Array(FRONT).keys(), you - 1, you, you + 1])].filter((i) => i >= 0 && i < n).sort((a, b) => a - b);
 /** Everyone's points: you by the name you gave, the computers by theirs, each its own robot. `moved`: places since the last one settled;
  *  `who`: a tap on somebody has what they've said. */
-export function Table({ rows, me, room = false, notes, moved, who }: { rows: NightRow[]; me: Me | null; /** People, not computers. */ room?: boolean; /** Said beside a name: gone, left, or only watching. */ notes?: ReadonlyMap<string, string>; moved?: ReadonlyMap<string, number>; who?: (id: string) => ReactNode }) {
+export function Table({ rows, me, room = false, notes, moved, who, onOne }: { /** A tap on somebody is their own card, in a room, and not a drawer of the table's. */ onOne?: (id: string) => void; rows: NightRow[]; me: Me | null; /** People, not computers. */ room?: boolean; /** Said beside a name: gone, left, or only watching. */ notes?: ReadonlyMap<string, string>; moved?: ReadonlyMap<string, number>; who?: (id: string) => ReactNode }) {
   const [open, setOpen] = useState<string | null>(null);
   const [whole, setWhole] = useState(false);
   const at = rows.findIndex((r) => r.you);
@@ -27,7 +27,7 @@ export function Table({ rows, me, room = false, notes, moved, who }: { rows: Nig
           const r = rows[i];
           const skipped = !!front && k > 0 && front[k - 1] !== i - 1;
           const by = moved?.get(r.who) ?? 0;
-          const tap = !!who && r.of > 0;
+          const tap = !!onOne || (!!who && r.of > 0);
           const line = (
             <>
               <span className={`type-num flex-none text-num-row text-muted-foreground ${rows.length > 99 ? "w-7" : "w-5"}`}>{r.place ?? ""}</span>
@@ -52,7 +52,7 @@ export function Table({ rows, me, room = false, notes, moved, who }: { rows: Nig
           return (
             <li key={r.who} data-row={r.name} className={`${r.you ? "chosen" : ""} ${skipped ? "mt-3" : ""}`}>
               {tap ? (
-                <button type="button" aria-expanded={open === r.who} onClick={() => setOpen(open === r.who ? null : r.who)} className={`nd-press focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${row}`}>
+                <button type="button" {...(onOne ? { "aria-haspopup": "dialog" as const, onClick: () => onOne(r.who) } : { "aria-expanded": open === r.who, onClick: () => setOpen(open === r.who ? null : r.who) })} className={`nd-press focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${row}`}>
                   {line}
                 </button>
               ) : (

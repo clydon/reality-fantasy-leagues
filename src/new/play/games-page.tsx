@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { ChevronLeft } from "lucide-react";
 import { useCouchHub, useCurrentCouch, useHome, useYourTeams, type Home } from "../data";
@@ -10,9 +10,10 @@ import { LookProvider, usePeopleLook } from "../show/people-look";
 import { NewGame, useOns } from "./new-game";
 import { YourGames } from "./your-games";
 import { OnNow } from "./on-now";
+import { Surprise } from "./surprise";
 
-// Games, behind the button on Home's bar (docs/PLAN-play.md, "Games, as built"; the user, 2026-12-25, on the page before it: "leaves me at a page I just feel... meh"). Two things, in this
-// order: how your games stand, with everybody's faces on them (your-games.tsx); then every kind there is as a picture, on the show or the sport you choose (new-game.tsx), which is Start a game's
+// Games, behind the button on Home's bar (docs/PLAN-play.md, "Games, as built"; the user, 2026-12-25, on the page before it: "leaves me at a page I just feel... meh"). Three things, in this
+// order: how your games stand, with everybody's faces on them (your-games.tsx); one kind already played out on a show of yours, and Surprise me for another (surprise.tsx); then every kind there is as a picture, on the show or the sport you choose (new-game.tsx), which is Start a game's
 // own wall. Finished games are Who's won's.
 
 /** What's on next for somebody here for a sport and no show (sport-first.tsx): not sent with this page, and fetched only for them. */
@@ -32,6 +33,15 @@ export function GamesPage() {
   const ons = useOns(home);
   const nav = useNav();
   const page = useRef<HTMLDivElement>(null);
+  // Surprise me's own way to deal another, for the foot's Shuffle: there while there's a card to deal.
+  const deal = useRef<(() => void) | null>(null);
+  const [deals, setDeals] = useState(false);
+  const hear = useCallback((f: () => void) => {
+    deal.current = f;
+    setDeals(true);
+    return () => ((deal.current = null), setDeals(false));
+  }, []);
+  const shuffle = useCallback(() => deal.current?.(), []);
   useLayoutEffect(() => {
     const el = page.current;
     if (!el) return;
@@ -55,7 +65,8 @@ export function GamesPage() {
             <OnNow home={home} couch={couch} hub={hub} />
             <YourGames home={home} hub={hub} couch={couch} />
             {sportAlone(home) && <TheirSport couch={couch} home={home} />}
-            <NewGame key={couch?.id ?? "alone"} couch={couch} ons={ons} />
+            <Surprise home={home} hub={hub} couch={couch} hear={hear} />
+            <NewGame key={couch?.id ?? "alone"} couch={couch} ons={ons} shuffle={deals ? shuffle : undefined} />
           </>
         ) : (
           // Opened straight onto it: whether there are any games of theirs to lead with isn't known yet, so nothing's named.

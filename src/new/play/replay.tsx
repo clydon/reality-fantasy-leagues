@@ -35,7 +35,7 @@ function Played({ run, seasonId, title, className }: { run: Run; seasonId: strin
     io.observe(ref.current);
     return () => io.disconnect();
   }, []);
-  const r = useRun(run, on);
+  const r = useRun(run, on, false);
   return (
     <div ref={ref} data-replay-of={run.base} className={className}>
       {title && (

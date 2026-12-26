@@ -85,6 +85,9 @@ export function About({ onReport }: { onReport?: () => void }) {
         </p>
         <p>Sports scores don’t come from AI. They’re ESPN’s.</p>
       </Part>
+      <Part id="said" title="Swearing’s fine. Hate isn’t">
+        <p>Names, chats and anything else you type are checked for slurs and hate before anybody else sees them. Our own filter reads them, then OpenAI’s, which doesn’t keep them.</p>
+      </Part>
       <Part id="apart" title="We’re not official">
         <p>{SMALL.apart} None of them has endorsed us, either.</p>
         <p>Names, pictures and logos belong to their owners. They’re here so you know what a game’s about.</p>

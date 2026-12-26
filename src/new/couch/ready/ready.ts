@@ -69,7 +69,7 @@ export const byEpisode = (line: string, ep: string) =>
   line.replace(/\ba week\b/g, `${/^[aeiou]/i.test(ep) ? "an" : "a"} ${ep}`).replace(/\b(each|every) week\b/g, `$1 ${ep}`).replace(/\bweek's/g, `${ep}'s`);
 
 /** The kinds that need a few episodes to be a game at all: somebody out each time, a price that moves, a run of matchups. */
-export const LONG_KINDS = new Set(["guillotine", "market", "h2h", "coop", "hat", "fantasy", "cap"]);
+export const LONG_KINDS = new Set(["guillotine", "market", "h2h", "coop", "hat", "fantasy", "cap", "draft", "teams", "race", "auction", "bestball", "twist", "reverse", "onemoment", "bounty", "traitors", "objectives"]);
 
 /** The kinds about who goes home, or who lasts: nothing to say on a show nobody leaves. */
 const LEAVING = new Set(["pool", "outlast", "coop", "hat", "bank", "majority", "sheet", "traitors", "confidence"]);
@@ -122,6 +122,25 @@ const WHY: Record<string, string> = {
   calls: "Two calls an episode",
   market: "Trade as you watch",
   h2h: "You against one of your people each episode",
+  draft: "Everybody gets different people",
+  teams: "Half of you against the other half",
+  race: "First one there wins",
+  lives: "One slip is allowed",
+  double: "How brave are you?",
+  props: "New bets every episode",
+  h2hpicks: "You against a friend each episode",
+  twist: "Win one episode, change the next",
+  jackpot: "It grows till somebody’s right",
+  bounty: "Steal points off your friends",
+  objectives: "Goals to hit every episode",
+  auction: "Bid for who you want",
+  norepeat: "You can only use each person once",
+  pot: "Best when nobody else sees it coming",
+  parlay: "Get both right for the big points",
+  onemoment: "Only one thing counts",
+  bestball: "Pick once. Your best ones count",
+  reverse: "Root for people to go home",
+  trivia: "How closely did you watch?",
 };
 
 /** The question on the card, in the show's words: "Who's still aboard after Episode 7?", "Pick your 5", "Who wins?". */

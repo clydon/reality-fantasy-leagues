@@ -117,6 +117,8 @@ export interface KeptRoom {
   host?: string;
   /** It's let this phone in: only then is there a place to go back to. */
   was?: boolean;
+  /** Whoever's been muted here: a page that's opened again hasn't forgotten. */
+  muted?: string[];
   /** Said whether its television's behind. */
   asked?: boolean;
   /** And whether the wait for it's right. */

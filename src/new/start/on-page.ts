@@ -10,6 +10,18 @@ import type { Would } from "@/lib/game/what-if-words";
 export interface OnPage {
   /** How a kind would be going for the couch, by the kind: said in place of its own line. */
   would: ReadonlyMap<string, Would>;
+  /** What the foot's Shuffle does there, where the page has its own (play/surprise.tsx). */
+  shuffle?: () => void;
+}
+/** One of these at random, and none twice till they've all been: a shuffle that dealt the same one again looked broken (the user, 2026-12-26: "I feel like I've seen repeats"). */
+const been = new Map<string, string[]>();
+export function dealt<K extends { id: string }>(where: string, kinds: K[]): K | null {
+  let had = (been.get(where) ?? []).filter((id) => kinds.some((k) => k.id === id));
+  if (had.length >= kinds.length) had = had.slice(-1);
+  const left = kinds.filter((k) => !had.includes(k.id) || kinds.length === 1);
+  const k = left[Math.floor(Math.random() * left.length)] ?? null;
+  if (k) been.set(where, [...had, k.id]);
+  return k;
 }
 const Page = createContext<OnPage | null>(null);
 export const OnPageProvider = Page.Provider;

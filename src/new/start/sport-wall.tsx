@@ -23,7 +23,7 @@ import { SeasonCallSheet } from "../sports/season-call";
 import { teamField } from "../sports/team-field";
 import { StartFrame, StartHead } from "./frame";
 import { markOf, matchName, ordered, type MatchGame } from "./match-game";
-import { useOnPage } from "./on-page";
+import { dealt, useOnPage } from "./on-page";
 import type { StartWallProps } from "./show-wall";
 import { KindWall, Lengths, LIT, WallFoot, type WallLength } from "./wall";
 
@@ -228,7 +228,7 @@ function Standing(p: SportWallProps & { made?: Made[]; onMade?: (k: WallKind) =>
           {own && mine && mark && <SeasonCallSheet open={calling} onOpenChange={setCalling} league={league} team={{ id: mine.id, short: mark.short, abbreviation: mark.abbr, color: mark.color }} record={hide ? null : record} left={left} />}
         </>
       }
-      foot={<WallFoot q={at.q} onQ={(q) => p.setAt({ ...at, q })} onEnter={() => {}} onSurprise={() => wall.kinds.length && pick(wall.kinds[Math.floor(Math.random() * wall.kinds.length)])} />}
+      foot={<WallFoot q={at.q} onQ={(q) => p.setAt({ ...at, q })} onEnter={() => {}} onSurprise={() => ((k) => k && pick(k))(dealt(`${league}:${len?.id ?? ""}`, wall.kinds))} />}
     >
       <StartHead
         ground={<span className="absolute inset-0" style={{ background: `linear-gradient(112deg, ${teamField(teams[0]?.color, "rest")} 30%, ${teamField(teams[1]?.color, "rest", true)} 78%)` }} />}

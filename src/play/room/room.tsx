@@ -9,7 +9,7 @@ import { reachedAt } from "../../lib/sports/moment-read";
 import { gameDay } from "../board";
 import { YOU } from "../alone";
 import { End } from "../end";
-import { Game } from "../game";
+import { Game, SaidBy } from "../game";
 import { readChart, readReddit, readRoom, writeChart, writeMe, writeReddit, writeRoom, type Me } from "../keep";
 import { MeRow } from "../me";
 import { AskingContext, Bar, Fields, Fit, ordinal, Sheet } from "../parts";
@@ -31,7 +31,9 @@ import { leaving, useKeeping } from "./kept-night";
 import { CouchLine, usePartyGames } from "./couch-line";
 import { BehindSheet, Column, Goodnight, HostBar, NightSheet, Reactions, type Tab } from "./night";
 import { scoredOf } from "./quiz";
-import { AskerCard, Everyone, isIn, Person, seenOf, VoteCard, type Room } from "./people";
+import { isBot } from "../computers";
+import { saidBy } from "../record";
+import { AskerCard, Everyone, isIn, Person, seenOf, VoteCard, type NightOf, type Room } from "./people";
 import { useRoom } from "./use-room";
 
 const FRESH_MS = 5 * 60_000;
@@ -63,9 +65,18 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
   const at = link.time(now);
   const [tab, setTab] = useState<Tab | null>(null);
   const [lobbyList, setLobbyList] = useState<"people" | "talk" | null>(null);
-  const [one, setOne] = useState<{ id: string; line?: number } | null>(null);
+  /** Whose card's open, from which line of theirs, and the list it was opened from: closed, that's back. */
+  const [one, setOne] = useState<{ id: string; line?: number; back?: { tab: Tab | null; list: typeof lobbyList } } | null>(null);
   const [behind, setBehind] = useState(false);
-  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
+  /** Whoever you've muted, for as long as the night's kept. */
+  const [hidden, keepHidden] = useState<ReadonlySet<string>>(() => new Set(readRoom(code).muted));
+  const mute = (id: string, on: boolean) => {
+    const all = new Set(hidden);
+    if (on) all.add(id);
+    else all.delete(id);
+    keepHidden(all);
+    writeRoom(code, { muted: [...all] });
+  };
   const [reddit, setReddit] = useState(readReddit);
   // Numbers, for whoever wants them: the game's own file, and what's been tapped.
   const [chart, setChart] = useState(() => readChart(Date.now()));
@@ -81,8 +92,9 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
     };
   }, [event, live]);
   const setCharted = (on: boolean) => (setChart(on), writeChart(on, Date.now()));
-  /** Somebody's just been reported: said once, for a moment. */
+  /** Somebody's just been reported: said once, for a moment. Or muted, with the way back. */
   const [reported, setReported] = useState(0);
+  const [mutedNow, setMutedNow] = useState<{ id: string; at: number } | null>(null);
   const [asked, setAsked] = useState(() => !!readRoom(code).asked);
   const [since] = useState(() => Date.now());
   const [covered, setCovered] = useState(false);
@@ -155,7 +167,7 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
   if (m.ended && m.started == null) return <Page teams={m.game.teams} title={host ? "It’s closed" : `${names.get(m.host)?.name ?? ""} closed it`} line="The game hadn’t started, so nobody’s lost anything." onDoor={done} />;
   const hostName = names.get(m.host)?.name ?? "";
   const nameOf = (id: string) => (id === s.me ? "You" : (names.get(id)?.name ?? ""));
-  const room: Room = { who, me: s.me, host: m.host, at, missed: (id) => g?.missedBy(id) ?? 0, typed: (id) => s.lines.filter((l) => l.who === id && at - l.t < CROWD.within).length, lobby: !g };
+  const room: Room = { who, me: s.me, host: m.host, at, missed: (id) => g?.missedBy(id) ?? 0, typed: (id) => s.lines.filter((l) => l.who === id && at - l.t < CROWD.within).length, muted: (id) => hidden.has(id), lobby: !g };
   const inIt = who.filter((w) => isIn(seenOf(w, at)));
   const fresh = ((xs) => (xs.length >= FLOOD ? xs : []))(inIt.filter((w) => w.id !== s.me && at - w.came < FRESH_MS && w.came - (names.get(m.host)?.came ?? 0) > FRESH_MS));
   const no = link.no?.k === "say" && now - link.no.at < 4_000 ? link.no.why : null;
@@ -263,7 +275,18 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
   else if (now - reported < 4_000)
     card = (
       <Note data="reported">
-        <b className="type-head block">Reported. You won’t hear from them</b>
+        <b className="type-head block">Reported, and muted for you</b>
+      </Note>
+    );
+  else if (mutedNow && now - mutedNow.at < 8_000 && hidden.has(mutedNow.id))
+    card = (
+      <Note data="muted">
+        <span className="flex items-center justify-between gap-3">
+          <b className="type-head min-w-0 truncate">{names.get(mutedNow.id)?.name} is muted</b>
+          <button type="button" data-unmute onClick={() => (mute(mutedNow.id, false), setMutedNow(null))} className="nd-press -my-2 -mr-1.5 h-11 flex-none px-3 text-row font-bold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-white">
+            Undo
+          </button>
+        </span>
       </Note>
     );
 
@@ -271,43 +294,60 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
   const playable: Playable = { facts: r.facts, men: r.men, picks: s.picks, me: s.me, onPick: (k, x) => link.send({ k: "pick", g: k, x }), numbers, chart: { on: chart, set: setCharted } };
   const before = m.started == null && !m.ended && (m.game.mode === "back" || !r.begun);
   const along = g && s.picks?.all ? <AlongRows came={g.along()} facts={g.facts} men={r.men} seed={s.picks.seed} squares={s.picks.squares} me={s.me} names={(id) => names.get(id)?.name ?? ""} /> : null;
-  const standing = (id: string) => {
-    const row = g?.table(now).find((x) => x.who === id);
-    return row?.place != null ? `${ordinal(row.place)}, with ${row.bank} points` : null;
-  };
-
-  const picked = one && names.get(one.id);
+  // Somebody's card. A computer has one too: how it's doing, and nothing to do about it.
+  const row = one && g ? (g.table(now).find((x) => x.who === one.id) ?? null) : null;
+  const bot = !!one && isBot(one.id);
+  const picked: Who | null | undefined = one && (names.get(one.id) ?? (bot && row ? { id: one.id, name: row.name, face: "", animal: "", colour: "", came: 0, line: "here", since: 0 } : null));
+  const night = ((): NightOf | null => {
+    if (!row || row.bank == null || !g) return null;
+    const got = saidBy(g.calls(now), row.who);
+    const wins = got.map((x) => x.points).filter((n) => n > 0);
+    return { points: row.bank, right: row.right, of: row.of, best: wins.length ? Math.max(...wins) : null, last: got.slice(0, 5).map((x) => x.points).reverse(), all: <SaidBy g={g} id={row.who} now={now} /> };
+  })();
+  const standing = (() => {
+    const quiz = g || !one ? null : scoredOf(s.quiz, r.pool, s.quiz?.k).table.find((x) => x.id === one.id);
+    const place = row?.place != null ? `${ordinal(row.place)} of ${g!.table(now).filter((x) => x.place != null).length}` : quiz?.right ? `${quiz.right} right at trivia` : null;
+    return [bot ? "Bot" : one?.id === m.host ? "The host" : null, place].filter(Boolean).join(", ");
+  })();
   const said = picked ? s.lines.filter((l) => l.who === picked.id && (!g || g.lines(now).includes(l))) : [];
   const can = (() => {
     const lobby = m.started == null;
     const of = who.filter((w) => w.id !== one?.id && w.line === "here" && !w.out && (lobby ? !!picked && w.came < picked.came : at - w.came >= FRESH_MS));
     return { of: of.length, not: of.length < 3 ? "There aren’t enough of you who’ve been here a while" : !of.some((w) => w.id === s.me) ? "It’s for whoever was here before them" : null };
   })();
-  const sheet = picked && (
+  const sheet = one && picked && (
         <Person
           key={picked.id}
           open={open}
+          bot={bot}
+          night={night}
           w={picked}
-          onClose={() => setOne(null)}
-          line={picked.id === m.host ? "The host" : ((open && standing(picked.id)) || lineOf(picked, at, room))}
-          onReport={() => (link.send({ k: "report", who: picked.id, ...(one.line != null && { line: one.line }) }), setHidden((x) => new Set([...x, picked.id])), setReported(Date.now()), setOne(null))}
+          onClose={() => {
+            // Back to the list they were found on.
+            if (one.back) (setTab(one.back.tab), setLobbyList(one.back.list));
+            setOne(null);
+          }}
+          line={standing || lineOf(picked, at, room)}
+          onReport={() => (link.send({ k: "report", who: picked.id, ...(one.line != null && { line: one.line }) }), mute(picked.id, true), setReported(Date.now()), setOne(null))}
           host={host}
           isHost={picked.id === m.host}
           hostName={hostName}
           said={said.map((l) => ({ text: l.text, when: at - l.t < 60_000 ? "Just now" : `${Math.floor((at - l.t) / 60_000)} min ago` }))}
           hidden={hidden.has(picked.id)}
           can={can}
-          onHide={() => (setHidden((x) => ((n) => (n.has(picked.id) ? n.delete(picked.id) : n.add(picked.id), n))(new Set(x))), setOne(null))}
+          onHide={() => (setMutedNow(hidden.has(picked.id) ? null : { id: picked.id, at: Date.now() }), mute(picked.id, !hidden.has(picked.id)), setOne(null))}
           onHush={() => (link.send({ k: "hush", who: picked.id, on: !picked.hush }), setOne(null))}
           onOut={() => (link.send({ k: "out", who: [picked.id] }), setOne(null))}
           onVote={() => (link.send({ k: "vote", who: picked.id, ...(one.line != null && { line: one.line }) }), setOne(null))}
         />
   );
-  const pick = (w: Who) => {
+  const pickId = (id: string) => {
+    if (id === YOU || id === s.me) return setSheet2("night");
+    setOne({ id, back: { tab, list: lobbyList } });
     setTab(null);
     setLobbyList(null);
-    setOne({ id: w.id });
   };
+  const pick = (w: Who) => pickId(w.id);
 
   return (
     <FacesContext value={faces}>
@@ -365,7 +405,7 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
         )}
         {g && (
           <>
-            <NightSheet along={along} reddit={open ? { on: reddit, set: (on) => (setReddit(on), writeReddit(on)) } : undefined} open={tab != null} tab={tab ?? "points"} onTab={setTab} onClose={() => setTab(null)} g={g} now={now} me={seenAs} room={room} host={host} fresh={open ? [] : fresh} onOne={pick} onOutAll={() => (link.send({ k: "out", who: fresh.map((w) => w.id) }), setTab(null))} onEnd={() => (link.send({ k: "end" }), setTab(null))} onWatching={m.game.mode === "live" ? () => (setTab(null), setBehind(true)) : undefined} />
+            <NightSheet along={along} reddit={open ? { on: reddit, set: (on) => (setReddit(on), writeReddit(on)) } : undefined} open={tab != null} tab={tab ?? "points"} onTab={setTab} onClose={() => setTab(null)} g={g} now={now} me={seenAs} room={room} host={host} fresh={open ? [] : fresh} onOne={pick} onId={pickId} onOutAll={() => (link.send({ k: "out", who: fresh.map((w) => w.id) }), setTab(null))} onEnd={() => (link.send({ k: "end" }), setTab(null))} onWatching={m.game.mode === "live" ? () => (setTab(null), setBehind(true)) : undefined} />
             <PlayerSheet id={sheet2 && typeof sheet2 === "object" ? sheet2.man : null} n={numbers} g={g} onClose={() => setSheet2(null)} />
             <TeamsSheet open={sheet2 === "teams"} n={numbers} g={g} box={r.box} behind={g.behind > 0} onClose={() => setSheet2(null)} />
             <YourNight open={sheet2 === "night"} g={g} now={now} colour={mine?.colour ?? "#f2804b"} onClose={() => setSheet2(null)} />
