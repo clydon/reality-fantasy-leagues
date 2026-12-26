@@ -85,6 +85,8 @@ export interface Held {
   /** Why it stops there, in a few words. */
   say?: string;
   only?: readonly unknown[];
+  /** Of a list of parts of the season, the ones that can go in or come out: those that have been stay as they are. */
+  parts?: readonly unknown[];
 }
 /** Whether a control can change ("size.n", "draft.own", "span.to"), by itself, by its change, or as anything here can. */
 export const isOpen = (open: Open, key: string): boolean => !!(open[key] ?? open[key.split(".")[0]] ?? open["*"]);

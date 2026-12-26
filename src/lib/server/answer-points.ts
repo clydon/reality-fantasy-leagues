@@ -519,7 +519,7 @@ export async function answerStanding(o: { leagueId: string; state: LeagueState; 
   // Through its last episode: its span's end, or where it ended early (step A11 part 2b).
   const end = StateLogic.lastEpisode(w.view);
   const seen = StateLogic.SpoilerLogic.latestWithResults(w.view);
-  return { right: pointsOf(w), through: end === null ? seen : Math.min(seen, end), ended: StateLogic.gameOver(w.view), walk: w.walk };
+  return { view: w.view, right: pointsOf(w), through: end === null ? seen : Math.min(seen, end), ended: StateLogic.gameOver(w.view), walk: w.walk };
 }
 
 /**

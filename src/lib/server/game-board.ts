@@ -205,8 +205,6 @@ export async function gameBoard(user: SessionUser, seasonId: string, couchId: st
   // Nobody's moved in it and none of it has aired: it can still be made into any other, by whoever runs it. (A game in stages, and each of its stages, is made as it was picked.)
   const fresh = you === "runs" && !game.archived && !started && !over && !game.stageOf && !Array.isArray(spec.stages) && !StateLogic.GhostLogic.lockedDown(full) && (await untouched(pool, leagueId, full));
   const settled = game.archived ? {} : openOf(full, { you, sport: !!sport, stage: !!game.stageOf, span, phases, gone });
-  // (Its questions are opened one by one then, not switched on and off.)
-  const open: Open = fresh ? { ...settled, "*": true, asked: false, byhand: settled.byhand ?? false, bot: false } : settled;
   const on = StateLogic.currentEpisode(full);
   const counts = on ? on.number + (StateLogic.closedForPlay(on) ? 1 : 0) : null;
   const l = { game, state: full, commissioner: you === "runs" };
@@ -218,6 +216,12 @@ export async function gameBoard(user: SessionUser, seasonId: string, couchId: st
   const whose = fresh && sport && picksPlayers(spec as C.Spec) ? await betweenOf(seasonId, sport, span, providers) : null;
   const pg = fresh ? factsFor(C, page, season, { sport, on: turnsOn(spec, sport), pace: run.pace, teams: whose?.teams.map((t) => t.id) }) : null;
   const usual = sport ? usualWaivers(sport) : {};
+  // On, what's still to come of it can change too (game-safe.ts); not in a game in stages, nor one everybody's at their own episode of.
+  const safe = fresh || !changesOn(full, { you, stage: !!game.stageOf, started, over: over || game.archived })
+    ? null
+    : safeOpen({ s: full, spec: StateLogic.gameOf(full) as unknown as Spec, pg: factsFor(C, page, season, { sport, on: turnsOn(spec, sport), pace: run.pace }), gone, bets: await betsIn(leagueId, full, gone) });
+  // (A new one's questions are opened one by one, not switched on and off.)
+  const open: Open = fresh ? { ...settled, "*": true, asked: false, byhand: settled.byhand ?? false, bot: false } : safe ? { ...settled, ...safe } : settled;
 
   return {
     id: leagueId,
@@ -252,7 +256,7 @@ export async function gameBoard(user: SessionUser, seasonId: string, couchId: st
     },
     pictures: drawn,
     page,
-    extras: [...(pg ? extrasFor(spec, pg) : []), ...(bots && !bots.add && !over && !StateLogic.GhostLogic.lockedDown(full) ? ["bot"] : [])],
+    extras: [...(pg ? extrasFor(spec, pg) : safe ? EXTRAS.map(([id]) => id).filter((id) => safe[id] === true && (id === "captain" ? !spec.score?.captain : id === "times")) : []), ...(bots && !bots.add && !over && !StateLogic.GhostLogic.lockedDown(full) ? ["bot"] : [])],
     usual: pg ? usualFor(spec, pg, usual) : usual,
     people: seatsOf(full, drawn, members, user.id, new Set(missing?.people.map((p) => p.playerId))),
     airsAt: onNow(schedule)?.airAt ?? null,
@@ -583,6 +587,9 @@ export async function saveBoard(user: SessionUser, seasonId: string, couchId: st
     let lock: EpisodeLockUndo | null = null;
     // What only a game nobody's moved in takes, and what the catalogue reads to make it: worked out once, the first time one's asked for.
     const made: Tap[] = [];
+    // And what a game that's on takes of the catalogue's; and how everybody stood, for the guard on all of it.
+    const on: Tap[] = [];
+    const played = all.every(quiet) ? null : await standsAt(client, leagueId, s);
     const first = structuredClone(StateLogic.gameOf(s)) as unknown as Record<string, unknown>;
     let pg: PageFacts | null = null;
     let ctx: SpecContext | null = null;
