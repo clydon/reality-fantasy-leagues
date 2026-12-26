@@ -54,6 +54,19 @@ test("a moment no game tracks is a note (never points), and a line with no one i
   assert.deepEqual(read(""), []);
 });
 
+test("only names so far: who they are is kept, for whoever asks what they did next (Add something missing)", () => {
+  const alone = (text, o) => R.namesAlone(text, survivor(o));
+  assert.deepEqual(alone("Jelly Loblack"), { people: ["Jelly Loblack"], group: null });
+  assert.deepEqual(alone("jelly and eric"), { people: ["Jelly Loblack", "Eric Macksoud"], group: null });
+  assert.deepEqual(alone("jelly, eric"), { people: ["Jelly Loblack", "Eric Macksoud"], group: null });
+  assert.deepEqual(alone("toka"), { people: [], group: "Toka" });
+  assert.equal(alone("jelly cried"), null, "something was said of them");
+  assert.equal(alone("jelly won reward"), null);
+  assert.equal(alone("lol this edit"), null, "nobody's named");
+  assert.equal(alone("kri"), null, "a name that could be two people is nobody");
+  assert.equal(alone(""), null);
+});
+
 test("two in one line, each its own read", () => {
   const rs = read("jelly and eric won reward, kristin cried");
   assert.deepEqual(rs.map((r) => r.kind), ["sure", "note"]);

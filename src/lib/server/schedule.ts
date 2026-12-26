@@ -1,5 +1,5 @@
 import * as Air from "@/lib/game/air-schedule.js";
-import { dayStart, saysNoHour } from "@/lib/game/day-only";
+import { dayOnly, dayStart, saysNoHour } from "@/lib/game/day-only";
 import { once } from "./request-once";
 import { finalResultsAt } from "@/lib/game/final-results.js";
 import { pool } from "./db";
@@ -17,6 +17,8 @@ export interface ScheduledEpisode {
   number: number;
   /** When it starts (UTC ISO), or null when there's nothing to go on. One known only by its day is marked as that (lib/game/day-only.ts). */
   airAt: string | null;
+  /** When a live game closes for it, where that isn't as it starts: midnight as its day begins, for one with no hour (air-schedule.js dayLock). */
+  locksAt?: string;
   /** Somebody gave this date (a listing, research, a drop); false: it's weekly from the one before. */
   said: boolean;
   /** How long it runs: research's figure for this episode, else the season's episode length (0066). */
@@ -72,7 +74,7 @@ async function readSchedules(seasonIds: string[], now: Date): Promise<Map<string
     [ids]
   );
   for (const r of rows) {
-    const season = { premiereDate: r.premiere_date, airTime: r.air_time, airTz: r.air_tz, release: r.release, dropAt: r.drop_at };
+    const season = { premiereDate: r.premiere_date, airTime: r.air_time, airTz: r.air_tz, release: r.release, dropAt: r.drop_at, sport: r.kind === "sport" };
     const dates = (r.air_dates || {}) as Record<string, string>;
     const runtimes = (r.runtimes || {}) as Record<string, number>;
     const extra = (r.extra || {}) as Record<string, { title: string | null; note: string | null }>;
@@ -104,9 +106,12 @@ async function readSchedules(seasonIds: string[], now: Date): Promise<Map<string
     const episodes: ScheduledEpisode[] = [];
     for (let n = 1; n <= Math.min(last, MAX_EPISODES); n++) {
       const at = airAt(n);
+      // (One the listing hasn't dated yet closes at the start it's worked out to have, till it's dated.)
+      const locks = noHour && at ? (Air.dayLock(season, n, dates) ?? Air.episodeAirTime(season, n, dates)) : null;
       episodes.push({
         number: n,
         airAt: at ? at.toISOString() : null,
+        ...(locks ? { locksAt: locks.toISOString() } : {}),
         said: dates[n] != null || r.release === "binge",
         runtimeMin: Number.isInteger(runtimes[n]) ? runtimes[n] : ((r.episode_minutes as number | null) ?? null),
         title: extra[n]?.title ?? wikiTitles[n] ?? null,
@@ -148,7 +153,8 @@ export function upNext(schedule: SeasonSchedule | undefined, now = new Date()): 
   for (const ep of schedule?.episodes ?? []) {
     if (!ep.airAt) continue;
     const start = new Date(ep.airAt).getTime();
-    if (binge) {
+    // (One whose hour nobody has said is out that day, to watch when you like: it's never on.)
+    if (binge || dayOnly(start)) {
       if (start > now.getTime()) return { ...ep, live: false };
       continue;
     }
@@ -208,7 +214,7 @@ export function latestEnded(schedule: SeasonSchedule | undefined, now = new Date
   let n = 0;
   for (const ep of schedule?.episodes ?? []) {
     if (!ep.airAt) continue;
-    const end = new Date(ep.airAt).getTime() + (binge ? 0 : (ep.runtimeMin ?? DEFAULT_RUNTIME_MIN) * 60_000);
+    const end = new Date(ep.airAt).getTime() + (binge || dayOnly(Date.parse(ep.airAt)) ? 0 : (ep.runtimeMin ?? DEFAULT_RUNTIME_MIN) * 60_000);
     if (end <= now.getTime()) n = ep.number;
   }
   return n;

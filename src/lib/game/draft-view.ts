@@ -386,7 +386,8 @@ export function draftView(
         short: phase === "done" ? (full.auction?.short ?? []) : [],
         fill: StateLogic.PriceLogic.config(full)?.fallback !== "short",
         most: A.maxBids(full),
-        closesAt: phase === "live" ? (full.episodes.find((e) => e.number === StateLogic.startEpisode(full))?.airsAt ?? null) : null,
+        // (From an episode that had aired, at your own pace, no airtime closes it: AuctionLogic.due.)
+        closesAt: phase === "live" && !(StateLogic.GhostLogic.ownPace(full) && !full.settings.startedTogether) ? (full.episodes.find((e) => e.number === StateLogic.startEpisode(full))?.airsAt ?? null) : null,
         mine: phase === "live" ? (own.bids ?? null) : null,
         ...(phase !== "done" && A.byPosition(full) ? { places: placesFor(full, cast.map((c) => c.id)) } : {}),
         lots: phase === "done" ? auctionLots(full) : [],

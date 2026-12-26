@@ -28,7 +28,8 @@ import type { MatchupGame } from "./matchup-game";
 // place while any begun game of it is hidden (a place from the seen games alone would jump when an earlier one is shown). Pure: no React, no fetching; tests/sports-game-glance.test.js.
 
 export type GlanceShape = "call" | "week" | "place";
-export type PickOutcome = "right" | "wrong" | "off" | "waiting";
+/** "counted": one of several whose stats add up (Pick a few), worth what they did, nobody right or wrong. */
+export type PickOutcome = "right" | "wrong" | "off" | "waiting" | "counted";
 
 export interface GlanceGame {
   id: string;
@@ -268,7 +269,7 @@ export interface SportGlanceIn {
   events: string[];
   games: GlanceGame[];
   /** Your answers: what you named on which game. */
-  picks: { answer: string; event: string | null; mine: string | null; outcome: PickOutcome; q?: string; line?: number | null; asked?: Asked; name?: string | null; number?: string | null; last?: string | null; stat?: string; of?: string; sat?: string[] }[];
+  picks: { answer: string; event: string | null; mine: string | null; outcome: PickOutcome; q?: string; line?: number | null; asked?: Asked; name?: string | null; number?: string | null; last?: string | null; stat?: string; of?: string; sat?: string[]; /** One of several whose stats add up (Pick a few): what they were worth, nobody right or wrong. */ sum?: boolean; points?: number | null }[];
   /** A game of questions (picks); a draft or squares is by place only. */
   asks: boolean;
   over: boolean;
@@ -482,6 +483,13 @@ function severalWords(x: SportGlanceIn, ps: SportGlanceIn["picks"]): SportGlance
   if (!g || !(g.final || g.live)) return { ...same(`Your picks: ${ps.map(said).join(", ")}`), chip: picks, count };
   if (x.held(g.id)) return { ...same(`${picks} · game score hidden`), chip: picks, count };
   if (ps.some((p) => p.outcome === "waiting")) return { ...same(`${picks} · ${g.final ? "settling" : "under way"}`), chip: picks, count };
+  // What they did added up (Pick a few since 2026-12-25): your total, and the one of yours who did the most.
+  if (ps.some((p) => p.sum)) {
+    if (ps.every((p) => p.outcome === "off")) return { ...same("The game wasn't played · it doesn't count"), chip: "Off", outcome: null, noContest: true };
+    const total = Math.round(ps.reduce((t, p) => t + (p.points ?? 0), 0) * 100) / 100;
+    const best = [...ps].sort((a, b) => (b.points ?? 0) - (a.points ?? 0))[0];
+    return { ...same(`${num(total)} points${best?.points && best.name ? ` · ${said(best)} ${num(best.points)}` : ""}`), chip: num(total), outcome: null, noContest: true };
+  }
   const right = ps.filter((p) => p.outcome === "right");
   const line = `${right.length} of ${n} right${right.length ? ` · ${right.filter((p) => p.name).map(said).join(", ")}` : ""}`;
   return { ...same(line), chip: `${right.length} of ${n}`, outcome: right.length ? "right" : "wrong", count: { picks: n, right: right.length } };

@@ -32,6 +32,7 @@ type Value = unknown;
  *  (a tick means right); Stats stays a tap away. */
 type Props = { q: QuestionView; value: Value; onValue: (v: Value) => void; others?: QuestionView[]; onPlayer?: (id: string, name: string) => void; plain?: boolean };
 
+import { castName } from "./moves";
 import { ShowPick } from "../stats/show-pick";
 import { TrackRecord } from "../stats/track-record";
 import { PickNumberList, PickStatsSwitch, PlainPickList } from "../stats/pick-list";
@@ -248,7 +249,10 @@ function StatPicker({ q, value, onValue, onPlayer }: Props) {
 function Faces({ q, value, onValue, onPlayer, plain = false }: Props) {
   if (q.stats && q.answer === "person") return <StatPicker q={q} value={value} onValue={onValue} onPlayer={onPlayer} />;
   const pick = q.pick ?? 1;
-  const short = shortNames(q.faces ?? []);
+  // An athlete by surname, a team's defense by its nickname ("London", "Giants D/ST"), never a first name.
+  const cast = (q.faces ?? []).map((f) => ({ name: f.name, role: "P", last: f.last }));
+  const called = shortNames(q.faces ?? []);
+  const short = (name: string) => (q.league ? castName(cast.find((c) => c.name === name), { cast }) : called(name));
   const chosen = idsOf(value);
   const tap = (id: string) => {
     if (chosen.includes(id)) return onValue(pick === 1 ? null : chosen.filter((x) => x !== id));

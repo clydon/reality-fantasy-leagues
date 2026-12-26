@@ -75,6 +75,21 @@ test("a phase start is only asked about once something says it began", async () 
   assert.equal(db.asked.length, 0, "a rulebook whose phases start at set episodes doesn't ask");
 });
 
+test("a season that hasn't started has its rules compiled again, a person's words untouched; one that's as it should be, or frozen, is left", async () => {
+  const blocks = { ...survivorBlocks.blocks, tagline: "A person's own" };
+  const now = R.compileChain({ aliases: survivorBlocks.aliases, reader: "research", base: null }, blocks, [], {}).data;
+  const old = { ...now, rules: { ...now.rules, research: now.rules.research.slice(1) } };
+  const row = (compiled, more) => ({ id: "r", version: 3, blocks, compiled, compiledSource: "blocks", reader: "research", base: null, aliases: survivorBlocks.aliases, phaseStarts: {}, provenance: { from: "made", editedBy: "somebody" }, ...more });
+  const db = fakeDb((sql) => (/^UPDATE/.test(sql) ? [{ id: "r", version: 4, blocks, compiled: now }] : []));
+  assert.equal((await R.freshRules(db, row(old))).version, 4);
+  const [wrote] = db.asked.filter((s) => /^UPDATE/.test(s));
+  assert.match(wrote, /version=version\+1/);
+  const quiet = fakeDb(() => []);
+  assert.equal(await R.freshRules(quiet, row(now)), null, "the same already");
+  assert.equal(await R.freshRules(quiet, row(old, { compiledSource: "legacy" })), null, "a frozen one follows its format elsewhere");
+  assert.ok(!quiet.asked.some((s) => /^UPDATE/.test(s)));
+});
+
 test("with the flag off and its season not switched on, syncing a league only takes settings.rulebook out", async () => {
   const db = fakeDb((sql) => (/app_settings/.test(sql) ? [{ value: false }] : /rulebook_live/.test(sql) ? [{ rulebook_live: false }] : /JOIN shows/.test(sql) ? [{ id: "s51" }] : null));
   const settings = { showId: "survivor", wikiSeason: 51, rulebook: { id: "x", version: 1, data: {}, reader: "survivor" } };

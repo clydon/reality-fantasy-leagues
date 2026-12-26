@@ -643,7 +643,7 @@ grid-8) has the reveal's slide, the watch along and the game page.
   13 marked as not applying). Home's, the Games row's and the bell's columns are closed: this lane's three views are done. Left from it:
   - (Done, part 21.) **A sport's auction** isn't offered in Start a game (sports.json `held`; draft-control.tsx `bids`): its sheet needs a search and positions (SportPick), fifteen
     places, and prices to start from (projections). One already made opens the room with the sport's list, not reviewed.
-  - An auction on a season that's aired still settles the moment it opens (BACKLOG 482), and its bids would say who's out.
+  - (Done 2026-12-25, `own-pace-start`: BACKLOG 482.) An auction on a season that's aired settled the moment it opened, and its bids would say who's out.
   - "You win if Mike wins" on the finale's eve, on Home and the Games row.
   - A draft that opens by its set time rings nobody (only whoever runs it opening it does: push-events.ts notifyDraftOpen); the due move and the reminders cover it.
   - The top scorer's twist is a move only on the game's page (action-items.js has none), so whoever has to choose isn't told on Home, the strip or by a push.
@@ -2203,7 +2203,8 @@ are under Waiting on you (169). [M · game page]
 **860. (Built 2026-12-23 on `games-due`, with the drawing: db/sheet-dues.js.) Nobody was reminded about questions, bets, trivia or Weekly Calls.** One push now for everything due that night, by the app's own reading of what's still to answer.
 **861. Weekly Calls past the season's last episode, behind:** open until it's watched, and Home doesn't list them (calls.ts callsMade reads the next to air). [S]
 **862. A sport's player who's behind gets "Ep 9 waivers close at 8 PM · Reveal Ep 9 first to claim"** six hours before a week runs, though adding and dropping is optional and an optional thing is never a push (the user, 2026-12-23); and a sport's week isn't an "Ep". A show's went on 2026-12-25. With a sport's own round (replacements-shape.md, slice 7). [XS · sports]
-**863. A draft in turns at your own pace isn't on Home** for whoever starts it: the show's strip and the Games tab say "Draft together" (pace-plate.tsx), Home lists nothing (runnerItems leaves own pace out). [S]
+**863. At your own pace, a draft that's yours to start, or a team still to pick, isn't on Home:** the show's strip, the Games tab and the game's page all say it first (pace-plate.tsx), Home lists nothing (runnerItems and playerItems leave own pace out) and says
+Watch Episode 1. Since 2026-12-25 that Watch asks "Pick your team first?", so nobody loses an episode by it. [S]
 **865. Out of a pool without having seen it:** the strip offers the next pick, Home has stopped asking, and the app takes it. One of them tells; both should go on asking till they've watched it. [S]
 **866. (Built 2026-12-24 on `games-due`: scripts/dev-test/due-check-sports.js, five faults found and fixed, PLAN-games-due.md part 4.) The due check for a sport's games.** The big four; golf, tennis, racing and MMA aren't in it.
 
@@ -2300,15 +2301,9 @@ offered as yes or no too (ownQuestion refuses one: pageFacts' moments leave them
 exit). Stand-ins made by hand that day, as the pattern to aim for: the user's Prediction sheet and Betting pool on that season. [M · start a
 game, rulebooks]
 
-**482. An auction and a hat draw on a season that's aired** (found 2026-12-15, starting a game of every kind against computer players on a
-finished season: `scripts/dev-test/games-with-bots.js rehearse --spoilers`). Start a game offers both at your own pace and neither works.
-Auction: the bidding closes the moment it opens (AuctionLogic.due reads the first episode as aired), so you're given a team unasked; and its
-checks read who's still in from the whole season (`status === 'active'` in ready, validateBids and bot-logic.js auctionBids), so a refused bid
-says "X is already out" of somebody who leaves later: **a spoiler**. Out of a hat: DrawLogic.ready and its deal read the same status, so a
-finished season deals nobody, and one part-way through deals only from those left at the latest results: a spoiler too. The fix is the snake
-draft's: the cast as it stood before the game's start (draftCopy, GhostLogic.draftPool). Until then, hold both off at your own pace. Also seen
-on the Games tab that day: "Pick a survivor for Episode 2" on The Traitors, and "All set" over games still waiting for your team or answers.
-[M · engine]
+**482. An auction and a hat draw on a season that's aired: built** (2026-12-25, branch `own-pace-start`; found 2026-12-15 by `games-with-bots.js rehearse --spoilers`). Both read who's still in from the season as it stands, so at your own pace a hat
+dealt nobody, an auction closed the moment it opened, and a refused bid said "already out" of somebody who goes home later. They read the cast as it stood before the game's start (`GhostLogic.draftCast`), as a turn-based draft always has, and no
+airtime closes an auction of a season that had aired. [PLAN-own-pace-games.md](PLAN-own-pace-games.md), "opened before its first move".
 
 **481. Moments that can't be read two ways: built** (the user, 2026-12-15 and 16: "Picked at the traitors turret should 100% either be renamed
 or removed", then "we might need to sharpen that prompt to tell it to make sure the moment text can not be ambiguous"). A segment whose pick
@@ -3358,9 +3353,21 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
   quiet toast, and "Nothing on" on the old landing at 1.4 to 1. `check-busy-buttons.js`: a side bet isn't in a sheet any more, seven steps. `check-new-couches.js`: joining a game from an invite, from its first choices
   on (`[data-join-starts]`). `check-gone-behind.js`: the couch's calls, two steps of the holder's part. `check-sports-couch.js`: the Eagles' season by the calendar, four steps, and a league's page from This week on.
   `check-bingo-bank.js`: Episode 5's row on Tonight (`[data-bingo-row]`). `check-spans.js`: `[data-gallery-title]`, which only describing a game has now. `check-new-start-game.js`: a season made a game wants its cast
-  first. `check-new-watching.js`: from the page of a show with no game on (`[data-couch-line]`, which only a page somebody's just looking at has now), and first run's old steps (693); all of Home and Add a show
-  before it passes. `check-getting-ready.js`: "legs" where the app says episodes. `check-flashes.js --only=load-settings`: "…" and "Your couch" as Settings lands. [M · checks]
+  first. (`check-new-watching.js` gets to its end again since `own-pace-start`.) `check-getting-ready.js`: "legs" where the app says episodes. `check-flashes.js --only=load-settings`: "…" and "Your couch" as Settings lands.
+  The four on own pace, each the same on release-522 with and without `own-pace-start`: `check-own-pace.js`, "All set for Ep 5" on Tonight's strip, then it waits for a team's plate where the Games tab has a card (`[data-pace-team-plate]`); `check-own-pace-start.js`,
+  Game settings' own words for a pace (906 too); `check-own-pace-live.js`, a late lineup in Home's list and in the reminder (is it owed, now the bench fills one nobody set?) and a toast; `check-own-pace-lock-in.js`, the live card's rows. [M · checks]
 - **907** `check-arrivals.js` hasn't been run since the arrivals alert (5.1) and taking the old design out (5.6) were joined, and both changed the same files. It needs a development server for about five minutes, with 3 GB free: `visits.ts` ignores its settings in anything built. [XS · checks]
+
+### Seen while every kind of game was opened at its own pace (2026-12-25; 1026 to 1029)
+
+- **1026** A hat made shared (Make it shared, on Out of a hat) at your own pace asks you to pick your team, and gives you who you picked: nothing was drawn, so `DrawLogic.dealsLate` says nobody's dealt (`GhostLogic.pickTeam`). Deal it: one button, "Draw your team", and
+  `teamAt` reads the hat for any seat of a hat's game. [S · engine]
+- **1027** Somebody who joins a game with a team picks it as they join, and their first lineup is still theirs to set (`couch-joins.ts`), where a team picked with the game or on its page starts its first ones (`first-move.ts` `firstOnesStart`). The page says "Set your lineup"
+  first, so nothing's lost; one rule would be kinder. [XS]
+- **1028** Trivia on a season that's over has only what was written while it aired, so it isn't offered on one with none (`trivia-key.ts` `triviaWritten`). Writing a finished season's rounds, one an episode, would open it to every show in the library: one ask an episode, nothing live
+  about it. [M · research, an idea]
+- **1029** On a season that's over, calls stay open till you've seen the episode, where every other move closes as you start it (`calls.ts` `pacedOpen`; on a season still airing they close with the rest, `lateOn`). In The show's calls somebody could change one half way through.
+  Close them as the episode's started, for whoever plays a game at their own pace on it, with the rows saying "until you start watching"? [S · calls]
 
 ### Seen while the row of posters was made to browse (2026-12-24; 894 to 896)
 
@@ -3426,6 +3433,19 @@ Three runs at once on the real game: a party of five and four strangers against 
 - **964** Somebody who comes back during an episode can't be said to go home by a call made after it: "Who's voted out?" offers who was in as the episode began (`castAt`, show-calls.ts), though the couch has scored them back by then. Somebody back
   from an earlier episode can. Which it should be is the returns' to say: the list grows only as your own clock passes the return. (`check-late-return.js` notes it.) [S · returns]
 - **965** Trivia at half-time for somebody playing alone with the bots at /play. A party's room has it (branch `halftime`, 2026-12-24: [halftime-trivia.md](design-round/halftime-trivia.md)); alone, half-time is still 13 minutes with nothing to do. The question, the card and the crown are the room's (`src/play/room/half.ts`, `trivia.ts`), and the clock would be the phone's own; what's missing is how each bot answers one it can't have looked up, and what the crown's worth with nobody to show it to. [S · design first]
+
+### Every watch along is a room: what's left (2026-12-25, branches `one-room-1` and `one-room-2`; 1000 to 1007)
+
+The user's yes, December 25: [one-room-shape.md](design-round/one-room-shape.md). Its steps 1 and 2 are built (the couch's switch, Just me, and "watch along" in place of "room" at /play), and the first piece of 3 (a friend's four letters); step 4 is the main session's.
+
+- **1000** Step 3, the letters on the couch's own watch along: the way in and the talk are built for a game (branch `one-room-2`, migration 0522; "3, the first piece, as built"). Next the questions with whoever came by the letters in them: `useMidgame` asks nobody without a couch, so it wants the pass as the talk has it (`src/new/pass.ts`), what they said wins
+  on the way in as their first, and a count that isn't the couch's own. Then an episode, which has clocks of its own (`watch-together.ts`), and the couch off with the letters on (the office), which has nowhere to live yet. [L · read that first]
+- **1005** Somebody on no couch has no Invite on a game: a watch along's talk belongs to a couch, and they've none for a friend to come in to. A couch of one, made as they tap it, would do. [S · decide]
+- **1006** After it's over, whoever came by the letters is told so and that's all. It's the moment to offer them a watch along of their own. [S · look]
+- **1007** The other way round, on an episode's watch along: who's here has the couch's switch at its foot, where a game's has a row to Who can come in. They're one when an episode has letters (1000). [XS]
+- **1001** What you say and answer on a game that's just you is on that phone alone, and goes after three days (`src/new/sports/alone.ts`). Another phone of yours hasn't it, where an episode's is kept on our server, on no couch. A game's could be, with a lane of its own beside the league's room. An episode's switch is the other way about: it's this phone's, so a second screen open on the same episode is still the couch's till it's turned there. (A game's is kept with your account.) [S · if anybody misses it]
+- **1002** Home's big button and a league's page have no Just me beside them. Watch from, the screen after them the first time in, has it, and so has the game's own page; by then Home's button has told the couch, and Just me takes that back. (Once it's chosen for a game, Home's button says so.) [XS · look first]
+- **1004** Seen on the way, on the party's lobby at 320, from before: "Waiting? Tap somebody's ani…" is cut, and Start it's arrow sits on its words once they take two lines (`src/play/room/lobby.tsx`). [XS · the party]
 
 ### Who's won: what's left (2026-12-24, branch `whos-won-build`; 960 to 962)
 
@@ -5505,6 +5525,7 @@ One line each: the number, done or dropped, and the commit or the reason.
   game had the same fault, and a push, the bell, the talk and a week's table on another season of that league went by the account's alone. Nobody had set one (none on the December 22 copy). tests/score-switch.test.js, scripts/dev-test/check-score-switch.js.
 - **949** done (2026-12-24, branch ways-1a): on Home, under Watch Episode 4, "Your results open after, then 1 move" was cut short at 390 beside I've seen it, for anybody behind with a move after it. It's "Results after, then 1 move", and still "Your results
   open after" where there's no move (`src/lib/hub/channels.ts` watchOne). The walk of a guest on a show (`ways-in-walk.js`) finds any line that's cut.
+- **1003** done (2026-12-25, branch `one-room-1`; the main session's yes): while somebody watches as Just me, the admin's list of who's been here says "A game" or "An episode" and no more, and the page they chose it on goes with it (`src/lib/server/visits.ts`; check-just-me.js, the ninth).
 - **970** done (2026-12-25, branch `quiet-small`): a planned watch along went off its show's Tonight while an episode was on air, once a season had no more to come, and for somebody behind on a show they only watch: it stood with what plans the next airing, which
   waits then. Its row stays (`src/new/show/tonight.tsx` NextEpisode); it can be any episode's, and it's the way in. scripts/dev-test/check-planned-night.js. The heart in Start a game said "Community and saved games", a page that's gone: it says where Saved is.
 - **971** Start a game's Who's playing says "Bots", and the line under Start "2 computer players": one word for them (the user says bots). The page Community and saved games is still in `bold-sheet.tsx` (level `community`) with nothing that opens it: take it out. [XS]
@@ -5517,6 +5538,8 @@ One line each: the number, done or dropped, and the commit or the reason.
 - **864, 387, 91** done, and **862** for a show (2026-12-25, branch `levers-3`): a show's game has no waivers of any kind, so nobody behind is told when one closes, nobody waits for everyone, and no page of a
   show says waiver, claim, window or add/drop. An old link goes to the game with the faces up (docs/design-round/replacements-build.md, slice 6). The same branch: the hourly job looks at a game with nothing but the merge's refill, two quick taps on a face are one pick,
   somebody to replace is on the Games tab however many own-pace games there are, and Find a setting opens again.
+- **997** Somebody new, picked with no signal: the sheet says it didn't save, and it's yours to tap again. A lineup and a week's picks are kept on the phone and sent when there's a signal since release 5.22 (src/new/outbox.ts `keepPick`, late-pick.ts); this could go the same way (`data.ts` replace, `/api/leagues/:id/replace`). Little is lost meanwhile: played live, it's still yours to change until you've watched the episode or its results are in, and at your own pace until you start watching. [S · replacements]
+- **996** A release after the replacements go live, take out `leftOpen` (server/season-waivers.ts): the empty half of a week that an app left open since before still reads. [XS · replacements]
 - **995** Every read of a sport's league with a week of waivers open takes its lock and writes it back, for nothing: a sport's results are stamped, not kept, so on the state as it's read the week looks opened by results that were taken back (`WaiverLogic.due` says 'cancel': league-read.ts dueStamped), and under the lock, stamped, it isn't. Ask it on the stamped state where the game's scored by stats. Seen on the explorer's `nfl-waivers-open`, 0.4 to 1.9 s a read there; older than the replacements. And on its How waivers work here the "Add/drop" label runs into the first box. [S · sports · speed]
 - **994** Picking somebody new earns no couch points, nor does setting a lineup or making a pick: "Each move you set" counts answers, a blind draft's picks and a sport's waiver claims (couch-points.ts), since the rest are in a game's own state and it would be read whole for each. [S · couch]
 - **993** Checks that stop at the same places with and without the picks as you go, run side by side on release 5.21 (b750a20d4) and on `levers`, 2026-12-25, so they're behind the app and not a fault of either: check-own-pace.js (the local season it takes has three episodes' results), check-own-pace-live, -lock-in and -start, check-shared-seats.js (8), check-new-backstage-ii.js,

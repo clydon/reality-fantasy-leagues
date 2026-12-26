@@ -14,11 +14,12 @@ import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMem
 import { Check, ChevronDown, ChevronRight, Mail, MessageCircle } from "lucide-react";
 import { START_EARLY_MS } from "@/lib/game/watch-along";
 import { eps, fullOf, hubOf, isShow, lineOf, nameOf, nightOf, steady, stopsOf, type Act, type Chan, type Channel, type Hub, type Note, type Person, type Watch } from "@/lib/hub/channels";
-import type { Match } from "@/lib/hub/sports";
+import type { Match, Sports } from "@/lib/hub/sports";
 import { cutAt, when } from "@/lib/hub/words";
 import type { Couch, CouchHub, Home, WatchPlan } from "../../data";
 import { plansApi, useEpisodeNotes, useSetPlans, useSetWatching, useStepMark } from "../../data";
 import { openCouchSheet } from "../../couch/couch-sheets";
+import { useJustMe } from "../../just-me";
 import { NavLink, useNav } from "../../nav";
 import { paths } from "../../routes";
 import { loadingHome, useMe } from "../../session";
@@ -27,6 +28,7 @@ import { useOpenSportLive } from "../../sports/live-open";
 import { startTuneIn } from "../../tune-in";
 import { useNow, Wordmark } from "../../ui/bars";
 import { BusyBits, failWords, useAction } from "../../ui/busy";
+import { NOBODY } from "../../ui/just-me";
 import { toast } from "../../ui/toast";
 import { hourOf } from "../../clock";
 import { NotesBell } from "../notes";
@@ -40,6 +42,7 @@ import { FirstPage } from "./first-page";
 import { LeagueLines } from "./league-line";
 import { oneSportGame, useOneGame, type One } from "./one-game";
 import { ShelfSheet, WhoSheet } from "./sheets";
+import { OnBand, useLobbyDoor, useOnNow, type On } from "../../sports/lobbies";
 import { useSports } from "./sports";
 import { inTwo } from "./shares";
 import { Door, isShort, Lights, Pictures, useNamesAhead } from "./stage";
@@ -62,6 +65,7 @@ export function Channels({ home, couch, hub }: { home: Home; couch: Couch | null
   const now = useNow(false);
   const { sports, ready, sure } = useSports(home, couch, now);
   const h = useMemo(() => hubOf(home, couch, hub, now, sports), [home, couch, hub, now, sports]);
+  const band = useBand(sports, hub, now, home.user.id);
   const [up, setUp] = useState(ready);
   if (ready && !up) setUp(true);
   useEffect(() => {
@@ -75,7 +79,7 @@ export function Channels({ home, couch, hub }: { home: Home; couch: Couch | null
   if (ready && one && h.row.every((c) => c.kind === "league" && c.league === one.league && !c.games.length)) return <OneGame one={one} h={h} home={home} hub={hub} />;
   if (ready && !h.row.length) return <FirstPage h={h} home={home} couch={couch} hub={hub} />;
   // (Made only once it goes up, so the first channel it draws is the one it opens on.)
-  return up ? <Page h={h} home={home} couch={couch} hub={hub} sure={sure} waiting={!ready} /> : <ChannelsLoading />;
+  return up ? <Page h={h} home={home} couch={couch} hub={hub} sure={sure} waiting={!ready} band={band} /> : <ChannelsLoading />;
 }
 
 /** That game, as the page it is in season; where it can't be made one, a line of the first page's. */
@@ -87,7 +91,19 @@ function OneGame({ one, h, home, hub }: { one: One; h: Hub; home: Home; hub: Cou
   return c ? <Page h={its} home={home} couch={null} hub={hub} sure waiting={false} /> : <ChannelsLoading />;
 }
 
-const Page = memo(function Page({ h, home, couch, hub, sure, waiting }: { h: Hub; home: Home; couch: Couch | null; hub: CouchHub | undefined; /** Nothing's still to come that could move a channel. */ sure: boolean; /** My leagues are still on their way. */ waiting: boolean; }) {
+/** The football game that's on with company in it (sports/lobbies.tsx): your couch's, your team's, else the fullest. `room`: its place is kept till that's known. */
+type Band = { x: On | null; room: boolean; closed: boolean };
+const NO_BAND: Band = { x: null, room: false, closed: false };
+const NOBODY_IN: CouchHub["watching"] = [];
+const NO_MATCHES: Match[] = [];
+function useBand(sports: Sports | null, hub: CouchHub | undefined, now: number, me: string): Band {
+  const mine = useMemo(() => new Set((sports?.teams ?? []).map((t) => `${t.league}|${t.id}`)), [sports]);
+  const { on, room, closed } = useOnNow(sports?.matches ?? NO_MATCHES, now, hub?.watching ?? NOBODY_IN, mine, me);
+  const x = on[0] ?? null;
+  return useMemo(() => ({ x, room, closed }), [x, room, closed]);
+}
+
+const Page = memo(function Page({ h, home, couch, hub, sure, waiting, band = NO_BAND }: { band?: Band; h: Hub; home: Home; couch: Couch | null; hub: CouchHub | undefined; /** Nothing's still to come that could move a channel. */ sure: boolean; /** My leagues are still on their way. */ waiting: boolean; }) {
   // Null: untouched, on what can't wait, wherever that is once the server has answered. Touched, it stays: so does the row's order. And on a first
   // visit, whose last few reads can still say otherwise, it stays as it went up.
   const [sel, setSel] = useState<{ id: string | null; dir: number; order: string[] | null }>(() => ({ id: left.id, order: left.order ?? (sure ? null : h.row.map((x) => x.id)), dir: 0 }));
@@ -159,6 +175,9 @@ const Page = memo(function Page({ h, home, couch, hub, sure, waiting }: { h: Hub
   const [reading, setReading] = useState<Note | null>(null);
   const onRead = useCallback(() => setReading(null), []);
   const { seen, stepped, still, says } = useSeenIt();
+  // A game that's on is whole on the first screen, so the picture's that much shorter; settled once my sport's here, so nothing moves under a thumb.
+  const [short, setShort] = useState<boolean | null>(null);
+  if (short === null && !waiting) setShort(band.room);
   // Games is a page of its own (docs/PLAN-play.md): what the couch is playing, and something new to play.
   // One function for good: the top is drawn once and this page is always Home, so where it moves from never changes.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -174,7 +193,7 @@ const Page = memo(function Page({ h, home, couch, hub, sure, waiting }: { h: Hub
     <SinceProvider h={h}>
       <div data-channels={nameOf(on)}>
         {/* Swept sideways anywhere above the row, it's on to the next show. */}
-        <section ref={stage} data-stage {...turner.on} aria-label={fullOf(on)} aria-roledescription={row.length > 1 ? "show, swipe or use the arrow keys for the next" : undefined} className="dark relative isolate flex min-h-[max(600px,calc(100svh-46px))] touch-pan-y touch-pinch-zoom flex-col text-white">
+        <section ref={stage} data-stage {...turner.on} aria-label={fullOf(on)} aria-roledescription={row.length > 1 ? "show, swipe or use the arrow keys for the next" : undefined} className={`dark relative isolate flex touch-pan-y touch-pinch-zoom flex-col text-white ${short && !band.closed ? "min-h-[max(600px,calc(100svh-130px))]" : "min-h-[max(600px,calc(100svh-46px))]"}`}>
           <Lights chans={drawn} />
           <Pictures chans={drawn} on={on.id} />
           <span aria-hidden className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(180deg,transparent_30%,rgba(6,8,12,.5)_52%,rgba(6,8,12,.7)_70%,rgba(6,8,12,.46)_100%)]" />
@@ -199,6 +218,7 @@ const Page = memo(function Page({ h, home, couch, hub, sure, waiting }: { h: Hub
         </section>
         {/* The page under the picture: the light still falls on it. */}
         <div data-under className="relative">
+          {band.room && <OnNowBand x={band.x} />}
           <LeagueLines lines={h.leagues} waiting={waiting} />
           <Under home={home} couch={couch} hub={hub} h={h} asking={asking} />
         </div>
@@ -210,6 +230,17 @@ const Page = memo(function Page({ h, home, couch, hub, sure, waiting }: { h: Hub
       <NightSheet x={night} onClose={onNightClose} />
       <ShelfSheet watches={h.finished} now={h.now} open={shelf} onOpenChange={setShelf} />
     </SinceProvider>
+  );
+});
+
+/** Under the posters whichever show you're on: a game that's on, and a tap asks who with. */
+const OnNowBand = memo(function OnNowBand({ x }: { x: On | null }) {
+  const { tap, sheet } = useLobbyDoor();
+  return (
+    <div className="px-4 pb-4">
+      <OnBand x={x} onClick={tap} />
+      {sheet}
+    </div>
   );
 });
 
@@ -654,15 +685,17 @@ function WatchGame({ m, live, a, couchId, className }: { m: Match; live: boolean
     if (couchId && live) void setWatching(m.id, true).catch(() => {});
     open(m.league, m.id);
   };
+  // Chosen for it already (just-me.ts), it's how you'd go in: never who's there, as if they'd see you.
+  const way: Act = useJustMe(m.id) && a.kind === "join" ? { ...a, faces: [], line: NOBODY } : a;
   return (
     <button
       type="button"
       data-act="join"
-      aria-label={`${a.title}. ${a.line}`}
+      aria-label={`${way.title}. ${way.line}`}
       onClick={watch}
       className={className}
     >
-      <Bar a={a} seen={false} />
+      <Bar a={way} seen={false} />
     </button>
   );
 }

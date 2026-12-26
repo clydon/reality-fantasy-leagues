@@ -482,6 +482,12 @@ function sportFixes(spec, { pack, said, games, positions = [] }) {
         st.stat = key;
       }
     }
+    // People whose stats add up (Pick a few), no points named: the sport's standard table, as a draft's.
+    if (st.by === 'stat' && st.take === 'sum' && !isObj(st.points) && standard && isObj(standard.points)) {
+      st.points = clone(standard.points);
+      if (standard.byPosition) st.byPosition = clone(standard.byPosition);
+      fix(`ask[${i}].settle.points`, "No points named: the sport's standard table", undefined, st.points);
+    }
     // An over/under on a game's total: ESPN's line unless they said one (a number of theirs stays, as said).
     if (q.answer === 'overUnder' && st.by === 'final' && st.take === 'total' && q.line !== 'game') {
       const theirs = typeof q.line === 'number' && said(`ask[${i}].line`, q.line);

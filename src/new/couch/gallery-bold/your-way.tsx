@@ -151,6 +151,26 @@ export function Positions({ gm, spec, pg, league, onSpec, poolOf = null }: { gm:
   );
 }
 
+/** Pick a few's one choice, What counts: fantasy points (which kind, in football) or one stat; what the people you pick do adds up. The catalog's own
+ *  controls (start-gallery's question controls `counts` and `catch`), so any screen that reads them offers the same. */
+export function FewCounts({ gm, spec, pg, onSpec }: { gm: GM; spec: Spec; pg: PG; onSpec: (s: Spec) => void }) {
+  const asks = (Array.isArray(spec.ask) ? spec.ask : []) as Record<string, unknown>[];
+  const q = asks.length === 1 ? asks[0] : null;
+  const of = (id: string) => (q ? gm.questionControls(q, pg).find((c) => c.id === id) : undefined);
+  const [counts, kind] = [of("counts"), of("catch")];
+  if (!counts) return null;
+  const seg = (c: NonNullable<typeof counts>, label: string, cols: number) => (
+    <Seg data={c.id} label={label} cols={cols} value={String(c.value)} options={(c.options as [string, string][]).map(([v, name]) => [v, name] as [string, string])} onPick={(v) => v !== "own" && onSpec(gm.setQuestion(spec, 0, c.id, v, pg))} />
+  );
+  return (
+    <section data-setup-few-counts={String(counts.value)} className="mt-[22px]">
+      <PartLabel>What counts</PartLabel>
+      {seg(counts, "What counts", 2)}
+      {kind && <div className="mt-2.5">{seg(kind, "Which fantasy points", 3)}</div>}
+    </section>
+  );
+}
+
 /**
  * What scores (heads the points): fantasy points (Standard · Half PPR · PPR and each stat, as before), one stat (most touchdowns, most
  * yards: what counts as rows, the quarterback's own as an added stat), or your own (every stat with − and +).

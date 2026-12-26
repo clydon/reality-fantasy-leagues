@@ -361,7 +361,7 @@ export function outcomeOf(s: Seen, sides: Map<string, Side>): { line: ReactNode;
         mark: null,
         label: `You picked ${what}: result hidden`,
       };
-    const tail = p.outcome === "off" ? (p.answer === "overUnder" && !p.sat ? "Push" : p.sat ? "Called off" : "No result") : p.outcome === "waiting" ? "Settling" : p.outcome === "right" && p.points ? pts(p.points) : null;
+    const tail = p.outcome === "off" ? (p.answer === "overUnder" && !p.sat ? "Push" : p.sat ? "Called off" : "No result") : p.outcome === "waiting" ? "Settling" : (p.outcome === "right" || p.outcome === "counted") && p.points ? pts(p.points) : null;
     return {
       line: (
         <span className="flex min-w-0 items-center gap-1.5">
@@ -382,10 +382,12 @@ export function outcomeOf(s: Seen, sides: Map<string, Side>): { line: ReactNode;
       label: `You picked ${what}: ${p.outcome === "right" ? "right" : p.outcome === "wrong" ? "wrong" : p.outcome === "off" ? "no result" : "settling"}${place ? `. ${place}` : ""}`,
     };
   }
+  // What they did added up (Pick a few): the total, never how many were right.
+  const sum = r.picks.some((p) => p.sum) ? Math.round(r.picks.reduce((n, p) => n + (p.points ?? 0), 0) * 100) / 100 : null;
   const right = r.picks.filter((p) => p.outcome === "right").length;
   const decided = r.picks.filter(settled).length;
   const waiting = r.picks.some((p) => p.outcome === "waiting");
-  const words = `${right} of ${decided} right${waiting ? " so far" : ""}`;
+  const words = sum !== null ? (waiting ? "Settling" : `${sum.toLocaleString("en-US")} points`) : `${right} of ${decided} right${waiting ? " so far" : ""}`;
   return {
     line: (
       <span className="flex min-w-0 items-center gap-1.5">

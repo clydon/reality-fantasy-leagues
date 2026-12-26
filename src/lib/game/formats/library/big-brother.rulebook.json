@@ -1425,8 +1425,20 @@
                 "equals": 0
               },
               {
-                "answer": "leftTheGame",
-                "isNot": "yes"
+                "any": [
+                  {
+                    "answer": "leftTheGame",
+                    "isNot": "yes"
+                  },
+                  {
+                    "answer": "exitMethod",
+                    "is": "Finalist"
+                  },
+                  {
+                    "answer": "exitMethod",
+                    "is": "Season Winner"
+                  }
+                ]
               }
             ]
           },
@@ -1440,8 +1452,20 @@
                 "greaterThan": 0
               },
               {
-                "answer": "leftTheGame",
-                "isNot": "yes"
+                "any": [
+                  {
+                    "answer": "leftTheGame",
+                    "isNot": "yes"
+                  },
+                  {
+                    "answer": "exitMethod",
+                    "is": "Finalist"
+                  },
+                  {
+                    "answer": "exitMethod",
+                    "is": "Season Winner"
+                  }
+                ]
               }
             ]
           },
@@ -1449,8 +1473,20 @@
         },
         {
           "when": {
-            "answer": "leftTheGame",
-            "isNot": "yes"
+            "any": [
+              {
+                "answer": "leftTheGame",
+                "isNot": "yes"
+              },
+              {
+                "answer": "exitMethod",
+                "is": "Finalist"
+              },
+              {
+                "answer": "exitMethod",
+                "is": "Season Winner"
+              }
+            ]
           },
           "builtIn": "votedForLeaver",
           "vote": "evictionVoteVotedFor",

@@ -13,6 +13,7 @@ import { cameLate, winBack } from "@/lib/late-words";
 import type { Refused } from "@/lib/outbox";
 import { steady } from "@/lib/steady";
 import { answersApi, midWaiting, useAfterReveal, useAnswerMidgame, useMidCalls, useWatching } from "../../data";
+import { answerAlone, useAloneCalls } from "../alone";
 import { orWaiting, outbox, takenOut, useOutbox } from "../../outbox";
 import { toast } from "../../ui/toast";
 import { readSeen, seenKey, useAskMoment, usePromptInput, writeSeen } from "../call-ask";
@@ -33,6 +34,8 @@ import { useWriting } from "./writing";
 // has its own. Left alone it goes after 25 seconds, at
 // once when someone scores or the next play starts, and nothing says so after. Your tap is yours to change for three seconds; then it's
 // sent, and everyone's answers show. Nobody's told anything anywhere else.
+//
+// With the couch's switch off (`just`: src/new/just-me.ts) the same calls come, answered beside the two computer players, and none of it leaves the phone.
 //
 // Points (docs/design-round/calls-points.md; call-points.ts has the rules): a tap puts 20 of your 200 on it, one more touch half or double that, and
 // every bank is worked out from the answers as they stand at your moment. Turned off, a call is answered for the count of right ones.
@@ -117,17 +120,19 @@ export function useMidgame(o: {
   /** The top's open on your games' cards: a person's call is answered on its own there, never in two places. */
   cards: boolean;
   couchId: string | null;
+  /** Just you on it: there's no couch to answer with, and none's told (alone.ts). */
+  just: boolean;
   meId: string | null;
   matchup: PickMatchup | null;
   /** The calls people made on this game. */
   made: ReturnType<typeof useGameCalls>;
 }) {
-  const { league, event, game, sides, moment, seen: toldTo, over, drawing, paused, couchId, meId, made } = o;
+  const { league, event, game, sides, moment, seen: toldTo, over, drawing, paused, couchId, just, meId, made } = o;
   const live = moment === Infinity;
   const [asks, toggle] = usePromptSwitch();
   const [counts, togglePoints] = usePointsSwitch();
-  /** Whether calls come up here at all: football, on a couch (a call is answered with one). */
-  const here = !!couchId && league.startsWith("football/");
+  /** Whether calls come up here at all: football, on a couch (a call is answered with one), or by yourself since you chose to be. */
+  const here = (!!couchId || just) && league.startsWith("football/");
   const on = here && !!game && game.status !== "pre" && moment !== -Infinity && sides.length === 2;
   /** Whether there are points on them: only where the answers say how likely they are, and you haven't turned them off. */
   const points = on && counts && saysOdds(league);
@@ -152,12 +157,13 @@ export function useMidgame(o: {
   const asking = up?.phase === "ask";
   const read = useMidCalls(couchId, league, event, { at: () => atRef.current, every: over ? false : asking ? 5_000 : 25_000, on });
   const { waiting: unsent } = useOutbox();
-  const mids = useMemo(() => withUnsent(read.data?.calls, midWaiting(unsent, couchId, event), league, meId), [read.data, unsent, couchId, event, league, meId]);
+  const alones = useAloneCalls(league, event, meId ?? "you");
+  const mids = useMemo((): (MidCall & { unsent?: boolean })[] | undefined => (just ? alones : withUnsent(read.data?.calls, midWaiting(unsent, couchId, event), league, meId)), [just, alones, read.data, unsent, couchId, event, league, meId]);
   const { refetch } = read;
   // The last read at the final, so every phone counts the same calls: a minute's worth of them could still be hidden from you in the one before.
   useEffect(() => {
-    if (on && over) void refetch();
-  }, [on, over, refetch]);
+    if (on && over && couchId) void refetch();
+  }, [on, over, couchId, refetch]);
   const input = usePromptInput({ league, game, plays, sides, matchup: o.matchup, calls: made.calls });
   /** The game as live had told it by then. */
   const toldPlays = useMemo(() => (toldTo && !live ? (game?.plays ?? []).filter((p) => !p.final && (playMoment(p) ?? Infinity) <= toldTo) : []), [toldTo, live, game]);
@@ -334,16 +340,29 @@ export function useMidgame(o: {
   const watching = useWatching(on ? couchId : null, league).data?.watching;
   const after = useAfterReveal();
   const alone = !!watching && !watching.some((w) => w.game === event && w.userId !== meId);
+  /** What somebody has left to bet, but for one call's own. */
+  const leftOf = (play: string) => (who: string) => ledgerOf(list.filter((x) => x.item.play && x.item.play !== play).map(pointOf), who).left;
+  const lefts = useRef(leftOf);
+  useEffect(() => {
+    lefts.current = leftOf;
+  });
   const send = useCallback(async () => {
     const t = tapped.current;
-    if (!t || !couchId) return;
+    if (!t || !(couchId || just)) return;
     tapped.current = null;
-    setUp((x) => (x?.phase === "mine" ? { ...x, phase: "sending" } : x));
     const g = t.item.game;
+    // By yourself it's in as it's set: there's nobody to send it to.
+    if (just) {
+      if (!t.item.play) return leave();
+      const got = answerAlone(league, event, meId ?? "you", { play: t.item.play, at: t.item.at, make: t.item.make!, answer: t.value, bet: t.bet, t: t.moment, answers: t.item.view.answers.map((a) => a.value), left: lefts.current(t.item.play) });
+      nowKnown();
+      return setUp((x) => (x?.phase === "mine" ? { ...x, phase: "said", bet: got.answers?.find((a) => a.you)?.bet ?? null } : x));
+    }
+    setUp((x) => (x?.phase === "mine" ? { ...x, phase: "sending" } : x));
     const ago = steady() - t.at;
     const sent = t.item.play
       ? write({ play: t.item.play, at: t.item.at, make: t.item.make!, answer: t.value, bet: t.bet, moment: t.moment, alone, live }, { ago })
-      : answersApi.call(couchId, g!.seasonId, g!.leagueId, g!.episode, { call: t.value }, live ? undefined : t.moment, !g!.playing, { event, ago });
+      : answersApi.call(couchId!, g!.seasonId, g!.leagueId, g!.episode, { call: t.value }, live ? undefined : t.moment, !g!.playing, { event, ago });
     if (document.visibilityState !== "visible") outbox.leaving();
     let waited = false;
     const refused = (e: unknown) => {
@@ -374,7 +393,7 @@ export function useMidgame(o: {
       leave();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the reads' own functions hold still
-  }, [couchId, write, alone, live, leave]);
+  }, [couchId, just, league, event, meId, write, alone, live, leave]);
   const sendRef = useRef(send);
   useEffect(() => {
     sendRef.current = send;

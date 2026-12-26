@@ -3,7 +3,7 @@
 import { Peek } from "@/new/face/peek";
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowLeftRight, Check, ChevronDown, ChevronRight, Plus, RotateCcw, ShieldCheck, X } from "lucide-react";
-import { lockTime } from "../clock";
+import { lockOf, lockTime } from "../clock";
 import { moves as write, setGroupSlot, useAfterSave, useLeaguesNow, useSeasonGameAhead, useSeasonStats, type GameView, type Move } from "../data";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
@@ -92,7 +92,7 @@ export function MovesSheet({ show, seasonId }: { show: ShowData; seasonId: strin
   }, [show, nav]);
   const up = show.upNext;
   // One lock time in one form on every surface (round e3r §8: clock.ts lockTime, as the strip and the game page say it).
-  const until = up?.airAt ? lockTime(Date.parse(up.airAt)) : null;
+  const until = up?.airAt ? lockTime(lockOf(up)!) : null;
   // At your own pace a move waits until you start watching it, never airtime (E3, BACKLOG 448); behind, the same moment.
   const ownAll = (show.play ?? []).some((g) => g.lineup || g.pick) && (show.play ?? []).filter((g) => g.lineup || g.pick).every((g) => g.ownPace);
   // Your episode, not the season's: someone catching up sets their own next episode's moves, open until they reveal it
@@ -192,7 +192,7 @@ function moveLine(g: GameView, inWindow: boolean, lockedIn: boolean): string {
  */
 export function MovesInPlace({ show, seasonId, game }: { show: ShowData; seasonId: string; game: GameView }) {
   const up = show.upNext;
-  const until = up?.airAt ? lockTime(Date.parse(up.airAt)) : null;
+  const until = up?.airAt ? lockTime(lockOf(up)!) : null;
   const night = show.header?.show.kind === "sport" ? null : windowEpisode(show);
   const ep = game.lineup?.episode ?? game.pick?.episode ?? null;
   const inWindow = night != null && ep === night;
