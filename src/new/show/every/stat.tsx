@@ -21,7 +21,8 @@ export function StatPage({ ctx, s }: { ctx: Ctx; s: Stat }) {
   const nav = useNav();
   const over = useContext(OverContext);
   const params = useSearchParams();
-  const who = book.who.has(params.get("who") ?? "") ? params.get("who") : null;
+  const named = over ? (over.who ?? null) : params.get("who");
+  const who = book.who.has(named ?? "") ? named : null;
   const night = Number(params.get("ep")) || null;
   const asked = params.get("by");
   const [start] = useState((): Seat => ({ by: asked === "episode" || asked === "totals" ? asked : readBy() }));

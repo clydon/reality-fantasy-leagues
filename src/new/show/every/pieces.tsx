@@ -106,7 +106,7 @@ export const BackName = ({ children }: { children: string }) => (
 /** The bar of a page inside the tab: Back, by the name of where you were, and the show. There while the page's read is still out. */
 /** Set where one of these stands over a game or a card, as a sheet's own level (game-sheets.tsx, "two" and "stat"), and isn't a page somebody's gone to: its doors
  *  open more levels, and the sheet has the way back (the user, 2026-12-26: Back from two side by side went past where they'd asked for it). */
-export const OverContext = createContext<{ stat: (key: string) => void; swapStat: (key: string) => void; two: (a: string, b: string) => void } | null>(null);
+export const OverContext = createContext<{ stat: (key: string) => void; swapStat: (key: string) => void; two: (a: string, b: string) => void; /** Whose row a stat was opened from. */ who?: string } | null>(null);
 
 export function SubBar({ ctx: { seasonId, show, book = null } }: { ctx: Pick<Ctx, "seasonId" | "show"> & { book?: Book | null } }) {
   const over = useContext(OverContext);

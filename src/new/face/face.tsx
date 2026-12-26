@@ -73,7 +73,8 @@ export function ShowFace({ show, seasonId, name, photo = null, fixing, ...x }: S
   const acts: Acts = {
     onGame: (id) => nav.push(paths.gamePage(seasonId, id)),
     onHolder: x.go && ((game, playerId) => x.go!.open({ kind: "person", playerId, episode: null, game })),
-    onStat: who ? (key) => nav.push(paths.stat(seasonId, key, { who: who.name })) : undefined,
+    // Over the card, where it can stand there: Back is the card again, and nothing's fetched to get to it (show/game-sheets.tsx EveryLevel).
+    onStat: who ? (key) => (x.go ? x.go.open({ kind: "stat", stat: key, who: who.name }) : nav.push(paths.stat(seasonId, key, { who: who.name }))) : undefined,
     onCompare: x.go && who && stats.data?.through ? () => x.go!.open({ kind: "pick", name: who.name }) : undefined,
     onFix: ro || !who ? undefined : (n) => nav.push(paths.episode(seasonId, n, { who: who.name })),
     fixing,

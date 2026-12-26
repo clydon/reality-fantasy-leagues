@@ -61,7 +61,7 @@ export type Door =
   | ({ kind: "pick"; name: string } & In)
   // Two people side by side, and one stat of the season: Castaways' own pages (every/), over whatever they were asked for from.
   | ({ kind: "two"; a: string; b: string } & In)
-  | ({ kind: "stat"; stat: string } & In)
+  | ({ kind: "stat"; stat: string; who?: string } & In)
   // The league page (docs/design-round/show-games-build.md): you and someone on the couch side by side, and How to play.
   | ({ kind: "you-them"; playerId: string } & In)
   | ({ kind: "league-rules"; waiverNote?: string | null } & In);
@@ -373,7 +373,7 @@ function EveryLevel({ show, seasonId, d, sheet, go, onSwap }: { show: ShowData; 
       <Every
         show={show}
         seasonId={seasonId}
-        at={d.kind === "two" ? { two: [d.a, d.b] } : { stat: d.stat }}
+        at={d.kind === "two" ? { two: [d.a, d.b] } : { stat: d.stat, who: d.who }}
         onNamed={setNamed}
         doors={{ stat: (stat) => go.open({ kind: "stat", stat }), swapStat: (stat) => onSwap({ ...d, kind: "stat", stat } as Door), two: (a, b) => onSwap({ ...d, kind: "two", a, b } as Door) }}
       />

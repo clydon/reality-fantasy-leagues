@@ -8,12 +8,13 @@ import { OverContext } from "./pieces";
 import { StatPage } from "./stat";
 import { TwoPage } from "./people";
 
-export function EveryOver({ show, seasonId, at, doors, onNamed }: { show: ShowData; seasonId: string; at: { two: [string, string] } | { stat: string }; doors: NonNullable<React.ContextType<typeof OverContext>>; /** What the stat's called, for the sheet's own title. */ onNamed: (name: string) => void }) {
+export function EveryOver({ show, seasonId, at, doors, onNamed }: { show: ShowData; seasonId: string; at: { two: [string, string] } | { stat: string; who?: string }; doors: NonNullable<React.ContextType<typeof OverContext>>; /** What the stat's called, for the sheet's own title. */ onNamed: (name: string) => void }) {
   const { ctx, error, retry } = useEvery(seasonId, show);
   const s = ctx && "stat" in at ? ctx.book.statOf(at.stat) : null;
   const label = s?.label ?? null;
   useEffect(() => void (label && onNamed(label)), [label, onNamed]);
-  const over = useMemo(() => doors, [doors]);
+  const who = "stat" in at ? at.who : undefined;
+  const over = useMemo(() => ({ ...doors, who }), [doors, who]);
   if (!ctx)
     return error ? (
       <div role="alert" className="py-4">

@@ -47,6 +47,8 @@ From this folder. Steps 1 to 4 change nothing anybody can see.
   object (`HALL`) by itself (`migrations`, `v2`). *A migration can't be rolled back past:* `wrangler rollback` won't go to before it, so going back is this code with `LOBBIES` "no".
 - **One key, in two places,** so the desk can reach them: `openssl rand -hex 24`, then the same thing as `npx wrangler secret put DESK_KEY` in `rooms/` and as `LOBBIES_KEY` in the site's settings
   (docs/DEPLOY.md). Without it the desk's page says so, and nothing else is any different.
+- **OpenAI's key, in two places too** (`OPENAI_KEY`: `npx wrangler secret put OPENAI_KEY` in `rooms/`, and the site's settings), for what a line means (`rooms/src/meaning.ts`). An account with no card on it can't be charged.
+  `.session-loop/openai-key.ps1` takes it from the clipboard, tries it, puts it in both and measures it. Take it out of either and that one goes by the filter alone.
 - **Reddit a play** starts with the site, once it has `LOBBIES_KEY` and somebody's in a lobby. `LOBBY_REDDIT=off` stops it.
 - **On and off:** the desk's Find › Public lobbies. Off closes every one that's open, at once, and /play is the door it was. Once it's been touched it wins over `LOBBIES` in
   `rooms/wrangler.jsonc`, which is only what a new one starts as.
