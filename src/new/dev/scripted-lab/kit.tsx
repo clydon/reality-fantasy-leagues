@@ -4,7 +4,7 @@
 // Who and what the scripted games' drawings are about, and the small pieces they share (lab.tsx, settle.tsx, sip.tsx).
 import type { CSSProperties, ReactNode } from "react";
 import { createContext, useContext } from "react";
-import { BookOpen, ChevronLeft, ChevronRight, Eye, MoreHorizontal } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight, MoreHorizontal } from "lucide-react";
 import { faceUri } from "../../ui/face-art";
 
 // ---------- who and what ----------
@@ -42,7 +42,7 @@ export interface Ask {
   past: string;
   p: Pic;
   book?: boolean;
-  /** Something small: nobody writes it up, so whoever watched settles it. */
+  /** Something small that nobody writes up: likeliest to come back open. Never said on a screen. */
   small?: boolean;
   /** What each of the three said, then what's so, and why. */
   said: Record<Who, boolean>;
@@ -124,7 +124,7 @@ export const SHOWS: Record<string, Show> = {
       { q: "Does Dr. Cox call J.D. a girl’s name?", past: "Did Dr. Cox call J.D. a girl’s name?", p: "cox", said: { you: true, rose: true, mo: true }, is: true, why: "Angela, then Violet" },
       { q: "Does somebody get punched?", past: "Did somebody get punched?", p: "carla", said: { you: false, rose: false, mo: true }, is: true, why: "Turk, by Carla’s brother" },
       { q: "Do they lose a patient?", past: "Did they lose a patient?", p: "elliot", said: { you: false, rose: false, mo: true }, is: false, why: "She pulls through" },
-      { q: "Does Dr. Kelso eat a muffin?", past: "Did Dr. Kelso eat a muffin?", p: "kelso", small: true, said: { you: true, rose: false, mo: false }, is: false, why: "", saw: { you: false, rose: false } },
+      { q: "Does Dr. Kelso eat a muffin?", past: "Did Dr. Kelso eat a muffin?", p: "kelso", small: true, said: { you: true, rose: false, mo: false }, is: false, why: "Just coffee" },
       { q: "Does Turk ask for food?", past: "Did Turk ask for food?", p: "turk", small: true, said: { you: true, rose: false, mo: true }, is: true, why: "", saw: { you: true, rose: true, mo: null } },
     ],
     starters: [
@@ -191,13 +191,6 @@ export const Book = ({ small = false }: { small?: boolean }) => (
   <span data-book className={`inline-flex flex-none items-center gap-1.5 rounded-[2px] bg-[#f4b860] font-bold text-[#201303] ${small ? "h-[20px] px-1.5 text-[11px]" : "h-[26px] px-2 text-[13px]"}`}>
     <BookOpen className={small ? "size-3" : "size-[15px]"} strokeWidth={2.5} aria-hidden />
     Book spoilers
-  </span>
-);
-/** One of the two small ones: watch out for it, because nobody else will tell you. */
-export const Spot = ({ small = false }: { small?: boolean }) => (
-  <span className={`inline-flex flex-none items-center gap-1.5 rounded-[2px] bg-white/[.16] font-bold ${small ? "h-[20px] px-1.5 text-[11px]" : "h-[26px] px-2 text-[13px]"}`}>
-    <Eye className={small ? "size-3" : "size-[15px]"} strokeWidth={2.5} aria-hidden />
-    Yours to spot
   </span>
 );
 /** Yes and No, big enough for anybody: the one you're on is lifted, with a line along its top. */

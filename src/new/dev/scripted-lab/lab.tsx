@@ -12,8 +12,8 @@
 import type { ReactNode } from "react";
 import { Check, ChevronRight, Pencil, Pin, Plus, Send, Shuffle, X } from "lucide-react";
 import { Btn } from "../../ui/parts";
-import { Bar, Book, Face, Foot, Must, PEOPLE, Pays, Phone, Poster, Quote, SHOWS, ShowCtx, Spot, useShow, YesNo, BOLD, type Pic, type When, type Who } from "./kit";
-import { Answers, Gpt, Over, SettleCard, Settled, SettleGuess, Split, Steps, Wrote } from "./settle";
+import { Bar, Book, Face, Foot, Must, PEOPLE, Pays, Phone, Poster, Quote, SHOWS, ShowCtx, useShow, YesNo, BOLD, type Pic, type When, type Who } from "./kit";
+import { Asked, Get, GetLink, SettleCard, Settled, SettleGuess, Split, Steps, Went, Wrote } from "./settle";
 import { Sip, SipEnd, SipLive } from "./sip";
 
 // ---------- starting one ----------
@@ -253,7 +253,6 @@ const SeeCard = ({ i = 1 }: { i?: number }) => {
       </div>
       <div className="absolute inset-x-0 bottom-0 px-4 pb-5">
         {a.book && <Book />}
-        {a.small && <Spot />}
         <h1 className="mt-3 text-[33px] font-bold leading-[1.06] tracking-[-.015em] [text-wrap:balance]">{a.q}</h1>
         <div className="mt-6 flex gap-2">
           {["Yes", "No"].map((w) => (
@@ -263,7 +262,7 @@ const SeeCard = ({ i = 1 }: { i?: number }) => {
           ))}
         </div>
         <div className="mt-3 flex h-11 items-center justify-between text-row font-semibold">
-          <span className="text-white/75">{a.small ? "Keep an eye out: you settle it after" : "Rose has done hers"}</span>
+          <span className="text-white/75">Rose has done hers</span>
           <span className="text-white/75">{i + 1} of 5</span>
         </div>
       </div>
@@ -285,7 +284,11 @@ const SeeList = () => (
           <Poster p={a.p} className="w-[62px] flex-none self-stretch" />
           <span className="min-w-0 flex-1 py-2">
             <b className="block text-[15.5px] font-semibold leading-[1.22] [text-wrap:pretty]">{a.q}</b>
-            {(a.small || a.book) && <span className="mt-1.5 block">{a.small ? <Spot small /> : <Book small />}</span>}
+            {a.book && (
+              <span className="mt-1.5 block">
+                <Book small />
+              </span>
+            )}
           </span>
           <YesNo on={a.said.you} />
         </div>
@@ -299,57 +302,6 @@ const SeeList = () => (
     </Foot>
   </Phone>
 );
-const SeeAfter = () => (
-  <Phone h={800} art={{ p: "back", h: 230 }}>
-    <Bar />
-    <div className="flex items-end justify-between px-4 pt-6">
-      <span>
-        <p className="type-kicker text-[13px]">How Episode 3 went</p>
-        <h1 className="type-title mt-1.5 text-[42px]">Will we see it?</h1>
-      </span>
-    </div>
-    <div className="mt-4 flex gap-2 px-4">
-      {(["you", "rose", "mo"] as Who[]).map((w) => {
-        const n = SHOWS.hp.asks.filter((a) => a.said[w] === a.is).length;
-        return (
-          <span key={w} className="flex flex-1 items-center gap-2 rounded-[4px] bg-card px-2.5 py-2">
-            <Face who={w} size={28} />
-            <span className="leading-none">
-              <b className="type-num text-[24px]">{n}</b>
-              <span className="type-small text-muted-foreground"> of 5</span>
-            </span>
-          </span>
-        );
-      })}
-    </div>
-    <div className="mt-2.5 flex flex-col gap-2 px-4">
-      {SHOWS.hp.asks.map((a) => (
-        <div key={a.q} className="flex items-stretch gap-3 overflow-hidden rounded-[4px] bg-card pr-3">
-          <Poster p={a.p} className="w-[62px] flex-none" />
-          <span className="min-w-0 flex-1 py-2.5">
-            <b className="block text-[15px] font-semibold leading-tight">{a.past}</b>
-            <span className="mt-1 block type-small leading-snug text-muted-foreground">
-              <b className="font-bold text-foreground">{a.is ? "Yes." : "No."}</b> {a.why || (a.is ? "Two of you saw it" : "None of you saw it")}
-            </span>
-            <span className="mt-2 flex items-center gap-1.5">
-              {(["you", "rose", "mo"] as Who[]).map((w) => (
-                <span key={w} className="relative">
-                  <Face who={w} size={26} dim={a.said[w] !== a.is} />
-                  {a.said[w] === a.is && (
-                    <span className="absolute -bottom-1 -right-1 grid size-[14px] place-items-center rounded-full bg-good text-background">
-                      <Check className="size-2.5" strokeWidth={4} aria-hidden />
-                    </span>
-                  )}
-                </span>
-              ))}
-            </span>
-          </span>
-        </div>
-      ))}
-    </div>
-  </Phone>
-);
-
 // ---------- Season calls ----------
 
 const SEASON: { q: string; pick: string; p: Pic; by: "ai" | "you all"; done?: { is: string; right: boolean } }[] = [
@@ -764,7 +716,6 @@ const FRAMES: Record<string, (show: string) => ReactNode> = {
   "think-after": () => <ThinkAfter />,
   "see-card": () => <SeeCard />,
   "see-list": () => <SeeList />,
-  "see-after": () => <SeeAfter />,
   season: () => <Season />,
   "every-pick": () => <EveryPick />,
   "every-live": () => <EveryLive />,
@@ -772,17 +723,21 @@ const FRAMES: Record<string, (show: string) => ReactNode> = {
   "awards-after": () => <AwardsAfter />,
   theories: () => <Theories />,
   table: () => <Table />,
-  "see-spot": () => <SeeCard i={3} />,
-  over: () => <Over />,
-  "settle-card": () => <SettleCard />,
+  "went-none": () => <Went at="none" />,
+  "went-getting": () => <Went at="getting" />,
+  "went-open": () => <Went at="open" />,
+  "went-asked": () => <Went at="asked" />,
+  "went-whole": () => <Went at="open" whole />,
+  "went-tapped": () => <Went at="tapped" />,
+  "went-done": () => <Went at="done" />,
+  get: () => <Get />,
+  "get-link": () => <GetLink />,
+  "get-one": () => <Get one={4} />,
+  say: () => <SettleCard />,
+  asked: () => <Asked i={4} />,
   settled: () => <Settled />,
   "settle-split": () => <Split />,
   "settle-guess": () => <SettleGuess />,
-  answers: () => <Answers />,
-  "answers-done": () => <Answers at="done" />,
-  "answers-wrong": () => <Answers at="wrong" />,
-  "answers-many": () => <Answers at="many" />,
-  gpt: () => <Gpt />,
   wrote: () => <Wrote />,
   sip: (q) => <Sip q={q} />,
   "sip-live": (q) => <SipLive q={q} />,

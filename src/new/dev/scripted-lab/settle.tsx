@@ -1,16 +1,15 @@
 "use client";
 /* eslint-disable design-system/no-hand-typed-size -- a drawing: its sizes are what is being decided, and become steps when it is built */
 
-// The answers (docs/design-round/scripted-games-shape.md, "Who settles what"): ChatGPT has the big things, which recaps write up; whoever watched has the small ones, asked as it ends while
-// they remember, and anything ChatGPT couldn't tell. Everybody says yes, no or not sure without seeing what anybody else said; most of those who were sure settles it, a tie goes to everybody
-// else who's seen it, and nobody has a say in their own guess.
+// The answers (docs/design-round/scripted-games-shape.md, "Getting the answers"). Getting them is the app's regular way (new/show/get-results.tsx: one yellow button, one sheet, ChatGPT's link
+// back), and nothing here says what it can or can't find. The page is one page from the episode's end on: what everybody said, then the side each came out on, in the same place. One still open
+// has two ways, one at a time: Ask ChatGPT, about it alone, or Ask the couch, where everybody says yes, no or not sure. Tapping an answer that's wrong gives the same two.
 import type { ReactNode } from "react";
-import { ChevronRight, ExternalLink, HelpCircle, RefreshCw, RotateCcw, Users, X } from "lucide-react";
+import { Check, ExternalLink, RefreshCw, Users, X } from "lucide-react";
 import { Btn } from "../../ui/parts";
-import { Bar, Face, Foot, Must, PEOPLE, Phone, Poster, SHOWS, Spot, useShow, YesNo, type Ask, type Pic, type Who } from "./kit";
+import { Bar, Face, Foot, Must, PEOPLE, Phone, Poster, SHOWS, useShow, type Ask, type Pic, type Thought, type Who } from "./kit";
 
 const ALL: Who[] = ["you", "rose", "mo"];
-const names = (ws: Who[]) => ws.map((w) => PEOPLE[w].name).join(" and ");
 /** How far along: one bar a question. */
 export const Steps = ({ at, n = 5 }: { at: number; n?: number }) => (
   <span className="flex gap-1" aria-label={`${at + 1} of ${n}`}>
@@ -26,15 +25,238 @@ const Behind = ({ p, h = 560 }: { p: Pic; h?: number }) => (
     <span className="absolute inset-x-0 top-0" style={{ height: h + 2, background: "linear-gradient(180deg,rgba(8,10,16,.72) 0%,rgba(8,10,16,.1) 30%,rgba(8,10,16,.25) 52%,var(--background) 100%)" }} />
   </div>
 );
-const Head = ({ at, n, title }: { at: number; n: number; title: string }) => (
-  <div className="px-4 pt-3">
-    <Steps at={at} n={n} />
-    <div className="mt-3 flex items-center justify-between">
-      <span className="text-row font-bold">
-        {title} <span className="font-normal text-white/75">Ep {useShow().ep}</span>
+const Tick = () => (
+  <span className="absolute -bottom-1 -right-1 grid size-[13px] place-items-center rounded-full bg-good text-background">
+    <Check className="size-[9px]" strokeWidth={4.5} aria-hidden />
+  </span>
+);
+
+// ---------- one page: what everybody said, then how it came out ----------
+
+/** Who said this side. It came out this way: lifted, and they're ticked. */
+const Side = ({ v, a, out }: { v: boolean; a: Ask; out: boolean | null }) => {
+  const [won, lost] = [out === v, out !== null && out !== v];
+  return (
+    <span className={`flex h-[34px] items-center gap-2 rounded-[3px] px-2.5 ${won ? "chosen" : "bg-white/[.05]"} ${lost ? "text-muted-foreground" : ""}`}>
+      <b className={`text-row ${won ? "font-extrabold" : "font-semibold"}`}>{v ? "Yes" : "No"}</b>
+      <span className="flex gap-1.5">
+        {ALL.filter((w) => a.said[w] === v).map((w) => (
+          <span key={w} className="relative">
+            <Face who={w} size={23} dim={lost} />
+            {won && <Tick />}
+          </span>
+        ))}
       </span>
-      <X className="size-6" aria-hidden />
+    </span>
+  );
+};
+const Way = ({ children }: { children: ReactNode }) => <span className="flex h-11 items-center justify-center gap-2 rounded-[3px] bg-white/[.1] text-row font-bold">{children}</span>;
+/** One still open, or one that's wrong: the same two ways. */
+const TwoWays = ({ again = false, but }: { again?: boolean; but?: Who }) => (
+  <div className="grid grid-cols-2 gap-1.5 px-2 pb-2">
+    <Way>{again ? "Ask ChatGPT again" : "Ask ChatGPT"}</Way>
+    <Way>
+      Ask the couch
+      {!again && (
+        <span className="flex gap-1">
+          {ALL.filter((w) => w !== "you" && w !== but).map((w) => (
+            <Face key={w} who={w} size={20} />
+          ))}
+        </span>
+      )}
+    </Way>
+  </div>
+);
+/** You've said, and it's with the others. */
+const Waiting = () => (
+  <div className="mx-2 mb-2 flex h-11 items-center gap-2 rounded-[3px] bg-white/[.05] px-2.5 text-row">
+    <Face who="you" size={22} />
+    <b className="font-semibold">You said yes</b>
+    <span className="ml-auto flex items-center gap-1.5 text-body-small text-muted-foreground">
+      Rose or Mo settles it
+      <Face who="rose" size={20} />
+      <Face who="mo" size={20} />
+    </span>
+  </div>
+);
+type At = "none" | "in" | "open" | "asked";
+const Q = ({ a, at, tapped = false }: { a: Ask; at: At; tapped?: boolean }) => {
+  const saw = ALL.filter((w) => a.saw?.[w] === a.is);
+  return (
+    <div className="relative overflow-hidden rounded-[4px] bg-card">
+      <div className="flex">
+        <Poster p={a.p} className="w-[64px] flex-none self-stretch" />
+        <div className="min-w-0 flex-1 px-2.5 pb-2 pt-2">
+          <b className="block text-[16px] font-semibold leading-tight [text-wrap:pretty]">{a.past}</b>
+          {at === "in" && <span className="mt-0.5 block type-small leading-snug text-muted-foreground">{a.why || (saw.length === 3 ? "All three of you" : saw.map((w) => PEOPLE[w].name).join(" and "))}</span>}
+          <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+            <Side v a={a} out={at === "in" ? a.is : null} />
+            <Side v={false} a={a} out={at === "in" ? a.is : null} />
+          </div>
+        </div>
+      </div>
+      {(at === "open" || tapped) && <TwoWays again={tapped} />}
+      {at === "asked" && <Waiting />}
+      {tapped && <span aria-hidden className="absolute inset-0 rounded-[4px] outline-2 -outline-offset-2 outline-white/60" />}
     </div>
+  );
+};
+const Guess = ({ t, at }: { t: Thought; at: At }) => {
+  const won = t.got === "yes" ? t.pays : t.got === "half" ? t.pays / 2 : 0;
+  const SAY = { yes: "It happened", half: "Half of it", no: "It didn’t" } as const;
+  return (
+    <div className="overflow-hidden rounded-[4px] bg-card">
+      <div className="flex">
+        <Poster p={t.p} className="w-[64px] flex-none self-stretch" />
+        <div className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5">
+          <span className="min-w-0 flex-1">
+            <span className="flex items-center gap-2">
+              <Face who={t.who} size={22} />
+              <b className="text-row font-semibold">{PEOPLE[t.who].name}</b>
+            </span>
+            <b className="mt-1.5 block text-[16px] font-semibold leading-tight [text-wrap:pretty]">{t.says}</b>
+            {at === "in" && (
+              <span className="mt-1 block type-small leading-snug text-muted-foreground">
+                <b className={won ? "text-good" : ""}>{SAY[t.got]}.</b> {t.why}
+              </span>
+            )}
+          </span>
+          <b className={`type-num text-[28px] ${at === "in" ? (won ? "text-good" : "text-muted-foreground") : ""}`}>{at === "in" ? (won ? `+${won}` : "0") : t.pays}</b>
+        </div>
+      </div>
+      {at === "open" && <TwoWays but={t.who} />}
+    </div>
+  );
+};
+export type Moment = "none" | "getting" | "open" | "asked" | "tapped" | "done";
+export const Went = ({ at, whole = false }: { at: Moment; whole?: boolean }) => {
+  const s = useShow();
+  const there = at !== "none" && at !== "getting";
+  // The ones it came back without: the small ones, for these three.
+  const open = (a: Ask) => (at === "open" || at === "asked") && !!a.small && !a.why;
+  const counted = s.asks.filter((a) => there && !open(a));
+  return (
+    <Phone h={760} art={{ p: "back", h: 220 }} className={whole ? "" : "max-h-[760px]"}>
+      <Bar />
+      <div className="px-4 pt-4">
+        <p className="type-kicker text-[13px]">Episode {s.ep}</p>
+        <h1 className="type-title mt-1.5 text-[46px]">Did we see it?</h1>
+      </div>
+      {/* One height whatever's here, so nothing under it moves as they land. */}
+      <div className="h-[68px] px-4 pt-3">
+        {at === "none" && <Must>Get the answers</Must>}
+        {at === "getting" && (
+          <span className="flex h-[56px] items-center gap-3 rounded-[3px] bg-card px-4 text-[17px] font-bold">
+            <i className="size-2.5 rounded-full bg-foreground" aria-hidden />
+            Getting the answers
+            <span className="ml-auto block h-1 w-[92px] overflow-hidden rounded-[2px] bg-secondary">
+              <i className="ml-5 block h-1 w-10 rounded-[2px] bg-foreground/80" />
+            </span>
+          </span>
+        )}
+        {there && (
+          <span className="flex h-[56px] gap-2">
+            {ALL.map((w) => (
+              <span key={w} className="flex flex-1 items-center gap-2 rounded-[4px] bg-card px-2.5">
+                <Face who={w} size={32} />
+                <span className="leading-none">
+                  <b className="type-num text-[26px]">{counted.filter((a) => a.said[w] === a.is).length}</b>
+                  <span className="type-small text-muted-foreground"> of {counted.length}</span>
+                </span>
+              </span>
+            ))}
+          </span>
+        )}
+      </div>
+      <div className="mt-2.5 flex flex-col gap-1.5 px-4">
+        {s.asks.map((a, i) => (
+          <Q key={a.q} a={a} at={!there ? "none" : open(a) ? (at === "asked" ? "asked" : "open") : "in"} tapped={at === "tapped" && i === 1} />
+        ))}
+      </div>
+      {whole && s.thoughts.length > 0 && (
+        <>
+          <h2 className="type-section mt-6 px-4 text-[20px]">I think…</h2>
+          <div className="mt-2.5 flex flex-col gap-2 px-4 pb-6">
+            {s.thoughts.map((t, i) => (
+              <Guess key={t.who} t={t} at={!there ? "none" : at === "open" && i === 2 ? "open" : "in"} />
+            ))}
+          </div>
+        </>
+      )}
+    </Phone>
+  );
+};
+
+// ---------- the regular sheet ----------
+
+const Beats = ({ at }: { at: 0 | 1 | 2 }) => (
+  <span className="mb-5 flex items-center gap-1.5">
+    {[0, 1, 2].map((i) => (
+      <i key={i} className={`h-1 rounded-[2px] ${i === at ? "w-8 bg-foreground" : i < at ? "w-4 bg-foreground/60" : "w-4 bg-secondary"}`} />
+    ))}
+  </span>
+);
+/** Over the page it came from, as the app's sheets are. */
+const Over = ({ under, title, children }: { under: ReactNode; title: string; children: ReactNode }) => (
+  <div className="relative mx-auto h-[760px] w-[412px] overflow-hidden" data-frame>
+    <div className="[&_[data-frame]]:!min-h-0" aria-hidden>
+      {under}
+    </div>
+    <span className="absolute inset-0 bg-black/65" aria-hidden />
+    <div className="absolute inset-x-0 bottom-0 rounded-t-[14px] bg-card px-4 pb-6 pt-2.5 text-foreground">
+      <span aria-hidden className="mx-auto block h-1 w-10 rounded-full bg-white/25" />
+      <div className="mb-4 mt-3 flex items-start justify-between gap-3">
+        <h1 className="type-sheet-title [text-wrap:balance]">{title}</h1>
+        <X className="mt-1 size-5 flex-none" aria-hidden />
+      </div>
+      {children}
+    </div>
+  </div>
+);
+/** Before: three short lines and one button. `one`: about a single question, which is its title. */
+export const Get = ({ one }: { one?: number }) => {
+  const s = useShow();
+  return (
+    <Over under={<Went at={one === undefined ? "none" : "open"} />} title={one === undefined ? `Get Episode ${s.ep}’s answers` : s.asks[one].past}>
+      <Beats at={0} />
+      <ul className="space-y-1.5 text-[16px] leading-6">
+        <li>{one === undefined ? "ChatGPT looks them up." : "ChatGPT looks up just this one."}</li>
+        <li>It’s free, and you don’t need an account.</li>
+      </ul>
+      <Btn tone="must" wide className="mt-5 h-[52px]">
+        Open ChatGPT
+        <ExternalLink className="size-4" aria-hidden />
+      </Btn>
+      <p className="mt-2 text-center text-sm text-muted-foreground">If it shows the question and waits, tap its arrow to send.</p>
+    </Over>
+  );
+};
+export const GetLink = () => {
+  const s = useShow();
+  return (
+    <Over under={<Went at="none" />} title="When ChatGPT’s done, tap its link">
+      <Beats at={1} />
+      <div className="rounded-[4px] bg-secondary p-3.5">
+        <span className="block text-badge font-bold uppercase tracking-[0.06em] text-muted-foreground">In ChatGPT</span>
+        <span className="mt-2 block text-row text-muted-foreground">Checked Episode {s.ep}.</span>
+        <span className="mb-1 ml-1 mt-3 inline-block rounded-[2px] text-[19px] font-bold leading-7 underline decoration-2 underline-offset-4 outline-2 outline-offset-[6px] outline-foreground">Tap here to send the answers back to Game Your Show</span>
+      </div>
+      <p className="mt-5 flex min-h-[44px] items-center justify-center gap-2.5 text-row text-muted-foreground">
+        <i className="size-2.5 rounded-full bg-foreground/70" aria-hidden />
+        Waiting for ChatGPT’s answer
+      </p>
+    </Over>
+  );
+};
+
+// ---------- ask the couch ----------
+
+const Head = ({ title }: { title: string }) => (
+  <div className="flex items-center justify-between px-4 pt-5">
+    <span className="text-row font-bold">
+      {title} <span className="font-normal text-white/75">Ep {useShow().ep}</span>
+    </span>
+    <X className="size-6" aria-hidden />
   </div>
 );
 const Say = ({ children, h, className = "" }: { children: ReactNode; h: number; className?: string }) => (
@@ -42,70 +264,15 @@ const Say = ({ children, h, className = "" }: { children: ReactNode; h: number; 
     {children}
   </span>
 );
-const Unknown = () => (
-  <span className="inline-flex h-[26px] flex-none items-center gap-1.5 rounded-[2px] bg-white/[.16] px-2 text-[13px] font-bold">
-    <HelpCircle className="size-[15px]" strokeWidth={2.5} aria-hidden />
-    ChatGPT couldn’t tell
-  </span>
-);
-
-/** It's over: the small ones while they're fresh. */
-export const Over = () => {
-  const s = useShow();
-  const big = s.asks.filter((a) => !a.small);
-  return (
-    <Phone art={{ p: "back", h: 420, dim: 0.3 }}>
-      <Bar title="" />
-      <div className="absolute inset-x-0 bottom-0 px-4 pb-5">
-        <p className="type-kicker text-[13px]">
-          {s.name} · {s.season}
-        </p>
-        <h1 className="type-title mt-1.5 whitespace-nowrap text-[52px]">That’s Episode {s.ep}</h1>
-        <p className="mt-5 text-[17px] font-semibold">Two for you to settle, while you remember</p>
-        <div className="mt-2.5 grid grid-cols-2 gap-2">
-          {s.asks
-            .filter((a) => a.small)
-            .map((a) => (
-              <span key={a.q} className="relative isolate flex h-[136px] items-end overflow-hidden rounded-[4px] p-3 text-white">
-                <Poster p={a.p} className="absolute inset-0 -z-10" zoom={1} />
-                <span aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgba(8,10,16,.05)_25%,rgba(8,10,16,.92)_100%)]" />
-                <b className="text-[16px] font-bold leading-[1.15] [text-wrap:balance]">{a.past}</b>
-              </span>
-            ))}
-        </div>
-        <div className="mt-2">
-          <Must end="10 seconds">Settle them</Must>
-        </div>
-        <div className="mt-5 flex items-center gap-3 border-t border-border pt-4">
-          <span className="flex flex-none gap-1">
-            {big.map((a) => (
-              <Poster key={a.q} p={a.p} className="size-9 rounded-[2px]" zoom={1} />
-            ))}
-          </span>
-          <span className="min-w-0 flex-1 leading-tight">
-            <b className="block text-row font-semibold">The big three</b>
-            <span className="block type-small text-muted-foreground">ChatGPT can answer</span>
-          </span>
-          <span className="flex h-11 flex-none items-center gap-1 rounded-[3px] bg-secondary px-3.5 text-row font-bold">
-            Ask it
-            <ChevronRight className="size-4" aria-hidden />
-          </span>
-        </div>
-      </div>
-    </Phone>
-  );
-};
-
-/** One question, three answers. What the others said stays shut until you've said. */
-export const SettleCard = ({ i = 3 }: { i?: number }) => {
+/** You first: one question, three answers. */
+export const SettleCard = ({ i = 4 }: { i?: number }) => {
   const a = useShow().asks[i];
   return (
     <Phone>
       <Behind p={a.p} />
-      <Head at={i - 3} n={2} title="You settle it" />
+      <Head title="Ask the couch" />
       <div className="absolute inset-x-0 bottom-0 px-4 pb-5">
-        <Spot />
-        <h1 className="mt-3 text-[33px] font-bold leading-[1.06] tracking-[-.015em] [text-wrap:balance]">{a.past}</h1>
+        <h1 className="text-[36px] font-bold leading-[1.05] tracking-[-.015em] [text-wrap:balance]">{a.past}</h1>
         <div className="mt-6 grid grid-cols-2 gap-2">
           <Say h={88} className="text-[30px]">
             Yes
@@ -119,9 +286,53 @@ export const SettleCard = ({ i = 3 }: { i?: number }) => {
         </div>
         <div className="mt-4 flex items-center gap-2.5">
           <Face who="rose" size={28} />
-          <span className="text-body-small font-semibold text-white/80">Rose has said. You’ll see what once you have.</span>
+          <Face who="mo" size={28} />
+          <span className="text-body-small font-semibold text-white/80">Then Rose and Mo get asked</span>
         </div>
       </div>
+    </Phone>
+  );
+};
+/** How it reaches everybody else: on Tonight, answered where it is. */
+export const Asked = ({ i = 3 }: { i?: number }) => {
+  const s = useShow();
+  const a = s.asks[i];
+  return (
+    <Phone art={{ p: "back", h: 300, dim: 0.3 }}>
+      <Bar back="Home" title="" />
+      <div className="px-4 pt-[104px]">
+        <h1 className="type-title text-[58px]">{s.name}</h1>
+        <p className="mt-2 text-[16px] font-semibold">You’ve seen Episode {s.ep}</p>
+      </div>
+      <div className="mx-4 mt-5 overflow-hidden rounded-[6px] bg-card">
+        <span className="relative isolate flex min-h-[132px] flex-col justify-between p-3.5">
+          <Poster p={a.p} className="absolute inset-y-0 right-0 -z-10 w-[190px]" zoom={1.04} style={{ maskImage: "linear-gradient(90deg, transparent, #000 80%)" }} />
+          <span className="flex items-center gap-2">
+            <Face who="rose" size={26} />
+            <b className="text-row font-semibold">Rose is asking</b>
+          </span>
+          <b className="max-w-[238px] text-[24px] font-bold leading-[1.08] tracking-[-.01em] [text-wrap:balance]">{a.past}</b>
+        </span>
+        <span className="grid grid-cols-3 gap-1.5 p-2.5 pt-0">
+          {["Yes", "No", "Not sure"].map((w) => (
+            <Say key={w} h={56} className="text-[17px]">
+              {w}
+            </Say>
+          ))}
+        </span>
+      </div>
+      <div className="px-4 pt-5">
+        <Must end={`Ep ${s.ep + 1}`}>Watch along</Must>
+      </div>
+      <div className="mt-6 flex items-center justify-between px-4">
+        <h2 className="type-section">The season so far</h2>
+        <span className="text-detail text-muted-foreground">6 of 22</span>
+      </div>
+      <span className="mx-4 mt-3 flex gap-1">
+        {Array.from({ length: 22 }, (_, k) => (
+          <i key={k} className={`h-[34px] flex-1 rounded-[2px] ${k < s.ep ? "bg-foreground/80" : "bg-secondary"}`} />
+        ))}
+      </span>
     </Phone>
   );
 };
@@ -150,42 +361,37 @@ const Sides = ({ saw, is }: { saw: Partial<Record<Who, boolean | null>>; is: boo
     })}
   </div>
 );
-const Called = ({ a, n = 1 }: { a: Ask; n?: number }) => (
-  <div className="flex items-center gap-2">
-    {ALL.map((w) => {
-      const right = a.said[w] === a.is;
-      return (
-        <span key={w} className={`flex h-[54px] flex-1 items-center gap-2 rounded-[4px] bg-card px-2.5 ${right ? "" : "text-muted-foreground"}`}>
-          <Face who={w} size={30} dim={!right} />
-          <span className="min-w-0 leading-tight">
-            <span className="block truncate text-body-small">{PEOPLE[w].name}</span>
-            <b className={`type-num block text-[19px] ${right ? "text-good" : ""}`}>{right ? `+${n}` : "0"}</b>
-          </span>
-        </span>
-      );
-    })}
-  </div>
-);
-/** Once enough of you have said. */
+/** Once most of you agree. */
 export const Settled = ({ i = 4 }: { i?: number }) => {
   const a = useShow().asks[i];
-  const n = ALL.filter((w) => a.saw?.[w] === a.is).length;
   return (
     <Phone>
       <Behind p={a.p} h={420} />
-      <Head at={i - 3} n={2} title="You settled it" />
+      <Head title="Settled" />
       <div className="absolute inset-x-0 bottom-0 px-4 pb-5">
         <p className="text-[20px] font-semibold leading-tight">{a.past}</p>
         <h1 className="type-title mt-1 text-[112px] leading-[.84]">{a.is ? "Yes" : "No"}</h1>
         <div className="mt-5">
           <Sides saw={a.saw ?? {}} is={a.is} />
         </div>
-        <p className="mt-3 text-row font-semibold">{n === 3 ? "All three of you" : "Two of you saw it"}, so that’s that.</p>
         <h2 className="type-section mb-2 mt-5 text-[18px]">Who’d called it</h2>
-        <Called a={a} />
-        <div className="mt-4">
-          <Must>See how you did</Must>
+        <div className="flex items-center gap-2">
+          {ALL.map((w) => {
+            const right = a.said[w] === a.is;
+            return (
+              <span key={w} className={`flex h-[54px] flex-1 items-center gap-2 rounded-[4px] bg-card px-2.5 ${right ? "" : "text-muted-foreground"}`}>
+                <Face who={w} size={30} dim={!right} />
+                <span className="min-w-0 leading-tight">
+                  <span className="block truncate text-body-small">{PEOPLE[w].name}</span>
+                  <b className={`type-num block text-[19px] ${right ? "text-good" : ""}`}>{right ? "+1" : "0"}</b>
+                </span>
+              </span>
+            );
+          })}
         </div>
+        <Btn wide className="mt-4 h-[52px]">
+          Done
+        </Btn>
       </div>
     </Phone>
   );
@@ -197,7 +403,7 @@ export const Split = ({ i = 3 }: { i?: number }) => {
   return (
     <Phone>
       <Behind p={a.p} h={420} />
-      <Head at={0} n={2} title="You don’t agree" />
+      <Head title="You don’t agree" />
       <div className="absolute inset-x-0 bottom-0 px-4 pb-5">
         <h1 className="text-[31px] font-bold leading-[1.06] tracking-[-.015em] [text-wrap:balance]">{a.past}</h1>
         <div className="mt-4">
@@ -222,9 +428,9 @@ export const Split = ({ i = 3 }: { i?: number }) => {
           </span>
         </div>
         <p className="mt-4 text-[17px] font-bold">It’s a yes. You had it right.</p>
-        <div className="mt-4">
-          <Must end="1 to go">Next</Must>
-        </div>
+        <Btn wide className="mt-4 h-[52px]">
+          Done
+        </Btn>
       </div>
     </Phone>
   );
@@ -234,15 +440,14 @@ export const SettleGuess = () => {
   const t = SHOWS.hp.thoughts[2];
   return (
     <Phone>
-      <Behind p={t.p} h={470} />
-      <Head at={0} n={1} title="You settle it" />
+      <Behind p={t.p} h={500} />
+      <Head title="Ask the couch" />
       <div className="absolute inset-x-0 bottom-0 px-4 pb-5">
-        <Unknown />
-        <span className="mt-4 flex items-center gap-2.5">
+        <span className="flex items-center gap-2.5">
           <Face who={t.who} size={34} />
           <b className="text-[17px]">Mo’s guess</b>
         </span>
-        <h1 className="mt-2.5 text-[31px] font-bold leading-[1.08] tracking-[-.015em] [text-wrap:balance]">
+        <h1 className="mt-2.5 text-[33px] font-bold leading-[1.06] tracking-[-.015em] [text-wrap:balance]">
           <span className="text-white/70">I think </span>
           {t.says}
         </h1>
@@ -257,166 +462,16 @@ export const SettleGuess = () => {
           </Say>
         </div>
         <div className="mt-4 flex items-center gap-2.5">
-          <Face who="mo" size={28} dim />
-          <span className="text-body-small font-semibold text-white/80">Mo doesn’t get a say in it.</span>
+          <Face who="rose" size={28} />
+          <span className="text-body-small font-semibold text-white/80">Then Rose gets asked. Mo doesn’t.</span>
         </div>
       </div>
     </Phone>
   );
 };
 
-// ---------- all of them ----------
+// ---------- the five, from ChatGPT ----------
 
-const Row = ({ a, on, line, open }: { a: Ask; on: string | null; line: ReactNode; open?: ReactNode }) => (
-  <div className="relative overflow-hidden rounded-[4px] bg-card">
-    <div className="flex min-h-[76px] items-center gap-3 pr-3.5">
-      <Poster p={a.p} className="w-[62px] flex-none self-stretch" />
-      <span className="min-w-0 flex-1 py-2.5">
-        <b className="block text-[15.5px] font-semibold leading-tight [text-wrap:pretty]">{a.past}</b>
-        <span className="mt-1.5 flex items-center gap-1.5 type-small leading-snug text-muted-foreground">{line}</span>
-      </span>
-      {on && <b className={`text-[20px] font-extrabold ${on === "No" ? "text-muted-foreground" : ""}`}>{on}</b>}
-    </div>
-    {open}
-    {open && <span aria-hidden className="absolute inset-0 rounded-[4px] outline-2 -outline-offset-2 outline-white/60" />}
-  </div>
-);
-type State = "wait" | "done" | "wrong" | "many";
-export const Answers = ({ at = "wait" }: { at?: State }) => {
-  const s = useShow();
-  const who = (a: Ask) => ALL.filter((w) => a.saw?.[w] === a.is);
-  const crowd = [212, 187];
-  const small = s.asks.filter((a) => a.small);
-  return (
-    <Phone h={at === "wrong" ? 830 : 760} art={{ p: "back", h: 220 }}>
-      <Bar />
-      <div className="px-4 pt-6">
-        <p className="type-kicker text-[13px]">Episode {s.ep}</p>
-        <h1 className="type-title mt-1.5 text-[46px]">Did it happen?</h1>
-      </div>
-      {at === "wait" && (
-        <div className="px-4 pt-4">
-          <Must end="Rose has">Settle two</Must>
-        </div>
-      )}
-      <h2 className="px-4 pb-2 pt-5 text-body-small font-semibold text-muted-foreground">ChatGPT found</h2>
-      <div className="flex flex-col gap-2 px-4">
-        {s.asks
-          .filter((a) => !a.small)
-          .map((a, i) => (
-            <Row
-              key={a.q}
-              a={a}
-              on={a.is ? "Yes" : "No"}
-              line={a.why}
-              open={
-                at === "wrong" && i === 1 ? (
-                  <span className="block border-t border-border p-3">
-                    <b className="block pb-2 text-row">What did you see?</b>
-                    <YesNo on={false} wide h={54} />
-                    <span className="mt-3 flex items-center gap-2 text-body-small">
-                      <Face who="rose" size={24} />
-                      <Face who="mo" size={24} />
-                      <span className="flex-1 text-muted-foreground">Now Rose and Mo get asked</span>
-                      <b className="flex items-center gap-1.5">
-                        <RotateCcw className="size-4" aria-hidden />
-                        Undo
-                      </b>
-                    </span>
-                  </span>
-                ) : undefined
-              }
-            />
-          ))}
-      </div>
-      <h2 className="px-4 pb-2 pt-5 text-body-small font-semibold text-muted-foreground">{at === "wait" ? "Yours to settle" : at === "many" ? "Everybody who’s seen it settled" : "You settled"}</h2>
-      <div className="flex flex-col gap-2 px-4">
-        {small.map((a, i) =>
-          at === "wait" ? (
-            <Row
-              key={a.q}
-              a={a}
-              on={null}
-              line={
-                <>
-                  <Face who="rose" size={18} /> has said
-                </>
-              }
-            />
-          ) : (
-            <Row
-              key={a.q}
-              a={a}
-              on={a.is ? "Yes" : "No"}
-              line={
-                at === "many" ? (
-                  `${crowd[i]} of ${crowd[i] + 9 + i * 6} people say so`
-                ) : (
-                  <>
-                    {who(a).map((w) => (
-                      <Face key={w} who={w} size={18} />
-                    ))}
-                    {who(a).length === 3 ? "All three of you" : names(who(a))}
-                  </>
-                )
-              }
-            />
-          )
-        )}
-      </div>
-      <p className="px-4 py-5 text-center text-body-small text-muted-foreground">{at === "wait" ? "" : "Tap one that’s wrong"}</p>
-    </Phone>
-  );
-};
-
-// ---------- with only your own ChatGPT ----------
-
-const Two = ({ title, steps, act, or }: { title: string; steps: [string, string, ReactNode?][]; act: string; or: string }) => (
-  <Phone art={{ p: "back", h: 230, dim: 0.72 }}>
-    <div className="absolute inset-x-0 bottom-0 rounded-t-[14px] bg-card px-4 pb-5 pt-2.5">
-      <span aria-hidden className="mx-auto block h-1 w-10 rounded-full bg-white/25" />
-      <div className="mt-3 flex items-center justify-between">
-        <h1 className="type-sheet-title">{title}</h1>
-        <X className="size-5" aria-hidden />
-      </div>
-      {steps.map(([t, l, more], i) => (
-        <div key={t} className="mt-5 flex gap-3.5">
-          <b className="type-num grid size-10 flex-none place-items-center rounded-[3px] bg-white/[.1] text-[22px]">{i + 1}</b>
-          <span className="min-w-0 flex-1">
-            <b className="block text-[18px] leading-tight">{t}</b>
-            <span className="mt-1 block text-body-small leading-snug text-muted-foreground">{l}</span>
-            {more}
-          </span>
-        </div>
-      ))}
-      <Btn tone="must" wide className="mt-6 h-[56px]">
-        {act}
-      </Btn>
-      <p className="mt-3 text-center text-body-small font-semibold text-muted-foreground underline underline-offset-[3px]">{or}</p>
-    </div>
-  </Phone>
-);
-/** ChatGPT's reply, as it really comes: the trial's own words. */
-const Reply = ({ first, link }: { first: string; link: string }) => (
-  <span className="mt-3 block rounded-[12px] rounded-tl-[3px] bg-[#2b2f3a] p-3.5 text-[14px] leading-snug">
-    {first}
-    <span className="mt-2 flex items-start gap-2 text-[16px] font-bold text-[#8ab8ff] underline underline-offset-[3px]">
-      <ExternalLink className="mt-0.5 size-4 flex-none" aria-hidden />
-      {link}
-    </span>
-  </span>
-);
-export const Gpt = () => (
-  <Two
-    title="Ask ChatGPT the big ones"
-    steps={[
-      ["Open it, and send", "Three questions and your three guesses are already typed in."],
-      ["Tap the link it gives you", "The answers come back here by themselves.", <Reply key="r" first={`Checked Episode ${useShow().ep}.`} link="Tap here to send the answers back to Game Your Show" />],
-    ]}
-    act="Open ChatGPT"
-    or="Or settle these ourselves too"
-  />
-);
 /** What it really wrote for each of them, the morning these were drawn (scripts/dev-test/story-write-trial.js). */
 const WROTE: Record<string, [string, Pic][]> = {
   hp: [
@@ -448,20 +503,13 @@ export const Wrote = () => {
       <Bar back="Back" />
       <div className="px-4 pt-6">
         <p className="type-kicker text-[13px]">Episode {s.ep}</p>
-        <h1 className="type-title mt-1.5 text-[42px]">Five from ChatGPT</h1>
+        <h1 className="type-title mt-1.5 text-[46px]">This week’s five</h1>
       </div>
       <div className="mt-5 flex flex-col gap-2 px-4">
-        {WROTE[s.id].map(([q, p], i) => (
+        {WROTE[s.id].map(([q, p]) => (
           <div key={q} className="flex min-h-[74px] items-center gap-3 overflow-hidden rounded-[4px] bg-card pr-1.5">
             <Poster p={p} className="w-[62px] flex-none self-stretch" />
-            <span className="min-w-0 flex-1 py-2">
-              <b className="block text-[15.5px] font-semibold leading-[1.22] [text-wrap:pretty]">{q}</b>
-              {i > 2 && (
-                <span className="mt-1.5 block">
-                  <Spot small />
-                </span>
-              )}
-            </span>
+            <b className="min-w-0 flex-1 py-2 text-[15.5px] font-semibold leading-[1.22] [text-wrap:pretty]">{q}</b>
             <span className="grid size-11 flex-none place-items-center text-muted-foreground">
               <RefreshCw className="size-[18px]" aria-label="Another in its place" />
             </span>

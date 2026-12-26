@@ -6,6 +6,22 @@
     { "show": "Scrubs", "season": 3, "next": 6, "aired": true, "who": ["J.D.", "Turk", "Elliot", "Carla", "Dr. Cox", "Dr. Kelso", "the Janitor", "Jordan"] },
     { "show": "Stranger Things", "season": 1, "next": 4, "aired": true, "who": ["Eleven", "Mike", "Dustin", "Lucas", "Hopper", "Joyce", "Nancy", "Jonathan", "Steve"] }
   ],
+  "ones": [
+    { "of": "scrubs-306", "q": "Does Dr. Cox call J.D. a girl's name?", "is": true },
+    { "of": "scrubs-306", "q": "Does Turk ask for food?", "is": true },
+    { "of": "scrubs-306", "q": "Does Dr. Kelso eat a muffin?", "is": false },
+    { "of": "scrubs-306", "q": "Does Elliot say \"frick\"?", "is": false },
+    { "of": "scrubs-306", "q": "Do J.D. and Turk play a video game?", "is": true },
+    { "of": "scrubs-306", "q": "Does J.D. talk to his own chest?", "is": true },
+    { "of": "scrubs-306", "q": "Does the Janitor play a trick on J.D.?", "is": false },
+    { "of": "st-104", "q": "Does Barb turn up?", "is": false },
+    { "of": "st-104", "q": "Does Dustin eat something?", "is": null },
+    { "of": "st-104", "q": "Does Hopper drink coffee?", "is": null },
+    { "of": "hp-102", "q": "Does Peeves turn up?", "is": false },
+    { "of": "hp-102", "q": "Does Harry eat a Chocolate Frog?", "is": null },
+    { "of": "hp-102", "q": "Does Hagrid do magic with his umbrella?", "is": null },
+    { "of": "hp-102", "q": "Does Ron get a letter from his mum?", "is": false }
+  ],
   "episodes": [
     {
       "id": "scrubs-306",
