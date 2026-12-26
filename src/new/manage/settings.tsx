@@ -24,7 +24,7 @@ import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { Advanced, PartSheet } from "./board/part-sheet";
 import { Waiting } from "./board/head";
-import { BoardView, FrozenRow, TopRow } from "./board/view";
+import { BoardView, FrozenRow, SetRow, TopRow } from "./board/view";
 import { useGameSettingsPage } from "./settings-page";
 import { useLeave } from "./leave";
 import { NameSheet } from "./name";
@@ -156,6 +156,7 @@ function Tops({ seasonId, couchId, g, board }: { seasonId: string; couchId: stri
   return (
     <>
       {g.frozen && g.is !== "over" && <FrozenRow onOpen={g.you === "runs" ? () => nav.push(freezePath(seasonId, !!g.facts.sport)) : undefined} />}
+      {g.you === "runs" && g.is === "on" && !g.frozen && !g.archived && !g.facts.sport && !Object.keys(g.open).length && <SetRow />}
       {/* The first is the page's one yellow. */}
       {g.asking.filter((n) => !gone.includes(n.request!.id)).map((n, i) => (
         <TopRow key={n.request!.id} data="request" must={i === 0} mark={<Avatar id={n.request!.userId} name={n.request!.name} size={40} />} title={`${n.request!.name} wants in`} line={n.request!.from}>

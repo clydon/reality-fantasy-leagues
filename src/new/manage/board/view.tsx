@@ -3,7 +3,7 @@
 // A game's settings, whole, as they look (docs/design-round/game-board-shape.md): what's waiting on you, the block, who's in it, what else it could have. It's handed a game and asks
 // nobody for one, so one that's running, one nobody's made yet and the lab's are all drawn here. What a tap does is whoever draws it's to say (../settings-page.tsx on a real one).
 import { useMemo, type ReactNode } from "react";
-import { ChevronRight, Snowflake } from "lucide-react";
+import { ChevronRight, Lock, Snowflake } from "lucide-react";
 import { cellsOf, slotSays, type BoardFacts, type BoardPictures, type BoardSeason, type BoardSeat, type CellId } from "@/lib/game/game-board";
 import { canChange, optionOf } from "@/lib/game/game-levers";
 import type { BoardState, Open } from "@/lib/game/game-taps";
@@ -52,6 +52,17 @@ export const FrozenRow = ({ onOpen }: { onOpen?: () => void }) => {
   const look = "mb-2 flex h-14 w-full items-center gap-3 rounded-[4px] bg-card px-3.5";
   return onOpen ? <button type="button" data-frozen onClick={onOpen} className={`nd-press ${look}`}>{inside}</button> : <div data-frozen className={look}>{inside}</div>;
 };
+
+/** A show's last episode has aired and whoever runs the game is still on their way through it: nothing about how it plays can change, and no part of it says why. */
+export const SetRow = () => (
+  <div data-all-aired className="mb-2 flex min-h-14 w-full items-center gap-3 rounded-[4px] bg-card px-3.5 py-2">
+    <Lock className="size-5 flex-none text-muted-foreground" aria-hidden />
+    <span className="min-w-0 flex-1">
+      <b className="block text-row font-bold leading-tight">These are set now</b>
+      <small className="mt-0.5 block text-detail font-semibold text-muted-foreground">Every episode has aired</small>
+    </span>
+  </div>
+);
 
 /** How somebody new comes in, as it's set: "Ask first". */
 export const joinsOf = (b: BoardState): string => {
