@@ -124,9 +124,13 @@ One closed line at the foot (`advanced.tsx`): every other thing the engine can c
 - **What a sport has no screen for is never offered, and never taken** (`lib/game/block-facts.ts`: everything that asks the catalogue goes through `factsFor`): bids only where `canBid` says they can be placed, football, basketball, baseball and hockey, with a lineup. One made by
   bids already goes on so.
 - **A value of another shape than its control's changes nothing** (`setControl`, `SHAPES`): a list where a word is wanted, a word where a list is. It comes from a phone, a bot's answer, or a check that puts every option on every control. `tests/block-facts.test.js` hands every control there is a few.
+- **What can only be as it is has nothing to press:** a switch our check would turn away isn't drawn (`reachOf` gives null for it: a jackpot on the show's calls), and one more question is offered only where there can be one (`game-taps.ts` `asksMore`: beside a prop sheet's card, never beside the show's calls, a bracket, or questions
+  a host writes).
+- **Made into another kind, it's that kind and nothing of what it was:** a test makes each of the 52 kinds into every other. (Weekly picks put to "They stay" had kept its points: `game-spec/settings.js`.)
+- **Until somebody else is in it, the couch is who it's counted for:** a game for two or more, or a draft nobody shares, has only its maker in it for its first minutes, so what it can be put to goes by everybody who could join (`game-board.ts` `couldPlay`).
 - **A sport's own two** aren't the catalogue's: whose players it's picked from, where it's between two teams, and what counts (touchdowns, yards, a captain). They're `start-wall`'s panels (`start/pick-from.tsx`, `what-counts.tsx`), at the foot of a part on the wall and here (`manage/sport-ways.tsx`). What's sent is a tap of its
   own (`from`, `counts`), and the server makes the change (`block-facts.ts` `sportWay`). Which positions there are to pick goes with what scores, as it does when a game's started (`sports/scope.ts` `scoreAgain`): no kicker once only touchdowns count.
-- **Checks:** `check-fresh-game.js` (nine kinds started for real, and with `--world` a sport's, everything tapped, made, said and undone, over HTTP; `--look` in a browser), `board-taps.js` (what can be tapped, for it and the tests), `board-lab.js shots --only=row-...` (each new kind of row).
+- **Checks:** `check-fresh-game.js` (any kind started for real, `--kinds=`, and with `--world` a sport's, everything tapped, made, said and undone, over HTTP; `--look` in a browser. On 2026-12-25 every kind of a show's but the three in stages, and every kind the NFL's, the NBA's and MLB's seasons can start), `board-taps.js` (what can be tapped, for it and the tests), `board-lab.js shots --only=row-...` (each new kind of row).
 
 ## As built: what can change while it's on (piece C, branch `game-safe`)
 
