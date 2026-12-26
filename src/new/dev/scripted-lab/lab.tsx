@@ -13,7 +13,7 @@ import type { ReactNode } from "react";
 import { Check, ChevronRight, Pencil, Pin, Plus, Send, Shuffle, X } from "lucide-react";
 import { Btn } from "../../ui/parts";
 import { Bar, Book, Face, Foot, Must, PEOPLE, Pays, Phone, Poster, Quote, SHOWS, ShowCtx, useShow, YesNo, BOLD, type Pic, type When, type Who } from "./kit";
-import { Asked, Get, GetLink, SettleCard, Settled, SettleGuess, Split, Steps, Went, Wrote } from "./settle";
+import { Asked, Get, GetLink, One, SettleCard, Settled, SettleGuess, Split, Steps, Went, Wrote } from "./settle";
 import { Sip, SipEnd, SipLive } from "./sip";
 
 // ---------- starting one ----------
@@ -728,7 +728,8 @@ const FRAMES: Record<string, (show: string) => ReactNode> = {
   "went-open": () => <Went at="open" />,
   "went-asked": () => <Went at="asked" />,
   "went-whole": () => <Went at="open" whole />,
-  "went-tapped": () => <Went at="tapped" />,
+  one: () => <One i={4} />,
+  "one-wrong": () => <One i={1} open={false} />,
   "went-done": () => <Went at="done" />,
   get: () => <Get />,
   "get-link": () => <GetLink />,
