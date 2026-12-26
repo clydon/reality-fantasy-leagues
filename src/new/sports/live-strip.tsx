@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { RotateCcw } from "lucide-react";
 import type { Play, ShotAt, Spot, Stats } from "@/lib/sports/sport";
 import { createFieldPlayer } from "./field-motion.js";
+import { teamKeyOf } from "@/lib/sports/team-badge";
+import { useTeamPicture } from "../ui/team-pictures";
 import { TeamMark } from "./parts";
 
 // The live view's strip under the score (the user, 2026-11-29: "Love the field view. Let's add something like that for all major
@@ -39,18 +41,19 @@ const STRIP_SPORTS = new Set(["football", "baseball", "basketball", "hockey"]);
  * A3): before the first play, the strip's place at its own height, so nothing moves when play starts: football's field at rest, its
  * head saying `words`; the diamond's, court's and rink's a card of the matchup and `words` (when it starts, or how it stands with no
  * plays in yet), never an empty court (lane 6 part 41).
+ *  `league`: with it, whoever has the ball over the field is your couch's picture of them, where there is one; on the turf it's letters.
  */
-export function SpotStrip({ sides, plays, lines, people, onField, rest }: { sides: Side[]; plays: Play[]; lines: Record<string, Stats>; people: Record<string, Person>; onField?: (s: FieldState | null) => void; rest?: { sport: string; words: string | null; matchup?: string | null } | null }) {
+export function SpotStrip({ league, sides, plays, lines, people, onField, rest }: { league?: string; sides: Side[]; plays: Play[]; lines: Record<string, Stats>; people: Record<string, Person>; onField?: (s: FieldState | null) => void; rest?: { sport: string; words: string | null; matchup?: string | null } | null }) {
   let spot: Spot | undefined;
   for (let i = plays.length - 1; i >= 0 && !spot; i--) if (!plays[i].final) spot = plays[i].spot;
   if (sides.length !== 2) return null;
   if (!spot) {
     if (!rest || !STRIP_SPORTS.has(rest.sport)) return null;
     // Football's field, its turf drawn and nothing on it (the same Field the first play draws on, so it never remounts).
-    if (rest.sport === "football") return <Field sides={sides} plays={plays} people={people} onField={onField} rest={rest.words} />;
+    if (rest.sport === "football") return <Field league={league} sides={sides} plays={plays} people={people} onField={onField} rest={rest.words} />;
     return <StripRest sport={rest.sport} words={rest.words} matchup={rest.matchup ?? null} />;
   }
-  if (spot.sport === "football") return <Field sides={sides} plays={plays} people={people} onField={onField} />;
+  if (spot.sport === "football") return <Field league={league} sides={sides} plays={plays} people={people} onField={onField} />;
   if (spot.sport === "baseball") return <Diamond spot={spot} lines={lines} people={people} />;
   if (spot.sport === "basketball") return <Court sides={sides} plays={plays} ball={spot.ball} />;
   return <Rink sides={sides} plays={plays} lines={lines} people={people} />;
@@ -85,7 +88,7 @@ const typeWords = (kind: string) => {
 const stopWords = (p: Play) =>
   p.kind === "official-timeout" ? "Timeout" : p.kind === "end-of-half" ? "Halftime" : p.kind === "end-of-game" ? "Final" : /^end/.test(p.kind) ? `End of ${p.period > 4 ? "overtime" : `the ${ordinal(p.period)}`}` : undefined;
 
-function Field({ sides, plays, people, onField, rest = null }: { sides: Side[]; plays: Play[]; people: Record<string, Person>; onField?: (s: FieldState | null) => void; rest?: string | null }) {
+function Field({ league, sides, plays, people, onField, rest = null }: { league?: string; sides: Side[]; plays: Play[]; people: Record<string, Person>; onField?: (s: FieldState | null) => void; rest?: string | null }) {
   const snaps = plays.filter((p) => !p.final && p.spot?.sport === "football" && p.kind !== "replaced");
   const i = snaps.length - 1;
   const play = snaps[i];
@@ -122,6 +125,10 @@ function Field({ sides, plays, people, onField, rest = null }: { sides: Side[]; 
     ro.observe(box);
     return () => ro.disconnect();
   }, []);
+  // The strip's head is the player's own to draw, so a picture's handed to it in the strip's style: it comes when it comes, and nothing's drawn again.
+  const pictureOf = (s: Side | undefined) => (league && s ? teamKeyOf(league, s.id) : null);
+  const [first, second] = [useTeamPicture(pictureOf(sides[0])), useTeamPicture(pictureOf(sides[1]))];
+  const pictures = Object.fromEntries([first, second].flatMap((src, k) => (src ? [[`--fp-pic-${sides[k].id}`, `url("${src}")`]] : []))) as CSSProperties;
   const sideKey = sides.map((s) => `${s.id}:${s.color}:${s.abbr}:${s.home}`).join("|");
   // The play as the field reads it: its words, the spot before it and its own, and the score after it.
   const input = useMemo(() => {
@@ -180,7 +187,7 @@ function Field({ sides, plays, people, onField, rest = null }: { sides: Side[]; 
     ? `. Flag: ${flag.call === "offsetting" ? "offsetting fouls" : `${flag.foul} on ${flag.name ? `${(flag.person && people[flag.person]?.name) || flag.name}${by ? `, ${by.name}` : ""}` : `the ${by?.name ?? "team"}`}, ${flag.call === "declined" ? "declined" : flag.yards != null ? `${flag.yards} yards` : "accepted"}`}`
     : "";
   return (
-    <section ref={rootRef} data-sport-strip="football" data-sport-strip-rest={resting || undefined} aria-label={resting ? (rest ?? "The field") : `${off?.short ?? "The"} ball${snap ? `, ${snap.replace(" & ", " and ")}` : where ? ` at ${where}` : ""}${flagSays}`} className="fp mx-4 mt-2">
+    <section ref={rootRef} data-sport-strip="football" data-sport-strip-rest={resting || undefined} aria-label={resting ? (rest ?? "The field") : `${off?.short ?? "The"} ball${snap ? `, ${snap.replace(" & ", " and ")}` : where ? ` at ${where}` : ""}${flagSays}`} className="fp mx-4 mt-2" style={pictures}>
       <div className="fp-head">
         {resting && <b className="fp-dd text-muted-foreground">{rest}</b>}
         <span className="fp-snap" data-fp-snap />

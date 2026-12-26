@@ -33,7 +33,7 @@ const get = async (url) => {
   const used = new Set([...facts.plays.flatMap((p) => [...p.people, ...Object.keys(p.deltas)]), ...averages.map((p) => p.id)]);
   facts.people = Object.fromEntries(Object.entries(facts.people).filter(([id]) => used.has(id)));
   const put = (f, x) => fs.writeFileSync(path.join(ROOT, "src", "play", f), `${JSON.stringify(x)}\n`);
-  put("kept-card.json", { event, starts: facts.starts, teams: facts.sides.map((x) => ({ name: x.short, color: x.color })), drive: { asked, settled } });
+  put("kept-card.json", { event, starts: facts.starts, teams: facts.sides.map((x) => ({ name: x.short, color: x.color, id: x.id, abbr: x.abbr })), drive: { asked, settled } });
   put("kept-game.json", { facts, averages });
   console.log(`${facts.sides.map((x) => x.short).join(" at ")}: ${facts.plays.length} plays, ${averages.length} averages`);
 })();

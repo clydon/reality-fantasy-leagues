@@ -11,6 +11,7 @@ import { lobbyFor, wasIn, type Me } from "./keep";
 import { MeRow } from "./me";
 import { Bar, Fields, Fit, Halves } from "./parts";
 import { Face } from "./pet";
+import { TileTeams } from "./team";
 import { lobbies, type Lobbies, type Look } from "./room/link";
 
 const EVERY_MS = 60_000;
@@ -100,6 +101,7 @@ export function OpenDoor({ me, here = false, last = null, onMe, offer, onPlay, l
           <span className="flex items-center gap-2 text-row font-bold">
             {lead.mode === "live" && <Dot />}
             {whenOf(lead, now, true)}
+            {here && <TileTeams teams={lead.teams} size="sm" className="ml-auto" />}
           </span>
           <b className="type-title mt-1 block leading-none [text-shadow:0_2px_10px_rgba(0,0,0,.35)]">
             <Fit max={38}>{nameOf(lead)}</Fit>
@@ -129,10 +131,21 @@ export function OpenDoor({ me, here = false, last = null, onMe, offer, onPlay, l
           <ul className="mt-1.5 grid grid-cols-2 gap-1.5">
             {rest.map((c, i) => {
               const n = is?.games[c.event]?.n ?? 0;
+              const many = n > 0 && (
+                <span className="flex flex-none items-baseline gap-1">
+                  <b className="type-num text-num-row leading-none">{n}</b> here
+                </span>
+              );
               return (
                 <li key={c.event} className={rest.length % 2 && i === rest.length - 1 ? "col-span-2" : ""}>
                   <button type="button" data-lobby={c.event} data-here={n} onClick={() => onLobby(c)} className="nd-press relative isolate flex h-full min-h-[66px] w-full flex-col justify-between gap-2 overflow-hidden rounded-[4px] px-3 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
                     <Halves teams={c.teams} />
+                    {here && (
+                      <span className="flex w-full items-center justify-between gap-2 text-detail font-semibold">
+                        <TileTeams teams={c.teams} />
+                        {many}
+                      </span>
+                    )}
                     <b className="type-caption block w-full leading-none [text-shadow:0_1px_6px_rgba(0,0,0,.5)]">
                       <Fit max={20}>{nameOf(c)}</Fit>
                     </b>
@@ -141,11 +154,7 @@ export function OpenDoor({ me, here = false, last = null, onMe, offer, onPlay, l
                         {c.mode === "live" && <Dot />}
                         {lobbyFor(c.event, now) ? "Back in" : whenOf(c, now, false)}
                       </span>
-                      {n > 0 && (
-                        <span className="flex flex-none items-baseline gap-1">
-                          <b className="type-num text-num-row leading-none">{n}</b> here
-                        </span>
-                      )}
+                      {!here && many}
                     </span>
                   </button>
                 </li>
@@ -153,7 +162,7 @@ export function OpenDoor({ me, here = false, last = null, onMe, offer, onPlay, l
             })}
           </ul>
         )}
-        {back.length > 0 && <Cells title="Or play one back, on your own" cards={back} onPlay={onPlay} />}
+        {back.length > 0 && <Cells title="Or play one back, on your own" cards={back} onPlay={onPlay} here={here} />}
         <Foot />
       </section>
     </main>

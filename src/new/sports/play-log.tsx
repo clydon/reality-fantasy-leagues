@@ -11,6 +11,7 @@ import { Flag } from "lucide-react";
 import { footballLog, type LogDrive, type LogPlay, type LogRow } from "@/lib/sports/football-log";
 import type { Play } from "@/lib/sports/sport";
 import type { Side } from "./live-strip";
+import { teamKeyOf } from "@/lib/sports/team-badge";
 import { TeamMark } from "./parts";
 import { whenOf } from "./play-words";
 
@@ -38,12 +39,12 @@ function KickMark({ goal }: { goal: boolean }) {
   );
 }
 
-function DriveHead({ d, side, live }: { d: LogDrive; side: Side | null; live: boolean }) {
+function DriveHead({ d, side, league, live }: { d: LogDrive; side: Side | null; league: string; live: boolean }) {
   const good = d.result === "Touchdown" || d.result === "Field goal";
   const lost = d.result === "Interception" || d.result === "Fumble" || d.result === "Safety";
   return (
     <li data-log-drive={d.unit} data-log-result={live ? "live" : (d.result ?? "")} className="flex items-center gap-2.5 border-t border-border px-4 pb-2 pt-4 first:border-t-0">
-      {side && <TeamMark abbr={side.abbr} color={side.color} size="xs" />}
+      {side && <TeamMark abbr={side.abbr} color={side.color} size="xs" team={teamKeyOf(league, side.id)} />}
       <span className="type-caption text-[19px]">{side?.abbr ?? ""}</span>
       {live ? (
         <span className="flex items-center gap-1.5 text-body-small font-bold">
@@ -147,7 +148,7 @@ const Rows = memo(function Rows({ drives, league, sides, scoresOnly, live }: { d
   return (
     <ol className="mt-1">
       {newest.map((d, i) => [
-        <DriveHead key={`d:${d.unit}:${i}`} d={d} side={side(d.team)} live={live && i === 0 && !d.result} />,
+        <DriveHead key={`d:${d.unit}:${i}`} d={d} side={side(d.team)} league={league} live={live && i === 0 && !d.result} />,
         ...[...d.rows].reverse().map((r: LogRow) => (r.kind === "marker" ? <Marker key={`m:${r.play.id}`} words={r.words} /> : <PlayRow key={r.play.id} r={r} league={league} sides={sides} />)),
       ])}
     </ol>

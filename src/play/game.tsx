@@ -10,7 +10,6 @@ import { byWords, StartWord } from "../lib/sports/make-game";
 import { ordinal, Sheet, Fields, Fit } from "./parts";
 import { SpotStrip, type FieldState, type Side } from "../new/sports/live-strip";
 import { Big, Climb, Mark, Pair, TimeLeft, Tray, kindOf } from "../new/sports/midgame/parts";
-import { TeamMark } from "../new/sports/parts";
 import { FootballLog } from "../new/sports/play-log";
 import { clockSecs } from "../new/sports/play-words";
 import { Chip, useChipMoves } from "../new/ui/chip";
@@ -23,6 +22,7 @@ import { Pet } from "./pet";
 import { recordOf, saidBy, type Tally } from "./record";
 import { LEAGUE } from "./sports";
 import { Table } from "./table";
+import { Team } from "./team";
 import type { Trouble } from "./use-game";
 
 /** What a game of it begins with, where the clock would be. */
@@ -127,10 +127,10 @@ export function Game({ game: g, now, me, trouble, day, onLeave, room }: { room?:
           <X className="size-5" aria-hidden />
         </button>
         <button type="button" disabled={!room?.onScore} onClick={room?.onScore} className="nd-press flex min-h-11 items-center gap-1.5 justify-self-start focus-visible:outline-2 focus-visible:outline-foreground" aria-label={`${away.short} ${a}, ${home.short} ${h}${room?.onScore ? ". The two teams side by side" : ""}`} data-score={`${a}-${h}`}>
-          <TeamMark abbr={away.abbr} color={away.color} size="sm" />
+          <Team side={away} size="sm" />
           <b className={`type-num gl-30 w-8 text-center leading-none ${a >= h ? "" : "text-muted-foreground"}`}>{a}</b>
           <b className={`type-num gl-30 w-8 text-center leading-none ${h >= a ? "" : "text-muted-foreground"}`}>{h}</b>
-          <TeamMark abbr={home.abbr} color={home.color} size="sm" />
+          <Team side={home} size="sm" />
         </button>
         <span className="text-right">
           <b className="type-caption gl-17 block leading-tight tabular-nums">{g.ended ? "Final" : last?.kind === "end-of-half" && last.period === 2 ? "Half" : between ? `End of ${where}` : last ? `${where} · ${last.clock ?? ""}` : where}</b>
@@ -175,7 +175,7 @@ export function Game({ game: g, now, me, trouble, day, onLeave, room }: { room?:
       {/* Read out in its turn: the question, then its answers (the pair's own labels), then the chips. */}
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="mt-1.5 flex-none [&>section]:mt-0">
-          <SpotStrip sides={sides} plays={plays} lines={{}} people={g.facts.people} onField={setField} rest={{ sport: "football", words: START }} />
+          <SpotStrip league={LEAGUE} sides={sides} plays={plays} lines={{}} people={g.facts.people} onField={setField} rest={{ sport: "football", words: START }} />
         </div>
         <div className="relative mt-1 flex min-h-0 flex-1 flex-col border-t border-border">
           <div data-mid-place className="pointer-events-none absolute inset-x-0 top-px z-10 overflow-hidden pb-10 pl-3">

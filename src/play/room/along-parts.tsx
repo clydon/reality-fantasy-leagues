@@ -7,7 +7,7 @@ import { Check, ChevronDown } from "lucide-react";
 import type { Along, Picks } from "../../../rooms/src/protocol";
 import type { Side } from "../../new/sports/live-strip";
 import { headshotOf } from "../../new/sports/midgame/parts";
-import { TeamMark } from "../../new/sports/parts";
+import { Team } from "../team";
 import { teamField } from "../../new/sports/team-field";
 import { Face } from "../../new/show/parts";
 import { startWord } from "../../lib/sports/make-game";
@@ -46,7 +46,7 @@ export function Cover({ g, sides, men, total, x }: { g: Along; sides: Side[]; me
       <span className="grid size-full grid-cols-2">
         {sides.map((s) => (
           <span key={s.id} className="grid place-items-center" style={{ background: teamField(s.color, x && x[0] !== s.id ? "lost" : "lit") }}>
-            <TeamMark abbr={s.abbr} color={s.color} />
+            <Team side={s} />
           </span>
         ))}
       </span>
@@ -54,7 +54,7 @@ export function Cover({ g, sides, men, total, x }: { g: Along; sides: Side[]; me
   if (g === "three")
     return (
       <span className="flex size-full items-center justify-center gap-1.5" style={ground}>
-        <TeamMark abbr={(sides.find((s) => s.id === x?.[0]) ?? away).abbr} color={(sides.find((s) => s.id === x?.[0]) ?? away).color} />
+        <Team side={sides.find((s) => s.id === x?.[0]) ?? away} />
         {head(man(x?.[1], 0), 0, "size-10 rounded-[4px]")}
         <b className="type-score gl-26 leading-none">{x?.[3] ?? total ?? "?"}</b>
       </span>
@@ -242,7 +242,7 @@ function Two({ sides, on, onPick }: { sides: Side[]; on: string | null; onPick: 
     <div className="grid grid-cols-2 gap-1.5">
       {sides.map((s) => (
         <button key={s.id} type="button" data-side={s.id} aria-pressed={on === s.id} onClick={() => onPick(s.id)} className="nd-press relative flex h-[84px] flex-col items-center justify-center gap-2 overflow-hidden rounded-[4px] focus-visible:outline-2 focus-visible:outline-foreground" style={{ background: teamField(s.color, on && on !== s.id ? "lost" : "lit") }}>
-          <TeamMark abbr={s.abbr} color={s.color} />
+          <Team side={s} />
           <b className="type-caption text-[18px] leading-none">{s.short}</b>
           {on === s.id && (
             <span className="absolute right-1.5 top-1.5">

@@ -11,6 +11,9 @@
 // Takes four minutes, since it's the real game. Needs the rooms' own packages: `npm install` in rooms/, or
 // WRANGLER=<another checkout's rooms/node_modules/wrangler/bin/wrangler.js>.
 //
+// NEVER ON IT: a couch's own picture of a team. Nobody's signed in on these phones, so the page never asks for one (src/play/stand-ins/team-pictures.tsx), and it stops if
+// one's there all the same (lettersOnly): the front page is for strangers.
+//
 // TAKEN OFF as it's copied (clean): every player's name, since no player is on the front page; and the word Replay is the Live a game that's on has in its place.
 const path = require("path");
 const { launch } = require("../../dev-test/browser");
@@ -65,6 +68,15 @@ function clean(tree) {
   };
   over(tree, false);
   return tree;
+}
+
+/** No team's picture, and nobody signed in to have one: it stops here rather than on the front page. */
+async function lettersOnly(page) {
+  const got = await page.evaluate(() => ({
+    who: localStorage.getItem("gys-play:who"),
+    pictures: [...document.querySelectorAll('[data-team-mark="picture"], [data-team-mark] img, [data-team-code] img')].length + [...document.querySelectorAll(".fp-pic")].filter((e) => getComputedStyle(e).backgroundImage !== "none").length,
+  }));
+  if (got.who || got.pictures) throw new Error(`a team's own picture, or somebody signed in, on a screen for the front page: ${JSON.stringify(got)}`);
 }
 
 async function party({ dir, port = 8797, says = null, only = null, log = () => {} }) {
@@ -135,6 +147,7 @@ async function party({ dir, port = 8797, says = null, only = null, log = () => {
     async function finish(q, id) {
       const all = async (state) => {
         await Promise.all(Object.keys(shots).filter((k) => !only || k === only).map(async (k) => {
+          await lettersOnly(phones[k]);
           const tree = clean(await copy(phones[k], { hooks: HOOKS }));
           stills[k].push(await phones[k].screenshot());
           shots[k].push(tree);
