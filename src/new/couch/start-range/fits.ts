@@ -4,7 +4,8 @@
 
 /** The engine's reason a kind isn't on this show (start-gallery's `why`), as a person would say it. */
 const WHY: [RegExp, string][] = [
-  [/who goes home/i, "Nobody goes home or wins"],
+  [/who goes home|goes home in a story/i, "Nobody goes home or wins"],
+  [/in a story is scored/i, "The characters don’t score points"],
   [/in a group|spread across/i, "They aren’t in teams"],
   [/jury/i, "No jury decides the winner"],
   [/voted out by the others/i, "They don’t vote each other out"],

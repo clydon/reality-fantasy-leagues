@@ -19,7 +19,7 @@ import { WallWaiting } from "./stop";
 import { KindWall, Lengths, WallFoot, type KindWallProps } from "./wall";
 
 type GM = typeof GalleryModule;
-export type Verdict = { state: string; need?: number; bots?: number };
+export type Verdict = { state: string; need?: number; bots?: number; still?: boolean };
 export interface WallAt {
   len: string;
   group: string;
@@ -62,7 +62,7 @@ export function ShowWall(p: StartWallProps & { gm: GM; input: Input; pg: PageFac
       lengths.flatMap((l) => {
         if (l.id !== len.id && !every) return [];
         const by = l.span.to === null ? verdicts : new Map(gm.galleryFor(pg, l.span as never).map((v) => [v.id, v as Verdict]));
-        const w = showWall({ bases, state: (id) => (forYou ? forYou(id, by.get(id), l.span) : by.get(id)), one: l.id === "next", each, own, playing, goes: pg.results, sip });
+        const w = showWall({ bases, state: (id) => (forYou ? forYou(id, by.get(id), l.span) : by.get(id)), one: l.id === "next", each, own, playing, goes: pg.results, sip, story: pg.ctx.story === true });
         const words = (t: string) => say(t, input.nouns, true);
         return [[l.id, { ...w, kinds: w.kinds.map((k) => ({ ...k, name: words(k.name), line: words(k.line) })) }] as const];
       })

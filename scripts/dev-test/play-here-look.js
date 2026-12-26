@@ -3,7 +3,8 @@
 // question is on Start a game's page, and in the game once it's started; the wall opens a kind; finding one works where it stands.
 //
 //   BASE=http://localhost:<port> node scripts/dev-test/play-here-look.js --db=<a copy: restore_<name>, or <name>_look> --shots=<dir> --story="Harry Potter 1" --played="The Challenge 42" --soon="RuPaul's Drag Race 19"
-//        [--over="Survivor 51"] [--width=412] [--height=760] [--only=story,played,soon,over,alone,nocouch,walk]
+//        [--over="Survivor 51"] [--series="Below Deck 13"] [--width=412] [--height=760] [--only=story,played,soon,over,alone,nocouch,walk,walls]
+//   walls: the story's pictures on its tab and on the Games page, what's under "Not on this show", and each kind's page opened; and those of a series nobody's voted out of
 //
 // Needs a server up on that copy. What it changes for a scene (who watches, a show's games out of sight, two zt_ people) goes back as it was when it ends. The pictures have real people's
 // faces and names, and real shows': they stay on this machine, never committed. Exit 1 on a finding.
@@ -23,7 +24,7 @@ if (!/^(restore_\w+|\w+_look)$/.test(DB) || !/^(localhost|127\.0\.0\.1)$/.test(u
 url.pathname = `/${DB}`;
 const [W, H] = [Number(arg("width", "412")), Number(arg("height", "760"))];
 const OUT = path.resolve(arg("shots", ".ui-atlas/play-here"));
-const only = arg("only", "story,played,soon,over,alone,nocouch,walk").split(",");
+const only = arg("only", "story,played,soon,over,alone,nocouch,walk,walls").split(",");
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
@@ -186,6 +187,73 @@ const only = arg("only", "story,played,soon,over,alone,nocouch,walk").split(",")
         ok((await p.locator("[data-play-here]").count()) === 0 && (await p.locator("[data-start-a-game]").count()) === 1, "with a game there, the tab's about it: Start a game by What's on");
         await p.screenshot({ path: path.join(OUT, "walk-after.png") });
         ok(!errors.length, "no errors on the way", errors);
+      } finally {
+        await close();
+      }
+    }
+    if (only.includes("walls")) {
+      const { p, close, errors } = await as(people[0]);
+      const LEAVING = ["outlast", "pool", "lives", "hat", "reverse", "norepeat", "h2hpicks", "halves", "redraft", "spread", "traitors", "bounty"];
+      const names = () => p.$$eval("[data-kinds] [data-kind]", (xs) => xs.map((x) => [x.dataset.kind, x.getAttribute("aria-label").split(": ")[0]]));
+      const up = async (sel) => {
+        await p.locator(sel).first().waitFor({ timeout: 60000 });
+        await settle(p);
+        await p.waitForTimeout(900);
+      };
+      const wallShot = async (name) => {
+        await p.evaluate(() => (document.querySelector("[data-start-on-page] [data-wall]").scrollIntoView({ block: "start" }), window.scrollBy(0, -160)));
+        await p.waitForTimeout(700);
+        await p.screenshot({ path: path.join(OUT, `${name}.png`) });
+      };
+      const story0 = async (name) => {
+        const all = await names();
+        ok(all.length > 3 && !all.some(([id]) => LEAVING.includes(id)), `${name}: nothing about who goes home`, all);
+        console.log(`     ${name}: ${all.map((x) => x[1]).join(", ")}`);
+        await wallShot(name);
+        await p.locator("[data-not] button").click();
+        const why = (await p.locator("[data-not] dl").innerText()).replace(/\s+/g, " ");
+        ok(/Nobody goes home or wins/.test(why) && /Outlast/.test(why) && /Survival pool/i.test(why) && /don’t score points/.test(why), `${name}: they're said under Not on this show`, why);
+        await p.locator("[data-not]").scrollIntoViewIfNeeded();
+        await p.evaluate(() => window.scrollBy(0, 160));
+        await p.waitForTimeout(400);
+        await p.screenshot({ path: path.join(OUT, `${name}-not.png`) });
+        await p.locator("[data-not] button").click();
+      };
+      try {
+        await p.goto(`${BASE}/show/${story.id}/games`, { waitUntil: "load" });
+        await up("[data-kinds] [data-kind]");
+        await story0("walls-story");
+        for (const [id] of (await names()).filter(([id]) => !["own", "sip"].includes(id))) {
+          await p.locator(`[data-kinds] [data-kind="${id}"]`).click();
+          await p.locator("[data-start-it]").waitFor({ timeout: 30000 });
+          ok(!(await p.locator("[data-start-it]").isDisabled()), `${id}: its page opens, and it can be started`, await p.locator("[data-start-it]").innerText());
+          await p.locator("[data-start-back]").last().click();
+          await p.locator("[data-one-page]").waitFor({ state: "detached", timeout: 15000 });
+        }
+        await p.locator("[data-length=next]").click();
+        await p.waitForTimeout(600);
+        const night = await names();
+        ok(!night.some(([id]) => LEAVING.includes(id)), "walls-story: nor for one night", night);
+        console.log(`     walls-story, one night: ${night.map((x) => x[1]).join(", ")}`);
+        await p.goto(`${BASE}/games`, { waitUntil: "load" });
+        await up(`[data-on="${story.id}"]`);
+        await p.locator(`[data-on="${story.id}"]`).click();
+        await up("[data-kinds] [data-kind]");
+        await story0("walls-games");
+        if (arg("series")) {
+          const s = await season(arg("series"));
+          await p.goto(`${BASE}/show/${s.id}/games`, { waitUntil: "load" });
+          await up("[data-kinds] [data-kind]");
+          const all = await names();
+          const first = all.findIndex(([id]) => LEAVING.includes(id));
+          ok(first > 5 && all.slice(first).every(([id]) => LEAVING.includes(id)), "walls-series: the ones about who goes home are there, after all the rest", all.map((x) => x[1]));
+          await wallShot("walls-series");
+          await p.locator(`[data-kinds] [data-kind="${all[first][0]}"]`).scrollIntoViewIfNeeded();
+          await p.evaluate(() => window.scrollBy(0, 260));
+          await p.waitForTimeout(600);
+          await p.screenshot({ path: path.join(OUT, "walls-series-last.png") });
+        }
+        ok(!errors.length, "walls: no errors", errors);
       } finally {
         await close();
       }

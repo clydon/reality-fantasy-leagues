@@ -184,7 +184,7 @@ function Started({ open, onOpenChange, on, start, waiting }: { open: boolean; on
       if (!solo || v?.state !== "small") return v;
       const b = bases.find((y) => y.id === id);
       const spec = b && (sport ? (sport.specs.get(id) ?? null) : gm.baseSpec(b, span, pg));
-      return b && spec && openToAll(on, spec, b) ? { state: "plays" } : v;
+      return b && spec && openToAll(on, spec, b) ? { ...v, state: "plays" } : v;
     },
     [solo, bases, sport, gm, pg, on]
   );

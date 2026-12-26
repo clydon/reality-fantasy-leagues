@@ -78,6 +78,8 @@ there (`src/new/show/us/play-here.tsx`), in this order:
 - **Yes or No is an answer.** It opens the game's own page with that question and answer first on it, still theirs to change, and it goes in as the game starts (`StartTarget.said`, `start/said-first.tsx`, `first-move.ts`). Where nobody has
   written that episode's five yet it came from the list that fits any story, and those five go in as that game's own (`story.ts` `saidAhead`): what they answered is what the game asks. Start it from another episode, or with the book, and the
   question isn't there, so nothing's promised that isn't kept.
+- **Games about who goes home** (Outlast, Survival pool, Out of a hat): decided in one place, by what the game is and what the season's rules say (`start-gallery/index.js` `aboutLeaving`), so Start a game, the Games page, this tab and
+  the played-out card agree. In a story they don't play, and Not on this show says so. On a series nobody's voted out of (Below Deck) they play and nothing happens in them, so they stand after everything else (a verdict's `still`).
 - **Opening the tab writes nothing** and asks our bot nothing (`storyAhead` only reads). It's the next episode by your own mark.
 - **"Nobody" isn't said.** With a game there the tab is as it was. Once they're all over it's what was played, then this.
 - **On no couch** it says so before anything's tapped: the show's picture and its question, and the yellow is Start a couch. Alone on one, "On your own".

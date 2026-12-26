@@ -43,8 +43,9 @@ const whyLine = (feel: string, fresh: string | null, line: string) => {
   const one = /[?!.]$/.test(feel) ? feel : `${feel}.`;
   return fresh && one.length + fresh.length < 52 ? `${one} ${fresh}.` : one;
 };
-/** The ones about who goes home and who's still in. Where nobody's voted out they play, and nothing happens in them: everybody right every episode, and "went home" with nobody over it. */
-const GOING = new Set(["pool", "outlast", "coop", "hat", "traitors", "bounty", "lives", "norepeat", "pot", "double", "jackpot", "h2hpicks", "reverse", "confidence"]);
+/** The ones about who goes home and who's still in, by the catalogue's own word (aboutLeaving). Where nobody's voted out this card has nothing to say of them: everybody right every episode, and
+ *  "went home" with nobody over it. */
+const GOING = new Set(Gallery.BASES.filter((b) => Gallery.aboutLeaving(b.spec)).map((b) => b.id));
 /** Of those, the ones you're out of when you miss. */
 const STAYING = new Set(["pool", "outlast", "norepeat"]);
 /** The kinds this phone has seen played on a show, oldest first: a visit opens on another one. A convenience of this browser's; with none

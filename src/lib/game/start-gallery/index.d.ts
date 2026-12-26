@@ -185,7 +185,9 @@ export function baseById(id: string): Base | null;
 /** The moments only the couch can say that the rulebook scores and this game leaves out of its points: said on its Scoring page. */
 export function leftOut(spec: Spec, pg: PageFacts): { id: string; label?: string }[];
 export function baseSpec(base: Base, span: { from: number | { phase: string }; to: number | { phase: string } | null } | null, pg?: PageFacts, moment?: string): Spec | null;
-export function galleryFor(page: PageFacts, span?: { from: number; to: null }): { id: string; state: "plays" | "off" | "coming" | "needs" | "small"; why: string | null; short?: Verdict["short"]; need?: number; bots?: number; fitted?: { each: number; to: number | "shared"; pool: number; people: number } | null }[];
+/** Whether a game is about who goes home or who's left and nothing else in it moves: of a game as fitted to a season, what happens in it there; of a kind's own, what its words are about. */
+export function aboutLeaving(spec: Spec | undefined | null): boolean;
+export function galleryFor(page: PageFacts, span?: { from: number; to: null }): { id: string; state: "plays" | "off" | "coming" | "needs" | "small"; why: string | null; short?: Verdict["short"]; need?: number; bots?: number; /** It plays where nobody's voted out, and nothing happens in it. */ still?: true; fitted?: { each: number; to: number | "shared"; pool: number; people: number } | null }[];
 export function playRow(spec: Spec): { name: string; headline: boolean };
 export function changeStates(spec: Spec, row: string, pg: PageFacts): ChangeState[];
 /** Whether a change could be put in: this game hasn't got it, and with it, it's a game that works. */

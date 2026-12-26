@@ -31,7 +31,7 @@ broke up hold, and anything a person added; the rest are switched off as they're
 | An episode's page | Its write-up, anything big that happened, then who's in it. Never "who did what" on its way |
 | Tonight | No Stats; its episode by its name; "The characters", never how many are still in |
 | The watch along | No "Not scored" and no Score it, but for somebody's own moment or a game that counts by one; its characters' door, and a game's own |
-| Start a game | No kind that scores by moments, till somebody's added their own to count |
+| Start a game | No kind that scores by moments, till somebody's added their own to count; and none about who goes home or who's left (the user, 2026-12-26: "Remember Harry Potter is scripted, so it's not a competition show"), though people in one can be killed off. Both are said under Not on this show. What's left, in this order: Will we see it?, Read each other, Trivia, Take a sip, Your own, then the three that go by who got together (Over or under, The show's calls, Who does it most) |
 | A game made before, by those moments | Its rules, points and history to its end (`blocks.everything`, only in memory). Our bot isn't asked for them any more: from then on they're in only if somebody puts them in |
 
 The sentences are found in the write-ups by name (`src/lib/game/story-told.ts`), and only in episodes the reader's seen. `scripts/dev-test/check-story-keeps.js` holds all of it, on ZT Clinic with its rules written the old way.
