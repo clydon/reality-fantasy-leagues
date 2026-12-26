@@ -606,6 +606,8 @@ declare const StateLogic: {
     paceAll(state: LeagueState, from: number): void;
     /** Exclusive teams at your own pace: they draft together at the game's start (sync point 1). */
     draftsTogether(state: LeagueState): boolean;
+    /** The game as a draft of its reads the cast: as it stands, or at your own pace as it stood before the game's start (a copy; don't write to it). */
+    draftCast(state: LeagueState): LeagueState;
     /** The game's draft is complete. */
     draftDone(state: LeagueState): boolean;
     /** A seat joining an exclusive own-pace game before its draft; a reason on refusal, else null. */

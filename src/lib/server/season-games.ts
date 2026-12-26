@@ -1,6 +1,7 @@
 import StateLogic from "@/lib/game/state-logic.js";
 import { once } from "./request-once";
 import * as Spec from "@/lib/game/game-spec/index.js";
+import { draftKindOf } from "@/lib/game/action-items.js";
 import { asItStands, finaleEpisode, keepsAnswers, leagueAnswers, storedAnswers, type AnswerRow } from "./answer-points";
 import { sheetOf } from "./answers";
 import { gameView, weekProgress, type GameRefIn, type GameView, type UserOf, type WeekProgress } from "@/lib/game/game-view";
@@ -852,11 +853,15 @@ async function readViewWithCalls(user: SessionUser, seasonId: string, h: GameHer
     const G = StateLogic.GhostLogic;
     const start = G.lateJoinOf(h.state, h.playerId)?.startEpisode;
     const pool = G.needsTeam(h.state, h.playerId) && Number.isInteger(start) ? G.draftPool(h.state, start as number, !G.sharedJoin(h.state)) : null;
+    const draft = G.draftsTogether(h.state) && !G.draftDone(h.state) ? (StateLogic.DraftLogic.isStarted(h.state) ? "live" : "waiting") : null;
+    const kind = draft ? draftKindOf(h.state) : null;
     view.pace = {
       others: othersIn(h.state, h.playerId, h.marks),
       last: Math.max(0, ...h.state.episodes.map((e) => e.number)),
-      team: pool ? { need: Math.min(G.teamSize(h.state), pool.length), pool } : null,
-      draft: G.draftsTogether(h.state) && !G.draftDone(h.state) ? (StateLogic.DraftLogic.isStarted(h.state) ? "live" : "waiting") : null,
+      team: pool ? { need: Math.min(G.teamSize(h.state), pool.length), pool, ...teamBudget(h.state, start as number, pool) } : null,
+      draft,
+      ...(draft ? { by: kind === "draw" ? "hat" : kind === "auction" ? "bids" : "turns" } : {}),
+      ...(kind === "auction" ? { yours: StateLogic.AuctionLogic.hasLocked(h.state, h.playerId) } : {}),
       gather: gatherOf(h.state, h.mark, h.playerId),
     };
   }
@@ -895,6 +900,17 @@ async function readViewWithCalls(user: SessionUser, seasonId: string, h: GameHer
     if (picked) view.winners = picked;
   }
   return view;
+}
+
+/** What a team to pick has to spend, and what each of `pool` costs then: the prices as they stood before `start`, by the check the pick is held to
+ *  (GhostLogic.teamAt). Nothing for a game that prices nobody. */
+function teamBudget(state: LeagueState, start: number, pool: string[]): { budget?: { total: number; price: Record<string, number> } } {
+  if (!StateLogic.BudgetLogic.priced(state)) return {};
+  const then = StateLogic.SpoilerLogic.viewThrough(state, Math.max(0, start - 1));
+  const total = StateLogic.BudgetLogic.cap(then);
+  if (total === null) return {};
+  const prices = StateLogic.PriceLogic.prices(then);
+  return { budget: { total, price: Object.fromEntries(pool.map((id) => [id, prices.get(id) ?? 0])) } };
 }
 
 function refOf(g: Game): GameRefIn {

@@ -85,7 +85,7 @@ export function movesOf(g: GameView, o: MoveContext): YourMove[] {
       found.push({
         ...room,
         title: soon.title,
-        line: soon.due ? soon.line : d.kind === "blind" ? "Pick in private, reveal together" : place >= 0 ? `You pick ${ordinal(place + 1)} · star who you want first` : "Star who you want first",
+        line: soon.due || d.kind === "draw" ? soon.line : d.kind === "blind" ? "Pick in private, reveal together" : place >= 0 ? `You pick ${ordinal(place + 1)} · star who you want first` : "Star who you want first",
         action: "Draft room",
         due: soon.due,
       });

@@ -152,7 +152,7 @@ const list = (xs: string[]) => (xs.length < 3 ? xs.join(" and ") : `${xs.slice(0
 
 /** An own-pace game's moment before (or between) episodes: drafting together, picking your team, waivers everyone waits for
  *  (GameView.pace; pace-plate.tsx has the sport's plates). Null when it has none. */
-export function paceMove(g: Pick<GameView, "pace" | "catchUp" | "yourRole" | "archived">, ep: (n: number) => string, o: { draftHref: string; waiversHref: string }): CardMove | null {
+export function paceMove(g: Pick<GameView, "pace" | "catchUp" | "yourRole" | "archived">, ep: (n: number) => string, o: { draftHref: string; waiversHref: string; /** What yours is called ("teams" where the show's people are teams: show-words.ts yourTeam). */ own?: "team" | "teams" }): CardMove | null {
   const p = g.pace;
   if (!p || g.archived) return null;
   const week = g.catchUp?.week ?? 1;
@@ -160,12 +160,16 @@ export function paceMove(g: Pick<GameView, "pace" | "catchUp" | "yourRole" | "ar
   if (p.draft) {
     const live = p.draft === "live";
     const runs = g.yourRole === "commissioner" || g.yourRole === "admin";
-    const how = `Take turns picking from who was still in before ${ep(week)}`;
-    if (live) return { ...base, key: "pace", kind: "pace-draft", title: "The draft's on", line: how, action: "Draft", go: { href: o.draftHref } };
-    if (runs) return { ...base, key: "pace", kind: "pace-draft", title: "Draft together", line: `${how}. Start it once you're all here`, action: "Start the draft", go: { start: "draft" } };
-    return { ...base, key: "pace", kind: "pace-draft", title: "Draft together", line: "Whoever started the game starts the draft, once you're all here", action: "Draft room", due: false, go: { href: o.draftHref } };
+    // How the teams come: in turns, out of a hat, or by bids in secret (nobody takes turns picking for the last two).
+    const [hat, bids] = [p.by === "hat", p.by === "bids"];
+    const from = `who was still in before ${ep(week)}`;
+    const how = hat ? `Everyone's dealt theirs at random from ${from}` : bids ? `Everyone bids in secret on ${from}` : `Take turns picking from ${from}`;
+    if (live && bids && p.yours) return { ...base, key: "pace", kind: "pace-draft", title: "Your bids are in", line: "The teams come once everyone's are", action: "Change", due: false, go: { href: o.draftHref } };
+    if (live) return { ...base, key: "pace", kind: "pace-draft", title: bids ? "Place your bids" : "The draft's on", line: how, action: bids ? "Bid" : "Draft", go: { href: o.draftHref } };
+    if (runs) return { ...base, key: "pace", kind: "pace-draft", title: hat ? "Draw the teams" : bids ? "Open the bidding" : "Draft together", line: `${how}. ${hat ? "Draw them" : bids ? "Open it" : "Start it"} once you're all here`, action: hat ? "Draw them" : bids ? "Open it" : "Start the draft", go: { start: "draft" } };
+    return { ...base, key: "pace", kind: "pace-draft", title: hat ? "The teams aren't drawn yet" : bids ? "The bidding isn't open yet" : "Draft together", line: `Whoever started the game ${hat ? "draws them" : bids ? "opens it" : "starts the draft"}, once you're all here`, action: "Draft room", due: false, go: { href: o.draftHref } };
   }
-  if (p.team) return { ...base, key: "pace", kind: "pace-team", title: "Pick your team", line: `${p.team.need} from who was still in before ${ep(week)}, yours for the whole game`, action: "Pick", go: { sheet: "team" } };
+  if (p.team) return { ...base, key: "pace", kind: "pace-team", title: `Pick your ${o.own ?? "team"}`, line: `${p.team.need} from who was still in before ${ep(week)}, yours for the whole game`, action: "Pick", go: { sheet: "team" } };
   if (p.gather) {
     const lost = list(p.gather.lost.map((l) => `${firstName(l.name)} went home from ${l.yours ? "your" : `${l.team}'s`} team`));
     // Nobody of yours left: theirs to choose, nothing of yours is due.

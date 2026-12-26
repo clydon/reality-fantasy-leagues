@@ -138,7 +138,7 @@ import { CallTally } from "../sports/call-card";
 import { openStartGame } from "../couch/start-game";
 import { openGif, showLabel } from "./react";
 import { useOpenReveal, useRevealAsk } from "./reveal";
-import { movedIn, moveWordOf, paceReveal, usePaceReveal } from "./pace-plate";
+import { movedIn, moveWordOf, paceReveal, TeamFirst, teamlessFor, usePaceReveal } from "./pace-plate";
 import { SeenAlready, useSeenAlready } from "./seen-already";
 import { buzz } from "./buzz";
 
@@ -949,12 +949,15 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   useEffect(() => {
     if (!lockDue || lockTried.current === n) return;
     lockTried.current = n;
-    void lockIn(n, `Locked in for ${epName(show.words, n)}. Enjoy it.`, true).then(async (ok) => {
+    // (With no team in any game it closes, there's nothing of yours in: it isn't called locked in.)
+    const closing = (show.play ?? []).filter((g) => !g.archived && !g.stageOf && (g.late?.episode === n || (g.catchingUp && g.catchUp?.week === n && g.watching == null)));
+    const nobody = closing.length > 0 && closing.every((g) => !!(g.pace?.team || g.pace?.draft));
+    void lockIn(n, nobody ? `Enjoy ${epName(show.words, n)}.` : `Locked in for ${epName(show.words, n)}. Enjoy it.`, true).then(async (ok) => {
       if (!ok) return;
       rvRef.current = "";
       await loadRef.current(clockAt(clockRef.current, wallClock()), false);
     });
-  }, [lockDue, n, lockIn, show.words]);
+  }, [lockDue, n, lockIn, show.words, show.play]);
   // Your games as read before airtime have no window open yet: once it runs, they're read again (once), so the lock sees it.
   const reread = useAfterSave();
   const rereadFor = useRef<number | null>(null);
@@ -2331,6 +2334,8 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
         ) : (
           <StartPanel show={show} episode={n} saved={saved} runtimeMs={runtimeMs} onStart={start} onCarry={carryOn} onSetWhere={() => { start("stream", 0); setSheet("time"); }} onClose={close} ads={adsChoice} alone={door?.turn ? { just, choose: () => turnedBy(false) } : null} />
         ))}
+      {/* A game with no team of yours yet: asked for once, before the episode that would go by without one. */}
+      {phase === "start" && <TeamFirst show={show} n={n} />}
       {phase === "end" && (
         <EndPanel
           show={show}
@@ -2480,7 +2485,9 @@ function StartPanel({ show, episode: n, saved, runtimeMs, onStart, onCarry, onSe
   // At your own pace a move not made for it (bets, answers, a pick), said here too: this is the last screen before the episode, and the way
   // in on Tonight is right beside it.
   const paceOn = resume ? null : paceReveal(show);
-  const unmade = paceOn?.n === n && (!locking || locks) ? paceOn.games.filter((g) => !movedIn(g) && !shownLocks.some((l) => l.leagueId === g.leagueId)) : [];
+  const unmade = paceOn?.n === n && (!locking || locks) ? paceOn.games.filter((g) => !movedIn(g) && !g.pace?.team && !g.pace?.draft && !shownLocks.some((l) => l.leagueId === g.leagueId)) : [];
+  // No team yet in a game of yours: asked for as this opened (TeamFirst), so only a way back to it here, never the yellow over Start.
+  const teamless = resume ? [] : teamlessFor(show, n);
   const ahead = onIt.filter((w) => w.at > 5000).sort((a, b) => b.at - a.at)[0] ?? null;
   // Seen it already, or here by mistake: said as plainly as Start. (Nothing on this screen writes: the X leaves it all as it was.)
   const seen = useSeenAlready(show, n, onClose);
@@ -2548,7 +2555,7 @@ function StartPanel({ show, episode: n, saved, runtimeMs, onStart, onCarry, onSe
   // Over the ways in: what locks, then the question about ads (your own clock only: the live airing has its ads), each once what goes above
   // it is in, so neither moves the other's buttons. Room's kept for them till they're in; with nothing to say after all, the art takes it.
   const asked = !soon && (resume ? resume.mode !== "live" : !live) && ads;
-  const over = (locking && (!locks || locks.length > 0)) || unmade.length > 0 || !!asked;
+  const over = (locking && (!locks || locks.length > 0)) || unmade.length > 0 || teamless.length > 0 || !!asked;
   return (
     <StartFrame
       data-watch-start={resume ? "back" : "start"}
@@ -2615,6 +2622,23 @@ function StartPanel({ show, episode: n, saved, runtimeMs, onStart, onCarry, onSe
       {over && (
         <>
           {!!shownLocks.length && locksPanel}
+      {teamless.length > 0 && (
+        <section data-start-teamless={teamless.length}>
+          <ul className="divide-y divide-border rounded-[4px] bg-card">
+            {teamless.map((g) => (
+              <li key={g.leagueId} className="flex min-h-[56px] items-center gap-3 py-2 pl-3 pr-2">
+                <span className="min-w-0 flex-1">
+                  <b className="block truncate text-row font-semibold">No team yet</b>
+                  <small className="block truncate text-body-small text-muted-foreground">{g.name}</small>
+                </span>
+                <a href={paths.gamePage(header.seasonId, g.leagueId)} className="nd-press relative inline-flex h-8 flex-none items-center rounded-[2px] px-2.5 text-body-small font-bold outline-1 -outline-offset-1 outline-edge after:absolute after:-inset-1.5">
+                  {g.pace?.team ? "Pick it" : "See it"}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {unmade.length > 0 && (
         <section data-start-unmade={unmade.length}>
           <p className="type-label text-muted-foreground">Before you start</p>
@@ -2622,11 +2646,11 @@ function StartPanel({ show, episode: n, saved, runtimeMs, onStart, onCarry, onSe
             {unmade.slice(0, 3).map((g) => (
               <li key={g.leagueId} className="flex min-h-[56px] items-center gap-3 py-2 pl-3 pr-2">
                 <span className="min-w-0 flex-1">
-                  <b className="block truncate text-row font-semibold">{moveWordOf(g) === "bets" ? "Your bets aren't in" : moveWordOf(g) === "answers" ? "Your answers aren't in" : moveWordOf(g) === "lineup" ? "Your lineup isn't set" : "Your pick isn't in"}</b>
+                  <b className="block truncate text-row font-semibold">{moveWordOf(g) === "bets" ? "Your bets aren't in" : moveWordOf(g) === "answers" ? "Your answers aren't in" : moveWordOf(g) === "lineup" ? "Your lineup isn't set" : moveWordOf(g) === "calls" ? "Your calls aren't in" : "Your pick isn't in"}</b>
                   <small className="block truncate text-body-small text-muted-foreground">{[g.name, g.sheet?.bank?.bonus ? `${g.sheet.bank.bonus} bonus bets for it` : null].filter(Boolean).join(" · ")}</small>
                 </span>
                 <a href={paths.gamePage(header.seasonId, g.leagueId)} data-lock-change className="nd-press relative inline-flex h-10 flex-none items-center rounded-[3px] bg-chyron px-4 text-row font-bold text-chyron-foreground">
-                  {moveWordOf(g) === "bets" ? "Bet" : moveWordOf(g) === "answers" ? "Answer" : moveWordOf(g) === "lineup" ? "Set it" : "Pick"}
+                  {moveWordOf(g) === "bets" ? "Bet" : moveWordOf(g) === "answers" ? "Answer" : moveWordOf(g) === "lineup" ? "Set it" : moveWordOf(g) === "calls" ? "Call" : "Pick"}
                 </a>
               </li>
             ))}

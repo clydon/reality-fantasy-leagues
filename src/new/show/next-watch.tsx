@@ -60,7 +60,7 @@ export function WatchOrSeen({ show, n, yellow, onSeen, seen, busy = false, class
       <Btn
         tone={yellow && !mid ? "must" : "optional"}
         data-watch-next={n}
-        className="min-w-0 flex-[1.35] px-2"
+        className="min-w-0 flex-[1.35] text-balance px-2"
         onClick={() => {
           before?.();
           nav.push(paths.watch(seasonId, n));
