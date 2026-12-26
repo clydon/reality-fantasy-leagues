@@ -399,6 +399,9 @@ const GAME = (g: unknown): GameOn | null => {
   return fine ? { event: x.event, league: x.league, mode: x.mode, starts: x.starts, teams: x.teams.map((t) => [t[0], t[1]] as [string, string]) } : null;
 };
 
+/** How many friends' rooms one connection may open in a day, so nobody can use the free day up for everyone. A family's Wi-Fi, or a night of showing it to people, is one connection: three was too few
+ *  (the user, 2026-12-26: "yes, raise it to ten"). The page says it in no number (src/play/app.tsx WHY). */
+const OPENS = 10;
 /** How long the door's count is good for, in seconds: less while there's a lobby with only a few in it, where one more is news. */
 const HALL_S = (x: Door) => (!x.on || !Object.values(x.games).some((g) => g.n < 6) ? 60 : 20);
 /** Every team there is, by the name a game has it by. A lobby's teams are strangers' to read, and the first of them in says what they're called. */
@@ -442,7 +445,7 @@ export default {
       const m = (await req.text().then((t) => (t.length < 2_000 ? JSON.parse(t) : null)).catch(() => null)) as { game?: unknown; key?: unknown } | null;
       const game = GAME(m?.game);
       if (!game || typeof m?.key !== "string" || m.key.length < 16 || m.key.length > 64) return say({ why: "bad" }, 400);
-      if (!(await gate.mayOpen(Number(env.TEST) || 3))) return say({ why: "lots" }, 429);
+      if (!(await gate.mayOpen(Number(env.TEST) || OPENS))) return say({ why: "lots" }, 429);
       for (let i = 0; i < 8; i++) {
         const code = codeFrom(Math.random);
         if (await env.ROOMS.get(env.ROOMS.idFromName(code)).open(code, game, m.key)) return say({ code });
