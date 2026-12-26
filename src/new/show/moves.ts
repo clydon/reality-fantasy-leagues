@@ -99,7 +99,7 @@ export function moveCard(m: Move, seasonId: string, twin: boolean, paced = false
       return { key, title: m.episode != null ? `Choose ${epAt(m.episode)}'s twist` : m.text, line: `${[m.detail, when ? `by ${when}` : null].filter(Boolean).join(" · ")}${which}`, action: "Choose", href: paths.gamePage(seasonId, m.leagueId) };
     case "calls":
       if (m.late) return { key, title: m.text, line: `Weekly Calls · before you start watching${which}`, action: "Call it", call: m.episode ?? undefined, leagueId: m.leagueId };
-      return { key, title: m.text, line: `Weekly Calls · closes at airtime${when ? ` · ${when}` : ""}${which}`, action: "Call it", call: m.episode ?? undefined, leagueId: m.leagueId };
+      return { key, title: m.text, line: `Weekly Calls · closes ${when ?? "at airtime"}${which}`, action: "Call it", call: m.episode ?? undefined, leagueId: m.leagueId };
     case "questions": {
       // "Answer 1 more (3 of 4 answered)": the title, and how many in the line. One question by what you do ("Pick who wins": due-words.js).
       const [, title, more] = /^(.*?)\s*\((.*)\)$/.exec(m.text) ?? [null, m.text, null];

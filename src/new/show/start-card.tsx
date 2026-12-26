@@ -4,7 +4,7 @@ import { dayOnly } from "@/lib/game/day-only";
 import { useState } from "react";
 import { epName } from "@/lib/game/show-words";
 import { useWatchCard, type GameView } from "../data";
-import { dayDiff, hourOf, lockTime } from "../clock";
+import { dayDiff, hourOf, lockOf, lockTime } from "../clock";
 import { airedWords } from "./tonight/words";
 import { knownMark } from "../couch/where";
 import { gameMark } from "../ui/game-mark";
@@ -375,7 +375,7 @@ export function plateOf(show: ShowData, sit: StartSit, open: { game: (leagueId: 
   const up = show.upNext;
   // By when, while it's still to air; after that it waits for you to start, which is what the plate's name says.
   const later = groups.find((g) => g.ahead?.must)?.ahead?.at;
-  const by = sit.kind === "early" && up?.airAt && !(show.play ?? []).every((g) => g.ownPace) ? `by ${lockTime(Date.parse(up.airAt))}` : later ? `by ${lockTime(Date.parse(later))}` : undefined;
+  const by = sit.kind === "early" && up?.airAt && !(show.play ?? []).every((g) => g.ownPace) ? `by ${lockTime(lockOf(up)!)}` : later ? `by ${lockTime(Date.parse(later))}` : undefined;
   return { tone, by, tag: epName(show.words, sit.n, "tag"), title: "Before you watch", line: null, night: { groups, episode: sit.n, onAir: !!up?.live && up.number === sit.n, name: epName(show.words, sit.n) } };
 }
 

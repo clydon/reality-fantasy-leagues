@@ -627,12 +627,19 @@ const roundKey = (r: Read, ep: number) => r.facts.trivia?.get(ep) ?? [];
 const playedOf = (r: Read, userId: string | null, ep: number, ids: string[]) =>
   userId && ids.length ? playedInSheet(userId, roundKey(r, ep)[0]?.seasonId ?? r.seasonId, ep - 1, ids) : Promise.resolve(new Set<string>());
 
+/** An episode's start as this game closes by it, from the schedule: at midnight as the day begins where nobody has said the hour and it's played live
+ *  (schedule.ts locksAt; air-times.ts stamps the game's own the same). */
+function startsAt(r: Read, n: number): string | null {
+  const e = r.schedule?.episodes.find((x) => x.number === n);
+  return (StateLogic.GhostLogic.ownPace(r.h.state) ? null : e?.locksAt) ?? e?.airAt ?? null;
+}
+
 /** The episode whose start closes a question, and its air time (the league's, else the schedule's). */
 function closing(r: Read, q: Question, episode: number): { at: number | null; airAt: string | null } {
   const at = StateLogic.AnswerLogic.closesAt(r.h.state, q, episode, r.finale?.number ?? null);
   if (at === null) return { at, airAt: null };
   const ep = r.h.state.episodes.find((e) => e.number === at);
-  return { at, airAt: ep?.airsAt ?? r.schedule?.episodes.find((e) => e.number === at)?.airAt ?? null };
+  return { at, airAt: ep?.airsAt ?? startsAt(r, at) };
 }
 
 /** A13: your stored trivia answer at a window, { id: option } ({} when none). */
@@ -654,14 +661,14 @@ function opensLater(r: Read, q: Question): number | null {
   const finale = r.finale?.number ?? null;
   const n = StateLogic.AnswerLogic.opensAfter(r.h.state, q, finale);
   if (n === null) return null;
-  const airAt = r.schedule?.episodes.find((e) => e.number === n)?.airAt ?? null;
+  const airAt = startsAt(r, n);
   return StateLogic.AnswerLogic.notOpenYet(r.h.state, q, { now: r.now.getTime(), finale, mark: r.h.mark, airAt }) ? n : null;
 }
 
 /** How many of the game's episodes have started now (A9: when an answer is made), the schedule's air time for one the league
  *  hasn't made yet. */
 const startedNow = (r: Read) =>
-  StateLogic.AnswerLogic.started(r.h.state, { now: r.now.getTime(), airAtOf: (n) => r.schedule?.episodes.find((e) => e.number === n)?.airAt ?? null });
+  StateLogic.AnswerLogic.started(r.h.state, { now: r.now.getTime(), airAtOf: (n) => startsAt(r, n) });
 
 /** Step C6 part 2: a ticket's read: what it's built from, its legs, what it pays for each number right from its least; else null. */
 function ticketView(q: Question): QuestionView["ticket"] {
@@ -753,7 +760,7 @@ const yourPoints = (r: Read, points: Map<string, number>) => (r.walk ? (r.walk.t
  *  your mark while it's still open for you. None after the game ended early as far as you've seen (step A11 part 2b: a race won,
  *  one left; answerQuestions refuses an answer after it as the league stands). */
 const weekOf = (r: Read) => {
-  const n = StateLogic.AnswerLogic.lateEpisode(r.h.state, r.h.mark, { now: r.now.getTime(), airAtOf: (e) => r.schedule?.episodes.find((x) => x.number === e)?.airAt ?? null, player: r.h.playerId || null });
+  const n = StateLogic.AnswerLogic.lateEpisode(r.h.state, r.h.mark, { now: r.now.getTime(), airAtOf: (e) => startsAt(r, e), player: r.h.playerId || null });
   return n !== null && StateLogic.KnockoutLogic.endedBefore(r.view, n) ? null : n;
 };
 
@@ -1338,7 +1345,7 @@ async function answerAt(user: SessionUser, seasonId: string, leagueId: unknown, 
     await withLeagueLock(h.game.leagueId, (s) => {
       for (const w of stateWrites) {
         // The lock again, under the league's own lock (the stamped state).
-        if (StateLogic.AnswerLogic.closed(s, w.q, 0, { now: now.getTime(), finale: r.finale?.number ?? null, airAt: r.finale?.airAt ?? null })) throw new HttpError(409, `"${w.q.ask}" is closed`);
+        if (StateLogic.AnswerLogic.closed(s, w.q, 0, { now: now.getTime(), finale: r.finale?.number ?? null, airAt: r.finale ? startsAt(r, r.finale.number) : null })) throw new HttpError(409, `"${w.q.ask}" is closed`);
         if (w.q.id === "winner") StateLogic.setFinaleWinnerPick(s, h.playerId, (w.value as string | null) ?? null);
         else {
           const list = Array.isArray(w.value) ? (w.value as string[]) : w.value ? [w.value as string] : [];

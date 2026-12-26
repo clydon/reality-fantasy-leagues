@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { DoorClosed, LogOut } from "lucide-react";
+import { ChevronRight, DoorClosed, LogOut, Users } from "lucide-react";
 import { useMe } from "../session";
 import { Avatar } from "./bars";
 import { ComeInChip, ComeInSheet, CouchRow, WhoCan, type LettersOn } from "./come-in";
@@ -53,6 +53,8 @@ type Props = {
   letters?: LettersOn | null;
   /** Here by somebody else's letters: the way out for good. */
   onLeave?: (() => void) | null;
+  /** Watching it with everybody instead (a game's public lobby: sports/lobbies.tsx), where there's one: how many are in, and in. */
+  everybody?: { here: number | null; go: () => void } | null;
 };
 
 /** With no signal nobody knows who's here: that's said in their place (signal.tsx). */
@@ -106,7 +108,7 @@ function fitting(here: InIt[], named: InIt | undefined, spare: number): Set<InIt
   return fit;
 }
 
-function WhosHere({ here: all, door, coming = null, known, onCatchUp, letters = null, onLeave = null }: Props) {
+function WhosHere({ here: all, door, coming = null, known, onCatchUp, letters = null, onLeave = null, everybody = null }: Props) {
   const me = useMe();
   const [open, setOpen] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -168,7 +170,7 @@ function WhosHere({ here: all, door, coming = null, known, onCatchUp, letters = 
       )}
     </span>
   );
-  const list = open && <HereList here={all} door={door} letters={letters} onCatchUp={onCatchUp} onLeave={onLeave} onAsk={() => setAsking(true)} onClose={() => setOpen(false)} />;
+  const list = open && <HereList here={all} door={door} letters={letters} onCatchUp={onCatchUp} onLeave={onLeave} everybody={everybody} onAsk={() => setAsking(true)} onClose={() => setOpen(false)} />;
   const edge = "relative z-[6] flex h-10 min-w-0 items-center gap-2 text-left text-detail font-semibold text-muted-foreground";
   if (chip)
     // The letters are a tap of their own, between the couch and whoever came by them: either side of them says who's here.
@@ -195,7 +197,7 @@ function WhosHere({ here: all, door, coming = null, known, onCatchUp, letters = 
       </>
     );
   // With nobody here and nobody who could be, there's nothing to open.
-  if (alone && !door && !onLeave)
+  if (alone && !door && !onLeave && !everybody)
     return (
       <p data-talk-here={0} className="flex h-10 min-w-0 items-center gap-2 text-detail font-semibold text-muted-foreground">
         {faces}
@@ -216,7 +218,7 @@ function WhosHere({ here: all, door, coming = null, known, onCatchUp, letters = 
 
 /** Everyone on it: you, those with you or apart by how much, then whoever's stopped, and why. Someone ahead: Catch up. Then who else can come in; or, for
  *  somebody here by the letters, the way out. */
-function HereList({ here, door, letters, onCatchUp, onLeave, onAsk, onClose }: Pick<Props, "here" | "door" | "letters" | "onCatchUp" | "onLeave"> & { /** Who can come in, opened. */ onAsk: () => void; onClose: () => void }) {
+function HereList({ here, door, letters, onCatchUp, onLeave, everybody, onAsk, onClose }: Pick<Props, "here" | "door" | "letters" | "onCatchUp" | "onLeave" | "everybody"> & { /** Who can come in, opened. */ onAsk: () => void; onClose: () => void }) {
   useSheetHistory(true, onClose);
   const me = useMe();
   const box = useRef<HTMLDivElement>(null);
@@ -271,6 +273,18 @@ function HereList({ here, door, letters, onCatchUp, onLeave, onAsk, onClose }: P
             )}
           </div>
         ))}
+        {everybody && (
+          <button type="button" data-watch-everybody={everybody.here ?? 0} onClick={everybody.go} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left">
+            <span className="mx-px grid size-8 flex-none place-items-center rounded-[3px] bg-secondary">
+              <Users className="size-[18px]" aria-hidden />
+            </span>
+            <span className="min-w-0 flex-1">
+              <b className="block text-row font-semibold">Watch with everybody</b>
+              <small className="block text-detail leading-snug text-muted-foreground">{everybody.here ? `${everybody.here} ${everybody.here === 1 ? "is" : "are"} in` : "Just bots so far"}</small>
+            </span>
+            <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
+          </button>
+        )}
         {letters ? (
           <WhoCan door={door} on={letters} onOpen={() => (onClose(), onAsk())} className={`${FOOT} min-h-[52px]`} />
         ) : onLeave ? (

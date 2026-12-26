@@ -257,6 +257,8 @@ export interface SeasonHeader {
 export interface UpNext {
   number: number;
   airAt: string | null;
+  /** When a live game closes for it, where that isn't as it starts (one whose hour nobody has said: midnight as its day begins). */
+  locksAt?: string;
   runtimeMin: number | null;
   title: string | null;
   note: string | null;

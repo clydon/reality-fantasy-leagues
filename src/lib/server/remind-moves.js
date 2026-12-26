@@ -48,7 +48,7 @@ function dayAlone(airAt, now, tz) {
  *
  * `moves` are their open items (each with leagueId, leagueName, text, kind, episode, and ownPace when it locks only as they
  * watch); `season` { id, label, ep?, tz? } (ep: the season's short word, shortEp; "Ep" when not given); `next` { number, airAt } the episode
- * they're for, or null; `byName` whoever sent it, or null for the hourly job's own; `verb` what they did, "sent a reminder" unless said (a
+ * they're for, or null; `out`, where its moves close before it's out: its own start, a day with no hour (day-only.js); `byName` whoever sent it, or null for the hourly job's own; `verb` what they did, "sent a reminder" unless said (a
  * friend's Nudge: "nudged you", BACKLOG 321); `tz` the reader's own time zone, else the season's.
  *
  * A move somebody behind can't make yet carries `after`, the episode to watch first: it's only said when nothing else is open, and the tap
@@ -78,9 +78,12 @@ function remindMessage(moves, season, next, byName, now = new Date(), verb = "se
     };
   const zone = tz || season.tz || "America/New_York";
   // Out that day at an hour nobody has said (day-only.js): by its eve it's tonight's to do, and the line under it says when it's out.
-  const bare = !!ahead && !paced && dayOnly(airAt.getTime());
-  const days = bare ? dayAlone(airAt, now, zone) : null;
-  const when = paced ? " before you watch" : bare && days <= 1 ? (days === 1 ? " tonight" : " now") : ahead ? ` by ${sayTime(airAt.getTime(), now.getTime(), zone)}` : "";
+  // Played live it closes at midnight as that day begins, which is what the title says (air-schedule.js dayLock).
+  const day = next && next.out ? new Date(next.out) : airAt;
+  const bare = !!day && !paced && dayOnly(day.getTime());
+  const days = bare ? dayAlone(day, now, zone) : null;
+  const shut = bare && dayOnly(airAt.getTime());
+  const when = paced ? " before you watch" : ahead && shut && days <= 1 ? (days === 1 ? " tonight" : " now") : ahead ? ` by ${sayTime(airAt.getTime(), now.getTime(), zone)}` : "";
   // Each move once, however many games ask it: "Pick who stays, set your lineup and 2 more".
   const asks = [...new Set(moves.map((m) => dueTitle(m.text)))].map((t, i) => (i ? lower(t) : t));
   const left = moves.length - Math.min(2, asks.length);
@@ -89,7 +92,7 @@ function remindMessage(moves, season, next, byName, now = new Date(), verb = "se
   return {
     title: `${many ? `${moves.length} things to do` : dueTitle(first.text)}${when}`,
     // Already out, or with no time to give: said here, since the title can't.
-    body: say(many ? list : first.leagueName, many ? null : dueNote(first.text), n && airAt && !ahead ? `${ep} ${n} is out` : n && bare && days <= 1 ? `${ep} ${n} is out ${days === 1 ? "tomorrow" : "today"}` : !when ? "Still open" : null),
+    body: say(many ? list : first.leagueName, many ? null : dueNote(first.text), n && bare && (days === 0 || days === 1) ? `${ep} ${n} is out ${days === 1 ? "tomorrow" : "today"}` : n && airAt && !ahead ? `${ep} ${n} is out` : !when ? "Still open" : null),
     next: first.page ? `/show/${season.id}/game/${first.leagueId}` : tab ? `/show/${season.id}/tonight?moves=${tab}&game=${first.leagueId}` : `/show/${season.id}/tonight`,
     tag,
   };

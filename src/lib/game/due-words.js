@@ -53,6 +53,13 @@ function sayTime(t, now, tz) {
     return off === 0 ? "today" : off < 7 ? part(q, "weekday") : `${part(q, "weekday")}, ${part(q, "month")} ${part(q, "day")}`;
   }
   const p = partsIn(t, tz);
+  // Midnight is the night it ends: "midnight tonight", "Saturday, midnight", never "Sun 12 AM".
+  if (part(p, "hour") === "12" && part(p, "minute") === "00" && part(p, "dayPeriod") === "AM") {
+    const q = partsIn(t - 1, tz);
+    const off = Math.round(dayNumber(q) - dayNumber(partsIn(now, tz)));
+    if (off === 0) return "midnight tonight";
+    return off < 7 ? `${new Intl.DateTimeFormat("en-US", { timeZone: tz || undefined, weekday: "long" }).format(new Date(t - 1))}, midnight` : `${part(q, "weekday")}, ${part(q, "month")} ${part(q, "day")}, midnight`;
+  }
   const hour = `${part(p, "hour")}${part(p, "minute") === "00" ? "" : `:${part(p, "minute")}`} ${part(p, "dayPeriod")}`;
   const days = Math.round(dayNumber(p) - dayNumber(partsIn(now, tz)));
   const h24 = (Number(part(p, "hour")) % 12) + (part(p, "dayPeriod") === "PM" ? 12 : 0);

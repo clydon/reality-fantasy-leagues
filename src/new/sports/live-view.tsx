@@ -23,6 +23,7 @@ import { panelThreads, useAmount, useSilenced } from "../ui/reddit-panel";
 import { useRedditPacer, useRedditTalk } from "../ui/reddit-pacer";
 import { Talk, type TalkLine } from "../ui/talk";
 import { Here, lastHeard, type CouchDoor, type InIt } from "../ui/here";
+import { lobbyTime, useEverybody } from "./lobbies";
 import { couchDoor } from "../ui/couch-door";
 import { sayAlone, unsayAlone, useAloneRoom } from "./alone";
 import { EndedPlate, useGameLetters, useRoomLook } from "./letters";
@@ -2072,6 +2073,7 @@ function LiveChat(p: {
   useOnGame(p.league, p.room, p.event, () => ({ clock: p.live || !Number.isFinite(p.moment) ? null : p.moment, running: p.running, told: p.live && p.asOf != null && Date.now() - p.asOf < TOLD_MS }));
   // As of the poll's last answer, every 5 s.
   const wall = roomRead.dataUpdatedAt;
+  const everybody = useEverybody(p.league, p.event, !p.over && lobbyTime(p.eventAt, nowT));
   const inHere = (room?.here ?? []).map((h): InIt => ({ ...placeOf(h), guest: h.guest && letters.row(h.userId) }));
   function placeOf(h: NonNullable<RoomChat["here"]>[number]): InIt {
     if (h.agoMs >= PRESENT_MS) return { id: h.userId, name: h.name, ...(h.live || h.running ? { state: "lost", where: lastHeard(h.agoMs) } : { state: "paused", where: "paused" }) };
@@ -2218,7 +2220,7 @@ function LiveChat(p: {
           mine: yourTeam ? subredditOf(p.league, yourTeam.abbreviation) : null,
         }}
         onPanel={p.mid.setPanel}
-        left={<Here on="game" missed={p.mid.missed} here={[...inHere, ...letters.away(inHere.map((h) => h.id))]} door={p.door} known={p.just || !p.room || !!room || !!p.ended} letters={letters.on} onLeave={p.onLeave} />}
+        left={<Here on="game" missed={p.mid.missed} here={[...inHere, ...letters.away(inHere.map((h) => h.id))]} door={p.door} known={p.just || !p.room || !!room || !!p.ended} letters={letters.on} onLeave={p.onLeave} everybody={p.onLeave || p.ended ? null : everybody} />}
         // (A guest puts nothing in front of the couch, and there's nothing left to add to once they're out.)
         finder={
           p.onLeave || p.ended
