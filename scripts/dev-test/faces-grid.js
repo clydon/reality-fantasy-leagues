@@ -20,7 +20,6 @@ const P = jiti("../../src/lib/people.ts");
 
 const [what = "cast", ...args] = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}=${d}`).slice(k.length + 3);
-const LOOK = arg("look", D.LOOK);
 const OUT = path.resolve(arg("out", path.join(".ui-atlas", "faces", `${what}.png`)));
 const hue = (i) => P.SPREAD[i % P.SPREAD.length];
 
