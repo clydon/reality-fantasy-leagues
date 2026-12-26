@@ -20,6 +20,14 @@ puts its build notes in its plan, not here.
 ## Live (production = origin/master: the clock's episode write-ups fixed, pushed 2026-12-06 night)
 
 Newest first. The plan or archive section named holds the detail.
+- **Somebody's out, pick someone new, in every show's game: built, not released** (2026-12-25; shared teams on `levers` and `levers-fixes`, in release-522 already; one of a kind, your own pace, the merge and the end of Waivers for a show on `levers-3`, with release-522
+  joined in; [replacements-build.md](design-round/replacements-build.md)). No migration. Somebody of yours goes home, you tap who you want instead, and they're in; one of a kind and live, whoever's behind goes first. No show's game has a waiver week, a claim or a window,
+  and its old page's address goes to the game. A sport keeps its own.
+  - *Look at once it's live:* each of the couch's three leagues, as somebody who runs it and as somebody who plays. In one at your own pace, the weeks that ran ahead of everybody are taken back the first time anything's saved in it, so whoever has lost somebody is asked ("Replace …" on
+    Home, the Games tab and the game's page) as they get there. The hourly job's lines in the logs start `[waivers]`.
+  - *The way back:* the release before it, as any other. Tried on the copy's 43 games and on made-up ones in the middle of their season: 5.21 scores everything played the same, whoever's been picked stays, nobody's asked twice, and a place still empty has a waiver week again.
+  - *Left:* BACKLOG 862 and 995 (a sport's), 991, 994, 996 (a release after this one), 997. Slice 7, a sport's own round, is nobody's yet.
+  - *To reuse:* `check-replace.js` (every way of picking, on real pages; `--only=`), `before-world.js` (a game in the middle of its season as the release before left it, opened on this one), `settle-as-you-go.js` (whose turn it is, against 6,000 waiver weeks).
 - **A friend's four letters, on the couch's own watch along of a game: built, not released** (2026-12-25, branch `one-room-2`, over `one-room-1`; [one-room-shape.md](design-round/one-room-shape.md), "3, the first piece, as built"). **Migration 0522.** gameyourshow.com/AKRM opens on whose it is and who wins, then a name, and they're in the
   talk with no password; Caddy's file is as it was. Anything new in the live view that asks by the couch's id has nobody to ask for a guest: `roomId` is the talk's, `couchId` is null (`live-view.tsx`). Left: BACKLOG 1000 (the questions, then an episode), 1005 to 1007. To reuse: `check-letters.js` (somebody trying each way of spoiling it; `--propped` takes
   twenty stops away in turn), `check-letters-pages.js` (two phones on real pages), and `every-door.js`.
