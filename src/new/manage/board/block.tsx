@@ -467,7 +467,8 @@ const Arrow = ({ small = false }: { small?: boolean }) => <ArrowRight className=
 
 export function OutArt({ to, small = false }: { to: Of<"out">["to"]; small?: boolean }) {
   const { p, sport } = useBoard();
-  const [w, h] = small ? [24, 30] : [32, 38];
+  // (Four things in a row have to fit a third of a small phone.)
+  const [w, h] = to === "short" ? (small ? [22, 28] : [28, 34]) : small ? [24, 30] : [32, 38];
   const other = useSome(3);
   const came = p.came ?? other;
   const gone = <Cast face={p.gone} w={w} h={h} out />;
