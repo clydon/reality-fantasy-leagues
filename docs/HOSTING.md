@@ -1234,6 +1234,11 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **December 26 6:41 PM ET, on the user's yes (6:33 PM) for the counting, and under the standing word for the rest (`fcfe0b51d`, branches `games-empty` and `story-stats`, migration 0535): release 5.34, a show nobody plays yet opens on its best game, and what a story's known for is counted by whoever watches** ([PLAN-play.md](PLAN-play.md), "A show nobody plays yet"; [PLAN-story-games.md](PLAN-story-games.md)).
+  437 tests that name its files, 436 passed, 1 skipped; the whole set had run on each branch. Up in 3 seconds.
+  - **The migration** adds `story_counts` (a person's own tally: who, what, which episode, how many) and changes nothing. It's backed up.
+  - **Nothing new is asked** of any AI: opening a Games tab writes nothing.
+  - **The way back:** rollback.sh to 5.33.
 - **December 26 5:43 PM ET, under the standing word (`b6bf0ee56`, branch `party-logos`, no migration): release 5.33, your couch's own pictures for the teams in a party** ([PLAN-guests.md](PLAN-guests.md)). 260 tests that name its files, 259 passed, 1 skipped. Up in 2 seconds.
   - **One more thing the party's page asks of the app:** `/api/party/pictures`, for whoever's signed in and nobody else (401 without a session: tried on the live site), the pictures of couches they're on now, made small, never kept. The Caddyfile's rule is the same folder, so it didn't change.
   - **The way back:** rollback.sh to 5.32.
