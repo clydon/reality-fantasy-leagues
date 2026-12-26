@@ -5,13 +5,12 @@
 import { useEffect, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { Wordmark } from "../new/ui/bars";
-import { SITE } from "./base";
 import { hourOf, type Card } from "./board";
 import { CodeBox } from "./code";
-import { Cells, Halves, type Offer } from "./door";
+import { Cells, LastNight, Way, type Offer } from "./door";
 import { lobbyFor, wasIn, type Me } from "./keep";
 import { MeRow } from "./me";
-import { Bar, Fields, Fit } from "./parts";
+import { Bar, Fields, Fit, Halves } from "./parts";
 import { Face } from "./pet";
 import { lobbies, type Lobbies, type Look } from "./room/link";
 
@@ -50,7 +49,7 @@ function whenOf(c: Card, now: number, large: boolean): string {
 const nameOf = (c: Card) => c.teams.map((t) => t.name).join(" at ");
 const Dot = () => <i aria-hidden className="size-2 flex-none rounded-full bg-live" />;
 
-export function OpenDoor({ me, onMe, offer, onPlay, lobbies: is, tonight, onLobby, code, onCode, look, onJoin, onStart }: { me: Me | null; onMe: (me: Me) => void; offer: Offer | null; onPlay: (c: Card) => void; lobbies: Lobbies | null; /** The nearest first. */ tonight: Card[]; onLobby: (c: Card) => void; code: string; onCode: (x: string) => void; look: Look | null; onJoin: () => void; onStart: () => void; full?: string }) {
+export function OpenDoor({ me, here = false, last = null, onMe, offer, onPlay, lobbies: is, tonight, onLobby, code, onCode, look, onJoin, onStart }: { me: Me | null; /** Signed in. */ here?: boolean; /** A night that's over, and nobody's kept: back to its last page. */ last?: { teams: string; open: () => void } | null; onMe: (me: Me) => void; offer: Offer | null; onPlay: (c: Card) => void; lobbies: Lobbies | null; /** The nearest first. */ tonight: Card[]; onLobby: (c: Card) => void; code: string; onCode: (x: string) => void; look: Look | null; onJoin: () => void; onStart: () => void; full?: string }) {
   const found = look && "found" in look ? look.found : null;
   const shut = found?.door === "no" && !wasIn(found.code);
   const [now, setNow] = useState(() => Date.now());
@@ -74,9 +73,7 @@ export function OpenDoor({ me, onMe, offer, onPlay, lobbies: is, tonight, onLobb
         <span className="block origin-left scale-[.86]">
           <Wordmark />
         </span>
-        <a href={`${SITE}/signin`} className="nd-press flex h-11 items-center text-row font-bold focus-visible:outline-2 focus-visible:outline-white">
-          Sign in
-        </a>
+        <Way here={here} />
       </header>
       <form
         className="px-4 pt-3"
@@ -91,16 +88,17 @@ export function OpenDoor({ me, onMe, offer, onPlay, lobbies: is, tonight, onLobb
           {found && shut ? (
             <Bar disabled title="Not just now" line="Ask them to open it, or join in below" tone="glass" data="join" />
           ) : found ? (
-            <Bar type="submit" title="Play" data="join" line={wasIn(found.code) ? "Back to your place" : found.full ? "It’s full, so on your own: the same questions" : found.door === "ask" ? `Asks ${found.host.name} first` : "Nothing to sign up for"} end={<ChevronRight className="size-7" strokeWidth={2.75} aria-hidden />} />
+            <Bar type="submit" title="Play" data="join" line={wasIn(found.code) ? "Back to your place" : found.full ? "It’s full, so on your own: the same questions" : found.door === "ask" ? `Asks ${found.host.name} first` : here ? "The night’s kept for you" : "Nothing to sign up for"} end={<ChevronRight className="size-7" strokeWidth={2.75} aria-hidden />} />
           ) : (
             <button type="button" data-bar="start-one" onClick={onStart} className="nd-press flex h-[58px] w-full items-center justify-between rounded-[3px] bg-white/[.14] px-3.5 text-left focus-visible:outline-2 focus-visible:outline-white">
-              <b className="text-body font-bold">Start a party for your friends</b>
+              <b className="text-body font-bold">Watch along with your friends</b>
               <ChevronRight className="size-5" aria-hidden />
             </button>
           )}
         </div>
       </form>
       <section data-no-code className="px-4 pb-[calc(20px+env(safe-area-inset-bottom,0px))] pt-6">
+        {last && <LastNight {...last} />}
         <h2 className="type-caption gl-26 mb-2.5 leading-none">No code? Join in</h2>
         <button type="button" data-lobby={lead.event} data-here={inLead?.n ?? 0} onClick={() => onLobby(lead)} className="nd-press relative isolate block w-full overflow-hidden rounded-[4px] px-4 pb-3.5 pt-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
           <Halves teams={lead.teams} />

@@ -36,7 +36,7 @@ const NEXT: Record<string, [string, string, string][]> = {
     ["sp-margin", "By how much", "The winner and the margin"],
     ["sp-props", "Three calls", "The winner, a top player, the total"],
     ["sp-bank", "With a bank", "Bet points on every call"],
-    ["sp-game-draft", "A draft", "Three players each, tonight only"],
+    ["sp-game-draft", "Fantasy draft", "Three players each, tonight only"],
     ["season", "All season", "Pick every one of their games"],
   ],
 };
@@ -217,7 +217,7 @@ export function SportRange({ gm, input, sport, bases, marks, game, tells, onOpen
 /** A sport's kinds in a line that fits under a small picture. */
 const SHORT: Record<string, string> = {
   "sp-game-draft": "3 players each",
-  "sp-pick-a-few": "Pick 3 players",
+  "sp-pick-a-few": "Fantasy points",
   "sp-scorer-pool": "A point a score",
   "sp-props": "Three calls",
   "sp-margin": "By how much?",
@@ -227,11 +227,11 @@ const SHORT: Record<string, string> = {
   "sp-bank": "Bet your points",
   "sp-parlay": "Both right: triple",
   "sp-cap": "Stay under a cap",
-  "sp-week-draft": "Draft 3 for it",
+  "sp-week-draft": "3 players each",
   "sp-pickem": "Every game",
   "sp-confidence": "Surest first",
-  "sp-league": "You vs a friend",
-  "sp-points": "Most points wins",
+  "sp-league": "Head to head",
+  "sp-points": "Fantasy points",
   "sp-bestball": "No lineups to set",
   "sp-cats": "Win more stats",
   "sp-roto": "Ranked by stat",

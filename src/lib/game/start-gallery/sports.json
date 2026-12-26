@@ -28,19 +28,19 @@
   "bases": [
     {
       "id": "sp-league", "sports": ["football", "basketball", "baseball", "hockey", "soccer"], "cat": "fantasy", "on": ["slate"], "fill": 6,
-      "name": "Head-to-head points", "aka": ["season-long", "redraft", "head-to-head fantasy"], "plain": "Draft a team; face a friend each week",
-      "about": "Draft a full roster and set your lineup. Each week your starters' points face one of the couch's teams, and the most wins takes the season.",
+      "name": "Fantasy league", "aka": ["head-to-head points", "season-long", "redraft", "head-to-head fantasy"], "plain": "Head to head: face a friend each week",
+      "about": "Draft a full roster and set your lineup. Each week your starters' fantasy points face one of the couch's teams, and the most wins takes the season.",
       "effort": "Set your lineup each day", "len": "Season",
       "spec": { "standard": "season" },
       "by": {
-        "football": { "name": "Fantasy football", "plain": "Draft a team; face a friend each week", "about": "Draft a full roster and set your lineup by position: a quarterback, two running backs, two receivers, a tight end, a flex, a kicker and a defense. Each week your starters' points face one of the couch's teams, and the most wins takes the season.", "effort": "Set your lineup each week" },
-        "soccer": { "name": "Draft league", "plain": "FPL-style: draft a squad, face a friend", "about": "Draft a squad of 15 and start 11 each round, scored the way Fantasy Premier League scores. Each round your points face one of the couch's teams.", "effort": "Pick your 11 each round" }
+        "football": { "name": "Fantasy football", "plain": "Head to head: face a friend each week", "about": "Draft a full roster and set your lineup by position: a quarterback, two running backs, two receivers, a tight end, a flex, a kicker and a defense. Each week your starters' fantasy points face one of the couch's teams, and the most wins takes the season.", "effort": "Set your lineup each week" },
+        "soccer": { "name": "Fantasy league", "plain": "FPL-style: draft a squad, face a friend", "about": "Draft a squad of 15 and start 11 each round, scored the way Fantasy Premier League scores. Each round your fantasy points face one of the couch's teams.", "effort": "Pick your 11 each round" }
       }
     },
     {
       "id": "sp-points", "sports": ["football", "basketball", "baseball", "hockey", "soccer"], "cat": "fantasy", "on": ["slate"],
-      "name": "Season points", "plain": "Most points all season wins",
-      "about": "Draft a full roster and set your lineup, with no matchups. Every point your starters score adds up, and the most at the end wins.",
+      "name": "Season points", "plain": "Most fantasy points all season wins",
+      "about": "Draft a full roster and set your lineup, with no matchups. Every fantasy point your starters score adds up, and the most at the end wins.",
       "effort": "Set your lineup each day", "len": "Season",
       "spec": { "standard": "season", "with": { "rank": { "by": "total" } } },
       "by": { "football": { "effort": "Set your lineup each week" }, "soccer": { "effort": "Pick your 11 each round" } }
@@ -48,7 +48,7 @@
     {
       "id": "sp-bestball", "sports": ["football", "basketball", "baseball", "hockey", "soccer"], "cat": "fantasy", "on": ["slate"],
       "name": "Best ball", "aka": ["draft and forget", "no lineups"], "plain": "Draft once; your best count by themselves",
-      "about": "Draft a full roster once and never set a lineup. Each game your best players' points count for you on their own.",
+      "about": "Draft a full roster once and never set a lineup. Each game your best players' fantasy points count for you on their own.",
       "effort": "Draft once, then just watch", "len": "Season",
       "spec": { "standard": "bestBall" }
     },
@@ -116,19 +116,19 @@
     },
     {
       "id": "sp-week-draft", "sports": ["football", "basketball", "baseball", "hockey", "soccer"], "cat": "fantasy", "on": ["slate"],
-      "name": "One-week draft", "plain": "Draft 3 players for this week only",
-      "about": "Everyone drafts three players for this week's games, and every one of them scores. Most points when the week's games are over wins.",
+      "name": "Fantasy draft", "aka": ["one-week draft"], "plain": "3 players each, this week only",
+      "about": "Everyone drafts three players for this week's games, and every one of them scores. Most fantasy points when the week's games are over wins.",
       "effort": "Draft once, then just watch", "len": "This week",
       "spec": { "standard": "short" },
-      "by": { "soccer": { "name": "One-round draft", "plain": "Draft 3 players for this round only", "about": "Everyone drafts three players for this round's matches, and every one of them scores. Most points when the round is over wins.", "len": "This round" } }
+      "by": { "soccer": { "name": "Fantasy draft", "plain": "3 players each, this round only", "about": "Everyone drafts three players for this round's matches, and every one of them scores. Most fantasy points when the round is over wins.", "len": "This round" } }
     },
     {
       "id": "sp-game-draft", "sports": ["football", "basketball", "baseball", "hockey", "soccer"], "cat": "fantasy", "on": ["game"],
-      "name": "Game-night draft", "plain": "3 players each, one game",
-      "about": "Like daily fantasy without the salaries: everyone drafts three players from the two teams, and every one of them scores. Most points at the final whistle wins.",
+      "name": "Fantasy draft", "aka": ["game-night draft", "one-game draft"], "plain": "3 players each, one game",
+      "about": "Like daily fantasy without the salaries: everyone drafts three players from the two teams, and every one of them scores. Most fantasy points at the final whistle wins.",
       "effort": "Draft once, then just watch", "len": "1 game",
       "spec": { "standard": "short" },
-      "by": { "baseball": { "about": "Like daily fantasy without the salaries: everyone drafts three players from the two teams, and every one of them scores. Most points after the last out wins." }, "basketball": { "about": "Like daily fantasy without the salaries: everyone drafts three players from the two teams, and every one of them scores. Most points at the final buzzer wins." }, "hockey": { "about": "Like daily fantasy without the salaries: everyone drafts three players from the two teams, and every one of them scores. Most points at the final horn wins." } }
+      "by": { "baseball": { "about": "Like daily fantasy without the salaries: everyone drafts three players from the two teams, and every one of them scores. Most fantasy points after the last out wins." }, "basketball": { "about": "Like daily fantasy without the salaries: everyone drafts three players from the two teams, and every one of them scores. Most fantasy points at the final buzzer wins." }, "hockey": { "about": "Like daily fantasy without the salaries: everyone drafts three players from the two teams, and every one of them scores. Most fantasy points at the final horn wins." } }
     },
     {
       "id": "sp-playoff-draft", "sports": ["football", "basketball", "baseball", "hockey"], "cat": "fantasy", "on": ["playoffs"],
@@ -189,17 +189,11 @@
     },
     {
       "id": "sp-pick-a-few", "sports": ["football", "basketball", "baseball", "hockey", "soccer"], "cat": "pools", "on": ["game"],
-      "name": "Pick a few", "plain": "Pick 3: who has the most?",
-      "about": "Before each of their games, pick three players. Three points for each one who leads the game in the stat, and the most points wins.",
+      "name": "Pick a few", "aka": ["pick three", "most yards", "best three"], "plain": "Any 3: their fantasy points add up",
+      "about": "Before each of their games, pick any three players, the same ones as anybody else if you like. Their fantasy points add up, or one stat you choose, and the most points wins.",
       "effort": "3 picks a game", "len": "Their games",
       "spec": { "standard": "pickAFew" },
-      "by": {
-        "football": { "plain": "Pick 3: who gets the most receiving yards?", "about": "Before each of their games, pick three players. Three points for each one with the most receiving yards in the game (a tie pays each), and the most points wins." },
-        "basketball": { "plain": "Pick 3: who scores the most?", "about": "Before each of their games, pick three players. Three points for each one who's the game's top scorer (a tie pays each), and the most points wins." },
-        "baseball": { "plain": "Pick 3: who gets the most total bases?", "about": "Before each of their games, pick three players. Three points for each one with the most total bases in the game (a tie pays each), and the most points wins." },
-        "hockey": { "plain": "Pick 3: who gets the most points?", "about": "Before each of their games, pick three players. Three points for each one with the most points (goals and assists) in the game (a tie pays each), and the most points wins." },
-        "soccer": { "plain": "Pick 3: who scores the most?", "about": "Before each of their matches, pick three players. Three points for each one who scores the most goals in it (a tie pays each), and the most points wins." }
-      }
+      "by": { "soccer": { "about": "Before each of their matches, pick any three players, the same ones as anybody else if you like. Their fantasy points add up, or one stat you choose, and the most points wins." } }
     },
     {
       "id": "sp-scorer-pool", "sports": ["football", "baseball", "hockey", "soccer"], "cat": "pools", "on": ["game"],

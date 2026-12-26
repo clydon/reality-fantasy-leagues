@@ -15,9 +15,9 @@ type Why = "house" | "lots" | "full-day" | "signal";
 /** Midnight in Greenwich, when there's a new day's allowance, by this phone's clock. */
 const again = (now: number) => hourOf(new Date(now).setUTCHours(24, 0, 0, 0));
 const WHY: Record<Why, (now: number) => [title: string, line: string]> = {
-  house: () => ["Eight of you are in", "That’s as many as one Wi-Fi gets in a public lobby. A party of your own holds everybody."],
-  lots: () => ["Not just now", "That’s as many new lobbies as one connection gets in a day. You can still play on your own, or start a party."],
-  "full-day": (now) => ["Full for today", `Public lobbies open again at ${again(now)}. Your friends’ parties are still open.`],
+  house: () => ["Eight of you are in", "That’s as many as one Wi-Fi gets in a public lobby. Your own watch along holds everybody."],
+  lots: () => ["Not just now", "That’s as many new lobbies as one connection gets in a day. You can still play on your own, or watch along with your friends."],
+  "full-day": (now) => ["Full for today", `Public lobbies open again at ${again(now)}. Your friends’ watch alongs are still open.`],
   signal: () => ["No signal", "Try again once it’s back."],
 };
 
@@ -86,7 +86,7 @@ export function NoSeat({ why, game, onAgain, onParty, onAlone, onDoor }: { why: 
   const [now] = useState(() => Date.now());
   const [title, line] = WHY[why](now);
   const end = <ChevronRight className="size-7" strokeWidth={2.75} aria-hidden />;
-  const party = <Bar data="party" title="Start a party" line="Four letters for your friends" tone={why === "house" ? "must" : "glass"} onClick={onParty} end={end} />;
+  const party = <Bar data="party" title="With your friends" line="Four letters to send them" tone={why === "house" ? "must" : "glass"} onClick={onParty} end={end} />;
   const alone = game && <Bar data="audience" title="Play on your own" line="The same questions, against four bots" tone={why === "house" ? "glass" : "must"} onClick={() => onAlone(game.event, "live")} end={end} />;
   return (
     <Page

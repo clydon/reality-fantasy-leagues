@@ -8,6 +8,7 @@
 //   --front: the front page too, while it's off (FRONT_PAGE, below): to look at, or for check-front.js
 //   --report: what's in the code, biggest first;  --plain: its names left as they are, to find what threw
 //   --rooms=<address>: where the rooms are, for a copy on this PC (http://localhost:8787); ROOMS below for the real ones
+//   --site=<address>: where the app is beside it, for a copy on this PC (http://localhost:3141)
 //   --fast=6: with rooms on this PC only, a live game whose breaks go by six times as fast (scripts/dev-test/watch-night.js): what the app counts in
 //   minutes of a real afternoon is counted in as many of that one. What a person has to answer in is as it is
 //
@@ -31,6 +32,9 @@ const BASE = arg("base", "/play/");
 const REPORT = process.argv.includes("--report");
 /** The party's rooms (rooms/). */
 const ROOMS = arg("rooms", "https://room.gameyourshow.com").replace(/\/$/, "");
+/** All the party's page may ask of our server (src/app/api/party): a night kept, and your own games on the match-up. By its whole address, as the server's rule
+ *  has it (scripts/server/Caddyfile), so it's that folder and nothing beside it. */
+const OURS = `${arg("site", "https://www.gameyourshow.com").replace(/\/$/, "")}/api/party/`;
 /** Whether a release has the front page (src/front2, "Yours": scripts/front/live.js; docs/RELEASE-FRONT-PAGE.md). The one switch: false, and the page from
  *  before it (/welcome/old) is what somebody signed out sees from the next release on. */
 const FRONT_PAGE = true;
@@ -121,7 +125,7 @@ async function styles(files, js, own) {
   return root.toString();
 }
 
-/** What each page is, and who it may ask anything of: /play, ESPN and its own folder; the front page, its own folder alone. Our API is on neither. */
+/** What each page is, and who it may ask anything of: /play, ESPN, its own folder and two things of ours (OURS); the front page, its own folder alone. */
 const PAGES = [
   {
     file: "index.html",
@@ -131,7 +135,7 @@ const PAGES = [
     line: "Call what happens next in the game. Pick an answer, win points. Nothing to sign up for.",
     head: ['<meta name="robots" content="noindex">', '<link rel="preconnect" href="https://site.api.espn.com" crossorigin>'],
     img: "'self' data: https://a.espncdn.com",
-    connect: "https://site.api.espn.com https://site.web.api.espn.com",
+    connect: `https://site.api.espn.com https://site.web.api.espn.com ${OURS}`,
     without: "This page needs JavaScript to play.",
     css: [],
     ahead: [],
@@ -254,14 +258,14 @@ async function pictures() {
   for (const [from, to] of [["island-night-v1", "night-island"], ["football-night-v1", "night-football"]]) await sharp(path.join(ROOT, "public", "art", "generated", `${from}.png`)).webp({ quality: 74 }).toFile(path.join(OUT, "a", `${to}.webp`));
 }
 
-/** Nothing of the app's is asked for from here, so nothing here may know how: no route of ours by name, and no file of the server's or an account's. */
+/** Nothing else of the app's is asked for from here, so nothing here may know how: no other route of ours by name, and no file of the server's or an account's. */
 function locked(meta, out) {
   const wrong = [];
   const dirs = fs.readdirSync(at("app/api"), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
   for (const f of fs.readdirSync(path.join(out, "_")).filter((x) => x.endsWith(".js"))) {
     const js = fs.readFileSync(path.join(out, "_", f), "utf8");
-    for (const m of js.matchAll(/["'`]\/?api\/([\w-]*)/g)) wrong.push(`${f} names ${m[0].slice(1)}`);
-    for (const d of dirs) if (js.includes(`/api/${d}`)) wrong.push(`${f} names /api/${d}`);
+    for (const m of js.matchAll(/["'`]\/?api\/([\w-]*)/g)) if (m[1] !== "party") wrong.push(`${f} names ${m[0].slice(1)}`);
+    for (const d of dirs) if (d !== "party" && js.includes(`/api/${d}`)) wrong.push(`${f} names /api/${d}`);
   }
   for (const f of Object.keys(meta.inputs)) if (/^src\/(app\/|lib\/(server|auth|db)\b|proxy)|^db\/|better-auth/.test(f)) wrong.push(`${f} is in it`);
   if (wrong.length) throw new Error(`the page can't have the app's own routes in it:\n  ${[...new Set(wrong)].join("\n  ")}`);

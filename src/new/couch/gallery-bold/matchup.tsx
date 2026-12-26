@@ -252,7 +252,7 @@ export function ThisGameSquares({ league, event, catalog, own, onMake, span = nu
 
 /**
  * Round e3y (docs/design-round/e3y-spec.md; the user, 2026-12-13: a matchup is "likely going to be the most prominent and used version
- * of this", "I follow the patriots, I can make a game out of just the patriot games"): This game leads with the Game-night draft, wide,
+ * of this", "I follow the patriots, I can make a game out of just the patriot games"): This game leads with the Fantasy draft, wide,
  * its Draft from up front: Both teams, or one team's players (the team you follow first after Both). The card opens it on both; a team
  * opens it drafted from that team alone, Draft from already set (and changeable in its setup).
  */
@@ -264,12 +264,12 @@ export function DraftLead({ league, sides, marks, small, onOpen }: { league: str
   const line = small ? "Everyone drafts 3 from this game; play it with bots." : "Everyone drafts 3 from this game. Most fantasy points wins.";
   return (
     <div data-gallery-draft-lead className="col-span-2 rounded-[16px] bg-secondary p-3.5">
-      <button type="button" data-gallery-base="sp-game-draft" onClick={() => onOpen(null)} aria-label={`Game-night draft: ${line}`} className={`nd-press flex w-full min-w-0 items-center gap-3 text-left ${FOCUS}`}>
+      <button type="button" data-gallery-base="sp-game-draft" onClick={() => onOpen(null)} aria-label={`Fantasy draft: ${line}`} className={`nd-press flex w-full min-w-0 items-center gap-3 text-left ${FOCUS}`}>
         <span className="flex flex-none items-center" aria-hidden>
           {ms.map(({ id, m }, i) => (m ? <span key={id} className={i ? "-ml-1.5" : ""}><TeamMark abbr={m.abbr} color={m.color} size="md" /></span> : null))}
         </span>
         <span className="min-w-0 flex-1">
-          <b className="block text-[19px] font-extrabold leading-[1.15]">Game-night draft</b>
+          <b className="block text-[19px] font-extrabold leading-[1.15]">Fantasy draft</b>
           <span className="mt-[3px] block text-detail leading-[1.3] text-muted-foreground">{line}</span>
         </span>
         <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />

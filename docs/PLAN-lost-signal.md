@@ -230,6 +230,24 @@ The same five minutes would be fair: tapped at 7:58 in a tunnel, sent at 8:02, w
 - A game that takes late moves already keeps your picks open until you start watching, so this is only about games that lock for everyone at airtime.
 - The queue itself can carry them as it is, so they'd at least never be lost: sent late, they're refused in words, as now.
 
+**Built (the user, 2026-12-25), with the call's five minutes and its eight a night,** for a week's Pick'em, survivor, confidence and every other sheet of
+questions, a lineup and its captain, a survival pick, a show's and a sport's. The page says "Sending your pick" till it's in, and "It reached us too late to
+count" if it isn't. A show's games are open past the airtime anyway unless Backstage locks them there, so for a show it only ever matters then.
+
+The pick is refused as it always was, and only then is the tap asked about (`src/lib/server/late-pick.ts`), because a kickoff is worth more to cheat than a play:
+
+| They try | What stops it |
+| --- | --- |
+| Set the phone's clock back, then pick | The server has kept how far that phone's clock is from its own since before the tap (`phone_clocks`). They don't agree: refused |
+| Set it back, pick, put it right again | The page's own running time doesn't go back with it: the two part, refused |
+| A phone or a browser new to us, or one that doesn't say | Never seen before the tap: refused |
+| Pick on a silent phone, watching on another | Tapped after the kickoff: refused by its own time |
+| Turn the phone fully off for exactly as long as the clock's set back, pick, put it right | Nothing, for five minutes, eight times a night |
+| A request written by hand, that phone silent since before the kickoff | The same |
+
+What the clocks could be out by together, ten seconds, goes on top of every tap, so a pick is never taken for earlier than it was
+(`tests/late-clock.test.js`). The price: one tapped in the last ten seconds, with no signal, doesn't count.
+
 ## The slices
 
 Each can go out alone, in this order.

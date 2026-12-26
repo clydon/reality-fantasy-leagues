@@ -123,6 +123,9 @@ export function epShort(episode: string): string {
   return SHORT[episode] ?? episode;
 }
 
+/** Whoever you pick, as yours: "your team"; on a show whose people are teams already (The Amazing Race), "your teams", never a team of teams. */
+export const yourTeam = (words: Pick<ShowWords, "people">): "team" | "teams" => (/^teams$/i.test(words.people) ? "teams" : "team");
+
 /** An engine's words (its "Episode", the default when it isn't told the show's) in the show's own ("Game 3", "Weeks 1–4"). */
 export function inShowWords(text: string, words: Pick<ShowWords, "episode" | "episodes"> & { names?: Record<number, GameLabel> | null }): string {
   const said = words.episode === "Episode" ? text : text.replace(/\bEpisodes\b/g, words.episodes).replace(/\bEpisode\b/g, words.episode).replace(/\bepisodes\b/g, words.episodes.toLowerCase()).replace(/\bepisode\b/g, words.episode.toLowerCase());

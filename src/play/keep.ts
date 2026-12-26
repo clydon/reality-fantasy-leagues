@@ -1,6 +1,7 @@
 // What the page keeps on the phone (docs/PLAN-guests.md, slice 1): you, and each game you're in. Its own names, none of them the app's, and
 // never needed: with nothing kept (a private window), a game lasts as long as the page does.
 import type { GameOn } from "../../rooms/src/protocol";
+import { readHere, readTonight, writeTonight } from "../lib/party";
 import type { Saved } from "./alone";
 import type { Mine } from "./room/together";
 
@@ -37,8 +38,17 @@ export const writeReddit = (on: boolean) => write("reddit", on);
 export const readChart = (now: number) => now - (read<number>("chart") ?? 0) < 12 * 3_600_000;
 export const writeChart = (on: boolean, now: number) => write("chart", on ? now : 0);
 
-export const readMe = () => read<Me>("me");
-export const writeMe = (me: Me) => write("me", me);
+/** Who you are here: signed in, yourself as the app has you (src/lib/party.ts), or as you've changed it for tonight. */
+export function readMe(): Me | null {
+  const here = readHere();
+  return here ? (readTonight(here) ?? { name: here.name, animal: here.animal, colour: here.colour }) : read<Me>("me");
+}
+/** Signed in, it's for tonight, and never the next person's on this phone. */
+export function writeMe(me: Me) {
+  const here = readHere();
+  if (here) writeTonight(here, me);
+  else write("me", me);
+}
 
 export const keyOf = (event: string, mode: Saved["mode"]) => `game:${event}:${mode}`;
 export function readGame(event: string, mode: Saved["mode"]): Saved | null {
@@ -111,6 +121,8 @@ export const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(18)
 const held = new Map<string, KeptRoom>();
 /** Whether this phone's been in it. */
 export const wasIn = (code: string) => !!(held.get(code) ?? read<KeptRoom>(`room:${code}`))?.was;
+/** Whether it was in it tonight, though the room's shut since: its letters find nobody, and this phone's still got its place, or what came of it. */
+export const wasInTonight = (code: string, now: number) => ((k) => !!k?.was && now - k.at < 12 * 3_600_000)(held.get(code) ?? read<KeptRoom>(`room:${code}`));
 /** The room this phone was in tonight: whoever closes the page and opens /play again has no letters to hand. */
 export function lastRoom(now: number): string {
   const code = (read<string[]>("rooms") ?? []).find((c) => c.length === 4) ?? "";

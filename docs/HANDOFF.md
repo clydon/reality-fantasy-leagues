@@ -20,12 +20,24 @@ puts its build notes in its plan, not here.
 ## Live (production = origin/master: the clock's episode write-ups fixed, pushed 2026-12-06 night)
 
 Newest first. The plan or archive section named holds the detail.
+- **A friend's four letters, on the couch's own watch along of a game: built, not released** (2026-12-25, branch `one-room-2`, over `one-room-1`; [one-room-shape.md](design-round/one-room-shape.md), "3, the first piece, as built"). **Migration 0522.** gameyourshow.com/AKRM opens on whose it is and who wins, then a name, and they're in the
+  talk with no password; Caddy's file is as it was. Anything new in the live view that asks by the couch's id has nobody to ask for a guest: `roomId` is the talk's, `couchId` is null (`live-view.tsx`). Left: BACKLOG 1000 (the questions, then an episode), 1005 to 1007. To reuse: `check-letters.js` (somebody trying each way of spoiling it; `--propped` takes
+  twenty stops away in turn), `check-letters-pages.js` (two phones on real pages), and `every-door.js`.
+- **A game at your own pace, opened before its first move: built, not released** (2026-12-25, branch `own-pace-start`, over release-522; [PLAN-own-pace-games.md](PLAN-own-pace-games.md), its last "As built"). No migration. Picking your team is the page's yellow and nothing's said to be set
+  that isn't; Watch with no team asks once, "Pick your team first?"; a hat has a room to be drawn in, and a hat and an auction play at your own pace (BACKLOG 482). Left: BACKLOG 863, 1026 to 1029. To reuse: `own-pace-first.js` (every kind of game there is, started on any show of
+  a copy and its first page held to the rules; `--table`, `--also=home,tonight,games`, `--walk`, `--root=` for a before), no build and no dev server.
+- **A party knows you when you're signed in, and a night can be kept: built, not released** (2026-12-25, branch `kept-nights`, over release 5.21 and `one-room-2`; [PLAN-guests.md](PLAN-guests.md), "A night kept, and the couch line, as built"). **Migration 0521, and `caddy.sh --go` with it** ([RELEASE-ROOMS.md](RELEASE-ROOMS.md)). The user sees the last page
+  before it goes live. The party's page may ask our server two things now (`/api/party/`), for somebody signed in or as a night's kept, and nothing else. To reuse: `check-nights-pages.js` (the party's page, the rooms and the app at one address, on phones), `check-couch-line.js` `up` (a live NFL game with a drafted game and a Pick'em on it),
+  `src/play/podium.tsx` (who won, for anything that has a table). Left: BACKLOG 1021 to 1023.
 - **One Home: built, not released** (2026-12-25, branch `old-home-out`, with release-521 to b750a20d4 joined in; [PLAN-hub.md](PLAN-hub.md), "One Home"). No migration. The older Home, its switch in Settings, the TV guide's page and
   the hub's lab are out; somebody with nothing on Home yet has a page of its own (`channels/first-page.tsx`). To reuse: `home-ways.js` (Home as a hand uses it, for any check), `check-first-page.js`
   (nineteen kinds of person, on a built release too). Later: the two columns nobody reads (BACKLOG 985). In the same branch, found by its checks: "Not yet" to "Watched all of Episode 4?", asked from Home or a
   notification, brought the question straight back; Next's router heard a closing sheet's step back before the sheets did (`ui/sheet-history.ts` hearSteps, which has to stay where it is; `check-sheet-back.js`).
   **The first-time tour went the same day,** on the user's yes, in a commit of its own ([DEAD-CODE.md](DEAD-CODE.md)): what somebody new needs is in the first evening. A check that sent `gys_tour=off` needn't: `browser.js` has
   `lean: true` for a phone Home has never been on.
+- **Every watch along is a room, steps 1 and 2: built, not released** (2026-12-25, branch `one-room-1`, from release 5.21; [one-room-shape.md](design-round/one-room-shape.md), "1, as built"). No migration. The couch's switch is under who's here, Just me is at the
+  door, and off, nobody on the couch can tell by any screen. Anything new that tells the couch somebody's watching asks `isJustMe` first (`src/new/just-me.ts` lists every one there is). Left: BACKLOG 1000 to 1004. To reuse: `check-just-me.js` (Riley asks every address the app answers, before and after; `--propped`
+  leaves each way on in turn and has to notice).
 - **Who's won, the Scoreboard: built, not released** (2026-12-25, branch `whos-won-build`, over 5.20 as it's live; [whos-won.md](design-round/whos-won.md)). No migration. One page in place of the
   Trophy shelf, Head to head, Your record and a season's Finished games. What a win is has one rule, `src/lib/game/whos-won.ts`, and whatever says how many somebody's won asks it. Left: BACKLOG 960 to 962. To reuse:
   `whos-won-copy.js` (the couch's games on a copy, as each person), `check-whos-won.js` (thirteen made-up couches; `--cards`), `whos-won-looks.js` (nineteen more, drawn, with no server), `copy-pages.js`, `read-speed.sh`, and

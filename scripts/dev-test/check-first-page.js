@@ -251,7 +251,7 @@ const ON = TEAMS[month >= 9 || month === 1 ? "nfl" : month <= 3 ? "nba" : "mlb"]
         const p = await person("joined");
         const id = await couch("Movie House", ...there, p);
         await q("UPDATE couch_members SET via = 'couch', joined_at = now() WHERE couch_id = $1 AND user_id = $2", [id, p.id]);
-        for (const f of there) await q("UPDATE user_settings SET share_where = false WHERE user_id = $1", [f.id]);
+        for (const f of there) await q("INSERT INTO user_settings (user_id, share_where) VALUES ($1, false) ON CONFLICT (user_id) DO UPDATE SET share_where = false", [f.id]);
         for (const f of there.slice(0, 2)) await follow(f, on[0], 2, 3);
         return Object.assign(p, { there: there.map((f) => f.name) });
       },
@@ -428,7 +428,7 @@ const ON = TEAMS[month >= 9 || month === 1 ? "nfl" : month <= 3 ? "nba" : "mlb"]
         await couch("Sunday Night", f, p);
         await follow(p, on[0], 1, 3);
         // Somebody who had put the older Home back, for as long as there's a column that says so (docs/BACKLOG.md 762).
-        if ((await q("SELECT 1 FROM information_schema.columns WHERE table_name = 'user_settings' AND column_name = 'hub'")).length) await q("UPDATE user_settings SET hub = 'today' WHERE user_id = $1", [p.id]);
+        if ((await q("SELECT 1 FROM information_schema.columns WHERE table_name = 'user_settings' AND column_name = 'hub'")).length) await q("INSERT INTO user_settings (user_id, hub) VALUES ($1, 'today') ON CONFLICT (user_id) DO UPDATE SET hub = 'today'", [p.id]);
         return p;
       },
       alone: async (p, k) => {

@@ -1,3 +1,4 @@
+import { dayOnly } from "@/lib/game/day-only";
 import { after } from "next/server";
 import { askedAs } from "@/lib/game/show-asked.js";
 import { askedSeason } from "@/lib/game/season-name.js";
@@ -181,7 +182,7 @@ function dayWord(t: Date, tz: string, now: Date, short = false): string {
   if (k > 1 && k < 7) return fmt(t, tz, { weekday: "short" });
   return short ? fmt(t, tz, { month: "short", day: "numeric" }) : fmt(t, tz, { weekday: "short", month: "short", day: "numeric" });
 }
-const at = (t: Date, tz: string, now: Date) => `${dayWord(t, tz, now)}, ${timeIn(t, tz)}`;
+const at = (t: Date, tz: string, now: Date) => (dayOnly(t.getTime()) ? dayWord(t, tz, now) : `${dayWord(t, tz, now)}, ${timeIn(t, tz)}`);
 const low = (t: string) => (/^(Tonight|Today|Tomorrow|Yesterday)/.test(t) ? t[0].toLowerCase() + t.slice(1) : t);
 
 const STAGE: Record<string, string> = { waiting: "Waiting its turn at the bot", opening: "Opening ChatGPT", sending: "Opening ChatGPT", asking: "Searching the recaps", writing: "Writing it up" };

@@ -992,6 +992,23 @@ What whoever runs a game does with its waivers: Open a waiver window (or change 
   3. **BACKLOG 58** (a question): a window opened a little more than a day before the next episode runs within minutes.
   4. **BACKLOG 59** and **Designs needed item 32**: after Undo the new app still says when the week will run; a window turned off can't be reopened but the screen offers it; the run preview's fill rule is a lineup's; a "Waivers" chip on a game with none.
 
+### Capability: somebody new, as you go (2026-12-25)
+
+A show's game whose teams are shared has no waiver week (`AsYouGoLogic`; docs/design-round/replacements-build.md, slice 2): a place is its seat's to fill once they've seen the episode that emptied it, till their next one starts; whoever forgets gets the best one free. One of a kind, the merge's refill, set windows and every sport keep the weeks above.
+
+- **Runtime** (`core-runtime-52`): `replace { gameId, personId, dropId, addId, forId? }`: `addId` in for `dropId` there and then (a swap where `dropId` is still in); null takes whoever came in back; `forId`, whoever runs the game picking for a friend. In the route's order of refusals (`replace.ts`). A reveal at a seat's own pace fills what it left empty as the next episode starts, and a live game's clock does at airtime. Ids and times are the scenario's, so a replay writes the same ones.
+- **Generator** (`proof-family-67`): the walk picks, changes, takes back, swaps and picks for a friend, some of it invalid. The specimens' own shapes, so about one case in eight has one of these games: `walk-as-you-go.js`, below, is the walk over nothing else.
+- **Invariant** (`as-you-go-honored`, from each step's own before and after): no week opens; an accepted pick changes one seat's team, one in for one out, by somebody still in as far as that seat has watched; a seat moving on leaves no place empty while there's somebody free; and on any step but new results, no seat's points for an episode it had already played move.
+- **A preview's seats** (`preview/players.cjs`) pick as the app's computer players do, read back as their own actions.
+- **Unit tests:** tests/as-you-go.test.js, tests/pick-view.test.js. **Real routes and pages:** scripts/dev-test/check-replace.js, and due-check.js tries a pick on the route for every seat.
+
+- **A walk over nothing else** (`node scripts/dev-test/walk-as-you-go.js --cases=70 --seed=N`): every draft a case has is made shared, replacing each time or only when short, with none to three swaps, whatever else it was dealt. 200 cases over seeds 900 to 902 (2026-12-25): 126 of these games, 60 at their own pace; 196 picks taken (13 taken back, 18 for a friend, 46 of the moves that stood were swaps), 79 refused, 154 places filled by the app.
+  - It found one fault, fixed the same day: somebody swapped out and then picked in another's place in the same turn left the team one short when either move was taken back. They come back by taking the swap back now (`AsYouGoLogic.letGo`), and the app's own pick leaves them out.
+  - And three times the check was wrong, not the game: a bounty's points for an episode you've watched move while a friend who hasn't got there still changes their team, at your own pace; and a game that starts later has nothing to fill before it does.
+  - The rest of what failed fails without these games too (BACKLOG 992).
+- **Due** (`due-check.js --games=fantasy,market,h2h --pace=live,strict,own`): 288 seats at eight moments, no disagreement between what's said to be due and what the route takes.
+- **A preview season** of the lineup, head to head, the race and the market, every seat picking: nothing refused.
+
 ### Capability: stages (breadth program C, thirty-fifth capability, 2026-11-13)
 
 A game in stages (`spec.stages`, `overall`: "pre-merge and post-merge are separate games with their own drafts, plus an overall winner"; 32 specimens). On the server each stage is a league of its own, an ordinary game tied to the game by `leagues.stage_of` and `stage_key` (`src/lib/server/stages.ts`, made by `engine-lab.ts` `makeStages`); the game holds the seats and its table is the overall, worked out on every read from its stages' tables (`answer-points.ts` `stageWalk`, `StageLogic.standings` and `overall`), each viewer's copy cut at their mark. A later stage's draft opens at its start (`extras.draft.opens: 'start'`): once the game's start is known and the episode before it has results, from who's still in then; an exclusive draft the seats no longer fit among them is played shared from then on (`settleDraftShare`, in the stage's own write).

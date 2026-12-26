@@ -1,9 +1,9 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeftRight, ArrowRight, Calendar, Check, ChevronDown, ChevronRight, CircleHelp, Info, Play, Plus, RefreshCw, Zap } from "lucide-react";
 import { airTime, lockTime } from "../clock";
 import { claimPlays } from "./league-moments";
@@ -36,6 +36,7 @@ import { IfYouLike } from "./if-you-like";
 import { resultsAsk } from "./seen-it";
 import { useRevealAsk } from "./reveal";
 import { runSaved } from "./moves-run-store";
+import { OwnPick } from "./replace/host";
 
 // Simple waivers, the player's side (the mock's waivers.js "simple", picked 2026-10-23; docs/PLAN-new-design.md step 6a):
 // a page pushed over the show from the moves dock, Tonight and Episodes. "Replace Jenna" (yellow: you need to) and
@@ -67,7 +68,9 @@ function Names({ seasonId, children }: { seasonId: string; children: ReactNode }
 }
 
 /** Which game's waivers the page shows: `?game=`, else the first with something to do. */
-function pickGame(weeks: WaiverWeek[], asked: string | null): WaiverWeek | null {
+function pickGame(all: WaiverWeek[], asked: string | null): WaiverWeek | null {
+  // A game that replaces as you go has no week, and nothing on this page.
+  const weeks = all.filter((w) => !w.asYouGo);
   return weeks.find((w) => w.leagueId === asked) ?? weeks.find((w) => w.stage === "open" && (w.replace.length || w.swapsLeft)) ?? weeks.find((w) => w.stage !== "none") ?? weeks[0] ?? null;
 }
 
@@ -377,6 +380,8 @@ function ReplaceSheetBody({ show, seasonId, leagueId, bar, onClose }: { show: Sh
   const data = useSeasonWaivers(seasonId, couchId, true);
   const week = data.data?.games.find((g) => g.leagueId === leagueId) ?? null;
   if (!week) return null;
+  // As you go: the faces, a tap and it's done (replace/host.tsx). Picked, it's a step of the run that's been made; with a place still empty, one to come back to.
+  if (week.asYouGo) return <OwnPick show={show} seasonId={seasonId} leagueId={leagueId} bar={bar} onClose={(left, made) => (made && runSaved(left > 0), onClose())} />;
   const claimed = new Map(week.spots.map((s) => [s.dropId, s.addIds]));
   const id = week.replace.find((x) => !(claimed.get(x) ?? []).length) ?? week.replace[0];
   const drop = [...week.team, ...week.free].find((f) => f.id === id);
@@ -400,6 +405,14 @@ function WaiversScreenBody({ seasonId }: { seasonId: string }) {
   const asked = useSearchParams().get("game");
   const [game, setGame] = useState<string | null>(asked);
   const week = data.data ? pickGame(data.data.games, game) : null;
+  // One that replaces as you go has nothing here: an old link to its waivers goes to the game, with what's yours to pick up over it.
+  const gone = data.data?.games.find((g) => g.asYouGo && (g.leagueId === asked || !week));
+  const to = gone && `${paths.gamePage(seasonId, gone.leagueId)}?${gone.turn?.open && gone.turn.places.length ? `moves=replace&game=${gone.leagueId}` : "page=replacements"}`;
+  const router = useRouter();
+  useEffect(() => {
+    if (to) router.replace(to);
+  }, [to, router]);
+  const weeks = (data.data?.games ?? []).filter((g) => !g.asYouGo);
   const name = show.header?.show.name ?? "Show";
   // Opened from a game (?game=), Back names that game, where it goes (lane 3 part 5: "ZT Survivor" over Best Ball's waivers).
   const from = asked ? data.data?.games.find((g) => g.leagueId === asked) : null;
@@ -412,7 +425,7 @@ function WaiversScreenBody({ seasonId }: { seasonId: string }) {
           show={{ seasonId, name, seasonNumber: show.header.seasonNumber, seasonCalled: show.header.seasonCalled, artUrl: show.header.show.artUrl, backdropUrl: show.header.show.backdropUrl }}
           back={back}
           status={
-            week && (data.data?.games.length ?? 0) < 2 ? (
+            week && weeks.length < 2 ? (
               <>
                 {week.name}
               </>
@@ -425,22 +438,22 @@ function WaiversScreenBody({ seasonId }: { seasonId: string }) {
       )}
       {data.error ? (
         <EmptyState icon={ArrowLeftRight} title="Couldn't load waivers" line={(data.error as Error).message} />
-      ) : !data.data ? (
+      ) : !data.data || to ? (
         <div aria-busy className="mx-4 mt-6 h-72 animate-pulse rounded-[4px] bg-card" />
       ) : !week ? (
         <EmptyState icon={ArrowLeftRight} title="No waivers here" line="None of your games on this show has replacements or add/drops." />
       ) : (
         <>
-          {data.data.games.length > 1 && (
+          {weeks.length > 1 && (
             // Up to four games wrap, every name whole (lane 3 part 5: "Best Ball Ba" cut at the edge); more scroll, faded at the edge
             // so the rest reads as more, the chosen one scrolled into view.
             <div
               ref={(el) => el?.querySelector<HTMLElement>('[aria-pressed="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" })}
-              className={`flex gap-2 px-4 pt-4 ${data.data.games.length > 4 ? "overflow-x-auto [scrollbar-width:none] [mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)]" : "flex-wrap"}`}
+              className={`flex gap-2 px-4 pt-4 ${weeks.length > 4 ? "overflow-x-auto [scrollbar-width:none] [mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)]" : "flex-wrap"}`}
               role="group"
               aria-label="Game"
             >
-              {data.data.games.map((g) => (
+              {weeks.map((g) => (
                 <button
                   key={g.leagueId}
                   type="button"

@@ -49,6 +49,7 @@ import { ShowNotifySheet } from "../show/notify-sheet";
 import { openShowOptions, ShowOptionsButton } from "../settings/show-options";
 import { epName } from "@/lib/game/show-words";
 import { MovesRun } from "../show/moves-run";
+import { PickHost } from "../show/replace/host";
 import { CastPage, HeldTab } from "../show/every/page";
 import { TonightHeader, useTonightLab } from "../show/tonight/header";
 import { EpisodesHeader } from "../show/record/header";
@@ -260,6 +261,7 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
           <MovesSheet show={show} seasonId={seasonId} />
           <MovesListSheet show={show} />
           <MovesRun show={show} />
+          <PickHost show={show} seasonId={seasonId} />
           <RemindSheet show={show} />
           <RevealScreen show={show} seasonId={seasonId} />
           <MorningSheet show={show} seasonId={seasonId} />

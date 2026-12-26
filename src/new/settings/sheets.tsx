@@ -9,6 +9,7 @@ import { BUNCH, bunchFace, faceSeed } from "@/lib/faces";
 import { faceUri } from "../ui/face-art";
 import { profileApi, useAfterProfile, useProfile, type Profile } from "../data";
 import { useMe } from "../session";
+import { useAction } from "../ui/busy";
 import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
@@ -464,6 +465,48 @@ export function PasswordSheet({ open, onOpenChange }: { open: boolean; onOpenCha
         )}
         <Btn type="submit" tone="ink" wide disabled={busy || !current || !next || !again}>
           {busy ? "Saving…" : "Change password"}
+        </Btn>
+      </form>
+    </Sheet>
+  );
+}
+
+/** A first password, for an account that has none (a friend's letters, or Google): how they'd sign in on another phone. */
+export function FirstPasswordSheet({ open, onOpenChange, username, onSaved }: { open: boolean; onOpenChange: (open: boolean) => void; username: string | null; onSaved: () => void }) {
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const { state, run } = useAction();
+  const save = async () => {
+    setError(null);
+    const res = await fetch("/api/me/password", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password }) }).catch(() => null);
+    if (!res?.ok) return setError(((await res?.json().catch(() => null)) as { error?: string } | null)?.error ?? "Couldn't reach the server. Try again.");
+    setPassword("");
+    onSaved();
+    onOpenChange(false);
+    toast("Password saved");
+  };
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange} title="Choose a password" subtitle="To sign in on another phone">
+      <form
+        data-first-password
+        className="flex flex-col gap-3 pb-1"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (password) void run(save, { quiet: true });
+        }}
+      >
+        {username && (
+          <p className="text-body-small text-muted-foreground">
+            You sign in as <b className="font-bold text-foreground">{username}</b>
+          </p>
+        )}
+        <input type="text" name="username" autoComplete="username" value={username ?? ""} readOnly tabIndex={-1} aria-hidden className="sr-only" />
+        <Field id="pw-first" label="A password" type="password" autoComplete="new-password" placeholder="8 characters or more" value={password} onChange={(e) => setPassword(e.target.value)} />
+        <p role="alert" className="min-h-5 text-detail font-semibold text-live">
+          {error}
+        </p>
+        <Btn type="submit" tone="ink" wide disabled={!password || state !== "idle"} aria-busy={state === "busy" || undefined}>
+          {state === "busy" ? "Saving…" : "Save it"}
         </Btn>
       </form>
     </Sheet>

@@ -264,7 +264,7 @@ test("a day's or a week's lock: each episode locks at its day's or week's first 
 /** L3 part 2c: a league playing one of the sport's own games of questions (its defaults' pickem or pickAFew), on the six, with
  *  facts.games as the server reads it: the opener (Episode 1) kept in the league's people, Episode 2 still to play. */
 function questions(name, span = { from: 1, to: null }) {
-  const s = league({ ...defaultsFor("basketball").specs[name].spec, span });
+  const s = league({ ...(typeof name === "string" ? defaultsFor("basketball").specs[name].spec : name), span });
   s.castaways.forEach((c) => { c.ownerIds = []; });
   const idOf = (athlete) => s.castaways.find((c) => c.name === box.people[athlete]?.name)?.id ?? `espn:${athlete}`;
   const games = new Map([
@@ -313,13 +313,16 @@ test("a game of questions on a sport's games: pick'em and pick a few play, grade
   assert.deepEqual([...G.factsThrough({ ...facts(s), games }, 1).games.keys()], [1]);
 });
 
-test("one game's pick'em is over at its final; pick a few on the opener: Maxey and Mitchell tied on 32, both right", () => {
+test("one game's pick'em is over at its final; pick a few on the opener: Maxey and Mitchell tied on 32, both right by the rule it was made on, and their points added up by today's", () => {
   const one = questions("pickem", { from: 1, to: 1 });
   assert.equal(S.gameOver(one.s), false);
   S.StatsLogic.stamp(one.s, { finals: [1] });
   assert.equal(S.gameOver(one.s), true, "its one game final: the game is over");
   assert.equal(S.gameOver(S.SpoilerLogic.viewThrough(one.s, 0)), false, "not for a viewer who hasn't seen it");
-  const { s, facts } = questions("pickAFew");
+  const few = defaultsFor("basketball").specs.pickAFew.spec;
+  const { s, facts } = questions({ ...few, ask: [{ ...few.ask[0], points: 3, settle: { by: "stat", stat: "PTS", take: "most" } }] });
+  const { s: added } = questions("pickAFew");
+  S.StatsLogic.stamp(added, { finals: [1] });
   S.StatsLogic.stamp(s, { finals: [1] });
   const [maxey, mitchell] = ["Tyrese Maxey", "Donovan Mitchell"].map((n) => cid(s, n));
   const [third, fourth] = s.castaways.map((c) => c.id).filter((id) => id !== maxey && id !== mitchell);
@@ -330,6 +333,13 @@ test("one game's pick'em is over at its final; pick a few on the opener: Maxey a
   const g = S.AnswerLogic.grade(s, answers, facts(s));
   assert.equal(g.points.get("ann"), 6, "two right, three points each");
   assert.equal(g.points.get("bo"), 3);
+  const lines = facts(added).games.get(1).lines;
+  const { statLine } = require("../src/lib/game/sequence/stats.js");
+  const table = { points: defaultsFor("basketball").scoring.points };
+  const sum = (ids) => Math.round(ids.reduce((n, id) => n + (lines[id] ? statLine(table, lines[id]).points : 0), 0) * 100) / 100;
+  const now = S.AnswerLogic.grade(added, answers, facts(added));
+  assert.ok(sum([maxey, mitchell, third]) > 0);
+  assert.deepEqual([now.points.get("ann"), now.points.get("bo")], [sum([maxey, mitchell, third]), sum([maxey, third, fourth])]);
   // At the viewer's mark the server's games are still to play (leagueGames' mark): nothing graded.
   const pre = new Map([[1, { status: "pre", sides: [], lines: {}, teams: {} }]]);
   assert.equal(S.AnswerLogic.grade(S.SpoilerLogic.viewThrough(s, 0), answers, { ...S.AnswerLogic.facts(S.SpoilerLogic.viewThrough(s, 0)), games: pre }).points.get("ann") || 0, 0);

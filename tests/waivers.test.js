@@ -138,8 +138,8 @@ test("recommend(): the plan's worked examples (C = 18, E = 13)", () => {
 
   // Last Survivor Standing: s = 0.5 -> whenShort -> one stricter for Classic: windows; manual, Whole team.
   assert.deepEqual(brief(rec({ scores: "place", T: 4, R: 3 })), ["windows", 2, { schedule: "manual", every: 3, swaps: 3 }, 24]);
-  // Weekly Start/Bench: shared -> whenShort (2); X = 3.
-  assert.deepEqual(brief(rec({ scores: "moments", shared: true, T: 3, R: 5, S: 3 })), ["whenShort", 2, { schedule: "every", every: 3, swaps: 1 }, 24]);
+  // Weekly Start/Bench: shared -> whenShort (2); X = 3, and no swaps till somebody turns them on.
+  assert.deepEqual(brief(rec({ scores: "moments", shared: true, T: 3, R: 5, S: 3 })), ["whenShort", 2, { schedule: "every", every: 3, swaps: 0 }, 24]);
   // s = 0.2 -> windows; X = 3.
   assert.deepEqual(brief(rec({ scores: "moments", T: 3, R: 5, S: 3 })), ["windows", 2, { schedule: "every", every: 3, swaps: 1 }, 24]);
   // 4 × (3+1): s = 0.125 -> windows; X = 4.
@@ -148,7 +148,7 @@ test("recommend(): the plan's worked examples (C = 18, E = 13)", () => {
   // (r = 21/12, 24 / (4 · 1.75) = 3.4): flagged for the user; this asserts the formula.
   assert.deepEqual(brief(rec({ scores: "moments", C: 24, T: 3, R: 4, S: 4 })), ["always", 3, { schedule: "every", every: 3, swaps: 1 }, 24]);
   // 12 × (3+2), shared: whenShort (2); X = 3; 48h with more than 6 teams.
-  assert.deepEqual(brief(rec({ scores: "moments", shared: true, T: 12, R: 5, S: 3 })), ["whenShort", 2, { schedule: "every", every: 3, swaps: 1 }, 48]);
+  assert.deepEqual(brief(rec({ scores: "moments", shared: true, T: 12, R: 5, S: 3 })), ["whenShort", 2, { schedule: "every", every: 3, swaps: 0 }, 48]);
   // 12 × anything, exclusive: not feasible.
   assert.deepEqual(rec({ scores: "moments", T: 12, R: 4, S: 3 }), { feasible: false, need: 48, have: 18 });
   assert.equal(rec({ scores: "moments", T: 4, R: 4, S: 4 }).feasible, false, "4 × 4 fills the cast, but no free agent per team");
@@ -188,7 +188,7 @@ test("recommend(): Casual and Competitive move it a step", () => {
   assert.equal(comp.autoFill, false, "miss the deadline, play short");
   // Every episode is as often as it gets.
   const fast = W.recommend({ C: 18, E: 13, scores: "moments", shared: true, T: 5, R: 5, S: 3, feel: "competitive" }).settings;
-  assert.deepEqual(fast.waiverWindows, { schedule: "every", every: 2, swaps: 1 });
+  assert.deepEqual(fast.waiverWindows, { schedule: "every", every: 2, swaps: 0 });
   assert.deepEqual(W.recommend({ C: 18, E: 13, scores: "moments", shared: true, T: 5, R: 6, S: 3, feel: "competitive" }).settings.waiverWindows.schedule, "everyEpisode");
   assert.equal(W.recommend({ C: 18, E: 13, scores: "moments", shared: true, T: 5, R: 5, S: 3, feel: "competitive" }).settings.waiverProcessHours, 24);
 });
@@ -975,12 +975,13 @@ test("spoilers: a pickup from the old live rounds after an unrevealed episode is
   assert.ok(!S.getCastaway(v, "jelly").replenishClaimed, "her loss is unclaimed again");
 });
 
-// ---- Shared ownership, Active Roster, computer players ----
+// ---- Shared ownership (in windows: a show's shared teams replace as you go otherwise, tests/as-you-go.test.js), Active Roster, computer players ----
+
+const WINDOWS = { type: "active-roster", shared: true, settings: { replaceRule: "windows", waiverWindows: { schedule: "every", every: 3, swaps: 1 } } };
 
 test("shared ownership: two claims for the same castaway both go through", () => {
-  const s = afterEpisode3({ type: "active-roster", shared: true });
-  // Only when short (2 active slots: down to 1). Take Sam and Kim down.
-  ["kilby", "k2", "k3"].forEach((id) => S.addElimination(s, "ep3", id, "Voted Out"));
+  const s = afterEpisode3(WINDOWS);
+  S.addElimination(s, "ep3", "k2", "Voted Out");
   assert.equal(W.pickupsOwed(s, "sam").count, 1);
   assert.equal(W.pickupsOwed(s, "kim").count, 1);
   const run = W.process(s, {
@@ -994,7 +995,7 @@ test("shared ownership: two claims for the same castaway both go through", () =>
 test("shared ownership: someone dropped earlier in the run can still be added by anyone else", () => {
   // Exclusive leagues hold a castaway dropped in the run back until free agency; in a shared league,
   // Kim letting Mike go has nothing to do with whether Andrew may have him.
-  const s = afterEpisode3({ type: "active-roster", shared: true });
+  const s = afterEpisode3(WINDOWS);
   const run = W.process(s, {
     kim: claim(s, "kim", { pairs: [pair("rob", "mike")] }),
     andrew: claim(s, "andrew", { pairs: [pair("mike", "carter"), pair("ori", "carter")] }),
@@ -1006,7 +1007,7 @@ test("shared ownership: someone dropped earlier in the run can still be added by
 });
 
 test("Active Roster: an unfilled replacement at airtime gets the free agent with the most points", () => {
-  const s = afterEpisode3({ type: "active-roster", shared: true });
+  const s = afterEpisode3(WINDOWS);
   ["kilby", "s3"].forEach((id) => S.addElimination(s, "ep3", id, "Voted Out"));
   const ev = S.formatOf(s).events.find((e) => S.ActiveRosterLogic.pointsFor(s, e.id) > 0);
   S.addScoringEvent(s, "ep2", ev.id, "linnea");

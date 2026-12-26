@@ -30,7 +30,9 @@ function stampAirTimes(state, seasons) {
   const season = showId && wikiSeason != null ? seasons.get(`${showId}|${wikiSeason}`) : null;
   const catchingUp = StateLogic.RevealLogic.isCatchingUp(state);
   for (const ep of state.episodes) {
-    const at = season && !catchingUp ? Air.episodeAirTime(season.schedule, ep.number, season.wikiAirDates) : null;
+    // (One with no hour said, played live, closes at midnight as its day begins, as the app stamps it.)
+    const lock = season && !catchingUp && !StateLogic.GhostLogic.ownPace(state) ? Air.dayLock(season.schedule, ep.number, season.wikiAirDates) : null;
+    const at = lock || (season && !catchingUp ? Air.episodeAirTime(season.schedule, ep.number, season.wikiAirDates) : null);
     if (at) ep.airsAt = at.toISOString();
     else delete ep.airsAt;
   }
@@ -88,11 +90,15 @@ async function stepLeague(pool, id, seasons, now, opts) {
     stampAirTimes(state, seasons);
     const before = WP.snapshot(state);
     let events = [];
+    let moved = false;
     if (StateLogic.WaiverLogic.due(state, now)) {
+      const was = JSON.stringify(state.midSeason);
       events = await syncWaivers(client, id, state, now);
+      // (A game going over to replacing as you go has moves and no step of its own: waivers.js lastWeek, takeBackAhead.)
+      moved = events.length > 0 || JSON.stringify(state.midSeason) !== was;
       StateLogic.ensureNextEpisode(state);
     }
-    if (events.length && !opts.dry) {
+    if (moved && !opts.dry) {
       await client.query("UPDATE leagues SET state=$1, updated_at=now() WHERE id=$2", [JSON.stringify(state), id]);
       await client.query("COMMIT");
     } else {

@@ -128,14 +128,32 @@ test("Survival Pool over Episodes 2-4: picks after it don't count, and none can 
 });
 
 test("no waiver week opens after a span's last episode, while one inside it still can", () => {
-  // The same league to the season's end opens a week after Episode 8 (replacements every week, a window after 8).
-  const season = league("active-roster", [3, 12]);
+  // The same league to the season's end opens a week after Episode 8 (replacements every week, a window after 8). Teams one of a kind: where they're
+  // shared there are no weeks (docs/design-round/replacements-build.md, slice 2), and the test under this one asks the same of those.
+  const ours = (span) => {
+    const s = league("active-roster", span);
+    s.settings.ownershipMode = "exclusive";
+    return s;
+  };
+  const season = ours([3, 12]);
   assert.equal(S.WaiverLogic.due(season, Date.now()), "open");
   assert.equal(S.WaiverLogic.isWindowEpisode(season, 8), true);
-  const span = league("active-roster", [3, 8]);
+  const span = ours([3, 8]);
   assert.equal(S.WaiverLogic.due(span, Date.now()), null, "ending at 8, with 8 in: nothing opens");
   assert.equal(S.WaiverLogic.isWindowEpisode(span, 8), false, "no window after its last episode");
-  assert.equal(S.WaiverLogic.isWindowEpisode(league("active-roster", [3, 10]), 8), true, "inside the span, windows as before");
+  assert.equal(S.WaiverLogic.isWindowEpisode(ours([3, 10]), 8), true, "inside the span, windows as before");
+});
+
+test("shared teams: nobody new to pick after a span's last episode, while there is inside it", () => {
+  const A = S.AsYouGoLogic;
+  const asks = (span) => {
+    const s = league("active-roster", span);
+    assert.equal(S.WaiverLogic.due(s, Date.now()), null, "no weeks at all");
+    return s.players.map((p) => A.window(s, p.id, null, Date.now())?.after ?? null);
+  };
+  assert.deepEqual(asks([3, 12]), [8, 8, 8], "Episode 8 in, the season still to play: a place is theirs to fill");
+  assert.deepEqual(asks([3, 10]), [8, 8, 8], "inside the span too");
+  assert.deepEqual(asks([3, 8]), [null, null, null], "ending at 8, with 8 in: nothing opens");
 });
 
 test("game over once the last episode has results; nothing to pick or field past it", () => {

@@ -22,6 +22,17 @@ test("the day it starts, and the shelves with nothing on them left out", () => {
   assert.deepEqual(S.onShelves([{ n: 1, shelf: "past" }, { n: 2, shelf: null }, { n: 3, shelf: "now" }]).map((x) => [x.title, x.shows.map((y) => y.n)]), [["On now", [3]], ["Just finished", [1]]]);
 });
 
+test("somebody asked what they watch: what their couch does first, on a shelf or none, and once", () => {
+  const list = [
+    { seasonId: "over", shelf: null },
+    { seasonId: "on", shelf: "now" },
+    { seasonId: "both", shelf: "now" },
+    { seasonId: "past", shelf: "past" },
+  ];
+  assert.deepEqual(S.wallOf(list, new Set(["over", "both"])).map((x) => [x.title, x.shows.map((s) => s.seasonId)]), [["What your couch watches", ["over", "both"]], ["On now", ["on"]], ["Just finished", ["past"]]]);
+  assert.deepEqual(S.wallOf(list).map((x) => x.key), ["now", "past"], "nobody asking: the shelves alone");
+});
+
 test("what the couch watches that I don't: shows alone, never a team's season or one game", () => {
   const on = { below: ["Riley"], packers: ["Sam"], game: ["Riley"], mine: ["Sam"], nobody: [] };
   const all = [["below", "competition"], ["packers", "sport"], ["game", "sport"], ["mine", "series"], ["nobody", "competition"]].map(([seasonId, kind]) => ({ seasonId, show: { kind } }));

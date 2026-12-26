@@ -14,7 +14,7 @@
 // should be at the top of the schedule"), then the days, in each the games you play first.
 // Under a game of yours, This week's foot came with it: your games on it (your pick, how it went), who's watching, the couch's to join.
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, ChevronRight, Funnel, MessageCircle } from "lucide-react";
 import { dayNow, inDay } from "@/lib/sports/schedule-day";
 import { eastDay, theTeams } from "@/lib/sports/team-season";
@@ -30,7 +30,8 @@ import { paths } from "../routes";
 import { SportsLabel, TeamMark } from "../sports/parts";
 import { Sheet } from "../ui/sheet";
 import type { Fan } from "../sports/scorebug";
-import { begun, useGameScores, useHideSports, useHideSportsKnown, useNow } from "../sports/scores";
+import { begun, isOn, useGameScores, useHideSports, useHideSportsKnown, useNow } from "../sports/scores";
+import { LobbyRow, onGame, useLobbyDoor, useOnNow } from "../sports/lobbies";
 import { ShieldRow, ShowAllSheet } from "../sports/shield";
 import { gameName, showGames, useHeldGames } from "../sports/held";
 import { LeagueDays, useLeagueWeek } from "../sports/sheets";
@@ -275,6 +276,7 @@ function Switcher({ steps, chosen, byDay, onChoose, away }: { steps: Step[]; cho
 }
 
 /** Which games the Schedule shows: every game, your teams', the couch's, or one division's or conference's ("g:" or "p:" and its id). */
+const NOBODY_IN: { userId: string; name: string; game: string }[] = [];
 type Filter = "all" | "yours" | "couch" | `g:${string}` | `p:${string}`;
 
 /** The league's divisions and conferences as the picker lists them: each conference (none in a one-level league) and its divisions,
@@ -321,8 +323,9 @@ function ScoresList({ league, lnow, step, next, onNext, byDay, today, now, filte
   const couchId = useCurrentCouch(home)?.id ?? null;
   const { live, coming, finished, couch } = useMatchups(league, lnow);
   const stakes = new Map([...live, ...coming, ...finished, ...couch].map((m) => [m.event, m]));
-  const watchingAll = useWatching(couchId, league).data?.watching ?? [];
+  const watchingAll = useWatching(couchId, league).data?.watching ?? NOBODY_IN;
   const [joining, setJoining] = useState<JoinGame | null>(null);
+  const mineIds = useMemo(() => new Set(teams.filter((t) => t.followers.some((f) => f.id === meId)).map((t) => `${league}|${t.id}`)), [teams, league, meId]);
   const lapsQ = useLaps(solo ? null : couchId, league, []);
   const openLap = useOpenLap(lapsQ.data?.open);
   const [sheetLap, setSheetLap] = useState<OpenLap | null>(null);
@@ -333,14 +336,23 @@ function ScoresList({ league, lnow, step, next, onNext, byDay, today, now, filte
   const yourTeams = teams.filter((t) => t.followers.some((f) => f.id === meId));
   const label = byDay ? (step.from === today ? "today" : `${weekdayOf(step.from)} ${md(step.from)}`) : step.label;
 
-  const row = (g: WeekGame) => (
+  const momentKey = games.map((g) => `${g.id}${!begun(g, now) ? "p" : isOn(g, !scores(g).open, now) ? "o" : "x"}`).join();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `games` is made anew each time it's drawn, by what the key says
+  const onNowGames = useMemo(() => games.map((g) => onGame(g, !begun(g, now) ? "pre" : isOn(g, !scores(g).open, now) ? "on" : "over")), [momentKey]);
+  // Those on now with a lobby open (sports/lobbies.tsx): first on the page, each with who's in under its card.
+  const { on: lobbiesOn, room } = useOnNow(onNowGames, now, watchingAll, mineIds, meId);
+  const { tap: watchWith, sheet: withSheet } = useLobbyDoor();
+  const lobbyOf = new Map(lobbiesOn.map((x) => [x.game.id, x]));
+
+  const row = (g: WeekGame, up = false) => (
     <li key={g.id}>
-      {stakes.has(g.id) || lapOn === g.id ? (
+      {up || stakes.has(g.id) || lapOn === g.id ? (
         <div data-matchup-card={g.id} data-lap-on={lapOn === g.id ? g.id : undefined} data-yours={(stakes.get(g.id)?.mine.length ?? 0) > 0 || undefined} className="overflow-hidden rounded-[4px] bg-card">
           {stakes.has(g.id) && <StakeHead m={stakes.get(g.id)!} />}
-          {card(g)}
+          {card(g, { watchUnder: up })}
+          {up && <LobbyRow x={lobbyOf.get(g.id) ?? null} onClick={watchWith} />}
           {lapOn === g.id && openLap && <LapRow lap={openLap} laps={lapsQ.data?.laps ?? []} meId={meId} onTake={setSheetLap} />}
-          {stakes.has(g.id) && <StakeFoot m={stakes.get(g.id)!} couchId={couchId} onJoin={setJoining} watching={watchingAll.filter((w) => w.game === g.id && w.userId !== meId)} />}
+          {stakes.has(g.id) && <StakeFoot m={stakes.get(g.id)!} couchId={couchId} onJoin={setJoining} watching={up ? NOBODY_IN : watchingAll.filter((w) => w.game === g.id && w.userId !== meId)} />}
         </div>
       ) : (
         card(g)
@@ -461,9 +473,12 @@ function ScoresList({ league, lnow, step, next, onNext, byDay, today, now, filte
             const order = [...days.filter((d) => d.day >= today), ...days.filter((d) => d.day < today).reverse()];
             // (A held one by the clock: sinking to the finals as it ended said it had.)
             const sorted = (gs: WeekGame[], first?: (g: WeekGame) => boolean) => inDay(gs, { now, held: (g) => !scores(g).open, first });
+            const byId = new Map(games.map((g) => [g.id, g]));
+            const lead = room ? (lobbiesOn.length ? lobbiesOn.map((x) => x.game.id) : onNowGames.filter((g) => g.moment === "on").map((g) => g.id)).flatMap((id) => byId.get(id) ?? []).filter(keep) : [];
+            const leadIds = new Set(lead.map((g) => g.id));
             const followed = (g: WeekGame) => g.sides.some((x) => (fansBy.get(x.id) ?? []).some((f) => f.id === meId));
             const pin = filter === "all" || filter === "couch";
-            const pinned = pin ? order.flatMap((d) => sorted(d.games.filter((g) => keep(g) && followed(g)))) : [];
+            const pinned = pin ? order.flatMap((d) => sorted(d.games.filter((g) => keep(g) && followed(g) && !leadIds.has(g.id)))) : [];
             const pinnedIds = new Set(pinned.map((g) => g.id));
             // In a day, the games you play on that game alone first (a week's Pick'em plays every game, so it lifts none), then the rest.
             const mineFirst = (g: WeekGame) => (stakes.get(g.id)?.mine.length ?? 0) > 0;
@@ -471,6 +486,12 @@ function ScoresList({ league, lnow, step, next, onNext, byDay, today, now, filte
               <>
                 {/* The list opened on the next day there is: today has none. */}
                 {byDay && step.now && step.from > today && <NoGamesTill day={step.from} today={today} />}
+                {lead.length > 0 && (
+                  <section data-scores-on={lead.length}>
+                    <SportsLabel>On now</SportsLabel>
+                    <ul className="flex flex-col gap-2">{lead.map((g) => row(g, true))}</ul>
+                  </section>
+                )}
                 {pinned.length > 0 && (
                   <section data-scores-yours={pinned.length}>
                     {/* By name where there's one: two teams are on its card, and nothing on it says which is yours. */}
@@ -482,7 +503,7 @@ function ScoresList({ league, lnow, step, next, onNext, byDay, today, now, filte
                     and the days to come, soonest first, then the days played, the latest first; in a day, the game on now, then what's
                     to come by kickoff, then the finals, the latest first. */}
                 {order.map((d) => {
-                  const shown = sorted(d.games.filter((g) => keep(g) && !pinnedIds.has(g.id)), mineFirst);
+                  const shown = sorted(d.games.filter((g) => keep(g) && !pinnedIds.has(g.id) && !leadIds.has(g.id)), mineFirst);
                   if (!shown.length) return null;
                   return (
                     <section key={d.day} data-scores-day={d.day}>
@@ -502,6 +523,7 @@ function ScoresList({ league, lnow, step, next, onNext, byDay, today, now, filte
         </>
       )}
       {couchId && <LapSheet lap={sheetLap} league={league} couchId={couchId} gifs={!!lapsQ.data?.gifs} onClose={() => setSheetLap(null)} />}
+      {withSheet}
       {couchId && <JoinGameSheet door={couchId} game={joining} onOpenChange={(o) => !o && setJoining(null)} />}
       {picker && (
         <Sheet open={picking} onOpenChange={setPicking} title="Show the games of">

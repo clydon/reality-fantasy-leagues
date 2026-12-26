@@ -11,18 +11,18 @@
 // --airs-in hours from now, default 30, so waivers process in about 6) and two unlinked leagues on it:
 //   zt-wv-classic  "Waivers Classic"  Classic, exclusive ownership (contested claims, free agents).
 //                                     Fantasy football: Replace them, a window every 3 episodes, 1 swap
-//   zt-wv-roster   "Waivers Roster"   Active Roster, shared ownership (2 active + 1 bench; Sam is down
-//                                     to 1 still in). Early losses cost you: Only when short (down to 1),
+//   zt-wv-roster   "Waivers Roster"   Active Roster, one of a kind too (2 active + 1 bench; Sam is down
+//                                     to 1 still in: a shared one replaces as you go, replace-fixture.js). Early losses cost you: Only when short (down to 1),
 //                                     a window every 3 episodes, 1 swap
 // --scenarios adds a league per remaining v2 setting the plan says must be reachable ("Must be
 // configurable"), same seats and teams, each left as the clock leaves it after Episode 3 whatever the
 // --phase (check-waivers.js drives them):
-//   zt-wv-short    Active Roster shared, Only when short (down to 1); Lewis is out too, so Josie is down
+//   zt-wv-short    Active Roster, Only when short (down to 1); Lewis is out too, so Josie is down
 //                  to 2 -- enough for a lineup, so nothing to replace (the bench isn't refilled)
 //   zt-wv-everyx   Classic, Only in waiver windows, every 3 episodes, 0 swaps (replace, but only every X)
 //   zt-wv-rebuild  Classic, Only in waiver windows, Manual only, Whole team (3) swaps: the merge rebuild,
 //                  nothing open until the commissioner opens a window
-//   zt-wv-manual   Active Roster shared, Only when short, Manual only, 1 swap: the commissioner decides
+//   zt-wv-manual   Active Roster, Only when short, Manual only, 1 swap: the commissioner decides
 //                  when (a plain replacement week is open; Open a waiver window makes it one)
 //   zt-wv-swaps    Classic, Don't replace, a window every episode, 1 swap
 // Five seats in each, in waiver order Kim, Sam, Andrew, Josie, Dee. Three are people, all password
@@ -114,7 +114,7 @@ function buildState(type, opts = {}) {
   const state = S.migrateLeagueState({
     settings: {
       leagueTypeId: type, showId: "survivor", showFormat: "survivor", wikiSeason: SEASON,
-      ownershipMode: roster ? "shared" : "exclusive", startEpisode: 1,
+      ownershipMode: "exclusive", startEpisode: 1,
       replenishEnabled: true, tradeEnabled: true, swapEvery: 3, replenishOrderBy: "rolling",
       waiverProcessHours: 24,
       ...(roster ? { activeSlots: 2, benchSlots: 1 } : { teamSize: 3 }),

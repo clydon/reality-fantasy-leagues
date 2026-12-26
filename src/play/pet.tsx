@@ -21,11 +21,11 @@ export const PaperCrown = ({ width, className = "", style, ...rest }: { width: n
 );
 /** Sat on a head at any size. */
 const Crown = ({ size }: { size: number }) => <PaperCrown data-crown width={size * 0.66} className="gl-crown absolute left-1/2 z-10" style={{ top: -size * 0.3, marginLeft: -size * 0.33 }} />;
-/** An animal on a colour, whoever's it is. */
-export const Face = ({ animal, colour, size }: { animal: string; colour: string; size: number }) => (
-  <span className="block flex-none overflow-hidden rounded-[3px]" style={{ width: size, height: size, background: colour }} aria-hidden>
+/** A face on its colour, whoever's it is: drawn from what theirs is made of (animalSrc), or their initial where that's what they have. */
+export const Face = ({ animal, colour, size, name = "" }: { animal: string | null; colour: string; size: number; name?: string }) => (
+  <span data-face-of={name || undefined} className="type-num grid flex-none place-items-center overflow-hidden rounded-[3px] text-[#121018]" style={{ width: size, height: size, background: colour, fontSize: Math.round(size * 0.46) }} aria-hidden>
     {/* eslint-disable-next-line @next/next/no-img-element -- a drawing the page ships */}
-    <img src={animalSrc(animal)} alt="" draggable={false} className="size-full" />
+    {animal ? <img src={animalSrc(animal)} alt="" draggable={false} className="size-full" /> : [...name.trim()][0]?.toUpperCase()}
   </span>
 );
 

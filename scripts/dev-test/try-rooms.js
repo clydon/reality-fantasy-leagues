@@ -125,7 +125,7 @@ const mine = () => {
     socket.on("error", () => to.destroy());
   });
   await new Promise((y, n) => front.once("error", n).listen(port, "0.0.0.0", y));
-  console.log(`\n  On each phone, on this Wi-Fi:   ${ip}:${port}/play\n\n  One of you: Start a room. The others type its four letters.\n  Ctrl+C here stops it.\n`);
+  console.log(`\n  On each phone, on this Wi-Fi:   ${ip}:${port}/play\n\n  One of you: Watch along with your friends. The others type its four letters.\n  Ctrl+C here stops it.\n`);
   let done = false;
   const stop = async () => {
     if (done) return;

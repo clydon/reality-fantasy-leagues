@@ -137,7 +137,7 @@ export function Person({ open: isOpen = false, w, onClose, line, host, isHost, h
   const [ask, setAsk] = useState(false);
   const n = needsOf(can.of);
   return (
-    <Sheet open onClose={onClose} title={ask ? `Ask the room about ${w.name}?` : w.name} line={ask ? undefined : line}>
+    <Sheet open onClose={onClose} title={ask ? `Ask everyone about ${w.name}?` : w.name} line={ask ? undefined : line}>
       {ask ? (
         <div data-vote-ask>
           <ul className="rounded-[4px] bg-background px-3.5">
@@ -155,7 +155,7 @@ export function Person({ open: isOpen = false, w, onClose, line, host, isHost, h
           <div className="mt-4 flex gap-2.5">
             <Btn onClick={() => setAsk(false)}>Never mind</Btn>
             <Btn data="ask-room" onClick={onVote}>
-              Ask the room
+              Ask everyone
             </Btn>
           </div>
         </div>
@@ -183,7 +183,7 @@ export function Person({ open: isOpen = false, w, onClose, line, host, isHost, h
           ) : (
             <>
               <Act icon={hidden ? MessageSquare : EyeOff} data="hide" t={hidden ? "Show what they say" : "Hide what they say"} s="Only for you" onClick={onHide} />
-              {!isHost && !w.out && !isOpen && <Act icon={Users} data="vote" t="Ask the room to remove them" s={can.not ?? `It takes ${n} of you, or ${hostName}`} off={!!can.not} onClick={() => setAsk(true)} />}
+              {!isHost && !w.out && !isOpen && <Act icon={Users} data="vote" t="Ask everyone to remove them" s={can.not ?? `It takes ${n} of you, or ${hostName}`} off={!!can.not} onClick={() => setAsk(true)} />}
               {isOpen && <Act icon={Flag} data="report" t="Report them" s="You won’t hear from them again" onClick={onReport} />}
             </>
           )}
@@ -213,7 +213,7 @@ export function VoteCard({ v, w, by, host, hostName, left, onSay }: { v: Vote; w
   );
   return (
     <Note data="vote" urgent label={`Remove ${w.name}?`}>
-      <About id={w.id} t={`Remove ${w.name}?`} s={host ? `${by} asked the room. You’re the host: what you say settles it` : mine != null ? `You said ${mine ? "remove" : "keep"}. You can still change it` : `${by} asked. It takes ${v.needs} votes, or ${hostName}`} />
+      <About id={w.id} t={`Remove ${w.name}?`} s={host ? `${by} asked everyone. You’re the host: what you say settles it` : mine != null ? `You said ${mine ? "remove" : "keep"}. You can still change it` : `${by} asked. It takes ${v.needs} votes, or ${hostName}`} />
       {v.about && <p className="mt-2.5 border-t border-border pt-2.5 text-body leading-snug [overflow-wrap:anywhere]">&ldquo;{v.about}&rdquo;</p>}
       <div className="mt-3 flex gap-2">
         {btn(false, "Keep")}

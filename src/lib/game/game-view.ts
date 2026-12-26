@@ -297,6 +297,8 @@ export interface BingoMove {
   /** Squares you've ticked on it, and the lines they make. */
   ticked: number;
   lines: number;
+  /** It's aired, and nobody's written squares to deal it from: a season's own come minutes after a game at your own pace is started on it. */
+  none?: true;
 }
 
 /** A game's sheet of questions to answer now (step A4 part 2 of docs/PLAN-start-a-game-gpt.md; answers.ts sheetOf): a game of
@@ -410,6 +412,8 @@ export interface GameRefIn {
   /** A refill at a later stage (Outlast's "Refill at the merge": waivers from a phase), as far as you've seen: the episode it opens at
    *  (null until known) and whether it's still to come (or open now), so no screen calls a team a lost cause before it (round e3o). */
   refill?: { phase: string; episode: number | null; pending: boolean } | null;
+  /** It replaces as you go (StateLogic.AsYouGoLogic): somebody of yours is out, you pick someone new there and then, and there's no Waivers page. */
+  asYouGo?: boolean;
   /** U1 step 2: a stage of a game in stages (step A12: leagues.stage_of, its parent's league id), else null. */
   stageOf?: string | null;
   /** Who runs it: its Commissioners' seats (show-space.ts games), for "Waiting for Riley to start the draft". */
@@ -546,10 +550,13 @@ export interface GameView extends GameRefIn {
     others: { name: string; week: number | null }[];
     last: number;
     /** A game with teams where yours isn't picked yet (part 3a): how many, from whom (castaway ids of `cast`, who was in before
-     *  your start). */
-    team: { need: number; pool: string[] } | null;
-    /** Exclusive teams, drafted together at the start (sync point 1), while that draft isn't done: waiting, or on. */
+     *  your start). `budget`: under a salary cap or with a market's money, what there is to spend and what each costs then; absent elsewhere. */
+    team: { need: number; pool: string[]; budget?: { total: number; price: Record<string, number> } } | null;
+    /** Exclusive teams, drafted together at the start (sync point 1), while that draft isn't done: waiting, or on. `by`: how it goes (in turns, out
+     *  of a hat, by bids; absent on an older read), and `yours`: an auction's, that your bids are in. */
     draft: "waiting" | "live" | null;
+    by?: "turns" | "hat" | "bids" | null;
+    yours?: boolean;
     /** A waiver moment you've reached (sync point 2): an episode where someone's team lost a person, in a game with waivers.
      *  `waiting`: who isn't there yet; `open`: everyone is, and its waiver week is on. Null otherwise. */
     gather: { episode: number; lost: { name: string; team: string; yours: boolean }[]; waiting: string[]; open: boolean } | null;
@@ -782,6 +789,7 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     page: compileGame(StateLogic.gameOf(view) as unknown as Record<string, unknown>),
     how: Explain.beatsOf(StateLogic.gameOf(view) as unknown as Parameters<typeof Explain.beatsOf>[0]),
     refill: refillOf(view),
+    ...(StateLogic.AsYouGoLogic.on(view) ? { asYouGo: true } : {}),
     ...gameWords(view),
     weeksWon: StateLogic.gameOf(view).rank.by === "weeks" ? Object.fromEntries(StateLogic.computeScores(view).map((r) => [r.playerId, r.weeks?.won ?? 0])) : null,
     // A game that needs no people (a Pick'em, an over/under: Spec.needsPeople) sends none: an NFL game's was 834 of its 837 KB, every

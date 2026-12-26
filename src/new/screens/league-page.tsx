@@ -282,7 +282,7 @@ export function useTableTeams(league: string): { teams: Team[]; solo: boolean; m
  * week's Pick'em is that sheet's pick instead, shown and made on the card (sports/week-picks.ts): one sheet for the week, never a
  * second call on the game beside it (the user, 2026-12-06).
  */
-export function useGameCards(league: string): (g: WeekGame, o?: { inSheet?: boolean }) => ReactNode {
+export function useGameCards(league: string): (g: WeekGame, o?: { inSheet?: boolean; /** Watch along is on a row of its own under it (sports/lobbies.tsx). */ watchUnder?: boolean }) => ReactNode {
   const now = useNow();
   const { teams, solo, meId } = useTableTeams(league);
   const homeData = useHome().data;
@@ -334,7 +334,7 @@ export function useGameCards(league: string): (g: WeekGame, o?: { inSheet?: bool
   };
   const scores = useGameScores();
   // `inSheet`: drawn at the top of its own sheet, so no line to open it.
-  const cardOf = (g: WeekGame, o: { inSheet?: boolean } = {}) => (
+  const cardOf = (g: WeekGame, o: { inSheet?: boolean; watchUnder?: boolean } = {}) => (
     <GameCard
       key={g.id}
       g={g}
@@ -351,7 +351,7 @@ export function useGameCards(league: string): (g: WeekGame, o?: { inSheet?: bool
       // yellow for your team's game on now (one tap to Watch from: kickoff or your TV's clock).
       shield={{
         onShow: () => showGames([g], league),
-        onWatch: () => watchAlong(g),
+        onWatch: o.watchUnder ? undefined : () => watchAlong(g),
         // (Held, by the clock: the yellow going as the game ended said it had.)
         strong: isOn(g, !scores(g).open, now) && g.sides.some((x) => mine.some((t) => t.id === x.id)),
       }}

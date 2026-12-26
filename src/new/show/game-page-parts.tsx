@@ -26,6 +26,7 @@ import { openBingo } from "./bingo";
 import { openCall } from "./calls";
 import { GroupRows, groupShort } from "./dock";
 import { openMoves } from "./moves";
+import { openPick } from "./replace/open";
 import { Face } from "./parts";
 import { useLookOrNull } from "./people-look";
 import { answerComplete, answerWords, bodyKey, openSheet, QuestionsBody, savesOnTap } from "./questions";
@@ -194,6 +195,7 @@ export function useStripGo(strip: StripM, g: GameView, show: ShowData) {
     const to = strip.go;
     if (!to) return;
     if ("tab" in to) return openMoves(to.tab, g.leagueId);
+    if ("pick" in to) return openPick({ leagueId: g.leagueId });
     if ("href" in to) return nav.push(to.href);
     if ("sheet" in to) {
       if (strip.inPlace) return document.getElementById("gp-move")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });

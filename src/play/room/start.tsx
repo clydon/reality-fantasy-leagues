@@ -4,9 +4,10 @@
 // within the hour, then finished ones to play back together. Football alone for now: another sport is one more list, a show is the search.
 import { useEffect, useState } from "react";
 import { ChevronLeft } from "lucide-react";
+import type { GameOn } from "../../../rooms/src/protocol";
 import { gameOf, type Card } from "../board";
-import { Halves } from "../door";
-import { Fit } from "../parts";
+import { Fit, Halves } from "../parts";
+import { LEAGUE } from "../sports";
 
 const HOUR = 3_600_000;
 /** The half hour after a game should have begun, it still might. */
@@ -62,7 +63,7 @@ function Part({ title, line, soon = false, live = false, cards, busy, onPick }: 
               <button type="button" data-watching={c.event} disabled={!!busy} onClick={() => onPick(c)} className={`nd-press relative isolate flex h-full w-full flex-col justify-end overflow-hidden rounded-[3px] px-3 py-2.5 text-left transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${wide ? "min-h-[92px]" : "min-h-[84px]"} ${busy && busy !== c.event ? "opacity-45" : ""}`}>
                 <Halves teams={c.teams} />
                 <b className={`type-caption flex-none leading-none [text-shadow:0_1px_6px_rgba(0,0,0,.5)] ${wide ? "gl-26" : "gl-20 line-clamp-2"}`}>{c.teams.map((t) => t.name).join(" at ")}</b>
-                <span className="mt-1.5 text-detail font-semibold">{busy === c.event ? "Opening your room" : soon ? c.when.replace(/^Today, /, "Starts at ") : c.when}</span>
+                <span className="mt-1.5 text-detail font-semibold">{busy === c.event ? "Opening it" : soon ? c.when.replace(/^Today, /, "Starts at ") : c.when}</span>
               </button>
             </li>
           );

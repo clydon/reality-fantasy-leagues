@@ -33,7 +33,6 @@ input { caret-color: #fff; }
 .play-sheet[open] { animation: play-up 0.38s cubic-bezier(0.16, 1, 0.3, 1) both; }
 .play-sheet[open]::backdrop { animation: gl-fade 0.2s ease both; }
 @keyframes play-up { from { transform: translateY(100%); } }
-@media (max-height: 720px) { .play-face { zoom: 0.7; } }
 @media (prefers-reduced-motion: reduce) {
   .play-sheet[open] { animation: gl-fade 0.2s ease both; }
   .nd-press { transition: none; }

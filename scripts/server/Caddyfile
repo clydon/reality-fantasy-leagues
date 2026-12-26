@@ -1,11 +1,12 @@
 # Caddy on the Oracle server (scripts/server/setup.sh installs Caddy; deploy copies this to /etc/caddy/Caddyfile once the names'
 # DNS points here: Cloudflare, DNS only, grey cloud). Certificates come by themselves from Let's Encrypt (ZeroSSL if that fails).
 # Every request is logged as one JSON line to journald (journalctl -u caddy), kept 30 days: status, duration, size, path.
-# What the page may reach, whatever's in it: its own two folders, ESPN and the rooms; never the app, though it's at the app's address, and never
-# a window of the app's opened from it. The page says the same of itself; this says which folders, which it can't.
+# What the page may reach, whatever's in it: its own two folders, ESPN, the rooms, and one folder of the app's, /api/party/, which has two things in it
+# (a night kept, and your own games on the match-up: src/app/api/party). Never the rest of the app, though it's at the app's address, and never a window of
+# the app's opened from it. The page says the same of itself; this says which folders, which it can't.
 (party) {
 	header Cache-Control "no-cache"
-	header Content-Security-Policy "default-src 'none'; script-src https://www.gameyourshow.com/play/_/; style-src 'unsafe-inline'; font-src https://www.gameyourshow.com/play/_/; img-src https://www.gameyourshow.com/play/a/ data: https://a.espncdn.com; connect-src https://site.api.espn.com https://site.web.api.espn.com https://room.gameyourshow.com wss://room.gameyourshow.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+	header Content-Security-Policy "default-src 'none'; script-src https://www.gameyourshow.com/play/_/; style-src 'unsafe-inline'; font-src https://www.gameyourshow.com/play/_/; img-src https://www.gameyourshow.com/play/a/ data: https://a.espncdn.com; connect-src https://site.api.espn.com https://site.web.api.espn.com https://room.gameyourshow.com wss://room.gameyourshow.com https://www.gameyourshow.com/api/party/; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 	header Cross-Origin-Opener-Policy same-origin
 	header X-Content-Type-Options nosniff
 	header X-Frame-Options DENY
