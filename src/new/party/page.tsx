@@ -78,9 +78,8 @@ function Row({ n, onOpen }: { n: KeptNight; onOpen: () => void }) {
       <span className="min-w-0 flex-1 [text-shadow:0_1px_6px_rgba(0,0,0,.5)]">
         <b className="type-caption gl-20 line-clamp-2 leading-none">{teamsOf(n)}</b>
         <span className="mt-1.5 block text-body-small font-semibold">
-          {/* (The day of the week goes first where there's no room.) */}
-          <span className="max-[359px]:hidden">{dayOf(n.started).split(", ")[0]}, </span>
-          {dayOf(n.started).split(", ").slice(1).join(", ")}, {n.people.length} of you
+          {dayOf(n.started)}
+          <span className="max-[359px]:hidden">, {n.people.length} of you</span>
         </span>
       </span>
       <b className="type-num flex-none text-num-lead leading-none [text-shadow:0_1px_6px_rgba(0,0,0,.5)]">{how}</b>
