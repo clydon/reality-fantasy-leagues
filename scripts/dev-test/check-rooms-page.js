@@ -432,6 +432,7 @@ RUN.room = async (T) => {
   await tap(p, '[data-act="hide"]');
   await wait(400);
   ok((await p.locator('[data-line-of="Sam"]').count()) === 0, "Mute is only for you");
+  await p.keyboard.press("Escape");
   await shot(p, "column");
   ok(thrown(s) === "", "nothing thrown", thrown(s));
   T.playing = { s, sam, code };
@@ -494,16 +495,20 @@ RUN.who = async (T) => {
   await p.locator('dialog[open] [aria-label="Close"]').last().click();
   ok(await there(p, "[data-table]"), "and closed, it's the points again");
   await p.keyboard.press("Escape");
-  // Muted, and not.
+  // Muted, and not: the same button, on the card.
   await p.locator('[data-line-of="Nell"] button').last().click();
   await tap(p, '[data-act="hide"]');
-  ok((await there(p, '[data-card="muted"]')) && (await p.locator('[data-line-of="Nell"]').count()) === 0, "muted: said, and nothing of hers is there");
+  await wait(300);
+  ok(/Unmute/.test(await text(p, "[data-act=hide]")) && (await p.locator('[data-line-of="Nell"]').count()) === 0, "muted: the card says so, and nothing of hers is there");
   await shot(p, "who-muted");
-  await tap(p, "[data-unmute]");
-  ok(await there(p, '[data-line-of="Nell"]'), "Undo has it all back");
+  await tap(p, '[data-act="hide"]');
+  ok(await there(p, '[data-line-of="Nell"]'), "Unmute has it all back");
+  await p.keyboard.press("Escape");
+  await wait(300);
   await p.locator('[data-line-of="Nell"] button').last().dispatchEvent("contextmenu");
   ok(await there(p, '[data-person-sheet="Nell"]'), "held down, it's the same as a tap");
   await tap(p, '[data-act="hide"]');
+  await wait(300);
   await p.reload();
   await there(p, "[data-watch-along]", 15_000);
   await wait(1_500);

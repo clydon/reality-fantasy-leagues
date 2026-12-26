@@ -183,7 +183,7 @@ export function TheirNight({ x }: { x: NightOf }) {
 
 /** One person, tapped anywhere they are: how they're doing, what they've said, and what there is to do about them. The host takes them out; anyone else mutes
  *  them, or asks the room. A computer's is how it's doing, and no more. */
-export function Person({ open: isOpen = false, w, bot = false, night, onClose, line, host, isHost, hostName, said, hidden, can, onHide, onHush, onOut, onVote, onReport }: { bot?: boolean; /** Once there's a game to have one in. */ night?: NightOf | null; /** In a public lobby, instead of asking the room. */ onReport?: () => void; /** A public lobby: nobody's asked to take anybody out. */ open?: boolean; w: Who; onClose: () => void; /** When they came, or how they're doing. */ line: string; /** You're the host. */ host: boolean; /** They are. */ isHost: boolean; hostName: string; /** What they've said tonight. */ said: { text: string; when: string }[]; hidden: boolean; /** How many could answer a vote on them, and why there can't be one. */ can: { of: number; not: string | null }; onHide: () => void; onHush: () => void; onOut: () => void; onVote: () => void }) {
+export function Person({ open: isOpen = false, w, bot = false, night, onClose, line, host, isHost, hostName, said, hidden, reported = false, can, onHide, onHush, onOut, onVote, onReport }: { /** You've reported them: once is all there is. */ reported?: boolean; bot?: boolean; /** Once there's a game to have one in. */ night?: NightOf | null; /** In a public lobby, instead of asking the room. */ onReport?: () => void; /** A public lobby: nobody's asked to take anybody out. */ open?: boolean; w: Who; onClose: () => void; /** When they came, or how they're doing. */ line: string; /** You're the host. */ host: boolean; /** They are. */ isHost: boolean; hostName: string; /** What they've said tonight. */ said: { text: string; when: string }[]; hidden: boolean; /** How many could answer a vote on them, and why there can't be one. */ can: { of: number; not: string | null }; onHide: () => void; onHush: () => void; onOut: () => void; onVote: () => void }) {
   const [ask, setAsk] = useState(false);
   const n = needsOf(can.of);
   return (
@@ -233,9 +233,9 @@ export function Person({ open: isOpen = false, w, bot = false, night, onClose, l
             </>
           ) : (
             <>
-              <Act icon={hidden ? Volume2 : VolumeX} data="hide" t={hidden ? "Unmute" : "Mute"} s={hidden ? "See what they say again" : "You won’t see what they say. They aren’t told"} onClick={onHide} />
+              <Act icon={hidden ? Volume2 : VolumeX} data="hide" t={hidden ? "Unmute" : "Mute"} s={hidden ? "They’re muted for you. They aren’t told" : "You won’t see what they say. They aren’t told"} onClick={onHide} />
               {!isHost && !w.out && !isOpen && <Act icon={Users} data="vote" t="Vote to remove them" s={can.not ?? `It takes ${n} of you, or ${hostName}`} off={!!can.not} onClick={() => setAsk(true)} />}
-              {isOpen && <Act icon={Flag} data="report" t="Report" s="Mutes them for you. Enough reports mute them for everyone" onClick={onReport} />}
+              {isOpen && <Act icon={Flag} data="report" t={reported ? "Reported" : "Report"} s={reported ? "Enough of you, and they’re muted for everyone" : "Mutes them for you. Enough reports mute them for everyone"} off={reported} onClick={onReport} />}
             </>
           )}
         </div>

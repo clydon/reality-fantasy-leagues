@@ -92,9 +92,9 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
     };
   }, [event, live]);
   const setCharted = (on: boolean) => (setChart(on), writeChart(on, Date.now()));
-  /** Somebody's just been reported: said once, for a moment. Or muted, with the way back. */
-  const [reported, setReported] = useState(0);
-  const [mutedNow, setMutedNow] = useState<{ id: string; at: number } | null>(null);
+  /** Whoever you've reported: their card says so. (What's been done is said on the card, which stays up: a note over the talk waits for a question to be out of its way, and Mute's Undo is
+   *  the same button.) */
+  const [reported, setReported] = useState<ReadonlySet<string>>(new Set());
   const [asked, setAsked] = useState(() => !!readRoom(code).asked);
   const [since] = useState(() => Date.now());
   const [covered, setCovered] = useState(false);
@@ -272,24 +272,6 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
       </Note>
     );
 
-  else if (now - reported < 4_000)
-    card = (
-      <Note data="reported">
-        <b className="type-head block">Reported, and muted for you</b>
-      </Note>
-    );
-  else if (mutedNow && now - mutedNow.at < 8_000 && hidden.has(mutedNow.id))
-    card = (
-      <Note data="muted">
-        <span className="flex items-center justify-between gap-3">
-          <b className="type-head min-w-0 truncate">{names.get(mutedNow.id)?.name} is muted</b>
-          <button type="button" data-unmute onClick={() => (mute(mutedNow.id, false), setMutedNow(null))} className="nd-press -my-2 -mr-1.5 h-11 flex-none px-3 text-row font-bold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-white">
-            Undo
-          </button>
-        </span>
-      </Note>
-    );
-
   // Before it starts there's what to be in on, wherever nothing's been played yet; after, how yours are going.
   const playable: Playable = { facts: r.facts, men: r.men, picks: s.picks, me: s.me, onPick: (k, x) => link.send({ k: "pick", g: k, x }), numbers, chart: { on: chart, set: setCharted } };
   const before = m.started == null && !m.ended && (m.game.mode === "back" || !r.begun);
@@ -328,14 +310,15 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
             setOne(null);
           }}
           line={standing || lineOf(picked, at, room)}
-          onReport={() => (link.send({ k: "report", who: picked.id, ...(one.line != null && { line: one.line }) }), mute(picked.id, true), setReported(Date.now()), setOne(null))}
+          onReport={() => (link.send({ k: "report", who: picked.id, ...(one.line != null && { line: one.line }) }), mute(picked.id, true), setReported((x) => new Set([...x, picked.id])))}
+          reported={reported.has(picked.id)}
           host={host}
           isHost={picked.id === m.host}
           hostName={hostName}
           said={said.map((l) => ({ text: l.text, when: at - l.t < 60_000 ? "Just now" : `${Math.floor((at - l.t) / 60_000)} min ago` }))}
           hidden={hidden.has(picked.id)}
           can={can}
-          onHide={() => (setMutedNow(hidden.has(picked.id) ? null : { id: picked.id, at: Date.now() }), mute(picked.id, !hidden.has(picked.id)), setOne(null))}
+          onHide={() => mute(picked.id, !hidden.has(picked.id))}
           onHush={() => (link.send({ k: "hush", who: picked.id, on: !picked.hush }), setOne(null))}
           onOut={() => (link.send({ k: "out", who: [picked.id] }), setOne(null))}
           onVote={() => (link.send({ k: "vote", who: picked.id, ...(one.line != null && { line: one.line }) }), setOne(null))}

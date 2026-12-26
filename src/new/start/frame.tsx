@@ -3,7 +3,7 @@
 import { useRef, type ReactNode } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { ChevronLeft } from "lucide-react";
-import { useKeyboardLift } from "../ui/sheet";
+import { useKeyboardLift, useLeft } from "../ui/sheet";
 import { useSheetHistory } from "../ui/sheet-history";
 import { OnPageProvider, useOnPage } from "./on-page";
 
@@ -44,8 +44,9 @@ function Over({ open, onClose, foot, over, children, data }: FrameProps) {
   const popup = useRef<HTMLDivElement>(null);
   const keyboard = useKeyboardLift(open);
   useSheetHistory(open, onClose);
+  const made = useLeft(open, popup);
   return (
-    <Dialog.Root open={open} onOpenChange={(o) => !o && onClose()}>
+    <Dialog.Root key={made} open={open} onOpenChange={(o) => !o && onClose()}>
       <Dialog.Portal>
         <Dialog.Popup
           ref={popup}

@@ -23,6 +23,21 @@ import { useTitleStep } from "./title-card";
 // viewport to the field instead, and the sheet's bottom stays under the keyboard. So the sheet follows the visual viewport
 // (useKeyboardLift, as the chat's composer does): its bottom sits on the keyboard and it's no taller than what's left.
 
+/**
+ * Shut, a sheet's gone within a second, whatever became of its slide. One that was shut by going to another page from a sheet over it (Compare, from somebody's card in Replace) could wait for
+ * ever to hear its slide end, and what was left of it, unseen, lay over the next page and took every tap: its own Back did nothing (the user, 2026-12-26). A number for the dialog's key: another
+ * one is another dialog, shut and with nothing of it on the page.
+ */
+export function useLeft(open: boolean, popup: RefObject<HTMLElement | null>): number {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (open) return;
+    const t = setTimeout(() => popup.current && setN((x) => x + 1), 900);
+    return () => clearTimeout(t);
+  }, [open, popup]);
+  return n;
+}
+
 type Stepper = { prev: string | null; next: string | null; onStep: (dir: 1 | -1) => void; /** What the ends say, where it doesn't step through people: before the first, after the last. */ ends?: [string, string] };
 
 export function Sheet({
@@ -88,8 +103,9 @@ export function Sheet({
   const ghosts = useRef<HTMLDivElement>(null);
   const step = useStepSwipe(stepper, head, body, ghosts);
   const keyboard = useKeyboardLift(open);
+  const made = useLeft(open, popupRef);
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+    <Dialog.Root key={made} open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Backdrop
           ref={scrimRef}
