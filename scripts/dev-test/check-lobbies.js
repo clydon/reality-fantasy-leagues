@@ -271,7 +271,9 @@ RUN.talk = async (T) => {
 };
 // Joined with two minutes left: the final's by itself, and there's an hour to talk after.
 RUN.end = async (T) => {
-  const t = tonight(182.6);
+  // However long the recorded one was.
+  const whole = tonight(0);
+  const t = tonight((Date.parse(whole.plays.at(-1).at) - whole.kick) / 60_000 - 1.7);
   const all = [];
   for (let i = 0; i < 6; i++) all.push(await guest(T, i).lobby(t.game));
   const [s, b] = [await page(T, t), await page(T, t, { name: "Mo" })];
