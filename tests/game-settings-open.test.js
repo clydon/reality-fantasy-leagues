@@ -58,12 +58,8 @@ test("head to head with playoffs: never an end that would have them begin in wha
   const duel = (rank, over = {}) => { const s = league(over); s.seasonEpisodes = 13; const g = S.gameOf(s); assert.deepEqual(S.setGame(s, { ...g, rank: { by: "matchups", ...rank } }, { ctx: { moments: [], results: true, winner: true, roles: [], grouped: true, jury: true, phases: [{ id: "merged" }] } }), []); return s; };
   const ends = (s, o) => heldTo(openIt(s, o), "span.to")?.only ?? null;
   assert.deepEqual(ends(duel({ playoffs: { teams: 2 } })).slice(0, 2), [4, 5], "a final alone can be the next one");
-  assert.deepEqual(ends(duel({ playoffs: { teams: 4 } })), [5, 6, 7, 8, 9, 10, 11, 12, 13, { phase: "merged" }, null], "two rounds: the next and the one after, at the soonest");
+  assert.deepEqual(ends(duel({ playoffs: { teams: 4 } })), [5, 6, 7, 8, 9, 10, 11, 12, 13, null], "two rounds: the next and the one after, at the soonest; and never a stage, whose day can move");
   assert.deepEqual(ends(duel({})).slice(0, 2), [4, 5], "none, and it can end whenever");
-  // A stage nobody knows the day of: its last two can't be told apart till they've been.
-  const unknown = PHASES.map((p) => (p.first ? p : { ...p, from: null }));
-  const s0 = duel({ playoffs: { teams: 4 } });
-  assert.deepEqual(heldTo(openOf(s0, { you: "runs", sport: false, stage: false, span: spanOf(s0, schedule(), unknown), phases: unknown, gone: 3 }), "span.to").only, [5, 6, 7, 8, 9, 10, 11, 12, 13, null]);
   // Ended at each of them, nothing that's been played is one of theirs.
   for (const end of ends(duel({ playoffs: { teams: 4 } })).filter((n) => typeof n === "number")) { const s = duel({ playoffs: { teams: 4 } }, { endEpisode: end }); assert.ok(S.MatchupLogic.playoffsFrom(s) > 3, `to ${end}: from ${S.MatchupLogic.playoffsFrom(s)}`); }
   // They've begun: it's over when they are.
