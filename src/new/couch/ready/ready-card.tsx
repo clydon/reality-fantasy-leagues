@@ -10,7 +10,7 @@ import { FitName } from "../../ui/fit-line";
 import { Pictogram } from "../gallery-bold/icons";
 import { FOCUS, PICKED } from "../gallery-bold/parts";
 import type { FirstMove } from "@/lib/server/first-move";
-import type { FirstAsk } from "./ready";
+import { answerOf, type FirstAsk } from "./ready";
 
 // One game, already made, with its first move on it (docs/design-round/first-card-shape.md): the question, the faces that answer it, and
 // making the move is what starts the game. It draws no sheet and reads nothing: the front of Start a game, Games, and (the front door's
@@ -85,7 +85,7 @@ export function ReadyCard(p: ReadyCardProps) {
   const say = (value: string, word: string) => {
     if (ask?.kind !== "question" || p.busy) return;
     setTapped(value);
-    p.onMove({ first: { answers: { [ask.id]: value } }, people: [], word, from: null });
+    p.onMove({ first: { answers: answerOf(ask, value) }, people: [], word, from: null });
   };
   const left = n - chosen.length;
   const small = !!p.compact;
@@ -227,7 +227,7 @@ export function ReadyCard(p: ReadyCardProps) {
       )}
       {(small ? p.off || (!ask && p.wait) : p.off || ask || p.wait) && (
         <p data-ready-line className="mt-3.5 text-body-small leading-snug text-muted-foreground">
-          {p.off ?? (ask ? `${ask.kind === "team" && ask.scored && people.some((c) => typeof c.points === "number") ? "Under each name, their points so far by the show’s scoring. " : ""}${p.name}: ${p.line}` : p.wait)}
+          {p.off ?? (ask ? `${ask.kind === "team" && ask.scored && people.some((c) => typeof c.points === "number") ? "Under each name, their points so far by the show’s scoring. " : ""}${p.name}${/[?!.]$/.test(p.name) ? "" : ":"} ${p.line}` : p.wait)}
         </p>
       )}
       {(several || !ask) && !beside && startButton("mt-3 h-[52px] w-full px-4 text-num")}

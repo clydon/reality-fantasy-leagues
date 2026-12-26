@@ -22,7 +22,7 @@ const NIGHT_GROUPS = [['quick', 'Quick'], ['team', 'Pick people'], ['bets', 'Bet
 const NIGHT_ORDER = ['see', 'out', 'draft', 'few', 'sheet', 'sip', 'bank', 'traitors', 'majority', 'own', 'coop', 'overunder', 'cap', 'host', 'parlay'];
 /** Room for a word or two more than under a small picture (menu.js KIND_LINES). */
 const LINES = { traitors: 'Two have a secret', calls: 'Who goes, who’s safe', split: 'How the jury votes', majority: 'Say what they’ll say', bank: 'Bet on anything', few: 'Fantasy points', own: 'Ask anything' };
-/** A story's: what somebody can say of an episode nobody's written up yet, then the few that go by what every recap says of one. (Trivia is on Tonight for every other show; here it's a game too, with so
+/** A story's: what somebody can say of an episode nobody's written up yet, then whatever goes by the things somebody's added to count on it. (Trivia is on Tonight for every other show; here it's a game too, with so
  *  much of the rest about who goes home or what they did.) */
 const STORY_ORDER = ['see', 'majority', 'trivia', 'sip', 'own'];
 const TRIVIA = 'A quiz on the last one';

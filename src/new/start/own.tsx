@@ -19,8 +19,8 @@ export const NO_ASK: OwnAsk = { words: "", answer: "yesNo", moment: null, picked
 
 /** The show's moments our AI answers after each episode. */
 const answered = (input: Input) => (input.sport ? [] : input.pg.moments.filter((m) => m.label && m.answeredBy !== "couch"));
-/** Whether anybody can ask their own here: something has to settle it. */
-export const canAsk = (input: Input): boolean => answered(input).length > 0;
+/** Whether anybody can ask their own here: something has to settle it. (On a story that's only who got together, till somebody's added things of their own to count: "Ask anything" would be untrue.) */
+export const canAsk = (input: Input): boolean => answered(input).length > 0 && !(input.pg.ctx.story === true && !input.pg.ctx.counts);
 /** The game it is with this question in it, or why there's none to ask yet. */
 export function withAsk(on: On, x: Setting, a: OwnAsk): { x: Setting; why: string | null } {
   const words = a.words.trim().replace(/\s+/g, " ");

@@ -542,6 +542,10 @@ function aboutLeaving(spec) {
   return by === 'answers' && asks(s).length > 0 && asks(s).every((q) => isObj(q.settle) && q.settle.by === 'results' && GOES.includes(q.settle.take));
 }
 
+/** Whether what people do in an episode is all a game goes by: their points, or questions a moment settles ("Who does it most", over or under, a ticket of those, the show's calls:
+ *  a preset, whose one ask is the preset's own). */
+const byDeeds = (s) => byMoments(s) || (s.preset === 'weekly-calls' && !asks(s).length) || (asks(s).length > 0 && asks(s).every((q) => isObj(q.settle) && ['moment', 'calls', 'legs'].includes(q.settle.by)));
+
 /** Every base on this page, each as the gallery shows it: plays (its square), why not (left off the page), coming (dashed),
  *  needs (dashed, with what it needs); `still`: it plays, on a show nobody's voted out of, and nothing happens in it. `span` is the stretch a season game starts on (the rest of the season by default). */
 function galleryFor(page, span) {
@@ -557,11 +561,12 @@ function galleryFor(page, span) {
     // (Offered only where the season's rules say it's a story: one that never said isn't asked about its characters.)
     if (b.id === 'see' && !(pg.ctx && pg.ctx.story === true)) return { id: b.id, state: 'off', why: "This show isn't a story" };
     const spec = baseSpec(b, b.len === '1 episode' ? next : season, pg);
-    // (Nobody in a story is scored by what they did: the few things recaps are sure of make no game of it. Unless somebody's added their own to count.)
+    // (Nobody in a story is scored by what they did, nor asked about: the few things recaps are sure of make no game of it, and "Began a romance: over or under 6.5 times?" of a children's story is
+    //  no question. Unless somebody's added their own to count.)
     // The user, 2026-12-26: "Remember Harry Potter is scripted, so it's not a competition show." One who's killed off is still a story's.
     const still = !pg.results && !pg.sport && aboutLeaving(spec);
     if (still && pg.ctx && pg.ctx.story === true) return { id: b.id, state: 'off', why: 'Nobody goes home in a story' };
-    if (pg.ctx && pg.ctx.story === true && !pg.ctx.counts && byMoments(spec)) return { id: b.id, state: 'off', why: 'Nobody in a story is scored by what they do' };
+    if (pg.ctx && pg.ctx.story === true && !pg.ctx.counts && byDeeds(spec)) return { id: b.id, state: 'off', why: 'Nobody in a story is scored by what they do' };
     // Held off by the couch's size (round e2r): its own state, shown with the need and, where computer players play it and enough of
     // them would make up the count, the way in (`bots`: how many).
     const small = couchProblem(spec, pg);

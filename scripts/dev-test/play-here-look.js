@@ -3,8 +3,9 @@
 // question is on Start a game's page, and in the game once it's started; the wall opens a kind; finding one works where it stands.
 //
 //   BASE=http://localhost:<port> node scripts/dev-test/play-here-look.js --db=<a copy: restore_<name>, or <name>_look> --shots=<dir> --story="Harry Potter 1" --played="The Challenge 42" --soon="RuPaul's Drag Race 19"
-//        [--over="Survivor 51"] [--series="Below Deck 13"] [--width=412] [--height=760] [--only=story,played,soon,over,alone,nocouch,walk,walls]
+//        [--over="Survivor 51"] [--series="Below Deck 13"] [--width=412] [--height=760] [--only=story,played,soon,over,alone,nocouch,walk,walls,first]
 //   walls: the story's pictures on its tab and on the Games page, what's under "Not on this show", and each kind's page opened; and those of a series nobody's voted out of
+//   first: a new person's first game (/start/4), for somebody whose show is the story: its own question, and a tap is the answer
 //
 // Needs a server up on that copy. What it changes for a scene (who watches, a show's games out of sight, two zt_ people) goes back as it was when it ends. The pictures have real people's
 // faces and names, and real shows': they stay on this machine, never committed. Exit 1 on a finding.
@@ -24,7 +25,7 @@ if (!/^(restore_\w+|\w+_look)$/.test(DB) || !/^(localhost|127\.0\.0\.1)$/.test(u
 url.pathname = `/${DB}`;
 const [W, H] = [Number(arg("width", "412")), Number(arg("height", "760"))];
 const OUT = path.resolve(arg("shots", ".ui-atlas/play-here"));
-const only = arg("only", "story,played,soon,over,alone,nocouch,walk,walls").split(",");
+const only = arg("only", "story,played,soon,over,alone,nocouch,walk,walls,first").split(",");
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
@@ -191,6 +192,37 @@ const only = arg("only", "story,played,soon,over,alone,nocouch,walk,walls").spli
         await close();
       }
     }
+    if (only.includes("first")) {
+      const u = await zt("Rose", true);
+      const [{ couch_id: theirs }] = await q("SELECT couch_id FROM couch_members WHERE user_id = $1", [u]);
+      const friend = await zt("Dev", false);
+      await q("INSERT INTO couch_members (couch_id, user_id, role) VALUES ($1, $2, 'member')", [theirs, friend]);
+      for (const x of [u, friend]) await watches(x, story.id, 2);
+      const { p, close, errors } = await as(u);
+      try {
+        await p.goto(`${BASE}/start/4`, { waitUntil: "load" });
+        await p.locator("[data-first-game]").waitFor({ timeout: 60000 }).catch(() => {});
+        await settle(p);
+        await p.screenshot({ path: path.join(OUT, "first.png") });
+        ok((await p.locator("[data-first-game=see]").count()) === 1, "first: a story's first game is Will we see it?", [p.url(), (await p.locator("body").innerText()).slice(0, 200)]);
+        const asked = (await p.locator("[data-ready=see] h3").innerText()).trim();
+        await p.locator('[data-ready-answer="yes"]').click();
+        await p.locator("[data-first-game]").waitFor({ state: "detached", timeout: 60000 });
+        await settle(p);
+        await p.screenshot({ path: path.join(OUT, "first-made.png") });
+        const [a] = await q("SELECT a.league_id AS id, a.answer FROM game_answers a JOIN leagues l ON l.id = a.league_id WHERE l.couch_id = $1", [theirs]);
+        const [qid, says] = Object.entries(a?.answer ?? {})[0] ?? [];
+        const [row] = qid ? await q("SELECT question FROM story_questions WHERE id = $1", [qid]) : [];
+        undo.unshift(async () => {
+          const gone = await q("DELETE FROM leagues WHERE couch_id = $1 RETURNING id", [theirs]);
+          await q("DELETE FROM story_questions WHERE league_id = ANY($1::uuid[])", [gone.map((x) => x.id)]);
+        });
+        ok(row?.question === asked && says === "yes", "first: one tap started it, with their answer in", { asked, a, row });
+        ok(!errors.length, "first: no errors", errors);
+      } finally {
+        await close();
+      }
+    }
     if (only.includes("walls")) {
       const { p, close, errors } = await as(people[0]);
       const LEAVING = ["outlast", "pool", "lives", "hat", "reverse", "norepeat", "h2hpicks", "halves", "redraft", "spread", "traitors", "bounty"];
@@ -207,7 +239,7 @@ const only = arg("only", "story,played,soon,over,alone,nocouch,walk,walls").spli
       };
       const story0 = async (name) => {
         const all = await names();
-        ok(all.length > 3 && !all.some(([id]) => LEAVING.includes(id)), `${name}: nothing about who goes home`, all);
+        ok(all.length >= 3 && !all.some(([id]) => [...LEAVING, "overunder", "calls", "most", "own"].includes(id)), `${name}: nothing about who goes home, nor what they do`, all);
         console.log(`     ${name}: ${all.map((x) => x[1]).join(", ")}`);
         await wallShot(name);
         await p.locator("[data-not] button").click();

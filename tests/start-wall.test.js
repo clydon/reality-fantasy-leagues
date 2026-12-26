@@ -61,6 +61,10 @@ test("nobody goes home in a story: those aren't on its wall, and it says why; wh
     for (const k of kinds) if (!["own", "sip"].includes(k.id)) assert.ok(!C.aboutLeaving(C.baseSpec(C.baseById(k.id), { from: pg.from, to: null }, pg)), k.id);
     assert.deepEqual(kinds.slice(0, 5).map((k) => k.id), ["see", "majority", "trivia", "sip", "own"]);
     for (const id of ["outlast", "pool", "lives", "hat", "reverse", "norepeat", "h2hpicks", "halves", "redraft"]) assert.deepEqual([by.get(id).state, by.get(id).why], ["off", "Nobody goes home in a story"], id);
+    // What they do is no game either, points or questions, till somebody's added things of their own to count.
+    for (const id of ["fantasy", "overunder", "calls", "most"]) assert.deepEqual([by.get(id).state, by.get(id).why], ["off", "Nobody in a story is scored by what they do"], id);
+    const counts = new Map(C.galleryFor({ ...pg, ctx: { ...pg.ctx, counts: true } }).map((v) => [v.id, v]));
+    for (const id of ["fantasy", "overunder", "calls", "most"]) assert.equal(counts.get(id).state, "plays", id);
   }
 });
 test("where nobody's voted out and it's no story, they play, after everything that does something there", () => {

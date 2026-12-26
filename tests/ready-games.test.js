@@ -40,14 +40,28 @@ test("the question says the show's own word for still being in it", () => {
 });
 
 test("the front deals what plays, the couch's own kinds last, and nothing about leaving where nobody leaves", () => {
-  const plays = new Map(G.BASES.map((b) => [b.id, { state: "plays" }]));
+  const plays = new Map(G.BASES.map((b) => [b.id, { state: b.id === "see" ? "off" : "plays" }]));
   const pg = { couch: 3 };
-  const ids = (o = {}) => R.readyGames(G.BASES, plays, o.playing ?? new Set(), pg, o.leaves ?? true, o.left ?? 8).map((r) => r.base.id);
+  const ids = (o = {}) => R.readyGames(G, plays, o.playing ?? new Set(), pg, o.leaves ?? true, o.left ?? 8).map((r) => r.base.id);
   assert.equal(ids()[0], "pool");
   assert.equal(ids({ playing: new Set(["pool"]) }).at(-1), "pool");
   assert.equal(ids({ left: 2 })[0], "seasonpred", "with two to go, the end is what's left to guess");
   assert.ok(!ids({ leaves: false }).some((id) => ["pool", "outlast", "hat", "coop"].includes(id)));
   assert.ok(ids({ leaves: false }).length >= 3);
+});
+
+test("a story's first game is its own: one of the next episode's yes or no's, answered by its words", () => {
+  const pg0 = G.pageFacts(require("./fixtures/game-words/small-ask.json").pages.s51);
+  const pg = { ...pg0, couch: 3, results: false, winner: false, votes: false, ctx: { ...pg0.ctx, couch: 3, results: false, winner: false, story: true } };
+  const by = new Map(G.galleryFor(pg).map((v) => [v.id, v]));
+  const first = R.readyGames(G, by, new Set(), pg, false, 6).map((r) => r.base.id);
+  assert.equal(first[0], "see");
+  assert.ok(!first.some((id) => ["most", "calls", "pool", "outlast", "fantasy"].includes(id)), first.join());
+  const ask = R.firstAsk(G, base("see").spec, 10, "Does somebody get hurt?");
+  assert.deepEqual([ask.ask, ask.answer, ask.more], ["Does somebody get hurt?", "yesNo", 4]);
+  assert.deepEqual(R.answerOf(ask, "yes"), { see: { "Does somebody get hurt?": "yes" } });
+  assert.deepEqual(R.answerOf({ kind: "question", id: "winner", ask: "Who wins?", answer: "person", line: null, more: 0, once: true }, "Sam"), { winner: "Sam" });
+  assert.equal(R.firstAsk(G, base("see").spec, 10), null, "none written to show: another game");
 });
 
 test("the wall's kinds are in the gallery with a line and a reason", () => {

@@ -14,7 +14,7 @@ export type FirstAsk =
    *  lasting is what scores). */
   | { kind: "team"; n: number; starts: number; scored: boolean }
   /** The first of its questions, whole, and how many more wait on the game's page. */
-  | { kind: "question"; id: string; ask: string; answer: "person" | "yesNo" | "overUnder"; line: number | null; more: number; /** Asked once, settled at the end of the season. */ once: boolean };
+  | { kind: "question"; id: string; ask: string; answer: "person" | "yesNo" | "overUnder"; line: number | null; more: number; /** Asked once, settled at the end of the season. */ once: boolean; /** One of a story's yes or no's: it's answered by its words, among the episode's others. */ see?: true };
 
 type Loose = {
   stages?: unknown;
@@ -25,8 +25,9 @@ type Loose = {
 };
 
 /** The first move someone can make alone in this game, or null where it needs the others first (a draft in turns, an auction), is
- *  dealt, or asks more than a tap (a budget, a ranking). `left`: how many are still in, as far as they've seen. */
-export function firstAsk(gm: GM, spec: Spec, left: number): FirstAsk | null {
+ *  dealt, or asks more than a tap (a budget, a ranking). `left`: how many are still in, as far as they've seen. `ahead`: one of the next episode's of a story (server/story.ts storyAhead), the
+ *  first of the five a game that asks those has; without it that game has none to show yet. */
+export function firstAsk(gm: GM, spec: Spec, left: number, ahead: string | null = null): FirstAsk | null {
   // In stages, or on a card somebody else fills in each episode: nothing to answer yet.
   if (Array.isArray(spec.stages) || (spec as { card?: unknown }).card) return null;
   const s = gm.expand(spec) as Loose;
@@ -42,6 +43,7 @@ export function firstAsk(gm: GM, spec: Spec, left: number): FirstAsk | null {
   }
   const asks = Array.isArray(s.ask) ? s.ask : [];
   const q = asks[0];
+  if (q?.answer === "see") return q.id && ahead ? { kind: "question", id: q.id, ask: ahead, answer: "yesNo", line: null, more: 4, once: false, see: true } : null;
   if (!q?.id || !q.ask || q.from || q.each || q.wager || (q.pick ?? 1) > 1) return null;
   if (q.answer !== "person" && q.answer !== "yesNo" && q.answer !== "overUnder") return null;
   const line = typeof q.line === "number" ? q.line : null;
@@ -49,10 +51,13 @@ export function firstAsk(gm: GM, spec: Spec, left: number): FirstAsk | null {
   return { kind: "question", id: q.id, ask: q.ask, answer: q.answer, line, more: asks.length - 1, once: q.asked === "once" };
 }
 
-/** The order the kinds come in: one face first, then a team, a guess at the end, and ways to play they may not know. Each asks something
+/** What's sent for an answer to it. */
+export const answerOf = (a: Extract<FirstAsk, { kind: "question" }>, value: string): Record<string, unknown> => ({ [a.id]: a.see ? { [a.ask]: value } : value });
+
+/** The order the kinds come in: a story's own, where it's a story; else one face first, then a team, a guess at the end, and ways to play they may not know. Each asks something
  *  the ones before it don't (a pool with two lives is a pool's setting). A kind that can't play here is passed over, so a show where
  *  nobody goes home still opens on a question about its own people. */
-const ORDER = ["pool", "outlast", "seasonpred", "fantasy", "coop", "hat", "most", "bank", "picks", "guillotine", "majority", "sheet", "traitors", "confidence", "host", "cap", "calls"];
+const ORDER = ["see", "pool", "outlast", "seasonpred", "fantasy", "coop", "hat", "most", "bank", "picks", "guillotine", "majority", "sheet", "traitors", "confidence", "host", "cap", "calls"];
 
 /** A draft anybody can join any time: everyone picks from the whole cast, so nobody waits for a turn. The catalog's own draft is each
  *  person's alone, which needs them all there; a game made by one person before anyone's heard of it opens on this. */
@@ -71,25 +76,22 @@ export const byEpisode = (line: string, ep: string) =>
 /** The kinds that need a few episodes to be a game at all: somebody out each time, a price that moves, a run of matchups. */
 export const LONG_KINDS = new Set(["guillotine", "market", "h2h", "coop", "hat", "fantasy", "cap", "draft", "teams", "race", "auction", "bestball", "twist", "reverse", "onemoment", "bounty", "traitors", "objectives"]);
 
-/** The kinds about who goes home, or who lasts: nothing to say on a show nobody leaves. */
-const LEAVING = new Set(["pool", "outlast", "coop", "hat", "bank", "majority", "sheet", "traitors", "confidence"]);
-
 export interface Ready {
   base: Base;
   bots: number;
 }
 
 /** The games to offer already made, best first: what plays here (with computer players where the couch is short of people), the couch's
- *  own kinds here last. */
-export function readyGames(bases: Base[], verdicts: Map<string, { state: string; bots?: number }>, playing: Set<string>, pg: PageFacts, leaves: boolean, left: number | null): Ready[] {
+ *  own kinds here last. `leaves`: somebody's sent home on it; where nobody is, none that's about who goes or who lasts, by the catalogue's own word (aboutLeaving). */
+export function readyGames(gm: Pick<GM, "BASES" | "aboutLeaving">, verdicts: Map<string, { state: string; bots?: number }>, playing: Set<string>, pg: PageFacts, leaves: boolean, left: number | null): Ready[] {
   // Two episodes to go or fewer: the end is what's left to guess.
   const order = left != null && left <= 2 ? [...ORDER].sort((a, b) => Number(b === "seasonpred") - Number(a === "seasonpred")) : ORDER;
-  const byId = new Map(bases.map((b) => [b.id, b]));
+  const byId = new Map(gm.BASES.map((b) => [b.id, b]));
   const out: Ready[] = [];
   for (const id of order) {
     const b = byId.get(id);
     const v = verdicts.get(id);
-    if (!b?.spec || !v || (!leaves && LEAVING.has(id))) continue;
+    if (!b?.spec || !v || (!leaves && gm.aboutLeaving(b.spec))) continue;
     if (v.state === "plays") out.push({ base: b, bots: 0 });
     else if (v.state === "small" && v.bots && (pg.couch ?? 1) + v.bots <= 8) out.push({ base: b, bots: v.bots });
   }
@@ -104,6 +106,7 @@ export function whyWords(id: string, couch: number, ep: string): string {
   return "Another way to play";
 }
 const WHY: Record<string, string> = {
+  see: "Anybody’s guess",
   pool: "One tap an episode",
   outlast: "Pick once, then just watch",
   seasonpred: "Say it now, find out at the end",

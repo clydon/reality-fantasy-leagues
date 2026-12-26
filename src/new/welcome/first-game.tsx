@@ -10,7 +10,7 @@ import { earlyFits, epOf, inputOf, lockWords, say, withSpan, type Span } from ".
 import { Made, type MadeGame } from "../couch/ready/made";
 import { ReadyCard, type Moved, type Person } from "../couch/ready/ready-card";
 import { askWords, byEpisode, firstAsk, madeSaid, readyGames, sharedDraft, whyWords, type Ready } from "../couch/ready/ready";
-import { useAfterReveal, useCurrentCouch, useHome, useSeasonStats, useWizardOptions, wizardApi, type HomeShow } from "../data";
+import { useAfterReveal, useCurrentCouch, useHome, useSeasonStats, useStoryAhead, useWizardOptions, wizardApi, type HomeShow } from "../data";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import { useAction } from "../ui/busy";
@@ -70,18 +70,22 @@ function Card({ me, seasonId, couchId, others, onMade, onDone, Heading, Foot }: 
     const colour = new Map(((stats?.groups ?? []) as { name: string; colour: string }[]).map((g) => [g.name, g.colour]));
     return (stats?.cast ?? []).filter((c) => c.out == null).map((c) => ({ name: c.name, first: c.first, photo: c.photo, colour: c.group ? (colour.get(c.group) ?? null) : null, points: c.points ?? null }));
   }, [stats]);
+  // A story opens on one of the next episode's own questions; anything else has none, and is told so before it's dealt.
+  const story = useStoryAhead(seasonId);
+  const asking = story.isLoading;
+  const ahead = story.data && story.data.episode === input?.from ? story.data.question : null;
   const games = useMemo<Ready[]>(() => {
-    if (!gm || !input) return [];
+    if (!gm || !input || asking) return [];
     const verdicts = new Map(gm.galleryFor(input.pg, { from: input.from, to: null }).map((v) => [v.id, v as { state: string; bots?: number }]));
     // With one move somebody can make alone, and nobody made up in the seats: the first game is theirs and their people's.
-    return readyGames(gm.BASES, verdicts, new Set(), input.pg, o!.leaves, input.total != null ? input.total - input.from + 1 : null).filter((r) => !r.bots && !!specOf(gm, r, input, people.length));
-  }, [gm, input, o, people.length]);
+    return readyGames(gm, verdicts, new Set(), input.pg, o!.leaves && input.pg.results, input.total != null ? input.total - input.from + 1 : null).filter((r) => !r.bots && !!specOf(gm, r, input, people.length, ahead));
+  }, [gm, input, o, people.length, asking, ahead]);
   const [at, setAt] = useState(0);
   const { state, run } = useAction();
   const busy = state !== "idle";
   const [game, setGame] = useState<MadeGame | null>(null);
   // Something in the way (the season can't be played just now): Home, which has the rest.
-  const stop = !!error || !!o?.blocked || (!!input && !!stats && !games.length);
+  const stop = !!error || !!o?.blocked || (!!input && !!stats && !asking && !games.length);
   useEffect(() => {
     if (stop && !game) window.location.replace(paths.home);
   }, [stop, game]);
@@ -112,8 +116,8 @@ function Card({ me, seasonId, couchId, others, onMade, onDone, Heading, Foot }: 
         <div aria-busy className="mt-5 h-[420px] animate-pulse rounded-[4px] bg-card" />
       </>
     );
-  const s = specOf(gm, r, input, people.length)!;
-  const ask = firstAsk(gm, s.spec, people.length)!;
+  const s = specOf(gm, r, input, people.length, ahead)!;
+  const ask = firstAsk(gm, s.spec, people.length, ahead)!;
   const ep = epOf(input, input.from, "long");
   const question = say(askWords(ask, ep, input.nouns.people, o.stillWord), input.nouns, true);
   const name = say(Menu.wayName(r.base.id) ?? r.base.name, input.nouns, true);
@@ -183,11 +187,11 @@ const soon = (ms: number) => Date.now() + ms;
 
 /** A kind's game from the next episode they watch to the season's end, shared where that lets one person start it, when somebody can make its
  *  first move alone; else null. */
-function specOf(gm: GM, r: Ready, input: NonNullable<ReturnType<typeof inputOf>>, cast: number): { spec: Spec; span: Span } | null {
+function specOf(gm: GM, r: Ready, input: NonNullable<ReturnType<typeof inputOf>>, cast: number, ahead: string | null): { spec: Spec; span: Span } | null {
   const span: Span = r.base.len === "1 episode" ? { from: input.from, to: input.from } : { from: input.from, to: null };
   const s = gm.baseSpec(r.base, span, input.pg);
   if (!s) return null;
   const own = earlyFits(withSpan(s, span), span, input.total);
-  for (const spec of [own, sharedDraft(gm, own, r.base)]) if (firstAsk(gm, spec, cast) && gm.check(spec, input.pg).ok) return { spec, span };
+  for (const spec of [own, sharedDraft(gm, own, r.base)]) if (firstAsk(gm, spec, cast, ahead) && gm.check(spec, input.pg).ok) return { spec, span };
   return null;
 }
