@@ -12,6 +12,7 @@
 //   /welcome                                 the landing, for anyone signed out (depth 0; step 9 part 2)
 //   /signin                                  signing in (depth 1)
 //   /settings, /start/[step], /join/[code]   their own screens (depth 1)
+//   /parties                                 your parties, from your picture's page (depth 2: docs/PLAN-guests.md, "A night kept")
 //   /desk, /desk/find, /desk/settings         the admin's desk, its three tabs (depth 1, site admins: step 6b part 2)
 //   /desk/library, /desk/new                 the rulebooks library, and New show (depth 2, pushed from Find: step 10 part 3)
 //   /desk/people                             Find › People (depth 2: docs/PLAN-desk-parity.md step 1)
@@ -33,7 +34,7 @@
 // "/" is Home or the front page (next.config.ts), and the older design's addresses go to these (src/lib/old-addresses.ts).
 
 /** The first parts of the app's own addresses. */
-export const NEW_DESIGN_PREFIXES = ["/home", "/games", "/chat", "/show", "/league", "/settings", "/start", "/join", "/desk", "/welcome", "/signin", "/about", "/terms", "/reset-password"] as const;
+export const NEW_DESIGN_PREFIXES = ["/home", "/games", "/chat", "/show", "/league", "/settings", "/parties", "/start", "/join", "/desk", "/welcome", "/signin", "/about", "/terms", "/reset-password"] as const;
 
 export function isNewDesignRoute(pathname: string): boolean {
   return NEW_DESIGN_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
@@ -85,6 +86,8 @@ export const paths = {
   /** Signing in, then on to `next` (a path of this site) once you're in. */
   signin: (next?: string) => (next ? `/signin?next=${encodeURIComponent(next)}` : "/signin"),
   settings: "/settings",
+  /** The nights you've watched along at /play, kept (src/new/party); one of them open. */
+  parties: (night?: string) => (night ? `/parties?page=night&night=${night}` : "/parties"),
   show: (seasonId: string, tab: ShowTab = "tonight") => `/show/${seasonId}/${tab}`,
   /** A league's page (B1), on one of its tabs: `league` as its provider names it ("football/nfl"). */
   league: (league: string, tab: LeagueTab = "schedule") => `/league/${league}/${tab}`,
@@ -250,6 +253,8 @@ export function depthOf(href: string): number {
     case "join":
     case "signin":
       return 1;
+    case "parties":
+      return 2;
     case "desk":
       return p[1] && !(DESK_TABS as readonly string[]).includes(p[1]) ? (p[4] ? 4 : p[3] ? 3 : 2) : 1;
     default:
@@ -280,6 +285,8 @@ export function upFrom(href: string, { signedIn = true }: { signedIn?: boolean }
       return p[3] === "team" && p[1] && p[2] ? paths.league(`${p[1]}/${p[2]}`) : paths.home;
     case "signin":
       return paths.welcome;
+    case "parties":
+      return paths.settings;
     case "start": {
       const step = Number(p[1]) || 1;
       return step > 1 ? paths.start(step - 1) : top;

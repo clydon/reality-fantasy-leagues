@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { CircleHelp, KeyRound, LogOut, MessagesSquare, Pencil, ShieldCheck, Sofa, Tv, UserPlus, Users } from "lucide-react";
+import { CircleHelp, KeyRound, LogOut, MessagesSquare, PartyPopper, Pencil, ShieldCheck, Sofa, Tv, UserPlus, Users } from "lucide-react";
 import { logOutTo } from "@/lib/auth-client";
 import { SHARE_DEFAULT } from "@/lib/sharing";
 import { profileApi, useAfterProfile, useCouchHub, useCurrentCouch, useHome, useProfile, type CouchHub } from "../data";
@@ -178,6 +178,7 @@ export function YouScreen() {
             </>
           )}
           <ValueRow data="shows" icon={Tv} title="Your shows" value={home ? String(mine.count) : "…"} onClick={() => page.shows.show()} />
+          <ValueRow data="parties" icon={PartyPopper} title="Your parties" href={paths.parties()} />
         </Rows>
 
         <Rows data="app">

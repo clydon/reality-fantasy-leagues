@@ -6,86 +6,42 @@ import { useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode 
 import { ChevronRight } from "lucide-react";
 import { START, type PointCall } from "../lib/sports/call-points";
 import { viewOf } from "../lib/sports/call-view";
-import { colourField } from "../new/sports/team-field";
-import { wonWords, YOU, type Alone } from "./alone";
+import type { Alone } from "./alone";
 import { SITE } from "./base";
 import type { Card } from "./board";
 import { COMPUTERS } from "./computers";
-import { cameOf, label, Record, SaidBy, Table } from "./game";
+import { cameOf, label, Record, SaidBy } from "./game";
 import { turnsOf } from "./record";
 import type { Me } from "./keep";
-import { calledOf } from "./me";
-import { Bar, Fit, ordinal } from "./parts";
-import { FacesContext, Pet } from "./pet";
+import { longest } from "./longest";
+import { Bar, ordinal } from "./parts";
+import { FacesContext } from "./pet";
+import { LongShot, Podium } from "./podium";
+import { Table } from "./table";
 
-const STAND = [
-  { at: 1, h: 46, face: 78, delay: 350 },
-  { at: 0, h: 104, face: 124, delay: 900 },
-  { at: 2, h: 22, face: 66, delay: 0 },
-];
-
-export function End({ game: g, now, me, next, onAgain, onDoor, note, talk }: { /** A room's: it goes on under who won. */ talk?: ReactNode; /** Said under who won: what could still change it. */ note?: string | null; game: Alone; now: number; me: Me | null; /** What Play another plays. */ next: Card | null; onAgain: (c: Card) => void; onDoor: () => void }) {
+export function End({ game: g, now, me, next, onAgain, onDoor, note, talk, keep }: { /** A room's: that it's kept, or the way to keep it. */ keep?: ReactNode; /** A room's: it goes on under who won. */ talk?: ReactNode; /** Said under who won: what could still change it. */ note?: string | null; game: Alone; now: number; me: Me | null; /** What Play another plays. */ next: Card | null; onAgain: (c: Card) => void; onDoor: () => void }) {
   const calls = useMemo(() => g.calls(now), [g, now]);
   const table = g.table(now);
   const you = table.find((r) => r.you)!;
   const played = g.saved.asked.some((a) => a.mine);
   const won = table[0];
   const level = won.place == null;
-  const ranked = table.filter((r) => r.place != null).length;
   const faces = useContext(FacesContext);
-  const colour = ((c) => (c === "#cfc8bb" ? "#7c86a3" : c))((won.you ? me?.colour : (faces.get(won.who)?.colour ?? COMPUTERS.find((c) => c.id === won.who)?.colour)) ?? "#39435a");
-  const name = (r: typeof won) => (r.you ? calledOf(me) : r.name);
   const [away, home] = g.facts.sides;
   const final = [away, home].map((s) => g.plays[g.plays.length - 1]?.score[s.id] ?? 0);
-  const said = wonWords(table, name, g.mode === "live" ? "the night" : "this one");
-  const tied = you.place != null && table.some((r) => !r.you && r.place === you.place);
   return (
     <main data-end className="absolute inset-0 overflow-y-auto overscroll-contain bg-[#06080c] text-white outline-none" tabIndex={-1}>
-      <section data-podium className="relative isolate flex min-h-[min(calc(100svh-84px),660px)] flex-col overflow-hidden px-4 pb-4 pt-[calc(28px+env(safe-area-inset-top,0px))]">
-        <span aria-hidden className="absolute inset-0 -z-10" style={{ background: `linear-gradient(170deg, ${colourField(colour, "lit")}, ${colourField(colour, "rest")} 62%, #06080c)` }} />
-        <h1 className="type-title">
-          <Fit max={104}>{said.big}</Fit>
-          {said.line && <span className="gl-44 mt-1.5 block">{said.line}</span>}
-        </h1>
-        <p className="mt-3 text-body font-semibold text-white/85" data-final={final.join("-")}>
-          {g.off ? "Called off" : g.stopped ? "Ended early" : "Final"}: {away.short} {final[0]}, {home.short} {final[1]}
-        </p>
-        {note && (
-          <p role="status" data-end-note className="mt-2 text-body-small font-semibold text-white/85">
-            {note}
-          </p>
-        )}
-        <div className="mx-auto mt-auto flex w-full items-end gap-1.5 pt-6" aria-hidden>
-          {STAND.map((s) => {
-            const r = table[s.at];
-            if (!r || (!level && r.place == null)) return null;
-            // Level with somebody is on the same step as them.
-            const h = STAND.find((x) => x.at === (s.at && table[1]?.place === r.place ? 1 : s.at))!.h;
-            return (
-              <div key={s.at} className="flex min-w-0 flex-1 flex-col items-center overflow-hidden pt-1.5" style={s.at ? undefined : { flex: 1.35 }}>
-                <span className="gl-rise flex w-full flex-col items-center" style={{ animationDelay: `${s.delay}ms` }}>
-                  <span className={`play-face block rounded-[3px] ${r.you ? "outline-[3px] outline-offset-2 outline-white" : ""}`}>
-                    <Pet id={r.who} size={s.face} />
-                  </span>
-                  {s.at > 0 && <b className="mt-2.5 max-w-full truncate text-body font-bold">{name(r)}</b>}
-                  <span className={`mt-2 flex w-full flex-col items-center bg-[rgba(6,8,12,.5)] pt-2.5 ${s.at ? "" : "mt-3 shadow-[inset_0_3px_0_#fff]"}`} style={{ height: h + 44 }}>
-                    <b className={s.at ? "type-num gl-30" : "type-score gl-44"}>{r.bank}</b>
-                  </span>
-                </span>
-              </div>
-            );
-          })}
-        </div>
-        <p className="mt-3 flex min-h-[58px] items-center gap-3 border-t-[3px] border-white bg-[rgba(6,8,12,.55)] px-3" data-came-in={you.place ?? ""}>
-          <Pet id={YOU} size={34} />
-          <b className="gl-20 min-w-0 flex-1 font-bold leading-tight">{!played ? (g.room ? "You watched this one" : "You let them all go by") : you.place === 1 && !tied ? "That’s you" : you.place ? `${tied ? "You tied for" : "You came"} ${ordinal(you.place)} of ${ranked}` : "Everyone finished level"}</b>
-          {(you.place !== 1 || tied) && (
-            <b className="type-num gl-30" data-final-bank>
-              {you.bank}
-            </b>
-          )}
-        </p>
-      </section>
+      <Podium
+        rows={table}
+        me={me}
+        colour={(won.you ? me?.colour : (faces.get(won.who)?.colour ?? COMPUTERS.find((c) => c.id === won.who)?.colour)) ?? null}
+        what={g.mode === "live" ? "the night" : "this one"}
+        game={{ how: g.off ? "Called off" : g.stopped ? "Ended early" : "Final", teams: [away.short, home.short], score: [final[0], final[1]] }}
+        played={played}
+        room={g.room}
+        note={note}
+      />
+      {keep}
       {talk}
       {played && <YourGame g={g} calls={calls} now={now} place={you.place} />}
       <div className="px-4 pt-7">
@@ -124,13 +80,7 @@ function YourGame({ g, calls, now, place }: { g: Alone; calls: PointCall[]; now:
     const of = calls.flatMap((c, k) => ((b) => (b?.came === "lost" ? [{ k, bet: b.bet }] : []))(g.saved.asked[k] && g.betOn(g.saved.asked[k], now)));
     return of.sort((a, b) => b.bet - a.bet || b.k - a.k)[0] ?? null;
   }, [calls, g, now]);
-  const best = useMemo(() => {
-    const of = calls.flatMap((c, k) => {
-      const mine = c.answers.find((x) => x.you);
-      return mine && !c.off && c.right?.includes(mine.answer) ? [{ k, pc: c.odds?.[mine.answer] ?? 50, others: c.answers.filter((x) => !x.you && c.right!.includes(x.answer)).length }] : [];
-    });
-    return of.sort((a, b) => a.pc - b.pc || a.others - b.others)[0] ?? null;
-  }, [calls]);
+  const best = useMemo(() => longest(g, now), [g, now]);
   // The names at the end of the lines take what they need: large text needs more.
   const names = useRef<SVGGElement>(null);
   const [R, setR] = useState(106);
@@ -151,10 +101,6 @@ function YourGame({ g, calls, now, place }: { g: Alone; calls: PointCall[]; now:
     setR(Math.min(180, Math.max(106, Math.ceil(wide) + 11)));
   }, [end.bank, end.mid, them]);
   const { right, of } = g.count(now);
-  const a = best && g.saved.asked[best.k];
-  const v = a && viewOf(a.q.make, a.q.at, g.plays, g.facts.sides, g.facts.people);
-  const said = a && v ? (v.answers.find((z) => z.value === a.mine!.answer)?.label ?? "") : "";
-  const won = a ? g.betOn(a, now) : null;
   return (
     <section data-your-game className="px-4 pt-9">
       <h2 className="type-title gl-44">Your game</h2>
@@ -175,16 +121,13 @@ function YourGame({ g, calls, now, place }: { g: Alone; calls: PointCall[]; now:
           </text>
         </g>
       </svg>
-      {a && v && best && (
-        <div className="mt-5 border-t border-white/20 pt-5" data-best={a.q.id}>
-          <h3 className="text-body font-semibold text-white/80">The longest shot you had right</h3>
-          <b className="gl-20 mt-1.5 block font-bold leading-snug">{cameOf(g, a, v, now).what}</b>
-          <span className="mt-1.5 block text-body text-white/85">
-            You said {said}, a {best.pc}% chance{won?.bet ? `, for +${won.win}` : ""}. {g.room ? (best.others === 0 ? "Nobody else did" : `So did ${best.others} of the other ${others.length}`) : best.others === 0 ? "None of the bots did" : best.others === COMPUTERS.length ? "So did all of them" : `So did ${best.others} of the ${COMPUTERS.length} bots`}.
-          </span>
-        </div>
+      {best && (
+        <LongShot best={best} id={best.id}>
+          {" "}
+          {g.room ? (best.others === 0 ? "Nobody else did" : `So did ${best.others} of the other ${others.length}`) : best.others === 0 ? "None of the bots did" : best.others === COMPUTERS.length ? "So did all of them" : `So did ${best.others} of the ${COMPUTERS.length} bots`}.
+        </LongShot>
       )}
-      {worst && a && worst.bet >= 20 && <Costly g={g} k={worst.k} bet={worst.bet} now={now} />}
+      {worst && best && worst.bet >= 20 && <Costly g={g} k={worst.k} bet={worst.bet} now={now} />}
       {g.room && (
         <div className="mt-5 text-foreground">
           <Record g={g} now={now} />

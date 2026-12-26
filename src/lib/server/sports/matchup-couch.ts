@@ -138,7 +138,7 @@ function bankOf(view: { bank: { start: number } | null; questions: QuestionView[
 }
 
 /** The question in a game that asks who wins this one, if it asks. */
-function sideQuestion(qs: QuestionView[], event: string): QuestionView | null {
+export function sideQuestion(qs: QuestionView[], event: string): QuestionView | null {
   return qs.find((q) => q.answer === "side" && (q.each === "game" ? (q.games ?? []).some((g) => g.id === event) : q.each == null)) ?? null;
 }
 
@@ -166,7 +166,7 @@ function totalsOf(qs: QuestionView[]): NonNullable<MatchupCouchGame["totals"]> {
 
 /** What a sheet of questions put in each seat's total on this game, its settled questions' earned summed (lane 6 part 38: a Prop
  *  sheet's three, never its winner's alone); null while none is settled as far as you've seen. */
-function sheetCounted(qs: QuestionView[]): Record<string, number> | null {
+export function sheetCounted(qs: QuestionView[]): Record<string, number> | null {
   const known = qs.filter((q) => q.each == null && q.verdict?.state === "known");
   if (!known.length) return null;
   const out: Record<string, number> = {};
@@ -186,7 +186,7 @@ function tallyOf(qs: QuestionView[]): MatchupTally | null {
   return { asked: own.length, answered: mine.length, settled: settled.length, right };
 }
 
-const sideOf = (v: unknown): string | null => {
+export const sideOf = (v: unknown): string | null => {
   const s = v && typeof v === "object" ? (v as { answer?: unknown }).answer : v;
   return typeof s === "string" && SIDE.test(s) ? s : null;
 };
@@ -194,7 +194,7 @@ const sideOf = (v: unknown): string | null => {
 /** What a question put in each seat's total on this game once it's settled as far as you've seen (lane 6 part 33): a question on
  *  the game alone, each one's earned; a question about each game of a week, this game's right picks (by confidence where it ranks),
  *  once the week's verdict has it. Null while it counts nothing. */
-function countedOf(q: QuestionView | null, event: string): Record<string, number> | null {
+export function countedOf(q: QuestionView | null, event: string): Record<string, number> | null {
   if (!q || q.verdict?.state !== "known") return null;
   if (q.each !== "game") return Object.fromEntries(q.people.map((p) => [p.playerId, p.earned]));
   const v = q.verdict.each?.[event];
