@@ -42,6 +42,12 @@ test("the most upvoted that's about it, whoever it names; and what nobody's upvo
   assert.deepEqual(pick(plays, [all[0]], 40), []);
   assert.deepEqual(pick(plays, [all[0]], 80)[0].all.map((x) => [x.text, x.unliked]), [["Gibbs is so hard to tackle", true]]);
 });
+test("the first look at a game goes further back: somebody's just walked in, and it may be a break", () => {
+  const plays = [play(1, 0), play(2, 45)];
+  const all = [said(1, 20, "Gibbs is so hard to tackle", 3)];
+  const at = (late) => pickFor({ plays, big: new Set(), people: PEOPLE, said: all, sides: SIDES, done: new Set(), now: T + 8 * 60_000, late }).map((x) => x.p);
+  assert.deepEqual([at(undefined), at(12 * 60_000)], [[], [plays[0].id]]);
+});
 test("liked goes by the thread: 2 is nothing where the best few of that minute have twenty", () => {
   const plays = [play(1, 0)];
   const busy = [said(0, 20, "lol", 22), said(0, 22, "lmao", 21), said(0, 24, "my heart", 20)];
