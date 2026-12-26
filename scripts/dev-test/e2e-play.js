@@ -39,7 +39,7 @@
 //        step's final six-way gate) or --remake (the making or the draft changed): the user, 2026-12-11;
 //        --hands-off=<arch> leaves that seat's weekly moves to a person in the browser (for a story's shots)
 //        --asked: midseason moves you can't miss (round e3m), read each week: after each episode's results the seats who never pick
-//        somebody new (the Forgetter, Joanna's archetype, and the Fan, behind) read on the Games tab and the game's page against the
+//        somebody new (the Forgetter and the Fan, behind) read on the Games tab and the game's page against the
 //        engine, from their own mark: who of theirs is out and asked about, and nothing asked, nor anybody named, that they haven't
 //        watched. Shots in <run>/midseason/, a week's only when one of its checks fails (--shots=all: every week's).
 //        --waivers=merge: nobody replaced till the merge, then everybody fills their team up and can swap one (the run is
@@ -3220,7 +3220,7 @@ async function pushesFor(r, n) {
 
 // ---------- Midseason moves you can't miss (round e3m, --asked) ----------
 
-/** After episode n's results: the Forgetter (Joanna's archetype) and the Fan (behind) on the Games tab and the game's page, against the engine from their own
+/** After episode n's results: the Forgetter and the Fan (behind) on the Games tab and the game's page, against the engine from their own
  *  mark: whoever of theirs is out is asked about in both, nothing is where nothing is, and nobody who left after their mark is named. */
 async function askedLook(r, n, { tag = `ep${n}` } = {}) {
   const A = S().AsYouGoLogic;

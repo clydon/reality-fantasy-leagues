@@ -82,7 +82,7 @@ A sister of sixty, told nothing, got the idea at the three phones, and would say
 ## What it's held against
 
 - **Grandma:** one tap, and she's with them. She's asked nothing on the way in. Whether her TV's late is asked once she's in, if it's on.
-- **Joanna:** the empty seat is never a dot, a count or a nudge.
+- **Whoever forgets:** the empty seat is never a dot, a count or a nudge.
 - **The data lover:** the row of theirs, Plays and Stats are where they are now.
 - **Left alone:** one tap, and less is told than today.
 - **A streamer:** the letters cover with a tap. Under them is *New people: straight in, and can type*, which opens the two settings rooms have (ask me first; who can type). The ground holds five as large as drawn, ten in two rows, and past that the couch with "99 more by the letters". All but the last is built for rooms.

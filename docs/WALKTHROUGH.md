@@ -221,7 +221,7 @@ right now" now); the hub's held tile still opens its sheet first (BACKLOG 427 g)
 ## Round 23 (2026-12-07, a human walkthrough design session: no score spoiled walking into a league or the hub)
 
 `walkthrough.js --world=spoil` (results-world.js --clinch, Eagles at Jets put on now): alex before watching his recording of
-Bills at Chiefs, riley 20 minutes behind the Jets, then Conor again with Sports scores on "After you've watched". 28 steps.
+Bills at Chiefs, riley 20 minutes behind the Jets, then alex again with Sports scores on "After you've watched". 28 steps.
 What went wrong, on today's default (Live): the hub's Scores strip and the league's Your team card show the live score and clock;
 Standings and Playoffs count tonight's two unseen finals; hiding is three levels deep in Settings and nothing on the page offers it; a
 shown game lasts the visit; nothing shows a day, a kickoff window or all but one team. What held up: tonight's finals held as "Final ·

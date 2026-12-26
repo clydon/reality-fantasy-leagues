@@ -17,7 +17,7 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = origin/master: the clock's episode write-ups fixed, pushed 2026-12-06 night)
+## Live (production = release 5.22, 535c35828, December 26, 2026, 1:26 AM ET)
 
 Newest first. The plan or archive section named holds the detail.
 - **The Games page, drawn again: built, not released** (2026-12-25, branch `games-home`, over `start-wall`, with which it goes live; [PLAN-play.md](PLAN-play.md), "Games, drawn again"). No migration.
@@ -26,7 +26,7 @@ Newest first. The plan or archive section named holds the detail.
     logs, which asks one small thing more beside the rest (what each game was made as).
   - *With it:* `WHAT_IFS_AHEAD=on` on the server, so how it would be going is there before anybody looks.
   - *The way back:* the release before it. Nothing it stores is new.
-- **Somebody's out, pick someone new, in every show's game: built, not released** (2026-12-25; shared teams on `levers` and `levers-fixes`, in release-522 already; one of a kind, your own pace, the merge and the end of Waivers for a show on `levers-3`, with release-522
+- **Somebody's out, pick someone new, in every show's game: live since 5.22, December 26** (2026-12-25; shared teams on `levers` and `levers-fixes`, in release-522 already; one of a kind, your own pace, the merge and the end of Waivers for a show on `levers-3`, with release-522
   joined in; [replacements-build.md](design-round/replacements-build.md)). No migration. Somebody of yours goes home, you tap who you want instead, and they're in; one of a kind and live, whoever's behind goes first. No show's game has a waiver week, a claim or a window,
   and its old page's address goes to the game. A sport keeps its own.
   - *Look at once it's live:* each of the couch's three leagues, as somebody who runs it and as somebody who plays. In one at your own pace, the weeks that ran ahead of everybody are taken back the first time anything's saved in it, so whoever has lost somebody is asked ("Replace …" on
@@ -34,7 +34,7 @@ Newest first. The plan or archive section named holds the detail.
   - *The way back:* the release before it, as any other. Tried on the copy's 43 games and on made-up ones in the middle of their season: 5.21 scores everything played the same, whoever's been picked stays, nobody's asked twice, and a place still empty has a waiver week again.
   - *Left:* BACKLOG 862 and 995 (a sport's), 991, 994, 996 (a release after this one), 997. Slice 7, a sport's own round, is nobody's yet.
   - *To reuse:* `check-replace.js` (every way of picking, on real pages; `--only=`), `before-world.js` (a game in the middle of its season as the release before left it, opened on this one), `settle-as-you-go.js` (whose turn it is, against 6,000 waiver weeks).
-- **Make your own face: built, not released** (2026-12-25, branch `faces`, from release-522 at 95a337b4d). No migration. The animals are out: everybody's face is a base, what's on top, eyes and a mouth, all in their
+- **Make your own face: live since 5.22, December 26** (2026-12-25, branch `faces`, from release-522 at 95a337b4d). No migration. The animals are out: everybody's face is a base, what's on top, eyes and a mouth, all in their
   own color, kept as a few words (`user_settings.face`, `own:cat.duck.shades.gum`; [src/lib/faces.ts](../src/lib/faces.ts)) and drawn on the phone (`src/lib/face`). Whoever's never made one is dealt one, never a person's. One page makes it
   (`src/new/face-maker/maker.tsx`): Settings, a new person's first evening, a friend's four letters, gameyourshow.com/play and a party. **Your color is your face's color**, one of `people.ts` PALETTE. A computer is a robot and nobody else can be.
   **The rooms go up before the release** ([RELEASE-ROOMS.md](RELEASE-ROOMS.md), "When the faces go up"). Anything new that draws a person uses `Avatar`, `PersonTile` or `faceUri(seed, color, size)`; the drawing has its own ground, so nothing goes behind it.
@@ -64,31 +64,31 @@ Newest first. The plan or archive section named holds the detail.
   - *The way back:* the release before it, as any other; nothing it stores is new to the older code. One thing to know: an Undo pressed on the older release puts a setting back but not the lineups the change had cut, so press any that
     matter first.
   - *To reuse:* `check-board-saves.js` (every change on every game, over HTTP), `check-game-settings.js`, `game-board-shots.js`, `game-board-states.js`.
-- **A friend's four letters, on the couch's own watch along of a game: built, not released** (2026-12-25, branch `one-room-2`, over `one-room-1`; [one-room-shape.md](design-round/one-room-shape.md), "3, the first piece, as built"). **Migration 0522.** gameyourshow.com/AKRM opens on whose it is and who wins, then a name, and they're in the
+- **A friend's four letters, on the couch's own watch along of a game: live since 5.22, December 26** (2026-12-25, branch `one-room-2`, over `one-room-1`; [one-room-shape.md](design-round/one-room-shape.md), "3, the first piece, as built"). **Migration 0522.** gameyourshow.com/AKRM opens on whose it is and who wins, then a name, and they're in the
   talk with no password; Caddy's file is as it was. Anything new in the live view that asks by the couch's id has nobody to ask for a guest: `roomId` is the talk's, `couchId` is null (`live-view.tsx`). Left: BACKLOG 1000 (the questions, then an episode), 1005 to 1007. To reuse: `check-letters.js` (somebody trying each way of spoiling it; `--propped` takes
   twenty stops away in turn), `check-letters-pages.js` (two phones on real pages), and `every-door.js`.
-- **A game at your own pace, opened before its first move: built, not released** (2026-12-25, branch `own-pace-start`, over release-522; [PLAN-own-pace-games.md](PLAN-own-pace-games.md), its last "As built"). No migration. Picking your team is the page's yellow and nothing's said to be set
+- **A game at your own pace, opened before its first move: live since 5.22, December 26** (2026-12-25, branch `own-pace-start`, over release-522; [PLAN-own-pace-games.md](PLAN-own-pace-games.md), its last "As built"). No migration. Picking your team is the page's yellow and nothing's said to be set
   that isn't; Watch with no team asks once, "Pick your team first?"; a hat has a room to be drawn in, and a hat and an auction play at your own pace (BACKLOG 482). Left: BACKLOG 863, 1026 to 1029. To reuse: `own-pace-first.js` (every kind of game there is, started on any show of
   a copy and its first page held to the rules; `--table`, `--also=home,tonight,games`, `--walk`, `--root=` for a before), no build and no dev server.
-- **A party knows you when you're signed in, and a night can be kept: built, not released** (2026-12-25, branch `kept-nights`, over release 5.21 and `one-room-2`; [PLAN-guests.md](PLAN-guests.md), "A night kept, and the couch line, as built"). **Migration 0521, and `caddy.sh --go` with it** ([RELEASE-ROOMS.md](RELEASE-ROOMS.md)). The user sees the last page
+- **A party knows you when you're signed in, and a night can be kept: live since 5.22, December 26** (2026-12-25, branch `kept-nights`, over release 5.21 and `one-room-2`; [PLAN-guests.md](PLAN-guests.md), "A night kept, and the couch line, as built"). **Migration 0521, and `caddy.sh --go` with it** ([RELEASE-ROOMS.md](RELEASE-ROOMS.md)). The user sees the last page
   before it goes live. The party's page may ask our server two things now (`/api/party/`), for somebody signed in or as a night's kept, and nothing else. To reuse: `check-nights-pages.js` (the party's page, the rooms and the app at one address, on phones), `check-couch-line.js` `up` (a live NFL game with a drafted game and a Pick'em on it),
   `src/play/podium.tsx` (who won, for anything that has a table). Left: BACKLOG 1021 to 1023.
-- **One Home: built, not released** (2026-12-25, branch `old-home-out`, with release-521 to b750a20d4 joined in; [PLAN-hub.md](PLAN-hub.md), "One Home"). No migration. The older Home, its switch in Settings, the TV guide's page and
+- **One Home: live since 5.21, December 25** (2026-12-25, branch `old-home-out`, with release-521 to b750a20d4 joined in; [PLAN-hub.md](PLAN-hub.md), "One Home"). No migration. The older Home, its switch in Settings, the TV guide's page and
   the hub's lab are out; somebody with nothing on Home yet has a page of its own (`channels/first-page.tsx`). To reuse: `home-ways.js` (Home as a hand uses it, for any check), `check-first-page.js`
   (nineteen kinds of person, on a built release too). Later: the two columns nobody reads (BACKLOG 985). In the same branch, found by its checks: "Not yet" to "Watched all of Episode 4?", asked from Home or a
   notification, brought the question straight back; Next's router heard a closing sheet's step back before the sheets did (`ui/sheet-history.ts` hearSteps, which has to stay where it is; `check-sheet-back.js`).
   **The first-time tour went the same day,** on the user's yes, in a commit of its own ([DEAD-CODE.md](DEAD-CODE.md)): what somebody new needs is in the first evening. A check that sent `gys_tour=off` needn't: `browser.js` has
   `lean: true` for a phone Home has never been on.
-- **Every watch along is a room, steps 1 and 2: built, not released** (2026-12-25, branch `one-room-1`, from release 5.21; [one-room-shape.md](design-round/one-room-shape.md), "1, as built"). No migration. The couch's switch is under who's here, Just me is at the
+- **Every watch along is a room, steps 1 and 2: live since 5.22, December 26** (2026-12-25, branch `one-room-1`, from release 5.21; [one-room-shape.md](design-round/one-room-shape.md), "1, as built"). No migration. The couch's switch is under who's here, Just me is at the
   door, and off, nobody on the couch can tell by any screen. Anything new that tells the couch somebody's watching asks `isJustMe` first (`src/new/just-me.ts` lists every one there is). Left: BACKLOG 1000 to 1004. To reuse: `check-just-me.js` (Riley asks every address the app answers, before and after; `--propped`
   leaves each way on in turn and has to notice).
-- **Who's won, the Scoreboard: built, not released** (2026-12-25, branch `whos-won-build`, over 5.20 as it's live; [whos-won.md](design-round/whos-won.md)). No migration. One page in place of the
+- **Who's won, the Scoreboard: live since 5.21, December 25** (2026-12-25, branch `whos-won-build`, over 5.20 as it's live; [whos-won.md](design-round/whos-won.md)). No migration. One page in place of the
   Trophy shelf, Head to head, Your record and a season's Finished games. What a win is has one rule, `src/lib/game/whos-won.ts`, and whatever says how many somebody's won asks it. Left: BACKLOG 960 to 962. To reuse:
   `whos-won-copy.js` (the couch's games on a copy, as each person), `check-whos-won.js` (thirteen made-up couches; `--cards`), `whos-won-looks.js` (nineteen more, drawn, with no server), `copy-pages.js`, `read-speed.sh`, and
   `check-stale-tab.js --app --pages=…` (the app left open while a release goes up, or is taken back).
-- **Somebody who leaves and comes back: built, not released** (2026-12-24, branch `returns`, over looks-live; [PLAN-returns.md](PLAN-returns.md), "As built"). No migration. The user said yes to its
+- **Somebody who leaves and comes back: live since 5.20, December 25** (2026-12-24, branch `returns`, over looks-live; [PLAN-returns.md](PLAN-returns.md), "As built"). No migration. The user said yes to its
   five answers (December 24, 5:38 PM); to go live December 25. To reuse: `check-returns.js`, `check-exit-turns.js` (nobody accepted as out twice), `returns-look.js`, and golden's `--after=<ref>` and `--views`.
-- **Told from Episode N: built, not released** (2026-12-24, branch `told-from`, from release-520's 13131c636; BACKLOG 935). No migration. What a show springs partway through (a way back in nobody knew of) is told
+- **Told from Episode N: live since 5.20, December 25** (2026-12-24, branch `told-from`, from release-520's 13131c636; BACKLOG 935). No migration. What a show springs partway through (a way back in nobody knew of) is told
   only to whoever's seen its episode: a season's file says it in `season.rules.later` ([IMPORT-A-SHOW.md](IMPORT-A-SHOW.md)), and the desk's "The show changed" is the same thing. Anything new that reads a
   rulebook for a person goes through `asKnown` (known-rules.ts) or `toldAt` (formats/told.js). To reuse: `check-told-from.js` (every GET route with the change and without; `--prop` must fail).
 - **Scoring, release 2: changing the points, built** (2026-12-24, branch `scoring-round`, over 5.8; migration 0509; [RELEASE-SCORING-2.md](RELEASE-SCORING-2.md)). It waits for the user's yes. To reuse: `check-scoring-change.js`, `points-change-real.js` (every real game on a backup, read only: what a change does and doesn't), and
@@ -96,7 +96,7 @@ Newest first. The plan or archive section named holds the detail.
 - **One Scoring page: picked, being built** (2026-12-23, branch `scoring-round`, joined with 5.3; [scoring-spec.md](design-round/scoring-spec.md)). The user picked Big numbers. Release 1 of six, "See it", for everybody and
   changing nothing, is built and checked, over 5.4 and the old design's removal, and **waits for the user's yes** (BACKLOG 831; [RELEASE-SCORING-1.md](RELEASE-SCORING-1.md); the pictures: https://claude.ai/artifact/Vf73RJcbAedV1DVfEJE1pu). Release 2, changing the
   points there, starts after that. New to reuse: `check-scoring-page.js` (it runs on a built package too) and `scoring-page-static.js` (the page's pictures with no server).
-- **A moment you add is our AI's to look up: built, not released** (2026-12-23, branch `own-moments`, over release 5; [RELEASE-OWN-MOMENTS.md](RELEASE-OWN-MOMENTS.md),
+- **A moment you add is our AI's to look up: live since 5.1, December 23** (2026-12-23, branch `own-moments`, over release 5; [RELEASE-OWN-MOMENTS.md](RELEASE-OWN-MOMENTS.md),
   migration 0506). Start a game's Scoring, a show's rules and a typed game on a couch with its own rules, all one way. Left: BACKLOG 815 to 818.
 - **Release 2 is checked and ready, not released** (2026-12-22, branch `release-2`; docs/RELEASE-2.md has what changes, every check, what's
   left and the speed breakdown). When the main session releases it, this line becomes its live entry. New checks to reuse:
