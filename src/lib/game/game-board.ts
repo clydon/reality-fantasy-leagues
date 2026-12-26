@@ -269,8 +269,8 @@ const askSays = (q: any): string => SHORT.reduce((t, [was, now]) => t.replace(wa
 const worthOf = (q: any): string => (q.settle?.by === "stat" && q.settle.take === "sum" ? "" : typeof q.odds === "number" ? `×${q.odds}` : q.odds === "pool" ? "Pot" : q.wager !== undefined ? "×2" : `+${q.points ?? 1}`);
 /** One of a game's questions, as its settings say it. */
 export const askOf = (q: Spec): BoardAsk => ({ id: String(q.id), says: askSays(q), answer: String(q.answer ?? "person"), line: typeof q.line === "number" ? q.line : null, worth: worthOf(q), each: q.answer === "order" ? "a spot" : q.share === "split" ? "to share" : null });
-/** What it asks, its tickets aside (they're made of the rest). The show's calls are kept by name alone, so what they ask is said here. */
-const askedOf = (s: Spec): any[] => ((s.ask ?? (s.preset === "weekly-calls" ? [{ id: "calls", ask: "Two calls before each episode", answer: "calls", points: 1, asked: "each" }] : [])) as any[]).filter((q) => q.answer !== "ticket");
+/** What it asks, its tickets aside (they're made of the rest). A game of guesses that says none of its own is the show's calls: what those ask is said here. */
+const askedOf = (s: Spec): any[] => ((s.ask ?? (kindOf(s) === "asks" ? [{ id: "calls", ask: "Two calls before each episode", answer: "calls", points: 1, asked: "each" }] : [])) as any[]).filter((q) => q.answer !== "ticket");
 export const asksOf = (s: Spec): BoardAsk[] => askedOf(s).map(askOf);
 
 /** How many are on the block itself, of a long sheet. */
