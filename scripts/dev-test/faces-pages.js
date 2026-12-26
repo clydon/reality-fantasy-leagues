@@ -257,11 +257,7 @@ const RUN = {
       try {
         const p = sam.page;
         await q("UPDATE show_follows SET seen_through = 4 WHERE user_id = $1 AND season_id = $2", [ids.sam, world.seasonId]);
-        await p.goto(`${BASE}${S}/episodes`, { waitUntil: "domcontentloaded" });
-        await p.locator('[data-strip-ep="5"]').click({ timeout: 45_000 });
-        await p.locator("[data-not-seen-act][data-reveal-plate]").click();
-        await p.locator("[data-watched-yes]").click();
-        await p.waitForURL(/page=reveal/, { timeout: 20_000 }).catch(() => {});
+        await p.goto(`${BASE}${S}/tonight?page=reveal&ep=5&watched=1`, { waitUntil: "domcontentloaded" });
         const stage = p.locator("[data-stage]").first();
         await stage.waitFor({ timeout: 20_000 });
         for (let i = 1; i <= 9 && (await stage.count()); i++) {
@@ -279,7 +275,7 @@ const RUN = {
     }
   },
 
-  async first({ settings }) {
+  async first({ q, settings }) {
     await settings("open");
     for (const size of SIZES) {
       const { page: p, errors, close } = await open({ width: size[0], height: size[1] });
@@ -301,6 +297,24 @@ const RUN = {
         await p.reload({ waitUntil: "domcontentloaded" });
         await p.locator("[data-you-face]").waitFor({ timeout: 45_000 });
         ok((await p.locator("[data-you]").first().getAttribute("data-you")) === mine, `first ${size.join("x")}: gone to Google and back, and it's still your face`);
+        // The account it makes has that face, and the photo they'd put over it.
+        const name = `Zt Face ${size[0]}`, login = `ztface${size[0]}`;
+        await q('DELETE FROM "user" WHERE username = $1', [login]);
+        await p.locator("[data-you-face]").click();
+        await p.locator("[data-picture-input]").setInputFiles({ name: "me.png", mimeType: "image/png", buffer: await PICTURE() });
+        await p.locator("[data-face-photo]").waitFor();
+        await p.locator("[data-face-done]").click();
+        await p.locator("[data-face-page]").waitFor({ state: "detached" });
+        await p.locator("#you-name").fill(name);
+        await p.locator("#you-password").fill("zt-pass-12345");
+        await p.locator("[data-who-go]").click();
+        let made = null;
+        for (let i = 0; i < 40 && !made?.photo; i++) {
+          await wait(500);
+          [made] = await q('SELECT s.face, s.colour, EXISTS (SELECT 1 FROM user_pictures x WHERE x.user_id = u.id) AS photo FROM "user" u LEFT JOIN user_settings s ON s.user_id = u.id WHERE u.username = $1', [login]);
+        }
+        ok(made?.face === `own:${mine}` && made.photo, `first ${size.join("x")}: the account that's made has the face they made, and their photo over it`, made);
+        await q('DELETE FROM "user" WHERE username = $1', [login]);
         ok(!errors.filter((e) => !/Failed to load resource|ERR_/.test(e)).length, `first ${size.join("x")}: the page threw nothing`, errors);
       } catch (e) {
         ok(false, `first ${size.join("x")} ran to its end`, String(e.message).slice(0, 300));

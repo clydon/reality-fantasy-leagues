@@ -109,7 +109,7 @@ const WATCH = () => {
     const imgs = [...el.querySelectorAll("img")];
     const art = imgs.find((i) => isFace(i.getAttribute("src") || ""));
     const pic = imgs.some((i) => (i.getAttribute("src") || "").includes("/picture"));
-    const text = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim();
+    const text = el.textContent.trim();
     const pending = el.getAttribute("data-face") === "pending" || el.getAttribute("data-profile-face") === "pending";
     return { id: el.getAttribute("data-face-of"), art: art ? el.getAttribute("data-seed") : null, pic, text, pending };
   };
@@ -161,7 +161,7 @@ const tilesNow = (p) =>
         id: el.getAttribute("data-face-of"),
         art: imgs.some((i) => (i.getAttribute("src") || "").startsWith("data:image/svg")) ? el.getAttribute("data-seed") : null,
         pic: imgs.some((i) => (i.getAttribute("src") || "").includes("/picture")),
-        text: [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim(),
+        text: el.textContent.trim(),
         pending: el.getAttribute("data-face") === "pending" || el.getAttribute("data-profile-face") === "pending",
       };
     })
@@ -265,7 +265,7 @@ async function main() {
     const fp = await drawnOf(PEOPLE.map(idOf));
     const owners = new Map(PEOPLE.map((p) => [idOf(p), { key: p.key, choice: p.choice, own: fp(idOf(p)), peep: PEEP }]));
     for (const page of PAGES.filter((x) => x !== "game"))
-      for (const v of PEOPLE) await visit({ key: v.key, user: userOf(v), id: idOf(v), choice: v.choice }, page, page === "settings" ? "/settings" : "/", owners);
+      for (const v of PEOPLE) await visit({ key: v.key, user: userOf(v), id: idOf(v), choice: v.choice }, page, page === "settings" ? "/settings" : "/home", owners);
     if (game) {
       const { nd, world } = game;
       const ndOwn = await drawnOf(Object.values(world.users));

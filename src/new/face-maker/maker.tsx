@@ -5,7 +5,7 @@
 // the foot. Nothing on it to read. Whatever holds it (page.tsx in the app, src/play/face-page.tsx at /play) opens it, shuts it and keeps what comes back.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Camera, ChevronLeft, ChevronRight, Shuffle, Undo2, X } from "lucide-react";
-import { BASES, boxOf, EYES, faceSvg, LOOK, MOUTH, topsOf } from "../../lib/face/draw";
+import { BASES, boxOf, EYES, faceSvg, MOUTH, topsOf } from "../../lib/face/draw";
 import { anyFace, codeOf, onto, partsOf, type FaceParts } from "../../lib/faces";
 import { PALETTE } from "../../lib/people";
 
@@ -54,7 +54,7 @@ const BUTTON = `nd-press flex h-[54px] items-center justify-center gap-2.5 round
 /** A face as large as what holds it. */
 const Drawn = ({ code, colour, size }: { code: string; colour: string; size: number }) => {
   const f = { ...(partsOf(code) ?? { base: "cat", hair: "none", eyes: "open", mouth: "smile" }), colour };
-  return <svg aria-hidden viewBox={boxOf(f, size)} className="block size-full" dangerouslySetInnerHTML={{ __html: faceSvg(LOOK, f) }} />;
+  return <svg aria-hidden viewBox={boxOf(f, size)} className="block size-full" dangerouslySetInnerHTML={{ __html: faceSvg(f) }} />;
 };
 
 export function FaceMaker({ start, onDone, onClose, photoOf, busy = false, problem = null }: { start: Worn; onDone: (w: Worn) => void; onClose: () => void; /** A picture made small enough to keep: given, there's a camera. */ photoOf?: (file: File) => Promise<Blob>; /** It's being kept. */ busy?: boolean; problem?: ReactNode }) {
@@ -90,7 +90,7 @@ export function FaceMaker({ start, onDone, onClose, photoOf, busy = false, probl
     setSaid(next);
     wear({ code: codeOf(part === "base" ? onto(f, next) : { ...f, [part]: next }) });
   };
-  const anybody = (): Partial<Worn> => ({ code: codeOf(anyFace()), colour: PALETTE[Math.floor(Math.random() * PALETTE.length)].hex });
+  const anybody = (): Partial<Worn> => ((x) => ({ code: codeOf(x), colour: x.colour }))(anyFace());
   /** Shuffled like a deck: a handful go by, slower and slower, and the last one's yours. */
   const shuffle = () => {
     const last = { ...w, ...anybody() };

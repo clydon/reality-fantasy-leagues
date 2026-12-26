@@ -8,31 +8,40 @@
  * somebody with none is called ("Quick Rose") and what goes beside a username that's taken (sam_lake), so each is one plain word.
  */
 export const PALETTE = [
-  { hex: "#8cc3dc", name: "Sky" },
-  { hex: "#5089c9", name: "Lake" },
-  { hex: "#3f5fc0", name: "Cobalt" },
-  { hex: "#6c6fd0", name: "Iris" },
-  { hex: "#8a5bd0", name: "Violet" },
-  { hex: "#a76bb0", name: "Orchid" },
-  { hex: "#c9a4e2", name: "Lilac" },
-  { hex: "#f3b4cb", name: "Blush" },
-  { hex: "#e86f9a", name: "Rose" },
-  { hex: "#c2418c", name: "Berry" },
-  { hex: "#a2466b", name: "Plum" },
-  { hex: "#c9654a", name: "Brick" },
-  { hex: "#f2804b", name: "Ember" },
-  { hex: "#f7bd95", name: "Peach" },
-  { hex: "#a9744f", name: "Cocoa" },
-  { hex: "#8f8a45", name: "Olive" },
-  { hex: "#8db85e", name: "Sage" },
-  { hex: "#b7dcab", name: "Mint" },
-  { hex: "#4c8a58", name: "Fern" },
-  { hex: "#cfc8bb", name: "Pebble" },
-  { hex: "#8590a6", name: "Slate" },
+  { hex: "#b8effe", name: "Ice" }, { hex: "#1f7ea8", name: "Ocean" },
+  { hex: "#8cc3dc", name: "Sky" }, { hex: "#5089c9", name: "Lake" },
+  { hex: "#30aff8", name: "Azure" }, { hex: "#3f5fc0", name: "Cobalt" },
+  { hex: "#9190f8", name: "Periwinkle" }, { hex: "#6c6fd0", name: "Iris" },
+  { hex: "#c9a4e2", name: "Lilac" }, { hex: "#8a5bd0", name: "Violet" },
+  { hex: "#c57eda", name: "Heather" }, { hex: "#7e5596", name: "Grape" },
+  { hex: "#f9d8fc", name: "Pearl" }, { hex: "#a76bb0", name: "Orchid" },
+  { hex: "#f7aafe", name: "Candy" }, { hex: "#c2418c", name: "Berry" },
+  { hex: "#fc8dc8", name: "Bubblegum" }, { hex: "#a2466b", name: "Plum" },
+  { hex: "#f3b4cb", name: "Blush" }, { hex: "#e86f9a", name: "Rose" },
+  { hex: "#be8dab", name: "Mauve" }, { hex: "#916f80", name: "Fig" },
+  { hex: "#fb9892", name: "Coral" }, { hex: "#c9654a", name: "Brick" },
+  { hex: "#f7bd95", name: "Peach" }, { hex: "#f2804b", name: "Ember" },
+  { hex: "#cf8a4e", name: "Copper" }, { hex: "#a74a04", name: "Rust" },
+  { hex: "#b9a083", name: "Sand" }, { hex: "#a9744f", name: "Cocoa" },
+  { hex: "#f5e3bf", name: "Cream" }, { hex: "#77692e", name: "Moss" },
+  { hex: "#e3f072", name: "Pear" }, { hex: "#8f8a45", name: "Olive" },
+  { hex: "#c3ce4f", name: "Lime" }, { hex: "#8db85e", name: "Sage" },
+  { hex: "#b7dcab", name: "Mint" }, { hex: "#4c8a58", name: "Fern" },
+  { hex: "#cfc8bb", name: "Pebble" }, { hex: "#307609", name: "Forest" },
+  { hex: "#8590a6", name: "Slate" }, { hex: "#5e6a7b", name: "Storm" },
 ] as const;
 
 /** The order they're given out in, where somebody needs one nobody here has: the first six as they always were, then each the furthest from those before it. */
-export const SPREAD: readonly string[] = ["Orchid", "Ember", "Lake", "Rose", "Sage", "Pebble", "Cobalt", "Fern", "Lilac", "Brick", "Plum", "Violet", "Berry", "Peach", "Slate", "Mint", "Cocoa", "Blush", "Sky", "Iris", "Olive"].map((n) => PALETTE.find((c) => c.name === n)!.hex);
+export const SPREAD: readonly string[] = [
+  "Orchid", "Ember", "Lake", "Rose", "Sage", "Pebble", "Rust", "Pear", "Cobalt", "Plum", "Lilac", "Brick", "Ice", "Azure",
+  "Lime", "Grape", "Cream", "Candy", "Fern", "Coral", "Violet", "Berry", "Bubblegum", "Peach", "Heather", "Slate", "Sand", "Ocean",
+  "Storm", "Forest", "Copper", "Mauve", "Mint", "Moss", "Cocoa", "Periwinkle", "Blush", "Sky", "Fig", "Iris", "Pearl", "Olive",
+].map((n) => PALETTE.find((c) => c.name === n)!.hex);
+
+/** The ones that could be somebody's skin. A person may pick one for themselves; Shuffle never puts one on a person, where a silly face on it could look like mocking somebody. */
+const SKINLIKE: readonly string[] = ["Coral", "Brick", "Peach", "Copper", "Rust", "Sand", "Cocoa", "Cream", "Moss", "Pebble"];
+/** What Shuffle paints a person (or anything else) in. */
+export const shuffledColours = (person: boolean): readonly string[] => PALETTE.filter((c) => !person || !SKINLIKE.includes(c.name)).map((c) => c.hex);
 
 /** A colour's name: "Rose". */
 export const colourName = (hex: string | null | undefined): string => PALETTE.find((c) => c.hex === hex)?.name ?? "Lake";

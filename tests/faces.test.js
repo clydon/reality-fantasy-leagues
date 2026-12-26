@@ -7,7 +7,7 @@ const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
 const F = jiti("../src/lib/faces.ts");
 const D = jiti("../src/lib/face/draw.ts");
-const { PALETTE } = jiti("../src/lib/people.ts");
+const { colourName, PALETTE } = jiti("../src/lib/people.ts");
 const { faceUri } = jiti("../src/new/ui/face-art.ts");
 
 const shapeOf = (face) => face.replace("own:", "").split(".").slice(0, 2).join(".");
@@ -22,12 +22,12 @@ test("the parts: each once, and names that can be kept for good", () => {
 });
 
 test("a choice: a face made of the parts, none (null), or the initial somebody had", () => {
-  for (const ok of [null, "initial", "own:cat.duck.shades.gum", "own:woman.long.starshades.smile", "own:older.sides.side.mustache"]) assert.equal(F.isFaceChoice(ok), true, String(ok));
+  for (const ok of [null, "initial", "own:cat.duck.shades.gum", "own:woman.long.starshades.smile", "own:older.sides.side.mustache", "own:woman.hijab.open.smile", "own:man.turban.happy.beard"]) assert.equal(F.isFaceChoice(ok), true, String(ok));
   const no = [
     undefined, "", 7, {}, [], ["own:cat.duck.shades.gum"], "animal:fox", "openPeeps:peep-7", "own:", "own:cat", "own:cat.duck.shades", "own:cat.duck.shades.gum.", "own:cat.duck.shades.gum.gum",
     "cat.duck.shades.gum", "own:CAT.duck.shades.gum", " own:cat.duck.shades.gum", "own:bot.none.open.flat", "own:robot.none.open.flat", "own:bot.viking.sharp.teeth",
     // Not on that head.
-    "own:cat.long.shades.gum", "own:frog.crop.open.smile", "own:cat.sides.open.smile",
+    "own:cat.long.shades.gum", "own:frog.crop.open.smile", "own:cat.sides.open.smile", "own:cat.hijab.open.smile", "own:toast.turban.open.smile",
     // Somebody trying.
     'own:cat.duck.shades.<script>alert(1)</script>', 'own:"/><image href="x" onerror="alert(1)">.duck.shades.gum', "own:__proto__.none.open.smile", "own:constructor.none.open.smile", "own:cat.constructor.open.smile",
     `own:${"a".repeat(1000)}`, `own:cat.duck.shades.gum${" ".repeat(1000)}`,
@@ -47,7 +47,7 @@ test("a choice from before reads as none, with no migration: the face their id i
 
 test("what's dealt: a face somebody could have made, never a person's, and the same one for good", () => {
   // Written down: if this one changes, so has the face of everybody who never made theirs.
-  assert.equal(F.dealtFace("abc"), "toast.flower.open.mustache");
+  assert.equal(F.dealtFace("abc"), "fox.hardhat.open.blower");
   const seen = new Set();
   for (let i = 0; i < 4000; i++) {
     const code = F.dealtFace(`id-${i}`);
@@ -100,7 +100,13 @@ test("another base in the same clothes: a hat stays on, and every face it comes 
   for (const from of D.BASES) for (const hair of D.topsOf(from)) for (const to of D.BASES) assert.ok(F.partsOf(F.codeOf(F.onto({ base: from, hair, eyes: "open", mouth: "smile" }, to))), `${from} in ${hair} to ${to}`);
   let n = 0;
   const roll = () => ((n = (n * 16807 + 11) % 2147483647) / 2147483647);
-  for (let i = 0; i < 2000; i++) assert.ok(F.partsOf(F.codeOf(F.anyFace(roll))), "shuffle");
+  const skin = new Set(["Coral", "Brick", "Peach", "Copper", "Rust", "Sand", "Cocoa", "Cream", "Moss", "Pebble"]);
+  for (let i = 0; i < 4000; i++) {
+    const x = F.anyFace(roll);
+    assert.ok(F.partsOf(F.codeOf(x)), "Shuffle");
+    assert.ok(!["hijab", "turban"].includes(x.hair), "what's worn for faith is only ever picked");
+    assert.ok(!(D.isHuman(x.base) && skin.has(colourName(x.colour))), "a person's never shuffled into a color that could be skin");
+  }
 });
 
 test("the drawing: every part on every base comes out whole, in numbers and the person's color alone", () => {
@@ -109,12 +115,11 @@ test("the drawing: every part on every base comes out whole, in numbers and the 
     assert.ok(!/<script|<image|<foreignObject|href|\son\w+=/i.test(svg), of);
     assert.equal((svg.match(/<g[ >]/g) ?? []).length, (svg.match(/<\/g>/g) ?? []).length, of);
   };
-  for (const look of ["one", "dots"])
-    for (const base of [...D.BASES, D.BOT]) {
+  for (const base of [...D.BASES, D.BOT]) {
       const tops = base === D.BOT ? D.TOP : D.topsOf(base);
-      for (const hair of tops) clean(D.faceSvg(look, { base, hair, eyes: "open", mouth: "smile", colour: "#5089c9" }), `${base} ${hair}`);
-      for (const eyes of D.EYES) clean(D.faceSvg(look, { base, hair: "none", eyes, mouth: "smile", colour: "#5089c9" }), `${base} ${eyes}`);
-      for (const mouth of D.MOUTH) clean(D.faceSvg(look, { base, hair: "none", eyes: "open", mouth, colour: "#5089c9" }), `${base} ${mouth}`);
+      for (const hair of tops) clean(D.faceSvg({ base, hair, eyes: "open", mouth: "smile", colour: "#5089c9" }), `${base} ${hair}`);
+      for (const eyes of D.EYES) clean(D.faceSvg({ base, hair: "none", eyes, mouth: "smile", colour: "#5089c9" }), `${base} ${eyes}`);
+      for (const mouth of D.MOUTH) clean(D.faceSvg({ base, hair: "none", eyes: "open", mouth, colour: "#5089c9" }), `${base} ${mouth}`);
     }
 });
 

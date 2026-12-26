@@ -36,7 +36,7 @@ test("no two so close that their lines read as one; each seen on the app's groun
     assert.ok(against(a.hex, "#141822") >= 3, `${a.name} as a line`);
     assert.ok(against(P.colourAsText(a.hex), "#141822") >= 4.5, `${a.name} as a name in the talk: ${against(P.colourAsText(a.hex), "#141822").toFixed(2)}`);
     assert.ok(against(P.inkOn(a.hex), a.hex) >= 4.3, `a letter on ${a.name}: ${against(P.inkOn(a.hex), a.hex).toFixed(2)}`);
-    assert.match(a.name, /^[A-Z][a-z]{2,8}$/, "a word that can follow Quick, or go in a username");
+    assert.match(a.name, /^[A-Z][a-z]{1,9}$/, "a word that can follow Quick, or go in a username");
     assert.equal(P.colourName(a.hex), a.name);
   }
   // (Every one of them's in the order they're given out.)

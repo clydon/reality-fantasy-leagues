@@ -9,7 +9,8 @@
 // Anything else reads as null: the animals from before December 2026 ("animal:fox"), Open Peeps before them, and whatever isn't on the lists. No migration.
 //
 // A face as it's drawn has a seed: that same code with no "own:", or BOT_FACE, or one of the party's computers ("bot.viking.sharp.teeth").
-import { BASES, BOT, EYES, isHair, isHuman, MOUTH, TOP, topsOf, type FaceSpec } from "./face/draw";
+import { BASES, BOT, EYES, isHuman, MOUTH, shuffledTops, TOP, topsOf, type FaceSpec } from "./face/draw";
+import { shuffledColours } from "./people";
 
 /** A computer player's face, which no person can wear. */
 export const BOT_FACE = BOT;
@@ -42,10 +43,10 @@ export function choiceOf(raw: unknown): FaceChoice {
 /** What a face that's dealt can have: nobody who's a person, and nothing that starts somebody off sad, cross or dead. Written out, since a name put in or taken out
  *  here changes the face of everybody who never made one: a new part goes on the drawing's lists and not on these. */
 const DEALT = {
-  base: "alien cat bear frog ghost pumpkin tv toast cactus popcorn octopus pizza monster donut".split(" "),
-  hair: "none crop part curls afro long bob bun spacebuns pigtails mohawk spikes beehive cap beanie tophat cowboy party wizard viking propeller chef headphones jester flower sprout egg duck halo horn mushroom bow cone raincloud flame antlers fin".split(" "),
-  eyes: "open happy calm wink lashes side googly hearts stars glasses shades visor starshades movie monocle patch".split(" "),
-  mouth: "smile smirk oh grin teeth buck tongue gum whistle rose bill mustache handlebar".split(" "),
+  base: "alien cat bear frog ghost pumpkin tv toast cactus popcorn octopus pizza monster donut dog rabbit fox panda owl shark dino snowman egg burger avocado pineapple icecream mug planet football bag astronaut".split(" "),
+  hair: "none crop part curls afro long bob bun spacebuns pigtails mohawk spikes beehive cap beanie tophat cowboy party wizard viking propeller chef headphones jester flower sprout egg duck halo horn mushroom bow cone raincloud antlers fin wavy bangs shoulder ponytail braids pixie buzz slick quiff mullet locs bowl hightop ringlets widow headband bandana bucket beret fedora bowler hardhat santa pirate grad trapper helmet knight sunvisor flowers laurel towel showercap nest pancakes candle balloon ufo bulb kitten snail butterfly umbrella question banana snow".split(" "),
+  eyes: "open happy calm wink lashes side googly hearts stars glasses shades visor starshades movie monocle brows skeptic small wide lookup sleepy crossed square lennon aviators reading cateye hearted goggles eyeblack pixels".split(" "),
+  mouth: "smile smirk oh grin teeth buck tongue gum whistle rose bill mustache handlebar half laugh braces stubble goatee pencil walrus muttonchops toothpick lollipop straw munch blower harmonica beak".split(" "),
 };
 /** Numbers of its own for a word: the same ones every time. */
 function dice(of: string): () => number {
@@ -64,17 +65,19 @@ export function dealtFace(id: string, again = 0): string {
   const base = any(DEALT.base);
   return codeOf({ base, hair: any(DEALT.hair.filter((t) => topsOf(base).includes(t))), eyes: any(DEALT.eyes), mouth: any(DEALT.mouth) });
 }
-/** Any face at all, people too: Shuffle's. */
-export function anyFace(roll: () => number = Math.random): FaceParts {
+/** Any face at all, people too, on a color to go with it: Shuffle's. */
+export function anyFace(roll: () => number = Math.random): FaceParts & { colour: string } {
   const any = (xs: readonly string[]) => xs[Math.floor(roll() * xs.length)], base = any(BASES);
-  return { base, hair: any(topsOf(base)), eyes: any(EYES), mouth: any(MOUTH) };
+  return { base, hair: any(shuffledTops(base)), eyes: any(EYES), mouth: any(MOUTH), colour: any(shuffledColours(isHuman(base))) };
 }
 
-/** Another base in the same clothes: a hat stays on wherever it can. Somebody bald becomes a person with hair, and the other way about. */
+/** Nothing on top, or everyday hair: what a person and a slice of toast each have their own of. */
+const PLAIN = ["none", "crop", "part", "curls", "afro", "long", "bob", "bun", "sides"];
+const THEIRS: Record<string, string> = { woman: "long", man: "part", older: "sides", round: "curls", square: "crop", long: "bob", freckles: "bangs" };
+/** Another base in the same clothes: whatever they had on stays wherever it fits. Somebody bald becomes a person with hair, and the other way about. */
 export function onto(f: FaceParts, base: string): FaceParts {
-  const can = topsOf(base).includes(f.hair), hat = f.hair !== "none" && !isHair(f.hair);
-  if (can && (hat || isHuman(base) === isHuman(f.base))) return { ...f, base };
-  return { ...f, base, hair: base === "woman" ? "long" : base === "man" ? "part" : base === "older" ? "sides" : "none" };
+  const same = isHuman(base) === isHuman(f.base) || !PLAIN.includes(f.hair);
+  return { ...f, base, hair: same && topsOf(base).includes(f.hair) ? f.hair : same ? "none" : (THEIRS[base] ?? "none") };
 }
 
 /**
