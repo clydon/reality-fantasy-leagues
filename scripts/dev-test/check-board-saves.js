@@ -104,7 +104,7 @@ const block = (g) => cellsOf(g.spec, g.season, { ...g.facts, strict: g.run.pace 
 const touched = (e) => Object.keys(e.lineups ?? {}).length || (e.picks ?? []).length || (e.events ?? []).length || (e.scoringEvents ?? []).length || e.lineupsLocked || e.openPastAir;
 const theirs = (s, claims) => {
   const bots = new Set(s.players.filter((p) => p.automated).map((p) => p.id));
-  const but = (o) => (o ? Object.fromEntries(Object.entries(o).filter(([k]) => !bots.has(k))) : o);
+  const but = (o) => { const left = Object.entries(o ?? {}).filter(([k]) => !bots.has(k)); return left.length ? Object.fromEntries(left) : null; };
   return {
     settings: { ...s.settings, swapEvery: null },
     episodes: s.episodes.filter(touched).map(({ id, lineups, captains, picks, lineupsLocked, openPastAir }) => ({ id, lineups: but(lineups), captains: but(captains), picks: (picks ?? []).filter((p) => !bots.has(p.playerId)), lineupsLocked: !!lineupsLocked, openPastAir: !!openPastAir })),
