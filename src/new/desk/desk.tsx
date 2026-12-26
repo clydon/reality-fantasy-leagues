@@ -2,7 +2,7 @@
 
 import { dayOnly } from "@/lib/game/day-only";
 import { useState, type ReactNode } from "react";
-import { BookOpen, Bot, Check, CheckCheck, ChevronRight, Download, Flag, LayoutGrid, Play, RotateCcw, Search, Sparkles, Trophy, Tv, User, Users, Zap } from "lucide-react";
+import { BookOpen, Bot, Check, CheckCheck, ChevronRight, DoorOpen, Download, Flag, LayoutGrid, Play, RotateCcw, Search, Sparkles, Trophy, Tv, User, Users, Zap } from "lucide-react";
 import { colourOf } from "@/lib/people";
 import { heardLabel } from "@/lib/early-access";
 import type { EarlyAccessTally } from "@/lib/server/early-access";
@@ -21,6 +21,7 @@ import { CouchPage, FactPage, SeasonPage } from "./pages";
 import { ArtPage } from "./art";
 import { ShowListRow, ShowPage, ShowsPage, SitesPage } from "./shows";
 import { LetInButton, PeoplePage, PersonPage, PersonTags, useDebounced } from "./people";
+import { LobbiesPage } from "./lobbies";
 import { ReportListRow, ReportPage, ReportsPage } from "./reports";
 import { AiPage } from "./ai";
 import { WallPage } from "../play/wall";
@@ -47,7 +48,7 @@ import { VisitsPage } from "./visits";
 // refused by its own route. People, the library and New show (step 10 part 3) are pages a level down, from Find.
 
 type Tab = "inbox" | "find" | "settings";
-type Page = Tab | "library" | "new" | "people" | "reports" | "games" | "couches" | "shows" | "ai" | "wall" | "imports";
+type Page = Tab | "library" | "new" | "people" | "reports" | "games" | "couches" | "shows" | "ai" | "wall" | "imports" | "lobbies";
 
 const TAB_NAMES: Record<Tab, string> = { inbox: "Inbox", find: "Find", settings: "Settings" };
 
@@ -85,6 +86,7 @@ export function DeskScreen({ tab, item }: { tab: Page | null; item: { kind: Desk
   if (tab === "ai") return <AiPage />;
   if (tab === "wall") return <WallPage />;
   if (tab === "imports") return <ImportsPage />;
+  if (tab === "lobbies") return <LobbiesPage />;
   if (tab === "new") return <NewShowFlow />;
   return <DeskTabs tab={tab ?? "inbox"} />;
 }
@@ -124,6 +126,7 @@ function DeskTabs({ tab }: { tab: Tab }) {
 
 // Each kind's tag (the mock's desk-inbox.js): yellow only where the couches couldn't settle a result.
 const TAGS: Record<InboxItem["kind"], [string, "must" | "quiet"]> = {
+  lobbies: ["Lobbies", "quiet"],
   split: ["Still split", "must"],
   stale: ["Still split", "must"],
   phase: ["Confirm", "must"],
@@ -452,6 +455,7 @@ function FindTab() {
               title="Reports"
               line={b ? <>{b.reports.open ? <Worth>{b.reports.open} open</Worth> : "None open"} · {b.reports.done} done</> : " "}
             />
+            <DeskRow href={paths.deskLobbies()} data="browse-lobbies" lead={<IconLead icon={DoorOpen} />} title="Public lobbies" line="On or off, who’s in one now, and anybody silenced" />
             <DeskRow href={paths.deskImports()} data="browse-imports" lead={<IconLead icon={Download} />} title="Imported shows" line="What was brought in whole, what’s coming, and when it’s time for more" />
             <DeskRow href={paths.deskAi()} data="browse-ai" lead={<IconLead icon={Sparkles} />} title="AI use" line="What our AI asks cost, by show and season" />
             <DeskRow href={paths.deskWall()} data="browse-wall" lead={<IconLead icon={LayoutGrid} />} title="The wall" line="Every kind of game, playing on a show you watch" />

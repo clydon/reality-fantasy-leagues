@@ -5,14 +5,15 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { startWord } from "../lib/sports/make-game";
-import { gameDay, hourOf, nextOn, onNow, playedBack, soonOf, weeksOf, type Board, type Card } from "./board";
+import { gameDay, gameOf, hourOf, nextOn, onNow, playedBack, soonOf, tonightOf, weeksOf, type Board, type Card } from "./board";
 import { useCode } from "./code";
 import { CodeDoor, Door, type Offer } from "./door";
+import { OpenDoor, useLobbies } from "./open-door";
 import { End } from "./end";
 import { scoreboard } from "./espn";
 import { Game, Landing } from "./game";
 import { KEPT, kept, keptCard } from "./kept";
-import { lastGame, lastRoom, newKey, wasInTonight, played, readGame, readMe, writeMe, writeRoom, type Me } from "./keep";
+import { lastGame, lastRoom, lobbyFor, newKey, wasInTonight, played, readGame, readMe, writeMe, writeRoom, type Me } from "./keep";
 import { anyone } from "./me";
 import { BASE } from "./base";
 import { isOver, readNight, sendWaiting } from "../lib/party";
@@ -20,7 +21,7 @@ import { useHere, useLastNight } from "./here";
 import { Bar } from "./parts";
 import { MeContext } from "./pet";
 import { LEAGUE } from "./sports";
-import { openRoom, tidy } from "./room/link";
+import { openRoom, tidy, type Lobbies } from "./room/link";
 import { useGame } from "./use-game";
 
 /** A room's own screens: fetched when there's one to be in. One that isn't there any more is a page from before a release: it's opened again, once. */
@@ -36,6 +37,7 @@ const own = <T,>(get: () => Promise<T>) =>
     return new Promise<T>(() => {});
   });
 const RoomPage = lazy(() => own(() => import("./room/room")).then((m) => ({ default: m.RoomPage })));
+const JoinIn = lazy(() => own(() => import("./room/join-in")).then((m) => ({ default: m.JoinIn })));
 const StartRoom = lazy(() => own(() => import("./room/start")).then((m) => ({ default: m.StartRoom })));
 
 /** ESPN has this long before the door offers the game that came with the page; a list that comes later still goes on it, under that. */
@@ -124,8 +126,10 @@ const lettersIn = () => /^\/([b-df-hj-np-rtwxz]{4})$/i.exec(location.pathname)?.
  *  With the rooms shut there's nothing to start, and #start is the door. */
 const wayIn = () => /^#(bots|start)$/.exec(location.hash)?.[1] ?? null;
 /** Where somebody is with rooms: at the door, starting one, or in one. */
-type Where = { at: "door"; /** The room just left. */ left?: string } | { at: "start" } | { at: "room"; code: string };
-const whereIn = (): Where => ((s) => (s?.room ? { at: "room", code: s.room } : s?.start ? { at: "start" } : { at: "door" }))(history.state as { room?: string; start?: boolean } | null);
+type Where = { at: "door"; /** The room just left. */ left?: string } | { at: "start" } | { at: "room"; code: string } | { at: "lobby"; event: string };
+const whereIn = (): Where => ((s) => (s?.room ? { at: "room", code: s.room } : s?.start ? { at: "start" } : lobbyIn() ? { at: "lobby", event: lobbyIn()! } : { at: "door" }))(history.state as { room?: string; start?: boolean } | null);
+/** A game's public lobby, in the address: /play#join-401873137 is straight into it, and a reload's the same seat. */
+const lobbyIn = () => /^#join-(\d{6,12})$/.exec(location.hash)?.[1] ?? null;
 
 export function App({ rooms }: { /** Where the rooms are, once they're open: scripts/play/build.js. */ rooms: string | null }) {
   const [me, setMe] = useState<Me | null>(null);
@@ -172,7 +176,8 @@ export function App({ rooms }: { /** Where the rooms are, once they're open: scr
   useEffect(() => {
     if (mine) void sendWaiting(mine);
   }, [mine]);
-  const list = useList(ready && !event && where.at !== "room");
+  const list = useList(ready && !event && where.at !== "room" && !(where.at === "lobby" && card?.event === where.event));
+  const lobbies = useLobbies(rooms, ready && !event && where.at === "door");
   const onMe = (m: Me) => {
     setMe(m);
     writeMe(m);
@@ -193,6 +198,20 @@ export function App({ rooms }: { /** Where the rooms are, once they're open: scr
     history[instead ? "replaceState" : "pushState"]({ room: code }, "", `/${code}`);
     setWhere({ at: "room", code });
     scrollTo(0, 0);
+  }, []);
+  const join = useCallback(
+    (c: Card) => {
+      if (me) writeMe(me);
+      setCard(c);
+      history.pushState({ lobby: true }, "", `${DOOR}#join-${c.event}`);
+      setWhere({ at: "lobby", event: c.event });
+      scrollTo(0, 0);
+    },
+    [me]
+  );
+  const toStart = useCallback((instead = false) => {
+    history[instead ? "replaceState" : "pushState"]({ start: true }, "", DOOR);
+    setWhere({ at: "start" });
   }, []);
   const toDoor = useCallback((left?: string) => {
     history.replaceState(null, "", DOOR);
@@ -216,7 +235,7 @@ export function App({ rooms }: { /** Where the rooms are, once they're open: scr
     return () => document.removeEventListener("visibilitychange", back);
   }, []);
   const offer = useMemo<Offer | null>(() => {
-    if (!list || event || where.at !== "door") return null;
+    if (!list || event || where.at !== "door" || (rooms && !lobbies)) return null;
     const live = [...list.live];
     const back = toPlay(list);
     // One you're in the middle of leads, if it can still be played.
@@ -226,7 +245,7 @@ export function App({ rooms }: { /** Where the rooms are, once they're open: scr
     const lead = going || [...live, ...soon, ...back].find((c) => c.event === held) || live[0] || soon[0] || back[0];
     const rest = (xs: Card[]) => xs.filter((c) => c.event !== lead.event);
     return { lead, going: going && saved ? pointsOf(saved.event, saved.mode) : null, live: rest(live), back: even(rest(back).slice(0, live.length ? 2 : 4)), next: rest(list.next).slice(0, live.length ? 2 : 3) };
-  }, [list, event, held, where.at]);
+  }, [list, event, held, where.at, rooms, lobbies]);
   if (event ? held : offer?.lead && offer.lead.event !== held) setHeld(event ? null : offer!.lead!.event);
 
   /* eslint-disable react-hooks/set-state-in-effect -- the one tap the link has already been */
@@ -252,6 +271,8 @@ export function App({ rooms }: { /** Where the rooms are, once they're open: scr
           <Suspense fallback={<div className="min-h-[100svh]" />}>
             {where.at === "room" ? (
               <RoomPage key={where.code} base={rooms} code={where.code} me={me} onMe={onMe} onDoor={toDoor} onAlone={(e, mode) => (toDoor(), play({ event: e, mode, teams: [], starts: 0, when: "" }))} />
+            ) : where.at === "lobby" ? (
+              <JoinIn key={where.event} base={rooms} event={where.event} game={cardGame(card, list, where.event)} none={!!list && !cardGame(card, list, where.event)} me={me} onMe={onMe} onDoor={toDoor} onParty={() => toStart(true)} onAlone={(e, mode) => (toDoor(), play({ event: e, mode, teams: [], starts: 0, when: "" }))} />
             ) : where.at === "start" ? (
               <Starting base={rooms} me={me} list={list} onBack={() => history.back()} onRoom={(code) => enter(code, true)} />
             ) : (
@@ -262,12 +283,14 @@ export function App({ rooms }: { /** Where the rooms are, once they're open: scr
                 me={me}
                 onMe={onMe}
                 offer={offer}
+                lobbies={lobbies}
+                tonight={list && tonightOf(list, held)}
+                onLobby={join}
                 onPlay={play}
                 onJoin={enter}
                 onStart={() => {
                   if (me) writeMe(me);
-                  history.pushState({ start: true }, "", DOOR);
-                  setWhere({ at: "start" });
+                  toStart();
                 }}
               />
             )}
@@ -278,8 +301,14 @@ export function App({ rooms }: { /** Where the rooms are, once they're open: scr
   );
 }
 
+/** The game somebody's joining, from the card they tapped or, opened by its address, ESPN's list. */
+function cardGame(card: Card | null, list: List | null, event: string) {
+  const c = card?.event === event ? card : [...(list?.live ?? []), ...(list?.next ?? [])].find((x) => x.event === event);
+  return c ? gameOf(c) : null;
+}
+
 /** The door with the code first. */
-function Coded({ base, here, left, me, onMe, offer, onPlay, onJoin, onStart }: { base: string; /** Whoever's signed in. */ here: string | null; /** The room they've just come out of. */ left?: string; me: Me | null; onMe: (m: Me) => void; offer: Offer | null; onPlay: (c: Card) => void; /** `instead`: in the door's own place, so Back isn't the door again. */ onJoin: (code: string, instead?: boolean) => void; onStart: () => void }) {
+function Coded({ base, here, left, me, onMe, offer, lobbies, tonight, onLobby, onPlay, onJoin, onStart }: { /** Null while they're being asked about. */ lobbies: Lobbies | null; /** The games there's a lobby to be had for. */ tonight: Card[] | null; onLobby: (c: Card) => void; base: string; /** Whoever's signed in. */ here: string | null; /** The room they've just come out of. */ left?: string; me: Me | null; onMe: (m: Me) => void; offer: Offer | null; onPlay: (c: Card) => void; /** `instead`: in the door's own place, so Back isn't the door again. */ onJoin: (code: string, instead?: boolean) => void; onStart: () => void }) {
   const { code, setCode, back, look } = useCode(base);
   useEffect(() => {
     const at = left ?? lettersIn();
@@ -297,14 +326,20 @@ function Coded({ base, here, left, me, onMe, offer, onPlay, onJoin, onStart }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as it's known
   }, [look]);
   const last = useLastNight(here);
+  // With a game on tonight it's everybody's; with none, or none left today, the door's as it was.
+  const Which = lobbies?.on && !lobbies.full && tonight?.length ? OpenDoor : CodeDoor;
   return (
-    <CodeDoor
+    <Which
       me={me}
       here={!!here}
       last={last && { teams: last.teams.map((t) => t[0]).join(" at "), open: () => onJoin(last.letters) }}
       onMe={onMe}
       offer={offer}
-      onPlay={onPlay}
+      onPlay={(c) => (lobbies?.on && c.mode !== "back" && lobbyFor(c.event, Date.now()) ? onLobby(c) : onPlay(c))}
+      lobbies={lobbies}
+      tonight={tonight ?? []}
+      onLobby={onLobby}
+      full={lobbies?.full && tonight?.length ? hourOf(new Date().setUTCHours(24, 0, 0, 0)) : undefined}
       code={code}
       onCode={setCode}
       look={look}

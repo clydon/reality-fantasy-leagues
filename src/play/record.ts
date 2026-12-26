@@ -47,6 +47,8 @@ export interface Turn {
   bank: number;
   /** The middle one of everybody else. */
   mid: number;
+  /** Whoever was in front. */
+  top: number;
   place: number | null;
   /** What it did for you: null where nothing of yours was in it. */
   right: boolean | null;
@@ -61,7 +63,7 @@ export function turnsOf(calls: PointCall[], others: { id: string; name: string }
     const banks = rows.filter((r) => !r.you && r.bank != null).map((r) => r.bank!).sort((a, b) => a - b);
     const bank = you.bank ?? was;
     const mine = calls.some((c) => c.settled === t && !c.off && c.answers.some((a) => a.you));
-    const turn = { bank, mid: banks[Math.floor(banks.length / 2)] ?? 200, place: you.place, right: mine && bank !== was ? bank > was : null };
+    const turn = { bank, mid: banks[Math.floor(banks.length / 2)] ?? 200, top: Math.max(bank, ...banks), place: you.place, right: mine && bank !== was ? bank > was : null };
     was = bank;
     return turn;
   });

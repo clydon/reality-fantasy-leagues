@@ -155,6 +155,8 @@ export const paths = {
   deskAi: () => "/desk/ai",
   /** Imported shows (docs/PLAN-show-library.md). */
   deskImports: () => "/desk/imports",
+  /** The public lobbies at /play: the switch, the ones open now, and trouble in them. */
+  deskLobbies: () => "/desk/lobbies",
   /** Find › The wall (docs/PLAN-play.md slice 2): every kind of game, playing on a season you watch. */
   deskWall: (season?: string) => `/desk/wall${season ? `?season=${encodeURIComponent(season)}` : ""}`,
   /** Find › Reports, open or done, searched from the start (Find's "All N reports matching"). */
@@ -197,7 +199,7 @@ export const paths = {
 /** The desk's tabs, and the kinds of thing it has a page for. */
 export const DESK_TABS = ["inbox", "find", "settings"] as const;
 /** The desk's own pages, a level down from its tabs. */
-export const DESK_PAGES = ["library", "new", "people", "reports", "games", "couches", "shows", "ai", "wall", "imports"] as const;
+export const DESK_PAGES = ["library", "new", "people", "reports", "games", "couches", "shows", "ai", "wall", "imports", "lobbies"] as const;
 export const DESK_KINDS = ["fact", "season", "castaway", "couch", "person", "show", "rulebook", "report", "game"] as const;
 export type DeskKind = (typeof DESK_KINDS)[number];
 export const isDeskKind = (v: string): v is DeskKind => (DESK_KINDS as readonly string[]).includes(v);
@@ -301,7 +303,7 @@ export function upFrom(href: string, { signedIn = true }: { signedIn?: boolean }
       if (p[2] === "cast" && p[3]) return paths.castStats(p[1]);
       return paths.home;
     case "desk":
-      if (p[1] === "library" || p[1] === "people" || p[1] === "reports" || p[1] === "games" || p[1] === "couches" || p[1] === "shows" || p[1] === "ai" || p[1] === "wall" || p[1] === "imports") return paths.desk("find");
+      if (p[1] === "library" || p[1] === "people" || p[1] === "reports" || p[1] === "games" || p[1] === "couches" || p[1] === "shows" || p[1] === "ai" || p[1] === "wall" || p[1] === "imports" || p[1] === "lobbies") return paths.desk("find");
       if (p[1] === "report") return paths.deskReports();
       if (p[1] === "game") return paths.deskGames();
       if (p[1] === "couch") return paths.deskCouches();

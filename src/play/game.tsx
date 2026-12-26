@@ -17,7 +17,7 @@ import { Chip, useChipMoves } from "../new/ui/chip";
 import { useWakeLock } from "../new/ui/keep-awake";
 import { netOf, YOU, type Alone, type Asked } from "./alone";
 import type { Card } from "./board";
-import { COMPUTERS } from "./computers";
+import { COMPUTERS, isBot } from "./computers";
 import type { Me } from "./keep";
 import { Pet } from "./pet";
 import { recordOf, saidBy, type Tally } from "./record";
@@ -31,7 +31,7 @@ const SLANT = "polygon(0 0,100% 0,calc(100% - 12px) 100%,0 100%)";
 const people = (g: Alone) => g.facts.people as Record<string, { team: string | null }>;
 /** The app's own view of it, with who and what in the question itself: here somebody may never have seen one before, and what makes it make sense was in the
  *  small line over it ("Do they get to 10": who, and ten what?). */
-const viewFor = (g: Alone, a: Asked): CallView => {
+export const viewFor = (g: Alone, a: Asked): CallView => {
   const v = viewOf(a.q.make, a.q.at, g.plays, g.facts.sides, people(g));
   const team = g.facts.sides.find((s) => s.id === v.team)?.short;
   const who = a.q.make.ofName;
@@ -84,6 +84,10 @@ export interface RoomParts {
   tile?: { key: string; body: ReactNode } | null;
   /** One line over the talk. */
   row?: ReactNode;
+  /** For whoever wants numbers (room/numbers-parts.tsx): beside an open question and under it, and what the score and your points open. */
+  asks?: (a: Asked) => { button: ReactNode; body: ReactNode };
+  onScore?: () => void;
+  onNight?: () => void;
   /** Your line opens the room's own sheet. */
   onTable: () => void;
   /** How many are playing. */
@@ -122,12 +126,12 @@ export function Game({ game: g, now, me, trouble, day, onLeave, room }: { room?:
         <button type="button" data-leave aria-label="Leave the game" onClick={onLeave} className="nd-press grid size-11 place-items-center rounded-full bg-card focus-visible:outline-2 focus-visible:outline-foreground">
           <X className="size-5" aria-hidden />
         </button>
-        <span className="flex items-center gap-1.5" role="img" aria-label={`${away.short} ${a}, ${home.short} ${h}`} data-score={`${a}-${h}`}>
+        <button type="button" disabled={!room?.onScore} onClick={room?.onScore} className="nd-press flex min-h-11 items-center gap-1.5 justify-self-start focus-visible:outline-2 focus-visible:outline-foreground" aria-label={`${away.short} ${a}, ${home.short} ${h}${room?.onScore ? ". The two teams side by side" : ""}`} data-score={`${a}-${h}`}>
           <TeamMark abbr={away.abbr} color={away.color} size="sm" />
           <b className={`type-num gl-30 w-8 text-center leading-none ${a >= h ? "" : "text-muted-foreground"}`}>{a}</b>
           <b className={`type-num gl-30 w-8 text-center leading-none ${h >= a ? "" : "text-muted-foreground"}`}>{h}</b>
           <TeamMark abbr={home.abbr} color={home.color} size="sm" />
-        </span>
+        </button>
         <span className="text-right">
           <b className="type-caption gl-17 block leading-tight tabular-nums">{g.ended ? "Final" : last?.kind === "end-of-half" && last.period === 2 ? "Half" : between ? `End of ${where}` : last ? `${where} · ${last.clock ?? ""}` : where}</b>
           <small className="flex items-center justify-end gap-1.5 text-detail text-muted-foreground" data-signal={live || (room && trouble) ? (trouble ?? "live") : "back"}>
@@ -140,7 +144,10 @@ export function Game({ game: g, now, me, trouble, day, onLeave, room }: { room?:
 
       {room?.bar}
       {/* You: your points, your place, and the way to everything of yours. */}
-      <button type="button" data-you-bar onClick={() => (room ? room.onTable() : setOpen(true))} aria-label={`${you.bank} points${you.place ? `, ${ordinal(you.place)} of ${ranked}` : ""}. Points and your questions`} className="nd-press mx-4 mt-2 flex h-[52px] flex-none items-center gap-2.5 rounded-[4px] bg-card px-3 text-left focus-visible:outline-2 focus-visible:outline-foreground">
+      <div className="relative mx-4 mt-2 flex-none">
+      {/* Your own points, in a room, are how your night's gone; the rest of the row's everybody's. */}
+      {room?.onNight && <button type="button" data-your-night aria-label={`${you.bank} points. Your night`} onClick={room.onNight} className="absolute inset-y-0 left-0 z-10 w-[118px] rounded-l-[4px] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground" />}
+      <button type="button" data-you-bar onClick={() => (room ? room.onTable() : setOpen(true))} aria-label={`${you.bank} points${you.place ? `, ${ordinal(you.place)} of ${ranked}` : ""}. Points and your questions`} className="nd-press flex h-[52px] w-full items-center gap-2.5 rounded-[4px] bg-card px-3 text-left focus-visible:outline-2 focus-visible:outline-foreground">
         <span className="rounded-[3px] outline-2 outline-offset-1 outline-foreground">
           <Pet id={YOU} size={28} />
         </span>
@@ -153,14 +160,17 @@ export function Game({ game: g, now, me, trouble, day, onLeave, room }: { room?:
           {lead.place && !lead.you && (
             <>
               <Pet id={lead.who} size={22} />
-              <span className="min-w-0 truncate">
-                {lead.name} {lead.bank}
+              <span className="flex min-w-0 gap-1">
+                {/* A narrow phone has their face and their points: "B…" is nobody. */}
+                <span className="min-w-0 truncate max-[374px]:sr-only">{lead.name}</span>
+                <span className="flex-none">{lead.bank}</span>
               </span>
             </>
           )}
         </span>
         <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
       </button>
+      </div>
 
       {/* Read out in its turn: the question, then its answers (the pair's own labels), then the chips. */}
       <div className="flex min-h-0 flex-1 flex-col">
@@ -171,7 +181,7 @@ export function Game({ game: g, now, me, trouble, day, onLeave, room }: { room?:
           <div data-mid-place className="pointer-events-none absolute inset-x-0 top-px z-10 overflow-hidden pb-10 pl-3">
             {up && g.current ? (
               <Plate key={`${up.key}:${up.phase === "result"}`} onTall={setTall}>
-                {up.phase === "result" ? up.also?.length ? <CameAll g={g} ids={[up.key, ...up.also]} now={now} /> : <Came g={g} a={g.current} now={now} /> : <Question g={g} a={g.current} now={now} first={asked <= 2} />}
+                {up.phase === "result" ? up.also?.length ? <CameAll g={g} ids={[up.key, ...up.also]} now={now} /> : <Came g={g} a={g.current} now={now} /> : <Question g={g} a={g.current} now={now} first={asked <= 2} numbers={room?.asks?.(g.current)} />}
               </Plate>
             ) : (
               tile && (
@@ -254,7 +264,7 @@ export function Split({ v, answers, mine }: { v: CallView; answers: { answer: st
   );
 }
 
-function Question({ g, a, now, first }: { g: Alone; a: Asked; now: number; first: boolean }) {
+function Question({ g, a, now, first, numbers }: { /** In a room, for whoever wants them. */ numbers?: { button: ReactNode; body: ReactNode }; g: Alone; a: Asked; now: number; first: boolean }) {
   const v = useMemo(() => viewFor(g, a), [g, a]);
   const { sides } = g.facts;
   const phase = g.up!.phase;
@@ -265,7 +275,7 @@ function Question({ g, a, now, first }: { g: Alone; a: Asked; now: number; first
   useChipMoves(mine, bet);
   const call = closed ? g.calls(now)[g.saved.asked.indexOf(a)] : null;
   const said = closed
-    ? call!.answers.map((x) => ({ who: x.who, name: x.name, userId: x.who, you: x.you, bot: !x.you && !g.room, answer: x.answer, bet: x.bet }))
+    ? call!.answers.map((x) => ({ who: x.who, name: x.name, userId: x.who, you: x.you, bot: !x.you && isBot(x.who), answer: x.answer, bet: x.bet }))
     : mine
       ? [{ who: YOU, name: "You", userId: YOU, you: true, bot: false, answer: mine, bet }]
       : [];
@@ -281,12 +291,14 @@ function Question({ g, a, now, first }: { g: Alone; a: Asked; now: number; first
             <Big text={v.ask} n={v.track?.to} />
           </b>
         </span>
+        {!closed && numbers?.button}
       </div>
+      {!closed && numbers?.body}
       {closed && said.length > FEW ? <Split v={v} answers={call!.answers} mine={mine} /> : <Pair v={v} odds={a.q.odds} bet={bet} sides={sides} league={LEAGUE} mine={mine} said={said} onAnswer={closed ? undefined : (x) => g.choose(x, Date.now())} />}
       <div className="-mb-2 mt-1 flex h-11 items-center gap-2.5">
         {!closed && left > 0 && <Tray bet={bet} left={left} onSize={(n) => g.size(n, Date.now())} placed={mine != null} />}
         <small className="type-small min-w-0 text-muted-foreground">
-          {closed ? `${g.dark ? "Closed" : g.room ? `${call!.answers.length} of ${g.others(now).length + 1} answered` : "The bots are in"}. ${mine && bet ? `If you’re right, you win ${wins}. ` : ""}We’ll know ${known(a)}` : mine ? (g.dark ? "No signal. It’ll count" : waiting.length > 0 && waiting.length < 3 ? `Waiting for ${waiting.join(" and ")}` : "You can still change it") : left <= 0 ? (g.saved.asked.some((x) => x.mine?.bet && !x.told) ? "All your points are on others. This still counts" : "Out of points. This still counts") : first ? `${bet} of your ${left} points on it. Wrong, they’re gone` : left < 100 ? `${left} left to put on one` : "Skip it, and it costs nothing"}
+          {closed ? `${g.dark ? "Closed" : g.room ? `${call!.answers.length} of ${g.others(now).length + 1} answered` : "The bots are in"}. ${mine && bet ? `If you’re right, you win ${wins}. ` : ""}We’ll know ${known(a)}` : mine ? (g.dark ? (g.late ? "No signal. It’ll count" : "No signal. It counts if you’re back ten seconds after it shuts") : waiting.length > 0 && waiting.length < 3 ? `Waiting for ${waiting.join(" and ")}` : "You can still change it") : left <= 0 ? (g.saved.asked.some((x) => x.mine?.bet && !x.told) ? "All your points are on others. This still counts" : "Out of points. This still counts") : first ? `${bet} of your ${left} points on it. Wrong, they’re gone` : left < 100 ? `${left} left to put on one` : "Skip it, and it costs nothing"}
         </small>
       </div>
       {!closed && <TimeLeft key={g.up!.since} ms={g.up!.ms} held={g.held} />}
@@ -330,7 +342,7 @@ function Came({ g, a, now }: { g: Alone; a: Asked; now: number }) {
         <Mark v={v} sides={g.facts.sides} league={LEAGUE} />
         <span className="min-w-0 flex-1">
           <b className="type-head block text-balance">{r.what}</b>
-          <span className={`type-small mt-0.5 block ${won ? "font-bold text-good" : "text-muted-foreground"}`}>{r.right == null ? (g.room && !a.mine ? "You didn’t answer this one" : "") : r.how}</span>
+          <span className={`type-small mt-0.5 block ${won ? "font-bold text-good" : "text-muted-foreground"}`}>{r.right == null ? (g.room && !a.mine ? (g.came2late(a, now) ? "Yours got here too late to count" : "You didn’t answer this one") : "") : r.how}</span>
         </span>
         {!!bet?.bet && (
           <span className="flex flex-none items-center gap-1.5">
@@ -432,7 +444,9 @@ function Note({ g, asked, day, trouble }: { g: Alone; asked: number; day: string
   const b = g.back;
   const text = trouble
     ? trouble === "signal"
-      ? g.room
+      ? g.room && !g.late
+        ? "No signal. What you tap counts if you’re back within ten seconds of it shutting."
+        : g.room
         ? "No signal. Anything you tap in time still counts when it’s back."
         : "No signal. It picks up where the game is when you’re back, and what goes by costs nothing."
       : "The game’s plays aren’t coming through. It carries on when they do."

@@ -3,17 +3,24 @@
 //
 //   POST /open         a new room: { game, key } -> { code }           GET /look/KQRM    what those letters are, before joining
 //   GET  /r/KQRM       the WebSocket                                   GET /             whether rooms are open
+//   GET  /lobbies      the public lobbies, a game each (lobbies.ts)    POST /seat        a seat in one: { game, key } -> { id }
+//   GET  /l/<id>       a lobby's WebSocket
 //
-// A room sleeps between messages and isn't charged for it, so nothing here uses a timer for longer than a second: what's due later is an alarm.
-// What it holds is written before anybody's told it, one row a part, so a room that's woken is the room it was.
+// A room sleeps between messages and isn't charged for it, so nothing here uses a timer for longer than a few seconds: what's due later is an alarm.
+// What it holds is written before anybody's told it, so a room that's woken is the room it was. It's written whole, as one row: the free plan's day is
+// 100,000 rows written, and past it no room can so much as open (developers.cloudflare.com/durable-objects/platform/pricing, read 2026-12-25). An alarm's
+// a row too. So a public lobby, with a hundred people's doings, trades time awake for rows: it writes at most once in WRITE_MS and stays awake till it has,
+// and waits for what's due within SOON_MS by itself. A friends' room doesn't: there it's the time that would run out first (scripts/dev-test/party-cost.js). If it falls in between, its phones come back and say it again.
 import { DurableObject } from "cloudflare:workers";
 import { codeFrom, codeOk } from "./filter";
-import { FULL, type GameOn } from "./protocol";
+import type { Lobbies as Hall } from "./lobbies";
+import { CLOSED, FULL, isLobby, type GameOn, type Lobbies as Door, type Spent } from "./protocol";
 import { Room, type Conn, type RoomState } from "./room";
 
-interface Env {
+export interface Env {
   ROOMS: DurableObjectNamespace<RoomObject>;
   GATES: DurableObjectNamespace<Gate>;
+  HALL: DurableObjectNamespace<Hall>;
   /** Too many requests in ten seconds from one address (Cloudflare's own count). */
   FAST?: { limit(o: { key: string }): Promise<{ success: boolean }> };
   /** The pages that may use it, by comma. */
@@ -22,21 +29,36 @@ interface Env {
   OPEN: string;
   /** How many a new room holds, where that isn't 25; 100 at most (a hundred was tried on a real game, December 24, 2026). */
   HOLDS?: string;
+  /** "yes" and there are public lobbies, till the switch on the desk has said (lobbies.ts). */
+  LOBBIES?: string;
+  /** What our own server says to be let at the desk (POST /desk): `wrangler secret put DESK_KEY`. Not there, there's no desk. */
+  DESK_KEY?: string;
   /** Checks only: take the address somebody's at from the x-test-ip header, and allow this many rooms a day. */
   TEST?: string;
 }
 
 /** What's gathered before it's handed round again: a crowd's messages are one message each way. */
 const GATHER_MS = 400;
+/** A public lobby's written down this often at most. It says how many are in it as that moves by a quarter, and otherwise this often at most. */
+const WRITE_MS = 3_000;
+const SOON_MS = 20_000;
+const TELL_MS = 60_000;
 const DAY = 86_400_000;
 const LETTERS_REST = 90 * DAY;
 const PARTS = ["meta", "people", "calls", "lines", "on", "asks", "barred", "refused", "named", "vote", "voted", "votedAt", "undo", "quiz", "half", "n"] as const;
 
 /** One connection, as something that can be matched and not read back: an IPv6 address by its home's half of it. */
-async function mark(ip: string, salt: string): Promise<string> {
-  const home = ip.includes(":") ? ip.split(":").slice(0, 4).join(":") : ip;
+export async function mark(ip: string, salt: string, wide = false): Promise<string> {
+  const home = ip.includes(":") ? wholeOf(ip).slice(0, wide ? 3 : 4).join(":") : ip;
   const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${salt}|${home}`));
   return btoa(String.fromCharCode(...new Uint8Array(h).slice(0, 9)));
+}
+
+/** An IPv6 address's eight parts, with the ones "::" stands for put back: "2001:db8::1" is in the home "2001:db8:0:0". */
+function wholeOf(ip: string): string[] {
+  const [a, b] = ip.toLowerCase().split("::").map((x) => x.split(":").filter(Boolean));
+  const parts = b ? [...a, ...Array<string>(Math.max(0, 8 - a.length - b.length)).fill("0"), ...b] : a;
+  return parts.map((x) => x.replace(/^0+(?=.)/, ""));
 }
 
 export class RoomObject extends DurableObject<Env> {
@@ -45,17 +67,33 @@ export class RoomObject extends DurableObject<Env> {
   private salt = "";
   private flushedAt = 0;
   private timer = false;
+  private wroteAt = 0;
+  private writing = false;
+  /** A public lobby's own wait for what's next, where that's soon. */
+  private wait: { at: number; id: ReturnType<typeof setTimeout> } | null = null;
+  /** When the alarm's set for, so far as this knows; undefined till it's looked. */
+  private alarmAt: number | null | undefined;
+  /** A public lobby's: what it's taken, awake till when, and what the hall was last told. */
+  private spent: Spent = { req: 0, rows: 0, ms: 0 };
+  private awake = 0;
+  private toldAt = 0;
+  private told = "";
+  private telling: ReturnType<typeof setTimeout> | null = null;
+  private closing = false;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("?", "!"));
     const kv = ctx.storage.kv;
     this.tomb = kv.get<number>("tomb") ?? 0;
-    const meta = kv.get<RoomState["meta"]>("meta");
-    if (!meta) return;
-    this.salt = kv.get<string>("salt")!;
+    // A room from before it was one row has a row a part.
+    const whole = kv.get<{ s: RoomState; salt: string; spent: Spent }>("room");
+    const s = whole?.s ?? (kv.get("meta") ? ({ v: 1, ...Object.fromEntries(PARTS.map((p) => [p, kv.get(p)])) } as RoomState) : null);
+    if (!s) return;
+    this.salt = whole?.salt ?? kv.get<string>("salt")!;
+    this.spent = whole?.spent ?? this.spent;
     this.room = this.make();
-    this.room.s = { v: 1, ...Object.fromEntries(PARTS.map((p) => [p, kv.get(p)])) } as RoomState;
+    this.room.s = s;
     for (const ws of ctx.getWebSockets()) this.room.connect(ws.deserializeAttachment() as Conn);
     // Woken after a fall, not a sleep: whoever's connection went with it has lost theirs.
     this.room.woken(Date.now());
@@ -84,24 +122,96 @@ export class RoomObject extends DurableObject<Env> {
   /** These letters, if nobody has them, nor had them lately. */
   async open(code: string, game: GameOn, key: string): Promise<boolean> {
     if (this.room || this.tomb > Date.now()) return false;
+    await this.begin(Room.fresh({ code, game, key, now: Date.now(), holds: Math.min(100, Number(this.env.HOLDS) || FULL) }));
+    return true;
+  }
+  private async begin(s: RoomState) {
     this.salt = crypto.randomUUID();
     this.room = this.make();
-    this.room.s = Room.fresh({ code, game, key, now: Date.now(), holds: Math.min(100, Number(this.env.HOLDS) || FULL) });
-    this.ctx.storage.kv.put("salt", this.salt);
-    for (const p of PARTS) this.ctx.storage.kv.put(p, this.room.s[p]);
-    await this.ctx.storage.setAlarm(this.room.nextAt());
+    this.room.s = s;
+    this.write(Date.now());
+    await this.wake();
+  }
+
+  // ---- a public lobby (lobbies.ts is the only one that asks) ----
+
+  /** A new one. When it's over, whatever happens. */
+  async lobby(id: string, game: GameOn, holds: number): Promise<number> {
+    if (!this.room) await this.begin(Room.lobby({ id, game, now: Date.now(), holds }));
+    return this.room!.diesAt();
+  }
+  /** A seat for this phone, or why there isn't one, and how many there are now. */
+  async hold(key: string, ip: string, who?: { mark: string; quiet: boolean }): Promise<{ may: "yours" | "yes" | "full" | "house" | "wait"; n: number; faces: [string, string][]; full: boolean } | null> {
+    if (!this.room?.public) return null;
+    const now = Date.now();
+    this.busy(now);
+    const may = this.room.hold(key, { ...(await this.from(ip)), ...who }, now);
+    return { may, ...this.room.shown(now) };
+  }
+  /** The desk's: heard again; and closed, whoever's in it. */
+  async unsilence(id: string): Promise<boolean> {
+    if (!this.room?.public || !this.room.unsilence(id)) return false;
+    this.write(Date.now());
     return true;
+  }
+  async silence(id: string): Promise<boolean> {
+    if (!this.room?.public || !this.room.silenced(id, Date.now())) return false;
+    this.write(Date.now());
+    return true;
+  }
+  /** What Reddit made of the last few plays (POST /said). */
+  async said(items: Parameters<Room["said"]>[0]): Promise<void> {
+    if (!this.room?.public) return;
+    const now = Date.now();
+    this.busy(now);
+    this.room.said(items, now);
+    await this.after(true);
+  }
+  async shut(): Promise<void> {
+    if (this.room?.public) await this.over();
+  }
+  private async from(ip: string): Promise<{ ip: string; net?: string }> {
+    return { ip: await mark(ip, this.salt), ...(this.room?.public && ip.includes(":") && { net: await mark(ip, this.salt, true) }) };
+  }
+  /** Counted against the day. */
+  private busy(now: number, ms = 0) {
+    if (!this.room?.public) return;
+    if (!ms) this.spent.req++;
+    const till = now + Math.max(ms, 20);
+    this.spent.ms += Math.max(0, till - Math.max(now, this.awake));
+    this.awake = Math.max(this.awake, till);
+  }
+  /** How many are in it, to the door: at once as somebody's first in or last out, and as it fills or stops being full. */
+  private tellHall(now: number, over = false) {
+    const r = this.room!;
+    if (!r.public) return;
+    const x = r.shown(now);
+    const was = this.told ? (JSON.parse(this.told) as typeof x) : { n: 0, faces: [], full: false };
+    const closing = !!r.s.meta.closes && !this.closing;
+    this.closing ||= closing;
+    const said = JSON.stringify(x);
+    const lots = Math.abs(x.n - was.n) >= Math.max(1, was.n / 4);
+    const soon = !x.n !== !was.n || x.full !== was.full ? 0 : lots ? WRITE_MS - 500 : TELL_MS;
+    if (!over && !closing && (said === this.told || now - this.toldAt < soon)) {
+      // A crowd that came all at once and went quiet: the last of them are told too, with nothing else to say so.
+      if (lots) this.telling ??= setTimeout(() => ((this.telling = null), this.room && this.tellHall(Date.now())), soon - (now - this.toldAt));
+      return;
+    }
+    this.told = said;
+    this.toldAt = now;
+    this.ctx.waitUntil(this.env.HALL.get(this.env.HALL.idFromName("hall")).told(r.s.meta.game.event, r.s.meta.code, { ...x, ...(r.s.meta.closes && { closes: r.s.meta.closes }), spent: this.spent, over }).catch(() => {}));
   }
   look() {
     return this.room && !this.room.s.meta.ended ? this.room.found() : null;
   }
   async fetch(req: Request): Promise<Response> {
     if (!this.room) return new Response(null, { status: 404 });
-    const ip = await mark(req.headers.get("x-ip") ?? "", this.salt);
+    this.busy(Date.now());
+    const { ip, net } = await this.from(req.headers.get("x-ip") ?? "");
     // A room's people and a few more of each: past that it's nobody's phone.
     if (this.room.conns.size >= (this.room.s.meta.holds ?? FULL) * 3 || [...this.room.conns.values()].filter((c) => c.ip === ip && !c.who).length >= 12) return new Response(null, { status: 429 });
     const [theirs, ours] = Object.values(new WebSocketPair());
-    const conn: Conn = { id: crypto.randomUUID().slice(0, 13), ip, who: null };
+    const conn: Conn = { id: crypto.randomUUID().slice(0, 13), ip, ...(net && { net }), who: null };
     this.ctx.acceptWebSocket(ours, [conn.id]);
     ours.serializeAttachment(conn);
     this.room.connect(conn);
@@ -111,6 +221,7 @@ export class RoomObject extends DurableObject<Env> {
   async webSocketMessage(ws: WebSocket, data: string | ArrayBuffer) {
     const c = ws.deserializeAttachment() as Conn | null;
     if (!c || !this.room || typeof data !== "string") return;
+    this.busy(Date.now());
     this.room.message(c.id, data, Date.now());
     await this.after();
   }
@@ -123,10 +234,17 @@ export class RoomObject extends DurableObject<Env> {
   private async left(ws: WebSocket) {
     const c = ws.deserializeAttachment() as Conn | null;
     if (!c || !this.room) return;
+    this.busy(Date.now());
     this.room.gone(c.id, Date.now());
     await this.after();
   }
   async alarm() {
+    this.alarmAt = null;
+    if (!this.room) return;
+    this.busy(Date.now());
+    await this.due();
+  }
+  private async due() {
     if (!this.room) return;
     const now = Date.now();
     if (now >= this.room.diesAt()) return this.over();
@@ -135,9 +253,12 @@ export class RoomObject extends DurableObject<Env> {
   }
   /** Its night's done: everything it knew goes, and the letters rest if anybody but the host ever used them. */
   private async over() {
-    const used = this.room!.used;
+    const used = this.room!.used && !this.room!.public;
+    this.tellHall(Date.now(), true);
     for (const ws of this.ctx.getWebSockets()) ws.close(4002, "");
     this.room = null;
+    if (this.wait) clearTimeout(this.wait.id);
+    this.wait = null;
     await this.ctx.storage.deleteAll();
     if (used) this.ctx.storage.kv.put("tomb", (this.tomb = Date.now() + LETTERS_REST));
   }
@@ -155,21 +276,60 @@ export class RoomObject extends DurableObject<Env> {
     if (at || r.urgent || now - this.flushedAt >= GATHER_MS) this.send(now);
     else if (!this.timer && (r.waiting || r.dirty.size)) {
       this.timer = true;
+      this.busy(now, GATHER_MS - (now - this.flushedAt));
       setTimeout(() => {
         this.timer = false;
         if (this.room) this.send(Date.now());
       }, GATHER_MS - (now - this.flushedAt));
     }
-    const next = r.nextAt();
-    const set = await this.ctx.storage.getAlarm();
-    if (set == null || Math.abs(set - next) > 20) await this.ctx.storage.setAlarm(Math.max(next, now + 1));
+    this.tellHall(now);
+    if (r.notes.length) {
+      const notes = r.notes.splice(0);
+      this.ctx.waitUntil(this.env.HALL.get(this.env.HALL.idFromName("hall")).noted(r.s.meta.code, notes).catch(() => {}));
+    }
+    await this.wake();
+  }
+  /** The alarm, for whatever's next. One that's set for sooner is left: it goes off, finds nothing to do and is set again, which is the same one row. */
+  private async wake() {
+    const now = Date.now();
+    const next = Math.max(this.room!.nextAt(), now + 1);
+    if (this.room!.public && next - now <= SOON_MS) {
+      if (this.wait && this.wait.at <= next + 20) return;
+      if (this.wait) clearTimeout(this.wait.id);
+      this.busy(now, next - now);
+      this.wait = { at: next, id: setTimeout(() => ((this.wait = null), void this.due()), next - now) };
+      return;
+    }
+    if (this.alarmAt === undefined) this.alarmAt = await this.ctx.storage.getAlarm();
+    if (this.alarmAt != null && this.alarmAt <= next + 20) return;
+    this.alarmAt = next;
+    this.spent.rows++;
+    await this.ctx.storage.setAlarm(next);
   }
   private send(now: number) {
     const r = this.room!;
-    for (const p of r.dirty) this.ctx.storage.kv.put(p, r.s[p]);
-    r.dirty.clear();
+    if (r.dirty.size) {
+      if (!r.public || now - this.wroteAt >= WRITE_MS) this.write(now);
+      else if (!this.writing) {
+        this.writing = true;
+        this.busy(now, WRITE_MS - (now - this.wroteAt));
+        setTimeout(() => {
+          this.writing = false;
+          if (this.room?.dirty.size) this.write(Date.now());
+          if (this.room) this.tellHall(Date.now());
+        }, WRITE_MS - (now - this.wroteAt));
+      }
+    }
     if (r.waiting) this.flushedAt = now;
     r.flush(now);
+  }
+  private write(now: number) {
+    const r = this.room!;
+    this.wroteAt = now;
+    this.spent.rows++;
+    this.ctx.storage.kv.put("room", { s: r.s, salt: this.salt, spent: this.spent });
+    r.dirty.clear();
+    r.loose.clear();
   }
 }
 
@@ -214,10 +374,35 @@ const GAME = (g: unknown): GameOn | null => {
   return fine ? { event: x.event, league: x.league, mode: x.mode, starts: x.starts, teams: x.teams.map((t) => [t[0], t[1]] as [string, string]) } : null;
 };
 
+/** How long the door's count is good for, in seconds: less while there's a lobby with only a few in it, where one more is news. */
+const HALL_S = (x: Door) => (!x.on || !Object.values(x.games).some((g) => g.n < 6) ? 60 : 20);
+/** Every team there is, by the name a game has it by. A lobby's teams are strangers' to read, and the first of them in says what they're called. */
+const TEAMS = "49ers Bears Bengals Bills Broncos Browns Buccaneers Cardinals Chargers Chiefs Colts Commanders Cowboys Dolphins Eagles Falcons Giants Jaguars Jets Lions Packers Panthers Patriots Raiders Rams Ravens Saints Seahawks Steelers Texans Titans Vikings".split(" ");
+const HOUR = 3_600_000;
+const LOBBY_GAME = (g: GameOn | null, now: number): GameOn | null => (g && g.mode === "live" && g.starts > now - 6 * HOUR && g.starts < now + 16 * HOUR && g.teams.every(([t]) => TEAMS.includes(t)) ? g : null);
+
+/** The site's desk (src/lib/server/lobbies-desk.ts), and what Reddit's saying (lobby-reddit.ts): our own server with the key, and nobody's page. */
+async function ourServer(req: Request, env: Env, said: boolean): Promise<Response> {
+  const no = (status: number) => Response.json({ why: "no" }, { status, headers: { "cache-control": "no-store" } });
+  if (!env.DESK_KEY || env.DESK_KEY.length < 24) return no(404);
+  const [a, b] = await Promise.all([req.headers.get("authorization") ?? "", `Bearer ${env.DESK_KEY}`].map((x) => crypto.subtle.digest("SHA-256", new TextEncoder().encode(x))));
+  const [x, y] = [new Uint8Array(a), new Uint8Array(b)];
+  if (x.reduce((n, v, i) => n | (v ^ y[i]), 0)) return no(403);
+  const m = (await req.text().then((t) => (t.length < 20_000 ? JSON.parse(t) : null)).catch(() => null)) as Record<string, unknown> | null;
+  if (said) {
+    if (typeof m?.event !== "string" || !Array.isArray(m.items) || m.items.length > 20) return no(400);
+    return Response.json({ lobbies: await env.HALL.get(env.HALL.idFromName("hall")).said(m.event, m.items) }, { headers: { "cache-control": "no-store" } });
+  }
+  const is = await env.HALL.get(env.HALL.idFromName("hall")).desk({ do: String(m?.do ?? "look"), ...(typeof m?.on === "boolean" && { on: m.on }), ...(typeof m?.id === "string" && { id: m.id }) });
+  return Response.json(is, { headers: { "cache-control": "no-store" } });
+}
+
+export { Lobbies } from "./lobbies";
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
     const from = req.headers.get("origin") ?? "";
+    if ((url.pathname === "/desk" || url.pathname === "/said") && req.method === "POST") return ourServer(req, env, url.pathname === "/said");
     const ours = env.SITES.split(",").includes(from);
     const cors = { ...(ours && { "access-control-allow-origin": from }), vary: "origin", "cache-control": "no-store" };
     const say = (body: unknown, status = 200) => Response.json(body, { status, headers: cors });
@@ -238,6 +423,38 @@ export default {
         if (await env.ROOMS.get(env.ROOMS.idFromName(code)).open(code, game, m.key)) return say({ code });
       }
       return say({ why: "closed" }, 503);
+    }
+
+    const hall = () => env.HALL.get(env.HALL.idFromName("hall"));
+    if (url.pathname === "/lobbies") {
+      // The same for everybody, and asked for at every door: read once in a while for each of Cloudflare's own places.
+      const cache = (caches as unknown as { default: Cache }).default;
+      const kept = new Request(`${url.origin}/lobbies`);
+      const had = await cache.match(kept);
+      if (had) return say(await had.json());
+      const x = (await hall().door()) as Door;
+      await cache.put(kept, Response.json(x, { headers: { "cache-control": `max-age=${HALL_S(x)}` } }));
+      return say(x);
+    }
+    if (url.pathname === "/seat" && req.method === "POST") {
+      const m = (await req.text().then((t) => (t.length < 2_000 ? JSON.parse(t) : null)).catch(() => null)) as { game?: unknown; key?: unknown } | null;
+      const game = LOBBY_GAME(GAME(m?.game), Date.now());
+      if (!game || typeof m?.key !== "string" || m.key.length < 16 || m.key.length > 64) return say({ why: "bad" }, 400);
+      const r = await hall().seat(game, m.key, ip);
+      return say(r, "id" in r ? 200 : 503);
+    }
+    const lobby = /^\/l\/([a-z0-9]+)$/.exec(url.pathname)?.[1];
+    if (lobby && isLobby(lobby)) {
+      if (req.headers.get("upgrade") !== "websocket") return say({ why: "bad" }, 426);
+      const h = new Headers(req.headers);
+      h.set("x-ip", ip);
+      const r = await env.ROOMS.get(env.ROOMS.idFromName(`lobby:${lobby}`)).fetch(new Request(req, { headers: h }));
+      if (r.status !== 404) return r;
+      // It's over. A page can't tell one refusal from another, so it's let in to be told.
+      const [theirs, ours] = Object.values(new WebSocketPair());
+      ours.accept();
+      ours.close(CLOSED.over, "");
+      return new Response(null, { status: 101, webSocket: theirs });
     }
 
     const at = /^\/(look|r)\/([A-Z]{4})$/.exec(url.pathname);

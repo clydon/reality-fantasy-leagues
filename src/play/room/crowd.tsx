@@ -21,7 +21,10 @@ const BAND = 46;
 export const NAMED = 12;
 const perRow = (w: number, s: number) => Math.max(1, Math.floor((w + GAP) / (s + GAP)));
 /** Sized for a few more than there are, so everyone doesn't shrink a little each time somebody walks in. */
-const roomFor = (n: number) => [2, 4, 8, 12, 16, 25, 40, 61, 100, 250].find((x) => x >= n) ?? n;
+const STEPS = [2, 4, 5, 8, 12, 16, 25, 40, 61, 100, 250];
+const roomFor = (n: number) => STEPS.find((x) => x >= n) ?? n;
+/** Smaller than this a face is a dot: on a short phone a few of a crowd stand for it, and how many there are is said over them. */
+const LEAST = 18;
 
 function sizeFor(n: number, w: number, h: number, named: boolean): number {
   const label = named ? LABEL : 0;
@@ -70,7 +73,7 @@ export interface Bubble {
   who: string;
   text: string;
 }
-export function Crowd({ people, grey, run, fate, falls, on, hops = {}, onTap, bubbles, onBubble, cheer = false, className = "" }: { /** Still thinking. */ grey?: ReadonlySet<string>; /** The run to the answers. */ run?: Run | null; /** It's over: who's right jumps, who's wrong goes through the floor. */ fate?: ReadonlyMap<string, "up" | "down"> | null; falls?: Record<string, number>; /** You first, then as they came. */ people: Standing[]; /** Who's on whom. */ on: Piles; hops?: Record<string, number>; onTap?: (id: string) => void; /** What's just been said, oldest first; given at all, there's room kept for it. */ bubbles?: Bubble[]; onBubble?: (who: string) => void; cheer?: boolean; className?: string }) {
+export function Crowd({ people: all, grey, run, fate, falls, on, hops = {}, onTap, tapWords = "Stand on them", bubbles, onBubble, cheer = false, className = "" }: { /** Still thinking. */ grey?: ReadonlySet<string>; /** The run to the answers. */ run?: Run | null; /** It's over: who's right jumps, who's wrong goes through the floor. */ fate?: ReadonlyMap<string, "up" | "down"> | null; falls?: Record<string, number>; /** You first, then as they came. */ people: Standing[]; /** Who's on whom. */ on: Piles; hops?: Record<string, number>; onTap?: (id: string) => void; /** What a tap on somebody is, where it isn't getting on top of them. */ tapWords?: string; /** What's just been said, oldest first; given at all, there's room kept for it. */ bubbles?: Bubble[]; onBubble?: (who: string) => void; cheer?: boolean; className?: string }) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<[number, number] | null>(null);
   useLayoutEffect(() => {
@@ -82,25 +85,40 @@ export function Crowd({ people, grey, run, fate, falls, on, hops = {}, onTap, bu
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const wants = people.length <= NAMED;
-  const n = roomFor(people.length);
+  const wants = all.length <= NAMED;
+  const n = roomFor(all.length);
   const band = bubbles ? BAND : 0;
   // Names while there's room to read them: on a short phone faces matter more, and a tap says who anybody is.
-  const [s, named] = useMemo((): [number, boolean] => {
-    if (!size) return [0, wants];
+  const [s, named, few] = useMemo((): [number, boolean, number] => {
+    if (!size) return [0, wants, Infinity];
     // With trivia on, there's a row kept over the answers for whoever hasn't run.
-    const most = (named: boolean) => {
+    const most = (named: boolean, n: number) => {
       const w = sizeFor(n, size[0], size[1] - band, named);
-      return grey ? Math.min(w, Math.floor((size[1] - 8) / (Math.ceil(n / 2 / perRow(size[0] / 2 - 12, w)) + 1)) - GAP - (named ? LABEL : 0), n <= FEW ? 84 : 999) : w;
+      if (grey && n <= NAMED) {
+        // The biggest that stands two deep and a row over: a table of five is the picture before the game.
+        let s = Math.min(w, n <= FEW ? 84 : 999);
+        while (s > 14 && (Math.ceil(n / 2 / perRow(size[0] / 2 - 12, s)) + 1) * (s + GAP + (named ? LABEL : 0)) + 8 > size[1]) s--;
+        return s;
+      }
+      return grey ? Math.min(w, Math.floor((size[1] - 8) / (Math.ceil(n / 2 / perRow(size[0] / 2 - 12, w)) + 1)) - GAP - (named ? LABEL : 0)) : w;
     };
-    const w = most(wants);
-    return wants && w < 34 ? [Math.max(14, most(false)), false] : [w, wants];
+    const w = most(wants, n);
+    if (wants) return w < 34 ? [Math.max(14, most(false, n)), false, Infinity] : [w, wants, Infinity];
+    for (const k of [...STEPS].reverse()) if (k <= n && k >= NAMED && most(false, k) >= LEAST) return [most(false, k), false, k < n ? k : Infinity];
+    return [Math.max(14, w), false, Infinity];
   }, [size, n, wants, band, grey]);
+  // Whoever's just said something is one of the few.
+  const people = useMemo(() => {
+    if (all.length <= few) return all;
+    const shown = all.slice(0, few);
+    (bubbles ?? []).forEach((b, i) => ((p) => p && !shown.includes(p) && (shown[few - 1 - i] = p))(all.find((p) => p.id === b.who)));
+    return shown;
+  }, [all, few, bubbles]);
   const quiz = !!grey;
   const at = useMemo(() => (size && s ? (run ? running(people, run, s, size[0], size[1], named) : places(people, s, size[0], size[1], named, !quiz)) : null), [size, s, people, named, run, quiz]);
   const talking = bubbles?.at(-1)?.who ?? null;
   return (
-    <div ref={box} data-crowd={people.length} className={`relative ${className}`}>
+    <div ref={box} data-crowd={all.length} className={`relative ${className}`}>
       {at &&
         people.map((g) => {
           const high = heightOf(on, g.id);
@@ -114,7 +132,7 @@ export function Crowd({ people, grey, run, fate, falls, on, hops = {}, onTap, bu
           const top = !Object.values(on).includes(g.id);
           return (
             <span key={g.id} data-guest={g.name} data-high={high} className="gl-move absolute left-0 top-0 block" style={{ transform: `translate(${p.x}px, ${p.y}px)`, width: s, zIndex: talking === g.id ? 25 : high ? 10 + high : g.you ? 5 : 1 }}>
-              {onTap && <button type="button" data-tap={g.name} aria-label={g.you ? "You. Hop" : `${g.name}. Stand on them`} onClick={() => onTap(g.id)} className="absolute inset-0 z-10 block rounded-[3px] focus-visible:outline-2 focus-visible:outline-white" />}
+              {onTap && <button type="button" data-tap={g.name} aria-label={g.you ? "You. Hop" : `${g.name}. ${tapWords}`} onClick={() => onTap(g.id)} className="absolute inset-0 z-10 block rounded-[3px] focus-visible:outline-2 focus-visible:outline-white" />}
               <span key={falls?.[g.id] ?? 0} className={`block ${fate?.get(g.id) === "down" ? "gl-fall" : "gl-land"}`} style={fate?.get(g.id) === "down" ? ({ animationDelay: `${Math.round(p.x * 7 + p.y * 3) % 170}ms`, "--gl-spin": `${(Math.round(p.x) % 2 ? 1 : -1) * (30 + (Math.round(p.x + p.y) % 60))}deg` } as CSSProperties) : undefined}>
                 <span key={`${high}:${hops[g.id] ?? 0}`} className={`relative block ${cheer || fate?.get(g.id) === "up" ? "gl-cheer" : high || hops[g.id] ? "gl-hop" : ""}`} style={cheer ? { animationDelay: `${Math.round(p.x + p.y) % 260}ms` } : undefined}>
                   <span className={`block rounded-[3px] transition-transform duration-200 ${g.gone ? "opacity-45 grayscale" : ""} ${g.you ? "outline-[2.5px] outline-offset-[1.5px] outline-white" : ""} ${talking === g.id ? `relative z-10 shadow-[0_6px_18px_rgba(0,0,0,.55)] ${people.length > FEW ? "scale-[1.22]" : ""}` : ""}`}>

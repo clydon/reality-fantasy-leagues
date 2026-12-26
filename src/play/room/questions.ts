@@ -64,7 +64,8 @@ export function checked(b: Body, first: boolean, facts: Facts, averages: Project
   if (!clean(b, facts)) return false;
   try {
     const upTo = facts.plays.slice(0, i + 1);
-    const o: PromptIn = inputOf(facts, upTo, averages, before ? [before] : []);
+    const read = (plays: Play[]): PromptIn => inputOf(facts, plays, averages, before ? [before] : []);
+    const o = read(upTo);
     const near = (x: CallPrompt) => x.kind === q.kind && x.team === q.team && x.people.join() === q.people.join() && JSON.stringify(shape(x)) === JSON.stringify(shape(q)) && (x.text !== q.text || Object.entries(x.odds ?? {}).every(([k, n]) => Math.abs(n - (q.odds![k] ?? -99)) <= 8));
     const off = Math.abs(q.at - timeOf(facts.plays[i]));
     const own = q.people.length ? named(q, facts) : true;
@@ -74,10 +75,21 @@ export function checked(b: Body, first: boolean, facts: Facts, averages: Project
     // A flag or a review moves its play on to when it was announced, once the next snap's in (sport.ts holdOutcomes): somebody who comes in after
     // that, or comes back, has it later than whoever was asked it, and it's the same question.
     if (!(off <= SAME_BREAK_MS)) return false;
-    return promptsOf(o).some((x) => x.id === q.id && near(x)) || !!askable(o, i)?.calls.some(near);
+    const asks = (x: PromptIn) => promptsOf(x).some((y) => y.id === q.id && near(y)) || !!askable(x, i)?.calls.some(near);
+    if (asks(o)) return true;
+    const then = asItStood(upTo);
+    return !!then && asks(read(then));
   } catch {
     return false;
   }
+}
+/** The plays as a phone had them before the next snap: where a kick came down is told only with it. "Do the 49ers score on their next drive?" was asked at
+ *  52, with the ball where it was punted from, and somebody who came in later made it 43 from their own 20. Null where nobody's had it since. */
+function asItStood(plays: Play[]): Play[] | null {
+  const ball = (p: Play | undefined) => (p?.spot?.sport === "football" ? p.spot.ball : null);
+  const last = ball(plays[plays.length - 1]);
+  const k = last ? plays.findLastIndex((p) => ball(p) != null && ball(p) !== last) : -1;
+  return k < 0 || k < plays.length - 6 ? null : plays.map((p, i) => (i > k ? { ...p, spot: plays[k].spot } : p));
 }
 /** What a question's about, without its number, its odds or its moment. Its people's names are `named`'s: two phones can say one two ways. */
 const shape = (q: CallPrompt) => {

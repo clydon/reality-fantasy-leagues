@@ -9,6 +9,7 @@
 //     face: one of the app's codes; without, it's a phone with a page from before faces, which sends an animal
 //   const p = await new Phone(r, { ip: "10.0.0.2", name: "Priya" }).join(code);
 //   p.send({ k: "say", x: "Hi" });  p.s (what it's been told, put together);  p.got (every message, as text);  await p.until((s) => s.meta.started)
+//   await new Phone(r).lobby(game)                         into a game's public lobby: rooms({ vars: { LOBBIES: "yes" } })
 //   p.drop() (the connection's gone);  await p.join(code) (the same phone again)
 //
 // Needs `npm install` in rooms/ once, or WRANGLER=<another checkout's rooms/node_modules/wrangler/bin/wrangler.js>. Reads and writes nothing of the app's.
@@ -25,14 +26,22 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function rooms({ port = 8787, sites = [], opens = 500, vars = {}, log = false, keep: stays = false, from = null } = {}) {
   const keep = from ?? fs.mkdtempSync(path.join(os.tmpdir(), "gys-rooms-"));
   const all = { SITES: [PAGE, ...sites].join(","), TEST: String(opens), ...vars };
+  // A copy as it is now: wrangler starts itself again as a file it's reading changes, and everybody in it is dropped in the middle of a check.
+  const copy = path.join(ROOT, "rooms", ".still", String(port));
+  const still = path.join(copy, "rooms");
+  fs.rmSync(copy, { recursive: true, force: true });
+  fs.mkdirSync(still, { recursive: true });
+  // What it takes of the app's own, where it looks for it.
+  for (const f of ["faces.ts", "people.ts", "face"]) fs.cpSync(path.join(ROOT, "src", "lib", f), path.join(copy, "src", "lib", f), { recursive: true });
+  for (const f of ["src", "wrangler.jsonc", "tsconfig.json"]) fs.cpSync(path.join(ROOT, "rooms", f), path.join(still, f), { recursive: true });
   const args = [process.env.WRANGLER || path.join(ROOT, "rooms", "node_modules", "wrangler", "bin", "wrangler.js"), "dev", "--port", String(port), "--persist-to", keep, "--show-interactive-dev-session=false"];
   for (const [k, v] of Object.entries(all)) args.push("--var", `${k}:${v}`);
-  const p = spawn(process.execPath, args, { cwd: path.join(ROOT, "rooms"), env: { ...process.env, WRANGLER_SEND_METRICS: "false", WRANGLER_HIDE_BANNER: "true", CI: "1" }, stdio: ["ignore", "pipe", "pipe"] });
+  const p = spawn(process.execPath, args, { cwd: still, env: { ...process.env, WRANGLER_SEND_METRICS: "false", WRANGLER_HIDE_BANNER: "true", CI: "1" }, stdio: ["ignore", "pipe", "pipe"] });
   let out = "";
   for (const s of [p.stdout, p.stderr]) s.on("data", (d) => ((out += d), log && process.stdout.write(d)));
   const url = `http://localhost:${port}`;
   for (let i = 0; ; i++) {
-    if (await fetch(url, { headers: { origin: PAGE } }).then((r) => r.ok, () => false)) break;
+    if (await fetch(url, { headers: { origin: PAGE }, signal: AbortSignal.timeout(2_000) }).then((r) => r.ok, () => false)) break;
     if (i > 160 || p.exitCode != null) throw new Error(`the rooms didn't start:\n${out.slice(-2000)}`);
     await wait(250);
   }
@@ -48,6 +57,7 @@ async function rooms({ port = 8787, sites = [], opens = 500, vars = {}, log = fa
       else p.kill();
       await new Promise((r) => (p.exitCode != null ? r() : p.once("exit", r)));
       await wait(300);
+      fs.rmSync(copy, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
       if (stays && !gone) return;
       try {
         fs.rmSync(keep, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
@@ -76,13 +86,15 @@ class Phone {
     const s = this.s;
     for (const k of ["me", "you", "on", "asks", "undo", "no", "now", "vote"]) if (k in o) s[k] = o[k];
     for (const k of ["who", "calls", "lines"]) if (o[k]) s[k] = put(s[k], o[k]);
+    if (o.picks) s.picks = { ...s.picks, ...o.picks };
+    if (o.cheers) s.cheers = { ...s.cheers, ...o.cheers };
     if (o.quiz) s.quiz = { ids: [], ...s.quiz, ...o.quiz, shut: o.quiz.shut, said: { ...s.quiz?.said, ...o.quiz.said }, at: { ...s.quiz?.at, ...o.quiz.at } };
     if (o.meta) s.meta = { ...s.meta, ...o.meta, ...(o.meta.run && { run: { ...s.meta.run, ...o.meta.run } }) };
   }
   /** Connected, and nothing said yet. */
   async connect(code) {
     this.closed = null;
-    const ws = (this.ws = new WebSocket(`${this.r.url.replace(/^http/, "ws")}/r/${code}?ip=${this.ip}`, { headers: { origin: PAGE } }));
+    const ws = (this.ws = new WebSocket(`${this.r.url.replace(/^http/, "ws")}/${code.length > 4 ? "l" : "r"}/${code}?ip=${this.ip}`, { headers: { origin: PAGE } }));
     ws.onmessage = (e) => {
       if (e.data === "!") return;
       this.got.push(e.data);
@@ -103,6 +115,13 @@ class Phone {
     this.send({ k: "join", key: this.key, name: this.name, ...(this.face ? { face: this.face } : { animal: this.animal }), colour: this.colour, ...more });
     await this.until((s) => s.you || s.no || this.closed);
     return this;
+  }
+  /** Into a game's public lobby (the rooms with LOBBIES on): a seat, and in. `why` is said where there's none. */
+  async lobby(game, more = {}) {
+    const { id, why } = await (await this.r.ask("/seat", { ip: this.ip, method: "POST", body: JSON.stringify({ game, key: this.key }) })).json();
+    this.id = id;
+    this.why = why;
+    return id ? this.join(id, more) : this;
   }
   send(m) {
     this.sent++;

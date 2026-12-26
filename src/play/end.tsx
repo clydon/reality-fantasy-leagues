@@ -19,7 +19,7 @@ import { FacesContext } from "./pet";
 import { LongShot, Podium } from "./podium";
 import { Table } from "./table";
 
-export function End({ game: g, now, me, next, onAgain, onDoor, note, talk, keep }: { /** A room's: that it's kept, or the way to keep it. */ keep?: ReactNode; /** A room's: it goes on under who won. */ talk?: ReactNode; /** Said under who won: what could still change it. */ note?: string | null; game: Alone; now: number; me: Me | null; /** What Play another plays. */ next: Card | null; onAgain: (c: Card) => void; onDoor: () => void }) {
+export function End({ game: g, now, me, next, onAgain, onDoor, note, talk, keep, along }: { /** What you played along with, a row each. */ along?: ReactNode; /** A room's: that it's kept, or the way to keep it. */ keep?: ReactNode; /** A room's: it goes on under who won. */ talk?: ReactNode; /** Said under who won: what could still change it. */ note?: string | null; game: Alone; now: number; me: Me | null; /** What Play another plays. */ next: Card | null; onAgain: (c: Card) => void; onDoor: () => void }) {
   const calls = useMemo(() => g.calls(now), [g, now]);
   const table = g.table(now);
   const you = table.find((r) => r.you)!;
@@ -41,6 +41,7 @@ export function End({ game: g, now, me, next, onAgain, onDoor, note, talk, keep 
         room={g.room}
         note={note}
       />
+      {along && <div className="px-4 text-foreground">{along}</div>}
       {keep}
       {talk}
       {played && <YourGame g={g} calls={calls} now={now} place={you.place} />}

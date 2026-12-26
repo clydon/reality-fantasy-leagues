@@ -23,6 +23,9 @@ if grep -q "^const FRONT_PAGE = true" scripts/play/build.js; then
   node scripts/front/live.js check
   mkdir -p "$work/front" && cp -r "$front/." "$work/front/"
 fi
+# The numbers behind the next eight days' games at /play (scripts/play/numbers.js): from ESPN, half a minute the first time and a few seconds after. Without
+# them there's no chart button, and nothing else is any different.
+node scripts/play/numbers.js --out="$work/numbers" || { echo "no numbers for /play in this one: ESPN didn't answer"; mkdir -p "$work/numbers"; }
 # Docker on Windows wants a Windows path for the folder it shares.
 host_work="$work"; command -v cygpath >/dev/null && host_work="$(cygpath -w "$work")"
 MSYS_NO_PATHCONV=1 docker run --rm --platform "$platform" -v "$host_work:/work" \
@@ -44,11 +47,12 @@ MSYS_NO_PATHCONV=1 docker run --rm --platform "$platform" -v "$host_work:/work" 
   # gameyourshow.com/play: its own files, handed out by Caddy (scripts/play/build.js), in the release so a rollback takes them too.
   # And the front page, with its pictures (FRONT_PAGE in there).
   FRONT_PICTURES=/work/front node scripts/play/build.js --out="$s/play"
+  cp -r /work/numbers/. "$s/play/_/"
   mkdir -p "$s/db" && cp -r db/migrate.js db/talk-back.js db/migrations "$s/db/"
   tar -czf /work/release.tgz -C "$s" .
   du -sh "$s" | cut -f1 > /work/size
 '
-rm -rf "$work/build.env" "$work/src.tgz" "$work/front"
+rm -rf "$work/build.env" "$work/src.tgz" "$work/front" "$work/numbers"
 mv "$work/release.tgz" "$out/gys-$rev-$arch.tgz"
 echo "release $out/gys-$rev-$arch.tgz ($(cat "$work/size") unpacked)"
 rm -rf "$work"

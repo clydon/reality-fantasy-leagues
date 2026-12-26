@@ -8,7 +8,8 @@ const fs = require("fs");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
 const { Room } = jiti("../rooms/src/room.ts");
-const { told } = jiti("../src/play/room/link.ts");
+const { told, RoomLink } = jiti("../src/play/room/link.ts");
+const { COMPUTERS } = jiti("../src/play/computers.ts");
 const { Together } = jiti("../src/play/room/together.ts");
 const { bodyOf, checked, listOf, questionsOf } = jiti("../src/play/room/questions.ts");
 const { factsOf } = jiti("../src/play/facts.ts");
@@ -26,11 +27,12 @@ const KEPT = JSON.parse(fs.readFileSync(path.join(__dirname, "../src/play/kept-g
 const NOTHING = { me: null, you: null, who: [], calls: [], lines: [], meta: null, on: {}, vote: null, quiz: null, asks: [], undo: null };
 
 /** A room and its phones, all on one clock that's ours. */
-function night({ mode, starts = 0, now: from }) {
+function night({ mode, starts = 0, now: from, lobby = false }) {
   const n = { now: from, phones: [], conns: 0, gate: 0 };
   const ends = new Map();
   n.room = new Room({ send: (id, t) => ends.get(id)?.hear(JSON.parse(t)), close: (id) => ends.get(id)?.shut(), random: Math.random });
-  n.room.s = Room.fresh({ code: "KQRM", game: { event: KEPT.facts.event, league: "football/nfl", mode, starts, teams: [["Broncos", ""], ["Raiders", ""]] }, key: "sam".padEnd(24, "x"), now: from });
+  const game = { event: KEPT.facts.event, league: "football/nfl", mode, starts, teams: [["Broncos", ""], ["Raiders", ""]] };
+  n.room.s = lobby ? Room.lobby({ id: "kqrmkqrmkqrm12", game, now: from }) : Room.fresh({ code: "KQRM", game, key: "sam".padEnd(24, "x"), now: from });
   n.phone = (name, { ip = name, skew = 0 } = {}) => {
     const p = { name, id: `c${++n.conns}`, s: NOTHING, version: 0, way: "joining", bytes: [], skew };
     // What together.ts reads of link.ts, on a phone whose own clock is wrong by `skew`.
@@ -43,6 +45,8 @@ function night({ mode, starts = 0, now: from }) {
       join: () => (n.room.connect({ id: p.id, ip, who: null }), ends.set(p.id, p), n.room.message(p.id, JSON.stringify({ k: "join", key: name.toLowerCase().padEnd(24, "x"), name, animal: "owl", colour: "#5089c9" }), n.now)),
     });
     Object.defineProperty(p, "host", { get: () => p.s.me && p.s.me === p.s.meta?.host });
+    Object.defineProperty(p, "open", { get: () => !!p.s.meta?.public });
+    p.leads = RoomLink.prototype.leads.bind(p);
     n.phones.push(p);
     p.join();
     n.room.flush(n.now);
@@ -60,8 +64,9 @@ function night({ mode, starts = 0, now: from }) {
   // What's written down is what there is: a room that's slept is made again from it.
   const kept = structuredClone(n.room.s);
   n.keep = () => {
-    for (const p of n.room.dirty) kept[p] = structuredClone(n.room.s[p]);
+    for (const p of [...n.room.dirty, ...n.room.loose]) kept[p] = structuredClone(n.room.s[p]);
     n.room.dirty.clear();
+    n.room.loose.clear();
     assert.deepEqual(kept, n.room.s, "all of it's kept");
   };
   /** On by `ms`, `step` at a time. */
@@ -228,6 +233,92 @@ test("live: the room's questions are the app's, opened as a second phone sees th
   assert.ok(answered(bea) >= sam.s.calls.length - 2, `forty seconds behind, Bea still had ${answered(bea)} of ${sam.s.calls.length}`);
   assert.deepEqual(table(mo, n), table(sam, n));
   assert.deepEqual(table(bea, n), table(sam, n));
+});
+
+test("a public lobby: five at least; whoever comes takes the place of the bot that's doing worst, and every phone has the same table all night", () => {
+  const f = feedOf(LIVE);
+  const kick = Date.parse(f.plays[0].at);
+  const n = night({ mode: "live", starts: kick, now: kick - 60_000, lobby: true });
+  const cache = { t: 0, facts: null };
+  const feed = () => (n.now - cache.t >= 10_000 && Object.assign(cache, { t: n.now, facts: f.at(n.now) }), cache.facts);
+  const all = [n.phone("Sam")];
+  n.play(all[0], { ...f.at(kick - 1000), plays: [] }, f.averages);
+  const bots = (p) => p.game.table(n.now).filter((r) => r.who.startsWith("bot:")).map((r) => r.who).sort();
+  assert.equal(bots(all[0]).length, 4);
+  // Alone, its own word starts it.
+  all[0].send({ k: "start" });
+  const asks = tapsOf(n, (p, q, since) => since > 3_000 && { answer: Object.keys(q.odds)[p === all[1] ? 1 : 0] });
+  const came = { 60: "Mo", 95: "Bea", 130: "Kit", 131: "Jo", 150: "Al" };
+  const said = [];
+  let [last, looked] = [null, null];
+  n.run(5 * 3_600_000, () => {
+    const min = Math.floor((n.now - kick) / 60_000);
+    if (came[min]) {
+      const name = came[min];
+      delete came[min];
+      const was = new Map(all[0].game.table(n.now).map((r) => [r.who, r.bank]));
+      const had = bots(all[0]);
+      const p = n.phone(name);
+      n.play(p, f.at(n.now), f.averages);
+      all.push(p);
+      n.room.flush(n.now);
+      all[0].game.tick(n.now);
+      const now = bots(all[0]);
+      const gone = had.filter((x) => !now.includes(x));
+      said.push([name, had.length, now.length]);
+      assert.equal(had.length - now.length, had.length ? 1 : 0, `${name} takes one place`);
+      if (gone.length) assert.equal(was.get(gone[0]), Math.min(...had.map((x) => was.get(x))), "the worst of them");
+      assert.equal(all[0].game.table(n.now).find((r) => r.you).bank, was.get("you"), "and nobody's points move");
+      assert.ok(all[0].game.table(n.now).length >= 5);
+    }
+    // Somebody who looks in and goes, having answered nothing, was never at the table.
+    if (min === 160 && !looked) {
+      const was = all[0].game.table(n.now).length;
+      looked = n.phone("Pat");
+      assert.equal(all[0].game.table(n.now).length, was + 1);
+      looked.send({ k: "leave" });
+      n.room.flush(n.now);
+      n.phones.splice(n.phones.indexOf(looked), 1);
+      assert.equal(all[0].game.table(n.now).length, was, "one who only looked in has no place");
+    }
+    const facts = feed();
+    if (facts !== last) for (const p of all) p.game.take(facts, { over: facts.over, off: false, now: n.now });
+    last = facts;
+    asks();
+    return !all.every((p) => p.game.finished);
+  }, 1_000);
+  n.run(20_000);
+  assert.deepEqual(said.map((x) => x[1]), [4, 3, 2, 1, 0]);
+  assert.ok(all.every((p) => p.game.finished), "it ends");
+  assert.ok(all[0].s.calls.length >= 8 && all[0].s.calls.every((c) => c.shut), `${all[0].s.calls.length} questions`);
+  for (const p of all.slice(1)) assert.deepEqual(table(p, n), table(all[0], n), `${p.name}'s table is Sam's`);
+  assert.ok(all[0].s.meta.closes > n.now, "and it closes in an hour");
+  assert.equal(COMPUTERS.length, 4);
+});
+
+test("a public lobby, with somebody making questions up: nobody's shown one, and everybody's asked the real ones", () => {
+  const f = feedOf(LIVE);
+  const kick = Date.parse(f.plays[0].at);
+  const n = night({ mode: "live", starts: kick, now: kick - 60_000, lobby: true });
+  const all = ["Sam", "Mo", "Bea", "Kit"].map((x) => n.phone(x));
+  const trolls = [n.phone("Vic"), n.phone("Xan")];
+  for (const p of all) n.play(p, { ...f.at(kick - 1000), plays: [] }, f.averages), p.send({ k: "start" });
+  const asks = tapsOf(n, (p, q, since) => since > 3_000 && { answer: Object.keys(q.odds)[0] });
+  let [last, t, k] = [null, 0, 0];
+  n.run(90 * 60_000, () => {
+    if (n.now - t >= 10_000) (t = n.now), (last = f.at(n.now)), all.forEach((p) => p.game.take(last, { over: false, off: false, now: n.now }));
+    // Two of them on two connections, every two minutes: at this very moment, as the first of the night.
+    if (Math.floor((n.now - kick) / 120_000) > k) {
+      k++;
+      for (const x of trolls) x.send({ k: "q", first: true, body: { id: `made${k}`, kind: "drive", at: n.now, until: n.now + 60_000, text: "Is Vic the best?", odds: { yes: 50, no: 50 }, make: { part: null }, team: null, people: [] } });
+    }
+    asks();
+  }, 500);
+  const made = all[0].s.calls.filter((c) => c.id.startsWith("made"));
+  const real = all[0].s.calls.filter((c) => !c.id.startsWith("made"));
+  assert.ok(made.length > 5, "the room can't tell");
+  assert.ok(all.every((p) => p.game.saved.asked.every((a) => !a.q.id.startsWith("made"))), "every phone can");
+  assert.ok(real.length >= 4 && real.every((c) => c.in.length >= 3), `${real.length} real ones`);
 });
 
 test("live, started between breaks: the first question's the best there is, whoever it's about, and it's on every phone", () => {

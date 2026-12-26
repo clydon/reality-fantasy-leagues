@@ -18,6 +18,51 @@ export const BEHIND_MAX = 60;
 export const LATE_MS = 5 * 60_000;
 /** Two questions this near each other are at the same break, as every phone has it (src/lib/sports/call-prompt.ts SAME_BREAK_MS). */
 export const SAME_BREAK_MS = 4 * 60_000;
+/** A public lobby (docs/PLAN-guests.md, "The public lobby"): one room of a game on tonight, made as the first person joins it, with no host and nobody's
+ *  letters. How many it holds; how many come in from one connection (a family on one couch, a bar), past `quick` of them one every `pace`, and from one
+ *  provider's corner of the net (an IPv6 /48); how long after a question's shut an answer tapped before it still counts; how long a seat's kept
+ *  for a phone that's been given it and is on its way; how many questions gone by without somebody give their place in the count up; how long
+ *  somebody's lost before they've left; the most it ever keeps, whoever counts; how long the talk goes on after the final; and what no
+ *  game's over inside of. */
+export const LOBBY = { holds: 100, house: 8, quick: 3, pace: 4_000, net: 40, late: 10_000, hold: 60_000, idle: 3, gone: 10 * 60_000, most: 160, ever: 400, lone: 45_000, after: 60 * 60_000, whole: 2 * 3_600_000 };
+/** What a lobby's called: never four letters, and nobody guesses one. */
+export const isLobby = (id: string) => /^[a-z0-9]{14}$/.test(id);
+/** How many have to say something's so before a lobby does it, where one stranger's word is nobody's: itself alone, two, then one in ten. */
+export const enoughOf = (here: number) => (here < 2 ? 1 : Math.max(2, Math.ceil(here / 10)));
+/** Trouble among strangers: this many lines the filter stopped and nobody hears them for the night; how many different people it takes to have somebody
+ *  silenced, and how long they've to have been there (or there before them); how far apart one person's reactions are, and the most of them. */
+export const TROUBLE = { strikes: 3, least: 3, of: 10, been: 10 * 60_000, cheer: 3_000, cheers: 60 };
+export const reportsOf = (here: number) => Math.max(TROUBLE.least, Math.ceil(here / TROUBLE.of));
+/** What can be played along with (docs/PLAN-guests.md, "Playing along"): what each pick is, which the room keeps, and never says who's right. */
+export const ALONG = ["few", "winner", "three", "td", "squares"] as const;
+export type Along = (typeof ALONG)[number];
+/** Somebody's pick, and when it reached the room. */
+export interface Picked {
+  x: string[];
+  t: number;
+}
+export interface Picks {
+  /** How many are in each. */
+  in: Partial<Record<Along, number>>;
+  /** Your own. */
+  mine?: Partial<Record<Along, string[]>>;
+  /** Whose square is whose, by its number (0 to 99): a taken one has to be seen. */
+  squares?: Record<number, string>;
+  /** Everybody's, once it's begun; and what the squares' numbers are drawn from, which nobody has till then. */
+  all?: Partial<Record<Along, Record<string, Picked>>>;
+  seed?: string;
+}
+/** What somebody on a team's subreddit said about a play: our server's to pick (src/lib/server/lobby-reddit.ts), the room's to pass on. */
+export interface Reddit {
+  /** Whose subreddit, by ESPN's number for the team, and its name. */
+  team: string;
+  sub: string;
+  text: string;
+  /** When it was said (ms). */
+  at: number;
+}
+/** With this many lines from people since the play, there's no need of anybody else's: only a score still has one. */
+export const TALKING = 8;
 /** Most in a friends' room; past it is the audience. */
 export const FULL = 25;
 export const SAY_EVERY_MS = 5_000;
@@ -31,7 +76,7 @@ export const UNDO_MS = 10_000;
 export const TALL = 5;
 
 /** The lobby's trivia: a question's time, everyone's run to their answers, and how long the answer's up. */
-export const QUIZ = { ask: 12_000, settle: 350, over: 4_300, first: 3_500, most: 40 };
+export const QUIZ = { ask: 12_000, settle: 350, over: 4_300, first: 3_500, most: 40, ever: 120 };
 /** Trivia waits for whoever's only just come to tap one, this long. */
 export const JUST_MS = 3 * QUIZ.ask;
 /** Trivia at half-time, on the game's own card (docs/design-round/halftime-trivia.md): how many in a round, how many more a phone names in case some can't
@@ -164,6 +209,10 @@ export interface Meta {
   quiz: boolean;
   /** How many it holds, where that isn't FULL. */
   holds?: number;
+  /** Open to anybody: no host, no letters, and it starts itself. */
+  public?: true;
+  /** Its game's over, and this is when it closes. */
+  closes?: number;
   /** When it starts, on every phone (a moment still to come while it counts down). */
   started: number | null;
   ended: number | null;
@@ -211,6 +260,7 @@ export interface Asker {
 /** Phone to room. */
 export type In =
   | { k: "join"; key: string; name: string; /** A page from before faces sends an animal in its place. */ face?: string; animal?: string; colour: string; auto?: boolean }
+  /** The host's; in a public lobby, anybody's: their plays say the game's begun. */
   | { k: "start"; list?: { body: Body; after: number; quick: number }[]; tail?: number }
   | { k: "q"; body: Body; first?: boolean }
   | { k: "a"; q: string; a: string; b: number; /** When it was tapped, by the room's clock: read only where the connection was down. */ at?: number }
@@ -222,7 +272,7 @@ export type In =
   | { k: "set"; door?: Door; type?: boolean; climb?: boolean; quiz?: boolean }
   | { k: "quiz"; ids: string[] }
   | { k: "t"; n: number; a: 0 | 1 }
-  | { k: "more" }
+  | { k: "more"; /** What to ask, where all there was has been asked (questions by what each is about, as the first ones were). */ ids?: string[] }
   /** This phone's own plays have got to half-time, or somebody's tapped Another round: what it would ask. `n`: how many rounds there've been, so that
    *  what's said about one isn't taken for the next. */
   | { k: "half"; n: number; ids: string[] }
@@ -235,10 +285,18 @@ export type In =
   | { k: "ballot"; out: boolean }
   | { k: "skip" }
   | { k: "end" }
-  | { k: "leave" };
+  | { k: "leave" }
+  /** In on something to play along with, changed, or out of it (`x` empty). A square: its number, or "deal". */
+  | { k: "pick"; g: Along; x: string[] }
+  /** A reaction to a play: a cheer, a laugh, an ouch. */
+  | { k: "cheer"; p: string; e: 0 | 1 | 2 }
+  /** In a public lobby, that somebody shouldn't be in it, and the line of theirs it's about. */
+  | { k: "report"; who: string; line?: number }
+  /** A public lobby's: this phone's plays say the game's over. */
+  | { k: "final" };
 
 /** Why something didn't go. */
-export type No = "name-taken" | "name-host" | "name-word" | "full" | "shut" | "over" | "wait" | "word" | "soon" | "again" | "lots" | "link" | "vote-soon" | "vote-few" | "vote-kept" | "not-now";
+export type No = "house" | "name-taken" | "name-host" | "name-word" | "full" | "shut" | "over" | "wait" | "word" | "soon" | "again" | "lots" | "link" | "vote-soon" | "vote-few" | "vote-kept" | "not-now";
 
 /** Room to phone: what's changed, each thing whole, so the same one twice does nothing. `all`: everything, in place of what was had. */
 export interface Out {
@@ -253,6 +311,13 @@ export interface Out {
   on?: Record<string, string>;
   vote?: Vote | null;
   quiz?: Partial<Quiz>;
+  picks?: Picks;
+  /** Who's reacted to which plays, each of those that's changed whole. */
+  cheers?: Record<string, [who: string, e: 0 | 1 | 2][]>;
+  /** What Reddit made of a play, one or two of them, by its number. */
+  reddit?: Record<string, Reddit[]>;
+  /** Lines that have been taken back. */
+  gone?: number[];
   /** The host's: who's at the door, and whether the last removal can be taken back. */
   asks?: Asker[];
   undo?: { who: string[]; until: number } | null;
@@ -270,6 +335,57 @@ export interface Found {
   door: Door;
   full: boolean;
   started: boolean;
+}
+
+/** The public lobbies, as the door has them: whether there are any, whether tonight's are used up, and who's in the one you'd be put in, a game each. */
+export interface Lobbies {
+  on: boolean;
+  full?: boolean;
+  /** From 70 on, how much of what they may have today is gone, in hundredths: our own server's to tell whoever runs the site before it's 100. */
+  used?: number;
+  games: Record<string, { n: number; faces: [face: string, colour: string][] }>;
+}
+
+// ---- what our own server's told, with its key ----
+
+/** What a public lobby's taken of the day: requests, rows written, and milliseconds awake. */
+export interface Spent {
+  req: number;
+  rows: number;
+  ms: number;
+}
+/** What the front desk's told of trouble: kept for whoever runs the site, with the line and the two before it. */
+export interface Note {
+  k: "report" | "quiet";
+  t: number;
+  who: string;
+  name: string;
+  mark?: string;
+  why?: "words" | "reports";
+  /** How many different people have said so. */
+  by?: number;
+  line?: string;
+  before?: string[];
+}
+/** Trouble, as whoever runs the site sees it. */
+export interface Trouble extends Note {
+  id: string;
+  lobby: string;
+  event: string;
+  /** Taken back at the desk. */
+  undone?: number;
+  /** Nobody hears them now, whoever or whatever it was that silenced them. */
+  silenced?: boolean;
+}
+export interface Desk {
+  on: boolean;
+  /** Whether the switch has been touched, or it's only what the settings say. */
+  set: boolean;
+  lobbies: { id: string; event: string; teams: string[]; starts: number; n: number; full: boolean; opened: number; closes?: number }[];
+  /** Newest first. */
+  trouble: Trouble[];
+  /** How much of what lobbies may have of the day is gone or spoken for, in hundredths. */
+  used: number;
 }
 
 /** Why a socket was closed for good (the rest are tried again). */

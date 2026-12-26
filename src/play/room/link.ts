@@ -1,10 +1,10 @@
 // The phone's line to its room (docs/PLAN-guests.md, "How it runs"; the room itself: rooms/src/room.ts): joined, dropped and joined again, what's
 // been told put together, and the room's clock. It decides nothing, and it's the only thing on this page that speaks to the room: about twenty
 // messages (rooms/src/protocol.ts In), with nowhere to put anything else.
-import { CLOSED, SAY_EVERY_MS, type Asker, type Body, type Call, type Found, type GameOn, type In, type Line, type Meta, type No, type Out, type Quiz, type Vote, type Who } from "../../../rooms/src/protocol";
+import { CLOSED, isLobby, SAY_EVERY_MS, type Asker, type Body, type Call, type Found, type GameOn, type In, type Line, type Lobbies, type Meta, type No, type Out, type Picks, type Quiz, type Reddit, type Vote, type Who } from "../../../rooms/src/protocol";
 import { faceFrom } from "../../lib/faces";
 
-export type { Asker, Body, Call, Found, GameOn, Line, Meta, No, Quiz, Vote, Who };
+export type { Asker, Body, Call, Found, GameOn, Line, Lobbies, Meta, No, Picks, Quiz, Vote, Who };
 
 /** Where the rooms are, said by the page itself (scripts/play/build.js --rooms): nowhere, and this page has none. */
 export const roomsAt = (): string | null => (typeof document === "undefined" ? null : document.documentElement.dataset.rooms || null);
@@ -19,6 +19,9 @@ export interface Told {
   on: Record<string, string>;
   vote: Vote | null;
   quiz: Quiz | null;
+  picks?: Picks;
+  cheers?: Record<string, [who: string, e: 0 | 1 | 2][]>;
+  reddit?: Record<string, Reddit[]>;
   asks: Asker[];
   undo: { who: string[]; until: number } | null;
 }
@@ -48,7 +51,13 @@ export function told(s: Told, o: Out): Told {
   if (o.meta) n.meta = { ...n.meta, ...o.meta, ...(o.meta.run && { run: { skip: undefined, ...n.meta?.run, ...("skip" in o.meta.run ? {} : { skip: undefined }), ...o.meta.run } }) } as Meta;
   if (o.on) n.on = o.on;
   if ("vote" in o) n.vote = o.vote ?? null;
-  if (o.quiz) n.quiz = { ids: [], ...n.quiz, ...o.quiz, shut: o.quiz.shut, said: { ...n.quiz?.said, ...o.quiz.said }, at: { ...n.quiz?.at, ...o.quiz.at } } as Quiz;
+  // Dealt, or in a public lobby dealt again: nothing's left of any before it.
+  const had = o.quiz?.ids && o.quiz.k === -1 ? null : n.quiz;
+  if (o.quiz) n.quiz = { ids: [], ...had, ...o.quiz, shut: o.quiz.shut, said: { ...had?.said, ...o.quiz.said }, at: { ...had?.at, ...o.quiz.at } } as Quiz;
+  if (o.picks) n.picks = { ...n.picks, ...o.picks };
+  if (o.cheers) n.cheers = { ...n.cheers, ...o.cheers };
+  if (o.reddit) n.reddit = { ...n.reddit, ...o.reddit };
+  if (o.gone) n.lines = n.lines.filter((l) => !o.gone!.includes(l.id));
   if (o.asks) n.asks = o.asks;
   if ("undo" in o) n.undo = o.undo ?? null;
   return n;
@@ -69,6 +78,8 @@ export interface Joining {
 /** Tried again this soon, then twice as long, up to a quarter of a minute. */
 const AGAIN_MS = 700;
 const AGAIN_MAX_MS = 15_000;
+/** In a public lobby with more than this in it, nobody's waiting on one phone that's been put down, and every message is some of the day. */
+const FEW = 12;
 /** Said something and heard nothing for this long: the connection's dead and hasn't said so. */
 const DEAF_MS = 7_000;
 
@@ -126,6 +137,17 @@ export class RoomLink {
   get host() {
     return !!this.s.me && this.s.me === this.s.meta?.host;
   }
+  /** A public lobby: nobody's room. */
+  get open() {
+    return !!this.s.meta?.public;
+  }
+  /** Whether this is the phone that does what one phone has to: the host's; in a public lobby, whoever's been there longest, and the next along every few
+   *  seconds that nothing's come of it. `since`: how long it's been wanted (ms). */
+  leads(since: number): boolean {
+    if (!this.open) return this.host;
+    const here = this.s.who.filter((w) => w.line === "here" && !w.out);
+    return here.findIndex((w) => w.id === this.s.me) <= since / 4_000;
+  }
 
   start(onChange: () => void) {
     this.onChange = onChange;
@@ -181,7 +203,7 @@ export class RoomLink {
     old?.close();
     let ws: WebSocket;
     try {
-      ws = new WebSocket(`${this.base.replace(/^http/, "ws")}/r/${this.code}`);
+      ws = new WebSocket(`${this.base.replace(/^http/, "ws")}/${isLobby(this.code) ? "l" : "r"}/${this.code}`);
     } catch {
       // Refused before it was tried: some browsers throw where the rest say it closed.
       return this.later();
@@ -262,6 +284,7 @@ export class RoomLink {
   }
   /** Whether it went. An answer that didn't is together.ts's to send again; nothing else is worth saying late. */
   send(m: In): boolean {
+    if (m.k === "away" && this.open && this.s.who.filter((w) => w.line === "here").length > FEW) return true;
     if (this.ws?.readyState === 1 && this.way === "in") {
       this.ws.send(JSON.stringify(m));
       if (m.k === "a" || m.k === "say") this.listen();
@@ -296,6 +319,27 @@ export async function openRoom(base: string, game: GameOn, key: string): Promise
     const r = await fetch(`${base}/open`, { method: "POST", credentials: "omit", body: JSON.stringify({ game, key }), signal: AbortSignal.timeout?.(10_000) });
     const m = (await r.json().catch(() => ({}))) as { code?: string; why?: string };
     return r.ok && m.code ? { code: m.code } : { why: m.why === "lots" ? "lots" : "full-day" };
+  } catch {
+    return { why: navigator.onLine === false ? "signal" : "full-day" };
+  }
+}
+/** Which public lobbies there are, and who's in them. Not said, there are none: the door is as it is without. */
+export async function lobbies(base: string): Promise<Lobbies> {
+  try {
+    const r = await fetch(`${base}/lobbies`, { credentials: "omit", signal: AbortSignal.timeout?.(4_000) });
+    const m = (await r.json()) as Lobbies;
+    return r.ok && m.on ? m : { on: false, games: {} };
+  } catch {
+    return { on: false, games: {} };
+  }
+}
+/** A seat in a game's lobby: which one it is, or why there isn't one. */
+export async function seat(base: string, game: GameOn, key: string): Promise<{ id: string } | { why: "house" | "lots" | "full-day" | "off" | "signal" } | { why: "wait"; wait: number }> {
+  try {
+    const r = await fetch(`${base}/seat`, { method: "POST", credentials: "omit", body: JSON.stringify({ game, key }), signal: AbortSignal.timeout?.(10_000) });
+    const m = (await r.json().catch(() => ({}))) as { id?: string; why?: string; wait?: number };
+    if (m.why === "wait") return { why: "wait", wait: m.wait ?? 4_000 };
+    return r.ok && m.id ? { id: m.id } : { why: m.why === "house" || m.why === "lots" || m.why === "off" ? m.why : "full-day" };
   } catch {
     return { why: navigator.onLine === false ? "signal" : "full-day" };
   }

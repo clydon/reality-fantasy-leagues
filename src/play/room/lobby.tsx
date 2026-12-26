@@ -3,11 +3,12 @@
 // The lobby (docs/design-round/guests-shape.md, "One lobby", "The lobby talks"; drawn in the lab: lobby.tsx): one page for everyone in a room
 // before it starts. Whoever runs it has the letters as large as the phone is wide; whoever's come in is told they're in, and who starts it. Then
 // everybody standing on the two teams' ground, trivia, the night's own talk from the first of them in, and Start it.
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, ChevronsUpDown, DoorClosed, Layers2, MessageSquare, Settings2, X } from "lucide-react";
 import { tallest } from "../../../rooms/src/piles";
-import type { Who } from "../../../rooms/src/protocol";
+import { QUIZ, type Who } from "../../../rooms/src/protocol";
 import { Bar, Fields, Sheet, textScale } from "../parts";
+import { moreOf } from "./trivia";
 import { CrownContext, Pet } from "../pet";
 import { Crowd } from "./crowd";
 import { Letters, Say, useSend } from "./kit";
@@ -32,7 +33,7 @@ export interface Saying {
   why: { text: string; shut?: boolean } | null;
   onType: () => void;
 }
-export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave, onTv, card }: { /** Live, and not asked yet: how they're watching. */ onTv: ((late: boolean) => void) | null; r: InRoom; /** Everyone who's in it, you first. */ who: Who[]; /** Whose words you've hidden. */ hidden: ReadonlySet<string>; saying: Saying; onPeople: () => void; onOne: (w: Who) => void; onTalk: () => void; onLeave: () => void; /** Something said to all. */ card: ReactNode }) {
+export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave, onTv, card, along }: { /** What there is to play along with. */ along?: ReactNode; /** Live, and not asked yet: how they're watching. */ onTv: ((late: boolean) => void) | null; r: InRoom; /** Everyone who's in it, you first. */ who: Who[]; /** Whose words you've hidden. */ hidden: ReadonlySet<string>; saying: Saying; onPeople: () => void; onOne: (w: Who) => void; onTalk: () => void; onLeave: () => void; /** Something said to all. */ card: ReactNode }) {
   const { link, now } = r;
   const m = link.s.meta!;
   const at = link.time(now);
@@ -97,6 +98,7 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
   const canStart = r.ready && (host || mine);
   const quiet = going ? "invisible" : "";
   const crowned = useMemo(() => new Set(z?.crowns ?? []), [z?.crowns]);
+  const was = useContext(CrownContext);
   const page = (
     <main data-lobby={who.length} data-host={host || undefined} className={`dark relative isolate flex h-[100dvh] min-h-[560px] flex-col overflow-hidden text-white ${left != null && left <= 700 ? "" : "bg-[#06080c]"}`}>
       <span className="absolute inset-0 -z-10">
@@ -237,9 +239,9 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
             />
           </div>
         )}
-        {quiz && z!.rest && (
+        {quiz && z!.rest && (link.s.quiz!.k + 1 < link.s.quiz!.ids.length || link.s.quiz!.ids.length < QUIZ.ever) && (
           <div className={`relative z-[31] flex-none px-4 ${quiet}`}>
-            <button type="button" data-more onClick={() => link.send({ k: "more" })} className="nd-press h-12 w-full rounded-[3px] bg-[#0b1018]/90 text-row font-bold focus-visible:outline-2 focus-visible:outline-white">
+            <button type="button" data-more onClick={() => link.send({ k: "more", ...(r.pool && link.s.quiz && link.s.quiz.k + 1 >= link.s.quiz.ids.length && { ids: moreOf(r.pool, m.code, link.s.quiz.ids) }) })} className="nd-press h-12 w-full rounded-[3px] bg-[#0b1018]/90 text-row font-bold focus-visible:outline-2 focus-visible:outline-white">
               More trivia
             </button>
           </div>
@@ -263,6 +265,7 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
               </div>
             </div>
           )}
+          {along}
           <Say dark {...saying}>
             <button
               type="button"
@@ -287,7 +290,8 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
     </main>
   );
   // As it's won, not a question later.
-  return quiz ? <CrownContext value={crowned}>{page}</CrownContext> : page;
+  // Round it whether or not there's a question: taken off and put on again, everything in here would start over, and a sheet that's open would shut.
+  return <CrownContext value={quiz ? crowned : was}>{page}</CrownContext>;
 }
 
 export const WHY_TV = "An app like YouTube TV runs up to a minute late. Say so, and your phone waits for it.";

@@ -203,6 +203,8 @@
 const SPEC_VERSION = 1;
 // A12 part 2: the kinds of format change a stage can start on (a twist or a role never), and "major" by default.
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, as index.js
+const { placeRange } = require('./place-range.js');
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, as index.js
 const { TRIGGER_KINDS, MAJOR } = require('../formats/format-timeline.js');
 // A13 part 2: the episode facts research answers (who says the title quote), and how reliably it does on a show.
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, as index.js
@@ -3482,15 +3484,6 @@ function unknownKeys(s) {
 }
 
 const pointsMap = (p) => isObj(p) && Object.values(p).every(isNum);
-
-/** A place or a range of them in a stat's points by place ("1", "4-10"), as { min, max }; null when it isn't one. */
-function placeRange(key) {
-  const m = /^(\d+)(?:-(\d+))?$/.exec(String(key));
-  if (!m) return null;
-  const min = Number(m[1]);
-  const max = m[2] === undefined ? min : Number(m[2]);
-  return min >= 1 && max >= min ? { min, max } : null;
-}
 
 /**
  * L1 part 4a: a game scored by a sport's stats (score.by 'stats'), its shape, as [[at, problem]]. `points`: stat key to points

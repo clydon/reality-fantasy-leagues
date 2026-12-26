@@ -7,14 +7,16 @@
 // (`shown`), unless they were as far behind themselves. A question comes with the break it's asked at, and you've as long to answer as anybody.
 // Half-time is the one stretch of a game with nothing to give away: once it's half-time on your television too, trivia and what's said come to
 // everybody at once (half.ts).
-import { ASK_MS, BEHIND_MAX, HALF, LATE_MS, type Call, type Line, type Who } from "../../../rooms/src/protocol";
+import { ASK_MS, BEHIND_MAX, HALF, LATE_MS, LOBBY, type Call, type Line, type Who } from "../../../rooms/src/protocol";
 import { opened, promptNow, promptsOf, SAME_BREAK_MS, type CallPrompt } from "../../lib/sports/call-prompt";
 import { ledgerOf, TAP, type NightRow, type PointAnswer, type PointCall } from "../../lib/sports/call-points";
 import type { ProjectedPlayer } from "../../lib/sports/projections";
 import type { Play } from "../../lib/sports/sport";
+import { COMPUTERS, isBot, TABLE, type Computer } from "../computers";
 import { Alone, AWAY_MS, fresh, placed, standings, YOU, type Asked, type Up } from "../alone";
 import { linesOf } from "../espn";
 import { inputOf, type Facts } from "../facts";
+import { comeTo, type Came } from "./along";
 import { calledIn, Half, halfOf, still, type HalfNow, type HalfTime } from "./half";
 import type { RoomLink } from "./link";
 import { BEAT_MS, bodyOf, checked, clean, costsOf, firstOf, promptOf, questionsOf, reachedAt, RESULT_MS, timeOf } from "./questions";
@@ -126,7 +128,10 @@ export class Together extends Alone {
     return this.link.s.lines.filter((l) => !out.has(l.who) && (l.who === this.link.s.me || this.heard(l.t, now, l.b)));
   }
   others(now: number) {
-    return this.people(now).filter((w) => w.id !== this.link.s.me).map((w) => ({ id: w.id, name: w.name }));
+    // Strangers walk in and out all night: one who left having answered nothing was never at the table, and nobody's "18th of 300" for them.
+    const said = this.link.open ? new Set(this.link.s.calls.flatMap((c) => c.in)) : null;
+    const passed = (w: Who) => !!said && !said.has(w.id) && (w.line === "left" || (w.line === "lost" && this.at(now) - w.since > LOBBY.gone));
+    return [...this.people(now).filter((w) => w.id !== this.link.s.me && !passed(w)).map((w) => ({ id: w.id, name: w.name })), ...this.bots(now).map((b) => ({ id: b.id, name: b.name }))];
   }
   get started() {
     return this.link.s.meta?.started ?? null;
@@ -138,6 +143,52 @@ export class Together extends Alone {
     const till = this.lookNow - this.behind * 1_000;
     const i = this.facts.plays.findIndex((p) => (this.seenAt.get(p.id) ?? 0) > till);
     return i < 0 ? this.facts.plays : this.facts.plays.slice(0, i);
+  }
+  /** In a public lobby, the computers in the places nobody's come to. Somebody who's played and gone has theirs still: nobody's points turn into a
+   *  computer's. */
+  bots(now: number, before?: PointCall[]): Computer[] {
+    const n = this.places(now);
+    if (n <= 0) return [];
+    const gone = this.leaving(before ?? this.points(now, COMPUTERS)).slice(0, COMPUTERS.length - n);
+    return COMPUTERS.filter((c) => !gone.includes(c.id));
+  }
+  private places(now: number): number {
+    if (!this.link.open) return 0;
+    const said = new Set(this.link.s.calls.flatMap((c) => c.in));
+    return TABLE - this.people(now).filter((w) => w.id === this.link.s.me || (!w.out && (w.line !== "left" || said.has(w.id)))).length;
+  }
+  /** The computers in the order they give their places up: as each person came, whichever was doing worst just then. By when that was and not how they stand
+   *  now, so it's the same on every phone and one that's gone isn't back in another's place. */
+  private leaving(calls: PointCall[]): string[] {
+    const came = this.link.s.who.map((w) => w.came).sort((a, b) => a - b).slice(1, TABLE);
+    const out: string[] = [];
+    for (const t of came) {
+      const then = calls.map((c) => (c.settled != null && c.settled <= t ? c : { ...c, right: null, off: false, settled: null }));
+      const left = COMPUTERS.filter((c) => !out.includes(c.id)).map((c) => ({ id: c.id, bank: ledgerOf(then, c.id).bank }));
+      out.push(left.reduce((a, x) => (x.bank <= a.bank ? x : a)).id);
+    }
+    return out;
+  }
+  get late() {
+    return !this.link.open;
+  }
+  came2late(a: Asked, now: number) {
+    return this.tooLate(now).some((x) => x.id === a.q.id);
+  }
+  /** How long after a question's shut an answer tapped in time is still taken (room.ts `held`): five minutes among friends, ten seconds among strangers. */
+  private get lateMs() {
+    return this.late ? LATE_MS : LOBBY.late;
+  }
+  private readonly noted = new Map<string, number>();
+  /** Yours that were tapped in time and got there too late to count, and when that was known: said on your own screen, never just nothing. */
+  tooLate(now: number): { id: string; at: number }[] {
+    if (this.link.way !== "in") return [];
+    return this.saved.asked.flatMap((a) => {
+      const c = this.callOf(a);
+      if (!this.mine.answers[a.q.id]?.at || !c?.shut || !c.said || this.owed(a, now) || this.waits(a, now) || c.said.some((x) => x.who === this.link.s.me)) return [];
+      if (!this.noted.has(a.q.id)) this.noted.set(a.q.id, this.at(now));
+      return [{ id: a.q.id, at: this.noted.get(a.q.id)! }];
+    });
   }
   get stopped() {
     return !!this.link.s.meta?.ended && !(this.mode === "back" ? this.reached >= this.facts.plays.length : this.over || this.off);
@@ -171,7 +222,8 @@ export class Together extends Alone {
 
   callOf = (a: Asked): Call | undefined => this.link.s.calls.find((c) => c.id === a.q.id);
   private get first() {
-    const c = this.link.s.calls.find((x) => x.first);
+    // In a public lobby anybody can call theirs the first: it's the one this phone could have asked.
+    const c = this.link.s.calls.find((x) => x.first && (!this.link.open || this.fine.get(x.id)));
     return c ? { at: c.body.at, text: c.body.text } : null;
   }
   /** This phone's own plays could have asked it, or enough of the rest's did. */
@@ -250,14 +302,14 @@ export class Together extends Alone {
   waits(a: Asked, now: number): boolean {
     const c = this.callOf(a);
     const own = this.mine.answers[a.q.id];
-    return !!c && !!own?.at && (this.dark || this.sent.has(c.id)) && own.at <= this.till(c) && this.at(now) < this.till(c) + LATE_MS && !c.said?.some((x) => x.who === this.link.s.me);
+    return !!c && !!own?.at && (this.dark || this.sent.has(c.id)) && own.at <= this.till(c) && this.at(now) < this.till(c) + this.lateMs && !c.said?.some((x) => x.who === this.link.s.me);
   }
   /** Who's off the line and could still change the table, and till when: said on the last page. */
   outstanding(now: number): { names: string[]; until: number } | null {
     const at = this.at(now);
     const last = Math.max(0, ...this.link.s.calls.map((c) => c.closes));
-    const until = last + LATE_MS;
-    const out = this.link.s.who.filter((w) => w.line === "lost" && !w.out && w.id !== this.link.s.me && w.since > last - LATE_MS);
+    const until = last + this.lateMs;
+    const out = !this.late ? [] : this.link.s.who.filter((w) => w.line === "lost" && !w.out && w.id !== this.link.s.me && w.since > last - LATE_MS);
     return at < until && out.length ? { names: out.map((w) => w.name), until: until - this.at(now) + now } : null;
   }
   /** Answers that came late, for the column: whose, to which, and when it was known here. */
@@ -285,7 +337,8 @@ export class Together extends Alone {
     const last = this.facts.plays[this.facts.plays.length - 1];
     const start = this.started;
     if (this.mode !== "live" || !last || start == null || this.at(now) < start || this.over || this.link.way !== "in") return;
-    const calls = this.link.s.calls;
+    // One that somebody's made up is nothing to go by, where that somebody's a stranger.
+    const calls = this.link.open ? this.link.s.calls.filter((c) => this.real(c)) : this.link.s.calls;
     const input = inputOf(this.facts, this.facts.plays, this.averages, this.first ? [this.first] : []);
     const live = Math.min(this.at(now), timeOf(last) + now - (this.seenAt.get(last.id) ?? now));
     const all = this.asksOf(input);
@@ -293,7 +346,7 @@ export class Together extends Alone {
     let q: CallPrompt | null = newest ? promptNow(input, live, opened(this.facts.plays, newest.make.part) ? null : newest) : null;
     let first = false;
     // Started between breaks: the host's phone asks the best there is, never five minutes of nothing.
-    if (!q && !calls.length && this.link.host && this.at(now) - start > 1_200 && last.period <= 4 && this.averages.length && now >= this.noneTill) {
+    if (!q && !calls.length && this.link.leads(this.at(now) - start - 1_200) && this.at(now) - start > 1_200 && last.period <= 4 && this.averages.length && now >= this.noneTill) {
       q = firstOf(this.facts, this.averages, this.facts.plays, live);
       first = !!q;
       // Nothing near even just now: looked for again in a moment, not ten times a second.
@@ -312,6 +365,21 @@ export class Together extends Alone {
     const sig = `${p.length}:${l?.id}:${l?.text.length}:${this.averages.length}:${this.first?.at}`;
     if (this.asks?.sig !== sig) this.asks = { sig, all: promptsOf(input) };
     return this.asks.all;
+  }
+
+  // ---- playing along ----
+
+  private cameOf: { sig: string; all: Came[] } | null = null;
+  /** What everything anybody's in on has come to, as this television's got to; worked out again as a play comes. */
+  along(): Came[] {
+    const { picks, who, me } = this.link.s;
+    if (!picks?.all) return [];
+    const plays = this.plays;
+    const over = this.ended && !this.off;
+    const out = who.filter((w) => w.out).map((w) => w.id);
+    const sig = `${plays.length}:${plays.at(-1)?.id}:${over}:${out.join()}:${picks.seed}:${this.facts.total}`;
+    if (this.cameOf?.sig !== sig) this.cameOf = { sig, all: comeTo({ picks: picks.all, seed: picks.seed, facts: { ...this.facts, plays }, over, me, back: this.mode === "back", out: new Set(out) }) };
+    return this.cameOf.all;
   }
 
   // ---- trivia at half-time ----
@@ -361,6 +429,15 @@ export class Together extends Alone {
     this.askRound();
     this.tapped?.();
   }
+  /** A public lobby closes an hour after its game: said as this phone's plays end, whatever its television's got to, and again if nothing's come of it. */
+  private finals = { due: 0, n: 0 };
+  private sayFinal(now: number) {
+    if (!this.link.open || !(this.over || this.off) || this.link.s.meta?.closes || this.link.way !== "in" || this.finals.n >= 4) return;
+    if (!this.finals.due) this.finals.due = now + this.turn * 4;
+    if (now < this.finals.due) return;
+    this.finals = { due: now + 90_000, n: this.finals.n + 1 };
+    this.link.send({ k: "final" });
+  }
   /** One of the two. It can be changed till it's shut. */
   pick(k: number, a: 0 | 1) {
     if (this.dark) return;
@@ -381,6 +458,7 @@ export class Together extends Alone {
   // ---- the order of things ----
 
   tick(now: number): boolean {
+    this.sayFinal(now);
     if (this.finished) return false;
     const was = this.version;
     this.sync(now);
@@ -584,7 +662,7 @@ export class Together extends Alone {
     const now = this.link.time();
     for (const c of this.link.s.calls) {
       const x = this.mine.answers[c.id];
-      if (!x?.at || now > this.till(c) + LATE_MS + 60_000) continue;
+      if (!x?.at || now > this.till(c) + this.lateMs + (this.late ? 60_000 : 5_000)) continue;
       const said = c.said?.find((w) => w.who === this.link.s.me);
       if (said ? said.answer === x.answer && said.bet === x.bet : c.in.includes(this.link.s.me!) && x.at < this.gone!) continue;
       this.link.send({ k: "a", q: c.id, a: x.answer, b: x.bet, at: x.at });
@@ -613,20 +691,28 @@ export class Together extends Alone {
   // ---- what it came to ----
 
   calls(now: number): PointCall[] {
+    if (this.places(now) <= 0) return this.points(now, []);
+    const all = this.points(now, COMPUTERS);
+    const here = new Set(this.bots(now, all).map((b) => b.id));
+    return all.map((c) => ({ ...c, answers: c.answers.filter((a) => !isBot(a.who) || here.has(a.who)) }));
+  }
+  private points(now: number, bots: Computer[]): PointCall[] {
     const [me, names] = [this.link.s.me, new Map(this.link.s.who.map((w) => [w.id, w.name]))];
-    return this.saved.asked.map((a) => {
+    const out: PointCall[] = [];
+    for (const a of this.saved.asked) {
       const st = this.standing(a, now);
       const known = st.answer && (a.told || !a.mine);
       const c = this.callOf(a);
       const open = this.owed(a, now) && (this.up?.key === a.q.id || !a.seen);
-      const answers: PointAnswer[] = [];
       // Nobody else's till yours is in or its time's gone; and none that came after it was known.
+      const answers: PointAnswer[] = open || !bots.length ? [] : this.botsSay(bots, a, out);
       if (!open)
         for (const x of c?.said ?? [])
           if (x.who !== me && !(this.mode === "live" && st.at != null && x.t >= st.at)) answers.push({ who: x.who, name: names.get(x.who) ?? "", you: false, answer: x.answer, bet: x.bet, t: this.stamp(a, x.t) });
       if (a.mine && !(this.mode === "live" && st.at != null && a.mine.t >= st.at)) answers.push({ who: YOU, name: "You", you: true, ...a.mine });
-      return { at: a.q.at, odds: a.q.odds, right: known ? [st.answer!] : null, off: !!known && st.answer === "off", settled: known ? (st.at ?? a.q.at) : null, answers };
-    });
+      out.push({ at: a.q.at, odds: a.q.odds, right: known ? [st.answer!] : null, off: !!known && st.answer === "off", settled: known ? (st.at ?? a.q.at) : null, answers });
+    }
+    return out;
   }
   /** You've let every one go by: you're watching, on your own phone as on everybody else's. */
   private get watching(): boolean {
@@ -655,7 +741,7 @@ export class Together extends Alone {
     const out = new Set(this.link.s.who.filter((w) => w.out).map((w) => w.id));
     const calls = this.calls(now);
     const said = new Set(calls.flatMap((c) => c.answers.map((a) => a.who)));
-    const idle = (id: string) => !said.has(id) && this.missedBy(id) >= 2;
+    const idle = (id: string) => !isBot(id) && !said.has(id) && this.missedBy(id) >= 2;
     const others = this.others(now);
     const not = others.filter((w) => out.has(w.id) || idle(w.id));
     const gone = new Set(not.map((w) => w.id));

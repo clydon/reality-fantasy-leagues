@@ -4,7 +4,7 @@
 // people.tsx): the list in words, one person's sheet, the room's vote, and the cards that go over the talk. What each can do is the room's to
 // allow (rooms/src/room.ts); this only shows what it would.
 import { useState, type ReactNode } from "react";
-import { Check, ChevronRight, EyeOff, MessageSquare, MessageSquareOff, UserMinus, Users, WifiOff, type LucideIcon } from "lucide-react";
+import { Check, ChevronRight, EyeOff, Flag, MessageSquare, MessageSquareOff, UserMinus, Users, WifiOff, type LucideIcon } from "lucide-react";
 import { needsOf, type Asker, type Vote, type Who } from "../../../rooms/src/protocol";
 import { TimeLeft } from "../../new/sports/midgame/parts";
 import { Sheet } from "../parts";
@@ -133,7 +133,7 @@ const Act = ({ icon: I, t, s, red = false, data, onClick, off = false }: { icon:
 );
 
 /** One person, tapped anywhere they are. The host takes them out; anyone else hides what they say, or asks the room. */
-export function Person({ w, onClose, line, host, isHost, hostName, said, hidden, can, onHide, onHush, onOut, onVote }: { w: Who; onClose: () => void; /** When they came, or how they're doing. */ line: string; /** You're the host. */ host: boolean; /** They are. */ isHost: boolean; hostName: string; /** What they've said tonight. */ said: { text: string; when: string }[]; hidden: boolean; /** How many could answer a vote on them, and why there can't be one. */ can: { of: number; not: string | null }; onHide: () => void; onHush: () => void; onOut: () => void; onVote: () => void }) {
+export function Person({ open: isOpen = false, w, onClose, line, host, isHost, hostName, said, hidden, can, onHide, onHush, onOut, onVote, onReport }: { /** In a public lobby, instead of asking the room. */ onReport?: () => void; /** A public lobby: nobody's asked to take anybody out. */ open?: boolean; w: Who; onClose: () => void; /** When they came, or how they're doing. */ line: string; /** You're the host. */ host: boolean; /** They are. */ isHost: boolean; hostName: string; /** What they've said tonight. */ said: { text: string; when: string }[]; hidden: boolean; /** How many could answer a vote on them, and why there can't be one. */ can: { of: number; not: string | null }; onHide: () => void; onHush: () => void; onOut: () => void; onVote: () => void }) {
   const [ask, setAsk] = useState(false);
   const n = needsOf(can.of);
   return (
@@ -161,7 +161,7 @@ export function Person({ w, onClose, line, host, isHost, hostName, said, hidden,
         </div>
       ) : (
         <div data-person-sheet={w.name}>
-          <div data-has-said={said.length} className="mb-2 rounded-[4px] bg-background px-3.5 py-2.5">
+          <div data-has-said={said.length} className={`${isOpen && !said.length ? "hidden" : ""} mb-2 rounded-[4px] bg-background px-3.5 py-2.5`}>
             {said.length ? (
               <ul className="flex flex-col gap-1.5">
                 {said.slice(-3).map((x, i) => (
@@ -183,7 +183,8 @@ export function Person({ w, onClose, line, host, isHost, hostName, said, hidden,
           ) : (
             <>
               <Act icon={hidden ? MessageSquare : EyeOff} data="hide" t={hidden ? "Show what they say" : "Hide what they say"} s="Only for you" onClick={onHide} />
-              {!isHost && !w.out && <Act icon={Users} data="vote" t="Ask everyone to remove them" s={can.not ?? `It takes ${n} of you, or ${hostName}`} off={!!can.not} onClick={() => setAsk(true)} />}
+              {!isHost && !w.out && !isOpen && <Act icon={Users} data="vote" t="Ask everyone to remove them" s={can.not ?? `It takes ${n} of you, or ${hostName}`} off={!!can.not} onClick={() => setAsk(true)} />}
+              {isOpen && <Act icon={Flag} data="report" t="Report them" s="You won’t hear from them again" onClick={onReport} />}
             </>
           )}
         </div>

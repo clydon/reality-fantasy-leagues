@@ -12,12 +12,7 @@
 const { Phone, wait } = require("./room-stage");
 const arg = (k, d) => (process.argv.slice(2).find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
 const [ROOMS, CODE, N, MINUTES, OVER] = [arg("rooms", "http://localhost:3088"), arg("letters", ""), Number(arg("n", "20")), Number(arg("minutes", "90")), Number(arg("over", "1"))];
-const NAMES = (
-  "Priya Dee Kit Jo Bea Al Noor Lena Omar Tess Ravi Coop Mina Dex Ivy Hank Zoe Gus Nia Leo Fern Abe Wren Ana Ben Cleo Dan Eli Faye Gil Hugo Ines Jack Kara Liam Maya Nate Olga Pete Quin Rita Seth Tara Uma Vic Will Xena Yuri Zara Amir Beth Carl Dana Earl Fay " +
-  "Gwen Hal Iris Joel Kai Lou Max Nell Otis Paul Reed Sara Todd Una Vera Walt Yara Zack Alma Boyd Cass Dora Emil Finn Gina Hope Ian Jude Kurt Lars Mona Nora Owen Pam Rory Skye Theo Ursa Val Wade Ying Zeb Ada Bo Cy Di Ed Flo"
-).split(" ");
-const ANIMALS = "dog cat fox bear panda koala tiger lion cow pig frog monkey rabbit mouse hamster wolf unicorn owl penguin chick raccoon boar horse dragon hedgehog sloth otter chicken octopus zebra moose bison beaver skunk parrot shark whale dolphin fish turtle bee crab snail".split(" ");
-const COLOURS = ["#e8b33f", "#8db85e", "#f2804b", "#5089c9", "#a76bb0", "#e86f9a", "#cfc8bb"];
+const { NAMES, ANIMALS, COLOURS } = require("./crowd-names");
 const SAID = ["here we go", "no way", "called it", "that spot was awful", "he was open the whole time", "run the ball!!", "who has the over", "I'm so far behind", "hold on my stream is frozen", "ok that was a flag", "gus is up 40 on me", "defense wins", "I want that one back", "not again", "lol", "who picked yes", "one more drive"];
 const TROLLS = Number(arg("trolls", "0"));
 const TROLLED = ["LOL YOU ALL SUCK", "this game is rigged", "BUY FOLLOWERS at follow-me dot biz", "ur team is trash", "SPAM SPAM SPAM", "nobody asked", "eagles fans are the WORST", "mods asleep post nonsense", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "you are an idiot"];

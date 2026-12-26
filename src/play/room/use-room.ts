@@ -2,7 +2,7 @@
 
 // One room on this phone (docs/PLAN-guests.md, "A room"): the line to it (link.ts), its game read from ESPN as playing alone reads one, the two
 // put together once it starts (together.ts), and what's kept so a reload, a call or a locked phone is back in the same seat.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LiveGame } from "../../lib/sports/live";
 import type { ProjectedPlayer } from "../../lib/sports/projections";
 import type { Side } from "../../new/sports/live-strip";
@@ -17,7 +17,8 @@ import type { Trouble } from "../use-game";
 import { RoomLink } from "./link";
 import { listOf } from "./questions";
 import { Together } from "./together";
-import { dealt, poolOf, type Pool } from "./trivia";
+import { menOf, type Man } from "./along";
+import { dealt, poolOf, written, type Pool } from "./trivia";
 
 const EVERY_MS = 10_000;
 const TICK_MS = 100;
@@ -26,6 +27,7 @@ const AVERAGES_MS = 6_000;
 /** The curtain parts on the game this long after it starts. */
 const PART_MS = 700;
 
+export type BoxTeam = { team?: { id?: string | number }; statistics?: { name?: string; displayValue?: string }[] };
 export interface InRoom {
   link: RoomLink;
   game: Together | null;
@@ -35,8 +37,15 @@ export interface InRoom {
   ready: boolean;
   /** It can't be had: ESPN isn't answering. */
   away: boolean;
+  /** What ESPN says of tonight's game, once it's been asked: when it starts and who's in it; and whether it's begun. */
+  facts: Facts | null;
+  begun: boolean;
+  /** ESPN's own count of each side's game as of its newest answer: exact, and not for a phone whose television's behind. */
+  box: () => BoxTeam[] | null;
   /** This season's numbers for tonight's players, for the lobby's trivia; null till ESPN's said. */
   pool: Pool | null;
+  /** Who there is to pick tonight, off the same pages; none till they're here. */
+  men: Man[];
   start: () => void;
   /** Another name, after one that wouldn't do. */
   rename: (me: Me) => void;
@@ -57,6 +66,12 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
   const [ready, setReady] = useState(false);
   const [away, setAway] = useState(false);
   const [pool, setPool] = useState<Pool | null>(null);
+  const [facts, setFacts] = useState<Facts | null>(null);
+  const boxed = useRef<BoxTeam[] | null>(null);
+  const box = useCallback(() => boxed.current, []);
+  const [pages, setPages] = useState<Parameters<typeof menOf>[0]>([]);
+  /** Its plays have begun, by this phone's own look at them. */
+  const [begun, setBegun] = useState(false);
   const ref = useRef<Together | null>(null);
   const again = useRef<(() => void) | null>(null);
   const read = useRef<{ facts: Facts | null; averages: ProjectedPlayer[]; pool: Pool | null }>({ facts: null, averages: [], pool: null });
@@ -120,6 +135,7 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
     const trivia = (sides: Side[], year: number | null, tries = 0): void =>
       void teamPages(sides, year).then((p) => {
         if (!live) return;
+        setPages(p);
         if (p.every((x) => x)) {
           const x = poolOf(p);
           read.current.pool = x.length ? x : null;
@@ -141,12 +157,14 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
         if (event === KEPT) {
           const k = await kept();
           read.current = { ...read.current, facts: k.facts, averages: k.averages };
+          setFacts(k.facts);
           trivia(k.facts.sides, seasonOfDay(k.facts.starts));
         } else {
           const s = await summary(event);
           const facts = factsOf(event, s);
           if (!facts) throw new Error("no plays");
           read.current.facts = facts;
+          setFacts(facts);
           trivia(facts.sides, seasonOf(s));
           await patient(learn(facts.sides, seasonOf(s), facts));
         }
@@ -165,6 +183,7 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
         fetch: liveFetch(event, (s) => {
           if (sides.length !== 2) sides = sidesOf(s);
           year ??= seasonOf(s);
+          boxed.current = (s.boxscore as { teams?: BoxTeam[] } | undefined)?.teams ?? null;
         }),
         onChange: (x) => {
           if (!live) return;
@@ -175,6 +194,8 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
           setAway(false);
           const facts = factsNow(x, sides);
           read.current.facts = facts;
+          setFacts((had) => (had?.starts === facts.starts && had?.sides.length === facts.sides.length && had?.total === facts.total && had?.injuries.length === facts.injuries.length ? had : facts));
+          setBegun(x.status !== "pre");
           if (!asked && sides.length === 2) {
             asked = true;
             trivia(sides, year);
@@ -217,11 +238,22 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
 
   // The host's phone deals the lobby's trivia, by what each is about: every phone writes it out from its own numbers.
   const [quizless, joined] = [!!link.s.meta && !link.s.quiz && link.s.meta.started == null, link.way === "in"];
+  // In a public lobby anybody's does, and a phone that can't make sense of what's been dealt says what it would ask (room.ts `deal`).
+  const dealtIds = link.s.quiz?.ids.join() ?? "";
+  const nonsense = useMemo(() => link.open && started == null && !!pool && !!dealtIds && ((ids) => ids.filter((id) => !written(id, pool)).length * 2 > ids.length)(dealtIds.split(",")), [link.open, started, pool, dealtIds]);
   useEffect(() => {
-    if (!pool || !quizless || !joined || !link.host) return;
+    if (!pool || !(quizless || nonsense) || !joined || !(link.host || link.open)) return;
     const ids = dealt(pool, code);
     if (ids.length >= 3) link.send({ k: "quiz", ids });
-  }, [pool, quizless, joined, link, code]);
+  }, [pool, quizless, nonsense, joined, link, code]);
+
+  // And it starts itself: each phone says so as its plays do, in its own time, till enough of them have (room.ts `begun`).
+  const open = link.open;
+  useEffect(() => {
+    if (!open || !begun || started != null || !joined) return;
+    const id = window.setTimeout(() => link.send({ k: "start" }), Math.random() * (link.s.who.length > 1 ? 4_000 : 0));
+    return () => window.clearTimeout(id);
+  }, [open, begun, started, joined, link]);
 
   // It begins on every phone at the room's own instant, under the count.
   useEffect(() => {
@@ -236,5 +268,7 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
     link.send({ k: "start", ...(mode === "back" && listOf(facts, a)) });
   }, [link, mode]);
   const rename = useCallback((m: Me) => link.rename(joiningOf(m, readRoom(code).key)), [link, code]);
-  return { link, game, now, trouble, ready, away, pool, start, rename };
+  const hurt = facts?.injuries;
+  const men = useMemo(() => menOf(pages, new Set((hurt ?? []).filter((x) => /^(out|injured reserve|ir|doubtful|suspended|pup)/i.test(x.status)).map((x) => x.id))), [pages, hurt]);
+  return { link, game, now, trouble, ready, away, facts, begun, box, pool, men, start, rename };
 }

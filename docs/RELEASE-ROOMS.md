@@ -41,6 +41,18 @@ From this folder. Steps 1 to 4 change nothing anybody can see.
 5. **Open:** `. scripts/server/target.sh; gys_ssh 'sudo touch /opt/gys/rooms-on'`
 6. **Look:** /play on two phones, one of them on mobile data. Start a room on one, type its letters on the other, play a question.
 
+## Public lobbies (branch `public-lobby`, not up)
+
+- **The rooms first, then the page.** The page asks the rooms whether there are any, and with the old rooms, or with `LOBBIES` "no", it's the door it was. `npx wrangler deploy` makes one more
+  object (`HALL`) by itself (`migrations`, `v2`). *A migration can't be rolled back past:* `wrangler rollback` won't go to before it, so going back is this code with `LOBBIES` "no".
+- **One key, in two places,** so the desk can reach them: `openssl rand -hex 24`, then the same thing as `npx wrangler secret put DESK_KEY` in `rooms/` and as `LOBBIES_KEY` in the site's settings
+  (docs/DEPLOY.md). Without it the desk's page says so, and nothing else is any different.
+- **Reddit a play** starts with the site, once it has `LOBBIES_KEY` and somebody's in a lobby. `LOBBY_REDDIT=off` stops it.
+- **On and off:** the desk's Find › Public lobbies. Off closes every one that's open, at once, and /play is the door it was. Once it's been touched it wins over `LOBBIES` in
+  `rooms/wrangler.jsonc`, which is only what a new one starts as.
+- **Watching over it:** the same page. The ones open now with Shut; reports, with the line and the two before it, and Silence; who's silenced and why, with Undo. It asks Cloudflare three times a minute while it's open, and never otherwise.
+- **Rooms that are open as it's deployed** are read as they were written, and written the new way from then on.
+
 ## A night kept (branch `kept-nights`)
 
 **Migration 0521** (it only adds: one table, `kept_nights`), **and a Caddyfile that has to go up by hand:** a release doesn't touch it.

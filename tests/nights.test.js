@@ -186,7 +186,7 @@ test("a name can't be markup, a link, a slur or a page long: it's their color's 
   assert.ok(nightOf(n, NOW).people[0].name.length <= 15);
 });
 test("nor a best answer: one that won't go is left out", () => {
-  for (const best of [{ what: "see evil.com", said: "Yes", pc: 1, win: 1 }, { what: "f u c k", said: "Yes", pc: 1, win: 1 }, { what: "Fine", said: "Yes", pc: 400, win: 1 }, { what: "Fine", said: "Yes", pc: 4, win: -1 }, "x", []]) assert.equal(nightOf(night({ best }), NOW).best, null);
+  for (const best of [{ what: "see evil.com", said: "Yes", pc: 1, win: 1 }, { what: "k i l l y o u r s e l f", said: "Yes", pc: 1, win: 1 }, { what: "Fine", said: "Yes", pc: 400, win: 1 }, { what: "Fine", said: "Yes", pc: 4, win: -1 }, "x", []]) assert.equal(nightOf(night({ best }), NOW).best, null);
   assert.ok(nightOf(night({ best: { what: "x ".repeat(900), said: "y ".repeat(900), pc: 3, win: 4 } }), NOW).best.what.length <= 140);
 });
 test("numbers are what a night's can be, and a night that can't have been isn't one", () => {

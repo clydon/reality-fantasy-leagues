@@ -92,7 +92,8 @@ async function phone(T, { width = 390, height = 844, at = "/play", site = T.site
   }, [ip, PORT]);
   await p.goto(site + at);
   await p.waitForSelector("[data-door],[data-lobby],[data-play],[data-page]");
-  if (name && (await p.locator("[data-name]").count())) await p.locator("[data-name]").first().fill(name);
+  // Once the page is listening: typed before that, a name's gone as it wakes.
+  if (name && (await p.locator("[data-name]").count())) await p.waitForSelector("[data-me]:not([disabled])", { timeout: 8_000 }).catch(() => {}), await p.locator("[data-name]").first().fill(name);
   return (T.last = { p, espn: e, errors: o.errors, close: o.close, context: p.context() });
 }
 /** Into a room by its letters. */
@@ -756,12 +757,12 @@ RUN.sizes = async (T) => {
 };
 
 /** The built page and this PC's rooms, for the checks here and for rooms-shots.js. `more`: other pages that may use the rooms. */
-async function stage(more = []) {
+async function stage(more = [], vars = {}) {
   const dir = path.resolve(arg("dir", path.join(ROOT, ".play")));
   if (!/data-rooms="http:\/\/localhost/.test(fs.readFileSync(path.join(dir, "rooms.html"), "utf8").slice(0, 300))) throw new Error("build it for this PC first: node scripts/play/build.js --rooms=http://localhost:8787");
   const page = await serve({ port: 0, dir, rooms: true });
   const site = new URL(page.url).origin;
-  const r = await rooms({ port: PORT, sites: [site, ...more], ...(arg("holds", "") && { vars: { HOLDS: arg("holds", "") } }) });
+  const r = await rooms({ port: PORT, sites: [site, ...more], vars: { ...vars, ...(arg("holds", "") && { HOLDS: arg("holds", "") }) } });
   const T = { r, dir, site, back: { event: "401873137", league: "football/nfl", mode: "back", starts: Date.parse("2026-12-20T21:05Z"), teams: [["Broncos", "fb4f14"], ["Raiders", "101010"]] } };
   T.back.event = JSON.parse(fs.readFileSync(path.join(ROOT, "src/play/kept-card.json"), "utf8")).event;
   return { T, r, page };

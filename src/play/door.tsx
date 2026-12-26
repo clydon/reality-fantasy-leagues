@@ -24,7 +24,7 @@ export interface Offer {
 }
 
 /** To the app: in, for whoever's got an account and isn't; home, for whoever is. */
-const Way = ({ here }: { here: boolean }) => (
+export const Way = ({ here }: { here: boolean }) => (
   <a data-way={here ? "home" : "in"} href={here ? "/home" : `${SITE}/signin`} className="nd-press flex h-11 items-center text-row font-bold focus-visible:outline-2 focus-visible:outline-white">
     {here ? "Home" : "Sign in"}
   </a>
@@ -115,9 +115,19 @@ export function Door({ me, here = false, onMe, offer, onPlay }: { me: Me | null;
   );
 }
 
+/** Back to the last page of one that's over. */
+export const LastNight = ({ teams, open }: { teams: string; open: () => void }) => (
+  <button type="button" data-last-night onClick={open} className="nd-press -mt-1 mb-6 flex min-h-[58px] w-full items-center justify-between rounded-[3px] bg-white/[.14] px-3.5 py-2 text-left focus-visible:outline-2 focus-visible:outline-white">
+    <span className="min-w-0">
+      <b className="block text-body font-bold">Your last party</b>
+      <span className="block truncate text-body-small text-white/85">{teams}</span>
+    </span>
+    <ChevronRight className="size-5 flex-none" aria-hidden />
+  </button>
+);
 /** The door once there are rooms (docs/design-round/guests-shape.md, "The door"): the code, your name, Play, in the order they're said to you. No
  *  code: what there is to play now, a room of your own, and the rest as it was. */
-export function CodeDoor({ me, here = false, last = null, onMe, offer, onPlay, code, onCode, look, onJoin, onStart }: { me: Me | null; /** Signed in. */ here?: boolean; /** A night that's over, and nobody's kept: back to its last page. */ last?: { teams: string; open: () => void } | null; onMe: (me: Me) => void; offer: Offer | null; onPlay: (c: Card) => void; code: string; onCode: (x: string) => void; look: Look | null; onJoin: () => void; onStart: () => void }) {
+export function CodeDoor({ full, me, here = false, last = null, onMe, offer, onPlay, code, onCode, look, onJoin, onStart }: { /** Public lobbies are used up for the day: when there are more. */ full?: string; me: Me | null; /** Signed in. */ here?: boolean; /** A night that's over, and nobody's kept: back to its last page. */ last?: { teams: string; open: () => void } | null; onMe: (me: Me) => void; offer: Offer | null; onPlay: (c: Card) => void; code: string; onCode: (x: string) => void; look: Look | null; onJoin: () => void; onStart: () => void }) {
   const found = look && "found" in look ? look.found : null;
   const lead = offer?.lead ?? null;
   const live = lead?.mode === "live";
@@ -157,16 +167,13 @@ export function CodeDoor({ me, here = false, last = null, onMe, offer, onPlay, c
         </div>
       </form>
       <section data-no-code className="px-4 pb-[calc(20px+env(safe-area-inset-bottom,0px))] pt-7">
-        {last && (
-          <button type="button" data-last-night onClick={last.open} className="nd-press -mt-1 mb-6 flex min-h-[58px] w-full items-center justify-between rounded-[3px] bg-white/[.14] px-3.5 py-2 text-left focus-visible:outline-2 focus-visible:outline-white">
-            <span className="min-w-0">
-              <b className="block text-body font-bold">Your last party</b>
-              <span className="block truncate text-body-small text-white/85">{last.teams}</span>
-            </span>
-            <ChevronRight className="size-5 flex-none" aria-hidden />
-          </button>
-        )}
+        {last && <LastNight {...last} />}
         <h2 className="gl-22 mb-2.5 font-bold">No code?</h2>
+        {full && (
+          <p role="status" data-lobbies-full className="mb-2.5 text-body leading-snug text-white/90">
+            Public lobbies are full for today, and open again at {full}. Your friends’ watch alongs are still open.
+          </p>
+        )}
         <button type="button" data-lead={lead?.event ?? ""} data-bar="play" disabled={!lead} onClick={() => lead && onPlay(lead)} className="nd-press relative isolate flex min-h-[112px] w-full items-end justify-between overflow-hidden rounded-[3px] bg-[#1d2331] px-3.5 py-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
           {lead && (
             <span className="gl-fade min-w-0">
@@ -175,7 +182,7 @@ export function CodeDoor({ me, here = false, last = null, onMe, offer, onPlay, c
               <b className="type-caption gl-34 mt-1.5 block leading-none [text-shadow:0_2px_10px_rgba(0,0,0,.45)]">{nameOf(lead)}</b>
               <span className="mt-2 flex items-center gap-2 text-body-small font-semibold">
                 {live && <Dot />}
-                {live ? lead.when : "On your own, against six bots"}
+                {live ? lead.when : "On your own, against four bots"}
               </span>
             </span>
           )}
@@ -201,7 +208,7 @@ export function CodeDoor({ me, here = false, last = null, onMe, offer, onPlay, c
   );
 }
 
-function Cells({ title, cards, onPlay }: { title: string; cards: Card[]; onPlay: (c: Card) => void }) {
+export function Cells({ title, cards, onPlay }: { title: string; cards: Card[]; onPlay: (c: Card) => void }) {
   return (
     <section className="gl-fade mt-6">
       <h2 className="mb-2 text-row font-bold">{title}</h2>

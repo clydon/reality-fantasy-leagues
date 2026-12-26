@@ -2,6 +2,9 @@
 // worth playing back. Never a score, nor a word that hints at one: someone who recorded tonight's game lands on this page too, so what's
 // read of the scores stays in here (`playedBack`) and never leaves with a card. Pure.
 
+import type { GameOn } from "../../rooms/src/protocol";
+import { LEAGUE } from "./sports";
+
 export interface Card {
   event: string;
   mode: "live" | "back" | "next";
@@ -11,6 +14,9 @@ export interface Card {
   /** "3rd quarter on CBS", "Monday’s game", "Today, 1 PM". */
   when: string;
 }
+
+/** What a room's told of it. */
+export const gameOf = (c: Card): GameOn => ({ event: c.event, league: LEAGUE, mode: c.mode === "back" ? "back" : "live", starts: c.starts, teams: c.teams.map((t) => [t.name, (t.color ?? "").replace("#", "")]) });
 
 type Side = { homeAway?: string; score?: string; linescores?: { value?: number }[]; team?: { name?: string; shortDisplayName?: string; color?: string } };
 type Event = { id?: string | number; date?: string; competitions?: { status?: { period?: number; clock?: number; type?: { name?: string; state?: string; completed?: boolean } }; competitors?: Side[]; broadcasts?: { names?: string[] }[] }[] };
@@ -73,6 +79,13 @@ export const nextOn = (b: Board, now: number): Card[] =>
 /** The one that's about to start: with nothing on yet, it's what somebody's come for. Ten minutes before Texans at Eagles the door led with Monday's
  *  game, and tonight's was a line that couldn't be tapped (2026-12-24). */
 export const soonOf = (next: Card[], now: number): Card | null => next.find((c) => c.starts - now < 30 * 60_000) ?? null;
+
+/** Today's games, those on now and those still to come, the nearest first: what there's a public lobby for. `held`: the one that's under a thumb stays there. */
+export function tonightOf(list: { live: Card[]; next: Card[] }, held: string | null, now = Date.now()): Card[] {
+  const all = [...list.live, ...list.next.filter((c) => c.starts - now < 14 * 3_600_000)];
+  const first = all.find((c) => c.event === held);
+  return first ? [first, ...all.filter((c) => c !== first)] : all;
+}
 
 /**
  * The finished games worth playing back, newest first: decided by one score, and never more than two scores apart going into the 4th

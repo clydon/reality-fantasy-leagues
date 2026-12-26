@@ -1,0 +1,172 @@
+"use client";
+
+// A public lobby before its game (docs/PLAN-guests.md, "The public lobby"; drawn: src/new/dev/board-lab/public-lobby.tsx): the game, how long there is,
+// everybody who's come with a computer in each place nobody has, the trivia and the talk. Nobody's room: there's nothing to send, set or start.
+import { useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { ChevronDown, MessageSquare, X } from "lucide-react";
+import { QUIZ, type Who } from "../../../rooms/src/protocol";
+import { hourOf } from "../board";
+import { TABLE } from "../computers";
+import { Fields, Fit, Sheet, textScale } from "../parts";
+import { moreOf } from "./trivia";
+import { CrownContext } from "../pet";
+import { Crowd } from "./crowd";
+import { Say } from "./kit";
+import { gameLine, How, type Saying } from "./lobby";
+import { seenOf } from "./people";
+import { Trivia, useQuiz } from "./quiz";
+import type { InRoom } from "./use-room";
+
+const MIN = 60_000;
+const UP_MS = 5_000;
+
+/** How long there is, as large as it's worth: minutes while they can be counted, the hour before that. */
+function Until({ starts, now, begun }: { starts: number; now: number; begun: boolean }) {
+  const left = Math.ceil((starts - now) / MIN);
+  if (begun || left <= 0)
+    return (
+      <b data-until="now" className="type-title block text-center">
+        <Fit max={54}>{begun ? "It’s on" : "Any minute now"}</Fit>
+      </b>
+    );
+  if (left > 90)
+    return (
+      <b data-until="hour" className="type-title block text-center">
+        <Fit max={64}>{hourOf(starts)}</Fit>
+      </b>
+    );
+  return (
+    <p data-until={left} className="flex items-baseline justify-center gap-2">
+      <b className="type-score leading-none" style={{ fontSize: "4.5rem" }}>
+        {left}
+      </b>
+      <b className="type-caption gl-26 leading-none">{left === 1 ? "minute" : "minutes"}</b>
+    </p>
+  );
+}
+
+export function OpenLobby({ r, who, hidden, saying, card, along, onPeople, onOne, onTalk, onLeave }: { /** What there is to play along with. */ along: ReactNode; r: InRoom; /** Everyone who's in it, you first. */ who: Who[]; hidden: ReadonlySet<string>; saying: Saying; /** Something said to all. */ card: ReactNode; onPeople: () => void; onOne: (w: Who) => void; onTalk: () => void; onLeave: () => void }) {
+  const { link, now } = r;
+  const m = link.s.meta!;
+  const at = link.time(now);
+  // ESPN's word on this phone, once it's here; till then, whoever was first in it.
+  const teams: [string, string][] = r.facts?.sides.length === 2 ? r.facts.sides.map((s) => [s.short, s.color ?? ""]) : m.game.teams;
+  const starts = r.facts?.starts ?? m.game.starts;
+  const [how, setHow] = useState(false);
+  const [read, setRead] = useState(0);
+  const [hops, setHops] = useState(0);
+  const left = m.started == null ? null : m.started - at;
+  const tick = left == null ? null : Math.ceil(left / 1000);
+  const quiet = tick != null ? "invisible" : "";
+  const lines = link.s.lines.filter((l) => who.some((w) => w.id === l.who) && !hidden.has(l.who));
+  const up = lines.filter((l) => at - l.t < UP_MS).slice(-2);
+  const people = useMemo(
+    () => [...who.map((w) => ({ id: w.id, name: w.name, you: w.id === link.s.me, gone: seenOf(w, at, { lobby: true }).line === "lost" })), ...Array.from({ length: Math.max(0, TABLE - who.length) }, (_, i) => ({ id: `seat:${i}`, name: "Bot" }))],
+    [who, link, at]
+  );
+  const [mineQ, setMineQ] = useState<{ n: number; a: 0 | 1 } | null>(null);
+  const clock = useCallback(() => link.time(), [link]);
+  const z = useQuiz({ told: link.s, pool: r.pool, at: clock, who, mine: mineQ, on: m.quiz && m.started == null });
+  const quiz = !!z?.q;
+  const right = z?.table.find((x) => x.id === link.s.me)?.right ?? 0;
+  const said = quiz && z!.phase === "over" && z!.mine != null ? (z!.mine === z!.q!.right ? `You got it. ${right} right` : "Not that one") : null;
+  const crowned = useMemo(() => new Set(z?.crowns ?? []), [z?.crowns]);
+  const was = useContext(CrownContext);
+  const [short, setShort] = useState(() => innerHeight / textScale() < 700);
+  useEffect(() => {
+    const on = () => setShort(innerHeight / textScale() < 700);
+    addEventListener("resize", on);
+    return () => removeEventListener("resize", on);
+  }, []);
+  const page = (
+    <main data-open-lobby={who.length} className={`dark relative isolate flex h-[100dvh] min-h-[520px] flex-col overflow-hidden text-white ${left != null && left <= 700 ? "" : "bg-[#06080c]"}`}>
+      <span className="absolute inset-0 -z-10">
+        <Fields sides={teams.map((t) => ({ color: t[1] || null }))} parted={left != null && left <= 700} />
+      </span>
+      {tick != null && tick > 0 && tick <= 3 && (
+        <span className="pointer-events-none absolute inset-x-0 top-8 grid h-[232px] place-items-center" aria-live="assertive">
+          <b key={tick} data-count={tick} className="type-score gl-240 gl-count">
+            {tick}
+          </b>
+        </span>
+      )}
+      <div className={`flex min-h-0 flex-1 flex-col transition-opacity duration-200 ${left != null && left <= 700 ? "pointer-events-none opacity-0" : ""}`}>
+        <header className={`flex items-start justify-between gap-3 px-4 pt-[calc(12px+env(safe-area-inset-top,0px))] ${quiet}`}>
+          <span className="min-w-0 flex-1">
+            <h1 className="type-caption gl-22 truncate leading-none">{gameLine(teams)}</h1>
+            <button type="button" data-people-open onClick={onPeople} disabled={who.length < 2} className="nd-press relative mt-1.5 flex items-baseline gap-1 text-row font-semibold after:absolute after:-inset-x-2 after:-inset-y-2.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-white">
+              {who.length > 1 ? (
+                <>
+                  <b className="type-num gl-20 leading-none">{who.length}</b> here, open to everybody
+                  <ChevronDown className="size-4 self-center" strokeWidth={2.75} aria-hidden />
+                </>
+              ) : (
+                "Open to everybody"
+              )}
+            </button>
+          </span>
+          <button type="button" data-leave onClick={onLeave} aria-label="Leave" className="nd-press grid size-11 flex-none place-items-center rounded-full bg-[#06080c]/55 focus-visible:outline-2 focus-visible:outline-white">
+            <X className="size-5" aria-hidden />
+          </button>
+        </header>
+        <div className={`px-4 ${short && quiz ? "mt-1" : "mt-4"} ${quiet}`}>
+          <Until starts={starts} now={at} begun={r.begun} />
+        </div>
+        <div className={`flex min-h-0 flex-1 flex-col ${quiz ? "[clip-path:inset(-300px_-16px_0)]" : ""}`}>
+          <Crowd people={people} grey={quiz ? z!.grey : undefined} run={quiz ? z!.run : null} fate={quiz ? z!.fate : null} falls={z?.falls} on={{}} hops={{ [link.s.me!]: hops }} onTap={(id) => (id === link.s.me ? setHops((n) => n + 1) : ((w) => w && onOne(w))(who.find((w) => w.id === id)))} tapWords="Who’s that?" bubbles={up.map((l) => ({ id: l.id, who: l.who, text: l.text }))} onBubble={(id) => ((w) => w && onOne(w))(who.find((w) => w.id === id))} className="mx-4 mt-1 min-h-0 flex-1" />
+          {card && (
+            <div className="relative z-40">
+              <div className="absolute inset-x-1 bottom-0">{card}</div>
+            </div>
+          )}
+          {said && (
+            <p key={z!.k} role="status" data-own={z!.mine === z!.q!.right ? "right" : "wrong"} className={`gl-roll relative z-[31] mb-1.5 px-4 text-center text-body-small font-bold ${quiet}`}>
+              {said}
+            </p>
+          )}
+          {quiz && !z!.rest && (
+            <div className={`relative z-[31] flex-none px-4 ${quiet}`}>
+              <Trivia
+                z={z!}
+                small={short}
+                onPick={(a) => {
+                  setMineQ({ n: z!.k, a });
+                  setHops((n) => n + 1);
+                  link.send({ k: "t", n: z!.k, a });
+                }}
+              />
+            </div>
+          )}
+          {quiz && z!.rest && (link.s.quiz!.k + 1 < link.s.quiz!.ids.length || link.s.quiz!.ids.length < QUIZ.ever) && (
+            <div className={`relative z-[31] flex-none px-4 ${quiet}`}>
+              <button type="button" data-more onClick={() => link.send({ k: "more", ...(r.pool && link.s.quiz && link.s.quiz.k + 1 >= link.s.quiz.ids.length && { ids: moreOf(r.pool, m.code, link.s.quiz.ids) }) })} className="nd-press h-12 w-full rounded-[3px] bg-[#0b1018]/90 text-row font-bold focus-visible:outline-2 focus-visible:outline-white">
+                More trivia
+              </button>
+            </div>
+          )}
+        </div>
+        <div className={`flex-none ${quiet}`}>{along}</div>
+        {tick != null && <p className="absolute inset-x-0 bottom-10 text-center text-body font-bold">Everyone starts with 200 points</p>}
+        <div className={`relative flex-none px-4 pb-[calc(12px+env(safe-area-inset-bottom,0px))] pt-2.5 ${quiet}`}>
+          <Say dark {...saying}>
+            {lines.length > 0 && (
+              <button type="button" data-talk-open={lines.length} onClick={() => (setRead(lines.length), onTalk())} aria-label={`Everything said, ${lines.length}`} className="nd-press relative grid size-12 flex-none place-items-center rounded-full bg-[#06080c]/65 focus-visible:outline-2 focus-visible:outline-white">
+                <MessageSquare className="size-5" aria-hidden />
+                {lines.length > read && <span className="type-num absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-white px-1 text-detail leading-none text-[#06080c]">{lines.length - read}</span>}
+              </button>
+            )}
+          </Say>
+          {/* For whoever's never seen one; there's no host here to ask. */}
+          <button type="button" data-how onClick={() => setHow(true)} className="nd-press relative mx-auto mt-2.5 block text-body-small font-bold underline underline-offset-4 after:absolute after:-inset-x-4 after:-inset-y-2.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-white">
+            How it works
+          </button>
+        </div>
+      </div>
+      <Sheet open={how} onClose={() => setHow(false)} title="How it works">
+        <How back={false} />
+      </Sheet>
+    </main>
+  );
+  // Round it whether or not there's a question: taken off and put on again, everything in here would start over, and a sheet that's open would shut.
+  return <CrownContext value={quiz ? crowned : was}>{page}</CrownContext>;
+}

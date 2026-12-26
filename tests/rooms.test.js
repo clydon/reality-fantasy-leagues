@@ -274,6 +274,27 @@ test("closed-is-closed: the room's clock shuts it, and an answer a second late, 
   assert.ok(!r.host.s.calls[2].said.some((x) => x.who === dee.me));
 });
 
+test("dead-zone, down the old line: the answer that was waiting in it is believed for ten seconds; past that it's believed when it's said again on another", () => {
+  const r = room();
+  const [mo, dee, kit] = ["Mo", "Dee", "Kit"].map((n) => r.phone(n));
+  r.start();
+  const said = (k, p) => r.host.s.calls[k].said?.find((x) => x.who === p.me);
+  r.ask("b0", mo, kit);
+  const t = r.now + 20_000;
+  r.on(28_400);
+  dee.send({ k: "a", q: "b0", a: "yes", b: 20, at: t });
+  assert.deepEqual([said(0, dee)?.answer, said(0, dee)?.t], ["yes", t], "three seconds after it shut, on a line that never seemed to go");
+  r.on(5 * MIN);
+  r.ask("b1", mo, kit);
+  const t1 = r.now + 3_000;
+  r.on(45_000);
+  dee.send({ k: "a", q: "b1", a: "yes", b: 20, at: t1 });
+  assert.equal(said(1, dee), undefined);
+  dee.id = null;
+  dee.join();
+  dee.send({ k: "a", q: "b1", a: "yes", b: 20, at: t1 });
+  assert.equal(said(1, dee)?.answer, "yes");
+});
 test("dead-zone: tapped in time and held up by no signal, it counts for five minutes; a phone that was connected is still late", () => {
   const MOST = 8;
   const r = room();
@@ -326,13 +347,13 @@ test("dead-zone: tapped in time and held up by no signal, it counts for five min
   mo.join();
   mo.send({ k: "a", q: "p5", a: "yes", b: 40, at: t5 });
   assert.equal(said(5, mo), undefined);
-  // Down and back before it shut, then a second late: that's late.
+  // Down and back before it shut, then more than ten seconds late: that's late.
   r.ask("p6", dee, kit);
   mo.drop();
   r.on(5_000);
   mo.join();
   const t6 = r.now;
-  r.on(21_500);
+  r.on(31_500);
   mo.send({ k: "a", q: "p6", a: "yes", b: 40, at: t6 });
   assert.equal(said(6, mo), undefined);
   // Everybody else was in, so it shut early: a phone in a tunnel couldn't know, and has the whole of its time.
@@ -408,6 +429,18 @@ test("trivia: nobody sees what anybody said till it's up, it waits for nobody, a
   mo.send({ k: "more" });
   r.on(1_000);
   assert.equal(mo.s.quiz.k, k + 1);
+  // All there was has been asked: it waits, and whoever wants more says what (and where a page doesn't, it's the first ones again).
+  const all = r.room.s.quiz.ids.length;
+  for (let i = 0; i < 400 && !(r.room.s.quiz.rest && r.room.s.quiz.k + 1 === r.room.s.quiz.ids.length); i++) {
+    if (r.room.s.quiz.rest) mo.send({ k: "more" });
+    if (!r.room.s.quiz.shut) mo.send({ k: "t", n: r.room.s.quiz.k, a: 0 });
+    r.on(1_000);
+  }
+  assert.deepEqual([mo.s.quiz.k + 1, mo.s.quiz.rest], [all, true]);
+  const others = ["sacks:91:92", "sacks:93:94", "sacks:95:96"];
+  mo.send({ k: "more", ids: others });
+  r.on(1_000);
+  assert.deepEqual([r.host.s.quiz.k, r.host.s.quiz.ids.slice(all), !!r.host.s.quiz.rest], [all, others, false]);
   // Somebody late has what everybody's said so far, so the same crown.
   assert.deepEqual(r.phone("Dee").s.quiz.said, r.room.s.quiz.said);
   // Off for everyone, and gone the moment it starts.
@@ -1175,13 +1208,13 @@ test("talk, in a crowd: whoever goes on typing waits twice as long each time, wh
     assert.equal(r.host.s.lines.at(-1).text, "good game everyone", "somebody else isn't slowed by it");
     return said;
   };
-  assert.ok(all(5) >= 45, "among five friends, one every five seconds till the night's fifty");
+  assert.ok(all(5) >= 50, "among five friends, one every five seconds");
   assert.ok(all(25) >= 45, "and a friends' room that's full");
   const crowd = all(40);
   assert.ok(crowd >= 5 && crowd <= 12, `in a crowd of forty: ${crowd} in five minutes`);
 });
 
-test("talk, lobby-talk: five seconds between, a line long, no links, handles or long numbers, fifty a night, and one that's stopped is told", () => {
+test("talk, lobby-talk: five seconds between, a line long, no links, handles or long numbers, a hundred and twenty a night, and one that's stopped is told", () => {
   const r = room();
   const mo = r.phone("Mo");
   for (let i = 0; i < 20; i++) mo.closed ?? mo.send({ k: "say", x: `Shouting ${"abcdefghijklmnopqrst"[i]}` });
@@ -1189,7 +1222,7 @@ test("talk, lobby-talk: five seconds between, a line long, no links, handles or 
   assert.equal(mo.no.why, "soon");
   assert.ok(mo.no.wait > 0 && mo.no.wait <= 5_000);
   const dee = r.phone("Dee");
-  for (const x of ["go to foo.com", "https://x.y", "@bigtuna", "call 212 555 0147", "two one two five five five oh one four seven", "f u c k", "ｆｕｃｋ", "kys", "", "   ", null, 7]) {
+  for (const x of ["go to foo.com", "https://x.y", "@bigtuna", "call 212 555 0147", "two one two five five five oh one four seven", "k y s", "ｋｙｓ", "kys", "", "   ", null, 7]) {
     r.on(5_100);
     assert.ok(dee.send({ k: "say", x }).no, JSON.stringify(x));
   }
@@ -1212,8 +1245,8 @@ test("talk, lobby-talk: five seconds between, a line long, no links, handles or 
   r.on(5_100);
   assert.equal(dee.send({ k: "say", x: "Why" }).no.why, "not-now");
   const kit = r.phone("Kit");
-  for (let i = 0; i < 60; i++) (r.on(5_100), kit.send({ k: "say", x: `Again ${i}` }));
-  assert.equal(r.room.s.lines.filter((l) => l.who === kit.me).length, 50);
+  for (let i = 0; i < 130; i++) (r.on(5_100), kit.send({ k: "say", x: `Again ${i}` }));
+  assert.equal(r.room.s.lines.filter((l) => l.who === kit.me).length, 120);
   assert.equal(kit.no.why, "lots");
   assert.ok("text" in textOf("It’s 27-24 with 2:10 left, 4th and 12 at the 35"));
 });

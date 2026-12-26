@@ -5,7 +5,7 @@
 // run, each as long after as they took to tap, and the last goes alone: nobody has to be told who that was (the user, 2026-12-23: "We don't need to
 // label the time"). Then the wrong half drops open.
 import { useEffect, useMemo, useState } from "react";
-import { Check } from "lucide-react";
+import { Check, Users } from "lucide-react";
 import { QUIZ, type Who } from "../../../rooms/src/protocol";
 import { Face } from "../../new/show/parts";
 import { headshotOf } from "../../new/sports/midgame/parts";
@@ -136,7 +136,10 @@ export function Trivia({ z, small, onPick }: { z: Quizzing; small: boolean; onPi
         {over && (
           <span className={`gl-roll mt-1.5 flex items-baseline gap-2 whitespace-nowrap leading-none ${i ? "justify-end" : ""}`}>
             <b className="type-num gl-22 leading-none">{a.n}</b>
-            <span className="text-detail font-semibold text-white/85">{z.counts[i]} of you</span>
+            <span className="text-detail font-semibold text-white/85">
+              <Users className="mr-1 hidden size-3 align-[-1px] max-[374px]:inline" strokeWidth={3} aria-hidden />
+              {z.counts[i]} <span className="max-[374px]:sr-only">of you</span>
+            </span>
           </span>
         )}
       </span>

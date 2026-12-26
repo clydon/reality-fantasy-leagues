@@ -10,7 +10,7 @@ import { countOf, standingOf, type Standing } from "../lib/sports/call-view";
 import { fits, ledgerOf, START, TAP, tableOf, type Bet, type NightRow, type PointAnswer, type PointCall } from "../lib/sports/call-points";
 import type { ProjectedPlayer } from "../lib/sports/projections";
 import type { Play } from "../lib/sports/sport";
-import { answerOf, COMPUTERS } from "./computers";
+import { answerOf, COMPUTERS, type Computer } from "./computers";
 import { inputOf, type Facts } from "./facts";
 
 export const YOU = "you";
@@ -110,6 +110,14 @@ export class Alone {
   version = 0;
   /** With people, over a room (room/together.ts), and not with the computers. */
   readonly room: boolean = false;
+  /** What's tapped with no signal still counts once it's back: among friends (room.ts `held`), never among strangers. */
+  get late() {
+    return this.room;
+  }
+  /** Yours, tapped in time, that got to the room too late to count. */
+  came2late(a: Asked, now: number): boolean {
+    return void a, void now, false;
+  }
   /** A tap's answered at once, not at the clock's next step: the screen's to set. */
   tapped: (() => void) | null = null;
   /** Live: when the newest play came in while you were here (this phone's clock), and when this began. */
@@ -492,18 +500,21 @@ export class Alone {
     for (const a of this.saved.asked) {
       const st = this.standing(a, now);
       const known = st.answer && (a.told || !a.mine);
-      const answers: PointAnswer[] = [];
-      // Each computer bets what it had when this was asked: only what was settled by then.
-      const then = out.map((c) => (c.settled != null && c.settled <= a.q.at ? c : { ...c, right: null, off: false, settled: null }));
-      for (const c of COMPUTERS) {
-        const l = ledgerOf(then, c.id);
-        const said = a.q.odds && answerOf(c, `${this.saved.event}:${a.q.id}`, a.q.odds, l.bank, l.left);
-        if (said) answers.push({ who: c.id, name: c.name, you: false, answer: said.answer, bet: said.bet, t: a.q.at });
-      }
+      const answers = this.botsSay(COMPUTERS, a, out);
       if (a.mine) answers.push({ who: YOU, name: "You", you: true, ...a.mine });
       out.push({ at: a.q.at, odds: a.q.odds, right: known ? [st.answer!] : null, off: !!known && st.answer === "off", settled: known ? (st.at ?? a.q.at) : null, answers });
     }
     return out;
+  }
+
+  /** What some computers say to one, each betting what it had when this was asked: only what was settled by then. */
+  protected botsSay(bots: Computer[], a: Asked, before: PointCall[]): PointAnswer[] {
+    const then = before.map((c) => (c.settled != null && c.settled <= a.q.at ? c : { ...c, right: null, off: false, settled: null }));
+    return bots.flatMap((c) => {
+      const l = ledgerOf(then, c.id);
+      const said = a.q.odds && answerOf(c, `${this.saved.event}:${a.q.id}`, a.q.odds, l.bank, l.left);
+      return said ? [{ who: c.id, name: c.name, you: false, answer: said.answer, bet: said.bet, t: a.q.at }] : [];
+    });
   }
 
   /** What's left to bet, with the one that's up put back. */

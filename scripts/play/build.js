@@ -274,6 +274,8 @@ function locked(meta, out) {
 (async () => {
   fs.rmSync(OUT, { recursive: true, force: true });
   fs.mkdirSync(path.join(OUT, "_"), { recursive: true });
+  // Which games have numbers behind them (scripts/play/numbers.js writes the rest): none, till it's been.
+  fs.writeFileSync(path.join(OUT, "_", "n-all.js"), "export default [];\n");
   const code = await esbuild.build({ ...common, entryPoints: Object.fromEntries(PAGES.map((p) => [p.id, path.join(p.dir, "main.tsx")])), outdir: path.join(OUT, "_"), format: "esm", splitting: true, minify: !process.argv.includes("--plain"), target: ["es2021", "safari16.4"], entryNames: "[name]-[hash]", chunkNames: "[name]-[hash]", metafile: true, publicPath: `${BASE}_/` });
   const all = code.metafile.outputs;
   locked(code.metafile, OUT);

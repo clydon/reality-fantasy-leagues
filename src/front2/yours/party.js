@@ -26,12 +26,12 @@ const PARTY = ROOMS
       doors: `<a class="k-go" href="${PLAY}#start" data-door="room">Start a room</a><a class="p-alone" href="${PLAY}#bots" data-door="play">Nobody around? Play against bots</a>`,
     }
   : {
-      all: [bot("Rex"), bot("Joy"), YOU, bot("Ada"), bot("Max"), bot("Gus"), bot("Ivy")],
-      piles: [[0.13, 0], [0.13, 1], [0.38, 0], [0.38, 1], [0.63, 1], [0.63, 0], [0.88, 0]],
-      says: { 1: "Always says yes", 4: "Just guesses" },
+      all: [bot("Rex"), bot("Joy"), YOU, bot("Gus"), bot("Ivy")],
+      piles: [[0.17, 0], [0.17, 1], [0.5, 0], [0.83, 0], [0.83, 1]],
+      says: { 1: "Always says yes", 4: "Never bets big" },
       after: {},
       heads: ["Rex bets big.<br>Gus loves a long shot.", "Call what<br>happens next."],
-      lines: ["Six bots are always up for a football game. You’re in within ten seconds, with no account.", "A real game, one question at a time, and all of you at the same moment."],
+      lines: ["Four bots are always up for a football game. You’re in within ten seconds, with no account.", "A real game, one question at a time, and all of you at the same moment."],
       wait: "They’re in already",
       doors: `<a class="k-go" href="${PLAY}#bots" data-door="play">Play now</a>`,
     };

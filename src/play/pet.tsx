@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, type CSSProperties } from "react";
+import { BOT_FACE } from "../lib/faces";
 import { inkOn } from "../lib/people";
 import { faceUri } from "../new/ui/face-art";
 import { COMPUTERS } from "./computers";
@@ -39,6 +40,8 @@ export function Pet({ id, size = 34 }: { id: string; size?: number }) {
   const crowned = useContext(CrownContext).has(id);
   const face = useContext(FacesContext).get(id);
   const c = COMPUTERS.find((x) => x.id === id);
+  // A place in a public lobby nobody's come to yet: a robot, and no name of its own till there's a table to be on.
+  if (id.startsWith("seat:")) return <Face face={BOT_FACE} colour="#1a2030" size={size} />;
   const who = c ?? face ?? me;
   return (
     <span className="relative block flex-none" style={{ width: size, height: size }} data-pet={who?.face ?? ""} data-computer={c?.name} aria-hidden>

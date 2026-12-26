@@ -253,6 +253,156 @@ number alone; each phone writes them out from its own numbers. It starts by itse
 `party`). Its scripts and pictures come from /play's own two folders, it may ask ESPN, the rooms and, since `kept-nights`, one folder of ours (`/api/party/`), and a window of the app's opened from it can't be read. The build refuses a page with any other of our
 routes in it. Every route was tried from its own console, every way a page has (`check-rooms-page.js lock`).
 
+## The public lobby
+
+> The user, 2026-12-25: "when joining the /play url you can join anonymously or as a signed in user to a public lobby ... New lobbys will be created as others are filled", "it's not created until someone
+> actually joins", "yes, build the lobby, typing for any user but we should censor hate speech and slurs", and "maybe 4 (5 players total) And they get replaced as people come in". Drawn:
+> `src/new/dev/board-lab/public-lobby.tsx` (`pub-*`). Branch `public-lobby`. **This takes the place of "Public rooms" below** where the two differ. Off till it's turned on.
+
+**A lobby is a room with no host** (`rooms/src/room.ts`, `public`): the same questions, trivia, talk and points. **The desk that gives out the seats** is one small object for them all
+(`rooms/src/lobbies.ts`): which there are, how many are in each, what the day has left. A phone asks it for a seat (`POST /seat`), is given a lobby's name, and connects to that
+(`/l/<name>`); the lobby itself keeps the seat a minute while the phone's on its way. Asked one at a time for a game, so two people at the same moment are in one lobby.
+
+| What a host settles | Here |
+|---|---|
+| Who comes in | Anybody; a hundred, then the next opens. Somebody's put where there's company first (under 12), then in the fullest with a seat |
+| Starting it | It starts as the phones' plays do: two of them say so, or one in ten, on different connections. Alone, your own word; beside a phone that never says, 45 seconds after it was to begin |
+| The first question | Whoever's been there longest asks it, and the next along every four seconds if nothing comes |
+| Trivia | The first phone deals it. A phone that can't make sense of what was dealt says what it'd ask, and enough of those deal it again |
+| Closing it | An hour after the final, by enough of their plays (a third of whoever's looking), never inside two hours of the start |
+
+**Never fewer than five.** Four bots with somebody alone, and each person who comes has one's place: whichever was doing worst as they came, with its points (`together.ts` `leaving`, the
+same on every phone). Playing alone has the same four.
+
+**The same seat.** Which lobby you were in is kept with your key on the phone: closed, reloaded, no signal or left, it's the same seat and points till it closes.
+
+**A face they made, never a photo** (the user, 2026-12-25; animals till the faces came the same night): what strangers see of anybody in a lobby is that face, its colour and the name they go by there, signed in or not. The room is told nothing else, so
+it has nothing else to pass on.
+
+### A record of a night (BACKLOG 1024; not built)
+
+As a room closes it still has every question with its odds, everybody's answer, how much and how long into it, the trivia and the picks. With each person a number of their own and no name, animal, connection or line of
+talk, a hundred people's whole night is **24 KB, 8 packed** (5 without the trivia); a party of six is about 1. Two hundred full nights are under 2 MB.
+
+- **When:** in `RoomObject.over()` (`rooms/src/worker.ts`), before the room's store is emptied. It's the one moment it's all there and nobody's in it.
+- **Where:** a bucket at Cloudflare (R2, 10 GB free) is the least to go wrong: one write a night, and it doesn't need our server to be up at one in the morning. A row a night in the lobbies' own desk (`lobbies.ts`) does as
+  well, with nothing new to set up, up to 2 MB a row. Either's read by our own server with the key it has.
+- **What it needs first:** a line in the small print saying nights are kept, nameless, to teach the bots. A question's body has the players' names, which are public; nobody's own words are in any of it.
+
+### Playing along
+
+Five small things to be in on beside the questions, in a lobby and in friends' parties alike (`src/play/room/along.ts`, `along-parts.tsx`): **Pick a few** (three players, sharing's fine, their fantasy points added up by
+the app's own one-game table), **Who wins**, **Three picks** (winner, the most fantasy points, over or under the book's total), **Touchdowns** (three players, a point for each they score) and **Squares** (one each, tapped or
+dealt; 20 points a quarter, 40 at the final). The room keeps each pick with when it came, says only how many are in, and hands everybody's round as it begins. Every phone works out the rest from the plays, and leaves out a
+pick stamped after the first of them. The squares' numbers come from a seed the room draws as it begins. They're apart from the 200 points: two totals would be two winners.
+
+### Talk, and trouble
+
+- **A slur or hate said without one never leaves the room.** Whoever wrote it isn't told: it's on their own phone as if it was said. The third, and nobody hears them for the night, their reactions either; they play on.
+  Another name on the same connection, in this lobby or the next, is the same person. Swearing's fine. Among friends it's still said that it won't go, and nobody's silenced behind their back.
+- **The filter** (`rooms/src/filter.ts`): English, Spanish and French; look-alike letters, figures for letters, stars, spaces, dots, marks nobody can see and a line through it undone; hate said without a slur by its shape ("get rid of all the …"). Held against 5,318 players and
+  every team in four leagues, 32,329 American towns, the 50,000 commonest words of three languages, and 23,570 lines from real game threads (10 stopped, each of them rightly): `scripts/dev-test/filter-words.js`.
+- **Reports:** three different people, or one in ten of a crowd, one voice a connection, who've been there ten minutes or were there first. The lines it was about go from every phone but theirs.
+- **The desk** has each with the line and the two before it, why, and one button: Silence for whoever's been reported, which is as if the filter had, and Undo once they are. Kept two weeks.
+
+### Reddit, a play at a time
+
+`src/lib/server/lobby-reddit.ts`: every 30 seconds, for up to eight games whose lobby has a real person in it, our server reads the two teams' game threads (the couches' own reader, which keeps one read a thread for
+everybody) and the game's plays (the live route's own), picks at most one comment a play, or one a side on a score, and hands it to the rooms. The room holds it to the talk's own filter, and with eight lines from people since
+the play takes none but a score's. Each phone shows it under its play at its own television's time, with one switch, Reddit, on to begin with.
+
+| | One game (3½ hours) | Ten at once (eight are read) |
+|---|---|---|
+| Asked of Reddit | about 900 | 32 a minute: a third of the 1,000 in ten minutes the site may ask, and the couches' own reads of the same threads aren't asked twice |
+| Asked of ESPN | about 420 | 16 a minute |
+| Told to the rooms | about 100 | 5 a minute |
+
+`LOBBY_REDDIT=off` in the site's settings stops it. With Reddit away there are none, and nothing says so.
+
+### Numbers, for whoever wants them
+
+> The user, 2026-12-25, of the drawing (`src/new/dev/board-lab/lobby-data.tsx`): "yes, build all three as drawn."
+
+Nothing's shown till it's asked for, and it's yours alone. The small chart on an open question puts what's behind it under it, a column an answer (this season, the last five, today), and stays on for the night
+(`keep.ts` `readChart`); in Pick a few it's each player's last five and how hard tonight's other side is on whoever plays there. A tap on somebody in a play is that player, on the score the two teams side by side (today, this season),
+and on your points your own night.
+
+| | From |
+|---|---|
+| Today, for a player or a team | The plays this phone has shown (`src/play/room/numbers.ts` `todayOf`), so a television that's behind is told nothing early. ESPN's own count where the phone's up to the minute and the two agree |
+| The season, the last five, home and away, how hard a side is on a position | One small file a game, made beforehand from every final of the season by `scripts/play/numbers.js` (7 KB; `play/_/n-<event>.js`) |
+| Your night | The room's own answers. "Everybody" is the people, never the computers |
+
+- **Never a made-up one.** A row that isn't known isn't there; a game with no file has no chart button. A file's made only for the next game each of its teams plays, so none is ever a game behind.
+- **Made with each release** (`scripts/server/build.sh`), for each team's next game in the coming eight days. A release that ESPN doesn't answer goes out without them. *A week's games have none till there's a release after the week before's.*
+- **Counted against ESPN's own totals** on 13 games: yards to the yard, third downs, the red zone and turnovers within one, the clock within a minute. First downs come out up to four away (a flag's), so those are only ever ESPN's.
+
+### What somebody could still do to a lobby
+
+Each tried (`tests/lobbies.test.js`, `lobbies-talk.test.js`, `rooms-night.test.js`), with what's left:
+
+| They try | What happens | What's left |
+|---|---|---|
+| Fill one with made-up people | Eight from a connection, the fourth on one every four seconds; forty from one provider's corner of the net; twenty-four in all as they come and go. A seat that lets three questions by gives up its place in the count, and the next lobby opens | Somebody with thirteen connections can crowd one. Real people are put in the next |
+| Use up the day | Lobbies have a share of it, and a seat isn't given that the day can't see through. Six first-ins a connection | Some 1,600 seats' worth, from 200 connections, would shut lobbies for the day. Friends' parties go on |
+| Make up a question | It can't open on one connection's word, can't stand in a real one's way, and no phone shows one its own plays wouldn't ask | In a lobby of two, one of them can delay a question by six seconds |
+| Start or close it for everybody | Two connections, or a tenth, have to say it's begun; a third to say it's over, never inside two hours | Two people in a small one could start it early: it waits with nothing asked |
+| Say who's winning, or what they picked | Nobody's phone reads what another's says it scored; a late pick counts for nobody | |
+| Answer late from a dead zone | Ten seconds after it's shut, from a phone whose line was down, and never put further back than ten seconds | Longer than that costs them the question, and their own screen says it got there too late |
+| Say their television's behind to have longer | An answer after the play that settled it counts for nothing | A few plays' more to go on, up to a minute |
+| Watch on something faster than everybody's | Nothing stops it | The same few plays |
+| Play both sides on two phones | One loses what the other wins | |
+| Get a slur past the filter | Reports, Hide, and the desk | New words, pictures made of letters, and languages it hasn't got (it has three) |
+| Talk somebody into saying who they are | No private messages, links, handles or long numbers | Nothing stops a town, a school or a first name being typed to everybody |
+| Silence somebody for fun | It takes three connections that have been there ten minutes | Three friends can, for that night. Undo's on the desk |
+| Find out they're silenced | Nothing they're sent says so | A second phone on another connection shows it |
+
+### The ways into one from inside the app
+
+**`GET /api/sports/lobbies`** (`src/lib/server/lobbies.ts`): every lobby with somebody in it, in one answer, the same for everyone and open signed out.
+
+```
+{ "open": true, "games": [{ "league": "football/nfl", "event": "401873137", "here": 12, "href": "/play#join-401873137" }] }
+```
+
+- **`open`** false: there's nothing to offer (they're off, used up for today, or the rooms aren't answering). True: any football game that's on or still to come today can be joined at
+  `/play#join-<event>`, listed or not; the first one in makes it. An `event` is ESPN's id.
+- **`here`** is people, never computers, in the one you'd be put in. A game nobody's in isn't listed: say nothing about how many.
+- **One ask a page, never one a game.** The edge keeps it ten seconds, and this machine asks Cloudflare at most once in ten seconds while anybody's looking, once a minute while there are none, and never when nobody is.
+- **On a development PC** it says none, unless `ROOMS_URL` is a local Worker's address and `ROOMS_ON_FILE` a file that's there.
+
+### What it takes of the free day
+
+Counted on the real code with `scripts/dev-test/lobby-cost.js`: a hundred people from half an hour before a game to its end, two in three answering, one in five talking, phones locked and
+picked up every eighteen minutes.
+
+| | A free day | A person | Set aside for a seat | Public lobbies may have |
+|---|---|---|---|---|
+| Requests (each message counted as one) | 100,000 | 37 | 110 | 60,000 |
+| **Rows written** | **100,000** | 19 | 41 | 45,000 |
+| Time awake | 29 hours of one room | 21 seconds | 62 seconds | 15 hours |
+
+**What's set aside is from a real night,** not that count: Rams at Seahawks, December 25, 2026, an hour before it to the final on this PC's own rooms, some ninety-five in it at a time and 382 through it, ninety of them talking.
+13,443 requests, 3,870 rows, 98 minutes awake. By it lobbies hold **some 545 people a day**, five full ones, till it's known how Cloudflare counts a message; if twenty are one, the rows are next, at about 1,100 people.
+
+- **Rows are a limit nobody had counted.** Past them no room can so much as open. A friends' room wrote a row for each part of itself that changed and one for each alarm; every room is
+  one row now, and a lobby writes once in three seconds at most.
+- **A friends' party, an hour of it, as it's been live since December 25 and as it is here** (`scripts/dev-test/party-cost.js`: the phones' own code over a real game, ten minutes of the lobby and the first fifty of the game,
+  the same hour on both):
+
+  | | Requests | Rows, live | Rows, here | Such hours a free day holds, live | Here |
+  |---|---|---|---|---|---|
+  | 6 of them | about 420 | 734 | 471 | 136 | 212 |
+  | 25 of them | about 1,270 | 1,389 | 822 | 71 | 78 |
+
+  So the ones that are live were never near it: some twenty parties of twenty-five in a day, for a whole game each. With this the requests run out first.
+- **Ten games and 2,000 people** is four times what lobbies may have by that night's count, so most of them would be told they're full for today. Cloudflare says twenty messages
+  are billed as one and doesn't say whether the free day counts so; if it does, 2,000 people are a tenth of it.
+- **Before it's gone** the desk's Inbox has a line, from 70% on with how much, and it's in the log at 70, 90 and 100.
+- **When the share's gone** the door says so, with when they open again (midnight UTC, 7 PM in New York in winter) and that friends' parties are still open; nobody's put out of a lobby they're in.
+  Friends' parties always have the other 40,000. A seat isn't given unless the day can see it to the end.
+- **When the whole day's gone** nothing at Cloudflare answers: the door is as it was before there were any rooms to join, and says rooms are full for today.
+
 ## A night kept, and the couch line, as built (2026-12-25)
 
 Branch `kept-nights`, built, not released. **Migration 0521** and **a new Caddyfile** ([RELEASE-ROOMS.md](RELEASE-ROOMS.md), "A night kept"). The user, 2026-12-25: "If they want to ensure they don't lose progress they can optionally sign in or create an account", and "Yes build those"; the
@@ -487,6 +637,8 @@ Past 25 people, where the host has an account and the code's been read out to a 
 with one button: "14 people just came in. Remove all 14". And the host can have new letters at any time, from Your room.
 
 ### Public rooms
+
+> Drawn on December 22 and 23, 2026, and since then changed by the user: "The public lobby", above, is what's built. What still holds from here is the talk's rules, the reports and the desk.
 
 **One a game, fifty people.** Full, a second opens, and it says so as you land: "The first room's full, so this is a second one." Never a queue. Fifty is one number.
 
