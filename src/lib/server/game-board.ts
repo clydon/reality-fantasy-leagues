@@ -455,7 +455,8 @@ export function openOf(s: LeagueState, o: OpenWith): Open {
       const market = !!(StateLogic.gameOf(s) as unknown as Spec).get?.budget?.trade;
       open.out = { only: ["always", ...(lineup ? ["whenShort"] : []), ...(laterStage(o) ? ["refill"] : []), ...(market ? [] : ["none"])] };
       if (!market) {
-        open["waivers.swaps"] = { min: 0, max: 3 };
+        // (Never more than there are of them.)
+        open["waivers.swaps"] = { min: 0, max: Math.min(3, Math.max(1, StateLogic.rosterSize(s))) };
         if (StateLogic.AsYouGoLogic.swaps(s)) open["waivers.often"] = true;
       }
       if (StateLogic.AsYouGoLogic.inTurn(s)) open[StateLogic.AsYouGoLogic.fills(s) !== null ? "refill.first" : "replacements.first"] = true;
