@@ -1,239 +1,20 @@
 "use client";
+/* eslint-disable design-system/no-hand-typed-size -- a drawing: its sizes are what is being decided, and become steps when it is built */
 
 // Games for a show that's a story (docs/design-round/scripted-games-shape.md; BACKLOG 1085), drawn before anything's built: what each asks, how it's answered and how it comes out, for a made-up
 // couch on three shows that are nothing alike: Harry Potter (there's a book), Scrubs (a joke that comes back every week) and Stranger Things (a mystery). Harry Potter's Episode 3 hadn't aired
 // when these were drawn, so everything that "happened" here is made up. Pictures are the ones the app finds by itself (the characters' own, the show's art), given by --art and never kept in
 // the repo.
 //
-//   node scripts/dev-test/lab-static.js scripted-lab --art=<folder>      ?f=<frame>&show=hp|scrubs|st
-import type { CSSProperties, ReactNode } from "react";
-import { createContext, useContext } from "react";
-import { BookOpen, Check, ChevronLeft, ChevronRight, ExternalLink, MoreHorizontal, Pencil, Pin, Plus, RotateCcw, Send, Shuffle, X } from "lucide-react";
-import { faceUri } from "../../ui/face-art";
+// Who and what they're about is kit.tsx; settle.tsx is the answers; sip.tsx the drinking game. What ChatGPT's said to have found on Scrubs and Stranger Things is so (their transcripts); what the couch saw is made up.
+//
+//   node scripts/dev-test/lab-static.js scripted-lab --art=<folder>      ?f=<frame>&show=hp|scrubs|st (take a sip: survivor|deck|scrubs|nfl)
+import type { ReactNode } from "react";
+import { Check, ChevronRight, Pencil, Pin, Plus, Send, Shuffle, X } from "lucide-react";
 import { Btn } from "../../ui/parts";
-
-// ---------- who and what ----------
-
-type Who = "you" | "rose" | "mo";
-const PEOPLE: Record<Who, { name: string; face: string; colour: string }> = {
-  you: { name: "You", face: "fox.quiff.happy.smile", colour: "#30aff8" },
-  rose: { name: "Rose", face: "older.bun.glasses.smile", colour: "#c57eda" },
-  mo: { name: "Mo", face: "bear.beanie.shades.smirk", colour: "#f2804b" },
-};
-const Face = ({ who, size = 32, dim = false, ring = false }: { who: Who; size?: number; dim?: boolean; ring?: boolean }) => (
-  // eslint-disable-next-line @next/next/no-img-element -- drawn here, a data URL
-  <img src={faceUri(PEOPLE[who].face, PEOPLE[who].colour, size * 2)} alt={PEOPLE[who].name} style={{ width: size, height: size }} className={`flex-none rounded-[3px] ${dim ? "opacity-35 grayscale" : ""} ${ring ? "outline-2 outline-offset-1 outline-foreground" : ""}`} />
-);
-type Pic = string;
-/** Where the face is in each show's pictures, and how close to go. */
-const CROP: Record<string, { pos: string; origin: string; zoom: number }> = { hp: { pos: "50% 30%", origin: "50% 26%", zoom: 1 }, scrubs: { pos: "50% 8%", origin: "50% 12%", zoom: 1 }, st: { pos: "50% 22%", origin: "50% 34%", zoom: 1.06 } };
-/** A character's own picture, by the face; or the show's own art. */
-const Poster = ({ p, className = "", style, zoom = 1.28 }: { p: Pic; className?: string; style?: CSSProperties; zoom?: number }) => {
-  const s = useShow();
-  const art = /^(back|poster|wall)$/.test(p);
-  const file = s.id === "hp" ? p : p === "wall" ? "st-back-wall" : `${s.id}-${p}`;
-  const c = CROP[s.id];
-  return (
-    <span className={`block overflow-hidden bg-secondary ${/absolute/.test(className) ? "" : "relative"} ${className}`} style={style}>
-      {/* eslint-disable-next-line @next/next/no-img-element -- a drawing's own picture */}
-      <img src={`art/${file}.jpg`} alt="" className="absolute inset-0 size-full object-cover" style={art ? { objectPosition: s.backAt ?? "42% 30%" } : { objectPosition: c.pos, transform: `scale(${zoom * c.zoom})`, transformOrigin: c.origin }} />
-    </span>
-  );
-};
-
-interface Ask {
-  q: string;
-  p: Pic;
-  book?: boolean;
-  /** What each of the three said, then what's so, and why. */
-  said: Record<Who, boolean>;
-  is: boolean;
-  why: string;
-}
-interface Thought {
-  who: Who;
-  says: string;
-  p: Pic;
-  pays: 1 | 4 | 8;
-  got: "yes" | "half" | "no";
-  why: string;
-}
-type When = "Before you watch" | "While you watch" | "After you’ve seen it" | "All season";
-interface Part {
-  name: string;
-  line: string;
-  p: Pic;
-  when: When;
-  on: boolean;
-}
-interface Show {
-  id: "hp" | "scrubs" | "st";
-  name: string;
-  season: string;
-  /** The next one. */
-  ep: number;
-  /** How much its art's turned down behind words: a bright one more. */
-  dim: number;
-  day: string;
-  backAt?: string;
-  book: boolean;
-  parts: Part[];
-  asks: Ask[];
-  /** To start from, and what each would pay. */
-  starters: [string, Pic, 1 | 4 | 8][];
-  thoughts: Thought[];
-}
-const parts = (on: string[], pics: [Pic, Pic, Pic, Pic, Pic, Pic]): Part[] =>
-  (
-    [
-      ["Will we see it?", "Five yes or no’s", "Before you watch"],
-      ["I think…", "Your own guess, any words", "Before you watch"],
-      ["Every time", "Call the things it always does", "While you watch"],
-      ["The awards", "Hero, worst idea, best line", "After you’ve seen it"],
-      ["Season calls", "Five big ones, once", "All season"],
-      ["Theories", "Pin one. Early pays most", "All season"],
-    ] as [string, string, When][]
-  ).map(([name, line, when], i) => ({ name, line, when, p: pics[i], on: on.includes(name) }));
-const SHOWS: Record<string, Show> = {
-  hp: {
-    id: "hp", name: "Harry Potter", season: "Season 1", ep: 3, dim: 0, day: "Sunday", book: true,
-    parts: parts(["Will we see it?", "I think…", "The awards", "Season calls"], ["snape", "neville", "hagrid", "hermione", "harry", "albus"]),
-    asks: [
-      { q: "Does Harry get on a broom?", p: "harry", said: { you: true, rose: true, mo: true }, is: true, why: "In the first flying lesson" },
-      { q: "Does Snape take points off Gryffindor?", p: "snape", said: { you: true, rose: true, mo: false }, is: true, why: "Twice, both times Harry’s fault" },
-      { q: "Does Hermione get one wrong in class?", p: "hermione", said: { you: false, rose: false, mo: true }, is: false, why: "She answers four, all right" },
-      { q: "Does Peeves turn up?", p: "back", book: true, said: { you: true, rose: false, mo: false }, is: false, why: "Nobody mentions him" },
-      { q: "Does Hagrid say too much?", p: "hagrid", book: true, said: { you: true, rose: false, mo: true }, is: true, why: "Outside his hut, then changes the subject" },
-    ],
-    starters: [
-      ["Harry’s late for class", "harry", 1],
-      ["McGonagall smiles at somebody", "minerva", 4],
-      ["Draco says sorry", "draco", 8],
-    ],
-    thoughts: [
-      { who: "you", says: "Neville breaks something and Snape makes him pay for it", p: "neville", pays: 4, got: "half", why: "Neville melts a cauldron. Snape blames Harry" },
-      { who: "rose", says: "Ron gets a letter from his mum", p: "ron", pays: 1, got: "yes", why: "At breakfast, by owl" },
-      { who: "mo", says: "Dumbledore breaks one of his own rules", p: "albus", pays: 8, got: "no", why: "He’s only in it for a minute" },
-    ],
-  },
-  scrubs: {
-    id: "scrubs", name: "Scrubs", season: "Season 3", ep: 6, dim: 0.3, day: "when you like", backAt: "50% 40%", book: false,
-    parts: parts(["Will we see it?", "Every time", "The awards"], ["janitor", "elliot", "cox", "turk", "kelso", "jd"]),
-    asks: [
-      { q: "Does Dr. Cox call J.D. a girl’s name?", p: "cox", said: { you: true, rose: true, mo: true }, is: true, why: "Three of them, one after another" },
-      { q: "Does the Janitor get one over on J.D.?", p: "janitor", said: { you: true, rose: true, mo: false }, is: true, why: "With a mop and a wet floor sign" },
-      { q: "Does Kelso do something kind?", p: "kelso", said: { you: false, rose: true, mo: false }, is: false, why: "Not where anybody could see" },
-      { q: "Does Elliot lose her temper?", p: "elliot", said: { you: true, rose: false, mo: true }, is: true, why: "At a vending machine" },
-      { q: "Do they lose a patient?", p: "carla", said: { you: false, rose: false, mo: true }, is: false, why: "Everybody goes home" },
-    ],
-    starters: [
-      ["J.D. misses something obvious", "jd", 1],
-      ["Dr. Cox tells somebody well done", "cox", 4],
-      ["The Janitor’s nice to J.D.", "janitor", 8],
-    ],
-    thoughts: [],
-  },
-  st: {
-    id: "st", name: "Stranger Things", season: "Season 1", ep: 4, dim: 0.18, day: "Friday", backAt: "50% 25%", book: false,
-    parts: parts(["I think…", "Theories", "Will we see it?"], ["eleven", "dustin", "steve", "hopper", "will", "joyce"]),
-    asks: [
-      { q: "Do the lights flicker?", p: "wall", said: { you: true, rose: true, mo: true }, is: true, why: "Before the title’s even up" },
-      { q: "Does Hopper believe a kid?", p: "hopper", said: { you: false, rose: true, mo: false }, is: false, why: "He nearly does, twice" },
-      { q: "Does Eleven’s nose bleed?", p: "eleven", said: { you: true, rose: true, mo: true }, is: true, why: "In the garage" },
-      { q: "Does Dustin settle a fight?", p: "dustin", said: { you: true, rose: false, mo: false }, is: true, why: "Between Mike and Lucas" },
-      { q: "Does Nancy tell her mom the truth?", p: "nancy", said: { you: false, rose: true, mo: false }, is: false, why: "She says she’s at a friend’s" },
-    ],
-    starters: [
-      ["Hopper goes in on his own", "hopper", 1],
-      ["Steve does something brave", "steve", 4],
-      ["Every one of them tells the truth", "mike", 8],
-    ],
-    thoughts: [],
-  },
-};
-const ShowCtx = createContext<Show>(SHOWS.hp);
-const useShow = () => useContext(ShowCtx);
-const BOLD: Record<1 | 4 | 8, string> = { 1: "Likely", 4: "Bold", 8: "Wild" };
-
-// ---------- small pieces ----------
-
-const Phone = ({ children, h = 760, art, className = "" }: { children: ReactNode; h?: number; art?: { p: Pic; h: number; dim?: number }; className?: string }) => {
-  const s = useShow();
-  const more = art && /^(back|poster|wall)$/.test(art.p) ? s.dim : 0;
-  return (
-  <main data-frame className={`relative isolate mx-auto w-[412px] overflow-hidden bg-background text-foreground ${className}`} style={{ minHeight: h }}>
-    {art && (
-      <span aria-hidden className="absolute inset-x-0 top-0 -z-10 block" style={{ height: art.h }}>
-        <Poster p={art.p} className="absolute inset-0" zoom={1.12} />
-        <span className="absolute inset-0" style={{ background: `linear-gradient(180deg, rgba(8,10,16,${Math.min(0.85, (art.dim ?? 0.5) + more * 0.4)}) 0%, rgba(8,10,16,${0.3 + more}) 34%, var(--background) 98%)` }} />
-      </span>
-    )}
-    {children}
-  </main>
-  );
-};
-const Bar = ({ back = "Tonight", title, end }: { back?: string; title?: string; end?: ReactNode }) => {
-  const s = useShow();
-  return (
-  <div className="flex h-[52px] items-center gap-2 px-2 pt-1">
-    <span className="flex h-10 items-center gap-0.5 rounded-[3px] bg-black/35 pl-1.5 pr-3 text-row font-semibold">
-      <ChevronLeft className="size-5" aria-hidden />
-      {back}
-    </span>
-    <span className="min-w-0 flex-1 truncate text-center text-row font-semibold">{title ?? s.name}</span>
-    <span className="flex h-10 min-w-[72px] items-center justify-end pr-2">{end ?? <MoreHorizontal className="size-5" aria-hidden />}</span>
-  </div>
-  );
-};
-/** What a game with questions out of the book wears, everywhere it's shown. */
-const Book = ({ small = false }: { small?: boolean }) => (
-  <span data-book className={`inline-flex flex-none items-center gap-1.5 rounded-[2px] bg-[#f4b860] font-bold text-[#201303] ${small ? "h-[20px] px-1.5 text-[11px]" : "h-[26px] px-2 text-[13px]"}`}>
-    <BookOpen className={small ? "size-3" : "size-[15px]"} strokeWidth={2.5} aria-hidden />
-    Book spoilers
-  </span>
-);
-/** Yes and No, big enough for anybody: the one you're on is lifted, with a line along its top. */
-const YesNo = ({ on, h = 44, wide = false }: { on: boolean | null; h?: number; wide?: boolean }) => (
-  <span className={`flex gap-1.5 ${wide ? "w-full" : "flex-none"}`}>
-    {[true, false].map((v) => (
-      <span key={String(v)} className={`grid place-items-center rounded-[3px] text-row font-bold ${wide ? "flex-1" : "w-[52px]"} ${on === v ? "chosen" : `bg-secondary ${on === null ? "" : "text-muted-foreground"}`}`} style={{ height: h }}>
-        {v ? "Yes" : "No"}
-      </span>
-    ))}
-  </span>
-);
-/** What a guess pays: three steps, the one it's on lifted. */
-const Pays = ({ n, reading = false }: { n: 1 | 4 | 8; reading?: boolean }) => (
-  <div className="flex gap-1.5" aria-label={`Pays ${n}`}>
-    {([1, 4, 8] as const).map((x) => (
-      <span key={x} className={`flex h-[54px] items-center justify-between rounded-[3px] px-3 ${x === n && !reading ? "chosen flex-[1.55]" : "flex-1 bg-white/[.06] text-muted-foreground"}`}>
-        <span className="text-body-small font-semibold">{BOLD[x]}</span>
-        <b className={`type-num ${x === n && !reading ? "text-[30px]" : "text-[22px]"}`}>{x}</b>
-      </span>
-    ))}
-  </div>
-);
-const Quote = ({ children, size = 27 }: { children: ReactNode; size?: number }) => (
-  <p className="font-semibold leading-[1.16] tracking-[-.01em] [text-wrap:pretty]" style={{ fontSize: size }}>
-    <span className="text-muted-foreground">I think </span>
-    {children}
-  </p>
-);
-const Foot = ({ children, note }: { children: ReactNode; note?: ReactNode }) => (
-  <div className="absolute inset-x-0 bottom-0 border-t border-border bg-background px-4 pb-4 pt-3">
-    {children}
-    {note && <p className="mt-2 text-center type-small text-muted-foreground">{note}</p>}
-  </div>
-);
-const Must = ({ children, end }: { children: ReactNode; end?: ReactNode }) => (
-  <span className="flex h-[56px] w-full items-center gap-3 bg-chyron px-4 text-chyron-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_13px)_100%,0_100%)]">
-    <b className="type-tab flex-1 text-left" style={{ fontSize: 22 }}>
-      {children}
-    </b>
-    {end && <span className="text-row font-bold">{end}</span>}
-    <ChevronRight className="mr-2 size-6" strokeWidth={2.75} aria-hidden />
-  </span>
-);
+import { Bar, Book, Face, Foot, Must, PEOPLE, Pays, Phone, Poster, Quote, SHOWS, ShowCtx, Spot, useShow, YesNo, BOLD, type Pic, type When, type Who } from "./kit";
+import { Answers, Gpt, Over, SettleCard, Settled, SettleGuess, Split, Steps, Wrote } from "./settle";
+import { Sip, SipEnd, SipLive } from "./sip";
 
 // ---------- starting one ----------
 
@@ -451,15 +232,8 @@ const ThinkAfter = () => {
 
 // ---------- Will we see it? ----------
 
-const Steps = ({ at, n = 5 }: { at: number; n?: number }) => (
-  <span className="flex gap-1" aria-label={`${at + 1} of ${n}`}>
-    {Array.from({ length: n }, (_, i) => (
-      <i key={i} className={`h-[4px] flex-1 rounded-full ${i < at ? "bg-foreground" : i === at ? "bg-foreground/80" : "bg-foreground/25"}`} style={i === at ? { background: "linear-gradient(90deg,var(--foreground) 50%, color-mix(in oklab, var(--foreground) 25%, transparent) 50%)" } : undefined} />
-    ))}
-  </span>
-);
 /** One at a time: a picture, a question, two halves. */
-const SeeCard = ({ i = 1, title = "Will we see it?", settle = false }: { i?: number; title?: string; settle?: boolean }) => {
+const SeeCard = ({ i = 1 }: { i?: number }) => {
   const s = useShow();
   const a = s.asks[i];
   return (
@@ -472,14 +246,15 @@ const SeeCard = ({ i = 1, title = "Will we see it?", settle = false }: { i?: num
         <Steps at={i} />
         <div className="mt-3 flex items-center justify-between">
           <span className="text-row font-bold">
-            {title} <span className="font-normal text-white/75">Ep {s.ep}</span>
+            Will we see it? <span className="font-normal text-white/75">Ep {s.ep}</span>
           </span>
           <X className="size-6" aria-hidden />
         </div>
       </div>
       <div className="absolute inset-x-0 bottom-0 px-4 pb-5">
         {a.book && <Book />}
-        <h1 className="mt-3 text-[33px] font-bold leading-[1.06] tracking-[-.015em] [text-wrap:balance]">{settle ? a.q.replace("Does Snape take", "Did Snape take") : a.q}</h1>
+        {a.small && <Spot />}
+        <h1 className="mt-3 text-[33px] font-bold leading-[1.06] tracking-[-.015em] [text-wrap:balance]">{a.q}</h1>
         <div className="mt-6 flex gap-2">
           {["Yes", "No"].map((w) => (
             <span key={w} className="grid h-[92px] flex-1 place-items-center rounded-[4px] bg-white/[.13] text-[30px] font-extrabold backdrop-blur-sm">
@@ -488,7 +263,7 @@ const SeeCard = ({ i = 1, title = "Will we see it?", settle = false }: { i?: num
           ))}
         </div>
         <div className="mt-3 flex h-11 items-center justify-between text-row font-semibold">
-          {settle ? <span>Can’t remember</span> : <span className="text-white/75">Rose has done hers</span>}
+          <span className="text-white/75">{a.small ? "Keep an eye out: you settle it after" : "Rose has done hers"}</span>
           <span className="text-white/75">{i + 1} of 5</span>
         </div>
       </div>
@@ -508,7 +283,10 @@ const SeeList = () => (
       {useShow().asks.map((a) => (
         <div key={a.q} className="flex min-h-[74px] items-center gap-3 overflow-hidden rounded-[4px] bg-card pr-3">
           <Poster p={a.p} className="w-[62px] flex-none self-stretch" />
-          <b className="min-w-0 flex-1 py-2 text-[15.5px] font-semibold leading-[1.22] [text-wrap:pretty]">{a.q}</b>
+          <span className="min-w-0 flex-1 py-2">
+            <b className="block text-[15.5px] font-semibold leading-[1.22] [text-wrap:pretty]">{a.q}</b>
+            {(a.small || a.book) && <span className="mt-1.5 block">{a.small ? <Spot small /> : <Book small />}</span>}
+          </span>
           <YesNo on={a.said.you} />
         </div>
       ))}
@@ -549,9 +327,9 @@ const SeeAfter = () => (
         <div key={a.q} className="flex items-stretch gap-3 overflow-hidden rounded-[4px] bg-card pr-3">
           <Poster p={a.p} className="w-[62px] flex-none" />
           <span className="min-w-0 flex-1 py-2.5">
-            <b className="block text-[15px] font-semibold leading-tight">{a.q}</b>
+            <b className="block text-[15px] font-semibold leading-tight">{a.past}</b>
             <span className="mt-1 block type-small leading-snug text-muted-foreground">
-              <b className="font-bold text-foreground">{a.is ? "Yes." : "No."}</b> {a.why}
+              <b className="font-bold text-foreground">{a.is ? "Yes." : "No."}</b> {a.why || (a.is ? "Two of you saw it" : "None of you saw it")}
             </span>
             <span className="mt-2 flex items-center gap-1.5">
               {(["you", "rose", "mo"] as Who[]).map((w) => (
@@ -880,108 +658,6 @@ const Table = () => (
   </Phone>
 );
 
-// ---------- the answers ----------
-
-const AnswerRow = ({ p, q, on, why, open = false, by }: { p: Pic; q: string; on: string; why: string; open?: boolean; by?: string }) => (
-  <div className={`overflow-hidden rounded-[4px] bg-card ${open ? "outline-1 -outline-offset-1 outline-foreground/40" : ""}`}>
-    <div className="flex min-h-[70px] items-center gap-3 pr-3">
-      <Poster p={p} className="w-[62px] flex-none self-stretch" />
-      <span className="min-w-0 flex-1 py-2.5">
-        <b className="block text-[15.5px] font-semibold leading-tight [text-wrap:pretty]">{q}</b>
-        <span className="mt-1 block type-small leading-snug text-muted-foreground">{by ?? why}</span>
-      </span>
-      <b className={`text-[19px] font-extrabold ${on === "No" || on === "Didn’t" ? "text-muted-foreground" : ""}`}>{on}</b>
-    </div>
-    {open && (
-      <div className="border-t border-border p-3">
-        <YesNo on={on === "Yes"} wide h={54} />
-        <div className="mt-2.5 flex items-center justify-between text-body-small">
-          <span className="text-muted-foreground">Everybody’s points follow</span>
-          <span className="flex items-center gap-1.5 font-bold">
-            <RotateCcw className="size-4" aria-hidden />
-            Undo
-          </span>
-        </div>
-      </div>
-    )}
-  </div>
-);
-/** One our AI couldn't be sure of: whoever's seen it says. */
-const Unsure = ({ p, q }: { p: Pic; q: string }) => (
-  <div className="overflow-hidden rounded-[4px] bg-card outline-2 -outline-offset-2 outline-foreground/70">
-    <div className="flex min-h-[70px] items-center gap-3 pr-3">
-      <Poster p={p} className="w-[62px] flex-none self-stretch" />
-      <span className="min-w-0 flex-1 py-2.5">
-        <b className="block text-[15.5px] font-semibold leading-tight">{q}</b>
-        <span className="mt-1 block type-small leading-snug text-muted-foreground">We couldn’t find out. Did you see it?</span>
-      </span>
-    </div>
-    <div className="px-3 pb-3">
-      <YesNo on={null} wide h={56} />
-    </div>
-  </div>
-);
-const Answers = ({ fixed = false }: { fixed?: boolean }) => (
-  <Phone h={940} art={{ p: "back", h: 220 }}>
-    <Bar />
-    <div className="px-4 pt-6">
-      <p className="type-kicker text-[13px]">Episode 3</p>
-      <h1 className="type-title mt-1.5 text-[44px]">Did it happen?</h1>
-      <p className="mt-2 text-row font-semibold">{fixed ? "All answered. Tap one that’s wrong." : "One’s left for you. Tap any that’s wrong."}</p>
-    </div>
-    <div className="mt-5 flex flex-col gap-2 px-4">
-      {!fixed && <Unsure p="hagrid" q="Did Hagrid say too much?" />}
-      {SHOWS.hp.asks.filter((_, i) => fixed || i < 4).map((a, i) => (
-        <AnswerRow key={a.q} p={a.p} q={a.q.replace(/^Does (.*) (get|take|turn|say)\b/, (_, w, v) => `Did ${w} ${v}`)} on={(fixed && i === 3 ? !a.is : a.is) ? "Yes" : "No"} why={a.why} open={fixed && i === 3} by={fixed && i === 3 ? "You changed it, just now" : undefined} />
-      ))}
-    </div>
-    <h2 className="type-section mt-6 px-4 text-[20px]">I think…</h2>
-    <div className="mt-2.5 flex flex-col gap-2 px-4">
-      {SHOWS.hp.thoughts.map((t) => (
-        <AnswerRow key={t.who} p={t.p} q={`${PEOPLE[t.who].name}: ${t.says}`} on={{ yes: "Yes", half: "Half", no: "No" }[t.got]} why={t.why} />
-      ))}
-    </div>
-  </Phone>
-);
-const Gpt = () => (
-  <Phone art={{ p: "back", h: 230, dim: 0.72 }}>
-    <div className="absolute inset-x-0 bottom-0 rounded-t-[14px] bg-card px-4 pb-5 pt-2.5">
-      <span aria-hidden className="mx-auto block h-1 w-10 rounded-full bg-white/25" />
-      <div className="mt-3 flex items-center justify-between">
-        <h1 className="type-sheet-title">Let ChatGPT answer them</h1>
-        <X className="size-5" aria-hidden />
-      </div>
-      {(
-        [
-          ["1", "Open it", "All eight questions are already in there. Just send."],
-          ["2", "Tap the link it gives you", "That’s it. It brings the answers back here."],
-        ] as const
-      ).map(([n, t, l]) => (
-        <div key={n} className="mt-5 flex gap-3.5">
-          <b className="type-num grid size-10 flex-none place-items-center rounded-[3px] bg-white/[.1] text-[22px]">{n}</b>
-          <span className="min-w-0 flex-1">
-            <b className="block text-[18px] leading-tight">{t}</b>
-            <span className="mt-1 block text-body-small leading-snug text-muted-foreground">{l}</span>
-            {n === "2" && (
-              <span className="mt-3 block rounded-[12px] rounded-tl-[3px] bg-[#2b2f3a] p-3.5 text-[14px] leading-snug">
-                Here are your answers for Episode 3.
-                <span className="mt-2 flex items-center gap-2 font-semibold text-[#8ab8ff] underline underline-offset-[3px]">
-                  <ExternalLink className="size-4 flex-none" aria-hidden />
-                  Send them to Game Your Show
-                </span>
-              </span>
-            )}
-          </span>
-        </div>
-      ))}
-      <Btn tone="must" wide className="mt-6 h-[56px]">
-        Open ChatGPT
-      </Btn>
-      <p className="mt-3 text-center text-body-small font-semibold text-muted-foreground underline underline-offset-[3px]">I’ll tap yes or no myself</p>
-    </div>
-  </Phone>
-);
-
 // ---------- where it shows ----------
 
 const GameCard = () => (
@@ -1079,7 +755,7 @@ const Surprise = () => (
   </Phone>
 );
 
-const FRAMES: Record<string, () => ReactNode> = {
+const FRAMES: Record<string, (show: string) => ReactNode> = {
   start: () => <Start />,
   book: () => <BookAsk />,
   door: () => <Door />,
@@ -1096,14 +772,25 @@ const FRAMES: Record<string, () => ReactNode> = {
   "awards-after": () => <AwardsAfter />,
   theories: () => <Theories />,
   table: () => <Table />,
+  "see-spot": () => <SeeCard i={3} />,
+  over: () => <Over />,
+  "settle-card": () => <SettleCard />,
+  settled: () => <Settled />,
+  "settle-split": () => <Split />,
+  "settle-guess": () => <SettleGuess />,
   answers: () => <Answers />,
-  "answers-fixed": () => <Answers fixed />,
-  "answers-hand": () => <SeeCard title="Did it happen?" settle />,
+  "answers-done": () => <Answers at="done" />,
+  "answers-wrong": () => <Answers at="wrong" />,
+  "answers-many": () => <Answers at="many" />,
   gpt: () => <Gpt />,
+  wrote: () => <Wrote />,
+  sip: (q) => <Sip q={q} />,
+  "sip-live": (q) => <SipLive q={q} />,
+  "sip-end": (q) => <SipEnd q={q} />,
   card: () => <GameCard />,
   surprise: () => <Surprise />,
 };
-const Draw = ({ f }: { f: () => ReactNode }) => <>{f()}</>;
+const Draw = ({ f, show }: { f: (show: string) => ReactNode; show: string }) => <>{f(show)}</>;
 export function Lab({ q }: { q: Record<string, string> }) {
-  return <ShowCtx.Provider value={SHOWS[q.show] ?? SHOWS.hp}><Draw f={FRAMES[q.f] ?? FRAMES.start} /></ShowCtx.Provider>;
+  return <ShowCtx.Provider value={SHOWS[q.show] ?? SHOWS.hp}><Draw f={FRAMES[q.f] ?? FRAMES.start} show={q.show ?? "hp"} /></ShowCtx.Provider>;
 }
